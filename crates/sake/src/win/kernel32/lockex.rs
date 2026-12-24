@@ -5,6 +5,9 @@
 //! ぶつかる錠が外れるまでスレッドが待つ。待っている錠は、どの錠が外れたときも並んだ順に確かめ、掛けられるものを全て掛ける
 //! (Windows 実機 guest/overlap.golden と guest/overlapedge.golden)。
 
+use crate::guest::Va;
+use crate::win::args::{DataLength, Flags, Reserved};
+use crate::win::handles::Handle;
 use std::collections::VecDeque;
 
 use kome::{Deadline, Interruptible, SignalOp, ThreadId, WaitMode, WaitOutcome, WaitStart};
@@ -25,8 +28,8 @@ use crate::win::{Core, Pending, Reply, state};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "LockFileEx", lock_file_ex),
-    api!(Kernel32, "UnlockFileEx", unlock_file_ex),
+    api!(Kernel32, "LockFileEx", typed lock_file_ex),
+    api!(Kernel32, "UnlockFileEx", typed unlock_file_ex),
 ];
 
 /// 掛けられなければ待たずに失敗する。
@@ -125,26 +128,26 @@ fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result
 /// - 順序: 予約の語 → OVERLAPPED → ハンドル → 範囲 → 錠
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn lock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags, reserved, len, len_high, overlapped): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Flags, Reserved, DataLength, DataLength, Va)) -> Result<Reply, End>)]
+fn lock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags, reserved, len, len_high, overlapped): (Handle, Flags, Reserved, DataLength, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "LockFileEx";
-    if reserved != 0 {
+    if reserved.0 != 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let area = match notice::begun(ctx, overlapped)? {
+    let area = match notice::begun(ctx, overlapped.get())? {
         Ok(area) => area,
         Err(reply) => return Ok(reply),
     };
-    let target = target(ctx, API, handle)?;
+    let target = target(ctx, API, handle.0)?;
     if let Lockable::Refused(error) = target {
         return ctx.fail(error, FALSE);
     }
     let notice = Notice { base: area.base, event: event_of(ctx, area.event).ok().flatten() };
     let Lockable::File(key) = target else { return finished(ctx, Some(notice), Status::Success, 0) };
     let [low, high] = area.offset;
-    let (start, len) = wide([low, high, len, len_high]);
+    let (start, len) = wide([low, high, len.0, len_high.0]);
     let Some(span) = Span::new(start, len) else { return finished(ctx, Some(notice), Status::InvalidLockRange, 0) };
-    let (hold, at_once) = asked(flags);
+    let (hold, at_once) = asked(flags.0);
     if ctx.parts().1.files.lock(key, span, hold) {
         return finished(ctx, Some(notice), Status::Success, 0);
     }
@@ -227,20 +230,20 @@ pub(in crate::win) fn thread_exited(dll: &mut Kernel32, core: &mut Core, env: &m
 /// - 順序: 予約の語 → OVERLAPPED → ハンドル → 範囲 → 錠
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn unlock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, reserved, len, len_high, overlapped): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if reserved != 0 {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Reserved, DataLength, DataLength, Va)) -> Result<Reply, End>)]
+fn unlock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, reserved, len, len_high, overlapped): (Handle, Reserved, DataLength, DataLength, Va)) -> Result<Reply, End> {
+    if reserved.0 != 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let Area { base, offset: [low, high], event: _ } = match notice::area(ctx, overlapped)? {
+    let Area { base, offset: [low, high], event: _ } = match notice::area(ctx, overlapped.get())? {
         Ok(area) => area,
         Err(reply) => return Ok(reply),
     };
-    let status = match target(ctx, "UnlockFileEx", handle)? {
+    let status = match target(ctx, "UnlockFileEx", handle.0)? {
         Lockable::Refused(error) => return ctx.fail(error, FALSE),
         Lockable::Null => Status::Success,
         Lockable::File(key) => {
-            let (start, len) = wide([low, high, len, len_high]);
+            let (start, len) = wide([low, high, len.0, len_high.0]);
             match Span::new(start, len) {
                 None => Status::InvalidLockRange,
                 Some(span) if ctx.parts().1.files.unlock(key, span) => Status::Success,

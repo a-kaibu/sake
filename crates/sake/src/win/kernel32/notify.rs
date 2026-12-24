@@ -5,6 +5,8 @@
 //! handler は、変えた後で [`created`]・[`removed`]・[`renamed`]・[`copied`]・[`written`]・[`changed`] のどれかを呼ぶ
 //! (lint の `disk-changes-noted`)。見張る表と、合図の後の変化の溜め方は [`crate::svc::watches`]。
 
+use crate::guest::Va;
+use crate::win::args::{Bool32, Flags};
 use kome::{ObjectId, SignalMode, SignalOp, SignalSpec};
 
 use crate::end::{End, or_limit};
@@ -23,9 +25,9 @@ use crate::win::{Core, Env, Reply, state};
 
 /// 変化の通知の関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "FindFirstChangeNotificationA", find_first_change_notification_a),
-    api!(Kernel32, "FindNextChangeNotification", find_next_change_notification),
-    api!(Kernel32, "FindCloseChangeNotification", find_close_change_notification),
+    api!(Kernel32, "FindFirstChangeNotificationA", typed find_first_change_notification_a),
+    api!(Kernel32, "FindNextChangeNotification", typed find_next_change_notification),
+    api!(Kernel32, "FindCloseChangeNotification", typed find_close_change_notification),
 ];
 
 /// 変化の通知のハンドルが指すもの。名前を持てないので、ハンドルはいつも一つ。
@@ -245,15 +247,15 @@ pub(in crate::win) fn length_before(ctx: &mut Ctx<'_, '_, Kernel32>, path: &Host
 /// - 失敗: 変えうる ctx — 合図を作った後で止まれば、放してから止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn find_first_change_notification_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, subtree, filter): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Flags)) -> Result<Reply, End>)]
+fn find_first_change_notification_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, subtree, filter): (Va, Bool32, Flags)) -> Result<Reply, End> {
     const API: &str = "FindFirstChangeNotificationA";
-    let (path, ending) = match read_path_ending(ctx, API, name, Chars::Ansi)? {
+    let (path, ending) = match read_path_ending(ctx, API, name.get(), Chars::Ansi)? {
         (Named::Path(path), ending) => (path, ending),
         (Named::Fail(error), _) => return ctx.fail(error, INVALID_HANDLE_VALUE),
         (Named::Raise(reply), _) => return Ok(reply),
     };
-    let filter = match filter_of(filter) {
+    let filter = match filter_of(filter.0) {
         Filter::Kinds(kinds) => kinds,
         Filter::Invalid => return ctx.fail(WinError::INVALID_PARAMETER, INVALID_HANDLE_VALUE),
         Filter::Unmeasured => return Err(unsupported(API, Kernel32Case::ChangeFilterUnmeasured)),
@@ -271,7 +273,7 @@ fn find_first_change_notification_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, subt
         return ctx.fail(WinError::NO_SYSTEM_RESOURCES, INVALID_HANDLE_VALUE);
     };
     let core = ctx.parts().1;
-    let watch = ChangeWatch { key: core.watches.insert(path.folded(), subtree != 0, filter, Raised { owner: process, signal }), signal };
+    let watch = ChangeWatch { key: core.watches.insert(path.folded(), subtree.0 != 0, filter, Raised { owner: process, signal }), signal };
     let Some(handle) = core.handles.insert(Object::Change(watch)) else {
         release(ctx, watch)?;
         return Err(End::Limit(kome::Resource::HostMemory));
@@ -326,9 +328,9 @@ fn watch_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resu
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn find_next_change_notification(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    let Some(watch) = watch_of(ctx, "FindNextChangeNotification", handle)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn find_next_change_notification(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    let Some(watch) = watch_of(ctx, "FindNextChangeNotification", handle.0)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
     let asked = ctx.parts().1.watches.ask(watch.key).ok_or(state("ハンドルのある通知が表に無い"))?;
     if asked == Asked::Ready {
         return Ok(Reply::Return(TRUE));
@@ -347,14 +349,14 @@ fn find_next_change_notification(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u3
 /// - 失敗: 変えうる ctx — ハンドルを消した後で合図を放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn find_close_change_notification(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    if handle == INVALID_HANDLE_VALUE {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn find_close_change_notification(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    if handle.0 == INVALID_HANDLE_VALUE {
         // 現在のプロセスの疑似ハンドルと同じ値で、CloseHandle と同じく成功する (close.invalid)。
         return Ok(Reply::Return(TRUE));
     }
-    let Some(watch) = watch_of(ctx, "FindCloseChangeNotification", handle)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
-    ctx.parts().1.handles.remove(Handle(handle));
+    let Some(watch) = watch_of(ctx, "FindCloseChangeNotification", handle.0)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+    ctx.parts().1.handles.remove(handle);
     release(ctx, watch)?;
     Ok(Reply::Return(TRUE))
 }

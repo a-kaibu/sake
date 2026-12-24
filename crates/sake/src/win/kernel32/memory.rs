@@ -1,6 +1,7 @@
 //! 仮想メモリ (kernel32 の VirtualAlloc・VirtualFree・VirtualQuery・VirtualProtect) と命令のキャッシュ (FlushInstructionCache)。
 
 
+use crate::win::args::{DataLength, Number, Protection};
 use crate::win::error::{Side, WinError};
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api};
@@ -8,17 +9,18 @@ use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::ctx::Ctx;
+use crate::win::handles::Handle;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 use sake_cpu::exec::Access;
 
 /// 関数の表。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "VirtualAlloc", virtual_alloc),
-    api!(Kernel32, "VirtualFree", virtual_free),
-    api!(Kernel32, "VirtualQuery", virtual_query),
-    api!(Kernel32, "VirtualProtect", virtual_protect),
-    api!(Kernel32, "FlushInstructionCache", flush_instruction_cache),
+    api!(Kernel32, "VirtualAlloc", typed virtual_alloc),
+    api!(Kernel32, "VirtualFree", typed virtual_free),
+    api!(Kernel32, "VirtualQuery", typed virtual_query),
+    api!(Kernel32, "VirtualProtect", typed virtual_protect),
+    api!(Kernel32, "FlushInstructionCache", typed flush_instruction_cache),
 ];
 
 #[cfg(kani)]
@@ -31,9 +33,9 @@ mod proofs;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-const fn flush_instruction_cache(_: &mut Ctx<'_, '_, Kernel32>, (process, base, size): (u32, u32, u32)) -> Result<Reply, End> {
-    Ok(Reply::Return(flush_answer(process, base, size)))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength)) -> Result<Reply, End>)]
+const fn flush_instruction_cache(_: &mut Ctx<'_, '_, Kernel32>, (process, base, size): (Handle, Va, DataLength)) -> Result<Reply, End> {
+    Ok(Reply::Return(flush_answer(process.0, base.get(), size.0)))
 }
 
 /// FlushInstructionCache の答え。
@@ -47,18 +49,18 @@ const fn flush_answer(_process: u32, _base: u32, _size: u32) -> u32 {
 }
 
 /// 確保か予約した場所。できなければ最後のエラーを付けて 0。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind, protect): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    match needs::virtual_alloc(ctx, addr, size, kind, protect)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Number, Protection)) -> Result<Reply, End>)]
+pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind, protect): (Va, DataLength, Number, Protection)) -> Result<Reply, End> {
+    match needs::virtual_alloc(ctx, addr.get(), size.0, kind.0, protect.0)? {
         Ok(base) => Ok(Reply::Return(base)),
         Err(error) => ctx.fail(error, 0),
     }
 }
 
 /// 解放して TRUE。できなければ最後のエラーを付けて FALSE。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind): (u32, u32, u32)) -> Result<Reply, End> {
-    match needs::virtual_free(ctx, addr, size, kind)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Number)) -> Result<Reply, End>)]
+pub(super) fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind): (Va, DataLength, Number)) -> Result<Reply, End> {
+    match needs::virtual_free(ctx, addr.get(), size.0, kind.0)? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(error) => ctx.fail(error, FALSE),
     }
@@ -71,17 +73,17 @@ pub(super) fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind): 
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length): (u32, u32, u32)) -> Result<Reply, End> {
-    if length < crate::win::kernel32::vm::BasicInfo::LEN {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length): (Va, Va, DataLength)) -> Result<Reply, End> {
+    if length.0 < crate::win::kernel32::vm::BasicInfo::LEN {
         return ctx.fail(WinError::BAD_LENGTH, 0);
     }
-    let answer = match needs::virtual_query(ctx, addr)? {
+    let answer = match needs::virtual_query(ctx, addr.get())? {
         Ok(answer) => answer,
         Err(error) => return ctx.fail(error, 0),
     };
     // NULL の受け取り先は、何も書かずに成功する (guest/vquery.golden の buffer.null)。
-    if info != 0 && let Err(fault) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(info), &answer.bytes()).or_fault()? {
+    if info.get() != 0 && let Err(fault) = abi::write_bytes(ctx.process(), ctx.env(), info, &answer.bytes()).or_fault()? {
         return ctx.fail(WinError::of_buffer(fault, Side::Out), 0);
     }
     Ok(Reply::Return(crate::win::kernel32::vm::BasicInfo::LEN))
@@ -94,12 +96,12 @@ pub(super) fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length
 /// - 失敗: 変えうる ctx — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vprotimg::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, protect, old): (u32, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Protection, Va)) -> Result<Reply, End>)]
+pub(super) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, protect, old): (Va, DataLength, Protection, Va)) -> Result<Reply, End> {
     if let Err(fault) = abi::probe(ctx.process(), ctx.env(), old, 4, Access::Write).or_fault()? {
         return ctx.fail(WinError::of_buffer(fault, Side::Out), FALSE);
     }
-    match needs::virtual_protect(ctx, addr, size, protect)? {
+    match needs::virtual_protect(ctx, addr.get(), size.0, protect.0)? {
         Ok(before) => {
             match ctx.write_or_raise(old, &before.to_le_bytes())? {
                 Ok(()) => Ok(Reply::Return(TRUE)),

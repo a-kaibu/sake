@@ -4,7 +4,7 @@
 //! 答えは Windows 実機 (guest/dxfont.golden、日本語版は guest/dxfont.ja-golden) で測った。文字の種類の表とフォントごとの値は
 //! build.rs がその出力から作る (build/dxfont.rs)。
 
-use crate::win::args::{Hdc, Locale};
+use crate::win::args::{Hdc, LocaleNumber};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
@@ -153,8 +153,8 @@ pub(super) const fn digit_substitution(locale: u32, code_page: CodePage) -> Opti
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Usp10>, (Locale, Va)) -> Result<Reply, End>)]
-fn script_record_digit_substitution(ctx: &mut Ctx<'_, '_, Usp10>, (locale, out): (Locale, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, (LocaleNumber, Va)) -> Result<Reply, End>)]
+fn script_record_digit_substitution(ctx: &mut Ctx<'_, '_, Usp10>, (locale, out): (LocaleNumber, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptRecordDigitSubstitution";
     if out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));

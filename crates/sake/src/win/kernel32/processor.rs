@@ -7,6 +7,7 @@
 
 pub(super) mod topology;
 
+use crate::win::args::TypedArg;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -20,10 +21,10 @@ use sake_cpu::exec::cpuid::leaf;
 
 /// 処理器の機能の関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "IsProcessorFeaturePresent", is_processor_feature_present),
-    api!(Kernel32, "GetSystemInfo", get_system_info),
-    api!(Kernel32, "GetNativeSystemInfo", get_native_system_info),
-    api!(Kernel32, "IsWow64Process", is_wow64_process),
+    api!(Kernel32, "IsProcessorFeaturePresent", typed is_processor_feature_present),
+    api!(Kernel32, "GetSystemInfo", typed get_system_info),
+    api!(Kernel32, "GetNativeSystemInfo", typed get_native_system_info),
+    api!(Kernel32, "IsWow64Process", typed is_wow64_process),
 ];
 
 /// CPUID の表のどこのビットか。
@@ -115,6 +116,8 @@ const fn bit(value: u32, at: u32) -> bool {
 /// IsProcessorFeaturePresent の機能の番号。
 #[derive(Clone, Copy)]
 pub(super) struct Feature(u32);
+
+impl TypedArg for Feature {}
 
 impl FromArg for Feature {
     /// 篩型で絞らない: 番号はゲストの値で、u32 の全ての値をとる (64 以上は偽)
@@ -288,15 +291,15 @@ pub(super) const fn wow64_answer(target: Wow64Target) -> u32 {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn is_wow64_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, wow64_out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
+fn is_wow64_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, wow64_out): (Handle, Va)) -> Result<Reply, End> {
     const API: &str = "IsWow64Process";
-    let target = if handle == CURRENT_PROCESS {
+    let target = if handle.0 == CURRENT_PROCESS {
         Wow64Target::Own
-    } else if handle == 0 {
+    } else if handle.0 == 0 {
         Wow64Target::Null
     } else {
-        match ctx.core().handles.get(Handle(handle)) {
+        match ctx.core().handles.get(handle) {
             Some(Object::Process(access)) if access & QUERY_LIMITED_INFORMATION != 0 => Wow64Target::Own,
             Some(Object::Process(_)) => return Err(unsupported(API, Kernel32Case::WithoutQueryLimitedInformation)),
             Some(Object::ChildProcess(_)) => return Err(unsupported(API, Kernel32Case::ChildProcessWow64)),
@@ -323,7 +326,7 @@ fn is_wow64_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, wow64_out): (u32, 
             | None => return Err(unsupported(API, Kernel32Case::Wow64NotProcess)),
         }
     };
-    abi::write_u32(ctx.process(), ctx.env(), Va::new(wow64_out), wow64_answer(target)).or_unsupported(API, Kernel32Case::UnwritableOut)?;
+    abi::write_u32(ctx.process(), ctx.env(), wow64_out, wow64_answer(target)).or_unsupported(API, Kernel32Case::UnwritableOut)?;
     Ok(Reply::Return(TRUE))
 }
 

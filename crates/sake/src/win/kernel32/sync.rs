@@ -7,6 +7,7 @@
 //! セクションごとの自動で戻る合図 (待つスレッドを起こす) だけ。抜けるスレッドは待つスレッドがあれば一つを
 //! 起こし、起きたスレッドは入り直す (Windows と同じく、起こしたスレッドへ所有を渡さない)。
 
+use crate::win::args::{Flags, Number, TypedArg};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalOp, SignalSpec, WaitMode, WaitOutcome, WaitStart};
@@ -28,10 +29,10 @@ use self::shape::Shape;
 
 /// クリティカルセクションの関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "InitializeCriticalSection", initialize_critical_section),
-    api!(Kernel32, "InitializeCriticalSectionAndSpinCount", initialize_critical_section_and_spin_count),
-    api!(Kernel32, "InitializeCriticalSectionEx", initialize_critical_section_ex),
-    api!(Kernel32, "DeleteCriticalSection", delete_critical_section),
+    api!(Kernel32, "InitializeCriticalSection", typed initialize_critical_section),
+    api!(Kernel32, "InitializeCriticalSectionAndSpinCount", typed initialize_critical_section_and_spin_count),
+    api!(Kernel32, "InitializeCriticalSectionEx", typed initialize_critical_section_ex),
+    api!(Kernel32, "DeleteCriticalSection", typed delete_critical_section),
 ];
 
 /// 回る回数の欄 (既定の初期化が置く、回る回数を動的に決める印と回数)。
@@ -46,6 +47,8 @@ const SPIN_FLOOR: u32 = 100;
 /// クリティカルセクションの SpinCount の欄に置く値。引数から作るときは [`given_spin`] で決める。
 #[derive(Clone, Copy)]
 pub(super) struct Spin(u32);
+
+impl TypedArg for Spin {}
 
 impl FromArg for Spin {
     /// 篩型で絞らない: 渡す回数はゲストの値で、u32 の全ての値をとる
@@ -196,9 +199,9 @@ fn unknown(api: &'static str) -> End {
 /// - 順序: ゲストの欄を書いてから状態を作り、前の合図を手放す
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
-    Ok(initialize(ctx, "InitializeCriticalSection", Va::new(cs), Spin(DEFAULT_SPIN))?.unwrap_or(Reply::Return(0)))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (Va,)) -> Result<Reply, End> {
+    Ok(initialize(ctx, "InitializeCriticalSection", cs, Spin(DEFAULT_SPIN))?.unwrap_or(Reply::Return(0)))
 }
 
 /// # 契約
@@ -219,10 +222,10 @@ fn initialize_critical_section_and_spin_count(ctx: &mut Ctx<'_, '_, Kernel32>, (
 /// - 順序: ゲストの欄を書いてから状態を作る
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, u32, u32)) -> Result<Reply, End>)]
-fn initialize_critical_section_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin, flags): (Va, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Flags)) -> Result<Reply, End>)]
+fn initialize_critical_section_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin, flags): (Va, Number, Flags)) -> Result<Reply, End> {
     const API: &str = "InitializeCriticalSectionEx";
-    match ex_request(spin, flags) {
+    match ex_request(spin.0, flags.0) {
         ExInit::Invalid => ctx.fail(WinError::INVALID_PARAMETER, FALSE),
         ExInit::Static => Ok(Reply::Return(TRUE)),
         ExInit::ForcedDebugInfo => Err(unsupported(API, Kernel32Case::ForcedDebugInfo)),
@@ -265,15 +268,15 @@ fn initialize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: Va, Spin
 /// - 順序: ゲストの欄 (待つスレッドの数と持ち主) を確かめてから状態を消す
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn delete_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn delete_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (Va,)) -> Result<Reply, End> {
     let process = ctx.process();
     let at = ctx.at();
     const API: &str = "DeleteCriticalSection";
     let shape = Shape(needs::word(ctx));
-    let (wake, abandoned, record) = ctx.dll().sections.get(&cs).map(|section| (section.wake, section.abandoned, section.record)).ok_or(unknown(API))?;
+    let (wake, abandoned, record) = ctx.dll().sections.get(&cs.get()).map(|section| (section.wake, section.abandoned, section.record)).ok_or(unknown(API))?;
     let mut fields = [0u8; 4];
-    if let Err(fault) = abi::read_into(process, ctx.env(), Va::new(cs).wrapping_add(shape.lock_count()), &mut fields).or_fault()? {
+    if let Err(fault) = abi::read_into(process, ctx.env(), cs.wrapping_add(shape.lock_count()), &mut fields).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     // 待ったまま終わったスレッドは、LockCount に数が残っても待っていない。
@@ -286,11 +289,11 @@ fn delete_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Re
         }
         ctx.dll_mut().section_records.give_back(shape, address)?;
     }
-    ctx.dll_mut().sections.remove(&cs);
+    ctx.dll_mut().sections.remove(&cs.get());
     if let Some(wake) = wake {
         ctx.env().kernel.release_object(process, wake)?;
     }
-    if let Err(reply) = ctx.write_or_raise(Va::new(cs), &shape.deleted())? {
+    if let Err(reply) = ctx.write_or_raise(cs, &shape.deleted())? {
         return Ok(reply);
     }
     Ok(Reply::Return(0))
@@ -411,27 +414,27 @@ fn wake_of(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, cs: u32) -> Resul
 
 /// `SectionWait(cs)`: ゲストの EnterCriticalSection が待つスレッドに数えた後で、記録と SpinCount を書き、
 /// 起こされるまで待つ。
-#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win) fn section_wait(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+pub(in crate::win) fn section_wait(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (Va,)) -> Result<Reply, End> {
     let thread = ctx.thread();
     let at = ctx.at();
-    let record = ctx.dll().sections.get(&cs).ok_or(unknown("EnterCriticalSection"))?.record;
-    if let Err(fault) = note_contention(ctx, cs, record)? {
+    let record = ctx.dll().sections.get(&cs.get()).ok_or(unknown("EnterCriticalSection"))?.record;
+    if let Err(fault) = note_contention(ctx, cs.get(), record)? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
-    let wake = wake_of(ctx, "EnterCriticalSection", cs)?;
+    let wake = wake_of(ctx, "EnterCriticalSection", cs.get())?;
     match or_limit(ctx.env().kernel.wait(thread, &[wake], WaitMode::Any, Deadline::Never, Interruptible::No))? {
-        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Section { cs })),
+        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Section { cs: cs.get() })),
         Ok(WaitStart::Done(outcome)) => woken(outcome),
         Err(resource) => Err(End::Limit(resource)),
     }
 }
 
 /// `SectionWake(cs)`: ゲストの LeaveCriticalSection が、待つスレッドがあり起こしたスレッドが無いときに一つを起こす。
-#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win) fn section_wake(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+pub(in crate::win) fn section_wake(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (Va,)) -> Result<Reply, End> {
     let process = ctx.process();
-    let wake = wake_of(ctx, "LeaveCriticalSection", cs)?;
+    let wake = wake_of(ctx, "LeaveCriticalSection", cs.get())?;
     ctx.env().kernel.signal(process, wake, SignalOp::Set(1))?;
     Ok(Reply::Return(0))
 }

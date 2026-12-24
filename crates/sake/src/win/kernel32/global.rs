@@ -10,6 +10,7 @@
 //! Global と Local の違いは、捨てられる印の値 (GMEM_DISCARDABLE 0x100、LMEM_DISCARDABLE 0xF00)、DDE の
 //! 共有の印 (Global だけ)、固定のブロックの鍵外し (Global は TRUE、Local は FALSE と ERROR_NOT_LOCKED)。
 
+use crate::win::args::{DataLength, Flags, Hglobal};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
@@ -25,22 +26,22 @@ use crate::win::kernel32::Kernel32;
 
 /// Global と Local のメモリの関数。
 pub static APIS: [Api; 16] = [
-    api!(Kernel32, "GlobalAlloc", global_alloc),
-    api!(Kernel32, "GlobalReAlloc", global_re_alloc),
-    api!(Kernel32, "GlobalLock", global_lock),
-    api!(Kernel32, "GlobalUnlock", global_unlock),
-    api!(Kernel32, "GlobalHandle", global_handle),
-    api!(Kernel32, "GlobalSize", global_size),
-    api!(Kernel32, "GlobalFlags", global_flags),
-    api!(Kernel32, "GlobalFree", global_free),
-    api!(Kernel32, "LocalAlloc", local_alloc),
-    api!(Kernel32, "LocalReAlloc", local_re_alloc),
-    api!(Kernel32, "LocalLock", local_lock),
-    api!(Kernel32, "LocalUnlock", local_unlock),
-    api!(Kernel32, "LocalHandle", local_handle),
-    api!(Kernel32, "LocalSize", local_size),
-    api!(Kernel32, "LocalFlags", local_flags),
-    api!(Kernel32, "LocalFree", local_free),
+    api!(Kernel32, "GlobalAlloc", typed global_alloc),
+    api!(Kernel32, "GlobalReAlloc", typed global_re_alloc),
+    api!(Kernel32, "GlobalLock", typed global_lock),
+    api!(Kernel32, "GlobalUnlock", typed global_unlock),
+    api!(Kernel32, "GlobalHandle", typed global_handle),
+    api!(Kernel32, "GlobalSize", typed global_size),
+    api!(Kernel32, "GlobalFlags", typed global_flags),
+    api!(Kernel32, "GlobalFree", typed global_free),
+    api!(Kernel32, "LocalAlloc", typed local_alloc),
+    api!(Kernel32, "LocalReAlloc", typed local_re_alloc),
+    api!(Kernel32, "LocalLock", typed local_lock),
+    api!(Kernel32, "LocalUnlock", typed local_unlock),
+    api!(Kernel32, "LocalHandle", typed local_handle),
+    api!(Kernel32, "LocalSize", typed local_size),
+    api!(Kernel32, "LocalFlags", typed local_flags),
+    api!(Kernel32, "LocalFree", typed local_free),
 ];
 
 /// GMEM_MOVEABLE・LMEM_MOVEABLE
@@ -629,97 +630,97 @@ pub(in crate::win) fn free_block(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static 
 }
 
 /// [`alloc`] (Global の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn global_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, bytes): (u32, u32)) -> Result<Reply, End> {
-    alloc(ctx, Family::Global, flags, bytes)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, DataLength)) -> Result<Reply, End>)]
+fn global_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, bytes): (Flags, DataLength)) -> Result<Reply, End> {
+    alloc(ctx, Family::Global, flags.0, bytes.0)
 }
 
 /// [`alloc`] (Local の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn local_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, bytes): (u32, u32)) -> Result<Reply, End> {
-    alloc(ctx, Family::Local, flags, bytes)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, DataLength)) -> Result<Reply, End>)]
+fn local_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, bytes): (Flags, DataLength)) -> Result<Reply, End> {
+    alloc(ctx, Family::Local, flags.0, bytes.0)
 }
 
 /// [`re_alloc`] (Global の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn global_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, bytes, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    re_alloc(ctx, Family::Global, handle, bytes, flags)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal, DataLength, Flags)) -> Result<Reply, End>)]
+fn global_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, bytes, flags): (Hglobal, DataLength, Flags)) -> Result<Reply, End> {
+    re_alloc(ctx, Family::Global, handle.0, bytes.0, flags.0)
 }
 
 /// [`re_alloc`] (Local の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn local_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, bytes, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    re_alloc(ctx, Family::Local, handle, bytes, flags)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal, DataLength, Flags)) -> Result<Reply, End>)]
+fn local_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, bytes, flags): (Hglobal, DataLength, Flags)) -> Result<Reply, End> {
+    re_alloc(ctx, Family::Local, handle.0, bytes.0, flags.0)
 }
 
 /// [`lock`] (Global の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn global_lock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    lock(ctx, Family::Global, handle)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn global_lock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    lock(ctx, Family::Global, handle.0)
 }
 
 /// [`lock`] (Local の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn local_lock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    lock(ctx, Family::Local, handle)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn local_lock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    lock(ctx, Family::Local, handle.0)
 }
 
 /// [`unlock`] (Global の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn global_unlock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    unlock(ctx, Family::Global, handle)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn global_unlock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    unlock(ctx, Family::Global, handle.0)
 }
 
 /// [`unlock`] (Local の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn local_unlock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    unlock(ctx, Family::Local, handle)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn local_unlock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    unlock(ctx, Family::Local, handle.0)
 }
 
 /// [`handle_of`] (Global の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn global_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (pointer,): (u32,)) -> Result<Reply, End> {
-    handle_of(ctx, Family::Global, pointer)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn global_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (pointer,): (Va,)) -> Result<Reply, End> {
+    handle_of(ctx, Family::Global, pointer.get())
 }
 
 /// [`handle_of`] (Local の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn local_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (pointer,): (u32,)) -> Result<Reply, End> {
-    handle_of(ctx, Family::Local, pointer)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn local_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (pointer,): (Va,)) -> Result<Reply, End> {
+    handle_of(ctx, Family::Local, pointer.get())
 }
 
 /// [`size`] (Global の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn global_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    size(ctx, Family::Global, handle)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn global_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    size(ctx, Family::Global, handle.0)
 }
 
 /// [`size`] (Local の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn local_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    size(ctx, Family::Local, handle)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn local_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    size(ctx, Family::Local, handle.0)
 }
 
 /// [`flags`] (Global の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn global_flags(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    flags(ctx, Family::Global, handle)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn global_flags(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    flags(ctx, Family::Global, handle.0)
 }
 
 /// [`flags`] (Local の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn local_flags(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    flags(ctx, Family::Local, handle)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn local_flags(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    flags(ctx, Family::Local, handle.0)
 }
 
 /// [`free`] (Global の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn global_free(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    free(ctx, Family::Global, handle)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn global_free(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    free(ctx, Family::Global, handle.0)
 }
 
 /// [`free`] (Local の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn local_free(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    free(ctx, Family::Local, handle)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn local_free(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    free(ctx, Family::Local, handle.0)
 }

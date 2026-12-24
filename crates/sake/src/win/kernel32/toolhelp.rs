@@ -8,6 +8,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Flags, ProcessNumber};
 use std::collections::BTreeMap;
 
 use crate::end::End;
@@ -24,9 +25,9 @@ use crate::win::state;
 
 /// プロセスの一覧の関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "CreateToolhelp32Snapshot", create_snapshot),
-    api!(Kernel32, "Process32First", process_first),
-    api!(Kernel32, "Process32Next", process_next),
+    api!(Kernel32, "CreateToolhelp32Snapshot", typed create_snapshot),
+    api!(Kernel32, "Process32First", typed process_first),
+    api!(Kernel32, "Process32Next", typed process_next),
 ];
 
 /// TH32CS_SNAPPROCESS
@@ -131,9 +132,9 @@ pub(super) const fn process_snapshot(flags: u32) -> bool {
 /// - 失敗: 変えうる ctx — 鍵を進めた後でハンドルが尽きる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn create_snapshot(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _process): (u32, u32)) -> Result<Reply, End> {
-    if !process_snapshot(flags) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, ProcessNumber)) -> Result<Reply, End>)]
+fn create_snapshot(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _process): (Flags, ProcessNumber)) -> Result<Reply, End> {
+    if !process_snapshot(flags.0) {
         return Err(unsupported("CreateToolhelp32Snapshot", Kernel32Case::SnapshotFlags));
     }
     let processes = running(ctx)?;

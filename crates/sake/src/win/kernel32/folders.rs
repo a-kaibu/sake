@@ -10,6 +10,7 @@ pub(super) mod security;
 pub(super) mod system;
 pub(super) mod wide;
 
+use crate::win::args::DataLength;
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -34,19 +35,19 @@ use crate::svc::attributes::{self, Attributes, Marks};
 
 /// ディレクトリとファイルを作る・消す関数。
 pub static APIS: [Api; 13] = [
-    api!(Kernel32, "CreateDirectoryA", create_directory_a),
-    api!(Kernel32, "CreateDirectoryW", create_directory_w),
-    api!(Kernel32, "RemoveDirectoryA", remove_directory_a),
-    api!(Kernel32, "RemoveDirectoryW", remove_directory_w),
-    api!(Kernel32, "DeleteFileA", delete_file_a),
-    api!(Kernel32, "DeleteFileW", delete_file_w),
-    api!(Kernel32, "GetCurrentDirectoryA", get_current_directory_a),
-    api!(Kernel32, "SetCurrentDirectoryA", set_current_directory_a),
-    api!(Kernel32, "SetCurrentDirectoryW", set_current_directory_w),
-    api!(Kernel32, "GetWindowsDirectoryA", get_windows_directory_a),
-    api!(Kernel32, "GetSystemDirectoryA", get_system_directory_a),
-    api!(Kernel32, "GetSystemWow64DirectoryA", get_system_wow64_directory_a),
-    api!(Kernel32, "GetTempPathA", get_temp_path_a),
+    api!(Kernel32, "CreateDirectoryA", typed create_directory_a),
+    api!(Kernel32, "CreateDirectoryW", typed create_directory_w),
+    api!(Kernel32, "RemoveDirectoryA", typed remove_directory_a),
+    api!(Kernel32, "RemoveDirectoryW", typed remove_directory_w),
+    api!(Kernel32, "DeleteFileA", typed delete_file_a),
+    api!(Kernel32, "DeleteFileW", typed delete_file_w),
+    api!(Kernel32, "GetCurrentDirectoryA", typed get_current_directory_a),
+    api!(Kernel32, "SetCurrentDirectoryA", typed set_current_directory_a),
+    api!(Kernel32, "SetCurrentDirectoryW", typed set_current_directory_w),
+    api!(Kernel32, "GetWindowsDirectoryA", typed get_windows_directory_a),
+    api!(Kernel32, "GetSystemDirectoryA", typed get_system_directory_a),
+    api!(Kernel32, "GetSystemWow64DirectoryA", typed get_system_wow64_directory_a),
+    api!(Kernel32, "GetTempPathA", typed get_temp_path_a),
 ];
 
 /// Windows のディレクトリの名前 (`C:\\Windows`、CI の Windows 実機と同じ、guest/windir.golden)。
@@ -408,11 +409,11 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
 /// - 失敗: 変えうる ctx — `change` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
+fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryA";
-    security::plain_security(ctx, API, security)?;
-    change(ctx, API, name, Chars::Ansi, Change::CreateDirectory)
+    security::plain_security(ctx, API, security.get())?;
+    change(ctx, API, name.get(), Chars::Ansi, Change::CreateDirectory)
 }
 
 /// # 契約
@@ -422,11 +423,11 @@ fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u
 /// - 失敗: 変えうる ctx — `change` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
+fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryW";
-    security::plain_security(ctx, API, security)?;
-    change(ctx, API, name, Chars::Wide, Change::CreateDirectory)
+    security::plain_security(ctx, API, security.get())?;
+    change(ctx, API, name.get(), Chars::Wide, Change::CreateDirectory)
 }
 
 /// # 契約
@@ -436,9 +437,9 @@ fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u
 /// - 失敗: 変えうる ctx — `change` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn remove_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    change(ctx, "RemoveDirectoryA", name, Chars::Ansi, Change::RemoveDirectory)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn remove_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    change(ctx, "RemoveDirectoryA", name.get(), Chars::Ansi, Change::RemoveDirectory)
 }
 
 /// # 契約
@@ -448,9 +449,9 @@ fn remove_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resul
 /// - 失敗: 変えうる ctx — `change` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn remove_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    change(ctx, "RemoveDirectoryW", name, Chars::Wide, Change::RemoveDirectory)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn remove_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    change(ctx, "RemoveDirectoryW", name.get(), Chars::Wide, Change::RemoveDirectory)
 }
 
 /// # 契約
@@ -460,9 +461,9 @@ fn remove_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resul
 /// - 失敗: 変えうる ctx — `change` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn delete_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    change(ctx, "DeleteFileA", name, Chars::Ansi, Change::RemoveFile)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn delete_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    change(ctx, "DeleteFileA", name.get(), Chars::Ansi, Change::RemoveFile)
 }
 
 /// # 契約
@@ -472,9 +473,9 @@ fn delete_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Rep
 /// - 失敗: 変えうる ctx — `change` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn delete_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    change(ctx, "DeleteFileW", name, Chars::Wide, Change::RemoveFile)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn delete_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    change(ctx, "DeleteFileW", name.get(), Chars::Wide, Change::RemoveFile)
 }
 
 /// 一覧の DLL のうち、システムのディレクトリでなく `C:\Windows` にあるもの (TWAIN のデータソースの管理者)。
@@ -557,14 +558,14 @@ const fn directory_answer(length: u32, size: u32) -> (bool, u32) {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength, Va)) -> Result<Reply, End>)]
+fn get_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetCurrentDirectoryA";
     let name = current_name(&ctx.dll().current_dir, ctx.core().code_page).map_err(|error| match error {
         PathError::Unsupported(case) => unsupported(API, case),
         PathError::Guest(_) => state("現在のディレクトリの名前の誤り"),
     })?;
-    write_directory(ctx, API, Out { buffer, size }, &name)
+    write_directory(ctx, API, Out { buffer: buffer.get(), size: size.0 }, &name)
 }
 
 /// Windows のディレクトリの名前を読む。
@@ -576,9 +577,9 @@ fn get_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_windows_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (u32, u32)) -> Result<Reply, End> {
-    write_system_name(ctx, "GetWindowsDirectoryA", Chars::Ansi, &[WINDOWS], Out { buffer, size })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
+fn get_windows_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, DataLength)) -> Result<Reply, End> {
+    write_system_name(ctx, "GetWindowsDirectoryA", Chars::Ansi, &[WINDOWS], Out { buffer: buffer.get(), size: size.0 })
 }
 
 /// GetTempPathA が順に読む環境変数 (Windows 実機 guest/temppath.golden: TMP、無ければ TEMP、無ければ USERPROFILE)。
@@ -623,15 +624,15 @@ fn temp_name(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<TempName,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_temp_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength, Va)) -> Result<Reply, End>)]
+fn get_temp_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetTempPathA";
     let mut units = temp_name(ctx, API)?.full;
     if units.last() != Some(&BACKSLASH) {
         units.push(BACKSLASH);
     }
     let name = encode_units(&units, ctx.core().code_page).map_err(|error| name_error(API, error))?;
-    write_directory(ctx, API, Out { buffer, size }, &name)
+    write_directory(ctx, API, Out { buffer: buffer.get(), size: size.0 }, &name)
 }
 
 #[cfg(kani)]
@@ -657,9 +658,9 @@ fn get_system_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, Capacity(siz
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_system_wow64_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (u32, u32)) -> Result<Reply, End> {
-    write_system_name(ctx, "GetSystemWow64DirectoryA", Chars::Ansi, &[WINDOWS, SYSTEM_WOW64], Out { buffer, size })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
+fn get_system_wow64_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, DataLength)) -> Result<Reply, End> {
+    write_system_name(ctx, "GetSystemWow64DirectoryA", Chars::Ansi, &[WINDOWS, SYSTEM_WOW64], Out { buffer: buffer.get(), size: size.0 })
 }
 
 /// C: の根からの部分 `parts` のシステムのディレクトリの名前を、文字の形 `chars` で書く。
@@ -696,11 +697,11 @@ fn write_system_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: 
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn set_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn set_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SetCurrentDirectoryA";
-    let text = match read_name(ctx.process(), ctx.env(), at, API, name)? {
+    let text = match read_name(ctx.process(), ctx.env(), at, API, name.get())? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
@@ -725,9 +726,9 @@ fn set_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> 
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn set_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    let path = match read_path_in(ctx, "SetCurrentDirectoryW", name, Chars::Wide)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn set_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    let path = match read_path_in(ctx, "SetCurrentDirectoryW", name.get(), Chars::Wide)? {
         Named::Path(path) => path,
         Named::Fail(error) => return ctx.fail(wide_directory_error(error), FALSE),
         Named::Raise(reply) => return Ok(reply),

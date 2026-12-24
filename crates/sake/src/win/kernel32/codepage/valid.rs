@@ -12,6 +12,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{CodePageNumber, Flags, LocaleNumber};
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::Reply;
@@ -21,8 +22,8 @@ use crate::win::kernel32::Kernel32;
 
 /// コードページが使えるかの関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "IsValidCodePage", is_valid_code_page),
-    api!(Kernel32, "IsValidLocale", is_valid_locale),
+    api!(Kernel32, "IsValidCodePage", typed is_valid_code_page),
+    api!(Kernel32, "IsValidLocale", typed is_valid_locale),
 ];
 
 /// 測ったコードページの番号と、IsValidCodePage の答え (番号の小さい順)。
@@ -84,9 +85,9 @@ pub fn measured_validity(page: u32) -> Option<bool> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn is_valid_code_page(_ctx: &mut Ctx<'_, '_, Kernel32>, (page,): (u32,)) -> Result<Reply, End> {
-    match measured_validity(page) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber,)) -> Result<Reply, End>)]
+fn is_valid_code_page(_ctx: &mut Ctx<'_, '_, Kernel32>, (page,): (CodePageNumber,)) -> Result<Reply, End> {
+    match measured_validity(page.0) {
         Some(true) => Ok(Reply::Return(TRUE)),
         Some(false) => Ok(Reply::Return(FALSE)),
         None => Err(unsupported("IsValidCodePage", Kernel32Case::UnmeasuredCodePage)),
@@ -139,9 +140,9 @@ pub fn measured_locale_validity(locale: u32, flags: u32) -> Option<bool> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn is_valid_locale(_ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags): (u32, u32)) -> Result<Reply, End> {
-    match measured_locale_validity(locale, flags) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags)) -> Result<Reply, End>)]
+fn is_valid_locale(_ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags): (LocaleNumber, Flags)) -> Result<Reply, End> {
+    match measured_locale_validity(locale.0, flags.0) {
         Some(true) => Ok(Reply::Return(TRUE)),
         Some(false) => Ok(Reply::Return(FALSE)),
         None => Err(unsupported("IsValidLocale", Kernel32Case::UnmeasuredLocaleValidity)),

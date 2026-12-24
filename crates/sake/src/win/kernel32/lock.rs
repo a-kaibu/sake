@@ -7,6 +7,7 @@
 use crate::end::End;
 use crate::svc::files::{FileKey, Files, Hold, Span};
 use crate::win::api::{Api, CURRENT_PROCESS, FALSE, TRUE, api, pseudo, unsupported};
+use crate::win::args::{DataLength, Number};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -16,9 +17,9 @@ use crate::win::{Reply, state};
 
 /// 関数の表。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "LockFile", lock_file),
-    api!(Kernel32, "UnlockFile", unlock_file),
-    api!(Kernel32, "FlushFileBuffers", flush_file_buffers),
+    api!(Kernel32, "LockFile", typed lock_file),
+    api!(Kernel32, "UnlockFile", typed unlock_file),
+    api!(Kernel32, "FlushFileBuffers", typed flush_file_buffers),
 ];
 
 /// 錠と書き出しの相手になるもの。
@@ -105,9 +106,9 @@ fn lock_alone(files: &mut Files, key: FileKey, span: Span) -> bool {
 /// - 失敗: 変えうる ctx — `change_lock` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn lock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_high): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    change_lock(ctx, "LockFile", handle, [low, high, len, len_high], lock_alone, WinError::LOCK_VIOLATION)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Number, Number, DataLength, DataLength)) -> Result<Reply, End>)]
+fn lock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_high): (Handle, Number, Number, DataLength, DataLength)) -> Result<Reply, End> {
+    change_lock(ctx, "LockFile", handle.0, [low.0, high.0, len.0, len_high.0], lock_alone, WinError::LOCK_VIOLATION)
 }
 
 /// 錠を外し、その錠が外れるのを待っていたスレッドに掛ける。
@@ -120,9 +121,9 @@ fn lock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_high)
 /// - 順序: 錠を外してから待ちに掛ける
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn unlock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_high): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let reply = change_lock(ctx, "UnlockFile", handle, [low, high, len, len_high], Files::unlock, WinError::NOT_LOCKED)?;
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Number, Number, DataLength, DataLength)) -> Result<Reply, End>)]
+fn unlock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_high): (Handle, Number, Number, DataLength, DataLength)) -> Result<Reply, End> {
+    let reply = change_lock(ctx, "UnlockFile", handle.0, [low.0, high.0, len.0, len_high.0], Files::unlock, WinError::NOT_LOCKED)?;
     let (dll, core, env) = ctx.parts();
     lockex::freed(dll, core, env)?;
     Ok(reply)
@@ -138,17 +139,17 @@ fn unlock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_hig
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中か、待ちを始める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn flush_file_buffers(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn flush_file_buffers(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
     const API: &str = "FlushFileBuffers";
-    let object = ctx.core().handles.get(Handle(handle));
+    let object = ctx.core().handles.get(handle);
     if let Some(Object::Pipe(end)) = object {
         return pipe::flush(ctx, end);
     }
     let flushes = if let Some(Object::ConsoleOutput(_)) = object {
         Flushes::Written
     } else {
-        match lockable(ctx, API, handle)? {
+        match lockable(ctx, API, handle.0)? {
             Lockable::File(key) => {
                 if ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?.writable() { Flushes::Written } else { Flushes::ReadOnly }
             }

@@ -11,6 +11,8 @@
 //! 規則は全て Windows 実機で測った (guest/filemap.golden・guest/filemap2.golden・guest/sharemap.golden)。ファイルを裏にする
 //! 写像は [`backed`] にある。
 
+use crate::guest::Va;
+use crate::win::args::{AccessMask, Bool32, DataLength, Number, Protection};
 use kome::{BackingId, Prot};
 
 use crate::end::{End, or_limit};
@@ -29,14 +31,14 @@ use crate::win::state;
 
 /// 関数の表。
 pub static APIS: [Api; 8] = [
-    api!(Kernel32, "CreateFileMappingA", create_file_mapping_a),
-    api!(Kernel32, "CreateFileMappingW", create_file_mapping_w),
-    api!(Kernel32, "OpenFileMappingA", open_file_mapping_a),
-    api!(Kernel32, "OpenFileMappingW", open_file_mapping_w),
-    api!(Kernel32, "MapViewOfFile", map_view_of_file),
-    api!(Kernel32, "MapViewOfFileEx", map_view_of_file_ex),
-    api!(Kernel32, "UnmapViewOfFile", unmap_view_of_file),
-    api!(Kernel32, "FlushViewOfFile", flush_view_of_file),
+    api!(Kernel32, "CreateFileMappingA", typed create_file_mapping_a),
+    api!(Kernel32, "CreateFileMappingW", typed create_file_mapping_w),
+    api!(Kernel32, "OpenFileMappingA", typed open_file_mapping_a),
+    api!(Kernel32, "OpenFileMappingW", typed open_file_mapping_w),
+    api!(Kernel32, "MapViewOfFile", typed map_view_of_file),
+    api!(Kernel32, "MapViewOfFileEx", typed map_view_of_file_ex),
+    api!(Kernel32, "UnmapViewOfFile", typed unmap_view_of_file),
+    api!(Kernel32, "FlushViewOfFile", typed flush_view_of_file),
 ];
 
 /// INVALID_HANDLE_VALUE (ページファイルの写像)。
@@ -346,11 +348,11 @@ pub(in crate::win) const fn span(len: u32, offset: u32, size: u32, exact: bool) 
 /// - 失敗: 変えうる ctx — [`create_mapping`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_file_mapping_a(ctx: &mut Ctx<'_, '_, Kernel32>, (file, security, protect, high, low, name): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Protection, Number, Number, Va)) -> Result<Reply, End>)]
+fn create_file_mapping_a(ctx: &mut Ctx<'_, '_, Kernel32>, (file, security, protect, high, low, name): (Handle, Va, Protection, Number, Number, Va)) -> Result<Reply, End> {
     const API: &str = "CreateFileMappingA";
-    let name = objects::read_name(ctx, API, name)?;
-    create_mapping(ctx, API, [file, security, protect, high, low], name)
+    let name = objects::read_name(ctx, API, name.get())?;
+    create_mapping(ctx, API, [file.0, security.get(), protect.0, high.0, low.0], name)
 }
 
 /// `CreateFileMappingW`。
@@ -362,11 +364,11 @@ fn create_file_mapping_a(ctx: &mut Ctx<'_, '_, Kernel32>, (file, security, prote
 /// - 失敗: 変えうる ctx — [`create_mapping`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_file_mapping_w(ctx: &mut Ctx<'_, '_, Kernel32>, (file, security, protect, high, low, name): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Protection, Number, Number, Va)) -> Result<Reply, End>)]
+fn create_file_mapping_w(ctx: &mut Ctx<'_, '_, Kernel32>, (file, security, protect, high, low, name): (Handle, Va, Protection, Number, Number, Va)) -> Result<Reply, End> {
     const API: &str = "CreateFileMappingW";
-    let name = objects::read_name_wide(ctx, API, name)?;
-    create_mapping(ctx, API, [file, security, protect, high, low], name)
+    let name = objects::read_name_wide(ctx, API, name.get())?;
+    create_mapping(ctx, API, [file.0, security.get(), protect.0, high.0, low.0], name)
 }
 
 /// 写像を作る (`[ファイル, セキュリティ属性, 保護の指定, 大きさの上位, 大きさの下位]`)。
@@ -480,11 +482,11 @@ fn section_handle(ctx: &mut Ctx<'_, '_, Kernel32>, key: SectionKey, rights: Sect
 /// - 失敗: 変えうる ctx — [`open_mapping`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_file_mapping_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, Va)) -> Result<Reply, End>)]
+fn open_file_mapping_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "OpenFileMappingA";
-    let name = objects::read_name(ctx, API, name)?;
-    open_mapping(ctx, API, (access, inherit), name)
+    let name = objects::read_name(ctx, API, name.get())?;
+    open_mapping(ctx, API, (access.0, inherit.0), name)
 }
 
 /// `OpenFileMappingW`。
@@ -496,11 +498,11 @@ fn open_file_mapping_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name):
 /// - 失敗: 変えうる ctx — [`open_mapping`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_file_mapping_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, Va)) -> Result<Reply, End>)]
+fn open_file_mapping_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "OpenFileMappingW";
-    let name = objects::read_name_wide(ctx, API, name)?;
-    open_mapping(ctx, API, (access, inherit), name)
+    let name = objects::read_name_wide(ctx, API, name.get())?;
+    open_mapping(ctx, API, (access.0, inherit.0), name)
 }
 
 /// 名前 `name` の写像を開く (OpenFileMappingA・OpenFileMappingW)。
@@ -537,9 +539,9 @@ fn open_mapping(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (access, inh
 /// - 失敗: 変えうる ctx — [`map_view`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn map_view_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (mapping, access, high, low, size): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    map_view(ctx, "MapViewOfFile", (mapping, access, high, low, size, 0))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, AccessMask, Number, Number, DataLength)) -> Result<Reply, End>)]
+fn map_view_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (mapping, access, high, low, size): (Handle, AccessMask, Number, Number, DataLength)) -> Result<Reply, End> {
+    map_view(ctx, "MapViewOfFile", (mapping, access, high, low, size, Va::new(0)))
 }
 
 /// # 契約
@@ -549,8 +551,8 @@ fn map_view_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (mapping, access, high, low
 /// - 失敗: 変えうる ctx — [`map_view`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn map_view_of_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (mapping, access, high, low, size, base): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, AccessMask, Number, Number, DataLength, Va)) -> Result<Reply, End>)]
+fn map_view_of_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (mapping, access, high, low, size, base): (Handle, AccessMask, Number, Number, DataLength, Va)) -> Result<Reply, End> {
     map_view(ctx, "MapViewOfFileEx", (mapping, access, high, low, size, base))
 }
 
@@ -563,23 +565,23 @@ fn map_view_of_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (mapping, access, high, 
 /// - 失敗: 変えうる ctx — 見え方を置く途中か、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (mapping, access, high, low, size, base): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    pseudo(api, mapping)?;
-    if mapping == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Handle, AccessMask, Number, Number, DataLength, Va)) -> Result<Reply, End>)]
+fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (mapping, access, high, low, size, base): (Handle, AccessMask, Number, Number, DataLength, Va)) -> Result<Reply, End> {
+    pseudo(api, mapping.0)?;
+    if mapping.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    let (key, rights) = match ctx.core().handles.get(Handle(mapping)) {
+    let (key, rights) = match ctx.core().handles.get(mapping) {
         Some(Object::Section(key, rights)) => (key, rights),
         Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(..) | Object::Process(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) | Object::Desktop | Object::Station) | None => {
             return Err(unsupported(api, Kernel32Case::MapViewOfOtherHandle));
         }
     };
-    let Some(kind) = view_kind(access) else { return Err(unsupported(api, Kernel32Case::UnmeasuredViewAccess)) };
-    if high != 0 && allowed(ctx.dll().mappings.get(key).ok_or(state("ハンドルの写像が無い"))?.protect, rights, kind) == Allowed::Yes {
+    let Some(kind) = view_kind(access.0) else { return Err(unsupported(api, Kernel32Case::UnmeasuredViewAccess)) };
+    if high.0 != 0 && allowed(ctx.dll().mappings.get(key).ok_or(state("ハンドルの写像が無い"))?.protect, rights, kind) == Allowed::Yes {
         return Err(unsupported(api, Kernel32Case::MappingOver4GiB));
     }
-    match viewed(ctx, api, (key, rights, kind), (low, size, base))? {
+    match viewed(ctx, api, (key, rights, kind), (low.0, size.0, base.get()))? {
         Ok(at) => Ok(Reply::Return(at)),
         Err(error) => ctx.fail(error, 0),
     }
@@ -643,9 +645,9 @@ pub(in crate::win) fn read_only(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static s
 /// - 失敗: 変えうる ctx — 外す途中か、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn unmap_view_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (base,): (u32,)) -> Result<Reply, End> {
-    match needs::unmap_view(ctx, base)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn unmap_view_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (base,): (Va,)) -> Result<Reply, End> {
+    match needs::unmap_view(ctx, base.get())? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(error) => ctx.fail(error, FALSE),
     }
@@ -658,9 +660,9 @@ fn unmap_view_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (base,): (u32,)) -> Resul
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn flush_view_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (base, size): (u32, u32)) -> Result<Reply, End> {
-    if needs::view_flushes(ctx, base, size) { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::INVALID_ADDRESS, FALSE) }
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
+fn flush_view_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (base, size): (Va, DataLength)) -> Result<Reply, End> {
+    if needs::view_flushes(ctx, base.get(), size.0) { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::INVALID_ADDRESS, FALSE) }
 }
 
 /// 写像のハンドルを閉じた (CloseHandle) ことを数え、最後のハンドルなら名前を消す。見え方も無ければ写像の実体を放す。

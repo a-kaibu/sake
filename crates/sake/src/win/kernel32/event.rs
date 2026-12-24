@@ -1,5 +1,7 @@
 //! イベント (kernel32 の CreateEventA・CreateEventW・OpenEventA・OpenEventW・SetEvent・ResetEvent)。名前は [`crate::win::objects`] の名前空間にある。
 
+use crate::guest::Va;
+use crate::win::args::{AccessMask, Bool32};
 use crate::win::cases::Kernel32Case;
 use kome::{
     Resource, SignalMode, SignalOp, SignalSpec,
@@ -16,12 +18,12 @@ use crate::win::kernel32::Kernel32;
 
 /// 関数の表。
 pub static APIS: [Api; 6] = [
-    api!(Kernel32, "CreateEventA", create_event_a),
-    api!(Kernel32, "CreateEventW", create_event_w),
-    api!(Kernel32, "OpenEventA", open_event_a),
-    api!(Kernel32, "OpenEventW", open_event_w),
-    api!(Kernel32, "SetEvent", set_event),
-    api!(Kernel32, "ResetEvent", reset_event),
+    api!(Kernel32, "CreateEventA", typed create_event_a),
+    api!(Kernel32, "CreateEventW", typed create_event_w),
+    api!(Kernel32, "OpenEventA", typed open_event_a),
+    api!(Kernel32, "OpenEventW", typed open_event_w),
+    api!(Kernel32, "SetEvent", typed set_event),
+    api!(Kernel32, "ResetEvent", typed reset_event),
 ];
 
 /// 名前 `name` の、手動か (`manual`)・初めに立つか (`initial`) のイベントを作るか開く (CreateEventA・CreateEventW)。
@@ -65,11 +67,11 @@ fn create_event(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (security, m
 /// - 失敗: 変えうる ctx — [`create_event`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Bool32, Va)) -> Result<Reply, End>)]
+fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (Va, Bool32, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "CreateEventA";
-    let name = objects::read_name(ctx, API, name)?;
-    create_event(ctx, API, (security, manual, initial), name)
+    let name = objects::read_name(ctx, API, name.get())?;
+    create_event(ctx, API, (security.get(), manual.0, initial.0), name)
 }
 
 /// `CreateEventW`。
@@ -81,11 +83,11 @@ fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, n
 /// - 失敗: 変えうる ctx — [`create_event`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Bool32, Va)) -> Result<Reply, End>)]
+fn create_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (Va, Bool32, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "CreateEventW";
-    let name = objects::read_name_wide(ctx, API, name)?;
-    create_event(ctx, API, (security, manual, initial), name)
+    let name = objects::read_name_wide(ctx, API, name.get())?;
+    create_event(ctx, API, (security.get(), manual.0, initial.0), name)
 }
 
 /// 合図 `object` (名前空間では `shared`) の新しいハンドルを `wrap` で包んで作る (同じ名前で作るか開くとき)。
@@ -158,9 +160,9 @@ fn signal_handle(ctx: &mut Ctx<'_, '_, Kernel32>, spec: SignalSpec, wrap: fn(kom
 /// - 失敗: 変えうる ctx — 印を立てるか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn set_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    mark("SetEvent", ctx, handle, Mark::Set)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn set_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    mark("SetEvent", ctx, handle.0, Mark::Set)
 }
 
 /// # 契約
@@ -170,9 +172,9 @@ fn set_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply
 /// - 失敗: 変えうる ctx — 印を下ろすか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn reset_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    mark("ResetEvent", ctx, handle, Mark::Reset)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn reset_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    mark("ResetEvent", ctx, handle.0, Mark::Reset)
 }
 
 /// イベントの印の変え方。
@@ -275,11 +277,11 @@ pub(super) fn open_signal(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (a
 /// - 失敗: 変えうる ctx — [`open_signal`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, Va)) -> Result<Reply, End>)]
+fn open_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "OpenEventA";
-    let name = objects::read_name(ctx, API, name)?;
-    open_signal(ctx, API, (access, inherit), name, Signal::Event)
+    let name = objects::read_name(ctx, API, name.get())?;
+    open_signal(ctx, API, (access.0, inherit.0), name, Signal::Event)
 }
 
 /// `OpenEventW(権利, 継承, 名前)`。
@@ -291,9 +293,9 @@ fn open_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, 
 /// - 失敗: 変えうる ctx — [`open_signal`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, Va)) -> Result<Reply, End>)]
+fn open_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "OpenEventW";
-    let name = objects::read_name_wide(ctx, API, name)?;
-    open_signal(ctx, API, (access, inherit), name, Signal::Event)
+    let name = objects::read_name_wide(ctx, API, name.get())?;
+    open_signal(ctx, API, (access.0, inherit.0), name, Signal::Event)
 }

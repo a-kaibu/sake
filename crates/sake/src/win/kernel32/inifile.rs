@@ -24,6 +24,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{DataLength, Number};
 use kome::IoOutcome;
 
 use crate::end::End;
@@ -47,8 +48,8 @@ use sake_cpu::exec::Access;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetPrivateProfileStringA", get_private_profile_string_a),
-    api!(Kernel32, "GetPrivateProfileIntA", get_private_profile_int_a),
+    api!(Kernel32, "GetPrivateProfileStringA", typed get_private_profile_string_a),
+    api!(Kernel32, "GetPrivateProfileIntA", typed get_private_profile_int_a),
 ];
 
 /// 引数の名前と既定の値の長さの上限 (これより長い文字列は測っていない)。
@@ -603,21 +604,21 @@ fn buffer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: u32, size: u3
 /// - 失敗: 変えうる ctx — 引数を読むかファイルを開く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_private_profile_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (section, key, default, out, size, file): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn get_private_profile_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (section, key, default, out, size, file): (Va, Va, Va, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetPrivateProfileStringA";
-    let out = buffer(ctx, API, out, size)?;
-    let section = read_label(ctx, API, section)?;
-    let key = read_label(ctx, API, key)?;
-    let default = read_text(ctx, API, default)?.unwrap_or_default();
+    let out = buffer(ctx, API, out.get(), size.0)?;
+    let section = read_label(ctx, API, section.get())?;
+    let key = read_label(ctx, API, key.get())?;
+    let default = read_text(ctx, API, default.get())?.unwrap_or_default();
     // 既定の値は後ろの空白だけを除く (guest/profile.golden の missing_trail)。前の空白と後ろのタブは測っていない。
     let end = default.iter().rposition(|unit| *unit != 0x20).map_or(0, |last| last.saturating_add(1));
     let kept = default.get(..end).unwrap_or_default();
     if matches!(kept.first(), Some(0x20 | 0x09)) || matches!(kept.last(), Some(0x09)) {
         return Err(unsupported(API, Kernel32Case::ProfileDefaultBlankUnmeasured));
     }
-    let ask = Ask::Text { section, key, default: kept.to_vec(), size };
-    start(ctx, API, file, ask, out)
+    let ask = Ask::Text { section, key, default: kept.to_vec(), size: size.0 };
+    start(ctx, API, file.get(), ask, out)
 }
 
 /// GetPrivateProfileIntA。
@@ -629,12 +630,12 @@ fn get_private_profile_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (section, key, 
 /// - 失敗: 変えうる ctx — 引数を読むかファイルを開く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_private_profile_int_a(ctx: &mut Ctx<'_, '_, Kernel32>, (section, key, default, file): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Number, Va)) -> Result<Reply, End>)]
+fn get_private_profile_int_a(ctx: &mut Ctx<'_, '_, Kernel32>, (section, key, default, file): (Va, Va, Number, Va)) -> Result<Reply, End> {
     const API: &str = "GetPrivateProfileIntA";
-    let section = read_label(ctx, API, section)?.ok_or_else(|| unsupported(API, Kernel32Case::ProfileNullName))?;
-    let key = read_label(ctx, API, key)?.ok_or_else(|| unsupported(API, Kernel32Case::ProfileNullName))?;
-    start(ctx, API, file, Ask::Number { section, key, default }, Va::new(0))
+    let section = read_label(ctx, API, section.get())?.ok_or_else(|| unsupported(API, Kernel32Case::ProfileNullName))?;
+    let key = read_label(ctx, API, key.get())?.ok_or_else(|| unsupported(API, Kernel32Case::ProfileNullName))?;
+    start(ctx, API, file.get(), Ask::Number { section, key, default: default.0 }, Va::new(0))
 }
 
 #[cfg(test)]

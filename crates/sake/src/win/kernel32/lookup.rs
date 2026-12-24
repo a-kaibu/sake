@@ -21,6 +21,7 @@ use crate::text::Wide;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::DataLength;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -34,10 +35,10 @@ use super::path::{BACKSLASH, COLON, DOT, Ending, PathError, SPACE, current_units
 
 /// 名前を探す関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "NeedCurrentDirectoryForExePathA", need_current_directory_a),
-    api!(Kernel32, "NeedCurrentDirectoryForExePathW", need_current_directory_w),
-    api!(Kernel32, "SearchPathA", search_path_a),
-    api!(Kernel32, "SearchPathW", search_path_w),
+    api!(Kernel32, "NeedCurrentDirectoryForExePathA", typed need_current_directory_a),
+    api!(Kernel32, "NeedCurrentDirectoryForExePathW", typed need_current_directory_w),
+    api!(Kernel32, "SearchPathA", typed search_path_a),
+    api!(Kernel32, "SearchPathW", typed search_path_w),
 ];
 
 /// 読む文字列の長さの上限 (Windows の UNICODE_STRING に収まる単位の数)。
@@ -420,9 +421,9 @@ pub(super) fn ansi(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, text: &[u16])
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn search_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (places, name, extension, size, buffer, part): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    search_path(ctx, "SearchPathA", Chars::Ansi, Search { places, name, extension, size, buffer, part })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn search_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (places, name, extension, size, buffer, part): (Va, Va, Va, DataLength, Va, Va)) -> Result<Reply, End> {
+    search_path(ctx, "SearchPathA", Chars::Ansi, Search { places: places.get(), name: name.get(), extension: extension.get(), size: size.0, buffer: buffer.get(), part: part.get() })
 }
 
 /// `SearchPathW(所の並び, 名前, 拡張子, 大きさ, 入れ物, 名前の部分の番地)`。
@@ -434,9 +435,9 @@ fn search_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (places, name, extension, size
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn search_path_w(ctx: &mut Ctx<'_, '_, Kernel32>, (places, name, extension, size, buffer, part): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    search_path(ctx, "SearchPathW", Chars::Wide, Search { places, name, extension, size, buffer, part })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn search_path_w(ctx: &mut Ctx<'_, '_, Kernel32>, (places, name, extension, size, buffer, part): (Va, Va, Va, DataLength, Va, Va)) -> Result<Reply, End> {
+    search_path(ctx, "SearchPathW", Chars::Wide, Search { places: places.get(), name: name.get(), extension: extension.get(), size: size.0, buffer: buffer.get(), part: part.get() })
 }
 
 /// 実行ファイルの名前 `name` を探すのに現在のディレクトリを使うかの答え。
@@ -467,9 +468,9 @@ fn need_current_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn need_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    need_current_directory(ctx, "NeedCurrentDirectoryForExePathA", Chars::Ansi, name)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn need_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    need_current_directory(ctx, "NeedCurrentDirectoryForExePathA", Chars::Ansi, name.get())
 }
 
 /// `NeedCurrentDirectoryForExePathW(名前)`。
@@ -481,9 +482,9 @@ fn need_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) ->
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn need_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    need_current_directory(ctx, "NeedCurrentDirectoryForExePathW", Chars::Wide, name)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn need_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    need_current_directory(ctx, "NeedCurrentDirectoryForExePathW", Chars::Wide, name.get())
 }
 
 #[cfg(test)]

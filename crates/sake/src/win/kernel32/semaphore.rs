@@ -5,6 +5,7 @@
 //! waveOut の音は、出し終えた区画ごとに ReleaseSemaphore し、音のスレッドがそれを待つ
 //! (guest/semaphore.golden)。
 
+use crate::win::args::{AccessMask, Bool32, Number};
 use crate::win::cases::Kernel32Case;
 use kome::{SignalMode, SignalOp, SignalSpec};
 
@@ -22,10 +23,10 @@ use crate::win::kernel32::objects::{self, Shared};
 
 /// セマフォの関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "CreateSemaphoreA", create_semaphore_a),
-    api!(Kernel32, "CreateSemaphoreW", create_semaphore_w),
-    api!(Kernel32, "OpenSemaphoreA", open_semaphore_a),
-    api!(Kernel32, "ReleaseSemaphore", release_semaphore),
+    api!(Kernel32, "CreateSemaphoreA", typed create_semaphore_a),
+    api!(Kernel32, "CreateSemaphoreW", typed create_semaphore_w),
+    api!(Kernel32, "OpenSemaphoreA", typed open_semaphore_a),
+    api!(Kernel32, "ReleaseSemaphore", typed release_semaphore),
 ];
 
 /// # 契約
@@ -35,9 +36,9 @@ pub static APIS: [Api; 4] = [
 /// - 失敗: 変えうる ctx — [`create_semaphore`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, initial, maximum, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    create_semaphore(ctx, "CreateSemaphoreA", security, (initial, maximum), (name, Chars::Ansi))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Number, Va)) -> Result<Reply, End>)]
+fn create_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, initial, maximum, name): (Va, Number, Number, Va)) -> Result<Reply, End> {
+    create_semaphore(ctx, "CreateSemaphoreA", security.get(), (initial.0, maximum.0), (name.get(), Chars::Ansi))
 }
 
 /// # 契約
@@ -47,9 +48,9 @@ fn create_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, initial, maxim
 /// - 失敗: 変えうる ctx — [`create_semaphore`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_semaphore_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, initial, maximum, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    create_semaphore(ctx, "CreateSemaphoreW", security, (initial, maximum), (name, Chars::Wide))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Number, Va)) -> Result<Reply, End>)]
+fn create_semaphore_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, initial, maximum, name): (Va, Number, Number, Va)) -> Result<Reply, End> {
+    create_semaphore(ctx, "CreateSemaphoreW", security.get(), (initial.0, maximum.0), (name.get(), Chars::Wide))
 }
 
 /// 始めの数と最大の数の指定 `initial`・`maximum` のセマフォの数 (始め、最大)。
@@ -108,32 +109,32 @@ fn create_semaphore(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security
 /// - 失敗: 変えうる ctx — [`super::event::open_signal`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, Va)) -> Result<Reply, End>)]
+fn open_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "OpenSemaphoreA";
-    let name = objects::read_name(ctx, API, name)?;
-    super::event::open_signal(ctx, API, (access, inherit), name, super::event::Signal::Semaphore)
+    let name = objects::read_name(ctx, API, name.get())?;
+    super::event::open_signal(ctx, API, (access.0, inherit.0), name, super::event::Signal::Semaphore)
 }
 
 /// 数を `count` 増やし、前の数を書いて (NULL なら書かず) TRUE。正でない `count` は ERROR_INVALID_PARAMETER、最大の数を超えるなら数を変えずに ERROR_TOO_MANY_POSTS、セマフォでなければ ERROR_INVALID_HANDLE で FALSE。前の数を書けなければ access violation (数は増えたまま)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn release_semaphore(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, count, previous): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Number, Va)) -> Result<Reply, End>)]
+fn release_semaphore(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, count, previous): (Handle, Number, Va)) -> Result<Reply, End> {
     let process = ctx.process();
-    pseudo("ReleaseSemaphore", handle)?;
-    let Some(Object::Semaphore(object)) = ctx.core().handles.get(Handle(handle)) else {
+    pseudo("ReleaseSemaphore", handle.0)?;
+    let Some(Object::Semaphore(object)) = ctx.core().handles.get(handle) else {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     };
-    if count.cast_signed() <= 0 {
+    if count.0.cast_signed() <= 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let before = match ctx.env().kernel.signal(process, object, SignalOp::Add(u64::from(count))) {
+    let before = match ctx.env().kernel.signal(process, object, SignalOp::Add(u64::from(count.0))) {
         Ok(before) => before,
         Err(kome::Error::Refused(kome::Refusal::SignalOverflow)) => return ctx.fail(WinError::TOO_MANY_POSTS, FALSE),
         Err(error) => return Err(End::from(error)),
     };
-    if previous != 0 {
+    if previous.get() != 0 {
         let before = u32::try_from(before).unwrap_or(u32::MAX);
-        if let Err(reply) = ctx.write_or_raise(Va::new(previous), &before.to_le_bytes())? {
+        if let Err(reply) = ctx.write_or_raise(previous, &before.to_le_bytes())? {
             return Ok(reply);
         }
     }

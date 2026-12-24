@@ -3,6 +3,8 @@
 //! 終わるプロセスのスレッドは DLL の初期化の関数にも TLS の関数にも何も知らせずに終わる (`ExitProcess` との違い。Windows 実機
 //! guest/termproc.golden の self.detach と leave.detach)。
 
+use crate::win::args::ExitNumber;
+use crate::win::handles::Handle;
 use kome::ExitCode;
 
 use crate::end::End;
@@ -15,7 +17,7 @@ use crate::win::kernel32::whom::{Right, Target, target_of};
 
 /// 関数の表。
 pub static APIS: [Api; 1] = [
-    api!(Kernel32, "TerminateProcess", terminate_process),
+    api!(Kernel32, "TerminateProcess", typed terminate_process),
 ];
 
 /// # 契約
@@ -25,10 +27,10 @@ pub static APIS: [Api; 1] = [
 /// - 失敗: 変えうる ctx — 終わらせる途中か、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn terminate_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code): (u32, u32)) -> Result<Reply, End> {
-    let found = target_of(ctx, "TerminateProcess", handle, Right::Terminate)?;
-    let code = ExitCode::new(u64::from(code));
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, ExitNumber)) -> Result<Reply, End>)]
+fn terminate_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code): (Handle, ExitNumber)) -> Result<Reply, End> {
+    let found = target_of(ctx, "TerminateProcess", handle.0, Right::Terminate)?;
+    let code = ExitCode::new(u64::from(code.0));
     match found {
         Ok(Target::Own) => {
             let process = ctx.process();

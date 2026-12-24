@@ -8,8 +8,10 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::svc::stamps::Stamp;
 use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::args::Number;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
+use crate::win::handles::Handle;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::folders::{Chars, file_bits};
 use crate::win::kernel32::look::{Kind, Looked, length_of, look};
@@ -18,9 +20,9 @@ use crate::win::{Core, Env, Reply, state};
 
 /// ファイルの情報の関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "GetFileAttributesExW", get_file_attributes_ex_w),
-    api!(Kernel32, "GetFileInformationByHandle", get_file_information_by_handle),
-    api!(Kernel32, "GetFileTime", get_file_time),
+    api!(Kernel32, "GetFileAttributesExW", typed get_file_attributes_ex_w),
+    api!(Kernel32, "GetFileInformationByHandle", typed get_file_information_by_handle),
+    api!(Kernel32, "GetFileTime", typed get_file_time),
 ];
 
 /// GetFileExInfoStandard。
@@ -122,15 +124,15 @@ fn bytes_of(fields: &[u32]) -> Vec<u8> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, level, out): (u32, u32, u32)) -> Result<Reply, End> {
-    if level != STANDARD {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Va)) -> Result<Reply, End>)]
+fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, level, out): (Va, Number, Va)) -> Result<Reply, End> {
+    if level.0 != STANDARD {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    if name == 0 {
+    if name.get() == 0 {
         return ctx.fail(WinError::PATH_NOT_FOUND, FALSE);
     }
-    let seen = match look(ctx, "GetFileAttributesExW", name, Chars::Wide)? {
+    let seen = match look(ctx, "GetFileAttributesExW", name.get(), Chars::Wide)? {
         Looked::There(seen) => seen,
         Looked::Fail(error) => return ctx.fail(error, FALSE),
         Looked::Raise(reply) => return Ok(reply),
@@ -141,7 +143,7 @@ fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, level, out):
     };
     let now = file_time(ctx);
     let stamp = ctx.parts().1.files.stamps().of(&seen.path.folded(), now);
-    if let Err(reply) = ctx.write_or_raise(Va::new(out), &bytes_of(&attribute_data(seen.attributes, stamp, len)))? {
+    if let Err(reply) = ctx.write_or_raise(out, &bytes_of(&attribute_data(seen.attributes, stamp, len)))? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
@@ -193,13 +195,13 @@ fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, no_de
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_file_information_by_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (u32, u32)) -> Result<Reply, End> {
-    let fields = match opened(ctx, "GetFileInformationByHandle", handle, WinError::INVALID_FUNCTION)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
+fn get_file_information_by_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handle, Va)) -> Result<Reply, End> {
+    let fields = match opened(ctx, "GetFileInformationByHandle", handle.0, WinError::INVALID_FUNCTION)? {
         Ok(opened) => opened.fields,
         Err(error) => return ctx.fail(error, FALSE),
     };
-    if let Err(reply) = ctx.write_or_raise(Va::new(out), &bytes_of(&fields))? {
+    if let Err(reply) = ctx.write_or_raise(out, &bytes_of(&fields))? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
@@ -212,15 +214,15 @@ fn get_file_information_by_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out)
 /// - 失敗: 変えうる ctx — 前の時刻を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, written): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let times = match opened(ctx, "GetFileTime", handle, WinError::INVALID_PARAMETER)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va)) -> Result<Reply, End>)]
+fn get_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, written): (Handle, Va, Va, Va)) -> Result<Reply, End> {
+    let times = match opened(ctx, "GetFileTime", handle.0, WinError::INVALID_PARAMETER)? {
         Ok(opened) => opened.times,
         Err(error) => return ctx.fail(error, FALSE),
     };
     for (at, time) in [created, accessed, written].into_iter().zip(times) {
-        if at != 0
-            && let Err(reply) = ctx.write_or_raise(Va::new(at), &time.to_le_bytes())?
+        if at.get() != 0
+            && let Err(reply) = ctx.write_or_raise(at, &time.to_le_bytes())?
         {
             return Ok(reply);
         }

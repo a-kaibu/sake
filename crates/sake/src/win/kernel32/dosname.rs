@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::DataLength;
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
@@ -22,8 +23,8 @@ use super::names::NamePage;
 
 /// 8.3 の名前を調べる関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "CheckNameLegalDOS8Dot3A", check_name_legal_a),
-    api!(Kernel32, "CheckNameLegalDOS8Dot3W", check_name_legal_w),
+    api!(Kernel32, "CheckNameLegalDOS8Dot3A", typed check_name_legal_a),
+    api!(Kernel32, "CheckNameLegalDOS8Dot3W", typed check_name_legal_w),
 ];
 
 include!(concat!(env!("OUT_DIR"), "/oem_upper_table.rs"));
@@ -96,7 +97,7 @@ fn oem_name(name: &[u16], code_page: CodePage) -> Result<Option<Vec<u8>>, Kernel
 }
 
 /// 二つの関数の引数 (名前・OEM の入れ物・その大きさ・空白を含むかの出力・使えるかの出力)。
-type Asked = (u32, u32, u32, u32, u32);
+type Asked = (Va, Va, DataLength, Va, Va);
 
 /// 二つの関数の手順。
 ///
@@ -109,11 +110,11 @@ type Asked = (u32, u32, u32, u32, u32);
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, Asked) -> Result<Reply, End>)]
 fn check_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, oem, size, spaces, legal): Asked) -> Result<Reply, End> {
-    if name == 0 || legal == 0 || (oem == 0 && size != 0) {
+    if name.get() == 0 || legal.get() == 0 || (oem.get() == 0 && size.0 != 0) {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let code_page = ctx.core().code_page;
-    let name = match read_units(ctx, api, chars, NamePage::ansi(code_page), name)? {
+    let name = match read_units(ctx, api, chars, NamePage::ansi(code_page), name.get())? {
         Ok(name) => name.unwrap_or_default(),
         Err(reply) => return Ok(reply),
     };
@@ -122,17 +123,17 @@ fn check_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, 
         let spaced = u32::from(bytes.contains(&SPACE)).to_le_bytes();
         let mut text = bytes.clone();
         text.push(0);
-        if oem != 0 && crate::guest::host_len(size) < text.len() {
+        if oem.get() != 0 && crate::guest::host_len(size.0) < text.len() {
             return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE);
         }
         for (at, value) in [(oem, text.as_slice()), (spaces, spaced.as_slice())] {
-            if at != 0 && let Err(reply) = ctx.write_or_raise(Va::new(at), value)? {
+            if at.get() != 0 && let Err(reply) = ctx.write_or_raise(at, value)? {
                 return Ok(reply);
             }
         }
     }
     let answer = u32::from(found.is_some()).to_le_bytes();
-    Ok(ctx.write_or_raise(Va::new(legal), &answer)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(ctx.write_or_raise(legal, &answer)?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// `CheckNameLegalDOS8Dot3A(名前, OEM の入れ物, 大きさ, 空白を含むか, 使えるか)`。
@@ -144,7 +145,7 @@ fn check_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Asked) -> Result<Reply, End>)]
 fn check_name_legal_a(ctx: &mut Ctx<'_, '_, Kernel32>, asked: Asked) -> Result<Reply, End> {
     check_name(ctx, "CheckNameLegalDOS8Dot3A", Chars::Ansi, asked)
 }
@@ -158,7 +159,7 @@ fn check_name_legal_a(ctx: &mut Ctx<'_, '_, Kernel32>, asked: Asked) -> Result<R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Asked) -> Result<Reply, End>)]
 fn check_name_legal_w(ctx: &mut Ctx<'_, '_, Kernel32>, asked: Asked) -> Result<Reply, End> {
     check_name(ctx, "CheckNameLegalDOS8Dot3W", Chars::Wide, asked)
 }

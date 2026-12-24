@@ -5,6 +5,7 @@
 //! 合図を 0 に戻す。古い体験版 (BGI) は、相対の期限で手動のタイマを設定し、警告可能な
 //! WaitForSingleObjectEx で待って一コマの時間を刻む (guest/waittimer.golden)。
 
+use crate::win::args::{Bool32, Millis};
 use std::num::NonZeroU64;
 
 use crate::win::cases::Kernel32Case;
@@ -22,9 +23,9 @@ use crate::win::kernel32::cycles::{Cycle, Pace};
 
 /// 待機可能タイマの関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "CreateWaitableTimerA", create_waitable_timer_a),
-    api!(Kernel32, "SetWaitableTimer", set_waitable_timer),
-    api!(Kernel32, "CancelWaitableTimer", cancel_waitable_timer),
+    api!(Kernel32, "CreateWaitableTimerA", typed create_waitable_timer_a),
+    api!(Kernel32, "SetWaitableTimer", typed set_waitable_timer),
+    api!(Kernel32, "CancelWaitableTimer", typed cancel_waitable_timer),
 ];
 
 /// 待機可能タイマ: 待つ合図と、それへ通知する kome のタイマ。名前の無いタイマだけを作るので、ハンドルは
@@ -113,17 +114,17 @@ const fn cancel_reply(armed: bool) -> u32 {
 /// - 失敗: 変えうる ctx — 合図かタイマを作った後で止まれば、作ったものを放してから止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn create_waitable_timer_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, name): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Va)) -> Result<Reply, End>)]
+fn create_waitable_timer_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, name): (Va, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "CreateWaitableTimerA";
-    if security != 0 {
+    if security.get() != 0 {
         return Err(unsupported(API, Kernel32Case::SecurityAttributesGiven));
     }
-    if name != 0 {
+    if name.get() != 0 {
         return Err(unsupported(API, Kernel32Case::WaitableTimerName));
     }
     let process = ctx.process();
-    let Ok(object) = or_limit(ctx.env().kernel.create_object(process, SignalSpec::new(timer_signal_mode(manual), 1)))? else {
+    let Ok(object) = or_limit(ctx.env().kernel.create_object(process, SignalSpec::new(timer_signal_mode(manual.0), 1)))? else {
         return ctx.fail(WinError::NO_SYSTEM_RESOURCES, 0);
     };
     let Ok(timer) = or_limit(ctx.env().kernel.create_timer(process, object))? else {
@@ -179,17 +180,17 @@ fn timer_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resu
 /// - 失敗: 変えうる ctx — タイマを合わせた後で合図を戻す途中か、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, Va, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, routine, _argument, resume): (u32, Va, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Millis, Va, Va, Bool32)) -> Result<Reply, End>)]
+fn set_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, routine, _argument, resume): (Handle, Va, Millis, Va, Va, Bool32)) -> Result<Reply, End> {
     const API: &str = "SetWaitableTimer";
-    if routine != 0 {
+    if routine.get() != 0 {
         return Err(unsupported(API, Kernel32Case::WaitableTimerRoutine));
     }
-    if resume != 0 {
+    if resume.0 != 0 {
         return Err(unsupported(API, Kernel32Case::WaitableTimerResume));
     }
-    let Ok(period) = cycle_period(period) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    let Some(timer) = timer_of(ctx, API, handle)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+    let Ok(period) = cycle_period(period.0) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let Some(timer) = timer_of(ctx, API, handle.0)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
     let raw = match ctx.read_or_raise::<[u8; 8]>(due)? {
         Ok(raw) => i64::from_le_bytes(raw),
         Err(reply) => return Ok(reply),
@@ -216,9 +217,9 @@ fn set_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, rou
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn cancel_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    let Some(timer) = timer_of(ctx, "CancelWaitableTimer", handle)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn cancel_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    let Some(timer) = timer_of(ctx, "CancelWaitableTimer", handle.0)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
     ctx.parts().1.cycles.set(timer.timer, None);
     let armed = ctx.env().kernel.disarm_timer(timer.timer)?;
     Ok(Reply::Return(cancel_reply(armed)))

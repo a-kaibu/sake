@@ -15,9 +15,9 @@ use crate::win::kernel32::Kernel32;
 
 /// OS の版の関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "GetVersionExA", get_version_ex_a),
-    api!(Kernel32, "GetVersionExW", get_version_ex_w),
-    api!(Kernel32, "GetVersion", get_version),
+    api!(Kernel32, "GetVersionExA", typed get_version_ex_a),
+    api!(Kernel32, "GetVersionExW", typed get_version_ex_w),
+    api!(Kernel32, "GetVersion", typed get_version),
 ];
 
 /// OSVERSIONINFO の文字の幅ごとの大きさ。
@@ -114,9 +114,9 @@ fn answer_version(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, form: Form
 /// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_version_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (u32,)) -> Result<Reply, End> {
-    answer_version(ctx, "GetVersionExA", NARROW, info)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn get_version_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
+    answer_version(ctx, "GetVersionExA", NARROW, info.get())
 }
 
 /// # 契約
@@ -126,9 +126,9 @@ fn get_version_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (u32,)) -> Result<
 /// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_version_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (u32,)) -> Result<Reply, End> {
-    answer_version(ctx, "GetVersionExW", WIDE, info)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn get_version_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
+    answer_version(ctx, "GetVersionExW", WIDE, info.get())
 }
 
 /// GetVersion の値: 下位の語の下位のバイトに major、上位のバイトに minor、上位の語にビルド番号

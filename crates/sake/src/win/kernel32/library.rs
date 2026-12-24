@@ -5,6 +5,7 @@
 //! 外す。見つからなければ NULL と ERROR_MOD_NOT_FOUND。互換層が関数の表で作る DLL (kernel32 など) は
 //! ゲストのメモリに像が無いので、その名前は扱わない (guest/modules.golden)。
 
+use crate::win::args::Flags;
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -20,9 +21,9 @@ use crate::win::kernel32::needs;
 
 /// モジュールのハンドルの関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "GetModuleHandleA", get_module_handle_a),
-    api!(Kernel32, "GetModuleHandleW", get_module_handle_w),
-    api!(Kernel32, "GetModuleHandleExW", get_module_handle_ex_w),
+    api!(Kernel32, "GetModuleHandleA", typed get_module_handle_a),
+    api!(Kernel32, "GetModuleHandleW", typed get_module_handle_w),
+    api!(Kernel32, "GetModuleHandleExW", typed get_module_handle_ex_w),
 ];
 
 /// 名前の長さの上限 (MAX_PATH、0 を含まない)。
@@ -219,14 +220,14 @@ pub(in crate::win) fn module_file(stem: &str) -> String {
 /// - 失敗: 変えうる ctx — 表の DLL のページを置くか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "GetModuleHandleA";
-    if name == 0 {
+    if name.get() == 0 {
         return Ok(Reply::Return(ctx.core().image_base));
     }
-    let text = match abi::read_c_string(ctx.process(), ctx.env(), Va::new(name), MAX_NAME.saturating_add(1)).or_fault()? {
+    let text = match abi::read_c_string(ctx.process(), ctx.env(), name, MAX_NAME.saturating_add(1)).or_fault()? {
         Ok(Some(text)) => text,
         Ok(None) => return Err(unsupported(API, Kernel32Case::NameOver260Bytes)),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
@@ -268,13 +269,13 @@ pub(super) fn read_wide_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str,
 /// - 失敗: 変えうる ctx — 表の DLL のページを置くか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_module_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn get_module_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     const API: &str = "GetModuleHandleW";
-    if name == 0 {
+    if name.get() == 0 {
         return Ok(Reply::Return(ctx.core().image_base));
     }
-    let text = match read_wide_name(ctx, API, Va::new(name))? {
+    let text = match read_wide_name(ctx, API, name)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
@@ -360,25 +361,25 @@ const fn ex_request(flags: u32, name: u32) -> ExRequest {
 /// - 順序: 出力先を書いてから数え、最後のエラーを書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_module_handle_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, name, output): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, Va)) -> Result<Reply, End>)]
+fn get_module_handle_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, name, output): (Flags, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetModuleHandleExW";
-    let found = match ex_request(flags, name) {
+    let found = match ex_request(flags.0, name.get()) {
         ExRequest::Unmeasured => return Err(unsupported(API, Kernel32Case::UnmeasuredModuleFlags)),
         ExRequest::Invalid => Err(WinError::INVALID_PARAMETER),
         ExRequest::Find(sought, counting) => {
             let base = match sought {
                 Sought::Exe => Some(ctx.core().image_base),
                 Sought::Name => {
-                    let text = match read_wide_name(ctx, API, Va::new(name))? {
+                    let text = match read_wide_name(ctx, API, name)? {
                         Ok(text) => text,
                         Err(reply) => return Ok(reply),
                     };
                     needs::module_named(ctx, API, &text)?
                 }
                 Sought::Address => {
-                    let image = ctx.core().guest_image_at(name).map(|(base, _, _)| base);
-                    if image.is_none() && name > USER_LAST {
+                    let image = ctx.core().guest_image_at(name.get()).map(|(base, _, _)| base);
+                    if image.is_none() && name.get() > USER_LAST {
                         return Err(unsupported(API, Kernel32Case::AddressInBuiltinDll));
                     }
                     image
@@ -388,7 +389,7 @@ fn get_module_handle_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, name, output)
         }
     };
     let value = found.map_or(0, |(base, _)| base);
-    if let Err(reply) = ctx.write_or_raise(Va::new(output), &value.to_le_bytes())? {
+    if let Err(reply) = ctx.write_or_raise(output, &value.to_le_bytes())? {
         return Ok(reply);
     }
     match found {

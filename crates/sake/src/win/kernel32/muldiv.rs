@@ -8,12 +8,13 @@
 use crate::end::End;
 use crate::win::api::{Api, api};
 use crate::win::Reply;
+use crate::win::args::Number;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// MulDiv。
 pub static APIS: [Api; 1] = [
-    api!(Kernel32, "MulDiv", mul_div_api),
+    api!(Kernel32, "MulDiv", typed mul_div_api),
 ];
 
 /// 割れないとき・あふれたときの答え。
@@ -46,7 +47,7 @@ pub fn mul_div(a: i32, b: i32, c: i32) -> i32 {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mul_div_api(_: &mut Ctx<'_, '_, Kernel32>, (a, b, c): (u32, u32, u32)) -> Result<Reply, End> {
-    Ok(Reply::Return(mul_div(a.cast_signed(), b.cast_signed(), c.cast_signed()).cast_unsigned()))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Number, Number)) -> Result<Reply, End>)]
+fn mul_div_api(_: &mut Ctx<'_, '_, Kernel32>, (a, b, c): (Number, Number, Number)) -> Result<Reply, End> {
+    Ok(Reply::Return(mul_div(a.0.cast_signed(), b.0.cast_signed(), c.0.cast_signed()).cast_unsigned()))
 }

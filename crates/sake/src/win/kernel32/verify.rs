@@ -17,6 +17,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{Flags, Number};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -24,8 +25,8 @@ use crate::win::kernel32::Kernel32;
 
 /// OS の版の比べの関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "VerSetConditionMask", ver_set_condition_mask),
-    api!(Kernel32, "VerifyVersionInfoW", verify_version_info_w),
+    api!(Kernel32, "VerSetConditionMask", typed ver_set_condition_mask),
+    api!(Kernel32, "VerifyVersionInfoW", typed verify_version_info_w),
 ];
 
 /// VER_MINORVERSION。
@@ -168,12 +169,12 @@ fn ranked_holds(type_mask: u32, mask: u64, requested: &Requested) -> Option<bool
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn ver_set_condition_mask(_: &mut Ctx<'_, '_, Kernel32>, (low, high, type_mask, condition): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Number, Flags, Flags)) -> Result<Reply, End>)]
+fn ver_set_condition_mask(_: &mut Ctx<'_, '_, Kernel32>, (low, high, type_mask, condition): (Number, Number, Flags, Flags)) -> Result<Reply, End> {
     // 条件は BYTE の引数 (積んだ 4 バイトの下の 1 バイト)。
-    let [condition, ..] = condition.to_le_bytes();
-    let mask = u64::from(high).wrapping_shl(32) | u64::from(low);
-    condition_mask(mask, type_mask, condition).map(Reply::Return64).ok_or(unsupported("VerSetConditionMask", Kernel32Case::UnmeasuredVersionType))
+    let [condition, ..] = condition.0.to_le_bytes();
+    let mask = u64::from(high.0).wrapping_shl(32) | u64::from(low.0);
+    condition_mask(mask, type_mask.0, condition).map(Reply::Return64).ok_or(unsupported("VerSetConditionMask", Kernel32Case::UnmeasuredVersionType))
 }
 
 /// `VerifyVersionInfoW(OSVERSIONINFOEXW, 種類の印, 条件の印 (64 ビット))`。
@@ -185,26 +186,26 @@ fn ver_set_condition_mask(_: &mut Ctx<'_, '_, Kernel32>, (low, high, type_mask, 
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn verify_version_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info, type_mask, low, high): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags, Number, Number)) -> Result<Reply, End>)]
+fn verify_version_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info, type_mask, low, high): (Va, Flags, Number, Number)) -> Result<Reply, End> {
     const API: &str = "VerifyVersionInfoW";
     let mut head = [0u8; 20];
-    abi::read_into(ctx.process(), ctx.env(), Va::new(info), &mut head).or_unsupported(API, Kernel32Case::UnreadablePlace)?;
+    abi::read_into(ctx.process(), ctx.env(), info, &mut head).or_unsupported(API, Kernel32Case::UnreadablePlace)?;
     let [s0, s1, s2, s3, m0, m1, m2, m3, n0, n1, n2, n3, b0, b1, b2, b3, p0, p1, p2, p3] = head;
     let size = u32::from_le_bytes([s0, s1, s2, s3]);
     let [sp_major, sp_minor] = match size {
         OSVERSIONINFOEXW_LEN => {
             let mut bytes = [0u8; 4];
-            abi::read_into(ctx.process(), ctx.env(), Va::new(info).wrapping_add(SP_AT), &mut bytes).or_unsupported(API, Kernel32Case::UnreadablePlace)?;
+            abi::read_into(ctx.process(), ctx.env(), info.wrapping_add(SP_AT), &mut bytes).or_unsupported(API, Kernel32Case::UnreadablePlace)?;
             let [a0, a1, i0, i1] = bytes;
             [u32::from(u16::from_le_bytes([a0, a1])), u32::from(u16::from_le_bytes([i0, i1]))]
         }
-        OSVERSIONINFOEXA_LEN if type_mask & (SP_MAJOR | SP_MINOR) == 0 => [0, 0],
+        OSVERSIONINFOEXA_LEN if type_mask.0 & (SP_MAJOR | SP_MINOR) == 0 => [0, 0],
         _ => return Err(unsupported(API, Kernel32Case::UnmeasuredVersionInfoSize)),
     };
     let requested = [u32::from_le_bytes([m0, m1, m2, m3]), u32::from_le_bytes([n0, n1, n2, n3]), u32::from_le_bytes([b0, b1, b2, b3]), u32::from_le_bytes([p0, p1, p2, p3]), sp_major, sp_minor];
-    let mask = u64::from(high).wrapping_shl(32) | u64::from(low);
-    match verdict(type_mask, mask, requested).ok_or(unsupported(API, Kernel32Case::UnmeasuredVersionComparison))? {
+    let mask = u64::from(high.0).wrapping_shl(32) | u64::from(low.0);
+    match verdict(type_mask.0, mask, requested).ok_or(unsupported(API, Kernel32Case::UnmeasuredVersionComparison))? {
         Verdict::Holds => Ok(Reply::Return(TRUE)),
         Verdict::Older => ctx.fail(WinError::OLD_WIN_VERSION, FALSE),
         Verdict::BadArguments => ctx.fail(WinError::BAD_ARGUMENTS, FALSE),

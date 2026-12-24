@@ -52,8 +52,10 @@ fn marked_path(dir: &HostPath, entry: &Wtf8) -> FoldedPath {
 
 #[cfg(kani)]
 mod proofs;
+use crate::win::args::{Flags, Number};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
+use crate::win::handles::Handle;
 use std::collections::{BTreeMap, VecDeque};
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -74,13 +76,13 @@ use crate::win::kernel32::stat::file_time;
 
 /// ファイルの検索の関数。
 pub static APIS: [Api; 7] = [
-    api!(Kernel32, "FindFirstFileA", find_first_file_a),
-    api!(Kernel32, "FindFirstFileW", find_first_file_w),
-    api!(Kernel32, "FindFirstFileExA", find_first_file_ex_a),
-    api!(Kernel32, "FindFirstFileExW", find_first_file_ex_w),
-    api!(Kernel32, "FindNextFileA", find_next_file_a),
-    api!(Kernel32, "FindNextFileW", find_next_file_w),
-    api!(Kernel32, "FindClose", find_close),
+    api!(Kernel32, "FindFirstFileA", typed find_first_file_a),
+    api!(Kernel32, "FindFirstFileW", typed find_first_file_w),
+    api!(Kernel32, "FindFirstFileExA", typed find_first_file_ex_a),
+    api!(Kernel32, "FindFirstFileExW", typed find_first_file_ex_w),
+    api!(Kernel32, "FindNextFileA", typed find_next_file_a),
+    api!(Kernel32, "FindNextFileW", typed find_next_file_w),
+    api!(Kernel32, "FindClose", typed find_close),
 ];
 
 /// WIN32_FIND_DATA の名前の位置 (属性・三つの時刻・長さ・予約の後)。
@@ -326,9 +328,9 @@ fn find_next(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, h
 /// - 失敗: 変えうる ctx — [`find_first`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn find_first_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (u32, u32)) -> Result<Reply, End> {
-    find_first(ctx, "FindFirstFileA", Chars::Ansi, name, data)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
+fn find_first_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (Va, Va)) -> Result<Reply, End> {
+    find_first(ctx, "FindFirstFileA", Chars::Ansi, name.get(), data.get())
 }
 
 /// # 契約
@@ -338,9 +340,9 @@ fn find_first_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (u32, u32)) 
 /// - 失敗: 変えうる ctx — [`find_first`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn find_first_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (u32, u32)) -> Result<Reply, End> {
-    find_first(ctx, "FindFirstFileW", Chars::Wide, name, data)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
+fn find_first_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (Va, Va)) -> Result<Reply, End> {
+    find_first(ctx, "FindFirstFileW", Chars::Wide, name.get(), data.get())
 }
 
 /// FindFirstFileExA・FindFirstFileExW の、返す面・探し方・絞り込み・旗の扱い。
@@ -366,10 +368,10 @@ const fn ex_level(level: u32, search: u32, filter: u32, flags: u32) -> Result<bo
 /// - 失敗: 変えうる ctx — [`find_first`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn find_first_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, level, data, search, filter, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if ex_level(level, search, filter, flags).map_err(|case| unsupported(api, case))? {
-        find_first(ctx, api, chars, name, data)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Number, Va, Number, Va, Flags)) -> Result<Reply, End>)]
+fn find_first_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, level, data, search, filter, flags): (Va, Number, Va, Number, Va, Flags)) -> Result<Reply, End> {
+    if ex_level(level.0, search.0, filter.get(), flags.0).map_err(|case| unsupported(api, case))? {
+        find_first(ctx, api, chars, name.get(), data.get())
     } else {
         ctx.fail(WinError::INVALID_PARAMETER, INVALID_HANDLE_VALUE)
     }
@@ -382,8 +384,8 @@ fn find_first_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Char
 /// - 失敗: 変えうる ctx — [`find_first_ex`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn find_first_file_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Va, Number, Va, Flags)) -> Result<Reply, End>)]
+fn find_first_file_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Number, Va, Number, Va, Flags)) -> Result<Reply, End> {
     find_first_ex(ctx, "FindFirstFileExA", Chars::Ansi, args)
 }
 
@@ -394,8 +396,8 @@ fn find_first_file_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32, u
 /// - 失敗: 変えうる ctx — [`find_first_ex`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn find_first_file_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Va, Number, Va, Flags)) -> Result<Reply, End>)]
+fn find_first_file_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Number, Va, Number, Va, Flags)) -> Result<Reply, End> {
     find_first_ex(ctx, "FindFirstFileExW", Chars::Wide, args)
 }
 
@@ -406,9 +408,9 @@ fn find_first_file_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32, u
 /// - 失敗: 変えうる ctx — [`find_next`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn find_next_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (u32, u32)) -> Result<Reply, End> {
-    find_next(ctx, "FindNextFileA", Chars::Ansi, handle, data)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
+fn find_next_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (Handle, Va)) -> Result<Reply, End> {
+    find_next(ctx, "FindNextFileA", Chars::Ansi, handle.0, data.get())
 }
 
 /// # 契約
@@ -418,9 +420,9 @@ fn find_next_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (u32, u32))
 /// - 失敗: 変えうる ctx — [`find_next`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn find_next_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (u32, u32)) -> Result<Reply, End> {
-    find_next(ctx, "FindNextFileW", Chars::Wide, handle, data)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
+fn find_next_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (Handle, Va)) -> Result<Reply, End> {
+    find_next(ctx, "FindNextFileW", Chars::Wide, handle.0, data.get())
 }
 
 /// # 契約
@@ -430,15 +432,15 @@ fn find_next_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (u32, u32))
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn find_close(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    if handle == INVALID_HANDLE_VALUE {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn find_close(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    if handle.0 == INVALID_HANDLE_VALUE {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    if ctx.dll_mut().finds.open.remove(&handle).is_some() {
+    if ctx.dll_mut().finds.open.remove(&handle.0).is_some() {
         return Ok(Reply::Return(TRUE));
     }
-    if ctx.dll().finds.closed(handle) {
+    if ctx.dll().finds.closed(handle.0) {
         return ctx.fail(WinError::CLOSED_FIND, FALSE);
     }
     Err(unsupported("FindClose", Kernel32Case::UnknownValue))

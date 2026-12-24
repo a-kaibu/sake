@@ -19,6 +19,7 @@ use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::DataLength;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
@@ -31,7 +32,7 @@ mod proofs;
 
 /// 環境変数の展開の関数。
 pub static APIS: [Api; 1] = [
-    api!(Kernel32, "ExpandEnvironmentStringsA", expand_environment_strings_a),
+    api!(Kernel32, "ExpandEnvironmentStringsA", typed expand_environment_strings_a),
 ];
 
 const API: &str = "ExpandEnvironmentStringsA";
@@ -128,13 +129,13 @@ fn measured(text: &[u8], code_page: CodePage) -> Option<(usize, Vec<u8>)> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn expand_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (source, dest, size): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
+fn expand_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (source, dest, size): (Va, Va, DataLength)) -> Result<Reply, End> {
     let at = ctx.at();
-    if (dest == 0) != (size == 0) {
+    if (dest.get() == 0) != (size.0 == 0) {
         return Err(unsupported(API, Kernel32Case::ExpandUnmeasuredDestination));
     }
-    let source = match read_text(ctx, source)? {
+    let source = match read_text(ctx, source.get())? {
         Ok(Some(text)) => text,
         Ok(None) => return Err(unsupported(API, Kernel32Case::NameOrValueOver32767Chars)),
         Err(reply) => return Ok(reply),
@@ -144,11 +145,11 @@ fn expand_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (source, dest, 
     let units = u32::try_from(units).ok().and_then(|units| units.checked_add(1)).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))?;
     let bytes = u32::try_from(back.len()).ok().and_then(|bytes| bytes.checked_add(1)).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))?;
     let process = ctx.process();
-    let (answer, written): (u32, &[u8]) = match fit(units, bytes, size).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))? {
+    let (answer, written): (u32, &[u8]) = match fit(units, bytes, size.0).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))? {
         Fit::Written(answer) => (answer, &back),
         Fit::AnsiShort(answer) | Fit::WideShort(answer) => (answer, &[]),
     };
-    if size != 0 && let Err(reply) = abi::write_c_string(process, ctx.env(), Va::new(dest), written).or_raise(at)? {
+    if size.0 != 0 && let Err(reply) = abi::write_c_string(process, ctx.env(), dest, written).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(answer))

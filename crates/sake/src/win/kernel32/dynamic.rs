@@ -14,8 +14,10 @@
 //! 測った行き先の DLL (kernelbase・kernel.appcore・combase を含む) として読み込み、行き先が初めて読み込まれた
 //! ときの最後のエラーも測ったとおりにする (guest/loadexw.golden・guest/winrtinit.golden)。
 
+use crate::win::args::{Flags, Hinstance};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
+use crate::win::handles::Handle;
 use std::collections::BTreeMap;
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -35,13 +37,13 @@ use crate::win::kernel32::needs;
 
 /// 後からの読み込みの関数。
 pub static APIS: [Api; 7] = [
-    api!(Kernel32, "DisableThreadLibraryCalls", disable_thread_library_calls),
-    api!(Kernel32, "LoadLibraryA", load_library_a),
-    api!(Kernel32, "LoadLibraryW", load_library_w),
-    api!(Kernel32, "LoadLibraryExA", load_library_ex_a),
-    api!(Kernel32, "LoadLibraryExW", load_library_ex_w),
-    api!(Kernel32, "FreeLibrary", free_library),
-    api!(Kernel32, "GetProcAddress", get_proc_address),
+    api!(Kernel32, "DisableThreadLibraryCalls", typed disable_thread_library_calls),
+    api!(Kernel32, "LoadLibraryA", typed load_library_a),
+    api!(Kernel32, "LoadLibraryW", typed load_library_w),
+    api!(Kernel32, "LoadLibraryExA", typed load_library_ex_a),
+    api!(Kernel32, "LoadLibraryExW", typed load_library_ex_w),
+    api!(Kernel32, "FreeLibrary", typed free_library),
+    api!(Kernel32, "GetProcAddress", typed get_proc_address),
 ];
 
 /// 名前の長さの上限 (MAX_PATH、0 を含まない)。
@@ -298,9 +300,9 @@ fn read_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, addr: u32) -> R
 /// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn load_library_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    load(ctx, "LoadLibraryA", name, Chars::Ansi, false)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn load_library_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    load(ctx, "LoadLibraryA", name.get(), Chars::Ansi, false)
 }
 
 /// `LoadLibraryA` と同じく、名前を UTF-16 で受ける。
@@ -312,9 +314,9 @@ fn load_library_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Re
 /// - 失敗: 変えうる ctx — [`load`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn load_library_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    load(ctx, "LoadLibraryW", name, Chars::Wide, false)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn load_library_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    load(ctx, "LoadLibraryW", name.get(), Chars::Wide, false)
 }
 
 /// LOAD_WITH_ALTERED_SEARCH_PATH
@@ -331,16 +333,16 @@ const LOAD_LIBRARY_AS_DATAFILE: u32 = 0x2;
 /// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn load_library_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Handle, Flags)) -> Result<Reply, End>)]
+fn load_library_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, Handle, Flags)) -> Result<Reply, End> {
     const API: &str = "LoadLibraryExA";
-    if file != 0 {
+    if file.0 != 0 {
         return Err(unsupported(API, Kernel32Case::NonzeroReservedArg));
     }
-    match flags {
-        0 => load(ctx, API, name, Chars::Ansi, false),
-        LOAD_WITH_ALTERED_SEARCH_PATH => load(ctx, API, name, Chars::Ansi, true),
-        LOAD_LIBRARY_AS_DATAFILE => data_file(ctx, name),
+    match flags.0 {
+        0 => load(ctx, API, name.get(), Chars::Ansi, false),
+        LOAD_WITH_ALTERED_SEARCH_PATH => load(ctx, API, name.get(), Chars::Ansi, true),
+        LOAD_LIBRARY_AS_DATAFILE => data_file(ctx, name.get()),
         _ => Err(unsupported(API, Kernel32Case::OtherLoadFlags)),
     }
 }
@@ -356,10 +358,10 @@ fn load_library_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (u32,
 /// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 予約の引数と旗はゲストの値で、u32 の全ての値をとる (測っていない値は Unsupported)
-#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (Va, u32, u32)) -> Result<Reply, End>)]
-fn load_library_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (Va, Handle, Flags)) -> Result<Reply, End>)]
+fn load_library_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, Handle, Flags)) -> Result<Reply, End> {
     const API: &str = "LoadLibraryExW";
-    if file != 0 {
+    if file.0 != 0 {
         return Err(unsupported(API, Kernel32Case::NonzeroReservedArg));
     }
     if name.get() == 0 {
@@ -370,13 +372,13 @@ fn load_library_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, 
         Err(reply) => return Ok(reply),
     };
     if text.contains(['\\', '/']) {
-        return match flags {
+        return match flags.0 {
             0 => load(ctx, API, name.get(), Chars::Wide, false),
             LOAD_WITH_ALTERED_SEARCH_PATH => load(ctx, API, name.get(), Chars::Wide, true),
             _ => Err(unsupported(API, Kernel32Case::NameWithPath)),
         };
     }
-    if !measured_flags(flags) {
+    if !measured_flags(flags.0) {
         return Err(unsupported(API, Kernel32Case::OtherLoadFlags));
     }
     let wanted = compared(&text);
@@ -536,15 +538,15 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Ch
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn free_library(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    if handle == ctx.core().image_base {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance,)) -> Result<Reply, End>)]
+fn free_library(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hinstance,)) -> Result<Reply, End> {
+    if handle.0 == ctx.core().image_base {
         return Ok(Reply::Return(TRUE));
     }
-    if ctx.core().modules.iter().any(|loaded| loaded.base == handle) {
-        return plug::free(ctx, handle);
+    if ctx.core().modules.iter().any(|loaded| loaded.base == handle.0) {
+        return plug::free(ctx, handle.0);
     }
-    if release_table(ctx, "FreeLibrary", handle)? { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::MOD_NOT_FOUND, FALSE) }
+    if release_table(ctx, "FreeLibrary", handle.0)? { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::MOD_NOT_FOUND, FALSE) }
 }
 
 /// 表の DLL `stem` が、読み込んだクラスだけの DLL ([`CLASS_DLLS`]) が数えた DLL か (riched32 の後の riched20 は読み込んで
@@ -585,27 +587,27 @@ fn class_dll_release_unmeasured(modules: &TableModules, stem: &str) -> bool {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va)) -> Result<Reply, End>)]
+fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hinstance, Va)) -> Result<Reply, End> {
     const API: &str = "GetProcAddress";
     // 上位の 16 ビットが 0 なら序数。
-    let symbol = if name >> 16 == 0 {
-        Symbol::Ordinal(u16::try_from(name).map_err(|_| state("序数"))?)
+    let symbol = if name.get() >> 16 == 0 {
+        Symbol::Ordinal(u16::try_from(name.get()).map_err(|_| state("序数"))?)
     } else {
-        match read_name(ctx, API, name)? {
+        match read_name(ctx, API, name.get())? {
             Ok(text) => Symbol::Name(text),
             Err(reply) => return Ok(reply),
         }
     };
     // NULL のハンドルも実行ファイルとして引く (guest/dynamic.golden の exe.null)。
-    if handle == 0 || handle == ctx.core().image_base {
+    if handle.0 == 0 || handle.0 == ctx.core().image_base {
         return match needs::find_image_export(ctx, &symbol)? {
             Some(addr) => Ok(Reply::Return(addr)),
             None => ctx.fail(not_found(&symbol), 0),
         };
     }
     let loaded_table = |ctx: &Ctx<'_, '_, Kernel32>, stem: &str| needs::table_present(ctx, stem);
-    let stem = if let Some(loaded) = ctx.core().modules.iter().find(|loaded| loaded.base == handle) {
+    let stem = if let Some(loaded) = ctx.core().modules.iter().find(|loaded| loaded.base == handle.0) {
         let module = loaded.name.clone();
         if let Some(addr) = needs::find_export(ctx, &module, &symbol)? {
             return Ok(Reply::Return(addr));
@@ -618,7 +620,7 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (u32, u32))
         }
         stem
     } else {
-        match needs::table_named(ctx, handle).filter(|stem| loaded_table(ctx, stem) || needs::companion(ctx, stem)) {
+        match needs::table_named(ctx, handle.0).filter(|stem| loaded_table(ctx, stem) || needs::companion(ctx, stem)) {
             Some(stem) => stem,
             None => return ctx.fail(WinError::MOD_NOT_FOUND, 0),
         }

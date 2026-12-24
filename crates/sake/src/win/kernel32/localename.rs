@@ -19,6 +19,7 @@
 
 use crate::guest::Va;
 use crate::win::api::{Api, TRUE, api, unsupported};
+use crate::win::args::{DataLength, Flags, LocaleNumber, Number, Param, Reserved};
 use crate::win::callback::Arg;
 use crate::win::cases::Kernel32Case;
 use crate::win::kernel32::text_calls;
@@ -31,10 +32,10 @@ use crate::win::kernel32::Kernel32;
 
 /// 地域の名前の関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "GetUserDefaultLocaleName", get_user_default_locale_name),
-    api!(Kernel32, "EnumSystemLocalesEx", enum_system_locales_ex),
-    api!(Kernel32, "GetLocaleInfoEx", get_locale_info_ex),
-    api!(Kernel32, "GetLocaleInfoW", get_locale_info_w),
+    api!(Kernel32, "GetUserDefaultLocaleName", typed get_user_default_locale_name),
+    api!(Kernel32, "EnumSystemLocalesEx", typed enum_system_locales_ex),
+    api!(Kernel32, "GetLocaleInfoEx", typed get_locale_info_ex),
+    api!(Kernel32, "GetLocaleInfoW", typed get_locale_info_w),
 ];
 
 mod table;
@@ -88,25 +89,25 @@ fn wide_bytes(text: &str) -> Vec<u8> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn enum_system_locales_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags, lparam, reserved): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags, Param, Reserved)) -> Result<Reply, End>)]
+fn enum_system_locales_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags, lparam, reserved): (Va, Flags, Param, Reserved)) -> Result<Reply, End> {
     const API: &str = "EnumSystemLocalesEx";
-    if flags != WINDOWS_AND_SUPPLEMENTAL && flags != ALTERNATE_SORTS {
+    if flags.0 != WINDOWS_AND_SUPPLEMENTAL && flags.0 != ALTERNATE_SORTS {
         return Err(unsupported(API, Kernel32Case::UnmeasuredLocaleFlags));
     }
-    if reserved != 0 {
+    if reserved.0 != 0 {
         return Err(unsupported(API, Kernel32Case::ReservedLocaleArgument));
     }
-    if proc == 0 {
+    if proc.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let call = |name: &str, given: u32| vec![Arg::Block(wide_bytes(name)), Arg::Value(given), Arg::Value(lparam)];
-    let calls: Vec<Vec<Arg>> = if flags == ALTERNATE_SORTS {
+    let call = |name: &str, given: u32| vec![Arg::Block(wide_bytes(name)), Arg::Value(given), Arg::Value(lparam.0)];
+    let calls: Vec<Vec<Arg>> = if flags.0 == ALTERNATE_SORTS {
         ALTERNATES.iter().map(|&(name, given)| call(name, given)).collect()
     } else {
         NAMED.iter().map(|named| call(named.name, kind_flags(named.kind))).collect()
     };
-    Ok(text_calls::next_call(proc, calls).unwrap_or(Reply::Return(TRUE)))
+    Ok(text_calls::next_call(proc.get(), calls).unwrap_or(Reply::Return(TRUE)))
 }
 
 /// コードページの設定の利用者の既定の地域の名前。
@@ -129,19 +130,19 @@ pub(super) const fn default_locale_name(code_page: CodePage) -> &'static str {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_user_default_locale_name(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
+fn get_user_default_locale_name(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size): (Va, DataLength)) -> Result<Reply, End> {
     let mut units: Vec<u16> = default_locale_name(ctx.core().code_page).encode_utf16().collect();
     units.push(0);
     let count = u32::try_from(units.len()).map_err(|_| crate::win::state("地域の名前の長さ"))?;
-    let Ok(room) = usize::try_from(size.cast_signed()) else { return Err(unsupported("GetUserDefaultLocaleName", Kernel32Case::NegativeLocaleNameSize)) };
+    let Ok(room) = usize::try_from(size.0.cast_signed()) else { return Err(unsupported("GetUserDefaultLocaleName", Kernel32Case::NegativeLocaleNameSize)) };
     let fits = room >= units.len();
     if room > 0 {
         // 収まらなければ size - 1 単位と終わりの 0 (guest/lcdump.golden の user_name.short)。
         units.truncate(room.saturating_sub(1).min(units.len().saturating_sub(1)));
         units.push(0);
         let bytes: Vec<u8> = crate::guest::le_bytes(&units);
-        if let Err(reply) = ctx.write_or_raise(Va::new(name), &bytes)? {
+        if let Err(reply) = ctx.write_or_raise(name, &bytes)? {
             return Ok(reply);
         }
     }
@@ -280,13 +281,13 @@ pub(in crate::win) fn is_listed(key: &[u16]) -> bool {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_locale_info_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, lctype, data, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Va, DataLength)) -> Result<Reply, End>)]
+fn get_locale_info_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, lctype, data, size): (Va, Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetLocaleInfoEx";
-    let text = if name == 0 {
+    let text = if name.get() == 0 {
         None
     } else {
-        match super::library::read_wide_name(ctx, API, Va::new(name))? {
+        match super::library::read_wide_name(ctx, API, name)? {
             Ok(text) => Some(text),
             Err(reply) => return Ok(reply),
         }
@@ -305,11 +306,11 @@ fn get_locale_info_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, lctype, data, size
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_locale_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, lctype, data, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Number, Va, DataLength)) -> Result<Reply, End>)]
+fn get_locale_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, lctype, data, size): (LocaleNumber, Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetLocaleInfoW";
     let code_page = ctx.core().code_page;
-    let name = lcid_name(locale, code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredLocaleId))?;
+    let name = lcid_name(locale.0, code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredLocaleId))?;
     let named = named_locale(Some(name), code_page).ok_or(crate::win::state("表に無い既定の地域"))?;
     locale_answer(ctx, API, named, (lctype, data, size))
 }
@@ -339,11 +340,11 @@ const fn lcid_name(locale: u32, code_page: CodePage) -> Option<&'static str> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの番地と長さはどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &table::Named, (u32, u32, u32)) -> Result<Reply, End>)]
-fn locale_answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, named: &table::Named, (lctype, data, size): (u32, u32, u32)) -> Result<Reply, End> {
-    let units: Vec<u16> = match request_of(lctype) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &table::Named, (Number, Va, DataLength)) -> Result<Reply, End>)]
+fn locale_answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, named: &table::Named, (lctype, data, size): (Number, Va, DataLength)) -> Result<Reply, End> {
+    let units: Vec<u16> = match request_of(lctype.0) {
         Request::Bad => return ctx.fail(WinError::INVALID_FLAGS, 0),
-        Request::Unmeasured => match defaulted(named.name, lctype) {
+        Request::Unmeasured => match defaulted(named.name, lctype.0) {
             Defaulted::Text(text) => text.encode_utf16().chain(core::iter::once(0)).collect(),
             Defaulted::Number(value) => number_units(value),
             Defaulted::Bad => return ctx.fail(WinError::INVALID_FLAGS, 0),
@@ -356,9 +357,9 @@ fn locale_answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, named: &tab
         }
     };
     let count = u32::try_from(units.len()).map_err(|_| crate::win::state("値の長さ"))?;
-    let Ok(room) = usize::try_from(size.cast_signed()) else { return Err(unsupported(api, Kernel32Case::NegativeLocaleNameSize)) };
+    let Ok(room) = usize::try_from(size.0.cast_signed()) else { return Err(unsupported(api, Kernel32Case::NegativeLocaleNameSize)) };
     if room == 0 {
-        if data != 0 {
+        if data.get() != 0 {
             return Err(unsupported(api, Kernel32Case::NullBufferAnySize));
         }
         return Ok(Reply::Return(count));
@@ -367,7 +368,7 @@ fn locale_answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, named: &tab
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
     }
     let bytes: Vec<u8> = crate::guest::le_bytes(&units);
-    if let Err(reply) = ctx.write_or_raise(Va::new(data), &bytes)? {
+    if let Err(reply) = ctx.write_or_raise(data, &bytes)? {
         return Ok(reply);
     }
     Ok(Reply::Return(count))

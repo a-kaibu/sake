@@ -4,6 +4,7 @@
 //! 持たず、SetWaitableTimer は完了の手続きを拒む。sake-lint apc-free)。積まれた APC が無い警告可能な待ちは、
 //! 警告可能でない待ちと同じ答えになる (Windows 実機: guest/waittimer.golden の ex_*)。
 
+use crate::win::args::{Bool32, Millis};
 use crate::win::cases::Kernel32Case;
 use kome::{Deadline, Instant, Interruptible, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
@@ -23,8 +24,8 @@ const SYNCHRONIZE: u32 = 0x0010_0000;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "WaitForSingleObject", wait_for_single_object),
-    api!(Kernel32, "WaitForSingleObjectEx", wait_for_single_object_ex),
+    api!(Kernel32, "WaitForSingleObject", typed wait_for_single_object),
+    api!(Kernel32, "WaitForSingleObjectEx", typed wait_for_single_object_ex),
 ];
 
 /// 今から `millis` ミリ秒の待ちの期限 (INFINITE なら無し)。0 は今 (待たずに確かめるだけ)、他は時計の割り込みで
@@ -49,9 +50,9 @@ pub(in crate::win) fn deadline_after(periods: &Periods, now: Instant, millis: u3
 /// - 失敗: 変えうる ctx — [`wait_one`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn wait_for_single_object(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis): (u32, u32)) -> Result<Reply, End> {
-    wait_one(ctx, "WaitForSingleObject", handle, millis, Interruptible::No)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Millis)) -> Result<Reply, End>)]
+fn wait_for_single_object(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis): (Handle, Millis)) -> Result<Reply, End> {
+    wait_one(ctx, "WaitForSingleObject", handle.0, millis.0, Interruptible::No)
 }
 
 /// 警告可能な待ち (`alertable` が 0 でない) が kome の待ちで割り込みを受けるか。sake にはスレッドへ APC を積む
@@ -74,9 +75,9 @@ pub(super) const fn alerts(alertable: u32) -> Interruptible {
 /// - 失敗: 変えうる ctx — [`wait_one`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn wait_for_single_object_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis, alertable): (u32, u32, u32)) -> Result<Reply, End> {
-    wait_one(ctx, "WaitForSingleObjectEx", handle, millis, alerts(alertable))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Millis, Bool32)) -> Result<Reply, End>)]
+fn wait_for_single_object_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis, alertable): (Handle, Millis, Bool32)) -> Result<Reply, End> {
+    wait_one(ctx, "WaitForSingleObjectEx", handle.0, millis.0, alerts(alertable.0))
 }
 
 /// 一つのハンドルを `millis` ミリ秒まで、割り込みの受け方 `interruptible` で待つ (`api` は拒むときの名前)。
@@ -252,11 +253,11 @@ const fn refusal(target: &Waitable) -> Result<u32, Kernel32Case> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win) fn wait_refusal(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+pub(in crate::win) fn wait_refusal(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
     const API: &str = "SetThreadpoolWait";
-    pseudo(API, handle)?;
-    let target = waitable(ctx.core(), handle)?;
+    pseudo(API, handle.0)?;
+    let target = waitable(ctx.core(), handle.0)?;
     refusal(&target).map(Reply::Return).map_err(|case| unsupported(API, case))
 }
 

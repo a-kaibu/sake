@@ -4,6 +4,7 @@
 //! ハンドルになる。元を閉じても写しは残る。DUPLICATE_CLOSE_SOURCE では、元の欄が先に空くので写しは元と同じ数値になる
 //! (guest/dupself.golden)。
 
+use crate::win::args::{AccessMask, Bool32, Flags};
 use kome::Resource;
 
 use crate::end::End;
@@ -23,8 +24,8 @@ use crate::win::{Reply, state};
 
 /// ハンドルを写す関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "DuplicateHandle", duplicate_handle),
-    api!(Kernel32, "GetHandleInformation", get_handle_information),
+    api!(Kernel32, "DuplicateHandle", typed duplicate_handle),
+    api!(Kernel32, "GetHandleInformation", typed get_handle_information),
 ];
 
 /// DUPLICATE_CLOSE_SOURCE。
@@ -127,45 +128,45 @@ fn another(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, object: Object) -
 /// - 失敗: 変えうる ctx — 写した後で書けずに例外か止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, [u32; 7]) -> Result<Reply, End>)]
-fn duplicate_handle(ctx: &mut Ctx<'_, '_, Kernel32>, [from, source, to, target, access, inherit, options]: [u32; 7]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Handle, Handle, Va, AccessMask, Bool32, Flags)) -> Result<Reply, End>)]
+fn duplicate_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (from, source, to, target, access, inherit, options): (Handle, Handle, Handle, Va, AccessMask, Bool32, Flags)) -> Result<Reply, End> {
     const API: &str = "DuplicateHandle";
-    let options = options_of(options).ok_or(unsupported(API, Kernel32Case::UnmeasuredDuplicateOptions))?;
+    let options = options_of(options.0).ok_or(unsupported(API, Kernel32Case::UnmeasuredDuplicateOptions))?;
     for process in [from, to] {
-        if process != CURRENT_PROCESS && process != 0 {
+        if process.0 != CURRENT_PROCESS && process.0 != 0 {
             return Err(unsupported(API, Kernel32Case::DuplicateOtherProcess));
         }
     }
-    if target != 0
-        && let Err(reply) = ctx.write_or_raise(Va::new(target), &0u32.to_le_bytes())?
+    if target.get() != 0
+        && let Err(reply) = ctx.write_or_raise(target, &0u32.to_le_bytes())?
     {
         return Ok(reply);
     }
-    if from == 0 {
+    if from.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    let Some(object) = source_object(ctx, source)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
-    let pseudo = source == CURRENT_PROCESS || source == CURRENT_THREAD;
-    if to == 0 {
+    let Some(object) = source_object(ctx, source.0)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+    let pseudo = source.0 == CURRENT_PROCESS || source.0 == CURRENT_THREAD;
+    if to.0 == 0 {
         if !options.close || pseudo {
             return Err(unsupported(API, Kernel32Case::DuplicateOtherProcess));
         }
-        close(ctx, Handle(source), object)?;
+        close(ctx, source, object)?;
         return Ok(Reply::Return(TRUE));
     }
-    if !full_access(object, access, options.same) {
+    if !full_access(object, access.0, options.same) {
         return Err(unsupported(API, Kernel32Case::UnmeasuredRights));
     }
     let handle = if options.close && !pseudo {
         // 元を閉じた欄に写すので、元のハンドルをそのまま写しにするのと同じ。
-        Handle(source)
+        source
     } else {
         let Some(handle) = another(ctx, API, object)? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE) };
         handle
     };
-    ctx.parts().1.handles.set_inherited(handle, inherit != 0);
-    if target != 0
-        && let Err(reply) = ctx.write_or_raise(Va::new(target), &handle.0.to_le_bytes())?
+    ctx.parts().1.handles.set_inherited(handle, inherit.0 != 0);
+    if target.get() != 0
+        && let Err(reply) = ctx.write_or_raise(target, &handle.0.to_le_bytes())?
     {
         return Ok(reply);
     }
@@ -188,10 +189,10 @@ const fn information(inherited: bool) -> u32 {
 /// - 失敗: 変えうる ctx — 書けずに例外か止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_handle_information(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (u32, u32)) -> Result<Reply, End> {
-    let inherited = ctx.core().handles.inherited(Handle(handle)).ok_or(unsupported("GetHandleInformation", Kernel32Case::InformationOfNoHandle))?;
-    if let Err(reply) = ctx.write_or_raise(Va::new(out), &information(inherited).to_le_bytes())? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
+fn get_handle_information(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handle, Va)) -> Result<Reply, End> {
+    let inherited = ctx.core().handles.inherited(handle).ok_or(unsupported("GetHandleInformation", Kernel32Case::InformationOfNoHandle))?;
+    if let Err(reply) = ctx.write_or_raise(out, &information(inherited).to_le_bytes())? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))

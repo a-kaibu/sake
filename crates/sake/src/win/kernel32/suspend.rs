@@ -16,6 +16,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
+use crate::win::handles::Handle;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::priority::{Aimed, SUSPEND_RESUME, aimed};
 use crate::win::kernel32::seh::context::{CONTEXT_I386, encode, part};
@@ -23,8 +24,8 @@ use crate::win::{Reply, state};
 
 /// 他のスレッドを止める関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetThreadContext", get_thread_context),
-    api!(Kernel32, "SuspendThread", suspend_thread),
+    api!(Kernel32, "GetThreadContext", typed get_thread_context),
+    api!(Kernel32, "SuspendThread", typed suspend_thread),
 ];
 
 /// 停止の数の上限 (MAXIMUM_SUSPEND_COUNT)。
@@ -55,10 +56,10 @@ const fn below_limit(previous: u32) -> bool {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn suspend_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn suspend_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
     const API: &str = "SuspendThread";
-    match aimed(ctx, API, handle, SUSPEND_RESUME)? {
+    match aimed(ctx, API, handle.0, SUSPEND_RESUME)? {
         Aimed::Live(thread) => {
             if !below_limit(ctx.env().kernel.suspend_count(thread)?) {
                 return ctx.fail(WinError::SIGNAL_REFUSED, FAILED);
@@ -79,16 +80,16 @@ fn suspend_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, Va)) -> Result<Reply, End>)]
-fn get_thread_context(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, context): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
+fn get_thread_context(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, context): (Handle, Va)) -> Result<Reply, End> {
     const API: &str = "GetThreadContext";
-    let thread = match aimed(ctx, API, handle, GET_CONTEXT)? {
+    let thread = match aimed(ctx, API, handle.0, GET_CONTEXT)? {
         Aimed::Live(thread) => thread,
         Aimed::Exited => return ctx.fail(WinError::GEN_FAILURE, FALSE),
         Aimed::Forbidden => return ctx.fail(WinError::ACCESS_DENIED, FALSE),
         Aimed::NotThread => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
-    if handle != CURRENT_THREAD && thread != ctx.thread() && ctx.env().kernel.suspend_count(thread)? == 0 {
+    if handle.0 != CURRENT_THREAD && thread != ctx.thread() && ctx.env().kernel.suspend_count(thread)? == 0 {
         return Err(unsupported(API, Kernel32Case::ContextOfRunningThread));
     }
     let flags = abi::read_value::<u32>(ctx.process(), ctx.env(), context).or_unsupported(API, Kernel32Case::UnreadablePlace)?;

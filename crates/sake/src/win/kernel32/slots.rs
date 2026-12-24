@@ -6,6 +6,7 @@
 //! (guest/slots.golden)。
 
 use crate::win::abi::{self, Guest};
+use crate::win::args::Index;
 use std::collections::BTreeSet;
 
 use crate::win::api::{Api, FALSE, TRUE, api};
@@ -21,8 +22,8 @@ use crate::win::word::Word;
 
 /// スレッドごとの記憶域の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "TlsAlloc", tls_alloc),
-    api!(Kernel32, "TlsFree", tls_free),
+    api!(Kernel32, "TlsAlloc", typed tls_alloc),
+    api!(Kernel32, "TlsFree", typed tls_free),
 ];
 
 /// スレッド環境の TlsSlots の位置。
@@ -155,14 +156,14 @@ fn tls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
 }
 
 /// 使っていない番号なら INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を 0 にして TRUE (追加の欄の無いスレッドには欄を取らない)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn tls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (index,): (u32,)) -> Result<Reply, End> {
-    if !ctx.dll_mut().slots.used.remove(&index) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Index,)) -> Result<Reply, End>)]
+fn tls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (index,): (Index,)) -> Result<Reply, End> {
+    if !ctx.dll_mut().slots.used.remove(&index.0) {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let threads: Vec<ThreadId> = ctx.core().threads.keys().copied().collect();
     for thread in threads {
-        needs::clear_slot(ctx, thread, index)?;
+        needs::clear_slot(ctx, thread, index.0)?;
     }
     Ok(Reply::Return(TRUE))
 }

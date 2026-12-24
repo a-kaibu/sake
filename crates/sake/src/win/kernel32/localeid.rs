@@ -10,6 +10,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{DataLength, Flags, LocaleNumber};
 use std::collections::BTreeSet;
 
 use crate::end::End;
@@ -30,10 +31,10 @@ use super::path::terminated;
 
 /// 地域の番号の関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "ConvertDefaultLocale", convert_default_locale),
-    api!(Kernel32, "GetSystemDefaultLocaleName", get_system_default_locale_name),
-    api!(Kernel32, "LCIDToLocaleName", lcid_to_locale_name),
-    api!(Kernel32, "LocaleNameToLCID", locale_name_to_lcid),
+    api!(Kernel32, "ConvertDefaultLocale", typed convert_default_locale),
+    api!(Kernel32, "GetSystemDefaultLocaleName", typed get_system_default_locale_name),
+    api!(Kernel32, "LCIDToLocaleName", typed lcid_to_locale_name),
+    api!(Kernel32, "LocaleNameToLCID", typed locale_name_to_lcid),
 ];
 
 /// 番号のある地域。
@@ -251,18 +252,18 @@ fn id_of(accepted: &mut Accepted, name: &[u16], neutral: bool) -> Option<u32> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn locale_name_to_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (name, flags): (u32, u32)) -> Result<Reply, End> {
-    if flags & !ALLOW_NEUTRAL != 0 {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
+fn locale_name_to_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (name, flags): (Va, Flags)) -> Result<Reply, End> {
+    if flags.0 & !ALLOW_NEUTRAL != 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     let code_page = ctx.core().code_page;
-    let name = match read_units(ctx, "LocaleNameToLCID", Chars::Wide, NamePage::ansi(code_page), name)? {
+    let name = match read_units(ctx, "LocaleNameToLCID", Chars::Wide, NamePage::ansi(code_page), name.get())? {
         Ok(name) => name,
         Err(reply) => return Ok(reply),
     };
     let found = match name.as_deref() {
-        Some(name) if !same_name(name, SYSTEM_DEFAULT_NAME) => id_of(&mut ctx.dll_mut().accepted_names, name, flags != 0),
+        Some(name) if !same_name(name, SYSTEM_DEFAULT_NAME) => id_of(&mut ctx.dll_mut().accepted_names, name, flags.0 != 0),
         Some(_) | None => Some(default_locale(ctx)),
     };
     match found {
@@ -280,19 +281,19 @@ fn locale_name_to_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (name, flags): (u32, u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn lcid_to_locale_name(ctx: &mut Ctx<'_, '_, Kernel32>, (id, out, size, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let name = if is_default(id) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Va, DataLength, Flags)) -> Result<Reply, End>)]
+fn lcid_to_locale_name(ctx: &mut Ctx<'_, '_, Kernel32>, (id, out, size, flags): (LocaleNumber, Va, DataLength, Flags)) -> Result<Reply, End> {
+    let name = if is_default(id.0) {
         Some(default_locale_name(ctx.core().code_page))
     } else {
-        numbered(id).map(|known| if flags == 0 { known.specific_name } else { known.name })
+        numbered(id.0).map(|known| if flags.0 == 0 { known.specific_name } else { known.name })
     };
     match name {
-        Some(name) if flags & !ALLOW_NEUTRAL == 0 && size.cast_signed() >= 0 && (out != 0 || size == 0) => {
-            if size == 0 {
+        Some(name) if flags.0 & !ALLOW_NEUTRAL == 0 && size.0.cast_signed() >= 0 && (out.get() != 0 || size.0 == 0) => {
+            if size.0 == 0 {
                 return needed("LCIDToLocaleName", name).map(Reply::Return);
             }
-            write_name(ctx, "LCIDToLocaleName", name, out, size)
+            write_name(ctx, "LCIDToLocaleName", name, out.get(), size.0)
         }
         Some(_) | None => ctx.fail(WinError::INVALID_PARAMETER, 0),
     }
@@ -341,16 +342,16 @@ fn write_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, ou
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn convert_default_locale(ctx: &mut Ctx<'_, '_, Kernel32>, (id,): (u32,)) -> Result<Reply, End> {
-    if is_default(id) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber,)) -> Result<Reply, End>)]
+fn convert_default_locale(ctx: &mut Ctx<'_, '_, Kernel32>, (id,): (LocaleNumber,)) -> Result<Reply, End> {
+    if is_default(id.0) {
         return Ok(Reply::Return(default_locale(ctx)));
     }
-    Ok(Reply::Return(match numbered(id) {
+    Ok(Reply::Return(match numbered(id.0) {
         // 国のある地域に番号が無ければ LOCALE_CUSTOM_DEFAULT。
         Some(known) if known.specific_id == UNNUMBERED => CUSTOM_DEFAULT,
         Some(known) => known.specific_id,
-        None => id,
+        None => id.0,
     }))
 }
 
@@ -363,15 +364,15 @@ fn convert_default_locale(ctx: &mut Ctx<'_, '_, Kernel32>, (id,): (u32,)) -> Res
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_system_default_locale_name(ctx: &mut Ctx<'_, '_, Kernel32>, (out, size): (u32, u32)) -> Result<Reply, End> {
-    if size.cast_signed() < 0 {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
+fn get_system_default_locale_name(ctx: &mut Ctx<'_, '_, Kernel32>, (out, size): (Va, DataLength)) -> Result<Reply, End> {
+    if size.0.cast_signed() < 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    if size < DEFAULT_ROOM {
+    if size.0 < DEFAULT_ROOM {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
     }
-    write_name(ctx, "GetSystemDefaultLocaleName", default_locale_name(ctx.core().code_page), out, size)
+    write_name(ctx, "GetSystemDefaultLocaleName", default_locale_name(ctx.core().code_page), out.get(), size.0)
 }
 
 #[cfg(test)]
