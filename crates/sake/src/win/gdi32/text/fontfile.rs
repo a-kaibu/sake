@@ -15,6 +15,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::guest::Va;
+use crate::win::args::{Flags, Reserved};
 use kome::{IoId, IoOutcome};
 
 use crate::end::End;
@@ -34,10 +36,10 @@ use super::font::{Source, face_count};
 
 /// ファイルのフォントの関数。
 pub static APIS: [Api; 4] = [
-    api!(Gdi32, "AddFontResourceExA", add_font_resource_ex_a),
-    api!(Gdi32, "AddFontResourceExW", add_font_resource_ex_w),
-    api!(Gdi32, "RemoveFontResourceExA", remove_font_resource_ex_a),
-    api!(Gdi32, "RemoveFontResourceExW", remove_font_resource_ex_w),
+    api!(Gdi32, "AddFontResourceExA", typed add_font_resource_ex_a),
+    api!(Gdi32, "AddFontResourceExW", typed add_font_resource_ex_w),
+    api!(Gdi32, "RemoveFontResourceExA", typed remove_font_resource_ex_a),
+    api!(Gdi32, "RemoveFontResourceExW", typed remove_font_resource_ex_w),
 ];
 
 /// プロセスだけの登録 (FR_PRIVATE)。
@@ -153,9 +155,9 @@ fn remove(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32
 /// - 失敗: 変えうる ctx — [`add`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn add_font_resource_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (u32, u32, u32)) -> Result<Reply, End> {
-    add(ctx, "AddFontResourceExA", Chars::Ansi, name, flags, reserved)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Flags, Reserved)) -> Result<Reply, End>)]
+fn add_font_resource_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (Va, Flags, Reserved)) -> Result<Reply, End> {
+    add(ctx, "AddFontResourceExA", Chars::Ansi, name.get(), flags.0, reserved.0)
 }
 
 /// `AddFontResourceExW(名前, 旗, 予約)`。
@@ -167,9 +169,9 @@ fn add_font_resource_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (
 /// - 失敗: 変えうる ctx — [`add`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn add_font_resource_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (u32, u32, u32)) -> Result<Reply, End> {
-    add(ctx, "AddFontResourceExW", Chars::Wide, name, flags, reserved)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Flags, Reserved)) -> Result<Reply, End>)]
+fn add_font_resource_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (Va, Flags, Reserved)) -> Result<Reply, End> {
+    add(ctx, "AddFontResourceExW", Chars::Wide, name.get(), flags.0, reserved.0)
 }
 
 /// `RemoveFontResourceExA(名前, 旗, 予約)`。
@@ -181,9 +183,9 @@ fn add_font_resource_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (
 /// - 失敗: 変えうる ctx — [`remove`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn remove_font_resource_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (u32, u32, u32)) -> Result<Reply, End> {
-    remove(ctx, "RemoveFontResourceExA", Chars::Ansi, name, flags, reserved)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Flags, Reserved)) -> Result<Reply, End>)]
+fn remove_font_resource_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (Va, Flags, Reserved)) -> Result<Reply, End> {
+    remove(ctx, "RemoveFontResourceExA", Chars::Ansi, name.get(), flags.0, reserved.0)
 }
 
 /// `RemoveFontResourceExW(名前, 旗, 予約)`。
@@ -195,7 +197,7 @@ fn remove_font_resource_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved)
 /// - 失敗: 変えうる ctx — [`remove`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn remove_font_resource_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (u32, u32, u32)) -> Result<Reply, End> {
-    remove(ctx, "RemoveFontResourceExW", Chars::Wide, name, flags, reserved)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Flags, Reserved)) -> Result<Reply, End>)]
+fn remove_font_resource_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (name, flags, reserved): (Va, Flags, Reserved)) -> Result<Reply, End> {
+    remove(ctx, "RemoveFontResourceExW", Chars::Wide, name.get(), flags.0, reserved.0)
 }

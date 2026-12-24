@@ -305,14 +305,14 @@ fn round_fixed(value: f32) -> i64 {
 
 /// 楕円と丸い角の矩形の形を作る箱の、矩形からの取り方 (guest/roundrgn.golden)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Extent {
+pub(super) enum Reach {
     /// 枠を引く図形: 左上の画素から右下の画素まで。
     Framed,
-    /// 領域と、枠を引かない図形: 左上は一画素の 4 分の 1 外側、右下は [`Extent::Framed`] より一画素の 4 分の 3 内側。
+    /// 領域と、枠を引かない図形: 左上は一画素の 4 分の 1 外側、右下は [`Reach::Framed`] より一画素の 4 分の 3 内側。
     Filled,
 }
 
-impl Extent {
+impl Reach {
     /// 一つの軸の `[lo, hi)` の画素の、28.4 固定小数点の両端 (32 ビットで折り返す)。
     ///
     /// # 契約
@@ -323,8 +323,8 @@ impl Extent {
     pub(super) const fn ends(self, lo: i32, hi: i32) -> (i32, i32) {
         let (lo, hi) = (lo.wrapping_mul(16), hi.wrapping_mul(16));
         match self {
-            Extent::Framed => (lo, hi.wrapping_sub(16)),
-            Extent::Filled => (lo.wrapping_sub(4), hi.wrapping_sub(28)),
+            Reach::Framed => (lo, hi.wrapping_sub(16)),
+            Reach::Filled => (lo.wrapping_sub(4), hi.wrapping_sub(28)),
         }
     }
 }
@@ -342,7 +342,7 @@ struct ArcBox {
 
 impl ArcBox {
     /// API の矩形から win32k の EBOX を作る。右と下の画素は箱に入らない。
-    fn new(extent: Extent, l: i64, t: i64, r: i64, b: i64) -> Self {
+    fn new(extent: Reach, l: i64, t: i64, r: i64, b: i64) -> Self {
         let (ll, rr) = extent.ends(wrap_i32(l), wrap_i32(r));
         let (tt, bb) = extent.ends(wrap_i32(t), wrap_i32(b));
         let (ll, rr, tt, bb) = (i64::from(ll), i64::from(rr), i64::from(tt), i64::from(bb));
@@ -440,7 +440,7 @@ fn append_flat_bezier(api: &'static str, chain: &mut Vec<(i64, i64)>, controls: 
 }
 
 /// RoundRect の輪郭を 28.4 固定小数点で平坦化する。角は win32k の直径から半径への単精度の換算と最も近い固定小数点への丸めを使う。
-pub(super) fn roundrect_geometry(api: &'static str, extent: Extent, [l, t, r, b]: [i64; 4], corner: (i32, i32)) -> Result<Vec<(i64, i64)>, End> {
+pub(super) fn roundrect_geometry(api: &'static str, extent: Reach, [l, t, r, b]: [i64; 4], corner: (i32, i32)) -> Result<Vec<(i64, i64)>, End> {
     let arcbox = ArcBox::new(extent, l, t, r, b);
     let (il, it, ir, ib) = (wrap_i32(l), wrap_i32(t), wrap_i32(r), wrap_i32(b));
     let half_w = ef_half_diff(ir, il);
@@ -491,7 +491,7 @@ pub(super) struct ArcGeometry {
 
 /// win32k の bPartialArc 相当の制御点を作り、HFD で平坦化する。
 pub(super) fn arc_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i64, start: (i64, i64), end: (i64, i64)) -> Result<ArcGeometry, End> {
-    let arcbox = ArcBox::new(Extent::Framed, l, t, r, b);
+    let arcbox = ArcBox::new(Reach::Framed, l, t, r, b);
     let (a0, q0) = radial_angle(l, t, r, b, start);
     let (a1, q1) = radial_angle(l, t, r, b, end);
     let precise = a0 != a1 && (a1 - a0).abs() < FP_3_0;

@@ -1,5 +1,7 @@
 //! 多角形: 辺の表による走査の塗り、Polygon・PolyPolygon。
 
+use crate::guest::Va;
+use crate::win::args::{DataLength, Hdc, Number};
 use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
@@ -186,18 +188,18 @@ pub(super) fn draw_loop(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, verts: &[(i
 /// - 走査線は整数の y で、辺との交点を集めて対にし、ceil(lo)≦x<ceil(hi) を塗る。
 /// - 辺は線の規則 (終点を含まない) で引く。閉じる辺も引く。
 /// - 頂点が 2 つより少なければ FALSE。DC が NULL なら FALSE。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "Polygon";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    if count < 2 {
+    if count.0 < 2 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(ctx, API, dc)?;
+    let target = draw_target(ctx, API, dc.0)?;
     // 頂点を読んで装置の座標にする。
-    let verts = read_points(ctx, API, &target, points, count)?;
+    let verts = read_points(ctx, API, &target, points.get(), count.0)?;
     let frame = pen_frame(ctx, API, &target)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
@@ -220,22 +222,22 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
 /// - 失敗: 変えうる ctx
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, npoly): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Number)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, npoly): (Hdc, Va, Va, Number)) -> Result<Reply, End> {
     const API: &str = "PolyPolygon";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    if npoly < 1 {
+    if npoly.0 < 1 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(ctx, API, dc)?;
+    let target = draw_target(ctx, API, dc.0)?;
     // 多角形ごとの頂点の数を読む。
     let mut ns = Vec::new();
     let mut total = 0u32;
-    for i in 0..npoly {
+    for i in 0..npoly.0 {
         let addr = counts.checked_add(i.checked_mul(4).ok_or(state("数の場所"))?).ok_or(state("数の場所"))?;
-        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 4).or_unsupported(API, Gdi32Case::UnreadableCount)?;
+        let bytes = abi::read_vec(ctx.core().process, ctx.env(), addr, 4).or_unsupported(API, Gdi32Case::UnreadableCount)?;
         let n = u32::from_le_bytes(<[u8; 4]>::try_from(bytes.as_slice()).map_err(|_| unsupported(API, Gdi32Case::UnreadableCount))?);
         if n < 2 {
             return Err(unsupported(API, Gdi32Case::PolygonUnderTwoVertices));
@@ -243,7 +245,7 @@ pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point
         total = total.checked_add(n).ok_or(unsupported(API, Gdi32Case::TooManyVertices))?;
         ns.push(n);
     }
-    let all = read_points(ctx, API, &target, points, total)?;
+    let all = read_points(ctx, API, &target, points.get(), total)?;
     // loop に分ける。
     let mut loops: Vec<Vec<(i64, i64)>> = Vec::new();
     let mut at = 0usize;

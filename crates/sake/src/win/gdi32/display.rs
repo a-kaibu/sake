@@ -28,10 +28,10 @@ use kome::Resource;
 
 /// 表示の装置の DC の関数。
 pub static APIS: [Api; 4] = [
-    api!(Gdi32, "CreateDCA", create_dc_a),
-    api!(Gdi32, "CreateDCW", create_dc_w),
-    api!(Gdi32, "CreateICA", create_ic_a),
-    api!(Gdi32, "CreateICW", create_ic_w),
+    api!(Gdi32, "CreateDCA", typed create_dc_a),
+    api!(Gdi32, "CreateDCW", typed create_dc_w),
+    api!(Gdi32, "CreateICA", typed create_ic_a),
+    api!(Gdi32, "CreateICW", typed create_ic_w),
 ];
 
 /// 装置の名前の長さの上限 (読む名前は "DISPLAY" と比べるだけなので、それより長ければ別の名前)。
@@ -242,13 +242,13 @@ fn read_name(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: u32, wide: boo
 /// - 失敗: 変えうる ctx — 名前を読むために借りる
 ///
 /// 篩型で絞らない: 引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32, u32), bool, Display) -> Result<Reply, End>)]
-fn open_device(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (driver, device, port, devmode): (u32, u32, u32, u32), wide: bool, made: Display) -> Result<Reply, End> {
-    if port != 0 || devmode != 0 {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Va, Va, Va, Va), bool, Display) -> Result<Reply, End>)]
+fn open_device(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (driver, device, port, devmode): (Va, Va, Va, Va), wide: bool, made: Display) -> Result<Reply, End> {
+    if port.get() != 0 || devmode.get() != 0 {
         return Err(unsupported(api, Gdi32Case::PortOrDevmode));
     }
-    let driver = read_name(ctx, api, driver, wide)?;
-    let device = read_name(ctx, api, device, wide)?;
+    let driver = read_name(ctx, api, driver.get(), wide)?;
+    let device = read_name(ctx, api, device.get(), wide)?;
     match opened(driver, device) {
         Opened::Display => {
             let handle = ctx.dll_mut().create_display_dc(made).ok_or(End::Limit(Resource::Objects))?;
@@ -267,8 +267,8 @@ fn open_device(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (driver, device, p
 /// - 失敗: 変えうる ctx — 名前を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_dc_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn create_dc_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (Va, Va, Va, Va)) -> Result<Reply, End> {
     open_device(ctx, "CreateDCA", args, false, Display::Live)
 }
 
@@ -279,8 +279,8 @@ fn create_dc_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result
 /// - 失敗: 変えうる ctx — 名前を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_dc_w(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn create_dc_w(ctx: &mut Ctx<'_, '_, Gdi>, args: (Va, Va, Va, Va)) -> Result<Reply, End> {
     open_device(ctx, "CreateDCW", args, true, Display::Live)
 }
 
@@ -291,8 +291,8 @@ fn create_dc_w(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result
 /// - 失敗: 変えうる ctx — 名前を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_ic_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn create_ic_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (Va, Va, Va, Va)) -> Result<Reply, End> {
     open_device(ctx, "CreateICA", args, false, Display::Information)
 }
 
@@ -303,7 +303,7 @@ fn create_ic_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result
 /// - 失敗: 変えうる ctx — 名前を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_ic_w(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn create_ic_w(ctx: &mut Ctx<'_, '_, Gdi>, args: (Va, Va, Va, Va)) -> Result<Reply, End> {
     open_device(ctx, "CreateICW", args, true, Display::Information)
 }

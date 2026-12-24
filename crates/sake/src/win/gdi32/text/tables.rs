@@ -2,6 +2,8 @@
 //!
 //! 規則は CI の Windows で、メモリのフォントと MS ゴシックの三つの面を測った (guest/texttable.golden、docs/measured/gdi32.md)。
 
+use crate::guest::Va;
+use crate::win::args::{DataLength, Flags, Hdc, Number, Offset};
 use super::extents::read_units;
 use super::font::{Bound, Font};
 use super::sysface::{Face, FontFile};
@@ -20,14 +22,14 @@ use crate::win::kernel32::codepage::wide;
 
 /// フォントの表の関数。
 pub static APIS: [Api; 8] = [
-    api!(Gdi32, "GetFontData", get_font_data),
-    api!(Gdi32, "GetFontUnicodeRanges", get_font_unicode_ranges),
-    api!(Gdi32, "GetGlyphIndicesW", get_glyph_indices_w),
-    api!(Gdi32, "GetKerningPairsA", get_kerning_pairs_a),
-    api!(Gdi32, "GetKerningPairsW", get_kerning_pairs_w),
-    api!(Gdi32, "GetTextCharset", get_text_charset),
-    api!(Gdi32, "GetTextCharsetInfo", get_text_charset_info),
-    api!(Gdi32, "GetTextFaceW", get_text_face_w),
+    api!(Gdi32, "GetFontData", typed get_font_data),
+    api!(Gdi32, "GetFontUnicodeRanges", typed get_font_unicode_ranges),
+    api!(Gdi32, "GetGlyphIndicesW", typed get_glyph_indices_w),
+    api!(Gdi32, "GetKerningPairsA", typed get_kerning_pairs_a),
+    api!(Gdi32, "GetKerningPairsW", typed get_kerning_pairs_w),
+    api!(Gdi32, "GetTextCharset", typed get_text_charset),
+    api!(Gdi32, "GetTextCharsetInfo", typed get_text_charset_info),
+    api!(Gdi32, "GetTextFaceW", typed get_text_face_w),
 ];
 
 /// GetFontData と GetGlyphIndicesW の失敗の答え (GDI_ERROR)。
@@ -120,27 +122,27 @@ fn share(len: usize, offset: usize, size: usize, whole: bool) -> Option<usize> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_font_data(ctx: &mut Ctx<'_, '_, Gdi>, (dc, table, offset, out, size): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Offset, Va, DataLength)) -> Result<Reply, End>)]
+fn get_font_data(ctx: &mut Ctx<'_, '_, Gdi>, (dc, table, offset, out, size): (Hdc, Number, Offset, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetFontData";
-    if is_no_dc(ctx.dll(), dc) {
+    if is_no_dc(ctx.dll(), dc.0) {
         return ctx.fail(WinError::INVALID_HANDLE, GDI_ERROR);
     }
-    let found = source(ctx, API, dc)?;
+    let found = source(ctx, API, dc.0)?;
     let (file, directory) = found.file();
-    let bytes = match table.to_le_bytes() {
+    let bytes = match table.0.to_le_bytes() {
         [0, 0, 0, 0] => file.get(directory..),
         [b't', b't', b'c', b'f'] => file.starts_with(b"ttcf").then_some(file),
         tag => found.table(tag).map(|table| table.bytes),
     };
-    let whole = out == 0 || size == 0;
-    let offset = crate::guest::host_len(offset);
-    let Some((bytes, count)) = bytes.and_then(|bytes| Some((bytes, share(bytes.len(), offset, crate::guest::host_len(size), whole)?))) else {
+    let whole = out.get() == 0 || size.0 == 0;
+    let offset = crate::guest::host_len(offset.0);
+    let Some((bytes, count)) = bytes.and_then(|bytes| Some((bytes, share(bytes.len(), offset, crate::guest::host_len(size.0), whole)?))) else {
         return Ok(Reply::Return(GDI_ERROR));
     };
     if !whole {
         let part = bytes.get(offset..).and_then(|rest| rest.get(..count)).unwrap_or_default().to_vec();
-        written_true(ctx, API, out, &part)?;
+        written_true(ctx, API, out.get(), &part)?;
     }
     Ok(Reply::Return(u32::try_from(count).map_err(|_| unsupported(API, Gdi32Case::TooWide))?))
 }
@@ -171,16 +173,16 @@ fn glyph_set(runs: &[(u16, u16)]) -> Option<[u32; 4]> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn get_font_unicode_ranges(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
+fn get_font_unicode_ranges(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<Reply, End> {
     const API: &str = "GetFontUnicodeRanges";
-    if is_no_dc(ctx.dll(), dc) {
+    if is_no_dc(ctx.dll(), dc.0) {
         return Ok(Reply::Return(0));
     }
-    let runs = source(ctx, API, dc)?.table(*b"cmap").and_then(ttf::segments).ok_or(unsupported(API, Gdi32Case::UnmeasuredFontFacts))?;
+    let runs = source(ctx, API, dc.0)?.table(*b"cmap").and_then(ttf::segments).ok_or(unsupported(API, Gdi32Case::UnmeasuredFontFacts))?;
     let head = glyph_set(&runs).ok_or(unsupported(API, Gdi32Case::TooWide))?;
     let [size, ..] = head;
-    if out != 0 {
+    if out.get() != 0 {
         let mut bytes = Vec::new();
         for word in head {
             bytes.extend_from_slice(&word.to_le_bytes());
@@ -189,7 +191,7 @@ fn get_font_unicode_ranges(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) ->
             bytes.extend_from_slice(&first.to_le_bytes());
             bytes.extend_from_slice(&count.to_le_bytes());
         }
-        written_true(ctx, API, out, &bytes)?;
+        written_true(ctx, API, out.get(), &bytes)?;
     }
     Ok(Reply::Return(size))
 }
@@ -213,24 +215,24 @@ const fn told_glyph(glyph: u16, flags: u32) -> u16 {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_glyph_indices_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End>)]
+fn get_glyph_indices_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out, flags): (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "GetGlyphIndicesW";
-    if is_no_dc(ctx.dll(), dc) || text == 0 || out == 0 || len == 0 {
+    if is_no_dc(ctx.dll(), dc.0) || text.get() == 0 || out.get() == 0 || len.0 == 0 {
         return Ok(Reply::Return(GDI_ERROR));
     }
-    let units = read_units(ctx, API, text, len)?;
-    let found = source(ctx, API, dc)?;
+    let units = read_units(ctx, API, text.get(), len.0)?;
+    let found = source(ctx, API, dc.0)?;
     let mut bytes = Vec::with_capacity(units.len().saturating_mul(2));
     for unit in units {
         let glyph = match &found {
             Source::Registered(ttf, ..) => ttf::glyph_of(ttf, u32::from(unit)),
             Source::Machine(_, face, ..) => face.cmap.binary_search_by_key(&u32::from(unit), |(code, _)| *code).ok().and_then(|at| face.cmap.get(at)).map_or(0, |(_, glyph)| *glyph),
         };
-        bytes.extend_from_slice(&told_glyph(glyph, flags).to_le_bytes());
+        bytes.extend_from_slice(&told_glyph(glyph, flags.0).to_le_bytes());
     }
-    written_true(ctx, API, out, &bytes)?;
-    Ok(Reply::Return(len))
+    written_true(ctx, API, out.get(), &bytes)?;
+    Ok(Reply::Return(len.0))
 }
 
 /// 詰める字の組の出力先 `out` が、NULL でないのに置ける数 `count` が 0 か。
@@ -252,12 +254,12 @@ const fn roomless(count: u32, out: u32) -> bool {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32)) -> Result<Reply, End>)]
-fn kerning(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, count, out): (u32, u32, u32)) -> Result<Reply, End> {
-    if roomless(count, out) {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, DataLength, Va)) -> Result<Reply, End>)]
+fn kerning(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, count, out): (Hdc, DataLength, Va)) -> Result<Reply, End> {
+    if roomless(count.0, out.get()) {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    if !is_no_dc(ctx.dll(), dc) && source(ctx, api, dc)?.table(*b"kern").is_some() {
+    if !is_no_dc(ctx.dll(), dc.0) && source(ctx, api, dc.0)?.table(*b"kern").is_some() {
         return Err(unsupported(api, Gdi32Case::UnmeasuredFontFacts));
     }
     Ok(Reply::Return(0))
@@ -272,8 +274,8 @@ fn kerning(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, count, out): (u32
 /// - 失敗: 変えうる ctx — [`kerning`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_kerning_pairs_a(ctx: &mut Ctx<'_, '_, Gdi>, arguments: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, DataLength, Va)) -> Result<Reply, End>)]
+fn get_kerning_pairs_a(ctx: &mut Ctx<'_, '_, Gdi>, arguments: (Hdc, DataLength, Va)) -> Result<Reply, End> {
     kerning(ctx, "GetKerningPairsA", arguments)
 }
 
@@ -286,8 +288,8 @@ fn get_kerning_pairs_a(ctx: &mut Ctx<'_, '_, Gdi>, arguments: (u32, u32, u32)) -
 /// - 失敗: 変えうる ctx — [`kerning`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_kerning_pairs_w(ctx: &mut Ctx<'_, '_, Gdi>, arguments: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, DataLength, Va)) -> Result<Reply, End>)]
+fn get_kerning_pairs_w(ctx: &mut Ctx<'_, '_, Gdi>, arguments: (Hdc, DataLength, Va)) -> Result<Reply, End> {
     kerning(ctx, "GetKerningPairsW", arguments)
 }
 
@@ -334,9 +336,9 @@ fn charset_facts(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<(
 /// - 失敗: 変えうる ctx — [`get_text_charset_info`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_text_charset(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
-    get_text_charset_info(ctx, (dc, 0, 0))
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn get_text_charset(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
+    get_text_charset_info(ctx, (dc, Va::new(0), Flags(0)))
 }
 
 /// GetTextCharsetInfo: フォントの文字集合と、その印 (FONTSIGNATURE)。
@@ -348,12 +350,12 @@ fn get_text_charset(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_text_charset_info(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out, _flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Flags)) -> Result<Reply, End>)]
+fn get_text_charset_info(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out, _flags): (Hdc, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "GetTextCharsetInfo";
-    let (charset, words) = if is_no_dc(ctx.dll(), dc) { (DEFAULT_CHARSET, [0; 6]) } else { charset_facts(ctx, API, dc)? };
-    if out != 0 {
-        written_true(ctx, API, out, &crate::guest::le_bytes(&words))?;
+    let (charset, words) = if is_no_dc(ctx.dll(), dc.0) { (DEFAULT_CHARSET, [0; 6]) } else { charset_facts(ctx, API, dc.0)? };
+    if out.get() != 0 {
+        written_true(ctx, API, out.get(), &crate::guest::le_bytes(&words))?;
     }
     Ok(Reply::Return(charset))
 }
@@ -382,26 +384,26 @@ fn end_name(name: &mut Vec<u16>, room: Option<usize>) {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_text_face_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, DataLength, Va)) -> Result<Reply, End>)]
+fn get_text_face_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (Hdc, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetTextFaceW";
-    if out != 0 && size.cast_signed() <= 0 {
+    if out.get() != 0 && size.0.cast_signed() <= 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    if is_no_dc(ctx.dll(), dc) {
+    if is_no_dc(ctx.dll(), dc.0) {
         return Ok(Reply::Return(0));
     }
-    let mut name = match source(ctx, API, dc)? {
+    let mut name = match source(ctx, API, dc.0)? {
         Source::Registered(ttf, ..) => ttf.family.iter().copied().take_while(|unit| *unit != 0).collect(),
         Source::Machine(_, _, face, logical) => {
             let bytes = system::text_face(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?;
             wide(&bytes, face.code_page).ok_or(unsupported(API, Gdi32Case::UnmeasuredSystemFont))?
         }
     };
-    end_name(&mut name, (out != 0).then(|| crate::guest::host_len(size)));
-    if out != 0 {
+    end_name(&mut name, (out.get() != 0).then(|| crate::guest::host_len(size.0)));
+    if out.get() != 0 {
         let bytes: Vec<u8> = name.iter().flat_map(|unit| unit.to_le_bytes()).collect();
-        written_true(ctx, API, out, &bytes)?;
+        written_true(ctx, API, out.get(), &bytes)?;
     }
     Ok(Reply::Return(u32::try_from(name.len()).map_err(|_| unsupported(API, Gdi32Case::TooWide))?))
 }

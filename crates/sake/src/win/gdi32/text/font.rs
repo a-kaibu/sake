@@ -19,6 +19,7 @@
 //!   そのバイトを書き、32 バイトちょうどなら NUL を書かない (32 単位の ASCII、16 文字の全角)。NULL は最後のエラーを
 //!   変えずに NULL。
 
+use crate::win::args::{Bool32, DataLength, Extent, Number, Reserved};
 use crate::win::cases::Gdi32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::gdi32::{Life, Object};
@@ -36,13 +37,13 @@ use crate::win::division::floor_div;
 
 /// 論理フォントを作る関数。
 pub static APIS: [Api; 7] = [
-    api!(Gdi32, "CreateFontIndirectA", create_font_indirect_a),
-    api!(Gdi32, "CreateFontIndirectExW", create_font_indirect_ex_w),
-    api!(Gdi32, "CreateFontIndirectW", create_font_indirect_w),
-    api!(Gdi32, "CreateFontA", create_font_a),
-    api!(Gdi32, "CreateFontW", create_font_w),
-    api!(Gdi32, "AddFontMemResourceEx", add_font_mem_resource_ex),
-    api!(Gdi32, "RemoveFontMemResourceEx", remove_font_mem_resource_ex),
+    api!(Gdi32, "CreateFontIndirectA", typed create_font_indirect_a),
+    api!(Gdi32, "CreateFontIndirectExW", typed create_font_indirect_ex_w),
+    api!(Gdi32, "CreateFontIndirectW", typed create_font_indirect_w),
+    api!(Gdi32, "CreateFontA", typed create_font_a),
+    api!(Gdi32, "CreateFontW", typed create_font_w),
+    api!(Gdi32, "AddFontMemResourceEx", typed add_font_mem_resource_ex),
+    api!(Gdi32, "RemoveFontMemResourceEx", typed remove_font_mem_resource_ex),
 ];
 
 /// LOGFONTA の大きさ。
@@ -310,12 +311,12 @@ fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
 /// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn create_font_indirect_a(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (u32,)) -> Result<Reply, End> {
-    if logfont == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
+fn create_font_indirect_a(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (Va,)) -> Result<Reply, End> {
+    if logfont.get() == 0 {
         return Ok(Reply::Return(0));
     }
-    let bytes = match ctx.read_or_raise::<[u8; 60]>(Va::new(logfont))? {
+    let bytes = match ctx.read_or_raise::<[u8; 60]>(logfont)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
@@ -361,13 +362,13 @@ fn padded(bytes: &[u8]) -> Option<[u8; FACE_LEN]> {
 /// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn create_font_indirect_w(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
+fn create_font_indirect_w(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (Va,)) -> Result<Reply, End> {
     const API: &str = "CreateFontIndirectW";
-    if logfont == 0 {
+    if logfont.get() == 0 {
         return Ok(Reply::Return(0));
     }
-    let bytes = match ctx.read_or_raise::<[u8; LOGFONTW_LEN]>(Va::new(logfont))? {
+    let bytes = match ctx.read_or_raise::<[u8; LOGFONTW_LEN]>(logfont)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
@@ -400,10 +401,10 @@ const fn axes_fit(axes: u32) -> Option<bool> {
 /// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn create_font_indirect_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (font,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
+fn create_font_indirect_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (font,): (Va,)) -> Result<Reply, End> {
     const API: &str = "CreateFontIndirectExW";
-    let axes = match ctx.read_or_raise::<[u8; 4]>(Va::new(font.wrapping_add(AXES_AT)))? {
+    let axes = match ctx.read_or_raise::<[u8; 4]>(font.wrapping_add(AXES_AT))? {
         Ok(axes) => u32::from_le_bytes(axes),
         Err(reply) => return Ok(reply),
     };
@@ -440,7 +441,7 @@ fn add_font(ctx: &mut Ctx<'_, '_, Gdi>, mut font: Font) -> Result<Reply, End> {
 }
 
 /// CreateFont の引数: 高さ、幅、傾き 2 つ、太さ、斜体、下線、打ち消し線、文字集合、出力と切り取りの精度、品質、形、名前の番地。
-type Arguments = (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32);
+type Arguments = (Extent, Extent, Number, Number, Number, Bool32, Bool32, Bool32, Number, Number, Number, Number, Number, Va);
 
 /// 引数から作る論理フォント。
 ///
@@ -456,10 +457,10 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Rep
     const API: &str = "CreateFontA";
     let mut face = [0u8; FACE_LEN];
     let name = arguments.13;
-    if name != 0 {
+    if name.get() != 0 {
         for (offset, slot) in (0u32..).zip(face.iter_mut().take(FACE_LEN - 1)) {
             let mut byte = [0u8; 1];
-            match abi::read_into(ctx.core().process, ctx.env(), Va::new(name.wrapping_add(offset)), &mut byte).or_fault()? {
+            match abi::read_into(ctx.core().process, ctx.env(), name.wrapping_add(offset), &mut byte).or_fault()? {
                 Ok(()) => {}
                 Err(_) => return Err(unsupported(API, Gdi32Case::UnreadableName)),
             }
@@ -483,7 +484,7 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Rep
 /// 篩型で絞らない: 引数はどの値でも (並べるだけ)
 fn header_of((height, width, escapement, orientation, weight, italic, underline, strike_out, char_set, out_precision, clip_precision, quality, pitch_and_family, _): Arguments) -> [u32; 7] {
     let bytes = |values: [u32; 4]| u32::from_le_bytes(values.map(|value| value.to_le_bytes()[0]));
-    [height, width, escapement, orientation, weight, bytes([italic, underline, strike_out, char_set]), bytes([out_precision, clip_precision, quality, pitch_and_family])]
+    [height.0, width.0, escapement.0, orientation.0, weight.0, bytes([italic.0, underline.0, strike_out.0, char_set.0]), bytes([out_precision.0, clip_precision.0, quality.0, pitch_and_family.0])]
 }
 
 /// CreateFontW: 引数から作る論理フォント (W の名前)。
@@ -498,7 +499,7 @@ fn header_of((height, width, escapement, orientation, weight, italic, underline,
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Arguments) -> Result<Reply, End>)]
 fn create_font_w(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Reply, End> {
     const API: &str = "CreateFontW";
-    let name = abi::read_wide(ctx.core().process, ctx.env(), Va::new(arguments.13), FACE_LEN).or_unsupported(API, Gdi32Case::UnreadableName)?;
+    let name = abi::read_wide(ctx.core().process, ctx.env(), Va::new(arguments.13.get()), FACE_LEN).or_unsupported(API, Gdi32Case::UnreadableName)?;
     let name = name.ok_or(unsupported(API, Gdi32Case::NameWithoutNul))?;
     let face = wide_face(name.units(), ctx.core().code_page).map_err(|case| unsupported(API, case))?;
     add_font(ctx, Font { header: header_of(arguments), face, bound: Bound::Nothing })
@@ -551,21 +552,21 @@ pub(in crate::win::gdi32) fn font_object(ctx: &mut Ctx<'_, '_, Gdi>, font: &Font
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, DataLength, Reserved, Va)) -> Result<Reply, End>)]
+fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, count): (Va, DataLength, Reserved, Va)) -> Result<Reply, End> {
     const API: &str = "AddFontMemResourceEx";
-    if font == 0 || size == 0 {
+    if font.get() == 0 || size.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    let len = crate::guest::host_len(size);
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(font), len).or_unsupported(API, Gdi32Case::UnreadableFontBytes)?;
+    let len = crate::guest::host_len(size.0);
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), font, len).or_unsupported(API, Gdi32Case::UnreadableFontBytes)?;
     let parsed = crate::win::gdi32::text::ttf::parse(&bytes).ok_or(unsupported(API, Gdi32Case::UnreadableTrueTypeFont))?;
-    if count == 0 {
+    if count.get() == 0 {
         return Err(unsupported(API, Gdi32Case::NullCountOut));
     }
     let count_value = face_count(&parsed);
     let handle = ctx.dll_mut().register(Source::Memory, parsed, &bytes);
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(count), &count_value.to_le_bytes()).or_unsupported(API, Gdi32Case::UnwritableOut)?;
+    abi::write_bytes(ctx.core().process, ctx.env(), count, &count_value.to_le_bytes()).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(handle))
 }
 
@@ -578,9 +579,9 @@ fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, 
 /// - 失敗: 変えうる ctx — なし
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn remove_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (handle,): (u32,)) -> Result<Reply, End> {
-    if let Some(at) = ctx.dll().memfonts.iter().position(|registered| registered.id == handle && registered.source == Source::Memory) {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hgdi,)) -> Result<Reply, End>)]
+fn remove_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (handle,): (Hgdi,)) -> Result<Reply, End> {
+    if let Some(at) = ctx.dll().memfonts.iter().position(|registered| registered.id == handle.0 && registered.source == Source::Memory) {
         ctx.dll_mut().memfonts.remove(at);
         return Ok(Reply::Return(TRUE));
     }

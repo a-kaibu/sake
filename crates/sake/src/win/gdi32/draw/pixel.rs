@@ -1,5 +1,6 @@
 //! 画素: ビットマップの描画、SetPixel・GetPixel。
 
+use crate::win::args::{Color, Coord, Hdc};
 use crate::win::gdi32::colorref::ColorRef;
 use crate::win::cases::Gdi32Case;
 use super::*;
@@ -287,26 +288,26 @@ pub(super) fn point(target: &Target, x: u32, y: u32) -> Option<Area> {
 }
 
 /// 画素を色にし、書いた画素の色の COLORREF を返す。面か clip の外なら CLR_INVALID。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn set_pixel(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Color)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn set_pixel(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Coord, Coord, Color)) -> Result<Reply, End> {
     Ok(Reply::Return(put_pixel(ctx, "SetPixel", args)?))
 }
 
 /// 論理の点の画素を色 `value` にする (SetPixel と SetPixelV)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32, u32)) -> Result<u32, End>)]
-fn put_pixel(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, value): (u32, u32, u32, u32)) -> Result<u32, End> {
-    if let Some((bitmap, index)) = device_point(ctx, dc, x, y) {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Coord, Coord, Color)) -> Result<u32, End>)]
+fn put_pixel(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, value): (Hdc, Coord, Coord, Color)) -> Result<u32, End> {
+    if let Some((bitmap, index)) = device_point(ctx, dc.0, x.0, y.0) {
         let Some(index) = index else { return Ok(CLR_INVALID) };
         let device = ctx.dll_mut().device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
-        let written = device::rounded(api, device.format, value)?;
+        let written = device::rounded(api, device.format, value.0)?;
         let pixel = device.pixels.get_mut(index).ok_or(state("装置のビットマップの外の画素"))?;
         *pixel = written;
         device.paint_spare(index..index.saturating_add(1), 0);
         return Ok(written.colorref());
     }
-    let target = draw_target(ctx, api, dc)?;
-    let wanted = target.color(ctx.dll(), api, ColorRef(value))?;
-    let Some(at) = point(&target, x, y) else { return Ok(CLR_INVALID) };
+    let target = draw_target(ctx, api, dc.0)?;
+    let wanted = target.color(ctx.dll(), api, ColorRef(value.0))?;
+    let Some(at) = point(&target, x.0, y.0) else { return Ok(CLR_INVALID) };
     let (depth, palette) = (target.pixels.layout().depth(), target.pixels.palette());
     // SetPixel は 1 bpp でも最近色。ペン描画の完全一致とは異なる (gdi.golden の dib1.setpixel.near)。
     let raw = to_raw(wanted, depth, palette);
@@ -324,9 +325,9 @@ fn put_pixel(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, value): (
 /// - 失敗: 変えうる ctx — `set_pixel` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn set_pixel_v(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, value): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    if dc == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Color)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn set_pixel_v(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, value): (Hdc, Coord, Coord, Color)) -> Result<Reply, End> {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
     Ok(Reply::Return(match put_pixel(ctx, "SetPixelV", (dc, x, y, value))? {
@@ -336,17 +337,17 @@ pub(in crate::win::gdi32) fn set_pixel_v(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, 
 }
 
 /// 画素の色の COLORREF。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn get_pixel(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn get_pixel(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hdc, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "GetPixel";
-    if let Some((bitmap, index)) = device_point(ctx, dc, x, y) {
+    if let Some((bitmap, index)) = device_point(ctx, dc.0, x.0, y.0) {
         let Some(index) = index else { return Ok(Reply::Return(CLR_INVALID)) };
         let Some(Bitmap::Device(device)) = ctx.dll().bitmap(bitmap) else { return Err(state("装置のビットマップが無い")) };
         let found = device.pixels.get(index).ok_or(state("装置のビットマップの外の画素"))?;
         return Ok(Reply::Return(found.colorref()));
     }
-    let target = draw_target(ctx, API, dc)?;
-    let Some(at) = point(&target, x, y) else { return Ok(Reply::Return(CLR_INVALID)) };
+    let target = draw_target(ctx, API, dc.0)?;
+    let Some(at) = point(&target, x.0, y.0) else { return Ok(Reply::Return(CLR_INVALID)) };
     let band = band_of(&target.pixels, at)?;
     let bytes = read_target_band(ctx, &target.pixels, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));

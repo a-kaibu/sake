@@ -3,6 +3,7 @@
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::{Blend, Color};
 use crate::win::ctx::Ctx;
 
 use super::Msimg32;
@@ -10,9 +11,9 @@ use super::needs::{self, Mesh, Transfer};
 
 /// msimg32 の関数。
 pub static APIS: [Api; 3] = [
-    api!(Msimg32, "AlphaBlend", alpha_blend),
-    api!(Msimg32, "GradientFill", gradient_fill),
-    api!(Msimg32, "TransparentBlt", transparent_blt),
+    api!(Msimg32, "AlphaBlend", typed alpha_blend),
+    api!(Msimg32, "GradientFill", typed gradient_fill),
+    api!(Msimg32, "TransparentBlt", typed transparent_blt),
 ];
 
 /// # 契約
@@ -22,8 +23,8 @@ pub static APIS: [Api; 3] = [
 /// - 失敗: 変えうる ctx — gdi32 の GdiAlphaBlend に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (gdi32 へ渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msimg32>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn alpha_blend(ctx: &mut Ctx<'_, '_, Msimg32>, args: Transfer) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msimg32>, Transfer<Blend>) -> Result<Reply, End>)]
+fn alpha_blend(ctx: &mut Ctx<'_, '_, Msimg32>, args: Transfer<Blend>) -> Result<Reply, End> {
     needs::alpha_blend(ctx, args)
 }
 
@@ -34,7 +35,7 @@ fn alpha_blend(ctx: &mut Ctx<'_, '_, Msimg32>, args: Transfer) -> Result<Reply, 
 /// - 失敗: 変えうる ctx — gdi32 の GdiGradientFill に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (gdi32 へ渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msimg32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Msimg32>, Mesh) -> Result<Reply, End>)]
 fn gradient_fill(ctx: &mut Ctx<'_, '_, Msimg32>, args: Mesh) -> Result<Reply, End> {
     needs::gradient_fill(ctx, args)
 }
@@ -46,7 +47,7 @@ fn gradient_fill(ctx: &mut Ctx<'_, '_, Msimg32>, args: Mesh) -> Result<Reply, En
 /// - 失敗: 変えうる ctx — gdi32 の GdiTransparentBlt に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (gdi32 へ渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msimg32>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn transparent_blt(ctx: &mut Ctx<'_, '_, Msimg32>, args: Transfer) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msimg32>, Transfer<Color>) -> Result<Reply, End>)]
+fn transparent_blt(ctx: &mut Ctx<'_, '_, Msimg32>, args: Transfer<Color>) -> Result<Reply, End> {
     needs::transparent_blt(ctx, args)
 }

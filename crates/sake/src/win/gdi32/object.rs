@@ -6,6 +6,7 @@
 //! ビットマップは 24 より小さければ何も書かずに 0、フォントは 28 から 124 までの大きさをそのまま返す、既定の色空間は
 //! 0 と ERROR_INSUFFICIENT_BUFFER。
 
+use crate::win::args::{DataLength, Hdc, Index, ValueType};
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -22,10 +23,10 @@ use crate::win::gdi32::Gdi;
 
 /// オブジェクトを問う関数。
 pub static APIS: [Api; 4] = [
-    api!(Gdi32, "GetStockObject", get_stock_object),
-    api!(Gdi32, "GetObjectType", get_object_type),
-    api!(Gdi32, "GetObjectA", get_object_a),
-    api!(Gdi32, "GetCurrentObject", get_current_object),
+    api!(Gdi32, "GetStockObject", typed get_stock_object),
+    api!(Gdi32, "GetObjectType", typed get_object_type),
+    api!(Gdi32, "GetObjectA", typed get_object_a),
+    api!(Gdi32, "GetCurrentObject", typed get_current_object),
 ];
 
 /// BITMAP の大きさ。
@@ -60,12 +61,12 @@ const OBJ_COLORSPACE: u32 = 14;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_stock_object(ctx: &mut Ctx<'_, '_, Gdi>, (index,): (u32,)) -> Result<Reply, End> {
-    if ctx.dll().absent_stock(index) {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Index,)) -> Result<Reply, End>)]
+fn get_stock_object(ctx: &mut Ctx<'_, '_, Gdi>, (index,): (Index,)) -> Result<Reply, End> {
+    if ctx.dll().absent_stock(index.0) {
         return Ok(Reply::Return(0));
     }
-    let handle = ctx.dll().stock(index).ok_or(unsupported("GetStockObject", Gdi32Case::UnmeasuredIndex))?;
+    let handle = ctx.dll().stock(index.0).ok_or(unsupported("GetStockObject", Gdi32Case::UnmeasuredIndex))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -76,15 +77,15 @@ fn get_stock_object(ctx: &mut Ctx<'_, '_, Gdi>, (index,): (u32,)) -> Result<Repl
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_object_type(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hgdi,)) -> Result<Reply, End>)]
+fn get_object_type(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Reply, End> {
     const API: &str = "GetObjectType";
-    if ctx.dll().display(Hgdi(object)).is_some() {
+    if ctx.dll().display(Hgdi(object.0)).is_some() {
         return Ok(Reply::Return(OBJ_DC));
     }
     // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、種類を値にしてから分ける。
-    let kind = ctx.dll().get(Hgdi(object)).map(kind_of);
-    if object == 0 && kind.is_none() {
+    let kind = ctx.dll().get(Hgdi(object.0)).map(kind_of);
+    if object.0 == 0 && kind.is_none() {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     match kind {
@@ -101,14 +102,14 @@ fn get_object_type(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Repl
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn get_current_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, kind): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, ValueType)) -> Result<Reply, End>)]
+fn get_current_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, kind): (Hdc, ValueType)) -> Result<Reply, End> {
     const API: &str = "GetCurrentObject";
-    if dc == 0 {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    let state = super::api::dc_ref_of(ctx.dll(), API, dc)?;
-    let handle = match kind {
+    let state = super::api::dc_ref_of(ctx.dll(), API, dc.0)?;
+    let handle = match kind.0 {
         OBJ_PEN => state.pen.0,
         OBJ_BRUSH => state.brush.0,
         OBJ_PAL => state.palette.0,
@@ -194,43 +195,43 @@ pub const fn deleted_font(selected: bool) -> Result<u32, Gdi32Case> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_object_a(ctx: &mut Ctx<'_, '_, Gdi>, (object, size, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hgdi, DataLength, Va)) -> Result<Reply, End>)]
+fn get_object_a(ctx: &mut Ctx<'_, '_, Gdi>, (object, size, out): (Hgdi, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetObjectA";
     // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、写した値にしてから分ける。
-    let words = match ctx.dll().get(Hgdi(object)).map_or(Shape::NotObject, shape_of) {
-        Shape::NotObject => return gone_object(ctx, Hgdi(object), size, out),
+    let words = match ctx.dll().get(Hgdi(object.0)).map_or(Shape::NotObject, shape_of) {
+        Shape::NotObject => return gone_object(ctx, Hgdi(object.0), size.0, out.get()),
         Shape::DeletedPen => return Err(unsupported(API, Gdi32Case::DeletedSelectedPen)),
         // どの DC にも選んでいない消したフォントは 0 (Windows 実機 guest/dialog.golden の font.after: ダイアログが消した書体)。
-        Shape::DeletedFont => return deleted_font(ctx.dll().selected(Hgdi(object), |state| state.font)).map(Reply::Return).map_err(|case| unsupported(API, case)),
-        Shape::Pen(pen) => return pen::pen_object(ctx, pen, size, out),
-        Shape::Font(font) => return font::font_object(ctx, &font, size, out),
-        Shape::Palette(entries) => return palette::palette_object(ctx, &entries, size, out),
-        Shape::Brush(brush) => return brush_object(ctx, brush, size, out),
+        Shape::DeletedFont => return deleted_font(ctx.dll().selected(Hgdi(object.0), |state| state.font)).map(Reply::Return).map_err(|case| unsupported(API, case)),
+        Shape::Pen(pen) => return pen::pen_object(ctx, pen, size.0, out.get()),
+        Shape::Font(font) => return font::font_object(ctx, &font, size.0, out.get()),
+        Shape::Palette(entries) => return palette::palette_object(ctx, &entries, size.0, out.get()),
+        Shape::Brush(brush) => return brush_object(ctx, brush, size.0, out.get()),
         Shape::Region => return Err(unsupported(API, Gdi32Case::RegionGetObject)),
-        Shape::ColorSpace if MEASURED_COLORSPACE.contains(&size) => return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0),
+        Shape::ColorSpace if MEASURED_COLORSPACE.contains(&size.0) => return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0),
         Shape::ColorSpace => return Err(unsupported(API, Gdi32Case::ColorSpaceOtherSize)),
-        Shape::DefaultBitmap => return default_bitmap_object(ctx, size, out),
-        Shape::Device(words) => return device_bitmap_object(ctx, &words, size, out),
+        Shape::DefaultBitmap => return default_bitmap_object(ctx, size.0, out.get()),
+        Shape::Device(words) => return device_bitmap_object(ctx, &words, size.0, out.get()),
         Shape::Bitmap(words, rest) => (words, rest),
     };
     let (words, rest) = words;
-    if out == 0 {
-        if size == 0 {
+    if out.get() == 0 {
+        if size.0 == 0 {
             // 出力先が NULL で大きさ 0 なら、何も書かずに BITMAP の大きさを返す (gdi.golden の dib565.getobject)。
             return Ok(Reply::Return(BITMAP_LEN));
         }
         return Err(unsupported(API, Gdi32Case::NullOutNonzeroSize));
     }
-    match (size, rest) {
+    match (size.0, rest) {
         (BITMAP_LEN, _) => {
-            write_words(ctx, &words, out)?;
+            write_words(ctx, &words, out.get())?;
             Ok(Reply::Return(BITMAP_LEN))
         }
         (DIBSECTION_LEN, Some(rest)) => {
             let mut all = words.to_vec();
             all.extend_from_slice(&rest);
-            write_words(ctx, &all, out)?;
+            write_words(ctx, &all, out.get())?;
             Ok(Reply::Return(DIBSECTION_LEN))
         }
         _ => Err(unsupported(API, Gdi32Case::DibOtherObjectSize)),

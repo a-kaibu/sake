@@ -1,5 +1,6 @@
 //! ExtTextOutA と ExtTextOutW: 選択肢の矩形・進みの列・グリフの番号を読んで、文字列を描く。
 
+use crate::win::args::{Coord, DataLength, Flags, Hdc};
 use super::{Opts, Text, draw_text, drawn_bytes, read_units};
 use super::laid::Pace;
 use super::super::widths::is_no_dc;
@@ -37,6 +38,11 @@ struct Request {
 }
 
 impl Request {
+    /// ExtTextOut の、文字列の他の引数から作る。
+    fn new((dc, x, y): (Hdc, Coord, Coord), options: Flags, rect: Va, len: DataLength, steps: Va) -> Request {
+        Request { dc: dc.0, at: (i64::from(x.0.cast_signed()), i64::from(y.0.cast_signed())), options: options.0, rect: rect.get(), len: len.0, steps: steps.get() }
+    }
+
     /// 選択肢の矩形と進みの列を読む。
     ///
     /// # 契約
@@ -105,17 +111,17 @@ impl Request {
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ext_text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, options, rect, text, len, steps): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Flags, Va, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn ext_text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, options, rect, text, len, steps): (Hdc, Coord, Coord, Flags, Va, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ExtTextOutA";
-    if dc == 0 {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    if options & GLYPH_INDEX != 0 {
+    if options.0 & GLYPH_INDEX != 0 {
         return Err(unsupported(API, Gdi32Case::OtherTextOutOptions));
     }
-    let request = Request { dc, at: (i64::from(x.cast_signed()), i64::from(y.cast_signed())), options, rect, len, steps };
-    let bytes = drawn_bytes(ctx, API, dc, text, len)?;
+    let request = Request::new((dc, x, y), options, rect, len, steps);
+    let bytes = drawn_bytes(ctx, API, dc.0, text.get(), len.0)?;
     request.draw(ctx, API, &Text::Ansi(bytes))
 }
 
@@ -129,17 +135,17 @@ pub(super) fn ext_text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, options, rec
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ext_text_out_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, options, rect, text, len, steps): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Flags, Va, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn ext_text_out_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, options, rect, text, len, steps): (Hdc, Coord, Coord, Flags, Va, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ExtTextOutW";
-    if is_no_dc(ctx.dll(), dc) {
+    if is_no_dc(ctx.dll(), dc.0) {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    if text == 0 && len != 0 {
+    if text.get() == 0 && len.0 != 0 {
         return Ok(Reply::Return(0));
     }
-    let request = Request { dc, at: (i64::from(x.cast_signed()), i64::from(y.cast_signed())), options, rect, len, steps };
-    let units = read_units(ctx, API, text, len)?;
-    let text = if options & GLYPH_INDEX == 0 { Text::Wide(units) } else { Text::Glyphs(units) };
+    let request = Request::new((dc, x, y), options, rect, len, steps);
+    let units = read_units(ctx, API, text.get(), len.0)?;
+    let text = if options.0 & GLYPH_INDEX == 0 { Text::Wide(units) } else { Text::Glyphs(units) };
     request.draw(ctx, API, &text)
 }

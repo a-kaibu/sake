@@ -2,6 +2,7 @@
 //!
 //! DC の描画の形は作ったときの GM_COMPATIBLE のまま。体験版 4025 は描く先の DC にこの形を指す。
 
+use crate::win::args::{Hdc, Number};
 use crate::win::cases::Gdi32Case;
 use super::api::dc_ref_of;
 use crate::end::End;
@@ -13,8 +14,8 @@ use crate::win::gdi32::Gdi;
 
 /// 描画の形の関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdi32, "SetGraphicsMode", set_graphics_mode),
-    api!(Gdi32, "GetGraphicsMode", get_graphics_mode),
+    api!(Gdi32, "SetGraphicsMode", typed set_graphics_mode),
+    api!(Gdi32, "GetGraphicsMode", typed get_graphics_mode),
 ];
 
 /// GM_COMPATIBLE: 世界の変換の無い描画の形。DC の描画の形はいつもこれ ([`graphics_step`] が GM_ADVANCED を拒む)。
@@ -53,14 +54,14 @@ pub(super) const fn graphics_step(mode: u32) -> Result<GraphicsStep, Gdi32Case> 
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn set_graphics_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
+fn set_graphics_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (Hdc, Number)) -> Result<Reply, End> {
     const API: &str = "SetGraphicsMode";
-    if dc == 0 {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    dc_ref_of(ctx.dll(), API, dc)?;
-    match graphics_step(mode).map_err(|case| unsupported(API, case))? {
+    dc_ref_of(ctx.dll(), API, dc.0)?;
+    match graphics_step(mode.0).map_err(|case| unsupported(API, case))? {
         GraphicsStep::Compatible => Ok(Reply::Return(GM_COMPATIBLE)),
         GraphicsStep::OutOfRange => ctx.fail(WinError::INVALID_PARAMETER, 0),
     }
@@ -73,12 +74,12 @@ fn set_graphics_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (u32, u32)) -> Resu
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_graphics_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
-    if dc == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn get_graphics_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
+    if dc.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    dc_ref_of(ctx.dll(), "GetGraphicsMode", dc)?;
+    dc_ref_of(ctx.dll(), "GetGraphicsMode", dc.0)?;
     Ok(Reply::Return(GM_COMPATIBLE))
 }
 

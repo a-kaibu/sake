@@ -1,9 +1,9 @@
 //! 楕円と丸い角の矩形の領域の走査。
 //!
-//! 形は Ellipse・RoundRect の枠と同じ 3 次ベジェで、箱だけが [`Extent::Filled`] (guest/roundrgn.golden)。
+//! 形は Ellipse・RoundRect の枠と同じ 3 次ベジェで、箱だけが [`Reach::Filled`] (guest/roundrgn.golden)。
 //! 平坦化した折れ線を 28.4 固定小数点の走査で行ごとの区間にする。
 use crate::end::End;
-use crate::win::gdi32::arc::{self, Extent};
+use crate::win::gdi32::arc::{self, Reach};
 use crate::win::gdi32::draw::{ellipse_points_fixed, fixed_polygon_rows, flatten_polybezier};
 
 /// 行の番号と、その行の `[左, 右)` の区間。
@@ -19,7 +19,7 @@ pub(crate) type Rows = Vec<(i64, Vec<(i64, i64)>)>;
 ///
 /// 篩型で絞らない: 幅と高さはどの値でも (届かない大きさは断る)
 pub(crate) fn rows(api: &'static str, width: i64, height: i64) -> Result<Rows, End> {
-    let Some(points) = ellipse_points_fixed(Extent::Filled, [0, 0, width, height]) else {
+    let Some(points) = ellipse_points_fixed(Reach::Filled, [0, 0, width, height]) else {
         return Ok(Vec::new());
     };
     Ok(scanned(&flatten_polybezier(api, &points)?, 0, height))
@@ -36,7 +36,7 @@ pub(crate) fn rows(api: &'static str, width: i64, height: i64) -> Result<Rows, E
 ///
 /// 篩型で絞らない: 座標と直径はどの値でも (届かない大きさは断る)
 pub(crate) fn rounded_rows(api: &'static str, area: [i64; 4], corner: (i32, i32)) -> Result<Rows, End> {
-    let mut line = arc::roundrect_geometry(api, Extent::Filled, area, corner)?;
+    let mut line = arc::roundrect_geometry(api, Reach::Filled, area, corner)?;
     if let Some(first) = line.first().copied() {
         line.push(first);
     }

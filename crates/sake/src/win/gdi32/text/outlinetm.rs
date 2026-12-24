@@ -9,6 +9,7 @@
 //! - 大きさ 1 から 3 では otmSize が入らず、書いたバイトは OUTLINETEXTMETRICW の全体の大きさの下のバイト。
 //! - 文字列までの大きさ以上なら全てを書く。
 
+use crate::win::args::{DataLength, Hdc};
 use super::cleartype::nearest;
 use super::sysface::{Face, OutlineUnits};
 use super::system::{self, SystemError, SystemFace};
@@ -26,7 +27,7 @@ use crate::win::gdi32::Gdi;
 use crate::win::gdi32::text::font::Font;
 
 /// アウトラインの寸法の関数。
-pub static APIS: [Api; 1] = [api!(Gdi32, "GetOutlineTextMetricsA", get_outline_text_metrics_a)];
+pub static APIS: [Api; 1] = [api!(Gdi32, "GetOutlineTextMetricsA", typed get_outline_text_metrics_a)];
 
 /// OUTLINETEXTMETRICA の、文字列の前の大きさ。
 const FIXED_LEN: usize = 212;
@@ -273,31 +274,31 @@ const fn fit(total: usize, room: usize) -> Fit {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_outline_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, room, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, DataLength, Va)) -> Result<Reply, End>)]
+fn get_outline_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, room, out): (Hdc, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetOutlineTextMetricsA";
-    if dc == 0 {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     let code_page = ctx.core().code_page;
-    let Some((face, logical)) = sysfont_of(ctx.dll(), dc) else {
+    let Some((face, logical)) = sysfont_of(ctx.dll(), dc.0) else {
         return Err(unsupported(API, Gdi32Case::UnmeasuredSystemFont));
     };
     let Outline { ansi: bytes, total, wide_total } = whole(ctx.dll(), face, logical, code_page).map_err(|error| system_error(API, error))?;
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(total));
     }
-    let (bytes, reply) = match fit(bytes.len(), crate::guest::host_len(room)) {
+    let (bytes, reply) = match fit(bytes.len(), crate::guest::host_len(room.0)) {
         Fit::Whole => (bytes, Some(total)),
         Fit::Sliver(len) => {
             let mut bytes = sized_bytes(bytes, wide_total);
             bytes.truncate(len);
-            (bytes, Some(room))
+            (bytes, Some(room.0))
         }
-        Fit::Head(len) => (head(bytes, room, len), Some(room)),
+        Fit::Head(len) => (head(bytes, room.0, len), Some(room.0)),
         Fit::Short => (head(bytes, 0, FIXED_LEN), None),
     };
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
+    abi::write_bytes(ctx.core().process, ctx.env(), out, &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     match reply {
         Some(size) => Ok(Reply::Return(size)),
         None => ctx.fail(WinError::CAN_NOT_COMPLETE, 0),

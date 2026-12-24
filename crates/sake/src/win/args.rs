@@ -213,6 +213,18 @@ word_args! {
     ImageList,
     /// ビットマップのハンドル (HBITMAP)。
     Hbitmap,
+    /// 領域のハンドル (HRGN)。
+    Hrgn,
+    /// ブラシのハンドル (HBRUSH)。
+    Hbrush,
+    /// パレットのハンドル (HPALETTE)。
+    Hpalette,
+    /// 色空間のハンドル (HCOLORSPACE)。
+    Hcolorspace,
+    /// 画素の合わせ方の番号 (三項の ROP)。
+    RasterOp,
+    /// 重ね方 (BLENDFUNCTION の 4 バイト)。
+    Blend,
     /// 色の値 (COLORREF)。
     Color,
     /// スクロールバーの種類 (SB_HORZ など)。
@@ -267,6 +279,7 @@ word_args! {
 
 impl TypedArg for Va {}
 impl TypedArg for crate::win::user32::Hwnd {}
+impl TypedArg for crate::win::gdi32::Hgdi {}
 impl TypedArg for crate::win::handles::Handle {}
 impl<E> TypedArg for TextIn<E> {}
 impl<E> TypedArg for TextOut<E> {}
