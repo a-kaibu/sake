@@ -203,8 +203,6 @@ sake win::ole32::shared::tests::faces_share_one_reference_count
 sake win::ole32::wmi::machine::tests::every_value_is_present_and_ascii
 sake win::ole32::wmi::machine::tests::only_the_measured_names_are_answered
 sake win::oleaut32::picture::bmp::tests::only_the_measured_shape_is_read
-sake win::oleaut32::picture::jpeg::bits::tests::extend_matches_the_jpeg_rule
-sake win::oleaut32::picture::jpeg::idct::tests::range_limit_wraps_like_libjpeg
 sake win::oleaut32::picture::jpeg::tests::broken_jpegs_are_refused_or_decoded
 sake win::oleaut32::picture::jpeg::tests::every_measured_jpeg_decodes
 sake win::quartz::playback::tests::a_playback_follows_the_measured_steps

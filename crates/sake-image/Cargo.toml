@@ -7,9 +7,10 @@ rust-version.workspace = true
 repository.workspace = true
 description = "絵の画素: 画素の形式・形式の間の変換・パレット・切り抜きと向きの変換。Windows の WIC (windowscodecs) と同じ画素を出す"
 
-# 依存は篩型の注釈 (flux-rs、属性だけ) だけ (architecture.toml)。
+# 依存は篩型の注釈 (flux-rs、属性だけ) と解読の crate だけ (architecture.toml)。
 [dependencies]
 flux-rs.workspace = true
+zune-jpeg.workspace = true
 
 [dev-dependencies]
 # 試験が照らす超越関数の値 (どの目標でも同じビット。ホストの libm は clippy.toml が禁じる)。

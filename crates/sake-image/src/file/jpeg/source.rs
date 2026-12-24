@@ -1,4 +1,4 @@
-//! JPEG のファイルのバイトと、エントロピー符号のビット。
+//! JPEG のファイルのバイト。
 
 /// ファイルのバイト。終わりを越えると、絵の終わりの印 (`FF D9`) が続くとみなす。
 #[derive(Clone, Copy, Debug)]
@@ -24,7 +24,7 @@ impl<'a> Source<'a> {
     /// 次の 1 バイト。
     ///
     /// # 契約
-    /// - 後: ファイルのバイト。終わりの後は `FF` と `D9` の繰り返し @test(cut_jpegs_end_with_the_end_marker)
+    /// - 後: ファイルのバイト。終わりの後は `FF` と `D9` の繰り返し @test(broken_jpegs_answer_as_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 位置はどの値でも
@@ -80,64 +80,6 @@ impl<'a> Source<'a> {
                 self.marker = Some(code);
                 return code;
             }
-        }
-    }
-
-    /// エントロピー符号の次の 1 バイト。
-    ///
-    /// # 契約
-    /// - 拒む: 印に当たれば、それを扱っていない印にして `None`。扱っていない印があるうちも `None` @test(cut_jpegs_end_with_the_end_marker)
-    /// - 後: 詰め物を除いたバイト @test(jpegs_match_the_reference)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&mut Self) -> Option<u8>)]
-    pub(super) fn coded(&mut self) -> Option<u8> {
-        if self.marker.is_some() {
-            return None;
-        }
-        let byte = self.byte();
-        if byte != 0xff {
-            return Some(byte);
-        }
-        let mut code = self.byte();
-        while code == 0xff {
-            code = self.byte();
-        }
-        if code == 0 {
-            Some(0xff)
-        } else {
-            self.marker = Some(code);
-            None
-        }
-    }
-
-    /// やり直しの印 (RST) を `wanted` 番目として越える。
-    ///
-    /// # 契約
-    /// - 後: 待つ印ならそれを扱い終える。違えば、少し後の印と走査の終わりの印は残し、少し前の印と知らない印は飛ばし、離れた印は扱い終えたとみなす @test(lost_restarts_are_found_again)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番目は 8 で割った余りだけを使う
-    #[flux_rs::spec(fn(&mut Self, u8))]
-    pub(super) fn restart(&mut self, wanted: u8) {
-        let mut marker = match self.marker {
-            Some(marker) => marker,
-            None => self.next_marker(),
-        };
-        loop {
-            // 0 は待つ印、1 と 2 は少し後、6 と 7 は少し前。
-            let ahead = marker.wrapping_sub(0xd0).wrapping_sub(wanted) & 7;
-            match marker {
-                0..=0xbf => {}
-                0xd0..=0xd7 if ahead == 6 || ahead == 7 => {}
-                0xd0..=0xd7 if ahead != 1 && ahead != 2 => {
-                    self.marker = None;
-                    return;
-                }
-                _ => return,
-            }
-            marker = self.next_marker();
         }
     }
 }
