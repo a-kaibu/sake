@@ -23,8 +23,32 @@ pub(in crate::win) struct Cycle {
     pub(in crate::win) process: ProcessId,
     /// 立てる合図。
     pub(in crate::win) object: ObjectId,
+    /// 期限を合わせる時計。
+    pub(in crate::win) grid: Grid,
     /// 進み方。
     pub(in crate::win) pace: Pace,
+}
+
+/// タイマの期限を合わせる時計。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Grid {
+    /// プロセスの分解能の要求で決まる間隔の、時計の割り込み。
+    Interrupts,
+    /// 期限そのもの (CREATE_WAITABLE_TIMER_HIGH_RESOLUTION)。分解能の要求によらない。
+    Fine,
+}
+
+impl Grid {
+    /// 合わせる間隔のナノ秒。
+    ///
+    /// # 契約
+    /// - 後: 割り込みなら `periods` の間隔、期限そのものなら 1 @test(sake::guests waitcycle::the_default_host_matches_windows) @test(sake::guests syncex::the_default_host_matches_windows)
+    pub(super) fn interval(self, periods: &Periods) -> NonZeroU64 {
+        match self {
+            Grid::Interrupts => periods.interval_nanos(),
+            Grid::Fine => NonZeroU64::MIN,
+        }
+    }
 }
 
 /// 周期のタイマの進み方。
@@ -72,7 +96,7 @@ impl Pace {
     /// - 後: 名目の期限以後の最初の割り込み @kani(waitable_expiry_on_the_grid)
     ///
     /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
-    const fn expiry(&self) -> u64 {
+    pub(super) const fn expiry(&self) -> u64 {
         expiry_nanos(self.due, self.interval)
     }
 
@@ -106,23 +130,28 @@ impl Cycles {
         }
     }
 
-    /// 終わるプロセス `process` のタイマを全て外す。
-    pub(in crate::win) fn forget(&mut self, process: ProcessId) {
-        self.running.retain(|_, cycle| cycle.process != process);
+    /// `timer` の周期を外す。
+    ///
+    /// # 契約
+    /// - 拒む: 周期が無ければ None
+    /// - 後: 外した周期 (無ければ `None`) で、`timer` の周期は無い @test(sake::guests waitcycle::the_default_host_matches_windows)
+    /// - 変える: self.running
+    pub(in crate::win) fn take(&mut self, timer: TimerId) -> Option<Cycle> {
+        self.running.remove(&timer)
     }
 
     /// `process` の分解能の要求が `periods` に変わったので、そのタイマの割り込みを予約し直す。
     ///
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
-    /// - 後: `process` の各タイマは、名目の期限 (過ぎていれば今) 以後の、新しい間隔の最初の割り込みで合図を立てる @test(sake::guests waitcycle::the_default_host_matches_windows)
+    /// - 後: `process` の、割り込みに合わせる各タイマは、名目の期限 (過ぎていれば今) 以後の、新しい間隔の最初の割り込みで合図を立てる @test(sake::guests waitcycle::the_default_host_matches_windows)
     /// - 変える: self.running, kernel
     /// - 失敗: 変えうる self.running, kernel — 幾つか予約し直した後で止まる
     pub(in crate::win) fn regrid(&mut self, kernel: &mut Kernel, process: ProcessId, periods: &Periods) -> Result<(), End> {
         let interval = periods.interval_nanos();
         let now = kernel.now().nanos();
         for (timer, cycle) in &mut self.running {
-            if cycle.process == process && cycle.pace.interval != interval {
+            if cycle.process == process && cycle.grid == Grid::Interrupts && cycle.pace.interval != interval {
                 cycle.pace.interval = interval;
                 kernel.arm_timer(*timer, Instant::from_nanos(cycle.pace.expiry().max(expiry_nanos(now, interval))), None)?;
             }

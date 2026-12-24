@@ -62,6 +62,8 @@ pub(super) mod objects;
 pub(super) mod open;
 pub(super) mod dateform;
 mod longname;
+mod named;
+pub mod rights;
 pub(in crate::win) mod overlapped;
 pub(in crate::win) mod ports;
 pub(in crate::win) mod lookup;
@@ -138,6 +140,8 @@ pub struct Kernel32 {
     pub(in crate::win) objects: objects::Objects,
     /// mutex。
     pub(in crate::win) mutexes: mutex::Mutexes,
+    /// 待機可能タイマ。
+    pub(in crate::win) waitables: waitable::Waitables,
     /// WaitForMultipleObjects で待っているスレッドの続き。
     pub(in crate::win) many_waits: BTreeMap<kome::ThreadId, waitmany::ManyWait>,
     /// 完了ポート。
@@ -217,6 +221,7 @@ impl Default for Kernel32 {
             lock_waits: lockex::LockWaits::default(),
             objects: objects::Objects::default(),
             mutexes: mutex::Mutexes::default(),
+            waitables: waitable::Waitables::default(),
             many_waits: BTreeMap::new(),
             ports: ports::Ports::default(),
             overlaps: BTreeMap::new(),

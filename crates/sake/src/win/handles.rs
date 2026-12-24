@@ -9,6 +9,8 @@ use kome::ObjectId;
 
 use crate::host::Stream;
 use crate::svc::files::FileKey;
+use crate::win::kernel32::mutex::MutexKey;
+use crate::win::kernel32::rights::Rights;
 
 /// ゲストから見たハンドルの数値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +30,24 @@ impl ThreadRef {
     pub const ALL_ACCESS: u32 = 0x001F_FFFF;
 }
 
+/// イベント・セマフォ・待機可能タイマのハンドルが待つ合図と、ハンドルの権利。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Signal {
+    /// 合図。
+    pub object: ObjectId,
+    /// 作るか開いたときに得た権利。
+    pub rights: Rights,
+}
+
+/// mutex のハンドルが指す mutex と、ハンドルの権利。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MutexRef {
+    /// mutex。
+    pub key: MutexKey,
+    /// 作るか開いたときに得た権利。
+    pub rights: Rights,
+}
+
 /// ハンドルが指すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Object {
@@ -40,19 +60,20 @@ pub enum Object {
     /// ファイル。
     File(FileKey),
     /// イベント。
-    Event(ObjectId),
+    Event(Signal),
     /// スレッド (スレッド ID で引く) と、ハンドルの権利。
     Thread(ThreadRef),
     /// mutex。
-    Mutex(super::kernel32::mutex::MutexKey),
+    Mutex(MutexRef),
     /// セマフォ (数が残りの数の kome の合図)。
-    Semaphore(ObjectId),
+    Semaphore(Signal),
     /// レジストリのキー。
     Key(super::advapi32::registry::KeyId, super::advapi32::registry::KeyRights),
     /// 自分のプロセス (`OpenProcess` で開いた。中身は求めた権利)。
     Process(u32),
     /// 待機可能タイマ。
-    Timer(super::kernel32::waitable::WaitableTimer),
+    /// 待つ合図で [`super::kernel32::waitable::Waitables`] を引く。
+    Timer(Signal),
     /// ディレクトリの変化の通知 (FindFirstChangeNotificationA)。
     Change(super::kernel32::notify::ChangeWatch),
     /// 作った子のプロセス (`CreateProcessA` の PROCESS_INFORMATION)。
@@ -76,7 +97,7 @@ pub enum Object {
 }
 
 /// ハンドルの表の一つの枠の大きさの上限 (バイト)。プロセスごとに枠を並べて持つので、一つの種類の欄が増えると全ての枠が大きくなり、
-/// 確保が増える (待機可能タイマの 32 バイトの欄が最も大きい)。欄を足すときはこの大きさに収める。
+/// 確保が増える (変化の通知の 32 バイトの欄が最も大きい)。欄を足すときはこの大きさに収める。
 const SLOT_BYTES: usize = 40;
 const _: () = assert!(core::mem::size_of::<Option<Object>>() <= SLOT_BYTES, "ハンドルの表の枠が大きすぎる (種類の欄を小さくする)");
 
@@ -94,6 +115,14 @@ impl Handles {
     /// 数値の下位 2 ビットを除いた 4 の単位から 1 を引いた添字。
     fn index(handle: Handle) -> Option<usize> {
         usize::try_from(handle.0 >> 2).ok()?.checked_sub(1)
+    }
+
+    /// `wanted` の当たるもののハンドルがあるか。
+    ///
+    /// # 契約
+    /// - 後: `wanted` の当たるもののハンドルが開いていれば真 @test(sake::guests timershare::the_default_host_matches_windows)
+    pub(in crate::win) fn holds(&self, wanted: impl Fn(&Object) -> bool) -> bool {
+        self.slots.iter().flatten().any(wanted)
     }
 
     /// 登録して、ハンドルの数値を返す。数値を表せなければ `None`。
