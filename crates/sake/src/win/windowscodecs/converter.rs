@@ -21,6 +21,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, Dll, api, unsupported};
+use crate::win::args::{ComObject, EnumNumber, Offset, ValueType};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::{Interface, Slot};
 use crate::win::state;
@@ -30,16 +31,16 @@ pub static IWICFORMATCONVERTER: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICFormatConverter",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", get_size)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", get_pixel_format)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", get_resolution)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
-        Slot::Api(api!(Windowscodecs, "IWICFormatConverter::Initialize", initialize)),
-        Slot::Api(api!(Windowscodecs, "IWICFormatConverter::CanConvert", can_convert)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", typed get_size)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", typed get_pixel_format)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", typed get_resolution)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", typed copy_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", typed copy_pixels)),
+        Slot::Api(api!(Windowscodecs, "IWICFormatConverter::Initialize", typed initialize)),
+        Slot::Api(api!(Windowscodecs, "IWICFormatConverter::CanConvert", typed can_convert)),
     ],
 };
 
@@ -147,10 +148,10 @@ pub(super) const CHOSEN: Asked = Asked { dither: 0, palette: 0, threshold: 0.0, 
 /// - 失敗: 変えうる ctx — 源の参照を増やした後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, Va, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, format, dither, palette, low, high, kind): (u32, u32, Va, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let threshold = f64::from_bits(u64::from(low) | u64::from(high).wrapping_shl(32));
-    settled(initialized(ctx, "IWICFormatConverter::Initialize", this, under, format, Asked { dither, palette, threshold, kind }))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Va, EnumNumber, EnumNumber, Offset, Offset, ValueType)) -> Result<Reply, End>)]
+fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, format, dither, palette, low, high, kind): (ComObject, ComObject, Va, EnumNumber, EnumNumber, Offset, Offset, ValueType)) -> Result<Reply, End> {
+    let threshold = f64::from_bits(u64::from(low.0) | u64::from(high.0).wrapping_shl(32));
+    settled(initialized(ctx, "IWICFormatConverter::Initialize", this.0, under.0, format, Asked { dither: dither.0, palette: palette.0, threshold, kind: kind.0 }))
 }
 
 /// [`initialize`] の中身。
@@ -368,10 +369,10 @@ fn ready<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, Va, Va)) -> Result<Reply, End>)]
-fn can_convert(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, from, to, out): (u32, Va, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+fn can_convert(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, from, to, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWICFormatConverter::CanConvert";
-    object(ctx, API, this)?;
+    object(ctx, API, this.0)?;
     settled(given(out).and_then(|()| {
         let (from, to) = (known_at(ctx, API, from)?, known_at(ctx, API, to)?);
         let known = from.is_some() && to.is_some();

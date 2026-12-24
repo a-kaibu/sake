@@ -14,6 +14,7 @@ use crate::end::End;
 use crate::guest::{Va, len32};
 use crate::win::Reply;
 use crate::win::api::{Api, Dll, api, unsupported};
+use crate::win::args::{ComObject, DataLength, Index};
 use crate::win::ctx::Ctx;
 use crate::win::state;
 use crate::win::ole32::com::{Interface, Slot, guid};
@@ -61,17 +62,17 @@ include!(concat!(env!("OUT_DIR"), "/wic_table.rs"));
 macro_rules! info_slots {
     ($($more:expr),*) => {
         &[
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetComponentType", get_component_type)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetCLSID", get_component_clsid)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetSigningStatus", get_signing_status)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetAuthor", get_author)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetVendorGUID", get_vendor_guid)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetVersion", get_component_version)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetSpecVersion", get_spec_version)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetFriendlyName", get_friendly_name)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetComponentType", typed get_component_type)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetCLSID", typed get_component_clsid)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetSigningStatus", typed get_signing_status)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetAuthor", typed get_author)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetVendorGUID", typed get_vendor_guid)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetVersion", typed get_component_version)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetSpecVersion", typed get_spec_version)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetFriendlyName", typed get_friendly_name)),
             $($more,)*
         ]
     };
@@ -85,13 +86,13 @@ pub static IWICPIXELFORMATINFO2: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICPixelFormatInfo2",
     slots: info_slots!(
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetFormatGUID", get_format_guid)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetColorContext", get_color_context)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetBitsPerPixel", get_bits_per_pixel)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetChannelCount", get_channel_count)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetChannelMask", get_channel_mask)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo2::SupportsTransparency", supports_transparency)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo2::GetNumericRepresentation", get_numeric_representation))
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetFormatGUID", typed get_format_guid)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetColorContext", typed get_color_context)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetBitsPerPixel", typed get_bits_per_pixel)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetChannelCount", typed get_channel_count)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetChannelMask", typed get_channel_mask)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo2::SupportsTransparency", typed supports_transparency)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo2::GetNumericRepresentation", typed get_numeric_representation))
     ),
 };
 
@@ -115,9 +116,9 @@ pub(super) fn info_of(guid: [u8; 16]) -> Option<&'static Info> {
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_component_info(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, clsid, out): (u32, Va, Va)) -> Result<Reply, End> {
-    settled(shared_info(ctx, this, clsid, out))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_component_info(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, clsid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    settled(shared_info(ctx, this.0, clsid, out))
 }
 
 /// [`create_component_info`] の中身。
@@ -236,9 +237,9 @@ fn info_text(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, (this, roo
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_component_type(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    info_told(ctx, "IWICComponentInfo::GetComponentType", this, out, |_| PIXEL_FORMAT)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_component_type(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    info_told(ctx, "IWICComponentInfo::GetComponentType", this.0, out, |_| PIXEL_FORMAT)
 }
 
 /// IWICComponentInfo::GetCLSID。
@@ -250,9 +251,9 @@ fn get_component_type(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, V
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_component_clsid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    let info = info_at(ctx, "IWICComponentInfo::GetCLSID", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_component_clsid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    let info = info_at(ctx, "IWICComponentInfo::GetCLSID", this.0)?;
     info_guid(ctx, out, info.guid)
 }
 
@@ -265,9 +266,9 @@ fn get_component_clsid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_signing_status(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    info_told(ctx, "IWICComponentInfo::GetSigningStatus", this, out, |_| SIGNED)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_signing_status(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    info_told(ctx, "IWICComponentInfo::GetSigningStatus", this.0, out, |_| SIGNED)
 }
 
 /// IWICComponentInfo::GetAuthor。
@@ -279,9 +280,9 @@ fn get_signing_status(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, V
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn get_author(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, count): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    info_text(ctx, "IWICComponentInfo::GetAuthor", (this, room, buffer, count), |_| AUTHOR)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn get_author(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, count): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
+    info_text(ctx, "IWICComponentInfo::GetAuthor", (this.0, room.0, buffer, count), |_| AUTHOR)
 }
 
 /// IWICComponentInfo::GetVendorGUID。
@@ -293,9 +294,9 @@ fn get_author(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, count):
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_vendor_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    info_at(ctx, "IWICComponentInfo::GetVendorGUID", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_vendor_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    info_at(ctx, "IWICComponentInfo::GetVendorGUID", this.0)?;
     info_guid(ctx, out, VENDOR)
 }
 
@@ -308,9 +309,9 @@ fn get_vendor_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va))
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn get_component_version(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, count): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    info_text(ctx, "IWICComponentInfo::GetVersion", (this, room, buffer, count), |_| "")
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn get_component_version(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, count): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
+    info_text(ctx, "IWICComponentInfo::GetVersion", (this.0, room.0, buffer, count), |_| "")
 }
 
 /// IWICComponentInfo::GetSpecVersion。
@@ -322,9 +323,9 @@ fn get_component_version(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buff
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn get_spec_version(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, count): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    info_text(ctx, "IWICComponentInfo::GetSpecVersion", (this, room, buffer, count), |_| "")
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn get_spec_version(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, count): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
+    info_text(ctx, "IWICComponentInfo::GetSpecVersion", (this.0, room.0, buffer, count), |_| "")
 }
 
 /// IWICComponentInfo::GetFriendlyName。
@@ -336,9 +337,9 @@ fn get_spec_version(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, c
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn get_friendly_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, count): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    info_text(ctx, "IWICComponentInfo::GetFriendlyName", (this, room, buffer, count), |info| info.name)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn get_friendly_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, count): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
+    info_text(ctx, "IWICComponentInfo::GetFriendlyName", (this.0, room.0, buffer, count), |info| info.name)
 }
 
 /// IWICPixelFormatInfo::GetFormatGUID。
@@ -350,9 +351,9 @@ fn get_friendly_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_format_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    let info = info_at(ctx, "IWICPixelFormatInfo::GetFormatGUID", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_format_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    let info = info_at(ctx, "IWICPixelFormatInfo::GetFormatGUID", this.0)?;
     info_guid(ctx, out, info.guid)
 }
 
@@ -365,10 +366,10 @@ fn get_format_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va))
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_color_context(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_color_context(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICPixelFormatInfo::GetColorContext";
-    let info = info_at(ctx, API, this)?;
+    let info = info_at(ctx, API, this.0)?;
     settled(given(out).and_then(|()| Err(if info.profiled { unsupported(API, WindowscodecsCase::ColorProfile).into() } else { Refusal::UnsupportedOperation.into() })))
 }
 
@@ -381,9 +382,9 @@ fn get_color_context(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_bits_per_pixel(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    info_told(ctx, "IWICPixelFormatInfo::GetBitsPerPixel", this, out, |info| info.bits)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_bits_per_pixel(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    info_told(ctx, "IWICPixelFormatInfo::GetBitsPerPixel", this.0, out, |info| info.bits)
 }
 
 /// IWICPixelFormatInfo::GetChannelCount。
@@ -395,9 +396,9 @@ fn get_bits_per_pixel(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, V
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_channel_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    let info = info_at(ctx, "IWICPixelFormatInfo::GetChannelCount", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_channel_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    let info = info_at(ctx, "IWICPixelFormatInfo::GetChannelCount", this.0)?;
     let count = len32(info.masks.len()).ok_or(state("画素の形式の成分の数"))?;
     settled(given(out).and_then(|()| write(ctx, out, &count.to_le_bytes())))
 }
@@ -411,10 +412,10 @@ fn get_channel_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn get_channel_mask(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, channel, room, buffer, count): (u32, u32, u32, Va, Va)) -> Result<Reply, End> {
-    let info = info_at(ctx, "IWICPixelFormatInfo::GetChannelMask", this)?;
-    let mask = usize::try_from(channel).ok().and_then(|channel| info.masks.get(channel)).copied();
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Index, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn get_channel_mask(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, channel, room, buffer, count): (ComObject, Index, DataLength, Va, Va)) -> Result<Reply, End> {
+    let info = info_at(ctx, "IWICPixelFormatInfo::GetChannelMask", this.0)?;
+    let mask = usize::try_from(channel.0).ok().and_then(|channel| info.masks.get(channel)).copied();
     settled(given(count).and_then(|()| {
         let mask = mask.ok_or(Refusal::InvalidArgument)?;
         let len = len32(mask.len()).ok_or(state("画素の形式の成分の覆い"))?;
@@ -422,7 +423,7 @@ fn get_channel_mask(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, channel, room, 
         if buffer.get() == 0 {
             return Ok(());
         }
-        if room < len {
+        if room.0 < len {
             return Err(Refusal::InvalidArgument.into());
         }
         write(ctx, buffer, mask)
@@ -438,9 +439,9 @@ fn get_channel_mask(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, channel, room, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn supports_transparency(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    info_told(ctx, "IWICPixelFormatInfo2::SupportsTransparency", this, out, |info| u32::from(info.clear))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn supports_transparency(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    info_told(ctx, "IWICPixelFormatInfo2::SupportsTransparency", this.0, out, |info| u32::from(info.clear))
 }
 
 /// IWICPixelFormatInfo2::GetNumericRepresentation。
@@ -452,7 +453,7 @@ fn supports_transparency(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_numeric_representation(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    info_told(ctx, "IWICPixelFormatInfo2::GetNumericRepresentation", this, out, |info| info.numeric)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_numeric_representation(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    info_told(ctx, "IWICPixelFormatInfo2::GetNumericRepresentation", this.0, out, |info| info.numeric)
 }

@@ -12,6 +12,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::{Bool32, Color, DataLength, EnumNumber, GpBrush, GpMatrix};
 use crate::win::ctx::Ctx;
 use crate::win::env::abi;
 use crate::win::gdiplus::Gdiplus;
@@ -28,35 +29,35 @@ pub(in crate::win) use self::rules::Line;
 
 /// 線のグラデーションの筆の関数。
 pub static APIS: [Api; 29] = [
-    api!(Gdiplus, "GdipCreateLineBrush", create_line_brush),
-    api!(Gdiplus, "GdipCreateLineBrushFromRect", create_line_brush_from_rect),
-    api!(Gdiplus, "GdipCreateLineBrushFromRectI", create_line_brush_from_rect_i),
-    api!(Gdiplus, "GdipCreateLineBrushFromRectWithAngle", create_line_brush_from_rect_with_angle),
-    api!(Gdiplus, "GdipCreateLineBrushFromRectWithAngleI", create_line_brush_from_rect_with_angle_i),
-    api!(Gdiplus, "GdipCreateLineBrushI", create_line_brush_i),
-    api!(Gdiplus, "GdipGetLineBlend", get_line_blend),
-    api!(Gdiplus, "GdipGetLineBlendCount", get_line_blend_count),
-    api!(Gdiplus, "GdipGetLineColors", get_line_colors),
-    api!(Gdiplus, "GdipGetLineGammaCorrection", get_line_gamma_correction),
-    api!(Gdiplus, "GdipGetLinePresetBlend", get_line_preset_blend),
-    api!(Gdiplus, "GdipGetLinePresetBlendCount", get_line_preset_blend_count),
-    api!(Gdiplus, "GdipGetLineRect", get_line_rect),
-    api!(Gdiplus, "GdipGetLineRectI", get_line_rect_i),
-    api!(Gdiplus, "GdipGetLineTransform", get_line_transform),
-    api!(Gdiplus, "GdipGetLineWrapMode", get_line_wrap_mode),
-    api!(Gdiplus, "GdipMultiplyLineTransform", multiply_line_transform),
-    api!(Gdiplus, "GdipResetLineTransform", reset_line_transform),
-    api!(Gdiplus, "GdipRotateLineTransform", rotate_line_transform),
-    api!(Gdiplus, "GdipScaleLineTransform", scale_line_transform),
-    api!(Gdiplus, "GdipSetLineBlend", set_line_blend),
-    api!(Gdiplus, "GdipSetLineColors", set_line_colors),
-    api!(Gdiplus, "GdipSetLineGammaCorrection", set_line_gamma_correction),
-    api!(Gdiplus, "GdipSetLineLinearBlend", set_line_linear_blend),
-    api!(Gdiplus, "GdipSetLinePresetBlend", set_line_preset_blend),
-    api!(Gdiplus, "GdipSetLineSigmaBlend", set_line_sigma_blend),
-    api!(Gdiplus, "GdipSetLineTransform", set_line_transform),
-    api!(Gdiplus, "GdipSetLineWrapMode", set_line_wrap_mode),
-    api!(Gdiplus, "GdipTranslateLineTransform", translate_line_transform),
+    api!(Gdiplus, "GdipCreateLineBrush", typed create_line_brush),
+    api!(Gdiplus, "GdipCreateLineBrushFromRect", typed create_line_brush_from_rect),
+    api!(Gdiplus, "GdipCreateLineBrushFromRectI", typed create_line_brush_from_rect_i),
+    api!(Gdiplus, "GdipCreateLineBrushFromRectWithAngle", typed create_line_brush_from_rect_with_angle),
+    api!(Gdiplus, "GdipCreateLineBrushFromRectWithAngleI", typed create_line_brush_from_rect_with_angle_i),
+    api!(Gdiplus, "GdipCreateLineBrushI", typed create_line_brush_i),
+    api!(Gdiplus, "GdipGetLineBlend", typed get_line_blend),
+    api!(Gdiplus, "GdipGetLineBlendCount", typed get_line_blend_count),
+    api!(Gdiplus, "GdipGetLineColors", typed get_line_colors),
+    api!(Gdiplus, "GdipGetLineGammaCorrection", typed get_line_gamma_correction),
+    api!(Gdiplus, "GdipGetLinePresetBlend", typed get_line_preset_blend),
+    api!(Gdiplus, "GdipGetLinePresetBlendCount", typed get_line_preset_blend_count),
+    api!(Gdiplus, "GdipGetLineRect", typed get_line_rect),
+    api!(Gdiplus, "GdipGetLineRectI", typed get_line_rect_i),
+    api!(Gdiplus, "GdipGetLineTransform", typed get_line_transform),
+    api!(Gdiplus, "GdipGetLineWrapMode", typed get_line_wrap_mode),
+    api!(Gdiplus, "GdipMultiplyLineTransform", typed multiply_line_transform),
+    api!(Gdiplus, "GdipResetLineTransform", typed reset_line_transform),
+    api!(Gdiplus, "GdipRotateLineTransform", typed rotate_line_transform),
+    api!(Gdiplus, "GdipScaleLineTransform", typed scale_line_transform),
+    api!(Gdiplus, "GdipSetLineBlend", typed set_line_blend),
+    api!(Gdiplus, "GdipSetLineColors", typed set_line_colors),
+    api!(Gdiplus, "GdipSetLineGammaCorrection", typed set_line_gamma_correction),
+    api!(Gdiplus, "GdipSetLineLinearBlend", typed set_line_linear_blend),
+    api!(Gdiplus, "GdipSetLinePresetBlend", typed set_line_preset_blend),
+    api!(Gdiplus, "GdipSetLineSigmaBlend", typed set_line_sigma_blend),
+    api!(Gdiplus, "GdipSetLineTransform", typed set_line_transform),
+    api!(Gdiplus, "GdipSetLineWrapMode", typed set_line_wrap_mode),
+    api!(Gdiplus, "GdipTranslateLineTransform", typed translate_line_transform),
 ];
 
 impl Turning for Line {
@@ -98,12 +99,12 @@ fn give_line(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, line: Option<Lin
 /// - 失敗: 変えうる ctx — ポインタを書く途中で止まる
 ///
 /// 篩型で絞らない: 引数はゲストの値でどの値でも
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Va, Va, u32, u32, u32, Va), fn(u32) -> Real) -> Result<Reply, End>)]
-fn give_between(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (from, to, first, last, wrap, out): (Va, Va, u32, u32, u32, Va), real: fn(u32) -> Real) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Va, Va, Color, Color, EnumNumber, Va), fn(u32) -> Real) -> Result<Reply, End>)]
+fn give_between(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (from, to, first, last, wrap, out): (Va, Va, Color, Color, EnumNumber, Va), real: fn(u32) -> Real) -> Result<Reply, End> {
     if let Some(status) = objects::refused_output(ctx, out) {
         return Ok(status.reply());
     }
-    if from.get() == 0 || to.get() == 0 || !rules::wraps(wrap) {
+    if from.get() == 0 || to.get() == 0 || !rules::wraps(wrap.0) {
         return Ok(Status::InvalidParameter.reply());
     }
     let read = abi::batch(ctx.process(), ctx.env(), |memory| {
@@ -113,7 +114,7 @@ fn give_between(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (from, to, fi
         Ok(words) => words.map(real),
         Err(reply) => return Ok(reply),
     };
-    give_line(ctx, api, Line::from_points([Point { x: a, y: b }, Point { x: c, y: d }], [first, last], wrap), out)
+    give_line(ctx, api, Line::from_points([Point { x: a, y: b }, Point { x: c, y: d }], [first.0, last.0], wrap.0), out)
 }
 
 /// 長方形 `rect` を `slant` (角と、長方形に合わせるか) で塗る線のグラデーションを作り、ポインタを `out` へ書く。数は `real` で読む。
@@ -149,8 +150,8 @@ fn give_slanted(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (rect, out): 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va, u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn create_line_brush(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va, u32, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va, Color, Color, EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_line_brush(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va, Color, Color, EnumNumber, Va)) -> Result<Reply, End> {
     give_between(ctx, "GdipCreateLineBrush", args, Real::from_bits)
 }
 
@@ -163,8 +164,8 @@ fn create_line_brush(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va, u32, u32, u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va, u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn create_line_brush_i(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va, u32, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va, Color, Color, EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_line_brush_i(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va, Color, Color, EnumNumber, Va)) -> Result<Reply, End> {
     give_between(ctx, "GdipCreateLineBrushI", args, whole)
 }
 
@@ -177,9 +178,9 @@ fn create_line_brush_i(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va, u32, u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, u32, u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn create_line_brush_from_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, last, mode, wrap, out): (Va, u32, u32, u32, u32, Va)) -> Result<Reply, End> {
-    give_slanted(ctx, "GdipCreateLineBrushFromRect", (rect, out), Real::from_bits, (rules::mode_angle(mode).map(|angle| (angle, true)), [first, last], wrap))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Color, Color, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_line_brush_from_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, last, mode, wrap, out): (Va, Color, Color, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
+    give_slanted(ctx, "GdipCreateLineBrushFromRect", (rect, out), Real::from_bits, (rules::mode_angle(mode.0).map(|angle| (angle, true)), [first.0, last.0], wrap.0))
 }
 
 /// `GdipCreateLineBrushFromRectI(整数の長方形, 始めの色, 終わりの色, 形, 塗り方, 出力先)`。
@@ -191,9 +192,9 @@ fn create_line_brush_from_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, las
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, u32, u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn create_line_brush_from_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, last, mode, wrap, out): (Va, u32, u32, u32, u32, Va)) -> Result<Reply, End> {
-    give_slanted(ctx, "GdipCreateLineBrushFromRectI", (rect, out), whole, (rules::mode_angle(mode).map(|angle| (angle, true)), [first, last], wrap))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Color, Color, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_line_brush_from_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, last, mode, wrap, out): (Va, Color, Color, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
+    give_slanted(ctx, "GdipCreateLineBrushFromRectI", (rect, out), whole, (rules::mode_angle(mode.0).map(|angle| (angle, true)), [first.0, last.0], wrap.0))
 }
 
 /// `GdipCreateLineBrushFromRectWithAngle(長方形, 始めの色, 終わりの色, 角, 長方形に合わせるか, 塗り方, 出力先)`。
@@ -205,9 +206,9 @@ fn create_line_brush_from_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, l
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, u32, u32, Real, u32, u32, Va)) -> Result<Reply, End>)]
-fn create_line_brush_from_rect_with_angle(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, last, angle, scalable, wrap, out): (Va, u32, u32, Real, u32, u32, Va)) -> Result<Reply, End> {
-    give_slanted(ctx, "GdipCreateLineBrushFromRectWithAngle", (rect, out), Real::from_bits, (Some((angle, scalable != 0)), [first, last], wrap))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Color, Color, Real, Bool32, EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_line_brush_from_rect_with_angle(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, last, angle, scalable, wrap, out): (Va, Color, Color, Real, Bool32, EnumNumber, Va)) -> Result<Reply, End> {
+    give_slanted(ctx, "GdipCreateLineBrushFromRectWithAngle", (rect, out), Real::from_bits, (Some((angle, scalable.0 != 0)), [first.0, last.0], wrap.0))
 }
 
 /// `GdipCreateLineBrushFromRectWithAngleI(整数の長方形, 始めの色, 終わりの色, 角, 長方形に合わせるか, 塗り方, 出力先)`。
@@ -219,9 +220,9 @@ fn create_line_brush_from_rect_with_angle(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, u32, u32, Real, u32, u32, Va)) -> Result<Reply, End>)]
-fn create_line_brush_from_rect_with_angle_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, last, angle, scalable, wrap, out): (Va, u32, u32, Real, u32, u32, Va)) -> Result<Reply, End> {
-    give_slanted(ctx, "GdipCreateLineBrushFromRectWithAngleI", (rect, out), whole, (Some((angle, scalable != 0)), [first, last], wrap))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Color, Color, Real, Bool32, EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_line_brush_from_rect_with_angle_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, last, angle, scalable, wrap, out): (Va, Color, Color, Real, Bool32, EnumNumber, Va)) -> Result<Reply, End> {
+    give_slanted(ctx, "GdipCreateLineBrushFromRectWithAngleI", (rect, out), whole, (Some((angle, scalable.0 != 0)), [first.0, last.0], wrap.0))
 }
 
 /// `GdipGetLineRect(筆, 四つの REAL の出力先)`。
@@ -233,9 +234,9 @@ fn create_line_brush_from_rect_with_angle_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (rec
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_line_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_kind(ctx, "GdipGetLineRect", brush, out, |line: &Line| line.rect.map(Real::bits))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn get_line_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_kind(ctx, "GdipGetLineRect", brush.0, out, |line: &Line| line.rect.map(Real::bits))
 }
 
 /// `GdipGetLineRectI(筆, 四つの INT の出力先)`。
@@ -247,9 +248,9 @@ fn get_line_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Res
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_line_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_kind(ctx, "GdipGetLineRectI", brush, out, |line: &Line| line.rect.map(Real::to_int))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn get_line_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_kind(ctx, "GdipGetLineRectI", brush.0, out, |line: &Line| line.rect.map(Real::to_int))
 }
 
 /// `GdipGetLineColors(筆, 二つの色の出力先)`。
@@ -261,9 +262,9 @@ fn get_line_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_line_colors(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_kind(ctx, "GdipGetLineColors", brush, out, |line: &Line| line.colors)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn get_line_colors(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_kind(ctx, "GdipGetLineColors", brush.0, out, |line: &Line| line.colors)
 }
 
 /// `GdipGetLineGammaCorrection(筆, BOOL の出力先)`。
@@ -275,9 +276,9 @@ fn get_line_colors(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_line_gamma_correction(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_kind(ctx, "GdipGetLineGammaCorrection", brush, out, |line: &Line| [line.gamma])
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn get_line_gamma_correction(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_kind(ctx, "GdipGetLineGammaCorrection", brush.0, out, |line: &Line| [line.gamma])
 }
 
 /// `GdipGetLineWrapMode(筆, INT の出力先)`。
@@ -289,9 +290,9 @@ fn get_line_gamma_correction(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_line_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_kind(ctx, "GdipGetLineWrapMode", brush, out, |line: &Line| [line.wrap])
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn get_line_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_kind(ctx, "GdipGetLineWrapMode", brush.0, out, |line: &Line| [line.wrap])
 }
 
 /// `GdipGetLineBlendCount(筆, INT の出力先)`。
@@ -303,9 +304,9 @@ fn get_line_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_line_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_count::<Line>(ctx, "GdipGetLineBlendCount", (brush, out), Blend::count)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn get_line_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_count::<Line>(ctx, "GdipGetLineBlendCount", (brush.0, out), Blend::count)
 }
 
 /// `GdipGetLinePresetBlendCount(筆, INT の出力先)`。
@@ -317,9 +318,9 @@ fn get_line_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va))
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_line_preset_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_count::<Line>(ctx, "GdipGetLinePresetBlendCount", (brush, out), |blend| blend.colors().map_or(0, <[_]>::len))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn get_line_preset_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_count::<Line>(ctx, "GdipGetLinePresetBlendCount", (brush.0, out), |blend| blend.colors().map_or(0, <[_]>::len))
 }
 
 /// `GdipSetLineColors(筆, 始めの色, 終わりの色)`。
@@ -331,10 +332,10 @@ fn get_line_preset_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn set_line_colors(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, first, last): (u32, u32, u32)) -> Result<Reply, End> {
-    change_kind(ctx, "GdipSetLineColors", brush, |line: &mut Line| {
-        line.colors = [first, last];
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Color, Color)) -> Result<Reply, End>)]
+fn set_line_colors(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, first, last): (GpBrush, Color, Color)) -> Result<Reply, End> {
+    change_kind(ctx, "GdipSetLineColors", brush.0, |line: &mut Line| {
+        line.colors = [first.0, last.0];
         Ok(())
     })
 }
@@ -348,10 +349,10 @@ fn set_line_colors(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, first, last): (u32, u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_line_gamma_correction(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, gamma): (u32, u32)) -> Result<Reply, End> {
-    change_kind(ctx, "GdipSetLineGammaCorrection", brush, |line: &mut Line| {
-        line.gamma = gamma;
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Bool32)) -> Result<Reply, End>)]
+fn set_line_gamma_correction(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, gamma): (GpBrush, Bool32)) -> Result<Reply, End> {
+    change_kind(ctx, "GdipSetLineGammaCorrection", brush.0, |line: &mut Line| {
+        line.gamma = gamma.0;
         Ok(())
     })
 }
@@ -365,9 +366,9 @@ fn set_line_gamma_correction(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, gamma): (u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_line_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, wrap): (u32, u32)) -> Result<Reply, End> {
-    change_kind(ctx, "GdipSetLineWrapMode", brush, |line: &mut Line| line.rewrap(wrap))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, EnumNumber)) -> Result<Reply, End>)]
+fn set_line_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, wrap): (GpBrush, EnumNumber)) -> Result<Reply, End> {
+    change_kind(ctx, "GdipSetLineWrapMode", brush.0, |line: &mut Line| line.rewrap(wrap.0))
 }
 
 /// `GdipSetLineLinearBlend(筆, 頂の場所, 高さ)`。
@@ -379,9 +380,9 @@ fn set_line_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, wrap): (u32, u32))
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Real)) -> Result<Reply, End>)]
-fn set_line_linear_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, focus, scale): (u32, Real, Real)) -> Result<Reply, End> {
-    reshape_blend::<Line>(ctx, "GdipSetLineLinearBlend", brush, Blend::triangle(focus, scale))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real)) -> Result<Reply, End>)]
+fn set_line_linear_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, focus, scale): (GpBrush, Real, Real)) -> Result<Reply, End> {
+    reshape_blend::<Line>(ctx, "GdipSetLineLinearBlend", brush.0, Blend::triangle(focus, scale))
 }
 
 /// `GdipSetLineSigmaBlend(筆, 頂の場所, 高さ)`。
@@ -393,9 +394,9 @@ fn set_line_linear_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, focus, scale): 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Real)) -> Result<Reply, End>)]
-fn set_line_sigma_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, focus, scale): (u32, Real, Real)) -> Result<Reply, End> {
-    reshape_blend::<Line>(ctx, "GdipSetLineSigmaBlend", brush, Blend::sigma(focus, scale))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real)) -> Result<Reply, End>)]
+fn set_line_sigma_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, focus, scale): (GpBrush, Real, Real)) -> Result<Reply, End> {
+    reshape_blend::<Line>(ctx, "GdipSetLineSigmaBlend", brush.0, Blend::sigma(focus, scale))
 }
 
 /// `GdipResetLineTransform(筆)`。
@@ -407,9 +408,9 @@ fn set_line_sigma_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, focus, scale): (
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn reset_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): (u32,)) -> Result<Reply, End> {
-    straighten_brush::<Line>(ctx, "GdipResetLineTransform", brush)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush,)) -> Result<Reply, End>)]
+fn reset_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): (GpBrush,)) -> Result<Reply, End> {
+    straighten_brush::<Line>(ctx, "GdipResetLineTransform", brush.0)
 }
 
 /// `GdipTranslateLineTransform(筆, x, y, 順)`。
@@ -421,9 +422,9 @@ fn reset_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): (u32,)) -> Res
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Real, u32)) -> Result<Reply, End>)]
-fn translate_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (u32, Real, Real, u32)) -> Result<Reply, End> {
-    turn_brush::<Line, _>(ctx, "GdipTranslateLineTransform", (brush, order), |matrix, order| matrix.translated(x, y, order))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End>)]
+fn translate_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End> {
+    turn_brush::<Line, _>(ctx, "GdipTranslateLineTransform", (brush.0, order.0), |matrix, order| matrix.translated(x, y, order))
 }
 
 /// `GdipScaleLineTransform(筆, x, y, 順)`。
@@ -435,9 +436,9 @@ fn translate_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Real, u32)) -> Result<Reply, End>)]
-fn scale_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (u32, Real, Real, u32)) -> Result<Reply, End> {
-    turn_brush::<Line, _>(ctx, "GdipScaleLineTransform", (brush, order), |matrix, order| matrix.scaled(x, y, order))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End>)]
+fn scale_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End> {
+    turn_brush::<Line, _>(ctx, "GdipScaleLineTransform", (brush.0, order.0), |matrix, order| matrix.scaled(x, y, order))
 }
 
 /// `GdipRotateLineTransform(筆, 角, 順)`。
@@ -449,9 +450,9 @@ fn scale_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, u32)) -> Result<Reply, End>)]
-fn rotate_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, angle, order): (u32, Real, u32)) -> Result<Reply, End> {
-    turn_brush::<Line, _>(ctx, "GdipRotateLineTransform", (brush, order), |matrix, order| matrix.rotated(angle, order))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, EnumNumber)) -> Result<Reply, End>)]
+fn rotate_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, angle, order): (GpBrush, Real, EnumNumber)) -> Result<Reply, End> {
+    turn_brush::<Line, _>(ctx, "GdipRotateLineTransform", (brush.0, order.0), |matrix, order| matrix.rotated(angle, order))
 }
 
 /// `GdipSetLineBlend(筆, 係数, 位置, 数)`。
@@ -463,8 +464,8 @@ fn rotate_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, angle, order): 
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, Va, i32)) -> Result<Reply, End>)]
-fn set_line_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, values, places, count): (u32, Va, Va, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn set_line_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, values, places, count): (GpBrush, Va, Va, DataLength)) -> Result<Reply, End> {
     if places.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
@@ -480,8 +481,8 @@ fn set_line_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, values, places, count)
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, Va, i32)) -> Result<Reply, End>)]
-fn set_line_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, values, places, count): (u32, Va, Va, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn set_line_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, values, places, count): (GpBrush, Va, Va, DataLength)) -> Result<Reply, End> {
     if places.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
@@ -497,8 +498,8 @@ fn set_line_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, values, places,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, Va, i32)) -> Result<Reply, End>)]
-fn get_line_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, out: (u32, Va, Va, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_line_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, out: (GpBrush, Va, Va, DataLength)) -> Result<Reply, End> {
     give_blend::<Line>(ctx, "GdipGetLineBlend", out, Pairs::of_factors)
 }
 
@@ -511,8 +512,8 @@ fn get_line_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, out: (u32, Va, Va, i32)) -> Re
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, Va, i32)) -> Result<Reply, End>)]
-fn get_line_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, out: (u32, Va, Va, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_line_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, out: (GpBrush, Va, Va, DataLength)) -> Result<Reply, End> {
     give_blend::<Line>(ctx, "GdipGetLinePresetBlend", out, Pairs::of_colors)
 }
 
@@ -525,8 +526,8 @@ fn get_line_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, out: (u32, Va, Va, i32)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn get_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix)) -> Result<Reply, End>)]
+fn get_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMatrix)) -> Result<Reply, End> {
     give_turn::<Line>(ctx, "GdipGetLineTransform", handles)
 }
 
@@ -539,8 +540,8 @@ fn get_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (u32, u32)) -> Re
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix)) -> Result<Reply, End>)]
+fn set_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMatrix)) -> Result<Reply, End> {
     set_turn::<Line, _>(ctx, "GdipSetLineTransform", handles, |_, by| *by)
 }
 
@@ -553,7 +554,7 @@ fn set_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (u32, u32)) -> Re
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn multiply_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix, EnumNumber)) -> Result<Reply, End>)]
+fn multiply_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (GpBrush, GpMatrix, EnumNumber)) -> Result<Reply, End> {
     multiply_turn::<Line>(ctx, "GdipMultiplyLineTransform", args)
 }

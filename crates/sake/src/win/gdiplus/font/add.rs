@@ -7,6 +7,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::svc::files::FileKey;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{DataLength, GpCollection};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::env::abi::{self, Guest};
@@ -21,8 +22,8 @@ use crate::win::{Answered, Pending, Reply, Whole, state};
 
 /// 書体を加える関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdiplus, "GdipPrivateAddFontFile", private_add_font_file),
-    api!(Gdiplus, "GdipPrivateAddMemoryFont", private_add_memory_font),
+    api!(Gdiplus, "GdipPrivateAddFontFile", typed private_add_font_file),
+    api!(Gdiplus, "GdipPrivateAddMemoryFont", typed private_add_memory_font),
 ];
 
 /// 加えるファイルの読み込みが終端した。中身の族を集まりに加え、ファイルを閉じて答えを返す。
@@ -56,10 +57,10 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Gdiplus>, io: IoId, file: Fi
 /// - 失敗: 変えうる ctx — 最後のエラーを書くかファイルを開く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn private_add_font_file(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, name): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCollection, Va)) -> Result<Reply, End>)]
+fn private_add_font_file(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, name): (GpCollection, Va)) -> Result<Reply, End> {
     const API: &str = "GdipPrivateAddFontFile";
-    if let Err(status) = objects::held_object::<Collection>(ctx, API, collection)? {
+    if let Err(status) = objects::held_object::<Collection>(ctx, API, collection.0)? {
         return Ok(status.reply());
     }
     if name.get() == 0 {
@@ -79,7 +80,7 @@ fn private_add_font_file(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, name): (u3
         Ok(Started::Missing) | Err(Unstarted::NoDirectory) => ctx.fail(WinError::FILE_NOT_FOUND, Status::FileNotFound.code()),
         Ok(Started::Empty) => ctx.fail(WinError::FILE_INVALID, Status::Ok.code()),
         Ok(Started::Reading(io, file)) => {
-            ctx.dll_mut().font_reads.insert(io, collection);
+            ctx.dll_mut().font_reads.insert(io, collection.0);
             Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(Dll::Gdiplus), answer: None }))
         }
         Err(Unstarted::Unopenable) => ctx.fail(WinError::ACCESS_DENIED, Status::GenericError.code()),
@@ -96,16 +97,16 @@ fn private_add_font_file(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, name): (u3
 /// - 失敗: 変えうる ctx — 前の面を加えた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, i32)) -> Result<Reply, End>)]
-fn private_add_memory_font(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, font, size): (u32, Va, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCollection, Va, DataLength)) -> Result<Reply, End>)]
+fn private_add_memory_font(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, font, size): (GpCollection, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GdipPrivateAddMemoryFont";
-    if let Err(status) = objects::held_object::<Collection>(ctx, API, collection)? {
+    if let Err(status) = objects::held_object::<Collection>(ctx, API, collection.0)? {
         return Ok(status.reply());
     }
-    let Some(size) = usize::try_from(size).ok().filter(|size| *size > 0 && font.get() != 0) else { return Ok(Status::InvalidParameter.reply()) };
+    let Some(size) = usize::try_from(size.0.cast_signed()).ok().filter(|size| *size > 0 && font.get() != 0) else { return Ok(Status::InvalidParameter.reply()) };
     let read = abi::read_vec(ctx.process(), ctx.env(), font, size).or_fault()?;
     match ctx.or_raise(read) {
-        Ok(bytes) => add_faces(ctx, API, collection, &bytes, false).map(|()| Status::Ok.reply()),
+        Ok(bytes) => add_faces(ctx, API, collection.0, &bytes, false).map(|()| Status::Ok.reply()),
         Err(reply) => Ok(reply),
     }
 }

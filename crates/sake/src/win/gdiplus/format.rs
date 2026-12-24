@@ -11,6 +11,7 @@ use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{DataLength, EnumNumber, Flags, GpFormat, LocaleNumber};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::env::abi;
@@ -24,28 +25,28 @@ pub(in crate::win) use self::rules::{Format, Generic};
 
 /// 文字の並べ方の関数。
 pub static APIS: [Api; 22] = [
-    api!(Gdiplus, "GdipCloneStringFormat", clone_string_format),
-    api!(Gdiplus, "GdipCreateStringFormat", create_string_format),
-    api!(Gdiplus, "GdipDeleteStringFormat", delete_string_format),
-    api!(Gdiplus, "GdipGetStringFormatAlign", get_string_format_align),
-    api!(Gdiplus, "GdipGetStringFormatDigitSubstitution", get_string_format_digit_substitution),
-    api!(Gdiplus, "GdipGetStringFormatFlags", get_string_format_flags),
-    api!(Gdiplus, "GdipGetStringFormatHotkeyPrefix", get_string_format_hotkey_prefix),
-    api!(Gdiplus, "GdipGetStringFormatLineAlign", get_string_format_line_align),
-    api!(Gdiplus, "GdipGetStringFormatMeasurableCharacterRangeCount", get_string_format_measurable_character_range_count),
-    api!(Gdiplus, "GdipGetStringFormatTabStopCount", get_string_format_tab_stop_count),
-    api!(Gdiplus, "GdipGetStringFormatTabStops", get_string_format_tab_stops),
-    api!(Gdiplus, "GdipGetStringFormatTrimming", get_string_format_trimming),
-    api!(Gdiplus, "GdipSetStringFormatAlign", set_string_format_align),
-    api!(Gdiplus, "GdipSetStringFormatDigitSubstitution", set_string_format_digit_substitution),
-    api!(Gdiplus, "GdipSetStringFormatFlags", set_string_format_flags),
-    api!(Gdiplus, "GdipSetStringFormatHotkeyPrefix", set_string_format_hotkey_prefix),
-    api!(Gdiplus, "GdipSetStringFormatLineAlign", set_string_format_line_align),
-    api!(Gdiplus, "GdipSetStringFormatMeasurableCharacterRanges", set_string_format_measurable_character_ranges),
-    api!(Gdiplus, "GdipSetStringFormatTabStops", set_string_format_tab_stops),
-    api!(Gdiplus, "GdipSetStringFormatTrimming", set_string_format_trimming),
-    api!(Gdiplus, "GdipStringFormatGetGenericDefault", string_format_get_generic_default),
-    api!(Gdiplus, "GdipStringFormatGetGenericTypographic", string_format_get_generic_typographic),
+    api!(Gdiplus, "GdipCloneStringFormat", typed clone_string_format),
+    api!(Gdiplus, "GdipCreateStringFormat", typed create_string_format),
+    api!(Gdiplus, "GdipDeleteStringFormat", typed delete_string_format),
+    api!(Gdiplus, "GdipGetStringFormatAlign", typed get_string_format_align),
+    api!(Gdiplus, "GdipGetStringFormatDigitSubstitution", typed get_string_format_digit_substitution),
+    api!(Gdiplus, "GdipGetStringFormatFlags", typed get_string_format_flags),
+    api!(Gdiplus, "GdipGetStringFormatHotkeyPrefix", typed get_string_format_hotkey_prefix),
+    api!(Gdiplus, "GdipGetStringFormatLineAlign", typed get_string_format_line_align),
+    api!(Gdiplus, "GdipGetStringFormatMeasurableCharacterRangeCount", typed get_string_format_measurable_character_range_count),
+    api!(Gdiplus, "GdipGetStringFormatTabStopCount", typed get_string_format_tab_stop_count),
+    api!(Gdiplus, "GdipGetStringFormatTabStops", typed get_string_format_tab_stops),
+    api!(Gdiplus, "GdipGetStringFormatTrimming", typed get_string_format_trimming),
+    api!(Gdiplus, "GdipSetStringFormatAlign", typed set_string_format_align),
+    api!(Gdiplus, "GdipSetStringFormatDigitSubstitution", typed set_string_format_digit_substitution),
+    api!(Gdiplus, "GdipSetStringFormatFlags", typed set_string_format_flags),
+    api!(Gdiplus, "GdipSetStringFormatHotkeyPrefix", typed set_string_format_hotkey_prefix),
+    api!(Gdiplus, "GdipSetStringFormatLineAlign", typed set_string_format_line_align),
+    api!(Gdiplus, "GdipSetStringFormatMeasurableCharacterRanges", typed set_string_format_measurable_character_ranges),
+    api!(Gdiplus, "GdipSetStringFormatTabStops", typed set_string_format_tab_stops),
+    api!(Gdiplus, "GdipSetStringFormatTrimming", typed set_string_format_trimming),
+    api!(Gdiplus, "GdipStringFormatGetGenericDefault", typed string_format_get_generic_default),
+    api!(Gdiplus, "GdipStringFormatGetGenericTypographic", typed string_format_get_generic_typographic),
 ];
 
 /// ポインタ `handle` の並べ方。
@@ -136,13 +137,13 @@ fn counted(count: i32) -> usize {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn clone_string_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va)) -> Result<Reply, End>)]
+fn clone_string_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFormat, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCloneStringFormat";
     if out.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let copy = held_format(ctx, API, format)?;
+    let copy = held_format(ctx, API, format.0)?;
     objects::give_object(ctx, API, copy, out)
 }
 
@@ -155,12 +156,12 @@ fn clone_string_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (u32, Va))
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn create_string_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (flags, _, out): (u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Flags, LocaleNumber, Va)) -> Result<Reply, End>)]
+fn create_string_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (flags, _, out): (Flags, LocaleNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateStringFormat";
     match objects::refused_output(ctx, out) {
         Some(status) => Ok(status.reply()),
-        None => objects::give_object(ctx, API, Format::new(flags), out),
+        None => objects::give_object(ctx, API, Format::new(flags.0), out),
     }
 }
 
@@ -173,13 +174,13 @@ fn create_string_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (flags, _, out): (u32, u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn delete_string_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (format,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat,)) -> Result<Reply, End>)]
+fn delete_string_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (format,): (GpFormat,)) -> Result<Reply, End> {
     const API: &str = "GdipDeleteStringFormat";
-    if objects::is_generic(ctx, format) {
+    if objects::is_generic(ctx, format.0) {
         return Ok(Status::Ok.reply());
     }
-    objects::discard_object::<Format>(ctx, API, format)
+    objects::discard_object::<Format>(ctx, API, format.0)
 }
 
 /// `GdipGetStringFormatAlign(並べ方, 出力先)`。
@@ -191,9 +192,9 @@ fn delete_string_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (format,): (u32,)) -> Re
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_string_format_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (u32, Va)) -> Result<Reply, End> {
-    tell_format(ctx, "GdipGetStringFormatAlign", (format, out), |format| Ok(format.align))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va)) -> Result<Reply, End>)]
+fn get_string_format_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFormat, Va)) -> Result<Reply, End> {
+    tell_format(ctx, "GdipGetStringFormatAlign", (format.0, out), |format| Ok(format.align))
 }
 
 /// `GdipGetStringFormatDigitSubstitution(並べ方, 言語の出力先, 置き換え方の出力先)`。
@@ -205,9 +206,9 @@ fn get_string_format_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn get_string_format_digit_substitution(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, language, substitute): (u32, Va, Va)) -> Result<Reply, End> {
-    let digits = held_format(ctx, "GdipGetStringFormatDigitSubstitution", format)?.digits;
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va, Va)) -> Result<Reply, End>)]
+fn get_string_format_digit_substitution(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, language, substitute): (GpFormat, Va, Va)) -> Result<Reply, End> {
+    let digits = held_format(ctx, "GdipGetStringFormatDigitSubstitution", format.0)?.digits;
     let written = abi::batch(ctx.process(), ctx.env(), |memory| {
         if language.get() != 0 {
             memory.write(language, &digits.language.to_le_bytes())?;
@@ -229,9 +230,9 @@ fn get_string_format_digit_substitution(ctx: &mut Ctx<'_, '_, Gdiplus>, (format,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_string_format_flags(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (u32, Va)) -> Result<Reply, End> {
-    tell_format(ctx, "GdipGetStringFormatFlags", (format, out), |format| Ok(format.flags))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va)) -> Result<Reply, End>)]
+fn get_string_format_flags(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFormat, Va)) -> Result<Reply, End> {
+    tell_format(ctx, "GdipGetStringFormatFlags", (format.0, out), |format| Ok(format.flags))
 }
 
 /// `GdipGetStringFormatHotkeyPrefix(並べ方, 出力先)`。
@@ -243,9 +244,9 @@ fn get_string_format_flags(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_string_format_hotkey_prefix(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (u32, Va)) -> Result<Reply, End> {
-    tell_format(ctx, "GdipGetStringFormatHotkeyPrefix", (format, out), |format| Ok(format.hotkey))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va)) -> Result<Reply, End>)]
+fn get_string_format_hotkey_prefix(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFormat, Va)) -> Result<Reply, End> {
+    tell_format(ctx, "GdipGetStringFormatHotkeyPrefix", (format.0, out), |format| Ok(format.hotkey))
 }
 
 /// `GdipGetStringFormatLineAlign(並べ方, 出力先)`。
@@ -257,9 +258,9 @@ fn get_string_format_hotkey_prefix(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_string_format_line_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (u32, Va)) -> Result<Reply, End> {
-    tell_format(ctx, "GdipGetStringFormatLineAlign", (format, out), |format| Ok(format.line_align))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va)) -> Result<Reply, End>)]
+fn get_string_format_line_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFormat, Va)) -> Result<Reply, End> {
+    tell_format(ctx, "GdipGetStringFormatLineAlign", (format.0, out), |format| Ok(format.line_align))
 }
 
 /// `GdipGetStringFormatMeasurableCharacterRangeCount(並べ方, 出力先)`。
@@ -271,13 +272,13 @@ fn get_string_format_line_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_string_format_measurable_character_range_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va)) -> Result<Reply, End>)]
+fn get_string_format_measurable_character_range_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFormat, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetStringFormatMeasurableCharacterRangeCount";
-    if format == 0 {
+    if format.0 == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    tell_format(ctx, API, (format, out), |format| u32::try_from(format.ranges.len()).map_err(|_| unsupported(API, GdiplusCase::ManyPoints)))
+    tell_format(ctx, API, (format.0, out), |format| u32::try_from(format.ranges.len()).map_err(|_| unsupported(API, GdiplusCase::ManyPoints)))
 }
 
 /// `GdipGetStringFormatTabStopCount(並べ方, 出力先)`。
@@ -289,10 +290,10 @@ fn get_string_format_measurable_character_range_count(ctx: &mut Ctx<'_, '_, Gdip
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_string_format_tab_stop_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va)) -> Result<Reply, End>)]
+fn get_string_format_tab_stop_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFormat, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetStringFormatTabStopCount";
-    tell_format(ctx, API, (format, out), |format| u32::try_from(format.stops.len()).map_err(|_| unsupported(API, GdiplusCase::ManyPoints)))
+    tell_format(ctx, API, (format.0, out), |format| u32::try_from(format.stops.len()).map_err(|_| unsupported(API, GdiplusCase::ManyPoints)))
 }
 
 /// `GdipGetStringFormatTabStops(並べ方, 数, 始めの幅の出力先, 位置の出力先)`。
@@ -304,14 +305,14 @@ fn get_string_format_tab_stop_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, i32, Va, Va)) -> Result<Reply, End>)]
-fn get_string_format_tab_stops(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, count, first, stops): (u32, i32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn get_string_format_tab_stops(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, count, first, stops): (GpFormat, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetStringFormatTabStops";
     if first.get() == 0 || stops.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let held = held_format(ctx, API, format)?;
-    let room = usize::try_from(count).map_err(|_| unsupported(API, GdiplusCase::NegativeStops))?;
+    let held = held_format(ctx, API, format.0)?;
+    let room = usize::try_from(count.0.cast_signed()).map_err(|_| unsupported(API, GdiplusCase::NegativeStops))?;
     let written = abi::batch(ctx.process(), ctx.env(), |memory| {
         memory.write_u32(first, held.first_stop.bits())?;
         let mut at = stops;
@@ -333,9 +334,9 @@ fn get_string_format_tab_stops(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, count, f
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_string_format_trimming(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (u32, Va)) -> Result<Reply, End> {
-    tell_format(ctx, "GdipGetStringFormatTrimming", (format, out), |format| Ok(format.trimming))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va)) -> Result<Reply, End>)]
+fn get_string_format_trimming(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFormat, Va)) -> Result<Reply, End> {
+    tell_format(ctx, "GdipGetStringFormatTrimming", (format.0, out), |format| Ok(format.trimming))
 }
 
 /// `GdipSetStringFormatAlign(並べ方, 番号)`。
@@ -347,10 +348,10 @@ fn get_string_format_trimming(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_string_format_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (u32, u32)) -> Result<Reply, End> {
-    change_format(ctx, "GdipSetStringFormatAlign", format, |format| {
-        format.align = numbered(value, LAST_ALIGN)?;
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, EnumNumber)) -> Result<Reply, End>)]
+fn set_string_format_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (GpFormat, EnumNumber)) -> Result<Reply, End> {
+    change_format(ctx, "GdipSetStringFormatAlign", format.0, |format| {
+        format.align = numbered(value.0, LAST_ALIGN)?;
         Ok(())
     })
 }
@@ -364,11 +365,11 @@ fn set_string_format_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (u32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn set_string_format_digit_substitution(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, language, substitute): (u32, u32, u32)) -> Result<Reply, End> {
-    change_format(ctx, "GdipSetStringFormatDigitSubstitution", format, |format| {
-        let [low, high, _, _] = language.to_le_bytes();
-        format.digits = Digits { language: u16::from_le_bytes([low, high]), substitute };
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, LocaleNumber, EnumNumber)) -> Result<Reply, End>)]
+fn set_string_format_digit_substitution(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, language, substitute): (GpFormat, LocaleNumber, EnumNumber)) -> Result<Reply, End> {
+    change_format(ctx, "GdipSetStringFormatDigitSubstitution", format.0, |format| {
+        let [low, high, _, _] = language.0.to_le_bytes();
+        format.digits = Digits { language: u16::from_le_bytes([low, high]), substitute: substitute.0 };
         Ok(())
     })
 }
@@ -382,10 +383,10 @@ fn set_string_format_digit_substitution(ctx: &mut Ctx<'_, '_, Gdiplus>, (format,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_string_format_flags(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (u32, u32)) -> Result<Reply, End> {
-    change_format(ctx, "GdipSetStringFormatFlags", format, |format| {
-        format.flags = value;
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Flags)) -> Result<Reply, End>)]
+fn set_string_format_flags(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (GpFormat, Flags)) -> Result<Reply, End> {
+    change_format(ctx, "GdipSetStringFormatFlags", format.0, |format| {
+        format.flags = value.0;
         Ok(())
     })
 }
@@ -399,10 +400,10 @@ fn set_string_format_flags(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (u32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_string_format_hotkey_prefix(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (u32, u32)) -> Result<Reply, End> {
-    match numbered(value, LAST_HOTKEY) {
-        Ok(value) => change_format(ctx, "GdipSetStringFormatHotkeyPrefix", format, |format| {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, EnumNumber)) -> Result<Reply, End>)]
+fn set_string_format_hotkey_prefix(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (GpFormat, EnumNumber)) -> Result<Reply, End> {
+    match numbered(value.0, LAST_HOTKEY) {
+        Ok(value) => change_format(ctx, "GdipSetStringFormatHotkeyPrefix", format.0, |format| {
             format.hotkey = value;
             Ok(())
         }),
@@ -419,10 +420,10 @@ fn set_string_format_hotkey_prefix(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, valu
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_string_format_line_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (u32, u32)) -> Result<Reply, End> {
-    change_format(ctx, "GdipSetStringFormatLineAlign", format, |format| {
-        format.line_align = numbered(value, LAST_ALIGN)?;
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, EnumNumber)) -> Result<Reply, End>)]
+fn set_string_format_line_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (GpFormat, EnumNumber)) -> Result<Reply, End> {
+    change_format(ctx, "GdipSetStringFormatLineAlign", format.0, |format| {
+        format.line_align = numbered(value.0, LAST_ALIGN)?;
         Ok(())
     })
 }
@@ -436,17 +437,17 @@ fn set_string_format_line_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value):
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, i32, Va)) -> Result<Reply, End>)]
-fn set_string_format_measurable_character_ranges(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, count, ranges): (u32, i32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, DataLength, Va)) -> Result<Reply, End>)]
+fn set_string_format_measurable_character_ranges(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, count, ranges): (GpFormat, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GdipSetStringFormatMeasurableCharacterRanges";
-    if format == 0 || ranges.get() == 0 {
+    if format.0 == 0 || ranges.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    if count > MOST_RANGES {
+    if count.0.cast_signed() > MOST_RANGES {
         return Ok(Status::ValueOverflow.reply());
     }
-    match objects::read_rows(ctx, API, (ranges, counted(count)))? {
-        Ok(ranges) => change_format(ctx, API, format, |format| {
+    match objects::read_rows(ctx, API, (ranges, counted(count.0.cast_signed())))? {
+        Ok(ranges) => change_format(ctx, API, format.0, |format| {
             format.ranges = ranges.into_iter().map(|range: [u32; 2]| range.map(u32::cast_signed)).collect();
             Ok(())
         }),
@@ -463,15 +464,15 @@ fn set_string_format_measurable_character_ranges(ctx: &mut Ctx<'_, '_, Gdiplus>,
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, i32, Va)) -> Result<Reply, End>)]
-fn set_string_format_tab_stops(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, first, count, stops): (u32, Real, i32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Real, DataLength, Va)) -> Result<Reply, End>)]
+fn set_string_format_tab_stops(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, first, count, stops): (GpFormat, Real, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GdipSetStringFormatTabStops";
     if stops.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    held_format(ctx, API, format)?;
-    match objects::read_rows(ctx, API, (stops, counted(count)))? {
-        Ok(stops) => change_format(ctx, API, format, |format| format.set_stops(first, stops.into_iter().map(|[stop]| Real::from_bits(stop)).collect())),
+    held_format(ctx, API, format.0)?;
+    match objects::read_rows(ctx, API, (stops, counted(count.0.cast_signed())))? {
+        Ok(stops) => change_format(ctx, API, format.0, |format| format.set_stops(first, stops.into_iter().map(|[stop]| Real::from_bits(stop)).collect())),
         Err(reply) => Ok(reply),
     }
 }
@@ -485,10 +486,10 @@ fn set_string_format_tab_stops(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, first, c
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_string_format_trimming(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (u32, u32)) -> Result<Reply, End> {
-    match numbered(value, LAST_TRIMMING) {
-        Ok(value) => change_format(ctx, "GdipSetStringFormatTrimming", format, |format| {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, EnumNumber)) -> Result<Reply, End>)]
+fn set_string_format_trimming(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (GpFormat, EnumNumber)) -> Result<Reply, End> {
+    match numbered(value.0, LAST_TRIMMING) {
+        Ok(value) => change_format(ctx, "GdipSetStringFormatTrimming", format.0, |format| {
             format.trimming = value;
             Ok(())
         }),

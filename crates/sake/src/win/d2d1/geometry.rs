@@ -6,6 +6,7 @@ use super::object::{Body, given, hand_over, made, stranger};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
+use crate::win::args::{ComObject, DataLength};
 use crate::win::ctx::Ctx;
 
 /// ID2D1RectangleGeometry::GetRect。
@@ -17,10 +18,10 @@ use crate::win::ctx::Ctx;
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_rect(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_rect(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RectangleGeometry::GetRect";
-    let (_, Body::Rectangle(rect)) = made(ctx.dll(), API, this)? else { return Err(stranger(API)) };
+    let (_, Body::Rectangle(rect)) = made(ctx.dll(), API, this.0)? else { return Err(stranger(API)) };
     let values = raw(*rect);
     answer(ctx, API, out, &values)
 }
@@ -34,10 +35,10 @@ pub(super) fn get_rect(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_rounded_rect(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_rounded_rect(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RoundedRectangleGeometry::GetRoundedRect";
-    let (_, Body::Rounded(rect)) = made(ctx.dll(), API, this)? else { return Err(stranger(API)) };
+    let (_, Body::Rounded(rect)) = made(ctx.dll(), API, this.0)? else { return Err(stranger(API)) };
     let values = raw(*rect);
     answer(ctx, API, out, &values)
 }
@@ -51,10 +52,10 @@ pub(super) fn get_rounded_rect(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, V
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_ellipse(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_ellipse(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1EllipseGeometry::GetEllipse";
-    let (_, Body::Ellipse(ellipse)) = made(ctx.dll(), API, this)? else { return Err(stranger(API)) };
+    let (_, Body::Ellipse(ellipse)) = made(ctx.dll(), API, this.0)? else { return Err(stranger(API)) };
     let values = raw(*ellipse);
     answer(ctx, API, out, &values)
 }
@@ -68,10 +69,10 @@ pub(super) fn get_ellipse(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1TransformedGeometry::GetTransform";
-    let (_, Body::Transformed(_, matrix)) = made(ctx.dll(), API, this)? else { return Err(stranger(API)) };
+    let (_, Body::Transformed(_, matrix)) = made(ctx.dll(), API, this.0)? else { return Err(stranger(API)) };
     let values = raw(*matrix);
     answer(ctx, API, out, &values)
 }
@@ -85,11 +86,11 @@ pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va))
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_source_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_source_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1TransformedGeometry::GetSourceGeometry";
     given(API, &[out])?;
-    let (_, Body::Transformed(source, _)) = made(ctx.dll(), API, this)? else { return Err(stranger(API)) };
+    let (_, Body::Transformed(source, _)) = made(ctx.dll(), API, this.0)? else { return Err(stranger(API)) };
     let source = *source;
     hand_over(ctx, API, source, out, Reply::Return(0))
 }
@@ -103,10 +104,10 @@ pub(super) fn get_source_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_fill_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_fill_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1GeometryGroup::GetFillMode";
-    match made(ctx.dll(), API, this)? {
+    match made(ctx.dll(), API, this.0)? {
         (_, Body::Group(group)) => Ok(Reply::Return(group.mode)),
         _ => Err(stranger(API)),
     }
@@ -121,10 +122,10 @@ pub(super) fn get_fill_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Res
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_source_geometry_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_source_geometry_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1GeometryGroup::GetSourceGeometryCount";
-    match made(ctx.dll(), API, this)? {
+    match made(ctx.dll(), API, this.0)? {
         (_, Body::Group(group)) => Ok(Reply::Return(length(group.sources.len())?)),
         _ => Err(stranger(API)),
     }
@@ -139,15 +140,15 @@ pub(super) fn get_source_geometry_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn get_source_geometries(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_source_geometries(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (ComObject, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "ID2D1GeometryGroup::GetSourceGeometries";
-    let (_, Body::Group(group)) = made(ctx.dll(), API, this)? else { return Err(stranger(API)) };
+    let (_, Body::Group(group)) = made(ctx.dll(), API, this.0)? else { return Err(stranger(API)) };
     let group = group.clone();
-    if count != 0 {
+    if count.0 != 0 {
         given(API, &[out])?;
     }
-    for at in 0..count {
+    for at in 0..count.0 {
         let place = Va::new(out.get().wrapping_add(at.wrapping_mul(4)));
         let reply = match group.source(at) {
             Some(source) => hand_over(ctx, API, source, place, Reply::Return(0))?,

@@ -22,6 +22,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, Dll, api, unsupported};
+use crate::win::args::{ComObject, Flags, Offset};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::{Interface, Slot};
 use crate::win::state;
@@ -31,17 +32,17 @@ pub static IWICBITMAP: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICBitmap",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", get_size)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", get_pixel_format)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", get_resolution)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmap::Lock", lock)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmap::SetPalette", set_palette)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmap::SetResolution", set_resolution)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", typed get_size)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", typed get_pixel_format)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", typed get_resolution)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", typed copy_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", typed copy_pixels)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmap::Lock", typed lock)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmap::SetPalette", typed set_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmap::SetResolution", typed set_resolution)),
     ],
 };
 
@@ -50,13 +51,13 @@ pub static IWICBITMAPLOCK: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICBitmapLock",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetSize", lock_get_size)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetStride", lock_get_stride)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetDataPointer", lock_get_data_pointer)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetPixelFormat", lock_get_pixel_format)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetSize", typed lock_get_size)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetStride", typed lock_get_stride)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetDataPointer", typed lock_get_data_pointer)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetPixelFormat", typed lock_get_pixel_format)),
     ],
 };
 
@@ -444,9 +445,9 @@ fn written_back(ctx: &mut Ctx<'_, '_, Windowscodecs>, lock: &Lock, rect: Rect, h
 /// - 失敗: 変えうる ctx — 据え付けた後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, u32, Va)) -> Result<Reply, End>)]
-fn lock(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, rect, flags, out): (u32, Va, u32, Va)) -> Result<Reply, End> {
-    settled(locked(ctx, this, rect, flags, out))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Flags, Va)) -> Result<Reply, End>)]
+fn lock(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, rect, flags, out): (ComObject, Va, Flags, Va)) -> Result<Reply, End> {
+    settled(locked(ctx, this.0, rect, flags.0, out))
 }
 
 /// [`lock`] の中身。
@@ -510,12 +511,12 @@ fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32,
 /// - 失敗: 変えうる ctx — 遅れて写す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32)) -> Result<Reply, End>)]
-fn set_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, palette): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject)) -> Result<Reply, End>)]
+fn set_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, palette): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IWICBitmap::SetPalette";
-    settled(palette_at(ctx, API, palette).and_then(|palette| {
-        load(ctx, API, this)?;
-        bitmap_mut(ctx, API, this)?.palette = Some(palette);
+    settled(palette_at(ctx, API, palette.0).and_then(|palette| {
+        load(ctx, API, this.0)?;
+        bitmap_mut(ctx, API, this.0)?.palette = Some(palette);
         Ok(())
     }))
 }
@@ -529,11 +530,11 @@ fn set_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, palette): (u32, u32)
 /// - 失敗: 変えうる ctx — 遅れて写す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, x0, x1, y0, y1): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Offset, Offset, Offset, Offset)) -> Result<Reply, End>)]
+fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, x0, x1, y0, y1): (ComObject, Offset, Offset, Offset, Offset)) -> Result<Reply, End> {
     const API: &str = "IWICBitmap::SetResolution";
-    settled(load(ctx, API, this).and_then(|()| {
-        bitmap_mut(ctx, API, this)?.resolution = [x0, x1, y0, y1];
+    settled(load(ctx, API, this.0).and_then(|()| {
+        bitmap_mut(ctx, API, this.0)?.resolution = [x0.0, x1.0, y0.0, y1.0];
         Ok(())
     }))
 }
@@ -558,9 +559,9 @@ fn lock_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Re
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn lock_get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height): (u32, Va, Va)) -> Result<Reply, End> {
-    let lock = lock_at(ctx, "IWICBitmapLock::GetSize", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+fn lock_get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height): (ComObject, Va, Va)) -> Result<Reply, End> {
+    let lock = lock_at(ctx, "IWICBitmapLock::GetSize", this.0)?;
     settled(given(width).and(given(height)).and_then(|()| {
         write(ctx, width, &lock.size.width.to_le_bytes())?;
         write(ctx, height, &lock.size.height.to_le_bytes())
@@ -576,9 +577,9 @@ fn lock_get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height): (u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn lock_get_stride(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    let lock = lock_at(ctx, "IWICBitmapLock::GetStride", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn lock_get_stride(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    let lock = lock_at(ctx, "IWICBitmapLock::GetStride", this.0)?;
     settled(given(out).and_then(|()| write(ctx, out, &lock.stride.to_le_bytes())))
 }
 
@@ -591,9 +592,9 @@ fn lock_get_stride(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va))
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn lock_get_data_pointer(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, size, data): (u32, Va, Va)) -> Result<Reply, End> {
-    let lock = lock_at(ctx, "IWICBitmapLock::GetDataPointer", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+fn lock_get_data_pointer(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, size, data): (ComObject, Va, Va)) -> Result<Reply, End> {
+    let lock = lock_at(ctx, "IWICBitmapLock::GetDataPointer", this.0)?;
     settled(given(size).and(given(data)).and_then(|()| {
         write(ctx, size, &lock.bytes.to_le_bytes())?;
         write(ctx, data, &lock.at.to_le_bytes())
@@ -609,8 +610,8 @@ fn lock_get_data_pointer(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, size, data
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn lock_get_pixel_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    let lock = lock_at(ctx, "IWICBitmapLock::GetPixelFormat", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn lock_get_pixel_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    let lock = lock_at(ctx, "IWICBitmapLock::GetPixelFormat", this.0)?;
     settled(given(out).and_then(|()| write(ctx, out, &guid_of(lock.format))))
 }

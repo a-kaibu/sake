@@ -2,6 +2,7 @@
 
 use crate::end::End;
 use crate::win::Reply;
+use crate::win::args::{EnumNumber, GpBrush, GpMatrix};
 use crate::win::ctx::Ctx;
 use crate::win::gdiplus::Gdiplus;
 use crate::win::gdiplus::brush::kind::{Kind, change_kind, held_kind};
@@ -61,13 +62,13 @@ pub(super) fn straighten_brush<K: Turning>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ポインタはゲストの値でどの値でも
-#[flux_rs::spec(fn<K>(&mut Ctx<Gdiplus>, &str, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn give_turn<K: Turning>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, matrix): (u32, u32)) -> Result<Reply, End> {
-    let turned = match held_kind::<K>(ctx, api, brush)? {
+#[flux_rs::spec(fn<K>(&mut Ctx<Gdiplus>, &str, (GpBrush, GpMatrix)) -> Result<Reply, End>)]
+pub(super) fn give_turn<K: Turning>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, matrix): (GpBrush, GpMatrix)) -> Result<Reply, End> {
+    let turned = match held_kind::<K>(ctx, api, brush.0)? {
         Ok(mut part) => *part.turned(),
         Err(status) => return Ok(status.reply()),
     };
-    match objects::held_mut::<Matrix>(ctx, api, matrix)? {
+    match objects::held_mut::<Matrix>(ctx, api, matrix.0)? {
         Ok(matrix) => {
             *matrix = turned;
             Ok(Status::Ok.reply())
@@ -85,13 +86,13 @@ pub(super) fn give_turn<K: Turning>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'stati
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ポインタはゲストの値でどの値でも
-#[flux_rs::spec(fn<K, F>(&mut Ctx<Gdiplus>, &str, (u32, u32), F) -> Result<Reply, End>)]
-pub(super) fn set_turn<K: Turning, F: FnOnce(&Matrix, &Matrix) -> Matrix>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, matrix): (u32, u32), product: F) -> Result<Reply, End> {
-    let by = match objects::held_object::<Matrix>(ctx, api, matrix)? {
+#[flux_rs::spec(fn<K, F>(&mut Ctx<Gdiplus>, &str, (GpBrush, GpMatrix), F) -> Result<Reply, End>)]
+pub(super) fn set_turn<K: Turning, F: FnOnce(&Matrix, &Matrix) -> Matrix>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, matrix): (GpBrush, GpMatrix), product: F) -> Result<Reply, End> {
+    let by = match objects::held_object::<Matrix>(ctx, api, matrix.0)? {
         Ok(by) => by,
         Err(status) => return Ok(status.reply()),
     };
-    change_kind(ctx, api, brush, |part: &mut K| {
+    change_kind(ctx, api, brush.0, |part: &mut K| {
         if by.inverted().is_none() {
             return Err(Status::InvalidParameter);
         }
@@ -110,11 +111,11 @@ pub(super) fn set_turn<K: Turning, F: FnOnce(&Matrix, &Matrix) -> Matrix>(ctx: &
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ポインタと番号はゲストの値でどの値でも
-#[flux_rs::spec(fn<K>(&mut Ctx<Gdiplus>, &str, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn multiply_turn<K: Turning>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, matrix, order): (u32, u32, u32)) -> Result<Reply, End> {
-    if matrix == 0 {
+#[flux_rs::spec(fn<K>(&mut Ctx<Gdiplus>, &str, (GpBrush, GpMatrix, EnumNumber)) -> Result<Reply, End>)]
+pub(super) fn multiply_turn<K: Turning>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, matrix, order): (GpBrush, GpMatrix, EnumNumber)) -> Result<Reply, End> {
+    if matrix.0 == 0 {
         return Ok(Status::Ok.reply());
     }
-    let order = if order == 0 { Order::Prepend } else { Order::Append };
+    let order = if order.0 == 0 { Order::Prepend } else { Order::Append };
     set_turn::<K, _>(ctx, api, (brush, matrix), |own, by| own.multiplied(by, order))
 }

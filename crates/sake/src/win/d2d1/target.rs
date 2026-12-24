@@ -17,6 +17,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, Flags};
 use crate::win::cases::D2d1Case;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
@@ -141,10 +142,10 @@ where
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_hwnd_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties, place, out): (u32, Va, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_hwnd_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties, place, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Factory2::CreateHwndRenderTarget";
-    super::factory::factory(ctx.dll(), API, this)?;
+    super::factory::factory(ctx.dll(), API, this.0)?;
     given(API, &[properties, place, out])?;
     let [kind, code, alpha, across, down, usage, level] = match ctx.read_or_raise::<[u32; 7]>(properties)? {
         Ok(words) => words,
@@ -169,10 +170,10 @@ pub(super) fn create_hwnd_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, prop
         return refuse(ctx, API, out, TOO_LARGE);
     }
     let image = Image::new(pixels, format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
-    let device = create(ctx, API, Object::Device(this))?;
-    let target = Target::new(this, Place::Window { kind, hwnd, lost: false, image }, (pixels, format), dots);
+    let device = create(ctx, API, Object::Device(this.0))?;
+    let target = Target::new(this.0, Place::Window { kind, hwnd, lost: false, image }, (pixels, format), dots);
     let addr = create(ctx, API, Object::Owned(device, Thing::Target(Box::new(target))))?;
-    release(ctx, (device,))?;
+    release(ctx, (ComObject(device),))?;
     Ok(ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
 }
 
@@ -185,10 +186,10 @@ pub(super) fn create_hwnd_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, prop
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn create_compatible_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, size, pixels, format, options, out): (u32, Va, Va, Va, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, Va, Flags, Va)) -> Result<Reply, End>)]
+pub(super) fn create_compatible_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, size, pixels, format, options, out): (ComObject, Va, Va, Va, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::CreateCompatibleRenderTarget";
-    let parent = target(ctx.dll(), API, this)?;
+    let parent = target(ctx.dll(), API, this.0)?;
     let (factory, held, held_pixels, [across, down]) = (parent.factory, parent.format, parent.pixels, parent.dots);
     given(API, &[out])?;
     let size = match optional::<2>(ctx, size)? {
@@ -203,7 +204,7 @@ pub(super) fn create_compatible_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this
         Ok(format) => format.unwrap_or([0, 0]),
         Err(raised) => return Ok(raised),
     };
-    if options & !CHILD_OPTIONS != 0 {
+    if options.0 & !CHILD_OPTIONS != 0 {
         return refuse(ctx, API, out, E_INVALIDARG);
     }
     let format = match form::child_format(held, code, alpha).map_err(|case| unsupported(API, D2d1Case::from(case)))? {
@@ -220,12 +221,12 @@ pub(super) fn create_compatible_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this
     };
     let (pixels, dots) = (sides.map(|side: Extent| side.pixels), sides.map(|side| side.dots));
     let image = Image::new(pixels, format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
-    let device = thing(ctx.dll(), API, this)?.0;
+    let device = thing(ctx.dll(), API, this.0)?.0;
     let bitmap = Bitmap { image, scale: sides.map(|side| side.scale), dots };
     let bitmap = create(ctx, API, Object::Owned(device, Thing::Bitmap(bitmap)))?;
     let made = Target::new(factory, Place::Bitmap(bitmap), (pixels, format), dots);
     let addr = create(ctx, API, Object::Owned(device, Thing::Target(Box::new(made))))?;
-    release(ctx, (bitmap,))?;
+    release(ctx, (ComObject(bitmap),))?;
     Ok(ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
 }
 
@@ -238,11 +239,11 @@ pub(super) fn create_compatible_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this
 /// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1BitmapRenderTarget::GetBitmap";
     given(API, &[out])?;
-    match target(ctx.dll(), API, this)?.place {
+    match target(ctx.dll(), API, this.0)?.place {
         Place::Bitmap(bitmap) => hand_over(ctx, API, bitmap, out, Reply::Return(S_OK)),
         Place::Window { .. } => Err(stranger(API)),
     }
@@ -257,10 +258,10 @@ pub(super) fn get_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) ->
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_hwnd(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_hwnd(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1HwndRenderTarget::GetHwnd";
-    match target(ctx.dll(), API, this)?.place {
+    match target(ctx.dll(), API, this.0)?.place {
         Place::Window { hwnd, .. } => Ok(Reply::Return(hwnd)),
         Place::Bitmap(_) => Err(stranger(API)),
     }
@@ -275,10 +276,10 @@ pub(super) fn get_hwnd(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<R
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn check_window_state(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn check_window_state(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1HwndRenderTarget::CheckWindowState";
-    let Place::Window { hwnd, .. } = target(ctx.dll(), API, this)?.place else { return Err(stranger(API)) };
+    let Place::Window { hwnd, .. } = target(ctx.dll(), API, this.0)?.place else { return Err(stranger(API)) };
     if super::needs::window_shown(ctx, hwnd) { Ok(Reply::Return(0)) } else { Err(unsupported(API, D2d1Case::HiddenWindow)) }
 }
 
@@ -291,18 +292,18 @@ pub(super) fn check_window_state(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn resize(ctx: &mut Ctx<'_, '_, D2d1>, (this, size): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn resize(ctx: &mut Ctx<'_, '_, D2d1>, (this, size): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1HwndRenderTarget::Resize";
     given(API, &[size])?;
-    let held = target(ctx.dll(), API, this)?;
+    let held = target(ctx.dll(), API, this.0)?;
     let (format, pixels) = (held.format, held.pixels);
     let drawing = held.scene.drawing();
     let asked = match ctx.read_or_raise::<[u32; 2]>(size)? {
         Ok(asked) => asked,
         Err(raised) => return Ok(raised),
     };
-    let target = change(ctx, API, this)?;
+    let target = change(ctx, API, this.0)?;
     let Place::Window { lost, image, .. } = &mut target.place else { return Err(stranger(API)) };
     if drawing {
         return Ok(Reply::Return(WRONG_STATE));
@@ -328,10 +329,10 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, D2d1>, (this, size): (u32, Va)) -> Re
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn begin_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn begin_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::BeginDraw";
-    let target = change(ctx, API, this)?;
+    let target = change(ctx, API, this.0)?;
     target.scene.begin(target.state.tags);
     Ok(Reply::Return(0))
 }
@@ -345,11 +346,11 @@ pub(super) fn begin_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn flush(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn flush(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::Flush";
-    super::draw::settle(ctx, API, this)?;
-    let target = change(ctx, API, this)?;
+    super::draw::settle(ctx, API, this.0)?;
+    let target = change(ctx, API, this.0)?;
     if target.scene.fault().is_some() {
         target.queue.abandon();
     }
@@ -367,11 +368,11 @@ pub(super) fn flush(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (u32, Va
 /// - 順序: 見せてから印を書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn end_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn end_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::EndDraw";
-    super::draw::settle(ctx, API, this)?;
-    let target = change(ctx, API, this)?;
+    super::draw::settle(ctx, API, this.0)?;
+    let target = change(ctx, API, this.0)?;
     let drawing = target.scene.drawing();
     if target.scene.fault().is_some() {
         target.queue.abandon();
@@ -380,7 +381,7 @@ pub(super) fn end_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (u32,
     let lost = matches!(target.place, Place::Window { lost: true, .. });
     let code = if lost && drawing && code == S_OK { RECREATE_TARGET } else { code };
     if drawing && code == S_OK {
-        super::draw::present(ctx, API, this)?;
+        super::draw::present(ctx, API, this.0)?;
     }
     Ok(write_tags(ctx, [first, second], tags)?.unwrap_or(Reply::Return(code)))
 }

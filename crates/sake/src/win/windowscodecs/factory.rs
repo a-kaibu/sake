@@ -27,6 +27,7 @@ use crate::win::error::WinError;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, Dll, api, unsupported};
+use crate::win::args::{AccessMask, ComObject, Coord, DataLength, EnumNumber, Extent};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::{Interface, Slot};
 
@@ -34,27 +35,27 @@ use crate::win::ole32::com::{Interface, Slot};
 macro_rules! factory_slots {
     ($($more:literal),*) => {
         &[
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromFilename", create_decoder_from_filename)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromStream", create_decoder_from_stream)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromFilename", typed create_decoder_from_filename)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromStream", typed create_decoder_from_stream)),
             Slot::Missing("IWICImagingFactory::CreateDecoderFromFileHandle"),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateComponentInfo", create_component_info)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateComponentInfo", typed create_component_info)),
             Slot::Missing("IWICImagingFactory::CreateDecoder"),
             Slot::Missing("IWICImagingFactory::CreateEncoder"),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreatePalette", create_palette)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateFormatConverter", create_format_converter)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapScaler", create_bitmap_scaler)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapClipper", create_bitmap_clipper)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFlipRotator", create_bitmap_flip_rotator)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateStream", create_stream)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreatePalette", typed create_palette)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateFormatConverter", typed create_format_converter)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapScaler", typed create_bitmap_scaler)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapClipper", typed create_bitmap_clipper)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFlipRotator", typed create_bitmap_flip_rotator)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateStream", typed create_stream)),
             Slot::Missing("IWICImagingFactory::CreateColorContext"),
             Slot::Missing("IWICImagingFactory::CreateColorTransformer"),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmap", create_bitmap)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromSource", create_bitmap_from_source)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromSourceRect", create_bitmap_from_source_rect)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromMemory", create_bitmap_from_memory)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmap", typed create_bitmap)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromSource", typed create_bitmap_from_source)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromSourceRect", typed create_bitmap_from_source_rect)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromMemory", typed create_bitmap_from_memory)),
             Slot::Missing("IWICImagingFactory::CreateBitmapFromHBITMAP"),
             Slot::Missing("IWICImagingFactory::CreateBitmapFromHICON"),
             Slot::Missing("IWICImagingFactory::CreateComponentEnumerator"),
@@ -82,9 +83,9 @@ pub static WIC_UNKNOWN: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICUnknown",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
     ],
 };
 
@@ -196,9 +197,9 @@ pub(super) fn factory(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this:
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn create_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    fresh(ctx, "IWICImagingFactory::CreatePalette", this, out, Object::Palette(sake_image::Palette::default()))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn create_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    fresh(ctx, "IWICImagingFactory::CreatePalette", this.0, out, Object::Palette(sake_image::Palette::default()))
 }
 
 /// IWICImagingFactory::CreateFormatConverter。
@@ -210,9 +211,9 @@ fn create_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) 
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn create_format_converter(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    fresh(ctx, "IWICImagingFactory::CreateFormatConverter", this, out, Object::Converter(Converter::New))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn create_format_converter(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    fresh(ctx, "IWICImagingFactory::CreateFormatConverter", this.0, out, Object::Converter(Converter::New))
 }
 
 /// IWICImagingFactory::CreateBitmapScaler。
@@ -224,9 +225,9 @@ fn create_format_converter(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn create_bitmap_scaler(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    fresh(ctx, "IWICImagingFactory::CreateBitmapScaler", this, out, Object::Scaler(State::New))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn create_bitmap_scaler(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    fresh(ctx, "IWICImagingFactory::CreateBitmapScaler", this.0, out, Object::Scaler(State::New))
 }
 
 /// IWICImagingFactory::CreateBitmapClipper。
@@ -238,9 +239,9 @@ fn create_bitmap_scaler(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32,
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn create_bitmap_clipper(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    fresh(ctx, "IWICImagingFactory::CreateBitmapClipper", this, out, Object::Clipper(None))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn create_bitmap_clipper(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    fresh(ctx, "IWICImagingFactory::CreateBitmapClipper", this.0, out, Object::Clipper(None))
 }
 
 /// IWICImagingFactory::CreateBitmapFlipRotator。
@@ -252,9 +253,9 @@ fn create_bitmap_clipper(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn create_bitmap_flip_rotator(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    fresh(ctx, "IWICImagingFactory::CreateBitmapFlipRotator", this, out, Object::Turner(Turning::New))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn create_bitmap_flip_rotator(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    fresh(ctx, "IWICImagingFactory::CreateBitmapFlipRotator", this.0, out, Object::Turner(Turning::New))
 }
 
 /// IWICImagingFactory::CreateStream。
@@ -266,10 +267,10 @@ fn create_bitmap_flip_rotator(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out):
 /// - 失敗: 変えうる ctx — 流れを作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn create_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn create_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateStream";
-    settled(factory(ctx, API, this).and(given(out)).and_then(|()| {
+    settled(factory(ctx, API, this.0).and(given(out)).and_then(|()| {
         let number = flow::opened_flow(ctx.dll_mut(), Flow::New)?;
         hand_out(ctx, Object::Stream(number), out)
     }))
@@ -284,12 +285,12 @@ fn create_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32, Va, u32, Va)) -> Result<Reply, End>)]
-fn create_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, format, option, out): (u32, u32, u32, Va, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Extent, Extent, Va, EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, format, option, out): (ComObject, Extent, Extent, Va, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateBitmap";
-    settled(factory(ctx, API, this).and(given(out)).and_then(|()| {
-        let now = rules::cached(option)?;
-        let size = sized(width, height)?;
+    settled(factory(ctx, API, this.0).and(given(out)).and_then(|()| {
+        let now = rules::cached(option.0)?;
+        let size = sized(width.0, height.0)?;
         let format = format_at(ctx, API, format)?;
         let held = bitmap::placed(ctx, format, size)?;
         if now {
@@ -320,20 +321,20 @@ const fn sized(width: u32, height: u32) -> Result<Size, Refusal> {
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32, Va, u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn create_bitmap_from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, format, stride, size, data, out): (u32, u32, u32, Va, u32, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Extent, Extent, Va, DataLength, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn create_bitmap_from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, format, stride, size, data, out): (ComObject, Extent, Extent, Va, DataLength, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateBitmapFromMemory";
-    settled(factory(ctx, API, this).and(given(out)).and_then(|()| {
+    settled(factory(ctx, API, this.0).and(given(out)).and_then(|()| {
         write(ctx, out, &[0; 4])?;
         given(data)?;
-        let picture = sized(width, height)?;
+        let picture = sized(width.0, height.0)?;
         let format = format_at(ctx, API, format)?;
-        let row = format.row_bytes(width);
-        rules::wide_enough(row, stride)?;
-        rules::long_enough(row, stride, height, size)?;
-        let bytes = rules::span(row, stride, height);
+        let row = format.row_bytes(width.0);
+        rules::wide_enough(row, stride.0)?;
+        rules::long_enough(row, stride.0, height.0, size.0)?;
+        let bytes = rules::span(row, stride.0, height.0);
         let pixels = read_many(ctx, data, usize::try_from(bytes).map_err(|_| Refusal::ValueOverflow)?)?;
-        let held = bitmap::held(ctx, stride, bytes)?;
+        let held = bitmap::held(ctx, stride.0, bytes)?;
         write(ctx, Va::new(held.at), &pixels)?;
         hand_out(ctx, Object::Bitmap(Bitmap { size: picture, format, resolution: [0; 4], palette: None, locks: Locks::Free, pixels: Pixels::Held(held) }), out)
     }))
@@ -348,9 +349,9 @@ fn create_bitmap_from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width,
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn create_bitmap_from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, option, out): (u32, u32, u32, Va)) -> Result<Reply, End> {
-    settled(from_source(ctx, this, under, option, out))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_bitmap_from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, option, out): (ComObject, ComObject, EnumNumber, Va)) -> Result<Reply, End> {
+    settled(from_source(ctx, this.0, under.0, option.0, out))
 }
 
 /// [`create_bitmap_from_source`] の中身。
@@ -394,14 +395,14 @@ fn from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, opti
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32, u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn create_bitmap_from_source_rect(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, x, y, width, height, out): (u32, u32, u32, u32, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End>)]
+fn create_bitmap_from_source_rect(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, x, y, width, height, out): (ComObject, ComObject, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateBitmapFromSourceRect";
-    settled(factory(ctx, API, this).and(given(out)).and(given(Va::new(under))).and_then(|()| {
-        let whole = source::outside(ctx, API, under)?.size;
-        let (x, width) = rules::cut(x, width, whole.width)?;
-        let (y, height) = rules::cut(y, height, whole.height)?;
-        let copy = bitmap::copied(ctx, API, under, Rect { x, y, size: Size { width, height } })?;
+    settled(factory(ctx, API, this.0).and(given(out)).and(given(Va::new(under.0))).and_then(|()| {
+        let whole = source::outside(ctx, API, under.0)?.size;
+        let (x, width) = rules::cut(x.0, width.0, whole.width)?;
+        let (y, height) = rules::cut(y.0, height.0, whole.height)?;
+        let copy = bitmap::copied(ctx, API, under.0, Rect { x, y, size: Size { width, height } })?;
         hand_out(ctx, Object::Bitmap(copy), out)
     }))
 }
@@ -415,10 +416,10 @@ fn create_bitmap_from_source_rect(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, u
 /// - 失敗: 変えうる ctx — 流れを読んだ後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, Va, u32, Va)) -> Result<Reply, End>)]
-fn create_decoder_from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, stream, _, _, out): (u32, u32, Va, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Va, EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_decoder_from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, stream, _, _, out): (ComObject, ComObject, Va, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateDecoderFromStream";
-    settled(factory(ctx, API, this).and_then(|()| decoder::from_stream(ctx, API, stream, out)))
+    settled(factory(ctx, API, this.0).and_then(|()| decoder::from_stream(ctx, API, stream.0, out)))
 }
 
 /// IWICImagingFactory::CreateDecoderFromFilename。
@@ -430,11 +431,11 @@ fn create_decoder_from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, strea
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, Va, u32, u32, Va)) -> Result<Reply, End>)]
-fn create_decoder_from_filename(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, _, access, _, out): (u32, Va, Va, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va, AccessMask, EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_decoder_from_filename(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, _, access, _, out): (ComObject, Va, Va, AccessMask, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateDecoderFromFilename";
-    match factory(ctx, API, this).and(given(name)).and(given(out)) {
-        Ok(()) => file::opened(ctx, API, name, access, Purpose::Decoder(out)),
+    match factory(ctx, API, this.0).and(given(name)).and(given(out)) {
+        Ok(()) => file::opened(ctx, API, name, access.0, Purpose::Decoder(out)),
         refused => settled(refused),
     }
 }

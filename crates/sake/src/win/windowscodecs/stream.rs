@@ -15,6 +15,7 @@ use super::rules::Refusal;
 use crate::end::End;
 use crate::guest::{Va, len32};
 use crate::win::api::{Api, Dll, api, unsupported};
+use crate::win::args::{AccessMask, ComObject, DataLength, Flags, Offset, SeekOrigin};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::flow::Spot;
 use crate::win::ole32::com::{Interface, S_OK, Slot};
@@ -25,24 +26,24 @@ pub static IWICSTREAM: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICStream",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::Read", stream_read)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::Write", stream_write)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::Seek", stream_seek)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::SetSize", stream_set_size)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::CopyTo", stream_copy_to)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::Commit", stream_commit)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::Revert", stream_revert)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::LockRegion", stream_lock_region)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::UnlockRegion", stream_unlock_region)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::Stat", stream_stat)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::Clone", stream_clone)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromIStream", from_stream)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromFilename", from_filename)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromMemory", from_memory)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromIStreamRegion", from_region)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::Read", typed stream_read)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::Write", typed stream_write)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::Seek", typed stream_seek)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::SetSize", typed stream_set_size)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::CopyTo", typed stream_copy_to)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::Commit", typed stream_commit)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::Revert", typed stream_revert)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::LockRegion", typed stream_lock_region)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::UnlockRegion", typed stream_unlock_region)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::Stat", typed stream_stat)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::Clone", typed stream_clone)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromIStream", typed from_stream)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromFilename", typed from_filename)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromMemory", typed from_memory)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromIStreamRegion", typed from_region)),
     ],
 };
 
@@ -69,12 +70,12 @@ fn told(ctx: &mut Ctx<'_, '_, Windowscodecs>, out: Va, bytes: &[u8]) -> Result<(
 /// - 失敗: 変えうる ctx — 位置を進めた後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, u32, Va)) -> Result<Reply, End>)]
-fn stream_read(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, buffer, count, done): (u32, Va, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn stream_read(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, buffer, count, done): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "IWICStream::Read";
-    let tap = Tap::Inner(flow::stream_number(ctx, API, this)?);
+    let tap = Tap::Inner(flow::stream_number(ctx, API, this.0)?);
     settled(given(buffer).and_then(|()| {
-        let bytes = flow::pull(ctx, API, tap, count)?;
+        let bytes = flow::pull(ctx, API, tap, count.0)?;
         let len = len32(bytes.len()).ok_or(state("流れから読んだ長さ"))?;
         if !bytes.is_empty() {
             write(ctx, buffer, &bytes)?;
@@ -92,12 +93,12 @@ fn stream_read(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, buffer, count, done)
 /// - 失敗: 変えうる ctx — 流れへ書いた後で数を書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, u32, Va)) -> Result<Reply, End>)]
-fn stream_write(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, buffer, count, done): (u32, Va, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn stream_write(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, buffer, count, done): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "IWICStream::Write";
-    let tap = Tap::Inner(flow::stream_number(ctx, API, this)?);
+    let tap = Tap::Inner(flow::stream_number(ctx, API, this.0)?);
     settled(given(buffer).and_then(|()| {
-        let len = flow::push(ctx, API, tap, buffer, count)?;
+        let len = flow::push(ctx, API, tap, buffer, count.0)?;
         told(ctx, done, &len.to_le_bytes())
     }))
 }
@@ -111,19 +112,19 @@ fn stream_write(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, buffer, count, done
 /// - 失敗: 変えうる ctx — 動かした後で位置を書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn stream_seek(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, low, high, origin, out): (u32, u32, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Offset, Offset, SeekOrigin, Va)) -> Result<Reply, End>)]
+fn stream_seek(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, low, high, origin, out): (ComObject, Offset, Offset, SeekOrigin, Va)) -> Result<Reply, End> {
     const API: &str = "IWICStream::Seek";
-    let number = flow::stream_number(ctx, API, this)?;
+    let number = flow::stream_number(ctx, API, this.0)?;
     if flow::flow(ctx.dll(), number)? == Flow::New {
         return Ok(Reply::Return(Refusal::NotInitialized.code()));
     }
-    let origin = match Origin::of(origin) {
+    let origin = match Origin::of(origin.0) {
         Ok(origin) => origin,
         Err(refusal) => return Ok(Reply::Return(refusal.code())),
     };
     let tap = Tap::Inner(number);
-    match flow::go(ctx, API, tap, origin, joined(low, high).cast_signed()) {
+    match flow::go(ctx, API, tap, origin, joined(low.0, high.0).cast_signed()) {
         Ok(at) => settled(told(ctx, out, &at.to_le_bytes())),
         Err(Halt::Answer(answer)) => match flow::outer_position(ctx, API, tap)? {
             Some(at) => match told(ctx, out, &at.to_le_bytes()) {
@@ -168,9 +169,9 @@ fn never(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Resu
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn stream_set_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (u32, u32, u32)) -> Result<Reply, End> {
-    never(ctx, "IWICStream::SetSize", this)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Offset, Offset)) -> Result<Reply, End>)]
+fn stream_set_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, Offset, Offset)) -> Result<Reply, End> {
+    never(ctx, "IWICStream::SetSize", this.0)
 }
 
 /// IStream::CopyTo。
@@ -182,9 +183,9 @@ fn stream_set_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (u32, u32, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn stream_copy_to(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    never(ctx, "IWICStream::CopyTo", this)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Offset, Offset, Va, Va)) -> Result<Reply, End>)]
+fn stream_copy_to(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, ComObject, Offset, Offset, Va, Va)) -> Result<Reply, End> {
+    never(ctx, "IWICStream::CopyTo", this.0)
 }
 
 /// IStream::Commit。
@@ -196,9 +197,9 @@ fn stream_copy_to(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (u32, u32, u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32)) -> Result<Reply, End>)]
-fn stream_commit(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _flags): (u32, u32)) -> Result<Reply, End> {
-    let number = flow::stream_number(ctx, "IWICStream::Commit", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Flags)) -> Result<Reply, End>)]
+fn stream_commit(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _flags): (ComObject, Flags)) -> Result<Reply, End> {
+    let number = flow::stream_number(ctx, "IWICStream::Commit", this.0)?;
     let unset = flow::flow(ctx.dll(), number)? == Flow::New;
     Ok(Reply::Return(if unset { Refusal::NotInitialized.code() } else { S_OK }))
 }
@@ -212,9 +213,9 @@ fn stream_commit(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _flags): (u32, u32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32,)) -> Result<Reply, End>)]
-fn stream_revert(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (u32,)) -> Result<Reply, End> {
-    never(ctx, "IWICStream::Revert", this)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
+fn stream_revert(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
+    never(ctx, "IWICStream::Revert", this.0)
 }
 
 /// IStream::LockRegion。
@@ -226,9 +227,9 @@ fn stream_revert(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (u32,)) -> Resul
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn stream_lock_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    never(ctx, "IWICStream::LockRegion", this)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End>)]
+fn stream_lock_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End> {
+    never(ctx, "IWICStream::LockRegion", this.0)
 }
 
 /// IStream::UnlockRegion。
@@ -240,9 +241,9 @@ fn stream_lock_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (u32, u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn stream_unlock_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    never(ctx, "IWICStream::UnlockRegion", this)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End>)]
+fn stream_unlock_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End> {
+    never(ctx, "IWICStream::UnlockRegion", this.0)
 }
 
 /// IStream::Clone。
@@ -254,9 +255,9 @@ fn stream_unlock_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (u32, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn stream_clone(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _out): (u32, Va)) -> Result<Reply, End> {
-    never(ctx, "IWICStream::Clone", this)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn stream_clone(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _out): (ComObject, Va)) -> Result<Reply, End> {
+    never(ctx, "IWICStream::Clone", this.0)
 }
 
 /// IStream::Stat。
@@ -268,10 +269,10 @@ fn stream_clone(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _out): (u32, Va)) -
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, u32)) -> Result<Reply, End>)]
-fn stream_stat(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out, _flags): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Flags)) -> Result<Reply, End>)]
+fn stream_stat(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out, _flags): (ComObject, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IWICStream::Stat";
-    let tap = Tap::Inner(flow::stream_number(ctx, API, this)?);
+    let tap = Tap::Inner(flow::stream_number(ctx, API, this.0)?);
     settled(given(out).and_then(|()| flow::extent(ctx, API, tap)).and_then(|(size, times)| {
         if times {
             return Err(unsupported(API, WindowscodecsCase::FileStreamTimes).into());
@@ -308,11 +309,11 @@ fn laid_over(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, number: u3
 /// - 失敗: 変えうる ctx — 参照を増やした後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32)) -> Result<Reply, End>)]
-fn from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject)) -> Result<Reply, End>)]
+fn from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IWICStream::InitializeFromIStream";
-    let number = flow::stream_number(ctx, API, this)?;
-    settled(flow::unset(ctx, number).and_then(|()| given(Va::new(under))).and_then(|()| Ok(laid_over(ctx, API, number, under, Flow::Over(under))?)))
+    let number = flow::stream_number(ctx, API, this.0)?;
+    settled(flow::unset(ctx, number).and_then(|()| given(Va::new(under.0))).and_then(|()| Ok(laid_over(ctx, API, number, under.0, Flow::Over(under.0))?)))
 }
 
 /// IWICStream::InitializeFromMemory。
@@ -324,11 +325,11 @@ fn from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under): (u32, u32)) 
 /// - 失敗: 変えうる ctx — 流れを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, u32)) -> Result<Reply, End>)]
-fn from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, start, size): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
+fn from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, start, size): (ComObject, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IWICStream::InitializeFromMemory";
-    let number = flow::stream_number(ctx, API, this)?;
-    settled(given(start).and_then(|()| flow::unset(ctx, number)).and_then(|()| Ok(flow::set_flow(ctx.dll_mut(), number, Flow::Memory { start: start.get(), size, at: Spot::At(0) })?)))
+    let number = flow::stream_number(ctx, API, this.0)?;
+    settled(given(start).and_then(|()| flow::unset(ctx, number)).and_then(|()| Ok(flow::set_flow(ctx.dll_mut(), number, Flow::Memory { start: start.get(), size: size.0, at: Spot::At(0) })?)))
 }
 
 /// IWICStream::InitializeFromIStreamRegion。
@@ -340,15 +341,15 @@ fn from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, start, size): (u32, 
 /// - 失敗: 変えうる ctx — 参照を増やした後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn from_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, start, start_high, size, size_high): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Offset, Offset, DataLength, Offset)) -> Result<Reply, End>)]
+fn from_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, start, start_high, size, size_high): (ComObject, ComObject, Offset, Offset, DataLength, Offset)) -> Result<Reply, End> {
     const API: &str = "IWICStream::InitializeFromIStreamRegion";
-    let number = flow::stream_number(ctx, API, this)?;
-    if under == 0 {
+    let number = flow::stream_number(ctx, API, this.0)?;
+    if under.0 == 0 {
         return Ok(Reply::Return(Refusal::InvalidHandle.code()));
     }
-    let region = Flow::Region { under, start: joined(start, start_high), size: joined(size, size_high), at: Spot::At(0) };
-    settled(flow::unset(ctx, number).and_then(|()| Ok(laid_over(ctx, API, number, under, region)?)))
+    let region = Flow::Region { under: under.0, start: joined(start.0, start_high.0), size: joined(size.0, size_high.0), at: Spot::At(0) };
+    settled(flow::unset(ctx, number).and_then(|()| Ok(laid_over(ctx, API, number, under.0, region)?)))
 }
 
 /// IWICStream::InitializeFromFilename。
@@ -360,12 +361,12 @@ fn from_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, start, start_
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, u32)) -> Result<Reply, End>)]
-fn from_filename(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, access): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, AccessMask)) -> Result<Reply, End>)]
+fn from_filename(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, access): (ComObject, Va, AccessMask)) -> Result<Reply, End> {
     const API: &str = "IWICStream::InitializeFromFilename";
-    let number = flow::stream_number(ctx, API, this)?;
+    let number = flow::stream_number(ctx, API, this.0)?;
     match given(name).and_then(|()| flow::unset(ctx, number)) {
-        Ok(()) => opened(ctx, API, name, access, Purpose::Stream(number)),
+        Ok(()) => opened(ctx, API, name, access.0, Purpose::Stream(number)),
         Err(halt) => settled(Err(halt)),
     }
 }

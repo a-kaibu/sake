@@ -16,6 +16,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::ComObject;
 use crate::win::cases::D2d1Case;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::{Interface, S_OK};
@@ -337,15 +338,15 @@ pub(super) fn answering(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u3
 /// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D2d1>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D2d1>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Resource::QueryInterface";
     given(API, &[iid, out])?;
     let iid = match ctx.read_or_raise::<[u8; 16]>(iid)? {
         Ok(iid) => iid,
         Err(raised) => return Ok(raised),
     };
-    match answering(ctx, API, this, iid)? {
+    match answering(ctx, API, this.0, iid)? {
         Some(addr) => hand_over(ctx, API, addr, out, Reply::Return(S_OK)),
         None => Ok(Reply::Return(E_NOINTERFACE)),
     }
@@ -360,9 +361,9 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D2d1>, (this, iid, out): (u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
-    ctx.dll_mut().objects.add_ref(this, stranger("ID2D1Resource::AddRef")).map(Reply::Return)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
+    ctx.dll_mut().objects.add_ref(this.0, stranger("ID2D1Resource::AddRef")).map(Reply::Return)
 }
 
 /// IUnknown::Release。
@@ -374,10 +375,10 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Re
 /// - 失敗: 変えうる ctx — オブジェクトを忘れた後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn release(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn release(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1Resource::Release";
-    let left = match drop_one(ctx, API, this)? {
+    let left = match drop_one(ctx, API, this.0)? {
         Ok(left) => return Ok(Reply::Return(left)),
         Err(held) => held,
     };

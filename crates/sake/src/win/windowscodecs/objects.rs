@@ -29,6 +29,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest as _};
 use crate::win::api::unsupported;
+use crate::win::args::ComObject;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, guid};
 use crate::win::ole32::shared::Dropped;
@@ -555,9 +556,9 @@ pub(super) fn hand_out(ctx: &mut Ctx<'_, '_, Windowscodecs>, object: Object, out
 /// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
-    settled(queried(ctx, this, iid, out))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    settled(queried(ctx, this.0, iid, out))
 }
 
 /// [`query_interface`] の中身。
@@ -592,9 +593,9 @@ fn queried(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, iid: Va, out: Va) ->
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (u32,)) -> Result<Reply, End> {
-    retain(ctx, "IWICUnknown::AddRef", this).map(Reply::Return)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
+    retain(ctx, "IWICUnknown::AddRef", this.0).map(Reply::Return)
 }
 
 /// IUnknown::Release。
@@ -606,9 +607,9 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (u32,)) -> 
 /// - 失敗: 変えうる ctx — 物を忘れた後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn release(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (u32,)) -> Result<Reply, End> {
-    drop_reference(ctx, "IWICUnknown::Release", this).map(Reply::Return)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn release(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
+    drop_reference(ctx, "IWICUnknown::Release", this.0).map(Reply::Return)
 }
 
 /// 絵の源の、画素を読まずに分かること。

@@ -16,6 +16,7 @@ use crate::end::End;
 use crate::guest::{Va, host_len, le_bytes};
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{Bool32, ComObject, DataLength, EnumNumber, Number, Param, SingleBits};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
 use crate::win::state;
@@ -58,9 +59,9 @@ pub(super) fn read_glyphs(ctx: &mut Ctx<'_, '_, Dwrite>, (at, count): (Va, u32),
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_type(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let face = face_at(ctx, "IDWriteFontFace::GetType", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_type(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let face = face_at(ctx, "IDWriteFontFace::GetType", this.0)?;
     Ok(Reply::Return(face.look.look_number(Word::Kind)))
 }
 
@@ -73,9 +74,9 @@ pub(super) fn get_type(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_index(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let face = face_at(ctx, "IDWriteFontFace::GetIndex", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_index(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let face = face_at(ctx, "IDWriteFontFace::GetIndex", this.0)?;
     Ok(Reply::Return(face.look.look_number(Word::Index)))
 }
 
@@ -88,9 +89,9 @@ pub(super) fn get_index(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Resul
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn is_symbol_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let face = face_at(ctx, "IDWriteFontFace::IsSymbolFont", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn is_symbol_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let face = face_at(ctx, "IDWriteFontFace::IsSymbolFont", this.0)?;
     Ok(Reply::Return(face.look.look_number(Word::Symbol)))
 }
 
@@ -103,9 +104,9 @@ pub(super) fn is_symbol_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_glyph_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let face = face_at(ctx, "IDWriteFontFace::GetGlyphCount", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_glyph_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let face = face_at(ctx, "IDWriteFontFace::GetGlyphCount", this.0)?;
     Ok(Reply::Return(face.look.look_number(Word::Glyphs)))
 }
 
@@ -118,9 +119,9 @@ pub(super) fn get_glyph_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) ->
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_face_simulations(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let face = face_at(ctx, "IDWriteFontFace::GetSimulations", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_face_simulations(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let face = face_at(ctx, "IDWriteFontFace::GetSimulations", this.0)?;
     Ok(Reply::Return(face.look.look_number(Word::Simulations)))
 }
 
@@ -133,9 +134,9 @@ pub(super) fn get_face_simulations(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_face_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    let look = face_at(ctx, "IDWriteFontFace::GetMetrics", this)?.look;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_face_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    let look = face_at(ctx, "IDWriteFontFace::GetMetrics", this.0)?.look;
     Ok(ctx.write_or_raise(out, &le_bytes(&look.row.metrics))?.err().unwrap_or(Reply::Return(0)))
 }
 
@@ -148,15 +149,15 @@ pub(super) fn get_face_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn get_design_glyph_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, glyphs, count, out, _sideways): (u32, Va, u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va, Bool32)) -> Result<Reply, End>)]
+pub(super) fn get_design_glyph_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, glyphs, count, out, _sideways): (ComObject, Va, DataLength, Va, Bool32)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFace::GetDesignGlyphMetrics";
-    let look = face_at(ctx, API, this)?.look;
+    let look = face_at(ctx, API, this.0)?.look;
     if glyphs.get() == 0 {
-        let zeros = vec![0; host_len(count.checked_mul(GLYPH_BYTES).ok_or(End::Limit(Resource::BackingBytes))?)];
+        let zeros = vec![0; host_len(count.0.checked_mul(GLYPH_BYTES).ok_or(End::Limit(Resource::BackingBytes))?)];
         return Ok(ctx.write_or_raise(out, &zeros)?.err().unwrap_or(Reply::Return(E_INVALIDARG)));
     }
-    let glyphs = match read_glyphs(ctx, (glyphs, count), look.row.glyphs)? {
+    let glyphs = match read_glyphs(ctx, (glyphs, count.0), look.row.glyphs)? {
         Ok(glyphs) => glyphs,
         Err(reply) => return Ok(reply),
     };
@@ -178,18 +179,18 @@ pub(super) fn get_design_glyph_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gly
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_glyph_indices(ctx: &mut Ctx<'_, '_, Dwrite>, (this, points, count, out): (u32, Va, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn get_glyph_indices(ctx: &mut Ctx<'_, '_, Dwrite>, (this, points, count, out): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFace::GetGlyphIndices";
-    let look = face_at(ctx, API, this)?.look;
-    if count == 0 {
+    let look = face_at(ctx, API, this.0)?.look;
+    if count.0 == 0 {
         return Ok(Reply::Return(S_OK));
     }
     if points.get() == 0 {
-        let zeros = vec![0; host_len(count.checked_mul(2).ok_or(End::Limit(Resource::BackingBytes))?)];
+        let zeros = vec![0; host_len(count.0.checked_mul(2).ok_or(End::Limit(Resource::BackingBytes))?)];
         return Ok(ctx.write_or_raise(out, &zeros)?.err().unwrap_or(Reply::Return(E_INVALIDARG)));
     }
-    let points = match read_items(ctx, points, (count, 4))? {
+    let points = match read_items(ctx, points, (count.0, 4))? {
         Ok(points) => points,
         Err(reply) => return Ok(reply),
     };
@@ -249,9 +250,9 @@ fn shared_table(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, tag
 /// - 失敗: 変えうる ctx — 区画を取った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn try_get_font_table(ctx: &mut Ctx<'_, '_, Dwrite>, (this, tag, data, size, context, exists): (u32, u32, Va, Va, Va, Va)) -> Result<Reply, End> {
-    let table = shared_table(ctx, "IDWriteFontFace::TryGetFontTable", this, tag)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Number, Va, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn try_get_font_table(ctx: &mut Ctx<'_, '_, Dwrite>, (this, tag, data, size, context, exists): (ComObject, Number, Va, Va, Va, Va)) -> Result<Reply, End> {
+    let table = shared_table(ctx, "IDWriteFontFace::TryGetFontTable", this.0, tag.0)?;
     works(ctx, Work::Table)?;
     let words = table.map_or([0; 4], |table| [table.base, table.size, 0, 1]);
     for (out, word) in [data, size, context, exists].into_iter().zip(words) {
@@ -271,9 +272,9 @@ pub(super) fn try_get_font_table(ctx: &mut Ctx<'_, '_, Dwrite>, (this, tag, data
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn release_font_table(ctx: &mut Ctx<'_, '_, Dwrite>, (this, _context): (u32, u32)) -> Result<Reply, End> {
-    face_at(ctx, "IDWriteFontFace::ReleaseFontTable", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Param)) -> Result<Reply, End>)]
+pub(super) fn release_font_table(ctx: &mut Ctx<'_, '_, Dwrite>, (this, _context): (ComObject, Param)) -> Result<Reply, End> {
+    face_at(ctx, "IDWriteFontFace::ReleaseFontTable", this.0)?;
     Ok(Reply::Return(0))
 }
 
@@ -286,19 +287,19 @@ pub(super) fn release_font_table(ctx: &mut Ctx<'_, '_, Dwrite>, (this, _context)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_recommended_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (this, em, ratio, measuring, settings, out): (u32, u32, u32, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, SingleBits, EnumNumber, ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_recommended_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (this, em, ratio, measuring, settings, out): (ComObject, SingleBits, SingleBits, EnumNumber, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFace::GetRecommendedRenderingMode";
-    let look = face_at(ctx, API, this)?.look;
+    let look = face_at(ctx, API, this.0)?.look;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
-    if settings == 0 {
+    if settings.0 == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let chosen = params(ctx, API, settings)?.old_mode();
+    let chosen = params(ctx, API, settings.0)?.old_mode();
     let (file, face) = needs::font_file(ctx, API, look)?;
-    match recommended(chosen, (em, ratio), measuring, file.table(face, *b"gasp").unwrap_or_default()) {
+    match recommended(chosen, (em.0, ratio.0), measuring.0, file.table(face, *b"gasp").unwrap_or_default()) {
         Some(mode) => given(ctx, out, &[mode]),
         None => Ok(Reply::Return(E_INVALIDARG)),
     }
@@ -313,9 +314,9 @@ pub(super) fn get_recommended_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (thi
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_gdi_compatible_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, em, ratio, transform, out): (u32, u32, u32, Va, Va)) -> Result<Reply, End> {
-    let look = face_at(ctx, "IDWriteFontFace::GetGdiCompatibleMetrics", this)?.look;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, SingleBits, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_gdi_compatible_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, em, ratio, transform, out): (ComObject, SingleBits, SingleBits, Va, Va)) -> Result<Reply, End> {
+    let look = face_at(ctx, "IDWriteFontFace::GetGdiCompatibleMetrics", this.0)?.look;
     let stretch = if transform.get() == 0 {
         Some(1.0)
     } else {
@@ -324,7 +325,7 @@ pub(super) fn get_gdi_compatible_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, e
             Err(reply) => return Ok(reply),
         }
     };
-    let metrics = stretch.and_then(|stretch| gdi_metrics(look.row.metrics, (em, ratio), stretch));
+    let metrics = stretch.and_then(|stretch| gdi_metrics(look.row.metrics, (em.0, ratio.0), stretch));
     let result = if metrics.is_some() { S_OK } else { E_INVALIDARG };
     Ok(ctx.write_or_raise(out, &le_bytes(&metrics.unwrap_or_default()))?.err().unwrap_or(Reply::Return(result)))
 }

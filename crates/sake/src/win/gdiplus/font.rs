@@ -16,6 +16,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{EnumNumber, Flags, GpFamily, GpFont, GpGraphics, Hdc};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::text::sysface::Face;
@@ -31,19 +32,19 @@ use crate::win::gdiplus::status::Status;
 
 /// フォントの関数。
 pub static APIS: [Api; 13] = [
-    api!(Gdiplus, "GdipCloneFont", clone_font),
-    api!(Gdiplus, "GdipCreateFont", create_font),
-    api!(Gdiplus, "GdipCreateFontFromLogfontA", create_font_from_logfont_a),
-    api!(Gdiplus, "GdipCreateFontFromLogfontW", create_font_from_logfont_w),
-    api!(Gdiplus, "GdipDeleteFont", delete_font),
-    api!(Gdiplus, "GdipGetFamily", get_family),
-    api!(Gdiplus, "GdipGetFontHeight", get_font_height),
-    api!(Gdiplus, "GdipGetFontHeightGivenDPI", get_font_height_given_dpi),
-    api!(Gdiplus, "GdipGetFontSize", get_font_size),
-    api!(Gdiplus, "GdipGetFontStyle", get_font_style),
-    api!(Gdiplus, "GdipGetFontUnit", get_font_unit),
-    api!(Gdiplus, "GdipGetLogFontA", get_log_font_a),
-    api!(Gdiplus, "GdipGetLogFontW", get_log_font_w),
+    api!(Gdiplus, "GdipCloneFont", typed clone_font),
+    api!(Gdiplus, "GdipCreateFont", typed create_font),
+    api!(Gdiplus, "GdipCreateFontFromLogfontA", typed create_font_from_logfont_a),
+    api!(Gdiplus, "GdipCreateFontFromLogfontW", typed create_font_from_logfont_w),
+    api!(Gdiplus, "GdipDeleteFont", typed delete_font),
+    api!(Gdiplus, "GdipGetFamily", typed get_family),
+    api!(Gdiplus, "GdipGetFontHeight", typed get_font_height),
+    api!(Gdiplus, "GdipGetFontHeightGivenDPI", typed get_font_height_given_dpi),
+    api!(Gdiplus, "GdipGetFontSize", typed get_font_size),
+    api!(Gdiplus, "GdipGetFontStyle", typed get_font_style),
+    api!(Gdiplus, "GdipGetFontUnit", typed get_font_unit),
+    api!(Gdiplus, "GdipGetLogFontA", typed get_log_font_a),
+    api!(Gdiplus, "GdipGetLogFontW", typed get_log_font_w),
 ];
 
 /// 画面の点 (UnitDisplay)。フォントの大きさには使えない。
@@ -176,10 +177,10 @@ fn cells_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32, out:
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn clone_font(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFont, Va)) -> Result<Reply, End>)]
+fn clone_font(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, out): (GpFont, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCloneFont";
-    match objects::held_for_output::<Font>(ctx, API, font, out)? {
+    match objects::held_for_output::<Font>(ctx, API, font.0, out)? {
         Ok(font) => objects::give_object(ctx, API, font, out),
         Err(status) => Ok(status.reply()),
     }
@@ -194,14 +195,14 @@ fn clone_font(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, out): (u32, Va)) -> Result<
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, u32, u32, Va)) -> Result<Reply, End>)]
-fn create_font(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, size, style, unit, out): (u32, Real, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily, Real, Flags, EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_font(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, size, style, unit, out): (GpFamily, Real, Flags, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateFont";
     if let Some(status) = objects::refused_output(ctx, out) {
         return Ok(status.reply());
     }
-    let Some(font) = Font::of(family, size, style, unit) else { return Ok(Status::InvalidParameter.reply()) };
-    match use_cells(ctx, API, family)? {
+    let Some(font) = Font::of(family.0, size, style.0, unit.0) else { return Ok(Status::InvalidParameter.reply()) };
+    match use_cells(ctx, API, family.0)? {
         Ok(_) => objects::give_object(ctx, API, font, out),
         Err(status) => Ok(status.reply()),
     }
@@ -216,9 +217,9 @@ fn create_font(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, size, style, unit, out):
 /// - 失敗: 変えうる ctx — [`logfont::create`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn create_font_from_logfont_a(ctx: &mut Ctx<'_, '_, Gdiplus>, (dc, log, out): (u32, Va, Va)) -> Result<Reply, End> {
-    logfont::create(ctx, "GdipCreateFontFromLogfontA", (dc, log, out), logfont::Letters::Narrow)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Hdc, Va, Va)) -> Result<Reply, End>)]
+fn create_font_from_logfont_a(ctx: &mut Ctx<'_, '_, Gdiplus>, (dc, log, out): (Hdc, Va, Va)) -> Result<Reply, End> {
+    logfont::create(ctx, "GdipCreateFontFromLogfontA", (dc.0, log, out), logfont::Letters::Narrow)
 }
 
 /// `GdipCreateFontFromLogfontW(DC, LOGFONTW, 出力先)`。
@@ -230,9 +231,9 @@ fn create_font_from_logfont_a(ctx: &mut Ctx<'_, '_, Gdiplus>, (dc, log, out): (u
 /// - 失敗: 変えうる ctx — [`logfont::create`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn create_font_from_logfont_w(ctx: &mut Ctx<'_, '_, Gdiplus>, (dc, log, out): (u32, Va, Va)) -> Result<Reply, End> {
-    logfont::create(ctx, "GdipCreateFontFromLogfontW", (dc, log, out), logfont::Letters::Wide)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Hdc, Va, Va)) -> Result<Reply, End>)]
+fn create_font_from_logfont_w(ctx: &mut Ctx<'_, '_, Gdiplus>, (dc, log, out): (Hdc, Va, Va)) -> Result<Reply, End> {
+    logfont::create(ctx, "GdipCreateFontFromLogfontW", (dc.0, log, out), logfont::Letters::Wide)
 }
 
 /// `GdipDeleteFont(フォント)`。
@@ -244,9 +245,9 @@ fn create_font_from_logfont_w(ctx: &mut Ctx<'_, '_, Gdiplus>, (dc, log, out): (u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn delete_font(ctx: &mut Ctx<'_, '_, Gdiplus>, (font,): (u32,)) -> Result<Reply, End> {
-    objects::discard_object::<Font>(ctx, "GdipDeleteFont", font)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFont,)) -> Result<Reply, End>)]
+fn delete_font(ctx: &mut Ctx<'_, '_, Gdiplus>, (font,): (GpFont,)) -> Result<Reply, End> {
+    objects::discard_object::<Font>(ctx, "GdipDeleteFont", font.0)
 }
 
 /// `GdipGetFamily(フォント, 出力先)`。
@@ -258,9 +259,9 @@ fn delete_font(ctx: &mut Ctx<'_, '_, Gdiplus>, (font,): (u32,)) -> Result<Reply,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_family(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, out): (u32, Va)) -> Result<Reply, End> {
-    objects::tell(ctx, "GdipGetFamily", font, out, |font: &Font| Ok(font.family))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFont, Va)) -> Result<Reply, End>)]
+fn get_family(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, out): (GpFont, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetFamily", font.0, out, |font: &Font| Ok(font.family))
 }
 
 /// `GdipGetFontHeight(フォント, 描く先, 出力先)`。
@@ -272,17 +273,17 @@ fn get_family(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, out): (u32, Va)) -> Result<
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn get_font_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, graphics, out): (u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFont, GpGraphics, Va)) -> Result<Reply, End>)]
+fn get_font_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, graphics, out): (GpFont, GpGraphics, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetFontHeight";
-    let (font, cells) = match cells_of(ctx, API, font, out)? {
+    let (font, cells) = match cells_of(ctx, API, font.0, out)? {
         Ok(found) => found,
         Err(status) => return Ok(status.reply()),
     };
     let dots = if font.per_inch().is_none() {
         Real::ONE
     } else {
-        let Ok(graphics) = objects::held_object::<Graphics>(ctx, API, graphics)? else { return Err(unsupported(API, GdiplusCase::NullGraphics)) };
+        let Ok(graphics) = objects::held_object::<Graphics>(ctx, API, graphics.0)? else { return Err(unsupported(API, GdiplusCase::NullGraphics)) };
         graphics.page.dots()
     };
     give_handle(ctx, cells.height(font.sized(dots)).bits(), out)
@@ -297,9 +298,9 @@ fn get_font_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, graphics, out): (u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Va)) -> Result<Reply, End>)]
-fn get_font_height_given_dpi(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, dpi, out): (u32, Real, Va)) -> Result<Reply, End> {
-    let (font, cells) = match cells_of(ctx, "GdipGetFontHeightGivenDPI", font, out)? {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFont, Real, Va)) -> Result<Reply, End>)]
+fn get_font_height_given_dpi(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, dpi, out): (GpFont, Real, Va)) -> Result<Reply, End> {
+    let (font, cells) = match cells_of(ctx, "GdipGetFontHeightGivenDPI", font.0, out)? {
         Ok(found) => found,
         Err(status) => return Ok(status.reply()),
     };
@@ -316,9 +317,9 @@ fn get_font_height_given_dpi(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, dpi, out): (
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_font_size(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, out): (u32, Va)) -> Result<Reply, End> {
-    objects::tell(ctx, "GdipGetFontSize", font, out, |font: &Font| Ok(font.size.bits()))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFont, Va)) -> Result<Reply, End>)]
+fn get_font_size(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, out): (GpFont, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetFontSize", font.0, out, |font: &Font| Ok(font.size.bits()))
 }
 
 /// `GdipGetFontStyle(フォント, 出力先)`。
@@ -330,9 +331,9 @@ fn get_font_size(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, out): (u32, Va)) -> Resu
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_font_style(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, out): (u32, Va)) -> Result<Reply, End> {
-    objects::tell(ctx, "GdipGetFontStyle", font, out, |font: &Font| Ok(font.style))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFont, Va)) -> Result<Reply, End>)]
+fn get_font_style(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, out): (GpFont, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetFontStyle", font.0, out, |font: &Font| Ok(font.style))
 }
 
 /// `GdipGetFontUnit(フォント, 出力先)`。
@@ -344,9 +345,9 @@ fn get_font_style(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, out): (u32, Va)) -> Res
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_font_unit(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, out): (u32, Va)) -> Result<Reply, End> {
-    objects::tell(ctx, "GdipGetFontUnit", font, out, |font: &Font| Ok(font.unit))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFont, Va)) -> Result<Reply, End>)]
+fn get_font_unit(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, out): (GpFont, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetFontUnit", font.0, out, |font: &Font| Ok(font.unit))
 }
 
 /// `GdipGetLogFontA(フォント, 描く先, LOGFONTA の出力先)`。
@@ -358,9 +359,9 @@ fn get_font_unit(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, out): (u32, Va)) -> Resu
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn get_log_font_a(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, graphics, out): (u32, u32, Va)) -> Result<Reply, End> {
-    logfont::tell_logfont(ctx, "GdipGetLogFontA", (font, graphics, out), logfont::write_narrow)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFont, GpGraphics, Va)) -> Result<Reply, End>)]
+fn get_log_font_a(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, graphics, out): (GpFont, GpGraphics, Va)) -> Result<Reply, End> {
+    logfont::tell_logfont(ctx, "GdipGetLogFontA", (font.0, graphics.0, out), logfont::write_narrow)
 }
 
 /// `GdipGetLogFontW(フォント, 描く先, LOGFONTW の出力先)`。
@@ -372,7 +373,7 @@ fn get_log_font_a(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, graphics, out): (u32, u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn get_log_font_w(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, graphics, out): (u32, u32, Va)) -> Result<Reply, End> {
-    logfont::tell_logfont(ctx, "GdipGetLogFontW", (font, graphics, out), logfont::write_wide)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFont, GpGraphics, Va)) -> Result<Reply, End>)]
+fn get_log_font_w(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, graphics, out): (GpFont, GpGraphics, Va)) -> Result<Reply, End> {
+    logfont::tell_logfont(ctx, "GdipGetLogFontW", (font.0, graphics.0, out), logfont::write_wide)
 }

@@ -12,6 +12,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{Bool32, EnumNumber, GpCap, GpPath};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::gdiplus::Gdiplus;
@@ -25,29 +26,29 @@ use self::rules::{Arrow, LineCap, Part};
 
 /// 線の端の関数。
 pub static APIS: [Api; 23] = [
-    api!(Gdiplus, "GdipCloneCustomLineCap", clone_custom_line_cap),
-    api!(Gdiplus, "GdipCreateAdjustableArrowCap", create_adjustable_arrow_cap),
-    api!(Gdiplus, "GdipCreateCustomLineCap", create_custom_line_cap),
-    api!(Gdiplus, "GdipDeleteCustomLineCap", delete_custom_line_cap),
-    api!(Gdiplus, "GdipGetAdjustableArrowCapFillState", get_adjustable_arrow_cap_fill_state),
-    api!(Gdiplus, "GdipGetAdjustableArrowCapHeight", get_adjustable_arrow_cap_height),
-    api!(Gdiplus, "GdipGetAdjustableArrowCapMiddleInset", get_adjustable_arrow_cap_middle_inset),
-    api!(Gdiplus, "GdipGetAdjustableArrowCapWidth", get_adjustable_arrow_cap_width),
-    api!(Gdiplus, "GdipGetCustomLineCapBaseCap", get_custom_line_cap_base_cap),
-    api!(Gdiplus, "GdipGetCustomLineCapBaseInset", get_custom_line_cap_base_inset),
-    api!(Gdiplus, "GdipGetCustomLineCapStrokeCaps", get_custom_line_cap_stroke_caps),
-    api!(Gdiplus, "GdipGetCustomLineCapStrokeJoin", get_custom_line_cap_stroke_join),
-    api!(Gdiplus, "GdipGetCustomLineCapType", get_custom_line_cap_type),
-    api!(Gdiplus, "GdipGetCustomLineCapWidthScale", get_custom_line_cap_width_scale),
-    api!(Gdiplus, "GdipSetAdjustableArrowCapFillState", set_adjustable_arrow_cap_fill_state),
-    api!(Gdiplus, "GdipSetAdjustableArrowCapHeight", set_adjustable_arrow_cap_height),
-    api!(Gdiplus, "GdipSetAdjustableArrowCapMiddleInset", set_adjustable_arrow_cap_middle_inset),
-    api!(Gdiplus, "GdipSetAdjustableArrowCapWidth", set_adjustable_arrow_cap_width),
-    api!(Gdiplus, "GdipSetCustomLineCapBaseCap", set_custom_line_cap_base_cap),
-    api!(Gdiplus, "GdipSetCustomLineCapBaseInset", set_custom_line_cap_base_inset),
-    api!(Gdiplus, "GdipSetCustomLineCapStrokeCaps", set_custom_line_cap_stroke_caps),
-    api!(Gdiplus, "GdipSetCustomLineCapStrokeJoin", set_custom_line_cap_stroke_join),
-    api!(Gdiplus, "GdipSetCustomLineCapWidthScale", set_custom_line_cap_width_scale),
+    api!(Gdiplus, "GdipCloneCustomLineCap", typed clone_custom_line_cap),
+    api!(Gdiplus, "GdipCreateAdjustableArrowCap", typed create_adjustable_arrow_cap),
+    api!(Gdiplus, "GdipCreateCustomLineCap", typed create_custom_line_cap),
+    api!(Gdiplus, "GdipDeleteCustomLineCap", typed delete_custom_line_cap),
+    api!(Gdiplus, "GdipGetAdjustableArrowCapFillState", typed get_adjustable_arrow_cap_fill_state),
+    api!(Gdiplus, "GdipGetAdjustableArrowCapHeight", typed get_adjustable_arrow_cap_height),
+    api!(Gdiplus, "GdipGetAdjustableArrowCapMiddleInset", typed get_adjustable_arrow_cap_middle_inset),
+    api!(Gdiplus, "GdipGetAdjustableArrowCapWidth", typed get_adjustable_arrow_cap_width),
+    api!(Gdiplus, "GdipGetCustomLineCapBaseCap", typed get_custom_line_cap_base_cap),
+    api!(Gdiplus, "GdipGetCustomLineCapBaseInset", typed get_custom_line_cap_base_inset),
+    api!(Gdiplus, "GdipGetCustomLineCapStrokeCaps", typed get_custom_line_cap_stroke_caps),
+    api!(Gdiplus, "GdipGetCustomLineCapStrokeJoin", typed get_custom_line_cap_stroke_join),
+    api!(Gdiplus, "GdipGetCustomLineCapType", typed get_custom_line_cap_type),
+    api!(Gdiplus, "GdipGetCustomLineCapWidthScale", typed get_custom_line_cap_width_scale),
+    api!(Gdiplus, "GdipSetAdjustableArrowCapFillState", typed set_adjustable_arrow_cap_fill_state),
+    api!(Gdiplus, "GdipSetAdjustableArrowCapHeight", typed set_adjustable_arrow_cap_height),
+    api!(Gdiplus, "GdipSetAdjustableArrowCapMiddleInset", typed set_adjustable_arrow_cap_middle_inset),
+    api!(Gdiplus, "GdipSetAdjustableArrowCapWidth", typed set_adjustable_arrow_cap_width),
+    api!(Gdiplus, "GdipSetCustomLineCapBaseCap", typed set_custom_line_cap_base_cap),
+    api!(Gdiplus, "GdipSetCustomLineCapBaseInset", typed set_custom_line_cap_base_inset),
+    api!(Gdiplus, "GdipSetCustomLineCapStrokeCaps", typed set_custom_line_cap_stroke_caps),
+    api!(Gdiplus, "GdipSetCustomLineCapStrokeJoin", typed set_custom_line_cap_stroke_join),
+    api!(Gdiplus, "GdipSetCustomLineCapWidthScale", typed set_custom_line_cap_width_scale),
 ];
 
 /// ポインタ `handle` の道。NULL は点の無い道とする。
@@ -115,18 +116,18 @@ fn store<T>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32, valu
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, u32, Real, Va)) -> Result<Reply, End>)]
-fn create_custom_line_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (fill, stroke, base, inset, out): (u32, u32, u32, Real, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, GpPath, EnumNumber, Real, Va)) -> Result<Reply, End>)]
+fn create_custom_line_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (fill, stroke, base, inset, out): (GpPath, GpPath, EnumNumber, Real, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateCustomLineCap";
     if let Some(status) = objects::refused_output(ctx, out) {
         return Ok(status.reply());
     }
-    if fill == 0 && stroke == 0 {
+    if fill.0 == 0 && stroke.0 == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let (fill, stroke) = (path_or_none(ctx, API, fill)?, path_or_none(ctx, API, stroke)?);
+    let (fill, stroke) = (path_or_none(ctx, API, fill.0)?, path_or_none(ctx, API, stroke.0)?);
     match rules::fits(&fill, &stroke) {
-        Ok(()) => objects::give_object(ctx, API, Cap::plain(base, inset), out),
+        Ok(()) => objects::give_object(ctx, API, Cap::plain(base.0, inset), out),
         Err(status) => objects::give_nothing(ctx, status, out),
     }
 }
@@ -140,12 +141,12 @@ fn create_custom_line_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (fill, stroke, base, i
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Real, Real, u32, Va)) -> Result<Reply, End>)]
-fn create_adjustable_arrow_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (height, width, filled, out): (Real, Real, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Real, Real, Bool32, Va)) -> Result<Reply, End>)]
+fn create_adjustable_arrow_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (height, width, filled, out): (Real, Real, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateAdjustableArrowCap";
     match objects::refused_output(ctx, out) {
         Some(status) => Ok(status.reply()),
-        None => objects::give_object(ctx, API, Cap::arrow(Arrow { height, width, middle: Real::ZERO, filled }), out),
+        None => objects::give_object(ctx, API, Cap::arrow(Arrow { height, width, middle: Real::ZERO, filled: filled.0 }), out),
     }
 }
 
@@ -158,10 +159,10 @@ fn create_adjustable_arrow_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (height, width, f
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn clone_custom_line_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
+fn clone_custom_line_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCloneCustomLineCap";
-    let cap = match objects::held_object::<Cap>(ctx, API, cap)? {
+    let cap = match objects::held_object::<Cap>(ctx, API, cap.0)? {
         Ok(cap) => cap,
         Err(status) => return Ok(status.reply()),
     };
@@ -180,9 +181,9 @@ fn clone_custom_line_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (u32, Va)) 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn delete_custom_line_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap,): (u32,)) -> Result<Reply, End> {
-    objects::discard_object::<Cap>(ctx, "GdipDeleteCustomLineCap", cap)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap,)) -> Result<Reply, End>)]
+fn delete_custom_line_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap,): (GpCap,)) -> Result<Reply, End> {
+    objects::discard_object::<Cap>(ctx, "GdipDeleteCustomLineCap", cap.0)
 }
 
 /// `GdipGetCustomLineCapType(端, 出力先)`。
@@ -194,9 +195,9 @@ fn delete_custom_line_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap,): (u32,)) -> Res
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_custom_line_cap_type(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (u32, Va)) -> Result<Reply, End> {
-    objects::tell(ctx, "GdipGetCustomLineCapType", cap, out, |cap: &Cap| Ok(cap.shape.kind()))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
+fn get_custom_line_cap_type(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetCustomLineCapType", cap.0, out, |cap: &Cap| Ok(cap.shape.kind()))
 }
 
 /// `GdipGetCustomLineCapBaseCap(端, 出力先)`。
@@ -208,9 +209,9 @@ fn get_custom_line_cap_type(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (u32, Va
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_custom_line_cap_base_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (u32, Va)) -> Result<Reply, End> {
-    objects::tell(ctx, "GdipGetCustomLineCapBaseCap", cap, out, |cap: &Cap| Ok(cap.base.number()))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
+fn get_custom_line_cap_base_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetCustomLineCapBaseCap", cap.0, out, |cap: &Cap| Ok(cap.base.number()))
 }
 
 /// `GdipGetCustomLineCapBaseInset(端, 出力先)`。
@@ -222,9 +223,9 @@ fn get_custom_line_cap_base_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_custom_line_cap_base_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (u32, Va)) -> Result<Reply, End> {
-    objects::tell(ctx, "GdipGetCustomLineCapBaseInset", cap, out, |cap: &Cap| Ok(cap.inset.bits()))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
+fn get_custom_line_cap_base_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetCustomLineCapBaseInset", cap.0, out, |cap: &Cap| Ok(cap.inset.bits()))
 }
 
 /// `GdipGetCustomLineCapWidthScale(端, 出力先)`。
@@ -236,9 +237,9 @@ fn get_custom_line_cap_base_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_custom_line_cap_width_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (u32, Va)) -> Result<Reply, End> {
-    objects::tell(ctx, "GdipGetCustomLineCapWidthScale", cap, out, |cap: &Cap| Ok(cap.scale.bits()))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
+fn get_custom_line_cap_width_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetCustomLineCapWidthScale", cap.0, out, |cap: &Cap| Ok(cap.scale.bits()))
 }
 
 /// `GdipGetCustomLineCapStrokeJoin(端, 出力先)`。
@@ -250,9 +251,9 @@ fn get_custom_line_cap_width_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_custom_line_cap_stroke_join(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (u32, Va)) -> Result<Reply, End> {
-    objects::tell(ctx, "GdipGetCustomLineCapStrokeJoin", cap, out, |cap: &Cap| Ok(cap.join))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
+fn get_custom_line_cap_stroke_join(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetCustomLineCapStrokeJoin", cap.0, out, |cap: &Cap| Ok(cap.join))
 }
 
 /// `GdipGetCustomLineCapStrokeCaps(端, 始まりの出力先, 終わりの出力先)`。
@@ -264,13 +265,13 @@ fn get_custom_line_cap_stroke_join(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn get_custom_line_cap_stroke_caps(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, start, end): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va, Va)) -> Result<Reply, End>)]
+fn get_custom_line_cap_stroke_caps(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, start, end): (GpCap, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetCustomLineCapStrokeCaps";
     if start.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let cap = match objects::held_for_output::<Cap>(ctx, API, cap, end)? {
+    let cap = match objects::held_for_output::<Cap>(ctx, API, cap.0, end)? {
         Ok(cap) => cap,
         Err(status) => return Ok(status.reply()),
     };
@@ -291,12 +292,12 @@ fn get_custom_line_cap_stroke_caps(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, start, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_custom_line_cap_base_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, base): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, EnumNumber)) -> Result<Reply, End>)]
+fn set_custom_line_cap_base_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, base): (GpCap, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "GdipSetCustomLineCapBaseCap";
-    match objects::held_mut::<Cap>(ctx, API, cap)? {
+    match objects::held_mut::<Cap>(ctx, API, cap.0)? {
         Ok(cap) => {
-            let Some(base) = LineCap::of(base) else { return Ok(Status::InvalidParameter.reply()) };
+            let Some(base) = LineCap::of(base.0) else { return Ok(Status::InvalidParameter.reply()) };
             cap.base = base;
             Ok(Status::Ok.reply())
         }
@@ -313,12 +314,12 @@ fn set_custom_line_cap_base_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, base): (u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn set_custom_line_cap_stroke_caps(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, start, end): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, EnumNumber, EnumNumber)) -> Result<Reply, End>)]
+fn set_custom_line_cap_stroke_caps(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, start, end): (GpCap, EnumNumber, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "GdipSetCustomLineCapStrokeCaps";
-    match objects::held_mut::<Cap>(ctx, API, cap)? {
+    match objects::held_mut::<Cap>(ctx, API, cap.0)? {
         Ok(cap) => {
-            let (Some(start), Some(end)) = (LineCap::of(start), LineCap::of(end)) else { return Ok(Status::InvalidParameter.reply()) };
+            let (Some(start), Some(end)) = (LineCap::of(start.0), LineCap::of(end.0)) else { return Ok(Status::InvalidParameter.reply()) };
             cap.start = start;
             cap.end = end;
             Ok(Status::Ok.reply())
@@ -336,9 +337,9 @@ fn set_custom_line_cap_stroke_caps(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, start, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real)) -> Result<Reply, End>)]
-fn set_custom_line_cap_base_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, inset): (u32, Real)) -> Result<Reply, End> {
-    store(ctx, "GdipSetCustomLineCapBaseInset", cap, inset, |cap| &mut cap.inset)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Real)) -> Result<Reply, End>)]
+fn set_custom_line_cap_base_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, inset): (GpCap, Real)) -> Result<Reply, End> {
+    store(ctx, "GdipSetCustomLineCapBaseInset", cap.0, inset, |cap| &mut cap.inset)
 }
 
 /// `GdipSetCustomLineCapWidthScale(端, 幅の倍率)`。
@@ -350,9 +351,9 @@ fn set_custom_line_cap_base_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, inset): 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real)) -> Result<Reply, End>)]
-fn set_custom_line_cap_width_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, scale): (u32, Real)) -> Result<Reply, End> {
-    store(ctx, "GdipSetCustomLineCapWidthScale", cap, scale, |cap| &mut cap.scale)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Real)) -> Result<Reply, End>)]
+fn set_custom_line_cap_width_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, scale): (GpCap, Real)) -> Result<Reply, End> {
+    store(ctx, "GdipSetCustomLineCapWidthScale", cap.0, scale, |cap| &mut cap.scale)
 }
 
 /// `GdipSetCustomLineCapStrokeJoin(端, 線のつなぎ)`。
@@ -364,9 +365,9 @@ fn set_custom_line_cap_width_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, scale):
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_custom_line_cap_stroke_join(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, join): (u32, u32)) -> Result<Reply, End> {
-    store(ctx, "GdipSetCustomLineCapStrokeJoin", cap, join, |cap| &mut cap.join)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, EnumNumber)) -> Result<Reply, End>)]
+fn set_custom_line_cap_stroke_join(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, join): (GpCap, EnumNumber)) -> Result<Reply, End> {
+    store(ctx, "GdipSetCustomLineCapStrokeJoin", cap.0, join.0, |cap| &mut cap.join)
 }
 
 /// `GdipGetAdjustableArrowCapHeight(端, 出力先)`。
@@ -378,10 +379,10 @@ fn set_custom_line_cap_stroke_join(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, join): 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_adjustable_arrow_cap_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
+fn get_adjustable_arrow_cap_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetAdjustableArrowCapHeight";
-    objects::tell(ctx, API, cap, out, |cap: &Cap| cap.shape.arrow().map(|arrow| arrow.height.bits()).ok_or_else(|| unsupported(API, GdiplusCase::NotAnArrow)))
+    objects::tell(ctx, API, cap.0, out, |cap: &Cap| cap.shape.arrow().map(|arrow| arrow.height.bits()).ok_or_else(|| unsupported(API, GdiplusCase::NotAnArrow)))
 }
 
 /// `GdipSetAdjustableArrowCapHeight(端, 高さ)`。
@@ -393,9 +394,9 @@ fn get_adjustable_arrow_cap_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real)) -> Result<Reply, End>)]
-fn set_adjustable_arrow_cap_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, height): (u32, Real)) -> Result<Reply, End> {
-    reshape(ctx, "GdipSetAdjustableArrowCapHeight", cap, Part::Height(height))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Real)) -> Result<Reply, End>)]
+fn set_adjustable_arrow_cap_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, height): (GpCap, Real)) -> Result<Reply, End> {
+    reshape(ctx, "GdipSetAdjustableArrowCapHeight", cap.0, Part::Height(height))
 }
 
 /// `GdipGetAdjustableArrowCapWidth(端, 出力先)`。
@@ -407,10 +408,10 @@ fn set_adjustable_arrow_cap_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, height)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_adjustable_arrow_cap_width(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
+fn get_adjustable_arrow_cap_width(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetAdjustableArrowCapWidth";
-    objects::tell(ctx, API, cap, out, |cap: &Cap| cap.shape.arrow().map(|arrow| arrow.width.bits()).ok_or_else(|| unsupported(API, GdiplusCase::NotAnArrow)))
+    objects::tell(ctx, API, cap.0, out, |cap: &Cap| cap.shape.arrow().map(|arrow| arrow.width.bits()).ok_or_else(|| unsupported(API, GdiplusCase::NotAnArrow)))
 }
 
 /// `GdipSetAdjustableArrowCapWidth(端, 幅)`。
@@ -422,9 +423,9 @@ fn get_adjustable_arrow_cap_width(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real)) -> Result<Reply, End>)]
-fn set_adjustable_arrow_cap_width(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, width): (u32, Real)) -> Result<Reply, End> {
-    reshape(ctx, "GdipSetAdjustableArrowCapWidth", cap, Part::Width(width))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Real)) -> Result<Reply, End>)]
+fn set_adjustable_arrow_cap_width(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, width): (GpCap, Real)) -> Result<Reply, End> {
+    reshape(ctx, "GdipSetAdjustableArrowCapWidth", cap.0, Part::Width(width))
 }
 
 /// `GdipGetAdjustableArrowCapMiddleInset(端, 出力先)`。
@@ -436,10 +437,10 @@ fn set_adjustable_arrow_cap_width(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, width): 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_adjustable_arrow_cap_middle_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
+fn get_adjustable_arrow_cap_middle_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetAdjustableArrowCapMiddleInset";
-    objects::tell(ctx, API, cap, out, |cap: &Cap| cap.shape.arrow().map(|arrow| arrow.middle.bits()).ok_or_else(|| unsupported(API, GdiplusCase::NotAnArrow)))
+    objects::tell(ctx, API, cap.0, out, |cap: &Cap| cap.shape.arrow().map(|arrow| arrow.middle.bits()).ok_or_else(|| unsupported(API, GdiplusCase::NotAnArrow)))
 }
 
 /// `GdipSetAdjustableArrowCapMiddleInset(端, 中の切れ込み)`。
@@ -451,9 +452,9 @@ fn get_adjustable_arrow_cap_middle_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, o
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real)) -> Result<Reply, End>)]
-fn set_adjustable_arrow_cap_middle_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, middle): (u32, Real)) -> Result<Reply, End> {
-    reshape(ctx, "GdipSetAdjustableArrowCapMiddleInset", cap, Part::Middle(middle))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Real)) -> Result<Reply, End>)]
+fn set_adjustable_arrow_cap_middle_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, middle): (GpCap, Real)) -> Result<Reply, End> {
+    reshape(ctx, "GdipSetAdjustableArrowCapMiddleInset", cap.0, Part::Middle(middle))
 }
 
 /// `GdipGetAdjustableArrowCapFillState(端, 出力先)`。
@@ -465,10 +466,10 @@ fn set_adjustable_arrow_cap_middle_inset(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, m
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_adjustable_arrow_cap_fill_state(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Va)) -> Result<Reply, End>)]
+fn get_adjustable_arrow_cap_fill_state(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out): (GpCap, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetAdjustableArrowCapFillState";
-    objects::tell(ctx, API, cap, out, |cap: &Cap| cap.shape.arrow().map(|arrow| arrow.filled).ok_or_else(|| unsupported(API, GdiplusCase::NotAnArrow)))
+    objects::tell(ctx, API, cap.0, out, |cap: &Cap| cap.shape.arrow().map(|arrow| arrow.filled).ok_or_else(|| unsupported(API, GdiplusCase::NotAnArrow)))
 }
 
 /// `GdipSetAdjustableArrowCapFillState(端, 塗るか)`。
@@ -480,7 +481,7 @@ fn get_adjustable_arrow_cap_fill_state(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, out
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_adjustable_arrow_cap_fill_state(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, filled): (u32, u32)) -> Result<Reply, End> {
-    reshape(ctx, "GdipSetAdjustableArrowCapFillState", cap, Part::Filled(filled))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCap, Bool32)) -> Result<Reply, End>)]
+fn set_adjustable_arrow_cap_fill_state(ctx: &mut Ctx<'_, '_, Gdiplus>, (cap, filled): (GpCap, Bool32)) -> Result<Reply, End> {
+    reshape(ctx, "GdipSetAdjustableArrowCapFillState", cap.0, Part::Filled(filled.0))
 }

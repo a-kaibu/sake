@@ -17,6 +17,7 @@ use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{DataLength, GpFont, GpFormat, GpGraphics};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::env::abi::{self, Guest};
@@ -36,7 +37,7 @@ use self::layout::{Asked, Dots, Letter, Role, Shown, Tabs, Trimming, Untold};
 use self::measure::{Advance, Place, Room, Rows, Ruler, Size};
 
 /// 文章の関数。
-pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipMeasureString", measure_string)];
+pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipMeasureString", typed measure_string)];
 
 /// 右から左 (DirectionRightToLeft) と縦 (DirectionVertical) の旗。
 const TURNED: u32 = 3;
@@ -512,13 +513,13 @@ fn order_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, text, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, i32, u32, Va, u32, Va, Va, Va)) -> Result<Reply, End>)]
-fn measure_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, rect, format, out, fitted, lines): (u32, Va, i32, u32, Va, u32, Va, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va, DataLength, GpFont, Va, GpFormat, Va, Va, Va)) -> Result<Reply, End>)]
+fn measure_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, rect, format, out, fitted, lines): (GpGraphics, Va, DataLength, GpFont, Va, GpFormat, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GdipMeasureString";
     if let Some(status) = objects::refused_pointers(ctx, &[out, text, rect]) {
         return Ok(status.reply());
     }
-    let (_, order) = match order_of(ctx, API, (graphics, text, length, font, rect, format))? {
+    let (_, order) = match order_of(ctx, API, (graphics.0, text, length.0.cast_signed(), font.0, rect, format.0))? {
         Ok(read) => read,
         Err(reply) => return Ok(reply),
     };

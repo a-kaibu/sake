@@ -17,6 +17,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, Dll, api, unsupported};
+use crate::win::args::{ComObject, DataLength, Number};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::{Interface, S_FALSE, Slot, guid};
 
@@ -28,13 +29,13 @@ pub static IENUMSTRING: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IEnumString",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IEnumString::Next", next)),
-        Slot::Api(api!(Windowscodecs, "IEnumString::Skip", skip_names)),
-        Slot::Api(api!(Windowscodecs, "IEnumString::Reset", reset)),
-        Slot::Api(api!(Windowscodecs, "IEnumString::Clone", clone_names)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
+        Slot::Api(api!(Windowscodecs, "IEnumString::Next", typed next)),
+        Slot::Api(api!(Windowscodecs, "IEnumString::Skip", typed skip_names)),
+        Slot::Api(api!(Windowscodecs, "IEnumString::Reset", typed reset)),
+        Slot::Api(api!(Windowscodecs, "IEnumString::Clone", typed clone_names)),
     ],
 };
 
@@ -129,10 +130,10 @@ fn moved(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, at:
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, wanted, out, count): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    match listed(ctx, this, wanted, out, count) {
-        Ok(0) if wanted != 0 => Ok(Reply::Return(S_FALSE)),
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Number, Va, Va)) -> Result<Reply, End>)]
+fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, wanted, out, count): (ComObject, Number, Va, Va)) -> Result<Reply, End> {
+    match listed(ctx, this.0, wanted.0, out, count) {
+        Ok(0) if wanted.0 != 0 => Ok(Reply::Return(S_FALSE)),
         listed => settled(listed.map(|_| ())),
     }
 }
@@ -216,12 +217,12 @@ fn cut(done: u32, refusal: Refusal) -> Result<u32, Halt> {
 /// - 失敗: 変えうる ctx — 番目を変えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32)) -> Result<Reply, End>)]
-fn skip_names(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, count): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength)) -> Result<Reply, End>)]
+fn skip_names(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, count): (ComObject, DataLength)) -> Result<Reply, End> {
     const API: &str = "IEnumString::Skip";
-    let listing = listing_at(ctx, API, this)?;
+    let listing = listing_at(ctx, API, this.0)?;
     let source = &listing.source;
-    let to = usize::try_from(count).ok().and_then(|count| listing.at.checked_add(count)).ok_or(unsupported(API, WindowscodecsCase::SkippedPast))?;
+    let to = usize::try_from(count.0).ok().and_then(|count| listing.at.checked_add(count)).ok_or(unsupported(API, WindowscodecsCase::SkippedPast))?;
     let len = match source.meta.block(source.place) {
         Some(block) => block.items.len(),
         None => source.meta.entries.len(),
@@ -231,10 +232,10 @@ fn skip_names(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, count): (u32, u32)) -
     }
     let asked = asked(ctx, API, source)?;
     let read = if source.place == Place::Whole { asked.reached >= to } else { asked.opened.contains(&source.place) };
-    if count != 0 && !read {
+    if count.0 != 0 && !read {
         return Err(unsupported(API, WindowscodecsCase::Metadata));
     }
-    moved(ctx, API, this, to)?;
+    moved(ctx, API, this.0, to)?;
     settled(Ok(()))
 }
 
@@ -247,9 +248,9 @@ fn skip_names(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, count): (u32, u32)) -
 /// - 失敗: 変えうる ctx — 番目を変えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32,)) -> Result<Reply, End>)]
-fn reset(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (u32,)) -> Result<Reply, End> {
-    moved(ctx, "IEnumString::Reset", this, 0)?;
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
+fn reset(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
+    moved(ctx, "IEnumString::Reset", this.0, 0)?;
     settled(Ok(()))
 }
 
@@ -262,10 +263,10 @@ fn reset(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (u32,)) -> Result<Reply,
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn clone_names(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn clone_names(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IEnumString::Clone";
-    let listing = listing_at(ctx, API, this)?;
+    let listing = listing_at(ctx, API, this.0)?;
     settled(given(out).and_then(|()| {
         retain(ctx, API, listing.source.owner)?;
         hand_out(ctx, Object::Names(Listing { copied: true, ..listing }), out)

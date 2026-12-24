@@ -17,6 +17,7 @@ use crate::end::End;
 use crate::guest::host_len;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{Coord, Extent, GpBrush, GpGraphics, GpPen};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::env::abi::{self, Batch};
@@ -39,9 +40,9 @@ use crate::win::gdiplus::status::Status;
 
 /// 塗りと線の関数。
 pub static APIS: [Api; 3] = [
-    api!(Gdiplus, "GdipDrawLineI", draw_line_i),
-    api!(Gdiplus, "GdipFillRectangle", fill_rectangle),
-    api!(Gdiplus, "GdipFillRectangleI", fill_rectangle_i),
+    api!(Gdiplus, "GdipDrawLineI", typed draw_line_i),
+    api!(Gdiplus, "GdipFillRectangle", typed fill_rectangle),
+    api!(Gdiplus, "GdipFillRectangleI", typed fill_rectangle_i),
 ];
 
 /// 絵への一つの塗り。
@@ -222,14 +223,14 @@ fn fill(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, brush): (u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, i32, i32, i32, i32)) -> Result<Reply, End>)]
-fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): (u32, u32, i32, i32, i32, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpPen, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
+fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): (GpGraphics, GpPen, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "GdipDrawLineI";
-    let held = match objects::held_object::<Graphics>(ctx, API, graphics)? {
+    let held = match objects::held_object::<Graphics>(ctx, API, graphics.0)? {
         Ok(held) => held,
         Err(status) => return Ok(status.reply()),
     };
-    let pen = match objects::held_object::<Pen>(ctx, API, pen)? {
+    let pen = match objects::held_object::<Pen>(ctx, API, pen.0)? {
         Ok(pen) => pen,
         Err(status) => return Ok(status.reply()),
     };
@@ -237,7 +238,7 @@ fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): 
         Ok(canvas) => canvas,
         Err(status) => return Ok(status.reply()),
     };
-    let ends = [(x1, y1), (x2, y2)].map(|(x, y)| Point { x: Real::from_int(x), y: Real::from_int(y) });
+    let ends = [(x1, y1), (x2, y2)].map(|(x, y)| Point { x: Real::from_int(x.0.cast_signed()), y: Real::from_int(y.0.cast_signed()) });
     let place = stroke(ends, &pen, (held.page.dots(), held.smoothing), canvas.size);
     paint(ctx, API, &canvas, &Brush::Solid { color: pen.color() }, place)
 }
@@ -251,9 +252,9 @@ fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Real, Real, Real, Real)) -> Result<Reply, End>)]
-fn fill_rectangle(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, brush, x, y, width, height): (u32, u32, Real, Real, Real, Real)) -> Result<Reply, End> {
-    fill(ctx, "GdipFillRectangle", (graphics, brush), [x, y, width, height])
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpBrush, Real, Real, Real, Real)) -> Result<Reply, End>)]
+fn fill_rectangle(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, brush, x, y, width, height): (GpGraphics, GpBrush, Real, Real, Real, Real)) -> Result<Reply, End> {
+    fill(ctx, "GdipFillRectangle", (graphics.0, brush.0), [x, y, width, height])
 }
 
 /// `GdipFillRectangleI(描く先, 筆, 左, 上, 幅, 高さ)`。
@@ -265,7 +266,7 @@ fn fill_rectangle(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, brush, x, y, width,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, i32, i32, i32, i32)) -> Result<Reply, End>)]
-fn fill_rectangle_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, brush, x, y, width, height): (u32, u32, i32, i32, i32, i32)) -> Result<Reply, End> {
-    fill(ctx, "GdipFillRectangleI", (graphics, brush), [x, y, width, height].map(Real::from_int))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpBrush, Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
+fn fill_rectangle_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, brush, x, y, width, height): (GpGraphics, GpBrush, Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
+    fill(ctx, "GdipFillRectangleI", (graphics.0, brush.0), [x.0, y.0, width.0, height.0].map(|side| Real::from_int(side.cast_signed())))
 }

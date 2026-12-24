@@ -7,6 +7,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::{Color, EnumNumber, GpPen};
 use crate::win::ctx::Ctx;
 use crate::win::gdiplus::Gdiplus;
 use crate::win::gdiplus::graphics::page::{Page, Unit};
@@ -16,8 +17,8 @@ use crate::win::gdiplus::status::Status;
 
 /// ペンの関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdiplus, "GdipCreatePen1", create_pen),
-    api!(Gdiplus, "GdipDeletePen", delete_pen),
+    api!(Gdiplus, "GdipCreatePen1", typed create_pen),
+    api!(Gdiplus, "GdipDeletePen", typed delete_pen),
 ];
 
 /// 線を引くペン。
@@ -101,13 +102,13 @@ impl Pen {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, u32, Va)) -> Result<Reply, End>)]
-fn create_pen(ctx: &mut Ctx<'_, '_, Gdiplus>, (color, width, unit, out): (u32, Real, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Color, Real, EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_pen(ctx: &mut Ctx<'_, '_, Gdiplus>, (color, width, unit, out): (Color, Real, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreatePen1";
     if let Some(status) = objects::refused_output(ctx, out) {
         return Ok(status.reply());
     }
-    match Pen::of(color, width, unit) {
+    match Pen::of(color.0, width, unit.0) {
         Some(pen) => objects::give_object(ctx, API, pen, out),
         None => Ok(Status::InvalidParameter.reply()),
     }
@@ -122,7 +123,7 @@ fn create_pen(ctx: &mut Ctx<'_, '_, Gdiplus>, (color, width, unit, out): (u32, R
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn delete_pen(ctx: &mut Ctx<'_, '_, Gdiplus>, (pen,): (u32,)) -> Result<Reply, End> {
-    objects::discard_object::<Pen>(ctx, "GdipDeletePen", pen)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPen,)) -> Result<Reply, End>)]
+fn delete_pen(ctx: &mut Ctx<'_, '_, Gdiplus>, (pen,): (GpPen,)) -> Result<Reply, End> {
+    objects::discard_object::<Pen>(ctx, "GdipDeletePen", pen.0)
 }

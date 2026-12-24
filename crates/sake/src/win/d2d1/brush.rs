@@ -10,6 +10,7 @@ use super::target::{keep, target};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
+use crate::win::args::{ComObject, DataLength, EnumNumber};
 use crate::win::ctx::Ctx;
 use crate::win::real::Real;
 pub(super) use sake_vector::brush::Look;
@@ -145,17 +146,17 @@ pub(super) fn stops<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_solid_color_brush(ctx: &mut Ctx<'_, '_, D2d1>, (this, color, properties, out): (u32, Va, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_solid_color_brush(ctx: &mut Ctx<'_, '_, D2d1>, (this, color, properties, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::CreateSolidColorBrush";
-    target(ctx.dll(), API, this)?;
+    target(ctx.dll(), API, this.0)?;
     given(API, &[color, out])?;
     let color = match ctx.read_or_raise::<[u32; 4]>(color)? {
         Ok(color) => reals(color),
         Err(raised) => return Ok(raised),
     };
     match look(ctx, properties)? {
-        Ok(look) => keep(ctx, API, this, Thing::Solid(Solid { look, color }), out),
+        Ok(look) => keep(ctx, API, this.0, Thing::Solid(Solid { look, color }), out),
         Err(raised) => Ok(raised),
     }
 }
@@ -169,24 +170,24 @@ pub(super) fn create_solid_color_brush(ctx: &mut Ctx<'_, '_, D2d1>, (this, color
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32, u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn create_gradient_stop_collection(ctx: &mut Ctx<'_, '_, D2d1>, (this, from, count, gamma, extend, out): (u32, Va, u32, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, DataLength, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
+pub(super) fn create_gradient_stop_collection(ctx: &mut Ctx<'_, '_, D2d1>, (this, from, count, gamma, extend, out): (ComObject, Va, DataLength, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::CreateGradientStopCollection";
-    target(ctx.dll(), API, this)?;
+    target(ctx.dll(), API, this.0)?;
     given(API, &[from, out])?;
-    if !Stops::acceptable(count, gamma, extend) {
+    if !Stops::acceptable(count.0, gamma.0, extend.0) {
         return refuse(ctx, API, out, E_INVALIDARG);
     }
     let mut stops = Vec::new();
     let mut at = from;
-    for _ in 0..count {
+    for _ in 0..count.0 {
         match ctx.read_or_raise::<[u32; STOP_WORDS]>(at)? {
             Ok(stop) => stops.push(stop),
             Err(raised) => return Ok(raised),
         }
         at = Va::new(at.get().wrapping_add(STOP_BYTES));
     }
-    keep(ctx, API, this, Thing::Stops(Stops { stops, gamma, extend }), out)
+    keep(ctx, API, this.0, Thing::Stops(Stops { stops, gamma: gamma.0, extend: extend.0 }), out)
 }
 
 /// ID2D1RenderTarget::CreateLinearGradientBrush。
@@ -198,18 +199,18 @@ pub(super) fn create_gradient_stop_collection(ctx: &mut Ctx<'_, '_, D2d1>, (this
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn create_linear_gradient_brush(ctx: &mut Ctx<'_, '_, D2d1>, (this, line, properties, stops, out): (u32, Va, Va, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn create_linear_gradient_brush(ctx: &mut Ctx<'_, '_, D2d1>, (this, line, properties, stops, out): (ComObject, Va, Va, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::CreateLinearGradientBrush";
-    target(ctx.dll(), API, this)?;
+    target(ctx.dll(), API, this.0)?;
     given(API, &[line, out])?;
-    self::stops(ctx.dll(), API, stops)?;
+    self::stops(ctx.dll(), API, stops.0)?;
     let [x, y, right, bottom] = match ctx.read_or_raise::<[u32; 4]>(line)? {
         Ok(line) => reals(line),
         Err(raised) => return Ok(raised),
     };
     match look(ctx, properties)? {
-        Ok(look) => keep(ctx, API, this, Thing::Linear(Linear { look, start: [x, y], end: [right, bottom], stops }), out),
+        Ok(look) => keep(ctx, API, this.0, Thing::Linear(Linear { look, start: [x, y], end: [right, bottom], stops: stops.0 }), out),
         Err(raised) => Ok(raised),
     }
 }
@@ -223,10 +224,10 @@ pub(super) fn create_linear_gradient_brush(ctx: &mut Ctx<'_, '_, D2d1>, (this, l
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Real)) -> Result<Reply, End>)]
-pub(super) fn set_opacity(ctx: &mut Ctx<'_, '_, D2d1>, (this, opacity): (u32, Real)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real)) -> Result<Reply, End>)]
+pub(super) fn set_opacity(ctx: &mut Ctx<'_, '_, D2d1>, (this, opacity): (ComObject, Real)) -> Result<Reply, End> {
     const API: &str = "ID2D1Brush::SetOpacity";
-    set_look(ctx, API, this, |look| look.opacity = opacity)
+    set_look(ctx, API, this.0, |look| look.opacity = opacity)
 }
 
 /// ID2D1Brush::SetTransform。
@@ -238,12 +239,12 @@ pub(super) fn set_opacity(ctx: &mut Ctx<'_, '_, D2d1>, (this, opacity): (u32, Re
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, matrix): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, matrix): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Brush::SetTransform";
     given(API, &[matrix])?;
     match ctx.read_or_raise::<[u32; 6]>(matrix)? {
-        Ok(matrix) => set_look(ctx, API, this, |look| look.matrix = reals(matrix)),
+        Ok(matrix) => set_look(ctx, API, this.0, |look| look.matrix = reals(matrix)),
         Err(raised) => Ok(raised),
     }
 }
@@ -257,10 +258,10 @@ pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, matrix): (u32, V
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_opacity(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_opacity(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1Brush::GetOpacity";
-    Ok(Reply::ReturnSingle(look_of(ctx.dll(), API, this)?.opacity.bits()))
+    Ok(Reply::ReturnSingle(look_of(ctx.dll(), API, this.0)?.opacity.bits()))
 }
 
 /// ID2D1Brush::GetTransform。
@@ -272,10 +273,10 @@ pub(super) fn get_opacity(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Resul
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Brush::GetTransform";
-    let matrix = raw(look_of(ctx.dll(), API, this)?.matrix);
+    let matrix = raw(look_of(ctx.dll(), API, this.0)?.matrix);
     answer(ctx, API, out, &matrix)
 }
 
@@ -288,13 +289,13 @@ pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va))
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn set_color(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn set_color(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1SolidColorBrush::SetColor";
     given(API, &[color])?;
     match ctx.read_or_raise::<[u32; 4]>(color)? {
         Ok(color) => {
-            solid(ctx, API, this)?.color = reals(color);
+            solid(ctx, API, this.0)?.color = reals(color);
             Ok(Reply::Return(0))
         }
         Err(raised) => Ok(raised),
@@ -310,10 +311,10 @@ pub(super) fn set_color(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (u32, Va)) -
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_color(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_color(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1SolidColorBrush::GetColor";
-    let color = raw(solid(ctx, API, this)?.color);
+    let color = raw(solid(ctx, API, this.0)?.color);
     structure(ctx, API, out, &color)
 }
 
@@ -326,10 +327,10 @@ pub(super) fn get_color(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Real, Real)) -> Result<Reply, End>)]
-pub(super) fn set_start_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y): (u32, Real, Real)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real, Real)) -> Result<Reply, End>)]
+pub(super) fn set_start_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y): (ComObject, Real, Real)) -> Result<Reply, End> {
     const API: &str = "ID2D1LinearGradientBrush::SetStartPoint";
-    linear(ctx, API, this)?.start = [x, y];
+    linear(ctx, API, this.0)?.start = [x, y];
     Ok(Reply::Return(0))
 }
 
@@ -342,10 +343,10 @@ pub(super) fn set_start_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y): (u32, R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_start_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_start_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1LinearGradientBrush::GetStartPoint";
-    let point = raw(linear(ctx, API, this)?.start);
+    let point = raw(linear(ctx, API, this.0)?.start);
     structure(ctx, API, out, &point)
 }
 
@@ -358,10 +359,10 @@ pub(super) fn get_start_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Real, Real)) -> Result<Reply, End>)]
-pub(super) fn set_end_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y): (u32, Real, Real)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real, Real)) -> Result<Reply, End>)]
+pub(super) fn set_end_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y): (ComObject, Real, Real)) -> Result<Reply, End> {
     const API: &str = "ID2D1LinearGradientBrush::SetEndPoint";
-    linear(ctx, API, this)?.end = [x, y];
+    linear(ctx, API, this.0)?.end = [x, y];
     Ok(Reply::Return(0))
 }
 
@@ -374,10 +375,10 @@ pub(super) fn set_end_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y): (u32, Rea
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_end_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_end_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1LinearGradientBrush::GetEndPoint";
-    let point = raw(linear(ctx, API, this)?.end);
+    let point = raw(linear(ctx, API, this.0)?.end);
     structure(ctx, API, out, &point)
 }
 
@@ -390,11 +391,11 @@ pub(super) fn get_end_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va))
 /// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_gradient_stop_collection(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_gradient_stop_collection(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1LinearGradientBrush::GetGradientStopCollection";
     given(API, &[out])?;
-    let stops = linear(ctx, API, this)?.stops;
+    let stops = linear(ctx, API, this.0)?.stops;
     hand_over(ctx, API, stops, out, Reply::Return(0))
 }
 
@@ -407,10 +408,10 @@ pub(super) fn get_gradient_stop_collection(ctx: &mut Ctx<'_, '_, D2d1>, (this, o
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_gradient_stop_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_gradient_stop_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1GradientStopCollection::GetGradientStopCount";
-    Ok(Reply::Return(length(stops(ctx.dll(), API, this)?.stops.len())?))
+    Ok(Reply::Return(length(stops(ctx.dll(), API, this.0)?.stops.len())?))
 }
 
 /// ID2D1GradientStopCollection::GetGradientStops。
@@ -422,11 +423,11 @@ pub(super) fn get_gradient_stop_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn get_gradient_stops(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_gradient_stops(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (ComObject, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "ID2D1GradientStopCollection::GetGradientStops";
-    let held = &stops(ctx.dll(), API, this)?.stops;
-    let words = held.get(..crate::guest::host_len(count).min(held.len())).unwrap_or(held).concat();
+    let held = &stops(ctx.dll(), API, this.0)?.stops;
+    let words = held.get(..crate::guest::host_len(count.0).min(held.len())).unwrap_or(held).concat();
     answer(ctx, API, out, &words)
 }
 
@@ -439,10 +440,10 @@ pub(super) fn get_gradient_stops(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_color_interpolation_gamma(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_color_interpolation_gamma(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1GradientStopCollection::GetColorInterpolationGamma";
-    Ok(Reply::Return(stops(ctx.dll(), API, this)?.gamma))
+    Ok(Reply::Return(stops(ctx.dll(), API, this.0)?.gamma))
 }
 
 /// ID2D1GradientStopCollection::GetExtendMode。
@@ -454,8 +455,8 @@ pub(super) fn get_color_interpolation_gamma(ctx: &mut Ctx<'_, '_, D2d1>, (this,)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_extend_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_extend_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1GradientStopCollection::GetExtendMode";
-    Ok(Reply::Return(stops(ctx.dll(), API, this)?.extend))
+    Ok(Reply::Return(stops(ctx.dll(), API, this.0)?.extend))
 }

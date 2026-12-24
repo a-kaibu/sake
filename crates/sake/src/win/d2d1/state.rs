@@ -12,6 +12,7 @@ use crate::end::End;
 use crate::guest::{Va, le_bytes};
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, EnumNumber, Offset};
 use crate::win::cases::D2d1Case;
 use crate::win::ctx::Ctx;
 use crate::win::real::Real;
@@ -135,10 +136,10 @@ where
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, matrix): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, matrix): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SetTransform";
-    set_words(ctx, API, (this, matrix), |target, matrix| target.state.matrix = matrix)
+    set_words(ctx, API, (this.0, matrix), |target, matrix| target.state.matrix = matrix)
 }
 
 /// ID2D1RenderTarget::GetTransform。
@@ -150,10 +151,10 @@ pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, matrix): (u32, V
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetTransform";
-    let matrix = target(ctx.dll(), API, this)?.state.matrix;
+    let matrix = target(ctx.dll(), API, this.0)?.state.matrix;
     answer(ctx, API, out, &matrix)
 }
 
@@ -166,12 +167,12 @@ pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va))
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
+pub(super) fn set_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode): (ComObject, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SetAntialiasMode";
-    let target = change(ctx, API, this)?;
-    if mode <= LAST_SMOOTHING {
-        target.state.smoothing = mode;
+    let target = change(ctx, API, this.0)?;
+    if mode.0 <= LAST_SMOOTHING {
+        target.state.smoothing = mode.0;
     }
     Ok(Reply::Return(0))
 }
@@ -185,10 +186,10 @@ pub(super) fn set_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode): (u32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetAntialiasMode";
-    Ok(Reply::Return(target(ctx.dll(), API, this)?.state.smoothing))
+    Ok(Reply::Return(target(ctx.dll(), API, this.0)?.state.smoothing))
 }
 
 /// ID2D1RenderTarget::SetTextAntialiasMode。
@@ -200,12 +201,12 @@ pub(super) fn get_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_text_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
+pub(super) fn set_text_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode): (ComObject, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SetTextAntialiasMode";
-    let target = change(ctx, API, this)?;
-    if mode <= LAST_TEXT {
-        target.state.text = mode;
+    let target = change(ctx, API, this.0)?;
+    if mode.0 <= LAST_TEXT {
+        target.state.text = mode.0;
     }
     Ok(Reply::Return(0))
 }
@@ -219,10 +220,10 @@ pub(super) fn set_text_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode):
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_text_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_text_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetTextAntialiasMode";
-    Ok(Reply::Return(target(ctx.dll(), API, this)?.state.text))
+    Ok(Reply::Return(target(ctx.dll(), API, this.0)?.state.text))
 }
 
 /// ID2D1RenderTarget::GetTextRenderingParams。
@@ -234,10 +235,10 @@ pub(super) fn get_text_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_text_rendering_params(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_text_rendering_params(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetTextRenderingParams";
-    target(ctx.dll(), API, this)?;
+    target(ctx.dll(), API, this.0)?;
     answer(ctx, API, out, &[0])
 }
 
@@ -250,10 +251,10 @@ pub(super) fn get_text_rendering_params(ctx: &mut Ctx<'_, '_, D2d1>, (this, out)
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_tags(ctx: &mut Ctx<'_, '_, D2d1>, (this, a, b, c, d): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Offset, Offset, Offset, Offset)) -> Result<Reply, End>)]
+pub(super) fn set_tags(ctx: &mut Ctx<'_, '_, D2d1>, (this, a, b, c, d): (ComObject, Offset, Offset, Offset, Offset)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SetTags";
-    change(ctx, API, this)?.state.tags = [a, b, c, d];
+    change(ctx, API, this.0)?.state.tags = [a.0, b.0, c.0, d.0];
     Ok(Reply::Return(0))
 }
 
@@ -266,10 +267,10 @@ pub(super) fn set_tags(ctx: &mut Ctx<'_, '_, D2d1>, (this, a, b, c, d): (u32, u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_tags(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_tags(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetTags";
-    let tags = target(ctx.dll(), API, this)?.state.tags;
+    let tags = target(ctx.dll(), API, this.0)?.state.tags;
     Ok(write_tags(ctx, [first, second], tags)?.unwrap_or(Reply::Return(0)))
 }
 
@@ -282,11 +283,11 @@ pub(super) fn get_tags(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (u32,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn save_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject)) -> Result<Reply, End>)]
+pub(super) fn save_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SaveDrawingState";
-    let words = target(ctx.dll(), API, this)?.state.words();
-    super::style::hold_state(ctx, API, block, words)
+    let words = target(ctx.dll(), API, this.0)?.state.words();
+    super::style::hold_state(ctx, API, block.0, words)
 }
 
 /// ID2D1RenderTarget::RestoreDrawingState。
@@ -298,13 +299,13 @@ pub(super) fn save_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (u3
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn restore_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject)) -> Result<Reply, End>)]
+pub(super) fn restore_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::RestoreDrawingState";
-    target(ctx.dll(), API, this)?;
-    let (_, Body::Block(words)) = made(ctx.dll(), API, block)? else { return Err(stranger(API)) };
+    target(ctx.dll(), API, this.0)?;
+    let (_, Body::Block(words)) = made(ctx.dll(), API, block.0)? else { return Err(stranger(API)) };
     let state = State::new(*words);
-    let target = change(ctx, API, this)?;
+    let target = change(ctx, API, this.0)?;
     target.state = target.state.restored(state);
     Ok(Reply::Return(0))
 }
@@ -318,10 +319,10 @@ pub(super) fn restore_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetPixelFormat";
-    let format = target(ctx.dll(), API, this)?.format;
+    let format = target(ctx.dll(), API, this.0)?.format;
     structure(ctx, API, out, &[format.code, format.alpha])
 }
 
@@ -334,10 +335,10 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, V
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Real, Real)) -> Result<Reply, End>)]
-pub(super) fn set_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (u32, Real, Real)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real, Real)) -> Result<Reply, End>)]
+pub(super) fn set_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (ComObject, Real, Real)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SetDpi";
-    let target = change(ctx, API, this)?;
+    let target = change(ctx, API, this.0)?;
     target.dots = form::dots([across, down], [DPI; 2]).unwrap_or(target.dots);
     Ok(Reply::Return(0))
 }
@@ -351,10 +352,10 @@ pub(super) fn set_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (u32, R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetDpi";
-    let dots = target(ctx.dll(), API, this)?.dots;
+    let dots = target(ctx.dll(), API, this.0)?.dots;
     write_dots(ctx, API, [across, down], dots)
 }
 
@@ -387,10 +388,10 @@ pub(super) fn write_dots(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, outs: [
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetSize";
-    let held = target(ctx.dll(), API, this)?;
+    let held = target(ctx.dll(), API, this.0)?;
     let ([width, height], [across, down]) = (held.pixels, held.dots);
     let size = raw([form::dips(width, across), form::dips(height, down)]);
     structure(ctx, API, out, &size)
@@ -405,10 +406,10 @@ pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_pixel_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetPixelSize";
-    let pixels = target(ctx.dll(), API, this)?.pixels;
+    let pixels = target(ctx.dll(), API, this.0)?.pixels;
     structure(ctx, API, out, &pixels)
 }
 
@@ -421,10 +422,10 @@ pub(super) fn get_pixel_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_maximum_bitmap_size(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_maximum_bitmap_size(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetMaximumBitmapSize";
-    target(ctx.dll(), API, this)?;
+    target(ctx.dll(), API, this.0)?;
     Ok(Reply::Return(LARGEST))
 }
 
@@ -437,11 +438,11 @@ pub(super) fn get_maximum_bitmap_size(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn is_supported(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn is_supported(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::IsSupported";
     given(API, &[properties])?;
-    let held = target(ctx.dll(), API, this)?;
+    let held = target(ctx.dll(), API, this.0)?;
     let Place::Window { kind, .. } = held.place else { return Err(unsupported(API, D2d1Case::UnmeasuredSupport)) };
     let held = (kind, held.format);
     match ctx.read_or_raise::<[u32; 7]>(properties)? {

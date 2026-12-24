@@ -24,6 +24,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, Dll, api, unsupported};
+use crate::win::args::{ComObject, DataLength};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::companions::Deed;
@@ -38,13 +39,13 @@ pub static IWICMETADATAQUERYREADER: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICMetadataQueryReader",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetContainerFormat", get_metadata_format)),
-        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetLocation", get_location)),
-        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetMetadataByName", get_metadata_by_name)),
-        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetEnumerator", get_enumerator)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
+        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetContainerFormat", typed get_metadata_format)),
+        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetLocation", typed get_location)),
+        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetMetadataByName", typed get_metadata_by_name)),
+        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetEnumerator", typed get_enumerator)),
     ],
 };
 
@@ -213,9 +214,9 @@ fn reader_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_metadata_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    let source = reader_at(ctx, "IWICMetadataQueryReader::GetContainerFormat", this)?.source;
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_metadata_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    let source = reader_at(ctx, "IWICMetadataQueryReader::GetContainerFormat", this.0)?.source;
     let guid = source.meta.block(source.place).map_or_else(|| container_guid(source.meta.container), |block| block.kind.guid());
     settled(given(out).and_then(|()| write(ctx, out, &guid)))
 }
@@ -229,9 +230,9 @@ fn get_metadata_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn get_location(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, text, count): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    let mut path = reader_at(ctx, "IWICMetadataQueryReader::GetLocation", this)?.path;
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn get_location(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, text, count): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
+    let mut path = reader_at(ctx, "IWICMetadataQueryReader::GetLocation", this.0)?.path;
     if path.is_empty() {
         path.push(u16::from(b'/'));
     }
@@ -239,7 +240,7 @@ fn get_location(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, text, count):
     let len = u32::try_from(path.len()).map_err(|_| state("居場所の長さ"))?;
     settled(given(count).and_then(|()| {
         if text.get() != 0 {
-            if room < len {
+            if room.0 < len {
                 return Err(Refusal::InsufficientBuffer.into());
             }
             let bytes: Vec<u8> = path.iter().flat_map(|unit| unit.to_le_bytes()).collect();
@@ -258,9 +259,9 @@ fn get_location(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, text, count):
 /// - 失敗: 変えうる ctx — 塊を探した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn get_metadata_by_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, out): (u32, Va, Va)) -> Result<Reply, End> {
-    settled(named(ctx, this, name, out))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+fn get_metadata_by_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    settled(named(ctx, this.0, name, out))
 }
 
 /// [`get_metadata_by_name`] の中身。
@@ -440,10 +441,10 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, bytes: &[u8]) -> Resu
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_enumerator(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_enumerator(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICMetadataQueryReader::GetEnumerator";
-    let source = reader_at(ctx, API, this)?.source;
+    let source = reader_at(ctx, API, this.0)?.source;
     settled(given(out).and_then(|()| {
         retain(ctx, API, source.owner)?;
         hand_out(ctx, Object::Names(Listing { source, at: 0, copied: false }), out)

@@ -12,19 +12,20 @@ use crate::end::End;
 use crate::guest::{Va, le_bytes};
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::args::EnumNumber;
 use crate::win::ctx::Ctx;
 use crate::win::real::Real;
 
 /// オブジェクトを作らない関数。
 pub static APIS: [Api; 8] = [
-    api!(D2d1, "D2D1ConvertColorSpace", convert_color_space),
-    api!(D2d1, "D2D1InvertMatrix", invert_matrix),
-    api!(D2d1, "D2D1IsMatrixInvertible", is_matrix_invertible),
-    api!(D2d1, "D2D1MakeRotateMatrix", make_rotate_matrix),
-    api!(D2d1, "D2D1MakeSkewMatrix", make_skew_matrix),
-    api!(D2d1, "D2D1SinCos", sin_cos),
-    api!(D2d1, "D2D1Tan", tan),
-    api!(D2d1, "D2D1Vec3Length", vec3_length),
+    api!(D2d1, "D2D1ConvertColorSpace", typed convert_color_space),
+    api!(D2d1, "D2D1InvertMatrix", typed invert_matrix),
+    api!(D2d1, "D2D1IsMatrixInvertible", typed is_matrix_invertible),
+    api!(D2d1, "D2D1MakeRotateMatrix", typed make_rotate_matrix),
+    api!(D2d1, "D2D1MakeSkewMatrix", typed make_skew_matrix),
+    api!(D2d1, "D2D1SinCos", typed sin_cos),
+    api!(D2d1, "D2D1Tan", typed tan),
+    api!(D2d1, "D2D1Vec3Length", typed vec3_length),
 ];
 
 /// float を返さない関数の戻り値の無い (void) 戻り。
@@ -195,9 +196,9 @@ fn invert_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (at,): (Va,)) -> Result<Reply, End
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地と番号はどの値でも (読み書きして比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (Va, u32, u32, Va)) -> Result<Reply, End>)]
-fn convert_color_space(ctx: &mut Ctx<'_, '_, D2d1>, (result, from, to, color): (Va, u32, u32, Va)) -> Result<Reply, End> {
-    let Some(route) = Route::between(from, to) else {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (Va, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
+fn convert_color_space(ctx: &mut Ctx<'_, '_, D2d1>, (result, from, to, color): (Va, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
+    let Some(route) = Route::between(from.0, to.0) else {
         return Ok(write(ctx, result, [Real::ZERO; 4])?.err().unwrap_or(Reply::Return(result.get())));
     };
     match route {

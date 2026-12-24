@@ -11,6 +11,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{DataLength, GpBrush, GpFont, GpFormat, GpGraphics};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::division::floor_div;
@@ -29,7 +30,7 @@ use crate::win::gdiplus::text::{Hint, Laid, NO_CLIP, Order, SPACE, Setting, Sign
 use crate::win::real::Real;
 
 /// 文章を描く関数。
-pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipDrawString", draw_string)];
+pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipDrawString", typed draw_string)];
 
 /// 描いて測った em の画素の数の最大。
 const LARGEST: u32 = 64;
@@ -563,14 +564,14 @@ fn pixel(value: Real) -> i64 {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, i32, u32, Va, u32, u32)) -> Result<Reply, End>)]
-fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, rect, format, brush): (u32, Va, i32, u32, Va, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va, DataLength, GpFont, Va, GpFormat, GpBrush)) -> Result<Reply, End>)]
+fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, rect, format, brush): (GpGraphics, Va, DataLength, GpFont, Va, GpFormat, GpBrush)) -> Result<Reply, End> {
     const API: &str = "GdipDrawString";
     if let Some(status) = objects::refused_pointers(ctx, &[text, rect]) {
         return Ok(status.reply());
     }
-    let Ok(brush) = objects::held_object::<Brush>(ctx, API, brush)? else { return Ok(Status::InvalidParameter.reply()) };
-    let (graphics, order) = match order_of(ctx, API, (graphics, text, length, font, rect, format))? {
+    let Ok(brush) = objects::held_object::<Brush>(ctx, API, brush.0)? else { return Ok(Status::InvalidParameter.reply()) };
+    let (graphics, order) = match order_of(ctx, API, (graphics.0, text, length.0.cast_signed(), font.0, rect, format.0))? {
         Ok(read) => read,
         Err(reply) => return Ok(reply),
     };

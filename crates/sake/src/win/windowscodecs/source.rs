@@ -22,6 +22,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, DataLength};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
 use crate::win::state;
@@ -416,14 +417,14 @@ pub(super) fn words_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, rect: Va, whole: Si
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapSource::GetSize";
-    if frame::is_jpeg(ctx, this) && (width.get() == 0 || height.get() == 0) {
-        frame::shot(ctx, API, this)?;
+    if frame::is_jpeg(ctx, this.0) && (width.get() == 0 || height.get() == 0) {
+        frame::shot(ctx, API, this.0)?;
         return Ok(Reply::Return(S_OK));
     }
-    settled(given(width).and(given(height)).and_then(|()| facts(ctx, API, this)).and_then(|facts| {
+    settled(given(width).and(given(height)).and_then(|()| facts(ctx, API, this.0)).and_then(|facts| {
         write(ctx, width, &facts.size.width.to_le_bytes())?;
         write(ctx, height, &facts.size.height.to_le_bytes())
     }))
@@ -438,14 +439,14 @@ pub(super) fn get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, heigh
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapSource::GetPixelFormat";
-    if let (true, Object::Scaler(state)) = (out.get() != 0, object(ctx, API, this)?) {
+    if let (true, Object::Scaler(state)) = (out.get() != 0, object(ctx, API, this.0)?) {
         let guid = state.format().map_or(DONT_CARE, guid_of);
         return settled(write(ctx, out, &guid));
     }
-    settled(given(out).and_then(|()| facts(ctx, API, this)).and_then(|facts| write(ctx, out, &guid_of(facts.format))))
+    settled(given(out).and_then(|()| facts(ctx, API, this.0)).and_then(|facts| write(ctx, out, &guid_of(facts.format))))
 }
 
 /// IWICBitmapSource::GetResolution。
@@ -457,9 +458,9 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, across, down): (u32, Va, Va)) -> Result<Reply, End> {
-    settled(given(across).and(given(down)).and_then(|()| facts(ctx, "IWICBitmapSource::GetResolution", this)).and_then(|facts| {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, across, down): (ComObject, Va, Va)) -> Result<Reply, End> {
+    settled(given(across).and(given(down)).and_then(|()| facts(ctx, "IWICBitmapSource::GetResolution", this.0)).and_then(|facts| {
         let [x0, x1, y0, y1] = facts.resolution;
         write(ctx, across, &double(x0, x1))?;
         write(ctx, down, &double(y0, y1))
@@ -486,10 +487,10 @@ const fn double(low: u32, high: u32) -> [u8; 8] {
 /// - 失敗: 変えうる ctx — 遅れて写す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn copy_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn copy_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapSource::CopyPalette";
-    settled(given(out).and_then(|()| palette(ctx, API, this)).and_then(|palette| set_palette_at(ctx, API, out.get(), palette)))
+    settled(given(out).and_then(|()| palette(ctx, API, this.0)).and_then(|palette| set_palette_at(ctx, API, out.get(), palette)))
 }
 
 /// IWICBitmapSource::CopyPixels。
@@ -501,7 +502,7 @@ pub(super) fn copy_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u
 /// - 失敗: 変えうる ctx — 行を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn copy_pixels(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, rect, stride, size, out): (u32, Va, u32, u32, Va)) -> Result<Reply, End> {
-    settled(copied(ctx, this, rect, Buffer { stride, size }, out))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, DataLength, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn copy_pixels(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, rect, stride, size, out): (ComObject, Va, DataLength, DataLength, Va)) -> Result<Reply, End> {
+    settled(copied(ctx, this.0, rect, Buffer { stride: stride.0, size: size.0 }, out))
 }
