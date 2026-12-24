@@ -4,6 +4,7 @@
 //! ゲストのオブジェクトも付けられる (guest/d3d11tags.golden): 付けると新しい物の AddRef、置き換えた古い物の Release の順に呼び、
 //! 取り出すたびに AddRef を呼び、持ち主が消えると Release を呼ぶ。
 
+use crate::win::args::{ComObject, DataLength};
 use std::collections::BTreeMap;
 
 use super::object::{Id, put};
@@ -174,20 +175,20 @@ pub(super) const fn fetch(stored: Option<usize>, room: Option<usize>) -> Fetch {
 /// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn set_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, size, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(in crate::win) fn set_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, size, data): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "SetPrivateData";
-    let (id, key) = named(ctx, API, (this, name))?;
-    if data == 0 {
-        if size != 0 {
+    let (id, key) = named(ctx, API, (this.0, name.get()))?;
+    if data.get() == 0 {
+        if size.0 != 0 {
             return Err(unsupported(API, DxgiCase::NullPrivateData));
         }
         let removed = ctx.dll_mut().object_mut(id)?.private.0.remove(&key);
         ctx.dll_mut().farewells.extend(removed.as_ref().and_then(Kept::guest));
         return Ok(Reply::Return(if removed.is_some() { S_OK } else { S_FALSE }));
     }
-    let len = usize::try_from(size).map_err(|_| unsupported(API, DxgiCase::BadPointer))?;
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(data), len).or_unsupported(API, DxgiCase::BadPointer)?;
+    let len = usize::try_from(size.0).map_err(|_| unsupported(API, DxgiCase::BadPointer))?;
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), data, len).or_unsupported(API, DxgiCase::BadPointer)?;
     let replaced = ctx.dll_mut().object_mut(id)?.private.0.insert(key, Kept::Bytes(bytes));
     ctx.dll_mut().farewells.extend(replaced.as_ref().and_then(Kept::guest));
     Ok(Reply::Return(S_OK))
@@ -238,20 +239,20 @@ fn named(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, name): (u32, u32
 /// - 失敗: 変えうる ctx — 大きさを書いた後で写せずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn get_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, size, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(in crate::win) fn get_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, size, data): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetPrivateData";
-    let (id, key) = named(ctx, API, (this, name))?;
-    let room: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(size)).or_unsupported(API, DxgiCase::BadPointer)?;
+    let (id, key) = named(ctx, API, (this.0, name.get()))?;
+    let room: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(size.0)).or_unsupported(API, DxgiCase::BadPointer)?;
     let room = usize::try_from(room).map_err(|_| unsupported(API, DxgiCase::BadPointer))?;
     let stored = ctx.dll().object(id)?.private.0.get(&key).cloned();
     let bytes = stored.as_ref().map(Kept::bytes);
-    let answer = fetch(bytes.as_ref().map(Vec::len), (data != 0).then_some(room));
+    let answer = fetch(bytes.as_ref().map(Vec::len), (data.get() != 0).then_some(room));
     let bytes = bytes.unwrap_or_default();
     let len = u32::try_from(bytes.len()).map_err(|_| unsupported(API, DxgiCase::BadPointer))?;
-    put(ctx, API, size, &len.to_le_bytes())?;
+    put(ctx, API, size.0, &len.to_le_bytes())?;
     if answer == Fetch::Copy {
-        put(ctx, API, data, &bytes)?;
+        put(ctx, API, data.get(), &bytes)?;
         if let Some(object) = stored.as_ref().and_then(Kept::guest) {
             return proceed(ctx, Visits { rest: vec![(object, Count::Up)], value: S_OK });
         }

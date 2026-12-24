@@ -1,5 +1,6 @@
 //! D3DPreprocess: 引数を読み、前処理の頼む取り込みを、呼び手の ID3DInclude か標準のファイルの読み込みで行う。
 
+use crate::win::args::DataLength;
 use std::rc::Rc;
 
 use crate::end::End;
@@ -21,7 +22,7 @@ use super::{D3dcompiler, blob};
 
 /// 実装している関数。
 pub static APIS: [Api; 1] = [
-    api!(D3dcompiler, "D3DPreprocess", d3d_preprocess),
+    api!(D3dcompiler, "D3DPreprocess", typed d3d_preprocess),
 ];
 
 /// 関数の名前。
@@ -309,24 +310,24 @@ fn macros(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32) -> Result<Result<Vec<(Vec
 /// - 失敗: 変えうる ctx — 途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, u32, u32, u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn d3d_preprocess(ctx: &mut Ctx<'_, '_, D3dcompiler>, (source, size, name, defines, include, code, errors): (Va, u32, u32, u32, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, DataLength, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn d3d_preprocess(ctx: &mut Ctx<'_, '_, D3dcompiler>, (source, size, name, defines, include, code, errors): (Va, DataLength, Va, Va, Va, Va, Va)) -> Result<Reply, End> {
     if source.get() == 0 || code.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let source = match bytes(ctx, source.get(), size).or_raise(ctx.at())? {
+    let source = match bytes(ctx, source.get(), size.0).or_raise(ctx.at())? {
         Ok(source) => sealed(&source),
         Err(reply) => return Ok(reply),
     };
-    let name = match if name == 0 { Ok(b"<memory>".to_vec()) } else { c_text(ctx, name)? } {
+    let name = match if name.get() == 0 { Ok(b"<memory>".to_vec()) } else { c_text(ctx, name.get())? } {
         Ok(name) => name,
         Err(reply) => return Ok(reply),
     };
-    let defines = match macros(ctx, defines)? {
+    let defines = match macros(ctx, defines.get())? {
         Ok(defines) => defines,
         Err(reply) => return Ok(reply),
     };
-    let handler = match include {
+    let handler = match include.get() {
         0 => Handler::Absent,
         STANDARD => Handler::Standard,
         object => Handler::Guest(object),

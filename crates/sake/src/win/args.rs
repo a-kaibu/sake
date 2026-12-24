@@ -231,6 +231,10 @@ word_args! {
     SeekOrigin,
     /// 待つ時間 (ミリ秒)。
     Millis,
+    /// 画素の形式 (DXGI_FORMAT)。
+    DxgiFormat,
+    /// 装置に求める機能の段階 (D3D_FEATURE_LEVEL)。
+    FeatureLevel,
     /// 数えるか比べるだけの数。
     Number,
     /// ゲストの渡した長さ (バイトか字の数)。

@@ -3,6 +3,7 @@
 //! 入れ物を写したヒープのブロックに名前と初期値があり、答えの文字列はその中を指す。定数バッファ・変数・型のオブジェクトは反映と同時に
 //! 全て作り、反映の最後の参照を離したときに全て消す ([`super::pieces`])。
 
+use crate::win::args::{ComObject, DataLength, Index};
 use std::collections::BTreeMap;
 
 use crate::end::End;
@@ -26,7 +27,7 @@ use super::{D3dcompiler, needs, vtables};
 
 /// 反映の関数。
 pub static APIS: [Api; 1] = [
-    api!(D3dcompiler, "D3DReflect", d3d_reflect),
+    api!(D3dcompiler, "D3DReflect", typed d3d_reflect),
 ];
 
 /// E_INVALIDARG。
@@ -121,9 +122,9 @@ pub(super) fn answers(wanted: &[u8; 16]) -> bool {
 /// - 失敗: 変えうる ctx — オブジェクトを作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, u32, Va, Va)) -> Result<Reply, End>)]
-fn d3d_reflect(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, iid, out): (Va, u32, Va, Va)) -> Result<Reply, End> {
-    let container = match open(ctx, data, size)? {
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn d3d_reflect(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, iid, out): (Va, DataLength, Va, Va)) -> Result<Reply, End> {
+    let container = match open(ctx, data, size.0)? {
         Ok(container) => container,
         Err(reply) => return Ok(reply),
     };
@@ -140,7 +141,7 @@ fn d3d_reflect(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, iid, out): (Va, 
     if out.get() == 0 {
         return Ok(Reply::Return(E_FAIL));
     }
-    let block = needs::heap_alloc(ctx, size)?.ok_or(End::Limit(kome::Resource::BackingBytes))?;
+    let block = needs::heap_alloc(ctx, size.0)?.ok_or(End::Limit(kome::Resource::BackingBytes))?;
     if let Err(reply) = ctx.write_or_raise(Va::new(block), &container.bytes)? {
         return Ok(reply);
     }
@@ -164,9 +165,9 @@ fn d3d_reflect(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, iid, out): (Va, 
 /// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn reflection_query_interface(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
-    held(ctx, "ID3D11ShaderReflection::QueryInterface", this)?;
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn reflection_query_interface(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    held(ctx, "ID3D11ShaderReflection::QueryInterface", this.0)?;
     if out.get() == 0 {
         return Ok(Reply::Return(E_FAIL));
     }
@@ -175,13 +176,13 @@ pub(super) fn reflection_query_interface(ctx: &mut Ctx<'_, '_, D3dcompiler>, (th
         Err(reply) => return Ok(reply),
     };
     let known = answers(&wanted);
-    if let Err(reply) = ctx.write_or_raise(out, &(if known { this } else { 0 }).to_le_bytes())? {
+    if let Err(reply) = ctx.write_or_raise(out, &(if known { this.0 } else { 0 }).to_le_bytes())? {
         return Ok(reply);
     }
     if !known {
         return Ok(Reply::Return(E_NOINTERFACE));
     }
-    ctx.dll_mut().reflections.counted.counted_add(this)?;
+    ctx.dll_mut().reflections.counted.counted_add(this.0)?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -194,10 +195,10 @@ pub(super) fn reflection_query_interface(ctx: &mut Ctx<'_, '_, D3dcompiler>, (th
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn reflection_add_ref(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (u32,)) -> Result<Reply, End> {
-    held(ctx, "ID3D11ShaderReflection::AddRef", this)?;
-    Ok(Reply::Return(ctx.dll_mut().reflections.counted.counted_add(this)?))
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn reflection_add_ref(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
+    held(ctx, "ID3D11ShaderReflection::AddRef", this.0)?;
+    Ok(Reply::Return(ctx.dll_mut().reflections.counted.counted_add(this.0)?))
 }
 
 /// ID3D11ShaderReflection::Release。
@@ -209,15 +210,15 @@ pub(super) fn reflection_add_ref(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (u
 /// - 失敗: 変えうる ctx — 表から外した後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn reflection_release(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (u32,)) -> Result<Reply, End> {
-    held(ctx, "ID3D11ShaderReflection::Release", this)?;
-    let (left, last) = ctx.dll_mut().reflections.counted.counted_release(this)?;
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn reflection_release(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
+    held(ctx, "ID3D11ShaderReflection::Release", this.0)?;
+    let (left, last) = ctx.dll_mut().reflections.counted.counted_release(this.0)?;
     if let Some(block) = last {
-        let gone = ctx.dll_mut().reflections.held.remove(&this).ok_or(state("離した反映の中身"))?;
+        let gone = ctx.dll_mut().reflections.held.remove(&this.0).ok_or(state("離した反映の中身"))?;
         gone.owned.destroy(ctx)?;
         needs::heap_free(ctx, block)?;
-        ctx.free_com_object(this)?;
+        ctx.free_com_object(this.0)?;
     }
     Ok(Reply::Return(left))
 }
@@ -249,9 +250,9 @@ pub(super) fn describe(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, words: &[u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    let held = held(ctx, "ID3D11ShaderReflection::GetDesc", this)?;
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    let held = held(ctx, "ID3D11ShaderReflection::GetDesc", this.0)?;
     let words = held.read.described(held.block);
     if out.get() == 0 { Ok(Reply::Return(E_FAIL)) } else { describe(ctx, out, &words) }
 }
@@ -320,9 +321,9 @@ fn find_named<'c>(
 /// - 失敗: 変えうる ctx — 無いもののオブジェクトを作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_constant_buffer_by_index(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, index): (u32, u32)) -> Result<Reply, End> {
-    let found = held(ctx, "ID3D11ShaderReflection::GetConstantBufferByIndex", this)?.owned.buffer(crate::guest::host_len(index));
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Index)) -> Result<Reply, End>)]
+pub(super) fn get_constant_buffer_by_index(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, index): (ComObject, Index)) -> Result<Reply, End> {
+    let found = held(ctx, "ID3D11ShaderReflection::GetConstantBufferByIndex", this.0)?.owned.buffer(crate::guest::host_len(index.0));
     Nothing::or(ctx, found, |nothing| nothing.buffer)
 }
 
@@ -335,9 +336,9 @@ pub(super) fn get_constant_buffer_by_index(ctx: &mut Ctx<'_, '_, D3dcompiler>, (
 /// - 失敗: 変えうる ctx — 無いもののオブジェクトを作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_constant_buffer_by_name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, text): (u32, Va)) -> Result<Reply, End> {
-    let found = match find_named(ctx, "ID3D11ShaderReflection::GetConstantBufferByName", (this, text), |found, label| named(found.buffers.iter().map(|buffer| &buffer.name), label))? {
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_constant_buffer_by_name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, text): (ComObject, Va)) -> Result<Reply, End> {
+    let found = match find_named(ctx, "ID3D11ShaderReflection::GetConstantBufferByName", (this.0, text), |found, label| named(found.buffers.iter().map(|buffer| &buffer.name), label))? {
         Ok(found) => found.and_then(|(held, index)| held.owned.buffer(index)),
         Err(reply) => return Ok(reply),
     };
@@ -375,9 +376,9 @@ fn describe_binding(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, this:
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_resource_binding_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, index, out): (u32, u32, Va)) -> Result<Reply, End> {
-    describe_binding(ctx, "ID3D11ShaderReflection::GetResourceBindingDesc", this, |_| Some(crate::guest::host_len(index)), out)
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_resource_binding_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
+    describe_binding(ctx, "ID3D11ShaderReflection::GetResourceBindingDesc", this.0, |_| Some(crate::guest::host_len(index.0)), out)
 }
 
 /// ID3D11ShaderReflection::GetResourceBindingDescByName。
@@ -389,13 +390,13 @@ pub(super) fn get_resource_binding_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, (thi
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_resource_binding_desc_by_name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, text, out): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_resource_binding_desc_by_name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, text, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     let label = match read_label(ctx, text)? {
         Ok(label) => label,
         Err(reply) => return Ok(reply),
     };
-    describe_binding(ctx, "ID3D11ShaderReflection::GetResourceBindingDescByName", this, |bindings| named(bindings.iter().map(|binding| &binding.name), label.as_ref()), out)
+    describe_binding(ctx, "ID3D11ShaderReflection::GetResourceBindingDescByName", this.0, |bindings| named(bindings.iter().map(|binding| &binding.name), label.as_ref()), out)
 }
 
 /// 署名の要素 `parameter` の D3D11_SIGNATURE_PARAMETER_DESC。名前は入れ物の写しの先頭 `block` からの番地。
@@ -426,10 +427,10 @@ fn parameter_words(block: u32, parameter: &Parameter) -> [u32; 8] {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, &str, usize, (u32, u32, Va)) -> Result<Reply, End>)]
-fn describe_parameter(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, which: usize, (this, index, out): (u32, u32, Va)) -> Result<Reply, End> {
-    let held = held(ctx, api, this)?;
-    let found = held.read.signatures.get(which).and_then(|one| one.get(crate::guest::host_len(index)));
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, &str, usize, (ComObject, Index, Va)) -> Result<Reply, End>)]
+fn describe_parameter(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, which: usize, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
+    let held = held(ctx, api, this.0)?;
+    let found = held.read.signatures.get(which).and_then(|one| one.get(crate::guest::host_len(index.0)));
     let (Some(parameter), true) = (found, out.get() != 0) else { return Ok(Reply::Return(E_INVALIDARG)) };
     let words = parameter_words(held.block, parameter);
     describe(ctx, out, &words)
@@ -444,8 +445,8 @@ fn describe_parameter(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, whi
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_input_parameter_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, args: (u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_input_parameter_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, args: (ComObject, Index, Va)) -> Result<Reply, End> {
     describe_parameter(ctx, "ID3D11ShaderReflection::GetInputParameterDesc", 0, args)
 }
 
@@ -458,8 +459,8 @@ pub(super) fn get_input_parameter_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, args:
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_output_parameter_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, args: (u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_output_parameter_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, args: (ComObject, Index, Va)) -> Result<Reply, End> {
     describe_parameter(ctx, "ID3D11ShaderReflection::GetOutputParameterDesc", 1, args)
 }
 
@@ -472,8 +473,8 @@ pub(super) fn get_output_parameter_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, args
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_patch_constant_parameter_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, args: (u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_patch_constant_parameter_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, args: (ComObject, Index, Va)) -> Result<Reply, End> {
     describe_parameter(ctx, "ID3D11ShaderReflection::GetPatchConstantParameterDesc", 2, args)
 }
 
@@ -486,9 +487,9 @@ pub(super) fn get_patch_constant_parameter_desc(ctx: &mut Ctx<'_, '_, D3dcompile
 /// - 失敗: 変えうる ctx — 無いもののオブジェクトを作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_variable_by_name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, text): (u32, Va)) -> Result<Reply, End> {
-    let found = match find_named(ctx, "ID3D11ShaderReflection::GetVariableByName", (this, text), |found, label| named(found.variables.iter().map(|variable| &variable.name), label))? {
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_variable_by_name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, text): (ComObject, Va)) -> Result<Reply, End> {
+    let found = match find_named(ctx, "ID3D11ShaderReflection::GetVariableByName", (this.0, text), |found, label| named(found.variables.iter().map(|variable| &variable.name), label))? {
         Ok(found) => found.and_then(|(held, index)| held.owned.variable(index)),
         Err(reply) => return Ok(reply),
     };
@@ -507,9 +508,9 @@ macro_rules! count {
         /// - 失敗: 何も変えない
         ///
         /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-        #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32,)) -> Result<Reply, End>)]
-        pub(super) fn $name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (u32,)) -> Result<Reply, End> {
-            let counts = held(ctx, concat!("ID3D11ShaderReflection::", $method), this)?.read.statistics.counts();
+        #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
+        pub(super) fn $name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
+            let counts = held(ctx, concat!("ID3D11ShaderReflection::", $method), this.0)?.read.statistics.counts();
             Ok(Reply::Return(counts[$at]))
         }
     };
@@ -531,10 +532,10 @@ count!(is_sample_frequency_shader, "IsSampleFrequencyShader", 5, "標本ごと�
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_num_interface_slots(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_num_interface_slots(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
     const NAME: &str = "ID3D11ShaderReflection::GetNumInterfaceSlots";
-    let found = held(ctx, NAME, this)?.read.resources.as_ref().ok_or(unsupported(NAME, D3dcompilerCase::SlotsWithoutResources))?;
+    let found = held(ctx, NAME, this.0)?.read.resources.as_ref().ok_or(unsupported(NAME, D3dcompilerCase::SlotsWithoutResources))?;
     Ok(Reply::Return(found.slots))
 }
 
@@ -547,9 +548,9 @@ pub(super) fn get_num_interface_slots(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_min_feature_level(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    let level = held(ctx, "ID3D11ShaderReflection::GetMinFeatureLevel", this)?.read.level;
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_min_feature_level(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    let level = held(ctx, "ID3D11ShaderReflection::GetMinFeatureLevel", this.0)?.read.level;
     let (word, answer) = match level {
         _ if out.get() == 0 => return Ok(Reply::Return(E_INVALIDARG)),
         Level::Unknown => return Ok(Reply::Return(E_INVALIDARG)),
@@ -571,9 +572,9 @@ pub(super) fn get_min_feature_level(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, o
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_thread_group_size(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, x, y, z): (u32, Va, Va, Va)) -> Result<Reply, End> {
-    let group = held(ctx, "ID3D11ShaderReflection::GetThreadGroupSize", this)?.read.program.group;
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_thread_group_size(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, x, y, z): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
+    let group = held(ctx, "ID3D11ShaderReflection::GetThreadGroupSize", this.0)?.read.program.group;
     for (size, out) in group.iter().zip([x, y, z]) {
         if out.get() != 0 && let Err(reply) = ctx.write_or_raise(out, &size.to_le_bytes())? {
             return Ok(reply);
@@ -592,7 +593,7 @@ pub(super) fn get_thread_group_size(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, x
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_requires_flags(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return64(u64::from(held(ctx, "ID3D11ShaderReflection::GetRequiresFlags", this)?.read.needs)))
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_requires_flags(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(Reply::Return64(u64::from(held(ctx, "ID3D11ShaderReflection::GetRequiresFlags", this.0)?.read.needs)))
 }

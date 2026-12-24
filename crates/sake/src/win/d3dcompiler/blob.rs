@@ -3,6 +3,7 @@
 //! 同じ IID と同じ方法のオブジェクトを d3dcompiler_47・d3d10・d3d12・d3dx9 (ID3DXBuffer) が作るので、ここの一つだけを共有し、
 //! 他の DLL は自分の needs.rs から [`put`] を呼ぶ (sake-lint one-blob)。
 
+use crate::win::args::ComObject;
 use kome::Resource;
 
 use crate::end::End;
@@ -96,9 +97,9 @@ pub(super) fn answers(wanted: &[u8; 16]) -> bool {
 /// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
-    blob(ctx, "ID3DBlob::QueryInterface", this)?;
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    blob(ctx, "ID3DBlob::QueryInterface", this.0)?;
     let wanted = match wanted_iid(ctx, iid, out)? {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
@@ -106,8 +107,8 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, iid, ou
     if !answers(&wanted) {
         return Ok(Reply::Return(E_NOINTERFACE));
     }
-    ctx.dll_mut().blobs.counted_add(this)?;
-    Ok(match ctx.write_or_raise(out, &this.to_le_bytes())? {
+    ctx.dll_mut().blobs.counted_add(this.0)?;
+    Ok(match ctx.write_or_raise(out, &this.0.to_le_bytes())? {
         Ok(()) => Reply::Return(S_OK),
         Err(reply) => reply,
     })
@@ -122,10 +123,10 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, iid, ou
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (u32,)) -> Result<Reply, End> {
-    blob(ctx, "ID3DBlob::AddRef", this)?;
-    Ok(Reply::Return(ctx.dll_mut().blobs.counted_add(this)?))
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
+    blob(ctx, "ID3DBlob::AddRef", this.0)?;
+    Ok(Reply::Return(ctx.dll_mut().blobs.counted_add(this.0)?))
 }
 
 /// ID3DBlob::Release。
@@ -137,13 +138,13 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (u32,)) -> Re
 /// - 失敗: 変えうる ctx — 表から外した後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn release(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (u32,)) -> Result<Reply, End> {
-    blob(ctx, "ID3DBlob::Release", this)?;
-    let (left, last) = ctx.dll_mut().blobs.counted_release(this)?;
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn release(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
+    blob(ctx, "ID3DBlob::Release", this.0)?;
+    let (left, last) = ctx.dll_mut().blobs.counted_release(this.0)?;
     if let Some(blob) = last {
         needs::heap_free(ctx, blob.data)?;
-        ctx.free_com_object(this)?;
+        ctx.free_com_object(this.0)?;
     }
     Ok(Reply::Return(left))
 }
@@ -157,9 +158,9 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (u32,)) -> Re
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_buffer_pointer(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(blob(ctx, "ID3DBlob::GetBufferPointer", this)?.data))
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_buffer_pointer(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(Reply::Return(blob(ctx, "ID3DBlob::GetBufferPointer", this.0)?.data))
 }
 
 /// ID3DBlob::GetBufferSize。
@@ -171,7 +172,7 @@ pub(super) fn get_buffer_pointer(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_buffer_size(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(blob(ctx, "ID3DBlob::GetBufferSize", this)?.size))
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_buffer_size(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(Reply::Return(blob(ctx, "ID3DBlob::GetBufferSize", this.0)?.size))
 }

@@ -7,6 +7,7 @@
 //!   工場、鎖の裏の面は鎖を持つ。
 //! - 文脈に結び付けた物は、見せる参照が 0 でも残る (内の参照)。
 
+use crate::win::args::ComObject;
 use std::collections::BTreeMap;
 
 use kome::Resource;
@@ -635,11 +636,11 @@ pub(in crate::win) fn put(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, addr: 
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn query_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(in crate::win) fn query_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IUnknown::QueryInterface";
-    let id = ctx.dll().id(API, this)?;
-    hand_out(ctx, API, id, (iid, out))
+    let id = ctx.dll().id(API, this.0)?;
+    hand_out(ctx, API, id, (iid.get(), out.get()))
 }
 
 /// どの面でも同じ AddRef — 増やした後の参照の数を返す。
@@ -651,9 +652,9 @@ pub(in crate::win) fn query_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, o
 /// - 失敗: 変えうる ctx — 持ち主の数を増やした後であふれる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win) fn add_ref(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    let id = ctx.dll().id("IUnknown::AddRef", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(in crate::win) fn add_ref(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let id = ctx.dll().id("IUnknown::AddRef", this.0)?;
     Ok(Reply::Return(ctx.dll_mut().retain(id)?))
 }
 
@@ -666,9 +667,9 @@ pub(in crate::win) fn add_ref(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> R
 /// - 失敗: 変えうる ctx — オブジェクトを消す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win) fn drop_reference(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    let id = ctx.dll().id("IUnknown::Release", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(in crate::win) fn drop_reference(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let id = ctx.dll().id("IUnknown::Release", this.0)?;
     Ok(Reply::Return(release(ctx, id)?))
 }
 
@@ -681,10 +682,10 @@ pub(in crate::win) fn drop_reference(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_parent(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_parent(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIObject::GetParent";
-    let id = ctx.dll().id(API, this)?;
+    let id = ctx.dll().id(API, this.0)?;
     let object = ctx.dll().object(id)?;
     let parent = match (&object.kind, object.parents.as_slice()) {
         // 鎖は装置と工場の参照を持つ。
@@ -695,7 +696,7 @@ pub(super) fn get_parent(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (u32, u3
     if matches!(ctx.dll().object(parent)?.kind, Kind::SwapChain(_)) {
         return Err(unsupported(API, DxgiCase::BufferParent));
     }
-    hand_out(ctx, API, parent, (iid, out))
+    hand_out(ctx, API, parent, (iid.get(), out.get()))
 }
 
 /// IDXGIDeviceSubObject::GetDevice — 鎖・資源・見え方の装置の、`iid` に答える面を書く。
@@ -707,10 +708,10 @@ pub(super) fn get_parent(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (u32, u3
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_owner(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_owner(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIDeviceSubObject::GetDevice";
-    let id = ctx.dll().id(API, this)?;
+    let id = ctx.dll().id(API, this.0)?;
     let device = ctx.dll().device_of(id)?;
-    hand_out(ctx, API, device, (iid, out))
+    hand_out(ctx, API, device, (iid.get(), out.get()))
 }

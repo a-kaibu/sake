@@ -4,6 +4,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{DataLength, Flags};
 use crate::win::cases::D3dcompilerCase;
 use crate::win::ctx::Ctx;
 
@@ -15,7 +16,7 @@ use super::needs::c_text;
 
 /// 実装している関数。
 pub static APIS: [Api; 1] = [
-    api!(D3dcompiler, "D3DDisassemble", d3d_disassemble),
+    api!(D3dcompiler, "D3DDisassemble", typed d3d_disassemble),
 ];
 
 /// E_INVALIDARG。
@@ -32,23 +33,23 @@ const OLD: [u32; 4] = [0xFFFF, 0xFFFE, 0x4C50, 0x4C56];
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn d3d_disassemble(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, flags, comments, out): (Va, u32, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, DataLength, Flags, Va, Va)) -> Result<Reply, End>)]
+fn d3d_disassemble(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, flags, comments, out): (Va, DataLength, Flags, Va, Va)) -> Result<Reply, End> {
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
-    let Some(look) = Look::of(flags).filter(|_| data.get() != 0) else { return Ok(Reply::Return(INVALID_CALL)) };
-    if size == 0 {
+    let Some(look) = Look::of(flags.0).filter(|_| data.get() != 0) else { return Ok(Reply::Return(INVALID_CALL)) };
+    if size.0 == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if size > 4 {
+    if size.0 > 4 {
         match ctx.read_or_raise::<u32>(data)? {
             Ok(head) if OLD.contains(&(head >> 16)) => return Err(unsupported("D3DDisassemble", D3dcompilerCase::OldProgram)),
             Ok(_) => {}
             Err(reply) => return Ok(reply),
         }
     }
-    let container = match open(ctx, data, size)? {
+    let container = match open(ctx, data, size.0)? {
         Ok(container) => container,
         Err(Reply::Return(_)) => return Ok(Reply::Return(E_FAIL)),
         Err(reply) => return Ok(reply),

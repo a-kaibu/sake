@@ -1,5 +1,7 @@
 //! IDirectSoundNotify — 位置と停止の通知。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, DataLength};
 use crate::win::cases::DsoundCase;
 use crate::win::ole32::com::IID_IUNKNOWN;
 use super::api::{DSERR_INVALIDCALL, DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDNOTIFY, dobject, dnew_object, dread, dretain, dwrite};
@@ -84,9 +86,9 @@ fn reset_tracking(buffer: &mut super::Buffer, now: kome::Instant) {
 /// - 失敗: 変えうる ctx — 読むか、覚えた後で合図する途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_notification_positions(ctx: &mut Ctx<'_, '_, Dsound>, (this, count, positions): (u32, u32, u32)) -> Result<Reply, End> {
-    let target = notify_buffer(ctx, this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn set_notification_positions(ctx: &mut Ctx<'_, '_, Dsound>, (this, count, positions): (ComObject, DataLength, Va)) -> Result<Reply, End> {
+    let target = notify_buffer(ctx, this.0)?;
     let now = ctx.now();
     let playing = {
         let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
@@ -95,22 +97,22 @@ pub(super) fn set_notification_positions(ctx: &mut Ctx<'_, '_, Dsound>, (this, c
     if playing {
         return Ok(Reply::Return(DSERR_INVALIDCALL));
     }
-    if count == 0 {
+    if count.0 == 0 {
         let now = ctx.now();
         let Kind::Buffer(buffer) = super::api::dobject_mut(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
         buffer.notifications.clear();
         reset_tracking(buffer, now);
         return Ok(Reply::Return(DS_OK));
     }
-    if positions == 0 {
+    if positions.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let len = count.checked_mul(8).ok_or(unsupported(API, DsoundCase::TooManyNotifications))?;
-    let bytes = dread(ctx, API, positions, len)?;
+    let len = count.0.checked_mul(8).ok_or(unsupported(API, DsoundCase::TooManyNotifications))?;
+    let bytes = dread(ctx, API, positions.get(), len)?;
     let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
     let size = buffer.bytes.get();
     let mut found = Vec::new();
-    for index in 0..crate::guest::host_len(count) {
+    for index in 0..crate::guest::host_len(count.0) {
         let at = index.saturating_mul(8);
         let offset = super::api::u32_at(&bytes, at);
         let event = super::api::u32_at(&bytes, at.saturating_add(4));

@@ -7,6 +7,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, DataLength, FeatureLevel, ValueType};
 use crate::win::cases::D3d12Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -73,13 +74,13 @@ fn wanted(ctx: &mut Ctx<'_, '_, D3d12>, iid: Va, out: Va) -> Result<Result<[u8; 
 /// - 失敗: 変えうる ctx — 作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d12>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d12>, (adapter, level, iid, out): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    if adapter != 0 {
+#[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject, FeatureLevel, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d12>, (adapter, level, iid, out): (ComObject, FeatureLevel, Va, Va)) -> Result<Reply, End> {
+    if adapter.0 != 0 {
         return Err(unsupported("D3D12CreateDevice", D3d12Case::GivenAdapter));
     }
     let alive = ctx.dll().device;
-    if let Err(refused) = level_reached(level) {
+    if let Err(refused) = level_reached(level.0) {
         let warmed = ctx.dll().warmed;
         ctx.set_last_error(if warmed { WinError::FILE_NOT_FOUND } else { WinError::SUCCESS })?;
         if out.get() != 0
@@ -197,21 +198,21 @@ pub(super) fn enableable(feature: &[u8; 16]) -> bool {
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d12>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn enable_experimental_features(ctx: &mut Ctx<'_, '_, D3d12>, (count, iids, configurations, sizes): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d12>, (DataLength, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn enable_experimental_features(ctx: &mut Ctx<'_, '_, D3d12>, (count, iids, configurations, sizes): (DataLength, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "D3D12EnableExperimentalFeatures";
-    if count == 0 {
+    if count.0 == 0 {
         return Ok(Reply::Return(S_OK));
     }
     if ctx.dll().device.is_some() {
         return Err(unsupported(API, D3d12Case::FeaturesWithDevice));
     }
-    if configurations != 0 || sizes != 0 {
+    if configurations.get() != 0 || sizes.get() != 0 {
         return Err(unsupported(API, D3d12Case::ExperimentalConfiguration));
     }
     let mut at = iids;
-    for _ in 0..count {
-        match ctx.read_or_raise::<[u8; 16]>(Va::new(at))? {
+    for _ in 0..count.0 {
+        match ctx.read_or_raise::<[u8; 16]>(at)? {
             Ok(feature) if enableable(&feature) => at = at.wrapping_add(16),
             Ok(_) => return Ok(Reply::Return(E_NOINTERFACE)),
             Err(reply) => return Ok(reply),
@@ -229,9 +230,9 @@ pub(super) fn enable_experimental_features(ctx: &mut Ctx<'_, '_, D3d12>, (count,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d12>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_node_count(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (u32,)) -> Result<Reply, End> {
-    on_device(ctx, "ID3D12Device::GetNodeCount", this)?;
+#[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_node_count(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (ComObject,)) -> Result<Reply, End> {
+    on_device(ctx, "ID3D12Device::GetNodeCount", this.0)?;
     Ok(Reply::Return(1))
 }
 
@@ -244,10 +245,10 @@ pub(super) fn get_node_count(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (u32,)) -> R
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d12>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_descriptor_handle_increment_size(ctx: &mut Ctx<'_, '_, D3d12>, (this, kind): (u32, u32)) -> Result<Reply, End> {
-    on_device(ctx, "ID3D12Device::GetDescriptorHandleIncrementSize", this)?;
-    Ok(Reply::Return(increment(kind)))
+#[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject, ValueType)) -> Result<Reply, End>)]
+pub(super) fn get_descriptor_handle_increment_size(ctx: &mut Ctx<'_, '_, D3d12>, (this, kind): (ComObject, ValueType)) -> Result<Reply, End> {
+    on_device(ctx, "ID3D12Device::GetDescriptorHandleIncrementSize", this.0)?;
+    Ok(Reply::Return(increment(kind.0)))
 }
 
 /// 種類 `kind` (D3D12_DESCRIPTOR_HEAP_TYPE) の記述子の間隔。
@@ -274,9 +275,9 @@ pub(super) const fn increment(kind: u32) -> u32 {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d12>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_device_removed_reason(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (u32,)) -> Result<Reply, End> {
-    on_device(ctx, "ID3D12Device::GetDeviceRemovedReason", this)?;
+#[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_device_removed_reason(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (ComObject,)) -> Result<Reply, End> {
+    on_device(ctx, "ID3D12Device::GetDeviceRemovedReason", this.0)?;
     Ok(Reply::Return(S_OK))
 }
 
