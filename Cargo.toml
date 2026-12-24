@@ -209,6 +209,15 @@ opt-level = 2
 opt-level = 2
 [profile.test.package.sake]
 opt-level = 2
+# 文字の組み立ては、レイアウトの試験が文字の並びごとに呼ぶ (最適化しないと dwtrim が 90 秒を超えた)。
+[profile.test.package.sake-shape]
+opt-level = 2
+[profile.test.package.harfrust]
+opt-level = 2
+[profile.test.package.read-fonts]
+opt-level = 2
+[profile.test.package.font-types]
+opt-level = 2
 # 絵のファイルの読み方の試験は、何千ものファイルを読む。
 [profile.test.package.sake-image]
 opt-level = 2
