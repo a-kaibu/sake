@@ -108,7 +108,7 @@ lock_ordering のような順序の型は持たない。並べて動かす参照
 | --- | --- | --- |
 | 命令の意味 | 同じ命令を実機 (x86-64 の 32 ビットの命令) で動かして比べる、20 万通り | `checks/x86-oracle` |
 | Arm64 の命令の意味 | 整数の計算は、公式の Arm のモデルから Isla が導いた式と全ての値で等しいことを Kani で示す。浮動小数点の比較・変換・単精度の和と積は、CBMC の IEEE 754 の演算と等しいことを Kani で示す。他は、公式のモデル (Sail) の記録と比べ、週次で乱数の命令 400 万件を比べる | `crates/sake-arm64/src/proofs.rs`、`crates/sake-arm64/src/fp/proofs.rs`、`crates/sake-arm64/tests/arm64`、`checks/arm64-oracle` |
-| 演算と解読が止まらない | Kani で全ての入力 | `crates/sake-cpu/src/proofs.rs`、`docs/proofs.tsv` |
+| 演算と解読が止まらない | Kani で全ての入力 | `crates/sake-cpu/src/proofs.rs` |
 | 実行器の契約 | 失敗した命令は状態を変えない、境界・実行量 | `crates/sake-cpu/tests/exec.rs` |
 | Windows と同じ結果 | 同じ実行ファイルを Windows 実機・sake の実ホスト・偽ホストで動かし、`guest/headless.golden` と終了コードを比べる | CI `windows`、`crates/sake/tests` |
 | ホストの振る舞いに依らない | 遅れ・短い転送・重複・失敗・取消の無視・実行の速さを変える (PBT) | `crates/sake/tests/headless.rs` |

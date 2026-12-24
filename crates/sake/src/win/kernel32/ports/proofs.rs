@@ -1,4 +1,4 @@
-//! 完了ポートの Kani ハーネス。対象関数と入力範囲は docs/proofs.tsv。
+//! 完了ポートの Kani ハーネス。
 
 use super::{limit_of, releases};
 

@@ -11,7 +11,7 @@ use std::process::{Command, Stdio};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
-use crate::host::{at, fresh, run, write};
+use sake_guestbuild::tool::{at, fresh, output, write};
 
 const REGISTRY: &str = "https://ghcr.io";
 const REPOSITORY: &str = "a-kaibu/sake-trials";
@@ -139,7 +139,7 @@ fn check(archive: &Path, layer: &str) -> Result<(), String> {
 
 /// `dir` の中身を名前の順に、所有者を 0 にして固める。同じ中身は同じダイジェストになる。
 fn pack(dir: &Path, archive: &Path) -> Result<(), String> {
-    run(Command::new("tar").args(["--sort=name", "--owner=0", "--group=0", "--numeric-owner", "--format=gnu", "-I", "zstd -q -10 -T0", "-C"]).arg(dir).arg("-cf").arg(archive).arg(".")).map(drop)
+    output(Command::new("tar").args(["--sort=name", "--owner=0", "--group=0", "--numeric-owner", "--format=gnu", "-I", "zstd -q -10 -T0", "-C"]).arg(dir).arg("-cf").arg(archive).arg(".")).map(drop)
 }
 
 /// 固めた層を、空の `dir` へ展開する。名前は UTF-8。

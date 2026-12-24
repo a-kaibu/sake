@@ -1,4 +1,4 @@
-//! DXGI のオブジェクトの面・参照と、画面へ出す鎖の説明の検査。呼び出しとメモリの転送は除く (docs/proofs.tsv の範囲)。
+//! DXGI のオブジェクトの面・参照と、画面へ出す鎖の説明の検査。呼び出しとメモリの転送は除く。
 
 use super::iid::Iid;
 use super::object::{Face, Lowered, Shape, lower};

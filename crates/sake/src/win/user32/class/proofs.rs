@@ -13,6 +13,7 @@ fn user_ansi_class_gate() {
     assert_eq!(require_encoding("CreateWindowEx", pick(api), pick(class)).is_ok(), api == class);
 }
 
+/// 範囲: i386 の WNDCLASSEXW の 12 語と、クラスに記録した全 32 ビット値・照会した名前からの対応。所有者の解決、文字種の境界、ゲストへの書き込みとは別。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_wide_class_descriptor_words() {

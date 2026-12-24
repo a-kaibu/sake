@@ -19,6 +19,7 @@ use crate::win::calls::return_words_64;
 
 const NANOS_PER_MILLI: u64 = 1_000_000;
 
+/// 範囲: 任意の 64 ビットの整数、二語からの復元と下位語の剰余。ゲストのレジスタへの反映は縦断試験。
 #[kani::proof]
 #[kani::unwind(1)]
 fn tick_words_round_trip() {
@@ -28,6 +29,7 @@ fn tick_words_round_trip() {
     assert_eq!(u64::from(low), value % (1u64 << 32));
 }
 
+/// 範囲: 任意の順序のある二つの u64 ナノ秒。飽和する位相の単調性と位相差の範囲。
 #[kani::proof]
 #[kani::unwind(1)]
 fn tick_clock_phase_is_monotonic() {
@@ -41,6 +43,7 @@ fn tick_clock_phase_is_monotonic() {
     assert!(u128::from(after) <= u128::from(later) + u128::from(TICK_PHASE_NANOS));
 }
 
+/// 範囲: 任意の正の u64 の除数と余り。商が逆順なら入力も逆順になることを、共通の積を引いた余りの式で検査。
 #[kani::proof]
 #[kani::unwind(1)]
 fn tick_clock_euclidean_order() {
@@ -57,6 +60,7 @@ fn tick_clock_euclidean_order() {
     assert!(u128::from(later_remainder) < u128::from(divisor) + u128::from(whole_tick_tail) + u128::from(earlier_remainder));
 }
 
+/// 範囲: 全ての u64 ナノ秒から生じうる割り込み数。正の拡大率で積があふれず、ナノ秒からミリ秒への整数除算と同じ比率になる。
 #[kani::proof]
 #[kani::unwind(1)]
 fn tick_clock_scale_is_exact() {
@@ -68,6 +72,7 @@ fn tick_clock_scale_is_exact() {
     assert_eq!(u128::from(TICK_NANOS) * 8, u128::from(EIGHT_TICKS_MILLIS) * u128::from(NANOS_PER_MILLI));
 }
 
+/// 範囲: 全ての位相差と割り込み・ミリ秒未満の余り。整数ミリ秒での誤差は -16 から +1。タイマー配送を除く。
 #[kani::proof]
 #[kani::unwind(1)]
 fn tick_clock_rounding_error_is_bounded() {
@@ -85,6 +90,7 @@ fn tick_clock_rounding_error_is_bounded() {
     assert!(nanos < 2 * millis);
 }
 
+/// 範囲: 製品の時計関数で初回・2 回目の割り込みと u64 の飽和区間の端。全域の単調性と範囲は他の補題の合成。
 #[kani::proof]
 #[kani::unwind(1)]
 fn tick_clock_grid_boundaries() {

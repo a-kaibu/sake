@@ -1,9 +1,8 @@
 /*
- * guest/crt/sakeweb.c の関数の証明 (CBMC。scripts/ci/kani.py が Kani に同梱の cbmc で一つずつ動かし、docs/proofs.tsv が展開の
- * 上限と範囲を持つ)。ビルドする DLL と同じ本体を取り込み、ヒープと止まる口 (CrtUnsupported) だけをここで置く。サイトの無い部品だけを
+ * guest/crt/sakeweb.c の関数の証明 (CBMC。`sake-ci kani` が Kani に同梱の cbmc で一つずつ動かす)。ビルドする DLL と同じ本体を取り込み、ヒープと止まる口 (CrtUnsupported) だけをここで置く。サイトの無い部品だけを
  * 作るので、ウィンドウと互換層の口は呼ばれない。
  *
- * 証明の印: `/\* cbmc::proof *\/` の次の行が `void 名前(void) {`。
+ * 証明の印: `/\* cbmc::proof unwind(回る回数の上限) *\/` の次の行が `void 名前(void) {`。
  */
 #define SAKE_PROOF 1
 #include "../sakeweb.c"
@@ -47,7 +46,8 @@ void WINAPI CrtUnsupported(const char *api, const char *what) {
     __CPROVER_assume(FALSE);
 }
 
-/* cbmc::proof */
+/* 範囲: 全ての 128 ビットの IID と、ブロックを取れる・取れない場合。サイトの無い部品。 */
+/* cbmc::proof unwind(3) */
 void sakeweb_create(void) {
     GUID iid;
     void *got = &iid;

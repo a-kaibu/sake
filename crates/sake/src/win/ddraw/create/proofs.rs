@@ -1,4 +1,4 @@
-//! CreateSurface の計画 ([`super::plan`]) の検査。面を作ることとゲストの読み書きではなく docs/proofs.tsv の範囲。
+//! CreateSurface の計画 ([`super::plan`]) の検査。面を作ることとゲストの読み書きは確かめない。
 
 use crate::win::ddraw::faces::DrawVersion;
 use crate::win::ddraw::proofs::any_draw;

@@ -56,7 +56,8 @@ static GUID any_guid(void) {
     return id;
 }
 
-/* cbmc::proof */
+/* 範囲: quartz.c の round_up (CBMC)。0x7FFF0000 までの大きさと、32768 までの 2 の累乗の境界。 */
+/* cbmc::proof unwind(1) */
 void quartz_round_up(void) {
     DWORD size = nondet_dword(), align = 1u << (nondet_dword() & 15u), up;
     __CPROVER_assume(size <= 0x7FFF0000u);
@@ -64,7 +65,8 @@ void quartz_round_up(void) {
     __CPROVER_assert(up >= size && up - size < align && (up & (align - 1)) == 0, "size 以上で一番小さい align の倍数");
 }
 
-/* cbmc::proof */
+/* 範囲: quartz.c の IMemAllocator::SetProperties (CBMC)。0x1000000 までの大きさ・0x10000 までの前置き・1・4・16・4096 と正でない境界、Commit と貸し出しの有無。並行に動く他のスレッドを除く。 */
+/* cbmc::proof unwind(1) */
 void quartz_pool_set(void) {
     static POOL pool;
     PROPS want = {nondet_long(), nondet_long(), nondet_long(), nondet_long()}, got = {1, 1, 1, 1}, before = {nondet_long(), nondet_long(), nondet_long(), nondet_long()};
@@ -90,7 +92,8 @@ void quartz_pool_set(void) {
     __CPROVER_assert(sections == 0, "錠を放して返る");
 }
 
-/* cbmc::proof */
+/* 範囲: quartz.c の IMediaSample の SetTime・GetTime (CBMC)。任意の印と時刻と、始まり・終わりの有無。 */
+/* cbmc::proof unwind(1) */
 void quartz_sample_times(void) {
     static SAMPLE sample;
     TIME start = nondet_time(), stop = nondet_time(), from = 5, to = 6;
@@ -109,7 +112,8 @@ void quartz_sample_times(void) {
     }
 }
 
-/* cbmc::proof */
+/* 範囲: quartz.c の IMediaSample の SetActualDataLength (CBMC)。任意の塊の大きさと長さ。 */
+/* cbmc::proof unwind(1) */
 void quartz_sample_length(void) {
     static SAMPLE sample;
     LONG room = nondet_long(), before = nondet_long(), length = nondet_long();
@@ -122,7 +126,8 @@ void quartz_sample_length(void) {
     __CPROVER_assert(sample_length(&sample) == (hr == S_OK ? length : before) && sample_size(&sample) == room, "断ったら変えない");
 }
 
-/* cbmc::proof */
+/* 範囲: quartz.c の CreateObject の標本の入れ物 (CBMC)。IID の全ての 16 バイトと、メモリの足りるか足りないか。 */
+/* cbmc::proof unwind(4) */
 void quartz_create_pool(void) {
     GUID iid = any_guid();
     BOOL known = same(&iid, &IID_IUnknown) || same(&iid, &IID_IMemAllocator);
@@ -139,7 +144,8 @@ void quartz_create_pool(void) {
     __CPROVER_assert(heap_empty || last_error == 0, "最後のエラーは 0");
 }
 
-/* cbmc::proof */
+/* 範囲: quartz.c の CreateObject のフィルタグラフ (CBMC)。IID の全ての 16 バイトと、メモリの足りるか足りないか。測っていない IID は互換層が止める。 */
+/* cbmc::proof unwind(14) */
 void quartz_create_graph(void) {
     GUID iid = any_guid();
     void *made = (void *)3;
@@ -158,7 +164,8 @@ void quartz_create_graph(void) {
     __CPROVER_assert(last_error == 0, "最後のエラーは 0");
 }
 
-/* cbmc::proof */
+/* 範囲: quartz.c の IMediaEventSink::Notify (CBMC)。任意の知らせと引数・描き手の数・窓の有無、並んだ知らせの無いグラフ。並行に動く他のスレッドを除く。 */
+/* cbmc::proof unwind(2) */
 void quartz_notify(void) {
     static GRAPH graph;
     LONG code = nondet_long(), first = nondet_long(), second = nondet_long();

@@ -1,5 +1,5 @@
 /*
- * guest/crt/threadpool.c の関数の証明 (CBMC。scripts/ci/kani.py が動かし、docs/proofs.tsv が展開の上限と範囲を持つ)。ビルドする
+ * guest/crt/threadpool.c の関数の証明 (CBMC。`sake-ci kani` が動かす)。ビルドする
  * DLL と同じ本体を取り込む。例外を上げる関数は、番号を覚えて戻る (続けられる例外を、ハンドラが続けたとき)。
  */
 #include "lane.h"
@@ -182,7 +182,8 @@ static BOOL judged(const ENVIRON *environ, BOOL made, DWORD before) {
     return made;
 }
 
-/* cbmc::proof */
+/* 範囲: 100 ナノ秒の数をミリ秒へ切り上げる割り算 (CBMC)。一つの桁は全ての余りと桁、桁の続け方は代表の値。 */
+/* cbmc::proof unwind(5) */
 void threadpool_millis(void) {
     DWORD before = nondet_dword();
     DWORD next = nondet_dword();
@@ -197,7 +198,8 @@ void threadpool_millis(void) {
     __CPROVER_assert(milliseconds_of(0) == 0 && milliseconds_of(1u) == 1u && milliseconds_of(~0ull) == ~0ull / 10000u + 1u, "両端");
 }
 
-/* cbmc::proof */
+/* 範囲: CreateThreadpoolWork (CBMC)。任意の版・フラグ・優先の環境、記憶とスレッドが取れない全ての場合。並行に動く他のスレッドを除く。 */
+/* cbmc::proof unwind(4) */
 void threadpool_work_made(void) {
     DWORD before = begin();
     ENVIRON environ = any_environ();
@@ -232,7 +234,8 @@ static Object *asked_work(DWORD times, DWORD before) {
     return work;
 }
 
-/* cbmc::proof */
+/* 範囲: 二回までの仕事を頼み、取り消して待ち、閉じる (CBMC)。関数が動いているかの全ての場合。 */
+/* cbmc::proof unwind(4) */
 void threadpool_work_cancel(void) {
     DWORD before = begin();
     DWORD times = nondet_dword();
@@ -247,7 +250,8 @@ void threadpool_work_cancel(void) {
     __CPROVER_assert(finals == 1u && released == 1u && !common_lane.users && error_word == before && !locked && !raises, "静かなら、閉じたときに放す");
 }
 
-/* cbmc::proof */
+/* 範囲: 二回頼んだ仕事を閉じ、残りが動いてから放す (CBMC)。関数が動いているかの全ての場合。 */
+/* cbmc::proof unwind(4) */
 void threadpool_work_close(void) {
     DWORD before = begin();
     Object *work = asked_work(2u, before);
@@ -267,7 +271,8 @@ void threadpool_work_close(void) {
     __CPROVER_assert(finals == 1u && released == 1u && !common_lane.queued && !common_lane.users, "残りが全て終わってから放す");
 }
 
-/* cbmc::proof */
+/* 範囲: TrySubmitThreadpoolCallback を頼んで一度動かす (CBMC)。任意の版・フラグ・優先の環境、記憶とスレッドが取れない全ての場合。 */
+/* cbmc::proof unwind(4) */
 void threadpool_simple(void) {
     DWORD before = begin();
     ENVIRON environ = any_environ();
@@ -283,7 +288,8 @@ void threadpool_simple(void) {
     __CPROVER_assert(finals == 1u && !common_lane.users && released == allocated, "一度動けば放す");
 }
 
-/* cbmc::proof */
+/* 範囲: タイマー一つを作る・置く・動かす・閉じる (CBMC)。任意の間隔、過ぎた全ての時刻と 10001 単位の長さ。 */
+/* cbmc::proof unwind(5) */
 void threadpool_timer_life(void) {
     DWORD before = begin();
     LONGLONG due;
@@ -328,7 +334,8 @@ void threadpool_timer_life(void) {
     __CPROVER_assert(raises == 5u && error_word == ERROR_INVALID_PARAMETER, "NULL は例外");
 }
 
-/* cbmc::proof */
+/* 範囲: 待ち一つを作る・置く・済ませる・閉じる (CBMC)。任意の対象と断る状態、合図と時間切れ、取り消すかの全ての場合。 */
+/* cbmc::proof unwind(5) */
 void threadpool_wait_life(void) {
     DWORD before = begin();
     HANDLE object = (HANDLE)nondet_dword();
@@ -367,7 +374,8 @@ void threadpool_wait_life(void) {
     __CPROVER_assert(raises == 2u && error_word == ERROR_INVALID_PARAMETER, "NULL は例外");
 }
 
-/* cbmc::proof */
+/* 範囲: 自分の置き場を作る・上限と下限を変える・閉じる (CBMC)。0 でない任意の上限と 2 までの下限、スレッドが取れない全ての場合、仕事があるかどうか。 */
+/* cbmc::proof unwind(4) */
 void threadpool_pool_life(void) {
     DWORD before = begin();
     DWORD most = nondet_dword();
@@ -416,7 +424,8 @@ void threadpool_pool_life(void) {
     __CPROVER_assert(raises == 3u, "NULL は例外");
 }
 
-/* cbmc::proof */
+/* 範囲: 仕事二つの組を片付ける (CBMC)。任意の cleanup、取り消すかの全ての場合。 */
+/* cbmc::proof unwind(3) */
 void threadpool_group_life(void) {
     DWORD before = begin();
     ENVIRON environ = {.version = 1u, .cancel = cancel_function, .finalize = finalizes};
@@ -440,7 +449,8 @@ void threadpool_group_life(void) {
     __CPROVER_assert(raises == 2u, "NULL は例外");
 }
 
-/* cbmc::proof */
+/* 範囲: 動いていて残りもある仕事の組を取り消して片付ける (CBMC)。先に閉じたかの全ての場合。 */
+/* cbmc::proof unwind(3) */
 void threadpool_group_busy(void) {
     DWORD before = begin();
     ENVIRON environ = {.version = 1u, .cancel = cancel_function, .finalize = finalizes};
@@ -461,7 +471,8 @@ void threadpool_group_busy(void) {
     __CPROVER_assert(finals == 1u && cancels == !closed, "閉じた物には取り消しの関数を呼ばない");
 }
 
-/* cbmc::proof */
+/* 範囲: 動いている関数の中から使う関数 (CBMC)。任意のスレッドの数と上限、一度目・二度目・NULL。 */
+/* cbmc::proof unwind(3) */
 void threadpool_instance(void) {
     DWORD before = begin();
     static CRITICAL_SECTION section = {1u};

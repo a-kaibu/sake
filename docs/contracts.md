@@ -13,7 +13,7 @@ pub fn poll_effect(&mut self) -> Option<Effect> {
 
 | 印 | 指すもの |
 | --- | --- |
-| `@test(名前)` | 試験の関数。試験の一覧 (docs/tests.txt) の行 `crate::binary module::name` でも指せる |
+| `@test(名前)` | 試験の関数。`crate::binary module::name` でも指せる |
 | `@kani(名前)` | Kani の証明 |
 
 sake-lint の `evidence-marks` は、印の指す試験と証明が実在することだけを確かめる。文と本体が食い違わないかは

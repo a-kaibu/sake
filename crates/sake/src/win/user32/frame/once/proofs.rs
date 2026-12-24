@@ -15,6 +15,7 @@ fn history(number: u8) -> History {
     }
 }
 
+/// 範囲: 二つの準備それぞれの全5状態。LoadStringW の観測の合成、不明の保持、共有APIへの投影と GetSystemMetrics の番号別の範囲。Windows 自体の振る舞いは縦断試験。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_metric_wide_history_scope() {

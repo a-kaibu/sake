@@ -16,7 +16,7 @@ unsigned int nondet_word(void);
 
 /* 番号に直した x87 の制御語は、同じ制御語に戻る (決めの無い精度の 01 だけは 64 ビットの 11 になる)。逆も同じ (24 ビットに
  * なる番号の精度の 11 だけが違う)。 */
-/* cbmc::proof */
+/* cbmc::proof unwind(14) */
 void control_x87_names(void) {
     unsigned int word = nondet_word() & X87_CONTROLLED;
     unsigned int names = nondet_word() & X87_NAMES;
@@ -27,7 +27,7 @@ void control_x87_names(void) {
 }
 
 /* 番号に直した MXCSR の制御の欄は同じ欄に戻り、逆も同じ。 */
-/* cbmc::proof */
+/* cbmc::proof unwind(14) */
 void control_sse_names(void) {
     unsigned int word = nondet_word() & SSE_CONTROLLED;
     unsigned int names = nondet_word() & SSE_NAMES;

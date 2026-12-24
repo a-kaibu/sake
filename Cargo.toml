@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-num", "crates/sake-isa", "crates/sake-arm64", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake-mem", "crates/sake-core", "crates/sake-raster", "crates/sake-pe", "crates/sake-shader", "crates/sake-font", "crates/sake-vector", "crates/sake-variant", "crates/sake-shape", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-image", "crates/sake-files", "crates/sake-gl", "crates/sake-mac", "crates/sake-process", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-win64", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux", "crates/sake-unit", "crates/sake-unit-macros", "crates/sake-trials"]
+members = ["crates/sake-num", "crates/sake-isa", "crates/sake-arm64", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake-mem", "crates/sake-core", "crates/sake-raster", "crates/sake-pe", "crates/sake-shader", "crates/sake-font", "crates/sake-vector", "crates/sake-variant", "crates/sake-shape", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-image", "crates/sake-files", "crates/sake-gl", "crates/sake-mac", "crates/sake-process", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-win64", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux", "crates/sake-unit", "crates/sake-unit-macros", "crates/sake-trials", "crates/sake-ci"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -26,7 +26,7 @@ serde_json = "1"
 libm = "0.2.16"
 # 固定の配置の構造体とバイト列の読み書きを、型から作る (unsafe は zerocopy の中だけ)。
 zerocopy = { version = "0.8", features = ["derive"] }
-# kome は revision を固定して使う。更新するときは scripts/ci/test.sh (縦断シナリオを含む) を通す。
+# kome は revision を固定して使う。更新するときは `sake-ci test ""` (全ての試験) を通す。
 kome = { git = "https://github.com/komodaru/kome", rev = "0be5d06535e6d81711f72904e4c38da6f59ffe55" }
 sake-core = { path = "crates/sake-core" }
 sake-raster = { path = "crates/sake-raster" }
@@ -219,8 +219,8 @@ opt-level = 2
 [profile.test.package.kome]
 opt-level = 2
 # sake は大きく、試験の build の時間のほとんどを LLVM の最適化と ThinLTO が使う (1 行直した後の crates/sake-unit の build が
-# 最適化して 43 秒、しないで 17 秒。4 コア)。手元と PR は最適化せず、全ての試験を走らせる毎朝の run は最適化する (scripts/ci/test.sh と
-# test_map.py が opt-level = 2 を渡す)。デバッグ情報は行番号の表だけ (backtrace の場所は出る)。
+# 最適化して 43 秒、しないで 17 秒。4 コア)。手元と PR は最適化せず、全ての試験を走らせる毎朝の run は最適化する (`sake-ci test` と
+# `sake-ci map` が opt-level = 2 を渡す)。デバッグ情報は行番号の表だけ (backtrace の場所は出る)。
 [profile.test.package.sake]
 opt-level = 0
 debug = "line-tables-only"

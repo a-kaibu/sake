@@ -450,11 +450,22 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-ci]
+about = "変更に関わる検査を選んで走らせる開発の道具: 試験・証明・篩型・実機の照合と CI のジョブの選び方、試験の通る関数の表、ビルドの途中結果の引き継ぎ"
+dependencies = ["sake-guestbuild", "serde", "serde_json", "toml"]
+unsafe = false
+host_io = ["src/build.rs", "src/git.rs", "src/main.rs", "src/run.rs", "src/scope.rs", "src/trace.rs"]
+io_paths = []
+real_time = ["src/build.rs"]
+thread_locals = []
+process_globals = []
+executable = true
+
 [component.sake-trials]
 about = "実ゲームの体験版で sake を確かめる開発の道具: 数の継続ベンチ、実行器どうしの比較、題名の画面に着くか、Windows の画面の記録、置き場との出し入れ"
 dependencies = ["ruzstd", "sake-guestbuild", "sake-raster", "serde_json", "sha2", "tar"]
 unsafe = false
-host_io = ["src/host.rs", "src/main.rs", "src/record.rs", "src/runs.rs", "src/store.rs"]
+host_io = ["src/main.rs", "src/record.rs", "src/runs.rs", "src/store.rs"]
 io_paths = []
 real_time = ["src/record.rs", "src/runs.rs", "src/store.rs"]
 thread_locals = []

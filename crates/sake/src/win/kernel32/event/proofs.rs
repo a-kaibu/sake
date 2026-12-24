@@ -3,6 +3,7 @@
 
 use super::Mark;
 
+/// 範囲: 2 つの変え方。
 #[kani::proof]
 #[kani::unwind(1)]
 fn event_mark_counts() {

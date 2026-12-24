@@ -5,6 +5,7 @@ use crate::win::api::TRUE;
 use crate::win::ctx::FromArg;
 use crate::win::error::WinError;
 
+/// 範囲: information_step の全 u32 の種類・置き場・長さと compatibility_answer の全 u32 の値。
 #[kani::proof]
 #[kani::unwind(1)]
 fn heap_set_information_steps() {

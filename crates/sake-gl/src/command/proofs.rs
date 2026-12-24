@@ -41,6 +41,7 @@ fn sets(command: &Command, word: u32, known: bool, held: impl Fn(&Context) -> u3
     assert!(held(&context) == if known { word } else { before });
 }
 
+/// 範囲: 全ての 32 ビットの語。語を一つ受け取る七つの呼び出しの受け付け方と残る語。
 #[kani::proof]
 #[kani::unwind(33)]
 fn gl_command_words() {

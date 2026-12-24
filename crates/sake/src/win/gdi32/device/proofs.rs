@@ -1,4 +1,4 @@
-//! 装置のビットマップの Kani ハーネス。対象関数と入力範囲は docs/proofs.tsv。
+//! 装置のビットマップの Kani ハーネス。
 
 use crate::win::gdi32::surface::Rgb;
 use crate::win::gdi32::{Device, Format, Spare};
