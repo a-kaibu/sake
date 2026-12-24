@@ -1,9 +1,17 @@
 //! PNG の読み方の試験。途中で終わるか壊れた流れのファイルは、中身を圧縮しない区画に入れて組み立てる。
 
 use super::{nearest, single};
-use crate::file::inflate::adler;
 use crate::file::tests::{blocks, code, digest, files, matched, number, numbers, opened, part, text, value};
 use crate::file::{File, Picture};
+
+/// Adler-32 の検査の数 (RFC 1950)。組み立てる流れの終わりに置く。
+fn adler(data: &[u8]) -> u32 {
+    let (low, high) = data.iter().fold((1_u32, 0_u32), |(low, high), &byte| {
+        let low = low.wrapping_add(u32::from(byte)) % 65521;
+        (low, high.wrapping_add(low) % 65521)
+    });
+    high.wrapping_shl(16) | low
+}
 
 /// 流れの終わり方。番号は記録の番号。
 #[derive(Clone, Copy, PartialEq, Eq)]

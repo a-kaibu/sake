@@ -10,6 +10,7 @@ description = "絵の画素: 画素の形式・形式の間の変換・パレッ
 # 依存は篩型の注釈 (flux-rs、属性だけ) と解読の crate だけ (architecture.toml)。
 [dependencies]
 flux-rs.workspace = true
+zlib-rs.workspace = true
 zune-jpeg.workspace = true
 
 [dev-dependencies]
