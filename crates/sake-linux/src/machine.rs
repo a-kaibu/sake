@@ -3,7 +3,7 @@
 //! システムコールの番号と引数をどのレジスタで受けるか、CPU の例外がどのシグナルになるかは CPU ごとに違う。[`crate::run`] は
 //! [`Machine`] だけを見る。
 
-use sake::host::Clock;
+use sake_core::host::Clock;
 use sake_guestmem::region::Region;
 
 use crate::abi::Abi;
@@ -45,10 +45,6 @@ pub trait Machine {
     type Region: Region;
 
     /// 内容を置く所を作り、実行を始める。
-    ///
-    /// # 契約
-    /// - 後: 何も置いていない所
-    /// - 変える: self
     fn begin(&mut self) -> Self::Region;
 
     /// CPU の機能の語 (AT_HWCAP)。
@@ -57,14 +53,13 @@ pub trait Machine {
     /// - 後: 実行できる命令の組だけのビット @test(the_first_stack_is_the_one_linux_makes)
     ///
     /// 篩型で絞らない: 旗の組だけを返す
-    #[flux_rs::spec(fn(&Self) -> u64)]
     fn features(&self) -> u64;
 
     /// 実行ファイルを始める状態にする。`pointer` はスタックポインタ。
     ///
     /// # 契約
     /// - 拒む: CPU の番地の幅に収まらなければ内部の状態の誤り
-    /// - 後: `entry` から始まり、他のレジスタは 0 @test(the_first_stack_is_the_one_linux_makes)
+    /// - 後: `entry` から始まり、他のレジスタは 0 で、前の実行ファイルの状態は残らない @test(the_first_stack_is_the_one_linux_makes) @test(running_programs_match_linux)
     /// - 変える: self
     /// - 失敗: 何も変えない
     ///
@@ -73,12 +68,6 @@ pub trait Machine {
     fn start(&mut self, entry: u64, pointer: u64) -> Result<(), End>;
 
     /// 次に実行する命令の番地。
-    ///
-    /// # 契約
-    /// - 後: 命令の失敗で止まった後なら、その命令の番地
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
-    #[flux_rs::spec(fn(&Self) -> u64)]
     fn pc(&self) -> u64;
 
     /// `left` 個までの命令を実行し、止まった理由と実行した数を返す。

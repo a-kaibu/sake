@@ -55,7 +55,6 @@ const CREATE_LINKS: [(usize, usize); 2] = [(36, 22), (40, 26)];
 /// - 後: 表に無いメッセージは扱わない使い方、番号が尽きたなら資源の限り @test(sake::win16 what_is_not_listed_is_named)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(Refused) -> End)]
 pub(super) fn unshaped(refusal: Refused) -> End {
     match refusal {
         Refused::Unlisted => unsupported("WindowProc", Win16Case::MessageShape),
@@ -87,7 +86,6 @@ fn string_at(win: &Windows, env: &mut Env<'_>, at: u32) -> Result<Vec<u8>, End> 
 /// - 後: 位置 `at` からの 4 バイトの値 @test(sake::win16gui a_window_procedure_sees_narrow_messages)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(&[u8], usize) -> Result<u32, End>)]
 fn long_at(bytes: &[u8], at: usize) -> Result<u32, End> {
     bytes.get(at..).and_then(<[u8]>::first_chunk::<4>).copied().map(u32::from_le_bytes).ok_or(state("メッセージの構造体の長さ"))
 }
@@ -224,7 +222,6 @@ fn written_back(win: &mut Windows, env: &mut Env<'_>, returned: &Returned) -> Re
 /// - 後: 書き戻す構造体の欄 @test(sake::win16gui a_window_procedure_sees_narrow_messages)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<&[Field]>)]
 pub(super) fn written(message: u32, word: u32) -> Option<&'static [Field]> {
     match shape(message, word)? {
         Shape::Struct(fields) => Some(fields),

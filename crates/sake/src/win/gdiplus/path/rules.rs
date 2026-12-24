@@ -50,7 +50,6 @@ pub(in crate::win) struct Path {
 /// - 後: 一点だけの道か、全体が図形の並びなら真 @test(the_types_match_the_windows_grid) @kani(gdiplus_path_types)
 ///
 /// 篩型で絞らない: 種類のバイトはゲストの値でどの値でも
-#[flux_rs::spec(fn(&[u8]) -> bool)]
 pub(super) fn admits(types: &[u8]) -> bool {
     if types.len() == 1 {
         return true;
@@ -97,12 +96,6 @@ pub(super) fn admits(types: &[u8]) -> bool {
 
 impl Path {
     /// 塗りの決まり `fill` の空の道。
-    ///
-    /// # 契約
-    /// - 後: 点の無い道
-    ///
-    /// 篩型で絞らない: 番号はゲストの値でどの値でも
-    #[flux_rs::spec(fn(u32) -> Self)]
     pub(super) const fn new(fill: u32) -> Path {
         Path { fill, nodes: Vec::new() }
     }
@@ -113,7 +106,6 @@ impl Path {
     /// - 後: 種類の並びが図形の並び ([`admits`]) なら、始めの種類を 0 に直した点を持つ道、他は点の無い道 @test(sake::guests gdippath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と種類はゲストの値でどの値でも
-    #[flux_rs::spec(fn(u32, &[Point], &[u8]) -> Self)]
     pub(super) fn of(fill: u32, points: &[Point], types: &[u8]) -> Path {
         let mut path = Path::new(fill);
         if admits(types) {
@@ -128,17 +120,11 @@ impl Path {
     }
 
     /// 点の位置の並び。
-    ///
-    /// # 契約
-    /// - 後: 点の順の位置
     pub(in crate::win::gdiplus) fn points(&self) -> Vec<Point> {
         self.nodes.iter().map(|node| node.at).collect()
     }
 
     /// 終わりの点が図形を閉じるか。
-    ///
-    /// # 契約
-    /// - 後: 終わりの点に閉じる印があれば真。点が無ければ偽
     pub(in crate::win::gdiplus) fn is_closed(&self) -> bool {
         self.nodes.last().is_some_and(|node| node.kind & CLOSE != 0)
     }

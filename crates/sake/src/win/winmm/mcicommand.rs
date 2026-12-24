@@ -3,6 +3,7 @@
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{DeviceNumber, Flags, MessageNumber};
 use crate::win::cases::WinmmCase;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::folders::Chars;
@@ -87,22 +88,22 @@ const OPEN_TYPE: u32 = 0x2000;
 /// - 失敗: 変えうる ctx — 命令の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (id, command, flags, param): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    if command == MCI_OPEN {
-        return open_command(ctx, api, chars, (id, flags, param));
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End>)]
+fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (id, command, flags, param): (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End> {
+    if command.0 == MCI_OPEN {
+        return open_command(ctx, api, chars, (id.0, flags.0, param.get()));
     }
-    if id == ALL_DEVICES {
+    if id.0 == ALL_DEVICES {
         return Err(unsupported(api, WinmmCase::UnmeasuredMciDevice));
     }
-    match ctx.dll().decks.owner(id) {
-        Some(owner) if owner == ctx.thread() => return wave_command(ctx, api, id, (command, flags, param)),
+    match ctx.dll().decks.owner(id.0) {
+        Some(owner) if owner == ctx.thread() => return wave_command(ctx, api, id.0, (command.0, flags.0, param.get())),
         Some(_) => return Err(unsupported(api, WinmmCase::MciOfOtherThread)),
         None => {}
     }
-    if ctx.dll().movies.knows(id) {
+    if ctx.dll().movies.knows(id.0) {
         return match chars {
-            Chars::Ansi => mcimovie::command(ctx, id, command, flags, param),
+            Chars::Ansi => mcimovie::command(ctx, id.0, command.0, flags.0, param.get()),
             Chars::Wide => Err(unsupported(api, WinmmCase::WideMovieCommand)),
         };
     }
@@ -322,8 +323,8 @@ fn query(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (command, fla
 /// - 失敗: 変えうる ctx — [`send_command`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn mci_send_command_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End>)]
+fn mci_send_command_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End> {
     send_command(ctx, "mciSendCommandA", Chars::Ansi, args)
 }
 
@@ -336,7 +337,7 @@ fn mci_send_command_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (u32, u32, u32, u32)) 
 /// - 失敗: 変えうる ctx — [`send_command`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn mci_send_command_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End>)]
+fn mci_send_command_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End> {
     send_command(ctx, "mciSendCommandW", Chars::Wide, args)
 }

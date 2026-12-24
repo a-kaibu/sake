@@ -1,152 +1,55 @@
-//! 黙った代用の台帳: 整数の変換に失敗したら別の値で続ける書き方 (`try_from(..).unwrap_or(..)`) は増やさない。
+//! 整数の変換の失敗を、その場で選んだ値で読み替えない (`try_from(..).unwrap_or(..)`)。
 //!
-//! 変換の失敗を 0 や最大値に読み替えると、ゲストへ書く値や表の添字が黙って変わる。型で失敗しない形
-//! (`guest::host_len` のように幅をコンパイル時に確かめる、範囲の決まった値を列挙型で持つ、`checked_*` と `?`
-//! で拒む) へ直していく (こた 2026-12-19「守ってるところ以外も積極的に」)。残りはファイルごとの数を
-//! docs/silent-fallbacks.tsv に載せ、増えたら落ち、減ったら台帳を同じ数へ減らさせる (減らす一方)。
+//! 変換の失敗を 0 や最大値に読み替えると、ゲストへ書く値や表の添字が黙って変わる。標準の `Result` の書き方なので型では
+//! 禁じられない。値の変わらない変換・端で止める変換は sake-num が持ち、それ以外は `?` で拒む。
 
-use crate::{Repo, Report, Rule};
+use crate::{Repo, Report};
 
-/// 台帳。
-const FALLBACKS_TSV: &str = "docs/silent-fallbacks.tsv";
+/// 失敗を別の値で読み替えるメソッド。
+const FALLBACKS: [&str; 3] = [".unwrap_or(", ".unwrap_or_else(", ".unwrap_or_default()"];
 
-/// 行の中の、変換の失敗を別の値で読み替える所 (`try_from(` の閉じ括弧の直後が `.unwrap_or(`) の数。
-///
-/// # 契約
-/// - 後: 註釈の前の部分で、`try_from(` に対応する `)` の直後が `.unwrap_or(` か `.unwrap_or_else(` か
-///   `.unwrap_or_default()` である数
-fn fallbacks(line: &str) -> usize {
-    let code = crate::code(line);
-    let mut count = 0usize;
-    let mut rest = code;
-    while let Some(at) = rest.find("try_from(") {
-        let after = rest.get(at.saturating_add("try_from(".len())..).unwrap_or("");
+/// `try_from(` の閉じ括弧の直後 (空白と改行を挟んでよい) に [`FALLBACKS`] の続く所の、`try_from` の位置。
+fn fallbacks(text: &str) -> Vec<usize> {
+    let after = |at: usize| {
         let mut depth = 1usize;
-        let mut end = None;
-        for (index, byte) in after.bytes().enumerate() {
-            match byte {
-                b'(' => depth = depth.saturating_add(1),
-                b')' => {
-                    depth = depth.saturating_sub(1);
-                    if depth == 0 {
-                        end = Some(index);
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        let Some(end) = end else { break };
-        let tail = after.get(end.saturating_add(1)..).unwrap_or("");
-        if [".unwrap_or(", ".unwrap_or_else(", ".unwrap_or_default()"].iter().any(|fallback| tail.starts_with(fallback)) {
-            count = count.saturating_add(1);
-        }
-        rest = after;
-    }
-    count
+        let rest = text.get(at..)?;
+        let end = rest.bytes().position(|byte| {
+            depth = match byte {
+                b'(' => depth.saturating_add(1),
+                b')' => depth.saturating_sub(1),
+                _ => depth,
+            };
+            depth == 0
+        })?;
+        Some(rest.get(end.saturating_add(1)..)?.trim_start())
+    };
+    text.match_indices("try_from(")
+        .filter(|(at, open)| after(at.saturating_add(open.len())).is_some_and(|tail| FALLBACKS.iter().any(|fallback| tail.starts_with(fallback))))
+        .map(|(at, _)| at)
+        .collect()
 }
 
-/// 製品のコード (crates/*/src、sake-lint を除く) のファイルごとの数。0 のファイルは載せない。
-///
-/// # 契約
-/// - 後: 道筋の順の、数が 1 以上のファイルと数
-pub fn counted(repo: &Repo) -> Vec<(String, usize)> {
-    let mut rows = Vec::new();
-    for (path, text) in repo.under("crates/", ".rs") {
-        if !path.contains("/src/") || path.starts_with("crates/sake-lint/") {
-            continue;
-        }
-        let count = text.lines().map(fallbacks).sum::<usize>();
-        if count > 0 {
-            rows.push((path.to_owned(), count));
-        }
-    }
-    rows.sort();
-    rows
-}
-
-/// 台帳と数が同じか。
-pub fn silent_fallbacks(repo: &Repo, report: &mut Report) {
-    let mut listed: Vec<(String, usize, usize)> = Vec::new();
-    for (at, line) in repo.text(FALLBACKS_TSV).lines().enumerate() {
-        let row = at.saturating_add(1);
-        if line.starts_with('#') || line.is_empty() {
-            continue;
-        }
-        let Some((path, count)) = line.split_once('\t') else {
-            report.add(FALLBACKS_TSV, row, "`道筋<TAB>数` の形でない");
-            continue;
-        };
-        let Ok(count) = count.parse::<usize>() else {
-            report.add(FALLBACKS_TSV, row, format!("数 `{count}` が読めない"));
-            continue;
-        };
-        listed.push((path.to_owned(), count, row));
-    }
-    let counted = counted(repo);
-    for (path, count) in &counted {
-        match listed.iter().find(|(listed_path, _, _)| listed_path == path) {
-            None => report.add(path, 1, format!("変換の失敗を別の値で読み替える所 (try_from(..).unwrap_or(..)) が {count} か所増えた。失敗しない型にするか、拒む")),
-            Some((_, was, row)) if count > was => {
-                report.add(path, 1, format!("変換の失敗を別の値で読み替える所 (try_from(..).unwrap_or(..)) が {was} から {count} に増えた。失敗しない型にするか、拒む (台帳 {FALLBACKS_TSV}:{row})"));
-            }
-            Some((_, was, row)) if count < was => report.add(FALLBACKS_TSV, *row, format!("{path} は {count} か所に減った。台帳を {count} にする")),
-            Some(_) => {}
-        }
-    }
-    for (path, _, row) in &listed {
-        if !counted.iter().any(|(counted_path, _)| counted_path == path) {
-            report.add(FALLBACKS_TSV, *row, format!("{path} にはもう無い。行を消す"));
+/// 製品のコード (crates/*/src) に、変換の失敗を読み替える所が無い。
+pub(crate) fn silent_fallbacks(repo: &Repo, report: &mut Report) {
+    for (path, text) in repo.product() {
+        for at in fallbacks(text) {
+            let line = text.get(..at).map_or(1, |before| before.matches('\n').count().saturating_add(1));
+            report.add(path, line, "変換の失敗を別の値で読み替えない。端で止めるなら sake_num::Clamped、起こらないなら host_len・len64、ゲストへ返す値なら `?` で拒む");
         }
     }
 }
-
-/// 自己試験: 新しい読み替えを書く。
-fn new_fallback(repo: &mut Repo) {
-    repo.append("crates/sake/src/guest.rs", &["fn broken(value: u64) -> u32 {\n    u32::try_", "from(value).unwrap_or(0)\n}\n"].concat());
-}
-
-/// 自己試験: 台帳の最初の行の数を一つ多くしたまま (直した後に台帳を減らさない)。
-fn stale_count(repo: &mut Repo) {
-    repo.edit(FALLBACKS_TSV, |text| {
-        let mut out = String::new();
-        let mut changed = false;
-        for line in text.lines() {
-            match line.split_once('\t') {
-                Some((path, count)) if !changed && !line.starts_with('#') => {
-                    let more = count.parse::<usize>().map_or(1, |count| count.saturating_add(1));
-                    out.push_str(&format!("{path}\t{more}\n"));
-                    changed = true;
-                }
-                _ => {
-                    out.push_str(line);
-                    out.push('\n');
-                }
-            }
-        }
-        out
-    });
-}
-
-/// 規則。
-pub(crate) const RULE: Rule = Rule {
-    id: "silent-fallbacks",
-    kind: crate::Kind::Ledger,
-    about: "整数の変換に失敗したら別の値で続ける所 (try_from(..).unwrap_or(..)) は、docs/silent-fallbacks.tsv のファイルごとの数より増やさず、減ったら台帳も減らす",
-    check: silent_fallbacks,
-    breaks: &[new_fallback, stale_count],
-};
 
 #[cfg(test)]
 mod tests {
-    use super::fallbacks;
+    use crate::tests::found;
 
     #[test]
-    fn fallbacks_are_counted_after_the_matching_parenthesis() {
-        assert_eq!(fallbacks("let a = u32::try_from(x.len()).unwrap_or(0);"), 1);
-        assert_eq!(fallbacks("let a = usize::try_from(f(g(1))).unwrap_or_else(|_| 0) + i32::try_from(y).unwrap_or(1);"), 2);
-        assert_eq!(fallbacks("let a = u32::try_from(x).ok()?.unwrap_or(0);"), 0);
-        assert_eq!(fallbacks("let a = u32::try_from(x).map_err(|_| e)?;"), 0);
-        assert_eq!(fallbacks("// u32::try_from(x).unwrap_or(0)"), 0);
+    fn a_failed_conversion_is_not_replaced_by_a_value() {
+        let with = |line: &str| found("silent-fallbacks", &[("crates/a/src/lib.rs", line)]).len();
+        assert_eq!(with("let a = u32::try_from(x.len()).unwrap_or(0);"), 1);
+        assert_eq!(with("let a = usize::try_from(f(g(1))).unwrap_or_else(|_| 0) + i32::try_from(y)\n    .unwrap_or_default();"), 2);
+        assert_eq!(with("let a = u32::try_from(x).ok()?.checked_add(1).unwrap_or(0);"), 0);
+        assert_eq!(with("let a = u32::try_from(x).map_err(|_| e)?;"), 0);
+        assert_eq!(with("let a = u32::clamped(x);"), 0);
     }
 }

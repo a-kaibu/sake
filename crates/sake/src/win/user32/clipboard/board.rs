@@ -27,7 +27,6 @@ impl PlacedBlock {
     /// - 後: [`Self::within`] が `pid` にだけ `handle` を返す @kani(clipboard_handles_stay_in_their_process)
     ///
     /// 篩型で絞らない: 番号と手はどの値でも (持つだけ)
-    #[flux_rs::spec(fn(u32, u32) -> PlacedBlock)]
     pub(super) const fn new(pid: u32, handle: u32) -> PlacedBlock {
         PlacedBlock { pid, handle }
     }
@@ -39,7 +38,6 @@ impl PlacedBlock {
     /// - 後: 置いたときの手 @kani(clipboard_handles_stay_in_their_process)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, u32) -> Option<u32>)]
     pub(super) const fn within(self, pid: u32) -> Option<u32> {
         if self.pid == pid { Some(self.handle) } else { None }
     }
@@ -107,7 +105,6 @@ pub(in crate::win) struct Board {
 /// - 後: 文字の形式が一つでも在れば、無い文字の形式だけを CF_TEXT・CF_OEMTEXT・CF_UNICODETEXT の順に選ぶ。一つも無ければ何も選ばない @kani(clipboard_adds_the_missing_text_formats)
 ///
 /// 篩型で絞らない: 真偽はどの組でも (選ぶだけ)
-#[flux_rs::spec(fn(bool, bool, bool) -> [Option<TextFormat>; 3])]
 pub(super) const fn missing_texts(text: bool, oem: bool, wide: bool) -> [Option<TextFormat>; 3] {
     if !(text || oem || wide) {
         return [None, None, None];
@@ -125,7 +122,6 @@ pub(super) const fn missing_texts(text: bool, oem: bool, wide: bool) -> [Option<
 /// - 後: 誰も開いていないか、同じスレッドが同じ窓 (NULL を含む) で開いていれば真 @kani(clipboard_opens_for_one_window)
 ///
 /// 篩型で絞らない: 窓はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<(bool, Option<Hwnd>)>, Option<Hwnd>) -> bool)]
 pub(super) fn may_open(held: Option<(bool, Option<Hwnd>)>, window: Option<Hwnd>) -> bool {
     match held {
         Some((same_thread, opened)) => same_thread && opened == window,
@@ -199,7 +195,6 @@ impl Board {
     /// - 後: 空にする・置く・閉じるときに形式を足すたびに一つ進んだ数 @test(sake::guests clipboard2::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 通し番号はどの値でも (一周する)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn sequence(&self) -> u32 {
         self.sequence
     }
@@ -210,7 +205,6 @@ impl Board {
     /// - 後: 在る形式の数 @test(sake::guests clipboard::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (数えるだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) fn count(&self) -> u32 {
         let mut count: u32 = 0;
         for _ in &self.entries {

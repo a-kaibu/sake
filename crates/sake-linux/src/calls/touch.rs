@@ -1,6 +1,6 @@
 //! 時刻を変えるシステムコール: utime・utimes・futimesat・utimensat。
 
-use sake::host::{Clock, Console, Control};
+use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_files::{Path, Stamp, Time, Touch};

@@ -1,6 +1,6 @@
 //! Direct2D のインターフェイスの仮想関数の表。
 //!
-//! 並びは Windows SDK の d2d1.h・d2d1_1.h・d2d1_2.h の宣言の順で、guest/d2d.h と同じ (sake-lint の com-vtables が確かめる)。
+//! 並びは Windows SDK の d2d1.h・d2d1_1.h・d2d1_2.h の宣言の順で、guest/d2d.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 mod targets;

@@ -9,6 +9,8 @@
 //! 合図を取ったスレッドが持ち主になる。持ったまま終わったスレッドの mutex は捨てられ (持ち主を外して
 //! 合図を 1 にする)、次に持つスレッドへ一度だけ WAIT_ABANDONED を返す (guest/mutex.golden)。
 
+use crate::guest::Va;
+use crate::win::args::{AccessMask, Bool32};
 use crate::win::cases::Kernel32Case;
 use std::collections::BTreeMap;
 
@@ -207,11 +209,11 @@ fn open_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, access: u32, i
 /// - 失敗: 変えうる ctx — [`create_mutex`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Va)) -> Result<Reply, End>)]
+fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (Va, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "CreateMutexA";
-    let name = objects::read_name(ctx, API, name)?;
-    create_mutex(ctx, API, security, owned, name)
+    let name = objects::read_name(ctx, API, name.get())?;
+    create_mutex(ctx, API, security.get(), owned.0, name)
 }
 
 /// `CreateMutexW`。
@@ -223,11 +225,11 @@ fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (u32
 /// - 失敗: 変えうる ctx — [`create_mutex`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn create_mutex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Va)) -> Result<Reply, End>)]
+fn create_mutex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (Va, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "CreateMutexW";
-    let name = objects::read_name_wide(ctx, API, name)?;
-    create_mutex(ctx, API, security, owned, name)
+    let name = objects::read_name_wide(ctx, API, name.get())?;
+    create_mutex(ctx, API, security.get(), owned.0, name)
 }
 
 /// `OpenMutexA`。
@@ -239,11 +241,11 @@ fn create_mutex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (u32
 /// - 失敗: 変えうる ctx — [`open_mutex`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, Va)) -> Result<Reply, End>)]
+fn open_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "OpenMutexA";
-    let name = objects::read_name(ctx, API, name)?;
-    open_mutex(ctx, API, access, inherit, name)
+    let name = objects::read_name(ctx, API, name.get())?;
+    open_mutex(ctx, API, access.0, inherit.0, name)
 }
 
 /// `OpenMutexW`。
@@ -255,11 +257,11 @@ fn open_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, 
 /// - 失敗: 変えうる ctx — [`open_mutex`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_mutex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, Va)) -> Result<Reply, End>)]
+fn open_mutex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "OpenMutexW";
-    let name = objects::read_name_wide(ctx, API, name)?;
-    open_mutex(ctx, API, access, inherit, name)
+    let name = objects::read_name_wide(ctx, API, name.get())?;
+    open_mutex(ctx, API, access.0, inherit.0, name)
 }
 
 /// 一度放す。
@@ -271,11 +273,11 @@ fn open_mutex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, 
 /// - 失敗: 変えうる ctx — 合図を変えられなければ止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn release_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn release_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
     let process = ctx.process();
-    pseudo("ReleaseMutex", handle)?;
-    let Some(Object::Mutex(key)) = ctx.core().handles.get(Handle(handle)) else {
+    pseudo("ReleaseMutex", handle.0)?;
+    let Some(Object::Mutex(key)) = ctx.core().handles.get(handle) else {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     };
     let me = caller(ctx, ctx.thread())?;
@@ -308,7 +310,6 @@ pub(super) fn signal_of(kernel32: &Kernel32, key: MutexKey) -> Result<ObjectId, 
 /// - 後: 持ち主が `me` なら真 @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Kernel32, MutexKey, u32) -> Result<bool, End>)]
 pub(super) fn holds(kernel32: &Kernel32, key: MutexKey, me: u32) -> Result<bool, End> {
     Ok(kernel32.mutexes.table.get(&key).ok_or(state("mutex のハンドルに状態が無い"))?.owner == Some(me))
 }

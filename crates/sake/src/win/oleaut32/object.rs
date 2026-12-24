@@ -25,7 +25,6 @@ impl Method {
     /// - 後: 0・4・8 @test(sake::guests errinfo::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn offset(self) -> u32 {
         match self {
             Method::Query => 0,

@@ -667,6 +667,28 @@ export class Sake {
     return this.command(this.exports.sake_run_linux, exe, args, options);
   }
 
+  // 実行ファイル `exe` (名前 `name`) を、体験版の場面の台本 `program` (crates/sake-trials の書くテキスト) に従って、仮想の
+  // 時計で動かし、台本の報告を結果の `report` に返す。`libraries` と `fonts` は、同じディレクトリの DLL と機械のフォントの [名前, 中身] の並び。
+  // 台本か指定が使えなければ、その理由を投げる。画面の絵は返さない。
+  runScenes(exe, { name, codepage, screen, program, libraries, fonts, stepLimit = (1n << 63n) - 1n }) {
+    for (const [font, files] of [[0, libraries], [1, fonts]]) {
+      for (const [file, contents] of files) {
+        const label = Buffer.from(file);
+        const at = this.exports.sake_beside(font, label.length, contents.length);
+        this.bytes(at, label.length).set(label);
+        this.bytes(at + label.length, contents.length).set(contents);
+      }
+    }
+    const words = Buffer.from([name, String(codepage), screen, program].join("\0"));
+    this.bytes(this.exports.sake_arguments(words.length), words.length).set(words);
+    this.bytes(this.exports.sake_input(exe.length), exe.length).set(exe);
+    this.resetRunMetrics();
+    const status = this.exports.sake_run_scenes(stepLimit) >>> 0;
+    const report = this.output();
+    if (status !== 0) throw new Error(report);
+    return { report };
+  }
+
   // 引数を置いて、コマンドの入口 `start` を呼ぶ。
   command(start, exe, args, { translate = true, eager = false, stepLimit = 1_000_000_000n }) {
     const words = Buffer.from(args.join("\0"));

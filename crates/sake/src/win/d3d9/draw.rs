@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9draw.golden、guest/d3d9coord.golden、guest/d3d9state.golden、guest/d3d9frame.golden): 場面の中で一度描いた後は場面の外でも描き、個数 0 は何もせず D3D_OK。
 //! 画素の規則は状態の組ごとに測ったものだけを持ち、他の組は止める。
 
+use crate::win::args::{ComObject, DataLength, Index, ValueType};
 use std::rc::Rc;
 
 use super::bits::{A8R8G8B8, X8R8G8B8};
@@ -40,7 +41,6 @@ impl Vertex {
     /// - 後: 語の並びの形 @test(sake::guests d3d9frame::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (分けるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     const fn from_fvf(fvf: u32) -> Option<Self> {
         match fvf {
             0x144 => Some(Vertex::Plain),
@@ -50,9 +50,6 @@ impl Vertex {
     }
 
     /// 頂点一つのバイト数。
-    ///
-    /// # 契約
-    /// - 後: 並べた欄の長さの和
     #[flux_rs::spec(fn(Self) -> usize{v: v == 28 || v == 32})]
     const fn bytes(self) -> usize {
         match self {
@@ -94,7 +91,6 @@ const FIXED_SAMPLER: [(u32, u32); 4] = [
 /// - 後: 状態の値の [`Pipeline::of`] @test(sake::guests d3d9draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 状態はどの値でも (測っていない組は拒む)
-#[flux_rs::spec(fn(&State, bool) -> Option<Pipeline>)]
 fn pipeline_of(state: &State, depth: bool) -> Option<Pipeline> {
     let render = |index: u32| state.word(Key::Render(index));
     let stage = |index: u32| state.word(Key::Stage(0, index));
@@ -130,7 +126,6 @@ fn pipeline_of(state: &State, depth: bool) -> Option<Pipeline> {
 /// - 後: 位置は 1/256 画素へ、半分は偶数へ丸めたもの @test(sake::guests d3d9draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (測っていない頂点は拒む)
-#[flux_rs::spec(fn(&[u8], Vertex) -> Option<Corner>)]
 fn corner(bytes: &[u8], vertex: Vertex) -> Option<Corner> {
     let mut words = bytes.as_chunks::<4>().0.iter().copied();
     let [x, y, z, rhw] = [words.next()?, words.next()?, words.next()?, words.next()?].map(f32::from_le_bytes);
@@ -155,7 +150,6 @@ fn corner(bytes: &[u8], vertex: Vertex) -> Option<Corner> {
 /// - 後: 状態の取り方で標本するテクスチャ @test(sake::guests d3d9draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(Shape, Rc<Vec<u8>>, Pipeline) -> Option<Sheet>)]
 fn sampled(shape: Shape, texels: Rc<Vec<u8>>, pipeline: Pipeline) -> Option<Sheet> {
     if pipeline.filter == Filter::Point && !(shape.width.is_power_of_two() && shape.height.is_power_of_two()) {
         return None;
@@ -211,7 +205,6 @@ impl Primitive {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 語はどの値でも (測っていない種類は拒む)
-    #[flux_rs::spec(fn(&str, u32) -> Result<Option<Self>, End>)]
     pub(super) fn from_word(api: &'static str, kind: u32) -> Result<Option<Self>, End> {
         match kind {
             0 | 7 => Ok(None),
@@ -229,7 +222,6 @@ impl Primitive {
     /// - 後: 並びなら三つずつ、帯と扇なら二つと一つずつ @kani(d3d9_vertex_counts)
     ///
     /// 篩型で絞らない: 個数はどの値でも (収まらなければ拒む)
-    #[flux_rs::spec(fn(Self, u32) -> Option<u32>)]
     pub(super) const fn vertices(self, count: u32) -> Option<u32> {
         match self {
             Primitive::List => count.checked_mul(3),
@@ -243,7 +235,6 @@ impl Primitive {
     /// - 後: 並びは続く三つずつ。帯は一つずつずらした三つで、奇数番は向きが揃うよう初めの二頂点を入れ替える。扇はどれも最初の頂点から始める @kani(d3d9_primitive_corners) @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (足りる頂点の番号かは [`triangles`] が見る)
-    #[flux_rs::spec(fn(Self, usize) -> [usize; 3])]
     pub(super) const fn numbers(self, index: usize) -> [usize; 3] {
         let (next, last) = (index.saturating_add(1), index.saturating_add(2));
         match self {
@@ -264,7 +255,6 @@ impl Primitive {
 /// - 後: 頂点の足りる限りの、描く順の三角形 @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9copy::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (足りなければ空)
-#[flux_rs::spec(fn(Primitive, usize) -> Vec<[usize; _]>)]
 fn triangles(kind: Primitive, count: usize) -> Vec<[usize; 3]> {
     let mut made = Vec::new();
     for index in 0..count {
@@ -375,27 +365,27 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, ki
 /// - 失敗: 変えうる ctx — 描いたことを覚えた後で止まる。頂点を読むために `Env::mem` で書き換えられる形で借りる。描く先は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn draw_primitive(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, start, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ValueType, Index, DataLength)) -> Result<Reply, End>)]
+pub(super) fn draw_primitive(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, start, count): (ComObject, ValueType, Index, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::DrawPrimitive";
-    let [buffer, offset, stride] = first_stream(ctx.dll(), API, this)?;
-    if count == 0 {
+    let [buffer, offset, stride] = first_stream(ctx.dll(), API, this.0)?;
+    if count.0 == 0 {
         return Ok(Reply::Return(D3D_OK));
     }
-    let kind = Primitive::from_word(API, kind)?;
-    if !admitted(ctx.dll_mut(), API, this)? {
+    let kind = Primitive::from_word(API, kind.0)?;
+    if !admitted(ctx.dll_mut(), API, this.0)? {
         return Ok(Reply::Return(INVALIDCALL));
     }
     let Some(kind) = kind else {
         return Ok(Reply::Return(D3D_OK));
     };
     let outside = || unsupported(API, D3d9Case::DrawVertex);
-    let vertices = kind.vertices(count).ok_or_else(outside)?;
+    let vertices = kind.vertices(count.0).ok_or_else(outside)?;
     if buffer == 0 {
         return Err(outside());
     }
     let buffer = ctx.dll().vertex_buffer(API, buffer)?;
-    let first = start.checked_mul(stride).and_then(|skip| skip.checked_add(offset));
+    let first = start.0.checked_mul(stride).and_then(|skip| skip.checked_add(offset));
     let bytes = vertices.checked_mul(stride);
     let (Some(first), Some(bytes)) = (first, bytes) else {
         return Err(outside());
@@ -405,7 +395,7 @@ pub(super) fn draw_primitive(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, start, co
     }
     let from = Va::new(buffer.base.get().checked_add(first).ok_or(state("頂点の番地"))?);
     let bytes = abi::read_vec(ctx.process(), ctx.env(), from, host_len(bytes)).or_unsupported(API, D3d9Case::UnreadableArgs)?;
-    draw(ctx, API, this, kind, &bytes, host_len(stride))?;
+    draw(ctx, API, this.0, kind, &bytes, host_len(stride))?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -417,7 +407,6 @@ pub(super) fn draw_primitive(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, start, co
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d9, &str, u32) -> Result<[u32; 3], End>)]
 pub(super) fn first_stream(d3d: &D3d9, api: &'static str, this: u32) -> Result<[u32; 3], End> {
     d3d.device(api, this)?.state.words(Key::Stream(0)).ok_or(state("三語でない頂点の流れ"))
 }
@@ -446,31 +435,31 @@ pub(super) fn unbind_stream(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this
 /// - 順序: 描いてから頂点の流れを外す
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn draw_primitive_up(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, count, vertices, stride): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ValueType, DataLength, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn draw_primitive_up(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, count, vertices, stride): (ComObject, ValueType, DataLength, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::DrawPrimitiveUP";
-    let [buffer, ..] = first_stream(ctx.dll(), API, this)?;
-    if (count, stride) == (0, 0) {
+    let [buffer, ..] = first_stream(ctx.dll(), API, this.0)?;
+    if (count.0, stride.0) == (0, 0) {
         return Err(unsupported(API, D3d9Case::DrawVertex));
     }
-    if count == 0 {
-        unbind_stream(ctx, API, this)?;
+    if count.0 == 0 {
+        unbind_stream(ctx, API, this.0)?;
         return Ok(Reply::Return(D3D_OK));
     }
-    let kind = Primitive::from_word(API, kind)?;
-    if !admitted(ctx.dll_mut(), API, this)? {
+    let kind = Primitive::from_word(API, kind.0)?;
+    if !admitted(ctx.dll_mut(), API, this.0)? {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    if stride == 0 {
+    if stride.0 == 0 {
         // 実機 (guest/d3d9copy.golden) は頂点バッファを据えたまま、始まりと頂点一つのバイト数を 0 にする。
-        set_value(ctx, API, this, Key::Stream(0), [buffer, 0, 0].as_slice().into())?;
+        set_value(ctx, API, this.0, Key::Stream(0), [buffer, 0, 0].as_slice().into())?;
         return Ok(Reply::Return(INVALIDCALL));
     }
     if let Some(kind) = kind {
-        let bytes = kind.vertices(count).and_then(|corners| corners.checked_mul(stride)).ok_or(unsupported(API, D3d9Case::DrawVertex))?;
-        let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(vertices), host_len(bytes)).or_unsupported(API, D3d9Case::UnreadableArgs)?;
-        draw(ctx, API, this, kind, &bytes, host_len(stride))?;
+        let bytes = kind.vertices(count.0).and_then(|corners| corners.checked_mul(stride.0)).ok_or(unsupported(API, D3d9Case::DrawVertex))?;
+        let bytes = abi::read_vec(ctx.process(), ctx.env(), vertices, host_len(bytes)).or_unsupported(API, D3d9Case::UnreadableArgs)?;
+        draw(ctx, API, this.0, kind, &bytes, host_len(stride.0))?;
     }
-    unbind_stream(ctx, API, this)?;
+    unbind_stream(ctx, API, this.0)?;
     Ok(Reply::Return(D3D_OK))
 }

@@ -1,6 +1,9 @@
 //! CreateFontIndirectW の名前の欄 (`padded`) の、長さ 0..33 の任意の ANSI の名前についての性質と、CreateFont の引数の並べ方 (`header_of`)。
 //! UTF-16 から ANSI への変換と Windows 実機との照合は guest/fontw.c の縦断試験。
 
+use crate::guest::Va;
+use crate::win::args::{Bool32, Extent, Number};
+
 use super::{FACE_LEN, header_of, padded};
 
 /// 32 バイトまでは前に置いて後ろを 0 で埋め、33 バイトは断る。
@@ -30,7 +33,10 @@ fn gdi_font_header() {
     let [height, width, escapement, orientation, weight] = longs;
     let [italic, underline, strike_out, char_set] = marks;
     let [out_precision, clip_precision, quality, pitch_and_family] = shape;
-    let header = header_of((height, width, escapement, orientation, weight, italic, underline, strike_out, char_set, out_precision, clip_precision, quality, pitch_and_family, kani::any()));
+    let place = (Extent(height.cast_signed()), Extent(width.cast_signed()), Number(escapement), Number(orientation), Number(weight));
+    let style = (Bool32(italic), Bool32(underline), Bool32(strike_out), Number(char_set));
+    let quality = (Number(out_precision), Number(clip_precision), Number(quality), Number(pitch_and_family));
+    let header = header_of((place.0, place.1, place.2, place.3, place.4, style.0, style.1, style.2, style.3, quality.0, quality.1, quality.2, quality.3, Va::new(kani::any())));
     let long: usize = kani::any();
     kani::assume(long < longs.len());
     assert_eq!(header[long], longs[long]);

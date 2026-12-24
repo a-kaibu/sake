@@ -45,10 +45,10 @@ fn faces_are_found_by_every_spelling_of_their_name() {
 #[test]
 fn the_pgothic_dialog_font_has_measured_base_units() {
     let mut gdi = gdi();
-    let font = gdi.dialog_font(-12, 400, b"MS PGothic", CodePage::Western).unwrap();
+    let font = gdi.dialog_font(-12, Some(400), b"MS PGothic", CodePage::Western).unwrap();
     // 52 の英字の送り幅 (hmtx を 12 画素にした値) の和 338 と em の画素の数 12 (Windows 実機 guest/sysfont.golden の pn12.letters)。
     assert_eq!(gdi.base_units(font), Ok((7, 12)));
-    let missing = gdi.dialog_font(-12, 400, b"No Such Face", CodePage::Western).unwrap();
+    let missing = gdi.dialog_font(-12, Some(400), b"No Such Face", CodePage::Western).unwrap();
     assert_eq!(gdi.base_units(missing), Err(crate::win::gdi32::text::font::BaseUnitsError::Unbound));
 }
 

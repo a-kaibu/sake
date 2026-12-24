@@ -1,5 +1,6 @@
 //! 装置: D3D11CreateDevice と、装置そのものを尋ねる ID3D11Device の方法。
 
+use crate::win::args::{ComObject, DataLength, Flags, Hinstance, Revision, ValueType};
 use super::Kind as Child;
 use crate::end::End;
 use crate::guest::Va;
@@ -61,7 +62,6 @@ pub(super) enum Accepted {
 /// - 後: 受ける旗だけの組は `Made`、調べる層の旗・一つきりの動画の旗などは実機の HRESULT @test(sake::guests d3d11device::the_default_host_matches_windows) @kani(d3d11_creation_flags)
 ///
 /// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> Option<Accepted>)]
 pub(super) const fn accepted(flags: u32) -> Option<Accepted> {
     match flags {
         0x2 | 0x4 | 0x10 | 0x40 | 0x200 | 0x400 => Some(Accepted::Refused(SDK_COMPONENT_MISSING)),
@@ -78,7 +78,6 @@ pub(super) const fn accepted(flags: u32) -> Option<Accepted> {
 /// - 後: 9_1・9_2・9_3・10_0・10_1・11_0・11_1 なら真 @test(sake::guests d3d11device::the_default_host_matches_windows) @kani(d3d11_feature_levels)
 ///
 /// 篩型で絞らない: 段はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn known_level(level: u32) -> bool {
     matches!(level, 0x9100 | 0x9200 | 0x9300 | 0xA000 | 0xA100 | 0xB000 | 0xB100)
 }
@@ -92,19 +91,19 @@ pub(super) const fn known_level(level: u32) -> bool {
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<u32, End>)]
-fn requested_level(ctx: &mut Ctx<'_, '_, Dxgi>, (levels, count): (u32, u32)) -> Result<u32, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (Va, DataLength)) -> Result<u32, End>)]
+fn requested_level(ctx: &mut Ctx<'_, '_, Dxgi>, (levels, count): (Va, DataLength)) -> Result<u32, End> {
     const API: &str = "D3D11CreateDevice";
-    if levels == 0 {
-        return if count == 0 { Ok(DEFAULT_LEVEL) } else { Err(unsupported(API, D3d11Case::FeatureLevel)) };
+    if levels.get() == 0 {
+        return if count.0 == 0 { Ok(DEFAULT_LEVEL) } else { Err(unsupported(API, D3d11Case::FeatureLevel)) };
     }
-    if count == 0 {
+    if count.0 == 0 {
         return Err(unsupported(API, D3d11Case::FeatureLevel));
     }
     let mut first = None;
-    for at in 0..count {
+    for at in 0..count.0 {
         let addr = at.checked_mul(4).and_then(|offset| levels.checked_add(offset)).ok_or(unsupported(API, D3d11Case::BadPointer))?;
-        let level: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(addr)).or_unsupported(API, D3d11Case::BadPointer)?;
+        let level: u32 = abi::read_value(ctx.process(), ctx.env(), addr).or_unsupported(API, D3d11Case::BadPointer)?;
         if !known_level(level) {
             return Err(unsupported(API, D3d11Case::FeatureLevel));
         }
@@ -124,34 +123,34 @@ fn requested_level(ctx: &mut Ctx<'_, '_, Dxgi>, (levels, count): (u32, u32)) -> 
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_device(ctx: &mut Ctx<'_, '_, Dxgi>, (adapter, kind, software, flags, levels, count, sdk, device, level, context): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ValueType, Hinstance, Flags, Va, DataLength, Revision, Va, Va, Va)) -> Result<Reply, End>)]
+fn create_device(ctx: &mut Ctx<'_, '_, Dxgi>, (adapter, kind, software, flags, levels, count, sdk, device, level, context): (ComObject, ValueType, Hinstance, Flags, Va, DataLength, Revision, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "D3D11CreateDevice";
-    if device == 0 || level == 0 || context == 0 {
+    if device.get() == 0 || level.get() == 0 || context.get() == 0 {
         return Err(unsupported(API, D3d11Case::NullOut));
     }
-    let fits = match (adapter, kind) {
+    let fits = match (adapter.0, kind.0) {
         (0, WARP) => true,
         (0, UNKNOWN) | (1.., HARDWARE) => false,
-        (1.., UNKNOWN) if software == 0 => true,
+        (1.., UNKNOWN) if software.0 == 0 => true,
         _ => return Err(unsupported(API, D3d11Case::DriverType)),
     };
-    let answer = if fits && sdk == SDK_VERSION { accepted(flags).ok_or(unsupported(API, D3d11Case::CreationFlags))? } else { Accepted::Refused(E_INVALIDARG) };
+    let answer = if fits && sdk.0 == SDK_VERSION { accepted(flags.0).ok_or(unsupported(API, D3d11Case::CreationFlags))? } else { Accepted::Refused(E_INVALIDARG) };
     if let Accepted::Refused(code) = answer {
         for out in [device, level, context] {
-            put(ctx, API, out, &0u32.to_le_bytes())?;
+            put(ctx, API, out.get(), &0u32.to_le_bytes())?;
         }
         return Ok(Reply::Return(code));
     }
     let chosen = requested_level(ctx, (levels, count))?;
-    let owner = match adapter {
+    let owner = match adapter.0 {
         0 => {
             let factory = place(ctx.dll_mut(), Kind::Factory { first: true }, Vec::new(), Vec::new())?;
             place(ctx.dll_mut(), Kind::Adapter { index: SOFTWARE_ADAPTER }, vec![factory], Vec::new())?
         }
         adapter => ctx.dll().adapter(API, adapter)?.0,
     };
-    let made = place(ctx.dll_mut(), Kind::Device(Box::new(Device { level: chosen, flags, raise: 0 })), vec![owner], Vec::new())?;
+    let made = place(ctx.dll_mut(), Kind::Device(Box::new(Device { level: chosen, flags: flags.0, raise: 0 })), vec![owner], Vec::new())?;
     let child = place(ctx.dll_mut(), Kind::Child(Child::Context(Box::default())), vec![made], Vec::new())?;
     ctx.dll_mut().keep(made, child)?;
     for id in [made, child] {
@@ -160,7 +159,7 @@ fn create_device(ctx: &mut Ctx<'_, '_, Dxgi>, (adapter, kind, software, flags, l
     ctx.parts().1.deeds.mark(crate::win::companions::Deed::Device);
     let addresses = [(device, face(ctx, made, Face::Main)?), (context, face(ctx, child, Face::Main)?), (level, chosen)];
     for (out, word) in addresses {
-        put(ctx, API, out, &word.to_le_bytes())?;
+        put(ctx, API, out.get(), &word.to_le_bytes())?;
     }
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(S_OK))
@@ -175,9 +174,9 @@ fn create_device(ctx: &mut Ctx<'_, '_, Dxgi>, (adapter, kind, software, flags, l
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_feature_level(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().device("ID3D11Device::GetFeatureLevel", this)?.1.level))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_feature_level(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(Reply::Return(ctx.dll().device("ID3D11Device::GetFeatureLevel", this.0)?.1.level))
 }
 
 /// ID3D11Device::GetCreationFlags。
@@ -189,9 +188,9 @@ pub(super) fn get_feature_level(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) ->
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_creation_flags(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().device("ID3D11Device::GetCreationFlags", this)?.1.flags))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_creation_flags(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(Reply::Return(ctx.dll().device("ID3D11Device::GetCreationFlags", this.0)?.1.flags))
 }
 
 /// ID3D11Device::GetDeviceRemovedReason — ソフトウェアの描画器の装置は外れない。
@@ -203,9 +202,9 @@ pub(super) fn get_creation_flags(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_device_removed_reason(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().device("ID3D11Device::GetDeviceRemovedReason", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_device_removed_reason(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    ctx.dll().device("ID3D11Device::GetDeviceRemovedReason", this.0)?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -218,9 +217,9 @@ pub(super) fn get_device_removed_reason(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_exception_mode(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().device("ID3D11Device::GetExceptionMode", this)?.1.raise))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_exception_mode(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(Reply::Return(ctx.dll().device("ID3D11Device::GetExceptionMode", this.0)?.1.raise))
 }
 
 /// ID3D11Device::SetExceptionMode。
@@ -232,15 +231,15 @@ pub(super) fn get_exception_mode(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_exception_mode(ctx: &mut Ctx<'_, '_, Dxgi>, (this, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Flags)) -> Result<Reply, End>)]
+pub(super) fn set_exception_mode(ctx: &mut Ctx<'_, '_, Dxgi>, (this, flags): (ComObject, Flags)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::SetExceptionMode";
-    let id = ctx.dll().device(API, this)?.0;
-    if flags > 1 {
+    let id = ctx.dll().device(API, this.0)?.0;
+    if flags.0 > 1 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     if let Kind::Device(device) = &mut ctx.dll_mut().object_mut(id)?.kind {
-        device.raise = flags;
+        device.raise = flags.0;
     }
     Ok(Reply::Return(S_OK))
 }
@@ -254,11 +253,11 @@ pub(super) fn set_exception_mode(ctx: &mut Ctx<'_, '_, Dxgi>, (this, flags): (u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn check_counter_info(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn check_counter_info(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CheckCounterInfo";
-    ctx.dll().device(API, this)?;
-    put(ctx, API, out, &[0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0])?;
+    ctx.dll().device(API, this.0)?;
+    put(ctx, API, out.get(), &[0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0])?;
     Ok(Reply::Return(0))
 }
 
@@ -271,9 +270,9 @@ pub(super) fn check_counter_info(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn check_counter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _desc, _type, _active, _name, _names, _units, _unit, _text, _texts): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    ctx.dll().device("ID3D11Device::CheckCounter", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va, Va, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn check_counter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _desc, _type, _active, _name, _names, _units, _unit, _text, _texts): (ComObject, Va, Va, Va, Va, Va, Va, Va, Va, Va)) -> Result<Reply, End> {
+    ctx.dll().device("ID3D11Device::CheckCounter", this.0)?;
     Ok(Reply::Return(E_INVALIDARG))
 }
 
@@ -286,9 +285,9 @@ pub(super) fn check_counter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _desc, _type, _a
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_counter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _desc, _out): (u32, u32, u32)) -> Result<Reply, End> {
-    ctx.dll().device("ID3D11Device::CreateCounter", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_counter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _desc, _out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    ctx.dll().device("ID3D11Device::CreateCounter", this.0)?;
     Ok(Reply::Return(E_INVALIDARG))
 }
 
@@ -301,13 +300,13 @@ pub(super) fn create_counter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _desc, _out): (
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_immediate_context(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_immediate_context(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::GetImmediateContext";
-    let device = ctx.dll().device(API, this)?.0;
+    let device = ctx.dll().device(API, this.0)?.0;
     let context = ctx.dll().kept(device)?;
     ctx.dll_mut().retain(context)?;
     let addr = face(ctx, context, Face::Main)?;
-    put(ctx, API, out, &addr.to_le_bytes())?;
+    put(ctx, API, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(0))
 }

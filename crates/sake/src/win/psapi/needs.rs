@@ -1,5 +1,5 @@
 //! psapi がプロセス全体に頼むこと。psapi の処理の関数がプロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ
-//! (規則 ctx-needs)。
+//!。
 
 use super::Psapi;
 use crate::end::End;

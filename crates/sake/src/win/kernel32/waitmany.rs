@@ -10,6 +10,7 @@
 //!   WAIT_ABANDONED + 位置 (abandoned.any)、「全て」は WAIT_ABANDONED (abandoned.all)。
 //! - 済んだ待ちと期限切れは最後のエラーを変えない。
 
+use crate::win::args::{Bool32, Millis, Number};
 use kome::{Deadline, Interruptible, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
 use crate::end::{End, or_limit};
@@ -76,17 +77,17 @@ const fn countable(count: u32) -> bool {
 /// - 失敗: 変えうる ctx — 待ちを登録できなければ ERROR_NO_SYSTEM_RESOURCES と WAIT_FAILED
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, Kernel32>, (count, handles, all, millis): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    if !countable(count) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Va, Bool32, Millis)) -> Result<Reply, End>)]
+fn wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, Kernel32>, (count, handles, all, millis): (Number, Va, Bool32, Millis)) -> Result<Reply, End> {
+    if !countable(count.0) {
         return ctx.fail(WinError::INVALID_PARAMETER, WAIT_FAILED);
     }
     let thread = ctx.thread();
     let me = caller(ctx, thread)?;
-    let len = usize::try_from(count).map_err(|_| state("対象の数"))?.saturating_mul(4);
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(handles), len).or_unsupported(API, Kernel32Case::UnreadableWaitHandles)?;
+    let len = usize::try_from(count.0).map_err(|_| state("対象の数"))?.saturating_mul(4);
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), handles, len).or_unsupported(API, Kernel32Case::UnreadableWaitHandles)?;
     let mut found = Vec::new();
-    for (index, word) in (0..count).zip(bytes.as_chunks::<4>().0) {
+    for (index, word) in (0..count.0).zip(bytes.as_chunks::<4>().0) {
         let handle = u32::from_le_bytes(*word);
         pseudo(API, handle)?;
         found.push(match waitable(ctx.core(), handle)? {
@@ -96,8 +97,8 @@ fn wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, Kernel32>, (count, handles, a
             Waitable::Failed(handle) => return ctx.fail(unwaitable(handle), WAIT_FAILED),
         });
     }
-    let deadline = deadline_after(&ctx.core().periods, ctx.now(), millis);
-    if all == 0 { any(ctx, &found, me, deadline) } else { every(ctx, &found, me, deadline) }
+    let deadline = deadline_after(&ctx.core().periods, ctx.now(), millis.0);
+    if all.0 == 0 { any(ctx, &found, me, deadline) } else { every(ctx, &found, me, deadline) }
 }
 
 /// 「どれか」の待ち。自分が持っている mutex はいつもシグナルなので、その手前の対象だけを今の時刻で確かめる。
@@ -173,7 +174,6 @@ fn every(ctx: &mut Ctx<'_, '_, Kernel32>, found: &[Target], me: u32, deadline: D
 /// - 後: 同じ合図の対象があれば真 @test(sake::guests waitmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 合図はどれでも (比べるだけ)
-#[flux_rs::spec(fn(&[Target], ObjectId) -> bool)]
 fn contains(targets: &[Target], object: ObjectId) -> bool {
     targets.iter().any(|target| target.object == object)
 }
@@ -255,7 +255,6 @@ fn settle(ctx: &mut Ctx<'_, '_, Kernel32>, wait: &ManyWait, me: u32, outcome: Wa
 /// - 後: `base + index` @kani(wait_values_keep_the_place) @test(sake::guests waitmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (溢れれば失敗)
-#[flux_rs::spec(fn(u32, u32) -> Result<u32, End>)]
 fn at(base: u32, index: u32) -> Result<u32, End> {
     base.checked_add(index).ok_or(state("待機の対象の位置"))
 }

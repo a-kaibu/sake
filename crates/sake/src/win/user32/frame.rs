@@ -4,8 +4,10 @@
 //! 96 DPI の Windows 実機で、題名の欄のある枠は左右と下が 8、上が 8 + 題名の欄の 23。
 //! WS_THICKFRAME だけの枠は 7。点の移動と枠の拡張は 32 ビットで回る。
 
+use crate::win::args::{Bool32, Flags};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
+use crate::win::user32::Hwnd;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use super::api::window_or_fail;
@@ -102,19 +104,28 @@ pub struct Insets {
     pub border: i32,
     /// 上の枠 (枠と題名の欄とメニュー)。
     pub top: i32,
+    /// `border` と `top` の内側の、WS_EX_CLIENTEDGE の四辺の幅 (無ければ 0)。
+    pub edge: i32,
 }
 
 impl Insets {
     /// `rect` (ウィンドウの長方形) の内側のクライアントの長方形。
     ///
     /// # 契約
-    /// - 後: 左・右・下を `border`、上を `top` だけ縮めた長方形 (32 ビットで回る)。その後で右を左より、下を上より
-    ///   小さくせず左・上に揃える (実機の大きさ 0x0 のウィンドウ、guest/delphiapp.golden) @test(the_frame_scenario_translated_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
+    /// - 後: 左・右・下を `border`、上を `top` だけ縮めた長方形 (32 ビットで回る) の、右を左より、下を上より小さくせず左・上に揃え
+    ///   (実機の大きさ 0x0 のウィンドウ、guest/delphiapp.golden)、残りの幅と高さがどちらも `edge` の二倍に足りれば四辺を `edge` だけ縮める (guest/edgesmall.golden) @test(the_frame_scenario_translated_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests edgesmall::the_default_host_matches_windows)
     #[must_use]
     pub fn client(self, rect: Rect) -> Rect {
         let left = rect.left.wrapping_add(self.border);
         let top = rect.top.wrapping_add(self.top);
-        Rect { left, top, right: rect.right.wrapping_sub(self.border).max(left), bottom: rect.bottom.wrapping_sub(self.border).max(top) }
+        let right = rect.right.wrapping_sub(self.border).max(left);
+        let bottom = rect.bottom.wrapping_sub(self.border).max(top);
+        let edges = i64::from(self.edge).saturating_mul(2);
+        let fits = |from: i32, to: i32| i64::from(to).saturating_sub(i64::from(from)) >= edges;
+        if !fits(left, right) || !fits(top, bottom) {
+            return Rect { left, top, right, bottom };
+        }
+        Rect { left: left.wrapping_add(self.edge), top: top.wrapping_add(self.edge), right: right.wrapping_sub(self.edge), bottom: bottom.wrapping_sub(self.edge) }
     }
 
     /// `rect` (クライアントの長方形) を囲むウィンドウの長方形。
@@ -124,10 +135,10 @@ impl Insets {
     #[must_use]
     pub const fn window(self, rect: Rect) -> Rect {
         Rect {
-            left: rect.left.wrapping_sub(self.border),
-            top: rect.top.wrapping_sub(self.top),
-            right: rect.right.wrapping_add(self.border),
-            bottom: rect.bottom.wrapping_add(self.border),
+            left: rect.left.wrapping_sub(self.border).wrapping_sub(self.edge),
+            top: rect.top.wrapping_sub(self.top).wrapping_sub(self.edge),
+            right: rect.right.wrapping_add(self.border).wrapping_add(self.edge),
+            bottom: rect.bottom.wrapping_add(self.border).wrapping_add(self.edge),
         }
     }
 }
@@ -141,7 +152,6 @@ impl Insets {
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, FrameEra, u32, u32, bool) -> Result<Insets, End>)]
 pub fn insets(api: &'static str, era: FrameEra, style: u32, ex_style: u32, menu: bool) -> Result<Insets, End> {
     if style & !KNOWN_STYLES != 0 {
         return Err(unsupported(api, User32Case::UnmeasuredStyleFrame));
@@ -151,7 +161,7 @@ pub fn insets(api: &'static str, era: FrameEra, style: u32, ex_style: u32, menu:
         return Err(unsupported(api, User32Case::UnmeasuredExtendedStyleFrame));
     }
     let edges = style & WS_CAPTION;
-    let mut border = match (edges, style & WS_THICKFRAME != 0) {
+    let border = match (edges, style & WS_THICKFRAME != 0) {
         (0, false) => 0,
         (0, true) => FrameEra::sizing().saturating_sub(SM_CXBORDER),
         (WS_BORDER, false) => SM_CXBORDER,
@@ -166,11 +176,7 @@ pub fn insets(api: &'static str, era: FrameEra, style: u32, ex_style: u32, menu:
     if menu {
         top = top.saturating_add(MENU);
     }
-    if ex_style & WS_EX_CLIENTEDGE != 0 {
-        border = border.saturating_add(EDGE);
-        top = top.saturating_add(EDGE);
-    }
-    Ok(Insets { border, top })
+    Ok(Insets { border, top, edge: if ex_style & WS_EX_CLIENTEDGE != 0 { EDGE } else { 0 } })
 }
 
 /// 縁の幅が `border` の、題名の欄のあるウィンドウの枠 (メニューの行は含まない)。
@@ -179,10 +185,9 @@ pub fn insets(api: &'static str, era: FrameEra, style: u32, ex_style: u32, menu:
 /// - 後: 縁は `border`、上はそれに題名の欄の高さを足したもの @test(sake::guests formedge::the_default_host_matches_windows) @test(sake::guests formedge400::the_default_host_matches_windows) @kani(user_from_point_frame)
 ///
 /// 篩型で絞らない: 幅はどの値でも (足すだけ)
-#[flux_rs::spec(fn(i32) -> Insets)]
 #[must_use]
 pub const fn captioned_insets(border: i32) -> Insets {
-    Insets { border, top: border.saturating_add(CAPTION) }
+    Insets { border, top: border.saturating_add(CAPTION), edge: 0 }
 }
 
 /// 動いている実行ファイルの枠の太さの決まり方。
@@ -206,14 +211,6 @@ pub fn window_insets(api: &'static str, era: FrameEra, window: &Window) -> Resul
 }
 
 /// `addr` の RECT を読み、`insets` の枠だけ広げて書き戻す。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 読み書きできれば広げた長方形を書いて TRUE。できなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, Insets) -> Result<Reply, End>)]
 fn grow(ctx: &mut Ctx<'_, '_, User>, addr: u32, insets: Insets) -> Result<Reply, End> {
     let rect = match ctx.read_or_raise::<Rect>(Va::new(addr))? {
@@ -248,10 +245,10 @@ pub(super) fn write_rect(ctx: &mut Ctx<'_, '_, User>, at: At, addr: u32, rect: R
 /// - 失敗: 変えうる ctx — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn adjust_window_rect_ex(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu, ex_style): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Flags, Bool32, Flags)) -> Result<Reply, End>)]
+fn adjust_window_rect_ex(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu, ex_style): (Va, Flags, Bool32, Flags)) -> Result<Reply, End> {
     let at = ctx.at();
-    adjust("AdjustWindowRectEx", ctx, at, [rect, style, menu, ex_style])
+    adjust("AdjustWindowRectEx", ctx, at, [rect.get(), style.0, menu.0, ex_style.0])
 }
 
 /// # 契約
@@ -261,10 +258,10 @@ fn adjust_window_rect_ex(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu, ex_sty
 /// - 失敗: 変えうる ctx — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn adjust_window_rect(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Flags, Bool32)) -> Result<Reply, End>)]
+fn adjust_window_rect(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu): (Va, Flags, Bool32)) -> Result<Reply, End> {
     let at = ctx.at();
-    adjust("AdjustWindowRect", ctx, at, [rect, style, menu, 0])
+    adjust("AdjustWindowRect", ctx, at, [rect.get(), style.0, menu.0, 0])
 }
 
 /// AdjustWindowRect・AdjustWindowRectEx (`api`) の共通の処理。
@@ -309,66 +306,34 @@ fn put_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: u32, pick: fn(&Window)
     write_rect(ctx, at, rect, picked, TRUE)
 }
 
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 画面の座標のウィンドウの長方形を書いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_window_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Result<Reply, End> {
-    put_rect(ctx, hwnd, rect, |window| window.window)
+/// 画面の座標のウィンドウの長方形を書いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn get_window_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Result<Reply, End> {
+    put_rect(ctx, hwnd.0, rect.get(), |window| window.window)
 }
 
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 左上を 0,0 にしたクライアントの長方形を書いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_client_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Result<Reply, End> {
-    put_rect(ctx, hwnd, rect, |window| {
+/// 左上を 0,0 にしたクライアントの長方形を書いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn get_client_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Result<Reply, End> {
+    put_rect(ctx, hwnd.0, rect.get(), |window| {
         let (width, height) = window.client.size();
         Rect { left: 0, top: 0, right: width.cast_signed(), bottom: height.cast_signed() }
     })
 }
 
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 点にクライアントの左上の画面の座標を足して TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn client_to_screen(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (u32, u32)) -> Result<Reply, End> {
-    move_point(ctx, hwnd, point, Rect::to_screen)
+/// 点にクライアントの左上の画面の座標を足して TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation。
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn client_to_screen(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (Hwnd, Va)) -> Result<Reply, End> {
+    move_point(ctx, hwnd.0, point.get(), Rect::to_screen)
 }
 
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 点からクライアントの左上の画面の座標を引いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn screen_to_client(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (u32, u32)) -> Result<Reply, End> {
-    move_point(ctx, hwnd, point, Rect::to_client)
+/// 点からクライアントの左上の画面の座標を引いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation。
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn screen_to_client(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (Hwnd, Va)) -> Result<Reply, End> {
+    move_point(ctx, hwnd.0, point.get(), Rect::to_client)
 }
 
 /// クライアントの左上を原点として点の座標を変換する。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 点を動かして TRUE (32 ビットで回る)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, fn(Rect, Point) -> Point) -> Result<Reply, End>)]
 fn move_point(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, point: u32, convert: fn(Rect, Point) -> Point) -> Result<Reply, End> {
     let client = match window_or_fail(ctx, hwnd, 0)? {
@@ -384,14 +349,6 @@ fn move_point(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, point: u32, convert: fn(Re
 }
 
 /// POINT を書いて TRUE。書けなければ access violation。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: `addr` へ x と y を書いて TRUE。書けなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, [i32; 2]) -> Result<Reply, End>)]
 pub(super) fn write_point(ctx: &mut Ctx<'_, '_, User>, addr: u32, point: [i32; 2]) -> Result<Reply, End> {
     let at = ctx.at();
@@ -409,10 +366,10 @@ pub(super) fn write_point(ctx: &mut Ctx<'_, '_, User>, addr: u32, point: [i32; 2
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    match window_or_fail(ctx, hwnd, 0)? {
-        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd).map_or(0, |window| super::family::menu_field(window.family, window.menu.as_ref().map(|menu| menu.handle))))),
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn get_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    match window_or_fail(ctx, hwnd.0, 0)? {
+        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd.0).map_or(0, |window| super::family::menu_field(window.family, window.menu.as_ref().map(|menu| menu.handle))))),
         Err(reply) => Ok(reply),
     }
 }
@@ -426,7 +383,7 @@ const DEFAULT_POSITION: (i32, i32) = (26, 26);
 /// 題名の欄・システムメニュー・最小化のボタンのあるポップアップの、WS_POPUP と WS_CLIPCHILDREN の他の様式。
 const CAPTIONED_POPUP: u32 = CAPTIONED_POPUP_BODY | WS_CLIPSIBLINGS;
 /// 題名の欄・システムメニュー・最小化のボタン (ポップアップの WS_CLIPSIBLINGS を除いた様式)。
-const CAPTIONED_POPUP_BODY: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+pub(super) const CAPTIONED_POPUP_BODY: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
 /// 重なるウィンドウの作れる様式。大きさを変える枠と最大化のボタン (WS_OVERLAPPEDWINDOW) も受ける (guest/thickframe.golden)。
 const OVERLAPPED_STYLES: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
 
@@ -437,7 +394,6 @@ const OVERLAPPED_STYLES: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAX
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> bool)]
 pub const fn captioned(style: u32) -> bool {
     style & WS_CAPTION == WS_CAPTION
 }
@@ -467,7 +423,6 @@ pub struct Placement {
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, u32, u32, [u32; 4]) -> Result<Placement, End>)]
 pub fn placement(api: &'static str, style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<Placement, End> {
     let overlapped = style & WS_POPUP == 0;
     // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。ポップアップのものは [`popup_frame`] が見る。WS_EX_WINDOWEDGE は渡さなくても足される (guest/otherwin.golden)。
@@ -515,7 +470,6 @@ pub fn placement(api: &'static str, style: u32, ex_style: u32, [x, y, cx, cy]: [
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn([u32; 4]) -> Option<((i32, i32), (u32, u32))>)]
 #[must_use]
 pub fn popup_default(given: [u32; 4]) -> Option<((i32, i32), (u32, u32))> {
     let defaults = given.iter().filter(|value| **value == CW_USEDEFAULT).count();
@@ -536,7 +490,6 @@ pub fn popup_default(given: [u32; 4]) -> Option<((i32, i32), (u32, u32))> {
 #[must_use]
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(Rect, &[u8]) -> Option<Rect>)]
 pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
     let words: [u8; 40] = info.try_into().ok()?;
     let word = |at: usize| words.as_chunks::<4>().0.get(at).map(|bytes| i32::from_le_bytes(*bytes));

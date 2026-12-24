@@ -1,5 +1,8 @@
 //! IDirect3DDevice9::Present と GetRasterStatus。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, Flags, Index};
+use crate::win::user32::Hwnd;
 use super::adapter::DISPLAY_MODE;
 use super::image::{Pixels, put_words};
 use super::settle::FLIP;
@@ -9,6 +12,7 @@ use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
+use crate::win::d3d::beam::raster_status;
 use crate::win::error::WinError;
 use crate::win::state;
 
@@ -24,14 +28,14 @@ pub(super) type Showing = [u32; 4];
 /// - 失敗: 変えうる ctx — 窓へ写す途中か、写した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn present(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to, over, region): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va, Hwnd, Va)) -> Result<Reply, End>)]
+pub(super) fn present(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to, over, region): (ComObject, Va, Va, Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::Present";
-    let device = ctx.dll().device(API, this)?;
+    let device = ctx.dll().device(API, this.0)?;
     if device.state.scene {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    show(ctx, API, device.chain, [from, to, over, region])
+    show(ctx, API, device.chain, [from.get(), to.get(), over.0, region.get()])
 }
 
 /// D3DPRESENT_DONOTWAIT。
@@ -47,14 +51,14 @@ const DO_NOT_WAIT: u32 = 1;
 /// - 失敗: 変えうる ctx — 窓へ写す途中か、写した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn present_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to, over, region, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va, Hwnd, Va, Flags)) -> Result<Reply, End>)]
+pub(super) fn present_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to, over, region, flags): (ComObject, Va, Va, Hwnd, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSwapChain9::Present";
-    ctx.dll().chain(API, this)?;
-    if flags & !DO_NOT_WAIT != 0 {
+    ctx.dll().chain(API, this.0)?;
+    if flags.0 & !DO_NOT_WAIT != 0 {
         return Err(unsupported(API, D3d9Case::PresentPart));
     }
-    show(ctx, API, this, [from, to, over, region])
+    show(ctx, API, this.0, [from.get(), to.get(), over.0, region.get()])
 }
 
 /// スワップチェーン `this` の 0 番の裏の面を、窓のクライアント領域へ写す。
@@ -121,41 +125,19 @@ fn rotate(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<(), End> {
     Ok(())
 }
 
-/// 一枚の表示の走査線の数。実機で一枚のうち見えない間の割合と、見える間の最後の走査線から。
-const LINES: u64 = 834;
-/// 走査線の番号の見える数。表示の高さ 768 より多い (実機は 798 番まで答えた)。
-const SHOWN: u64 = 799;
-
-/// 時刻 `nanos` の、毎秒 `rate` 枚の表示の (垂直の帰線の間か, 走査線)。
-///
-/// # 契約
-/// - 拒む: 更新の速さが 0 なら `None`
-/// - 後: 一枚の初めの [`SHOWN`] / [`LINES`] は偽と 0 から増える走査線、残りは真と 0 @test(sake::guests d3d9state::the_default_host_matches_windows) @kani(d3d9_raster_wraps)
-///
-/// 篩型で絞らない: 時刻はどの値でも (一枚の長さで割った余りを見る)
-#[flux_rs::spec(fn(u64, u32) -> Option<(bool, u32)>)]
-pub(super) fn beam(nanos: u64, rate: u32) -> Option<(bool, u32)> {
-    // 一枚の長さ (ナノ秒) と、その中の位置。
-    let frame = 1_000_000_000u64.checked_div(u64::from(rate))?;
-    let at = nanos.checked_rem(frame)?;
-    let line = at.checked_mul(LINES)?.checked_div(frame)?;
-    if line < SHOWN { Some((false, u32::try_from(line).ok()?)) } else { Some((true, 0)) }
-}
-
 /// 今の時刻の走査線の位置を `out` に書く。
 ///
 /// # 契約
 /// - 拒む: 書けない出力先なら `api` の `End`
-/// - 後: 今の時刻の [`beam`] で D3D_OK @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9chain::the_default_host_matches_windows)
+/// - 後: 今の時刻の [`raster_status`] で D3D_OK @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9chain::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリに書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<Reply, End>)]
 fn put_beam(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, out: u32) -> Result<Reply, End> {
-    let [_, _, rate, _] = DISPLAY_MODE;
-    let (blank, line) = beam(ctx.now().nanos(), rate).ok_or(state("画面の更新の速さ"))?;
-    put_words(ctx, api, out, &[u32::from(blank), line])?;
+    let words = raster_status(ctx.now().nanos(), DISPLAY_MODE)?;
+    put_words(ctx, api, out, &words)?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -168,11 +150,11 @@ fn put_beam(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, out: u32) -> Result<
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_raster_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_raster_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetRasterStatus";
-    ctx.dll().device(API, this)?;
-    if chain == 0 { put_beam(ctx, API, out) } else { Ok(Reply::Return(INVALIDCALL)) }
+    ctx.dll().device(API, this.0)?;
+    if chain.0 == 0 { put_beam(ctx, API, out.get()) } else { Ok(Reply::Return(INVALIDCALL)) }
 }
 
 /// IDirect3DSwapChain9::GetRasterStatus。
@@ -184,12 +166,9 @@ pub(super) fn get_raster_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, out):
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_chain_raster_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_chain_raster_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSwapChain9::GetRasterStatus";
-    ctx.dll().chain(API, this)?;
-    put_beam(ctx, API, out)
+    ctx.dll().chain(API, this.0)?;
+    put_beam(ctx, API, out.get())
 }
-
-#[cfg(kani)]
-mod proofs;

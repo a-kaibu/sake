@@ -11,8 +11,7 @@
 
 use std::cmp::Ordering;
 
-use super::{Weight, weight};
-use crate::run::CodePage;
+use super::{Rules, Weight, weight};
 use crate::win::kernel32::codepage::cp932::is_lead;
 
 /// 主の重みが一定の差で増える文字の並び (問う順の番号 `start` から `count` 文字)。
@@ -36,7 +35,6 @@ include!(concat!(env!("OUT_DIR"), "/sortkey932_table.rs"));
 /// - 後: 1 バイトの 0x80・0xA0-0xDF・0xFD-0xFF は 0 から 67、2 バイトはその後に先頭と後のバイトの順
 ///
 /// 篩型で絞らない: 文字の値は u16 の全ての値をとる (932 の文字でない値は None)
-#[flux_rs::sig(fn(u16) -> Option<u16>)]
 pub(super) fn ordinal(code: u16) -> Option<u16> {
     let [lead, trail] = code.to_be_bytes();
     let trail_wide = u16::from(trail);
@@ -62,14 +60,6 @@ pub(super) fn ordinal(code: u16) -> Option<u16> {
 }
 
 /// 一文字の主の重みを `out` に足す。
-///
-/// # 契約
-/// - 前: `code` は [`ordinal`] が番号を返す値
-/// - 拒む: 表に無い番号なら `None` (前を破ったときだけ)
-/// - 後: 表の並びの最初の重みに番号の差 × 差を足した値を、最初の重みと同じ長さで足す
-/// - 変える: out
-///
-/// 篩型で絞らない: 文字の値は u16 の全ての値をとる
 #[flux_rs::sig(fn(u16, &mut Vec<u8>) -> Option<()>)]
 fn push_primary(code: u16, out: &mut Vec<u8>) -> Option<()> {
     let at = ordinal(code)?;
@@ -99,20 +89,24 @@ pub(super) struct Primaries {
     pub(super) cut: bool,
 }
 
-/// 932 のバイトの列の主の重み。
+/// 932 の設定の決まり `rules` での、バイトの列の主の重み。
 ///
 /// # 契約
-/// - 拒む: 0x00、後のバイトの無いか範囲の外の先頭のバイトを含めば `None`
-/// - 後: ASCII は英語 (米国) の表 (0x5C は日本語の重み)、他は guest/sortkey932.txt の表の主の重みを並べ、`CONTEXT_932` の文字で切る @test(the_measured_pairs_order_like_windows)
+/// - 前: `rules` は 932 の設定 @caller
+/// - 拒む: 0x00、範囲の外の後のバイトを含むか、SORT_STRINGSORT で主の重みの無い ASCII でない文字 (並ぶ所を測っていない) を含めば `None`
+/// - 後: ASCII は [`weight`] の主の重み、他は guest/sortkey932.txt の表の主の重みを並べ (列の終わりの先頭のバイトは [`LONE_LEAD`](super::LONE_LEAD))、`CONTEXT_932` の文字で切る。一つだけのバイトは guest/lonebyte.ja-golden のキーの主の重み @test(the_measured_pairs_order_like_windows) @test(sake::guests lonebyte_matches_japanese_windows)
 ///
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる
-#[flux_rs::sig(fn(&[u8]) -> Option<Primaries>)]
-pub(super) fn primaries(text: &[u8]) -> Option<Primaries> {
+pub(super) fn primaries(text: &[u8], rules: Rules) -> Option<Primaries> {
+    // 一つだけのバイトは、前の文字で変わる文字も主の重みの無い文字も、測ったキーがある。
+    if let [byte] = text && let Some(key) = byte.checked_sub(0x80).and_then(|at| super::LONE_KEYS.get(usize::from(at))) {
+        return Some(Primaries { known: key.iter().copied().take_while(|weight| *weight != super::SEPARATOR).collect(), cut: false });
+    }
     let mut known = Vec::new();
     let mut at = 0usize;
     while let Some(&byte) = text.get(at) {
         let code = if byte < 0x80 {
-            match weight(byte, CodePage::Japanese) {
+            match weight(byte, rules) {
                 Weight::Unmeasured => return None,
                 Weight::Primary(pair) | Weight::Upper(pair) | Weight::Wide(pair) | Weight::Kana(super::Kana { primary: pair, .. }) => known.extend_from_slice(&pair),
                 Weight::Special(_) => {}
@@ -120,7 +114,10 @@ pub(super) fn primaries(text: &[u8]) -> Option<Primaries> {
             at = at.wrapping_add(1);
             continue;
         } else if is_lead(byte) {
-            let trail = *text.get(at.wrapping_add(1))?;
+            let Some(&trail) = text.get(at.wrapping_add(1)) else {
+                known.extend_from_slice(&super::LONE_LEAD);
+                break;
+            };
             at = at.wrapping_add(2);
             u16::from_be_bytes([byte, trail])
         } else {
@@ -130,7 +127,11 @@ pub(super) fn primaries(text: &[u8]) -> Option<Primaries> {
         if CONTEXT_932.contains(&code) {
             return Some(Primaries { known, cut: true });
         }
+        let before = known.len();
         push_primary(code, &mut known)?;
+        if rules.string_sort && known.len() == before {
+            return None;
+        }
     }
     Some(Primaries { known, cut: false })
 }
@@ -143,7 +144,6 @@ pub(super) fn primaries(text: &[u8]) -> Option<Primaries> {
 ///   (区切り 01 は主の重みのバイトより小さい)。他 (同じ列か、切れた所までで決まらない) は `None` @kani(kernel_sort_primary_order)
 ///
 /// 篩型で絞らない: バイトの列はどの長さでも
-#[flux_rs::sig(fn(&[u8], bool, &[u8], bool) -> Option<Ordering>)]
 pub(super) fn order(first: &[u8], first_cut: bool, second: &[u8], second_cut: bool) -> Option<Ordering> {
     if let Some((a, b)) = first.iter().zip(second).find(|(a, b)| a != b) {
         return Some(a.cmp(b));
@@ -157,7 +157,9 @@ pub(super) fn order(first: &[u8], first_cut: bool, second: &[u8], second_cut: bo
 
 #[cfg(test)]
 mod tests {
+    use super::super::Rules;
     use super::{PAIR_ORDERS_932, order, primaries};
+    use crate::run::CodePage;
 
     /// guest/sortkey932.c の組 (同じ順)。主の重みで決まる組は 808 の lstrcmpiA の答えと同じ順、決まらない組 (全角と半角の
     /// 違いだけ) は `None`。
@@ -172,9 +174,10 @@ mod tests {
 
     #[test]
     fn the_measured_pairs_order_like_windows() {
+        let rules = Rules { ignore_case: true, string_sort: false, code_page: CodePage::Japanese };
         let mut decided = 0;
         for ((first, second), measured) in PAIRS.iter().zip(PAIR_ORDERS_932) {
-            let (Some(a), Some(b)) = (primaries(first), primaries(second)) else { panic!("測った組の列が読めない") };
+            let (Some(a), Some(b)) = (primaries(first, rules), primaries(second, rules)) else { panic!("測った組の列が読めない") };
             match order(&a.known, a.cut, &b.known, b.cut) {
                 Some(got) => {
                     assert_eq!(got, measured, "{first:02x?} / {second:02x?}");

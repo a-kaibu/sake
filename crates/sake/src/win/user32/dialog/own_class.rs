@@ -7,6 +7,7 @@
 
 use crate::end::End;
 use crate::win::api::{TRUE, unsupported};
+use crate::win::args::{Lparam, MessageNumber, Wparam};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
@@ -36,7 +37,6 @@ const DLGWINDOWEXTRA: usize = 30;
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> Option<Color>)]
 pub(in crate::win::user32) const fn color_of(message: u32) -> Option<Color> {
     match message {
         0x0133 | 0x0134 => Some(Color::Window),
@@ -67,7 +67,6 @@ pub(in crate::win::user32) fn color_brush(ctx: &mut Ctx<'_, '_, User>, message: 
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn same_as_window(message: u32) -> bool {
     matches!(
         message,
@@ -130,7 +129,7 @@ pub(super) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
         }
         WM_GETFONT | WM_GETDLGCODE | WM_PARENTNOTIFY | DM_GETDEFID => Ok(Reply::Return(0)),
         WM_ERASEBKGND => erase(ctx, hwnd, wparam),
-        _ if same_as_window(message) => super::super::defproc::def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam)),
+        _ if same_as_window(message) => super::super::defproc::def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam))),
         _ => Err(unsupported(API, User32Case::OwnClassDialogMessage)),
     }
 }

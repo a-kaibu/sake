@@ -10,6 +10,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::user32::Hwnd;
 use kome::Instant;
 
 use crate::end::End;
@@ -45,7 +46,6 @@ impl Read {
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Instant) -> Read)]
     pub const fn at(now: Instant) -> Read {
         Read { from: now, to: now }
     }
@@ -81,7 +81,6 @@ impl Read {
     /// - 後: 待っているか、最後に読んでから 5 秒までなら偽、5 秒を過ぎていれば真 @kani(user_hung_after_five_seconds) @test(sake::guests hungwin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Read, Instant) -> Option<bool>)]
     #[must_use]
     pub fn hung(&self, now: Instant) -> Option<bool> {
         let silent = |since: Instant| now.nanos().saturating_sub(since.nanos()) > PATIENCE;
@@ -97,12 +96,12 @@ impl Read {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_hung_app_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    if hwnd == super::desktop::DESKTOP {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn is_hung_app_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    if hwnd.0 == super::desktop::DESKTOP {
         return Ok(Reply::Return(FALSE));
     }
-    let thread = match super::api::window_or_fail(ctx, hwnd, FALSE)? {
+    let thread = match super::api::window_or_fail(ctx, hwnd.0, FALSE)? {
         Ok(window) => window.thread,
         Err(reply) => return Ok(reply),
     };

@@ -2,6 +2,7 @@
 //!
 //! 実機 (guest/d3d8init.golden): 同じ形式の別の面の間だけ。矩形はどちらの面からも出られず、行き先の点が無ければ同じ所へ写す。
 
+use crate::win::args::{ComObject, DataLength};
 use super::image::{Shape, Spot, Span, copy_rows, get_words, load, packing, store};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use crate::end::End;
@@ -50,7 +51,6 @@ fn read_moves(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, rects: u32, points
 /// - 後: 元の矩形 (左右はバイト、上下は塊の行) と、行き先のバイトと行 @test(sake::guests d3d8init::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(Move, Shape, Shape) -> Option<(Rect<u32>, (u32, u32))>)]
 fn settle((rect, corner): Move, from: Shape, into: Shape) -> Option<(Rect<u32>, (u32, u32))> {
     let moved = rect.moved(corner.0.checked_sub(rect.left)?, corner.1.checked_sub(rect.top)?)?;
     let fits = |rect: Rect<i32>, shape: Shape| Span { rect, front: 0, back: 1 }.fits(shape);
@@ -72,11 +72,11 @@ fn settle((rect, corner): Move, from: Shape, into: Shape) -> Option<(Rect<u32>, 
 /// - 失敗: 変えうる ctx — 途中まで書いて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn copy_rects(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, rects, count, target, points): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn copy_rects(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, rects, count, target, points): (ComObject, ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CopyRects";
-    ctx.dll().device(API, this)?;
-    let (from, into) = (ctx.dll().image(API, source)?, ctx.dll().image(API, target)?);
+    ctx.dll().device(API, this.0)?;
+    let (from, into) = (ctx.dll().image(API, source.0)?, ctx.dll().image(API, target.0)?);
     let (whole, shapes, locked) = (from.shape.bounds(), (from.shape, into.shape), from.locked || into.locked);
     if source == target || shapes.0.format != shapes.1.format {
         return Ok(Reply::Return(INVALIDCALL));
@@ -84,25 +84,25 @@ pub(super) fn copy_rects(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, rects, coun
     if locked {
         return Err(unsupported(API, D3d8Case::CopyHeld));
     }
-    let dirtied = ctx.dll().level(target).is_some() && shapes.1.pool != super::image::POOL_DEFAULT;
-    if dirtied || (rects == 0 && (shapes.1.width < whole.right || shapes.1.height < whole.bottom)) {
+    let dirtied = ctx.dll().level(target.0).is_some() && shapes.1.pool != super::image::POOL_DEFAULT;
+    if dirtied || (rects.get() == 0 && (shapes.1.width < whole.right || shapes.1.height < whole.bottom)) {
         return Err(unsupported(API, D3d8Case::CopyShape));
     }
-    let moves = if rects == 0 {
+    let moves = if rects.get() == 0 {
         let end = |side: u32| i32::try_from(side).or(Err(state("面の大きさ")));
         vec![(Rect { left: 0, top: 0, right: end(whole.right)?, bottom: end(whole.bottom)? }, (0, 0))]
     } else {
-        read_moves(ctx, API, rects, points, count)?
+        read_moves(ctx, API, rects.get(), points.get(), count.0)?
     };
     let Some(moves) = moves.into_iter().map(|asked| settle(asked, shapes.0, shapes.1)).collect::<Option<Vec<_>>>() else {
         return Ok(Reply::Return(INVALIDCALL));
     };
-    let pixels = load(ctx, API, Spot::Object(source))?;
-    let mut copied = load(ctx, API, Spot::Object(target))?;
+    let pixels = load(ctx, API, Spot::Object(source.0))?;
+    let mut copied = load(ctx, API, Spot::Object(target.0))?;
     let pitches = (shapes.0.rows()?.0, shapes.1.rows()?.0);
     for (part, at) in moves {
         copy_rows(&pixels, &mut copied, pitches, part, at).ok_or(state("写しの範囲"))?;
     }
-    store(ctx, API, Spot::Object(target), copied)?;
+    store(ctx, API, Spot::Object(target.0), copied)?;
     Ok(Reply::Return(D3D_OK))
 }

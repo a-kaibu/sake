@@ -42,10 +42,6 @@ impl<S: Store> Files<S> {
     }
 
     /// この OS と利用者の、時刻の変え方を確かめてあるか。
-    ///
-    /// # 契約
-    /// - 拒む: macOS か、特権の利用者なら `Failure::Unmeasured`
-    /// - 後: 確かめてあれば `()`
     const fn touchable(&self) -> Answer<()> {
         match (self.rules.manner, self.identity) {
             (Manner::Xnu, _) => Err(Failure::Unmeasured(Case::Times)),
@@ -55,14 +51,9 @@ impl<S: Store> Files<S> {
     }
 
     /// 木の中のものの時刻を変える。
-    ///
-    /// # 契約
-    /// - 拒む: 持ち主でなければ、値を頼むと `Refusal::NotPermitted`、今の時刻だけを頼んで書けなければ `Refusal::Denied`
-    /// - 後: 時刻は `touch` の通りで、状態を変えた時刻は今
-    /// - 変える: self.tree
-    /// - 失敗: 何も変えない
     fn touch_node(&mut self, id: NodeId, touch: Touch) -> Answer<()> {
         self.touchable()?;
+        self.tree.plain(id)?;
         if self.tree.node(id)?.owner.user != self.identity.user {
             if touch != Touch::NOW {
                 return Err(Refusal::NotPermitted.into());

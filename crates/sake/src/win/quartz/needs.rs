@@ -1,12 +1,10 @@
 //! quartz が他の DLL とプロセス全体に頼むこと。quartz の処理の関数が自分の状態 ([`super::Quartz`]) と
-//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
+//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use kome::Deadline;
 
 use crate::end::End;
 use crate::host::HostPath;
-use crate::win::api::unsupported;
-use crate::win::cases::QuartzCase;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
 use crate::win::kernel32::folders::{Chars, Named, read_path_in};
@@ -15,12 +13,13 @@ use crate::win::user32::waited;
 use crate::win::Reply;
 
 use super::Quartz;
+use super::music::VFW_E_NOT_FOUND;
 
 /// 関数 `api` のワイド文字の名前の引数 `name` を読み、kernel32 の今のディレクトリから記憶域の道筋にする。
 ///
 /// # 契約
-/// - 拒む: kernel32 の `read_path_in` の拒む名前、ゲストへ誤りを返す名前 (Windows で測っていない) なら `End`
-/// - 後: 道筋。読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests graphmidi::the_default_host_matches_windows)
+/// - 拒む: kernel32 の `read_path_in` の拒む名前なら `End`
+/// - 後: 道筋。空の名前は ERROR_PATH_NOT_FOUND、使えない文字は ERROR_INVALID_NAME で VFW_E_NOT_FOUND、読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests graphmidi::the_default_host_matches_windows) @test(the_japanese_host_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
 ///
@@ -32,7 +31,7 @@ pub(super) fn song_path(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, name: 
     match read_path_in(&mut Ctx::new(win, env, at), api, name, Chars::Wide)? {
         Named::Path(path) => Ok(Ok(path)),
         Named::Raise(reply) => Ok(Err(reply)),
-        Named::Fail(_) => Err(unsupported(api, QuartzCase::UnopenableFile)),
+        Named::Fail(error) => ctx.fail(error, VFW_E_NOT_FOUND).map(Err),
     }
 }
 
@@ -56,7 +55,6 @@ pub(super) fn read_song(ctx: &mut Ctx<'_, '_, Quartz>, path: &HostPath) -> Resul
 /// - 後: kernel32 の `deadline_after` の答え @test(sake::guests graphmidi::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ミリ秒はどの値でも (期限を計算するだけ)
-#[flux_rs::spec(fn(&Ctx<Quartz>, u32) -> Deadline)]
 pub(super) fn deadline(ctx: &Ctx<'_, '_, Quartz>, millis: u32) -> Deadline {
     deadline_after(&ctx.core().periods, ctx.now(), millis)
 }

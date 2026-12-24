@@ -87,7 +87,6 @@ enum Parsed {
 /// - 後: TrueType・OpenType・その集まりの印が頭に無ければ `Nothing`、あって表を読めれば `Font`、他は `Unreadable` @test(sake::guests gdipfam::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Parsed)]
 fn parsed(bytes: &[u8]) -> Parsed {
     match bytes.first_chunk::<4>() {
         Some([0, 1, 0, 0] | b"OTTO" | b"true" | b"ttcf") => FontFile::parse(bytes).map_or(Parsed::Unreadable, Parsed::Font),
@@ -103,7 +102,6 @@ impl Given {
     /// - 後: 借りが一つの族 @test(sake::guests gdipfam::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 面の番号はどの値でも (無い面は断る)
-    #[flux_rs::spec(fn(&Rc<FontFile>, usize, bool) -> Option<Given>)]
     fn of(font: &Rc<FontFile>, index: usize, unread: bool) -> Option<Given> {
         let face = font.faces.get(index)?;
         let outline = &face.outline;
@@ -125,7 +123,6 @@ impl Given {
     /// - 後: 名前表で初めのその言語の名前 @test(sake::guests gdipfam::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 言語はどの値でも
-    #[flux_rs::spec(fn(&Self, u16) -> Option<&Title>)]
     fn titled(&self, language: u16) -> Option<&Title> {
         self.titles.iter().find(|title| title.language == language)
     }
@@ -136,7 +133,6 @@ impl Given {
     /// - 後: 英語の名前、無ければ名前表で初めの名前 @test(sake::guests gdipfam::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 名前はどの単位の並びでも
-    #[flux_rs::spec(fn(&Self) -> &[u16])]
     fn plain(&self) -> &[u16] {
         self.titled(ENGLISH).or(self.titles.first()).map_or(&[], |title| &title.units)
     }
@@ -147,7 +143,6 @@ impl Given {
     /// - 後: 大文字と小文字の違いの他は同じ名前があれば真 @test(sake::guests gdipfam::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 名前はどの単位の並びでも
-    #[flux_rs::spec(fn(&Self, &[u16]) -> bool)]
     fn is_called(&self, name: &[u16]) -> bool {
         self.titles.iter().any(|title| same_name(&title.units, name))
     }
@@ -161,7 +156,6 @@ impl Family {
     /// - 後: その言語の名前。無ければ言語を決めない名前 @test(sake::guests gdipfam::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 言語はどの値でも
-    #[flux_rs::spec(fn(&Self, u16) -> Option<&[u16]>)]
     pub(super) fn called(&self, language: u16) -> Option<&[u16]> {
         match self {
             Family::Machine(listed) => Some(listed.titled(language)),
@@ -177,7 +171,6 @@ impl Family {
     ///
     /// # 契約
     /// - 後: 機械の族は測った名前と文字集合、渡した書体は言語を決めない名前と DEFAULT_CHARSET @test(sake::guests gdipfont::the_default_host_matches_windows) @test(sake::guests gdipfam::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> (&[u16], u8))]
     pub(super) fn face(&self) -> (&[u16], u8) {
         match self {
             Family::Machine(listed) => (listed.face, listed.charset),
@@ -192,7 +185,6 @@ impl Family {
 /// - 後: 各々の単位の大文字 @test(sake::guests gdipfam::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの単位の並びでも
-#[flux_rs::spec(fn(&[u16]) -> Vec<u16>)]
 fn raised_name(name: &[u16]) -> Vec<u16> {
     name.iter().map(|unit| crate::win::kernel32::ctype::upper(*unit)).collect()
 }
@@ -204,7 +196,6 @@ fn raised_name(name: &[u16]) -> Vec<u16> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&Ctx<Gdiplus>) -> &Machine)]
 pub(super) const fn machine_of(ctx: &Ctx<'_, '_, Gdiplus>) -> &'static Machine {
     let code_page: CodePage = ctx.core().code_page;
     Machine::of(code_page)
@@ -259,7 +250,6 @@ pub(super) fn machine_family(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, 
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 名前はどの単位の並びでも
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, &Collection, &[u16]) -> Option<u32>)]
 fn given_named(ctx: &Ctx<'_, '_, Gdiplus>, collection: &Collection, name: &[u16]) -> Option<u32> {
     for handle in &collection.given {
         if let Some(Family::Given(given)) = ctx.dll().objects.family(*handle)
@@ -370,7 +360,6 @@ pub(in crate::win::gdiplus) fn use_cells(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ポインタはゲストの値でどの値でも
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, &str, u32) -> Result<(&FontFile, &Face), End>)]
 pub(in crate::win::gdiplus) fn face_in<'a>(ctx: &'a Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<(&'a FontFile, &'a Face), End> {
     let found = match ctx.dll().objects.family(handle).ok_or(unsupported(api, GdiplusCase::UnknownObject))? {
         Family::Given(Given { font, index, .. }) => font.faces.get(*index).map(|face| (&**font, face)),
@@ -415,11 +404,10 @@ pub(super) fn add_faces(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, colle
 /// 機械の集まりが並べる族の番号と、言語を決めない名前。
 ///
 /// # 契約
-/// - 後: 測った族のうち、機械の一覧に出す書体 ([`crate::run::FontList::shows`]) の族を、測った順に。GDI の列挙と同じ決め方 @test(sake::guests gdiplist::the_default_host_matches_windows) @test(sake::guests the_supplied_fonts_are_the_installed_families)
+/// - 後: 測った族のうち、機械の一覧に出す書体 ([`crate::run::FontList::shows`]) の族を、測った順に。GDI の列挙と同じ決め方 @test(sake::guests gdiplist::the_default_host_matches_windows) @test(sake::guests listed::the_supplied_fonts_are_the_installed_families)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&Ctx<Gdiplus>) -> Vec<(usize, &[u16])>)]
 fn shown_families(ctx: &Ctx<'_, '_, Gdiplus>) -> Vec<(usize, &'static [u16])> {
     let mut shown = Vec::new();
     for (index, listed) in machine_of(ctx).families.iter().enumerate() {
@@ -437,7 +425,6 @@ fn shown_families(ctx: &Ctx<'_, '_, Gdiplus>) -> Vec<(usize, &'static [u16])> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, &Collection) -> usize)]
 pub(super) fn family_count(ctx: &Ctx<'_, '_, Gdiplus>, collection: &Collection) -> usize {
     let machine = if collection.installed { shown_families(ctx).len() } else { 0 };
     collection.given.len().saturating_add(machine)

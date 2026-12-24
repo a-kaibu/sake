@@ -39,7 +39,6 @@ pub(super) enum Command {
 /// - 後: 下位の 4 ビットを除いて SC_CLOSE なら `Close`、他の SC_SIZE から SC_CONTEXTHELP までなら `System`、上位の語があるか範囲の外なら `Own` @kani(user_system_command_kind) @test(sake::guests sysclose::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Command)]
 pub(super) const fn command(wparam: u32) -> Command {
     match wparam & !0xF {
         SC_CLOSE => Command::Close,

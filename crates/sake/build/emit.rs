@@ -55,3 +55,8 @@ pub fn u32_table(doc: &str, name: &str, entries: &[u32]) -> String {
     let listed: Vec<String> = entries.iter().map(|entry| format!("{entry:#010x}")).collect();
     table(doc, &format!("pub const {name}"), "u32", &listed)
 }
+
+/// 測った出力の数 `text`。
+pub fn number<T: std::str::FromStr>(text: &str) -> Result<T, String> {
+    text.parse().map_err(|_| format!("数でない: {text}"))
+}

@@ -2,6 +2,7 @@
 //!
 //! ANSI と UTF-16 の構造体は、語と HICON の後ろに同じ数の文字の欄が並ぶ。呼び手が cbStruct に書いた大きさまでを写す。
 
+use crate::win::args::{AcmHandle, Flags};
 use super::{Msacm32, own};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, touch};
 use super::needs::{Text, driver_icon, narrowed, text};
@@ -40,7 +41,6 @@ const LETTERS: u32 = {
 /// - 後: 語と HICON の 40 バイトと、文字の欄 @kani(acm_details_sizes)
 ///
 /// 篩型で絞らない: 決まった二つの数
-#[flux_rs::spec(fn(Text) -> u32)]
 const fn full(text: Text) -> u32 {
     match text {
         Text::Ansi => 40 + LETTERS,
@@ -55,7 +55,6 @@ const fn full(text: Text) -> u32 {
 /// - 後: cbStruct、語、HICON、五つの文字列。文字列の後ろは 0 @test(sake::guests dxsound::the_default_host_matches_windows) @test(sake::guests acmadmin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 実機の語はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&Ctx<Msacm32>, &AcmDriver, Text, u32) -> Option<Vec<u8>>)]
 fn details(ctx: &Ctx<'_, '_, Msacm32>, driver: &AcmDriver, kind: Text, size: u32) -> Option<Vec<u8>> {
     let icon = if driver.icon { driver_icon() } else { 0 };
     let mut bytes = le_bytes(&[size]);
@@ -123,7 +122,6 @@ pub(super) fn hand(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, out: u32, 
 /// - 後: 語と HICON はそのまま。文字の欄は初めの 0 までを直し、後ろは 0 @test(sake::guests acmuser::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (短ければ 0)
-#[flux_rs::spec(fn(&Ctx<Msacm32>, Vec<u8>, Text) -> Option<Vec<u8>>)]
 pub(super) fn converted(ctx: &Ctx<'_, '_, Msacm32>, block: Vec<u8>, kind: Text) -> Option<Vec<u8>> {
     if kind == Text::Wide {
         return Some(block);
@@ -140,19 +138,19 @@ pub(super) fn converted(ctx: &Ctx<'_, '_, Msacm32>, block: Vec<u8>, kind: Text) 
 /// - 失敗: 変えうる ctx — 写した後で最後のエラーを書けないことがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_driver_details_a(ctx: &mut Ctx<'_, '_, Msacm32>, (id, out, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    if out == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Flags)) -> Result<Reply, End>)]
+fn acm_driver_details_a(ctx: &mut Ctx<'_, '_, Msacm32>, (id, out, flags): (AcmHandle, Va, Flags)) -> Result<Reply, End> {
+    if out.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    if let Some(reply) = own::describe(ctx, "acmDriverDetailsA", (id, out, flags), Text::Ansi)? {
+    if let Some(reply) = own::describe(ctx, "acmDriverDetailsA", (id.0, out.get(), flags.0), Text::Ansi)? {
         return Ok(reply);
     }
-    let Some(driver) = ctx.dll().named(id) else { return Ok(Reply::Return(INVALHANDLE)) };
-    if flags != 0 {
+    let Some(driver) = ctx.dll().named(id.0) else { return Ok(Reply::Return(INVALHANDLE)) };
+    if flags.0 != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
-    describe(ctx, "acmDriverDetailsA", driver, out, Text::Ansi)
+    describe(ctx, "acmDriverDetailsA", driver, out.get(), Text::Ansi)
 }
 
 /// acmDriverDetailsW。
@@ -164,21 +162,21 @@ fn acm_driver_details_a(ctx: &mut Ctx<'_, '_, Msacm32>, (id, out, flags): (u32, 
 /// - 失敗: 変えうる ctx — 写した後で最後のエラーを書けないことがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_driver_details_w(ctx: &mut Ctx<'_, '_, Msacm32>, (id, out, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    if out != 0
-        && let Some(reply) = own::describe(ctx, "acmDriverDetailsW", (id, out, flags), Text::Wide)?
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Flags)) -> Result<Reply, End>)]
+fn acm_driver_details_w(ctx: &mut Ctx<'_, '_, Msacm32>, (id, out, flags): (AcmHandle, Va, Flags)) -> Result<Reply, End> {
+    if out.get() != 0
+        && let Some(reply) = own::describe(ctx, "acmDriverDetailsW", (id.0, out.get(), flags.0), Text::Wide)?
     {
         return Ok(reply);
     }
-    let known = ctx.dll().own_id(id).is_some();
-    let driver = ctx.dll().named(id);
+    let known = ctx.dll().own_id(id.0).is_some();
+    let driver = ctx.dll().named(id.0);
     if driver.is_none() && !known {
         return Ok(Reply::Return(INVALHANDLE));
     }
-    let Some(driver) = driver.filter(|_| out != 0) else { return Ok(Reply::Return(INVALPARAM)) };
-    if flags != 0 {
+    let Some(driver) = driver.filter(|_| out.get() != 0) else { return Ok(Reply::Return(INVALPARAM)) };
+    if flags.0 != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
-    describe(ctx, "acmDriverDetailsW", driver, out, Text::Wide)
+    describe(ctx, "acmDriverDetailsW", driver, out.get(), Text::Wide)
 }

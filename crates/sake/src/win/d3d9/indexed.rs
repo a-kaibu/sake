@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9copy.golden): 最小の番号と頂点の数の引数は使われない。DrawIndexedPrimitiveUP は描いた後、頂点の流れの 0 番と
 //! インデックスのバッファを外す。
 
+use crate::win::args::{ComObject, D3dFormat, DataLength, Index, ValueType};
 use super::buffer::Width;
 use super::draw::{Primitive, admitted, draw, first_stream, unbind_stream};
 use super::state::{Key, set_value};
@@ -26,7 +27,6 @@ const FAIL: u32 = 0x8000_4005;
 /// - 後: 並びの順の番号 @test(sake::guests d3d9copy::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトと足す数はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(&[u8], Width, i32) -> Option<Vec<u32>>)]
 fn numbers(bytes: &[u8], width: Width, base: i32) -> Option<Vec<u32>> {
     match width {
         Width::Short => bytes.as_chunks::<2>().0.iter().map(|index| u32::from(u16::from_le_bytes(*index)).checked_add_signed(base)).collect(),
@@ -101,38 +101,38 @@ fn draw_chosen(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, (kind,
 /// - 失敗: 変えうる ctx — 描いたことを覚えた後で止まる。読むために `Env::mem` で書き換えられる形で借りる。描く先は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, base, _least, _count, start, count): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ValueType, Index, Index, DataLength, Index, DataLength)) -> Result<Reply, End>)]
+pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, base, _least, _count, start, count): (ComObject, ValueType, Index, Index, DataLength, Index, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::DrawIndexedPrimitive";
-    let [vertices, offset, stride] = first_stream(ctx.dll(), API, this)?;
-    let Some(bound) = ctx.dll().device(API, this)?.state.bound(Key::Indices) else {
+    let [vertices, offset, stride] = first_stream(ctx.dll(), API, this.0)?;
+    let Some(bound) = ctx.dll().device(API, this.0)?.state.bound(Key::Indices) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
-    if !admitted(ctx.dll_mut(), API, this)? {
+    if !admitted(ctx.dll_mut(), API, this.0)? {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    if count == 0 {
+    if count.0 == 0 {
         return Ok(Reply::Return(D3D_OK));
     }
-    let Some(kind) = Primitive::from_word(API, kind)? else {
+    let Some(kind) = Primitive::from_word(API, kind.0)? else {
         return Ok(Reply::Return(D3D_OK));
     };
     let outside = || unsupported(API, D3d9Case::DrawVertex);
     let indices = ctx.dll().index_buffer(API, bound)?;
     let width = Width::from_format(indices.form).ok_or(state("インデックスのバッファの形式"))?;
-    let skip = start.checked_mul(width.bytes()).ok_or_else(outside)?;
-    let end = kind.vertices(count).and_then(|corners| corners.checked_mul(width.bytes())).and_then(|length| length.checked_add(skip));
+    let skip = start.0.checked_mul(width.bytes()).ok_or_else(outside)?;
+    let end = kind.vertices(count.0).and_then(|corners| corners.checked_mul(width.bytes())).and_then(|length| length.checked_add(skip));
     if end.is_none_or(|end| end > indices.length) {
         return Err(outside());
     }
-    let indices = Indices { from: Va::new(indices.base.get().checked_add(skip).ok_or(state("インデックスの番地"))?), width, base: base.cast_signed() };
+    let indices = Indices { from: Va::new(indices.base.get().checked_add(skip).ok_or(state("インデックスの番地"))?), width, base: base.0.cast_signed() };
     if vertices == 0 {
         return Err(outside());
     }
     let buffer = ctx.dll().vertex_buffer(API, vertices)?;
     let room = buffer.length.checked_sub(offset).ok_or_else(outside)?;
     let from = Va::new(buffer.base.get().checked_add(offset).ok_or(state("頂点の番地"))?);
-    draw_chosen(ctx, API, this, (kind, count), indices, Vertices { from, stride, room: Some(room) })?;
+    draw_chosen(ctx, API, this.0, (kind, count.0), indices, Vertices { from, stride, room: Some(room) })?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -146,21 +146,21 @@ pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, b
 /// - 順序: 描いてからバッファを外す
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, [u32; 9]) -> Result<Reply, End>)]
-pub(super) fn draw_indexed_primitive_up(ctx: &mut Ctx<'_, '_, D3d9>, [this, kind, _least, _vertices, count, indices, format, vertices, stride]: [u32; 9]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ValueType, Index, DataLength, DataLength, Va, D3dFormat, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn draw_indexed_primitive_up(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, _least, _vertices, count, indices, format, vertices, stride): (ComObject, ValueType, Index, DataLength, DataLength, Va, D3dFormat, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::DrawIndexedPrimitiveUP";
-    ctx.dll().device(API, this)?;
-    if stride == 0 {
+    ctx.dll().device(API, this.0)?;
+    if stride.0 == 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let Some(width) = Width::from_format(format) else {
+    let Some(width) = Width::from_format(format.0) else {
         return Ok(Reply::Return(FAIL));
     };
-    let admitted = admitted(ctx.dll_mut(), API, this)?;
-    if admitted && count != 0 && let Some(kind) = Primitive::from_word(API, kind)? {
-        draw_chosen(ctx, API, this, (kind, count), Indices { from: Va::new(indices), width, base: 0 }, Vertices { from: Va::new(vertices), stride, room: None })?;
+    let admitted = admitted(ctx.dll_mut(), API, this.0)?;
+    if admitted && count.0 != 0 && let Some(kind) = Primitive::from_word(API, kind.0)? {
+        draw_chosen(ctx, API, this.0, (kind, count.0), Indices { from: indices, width, base: 0 }, Vertices { from: vertices, stride: stride.0, room: None })?;
     }
-    unbind_stream(ctx, API, this)?;
-    set_value(ctx, API, this, Key::Indices, 0.into())?;
+    unbind_stream(ctx, API, this.0)?;
+    set_value(ctx, API, this.0, Key::Indices, 0.into())?;
     Ok(Reply::Return(if admitted { D3D_OK } else { INVALIDCALL }))
 }

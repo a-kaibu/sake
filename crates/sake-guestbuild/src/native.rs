@@ -22,6 +22,30 @@ pub fn uses_the_desktop(exe: &[u8]) -> bool {
 /// 切り替わりの状態 (GetKeyState の下位のビット) を session に残し、二つがどちらも動いた後の状態が `keyboard` の記録に出る。
 pub const FIRST_INPUTS: [&str; 2] = ["input", "gui"];
 
+/// IME の状態の窓を出す設定 (SPI_GETSHOWIMEUI)。
+///
+/// 切れていないと、フォーカスの移りで WM_IME_NOTIFY (IMN_OPENSTATUSWINDOW と IMN_CLOSESTATUSWINDOW) が届き、最後のエラーも変わる。CI の
+/// Windows は、初めの窓のゲストを動かした後のどこかで、自分でこの設定を切る。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Ime {
+    /// 出す。
+    Shown,
+    /// 出さない。
+    Hidden,
+}
+
+impl Ime {
+    /// 一覧 `names` のゲスト `name` の記録を測ったときの設定。`spi` と `spi400` の記録はまだ出す設定で、`spi400` より後のゲストは出さない設定で
+    /// 測った。他のゲストの出力は設定に依らない。
+    pub fn of<'a>(name: &str, mut names: impl Iterator<Item = &'a str>) -> Option<Self> {
+        if matches!(name, "spi" | "spi400") {
+            return Some(Self::Shown);
+        }
+        names.any(|earlier| earlier == "spi400");
+        names.any(|later| later == name).then_some(Self::Hidden)
+    }
+}
+
 /// 選んだ窓か入力を扱うゲストの前に、何を動かすか。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Before {
@@ -72,7 +96,7 @@ pub fn native_run<'a>(guests: &[Candidate<'a>], chosen: &[&str], before: Before)
 
 #[cfg(test)]
 mod tests {
-    use super::{Before, Candidate, native_run, needed, uses_the_desktop};
+    use super::{Before, Candidate, Ime, native_run, needed, uses_the_desktop};
 
     const LIST: [Candidate<'_>; 6] = [
         Candidate { name: "input", desktop: true },
@@ -115,6 +139,13 @@ mod tests {
         for before in [Before::Nothing, Before::Input, Before::All] {
             assert_eq!(names(&["files"], before), ["files"]);
             assert_eq!(names(&[], before), [""; 0]);
+        }
+    }
+
+    #[test]
+    fn the_guests_after_spi400_were_measured_without_the_ime_window() {
+        for (name, wanted) in [("spi", Some(Ime::Shown)), ("early", None), ("spi400", Some(Ime::Shown)), ("late", Some(Ime::Hidden))] {
+            assert_eq!(Ime::of(name, ["spi", "early", "spi400", "late"].into_iter()), wanted, "{name}");
         }
     }
 

@@ -11,7 +11,6 @@ pub(super) type Vector = [Single; 3];
 /// - 後: 欄ごとの差 @test(sake::guests x3dplace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(Vector, Vector) -> Vector)]
 pub(super) fn minus([ax, ay, az]: Vector, [bx, by, bz]: Vector) -> Vector {
     [ax - bx, ay - by, az - bz]
 }
@@ -22,7 +21,6 @@ pub(super) fn minus([ax, ay, az]: Vector, [bx, by, bz]: Vector) -> Vector {
 /// - 後: 欄ごとに二つの積の差 @test(sake::guests x3dscene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(Vector, Vector) -> Vector)]
 pub(super) fn cross([ax, ay, az]: Vector, [bx, by, bz]: Vector) -> Vector {
     [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx]
 }
@@ -104,7 +102,6 @@ impl Settings {
     /// - 後: 32 ビットで回る番地 @kani(x3d_cell)
     ///
     /// 篩型で絞らない: 行と列はどの値でも (実機と同じく 32 ビットで回る)
-    #[flux_rs::spec(fn(&Settings, u32, u32) -> u32)]
     pub(super) const fn cell(&self, row: u32, column: u32) -> u32 {
         self.matrix.wrapping_add(row.wrapping_mul(self.from).wrapping_add(column).wrapping_mul(4))
     }

@@ -10,7 +10,6 @@ use crate::bits::{low32, ones, wide};
 /// - 後: 256 から 511 の、逆数を 256 倍した値 @test(steps_and_estimates_follow_their_definitions)
 ///
 /// 篩型で絞らない: 仕様の整数の式で、範囲は契約の前提が決める
-#[flux_rs::spec(fn(u64) -> u64)]
 const fn reciprocal(scaled: u64) -> u64 {
     let doubled = scaled.wrapping_mul(2).wrapping_add(1);
     match (1u64 << 19).checked_div(doubled) {
@@ -26,7 +25,6 @@ const fn reciprocal(scaled: u64) -> u64 {
 /// - 後: 256 から 511 の、平方根の逆数を 256 倍した値 @test(steps_and_estimates_follow_their_definitions)
 ///
 /// 篩型で絞らない: 仕様の整数の式で、範囲は契約の前提が決める
-#[flux_rs::spec(fn(u64) -> u64)]
 const fn reciprocal_root(scaled: u64) -> u64 {
     let middle = if scaled < 256 { scaled.wrapping_mul(2).wrapping_add(1) } else { (scaled | 1).wrapping_mul(2) };
     // middle × b² が 2^28 より小さい最大の b。
@@ -43,7 +41,6 @@ const fn reciprocal_root(scaled: u64) -> u64 {
 /// - 後: 仮数の欄 (最上位がビット 51) と指数の欄 @test(steps_and_estimates_follow_their_definitions)
 ///
 /// 篩型で絞らない: 欄のビットの並びで、範囲は形式が決める
-#[flux_rs::spec(fn(Precision, u64) -> (u64, i32))]
 const fn fields(precision: Precision, bits: u64) -> (u64, i32) {
     let fraction = precision.fraction();
     let mantissa = (bits & ones(fraction)).wrapping_shl(52u32.wrapping_sub(fraction));
@@ -56,7 +53,6 @@ const fn fields(precision: Precision, bits: u64) -> (u64, i32) {
 /// - 後: 形式 `precision` のビット @test(steps_and_estimates_follow_their_definitions)
 ///
 /// 篩型で絞らない: 欄のビットの並びで、範囲は形式が決める
-#[flux_rs::spec(fn(Precision, u64, i32) -> u64)]
 const fn joined(precision: Precision, mantissa: u64, exponent: i32) -> u64 {
     let fraction = precision.fraction();
     wide(exponent.cast_unsigned()).wrapping_shl(fraction) | mantissa.wrapping_shr(52u32.wrapping_sub(fraction))
@@ -169,7 +165,6 @@ pub fn exponent_reciprocal(precision: Precision, bits: u64, env: &mut Env) -> u6
 /// - 後: 仕様の見積もり。0.5 より小さければ全て 1 @test(steps_and_estimates_follow_their_definitions)
 ///
 /// 篩型で絞らない: 固定小数点のビットの並びで、下位 32 ビットだけを読む
-#[flux_rs::spec(fn(u64) -> u64)]
 #[must_use]
 pub const fn integer_reciprocal(value: u64) -> u64 {
     let scaled = value.wrapping_shr(23) & 0x1FF;
@@ -182,7 +177,6 @@ pub const fn integer_reciprocal(value: u64) -> u64 {
 /// - 後: 仕様の見積もり。0.25 より小さければ全て 1 @test(steps_and_estimates_follow_their_definitions)
 ///
 /// 篩型で絞らない: 固定小数点のビットの並びで、下位 32 ビットだけを読む
-#[flux_rs::spec(fn(u64) -> u64)]
 #[must_use]
 pub const fn integer_root(value: u64) -> u64 {
     let scaled = value.wrapping_shr(23) & 0x1FF;

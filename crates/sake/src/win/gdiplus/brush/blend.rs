@@ -6,6 +6,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{DataLength, GpBrush};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::env::abi;
@@ -37,29 +38,13 @@ pub(in crate::win) enum Blend {
 /// 混ぜ方を持つ筆の種類。
 pub(super) trait Blended: Kind {
     /// 混ぜ方。
-    ///
-    /// # 契約
-    /// - 後: 読む関数が答える混ぜ方
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Self) -> &Blend)]
     fn blend(&self) -> &Blend;
     /// 混ぜ方を `blend` に替える。
-    ///
-    /// # 契約
-    /// - 後: 混ぜ方だけが替わる
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self, Blend))]
     fn set_blend(&mut self, blend: Blend);
 }
 
 /// ゲストの渡した並びの数 `count` (INT)。
-///
-/// # 契約
-/// - 拒む: 0 以下なら `None`
-/// - 後: 1 以上の数
 #[flux_rs::spec(fn(i32) -> Option<usize{v: v > 0}>)]
 fn some_pairs(count: i32) -> Option<usize> {
     match usize::try_from(count) {
@@ -74,7 +59,6 @@ fn some_pairs(count: i32) -> Option<usize> {
 /// - 後: 初めの位置の 0 との差と、終わりの位置の 1 との差の大きさが、どちらも [`SLIP`] より大きくなければ真 (NaN も真)。間の位置は確かめない @test(sake::guests gdipblend::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はゲストの値でどの値でも
-#[flux_rs::spec(fn<T>(&[(T, Real)]) -> bool)]
 fn spans<T>(pairs: &[(T, Real)]) -> bool {
     let off = |pair: Option<&(T, Real)>, end: Real| pair.is_some_and(|(_, place)| SLIP.below((*place - end).abs()));
     !off(pairs.first(), Real::ZERO) && !off(pairs.last(), Real::ONE)
@@ -95,13 +79,6 @@ impl Blend {
     }
 
     /// 係数のビット列と位置の並び `pairs` の混ぜ方。
-    ///
-    /// # 契約
-    /// - 拒む: [`Blend::of_factors`] の拒むもの
-    /// - 後: [`Blend::of_factors`] の答え
-    ///
-    /// 篩型で絞らない: 係数はゲストの値でどの値でも
-    #[flux_rs::spec(fn(Vec<(u32, Real)>) -> Result<Blend, Status>)]
     pub(super) fn of_factor_words(pairs: Vec<(u32, Real)>) -> Result<Blend, Status> {
         Blend::of_factors(pairs.into_iter().map(|(factor, place)| (Real::from_bits(factor), place)).collect())
     }
@@ -113,7 +90,6 @@ impl Blend {
     /// - 後: その並び @test(sake::guests gdipblend::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 色と位置はゲストの値でどの値でも
-    #[flux_rs::spec(fn(Vec<(u32, Real)>) -> Result<Blend, Status>)]
     pub(super) fn of_colors(pairs: Vec<(u32, Real)>) -> Result<Blend, Status> {
         if pairs.len() >= 2 && spans(&pairs) { Ok(Blend::Colors(pairs)) } else { Err(Status::InvalidParameter) }
     }
@@ -158,7 +134,6 @@ impl Blend {
     /// - 後: 一つの係数は 1、他は並びの長さ @test(sake::guests gdipblend::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はゲストの渡した長さ
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub(super) const fn count(&self) -> usize {
         match self {
             Blend::One(_) => 1,
@@ -168,13 +143,6 @@ impl Blend {
     }
 
     /// 色の並び。
-    ///
-    /// # 契約
-    /// - 拒む: 色の並びを持たなければ `None`
-    /// - 後: 色と位置の並び
-    ///
-    /// 篩型で絞らない: 色はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&Self) -> Option<&[(u32, Real)]>)]
     pub(super) fn colors(&self) -> Option<&[(u32, Real)]> {
         match self {
             Blend::Colors(pairs) => Some(pairs),
@@ -205,7 +173,6 @@ impl Blend {
 /// - 後: 倍精度で計算して単精度に丸めた位置。`step` が 0 なら `focus`、255 なら 1 @test(sake::guests gdipblend::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 割る数は 0 でない定数
-#[flux_rs::spec(fn(Real, u8) -> Real)]
 fn past(focus: Real, step: u8) -> Real {
     let start = Double::of(focus);
     let step = Double::of(Real::from_int(i32::from(step))) / Double::of(LAST_STEP);
@@ -252,12 +219,12 @@ impl Focus {
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
 ///
 /// 篩型で絞らない: 引数はゲストの値でどの値でも
-#[flux_rs::spec(fn<K, F>(&mut Ctx<Gdiplus>, &str, (u32, Va, Va, i32), F) -> Result<Reply, End>)]
-pub(super) fn replace_blend<K: Blended, F: FnOnce(Vec<(u32, Real)>) -> Result<Blend, Status>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, values, places, count): (u32, Va, Va, i32), make: F) -> Result<Reply, End> {
-    if brush == 0 || values.get() == 0 {
+#[flux_rs::spec(fn<K, F>(&mut Ctx<Gdiplus>, &str, (GpBrush, Va, Va, DataLength), F) -> Result<Reply, End>)]
+pub(super) fn replace_blend<K: Blended, F: FnOnce(Vec<(u32, Real)>) -> Result<Blend, Status>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, values, places, count): (GpBrush, Va, Va, DataLength), make: F) -> Result<Reply, End> {
+    if brush.0 == 0 || values.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let Some(count) = some_pairs(count) else { return Ok(Status::InvalidParameter.reply()) };
+    let Some(count) = some_pairs(count.0.cast_signed()) else { return Ok(Status::InvalidParameter.reply()) };
     if count > MOST_PAIRS {
         return Err(unsupported(api, GdiplusCase::ManyPoints));
     }
@@ -272,7 +239,7 @@ pub(super) fn replace_blend<K: Blended, F: FnOnce(Vec<(u32, Real)>) -> Result<Bl
         Ok(pairs)
     })?;
     match ctx.or_raise(read) {
-        Ok(pairs) => reshape_blend::<K>(ctx, api, brush, make(pairs)),
+        Ok(pairs) => reshape_blend::<K>(ctx, api, brush.0, make(pairs)),
         Err(reply) => Ok(reply),
     }
 }
@@ -303,16 +270,16 @@ pub(super) fn reshape_blend<K: Blended>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'s
 /// - 失敗: 変えうる ctx — 並びを書く途中で止まる
 ///
 /// 篩型で絞らない: 引数はゲストの値でどの値でも
-#[flux_rs::spec(fn<K>(&mut Ctx<Gdiplus>, &str, (u32, Va, Va, i32), fn(&str, &Blend, usize) -> Result<Pairs, End>) -> Result<Reply, End>)]
-pub(super) fn give_blend<K: Blended>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, values_out, places_out, count): (u32, Va, Va, i32), pick: fn(&'static str, &Blend, usize) -> Result<Pairs, End>) -> Result<Reply, End> {
+#[flux_rs::spec(fn<K>(&mut Ctx<Gdiplus>, &str, (GpBrush, Va, Va, DataLength), fn(&str, &Blend, usize) -> Result<Pairs, End>) -> Result<Reply, End>)]
+pub(super) fn give_blend<K: Blended>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, values_out, places_out, count): (GpBrush, Va, Va, DataLength), pick: fn(&'static str, &Blend, usize) -> Result<Pairs, End>) -> Result<Reply, End> {
     if values_out.get() == 0 || places_out.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let part = match held_kind::<K>(ctx, api, brush)? {
+    let part = match held_kind::<K>(ctx, api, brush.0)? {
         Ok(part) => part,
         Err(status) => return Ok(status.reply()),
     };
-    let Some(room) = some_pairs(count) else { return Ok(Status::InvalidParameter.reply()) };
+    let Some(room) = some_pairs(count.0.cast_signed()) else { return Ok(Status::InvalidParameter.reply()) };
     let picked = pick(api, part.blend(), room)?;
     let written = abi::batch(ctx.process(), ctx.env(), |memory| {
         let mut at = values_out;
@@ -359,9 +326,6 @@ pub(super) struct Pairs {
 
 impl Pairs {
     /// 何も書かずに `status` を返す答え。
-    ///
-    /// # 契約
-    /// - 後: 二つの並びは空
     const fn none(status: Status) -> Pairs {
         Pairs { status, values: Vec::new(), places: Vec::new() }
     }
@@ -373,7 +337,6 @@ impl Pairs {
     /// - 後: 並びより短ければ InsufficientBuffer、他は係数と位置の並びと Ok。一つの係数には位置が無い @test(sake::guests gdipblend::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&str, &Blend, usize) -> Result<Pairs, End>)]
     pub(super) fn of_factors(api: &'static str, blend: &Blend, room: usize) -> Result<Pairs, End> {
         match blend {
             Blend::Colors(pairs) if room < pairs.len() => Ok(Pairs::none(Status::InsufficientBuffer)),
@@ -396,7 +359,6 @@ impl Pairs {
     /// - 後: 色だけを `room` 個書き、数が 1 なら InvalidParameter、他は GenericError @test(sake::guests gdipblend::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&str, usize) -> Result<Pairs, End>)]
     fn unheld(api: &'static str, room: usize) -> Result<Pairs, End> {
         if room > MOST_PAIRS {
             return Err(unsupported(api, GdiplusCase::ManyPoints));
@@ -412,7 +374,6 @@ impl Pairs {
     /// - 後: 並びより短ければ InsufficientBuffer、他は色と位置の並びと、残りを埋める 0 (Windows は確保したままの内容を写す) と Ok。色の並びでなければ [`Pairs::unheld`] @test(sake::guests gdipblend::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&str, &Blend, usize) -> Result<Pairs, End>)]
     pub(super) fn of_colors(api: &'static str, blend: &Blend, room: usize) -> Result<Pairs, End> {
         let mut found = Pairs::unheld(api, room)?;
         let Some(pairs) = blend.colors() else { return Ok(found) };
@@ -437,7 +398,6 @@ impl Pairs {
     /// - 後: 数が 1 か、色の並びでなければ [`Pairs::unheld`]。他は並びの終わりの `room` 個と Ok で、並びより長ければ始めを 0 で埋める (Windows は確保したままの内容を写す) @test(sake::guests gdippgblend::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&str, &Blend, usize) -> Result<Pairs, End>)]
     pub(super) fn of_last_colors(api: &'static str, blend: &Blend, room: usize) -> Result<Pairs, End> {
         let mut found = Pairs::unheld(api, room)?;
         let Some(pairs) = blend.colors() else { return Ok(found) };

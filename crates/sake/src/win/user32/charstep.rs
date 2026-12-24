@@ -23,6 +23,7 @@ use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{CodePageNumber, Flags};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -56,7 +57,6 @@ type Leads = &'static [(u8, u8)];
 /// - 後: 測った範囲 (先頭のバイトの無いコードページは空) @test(sake::guests charpages::the_default_host_matches_windows) @test(sake::guests charpages_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16, CodePage) -> Option<&[(u8, u8)]>)]
 pub(super) fn page_leads(page: u16, ansi: CodePage) -> Option<Leads> {
     let page = match (page, ansi) {
         (0..=3, CodePage::Western) => return Some(&[]),
@@ -77,7 +77,6 @@ pub(super) fn page_leads(page: u16, ansi: CodePage) -> Option<Leads> {
 /// - 後: どれかの範囲に入れば真 @kani(user_char_prev_offset)
 ///
 /// 篩型で絞らない: バイトはどの値でも (範囲と比べるだけ)
-#[flux_rs::spec(fn(&[(u8, u8)], u8) -> bool)]
 pub(super) fn is_lead(leads: &[(u8, u8)], byte: u8) -> bool {
     for &(start, end) in leads {
         if start <= byte && byte <= end {
@@ -93,7 +92,6 @@ pub(super) fn is_lead(leads: &[(u8, u8)], byte: u8) -> bool {
 /// - 後: 終わりの 0 なら 0、先頭のバイト (`lead`) と 0 でない次のバイトなら 2、他は 1 @kani(user_japanese_byte_maps) @test(sake::guests charlower_matches_japanese_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u8, bool, u8) -> u32)]
 pub(super) const fn next_width(first: u8, lead: bool, second: u8) -> u32 {
     match (first, lead, second) {
         (0, _, _) => 0,
@@ -108,7 +106,6 @@ pub(super) const fn next_width(first: u8, lead: bool, second: u8) -> u32 {
 /// - 後: 奇数なら 2、偶数なら 1 @kani(user_char_prev_offset) @test(sake::guests charprev_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (偶奇を見るだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn prev_width(leads: u32) -> u32 {
     (leads & 1).wrapping_add(1)
 }
@@ -119,7 +116,6 @@ pub(super) const fn prev_width(leads: u32) -> u32 {
 /// - 後: 初めまで全て印なら 1、他は印と字の数 @kani(user_char_prev_units) @test(sake::guests chartype::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べて足すだけ)
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 pub(super) const fn prev_units(len: u32, marks: u32) -> u32 {
     if marks >= len { 1 } else { marks.wrapping_add(1) }
 }
@@ -130,21 +126,12 @@ pub(super) const fn prev_units(len: u32, marks: u32) -> u32 {
 /// - 後: CT_CTYPE3 が C3_NONSPACING か C3_HIGHSURROGATE で、C3_ALPHA でなければ真 @test(sake::guests chartype::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16) -> bool)]
 fn is_mark(unit: u16) -> bool {
     let kind = ctype3(unit);
     kind & (C3_NONSPACING | C3_HIGHSURROGATE) != 0 && kind & C3_ALPHA == 0
 }
 
 /// ゲストの一バイト。
-///
-/// # 契約
-/// - 拒む: 読めない番地は `Unsupported`
-/// - 後: `at` のバイト
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<u8, End>)]
 fn byte_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: u32) -> Result<u8, End> {
     let found = abi::read_value::<[u8; 1]>(ctx.process(), ctx.env(), Va::new(at)).or_none()?;
@@ -152,14 +139,6 @@ fn byte_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: u32) -> Result<u8
 }
 
 /// ゲストの一単位。
-///
-/// # 契約
-/// - 拒む: 読めない番地は `Unsupported`
-/// - 後: `at` の UTF-16 の単位
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<u16, End>)]
 fn unit_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: u32) -> Result<u16, End> {
     let found = abi::read_value::<[u8; 2]>(ctx.process(), ctx.env(), Va::new(at)).or_none()?;
@@ -198,24 +177,24 @@ fn next_byte_char(api: &'static str, ctx: &mut Ctx<'_, '_, User>, page: u32, tex
 /// - 失敗: 変えうる ctx — 読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&str, &mut Ctx<User>, u32, (u32, u32)) -> Result<Reply, End>)]
-fn prev_byte_char(api: &'static str, ctx: &mut Ctx<'_, '_, User>, page: u32, (start, current): (u32, u32)) -> Result<Reply, End> {
-    if start == 0 {
+#[flux_rs::spec(fn(&str, &mut Ctx<User>, u32, (Va, Va)) -> Result<Reply, End>)]
+fn prev_byte_char(api: &'static str, ctx: &mut Ctx<'_, '_, User>, page: u32, (start, current): (Va, Va)) -> Result<Reply, End> {
+    if start.get() == 0 {
         return Err(unsupported(api, User32Case::UnmeasuredNull));
     }
     if current <= start {
-        return Ok(Reply::Return(current));
+        return Ok(Reply::Return(current.get()));
     }
-    let before = current.wrapping_sub(start).wrapping_sub(1);
+    let before = current.get().wrapping_sub(start.get()).wrapping_sub(1);
     let found = page_leads(crate::guest::low_half(page), ctx.core().code_page);
     let leads = found.unwrap_or(&[]);
     let mut run = 0u32;
     if !leads.is_empty() {
-        while run < before && is_lead(leads, byte_at(ctx, api, current.wrapping_sub(2).wrapping_sub(run))?) {
+        while run < before && is_lead(leads, byte_at(ctx, api, current.get().wrapping_sub(2).wrapping_sub(run))?) {
             run = run.wrapping_add(1);
         }
     }
-    let previous = current.wrapping_sub(prev_width(run));
+    let previous = current.get().wrapping_sub(prev_width(run));
     if found.is_none() && before != 0 { ctx.fail(WinError::INVALID_PARAMETER, previous) } else { Ok(Reply::Return(previous)) }
 }
 
@@ -226,9 +205,9 @@ fn prev_byte_char(api: &'static str, ctx: &mut Ctx<'_, '_, User>, page: u32, (st
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn char_next_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    next_byte_char("CharNextA", ctx, CP_ACP, text)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn char_next_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    next_byte_char("CharNextA", ctx, CP_ACP, text.get())
 }
 
 /// # 契約
@@ -238,9 +217,9 @@ fn char_next_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, En
 /// - 失敗: 変えうる ctx — 読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn char_next_ex_a(ctx: &mut Ctx<'_, '_, User>, (page, text, _flags): (u32, u32, u32)) -> Result<Reply, End> {
-    next_byte_char("CharNextExA", ctx, page, text)
+#[flux_rs::spec(fn(&mut Ctx<User>, (CodePageNumber, Va, Flags)) -> Result<Reply, End>)]
+fn char_next_ex_a(ctx: &mut Ctx<'_, '_, User>, (page, text, _flags): (CodePageNumber, Va, Flags)) -> Result<Reply, End> {
+    next_byte_char("CharNextExA", ctx, page.0, text.get())
 }
 
 /// # 契約
@@ -250,8 +229,8 @@ fn char_next_ex_a(ctx: &mut Ctx<'_, '_, User>, (page, text, _flags): (u32, u32, 
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn char_prev_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va)) -> Result<Reply, End>)]
+fn char_prev_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va)) -> Result<Reply, End> {
     prev_byte_char("CharPrevA", ctx, CP_ACP, args)
 }
 
@@ -262,9 +241,9 @@ fn char_prev_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply, E
 /// - 失敗: 変えうる ctx — 読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn char_prev_ex_a(ctx: &mut Ctx<'_, '_, User>, (page, start, current, _flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    prev_byte_char("CharPrevExA", ctx, page, (start, current))
+#[flux_rs::spec(fn(&mut Ctx<User>, (CodePageNumber, Va, Va, Flags)) -> Result<Reply, End>)]
+fn char_prev_ex_a(ctx: &mut Ctx<'_, '_, User>, (page, start, current, _flags): (CodePageNumber, Va, Va, Flags)) -> Result<Reply, End> {
+    prev_byte_char("CharPrevExA", ctx, page.0, (start, current))
 }
 
 /// # 契約
@@ -274,20 +253,20 @@ fn char_prev_ex_a(ctx: &mut Ctx<'_, '_, User>, (page, start, current, _flags): (
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn char_next_w(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn char_next_w(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
     const API: &str = "CharNextW";
-    if text == 0 {
+    if text.get() == 0 {
         return Err(unsupported(API, User32Case::UnmeasuredNull));
     }
-    if unit_at(ctx, API, text)? == 0 {
-        return Ok(Reply::Return(text));
+    if unit_at(ctx, API, text.get())? == 0 {
+        return Ok(Reply::Return(text.get()));
     }
     let mut next = text.wrapping_add(2);
-    while is_mark(unit_at(ctx, API, next)?) {
+    while is_mark(unit_at(ctx, API, next.get())?) {
         next = next.wrapping_add(2);
     }
-    Ok(Reply::Return(next))
+    Ok(Reply::Return(next.get()))
 }
 
 /// # 契約
@@ -297,23 +276,23 @@ fn char_next_w(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, En
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn char_prev_w(ctx: &mut Ctx<'_, '_, User>, (start, current): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va)) -> Result<Reply, End>)]
+fn char_prev_w(ctx: &mut Ctx<'_, '_, User>, (start, current): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "CharPrevW";
-    if start == 0 {
+    if start.get() == 0 {
         return Err(unsupported(API, User32Case::UnmeasuredNull));
     }
     if current <= start {
-        return Ok(Reply::Return(current));
+        return Ok(Reply::Return(current.get()));
     }
-    let span = current.wrapping_sub(start);
+    let span = current.get().wrapping_sub(start.get());
     if span & 1 != 0 {
         return Err(unsupported(API, User32Case::OddCharPrevSpan));
     }
     let len = span >> 1;
     let mut marks = 0u32;
-    while marks < len && is_mark(unit_at(ctx, API, current.wrapping_sub(marks.wrapping_add(1).wrapping_mul(2)))?) {
+    while marks < len && is_mark(unit_at(ctx, API, current.get().wrapping_sub(marks.wrapping_add(1).wrapping_mul(2)))?) {
         marks = marks.wrapping_add(1);
     }
-    Ok(Reply::Return(current.wrapping_sub(prev_units(len, marks).wrapping_mul(2))))
+    Ok(Reply::Return(current.get().wrapping_sub(prev_units(len, marks).wrapping_mul(2))))
 }

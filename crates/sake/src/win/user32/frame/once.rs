@@ -2,6 +2,7 @@
 //!
 //! 番号ごとの値と最後のエラーは [`MEASURED_METRICS`]、最初の呼び出しの番号ごとの準備は guest/oncemetricall.golden の表を引く。
 
+use crate::win::args::Index;
 use super::{FIRST_LEAVES, FIRST_PREPARES, MEASURED_METRICS, ONCE_CLEAN, ONCE_TRIGGERS, VARYING_METRICS, on_screen};
 use crate::end::End;
 use crate::win::Reply;
@@ -36,15 +37,12 @@ enum History {
 }
 
 impl History {
-    /// # 契約
-    /// - 後: 未処理の実測の準備か
+    /// 未処理の実測の準備か。
     const fn awaiting(self) -> bool {
         matches!(self, Self::Pending | Self::SharedPending | Self::WidePending)
     }
 
-    /// # 契約
-    /// - 前: LoadStringW 後の観測
-    /// - 後: 空の前置きなら W 限定の未処理、共有の前置きと混じれば不明。済みと不明は変えない
+    /// 空の前置きなら W 限定の未処理、共有の前置きと混じれば不明。済みと不明は変えない。
     const fn after_wide(self) -> Self {
         match self {
             Self::Pending => Self::WidePending,
@@ -53,9 +51,7 @@ impl History {
         }
     }
 
-    /// # 契約
-    /// - 前: 共有する準備に対して測った別の呼出し
-    /// - 後: 未処理なら共有の前置き、W と混じれば不明。済みと不明は変えない
+    /// 未処理なら共有の前置き、W と混じれば不明。済みと不明は変えない。
     const fn after_shared_prefix(self) -> Self {
         match self {
             Self::Pending => Self::SharedPending,
@@ -64,15 +60,12 @@ impl History {
         }
     }
 
-    /// # 契約
-    /// - 前: 未測定の前置き
-    /// - 後: 未処理なら不明。済みと不明は変えない
+    /// 未処理なら不明。済みと不明は変えない。
     const fn unmeasured(self) -> Self {
         if self.awaiting() { Self::Unknown } else { self }
     }
 
-    /// # 契約
-    /// - 後: 測った前置きなら [`History::after_shared_prefix`]、測っていなければ [`History::unmeasured`]
+    /// 測った前置きなら [`History::after_shared_prefix`]、測っていなければ [`History::unmeasured`]。
     const fn after_prefix(self, measured: Measured) -> Self {
         match measured {
             Measured::Yes => self.after_shared_prefix(),
@@ -80,8 +73,7 @@ impl History {
         }
     }
 
-    /// # 契約
-    /// - 後: 共有 API から見た準備。W 限定の観測は不明
+    /// 共有 API から見た準備。W 限定の観測は不明。
     const fn for_shared_api(self) -> Once {
         match self {
             Self::Pending | Self::SharedPending => Once::Pending,
@@ -120,7 +112,6 @@ enum Role {
 /// - 後: [`ONCE_TRIGGERS`] にあれば `Trigger`、[`ONCE_CLEAN`] の続きにあれば `Clean`、他は `Unknown` @test(the_metricfirst_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i32) -> Role)]
 fn role(index: i32) -> Role {
     if ONCE_TRIGGERS.contains(&index) {
         return Role::Trigger;
@@ -215,12 +206,6 @@ impl MetricsOnce {
     }
 
     /// 最初の SM_CXSCREEN は一般の準備だけを済ませる。W の後の SM_CYCAPTION は幅の観測を残す。
-    /// # 契約
-    /// - 前: 通る GetSystemMetrics の番号と、一般と幅の準備を消費するか
-    /// - 後: 準備を残す最初の呼び出し ([`FirstCall::Leaves`]) なら何も変えない。他は一般と消費する幅の準備を済ませる。後続の W の観測範囲を広げない
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, i32, bool, bool))]
     fn finish_metric(&mut self, index: i32, called: bool, sized: bool) {
         if !called && !sized && self.called.awaiting() {
@@ -242,10 +227,10 @@ impl MetricsOnce {
 /// - 失敗: 変えうる ctx — 準備を済ませた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Index,)) -> Result<Reply, End>)]
+pub(super) fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (Index,)) -> Result<Reply, End> {
     const API: &str = "GetSystemMetrics";
-    let index = index.cast_signed();
+    let index = index.0.cast_signed();
     let found = MEASURED_METRICS.partition_point(|metric| metric.last < index);
     if VARYING_METRICS.contains(&index) {
         return Err(unsupported(API, User32Case::VaryingIndex));
@@ -283,7 +268,6 @@ enum FirstCall {
 /// - 後: [`FIRST_PREPARES`] にあれば `Prepares`、[`FIRST_LEAVES`] (0x5A と SM_SHUTTINGDOWN) にあれば `Leaves`、他は `Unmeasured` @test(sake::guests oncemetricall::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i32) -> FirstCall)]
 fn first_call(index: i32) -> FirstCall {
     let within = |spans: &[(i32, i32)]| spans.iter().any(|&(first, last)| first <= index && index <= last);
     if within(&FIRST_PREPARES) {
@@ -303,7 +287,6 @@ fn first_call(index: i32) -> FirstCall {
 /// - 後: 一般の準備と幅の準備を消費するか。状態を変えない @test(sake::metricwide observed_metric_transitions_match_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(MetricsOnce, i32, Role) -> Result<(bool, bool), End>)]
 fn metric_preparation(once: MetricsOnce, index: i32, role: Role) -> Result<(bool, bool), End> {
     const API: &str = "GetSystemMetrics";
     let called = match once.called {

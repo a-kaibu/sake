@@ -9,7 +9,7 @@ use sake_x64::inst::Trap;
 use sake_x64::{Cpu, Reg, XmmReg};
 
 use super::apis::{Wide, Written};
-use super::load::LAST_ERROR;
+use super::threads::TEB64_LAST_ERROR;
 use super::WideTask;
 use crate::end::{End, Touch, Unsupported};
 use crate::guest::Va;
@@ -54,7 +54,6 @@ pub(super) enum After {
 /// - 後: 関数の名前と理由 @test(sake::win64 what_does_not_fit_is_named)
 ///
 /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&str, Lost) -> End)]
 const fn lost(api: &'static str, lost: Lost) -> End {
     End::Unsupported(Unsupported::Wide { api, lost })
 }
@@ -66,7 +65,6 @@ const fn lost(api: &'static str, lost: Lost) -> End {
 /// - 後: 同じ番地
 ///
 /// 篩型で絞らない: 番地はどの値でも (収まらなければ断る)
-#[flux_rs::spec(fn(u64, u64) -> Result<u32, End>)]
 fn near(rip: u64, addr: u64) -> Result<u32, End> {
     u32::try_from(addr).map_err(|_| End::Unsupported(Unsupported::WideAddress { rip, addr }))
 }
@@ -104,12 +102,6 @@ impl Windows {
     }
 
     /// 実行した後の CPU の状態を書き戻す。
-    ///
-    /// # 契約
-    /// - 拒む: x64 の形のスレッドでなければ `End`
-    /// - 後: 状態は `cpu`
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&mut Self, ThreadId, Cpu) -> Result<(), End>)]
     pub(crate) fn set_task64(&mut self, thread: ThreadId, cpu: Cpu) -> Result<(), End> {
         self.task_wide(thread)?.cpu = cpu;
@@ -245,7 +237,7 @@ impl Windows {
         let narrow = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?;
         let (esp, narrow_teb) = (narrow.cpu.reg(sake_cpu::Reg::Esp), narrow.teb);
         // アプリはスレッド環境の最後のエラーを直に書ける。
-        copy_word(process, env, teb.wrapping_add(LAST_ERROR), narrow_teb.wrapping_add(TEB_LAST_ERROR))?;
+        copy_word(process, env, teb.wrapping_add(TEB64_LAST_ERROR), narrow_teb.wrapping_add(TEB_LAST_ERROR))?;
 
         let mut top = esp;
         let mut copies = Vec::new();
@@ -291,7 +283,7 @@ impl Windows {
         let narrow_teb = narrow.teb;
         let WideTask { cpu, teb, .. } = self.task_wide(thread)?;
         let (rip, rsp, teb) = (near(cpu.rip, cpu.rip)?, cpu.reg(Reg::Rsp), *teb);
-        copy_word(process, env, narrow_teb.wrapping_add(TEB_LAST_ERROR), teb.wrapping_add(LAST_ERROR))?;
+        copy_word(process, env, narrow_teb.wrapping_add(TEB_LAST_ERROR), teb.wrapping_add(TEB64_LAST_ERROR))?;
         let After::Api { wide, copies } = after else { return Ok(env.kernel.continue_thread(thread)?) };
 
         let written = match wide.written {

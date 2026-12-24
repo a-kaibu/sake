@@ -47,7 +47,6 @@ pub(super) struct Declaration {
 /// - 後: 定数の語なら定数の数の 4 倍、他は 0 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_token_lengths)
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn declaration_tail(token: u32) -> u32 {
     if token >> 29 == 4 { ((token >> 25) & 0xF).saturating_mul(4) } else { 0 }
 }
@@ -58,7 +57,6 @@ pub(super) const fn declaration_tail(token: u32) -> u32 {
 /// - 後: 注釈ならその長さ、定数を置く命令なら 5、他は 0 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_token_lengths)
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn code_tail(token: u32) -> u32 {
     match (token & OPERAND, token & 0xFFFF) {
         (0, COMMENT) => (token >> 16) & 0x7FFF,
@@ -76,7 +74,6 @@ pub(super) const fn code_tail(token: u32) -> u32 {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(&[u32]) -> Result<Declaration, Fault>)]
 pub(super) fn parse_declaration(words: &[u32]) -> Result<Declaration, Fault> {
     let mut declared = Declaration::default();
     let mut streaming = false;
@@ -122,7 +119,6 @@ pub(super) fn parse_declaration(words: &[u32]) -> Result<Declaration, Fault> {
 /// - 後: 書く先を含む引数の数 @test(sake::guests d3d8state::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> Option<usize>)]
 const fn vertex_operands(code: u32) -> Option<usize> {
     match code {
         0 => Some(0),
@@ -140,7 +136,6 @@ const fn vertex_operands(code: u32) -> Option<usize> {
 /// - 後: 書く先を含む引数の数 @test(sake::guests d3d8state::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32, u32) -> Option<usize>)]
 const fn pixel_operands(code: u32, minor: u32) -> Option<usize> {
     match (code, minor) {
         (0 | 0xFFFD, _) => Some(0),
@@ -169,7 +164,6 @@ struct Instruction<'a> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(&[u32]) -> Result<Vec<Instruction>, Fault>)]
 fn instructions(words: &[u32]) -> Result<Vec<Instruction<'_>>, Fault> {
     let mut found = Vec::new();
     let mut rest = words;
@@ -196,7 +190,6 @@ fn instructions(words: &[u32]) -> Result<Vec<Instruction<'_>>, Fault> {
 /// - 後: 28 から 30 の桁と 0 から 12 の桁 @test(sake::guests d3d8state::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> (u32, u32))]
 const fn register(operand: u32) -> (u32, u32) {
     ((operand >> 28) & 7, operand & 0x1FFF)
 }
@@ -209,7 +202,6 @@ const fn register(operand: u32) -> (u32, u32) {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(&[u32], u32) -> Result<(), Fault>)]
 pub(super) fn check_vertex_code(words: &[u32], inputs: u32) -> Result<(), Fault> {
     let (0xFFFE_0100 | 0xFFFE_0101, body) = words.split_first().ok_or(Fault::Invalid)? else {
         return Err(Fault::Invalid);
@@ -241,7 +233,6 @@ pub(super) fn check_vertex_code(words: &[u32], inputs: u32) -> Result<(), Fault>
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(&[u32]) -> Result<(), Fault>)]
 pub(super) fn check_pixel_code(words: &[u32]) -> Result<(), Fault> {
     let (version @ 0xFFFF_0100..=0xFFFF_0104, body) = words.split_first().ok_or(Fault::Invalid)? else {
         return Err(Fault::Invalid);

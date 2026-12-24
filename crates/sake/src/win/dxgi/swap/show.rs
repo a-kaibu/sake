@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d11swap.golden・guest/d3d11output.golden): 裏の面か、それを見る見え方をゲストが持っていれば大きさは
 //! 変わらない。文脈に結び付いただけの見え方は外れる。
 
+use crate::win::args::{Bool32, ComObject, DxgiFormat, Flags, Number, Span};
 use super::{DISPLAY, Order, answer, back, order};
 use crate::end::End;
 use crate::guest::Va;
@@ -36,7 +37,6 @@ const MODE_SWITCH: u32 = 2;
 /// - 後: 色はそのまま、透けは 0 @kani(dxgi_window_pixels)
 ///
 /// 篩型で絞らない: 画素はどの値でも (並べ替えるだけ)
-#[flux_rs::spec(fn(Order, [u8; _]) -> [u8; _])]
 pub(in crate::win::dxgi) const fn shown(order: Order, [first, green, third, _]: [u8; 4]) -> [u8; 4] {
     match order {
         Order::Rgba => [third, green, first, 0],
@@ -53,21 +53,21 @@ pub(in crate::win::dxgi) const fn shown(order: Order, [first, green, third, _]: 
 /// - 失敗: 変えうる ctx — 見せる途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::dxgi) fn present(ctx: &mut Ctx<'_, '_, Dxgi>, (this, interval, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Number, Flags)) -> Result<Reply, End>)]
+pub(in crate::win::dxgi) fn present(ctx: &mut Ctx<'_, '_, Dxgi>, (this, interval, flags): (ComObject, Number, Flags)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::Present";
-    let (id, chain) = ctx.dll().chain(API, this)?;
+    let (id, chain) = ctx.dll().chain(API, this.0)?;
     let (window, [width, height, format, ..]) = (chain.window, chain.desc);
-    if flags & !TEST != 0 {
+    if flags.0 & !TEST != 0 {
         return Err(unsupported(API, DxgiCase::PresentFlags));
     }
-    if interval > MOST_INTERVAL {
+    if interval.0 > MOST_INTERVAL {
         return Ok(Reply::Return(INVALID_CALL));
     }
-    if flags == TEST {
+    if flags.0 == TEST {
         return Ok(Reply::Return(S_OK));
     }
-    if interval != 0 {
+    if interval.0 != 0 {
         return Err(unsupported(API, DxgiCase::VerticalWait));
     }
     match needs::window_face(ctx, window).ok_or(unsupported(API, DxgiCase::ChainWindow))? {
@@ -82,7 +82,7 @@ pub(in crate::win::dxgi) fn present(ctx: &mut Ctx<'_, '_, Dxgi>, (this, interval
         }
         WindowFace::Shown(_) => return Err(unsupported(API, DxgiCase::ChainStretch)),
     }
-    let chain = ctx.dll_mut().chain_mut(API, this)?;
+    let chain = ctx.dll_mut().chain_mut(API, this.0)?;
     chain.presents = chain.presents.wrapping_add(1);
     ctx.fail(WinError::SUCCESS, S_OK)
 }
@@ -114,34 +114,34 @@ impl Dxgi {
 /// - 順序: 新しい裏の面を持たせてから前の面を手放す
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::dxgi) fn resize_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, width, height, format, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Number, Span, Span, DxgiFormat, Flags)) -> Result<Reply, End>)]
+pub(in crate::win::dxgi) fn resize_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, width, height, format, flags): (ComObject, Number, Span, Span, DxgiFormat, Flags)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::ResizeBuffers";
-    let (id, chain) = ctx.dll().chain(API, this)?;
+    let (id, chain) = ctx.dll().chain(API, this.0)?;
     let (window, mut desc) = (chain.window, chain.desc);
     let old = ctx.dll().kept(id)?;
     if ctx.dll().outstanding(old)? {
         return Ok(Reply::Return(INVALID_CALL));
     }
-    if count > super::MOST_BUFFERS || flags & !MODE_SWITCH != 0 {
+    if count.0 > super::MOST_BUFFERS || flags.0 & !MODE_SWITCH != 0 {
         return Err(unsupported(API, DxgiCase::ResizeFlags));
     }
-    if format != 0 {
-        if support(format) & DISPLAY == 0 {
+    if format.0 != 0 {
+        if support(format.0) & DISPLAY == 0 {
             return Ok(Reply::Return(E_INVALIDARG));
         }
-        order(format).map_err(|_| unsupported(API, DxgiCase::ChainFormat))?;
-        desc[2] = format;
+        order(format.0).map_err(|_| unsupported(API, DxgiCase::ChainFormat))?;
+        desc[2] = format.0;
     }
     let (WindowFace::Hidden([wide, high]) | WindowFace::Shown([wide, high])) = needs::window_face(ctx, window).ok_or(unsupported(API, DxgiCase::ChainWindow))?;
-    let size = [if width == 0 { wide } else { width }, if height == 0 { high } else { height }];
+    let size = [if width.0 == 0 { wide } else { width.0 }, if height.0 == 0 { high } else { height.0 }];
     if size.contains(&0) {
         return Err(unsupported(API, DxgiCase::ZeroChain));
     }
     [desc[0], desc[1]] = size;
-    desc[11] = flags;
-    if count != 0 {
-        desc[7] = count;
+    desc[11] = flags.0;
+    if count.0 != 0 {
+        desc[7] = count.0;
     }
     let new = match back(ctx.dll_mut(), API, id, size, desc[2])? {
         Ok(new) => new,
@@ -150,7 +150,7 @@ pub(in crate::win::dxgi) fn resize_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, c
     unbind(ctx, old)?;
     ctx.dll_mut().exchange(id, new)?;
     let_go(ctx, old)?;
-    ctx.dll_mut().chain_mut(API, this)?.desc = desc;
+    ctx.dll_mut().chain_mut(API, this.0)?.desc = desc;
     Ok(Reply::Return(S_OK))
 }
 
@@ -163,14 +163,14 @@ pub(in crate::win::dxgi) fn resize_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, c
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::dxgi) fn resize_target(ctx: &mut Ctx<'_, '_, Dxgi>, (this, mode): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(in crate::win::dxgi) fn resize_target(ctx: &mut Ctx<'_, '_, Dxgi>, (this, mode): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::ResizeTarget";
-    let window = ctx.dll().chain(API, this)?.1.window;
-    if mode == 0 {
+    let window = ctx.dll().chain(API, this.0)?.1.window;
+    if mode.get() == 0 {
         return Ok(Reply::Return(INVALID_CALL));
     }
-    let [width, height, ..]: [u32; 7] = abi::read_value(ctx.process(), ctx.env(), Va::new(mode)).or_unsupported(API, DxgiCase::BadPointer)?;
+    let [width, height, ..]: [u32; 7] = abi::read_value(ctx.process(), ctx.env(), mode).or_unsupported(API, DxgiCase::BadPointer)?;
     needs::resize_window(ctx, API, window, [width, height])
 }
 
@@ -183,11 +183,11 @@ pub(in crate::win::dxgi) fn resize_target(ctx: &mut Ctx<'_, '_, Dxgi>, (this, mo
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::dxgi) fn set_fullscreen_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, full, output): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Bool32, ComObject)) -> Result<Reply, End>)]
+pub(in crate::win::dxgi) fn set_fullscreen_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, full, output): (ComObject, Bool32, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::SetFullscreenState";
-    ctx.dll().chain(API, this)?;
-    if full != 0 || output != 0 {
+    ctx.dll().chain(API, this.0)?;
+    if full.0 != 0 || output.0 != 0 {
         return Err(unsupported(API, DxgiCase::ChainFullscreen));
     }
     Ok(Reply::Return(S_OK))
@@ -202,12 +202,12 @@ pub(in crate::win::dxgi) fn set_fullscreen_state(ctx: &mut Ctx<'_, '_, Dxgi>, (t
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::dxgi) fn get_fullscreen_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, full, output): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(in crate::win::dxgi) fn get_fullscreen_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, full, output): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::GetFullscreenState";
-    ctx.dll().chain(API, this)?;
-    answer(ctx, API, full, &[0])?;
-    answer(ctx, API, output, &[0])
+    ctx.dll().chain(API, this.0)?;
+    answer(ctx, API, full.get(), &[0])?;
+    answer(ctx, API, output.get(), &[0])
 }
 
 /// 面 `this` の鎖の装置のアダプタ。
@@ -218,7 +218,6 @@ pub(in crate::win::dxgi) fn get_fullscreen_state(ctx: &mut Ctx<'_, '_, Dxgi>, (t
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Dxgi, &str, u32) -> Result<Option<Id>, End>)]
 fn screen(dxgi: &Dxgi, api: &'static str, this: u32) -> Result<Option<Id>, End> {
     let (id, _) = dxgi.chain(api, this)?;
     let owner = dxgi.parent(dxgi.device_of(id)?)?;
@@ -234,15 +233,15 @@ fn screen(dxgi: &Dxgi, api: &'static str, this: u32) -> Result<Option<Id>, End> 
 /// - 失敗: 変えうる ctx — 出力を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::dxgi) fn get_containing_output(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(in crate::win::dxgi) fn get_containing_output(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::GetContainingOutput";
-    let Some(owner) = screen(ctx.dll(), API, this)? else {
-        put(ctx, API, out, &0u32.to_le_bytes())?;
+    let Some(owner) = screen(ctx.dll(), API, this.0)? else {
+        put(ctx, API, out.get(), &0u32.to_le_bytes())?;
         return Ok(Reply::Return(UNSUPPORTED));
     };
     let made = make(ctx, Kind::Output, vec![owner], Vec::new())?;
-    put(ctx, API, out, &made.to_le_bytes())?;
+    put(ctx, API, out.get(), &made.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -255,8 +254,8 @@ pub(in crate::win::dxgi) fn get_containing_output(ctx: &mut Ctx<'_, '_, Dxgi>, (
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::dxgi) fn get_frame_statistics(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(in crate::win::dxgi) fn get_frame_statistics(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::GetFrameStatistics";
-    if screen(ctx.dll(), API, this)?.is_some() { Err(unsupported(API, DxgiCase::FrameStatistics)) } else { Ok(Reply::Return(UNSUPPORTED)) }
+    if screen(ctx.dll(), API, this.0)?.is_some() { Err(unsupported(API, DxgiCase::FrameStatistics)) } else { Ok(Reply::Return(UNSUPPORTED)) }
 }

@@ -2,17 +2,25 @@
 //!
 //! - `arm64-oracle record`: モデルの答えを crates/sake-arm64/tests/arm64/model.txt に記録する。
 //! - `arm64-oracle compare 件数 種`: 違う語と状態を、モデルとじかに比べる。
+//! - `arm64-oracle one 語 種`: 一つの語の答えを並べて書く。
+//! - `arm64-oracle spec`: Kani の証明が読む式を書き出す ([`isla`])。
+//! - `arm64-oracle encodings Instructions.json`: 命令の形の表を書き出す ([`forms`])。
 
 #[path = "../../../crates/sake-arm64/tests/arm64/cases.rs"]
 mod cases;
+mod forms;
+mod isla;
 mod model;
+mod smt;
 
-use std::fmt::Write;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
 use cases::{CODE, DATA, Machine, Numbers, changes, stop, touches_memory};
 use model::{Model, Silent};
 use sake_arm64::decode::decode;
+use sake_guestbuild::tool::{read, write};
 
 /// 記録で、一つの形ごとに作る語の数。
 const PER_FORM: u64 = 24;
@@ -51,16 +59,9 @@ struct Form {
 
 /// この CPU にある命令の形。
 fn forms(root: &Path) -> Vec<Form> {
-    let table = std::fs::read_to_string(root.join("crates/sake-arm64/tests/arm64/encodings.tsv")).unwrap();
-    table
-        .lines()
-        .filter(|line| line.ends_with("\tpresent"))
-        .map(|line| {
-            let form = line.split('\t').nth(1).unwrap();
-            let bits = |one: &str| u32::from_str_radix(&form.replace('x', one), 2).unwrap();
-            Form { mask: !(bits("1") ^ bits("0")), bits: bits("0") }
-        })
-        .collect()
+    let bits = |form: &str, one: &str| u32::from_str_radix(&form.replace('x', one), 2).unwrap();
+    let present = forms::present(root).unwrap_or_else(|why| panic!("{why}"));
+    present.iter().map(|(_, form)| Form { mask: !(bits(form, "1") ^ bits(form, "0")), bits: bits(form, "0") }).collect()
 }
 
 /// 乱数の語。
@@ -138,7 +139,7 @@ fn system_words() -> impl Iterator<Item = u32> {
 }
 
 /// モデルの答えの文。
-fn answer(model: &mut Model, path: &Path, start: &Machine) -> String {
+fn answer_of(model: &mut Model, path: &Path, start: &Machine) -> String {
     match model.step(start) {
         Ok((end, exit)) => format!("{}{}", stop(exit), changes(start, &end)),
         // 実装が決める SYS と SYSL の番号。この CPU には無いので、未定義と同じである。
@@ -178,7 +179,7 @@ fn record(root: &Path, path: &Path) {
     for word in words.into_iter().filter(|&word| comparable(&forms, word)) {
         let seed = numbers.below(0x1_0000);
         let start = Machine::start(word, seed);
-        let expected = answer(&mut model, path, &start);
+        let expected = answer_of(&mut model, path, &start);
         if ours(&start) != expected {
             different += 1;
             println!("{word:08x} {seed:x}\n  モデル:{expected}\n  sake  :{}", ours(&start));
@@ -220,7 +221,7 @@ fn compare_some(root: &Path, path: &Path, count: u64, seed: u64, (at, workers): 
         }
         let seed = numbers.below(0x1_0000_0000);
         let start = Machine::start(word, seed);
-        let (expected, found) = (answer(&mut model, path, &start), ours(&start));
+        let (expected, found) = (answer_of(&mut model, path, &start), ours(&start));
         if expected != found {
             wrong.push(format!("{word:08x} {seed:x}\n  モデル:{expected}\n  sake  :{found}"));
         }
@@ -244,21 +245,25 @@ fn compare(root: &Path, path: &Path, count: u64, seed: u64) -> bool {
     wrong.is_empty()
 }
 
-fn main() {
+/// 命令 `args` を行う。比べて違わなければ真。
+fn answer(args: &[&str]) -> Result<bool, String> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let path = root.join("target/arm64-oracle/model");
-    let args: Vec<String> = std::env::args_os().skip(1).map(|arg| arg.into_string().expect("引数が UTF-8 でない")).collect();
-    match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        ["record"] => record(&root, &path),
-        ["compare", count, seed] => {
-            if !compare(&root, &path, count.parse().unwrap(), seed.parse().unwrap()) {
-                std::process::exit(1);
-            }
-        }
+    let number = |text: &str, radix| u64::from_str_radix(text, radix).map_err(|error| format!("{text}: {error}"));
+    match args {
+        ["record"] => record(&root, &model::built(&root)?),
+        ["compare", count, seed] => return Ok(compare(&root, &model::built(&root)?, number(count, 10)?, number(seed, 10)?)),
         ["one", word, seed] => {
-            let start = Machine::start(u32::from_str_radix(word, 16).unwrap(), u64::from_str_radix(seed, 16).unwrap());
-            println!("モデル:{}\nsake  :{}", answer(&mut Model::spawn(&path), &path, &start), ours(&start));
+            let path = model::built(&root)?;
+            let start = Machine::start(u32::from_str_radix(word, 16).map_err(|error| format!("{word}: {error}"))?, number(seed, 16)?);
+            println!("モデル:{}\nsake  :{}", answer_of(&mut Model::spawn(&path), &path, &start), ours(&start));
         }
-        _ => panic!("使い方: arm64-oracle record | compare 件数 種 | one 語 種"),
+        ["spec"] => isla::write_spec(&root)?,
+        ["encodings", spec] => write(&root.join(forms::TABLE), &forms::table(&read(Path::new(spec))?)?)?,
+        _ => return Err("使い方: arm64-oracle record | compare 件数 種 | one 語 種 | spec | encodings Instructions.json".to_owned()),
     }
+    Ok(true)
+}
+
+fn main() -> ExitCode {
+    sake_guestbuild::tool::main("arm64-oracle", answer)
 }

@@ -1,8 +1,8 @@
-//! dxgi の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! dxgi の関数が止める、扱わない使い方。
 
 cases! {
     /// dxgi の、扱わない使い方。
-    DxgiCase, Dxgi {
+    DxgiCase {
         BadPointer = "読み書きできない番地",
         BufferParent = "鎖の裏の面の GetParent",
         ChainBufferBound = "裏の面を見る見え方の残る鎖の最後の Release",

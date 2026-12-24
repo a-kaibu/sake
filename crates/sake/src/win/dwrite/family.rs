@@ -13,6 +13,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, EnumNumber, Index};
 use crate::win::ctx::Ctx;
 
 /// 家族か一覧 `this` の置き場所と書体の並び。
@@ -23,7 +24,6 @@ use crate::win::ctx::Ctx;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<(Home, Vec<Look>), End>)]
 fn listed(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(Home, Vec<Look>), End> {
     if let Kind::List { home, fonts } = kind_at(ctx, api, this)? {
         return Ok((*home, fonts.clone()));
@@ -41,10 +41,10 @@ fn listed(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(Ho
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontList::GetFontCollection";
-    let (home, _) = listed(ctx, API, this)?;
+    let (home, _) = listed(ctx, API, this.0)?;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
@@ -61,9 +61,9 @@ pub(super) fn get_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_font_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    measured(listed(ctx, "IDWriteFontList::GetFontCount", this)?.1.len()).map(Reply::Return)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_font_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    measured(listed(ctx, "IDWriteFontList::GetFontCount", this.0)?.1.len()).map(Reply::Return)
 }
 
 /// IDWriteFontList::GetFont。
@@ -75,14 +75,14 @@ pub(super) fn get_font_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> 
 /// - 失敗: 変えうる ctx — 書体を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out): (u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontList::GetFont";
-    let (home, fonts) = listed(ctx, API, this)?;
+    let (home, fonts) = listed(ctx, API, this.0)?;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
-    let Some(look) = at(&fonts, index) else { return Ok(Reply::Return(E_FAIL)) };
+    let Some(look) = at(&fonts, index.0) else { return Ok(Reply::Return(E_FAIL)) };
     font_made(ctx, API, out, (home, *look))
 }
 
@@ -95,9 +95,9 @@ pub(super) fn get_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out): (u32, 
 /// - 失敗: 変えうる ctx — 文字列を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_family_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    let (row, _) = family_at(ctx, "IDWriteFontFamily::GetFamilyNames", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_family_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    let (row, _) = family_at(ctx, "IDWriteFontFamily::GetFamilyNames", this.0)?;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
@@ -113,14 +113,14 @@ pub(super) fn get_family_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32,
 /// - 失敗: 変えうる ctx — 書体を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, i32, i32, i32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_first_matching_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this, weight, stretch, style, out): (u32, i32, i32, i32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
+pub(super) fn get_first_matching_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this, weight, stretch, style, out): (ComObject, EnumNumber, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFamily::GetFirstMatchingFont";
-    let (row, home) = family_at(ctx, API, this)?;
+    let (row, home) = family_at(ctx, API, this.0)?;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
-    let look = first_match(row, Shape { weight, stretch, style }).ok_or(unsupported(API, DwriteCase::EmptyFamily))?;
+    let look = first_match(row, Shape { weight: weight.0.cast_signed(), stretch: stretch.0.cast_signed(), style: style.0.cast_signed() }).ok_or(unsupported(API, DwriteCase::EmptyFamily))?;
     font_made(ctx, API, out, (home, look))
 }
 
@@ -133,14 +133,14 @@ pub(super) fn get_first_matching_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this, weig
 /// - 失敗: 変えうる ctx — 参照を増やした後で、一覧を作るか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, i32, i32, i32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_matching_fonts(ctx: &mut Ctx<'_, '_, Dwrite>, (this, weight, stretch, style, out): (u32, i32, i32, i32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
+pub(super) fn get_matching_fonts(ctx: &mut Ctx<'_, '_, Dwrite>, (this, weight, stretch, style, out): (ComObject, EnumNumber, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFamily::GetMatchingFonts";
-    let (row, home) = family_at(ctx, API, this)?;
+    let (row, home) = family_at(ctx, API, this.0)?;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
     referenced(ctx, API, home.collection)?;
     referenced(ctx, API, home.family)?;
-    made(ctx, out, Kind::List { home, fonts: ranked(row.real, Shape { weight, stretch, style }) })
+    made(ctx, out, Kind::List { home, fonts: ranked(row.real, Shape { weight: weight.0.cast_signed(), stretch: stretch.0.cast_signed(), style: style.0.cast_signed() }) })
 }

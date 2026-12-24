@@ -119,9 +119,9 @@ fn output(ctx: &mut Ctx<'_, '_, Kernel32>, text: u32, encoding: Encoding) -> Res
 /// - 失敗: 変えうる ctx — 文字列をヒープに置く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn output_debug_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (u32,)) -> Result<Reply, End> {
-    output(ctx, text, Encoding::Ansi)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn output_debug_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (Va,)) -> Result<Reply, End> {
+    output(ctx, text.get(), Encoding::Ansi)
 }
 
 /// # 契約
@@ -131,7 +131,7 @@ fn output_debug_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (u32,)) -> Re
 /// - 失敗: 変えうる ctx — 文字列をヒープに置く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn output_debug_string_w(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (u32,)) -> Result<Reply, End> {
-    output(ctx, text, Encoding::Wide)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn output_debug_string_w(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (Va,)) -> Result<Reply, End> {
+    output(ctx, text.get(), Encoding::Wide)
 }

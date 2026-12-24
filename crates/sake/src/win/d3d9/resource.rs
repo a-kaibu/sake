@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9own.golden): QueryInterface は IUnknown と自分のインターフェイス (テクスチャとバッファは IDirect3DResource9 も) に同じ
 //! 番地を渡す。面は IDirect3DResource9 を渡さない。優先の度合いは MANAGED のテクスチャとバッファだけが覚える。
 
+use crate::win::args::{ComObject, DataLength, Flags, Number};
 use super::object::counts::{give, release_private, retain};
 use super::image::{POOL_MANAGED, get_words, put_words};
 use super::object::{ComKind, Kind, Private, Surface};
@@ -14,7 +15,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
-use crate::win::d3d::{Guid, IID_UNKNOWN, NOINTERFACE, OUTOFMEMORY, PRIVATE_LIMIT, early_answer};
+use crate::win::d3d::{Guid, IID_UNKNOWN, NOINTERFACE, OUTOFMEMORY, PRIVATE_LIMIT, sized_answer};
 use crate::win::state;
 
 /// D3DSPD_IUNKNOWN。
@@ -33,7 +34,6 @@ impl ComKind {
     /// # 契約
     /// - 拒む: 番号を測っていない種類なら `None`
     /// - 後: 自分のインターフェイスと、親のインターフェイス @test(sake::guests d3d9own::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> Option<&[Guid]>)]
     const fn identities(self) -> Option<&'static [Guid]> {
         match self {
             ComKind::Factory => Some(&[[0x81BD_CBCA, 0x426D_64D4, 0x01AD_8DAE, 0x5C27_F447]]),
@@ -79,9 +79,9 @@ fn identify(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, iid: u32,
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3d9>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
-    identify(ctx, "IUnknown::QueryInterface", this, iid, out)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3d9>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    identify(ctx, "IUnknown::QueryInterface", this.0, iid.get(), out.get())
 }
 
 /// IDirect3DSurface9::GetContainer。
@@ -93,17 +93,17 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3d9>, (this, iid, out): (u3
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_container(ctx: &mut Ctx<'_, '_, D3d9>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_container(ctx: &mut Ctx<'_, '_, D3d9>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSurface9::GetContainer";
-    let container = match ctx.dll().kind(API, this)? {
+    let container = match ctx.dll().kind(API, this.0)? {
         Kind::Surface(Surface::Level { texture, .. }) => *texture,
         Kind::Surface(Surface::Own { device, .. }) => *device,
         Kind::Surface(Surface::Back { chain: Some(chain), .. }) => *chain,
         Kind::Surface(Surface::Back { chain: None, .. }) => return Err(unsupported(API, D3d9Case::ChainContainer)),
         Kind::Factory | Kind::Device(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) => return Err(unsupported(API, D3d9Case::NotSurface)),
     };
-    identify(ctx, API, container, iid, out)
+    identify(ctx, API, container, iid.get(), out.get())
 }
 
 /// 装置の持つどのオブジェクトでも同じ GetDevice。
@@ -115,11 +115,11 @@ pub(super) fn get_container(ctx: &mut Ctx<'_, '_, D3d9>, (this, iid, out): (u32,
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource9::GetDevice";
-    let device = ctx.dll().maker(API, this)?;
-    give(ctx, API, device, out)
+    let device = ctx.dll().maker(API, this.0)?;
+    give(ctx, API, device, out.get())
 }
 
 /// IDirect3DResource9::PreLoad — 中身はいつも使える所にある。
@@ -131,9 +131,9 @@ pub(super) fn get_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn pre_load(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().maker("IDirect3DResource9::PreLoad", this)?;
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn pre_load(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    ctx.dll().maker("IDirect3DResource9::PreLoad", this.0)?;
     Ok(Reply::Return(0))
 }
 
@@ -145,7 +145,6 @@ pub(super) fn pre_load(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<R
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d9, &str, u32) -> Result<bool, End>)]
 fn ranked(d3d: &D3d9, api: &'static str, this: u32) -> Result<bool, End> {
     match d3d.kind(api, this)? {
         Kind::Texture(texture) => Ok(texture.image(0).ok_or(state("段の無いテクスチャ"))?.shape.pool == POOL_MANAGED),
@@ -164,11 +163,11 @@ fn ranked(d3d: &D3d9, api: &'static str, this: u32) -> Result<bool, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_priority(ctx: &mut Ctx<'_, '_, D3d9>, (this, priority): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number)) -> Result<Reply, End>)]
+pub(super) fn set_priority(ctx: &mut Ctx<'_, '_, D3d9>, (this, priority): (ComObject, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource9::SetPriority";
-    let next = if ranked(ctx.dll(), API, this)? { priority } else { 0 };
-    let kept = &mut ctx.dll_mut().object_mut(API, this)?.priority;
+    let next = if ranked(ctx.dll(), API, this.0)? { priority.0 } else { 0 };
+    let kept = &mut ctx.dll_mut().object_mut(API, this.0)?.priority;
     Ok(Reply::Return(std::mem::replace(kept, next)))
 }
 
@@ -181,11 +180,11 @@ pub(super) fn set_priority(ctx: &mut Ctx<'_, '_, D3d9>, (this, priority): (u32, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_priority(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_priority(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource9::GetPriority";
-    ranked(ctx.dll(), API, this)?;
-    Ok(Reply::Return(ctx.dll().object(API, this)?.priority))
+    ranked(ctx.dll(), API, this.0)?;
+    Ok(Reply::Return(ctx.dll().object(API, this.0)?.priority))
 }
 
 /// オブジェクト `this` に持たせた `key` のデータを手放す。
@@ -214,25 +213,25 @@ fn forget(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, key: &Guid)
 /// - 失敗: 変えうる ctx — 前に持たせたオブジェクトを消す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_private_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, key, data, size, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va, DataLength, Flags)) -> Result<Reply, End>)]
+pub(super) fn set_private_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, key, data, size, flags): (ComObject, Va, Va, DataLength, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource9::SetPrivateData";
-    ctx.dll().object(API, this)?;
-    let key: Guid = get_words(ctx, API, key)?;
-    let given = match (flags, size) {
+    ctx.dll().object(API, this.0)?;
+    let key: Guid = get_words(ctx, API, key.get())?;
+    let given = match (flags.0, size.0) {
         (BY_REFERENCE, POINTER) => {
-            retain(ctx.dll_mut(), API, data)?;
-            Private::Object(data)
+            retain(ctx.dll_mut(), API, data.get())?;
+            Private::Object(data.get())
         }
         (BY_REFERENCE, _) => return Ok(Reply::Return(INVALIDCALL)),
         (0, 0) => {
-            forget(ctx, API, this, &key)?;
+            forget(ctx, API, this.0, &key)?;
             return Ok(Reply::Return(OUTOFMEMORY));
         }
-        (0, ..=PRIVATE_LIMIT) => Private::Bytes(abi::read_vec(ctx.process(), ctx.env(), Va::new(data), host_len(size)).or_unsupported(API, D3d9Case::UnreadableArgs)?),
+        (0, ..=PRIVATE_LIMIT) => Private::Bytes(abi::read_vec(ctx.process(), ctx.env(), data, host_len(size.0)).or_unsupported(API, D3d9Case::UnreadableArgs)?),
         _ => return Err(unsupported(API, D3d9Case::PrivateData)),
     };
-    let before = ctx.dll_mut().object_mut(API, this)?.private.insert(key, given);
+    let before = ctx.dll_mut().object_mut(API, this.0)?.private.insert(key, given);
     if let Some(before) = before {
         release_private(ctx, API, before)?;
     }
@@ -248,26 +247,24 @@ pub(super) fn set_private_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, key, data, si
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, key, data, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, key, data, size): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource9::GetPrivateData";
-    let key: Guid = get_words(ctx, API, key)?;
-    let Some(given) = ctx.dll().object(API, this)?.private.get(&key).cloned() else {
+    let key: Guid = get_words(ctx, API, key.get())?;
+    let Some(given) = ctx.dll().object(API, this.0)?.private.get(&key).cloned() else {
         return Ok(Reply::Return(NOTFOUND));
     };
     let len = match &given {
         Private::Bytes(bytes) => len32(bytes.len()).ok_or(state("私有のデータの大きさ"))?,
         Private::Object(_) => POINTER,
     };
-    let [room] = get_words(ctx, API, size)?;
-    put_words(ctx, API, size, &[len])?;
-    if let Some(early) = early_answer(data, room, len) {
-        return Ok(Reply::Return(early));
+    if let Some(answer) = sized_answer(ctx, API, (D3d9Case::UnreadableArgs, D3d9Case::UnwritableOut), (data, size), len)? {
+        return Ok(answer);
     }
     match given {
-        Private::Bytes(bytes) => abi::write_bytes(ctx.process(), ctx.env(), Va::new(data), &bytes).or_unsupported(API, D3d9Case::UnwritableOut)?,
+        Private::Bytes(bytes) => abi::write_bytes(ctx.process(), ctx.env(), data, &bytes).or_unsupported(API, D3d9Case::UnwritableOut)?,
         Private::Object(object) => {
-            give(ctx, API, object, data)?;
+            give(ctx, API, object, data.get())?;
         }
     }
     Ok(Reply::Return(D3D_OK))
@@ -282,10 +279,10 @@ pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, key, data, si
 /// - 失敗: 変えうる ctx — 持たせたオブジェクトを消す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn free_private_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, key): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn free_private_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, key): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource9::FreePrivateData";
-    let key: Guid = get_words(ctx, API, key)?;
-    let found = forget(ctx, API, this, &key)?;
+    let key: Guid = get_words(ctx, API, key.get())?;
+    let found = forget(ctx, API, this.0, &key)?;
     Ok(Reply::Return(if found { D3D_OK } else { NOTFOUND }))
 }

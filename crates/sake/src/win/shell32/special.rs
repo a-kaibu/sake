@@ -3,6 +3,8 @@
 //! Windows 実機 (guest/krkrpaths.golden) で測った: CSIDL_PERSONAL は `C:\Users\<利用者>\Documents`、CSIDL_APPDATA は
 //! `C:\Users\<利用者>\AppData\Roaming` を書いて TRUE。最後のエラーは [`super::folder`] の規則。
 
+use crate::win::user32::Hwnd;
+use crate::win::args::{Bool32, Csidl};
 use crate::win::cases::Shell32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, TRUE, api, unsupported};
@@ -25,18 +27,18 @@ pub static APIS: [Api; 1] = [
 /// - 失敗: 変えうる ctx — 道筋を書いた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn sh_get_special_folder_path_a(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, path, folder, create): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Va, Csidl, Bool32)) -> Result<Reply, End>)]
+fn sh_get_special_folder_path_a(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, path, folder, create): (Hwnd, Va, Csidl, Bool32)) -> Result<Reply, End> {
     const API: &str = "SHGetSpecialFolderPathA";
-    let Some(found @ (Folder::Documents | Folder::Roaming)) = Folder::of_csidl(folder) else {
+    let Some(found @ (Folder::Documents | Folder::Roaming)) = Folder::of_csidl(folder.0) else {
         return Err(unsupported(API, Shell32Case::UnmeasuredFolder));
     };
-    if create != 0 {
+    if create.0 != 0 {
         return Err(unsupported(API, Shell32Case::CreateFlag));
     }
     let mut bytes = found.path().into_bytes();
     bytes.push(0);
-    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(path), &bytes).or_fault()?.is_err() {
+    if abi::write_bytes(ctx.process(), ctx.env(), path, &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, Shell32Case::UnwritableBuffer));
     }
     super::folder::found(ctx, found, Asked::Current)?;

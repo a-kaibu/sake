@@ -1,5 +1,5 @@
 //! usp10 が他の DLL とプロセス全体に頼むこと。usp10 の処理の関数が自分の状態 ([`super::Usp10`]) と
-//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
+//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use crate::end::End;
 use crate::guest::{PageLen, Va};
@@ -32,7 +32,6 @@ pub(super) fn allocate_tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<Va, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Usp10>, u32) -> Option<&MeasuredFont>)]
 pub(super) fn measured_font(ctx: &Ctx<'_, '_, Usp10>, dc: u32) -> Option<&'static MeasuredFont> {
-    ctx.view().gdi32.measured_font(dc, ctx.core().code_page)
+    ctx.view().shared.gdi32.measured_font(dc, ctx.core().code_page)
 }

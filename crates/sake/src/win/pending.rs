@@ -202,8 +202,8 @@ pub enum Whole {
     Section,
     /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
     FontFile,
-    /// GDI+ の族の集まりに加えるファイルの書体 (GdipPrivateAddFontFile、gdiplus の font_reads)。
-    AddedFont,
+    /// 書体の集まりに加えるファイル (GdipPrivateAddFontFile、gdiplus の font_reads)。
+    CollectionFont,
     /// ファイルのカーソル (LoadCursorFromFileA)。
     CursorFile,
     /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
@@ -216,6 +216,8 @@ pub enum Whole {
     Wave,
     /// 実行ファイル自身でないファイルの版の情報 (GetFileVersionInfoSizeA など、version の reads)。
     VersionInfo,
+    /// 絵のファイル (IWICStream::InitializeFromFilename など、windowscodecs の reads)。読み終えても開いておく。
+    Picture,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
     Image,
 }

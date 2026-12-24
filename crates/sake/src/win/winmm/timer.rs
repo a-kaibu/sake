@@ -7,6 +7,7 @@
 //! 時計は前の期限に周期を足した時刻を次の期限にする (手続きが遅れても期限は前へずれない)。手続きの
 //! 呼び出しは一つずつで、手続きの中で作った・消した時計は次の期限から効く (guest/mmtimer.golden)。
 
+use crate::win::args::{DataLength, Flags, Millis, Param, TimerNumber};
 use crate::win::cases::WinmmCase;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
@@ -85,7 +86,6 @@ impl Periods {
     ///
     /// 篩型で絞らない: 分解能はどの値でも (表の最初の鍵を写すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Periods) -> NonZeroU64)]
     pub fn interval_nanos(&self) -> NonZeroU64 {
         self.0.keys().next().map_or(TICK, |millis| NonZeroU64::from(*millis).saturating_mul(MILLI).min(TICK))
     }
@@ -100,7 +100,6 @@ impl Periods {
     ///
     /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとり、期限はその割り込みへの切り上げ
     #[must_use]
-    #[flux_rs::spec(fn(&Periods, Instant, u32) -> Instant)]
     pub fn wake_after(&self, now: Instant, millis: u32) -> Instant {
         let interval = self.interval_nanos();
         let due = now.nanos().saturating_add(u64::from(millis).saturating_mul(1_000_000)).saturating_add(TICK_PHASE_NANOS);
@@ -116,7 +115,6 @@ impl Periods {
     ///
     /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとり、期限はその割り込みへの切り上げ
     #[must_use]
-    #[flux_rs::spec(fn(&Periods, Instant) -> Instant)]
     pub fn expiry(&self, due: Instant) -> Instant {
         Instant::from_nanos(expiry_nanos(due.nanos(), self.interval_nanos()))
     }
@@ -128,7 +126,6 @@ impl Periods {
 /// - 後: `now` 以前で、位相を足すと `interval` の倍数になる最大のナノ秒 (無ければ 0) @kani(cycle_passed_interrupt)
 ///
 /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
-#[flux_rs::sig(fn(u64, NonZeroU64) -> u64)]
 pub(in crate::win) fn passed_nanos(now: u64, interval: NonZeroU64) -> u64 {
     (now.saturating_add(TICK_PHASE_NANOS) / interval).saturating_mul(interval.get()).saturating_sub(TICK_PHASE_NANOS)
 }
@@ -139,7 +136,6 @@ pub(in crate::win) fn passed_nanos(now: u64, interval: NonZeroU64) -> u64 {
 /// - 後: `due` 以上で、位相を足すと `interval` の倍数になる最小のナノ秒 (溢れれば飽和) @kani(waitable_expiry_on_the_grid)
 ///
 /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
-#[flux_rs::sig(fn(u64, NonZeroU64) -> u64)]
 pub(in crate::win) const fn expiry_nanos(due: u64, interval: NonZeroU64) -> u64 {
     due.saturating_add(TICK_PHASE_NANOS).div_ceil(interval.get()).saturating_mul(interval.get()).saturating_sub(TICK_PHASE_NANOS)
 }
@@ -152,7 +148,6 @@ pub(in crate::win) const fn expiry_nanos(due: u64, interval: NonZeroU64) -> u64 
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
-#[flux_rs::spec(fn(Instant) -> u32)]
 pub(in crate::win) const fn time_millis(now: Instant) -> u32 {
     let [b0, b1, b2, b3, ..] = (now.nanos() / 1_000_000).to_le_bytes();
     u32::from_le_bytes([b0, b1, b2, b3])
@@ -182,14 +177,6 @@ pub(super) const EIGHT_TICKS_MILLIS: u64 = 125;
 pub(in crate::win) const TICK_PHASE_NANOS: u64 = 1_000_000;
 
 /// GetTickCount と GetTickCount64 が共有する、割り込みの格子上のミリ秒。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: 位相を足した単調時刻が通過した割り込み数に 15.625 ミリ秒を掛け、端数を切り捨てる
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Instant) -> u64)]
 pub(in crate::win) const fn tick_count_millis(now: Instant) -> u64 {
     let ticks = now.nanos().saturating_add(TICK_PHASE_NANOS) / TICK_NANOS;
     ticks.wrapping_mul(EIGHT_TICKS_MILLIS) / 8
@@ -205,7 +192,6 @@ pub(in crate::win) const fn tick_count_millis(now: Instant) -> u64 {
 /// - 後: 位相を足した `at` を割り込みの間隔で切り上げた番号 @test(sake::guests timerorder::the_default_host_matches_windows)
 /// - 変える: なし
 #[must_use]
-#[flux_rs::sig(fn(Instant) -> u64)]
 pub const fn interrupt_at_or_after(at: Instant) -> u64 {
     at.nanos().saturating_add(TICK_PHASE_NANOS).div_ceil(TICK_NANOS)
 }
@@ -222,9 +208,9 @@ const TIMECAPS_LEN: u32 = 8;
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, u32)) -> Result<Reply, End>)]
-fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, u32)) -> Result<Reply, End> {
-    if caps.get() == 0 || size < TIMECAPS_LEN {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, DataLength)) -> Result<Reply, End>)]
+fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, DataLength)) -> Result<Reply, End> {
+    if caps.get() == 0 || size.0 < TIMECAPS_LEN {
         return Ok(Reply::Return(TIMERR_NOCANDO));
     }
     let bytes: Vec<u8> = crate::guest::le_bytes(&[PERIOD_MIN, PERIOD_MAX]);
@@ -243,7 +229,6 @@ fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, u32)) -> R
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Periods, NonZeroU32) -> Option<u32>)]
 fn requested_count(periods: &Periods, period: NonZeroU32) -> Option<u32> {
     periods.0.get(&period).copied().unwrap_or(0).checked_add(1)
 }
@@ -255,7 +240,6 @@ fn requested_count(periods: &Periods, period: NonZeroU32) -> Option<u32> {
 /// - 後: 範囲の中なら `Some`、外なら `None` @test(sake::guests mmtimer::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 分解能はどの値でも (範囲を確かめるだけ)
-#[flux_rs::spec(fn(u32) -> Option<NonZeroU32>)]
 fn requested_period(period: u32) -> Option<NonZeroU32> {
     NonZeroU32::new(period).filter(|period| (PERIOD_MIN..=PERIOD_MAX).contains(&period.get()))
 }
@@ -281,9 +265,9 @@ fn regrid(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
 /// - 失敗: 変えうる ctx — 要求を数えた後で、周期のタイマを予約し直す途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Reply, End> {
-    let Some(period) = requested_period(period) else {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Millis,)) -> Result<Reply, End>)]
+fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (Millis,)) -> Result<Reply, End> {
+    let Some(period) = requested_period(period.0) else {
         return Ok(Reply::Return(TIMERR_NOCANDO));
     };
     let count = requested_count(&ctx.core().periods, period).ok_or(unsupported("timeBeginPeriod", WinmmCase::ResolutionOverflow))?;
@@ -301,9 +285,9 @@ fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<
 /// - 失敗: 変えうる ctx — 要求を減らした後で、周期のタイマを予約し直す途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Reply, End> {
-    let Some(period) = requested_period(period) else {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Millis,)) -> Result<Reply, End>)]
+fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (Millis,)) -> Result<Reply, End> {
+    let Some(period) = requested_period(period.0) else {
         return Ok(Reply::Return(TIMERR_NOCANDO));
     };
     let periods = &mut ctx.parts().1.periods.0;
@@ -327,18 +311,18 @@ fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Re
 /// - 失敗: 変えうる ctx — 時計のスレッドを作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn time_set_event(ctx: &mut Ctx<'_, '_, Winmm>, (delay, _resolution, callback, user, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Millis, Millis, Va, Param, Flags)) -> Result<Reply, End>)]
+fn time_set_event(ctx: &mut Ctx<'_, '_, Winmm>, (delay, _resolution, callback, user, flags): (Millis, Millis, Va, Param, Flags)) -> Result<Reply, End> {
     const API: &str = "timeSetEvent";
-    if flags & !TIME_PERIODIC != 0 {
+    if flags.0 & !TIME_PERIODIC != 0 {
         return Err(unsupported(API, WinmmCase::TimeEventCallback));
     }
-    if !(PERIOD_MIN..=PERIOD_MAX).contains(&delay) {
+    if !(PERIOD_MIN..=PERIOD_MAX).contains(&delay.0) {
         return Ok(Reply::Return(0));
     }
-    let span = Duration::from_nanos(u64::from(delay).saturating_mul(1_000_000));
+    let span = Duration::from_nanos(u64::from(delay.0).saturating_mul(1_000_000));
     let due = ctx.now().checked_add(span).ok_or(state("時計の期限"))?;
-    let period = (flags & TIME_PERIODIC != 0).then_some(span);
+    let period = (flags.0 & TIME_PERIODIC != 0).then_some(span);
     let id = ctx.dll().timers.last.checked_add(1).ok_or(unsupported(API, WinmmCase::ClockOverflow))?;
     let wake = match ctx.dll().timers.service {
         Some((_, wake)) => wake,
@@ -346,7 +330,7 @@ fn time_set_event(ctx: &mut Ctx<'_, '_, Winmm>, (delay, _resolution, callback, u
     };
     let (winmm, core, env) = ctx.parts();
     winmm.timers.last = id;
-    winmm.timers.events.insert(id, Event { due, period, callback, user });
+    winmm.timers.events.insert(id, Event { due, period, callback: callback.get(), user: user.0 });
     env.kernel.signal(core.process, wake, SignalOp::Set(1))?;
     Ok(Reply::Return(id))
 }
@@ -374,12 +358,12 @@ fn start_service(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<ObjectId, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn time_kill_event(ctx: &mut Ctx<'_, '_, Winmm>, (id,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (TimerNumber,)) -> Result<Reply, End>)]
+fn time_kill_event(ctx: &mut Ctx<'_, '_, Winmm>, (id,): (TimerNumber,)) -> Result<Reply, End> {
     let timers = &mut ctx.dll_mut().timers;
     // Windows 実機は、時計のスレッドを作った後の番号 0 に TIMERR_NOERROR を返す。
-    let zero = id == 0 && timers.service.is_some();
-    Ok(Reply::Return(if timers.events.remove(&id).is_some() || zero { TIMERR_NOERROR } else { TIMERR_NOCANDO }))
+    let zero = id.0 == 0 && timers.service.is_some();
+    Ok(Reply::Return(if timers.events.remove(&id.0).is_some() || zero { TIMERR_NOERROR } else { TIMERR_NOCANDO }))
 }
 
 /// 時計のスレッドの一回分: 期限の来た最も早い時計の手続きを呼び (周期なら次の期限を決め、一度だけなら

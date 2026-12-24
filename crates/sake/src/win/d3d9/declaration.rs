@@ -3,6 +3,8 @@
 //! 実機 (guest/d3d9own.golden): SetFVF は同じ並びの宣言を据え、GetVertexDeclaration はその宣言を見せる参照 0 のオブジェクトから渡す。0 の
 //! SetFVF は、最後に据えたのが宣言 (NULL も) なら何も変えず、他は要素の無い宣言を据える ([`Layout`])。NULL の SetVertexDeclaration は宣言も形も無くす。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, Flags};
 use super::object::counts::{pin, retain};
 use super::form::{END, Element, elements_of, form_of};
 use super::image::{get_words, put_words};
@@ -34,7 +36,6 @@ pub(super) struct Declaration {
 /// - 後: 流れ 0 の四の倍数の位置の、単精度か色の、普通の使い道の要素なら真 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_plain_elements)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn([u32; 2]) -> bool)]
 pub(super) fn plain_element([place, form]: Element) -> bool {
     let [stream_low, stream_high, offset_low, _] = place.to_le_bytes();
     let [kind, method, usage, _] = form.to_le_bytes();
@@ -50,14 +51,14 @@ pub(super) fn plain_element([place, form]: Element) -> bool {
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateVertexDeclaration";
-    ctx.dll().device(API, this)?;
+    ctx.dll().device(API, this.0)?;
     let mut elements = Vec::new();
     let mut at = from;
     loop {
-        let element: Element = get_words(ctx, API, at)?;
+        let element: Element = get_words(ctx, API, at.get())?;
         if element == END {
             break;
         }
@@ -67,7 +68,7 @@ pub(super) fn create_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, from
         elements.push(element);
         at = at.checked_add(8).ok_or(unsupported(API, D3d9Case::UnreadableArgs))?;
     }
-    give_child(ctx, API, this, Kind::Declaration(Declaration { device: this, elements }), out)
+    give_child(ctx, API, this.0, Kind::Declaration(Declaration { device: this.0, elements }), out.get())
 }
 
 /// IDirect3DVertexDeclaration9::GetDeclaration。
@@ -79,16 +80,16 @@ pub(super) fn create_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, from
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, count): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, count): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexDeclaration9::GetDeclaration";
-    let mut words = ctx.dll().declaration(API, this)?.elements.as_flattened().to_vec();
+    let mut words = ctx.dll().declaration(API, this.0)?.elements.as_flattened().to_vec();
     words.extend(END);
     let found = u32::try_from(words.len() / 2).map_err(|_| state("頂点の宣言の要素の数"))?;
-    if out != 0 {
-        put_words(ctx, API, out, &words)?;
+    if out.get() != 0 {
+        put_words(ctx, API, out.get(), &words)?;
     }
-    put_words(ctx, API, count, &[found])?;
+    put_words(ctx, API, count.get(), &[found])?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -101,11 +102,11 @@ pub(super) fn get_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, count): (
 /// - 失敗: 変えうる ctx — 据え替えた後で前の宣言を消す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, declaration): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ComObject)) -> Result<Reply, End>)]
+pub(super) fn set_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, declaration): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetVertexDeclaration";
-    let form = if declaration == 0 { 0 } else { form_of(&ctx.dll().declaration(API, declaration)?.elements) };
-    set_value(ctx, API, this, Key::Layout, Layout::Declared { declaration, form }.words().as_slice().into())?;
+    let form = if declaration.0 == 0 { 0 } else { form_of(&ctx.dll().declaration(API, declaration.0)?.elements) };
+    set_value(ctx, API, this.0, Key::Layout, Layout::Declared { declaration: declaration.0, form }.words().as_slice().into())?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -139,18 +140,18 @@ fn implied(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, fvf: u32) 
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetVertexDeclaration";
-    let shown = match ctx.dll().device(API, this)?.state.layout()? {
+    let shown = match ctx.dll().device(API, this.0)?.state.layout()? {
         Layout::Unset => 0,
         Layout::Declared { declaration, .. } => declaration,
-        Layout::Form(form) => implied(ctx, API, this, form)?,
+        Layout::Form(form) => implied(ctx, API, this.0, form)?,
     };
     if shown != 0 {
         retain(ctx.dll_mut(), API, shown)?;
     }
-    put_words(ctx, API, out, &[shown])?;
+    put_words(ctx, API, out.get(), &[shown])?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -163,11 +164,11 @@ pub(super) fn get_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (
 /// - 失敗: 変えうる ctx — 据え替えた後で前の宣言を消す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_fvf(ctx: &mut Ctx<'_, '_, D3d9>, (this, fvf): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Flags)) -> Result<Reply, End>)]
+pub(super) fn set_fvf(ctx: &mut Ctx<'_, '_, D3d9>, (this, fvf): (ComObject, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetFVF";
-    if fvf != 0 || !matches!(ctx.dll().device(API, this)?.state.layout()?, Layout::Declared { .. }) {
-        set_value(ctx, API, this, Key::Layout, Layout::Form(fvf).words().as_slice().into())?;
+    if fvf.0 != 0 || !matches!(ctx.dll().device(API, this.0)?.state.layout()?, Layout::Declared { .. }) {
+        set_value(ctx, API, this.0, Key::Layout, Layout::Form(fvf.0).words().as_slice().into())?;
     }
     Ok(Reply::Return(D3D_OK))
 }
@@ -181,10 +182,10 @@ pub(super) fn set_fvf(ctx: &mut Ctx<'_, '_, D3d9>, (this, fvf): (u32, u32)) -> R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_fvf(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_fvf(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetFVF";
-    let form = ctx.dll().device(API, this)?.state.layout()?.form();
-    put_words(ctx, API, out, &[form])?;
+    let form = ctx.dll().device(API, this.0)?.state.layout()?.form();
+    put_words(ctx, API, out.get(), &[form])?;
     Ok(Reply::Return(D3D_OK))
 }

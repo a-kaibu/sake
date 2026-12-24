@@ -25,7 +25,6 @@ pub struct Resource {
 /// - 後: ファイルの中にある資源の中身を、表の順に並べる @test(sake::win16gui resources_are_found_by_name)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(&Image, &[u8]) -> Vec<Resource>)]
 pub(super) fn extract(image: &Image, exe: &[u8]) -> Vec<Resource> {
     image.resources.iter().filter_map(|resource| {
         let bytes = exe.get(resource.start..resource.start.checked_add(resource.len)?)?.to_vec();
@@ -39,7 +38,6 @@ pub(super) fn extract(image: &Image, exe: &[u8]) -> Vec<Resource> {
 /// - 後: 番号か、大文字にした名前 @test(sake::win16gui resources_are_found_by_name)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(&Id) -> Key)]
 fn key(id: &Id) -> Key {
     match id {
         Id::Number(number) => Key::Id(*number),
@@ -54,7 +52,6 @@ fn key(id: &Id) -> Key {
 /// - 後: 16 個の、長さの付いた UTF-16 @test(sake::win16gui resources_are_found_by_name)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(&[u8], CodePage) -> Option<Vec<u8>>)]
 fn strings(bytes: &[u8], code_page: CodePage) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     let mut rest = bytes;
@@ -76,7 +73,6 @@ fn strings(bytes: &[u8], code_page: CodePage) -> Option<Vec<u8>> {
 /// - 後: 16 バイトごとに揃えた中身と、それを指す表 @test(sake::win16gui resources_are_found_by_name)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(&[Resource], CodePage) -> Option<(Vec<u8>, Resources)>)]
 pub(super) fn image(resources: &[Resource], code_page: CodePage) -> Option<(Vec<u8>, Resources)> {
     // 頭の一段は、資源の番地が基底そのものにならないように空ける。
     let mut bytes = vec![0; 16];

@@ -2,6 +2,8 @@
 //!
 //! 受ける組と拒む組、説明を渡さないときの見え方は実機 (guest/d3d11make.golden・d3d11buffers.golden・d3d11lines.golden) の答え。
 
+use crate::guest::Va;
+use crate::win::args::ComObject;
 use super::Kind as Child;
 use super::create::{BAD, DEPTH, Refused, SHADER, TARGET, UNORDERED, failed, words};
 use super::resource::{BIND_DEPTH, BIND_SHADER, BIND_TARGET, BIND_UNORDERED, MISC_CUBE, MISC_RAW, MISC_STRUCTURED, Resource, Shape};
@@ -12,7 +14,7 @@ use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d11Case;
 use crate::win::ctx::Ctx;
-use crate::win::dxgi::object::{Face, Id, Kind, face, make, put};
+use crate::win::dxgi::object::{Face, Id, Kind, face, make, put, put_words};
 use crate::win::dxgi::{Dxgi, S_FALSE};
 use crate::win::ole32::com::S_OK;
 
@@ -63,7 +65,6 @@ impl Role {
     /// - 後: 種類の D3D11_BIND_FLAG と D3D11_FORMAT_SUPPORT @test(sake::guests d3d11make::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> (u32, u32))]
     const fn needs(self) -> (u32, u32) {
         match self {
             Role::Shader => (BIND_SHADER, SHADER),
@@ -80,7 +81,6 @@ impl Role {
     /// - 後: D3D11_SRV_DIMENSION・D3D11_RTV_DIMENSION・D3D11_DSV_DIMENSION・D3D11_UAV_DIMENSION の番号 @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_view_dimensions)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, Dimension) -> Option<u32>)]
     pub(super) const fn number(self, dimension: Dimension) -> Option<u32> {
         match (self, dimension) {
             (Role::Depth, Dimension::Line) => Some(1),
@@ -109,7 +109,6 @@ impl Role {
     /// - 後: [`Role::number`] の逆 @kani(d3d11_view_dimensions)
     ///
     /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
-    #[flux_rs::spec(fn(Self, u32) -> Option<Dimension>)]
     pub(super) fn dimension(self, number: u32) -> Option<Dimension> {
         [
             Dimension::Elements, Dimension::Line, Dimension::Lines, Dimension::Plane, Dimension::Planes, Dimension::Sampled, Dimension::Volume, Dimension::Cube,
@@ -188,7 +187,6 @@ pub(in crate::win) struct View {
 /// - 後: 最初の番号と、数え直した数 @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_view_ranges)
 ///
 /// 篩型で絞らない: 数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<(u32, u32)>)]
 pub(super) const fn part(all: u32, first: u32, count: u32) -> Option<(u32, u32)> {
     let Some(rest) = all.checked_sub(first) else {
         return None;
@@ -204,7 +202,6 @@ pub(super) const fn part(all: u32, first: u32, count: u32) -> Option<(u32, u32)>
 /// - 後: 最初の枚と枚の数 (6 の倍数) @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<(u32, u32)>)]
 fn cubes(array: u32, first: u32, count: u32) -> Option<(u32, u32)> {
     let rest = array.checked_sub(first)?;
     let count = if count == u32::MAX { rest.checked_div(6)? } else { count };
@@ -235,7 +232,6 @@ const fn natural(role: Role, resource: &Resource) -> Dimension {
 /// - 後: シェーダの見え方は段の範囲、他は一つの段。並びは枚の範囲 @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (外は拒む)
-#[flux_rs::spec(fn(Role, &Resource, Dimension, [u32; _]) -> Option<Range>)]
 fn range(role: Role, resource: &Resource, dimension: Dimension, asked: [u32; 4]) -> Option<Range> {
     let [a, b, c, d] = asked;
     let shader = role == Role::Shader;
@@ -264,7 +260,6 @@ fn range(role: Role, resource: &Resource, dimension: Dimension, asked: [u32; 4])
 /// - 後: 説明を渡さないのは、構造の並びのバッファの全ての要素だけ。構造の並びは形 0 で、順番の無い見え方の旗は末尾に足すか数えるかのどちらかまで。生の見え方は R32_TYPELESS で 4 語の倍数から、他は型のある形。1 つ以上の要素がバッファに収まる @test(sake::guests d3d11buffers::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn(Role, Id, &Resource, Option<[u32; _]>) -> Result<View, Refused>)]
 fn elements(role: Role, id: Id, resource: &Resource, desc: Option<[u32; 6]>) -> Result<View, Refused> {
     let [size, .., stride] = resource.desc[..] else {
         return Err(BAD);
@@ -306,7 +301,6 @@ fn elements(role: Role, id: Id, resource: &Resource, desc: Option<[u32; 6]>) -> 
 /// - 後: 説明が無ければ資源の全体、形 0 は資源の形。型の無い資源は仲間の型のある形だけ (32 ビットの形の順番の無い見え方は R32 の形も)、他は同じ形だけを受ける @test(sake::guests d3d11lines::the_default_host_matches_windows) @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn(Role, Id, &Resource, Option<[u32; _]>) -> Result<View, Refused>)]
 fn check(role: Role, id: Id, resource: &Resource, desc: Option<[u32; 6]>) -> Result<View, Refused> {
     let (bind, bits) = role.needs();
     if resource.shape == Shape::Buffer {
@@ -335,8 +329,7 @@ impl View {
     /// - 後: 形・次元の番号・(深さなら旗)・段・枚の語 @test(sake::guests d3d11make::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
-    fn words(&self) -> Vec<u32> {
+    fn described(&self) -> Vec<u32> {
         let Range { mips: (mip, mips), slices: (slice, slices) } = self.range;
         let mut words = vec![self.format, self.role.number(self.dimension).unwrap_or(0)];
         if self.role == Role::Depth {
@@ -354,6 +347,14 @@ impl View {
             Dimension::Lines | Dimension::Planes | Dimension::Volume => words.extend([mip, slice, slices]),
         }
         words
+    }
+
+    /// 語の並びとして見えるバッファ (構造の並びか、生の見え方) か。
+    ///
+    /// # 契約
+    /// - 後: 要素の見え方で、形が 0 か生の旗があるときだけ真 @test(sake::guests d3d11clears::the_default_host_matches_windows)
+    pub(super) fn words(&self) -> bool {
+        self.dimension == Dimension::Elements && (self.format == 0 || self.flags & RAW_VIEW != 0)
     }
 
     /// 深さかステンシルを書かない見え方 (D3D11_DSV_READ_ONLY_DEPTH・READ_ONLY_STENCIL) か。
@@ -377,11 +378,6 @@ impl View {
 
 impl Dxgi {
     /// 番号 `id` の見え方。
-    ///
-    /// # 契約
-    /// - 拒む: 見え方でなければ `None`
-    /// - 後: 見え方
-    /// - 失敗: 何も変えない
     pub(super) fn view_of(&self, id: Id) -> Option<&View> {
         let Kind::Child(Child::View(view)) = &self.object(id).ok()?.kind else {
             return None;
@@ -390,14 +386,6 @@ impl Dxgi {
     }
 
     /// 面 `this` の、種類 `role` の見え方の番号。
-    ///
-    /// # 契約
-    /// - 拒む: 種類の合う見え方の面でなければ `End`
-    /// - 後: 見え方の番号と状態
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32, Role) -> Result<(Id, &View), End>)]
     pub(super) fn view(&self, api: &'static str, this: u32, role: Role) -> Result<(Id, &View), End> {
         let id = self.id(api, this)?;
         self.view_of(id).filter(|view| view.role == role).map(|view| (id, view)).ok_or(unsupported(api, D3d11Case::NotView))
@@ -413,26 +401,26 @@ impl Dxgi {
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Role, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, resource, desc, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let device = ctx.dll().device(api, this)?.0;
-    if resource == 0 {
-        return failed(ctx, api, out, BAD);
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Role, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
+fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, resource, desc, out): (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
+    let device = ctx.dll().device(api, this.0)?.0;
+    if resource.0 == 0 {
+        return failed(ctx, api, out.get(), BAD);
     }
     let asked = match role {
-        Role::Shader | Role::Depth => words::<6>(ctx, api, desc)?,
-        Role::Target | Role::Unordered => words::<5>(ctx, api, desc)?.map(|[a, b, c, d, e]| [a, b, c, d, e, 0]),
+        Role::Shader | Role::Depth => words::<6>(ctx, api, desc.get())?,
+        Role::Target | Role::Unordered => words::<5>(ctx, api, desc.get())?.map(|[a, b, c, d, e]| [a, b, c, d, e, 0]),
     };
-    let (id, found) = ctx.dll().resource(api, resource)?;
+    let (id, found) = ctx.dll().resource(api, resource.0)?;
     let view = match check(role, id, found, asked) {
         Ok(view) => view,
-        Err(refused) => return failed(ctx, api, out, refused),
+        Err(refused) => return failed(ctx, api, out.get(), refused),
     };
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(S_FALSE));
     }
     let made = make(ctx, Kind::Child(Child::View(view)), vec![device], vec![id])?;
-    put(ctx, api, out, &made.to_le_bytes())?;
+    put(ctx, api, out.get(), &made.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -445,8 +433,8 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, res
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_shader_resource_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_shader_resource_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreateShaderResourceView", Role::Shader, args)
 }
 
@@ -459,8 +447,8 @@ pub(super) fn create_shader_resource_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u3
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreateRenderTargetView", Role::Target, args)
 }
 
@@ -473,8 +461,8 @@ pub(super) fn create_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32,
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreateDepthStencilView", Role::Depth, args)
 }
 
@@ -487,8 +475,8 @@ pub(super) fn create_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32,
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_unordered_access_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_unordered_access_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreateUnorderedAccessView", Role::Unordered, args)
 }
 
@@ -501,14 +489,14 @@ pub(super) fn create_unordered_access_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11View::GetResource";
-    let id = ctx.dll().id(API, this)?;
+    let id = ctx.dll().id(API, this.0)?;
     let resource = ctx.dll().view_of(id).ok_or(unsupported(API, D3d11Case::NotView))?.resource;
     ctx.dll_mut().retain(resource)?;
     let addr = face(ctx, resource, Face::Main)?;
-    put(ctx, API, out, &addr.to_le_bytes())?;
+    put(ctx, API, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -521,12 +509,11 @@ pub(super) fn get_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32))
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn view_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn view_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11View::GetDesc";
-    let id = ctx.dll().id(API, this)?;
-    let words = ctx.dll().view_of(id).ok_or(unsupported(API, D3d11Case::NotView))?.words();
-    let bytes: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
-    put(ctx, API, out, &bytes)?;
+    let id = ctx.dll().id(API, this.0)?;
+    let words = ctx.dll().view_of(id).ok_or(unsupported(API, D3d11Case::NotView))?.described();
+    put_words(ctx, API, out, words)?;
     Ok(Reply::Return(S_OK))
 }

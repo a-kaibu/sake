@@ -41,7 +41,6 @@ impl Gdi {
     /// - 後: 文字の色と背景の色 @test(sake::guests ctlpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Hgdi) -> Option<(ColorRef, ColorRef)>)]
     pub(crate) fn control_colors(&self, dc: Hgdi) -> Option<(ColorRef, ColorRef)> {
         self.dc_ref(dc).map(|state| (state.attributes.text, state.attributes.background))
     }

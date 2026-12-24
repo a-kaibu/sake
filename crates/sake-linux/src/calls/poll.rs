@@ -1,7 +1,7 @@
 //! poll(2) と ppoll(2)。記述子のどれかが使えるまで待つ。
 
-use sake::guest::{host_len, le_bytes};
-use sake::host::{Clock, Console, Control};
+use sake_mem::guest::{host_len, le_bytes};
+use sake_core::host::{Clock, Console, Control};
 use sake_files::Ready;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
@@ -70,7 +70,6 @@ impl Seen {
     /// - 後: 負の記述子なら無し、開いていなければ NVAL、書けるなら待つうちの書ける旗、読めるなら待つうちの読める旗、書く側が無ければ HUP、読む側が無ければ ERR @test(polling_matches_linux) @test(files_match_linux)
     ///
     /// 篩型で絞らない: 旗の組だけを返す
-    #[flux_rs::spec(fn(Self, u16, Arrival) -> u16)]
     const fn returned(self, events: u16, arrival: Arrival) -> u16 {
         match self {
             Seen::Skipped => 0,
@@ -95,7 +94,6 @@ impl Seen {
 /// # 契約
 /// - 拒む: 長さが違うか、負か、ナノ秒が 1 秒以上なら `None` @test(sake-linux::arm64 arm64::programs_end_like_linux)
 /// - 後: 秒とナノ秒
-#[flux_rs::spec(fn(&[u8]) -> Option<(u64, u64)>)]
 fn duration(bytes: &[u8]) -> Option<(u64, u64)> {
     let (seconds, nanos) = bytes.split_first_chunk::<8>()?;
     let seconds = i64::from_le_bytes(*seconds);
@@ -193,7 +191,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 負なら見ず、開いていなければ `Closed` @test(files_match_linux)
     ///
     /// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&Self, i32) -> Result<Seen, Failure>)]
     fn seen(&self, fd: i32) -> Result<Seen, Failure> {
         if fd < 0 {
             return Ok(Seen::Skipped);

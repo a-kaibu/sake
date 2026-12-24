@@ -24,7 +24,6 @@ impl<const N: usize> Target<N> {
     /// - 後: 受け取った名前と番地のままの場所 @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (書くときに触れられなければ access violation)
-    #[flux_rs::spec(fn(&str, Va) -> Self)]
     pub(super) const fn new(api: &'static str, at: Va) -> Self {
         Target { api, at }
     }
@@ -35,7 +34,6 @@ impl<const N: usize> Target<N> {
     /// - 後: 作ったときの名前 @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 名前を返すだけ
-    #[flux_rs::spec(fn(Self) -> &str)]
     pub(super) const fn api(self) -> &'static str {
         self.api
     }
@@ -46,7 +44,6 @@ impl<const N: usize> Target<N> {
     /// - 後: 作ったときの番地 @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (返すだけ)
-    #[flux_rs::spec(fn(Self) -> Va)]
     pub(super) const fn at(self) -> Va {
         self.at
     }
@@ -57,7 +54,6 @@ impl<const N: usize> Target<N> {
     /// - 後: 重なる番地が在れば真 @kani(guest_ranges_overlap)
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, Va) -> bool)]
     pub(super) fn covers<const W: usize>(self, other: Va) -> bool {
         guest::overlaps(self.at.get(), size_of::<[u32; N]>(), other.get(), size_of::<[u32; W]>())
     }
@@ -131,7 +127,6 @@ impl<const N: usize> Target<N> {
 /// - 後: 答えの要素どうしが重ならず、二つの並びが離れているか、同じ幅で始まりも同じか、同じ幅の構造体の別の場所に在れば真。真なら、始まりが同じ場合を除いてどの答えの要素もどの入力の要素とも重ならない @kani(d3dx_elements_within) @kani(d3dx_nested_layouts) @kani(d3dx_outputs_apart) @kani(d3dx_separate_elements) @kani(d3dx_separate_layouts)
 ///
 /// 篩型で絞らない: 番地・幅・個数はどの値でも (64 ビットで比べる)
-#[flux_rs::spec(fn((Va, u32, Va, u32), u32) -> bool)]
 pub(super) fn laid_apart<const I: usize, const O: usize>((out, out_step, input, in_step): (Va, u32, Va, u32), count: u32) -> bool {
     let (out_len, in_len) = (guest::len64(size_of::<[u32; O]>()), guest::len64(size_of::<[u32; I]>()));
     let more = u64::from(count.saturating_sub(1));

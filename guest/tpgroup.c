@@ -20,9 +20,15 @@ static volatile LONG cancelled;
 static LPVOID cancel_context[4];
 static LPVOID cancel_cleanup[4];
 static DWORD cancel_count[4];
-static LPVOID final_context[8];
-static BOOL final_instance[8];
-static BOOL final_here[8];
+/* 仕事でない一回だけの呼び出し (0xB4) に、取り消しの関数が呼ばれた回数。まだ始まっていないとき、Windows では呼ばれる回と呼ばれない回があった
+   (0 回の記録と、CI の 1 回)。どちらでも片付けの関数は一回呼ばれる。 */
+static volatile LONG cancelled_once;
+/* 0xB1 からの四つの仕事ごとの、終わりの関数が呼ばれた数と、組の札があったか。終わりの関数は、最後に手放したスレッド (片付ける側か、
+ * 置き場のスレッドのどちらか早くない方) で動くので、呼ばれる順とスレッドは決まらない。 */
+static volatile LONG final_calls[4];
+static BOOL final_instance[4];
+/* 最後に呼ばれた終わりの関数が、片付ける側のスレッドで動いたか。 */
+static volatile BOOL final_here;
 static DWORD main_thread;
 
 static void WINAPI simple(HANDLE instance, LPVOID parameter) {
@@ -47,20 +53,24 @@ static void WINAPI blocks(HANDLE instance, LPVOID parameter, HANDLE work) {
 static void WINAPI finalizes(HANDLE instance, LPVOID parameter) {
     kept[2] = (DWORD)parameter;
     kept[3] = instance != NULL;
-    if (finalized < 8) {
-        final_context[finalized] = parameter;
-        final_instance[finalized] = instance != NULL;
-        final_here[finalized] = GetCurrentThreadId() == main_thread;
+    final_here = GetCurrentThreadId() == main_thread;
+    if ((DWORD)parameter - 0xB1u < 4) {
+        final_instance[(DWORD)parameter - 0xB1u] = instance != NULL;
+        __sync_add_and_fetch(&final_calls[(DWORD)parameter - 0xB1u], 1);
     }
-    finalized++;
+    __sync_add_and_fetch(&finalized, 1);
     SetEvent(done);
 }
 
 static void WINAPI cancels(LPVOID parameter, LPVOID cleanup) {
+    if (parameter == (LPVOID)0xB4u) {
+        cancelled_once++;
+        return;
+    }
     if (cancelled < 4) {
         cancel_context[cancelled] = parameter;
         cancel_cleanup[cancelled] = cleanup;
-        cancel_count[cancelled] = (DWORD)count + ((DWORD)finalized << 8);
+        cancel_count[cancelled] = (DWORD)count;
     }
     cancelled++;
 }
@@ -163,9 +173,13 @@ static void cancelling(BOOL with_function) {
     ResetEvent(gate);
     count = 0;
     cancelled = 0;
+    cancelled_once = 0;
     for (i = 0; i < 4; i++) {
         cancel_context[i] = NULL;
         cancel_cleanup[i] = NULL;
+        cancel_count[i] = 0;
+        final_calls[i] = 0;
+        final_instance[i] = FALSE;
     }
     queued = CreateThreadpoolWork(blocks, (LPVOID)0xB1u, &given);
     SubmitThreadpoolWork(queued);
@@ -181,14 +195,14 @@ static void cancelling(BOOL with_function) {
     line("cancel.error", GetLastError());
     line("cancel.count", (DWORD)count);
     line("cancel.calls", (DWORD)cancelled);
+    line("cancel.once", cancelled_once <= with_function);
     line("cancel.finalized", (DWORD)finalized);
     for (i = 0; i < 4; i++) {
         line("cancel.context", (DWORD)cancel_context[i]);
         line("cancel.cleanup", (DWORD)cancel_cleanup[i]);
         line("cancel.before", cancel_count[i]);
-        line("cancel.final", (DWORD)final_context[i]);
+        line("cancel.final.calls", (DWORD)final_calls[i]);
         line("cancel.final.instance", (DWORD)final_instance[i]);
-        line("cancel.final.here", (DWORD)final_here[i]);
     }
     WaitForSingleObject(thread, SOON);
     CloseHandle(thread);
@@ -316,8 +330,8 @@ static void finalizing(void) {
     work = CreateThreadpoolWork(blocks, (LPVOID)0xF1u, &given);
     CloseThreadpoolWork(work);
     line("final.idle", (DWORD)finalized);
-    line("final.idle.instance", (DWORD)final_instance[0]);
-    line("final.idle.here", (DWORD)final_here[0]);
+    line("final.idle.instance", kept[3]);
+    line("final.idle.here", (DWORD)final_here);
     WaitForSingleObject(done, 0);
     ResetEvent(gate);
     work = CreateThreadpoolWork(blocks, (LPVOID)0xF2u, &given);
@@ -328,8 +342,8 @@ static void finalizing(void) {
     SetEvent(gate);
     waited("final.busy", done, SOON);
     line("final.busy.after", (DWORD)finalized);
-    line("final.busy.instance", (DWORD)final_instance[1]);
-    line("final.busy.here", (DWORD)final_here[1]);
+    line("final.busy.instance", kept[3]);
+    line("final.busy.here", (DWORD)final_here);
 }
 
 /* 組に残ったまま、仕事を先に閉じる。組を先に閉じる。 */

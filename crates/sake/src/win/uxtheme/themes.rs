@@ -44,7 +44,6 @@ pub enum Question {
 /// - 後: IsAppThemed は前に呼んでいなければ FALSE、呼んでいれば TRUE。IsThemeActive は TRUE、GetThemeAppProperties は 3 (guest/uxtheme.golden の 1 回目と 2 回目) @test(sake::guests uxtheme::the_default_host_matches_windows) @kani(uxtheme_app_themed_answer)
 ///
 /// 篩型で絞らない: 問いと真偽を受け取るだけ
-#[flux_rs::spec(fn(Question, bool) -> u32)]
 #[must_use]
 pub const fn answer(question: Question, app_asked: bool) -> u32 {
     match question {

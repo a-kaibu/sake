@@ -7,10 +7,6 @@ use crate::simd::{get, put, splat};
 use crate::state::{Cpu, Size, Vreg};
 
 /// 命令を実行する (PC は変えない)。
-///
-/// # 契約
-/// - 後: 書き込み先が命令の結果
-/// - 変える: cpu
 #[flux_rs::spec(fn(&mut Cpu, Arrange))]
 pub(super) fn execute(cpu: &mut Cpu, inst: Arrange) {
     let (rd, value) = match inst {
@@ -62,23 +58,11 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Arrange) {
 }
 
 /// `shape` の外の上のビットを 0 にする。
-///
-/// # 契約
-/// - 後: 要素の幅と数の積より上のビットが 0 の値
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
-#[flux_rs::spec(fn(Shape, u128) -> u128)]
 fn cut(shape: Shape, value: u128) -> u128 {
     build(shape, |index| get(value, shape.lane, index))
 }
 
 /// 要素の並べ替え。
-///
-/// # 契約
-/// - 後: 並べ替えた値
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
-#[flux_rs::spec(fn(Permute, Shape, u128, u128) -> u128)]
 fn permute(op: Permute, shape: Shape, n: u128, m: u128) -> u128 {
     build(shape, |index| {
         let first = index & 1 == 0;
@@ -94,13 +78,6 @@ fn permute(op: Permute, shape: Shape, n: u128, m: u128) -> u128 {
 }
 
 /// 続くレジスタ `registers` 個を並べた表の、`wanted` 番目のバイト。
-///
-/// # 契約
-/// - 拒む: 表の外なら `None`
-/// - 後: 表のバイト
-///
-/// 篩型で絞らない: 番号はどの値もありうる
-#[flux_rs::spec(fn(&Cpu, u32, Vreg, u64) -> Option<u64>)]
 fn table(cpu: &Cpu, registers: u32, first: Vreg, wanted: u64) -> Option<u64> {
     let wanted = u32::try_from(wanted).ok()?;
     let register = wanted.wrapping_shr(4);

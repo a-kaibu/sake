@@ -97,7 +97,7 @@ static void contents(DWORD kind) {
             if (bytes[0][i] == FILLS[0] && bytes[1][i] == FILLS[1]) {
                 put("-");
             } else if (i >= size || (step != 0 && (kind == 10 || kind == 12 || (kind == 19 && (i < 8 || i == 16))))) {
-                put("*");
+                put("#");
             } else if (bytes[0][i] != bytes[1][i]) {
                 put("?");
             } else {

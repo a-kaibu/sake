@@ -20,7 +20,6 @@ impl BrushOrigin {
     ///
     /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> [i32; 2])]
     pub const fn told(self) -> [i32; 2] {
         self.told
     }
@@ -32,7 +31,6 @@ impl BrushOrigin {
     ///
     /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> [i32; 2])]
     pub const fn used(self) -> [i32; 2] {
         self.used
     }
@@ -44,7 +42,6 @@ impl BrushOrigin {
     ///
     /// 篩型で絞らない: 原点はどの値でも (比べて写すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self, [i32; 2]) -> Self)]
     pub const fn placed(self, point: [i32; 2]) -> BrushOrigin {
         let ([x, y], [old_x, old_y]) = (point, self.told);
         if x == old_x && y == old_y { self } else { BrushOrigin { told: point, used: point } }
@@ -57,7 +54,6 @@ impl BrushOrigin {
     ///
     /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> Self)]
     pub const fn reselected(self) -> BrushOrigin {
         BrushOrigin { told: self.told, used: [0, 0] }
     }
@@ -69,7 +65,6 @@ impl BrushOrigin {
     ///
     /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> Self)]
     pub const fn restored(self) -> BrushOrigin {
         BrushOrigin { told: self.told, used: self.told }
     }

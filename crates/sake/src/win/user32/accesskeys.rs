@@ -37,7 +37,6 @@ pub(super) enum Access {
 /// - 後: 読む操作は偶数、書く操作はその次の番号 @kani(user_access_actions)
 ///
 /// 篩型で絞らない: 番号はどの値でも (分けるだけ)
-#[flux_rs::sig(fn(u32) -> Option<Access>)]
 pub(super) const fn action(number: u32) -> Option<Access> {
     match number {
         0x32 => Some(Access::Get(Kind::Filter)),
@@ -71,7 +70,6 @@ impl AccessKeys {
     /// - 後: cbSize の後の語 @test(sake::guests dxutwin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (欄を返すだけ)
-    #[flux_rs::spec(fn(&Self, Kind) -> &[u32])]
     pub(super) const fn words(&self, kind: Kind) -> &[u32] {
         match kind {
             Kind::Sticky => &self.sticky,
@@ -103,7 +101,6 @@ impl AccessKeys {
     /// - 後: [`fits`] なら cbSize の後の語を書いて TRUE。違えば FALSE で、最後のエラーは変えず、両方が構造より大きいのでなければ cbSize の後の語を 0 にする @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests spikeys::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, Kind, u32, u32) -> Option<Answer>)]
     pub(super) fn read(&self, kind: Kind, param: u32, size: u32) -> Option<Answer> {
         let words = self.words(kind);
         if fits(kind, param, size) {
@@ -125,7 +122,6 @@ impl AccessKeys {
 /// - 後: cbSize が構造の大きさで、uiParam が 0 かその大きさなら真 @test(sake::guests spikeys::the_default_host_matches_windows) @kani(user_access_actions)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::sig(fn(Kind, u32, u32) -> bool)]
 pub(super) const fn fits(kind: Kind, param: u32, size: u32) -> bool {
     size == struct_size(kind) && (param == 0 || param == size)
 }
@@ -136,7 +132,6 @@ pub(super) const fn fits(kind: Kind, param: u32, size: u32) -> bool {
 /// - 後: 固定キーと切り替えキーは 8、フィルターキーは 24 @kani(user_access_actions)
 ///
 /// 篩型で絞らない: 決まった値を返すだけ
-#[flux_rs::sig(fn(Kind) -> u32)]
 pub(super) const fn struct_size(kind: Kind) -> u32 {
     match kind {
         Kind::Sticky | Kind::Toggle => 8,

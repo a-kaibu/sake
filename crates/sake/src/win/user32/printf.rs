@@ -113,13 +113,6 @@ enum Piece {
 }
 
 /// 書式 `format` (文字の単位の並び) の `at` の単位の ASCII の値。
-///
-/// # 契約
-/// - 拒む: 書式の外か、ASCII でない単位なら `None`
-/// - 後: その単位の [`ascii`]
-///
-/// 篩型で絞らない: 位置は書式の中の位置で、書式の長さまでの値をとる (外は `None`)
-#[flux_rs::spec(fn(&[u16], usize) -> Option<u8>)]
 fn letter(format: &[u16], at: usize) -> Option<u8> {
     format.get(at).copied().and_then(ascii)
 }
@@ -130,7 +123,6 @@ fn letter(format: &[u16], at: usize) -> Option<u8> {
 /// - 後: `-` があるか、`#` があるか、並びの次の位置 @test(sake::guests printfint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置は書式の中の位置で、書式の長さまでの値をとる (外は無い)
-#[flux_rs::spec(fn(&[u16], usize) -> (bool, bool, usize))]
 fn marks(format: &[u16], mut at: usize) -> (bool, bool, usize) {
     let (mut left, mut prefix) = (false, false);
     loop {
@@ -149,7 +141,6 @@ fn marks(format: &[u16], mut at: usize) -> (bool, bool, usize) {
 /// - 後: `at` から続く数字の 10 進の値を 32 ビットで回り込ませた値 (数字が無ければ 0) と、その次の位置 @test(sake::guests printfend::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置は書式の中の位置で、書式の長さまでの値をとる (外は数字なし)
-#[flux_rs::spec(fn(&[u16], usize) -> (i32, usize))]
 fn number(format: &[u16], mut at: usize) -> (i32, usize) {
     let mut value = 0u32;
     while let Some(digit) = letter(format, at).filter(u8::is_ascii_digit) {
@@ -165,7 +156,6 @@ fn number(format: &[u16], mut at: usize) -> (i32, usize) {
 /// - 後: 一つの大きさ (無ければ `Plain`) と、その次の位置 @test(sake::guests printfend::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置は書式の中の位置で、書式の長さまでの値をとる (外は大きさなし)
-#[flux_rs::spec(fn(&[u16], usize) -> (Size, usize))]
 fn size(format: &[u16], at: usize) -> (Size, usize) {
     let next = at.saturating_add(1);
     match letter(format, at) {
@@ -190,7 +180,6 @@ fn size(format: &[u16], at: usize) -> (Size, usize) {
 /// - 後: 読んだ書式と、その次の位置 @test(sake::guests printfint::the_default_host_matches_windows) @test(sake::guests printfend::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置は書式の中の位置で、書式の長さまでの値をとる (外は `Cut`)
-#[flux_rs::spec(fn(&[u16], usize) -> (Piece, usize))]
 fn piece(format: &[u16], at: usize) -> (Piece, usize) {
     let (left, prefix, at) = marks(format, at);
     // `0` の並びの残りは幅の数字の上の桁として読む (値は変わらない)。
@@ -221,7 +210,6 @@ fn piece(format: &[u16], at: usize) -> (Piece, usize) {
 /// - 後: 128 より小さければその値、他は `None` @kani(printf_units)
 ///
 /// 篩型で絞らない: 単位はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u16) -> Option<u8>)]
 const fn ascii(unit: u16) -> Option<u8> {
     let [low, high] = unit.to_le_bytes();
     if high == 0 && low < 128 { Some(low) } else { None }
@@ -233,7 +221,6 @@ const fn ascii(unit: u16) -> Option<u8> {
 /// - 後: `h` はバイト、`l`・`w`・`I` は UTF-16、`t` の大文字は UTF-16、大きさの無い大文字は関数と違う方、他は関数と同じ @kani(printf_units) @test(sake::guests printfend::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類と大きさはどの組でも
-#[flux_rs::spec(fn(Encoding, Size, bool) -> Encoding)]
 const fn source(encoding: Encoding, size: Size, other: bool) -> Encoding {
     match (size, other, encoding) {
         (Size::Short, _, _) | (Size::Plain | Size::Native, false, Encoding::Ansi) | (Size::Plain, true, Encoding::Wide) => Encoding::Ansi,
@@ -261,7 +248,6 @@ pub(in crate::win) enum Argument {
 /// - 後: 引数を読む書式ごとに一つ、書いた順 @test(sake::win16 strings_are_copied_and_formatted) @test(sake::win16 later_formats_stop)
 ///
 /// 篩型で絞らない: 書式はゲストのバイトで、u8 の全ての値をとる
-#[flux_rs::spec(fn(&[u8]) -> Option<Vec<Argument>>)]
 pub(in crate::win) fn arguments(format: &[u8]) -> Option<Vec<Argument>> {
     let units: Vec<u16> = format.iter().copied().map(u16::from).collect();
     let mut out = Vec::new();
@@ -294,7 +280,6 @@ pub(in crate::win) fn arguments(format: &[u8]) -> Option<Vec<Argument>> {
 /// - 後: バイトなら下の 8 ビット、UTF-16 なら下の 16 ビット @kani(printf_units) @test(sake::guests printfset::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (切り取るだけ)
-#[flux_rs::spec(fn(Encoding, u32) -> u16)]
 const fn character(source: Encoding, value: u32) -> u16 {
     let [first, second, ..] = value.to_le_bytes();
     match source {
@@ -309,7 +294,6 @@ const fn character(source: Encoding, value: u32) -> u16 {
 /// - 後: `h` と、A 版の `t` は下の 16 ビットの符号を広げた値、他はそのまま @kani(printf_units) @test(sake::guests printfend::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (切り取るだけ)
-#[flux_rs::spec(fn(Encoding, Size, u32) -> i32)]
 const fn signed(encoding: Encoding, size: Size, value: u32) -> i32 {
     match (size, encoding) {
         (Size::Short, _) | (Size::Native, Encoding::Ansi) => {
@@ -328,7 +312,6 @@ const fn signed(encoding: Encoding, size: Size, value: u32) -> i32 {
 /// - 後: 負なら 0、他は同じ値 @kani(printf_fill_and_refusal)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(i32) -> usize)]
 fn positive(count: i32) -> usize {
     crate::guest::host_len(count.max(0).unsigned_abs())
 }
@@ -348,7 +331,6 @@ struct Padding {
 /// - 後: 精度から桁の数を引いた数の 0 と、幅から桁・その 0・`-` を引いた数の詰める文字 (どちらも負なら 0。32 ビットで回り込む) @kani(printf_fill_and_refusal) @test(sake::guests printfint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 幅と精度はどの値でも (回り込む引き算だけ)
-#[flux_rs::spec(fn(i32, i32, i32, bool) -> Padding)]
 fn padding(width: i32, precision: i32, digits: i32, negative: bool) -> Padding {
     let zeros = precision.wrapping_sub(digits);
     let width = width.wrapping_sub(digits).wrapping_sub(zeros.max(0)).wrapping_sub(i32::from(negative));
@@ -381,12 +363,6 @@ struct Written {
 
 impl Page {
     /// あと書ける文字の数。
-    ///
-    /// # 契約
-    /// - 後: 上限までの残り
-    ///
-    /// 篩型で絞らない: 長さは上限以下 (型の外の不変条件)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     const fn room(&self) -> usize {
         LIMIT.saturating_sub(self.units.len())
     }
@@ -497,7 +473,6 @@ impl Page {
     /// - 後: 終わりの 0 を置いた単位と、返す文字の数 @test(sake::guests printfend::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置は書いた単位の数以下 (型の外の不変条件)
-    #[flux_rs::spec(fn(Self, Option<Stop>) -> Written)]
     fn finish(self, stopped: Option<Stop>) -> Written {
         let mut units = self.units;
         let Stop { end, count } = stopped.unwrap_or(Stop { end: units.len(), count: units.len() });
@@ -515,7 +490,6 @@ impl Page {
 /// - 後: -1 より小さい精度に、`0` の印か `%p` が付く組だけ @kani(printf_fill_and_refusal)
 ///
 /// 篩型で絞らない: 精度はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(i32, bool, bool) -> bool)]
 const fn refused(precision: i32, zero: bool, pointer: bool) -> bool {
     precision < NO_PRECISION && (zero || pointer)
 }
@@ -570,14 +544,6 @@ struct Stack<'c, 'e> {
 
 impl Stack<'_, '_> {
     /// 次の引数を読む。
-    ///
-    /// # 契約
-    /// - 拒む: 止める失敗は `End`
-    /// - 後: 読めれば値で、次の引数へ進む。読めなければアクセス違反の例外の答え
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 読むときの写しの状態だけ
-    ///
-    /// 篩型で絞らない: 引数はゲストの値で、u32 の全ての値をとる
     #[flux_rs::sig(fn(&mut Self) -> Result<Result<u32, Reply>, End>)]
     fn word(&mut self) -> Result<Result<u32, Reply>, End> {
         let word = abi::read_value::<u32>(self.process, self.env, self.slot).or_raise(self.at)?;
@@ -616,7 +582,6 @@ impl Stack<'_, '_> {
     /// - 後: 同じ文字種ならそのまま、違えば ANSI のコードページで変えた並び。932 の先行バイト一つだけの `%c` は 0 @test(sake::guests printfset::the_default_host_matches_windows) @test(sake::guests printfset_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 単位は文字の値で、u16 の全ての値をとる
-    #[flux_rs::sig(fn(&Self, Encoding, Vec<u16>, bool) -> Result<Vec<u16>, End>)]
     fn converted(&self, source: Encoding, units: Vec<u16>, single: bool) -> Result<Vec<u16>, End> {
         match (source, self.encoding) {
             (Encoding::Ansi, Encoding::Ansi) | (Encoding::Wide, Encoding::Wide) => Ok(units),

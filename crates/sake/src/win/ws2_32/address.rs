@@ -13,6 +13,8 @@
 
 use kome::ThreadId;
 
+use crate::win::args::{HostLong, HostShort, InAddr};
+use crate::win::args::{ErrorCode};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -53,7 +55,6 @@ const DOTTED: u32 = 16;
 /// - 後: 下位の 2 バイトを入れ替えた 16 ビットの値 (上位の 16 ビットは答えに出ない) @kani(ws2_byte_orders)
 ///
 /// 篩型で絞らない: 語はどの値でも (入れ替えるだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 const fn swapped_short(value: u32) -> u32 {
     let [low, high, ..] = value.to_le_bytes();
     u32::from_le_bytes([high, low, 0, 0])
@@ -65,7 +66,6 @@ const fn swapped_short(value: u32) -> u32 {
 /// - 後: 0x09 から 0x0D と 0x20 だけが真 (guest/netaddr.golden の space.after) @test(addresses_match_the_windows_grid) @kani(ws2_address_ends)
 ///
 /// 篩型で絞らない: 字はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u8) -> bool)]
 const fn ends_address(unit: u8) -> bool {
     matches!(unit, 0x09..=0x0D | 0x20)
 }
@@ -76,7 +76,6 @@ const fn ends_address(unit: u8) -> bool {
 /// - 後: `0x`・`0X` なら 16 とその後ろ、`0` に十進の数字が続けば 8 と `0` の後ろ、他は 10 と `at` @kani(ws2_address_field)
 ///
 /// 篩型で絞らない: 切れ端と位置はどの値でも (外は字が無いのと同じ)
-#[flux_rs::spec(fn(&[u8], usize) -> (u32, usize))]
 fn radix(text: &[u8], at: usize) -> (u32, usize) {
     if text.get(at) != Some(&b'0') {
         return (10, at);
@@ -95,7 +94,6 @@ fn radix(text: &[u8], at: usize) -> (u32, usize) {
 /// - 後: 基数の数字が続く限りを読んだ、32 ビットで折り返した値 @test(addresses_match_the_windows_grid) @kani(ws2_address_field)
 ///
 /// 篩型で絞らない: 切れ端と位置はどの値でも (外は字が無いのと同じ)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<(u32, usize)>)]
 fn field(text: &[u8], at: usize) -> Option<(u32, usize)> {
     let (base, start) = radix(text, at);
     let mut value = 0u32;
@@ -118,7 +116,6 @@ fn field(text: &[u8], at: usize) -> Option<(u32, usize)> {
 /// - 後: 最後でない部品は一バイトずつ上から、最後の部品は残りのバイトを全て使う @kani(ws2_address_joined)
 ///
 /// 篩型で絞らない: 部品の値と数はどれでも (収まらなければ `None`)
-#[flux_rs::spec(fn([u32; 4], usize) -> Option<u32>)]
 const fn joined(fields: [u32; 4], count: usize) -> Option<u32> {
     let [a, b, c, d] = fields;
     let (heads, tail, bits) = match count {
@@ -142,7 +139,6 @@ const fn joined(fields: [u32; 4], count: usize) -> Option<u32> {
 /// - 後: 空白一つだけなら 0、他は `.` で区切った 1 つから 4 つの部品の [`joined`] で、後は終わりか空白 @test(addresses_match_the_windows_grid) @test(every_octet_reads_back)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<u32>)]
 fn parsed(text: &[u8]) -> Option<u32> {
     if text == b" " {
         return Some(0);
@@ -168,7 +164,6 @@ fn parsed(text: &[u8]) -> Option<u32> {
 /// - 後: 先頭の 0 の無い十進の字が後ろの `桁の数` 個に並ぶ @kani(ws2_octet_digits)
 ///
 /// 篩型で絞らない: バイトはどの値でも (桁に分けるだけ)
-#[flux_rs::spec(fn(u8) -> ([u8; 3], usize))]
 const fn octet_digits(octet: u8) -> ([u8; 3], usize) {
     let used = match octet {
         0..=9 => 1,
@@ -184,7 +179,6 @@ const fn octet_digits(octet: u8) -> ([u8; 3], usize) {
 /// - 後: 四つのバイトの先頭の 0 の無い十進を `.` で区切り、終わりの 0 を足した [`DOTTED`] バイト以下の列 @test(sake::guests netaddr::the_default_host_matches_windows) @test(every_octet_reads_back)
 ///
 /// 篩型で絞らない: 住所はどの値でも (写すだけ)
-#[flux_rs::spec(fn(u32) -> Vec<u8>)]
 fn dotted(address: u32) -> Vec<u8> {
     let mut text = Vec::new();
     for octet in address.to_le_bytes() {
@@ -207,9 +201,9 @@ fn dotted(address: u32) -> Vec<u8> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32,)) -> Result<Reply, End>)]
-const fn swap_long(_: &mut Ctx<'_, '_, Ws2_32>, (value,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(value.swap_bytes()))
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (HostLong,)) -> Result<Reply, End>)]
+const fn swap_long(_: &mut Ctx<'_, '_, Ws2_32>, (value,): (HostLong,)) -> Result<Reply, End> {
+    Ok(Reply::Return(value.0.swap_bytes()))
 }
 
 /// `htons(値)`・`ntohs(値)`。
@@ -221,9 +215,9 @@ const fn swap_long(_: &mut Ctx<'_, '_, Ws2_32>, (value,): (u32,)) -> Result<Repl
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32,)) -> Result<Reply, End>)]
-const fn swap_short(_: &mut Ctx<'_, '_, Ws2_32>, (value,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(swapped_short(value)))
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (HostShort,)) -> Result<Reply, End>)]
+const fn swap_short(_: &mut Ctx<'_, '_, Ws2_32>, (value,): (HostShort,)) -> Result<Reply, End> {
+    Ok(Reply::Return(swapped_short(value.0)))
 }
 
 /// `inet_addr(文字列)`。
@@ -235,13 +229,13 @@ const fn swap_short(_: &mut Ctx<'_, '_, Ws2_32>, (value,): (u32,)) -> Result<Rep
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32,)) -> Result<Reply, End>)]
-fn inet_addr(ctx: &mut Ctx<'_, '_, Ws2_32>, (text,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (Va,)) -> Result<Reply, End>)]
+fn inet_addr(ctx: &mut Ctx<'_, '_, Ws2_32>, (text,): (Va,)) -> Result<Reply, End> {
     const API: &str = "inet_addr";
-    if text == 0 {
+    if text.get() == 0 {
         return ctx.fail(WinError::WSA_FAULT, INADDR_NONE);
     }
-    let text = abi::read_c_string(ctx.process(), ctx.env(), Va::new(text), TEXT_LIMIT).or_unsupported(API, Ws2_32Case::UnreadableAddressText)?;
+    let text = abi::read_c_string(ctx.process(), ctx.env(), text, TEXT_LIMIT).or_unsupported(API, Ws2_32Case::UnreadableAddressText)?;
     let text = text.ok_or(unsupported(API, Ws2_32Case::LongAddressText))?;
     Ok(Reply::Return(parsed(&text).map_or(INADDR_NONE, u32::swap_bytes)))
 }
@@ -255,11 +249,11 @@ fn inet_addr(ctx: &mut Ctx<'_, '_, Ws2_32>, (text,): (u32,)) -> Result<Reply, En
 /// - 失敗: 変えうる ctx — 入れ物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32,)) -> Result<Reply, End>)]
-fn inet_ntoa(ctx: &mut Ctx<'_, '_, Ws2_32>, (address,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (InAddr,)) -> Result<Reply, End>)]
+fn inet_ntoa(ctx: &mut Ctx<'_, '_, Ws2_32>, (address,): (InAddr,)) -> Result<Reply, End> {
     const API: &str = "inet_ntoa";
     let place = thread_text(ctx, API)?;
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(place), &dotted(address)).or_unsupported(API, Ws2_32Case::TextBufferFreed)?;
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(place), &dotted(address.0)).or_unsupported(API, Ws2_32Case::TextBufferFreed)?;
     ctx.fail(WinError::SUCCESS, place)
 }
 
@@ -303,8 +297,8 @@ pub(in crate::win) fn thread_exited(ws2: &mut Ws2_32, kernel32: &mut Kernel32, t
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32,)) -> Result<Reply, End>)]
-fn wsa_set_last_error(ctx: &mut Ctx<'_, '_, Ws2_32>, (error,): (u32,)) -> Result<Reply, End> {
-    needs::set_error_number(ctx, error)?;
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (ErrorCode,)) -> Result<Reply, End>)]
+fn wsa_set_last_error(ctx: &mut Ctx<'_, '_, Ws2_32>, (error,): (ErrorCode,)) -> Result<Reply, End> {
+    needs::set_error_number(ctx, error.0)?;
     Ok(Reply::Return(0))
 }

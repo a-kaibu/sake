@@ -10,6 +10,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::win::args::{AddressFamily, Protocol, SocketHandle, SocketKind};
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
@@ -116,7 +117,6 @@ const IPPROTO_UDP: u32 = 17;
 /// - 後: AF_INET と AF_INET6 の、SOCK_STREAM と手順 0・TCP、SOCK_DGRAM と手順 0・UDP は作る。測った誤り (guest/sockopen.golden の bad.*・unspecified*) はそのエラー、他は測っていない @kani(ws2_socket_choices) @test(sake::guests sockopen::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(u32, u32, u32) -> Choice)]
 const fn choose(family: u32, kind: u32, protocol: u32) -> Choice {
     match family {
         AF_INET | AF_INET6 => {}
@@ -142,13 +142,13 @@ const fn choose(family: u32, kind: u32, protocol: u32) -> Choice {
 /// - 失敗: 変えうる ctx — ソケットを作った後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn socket(ctx: &mut Ctx<'_, '_, Ws2_32>, (family, kind, protocol): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (AddressFamily, SocketKind, Protocol)) -> Result<Reply, End>)]
+fn socket(ctx: &mut Ctx<'_, '_, Ws2_32>, (family, kind, protocol): (AddressFamily, SocketKind, Protocol)) -> Result<Reply, End> {
     const API: &str = "socket";
     if ctx.dll().started == 0 {
         return ctx.fail(WinError::WSA_NOT_INITIALISED, SOCKET_ERROR);
     }
-    let kind = match choose(family, kind, protocol) {
+    let kind = match choose(family.0, kind.0, protocol.0) {
         Choice::Make(kind) => kind,
         Choice::Refuse(error) => return ctx.fail(error, SOCKET_ERROR),
         Choice::Unmeasured => return Err(unsupported(API, Ws2_32Case::UnmeasuredSocketArgs)),
@@ -173,12 +173,12 @@ fn socket(ctx: &mut Ctx<'_, '_, Ws2_32>, (family, kind, protocol): (u32, u32, u3
 /// - 失敗: 変えうる ctx — ハンドルを消した後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32,)) -> Result<Reply, End>)]
-fn closesocket(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle,)) -> Result<Reply, End>)]
+fn closesocket(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket,): (SocketHandle,)) -> Result<Reply, End> {
     if ctx.dll().started == 0 {
         return ctx.fail(WinError::WSA_NOT_INITIALISED, SOCKET_ERROR);
     }
-    let handle = Handle(socket);
+    let handle = Handle(socket.0);
     let object = ctx.core().handles.get(handle);
     match (ctx.dll().sockets.of(handle), object) {
         (Some(key), Some(Object::Socket(live))) if key == live => {
@@ -206,7 +206,6 @@ fn closesocket(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket,): (u32,)) -> Result<Reply
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ソケットの番号はゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(&Ctx<Ws2_32>, &str, u32) -> Result<Result<SocketKey, WinError>, End>)]
 pub(super) fn find(ctx: &Ctx<'_, '_, Ws2_32>, api: &'static str, socket: u32) -> Result<Result<SocketKey, WinError>, End> {
     if ctx.dll().started == 0 {
         return Ok(Err(WinError::WSA_NOT_INITIALISED));

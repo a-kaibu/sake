@@ -12,6 +12,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Flags, Index};
 use super::DEVICE;
 use crate::end::End;
 use crate::guest::Va;
@@ -91,7 +92,6 @@ enum Asked {
 /// - 後: 画面の装置かモニター。INTERFACE_NAME なら DeviceID は画面の装置では空、モニターでは装置の口の名。旗 2 は画面の装置の StateFlags だけに EXTRA_STATE を足す @kani(user_display_device) @test(sake::guests enumdev::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号と旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Asked, u32, u32) -> Option<Device>)]
 const fn device(asked: Asked, index: u32, flags: u32) -> Option<Device> {
     let interface = flags & INTERFACE_NAME != 0;
     match (asked, index) {
@@ -110,7 +110,6 @@ const fn device(asked: Asked, index: u32, flags: u32) -> Option<Device> {
 /// - 後: `size` を超えない。A 版は `size` に収まる最後の欄の終わり (cb の欄も収まらなければ 0)、W 版は `size` と構造体の大きさの小さい方 @kani(user_display_filled) @test(sake::guests enumdev::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Encoding, u32) -> u32)]
 fn filled(encoding: Encoding, size: u32) -> u32 {
     match encoding {
         Encoding::Ansi => ENDS.into_iter().rfind(|end| *end <= size).unwrap_or(0),
@@ -124,7 +123,6 @@ fn filled(encoding: Encoding, size: u32) -> u32 {
 /// - 後: 名・説明 (128 文字)・StateFlags・番号・鍵 (128 文字) を、`encoding` の文字の大きさで並べ、余りを 0 にしたもの @test(sake::guests enumdev::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄は決まった二つの装置のものだけ (並べるだけ)
-#[flux_rs::spec(fn(Encoding, Device) -> Vec<u8>)]
 fn image(encoding: Encoding, device: Device) -> Vec<u8> {
     let unit = match encoding {
         Encoding::Ansi => 1,
@@ -206,8 +204,8 @@ fn clear(ctx: &mut Ctx<'_, '_, User>, base: u32, size: u32) -> Result<Result<(),
 /// - 失敗: 変えうる ctx — [`enum_display_devices`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn enum_display_devices_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Index, Va, Flags)) -> Result<Reply, End>)]
+pub(super) fn enum_display_devices_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Index, Va, Flags)) -> Result<Reply, End> {
     enum_display_devices(ctx, "EnumDisplayDevicesA", Encoding::Ansi, args)
 }
 
@@ -218,8 +216,8 @@ pub(super) fn enum_display_devices_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u3
 /// - 失敗: 変えうる ctx — [`enum_display_devices`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn enum_display_devices_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Index, Va, Flags)) -> Result<Reply, End>)]
+pub(super) fn enum_display_devices_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, Index, Va, Flags)) -> Result<Reply, End> {
     enum_display_devices(ctx, "EnumDisplayDevicesW", Encoding::Wide, args)
 }
 
@@ -231,25 +229,25 @@ pub(super) fn enum_display_devices_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u3
 /// - 順序: 欄を 0 にしてから装置の名を読む
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn enum_display_devices(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (name, index, info, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let size = match ctx.read_or_raise::<u32>(Va::new(info))? {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Va, Index, Va, Flags)) -> Result<Reply, End>)]
+fn enum_display_devices(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (name, index, info, flags): (Va, Index, Va, Flags)) -> Result<Reply, End> {
+    let size = match ctx.read_or_raise::<u32>(info)? {
         Ok(size) => size,
         Err(reply) => return Ok(reply),
     };
-    if let Err(reply) = clear(ctx, info, size)? {
+    if let Err(reply) = clear(ctx, info.get(), size)? {
         return Ok(reply);
     }
-    let asked = match asked(ctx, api, encoding, name)? {
+    let asked = match asked(ctx, api, encoding, name.get())? {
         Ok(asked) => asked,
         Err(reply) => return Ok(reply),
     };
-    let Some(device) = device(asked, index, flags) else { return Ok(Reply::Return(FALSE)) };
+    let Some(device) = device(asked, index.0, flags.0) else { return Ok(Reply::Return(FALSE)) };
     if encoding == Encoding::Wide && size > WIDE_TAIL {
         return Err(unsupported(api, User32Case::DisplayDeviceTail));
     }
     let image = image(encoding, device);
     let length = usize::try_from(filled(encoding, size).saturating_sub(4)).map_err(|_| crate::win::state("構造体の大きさ"))?;
     let bytes = image.get(..length).ok_or(crate::win::state("構造体より長い欄"))?;
-    Ok(ctx.write_or_raise(Va::new(info.wrapping_add(4)), bytes)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(ctx.write_or_raise(info.wrapping_add(4), bytes)?.err().unwrap_or(Reply::Return(TRUE)))
 }

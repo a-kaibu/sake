@@ -24,7 +24,6 @@ impl Unit {
     /// - 後: 0 はミリ秒、8 はバイト、9 はフレーム @kani(mci_units)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Unit>)]
     pub(in crate::win::winmm) const fn of(word: u32) -> Option<Unit> {
         match word {
             0 => Some(Unit::Millis),
@@ -40,7 +39,6 @@ impl Unit {
     /// - 後: [`Unit::of`] で同じ単位に戻る番号 @kani(mci_units)
     ///
     /// 篩型で絞らない: どの単位でも (番号を選ぶだけ)
-    #[flux_rs::spec(fn(Unit) -> u32)]
     pub(in crate::win::winmm) const fn word(self) -> u32 {
         match self {
             Unit::Millis => 0,
@@ -55,7 +53,6 @@ impl Unit {
     /// - 後: 単位の英語の名前 @test(sake::guests mciwave::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: どの単位でも (名前を選ぶだけ)
-    #[flux_rs::spec(fn(Unit) -> &str)]
     pub(in crate::win::winmm) const fn name(self) -> &'static str {
         match self {
             Unit::Millis => "milliseconds",
@@ -70,7 +67,6 @@ impl Unit {
     /// - 後: バイトはそのまま、フレームは切り捨て、ミリ秒は最も近い整数 (半分は切り上げ)。32 ビットの上限で止まる @kani(mci_positions) @test(sake::guests mciwave::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどれでも (0 の割る数は 1 として割る)
-    #[flux_rs::spec(fn(Unit, u32, u32, u32) -> u32)]
     pub(super) fn measure(self, bytes: u32, rate: u32, block: u32) -> u32 {
         match self {
             Unit::Millis => scaled(bytes, 1000, rate),
@@ -85,7 +81,6 @@ impl Unit {
     /// - 後: ミリ秒は最も近いバイト (半分は切り上げ)、フレームは掛け、フレームの初めへ切り捨てる。32 ビットの上限で止まる @kani(mci_positions) @test(sake::guests mciwave::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどれでも (上限で止まる)
-    #[flux_rs::spec(fn(Unit, u32, u32, u32) -> u32)]
     pub(super) fn place(self, value: u32, rate: u32, block: u32) -> u32 {
         let bytes = match self {
             Unit::Millis => scaled(value, rate, 1000),
@@ -102,7 +97,6 @@ impl Unit {
 /// - 後: 半分は切り上げた商。割る数が 0 なら 0、32 ビットに収まらなければ上限 @kani(mci_positions)
 ///
 /// 篩型で絞らない: 値はどれでも (64 ビットで計算する)
-#[flux_rs::spec(fn(u32, u32, u32) -> u32)]
 fn scaled(value: u32, times: u32, over: u32) -> u32 {
     let product = u64::from(value).saturating_mul(u64::from(times)).saturating_add(u64::from(over >> 1));
     let quotient = product.checked_div(u64::from(over)).unwrap_or(0).min(u64::from(u32::MAX));
@@ -131,7 +125,6 @@ impl Clip {
     /// - 後: 形式と、data の塊の中身 @test(a_wave_file_is_read)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Option<Clip>)]
     pub(super) fn parse(file: &[u8]) -> Option<Clip> {
         let [id, _, form] = words::<3>(file)?;
         if id != RIFF || form != u32::from_le_bytes(*b"WAVE") {
@@ -162,7 +155,6 @@ impl Clip {
 /// - 後: 初めの `N` 個の語 @test(a_wave_file_is_read)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<[u32; N]>)]
 fn words<const N: usize>(bytes: &[u8]) -> Option<[u32; N]> {
     let chunks = bytes.as_chunks::<4>().0.first_chunk::<N>()?;
     Some(chunks.map(u32::from_le_bytes))
@@ -175,7 +167,6 @@ fn words<const N: usize>(bytes: &[u8]) -> Option<[u32; N]> {
 /// - 後: 形式と nAvgBytesPerSec @test(a_wave_file_is_read)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<(Pcm, u32)>)]
 fn pcm(content: &[u8]) -> Option<(Pcm, u32)> {
     let [kind, rate, average, layout] = words::<4>(content)?;
     let half = |word: u32| {

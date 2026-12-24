@@ -70,7 +70,6 @@ pub(super) struct Traits {
 /// - 後: 字を含む範囲の性質 @test(sake::guests gdipbrk::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はゲストの値でどの値でも
-#[flux_rs::spec(fn(u16) -> Option<Traits>)]
 pub(super) fn traits_of(unit: u16) -> Option<Traits> {
     let at = RANGES.partition_point(|range| range.last < unit);
     match RANGES.get(at) {

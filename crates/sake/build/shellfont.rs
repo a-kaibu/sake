@@ -45,10 +45,6 @@ fn font(line: &str, linked: u32) -> Result<String, String> {
 }
 
 /// guest/shelldlg.ja-golden と guest/shelllink.golden から、太さ 400 と 700 の表 `SHELL_FONTS` と、全ての高さで同じ値。
-///
-/// # 契約
-/// - 拒む: 欄が欠けるか、書き方が違うか、太さの順が 400・700 の繰り返しでないか、文字の範囲・ピッチ・文字集合が行で違うか、大きさの行の高さの並びが違えば `Err`
-/// - 後: 測った値の並びの Rust のソース
 pub fn fonts(golden: &str, links: &str) -> Result<String, String> {
     let rows: Vec<&str> = golden.lines().filter(|line| line.starts_with("row ")).collect();
     let links: Vec<&str> = links.lines().filter(|line| line.starts_with("row ")).collect();

@@ -34,7 +34,6 @@ impl Mapping {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Mapping>)]
     pub const fn from_code(code: u32) -> Option<Self> {
         match code {
             0 => Some(Mapping::VkToScan),
@@ -62,7 +61,6 @@ const NAME_EITHER_SIDE: u32 = 1 << 25;
 /// - 後: 符号の値 @test(sake::guests keynames::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[(u16, u16)], u32) -> Option<u16>)]
 fn look(table: &[(u16, u16)], code: u32) -> Option<u16> {
     let code = u16::try_from(code).ok()?;
     let index = table.binary_search_by_key(&code, |&(key, _)| key).ok()?;
@@ -77,7 +75,6 @@ fn look(table: &[(u16, u16)], code: u32) -> Option<u16> {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, Mapping) -> Option<u32>)]
 pub fn map(code: u32, mapping: Mapping) -> Option<u32> {
     match mapping {
         Mapping::VkToScan => Some(look(&KEY_SCANS, code).map_or(0, unprefixed)),
@@ -94,7 +91,6 @@ pub fn map(code: u32, mapping: Mapping) -> Option<u32> {
 /// - 後: 下位のバイト。前置きが E1 (Pause) なら 0 @kani(user_key_scan_prefixes)
 ///
 /// 篩型で絞らない: 語はどの値でも (バイトを取り出すだけ)
-#[flux_rs::spec(fn(u16) -> u32)]
 pub(super) fn unprefixed(scan: u16) -> u32 {
     let [low, prefix] = scan.to_le_bytes();
     if prefix == PAUSE_PREFIX { 0 } else { u32::from(low) }
@@ -106,7 +102,6 @@ pub(super) fn unprefixed(scan: u16) -> u32 {
 /// - 後: 左右の Shift・Ctrl・Alt は区別しない仮想キー、他はそのまま @test(sake::guests keynames::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (写すだけ)
-#[flux_rs::spec(fn(u16) -> u32)]
 fn either_side(vk: u16) -> u32 {
     let [vk, _] = vk.to_le_bytes();
     u32::from(sides(Vk(vk), Scan { code: 0, extended: false }).0.0)
@@ -119,7 +114,6 @@ fn either_side(vk: u16) -> u32 {
 /// - 後: 文字 @test(sake::guests keynames::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<u8>)]
 fn plain_char(code: u32) -> Option<u8> {
     let code = u8::try_from(code).ok()?;
     Some(us_char(Vk(code), &Keys::default())?.to_ascii_uppercase())
@@ -132,7 +126,6 @@ fn plain_char(code: u32) -> Option<u8> {
 /// - 後: 測った VkKeyScanW の答え。その修飾を押したキーは [`us_char`] でその字になる (0xF000 の他) @test(sake::guests keynames::the_default_host_matches_windows) @test(sake win::user32::layout::tests::every_typed_char_comes_back)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16) -> Option<u16>)]
 pub(super) fn typed_by(unit: u16) -> Option<u16> {
     look(&CHAR_KEYS, u32::from(unit))
 }
@@ -143,7 +136,6 @@ pub(super) fn typed_by(unit: u16) -> Option<u16> {
 /// - 後: 左右を区別しない印があれば、右の Shift・Ctrl・Alt を左のものにする。走査コード・拡張キー・左右の印の他のビットは見ない @kani(user_key_name_index)
 ///
 /// 篩型で絞らない: 語はどの値でも (ビットを取り出すだけ)
-#[flux_rs::spec(fn(u32) -> u16)]
 pub(super) const fn name_index(lparam: u32) -> u16 {
     let [_, _, scan, _] = lparam.to_le_bytes();
     let extended = lparam & NAME_EXTENDED != 0;
@@ -162,7 +154,6 @@ pub(super) const fn name_index(lparam: u32) -> u16 {
 /// - 後: 測った名前 @test(sake::guests keynames::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<&str>)]
 pub(super) fn key_name(lparam: u32) -> Option<&'static str> {
     let wanted = name_index(lparam);
     let index = KEY_NAMES.binary_search_by_key(&wanted, |&(key, _)| key).ok()?;

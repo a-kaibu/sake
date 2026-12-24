@@ -10,6 +10,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::Number;
 use crate::win::ctx::Ctx;
 use crate::win::oleaut32::answer::word_at;
 use crate::win::oleaut32::work::{Op, Errand, start};
@@ -291,9 +292,9 @@ fn load(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, indices:
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn safe_array_access_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, out): (u32, u32)) -> Result<Reply, End> {
-    settled(access(ctx, array, out))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
+fn safe_array_access_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, out): (Va, Va)) -> Result<Reply, End> {
+    settled(access(ctx, array.get(), out.get()))
 }
 
 /// `SafeArrayGetDim(配列)`。
@@ -305,9 +306,9 @@ fn safe_array_access_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, out): (u32, u
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn safe_array_get_dim(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Result<Reply, End> {
-    settled(Array::read(ctx, array, 0).map(|array| u32::from(array.dims)))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
+fn safe_array_get_dim(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (Va,)) -> Result<Reply, End> {
+    settled(Array::read(ctx, array.get(), 0).map(|array| u32::from(array.dims)))
 }
 
 /// `SafeArrayGetElement(配列, 添字, 値)`。
@@ -319,10 +320,10 @@ fn safe_array_get_dim(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Resu
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn safe_array_get_element(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, value): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn safe_array_get_element(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, value): (Va, Va, Va)) -> Result<Reply, End> {
     let mut work = Errand::new("SafeArrayGetElement");
-    let first = load(ctx, &mut work, array, indices, value);
+    let first = load(ctx, &mut work, array.get(), indices.get(), value.get());
     start(ctx, work, first)
 }
 
@@ -335,9 +336,9 @@ fn safe_array_get_element(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, valu
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn safe_array_get_elemsize(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Result<Reply, End> {
-    settled(Array::read(ctx, array, 0).map(|array| array.element))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
+fn safe_array_get_elemsize(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (Va,)) -> Result<Reply, End> {
+    settled(Array::read(ctx, array.get(), 0).map(|array| array.element))
 }
 
 /// `SafeArrayGetLBound(配列, 次元, 出力)`。
@@ -349,9 +350,9 @@ fn safe_array_get_elemsize(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) ->
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn safe_array_get_lbound(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, dim, out): (u32, u32, u32)) -> Result<Reply, End> {
-    settled(edge(ctx, array, dim, out, false))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Number, Va)) -> Result<Reply, End>)]
+fn safe_array_get_lbound(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, dim, out): (Va, Number, Va)) -> Result<Reply, End> {
+    settled(edge(ctx, array.get(), dim.0, out.get(), false))
 }
 
 /// `SafeArrayGetUBound(配列, 次元, 出力)`。
@@ -363,9 +364,9 @@ fn safe_array_get_lbound(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, dim, out): (u3
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn safe_array_get_ubound(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, dim, out): (u32, u32, u32)) -> Result<Reply, End> {
-    settled(edge(ctx, array, dim, out, true))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Number, Va)) -> Result<Reply, End>)]
+fn safe_array_get_ubound(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, dim, out): (Va, Number, Va)) -> Result<Reply, End> {
+    settled(edge(ctx, array.get(), dim.0, out.get(), true))
 }
 
 /// `SafeArrayGetVartype(配列, 出力)`。
@@ -377,9 +378,9 @@ fn safe_array_get_ubound(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, dim, out): (u3
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn safe_array_get_vartype(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, out): (u32, u32)) -> Result<Reply, End> {
-    settled(type_of(ctx, array, out))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
+fn safe_array_get_vartype(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, out): (Va, Va)) -> Result<Reply, End> {
+    settled(type_of(ctx, array.get(), out.get()))
 }
 
 /// `SafeArrayLock(配列)`。
@@ -391,9 +392,9 @@ fn safe_array_get_vartype(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, out): (u32, u
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn safe_array_lock(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Result<Reply, End> {
-    settled(lock(ctx, array).map(|_| S_OK))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
+fn safe_array_lock(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (Va,)) -> Result<Reply, End> {
+    settled(lock(ctx, array.get()).map(|_| S_OK))
 }
 
 /// `SafeArrayPtrOfIndex(配列, 添字, 出力)`。
@@ -405,9 +406,9 @@ fn safe_array_lock(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Result<
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn safe_array_ptr_of_index(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, out): (u32, u32, u32)) -> Result<Reply, End> {
-    settled(point(ctx, array, indices, out))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn safe_array_ptr_of_index(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, out): (Va, Va, Va)) -> Result<Reply, End> {
+    settled(point(ctx, array.get(), indices.get(), out.get()))
 }
 
 /// `SafeArrayPutElement(配列, 添字, 値)`。
@@ -419,10 +420,10 @@ fn safe_array_ptr_of_index(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, out
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn safe_array_put_element(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, value): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn safe_array_put_element(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, value): (Va, Va, Va)) -> Result<Reply, End> {
     let mut work = Errand::new("SafeArrayPutElement");
-    let first = store(ctx, &mut work, array, indices, value);
+    let first = store(ctx, &mut work, array.get(), indices.get(), value.get());
     start(ctx, work, first)
 }
 
@@ -435,7 +436,7 @@ fn safe_array_put_element(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, valu
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn safe_array_unlock(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Result<Reply, End> {
-    settled(unlock(ctx, array))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
+fn safe_array_unlock(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (Va,)) -> Result<Reply, End> {
+    settled(unlock(ctx, array.get()))
 }

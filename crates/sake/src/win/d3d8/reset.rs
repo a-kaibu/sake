@@ -3,6 +3,8 @@
 //! 実機 (guest/d3d8init.golden): 成功した Reset は裏の面と深度の面を作り直し、据えた物と状態を全て初めの値に戻し、描いている間を終える。
 //! 失敗すると、成功するまで装置は D3DERR_DEVICENOTRESET。
 
+use crate::guest::Va;
+use crate::win::args::ComObject;
 use super::chain::{Chain, DEVICELOST, put_count};
 use super::device::equip;
 use super::image::{POOL_DEFAULT, get_words};
@@ -28,10 +30,10 @@ const DEVICENOTRESET: u32 = 0x8876_0869;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::TestCooperativeLevel";
-    Ok(Reply::Return(if ctx.dll().device(API, this)?.lost { DEVICENOTRESET } else { D3D_OK }))
+    Ok(Reply::Return(if ctx.dll().device(API, this.0)?.lost { DEVICENOTRESET } else { D3D_OK }))
 }
 
 /// 種類 `kind` の物が DEFAULT に置かれているか。
@@ -40,7 +42,6 @@ pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,
 /// - 後: DEFAULT の面・テクスチャ・バッファと、スワップチェーンなら真 @test(sake::guests d3d8init::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Kind) -> bool)]
 fn volatile(kind: &Kind) -> bool {
     match kind {
         Kind::Chain(_) => true,
@@ -86,7 +87,6 @@ fn strip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Result<Va
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d8, &str, u32) -> Result<bool, End>)]
 fn held(d3d: &D3d8, api: &'static str, this: u32) -> Result<bool, End> {
     let device = d3d.device(api, this)?;
     for surface in device.chain.backs.iter().copied().chain(device.auto_depth) {
@@ -111,7 +111,6 @@ type Refusal = (u32, Option<u32>);
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d8, &str, u32, [u32; _]) -> Result<Result<Frame, Refusal>, End>)]
 fn decide(d3d: &D3d8, api: &'static str, this: u32, words: [u32; PRESENT]) -> Result<Result<Frame, Refusal>, End> {
     match settle(words, Purpose::Reset).map_err(|case| unsupported(api, case))? {
         Verdict::Refused => Ok(Err((INVALIDCALL, None))),
@@ -129,23 +128,23 @@ fn decide(d3d: &D3d8, api: &'static str, this: u32, words: [u32; PRESENT]) -> Re
 /// - 失敗: 変えうる ctx — 前の面を消した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn reset(ctx: &mut Ctx<'_, '_, D3d8>, (this, present): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn reset(ctx: &mut Ctx<'_, '_, D3d8>, (this, present): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::Reset";
-    ctx.dll().device(API, this)?;
-    let words = get_words(ctx, API, present)?;
-    let frame = match decide(ctx.dll(), API, this, words)? {
+    ctx.dll().device(API, this.0)?;
+    let words = get_words(ctx, API, present.get())?;
+    let frame = match decide(ctx.dll(), API, this.0, words)? {
         Ok(frame) => frame,
         Err((answer, count)) => {
-            ctx.dll_mut().device_mut(API, this)?.lost = true;
+            ctx.dll_mut().device_mut(API, this.0)?.lost = true;
             if let Some(count) = count {
-                put_count(ctx, API, present, count)?;
+                put_count(ctx, API, present.get(), count)?;
             }
             return Ok(Reply::Return(answer));
         }
     };
-    let kept = strip(ctx, API, this)?;
-    equip(ctx, API, this, frame, kept)?;
-    put_count(ctx, API, present, frame.count)?;
+    let kept = strip(ctx, API, this.0)?;
+    equip(ctx, API, this.0, frame, kept)?;
+    put_count(ctx, API, present.get(), frame.count)?;
     Ok(Reply::Return(D3D_OK))
 }

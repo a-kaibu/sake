@@ -4,6 +4,7 @@
 //! ブロックの演算を、本筋・フラグだけの仕事・途中の出口だけの仕事に分けて数える。生成命令数のゲート
 //! (sake-bench の codegen) とプロファイラー (熱いブロックの生成命令数) が使う。
 
+use sake_num::Clamped;
 use sake_ssa::demand::state_uses;
 use sake_ssa::ir::{Block, Effect, Input, Node, Value};
 use wasmparser::{Operator, Parser, Payload, TypeRef};
@@ -78,9 +79,6 @@ impl Kind {
     }
 
     /// 表の位置。
-    ///
-    /// # 契約
-    /// - 後: ALL の中の位置
     #[must_use]
     pub const fn slot(self) -> usize {
         self.row().0
@@ -88,9 +86,6 @@ impl Kind {
 }
 
 /// 記憶 `memory`・位置 `offset` の読み書きの種類。
-///
-/// # 契約
-/// - 後: 記憶 0 のレジスタ・EIP・EFLAGS の欄なら State、記憶 0 の他の欄なら Abi、他の記憶なら Guest
 fn memory_kind(memory: u32, offset: u64) -> Kind {
     // レジスタ・EIP・EFLAGS の欄は FS・GS の基底の手前まで。
     match (memory, offset < u64::from(sake_wasm::abi::FS_BASE)) {
@@ -143,9 +138,6 @@ fn kind(op: &Operator<'_>, imports: &[&str]) -> Kind {
 }
 
 /// 読み書きの命令なら、その記憶と位置。
-///
-/// # 契約
-/// - 後: 最適化の段が作る読み書きの命令なら (記憶の番号, 即値の位置)、他は None
 const fn memarg(op: &Operator<'_>) -> Option<(u32, u64)> {
     let (Operator::I32Load { memarg } | Operator::I32Load8U { memarg } | Operator::I32Load8S { memarg } | Operator::I32Load16U { memarg } | Operator::I32Load16S { memarg } | Operator::I64Load { memarg } | Operator::I64Load16U { memarg } | Operator::F64Load { memarg } | Operator::I32Store { memarg } | Operator::I32Store8 { memarg } | Operator::I32Store16 { memarg } | Operator::I64Store { memarg } | Operator::F64Store { memarg } | Operator::V128Load { memarg } | Operator::V128Store { memarg } | Operator::V128Load32Zero { memarg } | Operator::V128Load64Zero { memarg } | Operator::V128Store32Lane { memarg, .. } | Operator::V128Store64Lane { memarg, .. }) = op else {
         return None;
@@ -195,7 +187,7 @@ pub fn path(ops: &[Operator<'_>]) -> Vec<bool> {
                 break;
             }
         } else if let Operator::Br { relative_depth } = op {
-            let depth = usize::try_from(*relative_depth).unwrap_or(usize::MAX);
+            let depth = usize::clamped(*relative_depth);
             let Some(keep) = open.len().checked_sub(depth.saturating_add(1)) else { break };
             let Some(target) = open.get(keep).copied() else { break };
             if matches!(ops.get(target), Some(Operator::Loop { .. })) {
@@ -212,9 +204,6 @@ pub fn path(ops: &[Operator<'_>]) -> Vec<bool> {
 }
 
 /// ブロック・ループ・`if` の始まりごとに、対応する `end` の位置。
-///
-/// # 契約
-/// - 後: 始まりの位置ごとに対応する `end` の位置 (他の位置と、閉じない始まりは None)
 fn ends(ops: &[Operator<'_>]) -> Vec<Option<usize>> {
     let mut ends = vec![None; ops.len()];
     let mut open: Vec<usize> = Vec::new();
@@ -232,9 +221,6 @@ fn ends(ops: &[Operator<'_>]) -> Vec<Option<usize>> {
 }
 
 /// 命令の文字列 (読み書きは名前と記憶と位置だけ)。
-///
-/// # 契約
-/// - 後: 読み書きなら `名前 m記憶+位置`、他は Debug の文字列
 fn op_text(op: &Operator<'_>) -> String {
     let text = format!("{op:?}");
     match memarg(op) {
@@ -310,9 +296,6 @@ pub struct SsaCensus {
 }
 
 /// `roots` から辿れる値の印。
-///
-/// # 契約
-/// - 後: `roots` から使う値を辿って届く値ごとに真の表 (値の数と同じ長さ)
 fn reach(block: &Block, roots: impl Iterator<Item = Value>) -> Vec<bool> {
     let mut seen = vec![false; block.nodes.len()];
     for root in roots {
@@ -341,9 +324,6 @@ fn reach(block: &Block, roots: impl Iterator<Item = Value>) -> Vec<bool> {
 }
 
 /// 演算の値か (定数・入口の状態でない)。
-///
-/// # 契約
-/// - 後: 読み出し・二項演算・単項演算・選択・64 ビットの割り算なら真
 const fn computed(node: Node) -> bool {
     match node {
         Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) => true,
@@ -362,7 +342,7 @@ pub fn ssa_census(block: &Block) -> SsaCensus {
     let main = reach(block, effects().chain(last.into_iter().flat_map(|step| state_uses(block, step).into_iter().flatten().map(|(value, _)| value))));
     let others = reach(block, effects().chain(last.into_iter().flat_map(|step| step.after.regs.into_iter().chain([step.after.eip]))));
     let exits = reach(block, block.steps.iter().flat_map(|step| state_uses(block, step).into_iter().flatten().map(|(value, _)| value)));
-    let mut census = SsaCensus { effects: u64::try_from(block.effects.len()).unwrap_or(u64::MAX), ..SsaCensus::default() };
+    let mut census = SsaCensus { effects: u64::clamped(block.effects.len()), ..SsaCensus::default() };
     for (at, node) in block.nodes.iter().enumerate() {
         let main = main.get(at).copied().unwrap_or(false);
         let flags_only = main && !others.get(at).copied().unwrap_or(false);
@@ -417,9 +397,6 @@ pub fn ssa_census(block: &Block) -> SsaCensus {
 }
 
 /// 値の式の文字列。
-///
-/// # 契約
-/// - 後: 値 `node` の式の文字列
 fn node_text(node: Node) -> String {
     match node {
         Node::Const(k) => format!("{k:#x}"),

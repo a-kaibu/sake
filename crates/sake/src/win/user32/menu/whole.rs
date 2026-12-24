@@ -13,6 +13,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{Bool32, Flags, Hmenu, MenuItem};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -79,7 +80,6 @@ impl Whole {
     /// - 後: `mask` の旗のある欄は `from` のもの、他は前のまま @kani(user_menu_whole_fields)
     ///
     /// 篩型で絞らない: 欄と旗はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self, Whole, u32) -> Whole)]
     const fn replaced(self, from: Whole, mask: u32) -> Whole {
         Whole {
             style: if mask & MIM_STYLE != 0 { from.style } else { self.style },
@@ -96,7 +96,6 @@ impl Whole {
     /// - 後: dwStyle・cyMax・hbrBack・dwContextHelpID・dwMenuData の順の欄 @kani(user_menu_whole_fields)
     ///
     /// 篩型で絞らない: 語はどの値でも (写すだけ)
-    #[flux_rs::spec(fn([u32; 5]) -> Whole)]
     const fn of(words: [u32; 5]) -> Whole {
         let [style, max_height, background, help, data] = words;
         Whole { style, max_height, background, help, data }
@@ -108,7 +107,6 @@ impl Whole {
     /// - 後: [`Self::of`] へ渡した語 @kani(user_menu_whole_fields)
     ///
     /// 篩型で絞らない: 語はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self) -> [u32; 5])]
     const fn words(self) -> [u32; 5] {
         [self.style, self.max_height, self.background, self.help, self.data]
     }
@@ -129,7 +127,6 @@ impl Whole {
 /// - 後: cbSize が 28 で、知らない旗が無く、様式を書くなら知らない様式のビットも無ければ真 @kani(user_menu_whole_header)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> bool)]
 const fn sound(size: u32, mask: u32, style: u32) -> bool {
     size == MENUINFO_LEN && mask & !MIM_ALL == 0 && (mask & MIM_STYLE == 0 || style & !MNS_ALL == 0)
 }
@@ -140,7 +137,6 @@ const fn sound(size: u32, mask: u32, style: u32) -> bool {
 /// - 後: 灰色でも選べなくもないか、GMDI_USEDISABLED があれば真 @kani(user_menu_default_usable)
 ///
 /// 篩型で絞らない: 状態と旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 const fn usable(state: u32, flags: u32) -> bool {
     state & (MFS_GRAYED | MFS_DISABLED) == 0 || flags & GMDI_USEDISABLED != 0
 }
@@ -153,7 +149,6 @@ impl Menus {
     /// - 後: 既定の項目。GMDI_GOINTOPOPUPS なら、サブメニューの中 (入れ子も) に答えるものがあればそれ @test(sake::guests menudefault::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルと旗はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> Option<(u32, &Item)>)]
     fn default_item(&self, handle: u32, flags: u32) -> Option<(u32, &Item)> {
         // サブメニューは輪にならない (Menus::holds_itself) ので、下りる繰り返しは終わる。
         let mut best = None;
@@ -224,12 +219,12 @@ impl Menus {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn set_menu_default_item(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position): (u32, u32, u32)) -> Result<Reply, End> {
-    if is_bar(ctx, menu) {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Bool32)) -> Result<Reply, End>)]
+fn set_menu_default_item(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position): (Hmenu, MenuItem, Bool32)) -> Result<Reply, End> {
+    if is_bar(ctx, menu.0) {
         return Err(unsupported("SetMenuDefaultItem", User32Case::MarkMenuBarItem));
     }
-    match ctx.dll_mut().menus.set_default_item(menu, item, by_position != 0) {
+    match ctx.dll_mut().menus.set_default_item(menu.0, item.0, by_position.0 != 0) {
         Ok(done) => Ok(Reply::Return(u32::from(done))),
         Err(NotMenu) => ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE),
     }
@@ -242,15 +237,15 @@ fn set_menu_default_item(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position):
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_menu_default_item(ctx: &mut Ctx<'_, '_, User>, (menu, by_position, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, Bool32, Flags)) -> Result<Reply, End>)]
+fn get_menu_default_item(ctx: &mut Ctx<'_, '_, User>, (menu, by_position, flags): (Hmenu, Bool32, Flags)) -> Result<Reply, End> {
     let menus = &ctx.dll().menus;
-    if menus.get(menu).is_none() {
+    if menus.get(menu.0).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, NO_ITEM);
     }
-    let answer = match menus.default_item(menu, flags) {
+    let answer = match menus.default_item(menu.0, flags.0) {
         None => NO_ITEM,
-        Some((index, _)) if by_position != 0 => index,
+        Some((index, _)) if by_position.0 != 0 => index,
         Some((_, item)) => item.id,
     };
     Ok(Reply::Return(answer))
@@ -276,20 +271,20 @@ struct Asked {
 /// - 失敗: 変えうる ctx — 読む途中か、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (読んで比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32), bool) -> Result<Result<Asked, Reply>, End>)]
-fn asked(ctx: &mut Ctx<'_, '_, User>, (menu, info): (u32, u32), writes: bool) -> Result<Result<Asked, Reply>, End> {
-    if info == 0 {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, Va), bool) -> Result<Result<Asked, Reply>, End>)]
+fn asked(ctx: &mut Ctx<'_, '_, User>, (menu, info): (Hmenu, Va), writes: bool) -> Result<Result<Asked, Reply>, End> {
+    if info.get() == 0 {
         return Ok(Err(ctx.fail(WinError::INVALID_PARAMETER, FALSE)?));
     }
     let eip = ctx.at().eip;
-    let [size, mask, style, max_height, background, help, data] = match abi::read_value::<[u32; 7]>(ctx.core().process, ctx.env(), Va::new(info)).or_fault()? {
+    let [size, mask, style, max_height, background, help, data] = match abi::read_value::<[u32; 7]>(ctx.core().process, ctx.env(), info).or_fault()? {
         Ok(words) => words,
         Err(fault) => return Ok(Err(Reply::Raise(access_violation(eip, fault)))),
     };
     if !sound(size, mask, if writes { style } else { 0 }) {
         return Ok(Err(ctx.fail(WinError::INVALID_PARAMETER, FALSE)?));
     }
-    let Some(held) = ctx.dll().menus.get(menu).map(|menu| menu.whole) else {
+    let Some(held) = ctx.dll().menus.get(menu.0).map(|menu| menu.whole) else {
         return Ok(Err(ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE)?));
     };
     Ok(Ok(Asked { mask, given: Whole::of([style, max_height, background, help, data]), held }))
@@ -302,8 +297,8 @@ fn asked(ctx: &mut Ctx<'_, '_, User>, (menu, info): (u32, u32), writes: bool) ->
 /// - 失敗: 変えうる ctx — 書く途中か、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_menu_info(ctx: &mut Ctx<'_, '_, User>, (menu, info): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, Va)) -> Result<Reply, End>)]
+fn get_menu_info(ctx: &mut Ctx<'_, '_, User>, (menu, info): (Hmenu, Va)) -> Result<Reply, End> {
     let Asked { mask, given, held } = match asked(ctx, (menu, info), false)? {
         Ok(asked) => asked,
         Err(reply) => return Ok(reply),
@@ -314,7 +309,7 @@ fn get_menu_info(ctx: &mut Ctx<'_, '_, User>, (menu, info): (u32, u32)) -> Resul
         *slot = word.to_le_bytes();
     }
     let eip = ctx.at().eip;
-    match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(info), &bytes).or_fault()? {
+    match abi::write_bytes(ctx.core().process, ctx.env(), info, &bytes).or_fault()? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(fault) => Ok(Reply::Raise(access_violation(eip, fault))),
     }
@@ -327,15 +322,15 @@ fn get_menu_info(ctx: &mut Ctx<'_, '_, User>, (menu, info): (u32, u32)) -> Resul
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn set_menu_info(ctx: &mut Ctx<'_, '_, User>, (menu, info): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, Va)) -> Result<Reply, End>)]
+fn set_menu_info(ctx: &mut Ctx<'_, '_, User>, (menu, info): (Hmenu, Va)) -> Result<Reply, End> {
     let Asked { mask, given, held: _ } = match asked(ctx, (menu, info), true)? {
         Ok(asked) => asked,
         Err(reply) => return Ok(reply),
     };
-    if is_bar(ctx, menu) {
+    if is_bar(ctx, menu.0) {
         return Err(unsupported("SetMenuInfo", User32Case::MenuBarLook));
     }
-    ctx.dll_mut().menus.set_whole(menu, given, mask);
+    ctx.dll_mut().menus.set_whole(menu.0, given, mask);
     Ok(Reply::Return(TRUE))
 }

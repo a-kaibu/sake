@@ -26,12 +26,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     }
 
     /// kome の Effect を全て処理する。プロセスが回収されたら終わり方を返す。
-    ///
-    /// # 契約
-    /// - 拒む: 互換層の失敗か、台帳に無い実体が回収されれば `End`
-    /// - 後: kome の Effect を全て処理する。プロセスが回収されれば終わり方を返し、他は `None`
-    /// - 変える: self, win
-    /// - 失敗: 変えうる self, win — 処理の途中で止まる
     pub(super) fn drain(&mut self, win: &mut Windows) -> Result<Option<End>, End> {
         while let Some(effect) = self.poll_effect() {
             match effect {

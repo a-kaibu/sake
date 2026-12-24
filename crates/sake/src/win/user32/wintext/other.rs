@@ -47,7 +47,6 @@ impl Size {
     /// - 後: その大きさ
     ///
     /// 篩型で絞らない: 大きさはどの値でも (符号を見るだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Size>)]
     const fn new(size: u32) -> Option<Size> {
         if size.cast_signed() > 0 { Some(Size(size)) } else { None }
     }
@@ -58,7 +57,6 @@ impl Size {
     /// - 後: `answer` と大きさ + 2 の小さい方 @kani(user_other_text_length) @test(sake::guests othertext::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 答えはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Size, u32) -> u32)]
     const fn returned(self, answer: u32) -> u32 {
         let most = self.0.saturating_add(2);
         if answer < most { answer } else { most }

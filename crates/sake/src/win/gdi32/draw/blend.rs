@@ -9,6 +9,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Blend, Color, Coord, Extent, Hdc};
 use super::*;
 use crate::win::error::WinError;
 use crate::win::gdi32::colorref::ColorRef;
@@ -31,7 +32,6 @@ enum Sizes {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 語はどの値でも (証明 gdi_blend_sizes が確かめる)
-#[flux_rs::spec(fn([u32; 2], [u32; 2]) -> Sizes)]
 const fn sizes([a, b]: [u32; 2], [c, d]: [u32; 2]) -> Sizes {
     if (a | b | c | d).cast_signed() < 0 {
         Sizes::Negative
@@ -49,19 +49,11 @@ const fn sizes([a, b]: [u32; 2], [c, d]: [u32; 2]) -> Sizes {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: バイトはどの値でも (証明 gdi_blend_channels が全ての値を確かめる)
-#[flux_rs::spec(fn(u8, u8) -> u32)]
 fn scaled(value: u8, scale: u8) -> u32 {
     u32::from(value).wrapping_mul(u32::from(scale)).wrapping_add(127) / 255
 }
 
 /// 値の下の 8 ビット。
-///
-/// # 契約
-/// - 後: 256 で割った余り
-/// - 変える: なし
-///
-/// 篩型で絞らない: 値はどれでも (下の 8 ビットを取るだけ)
-#[flux_rs::spec(fn(u32) -> u8)]
 const fn low(value: u32) -> u8 {
     let [byte, ..] = value.to_le_bytes();
     byte
@@ -74,7 +66,6 @@ const fn low(value: u32) -> u8 {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: バイトはどの値でも (証明 gdi_blend_channels が全ての値を確かめる)
-#[flux_rs::spec(fn(u8, u8, u8) -> u8)]
 fn faded(source: u8, target: u8, constant: u8) -> u8 {
     let mixed = u32::from(source).wrapping_mul(u32::from(constant)).wrapping_add(u32::from(target).wrapping_mul(u32::from(!constant)));
     low(mixed.wrapping_add(127) / 255)
@@ -85,7 +76,6 @@ fn faded(source: u8, target: u8, constant: u8) -> u8 {
 /// # 契約
 /// - 後: 転送元を定数で縮めてから、チャンネルごとに転送元 + 縮めた転送先 (和の下の 8 ビット)。縮めたアルファが 0 なら転送先のまま @kani(gdi_blend_pixel) @test(sake::guests gdiblend::the_default_host_matches_windows)
 /// - 変える: なし
-#[flux_rs::spec(fn([u8; 4], [u8; 4], u8) -> [u8; 4])]
 fn covered(source: [u8; 4], target: [u8; 4], constant: u8) -> [u8; 4] {
     let [.., alpha] = source;
     let alpha = low(scaled(alpha, constant));
@@ -100,11 +90,6 @@ fn covered(source: [u8; 4], target: [u8; 4], constant: u8) -> [u8; 4] {
 }
 
 /// 面の画素が、測った形式 (32・24 ビット、16 ビットの 5-5-5、画面と互換のビットマップ、ウィンドウ) か。
-///
-/// # 契約
-/// - 拒む: 白黒・色表・5-6-5 の面 (Windows で測っていない) なら `End`
-/// - 後: 上の 8 ビットのある 32 ビットの面なら真
-/// - 失敗: 何も変えない
 fn has_top(api: &'static str, pixels: &Pixels) -> Result<bool, End> {
     if matches!(pixels, Pixels::Device { format: Format::Mono, .. }) {
         return Err(unsupported(api, Gdi32Case::BlendSurface));
@@ -117,15 +102,6 @@ fn has_top(api: &'static str, pixels: &Pixels) -> Result<bool, End> {
 }
 
 /// 転送先の DC `dc` と転送元の DC `source_dc` の、測った形式の面。
-///
-/// # 契約
-/// - 拒む: `draw_target` か [`has_top`] の拒むもの
-/// - 後: 転送先と転送元の面と、転送元に上の 8 ビットがあるか
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (`draw_target` が確かめる)
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32, u32) -> Result<(Target, Target, bool), End>)]
 fn surfaces(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, source_dc: u32) -> Result<(Target, Target, bool), End> {
     let target = draw_target(ctx, api, dc)?;
     let source = draw_target(ctx, api, source_dc)?;
@@ -135,13 +111,6 @@ fn surfaces(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, source_dc: u32) 
 }
 
 /// 形式 `depth` の生の値の、青・緑・赤・上の 8 ビット (上の 8 ビットの無い形式は 0xFF)。
-///
-/// # 契約
-/// - 拒む: 色表の形式なら `End` (内部の不変条件の違反)
-/// - 後: 8 ビットへ広げた色と、32 ビットなら上の 8 ビット、他は 0xFF
-///
-/// 篩型で絞らない: 値はどれでも (写すだけ)
-#[flux_rs::spec(fn(u32, Depth) -> Result<[u8; 4], End>)]
 fn channels(raw: u32, depth: Depth) -> Result<[u8; 4], End> {
     if depth == Depth::Rgb32 {
         return Ok(raw.to_le_bytes());
@@ -151,13 +120,6 @@ fn channels(raw: u32, depth: Depth) -> Result<[u8; 4], End> {
 }
 
 /// 青・緑・赤・上の 8 ビットの、形式 `depth` の生の値。
-///
-/// # 契約
-/// - 拒む: 色表の形式なら `End` (内部の不変条件の違反)
-/// - 後: 32 ビットなら 4 バイトのまま、他は色を切り捨てた値
-///
-/// 篩型で絞らない: 値はどれでも (写すだけ)
-#[flux_rs::spec(fn([u8; 4], Depth) -> Result<u32, End>)]
 fn packed([blue, green, red, top]: [u8; 4], depth: Depth) -> Result<u32, End> {
     if depth == Depth::Rgb32 {
         return Ok(u32::from_le_bytes([blue, green, red, top]));
@@ -183,7 +145,6 @@ struct Job {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 語はどの値でも (0 の幅は 0 番)
-#[flux_rs::spec(fn(u32, u32, u32) -> u64)]
 fn nearest_index(at: u32, wide: u32, from: u32) -> u64 {
     let middle = u64::from(at).wrapping_mul(2).wrapping_add(1).wrapping_mul(u64::from(from));
     middle.checked_div(u64::from(wide).wrapping_mul(2)).unwrap_or(0)
@@ -236,7 +197,6 @@ impl Formula {
     /// - 変える: なし
     ///
     /// 篩型で絞らない: 画素の値はどれでも (合わせるだけ)
-    #[flux_rs::spec(fn(Self, [u8; 4], [u8; 4]) -> Option<[u8; 4]>)]
     fn mixed(self, source: [u8; 4], target: [u8; 4]) -> Option<[u8; 4]> {
         match self {
             Self::Covered(constant) => Some(covered(source, target, constant)),
@@ -315,23 +275,23 @@ fn transfer(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, surfaces: (Target, &T
 /// - 順序: 転送元の矩形を全て読んでから転送先を書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, blend): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if dc == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Blend)) -> Result<Reply, End>)]
+pub(in crate::win) fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, blend): (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Blend)) -> Result<Reply, End> {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    if source_dc == 0 {
+    if source_dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let [operation, _, constant, format] = blend.to_le_bytes();
-    let sizes = sizes([width, height], [swidth, sheight]);
+    let [operation, _, constant, format] = blend.0.to_le_bytes();
+    let sizes = sizes([width.0, height.0].map(i32::cast_unsigned), [swidth.0, sheight.0].map(i32::cast_unsigned));
     if operation != 0 || format > 1 || sizes == Sizes::Negative {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     if sizes == Sizes::Empty {
         return Ok(Reply::Return(TRUE));
     }
-    let (target, source, has_alpha) = surfaces(ctx, api, dc, source_dc)?;
+    let (target, source, has_alpha) = surfaces(ctx, api, dc.0, source_dc.0)?;
     let per_pixel = format == 1;
     if per_pixel && !has_alpha {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
@@ -339,9 +299,9 @@ pub(in crate::win) fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str,
     if per_pixel && matches!(source.pixels, Pixels::Window { .. }) {
         return Err(unsupported(api, Gdi32Case::WindowAlpha));
     }
-    let place = [x, y, width, height, sx, sy, swidth, sheight];
+    let place = [x.0, y.0, width.0, height.0, sx.0, sy.0, swidth.0, sheight.0];
     let formula = if per_pixel { Formula::Covered(constant) } else { Formula::Faded(constant) };
-    transfer(ctx, api, (target, &source), place, formula)
+    transfer(ctx, api, (target, &source), place.map(i32::cast_unsigned), formula)
 }
 
 /// TransparentBlt と GdiTransparentBlt: キーの色 `key` でない画素だけを写す。
@@ -354,18 +314,18 @@ pub(in crate::win) fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str,
 /// - 順序: 転送元の矩形を全て読んでから転送先を書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, key): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if dc == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Color)) -> Result<Reply, End>)]
+pub(in crate::win) fn transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, key): (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Color)) -> Result<Reply, End> {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    if source_dc == 0 || sizes([width, height], [swidth, sheight]) != Sizes::Full {
+    if source_dc.0 == 0 || sizes([width.0, height.0].map(i32::cast_unsigned), [swidth.0, sheight.0].map(i32::cast_unsigned)) != Sizes::Full {
         return Ok(Reply::Return(FALSE));
     }
-    let (target, source, _) = surfaces(ctx, api, dc, source_dc)?;
+    let (target, source, _) = surfaces(ctx, api, dc.0, source_dc.0)?;
     let entries = ctx.dll().palette(source.dc.palette).unwrap_or(&[]);
-    let Rgb { red, green, blue } = ColorRef(key).color(entries, &[]).map_err(|case| unsupported(api, case))?;
-    transfer(ctx, api, (target, &source), [x, y, width, height, sx, sy, swidth, sheight], Formula::Except([blue, green, red]))
+    let Rgb { red, green, blue } = ColorRef(key.0).color(entries, &[]).map_err(|case| unsupported(api, case))?;
+    transfer(ctx, api, (target, &source), [x.0, y.0, width.0, height.0, sx.0, sy.0, swidth.0, sheight.0].map(i32::cast_unsigned), Formula::Except([blue, green, red]))
 }
 
 /// # 契約
@@ -375,8 +335,8 @@ pub(in crate::win) fn transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static 
 /// - 失敗: 変えうる ctx — `alpha_blend` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn gdi_alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Blend)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn gdi_alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Blend)) -> Result<Reply, End> {
     alpha_blend(ctx, "GdiAlphaBlend", args)
 }
 
@@ -387,7 +347,7 @@ pub(in crate::win::gdi32) fn gdi_alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, args: (
 /// - 失敗: 変えうる ctx — `transparent_blt` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn gdi_transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Color)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn gdi_transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Color)) -> Result<Reply, End> {
     transparent_blt(ctx, "GdiTransparentBlt", args)
 }

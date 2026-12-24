@@ -3,9 +3,10 @@
 //! 引数と答えの形は型の表 ([`sake_win64::types`]) にあるが、型からは決まらないこと (失敗したときに出力の構造体を書くか、戻った後も
 //! 構造体を使うか、幅で変わる振る舞いが無いか) は関数ごとに確かめる。表に無い関数は、32 ビットの実装があっても呼ばない。
 
-use sake_win64::types::{self, Function};
+use sake_win64::types::{self, Function, Kind, Value};
 
-/// 表。列は DLL、名前、出力の構造体を書いたと分かる答え、戻った後も使われるので 0 だけを受け取る引数。
+/// 表。列は DLL、名前、出力の構造体を書いたと分かる答え、戻った後も使われるので 0 だけを受け取る引数、32 ビットの関数が x64 の形のまま扱う
+/// 引数 (x64 のコードの番地か、x64 の形で読み書きする構造体の番地)。
 const TABLE: &str = include_str!("apis.tsv");
 
 /// 出力の構造体を書いたと分かる答え。
@@ -28,12 +29,23 @@ pub(in crate::win) struct Wide {
     pub(super) module: &'static str,
     /// 名前。
     pub(super) name: &'static str,
-    /// 引数と答えの形。
+    /// 引数と答えの形。x64 の形のまま渡す引数は、ただの番地にしてある。
     pub(super) function: Function,
     /// 出力の構造体を書いたと分かる答え。
     pub(super) written: Written,
     /// 0 だけを受け取る引数。
     pub(super) kept: Vec<usize>,
+}
+
+/// 引数の番号の並び `text` (`-` は無し)。
+///
+/// # 契約
+/// - 拒む: 数でない番号があれば `None` @test(every_row_is_whole)
+/// - 後: 番号 @test(every_row_is_whole)
+///
+/// 篩型で絞らない: 行はどの文字列でも (形が違えば拒む)
+fn listed(text: &str) -> Option<Vec<usize>> {
+    if text == "-" { Some(Vec::new()) } else { text.split(',').map(|at| at.parse().ok()).collect() }
 }
 
 /// 表の一行。
@@ -43,7 +55,6 @@ pub(in crate::win) struct Wide {
 /// - 後: その行の関数 @test(every_row_is_whole)
 ///
 /// 篩型で絞らない: 行はどの文字列でも (形が違えば拒む)
-#[flux_rs::spec(fn(&str) -> Option<Wide>)]
 fn row(line: &'static str) -> Option<Wide> {
     let mut columns = line.split('\t');
     let (module, name) = (columns.next()?, columns.next()?);
@@ -54,9 +65,12 @@ fn row(line: &'static str) -> Option<Wide> {
         "zero" => Written::Zero,
         _ => return None,
     };
-    let kept = columns.next()?;
-    let kept = if kept == "-" { Vec::new() } else { kept.split(',').map(|at| at.parse().ok()).collect::<Option<Vec<usize>>>()? };
-    Some(Wide { module, name, function: types::function(module, name)?, written, kept })
+    let kept = listed(columns.next()?)?;
+    let mut function = types::function(module, name)?;
+    for at in listed(columns.next()?)? {
+        *function.params.get_mut(at)? = Value::Plain(Kind::Pointer);
+    }
+    Some(Wide { module, name, function, written, kept })
 }
 
 impl Wide {
@@ -67,7 +81,6 @@ impl Wide {
     /// - 後: 表の行の関数 @test(sake::win64 every_listed_function_is_called)
     ///
     /// 篩型で絞らない: 名前はどれでも (表と比べるだけ)
-    #[flux_rs::spec(fn(&str, &str) -> Option<Wide>)]
     pub(super) fn find(module: &str, name: &str) -> Option<Wide> {
         let module = module.to_ascii_lowercase();
         let module = module.strip_suffix(".dll").unwrap_or(&module);
@@ -78,11 +91,11 @@ impl Wide {
 
 #[cfg(test)]
 mod tests {
-    use sake_win64::types::{Direction, Kind, Value};
+    use sake_win64::types::Direction;
 
     use super::*;
     use crate::pe::Symbol;
-    use crate::win::api::{Dll, find_symbol};
+    use crate::win::api::Dll;
 
     /// どの行も、32 ビットの実装のある関数で、写せる引数と答えだけを持ち、出力の構造体があるときだけ書いたと分かる答えを決めている。行は名前の順。
     #[test]
@@ -92,7 +105,7 @@ mod tests {
         for line in lines {
             let wide = row(line).unwrap_or_else(|| panic!("{line}"));
             let symbol = Symbol::Name(wide.name.to_owned());
-            assert!(crate::win::userland::in_guest(wide.module, &symbol) || Dll::named(wide.module).and_then(|dll| find_symbol(dll, &symbol)).is_some(), "{line}: 32 ビットの実装が無い");
+            assert!(crate::win::userland::in_guest(wide.module, &symbol) || Dll::named(wide.module).and_then(|dll| dll.find_symbol(&symbol)).is_some(), "{line}: 32 ビットの実装が無い");
             assert!(wide.function.answer.is_none() || sake_win64::call::answer(wide.function.answer, 0, 0).is_some(), "{line}: 写せない答え");
             let mut writes = false;
             for (at, param) in wide.function.params.iter().enumerate() {
@@ -109,7 +122,7 @@ mod tests {
             assert_eq!(writes, wide.written != Written::Nothing, "{line}: 出力の構造体");
             assert!(wide.kept.iter().all(|at| *at < wide.function.params.len()), "{line}: 無い引数");
         }
-        for broken in ["", "kernel32", "kernel32\tWriteFile\tsometimes\t-", "kernel32\tWriteFile\t-\tx", "kernel32\tNoSuchFunction\t-\t-"] {
+        for broken in ["", "kernel32", "kernel32\tWriteFile\tsometimes\t-\t-", "kernel32\tWriteFile\t-\tx\t-", "kernel32\tWriteFile\t-\t4", "kernel32\tWriteFile\t-\t4\t5", "kernel32\tNoSuchFunction\t-\t-\t-"] {
             assert_eq!(row(broken), None, "{broken}");
         }
     }

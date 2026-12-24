@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/shmalloc.golden) で測った: S_OK で、ole32 の CoGetMalloc(1) と同じ一つの IMalloc を書く。最後の
 //! エラーは変えない。IMalloc の各関数は ole32 の [`crate::win::ole32::malloc`]。
 
+use crate::guest::Va;
 use crate::win::api::{Api, api};
 use crate::win::ole32::com::{S_OK, com_out};
 use crate::win::Reply;
@@ -22,9 +23,9 @@ pub static APIS: [Api; 1] = [
 /// - 失敗: 変えうる ctx — IMalloc を作った後で書けずに止まる (IMalloc は残る)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (u32,)) -> Result<Reply, End>)]
-fn sh_get_malloc(ctx: &mut Ctx<'_, '_, Shell32>, (out,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va,)) -> Result<Reply, End>)]
+fn sh_get_malloc(ctx: &mut Ctx<'_, '_, Shell32>, (out,): (Va,)) -> Result<Reply, End> {
     let malloc = super::needs::the_malloc(ctx)?;
-    com_out(ctx.process(), ctx.env(), "SHGetMalloc", out, &malloc.to_le_bytes())?;
+    com_out(ctx.process(), ctx.env(), "SHGetMalloc", out.get(), &malloc.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }

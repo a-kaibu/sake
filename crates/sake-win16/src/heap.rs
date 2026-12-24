@@ -84,7 +84,6 @@ pub struct Resized {
 /// - 後: `size` と 1 の大きい方以上の、最も小さい 4 の倍数 @kani(rooms_hold_what_was_asked)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (17 ビットに収まる)
-#[flux_rs::spec(fn(u16) -> u32)]
 fn room(size: u16) -> u32 {
     u32::from(size.max(1)).next_multiple_of(GRAIN)
 }
@@ -96,7 +95,6 @@ impl Local {
     /// - 後: 塊は全て `first` 以上 `end` 未満に置く @test(pieces_never_meet)
     ///
     /// 篩型で絞らない: 範囲はどの値でも (空なら何も置けない)
-    #[flux_rs::spec(fn(u16, u16) -> Local)]
     #[must_use]
     pub fn new(first: u16, end: u16) -> Local {
         Local { first: u32::from(first).next_multiple_of(GRAIN), end: u32::from(end), pieces: BTreeMap::new(), handles: BTreeMap::new() }
@@ -109,7 +107,6 @@ impl Local {
     /// - 後: 他の塊に重ならない最も低い位置 @test(pieces_never_meet)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (入らなければ None で返す)
-    #[flux_rs::spec(fn(&Self, u32, u16, Option<u16>) -> Option<u16>)]
     fn gap(&self, from: u32, size: u16, own: Option<u16>) -> Option<u16> {
         let mut at = from;
         for (&start, piece) in &self.pieces {
@@ -130,7 +127,6 @@ impl Local {
     /// - 後: 次の塊かヒープの終わりまでに入るなら真 @test(pieces_grow_in_place_when_they_can)
     ///
     /// 篩型で絞らない: 位置と大きさはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u16, u16) -> bool)]
     fn fits(&self, at: u16, size: u16) -> bool {
         let next = self.pieces.keys().find(|start| **start > at).map_or(self.end, |start| u32::from(*start));
         u32::from(at).saturating_add(room(size)) <= next
@@ -183,7 +179,6 @@ impl Local {
     /// - 後: 中身の位置と求められた大きさ @test(handles_and_addresses_are_told_apart)
     ///
     /// 篩型で絞らない: ハンドルはプログラムが渡したまま (知らなければ Err で返す)
-    #[flux_rs::spec(fn(&Self, u16) -> Result<Found, Unknown>)]
     pub fn find(&self, handle: u16) -> Result<Found, Unknown> {
         let size = |at: u16, owner| self.pieces.get(&at).filter(|piece| piece.owner == owner).map(|piece| piece.size).ok_or(Unknown);
         match self.handles.get(&handle) {

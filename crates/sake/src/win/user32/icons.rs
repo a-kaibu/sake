@@ -6,6 +6,8 @@
 //! ([`ARROW`]) は IDC_ARROW の共有のハンドルとは違う。資源のディレクトリの無いモジュールは NULL と
 //! ERROR_RESOURCE_DATA_NOT_FOUND。
 
+use crate::guest::Va;
+use crate::win::args::{Hicon, Hinstance};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -69,7 +71,6 @@ impl Kind {
 /// - 後: (種類、番号) の並び @test(the_icons_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn() -> Vec<(Kind, u32)>)]
 fn shared_handles() -> Vec<(Kind, u32)> {
     let mut entries = Vec::new();
     for (kind, table) in [(Kind::Icon, LOADED_ICONS.as_slice()), (Kind::Cursor, LOADED_CURSORS.as_slice())] {
@@ -89,7 +90,6 @@ fn shared_handles() -> Vec<(Kind, u32)> {
 /// - 後: 並びの位置から決まる奇数のハンドル @test(the_icons_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Kind, u32) -> Option<Hcursor>)]
 fn handle_of(kind: Kind, id: u32) -> Option<Hcursor> {
     let mut handle = FIRST_SHARED;
     for entry in shared_handles() {
@@ -107,7 +107,6 @@ fn handle_of(kind: Kind, id: u32) -> Option<Hcursor> {
 /// - 後: LoadCursorA(NULL, `id`) の返すハンドル @test(sake::guests setcurdef::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) fn system_cursor(id: u32) -> u32 {
     handle_of(Kind::Cursor, id).map_or(0, |handle| handle.0)
 }
@@ -128,6 +127,15 @@ fn shared_kind(handle: Hcursor) -> Option<Kind> {
     None
 }
 
+/// システムの共有のアイコンかカーソルか。
+///
+/// # 契約
+/// - 後: LoadIconA(NULL, ..) か LoadCursorA(NULL, ..) の返す共有のハンドルなら真 @test(undrawn_pictures_are_refused)
+#[must_use]
+pub(super) fn is_shared(handle: Hcursor) -> bool {
+    shared_kind(handle).is_some()
+}
+
 /// 共有のカーソル (LoadCursorA(NULL, ..) のハンドル) か。
 ///
 /// # 契約
@@ -144,7 +152,6 @@ pub fn is_shared_cursor(handle: Hcursor) -> bool {
 ///
 /// 篩型で絞らない: ハンドルは表の値 (引くだけ)
 #[must_use]
-#[flux_rs::spec(fn() -> u32)]
 pub fn application_icon() -> u32 {
     handle_of(Kind::Icon, 32512).map_or(0, |handle| handle.0)
 }
@@ -157,7 +164,6 @@ pub fn application_icon() -> u32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Hcursor) -> Option<u32>)]
 pub fn shared_icon(handle: Hcursor) -> Option<u32> {
     let mut next = FIRST_SHARED;
     for (kind, id) in shared_handles() {
@@ -186,7 +192,7 @@ fn load(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, kind: Kind, module: u32
         return match (resources.is_some(), kind) {
             (false, Kind::Icon | Kind::Cursor) => ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0),
             (true, Kind::Cursor) => super::rescursor::load(ctx, encoding, api, module, name),
-            (true, Kind::Icon) => super::rescursor::load_icon(ctx, encoding, api, (module, name), super::cursor::IconSize::Default),
+            (true, Kind::Icon) => super::rescursor::load_icon(ctx, encoding, api, (Hinstance(module), Va::new(name)), super::cursor::IconSize::Default),
         };
     }
     if name > u32::from(u16::MAX) {
@@ -217,9 +223,9 @@ fn load(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, kind: Kind, module: u32
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn load_icon_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Result<Reply, End> {
-    load(ctx, Encoding::Ansi, Kind::Icon, module, name)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
+fn load_icon_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -> Result<Reply, End> {
+    load(ctx, Encoding::Ansi, Kind::Icon, module.0, name.get())
 }
 
 /// # 契約
@@ -229,9 +235,9 @@ fn load_icon_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Resul
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn load_icon_w(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Result<Reply, End> {
-    load(ctx, Encoding::Wide, Kind::Icon, module, name)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
+fn load_icon_w(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -> Result<Reply, End> {
+    load(ctx, Encoding::Wide, Kind::Icon, module.0, name.get())
 }
 
 /// # 契約
@@ -241,9 +247,9 @@ fn load_icon_w(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Resul
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn load_cursor_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Result<Reply, End> {
-    load(ctx, Encoding::Ansi, Kind::Cursor, module, name)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
+fn load_cursor_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -> Result<Reply, End> {
+    load(ctx, Encoding::Ansi, Kind::Cursor, module.0, name.get())
 }
 
 /// # 契約
@@ -253,9 +259,9 @@ fn load_cursor_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Res
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn load_cursor_w(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Result<Reply, End> {
-    load(ctx, Encoding::Wide, Kind::Cursor, module, name)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
+fn load_cursor_w(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -> Result<Reply, End> {
+    load(ctx, Encoding::Wide, Kind::Cursor, module.0, name.get())
 }
 
 /// # 契約
@@ -265,12 +271,12 @@ fn load_cursor_w(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Res
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn destroy_icon(ctx: &mut Ctx<'_, '_, User>, (icon,): (u32,)) -> Result<Reply, End> {
-    if icon == 0 {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hicon,)) -> Result<Reply, End>)]
+fn destroy_icon(ctx: &mut Ctx<'_, '_, User>, (icon,): (Hicon,)) -> Result<Reply, End> {
+    if icon.0 == 0 {
         return ctx.fail(WinError::INVALID_CURSOR_HANDLE, FALSE);
     }
-    if shared_kind(Hcursor(icon)) == Some(Kind::Icon) || super::rescursor::is_loaded_icon(ctx.dll(), Hcursor(icon)) {
+    if shared_kind(Hcursor(icon.0)) == Some(Kind::Icon) || super::rescursor::is_loaded_icon(ctx.dll(), Hcursor(icon.0)) {
         return Ok(Reply::Return(TRUE));
     }
     Err(unsupported("DestroyIcon", User32Case::NotSharedIcon))

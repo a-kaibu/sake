@@ -1,5 +1,6 @@
 //! 形式の種類の説明 (acmFormatTagDetailsA/W)。決まりは Windows 実機 (guest/dxsound.golden・guest/acmadmin.golden・guest/acmedge.golden) で測った。
 
+use crate::win::args::{AcmHandle, Flags};
 use super::{Msacm32, own};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, every, load, searched, touch};
 use super::format::TAG_PCM;
@@ -46,7 +47,6 @@ enum Query {
 /// - 後: 0・1・2 の聞き方 @kani(acm_tag_queries) @test(sake::guests acmedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Result<Query, u32>)]
 const fn query(flags: u32) -> Result<Query, u32> {
     match flags {
         0 => Ok(Query::Index),
@@ -63,7 +63,6 @@ const fn query(flags: u32) -> Result<Query, u32> {
 /// - 後: 六つの語と、文字の欄 @kani(acm_tag_queries)
 ///
 /// 篩型で絞らない: 決まった二つの数
-#[flux_rs::spec(fn(Text) -> u32)]
 const fn full(kind: Text) -> u32 {
     match kind {
         Text::Ansi => 24 + ROOM,
@@ -80,7 +79,6 @@ type Row = ([u32; 5], &'static [u8]);
 /// - 後: 番号の順 @test(sake::guests dxsound::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 実機の語はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&AcmDriver) -> Vec<_>)]
 fn rows(driver: &AcmDriver) -> Vec<Row> {
     (0u32..).zip(driver.tags).map(|(index, ([tag, size, support, count], name))| ([index, *tag, *size, *support, *count], *name)).collect()
 }
@@ -92,7 +90,6 @@ fn rows(driver: &AcmDriver) -> Vec<Row> {
 /// - 後: 他のどれも cbFormatSize が大きくない @test(sake::guests acmadmin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 実機の語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Vec<_>, u32) -> Option<_>)]
 fn largest(rows: Vec<Row>, tag: u32) -> Option<Row> {
     let mut best: Option<Row> = None;
     for row in rows {
@@ -113,30 +110,30 @@ fn largest(rows: Vec<Row>, tag: u32) -> Option<Row> {
 /// - 失敗: 変えうる ctx — 最後のエラーか `out` を書いた後で止まることがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, Text, (u32, u32, u32)) -> Result<Reply, End>)]
-fn describe(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, kind: Text, (handle, out, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    if out == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, Text, (AcmHandle, Va, Flags)) -> Result<Reply, End>)]
+fn describe(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, kind: Text, (handle, out, flags): (AcmHandle, Va, Flags)) -> Result<Reply, End> {
+    if out.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    let size: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(out)).or_unsupported(api, Msacm32Case::UnreadableArgs)?;
+    let size: u32 = abi::read_value(ctx.process(), ctx.env(), out).or_unsupported(api, Msacm32Case::UnreadableArgs)?;
     if size < full(kind) {
         return Ok(Reply::Return(INVALPARAM));
     }
-    let query = match query(flags) {
+    let query = match query(flags.0) {
         Ok(query) => query,
         Err(answer) => return Ok(Reply::Return(answer)),
     };
-    let [index, tag]: [u32; 2] = abi::read_value(ctx.process(), ctx.env(), Va::new(out.wrapping_add(4))).or_unsupported(api, Msacm32Case::UnreadableArgs)?;
+    let [index, tag]: [u32; 2] = abi::read_value(ctx.process(), ctx.env(), out.wrapping_add(4)).or_unsupported(api, Msacm32Case::UnreadableArgs)?;
     if query == Query::Tag && tag == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
     let state = ctx.dll();
-    let driver = state.opened(handle);
-    if driver.is_none() && (handle != 0 || query == Query::Index) && !state.opened_own.contains_key(&handle) {
+    let driver = state.opened(handle.0);
+    if driver.is_none() && (handle.0 != 0 || query == Query::Index) && !state.opened_own.contains_key(&handle.0) {
         return Ok(Reply::Return(INVALHANDLE));
     }
     load(ctx)?;
-    if let Some(reply) = own::describe_tag(ctx, api, (handle, out, flags), (index, tag), kind)? {
+    if let Some(reply) = own::describe_tag(ctx, api, (handle.0, out.get(), flags.0), (index, tag), kind)? {
         return Ok(reply);
     }
     let row = if let Some(driver) = driver {
@@ -160,7 +157,7 @@ fn describe(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, kind: Text, (hand
     let Some((words, name)) = row else { return Ok(Reply::Return(NOTPOSSIBLE)) };
     let mut bytes = le_bytes(&words);
     bytes.extend(text(ctx, name, kind, host_len(ROOM)).ok_or(unsupported(api, Msacm32Case::UnmeasuredText))?);
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(out.wrapping_add(4)), &bytes).or_unsupported(api, Msacm32Case::UnwritableOut)?;
+    abi::write_bytes(ctx.process(), ctx.env(), out.wrapping_add(4), &bytes).or_unsupported(api, Msacm32Case::UnwritableOut)?;
     Ok(Reply::Return(NOERROR))
 }
 
@@ -171,7 +168,6 @@ fn describe(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, kind: Text, (hand
 /// - 後: 語はそのまま。名前は初めの 0 までを直し、後ろは 0 @test(sake::guests acmuser::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (短ければ 0)
-#[flux_rs::spec(fn(&Ctx<Msacm32>, Vec<u8>, Text) -> Option<Vec<u8>>)]
 pub(super) fn converted(ctx: &Ctx<'_, '_, Msacm32>, block: Vec<u8>, kind: Text) -> Option<Vec<u8>> {
     let mut bytes = match kind {
         Text::Wide => block,
@@ -187,7 +183,6 @@ pub(super) fn converted(ctx: &Ctx<'_, '_, Msacm32>, block: Vec<u8>, kind: Text) 
 /// # 契約
 /// - 拒む: PCM を扱う駆動部が無ければ `None`
 /// - 後: PCM の変換の付けた PCM の名前 @test(sake::guests acmadmin::the_default_host_matches_windows)
-#[flux_rs::spec(fn() -> Option<&[u8]>)]
 fn nothing() -> Option<&'static [u8]> {
     searched().into_iter().flat_map(|(_, driver)| driver.tags).find(|([tag, ..], _)| *tag == u32::from(TAG_PCM)).map(|(_, name)| *name)
 }
@@ -201,8 +196,8 @@ fn nothing() -> Option<&'static [u8]> {
 /// - 失敗: 変えうる ctx — 最後のエラーか出力先を書いた後で止まることがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_format_tag_details_a(ctx: &mut Ctx<'_, '_, Msacm32>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Flags)) -> Result<Reply, End>)]
+fn acm_format_tag_details_a(ctx: &mut Ctx<'_, '_, Msacm32>, args: (AcmHandle, Va, Flags)) -> Result<Reply, End> {
     describe(ctx, "acmFormatTagDetailsA", Text::Ansi, args)
 }
 
@@ -215,7 +210,7 @@ fn acm_format_tag_details_a(ctx: &mut Ctx<'_, '_, Msacm32>, args: (u32, u32, u32
 /// - 失敗: 変えうる ctx — 最後のエラーか出力先を書いた後で止まることがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_format_tag_details_w(ctx: &mut Ctx<'_, '_, Msacm32>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Flags)) -> Result<Reply, End>)]
+fn acm_format_tag_details_w(ctx: &mut Ctx<'_, '_, Msacm32>, args: (AcmHandle, Va, Flags)) -> Result<Reply, End> {
     describe(ctx, "acmFormatTagDetailsW", Text::Wide, args)
 }

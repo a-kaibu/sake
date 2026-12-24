@@ -9,39 +9,26 @@
 //! ウィンドウから読み戻した guest/d2dpaint.golden と全ての画素で照らす。
 
 mod api;
+use sake_vector::{blend, color, cover, figure, form, image, marks, matrix, paint, path, picture, queue, ramp, scene, stroke};
 mod bitmap;
-mod blend;
 mod brush;
 pub mod cases;
-mod color;
-mod cover;
 mod draw;
+mod drawn;
 mod factory;
-mod form;
 mod geometry;
 mod ids;
-mod image;
-mod matrix;
 mod needs;
 mod object;
-mod paint;
-mod path;
-mod picture;
 #[cfg(kani)]
 mod proofs;
-mod queue;
-mod ramp;
-mod scene;
 mod sink;
 mod state;
-mod stroke;
 mod style;
 mod target;
 pub mod vtables;
 
-use crate::win::ctx::DllState;
 use crate::win::ole32::shared::SharedObjects;
-use crate::win::{Core, Windows};
 use self::ids::Face;
 use self::object::Object;
 
@@ -54,20 +41,23 @@ pub struct D2d1 {
     refused: bool,
 }
 
-impl DllState for D2d1 {
-    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
-        (&mut win.d2d1, &mut win.core)
-    }
-
-    fn of(win: &Windows) -> &Self {
-        &win.d2d1
-    }
-}
-
 impl crate::win::ctx::SetsLastError for D2d1 {}
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::D2d1`] の [`crate::win::api::Dll::tables`])。win/d2d1/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+/// この DLL の関数の表 ([`crate::win::api::Dll::D2d1`] の [`crate::win::api::Dll::tables`])。win/d2d1/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
     &api::APIS,
     &factory::APIS,
 ];
+
+impl From<sake_vector::Refusal> for cases::D2d1Case {
+    fn from(refusal: sake_vector::Refusal) -> Self {
+        match refusal {
+            sake_vector::Refusal::GradientPosition => cases::D2d1Case::GradientPosition,
+            sake_vector::Refusal::LongDashes => cases::D2d1Case::LongDashes,
+            sake_vector::Refusal::UnmeasuredFormat => cases::D2d1Case::UnmeasuredFormat,
+            sake_vector::Refusal::UnpaintedFormat => cases::D2d1Case::UnpaintedFormat,
+            sake_vector::Refusal::WideDrawing => cases::D2d1Case::WideDrawing,
+            sake_vector::Refusal::WideSampling => cases::D2d1Case::WideSampling,
+        }
+    }
+}

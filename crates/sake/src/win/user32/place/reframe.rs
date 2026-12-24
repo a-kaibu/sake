@@ -44,7 +44,7 @@ pub(super) fn reframe_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, request: Re
         Step::SameClient { hwnd, client },
         sending(hwnd, WM_NCPAINT, Param::Repaint(hwnd), Param::Value(0), Check::Nothing),
         sending(hwnd, WM_ERASEBKGND, Param::UpdateDc, Param::Value(0), Check::Erase(hwnd)),
-        sending(hwnd, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Framed { hwnd, client, after, flags: placed }, Check::Nothing),
+        sending(hwnd, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd, after, flags: placed, since: client }, Check::Nothing),
     ];
     seq::run(ctx, thread, steps, Done::Value(TRUE))
 }
@@ -56,7 +56,6 @@ pub(super) fn reframe_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, request: Re
 /// - 後: 同じか、手続きがウィンドウを壊していれば `Ok(())` @test(sake::guests reframeshown::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長方形はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&User, Hwnd, Rect) -> Result<(), End>)]
 pub(in crate::win::user32) fn same_client(user: &User, hwnd: Hwnd, client: Rect) -> Result<(), End> {
     if user.window(hwnd.0).is_some_and(|window| window.client != client) {
         return Err(unsupported("SetWindowPos", User32Case::ReframeShownClient));

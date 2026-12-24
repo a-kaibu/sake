@@ -1,6 +1,6 @@
 /*
  * x3daudio1_7.dll・xaudio2_8.dll・xaudio2_9.dll を名前で読み込んだ直後の最後のエラーと、一緒に読み込まれる DLL。測り方と行の読み方は
- * guest/loadset.h。x3daudio1_7.dll は Windows に付かないので、CI の Windows で測る (scripts/ci/redist.ps1 が取り出す)。
+ * guest/loadset.h。x3daudio1_7.dll は Windows に付かないので、CI の Windows で測る (.github/actions/windows-machine が取り出す)。
  */
 #include "out.h"
 

@@ -1,6 +1,6 @@
 //! Isla が公式の Arm の Sail のモデルから導いた、命令の語ごとの終わりの状態。
 //!
-//! `checks/arm64-oracle/isla.sh` が書き出す。手で直さない。
+//! `arm64-oracle spec` (checks/arm64-oracle) が書き出す。手で直さない。
 
 use super::{agree, data, set, signed, x};
 use crate::state::Cpu;

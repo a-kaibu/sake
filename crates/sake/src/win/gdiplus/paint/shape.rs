@@ -27,12 +27,6 @@ struct Edge {
 
 impl Edge {
     /// `from` から `to` への辺。
-    ///
-    /// # 契約
-    /// - 後: 上の端が下の端より下に無い
-    ///
-    /// 篩型で絞らない: 位置はゲストの値でどの値でも
-    #[flux_rs::spec(fn(Spot, Spot) -> Edge)]
     const fn between(from: Spot, to: Spot) -> Edge {
         if to.1 < from.1 { Edge { top: to, bottom: from, turn: -1 } } else { Edge { top: from, bottom: to, turn: 1 } }
     }
@@ -44,7 +38,6 @@ impl Edge {
     /// - 後: 行と辺の交わる位置以上の、最小の標本 @kani(gdiplus_edge_crossings)
     ///
     /// 篩型で絞らない: 行はどの値でも
-    #[flux_rs::spec(fn(&Self, i32) -> Option<i32>)]
     fn crossing(&self, row: i32) -> Option<i32> {
         let place = i64::from(row).wrapping_mul(16);
         let (top, bottom) = (i64::from(self.top.1), i64::from(self.bottom.1));
@@ -75,7 +68,6 @@ impl Shape {
     /// - 後: 角が無ければ辺も無い @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&[Spot], u32) -> Shape)]
     pub(super) fn of(corners: &[Spot], smoothing: u32) -> Shape {
         let per = density(smoothing);
         let placed: Vec<Spot> = corners.iter().map(|(x, y)| (sample_place(*x, per.0), sample_place(*y, per.1))).collect();
@@ -89,7 +81,6 @@ impl Shape {
     /// - 後: 横に長い線 (同じ長さも) は上下に、縦に長い線は左右に半画素ずつ太り、両端は菱形の角で尖る @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はゲストの値でどの値でも
-    #[flux_rs::spec(fn(Spot, Spot, u32) -> Shape)]
     pub(super) fn swept(from: Spot, to: Spot, smoothing: u32) -> Shape {
         const HALF: i32 = 8;
         let (across, down) = (to.0.wrapping_sub(from.0), to.1.wrapping_sub(from.1));
@@ -106,12 +97,6 @@ impl Shape {
     }
 
     /// 一画素の標本の数。
-    ///
-    /// # 契約
-    /// - 後: 横と縦の数の積
-    ///
-    /// 篩型で絞らない: 数は 1、32、64 だけ
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn full(&self) -> u32 {
         self.per.0.unsigned_abs().wrapping_mul(self.per.1.unsigned_abs())
     }
@@ -122,7 +107,6 @@ impl Shape {
     /// - 後: 標本の行に辺のある画素の行を全て含む @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 高さはどの値でも
-    #[flux_rs::spec(fn(&Self, u32) -> Range<u32>)]
     pub(super) fn lines(&self, height: u32) -> Range<u32> {
         let top = self.edges.iter().map(|edge| ceil_div(edge.top.1, 16)).min();
         let bottom = self.edges.iter().map(|edge| ceil_div(edge.bottom.1, 16)).max();
@@ -138,7 +122,6 @@ impl Shape {
     /// - 後: 左から、回る向きの和が 0 から離れて 0 へ戻るまでの範囲 @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 行はどの値でも
-    #[flux_rs::spec(fn(&Self, i32) -> Vec<Samples>)]
     fn inside(&self, row: i32) -> Vec<Samples> {
         let mut crossings: Vec<(i32, i32)> = self.edges.iter().filter_map(|edge| edge.crossing(row).map(|at| (at, edge.turn))).collect();
         crossings.sort_unstable();
@@ -162,7 +145,6 @@ impl Shape {
     /// - 後: 画素の中の標本の行ごとの、形の中の標本の数の和 @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Self, u32, u32) -> Strip)]
     pub(super) fn strip(&self, y: u32, width: u32) -> Strip {
         let first = y.cast_signed().wrapping_mul(self.per.1);
         let mut spans = Vec::new();

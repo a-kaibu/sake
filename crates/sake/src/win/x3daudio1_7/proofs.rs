@@ -16,6 +16,7 @@ fn placed() -> (u32, bool) {
     (mask, centerless)
 }
 
+/// 範囲: 全ての 32 ビットの配置と、中央を使わないか。方位の数は低音と使わない中央を除いた話者の数。
 #[kani::proof]
 #[kani::unwind(1)]
 fn x3d_speakers() {
@@ -31,6 +32,7 @@ fn x3d_speakers() {
     }
 }
 
+/// 範囲: 知っている全ての配置と、中央を使わないかと、二つの話者の番号。行は番号の順に増え、低音と使わない中央の行に当たらない。
 #[kani::proof]
 #[kani::unwind(1)]
 fn x3d_rows() {
@@ -46,6 +48,7 @@ fn x3d_rows() {
     assert!(spreads(low, centerless, near) && spreads(low, centerless, far));
 }
 
+/// 範囲: 全ての 32 ビットの配置と、中央を使わないか。均す行の数が、一行ずつ数えた数と同じ。
 #[kani::proof]
 #[kani::unwind(33)]
 fn x3d_spread_rows() {
@@ -60,6 +63,7 @@ fn x3d_spread_rows() {
     assert_eq!(spread_rows(rows, low, centerless), count);
 }
 
+/// 範囲: 64 までの行と列の行列の二つの欄と、全ての番地。欄が違えば番地も違う。
 #[kani::proof]
 #[kani::unwind(1)]
 fn x3d_cell() {
@@ -75,6 +79,7 @@ fn x3d_cell() {
     assert_eq!(cell == other, (row, column) == (other_row, other_column));
 }
 
+/// 範囲: 全ての 32 ビットの配置。
 #[kani::proof]
 #[kani::unwind(5)]
 fn x3d_low_channel() {

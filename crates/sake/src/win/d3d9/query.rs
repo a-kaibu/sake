@@ -11,15 +11,15 @@
 use super::chain::lend;
 use super::object::{Kind, give_child};
 use super::{D3D_OK, D3d9};
+use crate::win::d3d::NOTAVAILABLE;
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
+use crate::win::args::{ComObject, DataLength, Flags, ValueType};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::clock::{PERFORMANCE_FREQUENCY, performance_count};
 use crate::win::state;
 
-/// D3DERR_NOTAVAILABLE。
-const NOTAVAILABLE: u32 = 0x8876_086A;
 /// S_FALSE (答えはまだ出来ていない)。
 const S_FALSE: u32 = 1;
 /// E_FAIL。
@@ -130,6 +130,8 @@ impl Query {
     /// # 契約
     /// - 拒む: 開いていれば `None`
     /// - 後: 開閉の前は種類の大きさの 0xDD の並び、閉じた後は初めの八バイト。後ろは全て 0 (MEMORYPRESSURE の三つの値は、追い出しも効率の悪い割り当ても無い 0) @test(sake::guests d3d9query::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 答えの値はどのバイトでも (並べるだけ)
     #[flux_rs::spec(fn(&Self) -> Option<Vec<u8>>)]
     fn answer(&self) -> Option<Vec<u8>> {
         match self.progress {
@@ -149,17 +151,17 @@ impl Query {
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_query(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ValueType, Va)) -> Result<Reply, End>)]
+pub(super) fn create_query(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, out): (ComObject, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateQuery";
-    ctx.dll().device(API, this)?;
-    let Some(asked) = Asked::from_word(kind) else {
+    ctx.dll().device(API, this.0)?;
+    let Some(asked) = Asked::from_word(kind.0) else {
         return Ok(Reply::Return(NOTAVAILABLE));
     };
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(D3D_OK));
     }
-    give_child(ctx, API, this, Kind::Query(Query { device: this, asked, progress: Progress::Fresh }), out)
+    give_child(ctx, API, this.0, Kind::Query(Query { device: this.0, asked, progress: Progress::Fresh }), out.get())
 }
 
 /// IDirect3DQuery9::GetDevice。
@@ -171,11 +173,11 @@ pub(super) fn create_query(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, out): (u32,
 /// - 失敗: 変えうる ctx — 書いた後で参照の数があふれて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_query_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_query_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DQuery9::GetDevice";
-    let device = ctx.dll().query(API, this)?.device;
-    lend(ctx, API, device, out)
+    let device = ctx.dll().query(API, this.0)?.device;
+    lend(ctx, API, device, out.get())
 }
 
 /// IDirect3DQuery9::GetType。
@@ -187,9 +189,9 @@ pub(super) fn get_query_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_query_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().query("IDirect3DQuery9::GetType", this)?.asked.word()))
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_query_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(Reply::Return(ctx.dll().query("IDirect3DQuery9::GetType", this.0)?.asked.word()))
 }
 
 /// IDirect3DQuery9::GetDataSize。
@@ -201,9 +203,9 @@ pub(super) fn get_query_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Re
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_query_data_size(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().query("IDirect3DQuery9::GetDataSize", this)?.asked.size()))
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_query_data_size(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(Reply::Return(ctx.dll().query("IDirect3DQuery9::GetDataSize", this.0)?.asked.size()))
 }
 
 /// IDirect3DQuery9::Issue。
@@ -215,9 +217,10 @@ pub(super) fn get_query_data_size(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) 
 /// - 失敗: 変えうる ctx — 数え始めた後でクエリが見つからずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn issue(ctx: &mut Ctx<'_, '_, D3d9>, (this, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Flags)) -> Result<Reply, End>)]
+pub(super) fn issue(ctx: &mut Ctx<'_, '_, D3d9>, (this, flags): (ComObject, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DQuery9::Issue";
+    let (this, flags) = (this.0, flags.0);
     let now = performance_count(ctx.now());
     let Query { device, asked, .. } = *ctx.dll().query(API, this)?;
     let counting = &mut ctx.dll_mut().device_mut(API, device)?.counting;
@@ -233,7 +236,7 @@ pub(super) fn issue(ctx: &mut Ctx<'_, '_, D3d9>, (this, flags): (u32, u32)) -> R
     } else {
         Progress::Ended(match asked {
             Asked::Event => 1,
-            Asked::Occlusion => counting.remove(&this).unwrap_or(0) & u64::from(u32::MAX),
+            Asked::Occlusion => counting.remove(&this).map_or(0, |drawn| drawn & u64::from(u32::MAX)),
             Asked::Timestamp => now,
             Asked::Frequency => PERFORMANCE_FREQUENCY,
             Asked::Disjoint | Asked::Pressure => 0,
@@ -252,14 +255,14 @@ pub(super) fn issue(ctx: &mut Ctx<'_, '_, D3d9>, (this, flags): (u32, u32)) -> R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_query_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, length, _flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let query = ctx.dll().query("IDirect3DQuery9::GetData", this)?;
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, DataLength, Flags)) -> Result<Reply, End>)]
+pub(super) fn get_query_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, length, _flags): (ComObject, Va, DataLength, Flags)) -> Result<Reply, End> {
+    let query = ctx.dll().query("IDirect3DQuery9::GetData", this.0)?;
     let Some(known) = query.answer() else {
         return Ok(Reply::Return(if query.asked == Asked::Pressure { E_FAIL } else { S_FALSE }));
     };
     // 長さはゲストの決める値なので、後ろの 0 は一ページずつ書き、書けない所で例外にする。
-    let (mut at, mut left, mut part) = (out, length, known);
+    let (mut at, mut left, mut part) = (out.get(), length.0, known);
     while left != 0 {
         part.truncate(host_len(left));
         if let Err(raised) = ctx.write_or_raise(Va::new(at), &part)? {

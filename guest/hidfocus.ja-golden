@@ -1,0 +1,72 @@
+hidfocus: start
+class=0x00000001
+peeked_all=0x00000001
+focus.child.call
+  proc=parent msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=parent msg=0x00000046 result=0x00000000
+  proc=parent msg=0x0000001c error=0x00000000 wparam=0x00000001
+  ret=parent msg=0x0000001c result=0x00000000
+  proc=parent msg=0x00000086 error=0x00000000 wparam=0x00000001 lparam=0x00000000
+  ret=parent msg=0x00000086 result=0x00000001
+  proc=parent msg=0x00000006 error=0x00000000 wparam=0x00000001 window=0
+    proc=parent msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+    ret=parent msg=0x00000281 result=0x00000000
+    proc=parent msg=0x00000007 window=0 lparam=0x00000000
+    ret=parent msg=0x00000007 result=0x00000000
+  ret=parent msg=0x00000006 result=0x00000000
+  proc=parent msg=0x00000008 error=0x00000000 window=child lparam=0x00000000
+  ret=parent msg=0x00000008 result=0x00000000
+  proc=parent msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
+  ret=parent msg=0x00000281 result=0x00000000
+  proc=child msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+  ret=child msg=0x00000281 result=0x00000000
+  proc=child msg=0x00000007 window=parent lparam=0x00000000
+  ret=child msg=0x00000007 result=0x00000000
+focus.child result=0x00000001 error=0x00000000
+before=parent focus=child
+focus.parent.call
+  proc=child msg=0x00000008 error=0x00000000 window=parent lparam=0x00000000
+  ret=child msg=0x00000008 result=0x00000000
+  proc=child msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
+  ret=child msg=0x00000281 result=0x00000000
+  proc=parent msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+  ret=parent msg=0x00000281 result=0x00000000
+  proc=parent msg=0x00000007 window=child lparam=0x00000000
+  ret=parent msg=0x00000007 result=0x00000000
+focus.parent result=0x00000001 error=0x00000000
+before=child focus=parent
+focus.child.again.call
+  proc=parent msg=0x00000008 error=0x00000000 window=child lparam=0x00000000
+  ret=parent msg=0x00000008 result=0x00000000
+  proc=parent msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
+  ret=parent msg=0x00000281 result=0x00000000
+  proc=child msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+  ret=child msg=0x00000281 result=0x00000000
+  proc=child msg=0x00000007 window=parent lparam=0x00000000
+  ret=child msg=0x00000007 result=0x00000000
+focus.child.again result=0x00000001 error=0x00000000
+before=parent focus=child
+destroy.call
+  proc=parent msg=0x00000090 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=parent msg=0x00000090 result=0x00000000
+  proc=parent msg=0x00000086 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=parent msg=0x00000086 result=0x00000001
+  proc=parent msg=0x00000006 error=0x00000000 wparam=0x00000000 window=0
+  ret=parent msg=0x00000006 result=0x00000000
+  proc=parent msg=0x0000001c error=0x00000000 wparam=0x00000000
+  ret=parent msg=0x0000001c result=0x00000000
+  proc=child msg=0x00000008 error=0x00000000 window=0 lparam=0x00000000
+  ret=child msg=0x00000008 result=0x00000000
+  proc=child msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
+  ret=child msg=0x00000281 result=0x00000000
+  proc=parent msg=0x00000002 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=parent msg=0x00000002 result=0x00000000
+  proc=child msg=0x00000002 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=child msg=0x00000002 result=0x00000000
+  proc=child msg=0x00000082 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=child msg=0x00000082 result=0x00000000
+  proc=parent msg=0x00000082 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=parent msg=0x00000082 result=0x00000000
+destroy result=0x00000001 error=0x00000000
+focus=0
+hidfocus: end

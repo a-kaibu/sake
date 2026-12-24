@@ -3,6 +3,8 @@
 //! 実機 (guest/d3d9param.golden): 値は確かめずに覚える。据えていない光を読むと D3DERR_INVALIDCALL で、点けるか消すだけで既定の平行光が
 //! 据わる。点いている印は 0x80。SetClipStatus だけはブロックの記録中も装置の値を変える (guest/d3d9block.golden)。
 
+use crate::guest::Va;
+use crate::win::args::{Bool32, ComObject, Index, SingleBits};
 use super::image::{get_words, put_words};
 use super::rendertarget::Viewport;
 use super::state::{Key, set_value};
@@ -62,7 +64,6 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, ke
 /// - 後: その番号の行列の状態 @test(sake::guests d3d9state::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&str, u32) -> Result<Key, End>)]
 fn matrix(api: &'static str, index: u32) -> Result<Key, End> {
     if is_transform(index) { Ok(Key::Transform(index)) } else { Err(unsupported(api, D3d9Case::TransformState)) }
 }
@@ -76,10 +77,10 @@ fn matrix(api: &'static str, index: u32) -> Result<Key, End> {
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, from): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, from): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetTransform";
-    adopt::<16>(ctx, API, this, matrix(API, index)?, from)
+    adopt::<16>(ctx, API, this.0, matrix(API, index.0)?, from.get())
 }
 
 /// IDirect3DDevice9::GetTransform。
@@ -91,10 +92,10 @@ pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, from): (u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetTransform";
-    show(ctx, API, this, matrix(API, index)?, out)
+    show(ctx, API, this.0, matrix(API, index.0)?, out.get())
 }
 
 /// IDirect3DDevice9::MultiplyTransform。渡した行列を今の行列の左から掛ける。
@@ -106,17 +107,17 @@ pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (u3
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn multiply_transform(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, from): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn multiply_transform(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, from): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::MultiplyTransform";
-    let key = matrix(API, index)?;
-    let state = &ctx.dll().device(API, this)?.state;
+    let key = matrix(API, index.0)?;
+    let state = &ctx.dll().device(API, this.0)?.state;
     let now = state.words(key).ok_or(crate::win::state("十六語でない変換の行列"))?;
     if state.recording.is_some() {
         return Err(unsupported(API, D3d9Case::RecordingCall));
     }
-    let given = get_words(ctx, API, from)?;
-    set_value(ctx, API, this, key, mat_mul(&given, &now).as_slice().into())?;
+    let given = get_words(ctx, API, from.get())?;
+    set_value(ctx, API, this.0, key, mat_mul(&given, &now).as_slice().into())?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -129,9 +130,9 @@ pub(super) fn multiply_transform(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, from
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_material(ctx: &mut Ctx<'_, '_, D3d9>, (this, material): (u32, u32)) -> Result<Reply, End> {
-    adopt::<17>(ctx, "IDirect3DDevice9::SetMaterial", this, Key::Material, material)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn set_material(ctx: &mut Ctx<'_, '_, D3d9>, (this, material): (ComObject, Va)) -> Result<Reply, End> {
+    adopt::<17>(ctx, "IDirect3DDevice9::SetMaterial", this.0, Key::Material, material.get())
 }
 
 /// IDirect3DDevice9::GetMaterial。
@@ -143,9 +144,9 @@ pub(super) fn set_material(ctx: &mut Ctx<'_, '_, D3d9>, (this, material): (u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_material(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
-    show(ctx, "IDirect3DDevice9::GetMaterial", this, Key::Material, out)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_material(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    show(ctx, "IDirect3DDevice9::GetMaterial", this.0, Key::Material, out.get())
 }
 
 /// IDirect3DDevice9::SetLight。
@@ -157,13 +158,13 @@ pub(super) fn get_material(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32))
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_light(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, light): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn set_light(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, light): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetLight";
-    let known = ctx.dll().device(API, this)?.state.value(Key::LightOn(index)).is_some();
-    let reply = adopt::<LIGHT>(ctx, API, this, Key::Light(index), light)?;
+    let known = ctx.dll().device(API, this.0)?.state.value(Key::LightOn(index.0)).is_some();
+    let reply = adopt::<LIGHT>(ctx, API, this.0, Key::Light(index.0), light.get())?;
     if !known {
-        set_value(ctx, API, this, Key::LightOn(index), 0.into())?;
+        set_value(ctx, API, this.0, Key::LightOn(index.0), 0.into())?;
     }
     Ok(reply)
 }
@@ -177,9 +178,9 @@ pub(super) fn set_light(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, light): (u32,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_light(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (u32, u32, u32)) -> Result<Reply, End> {
-    show(ctx, "IDirect3DDevice9::GetLight", this, Key::Light(index), out)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_light(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
+    show(ctx, "IDirect3DDevice9::GetLight", this.0, Key::Light(index.0), out.get())
 }
 
 /// IDirect3DDevice9::LightEnable。
@@ -191,14 +192,14 @@ pub(super) fn get_light(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (u32, u
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn light_enable(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, enable): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Bool32)) -> Result<Reply, End>)]
+pub(super) fn light_enable(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, enable): (ComObject, Index, Bool32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::LightEnable";
-    if ctx.dll().device(API, this)?.state.value(Key::Light(index)).is_none() {
-        set_value(ctx, API, this, Key::Light(index), DEFAULT_LIGHT.as_slice().into())?;
+    if ctx.dll().device(API, this.0)?.state.value(Key::Light(index.0)).is_none() {
+        set_value(ctx, API, this.0, Key::Light(index.0), DEFAULT_LIGHT.as_slice().into())?;
     }
-    let mark = if enable == 0 { 0 } else { LIGHT_ON };
-    set_value(ctx, API, this, Key::LightOn(index), mark.into())?;
+    let mark = if enable.0 == 0 { 0 } else { LIGHT_ON };
+    set_value(ctx, API, this.0, Key::LightOn(index.0), mark.into())?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -211,9 +212,9 @@ pub(super) fn light_enable(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, enable): (
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_light_enable(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (u32, u32, u32)) -> Result<Reply, End> {
-    show(ctx, "IDirect3DDevice9::GetLightEnable", this, Key::LightOn(index), out)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_light_enable(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
+    show(ctx, "IDirect3DDevice9::GetLightEnable", this.0, Key::LightOn(index.0), out.get())
 }
 
 /// IDirect3DDevice9::SetClipPlane。
@@ -225,13 +226,13 @@ pub(super) fn get_light_enable(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): 
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_clip_plane(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, plane): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn set_clip_plane(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, plane): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetClipPlane";
-    if index >= PLANES {
+    if index.0 >= PLANES {
         return Err(unsupported(API, D3d9Case::PlaneIndex));
     }
-    adopt::<4>(ctx, API, this, Key::Plane(index), plane)
+    adopt::<4>(ctx, API, this.0, Key::Plane(index.0), plane.get())
 }
 
 /// IDirect3DDevice9::GetClipPlane。
@@ -243,13 +244,13 @@ pub(super) fn set_clip_plane(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, plane): 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_clip_plane(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_clip_plane(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetClipPlane";
-    if !Key::Plane(index).known() {
+    if !Key::Plane(index.0).known() {
         return Err(unsupported(API, D3d9Case::PlaneIndex));
     }
-    show(ctx, API, this, Key::Plane(index), out)
+    show(ctx, API, this.0, Key::Plane(index.0), out.get())
 }
 
 /// IDirect3DDevice9::SetClipStatus。
@@ -261,12 +262,12 @@ pub(super) fn get_clip_plane(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (u
 /// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_clip_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, status): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn set_clip_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, status): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetClipStatus";
-    ctx.dll().device(API, this)?;
-    let words = get_words(ctx, API, status)?;
-    let device = ctx.dll_mut().device_mut(API, this)?;
+    ctx.dll().device(API, this.0)?;
+    let words = get_words(ctx, API, status.get())?;
+    let device = ctx.dll_mut().device_mut(API, this.0)?;
     device.clip_status = words;
     Ok(Reply::Return(D3D_OK))
 }
@@ -280,11 +281,11 @@ pub(super) fn set_clip_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, status): (u32,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_clip_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_clip_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetClipStatus";
-    let words = ctx.dll().device(API, this)?.clip_status;
-    put_words(ctx, API, out, &words)?;
+    let words = ctx.dll().device(API, this.0)?.clip_status;
+    put_words(ctx, API, out.get(), &words)?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -297,12 +298,12 @@ pub(super) fn get_clip_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u3
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_viewport(ctx: &mut Ctx<'_, '_, D3d9>, (this, from): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn set_viewport(ctx: &mut Ctx<'_, '_, D3d9>, (this, from): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetViewport";
-    ctx.dll().device(API, this)?;
-    let words = Viewport::new(get_words(ctx, API, from)?).words();
-    set_value(ctx, API, this, Key::Viewport, words.as_slice().into())?;
+    ctx.dll().device(API, this.0)?;
+    let words = Viewport::new(get_words(ctx, API, from.get())?).words();
+    set_value(ctx, API, this.0, Key::Viewport, words.as_slice().into())?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -315,9 +316,9 @@ pub(super) fn set_viewport(ctx: &mut Ctx<'_, '_, D3d9>, (this, from): (u32, u32)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_viewport(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
-    show(ctx, "IDirect3DDevice9::GetViewport", this, Key::Viewport, out)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_viewport(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    show(ctx, "IDirect3DDevice9::GetViewport", this.0, Key::Viewport, out.get())
 }
 
 /// IDirect3DDevice9::SetScissorRect。
@@ -329,9 +330,9 @@ pub(super) fn get_viewport(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32))
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_scissor_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, rect): (u32, u32)) -> Result<Reply, End> {
-    adopt::<4>(ctx, "IDirect3DDevice9::SetScissorRect", this, Key::Scissor, rect)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn set_scissor_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, rect): (ComObject, Va)) -> Result<Reply, End> {
+    adopt::<4>(ctx, "IDirect3DDevice9::SetScissorRect", this.0, Key::Scissor, rect.get())
 }
 
 /// IDirect3DDevice9::GetScissorRect。
@@ -343,9 +344,9 @@ pub(super) fn set_scissor_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, rect): (u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_scissor_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
-    show(ctx, "IDirect3DDevice9::GetScissorRect", this, Key::Scissor, out)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_scissor_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    show(ctx, "IDirect3DDevice9::GetScissorRect", this.0, Key::Scissor, out.get())
 }
 
 /// IDirect3DDevice9::SetNPatchMode。
@@ -357,9 +358,9 @@ pub(super) fn get_scissor_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_n_patch_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, segments): (u32, u32)) -> Result<Reply, End> {
-    set_value(ctx, "IDirect3DDevice9::SetNPatchMode", this, Key::Patch, segments.into())?;
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, SingleBits)) -> Result<Reply, End>)]
+pub(super) fn set_n_patch_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, segments): (ComObject, SingleBits)) -> Result<Reply, End> {
+    set_value(ctx, "IDirect3DDevice9::SetNPatchMode", this.0, Key::Patch, segments.0.into())?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -372,9 +373,9 @@ pub(super) fn set_n_patch_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, segments): (u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_n_patch_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    let device = ctx.dll().device("IDirect3DDevice9::GetNPatchMode", this)?;
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_n_patch_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let device = ctx.dll().device("IDirect3DDevice9::GetNPatchMode", this.0)?;
     Ok(Reply::ReturnSingle(device.state.word(Key::Patch).unwrap_or(0)))
 }
 
@@ -387,10 +388,10 @@ pub(super) fn get_n_patch_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_software_vertex_processing(ctx: &mut Ctx<'_, '_, D3d9>, (this, software): (u32, u32)) -> Result<Reply, End> {
-    ctx.dll().device("IDirect3DDevice9::SetSoftwareVertexProcessing", this)?.hardware_vertices("IDirect3DDevice9::SetSoftwareVertexProcessing")?;
-    Ok(Reply::Return(if software == 0 { D3D_OK } else { INVALIDCALL }))
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Bool32)) -> Result<Reply, End>)]
+pub(super) fn set_software_vertex_processing(ctx: &mut Ctx<'_, '_, D3d9>, (this, software): (ComObject, Bool32)) -> Result<Reply, End> {
+    ctx.dll().device("IDirect3DDevice9::SetSoftwareVertexProcessing", this.0)?.hardware_vertices("IDirect3DDevice9::SetSoftwareVertexProcessing")?;
+    Ok(Reply::Return(if software.0 == 0 { D3D_OK } else { INVALIDCALL }))
 }
 
 /// IDirect3DDevice9::GetSoftwareVertexProcessing。
@@ -402,10 +403,10 @@ pub(super) fn set_software_vertex_processing(ctx: &mut Ctx<'_, '_, D3d9>, (this,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_software_vertex_processing(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_software_vertex_processing(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetSoftwareVertexProcessing";
-    ctx.dll().device(API, this)?.hardware_vertices(API)?;
+    ctx.dll().device(API, this.0)?.hardware_vertices(API)?;
     Ok(Reply::Return(0))
 }
 
@@ -418,13 +419,13 @@ pub(super) fn get_software_vertex_processing(ctx: &mut Ctx<'_, '_, D3d9>, (this,
 /// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_palette_entries(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, entries): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn set_palette_entries(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, entries): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetPaletteEntries";
-    ctx.dll().device(API, this)?;
-    let colors: [u32; COLORS] = get_words(ctx, API, entries)?;
-    let device = ctx.dll_mut().device_mut(API, this)?;
-    device.palettes.insert(index, Box::new(colors));
+    ctx.dll().device(API, this.0)?;
+    let colors: [u32; COLORS] = get_words(ctx, API, entries.get())?;
+    let device = ctx.dll_mut().device_mut(API, this.0)?;
+    device.palettes.insert(index.0, Box::new(colors));
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -437,11 +438,11 @@ pub(super) fn set_palette_entries(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, ent
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_palette_entries(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_palette_entries(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetPaletteEntries";
-    let colors = ctx.dll().device(API, this)?.palettes.get(&index).cloned().ok_or(unsupported(API, D3d9Case::PaletteUnset))?;
-    put_words(ctx, API, out, colors.as_slice())?;
+    let colors = ctx.dll().device(API, this.0)?.palettes.get(&index.0).cloned().ok_or(unsupported(API, D3d9Case::PaletteUnset))?;
+    put_words(ctx, API, out.get(), colors.as_slice())?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -454,13 +455,13 @@ pub(super) fn get_palette_entries(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_current_texture_palette(ctx: &mut Ctx<'_, '_, D3d9>, (this, index): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index)) -> Result<Reply, End>)]
+pub(super) fn set_current_texture_palette(ctx: &mut Ctx<'_, '_, D3d9>, (this, index): (ComObject, Index)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetCurrentTexturePalette";
-    if !ctx.dll().device(API, this)?.palettes.contains_key(&index) {
+    if !ctx.dll().device(API, this.0)?.palettes.contains_key(&index.0) {
         return Err(unsupported(API, D3d9Case::PaletteUnset));
     }
-    set_value(ctx, API, this, Key::Palette, index.into())?;
+    set_value(ctx, API, this.0, Key::Palette, index.0.into())?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -473,7 +474,7 @@ pub(super) fn set_current_texture_palette(ctx: &mut Ctx<'_, '_, D3d9>, (this, in
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_current_texture_palette(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
-    show(ctx, "IDirect3DDevice9::GetCurrentTexturePalette", this, Key::Palette, out)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_current_texture_palette(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    show(ctx, "IDirect3DDevice9::GetCurrentTexturePalette", this.0, Key::Palette, out.get())
 }

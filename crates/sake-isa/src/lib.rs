@@ -5,7 +5,7 @@
 //! 違うので、ここには置かない。
 #![no_std]
 
-// Flux の標準ライブラリの篩型。全ての製品の crate が読む (sake-lint の flux-scope)。
+// Flux の標準ライブラリの篩型。全ての製品の crate が読む。
 #[cfg(flux)]
 extern crate flux_core;
 
@@ -28,7 +28,6 @@ impl Addr64 {
     ///
     /// 篩型で絞らない: 番地は全てのビットの並びで、添字・長さには使わない
     #[must_use]
-    #[flux_rs::spec(fn(u64) -> Addr64)]
     pub const fn new(value: u64) -> Addr64 {
         Addr64(value)
     }
@@ -38,7 +37,6 @@ impl Addr64 {
     ///
     /// 篩型で絞らない: 番地は全てのビットの並びで、添字・長さには使わない
     #[must_use]
-    #[flux_rs::spec(fn(Addr64) -> u64)]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -50,7 +48,6 @@ impl Addr64 {
     ///
     /// 篩型で絞らない: 番地は 2 の冪で回る算術の全てのビットの並びで、添字・長さには使わない
     #[must_use]
-    #[flux_rs::spec(fn(Addr64, u64) -> Addr64)]
     pub const fn wrapping_add(self, offset: u64) -> Addr64 {
         Addr64(self.0.wrapping_add(offset))
     }
@@ -117,36 +114,12 @@ impl<A> MemFault<A> {
 /// ```
 pub trait Bus<A = u32> {
     /// `addr` から `out` の長さだけ読む。
-    ///
-    /// # 契約
-    /// - 拒む: 範囲の一部でも読めないか、アドレス空間の終わりをまたげば、最初に失敗したアドレスと理由の `MemFault`
-    /// - 後: `out` が `addr` からの内容
-    /// - 変える: self, out
-    /// - 失敗: 変えうる self, out — 実装は失敗の理由を控えてよく、`out` の中身は決めない。ゲストのメモリは変えない
-    ///
-    /// 篩型で絞らない: 切れ端の長さは呼ぶ側が決め、どの長さも受け付ける。番地は全ての値
     #[flux_rs::spec(fn(&mut Self, A, &mut [u8]) -> Result<(), MemFault<A>>)]
     fn load(&mut self, addr: A, out: &mut [u8]) -> Result<(), MemFault<A>>;
     /// `addr` から `out` の長さだけ、命令として読む。
-    ///
-    /// # 契約
-    /// - 拒む: 範囲の一部でも命令として読めないか、アドレス空間の終わりをまたげば、最初に失敗したアドレスと理由の `MemFault`
-    /// - 後: `out` が `addr` からの内容
-    /// - 変える: self, out
-    /// - 失敗: 変えうる self, out — 実装は失敗の理由を控えてよく、`out` の中身は決めない。ゲストのメモリは変えない
-    ///
-    /// 篩型で絞らない: 切れ端の長さは呼ぶ側が決め、どの長さも受け付ける。番地は全ての値
     #[flux_rs::spec(fn(&mut Self, A, &mut [u8]) -> Result<(), MemFault<A>>)]
     fn fetch(&mut self, addr: A, out: &mut [u8]) -> Result<(), MemFault<A>>;
     /// `addr` から `data` を書く。
-    ///
-    /// # 契約
-    /// - 拒む: 範囲の一部でも書けないか、アドレス空間の終わりをまたげば、最初に失敗したアドレスと理由の `MemFault`
-    /// - 後: `addr` からの内容が `data`
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 実装は失敗の理由を控えてよい。ゲストのメモリは一バイトも変えない
-    ///
-    /// 篩型で絞らない: 切れ端の長さは呼ぶ側が決め、どの長さも受け付ける。番地は全ての値
     #[flux_rs::spec(fn(&mut Self, A, &[u8]) -> Result<(), MemFault<A>>)]
     fn store(&mut self, addr: A, data: &[u8]) -> Result<(), MemFault<A>>;
 }
@@ -168,7 +141,6 @@ impl<A: Copy + Ord> Gate<A> {
     #[must_use]
     ///
     /// 篩型で絞らない: 番地は全ての値を受け付け、戻り値は真偽
-    #[flux_rs::spec(fn(Self, A) -> bool)]
     pub fn contains(self, addr: A) -> bool {
         self.first <= addr && addr <= self.last
     }
@@ -207,7 +179,6 @@ pub trait Address: Copy + Debug + Default + Ord + Hash {
     /// - 後: `start` に足すとこの番地になる、アドレス空間の大きさより小さい数 @test(a_distance_wraps_with_the_width_of_the_address)
     ///
     /// 篩型で絞らない: 上限は番地の幅で、型ごとに違う
-    #[flux_rs::spec(fn(Self, Self) -> u64)]
     fn since(self, start: Self) -> u64;
     /// この番地から `distance` バイト先 (アドレス空間の端で回る)。
     ///
@@ -215,7 +186,6 @@ pub trait Address: Copy + Debug + Default + Ord + Hash {
     /// - 後: この番地からの距離が `distance` (アドレス空間の大きさで割った余り) の番地 @test(a_distance_wraps_with_the_width_of_the_address)
     ///
     /// 篩型で絞らない: 距離はどの値でも (端で回る)
-    #[flux_rs::spec(fn(Self, u64) -> Self)]
     #[must_use]
     fn plus(self, distance: u64) -> Self;
 }
@@ -223,14 +193,12 @@ pub trait Address: Copy + Debug + Default + Ord + Hash {
 impl Address for u32 {
     ///
     /// 篩型で絞らない: 上限は番地の幅で、型ごとに違う
-    #[flux_rs::spec(fn(Self, Self) -> u64)]
     fn since(self, start: u32) -> u64 {
         u64::from(self.wrapping_sub(start))
     }
 
     ///
     /// 篩型で絞らない: 距離はどの値でも (端で回る)
-    #[flux_rs::spec(fn(Self, u64) -> Self)]
     fn plus(self, distance: u64) -> u32 {
         let [a, b, c, d, ..] = distance.to_le_bytes();
         self.wrapping_add(u32::from_le_bytes([a, b, c, d]))
@@ -240,14 +208,12 @@ impl Address for u32 {
 impl Address for Addr64 {
     ///
     /// 篩型で絞らない: 上限は番地の幅で、型ごとに違う
-    #[flux_rs::spec(fn(Self, Self) -> u64)]
     fn since(self, start: Addr64) -> u64 {
         self.0.wrapping_sub(start.0)
     }
 
     ///
     /// 篩型で絞らない: 距離はどの値でも (端で回る)
-    #[flux_rs::spec(fn(Self, u64) -> Self)]
     fn plus(self, distance: u64) -> Addr64 {
         Addr64(self.0.wrapping_add(distance))
     }

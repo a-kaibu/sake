@@ -18,8 +18,7 @@ const DATA: usize = 16;
 /// XMM0 の欄。
 const XMM: usize = 160;
 
-/// # 契約
-/// - 後: XMM0 から XMM7 と MXCSR を持つ 32 ビットの SSE の状態
+/// XMM0 から XMM7 と MXCSR を持つ 32 ビットの SSE の状態。
 fn low_half(cpu: &Cpu) -> Sse {
     let mut sse = Sse::INIT;
     for (number, value) in (0u8..8).zip(&mut sse.xmm) {
@@ -36,7 +35,6 @@ fn low_half(cpu: &Cpu) -> Sse {
 ///
 /// 篩型で絞らない: どの状態も 512 バイトの像に写すだけで、絞る整数は無い
 #[must_use]
-#[flux_rs::spec(fn(&Cpu, bool) -> [u8; _])]
 pub fn saved(cpu: &Cpu, wide: bool) -> [u8; FX_BYTES] {
     let mut image = fx_saved(&cpu.fpu, &low_half(cpu));
     if let Some(area) = image.get_mut(XMM..WRITTEN) {

@@ -47,7 +47,6 @@ pub struct Printed {
 /// - 後: 旗が 0 で、`texts` のそれぞれの単位の数と番地を順に引数に持つ記録 @kani(seh_print_records)
 ///
 /// 篩型で絞らない: 番地と数はどの値でも (写すだけ)
-#[flux_rs::spec(fn(u32, u32, Text, Option<Text>) -> ExceptionRecord)]
 pub(super) const fn text_record(code: u32, address: u32, first: Text, second: Option<Text>) -> ExceptionRecord {
     let mut record = ExceptionRecord::plain(code, 0, 0, address);
     let (params, third, fourth) = match second {
@@ -85,14 +84,6 @@ impl Windows {
     }
 
     /// 捕まえる枠 `catch` のヒープのブロックの番地。
-    ///
-    /// # 契約
-    /// - 拒む: 枠を読めなければ `End`
-    /// - 後: [`Windows::print`] が置いた番地
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 読むために借りる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, &mut Env, u32) -> Result<u32, End>)]
     fn caught_block(&self, env: &mut Env<'_>, catch: u32) -> Result<u32, End> {
         abi::read_value::<u32>(self.core.process, env, Va::new(catch.wrapping_add(CONTEXT_BYTES))).or_fault()?.map_err(|_| state("文字列の例外の枠を読めない"))
@@ -126,7 +117,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 枠を読めなければ `End`
     /// - 後: 文字列の例外の、枠のブロックはプロセスのヒープに無い (枠が 0 なら何も解放しない)。他の配送では何もしない @test(sake::guests dbgstrv::the_default_host_matches_windows)
-    /// - 変える: env, self.kernel32
+    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env — 読むために借りる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
@@ -135,7 +126,7 @@ impl Windows {
         match block.kind {
             Kind::WideText | Kind::AnsiText => {
                 let at = self.caught_block(env, block.origin)?;
-                self.kernel32.heaps.release_block(at);
+                self.own.kernel32.heaps.release_block(at);
                 Ok(())
             }
             Kind::Exception | Kind::Unwind | Kind::Final | Kind::Called | Kind::Fatal => Ok(()),

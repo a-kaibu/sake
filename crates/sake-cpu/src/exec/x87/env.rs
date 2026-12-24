@@ -8,6 +8,7 @@
 //! 実モードの形は語の数と幅が同じで、FIP・FDP の語が線形番地の下位 16 ビット、FCS・FDS の語がその上の
 //! ビット (ビット 12 から) と FOP (FCS の語の下位 11 ビット) を持つ (Intel SDM 1 巻の図 8-11・8-12)。
 
+use sake_num::Clamped;
 use crate::fpu::{EXCEPTIONS, Fpu};
 use crate::inst::MemRef;
 use crate::inst::x87::Layout;
@@ -22,9 +23,6 @@ const SHORT_ENV_BYTES: usize = 14;
 pub(crate) const IMAGE_BYTES: usize = ENV_BYTES + 80;
 
 /// 形の環境のバイト数。
-///
-/// # 契約
-/// - 後: 32 ビットの形は 28、16 ビットの形は 14 @flux
 #[flux_rs::spec(fn(Layout[@l]) -> usize[if l == Layout::Bits32 || l == Layout::Real32 { 28 } else { 14 }])]
 const fn env_bytes(layout: Layout) -> usize {
     match layout {
@@ -39,7 +37,6 @@ const fn env_bytes(layout: Layout) -> usize {
 /// - 後: 制御語、状態語、タグ語の後に、保護モードの形なら FIP、FOP (FCS の語の上位 16 ビット。16 ビットの形では 0)、FDP、0 (FDS)、実モードの形なら FIP の下位 16 ビット、FIP の上位 (ビット 12 から) と FOP、FDP の下位 16 ビット、FDP の上位 (ビット 12 から) @test(real_mode_environments_hold_linear_addresses) @test(x87_instructions_match_the_real_cpu)
 ///
 /// 篩型で絞らない: 配列の要素ごとの値は篩型に載せられない (語ごとの意味は契約の本文の通り)
-#[flux_rs::spec(fn(&Fpu, Layout) -> [u32; _])]
 fn words(fpu: &Fpu, layout: Layout) -> [u32; 7] {
     let opcode = u32::from(fpu.last_opcode & 0x7FF);
     let (ip, data) = (fpu.last_ip, fpu.last_data);
@@ -57,7 +54,6 @@ fn words(fpu: &Fpu, layout: Layout) -> [u32; 7] {
 /// - 後: 先頭に形 `layout` の環境を書いた像 (32 ビットの形は予約の上位 16 ビットが 1、16 ビットの形は各語の下位 16 ビット) @test(x87_instructions_match_the_real_cpu)
 ///
 /// 篩型で絞らない: どの状態の x87 も像に写し、配列のバイトごとの値は篩型に載せられない
-#[flux_rs::spec(fn(&Fpu, Layout) -> [u8; _])]
 fn environment(fpu: &Fpu, layout: Layout) -> [u8; IMAGE_BYTES] {
     let mut out = [0u8; IMAGE_BYTES];
     for (at, word) in words(fpu, layout).into_iter().enumerate() {
@@ -121,7 +117,7 @@ fn load_environment(fpu: &mut Fpu, bytes: &[u8], layout: Layout) {
             Layout::Bits16 | Layout::Real16 => bytes.get(at * 2..at * 2 + 2).and_then(|b| b.try_into().ok()).map_or(0, |b| u32::from(u16::from_le_bytes(b))),
         }
     };
-    let low = |value: u32| u16::try_from(value & 0xFFFF).unwrap_or(0);
+    let low = |value: u32| u16::clamped(value & 0xFFFF);
     fpu.set_control(low(word(0)));
     fpu.set_status(low(word(1)));
     fpu.set_tags(low(word(2)));

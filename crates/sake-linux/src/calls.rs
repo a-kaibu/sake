@@ -3,8 +3,8 @@
 
 use std::ffi::CStr;
 
-use sake::guest::{host_len, len64};
-use sake::host::{Clock, Console, Control};
+use sake_mem::guest::{host_len, len64};
+use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
@@ -20,6 +20,7 @@ use crate::signals::Signals;
 use crate::thread::Thread;
 
 mod control;
+mod execute;
 mod files;
 mod listing;
 pub mod numbers;
@@ -32,6 +33,7 @@ mod time;
 mod touch;
 mod transfer;
 
+pub use self::execute::Loaded;
 pub use self::numbers::FileCall;
 use self::time::Shape;
 
@@ -139,6 +141,10 @@ pub enum Call {
     Groups,
     /// sync (内容はいつも置き場所にある)。
     Sync,
+    /// execve。
+    Execute,
+    /// execveat。
+    ExecuteAt,
     /// 名前と記述子への操作。
     File(FileCall),
 }
@@ -155,7 +161,7 @@ pub struct Request {
 }
 
 /// システムコールを処理した結果。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
     /// 答えをレジスタへ戻して続ける。失敗なら errno の負の数。
     Answer(u64),
@@ -163,6 +169,8 @@ pub enum Outcome {
     Exit(u8),
     /// 捕まえられないシグナルで終わる。
     Killed(Signal),
+    /// 実行するファイルを入れ替えて、始めから続ける。
+    Execute(Box<Loaded>),
 }
 
 /// レジスタへ戻す答え。
@@ -171,7 +179,6 @@ pub enum Outcome {
 /// - 後: 成功なら値、失敗なら errno の負の数 @test(sake-linux calls::tests::errors_come_back_as_negative_numbers)
 ///
 /// 篩型で絞らない: 答えはどの値でも (そのまま渡すだけ)
-#[flux_rs::spec(fn(Result<u64, Errno>) -> u64)]
 fn answer(result: Result<u64, Errno>) -> u64 {
     match result {
         Ok(value) => value,
@@ -194,7 +201,6 @@ const fn narrow(id: u32) -> u32 {
 /// - 後: 下の 16 ビット。それが -1 なら 32 ビットの -1 @test(sake-linux calls::tests::wide_identities_overflow_in_the_old_calls)
 ///
 /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(u32) -> u32)]
 const fn widen(id: u32) -> u32 {
     let low = id & 0xFFFF;
     if low == 0xFFFF { u32::MAX } else { low }
@@ -211,7 +217,6 @@ type Piece = (u64, u64);
 /// - 後: `len` と、一度に読み書きできる上限の、小さい方 @test(sake-linux calls::tests::transfers_are_cut_at_the_limit)
 ///
 /// 篩型で絞らない: 長さはどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(u64) -> usize)]
 fn transfer(len: u64) -> usize {
     host_len(low32(len.min(u64::from(TRANSFER_LIMIT))))
 }
@@ -318,6 +323,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::SleepClock64 => self.sleep(first32, second32, third, Shape::Wide),
             Call::Groups => if first32.cast_signed() < 0 { Err(Errno::Invalid.into()) } else { Ok(0) },
             Call::Sync => Ok(0),
+            Call::Execute => return self.execute(files::AT_CURRENT, first, second, third, 0),
+            Call::ExecuteAt => return self.execute(first32, second, third, fourth, fifth32),
             Call::File(call) => self.file(call, [first, second, third, fourth, fifth]),
         }.map(Outcome::Answer)
     }
@@ -329,7 +336,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: `pieces` のどれも利用者の番地に収まる @test(sake-linux::arm64 arm64::programs_end_like_linux)
     ///
     /// 篩型で絞らない: 番地はどの値でも (確かめるだけ)
-    #[flux_rs::spec(fn(&Self, &[Piece]) -> Result<(), Errno>)]
     fn reach(&self, pieces: &[Piece]) -> Result<(), Errno> {
         if pieces.iter().all(|(start, len)| self.abi.reaches(*start, *len)) { Ok(()) } else { Err(Errno::BadAddress) }
     }
@@ -362,7 +368,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 /// - 後: 失敗なら errno の負の数の答え、シグナルを送ったならその終わり、他は `result` @test(sake-linux calls::tests::errors_come_back_as_negative_numbers)
 ///
 /// 篩型で絞らない: 番号はどの値でも (そのまま渡すだけ)
-#[flux_rs::spec(fn(u32, Result<Outcome, Failure>) -> Result<Outcome, End>)]
 pub(crate) fn settle(number: u32, result: Result<Outcome, Failure>) -> Result<Outcome, End> {
     match result {
         Ok(outcome) => Ok(outcome),

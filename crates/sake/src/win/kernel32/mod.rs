@@ -14,6 +14,7 @@ pub(super) mod clock;
 pub(super) mod close;
 pub(super) mod compare;
 pub(in crate::win) mod sortkey;
+pub(super) mod conio;
 pub(super) mod console;
 pub(crate) mod ctype;
 pub(super) mod debug;
@@ -52,6 +53,7 @@ pub(super) mod memory;
 pub(in crate::win) mod memstatus;
 pub(super) mod message;
 pub mod muldiv;
+pub mod names;
 pub mod inifile;
 pub(super) mod mutex;
 pub(super) mod nls;
@@ -67,6 +69,8 @@ pub mod path;
 pub(super) mod pointer;
 pub(super) mod priority;
 mod suspend;
+mod whom;
+mod terminate;
 pub(super) mod processor;
 pub(super) mod process;
 pub(super) mod profile;
@@ -124,7 +128,7 @@ pub struct Kernel32 {
     pub(in crate::win) section_records: sync::Records,
     /// 錠・条件変数・一度だけの初期化で待つスレッドの列。
     pub(in crate::win) parking: park::Parking,
-    /// 名前の無いパイプ。
+    /// パイプ (システム全体)。
     pub(in crate::win) pipes: pipe::Pipes,
     /// NUL の装置を指す標準入力の位置 (SetFilePointer が動かすだけで、読み書きは見ない)。
     pub(in crate::win) null_position: u64,
@@ -166,10 +170,14 @@ pub struct Kernel32 {
     pub(in crate::win) last_zone: Option<&'static str>,
     /// 実行ファイルのパスとコマンド行。
     pub(in crate::win) process_text: process::Process,
+    /// 受け取るファイルの名前のコードページの種類。
+    pub(in crate::win) name_kind: names::NameKind,
     /// 環境変数。
     pub(in crate::win) environment: environ::Environment,
-    /// コンソールの制御の知らせ。
+    /// コンソールの制御の知らせと、付いているコンソール。
     pub(in crate::win) console: console::Console,
+    /// 全てのプロセスの使うコンソール。
+    pub(in crate::win) consoles: console::Consoles,
     /// `SetUnhandledExceptionFilter` で置いた関数 (0 は無し)。
     pub(in crate::win) top_filter: u32,
     /// ベクタ化された例外のハンドラと続ける時のハンドラ。
@@ -190,15 +198,9 @@ pub struct Kernel32 {
     pub(in crate::win) launches: BTreeMap<kome::IoId, child::Launch>,
 }
 
-impl Kernel32 {
+impl Default for Kernel32 {
     /// 始めの状態。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 表の DLL は初めから読み込まれている ntdll・kernel32・kernelbase だけで、他の表は空で、標準のハンドルは 0、並べ方は未準備
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    pub(in crate::win) fn new() -> Self {
+    fn default() -> Self {
         Self {
             allocations: BTreeMap::new(),
             page_marks: vm::pagemarks::Marks::default(),
@@ -231,8 +233,10 @@ impl Kernel32 {
             zones_used: false,
             last_zone: None,
             process_text: process::Process::default(),
+            name_kind: names::NameKind::Ansi,
             environment: environ::Environment::default(),
             console: console::Console::default(),
+            consoles: console::Consoles::default(),
             top_filter: 0,
             vectored: seh::vectored::Vectored::new(),
             heaps: heap::Heaps::default(),
@@ -246,18 +250,8 @@ impl Kernel32 {
     }
 }
 
-impl crate::win::ctx::DllState for Kernel32 {
-    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
-        (&mut win.kernel32, &mut win.core)
-    }
-
-    fn of(win: &crate::win::Windows) -> &Self {
-        &win.kernel32
-    }
-}
-
-/// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 94] = [
+/// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる。
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 100] = [
     &dateform::APIS,
     &longname::APIS,
     &lookup::APIS,
@@ -273,6 +267,9 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 94] = [
     &codepage::APIS,
     &codepage::valid::APIS,
     &compare::APIS,
+    &conio::APIS,
+    &terminate::APIS,
+    &names::APIS,
     &console::APIS,
     &ctype::APIS,
     &debug::APIS,
@@ -297,6 +294,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 94] = [
     &fullpath::APIS,
     &global::APIS,
     &heap::APIS,
+    &heap::information::APIS,
     &identity::APIS,
     &interlocked::APIS,
     &library::APIS,
@@ -309,6 +307,8 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 94] = [
     &lock::APIS,
     &lockex::APIS,
     &pipe::APIS,
+    &pipe::control::APIS,
+    &pipe::named::APIS,
     &lstr::APIS,
     &mapping::APIS,
     &memory::APIS,

@@ -18,18 +18,8 @@ pub struct Oleaut32 {
     pub(in crate::win) errors: errinfo::Errors,
 }
 
-impl crate::win::ctx::DllState for Oleaut32 {
-    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
-        (&mut win.oleaut32, &mut win.core)
-    }
-
-    fn of(win: &crate::win::Windows) -> &Self {
-        &win.oleaut32
-    }
-}
-
-/// この DLL の関数の表 ([`crate::win::api::Dll::Oleaut32`] の [`crate::win::api::Dll::tables`])。win/oleaut32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 10] = [
+/// この DLL の関数の表 ([`crate::win::api::Dll::Oleaut32`] の [`crate::win::api::Dll::tables`])。win/oleaut32/ の下の `static APIS` を全て並べる。
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 11] = [
     &bstr::APIS,
     &errinfo::APIS,
     &picture::APIS,
@@ -40,6 +30,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 10] = [
     &safearray::release::APIS,
     &variant::APIS,
     &variant::change::APIS,
+    &variant::change::math::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Oleaut32 {}

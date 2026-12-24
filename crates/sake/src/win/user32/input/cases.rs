@@ -1,8 +1,8 @@
-//! 入力の機器 (SendInput・生の入力・装置の知らせ・タッチ) の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! 入力の機器 (SendInput・生の入力・装置の知らせ・タッチ) の関数が止める、扱わない使い方。
 
 cases! {
     /// 入力の機器の、扱わない使い方。
-    InputCase, Input {
+    InputCase {
         FineTouch = "TWF_FINETOUCH の RegisterTouchWindow (Windows で測っていない)",
         ForeignNotice = "渡していないか除いた装置の知らせのハンドル (Windows で測っていない)",
         ImeInput = "IME の入力",

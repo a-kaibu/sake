@@ -1,8 +1,10 @@
-//! gdi32 の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! gdi32 の関数が止める、扱わない使い方。
 
 cases! {
     /// gdi32 の、扱わない使い方。
-    Gdi32Case, Gdi32 {
+    Gdi32Case {
+        AdvancedGraphics = "世界の変換のある描画の形 (GM_ADVANCED)",
+        ArtworkPixels = "システムのカーソルの絵の画素 (絵は Windows のもので、sake は持たない)",
         BitmapIntoWindowDc = "ウィンドウの DC へのビットマップ",
         BitmapSelectedInDc = "DC に選んであるビットマップ",
         BltOutsideSourceBitmap = "転送元のビットマップの外を含む転送",
@@ -146,6 +148,7 @@ cases! {
         TooManyPixels = "画素が多すぎる大きさ",
         TooManyVertices = "多すぎる頂点",
         TooWide = "大きすぎる幅",
+        PositionOutOfRange = "32 ビットに収まらない現在の位置",
         TopDownScanLines = "高さが負の画像の一部の走査線の転送",
         WindowAlpha = "ウィンドウの画素ごとのアルファ",
         GradientIndexBeyond = "二つ以上の要素の中の、頂点の数を超える番号",

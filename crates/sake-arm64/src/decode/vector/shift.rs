@@ -7,13 +7,6 @@ use crate::inst::{Float, FloatUnary, Inst, Lane, Saturate, ShiftOp, Vector};
 use crate::state::Size;
 
 /// 即値だけずらす命令。
-///
-/// # 契約
-/// - 拒む: この CPU に無い命令なら `None`
-/// - 後: 語が表す命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32, Fields) -> Option<Inst>)]
 pub(super) const fn decode(word: u32, fields: Fields) -> Option<Inst> {
     let Fields { scalar, second, rd, rn, .. } = fields;
     let place = field(word, 16, 7);
@@ -60,13 +53,6 @@ pub(super) const fn decode(word: u32, fields: Fields) -> Option<Inst> {
 }
 
 /// ずらして狭めるか、広げてずらす命令。`amounts` は左と右の量。
-///
-/// # 契約
-/// - 拒む: 無い組なら `None`
-/// - 後: `code` の命令
-///
-/// 篩型で絞らない: 欄の値で、どの値も受け取る
-#[flux_rs::spec(fn(u32, Fields, Lane, (u32, u32)) -> Option<Inst>)]
 const fn resize(code: u32, fields: Fields, lane: Lane, amounts: (u32, u32)) -> Option<Inst> {
     let Fields { scalar, second, rd, rn, .. } = fields;
     let (shape, high) = (fields.narrow(lane), fields.high());

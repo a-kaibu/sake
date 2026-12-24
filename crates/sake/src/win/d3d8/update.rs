@@ -4,6 +4,7 @@
 //! 段の数だけ半分にした (手前の端は切り捨て、奥の端は切り上げ) 所。立方体は面ごとに覚える。元の段が先の段より多ければ、多い分だけ細かい
 //! 段を飛ばす。写した後は書き換えた所が無くなる。
 
+use crate::win::args::ComObject;
 use super::image::{Area, POOL_DEFAULT, POOL_SYSTEMMEM, Shape, Spot, copy_rows, load, packing, store};
 use super::object::Level;
 use super::texture::{Layout, Texture};
@@ -30,7 +31,6 @@ const X8R8G8B8: u32 = 22;
 /// - 後: 座標を `level` 回半分にし (手前の端は切り捨て、奥の端は切り上げ)、塊の境へ広げた範囲 @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8reset::the_default_host_matches_windows) @kani(d3d8_dirty_levels)
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(Area, u32, Shape) -> Option<Area>)]
 pub(super) fn level_part(part: Area, level: u32, shape: Shape) -> Option<Area> {
     let packing = packing(shape.format)?;
     let low = |at: u32| at.checked_shr(level);
@@ -51,7 +51,6 @@ pub(super) fn level_part(part: Area, level: u32, shape: Shape) -> Option<Area> {
 /// - 後: 一枚のバイト数の `slice` 倍 @test(sake::guests d3d8reset::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(Shape, u32) -> Option<usize>)]
 fn slice_at(shape: Shape, slice: u32) -> Option<usize> {
     let (pitch, rows) = shape.rows().ok()?;
     Some(host_len(pitch.checked_mul(rows)?.checked_mul(slice)?))
@@ -84,7 +83,6 @@ fn copy_area(from: &[u8], into: &mut [u8], shapes: (Shape, Shape), part: Area) -
 /// - 後: 元の段が多い分。種類が同じで、初めの段の大きさか、飛ばした後の初めの段の大きさが同じ平らなテクスチャか、形の全て同じテクスチャの組だけ @test(sake::guests d3d8reset::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない (形を比べるだけ)
-#[flux_rs::spec(fn(&Texture, &Texture) -> Option<u32>)]
 fn skipped(from: &Texture, into: &Texture) -> Option<u32> {
     let skip = from.levels.saturating_sub(into.levels);
     let size = |shape: Shape| (shape.width, shape.height, shape.depth);
@@ -107,11 +105,11 @@ fn skipped(from: &Texture, into: &Texture) -> Option<u32> {
 /// - 失敗: 変えうる ctx — 記録を取り出した後か、途中の段まで写して止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn update_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ComObject, ComObject)) -> Result<Reply, End>)]
+pub(super) fn update_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target): (ComObject, ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::UpdateTexture";
-    ctx.dll().device(API, this)?;
-    let (from, into) = (ctx.dll().texture(API, source)?, ctx.dll().texture(API, target)?);
+    ctx.dll().device(API, this.0)?;
+    let (from, into) = (ctx.dll().texture(API, source.0)?, ctx.dll().texture(API, target.0)?);
     let (first, second) = (from.first().ok_or(state("段の無いテクスチャ"))?, into.first().ok_or(state("段の無いテクスチャ"))?);
     if (first.pool, second.pool) != (POOL_SYSTEMMEM, POOL_DEFAULT) {
         return Ok(Reply::Return(INVALIDCALL));
@@ -120,11 +118,11 @@ pub(super) fn update_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target)
     if first.format != second.format && (first.format, second.format) != (A8R8G8B8, X8R8G8B8) {
         return Err(unmeasured);
     }
-    let faces: Vec<Vec<Area>> = ctx.dll_mut().texture_mut(API, source)?.dirty.iter_mut().map(Dirty::take).collect();
+    let faces: Vec<Vec<Area>> = ctx.dll_mut().texture_mut(API, source.0)?.dirty.iter_mut().map(Dirty::take).collect();
     if faces.iter().all(Vec::is_empty) {
         return Ok(Reply::Return(D3D_OK));
     }
-    let (from, into) = (ctx.dll().texture(API, source)?, ctx.dll().texture(API, target)?);
+    let (from, into) = (ctx.dll().texture(API, source.0)?, ctx.dll().texture(API, target.0)?);
     let skip = skipped(from, into).ok_or(unmeasured)?;
     if from.images.iter().chain(&into.images).any(|image| image.locked) {
         return Err(unsupported(API, D3d8Case::CopyHeld));
@@ -132,7 +130,7 @@ pub(super) fn update_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target)
     let levels = (from.levels, into.levels);
     for (face, parts) in (0..).zip(&faces) {
         for level in skip..levels.0.min(skip.saturating_add(levels.1)) {
-            let spots = (level_of(source, levels.0, face, level), level_of(target, levels.1, face, level.saturating_sub(skip)));
+            let spots = (level_of(source.0, levels.0, face, level), level_of(target.0, levels.1, face, level.saturating_sub(skip)));
             update_level(ctx, API, spots, level, parts)?;
         }
     }
@@ -145,7 +143,6 @@ pub(super) fn update_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target)
 /// - 後: 面ごとに続く並びでの番号の段 @test(sake::guests d3d8reset::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (数えるだけ)
-#[flux_rs::spec(fn(u32, u32, u32, u32) -> Level)]
 fn level_of(texture: u32, levels: u32, face: u32, level: u32) -> Level {
     Level { texture, index: host_len(face.saturating_mul(levels).saturating_add(level)) }
 }

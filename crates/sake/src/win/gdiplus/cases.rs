@@ -1,8 +1,8 @@
-//! gdiplus の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! gdiplus の関数が止める、扱わない使い方。
 
 cases! {
     /// gdiplus の、扱わない使い方。
-    GdiplusCase, Gdiplus {
+    GdiplusCase {
         DebugCallback = "DebugEventCallback を渡した起動",
         OwnThread = "裏のスレッドを作らせず、呼び元に回させる起動",
         UnmeasuredVersion = "起動できない版に、呼び戻しか裏のスレッドの抑えを付けた起動",
@@ -49,6 +49,13 @@ cases! {
         TrailingTrim = "終わりの空白も測る並べ方での、入りきらない行の削り方",
         NarrowTrim = "一字も入らない幅での、点を置く削り方",
         PathTrim = "道の削り方 (StringTrimmingEllipsisPath) での、二行目から後ろの行か、U+000D のある行の削り方",
+        DottedLine = "削った所に点を置く行を描くこと",
+        UnmeasuredLetterSize = "描いて測っていない大きさの字を描くこと",
+        UndrawableLetter = "形を読めないか、その滑らかさで描いて測っていない書体の字を描くこと",
+        DecoratedText = "下線・打ち消し線のある字か、太らせるか傾けて作る字を描くこと",
+        UnderlinedHotkey = "アクセス キーの下線を引く文章を描くこと",
+        PatternedText = "一色でない筆で文章を描くこと",
+        PrintedFormat = "32 ビットでない色の並びの絵に文章を描くこと",
         OversizedText = "32 ビットの整数に入らない大きさの文章",
         NotAnArrow = "矢じりでない線の端への、矢じりの関数 (Windows は別の物の欄を読み書きする)",
     }

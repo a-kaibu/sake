@@ -34,7 +34,6 @@ impl Global {
     /// - 後: 塊 @test(sake::win16 the_global_heap_hands_out_selectors)
     ///
     /// 篩型で絞らない: 値はプログラムが渡したまま (塊でなければ None で返す)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Piece>)]
     pub(super) fn get(&self, value: u32) -> Option<Piece> {
         let selector = u16::try_from(value & 0xFFFF).ok()? | 1;
         self.0.get(&selector).copied()
@@ -63,21 +62,12 @@ impl Global {
 /// - 後: 16 の倍数へ切り上げた大きさ (0 は 16) @test(sake::win16 the_global_heap_hands_out_selectors)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(u32) -> Option<NonZeroU32>)]
 fn rounded(size: u32) -> Option<NonZeroU32> {
     NonZeroU32::new(size.max(1).checked_next_multiple_of(16)?)
 }
 
 impl Windows {
     /// 領域を取って、塊の範囲を作る。
-    ///
-    /// # 契約
-    /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(None)`
-    /// - 後: 取った領域の頭と、その範囲
-    /// - 変える: self, env
-    /// - 失敗: 変えうる self, env — 領域を取った後で止まる
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, NonZeroU32) -> Result<Option<(Va, Block)>, End>)]
     fn block16(&mut self, env: &mut Env<'_>, size: NonZeroU32) -> Result<Option<(Va, Block)>, End> {
         let Some(len) = PageLen::granules(size.get()) else { return Ok(None) };

@@ -12,7 +12,7 @@ mod buffer;
 pub mod cases;
 mod chain;
 mod clear;
-mod code;
+use sake_shader::validate as code;
 mod constants;
 mod copy;
 mod declaration;
@@ -67,17 +67,7 @@ pub struct D3d9 {
     device_made: bool,
 }
 
-impl crate::win::ctx::DllState for D3d9 {
-    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
-        (&mut win.d3d9, &mut win.core)
-    }
-
-    fn of(win: &crate::win::Windows) -> &Self {
-        &win.d3d9
-    }
-}
-
-/// この DLL の関数の表 ([`crate::win::api::Dll::D3d9`] の [`crate::win::api::Dll::tables`])。win/d3d9/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+/// この DLL の関数の表 ([`crate::win::api::Dll::D3d9`] の [`crate::win::api::Dll::tables`])。win/d3d9/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 3] = [
     &factory::APIS,
     &perf::APIS,

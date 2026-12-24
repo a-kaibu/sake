@@ -10,6 +10,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{Flags, GpImage, Number};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::gdiplus::Gdiplus;
@@ -59,23 +60,11 @@ struct Lent {
 
 impl Lent {
     /// ゲストのメモリの語の並びから。
-    ///
-    /// # 契約
-    /// - 後: 語の並びの順の欄
-    ///
-    /// 篩型で絞らない: 語はどの値でも
-    #[flux_rs::spec(fn([u32; 6]) -> Lent)]
     const fn of([width, height, stride, format, scan0, kept]: [u32; 6]) -> Lent {
         Lent { width, height, stride, format, scan0, kept }
     }
 
     /// ゲストのメモリの語の並び。
-    ///
-    /// # 契約
-    /// - 後: [`Lent::of`] の逆
-    ///
-    /// 篩型で絞らない: 語はどの値でも
-    #[flux_rs::spec(fn(Lent) -> [u32; 6])]
     const fn words(self) -> [u32; 6] {
         [self.width, self.height, self.stride, self.format, self.scan0, self.kept]
     }
@@ -97,7 +86,6 @@ impl Lent {
 /// - 後: 左上・高さと、幅。長方形は画素の中にある @kani(gdiplus_texture_parts) @test(sake::guests gdiplock::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長方形はゲストの値でどの値でも
-#[flux_rs::spec(fn(&Plane, [u32; 4]) -> Option<(Loan, u32)>)]
 pub(super) fn inside(plane: &Plane, words: [u32; 4]) -> Option<(Loan, u32)> {
     let [x, y, width, height] = words;
     let (right, bottom) = (x.checked_add(width)?, y.checked_add(height)?);
@@ -110,7 +98,6 @@ pub(super) fn inside(plane: &Plane, words: [u32; 4]) -> Option<(Loan, u32)> {
 /// - 後: 左上は (0, 0) で、幅は全て。高さは、行の幅との積が 31 ビットに収まる最大で止める @test(sake::guests gdipbusy::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも
-#[flux_rs::spec(fn(&Plane) -> (Loan, u32))]
 fn whole_area(plane: &Plane) -> (Loan, u32) {
     let most = i32::MAX.cast_unsigned().checked_div(plane.stride.cast_signed().unsigned_abs());
     (Loan { x: 0, y: 0, height: most.map_or(plane.height, |most| plane.height.min(most)) }, plane.width)
@@ -137,12 +124,12 @@ fn give_lent(ctx: &mut Ctx<'_, '_, Gdiplus>, status: Status, (lent, out): (Lent,
 /// - 失敗: 変えうる ctx — 変換の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, u32, u32, Va)) -> Result<Reply, End>)]
-fn lock_bits(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, rect, flags, code, out): (u32, Va, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va, Flags, Number, Va)) -> Result<Reply, End>)]
+fn lock_bits(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, rect, flags, code, out): (GpImage, Va, Flags, Number, Va)) -> Result<Reply, End> {
     if out.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let key = match sheet::sole_sheet(ctx, "GdipBitmapLockBits", bitmap)? {
+    let key = match sheet::sole_sheet(ctx, "GdipBitmapLockBits", bitmap.0)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
@@ -159,24 +146,24 @@ fn lock_bits(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, rect, flags, code, out): (
             Err(reply) => return Ok(reply),
         }
     };
-    let format = PixelFormat::of(code).filter(|format| format.lends() || (*format == plane.format && format.has_size()));
-    let (Some((loan, width)), Some(format), true) = (area, format, flags <= MOST_FLAGS) else { return Ok(Status::InvalidParameter.reply()) };
+    let format = PixelFormat::of(code.0).filter(|format| format.lends() || (*format == plane.format && format.has_size()));
+    let (Some((loan, width)), Some(format), true) = (area, format, flags.0 <= MOST_FLAGS) else { return Ok(Status::InvalidParameter.reply()) };
     let height = loan.height;
     let mut lent = match ctx.read_or_raise::<[u32; 6]>(out)? {
-        Ok(words) => Lent { width, height, format: code, kept: flags, ..Lent::of(words) },
+        Ok(words) => Lent { width, height, format: code.0, kept: flags.0, ..Lent::of(words) },
         Err(reply) => return Ok(reply),
     };
     let (start, before) = plane.place(loan.x, loan.y);
-    if flags & MINE == 0 {
+    if flags.0 & MINE == 0 {
         if format == plane.format && before == 0 {
             sheet::sheet_mut(ctx, key)?.loan = Some(loan);
             return give_lent(ctx, Status::Ok, (Lent { stride: plane.stride, scan0: start.get(), ..lent }, out));
         }
         let Some((stride, size)) = sheet::packed_size(format, width, height) else { return give_lent(ctx, Status::ValueOverflow, (lent, out)) };
         let Some(scan0) = sheet::pixel_block(ctx, size)? else { return give_lent(ctx, Status::OutOfMemory, (lent, out)) };
-        lent = Lent { stride, scan0, kept: flags | MADE, ..lent };
+        lent = Lent { stride, scan0, kept: flags.0 | MADE, ..lent };
     }
-    if flags & READ != 0 {
+    if flags.0 & READ != 0 {
         let from = Side { plane, corner: (loan.x, loan.y), palette };
         match turn::turn_area(ctx, Way::Read, (&from, &lent.side(format)), (width, height))? {
             Ok(true) => {}
@@ -222,13 +209,13 @@ fn write_back(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, key: u32, (loan
 /// - 失敗: 変えうる ctx — 書き戻す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn unlock_bits(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, data): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va)) -> Result<Reply, End>)]
+fn unlock_bits(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, data): (GpImage, Va)) -> Result<Reply, End> {
     const API: &str = "GdipBitmapUnlockBits";
     if data.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let key = match objects::held_object::<Image>(ctx, API, bitmap)? {
+    let key = match objects::held_object::<Image>(ctx, API, bitmap.0)? {
         Ok(image) => image.sheet,
         Err(status) => return Ok(status.reply()),
     };

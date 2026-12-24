@@ -20,6 +20,7 @@
 //! `WaitMessage` は、対象も期限も無く QS_ALLINPUT を待つのと同じ時に解け、いつも TRUE を返す。最後のエラーは変えない
 //! (Windows 実機 guest/waitmsg.golden。動画を再生する体験版 7766 が、PeekMessageA で列を空にしては呼ぶ)。
 
+use crate::win::args::{Bool32, DataLength, Flags, Millis};
 use kome::{Deadline, Instant, Interruptible, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
 use super::changes::{QS_ALLINPUT, QS_TIMER};
@@ -66,7 +67,6 @@ impl Caller {
     /// - 後: MsgWaitForMultipleObjects は WAIT_OBJECT_0 + `count`、WaitMessage は TRUE @kani(user_wait_message_answer) @test(the_callers_answer_as_measured)
     ///
     /// 篩型で絞らない: 数はどの値でも (足すだけ)
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
     pub(super) const fn input(self, count: u32) -> u32 {
         match self {
             Caller::MsgWait => WAIT_OBJECT_0.saturating_add(count),
@@ -99,7 +99,6 @@ impl MsgWait {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 数はどの値でも (列の合図の位置と比べるだけ)
-    #[flux_rs::spec(fn(&Self) -> Result<u32, End>)]
     fn watched(&self) -> Result<u32, End> {
         if self.all { Ok(0) } else { u32::try_from(self.objects.len()).map_err(|_| state("対象の数")) }
     }
@@ -114,13 +113,13 @@ impl MsgWait {
 /// - 失敗: 変えうる ctx — 待ちを始める途中か、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn msg_wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, User>, (count, handles, all, millis, mask): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if count > MOST_OBJECTS {
+#[flux_rs::spec(fn(&mut Ctx<User>, (DataLength, Va, Bool32, Millis, Flags)) -> Result<Reply, End>)]
+fn msg_wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, User>, (count, handles, all, millis, mask): (DataLength, Va, Bool32, Millis, Flags)) -> Result<Reply, End> {
+    if count.0 > MOST_OBJECTS {
         return Err(unsupported(API, User32Case::TooManyWaitObjects));
     }
-    let len = usize::try_from(count).map_err(|_| state("対象の数"))?.saturating_mul(4);
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(handles), len).or_unsupported(API, User32Case::UnreadableWaitHandles)?;
+    let len = usize::try_from(count.0).map_err(|_| state("対象の数"))?.saturating_mul(4);
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), handles, len).or_unsupported(API, User32Case::UnreadableWaitHandles)?;
     let mut objects = Vec::new();
     for word in bytes.as_chunks::<4>().0 {
         let handle = u32::from_le_bytes(*word);
@@ -136,9 +135,9 @@ fn msg_wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, User>, (count, handles, a
         }
         objects.push(object);
     }
-    let deadline = deadline_after(&ctx.core().periods, ctx.now(), millis);
+    let deadline = deadline_after(&ctx.core().periods, ctx.now(), millis.0);
     let thread = ctx.thread();
-    evaluate(ctx, thread, MsgWait { objects, all: all != 0, deadline, mask, caller: Caller::MsgWait })
+    evaluate(ctx, thread, MsgWait { objects, all: all.0 != 0, deadline, mask: mask.0, caller: Caller::MsgWait })
 }
 
 /// `WaitMessage()`。
@@ -293,7 +292,6 @@ fn all_objects(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> 
 /// - 後: `mask` の種類の新しい印 ([`fresh`]) があれば真。印は降ろさない @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests queuestat::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類と時刻はどの値でも (確かめるだけ)
-#[flux_rs::spec(fn(&User, ThreadId, u32, Instant) -> Result<bool, End>)]
 fn fresh_input(user: &User, thread: ThreadId, mask: u32, now: Instant) -> Result<bool, End> {
     Ok(wakes(fresh(user, thread, now)?, mask))
 }
@@ -304,7 +302,6 @@ fn fresh_input(user: &User, thread: ThreadId, mask: u32, now: Instant) -> Result
 /// - 後: 待つ種類と重なる印があれば真 @kani(user_msgwait_masks)
 ///
 /// 篩型で絞らない: 印はどの値でも (重ねるだけ)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 const fn wakes(fresh: u32, mask: u32) -> bool {
     fresh & mask != 0
 }
@@ -316,7 +313,6 @@ const fn wakes(fresh: u32, mask: u32) -> bool {
 /// - 後: `now` より後に印の立つ時刻のうち最も早いもの @test(sake::guests msgwait::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&User, ThreadId, Instant) -> Option<Instant>)]
 fn next_timer(user: &User, thread: ThreadId, now: Instant) -> Option<Instant> {
     let mut first: Option<Instant> = None;
     for timer in &user.timers {

@@ -7,6 +7,7 @@
 
 use super::Dwrite;
 use super::cases::DwriteCase;
+use super::grips::{Grip, gripped};
 use super::fonts::{FaceKey, FamilyRow, Look};
 use super::object::{Factory, FontFace, Home, Kind};
 use crate::end::End;
@@ -40,11 +41,19 @@ enum Owned {
 /// - 後: 種類ごとの持ち物 (放す順の逆) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwhold::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (載せるだけ)
-#[flux_rs::spec(fn(u32, &Kind) -> Vec<Owned>)]
 fn owned(this: u32, kind: &Kind) -> Vec<Owned> {
     match kind {
         Kind::Factory(_) | Kind::Params(_) | Kind::Substitution | Kind::Loader | Kind::Strings(_) => Vec::new(),
         Kind::Format(format) => vec![Owned::Object(format.collection)],
+        Kind::Layout(layout) => {
+            let mut holds = vec![Owned::Object(layout.factory), Owned::Object(layout.format.collection)];
+            holds.extend(gripped(layout).iter().filter_map(|grip| match grip {
+                Grip::Collection(collection) => Some(Owned::Object(*collection)),
+                Grip::Guest(_) => None,
+            }));
+            holds
+        }
+        Kind::Fallback { factory } => vec![Owned::Object(*factory)],
         Kind::Collection { factory, .. } => vec![Owned::Collection { factory: *factory, collection: this }],
         Kind::Family { collection, .. } => vec![Owned::Object(*collection)],
         Kind::List { home, .. } | Kind::Font { home, .. } => vec![Owned::Object(home.collection), Owned::Object(home.family)],
@@ -65,7 +74,6 @@ fn owned(this: u32, kind: &Kind) -> Vec<Owned> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&Kind, End>)]
 pub(super) fn kind_at<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Kind, End> {
     ctx.dll().objects.kind_ref(this).ok_or(unsupported(api, DwriteCase::NotObject))
 }
@@ -78,7 +86,6 @@ pub(super) fn kind_at<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this:
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<u32, End>)]
 pub(super) fn factory_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<u32, End> {
     let Kind::Collection { factory, .. } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(*factory)
@@ -92,7 +99,6 @@ pub(super) fn factory_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<(&FamilyRow, Home), End>)]
 pub(super) fn family_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(&'static FamilyRow, Home), End> {
     let Kind::Family { collection, row } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok((row, Home { collection: *collection, family: this }))
@@ -106,7 +112,6 @@ pub(super) fn family_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<(Look, Home), End>)]
 pub(super) fn font_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(Look, Home), End> {
     let Kind::Font { home, look } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok((*look, *home))
@@ -120,7 +125,6 @@ pub(super) fn font_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<FontFace, End>)]
 pub(super) fn face_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<FontFace, End> {
     let Kind::FontFace { face, .. } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(*face)

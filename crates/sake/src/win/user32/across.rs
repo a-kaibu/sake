@@ -50,7 +50,6 @@ pub(super) enum Reveal {
 /// - 後: 隠れていれば [`Reveal::Shown`]、見えて前面なら [`Reveal::Again`] @test(sake::guests otherwin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32, bool, Presence, bool) -> Result<Reveal, User32Case>)]
 pub(super) const fn reveal_case(after: u32, flags: u32, style: u32, menu: bool, presence: Presence, alone: bool) -> Result<Reveal, User32Case> {
     if after != HWND_NOTOPMOST {
         return Err(User32Case::OtherZOrder);
@@ -145,7 +144,7 @@ pub(super) fn set_foreground(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, hwnd:
         return Err(unsupported(API, User32Case::HiddenWindow));
     }
     let desktop = &ctx.dll().desktop;
-    if !desktop.activation.other_app_front() || desktop.zorder.first() != Some(&hwnd) {
+    if !desktop.activation.other_app_front() || ctx.dll().frontmost() != Some(hwnd) {
         return Err(unsupported(API, User32Case::AcrossOtherForeground));
     }
     let steps = input::activation_steps(ctx.dll(), hwnd, OTHER_APP_THREAD, Raise::Kept)?;

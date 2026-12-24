@@ -99,7 +99,7 @@ pub struct Guest {
     /// 実行ファイルの export (lld-link の引数)。
     #[serde(default)]
     pub exports: Vec<String>,
-    /// golden を crates/sake/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。
+    /// golden を crates/*/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。
     #[serde(default)]
     pub own: bool,
     /// own の golden を比べる試験のファイルの名前 (既定は `name`)。いくつかのゲストの出力を合わせて一つの表にするときに使う。
@@ -108,14 +108,48 @@ pub struct Guest {
     /// own の試験が表として使う)。own のゲストだけが持てる。
     #[serde(default)]
     pub measured_only: bool,
-    /// 偽のホストの様々な振る舞いでも比べる (既定)。false は一度の実行が重いゲスト。
-    #[serde(default = "behaviors_default")]
-    pub behaviors: bool,
+    /// 偽のホストの様々な振る舞いで比べる試験の作り方。
+    #[serde(default)]
+    pub behaviors: Behaviors,
     /// ゲストのコマンド行の引数 (実行ファイルの名前の後)。
     #[serde(default)]
     pub arguments: Vec<String>,
     /// ゲストの標準入力のパイプの中身 (無ければ標準入力は NUL)。
     pub stdin: Option<String>,
+    /// 既定の分解能の時計で待ちの長さを測る。
+    #[serde(default)]
+    pub timed: bool,
+    /// CI の Windows が、golden と、差分を当てた記録のどちらかで答える。
+    #[serde(default)]
+    pub two_ways: bool,
+    /// CI の Windows の行のうち、初めと終わりが合えば終わりを置き換えて比べるもの。
+    #[serde(default)]
+    pub same: Vec<[String; 3]>,
+}
+
+/// 偽のホストの様々な振る舞いで比べる試験の作り方 (guest/guests.toml の behaviors)。
+#[derive(Clone, Copy, Default, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Behaviors {
+    /// 全ての振る舞い。
+    #[default]
+    Any,
+    /// 命令の速さだけは既定のまま (画素にキャレットの点滅が写るゲスト)。
+    Paced,
+    /// 作らない (一度の実行が重いゲスト)。
+    None,
+}
+
+impl Behaviors {
+    /// `scenarios!` が分ける語。
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Behaviors::Any => "any",
+            Behaviors::Paced => "paced",
+            Behaviors::None => "none",
+        }
+    }
 }
 
 /// lld-link の既定の /SAFESEH で作る。SEH のハンドラを置くゲストは表を持たない像として作る: lld-link は
@@ -144,15 +178,31 @@ const fn codepage_default() -> u16 {
     1252
 }
 
-/// 既定では、偽のホストの様々な振る舞いでも比べる。
-const fn behaviors_default() -> bool {
-    true
-}
-
 /// Windows 実機の既定の終了コード (ゲストの `return 42`)。
 const EXIT: u32 = 42;
 
-/// 一覧を読み、欄どうしと、記録・試験のファイルの有無が合うことを確かめる。
+/// どれかの crate に、試験のファイル `tests` があるか。
+fn tested(guest: &Path, tests: &str) -> bool {
+    let crates = guest.parent().and_then(|root| std::fs::read_dir(root.join("crates")).ok());
+    crates.into_iter().flatten().flatten().any(|part| part.path().join(format!("tests/{tests}.rs")).is_file())
+}
+
+/// 資源の宣言の、プロセスの ANSI コードページを日本語にする項目の終わり。
+const JAPANESE_MANIFEST: &str = ">ja-JP</activeCodePage>";
+
+/// `guest` の下の C の源 (名前.def を持つ DLL を除く) のうち、一覧の名前 `seen` に無いもの。
+fn unlisted(guest: &Path, seen: &std::collections::BTreeSet<&str>) -> std::io::Result<Option<PathBuf>> {
+    for entry in std::fs::read_dir(guest)? {
+        let path = entry?.path();
+        let known = path.file_stem().and_then(|name| name.to_str()).is_some_and(|name| seen.contains(name));
+        if path.extension().is_some_and(|extension| extension == "c") && !known && !path.with_extension("def").is_file() {
+            return Ok(Some(path));
+        }
+    }
+    Ok(None)
+}
+
+/// 一覧を読み、源が全て載っていることと、欄どうしと、記録・試験のファイルの有無が合うことを確かめる。
 ///
 /// # Errors
 ///
@@ -178,19 +228,29 @@ pub fn read(guest: &Path) -> Result<Vec<Guest>, String> {
             return Err(format!("{}: {} は tests があるのに own でない", path.display(), entry.name));
         }
         let tests = entry.tests.as_ref().unwrap_or(&entry.name);
-        if entry.own && !guest.parent().is_some_and(|root| root.join(format!("crates/sake/tests/{tests}.rs")).is_file()) {
-            return Err(format!("{}: {} は own なのに crates/sake/tests/{tests}.rs が無い", path.display(), entry.name));
+        if entry.own && !tested(guest, tests) {
+            return Err(format!("{}: {} は own なのに、どの crate にも tests/{tests}.rs が無い", path.display(), entry.name));
         }
         if !entry.safeseh && entry.machine == Cpu::X64 {
             return Err(format!("{}: {} は x64 なのに safeseh の欄がある (/SAFESEH は i686 だけ)", path.display(), entry.name));
         }
-        // CI の Windows のジョブは引数を 0x1F で区切った一行で受け取る。
+        if (entry.two_ways || !entry.same.is_empty()) && !guest.join("windows-2025").join(format!("{}.diff", entry.name)).is_file() {
+            return Err(format!("{}: {} は two_ways か same があるのに guest/windows-2025/{}.diff が無い", path.display(), entry.name, entry.name));
+        }
         if entry.arguments.iter().any(|argument| argument.is_empty() || argument.contains(|ch: char| ch.is_ascii_control())) {
             return Err(format!("{}: {} の arguments に空か制御文字を含む引数がある", path.display(), entry.name));
         }
         if entry.stderr && !entry.golden {
             return Err(format!("{}: {} は stderr があるのに golden が無い", path.display(), entry.name));
         }
+        // Windows は、この宣言を持つ実行ファイルを CI でも 932 で動かす。
+        let japanese = std::fs::read_to_string(guest.join(format!("{}.rc", entry.name))).is_ok_and(|text| text.contains(JAPANESE_MANIFEST));
+        if japanese && entry.codepage != 932 {
+            return Err(format!("{}: {} の資源はコードページを日本語にするのに codepage = 932 でない", path.display(), entry.name));
+        }
+    }
+    if let Some(source) = unlisted(guest, &seen).map_err(|error| format!("{}: {error}", guest.display()))? {
+        return Err(format!("{}: {} が無い (ビルドも Windows との比較もされない)", path.display(), source.display()));
     }
     Ok(list.guest)
 }
@@ -207,8 +267,8 @@ const FORWARDS: [(&str, &str); 2] = [
 const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
-/// import ライブラリを作る DLL の一覧の置き場 (guest/ からの名前)。一覧を源に書くと、DLL を足すたびに、源のハッシュで残した native-guest
-/// (scripts/ci/native-guest.sh) を作り直すことになる。
+/// import ライブラリを作る DLL の一覧の置き場 (guest/ からの名前)。一覧を源に書くと、DLL を足すたびに、CI が源のハッシュで残した native-guest を
+/// 作り直すことになる。
 const DLLS: &str = "libraries.txt";
 
 /// import ライブラリを作る DLL の一覧。
@@ -311,5 +371,17 @@ pub fn executable(guest: &Path, out: &Path, libs: &Libraries, entry: &Guest) -> 
     extra.push(&subsystem);
     extra.extend(entry.exports.iter().map(String::as_str));
     link_exe(machine, &objects, libs, &exe, &extra)?;
+    Ok(exe)
+}
+
+/// 実機の設定を読み書きする小さい実行ファイル `out/<名前>.exe` を `guest/native/<名前>.c` から作る。
+///
+/// # Errors
+///
+/// 道具が失敗した。
+pub fn helper(guest: &Path, out: &Path, libs: &Libraries, name: &str) -> Result<PathBuf, String> {
+    let object = compile(Machine::X86, &guest.join("native"), out, name, Language::C, &[])?;
+    let exe = out.join(format!("{name}.exe"));
+    link_exe(Machine::X86, &[object], &libs.x86, &exe, &[])?;
     Ok(exe)
 }

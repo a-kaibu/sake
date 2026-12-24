@@ -10,13 +10,6 @@ use crate::win::callback::After;
 mod proofs;
 
 /// 読み出しの終端から、ゲストに渡せるバイト列を取り出す。
-///
-/// # 契約
-/// - 拒む: 成功の終端で、届いた内容が報告された転送量より短いなら状態の誤り
-/// - 後: 失敗の終端ならコピー無し。成功なら報告された転送量と同じ長さの、届いた内容の先頭
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], u32, bool) -> Result<Option<&[u8]>, End>)]
 fn completed_read_prefix(data: &[u8], done: u32, failed: bool) -> Result<Option<&[u8]>, End> {
     if failed {
         return Ok(None);
@@ -34,20 +27,11 @@ pub const TIME_STAMP_HZ: u64 = 1_000_000_000;
 /// - 後: kome の時刻のナノ秒 ([`TIME_STAMP_HZ`] が 1 GHz なので刻みの数と同じ。時刻とともに減らない) @kani(time_stamp_follows_the_clock) @test(sake::guests rdtsc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: kome の時刻はホストが進め、u64 のナノ秒の全ての値をとる
-#[flux_rs::spec(fn(kome::Instant) -> u64)]
 pub(super) const fn time_stamp_count(now: kome::Instant) -> u64 {
     now.nanos().saturating_mul(TIME_STAMP_HZ / 1_000_000_000)
 }
 
 /// x86 の 64 ビット整数を戻す二語 (EAX、EDX の順)。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: 下位と上位の 32 ビット。上位を 32 ビット左へずらして下位と合わせると元の値になる
-/// - 変える: なし
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-#[flux_rs::spec(fn(u64) -> (u32, u32))]
 pub(super) const fn return_words_64(value: u64) -> (u32, u32) {
     let [b0, b1, b2, b3, b4, b5, b6, b7] = value.to_le_bytes();
     (u32::from_le_bytes([b0, b1, b2, b3]), u32::from_le_bytes([b4, b5, b6, b7]))
@@ -55,17 +39,10 @@ pub(super) const fn return_words_64(value: u64) -> (u32, u32) {
 
 impl Windows {
     /// 音のサービスのスレッドを一件進める。
-    ///
-    /// # 契約
-    /// - 前: `thread` は音のサービスのスレッド @caller
-    /// - 拒む: 担当するサービスの拒むものなら `End`
-    /// - 後: DirectSound のスレッドなら通知を、動画のスレッドなら動画を、winmm の他のスレッドなら音の通知を進める
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — サービスの途中で止まる
     fn wave_service(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
-        if self.dsound.services.contains_key(&thread) {
+        if self.own.dsound.services.contains_key(&thread) {
             dsound::notify::service(self, env, thread)
-        } else if self.winmm.movies.serves(thread) {
+        } else if self.own.winmm.movies.serves(thread) {
             winmm::mcimovie::service(self, env, thread)
         } else {
             winmm::api::service(self, env, thread)
@@ -150,21 +127,13 @@ impl Windows {
         let ret = words.first().copied().ok_or(state("戻り先"))?;
         let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
         let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))? };
-        self.user32.local.metrics.saw(spec.first_use);
+        self.shared.user32.local.metrics.saw(spec.first_use);
         self.core.deeds.join(spec.deeds);
         let reply = (spec.call.0)(self, env, &call)?;
         self.reply(env, thread, frame, reply)
     }
 
     /// 関数から `value` を返して、スレッドを実行待ちへ戻す。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
-    /// - 後: EAX を `value`、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる self.core — レジスタを書いた後でスレッドを続けられずに止まる
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Frame, u32) -> Result<(), End>)]
     pub(super) fn resume(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, value: u32) -> Result<(), End> {
         let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
@@ -176,14 +145,6 @@ impl Windows {
     }
 
     /// x86 の整数の戻り値を EDX:EAX に書き、スレッドを実行待ちへ戻す。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
-    /// - 後: EDX:EAX を上位と下位の 32 ビット、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる self.core — レジスタを書いた後でスレッドを続けられずに止まる
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Frame, u64) -> Result<(), End>)]
     pub(super) fn resume64(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, value: u64) -> Result<(), End> {
         let (low, high) = return_words_64(value);
@@ -239,7 +200,7 @@ impl Windows {
         let waiting = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending.take();
         let (pending, frame) = waiting.ok_or(state("待機していないスレッドへの待機の結果"))?;
         if pending.leaves_port() {
-            self.kernel32.ports.runs(thread);
+            self.own.kernel32.ports.runs(thread);
         }
         let at = api::At { thread, eip: frame.ret };
         let entered = api::At { thread, eip: self.cpu(thread).map_or(0, |cpu| cpu.eip) };
@@ -274,16 +235,16 @@ impl Windows {
                 self.reply(env, thread, frame, reply)
             }
             Pending::Reply => {
-                let value = user32::sent::answered(&mut self.user32, env, thread)?;
+                let value = user32::sent::answered(&mut self.shared.user32, env, thread)?;
                 self.resume(env, thread, frame, value)
             }
             Pending::StepReply => {
-                let value = user32::sent::answered(&mut self.user32, env, thread)?;
+                let value = user32::sent::answered(&mut self.shared.user32, env, thread)?;
                 let reply = user32::seq::returned(&mut ctx::Ctx::new(self, env, entered), thread, value, &[])?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Text(text) => {
-                let value = user32::sent::answered(&mut self.user32, env, thread)?;
+                let value = user32::sent::answered(&mut self.shared.user32, env, thread)?;
                 let reply = user32::wintext::other::answered(&mut ctx::Ctx::new(self, env, entered), text, value)?;
                 self.reply(env, thread, frame, reply)
             }
@@ -366,12 +327,13 @@ impl Windows {
                 Whole::Section => super::kernel32::mapping::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Library => super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
-                Whole::AddedFont => super::gdiplus::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::CollectionFont => super::gdiplus::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Wave => winmm::mciwave::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Song => super::quartz::music::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Picture => super::windowscodecs::file::read_through(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
@@ -386,7 +348,7 @@ impl Windows {
         };
         let (mut done, status) = super::kernel32::overlapped::ended(outcome)?;
         let failure = status.error();
-        if failure.is_some() && matches!(direction, Direction::Write) && file.and_then(|key| self.core.files.get(key)).is_some_and(|open| self.kernel32.mappings.largest_on(open.path()).is_some()) {
+        if failure.is_some() && matches!(direction, Direction::Write) && file.and_then(|key| self.core.files.get(key)).is_some_and(|open| self.own.kernel32.mappings.largest_on(open.path()).is_some()) {
             // 写像には書く要求を出すときに同じ内容を書いた (kernel32::mapping::written)。
             return Err(api::unsupported("WriteFile", crate::win::cases::Kernel32Case::MappedFileWriteFailed));
         }
@@ -446,46 +408,12 @@ impl Windows {
                 self.core.files.end(key, 0, None, env.host);
             }
         }
-        self.winmm.decks.forget(thread);
+        self.own.winmm.decks.forget(thread);
         if let Some((Pending::Whole { io, file, reader, answer }, _)) = entry.pending {
             // ファイル全体を読んだまま終わった。要求は kome が取消を求める。ファイルは、互換層が開いたものなら閉じる。
             self.core.transfers.remove(&io);
             // 写像の元のファイルはゲストのハンドルなので、要求だけを終えて閉じない。
-            let ours = match reader {
-                Whole::Profile => {
-                    self.kernel32.profile_reads.remove(&io);
-                    true
-                }
-                Whole::FontFile => {
-                    self.gdi32.font_reads.remove(&io);
-                    true
-                }
-                Whole::AddedFont => {
-                    self.gdiplus.font_reads.remove(&io);
-                    true
-                }
-                Whole::Section => {
-                    self.kernel32.section_reads.remove(&io);
-                    false
-                }
-                Whole::CursorFile | Whole::Library | Whole::Wave => true,
-                Whole::Movie => {
-                    self.winmm.movies.forget_read(io);
-                    true
-                }
-                Whole::Song => {
-                    self.quartz.forget_read(io);
-                    true
-                }
-                Whole::VersionInfo => {
-                    self.version.reads.remove(&io);
-                    true
-                }
-                Whole::Image => {
-                    self.kernel32.launches.remove(&io);
-                    true
-                }
-            };
+            let ours = self.forget_reading(reader, io);
             if answer.is_none() {
                 if ours {
                     self.core.files.finish_reading(file, 0, env.host);
@@ -495,41 +423,43 @@ impl Windows {
             }
         }
         if let Some((Pending::Section { cs }, _)) = entry.pending {
-            super::kernel32::sync::abandon(&mut self.kernel32, cs)?;
+            super::kernel32::sync::abandon(&mut self.own.kernel32, cs)?;
         }
         if let Some((Pending::Mutex { key }, _)) = entry.pending {
-            super::kernel32::mutex::left_waiting(&mut self.kernel32, key)?;
+            super::kernel32::mutex::left_waiting(&mut self.own.kernel32, key)?;
         }
-        super::kernel32::waitmany::forget(&mut self.kernel32, thread)?;
-        let parked = self.kernel32.parking.forget(thread);
+        super::kernel32::waitmany::forget(&mut self.own.kernel32, thread)?;
+        let parked = self.own.kernel32.parking.forget(thread);
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
-        super::kernel32::pipe::thread_exited(&mut self.kernel32, &self.core, env, thread, alive)?;
-        super::kernel32::lockex::thread_exited(&mut self.kernel32, &mut self.core, env, (thread, entry.pending.map(|(pending, _)| pending)), alive)?;
+        self.wide_exited(env, thread, alive)?;
+        super::kernel32::pipe::thread_exited(&mut self.own.kernel32, env, thread)?;
+        super::kernel32::lockex::thread_exited(&mut self.own.kernel32, &mut self.core, env, (thread, entry.pending.map(|(pending, _)| pending)), alive)?;
         if let Some((Pending::Overlapped { io }, _)) = entry.pending {
             super::kernel32::overlapped::abandon(self, env, io, alive)?;
         }
         if alive {
-            super::kernel32::ports::thread_exited(&mut self.kernel32, self.core.process, env, thread)?;
+            super::kernel32::ports::thread_exited(&mut self.own.kernel32, self.core.process, env, thread)?;
         }
-        super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
-        self.kernel32.fls.forget(thread);
-        self.kernel32.fibers.thread_exited(thread);
-        if super::user32::clipboard::thread_quits(&mut self.user32, thread) && alive {
+        super::kernel32::mutex::thread_exited(&mut self.own.kernel32, self.core.process, env, entry.id, alive)?;
+        self.own.kernel32.fls.forget(thread);
+        self.own.opengl32.thread_exited(thread);
+        self.own.kernel32.fibers.thread_exited(thread);
+        if super::user32::clipboard::thread_quits(&mut self.shared.user32, thread) && alive {
             return Err(crate::win::api::unsupported("CloseClipboard", super::cases::ClipboardCase::ThreadEnded));
         }
-        self.kernel32.loader.forget(thread);
+        self.own.kernel32.loader.forget(thread);
         if matches!(entry.pending, Some((Pending::Loader { .. }, _))) {
             self.loader_waited()?;
         }
         self.loader_thread_exited(env, thread, alive)?;
-        let (queue, props) = self.user32.thread_exited(thread);
-        super::user32::sent::thread_exited(&mut self.user32, env, thread, queue.as_ref(), alive)?;
-        super::user32::atoms::release_props(&mut self.kernel32.atoms, &props);
+        let (queue, props) = self.shared.user32.thread_exited(thread);
+        super::user32::sent::thread_exited(&mut self.shared.user32, env, thread, queue.as_ref(), alive)?;
+        super::user32::atoms::release_props(&mut self.own.kernel32.atoms, &props);
         if alive {
             if let Some(queue) = queue {
                 env.kernel.release_object(self.core.process, queue.wake)?;
             }
-            super::ws2_32::address::thread_exited(&mut self.ws2_32, &mut self.kernel32, thread);
+            super::ws2_32::address::thread_exited(&mut self.own.ws2_32, &mut self.own.kernel32, thread);
             self.release(env, entry.stack)?;
             self.release_system_page(env, entry.teb)?;
             if let Some((block, _)) = entry.tls {
@@ -546,6 +476,50 @@ impl Windows {
         let code = u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?;
         let last = self.core.records.finish(entry.id, code, env.host.wall().utc).or(Err(state("スレッドの記録が無い")))?;
         self.release_exit(env, last)
+    }
+
+    /// ファイル全体の読み取り `io` を待つ状態を、頼んだ DLL `reader` の側で忘れる。
+    #[flux_rs::spec(fn(&mut Self, Whole, IoId) -> bool)]
+    fn forget_reading(&mut self, reader: Whole, io: IoId) -> bool {
+        match reader {
+            Whole::Profile => {
+                self.own.kernel32.profile_reads.remove(&io);
+                true
+            }
+            Whole::FontFile => {
+                self.shared.gdi32.font_reads.remove(&io);
+                true
+            }
+            Whole::CollectionFont => {
+                self.own.gdiplus.font_reads.remove(&io);
+                true
+            }
+            Whole::Section => {
+                self.own.kernel32.section_reads.remove(&io);
+                false
+            }
+            Whole::CursorFile | Whole::Library | Whole::Wave => true,
+            Whole::Movie => {
+                self.own.winmm.movies.forget_read(io);
+                true
+            }
+            Whole::Song => {
+                self.own.quartz.forget_read(io);
+                true
+            }
+            Whole::VersionInfo => {
+                self.shared.version.reads.remove(&io);
+                true
+            }
+            Whole::Picture => {
+                self.own.windowscodecs.reads.remove(&io);
+                true
+            }
+            Whole::Image => {
+                self.own.kernel32.launches.remove(&io);
+                true
+            }
+        }
     }
 
     /// 消えたスレッドの記録の終了の資源 (`last`) を、プロセスが生きていれば手放す。
@@ -565,23 +539,24 @@ impl Windows {
         Ok(())
     }
 
-    /// ホストの資源を返す: 開いたファイルを全て閉じ、閉じていない音の流れを閉じる。終わり方に
+    /// ホストの資源を返す: 開いたファイルを全て閉じ、閉じていない音の流れと、開いたままの HTML の部品を閉じる。終わり方に
     /// 依らず、実行を終えるときに必ず通る ([`crate::run`] の `stop`)。二度目は何もしない。
     ///
     /// # 契約
     /// - 後: 開いたファイルを全て閉じ、閉じていない音の流れを閉じる知らせを出す。二度目は何もしない @test(a_step_limit_anywhere_returns_every_host_file)
-    /// - 変える: env, self.core, self.winmm, self.dsound
+    /// - 変える: env, self
     pub fn release_host(&mut self, env: &mut Env<'_>) {
         self.core.files.close_all(env.host);
-        for (target, object) in &mut self.dsound.objects {
+        self.pages_closed(env);
+        for (target, object) in &mut self.own.dsound.objects {
             if let dsound::Kind::Buffer(buffer) = &mut object.kind {
                 dsound::playback::close(buffer, env, *target);
             }
         }
-        self.winmm.movies.release(env);
-        self.winmm.audio.close(env);
-        self.winmm.decks.release(env);
-        for (handle, wave) in &mut self.winmm.waves {
+        self.own.winmm.movies.release(env);
+        self.own.winmm.audio.close(env);
+        self.own.winmm.decks.release(env);
+        for (handle, wave) in &mut self.own.winmm.waves {
             if !wave.closed {
                 wave.closed = true;
                 env.outputs.push(crate::host::Output::Sound(crate::host::Sound::Close { stream: crate::host::SoundStream(*handle) }));
@@ -603,18 +578,18 @@ impl Windows {
         self.core.handles.clear();
         self.release_host(env);
         self.core.records.clear();
-        self.kernel32.allocations.clear();
+        self.own.kernel32.allocations.clear();
         // ファイルのフォントの登録と版の情報の問い合わせと、読み込みの途中の写像の表はシステム全体なので、このプロセスの要求の分だけを外す。
         for io in self.core.transfers.keys() {
-            self.gdi32.font_reads.remove(io);
-            self.version.reads.remove(io);
-            self.kernel32.section_reads.remove(io);
+            self.shared.gdi32.font_reads.remove(io);
+            self.shared.version.reads.remove(io);
+            self.own.kernel32.section_reads.remove(io);
         }
         self.core.transfers.clear();
-        self.gdiplus.font_reads.clear();
-        self.kernel32.profile_reads.clear();
-        self.kernel32.launches.clear();
-        self.kernel32.sections.clear();
+        self.own.gdiplus.font_reads.clear();
+        self.own.kernel32.profile_reads.clear();
+        self.own.kernel32.launches.clear();
+        self.own.kernel32.sections.clear();
         if self.core.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }
     }
 }

@@ -19,19 +19,28 @@ pub struct Options {
     pub screen: Screen,
 }
 
-/// ゲストから見える画面の、始めの大きさ。Windows 実機で測った大きさだけがある (guest/screenhd.golden ほか)。
+/// ゲストから見える画面の、始めの大きさ。Windows 実機で測った大きさだけがある (guest/screenhd.golden・screen800.golden)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Screen {
     /// 1024x768 (CI の Windows 実機と同じ)。
     #[default]
     Xga,
+    /// 800x600。始めに全画面にする古い作品 (体験版 4025 など) が替える大きさ。
+    Svga,
     /// 1280x720。横に長い画面を要る作品のため。
     Hd,
 }
 
+#[cfg(kani)]
+impl kani::Arbitrary for Screen {
+    fn any() -> Screen {
+        Screen::ALL[kani::any_where(|at: &usize| *at < Screen::ALL.len())]
+    }
+}
+
 impl Screen {
     /// 測った全ての大きさ。
-    pub const ALL: [Screen; 2] = [Screen::Xga, Screen::Hd];
+    pub const ALL: [Screen; 3] = [Screen::Xga, Screen::Svga, Screen::Hd];
 
     /// 幅と高さ (画素)。
     ///
@@ -40,10 +49,10 @@ impl Screen {
     #[must_use]
     ///
     /// 篩型で絞らない: 引数の種類ごとに決まった値を返すだけ
-    #[flux_rs::spec(fn(Self) -> (i32, i32))]
     pub const fn size(self) -> (i32, i32) {
         match self {
             Screen::Xga => (1024, 768),
+            Screen::Svga => (800, 600),
             Screen::Hd => (1280, 720),
         }
     }
@@ -56,6 +65,7 @@ impl Screen {
     pub const fn name(self) -> &'static str {
         match self {
             Screen::Xga => "1024x768",
+            Screen::Svga => "800x600",
             Screen::Hd => "1280x720",
         }
     }
@@ -89,7 +99,6 @@ impl CodePage {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号はどの値でも (欄を返すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn number(self) -> u32 {
         match self {
             CodePage::Japanese => 932,
@@ -104,7 +113,6 @@ impl CodePage {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号はどの値でも (欄を返すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn oem(self) -> u32 {
         match self {
             CodePage::Japanese => 932,
@@ -216,7 +224,6 @@ impl FontList {
     #[must_use]
     ///
     /// 篩型で絞らない: 二つの真偽を合わせるだけ
-    #[flux_rs::spec(fn(Self, bool) -> bool)]
     pub const fn shows(self, held: bool) -> bool {
         match self {
             FontList::Supplied => held,
@@ -264,8 +271,8 @@ impl<'a> ExeName<'a> {
     }
 }
 
-/// 名前を与えない実行の、実行ファイルの名前。製品のコードは実行ファイルの名前を書かない
-/// (lint compat-titles) ので、拡張子を付けない。
+/// 名前を与えない実行の、実行ファイルの名前。製品のコードは実行ファイルの名前を書かないので、
+/// 拡張子を付けない。
 pub const DEFAULT_NAME: ExeName<'static> = ExeName("program");
 
 /// コマンド行の、実行ファイルの名前の後の引数の部分。タブの他の制御文字を含まない。ASCII でない文字は、プロセスが読むとき既定の
@@ -302,7 +309,6 @@ impl<'a> Arguments<'a> {
 /// # 契約
 /// - 後: 空か、空白・タブ・`"` を含む引数だけを `"` で囲み、`"` の前と囲みの終わりの前の `\` を二倍にし、中の `"` に `\` を付けて、
 ///   空白一つで並べたもの @test(joined_arguments_split_back_into_the_same_list)
-#[flux_rs::spec(fn(&[String]) -> String)]
 #[must_use]
 pub fn join_arguments(arguments: &[String]) -> String {
     let mut line = String::new();
@@ -361,7 +367,6 @@ pub struct Program<'a> {
 impl<'a> From<&'a [u8]> for Program<'a> {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (持つだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Program)]
     fn from(exe: &'a [u8]) -> Program<'a> {
         Program::exe(exe)
     }
@@ -370,7 +375,6 @@ impl<'a> From<&'a [u8]> for Program<'a> {
 impl<'a> From<&'a Vec<u8>> for Program<'a> {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (持つだけ)
-    #[flux_rs::spec(fn(&Vec<u8>) -> Program)]
     fn from(exe: &'a Vec<u8>) -> Program<'a> {
         Program::exe(exe)
     }
@@ -384,7 +388,6 @@ impl<'a> Program<'a> {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Program)]
     pub const fn exe(exe: &'a [u8]) -> Program<'a> {
         Program { exe, libraries: &[], name: DEFAULT_NAME, arguments: Arguments::NONE, fonts: &[], font_list: FontList::Supplied, stdin: Stdin::Nul }
     }
@@ -396,7 +399,6 @@ impl<'a> Program<'a> {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(Self, &[Library]) -> Program)]
     pub const fn with_libraries(self, libraries: &'a [Library<'a>]) -> Program<'a> {
         Program { libraries, ..self }
     }
@@ -426,7 +428,6 @@ impl<'a> Program<'a> {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(Self, &[MachineFont]) -> Program)]
     pub const fn with_fonts(self, fonts: &'a [MachineFont<'a>]) -> Program<'a> {
         Program { fonts, ..self }
     }
@@ -438,7 +439,6 @@ impl<'a> Program<'a> {
     #[must_use]
     ///
     /// 篩型で絞らない: 二つの値のどちらかを持つだけ
-    #[flux_rs::spec(fn(Self, FontList) -> Program)]
     pub const fn listing(self, font_list: FontList) -> Program<'a> {
         Program { font_list, ..self }
     }

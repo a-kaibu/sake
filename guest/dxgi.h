@@ -1,5 +1,5 @@
 /* DXGI のゲストが使う宣言。SDK のヘッダには依存しない。方法は仮想関数の表の番号 (SDK の dxgi1_2.h・dxgi1_3.h の宣言の順) で呼ぶ。
- * 番号の並びは crates/sake/src/win/dxgi/vtables.rs と同じ (sake-lint の com-vtables が確かめる)。 */
+ * 番号の並びは crates/sake/src/win/dxgi/vtables.rs と同じ (試験 com_vtables が確かめる)。 */
 #ifndef SAKE_GUEST_DXGI_H
 #define SAKE_GUEST_DXGI_H
 

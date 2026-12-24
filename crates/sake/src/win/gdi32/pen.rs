@@ -5,6 +5,7 @@
 //! 正にし、PS_NULL の色を 0 にする。色の上位のバイト (PALETTEINDEX・PALETTERGB と他の値) は変えない。
 //! LOGPEN の太さの y は常に 0 (CreatePenIndirect の y は読まない)。
 
+use crate::win::args::{Color, Extent, Flags, Hbrush, Number};
 use crate::win::gdi32::colorref::ColorRef;
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
@@ -59,7 +60,6 @@ impl Pen {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(u32, i32, ColorRef) -> Option<Pen>)]
     pub const fn made(style: u32, width: i32, color: ColorRef) -> Option<Self> {
         let kind = style & !PS_GEOMETRIC;
         if kind > MEASURED_STYLE {
@@ -77,7 +77,6 @@ impl Pen {
     #[must_use]
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(Self) -> [u8; 16])]
     pub fn logpen(self) -> [u8; 16] {
         let mut bytes = [0u8; 16];
         for (slot, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip([self.style, self.width, 0, self.color.word()]) {
@@ -95,7 +94,6 @@ impl Pen {
     #[must_use]
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(Self) -> [u8; 24])]
     pub fn extlogpen(self) -> [u8; 24] {
         let mut bytes = [0u8; 24];
         for (slot, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip([self.style, self.width, 0, self.color.word(), 0, 0]) {
@@ -139,9 +137,9 @@ fn insert_pen(ctx: &mut Ctx<'_, '_, Gdi>, pen: Pen) -> Result<Reply, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, color): (u32, u32, u32)) -> Result<Reply, End> {
-    make(ctx, "CreatePen", style, width.cast_signed(), color)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Flags, Extent, Color)) -> Result<Reply, End>)]
+fn create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, color): (Flags, Extent, Color)) -> Result<Reply, End> {
+    make(ctx, "CreatePen", style.0, width.0, color.0)
 }
 
 /// # 契約
@@ -151,9 +149,9 @@ fn create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, color): (u32, u32, u32)
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn create_pen_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result<Reply, End> {
-    let bytes = match ctx.read_or_raise::<[u8; 16]>(Va::new(logical))? {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
+fn create_pen_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (Va,)) -> Result<Reply, End> {
+    let bytes = match ctx.read_or_raise::<[u8; 16]>(logical)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
@@ -173,29 +171,29 @@ fn create_pen_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn ext_create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, brush, style_count, user_style): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Flags, Extent, Hbrush, Number, Va)) -> Result<Reply, End>)]
+fn ext_create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, brush, style_count, user_style): (Flags, Extent, Hbrush, Number, Va)) -> Result<Reply, End> {
     const API: &str = "ExtCreatePen";
-    if style_count != 0 || user_style != 0 {
+    if style_count.0 != 0 || user_style.get() != 0 {
         return Err(unsupported(API, Gdi32Case::UserStyle));
     }
-    let [brush_style, color, _] = match ctx.read_or_raise::<[u32; 3]>(Va::new(brush))? {
+    let [brush_style, color, _] = match ctx.read_or_raise::<[u32; 3]>(Va::new(brush.0))? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
     if brush_style != 0 {
         return Err(unsupported(API, Gdi32Case::NonSolidBrush));
     }
-    let kind = style & 0xF;
-    let geometric = style & PS_GEOMETRIC != 0;
+    let kind = style.0 & 0xF;
+    let geometric = style.0 & PS_GEOMETRIC != 0;
     if !geometric {
         // 化粧のペン: 種類 0 から 5 と 8、太さは 1 のみ。
-        if !(kind <= 5 || kind == 8) || style & !0xF != 0 || width != 1 {
+        if !(kind <= 5 || kind == 8) || style.0 & !0xF != 0 || width.0 != 1 {
             return ctx.fail(WinError::INVALID_PARAMETER, 0);
         }
     }
     let color = if kind == PS_NULL { ColorRef(0) } else { ColorRef(color) };
-    insert_pen(ctx, Pen { style, width, color, ext: kind != PS_NULL })
+    insert_pen(ctx, Pen { style: style.0, width: width.0.cast_unsigned(), color, ext: kind != PS_NULL })
 }
 
 /// GetObjectA のペン: LOGPEN を書く。

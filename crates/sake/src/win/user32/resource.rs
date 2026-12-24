@@ -5,6 +5,8 @@
 //! 資源のディレクトリのあるモジュールからは、共有の (LR_SHARED) 16x16 のアイコンだけを読む (guest/bgiwin.golden)。その他の像、
 //! 系の像 (hinst が NULL)、ファイルからの読み込みは止める。
 
+use sake_num::Clamped;
+use crate::win::args::{DataLength, Extent, Flags, Hinstance, Number, ValueType};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -50,9 +52,6 @@ pub(in crate::win) struct ModuleResources(Option<crate::pe::Resources>);
 
 impl ModuleResources {
     /// イメージから取り出した資源のディレクトリを持つ。
-    ///
-    /// # 契約
-    /// - 後: `resources` を持ち、`Core::resources_of` だけが読む
     pub(in crate::win) const fn hold_resources(resources: Option<crate::pe::Resources>) -> Self {
         Self(resources)
     }
@@ -71,7 +70,6 @@ impl crate::win::Core {
     /// - 後: そのモジュールの資源のディレクトリ (無ければ `None`) @test(sake::guests image::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Result<Option<&crate::pe::Resources>, NotModule>)]
     pub(in crate::win) fn resources_of(&self, hinst: u32) -> Result<Option<&crate::pe::Resources>, NotModule> {
         if hinst == self.image_base {
             return Ok(self.image_resources.0.as_ref());
@@ -86,7 +84,6 @@ impl crate::win::Core {
 /// - 後: IMAGE_ICON で 16x16、旗が LR_SHARED だけなら真 @kani(user_shared_small_icon) @test(sake::guests bgiwin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, [u32; 2], u32) -> bool)]
 const fn is_shared_small_icon(kind: u32, [width, height]: [u32; 2], flags: u32) -> bool {
     kind == IMAGE_ICON && width == SMALL_ICON && height == SMALL_ICON && flags == LR_SHARED
 }
@@ -100,23 +97,23 @@ const fn is_shared_small_icon(kind: u32, [width, height]: [u32; 2], flags: u32) 
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn load_image_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name, kind, cx, cy, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End>)]
+fn load_image_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name, kind, cx, cy, flags): (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End> {
     const API: &str = "LoadImageA";
-    if hinst == 0 {
+    if hinst.0 == 0 {
         return Err(unsupported(API, User32Case::NullInstanceSystemImage));
     }
-    if flags & LR_LOADFROMFILE != 0 {
+    if flags.0 & LR_LOADFROMFILE != 0 {
         return Err(unsupported(API, User32Case::LoadFromFile));
     }
-    if kind > IMAGE_LAST {
+    if kind.0 > IMAGE_LAST {
         return Err(unsupported(API, User32Case::OtherImageType));
     }
-    let Ok(resources) = ctx.core().resources_of(hinst) else {
+    let Ok(resources) = ctx.core().resources_of(hinst.0) else {
         return Err(unsupported(API, User32Case::NotImageHandle));
     };
     if resources.is_some() {
-        if is_shared_small_icon(kind, [cx, cy], flags) {
+        if is_shared_small_icon(kind.0, [cx.0, cy.0].map(i32::cast_unsigned), flags.0) {
             return super::rescursor::load_icon(ctx, super::Encoding::Ansi, API, (hinst, name), super::cursor::IconSize::Small);
         }
         return Err(unsupported(API, User32Case::ModuleImageWithResources));
@@ -139,8 +136,7 @@ enum StringApi {
 }
 
 impl StringApi {
-    /// # 契約
-    /// - 後: 止まった理由に載せる入り口の名前
+    /// 止まった理由に載せる入り口の名前。
     const fn name(self) -> &'static str {
         match self {
             Self::Ansi => "LoadStringA",
@@ -158,14 +154,14 @@ impl StringApi {
 /// - 失敗: 変えうる ctx — 文字列を書いた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Number, Va, DataLength)) -> Result<Reply, End>)]
+fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (Hinstance, Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "LoadStringA";
-    let size = i32::from_ne_bytes(size.to_ne_bytes());
+    let size = i32::from_ne_bytes(size.0.to_ne_bytes());
     let Ok(room) = u32::try_from(size) else {
         return Err(unsupported(API, User32Case::NegativeLength));
     };
-    let text = string_resource(StringApi::Ansi, ctx, hinst, id)?;
+    let text = string_resource(StringApi::Ansi, ctx, hinst.0, id.0)?;
     if room == 0 {
         return match text {
             Some(text) if !text.is_empty() => Ok(Reply::Return(u32::MAX)),
@@ -174,13 +170,13 @@ fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u
     }
     let units = text.as_deref().unwrap_or_default();
     let bytes = ansi(units, ctx.core().code_page).ok_or(unsupported(API, User32Case::CharNotAnsi))?;
-    let keep = usize::try_from(room.saturating_sub(1)).unwrap_or(usize::MAX).min(bytes.len());
+    let keep = usize::clamped(room.saturating_sub(1)).min(bytes.len());
     if keep < bytes.len() && ctx.core().code_page == CodePage::Japanese && !units.iter().all(|unit| *unit < 0x80) {
         return Err(unsupported(API, User32Case::TruncateNonAscii932));
     }
     let mut written = bytes.get(..keep).unwrap_or_default().to_vec();
     written.push(0);
-    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &written).or_fault()?.is_err() {
+    if abi::write_bytes(ctx.core().process, ctx.env(), buffer, &written).or_fault()?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableReceiver));
     }
     let count = u32::try_from(keep).map_err(|_| unsupported(API, User32Case::StringOver4GiB))?;
@@ -199,15 +195,15 @@ fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u
 /// - 失敗: 変えうる ctx — 書けない受け取り先の範囲は何も書かない。成功後の最後のエラーの設定で止まりうる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn load_string_w(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Number, Va, DataLength)) -> Result<Reply, End>)]
+fn load_string_w(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (Hinstance, Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "LoadStringW";
-    let room = u32::try_from(size.cast_signed()).map_err(|_| unsupported(API, User32Case::NegativeLength))?;
+    let room = u32::try_from(size.0.cast_signed()).map_err(|_| unsupported(API, User32Case::NegativeLength))?;
     let room = NonZeroU32::new(room).ok_or(unsupported(API, User32Case::ZeroLengthPointerReturn))?;
-    let text = string_resource(StringApi::Wide, ctx, hinst, id)?;
+    let text = string_resource(StringApi::Wide, ctx, hinst.0, id.0)?;
     let units = text.as_deref().unwrap_or_default();
     let (bytes, count) = wide_bytes(units, room);
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &bytes).or_unsupported(API, User32Case::UnwritableReceiver)?;
+    abi::write_bytes(ctx.core().process, ctx.env(), buffer, &bytes).or_unsupported(API, User32Case::UnwritableReceiver)?;
     match text {
         None => ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0),
         Some(_) => Ok(Reply::Return(count)),
@@ -220,9 +216,8 @@ fn load_string_w(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u
 /// - 後: `len` と `room - 1` の小さい方 @test(wide_store_checks_the_written_range_before_mutating)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(usize, NonZeroU32) -> u32)]
 fn wide_count(len: usize, room: NonZeroU32) -> u32 {
-    u32::try_from(len).unwrap_or(u32::MAX).min(room.get().saturating_sub(1))
+    u32::clamped(len).min(room.get().saturating_sub(1))
 }
 
 /// UTF-16LE の出力と終端のバイトと、終端を除く個数。一つの範囲として書くので、書けない所があれば何も書かない
@@ -232,7 +227,6 @@ fn wide_count(len: usize, room: NonZeroU32) -> u32 {
 /// - 後: `wide_count` 個の単位と終端 0 の UTF-16LE のバイトと、終端を除く個数 @test(wide_store_checks_the_written_range_before_mutating)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u16], NonZeroU32) -> (Vec<u8>, u32))]
 fn wide_bytes(units: &[u16], room: NonZeroU32) -> (Vec<u8>, u32) {
     let count = wide_count(units.len(), room);
     let mut bytes: Vec<u8> = units.iter().take(host_len(count)).flat_map(|unit| unit.to_le_bytes()).collect();
@@ -313,7 +307,6 @@ fn block_string(api: StringApi, ctx: &mut Ctx<'_, '_, User>, module: u32, data: 
 /// - 後: `index` 番目にある文字列の範囲、空の欄も含む @test(checked_entries_distinguish_empty_from_truncated)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u16], u32, u32) -> Option<&[u16]>)]
 fn block_entry(mut units: &[u16], index: u32, slots: u32) -> Option<&[u16]> {
     let mut found = None;
     for slot in 0..slots {

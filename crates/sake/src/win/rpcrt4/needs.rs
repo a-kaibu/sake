@@ -1,5 +1,5 @@
 //! rpcrt4 が他の DLL に頼むこと。rpcrt4 の処理の関数が自分の状態 ([`super::Rpcrt4`]) と
-//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
+//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use crate::end::End;
 use crate::win::ctx::Ctx;
@@ -16,7 +16,7 @@ use super::Rpcrt4;
 #[flux_rs::spec(fn(&mut Ctx<Rpcrt4>) -> [u8; 16])]
 pub(super) fn next_guid(ctx: &mut Ctx<'_, '_, Rpcrt4>) -> [u8; 16] {
     let (win, _) = ctx.whole();
-    win.ole32.co_init.next_guid()
+    win.own.ole32.co_init.next_guid()
 }
 
 /// 既定のコードページのバイト `bytes` の、W の文字列。
@@ -26,7 +26,6 @@ pub(super) fn next_guid(ctx: &mut Ctx<'_, '_, Rpcrt4>) -> [u8; 16] {
 /// - 後: 文字ごとの単位 @test(sake::guests uuid::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Rpcrt4>, &[u8]) -> Option<Vec<u16>>)]
 pub(super) fn widened(ctx: &Ctx<'_, '_, Rpcrt4>, bytes: &[u8]) -> Option<Vec<u16>> {
     codepage::wide(bytes, ctx.core().code_page)
 }

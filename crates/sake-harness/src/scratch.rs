@@ -5,8 +5,7 @@
 //! `create_dir` (在れば失敗する) で名前を取るので、同時に作っても二つが同じディレクトリを
 //! 得ることは無い。大域の数え (static) は使わない: 名前が埋まっていたら次の番号を試す。
 //! 落ちた試験 (panic) の後でも [`Drop`] が消す。
-//!
-//! sake-lint の ARCH006-test-isolation が、`std::env::temp_dir` をここ以外で使わないことを確かめる。
+//! 試験の一時ディレクトリは必ずここで作る。
 
 use std::io;
 use std::path::{Path, PathBuf};

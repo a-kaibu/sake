@@ -138,12 +138,6 @@ impl Cursor<'_> {
     }
 
     /// 8 ビットの即値を符号拡張して読む。
-    ///
-    /// # 契約
-    /// - 拒む: 次のバイトを読めなければ `u8` と同じ誤り
-    /// - 後: 次のバイトを符号拡張した 32 ビットの値を返し、一つ読み進める
-    /// - 変える: self.at
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(self: &mut Cursor[@len, @at]) -> Result<u32{v: v < 128 || 4294967168 <= v}, DecodeError>[can_read(at, len, 1)]
         ensures self: Cursor[len, read_pos(at, len, 1)])]
     fn i8(&mut self) -> Result<u32, DecodeError> {
@@ -151,12 +145,6 @@ impl Cursor<'_> {
     }
 
     /// 幅 `width` の即値を読む。
-    ///
-    /// # 契約
-    /// - 拒む: 幅 `width` のバイト数を読めなければ `u8` と同じ誤り
-    /// - 後: 幅 `width` の即値 (小さい順) を返し、その分だけ読み進める
-    /// - 変える: self.at
-    /// - 失敗: 変えうる self.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
     #[flux_rs::spec(fn(self: &mut Cursor[@len, @at], width: Width[@w]) -> Result<u32{
         v: if w == Width::W8 { v < 256 } else if w == Width::W16 { v < 65536 } else { true }
     }, DecodeError>[
@@ -174,12 +162,6 @@ impl Cursor<'_> {
     }
 
     /// 8 ビットの即値を符号拡張し、幅 `width` に切り詰めて読む。
-    ///
-    /// # 契約
-    /// - 拒む: 次のバイトを読めなければ `u8` と同じ誤り
-    /// - 後: 次のバイトを符号拡張して幅 `width` に切り詰めた値を返し、一つ読み進める
-    /// - 変える: self.at
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(self: &mut Cursor[@len, @at], width: Width[@w]) -> Result<u32{
         v: if w == Width::W8 { v < 256 } else if w == Width::W16 { v < 65536 } else { true }
     }, DecodeError>[can_read(at, len, 1)]
@@ -204,8 +186,7 @@ pub enum Rm {
 }
 
 impl Rm {
-    /// # 契約
-    /// - 後: レジスタの番号なら幅 `width` のレジスタのオペランド、メモリならそのメモリ
+    /// レジスタの番号なら幅 `width` のレジスタのオペランド、メモリならそのメモリ。
     const fn place(self, width: Width) -> Place {
         match self {
             Rm::Reg(bits) => Place::Reg(RegRef::from_bits(width, bits)),
@@ -214,10 +195,6 @@ impl Rm {
     }
 
     /// メモリのオペランドだけを許す命令のためのもの。レジスタなら命令は定義されていない。
-    ///
-    /// # 契約
-    /// - 拒む: レジスタの形なら `Invalid` (メモリだけを許す命令)
-    /// - 後: メモリのオペランド
     const fn memory(self) -> Result<MemRef, DecodeError> {
         match self {
             Rm::Reg(_) => Err(DecodeError::Invalid),
@@ -228,12 +205,6 @@ impl Rm {
 
 /// ModRM (と SIB、変位) を読む。reg の欄の 3 ビットと、r/m の側を返す。番地の幅が 16 ビット (0x67) なら
 /// 16 ビットの形 ([`modrm16`]) で読む。
-///
-/// # 契約
-/// - 拒む: ModRM・SIB・変位を読めなければ `u8` と同じ誤り
-/// - 後: reg の欄の 3 ビットと、r/m の側 (レジスタの番号か、接頭辞のセグメントと番地の幅のメモリの番地の式) を返し、読んだ分だけ進める
-/// - 変える: cur.at, cur.stack_based
-/// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes) -> Result<(RegBits, Rm), DecodeError>[#ok]
     ensures cur: Cursor[len, #out], at <= out, ok => at < out)]
 fn modrm(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<(RegBits, Rm), DecodeError> {
@@ -278,13 +249,6 @@ const fn on_the_stack(base: Option<Reg>) -> bool {
 /// 16 ビットの番地の ModRM のメモリの形 (SIB は無い): r/m 0 から 7 は BX+SI・BX+DI・BP+SI・BP+DI・SI・DI・
 /// BP・BX、mode 0 の r/m 6 は 16 ビットの変位だけ。mode 1 は 8 ビットの変位を符号拡張し、mode 2 は 16 ビット
 /// の変位を足す。和は実行のときに 2^16 で回す。
-///
-/// # 契約
-/// - 前: `mode` は 0 から 2、`rm` は 0 から 7 @flux
-/// - 拒む: 変位を読めなければ `u8` と同じ誤り
-/// - 後: r/m と mode の 16 ビットの番地の式 (基底、倍率 1 の指標、変位、16 ビットの幅) を返し、変位の分だけ進める
-/// - 変える: cur.at, cur.stack_based
-/// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], seg: Seg, mode: u8{v: v < 3}, rm: RegBits) -> Result<MemRef, DecodeError>
     ensures cur: Cursor[len, #out], at <= out)]
 fn modrm16(cur: &mut Cursor<'_>, seg: Seg, mode: u8, rm: RegBits) -> Result<MemRef, DecodeError> {
@@ -326,18 +290,12 @@ struct Prefixes {
 
 impl Prefixes {
     /// 8 ビットでない方の幅。
-    ///
-    /// # 契約
-    /// - 後: 8 ビットでない方の幅 (0x66 があれば 16、無ければ 32 ビット)
     #[flux_rs::spec(fn(self: &Self[@narrow]) -> Width[if narrow { Width::W16 } else { Width::W32 }])]
     const fn wide(&self) -> Width {
         if self.narrow { Width::W16 } else { Width::W32 }
     }
 
     /// 最下位ビットが 0 なら 8 ビット、1 なら [`Prefixes::wide`] の命令の幅。
-    ///
-    /// # 契約
-    /// - 後: 番号の最下位ビットが 0 なら 8 ビット、1 なら [`Prefixes::wide`]
     #[flux_rs::spec(fn(self: &Self[@narrow], opcode: u8[@op]) -> Width[
         if op % 2 == 0 { Width::W8 } else if narrow { Width::W16 } else { Width::W32 }
     ])]
@@ -346,10 +304,6 @@ impl Prefixes {
     }
 
     /// スタックや EIP を 16 ビットで扱う形は、この実行器の対応範囲に無い。
-    ///
-    /// # 契約
-    /// - 拒む: 0x66 があれば `Unsupported` (スタックや EIP を 16 ビットで扱う形)
-    /// - 後: なし
     #[flux_rs::spec(fn(self: &Self[@narrow]) -> Result<(), DecodeError>[!narrow])]
     const fn only_wide(&self) -> Result<(), DecodeError> {
         if self.narrow { Err(DecodeError::Unsupported) } else { Ok(()) }
@@ -401,11 +355,6 @@ fn read_prefixes(cur: &mut Cursor<'_>) -> Result<(Prefixes, u8), DecodeError> {
 }
 
 /// 命令の番号 `opcode` を読んだ後の続きを解読する。
-///
-/// # 契約
-/// - 前: `cur` は接頭辞と番号 `opcode` を読み終えた位置 @caller
-/// - 拒む: 続きを解読できなければその誤り、LOCK を付けられない命令に LOCK があれば `Invalid`
-/// - 後: 命令の長さ (読み終えた位置)・意味・不可分か (LOCK か、メモリと交換する XCHG なら不可分)・セグメントを替える接頭辞
 #[flux_rs::spec(fn(cur: Cursor[@len, @at], prefixes: &Prefixes, opcode: u8, eip: u32) -> Result<Inst, DecodeError>
     requires 1 <= at)]
 fn finish(mut cur: Cursor<'_>, prefixes: &Prefixes, opcode: u8, eip: u32) -> Result<Inst, DecodeError> {
@@ -414,10 +363,6 @@ fn finish(mut cur: Cursor<'_>, prefixes: &Prefixes, opcode: u8, eip: u32) -> Res
 }
 
 /// 命令 `op` が不可分か。
-///
-/// # 契約
-/// - 拒む: LOCK を付けられない命令に LOCK があれば `Invalid`
-/// - 後: LOCK があるか、メモリと交換する XCHG なら不可分
 fn atomicity(prefixes: &Prefixes, op: &Op) -> Result<Atomicity, DecodeError> {
     if prefixes.lock && !lockable(op) {
         return Err(DecodeError::Invalid);
@@ -441,9 +386,6 @@ pub(crate) mod parts {
 }
 
 /// LOCK を付けてよい命令か (メモリを読んで書き換えるものだけ)。
-///
-/// # 契約
-/// - 後: メモリを読んで書き換える命令 (CMP・TEST・BT を除く) なら `true`
 fn lockable(op: &Op) -> bool {
     let memory = |place: &Place| matches!(place, Place::Mem(_));
     match op {
@@ -497,35 +439,17 @@ fn lockable(op: &Op) -> bool {
 }
 
 /// 命令の終わり (`cur` の現在位置) からの相対で表した分岐先。
-///
-/// # 契約
-/// - 前: `cur` は命令の終わりの位置 @caller
-/// - 後: `eip` + 命令の長さ + `offset` (2^32 で回る)
 #[flux_rs::spec(fn(cur: &Cursor[@len, @at], eip: u32[@e], offset: u32[@o]) -> u32[wrap32(wrap32(e + at) + o)])]
 fn relative(cur: &Cursor<'_>, eip: u32, offset: u32) -> u32 {
     eip.wrapping_add(crate::u8_to_u32(cur.at)).wrapping_add(offset)
 }
 
 /// 位置 `offset` を幅 `width` で回したもの。
-///
-/// # 契約
-/// - 後: 幅が 16 ビットなら `offset` の下位 16 ビット、32 ビットなら `offset`
-///
-/// 篩型で絞らない: ビットの切り出しの値は篩型に載らない
-#[flux_rs::spec(fn(Width, u32) -> u32)]
 const fn wrapped(width: Width, offset: u32) -> u32 {
     offset & width.mask()
 }
 
 /// 命令の終わりから 8 ビットの符号つきの相対で表した分岐先を読む。
-///
-/// # 契約
-/// - 拒む: 次のバイトを読めなければ `u8` と同じ誤り
-/// - 後: 命令の終わり + 相対 (オペランドの幅で回る) を返し、一つ読み進める
-/// - 変える: cur.at
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 分岐先は 2^16 か 2^32 で回る値で、添字には使わない
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, eip: u32) -> Result<u32, DecodeError>
     ensures cur: Cursor[len, #out], at <= out)]
 fn short_target(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> Result<u32, DecodeError> {
@@ -534,14 +458,6 @@ fn short_target(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> Result<u
 }
 
 /// 命令の終わりからオペランドの幅の相対で表した分岐先を読む。
-///
-/// # 契約
-/// - 拒む: 相対を読めなければ `u8` と同じ誤り
-/// - 後: 命令の終わり + 相対 (オペランドの幅で回る) を返し、その分だけ読み進める
-/// - 変える: cur.at
-/// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
-///
-/// 篩型で絞らない: 分岐先は 2^16 か 2^32 で回る値で、添字には使わない
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, eip: u32) -> Result<u32, DecodeError>
     ensures cur: Cursor[len, #out], at <= out)]
 fn near_target(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> Result<u32, DecodeError> {

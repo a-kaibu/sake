@@ -1,10 +1,21 @@
 //! 重なるウィンドウの出入りで変わる、下のウィンドウの更新の領域。
 
-use crate::win::gdi32::surface::Area;
+use crate::win::gdi32::surface::{Area, Region};
 
 use super::{Rect, Window};
 
 impl Window {
+    /// クライアントの全体を更新の領域にして消去を求める。
+    ///
+    /// # 契約
+    /// - 後: 更新の領域はクライアントの全体、消去を求める @test(sake::guests bootdlg::the_default_host_matches_windows)
+    /// - 変える: self.erase, self.update
+    pub(super) fn renew(&mut self) {
+        let (width, height) = self.client.size();
+        self.update.replace(Region::rect(Area::at(0, 0, i64::from(width), i64::from(height))));
+        self.erase = true;
+    }
+
     /// 上にあったウィンドウが消えたか現れた長方形 `rect` (画面の座標) の描き直しを求める。
     ///
     /// # 契約
@@ -47,8 +58,7 @@ impl Window {
 /// - 後: 画面の点が `rect` の中にあるのは、点から `origin` を引いた点が範囲の中にあるとき @kani(user_uncover_local)
 ///
 /// 篩型で絞らない: 座標はどの値でも (64 ビットで引く)
-#[flux_rs::spec(fn(Rect, (i32, i32)) -> Area)]
-fn local(rect: Rect, (left, top): (i32, i32)) -> Area {
+pub(super) fn local(rect: Rect, (left, top): (i32, i32)) -> Area {
     let side = |value: i32, origin: i32| i64::from(value).saturating_sub(i64::from(origin));
     Area { left: side(rect.left, left), top: side(rect.top, top), right: side(rect.right, left), bottom: side(rect.bottom, top) }
 }

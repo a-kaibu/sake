@@ -18,7 +18,6 @@ use crate::win::{Reply, TlsReason};
 /// - 後: 0 でない共有の HICON @test(sake::guests dxsound::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルは user32 の表の値 (渡すだけ)
-#[flux_rs::spec(fn() -> u32)]
 pub(super) fn driver_icon() -> u32 {
     icons::application_icon()
 }
@@ -39,7 +38,6 @@ pub(super) enum Text {
 /// - 後: 後ろを 0 で埋めた欄 @test(sake::guests acmadmin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&Ctx<Msacm32>, &[u8], Text, usize) -> Option<Vec<u8>>)]
 pub(super) fn text(ctx: &Ctx<'_, '_, Msacm32>, bytes: &[u8], text: Text, room: usize) -> Option<Vec<u8>> {
     let mut units = wide(bytes, CodePage::Western)?;
     match text {
@@ -62,7 +60,6 @@ pub(super) fn text(ctx: &Ctx<'_, '_, Msacm32>, bytes: &[u8], text: Text, room: u
 /// - 後: 初めの語はそのまま。文字の欄は初めの 0 までを直し、後ろは 0 @test(sake::guests acmuser::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (短ければ 0)
-#[flux_rs::spec(fn(&Ctx<Msacm32>, &[u8], usize, &[u32]) -> Option<Vec<u8>>)]
 pub(super) fn narrowed(ctx: &Ctx<'_, '_, Msacm32>, block: &[u8], words: usize, rooms: &[u32]) -> Option<Vec<u8>> {
     let mut bytes = block.get(..words)?.to_vec();
     let mut units = block.get(words..)?.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair));
@@ -122,7 +119,6 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Msacm32>, start: u32) -> bool {
 /// - 後: 終わりの 0 までのバイト @test(sake::guests acmuser::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表に無ければ拒む)
-#[flux_rs::spec(fn(&Ctx<Msacm32>, u32) -> Option<Vec<u8>>)]
 pub(super) fn module_alias(ctx: &Ctx<'_, '_, Msacm32>, module: u32) -> Option<Vec<u8>> {
     let win = ctx.view();
     let mut units = wide(win.module_path(module)?, win.core.code_page)?;

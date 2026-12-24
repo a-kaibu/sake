@@ -5,13 +5,20 @@
 //! - 押しボタン: 外の縁は上と左が COLOR_3DHILIGHT・下と右が COLOR_3DDKSHADOW、内の縁は COLOR_3DLIGHT と COLOR_3DSHADOW。押している間は
 //!   上と左が COLOR_3DDKSHADOW と COLOR_3DSHADOW、下と右が COLOR_3DHILIGHT と COLOR_3DLIGHT (guest/ctlpaint.golden)。既定の
 //!   押しボタンはその外に COLOR_WINDOWFRAME の枠があり、縁は 1 だけ内になり、押している間の縁は COLOR_3DSHADOW の一重。
-//!   フォーカスの点線は縁から 3 だけ内。文字は、下線の 1 行を足した高さの真ん中で、押している間は右と下へ 1 ずれる。
+//!   フォーカスの点線は縁から 3 だけ内。文字は、下線の 1 行を足した高さの真ん中で、押している間は右と下へ 1 ずれ、使えないとチェック ボックスと同じ (guest/sfxpress.golden)。
 //! - チェック ボックス: 左の、高さの真ん中に 13 × 13 の沈んだ箱。文字は左から [`check_text`]、フォーカスの点線は文字を
 //!   左と上に 1、右に 1、下に 2 だけ囲み、コントロールの中に収める。無効なら箱の内は COLOR_3DFACE、印は COLOR_3DSHADOW、文字は右下に 1 ずれた COLOR_3DHILIGHT の上の COLOR_3DSHADOW。
 //!   使えないボタンの文字は、フォントの品質によらず白黒の画素。フォーカスの点線は、COLOR_3DFACE との排他的論理和。
 //! - 組の枠: 文字の高さの半分から下の、刻んだ線の矩形。文字は左から 9 で、その左右 2 までは線を消す。
 //! - コンボボックス: 沈んだ縁 (2) の内をブラシで塗り、右に 17 の幅の浮いたボタンと下向きの三角 ([`arrow_of`])。
 //! - Edit: 文字の左に、フォントの余白 ([`crate::win::gdi32::Gdi::edit_margin`])。
+//!
+//! Windows 実機 (guest/dlgstart.golden の pixels) の形:
+//! - 選んだ文字は、文字の幅より 1 だけ広い COLOR_HIGHLIGHT の上の COLOR_HIGHLIGHTTEXT。キャレットは選択の終わりの、幅 1・行の高さの反転。
+//! - 刻んだ線の Static は [`static_edge`] だけ。像の Static は像をそのまま写す。
+//! - 進み具合の棒 (PBS_SMOOTH) は [`static_edge`] の中に [`progress_ops`]。
+
+use core::num::NonZeroU64;
 
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::look::{Op, Smoothing, TextSize, edges};
@@ -49,10 +56,10 @@ pub enum Look {
     Push {
         /// 既定の押しボタンか。
         default: bool,
-        /// 押されて見えるか。
-        pressed: bool,
-        /// フォーカスがあるか。
-        focused: bool,
+        /// 押された見かけ・フォーカス。
+        shown: Shown,
+        /// 使えるか。
+        enabled: bool,
     },
     /// チェック ボックス。
     Check {
@@ -82,7 +89,13 @@ pub enum Look {
         enabled: bool,
         /// 左の余白。
         left: i64,
+        /// 文字の全体を選んでいるか。
+        chosen: bool,
     },
+    /// 刻んだ線の Static のクライアント (縁は [`static_edge`])。
+    Etched,
+    /// 像の Static。
+    Image(Hgdi),
 }
 
 /// コントロールの文字と、その寸法。
@@ -124,25 +137,30 @@ const MARK: [(i64, i64, i64); 9] = [(9, 10, 3), (8, 10, 4), (3, 4, 5), (7, 10, 5
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Arrow {
     /// ボタンの左上からの位置。
-    at: (i64, i64),
+    pub(super) at: (i64, i64),
     /// 行の数。一番上の行の幅は行の数の 2 倍より 1 狭く、一行ごとに左右が 1 縮む。
-    rows: i64,
+    pub(super) rows: i64,
 }
 
 /// 高さ `height` のコンボボックスの三角。
 ///
-/// # 契約
-/// - 拒む: 20 と 19 の他は測っていないので `None`
-/// - 後: 20 は幅 7 の 4 行 (guest/dxmenu.golden)、19 は幅 5 の 3 行 (guest/dxmenuja.golden) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
+/// 三角はボタンの幅 (17) と高さ (`height` より 4 低い) の小さい方の大きさの字で、ボタンの高さが 17 になる 21 からは同じ形を上下の真ん中に置く。
+/// Windows 実機 (guest/comboface.golden) では 21 から 41 までの 11 個の高さの全てがそうなる。
 ///
-/// 篩型で絞らない: 高さはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<Arrow>)]
+/// # 契約
+/// - 拒む: 21 より低く、測った 16・17・19・20 でもなければ `None`
+/// - 後: 16・17・19 は幅 5 の 3 行、20 からは幅 7 の 4 行。21 からは位置が左から 5、上から 7 と、21 を超えた分の半分 (切り捨て) の和 @test(sake::guests comboface::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows) @kani(user_combo_arrow)
+///
+/// 篩型で絞らない: 高さはどの値でも (表を引いて足すだけ)
 #[must_use]
-pub const fn arrow_of(height: u32) -> Option<Arrow> {
+pub fn arrow_of(height: u32) -> Option<Arrow> {
     match height {
-        20 => Some(Arrow { at: (4, 6), rows: 4 }),
+        16 => Some(Arrow { at: (5, 4), rows: 3 }),
+        17 => Some(Arrow { at: (6, 5), rows: 3 }),
         19 => Some(Arrow { at: (6, 7), rows: 3 }),
-        _ => None,
+        20 => Some(Arrow { at: (4, 6), rows: 4 }),
+        21.. => Some(Arrow { at: (5, i64::from(height.saturating_sub(21) / 2).saturating_add(7)), rows: 4 }),
+        0..=15 | 18 => None,
     }
 }
 
@@ -152,7 +170,6 @@ pub const fn arrow_of(height: u32) -> Option<Arrow> {
 /// - 後: 箱の幅 13 と 2 と、`digit` の半分 (切り捨て) の和。guest/dxmenu.golden は 4 で 17、guest/dxmenuja.golden と guest/ctlpaint.golden は 6 で 18、guest/ctlpaint.golden は 8 で 19 @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 幅はどの値でも (飽和する)
-#[flux_rs::spec(fn(i64) -> i64)]
 #[must_use]
 pub const fn check_text(digit: i64) -> i64 {
     BOX.saturating_add(CHECK_GAP).saturating_add(digit.wrapping_div(2))
@@ -164,7 +181,6 @@ pub const fn check_text(digit: i64) -> i64 {
 /// - 後: 四辺を内へ `by` 動かした矩形 @kani(user_look_nested)
 ///
 /// 篩型で絞らない: 座標はどの値でも (飽和する)
-#[flux_rs::spec(fn(Area, i64) -> Area)]
 #[must_use]
 pub const fn nested(area: Area, by: i64) -> Area {
     Area { left: area.left.saturating_add(by), top: area.top.saturating_add(by), right: area.right.saturating_sub(by), bottom: area.bottom.saturating_sub(by) }
@@ -223,7 +239,6 @@ fn write_disabled(ops: &mut Vec<Op>, label: &Label, at: (i64, i64)) {
 /// - 後: (`room` - `size`) / 2 (0 へ向けて切り捨て) @kani(user_control_face)
 ///
 /// 篩型で絞らない: 長さはどの値でも (飽和する)
-#[flux_rs::spec(fn(i64, i64) -> i64)]
 #[must_use]
 pub const fn middle(room: i64, size: i64) -> i64 {
     room.saturating_sub(size).wrapping_div(2)
@@ -236,8 +251,8 @@ pub const fn middle(room: i64, size: i64) -> i64 {
 /// - 変える: ops
 ///
 /// 篩型で絞らない: 大きさはどの値でも (飽和する)
-#[flux_rs::spec(fn(&mut Vec<Op>, Area, &Label, Paints, bool, bool, bool))]
-fn push_button(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, default: bool, pressed: bool, focused: bool) {
+#[flux_rs::spec(fn(&mut Vec<Op>, Area, &Label, Paints, bool, Shown, bool))]
+fn push_button(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, default: bool, Shown { pressed, focused, .. }: Shown, enabled: bool) {
     let body = if default {
         for part in edges(whole) {
             ops.push(Op::Fill(part, rgb(Color::WindowFrame)));
@@ -260,7 +275,11 @@ fn push_button(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, de
     }
     let shift = i64::from(pressed);
     let at = (middle(whole.right, label.size.width).saturating_add(shift), middle(whole.bottom, label.size.height.saturating_add(UNDERLINE)).saturating_add(shift));
-    write(ops, label, at, rgb(Color::ButtonText), Smoothing::Font);
+    if enabled {
+        write(ops, label, at, rgb(Color::ButtonText), Smoothing::Font);
+    } else {
+        write_disabled(ops, label, at);
+    }
     if focused {
         ops.push(Op::Dots(nested(body, FOCUS_INSET), rgb(Color::Face3d)));
     }
@@ -358,19 +377,96 @@ fn arrow(ops: &mut Vec<Op>, at: (i64, i64), rows: i64, ink: Color) {
     }
 }
 
+/// 左の余白 `left` の Edit の、全体を選んだ文字 `label` の背景。
+///
+/// # 契約
+/// - 後: 文字の左端から幅より 1 だけ広い、行の高さの矩形 @test(sake::guests dlgstart::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 座標はどの値でも (飽和する)
+#[must_use]
+pub const fn chosen_area(label: &Label, left: i64) -> Area {
+    Area { left, top: 0, right: left.saturating_add(label.size.width).saturating_add(1), bottom: label.size.height }
+}
+
+/// 左の余白 `left` の Edit の、全体の寸法が `size` の文字の、始めから幅 `before` の所のキャレット。
+///
+/// # 契約
+/// - 後: 幅 1、行の高さの矩形 @test(sake::guests dlgstart::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 座標はどの値でも (飽和する)
+#[must_use]
+pub const fn caret_area(size: TextSize, left: i64, before: i64) -> Area {
+    let at = left.saturating_add(before);
+    Area { left: at, top: 0, right: at.saturating_add(1), bottom: size.height }
+}
+
+/// WS_EX_STATICEDGE の縁 (矩形 `area` はウィンドウの全体)。
+///
+/// # 契約
+/// - 後: 上と左が COLOR_3DSHADOW、下と右が COLOR_3DHILIGHT の、幅 1 の縁 @test(sake::guests dlgstart::the_default_host_matches_windows)
+#[must_use]
+pub fn static_edge(area: Area) -> Vec<Op> {
+    let mut ops = Vec::new();
+    edge(&mut ops, area, Color::Shadow3d, Color::Hilight3d);
+    ops
+}
+
+/// 作った様式の RICHEDIT の縁 (矩形 `area` はウィンドウの全体)。
+///
+/// # 契約
+/// - 後: 外から、COLOR_WINDOWFRAME の幅 1 の枠 (WS_BORDER) と、沈んだ幅 2 の縁 (WS_EX_CLIENTEDGE) @test(sake::guests sfxpress::the_default_host_matches_windows)
+#[must_use]
+pub fn rich_frame(area: Area) -> Vec<Op> {
+    let mut ops: Vec<Op> = edges(area).into_iter().map(|part| Op::Fill(part, rgb(Color::WindowFrame))).collect();
+    edge(&mut ops, nested(area, 1), Color::Shadow3d, Color::Hilight3d);
+    edge(&mut ops, nested(area, 2), Color::DarkShadow3d, Color::Light3d);
+    ops
+}
+
+/// 進み具合の棒の長さ: 幅 `room` のうち、範囲 `low` から `high` の中の `pos` までの分 (最も近い画素)。
+/// 右端の 1 画素には届かない (Windows 実機 guest/sfxpress.golden: 幅 392 の 1・7・33・100 % は 4・27・129・391)。
+///
+/// # 契約
+/// - 後: `room` × (`pos` - `low`) / (`high` - `low`) に最も近い数。`room` - 1 を超えず、範囲が空なら 0 @kani(user_progress_length) @test(sake::guests sfxpress::the_default_host_matches_windows) @test(sake::guests dlgstart::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (範囲に収める)
+#[must_use]
+pub fn progress_length(room: u32, low: i32, high: i32, pos: i32) -> i64 {
+    let Some(whole) = NonZeroU64::new(u64::from(high.abs_diff(low))).filter(|_| low < high) else { return 0 };
+    let done = u64::from(pos.clamp(low, high).abs_diff(low));
+    let nearest = u64::from(room).saturating_mul(done).saturating_add(whole.get() >> 1) / whole;
+    let most = room.saturating_sub(1);
+    i64::from(u32::try_from(nearest).map_or(most, |nearest| nearest.min(most)))
+}
+
+/// クライアントの大きさ `(width, height)` の、滑らかな進み具合の棒の絵。棒は縁から 1 だけ内にある。
+///
+/// # 契約
+/// - 後: 全体が COLOR_3DFACE で、棒の長さ `length` が COLOR_HIGHLIGHT @test(sake::guests dlgstart::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (飽和する)
+#[must_use]
+pub fn progress_ops((width, height): (u32, u32), length: i64) -> Vec<Op> {
+    let whole = Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) };
+    let mut ops = vec![Op::Fill(whole, rgb(Color::Face3d))];
+    if length > 0 {
+        ops.push(Op::Fill(Area { right: length.saturating_add(1), ..nested(whole, 1) }, rgb(Color::Highlight)));
+    }
+    ops
+}
+
 /// 大きさ `(width, height)` のコントロールの絵の並び。
 ///
 /// # 契約
 /// - 後: モジュールの説明の形の、描く順の並び @test(sake::guests dxmenu::the_default_host_matches_windows) @test(the_edge_gives_the_corners_to_the_lower_right)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (飽和する)
-#[flux_rs::spec(fn(Look, (u32, u32), &Label, Paints) -> Vec<Op>)]
 #[must_use]
 pub fn ops(look: Look, (width, height): (u32, u32), label: &Label, paints: Paints) -> Vec<Op> {
     let whole = Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) };
     let mut ops = Vec::new();
     match look {
-        Look::Push { default, pressed, focused } => push_button(&mut ops, whole, label, paints, default, pressed, focused),
+        Look::Push { default, shown, enabled } => push_button(&mut ops, whole, label, paints, default, shown, enabled),
         Look::Check { shown, enabled, left } => check_box(&mut ops, whole, label, paints, shown, enabled, left),
         Look::Group => group_box(&mut ops, whole, label, paints),
         Look::Text(align) => {
@@ -385,7 +481,13 @@ pub fn ops(look: Look, (width, height): (u32, u32), label: &Label, paints: Paint
         }
         Look::Combo { enabled, arrow } => combo_box(&mut ops, whole, paints.brush, enabled, arrow),
         Look::EditBack => ops.push(Op::Brush(whole, paints.brush)),
-        Look::EditText { enabled, left } => write(&mut ops, label, (left, 0), if enabled { paints.text } else { rgb(Color::GrayText) }, Smoothing::Font),
+        Look::EditText { enabled: true, left, chosen: true } => {
+            ops.push(Op::Fill(chosen_area(label, left), rgb(Color::Highlight)));
+            write(&mut ops, label, (left, 0), rgb(Color::HighlightText), Smoothing::Font);
+        }
+        Look::Etched => {}
+        Look::Image(bitmap) => ops.push(Op::Bitmap((0, 0), bitmap)),
+        Look::EditText { enabled, left, chosen: _ } => write(&mut ops, label, (left, 0), if enabled { paints.text } else { rgb(Color::GrayText) }, Smoothing::Font),
     }
     ops
 }
@@ -405,7 +507,6 @@ pub struct Mnemonic {
 /// - 後: & を除いた文字と、最後に & の付いた文字のバイトの範囲 @test(ampersands_mark_the_next_letter) @test(sake::guests dxmenu::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn<L>(&[u8], L) -> Mnemonic)]
 #[must_use]
 pub fn mnemonic<L: Fn(u8) -> bool>(text: &[u8], lead: L) -> Mnemonic {
     let mut found = Mnemonic::default();

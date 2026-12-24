@@ -1,5 +1,7 @@
 //! IDirect3D7 の列挙の呼び返し (EnumDevices) と、装置の texture 形式の列挙。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, Param};
 use crate::win::cases::DdrawCase;
 use kome::ThreadId;
 
@@ -17,16 +19,6 @@ use crate::win::{Reply, state};
 const API: &str = "IDirect3D7::EnumDevices";
 
 /// `index` 番目の装置で呼び返しを呼ぶ。
-///
-/// # 契約
-/// - 前: `index` は DEVICES の範囲
-/// - 拒む: `index` が DEVICES の外なら `End` (前を破ったときだけ)
-/// - 後: 装置の説明・名・caps とデータで呼び返しを呼び、続きは次の装置
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(ThreadId, u32, u32, usize) -> Result<Reply, End>)]
 fn call_device(thread: ThreadId, target: u32, context: u32, index: usize) -> Result<Reply, End> {
     let dev = DEVICES.get(index).ok_or(state("列挙の装置の番号"))?;
     let args = vec![
@@ -40,18 +32,12 @@ fn call_device(thread: ThreadId, target: u32, context: u32, index: usize) -> Res
     Ok(Reply::Call(Callback { target, args, then }))
 }
 
-/// # 契約
-/// - 拒む: IDirect3D7 のオブジェクトでなければ `End`
-/// - 後: 最初の装置で呼び返しを呼ぶ。装置が無ければ (ありえない) DD_OK
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn enum_devices(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, context): (u32, u32, u32)) -> Result<Reply, End> {
+/// 最初の装置で呼び返しを呼ぶ。装置が無ければ (ありえない) DD_OK。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Param)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn enum_devices(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, context): (ComObject, Va, Param)) -> Result<Reply, End> {
     let at = ctx.at();
-    require_d3d7(ctx.dll(), API, this)?;
-    call_device(at.thread, target, context, 0)
+    require_d3d7(ctx.dll(), API, this.0)?;
+    call_device(at.thread, target.get(), context.0, 0)
 }
 
 /// 呼び返しが戻った後。0 でなければ次の装置、0 か最後なら DD_OK。
@@ -64,7 +50,6 @@ pub(in crate::win::ddraw) fn enum_devices(ctx: &mut Ctx<'_, '_, Ddraw>, (this, t
 /// - 失敗: 何も変えない @test(sake::guests d3d7enum::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(ThreadId, u32, u32, usize, u32) -> Result<Reply, End>)]
 pub fn returned(thread: ThreadId, target: u32, context: u32, next: usize, result: u32) -> Result<Reply, End> {
     if result == 0 || next >= DEVICES.len() {
         return Ok(Reply::Return(DD_OK));
@@ -75,15 +60,6 @@ pub fn returned(thread: ThreadId, target: u32, context: u32, next: usize, result
 
 
 /// 一つの形式で呼び返しを呼ぶ。
-///
-/// # 契約
-/// - 前: `index` は FORMATS の中
-/// - 拒む: `index` が外なら `End` (前を破ったときだけ)
-/// - 後: 形式のブロックと context で呼び返しを呼ぶ
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(ThreadId, u32, u32, usize) -> Result<Reply, End>)]
 fn call_format(thread: ThreadId, target: u32, context: u32, index: usize) -> Result<Reply, End> {
     let format = FORMATS.get(index).ok_or(state("列挙の形式の番号"))?;
     let args = vec![Arg::Block(format.to_vec()), Arg::Value(context)];
@@ -102,14 +78,14 @@ const API_ENUM_FORMATS: &str = "IDirect3DDevice7::EnumTextureFormats";
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn enum_texture_formats(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, context): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Param)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn enum_texture_formats(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, context): (ComObject, Va, Param)) -> Result<Reply, End> {
     let at = ctx.at();
-    let _ = device7(ctx.dll(), API_ENUM_FORMATS, this)?;
-    if target == 0 {
+    let _ = device7(ctx.dll(), API_ENUM_FORMATS, this.0)?;
+    if target.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    call_format(at.thread, target, context, 0)
+    call_format(at.thread, target.get(), context.0, 0)
 }
 
 /// 呼び返しが戻った後。0 でなければ次の形式、0 か最後なら DD_OK。
@@ -122,7 +98,6 @@ pub(in crate::win::ddraw) fn enum_texture_formats(ctx: &mut Ctx<'_, '_, Ddraw>, 
 /// - 失敗: 何も変えない @test(sake::guests d3d7fmt::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(ThreadId, u32, u32, usize, u32) -> Result<Reply, End>)]
 pub fn returned_formats(thread: ThreadId, target: u32, context: u32, next: usize, result: u32) -> Result<Reply, End> {
     if result == 0 || next >= FORMATS.len() {
         return Ok(Reply::Return(DD_OK));
@@ -131,18 +106,9 @@ pub fn returned_formats(thread: ThreadId, target: u32, context: u32, next: usize
 }
 
 /// `this` が IDirect3D7 のオブジェクトであることを確かめる。
-///
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでないか、IDirect3D7 でなければ `End`
-/// - 後: IDirect3D7 のオブジェクト
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<(), End>)]
 fn require_d3d7(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<(), End> {
     let object = ddraw.objects.get(&this).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))?;
-    if !matches!(object.kind, Kind::D3d7 { .. }) {
+    if !matches!(object.kind, Kind::Direct3d { .. }) {
         return Err(unsupported(api, DdrawCase::NotDirect3d7));
     }
     Ok(())
@@ -152,20 +118,14 @@ fn require_d3d7(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<(), End> 
 /// 8 個の DWORD: size 32・flags 0x400 (ZBUFFER)・fourcc 0・深さ 16・0・0xffff・0・0。
 const ZFORMAT: [u32; 8] = [32, 0x400, 0, 16, 0, 0xffff, 0, 0];
 
-/// # 契約
-/// - 拒む: IDirect3D7 のオブジェクトでなければ `End`
-/// - 後: 深度の形式ひとつで呼び返しを呼ぶ。結果に関わらず DD_OK (形式はひとつだけ)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn enum_zbuffer_formats(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _guid, target, context): (u32, u32, u32, u32)) -> Result<Reply, End> {
+/// 深度の形式ひとつで呼び返しを呼ぶ。結果に関わらず DD_OK (形式はひとつだけ)。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, Param)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn enum_zbuffer_formats(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _guid, target, context): (ComObject, Va, Va, Param)) -> Result<Reply, End> {
     const API: &str = "IDirect3D7::EnumZBufferFormats";
-    require_d3d7(ctx.dll(), API, this)?;
+    require_d3d7(ctx.dll(), API, this.0)?;
     let bytes: Vec<u8> = crate::guest::le_bytes(&ZFORMAT);
-    let args = vec![Arg::Block(bytes), Arg::Value(context)];
-    Ok(Reply::Call(Callback { target, args, then: Then::Value(DD_OK) }))
+    let args = vec![Arg::Block(bytes), Arg::Value(context.0)];
+    Ok(Reply::Call(Callback { target: target.get(), args, then: Then::Value(DD_OK) }))
 }
 
 /// # 契約
@@ -176,10 +136,10 @@ pub(in crate::win::ddraw) fn enum_zbuffer_formats(ctx: &mut Ctx<'_, '_, Ddraw>, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn evict_managed_textures(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn evict_managed_textures(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API_EVICT: &str = "IDirect3D7::EvictManagedTextures";
-    require_d3d7(ctx.dll(), API_EVICT, this)?;
+    require_d3d7(ctx.dll(), API_EVICT, this.0)?;
     Ok(Reply::Return(DD_OK))
 }
 

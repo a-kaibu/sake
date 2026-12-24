@@ -57,7 +57,6 @@ enum Decision {
 /// - 後: 大きさが 8 でないかビット 14 から 30 があれば `Refuse`、ビット 8 から 13 の二度目なら `Unmeasured`、他は種類を足して `Register` (ビット 0 から 7 の二度目なら `again`) @test(sake::guests commctl::the_default_host_matches_windows) @kani(comctl_init_decision)
 ///
 /// 篩型で絞らない: 大きさと種類はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32, u32, u32) -> Decision)]
 const fn decide(size: u32, classes: u32, registered: u32) -> Decision {
     if size != SIZE || classes & REFUSED != 0 {
         return Decision::Refuse;

@@ -7,6 +7,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::{Color, EnumNumber, GpPen};
 use crate::win::ctx::Ctx;
 use crate::win::gdiplus::Gdiplus;
 use crate::win::gdiplus::graphics::page::{Page, Unit};
@@ -48,26 +49,16 @@ impl Pen {
     /// - 後: 色と太さをそのまま持つ @test(sake::guests gdippen::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 色と番号はゲストの値でどの値でも
-    #[flux_rs::spec(fn(u32, Real, u32) -> Option<Pen>)]
     const fn of(color: u32, width: Real, unit: u32) -> Option<Pen> {
         if unit <= LAST_UNIT && unit != DISPLAY { Some(Pen { color, width, unit }) } else { None }
     }
 
     /// 色 (ARGB)。
-    ///
-    /// # 契約
-    /// - 後: 作ったときの色
-    ///
-    /// 篩型で絞らない: 色はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn color(&self) -> u32 {
         self.color
     }
 
     /// 不透明か。
-    ///
-    /// # 契約
-    /// - 後: 不透明度が 255 なら真
     pub(super) const fn is_opaque(&self) -> bool {
         self.color >> 24 == 255
     }
@@ -81,9 +72,6 @@ impl Pen {
     }
 
     /// 太さが、描く先の長さの単位に従うか。
-    ///
-    /// # 契約
-    /// - 後: UnitWorld なら真
     pub(super) const fn scales(&self) -> bool {
         self.unit == WORLD
     }
@@ -114,13 +102,13 @@ impl Pen {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, u32, Va)) -> Result<Reply, End>)]
-fn create_pen(ctx: &mut Ctx<'_, '_, Gdiplus>, (color, width, unit, out): (u32, Real, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Color, Real, EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_pen(ctx: &mut Ctx<'_, '_, Gdiplus>, (color, width, unit, out): (Color, Real, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreatePen1";
     if let Some(status) = objects::refused_output(ctx, out) {
         return Ok(status.reply());
     }
-    match Pen::of(color, width, unit) {
+    match Pen::of(color.0, width, unit.0) {
         Some(pen) => objects::give_object(ctx, API, pen, out),
         None => Ok(Status::InvalidParameter.reply()),
     }
@@ -135,7 +123,7 @@ fn create_pen(ctx: &mut Ctx<'_, '_, Gdiplus>, (color, width, unit, out): (u32, R
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn delete_pen(ctx: &mut Ctx<'_, '_, Gdiplus>, (pen,): (u32,)) -> Result<Reply, End> {
-    objects::discard_object::<Pen>(ctx, "GdipDeletePen", pen)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPen,)) -> Result<Reply, End>)]
+fn delete_pen(ctx: &mut Ctx<'_, '_, Gdiplus>, (pen,): (GpPen,)) -> Result<Reply, End> {
+    objects::discard_object::<Pen>(ctx, "GdipDeletePen", pen.0)
 }

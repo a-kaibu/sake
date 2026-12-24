@@ -1,5 +1,5 @@
 //! ゲストの実行ファイル (guest/guests.toml の全て) と、ゲストが読むデータと標準入力の中身 (<名前>.stdin) を `<ディレクトリ>` へ書き出す。
-//! 性能のゲート (scripts/ci/bench.sh) が動かすゲストに使う。週次の fuzz は、
+//! 性能のゲート (`sake-ci bench`) が動かすゲストに使う。週次の fuzz は、
 //! 関数を呼ぶ作った実行ファイル (`synth.exe`) と合わせて PE の対象の種にする。
 
 use std::path::PathBuf;

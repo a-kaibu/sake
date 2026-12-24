@@ -8,6 +8,7 @@ use crate::run::CodePage;
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::Hdc;
 use crate::win::cases::Gdi32Case;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
@@ -22,7 +23,6 @@ use super::font::Font;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Gdi>, u32) -> Option<&MeasuredFont>)]
 pub(super) fn measured_of(ctx: &Ctx<'_, '_, Gdi>, dc: u32) -> Option<&'static MeasuredFont> {
     ctx.dll().measured_font(dc, ctx.core().code_page)
 }
@@ -36,10 +36,10 @@ pub(super) fn measured_of(ctx: &Ctx<'_, '_, Gdi>, dc: u32) -> Option<&'static Me
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_font_language_info(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+pub(super) fn get_font_language_info(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "GetFontLanguageInfo";
-    let font = measured_of(ctx, dc).ok_or(unsupported(API, Gdi32Case::UnmeasuredLanguageInfo))?;
+    let font = measured_of(ctx, dc.0).ok_or(unsupported(API, Gdi32Case::UnmeasuredLanguageInfo))?;
     Ok(Reply::Return(font.language))
 }
 
@@ -72,7 +72,6 @@ impl MeasuredFont {
     /// - 後: 七語が全て同じで、名前が長さも大文字と小文字も同じなら真 @kani(gdi_measured_font_row)
     ///
     /// 篩型で絞らない: 論理フォントはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, &[u32; 7], &[u8]) -> bool)]
     fn is(&self, header: &[u32; 7], face: &[u8]) -> bool {
         self.header == *header && self.face == face
     }
@@ -85,7 +84,6 @@ impl MeasuredFont {
 /// - 後: 頭の七語が同じで名前が大文字と小文字まで同じ、測ったフォント @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests dxfont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 論理フォントはどの値でも (表と比べるだけ)
-#[flux_rs::spec(fn(&Font, CodePage) -> Option<&MeasuredFont>)]
 fn find(font: &Font, page: CodePage) -> Option<&'static MeasuredFont> {
     let rows = match page {
         CodePage::Japanese => &JAPANESE_FONTS,
@@ -103,7 +101,6 @@ impl Gdi {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32, CodePage) -> Option<&MeasuredFont>)]
     pub(in crate::win) fn measured_font(&self, dc: u32, page: CodePage) -> Option<&'static MeasuredFont> {
         if dc == 0 {
             return None;

@@ -15,6 +15,7 @@ mod proofs;
 
 use kome::ThreadId;
 
+use crate::win::args::{Himc};
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Imm32Case;
@@ -49,7 +50,6 @@ pub struct Association {
 /// - 後: 前の入力文脈を返し、`requested` が前と違うときだけ付け替えが起きる (guest/immctx.golden の detach・detach_again・attach) @test(sake::guests immctx::the_default_host_matches_windows) @kani(imm_association_changes)
 ///
 /// 篩型で絞らない: 入力文脈の番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Association)]
 #[must_use]
 pub const fn association(current: u32, requested: u32) -> Association {
     Association { answer: current, changes: current != requested }
@@ -62,7 +62,6 @@ pub const fn association(current: u32, requested: u32) -> Association {
 /// - 後: [`FIRST_CONTEXT`] に `made` を足した番号 (NULL にならない) @test(sake::guests immctx::the_default_host_matches_windows) @kani(imm_association_changes)
 ///
 /// 篩型で絞らない: 数はどの値でも (足すだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 #[must_use]
 pub const fn next_default_context(made: u32) -> Option<u32> {
     FIRST_CONTEXT.checked_add(made)
@@ -77,7 +76,6 @@ pub const fn next_default_context(made: u32) -> Option<u32> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Imm32>, &str, Hwnd) -> Result<ThreadId, End>)]
 fn own_window(ctx: &Ctx<'_, '_, Imm32>, api: &'static str, hwnd: Hwnd) -> Result<ThreadId, End> {
     let Some(owner) = super::needs::window_thread(ctx, hwnd) else { return Err(unsupported(api, Imm32Case::MissingWindow)) };
     if owner != ctx.thread() {
@@ -152,11 +150,11 @@ fn imm_get_context(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd,): (Hwnd,)) -> Result<Rep
 /// - 失敗: 変えうる ctx — 既定の入力文脈を作った後で入力文脈を確かめて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Imm32>, (Hwnd, u32)) -> Result<Reply, End>)]
-fn imm_release_context(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd, context): (Hwnd, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Imm32>, (Hwnd, Himc)) -> Result<Reply, End>)]
+fn imm_release_context(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd, context): (Hwnd, Himc)) -> Result<Reply, End> {
     const API: &str = "ImmReleaseContext";
     let (_, default) = window_context(ctx, API, hwnd)?;
-    if context != default {
+    if context.0 != default {
         return Err(unsupported(API, Imm32Case::UnknownContext));
     }
     Ok(Reply::Return(1))
@@ -171,28 +169,28 @@ fn imm_release_context(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd, context): (Hwnd, u32
 /// - 失敗: 変えうる ctx — 付け替えた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Imm32>, (Hwnd, u32)) -> Result<Reply, End>)]
-fn imm_associate_context(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd, context): (Hwnd, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Imm32>, (Hwnd, Himc)) -> Result<Reply, End>)]
+fn imm_associate_context(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd, context): (Hwnd, Himc)) -> Result<Reply, End> {
     const API: &str = "ImmAssociateContext";
     if hwnd.0 == 0 {
-        if context != 0 {
+        if context.0 != 0 {
             return Err(unsupported(API, Imm32Case::UnmeasuredNullWindow));
         }
         return Ok(Reply::Return(0));
     }
     let (current, default) = window_context(ctx, API, hwnd)?;
-    if context != 0 && context != default {
+    if context.0 != 0 && context.0 != default {
         return Err(unsupported(API, Imm32Case::UnknownContext));
     }
-    let change = association(current, context);
+    let change = association(current, context.0);
     if !change.changes {
         return Ok(Reply::Return(change.answer));
     }
     let associations = &mut ctx.dll_mut().associations;
-    if context == default {
+    if context.0 == default {
         associations.remove(&hwnd);
     } else {
-        associations.insert(hwnd, context);
+        associations.insert(hwnd, context.0);
     }
     ctx.fail(WinError::SUCCESS, change.answer)
 }

@@ -19,7 +19,6 @@ impl Sized<'_> {
     /// - 後: 文字なら [`Sized::placed`]、番号ならその番号 (面に無い番号は 0) と [`Sized::stepped`] @test(sake::guests textoutg::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Letter) -> Result<(u16, i32), SystemError>)]
     pub(super) fn lettered(&self, letter: Letter) -> Result<(u16, i32), SystemError> {
         match letter {
             Letter::Code(code) => self.placed(code),

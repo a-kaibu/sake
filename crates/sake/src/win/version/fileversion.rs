@@ -15,7 +15,10 @@
 mod proofs;
 
 use kome::IoId;
+use sake_num::Clamped;
 
+use crate::win::ctx::Capacity;
+use crate::win::args::{Reserved};
 use crate::win::cases::VersionCase;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -104,13 +107,6 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: C
 }
 
 /// 版の情報の資源 `bytes` の長さを確かめる。
-///
-/// # 契約
-/// - 拒む: 65535 バイトを超えるか、根の節の wLength と違う長さなら `api` の `Unsupported`
-/// - 後: `bytes` そのもの
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&str, Vec<u8>) -> Result<Vec<u8>, End>)]
 pub(super) fn checked(api: &'static str, bytes: Vec<u8>) -> Result<Vec<u8>, End> {
     if bytes.len() > usize::from(u16::MAX) {
         return Err(unsupported(api, VersionCase::VersionInfoTooLarge));
@@ -127,7 +123,6 @@ pub(super) fn checked(api: &'static str, bytes: Vec<u8>) -> Result<Vec<u8>, End>
 /// - 後: `len` の 2 倍 + 4 (len が 65535 以下ならあふれない) @test(sake::guests krkrpaths::the_default_host_matches_windows) @kani(version_full_size)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 const fn full_size(len: u32) -> u32 {
     len.saturating_mul(2).saturating_add(4)
 }
@@ -189,9 +184,9 @@ pub(super) fn answer(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, info: Re
         Err(error) => return Ok(Answered { value: 0, error }),
     };
     let Query::Info { chars, size, data } = query else {
-        return Ok(Answered { value: full_size(u32::try_from(bytes.len()).unwrap_or(u32::MAX)), error: WinError::SUCCESS });
+        return Ok(Answered { value: full_size(u32::clamped(bytes.len())), error: WinError::SUCCESS });
     };
-    let len = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
+    let len = u32::clamped(bytes.len());
     if size < len {
         // 64 バイトの入れ物への GetFileVersionInfoA は何も書かずに失敗する (guest/krkrpaths.golden の small) が、
         // 資源の長さ - 1 の入れ物への GetFileVersionInfoW は成功して木を縮める (Windows 実機 808、docs/measured/version.md)。
@@ -240,9 +235,9 @@ fn version_size(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars,
 /// - 失敗: 変えうる ctx — [`version_size`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32)) -> Result<Reply, End>)]
-fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): (u32, u32)) -> Result<Reply, End> {
-    version_size(ctx, "GetFileVersionInfoSizeA", Chars::Ansi, name, handle)
+#[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Va)) -> Result<Reply, End>)]
+fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): (Va, Va)) -> Result<Reply, End> {
+    version_size(ctx, "GetFileVersionInfoSizeA", Chars::Ansi, name.get(), handle.get())
 }
 
 /// # 契約
@@ -252,9 +247,9 @@ fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): 
 /// - 失敗: 変えうる ctx — [`version_size`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32)) -> Result<Reply, End>)]
-fn get_file_version_info_size_w(ctx: &mut Ctx<'_, '_, Version>, (name, handle): (u32, u32)) -> Result<Reply, End> {
-    version_size(ctx, "GetFileVersionInfoSizeW", Chars::Wide, name, handle)
+#[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Va)) -> Result<Reply, End>)]
+fn get_file_version_info_size_w(ctx: &mut Ctx<'_, '_, Version>, (name, handle): (Va, Va)) -> Result<Reply, End> {
+    version_size(ctx, "GetFileVersionInfoSizeW", Chars::Wide, name.get(), handle.get())
 }
 
 /// GetFileVersionInfoA・W (`chars` の名前) の答え。
@@ -279,9 +274,9 @@ fn version_info(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars,
 /// - 失敗: 変えうる ctx — [`version_info`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_file_version_info_a(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    version_info(ctx, "GetFileVersionInfoA", Chars::Ansi, name, size, data)
+#[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Reserved, Capacity, Va)) -> Result<Reply, End>)]
+fn get_file_version_info_a(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size, data): (Va, Reserved, Capacity, Va)) -> Result<Reply, End> {
+    version_info(ctx, "GetFileVersionInfoA", Chars::Ansi, name.get(), size.0, data.get())
 }
 
 /// # 契約
@@ -291,9 +286,9 @@ fn get_file_version_info_a(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size,
 /// - 失敗: 変えうる ctx — [`version_info`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_file_version_info_w(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    version_info(ctx, "GetFileVersionInfoW", Chars::Wide, name, size, data)
+#[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Reserved, Capacity, Va)) -> Result<Reply, End>)]
+fn get_file_version_info_w(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size, data): (Va, Reserved, Capacity, Va)) -> Result<Reply, End> {
+    version_info(ctx, "GetFileVersionInfoW", Chars::Wide, name.get(), size.0, data.get())
 }
 
 /// 版の情報の木の中で見つけた値。
@@ -314,7 +309,6 @@ struct Value {
 /// - 後: 根の節の wLength @test(the_measured_tree_answers_the_measured_queries)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<usize>)]
 fn node_len(tree: &[u8]) -> Option<usize> {
     u16_at(tree, 0).map(usize::from)
 }
@@ -326,7 +320,6 @@ fn node_len(tree: &[u8]) -> Option<usize> {
 /// - 後: 位置 `at` からの 2 バイトの小さい方を先にした値 @test(the_measured_tree_answers_the_measured_queries)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<u16>)]
 fn u16_at(tree: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_le_bytes([*tree.get(at)?, *tree.get(at.checked_add(1)?)?]))
 }
@@ -338,7 +331,6 @@ fn u16_at(tree: &[u8], at: usize) -> Option<u16> {
 /// - 後: `at` 以上の最小の 4 の倍数 @test(the_measured_tree_answers_the_measured_queries)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(usize) -> Option<usize>)]
 fn align4(at: usize) -> Option<usize> {
     Some(at.checked_add(3)? & !3)
 }
@@ -358,7 +350,6 @@ struct Node {
 /// - 後: 名前、値の位置と長さ、子の始まり (値の後を 4 の倍数へ) と節の終わり @test(the_measured_tree_answers_the_measured_queries)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], usize, usize) -> Option<Node>)]
 fn node(tree: &[u8], at: usize, limit: usize) -> Option<Node> {
     let len = usize::from(u16_at(tree, at)?);
     let value_len = u16_at(tree, at.checked_add(2)?)?;
@@ -394,7 +385,6 @@ fn node(tree: &[u8], at: usize, limit: usize) -> Option<Node> {
 /// - 後: 根から、各々の名前と大文字と小文字を区別せずに等しい最初の子を辿った節の値。無ければ `Ok(None)` @test(the_measured_tree_answers_the_measured_queries)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], &[u8]) -> Result<Option<Value>, ()>)]
 fn find(tree: &[u8], path: &[u8]) -> Result<Option<Value>, ()> {
     let mut current = node(tree, 0, tree.len()).ok_or(())?;
     for part in path.split(|byte| *byte == b'\\') {
@@ -427,7 +417,6 @@ fn find(tree: &[u8], path: &[u8]) -> Result<Option<Value>, ()> {
 /// - 後: 根に子があり、道筋に空でない名前があれば真 @test(sake::guests krkrpaths::the_default_host_matches_windows) @test(sake::guests oncefolderq::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8], &[u8]) -> bool)]
 fn compares(tree: &[u8], path: &[u8]) -> bool {
     node(tree, 0, tree.len()).is_some_and(|root| root.children < root.end) && path.iter().any(|byte| *byte != b'\\')
 }
@@ -441,7 +430,6 @@ const SUB_LIMIT: usize = 259;
 /// - 後: A 版で 64 バイト以下なら真 (guest/krkrpaths.golden の small)、他は偽 (縮め方を測っていないので止める) @test(sake::guests krkrpaths::the_default_host_matches_windows) @kani(version_wide_answers)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(bool, u32) -> bool)]
 #[must_use]
 pub const fn measured_short(ansi: bool, size: u32) -> bool {
     ansi && size <= MEASURED_SMALL
@@ -454,7 +442,6 @@ pub const fn measured_short(ansi: bool, size: u32) -> bool {
 /// - 後: 0x7F 以下の文字はその下位のバイト @test(sake::guests verinfow::the_default_host_matches_windows) @kani(version_wide_answers)
 ///
 /// 篩型で絞らない: 文字はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u16) -> Option<u8>)]
 #[must_use]
 pub const fn ascii_unit(unit: u16) -> Option<u8> {
     let [low, high] = unit.to_le_bytes();
@@ -561,9 +548,9 @@ fn query_value(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars, 
 /// - 失敗: 変えうる ctx — [`query_value`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn ver_query_value_a(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    query_value(ctx, "VerQueryValueA", Chars::Ansi, (block, sub), (value, len))
+#[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn ver_query_value_a(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (Va, Va, Va, Va)) -> Result<Reply, End> {
+    query_value(ctx, "VerQueryValueA", Chars::Ansi, (block.get(), sub.get()), (value.get(), len.get()))
 }
 
 /// # 契約
@@ -573,9 +560,9 @@ fn ver_query_value_a(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (
 /// - 失敗: 変えうる ctx — [`query_value`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn ver_query_value_w(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    query_value(ctx, "VerQueryValueW", Chars::Wide, (block, sub), (value, len))
+#[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn ver_query_value_w(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (Va, Va, Va, Va)) -> Result<Reply, End> {
+    query_value(ctx, "VerQueryValueW", Chars::Wide, (block.get(), sub.get()), (value.get(), len.get()))
 }
 
 /// 文字の値 `found` の ANSI の写し (ASCII だけの値はどのコードページでも同じバイト)。
@@ -586,7 +573,6 @@ fn ver_query_value_w(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (
 /// - 後: 各々の文字の下位のバイト (終わりの 0 を含む) @test(the_measured_tree_answers_the_measured_queries)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], Value) -> Option<Vec<u8>>)]
 fn ansi_text(tree: &[u8], found: Value) -> Option<Vec<u8>> {
     let units = usize::from(found.len);
     let bytes = tree.get(found.at..found.at.checked_add(units.checked_mul(2)?)?)?;

@@ -3,6 +3,8 @@
 //! 実機 (guest/dxgifirst.golden、CI の Windows): 0 番は画面の出力を持ち、1 番は出力の無い
 //! ソフトウェアのアダプタ。名前は二つとも「Microsoft Basic Render Driver」。どちらも Direct3D 11 の装置はソフトウェアの描画器が受け持つ。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, Index};
 use super::object::{Id, Kind, make, put};
 use super::{Dxgi, INVALID_CALL, NOT_FOUND};
 use crate::end::End;
@@ -55,7 +57,6 @@ const NAME: usize = 32;
 /// - 後: 表の中ならその番号 @test(sake::guests dxgifirst::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表の長さと比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<usize>)]
 fn at(index: u32) -> Option<usize> {
     usize::try_from(index).ok().filter(|index| *index < ADAPTERS.len())
 }
@@ -66,7 +67,6 @@ fn at(index: u32) -> Option<usize> {
 /// - 後: 先頭が `text` で後ろが 0 の、2 * `units` バイト @test(sake::guests dxgifirst::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (並べるだけ)
-#[flux_rs::spec(fn(&str, usize) -> Vec<u8>)]
 fn wide(text: &str, units: usize) -> Vec<u8> {
     text.encode_utf16().chain(core::iter::repeat(0)).take(units).flat_map(u16::to_le_bytes).collect()
 }
@@ -78,7 +78,6 @@ fn wide(text: &str, units: usize) -> Vec<u8> {
 /// - 後: 名前、番号の欄、専用のメモリ 0、共有のメモリは物理メモリの半分、LUID @test(sake::guests dxgifirst::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(usize) -> Option<Vec<u8>>)]
 fn description(index: usize) -> Option<Vec<u8>> {
     let adapter = ADAPTERS.get(index)?;
     let mut bytes = wide(adapter.description, DESCRIPTION);
@@ -110,19 +109,19 @@ pub(super) fn shows(dxgi: &Dxgi, id: Id) -> Result<bool, End> {
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn enum_adapters(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn enum_adapters(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIFactory::EnumAdapters";
-    let factory = ctx.dll().id(API, this)?;
-    if out == 0 {
+    let factory = ctx.dll().id(API, this.0)?;
+    if out.get() == 0 {
         return Ok(Reply::Return(INVALID_CALL));
     }
-    let Some(index) = at(index) else {
-        put(ctx, API, out, &0u32.to_le_bytes())?;
+    let Some(index) = at(index.0) else {
+        put(ctx, API, out.get(), &0u32.to_le_bytes())?;
         return Ok(Reply::Return(NOT_FOUND));
     };
     let made = make(ctx, Kind::Adapter { index }, vec![factory], Vec::new())?;
-    put(ctx, API, out, &made.to_le_bytes())?;
+    put(ctx, API, out.get(), &made.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -135,11 +134,11 @@ pub(super) fn enum_adapters(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, out): (u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIAdapter::GetDesc";
-    let bytes = description(ctx.dll().adapter(API, this)?.1).unwrap_or_default();
-    put(ctx, API, out, &bytes)?;
+    let bytes = description(ctx.dll().adapter(API, this.0)?.1).unwrap_or_default();
+    put(ctx, API, out.get(), &bytes)?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -152,13 +151,13 @@ pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIAdapter1::GetDesc1";
-    let (_, index) = ctx.dll().adapter(API, this)?;
+    let (_, index) = ctx.dll().adapter(API, this.0)?;
     let mut bytes = description(index).unwrap_or_default();
     bytes.extend(ADAPTERS.get(index).map(|adapter| adapter.flags.to_le_bytes()).into_iter().flatten());
-    put(ctx, API, out, &bytes)?;
+    put(ctx, API, out.get(), &bytes)?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -171,16 +170,16 @@ pub(super) fn get_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) ->
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn enum_outputs(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn enum_outputs(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIAdapter::EnumOutputs";
-    let (id, adapter) = ctx.dll().adapter(API, this)?;
-    if index != 0 || !ADAPTERS.get(adapter).is_some_and(|adapter| adapter.output) {
-        put(ctx, API, out, &0u32.to_le_bytes())?;
+    let (id, adapter) = ctx.dll().adapter(API, this.0)?;
+    if index.0 != 0 || !ADAPTERS.get(adapter).is_some_and(|adapter| adapter.output) {
+        put(ctx, API, out.get(), &0u32.to_le_bytes())?;
         return Ok(Reply::Return(NOT_FOUND));
     }
     let made = make(ctx, Kind::Output, vec![id], Vec::new())?;
-    put(ctx, API, out, &made.to_le_bytes())?;
+    put(ctx, API, out.get(), &made.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -193,10 +192,10 @@ pub(super) fn enum_outputs(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, out): (u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn output_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn output_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIOutput::GetDesc";
-    ctx.dll().id(API, this)?;
+    ctx.dll().id(API, this.0)?;
     let mut bytes = wide(r"\\.\DISPLAY1", NAME);
     let screen = super::needs::screen(ctx);
     for edge in [screen.left, screen.top, screen.right, screen.bottom] {
@@ -205,7 +204,7 @@ pub(super) fn output_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) 
     for word in [1, 1, PRIMARY] {
         bytes.extend_from_slice(&u32::to_le_bytes(word));
     }
-    put(ctx, API, out, &bytes)?;
+    put(ctx, API, out.get(), &bytes)?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -218,14 +217,14 @@ pub(super) fn output_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) 
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_adapter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_adapter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     use super::object::{Face, face};
     const API: &str = "IDXGIDevice::GetAdapter";
-    let (device, _) = ctx.dll().device(API, this)?;
+    let (device, _) = ctx.dll().device(API, this.0)?;
     let adapter = ctx.dll().parent(device)?;
     ctx.dll_mut().retain(adapter)?;
     let addr = face(ctx, adapter, Face::Main)?;
-    put(ctx, API, out, &addr.to_le_bytes())?;
+    put(ctx, API, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }

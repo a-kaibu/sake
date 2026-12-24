@@ -84,7 +84,6 @@ impl Deref for Update {
 /// - 後: 後が空なら偽、空から空でなくなれば真、他は前のまま @kani(user_update_becomes_new)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(bool, bool, bool) -> bool)]
 const fn became(was_empty: bool, empty: bool, fresh: bool) -> bool {
     !empty && (was_empty || fresh)
 }

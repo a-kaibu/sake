@@ -5,8 +5,10 @@
 //! 幅だけ左から、下を tmHeight だけ上から離した所にして、tmHeight を返す。長さ -1 は終わりの 0 まで。最後のエラーは毎回 0 になる。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{DataLength, Flags, Hdc};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -31,7 +33,6 @@ const TERMINATED: u32 = u32::MAX;
 ///
 /// 篩型で絞らない: 座標はどの値でも (足すだけ)
 #[must_use]
-#[flux_rs::spec(fn(i32, i32, (i32, i32)) -> [i32; 4])]
 pub(super) const fn measured(left: i32, top: i32, (width, height): (i32, i32)) -> [i32; 4] {
     [left, top, left.wrapping_add(width), top.wrapping_add(height)]
 }
@@ -43,7 +44,6 @@ pub(super) const fn measured(left: i32, top: i32, (width, height): (i32, i32)) -
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(&[u8]) -> bool)]
 pub(super) fn plain(text: &[u8]) -> bool {
     !text.is_empty() && text.iter().all(|byte| !byte.is_ascii_control() && *byte != b'&')
 }
@@ -55,29 +55,29 @@ pub(super) fn plain(text: &[u8]) -> bool {
 /// - 失敗: 変えうる ctx — 長方形を書いた後で最後のエラーを書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn draw_text_a(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect, format): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End>)]
+fn draw_text_a(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect, format): (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "DrawTextA";
-    if format != MEASURE {
+    if format.0 != MEASURE {
         return Err(unsupported(API, User32Case::DrawTextForm));
     }
-    let length = match count {
+    let length = match count.0 {
         TERMINATED => Length::Terminated,
         count if count.cast_signed() < 0 => return Err(unsupported(API, User32Case::DrawTextForm)),
         count => Length::Counted(count),
     };
-    let Some(mut bytes) = read_bytes(ctx.process(), ctx.env(), text, length)? else {
+    let Some(mut bytes) = read_bytes(ctx.process(), ctx.env(), text.get(), length)? else {
         return Err(unsupported(API, User32Case::UnreadableWritableMemory));
     };
-    if count == TERMINATED {
+    if count.0 == TERMINATED {
         bytes.pop();
     }
     if !plain(&bytes) {
         return Err(unsupported(API, User32Case::DrawTextLayout));
     }
-    let [left, top, _, _] = read_rect_at(ctx, API, rect)?;
-    let size = super::needs::text_extent(ctx, API, dc, &bytes)?;
-    write_rect_at(ctx, API, rect, measured(left, top, size))?;
+    let [left, top, _, _] = read_rect_at(ctx, API, rect.get())?;
+    let size = super::needs::text_extent(ctx, API, dc.0, &bytes)?;
+    write_rect_at(ctx, API, rect.get(), measured(left, top, size))?;
     ctx.set_last_error(WinError::SUCCESS)?;
     let (_, height) = size;
     Ok(Reply::Return(height.cast_unsigned()))

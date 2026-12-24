@@ -96,9 +96,9 @@ pub enum FileCall {
     StatWide,
     /// lstat64。
     StatLinkWide,
-    /// fstat64。
+    /// fstat64 (Arm64 の fstat)。
     StatOpenWide,
-    /// fstatat64。
+    /// fstatat64 (Arm64 の newfstatat)。
     StatAt,
     /// statx。
     StatExtended,
@@ -134,7 +134,6 @@ impl FileCall {
     /// - 後: i386 の番号 `number` のシステムコール @test(files_match_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(u32) -> Option<FileCall>)]
     pub(super) const fn i386(number: u32) -> Option<FileCall> {
         Some(match number {
             5 => FileCall::Open,
@@ -200,6 +199,51 @@ impl FileCall {
         })
     }
 
+    /// Arm64 の番号 `number` のシステムコール。
+    ///
+    /// # 契約
+    /// - 拒む: ファイルのシステムコールの番号でなければ `None`
+    /// - 後: Arm64 の番号 `number` のシステムコール @test(sake-linux::arm64 arm64::programs_end_like_linux)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
+    pub(super) const fn arm64(number: u32) -> Option<FileCall> {
+        Some(match number {
+            17 => FileCall::Current,
+            23 => FileCall::Duplicate,
+            24 => FileCall::DuplicateWith,
+            25 => FileCall::DescriptorControl,
+            34 => FileCall::MakeDirectoryAt,
+            35 => FileCall::UnlinkAt,
+            36 => FileCall::MakeLinkAt,
+            37 => FileCall::LinkAt,
+            38 => FileCall::RenameAt,
+            45 => FileCall::Resize,
+            46 => FileCall::ResizeOpen,
+            48 => FileCall::AccessAt,
+            49 => FileCall::Enter,
+            50 => FileCall::EnterOpen,
+            52 => FileCall::ModeOpen,
+            53 => FileCall::ModeAt,
+            56 => FileCall::OpenAt,
+            57 => FileCall::Close,
+            59 => FileCall::PipeWith,
+            61 => FileCall::ListWide,
+            62 => FileCall::Seek,
+            67 => FileCall::ReadAt,
+            68 => FileCall::WriteAt,
+            78 => FileCall::ReadLinkAt,
+            79 => FileCall::StatAt,
+            80 => FileCall::StatOpenWide,
+            88 => FileCall::TouchAt,
+            166 => FileCall::Mask,
+            276 => FileCall::RenameWith,
+            291 => FileCall::StatExtended,
+            436 => FileCall::CloseRange,
+            439 => FileCall::AccessWith,
+            _ => return None,
+        })
+    }
+
     /// 時刻を残しうるか。
     ///
     /// # 契約
@@ -224,7 +268,6 @@ impl FileCall {
 ///
 /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
 #[must_use]
-#[flux_rs::spec(fn(Abi, u32) -> Option<Call>)]
 pub const fn numbered(abi: Abi, number: u32) -> Option<Call> {
     match abi {
         Abi::I386 => i386(number),
@@ -239,12 +282,12 @@ pub const fn numbered(abi: Abi, number: u32) -> Option<Call> {
 /// - 後: i386 の番号 `number` のシステムコール @test(sort_orders_like_linux)
 ///
 /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(u32) -> Option<Call>)]
 const fn i386(number: u32) -> Option<Call> {
     Some(match number {
         1 | 252 => Call::Exit,
         3 => Call::Read,
         4 => Call::Write,
+        11 => Call::Execute,
         13 => Call::Seconds,
         20 | 224 => Call::Process,
         23 => Call::SetUser16,
@@ -283,6 +326,7 @@ const fn i386(number: u32) -> Option<Call> {
         311 => Call::RobustList,
         340 => Call::Limits,
         355 => Call::Random,
+        358 => Call::ExecuteAt,
         386 => Call::Restartable,
         403 => Call::Clock64,
         407 => Call::SleepClock64,
@@ -300,7 +344,6 @@ const fn i386(number: u32) -> Option<Call> {
 /// - 後: Arm64 の番号 `number` のシステムコール @test(sake-linux::arm64 arm64::programs_end_like_linux)
 ///
 /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(u32) -> Option<Call>)]
 const fn arm64(number: u32) -> Option<Call> {
     Some(match number {
         29 => Call::Control,
@@ -310,15 +353,19 @@ const fn arm64(number: u32) -> Option<Call> {
         66 => Call::WriteVector,
         71 => Call::SendFile64,
         73 => Call::PollFor,
+        81 => Call::Sync,
         93 | 94 => Call::Exit,
         96 => Call::ThreadAddress,
         99 => Call::RobustList,
+        101 => Call::Sleep,
         113 => Call::Clock,
+        115 => Call::SleepClock,
         132 => Call::SignalStack,
         134 => Call::SignalAction,
         135 => Call::SignalMask,
         144 => Call::SetGroup,
         146 => Call::SetUser,
+        158 => Call::Groups,
         160 => Call::Name,
         163 => Call::Limit,
         167 => Call::ProcessControl,
@@ -329,11 +376,16 @@ const fn arm64(number: u32) -> Option<Call> {
         176 | 177 => Call::Group,
         214 => Call::Break,
         215 => Call::Unmap,
+        221 => Call::Execute,
         222 => Call::MapBytes,
         226 => Call::Protect,
         261 => Call::Limits,
         278 => Call::Random,
+        281 => Call::ExecuteAt,
         293 => Call::Restartable,
-        _ => return None,
+        _ => match FileCall::arm64(number) {
+            Some(call) => Call::File(call),
+            None => return None,
+        },
     })
 }

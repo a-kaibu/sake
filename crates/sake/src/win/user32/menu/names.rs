@@ -12,6 +12,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, FirstUse, api, unsupported};
+use crate::win::args::{DataLength, Flags, Hmenu, MenuItem};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -32,8 +33,8 @@ pub static APIS: [Api; 2] = [
 /// - 失敗: 変えうる ctx — [`get`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Va, DataLength, Flags)) -> Result<Reply, End>)]
+fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Va, DataLength, Flags)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
     get(ctx, "GetMenuStringA", text, args)
 }
@@ -45,8 +46,8 @@ fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32, u32
 /// - 失敗: 変えうる ctx — [`get`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_menu_string_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Va, DataLength, Flags)) -> Result<Reply, End>)]
+fn get_menu_string_w(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Va, DataLength, Flags)) -> Result<Reply, End> {
     get(ctx, "GetMenuStringW", Text::Wide, args)
 }
 
@@ -56,7 +57,6 @@ fn get_menu_string_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32, u32
 /// - 後: 限りの無い W は初めの単位と名前の長さの所の 0 だけ、他は `bytes` の全て (空なら何も無い) @test(sake::guests menuwide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (切り分けるだけ)
-#[flux_rs::spec(fn(Text, Option<usize>, usize, &[u8]) -> Vec<(u32, &[u8])>)]
 fn written(text: Text, capacity: Option<usize>, units: usize, bytes: &[u8]) -> Vec<(u32, &[u8])> {
     const END: &[u8] = &[0, 0];
     match (text, capacity, u32::try_from(units.saturating_mul(2))) {
@@ -75,20 +75,20 @@ fn written(text: Text, capacity: Option<usize>, units: usize, bytes: &[u8]) -> V
 /// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, out, size, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if out == 0 && size != 0 {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (Hmenu, MenuItem, Va, DataLength, Flags)) -> Result<Reply, End>)]
+fn get(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, out, size, flags): (Hmenu, MenuItem, Va, DataLength, Flags)) -> Result<Reply, End> {
+    if out.get() == 0 && size.0 != 0 {
         return Err(unsupported(api, User32Case::NullBufferNonzeroSize));
     }
-    let capacity = match size {
+    let capacity = match size.0 {
         u32::MAX => None,
-        _ => Some(usize::try_from(size.cast_signed()).map_err(|_| unsupported(api, User32Case::NegativeSize))?),
+        _ => Some(usize::try_from(size.0.cast_signed()).map_err(|_| unsupported(api, User32Case::NegativeSize))?),
     };
     let menus = &ctx.dll().menus;
-    let found = if menus.get(menu).is_none() {
+    let found = if menus.get(menu.0).is_none() {
         Err(WinError::INVALID_PARAMETER)
     } else {
-        find(menus, menu, item, flags & MF_BYPOSITION != 0).and_then(|(owner, index)| menus.item(owner, index)).ok_or(WinError::MENU_ITEM_NOT_FOUND)
+        find(menus, menu.0, item.0, flags.0 & MF_BYPOSITION != 0).and_then(|(owner, index)| menus.item(owner, index)).ok_or(WinError::MENU_ITEM_NOT_FOUND)
     };
     if found.is_ok_and(super::Item::unnamed) {
         return Err(unsupported(api, User32Case::SystemItemName));
@@ -96,13 +96,13 @@ fn get(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, 
     let copied = text.copy(found.map_or(&[], super::Item::name), capacity);
     let error = found.err();
     for (from, bytes) in written(text, capacity, copied.written, &copied.bytes) {
-        if let Err(reply) = ctx.write_or_raise(Va::new(out.wrapping_add(from)), bytes)? {
+        if let Err(reply) = ctx.write_or_raise(out.wrapping_add(from), bytes)? {
             return Ok(reply);
         }
     }
     if let Some(error) = error {
         return ctx.fail(error, 0);
     }
-    let answer = if size == 0 { copied.length } else { copied.written };
+    let answer = if size.0 == 0 { copied.length } else { copied.written };
     Ok(Reply::Return(u32::try_from(answer).map_err(|_| unsupported(api, User32Case::NameTooLong))?))
 }

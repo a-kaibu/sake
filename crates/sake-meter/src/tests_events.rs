@@ -97,7 +97,6 @@ fn missing_imports_are_kept_once() {
 }
 
 /// 篩型で絞らない: 試験に与える時刻は任意の値
-#[flux_rs::spec(fn(u64, u64, Mark) -> Timed)]
 fn timed(at_ns: u64, wall_ns: u64, mark: Mark) -> Timed {
     Timed { wall_ns, at_ns, mark }
 }

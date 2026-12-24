@@ -97,7 +97,8 @@ static void hex_digits(int precision) {
     __CPROVER_assert(text[4 + precision] == 'p', "数字の後は指数");
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。%a の数字: 任意の仮数を 1・6・12・13・15 桁で書いて読み戻す。 */
+/* cbmc::proof unwind(17) */
 void msvcrt_hex_digits(void) {
     switch (nondet_int()) {
     case 0:
@@ -118,7 +119,8 @@ void msvcrt_hex_digits(void) {
     }
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。%a の指数: 有限の任意の 64 ビットの値を精度 0 で書いて読み戻す。 */
+/* cbmc::proof unwind(8) */
 void msvcrt_hex_power(void) {
     char text[16];
     u64 bits = ((u64)nondet_dword() << 32) | nondet_dword();
@@ -141,7 +143,8 @@ void msvcrt_hex_power(void) {
     __CPROVER_assert(read == (power < 0 ? -power : power), "2 の指数");
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。一つの変換の並べ方: 幅 8・前置き 2・足す 0 が 3・本文 2 まで、12 字までの任意の大きさの入れ物。 */
+/* cbmc::proof unwind(13) */
 void msvcrt_piece(void) {
     char text[12];
     char before[12];
@@ -189,7 +192,8 @@ void msvcrt_piece(void) {
     }
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。整数の変換 d i u o x X p: 大きさ 511 までの値、精度 5 まで、印の任意の組。割り算の命令は C の割り算に置き換える。 */
+/* cbmc::proof unwind(12) */
 void msvcrt_whole(void) {
     static const char LETTERS[7] = {'d', 'i', 'u', 'o', 'x', 'X', 'p'};
     Piece piece;
@@ -242,7 +246,8 @@ static int bounded(char *text, size_t size, size_t count, int which, const char 
     return result;
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。変換の無い長さ 3 までの書式、4 までの大きさ、4 までの数と _TRUNCATE、任意の前の中身。 */
+/* cbmc::proof unwind(6) */
 void msvcrt_bounded(void) {
     char text[4];
     char before[4];
@@ -288,7 +293,8 @@ void msvcrt_bounded(void) {
     }
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。c と s の引数の型: h・l・w の任意の組と、大文字か、書式の字の型。 */
+/* cbmc::proof unwind(2) */
 void msvcrt_wide_choice(void) {
     int flags = nondet_int() & (FL_SHORT | FL_LONG | FL_WIDE);
     int upper = nondet_int() != 0;

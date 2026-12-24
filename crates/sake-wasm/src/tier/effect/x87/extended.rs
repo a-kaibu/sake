@@ -74,12 +74,6 @@ impl Tier<'_> {
     }
 
     /// 直前の [`Tier::x87_float`] の答えの PE と条件の符号を状態語へ入れる (`changed` は命令が書く条件の符号)。
-    ///
-    /// # 契約
-    /// - 後: sw の `changed` のビットを答えの同じビットにし、答えが不正確なら PE を立てる命令を足す。同じ答えで二度行っても同じ
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 状態語のビットはどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u16) -> ())]
     pub(super) fn x87_answered(&mut self, changed: u16) {
         let l = self.x87.locals;
@@ -96,10 +90,6 @@ impl Tier<'_> {
     }
 
     /// メモリから読んだ 32 ビットごとの値 `low` と `high` を i64 で積む。
-    ///
-    /// # 契約
-    /// - 後: `low` を下位、`high` (`None` なら 0) を上位の 32 ビットにした i64 を積む命令を足す
-    /// - 変える: self
     fn x87_lanes(&mut self, low: Value, high: Option<Value>) {
         self.value(low);
         self.op(Instruction::I64ExtendI32U);
@@ -113,12 +103,6 @@ impl Tier<'_> {
     }
 
     /// 演算 `op` の 80 ビットの結果を新しい値の組にする。
-    ///
-    /// # 契約
-    /// - 後: x87_float の命令の後、答えの符号と指数を組の i32 へ置き、その組を返す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 局所変数・歩みの番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Op, [Argument; 2], Option<Step>, u32) -> u32)]
     pub(super) fn x87_computed(&mut self, op: Op, arguments: [Argument; 2], before: Option<Step>, step: u32) -> u32 {
         let l = self.x87.locals;
@@ -132,12 +116,6 @@ impl Tier<'_> {
     }
 
     /// メモリの相手 `operand` の読んだ値 `src` を新しい値の組にする。
-    ///
-    /// # 契約
-    /// - 後: 32・64・80 ビットの浮動小数点数と整数を 80 ビットの値にする命令を足す (SNaN と非正規化数なら抜ける)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 局所変数・歩みの番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Operand, [Value; 3], Option<Step>, u32) -> u32)]
     pub(super) fn x87_extended_memory(&mut self, operand: Operand, src: [Value; 3], before: Option<Step>, step: u32) -> u32 {
         let op = match operand {
@@ -200,12 +178,6 @@ impl Tier<'_> {
     }
 
     /// 四則 `op` を `a` と `b` に施した新しい値の組。
-    ///
-    /// # 契約
-    /// - 後: 制御語の精度と丸めで計算し、PE と C1 を状態語へ入れる命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 局所変数・歩みの番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Arith, u32, u32, Option<Step>, u32) -> u32)]
     pub(super) fn x87_extended_arith(&mut self, op: Arith, a: u32, b: u32, before: Option<Step>, step: u32) -> u32 {
         let (calc, first, second) = ordered(op, a, b);
@@ -222,12 +194,6 @@ impl Tier<'_> {
     }
 
     /// 一つの相手の演算 `unary` を `a` に施した新しい値の組。
-    ///
-    /// # 契約
-    /// - 後: FCHS・FABS は符号のビットだけを変え、FSQRT・FRNDINT は計算して PE と C1 を状態語へ入れる命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 局所変数・歩みの番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Unary, u32, Option<Step>, u32) -> u32)]
     pub(super) fn x87_extended_unary(&mut self, unary: Unary, a: u32, before: Option<Step>, step: u32) -> u32 {
         let l = self.x87.locals;
@@ -252,12 +218,6 @@ impl Tier<'_> {
     }
 
     /// `a` と `b` (`None` なら 0) を比べた状態語の条件の符号 (C3・C2・C0) を、答えの残りに置く。
-    ///
-    /// # 契約
-    /// - 後: 比べて、条件の符号を持つ答えを作業用の局所変数へ置く命令を足す。`unordered` なら静かな NaN でも抜けない (他の無効な演算と非正規化数は抜ける)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 局所変数・歩みの番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Option<u32>, bool, Option<Step>, u32) -> ())]
     pub(super) fn x87_extended_compare(&mut self, a: u32, b: Option<u32>, unordered: bool, before: Option<Step>, step: u32) {
         let l = self.x87.locals;
@@ -266,12 +226,6 @@ impl Tier<'_> {
     }
 
     /// FST・FIST のメモリの相手 `dst` へ書く値を `value` から作る。
-    ///
-    /// # 契約
-    /// - 後: 制御語の丸め (truncate なら 0 への切り捨て) で変換し、書く値を返す命令を足す (不正確の他の例外なら抜ける)。PE と C1 は書いた後に x87_answered で入れる
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 局所変数・歩みの番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Operand, bool, u32, Option<Step>, u32) -> Bytes)]
     pub(super) fn x87_extended_stored(&mut self, dst: Operand, truncate: bool, value: u32, before: Option<Step>, step: u32) -> Bytes {
         let l = self.x87.locals;
@@ -302,10 +256,6 @@ impl Tier<'_> {
     }
 
     /// 直前の丸めた命令の C1 が状態語のビットにあることにする。
-    ///
-    /// # 契約
-    /// - 後: next.c1 が Entry (番号 0: 状態語のビット)
-    /// - 変える: next.c1
     pub(super) const fn x87_known_c1(next: &mut Track) {
         next.c1 = C1::Entry;
     }

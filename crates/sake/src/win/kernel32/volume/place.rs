@@ -67,7 +67,6 @@ pub(super) enum Spelling {
 /// - 後: 空は `Empty`、`C:` と、`C:` と区切りと空白だけの名前は `Root`、`\\?\C:`・`\\.\C:` は `Device`、1 文字と `:` で始まる他のドライブは `OtherDrive`、最初の部分が 3 文字以上で `:` で終われば `Invalid`、他は `Path` @kani(drive_names) @test(sake::guests volinfo::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::spec(fn(&[u16]) -> Spelling)]
 pub(super) fn spelling(text: &[u16]) -> Spelling {
     let Some(&first) = text.first() else { return known(Target::Empty, false) };
     let second = text.get(1).copied().unwrap_or(0);
@@ -90,7 +89,6 @@ pub(super) fn spelling(text: &[u16]) -> Spelling {
 /// # 契約
 /// - 拒む: なし
 /// - 後: `target` と `closed` の `Known` @kani(drive_names)
-#[flux_rs::spec(fn(Target, bool) -> Spelling)]
 const fn known(target: Target, closed: bool) -> Spelling {
     Spelling::Known(Place { target, closed })
 }
@@ -102,7 +100,6 @@ const fn known(target: Target, closed: bool) -> Spelling {
 /// - 後: `C:` はドライブの装置、`x:\` は [`root_of`] の根 @kani(drive_names) @test(sake::guests volinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::spec(fn(&[u16]) -> Spelling)]
 fn device(text: &[u16]) -> Spelling {
     let mut head = [0u16; 7];
     for (slot, unit) in head.iter_mut().zip(text) {
@@ -126,7 +123,6 @@ fn device(text: &[u16]) -> Spelling {
 /// - 後: 区切りで始まり、残りが全て空白なら真 @kani(drive_names)
 ///
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 fn blank(tail: &[u16]) -> bool {
     let Some((first, rest)) = tail.split_first() else { return false };
     separator(*first) && rest.iter().all(|unit| *unit == SPACE)
@@ -139,7 +135,6 @@ fn blank(tail: &[u16]) -> bool {
 /// - 後: 最初の区切りの前の単位が `:` なら真 (部分が空なら偽) @kani(drive_names)
 ///
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 fn part_ends_with_colon(text: &[u16]) -> bool {
     let mut colon = false;
     for unit in text {
@@ -157,7 +152,6 @@ fn part_ends_with_colon(text: &[u16]) -> bool {
 /// - 後: C か c なら真 @kani(drive_names)
 ///
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::sig(fn(u16) -> bool)]
 const fn is_c(drive: u16) -> bool {
     matches!(drive, 0x43 | 0x63)
 }
@@ -168,7 +162,6 @@ const fn is_c(drive: u16) -> bool {
 /// - 後: C か c なら `Root`、他は `OtherDrive` @kani(drive_names)
 ///
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::spec(fn(u16) -> Target)]
 const fn root_of(drive: u16) -> Target {
     if is_c(drive) { Target::Root } else { Target::OtherDrive }
 }

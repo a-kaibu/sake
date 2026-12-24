@@ -15,8 +15,7 @@ const KNOWN_ERRORS: [(io::ErrorKind, StorageError); 6] = [
     (io::ErrorKind::NotADirectory, StorageError::PathNotFound),
 ];
 
-/// # 契約
-/// - 後: 知っている入出力の失敗の種類なら対応する記憶域の失敗、他は `Failed`
+/// 知っている入出力の失敗の種類なら対応する記憶域の失敗、他は `Failed`。
 pub(super) fn storage_error(error: &io::Error) -> StorageError {
     let kind = error.kind();
     KNOWN_ERRORS.iter().find(|(known, _)| *known == kind).map_or(StorageError::Failed, |(_, mapped)| *mapped)

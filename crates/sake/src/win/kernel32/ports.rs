@@ -5,6 +5,7 @@
 //! 動いている数が作った時の上限に届いている間は知らせを渡さず、受けたスレッドが別のことを待つと次のスレッドへ渡す (Windows 実機:
 //! guest/iocp.golden の woken・limit)。起こすのには、番地ごとの列 ([`super::park`]) と同じスレッドごとの合図を使う。
 
+use crate::win::args::{Bool32, DataLength, Millis, Number};
 use std::collections::{BTreeMap, VecDeque};
 
 use kome::{Interruptible, ObjectId, ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
@@ -121,7 +122,6 @@ pub(in crate::win) struct Ports {
 /// - 後: 知らせと待つスレッドがあり、動いている数が上限に届いていなければ真 @kani(port_releases) @test(sake::guests iocp::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(usize, usize, u32, u32) -> bool)]
 const fn releases(packets: usize, waiters: usize, running: u32, limit: u32) -> bool {
     packets > 0 && waiters > 0 && running < limit
 }
@@ -132,7 +132,6 @@ const fn releases(packets: usize, waiters: usize, running: u32, limit: u32) -> b
 /// - 後: 0 ならゲストに見せる CPU の数、他はそのまま @kani(port_releases) @test(sake::guests iocp::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(u32) -> u32)]
 const fn limit_of(threads: u32) -> u32 {
     if threads == 0 { PROCESSORS.count_ones() } else { threads }
 }
@@ -342,12 +341,6 @@ pub(in crate::win) fn thread_exited(kernel32: &mut Kernel32, process: ProcessId,
 }
 
 /// ポート `port` の空いた所に来たスレッド `woken` を起こす。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: `woken` の合図を立て、ポートの合図を残った知らせに合わせる
-/// - 変える: env
-/// - 失敗: 変えうる env — 起こす途中で止まる
 #[flux_rs::spec(fn(&Kernel32, ProcessId, &mut Env, PortKey, &[ThreadId]) -> Result<(), End>)]
 fn announce(kernel32: &Kernel32, process: ProcessId, env: &mut Env<'_>, port: PortKey, woken: &[ThreadId]) -> Result<(), End> {
     wake(kernel32, process, env, woken)?;
@@ -393,7 +386,6 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, port: PortKey) -> Result<()
 /// - 後: ポートの鍵 @test(sake::guests iocp::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> Option<PortKey>)]
 fn port_of(ctx: &Ctx<'_, '_, Kernel32>, handle: u32) -> Option<PortKey> {
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Port(port)) => Some(port),
@@ -411,27 +403,27 @@ fn port_of(ctx: &Ctx<'_, '_, Kernel32>, handle: u32) -> Option<PortKey> {
 /// - 順序: ファイルを確かめてからポートを確かめる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_io_completion_port(ctx: &mut Ctx<'_, '_, Kernel32>, (file, port, key, threads): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    if file == INVALID_HANDLE_VALUE {
-        if port != 0 {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Handle, Number, Number)) -> Result<Reply, End>)]
+fn create_io_completion_port(ctx: &mut Ctx<'_, '_, Kernel32>, (file, port, key, threads): (Handle, Handle, Number, Number)) -> Result<Reply, End> {
+    if file.0 == INVALID_HANDLE_VALUE {
+        if port.0 != 0 {
             return ctx.fail(WinError::INVALID_PARAMETER, 0);
         }
-        let (handle, _) = create(ctx, threads)?;
+        let (handle, _) = create(ctx, threads.0)?;
         return Ok(Reply::Return(handle.0));
     }
-    let Some(file) = overlapped::file_of(ctx, "CreateIoCompletionPort", file)? else { return ctx.fail(WinError::INVALID_HANDLE, 0) };
+    let Some(file) = overlapped::file_of(ctx, "CreateIoCompletionPort", file.0)? else { return ctx.fail(WinError::INVALID_HANDLE, 0) };
     match overlapped::bindable(ctx, file) {
         Ok(()) => {}
         Err(Unbound::Synchronous | Unbound::Bound) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
     }
-    let (handle, port) = if port == 0 {
-        create(ctx, threads)?
+    let (handle, port) = if port.0 == 0 {
+        create(ctx, threads.0)?
     } else {
-        let Some(known) = port_of(ctx, port) else { return ctx.fail(WinError::INVALID_HANDLE, 0) };
-        (Handle(port), known)
+        let Some(known) = port_of(ctx, port.0) else { return ctx.fail(WinError::INVALID_HANDLE, 0) };
+        (port, known)
     };
-    overlapped::bind(ctx, file, Binding { port, key });
+    overlapped::bind(ctx, file, Binding { port, key: key.0 });
     Ok(Reply::Return(handle.0))
 }
 
@@ -463,10 +455,10 @@ fn create(ctx: &mut Ctx<'_, '_, Kernel32>, threads: u32) -> Result<(Handle, Port
 /// - 失敗: 変えうる ctx — 積んだ後で起こせずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn post_queued_completion_status(ctx: &mut Ctx<'_, '_, Kernel32>, (port, count, key, overlapped): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let Some(port) = port_of(ctx, port) else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
-    post(ctx, port, Packet { key, overlapped, status: Status::Success, count })?;
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Number, Number, Va)) -> Result<Reply, End>)]
+fn post_queued_completion_status(ctx: &mut Ctx<'_, '_, Kernel32>, (port, count, key, overlapped): (Handle, Number, Number, Va)) -> Result<Reply, End> {
+    let Some(port) = port_of(ctx, port.0) else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+    post(ctx, port, Packet { key: key.0, overlapped: overlapped.get(), status: Status::Success, count: count.0 })?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -479,13 +471,13 @@ fn post_queued_completion_status(ctx: &mut Ctx<'_, '_, Kernel32>, (port, count, 
 /// - 失敗: 変えうる ctx — [`receive`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_queued_completion_status(ctx: &mut Ctx<'_, '_, Kernel32>, (port, count, key, overlapped, millis): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    receive(ctx, port, Want::One { count: Va::new(count), key: Va::new(key), overlapped: Va::new(overlapped) }, millis)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va, Millis)) -> Result<Reply, End>)]
+fn get_queued_completion_status(ctx: &mut Ctx<'_, '_, Kernel32>, (port, count, key, overlapped, millis): (Handle, Va, Va, Va, Millis)) -> Result<Reply, End> {
+    receive(ctx, port.0, Want::One { count, key, overlapped }, millis.0)
 }
 
 /// `GetQueuedCompletionStatusEx(ポート, 並び, 長さ, 受けた数, ミリ秒, 警告可能)`。sake にはスレッドへ APC を積む API が無いので、警告可能な
-/// 待ちも同じ答えになる (sake-lint apc-free)。
+/// 待ちも同じ答えになる。
 ///
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
@@ -494,12 +486,12 @@ fn get_queued_completion_status(ctx: &mut Ctx<'_, '_, Kernel32>, (port, count, k
 /// - 失敗: 変えうる ctx — [`receive`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_queued_completion_status_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (port, entries, room, removed, millis, _alertable): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if room == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Va, Millis, Bool32)) -> Result<Reply, End>)]
+fn get_queued_completion_status_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (port, entries, room, removed, millis, _alertable): (Handle, Va, DataLength, Va, Millis, Bool32)) -> Result<Reply, End> {
+    if room.0 == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    receive(ctx, port, Want::Many { entries: Va::new(entries), room, removed: Va::new(removed) }, millis)
+    receive(ctx, port.0, Want::Many { entries, room: room.0, removed }, millis.0)
 }
 
 /// ポート `handle` の知らせを受けるか、`millis` ミリ秒まで待つ。

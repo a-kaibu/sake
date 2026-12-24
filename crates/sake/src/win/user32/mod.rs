@@ -15,6 +15,7 @@ mod accesskeys;
 mod across;
 pub mod api;
 mod class;
+mod classlong;
 mod defproc;
 pub mod winicon;
 mod needs;
@@ -36,6 +37,7 @@ pub(super) mod desktop;
 pub(crate) mod cursor;
 pub(crate) mod curfile;
 mod setcursor;
+mod iconinfo;
 pub(crate) mod icons;
 pub(crate) mod ime;
 pub(crate) mod imewnd;
@@ -96,6 +98,8 @@ pub(crate) mod control;
 pub(crate) mod family;
 mod create;
 mod destroy;
+mod exposure;
+mod moving;
 pub(in crate::win) mod clipboard;
 pub(in crate::win) mod screen;
 pub mod child;
@@ -108,6 +112,8 @@ mod usage;
 mod message;
 mod postable;
 mod richedit;
+pub(in crate::win) mod page;
+mod title_icons;
 mod stacking;
 mod uncover;
 mod validate;
@@ -143,7 +149,7 @@ pub struct Class {
     /// 手続きへ渡す文字種。
     pub encoding: Encoding,
     /// 名前 (大文字にした ASCII で比べる)。
-    pub key: Vec<u8>,
+    pub key: Box<[u8]>,
     /// 登録した綴りの名前 (GetClassNameA が返す)。
     pub name: Vec<u8>,
     /// アトム。
@@ -174,24 +180,10 @@ pub struct Class {
 }
 
 pub use self::family::{Family, Role};
+pub use self::destroy::Life;
 pub use self::input::pointer::Travel;
 
 pub use self::border::Border;
-
-/// ウィンドウの寿命の段階。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Life {
-    /// CreateWindowExA の途中。
-    Creating,
-    /// 作り終えた。
-    Alive,
-    /// DestroyWindow の途中。
-    Destroying,
-    /// 持ち主の DestroyWindow が続けて壊している途中 (壊し終えたら持ち主の破棄に戻る)。
-    DestroyingWithOwner,
-}
-
-
 /// 長方形 (left, top, right, bottom)。
 pub type Rect = crate::win::geom::Rect<i32>;
 
@@ -256,8 +248,8 @@ pub struct Window {
     pub props: Vec<atoms::Prop>,
     /// 作成に渡したメニューと、並べた最上段の項目。
     pub menu: Option<menu::WindowMenu>,
-    /// WM_SETICON で替えたアイコン。
-    pub icons: winicon::WindowIcons,
+    /// 題名の欄のアイコン (WM_SETICON)。
+    pub title_icons: title_icons::TitleIcons,
     /// GetSystemMenu で作ったシステムメニュー。
     pub system_menu: Option<core::num::NonZeroU32>,
     /// 標準のスクロールバーの範囲の入れ物 (一度も置いていないか、両方が空になったら無い。持つウィンドウが少ないので箱に置く)。
@@ -304,9 +296,14 @@ pub struct Local {
     /// プロセスで、作成の中で子を持ったウィンドウを一度でも作り終えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
     /// guest/createend.golden)。
     pub parent_created: bool,
+    /// SetWindowPos で活性にして IME のウィンドウを持ち、まだそれを自分のすぐ前へ並べていないウィンドウ。次に Z 順を渡す
+    /// SetWindowPos か ShowWindow が並べ、その一度だけ Z 順が変わる (Windows 実機 guest/drawbar.golden の show・swpfirst.golden)。
+    pub unsorted: Option<Hwnd>,
     /// 登録したクラス (システムのクラスも、手続きの入口がプロセスの境界にあるのでプロセスごと)。アトムから
     /// (guest/childclass.golden)。
     pub classes: BTreeMap<u16, Class>,
+    /// クラスの追加のバイト (cbClsExtra)。アトムから。0 バイトのクラスは無い。
+    pub class_bytes: BTreeMap<u16, class::ClassExtra>,
     /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
     pub metrics: frame::MetricsOnce,
     /// ウィンドウを一度でも見せたか (初めて見せるときに読み込まれる DLL がある。[`crate::win::companions`])。
@@ -375,6 +372,12 @@ pub struct User {
     pub menus: menu::Menus,
     /// スレッドごとの、途中のウィンドウの列挙 (入れ子の順)。
     pub enumerations: BTreeMap<ThreadId, Vec<enumerate::Enumeration>>,
+    /// スレッドごとの、フォーカスのある Edit のキャレット。
+    blinks: BTreeMap<ThreadId, control::caret::Blink>,
+    /// 最後に取り除いたメッセージが WM_INPUT のスレッドの、そのハンドルと中身 (GetRawInputData)。
+    raws: BTreeMap<ThreadId, (u32, input::raw::Raw)>,
+    /// 開いている WebBrowser の部品。
+    pages: page::Pages,
     /// プロセスごとの、生の入力の機器の登録。
     pub(in crate::win) raw_inputs: BTreeMap<kome::ProcessId, input::raw::Registrations>,
     /// PeekMessageA の「列が空」の印を立てたスレッド ([`peek`])。
@@ -385,6 +388,12 @@ pub struct User {
     next_hwnd: u32,
     next_thread_timer: u32,
     next_order: u64,
+}
+
+impl Default for User {
+    fn default() -> Self {
+        User::new(crate::run::Screen::default())
+    }
 }
 
 impl User {
@@ -399,22 +408,6 @@ impl User {
             Family::Child { parent, .. } => Some(parent),
             Family::Top | Family::Owned { .. } => None,
         }
-    }
-
-    /// ウィンドウ `hwnd` を、覚えた移す先の長方形 ([`User::placing`]) の左上へ、子孫と一緒に動かす (大きさは変えない)。
-    ///
-    /// # 契約
-    /// - 拒む: 移す先かウィンドウが無ければ内部の不変条件の違反
-    /// - 後: 移す先を忘れ、ウィンドウと子孫の二つの長方形を同じだけ動かした @test(sake::guests dxmenu::the_default_host_matches_windows)
-    /// - 変える: self.windows, self.placing, self.style_hidden
-    /// - 失敗: 変えうる self.placing — 移す先を忘れた後でウィンドウが無い
-    pub(in crate::win) fn place_tree(&mut self, hwnd: Hwnd) -> Result<(), crate::end::End> {
-        let target = self.placing.remove(&hwnd).ok_or(crate::win::state("移す先の長方形が無い"))?;
-        let entry = self.windows.get(&hwnd).ok_or(crate::win::state("動かすウィンドウが無い"))?;
-        let (current, client) = (entry.window, entry.client);
-        let (dx, dy) = (target.left.wrapping_sub(current.left), target.top.wrapping_sub(current.top));
-        let moved = |rect: Rect| Rect { left: rect.left.wrapping_add(dx), top: rect.top.wrapping_add(dy), right: rect.right.wrapping_add(dx), bottom: rect.bottom.wrapping_add(dy) };
-        self.place(hwnd, moved(current), moved(client)).ok_or(crate::win::state("動かす先が 32 ビットを超えた"))
     }
 
     /// 次のアトム。尽きたら `None`。
@@ -454,7 +447,6 @@ impl User {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<&Window>)]
     pub fn window(&self, hwnd: u32) -> Option<&Window> {
         self.windows.get(&Hwnd(hwnd))
     }
@@ -512,7 +504,7 @@ impl User {
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
     /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、(クラスの分け合うものの他の) DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、スレッドの最後のウィンドウなら既定の IME のウィンドウも消し ([`ime::Switches::windowless`])、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.carets, self.cursors, self.dcs, self.desktop, self.ime_windows, self.menus, self.queues, self.style_hidden, self.timers, self.touches, self.windows
+    /// - 変える: self.local, self.carets, self.dcs, self.desktop, self.ime_windows, self.menus, self.queues, self.style_hidden, self.timers, self.touches, self.windows
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
         self.style_hidden.forget(hwnd);
@@ -533,7 +525,6 @@ impl User {
         });
         self.dcs.forget(hwnd);
         self.touches.remove(&hwnd);
-        self.cursors.forget_derived_icon(hwnd);
         if let Some(menu) = &window.menu {
             self.menus.destroy(menu.handle);
             self.menus.release(menu.handle);
@@ -556,8 +547,8 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウと既定の IME のウィンドウを (メッセージを送らずに) 忘れ、タイマと IME の状態を消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.carets, self.creating, self.cursors, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.queues, self.quiet, self.style_hidden, self.timers, self.touches, self.windows
-    /// - 失敗: 変えうる self.local, self.carets, self.creating, self.cursors, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.quiet, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.queues, self.quiet, self.raws, self.style_hidden, self.timers, self.touches, self.windows
+    /// - 失敗: 変えうる self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.quiet, self.raws, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
@@ -579,23 +570,15 @@ impl User {
         self.timers.retain(|timer| timer.thread != thread);
         self.msgwaits.remove(&thread);
         self.carets.remove(&thread);
+        self.blinks.remove(&thread);
+        self.raws.remove(&thread);
         self.quiet.forget(thread);
         (self.queues.remove(&thread), props)
     }
 }
 
-impl crate::win::ctx::DllState for User {
-    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
-        (&mut win.user32, &mut win.core)
-    }
-
-    fn of(win: &crate::win::Windows) -> &Self {
-        &win.user32
-    }
-}
-
-/// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 67] = [
+/// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる。
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 69] = [
     &accel::APIS,
     &ancestry::APIS,
     &childpoint::APIS,
@@ -614,6 +597,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 67] = [
     &bytemap::APIS,
     &charstep::APIS,
     &chartype::APIS,
+    &classlong::APIS,
     &clipboard::APIS,
     &dialog::APIS,
     &dialog::items::APIS,
@@ -621,6 +605,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 67] = [
     &family::APIS,
     &frompoint::APIS,
     &cursor::APIS,
+    &iconinfo::APIS,
     &curfile::APIS,
     &desktop::APIS,
     &display::APIS,

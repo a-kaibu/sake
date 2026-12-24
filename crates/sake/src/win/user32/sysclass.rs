@@ -49,7 +49,6 @@ pub(super) struct SystemInfo {
 /// - 後: 測った様式・追加のバイト数・カーソル・背景 @test(sake::guests sysclass::the_default_host_matches_windows) @kani(user_system_class_info)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<SystemInfo>)]
 pub(super) const fn system_info(key: &[u8]) -> Option<SystemInfo> {
     let plain = SystemInfo { atom: 0, style: 0x88, window_extra: 8, cursor: IDC_ARROW, background: 0, proc: CONTROL_PROC, control: 0 };
     let common = SystemInfo { atom: 0, style: 0x4000, window_extra: 4, cursor: IDC_ARROW, background: BTNFACE_BACKGROUND, proc: CONTROL_PROC, control: 0 };
@@ -73,7 +72,6 @@ pub(super) const fn system_info(key: &[u8]) -> Option<SystemInfo> {
 /// - 後: [`SystemClass::atom`] の値、決まったアトムの無いクラスは 0 @kani(user_system_class_info)
 ///
 /// 篩型で絞らない: アトムはどの値でも (写すだけ)
-#[flux_rs::spec(fn(SystemClass) -> u16)]
 const fn known(class: SystemClass) -> u16 {
     match class.atom() {
         Some(atom) => atom,

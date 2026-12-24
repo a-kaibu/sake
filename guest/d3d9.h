@@ -1,5 +1,5 @@
 /* Direct3D 9 のゲストが使う宣言。SDK のヘッダには依存しない。方法は仮想関数の表の番号 (SDK の d3d9.h の宣言の順) で呼ぶ。
- * 番号の並びは crates/sake/src/win/d3d9/vtables.rs と同じ (sake-lint の com-vtables が確かめる)。 */
+ * 番号の並びは crates/sake/src/win/d3d9/vtables.rs と同じ (試験 com_vtables が確かめる)。 */
 #ifndef SAKE_GUEST_D3D9_H
 #define SAKE_GUEST_D3D9_H
 

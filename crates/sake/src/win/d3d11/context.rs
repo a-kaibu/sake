@@ -1,5 +1,7 @@
 //! 直ちの文脈 (ID3D11DeviceContext) の、文脈そのものを尋ねる方法。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, Number};
 use super::Kind as Child;
 use crate::end::End;
 use crate::win::Reply;
@@ -11,14 +13,6 @@ use crate::win::dxgi::object::{Face, Id, Kind, face, put};
 
 impl Dxgi {
     /// 面 `this` の文脈の番号。
-    ///
-    /// # 契約
-    /// - 拒む: 文脈の面でなければ `End`
-    /// - 後: 文脈
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<Id, End>)]
     pub(super) fn context(&self, api: &'static str, this: u32) -> Result<Id, End> {
         let id = self.id(api, this)?;
         let Kind::Child(Child::Context(_)) = self.object(id)?.kind else {
@@ -37,9 +31,9 @@ impl Dxgi {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_type(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().context("ID3D11DeviceContext::GetType", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_type(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    ctx.dll().context("ID3D11DeviceContext::GetType", this.0)?;
     Ok(Reply::Return(0))
 }
 
@@ -52,9 +46,9 @@ pub(super) fn get_type(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<R
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_context_flags(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().context("ID3D11DeviceContext::GetContextFlags", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_context_flags(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    ctx.dll().context("ID3D11DeviceContext::GetContextFlags", this.0)?;
     Ok(Reply::Return(0))
 }
 
@@ -67,14 +61,14 @@ pub(super) fn get_context_flags(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) ->
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_device(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_device(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceChild::GetDevice";
-    let id = ctx.dll().id(API, this)?;
+    let id = ctx.dll().id(API, this.0)?;
     let device = ctx.dll().device_of(id)?;
     ctx.dll_mut().retain(device)?;
     let addr = face(ctx, device, Face::Main)?;
-    put(ctx, API, out, &addr.to_le_bytes())?;
+    put(ctx, API, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(0))
 }
 
@@ -87,9 +81,9 @@ pub(super) fn get_device(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn annotation_end(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().id("ID3DUserDefinedAnnotation::EndEvent", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn annotation_end(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    ctx.dll().id("ID3DUserDefinedAnnotation::EndEvent", this.0)?;
     Ok(Reply::Return(u32::MAX))
 }
 
@@ -102,9 +96,9 @@ pub(super) fn annotation_end(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Re
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn annotation_begin(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name): (u32, u32)) -> Result<Reply, End> {
-    ctx.dll().id("ID3DUserDefinedAnnotation::BeginEvent", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn annotation_begin(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name): (ComObject, Va)) -> Result<Reply, End> {
+    ctx.dll().id("ID3DUserDefinedAnnotation::BeginEvent", this.0)?;
     Ok(Reply::Return(u32::MAX))
 }
 
@@ -117,9 +111,9 @@ pub(super) fn annotation_begin(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name): (u32,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn annotation_mark(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name): (u32, u32)) -> Result<Reply, End> {
-    ctx.dll().id("ID3DUserDefinedAnnotation::SetMarker", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn annotation_mark(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name): (ComObject, Va)) -> Result<Reply, End> {
+    ctx.dll().id("ID3DUserDefinedAnnotation::SetMarker", this.0)?;
     Ok(Reply::Return(0))
 }
 
@@ -132,9 +126,9 @@ pub(super) fn annotation_mark(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name): (u32, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn annotation_status(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().id("ID3DUserDefinedAnnotation::GetStatus", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn annotation_status(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    ctx.dll().id("ID3DUserDefinedAnnotation::GetStatus", this.0)?;
     Ok(Reply::Return(0))
 }
 
@@ -147,9 +141,9 @@ pub(super) fn annotation_status(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) ->
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn mark_with_number(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name, _number): (u32, u32, u32)) -> Result<Reply, End> {
-    ctx.dll().context("ID3D11DeviceContext2::SetMarkerInt", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Number)) -> Result<Reply, End>)]
+pub(super) fn mark_with_number(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name, _number): (ComObject, Va, Number)) -> Result<Reply, End> {
+    ctx.dll().context("ID3D11DeviceContext2::SetMarkerInt", this.0)?;
     Ok(Reply::Return(0))
 }
 
@@ -162,8 +156,8 @@ pub(super) fn mark_with_number(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name, _numbe
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn context_end_event(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().context("ID3D11DeviceContext2::EndEvent", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn context_end_event(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    ctx.dll().context("ID3D11DeviceContext2::EndEvent", this.0)?;
     Ok(Reply::Return(0))
 }

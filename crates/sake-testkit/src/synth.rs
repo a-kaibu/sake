@@ -13,6 +13,8 @@
 //! | 0x2000 + コードの大きさ | import の表 (読み書き) |
 //! | その後 | データ (DATA_MAX バイト)、結果の表 (呼び出しごとに 4 バイト)、名前の表 (読み書き) |
 
+use sake_num::Clamped;
+
 /// 置く位置 (再配置の情報を持たないので、この位置に置かれる)。
 pub const BASE: u32 = 0x0040_0000;
 /// データ領域の大きさの上限。
@@ -142,7 +144,7 @@ const fn align(value: u32, to: u32) -> u32 {
 }
 
 fn put(out: &mut Vec<u8>, at: u32, bytes: &[u8]) {
-    let at = usize::try_from(at).unwrap_or(usize::MAX);
+    let at = usize::clamped(at);
     let end = at.saturating_add(bytes.len());
     if out.len() < end {
         out.resize(end, 0);
@@ -153,7 +155,7 @@ fn put(out: &mut Vec<u8>, at: u32, bytes: &[u8]) {
 }
 
 fn len32(len: usize) -> u32 {
-    u32::try_from(len).unwrap_or(u32::MAX)
+    u32::clamped(len)
 }
 
 /// `C:\written.txt` を作り、確保した `size` バイトを一度の WriteFile で書いて閉じる実行ファイル (大きな
@@ -221,9 +223,6 @@ pub fn program_repeated(calls: &[Call], data: &[u8], times: core::num::NonZeroU3
 
 /// [`program_repeated`] と同じく繰り返す実行ファイルで、`calls` の初めの `once` 個は繰り返しの前に一度だけ行う
 /// (繰り返す呼び出しが使うものを用意する。結果の表の番号は `calls` の並びのまま)。
-///
-/// # 契約
-/// - 後: 初めの `once` 個の呼び出しを一度行い、残りを `times` 回繰り返して、最後の EAX で ExitProcess を呼ぶ実行ファイル
 #[must_use]
 pub fn program_prepared(once: usize, calls: &[Call], data: &[u8], times: core::num::NonZeroU32) -> Vec<u8> {
     build(&[], calls, data, Some(times), once, CodeSection::ReadExecute)
@@ -301,7 +300,7 @@ fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZ
     let size = align(data_rva.saturating_add(data_span), ALIGN);
     let mut data_section = data.to_vec();
     data_section.resize(DATA_MAX, 0);
-    data_section.resize(usize::try_from(names_rva.saturating_sub(data_rva)).unwrap_or(usize::MAX), 0);
+    data_section.resize(usize::clamped(names_rva.saturating_sub(data_rva)), 0);
     data_section.extend_from_slice(&names_area);
 
     let slot = |dll: Dll, name: &str| BASE.saturating_add(slots.iter().find(|(import, _)| *import == (dll, name)).map_or(0, |(_, at)| *at));
@@ -353,10 +352,6 @@ fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZ
 }
 
 /// 繰り返すなら回数を EDI に置く `mov edi, imm32` を足す。繰り返しの頭 (その後の位置) を返す。
-///
-/// # 契約
-/// - 後: 繰り返すなら `mov edi, times` を足し、足した後の長さ (繰り返しの頭) を返す
-/// - 変える: code
 fn mark_loop(code: &mut Vec<u8>, times: Option<core::num::NonZeroU32>) -> usize {
     if let Some(times) = times {
         code.push(0xBF);
@@ -405,7 +400,7 @@ fn assemble(sections: &[Section<'_>; 3], idata_rva: u32, idata_len: u32, size: u
         put(&mut file, raw, contents);
         raw = raw.saturating_add(raw_size);
     }
-    file.resize(usize::try_from(raw).unwrap_or(usize::MAX), 0);
+    file.resize(usize::clamped(raw), 0);
     file
 }
 
@@ -434,7 +429,7 @@ pub fn from_bytes(bytes: &[u8], functions: &[Signature]) -> (Vec<Call>, Vec<u8>)
         for _ in 0..count {
             let kind = byte().unwrap_or(0);
             let value = u32::from_le_bytes([byte().unwrap_or(0), byte().unwrap_or(0), byte().unwrap_or(0), byte().unwrap_or(0)]);
-            let pick = |len: usize| usize::try_from(value).unwrap_or(0).checked_rem(len).unwrap_or(0);
+            let pick = |len: usize| usize::clamped(value).checked_rem(len).unwrap_or(0);
             let earlier = calls.len();
             args.push(match kind & 7 {
                 0 => Arg::Value(value),

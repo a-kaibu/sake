@@ -13,6 +13,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::Number;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -93,7 +94,6 @@ impl Zone {
     /// - 後: Bias・StandardDate・StandardBias・DaylightDate・DaylightBias の値 @kani(zone_fields_are_read_in_place)
     ///
     /// 篩型で絞らない: どのバイトの並びでも (読むだけ)
-    #[flux_rs::spec(fn(&[u8; _]) -> Zone)]
     fn of(bytes: &[u8; ZONE_INFO_LEN]) -> Zone {
         let (words, _) = bytes.as_chunks::<4>();
         let word = |at: usize| i32::from_le_bytes(words.get(at).copied().unwrap_or_default());
@@ -107,7 +107,6 @@ impl Zone {
     /// - 後: 夏時間が無ければ Bias、有ればその時刻の期間のずれも足した値 (32 ビットで回る) @test(sake::guests zones::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, Way, &Cut, u64) -> Option<i32>)]
     fn bias_at(self, way: Way, fields: &Cut, ticks: u64) -> Option<i32> {
         let ((standard, standard_bias), (daylight, daylight_bias)) = (self.standard, self.daylight);
         let ([_, standard_month, ..], [_, daylight_month, ..], [own_year, ..]) = (standard, daylight, *fields);
@@ -137,7 +136,6 @@ impl Zone {
 /// - 後: 16 ビットの 8 つの欄 (並びの外は 0) @kani(zone_fields_are_read_in_place)
 ///
 /// 篩型で絞らない: 位置はどの値でも (無ければ 0)
-#[flux_rs::spec(fn(&[[u8; 4]], usize) -> [u64; 8])]
 fn cut_at(words: &[[u8; 4]], first: usize) -> Cut {
     let mut fields = [0_u64; 8];
     for (pair, word) in fields.as_chunks_mut::<2>().0.iter_mut().zip(words.get(first..).unwrap_or_default()) {
@@ -153,7 +151,6 @@ fn cut_at(words: &[[u8; 4]], first: usize) -> Cut {
 /// - 後: 夏が標準より前なら夏から標準の前まで、他は標準から夏の前まで (南半球) を除いた時刻が真 @kani(summer_lies_between_the_cuts)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(i64, i64, i64) -> bool)]
 const fn in_summer(standard: i64, daylight: i64, at: i64) -> bool {
     if daylight < standard { daylight <= at && at < standard } else { at < standard || daylight <= at }
 }
@@ -164,7 +161,6 @@ const fn in_summer(standard: i64, daylight: i64, at: i64) -> bool {
 /// - 後: 秒の数を 32 ビットで回してから 100 ナノ秒にした値 @kani(shifts_undo_each_other)
 ///
 /// 篩型で絞らない: 時差はどの値でも (掛けるだけ)
-#[flux_rs::spec(fn(i32) -> i64)]
 fn ticks_of(bias: i32) -> i64 {
     i64::from(bias.wrapping_mul(60)).saturating_mul(SECOND.cast_signed())
 }
@@ -176,7 +172,6 @@ fn ticks_of(bias: i32) -> i64 {
 /// - 後: 地方時へは時差を引き、世界時へは足した時刻 @kani(shifts_undo_each_other)
 ///
 /// 篩型で絞らない: 時刻と時差はどの値でも (範囲の外は None)
-#[flux_rs::spec(fn(u64, i32, Way) -> Option<u64>)]
 fn shifted(ticks: u64, bias: i32, way: Way) -> Option<u64> {
     let moved = match way {
         Way::ToLocal => ticks.checked_add_signed(ticks_of(bias).checked_neg()?),
@@ -191,7 +186,6 @@ fn shifted(ticks: u64, bias: i32, way: Way) -> Option<u64> {
 /// - 後: 暦の年 @test(sake::guests zones::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (分解するだけ)
-#[flux_rs::spec(fn(u64) -> u64)]
 fn year_of(ticks: u64) -> u64 {
     let [low, high, ..] = calendar(ticks);
     u64::from(u16::from_le_bytes([low, high]))
@@ -204,7 +198,6 @@ fn year_of(ticks: u64) -> u64 {
 /// - 後: 年の欄が 0 なら [`cut_day`] の日、0 でなければその日付の FILETIME @test(cuts_fall_on_the_named_weekday) @test(sake::guests zones::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 年はどの値でも (誤りは None)
-#[flux_rs::spec(fn(&Cut, u64) -> Option<u64>)]
 fn cut_ticks(cut: &Cut, year: u64) -> Option<u64> {
     let [fixed_year, month, weekday, day, hour, minute, second, milliseconds] = *cut;
     if fixed_year != 0 {
@@ -224,7 +217,6 @@ fn cut_ticks(cut: &Cut, year: u64) -> Option<u64> {
 /// - 後: その曜日の `week` 番目の日。月に無ければ最後のその曜日 @kani(cut_days_are_the_named_weekday)
 ///
 /// 篩型で絞らない: 欄はゲストの値で、u64 の全ての値をとる (誤りは None)
-#[flux_rs::spec(fn(u64, u64, u64, u64) -> Option<u64>)]
 const fn cut_day(weekday: u64, week: u64, first: u64, length: u64) -> Option<u64> {
     if week == 0 || week > 5 || length < 28 {
         return None;
@@ -243,16 +235,16 @@ const fn cut_day(weekday: u64, week: u64, first: u64, length: u64) -> Option<u64
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Way, (u32, u32, u32)) -> Result<Reply, End>)]
-fn convert(ctx: &mut Ctx<'_, '_, Kernel32>, way: Way, (zone, from, to): (u32, u32, u32)) -> Result<Reply, End> {
-    let fields = match ctx.read_or_raise::<[u8; 16]>(Va::new(from))? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Way, (Va, Va, Va)) -> Result<Reply, End>)]
+fn convert(ctx: &mut Ctx<'_, '_, Kernel32>, way: Way, (zone, from, to): (Va, Va, Va)) -> Result<Reply, End> {
+    let fields = match ctx.read_or_raise::<[u8; 16]>(from)? {
         Ok(bytes) => cut_at(bytes.as_chunks::<4>().0, 0),
         Err(reply) => return Ok(reply),
     };
-    let zone = if zone == 0 {
+    let zone = if zone.get() == 0 {
         Zone { bias: ctx.env().host.wall().bias, standard: ([0; 8], 0), daylight: ([0; 8], 0) }
     } else {
-        match ctx.read_or_raise::<[u8; ZONE_INFO_LEN]>(Va::new(zone))? {
+        match ctx.read_or_raise::<[u8; ZONE_INFO_LEN]>(zone)? {
             Ok(bytes) => Zone::of(&bytes),
             Err(reply) => return Ok(reply),
         }
@@ -261,7 +253,7 @@ fn convert(ctx: &mut Ctx<'_, '_, Kernel32>, way: Way, (zone, from, to): (u32, u3
     let Some(ticks) = answer else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    if let Err(reply) = ctx.write_or_raise(Va::new(to), &calendar(ticks))? {
+    if let Err(reply) = ctx.write_or_raise(to, &calendar(ticks))? {
         return Ok(reply);
     }
     if !ctx.dll().zones_used {
@@ -280,8 +272,8 @@ fn convert(ctx: &mut Ctx<'_, '_, Kernel32>, way: Way, (zone, from, to): (u32, u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn system_time_to_tz_specific_local_time(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn system_time_to_tz_specific_local_time(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Va)) -> Result<Reply, End> {
     convert(ctx, Way::ToLocal, args)
 }
 
@@ -294,8 +286,8 @@ fn system_time_to_tz_specific_local_time(ctx: &mut Ctx<'_, '_, Kernel32>, args: 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn tz_specific_local_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn tz_specific_local_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Va)) -> Result<Reply, End> {
     convert(ctx, Way::ToUtc, args)
 }
 
@@ -305,7 +297,6 @@ fn tz_specific_local_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, args: 
 /// - 後: 始めの 4 バイトが `bias`、他は 0 @kani(zone_fields_are_read_in_place)
 ///
 /// 篩型で絞らない: 時差はどの値でも (書くだけ)
-#[flux_rs::spec(fn(i32) -> [u8; _])]
 fn plain_info(bias: i32) -> [u8; ZONE_INFO_LEN] {
     let mut info = [0_u8; ZONE_INFO_LEN];
     for (slot, byte) in info.iter_mut().zip(bias.to_le_bytes()) {
@@ -323,8 +314,8 @@ fn plain_info(bias: i32) -> [u8; ZONE_INFO_LEN] {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_dynamic_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn get_dynamic_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
     let bias = ctx.env().host.wall().bias;
     let mut key = "";
     for (zone, name) in FIXED_ZONES {
@@ -336,7 +327,7 @@ fn get_dynamic_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u
     info.extend(key.encode_utf16().flat_map(u16::to_le_bytes));
     info.resize(DYNAMIC_LEN.saturating_sub(4), 0);
     info.extend(u32::from(key.is_empty()).to_le_bytes());
-    Ok(ctx.write_or_raise(Va::new(out), &info)?.err().unwrap_or(Reply::Return(TIME_ZONE_ID_UNKNOWN)))
+    Ok(ctx.write_or_raise(out, &info)?.err().unwrap_or(Reply::Return(TIME_ZONE_ID_UNKNOWN)))
 }
 
 /// `GetTimeZoneInformationForYear(年, 地域, 出力)`。
@@ -348,12 +339,12 @@ fn get_dynamic_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_time_zone_information_for_year(ctx: &mut Ctx<'_, '_, Kernel32>, (_year, zone, out): (u32, u32, u32)) -> Result<Reply, End> {
-    let bias = if zone == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Va, Va)) -> Result<Reply, End>)]
+fn get_time_zone_information_for_year(ctx: &mut Ctx<'_, '_, Kernel32>, (_year, zone, out): (Number, Va, Va)) -> Result<Reply, End> {
+    let bias = if zone.get() == 0 {
         ctx.env().host.wall().bias
     } else {
-        let bytes = match ctx.read_or_raise::<[u8; DYNAMIC_LEN]>(Va::new(zone))? {
+        let bytes = match ctx.read_or_raise::<[u8; DYNAMIC_LEN]>(zone)? {
             Ok(bytes) => bytes,
             Err(reply) => return Ok(reply),
         };
@@ -369,7 +360,7 @@ fn get_time_zone_information_for_year(ctx: &mut Ctx<'_, '_, Kernel32>, (_year, z
         }
         bias
     };
-    Ok(ctx.write_or_raise(Va::new(out), &plain_info(bias))?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(ctx.write_or_raise(out, &plain_info(bias))?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// 鍵の名前 `key` (大文字と小文字を区別しない) の地域の時差。
@@ -379,7 +370,6 @@ fn get_time_zone_information_for_year(ctx: &mut Ctx<'_, '_, Kernel32>, (_year, z
 /// - 後: 表の時差と、表の綴りの名前 @test(sake::guests zones::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[u16]) -> Option<(i32, &str)>)]
 fn named_bias(key: &[u16]) -> Option<(i32, &'static str)> {
     for (bias, known) in FIXED_ZONES {
         if ascii_eq(key, known.as_bytes()) {

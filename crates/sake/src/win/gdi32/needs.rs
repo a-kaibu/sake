@@ -1,5 +1,5 @@
 //! gdi32 が他の DLL とプロセス全体に頼むこと。gdi32 の処理の関数が自分の状態 ([`super::Gdi`]) と
-//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
+//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use core::ops::Range;
 
@@ -7,15 +7,21 @@ use crate::end::End;
 use crate::guest::{PageLen, Va};
 use crate::host::HostPath;
 use crate::run::Screen;
+use crate::win::api::unsupported;
+use crate::win::cases::Opengl32Case;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::global;
 use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::kernel32::vm::Origin;
+use crate::win::opengl32::Opengl32;
+use crate::win::opengl32::formats::{Aim, Answer};
+use crate::win::opengl32::paint::flip;
+use crate::win::opengl32::seen::MAIN_PLANE;
 use crate::win::state;
 use crate::win::user32::Hwnd;
 
 use super::Gdi;
-use super::surface::Layout;
+use super::surface::{Area, Layout};
 
 /// DIB の画素を置く `len` バイトの領域をゲストのメモリに確保する (kernel32 の仮想メモリ)。
 ///
@@ -57,11 +63,24 @@ pub(super) fn release_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, base: Va) -> Result<(
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout, End> {
-    let user = &ctx.view().user32;
+    let user = &ctx.view().shared.user32;
     let Some(window) = user.window(hwnd.0) else {
         return if user.dcs.aims_at(hwnd) { Ok(Layout::EMPTY) } else { Err(state("DC のウィンドウが無い")) };
     };
     Ok(if user.style_hidden.drawable(hwnd) || crate::win::user32::family::shown(user, hwnd) { window.layout().unwrap_or(Layout::EMPTY) } else { Layout::EMPTY })
+}
+
+/// DC のウィンドウ `hwnd` の、今描ける範囲 (クライアントの座標): 面 ([`window_layout`]) のうち画面に入る所。ウィンドウの DC は画面から
+/// はみ出さない (Windows 実機 guest/fulldraw.golden の dc)。
+///
+/// # 契約
+/// - 拒む: [`window_layout`] の拒むウィンドウなら `End` (内部の不変条件の違反)
+/// - 後: 面の全体と画面の重なり @test(sake::guests fulldraw::the_default_host_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn window_area(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Area, End> {
+    let bounds = window_layout(ctx, hwnd)?.bounds();
+    Ok(ctx.view().shared.user32.screen_area(hwnd).map_or(bounds, |screen| bounds.intersect(screen)))
 }
 
 /// DC のウィンドウ `hwnd` のクライアントの左上の画面の座標 (user32 のウィンドウの表)。
@@ -73,9 +92,8 @@ pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 座標はどの値でも (画面の外のウィンドウもある)
-#[flux_rs::spec(fn(&Ctx<Gdi>, Hwnd) -> Result<(i32, i32), End>)]
 pub(super) fn client_origin(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<(i32, i32), End> {
-    let window = ctx.view().user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?;
+    let window = ctx.view().shared.user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?;
     Ok((window.client.left, window.client.top))
 }
 
@@ -123,7 +141,7 @@ pub(super) fn unlock_global(ctx: &mut Ctx<'_, '_, Gdi>, handle: u32) -> Result<(
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Hwnd, Range<usize>) -> Result<Vec<u8>, End>)]
 pub(super) fn read_window(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<usize>) -> Result<Vec<u8>, End> {
     let (win, _) = ctx.whole();
-    win.user32.pixels_in(hwnd, range).ok_or(state("DC のウィンドウが無い"))
+    win.shared.user32.pixels_in(hwnd, range).ok_or(state("DC のウィンドウが無い"))
 }
 
 /// ウィンドウ `hwnd` の面をクライアントの大きさにして、`draw` で書き、書けたら描いた印を付ける。
@@ -139,7 +157,7 @@ pub(super) fn read_window(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<u
 #[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, Hwnd, F) -> Result<(), End>)]
 pub(super) fn draw_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, draw: F) -> Result<(), End> {
     let (win, _) = ctx.whole();
-    win.user32.draw(hwnd, draw).ok_or(state("DC のウィンドウが無い"))?
+    win.shared.user32.draw(hwnd, draw).ok_or(state("DC のウィンドウが無い"))?
 }
 
 /// ウィンドウ `hwnd` のクライアントの行ごとに、面の画素を `draw` に直に書かせ、描いた印を付ける (子の写しを作って戻さない)。
@@ -154,7 +172,7 @@ pub(super) fn draw_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut 
 #[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, Hwnd, F) -> Result<(), End>)]
 pub(super) fn cover_window<F: FnMut(usize, usize, &mut [u8])>(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, draw: F) -> Result<(), End> {
     let (win, _) = ctx.whole();
-    win.user32.cover(hwnd, draw).ok_or(state("DC のウィンドウが無い"))
+    win.shared.user32.cover(hwnd, draw).ok_or(state("DC のウィンドウが無い"))
 }
 
 /// ファイルのフォントの関数 `api` の名前の引数 `name` (`chars` の文字) を読み、kernel32 の今のディレクトリから記憶域の道筋にする。
@@ -183,7 +201,57 @@ pub(super) fn font_path(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: u32
 /// - 後: 実行の設定か ChangeDisplaySettingsA で替わった画面 @test(sake::guests screenhd::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 状態の値を返すだけ
-#[flux_rs::spec(fn(&Ctx<Gdi>) -> Screen)]
 pub(super) const fn screen(ctx: &Ctx<'_, '_, Gdi>) -> Screen {
-    ctx.view().user32.desktop.screen
+    ctx.view().shared.user32.desktop.screen
+}
+
+/// 画素の形式の関数の中身を、opengl32 の状態と、ハンドル `dc` が指すものを渡して呼ぶ。
+///
+/// opengl32 が載っていなければ、Windows の gdi32 は呼び出しの間だけ読み込んで放すので、`call` は初めの状態を使い、変えた
+/// 状態は残らない (guest/pixfmt.golden)。
+///
+/// # 契約
+/// - 後: `call` の値。opengl32 が載っていれば `call` の変えた状態が残る @test(sake::guests pixfmt::the_default_host_matches_windows) @test(sake::guests pixopen::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) fn with_pixel_formats<T>(ctx: &mut Ctx<'_, '_, Gdi>, dc: super::Hgdi, call: impl FnOnce(&mut Opengl32, Aim) -> T) -> T {
+    let (win, _) = ctx.whole();
+    let aim = crate::win::opengl32::needs::aim_of(win, dc);
+    if win.table_loaded("opengl32") { call(&mut win.own.opengl32, aim) } else { call(&mut Opengl32::default(), aim) }
+}
+
+/// DC `dc` の表と裏の面を入れ替える (opengl32)。
+///
+/// # 契約
+/// - 拒む: 消した DC、ウィンドウの画素を書けなければ `End`
+/// - 後: [`crate::win::opengl32::seen::Seen::swap`] の答え。裏の面があればウィンドウに写す。opengl32 が載っていなければ、形式を選んでいないときの答え @test(sake::guests pixfmt::the_default_host_matches_windows) @test(sake::guests glshare::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32) -> Result<Answer, End>)]
+pub(super) fn swap_buffers(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32) -> Result<Answer, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    if !win.table_loaded("opengl32") {
+        return with_pixel_formats(ctx, super::Hgdi(dc), |formats, aim| formats.seen(aim).swap()).ok_or(unsupported("SwapBuffers", Opengl32Case::EndedDc));
+    }
+    flip(&mut Ctx::new(win, env, at), "SwapBuffers", (super::Hgdi(dc), MAIN_PLANE), |seen, _| seen.swap())
+}
+
+/// SetPixelFormat を呼んだことを覚える。
+///
+/// # 契約
+/// - 後: プロセスの終わりまで [`pixel_format_asked`] が真 (opengl32 を放しても残る) @test(sake::guests pixopen::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) const fn ask_pixel_format(ctx: &mut Ctx<'_, '_, Gdi>) {
+    let (win, _) = ctx.whole();
+    win.own.opengl32.asked = true;
+}
+
+/// プロセスで SetPixelFormat を一度でも呼んだか (それまでの GetPixelFormat は、失敗しても最後のエラーを変えない)。
+///
+/// # 契約
+/// - 後: [`ask_pixel_format`] の後なら真 @test(sake::guests pixopen::the_default_host_matches_windows)
+pub(super) const fn pixel_format_asked(ctx: &Ctx<'_, '_, Gdi>) -> bool {
+    ctx.view().own.opengl32.asked
 }

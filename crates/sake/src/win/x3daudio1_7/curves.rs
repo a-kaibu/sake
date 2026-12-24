@@ -26,7 +26,6 @@ enum Standard {
 /// - 後: 傾きに `near` からの距離を掛けて `near` の値を足した、演算ごとに丸めた値 @test(sake::guests x3dscene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn((Single, Single), (Single, Single), Single) -> Single)]
 fn line(near: (Single, Single), far: (Single, Single), at: Single) -> Single {
     (far.1 - near.1) / (far.0 - near.0) * (at - near.0) + near.1
 }

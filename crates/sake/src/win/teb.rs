@@ -1,4 +1,4 @@
-//! スレッド環境 (TEB) の中の、互換層の書く欄の位置。ゲストの C の kernelbase.dll も同じ位置を使う (sake-lint teb-offsets)。
+//! スレッド環境 (TEB) の中の、互換層の書く欄の位置。ゲストの C の kernelbase.dll も同じ位置を使う。
 
 pub(super) const TEB_EXCEPTION_LIST: u32 = 0x00;
 pub(super) const TEB_STACK_BASE: u32 = 0x04;

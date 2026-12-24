@@ -10,6 +10,7 @@
 //! 変えられるのは音量のコントロールの値だけで、どの線の音量もプロセスに一つの音の大きさ ([`super::volume`]) と同じもの。
 //! 開き直しても残る (guest/mixer.golden の keep)。
 
+use crate::win::args::{DataLength, DeviceNumber, Flags, Mixer, Param};
 use crate::win::cases::WinmmCase;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
@@ -146,7 +147,6 @@ impl Line {
     /// - 変える: なし
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<(u32, Vec<u8>)>)]
     fn parts(&self) -> Vec<(u32, Vec<u8>)> {
         vec![(0, bytes(&self.words)), (40, named(self.short)), (56, named(self.name)), (120, bytes(&self.target)), (136, named(self.pname))]
     }
@@ -161,7 +161,6 @@ impl Control {
     /// - 変える: なし
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<(u32, Vec<u8>)>)]
     fn parts(&self) -> Vec<(u32, Vec<u8>)> {
         let mut tail = bytes(&self.bounds);
         tail.extend(bytes(&self.metrics));
@@ -177,7 +176,6 @@ impl Control {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u32]) -> Vec<u8>)]
 fn bytes(words: &[u32]) -> Vec<u8> {
     crate::guest::le_bytes(words)
 }
@@ -190,7 +188,6 @@ fn bytes(words: &[u32]) -> Vec<u8> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
 fn named(text: &[u8]) -> Vec<u8> {
     let mut out = text.to_vec();
     out.push(0);
@@ -205,7 +202,6 @@ fn named(text: &[u8]) -> Vec<u8> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn() -> Vec<u8>)]
 fn caps_bytes() -> Vec<u8> {
     let caps = &MIXER_CAPS;
     let mut out = bytes(&[caps.ids, caps.version]);
@@ -234,7 +230,6 @@ const fn is_source(line: &Line) -> bool {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32) -> Option<&Control>)]
 fn control(id: u32) -> Option<&'static Control> {
     MIXER_LINES.iter().flat_map(|line| line.controls).find(|control| control.words[CONTROL_ID_AT] == id)
 }
@@ -268,7 +263,6 @@ impl Mixers {
 /// - 後: 音量のコントロールはどの線でもプロセスの音の大きさの左右の大きい方、他は表の値 @test(sake::guests mixer::the_default_host_matches_windows) @test(sake::guests waveinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: コントロールは表のどれでも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Winmm, &Control) -> u32)]
 fn value(winmm: &Winmm, control: &Control) -> u32 {
     if control.words[CONTROL_TYPE_AT] == CONTROL_VOLUME { u32::from(winmm.loudness.volume().loudest()) } else { control.value }
 }
@@ -294,7 +288,6 @@ fn speakers(winmm: &Winmm, api: &'static str) -> Result<(), End> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Winmm, &str, u32) -> Result<(), End>)]
 fn opened(winmm: &Winmm, api: &'static str, mixer: u32) -> Result<(), End> {
     if winmm.mixers.open.contains_key(&mixer) {
         return Ok(());
@@ -303,14 +296,6 @@ fn opened(winmm: &Winmm, api: &'static str, mixer: u32) -> Result<(), End> {
 }
 
 /// ゲストへ部分ごとに書く。書けなければ `false`。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 全て書ければ `true`、どこかが書けなければ `false`
-/// - 変える: env
-/// - 失敗: 変えうる env — 書けた部分は残る
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(ProcessId, &mut Env, u32, &[(u32, Vec<u8>)]) -> Result<bool, End>)]
 fn write_parts(process: ProcessId, env: &mut Env<'_>, addr: u32, parts: &[(u32, Vec<u8>)]) -> Result<bool, End> {
     for (offset, data) in parts {
@@ -343,7 +328,6 @@ fn mixer_get_num_devs(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End
 /// - 後: 旗 0 は 0、CALLBACK_WINDOW は `callback` @kani(mixer_open_window)
 ///
 /// 篩型で絞らない: ゲストの値はどの値でも (分けるだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
 const fn notified(callback: u32, instance: u32, flags: u32) -> Option<u32> {
     match (flags, instance) {
         (0, 0) if callback == 0 => Some(0),
@@ -358,7 +342,6 @@ const fn notified(callback: u32, instance: u32, flags: u32) -> Option<u32> {
 /// - 後: 大きさ 24・声部 1・項目 0・値 4 バイトなら真 @kani(mixer_details_form)
 ///
 /// 篩型で絞らない: ゲストの値はどの値でも (比べるだけ)
-#[flux_rs::spec(fn([u32; 4]) -> bool)]
 const fn single_value([size, channels, multiple, value_size]: [u32; 4]) -> bool {
     size == DETAILS_LEN && channels == 1 && multiple == 0 && value_size == VALUE_LEN
 }
@@ -370,7 +353,6 @@ const fn single_value([size, channels, multiple, value_size]: [u32; 4]) -> bool 
 /// - 後: MIXER_GETLINECONTROLSF_ONEBYTYPE なら真、MIXER_GETLINECONTROLSF_ALL なら偽 @kani(mixer_controls_form)
 ///
 /// 篩型で絞らない: ゲストの値はどの値でも (分けるだけ)
-#[flux_rs::spec(fn([u32; 2], u32) -> Result<bool, WinmmCase>)]
 const fn selection([size, control_size]: [u32; 2], flags: u32) -> Result<bool, WinmmCase> {
     if size != LIST_LEN || control_size != CONTROL_LEN {
         return Err(WinmmCase::UnmeasuredControlsSize);
@@ -389,22 +371,22 @@ const fn selection([size, control_size]: [u32; 2], flags: u32) -> Result<bool, W
 /// - 失敗: 変えうる ctx — HMIXER の値を使い切れば `End`
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn mixer_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, id, callback, instance, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, DeviceNumber, Param, Param, Flags)) -> Result<Reply, End>)]
+fn mixer_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, id, callback, instance, flags): (Va, DeviceNumber, Param, Param, Flags)) -> Result<Reply, End> {
     const API: &str = "mixerOpen";
     let (winmm, core, env) = ctx.parts();
     speakers(winmm, API)?;
-    let window = notified(callback, instance, flags).ok_or(unsupported(API, WinmmCase::NotifyOrObjectFlags))?;
-    if id != 0 {
+    let window = notified(callback.0, instance.0, flags.0).ok_or(unsupported(API, WinmmCase::NotifyOrObjectFlags))?;
+    if id.0 != 0 {
         return Ok(Reply::Return(MMSYSERR_BADDEVICEID));
     }
-    if out == 0 {
+    if out.get() == 0 {
         return Err(unsupported(API, WinmmCase::NullMixerOut));
     }
     let mixers = &mut winmm.mixers;
     let handle = if mixers.next == 0 { FIRST_MIXER } else { mixers.next };
     let next = handle.checked_add(MIXER_STEP).ok_or(unsupported(API, WinmmCase::MixerHandlesExhausted))?;
-    if !write_word(core.process, env, out, handle)? {
+    if !write_word(core.process, env, out.get(), handle)? {
         return Err(unsupported(API, WinmmCase::UnwritableMixerOut));
     }
     mixers.next = next;
@@ -424,9 +406,9 @@ fn mixer_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, id, callback, instance, flags)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn mixer_close(ctx: &mut Ctx<'_, '_, Winmm>, (mixer,): (u32,)) -> Result<Reply, End> {
-    if ctx.dll_mut().mixers.open.remove(&mixer).is_some() {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Mixer,)) -> Result<Reply, End>)]
+fn mixer_close(ctx: &mut Ctx<'_, '_, Winmm>, (mixer,): (Mixer,)) -> Result<Reply, End> {
+    if ctx.dll_mut().mixers.open.remove(&mixer.0).is_some() {
         return Ok(Reply::Return(MMSYSERR_NOERROR));
     }
     Ok(Reply::Return(MMSYSERR_INVALHANDLE))
@@ -439,20 +421,20 @@ fn mixer_close(ctx: &mut Ctx<'_, '_, Winmm>, (mixer,): (u32,)) -> Result<Reply, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mixer_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, (id, caps, size): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, Va, DataLength)) -> Result<Reply, End>)]
+fn mixer_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, (id, caps, size): (DeviceNumber, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "mixerGetDevCapsA";
     let (winmm, core, env) = ctx.parts();
     speakers(winmm, API)?;
-    if id != 0 {
-        opened(winmm, API, id)?;
+    if id.0 != 0 {
+        opened(winmm, API, id.0)?;
     }
-    if size != CAPS_LEN && size != CAPS_SHORT {
+    if size.0 != CAPS_LEN && size.0 != CAPS_SHORT {
         return Err(unsupported(API, WinmmCase::UnmeasuredMixerCapsSize));
     }
     let mut data = caps_bytes();
-    data.truncate(crate::guest::host_len(size));
-    if !write_parts(core.process, env, caps, &[(0, data)])? {
+    data.truncate(crate::guest::host_len(size.0));
+    if !write_parts(core.process, env, caps.get(), &[(0, data)])? {
         return Err(unsupported(API, WinmmCase::UnwritableMixerCaps));
     }
     Ok(Reply::Return(MMSYSERR_NOERROR))
@@ -465,16 +447,16 @@ fn mixer_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, (id, caps, size): (u32, u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mixer_get_line_info_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Mixer, Va, Flags)) -> Result<Reply, End>)]
+fn mixer_get_line_info_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (Mixer, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "mixerGetLineInfoA";
     let (winmm, core, env) = ctx.parts();
-    opened(winmm, API, mixer)?;
-    let [size, destination, source, id] = read_words::<4>(core.process, env, addr)?.ok_or(unsupported(API, WinmmCase::UnreadableMixerLine))?;
+    opened(winmm, API, mixer.0)?;
+    let [size, destination, source, id] = read_words::<4>(core.process, env, addr.get())?.ok_or(unsupported(API, WinmmCase::UnreadableMixerLine))?;
     if size != LINE_LEN {
         return Err(unsupported(API, WinmmCase::UnmeasuredMixerLineSize));
     }
-    let found = match flags {
+    let found = match flags.0 {
         BY_DESTINATION => MIXER_LINES.iter().find(|line| !is_source(line) && line.words[DESTINATION_AT] == destination),
         BY_SOURCE => {
             if !MIXER_LINES.iter().any(|line| !is_source(line) && line.words[DESTINATION_AT] == destination) {
@@ -486,7 +468,7 @@ fn mixer_get_line_info_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (u3
         _ => return Err(unsupported(API, WinmmCase::UnmeasuredLineInfoQuery)),
     };
     let Some(line) = found else { return Ok(Reply::Return(MIXERR_INVALLINE)) };
-    if !write_parts(core.process, env, addr, &line.parts())? {
+    if !write_parts(core.process, env, addr.get(), &line.parts())? {
         return Err(unsupported(API, WinmmCase::UnwritableMixerLine));
     }
     if !is_source(line) {
@@ -502,13 +484,13 @@ fn mixer_get_line_info_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Mixer, Va, Flags)) -> Result<Reply, End>)]
+fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (Mixer, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "mixerGetLineControlsA";
     let (winmm, core, env) = ctx.parts();
-    opened(winmm, API, mixer)?;
-    let [size, id, wanted, count, control_size, array] = read_words::<6>(core.process, env, addr)?.ok_or(unsupported(API, WinmmCase::UnreadableLineControls))?;
-    let by_type = selection([size, control_size], flags).map_err(|case| unsupported(API, case))?;
+    opened(winmm, API, mixer.0)?;
+    let [size, id, wanted, count, control_size, array] = read_words::<6>(core.process, env, addr.get())?.ok_or(unsupported(API, WinmmCase::UnreadableLineControls))?;
+    let by_type = selection([size, control_size], flags.0).map_err(|case| unsupported(API, case))?;
     let line = MIXER_LINES.iter().find(|line| line.words[LINE_ID_AT] == id).ok_or(unsupported(API, WinmmCase::MissingLineControl))?;
     let found = if by_type {
         let at = line.controls.iter().position(|control| control.words[CONTROL_TYPE_AT] == wanted).ok_or(unsupported(API, WinmmCase::MissingLineControl))?;
@@ -529,16 +511,9 @@ fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags):
 }
 
 /// MIXERCONTROLDETAILS (値を一つ、1 チャンネル) を読み、コントロールの番号と値の在りかを返す。
-///
-/// # 契約
-/// - 拒む: 音の装置の無い機械、装置の番号 0 でも開いている HMIXER でもない番号、MIXER_GETCONTROLDETAILSF_VALUE と MIXER_OBJECTF_HMIXER 以外の指定、読めないか測っていない形の MIXERCONTROLDETAILS は `Unsupported`
-/// - 後: (dwControlID, paDetails)
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Winmm, ProcessId, &mut Env, &str, u32, u32, u32) -> Result<(u32, u32), End>)]
-fn details(winmm: &Winmm, process: ProcessId, env: &mut Env<'_>, api: &'static str, mixer: u32, addr: u32, flags: u32) -> Result<(u32, u32), End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, (Mixer, Va, Flags)) -> Result<(u32, u32), End>)]
+fn details(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, (Mixer(mixer), addr, Flags(flags)): (Mixer, Va, Flags)) -> Result<(u32, u32), End> {
+    let (winmm, core, env) = ctx.parts();
     speakers(winmm, api)?;
     if mixer != 0 || flags != 0 {
         opened(winmm, api, mixer)?;
@@ -546,7 +521,7 @@ fn details(winmm: &Winmm, process: ProcessId, env: &mut Env<'_>, api: &'static s
     if flags & !OBJECT_HANDLE != 0 {
         return Err(unsupported(api, WinmmCase::ListTextOrObjectFlags));
     }
-    let [size, id, channels, multiple, value_size, values] = read_words::<6>(process, env, addr)?.ok_or(unsupported(api, WinmmCase::UnreadableControlDetails))?;
+    let [size, id, channels, multiple, value_size, values] = read_words::<6>(core.process, env, addr.get())?.ok_or(unsupported(api, WinmmCase::UnreadableControlDetails))?;
     if !single_value([size, channels, multiple, value_size]) {
         return Err(unsupported(api, WinmmCase::UnmeasuredControlDetailsForm));
     }
@@ -560,11 +535,11 @@ fn details(winmm: &Winmm, process: ProcessId, env: &mut Env<'_>, api: &'static s
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mixer_get_control_details_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Mixer, Va, Flags)) -> Result<Reply, End>)]
+fn mixer_get_control_details_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (Mixer, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "mixerGetControlDetailsA";
+    let (id, values) = details(ctx, API, args)?;
     let (winmm, core, env) = ctx.parts();
-    let (id, values) = details(winmm, core.process, env, API, mixer, addr, flags)?;
     let Some(control) = control(id) else { return Ok(Reply::Return(MIXERR_INVALCONTROL)) };
     if !write_word(core.process, env, values, value(winmm, control))? {
         return Err(unsupported(API, WinmmCase::UnwritableControlDetails));
@@ -579,11 +554,11 @@ fn mixer_get_control_details_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mixer_set_control_details(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Mixer, Va, Flags)) -> Result<Reply, End>)]
+fn mixer_set_control_details(ctx: &mut Ctx<'_, '_, Winmm>, args: (Mixer, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "mixerSetControlDetails";
-    let (winmm, core, env) = ctx.parts();
-    let (id, values) = details(winmm, core.process, env, API, mixer, addr, flags)?;
+    let (id, values) = details(ctx, API, args)?;
+    let (_, core, env) = ctx.parts();
     let control = control(id).filter(|control| control.words[CONTROL_TYPE_AT] == CONTROL_VOLUME).ok_or(unsupported(API, WinmmCase::SetMissingOrNonVolume))?;
     let [value] = read_words::<1>(core.process, env, values)?.ok_or(unsupported(API, WinmmCase::UnreadableControlDetailsValue))?;
     let level = u16::try_from(value).ok().filter(|_| (control.bounds[MINIMUM_AT]..=control.bounds[MAXIMUM_AT]).contains(&value));

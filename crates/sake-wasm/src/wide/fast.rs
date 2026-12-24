@@ -68,9 +68,6 @@ const WRITE_TAG: u32 = 8;
 const ADDEND: u32 = 16;
 
 /// `read` の形で読む命令。
-///
-/// # 契約
-/// - 後: 形に合う読み出しの命令
 pub(super) const fn load(read: Read, memarg: MemArg) -> Instruction<'static> {
     match read {
         Read::Word(Size::B1) => Instruction::I64Load8U(memarg),
@@ -82,9 +79,6 @@ pub(super) const fn load(read: Read, memarg: MemArg) -> Instruction<'static> {
 }
 
 /// 下位の `size` を書く命令。
-///
-/// # 契約
-/// - 後: 大きさに合う i64 の書き込みの命令
 pub(super) const fn store(size: Size, memarg: MemArg) -> Instruction<'static> {
     match size {
         Size::B1 => Instruction::I64Store8(memarg),

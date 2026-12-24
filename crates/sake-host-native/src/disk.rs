@@ -65,7 +65,6 @@ impl Disk {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 長さはどの値でも (ホストへ渡すだけ)
-    #[flux_rs::spec(fn(&Self, u64) -> io::Result<()>)]
     pub(crate) fn resize(&self, len: u64) -> io::Result<()> {
         self.0.set_len(len)
     }

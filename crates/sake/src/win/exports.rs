@@ -35,7 +35,6 @@ pub(in crate::win) enum Exported {
 /// - 後: guest/ordinals.golden のその序数の入口 @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::ordinals every_measured_ordinal_is_answered)
 ///
 /// 篩型で絞らない: 序数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&str, u16) -> Option<Exported>)]
 pub(in crate::win) fn by_ordinal(stem: &str, number: u16) -> Option<Exported> {
     let at = WINDOWS_ORDINALS.binary_search_by(|(dll, _)| (*dll).cmp(stem)).ok()?;
     let (_, entries) = WINDOWS_ORDINALS.get(at)?;

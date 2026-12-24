@@ -6,7 +6,7 @@ use sake_ssa::eval::{Refused, eval};
 use sake_ssa::ir::{Block, EffectId, Node, Stop, Value};
 use sake_ssa::lift::lift;
 use sake_ssa::dedupe::{dedupe_loads, dedupe_loads_changed};
-use sake_ssa::simplify::simplify;
+use sake_ssa::simplify::{simplify, simplify_owned};
 
 use sake_cpu::{Reg, Width};
 use sake_cpu::ieee::Size;
@@ -51,6 +51,7 @@ fn lifted_blocks_and_their_rewrites_match_the_reference() {
         }
         compare(&block, &case).unwrap_or_else(|error| panic!("種 {seed} (持ち上げ): {error}"));
         let simple = simplify(&block);
+        assert_eq!(simplify_owned(block.clone()), simple, "種 {seed}: 所有版と借用版の簡約");
         assert!(simple.well_formed(), "種 {seed}: 簡約で約束が崩れた");
         assert!(simple.nodes.len() <= block.nodes.len(), "種 {seed}: 簡約で値が増えた");
         lifted = lifted.wrapping_add(block.nodes.len());
@@ -245,6 +246,7 @@ fn malformed_blocks_are_refused() {
     for (at, broken) in breaks.iter().enumerate() {
         assert_eq!(broken.checked_times(), None, "時の表を返した: {at}");
         assert!(!broken.well_formed(), "{at} 番目の崩し方を受け入れた");
+        assert_eq!(simplify_owned(broken.clone()), *broken, "不正なブロックの所有版: {at}");
         assert_eq!(eval(broken, &case.cpu, &mut case.ram.clone()), Err(Refused::Malformed), "{at}");
         assert_eq!(dedupe_loads_changed(broken), None, "不正なブロックを変えた: {at}");
         assert_eq!(dedupe_loads(broken), *broken, "不正なブロックの戻り値: {at}");

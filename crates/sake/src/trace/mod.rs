@@ -22,7 +22,8 @@ mod replayer;
 pub mod scripted;
 pub mod text;
 
-pub use self::outputs::{FrameKey, SoundKey};
+use sake_num::Clamped;
+pub use self::outputs::{FrameKey, PageKey, SoundKey};
 pub use self::recorder::Recorder;
 pub use self::replayer::Replayer;
 
@@ -30,14 +31,13 @@ use kome::{Instant, IoId, IoOutcome, Limits};
 use sha2::{Digest, Sha256};
 
 use crate::end::End;
-use crate::host::{Change, FileToken, Host, HostPath, WallClock, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, StorageError, Stream, Transfer};
+use crate::host::{Change, FileToken, Host, HostPath, WallClock, Work, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, StorageError, Stream, Transfer};
 use crate::run::{CodePage, Executor, Options, Outcome, Program, Screen, Speakers, run_program};
 
 /// 記録の形式の版。
 pub const FORMAT: &str = "sake-trace 4";
 
-/// 依存している kome の revision。sake-lint の kome-pinned が、ワークスペースの指定と同じで
-/// あることを確かめる。
+/// 依存している kome の revision。ワークスペースの指定と同じ。 @test(the_recorded_kome_is_the_one_we_build_with)
 pub const KOME_REVISION: &str = "0be5d06535e6d81711f72904e4c38da6f59ffe55";
 
 /// I/O 要求の ID の記録の形。kome の ID はここから作れないので、再生は要求を受けたときに
@@ -184,8 +184,8 @@ pub enum Event {
     },
     /// [`crate::host::Clock::ran`]。
     Ran {
-        /// 命令の数。
-        steps: u64,
+        /// した仕事。
+        work: Work,
     },
     /// [`crate::host::Input::input`]。
     Input {
@@ -212,6 +212,8 @@ pub enum Event {
     Frame(FrameKey),
     /// [`crate::host::Speaker::sound`]。
     Sound(SoundKey),
+    /// [`crate::host::Browser::page`]。
+    Page(PageKey),
 }
 
 /// 記録した実行の形。再生の前に、いまの実行と同じであることを確かめる。
@@ -270,7 +272,7 @@ pub const BUILD_FILES: &str = include_str!(concat!(env!("OUT_DIR"), "/build-file
 /// - 後: このランタイムの revision (版、ビルドの識別、組み込んだ C のランタイムの DLL のバイト列の識別 ([`embedded`])、kome の revision) @test(another_image_or_setting_or_runtime_is_refused) @test(the_runtime_identity_changes_with_any_byte_of_the_embedded_crt) @test(a_trace_of_another_embedded_crt_is_refused)
 #[must_use]
 pub fn runtime() -> String {
-    format!("sake {} build {BUILD} crt {} kome {KOME_REVISION}", env!("CARGO_PKG_VERSION"), embedded(&sake_crt::RUNTIMES))
+    format!("sake {} build {BUILD} crt {} kome {KOME_REVISION}", env!("CARGO_PKG_VERSION"), embedded(&sake_crt::EMBEDDED))
 }
 
 /// 組み込む DLL (名前と中身) の識別: 名前の順に、名前、0、長さ (u64 の little endian)、中身の SHA-256。
@@ -280,7 +282,6 @@ pub fn runtime() -> String {
 #[must_use]
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-#[flux_rs::spec(fn(&[(&str, &[u8])]) -> String)]
 pub fn embedded(runtimes: &[(&str, &[u8])]) -> String {
     let mut sorted = runtimes.to_vec();
     sorted.sort();
@@ -302,7 +303,7 @@ pub fn embedded(runtimes: &[(&str, &[u8])]) -> String {
 fn named_bytes(hasher: &mut Sha256, name: &str, bytes: &[u8]) {
     hasher.update(name.as_bytes());
     hasher.update([0u8]);
-    hasher.update(u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_le_bytes());
+    hasher.update(u64::clamped(bytes.len()).to_le_bytes());
     hasher.update(bytes);
 }
 
@@ -313,7 +314,6 @@ fn named_bytes(hasher: &mut Sha256, name: &str, bytes: &[u8]) {
 #[must_use]
 ///
 /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-#[flux_rs::spec(fn(Program) -> [u8; 32])]
 pub fn image_hash(program: Program<'_>) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(program.exe);

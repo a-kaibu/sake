@@ -138,7 +138,8 @@ BOOL WINAPI FlushFileBuffers(HANDLE file) {
 
 static char text[4];
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。NULL の流れと列、任意の数・大きさ・基準・形の引数の誤り。32 ビットに収まらない積は、一つの大きさが 15 まで。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_stream_refuses(void) {
     int number = nondet_int();
     size_t size = nondet_size();
@@ -176,7 +177,8 @@ void msvcrt_stream_refuses(void) {
     }
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。使っていない流れ、書けない流れ、読めない流れ、文字列の流れの、印と errno と知らせ。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_stream_states(void) {
     FILE *given = &_iob[3];
     int other = nondet_int() & (IOEOF | IOERR);
@@ -199,7 +201,8 @@ void msvcrt_stream_states(void) {
     ANSWERS(fputc(number, given) == EOF && (given->_flag & IOERR) != 0, ERANGE, 0);
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。緩衝の無い流れの、書き出しの確かめ (FlushFileBuffers) の有無と成り行き、任意の OS のエラー。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_flush_commits(void) {
     FILE *given = &_iob[3];
     int commits = nondet_int() ? IOCOMMIT : 0;
@@ -221,7 +224,8 @@ void msvcrt_flush_commits(void) {
     }
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。領域を取れないときの任意の大きさ。calloc の積は、一つの大きさが 15 まで。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_heap_refuses(void) {
     size_t count = nondet_size();
     size_t size = nondet_size();
@@ -255,7 +259,8 @@ static unsigned int WINAPI starts(void *argument) {
     return 0;
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。NULL と範囲の外の番号・大きさの引数の誤り、gmtime の -43200 秒より前、localtime の負の時刻。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_other_refuses(void) {
     int number = nondet_int();
     size_t count = nondet_size();
@@ -301,7 +306,8 @@ void msvcrt_other_refuses(void) {
     }
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。任意の番号と形と前の印 (開いている番号は一つまで)。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_setmode_answers(void) {
     int fd = nondet_int();
     int mode = nondet_int();
@@ -320,7 +326,7 @@ void msvcrt_setmode_answers(void) {
 }
 
 /* 測った失敗のエラー (guest/crtbad.golden ほか) で失敗し、NULL は空の名前として渡る。 */
-/* cbmc::proof */
+/* cbmc::proof unwind(48) */
 void msvcrt_folder_fails(void) {
     char *place = nondet_int() ? text : NULL;
     static const struct {
@@ -337,7 +343,8 @@ void msvcrt_folder_fails(void) {
     __CPROVER_assert(data.os_error == os, "OS のエラーを残す");
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。任意の番号。_s は 4 までの大きさと、NULL と 0 の大きさ。 */
+/* cbmc::proof unwind(135) */
 void msvcrt_error_texts(void) {
     static char narrow[4];
     static WCHAR wide[4];

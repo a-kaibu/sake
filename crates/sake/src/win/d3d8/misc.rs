@@ -1,5 +1,7 @@
-//! 装置の、描く状態に関わらない方法: マウスの印、ガンマの表、GetInfo、ValidateDevice、残りの資源。
+//! 装置の、描く状態に関わらない方法: ガンマの表、GetInfo、ValidateDevice、残りの資源。
 
+use crate::win::args::{ComObject, DataLength, Flags, Number, ValueType};
+use super::adapter::DISPLAY_MODE;
 use super::image::put_words;
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use crate::end::End;
@@ -9,6 +11,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::cases::D3d8Case;
 use crate::win::ctx::Ctx;
+use crate::win::d3d::beam::raster_status;
 
 /// E_FAIL。
 const FAIL: u32 = 0x8000_4005;
@@ -30,10 +33,10 @@ const INFO_LIMIT: u32 = 0x1000;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_available_texture_mem(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_available_texture_mem(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetAvailableTextureMem";
-    ctx.dll().device(API, this)?;
+    ctx.dll().device(API, this.0)?;
     Ok(Reply::Return(TEXTURE_MEMORY))
 }
 
@@ -46,43 +49,11 @@ pub(super) fn get_available_texture_mem(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn resource_manager_discard_bytes(ctx: &mut Ctx<'_, '_, D3d8>, (this, _bytes): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, DataLength)) -> Result<Reply, End>)]
+pub(super) fn resource_manager_discard_bytes(ctx: &mut Ctx<'_, '_, D3d8>, (this, _bytes): (ComObject, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::ResourceManagerDiscardBytes";
-    ctx.dll().device(API, this)?;
+    ctx.dll().device(API, this.0)?;
     Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::SetCursorProperties。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、絵を渡せば `End`
-/// - 後: 絵が NULL なら INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, _x, _y, image): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::SetCursorProperties";
-    ctx.dll().device(API, this)?;
-    if image == 0 { Ok(Reply::Return(INVALIDCALL)) } else { Err(unsupported(API, D3d8Case::CursorImage)) }
-}
-
-/// IDirect3DDevice8::ShowCursor — 絵を据えた印は無い。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でなければ `End`
-/// - 後: 前に見えていたか (いつも 0) @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d8>, (this, _show): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::ShowCursor";
-    ctx.dll().device(API, this)?;
-    Ok(Reply::Return(0))
 }
 
 /// 据えていない D3DGAMMARAMP。
@@ -91,7 +62,6 @@ pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d8>, (this, _show): (u32, u32)
 /// - 後: 色ごとに、0 から 255 の番号そのもの @test(sake::guests d3d8state::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない (番号を並べるだけ)
-#[flux_rs::spec(fn() -> Vec<u8>)]
 fn plain_ramp() -> Vec<u8> {
     let mut bytes = Vec::with_capacity(GAMMA);
     for _ in 0..3 {
@@ -111,12 +81,12 @@ fn plain_ramp() -> Vec<u8> {
 /// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_gamma_ramp(ctx: &mut Ctx<'_, '_, D3d8>, (this, _flags, ramp): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Flags, Va)) -> Result<Reply, End>)]
+pub(super) fn set_gamma_ramp(ctx: &mut Ctx<'_, '_, D3d8>, (this, _flags, ramp): (ComObject, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetGammaRamp";
-    ctx.dll().device(API, this)?;
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(ramp), GAMMA).or_unsupported(API, D3d8Case::UnreadableArgs)?;
-    ctx.dll_mut().device_mut(API, this)?.gamma = Some(bytes);
+    ctx.dll().device(API, this.0)?;
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), ramp, GAMMA).or_unsupported(API, D3d8Case::UnreadableArgs)?;
+    ctx.dll_mut().device_mut(API, this.0)?.gamma = Some(bytes);
     Ok(Reply::Return(0))
 }
 
@@ -129,11 +99,11 @@ pub(super) fn set_gamma_ramp(ctx: &mut Ctx<'_, '_, D3d8>, (this, _flags, ramp): 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_gamma_ramp(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_gamma_ramp(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetGammaRamp";
-    let bytes = ctx.dll().device(API, this)?.gamma.clone().unwrap_or_else(plain_ramp);
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_unsupported(API, D3d8Case::UnwritableOut)?;
+    let bytes = ctx.dll().device(API, this.0)?.gamma.clone().unwrap_or_else(plain_ramp);
+    abi::write_bytes(ctx.process(), ctx.env(), out, &bytes).or_unsupported(API, D3d8Case::UnwritableOut)?;
     Ok(Reply::Return(0))
 }
 
@@ -146,19 +116,19 @@ pub(super) fn get_gamma_ramp(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_info(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, out, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ValueType, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_info(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, out, size): (ComObject, ValueType, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetInfo";
-    ctx.dll().device(API, this)?;
-    let answer = match kind {
+    ctx.dll().device(API, this.0)?;
+    let answer = match kind.0 {
         0..=3 => FAIL,
         4..=7 => FALSE,
         _ => return Err(unsupported(API, D3d8Case::InfoKind)),
     };
-    if size > INFO_LIMIT {
+    if size.0 > INFO_LIMIT {
         return Err(unsupported(API, D3d8Case::InfoKind));
     }
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &vec![0; host_len(size)]).or_unsupported(API, D3d8Case::UnwritableOut)?;
+    abi::write_bytes(ctx.process(), ctx.env(), out, &vec![0; host_len(size.0)]).or_unsupported(API, D3d8Case::UnwritableOut)?;
     Ok(Reply::Return(answer))
 }
 
@@ -171,11 +141,11 @@ pub(super) fn get_info(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, out, size): (u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn validate_device(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn validate_device(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::ValidateDevice";
-    ctx.dll().device(API, this)?;
-    put_words(ctx, API, out, &[1])?;
+    ctx.dll().device(API, this.0)?;
+    put_words(ctx, API, out.get(), &[1])?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -188,9 +158,57 @@ pub(super) fn validate_device(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn delete_patch(ctx: &mut Ctx<'_, '_, D3d8>, (this, _handle): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Number)) -> Result<Reply, End>)]
+pub(super) fn delete_patch(ctx: &mut Ctx<'_, '_, D3d8>, (this, _handle): (ComObject, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::DeletePatch";
-    ctx.dll().device(API, this)?;
+    ctx.dll().device(API, this.0)?;
     Ok(Reply::Return(INVALIDCALL))
+}
+
+/// IDirect3DDevice8::DrawRectPatch — 描画装置は曲面を描けない (D3DCAPS8 の DevCaps に曲面の旗が無い)。
+///
+/// # 契約
+/// - 拒む: IDirect3DDevice8 でなければ `End`
+/// - 後: E_FAIL @test(sake::guests d3d8draw::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Number, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn draw_rect_patch(ctx: &mut Ctx<'_, '_, D3d8>, (this, _handle, _segments, _info): (ComObject, Number, Va, Va)) -> Result<Reply, End> {
+    ctx.dll().device("IDirect3DDevice8::DrawRectPatch", this.0)?;
+    Ok(Reply::Return(FAIL))
+}
+
+/// IDirect3DDevice8::DrawTriPatch — [`draw_rect_patch`] と同じく描けない。
+///
+/// # 契約
+/// - 拒む: IDirect3DDevice8 でなければ `End`
+/// - 後: E_FAIL @test(sake::guests d3d8draw::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Number, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn draw_tri_patch(ctx: &mut Ctx<'_, '_, D3d8>, (this, _handle, _segments, _info): (ComObject, Number, Va, Va)) -> Result<Reply, End> {
+    ctx.dll().device("IDirect3DDevice8::DrawTriPatch", this.0)?;
+    Ok(Reply::Return(FAIL))
+}
+
+/// IDirect3DDevice8::GetRasterStatus。
+///
+/// # 契約
+/// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
+/// - 後: `out` に今の時刻の [`raster_status`] を書いて D3D_OK @test(sake::guests d3d8draw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_raster_status(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice8::GetRasterStatus";
+    ctx.dll().device(API, this.0)?;
+    let words = raster_status(ctx.now().nanos(), DISPLAY_MODE)?;
+    put_words(ctx, API, out.get(), &words)?;
+    Ok(Reply::Return(D3D_OK))
 }

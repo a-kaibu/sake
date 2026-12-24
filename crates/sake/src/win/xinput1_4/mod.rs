@@ -6,8 +6,6 @@
 pub mod api;
 pub(in crate::win) mod pads;
 
-use crate::win::ctx::DllState;
-use crate::win::{Core, Windows};
 
 /// XInput の三つの版の状態。止めるのは版 (DLL) ごと。
 #[derive(Debug, Default)]
@@ -18,17 +16,7 @@ pub struct Xinput {
     pub(in crate::win) v1_4: pads::Reports,
 }
 
-impl DllState for Xinput {
-    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
-        (&mut win.xinput1_4, &mut win.core)
-    }
-
-    fn of(win: &Windows) -> &Self {
-        &win.xinput1_4
-    }
-}
-
-/// この DLL の関数の表 ([`crate::win::api::Dll::Xinput1_4`] の [`crate::win::api::Dll::tables`])。win/xinput1_4/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+/// この DLL の関数の表 ([`crate::win::api::Dll::Xinput1_4`] の [`crate::win::api::Dll::tables`])。win/xinput1_4/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &api::APIS,
 ];

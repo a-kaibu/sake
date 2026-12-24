@@ -18,6 +18,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{DataLength, Index};
 use crate::win::cases::ShlwapiCase;
 use crate::win::ctx::Ctx;
 use crate::win::env::abi::{self, Guest};
@@ -80,7 +81,6 @@ impl Array {
     /// - 後: [`Array::bytes`] の逆 @kani(fdsa_round_trip)
     ///
     /// 篩型で絞らない: バイトはどの値でも (分けるだけ)
-    #[flux_rs::spec(fn([u8; 16]) -> Self)]
     const fn from_bytes(bytes: [u8; 16]) -> Self {
         let [c0, c1, c2, c3, i0, i1, i2, i3, a0, a1, a2, a3, grow, size, flags, rest] = bytes;
         Array {
@@ -100,7 +100,6 @@ impl Array {
     /// - 後: 数・番地・持てる数の小さい端の順の語と、四つのバイト @kani(fdsa_round_trip)
     ///
     /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
-    #[flux_rs::spec(fn(Self) -> [u8; 16])]
     const fn bytes(self) -> [u8; 16] {
         let [c0, c1, c2, c3] = self.count.to_le_bytes();
         let [i0, i1, i2, i3] = self.items.to_le_bytes();
@@ -115,7 +114,6 @@ impl Array {
     /// - 後: 番号と大きさの積 @kani(fdsa_inserts)
     ///
     /// 篩型で絞らない: 番号はどの値でも (あふれれば拒む)
-    #[flux_rs::spec(fn(Self, i32) -> Option<u32>)]
     fn offset(self, index: i32) -> Option<u32> {
         u32::try_from(index).ok()?.checked_mul(u32::from(self.size))
     }
@@ -127,7 +125,6 @@ impl Array {
     /// - 後: 負の番号と、伸ばす数が 0 の一杯の配列は `Refused`。他は数を越えない番号で、持てる数は一杯なら伸ばす数だけ多い @kani(fdsa_inserts) @test(sake::guests shlmisc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (範囲を確かめるだけ)
-    #[flux_rs::spec(fn(Self, i32) -> Option<Insert>)]
     fn insert(self, index: i32) -> Option<Insert> {
         let index = index.min(self.count);
         if index < 0 {
@@ -152,7 +149,6 @@ impl Array {
     /// - 後: 0 以上で数より小さい番号なら真 @kani(fdsa_deletes)
     ///
     /// 篩型で絞らない: 番号はどの値でも (範囲を確かめるだけ)
-    #[flux_rs::spec(fn(Self, i32) -> bool)]
     const fn holds(self, index: i32) -> bool {
         index >= 0 && index < self.count
     }
@@ -165,7 +161,6 @@ impl Array {
 /// - 後: 数 0 で `items` の構造体と、大きさと数の積 (負と、32 ビットに収まらない積は `Err`) @kani(fdsa_starts) @test(sake::guests shlmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (範囲を確かめるだけ)
-#[flux_rs::spec(fn(i32, i32, u32, i32) -> Option<(Array, Option<u32>)>)]
 fn started(size: i32, grow: i32, items: u32, count: i32) -> Option<(Array, Option<u32>)> {
     let grow = grow.max(1);
     if count.checked_rem(grow) != Some(0) {
@@ -213,12 +208,12 @@ fn moved(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, from: u32, to: u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (i32, i32, Va, u32, i32)) -> Result<Reply, End>)]
-fn fdsa_initialize(ctx: &mut Ctx<'_, '_, Shlwapi>, (size, grow, at, items, count): (i32, i32, Va, u32, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (DataLength, DataLength, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn fdsa_initialize(ctx: &mut Ctx<'_, '_, Shlwapi>, (size, grow, at, items, count): (DataLength, DataLength, Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "FDSA_Initialize";
-    let Some((array, zeroed)) = started(size, grow, items, count) else { return Ok(Reply::Return(FALSE)) };
+    let Some((array, zeroed)) = started(size.0.cast_signed(), grow.0.cast_signed(), items.get(), count.0.cast_signed()) else { return Ok(Reply::Return(FALSE)) };
     let zeroed = zeroed.ok_or(unsupported(API, ShlwapiCase::FdsaShape))?;
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(items), &vec![0; crate::guest::host_len(zeroed)]).or_unsupported(API, ShlwapiCase::FdsaShape)?;
+    abi::write_bytes(ctx.process(), ctx.env(), items, &vec![0; crate::guest::host_len(zeroed)]).or_unsupported(API, ShlwapiCase::FdsaShape)?;
     Ok(match ctx.write_or_raise(at, &array.bytes())? {
         Ok(()) => Reply::Return(TRUE),
         Err(raise) => raise,
@@ -261,15 +256,15 @@ fn fdsa_destroy(ctx: &mut Ctx<'_, '_, Shlwapi>, (at,): (Va,)) -> Result<Reply, E
 /// - 失敗: 変えうる ctx — 配列を移した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, i32, u32)) -> Result<Reply, End>)]
-fn fdsa_insert_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index, item): (Va, i32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Index, Va)) -> Result<Reply, End>)]
+fn fdsa_insert_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index, item): (Va, Index, Va)) -> Result<Reply, End> {
     const API: &str = "FDSA_InsertItem";
     let shape = unsupported(API, ShlwapiCase::FdsaShape);
     let mut array = match read(ctx, at)? {
         Ok(array) => array,
         Err(raise) => return Ok(raise),
     };
-    let (index, capacity) = match array.insert(index).ok_or(shape.clone())? {
+    let (index, capacity) = match array.insert(index.0.cast_signed()).ok_or(shape.clone())? {
         Insert::Refused => return Ok(Reply::Return(NOWHERE)),
         Insert::At { index, capacity } => (index, capacity),
     };
@@ -289,7 +284,7 @@ fn fdsa_insert_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index, item): (Va, i32,
     let from = array.items.wrapping_add(place);
     let size = u32::from(array.size);
     moved(ctx, API, from, from.wrapping_add(size), used.saturating_sub(place))?;
-    moved(ctx, API, item, from, size)?;
+    moved(ctx, API, item.get(), from, size)?;
     array.count = array.count.checked_add(1).ok_or(shape)?;
     Ok(match ctx.write_or_raise(at, &array.bytes())? {
         Ok(()) => Reply::Return(index.cast_unsigned()),
@@ -306,19 +301,19 @@ fn fdsa_insert_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index, item): (Va, i32,
 /// - 失敗: 変えうる ctx — 詰めた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, i32)) -> Result<Reply, End>)]
-fn fdsa_delete_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index): (Va, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Index)) -> Result<Reply, End>)]
+fn fdsa_delete_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index): (Va, Index)) -> Result<Reply, End> {
     const API: &str = "FDSA_DeleteItem";
     let shape = unsupported(API, ShlwapiCase::FdsaShape);
     let mut array = match read(ctx, at)? {
         Ok(array) => array,
         Err(raise) => return Ok(raise),
     };
-    if !array.holds(index) {
+    if !array.holds(index.0.cast_signed()) {
         return Ok(Reply::Return(FALSE));
     }
     let last = array.offset(array.count.saturating_sub(1)).ok_or(shape.clone())?;
-    let place = array.offset(index).ok_or(shape)?;
+    let place = array.offset(index.0.cast_signed()).ok_or(shape)?;
     let to = array.items.wrapping_add(place);
     moved(ctx, API, to.wrapping_add(u32::from(array.size)), to, last.saturating_sub(place))?;
     array.count = array.count.saturating_sub(1);

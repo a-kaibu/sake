@@ -17,11 +17,6 @@ use super::state::{Key, Layout};
 use crate::win::d3d::is_transform;
 use crate::win::geom::Rect;
 
-/// 任意の座標の矩形。
-fn any_rect() -> Rect<i32> {
-    Rect { left: kani::any(), top: kani::any(), right: kani::any(), bottom: kani::any() }
-}
-
 /// 全ての段の数は、最後の段で初めてどちらも 1 になる数。段の一辺は 0 にならず、次の段は半分 (切り捨て)。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -82,7 +77,7 @@ fn d3d9_depth_formats() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d9_lock_rects() {
-    let rect = any_rect();
+    let rect : Rect<i32> = kani::any();
     let (width, height): (u32, u32) = (kani::any(), kani::any());
     let (left, top, right, bottom) = (i64::from(rect.left), i64::from(rect.top), i64::from(rect.right), i64::from(rect.bottom));
     let inside = left >= 0 && top >= 0 && left < right && top < bottom && right <= i64::from(width) && bottom <= i64::from(height);
@@ -99,7 +94,7 @@ fn d3d9_lock_rects() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d9_clear_rects() {
-    let rect = any_rect();
+    let rect : Rect<i32> = kani::any();
     let (width, height): (u32, u32) = (kani::any(), kani::any());
     let (x, y): (u32, u32) = (kani::any(), kani::any());
     let within = |left: i64, top: i64, right: i64, bottom: i64| i64::from(x) >= left && i64::from(x) < right && i64::from(y) >= top && i64::from(y) < bottom;

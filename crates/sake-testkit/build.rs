@@ -64,8 +64,8 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
             entry.stdin,
         )?;
     }
-    let golden: Vec<String> = list.iter().enumerate().filter(|(_, entry)| entry.golden && !entry.own).map(|(index, entry)| format!("{} {index} {}", entry.name, entry.behaviors)).collect();
-    writeln!(out, "/// golden のあるゲストごとに、名前と [`GUESTS`] の番号と振る舞いの性質試験を作るかを並べて `$m!` を呼ぶ (縦断シナリオの試験をゲストごとに作る)。")?;
+    let golden: Vec<String> = list.iter().enumerate().filter(|(_, entry)| entry.golden && !entry.own).map(|(index, entry)| format!("{} {index} {}", entry.name, entry.behaviors.word())).collect();
+    writeln!(out, "/// golden のあるゲストごとに、名前と [`GUESTS`] の番号と振る舞いの性質試験の作り方 (any・paced・none) を並べて `$m!` を呼ぶ (縦断シナリオの試験をゲストごとに作る)。")?;
     writeln!(out, "#[macro_export]\nmacro_rules! each_golden_guest {{\n    ($m:ident) => {{\n        $m! {{ {} }}\n    }};\n}}\n", golden.join(" "))?;
     writeln!(out, "/// 全てのゲスト (guest/guests.toml の順。CI の Windows 実機はこの順に golden のあるゲストを動かす)。")?;
     writeln!(out, "pub static GUESTS: [Guest; {}] = [\n{table}];", list.len())?;
@@ -73,7 +73,7 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
 }
 
 /// Linux のゲスト (guest/linux/<名前>.c) と、作る実行ファイルの名前と印。
-const LINUX_GUESTS: [(LinuxCpu, &str, &str, StackMark); 25] = [
+const LINUX_GUESTS: [(LinuxCpu, &str, &str, StackMark); 26] = [
     (LinuxCpu::I386, "echo", "echo", StackMark::Data),
     (LinuxCpu::I386, "cat", "cat", StackMark::Data),
     (LinuxCpu::I386, "sort", "sort", StackMark::Data),
@@ -98,6 +98,7 @@ const LINUX_GUESTS: [(LinuxCpu, &str, &str, StackMark); 25] = [
     (LinuxCpu::Arm64, "startup", "arm64-startup", StackMark::Data),
     (LinuxCpu::Arm64, "signal", "arm64-signal", StackMark::Data),
     (LinuxCpu::Arm64, "runtime", "arm64-runtime", StackMark::Data),
+    (LinuxCpu::Arm64, "calls", "arm64-calls", StackMark::Data),
     (LinuxCpu::Arm64, "memory", "arm64-memory-unmarked", StackMark::Absent),
 ];
 

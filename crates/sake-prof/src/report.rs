@@ -3,6 +3,7 @@
 //! 枠の名前ごとに、自分だけの値 (その枠が一番内側だった行の和) と、含む値 (その枠を連なりに含む
 //! 行の和。一つの行で同じ名前が何度現れても一度だけ数える) を出す。
 
+use sake_num::Clamped;
 use std::collections::{BTreeMap, BTreeSet};
 
 use sake_meter::profile::{Profile, Row};
@@ -234,7 +235,7 @@ pub fn diff(base: &Profile, new: &Profile, weight: Weight, limit: usize) -> Stri
 /// - 後: 正なら `+`、負なら `-` を付けた、絶対値の読める形 @test(diff_shows_what_moved_between_two_profiles)
 #[must_use]
 pub fn signed(weight: Weight, value: i128) -> String {
-    let magnitude = u64::try_from(value.unsigned_abs()).unwrap_or(u64::MAX);
+    let magnitude = u64::clamped(value.unsigned_abs());
     let sign = if value < 0 { "-" } else { "+" };
     format!("{sign}{}", weight.show(magnitude))
 }

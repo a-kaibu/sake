@@ -16,6 +16,7 @@ mod proofs;
 mod stream;
 pub mod vtables;
 
+use crate::win::args::ComObject;
 use std::collections::BTreeMap;
 
 use self::stream::Stream;
@@ -104,7 +105,6 @@ impl Wanted {
     /// - 後: 表の IID のインターフェイス @test(sake::guests wasapidev::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: IID はどのバイト列でも (表を引くだけ)
-    #[flux_rs::spec(fn(&[u8; 16]) -> Option<Wanted>)]
     const fn of(iid: &[u8; 16]) -> Option<Wanted> {
         match *iid {
             IID_IUNKNOWN => Some(Wanted::Unknown),
@@ -137,7 +137,6 @@ impl Thing {
     ///
     /// # 契約
     /// - 後: 種類の表 @test(sake::guests wasapidev::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> &Interface)]
     const fn interface(self) -> &'static Interface {
         match self {
             Thing::Enumerator => &vtables::IMMDEVICEENUMERATOR,
@@ -153,7 +152,6 @@ impl Thing {
     ///
     /// # 契約
     /// - 後: 終端は IMMEndpoint、他は IUnknown @test(sake::guests wasapidev::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> &Interface)]
     const fn second_interface(self) -> &'static Interface {
         match self {
             Thing::Device(_) => &vtables::IMMENDPOINT,
@@ -165,7 +163,6 @@ impl Thing {
     ///
     /// # 契約
     /// - 後: 自分のインターフェイスは `Main`。IUnknown は、クライアントと出力の面だけ `Second` で、他は `Main`。終端の IMMEndpoint は `Second`。他は `Refused` @kani(wasapi_faces) @test(sake::guests wasapidev::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self, Wanted) -> Face)]
     const fn face(self, wanted: Wanted) -> Face {
         match (self, wanted) {
             (Thing::Client | Thing::Render(_), Wanted::Unknown) | (Thing::Device(_), Wanted::Endpoint) => Face::Second,
@@ -185,7 +182,6 @@ impl Thing {
     /// - 後: 集まりは終端、終端は使い方ごとに開いた名前の項目、出力の面はクライアント、他は無い @kani(wasapi_faces)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self) -> [Option<u32>; 3])]
     const fn holds(self) -> [Option<u32>; 3] {
         match self {
             Thing::Collection(held) => [held, None, None],
@@ -263,7 +259,6 @@ fn finish(stream: &mut Stream, env: &mut Env<'_>, client: u32) {
 /// - 後: 主なポインタと種類 @test(sake::guests wasapidev::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Winmm>, &str, u32) -> Result<(u32, Thing), End>)]
 fn thing(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<(u32, Thing), End> {
     let audio = &ctx.dll().audio;
     let main = audio.seconds.get(&this).copied().unwrap_or(this);
@@ -357,7 +352,6 @@ fn second(ctx: &mut Ctx<'_, '_, Winmm>, main: u32, thing: Thing) -> Result<u32, 
 /// - 後: 作ったポインタ @test(sake::guests wasapiface::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&BTreeMap<u32, u32>, u32) -> Option<u32>)]
 fn second_of(seconds: &BTreeMap<u32, u32>, main: u32) -> Option<u32> {
     seconds.iter().find(|(_, held)| **held == main).map(|(second, _)| *second)
 }
@@ -398,18 +392,18 @@ pub(in crate::win) fn activate(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, 
 /// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn query_interface(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+fn query_interface(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDeviceEnumerator::QueryInterface";
-    let (main, thing) = thing(ctx, API, this)?;
-    let wanted = wanted(ctx, API, iid)?;
+    let (main, thing) = thing(ctx, API, this.0)?;
+    let wanted = wanted(ctx, API, iid.get())?;
     let found = match thing.face(wanted) {
         Face::Main => main,
         Face::Second => second(ctx, main, thing)?,
-        Face::Refused => return refuse(ctx, API, out, E_NOINTERFACE),
+        Face::Refused => return refuse(ctx, API, out.get(), E_NOINTERFACE),
     };
     ctx.dll_mut().audio.things.counted_add(main)?;
-    put(ctx, API, out, &found.to_le_bytes())?;
+    put(ctx, API, out.get(), &found.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -422,9 +416,9 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, out): (u32, u32, u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn add_ref(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (u32,)) -> Result<Reply, End> {
-    let (main, _) = thing(ctx, "IMMDeviceEnumerator::AddRef", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject,)) -> Result<Reply, End>)]
+fn add_ref(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let (main, _) = thing(ctx, "IMMDeviceEnumerator::AddRef", this.0)?;
     Ok(Reply::Return(ctx.dll_mut().audio.things.counted_add(main)?))
 }
 
@@ -437,9 +431,9 @@ fn add_ref(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (u32,)) -> Result<Reply, End> 
 /// - 失敗: 変えうる ctx — 忘れた後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn release(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (u32,)) -> Result<Reply, End> {
-    let (main, _) = thing(ctx, "IMMDeviceEnumerator::Release", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject,)) -> Result<Reply, End>)]
+fn release(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let (main, _) = thing(ctx, "IMMDeviceEnumerator::Release", this.0)?;
     let (refs, removed) = ctx.dll_mut().audio.things.counted_release(main)?;
     let mut gone: Vec<(u32, Thing)> = removed.map(|thing| (main, thing)).into_iter().collect();
     while let Some((addr, thing)) = gone.pop() {

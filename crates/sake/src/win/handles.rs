@@ -36,7 +36,7 @@ pub enum Object {
     /// コンソールの出力。
     ConsoleOutput(Stream),
     /// 名前の無いパイプの端 (CreatePipe と、中身を渡された標準入力)。
-    Pipe(super::kernel32::pipe::PipeEnd),
+    Pipe(super::kernel32::pipe::EndKey),
     /// ファイル。
     File(FileKey),
     /// イベント。
@@ -91,12 +91,7 @@ pub struct Handles {
 }
 
 impl Handles {
-    /// # 契約
-    /// - 拒む: 0 から 3 (下位 2 ビットを除いて 0) なら `None`
-    /// - 後: 数値の下位 2 ビットを除いた 4 の単位から 1 を引いた添字
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Handle) -> Option<usize>)]
+    /// 数値の下位 2 ビットを除いた 4 の単位から 1 を引いた添字。
     fn index(handle: Handle) -> Option<usize> {
         usize::try_from(handle.0 >> 2).ok()?.checked_sub(1)
     }
@@ -185,7 +180,6 @@ impl Handles {
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub const fn slot_count(&self) -> usize {
         self.slots.len()
     }
@@ -198,7 +192,6 @@ impl Handles {
     ///
     /// 篩型で絞らない: 添字はどの値でも (範囲の外は `None`)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, usize) -> Option<Object>)]
     pub fn slot(&self, index: usize) -> Option<Object> {
         self.slots.get(index).copied().flatten()
     }
@@ -221,7 +214,6 @@ impl Handles {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn len(&self) -> usize {
         self.slots.iter().flatten().count()
     }

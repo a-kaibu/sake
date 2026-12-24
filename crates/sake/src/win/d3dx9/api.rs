@@ -7,6 +7,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest as _};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{DataLength, Flags};
 use crate::win::cases::D3dx9Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -32,24 +33,24 @@ const SKIP_VALIDATION: u32 = 2;
 /// - 失敗: 変えうる ctx — バッファを作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (u32, u32, u32, u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn assemble_shader(ctx: &mut Ctx<'_, '_, D3dx9>, (source, len, defines, include, flags, shader, messages): (u32, u32, u32, u32, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, Va, Flags, Va, Va)) -> Result<Reply, End>)]
+fn assemble_shader(ctx: &mut Ctx<'_, '_, D3dx9>, (source, len, defines, include, flags, shader, messages): (Va, DataLength, Va, Va, Flags, Va, Va)) -> Result<Reply, End> {
     const API: &str = "D3DXAssembleShader";
-    if defines != 0 || include != 0 {
+    if defines.get() != 0 || include.get() != 0 {
         return Err(unsupported(API, D3dx9Case::DefinesOrInclude));
     }
-    if flags & !SKIP_VALIDATION != 0 {
+    if flags.0 & !SKIP_VALIDATION != 0 {
         return Err(unsupported(API, D3dx9Case::OtherFlags));
     }
-    let text = if source == 0 {
+    let text = if source.get() == 0 {
         Vec::new()
     } else {
-        abi::read_vec(ctx.process(), ctx.env(), Va::new(source), crate::guest::host_len(len)).or_unsupported(API, D3dx9Case::UnreadableSource)?
+        abi::read_vec(ctx.process(), ctx.env(), source, crate::guest::host_len(len.0)).or_unsupported(API, D3dx9Case::UnreadableSource)?
     };
-    let Assembly { outcome, messages: said } = assemble(&text).map_err(|case| unsupported(API, case))?;
+    let Assembly { outcome, messages: said } = assemble(&text).map_err(|case| unsupported(API, crate::win::cases::D3dx9Case::from(case)))?;
     let (result, words) = match outcome {
         Ok(words) => (S_OK, Some(words)),
-        Err(_) if flags != 0 => return Err(unsupported(API, D3dx9Case::SkippedErrors)),
+        Err(_) if flags.0 != 0 => return Err(unsupported(API, D3dx9Case::SkippedErrors)),
         Err(result) => (result, None),
     };
     if !core::mem::replace(&mut ctx.dll_mut().assembled, true) {

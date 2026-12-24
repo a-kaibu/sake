@@ -17,6 +17,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::DataLength;
 use crate::win::cases::Comdlg32Case;
 use crate::win::comdlg32::Comdlg32;
 use crate::win::ctx::Ctx;
@@ -58,7 +59,6 @@ const HIDDEN: [&[u8]; 14] = [
 /// - 後: 列の中ならその単位、外なら 0 @kani(file_title_parts)
 ///
 /// 篩型で絞らない: 位置はどの値でも (列の外は 0)
-#[flux_rs::spec(fn(&[u16], usize) -> u16)]
 fn unit_at(path: &[u16], i: usize) -> u16 {
     path.get(i).copied().unwrap_or(0)
 }
@@ -81,7 +81,6 @@ impl Parts {
     /// - 後: 名前の初めでない [`HIDDEN`] の拡張子を除いた名前 @test(sake::guests filetitlew::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (列の外は空)
-    #[flux_rs::spec(fn(Self, &[u16]) -> _)]
     fn shown(self, path: &[u16]) -> Range<usize> {
         let extension = path.get(self.dot..self.end).unwrap_or_default();
         self.from..if self.dot > self.from && hidden(extension) { self.dot } else { self.end }
@@ -96,7 +95,6 @@ impl Parts {
 /// - 後: 最後の `\` の後ろ (終わりの `\` 一つは除く)。`\` で終わらない相対の道筋は、`*` のすぐ後でない終わりの `.` を除く。拡張子は名前の最後の `.` から @kani(file_title_parts) @test(sake::guests filetitlew::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[u16]) -> Result<_, Comdlg32Case>)]
 fn title_parts(path: &[u16]) -> Result<Parts, Comdlg32Case> {
     let letter = u8::try_from(unit_at(path, 0)).is_ok_and(|byte| byte.is_ascii_alphabetic());
     let rooted = letter && unit_at(path, 1) == COLON && unit_at(path, 2) == BACKSLASH;
@@ -151,7 +149,6 @@ fn title_parts(path: &[u16]) -> Result<Parts, Comdlg32Case> {
 /// - 後: 表のどれかと、ASCII の大小の他は同じなら真 @kani(file_title_hidden) @test(sake::guests filetitlew::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 列はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 fn hidden(extension: &[u16]) -> bool {
     HIDDEN.iter().any(|known| known.len() == extension.len() && known.iter().zip(extension).all(|(&known, &unit)| u8::try_from(unit).is_ok_and(|byte| byte.to_ascii_lowercase() == known)))
 }
@@ -165,15 +162,15 @@ fn hidden(extension: &[u16]) -> bool {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comdlg32>, &str, Encoding, (u32, u32, u32)) -> Result<Reply, End>)]
-fn file_title(ctx: &mut Ctx<'_, '_, Comdlg32>, api: &'static str, encoding: Encoding, (file, title, size): (u32, u32, u32)) -> Result<Reply, End> {
-    if file == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Comdlg32>, &str, Encoding, (Va, Va, DataLength)) -> Result<Reply, End>)]
+fn file_title(ctx: &mut Ctx<'_, '_, Comdlg32>, api: &'static str, encoding: Encoding, (file, title, size): (Va, Va, DataLength)) -> Result<Reply, End> {
+    if file.get() == 0 {
         return Ok(Reply::Return(NO_PATH));
     }
     let code_page = ctx.core().code_page;
     let read = match encoding {
-        Encoding::Ansi => read_bytes(ctx.process(), ctx.env(), file, Length::Terminated)?.and_then(|bytes| widen(&bytes, code_page, Invalid::Replace)),
-        Encoding::Wide => read_units(ctx.process(), ctx.env(), file, Length::Terminated)?,
+        Encoding::Ansi => read_bytes(ctx.process(), ctx.env(), file.get(), Length::Terminated)?.and_then(|bytes| widen(&bytes, code_page, Invalid::Replace)),
+        Encoding::Wide => read_units(ctx.process(), ctx.env(), file.get(), Length::Terminated)?,
     };
     let Some(mut path) = read else { return Err(unsupported(api, Comdlg32Case::UnreadablePath)) };
     path.pop();
@@ -186,7 +183,7 @@ fn file_title(ctx: &mut Ctx<'_, '_, Comdlg32>, api: &'static str, encoding: Enco
     let name_end = span.end;
     let name = path.get(span).unwrap_or_default();
     // 大きさの引数は WORD。
-    let [low, high, _, _] = size.to_le_bytes();
+    let [low, high, _, _] = size.0.to_le_bytes();
     let size = usize::from(u16::from_le_bytes([low, high]));
     let (len, mut bytes) = match encoding {
         Encoding::Ansi => {
@@ -198,13 +195,13 @@ fn file_title(ctx: &mut Ctx<'_, '_, Comdlg32>, api: &'static str, encoding: Enco
         }
         Encoding::Wide => (name.len(), name.iter().flat_map(|unit| unit.to_le_bytes()).collect()),
     };
-    if size <= len || (title == 0 && encoding == Encoding::Wide) {
+    if size <= len || (title.get() == 0 && encoding == Encoding::Wide) {
         let whole = u32::try_from(len.saturating_add(1)).map_err(|_| unsupported(api, Comdlg32Case::LongPath))?;
         return ctx.fail(WinError::SUCCESS, whole);
     }
-    if title != 0 {
+    if title.get() != 0 {
         bytes.extend_from_slice(encoding.terminator());
-        abi::write_bytes(ctx.process(), ctx.env(), Va::new(title), &bytes).or_unsupported(api, Comdlg32Case::UnwritableTitle)?;
+        abi::write_bytes(ctx.process(), ctx.env(), title, &bytes).or_unsupported(api, Comdlg32Case::UnwritableTitle)?;
     }
     ctx.fail(WinError::SUCCESS, 0)
 }
@@ -216,8 +213,8 @@ fn file_title(ctx: &mut Ctx<'_, '_, Comdlg32>, api: &'static str, encoding: Enco
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comdlg32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_file_title_a(ctx: &mut Ctx<'_, '_, Comdlg32>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comdlg32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_file_title_a(ctx: &mut Ctx<'_, '_, Comdlg32>, args: (Va, Va, DataLength)) -> Result<Reply, End> {
     file_title(ctx, "GetFileTitleA", Encoding::Ansi, args)
 }
 
@@ -228,7 +225,7 @@ fn get_file_title_a(ctx: &mut Ctx<'_, '_, Comdlg32>, args: (u32, u32, u32)) -> R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comdlg32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_file_title_w(ctx: &mut Ctx<'_, '_, Comdlg32>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comdlg32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_file_title_w(ctx: &mut Ctx<'_, '_, Comdlg32>, args: (Va, Va, DataLength)) -> Result<Reply, End> {
     file_title(ctx, "GetFileTitleW", Encoding::Wide, args)
 }

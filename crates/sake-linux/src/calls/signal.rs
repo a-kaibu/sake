@@ -1,6 +1,6 @@
 //! シグナルの設定のシステムコール。
 
-use sake::host::{Clock, Console, Control};
+use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 

@@ -49,7 +49,6 @@ impl Plane {
     /// - 後: 番地は 32 ビットで回る。画素が 8 ビット以上なら前にある画素は無い @kani(gdiplus_pixel_places)
     ///
     /// 篩型で絞らない: 位置はどの値でも (番地は 32 ビットで回る)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> (Va, u32))]
     pub(in crate::win::gdiplus) fn place(&self, x: u32, y: u32) -> (Va, u32) {
         let bits = self.format.bits();
         let (bytes, before) = if bits < 8 { (x / self.format.in_byte(), x % self.format.in_byte()) } else { (x.wrapping_mul(bits / 8), 0) };
@@ -62,7 +61,6 @@ impl Plane {
     /// - 後: 端のバイトを切り上げた数 @kani(gdiplus_pixel_places)
     ///
     /// 篩型で絞らない: 数はどの値でも (64 ビットで数える)
-    #[flux_rs::spec(fn(&Self, u32) -> usize)]
     pub(in crate::win::gdiplus) fn span(&self, count: u32) -> usize {
         let bits = self.format.bits();
         if bits < 8 { host_len(count.div_ceil(self.format.in_byte().get())) } else { host_len(count).saturating_mul(host_len(bits / 8)) }
@@ -76,7 +74,6 @@ impl Plane {
 /// - 後: 行の幅は、画素の入る最小の 4 の倍数
 ///
 /// 篩型で絞らない: 大きさはゲストの値でどの値でも
-#[flux_rs::spec(fn(PixelFormat, u32, u32) -> Option<(u32, u32)>)]
 pub(in crate::win::gdiplus) fn packed_size(format: PixelFormat, width: u32, height: u32) -> Option<(u32, u32)> {
     let bits = i32::try_from(width).ok()?.checked_mul(format.bits().cast_signed())?.checked_add(31)?;
     let stride = (bits / 32).checked_mul(4)?;
@@ -123,19 +120,12 @@ pub(in crate::win::gdiplus) struct Sheets {
 
 impl Sheets {
     /// 全て捨てる (GDI+ が終わるとき)。
-    ///
-    /// # 契約
-    /// - 後: 中身は無く、番号の数えはそのまま
-    /// - 変える: self
     pub(in crate::win::gdiplus) fn clear(&mut self) {
         self.held.clear();
     }
 }
 
 /// 番号 `key` の画素が表に無いときの失敗。
-///
-/// # 契約
-/// - 後: 内部の不変条件の違反
 pub(in crate::win::gdiplus) const fn lost() -> End {
     End::Broken(Broken::State("絵の画素が表に無い"))
 }
@@ -149,7 +139,6 @@ pub(in crate::win::gdiplus) const fn lost() -> End {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, u32) -> Result<&Sheet, End>)]
 pub(in crate::win::gdiplus) fn sheet_at<'ctx>(ctx: &'ctx Ctx<'_, '_, Gdiplus>, key: u32) -> Result<&'ctx Sheet, End> {
     ctx.dll().sheets.held.get(&key).ok_or(lost())
 }
@@ -177,7 +166,6 @@ pub(in crate::win::gdiplus) fn sheet_mut<'ctx>(ctx: &'ctx mut Ctx<'_, '_, Gdiplu
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ポインタはゲストの値でどの値でも
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, &str, u32) -> Result<Result<&Sheet, Status>, End>)]
 pub(in crate::win::gdiplus) fn held_sheet<'ctx>(ctx: &'ctx Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<&'ctx Sheet, Status>, End> {
     match objects::held_object::<Image>(ctx, api, handle)? {
         Ok(image) => Ok(Ok(sheet_at(ctx, image.sheet)?)),
@@ -285,6 +273,25 @@ pub(in crate::win::gdiplus) fn pixel_block(ctx: &mut Ctx<'_, '_, Gdiplus>, size:
     };
     ctx.dll_mut().pixels.insert(block);
     Ok(Some(block))
+}
+
+/// ポインタ `handle` の絵に描くための、その絵だけが使う画素の並びとパレット。
+///
+/// # 契約
+/// - 拒む: [`sole_sheet`] の拒むもの
+/// - 後: [`sole_sheet`] の画素。貸し出していれば GenericError の答え @test(sake::guests gdipbusy::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
+///
+/// 篩型で絞らない: ポインタはゲストの値でどの値でも
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Result<(Plane, Palette), Reply>, End>)]
+pub(in crate::win::gdiplus) fn open_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<(Plane, Palette), Reply>, End> {
+    let key = match sole_sheet(ctx, api, handle)? {
+        Ok(key) => key,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    let sheet = sheet_at(ctx, key)?;
+    Ok(if sheet.loan.is_some() { Err(Status::GenericError.reply()) } else { Ok((sheet.plane, sheet.palette.clone())) })
 }
 
 /// ポインタ `handle` の絵だけが使う画素の番号。写しと分け合っていれば、先に分ける。

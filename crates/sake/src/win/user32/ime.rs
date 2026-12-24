@@ -12,6 +12,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::Bool32;
 use std::collections::BTreeSet;
 
 use kome::ThreadId;
@@ -84,7 +85,6 @@ pub(in crate::win::user32) enum Switch {
 /// - 後: 指したウィンドウか、NULL ならフォーカスのあるウィンドウへ送る。無いウィンドウと、フォーカスの無いスレッドの NULL は送らない @kani(user_ime_switch) @test(sake::guests imewnd_matches_japanese_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Named, Option<Hwnd>, bool) -> Result<Switch, User32Case>)]
 pub(in crate::win::user32) const fn switch(named: Named, focus: Option<Hwnd>, windows: bool) -> Result<Switch, User32Case> {
     match (named, focus) {
         (Named::Own(window), _) | (Named::Null, Some(window)) => Ok(Switch::Announce(window)),
@@ -105,8 +105,8 @@ pub(in crate::win::user32) const fn switch(named: Named, focus: Option<Hwnd>, wi
 /// - 順序: 状態を変えてからメッセージを送る
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Bool32)) -> Result<Reply, End>)]
+fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)) -> Result<Reply, End> {
     const API: &str = "WINNLSEnableIME";
     match ctx.core().code_page {
         CodePage::Western => return ctx.fail(WinError::CALL_NOT_IMPLEMENTED, FALSE),
@@ -115,18 +115,18 @@ fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) ->
     let thread = ctx.at().thread;
     let user = ctx.dll();
     let was = !user.ime.off.contains(&thread);
-    let on = enable != 0;
+    let on = enable.0 != 0;
     if was == on {
         return Ok(Reply::Return(u32::from(was)));
     }
-    super::imewnd::absent(user, hwnd)?;
-    let named = match (hwnd, user.window(hwnd).map(|window| window.thread == thread)) {
+    super::imewnd::absent(user, hwnd.0)?;
+    let named = match (hwnd.0, user.window(hwnd.0).map(|window| window.thread == thread)) {
         (0, _) => Named::Null,
         (_, None) => Named::Missing,
-        (_, Some(true)) => Named::Own(Hwnd(hwnd)),
+        (_, Some(true)) => Named::Own(hwnd),
         (_, Some(false)) => Named::Foreign,
     };
-    let (focus, started) = user.queues.get(&thread).map_or((None, false), |queue| (queue.focus, queue.ime_started));
+    let (focus, started) = user.queues.get(&thread).map_or((None, false), |queue| (queue.focus.hwnd(), queue.ime_started));
     let windows = user.windows.values().any(|window| window.thread == thread);
     let form = switch(named, focus, windows).map_err(|case| unsupported(API, case))?;
     let last = match form {

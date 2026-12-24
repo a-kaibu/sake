@@ -4,7 +4,10 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::guest::Va;
+use crate::win::args::{AccessMask, Flags, Number};
 use crate::win::cases::Kernel32Case;
+use crate::win::handles::Handle;
 use kome::Resource;
 
 use crate::win::api::{Api, api, unsupported};
@@ -66,7 +69,6 @@ const TRUNCATE_EXISTING: u32 = 5;
 /// - 後: 記憶域の作り方と切り詰めるか @test(every_disposition_has_one_meaning)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(u32) -> Option<(Create, bool)>)]
 const fn disposition(value: u32) -> Option<(Create, bool)> {
     match value {
         CREATE_NEW => Some((Create::New, false)),
@@ -78,15 +80,9 @@ const fn disposition(value: u32) -> Option<(Create, bool)> {
     }
 }
 
-/// # 契約
-/// - 拒む: `create_file` の拒むもの
-/// - 後: `create_file` の答え (名前は既定の ANSI コードページ)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `create_file` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, [u32; 7]) -> Result<Reply, End>)]
-fn create_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Reply, End> {
+/// `create_file` の答え (名前は既定の ANSI コードページ)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End>)]
+fn create_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End> {
     create_file(ctx, "CreateFileA", Chars::Ansi, args)
 }
 
@@ -97,8 +93,8 @@ fn create_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Repl
 /// - 失敗: 変えうる ctx — CreateFileA と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, [u32; 7]) -> Result<Reply, End>)]
-fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End>)]
+fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End> {
     create_file(ctx, "CreateFileW", Chars::Wide, args)
 }
 
@@ -109,7 +105,6 @@ fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Repl
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn plain_attributes(flags: u32) -> bool {
     flags & !(CREATE_ATTRIBUTES | ACCESS_HINTS | WRITE_THROUGH | OVERLAPPED) == 0
 }
@@ -121,7 +116,6 @@ const fn plain_attributes(flags: u32) -> bool {
 /// - 後: GENERIC_READ か FILE_GENERIC_READ なら読め、GENERIC_WRITE なら書ける @test(sake::guests fileinfo::the_default_host_matches_windows) @kani(create_file_rights)
 ///
 /// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Option<(bool, bool)>)]
 const fn rights(access: u32) -> Option<(bool, bool)> {
     if access == FILE_GENERIC_READ {
         return Some((true, false));
@@ -138,7 +132,6 @@ const fn rights(access: u32) -> Option<(bool, bool)> {
 /// - 後: CREATE_NEW なら偽 (在ることを先に答える @test(sake::guests d3dfiles::the_default_host_matches_windows))。READONLY のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開くか、HIDDEN か SYSTEM のファイルをその属性を渡さずに CREATE_ALWAYS で開くなら真 (guest/fileattr.golden の attr.readonly.*・over.*) @test(sake::guests fileattr::the_default_host_matches_windows) @kani(create_file_refuses_marked_files)
 ///
 /// 篩型で絞らない: 開き方と旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<Marks>, bool, u32, u32) -> bool)]
 const fn refused(marks: Option<Marks>, write: bool, how: u32, flags: u32) -> bool {
     let Some(Marks::File(marks)) = marks else {
         return false;
@@ -156,7 +149,6 @@ const fn refused(marks: Option<Marks>, write: bool, how: u32, flags: u32) -> boo
 /// - 後: 前に無ければ `Attributes::created(flags)`、CREATE_ALWAYS なら前の印の `recreated(flags)`、TRUNCATE_EXISTING なら前の印の `archived` @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows) @kani(create_file_replaces_attributes)
 ///
 /// 篩型で絞らない: 開き方と旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<Marks>, bool, u32, u32) -> Option<Attributes>)]
 const fn marks_after(before: Option<Marks>, existed: bool, how: u32, flags: u32) -> Option<Attributes> {
     if !existed {
         return Some(Attributes::created(flags));
@@ -180,54 +172,59 @@ const fn marks_after(before: Option<Marks>, existed: bool, how: u32, flags: u32)
 /// - 順序: 名前を読み、共有の衝突を確かめてから記憶域で開き、表に登録してからハンドルを作る
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, [u32; 7]) -> Result<Reply, End>)]
-pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, [name, access, share, security, how, flags, template]: [u32; 7]) -> Result<Reply, End> {
-    let inherit = security != 0 && crate::win::security::attributes(ctx.process(), ctx.env(), api, security)?;
-    if template != 0 {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End>)]
+pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, access, share, security, how, flags, template): (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End> {
+    let inherit = security.get() != 0 && crate::win::security::attributes(ctx.process(), ctx.env(), api, security.get())?;
+    if template.0 != 0 {
         return Err(unsupported(api, Kernel32Case::TemplateFile));
     }
-    if !plain_attributes(flags) {
+    if chars == Chars::Ansi
+        && let Some(reply) = crate::win::kernel32::pipe::named::open(ctx, api, (name.get(), access.0, inherit, how.0, flags.0))?
+    {
+        return Ok(reply);
+    }
+    if !plain_attributes(flags.0) {
         return Err(unsupported(api, Kernel32Case::OtherFileAttributes));
     }
-    if name == 0 {
+    if name.get() == 0 {
         return ctx.fail(WinError::PATH_NOT_FOUND, INVALID_HANDLE_VALUE);
     }
     // 無いデバイスは、権利 0 でも開き方を確かめる前に ERROR_FILE_NOT_FOUND (guest/devopen.golden・guest/devshare.golden)。
     // 測ったのは A 版の読み書き・読むだけ・権利 0 を、共有の読み書きか読み込みだけと OPEN_EXISTING で開くとき。
-    if chars == Chars::Ansi && how == OPEN_EXISTING && DEVICE_SHARES.contains(&share) && DEVICE_ACCESS.contains(&access) {
+    if chars == Chars::Ansi && how.0 == OPEN_EXISTING && DEVICE_SHARES.contains(&share.0) && DEVICE_ACCESS.contains(&access.0) {
         let at = ctx.at();
-        match read_name(ctx.process(), ctx.env(), at, api, name)? {
+        match read_name(ctx.process(), ctx.env(), at, api, name.get())? {
             Ok(bytes) if absent_device(&bytes) => return ctx.fail(WinError::FILE_NOT_FOUND, INVALID_HANDLE_VALUE),
             Ok(_) => {}
             Err(reply) => return Ok(reply),
         }
     }
-    let Some((read, write)) = rights(access) else { return Err(unsupported(api, Kernel32Case::OtherAccess)) };
-    if share & !(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE) != 0 {
+    let Some((read, write)) = rights(access.0) else { return Err(unsupported(api, Kernel32Case::OtherAccess)) };
+    if share.0 & !(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE) != 0 {
         return Err(unsupported(api, Kernel32Case::OtherShareMode));
     }
-    let Some((create, truncate)) = disposition(how) else {
+    let Some((create, truncate)) = disposition(how.0) else {
         return ctx.fail(WinError::INVALID_PARAMETER, INVALID_HANDLE_VALUE);
     };
-    if how == TRUNCATE_EXISTING && !write {
+    if how.0 == TRUNCATE_EXISTING && !write {
         return Err(unsupported(api, Kernel32Case::TruncateWithoutWrite));
     }
-    let path = match read_path_in(ctx, api, name, chars)? {
+    let path = match read_path_in(ctx, api, name.get(), chars)? {
         Named::Path(path) => path,
         Named::Fail(error) => return ctx.fail(error, INVALID_HANDLE_VALUE),
         Named::Raise(reply) => return Ok(reply),
     };
     let folded = path.folded();
     let before = ctx.core().files.marks(&folded);
-    if refused(before, write, how, flags) {
+    if refused(before, write, how.0, flags.0) {
         return ctx.fail(WinError::ACCESS_DENIED, INVALID_HANDLE_VALUE);
     }
-    let share = Share { read: share & FILE_SHARE_READ != 0, write: share & FILE_SHARE_WRITE != 0, delete: share & FILE_SHARE_DELETE != 0 };
+    let share = Share { read: share.0 & FILE_SHARE_READ != 0, write: share.0 & FILE_SHARE_WRITE != 0, delete: share.0 & FILE_SHARE_DELETE != 0 };
     if ctx.core().files.conflicts(&folded, read, write, share) {
         return ctx.fail(WinError::SHARING_VIOLATION, INVALID_HANDLE_VALUE);
     }
     // TRUNCATE_EXISTING は、もう空のファイルの時刻を動かさない (guest/filetimes.golden の truncate_existing)。
-    let stamped = how != TRUNCATE_EXISTING || length_of(ctx, &path) != Ok(0);
+    let stamped = how.0 != TRUNCATE_EXISTING || length_of(ctx, &path) != Ok(0);
     // 写像の残るファイルは切り詰めない (guest/filemapro.golden の always・truncate)。
     if truncate && held(ctx, &folded).is_some() {
         return ctx.fail(USER_MAPPED_FILE, INVALID_HANDLE_VALUE);
@@ -246,13 +243,13 @@ pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
             return ctx.fail(error, INVALID_HANDLE_VALUE);
         }
     };
-    if let Some(marks) = marks_after(before, opened.existed, how, flags) {
+    if let Some(marks) = marks_after(before, opened.existed, how.0, flags.0) {
         ctx.parts().1.files.mark(folded.clone(), Marks::File(marks));
         let (_, core, env) = ctx.parts();
         if !opened.existed {
             notify::created(core, env, &folded, Kinds::FILE_NAME, Kinds::NONE)?;
         } else if let Some(length) = length {
-            let kinds = if how == CREATE_ALWAYS {
+            let kinds = if how.0 == CREATE_ALWAYS {
                 notify::emptied(length)
             } else {
                 // 空のファイルの切り詰めは何も変えない (guest/chgkinds.golden の open.truncate.empty・open.truncate)。
@@ -278,11 +275,11 @@ pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
         core.files.finish_reading(key, 0, env.host);
         return Err(End::Limit(Resource::HostMemory));
     };
-    if flags & OVERLAPPED != 0 {
+    if flags.0 & OVERLAPPED != 0 {
         super::overlapped::opened(ctx, key)?;
     }
     ctx.parts().1.handles.set_inherited(handle, inherit);
-    let reopened = opened.existed && (how == CREATE_ALWAYS || how == OPEN_ALWAYS);
+    let reopened = opened.existed && (how.0 == CREATE_ALWAYS || how.0 == OPEN_ALWAYS);
     let error = if reopened { WinError::ALREADY_EXISTS } else { WinError::SUCCESS };
     ctx.set_last_error(error)?;
     Ok(Reply::Return(handle.0))

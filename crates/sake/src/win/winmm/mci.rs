@@ -115,7 +115,6 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, Winmm>, result: Result<(), Code>) -> 
 /// - 後: WAVE の装置にも動画の装置にも使っていない、1 から数えて最も小さい数 @test(sake::guests mciwave::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Winmm) -> u32)]
 pub(super) fn lowest_free(winmm: &Winmm) -> u32 {
     (1..u32::MAX).find(|id| !winmm.decks.open(*id) && !winmm.movies.open(*id)).unwrap_or(u32::MAX)
 }
@@ -141,7 +140,6 @@ pub(super) fn write_number(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, at: 
 /// - 後: `.wav` で終われば (大文字と小文字を区別しない) 真 @test(wave_names_are_known_by_extension)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&str) -> bool)]
 pub(super) fn is_wave_name(name: &str) -> bool {
     std::path::Path::new(name).extension().is_some_and(|extension| extension.eq_ignore_ascii_case("wav"))
 }
@@ -153,7 +151,6 @@ pub(super) fn is_wave_name(name: &str) -> bool {
 /// - 後: 使っている名前なら、別名 (`alias`) は MCIERR_DUPLICATE_ALIAS、ファイルの名前は MCIERR_DEVICE_OPEN @test(sake::guests mciwave::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&Winmm, &str, bool) -> Option<Code>)]
 pub(super) fn taken(winmm: &Winmm, name: &str, alias: bool) -> Option<Code> {
     winmm.decks.named(name).map(|_| if alias { Code::DuplicateAlias } else { Code::DeviceOpen })
 }
@@ -164,7 +161,6 @@ pub(super) fn taken(winmm: &Winmm, name: &str, alias: bool) -> Option<Code> {
 /// - 後: 種類の名前 (大文字と小文字を区別しない) か空なら真 @test(sake::mcistring mcistring::device_type_names_are_unsupported)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&str) -> bool)]
 pub(super) fn known_type(name: &str) -> bool {
     name.is_empty() || DEVICE_TYPES.iter().any(|known| name.eq_ignore_ascii_case(known))
 }
@@ -176,7 +172,6 @@ pub(super) fn known_type(name: &str) -> bool {
 /// - 後: WAVE なら成功、知らない種類なら MCIERR_INVALID_DEVICE_NAME @test(sake::guests mciwave::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&str, Option<&str>, &str) -> Result<Result<(), Code>, End>)]
 pub(super) fn wave_kind(api: &'static str, kind: Option<&str>, file: &str) -> Result<Result<(), Code>, End> {
     match kind {
         Some(kind) if kind.eq_ignore_ascii_case(WAVEAUDIO) => Ok(Ok(())),
@@ -236,9 +231,9 @@ fn device_id(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, name
 /// - 失敗: 変えうる ctx — [`device_id`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn mci_get_device_id_a(ctx: &mut Ctx<'_, '_, Winmm>, (name,): (u32,)) -> Result<Reply, End> {
-    device_id(ctx, "mciGetDeviceIDA", Chars::Ansi, name)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va,)) -> Result<Reply, End>)]
+fn mci_get_device_id_a(ctx: &mut Ctx<'_, '_, Winmm>, (name,): (Va,)) -> Result<Reply, End> {
+    device_id(ctx, "mciGetDeviceIDA", Chars::Ansi, name.get())
 }
 
 /// `mciGetDeviceIDW`。
@@ -250,9 +245,9 @@ fn mci_get_device_id_a(ctx: &mut Ctx<'_, '_, Winmm>, (name,): (u32,)) -> Result<
 /// - 失敗: 変えうる ctx — [`device_id`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn mci_get_device_id_w(ctx: &mut Ctx<'_, '_, Winmm>, (name,): (u32,)) -> Result<Reply, End> {
-    device_id(ctx, "mciGetDeviceIDW", Chars::Wide, name)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va,)) -> Result<Reply, End>)]
+fn mci_get_device_id_w(ctx: &mut Ctx<'_, '_, Winmm>, (name,): (Va,)) -> Result<Reply, End> {
+    device_id(ctx, "mciGetDeviceIDW", Chars::Wide, name.get())
 }
 
 #[cfg(test)]

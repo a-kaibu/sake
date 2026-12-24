@@ -22,13 +22,13 @@ mod cursor_tests;
 mod stage;
 pub mod vtables;
 mod version;
+mod wave;
 
+use sake_num::Clamped;
 use std::collections::BTreeMap;
 
 use kome::{Instant, ObjectId, ThreadId};
 
-use crate::win::ctx::DllState;
-use crate::win::{Core, Windows};
 use self::stage::Stage;
 
 /// 一つのオブジェクト。
@@ -127,14 +127,8 @@ pub(crate) struct Buffer {
     pub(crate) flags: u32,
     /// バイト数。
     pub(crate) bytes: frame::FrameLen,
-    /// 形式 — 一秒のバイト数・チャンネル数・ビット・ブロックの大きさ。
-    pub(crate) rate: u32,
-    /// チャンネル数。
-    pub(crate) channels: u16,
-    /// 一つの値のビット数。
-    pub(crate) bits: u16,
-    /// ブロックの大きさ (一つのフレームのバイト数)。
-    pub(crate) align: u16,
+    /// 形式。
+    wave: wave::Wave,
     /// データの番地と確保した長さ。一次バッファは持たない。
     pub(crate) memory: Option<(u32, u32)>,
     /// 音量 (100 分の 1 デシベル、0 から -10000)。
@@ -175,67 +169,37 @@ pub(crate) struct Buffer {
 /// - 後: ループは周回を除いた位置、それ以外は終端で停止。長さ 0 の位置は 0 @test(exhaustive_playback_cursors)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u64, bool) -> u32)]
 fn cursor(size: u32, total: u64, looping: bool) -> u32 {
     let end = u64::from(size);
     let position = if looping { total.checked_rem(end).unwrap_or(0) } else { total.min(end) };
-    u32::try_from(position).unwrap_or(size)
+    u32::clamped(position)
 }
 
 impl Buffer {
-    /// # 契約
-    /// - 後: 再生中の設定にループの指定があるか
+    /// 再生中の設定にループの指定があるか。
     fn is_looping(&self) -> bool {
         self.playing.as_ref().is_some_and(|play| play.looping)
     }
 
     /// 再生の周波数 — freq が 0 なら元の rate (dsound.golden の freq-after)。
-    ///
-    /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 再生の一秒のサンプル数
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(crate) const fn frequency(&self) -> u32 {
-        if self.freq == 0 { self.rate } else { self.freq }
+        if self.freq == 0 { self.wave.rate } else { self.freq }
     }
 
     /// 一秒のバイト数 — 周波数 × ブロックの大きさ。
-    ///
-    /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 再生の一秒のバイト数
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub(crate) fn bytes_per_second(&self) -> u64 {
-        u64::from(self.frequency()).saturating_mul(u64::from(self.align))
+        u64::from(self.frequency()).saturating_mul(u64::from(self.wave.align))
     }
 
     /// 錨から時刻 `now` までに進んだバイト数。
-    ///
-    /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 経過した時間に再生の速度を掛けたバイト数
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, Play, Instant) -> u64)]
     fn advanced(&self, play: Play, now: Instant) -> u64 {
         let elapsed = now.nanos().saturating_sub(play.anchor.nanos());
         let scaled = u128::from(elapsed).saturating_mul(u128::from(self.bytes_per_second()));
         let advanced = scaled.checked_div(1_000_000_000u128).unwrap_or(0);
-        u64::try_from(advanced).unwrap_or(u64::MAX)
+        u64::clamped(advanced)
     }
 
     /// 時刻 `now` の再生位置。ループならバイト数で回り、ループでなければ終わりで止まる。
-    ///
-    /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 再生位置 (バイト)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, Instant) -> u32)]
     pub(crate) fn position(&self, now: Instant) -> u32 {
         match self.playing {
             Some(play) => {
@@ -253,19 +217,14 @@ impl Buffer {
     /// - 後: 再生位置を含むフレームの頭。終わりまで鳴って止まったバッファは 0 @test(sake::guests dsodd::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, Instant) -> u32)]
     pub(crate) fn seen_position(&self, now: Instant) -> u32 {
         if self.playing.is_some() && !self.is_playing(now) {
             return 0;
         }
-        frame::start(self.position(now), self.align)
+        frame::start(self.position(now), self.wave.align)
     }
 
     /// 再生しているか — ループでなければ終わりに着くと止まる。
-    ///
-    /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 時刻 `now` に再生のビットが立つか
     pub(crate) fn is_playing(&self, now: Instant) -> bool {
         match self.playing {
             Some(play) => {
@@ -289,17 +248,7 @@ pub struct Dsound {
     pub(crate) services: BTreeMap<ThreadId, (u32, ObjectId)>,
 }
 
-impl DllState for Dsound {
-    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
-        (&mut win.dsound, &mut win.core)
-    }
-
-    fn of(win: &Windows) -> &Self {
-        &win.dsound
-    }
-}
-
-/// この DLL の関数の表 ([`crate::win::api::Dll::Dsound`] の [`crate::win::api::Dll::tables`])。win/dsound/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+/// この DLL の関数の表 ([`crate::win::api::Dll::Dsound`] の [`crate::win::api::Dll::tables`])。win/dsound/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &api::APIS,
 ];

@@ -49,7 +49,6 @@ impl WinError {
     /// - 後: 番号が `CODE`。ERROR_NOACCESS・ERROR_INVALID_USER_BUFFER・STATUS_GUARD_PAGE_VIOLATION はコンパイルできない @test(codes_keep_their_number)
     ///
     /// 篩型で絞らない: 許さない番号はコンパイル時の assert が拒む
-    #[flux_rs::sig(fn() -> WinError)]
     #[must_use]
     pub const fn code<const CODE: u32>() -> WinError {
         const { assert!(CODE != WinError::NOACCESS.0 && CODE != WinError::INVALID_USER_BUFFER.0 && CODE != WinError::GUARD_PAGE_VIOLATION.0) };
@@ -57,9 +56,6 @@ impl WinError {
     }
 
     /// 任意の番号 (証明が全ての番号を渡すときだけ)。
-    ///
-    /// # 契約
-    /// - 後: 番号が `code`
     #[cfg(kani)]
     pub(crate) const fn any(code: u32) -> WinError {
         WinError(code)
@@ -71,7 +67,6 @@ impl WinError {
     /// - 後: 作ったときの番号 @test(codes_keep_their_number)
     ///
     /// 篩型で絞らない: どの番号もありうる
-    #[flux_rs::sig(fn(self: WinError) -> u32)]
     #[must_use]
     pub const fn number(self) -> u32 {
         self.0
@@ -81,6 +76,8 @@ impl WinError {
     pub const SUCCESS: WinError = WinError(0);
     /// ERROR_SXS_KEY_NOT_FOUND (user32.dll を完全な名前で初めて読み込む、guest/loadfull.golden)
     pub const SXS_KEY_NOT_FOUND: WinError = WinError(14007);
+    /// ERROR_SEM_NOT_FOUND (x64 の新しいスレッドの初めの最後のエラー、guest/x64locks.golden)
+    pub const SEM_NOT_FOUND: WinError = WinError(187);
     /// ERROR_FILE_NOT_FOUND
     pub const FILE_NOT_FOUND: WinError = WinError(2);
     /// ERROR_PATH_NOT_FOUND

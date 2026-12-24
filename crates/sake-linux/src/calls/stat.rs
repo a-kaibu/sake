@@ -1,10 +1,11 @@
 //! ファイルの状態: stat64・stat・statx の欄の並び。
 
-use sake::host::{Clock, Console, Control};
+use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Identity, Kind, Path, Shown, Stat, Time, Times};
 use sake_guestmem::region::Region;
 
+use crate::abi::Abi;
 use crate::calls::{Address, Service};
 use crate::calls::files::{AT_CURRENT, AT_EMPTY_PATH, failure, start};
 use crate::calls::transfer::SMALL_END;
@@ -38,10 +39,25 @@ const FSTATAT_FLAGS: u32 = 0x1900;
 /// 状態の並びの形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Layout {
-    /// stat64。
+    /// i386 の stat64。
     Wide,
-    /// 古い stat (大きさは 32 ビット)。
+    /// i386 の古い stat (大きさは 32 ビット)。
     Narrow,
+    /// Arm64 の stat (asm-generic/stat.h)。
+    Long,
+}
+
+impl Layout {
+    /// 大きさの欄が 64 ビットの、`abi` の並び。
+    ///
+    /// # 契約
+    /// - 後: i386 は stat64、Arm64 は stat @test(files_match_linux) @test(sake-linux::arm64 arm64::programs_end_like_linux)
+    pub(super) const fn whole(abi: Abi) -> Layout {
+        match abi {
+            Abi::I386 => Layout::Wide,
+            Abi::Arm64 => Layout::Long,
+        }
+    }
 }
 
 /// 示すもの。
@@ -87,24 +103,12 @@ impl Shape {
 }
 
 /// 値の下の 32 ビット。
-///
-/// # 契約
-/// - 後: 2 の 32 乗で割った余り
-///
-/// 篩型で絞らない: 値はどれでも (下の半分を取るだけ)
-#[flux_rs::spec(fn(u64) -> [u8; 4])]
 const fn low(value: u64) -> [u8; 4] {
     let [a, b, c, d, ..] = value.to_le_bytes();
     [a, b, c, d]
 }
 
 /// 値の下の 16 ビット。
-///
-/// # 契約
-/// - 後: 2 の 16 乗で割った余り
-///
-/// 篩型で絞らない: 値はどれでも (下の半分を取るだけ)
-#[flux_rs::spec(fn(u32) -> [u8; 2])]
 const fn half(value: u32) -> [u8; 2] {
     let [a, b, ..] = value.to_le_bytes();
     [a, b]
@@ -118,7 +122,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 木の中のものはその状態、パイプは大きさ 0 の、持ち主だけが読み書きできるもの @test(files_match_linux)
     ///
     /// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&Self, i32) -> Result<Shape, Failure>)]
     fn shape_open(&self, fd: i32) -> Result<Shape, Failure> {
         let identity = self.thread.identity();
         let pipe = |number, mode: u16, times| Shape { device: PIPE_DEVICE, number, mode: 0o010_000 | u32::from(mode), links: 1, owner: Identity { user: identity.user, group: identity.group }, size: 0, blocks: 0, times, born: false };
@@ -195,23 +198,32 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let mut put = |at: u64, bytes: &[u8]| -> Result<(), Failure> {
             if self.memory.copy_out(out.wrapping_add(at), bytes)? < bytes.len() { Err(Errno::BadAddress.into()) } else { Ok(()) }
         };
-        let times = [shape.times.accessed, shape.times.modified, shape.times.changed].iter().flat_map(|time| [low(time.seconds.cast_unsigned()), time.nanos.to_le_bytes()]).collect::<Vec<_>>().concat();
+        let times = [shape.times.accessed, shape.times.modified, shape.times.changed];
+        let halves = times.iter().flat_map(|time| [low(time.seconds.cast_unsigned()), time.nanos.to_le_bytes()]).collect::<Vec<_>>().concat();
         match layout {
+            Layout::Long => {
+                let mut bytes = [u64::from(shape.device), shape.number].map(u64::to_le_bytes).concat();
+                bytes.extend([shape.mode, shape.links, shape.owner.user, shape.owner.group].map(u32::to_le_bytes).concat());
+                bytes.extend([0, 0, shape.size, BLOCK.into(), shape.blocks].map(u64::to_le_bytes).concat());
+                bytes.extend(times.iter().flat_map(|time| [time.seconds.cast_unsigned(), time.nanos.into()]).flat_map(u64::to_le_bytes));
+                bytes.extend([0; 8]);
+                put(0, &bytes)?;
+            }
             Layout::Wide => {
                 put(0, &u64::from(shape.device).to_le_bytes())?;
                 put(12, &[low(shape.number), shape.mode.to_le_bytes(), shape.links.to_le_bytes(), shape.owner.user.to_le_bytes(), shape.owner.group.to_le_bytes(), [0; 4], [0; 4]].concat())?;
                 put(44, &shape.size.to_le_bytes())?;
                 put(52, &BLOCK.to_le_bytes())?;
                 put(56, &shape.blocks.to_le_bytes())?;
-                put(64, &times)?;
+                put(64, &halves)?;
                 put(88, &shape.number.to_le_bytes())?;
             }
             Layout::Narrow => {
                 if shape.size > SMALL_END.cast_unsigned() || shape.links > 0xFFFF {
                     return Err(Errno::Overflow.into());
                 }
-                let halves = [shape.mode, shape.links, narrow(shape.owner.user), narrow(shape.owner.group)].map(half).concat();
-                put(0, &[&shape.device.to_le_bytes()[..], &low(shape.number), &halves, &[0; 4], &low(shape.size), &BLOCK.to_le_bytes(), &low(shape.blocks), &times, &[0; 8]].concat())?;
+                let words = [shape.mode, shape.links, narrow(shape.owner.user), narrow(shape.owner.group)].map(half).concat();
+                put(0, &[&shape.device.to_le_bytes()[..], &low(shape.number), &words, &[0; 4], &low(shape.size), &BLOCK.to_le_bytes(), &low(shape.blocks), &halves, &[0; 8]].concat())?;
             }
         }
         Ok(0)

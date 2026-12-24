@@ -5,6 +5,7 @@
 //! 同じ面、SYSTEMMEM か MANAGED の面から、描く先にできない面へ、面の外か空か裏返しの矩形、線形より上の取り方は D3DERR_INVALIDCALL で何も
 //! 写さない。CreateOffscreenPlainSurface の DEFAULT の面へは、同じ種類の面からだけ写せる (guest/d3d9copy.golden)。
 
+use crate::win::args::{ComObject, Flags};
 use super::bits::lockable;
 use super::copy::{extent, paste, texels};
 use super::image::{Shape, Spot, corner_offset};
@@ -54,40 +55,40 @@ pub(super) fn part_of(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, rect: u32,
 /// - 失敗: 変えうる ctx — 画素を写す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn stretch_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, source, to, place, filter): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ComObject, Va, ComObject, Va, Flags)) -> Result<Reply, End>)]
+pub(super) fn stretch_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, source, to, place, filter): (ComObject, ComObject, Va, ComObject, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::StretchRect";
-    ctx.dll().device(API, this)?;
-    let (from_shape, to_shape) = (ctx.dll().image(API, from)?.shape, ctx.dll().image(API, to)?.shape);
-    let allowed = match (ctx.dll().class(API, from)?, ctx.dll().class(API, to)?) {
+    let (from_image, to_image) = ctx.dll().copied_images(API, this.0, (from, to))?;
+    let (from_shape, to_shape) = (from_image.shape, to_image.shape);
+    let allowed = match (ctx.dll().class(API, from.0)?, ctx.dll().class(API, to.0)?) {
         (Class::Target | Class::Plain | Class::Texture | Class::Depth, Class::Target) | (Class::Plain, Class::Plain) => true,
         (Class::Target | Class::Plain | Class::Texture | Class::Depth, Class::Plain | Class::Texture | Class::Depth | Class::Memory) | (Class::Memory, _) => false,
     };
-    if from == to || !allowed || filter > LINEAR {
+    if from == to || !allowed || filter.0 > LINEAR {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let (Some(source), Some(place)) = (part_of(ctx, API, source, from_shape)?, part_of(ctx, API, place, to_shape)?) else {
+    let (Some(source), Some(place)) = (part_of(ctx, API, source.get(), from_shape)?, part_of(ctx, API, place.get(), to_shape)?) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
-    let scaling = match filter {
+    let scaling = match filter.0 {
         _ if extent(place) == extent(source) => None,
         POINT => Some(Filter::Point),
         LINEAR => Some(Filter::Linear),
         _ => return Err(unsupported(API, D3d9Case::StretchShape)),
     };
-    if !ctx.dll().image(API, to)?.idle() {
+    if !ctx.dll().image(API, to.0)?.idle() {
         return Err(unsupported(API, D3d9Case::CopyHeld));
     }
-    let (_, pixels) = texels(ctx, API, Spot::Surface(from), D3d9Case::CopyHeld)?;
+    let (_, pixels) = texels(ctx, API, Spot::Surface(from.0), D3d9Case::CopyHeld)?;
     let pitch = from_shape.pitch()?;
     if let Some(filter) = scaling {
         let ([len, rows], [made, lines]) = (extent(source), extent(place));
         let across = Axis { start: source.left, len, made, whole: from_shape.width };
         let down = Axis { start: source.top, len: rows, made: lines, whole: from_shape.height };
-        paste(ctx, API, to, place, &scaled(&pixels, pitch, across, down, filter), made.saturating_mul(4))?;
+        paste(ctx, API, to.0, place, &scaled(&pixels, pitch, across, down, filter), made.saturating_mul(4))?;
     } else {
         let start = corner_offset(source, pitch).ok_or(state("写す矩形の位置"))?;
-        paste(ctx, API, to, place, pixels.get(host_len(start)..).unwrap_or_default(), pitch)?;
+        paste(ctx, API, to.0, place, pixels.get(host_len(start)..).unwrap_or_default(), pitch)?;
     }
     Ok(Reply::Return(D3D_OK))
 }
