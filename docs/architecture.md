@@ -96,7 +96,7 @@ lock_ordering のような順序の型は持たない。並べて動かす参照
 ホストの失敗 (`Host`)、ランタイムの障害 (`Broken`) を分ける。
 
 - 扱わない使い方は、推測した値をゲストへ返さず `Unsupported::Api` で止める。全ての場合を
-  `docs/apis.toml` に載せる。
+  DLL ごとの `cases.rs` の列挙に載せる。
 - ゲストの中の例外は、Windows の x86 と同じく FS:[0] の例外ハンドラの連なりへ配る
   (`win/kernel32/seh/`: RtlDispatchException・RtlUnwind・スレッドの底の登録と未処理の例外の関数、
   SafeSEH の表と NO_SEH の像)。どのハンドラも処理しなければ例外の番号でプロセスを終わらせる。

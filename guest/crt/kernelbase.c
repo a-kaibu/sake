@@ -5,7 +5,6 @@
  * など、ゲストの中だけで済まないときだけ。kernel32 の同じ名前の関数は、互換層がここの export に結びつける (crates/sake/src/win/userland.rs)。
  *
  * どの関数も Windows 実機と同じ結果になることを、guest/critsec.golden・slots.golden などの行で確かめる
- * (docs/crt.toml の台帳が、関数ごとに確かめた行を持つ)。
  *
  * クリティカルセクションの LockCount は Windows と同じ形: 0 ビット目が 1 なら持ち主が無く、1 ビット目が 1 なら
  * 起こしたスレッドが無く、残りのビットは待つスレッドの数の 1 の補数を 4 倍した値。一度でもスレッドが待った

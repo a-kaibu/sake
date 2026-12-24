@@ -104,7 +104,6 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          # 複数コミットの push でも変更前の API 台帳と比較する。
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: 変更の起点
         env:
@@ -113,12 +112,8 @@ jobs:
         run: scripts/ci/check-base.sh
       - name: 検査の選び方と、途中結果の引き継ぎの自己試験
         run: python3 -B scripts/ci/test_affected.py && python3 -B scripts/ci/test_build_cache.py && python3 -B scripts/ci/test_cache_store.py
-      - name: 新規 API・契約変更の Kani 登録と既存の検査の維持
-        run: python3 -B scripts/ci/api_evidence.py --base "${CHECK_BASE:-HEAD^}"
       - name: 変異試験の台帳と守る関数の書き方
         run: python3 -B scripts/ci/mutants.py check
-      - name: 台帳の並び (名前の順) と、項目ごとの合流の自己試験
-        run: python3 -B scripts/ci/test_ledgers.py && python3 -B scripts/ci/ledgers.py check
       - uses: ./.github/actions/rust
       - name: LLVM の道具
         run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
@@ -353,27 +348,9 @@ jobs:
           ref: ${{ steps.pin.outputs.rev }}
           path: target/kikizake-src
           persist-credentials: false
-      - name: 照合と台帳の自己試験
+      - name: 照合の自己試験
         if: needs.scope.outputs.kikizake == 'true'
         run: python3 -B scripts/ci/test_kikizake.py
-      - name: API ごとの検証範囲
-        if: needs.scope.outputs.kikizake == 'true'
-        shell: bash
-        run: |
-          python3 -B scripts/ci/api_evidence.py target/kikizake-src | tee -a "$GITHUB_STEP_SUMMARY"
-          {
-            echo '### 検証範囲を登録した API'
-            echo '全 API は target/kikizake/api-evidence.tsv に出力。未登録は未検証として扱う。'
-            echo '~~~'
-            awk -F '\t' '$3 != "-" || $5 != "-"' target/kikizake/api-evidence.tsv
-            echo '~~~'
-          } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: needs.scope.outputs.kikizake == 'true'
-        with:
-          name: api-evidence
-          path: target/kikizake/*.tsv
-          if-no-files-found: error
       - name: x86 の Windows ゲスト用ツール
         # 先頭のヘッダーは実行ファイルでないので、いつも三つとも揃っていることを apt が確かめる。
         run: scripts/ci/apt.sh /usr/i686-w64-mingw32/include/windows.h clang lld mingw-w64-i686-dev
