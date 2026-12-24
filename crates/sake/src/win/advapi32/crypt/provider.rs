@@ -98,7 +98,7 @@ pub(super) const fn verdict(name: Name, kind: u32, flags: u32) -> Option<Verdict
 /// - 失敗: 変えうる ctx — 最後のエラーかハンドルを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Option<Name>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Option<Name>, (Va, Va, ProviderType, Flags)) -> Result<Reply, End>)]
 fn acquire(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, name: Option<Name>, (out, container, kind, flags): (Va, Va, ProviderType, Flags)) -> Result<Reply, End> {
     let verdict = name.filter(|_| container.get() == 0).and_then(|name| verdict(name, kind.0, flags.0));
     match verdict.ok_or_else(|| unsupported(api, Advapi32Case::OtherCryptProvider))? {
