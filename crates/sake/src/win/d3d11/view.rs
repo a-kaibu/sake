@@ -2,6 +2,8 @@
 //!
 //! 受ける組と拒む組、説明を渡さないときの見え方は実機 (guest/d3d11make.golden・d3d11buffers.golden・d3d11lines.golden) の答え。
 
+use crate::guest::Va;
+use crate::win::args::ComObject;
 use super::Kind as Child;
 use super::create::{BAD, DEPTH, Refused, SHADER, TARGET, UNORDERED, failed, words};
 use super::resource::{BIND_DEPTH, BIND_SHADER, BIND_TARGET, BIND_UNORDERED, MISC_CUBE, MISC_RAW, MISC_STRUCTURED, Resource, Shape};
@@ -12,7 +14,7 @@ use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d11Case;
 use crate::win::ctx::Ctx;
-use crate::win::dxgi::object::{Face, Id, Kind, face, make, put};
+use crate::win::dxgi::object::{Face, Id, Kind, face, make, put, put_words};
 use crate::win::dxgi::{Dxgi, S_FALSE};
 use crate::win::ole32::com::S_OK;
 
@@ -399,26 +401,26 @@ impl Dxgi {
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Role, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, resource, desc, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let device = ctx.dll().device(api, this)?.0;
-    if resource == 0 {
-        return failed(ctx, api, out, BAD);
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Role, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
+fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, resource, desc, out): (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
+    let device = ctx.dll().device(api, this.0)?.0;
+    if resource.0 == 0 {
+        return failed(ctx, api, out.get(), BAD);
     }
     let asked = match role {
-        Role::Shader | Role::Depth => words::<6>(ctx, api, desc)?,
-        Role::Target | Role::Unordered => words::<5>(ctx, api, desc)?.map(|[a, b, c, d, e]| [a, b, c, d, e, 0]),
+        Role::Shader | Role::Depth => words::<6>(ctx, api, desc.get())?,
+        Role::Target | Role::Unordered => words::<5>(ctx, api, desc.get())?.map(|[a, b, c, d, e]| [a, b, c, d, e, 0]),
     };
-    let (id, found) = ctx.dll().resource(api, resource)?;
+    let (id, found) = ctx.dll().resource(api, resource.0)?;
     let view = match check(role, id, found, asked) {
         Ok(view) => view,
-        Err(refused) => return failed(ctx, api, out, refused),
+        Err(refused) => return failed(ctx, api, out.get(), refused),
     };
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(S_FALSE));
     }
     let made = make(ctx, Kind::Child(Child::View(view)), vec![device], vec![id])?;
-    put(ctx, api, out, &made.to_le_bytes())?;
+    put(ctx, api, out.get(), &made.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -431,8 +433,8 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, res
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_shader_resource_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_shader_resource_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreateShaderResourceView", Role::Shader, args)
 }
 
@@ -445,8 +447,8 @@ pub(super) fn create_shader_resource_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u3
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreateRenderTargetView", Role::Target, args)
 }
 
@@ -459,8 +461,8 @@ pub(super) fn create_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32,
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreateDepthStencilView", Role::Depth, args)
 }
 
@@ -473,8 +475,8 @@ pub(super) fn create_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32,
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_unordered_access_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_unordered_access_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreateUnorderedAccessView", Role::Unordered, args)
 }
 
@@ -487,14 +489,14 @@ pub(super) fn create_unordered_access_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11View::GetResource";
-    let id = ctx.dll().id(API, this)?;
+    let id = ctx.dll().id(API, this.0)?;
     let resource = ctx.dll().view_of(id).ok_or(unsupported(API, D3d11Case::NotView))?.resource;
     ctx.dll_mut().retain(resource)?;
     let addr = face(ctx, resource, Face::Main)?;
-    put(ctx, API, out, &addr.to_le_bytes())?;
+    put(ctx, API, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -507,12 +509,11 @@ pub(super) fn get_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32))
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn view_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn view_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11View::GetDesc";
-    let id = ctx.dll().id(API, this)?;
+    let id = ctx.dll().id(API, this.0)?;
     let words = ctx.dll().view_of(id).ok_or(unsupported(API, D3d11Case::NotView))?.described();
-    let bytes: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
-    put(ctx, API, out, &bytes)?;
+    put_words(ctx, API, out, words)?;
     Ok(Reply::Return(S_OK))
 }

@@ -28,7 +28,7 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, first: bool, (iid, out
     let id = place(ctx.dll_mut(), Kind::Factory { first }, Vec::new(), Vec::new())?;
     ctx.dll_mut().retain(id)?;
     ctx.parts().1.deeds.mark(crate::win::companions::Deed::Factory);
-    let reply = hand_out(ctx, api, id, (iid.get(), out.get()))?;
+    let reply = hand_out(ctx, api, id, (iid, out))?;
     release(ctx, id)?;
     Ok(reply)
 }

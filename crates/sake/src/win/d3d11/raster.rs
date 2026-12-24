@@ -1,5 +1,6 @@
 //! 描く範囲・切り抜き・混ぜ方・深さの試し方を文脈に渡し、尋ねる方法。
 
+use crate::win::args::{ComObject, DataLength, Flags, Number};
 use super::bind::{Slot, attach, hand};
 use super::states::Class;
 use crate::end::End;
@@ -10,7 +11,7 @@ use crate::win::api::unsupported;
 use crate::win::cases::D3d11Case;
 use crate::win::ctx::Ctx;
 use crate::win::dxgi::Dxgi;
-use crate::win::dxgi::object::{Id, put};
+use crate::win::dxgi::object::{Id, put, put_words};
 use crate::win::state;
 
 /// 描く範囲の数の上限 (D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE)。
@@ -81,21 +82,20 @@ fn list<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, count: u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, &[[u32; N]], (u32, u32)) -> Result<Reply, End>)]
-fn report<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, known: &[[u32; N]], (many, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, &[[u32; N]], (Va, Va)) -> Result<Reply, End>)]
+fn report<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, known: &[[u32; N]], (many, out): (Va, Va)) -> Result<Reply, End> {
     let count = u32::try_from(known.len()).map_err(|_| state("描く範囲の数"))?;
-    if out == 0 {
-        put(ctx, api, many, &count.to_le_bytes())?;
+    if out.get() == 0 {
+        put(ctx, api, many.get(), &count.to_le_bytes())?;
         return Ok(Reply::Return(0));
     }
-    let asked: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(many)).or_unsupported(api, D3d11Case::BadPointer)?;
+    let asked: u32 = abi::read_value(ctx.process(), ctx.env(), many).or_unsupported(api, D3d11Case::BadPointer)?;
     if asked > MOST {
         return Err(unsupported(api, D3d11Case::ViewportCount));
     }
     let rows = known.iter().copied().chain(core::iter::repeat([0; N]));
-    let bytes: Vec<u8> = (0..asked).zip(rows).flat_map(|(_, row)| row).flat_map(u32::to_le_bytes).collect();
-    put(ctx, api, out, &bytes)?;
-    put(ctx, api, many, &asked.min(count).to_le_bytes())?;
+    put_words(ctx, api, out, (0..asked).zip(rows).flat_map(|(_, row)| row))?;
+    put(ctx, api, many.get(), &asked.min(count).to_le_bytes())?;
     Ok(Reply::Return(0))
 }
 
@@ -108,11 +108,11 @@ fn report<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, known:
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn rs_set_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, at): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn rs_set_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, at): (ComObject, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::RSSetViewports";
-    let context = ctx.dll().context(API, this)?;
-    let new = list(ctx, API, count, at)?;
+    let context = ctx.dll().context(API, this.0)?;
+    let new = list(ctx, API, count.0, at.get())?;
     let checked: Option<Vec<bool>> = new.iter().map(|words| viewport(*words)).collect();
     let checked = checked.ok_or(unsupported(API, D3d11Case::FarViewport))?;
     if checked.iter().all(|sound| *sound) {
@@ -130,10 +130,10 @@ pub(super) fn rs_set_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, at): (
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn rs_get_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, (this, many, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn rs_get_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, (this, many, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::RSGetViewports";
-    let context = ctx.dll().context(API, this)?;
+    let context = ctx.dll().context(API, this.0)?;
     let known = ctx.dll().pipeline(context)?.viewports.clone();
     report(ctx, API, &known, (many, out))
 }
@@ -147,11 +147,11 @@ pub(super) fn rs_get_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, (this, many, out): (
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn rs_set_scissor_rects(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, at): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn rs_set_scissor_rects(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, at): (ComObject, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::RSSetScissorRects";
-    let context = ctx.dll().context(API, this)?;
-    let new = list(ctx, API, count, at)?;
+    let context = ctx.dll().context(API, this.0)?;
+    let new = list(ctx, API, count.0, at.get())?;
     if new.iter().all(|rect| scissor(*rect)) {
         ctx.dll_mut().pipeline_mut(context)?.scissors = new;
     }
@@ -167,10 +167,10 @@ pub(super) fn rs_set_scissor_rects(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, at
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn rs_get_scissor_rects(ctx: &mut Ctx<'_, '_, Dxgi>, (this, many, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn rs_get_scissor_rects(ctx: &mut Ctx<'_, '_, Dxgi>, (this, many, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::RSGetScissorRects";
-    let context = ctx.dll().context(API, this)?;
+    let context = ctx.dll().context(API, this.0)?;
     let known = ctx.dll().pipeline(context)?.scissors.clone();
     report(ctx, API, &known, (many, out))
 }
@@ -193,14 +193,14 @@ pub(super) fn chosen(dxgi: &Dxgi, api: &'static str, this: u32, class: Class) ->
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn om_set_blend_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, blend, factor, mask): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Flags)) -> Result<Reply, End>)]
+pub(super) fn om_set_blend_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, blend, factor, mask): (ComObject, ComObject, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::OMSetBlendState";
-    let context = ctx.dll().context(API, this)?;
-    let new = chosen(ctx.dll(), API, blend, Class::Blend)?;
-    let factor = super::create::words(ctx, API, factor)?.unwrap_or([ONE; 4]);
+    let context = ctx.dll().context(API, this.0)?;
+    let new = chosen(ctx.dll(), API, blend.0, Class::Blend)?;
+    let factor = super::create::words(ctx, API, factor.get())?.unwrap_or([ONE; 4]);
     let pipeline = ctx.dll_mut().pipeline_mut(context)?;
-    (pipeline.factor, pipeline.mask) = (factor, mask);
+    (pipeline.factor, pipeline.mask) = (factor, mask.0);
     attach(ctx, context, Slot::Blend, new)?;
     Ok(Reply::Return(0))
 }
@@ -214,19 +214,18 @@ pub(super) fn om_set_blend_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, blend, fact
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn om_get_blend_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, blend, factor, mask): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn om_get_blend_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, blend, factor, mask): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::OMGetBlendState";
-    let context = ctx.dll().context(API, this)?;
-    hand(ctx, API, context, Slot::Blend, blend)?;
+    let context = ctx.dll().context(API, this.0)?;
+    hand(ctx, API, context, Slot::Blend, blend.get())?;
     let pipeline = ctx.dll().pipeline(context)?;
     let (known, covered) = (pipeline.factor, pipeline.mask);
-    if factor != 0 {
-        let bytes: Vec<u8> = known.into_iter().flat_map(u32::to_le_bytes).collect();
-        put(ctx, API, factor, &bytes)?;
+    if factor.get() != 0 {
+        put_words(ctx, API, factor, known)?;
     }
-    if mask != 0 {
-        put(ctx, API, mask, &covered.to_le_bytes())?;
+    if mask.get() != 0 {
+        put(ctx, API, mask.get(), &covered.to_le_bytes())?;
     }
     Ok(Reply::Return(0))
 }
@@ -240,12 +239,12 @@ pub(super) fn om_get_blend_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, blend, fact
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn om_set_depth_stencil_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, depth, reference): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Number)) -> Result<Reply, End>)]
+pub(super) fn om_set_depth_stencil_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, depth, reference): (ComObject, ComObject, Number)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::OMSetDepthStencilState";
-    let context = ctx.dll().context(API, this)?;
-    let new = chosen(ctx.dll(), API, depth, Class::Depth)?;
-    ctx.dll_mut().pipeline_mut(context)?.reference = reference & 0xFF;
+    let context = ctx.dll().context(API, this.0)?;
+    let new = chosen(ctx.dll(), API, depth.0, Class::Depth)?;
+    ctx.dll_mut().pipeline_mut(context)?.reference = reference.0 & 0xFF;
     attach(ctx, context, Slot::DepthState, new)?;
     Ok(Reply::Return(0))
 }
@@ -259,14 +258,14 @@ pub(super) fn om_set_depth_stencil_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, dep
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn om_get_depth_stencil_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, depth, reference): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn om_get_depth_stencil_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, depth, reference): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::OMGetDepthStencilState";
-    let context = ctx.dll().context(API, this)?;
-    hand(ctx, API, context, Slot::DepthState, depth)?;
-    if reference != 0 {
+    let context = ctx.dll().context(API, this.0)?;
+    hand(ctx, API, context, Slot::DepthState, depth.get())?;
+    if reference.get() != 0 {
         let known = ctx.dll().pipeline(context)?.reference;
-        put(ctx, API, reference, &known.to_le_bytes())?;
+        put(ctx, API, reference.get(), &known.to_le_bytes())?;
     }
     Ok(Reply::Return(0))
 }
@@ -280,11 +279,11 @@ pub(super) fn om_get_depth_stencil_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, dep
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn rs_set_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, raster): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
+pub(super) fn rs_set_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, raster): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::RSSetState";
-    let context = ctx.dll().context(API, this)?;
-    let new = chosen(ctx.dll(), API, raster, Class::Raster)?;
+    let context = ctx.dll().context(API, this.0)?;
+    let new = chosen(ctx.dll(), API, raster.0, Class::Raster)?;
     attach(ctx, context, Slot::Raster, new)?;
     Ok(Reply::Return(0))
 }
@@ -298,10 +297,10 @@ pub(super) fn rs_set_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, raster): (u32, u3
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn rs_get_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn rs_get_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::RSGetState";
-    let context = ctx.dll().context(API, this)?;
-    hand(ctx, API, context, Slot::Raster, out)?;
+    let context = ctx.dll().context(API, this.0)?;
+    hand(ctx, API, context, Slot::Raster, out.get())?;
     Ok(Reply::Return(0))
 }

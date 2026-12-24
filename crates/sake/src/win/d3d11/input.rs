@@ -3,6 +3,8 @@
 //! 実機 (guest/d3d11slots.golden): 歩幅・ずれ・形・つなぎ方はどの値も持つ。同じバッファを流し出す先と頂点か番号の口の両方には
 //! 結び付けず、流し出す先が勝つ。先に流し出す先なら頂点と番号の口は空になって語だけを持ち、後からなら語も 0 に戻る。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, DataLength, DxgiFormat, Index, Offset, ValueType};
 use super::bind::{Slot, attach, hand, pointers, spread, within};
 use super::constants::buffer;
 use crate::end::End;
@@ -47,15 +49,15 @@ fn readable(dxgi: &Dxgi, api: &'static str, context: Id, this: u32, bind: u32) -
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ia_set_vertex_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, strides, offsets): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn ia_set_vertex_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, strides, offsets): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::IASetVertexBuffers";
-    let context = ctx.dll().context(API, this)?;
-    within(API, VERTICES, (start, count))?;
-    let list = pointers(ctx, API, list, count)?;
-    let strides = pointers(ctx, API, strides, count)?;
-    let offsets = pointers(ctx, API, offsets, count)?;
-    for ((slot, this), (stride, offset)) in (start..VERTICES).zip(list).zip(strides.into_iter().zip(offsets)) {
+    let context = ctx.dll().context(API, this.0)?;
+    within(API, VERTICES, (start.0, count.0))?;
+    let list = pointers(ctx, API, list.get(), count.0)?;
+    let strides = pointers(ctx, API, strides.get(), count.0)?;
+    let offsets = pointers(ctx, API, offsets.get(), count.0)?;
+    for ((slot, this), (stride, offset)) in (start.0..VERTICES).zip(list).zip(strides.into_iter().zip(offsets)) {
         let new = readable(ctx.dll(), API, context, this, VERTEX)?;
         ctx.dll_mut().pipeline_mut(context)?.vertices.insert(slot, [stride, offset]);
         attach(ctx, context, Slot::Vertex(slot), new)?;
@@ -72,25 +74,25 @@ pub(super) fn ia_set_vertex_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, c
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ia_get_vertex_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, out, strides, offsets): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn ia_get_vertex_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, out, strides, offsets): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::IAGetVertexBuffers";
-    let context = ctx.dll().context(API, this)?;
-    within(API, VERTICES, (start, count))?;
-    if out != 0 {
-        spread(ctx, API, context, (out, count), |at| Slot::Vertex(start.saturating_add(at)))?;
+    let context = ctx.dll().context(API, this.0)?;
+    within(API, VERTICES, (start.0, count.0))?;
+    if out.get() != 0 {
+        spread(ctx, API, context, (out.get(), count.0), |at| Slot::Vertex(start.0.saturating_add(at)))?;
     }
     let known = &ctx.dll().pipeline(context)?.vertices;
     let mut lists = [Vec::new(), Vec::new()];
-    for (slot, _) in (start..VERTICES).zip(0..count) {
+    for (slot, _) in (start.0..VERTICES).zip(0..count.0) {
         let words = known.get(&slot).copied().unwrap_or([0; 2]);
         for (list, word) in lists.iter_mut().zip(words) {
             list.extend(word.to_le_bytes());
         }
     }
     for (out, list) in [strides, offsets].into_iter().zip(lists) {
-        if out != 0 {
-            put(ctx, API, out, &list)?;
+        if out.get() != 0 {
+            put(ctx, API, out.get(), &list)?;
         }
     }
     Ok(Reply::Return(0))
@@ -105,12 +107,12 @@ pub(super) fn ia_get_vertex_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, c
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ia_set_index_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, format, offset): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, DxgiFormat, Offset)) -> Result<Reply, End>)]
+pub(super) fn ia_set_index_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, format, offset): (ComObject, ComObject, DxgiFormat, Offset)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::IASetIndexBuffer";
-    let context = ctx.dll().context(API, this)?;
-    let new = readable(ctx.dll(), API, context, index, INDEX)?;
-    ctx.dll_mut().pipeline_mut(context)?.index = [format, offset];
+    let context = ctx.dll().context(API, this.0)?;
+    let new = readable(ctx.dll(), API, context, index.0, INDEX)?;
+    ctx.dll_mut().pipeline_mut(context)?.index = [format.0, offset.0];
     attach(ctx, context, Slot::Index, new)?;
     Ok(Reply::Return(0))
 }
@@ -124,15 +126,15 @@ pub(super) fn ia_set_index_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, for
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ia_get_index_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, format, offset): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn ia_get_index_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, format, offset): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::IAGetIndexBuffer";
-    let context = ctx.dll().context(API, this)?;
-    hand(ctx, API, context, Slot::Index, out)?;
+    let context = ctx.dll().context(API, this.0)?;
+    hand(ctx, API, context, Slot::Index, out.get())?;
     let known = ctx.dll().pipeline(context)?.index;
     for (out, word) in [format, offset].into_iter().zip(known) {
-        if out != 0 {
-            put(ctx, API, out, &word.to_le_bytes())?;
+        if out.get() != 0 {
+            put(ctx, API, out.get(), &word.to_le_bytes())?;
         }
     }
     Ok(Reply::Return(0))
@@ -147,10 +149,10 @@ pub(super) fn ia_get_index_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, forma
 /// - 失敗: 変えうる ctx — 文脈の状態を書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ia_set_primitive_topology(ctx: &mut Ctx<'_, '_, Dxgi>, (this, topology): (u32, u32)) -> Result<Reply, End> {
-    let context = ctx.dll().context("ID3D11DeviceContext::IASetPrimitiveTopology", this)?;
-    ctx.dll_mut().pipeline_mut(context)?.topology = topology;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ValueType)) -> Result<Reply, End>)]
+pub(super) fn ia_set_primitive_topology(ctx: &mut Ctx<'_, '_, Dxgi>, (this, topology): (ComObject, ValueType)) -> Result<Reply, End> {
+    let context = ctx.dll().context("ID3D11DeviceContext::IASetPrimitiveTopology", this.0)?;
+    ctx.dll_mut().pipeline_mut(context)?.topology = topology.0;
     Ok(Reply::Return(0))
 }
 
@@ -163,12 +165,12 @@ pub(super) fn ia_set_primitive_topology(ctx: &mut Ctx<'_, '_, Dxgi>, (this, topo
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ia_get_primitive_topology(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn ia_get_primitive_topology(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::IAGetPrimitiveTopology";
-    let context = ctx.dll().context(API, this)?;
+    let context = ctx.dll().context(API, this.0)?;
     let known = ctx.dll().pipeline(context)?.topology;
-    put(ctx, API, out, &known.to_le_bytes())?;
+    put(ctx, API, out.get(), &known.to_le_bytes())?;
     Ok(Reply::Return(0))
 }
 
@@ -181,21 +183,21 @@ pub(super) fn ia_get_primitive_topology(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out)
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn so_set_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, offsets): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn so_set_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, offsets): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::SOSetTargets";
-    let context = ctx.dll().context(API, this)?;
-    within(API, STREAMS, (0, count))?;
+    let context = ctx.dll().context(API, this.0)?;
+    within(API, STREAMS, (0, count.0))?;
     let mut new = Vec::new();
-    for this in pointers(ctx, API, list, count)? {
+    for this in pointers(ctx, API, list.get(), count.0)? {
         let id = buffer(ctx.dll(), API, this, STREAM)?;
         if id.is_some() && new.contains(&id) {
             return Ok(Reply::Return(0));
         }
         new.push(id);
     }
-    if offsets != 0 {
-        pointers(ctx, API, offsets, count)?;
+    if offsets.get() != 0 {
+        pointers(ctx, API, offsets.get(), count.0)?;
     }
     for id in new.iter().flatten() {
         for slot in ctx.dll().pipeline(context)?.holding(*id, |slot| matches!(slot, Slot::Vertex(_) | Slot::Index)) {
@@ -223,11 +225,11 @@ pub(super) fn so_set_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, of
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn so_get_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn so_get_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, out): (ComObject, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::SOGetTargets";
-    let context = ctx.dll().context(API, this)?;
-    within(API, STREAMS, (0, count))?;
-    spread(ctx, API, context, (out, count), Slot::Stream)?;
+    let context = ctx.dll().context(API, this.0)?;
+    within(API, STREAMS, (0, count.0))?;
+    spread(ctx, API, context, (out.get(), count.0), Slot::Stream)?;
     Ok(Reply::Return(0))
 }

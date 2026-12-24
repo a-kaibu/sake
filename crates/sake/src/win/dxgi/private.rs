@@ -178,7 +178,7 @@ pub(super) const fn fetch(stored: Option<usize>, room: Option<usize>) -> Fetch {
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(in crate::win) fn set_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, size, data): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "SetPrivateData";
-    let (id, key) = named(ctx, API, (this.0, name.get()))?;
+    let (id, key) = named(ctx, API, (this, name))?;
     if data.get() == 0 {
         if size.0 != 0 {
             return Err(unsupported(API, DxgiCase::NullPrivateData));
@@ -203,10 +203,10 @@ pub(in crate::win) fn set_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name,
 /// - 失敗: 変えうる ctx — 付けた後で、表を読めずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn set_private_data_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, object): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, ComObject)) -> Result<Reply, End>)]
+pub(in crate::win) fn set_private_data_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, object): (ComObject, Va, ComObject)) -> Result<Reply, End> {
     let (id, key) = named(ctx, "SetPrivateDataInterface", (this, name))?;
-    let new = Kept::Object(object);
+    let new = Kept::Object(object.0);
     let mut rest: Vec<(u32, Count)> = new.guest().into_iter().map(|object| (object, Count::Up)).collect();
     let replaced = ctx.dll_mut().object_mut(id)?.private.0.insert(key, new);
     rest.extend(replaced.as_ref().and_then(Kept::guest).map(|object| (object, Count::Down)));
@@ -222,11 +222,11 @@ pub(in crate::win) fn set_private_data_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (t
 /// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトは変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (u32, u32)) -> Result<(Id, [u8; 16]), End>)]
-fn named(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, name): (u32, u32)) -> Result<(Id, [u8; 16]), End> {
-    let id = ctx.dll().id(api, this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (ComObject, Va)) -> Result<(Id, [u8; 16]), End>)]
+fn named(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, name): (ComObject, Va)) -> Result<(Id, [u8; 16]), End> {
+    let id = ctx.dll().id(api, this.0)?;
     let mut key = [0u8; 16];
-    abi::read_into(ctx.process(), ctx.env(), Va::new(name), &mut key).or_unsupported(api, DxgiCase::BadPointer)?;
+    abi::read_into(ctx.process(), ctx.env(), name, &mut key).or_unsupported(api, DxgiCase::BadPointer)?;
     Ok((id, key))
 }
 
@@ -239,18 +239,18 @@ fn named(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, name): (u32, u32
 /// - 失敗: 変えうる ctx — 大きさを書いた後で写せずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
-pub(in crate::win) fn get_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, size, data): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(in crate::win) fn get_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, size, data): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetPrivateData";
-    let (id, key) = named(ctx, API, (this.0, name.get()))?;
-    let room: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(size.0)).or_unsupported(API, DxgiCase::BadPointer)?;
+    let (id, key) = named(ctx, API, (this, name))?;
+    let room: u32 = abi::read_value(ctx.process(), ctx.env(), size).or_unsupported(API, DxgiCase::BadPointer)?;
     let room = usize::try_from(room).map_err(|_| unsupported(API, DxgiCase::BadPointer))?;
     let stored = ctx.dll().object(id)?.private.0.get(&key).cloned();
     let bytes = stored.as_ref().map(Kept::bytes);
     let answer = fetch(bytes.as_ref().map(Vec::len), (data.get() != 0).then_some(room));
     let bytes = bytes.unwrap_or_default();
     let len = u32::try_from(bytes.len()).map_err(|_| unsupported(API, DxgiCase::BadPointer))?;
-    put(ctx, API, size.0, &len.to_le_bytes())?;
+    put(ctx, API, size.get(), &len.to_le_bytes())?;
     if answer == Fetch::Copy {
         put(ctx, API, data.get(), &bytes)?;
         if let Some(object) = stored.as_ref().and_then(Kept::guest) {

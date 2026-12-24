@@ -186,7 +186,7 @@ pub(super) fn create_swap_chain_for_hwnd(ctx: &mut Ctx<'_, '_, Dxgi>, (this, dev
     }
     let desc: [u32; 12] = abi::read_value(ctx.process(), ctx.env(), desc).or_unsupported(API, DxgiCase::BadPointer)?;
     let full = if full.get() == 0 { WINDOWED } else { abi::read_value(ctx.process(), ctx.env(), full).or_unsupported(API, DxgiCase::BadPointer)? };
-    let window = Hwnd(hwnd.0);
+    let window = hwnd;
     if full[4] != 1 {
         return Err(unsupported(API, DxgiCase::ChainFullscreen));
     }
@@ -250,7 +250,7 @@ pub(super) fn get_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, iid, out): (
         return Err(unsupported(API, DxgiCase::LaterBuffer));
     }
     let buffer = ctx.dll().kept(id)?;
-    hand_out(ctx, API, buffer, (iid.get(), out.get()))
+    hand_out(ctx, API, buffer, (iid, out))
 }
 
 /// `words` を続けて書いて S_OK。
@@ -365,7 +365,7 @@ pub(super) fn get_last_present_count(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (
 pub(super) fn make_window_association(ctx: &mut Ctx<'_, '_, Dxgi>, (this, hwnd, flags): (ComObject, Hwnd, Flags)) -> Result<Reply, End> {
     const API: &str = "IDXGIFactory::MakeWindowAssociation";
     ctx.dll().factory(API, this.0)?;
-    needs::window_face(ctx, Hwnd(hwnd.0)).ok_or(unsupported(API, DxgiCase::ChainWindow))?;
+    needs::window_face(ctx, hwnd).ok_or(unsupported(API, DxgiCase::ChainWindow))?;
     Ok(Reply::Return(if flags.0 & !7 == 0 { S_OK } else { INVALID_CALL }))
 }
 

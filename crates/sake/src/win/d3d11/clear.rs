@@ -1,5 +1,7 @@
 //! 描く先と深さを塗りつぶす方法 (ClearRenderTargetView・ClearUnorderedAccessView・ClearDepthStencilView)。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, Flags, Number, SingleBits};
 use super::encode::{color, depth, depth_range, raw};
 use super::store;
 use super::texel::integral;
@@ -97,12 +99,12 @@ struct Canvas {
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (確かめて読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Role, (u32, u32, u32)) -> Result<(Canvas, [u32; _]), End>)]
-fn canvas(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, view, values): (u32, u32, u32)) -> Result<(Canvas, [u32; 4]), End> {
-    ctx.dll().context(api, this)?;
-    let (_, found) = ctx.dll().view(api, view, role)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Role, (ComObject, ComObject, Va)) -> Result<(Canvas, [u32; _]), End>)]
+fn canvas(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, view, values): (ComObject, ComObject, Va)) -> Result<(Canvas, [u32; 4]), End> {
+    ctx.dll().context(api, this.0)?;
+    let (_, found) = ctx.dll().view(api, view.0, role)?;
     let canvas = Canvas { resource: found.resource, format: found.format, words: found.words(), planes: planes(ctx.dll(), found)? };
-    let values = super::create::words(ctx, api, values)?.ok_or(unsupported(api, D3d11Case::BadPointer))?;
+    let values = super::create::words(ctx, api, values.get())?.ok_or(unsupported(api, D3d11Case::BadPointer))?;
     Ok((canvas, values))
 }
 
@@ -132,8 +134,8 @@ fn paint(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, canvas: &Canvas, pixel:
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn clear_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn clear_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::ClearRenderTargetView";
     let (canvas, rgba) = canvas(ctx, API, Role::Target, args)?;
     paint(ctx, API, &canvas, color(canvas.format, rgba))
@@ -148,8 +150,8 @@ pub(super) fn clear_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn clear_unordered_access_view_uint(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn clear_unordered_access_view_uint(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::ClearUnorderedAccessViewUint";
     let (canvas, values) = canvas(ctx, API, Role::Unordered, args)?;
     let [first, ..] = values;
@@ -166,8 +168,8 @@ pub(super) fn clear_unordered_access_view_uint(ctx: &mut Ctx<'_, '_, Dxgi>, args
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn clear_unordered_access_view_float(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn clear_unordered_access_view_float(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::ClearUnorderedAccessViewFloat";
     let (canvas, rgba) = canvas(ctx, API, Role::Unordered, args)?;
     if canvas.words || integral(canvas.format) {
@@ -185,19 +187,19 @@ pub(super) fn clear_unordered_access_view_float(ctx: &mut Ctx<'_, '_, Dxgi>, arg
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn clear_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view, flags, value, stencil): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Flags, SingleBits, Number)) -> Result<Reply, End>)]
+pub(super) fn clear_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view, flags, value, stencil): (ComObject, ComObject, Flags, SingleBits, Number)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::ClearDepthStencilView";
-    ctx.dll().context(API, this)?;
-    let (_, found) = ctx.dll().view(API, view, Role::Depth)?;
+    ctx.dll().context(API, this.0)?;
+    let (_, found) = ctx.dll().view(API, view.0, Role::Depth)?;
     if found.read_only() {
         return Err(unsupported(API, D3d11Case::ReadOnlyDepth));
     }
     let (resource, format, planes) = (found.resource, found.format, planes(ctx.dll(), found)?);
-    if !depth_range(value) || flags & (DEPTH | STENCIL) == 0 {
+    if !depth_range(value.0) || flags.0 & (DEPTH | STENCIL) == 0 {
         return Ok(Reply::Return(0));
     }
-    let (pixel, mask) = depth(format, flags, value, stencil).ok_or(unsupported(API, D3d11Case::ClearFormat))?;
+    let (pixel, mask) = depth(format, flags.0, value.0, stencil.0).ok_or(unsupported(API, D3d11Case::ClearFormat))?;
     fill(ctx, resource, &planes, &pixel, &mask)?;
     Ok(Reply::Return(0))
 }

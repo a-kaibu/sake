@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d11use.golden): 空か逆さの箱、無い番、仲間でない形、寸法の違う資源への呼び出しは何も変えない。
 //! 写し先か写し元の外へ出る箱は装置を外すので、ここでは止める。同じ資源の重なる範囲は、写す前の中身を写す。
 
+use crate::win::args::{ComObject, DataLength, Index, Number};
 use super::resource::{Part, Resource, Usage};
 use super::store;
 use super::unit::{Block, Unit, family};
@@ -169,26 +170,26 @@ fn read_box(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, corners: u32, whole:
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn update_subresource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub, corners, data, row, slice): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index, Va, Va, DataLength, DataLength)) -> Result<Reply, End>)]
+pub(super) fn update_subresource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub, corners, data, row, slice): (ComObject, ComObject, Index, Va, Va, DataLength, DataLength)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::UpdateSubresource";
-    ctx.dll().context(API, this)?;
-    let (id, found) = ctx.dll().resource(API, resource)?;
+    ctx.dll().context(API, this.0)?;
+    let (id, found) = ctx.dll().resource(API, resource.0)?;
     let constant = found.bind & super::resource::BIND_CONSTANT != 0;
-    if found.usage != Usage::Default || found.samples != 1 || (constant && corners != 0) {
+    if found.usage != Usage::Default || found.samples != 1 || (constant && corners.get() != 0) {
         return Err(unsupported(API, D3d11Case::UpdateTarget));
     }
     let unit = found.unit;
-    let Some(part) = found.part(sub) else {
+    let Some(part) = found.part(sub.0) else {
         return Ok(Reply::Return(0));
     };
-    let Some(region) = read_box(ctx, API, corners, part.level.size)? else {
+    let Some(region) = read_box(ctx, API, corners.get(), part.level.size)? else {
         return Ok(Reply::Return(0));
     };
     if !inside(region, part.level.size, unit.block) {
         return Err(unsupported(API, D3d11Case::OutsideResource));
     }
-    let bytes = gather(ctx, API, unit, region.1, (data, row, slice))?;
+    let bytes = gather(ctx, API, unit, region.1, (data.get(), row.0, slice.0))?;
     scatter(ctx, id, part, region, &bytes)?;
     Ok(Reply::Return(0))
 }
@@ -217,22 +218,22 @@ fn ends<'a>(dxgi: &'a Dxgi, api: &'static str, (this, to, from): (u32, u32, u32)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn copy_subresource_region(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, to_sub, x, y, z, from, from_sub, corners): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index, Number, Number, Number, ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn copy_subresource_region(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, to_sub, x, y, z, from, from_sub, corners): (ComObject, ComObject, Index, Number, Number, Number, ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::CopySubresourceRegion";
-    let [(to, target), (from, source)] = ends(ctx.dll(), API, (this, to, from))?;
+    let [(to, target), (from, source)] = ends(ctx.dll(), API, (this.0, to.0, from.0))?;
     if target.samples != 1 || source.samples != 1 {
         return Err(unsupported(API, D3d11Case::CopyTarget));
     }
     let block = target.unit.block;
-    let parts = target.part(to_sub).zip(source.part(from_sub)).filter(|_| alike(target, source));
+    let parts = target.part(to_sub.0).zip(source.part(from_sub.0)).filter(|_| alike(target, source));
     let Some((into, part)) = parts else {
         return Ok(Reply::Return(0));
     };
-    let Some(region) = read_box(ctx, API, corners, part.level.size)? else {
+    let Some(region) = read_box(ctx, API, corners.get(), part.level.size)? else {
         return Ok(Reply::Return(0));
     };
-    let place = ([x, y, z], region.1);
+    let place = ([x.0, y.0, z.0], region.1);
     if !inside(region, part.level.size, block) || !inside(place, into.level.size, block) {
         return Err(unsupported(API, D3d11Case::OutsideResource));
     }
@@ -250,10 +251,10 @@ pub(super) fn copy_subresource_region(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, to
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn copy_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, from): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, ComObject)) -> Result<Reply, End>)]
+pub(super) fn copy_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, from): (ComObject, ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::CopyResource";
-    let [(to, target), (from, source)] = ends(ctx.dll(), API, (this, to, from))?;
+    let [(to, target), (from, source)] = ends(ctx.dll(), API, (this.0, to.0, from.0))?;
     let sizes = |resource: &Resource| resource.levels.iter().map(|level| level.size).collect::<Vec<_>>();
     let same = alike(target, source) && target.array == source.array && target.samples == source.samples && sizes(target) == sizes(source);
     if !same || to == from {
