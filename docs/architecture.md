@@ -23,7 +23,7 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | `sake-files` | Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る | `flux-rs`、`sake-guestmem` |
 | `sake-process` | Unix の Personality の共通の土台: 使われている範囲の表と、kome の上の一つのプロセス (アドレス空間と実行の一回分)。システムコールの番号と CPU の種類を知らない | `flux-rs`、`kome`、`sake-core`、`sake-guestmem`、`sake-isa`、`sake-mem` |
 | `sake-mac` | Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ | `flux-rs`、`kome`、`sake-core`、`sake-cpu`、`sake-files`、`sake-guestmem`、`sake-macho`、`sake-mem`、`sake-process`、`sake-x64` |
-| `sake-image` | 絵の画素: 形式・形式の間の変換・パレット・切り抜きと向きの変換。Windows の WIC と同じ画素を出す純粋な計算 | `flux-rs`、`zlib-rs`、`zune-jpeg` |
+| `sake-image` | 絵の画素: 形式・形式の間の変換・パレット・切り抜きと向きの変換。Windows の WIC と同じ画素を出す純粋な計算 | `flux-rs`、`weezl`、`zlib-rs`、`zune-jpeg` |
 | `sake-macho` | Mac の実行ファイル (Mach-O、x86-64) の読み込み: バイト列から、始めるときのメモリ・入口・スタックを決める純粋な計算 | `flux-rs`、`sake-guestmem` |
 | `sake-mpeg1` | MPEG-1 の復号: 多重化、映像、音の層 II。Windows の復号器と同じ画素と標本を出す純粋な計算 | `flux-rs` |
 | `sake-gl` | Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generic) と同じ値を出す純粋な計算 | `flux-rs`、`libm` |

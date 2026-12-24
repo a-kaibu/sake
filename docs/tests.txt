@@ -834,6 +834,7 @@ sake-image file::bmp::tests::broken_bitmaps_answer_as_windows
 sake-image file::bmp::tests::run_lengths_match_the_measured_rules
 sake-image file::gif::tests::animations_match_the_measured_rules
 sake-image file::gif::tests::broken_animations_answer_as_windows
+sake-image file::gif::tests::codes_outside_the_table_are_refused
 sake-image file::gif::tests::cut_sections_answer_as_windows
 sake-image file::gif::tests::files_stop_at_broken_sections
 sake-image file::jpeg::tests::broken_jpegs_answer_as_windows

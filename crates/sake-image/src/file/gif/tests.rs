@@ -13,6 +13,15 @@ fn broken_animations_answer_as_windows() {
     assert_eq!(matched(&["broken-gif", "broken-big-gif", "cut-gif"]), 99);
 }
 
+/// 表に無い符号のある絵は作れるが、画素は読めない。
+#[test]
+fn codes_outside_the_table_are_refused() {
+    // 2x1 の絵。符号は 3 ビットで、消去 (4) の次に、表にまだ無い 7。
+    let data = b"GIF89a\x02\0\x01\0\xf0\x01\x02\x01\x02\x03\x04\x05\x06,\0\0\0\0\x02\0\x01\0\0\x02\x01\x3c\0;";
+    let file = File::read(data).unwrap();
+    assert_eq!(file.pictures.first().and_then(|picture| picture.pixels.as_ref().err()), Some(&Fault::Pixels));
+}
+
 /// 読み進められない区画は、初めの絵より前ならファイルの答えに、後ならそこまでの絵になる (guest/wickinds.golden)。
 #[test]
 fn files_stop_at_broken_sections() {
