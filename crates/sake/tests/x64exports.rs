@@ -1,0 +1,31 @@
+//! x64 の DLL の export の名前 (guest/x64exports.golden) が、x64 から呼べる関数の表の名前を持ち、32 ビットの版と違う名前を分けることを確かめる。
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use sake_testkit::X64EXPORTS_GOLDEN;
+
+/// golden の DLL (".dll" を外した名前) ごとの名前。
+fn listed() -> Result<BTreeMap<&'static str, BTreeSet<&'static str>>, std::str::Utf8Error> {
+    let mut dlls = BTreeMap::new();
+    let mut current = "";
+    for line in str::from_utf8(X64EXPORTS_GOLDEN)?.split("\r\n") {
+        if let Some(name) = line.strip_prefix(' ') {
+            assert!(dlls.entry(current).or_insert_with(BTreeSet::new).insert(name), "{current} の {name} が二度ある");
+        } else if let Some((dll, _)) = line.split_once(".dll ") {
+            current = dll;
+        }
+    }
+    Ok(dlls)
+}
+
+#[test]
+fn every_wide_function_is_exported_by_the_x64_dlls() {
+    let dlls = listed().unwrap();
+    for line in include_str!("../src/win/win64/apis.tsv").lines() {
+        let mut columns = line.split('\t');
+        let (module, name) = (columns.next().unwrap(), columns.next().unwrap());
+        assert!(module == "sake" || dlls[module].contains(name), "x64 の {module}.dll は {name} を export しない");
+    }
+    let kernel32 = &dlls["kernel32"];
+    assert!(kernel32.contains("RtlVirtualUnwind") && !kernel32.contains("InterlockedIncrement"));
+}

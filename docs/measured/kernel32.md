@@ -367,6 +367,11 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - FreeLibrary は、数が 0 になる回だけ Msdmo が最後のエラーを 0、Ksproxy.ax が 6 にする。Ksuser と olepro32 は変えない。CI の Windows (windows-2025) では Ksproxy.ax も 0 で、違いは guest/windows-2025/loaddmo.diff に置く。
 - 在る export の GetProcAddress は最後のエラーを変えず、無い名前は NULL と ERROR_PROC_NOT_FOUND。
 
+## x64 の FLS (guest/x64fls.golden)
+
+- 値は 64 ビットで、幅いっぱいの -1 もそのまま入る。番号・最後のエラー・後始末の順は 32 ビットと同じ。
+- 後始末の関数に入るスタックは、戻り先を積む前に 16 の倍数。関数が残した最後のエラーは FlsFree の後にも見える。
+
 ## x64 のヒープ・錠・スレッド (guest/x64locks.golden)
 
 - ヒープの番地はどの大きさでも 16 の倍数。
