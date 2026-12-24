@@ -139,7 +139,7 @@ fn leave_chain(d3d: &mut D3d9, api: &'static str, back: u32) -> Result<(), End> 
             *chain = None;
             Ok(())
         }
-        Kind::Factory | Kind::Device(_) | Kind::Surface(Surface::Level { .. } | Surface::Own { .. }) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) => Err(state("スワップチェーンの裏の面が面でない")),
+        Kind::Factory | Kind::Device(_) | Kind::Surface(Surface::Level { .. } | Surface::Own { .. }) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) => Err(state("スワップチェーンの裏の面が面でない")),
     }
 }
 
@@ -175,6 +175,9 @@ fn destroy(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32) -> Result<
             }
         }
         Kind::StateBlock(block) => release_values(ctx, api, block.values)?,
+        Kind::Query(query) => {
+            ctx.dll_mut().device_mut(api, query.device)?.counting.remove(&this);
+        }
         Kind::SwapChain(chain) => release_backs(ctx, api, &chain.backs.all())?,
         Kind::Surface(Surface::Back { image, .. } | Surface::Own { image, .. }) => (memory, held) = (image.memory(), image.drawn_on()),
         Kind::Texture(texture) => {

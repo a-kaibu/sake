@@ -57,6 +57,8 @@ pub(super) struct Device {
     pub(super) gamma: Box<[u32]>,
     /// SetFVF の形ごとの、同じ並びの宣言のオブジェクト。
     pub(super) implied: BTreeMap<u32, u32>,
+    /// 開いている、隠れた面を数えるクエリのオブジェクトと、開いてから描いた画素の数。
+    pub(super) counting: BTreeMap<u32, u64>,
     /// 描画の状態と据えた資源と場面。
     pub(super) state: State,
 }
@@ -114,7 +116,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
     let first = ctx.dll().chain(API, chain)?.backs.first;
     let depth = automatic_depth(ctx, made, settled)?;
     let state = State::new(depth.is_some(), settled.width, settled.height);
-    let device = Device { factory: this.0, creation: [adapter.0, kind.0, focus.0, behavior.0], chain, depth, target: first, clip_status: [0, u32::MAX], palettes: BTreeMap::new(), gamma: first_ramp(), implied: BTreeMap::new(), state };
+    let device = Device { factory: this.0, creation: [adapter.0, kind.0, focus.0, behavior.0], chain, depth, target: first, clip_status: [0, u32::MAX], palettes: BTreeMap::new(), gamma: first_ramp(), implied: BTreeMap::new(), counting: BTreeMap::new(), state };
     let kept = device.pinned();
     ctx.dll_mut().adopt(made, 1, Kind::Device(Box::new(device)));
     for object in kept {

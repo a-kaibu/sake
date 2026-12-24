@@ -291,8 +291,8 @@ pub(super) fn admitted(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<b
 /// 装置 `this` の描く先に、頂点の並び `vertices` (頂点一つは `stride` バイト) の `kind` を描く。
 ///
 /// # 契約
-/// - 拒む: 装置でないか、画素を測っていない状態・テクスチャ・頂点なら `api` の `End`
-/// - 後: 描く先の視野の中の覆った画素が、状態の描き方の色になる (塗るのは画素を読むとき) @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9coord::the_default_host_matches_windows)
+/// - 拒む: 装置でないか、画素を測っていない状態・テクスチャ・頂点か、クエリが開いている間のアルファの試験なら `api` の `End`
+/// - 後: 描く先の視野の中の覆った画素が、状態の描き方の色になり (塗るのは画素を読むとき)、開いている隠れた面のクエリは三角形ごとの覆う画素の数だけ増える @test(sake::guests d3d9query::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9coord::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 動的なテクスチャを読むために `Env::mem` で書き換えられる形で借りる。描く先は変えない
 /// - 順序: 全ての三角形の色を決めてから溜める
@@ -321,6 +321,9 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, ki
     if bound.is_some() && !viewport.cornered(shape) {
         return Err(unsupported(api, D3d9Case::DrawState));
     }
+    if pipeline.floor.is_some() && !ctx.dll().device(api, this)?.counting.is_empty() {
+        return Err(unsupported(api, D3d9Case::QueryAlphaTest));
+    }
     let sheet = match bound {
         Some(texture) => {
             // SetLOD で一番大きい段を使わないテクスチャの画素は測っていない。
@@ -335,12 +338,20 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, ki
     let shades: Option<Vec<Shade>> = triangles.iter().map(|[a, b, c]| pipeline.shade(&[*corners.get(*a)?, *corners.get(*b)?, *corners.get(*c)?], sheet.as_ref())).collect();
     let shades = shades.ok_or(unsupported(api, D3d9Case::DrawVertex))?;
     let clip = viewport.drawn(shape);
+    let counted = !ctx.dll().device(api, this)?.counting.is_empty();
     let Some(mut mesh) = Mesh::new(&corners, clip) else { return Ok(()) };
     let drawing = ctx.dll_mut().image_mut(api, target)?.pixels.host_mut().ok_or(state("描く先の画素がホストに無い"))?;
+    let mut covered = 0u64;
     for (numbers, shade) in triangles.into_iter().zip(shades) {
         if let Some(triangle) = mesh.triangle(numbers, pipeline.back) {
+            if counted {
+                covered = covered.wrapping_add(triangle.pixels(clip));
+            }
             drawing.add(Stroke::Triangle { triangle, shade, blend: pipeline.blend, floor: pipeline.floor, clip });
         }
+    }
+    for count in ctx.dll_mut().device_mut(api, this)?.counting.values_mut() {
+        *count = count.wrapping_add(covered);
     }
     Ok(())
 }

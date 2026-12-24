@@ -33,6 +33,7 @@ mod perf;
 mod present;
 #[cfg(kani)]
 mod proofs;
+mod query;
 mod rendertarget;
 mod resource;
 mod scale;
