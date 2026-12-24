@@ -20,6 +20,7 @@ use sake_guestbuild::each;
 use sake_guestbuild::guests::{self, Guest, Libraries};
 use sake_guestbuild::native::{Before, Candidate, FIRST_INPUTS, Ime, native_run, needed, uses_the_desktop};
 use sake_guestbuild::record::{Measured, difference, matches};
+use sake_guestbuild::tool::{self, at};
 
 /// ゲストの源。
 const SOURCES: &str = "guest";
@@ -44,10 +45,6 @@ const STEADY: usize = 10;
 const TIMER_POLLS: usize = 900;
 
 const USAGE: &str = "使い方: native-guest windows [windows-2025] ALL|<名前>... | native-guest sake ALL|<名前>... | native-guest guest <ディレクトリ> <名前>";
-
-fn at(path: &Path) -> impl Fn(std::io::Error) -> String + '_ {
-    move |error| format!("{}: {error}", path.display())
-}
 
 /// `from/<name>` を `dir` へ `to` の名前で写す。
 fn put(from: &str, name: &str, dir: &Path, to: &str) -> Result<(), String> {
@@ -472,17 +469,5 @@ fn answer(args: &[&str]) -> Result<bool, String> {
 }
 
 fn main() -> ExitCode {
-    let Ok(args) = std::env::args_os().skip(1).map(std::ffi::OsString::into_string).collect::<Result<Vec<_>, _>>() else {
-        eprintln!("native-guest: 引数が UTF-8 でない");
-        return ExitCode::from(2);
-    };
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    match answer(&args) {
-        Ok(true) => ExitCode::SUCCESS,
-        Ok(false) => ExitCode::FAILURE,
-        Err(why) => {
-            eprintln!("native-guest: {why}");
-            ExitCode::from(2)
-        }
-    }
+    tool::main("native-guest", answer)
 }

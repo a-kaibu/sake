@@ -449,7 +449,7 @@ fn main() {
                               ({"crates/sake-cpu/src/lib.rs": "x"}, {"oracle", "oracle-cpu", "kani", "flux", "wasm"}), ({"crates/sake-x64/src/new.rs": "x"}, {"oracle", "oracle-cpu", "flux", "wasm"}),
                               ({"crates/sake-win64/src/types/win32.tsv": "x"}, {"oracle", "oracle-types", "wasm"}), ({"checks/sst/build.sh": "x"}, {"oracle", "oracle-cpu"}), ({"checks/sail-x86/a.py": "x"}, set()),
                               ({"crates/sake-new/build.rs": "x"}, {"flux", "wasm"}), ({"crates/sake-lint/src/new.rs": "x"}, set()), ({"crates/sake/tests/menu.rs": "x"}, {"test"}), ({"Cargo.toml": "y"}, {"bench", "test", "kani", "wasm", "shipped"}), ({"rust-toolchain.toml": "x"}, {"bench", "test", "windows", "sake-windows", "oracle", "oracle-cpu", "oracle-types", "kani", "flux", "wasm", "shipped"}),
-                              ({"docs/perf.md": "y"}, set()), ({"docs/trial-bench/a.tsv": "x"}, {"trials"}), ({"scripts/ci/trial_bench.py": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross", "stages"}), ({"docs/trial-scenes/ab/plan.txt": "x"}, {"stages"}), ({"docs/trial-stages.tsv": "x"}, {"stages"}), ({"docs/bench.json": "x"}, {"bench"}),
+                              ({"docs/perf.md": "y"}, set()), ({"docs/trial-bench/a.tsv": "x"}, {"trials"}), ({"crates/sake-trials/src/bench.rs": "x"}, {"flux", "trials", "stages"}), ({"crates/sake-trials/src/runs.rs": "x"}, {"flux", "trials", "cross", "stages"}), ({"docs/trials.tsv": "x"}, {"trials", "cross", "stages"}), ({"docs/trial-scenes/ab/plan.txt": "x"}, {"stages"}), ({"docs/trial-stages.tsv": "x"}, {"stages"}), ({"docs/bench.json": "x"}, {"bench"}),
                               ({".cargo/mutants.toml": "x"}, set()),
                               ({"crates/sake-linux/tests/arm64.rs": "x"}, {"arm64"}), ({"guest/linux/cat.c": "x"}, {"arm64"}),
                               ({"guest/alpha.c": "x"}, {"test", "windows"}), ({"crates/sake-host-native/src/lib.rs": "x"}, {"sake-windows", "flux"})):
@@ -475,7 +475,7 @@ fn main() {
         self.commit({"docs/trials.tsv": rows, "docs/trial-bench/cc33.tsv": "x\n"})
         for files, wanted in (({"docs/trial-bench/aa11.tsv": "x"}, {"aa11"}), ({"docs/trial-input/bb22.txt": "x"}, {"bb22"}),
                               ({"docs/trials.tsv": rows.replace("bb22\t932\t100", "bb22\t932\t200")}, {"bb22"}), ({"docs/trials.tsv": rows.replace("体験版", "一覧").replace("bb22\t932\t100", "bb22\t932\t200")}, {"SAMPLE"}),
-                              ({"scripts/ci/trial_bench.py": "y"}, {"SAMPLE"}), ({"scripts/ci/trials.sh": "y", "docs/trial-bench/bb22.tsv": "y"}, {"SAMPLE", "bb22"}),
+                              ({"crates/sake-trials/src/bench.rs": "y"}, {"SAMPLE"}), ({"crates/sake-trials/src/runs.rs": "y", "docs/trial-bench/bb22.tsv": "y"}, {"SAMPLE", "bb22"}),
                               ({"docs/trial-bench/cc33.tsv": None}, set()), ({"scripts/ci/kikizake.py": "y"}, set()), ({"docs/kikizake.rev": "y"}, set()),
                               ({affected.CI: "name: CI\njobs:\n  trials:\n    name: trials\n"}, {"SAMPLE"})):
             with self.subTest(files):
@@ -485,7 +485,7 @@ fn main() {
         ledger = "# 段\naa11\tnone\nbb22\tnone\n"
         self.commit({"docs/trial-stages.tsv": ledger})
         for files, wanted in (({"docs/trial-scenes/aa11/plan.txt": "x"}, {"aa11"}), ({"docs/trial-stages.tsv": ledger.replace("bb22\tnone", "bb22\ttitle")}, {"bb22"}),
-                              ({"scripts/ci/trial_stages.py": "y"}, {"SAMPLE"}), ({"node/stage.mjs": "y"}, {"SAMPLE"}), ({"docs/trial-bench/aa11.tsv": "y"}, set()), ({"scripts/ci/trial_bench.py": "y"}, set())):
+                              ({"crates/sake-trials/src/stage.rs": "y"}, {"SAMPLE"}), ({"node/stage.mjs": "y"}, {"SAMPLE"}), ({"docs/trial-bench/aa11.tsv": "y"}, set())):
             with self.subTest(files):
                 self.assertEqual(affected.stages(self.change(files)), wanted)
 

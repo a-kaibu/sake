@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-num", "crates/sake-isa", "crates/sake-arm64", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake-mem", "crates/sake-core", "crates/sake-raster", "crates/sake-pe", "crates/sake-shader", "crates/sake-font", "crates/sake-vector", "crates/sake-variant", "crates/sake-shape", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-image", "crates/sake-files", "crates/sake-gl", "crates/sake-mac", "crates/sake-process", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-win64", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux", "crates/sake-unit", "crates/sake-unit-macros"]
+members = ["crates/sake-num", "crates/sake-isa", "crates/sake-arm64", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake-mem", "crates/sake-core", "crates/sake-raster", "crates/sake-pe", "crates/sake-shader", "crates/sake-font", "crates/sake-vector", "crates/sake-variant", "crates/sake-shape", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-image", "crates/sake-files", "crates/sake-gl", "crates/sake-mac", "crates/sake-process", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-win64", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux", "crates/sake-unit", "crates/sake-unit-macros", "crates/sake-trials"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -17,6 +17,10 @@ zune-jpeg = { version = "=0.5.17", default-features = false, features = ["std", 
 zlib-rs = { version = "=0.6.10", default-features = false, features = ["rust-allocator"] }
 # GIF の符号 (LZW) の展開 (sake-image)。
 weezl = { version = "=0.1.12", default-features = false, features = ["std"] }
+# 体験版の置き場 (sake-trials) の層 (tar.zst) の展開と、登録所の JSON。
+ruzstd = "0.9.1"
+tar = { version = "0.4.47", default-features = false }
+serde_json = "1"
 # 超越関数 (exp・cos・powf・atan2 など) をホストの libm に任せず、どの目標 (native・wasm) でも同じビットを返す
 # ソフトウェアの実装で計算する (clippy.toml の disallowed-methods が標準の f32/f64 の超越関数を禁じる)。
 libm = "0.2.16"

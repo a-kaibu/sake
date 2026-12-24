@@ -154,7 +154,7 @@ def compare(work, suite, modules, files, body, expected, exit_code):
         "-o", "runner.exe",
     ], cwd=work, check=True)
     sake = ROOT / "target/release" / ("sake.exe" if os.name == "nt" else "sake")
-    # 翻訳した実行 (参照実行器より数倍速く、同じ出力になることは trials.sh が確かめる)。
+    # 翻訳した実行 (参照実行器より数倍速く、同じ出力になることは sake-trials cross が確かめる)。
     ran = subprocess.run([sake, "prof", "run", "runner.exe", "-o", "run.sakeprof", "--engine", "optimizing", "--no-guest", "--steps", "20000000000"],
                          cwd=work, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=600)
     actual = ran.stdout.replace(b"\r\n", b"\n")

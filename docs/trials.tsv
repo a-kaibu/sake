@@ -1,4 +1,4 @@
-# 実ゲームの体験版 (scripts/ci/trials.sh): エンジン・年代・作りが散らばるように選んだ VN Mirror Archive (https://a-kaibu.github.io/mirror/) の体験版。
+# 実ゲームの体験版 (crates/sake-trials): エンジン・年代・作りが散らばるように選んだ VN Mirror Archive (https://a-kaibu.github.io/mirror/) の体験版。
 # 体験版は GitHub Packages (ghcr.io/<owner>/sake-trials:<sha>) からだけ取る。置くのは .github/workflows/trials-store.yml で、
 # layer はそこで置いた tar.zst の層のダイジェスト (CI は中身をこれで照らす)。行を足したら layer を - にして push し、
 # trials-store が出したダイジェストを書いてコミットする。

@@ -1,5 +1,5 @@
 //! 場面の台本の駆動 (`sake::host::scenes`): 記録と同じ画面が動かずに見えたら着いたとし、着いた画面のウィンドウの
-//! 位置へ操作を入れ、期限を過ぎれば止まる。升の色と台本の形は記録する側 (scripts/ci/trial_scenes.py) と同じ
+//! 位置へ操作を入れ、期限を過ぎれば止まる。升の色と台本の形は記録する側 (crates/sake-trials) と同じ
 //! (tests/scenes/program.txt を両方が読む・書く)。
 
 #[cfg(test)]
@@ -125,7 +125,7 @@ mod scenes {
         }
     }
 
-    /// 式で決めた画面 (大きさが升で割り切れない)。scripts/ci/test_trial_scenes.py が同じ画面から program.txt を作る。
+    /// 式で決めた画面 (大きさが升で割り切れない)。program.txt は、同じ画面の升の色を書いた台本。
     fn pattern() -> Frame {
         let pixels = (0_u32..50).flat_map(|y| (0_u32..70).flat_map(move |x| [x.saturating_mul(3).saturating_add(y), x.saturating_mul(y), y.saturating_mul(5).saturating_add(7), 0].map(|value| u8::try_from(value % 256).unwrap_or_default()))).collect();
         Frame { width: 70, height: 50, shown: Shown::Pixels(pixels), ..plain(1, (0, 0), 0, 0) }

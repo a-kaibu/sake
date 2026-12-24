@@ -1,7 +1,7 @@
 //! 体験版の場面の台本の駆動: 決めた操作を入れ、Windows 実機の記録と同じ画面に着くかを見る。ネイティブのホスト
 //! (`sake prof run --scenes`) と Node のホスト (node/stage.mjs) が同じ駆動を持つ。
 //!
-//! 台本は scripts/ci/trial_scenes.py が、体験版の台本と Windows の記録から作るテキスト (一行に一つ)。段の順や名前の重なりは
+//! 台本は crates/sake-trials が、体験版の台本と Windows の記録から作るテキスト (一行に一つ)。段の順や名前の重なりは
 //! そこで確かめてある。
 //!
 //! ```text
@@ -18,16 +18,11 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use kome::{Duration, Instant};
+use sake_raster::grid::{Difference, Grid, Same};
 
 use super::{Frame, InputEvent, Pending, Scan, Vk};
 use crate::end::End;
-use crate::guest::host_len;
 
-/// 升の並び。
-const CELLS_X: u32 = 32;
-const CELLS_Y: u32 = 24;
-/// 升の色 (青・緑・赤) の数。
-const COLORS: usize = 2304;
 /// 押してから離すまで。
 const HOLD: Duration = Duration::from_nanos(80_000_000);
 
@@ -46,7 +41,7 @@ struct Goal {
     name: String,
     width: u32,
     height: u32,
-    cells: Vec<u8>,
+    cells: Grid,
     still: Duration,
     within: Duration,
     /// 着くまで繰り返す操作とその間隔。
@@ -59,14 +54,6 @@ enum Step {
     Wait(Duration),
     Act(Act),
     Arrive(Goal),
-}
-
-/// 同じ画面とみなす境。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Same {
-    gap: u8,
-    cells: u32,
-    total: u32,
 }
 
 /// 始めた一手。
@@ -169,69 +156,13 @@ fn goal<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<Goal, String> {
     let (width, height) = (word(&mut width)?, word(&mut height)?);
     let (still, within) = (millis(word(words)?), millis(word(words)?));
     let hex: String = word(words)?;
-    let cells = hex.as_bytes().chunks(2).map(|pair| std::str::from_utf8(pair).ok().and_then(|pair| u8::from_str_radix(pair, 16).ok()));
-    let cells: Vec<u8> = cells.collect::<Option<_>>().ok_or("升の色が 16 進でない")?;
-    if cells.len() != COLORS {
-        return Err(format!("升の色の数が違う: {}", cells.len()));
-    }
+    let cells = Grid::read(&hex)?;
     Ok(Goal { name, width, height, cells, still, within, every: None })
 }
 
-/// 画面の升ごとの平均の色 (青・緑・赤、端数は切り捨て、上の行の左から)。
-///
-/// # 契約
-/// - 拒む: 升より小さいか、画素の数が大きさと合わなければ `None` @test(cells_agree_with_the_recorder)
-/// - 後: 升ごとの平均の色 @test(cells_agree_with_the_recorder)
-///
-/// 篩型で絞らない: 色はどの値でも (数は升の数だけ)
-fn cells(frame: &Frame) -> Option<Vec<u8>> {
-    let stride = host_len(frame.width.checked_mul(4)?);
-    if frame.width < CELLS_X || frame.height < CELLS_Y || frame.shown.bytes() != stride.checked_mul(host_len(frame.height))? {
-        return None;
-    }
-    let edge = |at: u32, count: u32, size: u32| Some(host_len(u32::try_from(u64::from(at).checked_mul(u64::from(size))?.checked_div(u64::from(count))?).ok()?));
-    let pixels = frame.shown.pixels();
-    let rows: Vec<&[u8]> = pixels.chunks_exact(stride).collect();
-    let mut colors = Vec::with_capacity(COLORS);
-    for cy in 0..CELLS_Y {
-        let band = rows.get(edge(cy, CELLS_Y, frame.height)?..edge(cy.saturating_add(1), CELLS_Y, frame.height)?)?;
-        for cx in 0..CELLS_X {
-            let (from, to) = (edge(cx, CELLS_X, frame.width)?.checked_mul(4)?, edge(cx.saturating_add(1), CELLS_X, frame.width)?.checked_mul(4)?);
-            let (mut sums, mut count) = ([0_u64; 3], 0_u64);
-            for row in band {
-                for pixel in row.get(from..to)?.as_chunks::<4>().0 {
-                    count = count.saturating_add(1);
-                    for (sum, value) in sums.iter_mut().zip(pixel) {
-                        *sum = sum.saturating_add(u64::from(*value));
-                    }
-                }
-            }
-            for sum in sums {
-                colors.push(u8::try_from(sum.checked_div(count)?).ok()?);
-            }
-        }
-    }
-    Some(colors)
-}
-
-/// 二つの画面の升の、`gap` より違う升の数と、全ての差の和。
-///
-/// # 契約
-/// - 後: 色のどれかが `gap` より違う升の数と、全ての色の差の和 @test(a_screen_is_the_same_within_the_limits)
-///
-/// 篩型で絞らない: 色はどの値でも
-fn difference(a: &[u8], b: &[u8], gap: u8) -> (u32, u32) {
-    let (mut bad, mut total) = (0_u32, 0_u32);
-    for (a, b) in a.chunks(3).zip(b.chunks(3)) {
-        let gaps = || a.iter().zip(b).map(|(a, b)| a.abs_diff(*b));
-        if gaps().any(|found| found > gap) {
-            bad = bad.saturating_add(1);
-        }
-        for found in gaps() {
-            total = total.saturating_add(u32::from(found));
-        }
-    }
-    (bad, total)
+/// 画面の升の色。
+fn cells(frame: &Frame) -> Option<Grid> {
+    Grid::of(frame.width, frame.height, &frame.shown.pixels())
 }
 
 impl Scenes {
@@ -283,10 +214,7 @@ impl Scenes {
     /// - 後: 大きさが同じで、違う升の数と差の和が境を超えないか @test(a_screen_is_the_same_within_the_limits)
     fn matches(same: Same, goal: &Goal, frame: &Frame) -> bool {
         (frame.width, frame.height) == (goal.width, goal.height)
-            && cells(frame).is_some_and(|colors| {
-                let (bad, total) = difference(&colors, &goal.cells, same.gap);
-                bad <= same.cells && total <= same.total
-            })
+            && cells(frame).is_some_and(|colors| colors.is(&goal.cells, same))
     }
 
     /// 見せた画面を受け取る。
@@ -472,8 +400,8 @@ impl Scenes {
             Some(Step::Arrive(goal)) => {
                 let last = self.last().map_or_else(|| "画面が出ていない".to_owned(), |frame| match cells(frame) {
                     Some(colors) if (frame.width, frame.height) == (goal.width, goal.height) => {
-                        let (bad, total) = difference(&colors, &goal.cells, self.same.gap);
-                        format!("違う升 {bad} 差の和 {total}")
+                        let Difference { cells, total } = colors.difference(&goal.cells, self.same.gap);
+                        format!("違う升 {cells} 差の和 {total}")
                     }
                     Some(_) | None => format!("大きさが違う {}x{}", frame.width, frame.height),
                 });
@@ -483,7 +411,7 @@ impl Scenes {
         if self.late { Stand::Late(about) } else { Stand::Waiting(about) }
     }
 
-    /// 終わり方 `end` と命令の数 `steps` を添えた報告。scripts/ci/trial_stages.py が読む:
+    /// 終わり方 `end` と命令の数 `steps` を添えた報告。crates/sake-trials が読む:
     ///
     /// ```text
     /// arrive <名前> <着いたミリ秒>

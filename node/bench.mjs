@@ -227,7 +227,7 @@ const slowdown = Number(process.env.SAKE_BENCH_SLOWDOWN ?? 1);
 const bench = JSON.parse(fs.readFileSync(benchPath, "utf8"));
 const budget = JSON.parse(fs.readFileSync(budgetPath, "utf8"));
 
-// ゲストのメモリの量は、差がこれ以下なら変更前と同じとみなす (scripts/ci/trial_bench.py の MEMORY_SLACK と同じ)。sake が作る DLL は全ての
+// ゲストのメモリの量は、差がこれ以下なら変更前と同じとみなす (crates/sake-trials の MEMORY_SLACK と同じ)。sake が作る DLL は全ての
 // プロセスに載り、関数を足す変更のどれでもページの単位で増える。少しずつ増え続けても、記憶の予算の上限を超えれば落ちる。
 const MEMORY_SLACK = 64 * 1024;
 const COUNTS = ["steps", "translated", "invalidated", "blocks", "wasm_bytes", "engine_bytes", "peak_guest_bytes", "memory_calls", "helper_calls", "block_calls", "modules"];

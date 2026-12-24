@@ -1,16 +1,20 @@
 name: trial-windows
 
 # 体験版の場面の台本 (docs/trial-scenes/<sha>/plan.txt) を Windows 実機で動かし、着いた画面の記録 (windows.txt) を撮る
-# (scripts/ci/trial_windows.py)。台本を変えて push すると、記録が今の台本と画面の大きさのものでない体験版だけを撮り直す。撮れた記録は成果物
+# (crates/sake-trials の record)。台本を変えて push すると、記録が今の台本と画面の大きさのものでない体験版だけを撮り直す。撮れた記録は成果物
 # trial-windows-* にあり、windows.txt だけをコミットする。リポジトリと成果物は公開なので、画面の絵は書かず、升の色だけを出す。
 on:
   push:
     paths:
       - docs/trial-scenes/**
       - docs/trials.tsv
-      - scripts/ci/trial_windows.py
+      - crates/sake-trials/src/record.rs
+      - guest/native/desktop.c
       - .github/workflows/trial-windows.yml
   workflow_dispatch:
+    inputs:
+      trials:
+        description: 記録が今の台本のものでも撮り直す体験版 (docs/trials.tsv の sha。空なら合わないものだけ)
 
 permissions:
   contents: read
@@ -30,11 +34,11 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - id: parts
-        # 撮り直す体験版を、多くても 5 つの Windows に分ける (同時実行の枠 20 を PR の検査に残す)。
+        env:
+          TRIALS: ${{ inputs.trials }}
         run: |
-          stale=$(python3 -B scripts/ci/trial_scenes.py stale docs/trials.tsv docs/trial-scenes)
-          echo "撮り直す: $stale"
-          python3 -c 'import json, sys; ids = sys.argv[1:]; print("parts=" + json.dumps([" ".join(ids[at::5]) for at in range(min(5, len(ids)))]))' $stale >> "$GITHUB_OUTPUT"
+          parts=$(if [ -n "$TRIALS" ]; then jq -nc --arg trials "$TRIALS" '[$trials]'; else cargo run -q --locked -p sake-trials -- stale; fi)
+          echo "parts=$parts" | tee -a "$GITHUB_OUTPUT"
 
   record:
     name: record ${{ strategy.job-index }}
@@ -46,26 +50,24 @@ jobs:
       fail-fast: false
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
-    env:
-      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: ./.github/actions/windows-machine
-      - name: 実機の用意
-        shell: bash
-        run: python -B scripts/ci/trial_windows.py setup
       - name: 台本を動かす
         shell: bash
         env:
           PART: ${{ matrix.part }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SAKE_LLVM_BIN: C:/Program Files/LLVM/bin
         run: |
-          read -r -a ids <<< "$PART"
-          python -B scripts/ci/trial_windows.py record a-kaibu/sake-trials out "${ids[@]}"
+          cargo build --locked -p sake-trials
+          target/debug/sake-trials machine
+          read -r -a trials <<< "$PART"
+          target/debug/sake-trials record "${trials[@]}"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: trial-windows-${{ strategy.job-index }}
-          path: out
+          path: target/trials-windows
           retention-days: 1
           if-no-files-found: warn

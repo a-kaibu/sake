@@ -390,7 +390,7 @@ process_globals = []
 about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)。CI の Windows のジョブは、確かめるゲストだけを native-guest で作って動かす"
 dependencies = ["serde", "toml"]
 unsafe = false
-host_io = ["src/bin/native-guest.rs", "src/guests.rs", "src/lib.rs"]
+host_io = ["src/bin/native-guest.rs", "src/guests.rs", "src/lib.rs", "src/tool.rs"]
 io_paths = []
 real_time = ["src/bin/native-guest.rs"]
 thread_locals = []
@@ -449,6 +449,17 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+
+[component.sake-trials]
+about = "実ゲームの体験版で sake を確かめる開発の道具: 数の継続ベンチ、実行器どうしの比較、題名の画面に着くか、Windows の画面の記録、置き場との出し入れ"
+dependencies = ["ruzstd", "sake-guestbuild", "sake-raster", "serde_json", "sha2", "tar"]
+unsafe = false
+host_io = ["src/host.rs", "src/main.rs", "src/record.rs", "src/runs.rs", "src/store.rs"]
+io_paths = []
+real_time = ["src/record.rs", "src/runs.rs", "src/store.rs"]
+thread_locals = []
+process_globals = []
+executable = true
 
 [component.sake-prof]
 about = "プロファイラー (`sake prof` のコマンド): 計測した実行と再生、記録の表・畳んだ連なり・フレームグラフ・レポート・要約・比較、体験版の取得。確保を数える大域のアロケータを持つ"
