@@ -1,6 +1,7 @@
 //! Windows 実機の DLL の序数 (guest/ordinals.golden) と、互換層の序数の引き方を突き合わせる。
 
-use sake::win::api::{Dll, ORDINALS, find, find_symbol};
+use sake::win::api::{Dll, ORDINALS, find};
+use sake::win::leaf::Leaves;
 use sake_testkit::ORDINALS_GOLDEN;
 
 /// golden の DLL ごとの、入口のある序数とその名前。
@@ -38,7 +39,7 @@ fn every_measured_ordinal_is_answered() -> Result<(), String> {
                 None => None,
             };
             let expected = name.and_then(|name| find(dll, name)).map(|api| api.name);
-            let got = find_symbol(dll, &sake::pe::Symbol::Ordinal(number)).map(|api| api.name);
+            let got = Leaves::BUILTIN.find_symbol(dll, &sake::pe::Symbol::Ordinal(number)).map(|api| api.name);
             if got != expected {
                 return Err(format!("{stem}.dll の序数 {number} が {got:?} で、実機の {expected:?} と違う"));
             }

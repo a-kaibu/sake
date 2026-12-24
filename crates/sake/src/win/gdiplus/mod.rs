@@ -21,7 +21,7 @@ mod text;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(super) use self::font::add::settled;
+use self::font::add::settled;
 
 /// gdiplus の状態 (プロセスの [`crate::win::Windows`] の一部)。
 #[derive(Debug, Default)]
@@ -56,8 +56,26 @@ impl crate::win::ctx::DllState for Gdiplus {
     }
 }
 
+/// gdiplus の葉の DLL。
+#[derive(Debug)]
+pub(in crate::win) struct GdiplusLeaf;
+
+impl crate::win::leaf::Leaf for GdiplusLeaf {
+    fn dll(&self) -> crate::win::api::Dll {
+        crate::win::api::Dll::Gdiplus
+    }
+
+    fn tables(&self) -> &'static [&'static [crate::win::api::Api]] {
+        &TABLES
+    }
+
+    fn settled(&self, win: &mut crate::win::Windows, env: &mut crate::win::Env<'_>, at: crate::win::api::At, read: crate::win::leaf::Finished<'_>) -> Result<crate::win::Answered, crate::end::End> {
+        settled(&mut crate::win::ctx::Ctx::new(win, env, at), read.io, read.file, read.outcome, read.data)
+    }
+}
+
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdiplus`] の [`crate::win::api::Dll::tables`])。win/gdiplus/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 23] = [
+static TABLES: [&[crate::win::api::Api]; 23] = [
     &block::APIS,
     &brush::APIS,
     &brush::line::APIS,

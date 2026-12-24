@@ -8,6 +8,7 @@ pub mod api;
 pub mod args;
 #[macro_use]
 pub mod cases;
+pub mod leaf;
 pub mod callback;
 mod calls;
 mod crt;
@@ -394,6 +395,8 @@ pub struct Core {
     pub(in crate::win) start: Rights,
     /// した、DLL を読み込む動作。
     pub(in crate::win) deeds: companions::Deeds,
+    /// 組み込んだ葉の DLL。
+    pub(in crate::win) leaves: leaf::Leaves,
 }
 
 /// プロセスが起こされ方で持つ権利。
@@ -431,7 +434,7 @@ impl Windows {
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack().ok_or(End::Limit(kome::Resource::BackingBytes))?, options.code_page, libraries, Rights::default()),
+            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack().ok_or(End::Limit(kome::Resource::BackingBytes))?, options.code_page, libraries, Rights::default(), options.leaves),
             user32: user32::User::new(options.screen),
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(options.speakers),

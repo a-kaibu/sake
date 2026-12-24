@@ -88,7 +88,7 @@ impl Windows {
     /// import を互換層の関数の境界の入口へ結びつけ、そのアドレスを返す。入口が尽きたら `None`。
     #[flux_rs::spec(fn(&mut Self, &Import) -> Option<u32>)]
     pub(super) fn host_gate(&mut self, import: &Import) -> Option<u32> {
-        let target = match api::Dll::named(&import.module).and_then(|dll| api::find_symbol(dll, &import.symbol)) {
+        let target = match api::Dll::named(&import.module).and_then(|dll| self.core.leaves.find_symbol(dll, &import.symbol)) {
             Some(spec) => GateTarget::Api(spec),
             None => GateTarget::Missing {
                 module: import.module.as_ref().to_owned(),

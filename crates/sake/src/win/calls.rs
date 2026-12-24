@@ -330,7 +330,7 @@ impl Windows {
                 Whole::Section => super::kernel32::mapping::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Library => super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
-                Whole::AddedFont => super::gdiplus::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Leaf(dll) => self.core.leaves.get(dll).ok_or(state("葉の DLL が無い"))?.settled(self, env, at, super::leaf::Finished { io: waited, file, outcome, data })?,
                 Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Wave => winmm::mciwave::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
@@ -493,7 +493,7 @@ impl Windows {
                 self.gdi32.font_reads.remove(&io);
                 true
             }
-            Whole::AddedFont => {
+            Whole::Leaf(_) => {
                 self.gdiplus.font_reads.remove(&io);
                 true
             }

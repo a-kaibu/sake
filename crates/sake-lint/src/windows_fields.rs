@@ -22,11 +22,11 @@ const WIN: &str = "crates/sake/src/win/";
 /// kernel32 と psapi が読む。`clock_shown` は、GetTickCount (kernel32) と timeGetTime (winmm) の値を
 /// 最後に置いたスレッドで、スレッドの表とともに切り替わる。`cycles` (周期のタイマ) は kernel32 が動かし、winmm の timeBeginPeriod が予約し直し、
 /// プロセスをまたいで一つ。`asyncs` (FILE_FLAG_OVERLAPPED で開いたファイルの合図) は、ハンドルを待つ kernel32 と user32
-/// (MsgWaitForMultipleObjects) の両方が、ハンドルの表とファイルの表と一緒に引く。
-const CORE: [&str; 32] = [
+/// (MsgWaitForMultipleObjects) の両方が、ハンドルの表とファイルの表と一緒に引く。`leaves` は関数の表を外から渡す葉の DLL の一覧 (win/leaf.rs)。
+const CORE: [&str; 33] = [
     "process", "pid", "parent_pid", "gates", "handles", "files", "patched_pages", "threads", "records", "transfers", "peb", "stack", "exit",
     "exception", "image_base", "image_size", "subsystem_version", "image_exports", "image_resources", "image_handlers", "code_page", "tls", "libraries",
-    "modules", "periods", "clock_shown", "watches", "asyncs", "message_filter", "start", "deeds", "cycles",
+    "modules", "periods", "clock_shown", "watches", "asyncs", "message_filter", "start", "deeds", "cycles", "leaves",
 ];
 
 /// 欄の型の道筋の最初の部分 (`kernel32::Kernel32` なら `kernel32`)。
