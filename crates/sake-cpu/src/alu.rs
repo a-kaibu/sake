@@ -31,7 +31,6 @@ impl Update {
     #[must_use]
     ///
     /// 篩型で絞らない: フラグの変更はビットの入れ物で、切り詰めはビット演算 (値は篩型に載らない)
-    #[flux_rs::spec(fn(u32, u32, u32) -> Update)]
     pub const fn new(mask: u32, value: u32, undefined: u32) -> Update {
         Update { mask, value: value & mask, undefined: undefined & mask }
     }
@@ -43,7 +42,6 @@ impl Update {
     #[must_use]
     ///
     /// 篩型で絞らない: フラグのビットの並びをそのまま返し、添字・長さには使わない
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn mask(self) -> u32 {
         self.mask
     }
@@ -55,7 +53,6 @@ impl Update {
     #[must_use]
     ///
     /// 篩型で絞らない: フラグのビットの並びをそのまま返し、添字・長さには使わない
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn value(self) -> u32 {
         self.value
     }
@@ -67,7 +64,6 @@ impl Update {
     #[must_use]
     ///
     /// 篩型で絞らない: フラグのビットの並びをそのまま返し、添字・長さには使わない
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn undefined(self) -> u32 {
         self.undefined
     }
@@ -79,7 +75,6 @@ impl Update {
     #[must_use]
     ///
     /// 篩型で絞らない: ビットの共通部分はビット演算で、値は篩型に載らない
-    #[flux_rs::spec(fn(Self, u32) -> Update)]
     pub const fn within(self, mask: u32) -> Update {
         Update::new(self.mask & mask, self.value, self.undefined)
     }
@@ -101,7 +96,6 @@ const fn when(condition: bool, bit: u32) -> u32 {
 }
 
 /// 結果から決まる符号・ゼロ・パリティ。
-#[flux_rs::spec(fn(Width, u32) -> u32)]
 const fn szp(width: Width, result: u32) -> u32 {
     let result = result & width.mask();
     when(result & width.sign() != 0, Flags::SF)
@@ -115,7 +109,6 @@ const fn szp(width: Width, result: u32) -> u32 {
 /// - 後: `value` の下位 32 ビット @test(the_reference_interpreter_matches_the_real_cpu) @test(mmx_instructions_match_the_cpu)
 ///
 /// 篩型で絞らない: バイト列からの再構成はビット演算で、値の関係は篩型に載らない
-#[flux_rs::spec(fn(u64) -> u32)]
 #[must_use]
 pub const fn low32(value: u64) -> u32 {
     let bytes = value.to_le_bytes();
@@ -123,14 +116,12 @@ pub const fn low32(value: u64) -> u32 {
 }
 
 /// 32 ビットを 0 拡張する (`u64::from` は const fn で使えない)。
-#[flux_rs::spec(fn(u32) -> u64)]
 const fn wide(value: u32) -> u64 {
     let bytes = value.to_le_bytes();
     u64::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3], 0, 0, 0, 0])
 }
 
 /// 幅 `width` の符号つき整数として 64 ビットへ広げる。
-#[flux_rs::spec(fn(Width, u32) -> i64)]
 const fn signed(width: Width, value: u32) -> i64 {
     let bytes = width.sign_extend(value).to_le_bytes();
     let fill = if bytes[3] & 0x80 == 0 { 0 } else { 0xFF };
@@ -138,7 +129,6 @@ const fn signed(width: Width, value: u32) -> i64 {
 }
 
 /// 64 ビットの符号つき整数の下位 32 ビット。
-#[flux_rs::spec(fn(i64) -> u32)]
 const fn low32_signed(value: i64) -> u32 {
     let bytes = value.to_le_bytes();
     u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
@@ -151,7 +141,6 @@ const fn low32_signed(value: i64) -> u32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 結果とフラグは幅に合わせたビットの切り詰めとビット演算で、値は篩型に載らない。幅の外のビットは読まないので全ての値を受け付ける
-#[flux_rs::spec(fn(Width, u32, u32, bool) -> (u32, Update))]
 pub const fn add(width: Width, a: u32, b: u32, carry: bool) -> (u32, Update) {
     let (a, b) = (a & width.mask(), b & width.mask());
     let sum = wide(a).wrapping_add(wide(b)).wrapping_add(if carry { 1 } else { 0 });
@@ -170,7 +159,6 @@ pub const fn add(width: Width, a: u32, b: u32, carry: bool) -> (u32, Update) {
 #[must_use]
 ///
 /// 篩型で絞らない: 結果とフラグは幅に合わせたビットの切り詰めとビット演算で、値は篩型に載らない。幅の外のビットは読まないので全ての値を受け付ける
-#[flux_rs::spec(fn(Width, u32, u32, bool) -> (u32, Update))]
 pub const fn sub(width: Width, a: u32, b: u32, borrow: bool) -> (u32, Update) {
     let (a, b) = (a & width.mask(), b & width.mask());
     let taken = wide(b).wrapping_add(if borrow { 1 } else { 0 });
@@ -189,7 +177,6 @@ pub const fn sub(width: Width, a: u32, b: u32, borrow: bool) -> (u32, Update) {
 #[must_use]
 ///
 /// 篩型で絞らない: 結果とフラグは幅に合わせたビットの切り詰めとビット演算で、値は篩型に載らない
-#[flux_rs::spec(fn(Width, u32) -> (u32, Update))]
 pub const fn logic(width: Width, result: u32) -> (u32, Update) {
     let result = result & width.mask();
     (result, Update::new(Flags::STATUS, szp(width, result), Flags::AF))
@@ -202,7 +189,6 @@ pub const fn logic(width: Width, result: u32) -> (u32, Update) {
 #[must_use]
 ///
 /// 篩型で絞らない: 結果とフラグは幅に合わせたビットの切り詰めとビット演算で、値は篩型に載らない
-#[flux_rs::spec(fn(Width, u32) -> (u32, Update))]
 pub const fn inc(width: Width, a: u32) -> (u32, Update) {
     let (result, update) = add(width, a, 1, false);
     (result, update.within(!Flags::CF))
@@ -215,7 +201,6 @@ pub const fn inc(width: Width, a: u32) -> (u32, Update) {
 #[must_use]
 ///
 /// 篩型で絞らない: 結果とフラグは幅に合わせたビットの切り詰めとビット演算で、値は篩型に載らない
-#[flux_rs::spec(fn(Width, u32) -> (u32, Update))]
 pub const fn dec(width: Width, a: u32) -> (u32, Update) {
     let (result, update) = sub(width, a, 1, false);
     (result, update.within(!Flags::CF))
@@ -228,7 +213,6 @@ pub const fn dec(width: Width, a: u32) -> (u32, Update) {
 #[must_use]
 ///
 /// 篩型で絞らない: 結果とフラグは幅に合わせたビットの切り詰めとビット演算で、値は篩型に載らない
-#[flux_rs::spec(fn(Width, u32) -> (u32, Update))]
 pub const fn neg(width: Width, a: u32) -> (u32, Update) {
     sub(width, 0, a, false)
 }
@@ -260,7 +244,6 @@ impl Shift {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号は下位 3 ビットだけを見るので全ての値を受け付け、戻り値は列挙型
-    #[flux_rs::spec(fn(u8) -> Shift)]
     pub const fn from_bits(bits: u8) -> Shift {
         match bits & 7 {
             0 => Shift::Rol,
@@ -275,13 +258,11 @@ impl Shift {
 }
 
 /// 最上位ビットが立っているか。
-#[flux_rs::spec(fn(Width, u32) -> bool)]
 const fn msb(width: Width, value: u32) -> bool {
     value & width.sign() != 0
 }
 
 /// 回数が 1 でないときに未定義になる OF を含めた、シフトの未定義ビット。
-#[flux_rs::spec(fn(u32) -> u32)]
 const fn shift_undefined(count: u32) -> u32 {
     Flags::AF | when(count != 1, Flags::OF)
 }
@@ -293,7 +274,6 @@ const fn shift_undefined(count: u32) -> u32 {
 #[must_use]
 ///
 /// 篩型で絞らない: ずらしと回転はビット演算で、値は篩型に載らない。回数は下位 5 ビットだけを使うので全ての値を受け付ける
-#[flux_rs::spec(fn(Shift, Width, u32, u32, Flags) -> (u32, Update))]
 pub const fn shift(op: Shift, width: Width, a: u32, count: u32, flags: Flags) -> (u32, Update) {
     let a = a & width.mask();
     // 下位 5 ビット (& 31 と同じ。篩型の検査器が範囲を追えるよう剰余で書く)。
@@ -377,7 +357,6 @@ pub const fn shift(op: Shift, width: Width, a: u32, count: u32, flags: Flags) ->
 #[must_use]
 ///
 /// 篩型で絞らない: ずらしはビット演算で、値は篩型に載らない。回数は下位 5 ビットだけを使うので全ての値を受け付ける
-#[flux_rs::spec(fn(bool, Width, u32, u32, u32) -> (u32, Update))]
 pub const fn double_shift(left: bool, width: Width, a: u32, b: u32, count: u32) -> (u32, Update) {
     let (a, b) = (a & width.mask(), b & width.mask());
     // 下位 5 ビット (& 31 と同じ。篩型の検査器が範囲を追えるよう剰余で書く)。
@@ -423,7 +402,6 @@ const MUL_UNDEFINED: u32 = Flags::SF | Flags::ZF | Flags::AF | Flags::PF;
 #[must_use]
 ///
 /// 篩型で絞らない: 積とフラグはビットの切り詰めとビット演算で、値は篩型に載らない
-#[flux_rs::spec(fn(Width, u32, u32) -> (Pair, Update))]
 pub const fn mul(width: Width, a: u32, b: u32) -> (Pair, Update) {
     let product = wide(a & width.mask()).wrapping_mul(wide(b & width.mask()));
     let pair = Pair { low: low32(product) & width.mask(), high: low32(product >> width.bits()) & width.mask() };
@@ -438,7 +416,6 @@ pub const fn mul(width: Width, a: u32, b: u32) -> (Pair, Update) {
 #[must_use]
 ///
 /// 篩型で絞らない: 積とフラグはビットの切り詰めとビット演算で、値は篩型に載らない
-#[flux_rs::spec(fn(Width, u32, u32) -> (Pair, Update))]
 pub const fn imul(width: Width, a: u32, b: u32) -> (Pair, Update) {
     let product = signed(width, a).wrapping_mul(signed(width, b));
     let low = low32_signed(product) & width.mask();
@@ -463,7 +440,6 @@ pub enum DivideError {
 /// - 後: `high:low` を `divisor` で割った商 (下位) と余り (上位)、状態フラグは全て未定義 @test(the_reference_interpreter_matches_the_real_cpu) @test(unsigned_division_is_exact_in_16_bits) @test(unsigned_division_is_exact_in_32_bits) @kani(unsigned_division_is_exact_in_8_bits)
 ///
 /// 篩型で絞らない: 商と余りはビットの切り詰めとビット演算で、値は篩型に載らない
-#[flux_rs::spec(fn(Width, u32, u32, u32) -> Result<(Pair, Update), DivideError>)]
 pub const fn div(width: Width, low: u32, high: u32, divisor: u32) -> Result<(Pair, Update), DivideError> {
     let divisor = wide(divisor & width.mask());
     if divisor == 0 {
@@ -485,7 +461,6 @@ pub const fn div(width: Width, low: u32, high: u32, divisor: u32) -> Result<(Pai
 /// - 後: 符号つきの `high:low` を `divisor` で割った、0 の方向へ丸めた商 (下位) と被除数と同じ符号の余り (上位)、状態フラグは全て未定義 @test(the_reference_interpreter_matches_the_real_cpu) @kani(signed_division_never_panics)
 ///
 /// 篩型で絞らない: 商と余りはビットの切り詰めとビット演算で、値は篩型に載らない
-#[flux_rs::spec(fn(Width, u32, u32, u32) -> Result<(Pair, Update), DivideError>)]
 pub const fn idiv(width: Width, low: u32, high: u32, divisor: u32) -> Result<(Pair, Update), DivideError> {
     let divisor = signed(width, divisor);
     if divisor == 0 {
@@ -515,7 +490,6 @@ pub const fn idiv(width: Width, low: u32, high: u32, divisor: u32) -> Result<(Pa
 #[must_use]
 ///
 /// 篩型で絞らない: 積とフラグはビットの切り詰めとビット演算で、値は篩型に載らない
-#[flux_rs::spec(fn(Width, u32, u32) -> (u32, Update))]
 pub const fn imul_truncating(width: Width, a: u32, b: u32) -> (u32, Update) {
     let (pair, update) = imul(width, a, b);
     (pair.low, update)
@@ -528,7 +502,6 @@ pub const fn imul_truncating(width: Width, a: u32, b: u32) -> (u32, Update) {
 #[must_use]
 ///
 /// 篩型で絞らない: ビットの位置はビット演算 (trailing_zeros など) で求まる。位置は幅に収まるが、ビット演算の値は篩型に載らない
-#[flux_rs::spec(fn(bool, Width, u32) -> (Option<u32>, Update))]
 pub const fn bit_scan(reverse: bool, width: Width, a: u32) -> (Option<u32>, Update) {
     let a = a & width.mask();
     let found = if a == 0 {
@@ -597,7 +570,6 @@ impl Cond {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号は下位 4 ビットだけを見るので全ての値を受け付け、戻り値は列挙型
-    #[flux_rs::spec(fn(u8) -> Cond)]
     pub const fn from_bits(bits: u8) -> Cond {
         match bits & 15 {
             0 => Cond::O,

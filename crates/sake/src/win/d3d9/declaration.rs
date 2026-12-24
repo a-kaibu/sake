@@ -34,7 +34,6 @@ pub(super) struct Declaration {
 /// - 後: 流れ 0 の四の倍数の位置の、単精度か色の、普通の使い道の要素なら真 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_plain_elements)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn([u32; 2]) -> bool)]
 pub(super) fn plain_element([place, form]: Element) -> bool {
     let [stream_low, stream_high, offset_low, _] = place.to_le_bytes();
     let [kind, method, usage, _] = form.to_le_bytes();

@@ -108,7 +108,6 @@ impl OwnFlow {
     ///
     /// # 契約
     /// - 後: 用意した頭が無い @test(sake::guests acmuser::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Begun) -> OwnFlow)]
     const fn new(begun: Begun) -> OwnFlow {
         OwnFlow { begun, prepared: BTreeMap::new() }
     }
@@ -121,7 +120,6 @@ impl Added {
     /// - 後: 足したときに答えた種類のどれかなら真 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     fn handles(&self, tag: u32) -> bool {
         self.tags.iter().any(|known| known.tag == tag)
     }
@@ -133,7 +131,6 @@ impl Added {
     /// - 後: cbFormatSize の最も大きいもの @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 手続きの答えた語はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, Option<u32>) -> Option<u32>)]
     fn size(&self, tag: Option<u32>) -> Option<u32> {
         self.tags.iter().filter_map(|known| tag.is_none_or(|tag| known.tag == tag).then_some(known.size)).max()
     }
@@ -146,7 +143,6 @@ impl Added {
 /// - 後: Windows に入っている駆動部の後ろの番号のハンドル @test(sake::guests acmuser::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (数えるだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 fn id(serial: u32) -> Option<u32> {
     Object::Driver.handle(Place::count().checked_add(serial)?)
 }
@@ -178,7 +174,6 @@ impl Msacm32 {
     /// - 後: 並びの順。このプロセスだけの駆動部は新しいものが先 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表の鍵を返すだけ)
-    #[flux_rs::spec(fn(&Self, bool) -> Vec<(u32, &Added)>)]
     fn roster(&self, global: bool) -> Vec<(u32, &Added)> {
         let mut found = Vec::new();
         if global {
@@ -239,7 +234,6 @@ impl Msacm32 {
     /// - 後: 種類 (`global`) の中の並びの順 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表の鍵を返すだけ)
-    #[flux_rs::spec(fn(&Self, bool) -> Vec<(u32, u32)>)]
     pub(super) fn own_ids(&self, global: bool) -> Vec<(u32, u32)> {
         self.roster(global).into_iter().filter_map(|(serial, added)| id(serial).map(|id| (id, added.support))).collect()
     }
@@ -251,7 +245,6 @@ impl Msacm32 {
     /// - 後: 足した順の番号 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<u32>)]
     fn own_listed(&self, handle: u32) -> Option<u32> {
         let serial = Object::Driver.ordinal(handle)?.checked_sub(Place::count())?;
         self.added.contains_key(&serial).then_some(serial)
@@ -264,7 +257,6 @@ impl Msacm32 {
     /// - 後: 足した順の番号 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<u32>)]
     fn own_behind(&self, object: u32) -> Option<u32> {
         let open = self.opened_own.get(&object).map(|open| open.serial);
         let flow = self.flows.get(&object).map(|flow| flow.begun.serial);
@@ -278,7 +270,6 @@ impl Msacm32 {
     /// - 後: 足したときに渡した HACMDRIVERID @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<u32>)]
     pub(super) fn own_id(&self, object: u32) -> Option<u32> {
         id(self.own_behind(object)?)
     }
@@ -290,7 +281,6 @@ impl Msacm32 {
     /// - 後: 表の駆動部 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<&Added>)]
     fn own_named(&self, handle: u32) -> Option<&Added> {
         let open = self.opened_own.get(&handle).map(|open| open.serial);
         self.added.get(&self.own_listed(handle).or(open)?)
@@ -303,7 +293,6 @@ impl Msacm32 {
     /// - 後: このプロセスだけの駆動部の順位は 0、全てのプロセスの駆動部は Windows の駆動部の後ろの順位 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Facts>)]
     pub(super) fn own_facts(&self, object: u32) -> Option<Facts> {
         let serial = self.own_behind(object)?;
         let added = self.added.get(&serial)?;
@@ -327,7 +316,6 @@ impl Msacm32 {
     /// - 後: cbFormatSize の最も大きいもの @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, Option<u32>) -> Option<u32>)]
     pub(super) fn own_largest(&self, tag: Option<u32>) -> Option<u32> {
         self.added.values().filter_map(|added| added.size(tag)).max()
     }
@@ -338,7 +326,6 @@ impl Msacm32 {
     /// - 後: 並びの中で終わりの、その種類を扱う駆動部 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Pick)]
     fn describer(&self, tag: u32) -> Pick {
         let last = |global: bool| self.roster(global).into_iter().rev().find(|(_, added)| added.handles(tag)).map(|(_, added)| added.whom);
         if let Some(whom) = last(true) {
@@ -356,7 +343,6 @@ impl Msacm32 {
     /// - 後: 並びの中で初めの、最も大きい形式の駆動部 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Pick)]
     fn largest_describer(&self, tag: u32) -> Pick {
         let asked = (tag != 0).then_some(tag);
         let (mut pick, mut most) = (Pick::Other, None);
@@ -385,7 +371,6 @@ impl Msacm32 {
     /// - 後: 種類 (`global`) の中の並びの順 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, bool, u32, Option<u32>) -> Vec<(u32, Whom)>)]
     fn both(&self, global: bool, from: u32, to: Option<u32>) -> Vec<(u32, Whom)> {
         let mut found = Vec::new();
         for (serial, added) in self.roster(global) {
@@ -402,7 +387,6 @@ impl Msacm32 {
     /// - 後: 種類 (`global`) の中の並びの順 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と旗はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, bool, u32, u32) -> Vec<Candidate>)]
     fn openers(&self, global: bool, tag: u32, kind: u32) -> Vec<Candidate> {
         let mut found = Vec::new();
         for (serial, added) in self.roster(global) {
@@ -478,7 +462,6 @@ impl Msacm32 {
     ///
     /// # 契約
     /// - 後: 並びの順 @test(sake::guests acmuser::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> Vec<Whom>)]
     fn everyone(&self) -> Vec<Whom> {
         self.roster(false).into_iter().chain(self.roster(true)).map(|(_, added)| added.whom).collect()
     }
@@ -667,7 +650,6 @@ impl Msacm32 {
     /// - 後: 形式の種類の説明は、開いたときでなく足したときの dwDriverId で聞く @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Whom>)]
     fn own_opened(&self, handle: u32) -> Option<Whom> {
         let serial = self.opened_own.get(&handle)?.serial;
         self.added.get(&serial).map(|added| added.whom)

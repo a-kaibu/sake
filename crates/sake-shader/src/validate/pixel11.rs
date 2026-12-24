@@ -59,7 +59,6 @@ impl Pixel11 {
     /// - 後: 並べ替えも修飾も無い (またはアルファだけを並べた) r・v・c・t で、番号が範囲の中、r は読む成分を全て書いてあり、t は標本してあれば読める。全ての成分で読む標本していない t はその誤り @kani(d3d9_shader_registers) @test(only_sound_shaders_are_taken)
     ///
     /// 篩型で絞らない: 語はどの値でも (分けるだけ)
-    #[flux_rs::spec(fn(Self, u32, u32) -> Read)]
     pub fn reads(self, word: u32, mask: u32) -> Read {
         let (base, mask) = match word & 0x00FF_0000 {
             0x00E4_0000 => (word & !0x00FF_0000, mask),
@@ -182,7 +181,6 @@ impl Pixel11 {
     /// - 後: 答えの r0 の四つの成分を書いていなければその誤り @test(only_sound_shaders_are_taken) @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない (覚えたことを見るだけ)
-    #[flux_rs::spec(fn(&Self) -> Step)]
     pub fn finish(&self) -> Step {
         let missing = WHOLE & !self.temps;
         if missing == 0 {

@@ -29,7 +29,6 @@ impl<'a, B: Bus<Addr64>> Window<'a, B> {
     }
 
     /// オペランドの `at` バイト目から `len` バイトの番地。
-    #[flux_rs::spec(fn(&Self, u32, usize) -> Result<Addr64, Exit>)]
     fn reach(&self, at: u32, len: usize) -> Result<Addr64, Exit> {
         let (base, segment) = self.operand.unwrap_or((0, Segment::Data));
         // x87 と MMX のオペランドは 108 バイトまで。

@@ -63,7 +63,6 @@ impl Stops {
     /// - 後: 色が一つより少なくなく、混ぜ方が 0 か 1、外の塗り方が 0 から 2 なら `true` @kani(d2d_stop_collections) @test(sake::guests d2dbrush::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(u32, u32, u32) -> bool)]
     pub(super) const fn acceptable(count: u32, gamma: u32, extend: u32) -> bool {
         count != 0 && gamma <= LAST_GAMMA && extend <= LAST_EXTEND
     }
@@ -91,7 +90,6 @@ fn look(ctx: &mut Ctx<'_, '_, D2d1>, from: Va) -> Result<Result<Look, Reply>, En
 }
 
 /// 方法 `api` を呼んだブラシ `this` の、濃さと変換。
-#[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<Look, End>)]
 fn look_of(dll: &D2d1, api: &'static str, this: u32) -> Result<Look, End> {
     match thing(dll, api, this)?.1 {
         Thing::Solid(solid) => Ok(solid.look),
@@ -131,7 +129,6 @@ fn linear<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> R
 }
 
 /// 方法 `api` を呼んだ色の並び `this`。
-#[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<&Stops, End>)]
 pub(super) fn stops<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Stops, End> {
     match thing(dll, api, this)?.1 {
         Thing::Stops(stops) => Ok(stops),

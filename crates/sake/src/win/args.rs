@@ -67,7 +67,6 @@ impl<E> TextIn<E> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (持っているものを返すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> Va)]
     pub const fn va(self) -> Va {
         self.0
     }
@@ -81,7 +80,6 @@ impl<E> TextOut<E> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (持っているものを返すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> Va)]
     pub const fn va(self) -> Va {
         self.0
     }
@@ -95,7 +93,6 @@ impl WordInOut {
     ///
     /// 篩型で絞らない: 番地はどの値でも (持っているものを返すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> Va)]
     pub const fn va(self) -> Va {
         self.0
     }
@@ -109,7 +106,6 @@ impl TaskHandle {
     ///
     /// 篩型で絞らない: 語はどの値でも (持っているものを返すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn get(self) -> u32 {
         self.0
     }
@@ -127,7 +123,6 @@ macro_rules! word_args {
         impl FromArg for $name {
             ///
             /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-            #[flux_rs::spec(fn(u32) -> Self)]
             fn from_arg(raw: u32) -> Self {
                 $name(raw)
             }
@@ -222,7 +217,6 @@ impl TypedArg for Capacity {}
 impl<E> FromArg for TextIn<E> {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self {
         TextIn(Va::new(raw), PhantomData)
     }
@@ -231,7 +225,6 @@ impl<E> FromArg for TextIn<E> {
 impl<E> FromArg for TextOut<E> {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self {
         TextOut(Va::new(raw), PhantomData)
     }
@@ -240,7 +233,6 @@ impl<E> FromArg for TextOut<E> {
 impl FromArg for WordInOut {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self {
         WordInOut(Va::new(raw))
     }
@@ -249,7 +241,6 @@ impl FromArg for WordInOut {
 impl FromArg for TaskHandle {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self {
         TaskHandle(raw)
     }

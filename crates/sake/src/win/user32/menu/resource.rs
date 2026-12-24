@@ -61,7 +61,6 @@ impl Form {
     /// - 後: 0 は古い形、1 は拡張の形 @kani(menu_template_words) @test(sake::guests menuload::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 版はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(u16) -> Option<Form>)]
     const fn of(version: u16) -> Option<Form> {
         match version {
             0 => Some(Form::Old),
@@ -91,7 +90,6 @@ impl Header {
     /// - 後: 渡したとおりの欄。持ち主が描く項目のデータは名前の番地 @test(sake::guests menuodd::the_default_host_matches_windows) @test(sake::guests menuload::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self, Option<u32>, Option<Vec<u16>>, u32) -> Fields)]
     fn fields(self, id: Option<u32>, text: Option<Vec<u16>>, at: u32) -> Fields {
         let data = self.kind.has(MFT_OWNERDRAW).then_some(at);
         Fields { id, kind: Some(self.kind), state: Some(self.state), text: Some(Label::of(text)), data, ..Fields::default() }
@@ -105,7 +103,6 @@ impl Header {
 /// - 後: 旗のとおりの見出し @kani(menu_template_words) @test(sake::guests menuload::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Option<Header>)]
 fn old_header(flags: u32) -> Option<Header> {
     const STATES: u32 = MFS_GRAYED | MFS_DISABLED | MFS_CHECKED;
     if flags & !(KINDS | STATES | MF_POPUP | MF_END) != 0 {
@@ -121,7 +118,6 @@ fn old_header(flags: u32) -> Option<Header> {
 /// - 後: 欄のとおりの見出し @kani(menu_template_words) @test(sake::guests menuload::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<Header>)]
 fn extended_header(kind: u32, state: u32, info: u32) -> Option<Header> {
     if info & !(HAS_SUBMENU | MF_END) != 0 {
         return None;
@@ -136,7 +132,6 @@ fn extended_header(kind: u32, state: u32, info: u32) -> Option<Header> {
 /// - 後: 渡したとおりの見出し。ビットマップの種類のビット (0x0004) は右寄せと読む @kani(menu_template_words) @test(sake::guests menuflag::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32, u32, bool, bool) -> Option<Header>)]
 fn header(kind: u32, state: u32, popup: bool, last: bool) -> Option<Header> {
     let right = if kind & MFT_BITMAP == 0 { 0 } else { MFT_RIGHTJUSTIFY };
     let kind = Kind::of(kind & !MFT_BITMAP | right).filter(|kind| !kind.has(MFT_RIGHTORDER))?;
@@ -220,7 +215,6 @@ impl Reader<'_> {
     /// - 後: 雛形の番地に、読む位置を足したもの @test(sake::guests menuload::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Self) -> Result<u32, End>)]
     fn here(&self) -> Result<u32, End> {
         let at = u32::try_from(self.at).map_err(|_| unsupported(self.api, User32Case::BrokenMenuResource))?;
         Ok(self.base.wrapping_add(at))

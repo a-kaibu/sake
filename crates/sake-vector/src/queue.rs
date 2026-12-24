@@ -52,7 +52,6 @@ impl Queue {
     /// - 後: 一番内側の切り抜きの範囲。切り抜きが無ければ `whole` @test(sake::guests d2dorder::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 範囲はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self, Area) -> Area)]
     pub fn room(&self, whole: Area) -> Area {
         self.clips.last().map_or(whole, Clip::area)
     }

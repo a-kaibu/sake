@@ -46,7 +46,6 @@ enum Form {
 /// - 後: 8 単位までの空でない名前だけか、それに点と 3 単位までの空でない拡張子が続けば真 (点は一つまで。文字の種類は見ない) @kani(short_name_shapes) @test(sake::guests searchpath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 fn short_shaped(name: &[u16]) -> bool {
     let mut base = 0_usize;
     let mut extension = None;

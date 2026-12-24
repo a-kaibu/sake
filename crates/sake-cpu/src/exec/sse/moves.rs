@@ -15,7 +15,6 @@ use crate::exec::{Bus, Ctx, Done, Exit, Store, address_of};
 /// - 後: 選んだバイトだけを書く書き込み。どのバイトも選ばなければ何も書かない @test(sse_instructions_match_the_cpu) @test(mmx_instructions_match_the_cpu)
 ///
 /// 篩型で絞らない: バイトの並びは長さに関わらず先頭から読み、値は篩型に載らない
-#[flux_rs::spec(fn(&[u8], &[u8], u32) -> Done)]
 pub(super) fn masked(data: &[u8], selector: &[u8], addr: u32) -> Done {
     let mut chosen = 0u32;
     for (index, byte) in (0u32..32).zip(selector) {

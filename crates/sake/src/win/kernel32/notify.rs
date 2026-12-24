@@ -56,7 +56,6 @@ const UNMEASURED: u32 = 0x160;
 /// - 後: 空か、FILE_NOTIFY_CHANGE_* でないビットがあれば `Invalid`、[`UNMEASURED`] があれば `Unmeasured`、他はその種類の組 @kani(change_filter) @test(sake::guests chgnotif::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: フィルタはどの値でも (範囲で分けるだけ)
-#[flux_rs::spec(fn(u32) -> Filter)]
 const fn filter_of(bits: u32) -> Filter {
     match Kinds::of_filter(bits & !UNMEASURED) {
         Some(kinds) if bits & UNMEASURED == 0 => Filter::Kinds(kinds),
@@ -184,7 +183,6 @@ pub(in crate::win) fn copied(core: &mut Core, env: &mut Env<'_>, to: &FoldedPath
 /// - 後: 属性と書いた時刻、`before` が 0 でなければ大きさも (guest/chgkinds.golden の truncate・truncate.empty) @kani(replaced_file_kinds)
 ///
 /// 篩型で絞らない: 長さはどの値でも (0 と比べるだけ)
-#[flux_rs::spec(fn(u64) -> Kinds)]
 pub(in crate::win) const fn emptied(before: u64) -> Kinds {
     Kinds::ATTRIBUTES.with(Kinds::LAST_WRITE).with(Kinds::SIZE.when(before > 0))
 }
@@ -210,7 +208,6 @@ pub(in crate::win) fn written(core: &mut Core, env: &mut Env<'_>, written: Optio
 /// - 後: 通知が一つも無い (伝える相手がいない) @test(sake::guests filelock::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前と場合はどの値でも (返すだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, Kernel32Case) -> Result<(), End>)]
 pub(in crate::win) fn refuse_watched(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, case: Kernel32Case) -> Result<(), End> {
     if ctx.core().watches.is_empty() { Ok(()) } else { Err(unsupported(api, case)) }
 }
@@ -306,7 +303,6 @@ pub(in crate::win) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, watch: ChangeWatc
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Option<ChangeWatch>, End>)]
 fn watch_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Option<ChangeWatch>, End> {
     if handle == INVALID_HANDLE_VALUE {
         return Ok(None);

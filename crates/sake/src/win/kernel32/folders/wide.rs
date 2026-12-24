@@ -56,7 +56,6 @@ impl Shape {
     /// - 後: 単位の数と、最後の単位が `\\` か @test(sake::guests temppathw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (数えるだけ)
-    #[flux_rs::spec(fn(&[u16]) -> Result<Shape, End>)]
     fn of(units: &[u16]) -> Result<Shape, End> {
         Ok(Shape { len: u32::try_from(units.len()).map_err(|_| state("一時のディレクトリの名前の長さ"))?, closed: units.last() == Some(&BACKSLASH) })
     }
@@ -67,7 +66,6 @@ impl Shape {
     /// - 後: 区切りで終わればその長さ、他は 1 を足した長さ @kani(temp_path_answers)
     ///
     /// 篩型で絞らない: 形はどの値でも (足すだけ)
-    #[flux_rs::spec(fn(Shape) -> u32)]
     const fn ended(self) -> u32 {
         if self.closed { self.len } else { self.len.saturating_add(1) }
     }
@@ -91,7 +89,6 @@ enum TempText {
 /// - 後: 値が終わりの 0 と一緒に収まらなければ全て 0 と、値に区切りを足して 0 を含めた長さ。収まれば、区切りで終わる名前も収まるなら書いてその長さ、完全な名前だけが収まるならそれと、区切りと 0 を含めた長さ @kani(temp_path_answers) @test(sake::guests temppathw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(Shape, Shape, u32) -> Option<(TempText, u32)>)]
 const fn temp_answer(raw: Shape, full: Shape, size: u32) -> Option<(TempText, u32)> {
     if raw.len >= size {
         return Some((TempText::Zeros, raw.ended().saturating_add(1)));

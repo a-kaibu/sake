@@ -18,7 +18,6 @@ use super::object::Gear;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dinput8>, Option<Hwnd>) -> Front)]
 pub(super) fn front(ctx: &Ctx<'_, '_, Dinput8>, window: Option<Hwnd>) -> Front {
     let user = &ctx.view().user32;
     let losses = window.and_then(|hwnd| user.window(hwnd.0)).map(|window| window.deactivations);
@@ -26,7 +25,6 @@ pub(super) fn front(ctx: &Ctx<'_, '_, Dinput8>, window: Option<Hwnd>) -> Front {
 }
 
 /// 今までに届いた、装置 `gear` のキーの出来事の数 (user32 の走査コードの表)。マウスの状態は取得の前の出来事も含むので 0。
-#[flux_rs::spec(fn(&Ctx<Dinput8>, Gear) -> u64)]
 pub(super) const fn events(ctx: &Ctx<'_, '_, Dinput8>, gear: Gear) -> u64 {
     let desktop = &ctx.view().user32.desktop;
     match gear {
@@ -47,7 +45,6 @@ pub(super) const fn travel(ctx: &Ctx<'_, '_, Dinput8>) -> Travel {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: どのボタンの組でも (読むだけ)
-#[flux_rs::spec(fn(&Ctx<Dinput8>) -> [u8; 3])]
 pub(super) fn buttons(ctx: &Ctx<'_, '_, Dinput8>) -> [u8; 3] {
     ctx.view().user32.desktop.pointer.buttons()
 }
@@ -59,7 +56,6 @@ pub(super) fn buttons(ctx: &Ctx<'_, '_, Dinput8>) -> [u8; 3] {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Ctx<Dinput8>, u64) -> [u8; 256])]
 pub(super) fn keys_since(ctx: &Ctx<'_, '_, Dinput8>, since: u64) -> [u8; 256] {
     ctx.view().user32.desktop.scans.since(since)
 }
@@ -72,7 +68,6 @@ pub(super) fn keys_since(ctx: &Ctx<'_, '_, Dinput8>, since: u64) -> [u8; 256] {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dinput8>, &str, Hwnd) -> Result<bool, End>)]
 pub(super) fn attachable(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, hwnd: Hwnd) -> Result<bool, End> {
     match ctx.view().user32.window(hwnd.0).map(|window| &window.family) {
         Some(Family::Top | Family::Owned { .. }) => Ok(true),

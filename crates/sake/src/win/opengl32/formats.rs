@@ -70,7 +70,6 @@ impl Answer {
     /// - 後: 値は `value`、エラーは `None` @test(sake::guests pixopen::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(u32) -> Answer)]
     pub(in crate::win) const fn quiet(value: u32) -> Answer {
         Answer { value, error: None }
     }

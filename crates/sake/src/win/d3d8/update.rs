@@ -30,7 +30,6 @@ const X8R8G8B8: u32 = 22;
 /// - 後: 座標を `level` 回半分にし (手前の端は切り捨て、奥の端は切り上げ)、塊の境へ広げた範囲 @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8reset::the_default_host_matches_windows) @kani(d3d8_dirty_levels)
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(Area, u32, Shape) -> Option<Area>)]
 pub(super) fn level_part(part: Area, level: u32, shape: Shape) -> Option<Area> {
     let packing = packing(shape.format)?;
     let low = |at: u32| at.checked_shr(level);
@@ -51,7 +50,6 @@ pub(super) fn level_part(part: Area, level: u32, shape: Shape) -> Option<Area> {
 /// - 後: 一枚のバイト数の `slice` 倍 @test(sake::guests d3d8reset::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(Shape, u32) -> Option<usize>)]
 fn slice_at(shape: Shape, slice: u32) -> Option<usize> {
     let (pitch, rows) = shape.rows().ok()?;
     Some(host_len(pitch.checked_mul(rows)?.checked_mul(slice)?))
@@ -84,7 +82,6 @@ fn copy_area(from: &[u8], into: &mut [u8], shapes: (Shape, Shape), part: Area) -
 /// - 後: 元の段が多い分。種類が同じで、初めの段の大きさか、飛ばした後の初めの段の大きさが同じ平らなテクスチャか、形の全て同じテクスチャの組だけ @test(sake::guests d3d8reset::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない (形を比べるだけ)
-#[flux_rs::spec(fn(&Texture, &Texture) -> Option<u32>)]
 fn skipped(from: &Texture, into: &Texture) -> Option<u32> {
     let skip = from.levels.saturating_sub(into.levels);
     let size = |shape: Shape| (shape.width, shape.height, shape.depth);
@@ -145,7 +142,6 @@ pub(super) fn update_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target)
 /// - 後: 面ごとに続く並びでの番号の段 @test(sake::guests d3d8reset::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (数えるだけ)
-#[flux_rs::spec(fn(u32, u32, u32, u32) -> Level)]
 fn level_of(texture: u32, levels: u32, face: u32, level: u32) -> Level {
     Level { texture, index: host_len(face.saturating_mul(levels).saturating_add(level)) }
 }

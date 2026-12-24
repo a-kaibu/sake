@@ -72,7 +72,6 @@ pub fn short(from: Way, to: Way) -> bool {
 /// - 後: どの点も始めの点から離れていなければ `true` @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(Way, [Way; 3]) -> bool)]
 #[must_use]
 pub fn tiny(from: Way, points: [Way; 3]) -> bool {
     points.into_iter().all(|point| {
@@ -87,7 +86,6 @@ pub fn tiny(from: Way, points: [Way; 3]) -> bool {
 /// - 後: 端の点から離れた、一番近い引く点への向き @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(Way, [Way; 3]) -> [Way; 2])]
 #[must_use]
 pub fn tangents(from: Way, [first, second, to]: [Way; 3]) -> [Way; 2] {
     let pick = |ways: [Way; 3], least: Double| {
@@ -103,7 +101,6 @@ pub fn tangents(from: Way, [first, second, to]: [Way; 3]) -> [Way; 2] {
 /// - 後: 離れ方が四分の一画素に入る点と、終わりの点 @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(Way, [Way; 3], Way) -> Vec<(Way, Way, bool)>)]
 #[must_use]
 pub fn stations(from: Way, [first, second, to]: [Way; 3], end: Way) -> Vec<(Way, Way, bool)> {
     let way = |[x, y]: [Double; 2]| Way { x, y };
@@ -128,7 +125,6 @@ struct Line {
 /// - 後: 直線は [`Way::straight`]、曲線は [`Way::bent`] の点。丸い形の長さの無い直線は無い @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&Contour, [Real; 6], bool) -> Vec<Line>)]
 fn stretched(contour: &Contour, matrix: Matrix, round: bool) -> Vec<Line> {
     let (mut source, mut still) = (contour.start, false);
     let mut lines = Vec::new();
@@ -165,7 +161,6 @@ fn stretched(contour: &Contour, matrix: Matrix, round: bool) -> Vec<Line> {
 /// - 後: 塗らない輪郭も、巻き数が 0 でない所が線になる輪郭にする。長さの無い輪郭は端の形だけ。見えないほど細い線は空 @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&Outline, [Real; 6], Real, Look) -> Result<Vec<Contour>, Refusal>)]
 pub fn widened(outline: &Outline, matrix: Matrix, width: Real, look: Look) -> Result<Vec<Contour>, Refusal> {
     let Some(pen) = Pen::new(matrix, width)? else { return Ok(Vec::new()) };
     let round = matches!(outline.kind, Kind::Round(..));
@@ -193,7 +188,6 @@ pub fn widened(outline: &Outline, matrix: Matrix, width: Real, look: Look) -> Re
 /// - 後: 線を囲む輪郭と、平らでない始めの端があればその輪郭 @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&Pen, &Contour, (Vec<Line>, [Real; 6]), Look) -> Option<Vec<Contour>>)]
 fn traced(pen: &Pen, contour: &Contour, (lines, matrix): (Vec<Line>, Matrix), Look { caps: [begin, finish], join, .. }: Look) -> Option<Vec<Contour>> {
     let start = Way::straight(matrix, contour.start);
     let mut rails: Option<(Rails, Way, bool)> = None;

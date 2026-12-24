@@ -57,7 +57,6 @@ const INTEGER_ORDER: [Reg; 6] = [Reg::Edi, Reg::Esi, Reg::Ebx, Reg::Edx, Reg::Ec
 /// - 後: その部分の始めと終わりの位置 (guest/suspend.golden の written) @kani(context_part_ranges)
 ///
 /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<(usize, usize)>)]
 pub(in crate::win::kernel32) const fn part(flag: u32) -> Option<(usize, usize)> {
     match flag {
         1 => Some((CONTROL, EXTENDED)),
@@ -79,7 +78,6 @@ fn put(bytes: &mut [u8], at: usize, value: u32) {
 }
 
 /// `bytes` の `at` バイト目の語 (範囲の外は 0)。
-#[flux_rs::spec(fn(&[u8], usize) -> u32)]
 fn word(bytes: &[u8], at: usize) -> u32 {
     bytes.get(at..at.saturating_add(4)).and_then(|slice| <[u8; 4]>::try_from(slice).ok()).map_or(0, u32::from_le_bytes)
 }
@@ -90,7 +88,6 @@ fn word(bytes: &[u8], at: usize) -> u32 {
 /// - 後: ContextFlags が CONTEXT_FLAGS、デバッグレジスタが 0、x87 が FNSAVE (語の欄の上位 16 ビットは 0) と FXSAVE の形、セレクタが WOW64 の値、汎用レジスタと EFLAGS が `cpu`、EIP が `eip` の CONTEXT @test(sake::guests seh::the_default_host_matches_windows) @test(a_context_round_trips_the_thread_state)
 ///
 /// 篩型で絞らない: 番地はどの値でも (状態を並べるだけ)
-#[flux_rs::spec(fn(&Cpu, u32) -> [u8; 716])]
 pub(in crate::win::kernel32) fn encode(cpu: &Cpu, eip: u32) -> [u8; 716] {
     let mut out = [0u8; 0x2CC];
     put(&mut out, 0, CONTEXT_FLAGS);

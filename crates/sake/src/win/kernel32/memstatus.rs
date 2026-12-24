@@ -49,7 +49,6 @@ const LENGTH_EX: u32 = 64;
 /// - 後: `bytes` と `limit` の小さい方 @kani(memory_status_clamps)
 ///
 /// 篩型で絞らない: 量はどの値でも (上限で切り詰める)
-#[flux_rs::spec(fn(u64, u32) -> u32)]
 fn clamped(bytes: u64, limit: u32) -> u32 {
     u32::try_from(bytes).map_or(limit, |low| low.min(limit))
 }

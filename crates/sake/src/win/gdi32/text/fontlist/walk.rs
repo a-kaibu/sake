@@ -26,7 +26,6 @@ pub struct FontWalk {
 /// - 後: その書体の LOGFONT の名前 @test(the_supplied_list_shows_only_faces_with_files)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(CodePage, Table, u16) -> Option<Vec<u16>>)]
 fn face(page: CodePage, table: Table, index: u16) -> Option<Vec<u16>> {
     match table {
         Table::Fonts => codepage::wide(rows_of(page).get(usize::from(index))?.face, page),
@@ -45,7 +44,6 @@ fn face(page: CodePage, table: Table, index: u16) -> Option<Vec<u16>> {
 /// - 後: 名前を [`held`] で選べれば真 @test(the_supplied_list_shows_only_faces_with_files) @test(every_listed_face_is_found_by_its_name)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Gdi, CodePage, Table, u16) -> bool)]
 fn has_file(gdi: &Gdi, page: CodePage, table: Table, index: u16) -> bool {
     face(page, table, index).is_some_and(|name| {
         let want: Vec<u16> = name.strip_prefix(&[u16::from(b'@')]).unwrap_or(&name).iter().copied().map(upper).collect();
@@ -60,7 +58,6 @@ impl FontWalk {
     /// - 後: `rows` のうち機械の一覧に出す書体 ([`crate::run::FontList::shows`]) を、同じ順に渡す列挙 @test(the_supplied_list_shows_only_faces_with_files) @test(sake::guests fontenum::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Gdi, CodePage, (u32, u32), Table, _) -> FontWalk)]
     pub(super) fn begin(gdi: &Gdi, page: CodePage, (proc_addr, data): (u32, u32), table: Table, rows: impl DoubleEndedIterator<Item = u16>) -> FontWalk {
         let rest = rows.rev().filter(|&index| gdi.font_list.shows(has_file(gdi, page, table, index))).collect();
         FontWalk { proc_addr, data, table, rest }
@@ -85,7 +82,6 @@ impl FontWalk {
     /// - 後: 始めたときの呼び戻しの番地と lParam @test(sake::guests fontenum::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地と値はどの値でも (返すだけ)
-    #[flux_rs::spec(fn(&Self) -> (u32, u32))]
     pub(super) const fn call(&self) -> (u32, u32) {
         (self.proc_addr, self.data)
     }

@@ -56,7 +56,6 @@ fn get_menu_string_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32, u32
 /// - 後: 限りの無い W は初めの単位と名前の長さの所の 0 だけ、他は `bytes` の全て (空なら何も無い) @test(sake::guests menuwide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (切り分けるだけ)
-#[flux_rs::spec(fn(Text, Option<usize>, usize, &[u8]) -> Vec<(u32, &[u8])>)]
 fn written(text: Text, capacity: Option<usize>, units: usize, bytes: &[u8]) -> Vec<(u32, &[u8])> {
     const END: &[u8] = &[0, 0];
     match (text, capacity, u32::try_from(units.saturating_mul(2))) {

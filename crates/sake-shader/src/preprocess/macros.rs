@@ -13,7 +13,6 @@ pub struct Macros(BTreeMap<Vec<u8>, Rc<Macro>>);
 
 impl Macros {
     /// 名前 `name` の中身。
-    #[flux_rs::spec(fn(&Self, &[u8]) -> Option<&Rc<Macro>>)]
     pub fn body(&self, name: &[u8]) -> Option<&Rc<Macro>> {
         self.0.get(name)
     }

@@ -77,7 +77,6 @@ pub enum Delete {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 列挙はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Display) -> Release)]
 #[must_use]
 pub const fn release_answer(display: Display) -> Release {
     match display {
@@ -94,7 +93,6 @@ pub const fn release_answer(display: Display) -> Release {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 列挙はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Display) -> Delete)]
 #[must_use]
 pub const fn delete_answer(display: Display) -> Delete {
     match display {
@@ -110,7 +108,6 @@ pub const fn delete_answer(display: Display) -> Delete {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[u8]) -> bool)]
 #[must_use]
 pub const fn is_display_driver(driver: &[u8]) -> bool {
     driver.eq_ignore_ascii_case(b"DISPLAY")

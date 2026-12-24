@@ -141,7 +141,6 @@ struct Tier<'a> {
 }
 
 /// 値の局所変数。周の入口のレジスタ・EFLAGS の値は、周の入口の局所変数そのもの (写さない)。
-#[flux_rs::spec(fn(&Block, Value) -> u32)]
 fn local(block: &Block, value: Value) -> u32 {
     match block.nodes.get(value.index()) {
         Some(Node::Input(Input::Reg(reg))) => ENTRY.saturating_add(reg.number()),
@@ -154,7 +153,6 @@ fn local(block: &Block, value: Value) -> u32 {
 }
 
 /// 入口の状態 `input` の状態の記憶の中の位置。
-#[flux_rs::spec(fn(Input) -> u32)]
 const fn input_offset(input: Input) -> u32 {
     match input {
         Input::Reg(reg) => abi::REGS.saturating_add(reg.number().saturating_mul(4)),
@@ -179,7 +177,6 @@ const REG_SLOTS: [(u32, u32); 8] = [
 
 impl Tier<'_> {
     /// レジスタの欄 `index` を最後の statepoint が入口の値のまま残すか。
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     fn kept(&self, index: u32) -> bool {
         usize::try_from(index).ok().and_then(|at| self.kept.get(at)).copied().unwrap_or(false)
     }
@@ -361,7 +358,6 @@ impl Tier<'_> {
 }
 
 /// 状態の記憶の `offset` への 4 バイトの揃えの即値。
-#[flux_rs::spec(fn(u32) -> wasm_encoder::MemArg)]
 fn at_state(offset: u32) -> wasm_encoder::MemArg {
     at(offset, 2)
 }
@@ -438,7 +434,6 @@ pub(crate) fn optimize<M: Isa, R: Meter + ?Sized>(lifted: Block<M>, passes: Pass
 #[must_use]
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
-#[flux_rs::spec(fn(&Head, &Block) -> Option<Vec<u8>>)]
 pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     module_with_exits(head, block, true, sake_cpu::ieee::Size::Double)
 }
@@ -450,7 +445,6 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
 /// - 後: 一つなら [`module_with_exits`]、二つ以上なら [`region::module`] @test(joined_programs_match_the_reference)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
-#[flux_rs::spec(fn(&Head, &[Block], bool, sake_cpu::ieee::Size) -> Option<Vec<u8>>)]
 pub(crate) fn module_of(head: &Head, blocks: &[Block], compact_exits: bool, native: sake_cpu::ieee::Size) -> Option<Vec<u8>> {
     match blocks {
         [block] => module_with_exits(head, block, compact_exits, native),
@@ -472,7 +466,6 @@ fn placed(effect: &sake_ssa::ir::Effect) -> impl Iterator<Item = Value> {
 /// - 後: module と同じ境界の Wasm を作る。compact_exits は出口の命令の書き方だけを、native は `env.float` の無い頭のブロックが x87 を計算する精度を選ぶ @test(compact_exits_are_enabled_by_default_and_change_only_the_emission)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
-#[flux_rs::spec(fn(&Head, &Block, bool, sake_cpu::ieee::Size) -> Option<Vec<u8>>)]
 pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool, native: sake_cpu::ieee::Size) -> Option<Vec<u8>> {
     let sketch = Sketch::alone(block, x87::Form::of(head, native))?;
     let Sketch { last, count, need, loops, .. } = sketch;

@@ -35,7 +35,6 @@ include!(concat!(env!("OUT_DIR"), "/sortkey932_table.rs"));
 /// - 後: 1 バイトの 0x80・0xA0-0xDF・0xFD-0xFF は 0 から 67、2 バイトはその後に先頭と後のバイトの順
 ///
 /// 篩型で絞らない: 文字の値は u16 の全ての値をとる (932 の文字でない値は None)
-#[flux_rs::sig(fn(u16) -> Option<u16>)]
 pub(super) fn ordinal(code: u16) -> Option<u16> {
     let [lead, trail] = code.to_be_bytes();
     let trail_wide = u16::from(trail);
@@ -98,7 +97,6 @@ pub(super) struct Primaries {
 /// - 後: ASCII は [`weight`] の主の重み、他は guest/sortkey932.txt の表の主の重みを並べ (列の終わりの先頭のバイトは [`LONE_LEAD`](super::LONE_LEAD))、`CONTEXT_932` の文字で切る。一つだけのバイトは guest/lonebyte.ja-golden のキーの主の重み @test(the_measured_pairs_order_like_windows) @test(sake::guests lonebyte_matches_japanese_windows)
 ///
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる
-#[flux_rs::sig(fn(&[u8], Rules) -> Option<Primaries>)]
 pub(super) fn primaries(text: &[u8], rules: Rules) -> Option<Primaries> {
     // 一つだけのバイトは、前の文字で変わる文字も主の重みの無い文字も、測ったキーがある。
     if let [byte] = text && let Some(key) = byte.checked_sub(0x80).and_then(|at| super::LONE_KEYS.get(usize::from(at))) {
@@ -146,7 +144,6 @@ pub(super) fn primaries(text: &[u8], rules: Rules) -> Option<Primaries> {
 ///   (区切り 01 は主の重みのバイトより小さい)。他 (同じ列か、切れた所までで決まらない) は `None` @kani(kernel_sort_primary_order)
 ///
 /// 篩型で絞らない: バイトの列はどの長さでも
-#[flux_rs::sig(fn(&[u8], bool, &[u8], bool) -> Option<Ordering>)]
 pub(super) fn order(first: &[u8], first_cut: bool, second: &[u8], second_cut: bool) -> Option<Ordering> {
     if let Some((a, b)) = first.iter().zip(second).find(|(a, b)| a != b) {
         return Some(a.cmp(b));

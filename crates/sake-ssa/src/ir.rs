@@ -34,7 +34,6 @@ impl Value {
     ///
     /// 篩型で絞らない: 番号は任意の 32 ビット。ブロックの表の中にあることは表ごとの関係で、一つの値の篩型には書けない
     #[must_use]
-    #[flux_rs::spec(fn(Value) -> usize)]
     pub fn index(self) -> usize {
         position(self.0)
     }
@@ -47,7 +46,6 @@ impl Value {
     ///
     /// 篩型で絞らない: 位置はどの値でも (収まらなければ拒む)
     #[must_use]
-    #[flux_rs::spec(fn(usize) -> Option<Value>)]
     pub fn at(at: usize) -> Option<Value> {
         u32::try_from(at).ok().map(Value)
     }
@@ -65,7 +63,6 @@ impl EffectId {
     ///
     /// 篩型で絞らない: 番号は任意の 32 ビット。ブロックの列の中にあることは列ごとの関係で、一つの番号の篩型には書けない
     #[must_use]
-    #[flux_rs::spec(fn(EffectId) -> usize)]
     pub fn index(self) -> usize {
         position(self.0)
     }
@@ -78,7 +75,6 @@ impl EffectId {
     ///
     /// 篩型で絞らない: 位置はどの値でも (収まらなければ拒む)
     #[must_use]
-    #[flux_rs::spec(fn(usize) -> Option<EffectId>)]
     pub fn at(at: usize) -> Option<EffectId> {
         u32::try_from(at).ok().map(EffectId)
     }
@@ -91,7 +87,6 @@ impl EffectId {
 /// - 後: 番号 `number` の位置 (収まらなければ usize::MAX) @test(lifted_blocks_and_their_rewrites_match_the_reference)
 ///
 /// 篩型で絞らない: 番号は任意の 32 ビット
-#[flux_rs::spec(fn(u32) -> usize)]
 pub(crate) fn position(number: u32) -> usize {
     usize::try_from(number).unwrap_or(usize::MAX)
 }
@@ -253,7 +248,6 @@ impl<B: Copy> LazyOp<B> {
     ///
     /// 篩型で絞らない: フラグのビットの並びをそのまま返し、添字・長さには使わない
     #[must_use]
-    #[flux_rs::spec(fn(LazyOp<B>) -> u32)]
     pub const fn defines(self) -> u32 {
         if self.keeps_carry { sake_cpu::Flags::STATUS & !sake_cpu::Flags::CF } else { sake_cpu::Flags::STATUS }
     }
@@ -311,7 +305,6 @@ impl LazyOp {
     ///
     /// 篩型で絞らない: 番号は全ての値を受け付け、範囲の外は `None` で拒む (全関数)
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Option<LazyOp>)]
     pub fn from_code(code: u32) -> Option<LazyOp> {
         LazyOp::ALL.into_iter().find(|op| op.code() == code)
     }
@@ -323,7 +316,6 @@ impl LazyOp {
     ///
     /// 篩型で絞らない: フラグの値と引数は任意の 32 ビット (合わせはビット演算で、値は篩型に載らない)
     #[must_use]
-    #[flux_rs::spec(fn(LazyOp, u32, u32, u32) -> u32)]
     pub const fn apply(self, a: u32, b: u32, prior: u32) -> u32 {
         let update = match self.kind {
             LazyKind::Add => sake_cpu::alu::add(self.width, a, b, false).1,
@@ -402,7 +394,6 @@ impl<M: Isa> Step<M> {
     ///
     /// 篩型で絞らない: 範囲の外の番号は作用の列を読む所が拒む
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Range<u32>)]
     pub const fn range(&self) -> Range<u32> {
         self.first..self.end
     }
@@ -494,7 +485,6 @@ impl<M: Isa> Block<M> {
     ///
     /// 篩型で絞らない: 表の長さはブロックごとに違い、外なら拒む
     #[must_use]
-    #[flux_rs::spec(fn(&Self, usize) -> Option<_>)]
     pub fn node_at(&self, at: usize) -> Option<NodeOf<M>> {
         self.nodes.get(at).copied()
     }
@@ -507,7 +497,6 @@ impl<M: Isa> Block<M> {
     ///
     /// 篩型で絞らない: 表の長さはブロックごとに違い、外なら拒む
     #[must_use]
-    #[flux_rs::spec(fn(&Self, usize) -> Option<M::Effect>)]
     pub fn effect(&self, at: usize) -> Option<M::Effect> {
         self.effects.get(at).copied()
     }
@@ -538,7 +527,6 @@ impl<M: Isa> Block<M> {
     ///
     /// 篩型で絞らない: 作用の数は列の長さで、範囲が外なら拒む
     #[must_use]
-    #[flux_rs::spec(fn(&Self, &Step<M>) -> Option<&[M::Effect]>)]
     pub fn effects_of(&self, step: &Step<M>) -> Option<&[M::Effect]> {
         self.effects.get(position(step.first)..position(step.end))
     }
@@ -562,7 +550,6 @@ impl<M: Isa> Block<M> {
     ///
     /// 篩型で絞らない: 表の長さは値の数と同じだが、長さの関係は繰り返しの不変条件が要り篩型では追えない
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Option<Vec<u32>>)]
     pub fn times(&self) -> Option<Vec<u32>> {
         let mut times: Vec<u32> = Vec::with_capacity(self.nodes.len());
         let mut loaded = alloc::vec![false; self.effects.len()];
@@ -604,7 +591,6 @@ impl<M: Isa> Block<M> {
     ///
     /// 篩型で絞らない: 並べた番号と時の表の長さは値の数と同じだが、長さの関係は繰り返しの不変条件が要り篩型では追えない
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Option<(Vec<usize>, Vec<u32>)>)]
     pub fn schedule(&self) -> Option<(Vec<usize>, Vec<u32>)> {
         let times = self.times()?;
         let mut order: Vec<usize> = (0..self.nodes.len()).collect();
@@ -633,7 +619,6 @@ impl<M: Isa> Block<M> {
     ///
     /// 篩型で絞らない: 表の長さは値の数と同じだが、長さの関係は繰り返しの不変条件が要り篩型では追えない
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Option<Vec<u32>>)]
     pub fn checked_times(&self) -> Option<Vec<u32>> {
         self.times().filter(|times| self.effects_and_states_ok(times))
     }
@@ -678,7 +663,6 @@ impl<M: Isa> Block<M> {
     }
 
     /// 作用の範囲・順と statepoint の値を確かめる。
-    #[flux_rs::spec(fn(&Self, &[u32]) -> bool)]
     fn effects_and_states_ok(&self, times: &[u32]) -> bool {
         let time = |value: Value| times.get(value.index()).copied();
         // 番号が 32 ビットに収まらない作用は、値からも欄の読み出しからも指せないので約束を守らない。

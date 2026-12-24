@@ -44,7 +44,6 @@ const CACHE_CELL: u32 = 16;
 /// - 後: (SCRIPT_PROPERTIES の並びの始まり、SCRIPT_CACHE の区画の始まり) の領域の先頭からの位置。どちらも並びの長さで決まる @kani(usp10_layout_fits)
 ///
 /// 篩型で絞らない: 表の長さで決まる値 (範囲は usp10_layout_fits が確かめる)
-#[flux_rs::sig(fn() -> (u32, u32))]
 pub(super) const fn layout() -> (u32, u32) {
     const RECORDS: u32 = SCRIPT_COUNT * 4;
     const CELLS: u32 = (SCRIPT_COUNT * 12).next_multiple_of(CACHE_CELL);
@@ -135,7 +134,6 @@ fn script_get_properties(ctx: &mut Ctx<'_, '_, Usp10>, (out, count): (Va, Va)) -
 /// - 後: 主の言語を上に、英語を下に持つ語と、1 @kani(usp10_digit_substitution) @test(sake::guests dxfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ロケールはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32, CodePage) -> Option<[u32; 2]>)]
 pub(super) const fn digit_substitution(locale: u32, code_page: CodePage) -> Option<[u32; 2]> {
     const ENGLISH: u32 = 0x0009_0009;
     const JAPANESE: u32 = 0x0011_0009;

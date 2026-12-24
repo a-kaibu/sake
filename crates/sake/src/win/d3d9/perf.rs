@@ -51,7 +51,6 @@ impl Mark {
     /// - 後: 印の始まりと終わりは -1、他は 0。初めて探すのは最初の D3DPERF_EndEvent だけ @kani(d3d9_marker_answers) @test(sake::guests d3d9perf::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: どの組も (分けるだけ)
-    #[flux_rs::spec(fn(Self, bool) -> Option<(u32, bool)>)]
     const fn answer(self, sought: bool) -> Option<(u32, bool)> {
         let value = match self {
             Mark::End => return Some((NO_LEVEL, !sought)),

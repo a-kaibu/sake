@@ -22,7 +22,6 @@ use super::Dxgi;
 /// - 後: (0, 0) から実行の設定の画面の大きさまで @test(sake::guests dxgifirst::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 状態の値を返すだけ
-#[flux_rs::spec(fn(&Ctx<Dxgi>) -> Rect)]
 pub(super) const fn screen(ctx: &Ctx<'_, '_, Dxgi>) -> Rect {
     desktop_rect(ctx.view().user32.desktop.screen)
 }

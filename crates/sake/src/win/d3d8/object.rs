@@ -104,7 +104,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 種類がただ一つに決めるインターフェイス @test(sake::guests d3d8init::the_default_host_matches_windows) @kani(d3d8_kind_interfaces)
-    #[flux_rs::spec(fn(&Self) -> Face)]
     pub(super) const fn face(&self) -> Face {
         match self {
             Kind::Factory => Face::Factory,
@@ -124,7 +123,6 @@ impl Face {
     ///
     /// # 契約
     /// - 後: インターフェイスの表 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> &Interface)]
     const fn interface(self) -> &'static Interface {
         match self {
             Face::Factory => &vtables::IDIRECT3D8,
@@ -188,7 +186,6 @@ impl Object {
     /// - 後: 見せる参照が 0 でなければ真 @test(sake::guests d3d8init::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub(super) const fn is_held(&self) -> bool {
         self.refs > 0
     }
@@ -203,7 +200,6 @@ impl D3d8 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Object, End>)]
     pub(super) fn object(&self, api: &'static str, this: u32) -> Result<&Object, End> {
         self.objects.get(&this).ok_or(unsupported(api, D3d8Case::NotDirect3dObject))
     }
@@ -230,7 +226,6 @@ impl D3d8 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<(), End>)]
     pub(super) fn factory(&self, api: &'static str, this: u32) -> Result<(), End> {
         if matches!(self.object(api, this)?.kind, Kind::Factory) { Ok(()) } else { Err(unsupported(api, D3d8Case::NotDirect3dObject)) }
     }
@@ -243,7 +238,6 @@ impl D3d8 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Device, End>)]
     pub(super) fn device(&self, api: &'static str, this: u32) -> Result<&Device, End> {
         let Kind::Device(device) = &self.object(api, this)?.kind else {
             return Err(unsupported(api, D3d8Case::NotDirect3dObject));
@@ -276,7 +270,6 @@ impl D3d8 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Chain, End>)]
     pub(super) fn chain(&self, api: &'static str, this: u32) -> Result<&Chain, End> {
         let Kind::Chain(chain) = &self.object(api, this)?.kind else {
             return Err(unsupported(api, D3d8Case::NotDirect3dObject));
@@ -292,7 +285,6 @@ impl D3d8 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Texture, End>)]
     pub(super) fn texture(&self, api: &'static str, this: u32) -> Result<&Texture, End> {
         let Kind::Texture(texture) = &self.object(api, this)?.kind else {
             return Err(unsupported(api, D3d8Case::NotDirect3dObject));
@@ -325,7 +317,6 @@ impl D3d8 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Buffer, End>)]
     pub(super) fn buffer(&self, api: &'static str, this: u32) -> Result<&Buffer, End> {
         let (Kind::Vertices(buffer) | Kind::Indices(buffer)) = &self.object(api, this)?.kind else {
             return Err(unsupported(api, D3d8Case::NotDirect3dObject));
@@ -341,7 +332,6 @@ impl D3d8 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Level>)]
     pub(super) fn level(&self, this: u32) -> Option<Level> {
         match self.objects.get(&this)?.kind {
             Kind::Level(level) | Kind::Volume(level) => Some(level),
@@ -357,7 +347,6 @@ impl D3d8 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Image, End>)]
     pub(super) fn image(&self, api: &'static str, this: u32) -> Result<&Image, End> {
         if let Some(level) = self.level(this) {
             return self.texture(api, level.texture)?.images.get(level.index).ok_or(state("面の指すテクスチャの段が無い"));
@@ -394,7 +383,6 @@ impl D3d8 {
     /// - 後: テクスチャの段ならテクスチャ、他は `this` @test(sake::guests d3d8init::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
     fn counted(&self, this: u32) -> u32 {
         self.level(this).map_or(this, |level| level.texture)
     }
@@ -407,7 +395,6 @@ impl D3d8 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<u32, End>)]
     pub(super) fn owner(&self, api: &'static str, this: u32) -> Result<u32, End> {
         self.object(api, self.counted(this))?.owner.ok_or(unsupported(api, D3d8Case::NotDirect3dObject))
     }
@@ -418,7 +405,6 @@ impl D3d8 {
     /// - 後: 一つでも満たせば真 @test(sake::guests d3d8init::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32, fn(&Kind) -> bool) -> bool)]
     pub(super) fn any_held(&self, device: u32, lost: fn(&Kind) -> bool) -> bool {
         self.objects.values().any(|object| object.owner == Some(device) && object.is_held() && lost(&object.kind))
     }

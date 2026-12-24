@@ -159,7 +159,6 @@ fn row(at: &mut Cursor<'_>) -> Option<Row> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (無ければ Err で返す)
-#[flux_rs::spec(fn(u8) -> Result<Source, NeError>)]
 const fn source(number: u8) -> Result<Source, NeError> {
     match number & 0x0F {
         0 => Ok(Source::LowByte),
@@ -178,7 +177,6 @@ const fn source(number: u8) -> Result<Source, NeError> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (無ければ Err で返す)
-#[flux_rs::spec(fn(u16, u16) -> Result<usize, NeError>)]
 fn module(number: u16, count: u16) -> Result<usize, NeError> {
     match usize::from(number).checked_sub(1) {
         Some(at) if number <= count => Ok(at),
@@ -221,7 +219,6 @@ fn target(row: &Row, limits: &Limits<'_>) -> Result<Target, NeError> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 位置はどの値でも (外なら Err で返す)
-#[flux_rs::spec(fn(&[u8], u16, Source) -> Result<u16, NeError>)]
 fn inside(contents: &[u8], offset: u16, source: Source) -> Result<u16, NeError> {
     let start = usize::from(offset);
     match contents.get(start..start.saturating_add(source.width())) {

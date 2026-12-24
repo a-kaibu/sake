@@ -92,7 +92,6 @@ impl Settings {
     /// - 後: [`Habits::START`] の、優先度の上げ方だけをプロセスのものにした設定 @kani(thread_settings)
     ///
     /// 篩型で絞らない: 整数を受け取らず、設定を写すだけ
-    #[flux_rs::spec(fn(Self) -> Habits)]
     pub(in crate::win) const fn habits(self) -> Habits {
         Habits { boost_disabled: self.boost_disabled, ..Habits::START }
     }
@@ -155,7 +154,6 @@ impl Habits {
 /// - 後: `asked` に、`before` の [`NO_ALIGNMENT_FAULT`] を残したもの @kani(process_error_modes)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 const fn combined(before: u32, asked: u32) -> u32 {
     asked | (before & NO_ALIGNMENT_FAULT)
 }
@@ -180,7 +178,6 @@ fn own<R>(ctx: &mut Ctx<'_, '_, Kernel32>, act: impl FnOnce(&mut Habits) -> R) -
 /// - 後: 一つでも持てば `Ok` @kani(handle_rights) @test(sake::guests procthr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32, u32) -> Result<(), WinError>)]
 pub(super) const fn granted(access: u32, right: u32) -> Result<(), WinError> {
     if access & right != 0 { Ok(()) } else { Err(WinError::ACCESS_DENIED) }
 }
@@ -192,7 +189,6 @@ pub(super) const fn granted(access: u32, right: u32) -> Result<(), WinError> {
 /// - 後: 疑似ハンドルなら全ての権利、自分のプロセスのハンドルならそれを開いた権利、プロセスでなければ ERROR_INVALID_HANDLE @test(sake::guests procthr::the_default_host_matches_windows) @test(sake::guests othermem::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Result<u32, WinError>, End>)]
 pub(super) fn own_access(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Result<u32, WinError>, End> {
     if handle == CURRENT_PROCESS {
         return Ok(Ok(u32::MAX));
@@ -214,7 +210,6 @@ pub(super) fn own_access(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle:
 /// - 後: 疑似ハンドルか、`right` のどれかを持つ自分のプロセスのハンドルなら `Ok`、権利が無ければ ERROR_ACCESS_DENIED、プロセスでなければ ERROR_INVALID_HANDLE @test(sake::guests procthr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32, u32) -> Result<Result<(), WinError>, End>)]
 pub(super) fn own_process(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, right: u32) -> Result<Result<(), WinError>, End> {
     Ok(own_access(ctx, api, handle)?.and_then(|access| granted(access, right)))
 }

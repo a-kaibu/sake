@@ -109,7 +109,6 @@ impl<'a> Pen<'a> {
     /// - 後: 画素の番号 @test(fragments_pass_every_test)
     ///
     /// 篩型で絞らない: どの点でも (外は拒む)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> Option<usize>)]
     const fn place(&self, x: u32, y: u32) -> Option<usize> {
         if self.bounds().contains(x, y) { self.frame.spot(x, y) } else { None }
     }
@@ -291,7 +290,6 @@ impl Storing {
     /// - 後: 成分ごとの最も大きい値を掛け、面と画素の丸め方で足す値を足して切り捨てた値。無い成分は 0 @test(colors_are_rounded_as_measured)
     ///
     /// 篩型で絞らない: ビット数は形式の表が決める
-    #[flux_rs::spec(fn(&Self, [f32; 4], [u8; 4]) -> [u8; 4])]
     fn stored(&self, color: [f32; 4], bits: [u8; 4]) -> [u8; 4] {
         let [red, green, blue, alpha] = color;
         let [red_bits, green_bits, blue_bits, alpha_bits] = bits;
@@ -305,7 +303,6 @@ impl Storing {
     /// - 後: ディザの値、0、1/32、半分のどれか @test(colors_are_rounded_as_measured)
     ///
     /// 篩型で絞らない: ビット数は形式の表が決める
-    #[flux_rs::spec(fn(&Self, u8) -> f32)]
     fn added(&self, bits: u8) -> f32 {
         if let Some(threshold) = self.threshold {
             return threshold;

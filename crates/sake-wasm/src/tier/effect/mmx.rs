@@ -97,7 +97,6 @@ const fn mix(op: Mix) -> Pair {
 /// - 後: 下の 64 ビットの 16 ビットの欄 i が、元の欄 (order >> 2i) & 3 になるバイトの並び @test(every_mmx_instruction_is_computed_in_the_optimizing_tier)
 ///
 /// 篩型で絞らない: 即値は 8 ビットの全ての値を受け付け、並びは下位 2 ビットずつで決まる
-#[flux_rs::spec(fn(u8) -> [u8; 16])]
 fn words(order: u8) -> [u8; 16] {
     let mut bytes = [0u8; 16];
     for (at, pair) in (0u32..).zip(bytes.as_chunks_mut::<2>().0) {

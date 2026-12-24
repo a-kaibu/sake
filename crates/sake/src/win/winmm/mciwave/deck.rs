@@ -40,7 +40,6 @@ impl Travel {
     /// - 後: 止まっていればその位置。鳴っていれば、経過の間に鳴る整数のフレームを足した位置で、`end` で止まる @kani(mci_wave_position)
     ///
     /// 篩型で絞らない: 位置はどの値でも (`end` で止まる)
-    #[flux_rs::spec(fn(Travel, Pcm, u32, Instant) -> u32)]
     pub(super) fn position(self, pcm: Pcm, end: u32, now: Instant) -> u32 {
         match self {
             Travel::Stopped { at } | Travel::Paused { at } => at,
@@ -137,7 +136,6 @@ impl Deck {
     /// - 後: 位置のバイト (長さで止まる) @test(ranges_are_checked_in_the_unit)
     ///
     /// 篩型で絞らない: 値はどれでも (長さと比べる)
-    #[flux_rs::spec(fn(&Deck, &Clip, u32) -> Result<u32, Code>)]
     fn place(&self, clip: &Clip, value: u32) -> Result<u32, Code> {
         let block = u32::from(clip.pcm.block());
         if value > self.unit.measure(clip.len, clip.rate, block) {
@@ -153,7 +151,6 @@ impl Deck {
     /// - 後: from が無ければ今の位置から、to が無ければ終わりまで @test(ranges_are_checked_in_the_unit) @test(sake::guests mciwave::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 範囲はどの値でも (長さと比べる)
-    #[flux_rs::spec(fn(&Self, Reach, Instant) -> Result<(u32, u32), Code>)]
     pub(super) fn range(&self, reach: Reach, now: Instant) -> Result<(u32, u32), Code> {
         let Some(Media { clip, .. }) = &self.media else { return Err(Code::UnsupportedFunction) };
         let from = match reach.from {
@@ -174,7 +171,6 @@ impl Deck {
     /// - 後: 行き先の位置のバイト @test(ranges_are_checked_in_the_unit) @test(sake::guests mciwave::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (長さと比べる)
-    #[flux_rs::spec(fn(&Self, Goal) -> Result<u32, Code>)]
     pub(super) fn goal(&self, goal: Goal) -> Result<u32, Code> {
         let Some(Media { clip, .. }) = &self.media else { return Err(Code::UnsupportedFunction) };
         match goal {

@@ -31,31 +31,26 @@ pub(super) const KEY: [u8; 16] = guid(0x5572_8220, 0xD33C, 0x11CF, [0xBF, 0xC7, 
 pub(super) const AXES: [[u8; 16]; 3] = [axis(0xA36D_02E0), axis(0xA36D_02E1), axis(0xA36D_02E2)];
 
 /// 最初の語が `data1` の、IDirectInput・IDirectInput2 の IID。
-#[flux_rs::spec(fn(u32) -> [u8; 16])]
 const fn old_input(data1: u32) -> [u8; 16] {
     guid(data1, 0xAA8A, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00])
 }
 
 /// 最初の語が `data1` の、IDirectInput7 の IID。
-#[flux_rs::spec(fn(u32) -> [u8; 16])]
 const fn newer_input(data1: u32) -> [u8; 16] {
     guid(data1, 0x236D, 0x11D3, [0x8E, 0x9D, 0x00, 0xC0, 0x4F, 0x68, 0x44, 0xAE])
 }
 
 /// 最初の語が `data1` の、IDirectInputDevice・IDirectInputDevice2 の IID。
-#[flux_rs::spec(fn(u32) -> [u8; 16])]
 const fn old_device(data1: u32) -> [u8; 16] {
     guid(data1, 0xC92E, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00])
 }
 
 /// 最初の語が `data1` の、軸の GUID。
-#[flux_rs::spec(fn(u32) -> [u8; 16])]
 const fn axis(data1: u32) -> [u8; 16] {
     guid(data1, 0xC9F3, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00])
 }
 
 /// 最初の語が `data1` の、dinput.h の決まった装置の GUID。
-#[flux_rs::spec(fn(u32) -> [u8; 16])]
 const fn system_device(data1: u32) -> [u8; 16] {
     guid(data1, 0xD5A0, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00])
 }
@@ -67,7 +62,6 @@ const fn system_device(data1: u32) -> [u8; 16] {
 /// - 後: IUnknown、A、W の面。dinput.dll の三つの版の IID は同じ面 @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_wanted_faces)
 ///
 /// 篩型で絞らない: GUID はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Kind, [u8; 16]) -> Option<Face>)]
 pub(crate) fn wanted_face(kind: Kind, iid: [u8; 16]) -> Option<Face> {
     let (ansi, wide) = match kind {
         Kind::Input(Edition::Classic) => (CLASSIC_INPUT_A, CLASSIC_INPUT_W),
@@ -105,7 +99,6 @@ pub(super) enum DeviceGuid {
 /// - 後: GUID_SysKeyboard は `Keyboard`、GUID_SysMouse は `Mouse`、GUID_Joystick と SysMouseEm・SysKeyboardEm の四つは `OtherSystem`、他は `Unknown` @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_device_guids)
 ///
 /// 篩型で絞らない: GUID はどの値でも (比べるだけ)
-#[flux_rs::spec(fn([u8; 16]) -> DeviceGuid)]
 pub(super) fn device_of(wanted: [u8; 16]) -> DeviceGuid {
     let [a, b, c, d, ..] = wanted;
     let data1 = u32::from_le_bytes([a, b, c, d]);

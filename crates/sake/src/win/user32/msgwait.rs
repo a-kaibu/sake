@@ -66,7 +66,6 @@ impl Caller {
     /// - 後: MsgWaitForMultipleObjects は WAIT_OBJECT_0 + `count`、WaitMessage は TRUE @kani(user_wait_message_answer) @test(the_callers_answer_as_measured)
     ///
     /// 篩型で絞らない: 数はどの値でも (足すだけ)
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
     pub(super) const fn input(self, count: u32) -> u32 {
         match self {
             Caller::MsgWait => WAIT_OBJECT_0.saturating_add(count),
@@ -99,7 +98,6 @@ impl MsgWait {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 数はどの値でも (列の合図の位置と比べるだけ)
-    #[flux_rs::spec(fn(&Self) -> Result<u32, End>)]
     fn watched(&self) -> Result<u32, End> {
         if self.all { Ok(0) } else { u32::try_from(self.objects.len()).map_err(|_| state("対象の数")) }
     }
@@ -293,7 +291,6 @@ fn all_objects(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> 
 /// - 後: `mask` の種類の新しい印 ([`fresh`]) があれば真。印は降ろさない @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests queuestat::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類と時刻はどの値でも (確かめるだけ)
-#[flux_rs::spec(fn(&User, ThreadId, u32, Instant) -> Result<bool, End>)]
 fn fresh_input(user: &User, thread: ThreadId, mask: u32, now: Instant) -> Result<bool, End> {
     Ok(wakes(fresh(user, thread, now)?, mask))
 }
@@ -304,7 +301,6 @@ fn fresh_input(user: &User, thread: ThreadId, mask: u32, now: Instant) -> Result
 /// - 後: 待つ種類と重なる印があれば真 @kani(user_msgwait_masks)
 ///
 /// 篩型で絞らない: 印はどの値でも (重ねるだけ)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 const fn wakes(fresh: u32, mask: u32) -> bool {
     fresh & mask != 0
 }
@@ -316,7 +312,6 @@ const fn wakes(fresh: u32, mask: u32) -> bool {
 /// - 後: `now` より後に印の立つ時刻のうち最も早いもの @test(sake::guests msgwait::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&User, ThreadId, Instant) -> Option<Instant>)]
 fn next_timer(user: &User, thread: ThreadId, now: Instant) -> Option<Instant> {
     let mut first: Option<Instant> = None;
     for timer in &user.timers {

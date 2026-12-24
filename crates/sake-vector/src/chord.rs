@@ -190,7 +190,6 @@ impl Edge {
 /// - 後: 逆の行列の行の倍数 @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (写すだけ)
-#[flux_rs::spec(fn([Real; 6], usize) -> Way)]
 pub fn normal([xx, xy, yx, yy, _, _]: Matrix, side: usize) -> Way {
     let [a, b, c, d] = [xx, xy, yx, yy].map(Double::of);
     match side & 3 {
@@ -295,7 +294,6 @@ impl Walker {
 /// - 後: 短い線と曲線を飛ばした並び。閉じた輪郭は閉じる線も持つ @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&Contour, Course, [Real; 6]) -> Vec<Chord>)]
 fn chords(contour: &Contour, course: Course, matrix: Matrix) -> Vec<Chord> {
     let mut walker = Walker { chords: Vec::new(), source: contour.start, at: Way::straight(matrix, contour.start), skipped: false, round: false };
     for (index, piece) in contour.pieces.iter().enumerate() {
@@ -322,7 +320,6 @@ fn chords(contour: &Contour, course: Course, matrix: Matrix) -> Vec<Chord> {
 /// - 後: 終わりに届かなければ 0 回り @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(Double, Double, Double, Double) -> [Double; 2])]
 #[must_use]
 pub fn advanced(phase: Double, distance: Double, period: Double, end: Double) -> [Double; 2] {
     let left = end - phase;
@@ -340,7 +337,6 @@ pub fn advanced(phase: Double, distance: Double, period: Double, end: Double) ->
 /// - 後: 位置が 0 から始まり、線ごとに進む並び @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&Contour, Course, [Real; 6], Cycle) -> Result<Vec<Edge>, Refusal>)]
 pub fn edges(contour: &Contour, course: Course, matrix: Matrix, cycle: Cycle) -> Result<Vec<Edge>, Refusal> {
     let (zero, one) = (Double::ZERO, Double::ONE);
     let [a, b, c, d, _, _] = matrix.map(Double::of);

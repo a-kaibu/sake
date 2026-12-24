@@ -39,7 +39,6 @@ pub(super) enum Lockable {
 /// - 後: 開いているファイルの鍵か NUL。パイプは ERROR_INVALID_FUNCTION、無いハンドル、現在のプロセスの疑似ハンドル、他のカーネルのオブジェクトは ERROR_INVALID_HANDLE @test(sake::guests filelock::the_default_host_matches_windows) @test(sake::guests nuldevice::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Lockable, End>)]
 pub(super) fn lockable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Lockable, End> {
     if handle == CURRENT_PROCESS {
         return Ok(Lockable::Refused(WinError::INVALID_HANDLE));
@@ -63,7 +62,6 @@ pub(super) fn lockable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u
 /// - 後: 位置と長さ @kani(file_lock_words)
 ///
 /// 篩型で絞らない: ビットの組み立ては Flux で追えない (docs/flux.md)
-#[flux_rs::spec(fn([u32; 4]) -> (u64, u64))]
 pub(super) fn wide([low, high, len, len_high]: [u32; 4]) -> (u64, u64) {
     (u64::from(high) << 32 | u64::from(low), u64::from(len_high) << 32 | u64::from(len))
 }
@@ -180,7 +178,6 @@ enum Flushes {
 /// # 契約
 /// - 拒む: 書いたものの渡っている相手なら `None` (断らない)
 /// - 後: 書けないファイルなら ERROR_ACCESS_DENIED、NUL なら ERROR_INVALID_FUNCTION @kani(file_flush_refusal) @test(sake::guests filelock::the_default_host_matches_windows) @test(sake::guests nuldevice::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Flushes) -> Option<WinError>)]
 const fn flush_refusal(flushes: Flushes) -> Option<WinError> {
     match flushes {
         Flushes::Written => None,

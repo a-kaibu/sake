@@ -27,7 +27,6 @@ pub struct Written {
 /// - 後: `number` 番目のビットだけの値 (8 以上なら 0) @kani(d3dx_written_registers)
 ///
 /// 篩型で絞らない: 番号はどの値でも (範囲の外は 0)
-#[flux_rs::spec(fn(u8) -> u8)]
 pub fn bit(number: u8) -> u8 {
     1_u8.checked_shl(u32::from(number)).unwrap_or(0)
 }
@@ -107,7 +106,6 @@ impl Written {
     ///
     /// # 契約
     /// - 後: v と c は全て、テクスチャは tex していれば全て、一時登録は書いた印 @kani(d3dx_written_registers)
-    #[flux_rs::spec(fn(Self, Register) -> Channels)]
     pub fn holds(self, register: Register) -> Channels {
         match register.bank {
             Bank::Color | Bank::Constant => Channels::ALL,

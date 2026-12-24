@@ -16,7 +16,6 @@ impl<'a> Source<'a> {
     /// - 後: 扱っていない印の無い、初めの位置 @test(jpegs_match_the_reference)
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも
-    #[flux_rs::spec(fn(&[u8]) -> Self)]
     pub(super) const fn new(data: &'a [u8]) -> Source<'a> {
         Source { data, at: 0, marker: None }
     }

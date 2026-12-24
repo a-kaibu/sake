@@ -50,7 +50,6 @@ enum Token {
 /// - 後: 0 は `Null`、-4 と -6 は `Own`、-5 は `Thread`、他は `Opened` @kani(policy_answers_by_token)
 ///
 /// 篩型で絞らない: ハンドルはゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(u32) -> Token)]
 const fn token(value: u32) -> Token {
     match value {
         0 => Token::Null,
@@ -67,7 +66,6 @@ const fn token(value: u32) -> Token {
 /// - 後: プロセスと実効のトークンは方針と ERROR_SUCCESS、スレッドのトークンは方針 0 と STATUS_NO_TOKEN の HRESULT、NULL は書かずに ERROR_INVALID_PARAMETER @kani(policy_answers_by_token)
 ///
 /// 篩型で絞らない: 決まった値を返すだけで、整数を受け取らない
-#[flux_rs::spec(fn(Token) -> Result<(Option<u32>, u32), AppcoreCase>)]
 const fn answer(token: Token) -> Result<(Option<u32>, u32), AppcoreCase> {
     match token {
         Token::Null => Ok((None, INVALID_PARAMETER)),

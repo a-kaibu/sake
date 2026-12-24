@@ -161,7 +161,6 @@ pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Winmm>, mut job: Job, resul
 /// - 後: 初めの 0 の前のバイト。0 が無ければ全て @test(sake::guests mmiowide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (探すだけ)
-#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
 fn text(bytes: &[u8]) -> Vec<u8> {
     bytes.split(|byte| *byte == 0).next().unwrap_or_default().to_vec()
 }
@@ -172,7 +171,6 @@ fn text(bytes: &[u8]) -> Vec<u8> {
 /// - 後: 名前と一つ以上の 0。長さは `room` 以上 @test(sake::guests mmiowide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (足すだけ)
-#[flux_rs::spec(fn(&[u8], u32) -> Vec<u8>)]
 fn placed(name: &[u8], room: u32) -> Vec<u8> {
     let mut bytes = name.to_vec();
     bytes.push(0);
@@ -263,7 +261,6 @@ fn perform(ctx: &mut Ctx<'_, '_, Winmm>, job: &mut Job, file: &File, want: Want)
 /// - 後: その関数の引数。読み書きした数と完全な名前を受ける入れ物は最後の中身 @test(sake::guests mmiofile::the_default_host_matches_windows) @test(sake::guests mmioname::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(&[u8], Disk) -> (&str, Vec<Arg>))]
 fn kernel_call(file: &[u8], disk: Disk) -> (&'static str, Vec<Arg>) {
     const CREATE_ALWAYS: u32 = 2;
     const OPEN_EXISTING: u32 = 3;

@@ -4,19 +4,16 @@
 pub const PAGE: u64 = 1 << sake_guestmem::PAGE_BITS;
 
 /// 位置 `at` の 32 ビット (リトルエンディアン)。
-#[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
 pub(crate) fn word(bytes: &[u8], at: usize) -> Option<u32> {
     bytes.get(at..)?.first_chunk().map(|chunk| u32::from_le_bytes(*chunk))
 }
 
 /// 位置 `at` の 64 ビット (リトルエンディアン)。
-#[flux_rs::spec(fn(&[u8], usize) -> Option<u64>)]
 pub(crate) fn long(bytes: &[u8], at: usize) -> Option<u64> {
     bytes.get(at..)?.first_chunk().map(|chunk| u64::from_le_bytes(*chunk))
 }
 
 /// バイト数を番地と同じ幅にする。
-#[flux_rs::spec(fn(&[u8]) -> Option<u64>)]
 pub(crate) fn length(bytes: &[u8]) -> Option<u64> {
     u64::try_from(bytes.len()).ok()
 }
@@ -28,7 +25,6 @@ pub(crate) fn length(bytes: &[u8]) -> Option<u64> {
 ///
 /// 篩型で絞らない: 番地はどの値でも (ビットを落とすだけ)
 #[must_use]
-#[flux_rs::spec(fn(u64) -> u64)]
 pub const fn page_of(at: u64) -> u64 {
     at & !(PAGE - 1)
 }
@@ -40,7 +36,6 @@ pub const fn page_of(at: u64) -> u64 {
 ///
 /// 篩型で絞らない: 番地はどの値でも (回る足し算で、桁あふれも決まった答え)
 #[must_use]
-#[flux_rs::spec(fn(u64) -> u64)]
 pub const fn page_after(at: u64) -> u64 {
     page_of(at.wrapping_add(PAGE - 1))
 }

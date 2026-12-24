@@ -36,7 +36,6 @@ impl Target for Arm64 {
 
     ///
     /// 篩型で絞らない: 欄の番号の表の値
-    #[flux_rs::spec(fn(Input) -> u32)]
     fn slot(input: Input) -> u32 {
         match input {
             Input::V(reg) => V.saturating_add(u32::from(reg.number()).saturating_mul(2)),
@@ -144,7 +143,6 @@ impl Arch for Arm64 {
     /// 命令の数は 0、フラグは遅延していない形にする。
     ///
     /// 篩型で絞らない: 記憶の長さは定数 (docs/flux.md)
-    #[flux_rs::spec(fn(&Cpu, Bases) -> [u8; _])]
     fn encode(cpu: &Cpu, bases: Bases) -> [u8; STATE_LEN] {
         let mut bytes = Arm64::BLANK;
         abi::begin(&mut bytes, cpu.pc, bases);

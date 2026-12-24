@@ -68,7 +68,6 @@ impl Listing {
     /// - 後: 番目の名前 @test(sake::guests wickinds::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番目はどの値でも (終わりを答える)
-    #[flux_rs::spec(fn(&Self) -> Option<Spelled>)]
     fn spelled(&self) -> Option<Spelled> {
         let meta = &self.source.meta;
         if self.source.place == Place::Whole {
@@ -101,7 +100,6 @@ impl Listing {
 /// - 後: 並びの写し @test(sake::guests wicmeta::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<Listing, End>)]
 fn listing_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Listing, End> {
     if let Object::Names(listing) = object(ctx, api, this)? { Ok(listing.clone()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
@@ -205,7 +203,6 @@ fn listed(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, wanted: u32, out: Va,
 /// - 後: 成功しない @test(sake::guests wicmeta::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも
-#[flux_rs::spec(fn(u32, Refusal) -> Result<u32, Halt>)]
 fn cut(done: u32, refusal: Refusal) -> Result<u32, Halt> {
     Err(if done == 0 { refusal.into() } else { unsupported("IEnumString::Next", WindowscodecsCase::Metadata).into() })
 }

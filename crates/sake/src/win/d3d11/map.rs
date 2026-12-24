@@ -17,7 +17,6 @@ use crate::win::ole32::com::S_OK;
 /// - 後: DYNAMIC は WRITE_DISCARD と WRITE_NO_OVERWRITE、STAGING は READ・WRITE・READ_WRITE のうち CPU の触り方が許すもの、他はどれも写せない @test(sake::guests d3d11use::the_default_host_matches_windows) @kani(d3d11_map_kinds)
 ///
 /// 篩型で絞らない: 写し方はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(Usage, u32, u32) -> bool)]
 pub(super) const fn allowed(usage: Usage, cpu: u32, kind: u32) -> bool {
     match (usage, kind) {
         (Usage::Dynamic, 4 | 5) => true,

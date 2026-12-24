@@ -107,7 +107,6 @@ enum Input {
 /// - 後: 仮想キーの行は、仮想キーの全体と修飾の三つが全て等しければ真。文字の行は、文字の全体が等しく、FALT が Alt と同じなら真。仮想キーの行と文字は合わず、文字の行と仮想キーも合わない。行の他の印は見ない @kani(user_accel_matching) @test(sake::guests accelkeys::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: キーはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Row, Input, u8) -> bool)]
 fn matches(row: Row, input: Input, held: u8) -> bool {
     let differing = row.flags ^ held;
     match input {
@@ -123,7 +122,6 @@ fn matches(row: Row, input: Input, held: u8) -> bool {
 /// - 後: 表の順で最初の、[`matches`] の行の番号 @kani(user_accelerator_first_match) @test(sake::guests translateaccel::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 表はどの長さでも (順に比べるだけ)
-#[flux_rs::spec(fn(&[Row], Input, u8) -> Option<u16>)]
 fn first_match(rows: &[Row], input: Input, held: u8) -> Option<u16> {
     for row in rows {
         if matches(*row, input, held) {
@@ -139,7 +137,6 @@ fn first_match(rows: &[Row], input: Input, held: u8) -> Option<u16> {
 /// - 後: 先頭のバイトと次のバイトは一つの文字 (文字が無ければ U+30FB)、他のバイトは一つずつの文字。終わりに一つ残った先頭のバイトは文字にならず 0 @kani(user_accel_japanese_pair) @test(sake::guests accelansi_matches_japanese_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn([u8; 2]) -> [u16; 2])]
 fn japanese_units([first, second]: [u8; 2]) -> [u16; 2] {
     let single = |byte: u8| if cp932::is_lead(byte) { 0 } else { cp932::decode_one(byte, &[], Invalid::Replace).map_or(0, |(unit, _)| unit) };
     if cp932::is_lead(first) {
@@ -155,7 +152,6 @@ fn japanese_units([first, second]: [u8; 2]) -> [u16; 2] {
 /// - 後: 下位のバイト、次のバイトの順。日本語の設定の WM_CHAR は、次のバイトが 0 でなければ逆の順 (先頭のバイトを上位に置く WM_CHAR の形)。他の上位の 16 ビットは見ない @kani(user_accel_typed_bytes) @test(sake::guests accelansi::the_default_host_matches_windows) @test(sake::guests accelansi_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(CodePage, u32, bool) -> Option<[u8; 2]>)]
 const fn typed_bytes(pages: CodePage, wparam: u32, system: bool) -> Option<[u8; 2]> {
     let [low, high, _, _] = wparam.to_le_bytes();
     match pages {
@@ -171,7 +167,6 @@ const fn typed_bytes(pages: CodePage, wparam: u32, system: bool) -> Option<[u8; 
 /// - 後: 二バイトを `pages` の文字の列として読んだ UTF-16 の二つの単位の、最初を下位、次を上位に置いた値 (二つ目が文字なら 16 ビットのどの行とも合わない) @test(sake::guests accelansi::the_default_host_matches_windows) @test(sake::guests accelansi_matches_japanese_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(CodePage, [u8; 2]) -> u32)]
 fn typed(pages: CodePage, bytes: [u8; 2]) -> u32 {
     let [first, second] = match pages {
         CodePage::Western => bytes.map(western_unit),
@@ -215,7 +210,6 @@ pub enum Stage {
 /// - 後: 番号が無ければ `None` @test(sake::guests translateaccel::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &str, u32, u16) -> Result<Option<u32>, End>)]
 fn place(ctx: &Ctx<'_, '_, User>, api: &'static str, menu: u32, cmd: u16) -> Result<Option<u32>, End> {
     let menus = &ctx.dll().menus;
     let Some(found) = menus.find_command(menu, u32::from(cmd)).or(Err(unsupported(api, User32Case::DestroyedWindowMenu)))? else {
@@ -263,7 +257,6 @@ fn route(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, cmd: u16) -
 /// - 後: 間のポップアップの灰色は見ない。知らせの手続きが項目を消していれば、最上段の位置の項目だけを見る (その位置も無ければ送れる) @test(sake::guests accelkeys::the_default_host_matches_windows) @test(sake::guests accelinit::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Route) -> bool)]
 fn available(user: &User, route: Route) -> bool {
     let closed = |menu: u32, index: usize| user.menus.get(menu).and_then(|menu| menu.items.get(index)).is_some_and(|item| item.state.has(MFS_GRAYED | MFS_DISABLED));
     let item = user.menus.find_command(route.menu, u32::from(route.cmd)).ok().flatten();
@@ -278,7 +271,6 @@ fn available(user: &User, route: Route) -> bool {
 /// - 後: 知らせの手続きがウィンドウを壊していれば何も送らない。`Open` は最上段の位置の項目がポップアップなら WM_INITMENUPOPUP (サブメニュー, 位置)、`Choose` は [`available`] なら WM_COMMAND か WM_SYSCOMMAND と、このとき番号の項目がまだメニューにあれば `Close`、`Close` は WM_UNINITMENUPOPUP (サブメニュー, 0) @test(sake::guests accelinit::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Route, Stage) -> Result<Vec<Step>, End>)]
 pub fn stage_steps(user: &User, route: Route, stage: Stage) -> Result<Vec<Step>, End> {
     if user.window(route.hwnd.0).is_none() {
         return Ok(Vec::new());

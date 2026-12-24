@@ -70,7 +70,6 @@ pub(super) fn multiply_transform(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, matr
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d8, &str, u32, u32) -> Result<[u32; 16], End>)]
 fn transform(d3d: &D3d8, api: &'static str, this: u32, index: u32) -> Result<[u32; 16], End> {
     let state = &d3d.device(api, this)?.state;
     Ok(std::array::from_fn(|at| state.word(Key::Transform(index), at)))
@@ -300,7 +299,6 @@ pub(super) fn get_clip_status(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u3
 /// - 後: 遠い方の奥行が近い方以下なら、近い方に 0.001 を足した奥行にした語 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_views)
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn([u32; 6], (u32, u32)) -> Option<[u32; 6]>)]
 pub(super) fn settled_view(words: [u32; 6], size: (u32, u32)) -> Option<[u32; 6]> {
     let [x, y, width, height, near, far] = words;
     let inside = x.checked_add(width)? <= size.0 && y.checked_add(height)? <= size.1;

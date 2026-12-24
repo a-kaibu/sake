@@ -40,7 +40,6 @@ impl Channel {
     /// - 後: 成分ごとの答えを同じ順に並べたもの @test(clear_values_stop_below_the_largest)
     ///
     /// 篩型で絞らない: ビット数は形式の表が決める
-    #[flux_rs::spec(fn([u8; 4], [T; 4], _) -> [i16; 4])]
     pub(super) fn each<T>(bits: [u8; 4], values: [T; 4], change: impl Fn(Channel, T) -> i16) -> [i16; 4] {
         let ([red_bits, green_bits, blue_bits, alpha_bits], [red, green, blue, alpha]) = (bits, values);
         let one = |bits: u8, value: T| change(Channel { bits }, value);
@@ -61,7 +60,6 @@ impl Channel {
     /// - 後: 端を越えると反対の端へ回る。無い成分は 0 @test(channels_wrap_at_their_bits)
     ///
     /// 篩型で絞らない: どの整数でも (回す)
-    #[flux_rs::spec(fn(Self, i32) -> i16)]
     pub(super) fn wrapped(self, value: i32) -> i16 {
         let unused = 32u32.saturating_sub(u32::from(self.bits));
         let [low, high, ..] = (value.checked_shl(unused).unwrap_or(0) >> unused.min(31)).to_le_bytes();
@@ -74,7 +72,6 @@ impl Channel {
     /// - 後: 最も大きい値を掛けて切り捨て、最も大きい値より 1 小さい値までにした整数 @test(clear_values_stop_below_the_largest)
     ///
     /// 篩型で絞らない: 値はビットに回して収める
-    #[flux_rs::spec(fn(Self, f32) -> i16)]
     pub(super) fn cleared(self, value: f32) -> i16 {
         self.wrapped(truncated((value * self.most()).trunc().min(self.most() - 1.0)))
     }
@@ -85,7 +82,6 @@ impl Channel {
     /// - 後: 二つの最も大きい値の比を成分に掛けてから `scale` を掛け、切り捨てた整数。無い成分は 1.0 と同じ @test(operations_step_as_measured)
     ///
     /// 篩型で絞らない: 成分は形式のビット数に収まる値だけを渡す
-    #[flux_rs::spec(fn(Self, Option<u8>, u8, f32) -> i32)]
     fn scaled(self, color: Option<u8>, most: u8, scale: f32) -> i32 {
         truncated(color.map_or(scale * self.most(), |color| scale * (f32::from(color) * (self.most() / f32::from(most)))))
     }

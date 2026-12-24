@@ -87,7 +87,6 @@ impl Info {
     }
 
     /// 取り終えたスタックの下の番地。`done` は始めの途中で止まった位置 (`None` なら始めを終えている)。
-    #[flux_rs::spec(fn(&Self, &Cpu, Option<u64>) -> u64)]
     pub(super) fn frame_at(&self, cpu: &Cpu, done: Option<u64>) -> u64 {
         let set = match done {
             None => true,
@@ -109,7 +108,6 @@ pub(super) fn function<E, G: Guest<E>>(at: u64, guest: &mut G) -> Result<Functio
 }
 
 /// 2 バイトの欄の並び `bytes` の操作。`epilogues` なら版 2 で、番号 6 は片付けの位置。
-#[flux_rs::spec(fn(&[u8], bool) -> Option<Vec<Step>>)]
 fn operations(bytes: &[u8], epilogues: bool) -> Option<Vec<Step>> {
     let mut slots = bytes.as_chunks::<2>().0.iter().map(|[low, high]| (*low, *high));
     let mut steps = Vec::new();

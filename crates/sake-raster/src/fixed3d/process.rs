@@ -47,7 +47,6 @@ pub struct Process {
 /// - 後: 8 ビットへ丸めた値を、アルファ・赤・緑・青の順に上から並べた語 @test(sake::guests d3d8process::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (0 から 1 で止まる)
-#[flux_rs::spec(fn([f32; _]) -> u32)]
 fn packed([red, green, blue, alpha]: [f32; 4]) -> u32 {
     u32::from_le_bytes([blue, green, red, alpha].map(byte))
 }
@@ -59,7 +58,6 @@ impl Process {
     /// - 後: 行列の積と座標の並びを先に作ったもの @test(sake::guests d3d8process::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(Layout, (Space, &[Coordinates]), View, bool, u32) -> Self)]
     #[must_use]
     pub fn new(layout: Layout, (space, stages): (Space, &[Coordinates]), view: View, clips: bool, size: u32) -> Self {
         let last = product(&space.view, &product(&space.projection, &HALVED));
@@ -72,7 +70,6 @@ impl Process {
     ///
     /// # 契約
     /// - 後: 変換した位置で、座標の並びが収まり、混ぜる行列に足りる重みが元の頂点にあれば真 @test(sake::guests d3d8process::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, Layout) -> bool)]
     #[must_use]
     pub fn fits(&self, wanted: Layout) -> bool {
         let weighed = self.layout.is_placed() || self.space.worlds.len() <= host_len(self.layout.weights()).saturating_add(1);
@@ -85,7 +82,6 @@ impl Process {
     /// - 後: 冒頭の規則の四つ @test(sake::guests d3d8process::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Self, [f32; _]) -> [f32; _])]
     fn placed(&self, [u, v, z, w]: [f32; 4]) -> [f32; 4] {
         let is_cut = |[a, b, c, d]: &[f32; 4]| a * u + b * v + c * z + d * w < 0.0;
         if self.clips && (!(0.0 <= z && z <= w) || self.planes.iter().any(is_cut)) {
@@ -151,7 +147,6 @@ impl Process {
     ///
     /// # 契約
     /// - 後: 光があり、D3DRS_SPECULARENABLE なら真 @test(sake::guests d3d8process::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     fn shines(&self) -> bool {
         self.space.light.as_ref().is_some_and(|light| light.shines)
     }

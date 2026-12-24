@@ -150,7 +150,6 @@ struct Canvas {
 }
 
 /// 描く先 `held` の絵。
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, &str, Graphics) -> Result<Result<Canvas, Status>, End>)]
 fn canvas_of(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, held: Graphics) -> Result<Result<Canvas, Status>, End> {
     let Target::Image(image) = held.target else { return Err(unsupported(api, GdiplusCase::PaintedDevice)) };
     Ok(sheet::held_sheet(ctx, api, image)?.map(|sheet| Canvas { held, image, size: (sheet.plane.width, sheet.plane.height) }))

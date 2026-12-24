@@ -71,7 +71,6 @@ trait Decoder: Sized {
     /// # 契約
     /// - 拒む: 頭のヘッダが揃わないか壊れていれば [`Broken`]
     /// - 後: 渡した組から復号できる @test(facts_are_ready_when_both_headers_are)
-    #[flux_rs::spec(fn(&[Payload]) -> Result<Self, Broken>)]
     fn open(payloads: &[Payload]) -> Result<Self, Broken>;
 
     /// 続きの組を渡す。
@@ -87,7 +86,6 @@ impl Decoder for Video {
     /// # 契約
     /// - 拒む: 頭のヘッダが揃わないか壊れていれば [`Broken`]
     /// - 後: 組の時刻を覚えた復号器 @test(times_are_the_measured_ones)
-    #[flux_rs::spec(fn(&[Payload]) -> Result<Video, Broken>)]
     fn open(payloads: &[Payload]) -> Result<Video, Broken> {
         Video::timed(payloads)
     }
@@ -105,7 +103,6 @@ impl Decoder for Audio {
     /// # 契約
     /// - 拒む: 頭のヘッダが揃わないか壊れていれば [`Broken`]
     /// - 後: 組の中身をつないだ復号器 @test(a_stream_in_pieces_gives_every_picture_and_sample)
-    #[flux_rs::spec(fn(&[Payload]) -> Result<Audio, Broken>)]
     fn open(payloads: &[Payload]) -> Result<Audio, Broken> {
         Audio::open(payloads.iter().flat_map(|payload| payload.data.iter().copied()).collect())
     }
@@ -555,7 +552,6 @@ impl Stream {
 /// - 後: 1 か 2 @test(facts_are_ready_when_both_headers_are)
 ///
 /// 篩型で絞らない: 二つの値の表
-#[flux_rs::spec(fn(Channels) -> u16)]
 const fn count_of(channels: Channels) -> u16 {
     match channels {
         Channels::One => 1,
@@ -569,7 +565,6 @@ const fn count_of(channels: Channels) -> u16 {
 /// - 後: 一つは開いていて、開いた全ての復号器に決めた量より多く溜まっている @kani(quartz_movie_enough)
 ///
 /// 篩型で絞らない: 長さはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<usize>, Option<usize>) -> bool)]
 fn enough(pictures: Option<usize>, sounds: Option<usize>) -> bool {
     (pictures.is_some() || sounds.is_some()) && pictures.is_none_or(|unread| unread > PICTURES_AHEAD) && sounds.is_none_or(|unread| unread > SOUNDS_AHEAD)
 }
@@ -581,7 +576,6 @@ fn enough(pictures: Option<usize>, sounds: Option<usize>) -> bool {
 /// - 後: 四捨五入したビット数 @kani(quartz_movie_bit_rate) @test(bit_rates_are_the_measured_ones)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (範囲は答えで分ける)
-#[flux_rs::spec(fn(u32, Moment) -> Option<u32>)]
 pub(super) fn bit_rate(bytes: u32, period: Moment) -> Option<u32> {
     let period = u64::try_from(period.0).ok().filter(|period| *period != 0)?;
     let bits = u64::from(bytes).checked_mul(80_000_000)?;

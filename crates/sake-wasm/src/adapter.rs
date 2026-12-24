@@ -80,7 +80,6 @@ pub fn host_name(import: Import) -> String {
 }
 
 /// 演算 `import` の口の、受け口の中の関数の番号。演算でなければ `None`。
-#[flux_rs::spec(fn(Import) -> Option<u32>)]
 fn arith_function(import: Import) -> Option<u32> {
     let at = ARITH.iter().position(|arith| *arith == import)?;
     u32::try_from(HOST_IMPORTS.len().checked_add(at)?).ok()
@@ -98,7 +97,6 @@ pub struct Field {
 }
 
 /// 語 `word` の `shift` ビット目からの `bits` ビットの置き場。
-#[flux_rs::spec(fn(u32, u32, u32) -> Field)]
 const fn f(word: u32, shift: u32, bits: u32) -> Field {
     Field { word, shift, bits }
 }
@@ -121,7 +119,6 @@ const SINGLE: [Field; 1] = [f(0, 0, 32)];
 #[must_use]
 ///
 /// 篩型で絞らない: 決まった並びを返すだけ (長さは型に出ない)
-#[flux_rs::spec(fn(Import) -> &[Field])]
 pub const fn fields(import: Import) -> &'static [Field] {
     match import {
         Import::Load | Import::Store => &[],
@@ -142,7 +139,6 @@ pub const fn fields(import: Import) -> &'static [Field] {
 }
 
 /// 語の数。
-#[flux_rs::spec(fn(Import) -> u32)]
 fn words(import: Import) -> u32 {
     fields(import).iter().map(|field| field.word.saturating_add(1)).max().unwrap_or(0)
 }
@@ -155,7 +151,6 @@ fn words(import: Import) -> u32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-#[flux_rs::spec(fn(Import, &[i32], u32) -> Option<i64>)]
 pub fn pack(import: Import, results: &[i32], word: u32) -> Option<i64> {
     let layout = fields(import);
     if layout.len() != results.len() {
@@ -187,7 +182,6 @@ pub const MAX_WORDS: usize = 2;
 #[must_use]
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(Import, &[i32]) -> [i64; _])]
 pub fn answer(import: Import, args: &[i32]) -> [i64; MAX_WORDS] {
     let failed = [-1; MAX_WORDS];
     let (params, results) = import.arity();
@@ -208,7 +202,6 @@ pub fn answer(import: Import, args: &[i32]) -> [i64; MAX_WORDS] {
 }
 
 /// 受け渡しの領域の先頭への、揃え `align` の記憶の番地。
-#[flux_rs::spec(fn(u32) -> MemArg)]
 fn scratch(align: u32) -> MemArg {
     crate::emit::at(SCRATCH, align)
 }
@@ -368,7 +361,6 @@ fn arith(body: &mut Function, import: Import) {
 #[must_use]
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
-#[flux_rs::spec(fn() -> Vec<u8>)]
 pub fn module() -> Vec<u8> {
     let mut types = TypeSection::new();
     let host_types: [(&[ValType], &[ValType]); 6] = [

@@ -273,7 +273,6 @@ impl Open {
     /// - 後: 開いた後の入れ子の深さが `depth` の札 @test(an_unclosed_frame_is_closed_by_its_parent_and_counted)
     ///
     /// 篩型で絞らない: 深さは入れ子に応じた任意の値。札と枠の対応は呼び出しをまたぐ状態の性質で篩型の範囲の外
-    #[flux_rs::spec(fn(usize) -> Open)]
     pub const fn at(depth: usize) -> Open {
         Open { depth }
     }
@@ -285,7 +284,6 @@ impl Open {
     ///
     /// 篩型で絞らない: 深さは入れ子に応じた任意の値 (作ったときの深さそのまま)
     #[must_use]
-    #[flux_rs::spec(fn(&Open) -> usize)]
     pub const fn depth(&self) -> usize {
         self.depth
     }

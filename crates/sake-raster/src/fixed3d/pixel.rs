@@ -39,7 +39,6 @@ impl Compare {
     /// - 後: 番号の比べ方 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     #[must_use]
     pub const fn of(code: u32) -> Option<Self> {
         Some(match code {
@@ -61,7 +60,6 @@ impl Compare {
     /// - 後: 比べ方の式の真偽 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(Self, T, T) -> bool)]
     fn holds<T: PartialOrd>(self, new: T, old: T) -> bool {
         match self {
             Compare::Never => false,
@@ -105,7 +103,6 @@ impl StencilOp {
     /// - 後: 番号の変え方 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     #[must_use]
     pub const fn of(code: u32) -> Option<Self> {
         Some(match code {
@@ -127,7 +124,6 @@ impl StencilOp {
     /// - 後: 変え方の式の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどれも 8 ビット
-    #[flux_rs::spec(fn(Self, u8, u8) -> u8)]
     const fn value(self, value: u8, reference: u8) -> u8 {
         match self {
             StencilOp::Keep => value,
@@ -214,7 +210,6 @@ impl FogMode {
     /// - 後: 倍精度で求めて 0 から 1 で止めた割合 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(Self, f32, f32) -> f32)]
     pub(super) fn clear(self, z: f32, own: f32) -> f32 {
         let z = f64::from(z);
         let clear = match self {
@@ -237,7 +232,6 @@ impl Fog {
     /// - 後: 倍精度で求めて 0 から 1 で止めた割合の、単精度の混ぜ。アルファは変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(&Self, [f32; _], f32, f32) -> [f32; _])]
     fn over(&self, [red, green, blue, alpha]: Rgba, z: f32, own: f32) -> Rgba {
         let clear = self.mode.clear(z, own);
         let [fr, fg, fb, _] = color(self.color);
@@ -311,7 +305,6 @@ impl Grain {
     /// - 後: 0 から 1 で止めて一番大きい整数を掛け、最も近い整数 (半分は偶数) へ丸めた値。NaN は 0 @kani(fixed3d_depths)
     ///
     /// 篩型で絞らない: 値はどの値でも (範囲で止める)
-    #[flux_rs::spec(fn(Self, f32) -> u32)]
     #[must_use]
     pub fn depth(self, z: f32) -> u32 {
         let most = match self {
@@ -357,7 +350,6 @@ impl Output {
     ///
     /// # 契約
     /// - 後: 反射の色は 1 で止める @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, [f32; _], &V) -> [f32; _])]
     fn finished<V: Varied>(&self, made: Rgba, input: &V) -> Rgba {
         if !self.specular && self.fog.is_none() {
             return made;

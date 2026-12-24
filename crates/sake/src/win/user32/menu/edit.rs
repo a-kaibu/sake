@@ -91,7 +91,6 @@ pub(super) enum Ending {
 /// - 後: ウィンドウのメニューなら [`Ending::KeepsRow`]、他は [`Ending::Gone`] @kani(user_destroyed_menu_ending) @test(sake::guests formbar::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 三つの真偽のどの組でも (場合を分けるだけ)
-#[flux_rs::spec(fn(bool, bool, bool) -> Result<Ending, User32Case>)]
 pub(super) const fn ending(system: bool, submenu: bool, bar: bool) -> Result<Ending, User32Case> {
     match (system, submenu, bar) {
         (true, _, _) => Err(User32Case::DestroySystemMenu),
@@ -108,7 +107,6 @@ pub(super) const fn ending(system: bool, submenu: bool, bar: bool) -> Result<End
 /// - 後: `menu` の壊し方 @test(destroying_a_system_menu_or_a_submenu_is_refused)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, u32) -> Result<Ending, User32Case>)]
 pub(super) fn ending_of(user: &User, menu: u32) -> Result<Ending, User32Case> {
     let mut system = false;
     let mut bar = false;

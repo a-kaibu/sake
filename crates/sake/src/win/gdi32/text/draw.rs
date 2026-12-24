@@ -46,7 +46,6 @@ mod ext;
 mod laid;
 
 /// 文字列のバイトを符号位置に (測ったのは ASCII)。
-#[flux_rs::spec(fn(&[u8]) -> Option<Vec<u32>>)]
 fn cps_of(bytes: &[u8]) -> Option<Vec<u32>> {
     let mut out = Vec::new();
     for &b in bytes {
@@ -64,7 +63,6 @@ fn cps_of(bytes: &[u8]) -> Option<Vec<u32>> {
 /// - 後: 右揃えは幅、中央は幅の半分 (奇数の幅は大きい方)、下は高さ、基線は上がりだけ戻った起点 @kani(gdi_text_aligned)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, i64, i64, i64, i64, i64) -> (i64, i64))]
 const fn aligned(align: u32, x: i64, y: i64, width: i64, height: i64, ascent: i64) -> (i64, i64) {
     // TA_LEFT 0・TA_RIGHT 2・TA_CENTER 6、TA_TOP 0・TA_BOTTOM 8・TA_BASELINE 24。
     let x = match align & 6 {
@@ -122,7 +120,6 @@ enum Text {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (表を引くだけ)
-#[flux_rs::spec(fn(&str, &Ttf, &Text) -> Result<Vec<u16>, End>)]
 fn memory_glyphs(api: &'static str, font: &Ttf, text: &Text) -> Result<Vec<u16>, End> {
     match text {
         Text::Ansi(bytes) => {
@@ -145,7 +142,6 @@ fn memory_glyphs(api: &'static str, font: &Ttf, text: &Text) -> Result<Vec<u16>,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&str, system::SystemFace, &Font, &Text) -> Result<Vec<system::Letter>, End>)]
 fn system_letters(api: &'static str, face: system::SystemFace, logical: &Font, text: &Text) -> Result<Vec<system::Letter>, End> {
     match text {
         Text::Ansi(bytes) => Ok(system_codes(api, face, logical, bytes)?.into_iter().map(system::Letter::Code).collect()),
@@ -172,7 +168,6 @@ fn system_letters(api: &'static str, face: system::SystemFace, logical: &Font, t
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&Gdi, &str, u32, &Text, (i32, &Pace), Depth, Smoothing) -> Result<Laid, End>)]
 fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i32, &Pace), depth: Depth, smoothing: Smoothing) -> Result<Laid, End> {
     if let Some((ttf, logical)) = memfont_of(gdi, dc) {
         return memory_line(api, ttf, logical, &memory_glyphs(api, ttf, text)?, i64::from(extra), pace, smoothing);
@@ -194,7 +189,6 @@ fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i32,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 画素の値はどの値でも (色にして混ぜるだけ)
-#[flux_rs::spec(fn(&str, &Pixels, Rgb, u32, [u8; 3]) -> Result<u32, End>)]
 fn blended(api: &'static str, pixels: &Pixels, ink: Rgb, old: u32, levels: Levels) -> Result<u32, End> {
     let refuse = || unsupported(api, Gdi32Case::SystemTextDepth);
     let depth = pixels.layout().depth();
@@ -324,7 +318,6 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&Gdi, &str, u32, &[u8]) -> Result<(i64, i64, i64), End>)]
 pub(in crate::win::gdi32) fn label_size(gdi: &Gdi, api: &'static str, dc: u32, text: &[u8]) -> Result<(i64, i64, i64), End> {
     let line = laid(gdi, api, dc, &Text::Ansi(text.to_vec()), (0, &Pace::Natural), Depth::Rgb32, Smoothing::Font)?;
     Ok((line.end.0, line.height, line.ascent))
@@ -373,7 +366,6 @@ pub(crate) enum TextLength {
 ///
 /// # 契約
 /// - 後: 上位のビットが立てば Negative、長さ 0 で `stock_memory_dc` なら Skip、他は Draw @test(sake::guests gditextzero::the_default_host_matches_windows)
-#[flux_rs::sig(fn(u32, bool) -> TextLength)]
 pub(crate) const fn text_length(len: u32, stock_memory_dc: bool) -> TextLength {
     if len & 0x8000_0000 != 0 {
         TextLength::Negative

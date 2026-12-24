@@ -20,7 +20,6 @@ pub enum Order {
 /// - 後: 種類の名前 @test(sake::guests d3dasm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (無い種類は拒む)
-#[flux_rs::spec(fn(u32) -> Option<(&str, Order)>)]
 pub const fn register(kind: u32) -> Option<(&'static str, Order)> {
     Some(match kind {
         0x00 => ("r", Order::Joined),
@@ -74,7 +73,6 @@ pub const fn register(kind: u32) -> Option<(&'static str, Order)> {
 /// - 後: 次元の名前。無い番号は `<unknown dimension>` @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(u32) -> &str)]
 pub const fn dimension(number: u32) -> &'static str {
     match number {
         1 => "buffer",
@@ -99,7 +97,6 @@ pub const fn dimension(number: u32) -> &'static str {
 /// - 後: 型の名前。無い番号は `<unknown resource return type>` @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(u32) -> &str)]
 pub const fn component(number: u32) -> &'static str {
     match number {
         1 => "unorm",
@@ -121,7 +118,6 @@ pub const fn component(number: u32) -> &'static str {
 /// - 後: `(` と `)` の間に `,` で区切った 4 つの [`component`] @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも
-#[flux_rs::spec(fn(u32) -> String)]
 pub fn components(types: u32) -> String {
     let [x, y, z, w] = [types & 0xF, types >> 4 & 0xF, types >> 8 & 0xF, types >> 12 & 0xF].map(component);
     format!("({x},{y},{z},{w})")
@@ -133,7 +129,6 @@ pub fn components(types: u32) -> String {
 /// - 後: 精度の名前。0 と無い番号は `def32` @test(sake::guests d3dasm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(u32) -> &str)]
 pub const fn precision(number: u32) -> &'static str {
     match number {
         1 => "min16f",
@@ -150,7 +145,6 @@ pub const fn precision(number: u32) -> &'static str {
 /// - 後: 意味の名前。無い番号は空 @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(u32) -> &str)]
 pub fn meaning(number: u32) -> &'static str {
     const MEANINGS: [&str; 23] = [
         "undefined",
@@ -186,7 +180,6 @@ pub fn meaning(number: u32) -> &'static str {
 /// - 後: 補間の名前。無い番号は `???` @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(u32) -> &str)]
 pub const fn interpolation(number: u32) -> &'static str {
     match number {
         0 => "undefined",
@@ -207,7 +200,6 @@ pub const fn interpolation(number: u32) -> &'static str {
 /// - 後: 表の順の名前。表に無いビットは飛ばす @test(sake::guests d3dasmdcl::the_default_host_matches_windows) @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも
-#[flux_rs::spec(fn(u32, &[(u32, &str)]) -> Vec<&str>)]
 pub fn raised(bits: u32, names: &[(u32, &'static str)]) -> Vec<&'static str> {
     let mut found = Vec::new();
     for &(bit, name) in names {

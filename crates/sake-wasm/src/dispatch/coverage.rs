@@ -34,7 +34,6 @@ impl Coverage {
     #[must_use]
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-    #[flux_rs::spec(fn(&Self, u32) -> BTreeSet<Stage>)]
     pub fn stages(&self, pc: u32) -> BTreeSet<Stage> {
         let mut stages = BTreeSet::new();
         if self.interpreted.contains(&pc) {

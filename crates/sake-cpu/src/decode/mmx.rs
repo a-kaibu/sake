@@ -30,7 +30,6 @@ impl Rm {
 ///
 /// 篩型で絞らない: 番号は全ての値をとる
 #[must_use]
-#[flux_rs::spec(fn(Mandatory, u8) -> bool)]
 pub const fn touches_mm(prefix: Mandatory, opcode: u8) -> bool {
     matches!(
         (prefix, opcode),

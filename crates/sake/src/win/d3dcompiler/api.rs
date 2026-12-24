@@ -123,7 +123,6 @@ fn take_part(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, (data, size,
 /// - 後: NULL の出力先は D3DERR_INVALIDCALL、オブジェクトの頭を足して 32 ビットをあふれる大きさは E_OUTOFMEMORY、他は `None` @test(sake::guests d3dparts::the_default_host_matches_windows) @kani(d3dcompiler_blob_refusals)
 ///
 /// 篩型で絞らない: 大きさも出力先もどの値でも
-#[flux_rs::spec(fn(u32, Va) -> Option<u32>)]
 pub(super) const fn blob_refused(size: u32, out: Va) -> Option<u32> {
     if out.get() == 0 {
         return Some(INVALID_CALL);

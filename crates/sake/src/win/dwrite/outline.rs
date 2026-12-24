@@ -71,7 +71,6 @@ impl Spot {
     /// - 後: 倍率を掛け、原点を足した点 @test(sake::guests dwoutline::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(Self, [f32; 2]) -> [f32; 2])]
     fn place(self, [x, y]: [f32; 2]) -> [f32; 2] {
         let [across, down] = match self.turned {
             Some([origin, half]) => [(origin - y) * self.scale, (half - x) * self.scale],
@@ -88,7 +87,6 @@ impl Spot {
 /// - 後: 成分ごとの 端 * ⅓ + 制御点 * ⅔ (⅔ は最も近い単精度より一つ小さい) @test(sake::guests dwoutline::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn([f32; 2], [f32; 2]) -> [f32; 2])]
 fn raised([a, b]: [f32; 2], [c, d]: [f32; 2]) -> [f32; 2] {
     /// ⅓ (最も近い単精度)。
     const THIRD: f32 = f32::from_bits(0x3EAA_AAAB);

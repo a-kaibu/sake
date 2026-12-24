@@ -84,7 +84,6 @@ pub(in crate::win::user32) enum Switch {
 /// - 後: 指したウィンドウか、NULL ならフォーカスのあるウィンドウへ送る。無いウィンドウと、フォーカスの無いスレッドの NULL は送らない @kani(user_ime_switch) @test(sake::guests imewnd_matches_japanese_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Named, Option<Hwnd>, bool) -> Result<Switch, User32Case>)]
 pub(in crate::win::user32) const fn switch(named: Named, focus: Option<Hwnd>, windows: bool) -> Result<Switch, User32Case> {
     match (named, focus) {
         (Named::Own(window), _) | (Named::Null, Some(window)) => Ok(Switch::Announce(window)),

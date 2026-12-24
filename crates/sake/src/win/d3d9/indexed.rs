@@ -26,7 +26,6 @@ const FAIL: u32 = 0x8000_4005;
 /// - 後: 並びの順の番号 @test(sake::guests d3d9copy::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトと足す数はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(&[u8], Width, i32) -> Option<Vec<u32>>)]
 fn numbers(bytes: &[u8], width: Width, base: i32) -> Option<Vec<u32>> {
     match width {
         Width::Short => bytes.as_chunks::<2>().0.iter().map(|index| u32::from(u16::from_le_bytes(*index)).checked_add_signed(base)).collect(),

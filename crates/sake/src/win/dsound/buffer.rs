@@ -22,7 +22,6 @@ use crate::win::{Env, Reply, state};
 const API: &str = "IDirectSoundBuffer";
 
 /// バッファの状態。バッファでなければ扱わない使い方。
-#[flux_rs::spec(fn(&Ctx<Dsound>, &str, u32) -> Result<&super::Buffer, End>)]
 fn buffer<'a>(ctx: &'a Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<&'a super::Buffer, End> {
     let target = super::api::resolve_buffer(ctx, api, this)?;
     let Kind::Buffer(buffer) = dobject(ctx, api, target)? else { return Err(unsupported(api, DsoundCase::NotSoundBuffer)) };
@@ -401,7 +400,6 @@ pub(super) struct PrimaryAccess {
 /// - 後: SetFormat は 0 と 1 (DSSCL_NORMAL) なら DSERR_PRIOLEVELNEEDED、2 と 3 なら DS_OK。Lock はどれも DSERR_PRIOLEVELNEEDED @kani(dsound_primary_access) @test(sake::guests dsprimary::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: レベルはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<PrimaryAccess>)]
 pub(super) const fn primary_access(level: u32) -> Option<PrimaryAccess> {
     match level {
         0 | 1 => Some(PrimaryAccess { set_format: DSERR_PRIOLEVELNEEDED, lock: DSERR_PRIOLEVELNEEDED }),
@@ -417,7 +415,6 @@ pub(super) const fn primary_access(level: u32) -> Option<PrimaryAccess> {
 /// - 後: 今の協調レベル (0 は据えていない) @test(sake::guests dsprimary::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dsound>, &str, u32) -> Result<u32, End>)]
 fn coop_level(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, device: u32) -> Result<u32, End> {
     match ctx.dll().objects.get(&device).map(|object| &object.kind) {
         Some(Kind::Device(device)) => Ok(device.coop_level),
@@ -529,7 +526,6 @@ fn sync_playback(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> 
 /// - 後: 一次バッファのループしない再生は `None` @test(sake::guests dsprimary::the_default_host_matches_windows)。他は DSBPLAY_LOOPING が立つか @kani(dsound_play_looping)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(bool, u32, u32) -> Result<Option<bool>, DsoundCase>)]
 pub(super) const fn play_looping(primary: bool, reserved: u32, flags: u32) -> Result<Option<bool>, DsoundCase> {
     if reserved != 0 {
         return Err(DsoundCase::NonzeroPlayReserved);

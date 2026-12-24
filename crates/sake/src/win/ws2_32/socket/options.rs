@@ -64,7 +64,6 @@ enum SocketOption {
 /// - 後: 段と番号の組の設定 @kani(ws2_option_answers)
 ///
 /// 篩型で絞らない: 段と番号はゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(u32, u32) -> Option<SocketOption>)]
 const fn option_of(level: u32, name: u32) -> Option<SocketOption> {
     match (level, name) {
         (LEVEL_TCP, TCP_NODELAY) => Some(SocketOption::NoDelay),
@@ -91,7 +90,6 @@ enum Got {
 /// - 後: モジュールの説明の規則。SO_ERROR は、sake のソケットに遅れて届く失敗が無いので 0 @kani(ws2_option_answers) @test(sake::guests sockopen::the_default_host_matches_windows) @test(sake::guests sockend::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(Kind, SocketOption, u32) -> Got)]
 const fn got(kind: Kind, option: SocketOption, length: u32) -> Got {
     match (option, kind) {
         (SocketOption::NoDelay, Kind::Datagram) => Got::Refused(WinError::WSA_INVALID, Some(0)),

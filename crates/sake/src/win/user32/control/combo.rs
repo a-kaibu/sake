@@ -66,7 +66,6 @@ impl List {
     ///
     /// 篩型で絞らない: 数はどの値でも (収まらなければ断る)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     pub fn count(&self) -> Option<u32> {
         u32::try_from(self.items.len()).ok()
     }
@@ -109,7 +108,6 @@ impl List {
     /// - 後: 項目の位置 @test(a_sorted_list_inserts_in_order)
     ///
     /// 篩型で絞らない: 番号はどの値でも (外なら断る)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<usize>)]
     fn place(&self, index: u32) -> Option<usize> {
         usize::try_from(index).ok().filter(|index| *index < self.items.len())
     }
@@ -122,7 +120,6 @@ impl List {
     ///
     /// 篩型で絞らない: 番号はどの値でも (外なら断る)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32) -> Option<&[u8]>)]
     pub fn item(&self, index: u32) -> Option<&[u8]> {
         self.items.get(self.place(index)?).map(Vec::as_slice)
     }
@@ -152,7 +149,6 @@ impl List {
     ///
     /// 篩型で絞らない: 番号は一覧の中 (数が 32 ビットに収まらなければ断る)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     pub fn selected(&self) -> Option<u32> {
         self.selected.and_then(|index| u32::try_from(index).ok())
     }

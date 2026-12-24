@@ -42,7 +42,6 @@ const CS_REDRAW: u32 = 0x0003;
 /// - 後: 測った形なら `Ok(())`
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(Family, bool, u32) -> Result<(), User32Case>)]
 pub(super) const fn move_window_case(family: Family, control: bool, style: u32) -> Result<(), User32Case> {
     let framed = if style & super::frame::WS_POPUP == 0 { super::frame::captioned(style) } else { style & super::frame::WS_THICKFRAME == 0 };
     let measured = match family {
@@ -58,7 +57,6 @@ pub(super) const fn move_window_case(family: Family, control: bool, style: u32) 
 /// - 後: 描き直しを求めれば [`MOVE_FLAGS`]、求めなければ SWP_NOREDRAW も @kani(user_move_flags) @test(sake::guests movequiet::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(bool) -> u32)]
 const fn move_flags(repaint: bool) -> u32 {
     if repaint { MOVE_FLAGS } else { MOVE_FLAGS | SWP_NOREDRAW }
 }
@@ -71,7 +69,6 @@ const fn move_flags(repaint: bool) -> u32 {
 /// - 後: 上の形 (guest/childseen.golden の view.shrink・view.grow) なら、WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の旗
 ///
 /// 篩型で絞らない: 旗と様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(Relocation, u32, bool, bool) -> Result<(u32, u32), User32Case>)]
 pub(super) const fn resize_shown_case(change: Relocation, class_style: u32, repaint: bool, plain: bool) -> Result<(u32, u32), User32Case> {
     let Relocation::Sized { calc, placed } = change else { return Err(User32Case::MoveVisibleWindow) };
     if placed & SWP_NOMOVE != 0 && class_style & CS_REDRAW == 0 && repaint && plain { Ok((calc, placed)) } else { Err(User32Case::MoveVisibleWindow) }
@@ -84,7 +81,6 @@ pub(super) const fn resize_shown_case(change: Relocation, class_style: u32, repa
 /// - 後: 子は親のクライアントの左上、他は画面の左上 @test(sake::guests childmove::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず、親の座標はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&User, Family) -> Result<(i32, i32), End>)]
 fn origin(user: &User, family: Family) -> Result<(i32, i32), End> {
     super::family::origin(user, family).map(|origin| (origin.x, origin.y)).ok_or(state("子の親が無い"))
 }
@@ -94,7 +90,6 @@ fn origin(user: &User, family: Family) -> Result<(i32, i32), End> {
 /// # 契約
 /// - 拒む: 子の親が無ければ内部の不変条件の違反
 /// - 後: 子は親のクライアントの左上からの長方形、他は画面の座標のまま @test(sake::guests childmove::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&User, Family, Rect) -> Result<Rect, End>)]
 pub(super) fn told(user: &User, family: Family, rect: Rect) -> Result<Rect, End> {
     let (x, y) = origin(user, family)?;
     Ok(rect.wrapped(x.wrapping_neg(), y.wrapping_neg()))
@@ -105,7 +100,6 @@ pub(super) fn told(user: &User, family: Family, rect: Rect) -> Result<Rect, End>
 /// # 契約
 /// - 拒む: 子の親が無ければ内部の不変条件の違反
 /// - 後: 子は親のクライアントの左上を足した長方形、他はそのまま @test(sake::guests childmove::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&User, Family, Rect) -> Result<Rect, End>)]
 pub(super) fn heard(user: &User, family: Family, rect: Rect) -> Result<Rect, End> {
     let (x, y) = origin(user, family)?;
     Ok(rect.wrapped(x, y))
@@ -118,7 +112,6 @@ pub(super) fn heard(user: &User, family: Family, rect: Rect) -> Result<Rect, End
 /// - 後: 位置は [`told`] の座標、後ろの窓は `after`、旗は `flags` @test(sake::guests childmove::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や旗はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&User, Hwnd, u32, u32) -> Result<WindowPos, End>)]
 pub(super) fn standing(user: &User, hwnd: Hwnd, after: u32, flags: u32) -> Result<WindowPos, End> {
     let window = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
     Ok(WindowPos { hwnd, after, rect: seq::position(told(user, window.family, window.window)?), flags })
@@ -131,7 +124,6 @@ pub(super) fn standing(user: &User, hwnd: Hwnd, after: u32, flags: u32) -> Resul
 /// - 後: 大きさが変わらなければ SWP_NOCLIENTSIZE、左上が変わらなければ SWP_NOCLIENTMOVE (guest/childmove.golden の position・size、setmenu.golden) @test(sake::guests childmove::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長方形はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&User, Hwnd, Rect) -> Result<u32, End>)]
 pub(super) fn unchanged(user: &User, hwnd: Hwnd, since: Rect) -> Result<u32, End> {
     let client = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client;
     let size = if since.size() == client.size() { seq::SWP_NOCLIENTSIZE } else { 0 };
@@ -161,7 +153,6 @@ pub(super) fn slide(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
 /// - 後: 子は親のクライアントの左上から、他は画面の左上からの長方形 @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置と大きさはどの値でも (足すだけ)
-#[flux_rs::spec(fn(&User, &str, &Window, [i32; 4]) -> Result<Rect, End>)]
 fn target(user: &User, api: &'static str, window: &Window, given: [i32; 4]) -> Result<Rect, End> {
     move_window_case(window.family, window.role != Role::Guest, window.style).map_err(|case| unsupported(api, case))?;
     match window.family {
@@ -206,7 +197,6 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
 /// - 後: 測った形 (guest/movequiet.golden の visible) なら `Ok(())`
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(bool, bool) -> Result<(), User32Case>)]
 const fn stay_case(menu: bool, active: bool) -> Result<(), User32Case> {
     match (menu, active) {
         (true, _) => Err(User32Case::MoveVisibleOtherWindow),

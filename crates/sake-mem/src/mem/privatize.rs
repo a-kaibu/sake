@@ -23,7 +23,6 @@ impl<R: Region + ?Sized> Copier<'_, R> {
     /// - 後: 領域の中の位置 @test(sake::guests filemap::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置と大きさはどの値でも (実体の中の区間を辿るだけ)
-    #[flux_rs::spec(fn(&Self, BackingId, BackingOffset, usize) -> Option<u64>)]
     fn position(&self, backing: BackingId, offset: BackingOffset, len: usize) -> Option<u64> {
         let (start, size) = self.layout.locate(backing)?;
         offset.get().checked_add(len64(len)).filter(|end| *end <= size)?;

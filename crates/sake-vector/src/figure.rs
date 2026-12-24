@@ -84,7 +84,6 @@ impl Piece {
     /// - 後: 続く線の始めの点 @kani(d2d_pieces_change_every_point)
     ///
     /// 篩型で絞らない: 数はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> [Real; 2])]
     #[must_use]
     pub const fn last(&self) -> Point {
         match self {
@@ -98,7 +97,6 @@ impl Piece {
     /// - 後: 引く点と終わりの点を順に @kani(d2d_pieces_change_every_point)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(&Self) -> &[[Real; 2]])]
     #[must_use]
     pub const fn points(&self) -> &[Point] {
         match self {
@@ -117,7 +115,6 @@ const INNER: Double = Double::from_bits(0x3FDC_A75D_DD59_6BBC);
 /// - 後: 辺の半分より大きい半径は辺の半分 @kani(d2d_radii_fit_sides)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn([Real; 4], [Real; 2]) -> [Real; 2])]
 #[must_use]
 pub fn fitting([left, top, right, bottom]: Edges, [across, down]: Point) -> Point {
     let most = |radius: Real, side: Real| if (Real::HALF * side).below(radius) { Real::HALF * side } else { radius };
@@ -131,7 +128,6 @@ pub fn fitting([left, top, right, bottom]: Edges, [across, down]: Point) -> Poin
 /// - 後: 左の辺の上の端から時計回りに、角ごとの曲線と辺ごとの線 @test(sake::guests d2dgeom::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn([Real; 4], [Real; 2]) -> Contour)]
 #[must_use]
 pub fn rounded([left, top, right, bottom]: Edges, [across, down]: Point) -> Contour {
     let [x, y] = [across, down].map(|radius| (Double::of(radius) * INNER).real());
@@ -154,7 +150,6 @@ pub fn rounded([left, top, right, bottom]: Edges, [across, down]: Point) -> Cont
 /// - 後: 逆さまの向きの二つの縁を入れ替えた長方形 @kani(d2d_ordered_rectangles)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn([Real; 4]) -> [Real; 4])]
 #[must_use]
 pub const fn ordered([left, top, right, bottom]: Edges) -> Edges {
     [left.smaller(right), top.smaller(bottom), left.larger(right), top.larger(bottom)]
@@ -269,7 +264,6 @@ impl Outline {
     /// - 後: 左上から時計回りの、閉じた三つの線 @test(sake::guests d2dgeom::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (写すだけ)
-    #[flux_rs::spec(fn([Real; 4]) -> Outline)]
     pub fn rectangle([left, top, right, bottom]: Edges) -> Outline {
         let pieces = [[right, top], [right, bottom], [left, bottom]].map(Piece::Line).to_vec();
         Outline { winding: false, kind: Kind::Rectangle([left, top, right, bottom]), mark: Flags::PLAIN, contours: vec![Contour { start: [left, top], pieces, marks: Vec::new(), closed: true, filled: true }] }
@@ -281,7 +275,6 @@ impl Outline {
     /// - 後: 縁を順に並べ、半径を大きさにした [`rounded`] の輪郭 @test(sake::guests d2dgeom::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn([Real; 6]) -> Outline)]
     #[must_use]
     pub fn rounded([left, top, right, bottom, across, down]: [Real; 6]) -> Outline {
         Outline::curled(ordered([left, top, right, bottom]), [across.abs(), down.abs()])
@@ -293,7 +286,6 @@ impl Outline {
     /// - 後: 楕円を囲む長方形の、辺の半分の半径の [`rounded`] の輪郭 @test(sake::guests d2dshape::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn([Real; 4]) -> Outline)]
     #[must_use]
     pub fn ellipse([x, y, across, down]: [Real; 4]) -> Outline {
         let (across, down) = (across.abs(), down.abs());
@@ -306,7 +298,6 @@ impl Outline {
     /// - 後: [`fitting`] の半径の [`rounded`] の輪郭 @test(sake::guests d2dgeom::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn([Real; 4], [Real; 2]) -> Outline)]
     fn curled(rect: Edges, radii: Point) -> Outline {
         let radii = fitting(rect, radii);
         Outline { winding: false, kind: Kind::Round(rect, radii), mark: Flags::PLAIN, contours: vec![rounded(rect, radii)] }
@@ -318,7 +309,6 @@ impl Outline {
     /// - 後: どの点も [`moved`] の点 @test(sake::guests d2dgeom::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(&Self, [Real; 6]) -> Outline)]
     #[must_use]
     pub fn through(&self, matrix: Matrix) -> Outline {
         let contours = self.contours.iter().map(|contour| Contour {
@@ -401,7 +391,6 @@ impl Grid {
     /// - 後: 決まりごとに切り上げた点 @kani(d2d_grid_points) @test(sake::guests d2dgeom::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (32 ビットの端で止まる)
-    #[flux_rs::spec(fn(Self, [Real; 2]) -> [i32; 2])]
     fn mark(self, point: Point) -> Mark {
         point.map(|at| match self {
             Grid::Smooth => raised(at * GRID - MIDDLE).saturating_add(7),
@@ -417,7 +406,6 @@ impl Grid {
 /// # 契約
 /// - 拒む: 縁を横切る位置の計算があふれれば `WideDrawing`
 /// - 後: 外の点を除き、縁を横切る所に点を足した並び @test(sake::guests d2dshape::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[Point], bool) -> Result<Vec<Point>, Refusal>)]
 fn guarded(points: &[Point], down: bool) -> Result<Vec<Point>, Refusal> {
     let turned = |[x, y]: Point| if down { [y, x] } else { [x, y] };
     let mut kept = Vec::new();
@@ -464,7 +452,6 @@ impl Figure {
     /// - 後: 輪郭ごとの、曲線を線に分けた多角形。横も縦も [`GUARD`] を超える輪郭は先に線に分けて切る @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (遠ければ断る)
-    #[flux_rs::spec(fn(Vec<Contour>, bool, [u32; 2]) -> Result<Vec<Vec<[i32; 2]>>, Refusal>)]
     pub fn traced(contours: Vec<Contour>, smooth: bool, seen: [u32; 2]) -> Result<Vec<Vec<Mark>>, Refusal> {
         let outline = Outline { contours, ..Outline::empty() };
         let stages = (&[][..], IDENTITY);
@@ -487,7 +474,6 @@ impl Figure {
     /// - 後: 塗る輪郭ごとの多角形。直線だけなら掛け合わせた行列で一度に移し、曲線があれば変換を一つずつ掛ける。有限でない点があれば空 @test(sake::guests d2dgeom::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (有限でなければ空)
-    #[flux_rs::spec(fn(&Self, [Real; 6], bool, [u32; 2]) -> Result<Vec<Vec<[i32; 2]>>, Refusal>)]
     pub fn polygons(&self, matrix: Matrix, smooth: bool, seen: [u32; 2]) -> Result<Vec<Vec<Mark>>, Refusal> {
         let mut made = Vec::new();
         for (outline, stages) in &self.parts {
@@ -505,7 +491,6 @@ impl Figure {
 /// - 後: 横も縦も同じ値なら `true` @kani(d2d_ordered_rectangles)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn([Real; 2], [Real; 2]) -> bool)]
 #[must_use]
 pub const fn same([x, y]: Point, [across, down]: Point) -> bool {
     x.equals(across) && y.equals(down)
@@ -517,7 +502,6 @@ pub const fn same([x, y]: Point, [across, down]: Point) -> bool {
 /// - 後: 無限大も NaN も無ければ `true` @kani(d2d_ordered_rectangles)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&[[Real; 2]]) -> bool)]
 fn finite(points: &[Point]) -> bool {
     points.iter().flatten().all(|at| at.is_finite())
 }
@@ -528,7 +512,6 @@ fn finite(points: &[Point]) -> bool {
 /// - 後: 横か縦の大きさが `most` より大きい点があれば `true` @kani(d2d_ordered_rectangles)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&[[Real; 2]], Real) -> bool)]
 fn beyond(points: &[Point], most: Real) -> bool {
     points.iter().flatten().any(|at| most.below(at.abs()))
 }
@@ -543,7 +526,6 @@ type Laid = Option<Vec<Vec<Mark>>>;
 /// - 後: 滑らかなら掛け合わせた行列の点。画素ごとなら、図形の変換の後で、移動から半画素引いた最後の行列の点。遠い輪郭は [`GUARD`] で切る @test(sake::guests d2dgeom::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (有限でなければ `None`)
-#[flux_rs::spec(fn(&Outline, (&[[Real; 6]], [Real; 6]), bool) -> Result<Laid, Refusal>)]
 fn straight(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool) -> Result<Laid, Refusal> {
     let own = stages.iter().copied().reduce(product);
     let whole = own.map_or(last, |own| product(own, last));
@@ -577,7 +559,6 @@ fn straight(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool
 /// # 契約
 /// - 拒む: [`guarded`] の断る線は `WideDrawing`
 /// - 後: 塗る輪郭ごとの、縦、横の順に切った多角形 @test(sake::guests d2dedge::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Outline, Grid) -> Result<Vec<Vec<[i32; 2]>>, Refusal>)]
 fn fenced(outline: &Outline, grid: Grid) -> Result<Vec<Vec<Mark>>, Refusal> {
     outline.filled().into_iter().map(|contour| {
         Ok(guarded(&guarded(&polygon(contour), true)?, false)?.into_iter().map(|point| grid.mark(point)).collect())
@@ -591,7 +572,6 @@ fn fenced(outline: &Outline, grid: Grid) -> Result<Vec<Vec<Mark>>, Refusal> {
 /// - 後: 変換を一つずつ掛けた点を格子に置き、曲線を [`flattened`] の線に分けた多角形。[`REACH`] より遠い輪郭は先に [`held`] で切り、切れなければ `None` @test(sake::guests d2dgeom::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (有限でなければ `None`)
-#[flux_rs::spec(fn(&Outline, (&[[Real; 6]], [Real; 6]), bool, [u32; 2]) -> Laid)]
 fn bent(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool, seen: [u32; 2]) -> Laid {
     let mut placed = outline.clone();
     for matrix in stages.iter().chain(core::iter::once(&last)) {

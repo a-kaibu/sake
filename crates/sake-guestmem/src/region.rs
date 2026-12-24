@@ -79,7 +79,6 @@ pub trait BlockRegion: Region {
     /// - 後: 先頭の、ブロックの記憶 `env.guest` の中の番地 (呼び出しの合間に動きうる) @test(baseline_blocks_with_the_fast_path_run_the_same)
     ///
     /// 篩型で絞らない: ブロックの記憶の中の番地で、どの値もありうる
-    #[flux_rs::sig(fn(&Self) -> u32)]
     fn base(&self) -> u32;
 }
 
@@ -232,7 +231,6 @@ impl BlockRegion for LinearRegion {
     /// 読まない。
     ///
     /// 篩型で絞らない: ブロックの記憶の中の番地で、どの値もありうる
-    #[flux_rs::sig(fn(&Self) -> u32)]
     fn base(&self) -> u32 {
         u32::try_from(self.0.bytes.as_ptr().addr()).unwrap_or(0)
     }

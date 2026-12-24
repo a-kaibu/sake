@@ -72,7 +72,6 @@ pub(super) fn share_image(ctx: &mut Ctx<'_, '_, Gdiplus>, image: Image) -> Resul
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ポインタはゲストの値でどの値でも
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, &str, u32) -> Result<Result<bool, Status>, End>)]
 pub(super) fn paintable(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<bool, Status>, End> {
     Ok(sheet::held_sheet(ctx, api, handle)?.map(|sheet| sheet.plane.format.paints()))
 }
@@ -94,7 +93,6 @@ pub(super) fn leave_image(ctx: &mut Ctx<'_, '_, Gdiplus>, image: Image) -> Resul
 /// - 後: 印と数の 8 バイトと、一つにつき 4 バイトの色。色が無くても一つ分を足す @test(sake::guests gdipbmp::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 色の数を数えるだけ
-#[flux_rs::spec(fn(&Palette) -> usize)]
 fn palette_size(palette: &Palette) -> usize {
     palette.colors.len().max(1).saturating_mul(4).saturating_add(8)
 }

@@ -87,14 +87,12 @@ impl Shape {
     /// - 後: 形式、D3DRTYPE_SURFACE、使い道、置き場所、標本の数、質、幅、高さ @test(sake::guests d3d9init::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (並べるだけ)
-    #[flux_rs::spec(fn(Self, [u32; 2]) -> [u32; 8])]
     pub(super) const fn desc(self, samples: [u32; 2]) -> [u32; 8] {
         let [count, quality] = samples;
         [self.format, 1, self.usage, self.pool, count, quality, self.width, self.height]
     }
 
     /// 面の全体の矩形。
-    #[flux_rs::spec(fn(Self) -> Rect<u32>)]
     pub(super) const fn bounds(self) -> Rect<u32> {
         Rect { left: 0, top: 0, right: self.width, bottom: self.height }
     }
@@ -107,13 +105,11 @@ impl Shape {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 幅はどの値でも (収まらなければ拒む)
-    #[flux_rs::spec(fn(Self) -> Result<u32, End>)]
     pub(super) fn pitch(self) -> Result<u32, End> {
         self.width.checked_mul(PIXEL).ok_or(state("面の行の幅"))
     }
 
     /// 画素の全てのバイト数。
-    #[flux_rs::spec(fn(Self) -> Result<u32, End>)]
     pub(super) fn bytes(self) -> Result<u32, End> {
         self.pitch()?.checked_mul(self.height).ok_or(state("面のバイト数"))
     }
@@ -148,7 +144,6 @@ enum Hold {
 
 impl Image {
     /// 画素 `pixels` を持つ、貸していない面。
-    #[flux_rs::spec(fn(Shape, Pixels) -> Self)]
     pub(super) const fn new(shape: Shape, pixels: Pixels) -> Self {
         Image { shape, pixels, hold: Hold::Free, sent: None, lockable: false }
     }
@@ -157,7 +152,6 @@ impl Image {
     ///
     /// # 契約
     /// - 後: 深度の面なら作ったときの標本の数と質、他は 0 の [`Shape::desc`] @test(sake::guests d3d9chain::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> [u32; 8])]
     pub(super) const fn desc(&self) -> [u32; 8] {
         self.shape.desc(self.samples())
     }
@@ -166,7 +160,6 @@ impl Image {
     ///
     /// # 契約
     /// - 後: 深度の面なら作ったときの組、他は 0 @test(sake::guests d3d9chain::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> [u32; 2])]
     const fn samples(&self) -> [u32; 2] {
         match self.pixels {
             Pixels::Depth(samples) => samples,
@@ -180,14 +173,12 @@ impl Image {
     /// - 後: 標本を重ねず、幅も高さも `target` 以上なら真 @test(sake::guests d3d9chain::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, Shape) -> bool)]
     pub(super) const fn covers(&self, target: Shape) -> bool {
         let [count, _] = self.samples();
         count == 0 && self.shape.width >= target.width && self.shape.height >= target.height
     }
 
     /// CPU が Lock できない色の面 (画素は 0)。
-    #[flux_rs::spec(fn(Shape) -> Result<Self, End>)]
     pub(super) fn hosted(shape: Shape) -> Result<Self, End> {
         let (Ok(width), Ok(height)) = (u16::try_from(shape.width), u16::try_from(shape.height)) else {
             return Err(state("CPU が Lock できない面の大きさ"));
@@ -221,7 +212,6 @@ impl Image {
 }
 
 /// Lock の旗を、測った組か確かめる。
-#[flux_rs::spec(fn(&str, u32) -> Result<(), End>)]
 fn known_lock(api: &'static str, flags: u32) -> Result<(), End> {
     let plain = flags & !(LOCK_READONLY | LOCK_NOSYSLOCK | LOCK_NO_DIRTY_UPDATE) == 0;
     if plain || flags == LOCK_DISCARD { Ok(()) } else { Err(unsupported(api, D3d9Case::LockFlags)) }
@@ -278,7 +268,6 @@ pub(super) fn lock_image(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, spot: S
 /// - 後: 上の行の数と行の幅の積と、左の画素の数の 4 倍の和 @test(sake::guests d3d9init::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 座標はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(Rect<u32>, u32) -> Option<u32>)]
 pub(super) fn corner_offset(rect: Rect<u32>, pitch: u32) -> Option<u32> {
     rect.top.checked_mul(pitch)?.checked_add(rect.left.checked_mul(PIXEL)?)
 }

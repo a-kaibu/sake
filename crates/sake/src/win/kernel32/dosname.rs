@@ -40,7 +40,6 @@ const DOT: u8 = b'.';
 /// - 後: 空・`.`・`..` か、8 バイトまでの空でない名前だけか、それに点と 3 バイトまでの空でない拡張子が続き、点は一つまでで、名前も拡張子も空白で終わらなければ真 @kani(dos_name_shapes) @test(sake::guests localeids::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> bool)]
 fn dos_shaped(name: &[u8]) -> bool {
     if name.is_empty() || name == [DOT] || name == [DOT, DOT] {
         return true;
@@ -70,7 +69,6 @@ fn dos_shaped(name: &[u8]) -> bool {
 /// - 後: 空白と点はそのまま、他は [`OEM_UPPER`] のバイト @test(sake::guests localeids::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16) -> Option<u8>)]
 fn oem_upper(unit: u16) -> Option<u8> {
     if unit == u16::from(SPACE) {
         return Some(SPACE);
@@ -86,7 +84,6 @@ fn oem_upper(unit: u16) -> Option<u8> {
 /// - 後: 8.3 の名前なら大文字の OEM のバイト、使えない名前は `None` @test(sake::guests localeids::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&[u16], CodePage) -> Result<Option<Vec<u8>>, Kernel32Case>)]
 fn oem_name(name: &[u16], code_page: CodePage) -> Result<Option<Vec<u8>>, Kernel32Case> {
     if code_page == CodePage::Japanese && name.iter().any(|unit| *unit >= 0x80) {
         return Err(Kernel32Case::NonAsciiName);

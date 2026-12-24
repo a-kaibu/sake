@@ -163,7 +163,6 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
 }
 
 /// ファイルの中身。
-#[flux_rs::spec(fn(&Path) -> Result<Vec<u8>, ExitCode>)]
 fn read(path: &Path) -> Result<Vec<u8>, ExitCode> {
     std::fs::read(path).map_err(|error| {
         eprintln!("sake: {}: {error}", path.display());
@@ -190,7 +189,6 @@ fn write(path: &Path, contents: &str) -> Result<(), ExitCode> {
 }
 
 /// 互換設定を読んで実行の設定へ当てる。
-#[flux_rs::spec(fn(&Path, &[u8], Options) -> Result<Options, ExitCode>)]
 fn with_compat(path: &Path, image: &[u8], options: Options) -> Result<Options, ExitCode> {
     let bytes = read(path)?;
     let fail = |message: String| {
@@ -228,7 +226,6 @@ fn finish(outcome: &Outcome) -> ExitCode {
 }
 
 /// 標準入力の中身を、ファイルか、`-` ならこのコマンドの標準入力の終わりまで読む。
-#[flux_rs::spec(fn(&Path) -> Result<Vec<u8>, ExitCode>)]
 fn read_stdin(path: &Path) -> Result<Vec<u8>, ExitCode> {
     if path != Path::new("-") {
         return read(path);

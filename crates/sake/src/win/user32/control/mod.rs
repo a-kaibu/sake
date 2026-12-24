@@ -205,7 +205,6 @@ impl Control {
     ///
     /// 篩型で絞らない: フォントはどの値でも (覚えるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Kind, u32) -> Self)]
     pub const fn new(kind: Kind, font: u32) -> Self {
         Control { kind, font, pressed: false, hold: None }
     }
@@ -233,7 +232,6 @@ impl Kind {
     ///
     /// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32) -> Mouse)]
     pub(in crate::win::user32) const fn mouse(&self, style: u32) -> Mouse {
         if style & super::family::WS_DISABLED != 0 {
             return Mouse::Stopped;
@@ -273,7 +271,6 @@ impl Kind {
     ///
     /// 篩型で絞らない: 表の定数を返すだけ (証明 user_control_dialog_codes)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     pub const fn dialog_code(&self) -> Option<u32> {
         const DLGC_WANTARROWS: u32 = 0x0001;
         const DLGC_WANTALLKEYS: u32 = 0x0004;
@@ -318,7 +315,6 @@ pub struct Plan {
 /// - 後: Windows 実機 (guest/dialog.golden) の様式の変わり方と種類 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_plan_keeps_the_child_bits)
 ///
 /// 篩型で絞らない: 様式はゲストの値で u32 の全ての値をとる
-#[flux_rs::spec(fn(&ItemClass, u32, u32, bool, bool) -> Result<Plan, User32Case>)]
 pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32: bool) -> Result<Plan, User32Case> {
     /// 子のウィンドウの様式で測った上位の旗 (WS_CHILD・WS_VISIBLE・WS_DISABLED・WS_BORDER・WS_GROUP・WS_TABSTOP)。
     const COMMON: u32 = 0x4000_0000 | 0x1000_0000 | 0x0800_0000 | WS_BORDER | 0x0002_0000 | 0x0001_0000;
@@ -399,7 +395,6 @@ pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32:
 /// - 後: 横の刻んだ線は (`cx` - 2, 2)、縦の刻んだ線は (2, `cy` - 2)、他はそのまま (Windows 実機 guest/dialog.golden の edge) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_etched_size)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (飽和して減らす)
-#[flux_rs::spec(fn(&Kind, i32, i32) -> (i32, i32))]
 #[must_use]
 pub const fn created_size(kind: &Kind, cx: i32, cy: i32) -> (i32, i32) {
     match kind {
@@ -418,7 +413,6 @@ const PROGRESS_CLASS: &str = "msctls_progress32";
 /// - 後: Button・Edit・Static・ListBox・ScrollBar・ComboBox の名前は番号のクラス、他は ASCII を小文字にした名前 @test(sake::guests dialog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&[u16]) -> ItemClass)]
 fn named(name: &[u16]) -> ItemClass {
     let lower: Vec<u16> = name.iter().map(|unit| if (u16::from(b'A')..=u16::from(b'Z')).contains(unit) { unit.saturating_add(0x20) } else { *unit }).collect();
     let is = |text: &str| lower.iter().copied().eq(text.encode_utf16());
@@ -446,7 +440,6 @@ fn named(name: &[u16]) -> ItemClass {
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを選ぶだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> u32)]
 pub const fn combo_edit_style(combo_style: u32) -> u32 {
     if combo_style & CBS_AUTOHSCROLL != 0 { COMBO_EDIT_STYLE | ES_AUTOHSCROLL } else { COMBO_EDIT_STYLE }
 }
@@ -494,7 +487,6 @@ const TEXT_LIMIT: usize = 0x7FFF;
 /// - 後: `low` 以上 `high` 以下に収めた `pos` (`high` < `low` なら `low`) @kani(user_progress_clamp_in_range)
 ///
 /// 篩型で絞らない: 位置はどの値でも (収めるだけ)
-#[flux_rs::spec(fn(i32, i32, i32) -> i32)]
 #[must_use]
 pub const fn clamp(pos: i32, low: i32, high: i32) -> i32 {
     if pos > high {

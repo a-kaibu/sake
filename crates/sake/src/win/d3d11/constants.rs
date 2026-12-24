@@ -30,13 +30,11 @@ const CONSTANT: u32 = 4;
 /// - 後: どちらも 16 の倍数で、数が 4096 以下なら真 @test(sake::guests d3d11slots::the_default_host_matches_windows) @kani(d3d11_constant_ranges)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn([u32; _]) -> bool)]
 pub(super) const fn fits([first, count]: [u32; 2]) -> bool {
     first.is_multiple_of(16) && count.is_multiple_of(16) && count <= WHOLE
 }
 
 /// ポインタ `this` の、旗 `bind` を持つバッファ (NULL は空)。
-#[flux_rs::spec(fn(&Dxgi, &str, u32, u32) -> Result<Option<Id>, End>)]
 pub(super) fn buffer(dxgi: &Dxgi, api: &'static str, this: u32, bind: u32) -> Result<Option<Id>, End> {
     if this == 0 {
         return Ok(None);

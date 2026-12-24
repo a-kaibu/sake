@@ -79,7 +79,6 @@ const COMPONENTS: [&str; 4] = ["x", "y", "z", "w"];
 /// - 後: `x`・`y`・`z`・`w` のどれか @test(sake::guests d3dasm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (下の 2 ビットだけを見る)
-#[flux_rs::spec(fn(u32) -> &str)]
 const fn component(number: u32) -> &'static str {
     let [x, y, z, w] = COMPONENTS;
     match number & 3 {
@@ -97,7 +96,6 @@ const fn component(number: u32) -> &'static str {
 /// - 後: 要素が 0 個か 1 個なら空。4 個なら `.` と、書く要素・並べ替え・一つの要素。他は `.` だけ @test(sake::guests d3dasm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも
-#[flux_rs::spec(fn(u32) -> Result<String, Stop>)]
 fn components(token: u32) -> Result<String, Stop> {
     let mut out = String::from(".");
     match (token & 3, token >> 2 & 3) {
@@ -230,7 +228,6 @@ impl Operand {
     /// - 後: 番号の並び @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数はどの値でも
-    #[flux_rs::spec(fn(&Self) -> Option<Vec<u32>>)]
     pub fn fixed(&self) -> Option<Vec<u32>> {
         let Value::Register { indexes, .. } = &self.value else { return None };
         indexes.iter().map(|index| if let Index::Fixed(number) = index { Some(*number) } else { None }).collect()

@@ -32,7 +32,6 @@ pub(crate) enum SurfaceVersion {
 /// - 後: 同じ IID の行の値 @test(sake::guests ddfaces::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: IID はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[(V, [u8; 16])], &[u8; 16]) -> Option<V>)]
 fn named<V: Copy>(rows: &[(V, [u8; 16])], iid: &[u8; 16]) -> Option<V> {
     for (version, known) in rows {
         if known == iid {
@@ -60,7 +59,6 @@ impl SurfaceVersion {
     /// - 後: IID の版。IUnknown は IDirectDrawSurface @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: IID はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&[u8; 16]) -> Option<SurfaceVersion>)]
     pub(super) fn of_iid(iid: &[u8; 16]) -> Option<Self> {
         named(&SURFACES, iid)
     }
@@ -71,7 +69,6 @@ impl SurfaceVersion {
     /// - 後: その版の表 @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
-    #[flux_rs::spec(fn(Self) -> &Interface)]
     pub(super) const fn interface(self) -> &'static Interface {
         match self {
             Self::First => &IDIRECTDRAWSURFACE1,
@@ -88,7 +85,6 @@ impl SurfaceVersion {
     /// - 後: IDirectDrawSurface4 からは DDSURFACEDESC2、前は DDSURFACEDESC @kani(ddraw_faces_join)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
-    #[flux_rs::spec(fn(Self) -> DescForm)]
     pub(super) const fn form(self) -> DescForm {
         match self {
             Self::First | Self::Second | Self::Third => DescForm::First,
@@ -102,7 +98,6 @@ impl SurfaceVersion {
     /// - 後: DDSCAPS2 の版は 4、DDSCAPS の版は 1 @kani(ddraw_faces_join) @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
-    #[flux_rs::spec(fn(Self) -> usize)]
     pub(super) const fn caps_words(self) -> usize {
         match self.form() {
             DescForm::First => 1,
@@ -116,7 +111,6 @@ impl SurfaceVersion {
     /// - 後: IDirectDrawSurface4 と 7 は同じ版、前は IDirectDrawSurface @kani(ddraw_faces_join) @test(sake::guests ddrefs::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
-    #[flux_rs::spec(fn(Self) -> Self)]
     pub(super) const fn attached(self) -> Self {
         match self {
             Self::First | Self::Second | Self::Third => Self::First,
@@ -156,7 +150,6 @@ impl DrawVersion {
     /// - 後: IID の版。IUnknown は IDirectDraw @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: IID はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&[u8; 16]) -> Option<DrawVersion>)]
     pub(super) fn of_iid(iid: &[u8; 16]) -> Option<Self> {
         named(&DRAWS, iid)
     }
@@ -167,7 +160,6 @@ impl DrawVersion {
     /// - 後: その版の表 @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
-    #[flux_rs::spec(fn(Self) -> &Interface)]
     pub(super) const fn interface(self) -> &'static Interface {
         match self {
             Self::First => &IDIRECTDRAW,
@@ -183,7 +175,6 @@ impl DrawVersion {
     /// - 後: IDirectDraw4 と 7 は同じ番号の版、前は IDirectDrawSurface @kani(ddraw_faces_join) @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
-    #[flux_rs::spec(fn(Self) -> SurfaceVersion)]
     pub(super) const fn surface(self) -> SurfaceVersion {
         match self {
             Self::First | Self::Second => SurfaceVersion::First,
@@ -198,7 +189,6 @@ impl DrawVersion {
     /// - 後: IDirectDraw7 は IDirectDrawSurface7、IDirectDraw4 は (記述の版と違って) IDirectDrawSurface @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
-    #[flux_rs::spec(fn(Self) -> SurfaceVersion)]
     pub(super) const fn of_dc_surface(self) -> SurfaceVersion {
         match self {
             Self::First | Self::Second | Self::Fourth => SurfaceVersion::First,
@@ -212,7 +202,6 @@ impl DrawVersion {
     /// - 後: IDirectDraw4 からは真。前は偽で、DirectDraw が消えるとオブジェクトも消える @test(sake::guests ddrefs::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn held(self) -> bool {
         match self {
             Self::First | Self::Second => false,
@@ -238,7 +227,6 @@ impl Maker {
     /// - 後: DirectDrawCreate で作った面は E_INVALIDARG、DirectDrawCreateEx で作った面は E_NOINTERFACE @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn no_surface_interface(self) -> u32 {
         match self {
             Self::Old => 0x8007_0057,
@@ -276,13 +264,11 @@ impl Direct3dVersion {
     /// - 後: DirectDrawCreate の DirectDraw なら 1・2・3、DirectDrawCreateEx の DirectDraw なら 7 だけ @test(sake::guests ddshare::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: IID はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&[u8; 16], Maker) -> Option<Direct3dVersion>)]
     pub(super) fn of_iid(iid: &[u8; 16], maker: Maker) -> Option<Self> {
         named(&DIRECT3DS, iid).and_then(|(by, version)| (by == maker).then_some(version))
     }
 
     /// 仮想関数の表。
-    #[flux_rs::spec(fn(Self) -> &Interface)]
     pub(super) const fn interface(self) -> &'static Interface {
         match self {
             Self::First => &IDIRECT3D,
@@ -316,13 +302,11 @@ impl TextureVersion {
     /// - 後: DirectDrawCreate の DirectDraw の面なら 1 と 2 @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: IID はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&[u8; 16], Maker) -> Option<TextureVersion>)]
     pub(super) fn of_iid(iid: &[u8; 16], maker: Maker) -> Option<Self> {
         named(&TEXTURES, iid).and_then(|(by, version)| (by == maker).then_some(version))
     }
 
     /// 仮想関数の表。
-    #[flux_rs::spec(fn(Self) -> &Interface)]
     pub(super) const fn interface(self) -> &'static Interface {
         match self {
             Self::First => &IDIRECT3DTEXTURE,
@@ -340,7 +324,6 @@ pub(crate) struct Known<V>([Option<(V, u32)>; OTHERS]);
 
 impl<V: Copy + PartialEq> Known<V> {
     /// 一つも作っていない。
-    #[flux_rs::spec(fn() -> Known<V>)]
     pub(super) const fn new() -> Self {
         Self([None; OTHERS])
     }
@@ -352,7 +335,6 @@ impl<V: Copy + PartialEq> Known<V> {
     /// - 後: 作った番地 @kani(ddraw_older_faces_are_apart) @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 版はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, V) -> Option<u32>)]
     pub(super) fn find(&self, version: V) -> Option<u32> {
         for (known, at) in self.0.iter().flatten() {
             if *known == version {
@@ -380,7 +362,6 @@ impl<V: Copy + PartialEq> Known<V> {
     }
 
     /// 作った番地の全て。
-    #[flux_rs::spec(fn(&Self) -> [Option<u32>; _])]
     pub(super) fn all(&self) -> [Option<u32>; OTHERS] {
         self.0.map(|known| known.map(|(_, at)| at))
     }
@@ -400,13 +381,11 @@ impl<V: Copy + PartialEq> Faces<V> {
     /// - 後: `made` の版だけを持つ @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 版はどの値でも (置くだけ)
-    #[flux_rs::spec(fn(V) -> Faces<V>)]
     pub(super) const fn new(made: V) -> Self {
         Self { made, others: Known::new() }
     }
 
     /// 作った版。
-    #[flux_rs::spec(fn(&Self) -> V)]
     pub(super) const fn made(&self) -> V {
         self.made
     }
@@ -418,7 +397,6 @@ impl<V: Copy + PartialEq> Faces<V> {
     /// - 後: 作った版なら `core`、ほかは [`Faces::add`] した番地 @kani(ddraw_older_faces_are_apart) @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (返すだけ)
-    #[flux_rs::spec(fn(&Self, u32, V) -> Option<u32>)]
     pub(super) fn find(&self, core: u32, version: V) -> Option<u32> {
         if version == self.made {
             return Some(core);
@@ -433,7 +411,6 @@ impl<V: Copy + PartialEq> Faces<V> {
     }
 
     /// 作った版でないインターフェイスの番地の並び。
-    #[flux_rs::spec(fn(&Self) -> [Option<u32>; _])]
     pub(super) fn others(&self) -> [Option<u32>; OTHERS] {
         self.others.all()
     }

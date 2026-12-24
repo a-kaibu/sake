@@ -148,7 +148,6 @@ fn sectioned(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, (width, he
 /// - 後: 始まりは [`GRANULARITY`] の倍数で、始まりと中の位置の和は `offset`、大きさは中の位置と行の和 @kani(wic_section_windows_hold_the_rows) @test(sake::guests wicsection::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置と大きさはどの値でも (拒む)
-#[flux_rs::spec(fn(u32, u32, u32) -> Result<(u32, u32, u32), Refusal>)]
 fn window(stride: u32, height: u32, offset: u32) -> Result<(u32, u32, u32), Refusal> {
     let inner = offset & GRANULARITY.wrapping_sub(1);
     let len = stride.checked_mul(height).and_then(|rows| rows.checked_add(inner)).ok_or(Refusal::ValueOverflow)?;

@@ -27,7 +27,6 @@ const UNCHANGED: [u32; 4] = [TRUE, 0, 0, 0];
 /// - 後: 各語のリトルエンディアンの並び @kani(winhttp_config_bytes)
 ///
 /// 篩型で絞らない: 語はどの値でも (並べるだけ)
-#[flux_rs::spec(fn([u32; _]) -> [u8; _])]
 const fn layout(words: [u32; 4]) -> [u8; 16] {
     let [detect, url, proxy, bypass] = words;
     let [a, b, c, d] = detect.to_le_bytes();

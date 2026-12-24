@@ -18,7 +18,6 @@ const LAST: f64 = 255.0;
 ///
 /// 篩型で絞らない: どの値でも
 #[must_use]
-#[flux_rs::spec(fn(f32, f32) -> f32)]
 fn power(cosine: f32, exponent: f32) -> f32 {
     let exponent = f64::from(exponent);
     let lower = if exponent == 0.0 { 0.0 } else { libm::pow(0.0005, exponent.recip()) };
@@ -36,7 +35,6 @@ fn power(cosine: f32, exponent: f32) -> f32 {
 /// - 後: 三つの積を先頭から足した和 @test(lights_add_up)
 ///
 /// 篩型で絞らない: どの向きでも
-#[flux_rs::spec(fn([f32; 3], [f32; 3]) -> f32)]
 const fn dot([a, b, c]: [f32; 3], [d, e, f]: [f32; 3]) -> f32 {
     a * d + b * e + c * f
 }
@@ -47,7 +45,6 @@ const fn dot([a, b, c]: [f32; 3], [d, e, f]: [f32; 3]) -> f32 {
 /// - 後: 赤 0.3・緑 0.59・青 0.11 の割合の和 @test(indexes_move_between_the_material_indexes)
 ///
 /// 篩型で絞らない: どの色でも
-#[flux_rs::spec(fn(Glow) -> f32)]
 const fn luma(color: Glow) -> f32 {
     let [red, green, blue, _] = color.scaled(Scales::ONE);
     0.30 * red + 0.59 * green + 0.11 * blue
@@ -60,7 +57,6 @@ const fn luma(color: Glow) -> f32 {
 ///
 /// 篩型で絞らない: どの向きでも
 #[must_use]
-#[flux_rs::spec(fn([f32; 3]) -> ([f32; 3], f32))]
 pub fn unit(vector: [f32; 3]) -> ([f32; 3], f32) {
     let length = dot(vector, vector).sqrt();
     if length == 0.0 {
@@ -160,7 +156,6 @@ impl Lighting {
     /// - 後: 番号の順。切れている光の所は `None` @test(lights_add_up)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Self, Enables) -> [Option<&Light>; _])]
     fn lit(&self, enables: Enables) -> [Option<&Light>; LIGHTS] {
         let mut lit = [None; LIGHTS];
         for (slot, (light, cap)) in lit.iter_mut().zip(self.lights.iter().zip(CAPS)) {
@@ -180,7 +175,6 @@ impl Lighting {
     ///
     /// 篩型で絞らない: どの値でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, Enables, &Material, &Spot, Scales) -> [f32; 4])]
     pub fn shade(&self, enables: Enables, material: &Material, spot: &Spot, scales: Scales) -> [f32; 4] {
         let [red, green, blue, _] = material.specular;
         let shininess = (red != 0.0 || green != 0.0 || blue != 0.0).then(|| material.shininess.get());

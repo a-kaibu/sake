@@ -92,7 +92,6 @@ pub(super) enum C1 {
 }
 
 /// 相手 `operand` がメモリなら 1、ST(i) なら 0。
-#[flux_rs::spec(fn(Operand) -> u32)]
 const fn memory(operand: Operand) -> u32 {
     match operand {
         Operand::St(_) => 0,
@@ -114,7 +113,6 @@ pub(super) struct Needs {
 }
 
 /// 相対の欄 `slot` のビット。
-#[flux_rs::spec(fn(usize) -> u8)]
 const fn bit(slot: usize) -> u8 {
     1u8 << (slot & 7)
 }
@@ -141,7 +139,6 @@ impl Track {
     pub(super) const START: Track = Track { off: 0, fill: [Fill::Entry; 8], value: [None; 8], c1: C1::Entry, ip: None, dead: false };
 
     /// ST(`i`) の相対の欄。
-    #[flux_rs::spec(fn(&Self, u8) -> usize)]
     pub(super) fn slot(&self, i: u8) -> usize {
         usize::from(self.off.wrapping_add(i) & 7)
     }
@@ -260,7 +257,6 @@ pub(super) const fn sets_c1(op: X87) -> SetsC1 {
 }
 
 /// 命令が作る新しい値の局所変数の数 (f64、丸めの方向を置く i32)。
-#[flux_rs::spec(fn(X87) -> (u32, u32))]
 pub(super) const fn fresh(op: X87) -> (u32, u32) {
     match op {
         X87::Load(Operand::St(_))
@@ -294,7 +290,6 @@ pub(super) const fn fresh(op: X87) -> (u32, u32) {
 }
 
 /// 80 ビットの形で、命令が作る新しい値の組の数。
-#[flux_rs::spec(fn(X87) -> u32)]
 const fn fresh_extended(op: X87) -> u32 {
     if matches!(op, X87::Store { .. }) { 0 } else { fresh(op).0 }
 }

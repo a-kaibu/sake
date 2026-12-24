@@ -46,7 +46,6 @@ const KNOWN: u32 = 0x5DFF;
 /// - 後: 上位の語が列にあるもの、下位の語がそのうち新しいもの。どちらも尋ねた種類だけ @kani(user_queue_status_flags)
 ///
 /// 篩型で絞らない: 印はどの値でも (重なりを見るだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
 const fn status(flags: u32, waiting: u32, fresh: u32) -> Option<u32> {
     if flags & !KNOWN != 0 {
         return None;
@@ -61,7 +60,6 @@ const fn status(flags: u32, waiting: u32, fresh: u32) -> Option<u32> {
 /// - 後: 列の持つもの ([`super::queue::Queue::waiting`])、まだ見ていない出せるタイマ、更新の領域のある見えるウィンドウの種類 @test(sake::guests queuestat::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&User, ThreadId, Instant) -> Result<u32, End>)]
 fn waiting(user: &User, thread: ThreadId, now: Instant) -> Result<u32, End> {
     let queue = user.queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
     let timer = user.timers.iter().any(|timer| timer.thread == thread && timer.fires() <= now);
@@ -76,7 +74,6 @@ fn waiting(user: &User, thread: ThreadId, now: Instant) -> Result<u32, End> {
 /// - 後: 列の立っている印、最後に確かめた後で出せるようになったタイマ、まだ見ていない更新の領域のある見えるウィンドウの種類 @test(sake::guests queuestat::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&User, ThreadId, Instant) -> Result<u32, End>)]
 pub(super) fn fresh(user: &User, thread: ThreadId, now: Instant) -> Result<u32, End> {
     let changes = user.queues.get(&thread).ok_or(state("メッセージの列が無い"))?.changes();
     let timer = user.timers.iter().any(|timer| timer.thread == thread && timer.fires() <= now && changes.timer(timer.fires()));
@@ -106,7 +103,6 @@ pub(super) fn painted_noticed(user: &mut User, thread: ThreadId) {
 /// - 後: 更新の領域の新しい印がある見えるウィンドウ @test(sake::guests inputstate::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: スレッドはどれでも
-#[flux_rs::spec(fn(&User, ThreadId) -> Option<Hwnd>)]
 fn freshly_painted(user: &User, thread: ThreadId) -> Option<Hwnd> {
     for (hwnd, window) in &user.windows {
         if window.thread == thread && window.update.fresh() && super::family::shown(user, *hwnd) {
@@ -164,7 +160,6 @@ fn get_input_state(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 /// - 後: 最後の値。列が無いかまだ取り出していなければどれも 0 @test(sake::guests msgstate::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&Ctx<User>) -> Last)]
 fn last(ctx: &Ctx<'_, '_, User>) -> Last {
     ctx.dll().queues.get(&ctx.thread()).map_or_default(|queue| queue.last)
 }

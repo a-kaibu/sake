@@ -131,7 +131,6 @@ impl Windows {
     /// - 後: import に書かれたか、読み込まれたままなら真 @test(sake::guests dialog::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(&Self, &str) -> bool)]
     pub(in crate::win) fn table_loaded(&self, stem: &str) -> bool {
         self.kernel32.loaded(stem)
     }
@@ -181,7 +180,6 @@ impl Windows {
     /// - 後: `base` にページを置いた表の DLL の名前、無ければ `None` @test(sake::guests dynamic::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<String>)]
     pub(in crate::win) fn table_named(&self, base: u32) -> Option<String> {
         self.kernel32.table_modules.iter().find(|(_, module)| module.base == Some(base)).map(|(stem, _)| stem.clone())
     }
@@ -193,7 +191,6 @@ impl Windows {
     /// - 後: `base` にページを置いた読み込んだ表の DLL があればそのパス (import に書かれた DLL は測っていない)、無ければ表の DLL でない @test(sake::guests loadexw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, u32) -> TablePath)]
     pub(in crate::win) fn table_path(&self, base: u32) -> TablePath<'_> {
         match self.kernel32.table_modules.iter().find(|(_, module)| module.base == Some(base)) {
             Some((_, TableModule { path: Some(path), imported, loads, .. })) if *imported || *loads != 0 => TablePath::Known(path),
@@ -209,7 +206,6 @@ impl Windows {
 
 
 /// 表の DLL `stem` が読み込んでいないものか (import に無く数が 0、状態が無いものも) と、読み込んだ数。
-#[flux_rs::spec(fn(&TableModules, &str) -> (bool, u32))]
 fn load_state(modules: &TableModules, stem: &str) -> (bool, u32) {
     match modules.get(stem) {
         Some(module) => (!module.imported && module.loads == 0, module.loads),
@@ -558,7 +554,6 @@ fn free_library(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
 /// - 後: 読み込んだクラスだけの DLL が数えうる DLL ([`ClassDll::loads`] と組の `extra`) で、読み込んであれば真 @test(class_dll_release_is_refused_only_where_unmeasured)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&TableModules, &str) -> bool)]
 fn loaded_companion(modules: &TableModules, stem: &str) -> bool {
     let loaded = |name: &str| modules.get(name).is_some_and(|module| module.imported || module.loads != 0);
     CLASS_DLLS.iter().any(|class| (class.loads.contains(&stem) || class.sets.iter().any(|set| set.extra.contains(&stem))) && loaded(class.name) && loaded(stem))
@@ -571,7 +566,6 @@ fn loaded_companion(modules: &TableModules, stem: &str) -> bool {
 /// - 後: import に無いクラスだけの DLL の最後の読み込みか、読み込んだクラスだけの DLL が数えうる DLL ([`ClassDll::loads`] と組の `extra`) で import に無いものなら真 ([`Release::refused`]) @test(class_dll_release_is_refused_only_where_unmeasured)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&TableModules, &str) -> bool)]
 fn class_dll_release_unmeasured(modules: &TableModules, stem: &str) -> bool {
     CLASS_DLLS.iter().any(|&ClassDll { name: dll, loads: companions, sets, .. }| {
         let loaded = modules.get(dll).is_some_and(|module| module.imported || module.loads != 0);

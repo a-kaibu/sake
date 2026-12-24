@@ -75,7 +75,6 @@ pub(in crate::win) struct Row {
 
 impl Row {
     /// 右に `right`、下に `down` 画素だけ動かした行。
-    #[flux_rs::spec(fn(&Self, i64, i64) -> Row)]
     pub(in crate::win) fn moved(&self, right: i64, down: i64) -> Row {
         Row { row: self.row.saturating_add(down), left: self.left.saturating_add(right), depths: self.depths.clone() }
     }
@@ -127,7 +126,6 @@ impl Grid {
     /// - 後: 範囲の数だけの行と列 @test(a_box_holds_every_pixel)
     ///
     /// 篩型で絞らない: 範囲はどの値でも (引くのは止める)
-    #[flux_rs::spec(fn((i64, i64), (i64, i64), Depth) -> Option<Grid>)]
     fn filled(columns: (i64, i64), rows: (i64, i64), blank: Depth) -> Option<Grid> {
         let count = |(from, to): (i64, i64)| usize::try_from(to.checked_sub(from)?).ok();
         Some(Grid { left: columns.0, top: rows.0, depths: vec![vec![blank; count(columns)?]; count(rows)?] })
@@ -168,7 +166,6 @@ impl Grid {
 /// - 後: 灯る点だけを塗り、箱の残りは塗らない。灯る点が無ければ空 @test(sake::guests gdipink::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 像はどの大きさでも
-#[flux_rs::spec(fn(&Dots) -> Option<Vec<Row>>)]
 fn dotted(dots: &Dots) -> Option<Vec<Row>> {
     let mut rows = Vec::new();
     for y in 0..dots.height {
@@ -189,7 +186,6 @@ fn dotted(dots: &Dots) -> Option<Vec<Row>> {
 /// - 後: 箱の全ての画素。塗る画素は前から順に [`Depth::over`] で重ね、残りは塗らない。行が無ければ空 @test(overlapping_letters_share_a_plate)
 ///
 /// 篩型で絞らない: 位置はどの値でも (引くのは止める)
-#[flux_rs::spec(fn(&[Row]) -> Option<Vec<Row>>)]
 pub(in crate::win) fn plate(rows: &[Row]) -> Option<Vec<Row>> {
     let Some(first) = rows.first() else { return Some(Vec::new()) };
     let (mut left, mut right, mut top, mut bottom) = (first.left, first.left, first.row, first.row);
@@ -222,7 +218,6 @@ impl Sized<'_> {
     /// - 後: その大きさのビットマップか、グリフの像が無ければ `None` @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> Result<Option<Dots>, Unreadable>)]
     fn strike(&self, glyph: u16) -> Result<Option<Dots>, Unreadable> {
         let Some(strikes) = self.face.bitmaps.and_then(|index| self.file.strikes.get(index)) else { return Ok(None) };
         match strikes.dots(self.ppem, glyph) {
@@ -247,7 +242,6 @@ impl Sized<'_> {
     /// - 後: 点を 1/64 画素の一番近い位置 (同じ近さなら 0 から遠い方) に丸め、真ん中が輪郭の中にある画素だけを塗る。細い所は補わない @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> Option<Vec<Row>>)]
     pub(in crate::win) fn bare(&self, glyph: u16) -> Option<Vec<Row>> {
         let mut contours = Vec::new();
         for contour in self.file.contours(self.face, glyph)? {
@@ -264,7 +258,6 @@ impl Sized<'_> {
     /// - 後: 一番近い数、同じ近さなら大きい方。表より後ろのグリフは最後の幅 @test(sake::guests gdippace::the_default_host_matches_windows) @test(sake::guests gdipkana::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16, i64) -> Option<i64>)]
     fn plain(&self, glyph: u16, parts: i64) -> Option<i64> {
         let units = self.face.advances.get(usize::from(glyph)).or(self.face.advances.last())?;
         let upm = i64::from(self.face.upm);
@@ -282,7 +275,6 @@ impl Sized<'_> {
     ///   命令も無ければ `plain` @test(sake::guests gdipkana::the_default_host_matches_windows) @test(sake::guests gdippace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16, (Option<&Hinted>, i64)) -> Option<i32>)]
     fn step(&self, glyph: u16, (outline, plain): (Option<&Hinted>, i64)) -> Option<i32> {
         if self.file.linear_from(self.face, glyph).is_some_and(|from| self.ppem >= u32::from(from)) {
             return i32::try_from(plain).ok();
@@ -303,7 +295,6 @@ impl Sized<'_> {
     /// - 後: 像の灯った点の形と、[`Sized::step`] の送り幅 @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16, &Dots) -> Option<Stamp>)]
     fn mounted(&self, glyph: u16, dots: &Dots) -> Option<Stamp> {
         let rows = dotted(dots)?;
         let right = rows.first().map_or(0, |row| row.left.saturating_add_unsigned(len64(row.depths.len())));
@@ -317,7 +308,6 @@ impl Sized<'_> {
     /// - 後: 埋め込みのビットマップか、命令を実行した輪郭の形 @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> Option<Stamp>)]
     pub(in crate::win) fn solid(&self, glyph: u16) -> Option<Stamp> {
         if let Some(dots) = self.strike(glyph).ok()? {
             return self.mounted(glyph, &dots);
@@ -337,7 +327,6 @@ impl Sized<'_> {
     /// - 後: [`sixteenths`] の行 @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と位置はどの値でも (溢れは止める)
-    #[flux_rs::spec(fn(&Self, u16, (i64, i64)) -> Option<Vec<Row>>)]
     pub(in crate::win) fn fine(&self, glyph: u16, at: (i64, i64)) -> Option<Vec<Row>> {
         sixteenths(&self.file.hinted(self.face, glyph, self.square())?, at)
     }
@@ -349,7 +338,6 @@ impl Sized<'_> {
     /// - 後: 埋め込みのビットマップがある大きさでも輪郭の形 @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16, (i64, i64)) -> Option<Stamp>)]
     pub(in crate::win) fn gray(&self, glyph: u16, at: (i64, i64)) -> Option<Stamp> {
         let hinted = self.file.hinted(self.face, glyph, self.square())?;
         Some(Stamp { step: self.step(glyph, (Some(&hinted), self.plain(glyph, 1)?))?, edge: edge(&hinted), rows: sixteenths(&hinted, at)? })
@@ -371,7 +359,6 @@ impl Sized<'_> {
     ///   色ごとに 2 つずつずらした窓で数えた形 @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と位置はどの値でも (溢れは止める)
-    #[flux_rs::spec(fn(&Self, u16, i64) -> Option<Stamp>)]
     pub(in crate::win) fn colored(&self, glyph: u16, right: i64) -> Option<Stamp> {
         let hinted = self.file.hinted(self.face, glyph, self.square())?;
         let plain = floor_div(self.plain(glyph, POINT)?.saturating_add(NUDGE), POINT);
@@ -397,19 +384,16 @@ impl Sized<'_> {
 }
 
 /// 上向きの標本の行 `row` の、下向きの番号。
-#[flux_rs::spec(fn(i64) -> i64)]
 const fn under(row: i64) -> i64 {
     row.saturating_neg().saturating_sub(1)
 }
 
 /// 上向きの行の範囲 [始まり, 終わり) の、下向きの範囲。
-#[flux_rs::spec(fn((i64, i64)) -> (i64, i64))]
 const fn downward((from, to): (i64, i64)) -> (i64, i64) {
     (to.saturating_neg(), from.saturating_neg())
 }
 
 /// 命令を実行した輪郭 `hinted` の、一画素に (横, 縦) `samples` の標本。
-#[flux_rs::spec(fn(&Hinted, (i64, i64)) -> Result<Option<Raster>, Unreadable>)]
 fn drawn(hinted: &Hinted, samples: (i64, i64)) -> Result<Option<Raster>, Unreadable> {
     if hinted.contours.is_empty() { Ok(None) } else { raster(&hinted.contours, samples, hinted.dropout).map(Some).ok_or(Unreadable) }
 }
@@ -421,7 +405,6 @@ fn drawn(hinted: &Hinted, samples: (i64, i64)) -> Result<Option<Raster>, Unreada
 /// - 後: 画素ごとの、塗る標本の数 @test(sake::guests gdipstr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (溢れは止める)
-#[flux_rs::spec(fn(&Hinted, (i64, i64)) -> Option<Vec<Row>>)]
 fn sixteenths(hinted: &Hinted, (right, down): (i64, i64)) -> Option<Vec<Row>> {
     let side = i64::from(FINE);
     let Some(raster) = drawn(hinted, (side, side)).ok()? else { return Some(Vec::new()) };
@@ -444,7 +427,6 @@ fn sixteenths(hinted: &Hinted, (right, down): (i64, i64)) -> Option<Vec<Row>> {
 /// - 後: 最も右の点の位置。輪郭が無ければ 0 @test(sake::guests gdippace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 点は書体の値でどの値でも
-#[flux_rs::spec(fn(&Hinted) -> i64)]
 fn edge(hinted: &Hinted) -> i64 {
     hinted.contours.iter().flatten().map(|point| point.x).max().unwrap_or(0)
 }
@@ -454,7 +436,6 @@ fn edge(hinted: &Hinted) -> i64 {
 /// # 契約
 /// - 拒む: 大き過ぎれば `None`
 /// - 後: 灯る標本の画素を全て塗る。標本が無ければ空 @test(sake::guests gdipstr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Option<Raster>) -> Option<Vec<Row>>)]
 fn whole_rows(raster: Option<Raster>) -> Option<Vec<Row>> {
     let Some(raster) = raster else { return Some(Vec::new()) };
     let mut grid = Grid::filled(raster.columns, downward(raster.rows), Depth::Of16(0))?;

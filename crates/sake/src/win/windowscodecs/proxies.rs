@@ -259,7 +259,6 @@ fn called(ctx: &mut Ctx<'_, '_, Windowscodecs>, slot: usize, args: Vec<Arg>, the
 ///
 /// # 契約
 /// - 後: E_INVALIDARG @test(sake::guests wicproxy::the_default_host_matches_windows)
-#[flux_rs::spec(fn() -> Reply)]
 const fn refused() -> Reply {
     Reply::Return(Refusal::InvalidArgument.code())
 }
@@ -270,7 +269,6 @@ const fn refused() -> Reply {
 /// - 後: 位の立つ番目の引数が全て 0 でないときだけ真 @kani(wic_proxies_need_their_arguments) @test(sake::guests wicproxy::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも
-#[flux_rs::spec(fn(&[u32], u32) -> bool)]
 fn supplied(args: &[u32], needed: u32) -> bool {
     let mut left = needed;
     for &arg in args {
@@ -288,7 +286,6 @@ fn supplied(args: &[u32], needed: u32) -> bool {
 /// - 後: 通る最小の数以上なら真、非数は偽 @kani(wic_resolutions_are_positive) @test(sake::guests wicproxy::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 fn fine(low: u32, high: u32) -> bool {
     f64::from_bits(u64::from(high).wrapping_shl(32) | u64::from(low)) >= FINEST
 }
@@ -300,7 +297,6 @@ fn fine(low: u32, high: u32) -> bool {
 /// - 後: 幅と高さが正のときだけ真 @kani(wic_rectangles_start_inside)
 ///
 /// 篩型で絞らない: 矩形はどの値でも (拒む)
-#[flux_rs::spec(fn([i32; 4]) -> Option<bool>)]
 const fn drawable(rect: [i32; 4]) -> Option<bool> {
     let [x, y, width, height] = rect;
     if x < 0 || y < 0 { None } else { Some(width > 0 && height > 0) }

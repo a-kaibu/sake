@@ -37,7 +37,6 @@ pub trait Executor {
     /// - 後: ブロックを動かす実行器なら、領域の先頭の、ブロックの記憶の中の番地 @test(the_fast_path_opens_only_with_the_base_the_executor_gives)
     ///
     /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (領域の先頭を返すだけ)
-    #[flux_rs::spec(fn(&Self::Region) -> Option<u32>)]
     fn blocks(region: &Self::Region) -> Option<u32>;
 
     /// `cpu` を `memory` の上で、境界 `gate` (無ければ出口の番地を持たない) に入るか `budget` 個の命令を実行するまで進める。
@@ -119,7 +118,6 @@ impl<X: Executor, R: Meter> Executor for Metered<X, R> {
 
     ///
     /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (領域の先頭を返すだけ)
-    #[flux_rs::spec(fn(&X::Region) -> Option<u32>)]
     fn blocks(region: &X::Region) -> Option<u32> {
         X::blocks(region)
     }
@@ -173,7 +171,6 @@ pub trait WideExecutor<C> {
     /// - 後: ブロックを動かす実行器なら、領域の先頭の、ブロックの記憶の中の番地 @test(translated_programs_end_as_the_reference)
     ///
     /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (領域の先頭を返すだけ)
-    #[flux_rs::spec(fn(&Self::Region) -> Option<u32>)]
     fn base(region: &Self::Region) -> Option<u32>;
 
     /// `cpu` を `memory` の上で、止まるか `budget` 個の命令を実行するまで進める。
@@ -208,7 +205,6 @@ impl Executor for Reference {
 
     ///
     /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (無いことを返すだけ)
-    #[flux_rs::spec(fn(&VecRegion) -> Option<u32>)]
     fn blocks(_: &VecRegion) -> Option<u32> {
         None
     }
@@ -246,7 +242,6 @@ impl<C: Interpreted> WideExecutor<C> for Reference {
 
     ///
     /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (無いことを返すだけ)
-    #[flux_rs::spec(fn(&VecRegion) -> Option<u32>)]
     fn base(_: &VecRegion) -> Option<u32> {
         None
     }
@@ -271,7 +266,6 @@ impl<E: Executor + ?Sized> Executor for &mut E {
 
     ///
     /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (領域の先頭を返すだけ)
-    #[flux_rs::spec(fn(&E::Region) -> Option<u32>)]
     fn blocks(region: &E::Region) -> Option<u32> {
         E::blocks(region)
     }

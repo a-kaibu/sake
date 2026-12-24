@@ -149,7 +149,6 @@ impl Wide {
 }
 
 /// 二語 `hi:lo` の 128 ビットの値。
-#[flux_rs::spec(fn(W, W) -> u128)]
 fn join<W: Word>(hi: W, lo: W) -> u128 {
     hi.into().wrapping_shl(W::BITS) | lo.into()
 }

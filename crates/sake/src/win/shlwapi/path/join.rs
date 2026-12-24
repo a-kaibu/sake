@@ -41,7 +41,6 @@ const DIRECTORY: u32 = 0x10;
 /// - 後: A は既定の ANSI コードページのバイト、W は UTF-16 の単位 @test(sake::guests pathjoin_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 列挙子を写すだけ
-#[flux_rs::spec(fn(&Ctx<Shlwapi>, Family) -> Form)]
 const fn form_of(ctx: &Ctx<'_, '_, Shlwapi>, family: Family) -> Form {
     match family {
         Family::Ansi => Form::Ansi(ctx.core().code_page),
@@ -199,7 +198,6 @@ fn look(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, path:
 /// - 後: ディレクトリなら 0x10、他は 0 @kani(path_look_answers) @test(sake::guests pathjoin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 属性はどの値でも (ビットを取るだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn directory_answer(bits: u32) -> u32 {
     bits & DIRECTORY
 }
@@ -210,7 +208,6 @@ pub(super) const fn directory_answer(bits: u32) -> u32 {
 /// - 後: どの属性でも TRUE @kani(path_look_answers) @test(sake::guests pathjoin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 属性はどの値でも (見ない)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn exists_answer(_bits: u32) -> u32 {
     TRUE
 }

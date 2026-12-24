@@ -367,7 +367,6 @@ fn crt_unsupported(ctx: &mut Ctx<'_, '_, Crt>, (api, case): (u32, u32)) -> Resul
 }
 
 /// 読み取ったバイト列に、記録された組があるかを調べる。
-#[flux_rs::spec(fn(&[u8], &[u8]) -> End)]
 fn unsupported_pair(api: &[u8], case: &[u8]) -> End {
     let found = CASES.iter().find(|known| known.api.as_bytes() == api && known.case.text().as_bytes() == case);
     match found {

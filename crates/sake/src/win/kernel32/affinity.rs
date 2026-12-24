@@ -52,7 +52,6 @@ impl Mask {
     /// - 後: `value` のビットのマスク @kani(affinity_placement)
     ///
     /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Mask>)]
     const fn of(value: u32) -> Option<Mask> {
         if value == 0 || value & !PROCESSORS != 0 {
             return None;
@@ -68,7 +67,6 @@ impl Mask {
     /// - 後: 両方に立つビットだけのマスク @kani(affinity_placement)
     ///
     /// 篩型で絞らない: どのマスクでも (重ねるだけ)
-    #[flux_rs::spec(fn(Self, Mask) -> Option<Mask>)]
     const fn shared(self, other: Mask) -> Option<Mask> {
         if self.0 & other.0 == 0 { None } else { Some(Mask(self.0 & other.0)) }
     }
@@ -79,7 +77,6 @@ impl Mask {
     /// - 後: マスクのビットの値 @kani(affinity_placement)
     ///
     /// 篩型で絞らない: どのマスクでも (広げるだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn value(self) -> u32 {
         u32::from_le_bytes([self.0, 0, 0, 0])
     }
@@ -149,7 +146,6 @@ impl Placement {
     /// - 後: 望みの CPU がマスクの中にあればそれ、外れれば、0 は 2・1・3、1 は 3・0・2、2 は 1・3・0、3 は 0・2・1 の順で初めにマスクに入る CPU (guest/idealmove.golden) @kani(affinity_placement)
     ///
     /// 篩型で絞らない: どの割り当てでも
-    #[flux_rs::spec(fn(Self) -> u8)]
     const fn nearest(self) -> u8 {
         let [first, second, third] = match self.ideal {
             0 => [2, 1, 3],
@@ -174,7 +170,6 @@ impl Placement {
     /// - 後: `processor` 番目のビットがマスクに立っていれば真 (マスクの幅の外の番号は偽) @kani(affinity_placement)
     ///
     /// 篩型で絞らない: 番号はどの値でも (幅の外は偽)
-    #[flux_rs::spec(fn(Self, u8) -> bool)]
     const fn allows(self, processor: u8) -> bool {
         processor < 8 && (self.mask.0 >> (processor & 7)) & 1 == 1
     }
@@ -265,7 +260,6 @@ fn set_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (u
 /// - 後: スレッドのハンドルならそれを開いた権利、他 (疑似ハンドルを含む) は全ての権利 (スレッドでないハンドルは [`aimed`] が分ける) @test(sake::guests procthr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> u32)]
 fn access_of(ctx: &Ctx<'_, '_, Kernel32>, handle: u32) -> u32 {
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Thread(thread)) => thread.access,

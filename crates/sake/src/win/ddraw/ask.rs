@@ -125,7 +125,6 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u
 /// # 契約
 /// - 拒む: IDirect3DDevice7 と IDirect3DVertexBuffer7 の他の物は `None`
 /// - 後: 物のインターフェイスの IID @kani(ddraw_child_answers_its_own_iid) @test(sake::guests d3d7misc::the_default_host_matches_windows) @test(sake::guests d3d7load::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Kind) -> Option<[u8; 16]>)]
 pub(super) const fn own_iid(kind: &Kind) -> Option<[u8; 16]> {
     match kind {
         Kind::Device7(_) => Some(IID_IDIRECT3DDEVICE7),

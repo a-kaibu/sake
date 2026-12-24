@@ -71,7 +71,6 @@ enum Given {
 /// - 後: VT_ERROR・VT_RECORD・配列は `Never` @test(sake::guests varkinds::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&str, Stored) -> Result<Given, Stop>)]
 fn given(api: &'static str, value: Stored) -> Result<Given, Stop> {
     let kind = value.kind;
     let [low, high] = value.data;
@@ -148,7 +147,6 @@ fn operand(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, given: Given, nul
 ///
 /// # 契約
 /// - 後: 種類の語だけを書く @test(sake::guests varspot::the_default_host_matches_windows)
-#[flux_rs::spec(fn() -> Made)]
 fn null() -> Made {
     Made::value(NULL, &[])
 }

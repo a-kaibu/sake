@@ -21,7 +21,6 @@ use super::{Cursor, DecodeError, Prefixes, Rm, atomicity, modrm, near_target, sh
 /// - 後: 先頭の命令の長さ・オペランドのセグメント・意味・不可分か。分岐先は CS の中の位置で、オペランドの幅が 16 ビットなら 2^16 で回る @test(sake-cpu::iced any_bytes_agree_with_iced) @test(sake-cpu::iced every_two_byte_opcode_and_modrm_agrees_with_iced)
 ///
 /// 篩型で絞らない: 位置はどの値でもよく、命令のバイト数は [`super::MAX_LEN`] の検査が抑える
-#[flux_rs::spec(fn(bytes: &[u8], eip: u32, code: AddrSize) -> Result<SegInst, DecodeError>)]
 pub fn decode(bytes: &[u8], eip: u32, code: AddrSize) -> Result<SegInst, DecodeError> {
     let mut cur = Cursor::new(bytes);
     let (prefixes, segment, opcode) = read_prefixes(&mut cur, code)?;

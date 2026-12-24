@@ -72,7 +72,6 @@ impl Scripted {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(&[Event], Shape) -> Scripted)]
     pub fn new(events: &[Event], shape: Shape) -> Scripted {
         let mut opens = Vec::new();
         let mut changes = Vec::new();
@@ -149,7 +148,6 @@ impl Scripted {
     /// 続きは、それまでに運んだバイト数の後の続き ([`Transfer::after`]) でなければならない
     /// (でなければまとめない)。読んだ内容は読み出しの続きだけが運び、書き込みの終端は内容を
     /// 持たない。
-    #[flux_rs::spec(fn(&Self, Ticket, &Transfer) -> Option<(IoOutcome, Vec<u8>)>)]
     fn answer(&self, ticket: Ticket, transfer: &Transfer) -> Option<(IoOutcome, Vec<u8>)> {
         let key = ticket_key(ticket);
         let parts = self.parts.get(&key.io)?;

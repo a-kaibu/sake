@@ -153,7 +153,6 @@ impl DescForm {
     /// - 後: DDSURFACEDESC2 なら 0x7c、DDSURFACEDESC なら 0x6c @test(sake::guests ddrate::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 二つの値のどちらでも (表を選ぶだけ)
-    #[flux_rs::spec(fn(DescForm) -> u32)]
     pub(super) const fn size(self) -> u32 {
         match self {
             Self::Second => 0x7c,
@@ -171,7 +170,6 @@ impl DescForm {
     /// - 後: 記述の大きさと、引数二つと戻り先 (12) を足すと、測った深さになる @kani(ddraw_callback_depth) @test(sake::guests ddresidue::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 二つの値のどちらでも (表を選ぶだけ)
-    #[flux_rs::spec(fn(DescForm) -> u32)]
     pub(super) const fn frame(self) -> u32 {
         match self {
             Self::Second => 0x138,
@@ -187,7 +185,6 @@ impl DescForm {
 /// - 後: 大きさ・旗 0x4100e・縦横・行のバイト数・周波数と、色のマスクのある画素の形式。位置は小さい順 @kani(ddraw_mode_words) @test(sake::guests ddrate::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 縦横と深さはどの値でも (写すだけ)
-#[flux_rs::spec(fn((u32, u32, u32), u32, DescForm) -> [(usize, u32); 12])]
 pub(super) const fn mode_words((width, height, bpp): (u32, u32, u32), rate: u32, form: DescForm) -> [(usize, u32); 12] {
     [
         (0, form.size()),
@@ -213,7 +210,6 @@ pub(super) const fn mode_words((width, height, bpp): (u32, u32, u32), rate: u32,
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 縦横と深さはどの値でも (写すだけ)
-#[flux_rs::spec(fn((u32, u32, u32), u32, DescForm) -> Result<Vec<u8>, End>)]
 pub(super) fn mode_desc(mode: (u32, u32, u32), rate: u32, form: DescForm) -> Result<Vec<u8>, End> {
     let whole: [u8; 0x7c] = laid_out(&mode_words(mode, rate, form))?;
     let size = usize::try_from(form.size()).map_err(|_| crate::win::state("記述の大きさ"))?;
@@ -396,7 +392,6 @@ pub(super) fn flip_to_gdi_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,))
 /// - 後: 面の本体の番地 @test(sake::guests ddfaces::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ddraw, u32) -> Option<u32>)]
 fn surface_of_dc(ddraw: &Ddraw, hdc: u32) -> Option<u32> {
     for (at, object) in &ddraw.objects {
         if let Kind::Surface(surface) = &object.kind

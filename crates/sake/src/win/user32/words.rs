@@ -32,7 +32,6 @@ pub static APIS: [Api; 2] = [
 /// - 後: 前の下の語と、上の語を残した新しい値 (`value` が無ければ `word` のまま) @kani(user_low_word_exchange)
 ///
 /// 篩型で絞らない: 値はどの値でも (バイトを入れ替えるだけ)
-#[flux_rs::spec(fn(u32, Option<u16>) -> (u32, u32))]
 fn low_exchanged(word: u32, value: Option<u16>) -> (u32, u32) {
     let old = word & 0xFFFF;
     (old, word & 0xFFFF_0000 | value.map_or(old, u32::from))

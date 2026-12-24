@@ -32,7 +32,6 @@ impl Reading {
     ///
     /// 篩型で絞らない: 行はどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn next(self) -> u32 {
         self.next
     }
@@ -44,7 +43,6 @@ impl Reading {
     ///
     /// 篩型で絞らない: 行はどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Self)]
     pub const fn after(y: u32) -> Reading {
         Reading { next: y.wrapping_add(1), held: 0 }
     }
@@ -58,7 +56,6 @@ impl Groups {
     ///
     /// 篩型で絞らない: 行はどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(Self, Reading, u32) -> (u32, Reading))]
     pub fn read(self, reading: Reading, y: u32) -> (u32, Reading) {
         let at = if y < reading.next { Reading::default() } else { reading };
         let within = |row: u32, count: u32| row.checked_rem(count).unwrap_or(0);

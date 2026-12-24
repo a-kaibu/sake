@@ -50,7 +50,6 @@ impl Canvas {
     /// - 後: 塗った画素が一つでもあるか、見せた面を持っていれば真 @test(a_moved_form_is_shown_again) @test(a_hung_drawing_is_painted_when_read)
     ///
     /// 篩型で絞らない: 面はどの値でも (種類と長さを見るだけ)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     const fn is_drawn(&self) -> bool {
         match self {
             Canvas::Painted(pixels) => !pixels.is_empty(),
@@ -86,7 +85,6 @@ impl Drawn {
     /// - 後: 描いて、まだ見せていなければ真 @test(a_child_draws_on_the_surface_the_host_sees)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn unshown(self) -> bool {
         self.0
     }

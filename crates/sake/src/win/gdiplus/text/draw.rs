@@ -73,7 +73,6 @@ impl Style {
     ///   等幅の書体の字は、埋め込みのビットマップと白黒の他は、画素より細かい測った幅の位置に置く @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 滑らかさはどの値でも (場合を分けるだけ)
-    #[flux_rs::spec(fn(Hint, &Sized, bool) -> Style)]
     fn of(hint: Hint, sized: &Sized<'_>, fixed: bool) -> Style {
         match hint {
             Hint::Solid => Style::Solid,
@@ -151,7 +150,6 @@ impl Text<'_> {
     /// - 後: 印の後ろの空白は空白のグリフ、印には無い @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号は書体の値でどの値でも
-    #[flux_rs::spec(fn(&Self, Sign) -> Result<Option<u16>, GdiplusCase>)]
     fn shape(&self, sign: Sign) -> Result<Option<u16>, GdiplusCase> {
         let unit = match sign {
             Sign::Mark => return Ok(None),
@@ -168,7 +166,6 @@ impl Text<'_> {
     /// - 後: 基線は、上から、一番近い画素の数に丸めた上の高さだけ下 @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも
-    #[flux_rs::spec(fn(&Self, [Real; 2], &[i32], Real) -> Result<Line, GdiplusCase>)]
     fn single(&self, [left, top]: [Real; 2], widths: &[i32], dots: Real) -> Result<Line, GdiplusCase> {
         let left = left + self.ruler.margin();
         let across = |units: i32| (left + self.ruler.world(units)) * dots;
@@ -201,7 +198,6 @@ impl Text<'_> {
     /// # 契約
     /// - 拒む: 点を置く行なら `DottedLine`、大き過ぎる長さなら `OversizedText`、[`Text::shape`] の拒むもの
     /// - 後: 基線は、行の上から、丸めない上の高さだけ下 @test(sake::guests gdipstr::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, Real, &Laid, Real) -> Result<Vec<Line>, GdiplusCase>)]
     fn stacked(&self, top: Real, laid: &Laid, dots: Real) -> Result<Vec<Line>, GdiplusCase> {
         let fineness = self.ruler.fineness();
         let [left, ..] = self.place.rect;
@@ -263,7 +259,6 @@ impl Text<'_> {
     /// - 後: 上の規則の画素 @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも
-    #[flux_rs::spec(fn(&Self, Size, Setting, Real) -> Result<Vec<Row>, GdiplusCase>)]
     fn drawn(&self, size: Size, setting: Setting, dots: Real) -> Result<Vec<Row>, GdiplusCase> {
         let em = self.ruler.size * dots;
         let sized = |em: Real| {
@@ -461,7 +456,6 @@ impl Text<'_> {
 
 impl Lines {
     /// 全ての行。
-    #[flux_rs::spec(fn(&Self) -> &[Line])]
     const fn each(&self) -> &[Line] {
         match self {
             Lines::Single(line) => std::slice::from_ref(line),
@@ -493,7 +487,6 @@ impl Molds<'_> {
     ///   塗る所が送り幅からはみ出せば、はみ出す長さと [`SPILL`] を引いてから丸める @test(sake::guests gdiptail::the_default_host_matches_windows) @test(sake::guests gdippace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 長さはどの値でも
-    #[flux_rs::spec(fn(&Self, Real, i64, Real) -> Option<i64>)]
     fn room(&self, width: Real, past: i64, em: Real) -> Option<i64> {
         let near = sampled(past)?;
         if near.below(Real::ZERO) {
@@ -544,7 +537,6 @@ impl Molds<'_> {
 /// - 後: 画素の 1/[`SIXTH`] の一番近い数、同じ近さなら小さい方 @test(sake::guests gdiptail::the_default_host_matches_windows) @test(sake::guests gdippace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも
-#[flux_rs::spec(fn(i64) -> Option<Real>)]
 fn sampled(past: i64) -> Option<Real> {
     let spill = Real::from_int(i32::try_from(past).ok()?.checked_neg()?);
     Some((Real::from_int(whole(spill * SIXTHS / POINTS)) / SIXTHS).minus())
@@ -556,7 +548,6 @@ fn sampled(past: i64) -> Option<Real> {
 /// - 後: 一番近い画素の境 @test(sake::guests gdipstr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn(Real) -> i64)]
 fn pixel(value: Real) -> i64 {
     i64::from(whole(value))
 }
@@ -610,7 +601,6 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
 /// - 後: 正の幅か高さの向きだけ、両端の [`first_pixel`] の範囲 @test(sake::guests gdipstr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長方形はゲストの値でどの値でも
-#[flux_rs::spec(fn([Real; 4]) -> [Option<(i64, i64)>; 2])]
 fn clipped([left, top, width, height]: [Real; 4]) -> [Option<(i64, i64)>; 2] {
     [(left, width), (top, height)].map(|(from, length)| {
         Real::ZERO.below(length).then(|| (i64::from(first_pixel(from)), i64::from(first_pixel(from + length))))

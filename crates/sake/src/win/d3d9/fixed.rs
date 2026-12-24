@@ -62,7 +62,6 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, ke
 /// - 後: その番号の行列の状態 @test(sake::guests d3d9state::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&str, u32) -> Result<Key, End>)]
 fn matrix(api: &'static str, index: u32) -> Result<Key, End> {
     if is_transform(index) { Ok(Key::Transform(index)) } else { Err(unsupported(api, D3d9Case::TransformState)) }
 }

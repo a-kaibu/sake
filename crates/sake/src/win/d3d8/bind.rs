@@ -21,7 +21,6 @@ use crate::win::ctx::Ctx;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d8, &str, u32, fn(&Kind) -> bool) -> Result<(), End>)]
 fn bindable(d3d: &D3d8, api: &'static str, object: u32, fits: fn(&Kind) -> bool) -> Result<(), End> {
     if object == 0 || fits(&d3d.object(api, object)?.kind) { Ok(()) } else { Err(unsupported(api, D3d8Case::NotDirect3dObject)) }
 }
@@ -52,7 +51,6 @@ fn give_bound(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, key: Ke
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(&str, u32, u32) -> Result<(), End>)]
 pub(super) fn within(api: &'static str, index: u32, count: u32) -> Result<(), End> {
     if index < count { Ok(()) } else { Err(unsupported(api, D3d8Case::StateNumber)) }
 }

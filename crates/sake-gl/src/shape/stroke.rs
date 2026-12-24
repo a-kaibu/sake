@@ -58,7 +58,6 @@ pub struct Run {
 /// - 後: 中心からの縦と横の長さの和が半画素までの画素。頂点の上の点は、右で下の画素のもの @test(lines_start_at_their_diamond)
 ///
 /// 篩型で絞らない: どの値でも
-#[flux_rs::spec(fn(Spot) -> Option<[i64; 2]>)]
 fn diamond(spot: Spot) -> Option<[i64; 2]> {
     let (left, bottom) = (spot.x.pixel(), spot.y.pixel());
     let corner = spot.x == Sub::center(left) || spot.y == Sub::center(bottom);
@@ -112,7 +111,6 @@ impl Stroke {
     ///
     /// 篩型で絞らない: どの値でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, core::ops::Range<i64>) -> core::ops::Range<i64>)]
     pub fn steps(&self, visible: core::ops::Range<i64>) -> core::ops::Range<i64> {
         let (first, end) = if self.step > 0 { (visible.start.saturating_sub(self.from), visible.end.saturating_sub(self.from)) } else { (self.from.saturating_add(1).saturating_sub(visible.end), self.from.saturating_add(1).saturating_sub(visible.start)) };
         first.max(0)..end.min(self.to.saturating_sub(self.from).saturating_mul(self.step))
@@ -125,7 +123,6 @@ impl Stroke {
     ///
     /// 篩型で絞らない: どの数でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, i64) -> Run)]
     pub fn run(&self, steps: i64) -> Run {
         let at = self.from.saturating_add(steps.saturating_mul(self.step));
         let count = match self.width {
@@ -148,7 +145,6 @@ impl Stroke {
     ///
     /// 篩型で絞らない: どの列でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, [[f32; 4]; 2], i64, i64) -> [f32; 4])]
     pub fn color(&self, [first, second]: [[f32; 4]; 2], from: i64, at: i64) -> [f32; 4] {
         let steps = narrow(real(at.saturating_sub(from).saturating_mul(self.step)));
         let each = 1.0 / pixels(self.length);
@@ -162,7 +158,6 @@ impl Stroke {
     ///
     /// 篩型で絞らない: どの列でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, [f32; 2], i64, i64, Depth) -> u64)]
     pub fn depth(&self, [first, second]: [f32; 2], from: i64, at: i64, bits: Depth) -> u64 {
         let [start, end] = self.ends;
         let each = (second - first) * (1.0 / pixels(end.past(start)));
@@ -179,7 +174,6 @@ impl Stroke {
 ///
 /// 篩型で絞らない: どの番目でも
 #[must_use]
-#[flux_rs::spec(fn(u16, u8, u32) -> bool)]
 pub fn stippled(pattern: u16, factor: u8, count: u32) -> bool {
     let bit = count.checked_div(u32::from(factor)).unwrap_or(0) & 15;
     pattern >> bit & 1 != 0
@@ -200,7 +194,6 @@ pub struct GdiLine {
 /// - 後: 1/16 画素に丸めて (ちょうど半分は、割った座標が 1/2 より小さければ大きい方) 半画素を引き、0 へ寄せた画素 @test(gdi_lines_step_as_line_to)
 ///
 /// 篩型で絞らない: どの座標でも
-#[flux_rs::spec(fn(f64, f64) -> i64)]
 fn device(place: f64, flat: f64) -> i64 {
     let sixteenths = place * 16.0;
     let below = sixteenths.floor();
@@ -222,7 +215,6 @@ impl GdiLine {
     ///
     /// 篩型で絞らない: どの座標でも
     #[must_use]
-    #[flux_rs::spec(fn([[f64; 2]; 2], [[f64; 2]; 2]) -> GdiLine)]
     pub fn new([[x0, y0], [x1, y1]]: [[f64; 2]; 2], [[a0, b0], [a1, b1]]: [[f64; 2]; 2]) -> GdiLine {
         let (from, to) = ([device(x0, a0), device(y0, b0)], [device(x1, a1), device(y1, b1)]);
         let ([left, top], [right, bottom]) = (from, to);
@@ -236,7 +228,6 @@ impl GdiLine {
     ///
     /// 篩型で絞らない: どの値でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> i64)]
     pub fn length(&self) -> i64 {
         let [right, down] = self.toward;
         right.saturating_abs().max(down.saturating_abs())
@@ -249,7 +240,6 @@ impl GdiLine {
     ///
     /// 篩型で絞らない: どの数でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, i64) -> [i64; 2])]
     pub fn pixel(&self, at: i64) -> [i64; 2] {
         let ([x, y], [right, down]) = (self.from, self.toward);
         let level = right.saturating_abs() >= down.saturating_abs();

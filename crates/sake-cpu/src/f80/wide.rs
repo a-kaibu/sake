@@ -33,7 +33,6 @@ impl Wide {
     /// - 後: `mantissa × 2^(exponent - 127)` に符号 `negative` をつけた値 (仮数を左へ寄せ、指数を寄せた分だけ減らす)。仮数が 0 なら 0 @test(wide_arithmetic_matches_exact_fractions)
     ///
     /// 篩型で絞らない: 指数と仮数は値のビットの並びで、添字・長さには使わない
-    #[flux_rs::spec(fn(bool, i32, u128) -> Wide)]
     pub const fn new(negative: bool, exponent: i32, mantissa: u128) -> Wide {
         if mantissa == 0 {
             return Wide::ZERO;
@@ -58,7 +57,6 @@ impl Wide {
     /// - 後: `value × 2^-scale` と等しい値 @test(wide_arithmetic_matches_exact_fractions)
     ///
     /// 篩型で絞らない: 固定小数点からの変換はビット演算で、値は篩型に載らない
-    #[flux_rs::spec(fn(i128, i32) -> Wide)]
     pub const fn from_fixed(value: i128, scale: i32) -> Wide {
         Wide::new(value.is_negative(), 127i32.wrapping_sub(scale), value.unsigned_abs())
     }
@@ -77,7 +75,6 @@ impl Wide {
     /// - 後: 0 か、指数が `scale - NEGLIGIBLE` より小さければ真 @test(negligible_terms_are_zero_or_below_the_mantissa)
     ///
     /// 篩型で絞らない: 指数は値のビットの並びで、添字・長さには使わない
-    #[flux_rs::spec(fn(Self, i32) -> bool)]
     pub const fn negligible(self, scale: i32) -> bool {
         self.is_zero() || self.exponent < scale.wrapping_sub(NEGLIGIBLE)
     }
@@ -109,7 +106,6 @@ impl Wide {
     }
 
     /// 積の上位 128 ビット `top` と下位 `bottom` から、正規化して 128 ビットの仮数にする。
-    #[flux_rs::spec(fn(u128, u128, i32, bool) -> Wide)]
     const fn normalized_product(top: u128, bottom: u128, exponent: i32, negative: bool) -> Self {
         if top >> 127 != 0 {
             Wide { negative, exponent, mantissa: top }
@@ -177,7 +173,6 @@ impl Wide {
     /// - 後: `self ÷ divisor` を 128 ビットの仮数へ切り捨てた値。`divisor` が 0 なら 0 @test(wide_arithmetic_matches_exact_fractions)
     ///
     /// 篩型で絞らない: 割り算はビットの並びの算術で、値は篩型に載らない
-    #[flux_rs::spec(fn(Self, u64) -> Wide)]
     pub fn div_small(self, divisor: u64) -> Wide {
         if self.is_zero() || divisor == 0 {
             return Wide::ZERO;

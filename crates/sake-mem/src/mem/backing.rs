@@ -17,10 +17,8 @@ pub(super) trait Located<A>: PageOf<A> {
     /// 速い経路の表の項目の語。
     type Word: Word;
     /// 頁の先頭の番地。
-    #[flux_rs::spec(fn(Self) -> u64)]
     fn first(self) -> u64;
     /// 番地 `addr`。
-    #[flux_rs::spec(fn(A) -> u64)]
     fn long(addr: A) -> u64;
 }
 
@@ -29,14 +27,12 @@ impl Located<u32> for Page {
 
     ///
     /// 篩型で絞らない: 番地はどの値でも (幅を広げるだけ)
-    #[flux_rs::spec(fn(Self) -> u64)]
     fn first(self) -> u64 {
         u64::from(self.start())
     }
 
     ///
     /// 篩型で絞らない: 番地はどの値でも (幅を広げるだけ)
-    #[flux_rs::spec(fn(u32) -> u64)]
     fn long(addr: u32) -> u64 {
         u64::from(addr)
     }
@@ -47,14 +43,12 @@ impl Located<Addr64> for WidePage {
 
     ///
     /// 篩型で絞らない: 番地はどの値でも (値を取り出すだけ)
-    #[flux_rs::spec(fn(Self) -> u64)]
     fn first(self) -> u64 {
         self.start().get()
     }
 
     ///
     /// 篩型で絞らない: 番地はどの値でも (値を取り出すだけ)
-    #[flux_rs::spec(fn(Addr64) -> u64)]
     fn long(addr: Addr64) -> u64 {
         addr.get()
     }
@@ -144,7 +138,6 @@ where
     /// - 後: 見張りの世代 (見張った頁への書き込み・見張りの追加・外し・見張った実体の回収で進む) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     fn watch_epoch(&self) -> u64 {
         self.backings.watch_epoch
     }

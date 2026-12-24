@@ -26,7 +26,6 @@ impl Va {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(u32) -> Va)]
     pub const fn new(value: u32) -> Va {
         Va(value)
     }
@@ -38,7 +37,6 @@ impl Va {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn get(self) -> u32 {
         self.0
     }
@@ -50,7 +48,6 @@ impl Va {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, u32) -> Va)]
     pub const fn wrapping_add(self, by: u32) -> Va {
         Va(self.0.wrapping_add(by))
     }
@@ -63,7 +60,6 @@ impl Va {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, u32) -> Option<Va>)]
     pub const fn checked_add(self, by: u32) -> Option<Va> {
         match self.0.checked_add(by) {
             Some(value) => Some(Va(value)),
@@ -100,7 +96,6 @@ impl Va {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, u64) -> Option<GuestRange>)]
     pub const fn range(self, len: u64) -> Option<GuestRange> {
         GuestRange::new(self.kome(), len)
     }
@@ -115,7 +110,6 @@ impl Va {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
 pub const fn align_up(value: u32, align: u32) -> Option<u32> {
     let mask = align.wrapping_sub(1);
     match value.checked_add(mask) {
@@ -132,7 +126,6 @@ pub const fn align_up(value: u32, align: u32) -> Option<u32> {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 pub const fn align_down(value: u32, align: u32) -> u32 {
     value & !align.wrapping_sub(1)
 }
@@ -158,7 +151,6 @@ impl PageLen {
     #[must_use]
     ///
     /// 篩型で絞らない: 長さはどの値でも (切り上げるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<PageLen>)]
     pub const fn covering(bytes: u32) -> Option<PageLen> {
         match align_up(bytes, PAGE) {
             Some(0) => Some(PageLen(PAGE)),
@@ -175,7 +167,6 @@ impl PageLen {
     #[must_use]
     ///
     /// 篩型で絞らない: 長さはどの値でも (切り上げるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<PageLen>)]
     pub const fn granules(bytes: u32) -> Option<PageLen> {
         match align_up(bytes, GRANULE) {
             Some(0) => Some(PageLen::GRANULE),
@@ -191,7 +182,6 @@ impl PageLen {
     #[must_use]
     ///
     /// 篩型で絞らない: 長さはどの値でも (写すだけ)
-    #[flux_rs::spec(fn(PageLen) -> u32)]
     pub const fn get(self) -> u32 {
         self.0
     }
@@ -203,7 +193,6 @@ impl PageLen {
 /// - 後: 下の 16 ビット @test(sake::guests charlower::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (上のビットを捨てるだけ)
-#[flux_rs::spec(fn(u32) -> u16)]
 #[must_use]
 pub const fn low_half(value: u32) -> u16 {
     let [low, high, ..] = value.to_le_bytes();
@@ -217,7 +206,6 @@ pub const fn low_half(value: u32) -> u16 {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(usize) -> u64)]
 pub fn len64(len: usize) -> u64 {
     u64::try_from(len).unwrap_or(u64::MAX)
 }
@@ -229,7 +217,6 @@ pub fn len64(len: usize) -> u64 {
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[must_use]
-#[flux_rs::spec(fn(u32, usize, u32, usize) -> bool)]
 pub fn overlaps(a: u32, a_len: usize, b: u32, b_len: usize) -> bool {
     let (a, b) = (u64::from(a), u64::from(b));
     let (a_end, b_end) = (a.saturating_add(len64(a_len)), b.saturating_add(len64(b_len)));
@@ -244,7 +231,6 @@ pub fn overlaps(a: u32, a_len: usize, b: u32, b_len: usize) -> bool {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(usize) -> Option<u32>)]
 pub fn len32(len: usize) -> Option<u32> {
     u32::try_from(len).ok()
 }
@@ -260,7 +246,6 @@ const _: () = assert!(usize::BITS >= u32::BITS, "ホストの usize が 32 ビ�
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32) -> usize)]
 pub fn host_len(len: u32) -> usize {
     usize::try_from(len).unwrap_or(usize::MAX)
 }
@@ -271,7 +256,6 @@ pub fn host_len(len: u32) -> usize {
 /// - 後: 同じ値 @kani(acm_pcm_sizes)
 ///
 /// 篩型で絞らない: 数はどの値でも (写すだけ)
-#[flux_rs::spec(fn(u32) -> u64)]
 #[must_use]
 pub const fn long(value: u32) -> u64 {
     let [a, b, c, d] = value.to_le_bytes();
@@ -311,7 +295,6 @@ little!(u16, u32, u64, i32, i64);
 #[must_use]
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn<T>(&[T]) -> Vec<u8>)]
 pub fn le_bytes<T: Little>(values: &[T]) -> Vec<u8> {
     let mut out = Vec::with_capacity(core::mem::size_of_val(values));
     for &value in values {

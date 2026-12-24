@@ -153,7 +153,6 @@ const CALC_POS: usize = 48;
 #[must_use]
 ///
 /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-#[flux_rs::spec(fn(Rect) -> [i32; 4])]
 pub const fn position(rect: Rect) -> [i32; 4] {
     [rect.left, rect.top, rect.right.saturating_sub(rect.left), rect.bottom.saturating_sub(rect.top)]
 }

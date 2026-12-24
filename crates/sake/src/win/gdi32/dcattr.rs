@@ -70,7 +70,6 @@ pub(super) const fn default_color_space() -> Hgdi {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&DcState) -> Option<Gdi32Case>)]
 pub(super) fn undrawable(dc: &DcState) -> Option<Gdi32Case> {
     let attributes = &dc.attributes;
     if attributes.layout & !KEEP_BITMAPS != 0 {
@@ -181,7 +180,6 @@ impl Attributes {
     /// - 後: 最後に覚えた値 @kani(gdi_kept_attributes)
     ///
     /// 篩型で絞らない: 属性はどれでも (読むだけ)
-    #[flux_rs::spec(fn(&Self, Kept) -> u32)]
     pub(super) const fn kept(&self, which: Kept) -> u32 {
         match which {
             Kept::Brush => self.brush_color.0,
@@ -340,7 +338,6 @@ pub(super) struct IcmStep {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 値はどれでも (証明 gdi_icm_step が全ての値を確かめる)
-#[flux_rs::spec(fn(u32, Managed, u32) -> Option<IcmStep>)]
 pub(super) const fn icm_step(current: u32, managed: Managed, mode: u32) -> Option<IcmStep> {
     Some(match mode {
         ICM_QUERY => IcmStep { next: current, answer: current, error: IcmError::Keep },
@@ -447,7 +444,6 @@ fn write_pair(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, out: u32, pair: [i3
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 値はどれでも (証明 gdi_batch_step が全ての値を確かめる)
-#[flux_rs::spec(fn(u32, u32) -> (u32, u32))]
 pub(super) const fn batch_step(current: u32, limit: u32) -> (u32, u32) {
     match limit {
         0 => (BATCH, current),
@@ -491,13 +487,11 @@ fn gdi_get_batch_limit(ctx: &mut Ctx<'_, '_, Gdi>, (): ()) -> Result<Reply, End>
 /// - 後: 覚えた大きさ。覚えていなければ (0, 0) @kani(gdi_bitmap_dimension) @test(sake::guests dcattr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Option<&[i32; 2]>) -> [i32; 2])]
 fn told_dimension(kept: Option<&[i32; 2]>) -> [i32; 2] {
     kept.copied().unwrap_or([0, 0])
 }
 
 /// ビットマップの覚え書きの大きさ (覚えていなければ (0, 0))。
-#[flux_rs::spec(fn(&Gdi, u32) -> Option<[i32; 2]>)]
 fn dimension(gdi: &Gdi, bitmap: u32) -> Option<[i32; 2]> {
     match gdi.get(Hgdi(bitmap)) {
         Some(Object::Bitmap(..)) => Some(told_dimension(gdi.dimensions.get(&Hgdi(bitmap)))),

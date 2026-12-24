@@ -92,7 +92,6 @@ const GW_CHILD: u32 = 5;
 /// - 後: 最初・最後・次・前の兄弟 (無ければ `Ok(None)`) @test(sibling_steps_follow_the_child_order) @kani(user_family_sibling_step)
 ///
 /// 篩型で絞らない: 番号はどの値でも (並びを引くだけ)
-#[flux_rs::spec(fn(&[Hwnd], Hwnd, u32) -> Result<Option<Hwnd>, NotSibling>)]
 pub(super) fn sibling(siblings: &[Hwnd], hwnd: Hwnd, cmd: u32) -> Result<Option<Hwnd>, NotSibling> {
     let at = siblings.iter().position(|entry| *entry == hwnd).ok_or(NotSibling)?;
     match cmd {
@@ -115,7 +114,6 @@ pub(super) struct NotSibling;
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[must_use]
-#[flux_rs::spec(fn(Family) -> u32)]
 pub(super) const fn parent_word(family: Family) -> u32 {
     match family {
         Family::Child { parent, .. } => parent.0,
@@ -131,7 +129,6 @@ pub(super) const fn parent_word(family: Family) -> u32 {
 ///
 /// 篩型で絞らない: 番号と様式はどの値でも (写すだけ)
 #[must_use]
-#[flux_rs::spec(fn(Family, u32) -> u32)]
 pub(super) const fn parent_answer(family: Family, style: u32) -> u32 {
     match family {
         Family::Owned { owner } => {
@@ -149,7 +146,6 @@ pub(super) const fn parent_answer(family: Family, style: u32) -> u32 {
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[must_use]
-#[flux_rs::spec(fn(Family) -> Option<Hwnd>)]
 pub(super) const fn owner(family: Family) -> Option<Hwnd> {
     match family {
         Family::Owned { owner } => Some(owner),
@@ -164,7 +160,6 @@ pub(super) const fn owner(family: Family) -> Option<Hwnd> {
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[must_use]
-#[flux_rs::spec(fn(Family) -> u32)]
 pub(super) const fn id_word(family: Family) -> u32 {
     match family {
         Family::Child { id, .. } => id,
@@ -177,7 +172,6 @@ pub(super) const fn id_word(family: Family) -> u32 {
 /// # 契約
 /// - 後: 親の無いウィンドウ (持ち主があってもよい) なら真 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_family_long_words)
 #[must_use]
-#[flux_rs::spec(fn(Family) -> bool)]
 pub(super) const fn listed(family: Family) -> bool {
     matches!(family, Family::Top | Family::Owned { .. })
 }
@@ -189,7 +183,6 @@ pub(super) const fn listed(family: Family) -> bool {
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを替えるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, bool) -> u32)]
 pub(super) const fn disabled_style(style: u32, disabled: bool) -> u32 {
     if disabled { style | WS_DISABLED } else { style & !WS_DISABLED }
 }
@@ -201,7 +194,6 @@ pub(super) const fn disabled_style(style: u32, disabled: bool) -> u32 {
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn enabled_answer(style: u32) -> u32 {
     if style & WS_DISABLED == 0 { TRUE } else { FALSE }
 }
@@ -213,7 +205,6 @@ pub(super) const fn enabled_answer(style: u32) -> u32 {
 ///
 /// 篩型で絞らない: 長さはどの値でも (切るだけ)
 #[must_use]
-#[flux_rs::spec(fn(&[u8], usize) -> Vec<u8>)]
 pub(super) fn clipped_name(name: &[u8], room: usize) -> Vec<u8> {
     let mut bytes: Vec<u8> = name.iter().take(room).copied().collect();
     bytes.push(0);
@@ -227,7 +218,6 @@ pub(super) fn clipped_name(name: &[u8], room: usize) -> Vec<u8> {
 /// - 後: 子は親のクライアントの左上、他は画面の左上 @test(sake::guests childmove::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず、親の座標はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&User, Family) -> Option<super::Point>)]
 pub(super) fn origin(user: &User, family: Family) -> Option<super::Point> {
     match family {
         Family::Child { parent, .. } => user.window(parent.0).map(|parent| super::Point { x: parent.client.left, y: parent.client.top }),
@@ -242,7 +232,6 @@ pub(super) fn origin(user: &User, family: Family) -> Option<super::Point> {
 /// - 後: 子は親のクライアントの左上からの位置 (32 ビットで回る。guest/childwin.golden の WM_MOVE)、他は画面の座標のまま @test(sake::guests childwin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 座標はどの値でも (引くだけ)
-#[flux_rs::spec(fn(&User, Family, super::Rect) -> Option<super::Point>)]
 pub(super) fn relative(user: &User, family: Family, rect: super::Rect) -> Option<super::Point> {
     origin(user, family).map(|origin| super::Point { x: rect.left.wrapping_sub(origin.x), y: rect.top.wrapping_sub(origin.y) })
 }
@@ -253,7 +242,6 @@ pub(super) fn relative(user: &User, family: Family, rect: super::Rect) -> Option
 /// - 後: 上の答え。無いウィンドウは偽 @test(sake::guests childdlg::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> bool)]
 pub(super) fn has_shown_guest_child(user: &User, hwnd: Hwnd) -> bool {
     let Some(window) = user.windows.get(&hwnd) else { return false };
     for child in &window.children {
@@ -271,7 +259,6 @@ pub(super) fn has_shown_guest_child(user: &User, hwnd: Hwnd) -> bool {
 /// - 後: 番号の最も小さい、持ち主が `hwnd` のウィンドウと、他にも在れば真 @test(sake::guests ownedpop::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> Option<(Hwnd, bool)>)]
 pub(super) fn owned(user: &User, hwnd: Hwnd) -> Option<(Hwnd, bool)> {
     let mut first = None;
     for (candidate, window) in &user.windows {
@@ -312,7 +299,6 @@ pub(super) fn ascend(user: &User, hwnd: Hwnd, wanted: impl Fn(Hwnd, &super::Wind
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
-#[flux_rs::spec(fn(&User, Hwnd) -> bool)]
 pub(super) fn holds_focus(user: &User, hwnd: Hwnd) -> bool {
     let focus = user.window(hwnd.0).and_then(|window| user.queues.get(&window.thread)).and_then(|queue| queue.focus.hwnd());
     focus.is_some_and(|focus| ascend(user, focus, |at, _| at == hwnd).1)
@@ -324,7 +310,6 @@ pub(super) fn holds_focus(user: &User, hwnd: Hwnd) -> bool {
 /// - 後: 子孫を親が先の深さ優先の順に並べたもの (`hwnd` は含まない) @test(sake::guests dialog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> Vec<Hwnd>)]
 pub(super) fn descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
     let mut found = Vec::new();
     let mut pending: Vec<Hwnd> = Vec::new();
@@ -346,7 +331,6 @@ pub(super) fn descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
 /// - 後: `hwnd` までの全ての親と自分が見える子孫を、[`descendants`] の順に並べたもの @test(sake::guests dxmenu::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> Vec<Hwnd>)]
 pub(super) fn visible_descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
     let mut seen: Vec<Hwnd> = Vec::new();
     for child in descendants(user, hwnd) {
@@ -364,7 +348,6 @@ pub(super) fn visible_descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
 /// - 後: `hwnd` から WS_CLIPCHILDREN の無い見えるウィンドウだけを通って届く、見える子孫 (`hwnd` は含まない)。無いウィンドウなら空 @test(sake::guests clipchild::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> Vec<Hwnd>)]
 pub(super) fn overdrawn(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
     let mut found = Vec::new();
     let mut pending: Vec<Hwnd> = vec![hwnd];
@@ -405,7 +388,6 @@ fn push_reversed(pending: &mut Vec<Hwnd>, children: &[Hwnd]) {
 /// - 後: 最初の子から最初の子へ辿った、子を持たないウィンドウ @test(sake::guests dialog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> Option<Hwnd>)]
 pub(super) fn first_leaf(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
     let mut at = *user.windows.get(&hwnd)?.children.first()?;
     while let Some(next) = user.windows.get(&at).and_then(|window| window.children.first()) {
@@ -420,7 +402,6 @@ pub(super) fn first_leaf(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
 /// - 後: 無いウィンドウは偽。他は自分と全ての先祖が見えれば真 @test(sake::guests dialog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> bool)]
 pub(in crate::win) fn shown(user: &User, hwnd: Hwnd) -> bool {
     let mut at = hwnd;
     loop {
@@ -450,7 +431,6 @@ pub(super) enum Shown {
 ///
 /// 篩型で絞らない: 整数を受け取らない
 #[must_use]
-#[flux_rs::spec(fn(Option<(bool, Family)>) -> Shown)]
 pub(super) const fn shown_step(window: Option<(bool, Family)>) -> Shown {
     match window {
         None | Some((false, _)) => Shown::No,
@@ -466,7 +446,6 @@ pub(super) const fn shown_step(window: Option<(bool, Family)>) -> Shown {
 /// - 後: 0 なら (0, 0)、在るウィンドウはクライアントの左上 @test(sake::guests dialog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, u32) -> Option<(i32, i32)>)]
 fn client_corner(user: &User, hwnd: u32) -> Option<(i32, i32)> {
     if hwnd == 0 {
         return Some((0, 0));
@@ -587,7 +566,6 @@ fn get_class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
 /// - 後: 各々の x に `dx`、y に `dy` を (折り返して) 足した、同じ長さのバイト @test(points_move_by_the_origin_difference) @kani(user_family_points_moved)
 ///
 /// 篩型で絞らない: 差はどの値でも (折り返して足すだけ)
-#[flux_rs::spec(fn(&[u8], i32, i32) -> Vec<u8>)]
 pub(super) fn moved_points(bytes: &[u8], dx: i32, dy: i32) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len());
     let (words, _) = bytes.as_chunks::<4>();
@@ -694,7 +672,6 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Res
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[must_use]
-#[flux_rs::spec(fn(Family, Option<u32>) -> u32)]
 pub(super) fn menu_field(family: Family, menu: Option<u32>) -> u32 {
     match family {
         Family::Child { id, .. } => id,

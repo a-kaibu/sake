@@ -48,7 +48,6 @@ pub(super) enum TextKind {
 
 impl TextKind {
     /// 種類の番号。
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn code(self) -> u32 {
         match self {
             TextKind::Plain => REG_SZ,
@@ -95,13 +94,11 @@ pub(super) struct Node {
 /// - 後: 各単位を測った大文字の表 ([`crate::host::fold_unit`]) で写した名前 @test(sake::guests regw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::spec(fn(&[u16]) -> Vec<u16>)]
 pub(super) fn folded(name: &[u16]) -> Vec<u16> {
     name.iter().map(|unit| crate::host::fold_unit(*unit)).collect()
 }
 
 /// ASCII の決まった名前の UTF-16 の単位。
-#[flux_rs::spec(fn(&str) -> Vec<u16>)]
 pub(super) fn units(name: &str) -> Vec<u16> {
     name.encode_utf16().collect()
 }
@@ -210,14 +207,12 @@ impl Registry {
 
 impl Node {
     /// 名前の値の添字 (大文字と小文字を区別しない)。
-    #[flux_rs::spec(fn(&Self, &[u16]) -> Option<usize>)]
     pub(super) fn value_index(&self, name: &[u16]) -> Option<usize> {
         let wanted = folded(name);
         self.values.iter().position(|value| folded(&value.name) == wanted)
     }
 
     /// 名前の値 (大文字と小文字を区別しない)。
-    #[flux_rs::spec(fn(&Self, &[u16]) -> Option<&Value>)]
     pub(super) fn named(&self, name: &[u16]) -> Option<&Value> {
         self.value_index(name).and_then(|index| self.values.get(index))
     }
@@ -228,7 +223,6 @@ impl Node {
     /// - 後: 値の全てを知っているキーか、[`Node::absent`] に (大文字と小文字を区別せずに) ある名前なら `true` @test(sake::guests wincurver::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, &[u16]) -> bool)]
     pub(super) fn known_absent(&self, name: &[u16]) -> bool {
         match self.known {
             Known::All | Known::Values => true,

@@ -98,7 +98,6 @@ impl Work {
     ///
     /// 篩型で絞らない: 数はどの値でも (持つだけ)
     #[must_use]
-    #[flux_rs::spec(fn(u64) -> Work)]
     pub const fn steps(steps: u64) -> Work {
         Work { steps, pixels: 0 }
     }

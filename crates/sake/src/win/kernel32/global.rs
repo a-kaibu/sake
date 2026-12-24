@@ -76,7 +76,6 @@ impl Family {
     /// - 後: 組の捨てられる印の値 @test(sake::guests globalmem::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn discardable(self) -> u32 {
         match self {
             Family::Global => 0x0100,
@@ -90,7 +89,6 @@ impl Family {
     /// - 後: 動かせる・0 で埋める・変えるだけ・捨てられる印と、Global なら DDE の共有の印 @test(sake::guests globalmem::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn known(self) -> u32 {
         let shared = match self {
             Family::Global => DDESHARE,
@@ -130,7 +128,6 @@ impl Moveable {
     /// - 後: 使用中 1、動かせる 2、捨てられる 4、捨てた 8、DDE の共有 0x8000、ビット 16 から鍵の数 @test(sake::guests globalmem::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    #[flux_rs::spec(fn(Self) -> u32)]
     fn entry(self) -> u32 {
         let mut flags = 0x1 | 0x2 | u32::from(self.locks) << 16;
         if self.discardable {
@@ -151,7 +148,6 @@ impl Moveable {
     /// - 後: 鍵の数、捨てられる印 (組の値)、捨てた 0x4000、Global なら DDE の共有 0x2000 @test(sake::guests globalmem::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    #[flux_rs::spec(fn(Self, Family) -> u32)]
     fn flags(self, family: Family) -> u32 {
         let mut flags = u32::from(self.locks);
         if self.discardable {
@@ -191,7 +187,6 @@ enum Target {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Target, End>)]
 fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Target, End> {
     if let Some(found) = ctx.dll().globals.moveable.get(&handle) {
         return Ok(Target::Moveable(*found));
@@ -421,7 +416,6 @@ fn handle_of(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, pointer: u32) -> R
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, Family, u32) -> Result<Reply, End>)]
 fn size(ctx: &Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Reply, End> {
     let api = family.name("GlobalSize", "LocalSize");
     match target(ctx, api, handle)? {
@@ -439,7 +433,6 @@ fn size(ctx: &Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Repl
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, Family, u32) -> Result<Reply, End>)]
 fn flags(ctx: &Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Reply, End> {
     match target(ctx, family.name("GlobalFlags", "LocalFlags"), handle)? {
         Target::Fixed => Ok(Reply::Return(0)),
@@ -485,7 +478,6 @@ fn free(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<(u32, u32), End>)]
 pub(in crate::win) fn block_contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
     let block = contents(ctx, api, handle)?;
     if block.at == 0 { Err(unsupported(api, Kernel32Case::DiscardedMoveableBlock)) } else { Ok((block.at, block.size)) }
@@ -498,7 +490,6 @@ pub(in crate::win) fn block_contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static 
 /// - 後: 動かせるブロックなら真、固定のブロックなら偽 @test(sake::guests clipboard::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<bool, End>)]
 pub(in crate::win) fn is_moveable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<bool, End> {
     match target(ctx, api, handle)? {
         Target::Fixed => Ok(false),
@@ -543,7 +534,6 @@ pub(in crate::win) struct Contents {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Contents, End>)]
 pub(in crate::win) fn contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Contents, End> {
     match target(ctx, api, handle)? {
         Target::Moveable(block) => Ok(Contents { at: block.data.unwrap_or(0), size: block.size, resets_error: block.locks == 0 }),
@@ -584,7 +574,6 @@ pub(in crate::win) fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str,
 }
 
 /// 確保と伸縮の答えの手。
-#[flux_rs::spec(fn(&str, Reply) -> Result<u32, End>)]
 fn handle_in(api: &'static str, reply: Reply) -> Result<u32, End> {
     match reply {
         Reply::Return(0) => Err(unsupported(api, Kernel32Case::StreamBlockUnavailable)),

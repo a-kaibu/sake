@@ -70,7 +70,6 @@ pub(super) struct Records<T, O> {
 
 impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// 記録が無く、`first` から ID を渡す。
-    #[flux_rs::spec(fn(u32) -> Records<T, O>)]
     pub(super) const fn new(first: u32) -> Records<T, O> {
         Records { by_id: BTreeMap::new(), next_id: first, discarded: BTreeSet::new(), fresh: Placement::START, life: Lifespan { created: 0, exited: 0, spent: 0 } }
     }
@@ -124,7 +123,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     }
 
     /// `id` の記録の、動いている kome のスレッド。
-    #[flux_rs::spec(fn(&Self, u32) -> Option<T>)]
     pub(super) fn thread(&self, id: u32) -> Option<T> {
         self.by_id.get(&id).and_then(|record| record.thread)
     }
@@ -136,7 +134,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// - 後: 記録があれば終了の資源、無ければ `None` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<O>)]
     pub(super) fn exit(&self, id: u32) -> Option<O> {
         self.by_id.get(&id).map(|record| record.exit)
     }
@@ -148,7 +145,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// - 後: 終わったときの終了コード (動いていれば `None`) @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Result<Option<u32>, NotRecorded>)]
     pub(super) fn code(&self, id: u32) -> Result<Option<u32>, NotRecorded> {
         self.by_id.get(&id).map(|record| record.code).ok_or(NotRecorded)
     }
@@ -220,7 +216,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// - 後: 最後に [`Records::set_priority`] で置いた優先度 (置いていなければ 0) @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Priority>)]
     pub(super) fn priority(&self, id: u32) -> Option<Priority> {
         self.by_id.get(&id).map(|record| record.priority)
     }
@@ -264,7 +259,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// - 後: 記録があれば始まりと終わりの時刻と付けた時間の和、無ければ `None` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Lifespan>)]
     pub(super) fn life(&self, id: u32) -> Option<Lifespan> {
         self.by_id.get(&id).map(|record| record.life)
     }
@@ -273,7 +267,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 後: 最初のスレッドの始まりの時刻と、全てのスレッドに付けた時間の和 @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    #[flux_rs::spec(fn(&Self) -> Lifespan)]
     pub(super) const fn process_life(&self) -> Lifespan {
         self.life
     }

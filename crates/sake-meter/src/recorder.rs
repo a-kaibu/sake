@@ -179,7 +179,6 @@ impl Blocks {
     /// - 後: 全ての段と、その数え @test(block_runs_are_summed_per_entry_and_tier)
     ///
     /// 篩型で絞らない: 番地はどの値でも (貸すだけ)
-    #[flux_rs::spec(fn(&Self) -> [(Tier, &BTreeMap<u64, BlockStat>); 2])]
     const fn tiers(&self) -> [(Tier, &BTreeMap<u64, BlockStat>); 2] {
         [(Tier::Baseline, &self.baseline), (Tier::Optimized, &self.optimized)]
     }
@@ -233,7 +232,6 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     ///
     /// 篩型で絞らない: 上限は任意の値 (0 なら全て捨てて数える)
     #[must_use]
-    #[flux_rs::spec(fn(Self, usize) -> Recorder<C, A>)]
     pub const fn with_max_events(mut self, max_events: usize) -> Self {
         self.max_events = max_events;
         self
@@ -292,7 +290,6 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     ///
     /// 篩型で絞らない: 開いている枠の数は入れ子に応じた任意の値
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub const fn depth(&self) -> usize {
         self.stack.len()
     }

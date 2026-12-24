@@ -181,7 +181,6 @@ pub(super) struct ScanLines {
 /// - 後: 答えは min(start+行数, ys+高さ) - start (0 未満なら 0) でバッファの行数以下、写す走査線は画像の範囲とバッファの範囲の両方に入る @kani(gdi_scan_lines) @test(sake::guests gditodev::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 走査線の番号はどの値でも (あふれは止める)
-#[flux_rs::spec(fn((u32, u32), (u32, u32)) -> ScanLines)]
 pub(super) fn scan_lines((ys, height): (u32, u32), (start, lines): (u32, u32)) -> ScanLines {
     let image_end = ys.cast_signed().checked_add(height.cast_signed()).and_then(|end| u32::try_from(end).ok()).unwrap_or(0);
     let end = start.saturating_add(lines).min(image_end);
@@ -195,7 +194,6 @@ pub(super) fn scan_lines((ys, height): (u32, u32), (start, lines): (u32, u32)) -
 /// - 後: 下の行から並ぶなら始めから、上の行から並ぶなら終わりから数えた行 @kani(gdi_scan_lines) @test(sake::guests dibdevice::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 走査線の番号はどの値でも (範囲の外は拒む)
-#[flux_rs::spec(fn(u32, (u32, u32), bool) -> Option<u32>)]
 pub(super) fn buffer_row(scanline: u32, (start, lines): (u32, u32), flipped: bool) -> Option<u32> {
     let row = scanline.checked_sub(start).filter(|row| *row < lines)?;
     if flipped { lines.checked_sub(1)?.checked_sub(row) } else { Some(row) }

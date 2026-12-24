@@ -43,7 +43,6 @@ pub trait Values {
     /// - 後: 値 @test(x64_blocks_and_their_rewrites_match_the_reference) @test(arm64_blocks_and_their_rewrites_match_the_reference)
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn(&Self, Value) -> Result<u64, Refused>)]
     fn word(&self, value: Value) -> Result<u64, Refused>;
     /// 128 ビットの値。
     ///
@@ -52,21 +51,18 @@ pub trait Values {
     /// - 後: 値 @test(x64_blocks_and_their_rewrites_match_the_reference)
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn(&Self, V128) -> Result<u128, Refused>)]
     fn vector(&self, value: V128) -> Result<u128, Refused>;
 }
 
 impl<M: Isa<Word = u64>> Values for Machine<'_, M> {
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn(&Self, Value) -> Result<u64, Refused>)]
     fn word(&self, value: Value) -> Result<u64, Refused> {
         self.value(value)
     }
 
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn(&Self, V128) -> Result<u128, Refused>)]
     fn vector(&self, value: V128) -> Result<u128, Refused> {
         Machine::vector(self, value)
     }
@@ -83,7 +79,6 @@ pub trait Guest: Isa<Word = u64> {
     /// - 後: 拒まなければ始められる @test(x64_blocks_and_their_rewrites_match_the_reference) @test(arm64_blocks_and_their_rewrites_match_the_reference)
     ///
     /// 篩型で絞らない: 番地はどの値でも
-    #[flux_rs::spec(fn(&Self::Cpu, u64) -> Result<(), Refused>)]
     fn admit(cpu: &Self::Cpu, start: u64) -> Result<(), Refused>;
     /// 入口の状態の値。
     ///
@@ -91,7 +86,6 @@ pub trait Guest: Isa<Word = u64> {
     /// - 後: `cpu` の `input` の値 @test(x64_blocks_and_their_rewrites_match_the_reference) @test(arm64_blocks_and_their_rewrites_match_the_reference)
     ///
     /// 篩型で絞らない: 状態の値はどの値でも
-    #[flux_rs::spec(fn(&Self::Cpu, Self::Input) -> Datum<u64>)]
     fn input(cpu: &Self::Cpu, input: Self::Input) -> Datum<u64>;
     /// 作用を行う。`values` は計算してある値。
     ///
@@ -111,7 +105,6 @@ pub trait Guest: Isa<Word = u64> {
     /// - 後: 入口の状態 `entry` の、ブロックが変えうる所を `state` の値にした状態 @test(x64_blocks_and_their_rewrites_match_the_reference) @test(arm64_blocks_and_their_rewrites_match_the_reference)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn<V>(&Self::Cpu, Self::State, &V) -> Result<Self::Cpu, Refused>)]
     fn after<V: Values>(entry: &Self::Cpu, state: Self::State, values: &V) -> Result<Self::Cpu, Refused>;
     /// フラグの値。
     ///
@@ -119,7 +112,6 @@ pub trait Guest: Isa<Word = u64> {
     /// - 後: statepoint のフラグの値と同じ形の、`cpu` のフラグ @test(x64_blocks_and_their_rewrites_match_the_reference) @test(arm64_blocks_and_their_rewrites_match_the_reference)
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn(&Self::Cpu) -> u64)]
     fn flags(cpu: &Self::Cpu) -> u64;
 }
 

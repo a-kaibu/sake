@@ -42,7 +42,6 @@ const NAMESPACE: &str = r"root\cimv2";
 /// - 後: 前置き `\\.\` が有っても無くても、大文字と小文字を区別せずに root\cimv2 なら真 @test(sake::guests wmi::the_default_host_matches_windows) @test(only_the_measured_names_are_answered)
 ///
 /// 篩型で絞らない: 文字列はどれでも (比べるだけ)
-#[flux_rs::spec(fn(&Wide) -> bool)]
 pub(super) fn is_namespace(path: &Wide) -> bool {
     path.ascii().is_some_and(|path| {
         let name = path.strip_prefix(THIS_MACHINE.as_bytes()).unwrap_or(&path);
@@ -58,7 +57,6 @@ impl Class {
     /// - 後: 大文字と小文字を区別せずに同じ名前のクラス @test(sake::guests wmi::the_default_host_matches_windows) @test(only_the_measured_names_are_answered)
     ///
     /// 篩型で絞らない: 文字列はどれでも (比べるだけ)
-    #[flux_rs::spec(fn(&Wide) -> Option<Class>)]
     pub(super) fn named(name: &Wide) -> Option<Class> {
         let name = name.ascii()?;
         for (known, class) in CLASSES {
@@ -73,7 +71,6 @@ impl Class {
     ///
     /// # 契約
     /// - 後: 名前と、空でない値の組 @test(every_value_is_present_and_ascii)
-    #[flux_rs::spec(fn(Self) -> &[(&str, &str)])]
     const fn properties(self) -> &'static [(&'static str, &'static str)] {
         match self {
             Class::VideoController => &[("PNPDeviceID", r"ROOT\BASICDISPLAY\0000"), ("DriverVersion", "10.0.26100.1")],
@@ -91,7 +88,6 @@ impl Class {
     /// - 後: 大文字と小文字を区別せずに同じ名前の項目の値 @test(sake::guests wmi::the_default_host_matches_windows) @test(only_the_measured_names_are_answered)
     ///
     /// 篩型で絞らない: 文字列はどれでも (比べるだけ)
-    #[flux_rs::spec(fn(Self, &Wide) -> Option<&str>)]
     pub(super) fn property(self, name: &Wide) -> Option<&'static str> {
         let name = name.ascii()?;
         for (known, value) in self.properties() {

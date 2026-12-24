@@ -91,7 +91,6 @@ impl Rows {
     /// - 後: どの行も `blank` @test(rows_without_data_are_blank)
     ///
     /// 篩型で絞らない: 行はどのバイト列でも
-    #[flux_rs::spec(fn(Vec<u8>) -> Self)]
     const fn new(blank: Vec<u8>) -> Rows {
         Rows { held: BTreeMap::new(), blank }
     }
@@ -127,7 +126,6 @@ impl Rows {
     ///
     /// 篩型で絞らない: 番目はどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32) -> &[u8])]
     pub fn row(&self, y: u32) -> &[u8] {
         self.held.get(&y).unwrap_or(&self.blank)
     }
@@ -174,7 +172,6 @@ pub struct File {
 /// - 後: `shrink` に縮めた絵 @test(shrunk_jpegs_match_windows)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-#[flux_rs::spec(fn(&[u8], Shrink) -> Result<Picture, Unread>)]
 pub fn shrunk(data: &[u8], shrink: Shrink) -> Result<Picture, Unread> {
     jpeg::read(data, shrink)
 }
@@ -187,7 +184,6 @@ impl File {
     /// - 後: 入れ物と、その中の絵 @test(files_are_known_by_their_first_bytes)
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-    #[flux_rs::spec(fn(&[u8]) -> Result<Self, Unread>)]
     pub fn read(data: &[u8]) -> Result<File, Unread> {
         if data.starts_with(b"BM") {
             let (picture, rest) = bmp::read(data)?;
@@ -218,7 +214,6 @@ impl File {
 /// - 後: 2 バイトの値 @test(bitmaps_match_the_measured_rules)
 ///
 /// 篩型で絞らない: 位置はどの値でも (拒む)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<u16>)]
 fn word(data: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_le_bytes(*data.get(at..)?.first_chunk()?))
 }
@@ -230,7 +225,6 @@ fn word(data: &[u8], at: usize) -> Option<u16> {
 /// - 後: 4 バイトの値 @test(bitmaps_match_the_measured_rules)
 ///
 /// 篩型で絞らない: 位置はどの値でも (拒む)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
 fn dword(data: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(*data.get(at..)?.first_chunk()?))
 }
@@ -241,7 +235,6 @@ fn dword(data: &[u8], at: usize) -> Option<u32> {
 /// - 後: TIFF・JPEG XR・ICO・CUR・DDS・WebP・HEIF の始まりなら真。名乗りの途中で終わるファイルは偽 @test(files_are_known_by_their_first_bytes)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも
-#[flux_rs::spec(fn(&[u8]) -> bool)]
 fn other_container(data: &[u8]) -> bool {
     let known: [&[u8]; 7] = [b"II*\0", b"MM\0*", b"II\xbc", &[0, 0, 1, 0], &[0, 0, 2, 0], b"DDS ", b"RIFF"];
     known.iter().any(|start| data.starts_with(start)) || data.get(4..8) == Some(b"ftyp")

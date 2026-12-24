@@ -52,7 +52,6 @@ const ACTIVE_CAPTION: u32 = 1;
 /// - 後: 盛り上がる縁 (WS_EX_WINDOWEDGE) は 2、無くて WS_EX_STATICEDGE なら 1。WS_BORDER か WS_DLGFRAME か WS_EX_DLGMODALFRAME なら 1、太い枠か、版 6.0 からの (`era` が `Padded` の) 題名の欄なら 5 を足す @kani(user_info_borders) @test(sake::guests infostyle400::the_default_host_matches_windows) @test(sake::guests infostyle::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
-#[flux_rs::spec(fn(FrameEra, u32, u32) -> u32)]
 const fn borders(era: FrameEra, style: u32, ex_style: u32) -> u32 {
     let edge = if ex_style & WS_EX_WINDOWEDGE != 0 {
         2u32
@@ -72,7 +71,6 @@ const fn borders(era: FrameEra, style: u32, ex_style: u32) -> u32 {
 /// - 後: 左・上・右・下 @test(sake::guests wininfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 座標はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Rect) -> [u32; 4])]
 const fn words(rect: Rect) -> [u32; 4] {
     [rect.left.cast_unsigned(), rect.top.cast_unsigned(), rect.right.cast_unsigned(), rect.bottom.cast_unsigned()]
 }
@@ -83,7 +81,6 @@ const fn words(rect: Rect) -> [u32; 4] {
 /// - 後: 欄を並べ、終わりに版 ([`CREATOR_VERSION`]) を足す @test(sake::guests wininfo::the_default_host_matches_windows) @test(sake::guests deskinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
-#[flux_rs::spec(fn((Rect, Rect), (u32, u32), (u32, u32), u32) -> Vec<u8>)]
 fn fields((window, client): (Rect, Rect), (style, ex_style): (u32, u32), (status, border): (u32, u32), atom: u32) -> Vec<u8> {
     let ([a, b, c, d], [e, f, g, h]) = (words(window), words(client));
     le_bytes(&[a, b, c, d, e, f, g, h, style, ex_style, status, border, border, atom | CREATOR_VERSION])
@@ -159,7 +156,6 @@ fn class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Resu
 /// - 後: 長さが `size - 1` 以下の、一番長い前の部分 @kani(user_real_class_fits)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (狭めるだけ)
-#[flux_rs::spec(fn(&[T], u32) -> Option<&[T]>)]
 fn fitted<T>(name: &[T], size: u32) -> Option<&[T]> {
     let room = host_len(size.checked_sub(1)?);
     if room == 0 {

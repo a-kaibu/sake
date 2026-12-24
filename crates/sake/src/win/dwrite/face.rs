@@ -29,7 +29,6 @@ const GLYPH_BYTES: u32 = 28;
 /// - 後: 実体に在る番号はそのまま、無い番号は 0 @kani(dwrite_known_glyphs)
 ///
 /// 篩型で絞らない: 番号はどの値でも (無ければ 0)
-#[flux_rs::spec(fn(u16, u32) -> u16)]
 pub(super) fn known_glyph(glyph: u16, glyphs: u32) -> u16 {
     if u32::from(glyph) < glyphs { glyph } else { 0 }
 }
@@ -209,7 +208,6 @@ pub(super) fn get_glyph_indices(ctx: &mut Ctx<'_, '_, Dwrite>, (this, points, co
 /// - 後: 名前の同じ表 @kani(dwrite_lent_tables)
 ///
 /// 篩型で絞らない: 名前はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[Lent], u32) -> Option<Lent>)]
 pub(super) fn lent_table(tables: &[Lent], tag: u32) -> Option<Lent> {
     tables.iter().find(|known| known.tag == tag).copied()
 }

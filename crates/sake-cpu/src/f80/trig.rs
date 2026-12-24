@@ -47,7 +47,6 @@ pub enum Trig {
 /// - 後: (q を 4 で割った余り、r)。r は `pi` の値について、近似なら厳密、全ての桁なら 2^-130 まで正しい @test(reduced_arguments_drift_like_the_66_bit_pi) @test(the_full_pi_reaches_the_last_bit_of_a_double)
 ///
 /// 篩型で絞らない: 引数の還元はビットの並びの算術で、象限の番号は篩型に載らない
-#[flux_rs::spec(fn(F80, Pi) -> (u8, Wide))]
 fn reduce(x: F80, pi: Pi) -> (u8, Wide) {
     let (exponent, significand) = x.unpack();
     let unbiased = exponent - BIAS;

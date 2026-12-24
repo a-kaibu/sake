@@ -23,7 +23,6 @@ impl Lookup {
     /// - 後: `width` ビットの並びの升は、その並びの頭にある符号の長さと値 @test(every_code_reads_back_and_nothing_else_does)
     ///
     /// 篩型で絞らない: 符号の語はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&[(&str, i16)], u32) -> Lookup)]
     fn of(codes: &[(&str, i16)], width: u32) -> Lookup {
         let mut entries: Vec<Entry> = vec![None; 1_usize.checked_shl(width).unwrap_or(0)];
         for &(code, value) in codes {
@@ -63,7 +62,6 @@ impl Table {
     /// - 後: 全ての符号を引ける表 @test(every_code_reads_back_and_nothing_else_does)
     ///
     /// 篩型で絞らない: 符号の語はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&[(&str, i16)]) -> Table)]
     fn of(codes: &[(&str, i16)]) -> Table {
         let longest = codes.iter().map(|(code, _)| code.len()).max().and_then(|length| u32::try_from(length).ok()).unwrap_or(0);
         Table { near: Lookup::of(codes, NEAR), far: Lookup::of(codes, longest) }

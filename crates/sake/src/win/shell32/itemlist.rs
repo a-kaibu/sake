@@ -70,7 +70,6 @@ impl Kind {
     /// - 後: `kind_of(k.byte()) == Some(k)` @kani(shell_item_kinds)
     ///
     /// 篩型で絞らない: 種類はどれでも (表を引くだけ)
-    #[flux_rs::spec(fn(Kind) -> u8)]
     #[must_use]
     pub const fn byte(self) -> u8 {
         match self {
@@ -89,7 +88,6 @@ impl Kind {
 /// - 後: その種類 @kani(shell_item_kinds)
 ///
 /// 篩型で絞らない: バイトはどの値でも (表と比べるだけ)
-#[flux_rs::spec(fn(u8) -> Option<Kind>)]
 pub const fn kind_of(byte: u8) -> Option<Kind> {
     match byte {
         1 => Some(Kind::Whole),
@@ -107,7 +105,6 @@ pub const fn kind_of(byte: u8) -> Option<Kind> {
 /// - 後: CSIDL_PERSONAL は道筋の全体の 1 つ、他はコンピューター・ドライブ・Users・sake・AppData・Roaming か Local の 6 つ (guest/shfolder.golden の items) @test(sake::guests shfolder::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表と比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<&[(Kind, &[u8])]>)]
 const fn folder_items(folder: u32) -> Option<&'static [(Kind, &'static [u8])]> {
     const ROAMING: [(Kind, &[u8]); 6] = [(Kind::Computer, b""), (Kind::Drive, b"C:"), (Kind::Name, b"Users"), (Kind::Name, b"sake"), (Kind::Name, b"AppData"), (Kind::Name, b"Roaming")];
     const LOCAL: [(Kind, &[u8]); 6] = [(Kind::Computer, b""), (Kind::Drive, b"C:"), (Kind::Name, b"Users"), (Kind::Name, b"sake"), (Kind::Name, b"AppData"), (Kind::Name, b"Local")];
@@ -129,7 +126,6 @@ const fn folder_items(folder: u32) -> Option<&'static [(Kind, &'static [u8])]> {
 /// - 後: 各項目の大きさは 5 + 文字の長さ、終わりは 0 の 2 バイト @test(sake::guests shfolder::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 並びはどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&[(Kind, &[u8])]) -> Option<Vec<u8>>)]
 fn encode(items: &[(Kind, &[u8])]) -> Option<Vec<u8>> {
     let mut bytes = Vec::new();
     for &(kind, text) in items {

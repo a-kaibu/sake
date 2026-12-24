@@ -41,7 +41,6 @@ impl Buffers {
     /// - 後: ビットの立った面 @test(unknown_bits_are_refused)
     ///
     /// 篩型で絞らない: ゲストの渡すどの語でも (知らないビットは拒む)
-    #[flux_rs::spec(fn(u32) -> Result<Buffers, GlError>)]
     pub const fn new(bits: u32) -> Result<Buffers, GlError> {
         if bits & !(DEPTH | ACCUM | STENCIL | COLOR) != 0 {
             return Err(GlError::InvalidValue);
@@ -147,7 +146,6 @@ impl Span {
     /// - 後: 表の列 @test(halves_share_the_column_of_the_byte_before) @kani(gl_dither_halves)
     ///
     /// 篩型で絞らない: 列は範囲の中のもの
-    #[flux_rs::spec(fn(Self, u32) -> Option<u32>)]
     pub(super) const fn column(self, x: u32) -> Option<u32> {
         if !self.shared {
             return Some(x);
@@ -193,7 +191,6 @@ impl Clearing {
     /// - 後: 最も大きい値を掛け、ディザの値か半分を足して切り捨てた成分 @test(dithered_clears_vary_by_pixel)
     ///
     /// 篩型で絞らない: どの画素でも
-    #[flux_rs::spec(fn(&Self, Option<u32>, u32) -> [u8; 3])]
     fn colors(&self, column: Option<u32>, down: u32) -> [u8; 3] {
         let ([red, green, blue, _], [red_bits, green_bits, blue_bits]) = (self.color, self.bits);
         let add = if self.dithered { column.map_or(0.5, |x| dither(x, down)) } else { self.half };
@@ -207,7 +204,6 @@ impl Clearing {
     /// - 後: ディザの値か半分を足して切り捨てた番号 @test(uneven_indexes_are_dithered)
     ///
     /// 篩型で絞らない: どの画素でも
-    #[flux_rs::spec(fn(&Self, f32, Option<u32>, u32) -> u32)]
     fn index(&self, index: f32, column: Option<u32>, down: u32) -> u32 {
         index_word(f64::from(index + column.filter(|_| self.dithered).map_or(0.5, |x| dither(x, down))))
     }
@@ -218,7 +214,6 @@ impl Clearing {
     /// - 後: 255 倍して切り捨てた値。どの形式でもディザを受けない @test(clears_respect_the_masks) @test(dithered_clears_vary_by_pixel)
     ///
     /// 篩型で絞らない: 8 ビットのどの値でも
-    #[flux_rs::spec(fn(&Self) -> u8)]
     fn alpha(&self) -> u8 {
         let [_, _, _, alpha] = self.color;
         byte(alpha * 255.0)

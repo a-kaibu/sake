@@ -44,7 +44,6 @@ impl<const DEPTH: usize> Stack<DEPTH> {
     ///
     /// 篩型で絞らない: 深さの上限は [`Stack::push`] が守る
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub const fn depth(&self) -> usize {
         self.below.len().saturating_add(1)
     }

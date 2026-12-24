@@ -28,7 +28,6 @@ use crate::win::ole32::com::S_OK;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&Layout, End>)]
 pub(super) fn layout_at<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Layout, End> {
     let Kind::Layout(layout) = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(layout)

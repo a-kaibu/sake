@@ -38,7 +38,6 @@ impl Masks {
     #[must_use]
     ///
     /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    #[flux_rs::spec(fn([u32; 3]) -> Option<Masks>)]
     pub const fn from_words(words: [u32; 3]) -> Option<Masks> {
         let [red, green, blue] = words;
         if !wide_field(red) || !wide_field(green) || !wide_field(blue) || red & green != 0 || red & blue != 0 || green & blue != 0 {
@@ -54,7 +53,6 @@ impl Masks {
     #[must_use]
     ///
     /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    #[flux_rs::spec(fn(Self) -> [u32; 3])]
     pub const fn words(self) -> [u32; 3] {
         [self.red, self.green, self.blue]
     }
@@ -66,7 +64,6 @@ impl Masks {
     #[must_use]
     ///
     /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    #[flux_rs::spec(fn(Self) -> [u8; 12])]
     pub const fn bitfields(self) -> [u8; 12] {
         let [r0, r1, r2, r3] = self.red.to_le_bytes();
         let [g0, g1, g2, g3] = self.green.to_le_bytes();
@@ -81,7 +78,6 @@ impl Masks {
     #[must_use]
     ///
     /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    #[flux_rs::spec(fn(Self) -> [u32; 3])]
     pub const fn limits(self) -> [u32; 3] {
         [self.red >> self.red.trailing_zeros(), self.green >> self.green.trailing_zeros(), self.blue >> self.blue.trailing_zeros()]
     }
@@ -93,7 +89,6 @@ impl Masks {
     #[must_use]
     ///
     /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    #[flux_rs::spec(fn(Self, u32, u32, u32) -> u32)]
     pub const fn join(self, red: u32, green: u32, blue: u32) -> u32 {
         ((red << self.red.trailing_zeros()) & self.red) | ((green << self.green.trailing_zeros()) & self.green) | ((blue << self.blue.trailing_zeros()) & self.blue)
     }
@@ -105,7 +100,6 @@ impl Masks {
     #[must_use]
     ///
     /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    #[flux_rs::spec(fn(Self, u32, u32, u32) -> u32)]
     pub const fn pack(self, red: u32, green: u32, blue: u32) -> u32 {
         place_channel(self.red, red) | place_channel(self.green, green) | place_channel(self.blue, blue)
     }
@@ -117,7 +111,6 @@ impl Masks {
     #[must_use]
     ///
     /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    #[flux_rs::spec(fn(Self, u32, Widen) -> [u8; 3])]
     pub const fn unpack(self, raw: u32, widen: Widen) -> [u8; 3] {
         [widen_field(self.red, raw, widen), widen_field(self.green, raw, widen), widen_field(self.blue, raw, widen)]
     }
@@ -129,7 +122,6 @@ impl Masks {
 /// - 後: 0 でなく、下へ寄せると下から続く 1 の並びで、その数が 5 以上なら真 @test(masks_from_words_take_contiguous_fields)
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn wide_field(mask: u32) -> bool {
     if mask == 0 {
         return false;
@@ -139,7 +131,6 @@ const fn wide_field(mask: u32) -> bool {
 }
 
 /// 8 ビットのチャンネルの上の (マスクの幅) ビットを、マスクの位置へ置く。
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 const fn place_channel(mask: u32, channel: u32) -> u32 {
     let drop = 8u32.saturating_sub(mask.count_ones());
     (channel >> drop) << mask.trailing_zeros()
@@ -151,7 +142,6 @@ const fn place_channel(mask: u32, channel: u32) -> u32 {
 /// - 後: マスクのビットを 8 ビットの上へ寄せ、下の桁を `widen` で埋めた値。幅が 8 より広ければ上の 8 ビット (GDI の LoadBitmapA で測った 10 ビットの BI_BITFIELDS、guest/loadbitmap.golden の bitfields32) @test(masks_from_words_take_contiguous_fields)
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-#[flux_rs::spec(fn(u32, u32, Widen) -> u8)]
 const fn widen_field(mask: u32, raw: u32, widen: Widen) -> u8 {
     let width = mask.count_ones();
     if width == 0 {
@@ -177,7 +167,6 @@ const fn widen_field(mask: u32, raw: u32, widen: Widen) -> u8 {
 #[must_use]
 ///
 /// 篩型で絞らない: 位置と長さはどの値でも (届かなければ None — パニックしない)
-#[flux_rs::spec(fn(&[u8], usize, usize) -> Option<u32>)]
 pub fn read_le(bytes: &[u8], at: usize, len: usize) -> Option<u32> {
     if !(1..=4).contains(&len) {
         return None;

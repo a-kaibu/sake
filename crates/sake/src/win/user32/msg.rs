@@ -85,7 +85,6 @@ pub(crate) fn signal_from(env: &mut Env<'_>, thread: ThreadId, object: kome::Obj
 }
 
 /// GetMessageA・PeekMessageA の hwnd を選び方にする。無効なウィンドウなら `None`。
-#[flux_rs::spec(fn(&Ctx<User>, u32) -> Option<Target>)]
 fn target(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Option<Target> {
     match hwnd {
         0 => Some(Target::Any),
@@ -163,7 +162,6 @@ pub(super) fn send_notify_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message,
 /// - 後: 他は `proc` そのもの @test(sake::guests ovlstatic::the_default_host_matches_windows) @kani(user_window_proc_target)
 ///
 /// 篩型で絞らない: 番地はどの値でも (比べて写すだけ)
-#[flux_rs::spec(fn(u32, bool) -> Result<u32, User32Case>)]
 pub(super) const fn window_proc_target(proc: u32, wide: bool) -> Result<u32, User32Case> {
     if proc == 0 {
         return Err(User32Case::NullWindowProc);
@@ -461,7 +459,6 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wpa
 ///
 /// 篩型で絞らない: ハンドルと番号はどの値でも (0 かを見るだけ)
 #[must_use]
-#[flux_rs::sig(fn(u32, u32) -> u32)]
 pub(super) const fn timer_reply(hwnd: u32, id: u32) -> u32 {
     if hwnd != 0 && id == 0 { 1 } else { id }
 }

@@ -78,7 +78,6 @@ impl Directed for Way {
     /// - 後: 行列を掛けて移動を足した点 @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn([Real; 6], [Real; 2]) -> Way)]
     fn straight(matrix: Matrix, point: Point) -> Way {
         let ([xx, xy, yx, yy, dx, dy], [x, y]) = (matrix.map(Double::of), point.map(Double::of));
         Way { x: (xx * x + yx * y) + dx, y: (xy * x + yy * y) + dy }
@@ -90,7 +89,6 @@ impl Directed for Way {
     /// - 後: [`moved`] の点 @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn([Real; 6], [Real; 2]) -> Way)]
     fn bent(matrix: Matrix, point: Point) -> Way {
         let [x, y] = moved(matrix, point).map(Double::of);
         Way { x, y }
@@ -148,7 +146,6 @@ impl Cap {
     /// - 後: 番号の形 @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (3 からは三角)
-    #[flux_rs::spec(fn(u32) -> Cap)]
     #[must_use]
     pub const fn known(style: u32) -> Cap {
         match style {
@@ -165,7 +162,6 @@ impl Cap {
     /// - 後: 最後の点が `to` の線 @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(Self, Way, [Way; 2], Way) -> Vec<Stretch>)]
     #[must_use]
     pub fn lines(self, centre: Way, [from, to]: [Way; 2], outward: Way) -> Vec<Stretch> {
         let tip = centre + outward;
@@ -210,7 +206,6 @@ pub struct Pen {
 /// - 後: 横どうしの積と縦どうしの積の和 @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(Way, [Double; 4]) -> Way)]
 fn through(Way { x, y }: Way, [xx, xy, yx, yy]: [Double; 4]) -> Way {
     Way { x: x * xx + y * yx, y: y * yy + x * xy }
 }
@@ -223,7 +218,6 @@ impl Pen {
     /// - 後: 太さの半分の円を移したペン。見えないほど細いかつぶれていれば `None` @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn([Real; 6], Real) -> Result<Option<Pen>, Refusal>)]
     pub fn new([xx, xy, yx, yy, _, _]: Matrix, width: Real) -> Result<Option<Pen>, Refusal> {
         let half = width.abs() * Real::HALF;
         let [xx, xy, yx, yy] = [xx, xy, yx, yy].map(|value| half * value);

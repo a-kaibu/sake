@@ -123,7 +123,6 @@ fn delete_region(ctx: &mut Ctx<'_, '_, Gdiplus>, (region,): (u32,)) -> Result<Re
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ポインタはゲストの値でどの値でも
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, &str, (u32, u32), Va) -> Result<Result<(Region, Page), Status>, End>)]
 fn seen_region(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, (region, graphics): (u32, u32), out: Va) -> Result<Result<(Region, Page), Status>, End> {
     let region = match objects::held_for_output::<Region>(ctx, api, region, out)? {
         Ok(region) => region,

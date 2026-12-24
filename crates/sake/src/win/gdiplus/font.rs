@@ -84,7 +84,6 @@ impl Font {
     /// - 後: 値をそのまま持つ @test(sake::guests gdipfont::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はゲストの値でどの値でも
-    #[flux_rs::spec(fn(u32, Real, u32, u32) -> Option<Font>)]
     const fn of(family: u32, size: Real, style: u32, unit: u32) -> Option<Font> {
         if size.at_most(Real::ZERO) || unit == DISPLAY || unit > LAST_UNIT { None } else { Some(Font { family, size, style, unit }) }
     }
@@ -107,7 +106,6 @@ impl Font {
     }
 
     /// 族のポインタ。
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn owner(&self) -> u32 {
         self.family
     }
@@ -135,7 +133,6 @@ impl Font {
 /// - 後: 太字の書式で、面が普通の太さの太字でない面なら真。斜体の面は、書式も斜体のときだけ @kani(gdiplus_font_decorations)
 ///
 /// 篩型で絞らない: 書式と面の旗はどの値でも
-#[flux_rs::spec(fn(u32, u16, u16) -> bool)]
 fn is_emboldened(style: u32, selection: u16, weight: u16) -> bool {
     let slanted = selection & ITALIC_FACE == 0 || style & ITALIC != 0;
     style & BOLD != 0 && selection & BOLD_FACE == 0 && slanted && PLAIN_WEIGHTS.contains(&weight)
@@ -147,7 +144,6 @@ fn is_emboldened(style: u32, selection: u16, weight: u16) -> bool {
 /// - 後: 線を引くか、太らせるか、斜体でない面を傾けるなら真 @kani(gdiplus_font_decorations)
 ///
 /// 篩型で絞らない: 書式と面の旗はどの値でも
-#[flux_rs::spec(fn(u32, u16, u16) -> bool)]
 fn is_restyled(style: u32, selection: u16, weight: u16) -> bool {
     let slants = style & ITALIC != 0 && selection & ITALIC_FACE == 0;
     style & LINED != 0 || slants || is_emboldened(style, selection, weight)

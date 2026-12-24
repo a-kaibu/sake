@@ -86,7 +86,6 @@ const DEPTHS: [u32; 3] = [32, 16, 8];
 /// - 後: 番号を大きさの数で割った商のビット数と、余りの大きさ @test(the_screen_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32) -> Option<(u32, (u32, u32))>)]
 fn mode(index: u32) -> Option<(u32, (u32, u32))> {
     let count = u32::try_from(SIZES.len()).ok()?;
     let depth = DEPTHS.get(usize::try_from(index.checked_div(count)?).ok()?)?;
@@ -115,7 +114,6 @@ struct Setting {
 /// - 後: [`Screen::size`] の二つの語 @kani(user_display_settings)
 ///
 /// 篩型で絞らない: 画面の種類ごとに決まった値を写すだけ
-#[flux_rs::spec(fn(Screen) -> (u32, u32))]
 const fn pixels(screen: Screen) -> (u32, u32) {
     let (width, height) = screen.size();
     (width.cast_unsigned(), height.cast_unsigned())
@@ -128,7 +126,6 @@ const fn pixels(screen: Screen) -> (u32, u32) {
 /// - 後: 今の設定は今の画面 `now`、登録の設定は始めの画面 `home` (CDS_FULLSCREEN の切り替えは登録に書かない) で、他の欄は同じ (名前 CDD、版 0x0401、32 ビット)。その一つ前の番号は名前・版・ビット数の無い今の大きさ。番号の順の設定は名前 cdd と、その番号のビット数と大きさ @kani(user_display_settings)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, [Screen; 2]) -> Option<Setting>)]
 fn setting(index: u32, [now, home]: [Screen; 2]) -> Option<Setting> {
     let current = |screen: Screen| Setting { name: b"CDD\0", versions: VERSIONS, fields: CURRENT_FIELDS, bits: BITS, size: pixels(screen) };
     match index {

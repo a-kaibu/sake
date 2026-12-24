@@ -95,7 +95,6 @@ impl BlockRow {
     ///
     /// 篩型で絞らない: 回数は任意の値 (添字は整数ではなく種類 `BlockExit` で渡す)
     #[must_use]
-    #[flux_rs::spec(fn(&BlockRow, BlockExit) -> u64)]
     pub fn exits(&self, exit: BlockExit) -> u64 {
         self.exits.get(exit.index()).copied().unwrap_or(0)
     }
@@ -141,7 +140,6 @@ impl Profile {
     ///
     /// 篩型で絞らない: 飽和する和は上限までの任意の値 (行の数も時間も呼ぶ側次第)
     #[must_use]
-    #[flux_rs::spec(fn(&Profile) -> u64)]
     pub fn total_ns(&self) -> u64 {
         self.rows.iter().fold(0u64, |sum, row| sum.saturating_add(row.self_ns))
     }
@@ -153,7 +151,6 @@ impl Profile {
     ///
     /// 篩型で絞らない: 飽和する和は上限までの任意の値
     #[must_use]
-    #[flux_rs::spec(fn(&Profile) -> u64)]
     pub fn total_steps(&self) -> u64 {
         self.rows.iter().fold(0u64, |sum, row| sum.saturating_add(row.steps))
     }
@@ -288,7 +285,6 @@ fn read_block(line: &str) -> Option<BlockRow> {
 }
 
 /// 数の行を読む。
-#[flux_rs::spec(fn(&str) -> Option<(String, u64)>)]
 fn read_stat(line: &str) -> Option<(String, u64)> {
     let mut fields = line.strip_prefix("stat ")?.split(' ');
     let key = fields.next().filter(|key| !key.is_empty())?.to_owned();
@@ -369,7 +365,6 @@ impl Names {
     ///
     /// 篩型で絞らない: 番地は全ての値を受け付ける (どのイメージにも無ければ番地のまま書く)
     #[must_use]
-    #[flux_rs::spec(fn(&Names, u64) -> String)]
     pub fn place(&self, addr: u64) -> String {
         let known = u32::try_from(addr).ok().and_then(|addr| self.modules.range(..=addr).next_back().map(|(base, named)| (addr.wrapping_sub(*base), named)));
         match known {

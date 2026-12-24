@@ -50,7 +50,6 @@ const WM_SYSKEYDOWN: u32 = 0x0104;
 const WM_SYSKEYUP: u32 = 0x0105;
 
 /// 呼んだスレッドの、見えるか隠れたウィンドウ。
-#[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<&crate::win::user32::Window, End>)]
 pub(super) fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<&'w crate::win::user32::Window, End> {
     let at = ctx.at();
     let window = ctx.dll().window(hwnd).ok_or_else(|| unsupported(api, User32Case::MissingWindow))?;
@@ -197,7 +196,6 @@ pub enum FramedCall {
 /// - 後: 見えるウィンドウへの SW_SHOW と見える大きさ 0 のポップアップへの SW_RESTORE と、WM_SIZE と WM_MOVE を送ったメニューの行の無い見えるウィンドウへの SW_SHOWNORMAL は `Already` (guest/showrestore.golden・showagain.golden・shownormal.golden)、隠れた大きさのあるポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無いウィンドウへの SW_SHOW と、後のウィンドウへの SW_SHOWNORMAL (guest/shownormal.golden) は `Front`、隠れた大きさ 0 のポップアップへの SW_SHOW (guest/createvis.golden) と他の測った形への SW_SHOWDEFAULT は `Behind` @test(sake::guests showrestore::the_default_host_matches_windows) @test(sake::guests showagain::the_default_host_matches_windows) @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows) @test(sake::guests shownormal::the_default_host_matches_windows) @kani(user_framed_call)
 ///
 /// 篩型で絞らない: 表示の指定はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(bool, FramedShow, u32) -> Result<FramedCall, User32Case>)]
 const fn framed_call(visible: bool, shape: FramedShow, command: u32) -> Result<FramedCall, User32Case> {
     match (visible, shape, command) {
         (true, _, SW_SHOW) | (true, FramedShow::EmptyPopup, SW_RESTORE) | (true, FramedShow::PopupWithArea, SW_SHOWNORMAL) => Ok(FramedCall::Already),
@@ -218,7 +216,6 @@ const fn framed_call(visible: bool, shape: FramedShow, command: u32) -> Result<F
 /// - 後: メニューの行があれば送っていないかで MenuBar か AfterSizeMove、無ければ送っていなければ WithoutMenuBar、送っていれば大きさ 0 なら EmptyPopup で他は PopupWithArea @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @kani(user_framed_show)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(bool, bool, bool) -> FramedShow)]
 #[must_use]
 pub const fn framed_show(menu: bool, size_pending: bool, empty: bool) -> FramedShow {
     match (menu, size_pending, empty) {
@@ -314,7 +311,6 @@ enum Painted {
 /// - 後: WM_SHOWWINDOW・(最後のエラーを 0 に)・WM_WINDOWPOSCHANGING・活性化 ([`input::activated_steps`])・`painted` の描く段・WM_WINDOWPOSCHANGED @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルと列挙はどの値でも (段を並べるだけ)
-#[flux_rs::spec(fn(Hwnd, Place, Painted) -> Vec<Step>)]
 fn framed_steps(handle: Hwnd, place: Place, painted: Painted) -> Vec<Step> {
     let pos = |flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags });
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });

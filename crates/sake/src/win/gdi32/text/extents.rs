@@ -37,7 +37,6 @@ struct Measured {
 /// - 後: 間隔が負でも、幅のある字は 1 画素は進む @kani(gdi_text_steps) @test(sake::guests textspan::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 幅はどの値でも (溢れは断る)
-#[flux_rs::spec(fn(i32, i32, i32) -> Option<i32>)]
 fn stepped(end: i32, width: i32, extra: i32) -> Option<i32> {
     let step = metrics::memfont_extra(i64::from(width), i64::from(extra));
     i32::try_from(i64::from(end).checked_add(step)?).ok()
@@ -49,7 +48,6 @@ fn stepped(end: i32, width: i32, extra: i32) -> Option<i32> {
 /// - 後: 頭から続けて `most` を超えない字の数 @kani(gdi_text_fit) @test(sake::guests textspan::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 幅はどの値でも (比べるだけ)
-#[flux_rs::spec(fn<T>(&[T], i32) -> usize)]
 pub(super) fn fitting<T: Copy + Into<i64>>(ends: &[T], most: i32) -> usize {
     let mut count = 0usize;
     for end in ends {
@@ -68,7 +66,6 @@ pub(super) fn fitting<T: Copy + Into<i64>>(ends: &[T], most: i32) -> usize {
 /// - 後: 字ごとの終わりの幅と行の高さ @test(sake::guests textspan::the_default_host_matches_windows) @test(sake::guests fonttrial::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32, &[u16]) -> Result<Measured, End>)]
 fn measured(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: &[u16]) -> Result<Measured, End> {
     let extra = dc_ref_of(ctx.dll(), api, dc)?.attributes.extra;
     let font = fonted(ctx, api, dc)?;

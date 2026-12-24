@@ -17,7 +17,6 @@ use crate::win::{Reply, state};
 const API: &str = "IDirect3D7::EnumDevices";
 
 /// `index` 番目の装置で呼び返しを呼ぶ。
-#[flux_rs::spec(fn(ThreadId, u32, u32, usize) -> Result<Reply, End>)]
 fn call_device(thread: ThreadId, target: u32, context: u32, index: usize) -> Result<Reply, End> {
     let dev = DEVICES.get(index).ok_or(state("列挙の装置の番号"))?;
     let args = vec![
@@ -49,7 +48,6 @@ pub(in crate::win::ddraw) fn enum_devices(ctx: &mut Ctx<'_, '_, Ddraw>, (this, t
 /// - 失敗: 何も変えない @test(sake::guests d3d7enum::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(ThreadId, u32, u32, usize, u32) -> Result<Reply, End>)]
 pub fn returned(thread: ThreadId, target: u32, context: u32, next: usize, result: u32) -> Result<Reply, End> {
     if result == 0 || next >= DEVICES.len() {
         return Ok(Reply::Return(DD_OK));
@@ -60,7 +58,6 @@ pub fn returned(thread: ThreadId, target: u32, context: u32, next: usize, result
 
 
 /// 一つの形式で呼び返しを呼ぶ。
-#[flux_rs::spec(fn(ThreadId, u32, u32, usize) -> Result<Reply, End>)]
 fn call_format(thread: ThreadId, target: u32, context: u32, index: usize) -> Result<Reply, End> {
     let format = FORMATS.get(index).ok_or(state("列挙の形式の番号"))?;
     let args = vec![Arg::Block(format.to_vec()), Arg::Value(context)];
@@ -99,7 +96,6 @@ pub(in crate::win::ddraw) fn enum_texture_formats(ctx: &mut Ctx<'_, '_, Ddraw>, 
 /// - 失敗: 何も変えない @test(sake::guests d3d7fmt::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(ThreadId, u32, u32, usize, u32) -> Result<Reply, End>)]
 pub fn returned_formats(thread: ThreadId, target: u32, context: u32, next: usize, result: u32) -> Result<Reply, End> {
     if result == 0 || next >= FORMATS.len() {
         return Ok(Reply::Return(DD_OK));
@@ -108,7 +104,6 @@ pub fn returned_formats(thread: ThreadId, target: u32, context: u32, next: usize
 }
 
 /// `this` が IDirect3D7 のオブジェクトであることを確かめる。
-#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<(), End>)]
 fn require_d3d7(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<(), End> {
     let object = ddraw.objects.get(&this).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))?;
     if !matches!(object.kind, Kind::Direct3d { .. }) {

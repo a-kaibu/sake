@@ -48,7 +48,6 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Arm64<'_, X> {
 /// - 後: Linux が利用者のプロセスに送るシグナル @test(sake-linux::arm64 arm64::programs_end_like_linux)
 ///
 /// 篩型で絞らない: 番地はどの値でも (そのまま渡すだけ)
-#[flux_rs::spec(fn(Trap, u64) -> Result<Signal, End>)]
 fn signal(trap: Trap, pc: u64) -> Result<Signal, End> {
     match trap {
         Trap::Undefined(word) => {
@@ -70,7 +69,6 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
 
     ///
     /// 篩型で絞らない: 旗の組だけを返す
-    #[flux_rs::spec(fn(&Self) -> u64)]
     fn features(&self) -> u64 {
         FEATURES
     }
@@ -86,7 +84,6 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
 
     ///
     /// 篩型で絞らない: 番地はどの値でも
-    #[flux_rs::spec(fn(&Self) -> u64)]
     fn pc(&self) -> u64 {
         self.cpu.pc
     }

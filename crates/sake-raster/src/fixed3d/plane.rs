@@ -30,7 +30,6 @@ impl Places {
     /// - 後: 0.5 を足した位置 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn([[f32; _]; _]) -> Self)]
     pub(super) fn new(places: [[f32; 2]; 3]) -> Self {
         Places(places.map(|place| place.map(|at| at + 0.5)))
     }
@@ -39,7 +38,6 @@ impl Places {
     ///
     /// # 契約
     /// - 後: 一つ目から二つ目、一つ目から三つ目への差と、その外積 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> ([f32; _], [f32; _], f32))]
     fn edges(&self) -> ([f32; 2], [f32; 2], f32) {
         let Places([[x0, y0], [x1, y1], [x2, y2]]) = *self;
         let (one, two) = ([x1 - x0, y1 - y0], [x2 - x0, y2 - y0]);
@@ -52,7 +50,6 @@ impl Places {
     /// - 後: 変化に面積の逆数を掛けた平面 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(&Self, [f32; _]) -> Plane)]
     pub(super) fn plane(&self, [a, b, c]: [f32; 3]) -> Plane {
         let ([x1, y1], [x2, y2], area) = self.edges();
         let scale = 1.0 / area;
@@ -70,7 +67,6 @@ impl Plane {
     /// - 後: 縦、横の順に足した値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Self, [f32; _]) -> f32)]
     fn at(&self, [x, y]: [f32; 2]) -> f32 {
         let [across, down] = self.slope;
         self.constant + down * y + across * x
@@ -118,7 +114,6 @@ pub(super) struct Spot<'a> {
 /// - 後: 描く先の番号が偶数なら画素そのもの、奇数なら一つ前の中心 (D3D8.TEX.QUAD) @kani(fixed3d_pairs)
 ///
 /// 篩型で絞らない: 番号はどの値でも (一つ前は -1 番になり得る)
-#[flux_rs::spec(fn(u16, u16) -> f32)]
 pub(super) fn paired(at: u16, base: u16) -> f32 {
     f32::from(at) + 0.5 - f32::from((at ^ base) & 1)
 }
@@ -130,7 +125,6 @@ impl Slopes {
     /// - 後: 画素の中心の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 画素はどれでも (平面は全ての位置で定まる)
-    #[flux_rs::spec(fn(&Self, [u16; _], [u16; _]) -> Spot)]
     pub(super) fn spot(&self, pixel: [u16; 2], base: [u16; 2]) -> Spot<'_> {
         let center = pixel.map(|at| f32::from(at) + 0.5);
         let ([column, row], [left, top]) = (pixel, base);
@@ -145,7 +139,6 @@ impl Slopes {
     /// - 後: 補間した値に、補間した同次の座標の逆数の逆数を掛けた値 (色と違い、割らない)。割る値のある座標は、同じに戻した割る値で割る @test(sake::guests d3d8mip::the_default_host_matches_windows) @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Self, usize, [f32; _]) -> [f64; _])]
     fn coordinates(&self, stage: usize, at: [f32; 2]) -> [f64; 2] {
         let rhw = self.planes.rhw();
         let scale = if self.near == Near::Even { 1.0 } else { 1.0 / rhw.at(at) };
@@ -167,7 +160,6 @@ impl Near {
     /// - 後: 遠近の値に同次の座標の逆数を掛けた一揃い。割らないならそのまま @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(Self, Values) -> Values)]
     pub(super) fn weighed(self, values: Values) -> Values {
         match self {
             Near::Even => values,
@@ -181,7 +173,6 @@ impl Near {
     /// - 後: 割るなら補間した値、掛けるならその逆数、他は 1 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(Self, &Plane, [f32; _]) -> f32)]
     fn weight(self, rhw: &Plane, at: [f32; 2]) -> f32 {
         match self {
             Near::Even => 1.0,
@@ -196,7 +187,6 @@ impl Near {
     /// - 後: 割るか掛けた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(Self, f32, f32) -> f32)]
     fn restored(self, value: f32, weight: f32) -> f32 {
         match self {
             Near::Even => value,
@@ -209,7 +199,6 @@ impl Near {
     ///
     /// # 契約
     /// - 後: 割るか、逆数を掛けた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self, Values) -> Values)]
     pub(super) fn whole(self, values: Values) -> Values {
         match self {
             Near::Even => values,
@@ -225,7 +214,6 @@ impl Near {
 /// - 後: 二つの商 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも
-#[flux_rs::spec(fn([f32; _]) -> [f64; _])]
 fn divided([u, v, q]: [f32; 3]) -> [f64; 2] {
     let q = f64::from(q);
     [f64::from(u) / q, f64::from(v) / q]
@@ -236,45 +224,37 @@ impl Spot<'_> {
     ///
     /// # 契約
     /// - 後: 遠近を戻した値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &Plane) -> f32)]
     fn value(&self, plane: &Plane) -> f32 {
         self.surface.near.restored(plane.at(self.center), self.weight)
     }
 }
 
 impl Varied for Spot<'_> {
-    #[flux_rs::spec(fn(&Self) -> f32)]
     fn depth(&self) -> f32 {
         self.surface.planes.depth().at(self.center)
     }
 
-    #[flux_rs::spec(fn(&Self) -> f32)]
     fn distance(&self) -> f32 {
         1.0 / self.surface.planes.rhw().at(self.center)
     }
 
-    #[flux_rs::spec(fn(&Self) -> [f32; _])]
     fn diffuse(&self) -> Rgba {
         self.surface.flat.unwrap_or_else(|| self.surface.planes.diffuse().map(|plane| self.value(&plane)))
     }
 
-    #[flux_rs::spec(fn(&Self) -> [f32; _])]
     fn specular(&self) -> Rgba {
         self.surface.planes.specular().map(|plane| self.value(&plane))
     }
 
-    #[flux_rs::spec(fn(&Self) -> f32)]
     fn fog(&self) -> f32 {
         self.value(&self.surface.planes.fog())
     }
 
-    #[flux_rs::spec(fn(&Self, usize) -> [f64; _])]
     fn coordinates(&self, stage: usize) -> [f64; 2] {
         self.surface.coordinates(stage, self.center)
     }
 
     /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
-    #[flux_rs::spec(fn(&Self, usize) -> Footprint)]
     fn footprint(&self, stage: usize) -> Footprint {
         let [left, top] = self.first;
         let at = |place: [f32; 2]| self.surface.coordinates(stage, place);
@@ -288,38 +268,31 @@ impl Varied for Spot<'_> {
 pub(super) struct Even(pub(super) Values);
 
 impl Varied for Even {
-    #[flux_rs::spec(fn(&Self) -> f32)]
     fn depth(&self) -> f32 {
         self.0.depth()
     }
 
-    #[flux_rs::spec(fn(&Self) -> f32)]
     fn distance(&self) -> f32 {
         1.0 / self.0.rhw()
     }
 
-    #[flux_rs::spec(fn(&Self) -> [f32; _])]
     fn diffuse(&self) -> Rgba {
         self.0.diffuse()
     }
 
-    #[flux_rs::spec(fn(&Self) -> [f32; _])]
     fn specular(&self) -> Rgba {
         self.0.specular()
     }
 
-    #[flux_rs::spec(fn(&Self) -> f32)]
     fn fog(&self) -> f32 {
         self.0.fog()
     }
 
-    #[flux_rs::spec(fn(&Self, usize) -> [f64; _])]
     fn coordinates(&self, stage: usize) -> [f64; 2] {
         divided(self.0.coordinates_of(stage))
     }
 
     /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
-    #[flux_rs::spec(fn(&Self, usize) -> Footprint)]
     fn footprint(&self, _stage: usize) -> Footprint {
         Footprint::default()
     }
@@ -337,38 +310,31 @@ pub(super) struct Run {
 }
 
 impl Varied for Run {
-    #[flux_rs::spec(fn(&Self) -> f32)]
     fn depth(&self) -> f32 {
         self.values.depth()
     }
 
-    #[flux_rs::spec(fn(&Self) -> f32)]
     fn distance(&self) -> f32 {
         1.0 / self.values.rhw()
     }
 
-    #[flux_rs::spec(fn(&Self) -> [f32; _])]
     fn diffuse(&self) -> Rgba {
         self.values.diffuse()
     }
 
-    #[flux_rs::spec(fn(&Self) -> [f32; _])]
     fn specular(&self) -> Rgba {
         self.values.specular()
     }
 
-    #[flux_rs::spec(fn(&Self) -> f32)]
     fn fog(&self) -> f32 {
         self.values.fog()
     }
 
-    #[flux_rs::spec(fn(&Self, usize) -> [f64; _])]
     fn coordinates(&self, stage: usize) -> [f64; 2] {
         divided(self.values.coordinates_of(stage))
     }
 
     /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
-    #[flux_rs::spec(fn(&Self, usize) -> Footprint)]
     fn footprint(&self, stage: usize) -> Footprint {
         let [[u, v], [next_u, next_v]] = self.pair.map(|values| divided(values.coordinates_of(stage)));
         let along = [narrow(next_u - u), narrow(next_v - v)];

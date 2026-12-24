@@ -146,7 +146,6 @@ impl Line {
     /// - 変える: なし
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<(u32, Vec<u8>)>)]
     fn parts(&self) -> Vec<(u32, Vec<u8>)> {
         vec![(0, bytes(&self.words)), (40, named(self.short)), (56, named(self.name)), (120, bytes(&self.target)), (136, named(self.pname))]
     }
@@ -161,7 +160,6 @@ impl Control {
     /// - 変える: なし
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<(u32, Vec<u8>)>)]
     fn parts(&self) -> Vec<(u32, Vec<u8>)> {
         let mut tail = bytes(&self.bounds);
         tail.extend(bytes(&self.metrics));
@@ -177,7 +175,6 @@ impl Control {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u32]) -> Vec<u8>)]
 fn bytes(words: &[u32]) -> Vec<u8> {
     crate::guest::le_bytes(words)
 }
@@ -190,7 +187,6 @@ fn bytes(words: &[u32]) -> Vec<u8> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
 fn named(text: &[u8]) -> Vec<u8> {
     let mut out = text.to_vec();
     out.push(0);
@@ -205,7 +201,6 @@ fn named(text: &[u8]) -> Vec<u8> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn() -> Vec<u8>)]
 fn caps_bytes() -> Vec<u8> {
     let caps = &MIXER_CAPS;
     let mut out = bytes(&[caps.ids, caps.version]);
@@ -234,7 +229,6 @@ const fn is_source(line: &Line) -> bool {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32) -> Option<&Control>)]
 fn control(id: u32) -> Option<&'static Control> {
     MIXER_LINES.iter().flat_map(|line| line.controls).find(|control| control.words[CONTROL_ID_AT] == id)
 }
@@ -268,7 +262,6 @@ impl Mixers {
 /// - 後: 音量のコントロールはどの線でもプロセスの音の大きさの左右の大きい方、他は表の値 @test(sake::guests mixer::the_default_host_matches_windows) @test(sake::guests waveinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: コントロールは表のどれでも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Winmm, &Control) -> u32)]
 fn value(winmm: &Winmm, control: &Control) -> u32 {
     if control.words[CONTROL_TYPE_AT] == CONTROL_VOLUME { u32::from(winmm.loudness.volume().loudest()) } else { control.value }
 }
@@ -294,7 +287,6 @@ fn speakers(winmm: &Winmm, api: &'static str) -> Result<(), End> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Winmm, &str, u32) -> Result<(), End>)]
 fn opened(winmm: &Winmm, api: &'static str, mixer: u32) -> Result<(), End> {
     if winmm.mixers.open.contains_key(&mixer) {
         return Ok(());
@@ -335,7 +327,6 @@ fn mixer_get_num_devs(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End
 /// - 後: 旗 0 は 0、CALLBACK_WINDOW は `callback` @kani(mixer_open_window)
 ///
 /// 篩型で絞らない: ゲストの値はどの値でも (分けるだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
 const fn notified(callback: u32, instance: u32, flags: u32) -> Option<u32> {
     match (flags, instance) {
         (0, 0) if callback == 0 => Some(0),
@@ -350,7 +341,6 @@ const fn notified(callback: u32, instance: u32, flags: u32) -> Option<u32> {
 /// - 後: 大きさ 24・声部 1・項目 0・値 4 バイトなら真 @kani(mixer_details_form)
 ///
 /// 篩型で絞らない: ゲストの値はどの値でも (比べるだけ)
-#[flux_rs::spec(fn([u32; 4]) -> bool)]
 const fn single_value([size, channels, multiple, value_size]: [u32; 4]) -> bool {
     size == DETAILS_LEN && channels == 1 && multiple == 0 && value_size == VALUE_LEN
 }
@@ -362,7 +352,6 @@ const fn single_value([size, channels, multiple, value_size]: [u32; 4]) -> bool 
 /// - 後: MIXER_GETLINECONTROLSF_ONEBYTYPE なら真、MIXER_GETLINECONTROLSF_ALL なら偽 @kani(mixer_controls_form)
 ///
 /// 篩型で絞らない: ゲストの値はどの値でも (分けるだけ)
-#[flux_rs::spec(fn([u32; 2], u32) -> Result<bool, WinmmCase>)]
 const fn selection([size, control_size]: [u32; 2], flags: u32) -> Result<bool, WinmmCase> {
     if size != LIST_LEN || control_size != CONTROL_LEN {
         return Err(WinmmCase::UnmeasuredControlsSize);

@@ -91,7 +91,6 @@ enum Asked {
 /// - 後: 画面の装置かモニター。INTERFACE_NAME なら DeviceID は画面の装置では空、モニターでは装置の口の名。旗 2 は画面の装置の StateFlags だけに EXTRA_STATE を足す @kani(user_display_device) @test(sake::guests enumdev::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号と旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Asked, u32, u32) -> Option<Device>)]
 const fn device(asked: Asked, index: u32, flags: u32) -> Option<Device> {
     let interface = flags & INTERFACE_NAME != 0;
     match (asked, index) {
@@ -110,7 +109,6 @@ const fn device(asked: Asked, index: u32, flags: u32) -> Option<Device> {
 /// - 後: `size` を超えない。A 版は `size` に収まる最後の欄の終わり (cb の欄も収まらなければ 0)、W 版は `size` と構造体の大きさの小さい方 @kani(user_display_filled) @test(sake::guests enumdev::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Encoding, u32) -> u32)]
 fn filled(encoding: Encoding, size: u32) -> u32 {
     match encoding {
         Encoding::Ansi => ENDS.into_iter().rfind(|end| *end <= size).unwrap_or(0),
@@ -124,7 +122,6 @@ fn filled(encoding: Encoding, size: u32) -> u32 {
 /// - 後: 名・説明 (128 文字)・StateFlags・番号・鍵 (128 文字) を、`encoding` の文字の大きさで並べ、余りを 0 にしたもの @test(sake::guests enumdev::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄は決まった二つの装置のものだけ (並べるだけ)
-#[flux_rs::spec(fn(Encoding, Device) -> Vec<u8>)]
 fn image(encoding: Encoding, device: Device) -> Vec<u8> {
     let unit = match encoding {
         Encoding::Ansi => 1,

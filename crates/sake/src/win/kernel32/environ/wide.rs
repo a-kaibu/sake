@@ -30,7 +30,6 @@ pub static APIS: [Api; 1] = [
 /// - 後: 既定の ANSI コードページのバイト @test(sake::guests wideenv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u16], crate::run::CodePage) -> Option<Vec<u8>>)]
 fn stored_name(name: &[u16], code_page: crate::run::CodePage) -> Option<Vec<u8>> {
     let bytes = ansi(name, code_page)?;
     (wide(&bytes, code_page).as_deref() == Some(name)).then_some(bytes)
@@ -53,7 +52,6 @@ enum Written {
 /// - 後: 収まれば値と `whole - 1`、収まらなければ終わりの 0 だけ (大きさ 0 なら何も書かない) と `whole` @kani(environ_wide_answer) @test(sake::guests wideenv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(u32, u32) -> (Written, u32))]
 const fn answer(whole: u32, size: u32) -> (Written, u32) {
     match size {
         0 => (Written::Nothing, whole),

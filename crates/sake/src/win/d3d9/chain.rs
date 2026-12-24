@@ -42,7 +42,6 @@ impl Backs {
     /// - 後: 0 番からの番号の順の番地 @test(sake::guests d3d9chain::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn all(&self) -> Vec<u32> {
         let mut found = vec![self.first];
         found.extend_from_slice(self.later());
@@ -55,7 +54,6 @@ impl Backs {
     /// - 後: 番号の順の番地。裏の面が一つなら空 @test(sake::guests d3d9flip::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> &[u32])]
     pub(super) const fn later(&self) -> &[u32] {
         match &self.flip {
             Some(flip) => flip.later.as_slice(),
@@ -147,7 +145,6 @@ fn lend(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, object: u32, out: u32) -
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 窓の番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<D3d9>, &str, Present, u32) -> Result<(u32, Present), End>)]
 pub(super) fn settle(ctx: &Ctx<'_, '_, D3d9>, api: &'static str, asked: Present, fallback: u32) -> Result<(u32, Present), End> {
     let window = if asked.window == 0 { fallback } else { asked.window };
     let client = super::needs::client_size(ctx, window).ok_or(unsupported(api, D3d9Case::WindowMissing))?;
@@ -245,7 +242,6 @@ const MOST_KIND: u32 = 3;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (測っていない種類は拒む)
-#[flux_rs::spec(fn(&D3d9, &str, u32, u32, u32) -> Result<Option<u32>, End>)]
 fn chosen_back(d3d: &D3d9, api: &'static str, chain: u32, index: u32, kind: u32) -> Result<Option<u32>, End> {
     let back = d3d.chain(api, chain)?.backs.all().get(host_len(index)).copied();
     if kind > MOST_KIND { Err(unsupported(api, D3d9Case::BackBufferIndex)) } else { Ok(back) }

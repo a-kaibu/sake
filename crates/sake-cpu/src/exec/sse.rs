@@ -31,7 +31,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// メモリのオペランドの番地。`aligned` なら 16 の倍数を求める。
-    #[flux_rs::spec(fn(&Self, MemRef, bool) -> Result<u32, Exit>)]
     fn simd_address(&self, mem: MemRef, aligned: bool) -> Result<u32, Exit> {
         let addr = address_of(self.old, mem);
         if aligned && addr & 15 != 0 {

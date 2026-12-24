@@ -193,7 +193,6 @@ impl Fibers {
     /// - 後: ファイバーにしたスレッドなら今のファイバー、他は `None` @test(sake::guests fiber::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Fibers, ThreadId) -> Option<u32>)]
     fn current(&self, thread: ThreadId) -> Option<u32> {
         self.current.get(&thread).copied()
     }
@@ -219,7 +218,6 @@ impl Fibers {
 /// - 後: FIBER_FLAG_FLOAT_SWITCH なら真、0 なら偽 @kani(fiber_flags)
 ///
 /// 篩型で絞らない: フラグはゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32) -> Option<bool>)]
 const fn keeps_floats(flags: u32) -> Option<bool> {
     match flags {
         0 => Some(false),
@@ -235,7 +233,6 @@ const fn keeps_floats(flags: u32) -> Option<bool> {
 /// - 後: フラグの通り @kani(fiber_conversion)
 ///
 /// 篩型で絞らない: フラグはゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(Option<u32>, u32) -> Result<bool, WinError>)]
 const fn converts(current: Option<u32>, flags: u32) -> Result<bool, WinError> {
     match (keeps_floats(flags), current) {
         (None, _) => Err(WinError::INVALID_PARAMETER),
@@ -251,7 +248,6 @@ const fn converts(current: Option<u32>, flags: u32) -> Result<bool, WinError> {
 /// - 後: 今のファイバーの記録 @kani(fiber_conversion)
 ///
 /// 篩型で絞らない: 番地はどの値でも
-#[flux_rs::spec(fn(Option<u32>) -> Result<u32, WinError>)]
 const fn reverts(current: Option<u32>) -> Result<u32, WinError> {
     match current {
         Some(record) => Ok(record),
@@ -265,7 +261,6 @@ const fn reverts(current: Option<u32>) -> Result<u32, WinError> {
 /// - 後: ファイバーなら TRUE、他は FALSE @kani(fiber_conversion)
 ///
 /// 篩型で絞らない: 番地はどの値でも
-#[flux_rs::spec(fn(Option<u32>) -> u32)]
 const fn is_fiber(current: Option<u32>) -> u32 {
     match current {
         Some(_) => TRUE,
@@ -279,7 +274,6 @@ const fn is_fiber(current: Option<u32>) -> u32 {
 /// - 後: 0 でない大きさはそのまま、0 はヘッダの値 @kani(fiber_stack_sizes)
 ///
 /// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(StackSizes, u32, u32) -> StackSizes)]
 const fn sizes(image: StackSizes, commit: u32, reserve: u32) -> StackSizes {
     StackSizes { reserve: if reserve == 0 { image.reserve } else { reserve }, commit: if commit == 0 { image.commit } else { commit } }
 }

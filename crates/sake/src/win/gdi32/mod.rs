@@ -126,7 +126,6 @@ impl Lent {
     /// - 後: 貸した DC のハンドル @test(sake::guests dddc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (返すだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(crate) const fn handle(&self) -> u32 {
         self.dc.0
     }
@@ -154,7 +153,6 @@ impl Bitmap {
     ///
     /// 篩型で絞らない: 大きさは作ったときに確かめた値を写すだけ
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> (u32, u32))]
     pub const fn size(&self) -> (u32, u32) {
         match self {
             Self::Default => (1, 1),
@@ -310,7 +308,6 @@ impl DcState {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, i32, i32) -> (i64, i64))]
     pub fn device(&self, x: i32, y: i32) -> (i64, i64) {
         let axis = |value: i32, window: i32, viewport: i32| i64::from(value).saturating_sub(i64::from(window)).saturating_add(i64::from(viewport));
         (axis(x, self.window.0, self.viewport.0), axis(y, self.window.1, self.viewport.1))
@@ -323,7 +320,6 @@ impl DcState {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, [(u32, u32); N]) -> [(i64, i64); N])]
     pub fn devices<const N: usize>(&self, points: [(u32, u32); N]) -> [(i64, i64); N] {
         points.map(|(x, y)| self.device(x.cast_signed(), y.cast_signed()))
     }
@@ -431,7 +427,6 @@ impl Default for Gdi {
 }
 
 /// 標準のオブジェクトの番号のハンドル。
-#[flux_rs::spec(fn(u32) -> Hgdi)]
 const fn stock(index: u32) -> Hgdi {
     Hgdi(STOCK_BASE.wrapping_add(index.wrapping_add(1).wrapping_mul(4)))
 }
@@ -442,7 +437,6 @@ const fn stock(index: u32) -> Hgdi {
 /// - 後: 標準のオブジェクトのハンドルの範囲の中の、番号ごとに違うハンドル @kani(gdi_system_brush_handles)
 ///
 /// 篩型で絞らない: 番号はどの値でも (証明 gdi_system_brush_handles が範囲を確かめる)
-#[flux_rs::spec(fn(u8) -> Hgdi)]
 const fn system_brush_handle(index: u8) -> Hgdi {
     Hgdi(SYSTEM_BRUSH_BASE.wrapping_add(u32::from_le_bytes([index, 0, 0, 0]).wrapping_mul(4)))
 }
@@ -456,7 +450,6 @@ impl Gdi {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Hgdi>)]
     pub fn stock(&self, index: u32) -> Option<Hgdi> {
         (index <= LAST_STOCK && self.objects.contains_key(&stock(index))).then_some(stock(index))
     }
@@ -468,7 +461,6 @@ impl Gdi {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub fn absent_stock(&self, index: u32) -> bool {
         ABSENT_STOCK.contains(&index)
     }

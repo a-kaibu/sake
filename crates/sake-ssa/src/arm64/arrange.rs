@@ -16,7 +16,6 @@ use super::vector::{full, size, small, width};
 impl Breadth for Lane {
     ///
     /// 篩型で絞らない: 幅の表の値
-    #[flux_rs::spec(fn(Self) -> u32)]
     fn bits(self) -> u32 {
         self.bits()
     }

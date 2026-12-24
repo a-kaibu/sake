@@ -19,7 +19,6 @@ fn rectangles() -> impl Iterator<Item = Rect> {
 }
 
 /// i64 上で正確な和を求め、下位の 4 バイトを読む。
-#[flux_rs::spec(fn(i32, i64) -> i32)]
 fn shifted(value: i32, delta: i64) -> i32 {
     let [a, b, c, d, ..] = i64::from(value).saturating_add(delta).to_le_bytes();
     i32::from_le_bytes([a, b, c, d])
@@ -125,7 +124,6 @@ fn exhaustive_monitor_edges() {
 }
 
 /// 各辺の値は -1..=2。3×3 の各単位正方形を 1 ビットで表す。
-#[flux_rs::spec(fn([i32; 4]) -> u16)]
 fn cells([left, top, right, bottom]: [i32; 4]) -> u16 {
     let mut mask = 0u16;
     for y in -1..2 {
@@ -140,7 +138,6 @@ fn cells([left, top, right, bottom]: [i32; 4]) -> u16 {
 }
 
 /// 末尾のビットが右下。残った点だけを囲む最小の矩形を求める。
-#[flux_rs::spec(fn(u16) -> [i32; 4])]
 fn bounds(mut mask: u16) -> [i32; 4] {
     if mask == 0 {
         return [0; 4];
@@ -191,7 +188,6 @@ fn exhaustive_adjust_window_styles_before_six() {
 }
 
 /// `era` での全ての様式の枠を、WS_CAPTION だけの枠の幅を `captioned` として確かめる。
-#[flux_rs::spec(fn(frame::FrameEra, i64))]
 fn adjust_window_styles(era: frame::FrameEra, captioned: i64) {
     let frames: [(u32, i64); 8] = [(0, 0), (0x40, 3), (0x80, 1), (0xc0, captioned), (4, 7), (0x44, 8), (0x84, 8), (0xc4, 8)];
     let rects = [

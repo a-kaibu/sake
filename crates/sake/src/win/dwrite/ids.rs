@@ -123,7 +123,6 @@ pub(super) const FONT_FALLBACK: [[u8; 16]; 2] = [
 /// - 後: `ids` に `wanted` があれば真 @kani(dwrite_factory_ids)
 ///
 /// 篩型で絞らない: ID はどの並びでも (比べるだけ)
-#[flux_rs::spec(fn(&[[u8; 16]], [u8; 16]) -> bool)]
 fn listed(ids: &[[u8; 16]], wanted: [u8; 16]) -> bool {
     for id in ids {
         if *id == wanted {
@@ -140,7 +139,6 @@ fn listed(ids: &[[u8; 16]], wanted: [u8; 16]) -> bool {
 /// - 後: IUnknown は `unknown`、`ids` はどれも主な面 @kani(dwrite_factory_ids) @kani(dwrite_format_ids) @kani(dwrite_params_ids) @kani(dwrite_substitution_ids)
 ///
 /// 篩型で絞らない: ID はどの並びでも (比べるだけ)
-#[flux_rs::spec(fn(&[[u8; 16]], Face, [u8; 16]) -> Option<Face>)]
 pub(super) fn face_in(ids: &[[u8; 16]], unknown: Face, wanted: [u8; 16]) -> Option<Face> {
     if wanted == IID_IUNKNOWN {
         Some(unknown)
@@ -158,7 +156,6 @@ pub(super) fn face_in(ids: &[[u8; 16]], unknown: Face, wanted: [u8; 16]) -> Opti
 /// - 後: IUnknown は自分だけの面、どの版の工場も同じ面 @kani(dwrite_factory_ids) @test(sake::guests dwfactory::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ID はどの並びでも (比べるだけ)
-#[flux_rs::spec(fn([u8; 16]) -> Option<Face>)]
 pub(super) fn factory_face(wanted: [u8; 16]) -> Option<Face> {
     face_in(&FACTORY, Face::Unknown, wanted)
 }
@@ -170,7 +167,6 @@ pub(super) fn factory_face(wanted: [u8; 16]) -> Option<Face> {
 /// - 後: 在る面 @kani(dwrite_family_ids)
 ///
 /// 篩型で絞らない: 失敗は HRESULT で、呼び出し側は答えるだけ
-#[flux_rs::spec(fn(Option<Face>) -> Result<Face, u32>)]
 fn or_none(face: Option<Face>) -> Result<Face, u32> {
     face.ok_or(E_NOINTERFACE)
 }
@@ -182,7 +178,6 @@ fn or_none(face: Option<Face>) -> Result<Face, u32> {
 /// - 後: 家族のどの版も主な面、一覧のどの版も一覧の面、IUnknown は自分だけの面 @kani(dwrite_family_ids) @test(sake::guests dwobj::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ID はどの並びでも (比べるだけ)
-#[flux_rs::spec(fn([u8; 16]) -> Option<Face>)]
 pub(super) fn family_face(wanted: [u8; 16]) -> Option<Face> {
     if listed(&FONT_LIST, wanted) { Some(Face::List) } else { face_in(&FONT_FAMILY, Face::Unknown, wanted) }
 }
@@ -194,7 +189,6 @@ pub(super) fn family_face(wanted: [u8; 16]) -> Option<Face> {
 /// - 後: 実体のどの版も IUnknown も主な面、IDWriteFontFaceReference は自分だけの面 @kani(dwrite_face_ids) @test(sake::guests dwobj::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ID はどの並びでも (比べるだけ)
-#[flux_rs::spec(fn([u8; 16]) -> Option<Face>)]
 pub(super) fn font_face_face(wanted: [u8; 16]) -> Option<Face> {
     if listed(&FONT_FACE_REFERENCE, wanted) { Some(Face::Reference) } else { face_in(&FONT_FACE, Face::Main, wanted) }
 }
@@ -206,7 +200,6 @@ pub(super) fn font_face_face(wanted: [u8; 16]) -> Option<Face> {
 /// - 後: 形式の版は形式の面、レイアウトの版は主な面、IUnknown は自分だけの面 @kani(dwrite_layout_ids) @test(sake::guests dwlayobj::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ID はどの並びでも (比べるだけ)
-#[flux_rs::spec(fn([u8; 16]) -> Option<Face>)]
 pub(super) fn layout_face(wanted: [u8; 16]) -> Option<Face> {
     if listed(&TEXT_FORMAT, wanted) { Some(Face::Format) } else { face_in(&TEXT_LAYOUT, Face::Unknown, wanted) }
 }
@@ -218,7 +211,6 @@ pub(super) fn layout_face(wanted: [u8; 16]) -> Option<Face> {
 /// - 後: 自分のインターフェイスはどの版も主な面。工場・形式・家族・文字列・ファイルの読み手の IUnknown は自分だけの面、他の種類の IUnknown は主な面。家族の IDWriteFontList と、書体の実体の IDWriteFontFaceReference は自分だけの面 @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ID はどの並びでも (比べるだけ)
-#[flux_rs::spec(fn(&Kind, [u8; 16]) -> Result<Face, u32>)]
 pub(super) fn face_of(kind: &Kind, wanted: [u8; 16]) -> Result<Face, u32> {
     let (ids, unknown): (&[[u8; 16]], Face) = match kind {
         Kind::Factory(_) => return or_none(factory_face(wanted)),

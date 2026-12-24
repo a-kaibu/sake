@@ -64,7 +64,6 @@ pub trait Loader<A> {
     /// - 後: 実行器が持っている module の Wasm のバイト数 (返された後もまだ解放していない分を含む) @test(retranslating_many_times_keeps_the_held_code_within_the_limit)
     ///
     /// 篩型で絞らない: バイト数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     fn held(&self) -> usize;
 }
 
@@ -81,7 +80,6 @@ pub(crate) trait Placed<A> {
     /// - 後: 生成した Wasm のバイト列 @test(every_run_matches_the_reference_from_cold_to_optimized)
     ///
     /// 篩型で絞らない: バイト列はどの長さでも (読み出すだけ)
-    #[flux_rs::spec(fn(&Self) -> &[u8])]
     fn wasm(&self) -> &[u8];
     /// つないでよいか。
     ///

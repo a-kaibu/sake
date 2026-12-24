@@ -34,7 +34,6 @@ const E_OUTOFMEMORY: u32 = 0x8007_000E;
 /// - 後: 測った形なら E_OUTOFMEMORY @kani(autocomplete_refusals) @test(sake::guests comboedit::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, bool, bool) -> Result<u32, ShlwapiCase>)]
 pub(super) const fn unattached(flags: u32, edit: bool, com: bool) -> Result<u32, ShlwapiCase> {
     if flags != SHACF_FILESYS_ONLY {
         return Err(ShlwapiCase::UnmeasuredAutoCompleteFlags);

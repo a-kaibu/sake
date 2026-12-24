@@ -56,7 +56,6 @@ impl Mix {
     /// - 変える: なし
     ///
     /// 篩型で絞らない: 値はどれでも (証明 gdi_mixed_pixel が全ての値を確かめる)
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
     pub(super) const fn apply(self, raw: u32) -> u32 {
         match self {
             Mix::Same => raw,
@@ -107,7 +106,6 @@ impl Placing {
     /// - 変える: なし
     ///
     /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn((u32, u32), (u32, u32)) -> Placing)]
     pub(super) const fn between(to: (u32, u32), from: (u32, u32)) -> Placing {
         if to.0 == from.0 && to.1 == from.1 { Placing::Copied } else { Placing::Stretched }
     }
@@ -206,7 +204,6 @@ const SEEN: usize = 256;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, u32, (Depth, &[Quad]), (Depth, &[Quad]), (Option<Rgb>, Placing)) -> Result<(u32, u32), End>)]
 fn convert(api: &'static str, raw: u32, from: (Depth, &[Quad]), to: (Depth, &[Quad]), (outside, placing): (Option<Rgb>, Placing)) -> Result<(u32, u32), End> {
     let color = from_raw(raw, from.0, from.1).or(outside).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
     let value = match placing {
@@ -228,14 +225,12 @@ impl<'a> Conversion<'a> {
     ///
     /// # 契約
     /// - 後: 同じ直接色の形式なら生の値のまま、色表の番号の形式は色表が同じでも色を通し、色表の外の番号を黒 (guest/dibdevice.golden の index8.used10) にする変換 @test(sake::guests dibdevice::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&str, (Depth, &[Quad]), (Depth, &[Quad]), Placing) -> Conversion)]
     pub(super) fn of_memory(api: &'static str, from: (Depth, &'a [Quad]), to: (Depth, &'a [Quad]), placing: Placing) -> Conversion<'a> {
         let same = from.0 == to.0 && from.0.masks().is_some();
         Conversion { api, from, to, outside: Some(device::BLACK), placing, seen: if same { Vec::new() } else { vec![None; SEEN] } }
     }
 
     /// 混ぜ方 `mix` で、生の値をそのまま写す変換か。
-    #[flux_rs::spec(fn(&Self, Mix) -> bool)]
     pub(super) fn keeps(&self, mix: Mix) -> bool {
         mix == Mix::Same && self.seen.is_empty()
     }
@@ -278,7 +273,6 @@ impl<'a> Conversion<'a> {
 }
 
 /// 転送元の DC と DIB。
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<Target, End>)]
 pub(super) fn target_of_source(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
     if handle == 0 {
         return Err(unsupported(api, Gdi32Case::RopWithSourceNullDc));
@@ -287,7 +281,6 @@ pub(super) fn target_of_source(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle
 }
 
 /// 論理の点の装置の座標。clip の外なら `None`。
-#[flux_rs::spec(fn(&Target, u32, u32) -> Option<Area>)]
 pub(super) fn point(target: &Target, x: u32, y: u32) -> Option<Area> {
     let (x, y) = target.dc.device(x.cast_signed(), y.cast_signed());
     target.clip.contains(x, y).then_some(Area::at(x, y, 1, 1))

@@ -118,7 +118,6 @@ const WM_ERASEBKGND: u32 = 0x0014;
 ///   足す。どちらも WM_NCCALCSIZE の WINDOWPOS の旗は WM_WINDOWPOSCHANGED の旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの。SWP_NOZORDER つきの 0x37 は、HWND_TOP・HWND_BOTTOM・HWND_TOPMOST・HWND_NOTOPMOST のどれでも、後ろの窓を渡した値のままにした SetMenu と同じ形 (最後のエラーも最前面の様式も変えない。guest/oncecapframe.golden) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests swpnoz::the_default_host_matches_windows) @test(sake::guests reframeshown::the_default_host_matches_windows) @kani(user_frame_request)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, Standing) -> Option<Reframe>)]
 pub(in crate::win::user32) const fn frame_request(after: u32, flags: u32, standing: Standing) -> Option<Reframe> {
     let (kept, cleared) = match (after, flags) {
         (HWND_NOTOPMOST, REFRAME_KEEP_OWNER) => (true, false),
@@ -334,7 +333,6 @@ pub(in crate::win::user32) enum HiddenPlace {
 /// - 後: その旗の形 @kani(user_hidden_shape)
 ///
 /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-#[flux_rs::sig(fn(u32) -> Option<HiddenPlace>)]
 pub(in crate::win::user32) const fn hidden_shape(flags: u32) -> Option<HiddenPlace> {
     match flags {
         0 => Some(HiddenPlace::Activated),
@@ -349,7 +347,6 @@ pub(in crate::win::user32) const fn hidden_shape(flags: u32) -> Option<HiddenPla
 /// - 後: メッセージと引数と答えの見方をそのまま持つ段 @test(sake::guests swpmove::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: メッセージの番号はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, u32, Param, Param, Check) -> Step)]
 pub(super) const fn sending(hwnd: Hwnd, message: u32, wparam: Param, lparam: Param, check: Check) -> Step {
     Step::Send(Send { hwnd, message, wparam, lparam, check })
 }
@@ -360,7 +357,6 @@ pub(super) const fn sending(hwnd: Hwnd, message: u32, wparam: Param, lparam: Par
 /// - 後: WINDOWPOS の値をそのまま渡す段 @test(sake::guests swpmove::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, u32, [i32; 4], u32) -> Step)]
 pub(super) const fn positioning(hwnd: Hwnd, after: u32, rect: [i32; 4], flags: u32) -> Step {
     sending(hwnd, WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after, rect, flags }), Check::Nothing)
 }
@@ -371,7 +367,6 @@ pub(super) const fn positioning(hwnd: Hwnd, after: u32, rect: [i32; 4], flags: u
 /// - 後: 右と下は左と上に幅と高さを足した値 (32 ビットで回る) @test(sake::guests swpmove::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (回る足し算)
-#[flux_rs::spec(fn([i32; 4]) -> Rect)]
 pub(super) const fn spanned([left, top, cx, cy]: [i32; 4]) -> Rect {
     Rect { left, top, right: left.wrapping_add(cx), bottom: top.wrapping_add(cy) }
 }
@@ -452,7 +447,6 @@ fn place_hidden(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4], shape
 /// - 後: `handle` への段 @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests sdlwindow::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長方形と旗はどの値でも (段に写すだけ)
-#[flux_rs::spec(fn(Hwnd, [i32; 4], u32) -> Step)]
 const fn changing(handle: Hwnd, rect: [i32; 4], flags: u32) -> Step {
     positioning(handle, OTHER_APP_WINDOW, rect, flags)
 }
@@ -466,7 +460,6 @@ const fn changing(handle: Hwnd, rect: [i32; 4], flags: u32) -> Step {
 /// - 後: 測った形なら同じ長方形か新しく置くか
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(Presence, u32, bool, bool, bool) -> Result<ShownMove, User32Case>)]
 pub(in crate::win::user32) const fn shown_move_case(presence: Presence, style: u32, menu: bool, client_empty: bool, unchanged: bool) -> Result<ShownMove, User32Case> {
     if matches!(presence, Presence::Hidden) {
         return Err(User32Case::PosMoveHidden);
@@ -511,7 +504,6 @@ pub(in crate::win::user32) enum Presence {
 /// - 後: 上の段 @test(sake::guests swpmove::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, u32) -> Step)]
 pub(super) const fn placed(hwnd: Hwnd, flags: u32) -> Step {
     Step::Send(Send { hwnd, message: WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: Param::Placed { hwnd, after: HWND_TOP, flags }, check: Check::Nothing })
 }
@@ -599,7 +591,6 @@ pub(in crate::win::user32) enum Relocation {
 /// - 後: どちらも変わらなければ `Same`。WM_WINDOWPOSCHANGED の旗は `base` に、大きさが変わらなければ SWP_NOSIZE と SWP_NOCLIENTSIZE、位置が変わらなければ SWP_NOMOVE を足したもの (大きさが変わるときのクライアントの旗は、送るときに [`Param::Framed`] が足す)。WM_NCCALCSIZE の旗はその旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの (Windows 実機 guest/flatsb.golden の place・guest/formmove.golden) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests formmove::the_default_host_matches_windows) @kani(user_relocation)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを足すだけ)
-#[flux_rs::spec(fn(u32, bool, bool) -> Relocation)]
 pub(in crate::win::user32) const fn relocation(base: u32, moved: bool, sized: bool) -> Relocation {
     match (moved, sized) {
         (false, false) => Relocation::Same,
@@ -620,7 +611,6 @@ pub(in crate::win::user32) const fn relocation(base: u32, moved: bool, sized: bo
 /// - 後: 測った形なら `Ok(())`
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(u32, bool, bool, bool) -> Result<(), User32Case>)]
 pub(in crate::win::user32) const fn quiet_show_case(style: u32, menu: bool, empty: bool, alone: bool) -> Result<(), User32Case> {
     if !super::frame::is_captioned_popup(style & !super::frame::WS_VISIBLE) || menu {
         return Err(User32Case::QuietShowOtherStyle);
@@ -702,7 +692,6 @@ fn is_iconic(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End>
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn iconic_answer(style: u32) -> u32 {
     if style & super::accel::WS_MINIMIZE == 0 { FALSE } else { TRUE }
 }

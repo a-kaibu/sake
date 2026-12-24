@@ -47,7 +47,6 @@ fn layered(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, factory: u32, run: 
 /// # 契約
 /// - 拒む: 色の表を一つでも持てば `None`
 /// - 後: 一つも無ければ DWRITE_E_NOCOLOR @kani(dwrite_color_tables)
-#[flux_rs::spec(fn([bool; _]) -> Option<u32>)]
 pub(super) const fn uncolored(held: [bool; 4]) -> Option<u32> {
     match held {
         [false, false, false, false] => Some(E_NOCOLOR),

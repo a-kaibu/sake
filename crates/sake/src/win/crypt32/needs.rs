@@ -17,7 +17,6 @@ use super::Crypt32;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 単位はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Crypt32>, &str, &[u16]) -> Result<Vec<u8>, End>)]
 pub(super) fn narrowed(ctx: &Ctx<'_, '_, Crypt32>, api: &'static str, units: &[u16]) -> Result<Vec<u8>, End> {
     codepage::ansi(units, ctx.core().code_page).ok_or(unsupported(api, Crypt32Case::TextOutsideCodePage))
 }
@@ -30,7 +29,6 @@ pub(super) fn narrowed(ctx: &Ctx<'_, '_, Crypt32>, api: &'static str, units: &[u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Crypt32>, &str, &[u8]) -> Result<Vec<u16>, End>)]
 pub(super) fn widened(ctx: &Ctx<'_, '_, Crypt32>, api: &'static str, bytes: &[u8]) -> Result<Vec<u16>, End> {
     codepage::wide(bytes, ctx.core().code_page).ok_or(unsupported(api, Crypt32Case::BytesOutsideCodePage))
 }

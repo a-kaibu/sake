@@ -82,7 +82,6 @@ impl PixelFormat {
     ///
     /// 篩型で絞らない: 成分の数は並びの表が決める
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> &[Part])]
     pub const fn parts(self) -> &'static [Part] {
         match self {
             PixelFormat::ColorIndex => &[Part::Index],
@@ -194,7 +193,6 @@ impl Element {
     ///
     /// 篩型で絞らない: どの番号でも
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> [u8; 4])]
     pub fn from_index(self, word: u32) -> Word {
         match self {
             Element::Byte => (word & 0x7f).to_le_bytes(),
@@ -212,7 +210,6 @@ impl Element {
     ///
     /// 篩型で絞らない: どの語でも (小さい型は初めのバイトだけを読む)
     #[must_use]
-    #[flux_rs::spec(fn(Self, [u8; 4]) -> f64)]
     pub fn number(self, word: Word) -> f64 {
         let [low, high, ..] = word;
         match self {
@@ -233,7 +230,6 @@ impl Element {
     ///
     /// 篩型で絞らない: どの語でも
     #[must_use]
-    #[flux_rs::spec(fn(Self, [u8; 4]) -> f64)]
     pub fn component(self, word: Word) -> f64 {
         let number = self.number(word);
         match self {
@@ -256,7 +252,6 @@ impl Element {
     ///
     /// 篩型で絞らない: どの語でも
     #[must_use]
-    #[flux_rs::spec(fn(Self, [u8; 4], ScaleBias) -> u64)]
     pub fn depth(self, word: Word, change: ScaleBias) -> u64 {
         let number = self.number(word);
         let single = narrow(number);
@@ -340,7 +335,6 @@ impl Image {
     /// - 後: 引数の画像 @test(images_are_checked_in_the_measured_order)
     ///
     /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
-    #[flux_rs::spec(fn([i32; 2], u32, u32, Direction, Kind) -> Result<Image, GlError>)]
     pub fn new([width, height]: [i32; 2], format: u32, kind: u32, direction: Direction, colors: Kind) -> Result<Image, GlError> {
         let format = PixelFormat::new(format).ok_or(GlError::InvalidEnum)?;
         let packing = Packing::from(TypeName::new(kind).ok_or(GlError::InvalidEnum)?);
@@ -365,7 +359,6 @@ impl Image {
     ///
     /// 篩型で絞らない: どの行と列でも (64 ビットで数えて端で止める)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, &Store, u32, u32, u32) -> Piece)]
     pub fn piece(&self, store: &Store, row: u32, first: u32, count: u32) -> Piece {
         let length = u64::from(if store.row_length > 0 { store.row_length } else { self.width });
         let align = u64::from(store.alignment.bytes());
@@ -395,7 +388,6 @@ impl Image {
     ///
     /// 篩型で絞らない: 成分の数は並びの表が決める
     #[must_use]
-    #[flux_rs::spec(fn(&Self, Element) -> u64)]
     pub fn group(&self, element: Element) -> u64 {
         self.format.parts().iter().map(|_| width(element)).fold(0, u64::saturating_add)
     }
@@ -407,7 +399,6 @@ impl Image {
     ///
     /// 篩型で絞らない: 画像の並びが決める
     #[must_use]
-    #[flux_rs::spec(fn(&Self, bool) -> u32)]
     pub fn unit(&self, whole: bool) -> u32 {
         match self.packing {
             Packing::Bits => 1,
@@ -422,7 +413,6 @@ impl Image {
 /// - 後: [`Element::bytes`] と同じ数 @test(rows_follow_the_store)
 ///
 /// 篩型で絞らない: 四つの数の一つを返すだけ
-#[flux_rs::spec(fn(Element) -> u64)]
 const fn width(element: Element) -> u64 {
     match element.bytes() {
         1 => 1,
@@ -438,7 +428,6 @@ const fn width(element: Element) -> u64 {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (要素に満たない余りは捨てる)
 #[must_use]
-#[flux_rs::spec(fn(&[u8], Element, bool) -> Vec<[u8; 4]>)]
 pub fn words(bytes: &[u8], element: Element, swap: bool) -> Vec<Word> {
     let ordered = bytes.chunks_exact(element.bytes()).map(|chunk| {
         let mut word = [0; 4];

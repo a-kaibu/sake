@@ -26,7 +26,6 @@ impl Triangle {
     ///
     /// # 契約
     /// - 後: 平面の元から始まる三頂点 @test(cut_corners_keep_their_clip_places)
-    #[flux_rs::spec(fn(&Self) -> &[Corner; _])]
     pub(super) const fn corners(&self) -> &[Corner; 3] {
         &self.corners
     }
@@ -35,7 +34,6 @@ impl Triangle {
     ///
     /// # 契約
     /// - 後: 横と縦の範囲 @test(only_the_passed_sides_cut)
-    #[flux_rs::spec(fn(&Self) -> &[Axis; _])]
     pub(super) const fn axes(&self) -> &[Axis; 2] {
         &self.axes
     }
@@ -56,7 +54,6 @@ struct Kept {
 /// - 後: 0 から 2 で、どの位置もその位置より前でなく、同じ位置なら先の番号 @kani(d3d9_plane_bases)
 ///
 /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
-#[flux_rs::spec(fn([[f32; _]; _]) -> usize)]
 fn least([a, b, c]: [[f32; 2]; 3]) -> usize {
     let before = |[x, y]: [f32; 2], [other_x, other_y]: [f32; 2]| x < other_x || (x == other_x && y < other_y);
     if before(c, a) && before(c, b) {
@@ -84,7 +81,6 @@ impl Mesh {
     /// - 後: 頂点はどれも画素の位置を持つ @test(cut_corners_keep_their_clip_places)
     ///
     /// 篩型で絞らない: 範囲はどの値でも (空なら拒む)
-    #[flux_rs::spec(fn(&[Corner], Rect<u32>) -> Option<Self>)]
     #[must_use]
     pub fn new(corners: &[Corner], clip: Rect<u32>) -> Option<Self> {
         let len = |end: u32| Some(Axis::of(NonZeroU16::new(u16::try_from(end).ok()?)?));

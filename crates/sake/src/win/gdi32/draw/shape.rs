@@ -49,7 +49,6 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
 
 /// 外接の矩形と始点・終点 (論理の座標) の弧を、DC の弧の向きに合わせて作る。時計回り (2) なら
 /// 終点から始点へ作って、平坦化した点を逆に並べる。
-#[flux_rs::spec(fn(&str, &crate::win::gdi32::DcState, [u32; 8]) -> Result<Option<arc::ArcGeometry>, End>)]
 fn directed_arc(api: &'static str, dc: &crate::win::gdi32::DcState, [left, top, right, bottom, sx, sy, ex, ey]: [u32; 8]) -> Result<Option<arc::ArcGeometry>, End> {
     let [(l, t), (r, b), start, end] = dc.devices([(left, top), (right, bottom), (sx, sy), (ex, ey)]);
     if r <= l || b <= t {
@@ -156,7 +155,6 @@ pub(in crate::win::gdi32) fn pie(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, rig
 }
 
 /// 楕円のベジェの制御点が辺から入る距離 `value × (7 − 4√2) / divisor` の床。
-#[flux_rs::spec(fn(i64, i64) -> i64)]
 pub(super) fn ellipse_inset_floor(value: i64, divisor: i64) -> i64 {
     if value <= 0 || divisor <= 0 {
         return 0;
@@ -168,14 +166,12 @@ pub(super) fn ellipse_inset_floor(value: i64, divisor: i64) -> i64 {
 }
 
 /// 符号つきの幅の制御点の距離。`up` なら正の側で天井にする。
-#[flux_rs::spec(fn(i64, bool) -> i64)]
 pub(super) fn ellipse_signed_inset(value: i64, up: bool) -> i64 {
     let floor = if value >= 0 { ellipse_inset_floor(value, 6) } else { ellipse_inset_floor(value.saturating_neg(), 6).saturating_add(1).saturating_neg() };
     floor.saturating_add(i64::from(up && value != 0))
 }
 
 /// Ellipse の 1 軸の、`extent` の取り方の 28.4 の両端。GDI と同じく 32 ビットで折り返す。
-#[flux_rs::spec(fn(Extent, i64, i64) -> Option<(i32, i32)>)]
 const fn ellipse_axis_fixed(extent: Extent, lo: i64, hi: i64) -> Option<(i32, i32)> {
     let (lo, hi) = (arc::wrap_i32(lo), arc::wrap_i32(hi));
     let (a, b) = (lo.wrapping_mul(16), hi.wrapping_mul(16));
@@ -190,7 +186,6 @@ const fn ellipse_axis_fixed(extent: Extent, lo: i64, hi: i64) -> Option<(i32, i3
 }
 
 /// Ellipse の 4 つの 3 次ベジェをつないだ 13 の点 (28.4)。右端の中ほどから反時計回り。
-#[flux_rs::spec(fn(Extent, [i64; 4]) -> Option<[(i64, i64); 13]>)]
 pub(in crate::win::gdi32) fn ellipse_points_fixed(extent: Extent, [l, t, r, b]: [i64; 4]) -> Option<[(i64, i64); 13]> {
     let (fl, fr) = ellipse_axis_fixed(extent, l, r)?;
     let (ft, fb) = ellipse_axis_fixed(extent, t, b)?;
@@ -211,7 +206,6 @@ pub(in crate::win::gdi32) fn ellipse_points_fixed(extent: Extent, [l, t, r, b]: 
 
 
 /// 28.4 の多角形の水平でない辺。
-#[flux_rs::spec(fn<P>(&[P]) -> Vec<((i128, i128), (i128, i128))>)]
 pub(super) fn fixed_edges<P: AsRef<[(i64, i64)]>>(polys: &[P]) -> Vec<((i128, i128), (i128, i128))> {
     let mut edges = Vec::new();
     for p in polys.iter().map(AsRef::as_ref).filter(|p| p.len() >= 2) {
@@ -233,7 +227,6 @@ pub(super) fn fixed_edges<P: AsRef<[(i64, i64)]>>(polys: &[P]) -> Vec<((i128, i1
 /// 領域やパスの走査で塗る画素の値。16 ビットの面で R2_NOTCOPYPEN だけ、GDI は 2 画素の
 /// 上位側の色を 0 として混ぜるので、偶数 x ではブラシの反転、奇数 x では白になる
 /// (kikizake lines の random-34 と rop4 probe で実測)。Rectangle の中の塗りには無い規則。
-#[flux_rs::spec(fn(&Target, u32, u32, u32) -> u32)]
 pub(super) const fn scan_fill_value(target: &Target, x: u32, pattern: u32, old: u32) -> u32 {
     let mode = target.dc.attributes.rop2;
     if mode == 4 && matches!(target.pixels.layout().depth(), Depth::Rgb555 | Depth::Rgb565) {
@@ -243,7 +236,6 @@ pub(super) const fn scan_fill_value(target: &Target, x: u32, pattern: u32, old: 
 }
 
 /// 28.4 の頂点の多角形を、画素の上端の走査線で塗る行ごとの区間にする。
-#[flux_rs::spec(fn<P>(&[P], bool, std::ops::Range<i64>) -> Vec<(i64, Vec<(i64, i64)>)>)]
 pub(in crate::win::gdi32) fn fixed_polygon_rows<P: AsRef<[(i64, i64)]>>(polys: &[P], winding: bool, rows_to_draw: std::ops::Range<i64>) -> Vec<(i64, Vec<(i64, i64)>)> {
     let edges = fixed_edges(polys);
     let Some(lo) = edges.iter().map(|e| e.0.1.min(e.1.1)).min() else { return Vec::new() };

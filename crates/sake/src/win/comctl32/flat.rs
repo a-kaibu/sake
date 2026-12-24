@@ -53,7 +53,6 @@ const MEASURED_PROPS: u32 = 0x0040 | 0x0080 | 0x0100 | 0x0200;
 /// - 後: 版 6 は 0 @test(sake::guests flatsb::the_default_host_matches_windows)。版 5.82 は手続きを差し替えたウィンドウ (`initialized`) なら TRUE、他は 0 @test(sake::guests flatform::the_default_host_matches_windows) @kani(comctl_flat_idle)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(bool, u32, bool) -> Option<u32>)]
 const fn prop_answer(version6: bool, index: u32, initialized: bool) -> Option<u32> {
     if version6 {
         return Some(0);
@@ -198,7 +197,6 @@ pub(super) enum Forward {
 /// - 後: 性質か範囲を置いた後の WM_NCCALCSIZE だけ二度渡し、WM_NCDESTROY で終わる @kani(comctl_flat_forwards) @test(sake::guests flatform::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: メッセージはどの値でも (分けるだけ)
-#[flux_rs::spec(fn(u32, u32, bool) -> Option<Forward>)]
 pub(super) const fn forward(message: u32, wparam: u32, adjusted: bool) -> Option<Forward> {
     match message {
         WM_NCCALCSIZE if wparam != 1 => None,

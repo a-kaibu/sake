@@ -86,7 +86,6 @@ fn fold(angle: Real) -> (Quarter, Real) {
 /// - 後: 枠は長方形を囲み、右への辺は `angle` の向き @test(sake::guests gdipline::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はゲストの値から計算した REAL でどの値でも
-#[flux_rs::spec(fn([Double; 4], Real) -> [Point; 3])]
 fn frame([x, y, width, height]: [Double; 4], angle: Real) -> [Point; 3] {
     let (quarter, folded) = fold(angle);
     let (sin, cos) = Double::sin_cos_degrees(folded);
@@ -111,7 +110,6 @@ fn frame([x, y, width, height]: [Double; 4], angle: Real) -> [Point; 3] {
 /// - 後: グラデーションの行列 @test(sake::guests gdipline::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はゲストの値から計算した REAL でどの値でも
-#[flux_rs::spec(fn([Real; 4], Real, bool) -> Option<Matrix>)]
 fn slanted(rect: [Real; 4], angle: Real, scalable: bool) -> Option<Matrix> {
     let [origin, right, below] = if scalable {
         let [x, y, width, height] = rect;
@@ -142,7 +140,6 @@ fn close(from: Real, to: Real) -> bool {
 /// - 後: 二点を角とする長方形。横か縦だけが近ければ、線を真ん中に置いた正方形 @test(sake::guests gdipline::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はゲストの値から計算した REAL でどの値でも
-#[flux_rs::spec(fn(Point, Point) -> Option<([Real; 4], Real)>)]
 fn between(from: Point, to: Point) -> Option<([Real; 4], Real)> {
     let (vertical, horizontal) = (close(from.x, to.x), close(from.y, to.y));
     if vertical && horizontal {
@@ -167,7 +164,6 @@ fn between(from: Point, to: Point) -> Option<([Real; 4], Real)> {
 /// - 後: 4 (WrapModeClamp) だけ偽。列挙に無い番号も受け取る @kani(gdiplus_line_wraps)
 ///
 /// 篩型で絞らない: 番号はゲストの値でどの値でも
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn wraps(wrap: u32) -> bool {
     wrap != CLAMP
 }
@@ -180,7 +176,6 @@ impl Line {
     /// - 後: 係数が一つ (1) で、ガンマの直しの無い筆 @test(sake::guests gdipline::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 色と番号はゲストの値でどの値でも (並べるだけ)
-    #[flux_rs::spec(fn([Real; 4], (Real, bool), [u32; 2], u32) -> Option<Line>)]
     pub(super) fn angled(rect: [Real; 4], (angle, scalable): (Real, bool), colors: [u32; 2], wrap: u32) -> Option<Line> {
         let matrix = slanted(rect, angle, scalable)?;
         Some(Line { rect, matrix, colors, gamma: 0, wrap, blend: Blend::One(Real::ONE) })
@@ -193,7 +188,6 @@ impl Line {
     /// - 後: [`between`] の長方形と角の筆 @test(sake::guests gdipline::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 色と番号はゲストの値でどの値でも (並べるだけ)
-    #[flux_rs::spec(fn([Point; 2], [u32; 2], u32) -> Option<Line>)]
     pub(super) fn from_points([from, to]: [Point; 2], colors: [u32; 2], wrap: u32) -> Option<Line> {
         let (rect, angle) = between(from, to)?;
         Line::angled(rect, (angle, false), colors, wrap)
@@ -227,7 +221,6 @@ impl Line {
 /// - 後: 横は 0 度、縦は 90 度、右下へは 45 度、左下へは 135 度
 ///
 /// 篩型で絞らない: 番号はゲストの値でどの値でも
-#[flux_rs::spec(fn(u32) -> Option<Real>)]
 pub(super) const fn mode_angle(mode: u32) -> Option<Real> {
     match mode {
         0 => Some(Real::ZERO),

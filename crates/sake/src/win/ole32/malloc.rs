@@ -74,7 +74,6 @@ pub enum Did {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 列挙はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Did) -> u32)]
 #[must_use]
 pub const fn did_word(did: Did) -> u32 {
     match did {
@@ -91,7 +90,6 @@ pub const fn did_word(did: Did) -> u32 {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(u32, bool) -> Did)]
 #[must_use]
 pub const fn did_of(block: u32, ours: bool) -> Did {
     if block == 0 {
@@ -203,7 +201,6 @@ enum Resizing {
 /// - 後: NULL なら大きさによらず `Fresh`、他は大きさ 0 なら `Free`、0 でなければ `Resize` (guest/guidtext.golden の realloc.*) @kani(ole32_resizing)
 ///
 /// 篩型で絞らない: 番地と大きさはどの値でも (0 と比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Resizing)]
 const fn resizing(block: u32, size: u32) -> Resizing {
     match (block, size) {
         (0, _) => Resizing::Fresh,
@@ -287,7 +284,6 @@ pub(super) fn free_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, b
 /// - 後: NULL か、解放できたブロックなら `Ok` @kani(ole32_task_free)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(u32, bool) -> Result<(), Ole32Case>)]
 const fn freed_or_null(block: u32, freed: bool) -> Result<(), Ole32Case> {
     if block == 0 || freed { Ok(()) } else { Err(Ole32Case::NotHeapBlock) }
 }
@@ -301,7 +297,6 @@ const fn freed_or_null(block: u32, freed: bool) -> Result<(), Ole32Case> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&Ole32, &str, u32) -> Result<(), End>)]
 fn check_malloc(ole32: &Ole32, api: &'static str, this: u32) -> Result<(), End> {
     if is_malloc(ole32.malloc, this) { Ok(()) } else { Err(unsupported(api, Ole32Case::NotMalloc)) }
 }
@@ -312,7 +307,6 @@ fn check_malloc(ole32: &Ole32, api: &'static str, this: u32) -> Result<(), End> 
 /// - 後: IMalloc を作っていて、その番地が `this` なら真 @kani(ole32_malloc_gate)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(Option<u32>, u32) -> bool)]
 const fn is_malloc(malloc: Option<u32>, this: u32) -> bool {
     matches!(malloc, Some(malloc) if malloc == this)
 }
@@ -323,7 +317,6 @@ const fn is_malloc(malloc: Option<u32>, this: u32) -> bool {
 /// - 後: `context` が 1 なら真 @kani(ole32_malloc_gate)
 ///
 /// 篩型で絞らない: 文脈はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn task_context(context: u32) -> bool {
     context == MEMCTX_TASK
 }

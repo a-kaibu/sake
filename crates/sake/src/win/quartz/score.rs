@@ -41,7 +41,6 @@ impl Division {
     /// - 後: 上のビットが 0 なら四分音符を分ける数、1 なら一秒の枚数 (29 は 30 と同じ) と一枚の刻みの積 @kani(midi_division_reads_every_word) @test(lengths_follow_the_measured_rules)
     ///
     /// 篩型で絞らない: 欄はファイルの値で、u16 の全ての値をとる
-    #[flux_rs::spec(fn(u16) -> Result<Division, Unread>)]
     fn of(raw: u16) -> Result<Division, Unread> {
         let [high, low] = raw.to_be_bytes();
         if raw == 0 {
@@ -235,7 +234,6 @@ impl Tracks {
 /// - 後: 見出しの数だけトラックを同じ頭から並べて鳴らしたときの、最後の出来事の時刻 (形式の番号によらない。数を超えるトラックは読まない) @test(lengths_follow_the_measured_rules) @test(tempo_changes_add_up)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (長さは中で確かめる)
-#[flux_rs::spec(fn(&[u8]) -> Result<Duration, Unread>)]
 pub(super) fn length(file: &[u8]) -> Result<Duration, Unread> {
     if file.is_empty() {
         return Err(Unread::Empty);

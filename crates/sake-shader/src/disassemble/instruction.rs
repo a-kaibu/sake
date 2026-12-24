@@ -52,7 +52,6 @@ pub struct Extras {
 /// - 後: 下の 4 ビットの、-8 から 7 までの値 @test(sake::guests d3dasm::the_default_host_matches_windows) @kani(d3dcompiler_nibbles)
 ///
 /// 篩型で絞らない: 語はどの値でも (下の 4 ビットだけを見る)
-#[flux_rs::spec(fn(u32) -> i32)]
 pub const fn nibble(bits: u32) -> i32 {
     (bits << 28).cast_signed() >> 28
 }
@@ -63,7 +62,6 @@ pub const fn nibble(bits: u32) -> i32 {
 /// - 後: 数は 1 増え、値は `value` @test(sake::guests d3dasm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも
-#[flux_rs::spec(fn((usize, u32), u32) -> (usize, u32))]
 const fn again(kept: (usize, u32), value: u32) -> (usize, u32) {
     (kept.0.saturating_add(1), value)
 }
@@ -104,7 +102,6 @@ impl Extras {
     /// - 後: ずれがあれば `_aoffimmi`、次元か型があれば `_indexable` @test(sake::guests d3dasm::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 修飾はどの値でも
-    #[flux_rs::spec(fn(Self) -> &str)]
     pub const fn suffix(self) -> &'static str {
         match (self.offsets.0 != 0, self.dimensions.0 != 0 || self.components.0 != 0) {
             (true, true) => "_aoffimmi_indexable",
@@ -120,7 +117,6 @@ impl Extras {
     /// - 後: ずれ・次元・型の順に、語の数だけ最後の値を繰り返す @test(sake::guests d3dasm::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 修飾はどの値でも
-    #[flux_rs::spec(fn(Self) -> String)]
     pub fn lists(self) -> String {
         let [u, v, w] = [3, 7, 11].map(|shift| nibble(self.offsets.1 >> shift));
         let dimension = names::dimension(self.dimensions.1 & 0x1F);
@@ -136,7 +132,6 @@ impl Extras {
 /// - 後: 真か偽かを選ぶ命令は `_z ` か `_nz `、大きさは型、標本の数は型の後ろに空白、同期は空、他は空白だけ @test(sake::guests d3dasm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも
-#[flux_rs::spec(fn(u32, u32) -> &str)]
 const fn choice(opcode: u32, token: u32) -> &'static str {
     match (opcode, token >> 11 & 3) {
         (number::BREAK | number::CALL | number::CONTINUE | number::DISCARD | number::IF | number::RETURN, _) => if token >> 18 & 1 == 0 { "_z " } else { "_nz " },
@@ -152,7 +147,6 @@ const fn choice(opcode: u32, token: u32) -> &'static str {
 /// - 後: UAV の範囲・組のメモリ・組のスレッドの順 @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも
-#[flux_rs::spec(fn(u32) -> String)]
 fn barrier(token: u32) -> String {
     let views = if token >> 14 & 1 != 0 { "_uglobal" } else if token >> 13 & 1 != 0 { "_ugroup" } else { "" };
     let shared = if token >> 12 & 1 != 0 { "_g" } else { "" };

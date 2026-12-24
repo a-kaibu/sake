@@ -24,14 +24,12 @@ use crate::abi;
 use crate::emit::at;
 
 /// 32 ビットの値 `bits` を四つの欄に並べた v128 の定数。
-#[flux_rs::spec(fn(u32) -> i128)]
 pub(super) const fn splat32(bits: u32) -> i128 {
     let [a, b, c, d] = bits.to_le_bytes();
     i128::from_le_bytes([a, b, c, d, a, b, c, d, a, b, c, d, a, b, c, d])
 }
 
 /// 64 ビットの値 `bits` を二つの欄に並べた v128 の定数。
-#[flux_rs::spec(fn(u64) -> i128)]
 pub(super) const fn splat64(bits: u64) -> i128 {
     let [a, b, c, d, e, f, g, h] = bits.to_le_bytes();
     i128::from_le_bytes([a, b, c, d, e, f, g, h, a, b, c, d, e, f, g, h])
@@ -88,7 +86,6 @@ impl Tier<'_> {
     }
 
     /// パックの計算の作業用の v128 の局所変数 `index` (0 は二つ目のオペランド、1 は結果)。
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
     pub(super) const fn vector_work(&self, index: u32) -> u32 {
         match self.xmm.work {
             Some(work) => work.saturating_add(index),

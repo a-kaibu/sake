@@ -132,7 +132,6 @@ impl Channels {
     ///
     /// # 契約
     /// - 後: 差の印 @kani(d3dx_reads_of_a_source)
-    #[flux_rs::spec(fn(Self, Self) -> Self)]
     pub const fn without(self, other: Channels) -> Channels {
         Channels(self.0 & !other.0)
     }
@@ -141,7 +140,6 @@ impl Channels {
     ///
     /// # 契約
     /// - 後: 和の印 @kani(d3dx_written_registers)
-    #[flux_rs::spec(fn(Self, Self) -> Self)]
     pub const fn with(self, other: Channels) -> Channels {
         Channels(self.0 | other.0)
     }
@@ -209,7 +207,6 @@ pub fn selector(suffix: &str) -> Result<Selector, Refusal> {
 /// - 後: 種類・番号と、16 ビット目からの書き込みの印 @test(sake::guests asmps10::the_default_host_matches_windows) @kani(d3dx_register_words)
 ///
 /// 篩型で絞らない: 登録と印はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(Register, Channels) -> u32)]
 pub fn destination(register: Register, mask: Channels) -> u32 {
     register.bank.word() | u32::from(register.number) | u32::from(mask.0) << 16
 }
@@ -220,7 +217,6 @@ pub fn destination(register: Register, mask: Channels) -> u32 {
 /// - 後: 種類・番号と、16 ビット目からの選び方 (そのままなら 0xE4、透明度なら 0xFF) @test(sake::guests asmps10::the_default_host_matches_windows) @kani(d3dx_register_words)
 ///
 /// 篩型で絞らない: 登録はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(Register, bool) -> u32)]
 pub fn source(register: Register, alpha: bool) -> u32 {
     let swizzle = if alpha { 0x00FF_0000 } else { 0x00E4_0000 };
     register.bank.word() | u32::from(register.number) | swizzle
@@ -230,7 +226,6 @@ pub fn source(register: Register, alpha: bool) -> u32 {
 ///
 /// # 契約
 /// - 後: 透明度を選べば透明度だけ、内積は赤・緑・青、他は書く印と同じ @test(sake::guests asmps10::the_default_host_matches_windows) @kani(d3dx_reads_of_a_source)
-#[flux_rs::spec(fn(Channels, bool, bool) -> Channels)]
 pub const fn reads(target: Channels, alpha: bool, product: bool) -> Channels {
     if alpha {
         Channels::ALPHA

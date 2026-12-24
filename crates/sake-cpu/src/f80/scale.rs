@@ -73,7 +73,6 @@ impl F80 {
     }
 
     /// 0 でない有限の値を 0 へ向けて丸めた整数 (`SCALE_LIMIT` を超える大きさは `SCALE_LIMIT` に、0 か NaN か無限大は 0)。
-    #[flux_rs::spec(fn(Self) -> i64)]
     fn truncated(self) -> i64 {
         if !matches!(self.class(), Class::Normal | Class::Denormal) {
             return 0;

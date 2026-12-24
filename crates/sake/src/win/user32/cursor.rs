@@ -109,7 +109,6 @@ pub const FIRST_SHOWN: i32 = -1;
 /// - 後: `show` なら `count + 1`、他は `count - 1` (32 ビットで回る) @kani(user_cursor_shown_after)
 ///
 /// 篩型で絞らない: 数はどの値でも (回る足し算だけ)
-#[flux_rs::spec(fn(i32, bool) -> i32)]
 pub const fn shown_after(count: i32, show: bool) -> i32 {
     if show { count.wrapping_add(1) } else { count.wrapping_sub(1) }
 }
@@ -121,7 +120,6 @@ impl Cursors {
     /// - 後: 最後の ShowCursor の答え。呼んでいなければ [`FIRST_SHOWN`] @test(sake::guests cursorinfo_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, ThreadId) -> i32)]
     pub(super) fn count(&self, thread: ThreadId) -> i32 {
         self.shown.get(&thread).copied().unwrap_or(FIRST_SHOWN)
     }
@@ -133,7 +131,6 @@ impl Cursors {
     /// - 後: 作ったときの面と熱点 @test(sake::guests iconinfo::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Hcursor) -> Option<&Cursor>)]
     pub(super) fn drawn(&self, handle: Hcursor) -> Option<&Cursor> {
         self.cursors.get(&handle)
     }
@@ -144,7 +141,6 @@ impl Cursors {
     /// - 後: 資源のアイコンの共有のハンドルか、ExtractIconA のアイコンなら真 @test(undrawn_pictures_are_refused)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Hcursor) -> bool)]
     pub(super) fn undrawn(&self, handle: Hcursor) -> bool {
         self.is_shared_icon(handle) || self.is_extracted(handle)
     }
@@ -205,7 +201,6 @@ impl Cursors {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32, &crate::pe::Key, IconSize) -> Option<Hcursor>)]
     pub fn shared_icon(&self, module: u32, name: &crate::pe::Key, size: IconSize) -> Option<Hcursor> {
         self.icons.get(&(module, name.clone(), size)).copied()
     }
@@ -309,7 +304,6 @@ impl Cursors {
 /// - 後: 2 バイトへ揃えた行の長さ × 高さ (あふれは飽和) @test(the_cursor_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 const fn plane_len(width: u32, height: u32) -> u32 {
     (width.saturating_add(15) / 16).saturating_mul(2).saturating_mul(height)
 }

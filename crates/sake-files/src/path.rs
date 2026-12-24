@@ -55,7 +55,6 @@ impl<'a> Path<'a> {
     ///
     /// 篩型で絞らない: 名前はどの長さでも
     #[must_use]
-    #[flux_rs::spec(fn(&[u8]) -> Path)]
     pub const fn here(name: &'a [u8]) -> Path<'a> {
         Path { from: From::Current, name }
     }
@@ -456,7 +455,6 @@ impl<S: Store> Files<S> {
     /// - 後: 根からたどると今のディレクトリに着く @test(files_match_linux)
     ///
     /// 篩型で絞らない: 数を受け取らない
-    #[flux_rs::spec(fn(&Self) -> Result<Vec<u8>, Failure>)]
     pub fn current(&self) -> Answer<Vec<u8>> {
         match self.rules.names {
             Names::Exact => self.tree.path(self.current),

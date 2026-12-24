@@ -28,7 +28,6 @@
 /// - 後: `dir` の部分に `entry` を足して畳んだ道筋 @test(sake::guests tmpattr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (足して畳むだけ)
-#[flux_rs::spec(fn(&HostPath, &Wtf8) -> FoldedPath)]
 fn entry_path(dir: &HostPath, entry: &Wtf8) -> FoldedPath {
     let mut parts = dir.parts().to_vec();
     parts.push(entry.clone());
@@ -131,7 +130,6 @@ impl Finds {
     /// - 後: 渡したハンドルの範囲と間隔にあり、開いていなければ真 @test(sake::guests findfile::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 手はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     fn closed(&self, handle: u32) -> bool {
         given(handle, self.next) && !self.open.contains_key(&handle)
     }
@@ -143,7 +141,6 @@ impl Finds {
 /// - 後: 最初の番号から `next` の前までの、間隔に合う番号だけ真。INVALID_HANDLE_VALUE は渡さないので偽 @kani(find_handles_given) @test(sake::guests findfile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 const fn given(handle: u32, next: u32) -> bool {
     FIRST_HANDLE <= handle && handle < next && handle.wrapping_sub(FIRST_HANDLE).is_multiple_of(HANDLE_STEP)
 }
@@ -155,7 +152,6 @@ const fn given(handle: u32, next: u32) -> bool {
 /// - 後: 名前を頼まれた形にして 0 の 1 文字を足したバイト列と、0 の 1 文字。どちらの欄の残りにも Windows は触れない (guest/findex.golden の touched) @test(sake::guests findex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&Wtf8, Chars, CodePage) -> Result<(Vec<u8>, &[u8]), Kernel32Case>)]
 fn name_fields(name: &Wtf8, chars: Chars, code_page: CodePage) -> Result<(Vec<u8>, &'static [u8]), Kernel32Case> {
     let (mut bytes, end): (Vec<u8>, &'static [u8]) = match chars {
         Chars::Ansi => (encode_name(name, code_page).map_err(|_| Kernel32Case::NameNotAnsi)?, &[0]),
@@ -214,7 +210,6 @@ fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
 /// - 後: 根のディレクトリは 0 (Windows 実機 guest/rootfind.golden)、他は 2 (guest/findfile.golden) @test(sake::guests rootfind::the_default_host_matches_windows) @kani(find_dot_entries)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(bool) -> usize)]
 #[must_use]
 pub const fn dot_entries(root: bool) -> usize {
     if root { 0 } else { 2 }
@@ -355,7 +350,6 @@ fn find_first_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (u32, u32)) 
 /// - 後: 返す面が FindExInfoStandard (0) か FindExInfoBasic (1) なら真、他は偽 (ERROR_INVALID_PARAMETER) @test(sake::guests findex::the_default_host_matches_windows) @kani(find_ex_levels)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(u32, u32, u32, u32) -> Result<bool, Kernel32Case>)]
 const fn ex_level(level: u32, search: u32, filter: u32, flags: u32) -> Result<bool, Kernel32Case> {
     match (search, filter, flags) {
         (0 | 1, 0, 0 | 2) => Ok(level < 2),

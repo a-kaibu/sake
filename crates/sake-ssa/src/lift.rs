@@ -102,7 +102,6 @@ pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLim
 #[must_use]
 ///
 /// 篩型で絞らない: 番地は巡回し、切れ端はどの長さでも (get が範囲を確かめる)
-#[flux_rs::spec(fn(u32, &[u8], Option<Gate>, BlockLimit) -> Block)]
 pub fn lift_bytes(start: u32, bytes: &[u8], gate: Option<Gate>, limit: BlockLimit) -> Block {
     lift_with(start, gate, limit, |eip| {
         let offset = usize::try_from(eip.wrapping_sub(start)).ok()?;
@@ -111,7 +110,6 @@ pub fn lift_bytes(start: u32, bytes: &[u8], gate: Option<Gate>, limit: BlockLimi
 }
 
 /// 上限 `limit`、境界、解読、持ち上げ、分岐の順で終端を判定し、命令ごとに statepoint を残す。
-#[flux_rs::spec(fn<F>(u32, Option<Gate>, BlockLimit, F) -> Block)]
 fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limit: BlockLimit, mut fetch: F) -> Block {
     let mut b = Builder::default();
     let (regs, flags) = b.entry();
@@ -142,7 +140,6 @@ fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limi
 /// - 後: 上限 `limit` の命令の数、二つ目からの命令の `gate` の入口、`take` が断った理由の順に確かめて、足した命令の次の番地と理由 @test(a_long_run_stops_at_the_limit) @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(x64_blocks_and_their_rewrites_match_the_reference)
 ///
 /// 篩型で絞らない: 番地は巡回し、どの値でもよい
-#[flux_rs::spec(fn<A, F>(A, Option<Gate<A>>, BlockLimit, F) -> (A, Stop))]
 pub(crate) fn walk<A: Copy + Ord, F: FnMut(A) -> Result<(A, bool), Stop>>(start: A, gate: Option<Gate<A>>, limit: BlockLimit, mut take: F) -> (A, Stop) {
     let (mut at, mut count) = (start, 0usize);
     loop {

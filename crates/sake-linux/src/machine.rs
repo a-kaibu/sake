@@ -53,7 +53,6 @@ pub trait Machine {
     /// - 後: 実行できる命令の組だけのビット @test(the_first_stack_is_the_one_linux_makes)
     ///
     /// 篩型で絞らない: 旗の組だけを返す
-    #[flux_rs::spec(fn(&Self) -> u64)]
     fn features(&self) -> u64;
 
     /// 実行ファイルを始める状態にする。`pointer` はスタックポインタ。
@@ -69,7 +68,6 @@ pub trait Machine {
     fn start(&mut self, entry: u64, pointer: u64) -> Result<(), End>;
 
     /// 次に実行する命令の番地。
-    #[flux_rs::spec(fn(&Self) -> u64)]
     fn pc(&self) -> u64;
 
     /// `left` 個までの命令を実行し、止まった理由と実行した数を返す。

@@ -59,7 +59,6 @@ fn create_semaphore_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, initial, maxim
 /// - 後: 指定の数をそのまま @kani(semaphore_counts)
 ///
 /// 篩型で絞らない: 数はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32, u32) -> Option<(u32, u32)>)]
 const fn counts(initial: u32, maximum: u32) -> Option<(u32, u32)> {
     let (first, most) = (initial.cast_signed(), maximum.cast_signed());
     if most <= 0 || first < 0 || first > most { None } else { Some((initial, maximum)) }

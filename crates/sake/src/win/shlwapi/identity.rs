@@ -42,7 +42,6 @@ pub(super) struct Asked {
 /// - 後: Windows 11 Home の 32 ビットのプロセスに当たる種類だけ真。種類 0x0E・0x1C は初めだけ、0x23 はいつも、最後のエラーを変える @kani(os_kinds) @test(sake::guests shlmisc_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32, Asked) -> (bool, Option<WinError>))]
 const fn os_answer(kind: u32, asked: Asked) -> (bool, Option<WinError>) {
     let holds = matches!(kind, 0x01 | 0x03 | 0x04 | 0x07 | 0x12 | 0x13 | 0x14 | 0x19 | 0x1A | 0x1E | 0x25 | 0x28 | 0x29 | 0x2B);
     let error = match kind {

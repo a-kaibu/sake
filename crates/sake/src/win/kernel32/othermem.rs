@@ -52,7 +52,6 @@ const LANE: usize = 16;
 /// - 後: 他は `Ok` (guest/othermem.golden の handle access) @kani(memory_rights) @test(sake::guests othermem::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Result<(), WinError>)]
 const fn can_query(access: u32) -> Result<(), WinError> {
     let both = OPERATION | WRITE;
     if access & both == both { Ok(()) } else { granted(access, QUERY) }
@@ -77,7 +76,6 @@ enum Writing {
 /// - 後: 書ける権限 (書くまでの写しを含む) なら見張りがあっても [`Writing::Plain`]、実行と読むだけの権限なら [`Writing::Opened`]、それに見張りがあれば [`Writing::Skipped`]、他は [`Writing::Refused`] (guest/othermem.golden の first protection) @kani(writing_by_protection) @test(sake::guests othermem::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: `PAGE_*` は値の集まりで、範囲で述べる数ではない
-#[flux_rs::spec(fn(u32) -> Writing)]
 const fn writing(protect: u32) -> Writing {
     match (protect & 0xFF, protect & 0x100 != 0) {
         (0x04 | 0x08 | 0x40 | 0x80, _) => Writing::Plain,
@@ -93,7 +91,6 @@ const fn writing(protect: u32) -> Writing {
 /// - 後: 64 以上なら 64、16 以上なら 16、他は 0 で、`rest` を超えない @kani(copy_steps_and_whole_copies)
 ///
 /// 篩型で絞らない: 残りはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(usize) -> usize)]
 const fn step(rest: usize) -> usize {
     match rest {
         64.. => 64,
@@ -108,7 +105,6 @@ const fn step(rest: usize) -> usize {
 /// - 後: 範囲の外なら 0 の並び @kani(copy_steps_and_whole_copies)
 ///
 /// 篩型で絞らない: 位置はどの値でも (外なら 0)
-#[flux_rs::spec(fn(&[u8], usize) -> [u8; _])]
 fn load<const N: usize>(memory: &[u8], at: usize) -> [u8; N] {
     memory.get(at..).and_then(<[u8]>::first_chunk).copied().unwrap_or([0; N])
 }
@@ -136,7 +132,6 @@ fn store(memory: &mut [u8], at: usize, bytes: &[u8]) {
 /// - 後: `source` と同じ長さ。重ならなければ `source` のまま、重なれば書いた後に読む所は写したばかりの内容 @kani(copy_steps_and_whole_copies) @test(far_overlaps_repeat_the_first_bytes) @test(sake::guests pagemarks::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 重なりの幅はどの値でも (外は読み書きしない)
-#[flux_rs::spec(fn(&[u8], usize, usize) -> Vec<u8>)]
 fn smeared(source: &[u8], ahead: usize, skew: usize) -> Vec<u8> {
     let mut memory = source.to_vec();
     memory.resize(source.len().saturating_add(ahead), 0);
@@ -265,7 +260,6 @@ fn counted(ctx: &mut Ctx<'_, '_, Kernel32>, count: u32, done: u32, outcome: Resu
 /// - 後: 全て写したなら `Ok` @kani(memory_rights)
 ///
 /// 篩型で絞らない: 個数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Result<(), WinError>)]
 const fn whole(done: u32, size: u32) -> Result<(), WinError> {
     if done == size { Ok(()) } else { Err(WinError::PARTIAL_COPY) }
 }

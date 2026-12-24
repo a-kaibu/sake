@@ -114,7 +114,6 @@ impl Operation {
     /// - 後: 番号の演算 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (列挙に無い番号も実機の値がある)
-    #[flux_rs::spec(fn(u32) -> Self)]
     const fn of(code: u32) -> Self {
         match code {
             1 => Operation::Disable,
@@ -151,7 +150,6 @@ impl Operation {
     ///
     /// # 契約
     /// - 後: 演算の式に出る引数が真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> [bool; _])]
     const fn reads(self) -> [bool; 3] {
         match self {
             Operation::First { .. } => [false, true, false],
@@ -165,7 +163,6 @@ impl Operation {
     ///
     /// # 契約
     /// - 後: BLENDTEXTUREALPHA と BLENDTEXTUREALPHAPM なら真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> bool)]
     const fn mixes_texture(self) -> bool {
         matches!(self, Operation::Mix(Share::Texture) | Operation::MixPremultiplied)
     }
@@ -205,7 +202,6 @@ impl Argument {
     /// - 後: 読む色と二つの印 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     const fn of(word: u32) -> Option<Self> {
         let source = match word & !0x30 {
             0 => Source::Diffuse,
@@ -222,7 +218,6 @@ impl Argument {
     ///
     /// # 契約
     /// - 後: 二つの印のどちらも無い引数 @test(sake::guests d3d8rules::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Source) -> Self)]
     const fn plain(source: Source) -> Self {
         Argument { source, replicate: false, complement: false }
     }
@@ -245,7 +240,6 @@ impl Combine {
     /// - 後: 読む引数だけを持つ演算 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(u32, [u32; _]) -> Option<Self>)]
     fn of(operation: u32, arguments: [u32; 3]) -> Option<Self> {
         let operation = Operation::of(operation);
         let mut read = [None; 3];
@@ -263,7 +257,6 @@ impl Combine {
     ///
     /// # 契約
     /// - 後: 演算の読む引数の中にあれば真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, Source) -> bool)]
     fn uses(&self, source: Source) -> bool {
         self.arguments.iter().flatten().any(|argument| argument.source == source)
     }
@@ -272,7 +265,6 @@ impl Combine {
     ///
     /// # 契約
     /// - 後: 引数か、演算の割合がテクスチャなら真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     fn uses_texture(&self) -> bool {
         self.operation.mixes_texture() || self.uses(Source::Texture)
     }
@@ -306,7 +298,6 @@ impl<'a> Stage<'a> {
     /// - 後: 演算を解いた段 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Words, Words, Option<Texture>, Coordinates, ([f32; _], [f32; _])) -> Option<Self>)]
     #[must_use]
     pub fn new(color: Words, alpha: Words, texture: Option<Texture<'a>>, coordinates: Coordinates, (bump, luminance): ([f32; 4], [f32; 2])) -> Option<Self> {
         Some(Stage { color: Combine::of(color.0, color.1)?, alpha: Combine::of(alpha.0, alpha.1)?, texture, coordinates, bump, luminance })
@@ -316,7 +307,6 @@ impl<'a> Stage<'a> {
     ///
     /// # 契約
     /// - 後: 色かアルファの演算が PREMODULATE なら真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     fn premodulates(&self) -> bool {
         let ahead = Operation::First { ahead: true };
         self.color.operation == ahead || self.alpha.operation == ahead
@@ -326,7 +316,6 @@ impl<'a> Stage<'a> {
     ///
     /// # 契約
     /// - 後: 色の演算が DISABLE でなければ真。テクスチャの無い段は、色の演算がテクスチャの引数を読むなら使わない (凹凸の演算は読まない) @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub(super) fn is_on(&self) -> bool {
         let operation = self.color.operation;
         let reads = self.color.uses(Source::Texture) && !matches!(operation, Operation::Bump { .. });
@@ -337,7 +326,6 @@ impl<'a> Stage<'a> {
     ///
     /// # 契約
     /// - 後: 色かアルファの演算が読めば真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     fn uses_texture(&self) -> bool {
         self.color.uses_texture() || self.alpha.uses(Source::Texture) || self.alpha.operation == Operation::Mix(Share::Texture)
     }
@@ -391,42 +379,36 @@ pub(super) trait Varied {
     ///
     /// # 契約
     /// - 後: 画素の中心の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> f32)]
     fn depth(&self) -> f32;
 
     /// カメラからの隔たり (同次の座標)。
     ///
     /// # 契約
     /// - 後: 補間した逆数の逆数 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> f32)]
     fn distance(&self) -> f32;
 
     /// 頂点の色。
     ///
     /// # 契約
     /// - 後: 画素の中心の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> [f32; _])]
     fn diffuse(&self) -> Rgba;
 
     /// 頂点の反射の色。
     ///
     /// # 契約
     /// - 後: 画素の中心の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> [f32; _])]
     fn specular(&self) -> Rgba;
 
     /// 霧の掛からない割合。
     ///
     /// # 契約
     /// - 後: 画素の中心の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> f32)]
     fn fog(&self) -> f32;
 
     /// 段 `stage` のテクスチャの座標。
     ///
     /// # 契約
     /// - 後: 画素の中心の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, usize) -> [f64; _])]
     fn coordinates(&self, stage: usize) -> [f64; 2];
 
     /// 段 `stage` のテクスチャの座標の足跡。
@@ -435,7 +417,6 @@ pub(super) trait Varied {
     /// - 後: 右と下の画素への座標の変化 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 段の番号はどの値でも
-    #[flux_rs::spec(fn(&Self, usize) -> Footprint)]
     fn footprint(&self, stage: usize) -> Footprint;
 }
 
@@ -476,7 +457,6 @@ impl<'a> Chain<'a> {
     ///
     /// # 契約
     /// - 後: 初めの DISABLE の前までの段。続く段のある凹凸の段の前にテクスチャの足りない段があれば、その段の前まで @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&[Stage; _], [f32; _], bool, bool) -> Self)]
     pub(super) fn new(stages: &'a [Stage<'a>; STAGES], factor: Rgba, shines: bool, added: bool) -> Self {
         let mut steps: Vec<Step<'a>> = Vec::new();
         let mut moved = None;
@@ -515,7 +495,6 @@ impl<'a> Chain<'a> {
     ///
     /// # 契約
     /// - 後: 最後に働いた段の CURRENT。働く段が無ければ頂点の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &V) -> [f32; _])]
     pub(super) fn color<V: Varied>(&self, input: &V) -> Rgba {
         let diffuse = input.diffuse();
         let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, texel: None, factor: self.factor };
@@ -550,7 +529,6 @@ impl Stage<'_> {
     /// - 後: 演算があれば演算。DISABLE なら CURRENT のアルファのままで、初めの段だけは色の演算が頂点の色か CURRENT を読まなければ 1 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (0 かどうかだけを見る)
-    #[flux_rs::spec(fn(&Self, usize) -> Opacity)]
     fn opacity(&self, index: usize) -> Opacity {
         let color = &self.color;
         let reads = matches!(color.operation, Operation::Mix(Share::Diffuse | Share::Current)) || color.uses(Source::Diffuse) || color.uses(Source::Current);
@@ -569,7 +547,6 @@ impl Stage<'_> {
     /// - 後: PREMODULATE の演算の段だけに掛けた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(&Self, [f32; _], [f32; _]) -> [f32; _])]
     fn premodulated(&self, [red, green, blue, alpha]: Rgba, [r, g, b, a]: Rgba) -> Rgba {
         let ahead = |combine: &Combine| combine.operation == Operation::First { ahead: true };
         let [red, green, blue] = if ahead(&self.color) { [red * r, green * g, blue * b] } else { [r, g, b] };
@@ -583,7 +560,6 @@ impl Step<'_> {
     /// # 契約
     /// - 拒む: テクスチャが無ければ `None`
     /// - 後: 前が凹凸の段なら、`before` の赤と緑で動かした座標の標本に明るさを掛けた色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &V, [f32; _], Sums) -> Option<[f32; _]>)]
     fn sample<V: Varied>(&self, input: &V, before: Rgba, sums: Sums) -> Option<Rgba> {
         let texture = self.stage.texture.as_ref()?;
         let [u, v] = input.coordinates(self.index);
@@ -607,7 +583,6 @@ impl Step<'_> {
     ///
     /// # 契約
     /// - 後: 色とアルファの演算の、0 から 1 で止めた値。DOTPRODUCT3 はアルファにも同じ値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &Registers, Opacity) -> [f32; _])]
     fn combined(&self, registers: &Registers, opacity: Opacity) -> Rgba {
         let color = &self.stage.color;
         let [zero, one, two] = color.arguments.map(|argument| registers.read(argument, Part::Color));
@@ -660,7 +635,6 @@ impl Registers {
     ///
     /// # 契約
     /// - 後: 選んだ色の、アルファを広げてから 1 から引いた値。無いテクスチャは色が 1 でアルファが CURRENT のもの @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, Option<Argument>, Part) -> [f32; _])]
     fn read(&self, argument: Option<Argument>, part: Part) -> Rgba {
         let Some(Argument { source, replicate, complement }) = argument else { return [0.0; 4] };
         let mut color = match source {
@@ -685,7 +659,6 @@ impl Registers {
     ///
     /// # 契約
     /// - 後: 選んだ色のアルファ。無いテクスチャは 0 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, Share) -> f32)]
     fn share(&self, share: Share) -> f32 {
         let [_, _, _, alpha] = match share {
             Share::Diffuse => self.diffuse,
@@ -704,7 +677,6 @@ impl Pair {
     /// - 後: 演算の式の単精度の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(Self, [f32; _], f32) -> f32)]
     fn value(self, [_, one, two]: [f32; 3], alpha: f32) -> f32 {
         match self {
             Pair::AlphaAddColor => one + alpha * two,
@@ -720,7 +692,6 @@ impl Gain {
     ///
     /// # 契約
     /// - 後: 1・2・4 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> f32)]
     const fn factor(self) -> f32 {
         match self {
             Gain::One => 1.0,
@@ -738,7 +709,6 @@ impl Operation {
     /// - 後: 演算の式の、止める前の単精度の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(Self, [f32; _], &Registers) -> Option<f32>)]
     fn value(self, [zero, one, two]: [f32; 3], registers: &Registers) -> Option<f32> {
         let mix = |share: f32| two + share * (one - two);
         Some(match self {

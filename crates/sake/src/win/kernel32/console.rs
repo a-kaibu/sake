@@ -82,7 +82,6 @@ impl ConsolePages {
     /// - 後: 最後に [`ConsolePages::set`] で置いた番号 @kani(console_pages)
     ///
     /// 篩型で絞らない: 欄を返すだけ
-    #[flux_rs::spec(fn(Self, Side) -> u32)]
     const fn page(self, side: Side) -> u32 {
         match side {
             Side::Input => self.input,
@@ -116,7 +115,6 @@ const REFUSED_PAGES: [u32; 5] = [42, 12000, 99999, 0x101F4, u32::MAX];
 /// - 後: `IsValidCodePage` の測った答えと同じで、[`REFUSED_PAGES`] は偽 @kani(console_page_validity) @test(sake::guests conpages::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<bool>)]
 fn usable(page: u32) -> Option<bool> {
     if REFUSED_PAGES.contains(&page) { Some(false) } else { measured_validity(page) }
 }

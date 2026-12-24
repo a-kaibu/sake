@@ -42,7 +42,6 @@ pub(super) enum Region {
 /// - 後: 0x411 は 932、0x409 は 1252、0 は `default`、0x7777 は誤り @test(sake::guests ctypea::the_default_host_matches_windows) @kani(ansi_regions)
 ///
 /// 篩型で絞らない: 地域はどの値でも (測った値で分けるだけ)
-#[flux_rs::spec(fn(u32, CodePage) -> Option<Region>)]
 pub(super) const fn region(locale: u32, default: CodePage) -> Option<Region> {
     match locale {
         0 => Some(Region::Known(default)),
@@ -60,7 +59,6 @@ pub(super) const fn region(locale: u32, default: CodePage) -> Option<Region> {
 /// - 後: 932 の変換できない組は U+30FB、1252 は表の文字 @test(sake::guests ctypea::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], CodePage) -> Result<Vec<u16>, End>)]
 fn widened(bytes: &[u8], code_page: CodePage) -> Result<Vec<u16>, End> {
     match code_page {
         CodePage::Western => Ok(bytes.iter().map(|&byte| western_unit(byte)).collect()),
@@ -75,7 +73,6 @@ fn widened(bytes: &[u8], code_page: CodePage) -> Result<Vec<u16>, End> {
 /// - 後: 表の文字のバイト、U+0081・U+008D・U+008F・U+0090・U+009D は同じ値、U+0191 (小文字の ƒ の大文字) は最も近い 0x83 @test(sake::guests ctypea::the_default_host_matches_windows) @kani(ansi_western_round_trip)
 ///
 /// 篩型で絞らない: 単位はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16) -> Option<u8>)]
 pub(super) fn western_back(unit: u16) -> Option<u8> {
     match unit {
         0x81 | 0x8D | 0x8F | 0x90 | 0x9D => u8::try_from(unit).ok(),
@@ -100,7 +97,6 @@ pub(super) struct Narrowed {
 /// - 後: 入る文字までのバイトと、足りずに止まったか。二バイトの文字は分けない @test(sake::guests ctypea::the_default_host_matches_windows) @kani(ansi_narrowed_fits)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u16], CodePage, Option<usize>) -> Option<Narrowed>)]
 pub(super) fn narrowed(units: &[u16], code_page: CodePage, room: Option<usize>) -> Option<Narrowed> {
     match code_page {
         CodePage::Japanese => {

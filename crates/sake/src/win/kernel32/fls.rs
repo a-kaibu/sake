@@ -49,7 +49,6 @@ impl Index {
     /// - 後: 1 から 4079 なら番号 @kani(fls_index_rules)
     ///
     /// 篩型で絞らない: 番号はゲストの値で、u32 の全ての値をとる (範囲の外は None)
-    #[flux_rs::sig(fn(&str, u32) -> Result<Option<Index>, End>)]
     fn of(api: &'static str, raw: u32) -> Result<Option<Index>, End> {
         match raw {
             0 => Err(unsupported(api, Kernel32Case::FlsIndexZero)),
@@ -64,7 +63,6 @@ pub(in crate::win) struct Raw(u32);
 
 impl FromArg for Raw {
     /// 篩型で絞らない: 番号はゲストの値で、u32 の全ての値をとる
-    #[flux_rs::sig(fn(u32) -> Raw)]
     fn from_arg(raw: u32) -> Self {
         Raw(raw)
     }
@@ -169,7 +167,6 @@ impl Fls {
     /// - 後: 使っている番号のうち後始末の関数があり 0 でない値の、関数と値を番号の順に @test(sake::guests flsexit::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はゲストの値で、u32 の全ての値をとる
-    #[flux_rs::spec(fn(&Fls, BTreeMap<Index, u32>) -> Vec<FlsCleanup>)]
     fn cleanups_of(&self, values: BTreeMap<Index, u32>) -> Vec<FlsCleanup> {
         values.into_iter().filter_map(|(index, value)| self.used.get(&index).filter(|function| **function != 0).map(|function| FlsCleanup { function: *function, value })).collect()
     }
@@ -208,7 +205,6 @@ fn fls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (callback,): (Va,)) -> Result<Repl
 /// - 後: `top` + 1 が上限より小さければその番号、そうでなければ `None` @kani(fls_index_rules)
 ///
 /// 篩型で絞らない: `top` は使っている番号 (0 から 4079) で、範囲は `Index` の作り方が守る
-#[flux_rs::sig(fn(u32) -> Option<Index>)]
 const fn next_index(top: u32) -> Option<Index> {
     match top.checked_add(1) {
         Some(next) if next < LIMIT => Some(Index(next)),
@@ -238,7 +234,6 @@ fn store(values: &mut BTreeMap<Index, u32>, index: Index, value: u32) {
 /// - 後: 置いた値か 0 @test(sake::guests fls::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(&BTreeMap<Index, u32>, Index) -> u32)]
 fn slot(values: &BTreeMap<Index, u32>, index: Index) -> u32 {
     values.get(&index).copied().unwrap_or(0)
 }

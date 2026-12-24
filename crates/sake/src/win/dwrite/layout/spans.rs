@@ -21,7 +21,6 @@ impl Extent {
     /// - 後: 終わりが `first + length` @kani(dwrite_layout_extents) @test(sake::guests dwrange::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの値はどの値でも (和を確かめるだけ)
-    #[flux_rs::spec(fn(u32, u32) -> Option<Self>)]
     pub(in crate::win::dwrite) const fn new(first: u32, length: u32) -> Option<Self> {
         match first.checked_add(length) {
             Some(end) => Some(Self { first, end }),
@@ -36,7 +35,6 @@ impl Extent {
     /// - 後: 両方に入る位置の、初めと終わりの次 @kani(dwrite_layout_spans)
     ///
     /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, u32, u32) -> Option<(u32, u32)>)]
     pub(super) fn shared(self, first: u32, end: u32) -> Option<(u32, u32)> {
         let (from, to) = (first.max(self.first), end.min(self.end));
         (from < to).then_some((from, to))
@@ -68,7 +66,6 @@ impl<T: Clone + PartialEq> Spans<T> {
     ///
     /// # 契約
     /// - 後: 範囲は一つ @test(spans_match_a_plain_array)
-    #[flux_rs::spec(fn(T) -> Self)]
     pub(in crate::win::dwrite) const fn new(value: T) -> Self {
         Self { start: value, changes: Vec::new() }
     }
@@ -77,7 +74,6 @@ impl<T: Clone + PartialEq> Spans<T> {
     ///
     /// # 契約
     /// - 後: 隙間なく続き、初めは 0、終わりは 0xFFFFFFFF @test(spans_match_a_plain_array)
-    #[flux_rs::spec(fn(&Self) -> Vec<Span<T>>)]
     pub(in crate::win::dwrite) fn all(&self) -> Vec<Span<'_, T>> {
         let mut spans = Vec::new();
         let mut open = Span { value: &self.start, first: 0, end: u32::MAX };
@@ -96,7 +92,6 @@ impl<T: Clone + PartialEq> Spans<T> {
     /// - 後: `first <= position` の最後の範囲 @test(spans_match_a_plain_array) @test(sake::guests dwrange::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Span<T>)]
     pub(in crate::win::dwrite) fn at(&self, position: u32) -> Span<'_, T> {
         let after = self.changes.partition_point(|(first, _)| *first <= position);
         let (before, rest) = self.changes.split_at_checked(after).unwrap_or((&self.changes, &[]));

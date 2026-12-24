@@ -99,7 +99,6 @@ impl Resolved {
 }
 
 /// 番地を求める。
-#[flux_rs::spec(fn(&Cpu, Address) -> Result<Resolved, Exit>)]
 pub(super) fn resolve(cpu: &Cpu, at: Address) -> Result<Resolved, Exit> {
     match at {
         Address::Literal(offset) => Ok(Resolved { access: Addr64::new(cpu.pc.wrapping_add(offset)), base: None }),
@@ -124,7 +123,6 @@ pub(super) fn resolve(cpu: &Cpu, at: Address) -> Result<Resolved, Exit> {
 }
 
 /// 基底のレジスタの番地。
-#[flux_rs::spec(fn(&Cpu, Gpr) -> Result<Addr64, Exit>)]
 fn base(cpu: &Cpu, rn: Gpr) -> Result<Addr64, Exit> {
     let at = cpu.get(rn);
     if rn == Gpr::Sp && !at.is_multiple_of(16) {
@@ -134,7 +132,6 @@ fn base(cpu: &Cpu, rn: Gpr) -> Result<Addr64, Exit> {
 }
 
 /// 大きさの倍数でなければならないアクセスの番地。
-#[flux_rs::spec(fn(&Cpu, Gpr, Span) -> Result<Addr64, Exit>)]
 fn aligned(cpu: &Cpu, rn: Gpr, span: Span) -> Result<Addr64, Exit> {
     let at = base(cpu, rn)?;
     if !at.get().is_multiple_of(span.bytes()) {
@@ -178,7 +175,6 @@ pub(super) fn store<B: Bus<Addr64>>(bus: &mut B, at: Addr64, span: Span, value: 
 }
 
 /// 一つのレジスタの幅の大きさ。
-#[flux_rs::spec(fn(Size) -> Span)]
 const fn one_span(size: Size) -> Span {
     match size {
         Size::W => Span::B4,
@@ -187,7 +183,6 @@ const fn one_span(size: Size) -> Span {
 }
 
 /// 二つのレジスタの幅の大きさ。
-#[flux_rs::spec(fn(Size) -> Span)]
 const fn pair_span(size: Size) -> Span {
     match size {
         Size::W => Span::B8,
@@ -196,25 +191,21 @@ const fn pair_span(size: Size) -> Span {
 }
 
 /// 続く二つの値を一つにつなぐ。
-#[flux_rs::spec(fn(Size, u64, u64) -> u128)]
 const fn join(size: Size, low: u64, high: u64) -> u128 {
     wide128(size.cut(low)) | wide128(size.cut(high)).wrapping_shl(size.bits())
 }
 
 /// つないだ値を二つに分ける。
-#[flux_rs::spec(fn(Size, u128) -> (u64, u64))]
 const fn split(size: Size, value: u128) -> (u64, u64) {
     (size.cut(low64(value)), size.cut(low64(value.wrapping_shr(size.bits()))))
 }
 
 /// 組のレジスタの値をつなぐ。
-#[flux_rs::spec(fn(&Cpu, Size, Pair) -> u128)]
 fn pair_value(cpu: &Cpu, size: Size, pair: Pair) -> u128 {
     join(size, cpu.get(pair.low), cpu.get(pair.high))
 }
 
 /// 読んだ値をレジスタの幅へ広げる。
-#[flux_rs::spec(fn(Widen, Span, u64) -> u64)]
 const fn widened(widen: Widen, span: Span, value: u64) -> u64 {
     match widen {
         Widen::Zero => value,
@@ -228,7 +219,6 @@ const fn widened(widen: Widen, span: Span, value: u64) -> u64 {
 }
 
 /// 一つの単位としての演算の、書く値。
-#[flux_rs::spec(fn(AtomicOp, MemSize, u64, u64) -> u64)]
 const fn combine(op: AtomicOp, size: MemSize, old: u64, operand: u64) -> u64 {
     // 大小は、値を 64 ビットの一番上へ寄せて比べる。
     let unused = match size {

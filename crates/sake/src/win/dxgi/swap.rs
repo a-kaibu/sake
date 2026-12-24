@@ -74,7 +74,6 @@ pub(super) enum Flaw {
 /// - 後: 形の並び @test(sake::guests d3d11swap::the_default_host_matches_windows) @kani(dxgi_chain_formats)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Result<Order, Flaw>)]
 pub(super) fn order(format: u32) -> Result<Order, Flaw> {
     if support(format) & DISPLAY == 0 {
         return Err(Flaw::Late(E_INVALIDARG));
@@ -93,7 +92,6 @@ pub(super) fn order(format: u32) -> Result<Order, Flaw> {
 /// - 後: 窓へ写す出し方 (DXGI_SWAP_EFFECT_DISCARD) の、標本が一つの説明 @test(sake::guests d3d11swap::the_default_host_matches_windows) @kani(dxgi_chain_descriptions)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn([u32; _]) -> Result<(), Flaw>)]
 pub(super) fn check(desc: [u32; 12]) -> Result<(), Flaw> {
     let [width, height, format, stereo, samples, quality, usage, buffers, scaling, effect, alpha, flags] = desc;
     match (effect, scaling) {
@@ -117,7 +115,6 @@ pub(super) fn check(desc: [u32; 12]) -> Result<(), Flaw> {
 
 impl Dxgi {
     /// 面 `this` の鎖の番号と状態。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<(Id, &Chain), End>)]
     fn chain(&self, api: &'static str, this: u32) -> Result<(Id, &Chain), End> {
         let id = self.id(api, this)?;
         let Kind::SwapChain(chain) = &self.object(id)?.kind else {
@@ -137,7 +134,6 @@ impl Dxgi {
     }
 
     /// 面 `this` が工場であることを確かめる。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<Id, End>)]
     fn factory(&self, api: &'static str, this: u32) -> Result<Id, End> {
         let id = self.id(api, this)?;
         let Kind::Factory { .. } = self.object(id)?.kind else {

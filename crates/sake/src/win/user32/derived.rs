@@ -44,7 +44,6 @@ struct Holder {
 /// - 後: そのウィンドウと親と様式 @test(sake::guests qlieconf::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, &str, u32) -> Result<Holder, End>)]
 fn holder(user: &User, api: &'static str, hwnd: u32) -> Result<Holder, End> {
     let window = user.window(hwnd).filter(|window| window.role == Role::Guest).ok_or(unsupported(api, User32Case::ControlProcOnOtherWindow))?;
     let Family::Child { parent, .. } = window.family else {
@@ -64,7 +63,6 @@ fn holder(user: &User, api: &'static str, hwnd: u32) -> Result<Holder, End> {
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn application(message: u32) -> bool {
     message >= 0x8000 && message <= 0xBFFF
 }
@@ -76,7 +74,6 @@ const fn application(message: u32) -> bool {
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 const fn measured_style(style: u32, own: u32) -> bool {
     const OPTIONAL: u32 = 0x0600_0000 | 0x0001_0000;
     style & !OPTIONAL == super::family::WS_CHILD | own
@@ -100,7 +97,6 @@ fn text_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
-#[flux_rs::spec(fn(&User, Hwnd) -> bool)]
 pub(super) fn is_list(user: &User, hwnd: Hwnd) -> bool {
     user.derived.values().any(|state| matches!(state, Derived::Combo(combo) if combo.list == hwnd))
 }
@@ -112,7 +108,6 @@ pub(super) fn is_list(user: &User, hwnd: Hwnd) -> bool {
 /// - 後: 他の番号なら何もしない @test(sake::guests qlieconf::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> Result<(), End>)]
 pub(super) fn refuse_list(user: &User, hwnd: Hwnd) -> Result<(), End> {
     if is_list(user, hwnd) {
         return Err(unsupported("ComboLBox", User32Case::ComboListWindow));

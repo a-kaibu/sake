@@ -33,7 +33,6 @@ impl Version {
     /// - 後: [`Version::number`] の逆 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_versions_round_trip)
     ///
     /// 篩型で絞らない: ゲストの渡す番号はどの値でも
-    #[flux_rs::spec(fn(u32) -> Option<Version>)]
     pub(super) const fn of(number: u32) -> Option<Version> {
         match number {
             1 => Some(Version::V10),
@@ -49,7 +48,6 @@ impl Version {
     /// - 後: 1.0 は 1、1.1 は 2、1.2 は 3 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_versions_round_trip)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn number(self) -> u32 {
         match self {
             Version::V10 => 1,
@@ -64,7 +62,6 @@ impl Version {
     /// - 後: 1.1 と 1.2 なら真 @test(sake::guests d3d12root::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn flagged(self) -> bool {
         matches!(self, Version::V11 | Version::V12)
     }
@@ -75,7 +72,6 @@ impl Version {
     /// - 後: 1.2 なら真 @test(sake::guests d3d12root::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn sampler_flagged(self) -> bool {
         matches!(self, Version::V12)
     }
@@ -113,7 +109,6 @@ impl Descriptor {
     /// - 後: [`Descriptor::number`] の逆 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_descriptors_round_trip)
     ///
     /// 篩型で絞らない: ゲストの渡す番号はどの値でも
-    #[flux_rs::spec(fn(u32) -> Option<Descriptor>)]
     pub(super) const fn of(number: u32) -> Option<Descriptor> {
         match number {
             2 => Some(Descriptor::Cbv),
@@ -129,7 +124,6 @@ impl Descriptor {
     /// - 後: CBV は 2、SRV は 3、UAV は 4 @test(sake::guests d3d12root::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn number(self) -> u32 {
         match self {
             Descriptor::Cbv => 2,
@@ -144,7 +138,6 @@ impl Descriptor {
     /// - 後: 同じ名前の族 @test(sake::guests d3d12root::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    #[flux_rs::spec(fn(Self) -> Class)]
     const fn class(self) -> Class {
         match self {
             Descriptor::Cbv => Class::Cbv,
@@ -189,7 +182,6 @@ impl Range {
     /// - 後: サンプラーの範囲は DESCRIPTORS_VOLATILE、他は DATA_VOLATILE も @test(sake::guests d3d12back::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの渡す種類はどの値でも
-    #[flux_rs::spec(fn(u32) -> u32)]
     pub(super) const fn unflagged(kind: u32) -> u32 {
         if kind == RANGE_SAMPLER { DESCRIPTORS_VOLATILE } else { DESCRIPTORS_VOLATILE | DATA_VOLATILE }
     }
@@ -273,7 +265,6 @@ impl Sampler {
     /// - 後: [`Sampler::words`] の逆 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_sampler_words_round_trip)
     ///
     /// 篩型で絞らない: 欄はどの値でも (検査の前)
-    #[flux_rs::spec(fn([u32; 13], u32) -> Sampler)]
     pub(super) const fn of(words: [u32; 13], flags: u32) -> Sampler {
         let [filter, u, v, w, bias, anisotropy, comparison, border, min_lod, max_lod, reg, space, visibility] = words;
         Sampler { filter, address: [u, v, w], bias, anisotropy, comparison, border, min_lod, max_lod, reg, space, visibility, flags }
@@ -285,7 +276,6 @@ impl Sampler {
     /// - 後: d3d12.h の宣言の順の欄 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_sampler_words_round_trip)
     ///
     /// 篩型で絞らない: 欄を写すだけ
-    #[flux_rs::spec(fn(&Self) -> [u32; 13])]
     pub(super) const fn words(&self) -> [u32; 13] {
         let [u, v, w] = self.address;
         [self.filter, u, v, w, self.bias, self.anisotropy, self.comparison, self.border, self.min_lod, self.max_lod, self.reg, self.space, self.visibility]

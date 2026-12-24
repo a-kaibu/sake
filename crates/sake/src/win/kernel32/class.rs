@@ -54,7 +54,6 @@ impl Class {
     /// - 後: 種類の *_PRIORITY_CLASS の値 (どれも違う一つのビット) @kani(priority_classes)
     ///
     /// 篩型で絞らない: 整数を受け取らず、答えは種類ごとに決まる
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn bit(self) -> u32 {
         match self {
             Class::Idle => 0x40,
@@ -72,7 +71,6 @@ impl Class {
     /// - 後: 種類の低い順に 4・6・8・10・13・24 @kani(priority_classes) @test(sake::guests procthr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず、答えは種類ごとに決まる
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(in crate::win) const fn base(self) -> u32 {
         match self {
             Class::Idle => 4,
@@ -91,7 +89,6 @@ impl Class {
     /// - 後: 含むビットの種類のうち最も低いもの @kani(priority_classes) @test(sake::guests procthr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Class>)]
     fn of(bits: u32) -> Option<Class> {
         Class::ALL.into_iter().find(|class| bits & class.bit() != 0)
     }

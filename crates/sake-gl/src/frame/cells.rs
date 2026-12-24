@@ -24,7 +24,6 @@ const COLOR: u32 = 0x00ff_ffff;
 ///
 /// 篩型で絞らない: ビット数は形式の表が決める
 #[must_use]
-#[flux_rs::spec(fn(u8) -> u8)]
 pub const fn largest(bits: u8) -> u8 {
     match bits {
         0 => 0,
@@ -56,7 +55,6 @@ impl Channels {
     ///
     /// 篩型で絞らない: ビット数は形式の表が決める
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> [u8; 3])]
     pub const fn bits(self) -> [u8; 3] {
         let [(red, _), (green, _), (blue, _)] = self.rgb;
         [red, green, blue]
@@ -69,7 +67,6 @@ impl Channels {
     ///
     /// 篩型で絞らない: 成分は形式のビット数に収まる値だけを渡す
     #[must_use]
-    #[flux_rs::spec(fn(Self, [u8; 3]) -> u32)]
     pub fn pack(self, rgb: [u8; 3]) -> u32 {
         let value = self.rgb.iter().zip(rgb).fold(0, |value, ((_, place), channel)| value | u32::from(channel) << (place & 31));
         if self.bright && value != 0 { value | 8 } else { value }
@@ -82,7 +79,6 @@ impl Channels {
     ///
     /// 篩型で絞らない: どの画素の値でも
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> [u8; 3])]
     pub fn unpack(self, raw: u32) -> [u8; 3] {
         // 16 色の表の暗い半分の成分 (0x80 と 0xc0) は、1 ビットに切り捨てると 0。
         if self.bright && raw & 8 == 0 {
@@ -112,7 +108,6 @@ impl Cells {
     ///
     /// 篩型で絞らない: パレットの数はどれでも
     #[must_use]
-    #[flux_rs::spec(fn(Format, bool, &[[u8; 3]]) -> Cells)]
     pub fn new(format: Format, six: bool, palette: &[[u8; 3]]) -> Cells {
         let channels = if six && matches!(format.color, Color::Bits16) { Channels::SIX } else { Channels::new(format) };
         let translated = match (format.kind, format.color) {
@@ -141,7 +136,6 @@ impl Cells {
     ///
     /// 篩型で絞らない: どの番号でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
     pub fn encode(&self, value: u32) -> u32 {
         if self.colors.is_empty() { value } else { self.colors.get(index(value)).copied().unwrap_or(0) }
     }
@@ -153,7 +147,6 @@ impl Cells {
     ///
     /// 篩型で絞らない: どの番号でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
     pub fn uneven(&self, value: u32) -> u32 {
         if self.colors.is_empty() { value } else { value.checked_sub(1).map_or(0, |before| self.encode(before) >> 8) }
     }
@@ -165,7 +158,6 @@ impl Cells {
     ///
     /// 篩型で絞らない: どの画素の値でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
     pub fn decode(&self, raw: u32) -> u32 {
         if self.colors.is_empty() {
             return raw;

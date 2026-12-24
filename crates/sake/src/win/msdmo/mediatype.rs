@@ -65,7 +65,6 @@ impl From<End> for Stop {
 /// - 後: 成功は S_OK、他は途中で決まった答え @test(sake::guests mediatype::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(Result<(), Stop>) -> Result<Reply, End>)]
 fn finished(done: Result<(), Stop>) -> Result<Reply, End> {
     match done {
         Ok(()) => Ok(Reply::Return(S_OK)),
@@ -109,7 +108,6 @@ fn pair(ctx: &mut Ctx<'_, '_, Msdmo>, at: u32) -> Result<[u32; 2], Stop> {
 /// - 後: 他は何もしない @test(sake::guests mediatype::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(bool) -> Result<(), Stop>)]
 const fn refuse_null(null: bool) -> Result<(), Stop> {
     if null { Err(Stop::Reply(Reply::Return(E_POINTER))) } else { Ok(()) }
 }
@@ -157,7 +155,6 @@ fn initialize(ctx: &mut Ctx<'_, '_, Msdmo>, at: u32, size: u32) -> Result<u32, S
 /// - 後: 大きさか番地が 0 なら 0、他は大きさ @kani(dmo_copied_format)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストの型の欄)
-#[flux_rs::spec(fn([u32; 2]) -> u32)]
 const fn copied([size, format]: [u32; 2]) -> u32 {
     if format == 0 { 0 } else { size }
 }

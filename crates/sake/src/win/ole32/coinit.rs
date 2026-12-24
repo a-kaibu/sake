@@ -97,7 +97,6 @@ impl Com {
     /// - 後: 初期化していなければ 0、他はその回数 @test(sake::guests oleinit::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 回数は u32 の全ての値をとる
-    #[flux_rs::sig(fn(&Self, ThreadId) -> u32)]
     fn count(&self, thread: ThreadId) -> u32 {
         self.entered.get(&thread).map_or(0, |entered| entered.count.get())
     }
@@ -142,7 +141,6 @@ impl Com {
 /// - 後: `state` を黄金比の定数だけ進めた値を混ぜた 64 ビット (異なる `state` は異なる値) @test(guids_are_version_4_and_differ)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u64) -> u64)]
 const fn mix(state: u64) -> u64 {
     let mut z = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -156,7 +154,6 @@ const fn mix(state: u64) -> u64 {
 /// - 後: 番号を混ぜた 128 ビットの、Data3 の上位 4 ビットを版 4、Data4[0] の上位 2 ビットを変種 0b10 にしたもの (番号ごとに違う) @kani(ole_guid_version) @test(guids_are_version_4_and_differ)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u64) -> [u8; 16])]
 fn guid(serial: u64) -> [u8; 16] {
     let low = mix(serial.wrapping_mul(2));
     let high = mix(serial.wrapping_mul(2).wrapping_add(1));
@@ -220,7 +217,6 @@ fn co_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (u32,)) -> Result<Re
 /// - 後: 0 は複数、他は一本 @kani(apartment_rules)
 ///
 /// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32) -> Option<Apartment>)]
 const fn apartment_of(flags: u32) -> Option<Apartment> {
     match flags {
         0 => Some(Apartment::Multi),
@@ -315,7 +311,6 @@ enum InitStep {
 /// - 後: 初期化していなければ種類 `wanted` で回数 1 の `First`、同じ種類なら種類を保って回数を一つ足した `Again` (尽きていれば `Exhausted`)、違う種類なら `Changed` @kani(init_step_rule)
 ///
 /// 篩型で絞らない: 回数は u32 の全ての値をとる
-#[flux_rs::sig(fn(Option<Entered>, Apartment) -> InitStep)]
 const fn init_step(now: Option<Entered>, wanted: Apartment) -> InitStep {
     let Some(entered) = now else { return InitStep::First(Entered { apartment: wanted, count: core::num::NonZeroU32::MIN }) };
     match (entered.apartment, wanted) {
@@ -377,7 +372,6 @@ pub(in crate::win) fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<Reply
 /// - 後: 最後の一回 (回数 1) なら None、他は種類を保って回数を一つ減らした状態 @kani(release_step_rule)
 ///
 /// 篩型で絞らない: 回数は u32 の全ての値をとる
-#[flux_rs::sig(fn(Entered) -> Option<Entered>)]
 const fn release_step(now: Entered) -> Option<Entered> {
     match core::num::NonZeroU32::new(now.count.get().saturating_sub(1)) {
         Some(count) => Some(Entered { apartment: now.apartment, count }),
@@ -401,7 +395,6 @@ enum OleRelease {
 /// - 後: OLE の回数があれば `Release`、どちらも 0 なら `Nothing` @kani(ole_release_rule)
 ///
 /// 篩型で絞らない: 回数は u32 の全ての値をとる
-#[flux_rs::sig(fn(u32, u32) -> Result<OleRelease, Ole32Case>)]
 const fn ole_release(ole: u32, co: u32) -> Result<OleRelease, Ole32Case> {
     match (ole, co) {
         (0, 0) => Ok(OleRelease::Nothing),

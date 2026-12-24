@@ -36,7 +36,6 @@ impl<'a> Inks<'a> {
     /// - 変える: なし
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
     pub(super) const fn stored(&self, raw: u32) -> u32 {
         if !self.mono {
             return raw;
@@ -54,7 +53,6 @@ impl<'a> Inks<'a> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 画素の値はどれでも (色表を引くか写すだけ)
-#[flux_rs::spec(fn(&Gdi, &str, &tile::Tile, &Inks, &Target) -> Result<Vec<u32>, End>)]
 pub(super) fn tile_cells(gdi: &Gdi, api: &'static str, tile: &tile::Tile, inks: &Inks<'_>, target: &Target) -> Result<Vec<u32>, End> {
     // 文字の色と背景の色が同じ DC では、2 色の面への模様も網かけにならない (guest/dibdither.golden の inks)。
     let attributes = &target.dc.attributes;
@@ -100,7 +98,6 @@ pub(super) fn tile_cells(gdi: &Gdi, api: &'static str, tile: &tile::Tile, inks: 
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 画素の値はどれでも (明るさにするだけ)
-#[flux_rs::spec(fn(&tile::Tile, &[Rgb]) -> Vec<bool>)]
 fn dithered(tile: &tile::Tile, colors: &[Rgb]) -> Vec<bool> {
     let mut levels = Vec::with_capacity(colors.len());
     let (mut darkest, mut lightest) = (u8::MAX, u8::MIN);

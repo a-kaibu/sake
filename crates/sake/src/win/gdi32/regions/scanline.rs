@@ -22,7 +22,6 @@ pub(crate) enum Mode {
 
 impl Mode {
     /// 番号から。測っていない番号なら `None`。
-    #[flux_rs::spec(fn(u32) -> Option<Mode>)]
     pub(crate) const fn of(mode: u32) -> Option<Self> {
         match mode {
             1 => Some(Mode::And),
@@ -36,7 +35,6 @@ impl Mode {
 }
 
 /// 左の昇順に並んだ区間の列を、重なりか接するものを併合した区間の列にする。
-#[flux_rs::spec(fn(Vec<(i64, i64)>) -> Vec<(i64, i64)>)]
 fn coalesce_runs(runs: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
     let mut merged: Vec<(i64, i64)> = Vec::with_capacity(runs.len());
     for (l, r) in runs {
@@ -52,7 +50,6 @@ fn coalesce_runs(runs: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
 }
 
 /// 和。二つの並んだ区間列を一度だけ前へ読む (線形マージ)。
-#[flux_rs::spec(fn(&[(i64, i64)], &[(i64, i64)]) -> Vec<(i64, i64)>)]
 fn or_runs(a: &[(i64, i64)], b: &[(i64, i64)]) -> Vec<(i64, i64)> {
     let mut runs = Vec::with_capacity(a.len().saturating_add(b.len()));
     let (mut i, mut j) = (0usize, 0usize);
@@ -77,7 +74,6 @@ fn or_runs(a: &[(i64, i64)], b: &[(i64, i64)]) -> Vec<(i64, i64)> {
 }
 
 /// 重なり。二つのカーソルを、終わりの早い側から前へ進める。
-#[flux_rs::spec(fn(&[(i64, i64)], &[(i64, i64)]) -> Vec<(i64, i64)>)]
 fn and_runs(a: &[(i64, i64)], b: &[(i64, i64)]) -> Vec<(i64, i64)> {
     let mut out = Vec::new();
     let (mut i, mut j) = (0usize, 0usize);
@@ -98,7 +94,6 @@ fn and_runs(a: &[(i64, i64)], b: &[(i64, i64)]) -> Vec<(i64, i64)> {
 }
 
 /// 差。`b` の区間は `a` を左から右へ追い越さないので、両方の列を一度だけ読む。
-#[flux_rs::spec(fn(&[(i64, i64)], &[(i64, i64)]) -> Vec<(i64, i64)>)]
 fn diff_runs(a: &[(i64, i64)], b: &[(i64, i64)]) -> Vec<(i64, i64)> {
     let mut out = Vec::new();
     let mut j = 0usize;
@@ -141,7 +136,6 @@ fn diff_runs(a: &[(i64, i64)], b: &[(i64, i64)]) -> Vec<(i64, i64)> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[(i64, i64)], &[(i64, i64)], Mode) -> Vec<(i64, i64)>)]
 fn combine_runs(a: &[(i64, i64)], b: &[(i64, i64)], mode: Mode) -> Vec<(i64, i64)> {
     match mode {
         Mode::Copy => a.to_vec(),
@@ -167,7 +161,6 @@ struct BandCursor<'a> {
 
 impl<'a> BandCursor<'a> {
     /// 空でない矩形を上の辺の順に持つ器。
-    #[flux_rs::spec(fn(&[Area]) -> BandCursor)]
     fn new(rects: &'a [Area]) -> BandCursor<'a> {
         let mut rects: Vec<&Area> = rects.iter().filter(|rect| rect.right > rect.left && rect.bottom > rect.top).collect();
         rects.sort_by_key(|rect| (rect.top, rect.bottom, rect.left, rect.right));
@@ -197,7 +190,6 @@ impl<'a> BandCursor<'a> {
 ///
 /// 全ての矩形の上下の辺の位置で帯に分け、帯ごとにモードの演算をし、同じ区間の並びが続く帯は縦に
 /// 繋げる。矩形は上から下へ、同じ上なら左から右へ (guest/gdirgn.golden の GetRegionData の並び)。
-#[flux_rs::spec(fn(&[Area], &[Area], Mode) -> Region)]
 pub(crate) fn combine_scanline(a: &[Area], b: &[Area], mode: Mode) -> Region {
     let mut ys: Vec<i64> = a.iter().chain(b.iter()).flat_map(|rect| [rect.top, rect.bottom]).collect();
     ys.sort_unstable();
@@ -247,7 +239,6 @@ impl Bands {
     }
 
     /// 最後の帯まで閉じた順の矩形の列を返す。
-    #[flux_rs::spec(fn(Self, i64) -> Vec<Area>)]
     fn finish(mut self, bottom: i64) -> Vec<Area> {
         self.close(bottom);
         self.areas
@@ -262,7 +253,6 @@ struct Crossing {
 }
 
 /// 交差を対にする (塗りの形で)。
-#[flux_rs::spec(fn(&[Crossing], bool) -> Vec<(&Crossing, &Crossing)>)]
 fn pair_crossings(crossings: &[Crossing], winding: bool) -> Vec<(&Crossing, &Crossing)> {
     let mut spans = Vec::new();
     if winding {
@@ -300,7 +290,6 @@ struct PolyEdge {
 
 impl PolyEdge {
     /// 行 `y` での交差。
-    #[flux_rs::spec(fn(&Self, i64) -> Crossing)]
     fn crossing(&self, y: i64) -> Crossing {
         let dy = i128::from(self.dy);
         let num = i128::from(self.xt).saturating_mul(dy).saturating_add(i128::from(y.saturating_sub(self.yt)).saturating_mul(i128::from(self.dx)));
@@ -310,7 +299,6 @@ impl PolyEdge {
 
 
 /// i128 を i64 の両端に潰す。
-#[flux_rs::spec(fn(i128) -> i64)]
 fn clamp64(v: i128) -> i64 {
     i64::try_from(v.clamp(i128::from(i64::MIN), i128::from(i64::MAX))).unwrap_or(0)
 }
@@ -328,7 +316,6 @@ fn clamp64(v: i128) -> i64 {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[(i64, i64)], bool) -> Vec<Area>)]
 pub(super) fn polygon_rows(verts: &[(i64, i64)], winding: bool) -> Vec<Area> {
     let ymin = verts.iter().map(|v| v.1).min().unwrap_or(0);
     let ymax = verts.iter().map(|v| v.1).max().unwrap_or(0);

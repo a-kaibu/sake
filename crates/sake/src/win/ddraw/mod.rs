@@ -113,7 +113,6 @@ impl Kind {
     /// - 後: インターフェイスの覚えた本体の番地 @kani(ddraw_faces_lead_to_their_core) @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (返すだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     pub(crate) const fn core(&self) -> Option<u32> {
         match self {
             Self::DrawFace { core, version: _ } | Self::SurfaceFace { core, version: _ } | Self::Texture { core } | Self::Gamma { core } => Some(*core),
@@ -138,7 +137,6 @@ impl Owner {
     /// - 後: `face` に持つ参照は 0 で、面が消えても本体の参照の数は変わらない @kani(ddraw_copies_hold_nothing) @test(sake::guests ddhold::any_working_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (持つだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
     pub(super) const fn borrowed(face: u32) -> Self {
         Self { face, refs: 0 }
     }
@@ -168,7 +166,6 @@ impl Rasterizer {
     /// - 後: ソフトウェアの装置は 6、HAL の装置は 7 @kani(ddraw_device_holds) @test(sake::guests ddshare::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(crate) const fn holds(self) -> u32 {
         match self {
             Self::Rgb | Self::Mmx => 6,
@@ -248,7 +245,6 @@ pub(crate) struct VertexBuffer7 {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 pub(crate) const fn texstate_default(stage: u32, state: u32) -> u32 {
     match state {
         1 | 4 => {
@@ -293,7 +289,6 @@ impl Device {
     /// - 後: 協調レベルも面も無く、表示モードは参照機の既定 (2560×1440・32 ビット) @test(sake::guests ddcaps::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を置くだけ
-    #[flux_rs::spec(fn(DrawVersion, Maker) -> Device)]
     pub(crate) const fn new(version: DrawVersion, maker: Maker) -> Self {
         Self { level: None, exclusive: false, primary: None, d3d: Known::new(), faces: Faces::new(version), maker, screen_dc: None, mode: (2560, 1440, 32) }
     }
@@ -344,7 +339,6 @@ impl Chain {
     /// - 後: 連鎖の裏の面と、ミップマップやキューブマップの根でない面なら真 @test(sake::guests ddrefs::the_default_host_matches_windows) @test(sake::guests ddmips::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub(crate) const fn is_part(&self) -> bool {
         match self {
             Chain::Back { .. } | Chain::Part { .. } => true,
@@ -419,7 +413,6 @@ impl Surface {
     /// - 後: 性質・形式・並び・一意さの数の同じ、キー・データ・Lock・連鎖・DC・付いた物・ほかのインターフェイスの無い面 @test(sake::guests ddkept::the_default_host_matches_windows) @test(sake::guests ddcopies::the_default_host_matches_windows) @test(sake::guests ddrefs::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (置くだけ)
-    #[flux_rs::spec(fn(&Self, u32, SurfaceVersion) -> Surface)]
     pub(super) fn duplicate(&self, face: u32, version: SurfaceVersion) -> Surface {
         Surface {
             owner: Owner::borrowed(face),
@@ -454,7 +447,6 @@ impl Surface {
     /// - 後: 計画の性質・形式・キーと、並びと画素を持ち、Lock・色表・クリッパ・DC・深度の面の無い面 @test(sake::ddraw ddraw::the_ddraw_scenario_matches_windows)
     ///
     /// 篩型で絞らない: 装置の番号と並びはどの値でも (置くだけ)
-    #[flux_rs::spec(fn(Owner, &Plan, Plane, Option<Backing>, SurfaceVersion) -> Surface)]
     pub(super) const fn new(owner: Owner, plan: &Plan, plane: Plane, backing: Option<Backing>, version: SurfaceVersion) -> Surface {
         let Plan { body: _, group: _, caps, described, mipmaps, key, stage, kept } = *plan;
         Surface {
@@ -482,7 +474,6 @@ impl Surface {
     /// - 後: 最後に付けた、違う種類の深度の面のインターフェイス @test(sake::guests dddepth::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 状態を見るだけ
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     pub(crate) fn zbuf(&self) -> Option<u32> {
         self.links.latest(Role::Depth).map(|link| link.to)
     }
@@ -501,7 +492,6 @@ impl Surface {
     }
 
     /// 性質の最初の語に `bits` のどれかがあるか。
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub(crate) const fn is(&self, bits: u32) -> bool {
         self.caps.caps & bits != 0
     }
@@ -540,7 +530,6 @@ impl Palette {
     /// - 後: 8 ビットで ALLOW256 の無い色表の最初と最後の項目 (黒と白) だけ偽 @kani(ddraw_palette_keeps_black_and_white)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(u32, u32) -> bool)]
     pub(crate) const fn writes(caps: u32, index: u32) -> bool {
         caps & 0x44 != 0x4 || (index != 0 && index != 255)
     }
@@ -552,13 +541,11 @@ impl Palette {
     /// - 後: 8 ビットの色表の番号の面と、256 色の色表の組だけ真 @kani(ddraw_palettes_fit_indexed_surfaces)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(u32, Format) -> bool)]
     pub(crate) const fn fits(caps: u32, format: Format) -> bool {
         matches!(format, Format::Indexed8) && Palette::colors(caps) == 256
     }
 
     /// 深さのフラグに応じた色数。
-    #[flux_rs::spec(fn(u32) -> u32)]
     pub(crate) const fn colors(caps: u32) -> u32 {
         if caps & 0x100 != 0 { 2 } else if caps & 0x200 != 0 { 4 } else if caps & 0x1 != 0 { 16 } else { 256 }
     }
@@ -570,7 +557,6 @@ impl Palette {
     /// - 後: 色数に収まる `count` 個の範囲 @kani(ddraw_palette_spans_stay_inside)
     ///
     /// 篩型で絞らない: 番号と数はどの値でも (全関数)
-    #[flux_rs::spec(fn(u32, u32, u32) -> Option<core::ops::Range<u32>>)]
     pub(crate) fn span(colors: u32, first: u32, count: u32) -> Option<core::ops::Range<u32>> {
         let end = first.checked_add(count)?;
         (first < end && end <= colors).then_some(first..end)

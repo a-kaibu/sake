@@ -351,7 +351,6 @@ pub(super) struct Saved {
 }
 
 /// 4 バイトの境へ切り上げた長さ。
-#[flux_rs::spec(fn(usize) -> Option<u32>)]
 fn padded(len: usize) -> Option<u32> {
     u32::try_from(len).ok()?.checked_add(3).map(|len| len & !3)
 }

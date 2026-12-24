@@ -90,7 +90,6 @@ const fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
 /// - 後: `which` の API の答える点 @test(sake::guests dcstate::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄を写すだけ
-#[flux_rs::spec(fn(Attributes, Point) -> [i32; 2])]
 const fn point_of(attributes: Attributes, which: Point) -> [i32; 2] {
     match which {
         Point::BrushOrigin => attributes.brush_origin.told(),
@@ -143,7 +142,6 @@ fn get_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc]: [u32; 1], whic
 }
 
 /// 属性の `which` の値 (読むだけ)。
-#[flux_rs::spec(fn(&Attributes, Value) -> &u32)]
 const fn value_of_readonly(attributes: &Attributes, which: Value) -> &u32 {
     match which {
         Value::Background => &attributes.background.0,
@@ -306,7 +304,6 @@ fn get_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, out]: [u32; 2],
 }
 
 /// POINT の 8 バイト。
-#[flux_rs::spec(fn([i32; 2]) -> [u8; 8])]
 pub(super) const fn point_bytes([x, y]: [i32; 2]) -> [u8; 8] {
     let [x0, x1, x2, x3] = x.to_le_bytes();
     let [y0, y1, y2, y3] = y.to_le_bytes();
@@ -568,7 +565,6 @@ pub enum MapStep {
 /// - 後: 1 は `Text`、0 と 9 以上は `OutOfRange` @kani(gdi_map_mode_step)
 ///
 /// 篩型で絞らない: 形はどの値でも (範囲で分けるだけ)
-#[flux_rs::spec(fn(u32) -> Result<MapStep, Gdi32Case>)]
 pub const fn map_mode_step(mode: u32) -> Result<MapStep, Gdi32Case> {
     if mode == MM_TEXT {
         Ok(MapStep::Text)

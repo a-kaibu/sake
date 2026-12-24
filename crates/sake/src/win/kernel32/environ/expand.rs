@@ -54,7 +54,6 @@ pub(super) enum Fit {
 /// - 後: `size <= units` なら `WideShort(bytes + 1)`、`size < bytes` なら `AnsiShort(bytes)`、他は `Written(bytes)` @kani(expand_fit_rule) @test(sake::guests expandenv_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけで、足すのは checked_add)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<Fit>)]
 pub(super) const fn fit(units: u32, bytes: u32, size: u32) -> Option<Fit> {
     if size <= units {
         return match bytes.checked_add(1) {
@@ -72,7 +71,6 @@ pub(super) const fn fit(units: u32, bytes: u32, size: u32) -> Option<Fit> {
 /// - 後: 書いた変数の `%名前%` を値に替え、無い変数・空の名前・閉じない `%` はそのまま @test(sake::guests expandenv_matches_japanese_windows) @test(environment_names_expand_once)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&Environment, &[u8]) -> Result<Vec<u8>, Kernel32Case>)]
 pub(super) fn expanded(environment: &Environment, source: &[u8]) -> Result<Vec<u8>, Kernel32Case> {
     let mut out = Vec::with_capacity(source.len());
     let mut rest = source;
@@ -116,7 +114,6 @@ pub(super) fn expanded(environment: &Environment, source: &[u8]) -> Result<Vec<u
 /// - 後: 既定の ANSI コードページ `code_page` で UTF-16 にした単位の数と、それを ANSI に戻したバイト @test(sake::guests expandenv_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (変換するだけ)
-#[flux_rs::spec(fn(&[u8], CodePage) -> Option<(usize, Vec<u8>)>)]
 fn measured(text: &[u8], code_page: CodePage) -> Option<(usize, Vec<u8>)> {
     let units = wide(text, code_page)?;
     let back = ansi(&units, code_page)?;

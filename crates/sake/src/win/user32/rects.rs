@@ -46,7 +46,6 @@ pub(super) fn write_rect_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr
 }
 
 /// 空か: 幅か高さが 0 か負。
-#[flux_rs::spec(fn([i32; 4]) -> bool)]
 pub(super) const fn empty([l, t, r, b]: [i32; 4]) -> bool {
     r <= l || b <= t
 }
@@ -98,7 +97,6 @@ fn transform(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [rect, dx, dy]: [u3
 /// - 後: 左右に dx、上下に dy だけ広げる。32 ビットで回り、逆転を直さない @test(exhaustive_rect_displacements)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn([i32; 4], i32, i32) -> [i32; 4])]
 pub(super) const fn inflate([l, t, r, b]: [i32; 4], dx: i32, dy: i32) -> [i32; 4] {
     [l.wrapping_sub(dx), t.wrapping_sub(dy), r.wrapping_add(dx), b.wrapping_add(dy)]
 }
@@ -107,7 +105,6 @@ pub(super) const fn inflate([l, t, r, b]: [i32; 4], dx: i32, dy: i32) -> [i32; 4
 /// - 後: 全体を dx・dy だけ平行移動する。32 ビットで回り、逆転を直さない @test(exhaustive_rect_displacements)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn([i32; 4], i32, i32) -> [i32; 4])]
 pub(super) const fn offset([l, t, r, b]: [i32; 4], dx: i32, dy: i32) -> [i32; 4] {
     [l.wrapping_add(dx), t.wrapping_add(dy), r.wrapping_add(dx), b.wrapping_add(dy)]
 }
@@ -150,7 +147,6 @@ fn combine(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [dst, a, b]: [u32; 3]
 /// - 後: 空でない入力を囲む最小の矩形。両方空なら 0 の矩形 @test(exhaustive_rect_sets)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn([i32; 4], [i32; 4]) -> [i32; 4])]
 pub(super) fn union(a: [i32; 4], b: [i32; 4]) -> [i32; 4] {
     let [al, at, ar, ab] = a;
     let [bl, bt, br, bb] = b;
@@ -166,7 +162,6 @@ pub(super) fn union(a: [i32; 4], b: [i32; 4]) -> [i32; 4] {
 /// - 後: 重なりの矩形。接するだけなら空で、空なら 0 の矩形 @test(exhaustive_rect_sets)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn([i32; 4], [i32; 4]) -> [i32; 4])]
 pub(super) fn intersection([al, at, ar, ab]: [i32; 4], [bl, bt, br, bb]: [i32; 4]) -> [i32; 4] {
     let overlap = [al.max(bl), at.max(bt), ar.min(br), ab.min(bb)];
     if empty(overlap) { [0; 4] } else { overlap }
@@ -176,7 +171,6 @@ pub(super) fn intersection([al, at, ar, ab]: [i32; 4], [bl, bt, br, bb]: [i32; 4
 /// - 後: a から b を引いた点を囲む最小の矩形。a が初めから空ならそのまま、全部引かれたら 0 @test(exhaustive_rect_sets)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn([i32; 4], [i32; 4]) -> [i32; 4])]
 pub(super) fn difference(a: [i32; 4], b: [i32; 4]) -> [i32; 4] {
     let overlap = intersection(a, b);
     if empty(overlap) {

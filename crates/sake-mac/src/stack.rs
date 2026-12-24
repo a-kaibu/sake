@@ -58,7 +58,6 @@ fn align(area: &mut Vec<u8>) {
 ///
 /// 篩型で絞らない: 番地はどの値でも (下回れば None)
 #[must_use]
-#[flux_rs::spec(fn(u64, Option<Taken>, Contents) -> Option<Stack>)]
 pub fn initial(top: u64, taken: Option<Taken>, contents: Contents<'_>) -> Option<Stack> {
     let mut area = Vec::new();
     let mut path = b"executable_path=".to_vec();

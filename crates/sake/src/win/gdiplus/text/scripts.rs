@@ -97,7 +97,6 @@ impl Script {
 /// - 後: 空白は区切らず、改行しない空白は一つの種類、他は字を含む範囲の区切り方 @test(sake::guests gdiprun::the_default_host_matches_windows) @test(sake::guests gdippace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はゲストの値でどの値でも
-#[flux_rs::spec(fn(u16) -> Option<Script>)]
 pub(super) fn script_of(unit: u16) -> Option<Script> {
     match unit {
         SPACE => return Some(Script::Neutral),

@@ -88,13 +88,11 @@ pub fn read(line: &str) -> Option<Timed> {
 }
 
 /// `0x` の十六進を読む。
-#[flux_rs::spec(fn(&str) -> Option<u32>)]
 fn hex(text: &str) -> Option<u32> {
     u32::from_str_radix(text.strip_prefix("0x")?, 16).ok()
 }
 
 /// 資源の量の欄 (全ての種類を順に) を読む。
-#[flux_rs::spec(fn(&[&str]) -> Option<Gauges>)]
 fn read_gauges(fields: &[&str]) -> Option<Gauges> {
     if fields.len() != Gauge::ALL.len() {
         return None;

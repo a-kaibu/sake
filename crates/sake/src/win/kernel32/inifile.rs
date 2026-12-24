@@ -125,7 +125,6 @@ pub struct Answer {
 }
 
 /// 前後を除く空白とタブ。
-#[flux_rs::spec(fn(u16) -> bool)]
 const fn blank(unit: u16) -> bool {
     matches!(unit, 0x20 | 0x09)
 }
@@ -137,7 +136,6 @@ const fn blank(unit: u16) -> bool {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
 #[must_use]
-#[flux_rs::spec(fn(&[u16]) -> &[u16])]
 pub fn trim(units: &[u16]) -> &[u16] {
     let start = units.iter().position(|unit| !blank(*unit)).unwrap_or(units.len());
     let end = units.iter().rposition(|unit| !blank(*unit)).map_or(start, |last| last.saturating_add(1));
@@ -151,7 +149,6 @@ pub fn trim(units: &[u16]) -> &[u16] {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
 #[must_use]
-#[flux_rs::spec(fn(&[u16]) -> (&[u16], bool))]
 pub fn unquote(units: &[u16]) -> (&[u16], bool) {
     match (units.first(), units.last(), units.get(1..units.len().saturating_sub(1))) {
         (Some(first), Some(last), Some(inner)) if units.len() >= 2 && first == last && matches!(*first, 0x22 | 0x27) => (inner, true),
@@ -166,7 +163,6 @@ pub fn unquote(units: &[u16]) -> (&[u16], bool) {
 /// - 後: 測った規則の節の並び (重なる名前も全て、ファイルの順) @test(profile_lines_follow_the_measured_rules) @test(sake::guests profile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u16]) -> Result<Vec<Section>, Kernel32Case>)]
 pub fn parse(text: &[u16]) -> Result<Vec<Section>, Kernel32Case> {
     if text.contains(&0) {
         return Err(Kernel32Case::ProfileNulInFile);
@@ -223,7 +219,6 @@ pub fn parse(text: &[u16]) -> Result<Vec<Section>, Kernel32Case> {
 /// - 後: 長さが同じで、どの位置も同じ単位か ASCII の大文字と小文字の違いだけなら真 @test(profile_lines_follow_the_measured_rules) @kani(profile_names_match_ascii_case)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[u16], &[u16]) -> Result<bool, Kernel32Case>)]
 pub fn same_name(a: &[u16], b: &[u16]) -> Result<bool, Kernel32Case> {
     if a.len() != b.len() {
         return Ok(false);
@@ -257,7 +252,6 @@ pub fn same_name(a: &[u16], b: &[u16]) -> Result<bool, Kernel32Case> {
 /// - 後: 名前が同じ最初の節、無ければ `None` @test(profile_lines_follow_the_measured_rules)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (探すだけ)
-#[flux_rs::spec(fn(&[Section], &[u16]) -> Result<Option<&Section>, Kernel32Case>)]
 fn find_section<'a>(sections: &'a [Section], name: &[u16]) -> Result<Option<&'a Section>, Kernel32Case> {
     for section in sections {
         if same_name(&section.name, name)? {
@@ -274,7 +268,6 @@ fn find_section<'a>(sections: &'a [Section], name: &[u16]) -> Result<Option<&'a 
 /// - 後: 鍵が同じ最初の組、無ければ `None` @test(profile_lines_follow_the_measured_rules)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (探すだけ)
-#[flux_rs::spec(fn(&Section, &[u16]) -> Result<Option<&Pair>, Kernel32Case>)]
 fn find_pair<'a>(section: &'a Section, key: &[u16]) -> Result<Option<&'a Pair>, Kernel32Case> {
     for pair in &section.pairs {
         if same_name(&pair.key, key)? {
@@ -291,7 +284,6 @@ fn find_pair<'a>(section: &'a Section, key: &[u16]) -> Result<Option<&'a Pair>, 
 /// - 後: 入れば `text` と 0 で長さと `fits`、入らなければ `size - 1` バイトと 0 で `size - 1` と `short` @kani(profile_fit_rules) @test(sake::guests profile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&[u8], u32, WinError, WinError) -> Result<Answer, Kernel32Case>)]
 pub fn fit_text(text: &[u8], size: u32, fits: WinError, short: WinError) -> Result<Answer, Kernel32Case> {
     let room = host_len(size).checked_sub(1).ok_or(Kernel32Case::ProfileZeroSize)?;
     let (taken, error) = if text.len() <= room {
@@ -314,7 +306,6 @@ pub fn fit_text(text: &[u8], size: u32, fits: WinError, short: WinError) -> Resu
 /// - 後: 名前をそれぞれ 0 で終えて並べた列と最後の 0 が入ればそれを書いて列の長さ (名前を終える 0 を含み、最後の 0 を含めない) で最後のエラーは 0、入らなければ列の `size - 2` バイトと 0 を二つ書いて `size - 2` で ERROR_MORE_DATA @kani(profile_fit_rules) @test(sake::guests profile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&[Vec<u8>], u32) -> Result<Answer, Kernel32Case>)]
 pub fn fit_list(names: &[Vec<u8>], size: u32) -> Result<Answer, Kernel32Case> {
     if names.is_empty() {
         return Err(Kernel32Case::ProfileEmptyList);
@@ -347,7 +338,6 @@ pub fn fit_list(names: &[Vec<u8>], size: u32) -> Result<Answer, Kernel32Case> {
 /// - 後: 符号 (`+`・`-`) の後の `0x` の 16 進か 10 進の数字を数字でない文字まで読んだ値 (負なら 2 の補数)。数字で始まらなければ 0 @kani(profile_int_rules) @test(sake::guests profile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u16]) -> Result<u32, Kernel32Case>)]
 pub fn parse_int(text: &[u16]) -> Result<u32, Kernel32Case> {
     let (negative, signed) = match text.first() {
         Some(0x2D) => (true, true),
@@ -385,7 +375,6 @@ pub fn parse_int(text: &[u16]) -> Result<u32, Kernel32Case> {
 }
 
 /// 名前の文字を既定の ANSI コードページのバイトにする。
-#[flux_rs::spec(fn(&[u16], CodePage) -> Result<Vec<u8>, Kernel32Case>)]
 fn bytes_of(units: &[u16], code_page: CodePage) -> Result<Vec<u8>, Kernel32Case> {
     ansi(units, code_page).ok_or(Kernel32Case::CharNotIn1252)
 }
@@ -397,7 +386,6 @@ fn bytes_of(units: &[u16], code_page: CodePage) -> Result<Vec<u8>, Kernel32Case>
 /// - 後: 測った規則の戻り値・最後のエラー・入れ物のバイト (モジュールの説明) @test(sake::guests profile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(Option<&[Section]>, &Ask, CodePage) -> Result<Answer, Kernel32Case>)]
 pub fn answer(sections: Option<&[Section]>, ask: &Ask, code_page: CodePage) -> Result<Answer, Kernel32Case> {
     let found = |section: &[u16]| -> Result<Option<&Section>, Kernel32Case> { sections.map_or(Ok(None), |all| find_section(all, section)) };
     match ask {
@@ -443,7 +431,6 @@ pub fn answer(sections: Option<&[Section]>, ask: &Ask, code_page: CodePage) -> R
 /// - 後: 既定の ANSI コードページで UTF-16 にした中身の `parse` @test(sake::guests profile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8], CodePage) -> Result<Vec<Section>, Kernel32Case>)]
 fn sections_of(data: &[u8], code_page: CodePage) -> Result<Vec<Section>, Kernel32Case> {
     if data.starts_with(&[0xFF, 0xFE]) || data.starts_with(&[0xFE, 0xFF]) || data.starts_with(&[0xEF, 0xBB, 0xBF]) {
         return Err(Kernel32Case::ProfileUnicodeFile);

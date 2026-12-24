@@ -82,7 +82,6 @@ enum Sent {
 /// INPUT の 7 語 (type と、28 バイトの共用体の大きい方 MOUSEINPUT の 6 語) を名前のある欄へ分ける。
 /// KEYBDINPUT は wVk・wScan・dwFlags・time・dwExtraInfo、MOUSEINPUT は dx・dy・mouseData・
 /// dwFlags・time・dwExtraInfo。
-#[flux_rs::spec(fn([u32; 7]) -> SentInput)]
 const fn sent_input(words: [u32; 7]) -> SentInput {
     let [kind, first, second, third, fourth, fifth, _extra] = words;
     match kind {
@@ -96,7 +95,6 @@ const fn sent_input(words: [u32; 7]) -> SentInput {
 }
 
 /// 画面 `screen` の、INPUT 一つを出来事にする。
-#[flux_rs::spec(fn([u32; 7], Screen) -> Result<Sent, End>)]
 fn input_event(words: [u32; 7], screen: Screen) -> Result<Sent, End> {
     const API: &str = "SendInput";
     match sent_input(words) {

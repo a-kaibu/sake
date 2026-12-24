@@ -149,7 +149,6 @@ pub(super) fn own_window_or_fail(ctx: &mut Ctx<'_, '_, User>, api: &'static str,
 }
 
 /// ウィンドウの手続きを呼ぶ。手続きは呼ぶ時点のもの (作成の途中で取り替えられていてもよい)。
-#[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32, Arg, Arg, Then) -> Result<Reply, End>)]
 pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg, then: Then) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?;
     Ok(Reply::Call(Callback { target: window.proc_addr, args: vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam], then }))
@@ -185,7 +184,6 @@ fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 整数はアトムとモジュールの値をそのまま渡すだけ
-#[flux_rs::spec(fn(&Ctx<User>, &str, &[u8], u32) -> Result<Option<u16>, End>)]
 pub(super) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8], instance: u32) -> Result<Option<u16>, End> {
     let found = ctx.dll().find_class(key, instance);
     if found.is_none() && super::richedit::present(ctx, key).is_some() {

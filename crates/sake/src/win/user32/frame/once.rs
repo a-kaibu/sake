@@ -111,7 +111,6 @@ enum Role {
 /// - 後: [`ONCE_TRIGGERS`] にあれば `Trigger`、[`ONCE_CLEAN`] の続きにあれば `Clean`、他は `Unknown` @test(the_metricfirst_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i32) -> Role)]
 fn role(index: i32) -> Role {
     if ONCE_TRIGGERS.contains(&index) {
         return Role::Trigger;
@@ -268,7 +267,6 @@ enum FirstCall {
 /// - 後: [`FIRST_PREPARES`] にあれば `Prepares`、[`FIRST_LEAVES`] (0x5A と SM_SHUTTINGDOWN) にあれば `Leaves`、他は `Unmeasured` @test(sake::guests oncemetricall::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i32) -> FirstCall)]
 fn first_call(index: i32) -> FirstCall {
     let within = |spans: &[(i32, i32)]| spans.iter().any(|&(first, last)| first <= index && index <= last);
     if within(&FIRST_PREPARES) {
@@ -288,7 +286,6 @@ fn first_call(index: i32) -> FirstCall {
 /// - 後: 一般の準備と幅の準備を消費するか。状態を変えない @test(sake::metricwide observed_metric_transitions_match_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(MetricsOnce, i32, Role) -> Result<(bool, bool), End>)]
 fn metric_preparation(once: MetricsOnce, index: i32, role: Role) -> Result<(bool, bool), End> {
     const API: &str = "GetSystemMetrics";
     let called = match once.called {

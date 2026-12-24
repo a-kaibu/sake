@@ -76,7 +76,6 @@ impl Slot {
     /// - 後: その番号 @test(sake::guests d3d11views::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self) -> Option<u32>)]
     const fn shared_place(self) -> Option<u32> {
         match self {
             Slot::Target(at) | Slot::OutputView(at) => Some(at),
@@ -285,7 +284,6 @@ pub(super) fn pointers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, list: u32
 }
 
 /// ポインタ `this` の、種類 `role` の見え方 (NULL は空)。
-#[flux_rs::spec(fn(&Dxgi, &str, u32, Role) -> Result<Option<Id>, End>)]
 fn chosen(dxgi: &Dxgi, api: &'static str, this: u32, role: Role) -> Result<Option<Id>, End> {
     if this == 0 { Ok(None) } else { dxgi.view(api, this, role).map(|(id, _)| Some(id)) }
 }
@@ -298,7 +296,6 @@ fn chosen(dxgi: &Dxgi, api: &'static str, this: u32, role: Role) -> Result<Optio
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 見え方の並びはどれでも (表を引くだけ)
-#[flux_rs::spec(fn(&Dxgi, &str, &[Id]) -> Result<bool, End>)]
 fn matched(dxgi: &Dxgi, api: &'static str, views: &[Id]) -> Result<bool, End> {
     let mut sizes = Vec::new();
     for id in views {
@@ -323,7 +320,6 @@ fn matched(dxgi: &Dxgi, api: &'static str, views: &[Id]) -> Result<bool, End> {
 ///
 /// # 契約
 /// - 後: 描く先・深さ・順番の無い見え方の口なら真 @test(sake::guests d3d11views::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Slot) -> bool)]
 const fn written(slot: Slot) -> bool {
     matches!(slot, Slot::Target(_) | Slot::Depth | Slot::ComputeView(_) | Slot::OutputView(_))
 }
@@ -334,7 +330,6 @@ const fn written(slot: Slot) -> bool {
 /// - 拒む: 見え方でない番号があれば内部の不変条件の違反
 /// - 後: 二つがあれば真 @test(sake::guests d3d11views::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&Dxgi, &[Id]) -> Result<bool, End>)]
 fn doubled(dxgi: &Dxgi, views: &[Id]) -> Result<bool, End> {
     for (at, id) in views.iter().enumerate() {
         let view = dxgi.view_of(*id).ok_or(state("結び付ける見え方が無い"))?;
@@ -646,7 +641,6 @@ pub(super) fn spread<F: Fn(u32) -> Slot>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'sta
 }
 
 /// 口の範囲を確かめる。
-#[flux_rs::spec(fn(&str, u32, (u32, u32)) -> Result<(), End>)]
 pub(super) fn within(api: &'static str, limit: u32, (start, count): (u32, u32)) -> Result<(), End> {
     if start.checked_add(count).is_some_and(|end| end <= limit) { Ok(()) } else { Err(unsupported(api, D3d11Case::OutsideSlots)) }
 }

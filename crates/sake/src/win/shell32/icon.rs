@@ -34,7 +34,6 @@ const MAX_PATH: usize = 260;
 /// - 後: 実行ファイル自身の番号 0 だけを受ける @kani(shell_extracts_own_first_icon)
 ///
 /// 篩型で絞らない: 番号はどの値でも (分けるだけ)
-#[flux_rs::spec(fn(u32, bool) -> Result<(), Shell32Case>)]
 const fn extractable(index: u32, own: bool) -> Result<(), Shell32Case> {
     match (index, own) {
         (0, true) => Ok(()),

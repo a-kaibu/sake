@@ -173,7 +173,6 @@ fn every(ctx: &mut Ctx<'_, '_, Kernel32>, found: &[Target], me: u32, deadline: D
 /// - 後: 同じ合図の対象があれば真 @test(sake::guests waitmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 合図はどれでも (比べるだけ)
-#[flux_rs::spec(fn(&[Target], ObjectId) -> bool)]
 fn contains(targets: &[Target], object: ObjectId) -> bool {
     targets.iter().any(|target| target.object == object)
 }
@@ -255,7 +254,6 @@ fn settle(ctx: &mut Ctx<'_, '_, Kernel32>, wait: &ManyWait, me: u32, outcome: Wa
 /// - 後: `base + index` @kani(wait_values_keep_the_place) @test(sake::guests waitmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (溢れれば失敗)
-#[flux_rs::spec(fn(u32, u32) -> Result<u32, End>)]
 fn at(base: u32, index: u32) -> Result<u32, End> {
     base.checked_add(index).ok_or(state("待機の対象の位置"))
 }

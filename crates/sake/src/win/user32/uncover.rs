@@ -58,7 +58,6 @@ impl Window {
 /// - 後: 画面の点が `rect` の中にあるのは、点から `origin` を引いた点が範囲の中にあるとき @kani(user_uncover_local)
 ///
 /// 篩型で絞らない: 座標はどの値でも (64 ビットで引く)
-#[flux_rs::spec(fn(Rect, (i32, i32)) -> Area)]
 pub(super) fn local(rect: Rect, (left, top): (i32, i32)) -> Area {
     let side = |value: i32, origin: i32| i64::from(value).saturating_sub(i64::from(origin));
     Area { left: side(rect.left, left), top: side(rect.top, top), right: side(rect.right, left), bottom: side(rect.bottom, top) }

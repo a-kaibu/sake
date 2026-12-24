@@ -107,7 +107,6 @@ fn read_origin(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, id: u32, transfe
 /// - 後: Lock か DC が残っていれば真 @test(sake::guests dddc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 状態を見るだけ
-#[flux_rs::spec(fn(&Surface) -> bool)]
 const fn busy(surface: &Surface) -> bool {
     !surface.locks.is_empty() || surface.dc.is_some()
 }
@@ -136,7 +135,6 @@ impl Clip {
     }
 
     /// 写してよい矩形の列。
-    #[flux_rs::spec(fn(&Self) -> Option<&[Rect]>)]
     fn rects(&self) -> Option<&[Rect]> {
         match self {
             Clip::Free | Clip::Window | Clip::Unlisted => None,
@@ -146,7 +144,6 @@ impl Clip {
 }
 
 /// 面 `this` に付けたクリッパの矩形。
-#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<Clip, End>)]
 fn clip_of(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Clip, End> {
     let surface = surface(ddraw, api, this)?;
     if surface.is(DDSCAPS_PRIMARYSURFACE) && surface.backing.is_none() {
@@ -196,7 +193,6 @@ pub(super) struct Onto {
 /// - 後: DDBLT_KEYSRC・DDBLT_KEYDEST・DDBLT_WAIT と、意味の無い旗のほかがあれば真 @test(sake::guests ddmix::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn needs_fx(flags: u32) -> bool {
     flags & (DDBLT_COLORFILL | DDBLT_DDFX | DDBLT_DDROPS | DDBLT_KEYDESTOVERRIDE | DDBLT_KEYSRCOVERRIDE | DDBLT_ROP | DDBLT_ROTATIONANGLE | DDBLT_DEPTHFILL) != 0
 }
@@ -214,7 +210,6 @@ pub(super) const fn needs_fx(flags: u32) -> bool {
 /// - 後: 写しか、塗る値か、転送元の無い鏡映 @kani(ddraw_blt_plan) @test(sake::guests ddmix::the_default_host_matches_windows) @test(sake::guests ddflags::the_default_host_matches_windows) @test(sake::guests ddpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗と語はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32, &BltFx, Onto, Option<From>) -> Result<Work, u32>)]
 pub(super) fn plan(flags: u32, fx: &BltFx, onto: Onto, from: Option<From>) -> Result<Work, u32> {
     if flags & DDBLT_KEYDESTOVERRIDE != 0 {
         return Err(DDERR_NOCOLORKEYHW);
@@ -266,7 +261,6 @@ pub(super) fn plan(flags: u32, fx: &BltFx, onto: Onto, from: Option<From>) -> Re
 /// - 後: 左右と上下の鏡映。ほかの旗は見ない @kani(ddraw_blt_plan) @test(sake::guests ddflags::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Result<Mirror, u32>)]
 const fn mirrored(effects: u32) -> Result<Mirror, u32> {
     if effects & DDBLTFX_ARITHSTRETCHY != 0 {
         return Err(DDERR_NOSTRETCHHW);
@@ -284,7 +278,6 @@ const fn mirrored(effects: u32) -> Result<Mirror, u32> {
 /// - 後: SRCCOPY は `None` (写し)。BLACKNESS は 0、WHITENESS は色のビットを全て、0 は全てのビットを立てた値 @kani(ddraw_blt_plan) @test(sake::guests ddpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (照らすだけ)
-#[flux_rs::spec(fn(u32, Format) -> Result<Option<Paint>, u32>)]
 const fn raster_operation(rop: u32, format: Format) -> Result<Option<Paint>, u32> {
     const SRCCOPY: u32 = 0x00CC_0020;
     const BLACKNESS: u32 = 0x0000_0042;
@@ -420,7 +413,6 @@ struct Sent {
 /// - 後: 実機の返すエラー @test(sake::guests ddblocks::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 理由はどれでも (写すだけ)
-#[flux_rs::spec(fn(&str, Refusal) -> Result<Reply, End>)]
 fn refused(api: &'static str, refusal: Refusal) -> Result<Reply, End> {
     match refusal {
         Refusal::Answer(error) => Ok(Reply::Return(error)),
@@ -498,7 +490,6 @@ fn hand_over(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, source): (u
 /// - 後: 四辺が全て 4 の倍数なら真 @test(sake::guests ddblocks::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 座標はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(Rect) -> bool)]
 const fn cornered(rect: Rect) -> bool {
     (rect.left | rect.top | rect.right | rect.bottom).trailing_zeros() >= 2
 }
@@ -527,7 +518,6 @@ fn units(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, source): (u32, 
 /// - 後: ビデオメモリの写しなら真 @test(sake::guests ddcopies::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 状態を見るだけ
-#[flux_rs::spec(fn(&Surface) -> bool)]
 const fn lent(surface: &Surface) -> bool {
     !surface.owns_backing && surface.is(DDSCAPS_VIDEOMEMORY)
 }
@@ -581,7 +571,6 @@ struct Shown {
 }
 
 /// 主面 `this` に付けたクリッパのウィンドウのうち、画面の矩形 `to` に重なる見える部分。
-#[flux_rs::spec(fn(&Ctx<Ddraw>, u32, Rect) -> Result<Option<Shown>, End>)]
 fn shown(ctx: &Ctx<'_, '_, Ddraw>, this: u32, to: Rect) -> Result<Option<Shown>, End> {
     const API: &str = "IDirectDrawSurface7::Blt";
     let clipper = surface(ctx.dll(), API, this)?.clipper.ok_or(unsupported(API, DdrawCase::PrimaryWithoutClipper))?;
@@ -641,7 +630,6 @@ fn paint(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Rect, value: Paint, clip: 
 
 /// Windows 実機 (CI 49718657378 の ddkey): 両方の旗が立つと DD_OK で、キーに一致する画素も写す。
 /// kikizake の edge-fast-bothkeys はキー 0 と一致する元の画素を含まず、この違いを判別できない。
-#[flux_rs::spec(fn(u32, Option<u32>) -> Result<Option<u32>, u32>)]
 pub(super) fn fast_key(flags: u32, source: Option<u32>) -> Result<Option<u32>, u32> {
     match flags & (DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY) {
         DDBLTFAST_SRCCOLORKEY => source.map(Some).ok_or(DDERR_INVALIDPARAMS),

@@ -152,7 +152,6 @@ pub(in crate::win) struct Link {
 /// - 後: 残りが無いか、足しても置ける量を超えないか @kani(pipe_placement) @test(sake::guests npstate::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 量はどの値でも (桁あふれは超えたことになる)
-#[flux_rs::spec(fn(usize, usize, usize) -> bool)]
 const fn fits(held: usize, len: usize, room: usize) -> bool {
     match held.checked_add(len) {
         Some(all) => len == 0 || all <= room,
@@ -167,7 +166,6 @@ impl Conduit {
     /// - 後: 何も置いてなく、待つ呼び出しも無い @test(a_model_agrees)
     ///
     /// 篩型で絞らない: 置ける量はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(usize) -> Self)]
     const fn new(room: usize) -> Self {
         Self { room, pieces: VecDeque::new(), readers: VecDeque::new(), flushes: Vec::new() }
     }
@@ -178,7 +176,6 @@ impl Conduit {
     /// - 後: 置いてあるまとまりの長さの和 @test(a_model_agrees)
     ///
     /// 篩型で絞らない: 大きさと数はどの値でも (数えるだけ)
-    #[flux_rs::spec(fn(&Conduit) -> usize)]
     fn held(&self) -> usize {
         self.pieces.iter().map(|piece| piece.bytes.len()).sum()
     }
@@ -337,7 +334,6 @@ impl Link {
     ///
     /// 篩型で絞らない: 置ける量はどの値でも (覚えるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(bool, [usize; 2], Mode, bool) -> Link)]
     pub(in crate::win) fn new(message: bool, rooms: [usize; 2], mode: Mode, serial: bool) -> Self {
         let [inward, outward] = rooms;
         Self {
@@ -359,7 +355,6 @@ impl Link {
     ///
     /// 篩型で絞らない: 読ませるバイトはどの長さでも (写すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&[u8]) -> Link)]
     pub(in crate::win) fn ended(bytes: &[u8]) -> Self {
         let mut link = Self::new(false, [bytes.len(), 0], Mode::default(), true);
         link.inward.put(None, bytes, (false, false, false), &mut link.done);
@@ -430,7 +425,6 @@ impl Link {
     ///
     /// 篩型で絞らない: 大きさと数はどの値でも (数えるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Link, Side) -> usize)]
     pub(in crate::win) fn held(&self, side: Side) -> usize {
         self.incoming(side).held()
     }
@@ -689,7 +683,6 @@ impl Link {
     /// - 後: つながっていなければ ERROR_BAD_PIPE、相手が閉じて何も無ければ ERROR_BROKEN_PIPE。メッセージのパイプは初めの一つだけ、バイトのパイプは続けて見る @test(a_model_agrees) @test(sake::guests npmessage::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさと数はどの値でも (数えるだけ)
-    #[flux_rs::spec(fn(&Link, Side, usize) -> Done)]
     fn peek(&self, side: Side, most: usize) -> Done {
         match self.stage {
             Stage::Listening | Stage::Disconnected => return Done::Refused(Status::InvalidPipeState),

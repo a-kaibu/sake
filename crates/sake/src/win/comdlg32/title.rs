@@ -58,7 +58,6 @@ const HIDDEN: [&[u8]; 14] = [
 /// - 後: 列の中ならその単位、外なら 0 @kani(file_title_parts)
 ///
 /// 篩型で絞らない: 位置はどの値でも (列の外は 0)
-#[flux_rs::spec(fn(&[u16], usize) -> u16)]
 fn unit_at(path: &[u16], i: usize) -> u16 {
     path.get(i).copied().unwrap_or(0)
 }
@@ -81,7 +80,6 @@ impl Parts {
     /// - 後: 名前の初めでない [`HIDDEN`] の拡張子を除いた名前 @test(sake::guests filetitlew::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (列の外は空)
-    #[flux_rs::spec(fn(Self, &[u16]) -> _)]
     fn shown(self, path: &[u16]) -> Range<usize> {
         let extension = path.get(self.dot..self.end).unwrap_or_default();
         self.from..if self.dot > self.from && hidden(extension) { self.dot } else { self.end }
@@ -96,7 +94,6 @@ impl Parts {
 /// - 後: 最後の `\` の後ろ (終わりの `\` 一つは除く)。`\` で終わらない相対の道筋は、`*` のすぐ後でない終わりの `.` を除く。拡張子は名前の最後の `.` から @kani(file_title_parts) @test(sake::guests filetitlew::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[u16]) -> Result<_, Comdlg32Case>)]
 fn title_parts(path: &[u16]) -> Result<Parts, Comdlg32Case> {
     let letter = u8::try_from(unit_at(path, 0)).is_ok_and(|byte| byte.is_ascii_alphabetic());
     let rooted = letter && unit_at(path, 1) == COLON && unit_at(path, 2) == BACKSLASH;
@@ -151,7 +148,6 @@ fn title_parts(path: &[u16]) -> Result<Parts, Comdlg32Case> {
 /// - 後: 表のどれかと、ASCII の大小の他は同じなら真 @kani(file_title_hidden) @test(sake::guests filetitlew::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 列はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 fn hidden(extension: &[u16]) -> bool {
     HIDDEN.iter().any(|known| known.len() == extension.len() && known.iter().zip(extension).all(|(&known, &unit)| u8::try_from(unit).is_ok_and(|byte| byte.to_ascii_lowercase() == known)))
 }

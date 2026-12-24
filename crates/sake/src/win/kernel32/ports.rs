@@ -121,7 +121,6 @@ pub(in crate::win) struct Ports {
 /// - 後: 知らせと待つスレッドがあり、動いている数が上限に届いていなければ真 @kani(port_releases) @test(sake::guests iocp::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(usize, usize, u32, u32) -> bool)]
 const fn releases(packets: usize, waiters: usize, running: u32, limit: u32) -> bool {
     packets > 0 && waiters > 0 && running < limit
 }
@@ -132,7 +131,6 @@ const fn releases(packets: usize, waiters: usize, running: u32, limit: u32) -> b
 /// - 後: 0 ならゲストに見せる CPU の数、他はそのまま @kani(port_releases) @test(sake::guests iocp::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(u32) -> u32)]
 const fn limit_of(threads: u32) -> u32 {
     if threads == 0 { PROCESSORS.count_ones() } else { threads }
 }
@@ -387,7 +385,6 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, port: PortKey) -> Result<()
 /// - 後: ポートの鍵 @test(sake::guests iocp::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> Option<PortKey>)]
 fn port_of(ctx: &Ctx<'_, '_, Kernel32>, handle: u32) -> Option<PortKey> {
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Port(port)) => Some(port),

@@ -140,7 +140,6 @@ pub struct State {
 
 impl State {
     /// 中身 `main` を名前 `name` のソースとして読み始める状態。
-    #[flux_rs::spec(fn(Rc<[u8]>, &[u8], Vec<Option<Rc<[u8]>>>, bool) -> Self)]
     pub fn new(main: Rc<[u8]>, name: &[u8], given: Vec<Option<Rc<[u8]>>>, handler: bool) -> Self {
         let mut sources = Sources::new();
         let (source, name) = (sources.add(main), sources.name(name));
@@ -168,7 +167,6 @@ impl State {
     }
 
     /// 今読んでいるソース。
-    #[flux_rs::spec(fn(&Self) -> &File)]
     pub fn file(&self) -> &File {
         self.included.last().unwrap_or(&self.main)
     }

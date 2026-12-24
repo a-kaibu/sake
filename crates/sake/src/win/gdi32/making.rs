@@ -63,7 +63,6 @@ enum Size {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 引数はどの値でも (証明 gdi_bitmap_size が全ての値を確かめる)
-#[flux_rs::spec(fn(u32, u32) -> Size)]
 const fn extent(width: u32, height: u32) -> Size {
     if width == 0 || height == 0 {
         Size::Stock
@@ -82,7 +81,6 @@ const fn extent(width: u32, height: u32) -> Size {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 引数はどの値でも (証明 gdi_bitmap_format が全ての値を確かめる)
-#[flux_rs::spec(fn(u32, u32) -> Result<Option<Format>, Gdi32Case>)]
 const fn format_of(planes: u32, bits: u32) -> Result<Option<Format>, Gdi32Case> {
     match (planes, bits) {
         (0 | 1, 0 | 1) => Ok(Some(Format::Mono)),
@@ -93,7 +91,6 @@ const fn format_of(planes: u32, bits: u32) -> Result<Option<Format>, Gdi32Case> 
 }
 
 /// 形式 `format` の、行の画素に要るバイト数 (16 ビットへ揃えた長さ)。
-#[flux_rs::spec(fn(Format, u32) -> u32)]
 const fn row_bytes(format: Format, width: u32) -> u32 {
     match format {
         Format::Mono => mono_stride(width),
@@ -108,7 +105,6 @@ fn insert(ctx: &mut Ctx<'_, '_, Gdi>, bitmap: Device) -> Result<Reply, End> {
 }
 
 /// 全ての画素が 0 の装置のビットマップ。
-#[flux_rs::spec(fn(&str, Format, u32, u32) -> Result<Device, End>)]
 fn blank(api: &'static str, format: Format, width: u32, height: u32) -> Result<Device, End> {
     let count = width.saturating_mul(height);
     if count > MAX_PIXELS {
@@ -178,7 +174,6 @@ fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (width, height, planes, bits, data)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 語はどの値でも (証明 gdi_bitmap_stride が確かめる)
-#[flux_rs::spec(fn(u32, u32, u32) -> bool)]
 fn whole_rows(stride: u32, width: u32, bits: u32) -> bool {
     stride != 0 && stride.is_multiple_of(2) && u64::from(width).saturating_mul(u64::from(bits)) <= u64::from(stride).saturating_mul(8)
 }
@@ -289,7 +284,6 @@ fn create_discardable_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32)) 
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[[u8; 4]]) -> usize)]
 pub(super) fn whitest(table: &[[u8; 4]]) -> usize {
     let mut least = u32::MAX;
     let mut found = 0;
@@ -316,7 +310,6 @@ const HEIGHT: usize = 8;
 /// - 後: 高さが負なら符号を替えた見出しと真、他は見出しのままと偽 @kani(gdi_upright_header)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(Vec<u8>) -> Option<(Vec<u8>, bool)>)]
 pub(in crate::win::gdi32) fn upright(mut head: Vec<u8>) -> Option<(Vec<u8>, bool)> {
     let field = head.get_mut(HEIGHT..)?.first_chunk_mut::<4>()?;
     let height = i32::from_le_bytes(*field);

@@ -42,7 +42,6 @@ const fn flush_instruction_cache(_: &mut Ctx<'_, '_, Kernel32>, (process, base, 
 /// - 後: どの引数でも TRUE @test(sake::guests flushic::the_default_host_matches_windows) @kani(flush_instruction_cache_true)
 ///
 /// 篩型で絞らない: 引数はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32, u32, u32) -> u32)]
 const fn flush_answer(_process: u32, _base: u32, _size: u32) -> u32 {
     TRUE
 }

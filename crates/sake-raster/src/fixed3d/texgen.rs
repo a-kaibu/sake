@@ -17,7 +17,6 @@ pub type Matrix = [f32; 16];
 /// - 後: 0 から行の順に足した単精度の和 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも
-#[flux_rs::spec(fn([f32; _], &[f32; _]) -> [f32; _])]
 pub(super) fn through(row: [f32; 4], matrix: &Matrix) -> [f32; 4] {
     let mut sums = [0.0; 4];
     for (value, line) in row.iter().zip(matrix.as_chunks::<4>().0) {
@@ -34,7 +33,6 @@ pub(super) fn through(row: [f32; 4], matrix: &Matrix) -> [f32; 4] {
 /// - 後: 行ごとの [`through`] @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも
-#[flux_rs::spec(fn(&[f32; _], &[f32; _]) -> [f32; _])]
 pub(super) fn product(a: &Matrix, b: &Matrix) -> Matrix {
     let mut made = [0.0; 16];
     for (line, row) in made.as_chunks_mut::<4>().0.iter_mut().zip(a.as_chunks::<4>().0) {
@@ -96,7 +94,6 @@ impl Stray {
     /// - 後: 作るか行列を通す初めの段が 0 番か頂点の組の段なら `First`、後の段で位置か法線から作るなら `Made`、無ければ `Zero` @test(sake::guests d3d8rules::the_default_host_matches_windows) @kani(fixed3d_strays)
     ///
     /// 篩型で絞らない: 数はどの値でも (番号と比べるだけ)
-    #[flux_rs::spec(fn(I, u32) -> Self)]
     pub(super) fn of<I: Iterator<Item = Coordinates>>(stages: I, count: u32) -> Self {
         for (index, coordinates) in stages.enumerate() {
             let is_set = coordinates.origin == Origin::Set;
@@ -113,7 +110,6 @@ impl Stray {
     /// - 後: 読み方の座標 @test(sake::guests d3d8rules::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 組はどれでも (無ければ位置)
-    #[flux_rs::spec(fn(&Self, &[u32], &[&[u32]], &Seen) -> [f32; _])]
     pub(super) fn read(&self, place: &[u32], sets: &[&[u32]], seen: &Seen) -> [f32; 3] {
         let first = Coordinates { set: 0, origin: Origin::Set, transform: None };
         match self {
@@ -143,7 +139,6 @@ impl Seen {
     /// - 後: 法線、位置、反射の向きに 1 を続けた値。頂点の組は値を持たないので 0 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(&Self, Origin) -> [f32; _])]
     fn toward(&self, origin: Origin) -> [f32; 4] {
         let [px, py, pz, _] = self.place;
         let [nx, ny, nz] = self.normal;
@@ -168,7 +163,6 @@ impl Coordinates {
     /// - 後: 作り方。旗の 0 は行列を通さない @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(u32, u32, [f32; _]) -> Option<Self>)]
     #[must_use]
     pub const fn of(index: u32, flags: u32, matrix: Matrix) -> Option<Self> {
         let origin = match index >> 16 {
@@ -193,7 +187,6 @@ impl Coordinates {
     /// - 後: 組の初めの二つ。行列は通さない @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 組はどれでも (無ければ 0)
-    #[flux_rs::spec(fn(&Self, &[&[u32]]) -> [f32; _])]
     fn passed(&self, sets: &[&[u32]]) -> [f32; 3] {
         let [u, v, _, _] = row(sets, self.set);
         [u, v, 1.0]
@@ -205,7 +198,6 @@ impl Coordinates {
     /// - 後: 座標を作る段は、段と同じ番号の組が無ければ 0。他は組の初めの二つ (D3D8.TCI.PLACED) @test(sake::guests d3d8placed::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 組はどれでも (無ければ 0)
-    #[flux_rs::spec(fn(&Self, bool, &[&[u32]]) -> [f32; _])]
     pub(super) fn placed(&self, is_own: bool, sets: &[&[u32]]) -> [f32; 3] {
         match self.origin {
             Origin::Set => self.passed(sets),
@@ -219,7 +211,6 @@ impl Coordinates {
     /// - 後: 組の作り方で、番号が `count` 以上なら真 @kani(fixed3d_strays)
     ///
     /// 篩型で絞らない: 数はどの値でも (番号と比べるだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub(super) const fn strays(&self, count: u32) -> bool {
         matches!(self.origin, Origin::Set) && self.set >= count
     }
@@ -230,7 +221,6 @@ impl Coordinates {
     /// - 後: 作った行のベクトルを行列に通した、初めの二つと割る値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 組はどれでも (無ければ 0)
-    #[flux_rs::spec(fn(&Self, &[&[u32]], &Seen) -> [f32; _])]
     pub(super) fn made(&self, sets: &[&[u32]], seen: &Seen) -> [f32; 3] {
         let made = if self.origin == Origin::Set { row(sets, self.set) } else { seen.toward(self.origin) };
         let Some(Transform { count, projected, matrix }) = &self.transform else {
@@ -253,7 +243,6 @@ impl Coordinates {
 /// - 後: 組の数、1、残りは 0。無い組はどれも 0 (Direct3D 8)、数が一つの組は 0 に続く残り @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (無ければ 0)
-#[flux_rs::spec(fn(&[&[u32]], u32) -> [f32; _])]
 fn row(sets: &[&[u32]], index: u32) -> [f32; 4] {
     let words = sets.get(sake_mem::guest::host_len(index)).copied().unwrap_or_default();
     let mut made = [0.0; 4];
@@ -273,7 +262,6 @@ fn row(sets: &[&[u32]], index: u32) -> [f32; 4] {
 /// - 後: 初めの二列と残りの二列の小行列式の積の和 @test(sake::guests d3d8rules::the_default_host_matches_windows) @kani(fixed3d_volumes)
 ///
 /// 篩型で絞らない: 値はどの値でも
-#[flux_rs::spec(fn([[f64; _]; _]) -> f64)]
 pub(super) const fn volume([[a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3], [d0, d1, d2, d3]]: [[f64; 4]; 4]) -> f64 {
     (a0 * b1 - a1 * b0) * (c2 * d3 - c3 * d2) - (a0 * b2 - a2 * b0) * (c1 * d3 - c3 * d1) + (a0 * b3 - a3 * b0) * (c1 * d2 - c2 * d1)
         + (a1 * b2 - a2 * b1) * (c0 * d3 - c3 * d0) - (a1 * b3 - a3 * b1) * (c0 * d2 - c2 * d0) + (a2 * b3 - a3 * b2) * (c0 * d1 - c1 * d0)
@@ -285,7 +273,6 @@ pub(super) const fn volume([[a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3]
 /// - 後: 逆行列の転置を (法線、0) に掛けた初めの三つを、単精度で x、y、z の順に足した値。行列の最後の列も効く (D3D8.STAGE.NORMAL) @test(sake::guests d3d8rules::the_default_host_matches_windows) @test(sake::guests d3d8process::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも
-#[flux_rs::spec(fn([f32; _], &[f32; _]) -> [f32; _])]
 pub(super) fn turned([nx, ny, nz]: [f32; 3], back: &Matrix) -> [f32; 3] {
     let [xx, xy, xz, _, yx, yy, yz, _, zx, zy, zz, _, ..] = *back;
     [[xx, xy, xz], [yx, yy, yz], [zx, zy, zz]].map(|[x, y, z]| x * nx + y * ny + z * nz)
@@ -297,7 +284,6 @@ pub(super) fn turned([nx, ny, nz]: [f32; 3], back: &Matrix) -> [f32; 3] {
 /// - 後: 倍精度のクラメルの式の解を単精度へ丸めた行列 @test(sake::guests d3d8process::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも
-#[flux_rs::spec(fn(&[f32; _]) -> [f32; _])]
 pub(super) fn undone(matrix: &Matrix) -> Matrix {
     let [a0, b0, c0, d0, a1, b1, c1, d1, a2, b2, c2, d2, a3, b3, c3, d3] = matrix.map(f64::from);
     let (a, b, c, d) = ([a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3], [d0, d1, d2, d3]);
@@ -314,7 +300,6 @@ pub(super) fn undone(matrix: &Matrix) -> Matrix {
 /// - 後: 逆行列 ([`undone`]) を単精度で掛けた値 @test(sake::guests d3d8rules::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも
-#[flux_rs::spec(fn(&[f32; _], [f32; _]) -> [f32; _])]
 pub(super) fn solved(matrix: &Matrix, [a, b, c, d]: [f32; 4]) -> [f32; 4] {
     let [xx, xy, xz, xw, yx, yy, yz, yw, zx, zy, zz, zw, wx, wy, wz, ww] = undone(matrix);
     [[xx, xy, xz, xw], [yx, yy, yz, yw], [zx, zy, zz, zw], [wx, wy, wz, ww]].map(|[x, y, z, w]| x * a + y * b + z * c + w * d)

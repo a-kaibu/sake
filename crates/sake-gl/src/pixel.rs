@@ -26,7 +26,6 @@ impl Alignment {
     /// - 後: [`Alignment::bytes`] が `value` の境 @test(stores_are_checked)
     ///
     /// 篩型で絞らない: ゲストの渡すどの値でも
-    #[flux_rs::spec(fn(i32) -> Result<Alignment, GlError>)]
     pub const fn new(value: i32) -> Result<Alignment, GlError> {
         match value {
             1 => Ok(Alignment::One),
@@ -88,7 +87,6 @@ impl Amount {
     ///
     /// 篩型で絞らない: ゲストの渡すどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(i32) -> Amount)]
     pub const fn integer(value: i32) -> Amount {
         Amount { size: value, truth: value != 0 }
     }
@@ -100,7 +98,6 @@ impl Amount {
     ///
     /// 篩型で絞らない: ゲストの渡すどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(f32) -> Amount)]
     pub const fn single(value: f32) -> Amount {
         Amount { size: nearest(value), truth: truncated(value) != 0 }
     }
@@ -131,7 +128,6 @@ impl Store {
     ///
     /// 篩型で絞らない: どの画素でも (8 で割った余りだけを使う)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, usize) -> u8)]
     pub const fn bit(&self, at: usize) -> u8 {
         if self.lsb_first { 1 << (at & 7) } else { 0x80 >> (at & 7) }
     }

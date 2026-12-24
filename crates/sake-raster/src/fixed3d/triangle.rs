@@ -16,7 +16,6 @@ use crate::geom::Point;
 ///
 /// # 契約
 /// - 後: 並びの向きは変わらない。同じ値なら前の頂点から始める @test(sake::guests d3d8scene::the_default_host_matches_windows) @kani(fixed3d_turns)
-#[flux_rs::spec(fn([C; _], F) -> [C; _])]
 pub(super) fn turned<C: Copy, K: PartialOrd, F: Fn(&C) -> K>([a, b, c]: [C; 3], key: F) -> [C; 3] {
     let (one, two, three) = (key(&a), key(&b), key(&c));
     if two < one && two <= three {
@@ -32,7 +31,6 @@ pub(super) fn turned<C: Copy, K: PartialOrd, F: Fn(&C) -> K>([a, b, c]: [C; 3], 
 ///
 /// # 契約
 /// - 後: 倍精度の外積 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[Vertex; _]) -> f64)]
 fn area(corners: &[Vertex; 3]) -> f64 {
     let [[ax, ay], [bx, by], [cx, cy]] = corners.each_ref().map(|vertex| vertex.place.map(f64::from));
     (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
@@ -42,7 +40,6 @@ fn area(corners: &[Vertex; 3]) -> f64 {
 ///
 /// # 契約
 /// - 後: 扇の三角形。多角形の中の辺は、切る前の辺ではない @test(sake::guests d3d8fill::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[Vertex]) -> Vec<[Vertex; _]>)]
 fn pieces(polygon: &[Vertex]) -> Vec<[Vertex; 3]> {
     let mut pieces = clip::fan(polygon);
     let last = pieces.len().saturating_sub(1);
@@ -67,7 +64,6 @@ impl Lead {
     ///
     /// # 契約
     /// - 後: 並びの向きは変わらない。同じ所なら前の頂点から始める @test(sake::guests d3d8planes::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self, [Vertex; _], &View) -> [Vertex; _])]
     fn turned(self, corners: [Vertex; 3], view: &View) -> [Vertex; 3] {
         match (self, corners) {
             (Lead::Three, corners) => turned(corners, |vertex| vertex.left(view)),

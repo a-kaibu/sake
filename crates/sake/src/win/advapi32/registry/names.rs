@@ -27,7 +27,6 @@ pub(super) enum Spelling {
 /// - 後: `\` で区切った名前の並び (`Open` は空の区切りを除く) @test(sake::guests regslash::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (区切るだけ)
-#[flux_rs::spec(fn(&str, &[u16], Spelling) -> Result<Vec<&[u16]>, End>)]
 pub(super) fn parts<'a>(api: &'static str, name: &'a [u16], spelling: Spelling) -> Result<Vec<&'a [u16]>, End> {
     if name.first() == Some(&BACKSLASH) {
         return Err(unsupported(api, Advapi32Case::KeyNameLeadingBackslash));
@@ -50,7 +49,6 @@ pub(super) fn parts<'a>(api: &'static str, name: &'a [u16], spelling: Spelling) 
 /// - 後: 空でなければ残す (`true`)、`Open` の空の区切りは飛ばす (`false`) @kani(registry_name_segments) @test(sake::guests regslash::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(Spelling, bool) -> Option<bool>)]
 #[must_use]
 pub(super) const fn segment(spelling: Spelling, empty: bool) -> Option<bool> {
     match (empty, spelling) {
@@ -61,7 +59,6 @@ pub(super) const fn segment(spelling: Spelling, empty: bool) -> Option<bool> {
 }
 
 /// 子を探す。知らない子を通るかも確かめる。
-#[flux_rs::spec(fn(&Registry, &str, KeyId, &[u16]) -> Result<Option<KeyId>, End>)]
 pub(super) fn child(registry: &Registry, api: &'static str, parent: KeyId, name: &[u16]) -> Result<Option<KeyId>, End> {
     let node = registry.node(parent).ok_or(state("レジストリのキー"))?;
     match (node.children.get(&folded(name)), node.known) {
@@ -72,7 +69,6 @@ pub(super) fn child(registry: &Registry, api: &'static str, parent: KeyId, name:
 }
 
 /// 名前の並び (`\` で区切る) をたどる。
-#[flux_rs::spec(fn(&Registry, &str, KeyId, &[u16], Spelling) -> Result<Option<KeyId>, End>)]
 pub(super) fn walk(registry: &Registry, api: &'static str, from: KeyId, name: &[u16], spelling: Spelling) -> Result<Option<KeyId>, End> {
     if name.is_empty() {
         return Ok(Some(from));

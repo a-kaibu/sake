@@ -107,7 +107,6 @@ impl Fog {
     ///
     /// 篩型で絞らない: どの色でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, [f32; 4], f32, bool) -> [f32; 4])]
     pub fn over(&self, [red, green, blue, alpha]: [f32; 4], factor: f32, indexed: bool) -> [f32; 4] {
         if indexed {
             return [red + (1.0 - factor) * self.index, 0.0, 0.0, 0.0];

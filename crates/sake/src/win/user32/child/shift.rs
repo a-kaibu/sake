@@ -140,7 +140,6 @@ fn moving(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, given: [i32; 4], flags: u32, 
 /// - 後: 親が先に縮んだときに子を縮めるか、子を広げる形なら `Ok(())` @test(sake::guests formstay::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルと座標はどの値でも (表を引いて比べるだけ)
-#[flux_rs::spec(fn(&User, Hwnd, Rect) -> Result<(), User32Case>)]
 pub(in crate::win::user32) fn covers_old(user: &User, hwnd: Hwnd, target: Rect) -> Result<(), User32Case> {
     let window = user.window(hwnd.0).ok_or(User32Case::ChildInShownParent)?;
     let family::Family::Child { parent, .. } = window.family else { return Err(User32Case::ChildInShownParent) };

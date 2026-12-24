@@ -18,7 +18,6 @@ use crate::end::End;
 use crate::guest::{GRANULE, PageLen, Va};
 
 /// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
-#[flux_rs::spec(fn(u32, u16, u16, [u8; 8]) -> [u8; 16])]
 pub(in crate::win) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
     let [a0, a1, a2, a3] = data1.to_le_bytes();
     let [b0, b1] = data2.to_le_bytes();
@@ -267,7 +266,6 @@ pub static INTERFACES: &[&Interface] = &[
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Interface) -> Option<usize>)]
 pub fn index_of(interface: &'static Interface) -> Option<usize> {
     INTERFACES.iter().position(|known| core::ptr::eq(*known, interface))
 }
@@ -280,7 +278,6 @@ pub fn index_of(interface: &'static Interface) -> Option<usize> {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(usize, usize) -> Option<&Api>)]
 pub fn method(interface: usize, slot: usize) -> Option<&'static Api> {
     match INTERFACES.get(interface)?.slots.get(slot)? {
         Slot::Api(api) => Some(api),
@@ -309,7 +306,6 @@ pub struct Com {
 /// - 後: 今の領域の先頭から `len` バイトが終わりを超えずに収まるなら、先頭・次の位置・終わり @test(a_request_fits_only_up_to_the_end_of_the_area)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(Option<(u32, u32)>, u32) -> Option<(u32, u32, u32)>)]
 fn fits_in(cursor: Option<(u32, u32)>, len: u32) -> Option<(u32, u32, u32)> {
     let (next, end) = cursor?;
     let after = next.checked_add(len)?;
@@ -418,7 +414,6 @@ impl<T> Default for Counted<T> {
 
 impl<T: Copy> Counted<T> {
     /// `addr` のオブジェクトの値。
-    #[flux_rs::spec(fn(&Self, u32) -> Option<T>)]
     pub(in crate::win) fn counted_value(&self, addr: u32) -> Option<T> {
         self.objects.get(&addr).map(|(_, value)| *value)
     }
@@ -433,7 +428,6 @@ impl<T: Copy> Counted<T> {
     ///
     /// # 契約
     /// - 後: 参照の残るオブジェクトが無ければ真 @test(sake::guests wmimods::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub(in crate::win) fn counted_none(&self) -> bool {
         self.objects.is_empty()
     }
@@ -512,7 +506,6 @@ pub(in crate::win) enum Released {
 /// - 後: 一つ増えた数。[`released`] で元に戻る @test(sake::guests dinput8::the_default_host_matches_windows) @kani(ole_reference_added)
 ///
 /// 篩型で絞らない: 数はどの値でも (上限を越えるなら `None`)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 pub(in crate::win) const fn added(refs: u32) -> Option<u32> {
     refs.checked_add(1)
 }
@@ -526,7 +519,6 @@ pub(in crate::win) const fn added(refs: u32) -> Option<u32> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32) -> Option<Released>)]
 pub(in crate::win) const fn released(refs: u32) -> Option<Released> {
     match refs.checked_sub(1) {
         None => None,

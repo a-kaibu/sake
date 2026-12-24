@@ -143,7 +143,6 @@ const fn rtl_unwind(_: &mut Ctx<'_, '_, Kernel32>, (target, _, record, value): (
 /// - 後: 探し続けるなら `current`、衝突なら `dispatcher` @test(each_disposition_leads_where_windows_goes)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(Disposition, u32, u32) -> Result<u32, u32>)]
 pub(super) const fn after_unwind(disposition: Disposition, current: u32, dispatcher: u32) -> Result<u32, u32> {
     match disposition {
         Disposition::ContinueSearch => Ok(current),

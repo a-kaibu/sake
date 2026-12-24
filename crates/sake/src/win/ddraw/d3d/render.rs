@@ -15,7 +15,6 @@ use crate::win::api::unsupported;
 use crate::win::{Reply, state};
 
 /// 描くときに読み書きできる深度の面か。
-#[flux_rs::spec(fn(&Surface, &str) -> Result<(), End>)]
 pub(super) fn drawn_depth(surface: &Surface, api: &'static str) -> Result<(), End> {
     if surface.described.bits == 16 && surface.described.flags == 0x400 { Ok(()) } else { Err(unsupported(api, DdrawCase::DrawnDepthFormat)) }
 }
@@ -37,7 +36,6 @@ pub(super) fn remap_by_indices<T: Copy>(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'sta
 }
 
 /// 頂点のバイト列を count 個の TLVERTEX として読む。
-#[flux_rs::spec(fn(&[u8], u32) -> Result<Vec<Vertex>, End>)]
 pub(super) fn parse_vertices(bytes: &[u8], count: u32) -> Result<Vec<Vertex>, End> {
     let mut verts = Vec::new();
     for index in 0..usize::try_from(count).unwrap_or(usize::MAX) {
@@ -49,7 +47,6 @@ pub(super) fn parse_vertices(bytes: &[u8], count: u32) -> Result<Vec<Vertex>, En
 }
 
 /// 頂点の列を線分へ分ける。
-#[flux_rs::spec(fn<T>(u32, &[T]) -> Vec<[T; 2]>)]
 pub(super) fn segments_of<T: Copy>(primtype: u32, verts: &[T]) -> Vec<[T; 2]> {
     const D3DPT_LINELIST: u32 = 2;
     const D3DPT_LINESTRIP: u32 = 3;
@@ -69,7 +66,6 @@ pub(super) fn segments_of<T: Copy>(primtype: u32, verts: &[T]) -> Vec<[T; 2]> {
 }
 
 /// 頂点の列を三角形へ分ける。
-#[flux_rs::spec(fn<T>(u32, &[T]) -> Vec<[T; 3]>)]
 pub(super) fn triangles_of<T: Copy>(primtype: u32, verts: &[T]) -> Vec<[T; 3]> {
     const D3DPT_TRIANGLELIST: u32 = 4;
     const D3DPT_TRIANGLESTRIP: u32 = 5;

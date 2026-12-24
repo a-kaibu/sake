@@ -64,7 +64,6 @@ const fn signal(trap: Trap) -> Signal {
 }
 
 /// i386 の番地。
-#[flux_rs::spec(fn(u64) -> Result<u32, End>)]
 fn narrow(at: u64) -> Result<u32, End> {
     u32::try_from(at).map_err(|_| state("32 ビットに収まらない番地"))
 }
@@ -79,7 +78,6 @@ impl<X: Executor> Machine for I386<'_, X> {
 
     ///
     /// 篩型で絞らない: 旗の組だけを返す
-    #[flux_rs::spec(fn(&Self) -> u64)]
     fn features(&self) -> u64 {
         let [.., features] = cpuid::leaf(FEATURE_LEAF);
         features.into()
@@ -99,7 +97,6 @@ impl<X: Executor> Machine for I386<'_, X> {
 
     ///
     /// 篩型で絞らない: 番地はどの値でも
-    #[flux_rs::spec(fn(&Self) -> u64)]
     fn pc(&self) -> u64 {
         self.cpu.eip.into()
     }

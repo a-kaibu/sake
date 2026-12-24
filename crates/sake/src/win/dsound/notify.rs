@@ -15,7 +15,6 @@ const API: &str = "IDirectSoundNotify";
 const STOP: u32 = 0xffff_ffff;
 
 /// Notify のオブジェクトから通知対象のバッファへ辿る。
-#[flux_rs::spec(fn(&Ctx<Dsound>, u32) -> Result<u32, End>)]
 fn notify_buffer(ctx: &Ctx<'_, '_, Dsound>, this: u32) -> Result<u32, End> {
     match dobject(ctx, API, this)? {
         Kind::Notify { buffer } => Ok(*buffer),
@@ -166,7 +165,6 @@ pub(super) fn scan_seek(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, from: u32, t
 /// - 後: 同じ位置は一周後。全長と位置を先に足さず 32 ビットに収める @test(exhaustive_notification_ranges)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u32, u32, bool) -> Option<u32>)]
 pub(super) const fn distance(size: u32, from: u32, offset: u32, looping: bool) -> Option<u32> {
     let start = if looping && from == size { 0 } else { from };
     if offset > start {
@@ -184,7 +182,6 @@ pub(super) const fn distance(size: u32, from: u32, offset: u32, looping: bool) -
 /// - 後: (走査の起点、更新後の累計、前進距離)。後ろへ戻すときの前進距離は 0 @test(exhaustive_notification_ranges)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u64, u64, Option<(u32, u32)>) -> (u32, u64, u64))]
 pub(super) fn travel(cursor: u32, total: u64, advanced: u64, seek: Option<(u32, u32)>) -> (u32, u64, u64) {
     match seek {
         Some((from, to)) => (from, u64::from(to), u64::from(to.saturating_sub(from))),
@@ -193,7 +190,6 @@ pub(super) fn travel(cursor: u32, total: u64, advanced: u64, seek: Option<(u32, 
 }
 
 /// 毎回の経過時間を個別に丸めると、11025 Hz 等で走査のたびに端数を失う。
-#[flux_rs::spec(fn(&super::Buffer, kome::Instant) -> u64)]
 fn since_scan(buffer: &super::Buffer, now: kome::Instant) -> u64 {
     if !buffer.notify_was_playing {
         return 0;
@@ -282,7 +278,6 @@ pub(super) fn wake_service(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result
 }
 
 /// バイト数を鳴らすナノ秒 (切り上げ)。
-#[flux_rs::spec(fn(u64, u64) -> u64)]
 fn nanos_for(bytes: u64, bytes_per_second: u64) -> u64 {
     let nanos = u128::from(bytes).saturating_mul(1_000_000_000).div_ceil(u128::from(bytes_per_second));
     u64::try_from(nanos).unwrap_or(u64::MAX)

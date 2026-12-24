@@ -65,7 +65,6 @@ impl Status {
     /// - 後: 列挙子の番号 @test(names_match_the_windows_grid)
     ///
     /// 篩型で絞らない: 答えはゲストへ返す語
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn code(self) -> u32 {
         match self {
             Status::Valid => 0,
@@ -83,7 +82,6 @@ impl Status {
 /// - 後: 英数字と `-` と 0x80 以上の字は `Valid`、`_` は `NonRfc`、他は `BadUnit` @kani(dns_unit_rules) @test(names_match_the_windows_grid)
 ///
 /// 篩型で絞らない: 単位は 16 ビットの全ての値をとる
-#[flux_rs::spec(fn(u16) -> Status)]
 const fn unit_status(unit: u16) -> Status {
     match unit {
         0x30..=0x39 | 0x41..=0x5A | 0x61..=0x7A | HYPHEN | 0x80.. => Status::Valid,
@@ -98,7 +96,6 @@ const fn unit_status(unit: u16) -> Status {
 /// - 後: 最も強い [`unit_status`]。空なら `Valid` @test(names_match_the_windows_grid)
 ///
 /// 篩型で絞らない: 単位はどの値でも (種類に分けるだけ)
-#[flux_rs::spec(fn(&[u16]) -> Status)]
 fn label_status(label: &[u16]) -> Status {
     let mut worst = Status::Valid;
     for unit in label {
@@ -113,7 +110,6 @@ fn label_status(label: &[u16]) -> Status {
 /// - 後: 組にならないサロゲートを 3 バイトと数えた長さ @test(names_match_the_windows_grid)
 ///
 /// 篩型で絞らない: 単位はどの値でも (数えるだけ)
-#[flux_rs::spec(fn(&[u16]) -> usize)]
 fn utf8_len(units: &[u16]) -> usize {
     Wtf8::from_units(units).as_bytes().len()
 }
@@ -124,7 +120,6 @@ fn utf8_len(units: &[u16]) -> usize {
 /// - 後: `.` で終わればその前、他はそのまま @kani(dns_compare_rules)
 ///
 /// 篩型で絞らない: 単位はどの値でも (最後を見るだけ)
-#[flux_rs::spec(fn(&[u16]) -> &[u16])]
 fn without_dot(name: &[u16]) -> &[u16] {
     name.strip_suffix(&[DOT]).unwrap_or(name)
 }
@@ -136,7 +131,6 @@ fn without_dot(name: &[u16]) -> &[u16] {
 /// - 後: 名前 (0・2) は全ての字、名札 (1・3) は `.` の無い名前、ワイルドカード (4) は最初の名札が `*` の名前、SRV (5) は `_` で始まり、名札ごとに先頭の `_` を一つ許す名前、最上位の名札 (6) は最後の名札が数字だけでない名前 @test(names_match_the_windows_grid)
 ///
 /// 篩型で絞らない: 単位と書式はどの値でも (種類に分けるだけ)
-#[flux_rs::spec(fn(&[u16], u32) -> Result<Status, DnsapiCase>)]
 fn validated(name: &[u16], format: u32) -> Result<Status, DnsapiCase> {
     let inner = without_dot(name);
     let first = name.first().copied();
@@ -167,7 +161,6 @@ fn validated(name: &[u16], format: u32) -> Result<Status, DnsapiCase> {
 /// - 後: 後に字の続く先頭の `_` を一つ除いたもの @test(names_match_the_windows_grid)
 ///
 /// 篩型で絞らない: 単位はどの値でも (先頭を見るだけ)
-#[flux_rs::spec(fn(&[u16]) -> &[u16])]
 fn service_label(label: &[u16]) -> &[u16] {
     match label.strip_prefix(&[UNDERSCORE]) {
         Some(rest) if !rest.is_empty() => rest,
@@ -181,7 +174,6 @@ fn service_label(label: &[u16]) -> &[u16] {
 /// - 後: 空でなく、253 バイトまでで、名札が全て 1 から 63 バイトなら真。`.` だけの名前 (根) も真 @test(names_match_the_windows_grid)
 ///
 /// 篩型で絞らない: 単位はどの値でも (数えるだけ)
-#[flux_rs::spec(fn(&[u16], &[u16]) -> bool)]
 fn well_formed(name: &[u16], inner: &[u16]) -> bool {
     if name == [DOT] {
         return true;
@@ -203,7 +195,6 @@ fn well_formed(name: &[u16], inner: &[u16]) -> bool {
 /// - 後: `.` の後の最後の名札が一つ以上の数字だけなら `Numeric`、他は `Valid` (形は確かめない) @test(names_match_the_windows_grid)
 ///
 /// 篩型で絞らない: 単位はどの値でも (種類に分けるだけ)
-#[flux_rs::spec(fn(&[u16]) -> Status)]
 fn top_status(inner: &[u16]) -> Status {
     let mut digits = 0usize;
     for unit in inner.iter().rev() {
@@ -223,7 +214,6 @@ fn top_status(inner: &[u16]) -> Status {
 /// - 後: 大文字の写しが同じなら真。長さが一つ違えば、長い方の終わりの `.` を除いて比べる @kani(dns_compare_rules) @test(sake::guests dnsname::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はどの値でも (表を引いて比べるだけ)
-#[flux_rs::spec(fn(&[u16], &[u16]) -> Option<bool>)]
 fn same_name(left: &[u16], right: &[u16]) -> Option<bool> {
     let (long, short) = if left.len() > right.len() { (left, right) } else { (right, left) };
     let long = if long.len().checked_sub(short.len()) == Some(1) { without_dot(long) } else { long };

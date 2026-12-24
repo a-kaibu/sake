@@ -48,7 +48,6 @@ impl OwnDialog {
 /// - 後: 在るコントロールの手続きがクラスの登録のままなら `Some` @test(sake::guests dialog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> Option<OwnControl>)]
 pub(in crate::win::user32) fn own_control(user: &User, hwnd: Hwnd) -> Option<OwnControl> {
     let window = user.window(hwnd.0)?;
     let class = user.local.classes.get(&window.atom)?;
@@ -79,7 +78,6 @@ pub(in crate::win::user32) fn own_dialog(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 語はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&Ctx<User>, OwnDialog, u32, u32, u32, Then) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn send_dialog(ctx: &Ctx<'_, '_, User>, dialog: OwnDialog, message: u32, wparam: u32, lparam: u32, then: Then) -> Result<Reply, End> {
     crate::win::user32::api::send(ctx, dialog.hwnd(), message, Arg::Value(wparam), Arg::Value(lparam), then)
 }

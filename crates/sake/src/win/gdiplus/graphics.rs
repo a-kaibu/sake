@@ -82,7 +82,6 @@ impl Graphics {
     /// - 後: 単位は Display、倍率は 1、補間は Bilinear、縁は滑らかにせず、コントラストは 4、他は 0 @test(sake::guests gdipgfx::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Target) -> Graphics)]
     pub(super) const fn on(target: Target) -> Graphics {
         Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, contrast: 4, origin: [0, 0] }
     }

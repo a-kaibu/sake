@@ -38,7 +38,6 @@ impl Shape {
     /// - 後: 番号の形 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     #[must_use]
     pub const fn of(code: u32) -> Option<Self> {
         Some(match code {
@@ -58,7 +57,6 @@ impl Shape {
     /// - 後: 形ごとの数。32 ビットに収まらなければ端 @kani(fixed3d_shapes)
     ///
     /// 篩型で絞らない: 数はどの値でも (収まらなければ端で止まる)
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
     #[must_use]
     pub const fn vertices(self, count: u32) -> u32 {
         match self {
@@ -76,7 +74,6 @@ impl Shape {
     /// - 後: 点の形なら並びの全て、他は空 @kani(fixed3d_pieces)
     ///
     /// 篩型で絞らない: 番号はどの値でも (並べるだけ)
-    #[flux_rs::spec(fn(Self, &[usize]) -> &[usize])]
     pub(super) const fn points(self, order: &[usize]) -> &[usize] {
         match self {
             Shape::Points => order,
@@ -90,7 +87,6 @@ impl Shape {
     /// - 後: 線の形なら二つずつか隣どうし、他は空 @kani(fixed3d_pieces)
     ///
     /// 篩型で絞らない: 番号はどの値でも (並べるだけ)
-    #[flux_rs::spec(fn(Self, &[usize]) -> Vec<[usize; _]>)]
     pub(super) fn edges(self, order: &[usize]) -> Vec<[usize; 2]> {
         match self {
             Shape::Lines => order.as_chunks::<2>().0.to_vec(),
@@ -105,7 +101,6 @@ impl Shape {
     /// - 後: 帯は一つおきに後の二つを入れ替え、扇は初めの頂点を最後に置く。三角形の形でなければ空 @kani(fixed3d_pieces)
     ///
     /// 篩型で絞らない: 番号はどの値でも (並べるだけ)
-    #[flux_rs::spec(fn(Self, &[usize]) -> Vec<[usize; _]>)]
     pub(super) fn faces(self, order: &[usize]) -> Vec<[usize; 3]> {
         match self {
             Shape::Triangles => order.as_chunks::<3>().0.to_vec(),
@@ -140,7 +135,6 @@ impl Cull {
     /// - 後: 番号の向き。列挙に無い番号は、x86 の実行系では反時計回り (D3D9.CULL.BAD) @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
-    #[flux_rs::spec(fn(u32) -> Self)]
     #[must_use]
     pub const fn of(code: u32) -> Self {
         match code {
@@ -156,7 +150,6 @@ impl Cull {
     /// - 後: 面積が無いか、描かない向きなら偽 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 面積はどの値でも
-    #[flux_rs::spec(fn(Self, f64) -> bool)]
     pub(super) fn keeps(self, area: f64) -> bool {
         match self {
             Cull::Nothing => area != 0.0,
@@ -185,7 +178,6 @@ impl Fill {
     /// - 後: 番号の塗り方 @test(sake::guests d3d8fill::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     #[must_use]
     pub const fn of(code: u32) -> Option<Self> {
         match code {
@@ -241,7 +233,6 @@ impl Pipeline<'_> {
     ///
     /// # 契約
     /// - 後: 巻く向きの印があれば真 @test(sake::guests d3d8light::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub(super) fn winds(&self) -> bool {
         self.wraps.iter().any(|wrap| *wrap != 0)
     }

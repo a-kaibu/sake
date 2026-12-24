@@ -130,7 +130,6 @@ fn get_current_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, kind): (u32, u32)) -> Res
 /// - 後: オブジェクトの GetObjectType の種類 @test(the_stock_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Object) -> Option<u32>)]
 const fn kind_of(object: &Object) -> Option<u32> {
     match object {
         Object::Pen(..) => Some(OBJ_PEN),
@@ -184,7 +183,6 @@ fn gone_object(ctx: &mut Ctx<'_, '_, Gdi>, object: Hgdi, size: u32, out: u32) ->
 /// - 後: どの DC にも選んでいなければ 0 (何も書かない。Windows 実機 guest/dialog.golden の font.after) @test(sake::guests dialog::the_default_host_matches_windows) @kani(gdi_deleted_font_object)
 ///
 /// 篩型で絞らない: 答えは定数 (証明 gdi_deleted_font_object が確かめる)
-#[flux_rs::spec(fn(bool) -> Result<u32, Gdi32Case>)]
 pub const fn deleted_font(selected: bool) -> Result<u32, Gdi32Case> {
     if selected { Err(Gdi32Case::DeletedFont) } else { Ok(0) }
 }
@@ -278,7 +276,6 @@ enum Shape {
 /// - 後: 上の 15 語 @test(sake::guests dibpal::the_default_host_matches_windows) @kani(gdi_dib_section_rest)
 ///
 /// 篩型で絞らない: 幅・高さ・行の幅はどの値でも (行の幅と高さの積は 32 ビットで回る)
-#[flux_rs::spec(fn(Depth, u32, u32, u32) -> Option<[u32; 15]>)]
 #[must_use]
 pub(super) fn dib_section_rest(depth: Depth, width: u32, height: u32, stride: u32) -> Option<[u32; 15]> {
     let (compression, fields, used) = match depth {

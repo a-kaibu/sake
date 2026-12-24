@@ -87,7 +87,6 @@ impl Pcm {
 /// - 後: `count * to / from` の切り上げ @kani(acm_pcm_sizes) @test(sake::guests acmpcm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (64 ビットで掛ける)
-#[flux_rs::spec(fn(u32, NonZeroU32, NonZeroU32) -> u64)]
 const fn scaled(count: u32, from: NonZeroU32, to: NonZeroU32) -> u64 {
     long(count).saturating_mul(long(to.get())).div_ceil(long(from.get()))
 }
@@ -99,7 +98,6 @@ const fn scaled(count: u32, from: NonZeroU32, to: NonZeroU32) -> u64 {
 /// - 後: 全てのフレームの数を [`scaled`] にしたバイト数 @kani(acm_pcm_sizes) @test(sake::guests acmpcm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (満たなければ拒む)
-#[flux_rs::spec(fn(Pcm, Pcm, u32) -> Option<u32>)]
 pub(super) fn size(from: Pcm, to: Pcm, bytes: u32) -> Option<u32> {
     let frames = bytes.checked_div(from.frame())?;
     if frames == 0 {
@@ -127,7 +125,6 @@ impl Pace {
     ///
     /// # 契約
     /// - 後: 誤差は大きい方の周波数の半分 @kani(acm_pcm_pace) @test(sake::guests acmpcm::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(NonZeroU32, NonZeroU32) -> Pace)]
     pub(super) const fn new(from: NonZeroU32, to: NonZeroU32) -> Pace {
         let larger = if from.get() > to.get() { from.get() } else { to.get() };
         Pace { from, to, error: larger / 2 }
@@ -164,7 +161,6 @@ impl Pace {
 /// - 後: 128 を引いた 256 倍 @kani(acm_pcm_levels) @test(sake::guests acmpcm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 標本はどの値でも (上の 8 ビットに置いて符号を返すだけ)
-#[flux_rs::spec(fn(u8) -> i16)]
 pub(super) const fn raised(value: u8) -> i16 {
     i16::from_be_bytes([value ^ 0x80, 0])
 }
@@ -175,7 +171,6 @@ pub(super) const fn raised(value: u8) -> i16 {
 /// - 後: 上の 8 ビットに 128 を足したもの @kani(acm_pcm_levels) @test(sake::guests acmpcm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 標本はどの値でも (上の 8 ビットの符号を返すだけ)
-#[flux_rs::spec(fn(i16) -> u8)]
 pub(super) const fn lowered(level: i16) -> u8 {
     let [high, _] = level.to_be_bytes();
     high ^ 0x80
@@ -186,7 +181,6 @@ pub(super) const fn lowered(level: i16) -> u8 {
 /// # 契約
 /// - 拒む: 一フレームの長さでなければ `None`
 /// - 後: 左と右 @test(sake::guests acmpcm::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Pcm, &[u8]) -> Option<(i16, i16)>)]
 const fn levels(format: Pcm, bytes: &[u8]) -> Option<(i16, i16)> {
     Some(match (format.channels, format.bits, bytes) {
         (Channels::Mono, Bits::Eight, [one]) => (raised(*one), raised(*one)),
@@ -221,7 +215,6 @@ pub(super) fn push(out: &mut Vec<u8>, bits: Bits, level: i16) {
 /// - 後: 頭から順の標本の高さ。端数のバイトは使わない @test(sake::guests acmpack::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 並びはどの長さでも (全ての標本だけを読む)
-#[flux_rs::spec(fn(Bits, &[u8]) -> Vec<i16>)]
 pub(super) fn heights(bits: Bits, bytes: &[u8]) -> Vec<i16> {
     match bits {
         Bits::Eight => bytes.iter().map(|&value| raised(value)).collect(),
@@ -246,7 +239,6 @@ pub(super) struct Converted {
 /// - 後: その数を直したフレームの数は `room` のフレームの数を越えない @kani(acm_pcm_room) @test(sake::guests acmpcm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (64 ビットで掛ける)
-#[flux_rs::spec(fn(Pcm, Pcm, u32) -> u64)]
 pub(super) fn fitting(from: Pcm, to: Pcm, room: u32) -> u64 {
     let frames = room.checked_div(to.frame()).unwrap_or(0);
     long(frames).saturating_mul(long(from.rate.get())).checked_div(long(to.rate.get())).unwrap_or(0)
@@ -259,7 +251,6 @@ pub(super) fn fitting(from: Pcm, to: Pcm, room: u32) -> u64 {
 /// - 後: 使うのは収まる全てのフレーム ([`fitting`]) だけ @test(sake::guests acmpcm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (全てのフレームだけを読む)
-#[flux_rs::spec(fn(Pcm, Pcm, &[u8], u32) -> Option<Converted>)]
 pub(super) fn convert(from: Pcm, to: Pcm, source: &[u8], room: u32) -> Option<Converted> {
     let frame = crate::guest::host_len(from.frame());
     let mut left_over = fitting(from, to, room);

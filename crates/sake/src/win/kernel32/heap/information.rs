@@ -29,7 +29,6 @@ enum HeapClass {
 
 impl FromArg for HeapClass {
     /// 篩型で絞らない: 種類の番号はゲストの値で、u32 の全ての値をとる
-    #[flux_rs::sig(fn(u32) -> HeapClass)]
     fn from_arg(raw: u32) -> Self {
         match raw {
             0 => HeapClass::Compatibility,
@@ -46,7 +45,6 @@ struct InfoLength(u32);
 
 impl FromArg for InfoLength {
     /// 篩型で絞らない: 長さはゲストの値で、u32 の全ての値をとる
-    #[flux_rs::sig(fn(u32) -> InfoLength)]
     fn from_arg(raw: u32) -> Self {
         InfoLength(raw)
     }
@@ -120,7 +118,6 @@ enum AfterHeap {
 /// - 後: HeapEnableTerminationOnCorruption は TRUE、HeapOptimizeResources は置き場が NULL なら INVALID_PARAMETER で他は測っていない、HeapCompatibilityInformation はヒープの後に長さ 4 未満なら短い・他は値を読む、他の種類はヒープの後に TRUE @kani(heap_set_information_steps)
 ///
 /// 篩型で絞らない: 置き場の番地と長さはゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(HeapClass, u32, u32) -> Step)]
 const fn information_step(kind: HeapClass, info: u32, length: u32) -> Step {
     match kind {
         HeapClass::Termination => Step::Done(TRUE),
@@ -137,7 +134,6 @@ const fn information_step(kind: HeapClass, info: u32, length: u32) -> Step {
 /// - 後: 2 (低断片化) なら `None` (TRUE)、他は ERROR_GEN_FAILURE @kani(heap_set_information_steps)
 ///
 /// 篩型で絞らない: 値はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32) -> Option<WinError>)]
 const fn compatibility_answer(value: u32) -> Option<WinError> {
     if value == LOW_FRAGMENTATION { None } else { Some(WinError::GEN_FAILURE) }
 }

@@ -27,7 +27,6 @@ const FARTHEST: f32 = 32769.0;
 /// - 後: 幅と高さが 0 以上で、深さが 0 から 1 の中の昇順なら真。数でない語は偽 @test(sake::guests d3d11swap::the_default_host_matches_windows) @kani(d3d11_viewports)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn([u32; _]) -> Option<bool>)]
 pub(super) fn viewport(words: [u32; 6]) -> Option<bool> {
     let [left, top, width, height, near, far] = words.map(f32::from_bits);
     if words.iter().any(|word| f32::from_bits(*word).is_nan()) {
@@ -45,7 +44,6 @@ pub(super) fn viewport(words: [u32; 6]) -> Option<bool> {
 /// - 後: 右が左以上で下が上以上なら真 @test(sake::guests d3d11swap::the_default_host_matches_windows) @kani(d3d11_scissors)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn([u32; _]) -> bool)]
 pub(super) const fn scissor([left, top, right, bottom]: [u32; 4]) -> bool {
     left.cast_signed() <= right.cast_signed() && top.cast_signed() <= bottom.cast_signed()
 }
@@ -178,7 +176,6 @@ pub(super) fn rs_get_scissor_rects(ctx: &mut Ctx<'_, '_, Dxgi>, (this, many, out
 }
 
 /// 面 `this` の、種類 `class` の状態 (NULL は空)。
-#[flux_rs::spec(fn(&Dxgi, &str, u32, Class) -> Result<Option<Id>, End>)]
 pub(super) fn chosen(dxgi: &Dxgi, api: &'static str, this: u32, class: Class) -> Result<Option<Id>, End> {
     if this == 0 {
         return Ok(None);

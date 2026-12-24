@@ -20,7 +20,6 @@ impl Version {
     /// - 後: 旗のある版は 24、無い版は 20 @test(sake::guests d3d12back::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(in crate::win::d3d12) const fn range_len(self) -> u32 {
         if self.flagged() { 24 } else { 20 }
     }
@@ -31,7 +30,6 @@ impl Version {
     /// - 後: 旗のある版は 56、無い版は 52 @test(sake::guests d3d12back::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(in crate::win::d3d12) const fn sampler_len(self) -> u32 {
         if self.sampler_flagged() { 56 } else { 52 }
     }
@@ -57,7 +55,6 @@ pub(in crate::win::d3d12) enum Head {
 /// - 後: 旗の無い版の記述子には 1.1 の意味の旗を付ける。知らない種類はその番号 @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの構造体はどの値でも
-#[flux_rs::spec(fn([u32; 5], Version) -> (u32, Head))]
 pub(in crate::win::d3d12) const fn head(words: [u32; 5], version: Version) -> (u32, Head) {
     let [kind, first, second, third, visibility] = words;
     let head = match (kind, Descriptor::of(kind)) {
@@ -75,7 +72,6 @@ pub(in crate::win::d3d12) const fn head(words: [u32; 5], version: Version) -> (u
 /// - 後: 旗の無い版の範囲には 1.1 の意味の旗を付ける @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの構造体はどの値でも
-#[flux_rs::spec(fn(&[u8], Version) -> Vec<Range>)]
 pub(in crate::win::d3d12) fn ranges(bytes: &[u8], version: Version) -> Vec<Range> {
     let mut found = Vec::new();
     for row in bytes.chunks_exact(crate::guest::host_len(version.range_len())) {
@@ -92,7 +88,6 @@ pub(in crate::win::d3d12) fn ranges(bytes: &[u8], version: Version) -> Vec<Range
 /// - 後: 旗の無い版のサンプラーの旗は 0 @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの構造体はどの値でも
-#[flux_rs::spec(fn(&[u8], Version) -> Vec<Sampler>)]
 pub(in crate::win::d3d12) fn samplers(bytes: &[u8], version: Version) -> Vec<Sampler> {
     let mut found = Vec::new();
     for row in bytes.chunks_exact(crate::guest::host_len(version.sampler_len())) {
@@ -108,7 +103,6 @@ pub(in crate::win::d3d12) fn samplers(bytes: &[u8], version: Version) -> Vec<Sam
 /// - 後: 小さい桁からの語 @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも
-#[flux_rs::spec(fn(&[u8]) -> [u32; _])]
 pub(in crate::win::d3d12) fn words<const N: usize>(bytes: &[u8]) -> [u32; N] {
     let mut words = [0; N];
     for (word, four) in words.iter_mut().zip(bytes.as_chunks().0) {
@@ -124,7 +118,6 @@ pub(in crate::win::d3d12) fn words<const N: usize>(bytes: &[u8]) -> [u32; N] {
 /// - 後: 大きさは `base` によらない。0 個の並びの番地は NULL。版に無い旗は書かない @test(sake::guests d3d12back::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (確かめるだけ)
-#[flux_rs::spec(fn(&Root<Body>, Version, u32) -> Option<Vec<u8>>)]
 pub(in crate::win::d3d12) fn laid(root: &Root<Body>, version: Version, base: u32) -> Option<Vec<u8>> {
     let count = u32::try_from(root.parameters.len()).ok()?;
     let sampler_count = u32::try_from(root.samplers.len()).ok()?;
@@ -182,7 +175,6 @@ pub(super) fn range_words(range: &Range, version: Version, out: &mut Vec<u32>) {
 /// - 後: 一語 4 バイト @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&[u32]) -> Vec<u8>)]
 pub(super) fn bytes_of(words: &[u32]) -> Vec<u8> {
     let mut bytes = Vec::new();
     for word in words {

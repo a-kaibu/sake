@@ -108,7 +108,6 @@ impl Asked {
     /// - 後: 大きさが 16 でなければ旗によらず `BadSize`、他は旗がちょうど TME_QUERY か TME_LEAVE のときだけその頼み @kani(track_mouse_asked) @test(sake::guests track::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: どのバイトの並びでも (分けるだけ)
-    #[flux_rs::spec(fn([u8; 16]) -> Self)]
     const fn of(bytes: [u8; 16]) -> Self {
         let [s0, s1, s2, s3, f0, f1, f2, f3, h0, h1, h2, h3, _, _, _, _] = bytes;
         if u32::from_le_bytes([s0, s1, s2, s3]) != SIZE {
@@ -128,7 +127,6 @@ impl Asked {
 /// - 後: 大きさ 16、追跡していれば TME_LEAVE とそのウィンドウ (していなければ 0 と NULL)、hover 0 @kani(track_mouse_asked) @test(sake::guests track::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ウィンドウはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Option<Hwnd>) -> [u32; 4])]
 const fn told(tracked: Option<Hwnd>) -> [u32; 4] {
     match tracked {
         Some(hwnd) => [SIZE, TME_LEAVE, hwnd.0, 0],

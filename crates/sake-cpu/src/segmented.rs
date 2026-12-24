@@ -49,7 +49,6 @@ impl SegReg {
     ///
     /// 篩型で絞らない: 命令の生の番号なので、どのバイトも受け取って下位 3 ビットを読む
     #[must_use]
-    #[flux_rs::spec(fn(u8) -> Option<SegReg>)]
     pub const fn from_bits(bits: u8) -> Option<SegReg> {
         match bits % 8 {
             0 => Some(SegReg::Es),
@@ -116,7 +115,6 @@ impl Segment {
     ///
     /// 篩型で絞らない: セレクターは 16 ビットの全ての値
     #[must_use]
-    #[flux_rs::spec(fn(selector: u16) -> Segment)]
     pub fn real(selector: u16) -> Segment {
         Segment {
             selector,
@@ -135,7 +133,6 @@ impl Segment {
     ///
     /// 篩型で絞らない: 番地は基底を足して 2^32 で回る値で、添字には使わない
     #[must_use]
-    #[flux_rs::spec(fn(&Self, offset: u32, len: u32, touch: Touch) -> Option<u32>)]
     pub const fn linear(&self, offset: u32, len: u32, touch: Touch) -> Option<u32> {
         let down = match (self.rights, touch) {
             (Rights::Data { down, .. }, Touch::Read | Touch::Execute) | (Rights::Data { writable: true, down }, Touch::Write) => down,
@@ -231,7 +228,6 @@ impl SegCpu {
     ///
     /// 篩型で絞らない: どの番地からでも始めうる
     #[must_use]
-    #[flux_rs::spec(fn(selector: u16, ip: u16) -> SegCpu)]
     pub fn real(selector: u16, ip: u16) -> SegCpu {
         SegCpu { cpu: Cpu::new(crate::u16_to_u32(ip)), segments: Segments::all(Segment::real(selector)), holds_interrupts: false }
     }
@@ -275,7 +271,6 @@ impl Exception {
     ///
     /// 篩型で絞らない: 番号は腕ごとの定数で、割り込みの表の 256 の番号のどれか
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u8)]
     pub const fn vector(self) -> u8 {
         match self {
             Exception::Divide(_) => 0,
@@ -316,7 +311,6 @@ pub trait World: Bus {
 ///
 /// 篩型で絞らない: セレクターは 16 ビットの全ての値
 #[must_use]
-#[flux_rs::spec(fn(selector: u16, now: Segment) -> Segment)]
 pub fn select_real(selector: u16, now: Segment) -> Segment {
     Segment { selector, base: crate::u16_to_u32(selector) * 16, ..now }
 }

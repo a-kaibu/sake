@@ -21,7 +21,6 @@ pub static APIS: [Api; 1] = [
 /// - 後: 0xFFFFFFFF と 0xFFFFFFFE だけが真 (guest/sysmisc.golden の close.current_process・close.current_thread) @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(close_pseudo_handles)
 ///
 /// 篩型で絞らない: 語はどの値でも (二つの値と比べるだけ)
-#[flux_rs::sig(fn(u32) -> bool)]
 const fn current_pseudo(handle: u32) -> bool {
     handle == CURRENT_PROCESS || handle == CURRENT_THREAD
 }

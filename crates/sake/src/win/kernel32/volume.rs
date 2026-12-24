@@ -57,7 +57,6 @@ impl Volume {
     /// - 後: `clusters` × クラスタあたりのセクタ × セクタあたりのバイト (`VOLUME` の形では u64 で溢れない、溢れる形は u64 の上限で止まる) @test(sake::guests fileattr::the_default_host_matches_windows) @kani(volume_values_are_consistent)
     ///
     /// 篩型で絞らない: 数はどの値でも (掛けるだけ)
-    #[flux_rs::spec(fn(Self, u32) -> u64)]
     fn bytes(self, clusters: u32) -> u64 {
         u64::from(clusters).saturating_mul(u64::from(self.sectors_per_cluster)).saturating_mul(u64::from(self.bytes_per_sector))
     }
@@ -77,7 +76,6 @@ enum Form {
 /// # 契約
 /// - 拒む: なし
 /// - 後: ドライブの根と在るディレクトリ (区切りで終わらなくてもよい) は `None`。空の名前・C: でないドライブ・途中の無い名前は ERROR_PATH_NOT_FOUND、`\\?\C:` は ERROR_INVALID_FUNCTION、使えない名前は ERROR_INVALID_NAME、ファイルは ERROR_DIRECTORY、無いディレクトリは `form` が `Clusters` なら ERROR_FILE_NOT_FOUND で `Bytes` なら ERROR_PATH_NOT_FOUND @kani(drive_root_forms) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Place, Form) -> Option<WinError>)]
 const fn free_refusal(place: Place, form: Form) -> Option<WinError> {
     match (place.target, form) {
         (Target::Root | Target::Directory, _) => None,
@@ -95,7 +93,6 @@ const fn free_refusal(place: Place, form: Form) -> Option<WinError> {
 /// # 契約
 /// - 拒む: なし
 /// - 後: 空の名前と `\\?\C:` は偽、他は真 @kani(drive_root_forms) @test(sake::guests volinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Place) -> bool)]
 const fn clears_bytes(place: Place) -> bool {
     match place.target {
         Target::Empty | Target::Device => false,
@@ -240,7 +237,6 @@ const ROOT_LEN: u32 = 4;
 /// - 後: 書く数は、後ろの終わりの 0 まで入る数 (`count` まで)。返すのは、全て書けば終わりの 0 を除いた長さ、他は含めた長さ @test(sake::guests drivestr::the_default_host_matches_windows) @kani(drive_strings_answers)
 ///
 /// 篩型で絞らない: 数と大きさはどの値でも (溢れれば u32 の上限で止まる)
-#[flux_rs::sig(fn(u32, u32) -> (u32, u32))]
 const fn drive_strings_answer(count: u32, size: u32) -> (u32, u32) {
     let fit = size.saturating_sub(1) / ROOT_LEN;
     let length = count.saturating_mul(ROOT_LEN);
@@ -253,7 +249,6 @@ const fn drive_strings_answer(count: u32, size: u32) -> (u32, u32) {
 /// - 後: 英大文字 `x` ごとに `x - 'A'` のビットを立てた和 (英大文字でなければ立てない) @kani(drive_masks) @test(sake::guests volinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (範囲の外は数えない)
-#[flux_rs::spec(fn(&[u8]) -> u32)]
 const fn drive_mask(mut letters: &[u8]) -> u32 {
     let mut mask = 0;
     while let Some((letter, rest)) = letters.split_first() {

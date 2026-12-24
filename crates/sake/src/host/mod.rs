@@ -129,7 +129,6 @@ impl HostPath {
     #[must_use]
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない (部品を持つだけ)
-    #[flux_rs::spec(fn(Vec<Wtf8>) -> HostPath)]
     pub const fn new(parts: Vec<Wtf8>) -> HostPath {
         HostPath(parts)
     }
@@ -141,7 +140,6 @@ impl HostPath {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(&Self) -> &[Wtf8])]
     pub fn parts(&self) -> &[Wtf8] {
         &self.0
     }
@@ -178,7 +176,6 @@ impl FoldedPath {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない (欄を返すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> &[Wtf8])]
     pub fn parts(&self) -> &[Wtf8] {
         self.0.parts()
     }
@@ -242,7 +239,6 @@ pub fn fold_code_point(code: CodePoint) -> CodePoint {
 /// # 契約
 /// - 後: 測った大文字の表で写した単位 @test(folding_follows_the_measured_upper_table)
 #[must_use]
-#[flux_rs::sig(fn(u16) -> u16)]
 pub fn fold_unit(unit: u16) -> u16 {
     crate::win::kernel32::ctype::upper(unit)
 }
@@ -298,7 +294,6 @@ impl Payload {
     #[must_use]
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(Vec<u8>) -> Payload)]
     pub fn new(bytes: Vec<u8>) -> Payload {
         Payload { whole: bytes.into(), start: 0 }
     }
@@ -310,7 +305,6 @@ impl Payload {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub fn bytes(&self) -> &[u8] {
         self.whole.get(self.start..).unwrap_or(&[])
     }
@@ -322,7 +316,6 @@ impl Payload {
     /// - 後: 始まりを `done` 進めた内容。バッファは写さない @test(a_partly_completed_write_copies_its_data_once)
     ///
     /// 篩型で絞らない: 済んだ数はどの値でも (残りを返すだけ)
-    #[flux_rs::spec(fn(&Self, usize) -> Option<Payload>)]
     fn skip(&self, done: usize) -> Option<Payload> {
         let start = self.start.checked_add(done).filter(|start| *start <= self.whole.len())?;
         Some(Payload { whole: std::rc::Rc::clone(&self.whole), start })
@@ -347,7 +340,6 @@ impl Transfer {
     #[must_use]
     ///
     /// 篩型で絞らない: 済んだ量はどの値でも (残りを返すだけ)
-    #[flux_rs::spec(fn(&Self, u64) -> Option<Transfer>)]
     pub fn after(&self, done: u64) -> Option<Transfer> {
         match self {
             Transfer::Read { file, offset, len } => Some(Transfer::Read {
@@ -569,7 +561,6 @@ impl SoundSample {
     #[must_use]
     ///
     /// 篩型で絞らない: 決まった二つの値のどちらか (表を引くだけ)
-    #[flux_rs::spec(fn(Self) -> u8)]
     pub const fn silence(self) -> u8 {
         match self {
             SoundSample::Unsigned8 => 0x80,
@@ -594,7 +585,6 @@ impl SoundSpeed {
     ///
     /// 篩型で絞らない: 値はどの値でも (有限の正の数でなければ拒む)
     #[must_use]
-    #[flux_rs::spec(fn(f32) -> Option<SoundSpeed>)]
     pub fn new(ratio: f32) -> Option<SoundSpeed> {
         (ratio.is_finite() && ratio > 0.0).then(|| SoundSpeed(ratio.to_bits()))
     }
@@ -705,7 +695,6 @@ impl Shown {
     ///
     /// 篩型で絞らない: 長さはどの値でも (写すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn bytes(&self) -> usize {
         match self {
             Shown::Pixels(pixels) => pixels.len(),
@@ -718,7 +707,6 @@ impl Shown {
     /// # 契約
     /// - 後: 上の行からの全ての画素 @test(a_hung_drawing_is_painted_when_read)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Cow<[u8]>)]
     pub fn pixels(&self) -> Cow<'_, [u8]> {
         match self {
             Shown::Pixels(pixels) => Cow::Borrowed(pixels),
@@ -732,7 +720,6 @@ impl Shown {
     /// - 後: 長さの同じ物は変わらず、他は画素を切るか 0 を足したもの @test(a_hung_drawing_is_painted_when_read)
     ///
     /// 篩型で絞らない: 長さはどの値でも (合わせるだけ)
-    #[flux_rs::spec(fn(Self, usize) -> Self)]
     pub(crate) fn sized(self, bytes: usize) -> Self {
         if self.bytes() == bytes {
             return self;

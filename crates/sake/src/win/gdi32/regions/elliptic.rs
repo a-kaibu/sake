@@ -18,7 +18,6 @@ pub(crate) type Rows = Vec<(i64, Vec<(i64, i64)>)>;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 幅と高さはどの値でも (届かない大きさは断る)
-#[flux_rs::spec(fn(&str, i64, i64) -> Result<Vec<(i64, Vec<(i64, i64)>)>, End>)]
 pub(crate) fn rows(api: &'static str, width: i64, height: i64) -> Result<Rows, End> {
     let Some(points) = ellipse_points_fixed(Extent::Filled, [0, 0, width, height]) else {
         return Ok(Vec::new());
@@ -36,7 +35,6 @@ pub(crate) fn rows(api: &'static str, width: i64, height: i64) -> Result<Rows, E
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 座標と直径はどの値でも (届かない大きさは断る)
-#[flux_rs::spec(fn(&str, [i64; 4], (i32, i32)) -> Result<Vec<(i64, Vec<(i64, i64)>)>, End>)]
 pub(crate) fn rounded_rows(api: &'static str, area: [i64; 4], corner: (i32, i32)) -> Result<Rows, End> {
     let mut line = arc::roundrect_geometry(api, Extent::Filled, area, corner)?;
     if let Some(first) = line.first().copied() {
@@ -46,7 +44,6 @@ pub(crate) fn rounded_rows(api: &'static str, area: [i64; 4], corner: (i32, i32)
 }
 
 /// 閉じた折れ線 `line` の、`top` の一つ上から `bottom` までの行。
-#[flux_rs::spec(fn(&[(i64, i64)], i64, i64) -> Vec<(i64, Vec<(i64, i64)>)>)]
 fn scanned(line: &[(i64, i64)], top: i64, bottom: i64) -> Rows {
     fixed_polygon_rows(std::slice::from_ref(&line), false, top.saturating_sub(1)..bottom)
 }

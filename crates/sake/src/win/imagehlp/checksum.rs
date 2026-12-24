@@ -50,7 +50,6 @@ enum Header {
 /// - 後: `MZ` と、像の中に FILE_HEADER より後ろまである `PE\0\0` があれば、版で分けた位置。他は `Missing` @kani(checksum_headers_stay_inside) @test(sake::guests checksum::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 像はどのバイトの並びでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Header)]
 fn header(image: &[u8]) -> Header {
     if image.len() < DOS_SIZE || !image.starts_with(b"MZ") {
         return Header::Missing;
@@ -71,7 +70,6 @@ fn header(image: &[u8]) -> Header {
 /// - 後: 1 の補数の和 (16 ビットに収まる) @kani(checksum_order)
 ///
 /// 篩型で絞らない: バイトはどの値でも (足すだけ)
-#[flux_rs::spec(fn(u32, &[u8]) -> u32)]
 fn summed(sum: u32, bytes: &[u8]) -> u32 {
     let mut sum = sum;
     for pair in bytes.chunks(2) {
@@ -88,7 +86,6 @@ fn summed(sum: u32, bytes: &[u8]) -> u32 {
 /// - 後: 上の 16 ビットを下の 16 ビットに足した値 @kani(checksum_order)
 ///
 /// 篩型で絞らない: 語はどの値でも (足すだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 const fn folded(sum: u32) -> u32 {
     (sum & 0xFFFF).wrapping_add(sum >> 16)
 }
@@ -100,7 +97,6 @@ const fn folded(sum: u32) -> u32 {
 /// - 後: 欄の前の語、欄の後の語の和。奇数の位置なら、欄の直前と像の終わりの半端なバイトを足さない @kani(checksum_ignores_its_field) @test(sake::guests checksum::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (像の外は拒む)
-#[flux_rs::spec(fn(&[u8], usize) -> Result<u32, ImagehlpCase>)]
 fn image_sum(image: &[u8], at: usize) -> Result<u32, ImagehlpCase> {
     let field = at.saturating_add(FIELD);
     let odd = at & 1 == 1;

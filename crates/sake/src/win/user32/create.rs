@@ -21,14 +21,12 @@ use kome::ThreadId;
 /// - 後: x・y を `rect` の左上、拡張の様式を `ex_style` にし、他はそのままの引数 @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn([u32; 12], Rect, u32) -> [u32; 12])]
 const fn created(args: [u32; 12], rect: Rect, ex_style: u32) -> [u32; 12] {
     let [_, class, name, style, _, _, cx, cy, parent, menu, instance, param] = args;
     [ex_style, class, name, style, rect.left.cast_unsigned(), rect.top.cast_unsigned(), cx, cy, parent, menu, instance, param]
 }
 
 /// CREATESTRUCTA の 48 バイト。
-#[flux_rs::spec(fn(&[u32; 12]) -> Vec<u8>)]
 pub(super) fn create_struct(args: &[u32; 12]) -> Vec<u8> {
     let [ex_style, class, name, style, x, y, cx, cy, parent, menu, instance, param] = *args;
     crate::guest::le_bytes(&[param, instance, menu, parent, cy, cx, y, x, style, name, class, ex_style])
@@ -166,7 +164,6 @@ pub(super) fn enlist(user: &mut User, atom: u16) -> Result<(Hwnd, u32, u32), End
 /// - 後: 呼んだスレッドの生きた親の無いウィンドウ @test(sake::guests ownedpop::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, ThreadId, u32) -> Result<Hwnd, User32Case>)]
 fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Case> {
     let window = user.window(parent).ok_or(User32Case::MissingOwner)?;
     if window.thread != thread {

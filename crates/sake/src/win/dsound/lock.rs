@@ -15,7 +15,6 @@ pub(super) struct Outs {
 /// - 後: 一つめの番地が NULL なら何も書かず、一つめの長さが NULL なら一つめの番地だけに 0 を書く。どちらもあれば NULL でない全てに 0 を書く。進むのは、一つめの二つがあり、二つめが二つともあるか二つとも NULL のとき @test(sake::guests dslock::the_default_host_matches_windows) @kani(dsound_lock_outs)
 ///
 /// 篩型で絞らない: 真偽はどの組でも
-#[flux_rs::spec(fn([bool; 4]) -> Outs)]
 pub(super) const fn outs(given: [bool; 4]) -> Outs {
     let [first, first_bytes, second, second_bytes] = given;
     let both = first && first_bytes;
@@ -42,7 +41,6 @@ pub(super) enum Flags {
 /// - 後: 0 は `Range`、1 は `FromCursor`、2 (DSBLOCK_ENTIREBUFFER) と 4 は `Invalid` @test(sake::guests dslock::the_default_host_matches_windows) @kani(dsound_lock_flags)
 ///
 /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, bool) -> Flags)]
 pub(super) const fn flags(flags: u32, playing: bool) -> Flags {
     match (flags, playing) {
         (0, _) => Flags::Range,
@@ -59,7 +57,6 @@ pub(super) const fn flags(flags: u32, playing: bool) -> Flags {
 /// - 後: 一つめは終端まで、二つめは先頭からの残り。足すと `bytes` @test(sake::guests dslock::the_default_host_matches_windows) @kani(dsound_lock_split)
 ///
 /// 篩型で絞らない: 長さと位置はどの値でも (比べて引くだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<(u32, u32)>)]
 pub(super) const fn split(size: u32, offset: u32, bytes: u32) -> Option<(u32, u32)> {
     if bytes == 0 || bytes > size || offset >= size {
         return None;

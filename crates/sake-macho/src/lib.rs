@@ -73,7 +73,6 @@ pub(crate) struct Cpu {
 
 impl Cpu {
     /// この CPU (Haswell 以降の x86-64) がプログラムをどれほどよく動かすか。
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn grade(self) -> u32 {
         match (self.kind, self.subtype & 0x00FF_FFFF) {
             (0x0100_0007, 8) => 2,
@@ -106,7 +105,6 @@ impl Rights {
     ///
     /// 篩型で絞らない: 値はどの値でも (下の三ビットだけを読む)
     #[must_use]
-    #[flux_rs::spec(fn(u32, u32) -> Self)]
     pub const fn of(now: u32, most: u32) -> Self {
         match now & most & 7 {
             1 => Self::Read,
@@ -122,7 +120,6 @@ impl Rights {
     /// # 契約
     /// - 後: 読める権限なら真 @kani(a_right_needs_both_masks_and_reading)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub const fn reads(self) -> bool {
         !matches!(self, Self::None)
     }
@@ -132,7 +129,6 @@ impl Rights {
     /// # 契約
     /// - 後: 書ける権限なら真 @kani(a_right_needs_both_masks_and_reading)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub const fn writes(self) -> bool {
         matches!(self, Self::ReadWrite | Self::All)
     }
@@ -142,7 +138,6 @@ impl Rights {
     /// # 契約
     /// - 後: 実行できる権限なら真 @kani(a_right_needs_both_masks_and_reading)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub const fn executes(self) -> bool {
         matches!(self, Self::ReadExecute | Self::All)
     }
@@ -169,7 +164,6 @@ impl Region<'_> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (読み込みの作る範囲は END を越えない)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn end(&self) -> u64 {
         self.start.saturating_add(self.size)
     }
@@ -208,7 +202,6 @@ pub struct Image<'a> {
 /// - 後: 始めるときの範囲・入口・スタック @test(every_file_starts_as_on_macos)
 ///
 /// 篩型で絞らない: ずらす量はどの値でも (番地が収まらなければ Killed)
-#[flux_rs::spec(fn(&[u8], u64) -> Result<Image, Refusal>)]
 pub fn load(file: &[u8], slide: u64) -> Result<Image<'_>, Refusal> {
     let slice = fat::choose(file)?;
     let head = Head::read(file, &slice)?;
@@ -232,7 +225,6 @@ const ANYWHERE: u32 = 0x20_0000;
 
 impl Head {
     /// 頭を読む。ファイルの終わりより後の欄は 0。
-    #[flux_rs::spec(fn(&[u8], &Slice) -> Result<Self, Refusal>)]
     fn read(file: &[u8], slice: &Slice) -> Result<Self, Refusal> {
         let program = usize::try_from(slice.at).ok().and_then(|at| file.get(at..)).unwrap_or_default();
         let field = |at: usize| word(program, at).unwrap_or(0);
@@ -256,7 +248,6 @@ impl Head {
 }
 
 /// 頭の後を読む。ここからの誤りは、前のプログラムを消した後に見つかる。
-#[flux_rs::spec(fn(&[u8], Slice, &Head, u64) -> Result<Image, Fault>)]
 fn program<'a>(file: &'a [u8], slice: Slice, head: &Head, slide: u64) -> Result<Image<'a>, Fault> {
     let bytes = space::commands(file, &slice, head.size, head.bytes).ok_or(Fault::Commands)?;
     let commands = commands::split(bytes, head.count)?;
@@ -292,7 +283,6 @@ fn program<'a>(file: &'a [u8], slice: Slice, head: &Head, slide: u64) -> Result<
 }
 
 /// 動的リンカを使うか。版と動的リンカの指定は一つずつまで。
-#[flux_rs::spec(fn(&[Command], bool) -> Result<bool, Fault>)]
 fn links(commands: &[Command<'_>], needed: bool) -> Result<bool, Fault> {
     let (mut version, mut linker) = (false, false);
     for command in commands {
@@ -308,7 +298,6 @@ fn links(commands: &[Command<'_>], needed: bool) -> Result<bool, Fault> {
 }
 
 /// ただ一つの `LC_UNIXTHREAD` の始まり。
-#[flux_rs::spec(fn(&[Command]) -> Result<Start, Fault>)]
 fn start(commands: &[Command<'_>]) -> Result<Start, Fault> {
     let mut found = None;
     for command in commands {

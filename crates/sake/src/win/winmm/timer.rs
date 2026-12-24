@@ -85,7 +85,6 @@ impl Periods {
     ///
     /// 篩型で絞らない: 分解能はどの値でも (表の最初の鍵を写すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Periods) -> NonZeroU64)]
     pub fn interval_nanos(&self) -> NonZeroU64 {
         self.0.keys().next().map_or(TICK, |millis| NonZeroU64::from(*millis).saturating_mul(MILLI).min(TICK))
     }
@@ -100,7 +99,6 @@ impl Periods {
     ///
     /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとり、期限はその割り込みへの切り上げ
     #[must_use]
-    #[flux_rs::spec(fn(&Periods, Instant, u32) -> Instant)]
     pub fn wake_after(&self, now: Instant, millis: u32) -> Instant {
         let interval = self.interval_nanos();
         let due = now.nanos().saturating_add(u64::from(millis).saturating_mul(1_000_000)).saturating_add(TICK_PHASE_NANOS);
@@ -116,7 +114,6 @@ impl Periods {
     ///
     /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとり、期限はその割り込みへの切り上げ
     #[must_use]
-    #[flux_rs::spec(fn(&Periods, Instant) -> Instant)]
     pub fn expiry(&self, due: Instant) -> Instant {
         Instant::from_nanos(expiry_nanos(due.nanos(), self.interval_nanos()))
     }
@@ -128,7 +125,6 @@ impl Periods {
 /// - 後: `now` 以前で、位相を足すと `interval` の倍数になる最大のナノ秒 (無ければ 0) @kani(cycle_passed_interrupt)
 ///
 /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
-#[flux_rs::sig(fn(u64, NonZeroU64) -> u64)]
 pub(in crate::win) fn passed_nanos(now: u64, interval: NonZeroU64) -> u64 {
     (now.saturating_add(TICK_PHASE_NANOS) / interval).saturating_mul(interval.get()).saturating_sub(TICK_PHASE_NANOS)
 }
@@ -139,7 +135,6 @@ pub(in crate::win) fn passed_nanos(now: u64, interval: NonZeroU64) -> u64 {
 /// - 後: `due` 以上で、位相を足すと `interval` の倍数になる最小のナノ秒 (溢れれば飽和) @kani(waitable_expiry_on_the_grid)
 ///
 /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
-#[flux_rs::sig(fn(u64, NonZeroU64) -> u64)]
 pub(in crate::win) const fn expiry_nanos(due: u64, interval: NonZeroU64) -> u64 {
     due.saturating_add(TICK_PHASE_NANOS).div_ceil(interval.get()).saturating_mul(interval.get()).saturating_sub(TICK_PHASE_NANOS)
 }
@@ -152,7 +147,6 @@ pub(in crate::win) const fn expiry_nanos(due: u64, interval: NonZeroU64) -> u64 
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
-#[flux_rs::spec(fn(Instant) -> u32)]
 pub(in crate::win) const fn time_millis(now: Instant) -> u32 {
     let [b0, b1, b2, b3, ..] = (now.nanos() / 1_000_000).to_le_bytes();
     u32::from_le_bytes([b0, b1, b2, b3])
@@ -182,7 +176,6 @@ pub(super) const EIGHT_TICKS_MILLIS: u64 = 125;
 pub(in crate::win) const TICK_PHASE_NANOS: u64 = 1_000_000;
 
 /// GetTickCount と GetTickCount64 が共有する、割り込みの格子上のミリ秒。
-#[flux_rs::spec(fn(Instant) -> u64)]
 pub(in crate::win) const fn tick_count_millis(now: Instant) -> u64 {
     let ticks = now.nanos().saturating_add(TICK_PHASE_NANOS) / TICK_NANOS;
     ticks.wrapping_mul(EIGHT_TICKS_MILLIS) / 8
@@ -198,7 +191,6 @@ pub(in crate::win) const fn tick_count_millis(now: Instant) -> u64 {
 /// - 後: 位相を足した `at` を割り込みの間隔で切り上げた番号 @test(sake::guests timerorder::the_default_host_matches_windows)
 /// - 変える: なし
 #[must_use]
-#[flux_rs::sig(fn(Instant) -> u64)]
 pub const fn interrupt_at_or_after(at: Instant) -> u64 {
     at.nanos().saturating_add(TICK_PHASE_NANOS).div_ceil(TICK_NANOS)
 }
@@ -236,7 +228,6 @@ fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, u32)) -> R
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Periods, NonZeroU32) -> Option<u32>)]
 fn requested_count(periods: &Periods, period: NonZeroU32) -> Option<u32> {
     periods.0.get(&period).copied().unwrap_or(0).checked_add(1)
 }
@@ -248,7 +239,6 @@ fn requested_count(periods: &Periods, period: NonZeroU32) -> Option<u32> {
 /// - 後: 範囲の中なら `Some`、外なら `None` @test(sake::guests mmtimer::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 分解能はどの値でも (範囲を確かめるだけ)
-#[flux_rs::spec(fn(u32) -> Option<NonZeroU32>)]
 fn requested_period(period: u32) -> Option<NonZeroU32> {
     NonZeroU32::new(period).filter(|period| (PERIOD_MIN..=PERIOD_MAX).contains(&period.get()))
 }

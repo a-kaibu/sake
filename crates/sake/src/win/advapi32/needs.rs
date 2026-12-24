@@ -62,7 +62,6 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Advapi32>, start: u32) -> bool {
 /// - 後: MultiByteToWideChar(CP_ACP, 0) と同じ単位の並び @test(sake::guests sidtext::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (変換するだけ)
-#[flux_rs::spec(fn(&Ctx<Advapi32>, &[u8]) -> Option<Vec<u16>>)]
 pub(super) fn wide(ctx: &Ctx<'_, '_, Advapi32>, bytes: &[u8]) -> Option<Vec<u16>> {
     crate::win::kernel32::codepage::wide(bytes, ctx.core().code_page)
 }

@@ -93,13 +93,11 @@ impl Plan {
     }
 
     /// v128 の局所変数の数 (読むか書くレジスタの数)。
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn vectors(&self) -> u32 {
         (self.entry | self.written).count_ones()
     }
 
     /// 局所変数を置く: v128 を `vector` から vectors 個、i64 を `wide`、i32 を `ok` に。
-    #[flux_rs::spec(fn(Self, u32, u32, u32) -> Self)]
     pub(super) fn place(mut self, vector: u32, wide: u32, ok: u32) -> Plan {
         let mut next = vector;
         for (reg, slot) in (0u32..).zip(&mut self.registers) {
@@ -115,7 +113,6 @@ impl Plan {
 }
 
 /// 命令 `op` の書く MM レジスタのビット。
-#[flux_rs::spec(fn(LiftedMmx) -> u8)]
 fn written(op: LiftedMmx) -> u8 {
     op.writes().map_or(0, |reg| 1u8 << (reg & 7))
 }
@@ -127,7 +124,6 @@ impl State {
     }
 
     /// MM レジスタ `reg` の局所変数。
-    #[flux_rs::spec(fn(&Self, sake_cpu::RegBits) -> u32)]
     pub(super) fn register(&self, reg: sake_cpu::RegBits) -> u32 {
         self.plan.registers.get(usize::from(reg & 7)).copied().unwrap_or(u32::MAX)
     }
@@ -140,7 +136,6 @@ impl State {
 }
 
 /// 状態の記憶の、物理的なレジスタ `reg` の位置。
-#[flux_rs::spec(fn(u32) -> u32)]
 const fn register_at(reg: u32) -> u32 {
     abi::X87.saturating_add(reg.saturating_mul(16))
 }

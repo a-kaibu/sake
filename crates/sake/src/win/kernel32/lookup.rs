@@ -51,7 +51,6 @@ const SEMICOLON: u16 = 0x3B;
 /// - 後: `:` の次が区切りの名前か、区切りで始まるか、始めの部分が `.` か `..` で後に区切りが続けば真 @test(placed_names_are_not_searched) @kani(searched_name_shapes)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 fn placed(name: &[u16]) -> bool {
     let cut = |at: usize| name.get(at).is_some_and(|unit| separator(*unit));
     let dots = name.iter().take_while(|unit| **unit == DOT).count();
@@ -64,7 +63,6 @@ fn placed(name: &[u16]) -> bool {
 /// - 後: 空か、全ての単位が空白なら真 @test(blank_names_are_refused) @kani(searched_name_shapes)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 fn blank(name: &[u16]) -> bool {
     name.iter().all(|unit| *unit == SPACE)
 }
@@ -75,7 +73,6 @@ fn blank(name: &[u16]) -> bool {
 /// - 後: 最後の区切りの後ろに `.` が無ければ真 @test(extensions_join_undotted_names) @kani(searched_name_shapes)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 fn undotted(name: &[u16]) -> bool {
     !name.rsplit(|unit| separator(*unit)).next().unwrap_or_default().contains(&DOT)
 }
@@ -86,7 +83,6 @@ fn undotted(name: &[u16]) -> bool {
 /// - 後: 終わりの空白を除き、最後の部分が `.` か `..` ならそれまで、他は終わりの点と空白を全て除いたもの (点だけの部分は消え、区切りか空で終わる) @test(extensions_join_undotted_names) @kani(searched_name_shapes)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u16]) -> &[u16])]
 fn trimmed(name: &[u16]) -> &[u16] {
     let mut rest = name;
     while let Some((&SPACE, shorter)) = rest.split_last() {
@@ -107,7 +103,6 @@ fn trimmed(name: &[u16]) -> &[u16] {
 /// - 後: 最後の区切りの後ろが `.` か `..` なら真 @test(extensions_join_undotted_names) @kani(searched_name_shapes)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 fn dots_only(name: &[u16]) -> bool {
     let last = name.rsplit(|unit| separator(*unit)).next().unwrap_or_default();
     last == [DOT] || last == [DOT, DOT]
@@ -120,7 +115,6 @@ fn dots_only(name: &[u16]) -> bool {
 /// - 後: 最後の部分が `.` か `..` か、点で終わらなければそのまま、他は終わりの点を一つ除いたもの @test(listed_places_lose_one_dot) @test(sake::guests searchpath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u16]) -> Option<&[u16]>)]
 fn place_dir(place: &[u16]) -> Option<&[u16]> {
     if dots_only(place) {
         return Some(place);
@@ -136,7 +130,6 @@ fn place_dir(place: &[u16]) -> Option<&[u16]> {
 /// - 後: 並びが空なら空。他は `;` で分けた各々の所 (空の所は現在のディレクトリ、使えない名前と [`place_dir`] の断るものは飛ばす) @test(sake::guests searchpath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (道筋を作るだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, &[u16]) -> Result<Vec<HostPath>, End>)]
 fn listed_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, places: &[u16]) -> Result<Vec<HostPath>, End> {
     let mut dirs = Vec::new();
     if places.is_empty() {
@@ -407,7 +400,6 @@ fn written(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, found: 
 /// - 後: [`encode_units`] のバイトと終わりの 0 @test(sake::guests searchpath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, &[u16]) -> Result<Vec<u8>, End>)]
 pub(super) fn ansi(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, text: &[u16]) -> Result<Vec<u8>, End> {
     match encode_units(text, ctx.core().code_page) {
         Ok(mut bytes) => {

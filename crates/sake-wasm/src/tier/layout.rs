@@ -24,7 +24,6 @@ pub(super) struct Size {
 
 impl Size {
     /// 命令の列 `code` を、この数の局所変数を宣言する関数一つの module にする。
-    #[flux_rs::spec(fn(Self, &Head, &Body) -> Vec<u8>)]
     pub(super) fn wrap(self, head: &Head, code: &Body) -> Vec<u8> {
         crate::emit::wrap_with(head.bytes(), code, self.i32s, self.floats, (self.halves, self.vectors), (self.wides, self.reals))
     }
@@ -72,14 +71,12 @@ impl Room {
     }
 
     /// 領域だけが使う i32 の局所変数の初め。
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn extra(self) -> u32 {
         FIRST_VALUE.saturating_add(self.values).saturating_add(SCRATCH)
     }
 }
 
 /// home を持つ x87 の欄。
-#[flux_rs::spec(fn(&x87::Plan) -> u8)]
 const fn homes(x87: &x87::Plan) -> u8 {
     // home を持つのは、入口で読む欄と、周を繰り返すなら周の中で書く欄 (周の終わりに home へ写す) だけ。
     x87.needs.loaded | if x87.loopable { x87.needs.written } else { 0 }
@@ -95,7 +92,6 @@ impl xmm::Plan {
     /// - 後: 0 からの番号で割り当てた半分に halves を、写しと作業用に vectors を足した見通し @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     ///
     /// 篩型で絞らない: 番号はどの値でも (飽和の足し算で並べるだけ)
-    #[flux_rs::spec(fn(Self, u32, u32) -> Self)]
     fn place(mut self, halves: u32, vectors: u32) -> xmm::Plan {
         for slot in self.locals.iter_mut().flatten() {
             *slot = slot.saturating_add(halves);
@@ -133,7 +129,6 @@ impl Layout {
     /// - 後: i32 の局所変数 (値・作業用・領域・速い MXCSR・x87 か MMX の i32) の後に、浮動小数点・XMM の半分と写し・MM レジスタ・x87 か MMX の i64・x87 の f64 の局所変数が重ならずに並ぶ @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier) @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier) @test(joined_programs_match_the_reference)
     ///
     /// 篩型で絞らない: 番号はどの値でも (飽和の足し算で並べるだけ)
-    #[flux_rs::spec(fn(Room, u32, Plans) -> Layout)]
     pub(super) fn new(room: Room, extra: u32, plans: Plans) -> Layout {
         let Plans { xmm, x87, mmx } = plans;
         let Room { values, ints, size } = room;

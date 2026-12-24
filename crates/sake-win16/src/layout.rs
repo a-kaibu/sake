@@ -60,11 +60,9 @@ pub enum Misfit {
 /// 欄の値を変えるのに要る、プログラムの側の対応。
 pub trait Process: Names {
     /// モジュールの実体の、16 ビットと 32 ビットの値。
-    #[flux_rs::spec(fn(&Self) -> (u16, u32))]
     fn instance(&self) -> (u16, u32);
 
     /// 名前か番号を指す far ポインター `far` の 32 ビットの形。
-    #[flux_rs::spec(fn(&Self, u32) -> Option<u32>)]
     fn name(&self, far: u32) -> Option<u32>;
 }
 
@@ -75,7 +73,6 @@ impl Field {
     /// - 後: 16 ビットの構造体で占めるバイト数 @test(lengths_match_the_headers)
     ///
     /// 篩型で絞らない: 欄の種類ごとの定数
-    #[flux_rs::spec(fn(Self) -> usize)]
     fn thin(self) -> usize {
         match self {
             Int | Word | Handle | Instance => 2,
@@ -90,7 +87,6 @@ impl Field {
     /// - 後: 32 ビットの構造体で占めるバイト数 @test(lengths_match_the_headers)
     ///
     /// 篩型で絞らない: 欄の種類ごとの定数
-    #[flux_rs::spec(fn(Self) -> usize)]
     fn wide(self) -> usize {
         match self {
             Int | Word | Handle | Instance | Long | Far => 4,
@@ -105,7 +101,6 @@ impl Field {
 /// - 後: 欄のバイト数の和 @test(lengths_match_the_headers)
 ///
 /// 篩型で絞らない: 欄の並びはこの crate の表
-#[flux_rs::spec(fn(&[Field]) -> usize)]
 #[must_use]
 pub fn thin_len(fields: &[Field]) -> usize {
     fields.iter().fold(0, |sum, field| sum.saturating_add(field.thin()))
@@ -117,7 +112,6 @@ pub fn thin_len(fields: &[Field]) -> usize {
 /// - 後: 欄のバイト数の和 @test(lengths_match_the_headers)
 ///
 /// 篩型で絞らない: 欄の並びはこの crate の表
-#[flux_rs::spec(fn(&[Field]) -> usize)]
 #[must_use]
 pub fn wide_len(fields: &[Field]) -> usize {
     fields.iter().fold(0, |sum, field| sum.saturating_add(field.wide()))
@@ -129,7 +123,6 @@ pub fn wide_len(fields: &[Field]) -> usize {
 /// - 後: `value` を 0x10000 で割った余りと商 @kani(plain_values_survive_both_ways)
 ///
 /// 篩型で絞らない: 値はどれでも
-#[flux_rs::spec(fn(u32) -> (u16, u16))]
 pub(crate) const fn halves(value: u32) -> (u16, u16) {
     let [a, b, c, d] = value.to_le_bytes();
     (u16::from_le_bytes([a, b]), u16::from_le_bytes([c, d]))
@@ -141,7 +134,6 @@ pub(crate) const fn halves(value: u32) -> (u16, u16) {
 /// - 後: 符号を広げた値 @kani(plain_values_survive_both_ways)
 ///
 /// 篩型で絞らない: 値はどれでも
-#[flux_rs::spec(fn(u16) -> u32)]
 #[must_use]
 pub fn signed(value: u16) -> u32 {
     i32::from(value.cast_signed()).cast_unsigned()
@@ -153,7 +145,6 @@ pub fn signed(value: u16) -> u32 {
 /// - 後: 16 ビットに入る値はそのまま、入らない値は近い方の端 @kani(plain_values_survive_both_ways)
 ///
 /// 篩型で絞らない: 値はどれでも
-#[flux_rs::spec(fn(u32) -> u16)]
 #[must_use]
 pub fn clamped(value: u32) -> u16 {
     let near = value.cast_signed().clamp(i32::from(i16::MIN), i32::from(i16::MAX));
@@ -167,7 +158,6 @@ pub fn clamped(value: u32) -> u16 {
 /// - 後: 取ったバイトと、リトルエンディアンの値と、残り @test(structures_keep_their_values)
 ///
 /// 篩型で絞らない: 長さは欄の並びで決まる (短ければ Err で返す)
-#[flux_rs::spec(fn(&[u8], usize) -> Result<(&[u8], u32, &[u8]), Misfit>)]
 fn take(bytes: &[u8], len: usize) -> Result<(&[u8], u32, &[u8]), Misfit> {
     let (head, tail) = bytes.split_at_checked(len).ok_or(Misfit::Length)?;
     let mut word = [0; 4];
@@ -184,7 +174,6 @@ fn take(bytes: &[u8], len: usize) -> Result<(&[u8], u32, &[u8]), Misfit> {
 /// - 後: 同じ値の 32 ビットの形 @test(structures_keep_their_values)
 ///
 /// 篩型で絞らない: バイト列はプログラムのメモリのまま (合わなければ Err で返す)
-#[flux_rs::spec(fn(&P, &[Field], &[u8]) -> Result<Vec<u8>, Misfit>)]
 pub fn widen<P: Process>(process: &P, fields: &[Field], bytes: &[u8]) -> Result<Vec<u8>, Misfit> {
     let mut out = Vec::with_capacity(wide_len(fields));
     let mut rest = bytes;
@@ -254,7 +243,6 @@ pub fn narrow<P: Process>(process: &mut P, fields: &[Field], bytes: &[u8]) -> Re
 /// - 後: `before` (渡したときの 16 ビットの形) と `after` で違う欄は `after` の値、同じ欄は `wide` の値 @test(untouched_fields_keep_wide_values)
 ///
 /// 篩型で絞らない: バイト列はメモリのまま (合わなければ Err で返す)
-#[flux_rs::spec(fn(&P, &[Field], &[u8], &[u8], &[u8]) -> Result<Vec<u8>, Misfit>)]
 pub fn merge<P: Process>(process: &P, fields: &[Field], wide: &[u8], before: &[u8], after: &[u8]) -> Result<Vec<u8>, Misfit> {
     let mut out = Vec::with_capacity(wide.len());
     let (mut wide, mut before, mut after) = (wide, before, after);

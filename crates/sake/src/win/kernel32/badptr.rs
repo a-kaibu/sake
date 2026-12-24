@@ -40,7 +40,6 @@ enum Asked {
 /// - 後: 0 バイトなら `Nothing`、最後のバイトの番地が 32 ビットを超えれば `Wraps`、他は `Bytes` @kani(bad_pointer_spans) @test(sake::guests badptr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地と長さはゲストの値で、どの値もとる
-#[flux_rs::spec(fn(u32, u32) -> Asked)]
 const fn asked(at: u32, bytes: u32) -> Asked {
     let Some(rest) = bytes.checked_sub(1) else { return Asked::Nothing };
     match at.checked_add(rest) {

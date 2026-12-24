@@ -42,7 +42,6 @@ enum Action {
 /// # 契約
 /// - 拒む: 除く理由が無ければ、FALSE とともに書く最後のエラー
 /// - 後: 作れば持つ。除けば持たず、元から持たなければ ERROR_INVALID_PARAMETER @kani(user32_shutdown_reason) @test(sake::guests shutblock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(bool, Action) -> Result<bool, WinError>)]
 const fn answer(held: bool, action: Action) -> Result<bool, WinError> {
     match (held, action) {
         (_, Action::Create) => Ok(true),

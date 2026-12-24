@@ -43,7 +43,6 @@ impl Size {
     /// - 後: W なら下位 32 ビット、X なら `value` のまま @test(sizes_cut_values_to_their_bits) @kani(additions_stay_in_size)
     ///
     /// 篩型で絞らない: 値はビットの並びで、切り詰めの関係は篩型に載らない
-    #[flux_rs::spec(fn(Self, u64) -> u64)]
     #[must_use]
     pub const fn cut(self, value: u64) -> u64 {
         match self {
@@ -58,7 +57,6 @@ impl Size {
     /// - 後: この幅の最上位のビットだけが 1 の値 @test(sizes_cut_values_to_their_bits)
     ///
     /// 篩型で絞らない: ビットの印で、大きさとしては使わない
-    #[flux_rs::spec(fn(Self) -> u64)]
     #[must_use]
     pub const fn sign(self) -> u64 {
         match self {
@@ -104,7 +102,6 @@ impl Index {
     /// - 後: 番号 (0 から 30) @test(registers_read_back_what_was_written)
     ///
     /// 篩型で絞らない: バイト列から組んだ整数の値を Flux は追えない。使う側は配列を `get` で引き、範囲に頼らない
-    #[flux_rs::spec(fn(Index) -> usize)]
     #[must_use]
     pub const fn get(self) -> usize {
         // u8 から usize への広げ方。const fn では From が呼べないので、バイト列から組む。
@@ -148,7 +145,6 @@ impl Vreg {
     /// - 後: 番号 (0 から 31) @test(registers_read_back_what_was_written)
     ///
     /// 篩型で絞らない: 使う側は配列を `get` で引き、範囲に頼らない
-    #[flux_rs::spec(fn(Vreg) -> usize)]
     #[must_use]
     pub fn get(self) -> usize {
         usize::from(self.0)
@@ -170,7 +166,6 @@ impl Vreg {
     /// - 後: 番号の和を 32 で割った余りのレジスタ @test(registers_read_back_what_was_written)
     ///
     /// 篩型で絞らない: 番号は 32 を法として回る
-    #[flux_rs::spec(fn(Vreg, u32) -> Vreg)]
     #[must_use]
     pub const fn after(self, distance: u32) -> Vreg {
         Vreg::new(self.0.wrapping_add(distance.to_le_bytes()[0]))
@@ -200,7 +195,6 @@ impl Nzcv {
     /// - 後: `bits` の下位 4 ビットのフラグ @test(flags_round_trip_through_the_system_register)
     ///
     /// 篩型で絞らない: ビットの組はどの値も受け取り、下位 4 ビットだけを読む
-    #[flux_rs::spec(fn(u32) -> Nzcv)]
     #[must_use]
     pub const fn from_bits(bits: u32) -> Nzcv {
         Nzcv { n: bits & 8 != 0, z: bits & 4 != 0, c: bits & 2 != 0, v: bits & 1 != 0 }
@@ -212,7 +206,6 @@ impl Nzcv {
     /// - 後: NZCV の値 @test(flags_round_trip_through_the_system_register)
     ///
     /// 篩型で絞らない: ビットの組で、大きさとしては使わない
-    #[flux_rs::spec(fn(Self) -> u64)]
     #[must_use]
     pub const fn register(self) -> u64 {
         (if self.n { 1 << 31 } else { 0 })
@@ -227,7 +220,6 @@ impl Nzcv {
     /// - 後: `value` のビット 31 から 28 のフラグ (他のビットは読まない) @test(flags_round_trip_through_the_system_register)
     ///
     /// 篩型で絞らない: レジスタへ書く値はどの 64 ビットも受け取る
-    #[flux_rs::spec(fn(u64) -> Nzcv)]
     #[must_use]
     pub const fn from_register(value: u64) -> Nzcv {
         Nzcv::from_bits(low32(value) >> 28)
@@ -272,7 +264,6 @@ impl Span {
     /// - 後: 上のビットを 0 にした値 @test(spans_are_powers_of_two)
     ///
     /// 篩型で絞らない: 値はビットの並びで、切り詰めの関係は篩型に載らない
-    #[flux_rs::spec(fn(Self, u128) -> u128)]
     #[must_use]
     pub const fn cut(self, value: u128) -> u128 {
         match self {
@@ -303,7 +294,6 @@ pub struct Reservation {
 /// - 後: ビット 55 が 0 (利用者の番地) なら上の 8 ビットを 0 にした番地、1 (OS の番地) なら `at` @kani(tags_are_not_part_of_an_address)
 ///
 /// 篩型で絞らない: 番地は全てのビットの並び
-#[flux_rs::spec(fn(u64) -> u64)]
 #[must_use]
 pub const fn untagged(at: u64) -> u64 {
     if at & 1 << 55 == 0 { at & 0x00FF_FFFF_FFFF_FFFF } else { at }
@@ -342,7 +332,6 @@ impl Cpu {
     /// - 後: レジスタ・SP・フラグ・FPCR・FPSR・スレッドの基底が 0 で、排他の印が無く、PC が `pc` @test(registers_read_back_what_was_written)
     ///
     /// 篩型で絞らない: どの 64 ビットの番地からでも始めうる
-    #[flux_rs::spec(fn(u64) -> Cpu)]
     #[must_use]
     pub const fn new(pc: u64) -> Cpu {
         Cpu {
@@ -365,7 +354,6 @@ impl Cpu {
     /// - 後: X レジスタか SP の値。Zero なら 0 @test(registers_read_back_what_was_written)
     ///
     /// 篩型で絞らない: レジスタにはどの値も入りうる
-    #[flux_rs::spec(fn(&Self, Gpr) -> u64)]
     #[must_use]
     pub fn get(&self, reg: Gpr) -> u64 {
         match reg {
@@ -379,7 +367,6 @@ impl Cpu {
     ///
     /// # 契約
     /// - 後: 番号の順の九つの値 @test(registers_read_back_what_was_written)
-    #[flux_rs::spec(fn(&Self) -> [u64; _])]
     #[must_use]
     pub const fn first_nine(&self) -> [u64; 9] {
         let [x0, x1, x2, x3, x4, x5, x6, x7, x8, ..] = self.x;
@@ -413,7 +400,6 @@ impl Cpu {
     /// - 後: レジスタの値 @test(registers_read_back_what_was_written)
     ///
     /// 篩型で絞らない: レジスタにはどの値も入りうる
-    #[flux_rs::spec(fn(&Self, Vreg) -> u128)]
     #[must_use]
     pub fn vector(&self, reg: Vreg) -> u128 {
         self.v.get(reg.get()).copied().unwrap_or(0)

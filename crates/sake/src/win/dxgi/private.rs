@@ -39,7 +39,6 @@ impl Kept {
     /// - 後: 写したバイトか、オブジェクトの番地 @test(sake::guests d3d11tags::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: どのバイトの並びでも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     fn bytes(&self) -> Vec<u8> {
         match self {
             Kept::Bytes(bytes) => bytes.clone(),
@@ -54,7 +53,6 @@ impl Kept {
     /// - 後: オブジェクトの番地 @test(sake::guests d3d11tags::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     const fn guest(&self) -> Option<u32> {
         match self {
             Kept::Bytes(_) | Kept::Object(0) => None,
@@ -70,7 +68,6 @@ impl Private {
     /// - 後: 名前の順の番地 @test(sake::guests d3d11tags::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn guests(&self) -> Vec<u32> {
         self.0.values().filter_map(Kept::guest).collect()
     }
@@ -160,7 +157,6 @@ pub(super) enum Fetch {
 /// - 後: 無ければ `Missing`、置き場が NULL なら `Size`、足りなければ `Short`、足りれば `Copy` @kani(dxgi_private_data_fits) @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<usize>, Option<usize>) -> Fetch)]
 pub(super) const fn fetch(stored: Option<usize>, room: Option<usize>) -> Fetch {
     match (stored, room) {
         (None, _) => Fetch::Missing,

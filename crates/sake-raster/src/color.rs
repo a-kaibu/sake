@@ -21,7 +21,6 @@ impl Quad {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn([u8; 4]) -> Quad)]
     pub const fn from_bytes([blue, green, red, reserved]: [u8; 4]) -> Quad {
         Quad { blue, green, red, reserved }
     }
@@ -33,7 +32,6 @@ impl Quad {
     #[must_use]
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(Self) -> [u8; 4])]
     pub const fn bytes(self) -> [u8; 4] {
         [self.blue, self.green, self.red, self.reserved]
     }
@@ -64,7 +62,6 @@ impl Rgb {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn colorref(self) -> u32 {
         u32::from_le_bytes([self.red, self.green, self.blue, 0])
     }
@@ -75,7 +72,6 @@ impl Rgb {
     /// - 後: 差の二乗の和 (同じ色なら 0) @test(the_nearest_color_is_nearest)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, Self) -> u32)]
     #[must_use]
     pub fn distance(self, other: Rgb) -> u32 {
         let square = |a: u8, b: u8| u32::from(a.abs_diff(b)).saturating_mul(u32::from(a.abs_diff(b)));
@@ -91,7 +87,6 @@ impl Rgb {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, &[Quad]) -> Option<u32>)]
     pub fn nearest(self, palette: &[Quad]) -> Option<u32> {
         let (index, _) = palette.iter().enumerate().min_by_key(|(index, quad)| (self.distance(quad.rgb()), *index))?;
         u32::try_from(index).ok()

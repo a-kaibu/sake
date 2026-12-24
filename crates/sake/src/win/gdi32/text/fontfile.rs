@@ -58,7 +58,6 @@ pub struct FontRead {
 /// - 後: 旗が 0 か FR_PRIVATE で、予約が NULL なら真 @kani(gdi_font_file_flags)
 ///
 /// 篩型で絞らない: 旗と予約はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 const fn measured_flags(flags: u32, reserved: u32) -> bool {
     (flags == 0 || flags == FR_PRIVATE) && reserved == 0
 }

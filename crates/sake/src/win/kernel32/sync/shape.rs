@@ -87,7 +87,6 @@ impl Shape {
     /// - 後: 全ての記録の終わりより短くない最も小さいページの倍数 @kani(section_shape)
     ///
     /// 篩型で絞らない: 長さは幅ごとの定数で、証明が値を確かめる
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn pool_len(self) -> u32 {
         RECORDS.saturating_mul(self.record_len()).saturating_add(self.links()).div_ceil(0x1000).saturating_mul(0x1000)
     }
@@ -99,7 +98,6 @@ impl Shape {
     /// - 後: 列の頭の後ろの `slot` 番目 @kani(section_shape)
     ///
     /// 篩型で絞らない: 置き場のアドレスはゲストが決める (32 ビットの空間全体)
-    #[flux_rs::spec(fn(Self, u32, u32) -> Option<u32>)]
     pub(super) const fn record_at(self, pool: u32, slot: u32) -> Option<u32> {
         if slot >= RECORDS {
             return None;
@@ -117,7 +115,6 @@ impl Shape {
     /// - 後: [`Shape::record_at`] の逆 @kani(section_shape)
     ///
     /// 篩型で絞らない: アドレスはどの値でも (前なら断る)
-    #[flux_rs::spec(fn(Self, u32, u32) -> Option<u32>)]
     pub(super) const fn slot_of(self, pool: u32, address: u32) -> Option<u32> {
         match address.checked_sub(pool) {
             Some(offset) => match offset.checked_sub(self.links()) {
@@ -134,7 +131,6 @@ impl Shape {
     /// - 後: 語は番地の幅、欄は 4 バイトで、小さい端から @kani(section_images)
     ///
     /// 篩型で絞らない: 値はどれでも (並べるだけ)
-    #[flux_rs::spec(fn(Self, &[u64], &[u32], &[u64]) -> Vec<u8>)]
     fn image(self, words: &[u64], fields: &[u32], rest: &[u64]) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(48);
         self.push_words(&mut bytes, words);
@@ -169,7 +165,6 @@ impl Shape {
     /// - 後: 構造の全てのバイト (24 か 40) @kani(section_images)
     ///
     /// 篩型で絞らない: 回る回数の欄はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self, u32) -> Vec<u8>)]
     pub(super) fn section(self, spin: u32) -> Vec<u8> {
         self.image(&[self.0.ones()], &[u32::MAX, 0], &[0, 0, u64::from(spin)])
     }
@@ -180,7 +175,6 @@ impl Shape {
     /// - 後: 構造の長さの 0 @kani(section_images)
     ///
     /// 篩型で絞らない: 長さは幅ごとの定数で、証明が値を確かめる
-    #[flux_rs::spec(fn(Self) -> Vec<u8>)]
     pub(super) fn deleted(self) -> Vec<u8> {
         self.image(&[0], &[0, 0], &[0, 0, 0])
     }
@@ -192,7 +186,6 @@ impl Shape {
     /// - 後: 記録の全てのバイト (32 か 48) @kani(section_images)
     ///
     /// 篩型で絞らない: アドレスはどの値でも (書くだけ)
-    #[flux_rs::spec(fn(Self, u32, u32, u32) -> Vec<u8>)]
     pub(super) fn record(self, cs: u32, flink: u32, blink: u32) -> Vec<u8> {
         self.image(&[0, u64::from(cs), u64::from(flink), u64::from(blink)], &[0, 1, 0, 0], &[])
     }
@@ -203,7 +196,6 @@ impl Shape {
     /// - 後: 記録の長さの 0 @kani(section_images)
     ///
     /// 篩型で絞らない: 長さは幅ごとの定数で、証明が値を確かめる
-    #[flux_rs::spec(fn(Self) -> Vec<u8>)]
     pub(super) fn cleared(self) -> Vec<u8> {
         self.image(&[0; 4], &[0; 4], &[])
     }

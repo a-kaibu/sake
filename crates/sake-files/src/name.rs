@@ -17,7 +17,6 @@ pub(crate) struct Name(Box<[u8]>);
 
 impl Name {
     /// 比べるための形のバイト列。
-    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub(crate) const fn bytes(&self) -> &[u8] {
         &self.0
     }
@@ -44,7 +43,6 @@ pub(crate) struct Step {
 }
 
 /// 一区切りの指すもの。
-#[flux_rs::spec(fn(&Rules, &[u8]) -> Result<Part, Failure>)]
 fn part(rules: &Rules, bytes: &[u8]) -> Answer<Part> {
     match bytes {
         b"." => return Ok(Part::Here),
@@ -66,7 +64,6 @@ fn part(rules: &Rules, bytes: &[u8]) -> Answer<Part> {
 }
 
 /// 名前の全体の長さを確かめる。
-#[flux_rs::spec(fn(&Rules, &[u8]) -> Result<(), Failure>)]
 pub(crate) const fn whole(rules: &Rules, path: &[u8]) -> Answer<()> {
     if path.is_empty() {
         return Err(Failure::Refused(Refusal::NoEntry));
@@ -81,7 +78,6 @@ pub(crate) const fn whole(rules: &Rules, path: &[u8]) -> Answer<()> {
 }
 
 /// 名前を区切り、後ろから順に並べる (次にたどる区切りが最後)。
-#[flux_rs::spec(fn(&Rules, &[u8]) -> Result<Vec<Step>, Failure>)]
 pub(crate) fn parts(rules: &Rules, path: &[u8]) -> Answer<Vec<Step>> {
     whole(rules, path)?;
     let (mut steps, mut piece) = (Vec::new(), Vec::new());

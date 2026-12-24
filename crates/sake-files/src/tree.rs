@@ -40,7 +40,6 @@ pub(crate) struct NodeId(u64);
 
 impl NodeId {
     /// 内容の置き場所での番号。
-    #[flux_rs::spec(fn(Self) -> u64)]
     pub(crate) const fn get(self) -> u64 {
         self.0
     }
@@ -135,7 +134,6 @@ impl Tree {
     pub(crate) const ROOT: NodeId = NodeId(0);
 
     /// 空の根のディレクトリだけの木。
-    #[flux_rs::spec(fn(Identity, u16, Time) -> Self)]
     pub(crate) fn new(owner: Identity, mode: u16, now: Time) -> Tree {
         let body = Body::Directory(Directory::new(Tree::ROOT));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, system: false };
@@ -234,7 +232,6 @@ impl Tree {
     }
 
     /// `who` が `want` の全てをしてよいか。
-    #[flux_rs::spec(fn(&Self, NodeId, Identity, u16) -> Result<(), Failure>)]
     pub(crate) fn permit(&self, id: NodeId, who: Identity, want: u16) -> Answer<()> {
         if who.user == 0 {
             return Err(Failure::Unmeasured(Case::Superuser));
@@ -428,7 +425,6 @@ impl Tree {
     /// - 後: 根からの名前 @test(running_programs_match_linux)
     ///
     /// 篩型で絞らない: 数を受け取らない
-    #[flux_rs::spec(fn(&Self) -> Result<Vec<u8>, Failure>)]
     pub(crate) fn program_path(&self) -> Answer<Vec<u8>> {
         let program = self.program.as_ref().ok_or(Failure::Broken("動いているプログラムが無い"))?;
         let mut path = self.way(program.parent, true)?;
@@ -523,7 +519,6 @@ impl Tree {
     }
 
     /// `stat` の示すもの。`content` は、ファイルならその内容の長さ、`held` はそれを置いている所の大きさ。
-    #[flux_rs::spec(fn(&Self, &Rules, NodeId, u64, u64) -> Result<Stat, Failure>)]
     pub(crate) fn stat(&self, rules: &Rules, id: NodeId, content: u64, held: u64) -> Answer<Stat> {
         self.plain(id)?;
         let node = self.node(id)?;
@@ -551,7 +546,6 @@ impl Tree {
     }
 
     /// 木が、名前・使っているもの・`..` について合っているかを確かめる。`users` は木の外で使っているものの全て。
-    #[flux_rs::spec(fn(&Self, &[NodeId]) -> Result<(), Failure>)]
     pub(crate) fn audit(&self, users: &[NodeId]) -> Answer<()> {
         let mut names = BTreeMap::from([(Tree::ROOT, 1_u64)]);
         let mut holds: BTreeMap<NodeId, u64> = BTreeMap::new();
@@ -627,7 +621,6 @@ fn count(counts: &mut BTreeMap<NodeId, u64>, id: NodeId) {
 }
 
 /// 長さを 64 ビットの数にする。
-#[flux_rs::spec(fn(usize) -> Result<u64, Failure>)]
 pub(crate) fn length(len: usize) -> Answer<u64> {
     u64::try_from(len).map_err(|_| Failure::Broken("長さが 64 ビットに収まらない"))
 }
@@ -649,7 +642,6 @@ pub(crate) fn named(last: Last, dots: Refusal) -> Answer<Name> {
 /// - 後: 持ち主、グループ、残りのうち、初めに当てはまる三ビット @kani(the_first_class_that_fits_decides)
 ///
 /// 篩型で絞らない: 権限はどの値でも
-#[flux_rs::spec(fn(u16, Identity, Identity) -> u16)]
 pub(crate) const fn granted(mode: u16, owner: Identity, who: Identity) -> u16 {
     let class = if owner.user == who.user {
         mode >> 6

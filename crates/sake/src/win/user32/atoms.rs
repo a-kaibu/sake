@@ -65,7 +65,6 @@ pub struct Registered {
 /// - 後: 最初に登録したときの名前 @test(sake::guests clipboard::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, u32) -> Option<&[u8]>)]
 pub(super) fn registered_name(user: &User, atom: u32) -> Option<&[u8]> {
     for registered in user.messages.values() {
         if u32::from(registered.atom) == atom {
@@ -229,7 +228,6 @@ pub(crate) fn release_props(atoms: &mut crate::win::kernel32::atoms::Atoms, prop
 /// - 後: 最初は [`super::FIRST_ATOM`]、次からは前の番号の次。覚える値はその番号の次 @kani(user_next_atom) @test(sake::guests msgwide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (あふれは `None`)
-#[flux_rs::spec(fn(u16) -> Option<(u16, u16)>)]
 pub(super) const fn next_atom(next: u16) -> Option<(u16, u16)> {
     let atom = if next == 0 { super::FIRST_ATOM } else { next };
     match atom.checked_add(1) {

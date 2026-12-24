@@ -31,7 +31,6 @@ impl Request {
     /// - 後: 0 は何もしない。据える・外す・探すは一つずつで、据えるときの MMIO_GLOBALPROC は動きを変えない @kani(winmm_mmio_requests) @test(sake::guests mmioproc::the_default_host_matches_windows) @test(sake::guests mmioname::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Request>)]
     pub(super) const fn of(flags: u32) -> Option<Request> {
         const GLOBAL_INSTALL: u32 = INSTALL | GLOBAL;
         match flags {
@@ -86,7 +85,6 @@ impl Procedures {
     /// - 後: 一番新しく据えた手続き @test(sake::guests mmioname::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 符号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<u32>)]
     pub(super) fn find(&self, code: u32) -> Option<u32> {
         self.installed.iter().rfind(|(held, _)| *held == code).map(|(_, procedure)| *procedure)
     }
@@ -99,7 +97,6 @@ impl Procedures {
 /// - 後: 最後の `+` の前の、最後の `.` の後のバイト @test(extensions_come_from_before_the_last_plus) @test(sake::guests mmioname::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (区切りを探すだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<&[u8]>)]
 pub(super) fn extension(name: &[u8]) -> Option<&[u8]> {
     let plus = name.iter().rposition(|byte| *byte == b'+')?;
     let (outer, _) = name.split_at_checked(plus)?;

@@ -79,7 +79,6 @@ enum Copied {
 }
 
 /// `bus` の速い経路の表 (領域が `region_at` から始まる、写せるものだけ) と、その全てを写した後の覚え。
-#[flux_rs::spec(fn<A, P, B>(&B, u32) -> (Option<Fast>, Copied))]
 fn shown<A, P, B: Backing<A, P>>(bus: &B, region_at: u32) -> (Option<Fast<'_>>, Copied) {
     let ours = bus.fast().filter(|fast| fast.table.slots() == TLB_SLOTS && fast.region == region_at);
     let copied = ours.map_or(Copied::Never, |fast| Copied::Table { space: bus.space(), addr: fast.table.host_addr(), epoch: fast.table.epoch() });
@@ -114,7 +113,6 @@ pub struct WasmiRegion {
 
 impl WasmiRegion {
     /// 始まりが `base` で長さが `whole` の領域の `at` から `len` バイトの、`env.guest` の中の範囲。
-    #[flux_rs::spec(fn(&Shared, u32, u64, u64, usize) -> Option<core::ops::Range<usize>>)]
     fn span(shared: &Shared, base: u32, whole: u64, at: u64, len: usize) -> Option<core::ops::Range<usize>> {
         if at.checked_add(u64::try_from(len).ok()?)? > whole {
             return None;
@@ -192,14 +190,12 @@ impl Region for WasmiRegion {
 impl BlockRegion for WasmiRegion {
     ///
     /// 篩型で絞らない: 欄を返すだけ (始まりはどの値でもよい)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     fn base(&self) -> u32 {
         self.base
     }
 }
 
 /// 常に `Err`。長さが負でなければ中断の誤り (`Access`: 読みか書きか、番地、長さ) で呼び出しを止める。
-#[flux_rs::spec(fn(bool, A, i32) -> Result<i32, Error>)]
 pub(crate) fn suspend<A: fmt::Debug + Send + Sync + 'static>(load: bool, addr: A, len: i32) -> Result<i32, Error> {
     let len = u32::try_from(len).map_err(|_| Error::new("負の長さ"))?;
     Err(Error::host(Access { load, addr, len }))
@@ -231,7 +227,6 @@ struct Parts {
 
 /// 新しい Store と、内容が `guest_bytes` (`env.guest` の先頭から) の `env.guest` と、import を全て
 /// 定義した linker。
-#[flux_rs::spec(fn(&[u8], Setup) -> Result<Parts, Failure>)]
 fn build(guest_bytes: &[u8], setup: Setup) -> Result<Parts, Failure> {
     let engine = wasmi::Engine::default();
     let mut store = Store::new(&engine, ());
@@ -311,7 +306,6 @@ enum Turn<A> {
 }
 
 /// 呼び出しの進み。
-#[flux_rs::spec(fn<A>(TypedResumableCall<i32>) -> Result<Turn<A>, Failure>)]
 fn turn<A: Copy + fmt::Debug + Send + Sync + 'static>(call: TypedResumableCall<i32>) -> Result<Turn<A>, Failure> {
     match call {
         TypedResumableCall::Finished(number) => Ok(Turn::Done(number)),
@@ -404,7 +398,6 @@ impl Machine {
     }
 
     /// 作り直してから読み込んだ module の Wasm のバイト数。
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub(crate) const fn held(&self) -> usize {
         self.held
     }
@@ -483,14 +476,12 @@ impl Machine {
     }
 
     /// `block` を実行量 `budget` で呼び始める。
-    #[flux_rs::spec(fn<A>(&Self, Block, u64) -> Result<Turn<A>, Failure>)]
     fn begin<A: Copy + fmt::Debug + Send + Sync + 'static>(&self, block: Block, budget: u64) -> Result<Turn<A>, Failure> {
         let mut shared = self.shared.cell.try_borrow_mut().map_err(|_| Failure::State)?;
         turn(block.0.call_resumable(&mut shared.store, i64::try_from(budget).unwrap_or(i64::MAX))?)
     }
 
     /// 中断した呼び出しに `status` を答えて続ける。
-    #[flux_rs::spec(fn<A>(&Self, TypedResumableCallHostTrap<i32>, i32) -> Result<Turn<A>, Failure>)]
     fn resume<A: Copy + fmt::Debug + Send + Sync + 'static>(&self, trap: TypedResumableCallHostTrap<i32>, status: i32) -> Result<Turn<A>, Failure> {
         let mut shared = self.shared.cell.try_borrow_mut().map_err(|_| Failure::State)?;
         turn(trap.resume(&mut shared.store, &[Val::I32(status)])?)
@@ -539,7 +530,6 @@ impl Machine {
     }
 
     /// 状態の記憶の `at` から `data` を書く。
-    #[flux_rs::spec(fn(&Self, u32, &[u8]) -> Result<(), Failure>)]
     pub(crate) fn state_write(&self, at: u32, data: &[u8]) -> Result<(), Failure> {
         let mut shared = self.shared.cell.try_borrow_mut().map_err(|_| Failure::State)?;
         let at = usize::try_from(at).map_err(|_| Failure::State)?;
@@ -551,7 +541,6 @@ impl Machine {
     }
 
     /// 状態の記憶の `at` からの 4 バイト。
-    #[flux_rs::spec(fn(&Self, u32) -> Result<u32, Failure>)]
     pub(crate) fn word(&self, at: u32) -> Result<u32, Failure> {
         let mut bytes = [0; 4];
         self.state_read(at, &mut bytes)?;
@@ -559,7 +548,6 @@ impl Machine {
     }
 
     /// 状態の記憶の `at` からの 8 バイト。
-    #[flux_rs::spec(fn(&Self, u32) -> Result<u64, Failure>)]
     pub(crate) fn word64(&self, at: u32) -> Result<u64, Failure> {
         let mut bytes = [0; 8];
         self.state_read(at, &mut bytes)?;

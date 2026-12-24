@@ -69,7 +69,6 @@ impl<'a> Painter<'a> {
     /// - 後: 霧が切れていれば同じ色 @test(sake-gl shape::tests::points_are_squares_or_discs)
     ///
     /// 篩型で絞らない: どの値でも
-    #[flux_rs::spec(fn(&Self, &Corner) -> [f32; 4])]
     pub(super) fn fogged(&self, corner: &Corner) -> [f32; 4] {
         let fog = &self.groups.fog;
         if self.has(Cap::Fog) { fog.over(corner.color, fog.factor(corner.eye), indexed(self.format)) } else { corner.color }

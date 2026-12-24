@@ -46,7 +46,6 @@ impl Windows {
 /// - 後: `eip` で `fault` のアドレスに触れた例外。見張りなら STATUS_GUARD_PAGE_VIOLATION、他は STATUS_ACCESS_VIOLATION @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests seh::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(u32, MemFault) -> Exception)]
 pub(in crate::win) const fn access_violation(eip: u32, fault: MemFault) -> Exception {
     let code = match fault.cause {
         sake_cpu::exec::Cause::Guard => STATUS_GUARD_PAGE_VIOLATION,
@@ -56,7 +55,6 @@ pub(in crate::win) const fn access_violation(eip: u32, fault: MemFault) -> Excep
 }
 
 /// `addr` への `access` のアクセス違反 (`eip` で起きた)。
-#[flux_rs::spec(fn(u32, u32, Touch) -> Exception)]
 pub(in crate::win) const fn violation(eip: u32, addr: u32, access: Touch) -> Exception {
     Exception { code: STATUS_ACCESS_VIOLATION, eip, detail: Detail::Access(Violation { addr, access }) }
 }

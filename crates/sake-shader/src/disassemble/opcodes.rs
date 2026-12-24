@@ -32,13 +32,11 @@ pub struct Opcode {
 }
 
 /// 引数を持つ命令 `name`。
-#[flux_rs::spec(fn(&str, u32, Numbers, u32) -> Opcode)]
 const fn op(name: &'static str, operands: u32, numbers: Numbers, converts: u32) -> Opcode {
     Opcode { name, plain: Some(Plain { operands, numbers, converts }) }
 }
 
 /// 宣言か付録の資料 `name`。
-#[flux_rs::spec(fn(&str) -> Opcode)]
 const fn dcl(name: &'static str) -> Opcode {
     Opcode { name, plain: None }
 }
@@ -292,7 +290,6 @@ static OPCODES: [Opcode; 236] = [
 /// - 後: 番号の命令 @test(sake::guests d3dasm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (無い番号は拒む)
-#[flux_rs::spec(fn(u32) -> Option<Opcode>)]
 pub fn opcode(number: u32) -> Option<Opcode> {
     OPCODES.get(usize::try_from(number).ok()?).copied()
 }

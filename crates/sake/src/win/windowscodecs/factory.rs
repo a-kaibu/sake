@@ -183,7 +183,6 @@ fn fresh(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, out
 /// - 後: `this` は工場 @test(sake::guests wicfactory::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<(), Halt>)]
 pub(super) fn factory(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<(), Halt> {
     if matches!(object(ctx, api, this)?, Object::Factory) { Ok(()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject).into()) }
 }
@@ -308,7 +307,6 @@ fn create_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, for
 /// - 後: 渡した幅と高さ @test(sake::guests wicbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
-#[flux_rs::spec(fn(u32, u32) -> Result<Size, Refusal>)]
 const fn sized(width: u32, height: u32) -> Result<Size, Refusal> {
     if width == 0 || height == 0 { Err(Refusal::InvalidArgument) } else { Ok(Size { width, height }) }
 }

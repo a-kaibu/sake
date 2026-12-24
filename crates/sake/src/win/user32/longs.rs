@@ -35,7 +35,6 @@ pub static APIS: [Api; 4] = [
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, bool) -> bool)]
 pub(super) const fn control_extra_bytes(index: u32, control: bool) -> bool {
     control && !matches!(index, GWL_WNDPROC | GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID | GWL_STYLE | GWL_EXSTYLE | GWL_USERDATA)
 }
@@ -48,7 +47,6 @@ pub(super) const fn control_extra_bytes(index: u32, control: bool) -> bool {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &str, Encoding, Hwnd, u32) -> Result<(), End>)]
 fn require_same_proc(ctx: &Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, hwnd: Hwnd, index: u32) -> Result<(), End> {
     match ctx.dll().encoding(hwnd) {
         Some(own) if own != encoding && index == GWL_WNDPROC => Err(unsupported(api, User32Case::OtherEncodingProc)),
@@ -118,7 +116,6 @@ fn get_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enc
 }
 
 /// その位置の小さい端の語。
-#[flux_rs::spec(fn(&[u8], u32) -> Option<u32>)]
 fn extra_word(extra: &[u8], offset: u32) -> Option<u32> {
     let start = usize::try_from(offset).ok()?;
     let bytes: [u8; 4] = extra.get(start..start.checked_add(4)?)?.try_into().ok()?;

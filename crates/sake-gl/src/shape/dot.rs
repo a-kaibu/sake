@@ -56,7 +56,6 @@ impl Disc {
     ///
     /// 篩型で絞らない: どの値でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> [core::ops::Range<i64>; 2])]
     pub fn reach(&self) -> [core::ops::Range<i64>; 2] {
         [self.center.x, self.center.y].map(|Sub(at)| Sub(at.saturating_sub(self.radius)).pixel()..Sub(at.saturating_add(self.radius)).pixel().saturating_add(1))
     }
@@ -68,7 +67,6 @@ impl Disc {
     ///
     /// 篩型で絞らない: どの画素でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, i64, i64) -> f32)]
     pub fn covered(&self, x: i64, y: i64) -> f32 {
         let square = |at: Sub, pixel: i64, sample: i64| {
             let far = Sub(pixel.saturating_mul(256).saturating_add(sample)).past(at);

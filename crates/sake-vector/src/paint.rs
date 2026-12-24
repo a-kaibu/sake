@@ -47,7 +47,6 @@ impl Source {
     /// - 後: 種類ごとの色 @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Self, u32, u32) -> [u8; 4])]
     fn at(&self, x: u32, y: u32) -> Pixel {
         match self {
             Source::Solid(color) => *color,
@@ -87,7 +86,6 @@ impl Canvas {
     /// - 後: 塗る物があればその置き方で、斜めの行列なら図形の置き方。数が一つでも有限でないか、画素が無ければ `None` @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (有限でなければ `None`)
-    #[flux_rs::spec(fn(&Self, [Real; 4]) -> Result<Option<Placed>, Refusal>)]
     pub fn place(&self, rect: Edges) -> Result<Option<Placed>, Refusal> {
         if !rect.iter().chain(&self.matrix).all(|value| value.is_finite()) {
             return Ok(None);
@@ -117,7 +115,6 @@ impl Canvas {
     /// # 契約
     /// - 拒む: [`Figure::polygons`] の断る遠い図形は `WideDrawing`
     /// - 後: 画素を覆う割合の表。塗る画素が無ければ `None` @test(sake::guests d2dshape::the_default_host_matches_windows) @test(sake::guests d2dgeom::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &Figure) -> Result<Option<Placed>, Refusal>)]
     pub fn shape(&self, figure: &Figure) -> Result<Option<Placed>, Refusal> {
         if let [part] = figure.parts.as_slice()
             && let Kind::Rectangle(rect) = part.0.kind
@@ -144,7 +141,6 @@ impl Canvas {
     /// - 後: 外の角が無ければ `true` @test(sake::guests d2dedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(&Self, &[[Real; 4]]) -> bool)]
     #[must_use]
     pub fn near(&self, tiles: &[Edges]) -> bool {
         tiles.iter().all(|[left, top, right, bottom]| {
@@ -158,7 +154,6 @@ impl Canvas {
     /// - 後: 塗る順の、画素のある三角形の置き方 @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(&Self, &[[Real; 4]]) -> Vec<Placed>)]
     #[must_use]
     pub fn tiled(&self, tiles: &[Edges]) -> Vec<Placed> {
         triangles(tiles, self.matrix, self.pixels).into_iter().filter_map(|triangle| self.masked(&[triangle], true, Sampling::Fine)).collect()
@@ -176,7 +171,6 @@ impl Canvas {
     /// - 後: 画素を覆う割合の表 @test(sake::guests d2dshape::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(&Self, &[Vec<[i32; 2]>], bool, Sampling) -> Option<Placed>)]
     fn masked(&self, polygons: &[Vec<Mark>], winding: bool, sampling: Sampling) -> Option<Placed> {
         let area = super::scan::reach(polygons, sampling)?.intersect(self.area);
         let [width, height] = area.sides();
@@ -204,7 +198,6 @@ impl Placed {
     /// - 後: 形の割合。形の外は 0 @test(sake::guests d2dshape::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Self, u32, u32) -> u8)]
     fn level(&self, x: u32, y: u32) -> u8 {
         match &self.form {
             Form::Upright(cover) => cover.level(x, y),
@@ -265,7 +258,6 @@ impl Clip {
     /// - 後: 変換した角を囲む長方形。滑らかでなければ真ん中が中にある画素、滑らかなら少しでも掛かる画素 (幅か高さが無ければ左上の角の掛かる一つ) に描ける @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(&Canvas, [Real; 4]) -> Result<Clip, Refusal>)]
     pub fn new(canvas: &Canvas, rect: Edges) -> Result<Clip, Refusal> {
         let edges = bounds(canvas.matrix, rect);
         if !edges.iter().all(|edge| edge.is_finite()) {
@@ -346,7 +338,6 @@ impl Side {
     /// - 後: 左か上の縁の外の割合と、右か下の縁の外の割合。どちらの縁も掛からない画素は 0 が一つ。外側と同じ縁は 0 @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Self, u32) -> [Option<Real>; 2])]
     fn outside(&self, at: u32) -> [Option<Real>; 2] {
         let place = at.cast_signed();
         let (first, last) = (self.low.floored(), raised(self.high));

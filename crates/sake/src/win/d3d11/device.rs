@@ -61,7 +61,6 @@ pub(super) enum Accepted {
 /// - 後: 受ける旗だけの組は `Made`、調べる層の旗・一つきりの動画の旗などは実機の HRESULT @test(sake::guests d3d11device::the_default_host_matches_windows) @kani(d3d11_creation_flags)
 ///
 /// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> Option<Accepted>)]
 pub(super) const fn accepted(flags: u32) -> Option<Accepted> {
     match flags {
         0x2 | 0x4 | 0x10 | 0x40 | 0x200 | 0x400 => Some(Accepted::Refused(SDK_COMPONENT_MISSING)),
@@ -78,7 +77,6 @@ pub(super) const fn accepted(flags: u32) -> Option<Accepted> {
 /// - 後: 9_1・9_2・9_3・10_0・10_1・11_0・11_1 なら真 @test(sake::guests d3d11device::the_default_host_matches_windows) @kani(d3d11_feature_levels)
 ///
 /// 篩型で絞らない: 段はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn known_level(level: u32) -> bool {
     matches!(level, 0x9100 | 0x9200 | 0x9300 | 0xA000 | 0xA100 | 0xB000 | 0xB100)
 }

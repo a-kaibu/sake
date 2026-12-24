@@ -31,7 +31,6 @@ enum Sizes {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 語はどの値でも (証明 gdi_blend_sizes が確かめる)
-#[flux_rs::spec(fn([u32; 2], [u32; 2]) -> Sizes)]
 const fn sizes([a, b]: [u32; 2], [c, d]: [u32; 2]) -> Sizes {
     if (a | b | c | d).cast_signed() < 0 {
         Sizes::Negative
@@ -49,13 +48,11 @@ const fn sizes([a, b]: [u32; 2], [c, d]: [u32; 2]) -> Sizes {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: バイトはどの値でも (証明 gdi_blend_channels が全ての値を確かめる)
-#[flux_rs::spec(fn(u8, u8) -> u32)]
 fn scaled(value: u8, scale: u8) -> u32 {
     u32::from(value).wrapping_mul(u32::from(scale)).wrapping_add(127) / 255
 }
 
 /// 値の下の 8 ビット。
-#[flux_rs::spec(fn(u32) -> u8)]
 const fn low(value: u32) -> u8 {
     let [byte, ..] = value.to_le_bytes();
     byte
@@ -68,7 +65,6 @@ const fn low(value: u32) -> u8 {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: バイトはどの値でも (証明 gdi_blend_channels が全ての値を確かめる)
-#[flux_rs::spec(fn(u8, u8, u8) -> u8)]
 fn faded(source: u8, target: u8, constant: u8) -> u8 {
     let mixed = u32::from(source).wrapping_mul(u32::from(constant)).wrapping_add(u32::from(target).wrapping_mul(u32::from(!constant)));
     low(mixed.wrapping_add(127) / 255)
@@ -79,7 +75,6 @@ fn faded(source: u8, target: u8, constant: u8) -> u8 {
 /// # 契約
 /// - 後: 転送元を定数で縮めてから、チャンネルごとに転送元 + 縮めた転送先 (和の下の 8 ビット)。縮めたアルファが 0 なら転送先のまま @kani(gdi_blend_pixel) @test(sake::guests gdiblend::the_default_host_matches_windows)
 /// - 変える: なし
-#[flux_rs::spec(fn([u8; 4], [u8; 4], u8) -> [u8; 4])]
 fn covered(source: [u8; 4], target: [u8; 4], constant: u8) -> [u8; 4] {
     let [.., alpha] = source;
     let alpha = low(scaled(alpha, constant));
@@ -106,7 +101,6 @@ fn has_top(api: &'static str, pixels: &Pixels) -> Result<bool, End> {
 }
 
 /// 転送先の DC `dc` と転送元の DC `source_dc` の、測った形式の面。
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32, u32) -> Result<(Target, Target, bool), End>)]
 fn surfaces(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, source_dc: u32) -> Result<(Target, Target, bool), End> {
     let target = draw_target(ctx, api, dc)?;
     let source = draw_target(ctx, api, source_dc)?;
@@ -116,7 +110,6 @@ fn surfaces(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, source_dc: u32) 
 }
 
 /// 形式 `depth` の生の値の、青・緑・赤・上の 8 ビット (上の 8 ビットの無い形式は 0xFF)。
-#[flux_rs::spec(fn(u32, Depth) -> Result<[u8; 4], End>)]
 fn channels(raw: u32, depth: Depth) -> Result<[u8; 4], End> {
     if depth == Depth::Rgb32 {
         return Ok(raw.to_le_bytes());
@@ -126,7 +119,6 @@ fn channels(raw: u32, depth: Depth) -> Result<[u8; 4], End> {
 }
 
 /// 青・緑・赤・上の 8 ビットの、形式 `depth` の生の値。
-#[flux_rs::spec(fn([u8; 4], Depth) -> Result<u32, End>)]
 fn packed([blue, green, red, top]: [u8; 4], depth: Depth) -> Result<u32, End> {
     if depth == Depth::Rgb32 {
         return Ok(u32::from_le_bytes([blue, green, red, top]));
@@ -152,7 +144,6 @@ struct Job {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 語はどの値でも (0 の幅は 0 番)
-#[flux_rs::spec(fn(u32, u32, u32) -> u64)]
 fn nearest_index(at: u32, wide: u32, from: u32) -> u64 {
     let middle = u64::from(at).wrapping_mul(2).wrapping_add(1).wrapping_mul(u64::from(from));
     middle.checked_div(u64::from(wide).wrapping_mul(2)).unwrap_or(0)
@@ -205,7 +196,6 @@ impl Formula {
     /// - 変える: なし
     ///
     /// 篩型で絞らない: 画素の値はどれでも (合わせるだけ)
-    #[flux_rs::spec(fn(Self, [u8; 4], [u8; 4]) -> Option<[u8; 4]>)]
     fn mixed(self, source: [u8; 4], target: [u8; 4]) -> Option<[u8; 4]> {
         match self {
             Self::Covered(constant) => Some(covered(source, target, constant)),

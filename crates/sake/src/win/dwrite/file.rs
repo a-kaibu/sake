@@ -39,7 +39,6 @@ const COLLECTION_FACE: u32 = 2;
 /// - 後: 時刻 8 バイト、道筋、終わりの 0。書体の置き場所の下の道筋は、印と名前に縮める @kani(dwrite_written_keys) @kani(dwrite_file_keys) @test(a_key_names_its_file) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwkey::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻と道筋はどの並びでも (写すだけ)
-#[flux_rs::spec(fn(u64, &str) -> Vec<u8>)]
 pub(super) fn key_of(time: u64, path: &str) -> Vec<u8> {
     let mut units: Vec<u16> = match path.strip_prefix(PLACE) {
         Some(name) => iter::once(SYSTEM_PLACE).chain(name.encode_utf16()).collect(),
@@ -58,7 +57,6 @@ pub(super) fn key_of(time: u64, path: &str) -> Vec<u8> {
 /// - 後: 書き込みの時刻と、初めの 0 までの道筋。初めの印は書体の置き場所に替える @kani(dwrite_written_keys) @kani(dwrite_file_keys) @test(a_key_names_its_file) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwkey::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 鍵はどの並びでも (確かめて読む)
-#[flux_rs::spec(fn(&[u8]) -> Option<(u64, Vec<u16>)>)]
 pub(super) fn read_key(key: &[u8]) -> Option<(u64, Vec<u16>)> {
     let (time, rest) = key.split_first_chunk::<8>()?;
     let (pairs, odd) = rest.as_chunks();
@@ -107,7 +105,6 @@ pub(super) fn file_made(ctx: &mut Ctx<'_, '_, Dwrite>, row: &'static FontRow) ->
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<(u32, &FontRow), End>)]
 fn file_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(u32, &'static FontRow), End> {
     let Kind::File { key, row } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok((*key, row))
@@ -209,7 +206,6 @@ pub(super) fn get_loader(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) 
 /// - 後: 書体の集まりの実体なら集まり、他は一つの書体 @kani(dwrite_file_kinds)
 ///
 /// 篩型で絞らない: 種類はどの値でも (場合を分けるだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn file_kind(face: u32) -> u32 {
     if face == COLLECTION_FACE { COLLECTION_FILE } else { TRUETYPE_FILE }
 }

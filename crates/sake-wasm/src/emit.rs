@@ -50,7 +50,6 @@ const WROTE: u32 = 13;
 const FIRST_TEMP: u32 = 14;
 
 /// 状態の記憶への読み書きの即値。
-#[flux_rs::spec(fn(u32, u32) -> MemArg)]
 pub(crate) fn at(offset: u32, align: u32) -> MemArg {
     MemArg { offset: u64::from(offset), align, target: wasm_encoder::MemArgTarget::Memory(0), ordering: None }
 }
@@ -566,7 +565,6 @@ impl TargetProfile {
 /// - 後: 命令の列 `insts` の baseline の module: TF が立っていれば何もせず Interpret、命令ごとに参照実行器と同じ意味、終わりで Next とつなぎ。状態の記憶とレジスタ・EFLAGS を読み書きし、実行した命令の数を足す @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 ///
 /// 篩型で絞らない: 番地はどの値でも (module のバイト列を作るだけ)
-#[flux_rs::spec(fn(&Head, &[(u32, Inst)], u32) -> Vec<u8>)]
 pub(crate) fn module(head: &Head, insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
     let mut emit = Emit::new();
     let start = insts.first().map_or(end, |(eip, _)| *eip);

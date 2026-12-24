@@ -26,7 +26,6 @@ pub static APIS: [Api; 1] = [
 /// - 後: FALSE なら前の状態の 0 (入れ替えていない) @kani(user_swap_mouse_button) @test(sake::guests swapbutton::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (0 と比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 #[must_use]
 pub const fn swapped_before(swap: u32) -> Option<u32> {
     if swap == 0 { Some(0) } else { None }

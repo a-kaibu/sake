@@ -43,7 +43,6 @@ impl Given {
     /// - 後: 並びの四つの数 @test(vector_names_need_a_vector)
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn(Self) -> Result<[f32; 4], GlError>)]
     const fn many(self) -> Result<[f32; 4], GlError> {
         match self {
             Given::Many(values) => Ok(values),
@@ -75,7 +74,6 @@ impl Shape {
     ///
     /// 篩型で絞らない: ゲストの渡すどの語でも
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Shape)]
     pub fn of_light(name: u32) -> Shape {
         match LightVector::new(name) {
             Some(LightVector::Ambient | LightVector::Diffuse | LightVector::Specular) => Shape::Color,
@@ -92,7 +90,6 @@ impl Shape {
     ///
     /// 篩型で絞らない: ゲストの渡すどの語でも
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Shape)]
     pub fn of_material(name: u32) -> Shape {
         match name {
             SHININESS => Shape::One,
@@ -108,7 +105,6 @@ impl Shape {
     ///
     /// 篩型で絞らない: ゲストの渡すどの語でも
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Shape)]
     pub const fn of_scene(name: u32) -> Shape {
         match name {
             LOCAL_VIEWER | TWO_SIDE => Shape::One,
@@ -124,7 +120,6 @@ impl Shape {
     ///
     /// 篩型で絞らない: ゲストの渡すどの語でも
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Shape)]
     pub fn of_fog(name: u32) -> Shape {
         match name {
             FOG_COLOR => Shape::Color,
@@ -318,7 +313,6 @@ const fn unit(value: f32) -> f32 {
 /// - 後: `word - first` @test(unknown_words_change_nothing)
 ///
 /// 篩型で絞らない: ゲストの渡すどの語でも (続きの外は拒む)
-#[flux_rs::spec(fn(u32, u32, usize) -> Option<usize>)]
 fn index_from(word: u32, first: u32, count: usize) -> Option<usize> {
     usize::try_from(word.checked_sub(first)?).ok().filter(|index| *index < count)
 }
@@ -329,7 +323,6 @@ fn index_from(word: u32, first: u32, count: usize) -> Option<usize> {
 /// - 後: 負なら 0、255 を超えれば 255 @test(values_are_held_to_their_ranges)
 ///
 /// 篩型で絞らない: ゲストの渡すどの値でも
-#[flux_rs::spec(fn(i32) -> u8)]
 fn held(value: i32) -> u8 {
     let [low, _, _, _] = value.clamp(0, 255).to_le_bytes();
     low
@@ -341,7 +334,6 @@ fn held(value: i32) -> u8 {
 /// - 後: 下の [`STENCIL_BITS`] ビット @test(values_are_held_to_their_ranges)
 ///
 /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-#[flux_rs::spec(fn(u32) -> u8)]
 const fn stencil(value: u32) -> u8 {
     const { assert!(STENCIL_BITS == 8, "ステンシルの一つの値は 1 バイト") };
     let [low, _, _, _] = value.to_le_bytes();

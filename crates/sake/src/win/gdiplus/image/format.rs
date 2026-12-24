@@ -74,7 +74,6 @@ impl PixelFormat {
     /// - 後: [`PixelFormat::code`] が `code` の並び @kani(gdiplus_pixel_formats)
     ///
     /// 篩型で絞らない: 番号はゲストの値でどの値でも
-    #[flux_rs::spec(fn(u32) -> Option<PixelFormat>)]
     pub(super) fn of(code: u32) -> Option<PixelFormat> {
         ALL.into_iter().find(|format| format.code() == code)
     }
@@ -85,7 +84,6 @@ impl PixelFormat {
     /// - 後: PixelFormat の番号で、並びごとに違う @kani(gdiplus_pixel_formats)
     ///
     /// 篩型で絞らない: 番号を引くだけ
-    #[flux_rs::spec(fn(PixelFormat) -> u32)]
     pub(super) const fn code(self) -> u32 {
         match self {
             PixelFormat::Undefined => 0,
@@ -113,7 +111,6 @@ impl PixelFormat {
     /// - 後: 番号の 8 から 15 のビット。[`PixelFormat::Undefined`] だけが 0 で、8 より小さければ 1 か 4、他は 8 の倍数 @kani(gdiplus_pixel_formats)
     ///
     /// 篩型で絞らない: 番号の一部を取り出すだけで、64 以下なのは Kani が全ての並びで確かめる
-    #[flux_rs::spec(fn(PixelFormat) -> u32)]
     pub(in crate::win::gdiplus) const fn bits(self) -> u32 {
         self.code() >> 8 & 0xff
     }

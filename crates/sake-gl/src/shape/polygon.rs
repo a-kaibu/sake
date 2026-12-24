@@ -21,7 +21,6 @@ impl Painter<'_> {
     /// - 後: 面積の符号が glFrontFace の回りなら真 @test(sake-gl shape::tests::polygons_know_their_face)
     ///
     /// 篩型で絞らない: どの値でも
-    #[flux_rs::spec(fn(&Self, &[Corner]) -> bool)]
     fn is_front(&self, corners: &[Corner]) -> bool {
         (area(corners) > 0.0) == (self.groups.polygon.front == Winding::Ccw)
     }
@@ -33,7 +32,6 @@ impl Painter<'_> {
     /// - 後: 裏なら、あれば裏の色 @test(sake-gl shape::tests::polygons_know_their_face)
     ///
     /// 篩型で絞らない: どの値でも
-    #[flux_rs::spec(fn(&Self, &[Vertex]) -> Option<(Vec<Corner>, bool)>)]
     fn faced(&self, vertices: &[Vertex]) -> Option<(Vec<Corner>, bool)> {
         let corners: Vec<Corner> = vertices.iter().map(|vertex| vertex.corner).collect();
         let behind = corners.iter().any(|corner| {
@@ -144,7 +142,6 @@ impl Painter<'_> {
     /// - 後: GL_POLYGON_OFFSET_FILL が切れていれば同じ奥行き。16 ビットの面では 1/32767 の整数で足し、範囲の外は 0 @test(sake-gl shape::tests::offsets_move_the_depth)
     ///
     /// 篩型で絞らない: どの奥行きでも
-    #[flux_rs::spec(fn(&Self, f32) -> Distance)]
     fn lifted(&self, depth: f32) -> Distance {
         if !self.has(Cap::PolygonOffsetFill) {
             return Distance::Window(depth);
@@ -225,7 +222,6 @@ impl Painter<'_> {
     /// - 後: `cap` と奥行きの検査が入っていなければ 0。初めの角からの三角形のずれを、辺の属する三角形ごとに @test(sake-gl shape::tests::offsets_move_the_depth)
     ///
     /// 篩型で絞らない: どの値でも
-    #[flux_rs::spec(fn(&Self, &[Corner], Cap) -> Vec<f32>)]
     fn lifts(&self, corners: &[Corner], cap: Cap) -> Vec<f32> {
         let Some((first, rest)) = corners.split_first().filter(|_| self.has(cap) && self.has(Cap::DepthTest)) else { return vec![0.0; corners.len()] };
         let of = |second: &Corner, third: &Corner| self.lift().of(Tilt::new([first, second, third].map(|corner| self.post(corner))));
@@ -365,7 +361,6 @@ impl Painter<'_> {
 /// - 後: 色の他は同じ角 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
 ///
 /// 篩型で絞らない: どの倍率でも
-#[flux_rs::spec(fn(&[Corner], [f32; 4]) -> Vec<Corner>)]
 fn scaled(corners: &[Corner], scales: [f32; 4]) -> Vec<Corner> {
     corners.iter().map(|corner| Corner { color: zip(corner.color, scales, |color, scale| color * scale), ..*corner }).collect()
 }
@@ -376,7 +371,6 @@ fn scaled(corners: &[Corner], scales: [f32; 4]) -> Vec<Corner> {
 /// - 後: 赤・緑・青・アルファごとの、角の順の値 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
 ///
 /// 篩型で絞らない: どの色でも
-#[flux_rs::spec(fn([[f32; 4]; 3]) -> [[f32; 3]; 4])]
 const fn channels([[r0, g0, b0, a0], [r1, g1, b1, a1], [r2, g2, b2, a2]]: [[f32; 4]; 3]) -> [[f32; 3]; 4] {
     [[r0, r1, r2], [g0, g1, g2], [b0, b1, b2], [a0, a1, a2]]
 }

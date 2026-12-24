@@ -52,7 +52,6 @@ pub enum SystemMenu {
 /// - 後: WS_SYSMENU があれば `Standard`、無ければ `Absent` @test(sake::guests sysmenustyle::the_default_host_matches_windows) @test(sake::guests sysmenuvis::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests formsys::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<SystemMenu>)]
 #[must_use]
 pub const fn system_menu(style: u32) -> Option<SystemMenu> {
     const BOXES: u32 = WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
@@ -73,7 +72,6 @@ const PICTURED: [u32; 4] = [0xF120, 0xF020, 0xF030, 0xF060];
 /// - 後: 0 は灰色で選べない区切り (GetMenuState 0x803)。SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE は Windows の絵のついた項目 (0x20000000)、他は印の無い項目 (guest/sysmenuthick.golden) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @kani(user_system_menu_items)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Item)]
 pub(in crate::win::user32) fn system_item(id: u32) -> Item {
     if id == 0 {
         return Item::new(Fields { kind: Some(Kind::SEPARATOR), ..Fields::default() });
@@ -131,7 +129,6 @@ impl Menus {
     /// - 後: それを位置 0 に持つメニュー @test(sake::guests accelkeys::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, NonZeroU32) -> Option<NonZeroU32>)]
     fn system_bar_of(&self, menu: NonZeroU32) -> Option<NonZeroU32> {
         self.systems.iter().find(|made| made.menu == menu).map(|made| made.bar)
     }
@@ -216,7 +213,6 @@ enum Submenu {
 /// - 後: MF_BYPOSITION があれば真 (他の旗は見ない) @kani(user_removed_menu_index) @test(sake::guests menuodd::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Option<bool>)]
 const fn placed(flags: u32) -> Option<bool> {
     if flags & HIGH_FLAGS != 0 { None } else { Some(flags & MF_BYPOSITION != 0) }
 }

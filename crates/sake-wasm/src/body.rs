@@ -70,7 +70,6 @@ fn signed(out: &mut Vec<u8>, value: i64) {
 }
 
 /// `value` の符号なしの LEB128 のバイト数。
-#[flux_rs::spec(fn(u64) -> u64)]
 pub(crate) const fn unsigned_len(value: u64) -> u64 {
     let mut rest = value.wrapping_shr(7);
     let mut len = 1u64;
@@ -82,7 +81,6 @@ pub(crate) const fn unsigned_len(value: u64) -> u64 {
 }
 
 /// 局所変数の命令の命令の番号と局所変数の番号。
-#[flux_rs::spec(fn(&Instruction) -> Option<(u8, u32)>)]
 const fn local_op(instruction: &Instruction<'_>) -> Option<(u8, u32)> {
     if let Instruction::LocalGet(index) = instruction {
         return Some((0x20, *index));
@@ -97,7 +95,6 @@ const fn local_op(instruction: &Instruction<'_>) -> Option<(u8, u32)> {
 }
 
 /// メモリの読み書きの命令の命令の番号と即値。
-#[flux_rs::spec(fn(&Instruction) -> Option<(u8, MemArg)>)]
 const fn memory_op(instruction: &Instruction<'_>) -> Option<(u8, MemArg)> {
     if let Instruction::I32Load(memarg) = instruction {
         return Some((0x28, *memarg));
@@ -128,7 +125,6 @@ impl Body {
     #[must_use]
     ///
     /// 篩型で絞らない: 大きさはどの値でも (確保の量だけ)
-    #[flux_rs::spec(fn(usize) -> Body)]
     pub fn with_capacity(bytes: usize) -> Body {
         Body { bytes: Vec::with_capacity(bytes), depth: 0, locals: None }
     }
@@ -249,7 +245,6 @@ impl Body {
     }
 
     /// 開いている構造の数 (関数の本体そのものは数えない)。
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(crate) const fn depth(&self) -> u32 {
         self.depth
     }
@@ -268,7 +263,6 @@ impl Body {
     #[must_use]
     ///
     /// 篩型で絞らない: バイト列はどの長さでも (読み出すだけ)
-    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }

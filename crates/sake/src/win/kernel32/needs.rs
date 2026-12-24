@@ -54,7 +54,6 @@ pub(super) fn exe_file_name<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a str {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> bool)]
 pub(super) fn foreign_thread(ctx: &Ctx<'_, '_, Kernel32>, id: u32) -> bool {
     ctx.view().foreign_thread(id)
 }
@@ -67,7 +66,6 @@ pub(super) fn foreign_thread(ctx: &Ctx<'_, '_, Kernel32>, id: u32) -> bool {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 時間はどの値でも (覚えた値を返すだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>) -> u64)]
 pub(super) const fn busy_nanos(ctx: &Ctx<'_, '_, Kernel32>) -> u64 {
     ctx.view().busy_nanos()
 }
@@ -133,7 +131,6 @@ pub(super) fn left_by_load(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, stem:
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> Option<String>)]
 pub(super) fn table_named(ctx: &Ctx<'_, '_, Kernel32>, base: u32) -> Option<String> {
     ctx.view().table_named(base)
 }
@@ -155,7 +152,6 @@ pub(super) fn unload_table(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str) {
 /// - 後: [`crate::win::Windows::table_present`] の答え @test(sake::guests dwmods::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str) -> bool)]
 pub(super) fn table_present(ctx: &Ctx<'_, '_, Kernel32>, stem: &str) -> bool {
     ctx.view().table_present(stem)
 }
@@ -448,19 +444,16 @@ pub(super) fn hold_pages(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>) -> u32)]
 pub(super) fn allocated_bytes(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
     ctx.view().allocated_bytes()
 }
 
 /// 基底が `module` のモジュール (0 は実行ファイル) のパス。
-#[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> Option<&[u8]>)]
 pub(super) fn module_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> Option<&'a [u8]> {
     ctx.view().module_path(module)
 }
 
 /// ハンドル `module` の読み込んだ表の DLL の、Windows が覚えているパス ([`Windows::table_path`])。
-#[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> TablePath)]
 pub(super) fn table_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> TablePath<'a> {
     ctx.view().table_path(module)
 }

@@ -83,7 +83,6 @@ impl Program {
     /// - 後: 読んだイメージと資源の中身 @test(sake::win16 a_task_starts_with_its_registers)
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Option<Program>)]
     #[must_use]
     pub fn read(exe: &[u8]) -> Option<Program> {
         let image = sake_win16::ne::parse(exe).ok()?;

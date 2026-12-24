@@ -99,7 +99,6 @@ impl ArmExec<'_> {
     }
 
     /// SP から `offset` 離れた番地を SP に書いた後、16 の倍数だと分かっていたことが保たれるか。
-    #[flux_rs::spec(fn(&Self, Gpr, u64) -> bool)]
     pub(super) fn stays_aligned(&self, rn: Gpr, offset: u64) -> bool {
         rn == Gpr::Sp && self.now.sp_aligned && offset.is_multiple_of(16)
     }

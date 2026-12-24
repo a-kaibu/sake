@@ -14,7 +14,6 @@ pub const DIVIDE_KIND: i32 = 0;
 #[must_use]
 ///
 /// 篩型で絞らない: 組のそれぞれの収まりは組の篩型には書けない
-#[flux_rs::spec(fn(Trap) -> (i32, i32))]
 pub fn trap_code(trap: Trap) -> (i32, i32) {
     match trap {
         Trap::DivideError(error) => (DIVIDE_KIND, divide_code(Err(error))),
@@ -39,7 +38,6 @@ pub fn trap_code(trap: Trap) -> (i32, i32) {
 #[must_use]
 ///
 /// 篩型で絞らない: 種類と値はどの値でも (知らない組は拒む)
-#[flux_rs::spec(fn(i32, i32) -> Option<Trap>)]
 pub fn trap_from(kind: i32, value: i32) -> Option<Trap> {
     Some(match kind {
         DIVIDE_KIND => match divide_from(value)? {

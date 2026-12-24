@@ -46,7 +46,6 @@ impl Windows {
     /// - 後: ESP @test(sake::win16 a_task_starts_with_its_registers)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, ThreadId) -> Result<u32, End>)]
     pub(super) fn flat_stack(&self, thread: ThreadId) -> Result<u32, End> {
         Ok(self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.reg(Reg::Esp))
     }

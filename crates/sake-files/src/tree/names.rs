@@ -72,13 +72,11 @@ impl Tree {
     }
 
     /// 根からディレクトリ `id` までの名前。
-    #[flux_rs::spec(fn(&Self, NodeId) -> Result<Vec<u8>, Failure>)]
     pub(crate) fn path(&self, id: NodeId) -> Answer<Vec<u8>> {
         self.way(id, false)
     }
 
     /// 根からディレクトリ `id` までの名前。`lost` なら、消されたディレクトリは消したときの名前で示す。
-    #[flux_rs::spec(fn(&Self, NodeId, bool) -> Result<Vec<u8>, Failure>)]
     pub(super) fn way(&self, id: NodeId, lost: bool) -> Answer<Vec<u8>> {
         let (mut at, mut names) = (id, Vec::new());
         while at != Tree::ROOT {

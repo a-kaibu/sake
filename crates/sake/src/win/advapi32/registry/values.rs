@@ -117,7 +117,6 @@ fn reg_query_value_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserv
 }
 
 /// A 版で書く REG_SZ の UTF-16 の単位。
-#[flux_rs::spec(fn(&str, &[u8]) -> Result<Vec<u16>, End>)]
 fn ansi_text(api: &'static str, bytes: &[u8]) -> Result<Vec<u16>, End> {
     if bytes.is_ascii() { Ok(bytes.iter().map(|byte| u16::from(*byte)).collect()) } else { Err(unsupported(api, Advapi32Case::NonAsciiString)) }
 }
@@ -129,14 +128,12 @@ fn ansi_text(api: &'static str, bytes: &[u8]) -> Result<Vec<u16>, End> {
 /// - 後: 2 バイトずつの単位 (終わりの 0 も含めたまま) @test(sake::guests regw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, &[u8]) -> Result<Vec<u16>, End>)]
 fn wide_text(api: &'static str, bytes: &[u8]) -> Result<Vec<u16>, End> {
     let (pairs, odd) = bytes.as_chunks::<2>();
     if odd.is_empty() { Ok(pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect()) } else { Err(unsupported(api, Advapi32Case::OddStringBytes)) }
 }
 
 /// 書く値の中身。
-#[flux_rs::spec(fn(&str, Chars, u32, Vec<u8>) -> Result<Data, End>)]
 fn stored_of(api: &'static str, chars: Chars, kind: u32, bytes: Vec<u8>) -> Result<Data, End> {
     match kind {
         REG_SZ => match chars {

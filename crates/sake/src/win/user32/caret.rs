@@ -87,7 +87,6 @@ impl Caret {
     /// - 後: 挿入点が無ければ `None`。あれば位置と、位置に大きさを足した右下。0 の幅と高さは 1 とする @kani(user_caret_bounds) @test(sake::guests guiinfo::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数が無い
-    #[flux_rs::spec(fn(&Self) -> Result<Option<(Hwnd, [u32; 4])>, User32Case>)]
     pub fn bounds(&self) -> Result<Option<(Hwnd, [u32; 4])>, User32Case> {
         let Some(owner) = self.owner else { return Ok(None) };
         let at = self.at.ok_or(User32Case::ControlCaret)?;

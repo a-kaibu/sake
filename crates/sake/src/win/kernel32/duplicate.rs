@@ -52,7 +52,6 @@ struct Asked {
 /// - 後: 二つの旗のそれぞれ @kani(duplicate_options)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Option<Asked>)]
 const fn options_of(options: u32) -> Option<Asked> {
     if options & !(CLOSE_SOURCE | SAME_ACCESS) != 0 {
         return None;
@@ -66,7 +65,6 @@ const fn options_of(options: u32) -> Option<Asked> {
 /// - 後: `same` か、全ての権利を持つスレッドで [`OLD_THREAD_ALL_ACCESS`] なら真 (他の権利の写しは、権利の足りない関数の答えが元と違う) @test(sake::guests dupself::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 権利はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Object, u32, bool) -> bool)]
 const fn full_access(object: Object, access: u32, same: bool) -> bool {
     same || (matches!(object, Object::Thread(ThreadRef { access: ThreadRef::ALL_ACCESS, .. })) && access == OLD_THREAD_ALL_ACCESS)
 }
@@ -78,7 +76,6 @@ const fn full_access(object: Object, access: u32, same: bool) -> bool {
 /// - 後: 指すもの @test(sake::guests dupself::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> Result<Option<Object>, End>)]
 fn source_object(ctx: &Ctx<'_, '_, Kernel32>, source: u32) -> Result<Option<Object>, End> {
     match source {
         CURRENT_PROCESS => Ok(Some(Object::Process(ALL_ACCESS))),

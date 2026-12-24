@@ -53,7 +53,6 @@ impl<'a> From<&'a Dib> for Image<'a> {
 /// - 後: 実際に写す行数とバッファ内の行数。上から下の SetDIBits は、指定行数が残りの高さを超えてもバッファの最後の行から数える @test(all_scanline_orders_and_offsets) @kani(gdi_dibits_rows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Direction, Layout, u32, u32, u32) -> (u32, u32))]
 pub(super) fn transfer_rows(direction: Direction, buffer: Layout, height: u32, start: u32, lines: u32) -> (u32, u32) {
     let count = lines.min(height.saturating_sub(start));
     let rows = if direction == Direction::Write && buffer.top_down() { lines } else { count };
@@ -67,7 +66,6 @@ pub(super) fn transfer_rows(direction: Direction, buffer: Layout, height: u32, s
 /// - 後: 上向きの並びなら j 行目、上から下の並びなら rows-1-j 行目の先頭 @test(all_scanline_orders_and_offsets)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Layout, u32, u32) -> Option<u32>)]
 fn row_offset(layout: Layout, rows: u32, j: u32) -> Option<u32> {
     let reversed = rows.checked_sub(j.checked_add(1)?)?;
     let index = if layout.top_down() { reversed } else { j };
@@ -76,7 +74,6 @@ fn row_offset(layout: Layout, rows: u32, j: u32) -> Option<u32> {
 
 /// GetDIBits の色表。元が同じビット数なら元の表、異なる場合は Windows の標準色
 /// (kikizake pixel-32)。8 ビットの中央 236 色は赤 3、緑 3、青 2 ビットの格子。
-#[flux_rs::spec(fn(usize) -> Vec<Quad>)]
 fn default_table(count: usize) -> Vec<Quad> {
     let entry = |word: &u32| {
         let [red, green, blue, _] = word.to_le_bytes();
@@ -96,7 +93,6 @@ fn default_table(count: usize) -> Vec<Quad> {
 }
 
 /// 色マスクを見出しに続く 3 DWORD にする。
-#[flux_rs::spec(fn(Depth) -> Vec<u8>)]
 fn masks(depth: Depth) -> Vec<u8> {
     let masks = if depth == Depth::Rgb565 { Masks::RGB565 } else { Masks::RGB555 };
     masks.bitfields().to_vec()
@@ -200,7 +196,6 @@ struct Plane {
 
 impl Plane {
     /// 転送中の j 行目の番地。
-    #[flux_rs::spec(fn(&Self, u32) -> Result<u32, End>)]
     fn address(&self, j: u32) -> Result<u32, End> {
         self.start.checked_add(j).and_then(|line| row_offset(self.layout, self.rows, line))
             .and_then(|offset| self.bits.checked_add(offset)).ok_or(state("画素の場所"))

@@ -48,7 +48,6 @@ pub static APIS: [Api; 1] = [
 /// - 後: どのビットも変えない @kani(d2d_values_are_kept)
 ///
 /// 篩型で絞らない: 語はどの値でも (写すだけ)
-#[flux_rs::spec(fn([u32; N]) -> [Real; N])]
 pub(super) fn reals<const N: usize>(words: [u32; N]) -> [Real; N] {
     words.map(Real::from_bits)
 }
@@ -59,7 +58,6 @@ pub(super) fn reals<const N: usize>(words: [u32; N]) -> [Real; N] {
 /// - 後: [`reals`] の逆 @kani(d2d_values_are_kept)
 ///
 /// 篩型で絞らない: 数はどの値でも (写すだけ)
-#[flux_rs::spec(fn([Real; N]) -> [u32; N])]
 pub(super) fn raw<const N: usize>(values: [Real; N]) -> [u32; N] {
     values.map(Real::bits)
 }
@@ -70,13 +68,11 @@ pub(super) fn raw<const N: usize>(values: [Real; N]) -> [u32; N] {
 /// - 後: 0 か 1 なら `true` @kani(d2d_group_sources) @test(sake::guests d2dfact::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn known_fill(mode: u32) -> bool {
     mode <= LAST_FILL
 }
 
 /// 並びの長さ `len` の語。
-#[flux_rs::spec(fn(usize) -> Result<u32, End>)]
 pub(super) fn length(len: usize) -> Result<u32, End> {
     u32::try_from(len).map_err(|_| End::Broken(Broken::State("Direct2D の並びが 32 ビットの数より長い")))
 }
@@ -123,7 +119,6 @@ pub(super) fn refuse(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, fa
 /// - 後: 種類が 0 か 1 で、度合いが 0 から 3 なら `true` @kani(d2d_factory_arguments) @test(sake::guests d2dfact::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 pub(super) const fn known_factory(kind: u32, level: u32) -> bool {
     kind <= LAST_TYPE && level <= LAST_LEVEL
 }
@@ -134,7 +129,6 @@ pub(super) const fn known_factory(kind: u32, level: u32) -> bool {
 /// - 後: 知らない種類と、度合いが 0 の D2D1_FACTORY_TYPE_SINGLE_THREADED は ERROR_FILE_NOT_FOUND、他とプロセスで最初の失敗は 0 @kani(d2d_factory_arguments) @test(sake::guests d2derriid::the_default_host_matches_windows) @test(sake::guests d2derrlevel::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, bool) -> WinError)]
 pub(super) const fn error_after_creation(kind: u32, level: u32, first: bool) -> WinError {
     if first || kind == LAST_TYPE || (kind < LAST_TYPE && level != 0) { WinError::SUCCESS } else { WinError::FILE_NOT_FOUND }
 }
@@ -182,7 +176,6 @@ fn create_factory(ctx: &mut Ctx<'_, '_, D2d1>, (kind, iid, options, out): (u32, 
 }
 
 /// 方法 `api` を呼んだ `this` が工場であることを確かめる。
-#[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<(), End>)]
 pub(super) fn factory(dll: &D2d1, api: &'static str, this: u32) -> Result<(), End> {
     match dll.objects.kind_ref(this) {
         Some(Object::Factory) => Ok(()),
@@ -314,7 +307,6 @@ pub(super) fn create_ellipse_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (u32, V
 /// - 後: 作った工場が `this` なら `true` @test(sake::guests d2dfact::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D2d1, &str, u32, u32) -> Result<bool, End>)]
 fn own(dll: &D2d1, api: &'static str, this: u32, geometry: u32) -> Result<bool, End> {
     let (factory, body) = made(dll, api, geometry)?;
     if body.is_geometry() { Ok(factory == this) } else { Err(stranger(api)) }

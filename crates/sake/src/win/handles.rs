@@ -92,7 +92,6 @@ pub struct Handles {
 
 impl Handles {
     /// 数値の下位 2 ビットを除いた 4 の単位から 1 を引いた添字。
-    #[flux_rs::spec(fn(Handle) -> Option<usize>)]
     fn index(handle: Handle) -> Option<usize> {
         usize::try_from(handle.0 >> 2).ok()?.checked_sub(1)
     }
@@ -181,7 +180,6 @@ impl Handles {
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub const fn slot_count(&self) -> usize {
         self.slots.len()
     }
@@ -194,7 +192,6 @@ impl Handles {
     ///
     /// 篩型で絞らない: 添字はどの値でも (範囲の外は `None`)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, usize) -> Option<Object>)]
     pub fn slot(&self, index: usize) -> Option<Object> {
         self.slots.get(index).copied().flatten()
     }
@@ -217,7 +214,6 @@ impl Handles {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn len(&self) -> usize {
         self.slots.iter().flatten().count()
     }

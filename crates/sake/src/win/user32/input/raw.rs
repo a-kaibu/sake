@@ -66,7 +66,6 @@ pub enum Registering {
 /// - 後: 測った規則の受け方 @kani(raw_registration_rules) @test(sake::guests rawinput::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 組の値はどの値でも (表と比べるだけ)
-#[flux_rs::spec(fn(u16, u16, u32, u32, bool) -> Result<Registering, InputCase>)]
 pub(crate) const fn registering(page: u16, usage: u16, flags: u32, target: u32, exists: bool) -> Result<Registering, InputCase> {
     if flags & !KNOWN != 0 {
         return Ok(Registering::BadFlags);
@@ -112,7 +111,6 @@ impl Registrations {
     /// - 後: 登録が無いか前面でなければ `None`、他は登録の受け手と、RIDEV_NOLEGACY でないか @test(sake::guests rawmsg::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 使い道はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16, bool) -> Result<Option<Route>, InputCase>)]
     pub(crate) fn route(&self, usage: u16, front: bool) -> Result<Option<Route>, InputCase> {
         let Some(found) = self.0.get(&(PAGE_GENERIC, usage)) else {
             return if self.0.contains_key(&(PAGE_GENERIC, 0)) { Err(InputCase::RawPageOnlyInput) } else { Ok(None) };
@@ -144,7 +142,6 @@ impl Origin {
     ///
     /// 篩型で絞らない: 付け足しの値はどの値でも (選ぶだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn extra(self) -> u32 {
         match self {
             Origin::Device => 0,
@@ -158,7 +155,6 @@ impl Origin {
     /// - 後: SendInput なら 0、機器なら `device` @kani(raw_data_layout)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (選ぶだけ)
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
     const fn device(self, device: u32) -> u32 {
         match self {
             Origin::Device => device,
@@ -188,7 +184,6 @@ pub const WM_INPUT: u32 = 0x00FF;
 /// - 後: 0 でなく、2^31 個の続く番号の中で違うハンドル @kani(raw_handles)
 ///
 /// 篩型で絞らない: 番号はどの値でも (下のビットを取るだけ)
-#[flux_rs::spec(fn(u64) -> u32)]
 pub(super) const fn handle(serial: u64) -> u32 {
     let [a, b, c, d, ..] = serial.to_le_bytes();
     u32::from_le_bytes([a, b, c, d]) << 1 | 1
@@ -268,7 +263,6 @@ const EXTENDED: u32 = 2;
 /// - 後: 左・右・中の順に 1・4・16、離したらその倍 @kani(raw_data_layout) @test(sake::guests rawmsg::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗の値はボタンごとに決まる (証明は raw_data_layout)
-#[flux_rs::spec(fn(Button, bool) -> u32)]
 pub(crate) const fn button_flags(button: Button, down: bool) -> u32 {
     let base = match button {
         Button::Left => 0x01,
@@ -284,7 +278,6 @@ pub(crate) const fn button_flags(button: Button, down: bool) -> u32 {
 /// - 後: 下の 16 ビットは RI_MOUSE_WHEEL、上は量 @kani(raw_data_layout) @test(sake::guests rawmsg::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 量はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(i16) -> u32)]
 pub(crate) fn wheel_flags(delta: i16) -> u32 {
     u32::from(delta.cast_unsigned()) << 16 | WHEEL
 }
@@ -294,7 +287,6 @@ impl Raw {
     ///
     /// # 契約
     /// - 後: 作ったときの出したもの @kani(raw_data_layout)
-    #[flux_rs::spec(fn(Self) -> Origin)]
     const fn origin(self) -> Origin {
         match self {
             Raw::Mouse { origin, .. } | Raw::Key { origin, .. } => origin,
@@ -306,7 +298,6 @@ impl Raw {
     /// # 契約
     /// - 後: RAWINPUTHEADER (種類・大きさ・機器・0) の後に、マウスは RAWMOUSE の 6 語、キーは RAWKEYBOARD の 4 語 (走査コードと旗、仮想キー、WM_KEYDOWN か WM_KEYUP、付け足しの値)。使わない語は 0 @kani(raw_data_layout) @test(sake::guests rawmsg::the_default_host_matches_windows)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> [u32; _])]
     pub(crate) fn words(self) -> [u32; 10] {
         match self {
             Raw::Mouse { origin, buttons, dx, dy } => {

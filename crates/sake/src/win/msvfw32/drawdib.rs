@@ -55,7 +55,6 @@ pub(super) struct Place {
 /// - 後: `asked` が -1 なら `own`、他は `asked` @kani(msvfw32_own_size)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (選ぶだけ)
-#[flux_rs::spec(fn(i32, i32) -> i32)]
 pub(super) const fn or_own(asked: i32, own: i32) -> i32 {
     if asked == -1 { own } else { asked }
 }
@@ -67,7 +66,6 @@ pub(super) const fn or_own(asked: i32, own: i32) -> i32 {
 /// - 後: 元の `[from, from+len)` のうち画像の中の部分。画像の外なら長さ 0 @kani(msvfw32_clipped)
 ///
 /// 篩型で絞らない: 座標はどの値でも (比べて引くだけ)
-#[flux_rs::spec(fn(i32, i32, i32) -> Option<i32>)]
 pub(super) const fn clipped(from: i32, len: i32, whole: i32) -> Option<i32> {
     if from < 0 {
         return None;
@@ -84,7 +82,6 @@ pub(super) const fn clipped(from: i32, len: i32, whole: i32) -> Option<i32> {
 /// - 後: -1 の写し先は元と同じ大きさ、-1 の元は画像の大きさ。画像の外に出る等倍は画像の中の部分 @test(sake::guests drawdib::the_default_host_matches_windows) @test(the_source_is_clipped_to_the_image)
 ///
 /// 篩型で絞らない: 座標はどの値でも (比べて引くだけ)
-#[flux_rs::spec(fn(Place, (i32, i32)) -> Option<Place>)]
 pub(super) fn placed(asked: Place, image: (i32, i32)) -> Option<Place> {
     if (asked.source.0 == -1 && asked.from.0 != 0) || (asked.source.1 == -1 && asked.from.1 != 0) {
         return None;
@@ -108,7 +105,6 @@ pub(super) fn placed(asked: Place, image: (i32, i32)) -> Option<Place> {
 /// - 後: DDF_DONTDRAW と DDF_NOTKEYFRAME は偽、他は真 @kani(msvfw32_draw_flags) @test(sake::guests drawdib::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<bool>)]
 pub(super) const fn draws(flags: u32) -> Option<bool> {
     match flags {
         0 | 0x4 | 0x8 | 0x80 => Some(true),
@@ -124,7 +120,6 @@ pub(super) const fn draws(flags: u32) -> Option<bool> {
 /// - 後: 最初は [`FIRST`]、後は前より [`STEP`] 大きい、0 でない値 @kani(msvfw32_next_handle)
 ///
 /// 篩型で絞らない: 番号はどの値でも (足すだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 pub(super) const fn next_handle(made: u32) -> Option<u32> {
     if made == 0 { Some(FIRST) } else { made.checked_add(STEP) }
 }
@@ -136,7 +131,6 @@ pub(super) const fn next_handle(made: u32) -> Option<u32> {
 /// - 後: NULL なら FALSE、開いていれば TRUE @kani(msvfw32_closing) @test(sake::guests drawdib::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, bool) -> Option<u32>)]
 pub(super) const fn closing(handle: u32, open: bool) -> Option<u32> {
     match (handle, open) {
         (0, _) => Some(FALSE),

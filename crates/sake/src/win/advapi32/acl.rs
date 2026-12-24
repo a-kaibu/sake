@@ -93,7 +93,6 @@ enum Verdict {
 /// - 後: 許可・拒み・監査・警報と、その条件付き (物の種類の無いもの) は 8 バイト目。物の種類のあるものは版 4 だけで、旗の下の 2 ビットごとに 16 バイト後ろ。組は版 3 から @kani(acl_shapes) @test(sake::guests aclforms::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類・版・旗はゲストの値で、どの値もとる
-#[flux_rs::spec(fn(u8, u8, u32) -> Shape)]
 const fn shape(revision: u8, kind: u8, flags: u32) -> Shape {
     match kind {
         0..=3 | 9 | 10 | 13 | 14 | 0x11 | 0x14 => Shape::Sid(PLAIN),
@@ -123,7 +122,6 @@ const fn shape(revision: u8, kind: u8, flags: u32) -> Shape {
 /// - 後: 小さい桁からの値 @kani(acl_walks)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (範囲の外は断る)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<usize>)]
 fn word(bytes: &[u8], at: usize) -> Option<usize> {
     let low = bytes.get(at)?;
     let high = bytes.get(at.checked_add(1)?)?;
@@ -137,7 +135,6 @@ fn word(bytes: &[u8], at: usize) -> Option<usize> {
 /// - 後: 版と部分の数が正しく、項目の中に収まるなら長さ @kani(acl_walks) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (範囲の外は断る)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<usize>)]
 fn sid_in(ace: &[u8], at: usize) -> Option<usize> {
     let rest = ace.get(at..)?;
     let revision = rest.first()?;
@@ -152,7 +149,6 @@ fn sid_in(ace: &[u8], at: usize) -> Option<usize> {
 /// - 後: SID の終わりから項目の終わりまで @test(sake::guests aclforms::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 項目はどの長さでも (範囲の外は空)
-#[flux_rs::spec(fn(&[u8]) -> &[u8])]
 fn after_sid(ace: &[u8]) -> &[u8] {
     let Some(len) = sid_in(ace, PLAIN) else { return &[] };
     ace.get(PLAIN.saturating_add(len)..).unwrap_or_default()
@@ -164,7 +160,6 @@ fn after_sid(ace: &[u8]) -> &[u8] {
 /// - 後: 先頭の 32 ビットの場所が頭の 16 バイト (場所・種類・旗・値の数) より後で、`bytes` の中なら真 @test(sake::guests aclforms::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 属性はどの長さでも (短ければ偽)
-#[flux_rs::spec(fn(&[u8]) -> bool)]
 fn names_attribute(bytes: &[u8]) -> bool {
     let Some(name) = bytes.first_chunk::<4>().copied().map(u32::from_le_bytes) else { return false };
     usize::try_from(name).is_ok_and(|name| name >= 16 && name < bytes.len())
@@ -177,7 +172,6 @@ fn names_attribute(bytes: &[u8]) -> bool {
 /// - 後: 種類の置き方 ([`shape`]) のとおりに正しい SID が収まり、大きさが 4 の倍数なら正しい。知らない種類は 4 バイト以上なら中も倍数も見ない。SID の後に条件か属性のある種類は、その頭の形でなければ正しくなく、頭の形なら `Unmeasured` @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 項目はゲストのメモリのもので、どの長さでも (範囲の外は断る)
-#[flux_rs::spec(fn(u8, &[u8]) -> Verdict)]
 fn ace_verdict(revision: u8, ace: &[u8]) -> Verdict {
     if ace.len() < ACE_HEAD {
         return Verdict::Broken;
@@ -217,7 +211,6 @@ fn ace_verdict(revision: u8, ace: &[u8]) -> Verdict {
 /// - 後: 項目の大きさを足して進んだ場所 (頭より小さい大きさも断らない) で、頭より前でなく `acl` の長さを超えない @kani(acl_walks) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 一覧はゲストのメモリのもので、どの長さでも (範囲の外は断る)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<usize>)]
 fn ace_at(acl: &[u8], index: usize) -> Option<usize> {
     let mut at = HEAD;
     let mut left = index;
@@ -239,7 +232,6 @@ fn ace_at(acl: &[u8], index: usize) -> Option<usize> {
 /// - 後: 版が 2〜4 で頭が収まり、全ての項目が続けて収まって正しければ正しい。頭の空きと項目の後は見ない @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 一覧はゲストのメモリのもので、どの長さでも (範囲の外は断る)
-#[flux_rs::spec(fn(&[u8]) -> Verdict)]
 fn verdict(acl: &[u8]) -> Verdict {
     let Some(revision) = acl.first().copied() else { return Verdict::Broken };
     let Some(count) = word(acl, 4) else { return Verdict::Broken };
@@ -278,7 +270,6 @@ enum Step {
 /// - 後: 大きさ 0 なら `Endless`、並びの中なら次の位置、ちょうど終われば `End`、超えれば `Cut` @kani(acl_walks) @test(sake::guests aclforms::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置と長さはどの値でも (32 ビットを超える先は `Cut`)
-#[flux_rs::spec(fn(u32, u16, u32) -> Step)]
 fn step(at: u32, size: u16, len: u32) -> Step {
     if size == 0 {
         return Step::Endless;
@@ -296,7 +287,6 @@ fn step(at: u32, size: u16, len: u32) -> Step {
 /// - 後: 組 (4) は版 3 から、物の種類のある 5〜8 は版 4 から。他はどの版でも @kani(acl_shapes) @test(sake::guests aclforms::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類と版はゲストの値で、どの値もとる
-#[flux_rs::spec(fn(u8, u8) -> bool)]
 const fn placeable(kind: u8, revision: u8) -> bool {
     match kind {
         4 => revision > OLDEST,
@@ -403,7 +393,6 @@ pub(super) fn valid_acl(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, acl:
 /// - 後: 4 の倍数に切り下げた大きさ @kani(acl_shapes) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(u32) -> Option<u16>)]
 fn stored_size(size: u32) -> Option<u16> {
     if size > 0xFFFC {
         return None;
@@ -511,7 +500,6 @@ fn ace_size(parts: u8) -> u16 {
 /// - 後: 前の項目・`list`・残りの項目の並びで、頭の数は `added` 増え、版は今の版と `revision` の大きい方 @kani(acl_inserts) @test(sake::guests acls::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 一覧と並びはゲストのメモリのもので、どの長さでも (範囲の外は断る)
-#[flux_rs::spec(fn(&[u8], usize, &[u8], u16, u8) -> Option<Vec<u8>>)]
 fn inserted(acl: &[u8], index: usize, list: &[u8], added: u16, revision: u8) -> Option<Vec<u8>> {
     let count = u16::try_from(word(acl, 4)?).ok()?;
     let at = ace_at(acl, index)?;
@@ -639,7 +627,6 @@ fn get_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, index, out): (Va, Index, Va)) 
 /// - 後: 数・使ったバイト・空きのバイトの並び @test(sake::guests acls::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: どの値でも (合わない組は断る)
-#[flux_rs::spec(fn(usize, usize, usize) -> Option<Vec<u8>>)]
 fn usage(count: usize, used: usize, size: usize) -> Option<Vec<u8>> {
     let mut told = Vec::with_capacity(12);
     for value in [count, used, size.checked_sub(used)?] {

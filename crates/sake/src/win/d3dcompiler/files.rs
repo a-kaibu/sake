@@ -43,7 +43,6 @@ const GET_BUFFER_SIZE: u32 = 4;
 /// - 後: 失敗の印と、Win32 の部類と、下の 16 ビット @kani(d3dcompiler_error_results)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn failure(error: u32) -> u32 {
     0x8007_0000 | (error & 0xFFFF)
 }
@@ -63,7 +62,6 @@ pub(super) enum Name {
 /// - 後: 読む者を許して開く @test(sake::guests d3dfiles::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの値でも
-#[flux_rs::spec(fn(Name, u32, u32) -> (Target, Vec<Arg>))]
 fn opening(name: Name, access: u32, disposition: u32) -> (Target, Vec<Arg>) {
     const SHARE_READ: u32 = 1;
     const ATTRIBUTE_NORMAL: u32 = 0x80;
@@ -112,14 +110,12 @@ impl Reading {
     /// - 後: 開く呼び出し @test(sake::guests d3dfiles::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 名前はどの値でも
-    #[flux_rs::spec(fn(Name) -> Step)]
     pub(super) fn start(name: Name) -> Step {
         let (target, args) = opening(name, READ, OPEN_EXISTING);
         Step::Call(target, args, Self::Open)
     }
 
     /// ファイル `file` を閉じる。読んだ答えは `outcome`。
-    #[flux_rs::spec(fn(u32, Result<Vec<u8>, u32>) -> Step)]
     fn close(file: u32, outcome: Result<Vec<u8>, u32>) -> Step {
         Step::Call(Target::Kernel("CloseHandle"), vec![Arg::Value(file)], Self::Close(outcome))
     }

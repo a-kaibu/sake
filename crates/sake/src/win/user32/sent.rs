@@ -68,7 +68,6 @@ impl Sender {
     /// - 後: [`Sender::Waiting`] は [`SenderKind::Waiting`]、[`Sender::Notify`] は [`SenderKind::Notify`] @test(sake::guests notify::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Sender) -> SenderKind)]
     #[must_use]
     pub const fn kind(self) -> SenderKind {
         match self {
@@ -93,7 +92,6 @@ pub struct Sending {
 /// - 後: 同じプロセスならどの番号も真。別のプロセスなら WM_USER 以上だけ真 @kani(user_cross_process_message)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, bool) -> bool)]
 pub(crate) const fn sendable(message: u32, same_process: bool) -> bool {
     same_process || message >= WM_USER
 }
@@ -289,7 +287,6 @@ pub(super) fn notify_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static str
 /// - 後: 送り手が無ければ ISMEX_NOSEND (0)、SendNotifyMessageA なら ISMEX_NOTIFY (2)、SendMessageA なら ISMEX_SEND (1) で、先に答えていれば ISMEX_REPLIED (8) も (guest/notify.golden の in_send_ex、guest/queuestat.golden の sent.handled) @kani(user_in_send_ex) @test(sake::guests notify::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(Option<(SenderKind, bool)>) -> u32)]
 pub(crate) const fn in_send_ex(innermost: Option<(SenderKind, bool)>) -> u32 {
     match innermost {
         None => 0,

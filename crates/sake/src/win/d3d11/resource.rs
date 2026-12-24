@@ -129,7 +129,6 @@ impl Resource {
     /// - 後: 段の数と枚の数の積 (どちらも作るときに上限を確かめた) @test(sake::guests d3d11use::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(in crate::win) const fn subs(&self) -> u32 {
         self.mips.saturating_mul(self.array)
     }
@@ -141,7 +140,6 @@ impl Resource {
     /// - 後: 段は `sub` を段の数で割った余り、枚は商 @test(sake::guests d3d11use::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (外は拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Part>)]
     pub(in crate::win) fn part(&self, sub: u32) -> Option<Part> {
         let (slice, level) = (sub.checked_div(self.mips)?, sub.checked_rem(self.mips)?);
         self.at(level, slice)
@@ -154,7 +152,6 @@ impl Resource {
     /// - 後: その段と、枚の先頭 @test(sake::guests d3d11use::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (外は拒む)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> Option<Part>)]
     pub(in crate::win) fn at(&self, level: u32, slice: u32) -> Option<Part> {
         let level = *self.levels.get(usize::try_from(level).ok()?)?;
         if slice >= self.array {
@@ -172,7 +169,6 @@ impl Resource {
 /// - 後: 0 に近すぎて指数の無い数は同じ符号の 0、他は `bits` @test(sake::guests d3d11tags::the_default_host_matches_windows) @kani(d3d11_level_floor)
 ///
 /// 篩型で絞らない: どのビットの並びでも (数でない物は捨てる)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 pub(super) const fn level_floor(bits: u32) -> Option<u32> {
     let number = f32::from_bits(bits);
     if number.is_nan() || bits == f32::INFINITY.to_bits() {
@@ -202,7 +198,6 @@ impl Dxgi {
     }
 
     /// 面 `this` の資源の番号と状態。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<(Id, &Resource), End>)]
     pub(in crate::win) fn resource(&self, api: &'static str, this: u32) -> Result<(Id, &Resource), End> {
         let id = self.id(api, this)?;
         let Kind::Child(Child::Resource(resource)) = &self.object(id)?.kind else {

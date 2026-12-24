@@ -25,7 +25,6 @@ const E_POINTER: u32 = 0x8000_4003;
 /// - 後: [`guid`] のバイトの数 @test(sake::guests d3d12dev::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(u32, u16, u16, [u8; 8]) -> u128)]
 const fn id(first: u32, second: u16, third: u16, rest: [u8; 8]) -> u128 {
     u128::from_le_bytes(guid(first, second, third, rest))
 }
@@ -155,7 +154,6 @@ impl Kind {
     /// - 後: 一つ以上 [`FACES`] 以下 @test(sake::guests d3d12dev::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    #[flux_rs::spec(fn(Self) -> &[Face])]
     pub(super) const fn faces(self) -> &'static [Face] {
         match self {
             Kind::Debug => &DEBUG,
@@ -176,7 +174,6 @@ impl Kind {
     /// - 後: `iid` を持つ始めのポインタの番号 @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_interfaces_answer_with_a_face)
     ///
     /// 篩型で絞らない: IID はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Self, &[u8; 16]) -> Option<usize>)]
     pub(super) fn answering(self, iid: &[u8; 16]) -> Option<usize> {
         let wanted = u128::from_le_bytes(*iid);
         self.faces().iter().position(|face| face.iids.contains(&wanted))
@@ -188,7 +185,6 @@ impl Kind {
     /// - 後: [`Kind::Device`] だけ真 @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_only_the_device_has_device_methods)
     ///
     /// 篩型で絞らない: 列挙子を分けるだけ
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn is_device(self) -> bool {
         match self {
             Kind::Device => true,
@@ -202,7 +198,6 @@ impl Kind {
     /// - 後: 工場なら偽 @test(sake::guests d3d12dev::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn clears_refused(self) -> bool {
         !matches!(self, Kind::Factory)
     }
@@ -263,7 +258,6 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, D3d12>, kind: Kind, described: Option
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<D3d12>, &str, u32) -> Result<(u32, Object), End>)]
 pub(super) fn owner(ctx: &Ctx<'_, '_, D3d12>, api: &'static str, this: u32) -> Result<(u32, Object), End> {
     let dll = ctx.dll();
     let first = *dll.faces.get(&this).ok_or(unsupported(api, D3d12Case::NotDirect3dObject))?;

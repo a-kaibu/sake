@@ -68,7 +68,6 @@ pub(in crate::win::user32) enum Shape {
 /// - 後: 測った組ならその形 @kani(user_offscreen_shape) @test(sake::guests bgiwin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<Shape>)]
 pub(in crate::win::user32) const fn shape(after: u32, flags: u32) -> Option<Shape> {
     match (after, flags) {
         (HWND_NOTOPMOST, SHOW_AWAY) => Some(Shape::ShowAway),
@@ -107,7 +106,6 @@ pub(in crate::win::user32) enum Sizing {
 /// - 後: `wanted` が `now` と同じなら `Same`、幅も高さも枠 (`now` と `client` の差) より大きければ `Resized`、他は `Emptied` @kani(user_offscreen_sizing) @test(sake::guests bgigrow::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn((u32, u32), (u32, u32), (i32, i32)) -> Sizing)]
 pub(in crate::win::user32) const fn sizing(now: (u32, u32), client: (u32, u32), wanted: (i32, i32)) -> Sizing {
     let (frame_width, frame_height) = (now.0.saturating_sub(client.0), now.1.saturating_sub(client.1));
     if wanted.0 >= 0 && wanted.1 >= 0 && wanted.0.cast_unsigned() == now.0 && wanted.1.cast_unsigned() == now.1 {
@@ -141,7 +139,6 @@ pub(in crate::win::user32) struct Stage {
 /// - 後: 測った組なら `Ok(())` @kani(user_offscreen_stage)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(Shape, Stage) -> Result<(), User32Case>)]
 pub(in crate::win::user32) const fn measured(shape: Shape, stage: Stage) -> Result<(), User32Case> {
     if !stage.popup {
         return Err(User32Case::OffscreenOtherWindow);
@@ -176,7 +173,6 @@ fn is_sized_popup(window: &Window) -> bool {
 /// - 後: 題名の欄のアイコンをもう尋ねた隠れた [`is_sized_popup`] が画面 `screen` と重ならず、`kept` が今の様式に WS_VISIBLE だけを足したものなら真 @test(sake::guests bgiwin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(Rect, &Window, u32) -> bool)]
 pub(super) fn revealable(screen: Rect, window: &Window, kept: u32) -> bool {
     !window.visible && window.caption_icons_asked && is_sized_popup(window) && !monitors::on_screen(screen, window.window) && kept == window.style | crate::win::user32::api::WS_VISIBLE
 }
@@ -262,7 +258,6 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, shape: Shape, rec
 /// - 後: 左右に dx、上下に dy を足した長方形。大きさは変わらない @kani(user_offscreen_shift)
 ///
 /// 篩型で絞らない: 座標はどの値でも (回る足し算だけ)
-#[flux_rs::spec(fn(Rect, i32, i32) -> Rect)]
 pub(in crate::win::user32) const fn shifted(rect: Rect, dx: i32, dy: i32) -> Rect {
     Rect { left: rect.left.wrapping_add(dx), top: rect.top.wrapping_add(dy), right: rect.right.wrapping_add(dx), bottom: rect.bottom.wrapping_add(dy) }
 }

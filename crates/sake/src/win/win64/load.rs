@@ -46,7 +46,6 @@ impl Windows {
     /// - 後: 置いた x64 の kernelbase.dll の同じ名前の export の番地。無ければ `None` @test(sake::guests x64locks::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (置いた所による)
-    #[flux_rs::spec(fn(&Self, &str, &Symbol) -> Result<Option<u32>, End>)]
     fn wide_userland(&self, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
         let (Some((base, exports)), Symbol::Name(name), true) = (&self.win64.userland, symbol, userland::in_guest(module, symbol)) else { return Ok(None) };
         match exports.by_name(name) {

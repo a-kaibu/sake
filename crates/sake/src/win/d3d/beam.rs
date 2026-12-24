@@ -15,7 +15,6 @@ const SHOWN: u64 = 799;
 /// - 後: 一枚の初めの [`SHOWN`] / [`LINES`] は偽と 0 から増える走査線、残りは真と 0 @test(sake::guests d3d9state::the_default_host_matches_windows) @kani(d3d9_raster_wraps)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (一枚の長さで割った余りを見る)
-#[flux_rs::spec(fn(u64, u32) -> Option<(bool, u32)>)]
 fn beam(nanos: u64, rate: u32) -> Option<(bool, u32)> {
     // 一枚の長さ (ナノ秒) と、その中の位置。
     let frame = 1_000_000_000u64.checked_div(u64::from(rate))?;
@@ -31,7 +30,6 @@ fn beam(nanos: u64, rate: u32) -> Option<(bool, u32)> {
 /// - 後: 垂直の帰線の間か (InVBlank) と走査線 (ScanLine) @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d8draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (一枚の長さで割った余りを見る)
-#[flux_rs::spec(fn(u64, [u32; _]) -> Result<[u32; _], End>)]
 pub(in crate::win) fn raster_status(nanos: u64, [_, _, rate, _]: [u32; 4]) -> Result<[u32; 2], End> {
     let (blank, line) = beam(nanos, rate).ok_or(state("画面の更新の速さ"))?;
     Ok([u32::from(blank), line])

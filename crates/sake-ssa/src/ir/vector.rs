@@ -108,7 +108,6 @@ pub trait Lanes: Copy + Debug + Eq + Hash {
     /// - 後: 使う値を決まった順に、前へ詰めて並べたもの @test(vector_nodes_mean_what_the_lane_functions_compute)
     ///
     /// 篩型で絞らない: 値の番号はどれでも (使う値を並べるだけ)
-    #[flux_rs::spec(fn(Self) -> [Option<Value>; 3])]
     fn operands(self) -> [Option<Value>; 3];
     /// 使う値の `at` 番目の種類。
     ///
@@ -116,7 +115,6 @@ pub trait Lanes: Copy + Debug + Eq + Hash {
     /// - 後: [`Lanes::operands`] の `at` 番目の種類 @test(vector_nodes_mean_what_the_lane_functions_compute)
     ///
     /// 篩型で絞らない: 位置はどの値でも (外の位置の種類は誰も使わない)
-    #[flux_rs::spec(fn(Self, usize) -> Kind)]
     fn operand(self, at: usize) -> Kind;
     /// 作る値の種類。
     ///
@@ -142,7 +140,6 @@ pub trait Lanes: Copy + Debug + Eq + Hash {
     /// - 後: 演算の値 @test(vector_nodes_mean_what_the_lane_functions_compute)
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn<G>(Self, G) -> Option<Datum<u64>>)]
     fn apply<G: Fn(Value) -> Option<Datum<u64>>>(self, get: G) -> Option<Datum<u64>>;
     /// 同じ値になる、より簡単な形。`packed` は 128 ビットの演算の定義、`word` は一語の定数。
     ///
@@ -150,7 +147,6 @@ pub trait Lanes: Copy + Debug + Eq + Hash {
     /// - 後: 同じ値になる形 @test(simplify_is_equivalent_on_x64_blocks) @test(vector_folds_keep_the_value)
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn<P, W>(Self, P, W) -> Folded<Self>)]
     fn fold<P: Fn(Value) -> Option<Self>, W: Fn(Value) -> Option<u64>>(self, packed: P, word: W) -> Folded<Self>;
     /// SMT-LIB2 の式 (一語は 64 ビット)。使う値の名前は `name` が返す。
     ///
@@ -168,14 +164,12 @@ impl Lanes for NoVector {
 
     ///
     /// 篩型で絞らない: 値の番号はどれでも (使う値を並べるだけ)
-    #[flux_rs::spec(fn(Self) -> [Option<Value>; 3])]
     fn operands(self) -> [Option<Value>; 3] {
         match self.0 {}
     }
 
     ///
     /// 篩型で絞らない: 値が無いので呼ばれない
-    #[flux_rs::spec(fn(Self, usize) -> Kind)]
     fn operand(self, _at: usize) -> Kind {
         match self.0 {}
     }
@@ -194,14 +188,12 @@ impl Lanes for NoVector {
 
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn<G>(Self, G) -> Option<Datum<u64>>)]
     fn apply<G: Fn(Value) -> Option<Datum<u64>>>(self, _get: G) -> Option<Datum<u64>> {
         match self.0 {}
     }
 
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn<P, W>(Self, P, W) -> Folded<Self>)]
     fn fold<P: Fn(Value) -> Option<NoVector>, W: Fn(Value) -> Option<u64>>(self, _packed: P, _word: W) -> Folded<NoVector> {
         match self.0 {}
     }
@@ -212,13 +204,11 @@ impl Lanes for NoVector {
 }
 
 /// 128 ビットの値の下位と上位。
-#[flux_rs::spec(fn(u128) -> [u64; 2])]
 fn halves(value: u128) -> [u64; 2] {
     [lane(value, Lane::Q, 0), lane(value, Lane::Q, 1)]
 }
 
 /// 下位と上位の 64 ビットを並べた値。
-#[flux_rs::spec(fn([u64; 2]) -> u128)]
 fn joined([low, high]: [u64; 2]) -> u128 {
     u128::from(high).wrapping_shl(64) | u128::from(low)
 }
@@ -236,7 +226,6 @@ impl VectorBin {
     /// - 後: 演算と同じ値になる形 @test(vector_folds_keep_the_value)
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn(Self, [V128; 2], [Option<[u64; 2]>; 2]) -> Option<Folded<Packed>>)]
     fn settled(self, [a, b]: [V128; 2], [left, right]: [Option<[u64; 2]>; 2]) -> Option<Folded<Packed>> {
         let same = a == b;
         let (keeps_a, keeps_b, constant) = match self {
@@ -263,7 +252,6 @@ impl VectorBin {
 }
 
 /// 二つの値を並べた 32 バイトから `order` のバイトを選んだ値。
-#[flux_rs::spec(fn(u128, u128, [u8; 16]) -> u128)]
 fn shuffled(a: u128, b: u128, order: [u8; 16]) -> u128 {
     let bytes = order.map(|at| {
         let from = if at & 16 == 0 { a } else { b };
@@ -281,7 +269,6 @@ impl Packed {
     ///
     /// 篩型で絞らない: 番号と定数はどの値でも
     #[must_use]
-    #[flux_rs::spec(fn([V128; 3], [Value; 2], [u8; 16], [u64; 2]) -> Vec<Packed>)]
     pub fn every([a, b, c]: [V128; 3], [x, y]: [Value; 2], order: [u8; 16], bits: [u64; 2]) -> Vec<Packed> {
         let mut all = Vec::new();
         for op in VectorBin::every() {
@@ -326,7 +313,6 @@ impl Lanes for Packed {
 
     ///
     /// 篩型で絞らない: 値の番号はどれでも (使う値を並べるだけ)
-    #[flux_rs::spec(fn(Self) -> [Option<Value>; 3])]
     fn operands(self) -> [Option<Value>; 3] {
         match self {
             Packed::Const(_) => [None; 3],
@@ -341,7 +327,6 @@ impl Lanes for Packed {
 
     ///
     /// 篩型で絞らない: 位置はどの値でも (外の位置の種類は誰も使わない)
-    #[flux_rs::spec(fn(Self, usize) -> Kind)]
     fn operand(self, at: usize) -> Kind {
         match self {
             Packed::Const(_) | Packed::Join(_) | Packed::Splat(..) | Packed::FromWord(..) => Kind::Word,
@@ -381,7 +366,6 @@ impl Lanes for Packed {
 
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn<G>(Self, G) -> Option<Datum<u64>>)]
     fn apply<G: Fn(Value) -> Option<Datum<u64>>>(self, get: G) -> Option<Datum<u64>> {
         let word = |value: Value| match get(value)? {
             Datum::Word(word) => Some(word),
@@ -432,7 +416,6 @@ impl Lanes for Packed {
 
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn<P, W>(Self, P, W) -> Folded<Self>)]
     fn fold<P: Fn(Value) -> Option<Packed>, W: Fn(Value) -> Option<u64>>(self, packed: P, word: W) -> Folded<Packed> {
         let constant = |value: V128| match packed(value.0) {
             Some(Packed::Const(bits)) => Some(bits),

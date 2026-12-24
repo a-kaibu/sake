@@ -91,7 +91,6 @@ pub type Pictures = Counted<Picture>;
 /// - 後: MulDiv(画素, 2540, 96) (0 から遠い側へ丸める) @test(sake::guests olepicture::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, u32) -> Result<i32, End>)]
 fn himetric(api: &'static str, pixels: u32) -> Result<i32, End> {
     let pixels = i32::try_from(pixels).map_err(|_| unsupported(api, Oleaut32Case::PictureTooLarge))?;
     let value = crate::win::kernel32::muldiv::mul_div(pixels, HIMETRIC_INCH, SCREEN_DPI);
@@ -117,7 +116,6 @@ struct Dib {
 /// - 後: 下の行から、`layout` の行の幅ずつ @test(sake::guests olepicture::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (合わなければ拒む)
-#[flux_rs::spec(fn(Layout, usize, &[u8]) -> Option<Vec<u8>>)]
 fn bottom_up(layout: Layout, row: usize, rows: &[u8]) -> Option<Vec<u8>> {
     if row == 0 || row.checked_mul(crate::guest::host_len(layout.height()))? != rows.len() {
         return None;
@@ -136,7 +134,6 @@ fn bottom_up(layout: Layout, row: usize, rows: &[u8]) -> Option<Vec<u8>> {
 /// - 後: 下から上の 24 ビットの画素 @test(sake::guests olepicture::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読めなければ拒む)
-#[flux_rs::spec(fn(&str, &[u8]) -> Result<Dib, End>)]
 fn jpeg_dib(api: &'static str, bytes: &[u8]) -> Result<Dib, End> {
     let image = jpeg::decode(bytes).map_err(|why| unsupported(api, why))?;
     let too_large = || unsupported(api, Oleaut32Case::PictureTooLarge);
@@ -190,7 +187,6 @@ fn ole_load_picture(ctx: &mut Ctx<'_, '_, Oleaut32>, (stream, size, run_mode, ii
 }
 
 /// 絵の状態。
-#[flux_rs::spec(fn(&Ctx<Oleaut32>, &str, u32) -> Result<Picture, End>)]
 fn picture(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, this: u32) -> Result<Picture, End> {
     ctx.dll().pictures.counted_value(this).ok_or(unsupported(api, Oleaut32Case::NotPicture))
 }
@@ -296,7 +292,6 @@ fn himetric_out(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, this: u32, o
 ///   (x, y, w, h, 0, H, W, -H) なら (x, y) @test(sake::guests olepicture::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Picture, [i32; 8]) -> Option<(i32, i32)>)]
 fn placement(picture: &Picture, [x, y, cx, cy, src_x, src_y, src_cx, src_cy]: [i32; 8]) -> Option<(i32, i32)> {
     let (width, height) = (i32::try_from(picture.pixels.0).ok()?, i32::try_from(picture.pixels.1).ok()?);
     let (hm_width, hm_height) = picture.himetric;

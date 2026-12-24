@@ -21,7 +21,6 @@ const fn state(what: &'static str) -> End {
 
 /// イメージを置く基底を選ぶ。望む基底が空いていればそこへ、空いていなければ再配置できる
 /// ときに限り、利用者の領域で最も低い空きへ置く。
-#[flux_rs::spec(fn(&Env, ProcessId, &Image<A>) -> Result<u32, End>)]
 fn choose_base<A: Width>(env: &Env<'_>, process: ProcessId, image: &Image<A>) -> Result<u32, End> {
     let size = image.size();
     let wanted = image.preferred_base.wide();
@@ -180,7 +179,6 @@ fn touch(copies: &mut [u64], patched: &mut Vec<u32>, (base, pages): (u32, &[Opti
 }
 
 /// 基底 `base` のイメージの `index` 番目のページの先頭。
-#[flux_rs::spec(fn(u32, usize) -> Result<u32, End>)]
 fn page_at(base: u32, index: usize) -> Result<u32, End> {
     u32::try_from(index).ok().and_then(|index| index.checked_mul(PAGE)).and_then(|offset| base.checked_add(offset)).ok_or(state("ページの位置"))
 }

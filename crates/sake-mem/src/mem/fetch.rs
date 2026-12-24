@@ -34,7 +34,6 @@ impl Memory<'_> {
     ///
     /// 篩型で絞らない: 頁の番号はどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Option<u64>)]
     pub fn fetch_page(&self) -> Option<u64> {
         self.backings.fetched.map(|fetched| fetched.page)
     }
@@ -46,7 +45,6 @@ impl Memory<'_> {
     ///
     /// 篩型で絞らない: 回数はどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn fetch_walks(&self) -> u64 {
         self.backings.fetch_walks
     }
@@ -98,7 +96,6 @@ impl Memory<'_> {
     }
 
     /// その頁の覚え。
-    #[flux_rs::spec(fn(&Self, Addr64) -> Option<Fetched>)]
     fn fetchable_page(&self, addr: Addr64) -> Option<Fetched> {
         let first = addr.get() & !PAGE_LAST;
         let range = GuestRange::new(kome::GuestAddr::new(first), PAGE.bytes())?;

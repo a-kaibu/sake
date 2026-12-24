@@ -129,7 +129,6 @@ pub trait Target: Isa {
     /// - 後: 入口の状態ごとに違う、[`Target::SLOTS`] 未満 (一語なら [`Target::WORDS`] 未満) の番号 @test(x64_modules_run_the_same_as_the_reference)
     ///
     /// 篩型で絞らない: 上限は CPU の種類ごとの定数で、特性の篩型には書けない
-    #[flux_rs::spec(fn(Self::Input) -> u32)]
     fn slot(input: Self::Input) -> u32;
     /// 命令の後の状態の、フラグと次の番地の他の値。
     ///
@@ -175,7 +174,6 @@ impl Far {
     ///
     /// 篩型で絞らない: 番号はどの値でも (違うことだけが要る)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub fn code(self) -> u32 {
         match self {
             Far::MulHigh => 0,
@@ -193,7 +191,6 @@ impl Far {
     ///
     /// 篩型で絞らない: 番号はどの値でも (知らない番号は拒む)
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Option<Far>)]
     pub fn from_code(code: u32) -> Option<Far> {
         match code {
             0 => Some(Far::MulHigh),
@@ -212,7 +209,6 @@ impl Far {
 ///
 /// 篩型で絞らない: 引数はどの値でも (演算は全ての値で定まる)
 #[must_use]
-#[flux_rs::spec(fn(u32, u64, u64, u64) -> Option<u64>)]
 pub fn answer<M: Target>(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
     match Far::from_code(code)? {
         Far::MulHigh => Some(Bin::MulHigh.apply(a, b)),
@@ -233,7 +229,6 @@ pub fn answer<M: Target>(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
 #[must_use]
-#[flux_rs::spec(fn<M>(&head::Head, &Block<M>) -> Option<Vec<u8>>)]
 pub fn module<M: Target>(head: &head::Head, block: &Block<M>) -> Option<Vec<u8>> {
     const { assert!(<M::Word as Word>::BITS == 64, "値はどれも i64 の局所変数に置く") };
     let times = block.checked_times()?;
@@ -308,7 +303,6 @@ fn kept<M: Target>(block: &Block<M>, last: &Step<M>, loops: bool) -> Vec<bool> {
 }
 
 /// 命令 `step` の後の状態を記憶へ書くのに要る値。
-#[flux_rs::spec(fn<M>(&Block<M>, &[bool], &Step<M>) -> Vec<Value>)]
 pub(crate) fn uses<M: Target>(block: &Block<M>, kept: &[bool], step: &Step<M>) -> Vec<Value> {
     let mut used = Vec::new();
     for (input, value) in M::outs(step.after()) {
@@ -331,19 +325,16 @@ pub(crate) fn uses<M: Target>(block: &Block<M>, kept: &[bool], step: &Step<M>) -
 }
 
 /// 値 `value` が、記憶の欄 `input` にもうある値か。
-#[flux_rs::spec(fn<M>(&Block<M>, &[bool], M::Input, Value) -> bool)]
 pub(crate) fn stays<M: Target>(block: &Block<M>, kept: &[bool], input: M::Input, value: Value) -> bool {
     block.node(value) == Some(Node::Input(input)) && keeps::<M>(kept, input)
 }
 
 /// 周が入口の状態 `input` の欄を変えないか。
-#[flux_rs::spec(fn<M>(&[bool], M::Input) -> bool)]
 pub(crate) fn keeps<M: Target>(kept: &[bool], input: M::Input) -> bool {
     usize::try_from(M::slot(input)).ok().and_then(|at| kept.get(at)).copied().unwrap_or(false)
 }
 
 /// 作用か、どれかの命令の後の状態を書くのに要る値。
-#[flux_rs::spec(fn<M>(&Block<M>, &[bool]) -> Vec<bool>)]
 fn exits_reach<M: Target>(block: &Block<M>, kept: &[bool]) -> Vec<bool> {
     let mut reached = alloc_flags(block.nodes.len());
     let operands = block.effects.iter().flat_map(|effect| sake_ssa::isa::Action::operands(*effect));
@@ -352,14 +343,12 @@ fn exits_reach<M: Target>(block: &Block<M>, kept: &[bool]) -> Vec<bool> {
 }
 
 /// 印のある値の中に、入口の状態 `input` の値があるか。
-#[flux_rs::spec(fn<M>(&Block<M>, &[bool], M::Input) -> bool)]
 fn reads<M: Target>(block: &Block<M>, reached: &[bool], input: M::Input) -> bool {
     block.nodes.iter().zip(reached).any(|(node, reached)| *reached && *node == Node::Input(input))
 }
 
 /// 印のある入口の状態を、欄の番号の表に一度だけ集める。
 /// Target::slot は入口の状態ごとに異なる番号なので、各欄を探すために値の表を再走査しない。
-#[flux_rs::spec(fn<M>(&Block<M>, &[bool]) -> Vec<bool>)]
 fn input_read_slots<M: Target>(block: &Block<M>, reached: &[bool]) -> Vec<bool> {
     let mut slots: Vec<bool> = (0..M::SLOTS).map(|_| false).collect();
     for (node, reached) in block.nodes.iter().zip(reached) {

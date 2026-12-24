@@ -70,7 +70,6 @@ pub(super) struct Braced {
 /// - 後: 桁の値 (16 未満) @kani(ole_clsid_hex_digit)
 ///
 /// 篩型で絞らない: 単位はどの値でも (桁でなければ `None`)
-#[flux_rs::spec(fn(u16) -> Option<u32>)]
 fn digit(unit: u16) -> Option<u32> {
     char::from(u8::try_from(unit).ok()?).to_digit(16)
 }
@@ -81,7 +80,6 @@ fn digit(unit: u16) -> Option<u32> {
 /// - 後: 桁でない所か `len` 桁で止まり、そこまでの値 (最後の 8 桁) と桁の数 (`len` 以下) @kani(ole_clsid_braced)
 ///
 /// 篩型で絞らない: 切れ端と位置はどの値でも (外は桁でないのと同じ)
-#[flux_rs::spec(fn(&[u16], usize, usize) -> (u32, usize))]
 fn digits(text: &[u16], start: usize, len: usize) -> (u32, usize) {
     let mut value = 0u32;
     for count in 0..len {
@@ -100,7 +98,6 @@ fn digits(text: &[u16], start: usize, len: usize) -> (u32, usize) {
 /// - 後: 部品の値 @kani(ole_clsid_braced)
 ///
 /// 篩型で絞らない: 切れ端と位置はどの値でも (外は桁でないのと同じ)
-#[flux_rs::spec(fn(&[u16], usize, usize, bool) -> Option<u32>)]
 fn part(text: &[u16], start: usize, len: usize, dash: bool) -> Option<u32> {
     let (value, count) = digits(text, start, len);
     let closed = !dash || text.get(start.saturating_add(len)) == Some(&DASH);
@@ -130,7 +127,6 @@ const PARTS: [(usize, usize, bool, usize); 10] = [
 /// - 後: `written` は 4・6・8〜16 のどれかで、`id` の先頭 `written` バイトが読めた部品。`whole` なら `written` は 16 @test(sake::guests clsidprog::the_default_host_matches_windows) @kani(ole_clsid_braced)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (外は桁でないのと同じ)
-#[flux_rs::spec(fn(&[u16]) -> Braced)]
 pub(super) fn braced(text: &[u16]) -> Braced {
     let mut id = [0u8; 16];
     let (first, count) = digits(text, 1, 8);
@@ -167,7 +163,6 @@ fn put(id: &mut Clsid, at: usize, bytes: &[u8]) {
 /// - 後: ASCII の大文字と小文字を区別せずに同じ ProgID のクラスの GUID @test(sake::guests clsidprog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字列はどれでも (比べるだけ)
-#[flux_rs::spec(fn(&Wide) -> Option<Clsid>)]
 fn prog_id(text: &Wide) -> Option<Clsid> {
     let name = text.ascii()?;
     for (known, id) in &PROG_IDS {

@@ -19,7 +19,6 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: BCD からの変換は桁ごとの算術で、値の関係は篩型に載らない
-    #[flux_rs::spec(fn([u8; 10]) -> F80)]
     pub fn from_bcd(bytes: [u8; 10]) -> F80 {
         let [d0, d1, d2, d3, d4, d5, d6, d7, d8, sign] = bytes;
         let mut value = 0u64;
@@ -38,7 +37,6 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: BCD への変換は桁ごとの算術で、値の関係は篩型に載らない
-    #[flux_rs::spec(fn(Self, Rounding) -> ([u8; 10], Exceptions, bool))]
     pub fn to_bcd(self, rounding: Rounding) -> ([u8; 10], Exceptions, bool) {
         let (int, exceptions, up) = self.to_int(Integer::I64, rounding);
         let magnitude = int.unsigned_abs();

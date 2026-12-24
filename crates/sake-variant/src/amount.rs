@@ -69,7 +69,6 @@ impl Whole {
     }
 
     /// 符号つきか。
-    #[flux_rs::spec(fn(Self) -> bool)]
     const fn signed(self) -> bool {
         matches!(self, Whole::Tiny | Whole::Short | Whole::Long | Whole::Huge | Whole::Int)
     }
@@ -80,7 +79,6 @@ impl Whole {
     /// - 後: 幅の外のビットは見ない @kani(oleaut_variant_number)
     ///
     /// 篩型で絞らない: ビットはどの値でも (幅で切るだけ)
-    #[flux_rs::spec(fn(Self, u64) -> i128)]
     #[must_use]
     pub fn value(self, bits: u64) -> i128 {
         let above = 64u32.saturating_sub(self.width());
@@ -94,7 +92,6 @@ impl Whole {
     /// - 後: 幅の中のビットだけで、[`Whole::value`] の逆 @kani(oleaut_variant_number)
     ///
     /// 篩型で絞らない: 値はどの値でも (幅で切るだけ)
-    #[flux_rs::spec(fn(Self, i128) -> u64)]
     fn cut(self, value: i128) -> u64 {
         let mask = u64::MAX >> 64u32.saturating_sub(self.width());
         let value = value.cast_unsigned();
@@ -108,7 +105,6 @@ impl Whole {
     /// - 後: [`Whole::value`] で元の値に戻る @kani(oleaut_variant_number)
     ///
     /// 篩型で絞らない: 値はどの値でも (範囲を確かめる)
-    #[flux_rs::spec(fn(Self, i128) -> Result<u64, Refused>)]
     fn fit(self, value: i128) -> Result<u64, Refused> {
         let bits = self.cut(value);
         if self.value(bits) == value { Ok(bits) } else { Err(Refused::Overflow) }
@@ -120,7 +116,6 @@ impl Whole {
     /// - 後: 4 バイトの整数を通る種類は 10、VT_I8 は 19、他は 20 @test(sake::guests vardec::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self) -> i32)]
     const fn most(self) -> i32 {
         match self {
             Whole::Long | Whole::Word | Whole::Int => 10,
@@ -135,7 +130,6 @@ impl Whole {
     /// - 後: 2 バイトの整数を通る種類は 12、4 バイトを通る種類は 11、8 バイトは 21 @test(sake::guests vardec::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self) -> usize)]
     const fn most_radix(self) -> usize {
         match self {
             Whole::Tiny | Whole::Byte | Whole::Short => 12,
@@ -151,7 +145,6 @@ impl Whole {
     /// - 後: 1・2 バイトの種類は、32 ビットを超える値なら下の 16 ビットだけを見る @test(sake::guests vardec::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self, Radix) -> Result<u64, Refused>)]
     fn radix(self, radix: Radix) -> Result<u64, Refused> {
         let bits = radix_bits(radix, self.most_radix())?;
         let half = u32::try_from(bits).ok();
@@ -176,7 +169,6 @@ impl Whole {
 /// - 後: 値 @test(sake::guests vardec::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 桁の数は比べるだけ
-#[flux_rs::spec(fn(Radix, usize) -> Result<u64, Refused>)]
 fn radix_bits(radix: Radix, most: usize) -> Result<u64, Refused> {
     if radix.count > most { Err(Refused::Mismatch) } else { radix.bits.ok_or(Refused::Overflow) }
 }
@@ -188,7 +180,6 @@ fn radix_bits(radix: Radix, most: usize) -> Result<u64, Refused> {
 /// - 後: 32 ビットに入れば 32 ビットの、他は 64 ビットの符号つきの整数 @test(sake::guests vardec::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 桁の数は比べるだけ
-#[flux_rs::spec(fn(Radix, usize) -> Result<i128, Refused>)]
 fn radix_value(radix: Radix, most: usize) -> Result<i128, Refused> {
     let bits = radix_bits(radix, most)?;
     Ok(u32::try_from(bits).map_or_else(|_| i128::from(bits.cast_signed()), |half| i128::from(half.cast_signed())))
@@ -221,7 +212,6 @@ impl Kind {
     /// - 後: 番号の通り @test(sake::guests varnumber::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (決まった表を引くだけ)
-    #[flux_rs::spec(fn(u16) -> Option<Kind>)]
     #[must_use]
     pub const fn of(kind: u16) -> Option<Kind> {
         Some(match kind {
@@ -273,7 +263,6 @@ pub enum Amount {
 }
 
 /// 大きさ `size` と符号から作る整数。
-#[flux_rs::spec(fn(bool, u128) -> i128)]
 const fn signed(negative: bool, size: u128) -> i128 {
     if negative { 0i128.saturating_sub_unsigned(size) } else { 0i128.saturating_add_unsigned(size) }
 }
@@ -284,7 +273,6 @@ const fn signed(negative: bool, size: u128) -> i128 {
 /// - 後: 上と下の 32 ビットは正確で、丸めるのは足すときの一度だけ @test(sake::guests varnumber::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (下の 64 ビットの大きさを使う)
-#[flux_rs::spec(fn(i128) -> f64)]
 fn double(value: i128) -> f64 {
     let size = value.unsigned_abs();
     let size = f64::from(word(size, 32)) * 4_294_967_296.0 + f64::from(word(size, 0));
@@ -298,7 +286,6 @@ fn double(value: i128) -> f64 {
 /// - 後: 掛け算で丸めない @kani(oleaut_real_rounds)
 ///
 /// 篩型で絞らない: 倍数は 14 ビットまでで使い、積は u128 に入る (飽和の掛け算)
-#[flux_rs::spec(fn(f64, u32) -> Option<i128>)]
 fn rounded(value: f64, by: u32) -> Option<i128> {
     let bits = value.to_bits();
     let field = low32(bits >> 52) & 0x7FF;
@@ -322,7 +309,6 @@ fn rounded(value: f64, by: u32) -> Option<i128> {
 /// - 後: 一番近い単精度の数 (真ん中なら偶数) @test(sake::guests vardec::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(f64) -> Result<f64, Refused>)]
 fn narrow(value: f64) -> Result<f64, Refused> {
     let bits = ieee::convert(Size::Double, Size::Single, value.to_bits(), Mode::NEAREST).bits;
     let single = f64::from(f32::from_bits(sake_cpu::alu::low32(bits)));
@@ -337,7 +323,6 @@ impl Amount {
     /// - 後: 規則はこのファイルの先頭 @test(sake::guests varnumber::the_default_host_matches_windows) @test(sake::guests vardec::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Self, Kind) -> Result<Stored, Refused>)]
     pub fn to(&self, to: Kind) -> Result<Stored, Refused> {
         Ok(Stored::Bits(match to {
             Kind::Whole(to) => self.whole(to)?,
@@ -363,7 +348,6 @@ impl Amount {
     /// - 後: 規則はこのファイルの先頭 @test(sake::guests varnumber::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Self, Whole) -> Result<u64, Refused>)]
     fn whole(&self, to: Whole) -> Result<u64, Refused> {
         let value = match self {
             Amount::Whole(Whole::Int, _) if to.width() == 64 => return Err(Refused::Mismatch),
@@ -403,7 +387,6 @@ impl Amount {
     /// - 後: 通貨は 10000 で一度割った値 @test(sake::guests varnumber::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Self) -> Result<f64, Refused>)]
     pub fn double(&self) -> Result<f64, Refused> {
         Ok(match self {
             Amount::Whole(_, value) => double(*value),
@@ -423,7 +406,6 @@ impl Amount {
     /// - 後: 十進の文字列は直に、他は倍精度から丸める @test(sake::guests vardec::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Self) -> Result<u32, Refused>)]
     fn single(&self) -> Result<u32, Refused> {
         let value = match self {
             Amount::Text(Number::Digits(digits)) => return digits.single().map(f32::to_bits),
@@ -440,7 +422,6 @@ impl Amount {
     /// - 後: 一番近い値 (真ん中なら偶数)。32 ビットを超える十六進の文字列は符号の無い値 @test(sake::guests vardec::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Self) -> Result<i64, Refused>)]
     fn money(&self) -> Result<i64, Refused> {
         let units = |value: i128| value.saturating_mul(10_000);
         let value = match self {
@@ -474,7 +455,6 @@ impl Amount {
     /// - 後: NaN は真、負の 0 は偽 @test(sake::guests varnumber::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Self) -> Result<bool, Refused>)]
     fn truth(&self) -> Result<bool, Refused> {
         self.double().map(|value| value != 0.0)
     }
@@ -486,7 +466,6 @@ impl Amount {
     /// - 後: 通貨は小数点の下を 4 桁のままにする @test(sake::guests varnumber::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Self) -> Result<Decimal, Refused>)]
     pub fn decimal(&self) -> Result<Decimal, Refused> {
         let whole = |value: i128| Decimal { negative: value < 0, scale: 0, value: value.unsigned_abs() };
         Ok(match self {

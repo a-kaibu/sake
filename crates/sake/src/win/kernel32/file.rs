@@ -249,7 +249,6 @@ enum Channel {
 /// - 後: ファイル、パイプの端、NUL、書くときの標準出力と標準エラー。他のものと無いハンドルは `None` (ERROR_INVALID_HANDLE) @kani(transfer_targets) @test(sake::guests stdio::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (取り出すだけ)
-#[flux_rs::spec(fn(Option<Object>, bool) -> Result<Option<Channel>, Kernel32Case>)]
 const fn channel(object: Option<Object>, reading: bool) -> Result<Option<Channel>, Kernel32Case> {
     match object {
         Some(Object::File(key)) => Ok(Some(Channel::File(key))),
@@ -553,7 +552,6 @@ pub(in crate::win) fn read_whole<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &H
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
-#[flux_rs::spec(fn(IoOutcome, u64, &[u8]) -> Result<Option<&[u8]>, End>)]
 pub(in crate::win) fn whole_bytes(outcome: IoOutcome, expected: u64, data: &[u8]) -> Result<Option<&[u8]>, End> {
     let IoOutcome::Done { transferred } = outcome else { return Ok(None) };
     let whole = data.get(..host_len(u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?)).ok_or(state("転送量より短い内容"))?;

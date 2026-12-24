@@ -123,7 +123,6 @@ impl ViewKind {
     /// - 後: NOACCESS 1、READONLY 2、READWRITE 4、WRITECOPY 8、EXECUTE_READ 0x20、EXECUTE_READWRITE 0x40、EXECUTE_WRITECOPY 0x80 (guest/filemap2.golden の rw.*・xrw.*) @kani(view_accesses_follow_the_measured_table) @test(sake::guests filemap2::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: `PAGE_*` は値の集まりで、範囲で述べる数ではない
-    #[flux_rs::sig(fn(ViewKind) -> u32)]
     pub(in crate::win) const fn value(self) -> u32 {
         match self {
             ViewKind::NoAccess => 0x01,
@@ -170,7 +169,6 @@ pub(in crate::win) enum SectionSpec {
 /// - 後: 下の 8 ビットが PAGE_READONLY・READWRITE・WRITECOPY・EXECUTE_READ・EXECUTE_READWRITE で、上が 0・SEC_COMMIT・SEC_RESERVE なら扱える (SEC_RESERVE はページを予約だけで始める)。PAGE_NOACCESS と 0 は INVALID_PARAMETER。PAGE_READWRITE との SEC_RESERVE|SEC_COMMIT・SEC_NOCACHE・PAGE_GUARD は INVALID_PARAMETER、SEC_IMAGE は BAD_EXE_FORMAT (guest/filemap.golden の create.*、guest/filemap2.golden の flags.*)。他の組は測っていない @kani(section_specs_follow_the_measured_table) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 指定はビットの集まりで、範囲で述べる数ではない
-#[flux_rs::sig(fn(u32) -> SectionSpec)]
 pub(in crate::win) const fn section_spec(value: u32) -> SectionSpec {
     let flags = value & !0xFF;
     let page = match value & 0xFF {
@@ -214,7 +212,6 @@ pub enum SectionRights {
 /// - 後: FILE_MAP_ALL_ACCESS はどの見え方も、FILE_MAP_READ と FILE_MAP_COPY は読む見え方だけ、FILE_MAP_WRITE は読み書きの見え方だけ、その両方はどちらも許す @kani(view_accesses_follow_the_measured_table) @test(sake::guests sharemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 権利はビットの集まりで、範囲で述べる数ではない
-#[flux_rs::sig(fn(u32) -> Option<SectionRights>)]
 pub(in crate::win) const fn open_rights(access: u32) -> Option<SectionRights> {
     match access {
         FILE_MAP_ALL_ACCESS => Some(SectionRights::All),
@@ -232,7 +229,6 @@ pub(in crate::win) const fn open_rights(access: u32) -> Option<SectionRights> {
 /// - 後: 0 は NOACCESS。FILE_MAP_ALL_ACCESS は読み書き。WRITE を含めば読み書き (EXECUTE と組めば実行も)、READ を含めば読むだけ (EXECUTE と組めば実行も)、COPY だけなら書くまで共有 (EXECUTE と組めば実行も) (guest/filemap2.golden の rw.*・xrw.*) @kani(view_accesses_follow_the_measured_table) @test(sake::guests filemap2::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: アクセスはビットの集まりで、範囲で述べる数ではない
-#[flux_rs::sig(fn(u32) -> Option<ViewKind>)]
 pub(in crate::win) const fn view_kind(access: u32) -> Option<ViewKind> {
     if access == FILE_MAP_ALL_ACCESS {
         return Some(ViewKind::Write);
@@ -314,7 +310,6 @@ pub(in crate::win) enum Span {
 /// - 後: 位置が 64 KiB の倍数でなければ MAPPED_ALIGNMENT、写像の大きさを越える位置か範囲は ACCESS_DENIED。長さはページへ切り上げ、0 は写像の終わり (ページへ切り上げた終わり) まで (guest/filemap.golden の view.offset*・view.too_long・view.odd_size、guest/filemap2.golden の odd.*)。写像の大きさとページの切り上げの間で終わる範囲は、ファイルを裏にする写像なら ACCESS_DENIED (guest/filemapro.golden の whole.past_end_in_page)、ページファイルの写像は測っていない。揃っていなくて越える位置と、写像の終わりちょうどの位置は測っていない @kani(view_spans_follow_the_measured_table) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置と大きさはゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32, u32, u32, bool) -> Span)]
 pub(in crate::win) const fn span(len: u32, offset: u32, size: u32, exact: bool) -> Span {
     let past = offset > len;
     if !offset.is_multiple_of(VIEW_ALIGN) {

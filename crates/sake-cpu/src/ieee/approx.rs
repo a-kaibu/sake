@@ -22,7 +22,6 @@ const QUIET: u32 = 0x0040_0000;
 #[must_use]
 ///
 /// 篩型で絞らない: 近似はビットの並びの浮動小数点の算術で、値は篩型に載らない
-#[flux_rs::spec(fn(u32) -> u32)]
 pub fn reciprocal(bits: u32) -> u32 {
     let sign = bits & SIGN;
     let field = (bits >> 23) & 0xFF;
@@ -50,7 +49,6 @@ pub fn reciprocal(bits: u32) -> u32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 近似はビットの並びの浮動小数点の算術で、値は篩型に載らない
-#[flux_rs::spec(fn(u32) -> u32)]
 pub fn reciprocal_root(bits: u32) -> u32 {
     let sign = bits & SIGN;
     let field = (bits >> 23) & 0xFF;

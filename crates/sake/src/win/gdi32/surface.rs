@@ -36,7 +36,6 @@ impl Depth {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(u16) -> Option<Depth>)]
     pub const fn from_bits(bits: u16) -> Option<Depth> {
         match bits {
             1 => Some(Depth::Indexed1),
@@ -56,7 +55,6 @@ impl Depth {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn bits(self) -> u16 {
         match self {
             Depth::Indexed1 => 1,
@@ -75,7 +73,6 @@ impl Depth {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> usize)]
     pub const fn bytes(self) -> usize {
         match self {
             Depth::Indexed1 | Depth::Indexed4 => 0,
@@ -96,7 +93,6 @@ impl Depth {
     }
 
     /// 生の画素の値のうち、メモリに書くビット。
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn mask(self) -> u32 {
         match self {
             Depth::Indexed1 => 0x1,
@@ -135,7 +131,6 @@ pub use sake_raster::color::{Quad, Rgb};
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Rgb, Depth, &[Quad]) -> Option<u32>)]
 pub fn to_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
     let (red, green, blue) = (u32::from(color.red), u32::from(color.green), u32::from(color.blue));
     match depth {
@@ -153,7 +148,6 @@ pub fn to_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, Depth, &[Quad]) -> Option<Rgb>)]
 pub fn from_raw(raw: u32, depth: Depth, palette: &[Quad]) -> Option<Rgb> {
     match depth {
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => palette.get(usize::try_from(raw & depth.mask()).ok()?).map(|quad| quad.rgb()),
@@ -175,7 +169,6 @@ pub(super) const SRCCOPY: u8 = 0xCC;
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u8, u32, u32, u32) -> u32)]
 pub fn rop3(code: u8, p: u32, s: u32, d: u32) -> u32 {
     if code == SRCCOPY {
         return s;
@@ -198,7 +191,6 @@ pub fn rop3(code: u8, p: u32, s: u32, d: u32) -> u32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u8) -> bool)]
 pub const fn uses_source(code: u8) -> bool {
     (code ^ (code >> 2)) & 0x33 != 0
 }
@@ -210,7 +202,6 @@ pub const fn uses_source(code: u8) -> bool {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u8) -> bool)]
 pub const fn uses_pattern(code: u8) -> bool {
     (code ^ (code >> 4)) & 0x0F != 0
 }
@@ -241,7 +232,6 @@ impl Region {
     #[must_use]
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(&Self) -> &[Area])]
     pub fn areas(&self) -> &[Area] {
         &self.0
     }
@@ -327,7 +317,6 @@ impl Region {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, i64, i64) -> bool)]
     pub fn contains(&self, x: i64, y: i64) -> bool {
         self.0.iter().any(|area| area.contains(x, y))
     }
@@ -354,7 +343,6 @@ impl Region {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, i64, i64) -> Region)]
     pub fn offset(&self, dx: i64, dy: i64) -> Region {
         Region(self.0.iter().map(|area| Area {
             left: area.left.saturating_add(dx),
@@ -388,7 +376,6 @@ impl Layout {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(i32, i32, Depth) -> Option<Layout>)]
     pub fn new(width: i32, height: i32, depth: Depth) -> Option<Layout> {
         let width = u32::try_from(width).ok().filter(|width| *width > 0)?;
         let rows = height.unsigned_abs();
@@ -409,7 +396,6 @@ impl Layout {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(u32, u32, Depth, u32) -> Option<Layout>)]
     pub fn borrowed(width: u32, height: u32, depth: Depth, stride: u32) -> Option<Layout> {
         stride.checked_mul(height)?;
         Some(Layout { width, height, top_down: true, depth, stride })
@@ -422,7 +408,6 @@ impl Layout {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn width(self) -> u32 {
         self.width
     }
@@ -434,7 +419,6 @@ impl Layout {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn height(self) -> u32 {
         self.height
     }
@@ -455,7 +439,6 @@ impl Layout {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn stride(self) -> u32 {
         self.stride
     }
@@ -476,7 +459,6 @@ impl Layout {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn bytes(self) -> u32 {
         self.stride.wrapping_mul(self.height)
     }
@@ -498,7 +480,6 @@ impl Layout {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, u32, u32) -> Option<Band>)]
     pub fn band(self, top: u32, bottom: u32) -> Option<Band> {
         if top >= bottom || bottom > self.height {
             return None;
@@ -516,7 +497,6 @@ impl Layout {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, u32, u32, u32) -> Option<Band>)]
     pub fn span(self, y: u32, left: u32, right: u32) -> Option<Band> {
         if left >= right || right > self.width {
             return None;
@@ -553,7 +533,6 @@ pub struct Band {
 
 impl Band {
     /// 帯の中の画素 (x, y) の位置 (y は画面の行)。帯の外なら `None`。
-    #[flux_rs::spec(fn(Self, u32, u32) -> Option<usize>)]
     fn at(self, x: u32, y: u32) -> Option<usize> {
         if !self.rect.contains(x, y) {
             return None;
@@ -573,7 +552,6 @@ impl Band {
     }
 
     /// 帯の先頭からの画素のビットの位置 (バイトの境に揃わない形式用。画素はバイトをまたがない)。
-    #[flux_rs::spec(fn(Self, u32, u32) -> Option<u32>)]
     fn bit_at(self, x: u32, y: u32) -> Option<u32> {
         if !self.rect.contains(x, y) {
             return None;
@@ -592,7 +570,6 @@ impl Band {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(Self, &[u8], u32, u32) -> Option<u32>)]
     pub fn get(self, bytes: &[u8], x: u32, y: u32) -> Option<u32> {
         if self.layout.depth.packed() {
             let bit = self.bit_at(x, y)?;
@@ -633,7 +610,6 @@ impl Band {
     }
 
     /// 帯の行 `y` の列 `columns` のバイトの範囲。
-    #[flux_rs::spec(fn(Self, u32, Range<u32>) -> Option<Range<usize>>)]
     fn row_bytes(self, y: u32, columns: Range<u32>) -> Option<Range<usize>> {
         let last = self.at(columns.end.checked_sub(1)?, y)?;
         let first = self.at(columns.start, y)?;

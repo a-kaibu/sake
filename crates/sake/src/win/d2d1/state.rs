@@ -44,7 +44,6 @@ impl State {
     /// - 後: [`State::words`] の逆 @kani(d2d_states_round_trip) @test(sake::guests d2dbegin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (写すだけ)
-    #[flux_rs::spec(fn([u32; 12]) -> State)]
     pub(super) const fn new([smoothing, text, a, b, c, d, xx, xy, yx, yy, x, y]: [u32; 12]) -> State {
         State { smoothing, text, tags: [a, b, c, d], matrix: [xx, xy, yx, yy, x, y] }
     }
@@ -55,7 +54,6 @@ impl State {
     /// - 後: 滑らかさ、文字の滑らかさ、印、変換の順 @kani(d2d_states_round_trip) @test(sake::guests d2dbegin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> [u32; 12])]
     pub(super) const fn words(&self) -> [u32; 12] {
         let ([a, b, c, d], [xx, xy, yx, yy, x, y]) = (self.tags, self.matrix);
         [self.smoothing, self.text, a, b, c, d, xx, xy, yx, yy, x, y]
@@ -95,7 +93,6 @@ pub(super) fn structure(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va,
 /// - 後: 種類が 0 か同じで、形式と透けが 0 か同じなら `true`。種類を頼まずに作った描画先は D2D1_RENDER_TARGET_TYPE_HARDWARE @kani(d2d_supported_targets) @test(sake::guests d2dtarget::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn((u32, form::Format), [u32; 3]) -> bool)]
 pub(super) const fn supports((held, format): (u32, form::Format), [kind, code, alpha]: [u32; 3]) -> bool {
     let held = if held == 0 { HARDWARE } else { held };
     (kind == 0 || kind == held) && (code == 0 || code == format.code) && (alpha == 0 || alpha == format.alpha)

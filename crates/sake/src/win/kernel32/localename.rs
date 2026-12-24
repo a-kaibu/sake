@@ -75,7 +75,6 @@ const fn kind_flags(kind: Kind) -> u32 {
 /// - 後: 各文字の UTF-16 の単位を小さい端で並べ、2 バイトの 0 で終える @test(sake::guests localesex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (並べるだけ)
-#[flux_rs::sig(fn(&str) -> Vec<u8>)]
 fn wide_bytes(text: &str) -> Vec<u8> {
     text.encode_utf16().chain(core::iter::once(0)).flat_map(u16::to_le_bytes).collect()
 }
@@ -114,7 +113,6 @@ fn enum_system_locales_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags, lparam,
 ///
 /// # 契約
 /// - 後: 932 (日本語) なら ja-JP、1252 (西欧) なら en-US @kani(default_locale_names)
-#[flux_rs::sig(fn(CodePage) -> &str)]
 pub(super) const fn default_locale_name(code_page: CodePage) -> &'static str {
     match code_page {
         CodePage::Japanese => "ja-JP",
@@ -172,7 +170,6 @@ enum Request {
 /// - 後: [`TYPES`] の種類は文字列、LOCALE_RETURN_NUMBER と [`NUMBER_TYPES`] の組は数、[`BAD_TYPES`] は誤り、他は測っていない @kani(locale_info_requests)
 ///
 /// 篩型で絞らない: 種類はどの値でも (表と比べて分けるだけ)
-#[flux_rs::sig(fn(u32) -> Request)]
 fn request_of(lctype: u32) -> Request {
     let number = lctype & RETURN_NUMBER != 0;
     let base = lctype & !RETURN_NUMBER;
@@ -192,7 +189,6 @@ fn request_of(lctype: u32) -> Request {
 /// - 後: 下位 16 ビット、上位 16 ビットの順の 2 単位 @test(sake::guests localedef::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (並べるだけ)
-#[flux_rs::sig(fn(u32) -> Vec<u16>)]
 fn number_units(value: u32) -> Vec<u16> {
     let [a, b, c, d] = value.to_le_bytes();
     vec![u16::from_le_bytes([a, b]), u16::from_le_bytes([c, d])]
@@ -217,7 +213,6 @@ enum Defaulted {
 /// - 後: 表の地域 (ja-JP・en-US) と、LOCALE_RETURN_NUMBER の他の旗の無い表の種類なら、その値か数 (無ければ `Bad`)。他は `Unmeasured` @test(sake::guests localedef::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (表と比べて分けるだけ)
-#[flux_rs::sig(fn(&str, u32) -> Defaulted)]
 fn defaulted(name: &str, lctype: u32) -> Defaulted {
     let number = lctype & RETURN_NUMBER != 0;
     let base = lctype & !RETURN_NUMBER;
@@ -230,7 +225,6 @@ fn defaulted(name: &str, lctype: u32) -> Defaulted {
 /// - 後: 行が無ければ `Unmeasured`。数を問えば行の数 (無ければ `Bad`)、文字列を問えば行の文字列 (無ければ `Bad`) @test(sake::guests localedef::the_default_host_matches_windows) @kani(locale_default_lookup)
 ///
 /// 篩型で絞らない: 行はどの値でも (欄を選ぶだけ)
-#[flux_rs::sig(fn(Option<&table::Defaulted>, bool) -> Defaulted)]
 const fn answer_of(entry: Option<&table::Defaulted>, number: bool) -> Defaulted {
     let Some(entry) = entry else {
         return Defaulted::Unmeasured;
@@ -249,7 +243,6 @@ const fn answer_of(entry: Option<&table::Defaulted>, number: bool) -> Defaulted 
 /// - 後: NULL と !x-sys-default-locale は既定の地域、他は大文字と小文字を区別せずに表で引いたもの。表に無ければ `None` @test(sake::guests localesex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの文字列でも (表で引くだけ)
-#[flux_rs::sig(fn(Option<&str>, CodePage) -> Option<&table::Named>)]
 fn named_locale(name: Option<&str>, code_page: CodePage) -> Option<&'static table::Named> {
     let wanted = match name {
         Some(text) if !text.eq_ignore_ascii_case(SYSTEM_DEFAULT_NAME) => text,
@@ -273,7 +266,6 @@ const fn joint(byte: u8) -> u8 {
 /// - 後: 大文字と小文字を区別せずに、表のどれかと同じなら真 @test(sake::guests dwlocale::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの並びでも (表と比べるだけ)
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 pub(in crate::win) fn is_listed(key: &[u16]) -> bool {
     let same = |name: &str| name.len() == key.len() && name.bytes().zip(key).all(|(known, unit)| u8::try_from(*unit).is_ok_and(|unit| joint(known).eq_ignore_ascii_case(&joint(unit))));
     NAMED.iter().any(|named| same(named.name)) || ALTERNATES.iter().any(|&(name, _)| same(name))
@@ -329,7 +321,6 @@ fn get_locale_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, lctype, data, siz
 /// - 後: 0x411 は ja-JP、0x409 は en-US、LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT・0 は既定の地域の名前 (guest/localedef.golden の wsame.0000) @test(sake::guests localedef::the_default_host_matches_windows) @kani(locale_id_names)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表と比べるだけ)
-#[flux_rs::sig(fn(u32, CodePage) -> Option<&str>)]
 const fn lcid_name(locale: u32, code_page: CodePage) -> Option<&'static str> {
     match locale {
         0x411 => Some("ja-JP"),

@@ -41,7 +41,6 @@ impl Dither {
     ///
     /// 篩型で絞らない: 値はどれでも (拒む)
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     pub const fn of(value: u32) -> Option<Dither> {
         Some(match value {
             0 => Dither::None,
@@ -66,7 +65,6 @@ impl Dither {
 ///
 /// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
 #[must_use]
-#[flux_rs::spec(fn(f64) -> Option<u8>)]
 pub fn clear_below(threshold: f64) -> Option<u8> {
     if !(0.0..=100.0).contains(&threshold) {
         return None;
@@ -157,7 +155,6 @@ pub struct Converting {
 /// - 後: 四つの成分の二乗の和が最も小さい最初の番目。色が無ければ 0 @test(clear_pixels_take_the_entry_nearest_to_nothing)
 ///
 /// 篩型で絞らない: パレットはどれでも
-#[flux_rs::spec(fn(&Palette, Depth) -> u8)]
 fn clearest(palette: &Palette, depth: Depth) -> u8 {
     let (mut best, mut least) = (0, u32::MAX);
     for (at, color) in (0..=depth.mask()).zip(palette.colors()) {
@@ -177,7 +174,6 @@ fn clearest(palette: &Palette, depth: Depth) -> u8 {
 /// - 後: 和は誤差の 16 倍 @kani(errors_are_handed_on_whole)
 ///
 /// 篩型で絞らない: 誤差はどの値でも (桁あふれは回る)
-#[flux_rs::spec(fn([i32; _]) -> [[i32; _]; _])]
 fn shares(error: [i32; 3]) -> [[i32; 3]; 4] {
     [error.map(|e| e.wrapping_mul(7)), error.map(|e| e.wrapping_mul(3)), error.map(|e| e.wrapping_mul(5)), error]
 }
@@ -188,7 +184,6 @@ fn shares(error: [i32; 3]) -> [[i32; 3]; 4] {
 /// - 後: 成分ごとの和 @kani(errors_are_handed_on_whole)
 ///
 /// 篩型で絞らない: 値はどれでも (桁あふれは回る)
-#[flux_rs::spec(fn([i32; _], [i32; _]) -> [i32; _])]
 const fn sum([a, b, c]: [i32; 3], [d, e, f]: [i32; 3]) -> [i32; 3] {
     [a.wrapping_add(d), b.wrapping_add(e), c.wrapping_add(f)]
 }
@@ -199,7 +194,6 @@ const fn sum([a, b, c]: [i32; 3], [d, e, f]: [i32; 3]) -> [i32; 3] {
 /// - 後: 16 倍の誤差を 16 で割って切り捨てて足し、0〜255 に切り詰めた値 @kani(corrected_values_stay_bytes)
 ///
 /// 篩型で絞らない: 値はどれでも (切り詰める)
-#[flux_rs::spec(fn(u8, i32) -> u8)]
 fn corrected(value: u8, error: i32) -> u8 {
     let [byte, ..] = i32::from(value).wrapping_add(error >> 4).clamp(0, 255).to_le_bytes();
     byte
@@ -211,7 +205,6 @@ fn corrected(value: u8, error: i32) -> u8 {
 /// - 後: -255 から 255 の差 @kani(corrected_values_stay_bytes)
 ///
 /// 篩型で絞らない: 全ての値を受ける
-#[flux_rs::spec(fn(u8, u8) -> i32)]
 fn apart(shown: u8, chosen: u8) -> i32 {
     i32::from(shown).wrapping_sub(i32::from(chosen))
 }
@@ -273,7 +266,6 @@ impl Placed {
     /// # 契約
     /// - 拒む: 模様を受けない形式とパレットは `Refused::Pattern`、要るパレットが無ければその拒み。ディザもしきい値も効かない変換は `None`
     /// - 後: 読み方と値の決め方 @test(dithers_work_only_on_coarse_formats)
-    #[flux_rs::spec(fn(Order) -> Result<Option<Self>, Refused>)]
     fn new(order: Order<'_>) -> Result<Option<Placed>, Refused> {
         let Order { from, source, to, target, dither, clear } = order;
         let (depth, gray) = match to {
@@ -393,7 +385,6 @@ impl Converting {
     /// # 契約
     /// - 拒む: 要るパレットが無いか、模様を受けない形式とパレットなら断る @test(dithers_work_only_on_coarse_formats)
     /// - 後: 変換。同じ形式なら、ディザもしきい値も見ない @test(dithers_work_only_on_coarse_formats)
-    #[flux_rs::spec(fn(Order) -> Result<Self, Refused>)]
     pub fn new(order: Order<'_>) -> Result<Converting, Refused> {
         let Order { from, source, to, target, .. } = order;
         let placed = if from == to { None } else { Placed::new(order)? };
@@ -409,7 +400,6 @@ impl Converting {
     /// # 契約
     /// - 後: 作ったときの元の形式 @test(dithers_work_only_on_coarse_formats)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Format)]
     pub const fn from(&self) -> Format {
         self.from
     }
@@ -419,7 +409,6 @@ impl Converting {
     /// # 契約
     /// - 後: 作ったときの先の形式 @test(dithers_work_only_on_coarse_formats)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Format)]
     pub const fn to(&self) -> Format {
         self.to
     }
@@ -429,7 +418,6 @@ impl Converting {
     /// # 契約
     /// - 後: 同じ形式と、値が番目そのものになるパレットへの変換だけ真 @test(gray_palettes_keep_the_bytes)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub const fn copies(&self) -> bool {
         matches!(&self.route, Route::Plain(conversion) if conversion.copies())
     }
@@ -442,7 +430,6 @@ impl Converting {
     ///
     /// 篩型で絞らない: 行はどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, &Errors, u32) -> Option<u32>)]
     pub fn lead(&self, errors: &Errors, y: u32) -> Option<u32> {
         let Route::Placed(placed) = &self.route else { return None };
         let walks = matches!(placed.style, Style::Spread(..)) && errors.next != Some(y) && y > 0;
@@ -454,7 +441,6 @@ impl Converting {
     /// # 契約
     /// - 後: 誤差を散らす変換だけ真 @test(skipped_rows_are_walked_again)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub fn carries(&self) -> bool {
         matches!(&self.route, Route::Placed(placed) if matches!(placed.style, Style::Spread(..)))
     }

@@ -40,7 +40,6 @@ struct Lifter {
 }
 
 /// 直接の分岐・呼び出しの区切り。
-#[flux_rs::spec(fn(u64) -> Reach)]
 const fn toward(target: u64) -> Reach {
     if canonical(target) { Reach::Last } else { Reach::Before(Stop::Unlifted) }
 }

@@ -43,7 +43,6 @@ pub(super) const PRIMARY_NAME: &[u8] = b"display\0";
 /// - 後: 1252 は英語、932 は日本語 @test(sake::guests ddenuma::the_default_host_matches_windows) @kani(ddraw_primary_description)
 ///
 /// 篩型で絞らない: コードページのどちらでも (選ぶだけ)
-#[flux_rs::spec(fn(CodePage) -> &[u8])]
 pub(super) const fn primary_description(page: CodePage) -> &'static [u8] {
     match page {
         CodePage::Western => PRIMARY_ENGLISH,
@@ -169,7 +168,6 @@ pub(super) fn read_words<const N: usize>(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'st
 }
 
 /// `N` バイトの構造を零で作り、`fields` の (バイトの位置, 語) を小さい端で置く。
-#[flux_rs::spec(fn(&[(usize, u32)]) -> Result<[u8; N], End>)]
 pub(super) fn laid_out<const N: usize>(fields: &[(usize, u32)]) -> Result<[u8; N], End> {
     let mut out = [0u8; N];
     for &(at, word) in fields {
@@ -216,7 +214,6 @@ pub(super) fn read_rect(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u
 }
 
 /// オブジェクトの状態。DirectDraw のオブジェクトでなければ扱わない使い方。
-#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Kind, End>)]
 pub(super) fn kind<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Kind, End> {
     ddraw.objects.get(&this).map(|object| &object.kind).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))
 }
@@ -228,7 +225,6 @@ pub(super) fn kind_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -
 }
 
 /// その DirectDraw の本体の状態。
-#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Device, End>)]
 pub(super) fn device<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device, End> {
     let core = core_of(ddraw, this);
     let Kind::Device(device) = kind(ddraw, api, core)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
@@ -244,7 +240,6 @@ pub(super) fn device_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32)
 }
 
 /// その面の状態。
-#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Surface, End>)]
 pub(super) fn surface<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Surface, End> {
     let core = core_of(ddraw, this);
     let Kind::Surface(surface) = kind(ddraw, api, core)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
@@ -344,7 +339,6 @@ pub(super) enum ClipperRefusal {
 /// - 後: 集約 (`outer`) が先で、次に NULL の出力先、最後に旗。受けられれば `None` @test(sake::guests ddclipfree::the_default_host_matches_windows) @kani(ddraw_clipper_refusals)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<ClipperRefusal>)]
 pub(super) const fn clipper_refusal(flags: u32, out: u32, outer: u32) -> Option<ClipperRefusal> {
     match (outer, out, flags) {
         (1.., _, _) => Some(ClipperRefusal::Untouched(CLASS_E_NOAGGREGATION)),

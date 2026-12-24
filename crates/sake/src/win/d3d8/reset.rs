@@ -40,7 +40,6 @@ pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,
 /// - 後: DEFAULT の面・テクスチャ・バッファと、スワップチェーンなら真 @test(sake::guests d3d8init::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Kind) -> bool)]
 fn volatile(kind: &Kind) -> bool {
     match kind {
         Kind::Chain(_) => true,
@@ -86,7 +85,6 @@ fn strip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Result<Va
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d8, &str, u32) -> Result<bool, End>)]
 fn held(d3d: &D3d8, api: &'static str, this: u32) -> Result<bool, End> {
     let device = d3d.device(api, this)?;
     for surface in device.chain.backs.iter().copied().chain(device.auto_depth) {
@@ -111,7 +109,6 @@ type Refusal = (u32, Option<u32>);
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d8, &str, u32, [u32; _]) -> Result<Result<Frame, Refusal>, End>)]
 fn decide(d3d: &D3d8, api: &'static str, this: u32, words: [u32; PRESENT]) -> Result<Result<Frame, Refusal>, End> {
     match settle(words, Purpose::Reset).map_err(|case| unsupported(api, case))? {
         Verdict::Refused => Ok(Err((INVALIDCALL, None))),

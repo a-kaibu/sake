@@ -55,7 +55,6 @@ pub(super) fn read_song(ctx: &mut Ctx<'_, '_, Quartz>, path: &HostPath) -> Resul
 /// - 後: kernel32 の `deadline_after` の答え @test(sake::guests graphmidi::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ミリ秒はどの値でも (期限を計算するだけ)
-#[flux_rs::spec(fn(&Ctx<Quartz>, u32) -> Deadline)]
 pub(super) fn deadline(ctx: &Ctx<'_, '_, Quartz>, millis: u32) -> Deadline {
     deadline_after(&ctx.core().periods, ctx.now(), millis)
 }

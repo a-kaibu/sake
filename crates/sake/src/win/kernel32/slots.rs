@@ -65,7 +65,6 @@ pub(in crate::win) struct SlotArea {
 }
 
 /// 番号 `index` の値の置き場。
-#[flux_rs::spec(fn(Word, Va, u32) -> Option<Cell>)]
 const fn cell(word: Word, teb: Va, index: u32) -> Option<Cell> {
     let slots = match word {
         Word::Narrow => TEB_TLS_SLOTS,

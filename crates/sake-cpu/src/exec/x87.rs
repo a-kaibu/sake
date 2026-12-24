@@ -84,7 +84,6 @@ impl Raised {
 /// - 後: 定数 `constant` の (指数、0 へ向けて丸めた 64 ビットの仮数、最も近い値への丸めで切り上げるか) @test(x87_instructions_match_the_real_cpu)
 ///
 /// 篩型で絞らない: 指数と仮数は値のビットの並びで、添字・長さには使わない
-#[flux_rs::spec(fn(Constant) -> (u16, u64, bool))]
 const fn constant(constant: Constant) -> (u16, u64, bool) {
     match constant {
         Constant::One => (0x3FFF, 1 << 63, false),

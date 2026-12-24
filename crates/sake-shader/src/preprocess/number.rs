@@ -11,7 +11,6 @@ use super::scan::{Integer, Radix};
 /// - 後: 10 進は符号のある数、他は符号の無い数。32 ビットに収まれば `l` か `ul`、収まらなければ 10 進は何も付けず、他は `u64` を付ける @test(sake::guests d3dpretok::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも
-#[flux_rs::spec(fn(&Integer) -> String)]
 pub fn integer(value: &Integer) -> String {
     match (u32::try_from(value.value), value.unsigned) {
         (Ok(short), false) => format!("{}l", short.cast_signed()),
@@ -27,7 +26,6 @@ pub fn integer(value: &Integer) -> String {
 /// - 後: [`integer`] の文の数と同じ値 @test(sake::guests d3dpreprag::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも
-#[flux_rs::spec(fn(&Integer) -> f64)]
 pub fn real(value: &Integer) -> f64 {
     match (u32::try_from(value.value), value.unsigned) {
         (Ok(short), false) => f64::from(short.cast_signed()),
@@ -38,7 +36,6 @@ pub fn real(value: &Integer) -> f64 {
 }
 
 /// 64 ビットの数 `value` に最も近い値。
-#[flux_rs::spec(fn(u64) -> f64)]
 fn wide(value: u64) -> f64 {
     f64::from(low32(value >> 32)) * 4_294_967_296.0 + f64::from(low32(value))
 }
@@ -49,7 +46,6 @@ fn wide(value: u64) -> f64 {
 /// - 後: 最も近い倍精度の値。`1.#IND` は負の、`1.#QNAN` は正の非数 @test(sake::guests d3dpretok::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数の字句でなければ 0
-#[flux_rs::spec(fn(&[u8]) -> (f64, Option<char>))]
 pub fn parse(bytes: &[u8]) -> (f64, Option<char>) {
     let text = String::from_utf8_lossy(bytes).to_ascii_lowercase();
     if let Some(named) = text.strip_prefix("1.#") {
@@ -72,7 +68,6 @@ pub fn parse(bytes: &[u8]) -> (f64, Option<char>) {
 /// - 後: [`general`] の形と、小文字の型 @test(sake::guests d3dpretok::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数の字句でなければ 0
-#[flux_rs::spec(fn(&[u8]) -> String)]
 pub fn float(bytes: &[u8]) -> String {
     let (value, suffix) = parse(bytes);
     format!("{}{}", general(value), suffix.map_or_else(String::new, |suffix| suffix.to_string()))
@@ -84,7 +79,6 @@ pub fn float(bytes: &[u8]) -> String {
 /// - 後: 有効 6 桁で、終わりの 0 を除き、指数は 3 桁。無限大と非数は `1.#INF`・`1.#QNAN`・`-1.#IND` @test(sake::guests d3dpreprag::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも
-#[flux_rs::spec(fn(f64) -> String)]
 pub fn general(value: f64) -> String {
     let sign = if value.is_sign_negative() { "-" } else { "" };
     if value.is_nan() {

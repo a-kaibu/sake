@@ -78,13 +78,11 @@ const fn bytes(size: Size) -> u8 {
 }
 
 /// 番号 i ごとの `each(i)` を並べた、バイトの並べ替えの番号。
-#[flux_rs::spec(fn<F>(F) -> [u8; 16])]
 fn order<F: Fn(u8) -> u8>(each: F) -> [u8; 16] {
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(each)
 }
 
 /// 欄の並べ替え: 幅 `size` バイトの欄 i を、並べた 32 バイトの欄 `from(i)` から取る。
-#[flux_rs::spec(fn<F>(u8, F) -> [u8; 16])]
 fn lanes<F: Fn(u8) -> u8>(size: u8, from: F) -> [u8; 16] {
     order(|at| {
         let (lane, byte) = (at.checked_div(size).unwrap_or(0), at.checked_rem(size).unwrap_or(0));
@@ -104,7 +102,6 @@ const fn size(lane: Lane) -> u8 {
 }
 
 /// 二つの値の下の半分か上の半分の欄を、交互に並べる番号。
-#[flux_rs::spec(fn(Lane, bool) -> [u8; 16])]
 fn unpack(lane: Lane, high: bool) -> [u8; 16] {
     let count = 16u8.checked_div(size(lane)).unwrap_or(1);
     let base = if high { count >> 1 } else { 0 };
@@ -117,7 +114,6 @@ fn unpack(lane: Lane, high: bool) -> [u8; 16] {
 /// - 後: 参照実行器の並べ替えと同じ番号 @test(x64_blocks_and_their_rewrites_match_the_reference)
 ///
 /// 篩型で絞らない: 即値はどの値でも
-#[flux_rs::spec(fn(Shuffle, u8) -> [u8; 16])]
 fn shuffle(kind: Shuffle, imm: u8) -> [u8; 16] {
     let pick = |at: u8| imm.wrapping_shr(u32::from(at & 3).wrapping_mul(2)) & 3;
     match kind {

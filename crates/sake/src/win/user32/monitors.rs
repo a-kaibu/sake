@@ -72,7 +72,6 @@ enum InfoForm {
 /// - 後: 40 は装置名なし、A 版の 72 と W 版の 104 は装置名つき @test(the_monitors_scenario_translated_matches_windows) @test(sake::guests monitorw::the_default_host_matches_windows) @kani(user_monitor_info_form)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Encoding, u32) -> Option<InfoForm>)]
 const fn info_form(encoding: Encoding, size: u32) -> Option<InfoForm> {
     match (encoding, size) {
         (Encoding::Ansi | Encoding::Wide, INFO_SIZE) => Some(InfoForm::Plain),
@@ -88,7 +87,6 @@ const fn info_form(encoding: Encoding, size: u32) -> Option<InfoForm> {
 /// - 後: 0 は Null、1 と 2 は Screen @test(the_monitors_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32) -> Option<Default>)]
 const fn default_of(flags: u32) -> Option<Default> {
     match flags {
         0 => Some(Default::Null),
@@ -127,7 +125,6 @@ pub(super) fn on_screen(screen: Rect, rect: Rect) -> bool {
 /// - 後: 見つかったか旗が Screen なら画面、他は NULL @test(the_monitors_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(bool, Default) -> u32)]
 const fn chosen(found: bool, default: Default) -> u32 {
     match (found, default) {
         (true, Default::Null | Default::Screen) | (false, Default::Screen) => PRIMARY,

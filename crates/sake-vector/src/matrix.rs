@@ -26,7 +26,6 @@ const THREE_RIGHTS: Real = Real::of(270.0);
 ///
 /// # 契約
 /// - 後: 0・90・180・270 なら正確な値、他はラジアンに直して計算した値 @kani(d2d_right_angles) @test(sake::guests d2dmath::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Real) -> (Real, Real))]
 #[must_use]
 pub fn sine_cosine(angle: Real) -> (Real, Real) {
     let minus_one = -Real::ONE;
@@ -47,7 +46,6 @@ pub fn sine_cosine(angle: Real) -> (Real, Real) {
 ///
 /// # 契約
 /// - 後: 角を一回りの中に直した回転の行列 @test(sake::guests d2dmath::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Real, Real, Real) -> [Real; 6])]
 #[must_use]
 pub fn rotation(angle: Real, x: Real, y: Real) -> Matrix {
     let rest = angle.remainder(TURN);
@@ -64,7 +62,6 @@ pub fn rotation(angle: Real, x: Real, y: Real) -> Matrix {
 ///
 /// # 契約
 /// - 後: 単精度の積。NaN どうしでは、m12 だけが後の項の NaN を残す (Windows の命令の順) @test(sake::guests d2dmath::the_default_host_matches_windows)
-#[flux_rs::spec(fn([Real; 6], [Real; 6]) -> [Real; 6])]
 #[must_use]
 pub fn product([a11, a12, a21, a22, ax, ay]: Matrix, [b11, b12, b21, b22, bx, by]: Matrix) -> Matrix {
     [
@@ -81,7 +78,6 @@ pub fn product([a11, a12, a21, a22, ax, ay]: Matrix, [b11, b12, b21, b22, bx, by
 ///
 /// # 契約
 /// - 後: 一回りで割った余り (符号は角のもの) の正接。0 の符号は、余りの 0 の符号 @test(sake::guests d2dmath::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Real) -> Real)]
 fn slope(angle: Real) -> Real {
     (angle.remainder(TURN) * RADIANS).trig(Function::Tan).0
 }
@@ -90,7 +86,6 @@ fn slope(angle: Real) -> Real {
 ///
 /// # 契約
 /// - 後: 二つの角の [`slope`] を係数とする [`leaning`] @test(sake::guests d2dmath::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Real, Real, Real, Real) -> [Real; 6])]
 #[must_use]
 pub fn skew(angle_x: Real, angle_y: Real, x: Real, y: Real) -> Matrix {
     leaning(slope(angle_x), slope(angle_y), x, y)
@@ -100,7 +95,6 @@ pub fn skew(angle_x: Real, angle_y: Real, x: Real, y: Real) -> Matrix {
 ///
 /// # 契約
 /// - 後: 傾けの行列。点が原点でなければ、原点へ移す行列・傾け・戻す行列の積 (NaN と無限大は積で他の要素にも広がる) @kani(d2d_leaning_fixes_its_center) @test(sake::guests d2dmath::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Real, Real, Real, Real) -> [Real; 6])]
 #[must_use]
 pub fn leaning(along: Real, down: Real, x: Real, y: Real) -> Matrix {
     let (zero, one) = (Real::ZERO, Real::ONE);
@@ -117,7 +111,6 @@ pub fn leaning(along: Real, down: Real, x: Real, y: Real) -> Matrix {
 /// - 拒む: 逆数が有限でなければ (行列式が 0、小さすぎる、NaN) `None`
 /// - 後: 有限の逆数 (行列式が無限大なら 0) @kani(d2d_invertible_diagonals) @test(sake::guests d2dmath::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-#[flux_rs::spec(fn([Real; 6]) -> Option<Real>)]
 fn reciprocal([m11, m12, m21, m22, _, _]: Matrix) -> Option<Real> {
     let scale = Real::ONE / (m11 * m22 - m12 * m21);
     scale.is_finite().then_some(scale)
@@ -127,7 +120,6 @@ fn reciprocal([m11, m12, m21, m22, _, _]: Matrix) -> Option<Real> {
 ///
 /// # 契約
 /// - 後: 行列式の逆数が有限なら `true` @kani(d2d_invertible_diagonals) @test(sake::guests d2dmath::the_default_host_matches_windows)
-#[flux_rs::spec(fn([Real; 6]) -> bool)]
 #[must_use]
 pub fn invertible(matrix: Matrix) -> bool {
     reciprocal(matrix).is_some()
@@ -139,7 +131,6 @@ pub fn invertible(matrix: Matrix) -> bool {
 /// - 拒む: [`invertible`] でなければ `None`
 /// - 後: 余因子に行列式の逆数を掛けた行列 @test(sake::guests d2dmath::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-#[flux_rs::spec(fn([Real; 6]) -> Option<[Real; 6]>)]
 #[must_use]
 pub fn inverse(matrix: Matrix) -> Option<Matrix> {
     let scale = reciprocal(matrix)?;
@@ -158,7 +149,6 @@ pub fn inverse(matrix: Matrix) -> Option<Matrix> {
 ///
 /// # 契約
 /// - 後: 単精度で計算した二乗の和の平方根 @test(sake::guests d2dmath::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Real, Real, Real) -> Real)]
 #[must_use]
 pub fn length(x: Real, y: Real, z: Real) -> Real {
     (x * x + y * y + z * z).root()

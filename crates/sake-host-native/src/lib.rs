@@ -160,7 +160,6 @@ impl NativeHost {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 名前の数は道筋の長さまで (数えるだけ)
-    #[flux_rs::spec(fn(&Self, &HostPath) -> Result<(PathBuf, usize), StorageError>)]
     fn walk(&self, path: &HostPath) -> Result<(PathBuf, usize), StorageError> {
         let count = path.parts().len();
         if count == 0 {
@@ -557,7 +556,6 @@ impl Control for NativeHost {
 #[must_use]
 ///
 /// 篩型で絞らない: ミリ秒はどの値でも (Duration へ写すだけ)
-#[flux_rs::spec(fn(u64) -> Duration)]
 pub const fn millis(count: u64) -> Duration {
     Duration::from_nanos(count.saturating_mul(1_000_000))
 }
@@ -632,7 +630,6 @@ pub fn read_program(exe: &Path) -> Result<ProgramFiles, String> {
 /// - 失敗: 何も変えない @test(machine_fonts_are_read_from_their_directory)
 ///
 /// 篩型で絞らない: ファイルの中身はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&Path) -> Result<Vec<(String, Vec<u8>)>, String>)]
 pub fn read_fonts(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
     let entries = fs::read_dir(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
     let mut fonts = Vec::new();

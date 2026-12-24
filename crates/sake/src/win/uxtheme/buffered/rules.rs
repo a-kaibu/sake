@@ -18,7 +18,6 @@ const STEP: u32 = 8;
 /// - 後: NULL でなく、前のどのハンドルより大きい @kani(buffered_paint_handles)
 ///
 /// 篩型で絞らない: 数はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 pub(super) const fn handle(begun: u32) -> Option<u32> {
     match begun.checked_mul(STEP) {
         Some(past) => past.checked_add(FIRST),
@@ -32,7 +31,6 @@ pub(super) const fn handle(begun: u32) -> Option<u32> {
 /// - 後: 一つ多い数 (あふれは飽和) @kani(buffered_paint_counts) @test(sake::guests bufpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (あふれは飽和)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn entered(inits: u32) -> u32 {
     inits.saturating_add(1)
 }
@@ -44,7 +42,6 @@ pub(super) const fn entered(inits: u32) -> u32 {
 /// - 後: 一つ少ない数 @kani(buffered_paint_counts) @test(sake::guests bufpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (残りが無ければ拒む)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 pub(super) const fn left(inits: u32) -> Option<u32> {
     inits.checked_sub(1)
 }
@@ -104,7 +101,6 @@ impl Form {
 /// - 後: BP_BUFFERFORMAT の形
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<Form>)]
 pub(super) const fn form(format: u32) -> Option<Form> {
     match format {
         0 => Some(Form::Compatible),
@@ -122,7 +118,6 @@ pub(super) const fn form(format: u32) -> Option<Form> {
 /// - 後: 幅 (白黒なら 32 の倍数へ切り上げる) と高さ @kani(buffered_paint_form_and_size)
 ///
 /// 篩型で絞らない: 四角はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(Form, Rect<i32>) -> Option<(i32, i32)>)]
 pub(super) fn dib_size(form: Form, area: Rect<i32>) -> Option<(i32, i32)> {
     if area.is_empty() {
         return None;
@@ -142,7 +137,6 @@ pub(super) fn dib_size(form: Form, area: Rect<i32>) -> Option<(i32, i32)> {
 /// - 後: 左が右より大きいか、上が下より大きければ真 @kani(buffered_paint_turned_is_not_flat)
 ///
 /// 篩型で絞らない: 四角はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Rect<i32>) -> bool)]
 pub(super) const fn turned(area: Rect<i32>) -> bool {
     area.left > area.right || area.top > area.bottom
 }
@@ -153,7 +147,6 @@ pub(super) const fn turned(area: Rect<i32>) -> bool {
 /// - 後: `exclude` の外の `area` の全ての点を一度ずつ含む四角の並び @test(sake::guests bufpaint::the_default_host_matches_windows) @test(the_pieces_cover_the_rest_once)
 ///
 /// 篩型で絞らない: 四角はどの値でも (重なりを取る)
-#[flux_rs::spec(fn(Rect<i32>, Option<Rect<i32>>) -> Vec<Rect<i32>>)]
 pub(super) fn pieces(area: Rect<i32>, exclude: Option<Rect<i32>>) -> Vec<Rect<i32>> {
     let Some(exclude) = exclude else {
         return vec![area];
@@ -162,13 +155,11 @@ pub(super) fn pieces(area: Rect<i32>, exclude: Option<Rect<i32>>) -> Vec<Rect<i3
 }
 
 /// 64 ビットの座標にする。
-#[flux_rs::spec(fn(Rect<i32>) -> Rect<i64>)]
 fn wide(rect: Rect<i32>) -> Rect<i64> {
     Rect { left: i64::from(rect.left), top: i64::from(rect.top), right: i64::from(rect.right), bottom: i64::from(rect.bottom) }
 }
 
 /// 32 ビットの座標にする。
-#[flux_rs::spec(fn(Rect<i64>) -> Option<Rect<i32>>)]
 fn narrow(rect: Rect<i64>) -> Option<Rect<i32>> {
     let side = |value: i64| i32::try_from(value).ok();
     Some(Rect { left: side(rect.left)?, top: side(rect.top)?, right: side(rect.right)?, bottom: side(rect.bottom)? })
@@ -201,7 +192,6 @@ impl Change {
     /// - 後: 0 にするか、下の 24 ビットを残して上の 8 ビットを替える @kani(buffered_paint_change_keeps_the_colour)
     ///
     /// 篩型で絞らない: 画素はどの値でも (ビットを替えるだけ)
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
     pub(super) const fn raw(self, raw: u32) -> u32 {
         match self {
             Change::Erase => 0,

@@ -93,7 +93,6 @@ impl Kind {
     ///
     /// 篩型で絞らない: 列挙の値だけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> &str)]
     pub const fn name(self) -> &'static str {
         match self {
             Kind::Srgb => "sRGB",
@@ -126,7 +125,6 @@ impl Kind {
     ///
     /// 篩型で絞らない: 列挙の値だけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> [u8; 16])]
     pub const fn guid(self) -> [u8; 16] {
         match self {
             Kind::Srgb => [0x36, 0xfd, 0x15, 0xc1, 0x6f, 0xcc, 0x3f, 0x4e, 0x83, 0x63, 0x52, 0x4b, 0x87, 0xc6, 0xb0, 0xd9],
@@ -245,7 +243,6 @@ impl Meta {
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも
     #[must_use]
-    #[flux_rs::spec(fn(&[u8], Container, Option<u32>) -> Option<Self>)]
     pub fn read(data: &[u8], container: Container, picture: Option<u32>) -> Option<Meta> {
         match (container, picture) {
             (Container::Gif, _) => Some(Meta { container, entries: gif::blocks(data, picture), end: None }),
@@ -265,7 +262,6 @@ impl Meta {
 /// - 後: 名前と値の順をそのまま持つ、壊れていない塊 @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 名前と値はどれでも (持つだけ)
-#[flux_rs::spec(fn(Kind, Vec<(&str, Value)>) -> Entry)]
 fn block(kind: Kind, items: Vec<(&'static str, Value)>) -> Entry {
     let items = items.into_iter().map(|(name, value)| Item { name: Name::Word(name), value }).collect();
     Entry::Block(Rc::new(Block { kind, items, broken: false }))
@@ -277,7 +273,6 @@ fn block(kind: Kind, items: Vec<(&'static str, Value)>) -> Entry {
 /// - 後: 名前の無い一つの値に `raw` を持つ塊 @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも (持つだけ)
-#[flux_rs::spec(fn(&[u8]) -> Entry)]
 fn unknown(raw: &[u8]) -> Entry {
     Entry::Block(Rc::new(Block { kind: Kind::Unknown, items: vec![Item { name: Name::Nothing, value: Value::Blob(raw.to_vec()) }], broken: false }))
 }
@@ -288,7 +283,6 @@ fn unknown(raw: &[u8]) -> Entry {
 /// - 後: NUL より前。無ければ全て @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも
-#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
 fn text(bytes: &[u8]) -> Vec<u8> {
     bytes.iter().copied().take_while(|&byte| byte != 0).collect()
 }

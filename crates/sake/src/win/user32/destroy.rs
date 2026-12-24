@@ -152,7 +152,6 @@ fn destroy_owned(ctx: &mut Ctx<'_, '_, User>, owned: Hwnd, more: bool, done: u32
 /// - 後: 子のウィンドウなら偽、他は真 @test(sake::guests childwin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> bool)]
 fn clears_error(user: &User, hwnd: Hwnd) -> bool {
     user.window(hwnd.0).is_none_or(|window| super::family::listed(window.family))
 }
@@ -205,7 +204,6 @@ pub(super) fn destroy_child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32,
 }
 
 /// 親が先の順の `index` 番目の子孫。
-#[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32) -> Option<Hwnd>)]
 fn descendant(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, index: u32) -> Option<Hwnd> {
     let doomed = super::family::descendants(ctx.dll(), hwnd);
     usize::try_from(index).ok().and_then(|at| doomed.get(at)).copied()
@@ -255,7 +253,6 @@ fn nc_destroy_next(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result
 /// - 後: 子孫があればその子孫・`ChildNcDestroy`・偽、無ければ `hwnd`・`NcDestroy`・真 (Windows 実機 guest/ovlstatic.golden) @test(sake::guests ovlstatic::the_default_host_matches_windows) @kani(user_nc_destroy_target)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, Option<Hwnd>) -> (Hwnd, DestroyStep, bool))]
 pub(super) const fn nc_destroy_target(hwnd: Hwnd, leaf: Option<Hwnd>) -> (Hwnd, DestroyStep, bool) {
     match leaf {
         Some(leaf) => (leaf, DestroyStep::ChildNcDestroy, false),
@@ -270,7 +267,6 @@ pub(super) const fn nc_destroy_target(hwnd: Hwnd, leaf: Option<Hwnd>) -> (Hwnd, 
 /// - 後: WM_WINDOWPOSCHANGING (位置 0、旗 0x97)・隠す・WM_WINDOWPOSCHANGED (今の位置と大きさ、旗 0x20001897。持ち主つきのウィンドウ `owned` には 0x20000000 が立たない、guest/ownedform.golden の destroy.form) の 3 段 @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests swphide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長方形はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, Rect, bool) -> [super::seq::Step; 3])]
 pub(super) fn hiding_steps(hwnd: Hwnd, rect: Rect, owned: bool) -> [super::seq::Step; 3] {
     use super::seq::{Check, Effect, Param, Send, Step, WindowPos};
     let size = [rect.left, rect.top, rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)];
@@ -364,7 +360,6 @@ fn deactivate(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn destroy_hidden(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
     if ctx.dll().clipboard.owner() == Some(hwnd) {
         return send(ctx, hwnd, WM_RENDERALLFORMATS, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::Render, done });

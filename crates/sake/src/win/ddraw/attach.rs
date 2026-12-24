@@ -43,19 +43,16 @@ pub(super) struct Links(Vec<Link>);
 
 impl Links {
     /// 何も付いていない。
-    #[flux_rs::spec(fn() -> Self)]
     pub(super) const fn new() -> Self {
         Self(Vec::new())
     }
 
     /// 全てのつなぎ。
-    #[flux_rs::spec(fn(&Self) -> &[Link])]
     pub(super) fn all(&self) -> &[Link] {
         &self.0
     }
 
     /// 間柄が `role` の、一番新しいつなぎ。
-    #[flux_rs::spec(fn(&Self, Role) -> Option<Link>)]
     pub(super) fn latest(&self, role: Role) -> Option<Link> {
         for link in &self.0 {
             if link.role == role {
@@ -66,7 +63,6 @@ impl Links {
     }
 
     /// 参照を持つつなぎの面。
-    #[flux_rs::spec(fn(Self) -> Vec<u32>)]
     pub(super) fn into_counted(self) -> Vec<u32> {
         let mut held = Vec::new();
         for link in self.0 {
@@ -103,7 +99,6 @@ pub(super) struct Shape {
 
 impl Shape {
     /// 面 `surface` の種類と大きさ。
-    #[flux_rs::spec(fn(&Surface) -> Self)]
     const fn of(surface: &Surface) -> Self {
         Self { texture: surface.is(DDSCAPS_TEXTURE), depth: surface.is(DDSCAPS_ZBUFFER), size: (surface.plane.width(), surface.plane.height()) }
     }
@@ -114,7 +109,6 @@ impl Shape {
     /// - 後: 種類が同じなら輪、違えば `held` が深度の面かどうか @kani(ddraw_attached_kinds)
     ///
     /// 篩型で絞らない: 真偽の全ての組
-    #[flux_rs::spec(fn(Self, Self) -> Role)]
     pub(super) const fn role(self, held: Self) -> Role {
         match (self.texture == held.texture && self.depth == held.depth, held.depth) {
             (true, _) => Role::Ring,
@@ -129,7 +123,6 @@ impl Shape {
     /// - 後: 大きさが同じか、片方だけがテクスチャ。IDirectDrawSurface7 はさらに、片方だけが深度の面 @kani(ddraw_attached_kinds) @test(sake::guests ddattach::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, Self, SurfaceVersion) -> bool)]
     pub(super) const fn takes(self, held: Self, version: SurfaceVersion) -> bool {
         let fits = self.texture != held.texture || (self.size.0 == held.size.0 && self.size.1 == held.size.1);
         match version {
@@ -146,7 +139,6 @@ impl Shape {
 /// - 後: 連鎖の次の面か、キューブマップのほかの面とミップマップの次の段 (作ったときの並び)、その後に、AddAttachedSurface で付けた面 (新しい順) @test(sake::guests ddattach::the_default_host_matches_windows) @test(sake::guests ddmips::the_default_host_matches_windows) @test(sake::guests ddowner::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<Vec<u32>, End>)]
 fn attachments(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Vec<u32>, End> {
     let current = surface(ddraw, api, this)?;
     let mut attached = match &current.chain {
@@ -167,7 +159,6 @@ fn attachments(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Vec<u32>, 
 /// - 後: もう付いている面なら DDERR_SURFACEALREADYATTACHED。自分自身、[`Shape::takes`] で付けられない組、IDirectDrawSurface7 の二つ目の深度、システムメモリの面へのビデオメモリの深度は DDERR_CANNOTATTACHSURFACE。ほかは間柄 @test(sake::guests ddattach::the_default_host_matches_windows) @test(sake::guests dddepth::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ddraw, &str, u32, u32) -> Result<Result<Role, u32>, End>)]
 fn joining(ddraw: &Ddraw, api: &'static str, this: u32, held: u32) -> Result<Result<Role, u32>, End> {
     const DDERR_CANNOTATTACHSURFACE: u32 = 0x8876_000A;
     const DDERR_SURFACEALREADYATTACHED: u32 = 0x8876_019A;
@@ -312,7 +303,6 @@ pub(super) fn delete_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags
 /// - 後: [`attachments`] の順で、[`Caps2::answers`] の初めの面。無ければ `None` @test(sake::guests ddrefs::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (照らすだけ)
-#[flux_rs::spec(fn(&Ddraw, &str, u32, Caps2) -> Result<Option<u32>, End>)]
 fn answering(ddraw: &Ddraw, api: &'static str, this: u32, asked: Caps2) -> Result<Option<u32>, End> {
     for at in attachments(ddraw, api, this)? {
         if surface(ddraw, api, at)?.caps.answers(asked) {

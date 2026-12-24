@@ -43,7 +43,6 @@ impl Pcm {
     /// - 後: その形式 @test(formats_are_checked)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(u16, u16, u32, u32, u16, u16) -> Result<Pcm, FormatError>)]
     pub fn new(tag: u16, channels: u16, rate: u32, avg: u32, block: u16, bits: u16) -> Result<Pcm, FormatError> {
         if tag != WAVE_FORMAT_PCM || channels == 0 || rate == 0 {
             return Err(FormatError::Bad);
@@ -70,7 +69,6 @@ impl Pcm {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn rate(self) -> u32 {
         self.rate
     }
@@ -82,7 +80,6 @@ impl Pcm {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn channels(self) -> u16 {
         self.channels
     }
@@ -94,7 +91,6 @@ impl Pcm {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn bits(self) -> u16 {
         self.sample.bytes().saturating_mul(8)
     }
@@ -115,20 +111,17 @@ impl Pcm {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn block(self) -> u16 {
         self.block
     }
 
     /// `nanos` の間に消費するバイト数 (整数のフレーム)。
-    #[flux_rs::spec(fn(Self, u64) -> u64)]
     pub(super) fn bytes_in(self, nanos: u64) -> u64 {
         let frames = u128::from(nanos).saturating_mul(u128::from(self.rate)) / NANOS;
         u64::try_from(frames.saturating_mul(u128::from(self.block))).unwrap_or(u64::MAX)
     }
 
     /// `bytes` を消費し終えるまでのナノ秒 (切り上げ)。
-    #[flux_rs::spec(fn(Self, u64) -> u64)]
     pub(super) fn nanos_for(self, bytes: u64) -> u64 {
         let frames = u128::from(bytes).div_ceil(u128::from(self.block));
         let nanos = frames.saturating_mul(NANOS).div_ceil(u128::from(self.rate));
@@ -218,7 +211,6 @@ impl Device {
     #[must_use]
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(Pcm) -> Device)]
     pub const fn new(pcm: Pcm) -> Self {
         Device { pcm, clock: Clock::Starved { at: 0 }, queue: VecDeque::new(), written: 0, reported: 0, starved: 0 }
     }
@@ -257,7 +249,6 @@ impl Device {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub fn queued(&self, header: u32) -> bool {
         self.queue.iter().any(|entry| entry.header == header)
     }
@@ -269,7 +260,6 @@ impl Device {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, Instant) -> u64)]
     pub fn position(&self, now: Instant) -> u64 {
         match self.clock {
             Clock::Playing { anchor, base } => {
@@ -319,7 +309,6 @@ impl Device {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn starved(&self) -> u64 {
         self.starved
     }

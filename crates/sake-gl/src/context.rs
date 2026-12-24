@@ -64,7 +64,6 @@ impl Context {
     ///
     /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(Format, u32, u32) -> Context)]
     pub fn new(format: Format, width: u32, height: u32) -> Context {
         Context { format, groups: Groups::new(format, width, height), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, saved: Vec::new(), error: None }
     }
@@ -165,7 +164,6 @@ impl Context {
     ///
     /// 篩型で絞らない: 深さの上限は [`Context::push_attributes`] が守る
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub const fn attribute_depth(&self) -> usize {
         self.saved.len()
     }

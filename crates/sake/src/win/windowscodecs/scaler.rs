@@ -62,7 +62,6 @@ impl State {
     /// - 後: 初期化した中身を貸す @test(sake::guests wicscaler::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (拒む)
-    #[flux_rs::spec(fn(&Self) -> Result<&Scaling, Refusal>)]
     pub(super) const fn ready(&self) -> Result<&Scaling, Refusal> {
         match self {
             State::New | State::Refused(_) => Err(Refusal::NotInitialized),
@@ -77,7 +76,6 @@ impl State {
     /// - 後: 決まった形式 @test(sake::guests wicscaler::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<Format>)]
     pub(super) fn format(&self) -> Option<Format> {
         match self {
             State::New => None,
@@ -113,7 +111,6 @@ impl Scaling {
     /// - 後: [`Kind::scaler_holds`] の数の、源への参照 @test(sake::guests wicscaler::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn holds(&self) -> Vec<u32> {
         vec![self.source; self.kind.scaler_holds(self.converts)]
     }
@@ -184,7 +181,6 @@ fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, targ
 /// - 後: 単精度の答えは `FloatScaler`、大きすぎる辺は `HugeScaler` で止まる `Halt`、パレットの拒みは答え @kani(wic_scaler_refusals_stop)
 ///
 /// 篩型で絞らない: 列挙の値だけ
-#[flux_rs::spec(fn(&str, ScaleRefused) -> Halt)]
 fn scaler_case(api: &'static str, refused: ScaleRefused) -> Halt {
     let case = match refused {
         ScaleRefused::Conversion(refused) => return super::converter::refusal(refused).into(),
@@ -201,7 +197,6 @@ fn scaler_case(api: &'static str, refused: ScaleRefused) -> Halt {
 /// - 後: 0 から 4 は宣言の順、0x7ffffffd からは面積の平均 @kani(wic_interpolation_modes) @test(sake::guests wicscaler::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (拒む)
-#[flux_rs::spec(fn(u32) -> Result<Interpolation, Refusal>)]
 const fn interpolation(mode: u32) -> Result<Interpolation, Refusal> {
     match mode {
         0 => Ok(Interpolation::Nearest),

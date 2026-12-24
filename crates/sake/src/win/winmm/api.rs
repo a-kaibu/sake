@@ -156,7 +156,6 @@ fn format(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32) -
 }
 
 /// 通知の仕方を読む。
-#[flux_rs::spec(fn(&Ctx<Winmm>, &str, u32, u32, u32) -> Result<Notify, End>)]
 fn notify(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, kind: u32, callback: u32, instance: u32) -> Result<Notify, End> {
     match kind {
         CALLBACK_NULL => Ok(Notify::Nothing),
@@ -295,7 +294,6 @@ fn mark_done(process: ProcessId, env: &mut Env<'_>, header: u32) -> Result<(), E
 }
 
 /// 開いている装置。無ければ MMSYSERR_INVALHANDLE を返す。
-#[flux_rs::spec(fn(&Winmm, u32) -> Result<(), Reply>)]
 fn wave_of(winmm: &Winmm, handle: u32) -> Result<(), Reply> {
     match winmm.waves.get(&handle) {
         Some(wave) if !wave.closed => Ok(()),

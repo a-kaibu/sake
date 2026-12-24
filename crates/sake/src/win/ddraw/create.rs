@@ -142,25 +142,21 @@ struct Asked<'a> {
 
 impl Asked<'_> {
     /// 性質の最初の語に `bits` のどれかがあるか。
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     const fn caps(&self, bits: u32) -> bool {
         self.caps & bits != 0
     }
 
     /// 性質の二つ目の語に `bits` のどれかがあるか。
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     const fn caps2(&self, bits: u32) -> bool {
         self.caps2 & bits != 0
     }
 
     /// 記述の旗に `bits` のどれかがあるか。
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     const fn has(&self, bits: u32) -> bool {
         self.flags & bits != 0
     }
 
     /// 指定した画素の形式。
-    #[flux_rs::spec(fn(&Self) -> Option<&PixelFormat>)]
     const fn format(&self) -> Option<&PixelFormat> {
         if self.has(DDSD_PIXELFORMAT) { Some(&self.desc.format) } else { None }
     }
@@ -172,7 +168,6 @@ impl Asked<'_> {
     /// - 後: 知っている旗だけを、テクスチャの旗ならテクスチャに持つ
     ///
     /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-    #[flux_rs::spec(fn(&Self) -> Result<(), u32>)]
     const fn known_caps(&self) -> Result<(), u32> {
         let links = DDSCAPS_BACKBUFFER | DDSCAPS_FRONTBUFFER;
         let first = matches!(self.version, DrawVersion::First);
@@ -205,7 +200,6 @@ impl Asked<'_> {
     /// - 後: 数の指定が、それを読む性質の面にだけある
     ///
     /// 篩型で絞らない: 旗と数はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self) -> Result<(), u32>)]
     fn counts(&self) -> Result<(), u32> {
         let (backs, levels) = (self.has(DDSD_BACKBUFFERCOUNT), self.has(DDSD_MIPMAPCOUNT));
         let (complex, flip, mipmap) = (self.caps(DDSCAPS_COMPLEX), self.caps(DDSCAPS_FLIP), self.caps(DDSCAPS_MIPMAP));
@@ -250,7 +244,6 @@ impl Asked<'_> {
     /// - 後: 種類の旗は多くても一つで、ミップマップと連鎖と複合の旗は、それを持てる種類にだけある
     ///
     /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-    #[flux_rs::spec(fn(&Self) -> Result<(), u32>)]
     fn kinds(&self) -> Result<(), u32> {
         const BUFFER: u32 = DDSCAPS_EXECUTEBUFFER | DDSCAPS_SYSTEMMEMORY | DDSCAPS_VIDEOMEMORY | DDSCAPS_WRITEONLY | DDSCAPS_OWNDC | DDSCAPS_COMPLEX | DDSCAPS_MIPMAP | DDSCAPS_FLIP;
         const KINDS: u32 = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_TEXTURE | DDSCAPS_PRIMARYSURFACE | DDSCAPS_EXECUTEBUFFER | DDSCAPS_OVERLAY;
@@ -290,7 +283,6 @@ impl Asked<'_> {
     /// - 後: 残る旗は大きさと種類だけで決められる
     ///
     /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-    #[flux_rs::spec(fn(&Self) -> Result<(), u32>)]
     fn leftovers(&self) -> Result<(), u32> {
         let cube = self.caps2(DDSCAPS2_CUBEMAP);
         if self.caps(DDSCAPS_ALPHA) || self.has(DDSD_ALPHABITDEPTH) || self.caps(DDSCAPS_FLIP) && self.caps(DDSCAPS_ZBUFFER) || cube && (self.caps2(DDSCAPS2_VOLUME) || self.desc.caps.caps3 & 0xff != 0) {
@@ -312,7 +304,6 @@ impl Asked<'_> {
     }
 
     /// DDSURFACEDESC2 を渡す版か。
-    #[flux_rs::spec(fn(&Self) -> bool)]
     const fn second(&self) -> bool {
         matches!(self.version.surface().form(), DescForm::Second)
     }
@@ -324,7 +315,6 @@ impl Asked<'_> {
     /// - 後: 画面の大きさの面にできる
     ///
     /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-    #[flux_rs::spec(fn(&Self, bool) -> Result<(), u32>)]
     const fn screen(&self, exclusive: bool) -> Result<(), u32> {
         if self.has(SIZED | DDSD_ZBUFFERBITDEPTH | DDSD_PIXELFORMAT) {
             Err(DDERR_INVALIDPARAMS)
@@ -346,7 +336,6 @@ impl Asked<'_> {
     /// - 後: 幅と高さは 1 から 65535
     ///
     /// 篩型で絞らない: 旗と大きさはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self) -> Result<(), u32>)]
     fn sizes(&self) -> Result<(), u32> {
         let SurfaceDesc { width, height, .. } = *self.desc;
         if self.flags & SIZED != SIZED || !(1..0x1_0000).contains(&width) || !(1..0x1_0000).contains(&height) {
@@ -377,7 +366,6 @@ impl Asked<'_> {
     /// - 後: 面の旗があり、DDSCAPS2_CUBEMAP が無ければ真 @test(sake::guests ddmany::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     const fn loose_faces(&self) -> bool {
         self.caps2(DDSCAPS2_FACES) && !self.caps2(DDSCAPS2_CUBEMAP)
     }
@@ -388,7 +376,6 @@ impl Asked<'_> {
     /// - 後: DXT の形式で、幅か高さが 4 の倍数でなければ真 @test(sake::guests ddformat::the_default_host_matches_windows) @test(sake::guests ddmany::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさと形式はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     fn cuts_blocks(&self) -> bool {
         let blocks = self.format().is_some_and(|format| format.flags & DDPF_FOURCC != 0 && format.four_cc.to_le_bytes().starts_with(b"DXT"));
         blocks && !(self.desc.width.is_multiple_of(4) && self.desc.height.is_multiple_of(4))
@@ -401,7 +388,6 @@ impl Asked<'_> {
     /// - 後: 記述が返す形式と、作れる場所。DDSCAPS_OFFSCREENPLAIN の面はどこにも作れない @test(sake::guests dddepth::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self) -> Result<Offer, u32>)]
     fn depth(&self) -> Result<Offer, u32> {
         let offer = if self.second() {
             let Some(asked) = self.format() else { return Err(DDERR_INVALIDPARAMS) };
@@ -462,7 +448,6 @@ impl Asked<'_> {
     /// - 後: 記述が返す形式と、面の種類で作れる場所。形式の指定が無ければどちらにも作れる表示の形式 @test(sake::guests ddformat::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self) -> Result<Offer, u32>)]
     fn color(&self) -> Result<Offer, u32> {
         let Some(asked) = self.format() else { return Ok(Offer { described: DISPLAY, format: Format::Rgb32, system: true, video: Some(VIDEO_ALIGN) }) };
         if asked.flags & DDPF_ZBUFFER != 0 {
@@ -506,7 +491,6 @@ struct Offer {
 /// - 後: 半分にして切り捨てることを繰り返して 1 になるまでの数 (0 なら 0) @kani(ddraw_mipmaps_end_at_one_pixel)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (ビットを数えるだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn levels_of(side: u32) -> u32 {
     u32::BITS.saturating_sub(side.leading_zeros())
 }
@@ -518,7 +502,6 @@ pub(super) const fn levels_of(side: u32) -> u32 {
 /// - 後: 作る面。大きさは 1 から 65535、裏の面と段の数は 1 以上、場所の旗はシステムメモリか、ビデオメモリと装置の側かの一つ @kani(ddraw_surface_plans_are_consistent)
 ///
 /// 篩型で絞らない: 記述はどの値でも (拒むものは名前で拒む)
-#[flux_rs::spec(fn(DrawVersion, &SurfaceDesc, bool) -> Result<Plan, u32>)]
 pub(super) fn plan(version: DrawVersion, desc: &SurfaceDesc, exclusive: bool) -> Result<Plan, u32> {
     let asked = Asked { desc, version, caps: desc.caps.caps, caps2: desc.caps.caps2, flags: desc.flags };
     asked.known_caps()?;
@@ -594,13 +577,11 @@ pub(super) fn plan(version: DrawVersion, desc: &SurfaceDesc, exclusive: bool) ->
 /// - 後: 一番下のビットだけ (0 なら 0) @kani(ddraw_surface_plans_are_consistent)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn first_face(faces: u32) -> u32 {
     faces.isolate_lowest_one()
 }
 
 /// キューブマップの面の旗 `faces` を、一番上の旗から順に一つずつ。
-#[flux_rs::spec(fn(u32) -> Vec<u32>)]
 pub(super) fn faces_below(faces: u32) -> Vec<u32> {
     let mut found = Vec::new();
     for face in [0x8000, 0x4000, 0x2000, 0x1000, 0x800, 0x400] {
@@ -617,7 +598,6 @@ pub(super) fn faces_below(faces: u32) -> Vec<u32> {
 /// - 後: DDSCAPS_VIDEOMEMORY と、DDSCAPS_NONLOCALVIDMEM を指定していればそれ、ほかは DDSCAPS_LOCALVIDMEM @kani(ddraw_surface_plans_are_consistent)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 const fn video_caps(caps: u32) -> u32 {
     DDSCAPS_VIDEOMEMORY | if caps & DDSCAPS_NONLOCALVIDMEM != 0 { DDSCAPS_NONLOCALVIDMEM } else { DDSCAPS_LOCALVIDMEM }
 }
@@ -630,7 +610,6 @@ impl Asked<'_> {
     /// - 後: 指定した場所。指定が無ければビデオメモリ、そこに作れなければシステムメモリ @test(sake::guests ddformat::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-    #[flux_rs::spec(fn(&Self, &Offer) -> Result<Option<u32>, u32>)]
     fn place(&self, offer: &Offer) -> Result<Option<u32>, u32> {
         let named = self.caps(DDSCAPS_VIDEOMEMORY);
         let system = self.caps(DDSCAPS_SYSTEMMEMORY) || self.caps2(DDSCAPS2_MANAGED) || self.caps2(DDSCAPS2_HINTANTIALIASING) && !named;
@@ -655,7 +634,6 @@ impl Asked<'_> {
     /// - 後: DDSCAPS_COMPLEX が無ければ 1。指定した数か、IDirectDraw7 なら長い辺、前の版なら短い辺が 1 画素になるまでの数 @test(sake::guests ddmips::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     fn levels(&self) -> u32 {
         let SurfaceDesc { width, height, mipmaps, .. } = *self.desc;
         if !self.caps(DDSCAPS_COMPLEX) {

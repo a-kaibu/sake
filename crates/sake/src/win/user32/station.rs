@@ -82,7 +82,6 @@ impl Named {
     /// - 後: 名前か種類 (ASCII) @kani(user_object_texts) @test(sake::guests deskname::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表と比べるだけ)
-    #[flux_rs::spec(fn(Named, u32) -> Option<&str>)]
     const fn text(self, index: u32) -> Option<&'static str> {
         match (self, index) {
             (Named::Desktop, NAME) => Some("Default"),
@@ -101,7 +100,6 @@ impl Named {
 /// - 後: 入れば、`chars` の大きさの `Ok` @kani(user_object_sizes) @test(sake::guests deskname::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, Chars, u32) -> Result<u32, u32>)]
 const fn sized(len: u32, chars: Chars, length: u32) -> Result<u32, u32> {
     let units = len.saturating_add(1);
     let wide = units.saturating_mul(2);

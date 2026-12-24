@@ -62,7 +62,6 @@ pub(super) struct Composed {
 /// - 後: 切り詰めるなら WRAP は単語を割らない @kani(dwrite_layout_wrapping) @test(sake::guests dwjustcl::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号の範囲は [`super::format::Choices::set`] が据えるときに確かめる
-#[flux_rs::spec(fn(u32, bool) -> Wrapping)]
 pub(super) const fn wrapping_of(value: u32, trimming: bool) -> Wrapping {
     match value {
         0 if trimming => Wrapping::Whole,
@@ -77,7 +76,6 @@ pub(super) const fn wrapping_of(value: u32, trimming: bool) -> Wrapping {
 ///
 /// # 契約
 /// - 後: 上がりと下がりの、それぞれの最も大きいもの @test(sake::guests dwspacing::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[Piece], Rise) -> Rise)]
 fn tallest(pieces: &[Piece], empty: Rise) -> Rise {
     let Some((first, rest)) = pieces.split_first() else { return empty };
     rest.iter().fold(first.rise, |rise, piece| rise.with(piece.rise))
@@ -89,7 +87,6 @@ fn tallest(pieces: &[Piece], empty: Rise) -> Rise {
 /// - 後: 文字ごとならいつも、単語ごとなら折り返せる所だけ真 @test(sake::guests dwtrim::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位の範囲は [`super::format::Trimming`] を据えるときに確かめる
-#[flux_rs::spec(fn(&Piece, u32) -> bool)]
 const fn splits(before: &Piece, granularity: u32) -> bool {
     granularity == 1 || before.cluster.wraps
 }
@@ -100,7 +97,6 @@ const fn splits(before: &Piece, granularity: u32) -> bool {
 /// - 後: 切ってよい所までの最も広い幅。切ってよい所まで入らなければ 0。`whole` でなければ、全て入る並びは最後の一つを除く @test(sake::guests dwtrim::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&[Piece], f32, u32, bool) -> f32)]
 fn headed(pieces: &[Piece], side: f32, granularity: u32, whole: bool) -> f32 {
     let (mut across, mut shown, mut kept) = (0.0, 0.0, 0.0);
     let last = pieces.len().saturating_sub(1);
@@ -126,7 +122,6 @@ fn headed(pieces: &[Piece], side: f32, granularity: u32, whole: bool) -> f32 {
 /// - 後: 切ってよい所からの最も広い幅。入る所が無ければ最後の一つの幅 @test(sake::guests dwtrim::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&[Piece], f32, u32) -> f32)]
 fn tailed(pieces: &[Piece], side: f32, granularity: u32) -> f32 {
     let (mut across, mut shown) = (0.0, 0.0);
     let mut kept = pieces.last().map_or(0.0, |piece| piece.cluster.width);
@@ -154,7 +149,6 @@ fn tailed(pieces: &[Piece], side: f32, granularity: u32) -> f32 {
 ///   入らなければ終わりの部分 ([`tailed`])、区切りが無ければ初めの部分 ([`headed`]) で、少なくとも一つのまとまりを残す @test(sake::guests dwtrim::the_default_host_matches_windows) @test(sake::guests dwjustcl::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&[Piece], f32, Trimming) -> f32)]
 fn cut(pieces: &[Piece], side: f32, trimming: Trimming) -> f32 {
     let (mut left, mut first) = (trimming.count, None);
     for (index, piece) in pieces.iter().enumerate().rev() {
@@ -175,7 +169,6 @@ fn cut(pieces: &[Piece], side: f32, trimming: Trimming) -> f32 {
 ///
 /// # 契約
 /// - 後: 後ろの、空白・CR・改行のまとまりを除いた数 @test(sake::guests dwjustcl::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[Piece]) -> usize)]
 fn inked(pieces: &[Piece]) -> usize {
     pieces.iter().rposition(|piece| !piece.cluster.is_white() || piece.cluster.role == Role::Tab).map_or(0, |last| last.saturating_add(1))
 }
@@ -213,7 +206,6 @@ fn stretched(api: &'static str, page: CodePage, pieces: &mut [Piece], slack: f32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 失敗の答えは一つの値だけ (決まった語を返すだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, &Layout) -> Result<Result<Composed, u32>, End>)]
 pub(super) fn composed(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &Layout) -> Result<Result<Composed, u32>, End> {
     let choices = &layout.format.choices;
     let (reading, flow) = (choices.get(Choice::Reading), choices.get(Choice::Flow));
@@ -290,7 +282,6 @@ impl Composed {
     /// - 後: 行の順のまとまりの数 @test(sake::guests dwturn::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数の和は [`super::layout::wrap::lines`] が決める
-    #[flux_rs::spec(fn(&Self) -> Vec<usize>)]
     fn counts(&self) -> Vec<usize> {
         self.lines.iter().map(|line| line.line.clusters).collect()
     }
@@ -299,7 +290,6 @@ impl Composed {
     ///
     /// # 契約
     /// - 後: 見える行の高さの和 @test(sake::guests dwspacing::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> f32)]
     pub(super) fn height(&self) -> f32 {
         self.lines.iter().map(|line| line.row.height).sum()
     }
@@ -308,7 +298,6 @@ impl Composed {
     ///
     /// # 契約
     /// - 後: 見える行の [`bounds`] @test(sake::guests dwspacing::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> Across)]
     pub(super) fn bounds(&self) -> Across {
         let shown: Vec<Across> = self.lines.iter().filter_map(|line| line.row.shown.then_some(line.across)).collect();
         bounds(&shown)
@@ -321,7 +310,6 @@ impl Composed {
 /// - 拒む: [`stretched`] の `End`。両端揃えの行を切り詰めるなら `End`
 /// - 後: 上の端を除く寸法 @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwspacing::the_default_host_matches_windows) @test(sake::guests dwjustcl::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&str, Frame, Vec<Piece>, Rise) -> Result<Composed, End>)]
 fn placed(api: &'static str, frame: Frame, mut pieces: Vec<Piece>, empty: Rise) -> Result<Composed, End> {
     let [side, tall] = frame.sides;
     let clusters: Vec<Cluster> = pieces.iter().map(|piece| piece.cluster).collect();
@@ -383,7 +371,6 @@ fn placed(api: &'static str, frame: Frame, mut pieces: Vec<Piece>, empty: Rise) 
 /// - 後: 右から読む文字の範囲に入れば真 @kani(dwrite_layout_wrapping)
 ///
 /// 篩型で絞らない: 文字はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn is_backward(point: u32) -> bool {
     matches!(point, 0x590..=0x8FF | 0x200E..=0x200F | 0x202A..=0x202E | 0x2066..=0x2069 | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFE | 0x1_0800..=0x1_0FFF | 0x1_E800..=0x1_EFFF)
 }
@@ -414,7 +401,6 @@ fn answered_with(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, total)
 /// - 拒む: レイアウトでないポインタなら `End`
 /// - 後: 左・上・幅・後ろの空白も含む幅・高さ・箱の幅と高さ・文字の向きの深さ ([`depth`]。左から読むなら 1)・行の数 @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwturn::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32, &Composed) -> Result<[u32; 9], End>)]
 fn whole_words(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, composed: &Composed) -> Result<[u32; 9], End> {
     let layout = layout_at(ctx, api, this)?;
     let Across { left, width, whole } = composed.bounds();
@@ -489,7 +475,6 @@ fn listed(ctx: &mut Ctx<'_, '_, Dwrite>, items: &[Vec<u32>], (out, room, total):
 /// - 後: 長さ・後ろの空白・改行・高さ・基線・切り詰めたかの 6 語。`more` なら行の前と後ろの余りも @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwspacing::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数の語はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(&Composed, bool) -> Vec<Vec<u32>>)]
 fn line_words(composed: &Composed, more: bool) -> Vec<Vec<u32>> {
     let words = |Placed { line, row, trimmed, .. }: &Placed| {
         let mut words = vec![line.length, line.trailing, line.newline, row.height.to_bits(), row.baseline.to_bits(), u32::from(*trimmed)];
@@ -535,7 +520,6 @@ pub(super) fn get_line_metrics_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room
 /// - 後: 下の 16 ビットが長さ、上が後ろで折り返せる 1・空白 2・改行 4・折り返せるハイフン 8・右から並ぶ (`turned`) 16 の和 @kani(dwrite_cluster_flags) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (詰めるだけ)
-#[flux_rs::spec(fn(Cluster, bool) -> u32)]
 pub(super) fn cluster_flags(cluster: Cluster, turned: bool) -> u32 {
     let flag = |on: bool, bit: u32| if on { bit << 16 } else { 0 };
     u32::from(cluster.length) | flag(cluster.wraps, 1) | flag(cluster.is_white(), 2) | flag(cluster.role == Role::Newline, 4) | flag(cluster.role == Role::SoftHyphen, 8) | flag(turned, 16)

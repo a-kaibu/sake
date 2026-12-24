@@ -43,7 +43,6 @@ pub(crate) const SIMPLEREGION: u32 = 2;
 pub(crate) const COMPLEXREGION: u32 = 3;
 
 /// 領域の複雑さ。
-#[flux_rs::spec(fn(&Region) -> u32)]
 pub(crate) fn complexity(region: &Region) -> u32 {
     match region.areas().len() {
         0 => NULLREGION,
@@ -53,7 +52,6 @@ pub(crate) fn complexity(region: &Region) -> u32 {
 }
 
 /// i64 を i32 に潰す (領域の座標は i32 から来るが、ずらしで溢れうるので両端に潰す)。
-#[flux_rs::spec(fn(i64) -> i32)]
 fn clamp32(v: i64) -> i32 {
     i32::try_from(v.clamp(i64::from(i32::MIN), i64::from(i32::MAX))).unwrap_or(0)
 }
@@ -71,7 +69,6 @@ fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, region: Region) 
 /// - 変える: なし
 ///
 /// 篩型で絞らない: ずれはどの値でも
-#[flux_rs::spec(fn(&[(i64, Vec<(i64, i64)>)], i64, i64) -> Region)]
 fn region_of_rows(rows: &[(i64, Vec<(i64, i64)>)], dx: i64, dy: i64) -> Region {
     let mut areas = Vec::new();
     for (row, spans) in rows {
@@ -120,7 +117,6 @@ fn create_round_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b, width, height)
 }
 
 /// 領域の対角の二点はどの順でもよい (kikizake region の combine 系列)。
-#[flux_rs::spec(fn([i32; 4]) -> Area)]
 pub(super) fn ordered_box(points: [i32; 4]) -> Area {
     let [x, y, u, v] = points.map(i64::from);
     Area { left: x.min(u), top: y.min(v), right: x.max(u), bottom: y.max(v) }

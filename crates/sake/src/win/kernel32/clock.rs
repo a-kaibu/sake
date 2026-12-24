@@ -80,7 +80,6 @@ pub(super) fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out
 /// - 後: dwLowDateTime、dwHighDateTime の順の 8 バイト @kani(file_time_is_low_then_high)
 ///
 /// 篩型で絞らない: 時刻は u64 の全ての値をとる
-#[flux_rs::sig(fn(u64) -> [u8; 8])]
 pub(super) const fn file_time(ticks: u64) -> [u8; 8] {
     ticks.to_le_bytes()
 }
@@ -174,7 +173,6 @@ fn compare_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (first, second): (u32, u32
 /// - 後: `first < second` なら 0xFFFF_FFFF、等しければ 0、大きければ 1 @test(sake::guests fileattr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u64, u64) -> u32)]
 fn order_of(first: u64, second: u64) -> u32 {
     match first.cmp(&second) {
         core::cmp::Ordering::Less => u32::MAX,
@@ -189,7 +187,6 @@ fn order_of(first: u64, second: u64) -> u32 {
 /// - 後: `local` + `bias` 分 (64 ビットで回る) @test(sake::guests fileattr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (ずらすだけ)
-#[flux_rs::spec(fn(u64, i32) -> u64)]
 fn to_utc(local: u64, bias: i32) -> u64 {
     local.wrapping_add(i64::from(bias).wrapping_mul(MINUTE).cast_unsigned())
 }
@@ -200,7 +197,6 @@ fn to_utc(local: u64, bias: i32) -> u64 {
 /// - 後: `utc` - `bias` 分 (64 ビットで回る) @test(sake::guests clock::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (ずらすだけ)
-#[flux_rs::spec(fn(u64, i32) -> u64)]
 fn to_local(utc: u64, bias: i32) -> u64 {
     utc.wrapping_sub(i64::from(bias).wrapping_mul(MINUTE).cast_unsigned())
 }
@@ -268,7 +264,6 @@ pub(in crate::win) fn today(env: &mut Env<'_>) -> (u64, u64, u64) {
 /// - 後: `value` (16 ビットを超えれば 0xFFFF) のリトルエンディアンの 2 バイト @test(sake::guests clock::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (バイトへ並べるだけ)
-#[flux_rs::spec(fn(u64) -> [u8; 2])]
 fn field(value: u64) -> [u8; 2] {
     u16::try_from(value).unwrap_or(u16::MAX).to_le_bytes()
 }
@@ -300,7 +295,6 @@ fn file_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (u32,
 /// - 後: 年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒の 16 ビットの欄 @test(sake::guests clock::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (分解するだけ)
-#[flux_rs::spec(fn(u64) -> [u8; 16])]
 pub(super) fn calendar(ticks: u64) -> [u8; 16] {
     let (seconds, fraction) = (ticks / SECOND, ticks % SECOND);
     let (days, of_day) = (seconds / DAY_SECONDS, seconds % DAY_SECONDS);
@@ -342,7 +336,6 @@ const PERFORMANCE_TICK_NANOS: u64 = 1_000_000_000 / PERFORMANCE_FREQUENCY;
 /// - 変える: なし
 ///
 /// 篩型で絞らない: kome の時刻はホストが進め、u64 のナノ秒の全ての値をとる (足し算は端で止まる)
-#[flux_rs::sig(fn(Instant) -> u64)]
 pub(in crate::win) const fn performance_count(now: Instant) -> u64 {
     now.nanos().saturating_add(TICK_PHASE_NANOS) / PERFORMANCE_TICK_NANOS
 }

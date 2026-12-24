@@ -49,7 +49,6 @@ const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
 /// - 後: (0,0)-(SM_CXSCREEN,SM_CYSCREEN) (guest/desktopwin.golden の window・client) @test(sake::guests desktopwin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 画面の種類ごとに決まった値を返すだけ
-#[flux_rs::sig(fn(Screen) -> Rect)]
 #[must_use]
 pub const fn desktop_rect(screen: Screen) -> Rect {
     let (right, bottom) = screen.size();
@@ -63,7 +62,6 @@ pub const fn desktop_rect(screen: Screen) -> Rect {
 /// - 後: GWL_STYLE は WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN、GWL_EXSTYLE は 0 @kani(user_desktop_longs)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表と比べるだけ)
-#[flux_rs::sig(fn(u32) -> Option<u32>)]
 #[must_use]
 pub const fn desktop_long(index: u32) -> Option<u32> {
     match index {
@@ -92,7 +90,6 @@ const fn get_desktop_window(_ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Repl
 /// - 後: 0x0001_0002 から 2 ずつで、デスクトップ ([`DESKTOP`]) は飛ばす。次の覚えは渡すハンドルより大きい @kani(user_desktop_longs)
 ///
 /// 篩型で絞らない: 覚えはどの値でも (足すだけ)
-#[flux_rs::sig(fn(u32) -> Option<(u32, u32)>)]
 pub(super) const fn next_window_handle(next: u32) -> Option<(u32, u32)> {
     let hwnd = if next == 0 { FIRST_HWND } else { next };
     let hwnd = if hwnd == DESKTOP {
@@ -117,7 +114,6 @@ impl User {
     ///
     /// 篩型で絞らない: 画面の種類はどれでも (持つだけ)
     #[must_use]
-    #[flux_rs::spec(fn(crate::run::Screen) -> User)]
     pub fn new(screen: crate::run::Screen) -> User {
         User {
             local: super::Local::default(),

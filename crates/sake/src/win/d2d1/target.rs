@@ -77,14 +77,12 @@ impl Target {
     /// - 後: 変換は単位行列、滑らかさと印は 0 で、描いている間でない @test(sake::guests d2dtarget::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(u32, Place, ([u32; 2], Format), [Real; 2]) -> Target)]
     const fn new(factory: u32, place: Place, (pixels, format): ([u32; 2], Format), dots: [Real; 2]) -> Target {
         Target { factory, place, pixels, format, dots, state: State::new(PLAIN_STATE), scene: Scene::new(), queue: Queue::new() }
     }
 }
 
 /// 方法 `api` を呼んだ描画先 `this`。
-#[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<&Target, End>)]
 pub(super) fn target<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Target, End> {
     match thing(dll, api, this)?.1 {
         Thing::Target(target) => Ok(target),

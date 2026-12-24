@@ -169,13 +169,11 @@ impl Windows {
     /// - 後: 起動したときの実行ファイルのパス @test(sake::guests cmdargv::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: パスはどの長さでも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u16>)]
     pub(in crate::win) fn exe_path_wide(&self) -> Vec<u16> {
         self.kernel32.process_text.exe_path.encode_utf16().collect()
     }
 
     /// 基底が `module` のモジュール (0 は実行ファイル) のパス。
-    #[flux_rs::spec(fn(&Self, u32) -> Option<&[u8]>)]
     pub(in crate::win) fn module_path(&self, module: u32) -> Option<&[u8]> {
         if module == 0 || module == self.core.image_base {
             return Some(&self.kernel32.process_text.exe_ansi);
@@ -357,7 +355,6 @@ fn write_startup_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, (desktop, title
 /// - 後: cb は 68、lpDesktop と lpTitle は `names`、dwFlags は STARTF_USESTDHANDLES、末尾の 3 語は `handles`、他は 0 @kani(startup_record_layout)
 ///
 /// 篩型で絞らない: 名前の番地とハンドルはゲストに見せる値で、u32 の全ての値をとる
-#[flux_rs::sig(fn((u32, u32), [u32; 3]) -> [u8; 68])]
 fn startup_record((desktop, title): (u32, u32), [input, output, error]: [u32; 3]) -> [u8; 68] {
     let words: [u32; 17] = [
         STARTUP_INFO_LEN,

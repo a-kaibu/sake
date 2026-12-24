@@ -46,7 +46,6 @@ pub(super) fn release_pixels(ctx: &mut Ctx<'_, '_, Ddraw>, base: Va) -> Result<(
 /// - 後: 実行の設定の画面の幅と高さ @test(sake::guests screenhd::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 状態の値を返すだけ
-#[flux_rs::spec(fn(&Ctx<Ddraw>) -> (i32, i32))]
 pub(super) const fn screen_size(ctx: &Ctx<'_, '_, Ddraw>) -> (i32, i32) {
     ctx.view().user32.desktop.screen.size()
 }

@@ -84,7 +84,6 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Float) {
 }
 
 /// 比べた答えのフラグ。
-#[flux_rs::spec(fn(Option<Ordering>) -> Nzcv)]
 const fn flags(order: Option<Ordering>) -> Nzcv {
     Nzcv::from_bits(match order {
         Some(Ordering::Less) => 0b1000,

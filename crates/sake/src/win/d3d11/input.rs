@@ -30,7 +30,6 @@ const STREAM: u32 = 0x10;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Dxgi, &str, Id, u32, u32) -> Result<Option<Id>, End>)]
 fn readable(dxgi: &Dxgi, api: &'static str, context: Id, this: u32, bind: u32) -> Result<Option<Id>, End> {
     let Some(id) = buffer(dxgi, api, this, bind)? else {
         return Ok(None);

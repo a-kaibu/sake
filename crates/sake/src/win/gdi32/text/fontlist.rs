@@ -134,7 +134,6 @@ const _: () = assert!(size_of::<Family>() <= 10 * size_of::<usize>(), "行は語
 /// - 後: `font` の文字集合の番号 @test(sake::guests fontenum::the_default_host_matches_windows) @test(sake::guests fontfam_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (バイトを取り出すだけ)
-#[flux_rs::spec(fn(&[u32; 7]) -> u32)]
 fn charset_word(font: &[u32; 7]) -> u32 {
     let [_, _, _, _, _, charset, _] = *font;
     let [_, _, _, charset] = charset.to_le_bytes();
@@ -147,7 +146,6 @@ fn charset_word(font: &[u32; 7]) -> u32 {
 /// - 後: 語を順に並べ、`len` バイトまで 0 で埋めたもの @test(sake::guests fontenum::the_default_host_matches_windows) @test(sake::guests fontfam_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&[u32; 7], &[u32; 13], &[u32], usize) -> Vec<u8>)]
 fn metric_bytes(font: &[u32; 7], metric: &[u32; 13], rest: &[u32], len: usize) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(len);
     for word in metric.iter().chain([&charset_word(font)]).chain(rest) {
@@ -164,7 +162,6 @@ impl Family {
     /// - 後: LOGFONTA の名前の前の 7 語、名前、全体の名前、形の名前 (各々 NUL の後ろは 0) @test(sake::guests fontfam_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     fn enum_log_font(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(156);
         for word in self.font {
@@ -182,7 +179,6 @@ impl Family {
     /// - 後: TEXTMETRICA の 14 語と、TrueType なら NEWTEXTMETRICA の残り、他は 0 @test(sake::guests fontfam_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     fn metrics(&self) -> Vec<u8> {
         metric_bytes(self.font, self.metric, self.truetype.map_or(&[], <[u32; 4]>::as_slice), FAMILY_METRIC_LEN)
     }
@@ -223,7 +219,6 @@ impl Listed {
     /// - 後: LOGFONTA の名前の前の 7 語、名前、全体の名前、形の名前、文字集合の名前 (各々 NUL の後ろは 0) @test(sake::guests fontenum::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     fn enum_log_font(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(188);
         for word in self.font {
@@ -241,7 +236,6 @@ impl Listed {
     /// - 後: TEXTMETRICA の 14 語と、TrueType なら NEWTEXTMETRICA の残りと FONTSIGNATURE、他は 0 @test(sake::guests fontenum::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     fn metrics(&self) -> Vec<u8> {
         metric_bytes(self.font, self.metric, self.truetype.map_or(&[], <[u32; 10]>::as_slice), METRIC_LEN)
     }
@@ -309,7 +303,6 @@ pub(crate) fn returned(gdi: &mut Gdi, page: CodePage, thread: ThreadId, result: 
 /// - 後: 932 なら日本語の Windows の PC で測った表、1252 なら CI の Windows で測った表 @test(sake::guests fontenum::the_default_host_matches_windows) @test(sake::translated_api translated_api::the_fontenum_scenario_on_japanese_windows_matches)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(CodePage) -> &[Listed])]
 fn rows_of(page: CodePage) -> &'static [Listed] {
     match page {
         CodePage::Japanese => &FONT_ROWS_932,
@@ -324,7 +317,6 @@ fn rows_of(page: CodePage) -> &'static [Listed] {
 /// - 後: そのコードページの表で、文字集合が同じで、名前が大文字と小文字 (ASCII) を除いて同じ列挙の番号の列 @test(sake::guests fontenum::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(CodePage, u8, &[u8]) -> Option<&[u16]>)]
 fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> {
     let lists = match page {
         CodePage::Japanese => &FONT_LISTS_932,
@@ -344,7 +336,6 @@ fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> 
 /// - 後: `FONT_ROWS_932` の書体の名前のどれかの写しと同じなら真 @test(names_on_the_japanese_machine_keep_their_own_face)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 pub(super) fn lists(want: &[u16]) -> bool {
     FONT_ROWS_932.iter().any(|row| wide(row.face, CodePage::Japanese).is_some_and(|units| units.into_iter().map(upper).eq(want.iter().copied())))
 }
@@ -380,7 +371,6 @@ fn enum_font_families_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, proc_addr, dat
 /// - 後: 両方 NULL か、両方あって ASCII の大文字と小文字を除いて同じなら真 (Windows 実機 guest/fontenum.golden の upper、guest/fontfam.ja-golden の upper) @kani(gdi_font_name_matches)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(Option<&[u8]>, Option<&[u8]>) -> bool)]
 pub(crate) const fn name_matches(known: Option<&[u8]>, asked: Option<&[u8]>) -> bool {
     match (known, asked) {
         (None, None) => true,
@@ -396,7 +386,6 @@ pub(crate) const fn name_matches(known: Option<&[u8]>, asked: Option<&[u8]>) -> 
 /// - 後: 名前 (`None` は NULL) が大文字と小文字 (ASCII) を除いて同じ測った列挙の番号の列 @test(sake::guests fontfam_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(CodePage, Option<&[u8]>) -> Option<&[u16]>)]
 fn measured_family(page: CodePage, family: Option<&[u8]>) -> Option<&'static [u16]> {
     match page {
         CodePage::Japanese => FAMILY_LISTS_932.iter().find(|(known, _)| name_matches(known.map(str::as_bytes), family)).map(|(_, rows)| *rows),

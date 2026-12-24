@@ -305,7 +305,6 @@ impl Deed {
     ///
     /// # 契約
     /// - 後: 808 で測った集まり @test(sake::guests procmods::the_default_host_matches_windows) @test(sake::guests deedmods::the_default_host_matches_windows) @test(sake::guests spimods::the_default_host_matches_windows) @test(sake::guests delaymods::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> &[&str])]
     const fn loads(self) -> &'static [&'static str] {
         match self {
             Deed::Window => &["combase", "msctf", "msvcrt", "rpcrt4", "ucrtbase", "uxtheme"],
@@ -460,7 +459,6 @@ impl Deeds {
 /// # 契約
 /// - 拒む: 測っていない DLL は `None`
 /// - 後: 測った集まり @test(the_closures_are_sorted_and_name_real_modules)
-#[flux_rs::spec(fn(&str) -> Option<&[&str]>)]
 pub(in crate::win) fn closure(stem: &str) -> Option<&'static [&'static str]> {
     let at = CLOSURES.binary_search_by_key(&stem, |(name, _)| *name).ok()?;
     CLOSURES.get(at).map(|(_, loads)| *loads)
@@ -537,7 +535,6 @@ impl Windows {
     /// - 後: [`Windows::table_loaded`] か [`Windows::companion`] なら真 @test(sake::guests dwmods::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(&Self, &str) -> bool)]
     pub(in crate::win) fn table_present(&self, stem: &str) -> bool {
         self.table_loaded(stem) || self.companion(stem)
     }

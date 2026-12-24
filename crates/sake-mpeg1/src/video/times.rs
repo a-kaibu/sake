@@ -74,7 +74,6 @@ struct Shown {
 ///
 /// 篩型で絞らない: 組はどの長さでも (読むだけ)
 #[must_use]
-#[flux_rs::spec(fn(&[Payload], Rate) -> Option<Ticks>)]
 pub fn last_shown(payloads: &[Payload], rate: Rate) -> Option<Ticks> {
     let mut marks = Marks::default();
     let mut data = Vec::new();

@@ -69,7 +69,6 @@ impl Kind {
 /// - 後: (種類、番号) の並び @test(the_icons_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn() -> Vec<(Kind, u32)>)]
 fn shared_handles() -> Vec<(Kind, u32)> {
     let mut entries = Vec::new();
     for (kind, table) in [(Kind::Icon, LOADED_ICONS.as_slice()), (Kind::Cursor, LOADED_CURSORS.as_slice())] {
@@ -89,7 +88,6 @@ fn shared_handles() -> Vec<(Kind, u32)> {
 /// - 後: 並びの位置から決まる奇数のハンドル @test(the_icons_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Kind, u32) -> Option<Hcursor>)]
 fn handle_of(kind: Kind, id: u32) -> Option<Hcursor> {
     let mut handle = FIRST_SHARED;
     for entry in shared_handles() {
@@ -107,7 +105,6 @@ fn handle_of(kind: Kind, id: u32) -> Option<Hcursor> {
 /// - 後: LoadCursorA(NULL, `id`) の返すハンドル @test(sake::guests setcurdef::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) fn system_cursor(id: u32) -> u32 {
     handle_of(Kind::Cursor, id).map_or(0, |handle| handle.0)
 }
@@ -153,7 +150,6 @@ pub fn is_shared_cursor(handle: Hcursor) -> bool {
 ///
 /// 篩型で絞らない: ハンドルは表の値 (引くだけ)
 #[must_use]
-#[flux_rs::spec(fn() -> u32)]
 pub fn application_icon() -> u32 {
     handle_of(Kind::Icon, 32512).map_or(0, |handle| handle.0)
 }
@@ -166,7 +162,6 @@ pub fn application_icon() -> u32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Hcursor) -> Option<u32>)]
 pub fn shared_icon(handle: Hcursor) -> Option<u32> {
     let mut next = FIRST_SHARED;
     for (kind, id) in shared_handles() {

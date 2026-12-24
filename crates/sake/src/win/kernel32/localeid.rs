@@ -82,7 +82,6 @@ const DEFAULT_ROOM: u32 = 5;
 /// - 後: LOCALE_NEUTRAL・LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT・LOCALE_CUSTOM_DEFAULT・LOCALE_CUSTOM_UNSPECIFIED と、0x2000 から 0x4C00 までの 0x400 ごとの番号なら真 @kani(default_locale_ids) @test(sake::guests localetab::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn is_default(id: u32) -> bool {
     id.is_multiple_of(0x400) && (id <= UNNUMBERED || (0x2000 <= id && id <= 0x4C00))
 }
@@ -94,7 +93,6 @@ const fn is_default(id: u32) -> bool {
 /// - 後: 表の、番号の同じ地域 @test(sake::guests localetab::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<&Numbered>)]
 fn numbered(id: u32) -> Option<&'static Numbered> {
     let index = NUMBERED.binary_search_by_key(&id, |known| known.id).ok()?;
     NUMBERED.get(index)
@@ -106,7 +104,6 @@ fn numbered(id: u32) -> Option<&'static Numbered> {
 /// - 後: ASCII の大文字は小文字、`_` は `-`、他はそのまま @kani(folded_name_units)
 ///
 /// 篩型で絞らない: 字はどの値でも (写すだけ)
-#[flux_rs::spec(fn(u16) -> u16)]
 const fn folded(unit: u16) -> u16 {
     match unit {
         0x41..=0x5A => unit | 0x20,
@@ -121,7 +118,6 @@ const fn folded(unit: u16) -> u16 {
 /// - 後: 長さと、[`folded`] にした各単位が同じなら真 @test(names_ignore_case_and_joiner)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[u16], &str) -> bool)]
 fn same_name(name: &[u16], known: &str) -> bool {
     name.len() == known.len() && name.iter().zip(known.bytes()).all(|(unit, byte)| folded(*unit) == folded(u16::from(byte)))
 }
@@ -148,7 +144,6 @@ enum Place {
 /// - 後: 始めは 1 文字か、2 か 3 文字の言語。言語の後は 4 文字の種類、言語か種類の後は 2 文字か 3 数字の地域か 1 文字。地域か 1 文字の後は 1 から [`SUBTAG_LIMIT`] 単位のどの部分でも (guest/localeform.golden の shape・longer) @kani(locale_name_places) @test(sake::guests localeform::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Place, usize, bool, bool) -> Option<Place>)]
 const fn next_place(place: Place, len: usize, letters: bool, digits: bool) -> Option<Place> {
     match (place, len) {
         (Place::Start | Place::Language | Place::Script, 1) if letters => Some(Place::Single),
@@ -167,7 +162,6 @@ const fn next_place(place: Place, len: usize, letters: bool, digits: bool) -> Op
 /// - 後: `-` はどこにでも、`_` は一文字の部分か、国か、その後の部分の後にだけ置ける @kani(locale_name_joiners) @test(sake::guests localecache::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 区切りはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Place, u16) -> bool)]
 const fn joined(place: Place, joiner: u16) -> bool {
     joiner == 0x2D || joiner == 0x5F && matches!(place, Place::Single | Place::Open)
 }
@@ -178,7 +172,6 @@ const fn joined(place: Place, joiner: u16) -> bool {
 /// - 後: [`NAME_LIMIT`] 単位以下で、[`joined`] の区切りで分けた ASCII の英数字の部分を始めから [`next_place`] で全て読め、一文字の部分で終わらなければ真 @test(unknown_names_need_the_tag_shape) @test(sake::guests localecache::the_default_host_matches_windows) @test(sake::guests localeform::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 fn well_formed(name: &[u16]) -> bool {
     if name.len() > NAME_LIMIT {
         return false;
@@ -312,7 +305,6 @@ fn lcid_to_locale_name(ctx: &mut Ctx<'_, '_, Kernel32>, (id, out, size, flags): 
 /// - 後: 名前の長さに 1 を足した数 @test(sake::guests localeids::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (数えるだけ)
-#[flux_rs::spec(fn(&str, &str) -> Result<u32, End>)]
 fn needed(api: &'static str, name: &str) -> Result<u32, End> {
     u32::try_from(name.len().saturating_add(1)).map_err(|_| unsupported(api, Kernel32Case::TextTooLong))
 }

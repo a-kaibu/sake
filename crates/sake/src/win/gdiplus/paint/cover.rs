@@ -18,7 +18,6 @@ pub(super) struct Strip {
 
 impl Strip {
     /// 塗る画素。
-    #[flux_rs::spec(fn(&Self) -> Range<u32>)]
     pub(super) fn columns(&self) -> Range<u32> {
         self.first..self.first.wrapping_add(low32(len64(self.counts.len())))
     }
@@ -37,7 +36,6 @@ pub(super) enum Cover {
 
 impl Cover {
     /// 一画素の標本の数。
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn full(&self) -> u32 {
         match self {
             Cover::Area(area) => area.full(),
@@ -52,7 +50,6 @@ impl Cover {
     /// - 後: 塗る画素のある行を全て含む、`height` より小さい行 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 高さはどの値でも
-    #[flux_rs::spec(fn(&Self, u32) -> Range<u32>)]
     pub(super) fn lines(&self, height: u32) -> Range<u32> {
         match self {
             Cover::Area(area) => area.down.pixels(height),
@@ -67,7 +64,6 @@ impl Cover {
     /// - 後: 塗る標本のある画素を全て含む並び。塗る標本の無い行では空 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Self, u32, u32) -> Strip)]
     pub(super) fn strip(&self, y: u32, width: u32) -> Strip {
         match self {
             Cover::Area(area) => {

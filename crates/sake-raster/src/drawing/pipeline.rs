@@ -84,7 +84,6 @@ impl Pipeline {
     /// - 後: 語の値の描き方 @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9alpha::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (測っていない組は拒む)
-    #[flux_rs::spec(fn(&DrawWords) -> Option<Self>)]
     #[must_use]
     pub fn of(words: &DrawWords) -> Option<Self> {
         let back = match words.cull {
@@ -136,7 +135,6 @@ impl Pipeline {
     /// # 契約
     /// - 拒む: 画素を測っていない頂点の組なら `None`
     /// - 後: テクスチャが無ければ頂点の色、在ればその標本と頂点の二つの色 @test(sake::guests d3d9draw::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self, &[Corner; _], Option<&Sheet>) -> Option<Shade>)]
     #[must_use]
     pub fn shade(self, corners: &[Corner; 3], sheet: Option<&Sheet>) -> Option<Shade> {
         let [Corner { color, glow, .. }, ..] = corners;
@@ -173,7 +171,6 @@ impl Pipeline {
 }
 
 /// 位置がどれも 1/256 画素の格子の上に在るか。
-#[flux_rs::spec(fn(&[Corner; _]) -> bool)]
 fn exact(corners: &[Corner; 3]) -> bool {
     corners.iter().flat_map(|corner| corner.place).all(|at| (at * 256.0).fract() == 0.0)
 }

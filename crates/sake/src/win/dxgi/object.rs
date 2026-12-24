@@ -299,7 +299,6 @@ pub(super) enum Lowered {
 /// - 後: 残る数、0 になれば内の参照があるかどうか (0 は 0 のまま) @kani(dxgi_released_references)
 ///
 /// 篩型で絞らない: 数はどの値でも (引くだけ)
-#[flux_rs::spec(fn(u32, u32) -> Lowered)]
 pub(super) const fn lower(refs: u32, holds: u32) -> Lowered {
     match (refs.saturating_sub(1), holds) {
         (0, 0) => Lowered::Gone,
@@ -310,7 +309,6 @@ pub(super) const fn lower(refs: u32, holds: u32) -> Lowered {
 
 impl Dxgi {
     /// 面 `this` のオブジェクトの番号。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<Id, End>)]
     pub(in crate::win) fn id(&self, api: &'static str, this: u32) -> Result<Id, End> {
         self.objects.faces.get(&this).copied().ok_or(unsupported(api, DxgiCase::NotObject))
     }
@@ -331,7 +329,6 @@ impl Dxgi {
     }
 
     /// 面 `this` の装置の番号と状態。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<(Id, &Device), End>)]
     pub(in crate::win) fn device(&self, api: &'static str, this: u32) -> Result<(Id, &Device), End> {
         let id = self.id(api, this)?;
         let Kind::Device(device) = &self.object(id)?.kind else {
@@ -341,7 +338,6 @@ impl Dxgi {
     }
 
     /// 面 `this` のアダプタの番号と、列挙の番号。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<(Id, usize), End>)]
     pub(in crate::win) fn adapter(&self, api: &'static str, this: u32) -> Result<(Id, usize), End> {
         let id = self.id(api, this)?;
         let Kind::Adapter { index } = self.object(id)?.kind else {

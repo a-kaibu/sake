@@ -166,13 +166,11 @@ impl PageKey {
 }
 
 /// バイト数 (u64 に収まらなければ u64::MAX)。
-#[flux_rs::spec(fn(&[u8]) -> u64)]
 fn len(bytes: &[u8]) -> u64 {
     u64::try_from(bytes.len()).unwrap_or(u64::MAX)
 }
 
 /// `bytes` の SHA-256。
-#[flux_rs::spec(fn(&[u8]) -> [u8; 32])]
 fn digest(bytes: &[u8]) -> [u8; 32] {
     Sha256::digest(bytes).into()
 }

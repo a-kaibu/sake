@@ -64,7 +64,6 @@ impl Said {
     ///
     /// # 契約
     /// - 後: 装置の名前とファイルの名前なら真 @test(sake::guests mciwave::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     const fn informs(&self) -> bool {
         match self {
             Said::Product | Said::File(_) => true,
@@ -382,7 +381,6 @@ pub(super) fn device(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, id: u32, order: &
 /// - 後: 0 なら false、他は true @test(answers_are_words)
 ///
 /// 篩型で絞らない: 値はどれでも (0 と比べるだけ)
-#[flux_rs::spec(fn(u32) -> &str)]
 const fn truth(value: u32) -> &'static str {
     if value == 0 { "false" } else { "true" }
 }
@@ -393,7 +391,6 @@ const fn truth(value: u32) -> &'static str {
 /// - 後: 状態と時の単位は名前、用意と媒体の有無は真偽、他は数 @test(answers_are_words) @test(sake::guests mciwave::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも (写すだけ)
-#[flux_rs::spec(fn(Option<Unit>, u32, u32) -> Said)]
 const fn status_answer(unit: Option<Unit>, item: u32, value: u32) -> Said {
     match (item, unit) {
         (STATUS_MODE, _) => Said::Word(mciwave::mode_name(value)),

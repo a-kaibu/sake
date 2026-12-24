@@ -28,7 +28,6 @@ enum Cover {
 }
 
 /// 色 `color` の不透明さ。
-#[flux_rs::spec(fn(u32) -> Cover)]
 const fn cover(color: u32) -> Cover {
     match color >> 24 {
         0 => Cover::Clear,
@@ -43,7 +42,6 @@ const fn cover(color: u32) -> Cover {
 /// - 後: 捨てるビットの 1/8 段ずつを足し、255 で止めてから切り捨てた値 @kani(gdiplus_spread_steps)
 ///
 /// 篩型で絞らない: ビットの数は 5 と 6 だけ
-#[flux_rs::spec(fn(u8, u8, u8) -> u8)]
 const fn spread(value: u8, step: u8, bits: u8) -> u8 {
     if bits == 6 { value.saturating_add(step >> 1) >> 2 } else { value.saturating_add(step) >> 3 }
 }
@@ -54,7 +52,6 @@ const fn spread(value: u8, step: u8, bits: u8) -> u8 {
 /// - 後: 緑は [`PixelFormat::Rgb565`] で 6 ビット、他は 5 ビット @test(sake::guests gdipdith::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置は 4 で割った余りだけを使う
-#[flux_rs::spec(fn(PixelFormat, u32, (u32, u32)) -> u64)]
 fn scattered(format: PixelFormat, color: u32, (column, line): (u32, u32)) -> u64 {
     let [blue, green, red, _] = color.to_le_bytes();
     let step = SPREAD.get(host_len(line & 3)).and_then(|row| row.get(host_len(column & 3))).copied().unwrap_or(0);
@@ -68,7 +65,6 @@ fn scattered(format: PixelFormat, color: u32, (column, line): (u32, u32)) -> u64
 /// - 後: 青・緑・赤と、不透明度 0 @test(sake::guests gdipdith::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 画素の値はどの値でも
-#[flux_rs::spec(fn(PixelFormat, u64) -> u32)]
 fn coarse_color(format: PixelFormat, value: u64) -> u32 {
     let kept = if format == PixelFormat::Rgb565 { 0x00f8_fcf8 } else { 0x00f8_f8f8 };
     low_word(recast(format, PixelFormat::Argb32, value)) & kept
@@ -80,7 +76,6 @@ fn coarse_color(format: PixelFormat, value: u64) -> u32 {
 /// - 後: 残りの不透明度を掛けて 256 で割った近似 ((t + t / 256) / 256) との和を、255 で止めた値 @kani(gdiplus_spread_steps)
 ///
 /// 篩型で絞らない: 色はどの値でも
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 fn laid_coarse(source: u32, under: u32) -> u32 {
     let ([b, g, r, alpha], [blue, green, red, _]) = (source.to_le_bytes(), under.to_le_bytes());
     let left = u32::from(u8::MAX.wrapping_sub(alpha));
@@ -98,7 +93,6 @@ fn laid_coarse(source: u32, under: u32) -> u32 {
 /// - 後: 番地が 8 の倍数になるまでは、透明でない画素。そこから 2 画素の組ごとに、どちらかが半透明なら両方、他は透明でない画素 @kani(gdiplus_drawn_pairs) @test(sake::guests gdipdith::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はゲストの値でどの値でも
-#[flux_rs::spec(fn(&[u32], u32, usize) -> bool)]
 fn drawn(colors: &[u32], address: u32, at: usize) -> bool {
     let visible = colors.get(at).is_some_and(|color| cover(*color) != Cover::Clear);
     let lead = host_len(address.wrapping_neg() % 8 / 2);
@@ -112,7 +106,6 @@ fn drawn(colors: &[u32], address: u32, at: usize) -> bool {
 /// - 後: `first` から 1 ずつ進む。画素の数が奇数の並びの終わりの画素は `first` + 2 @kani(gdiplus_scattered_runs)
 ///
 /// 篩型で絞らない: 列は 32 ビットで回り、4 で割った余りだけを使う
-#[flux_rs::spec(fn(u32, u32, u32) -> u32)]
 const fn run_column(len: u32, at: u32, first: u32) -> u32 {
     let last = len % 2 == 1 && at.wrapping_add(1) == len;
     first.wrapping_add(if last { 2 } else { at })
@@ -124,7 +117,6 @@ const fn run_column(len: u32, at: u32, first: u32) -> u32 {
 /// - 後: 不透明さの続く画素の並びごとに `first` から数え直す。画素の数が奇数の並びの終わりの画素は `first` + 2 @test(sake::guests gdipdith::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 列は 32 ビットで回り、4 で割った余りだけを使う
-#[flux_rs::spec(fn(&[u32], u32) -> Vec<u32>)]
 fn run_columns(colors: &[u32], first: u32) -> Vec<u32> {
     let mut columns = Vec::with_capacity(colors.len());
     let mut rest = colors;

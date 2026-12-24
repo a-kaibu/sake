@@ -119,7 +119,6 @@ fn item_rect(ctx: &mut Ctx<'_, '_, User>, relaying: Relaying) -> Result<Reply, E
 /// - 後: 各項目の長方形と、メニューの行の全体の高さ (行の数 × ITEM_HEIGHT + 1)。項目は右が `right - WRAP_ROOM` を越えれば次の行の左へ移る @test(sake::guests menu::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 幅と端はどの値でも (飽和の演算で並べるだけ)
-#[flux_rs::spec(fn(&[i32], i32, i32, i32) -> Result<(Vec<Rect>, i32), End>)]
 pub fn layout(widths: &[i32], left: i32, top: i32, right: i32) -> Result<(Vec<Rect>, i32), End> {
     let limit = right.saturating_sub(WRAP_ROOM);
     let mut rects = Vec::with_capacity(widths.len());
@@ -146,7 +145,6 @@ pub fn layout(widths: &[i32], left: i32, top: i32, right: i32) -> Result<(Vec<Re
 /// # 契約
 /// - 拒む: ウィンドウかメニューの行が無い、[`widths`]・[`layout`] の拒むもの、様式の枠を測っていなければ `End`
 /// - 後: ウィンドウの枠、行に並べた項目の長方形 (ウィンドウの左上からの座標)、行の全体の高さ @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows)
-#[flux_rs::sig(fn(&Ctx<User>, Hwnd, i32) -> Result<(Insets, Vec<Rect>, i32), End>)]
 pub(super) fn bar_layout(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, width: i32) -> Result<(Insets, Vec<Rect>, i32), End> {
     let window = ctx.dll().window(hwnd.0).ok_or(unsupported(LAYOUT, User32Case::DestroyedWhileMeasuring))?;
     let handle = window.menu.as_ref().map(|menu| menu.handle).ok_or(unsupported(LAYOUT, User32Case::RemovedWhileMeasuring))?;

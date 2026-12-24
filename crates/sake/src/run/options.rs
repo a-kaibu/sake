@@ -51,7 +51,6 @@ impl Screen {
     #[must_use]
     ///
     /// 篩型で絞らない: 引数の種類ごとに決まった値を返すだけ
-    #[flux_rs::spec(fn(Self) -> (i32, i32))]
     pub const fn size(self) -> (i32, i32) {
         match self {
             Screen::Xga => (1024, 768),
@@ -102,7 +101,6 @@ impl CodePage {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号はどの値でも (欄を返すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn number(self) -> u32 {
         match self {
             CodePage::Japanese => 932,
@@ -117,7 +115,6 @@ impl CodePage {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号はどの値でも (欄を返すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn oem(self) -> u32 {
         match self {
             CodePage::Japanese => 932,
@@ -229,7 +226,6 @@ impl FontList {
     #[must_use]
     ///
     /// 篩型で絞らない: 二つの真偽を合わせるだけ
-    #[flux_rs::spec(fn(Self, bool) -> bool)]
     pub const fn shows(self, held: bool) -> bool {
         match self {
             FontList::Supplied => held,
@@ -315,7 +311,6 @@ impl<'a> Arguments<'a> {
 /// # 契約
 /// - 後: 空か、空白・タブ・`"` を含む引数だけを `"` で囲み、`"` の前と囲みの終わりの前の `\` を二倍にし、中の `"` に `\` を付けて、
 ///   空白一つで並べたもの @test(joined_arguments_split_back_into_the_same_list)
-#[flux_rs::spec(fn(&[String]) -> String)]
 #[must_use]
 pub fn join_arguments(arguments: &[String]) -> String {
     let mut line = String::new();
@@ -374,7 +369,6 @@ pub struct Program<'a> {
 impl<'a> From<&'a [u8]> for Program<'a> {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (持つだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Program)]
     fn from(exe: &'a [u8]) -> Program<'a> {
         Program::exe(exe)
     }
@@ -383,7 +377,6 @@ impl<'a> From<&'a [u8]> for Program<'a> {
 impl<'a> From<&'a Vec<u8>> for Program<'a> {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (持つだけ)
-    #[flux_rs::spec(fn(&Vec<u8>) -> Program)]
     fn from(exe: &'a Vec<u8>) -> Program<'a> {
         Program::exe(exe)
     }
@@ -397,7 +390,6 @@ impl<'a> Program<'a> {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Program)]
     pub const fn exe(exe: &'a [u8]) -> Program<'a> {
         Program { exe, libraries: &[], name: DEFAULT_NAME, arguments: Arguments::NONE, fonts: &[], font_list: FontList::Supplied, stdin: Stdin::Nul }
     }
@@ -409,7 +401,6 @@ impl<'a> Program<'a> {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(Self, &[Library]) -> Program)]
     pub const fn with_libraries(self, libraries: &'a [Library<'a>]) -> Program<'a> {
         Program { libraries, ..self }
     }
@@ -439,7 +430,6 @@ impl<'a> Program<'a> {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(Self, &[MachineFont]) -> Program)]
     pub const fn with_fonts(self, fonts: &'a [MachineFont<'a>]) -> Program<'a> {
         Program { fonts, ..self }
     }
@@ -451,7 +441,6 @@ impl<'a> Program<'a> {
     #[must_use]
     ///
     /// 篩型で絞らない: 二つの値のどちらかを持つだけ
-    #[flux_rs::spec(fn(Self, FontList) -> Program)]
     pub const fn listing(self, font_list: FontList) -> Program<'a> {
         Program { font_list, ..self }
     }

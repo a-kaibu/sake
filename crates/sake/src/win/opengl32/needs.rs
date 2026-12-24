@@ -26,7 +26,6 @@ use super::formats::{Aim, Target};
 /// - 後: gdi32 の DC の表と user32 のウィンドウの表から、使える DC か、消した DC か、DC でないか @test(sake::guests wglctx::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (探すだけ)
-#[flux_rs::spec(fn(&Ctx<Opengl32>, u32) -> Aim)]
 pub(super) fn aim(ctx: &Ctx<'_, '_, Opengl32>, dc: u32) -> Aim {
     aim_of(ctx.view(), Hgdi(dc))
 }
@@ -106,7 +105,6 @@ pub(super) fn put_target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str
 /// - 後: ゲストから見える画面の大きさ @test(sake::guests pixopen::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-#[flux_rs::spec(fn(&Windows) -> (u32, u32))]
 const fn screen_size(win: &Windows) -> (u32, u32) {
     let (width, height) = win.user32.desktop.screen.size();
     (width.unsigned_abs(), height.unsigned_abs())

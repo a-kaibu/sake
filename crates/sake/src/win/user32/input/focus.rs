@@ -31,7 +31,6 @@ enum Way {
 /// - 後: もうフォーカスがあれば `Kept`、他は `top` が活性なら `Within`、活性でなければ `Activate` @kani(user_focus_way) @test(sake::guests hidfocus::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<Hwnd>, Option<Hwnd>, Hwnd, Hwnd) -> Way)]
 fn way(current: Option<Hwnd>, active: Option<Hwnd>, target: Hwnd, top: Hwnd) -> Way {
     if current == Some(target) {
         Way::Kept
@@ -129,7 +128,6 @@ pub(in crate::win::user32) fn get_focus(ctx: &mut Ctx<'_, '_, User>, (): ()) -> 
 /// - 後: 呼んだスレッドの活性のウィンドウのハンドル、他は NULL @test(sake::guests dxmenu::the_default_host_matches_windows) @kani(user_active_word)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Option<Hwnd>, bool) -> u32)]
 pub(in crate::win::user32) const fn active_word(active: Option<Hwnd>, own: bool) -> u32 {
     match active {
         Some(hwnd) if own => hwnd.0,

@@ -34,7 +34,6 @@ pub(super) fn new_object(ctx: &mut Ctx<'_, '_, Ddraw>, interface: &'static Inter
 /// - 後: 版ごとのインターフェイスなら本体の番地、ほかは `this` @test(sake::guests ddfaces::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ddraw, u32) -> u32)]
 pub(super) fn core_of(ddraw: &Ddraw, this: u32) -> u32 {
     ddraw.objects.get(&this).and_then(|object| object.kind.core()).unwrap_or(this)
 }
@@ -45,7 +44,6 @@ pub(super) fn core_of(ddraw: &Ddraw, this: u32) -> u32 {
 /// - 後: IDirect3D なら DirectDraw のインターフェイス、テクスチャなら面を作った版、ほかは `this` @test(sake::guests ddshare::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ddraw, u32) -> u32)]
 fn counted(ddraw: &Ddraw, this: u32) -> u32 {
     match ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Direct3d { owner, version: _ }) => *owner,
@@ -61,7 +59,6 @@ fn counted(ddraw: &Ddraw, this: u32) -> u32 {
 /// - 後: その版 @test(sake::guests ddfaces::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<DrawVersion, End>)]
 pub(super) fn draw_version(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<DrawVersion, End> {
     match super::api::kind(ddraw, api, this)? {
         Kind::Device(device) => Ok(device.faces.made()),
@@ -77,7 +74,6 @@ pub(super) fn draw_version(ddraw: &Ddraw, api: &'static str, this: u32) -> Resul
 /// - 後: その版 @test(sake::guests ddfaces::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<SurfaceVersion, End>)]
 pub(super) fn surface_version(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<SurfaceVersion, End> {
     match super::api::kind(ddraw, api, this)? {
         Kind::Surface(surface) => Ok(surface.faces.made()),
@@ -243,7 +239,6 @@ pub(super) fn lend(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, out: u32, ob
 }
 
 /// 参照を `count` 増やした後の数 (まだ書かない)。
-#[flux_rs::sig(fn(&Ddraw, &str, u32, u32) -> Result<u32, End>)]
 fn retained(ddraw: &Ddraw, api: &'static str, this: u32, count: u32) -> Result<u32, End> {
     let object = ddraw.objects.get(&this).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))?;
     lent(object.refs, count).ok_or(End::Limit(Resource::Objects))
@@ -256,7 +251,6 @@ fn retained(ddraw: &Ddraw, api: &'static str, this: u32, count: u32) -> Result<u
 /// - 後: `count` 多い数 @kani(ddraw_lending_adds_the_references)
 ///
 /// 篩型で絞らない: 参照の数はゲストの AddRef の回数で決まり、u32 の全ての値をとる (あふれは拒む)
-#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
 pub(super) const fn lent(refs: u32, count: u32) -> Option<u32> {
     refs.checked_add(count)
 }
@@ -314,7 +308,6 @@ pub(super) fn drop_refs(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, count: u32) -> 
 /// - 後: `count` 少ない数 @kani(ddraw_lending_adds_the_references)
 ///
 /// 篩型で絞らない: 参照の数はゲストの呼び出しの回数で決まり、u32 の全ての値をとる (足りなければ拒む)
-#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
 pub(super) const fn dropped(refs: u32, count: u32) -> Option<u32> {
     refs.checked_sub(count)
 }
@@ -327,7 +320,6 @@ pub(super) const fn dropped(refs: u32, count: u32) -> Option<u32> {
 /// - 後: 本体とほかの版の参照が全て 0 で、[`Chain::is_part`] の面でなければ真 @test(sake::guests ddflip::the_default_host_matches_windows) @test(sake::guests ddrefs::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ddraw, u32) -> bool)]
 fn spent(ddraw: &Ddraw, core: u32) -> bool {
     let none = |at: u32| ddraw.objects.get(&at).is_none_or(|object| object.refs == 0);
     let Some(object) = ddraw.objects.get(&core) else { return false };
@@ -404,7 +396,6 @@ pub(super) fn d3d_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u3
 }
 
 /// 作った物の持ち主の DirectDraw のインターフェイス。
-#[flux_rs::spec(fn(&Kind) -> Option<u32>)]
 fn maker_of(kind: &Kind) -> Option<u32> {
     match kind {
         Kind::Palette(Palette { owner, .. }) | Kind::Clipper(Clipper { owner: Some(owner), .. }) | Kind::VertexBuffer7(super::VertexBuffer7 { owner, .. }) => Some(owner.face),
@@ -420,7 +411,6 @@ fn maker_of(kind: &Kind) -> Option<u32> {
 /// - 後: 作った DirectDraw の本体が `core` の物の番地を、作った順 ([`Object::serial`]) に @test(sake::guests ddfound::the_default_host_matches_windows) @test(sake::guests ddrefs::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ddraw, u32) -> Vec<u32>)]
 pub(super) fn children(ddraw: &Ddraw, core: u32) -> Vec<u32> {
     let mut found = Vec::new();
     for (at, object) in &ddraw.objects {
@@ -433,7 +423,6 @@ pub(super) fn children(ddraw: &Ddraw, core: u32) -> Vec<u32> {
 }
 
 /// 面 `this` に付けた面へのつなぎのうち、参照を持つ、一番新しいもの。
-#[flux_rs::spec(fn(&Ddraw, u32) -> Option<Link>)]
 fn counted_link(ddraw: &Ddraw, this: u32) -> Option<Link> {
     let Some(Object { kind: Kind::Surface(surface), .. }) = ddraw.objects.get(&this) else { return None };
     for link in surface.links.all() {

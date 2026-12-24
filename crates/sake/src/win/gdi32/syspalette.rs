@@ -50,7 +50,6 @@ const UNFIXED: std::ops::RangeInclusive<u32> = 8..=11;
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号はどの値でも (無い番号は 0)
-#[flux_rs::spec(fn(u32) -> u32)]
 fn system_entry(index: u32) -> u32 {
     let at = if index >= SYSTEM_TAIL { index.wrapping_sub(SYSTEM_TAIL).wrapping_add(10) } else if index < 10 { index } else { return 0 };
     super::palette::DEFAULT_ENTRIES.get(crate::guest::host_len(at)).copied().unwrap_or(0)
@@ -123,7 +122,6 @@ enum Depths<'a> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 色はどの値でも (種類は [`ColorRef::kind`] が全ての値を分ける)
-#[flux_rs::spec(fn(u32, &[u32], Depths) -> Rgb)]
 fn nearest_color(color: u32, entries: &[u32], depths: Depths<'_>) -> Rgb {
     let kind = ColorRef(color).kind();
     let wanted = match kind {
@@ -186,7 +184,6 @@ fn get_nearest_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (u32, u32)) -> Res
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 色はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[u32], Rgb, bool) -> Option<u32>)]
 fn nearest_entry(entries: &[u32], wanted: Rgb, standard: bool) -> Option<u32> {
     let mut best = None;
     for (word, index) in entries.iter().zip(0u32..) {

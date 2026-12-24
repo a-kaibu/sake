@@ -105,7 +105,6 @@ pub(in crate::win) const FILE_ATTRIBUTE_DIRECTORY: u32 = attributes::DIRECTORY;
 ///
 /// # 契約
 /// - 後: ファイルを消すときファイルの印が READONLY を持つか、ディレクトリを消すときディレクトリの印が READONLY を持つか @test(sake::guests fileattr::the_default_host_matches_windows) @kani(read_only_refuses_removal)
-#[flux_rs::sig(fn(Option<Marks>, Change) -> bool)]
 pub(in crate::win) const fn read_only(marks: Option<Marks>, change: Change) -> bool {
     match (marks, change) {
         (Some(Marks::File(marks)), Change::RemoveFile) | (Some(Marks::Directory(marks)), Change::RemoveDirectory) => marks.any(attributes::READONLY),
@@ -120,7 +119,6 @@ pub(in crate::win) const fn read_only(marks: Option<Marks>, change: Change) -> b
 /// - 後: ファイルの印なら [`Attributes::file_bits`]、他は 0x20 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(file_attribute_bits_of_files)
 ///
 /// 篩型で絞らない: 印はどの立つ所の組でも (そのまま答える)
-#[flux_rs::sig(fn(Option<Marks>) -> u32)]
 pub(in crate::win) const fn file_bits(marks: Option<Marks>) -> u32 {
     Marks::file_or(marks, Attributes::FRESH_FILE).file_bits()
 }
@@ -131,7 +129,6 @@ pub(in crate::win) const fn file_bits(marks: Option<Marks>) -> u32 {
 /// - 後: ディレクトリの印なら [`Attributes::directory_bits`]、他は 0x10 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(file_attribute_bits_of_files)
 ///
 /// 篩型で絞らない: 印はどの立つ所の組でも (そのまま答える)
-#[flux_rs::sig(fn(Option<Marks>) -> u32)]
 pub(in crate::win) const fn directory_bits(marks: Option<Marks>) -> u32 {
     match marks {
         Some(Marks::Directory(marks)) => marks.directory_bits(),
@@ -547,7 +544,6 @@ pub(super) fn write_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Out
 /// - 後: 名前と終わりの 0 が収まれば (書く, 名前の長さ)、収まらなければ (書かない, 終わりの 0 を含めた長さ) @test(sake::guests windir::the_default_host_matches_windows) @kani(directory_name_answer)
 ///
 /// 篩型で絞らない: 長さと大きさはゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32, u32) -> (bool, u32))]
 const fn directory_answer(length: u32, size: u32) -> (bool, u32) {
     if length >= size { (false, length.saturating_add(1)) } else { (true, length) }
 }
@@ -745,7 +741,6 @@ fn set_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> 
 /// - 後: `resolve_wide` の PATH_NOT_FOUND (空の名前だけ) は ERROR_INVALID_NAME、他はそのまま (guest/curdirw.golden の empty) @kani(folders_wide_errors) @test(sake::guests curdirw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: エラーはどの値でも (写すだけ)
-#[flux_rs::spec(fn(WinError) -> WinError)]
 const fn wide_directory_error(error: WinError) -> WinError {
     if error.number() == WinError::PATH_NOT_FOUND.number() { WinError::INVALID_NAME } else { error }
 }

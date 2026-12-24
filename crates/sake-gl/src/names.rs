@@ -21,7 +21,6 @@ macro_rules! gl_enum {
             ///
             /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
             #[must_use]
-            #[flux_rs::spec(fn(u32) -> Option<Self>)]
             pub const fn new(word: u32) -> Option<Self> {
                 match word {
                     $($word => Some($name::$case),)+
@@ -36,7 +35,6 @@ macro_rules! gl_enum {
             ///
             /// 篩型で絞らない: 決まった語の一つを返すだけ
             #[must_use]
-            #[flux_rs::spec(fn(Self) -> u32)]
             pub const fn word(self) -> u32 {
                 match self {
                     $($name::$case => $word,)+
@@ -50,7 +48,6 @@ macro_rules! gl_enum {
             ///
             /// 篩型で絞らない: 決まった番号の一つを返すだけ
             #[must_use]
-            #[flux_rs::spec(fn(Self) -> u32)]
             pub const fn index(self) -> u32 {
                 match self {
                     $($name::$case => const { Self::place(Self::ALL, $word) },)+
@@ -63,7 +60,6 @@ macro_rules! gl_enum {
             /// - 後: 語の値より前にある値の数 @test(words_name_their_values)
             ///
             /// 篩型で絞らない: どの語でも (数えるだけ)
-            #[flux_rs::spec(fn(&[Self], u32) -> u32)]
             const fn place(rest: &[Self], word: u32) -> u32 {
                 match rest.split_first() {
                     Some((first, rest)) if first.word() != word => Self::place(rest, word).saturating_add(1),

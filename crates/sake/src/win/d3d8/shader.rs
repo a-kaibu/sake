@@ -45,7 +45,6 @@ impl Device {
     /// - 後: シェーダーの番号でない状態、頂点の形、0、作ってある番号なら真 @test(sake::guests d3d8state::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Key, u32) -> bool)]
     pub(super) fn shader_exists(&self, key: Key, handle: u32) -> bool {
         match key {
             Key::VertexShader => handle.is_multiple_of(2) || self.vertex_shaders.contains_key(&handle),
@@ -90,7 +89,6 @@ fn read_tokens(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, from: u32, end: u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
-#[flux_rs::spec(fn(&str, Result<T, Fault>) -> Result<Option<T>, End>)]
 fn accepted<T>(api: &'static str, checked: Result<T, Fault>) -> Result<Option<T>, End> {
     match checked {
         Ok(value) => Ok(Some(value)),
@@ -253,7 +251,6 @@ fn give_tokens(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, words: &[u32], da
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d8, &str, u32, u32) -> Result<&VertexShader, End>)]
 fn vertex_shader<'a>(d3d: &'a D3d8, api: &'static str, this: u32, handle: u32) -> Result<&'a VertexShader, End> {
     d3d.device(api, this)?.vertex_shaders.get(&handle).ok_or(unsupported(api, D3d8Case::ShaderHandle))
 }

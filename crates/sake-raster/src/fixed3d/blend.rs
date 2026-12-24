@@ -71,7 +71,6 @@ impl Factor {
     /// - 後: 番号の割合 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     const fn of(code: u32) -> Option<Self> {
         let (term, inverted) = match code {
             1 => (Term::Zero, false),
@@ -101,7 +100,6 @@ impl Mix {
     /// - 後: 番号の混ぜ方 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     const fn of(code: u32) -> Option<Self> {
         Some(match code {
             1 => Mix::Add,
@@ -136,7 +134,6 @@ impl Term {
     ///
     /// # 契約
     /// - 後: 元の値。`zero` と `full` は 0 と全てを表す値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self, &Lane<T>, T, T) -> T)]
     fn value<T: Copy + PartialOrd>(self, lane: &Lane<T>, zero: T, full: T) -> T {
         match self {
             Term::Zero => zero,
@@ -156,7 +153,6 @@ impl Term {
 ///
 /// # 契約
 /// - 後: 赤・緑・青・アルファの順の段 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-#[flux_rs::spec(fn([T; _], [T; _], fn(T) -> T) -> [Lane<T>; _])]
 fn lanes<T: Copy>(source: Rgba<T>, target: Rgba<T>, invert: fn(T) -> T) -> [Lane<T>; 4] {
     let ([sr, sg, sb, source_alpha], [tr, tg, tb, target_alpha]) = (source, target);
     let lane = |source, target, is_alpha| Lane { source, target, source_alpha, clear: invert(target_alpha), target_alpha, is_alpha };
@@ -169,7 +165,6 @@ fn lanes<T: Copy>(source: Rgba<T>, target: Rgba<T>, invert: fn(T) -> T) -> [Lane
 /// - 後: ONE なら値の 256 倍、他は値 × 割合 × 257 を 256 で割って切り捨てた値 @kani(fixed3d_products)
 ///
 /// 篩型で絞らない: 値はどれも 8 ビット
-#[flux_rs::spec(fn(u8, u8, bool) -> i32)]
 pub(super) fn product(value: u8, share: u8, exact: bool) -> i32 {
     let value = i32::from(value);
     if exact { value.wrapping_mul(256) } else { value.wrapping_mul(i32::from(share)).wrapping_mul(257) >> 8 }
@@ -183,7 +178,6 @@ impl Blend {
     /// - 後: BOTHSRCALPHA と BOTHINVSRCALPHA は、元にあれば元、無ければ先のもので両方の割合が決まる @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(u32, u32, u32) -> Option<Self>)]
     #[must_use]
     pub fn eight(source: u32, target: u32, mix: u32) -> Option<Self> {
         let (source, target) = match (source, target) {
@@ -200,7 +194,6 @@ impl Blend {
     /// - 後: 段ごとの、8 ビットへ丸めた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどれも 8 ビット
-    #[flux_rs::spec(fn(Self, [u8; _], [u8; _]) -> [u8; _])]
     pub(super) fn whole(self, source: Rgba<u8>, target: Rgba<u8>) -> Rgba<u8> {
         lanes(source, target, |value| !value).map(|lane| {
             let of = |factor: Factor| {
@@ -228,7 +221,6 @@ impl Blend {
     /// - 後: 元を 0 から 1 で止めて単精度で混ぜた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(Self, [f32; _], [f32; _]) -> [f32; _])]
     pub(super) fn real(self, source: Rgba, target: Rgba) -> Rgba {
         lanes(source.map(|value| value.clamp(0.0, 1.0)), target, |value| 1.0 - value).map(|lane| {
             let of = |factor: Factor| {
@@ -252,7 +244,6 @@ impl Blend {
     /// - 後: X の桁の無い 8 ビットの描く先で、割合に SRCALPHASAT が無ければ [`Self::whole`]、他は [`Self::real`] @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(Self, [f32; _], [f32; _], (bool, bool)) -> [f32; _])]
     pub(super) fn mixed(self, source: Rgba, target: Rgba, (whole, padded): (bool, bool)) -> Rgba {
         let is_real = padded || [self.source, self.target].iter().any(|factor| factor.term == Term::Saturated);
         if whole && !is_real { self.whole(source.map(byte), target.map(byte)).map(share) } else { self.real(source, target) }

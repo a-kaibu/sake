@@ -42,7 +42,6 @@ impl Dots {
     ///
     /// 篩型で絞らない: 位置はどの値でも (外は偽)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u8, u8) -> bool)]
     pub fn lit(&self, x: u8, y: u8) -> bool {
         if x >= self.width || y >= self.height {
             return false;
@@ -60,7 +59,6 @@ impl Dots {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> (i32, i32))]
     pub fn inked(&self) -> (i32, i32) {
         let filled = |x: &u8| (0..self.height).any(|y| self.lit(*x, y));
         let (left, width) = match ((0..self.width).find(&filled), (0..self.width).rev().find(&filled)) {
@@ -78,7 +76,6 @@ impl Dots {
 ///
 /// 篩型で絞らない: 位置はどの値でも (255 × 255 + 255 は 32 ビットに収まる)
 #[must_use]
-#[flux_rs::spec(fn(u8, u8, u8) -> (usize, u8))]
 pub fn bit_place(width: u8, x: u8, y: u8) -> (usize, u8) {
     let [width, x, y] = [width, x, y].map(usize::from);
     let at = y.wrapping_mul(width).wrapping_add(x);
@@ -108,7 +105,6 @@ const METRICS_LEN: usize = 8;
 /// - 後: 高さ・幅・horiBearingX・horiBearingY・horiAdvance の順に読んだ、点の無い像 @test(the_strike_dots_are_read_like_the_font_tables)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<Dots>)]
 fn big_metrics(bytes: &[u8], at: usize) -> Option<Dots> {
     let &[height, width, left, top, advance, _, _, _] = bytes.get(at..at.checked_add(METRICS_LEN)?)?.first_chunk::<METRICS_LEN>()?;
     Some(Dots { width, height, left: left.cast_signed(), top: top.cast_signed(), advance, bits: Vec::new() })
@@ -139,7 +135,6 @@ impl Strikes {
     /// - 後: 像の寸法と点 @test(the_strike_dots_are_read_like_the_font_tables)
     ///
     /// 篩型で絞らない: 大きさと番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32, u16) -> Result<Dots, StrikeError>)]
     pub fn dots(&self, ppem: u32, glyph: u16) -> Result<Dots, StrikeError> {
         let size = self.size(ppem).ok_or(StrikeError::NoStrike)?;
         match self.place(size, glyph).ok_or(StrikeError::Unreadable)? {
@@ -155,7 +150,6 @@ impl Strikes {
     /// - 後: 最初に合う BitmapSize の位置 @test(the_strike_dots_are_read_like_the_font_tables)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<usize>)]
     fn size(&self, ppem: u32) -> Option<usize> {
         let table = Reader { bytes: &self.places };
         let count = usize::try_from(table.u32(4)?).ok()?;
@@ -176,7 +170,6 @@ impl Strikes {
     /// - 後: グリフを含む索引の表の指す場所。どの索引にも無いか、像の長さが 0 なら [`Found::Nothing`] @test(the_strike_dots_are_read_like_the_font_tables)
     ///
     /// 篩型で絞らない: 位置と番号はどの値でも (表の外は `None`)
-    #[flux_rs::spec(fn(&Self, usize, u16) -> Option<Found>)]
     fn place(&self, size: usize, glyph: u16) -> Option<Found> {
         let table = Reader { bytes: &self.places };
         let array = usize::try_from(table.u32(size)?).ok()?;
@@ -203,7 +196,6 @@ impl Strikes {
     /// - 後: 形式 2 と 3 は番号の順、形式 4 と 5 は番号の並びから探した場所。並びに無いか、長さ 0 なら [`Found::Nothing`] @test(the_strike_dots_are_read_like_the_font_tables)
     ///
     /// 篩型で絞らない: 位置と番号はどの値でも (表の外は `None`)
-    #[flux_rs::spec(fn(&Self, usize, usize, u16) -> Option<Found>)]
     fn indexed(&self, header: usize, within: usize, glyph: u16) -> Option<Found> {
         let table = Reader { bytes: &self.places };
         let word = |at: usize| usize::try_from(table.u32(at)?).ok();
@@ -249,7 +241,6 @@ impl Strikes {
     /// # 契約
     /// - 拒む: EBDT が切れていれば `None`
     /// - 後: 寸法 (共通か、像の頭の大きい寸法) と、続く高さ × 幅のビット @test(the_strike_dots_are_read_like_the_font_tables)
-    #[flux_rs::spec(fn(&Self, Place) -> Option<Dots>)]
     fn image(&self, place: Place) -> Option<Dots> {
         let (metrics, at) = match place.shared {
             Some(shared) => (shared, place.offset),

@@ -133,13 +133,11 @@ pub enum Announced {
 }
 
 /// 窓の番号 (0 は無し)。
-#[flux_rs::spec(fn(u32) -> Option<Hwnd>)]
 const fn named_window(hwnd: u32) -> Option<Hwnd> {
     if hwnd == 0 { None } else { Some(Hwnd(hwnd)) }
 }
 
 /// 窓を語にする (無ければ 0)。
-#[flux_rs::spec(fn(Option<Hwnd>) -> u32)]
 fn window_number(hwnd: Option<Hwnd>) -> u32 {
     hwnd.map_or(0, |hwnd| hwnd.0)
 }
@@ -153,7 +151,6 @@ fn window_number(hwnd: Option<Hwnd>) -> u32 {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 語はどの値でも (手続きへ渡すだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &str, Hwnd, u32, u32, u32, Then) -> Result<Reply, End>)]
 fn send_here(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, then: Then) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("クリップボードの窓が無い"))?;
     if window.thread != ctx.thread() {
@@ -277,7 +274,6 @@ fn empty_clipboard(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 手はどの値でも (返すだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &str, PlacedBlock) -> Result<u32, End>)]
 fn own_block(ctx: &Ctx<'_, '_, User>, api: &'static str, block: PlacedBlock) -> Result<u32, End> {
     block.within(ctx.core().pid).ok_or(unsupported(api, ClipboardCase::OtherProcess))
 }
@@ -320,7 +316,6 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, User>, step: ClipStep) -> Result<Re
 
 /// GDI の手か、Global のメモリの手でない中身を置く形式 (CF_BITMAP・CF_METAFILEPICT・CF_DIB・CF_PALETTE・CF_ENHMETAFILE・CF_DIBV5、
 /// CF_OWNERDISPLAY から CF_DSPENHMETAFILE、CF_GDIOBJFIRST から CF_GDIOBJLAST)。
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn drawn_format(format: u32) -> bool {
     matches!(format, 2 | 3 | 8 | 9 | 14 | 17 | 0x80..=0x8E | 0x300..=0x3FF)
 }
@@ -544,7 +539,6 @@ fn get_priority_clipboard_format(ctx: &mut Ctx<'_, '_, User>, (list, count): (u3
 /// - 後: 名前の先頭から `room - 1` バイトまで @kani(clipboard_names_fit_the_buffer)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (収まるだけ取る)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<Vec<u8>>)]
 fn fitted_name(name: &[u8], room: usize) -> Option<Vec<u8>> {
     if room < 2 {
         return None;

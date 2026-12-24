@@ -111,7 +111,6 @@ pub(in crate::win) fn read_name_wide(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'sta
 /// - 後: 空なら `Empty`、[`missing_directory`] なら `MissingDirectory`、他は [`namespaced`] の鍵の `Text` @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests syncw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::sig(fn(&str, Vec<u16>) -> Result<Name, End>)]
 fn named(api: &'static str, units: Vec<u16>) -> Result<Name, End> {
     Ok(match units.as_slice() {
         [] => Name::Empty,
@@ -130,7 +129,6 @@ const DIRECTORY_LENGTHS: [usize; 3] = [5, 6, 7];
 /// - 後: 一つだけのバックスラッシュの前後が空でなく、前の長さが決まった名前の長さでなければ真 (guest/syncw.golden の event.slash) @test(sake::guests syncw::the_default_host_matches_windows) @kani(object_name_directories)
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、u16 の全ての値をとる
-#[flux_rs::sig(fn(&[u16]) -> bool)]
 fn missing_directory(text: &[u16]) -> bool {
     let Some(at) = text.iter().position(|&unit| unit == BACKSLASH) else { return false };
     let after = text.get(at.saturating_add(1)..).unwrap_or_default();
@@ -153,7 +151,6 @@ const BACKSLASH: u16 = 0x5C;
 /// - 後: 名前から [`dropped_prefix`] の単位を外した鍵 @test(sake::guests trialmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、u16 の全ての値をとる
-#[flux_rs::sig(fn(&str, Vec<u16>) -> Result<Vec<u16>, End>)]
 fn namespaced(api: &'static str, mut text: Vec<u16>) -> Result<Vec<u16>, End> {
     let Some(dropped) = dropped_prefix(&text) else { return Err(unsupported(api, Kernel32Case::NameWithBackslash)) };
     text.drain(..dropped);
@@ -167,7 +164,6 @@ fn namespaced(api: &'static str, mut text: Vec<u16>) -> Result<Vec<u16>, End> {
 /// - 後: `Local\` で始まれば 6、他 (`Global\` で始まるか、バックスラッシュの無い名前) は 0 @kani(object_name_namespaces)
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、u16 の全ての値をとる
-#[flux_rs::sig(fn(&[u16]) -> Option<usize>)]
 fn dropped_prefix(text: &[u16]) -> Option<usize> {
     let (dropped, rest) = if let Some(rest) = text.strip_prefix(LOCAL) {
         (LOCAL.len(), rest)

@@ -49,7 +49,6 @@ impl Bounds {
     ///
     /// 篩型で絞らない: どの点でも
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32, u32) -> bool)]
     pub const fn contains(self, x: u32, y: u32) -> bool {
         self.left <= x && x < self.right && self.bottom <= y && y < self.top
     }
@@ -61,7 +60,6 @@ impl Bounds {
     ///
     /// 篩型で絞らない: どの範囲でも
     #[must_use]
-    #[flux_rs::spec(fn(Self, Area) -> Bounds)]
     pub fn within(self, area: Area) -> Bounds {
         let end = |start: i32, size: u32| if start < 0 { size.saturating_sub(start.unsigned_abs()) } else { size.saturating_add(start.unsigned_abs()) };
         let start = |start: i32| start.max(0).cast_unsigned();
@@ -116,7 +114,6 @@ impl Frame {
     ///
     /// 篩型で絞らない: 大きさは描く先のもの
     #[must_use]
-    #[flux_rs::spec(fn(Format, u32, u32) -> Frame)]
     pub fn new(format: Format, width: u32, height: u32) -> Frame {
         let size = index(width).saturating_mul(index(height));
         let only = |on: bool| if on { size } else { 0 };
@@ -178,7 +175,6 @@ impl Frame {
     /// - 後: 画素の値の番号。面の外は 0 @test(rows_go_in_and_out)
     ///
     /// 篩型で絞らない: 番号は [`Frame::spot`] の返したもの
-    #[flux_rs::spec(fn(&Self, Plane, usize) -> u32)]
     fn index_at(&self, plane: Plane, at: usize) -> u32 {
         self.pixels(plane).get(at).map_or(0, |raw| self.cells.decode(*raw))
     }
@@ -229,7 +225,6 @@ impl Frame {
     ///
     /// 篩型で絞らない: 大きさは描く先のもの
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> (u32, u32))]
     pub const fn size(&self) -> (u32, u32) {
         (self.width, self.height)
     }
@@ -250,7 +245,6 @@ impl Frame {
     ///
     /// 篩型で絞らない: 行は面の中のもの
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
     pub const fn down(&self, y: u32) -> u32 {
         self.height.saturating_sub(y).saturating_sub(1)
     }
@@ -271,7 +265,6 @@ impl Frame {
     /// - 後: 下の行から数えた番号 @test(rows_go_in_and_out)
     ///
     /// 篩型で絞らない: どの点でも (外は拒む)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> Option<usize>)]
     const fn spot(&self, x: u32, y: u32) -> Option<usize> {
         if x >= self.width || y >= self.height {
             return None;
@@ -286,7 +279,6 @@ impl Frame {
     /// - 後: 続いた番号 @test(rows_go_in_and_out)
     ///
     /// 篩型で絞らない: どの行と列でも (外は空)
-    #[flux_rs::spec(fn(&Self, u32, u32, u32) -> core::ops::Range<usize>)]
     fn row(&self, y: u32, left: u32, right: u32) -> core::ops::Range<usize> {
         let first = self.spot(left, y).filter(|_| left < right && right <= self.width);
         first.map_or(0..0, |first| first..first.saturating_add(index(right.saturating_sub(left))))
@@ -299,7 +291,6 @@ impl Frame {
     ///
     /// 篩型で絞らない: 画素の数は面の大きさ
     #[must_use]
-    #[flux_rs::spec(fn(&Self, Plane) -> &[u32])]
     pub fn pixels(&self, plane: Plane) -> &[u32] {
         match plane {
             Plane::Front => &self.front,
@@ -330,7 +321,6 @@ impl Frame {
     ///
     /// 篩型で絞らない: どの行でも (外は空)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, Plane, u32) -> &[u32])]
     pub fn line(&self, plane: Plane, y: u32) -> &[u32] {
         self.pixels(plane).get(self.row(y, 0, self.width)).unwrap_or(&[])
     }
@@ -356,7 +346,6 @@ impl Frame {
     /// - 後: 覚えている値 @test(rows_go_in_and_out)
     ///
     /// 篩型で絞らない: 番号は [`Frame::spot`] の返したもの
-    #[flux_rs::spec(fn(&Self, usize) -> Option<u8>)]
     fn alpha_at(&self, at: usize) -> Option<u8> {
         self.alpha.get(at).copied()
     }
@@ -367,7 +356,6 @@ impl Frame {
     /// - 後: 覚えている固定小数点 @test(depths_become_fixed_points)
     ///
     /// 篩型で絞らない: 番号は [`Frame::spot`] の返したもの
-    #[flux_rs::spec(fn(&Self, usize) -> u64)]
     pub(crate) fn depth_at(&self, at: usize) -> u64 {
         self.depth.get(at).copied().unwrap_or(0)
     }
@@ -378,7 +366,6 @@ impl Frame {
     /// - 後: 覚えている値 @test(stencil_operations_stay_in_the_written_bits)
     ///
     /// 篩型で絞らない: 番号は [`Frame::spot`] の返したもの
-    #[flux_rs::spec(fn(&Self, usize) -> u8)]
     fn stencil_at(&self, at: usize) -> u8 {
         self.stencil.get(at).copied().unwrap_or(0)
     }
@@ -452,7 +439,6 @@ fn moved<T: Copy + Default>(values: &mut Vec<T>, (width, height): (u32, u32), (w
 ///
 /// 篩型で絞らない: 面は多くて二つ
 #[must_use]
-#[flux_rs::spec(fn(Format, Side) -> &[Plane])]
 pub const fn planes(format: Format, side: Side) -> &'static [Plane] {
     let double = matches!(format.buffers, Buffers::Double);
     match side {
@@ -482,7 +468,6 @@ pub const fn read_plane(side: Side) -> Plane {
 ///
 /// 篩型で絞らない: どの値でも (0 から 1 に止める)
 #[must_use]
-#[flux_rs::spec(fn(f32, Depth) -> u64)]
 pub fn fixed_depth(value: f32, depth: Depth) -> u64 {
     match depth {
         Depth::Bits32 => wide(f64::from(value).clamp(0.0, 1.0) * 4_294_967_296.0),
@@ -497,7 +482,6 @@ pub fn fixed_depth(value: f32, depth: Depth) -> u64 {
 ///
 /// 篩型で絞らない: どの値でも
 #[must_use]
-#[flux_rs::spec(fn(u32, Depth) -> u64)]
 pub fn stored_depth(value: u32, depth: Depth) -> u64 {
     u64::from(match depth {
         Depth::Bits32 => value << 1,
@@ -512,7 +496,6 @@ pub fn stored_depth(value: u32, depth: Depth) -> u64 {
 ///
 /// 篩型で絞らない: どの値でも (0 から 1 に止める)
 #[must_use]
-#[flux_rs::spec(fn(f64, Depth) -> u32)]
 pub fn cleared_depth(value: f64, depth: Depth) -> u32 {
     let most = match depth {
         Depth::Bits32 => 2_147_483_647.0,
@@ -528,7 +511,6 @@ pub fn cleared_depth(value: f64, depth: Depth) -> u32 {
 ///
 /// 篩型で絞らない: 覚えている値だけを渡す
 #[must_use]
-#[flux_rs::spec(fn(u64, Depth) -> f32)]
 pub fn depth_value(value: u64, depth: Depth) -> f32 {
     let [high, low] = [value >> 32, value & u64::from(u32::MAX)].map(|half| f64::from(word(half)));
     match depth {

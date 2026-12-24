@@ -35,7 +35,6 @@ impl Viewport {
     /// - 拒む: 六語でない視野なら `End`
     /// - 後: 最後に据えた視野か、描く先の全体 @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9block::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
-    #[flux_rs::spec(fn(&State) -> Result<Self, End>)]
     pub(super) fn of(state: &State) -> Result<Self, End> {
         Ok(Viewport { words: state.words(Key::Viewport).ok_or(crate::win::state("六語でない視野"))? })
     }
@@ -46,7 +45,6 @@ impl Viewport {
     /// - 後: D3DVIEWPORT9 の語 @test(sake::guests d3d9view::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self) -> [u32; 6])]
     pub(super) const fn words(self) -> [u32; 6] {
         self.words
     }
@@ -57,7 +55,6 @@ impl Viewport {
     /// - 後: 範囲は渡した語のまま。深度は隔たりが足りていれば渡した語のまま、足りなければ冒頭の規則で動かした組 @test(sake::guests d3d9view::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-    #[flux_rs::spec(fn([u32; 6]) -> Self)]
     pub(super) fn new(words: [u32; 6]) -> Self {
         let [left, top, width, height, near, far] = words;
         let (from, to) = (f32::from_bits(near), f32::from_bits(far));
@@ -75,7 +72,6 @@ impl Viewport {
     /// - 後: 視野と面の両方に入る画素の全て。無ければ空の矩形 @kani(d3d9_viewport_areas) @test(sake::guests d3d9view::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 範囲はどの値でも (面の中へ切る)
-    #[flux_rs::spec(fn(Self, Shape) -> Rect<u32>)]
     pub(super) fn area(self, shape: Shape) -> Rect<u32> {
         let [left, top, width, height, _, _] = self.words;
         // 左と上は符号のある数で、面の左や上の外からも始まる。
@@ -93,7 +89,6 @@ impl Viewport {
     /// - 後: 面の左か上の外から始まる視野なら空、他は [`Viewport::area`] @kani(d3d9_viewport_areas) @test(sake::guests d3d9view::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 範囲はどの値でも (面の中へ切る)
-    #[flux_rs::spec(fn(Self, Shape) -> Rect<u32>)]
     pub(super) fn drawn(self, shape: Shape) -> Rect<u32> {
         let [left, top, _, _, _, _] = self.words;
         if left.cast_signed() < 0 || top.cast_signed() < 0 { Rect::default() } else { self.area(shape) }
@@ -105,7 +100,6 @@ impl Viewport {
     /// - 後: 左と上が 0 で、幅と高さが面以下なら真 @kani(d3d9_viewport_areas) @test(sake::guests d3d9shade::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 範囲はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, Shape) -> bool)]
     pub(super) const fn cornered(self, shape: Shape) -> bool {
         let [left, top, width, height, _, _] = self.words;
         left == 0 && top == 0 && width <= shape.width && height <= shape.height
@@ -187,7 +181,6 @@ const MOST_MEMORY: u64 = 0xFFF0_0000;
 /// - 後: 装置のメモリから `used` を引いた量に最も近い 1 MiB の倍数。32 ビットに収まらなければ収まる最大の倍数 @test(sake::guests d3d9view::the_default_host_matches_windows) @kani(d3d9_texture_memory)
 ///
 /// 篩型で絞らない: 量はどの値でも (装置のメモリより多ければ 0)
-#[flux_rs::spec(fn(u64) -> u32)]
 fn texture_memory_left(used: u64) -> u32 {
     let left = TEXTURE_MEMORY.saturating_sub(used).saturating_add(MEMORY_STEP / 2);
     let steps = left.checked_div(MEMORY_STEP).unwrap_or(0).saturating_mul(MEMORY_STEP);

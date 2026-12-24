@@ -50,7 +50,6 @@ impl Quiet {
 /// - 後: 全ては 0、スレッドへのものだけは 0xFFFFFFFF、ウィンドウはそのハンドル @test(only_a_peek_without_a_range_arms)
 ///
 /// 篩型で絞らない: hwnd はウィンドウのハンドルのどの値でも (ゲストが渡した値をそのまま比べる)
-#[flux_rs::sig(fn(Filter) -> Option<u32>)]
 pub(super) const fn armed_window(filter: Filter) -> Option<u32> {
     if filter.range.is_some() {
         return None;

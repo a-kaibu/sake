@@ -145,7 +145,6 @@ impl Layout for ColorKey {
 
 impl PixelFormat {
     /// 大きさの欄のほかが同じか。
-    #[flux_rs::spec(fn(&Self, &Self) -> bool)]
     pub(super) fn same(&self, other: &PixelFormat) -> bool {
         PixelFormat { size: other.size, ..*self } == *other
     }
@@ -162,7 +161,6 @@ impl Caps2 {
     /// - 後: 求めるどの語のビットも全て持てば真。求めるビットが一つも無ければ偽 @kani(ddraw_attachments_hold_every_asked_bit) @test(sake::guests ddmips::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-    #[flux_rs::spec(fn(Self, Self) -> bool)]
     pub(super) const fn answers(self, asked: Caps2) -> bool {
         let missing = asked.caps & !self.caps | asked.caps2 & !self.caps2 | asked.caps3 & !self.caps3 | asked.caps4 & !self.caps4;
         missing == 0 && asked.caps | asked.caps2 | asked.caps3 | asked.caps4 != 0
@@ -180,7 +178,6 @@ impl SurfaceDesc {
     /// - 後: 欄のバイト列の先頭の `form` の大きさ (DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並び) @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
-    #[flux_rs::spec(fn(&Self, DescForm) -> Vec<u8>)]
     pub(super) fn bytes_of(&self, form: DescForm) -> Vec<u8> {
         let mut bytes = self.bytes();
         bytes.truncate(host_len(form.size()));
@@ -199,7 +196,6 @@ impl BltFx {
     /// - 後: ラスター演算の番号 @test(sake::guests ddmix::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語を返すだけ
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn rop(&self) -> u32 {
         let [rop, ..] = self.rest;
         rop

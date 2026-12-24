@@ -62,7 +62,6 @@ impl Placed for u32 {
     const SCRATCH: Scratch = Scratch { at: abi::SCRATCH, bytes: abi::SCRATCH_BYTES };
 
     /// 篩型で絞らない: 番地はどの値でも
-    #[flux_rs::spec(fn(&Machine) -> Result<u32, Failure>)]
     fn running(machine: &Machine) -> Result<u32, Failure> {
         machine.word(RUNNING)
     }
@@ -74,7 +73,6 @@ pub struct Wasmi {
 }
 
 /// 演算の import `import` を引数 `args` で答える (呼び出しごとに確保しない固定の長さの配列で)。
-#[flux_rs::spec(fn(Import, [i32; P]) -> Result<[i32; R], Error>)]
 fn answer<const P: usize, const R: usize>(import: Import, args: [i32; P]) -> Result<[i32; R], Error> {
     let mut out = [0i32; R];
     helpers::call(import, &args, &mut out).map_err(|bad| Error::host(Refused(bad)))?;
@@ -206,7 +204,6 @@ impl Loader<u32> for Wasmi {
 
     ///
     /// 篩型で絞らない: 個数はどの値でも (表の数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     fn held(&self) -> usize {
         self.machine.held()
     }

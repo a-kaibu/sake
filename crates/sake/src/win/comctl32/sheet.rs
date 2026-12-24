@@ -78,7 +78,6 @@ impl Duties {
     /// - 後: その番地 @kani(sheet_page_calls) @test(sake::guests proppagew::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの値はどれでも
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     const fn call(&self) -> Option<u32> {
         if self.flags & PSP_USECALLBACK != 0 && self.callback != 0 { Some(self.callback) } else { None }
     }
@@ -90,7 +89,6 @@ impl Duties {
     /// - 後: その番地 @kani(sheet_page_calls) @test(sake::guests proppagew::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの値はどれでも
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     const fn counted(&self) -> Option<u32> {
         if self.flags & PSP_USEREFPARENT != 0 && self.references != 0 { Some(self.references) } else { None }
     }
@@ -111,7 +109,6 @@ pub(in crate::win) struct SheetPage {
 /// - 後: 大きさが 40 から 4096 で、旗が下の 19 ビットに収まれば真 @kani(sheet_page_shape) @test(sake::guests proppage::the_default_host_matches_windows) @test(sake::guests proppagew::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの値はどれでも
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 const fn acceptable(size: u32, flags: u32) -> bool {
     SMALLEST <= size && size <= LARGEST && flags & !FLAGS_KNOWN == 0
 }
@@ -122,7 +119,6 @@ const fn acceptable(size: u32, flags: u32) -> bool {
 /// - 後: ひな型は PSP_DLGINDIRECT が無ければ、アイコン・題名・見出し・小見出しは旗があれば。欄は大きさ 48 までに収まる @kani(sheet_page_shape) @test(sake::guests proppage::the_default_host_matches_windows) @test(sake::guests proppagew::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの値はどれでも
-#[flux_rs::spec(fn(u32) -> [Option<u32>; 5])]
 const fn text_fields(flags: u32) -> [Option<u32>; 5] {
     [
         if flags & PSP_DLGINDIRECT == 0 { Some(AT_TEMPLATE) } else { None },
@@ -302,7 +298,6 @@ fn duties_of(ctx: &mut Ctx<'_, '_, Comctl32>, page: u32) -> Result<Duties, End> 
 /// - 後: 引数はウィンドウ 0・知らせ・写しの番地 @test(sake::guests proppage::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの番地はどの値でも
-#[flux_rs::spec(fn(u32, u32, u32, Then) -> Reply)]
 fn call(target: u32, message: u32, page: u32, then: Then) -> Reply {
     let args = vec![Arg::Value(0), Arg::Value(message), Arg::Value(page.wrapping_add(PAGE_HEAD))];
     Reply::Call(Callback { target, args, then })

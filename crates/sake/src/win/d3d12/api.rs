@@ -97,7 +97,6 @@ fn read_root(ctx: &mut Ctx<'_, '_, D3d12>, api: &'static str, at: u32, version: 
 /// - 後: 1.1 までの版は、知らない種類のパラメーターがあれば検査の前に知らせの文無しで失敗する。検査の失敗は知らせの文 @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 記述はどれでも (検査する)
-#[flux_rs::spec(fn(Root<Asked>, Version) -> Result<Serialized, End>)]
 fn serialized(root: Root<Asked>, version: Version) -> Result<Serialized, End> {
     if !version.sampler_flagged() && root.parameters.iter().any(|parameter| parameter.body.is_err()) {
         return Ok(Serialized::Unconverted);
@@ -340,7 +339,6 @@ fn create_versioned_root_signature_deserializer(ctx: &mut Ctx<'_, '_, D3d12>, ar
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<D3d12>, &str, u32) -> Result<Described, End>)]
 fn described(ctx: &Ctx<'_, '_, D3d12>, api: &'static str, this: u32) -> Result<Described, End> {
     let (_, object) = object::owner(ctx, api, this)?;
     object.described.ok_or(unsupported(api, D3d12Case::NotDirect3dObject))
@@ -352,7 +350,6 @@ fn described(ctx: &Ctx<'_, '_, D3d12>, api: &'static str, this: u32) -> Result<D
 /// - 後: その版の D3D12_VERSIONED_ROOT_SIGNATURE_DESC の番地 @test(sake::guests d3d12back::the_default_host_matches_windows) @kani(d3d12_places_follow_the_version)
 ///
 /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&Described, Version) -> u32)]
 pub(super) const fn place(described: &Described, version: Version) -> u32 {
     let [first, second, third] = described.at;
     match version {

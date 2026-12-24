@@ -30,7 +30,6 @@ pub struct Shown {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Prot) -> u32)]
 pub const fn copy_protect(prot: Prot) -> u32 {
     if prot.allows(Access::Execute) { 0x80 } else { 0x08 }
 }
@@ -48,7 +47,6 @@ struct Image {
 
 impl Image {
     /// `index` 番目のページがまだ書いていない写しか。
-    #[flux_rs::spec(fn(&Self, usize) -> bool)]
     fn has(&self, index: usize) -> bool {
         self.unwritten.get(index / 64).is_some_and(|word| word >> (index % 64) & 1 != 0)
     }
@@ -106,7 +104,6 @@ impl Copies {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, ProcessId, u32, u32) -> (bool, u32))]
     pub fn unwritten_run(&self, process: ProcessId, at: u32, end: u32) -> (bool, u32) {
         let Some(image) = self.images.iter().find(|image| image.process == process && at >= image.base && at.wrapping_sub(image.base) / PAGE < pages(image)) else {
             return (false, end);
@@ -131,7 +128,6 @@ impl Copies {
 }
 
 /// イメージの表が覚えられるページの数 (ビットの数)。
-#[flux_rs::spec(fn(&Image) -> u32)]
 fn pages(image: &Image) -> u32 {
     u32::try_from(image.unwritten.len().saturating_mul(64)).unwrap_or(u32::MAX)
 }

@@ -8,7 +8,6 @@ use crate::inst::{AddSub, Branch, CompareWith, Data, Extend, FieldFill, JumpKind
 use crate::state::{Cpu, Gpr, Index, Nzcv, Size, untagged};
 
 /// 二つ目のオペランドの値。
-#[flux_rs::spec(fn(&Cpu, Size, Operand) -> u64)]
 fn operand(cpu: &Cpu, size: Size, operand: Operand) -> u64 {
     match operand {
         Operand::Imm(value) => value,
@@ -18,7 +17,6 @@ fn operand(cpu: &Cpu, size: Size, operand: Operand) -> u64 {
 }
 
 /// 足し算か引き算の値とフラグ (引き算は、反転した値と 1 を足す)。
-#[flux_rs::spec(fn(AddSub, Size, u64, u64) -> (u64, Nzcv))]
 const fn add_or_sub(op: AddSub, size: Size, a: u64, b: u64) -> (u64, Nzcv) {
     match op {
         AddSub::Add => add_with_carry(size, a, b, false),
@@ -136,7 +134,6 @@ fn finish(cpu: &mut Cpu, size: Size, flags: SetFlags, rd: Gpr, result: (u64, Nzc
 }
 
 /// 積を足すか引く。
-#[flux_rs::spec(fn(AddSub, u64, u64) -> u64)]
 const fn accumulate(op: AddSub, base: u64, product: u64) -> u64 {
     match op {
         AddSub::Add => base.wrapping_add(product),

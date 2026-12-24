@@ -88,7 +88,6 @@ pub(super) const BI_RGB: u32 = 0;
 pub(super) const BI_BITFIELDS: u32 = 3;
 
 /// そのハンドルの DC の現在の状態。
-#[flux_rs::spec(fn(&Gdi, &str, u32) -> Result<&DcState, End>)]
 pub(super) fn dc_ref_of<'a>(gdi: &'a Gdi, api: &'static str, handle: u32) -> Result<&'a DcState, End> {
     gdi.dc_ref(Hgdi(handle)).ok_or(unsupported(api, Gdi32Case::NotDc))
 }
@@ -128,7 +127,6 @@ fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
 }
 
 /// 見出しの 32 ビットの語。
-#[flux_rs::spec(fn(&[u8], usize) -> u32)]
 pub(super) fn header_word(header: &[u8], at: usize) -> u32 {
     header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes)
 }
@@ -215,7 +213,6 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
 /// - 後: 幅が 0 以下か、高さが 0 なら真 @test(sake::guests dibdevice::the_default_host_matches_windows) @kani(gdi_dib_without_pixels)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (0 と比べるだけ)
-#[flux_rs::spec(fn(i32, i32) -> bool)]
 #[must_use]
 pub const fn no_pixels(width: i32, height: i32) -> bool {
     width <= 0 || height == 0
@@ -238,7 +235,6 @@ pub enum Choice {
 /// - 後: フォントを NULL の DC に選べば ERROR_INVALID_HANDLE (guest/fontselect.golden の null.dc)、消した DC は ERROR_INVALID_PARAMETER (dead.dc)、NULL のオブジェクトは `Nothing` (guest/dibdevice.golden の select.null)、他は `Select` @kani(gdi_select_choice) @test(sake::guests fontselect::the_default_host_matches_windows) @test(sake::guests dibdevice::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (0 と比べるだけ)
-#[flux_rs::spec(fn(u32, bool, u32, bool) -> Choice)]
 #[must_use]
 pub const fn choice(dc: u32, dead: bool, object: u32, font: bool) -> Choice {
     if dc == 0 && font {
@@ -272,7 +268,6 @@ const DIB_PAL_COLORS: u32 = 1;
 /// - 後: 0 は `Rgb`、1 は `Palette`、他は `Invalid` @kani(gdi_dib_usage)
 ///
 /// 篩型で絞らない: 使い方はどの値でも (範囲で分けるだけ)
-#[flux_rs::spec(fn(u32) -> DibUsage)]
 #[must_use]
 pub const fn dib_usage(usage: u32) -> DibUsage {
     match usage {
@@ -283,7 +278,6 @@ pub const fn dib_usage(usage: u32) -> DibUsage {
 }
 
 /// DIB の画素のメモリの長さ (ページの倍数)。
-#[flux_rs::spec(fn(Layout) -> Result<PageLen, End>)]
 pub(super) fn dib_mapped(layout: Layout) -> Result<PageLen, End> {
     PageLen::covering(layout.bytes()).ok_or(End::Limit(Resource::BackingBytes))
 }
@@ -475,13 +469,11 @@ pub(super) fn solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, color: u32) -> Result<Repl
 /// - 後: `start` と `start + count` @kani(gdi_color_entries)
 ///
 /// 篩型で絞らない: 番号はどの値でも (外は断る)
-#[flux_rs::spec(fn(usize, usize, usize) -> Option<(usize, usize)>)]
 pub(super) fn entries_of(start: usize, count: usize, len: usize) -> Option<(usize, usize)> {
     start.checked_add(count).filter(|end| *end <= len).map(|end| (start, end))
 }
 
 /// DC が選んでいる 8 ビットの DIB の色表の範囲 `start..start + count`。
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32, u32, u32) -> Result<(Hgdi, usize, usize), End>)]
 fn table_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, start: u32, count: u32) -> Result<(Hgdi, usize, usize), End> {
     let current = dc_ref_of(ctx.dll(), api, dc)?;
     let dib = ctx.dll().dib_of(current).ok_or(unsupported(api, Gdi32Case::DibWithoutColorTable))?;

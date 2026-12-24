@@ -159,7 +159,6 @@ pub const fn completed(exit: Exit) -> u64 {
 /// - 後: `CTR_EL0`・`DCZID_EL0`・`CNTFRQ_EL0` の値 @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
 ///
 /// 篩型で絞らない: レジスタごとの定数
-#[flux_rs::spec(fn(SystemRegister) -> Option<u64>)]
 #[must_use]
 pub const fn fixed(reg: SystemRegister) -> Option<u64> {
     match reg {
@@ -253,7 +252,6 @@ fn store_data<B: Bus<Addr64>>(bus: &mut B, at: Addr64, data: &[u8]) -> Result<()
 }
 
 /// 番地 `at` を含む行の先頭。
-#[flux_rs::spec(fn(u64) -> u64)]
 const fn line(at: u64) -> u64 {
     at & !(LINE - 1)
 }

@@ -64,7 +64,6 @@ pub struct Negotiated {
 /// - 後: 0.0 は扱えず 2.2 として書く。1.1 は 1.1 とソケットの最大数 0x7FFF・UDP の 0xFFBB。2.0・2.2 は頼んだ版、3.3 は 2.2 で、最大数は 0 (guest/wsastart.golden の start.*) @test(sake::guests wsastart::the_default_host_matches_windows) @kani(ws2_startup_versions)
 ///
 /// 篩型で絞らない: 版はどの値でも (表と比べるだけ)
-#[flux_rs::spec(fn(u16) -> Option<Negotiated>)]
 pub const fn negotiate(requested: u16) -> Option<Negotiated> {
     match requested {
         0x0000 => Some(Negotiated { version: HIGHEST, max_sockets: 0, max_udp: 0, supported: false }),

@@ -3,7 +3,6 @@
 use super::{Exceptions, F80, INTEGER, Precision, Rounded, Rounding, Wrapped, low};
 
 /// `value >> shift` を `rounding` で丸める (符号 `negative` の値の絶対値)。(結果、不正確か、切り上げたか)。
-#[flux_rs::spec(fn(u64, u32, Rounding, bool) -> (u64, bool, bool))]
 pub(crate) fn shift_round(value: u64, shift: u32, rounding: Rounding, negative: bool) -> (u64, bool, bool) {
     if shift == 0 {
         return (value, false, false);
@@ -22,7 +21,6 @@ pub(crate) fn shift_round(value: u64, shift: u32, rounding: Rounding, negative: 
 }
 
 /// `value >> count` で、外へ出たビットを最下位へ寄せる。
-#[flux_rs::spec(fn(u64, u32) -> u64)]
 pub(crate) fn jam(value: u64, count: u32) -> u64 {
     match count {
         0 => value,
@@ -32,7 +30,6 @@ pub(crate) fn jam(value: u64, count: u32) -> u64 {
 }
 
 /// (value:extra) >> count: 新しい仮数と、その下のビット (外へ出たビットは最下位へ寄せる)。
-#[flux_rs::spec(fn(u64, u64, u32) -> (u64, u64))]
 pub(super) fn jam_extra(value: u64, extra: u64, count: u32) -> (u64, u64) {
     match count {
         0 => (value, extra),
@@ -44,7 +41,6 @@ pub(super) fn jam_extra(value: u64, extra: u64, count: u32) -> (u64, u64) {
 
 /// 有限の値 (偏った指数 `exponent`、仮数 `significand` とその下のビット `extra`) を精度と方向で丸めて
 /// 詰める (SoftFloat の roundPackToExtF80 と同じ規則、小ささは丸めた後で判定)。
-#[flux_rs::spec(fn(bool, i32, u64, u64, Precision, Rounding) -> Rounded)]
 pub(super) fn round_pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: Precision, rounding: Rounding) -> Rounded {
     let rounded = pack(negative, exponent, significand, extra, precision, rounding);
     let shifted = |by: i32| {
@@ -84,7 +80,6 @@ const WRAP: i32 = 24576;
 /// - 後: [`round_pack`] と同じ値・例外・切り上げで、ずらした値は `None` @test(a_denormal_tie_rounds_to_even_only_when_nearest)
 ///
 /// 篩型で絞らない: 丸めと詰め込みはビット演算で、値は篩型に載らない
-#[flux_rs::spec(fn(bool, i32, u64, u64, Precision, Rounding) -> Rounded)]
 fn pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: Precision, rounding: Rounding) -> Rounded {
     let nearest = rounding == Rounding::Nearest;
     let mut raised = Exceptions::NONE;
@@ -185,7 +180,6 @@ fn pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: 
 
 /// 上位桁あふれ: 最も近い値への丸めと、0 から遠ざかる方向の丸めでは無限大、それ以外は精度の
 /// 最大の有限の値 (`largest` はその仮数)。
-#[flux_rs::spec(fn(bool, Rounding, u64) -> Rounded)]
 pub(super) fn overflow(negative: bool, rounding: Rounding, largest: u64) -> Rounded {
     let raised = Exceptions::OVERFLOW.with(Exceptions::PRECISION);
     if rounding == Rounding::Nearest || rounding.away(negative) {

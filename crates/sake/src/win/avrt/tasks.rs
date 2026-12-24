@@ -67,7 +67,6 @@ impl Task {
 /// - 後: 測った仕事、登録のある仕事、他の名前 @test(sake::guests avrtset::the_default_host_matches_windows) @test(task_names_are_told_apart)
 ///
 /// 篩型で絞らない: 名前はどのバイト列でも (表と比べるだけ)
-#[flux_rs::spec(fn(&[u8]) -> Name)]
 fn task_of(name: &[u8]) -> Name {
     if name.eq_ignore_ascii_case(b"Pro Audio") {
         Name::Known(Task::ProAudio)
@@ -113,7 +112,6 @@ const HANDLE_STEP: u32 = 8;
 /// - 後: `last` より大きい、0 でないハンドル @kani(avrt_handles)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (足すだけ)
-#[flux_rs::sig(fn(u32) -> Option<u32>)]
 const fn next_handle(last: u32) -> Option<u32> {
     last.checked_add(HANDLE_STEP)
 }
@@ -139,7 +137,6 @@ impl Tasks {
     /// - 後: `thread` のハンドルがまだ外されていなければ真 @test(groups_follow_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     fn enrolled(&self, thread: u32) -> bool {
         self.members.values().any(|member| member.thread == thread)
     }
@@ -152,7 +149,6 @@ impl Tasks {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn<F>(&Self, u32, Name, u32, F) -> Result<(Entry, Option<Task>), AvrtCase>)]
     fn entry<F: Fn(u32) -> bool>(&self, thread: u32, name: Name, index: u32, alive: F) -> Result<(Entry, Option<Task>), AvrtCase> {
         let task = match name {
             Name::Known(task) => Some(task),

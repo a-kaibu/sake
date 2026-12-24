@@ -31,7 +31,6 @@ impl Vertex {
     /// - 後: 端が -1 と 1 の範囲での距離を持つ角 @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn([Real; 2]) -> Vertex)]
     fn new([x, y]: [Real; 2]) -> Vertex {
         let one = Real::ONE;
         Vertex { at: [x, y], rests: [one + x, one - x, one + y, one - y] }
@@ -81,7 +80,6 @@ enum Side {
 /// - 後: 四つの端で順に切った多角形。中に無ければ空 @test(sake::guests d2dedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn([[Real; 2]; 3]) -> Vec<[Real; 2]>)]
 fn viewed(corners: [[Real; 2]; 3]) -> Vec<[Real; 2]> {
     let mut polygon: Vec<Vertex> = corners.map(Vertex::new).to_vec();
     for side in [Side::Left, Side::Right, Side::Top, Side::Bottom] {
@@ -108,7 +106,6 @@ fn viewed(corners: [[Real; 2]; 3]) -> Vec<[Real; 2]> {
 /// - 後: 三角形の面積の二倍。縦が下向きの座標で時計回りなら正 @kani(d2d_tile_turns)
 ///
 /// 篩型で絞らない: 点はどの値でも (64 ビットで計算する)
-#[flux_rs::spec(fn([i32; 2], [i32; 2], [i32; 2]) -> i64)]
 fn winding([x, y]: Mark, [a, b]: Mark, [c, d]: Mark) -> i64 {
     let run = |to: i32, from: i32| i64::from(to).saturating_sub(i64::from(from));
     run(a, x).saturating_mul(run(d, y)).saturating_sub(run(b, y).saturating_mul(run(c, x)))
@@ -120,7 +117,6 @@ fn winding([x, y]: Mark, [a, b]: Mark, [c, d]: Mark) -> i64 {
 /// - 後: 塗る順の三角形。丸めて裏返るかつぶれた三角形は無い @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&[[Real; 4]], [Real; 6], [u32; 2]) -> Vec<Vec<[i32; 2]>>)]
 pub fn triangles(tiles: &[Edges], matrix: Matrix, pixels: [u32; 2]) -> Vec<Vec<Mark>> {
     let [xx, xy, yx, yy, _, _] = matrix;
     let turned = Real::ZERO.below(xx * yy - xy * yx);

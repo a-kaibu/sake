@@ -24,7 +24,6 @@ pub(super) struct BezierBasis {
 
 impl BezierBasis {
     /// ベジェの forward differencing の係数を作る。
-    #[flux_rs::spec(fn([i128; 4]) -> BezierBasis)]
     const fn new(p: [i128; 4]) -> Self {
         BezierBasis {
             e0: p[0] << BEZIER_INITIAL_SHIFT,
@@ -34,17 +33,14 @@ impl BezierBasis {
         }
     }
     /// 曲線の弦からのずれの係数の大きさを返す。
-    #[flux_rs::spec(fn(&Self) -> i128)]
     fn error(&self) -> i128 {
         self.e2.abs().max(self.e3.abs())
     }
     /// 倍の歩みへ戻したときの誤差係数の大きさを返す。
-    #[flux_rs::spec(fn(&Self) -> i128)]
     fn parent_error_by4(&self) -> i128 {
         self.e3.abs().max(self.e2.saturating_mul(2).saturating_sub(self.e3).abs())
     }
     /// 現在の係数の丸めた 28.4 の座標を返す。
-    #[flux_rs::spec(fn(&Self) -> i128)]
     const fn value(&self) -> i128 {
         self.e0.saturating_add(BEZIER_ROUND) >> BEZIER_SHIFT
     }
@@ -90,7 +86,6 @@ impl BezierBasis {
 }
 
 /// つながった 3 次のベジェの列 (最初の点のあとに制御点 2 つと終点の組が続く) を折れ線にする。
-#[flux_rs::spec(fn(&str, &[(i64, i64)]) -> Result<Vec<(i64, i64)>, End>)]
 pub(in crate::win::gdi32) fn flatten_polybezier(api: &'static str, controls: &[(i64, i64)]) -> Result<Vec<(i64, i64)>, End> {
     let Some((&first, rest)) = controls.split_first() else {
         return Ok(Vec::new());
@@ -105,7 +100,6 @@ pub(in crate::win::gdi32) fn flatten_polybezier(api: &'static str, controls: &[(
 }
 
 /// 3 次のベジェを GDI の 32 ビットの hybrid forward differencing で 28.4 固定小数点の折れ線にする。
-#[flux_rs::spec(fn(&str, [(i64, i64); 4]) -> Result<Vec<(i64, i64)>, End>)]
 pub(in crate::win::gdi32) fn bezier_flatten_hfd(api: &'static str, p: [(i64, i64); 4]) -> Result<Vec<(i64, i64)>, End> {
     let left = i128::from(p.iter().map(|q| q.0).min().unwrap_or(0)).saturating_sub(16);
     let top = i128::from(p.iter().map(|q| q.1).min().unwrap_or(0)).saturating_sub(16);
@@ -154,7 +148,6 @@ pub(in crate::win::gdi32) fn bezier_flatten_hfd(api: &'static str, p: [(i64, i64
 }
 
 /// 28.4 固定小数点の化粧線の画素。線が画素の菱形を横切るとき灯し、終点の菱形では灯さない。
-#[flux_rs::spec(fn((i64, i64), (i64, i64)) -> Result<Vec<(i64, i64)>, End>)]
 pub(super) fn giq_line_spots(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
     let (ax, ay, bx, by) = (i128::from(a.0), i128::from(a.1), i128::from(b.0), i128::from(b.1));
     let (dx, dy) = (bx.saturating_sub(ax), by.saturating_sub(ay));

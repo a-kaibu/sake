@@ -1,7 +1,6 @@
 //! バイト列と 16 進の語の写し。
 
 /// バイト列を 16 進の語にする。
-#[flux_rs::spec(fn(&[u8]) -> String)]
 pub(super) fn hex(bytes: &[u8]) -> String {
     if bytes.is_empty() {
         return "-".to_owned();
@@ -13,7 +12,6 @@ pub(super) fn hex(bytes: &[u8]) -> String {
 }
 
 /// [`hex`] の書いた語を読む。
-#[flux_rs::spec(fn(&str) -> Option<Vec<u8>>)]
 pub(super) fn unhex(word: &str) -> Option<Vec<u8>> {
     if word == "-" {
         return Some(Vec::new());

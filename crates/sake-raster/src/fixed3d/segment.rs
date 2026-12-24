@@ -31,7 +31,6 @@ pub(super) struct Segment {
 /// - 後: 外の端は、辺の上の点を `made` に通した端になる @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn([Corner<[f32; _]>; _], Side, F) -> Option<[Corner<[f32; _]>; _]>)]
 fn trimmed<F: Fn(Corner<[f32; 4]>) -> Corner<[f32; 4]>>([a, b]: [Corner<[f32; 4]>; 2], side: Side, made: F) -> Option<[Corner<[f32; 4]>; 2]> {
     let (here, there) = (side.beyond(a.place), side.beyond(b.place));
     let at = || made(between(&a, &b, here / (here - there)));
@@ -50,7 +49,6 @@ fn trimmed<F: Fn(Corner<[f32; 4]>) -> Corner<[f32; 4]>>([a, b]: [Corner<[f32; 4]
 /// - 後: 外に端のある辺だけを、画素の端で切った割合 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn([f32; _], [f32; _], [f32; _]) -> Option<[f32; _]>)]
 fn inside([ax, ay]: [f32; 2], [bx, by]: [f32; 2], [width, height]: [f32; 2]) -> Option<[f32; 2]> {
     let (mut start, mut end) = (0.0f32, 1.0f32);
     for (one, two, size) in [(ax, bx, width), (ay, by, height)] {
@@ -78,7 +76,6 @@ fn inside([ax, ay]: [f32; 2], [bx, by]: [f32; 2], [width, height]: [f32; 2]) -> 
 /// - 後: 手前と奥の面 (作った端の色は 8 ビットへ丸める)、外に端のある辺の順に切った線。切った線の両端と、前に切った線の頂点 (`cuts`) の横と縦は、同次の座標の外へ出ない @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn([Corner<[f32; _]>; _], [bool; _], &View, &[Side]) -> Option<[(Corner<[f32; _]>, bool); _]>)]
 fn in_space(mut ends: [Corner<[f32; 4]>; 2], cuts: [bool; 2], view: &View, bounds: &[Side]) -> Option<[(Corner<[f32; 4]>, bool); 2]> {
     for side in bounds {
         ends = trimmed(ends, *side, |made| Corner { values: made.values.rounded(), ..made })?;
@@ -108,7 +105,6 @@ impl Segment {
     /// - 後: 切った線の両端 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn([Corner<[f32; _]>; _], [bool; _], &View, &[Side]) -> Option<Self>)]
     fn spatial(ends: [Corner<[f32; 4]>; 2], cuts: [bool; 2], view: &View, bounds: &[Side]) -> Option<Self> {
         let [(from, one), (to, two)] = in_space(ends, cuts, view, bounds)?.map(|(Corner { place, values, .. }, moved)| {
             let shift = if moved { -0.5 } else { 0.0 };
@@ -126,7 +122,6 @@ impl Segment {
     /// - 後: 切った線の両端。切った線の端と、前に切った線の頂点は、右と下の画素の端で止まる @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Vertex, &Vertex, &View) -> Option<Self>)]
     fn placed(a: &Vertex, b: &Vertex, view: &View) -> Option<Self> {
         let size = [view.width, view.height].map(f32::from);
         let ([width, height], [start, end]) = (size, [a, b].map(|vertex| places(snap(vertex.place))));

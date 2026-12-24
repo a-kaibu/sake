@@ -78,7 +78,6 @@ static FORMATS: [(u32, Samples); 0x86] = [
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&str, u32) -> Result<(u32, Samples), End>)]
 pub(super) fn of(api: &'static str, format: u32) -> Result<(u32, Samples), End> {
     let entry = usize::try_from(format).ok().and_then(|format| FORMATS.get(format));
     entry.copied().ok_or(unsupported(api, D3d11Case::Format))
@@ -90,7 +89,6 @@ pub(super) fn of(api: &'static str, format: u32) -> Result<(u32, Samples), End> 
 /// - 後: 表の値、表の外は 0 @test(sake::guests d3d11device::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(in crate::win) fn support(format: u32) -> u32 {
     usize::try_from(format).ok().and_then(|format| FORMATS.get(format)).map_or(0, |(support, _)| *support)
 }
@@ -101,7 +99,6 @@ pub(in crate::win) fn support(format: u32) -> u32 {
 /// - 後: 表の値、表の外は `Unknown` @test(sake::guests d3d11formats::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Samples)]
 pub(super) fn samples(format: u32) -> Samples {
     usize::try_from(format).ok().and_then(|format| FORMATS.get(format)).map_or(Samples::Unknown, |(_, samples)| *samples)
 }
@@ -122,7 +119,6 @@ pub(super) enum NoLevels {
 /// - 後: 受ける数 (16 までの 2 の冪、標本が 1 つだけの形なら 1) は 1、他は 0 @test(sake::guests d3d11formats::the_default_host_matches_windows) @kani(d3d11_sample_counts)
 ///
 /// 篩型で絞らない: 数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(Samples, u32) -> Result<u32, NoLevels>)]
 pub(super) const fn quality(samples: Samples, count: u32) -> Result<u32, NoLevels> {
     match (samples, count) {
         (Samples::Unknown, _) => Err(NoLevels::Format),

@@ -158,13 +158,13 @@ fn dyn_integers(repo: &mut Repo) {
 
 /// 自己試験: 空の SLIST_HEADER の注釈の配列の長さに定数の名前を書く。
 fn named_length(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/kernel32/interlocked.rs", |text| text.replacen("#[flux_rs::sig(fn() -> [u8; _])]", "#[flux_rs::sig(fn() -> [u8; SLIST_HEADER])]", 1));
+    repo.edit("crates/sake/src/win/kernel32/interlocked.rs", |text| format!("{text}\n#[flux_rs::sig(fn() -> [u8; SLIST_HEADER])]\nfn broken() -> [u8; SLIST_HEADER] {{ [0; SLIST_HEADER] }}\n"));
 }
 
 /// 自己試験: 欄ごとの演算の注釈に impl Trait を書く。
 fn impl_in_spec(repo: &mut Repo) {
     repo.edit("crates/sake-cpu/src/sse/lanes.rs", |text| {
-        text.replacen("#[flux_rs::spec(fn(Lane, u128, u128, F) -> u128)]", "#[flux_rs::spec(fn(Lane, u128, u128, impl Fn(u64, u64) -> u64) -> u128)]", 1)
+        text.replacen("#[must_use]\npub fn lanewise<", "#[flux_rs::spec(fn(Lane, u128, u128, impl Fn(u64, u64) -> u64) -> u128)]\n#[must_use]\npub fn lanewise<", 1)
     });
 }
 
@@ -367,7 +367,7 @@ fn filter_then_all(repo: &mut Repo) {
 
 /// 自己試験: 篩型の注釈の参照に寿命を書く (PR #95 の flux の失敗)。
 fn lifetime_in_sig(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/ddraw/refs.rs", |text| text.replace(&["#[flux_rs::sig(fn(&Ddraw, ", "&str, u32, u32)"].concat(), &["#[flux_rs::sig(fn(&Ddraw, &", "'static str, u32, u32)"].concat()));
+    repo.edit("crates/sake/src/win/ddraw/refs.rs", |text| text.replacen("fn retained(", &["#[flux_rs::sig(fn(&Ddraw, &", "'static str, u32, u32) -> Result<u32, End>)]\nfn retained("].concat(), 1));
 }
 
 /// 自己試験: SSE の未解釈の関数の値の名前を、閉包の trait object の引数で受け取る。
@@ -471,7 +471,7 @@ fn broken(cmap: Reader<'_>) -> Option<Reader<'_>> {
 
 /// 自己試験: 外形の行き先を、借りた外形から作って返す。
 fn borrowed_opaque(repo: &mut Repo) {
-    repo.edit("crates/sake-wasm/src/region.rs", |text| text.replacen("#[flux_rs::spec(fn(Outline) -> _)]\nfn known(part: Outline)", &["#[flux_rs::spec(fn(", "&Outline) -> _)]\nfn known(part: &Outline)"].concat(), 1));
+    repo.edit("crates/sake-wasm/src/region.rs", |text| text.replacen("fn known(part: Outline)", &["#[flux_rs::spec(fn(", "&Outline) -> _)]\nfn known(part: &Outline)"].concat(), 1));
 }
 
 /// 自己試験: 終わりで要る値を、閉包の filter の繰り返しで足す。

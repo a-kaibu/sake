@@ -12,7 +12,6 @@ use crate::ir::vector::{Change, FloatBin, FloatUn, Order, Packed, Sign, VectorBi
 use super::{Extent, Floats, Rounding};
 
 /// 積の誤差が、下に溢れずに表せる積の絶対値の下の端 (単精度は 2^-98、倍精度は 2^-960)。
-#[flux_rs::spec(fn(Size) -> u64)]
 const fn least_product(size: Size) -> u64 {
     match size {
         Size::Single => (127 - 98) << 23,
@@ -21,7 +20,6 @@ const fn least_product(size: Size) -> u64 {
 }
 
 /// 仮数を半分ずつに分ける係数 (単精度は 2^12 + 1、倍精度は 2^27 + 1)。
-#[flux_rs::spec(fn(Size) -> u64)]
 const fn splitter(size: Size) -> u64 {
     match size {
         Size::Single => 0x4580_0800,
@@ -30,7 +28,6 @@ const fn splitter(size: Size) -> u64 {
 }
 
 /// 幅 `bits` の整数の値が届かない、2 の冪の指数。
-#[flux_rs::spec(fn(Sign, u32) -> u32)]
 pub(crate) const fn magnitude(signed: Sign, bits: u32) -> u32 {
     match signed {
         Sign::Signed => bits.wrapping_sub(1),

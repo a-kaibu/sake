@@ -78,7 +78,6 @@ impl Route {
     /// - 後: 0 は仮想の装置、WAVE_MAPPER は [`Route::Mapper`] @kani(wave_routes)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Route>)]
     pub(super) const fn of(id: u32) -> Option<Route> {
         match id {
             0 => Some(Route::Device),
@@ -93,7 +92,6 @@ impl Route {
     /// - 後: [`Route::of`] で同じ先に戻る番号 @kani(wave_routes)
     ///
     /// 篩型で絞らない: どの先でも (番号を選ぶだけ)
-    #[flux_rs::spec(fn(Route) -> u32)]
     const fn id(self) -> u32 {
         match self {
             Route::Device => 0,
@@ -120,7 +118,6 @@ impl Caps {
     /// - 後: wMid・wPid・vDriverVersion、後ろを 0 で埋めた 32 文字の szPname、dwFormats・wChannels・wReserved1 (0)・dwSupport @test(sake::guests waveinfo::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: どの説明でも (並べるだけ)
-    #[flux_rs::spec(fn(&Self, Chars) -> Vec<u8>)]
     fn bytes(&self, chars: Chars) -> Vec<u8> {
         let mut out = le_bytes(&[self.ids, self.version]);
         let units = self.pname.encode_utf16().chain(std::iter::repeat(0)).take(PNAME_LEN);
@@ -161,7 +158,6 @@ impl Named {
 /// - 後: 先の番号ならその先、開いている HWAVEOUT ならそれ @test(sake::guests waveinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Winmm, u32) -> Option<Named>)]
 fn named(winmm: &Winmm, word: u32) -> Option<Named> {
     match winmm.speakers {
         Speakers::None => None,
@@ -194,7 +190,6 @@ impl Wish {
     /// - 後: 大きさ 0、NULL の順に調べ、A 版は構造体の大きさまでをそのまま写し、W 版は構造体の大きさだけを写す @kani(wave_caps_sizes)
     ///
     /// 篩型で絞らない: 大きさも番地もどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Chars, u32, u32) -> Wish)]
     const fn of(chars: Chars, size: u32, caps: u32) -> Wish {
         if size == 0 {
             return Wish::Nothing;
@@ -415,7 +410,6 @@ const INTERFACE_SIZE: u32 = 0x80;
 /// - 後: 番号 3 は 0x60000 (WAVE_MAPPER で開いた HWAVEOUT は 1)、4 と 5 は MMSYSERR_NODRIVER、音量は HWAVEOUT だけが答え (番号なら MMSYSERR_NODRIVER)、装置の道筋の大きさは番号 0 だけが答える。他は MMSYSERR_NOTSUPPORTED @kani(wave_messages)
 ///
 /// 篩型で絞らない: メッセージはどの値でも (分けるだけ)
-#[flux_rs::spec(fn(Named, u32) -> Option<Told>)]
 const fn told(named: Named, message: u32) -> Option<Told> {
     match (named, message) {
         (Named::Route(Route::Mapper), DRV_QUERYMAPID)

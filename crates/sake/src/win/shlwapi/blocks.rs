@@ -60,7 +60,6 @@ pub(super) enum Owner {
 /// - 後: 0 は `Nowhere`、自分は `Here` @kani(shared_owners)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<Owner>)]
 const fn owner_of(process: u32, own: u32) -> Option<Owner> {
     if process == 0 {
         Some(Owner::Nowhere)
@@ -78,7 +77,6 @@ const fn owner_of(process: u32, own: u32) -> Option<Owner> {
 /// - 後: NULL のハンドルとプロセス 0 からの問いは 0、自分のブロックは頭の後ろ @kani(shared_locks) @test(sake::guests shlmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(u32, Option<Owner>, Owner) -> Option<u32>)]
 const fn locked(shared: u32, kept: Option<Owner>, asked: Owner) -> Option<u32> {
     if shared == 0 {
         return Some(0);
@@ -97,7 +95,6 @@ const fn locked(shared: u32, kept: Option<Owner>, asked: Owner) -> Option<u32> {
 /// - 後: NULL のハンドルとプロセス 0 からの解放は偽 (何もしない)、自分のブロックは真 @kani(shared_locks) @test(sake::guests shlmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(u32, Option<Owner>, Owner) -> Option<bool>)]
 const fn freed(shared: u32, kept: Option<Owner>, asked: Owner) -> Option<bool> {
     match locked(shared, kept, asked) {
         None => None,
@@ -112,7 +109,6 @@ const fn freed(shared: u32, kept: Option<Owner>, asked: Owner) -> Option<bool> {
 /// - 後: 単位の数に 1 を足した 2 倍 @kani(duplicate_sizes)
 ///
 /// 篩型で絞らない: 数はどの値でも (あふれれば拒む)
-#[flux_rs::spec(fn(usize) -> Option<u32>)]
 fn duplicate_size(units: usize) -> Option<u32> {
     u32::try_from(units).ok()?.checked_add(1)?.checked_mul(2)
 }
@@ -159,7 +155,6 @@ fn written(ctx: &mut Ctx<'_, '_, Shlwapi>, out: Va, block: u32, answer: u32) -> 
 /// - 後: 932 は置き換える表の文字、1252 は表の文字 @test(sake::guests shlmisc_matches_japanese_windows) @test(sake::guests shlmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 列はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&[u8], CodePage) -> Option<Vec<u16>>)]
 pub(super) fn converted(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
     match code_page {
         CodePage::Western => Some(bytes.iter().map(|&byte| western_unit(byte)).collect()),

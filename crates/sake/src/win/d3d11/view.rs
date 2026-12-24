@@ -63,7 +63,6 @@ impl Role {
     /// - 後: 種類の D3D11_BIND_FLAG と D3D11_FORMAT_SUPPORT @test(sake::guests d3d11make::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> (u32, u32))]
     const fn needs(self) -> (u32, u32) {
         match self {
             Role::Shader => (BIND_SHADER, SHADER),
@@ -80,7 +79,6 @@ impl Role {
     /// - 後: D3D11_SRV_DIMENSION・D3D11_RTV_DIMENSION・D3D11_DSV_DIMENSION・D3D11_UAV_DIMENSION の番号 @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_view_dimensions)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, Dimension) -> Option<u32>)]
     pub(super) const fn number(self, dimension: Dimension) -> Option<u32> {
         match (self, dimension) {
             (Role::Depth, Dimension::Line) => Some(1),
@@ -109,7 +107,6 @@ impl Role {
     /// - 後: [`Role::number`] の逆 @kani(d3d11_view_dimensions)
     ///
     /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
-    #[flux_rs::spec(fn(Self, u32) -> Option<Dimension>)]
     pub(super) fn dimension(self, number: u32) -> Option<Dimension> {
         [
             Dimension::Elements, Dimension::Line, Dimension::Lines, Dimension::Plane, Dimension::Planes, Dimension::Sampled, Dimension::Volume, Dimension::Cube,
@@ -188,7 +185,6 @@ pub(in crate::win) struct View {
 /// - 後: 最初の番号と、数え直した数 @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_view_ranges)
 ///
 /// 篩型で絞らない: 数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<(u32, u32)>)]
 pub(super) const fn part(all: u32, first: u32, count: u32) -> Option<(u32, u32)> {
     let Some(rest) = all.checked_sub(first) else {
         return None;
@@ -204,7 +200,6 @@ pub(super) const fn part(all: u32, first: u32, count: u32) -> Option<(u32, u32)>
 /// - 後: 最初の枚と枚の数 (6 の倍数) @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<(u32, u32)>)]
 fn cubes(array: u32, first: u32, count: u32) -> Option<(u32, u32)> {
     let rest = array.checked_sub(first)?;
     let count = if count == u32::MAX { rest.checked_div(6)? } else { count };
@@ -235,7 +230,6 @@ const fn natural(role: Role, resource: &Resource) -> Dimension {
 /// - 後: シェーダの見え方は段の範囲、他は一つの段。並びは枚の範囲 @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (外は拒む)
-#[flux_rs::spec(fn(Role, &Resource, Dimension, [u32; _]) -> Option<Range>)]
 fn range(role: Role, resource: &Resource, dimension: Dimension, asked: [u32; 4]) -> Option<Range> {
     let [a, b, c, d] = asked;
     let shader = role == Role::Shader;
@@ -264,7 +258,6 @@ fn range(role: Role, resource: &Resource, dimension: Dimension, asked: [u32; 4])
 /// - 後: 説明を渡さないのは、構造の並びのバッファの全ての要素だけ。構造の並びは形 0 で、順番の無い見え方の旗は末尾に足すか数えるかのどちらかまで。生の見え方は R32_TYPELESS で 4 語の倍数から、他は型のある形。1 つ以上の要素がバッファに収まる @test(sake::guests d3d11buffers::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn(Role, Id, &Resource, Option<[u32; _]>) -> Result<View, Refused>)]
 fn elements(role: Role, id: Id, resource: &Resource, desc: Option<[u32; 6]>) -> Result<View, Refused> {
     let [size, .., stride] = resource.desc[..] else {
         return Err(BAD);
@@ -306,7 +299,6 @@ fn elements(role: Role, id: Id, resource: &Resource, desc: Option<[u32; 6]>) -> 
 /// - 後: 説明が無ければ資源の全体、形 0 は資源の形。型の無い資源は仲間の型のある形だけ (32 ビットの形の順番の無い見え方は R32 の形も)、他は同じ形だけを受ける @test(sake::guests d3d11lines::the_default_host_matches_windows) @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn(Role, Id, &Resource, Option<[u32; _]>) -> Result<View, Refused>)]
 fn check(role: Role, id: Id, resource: &Resource, desc: Option<[u32; 6]>) -> Result<View, Refused> {
     let (bind, bits) = role.needs();
     if resource.shape == Shape::Buffer {
@@ -335,7 +327,6 @@ impl View {
     /// - 後: 形・次元の番号・(深さなら旗)・段・枚の語 @test(sake::guests d3d11make::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     fn described(&self) -> Vec<u32> {
         let Range { mips: (mip, mips), slices: (slice, slices) } = self.range;
         let mut words = vec![self.format, self.role.number(self.dimension).unwrap_or(0)];
@@ -360,7 +351,6 @@ impl View {
     ///
     /// # 契約
     /// - 後: 要素の見え方で、形が 0 か生の旗があるときだけ真 @test(sake::guests d3d11clears::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub(super) fn words(&self) -> bool {
         self.dimension == Dimension::Elements && (self.format == 0 || self.flags & RAW_VIEW != 0)
     }
@@ -394,7 +384,6 @@ impl Dxgi {
     }
 
     /// 面 `this` の、種類 `role` の見え方の番号。
-    #[flux_rs::spec(fn(&Self, &str, u32, Role) -> Result<(Id, &View), End>)]
     pub(super) fn view(&self, api: &'static str, this: u32, role: Role) -> Result<(Id, &View), End> {
         let id = self.id(api, this)?;
         self.view_of(id).filter(|view| view.role == role).map(|view| (id, view)).ok_or(unsupported(api, D3d11Case::NotView))

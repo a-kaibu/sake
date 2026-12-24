@@ -109,7 +109,6 @@ pub(super) fn set_region(ctx: &mut Ctx<'_, '_, User>, handle: Hgdi, region: Regi
 /// - 後: 領域なら真 @test(sake::guests fullwin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, u32) -> bool)]
 pub(super) fn is_region(ctx: &Ctx<'_, '_, User>, handle: u32) -> bool {
     ctx.view().gdi32.region(Hgdi(handle)).is_some()
 }
@@ -121,7 +120,6 @@ pub(super) fn is_region(ctx: &Ctx<'_, '_, User>, handle: u32) -> bool {
 /// - 後: 領域の互いに重ならない矩形 @test(sake::guests validate::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, u32) -> Option<Vec<Area>>)]
 pub(super) fn region_areas(ctx: &Ctx<'_, '_, User>, handle: u32) -> Option<Vec<Area>> {
     let region = ctx.view().gdi32.region(Hgdi(handle))?;
     Some(region.areas().to_vec())
@@ -162,7 +160,6 @@ pub(super) fn is_memory_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> bool {
 /// - 後: ビットマップの幅と高さ (画素) @test(sake::guests dialog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Option<(u32, u32)>)]
 pub(super) fn bitmap_size(ctx: &Ctx<'_, '_, User>, bitmap: Hgdi) -> Option<(u32, u32)> {
     ctx.view().gdi32.bitmap(bitmap).map(crate::win::gdi32::Bitmap::size)
 }
@@ -241,7 +238,6 @@ pub(super) fn add_atom(ctx: &mut Ctx<'_, '_, User>, name: &[u16]) -> Option<u16>
 /// - 後: 名前のアトム @test(the_atoms_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &[u16]) -> Option<u16>)]
 pub(super) fn find_atom(ctx: &Ctx<'_, '_, User>, name: &[u16]) -> Option<u16> {
     ctx.view().kernel32.atoms.find(name)
 }
@@ -359,7 +355,6 @@ pub(super) fn api_gate(ctx: &mut Ctx<'_, '_, User>, dll: crate::win::api::Dll, n
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&Ctx<User>) -> bool)]
 pub(super) fn comctl32_loaded(ctx: &Ctx<'_, '_, User>) -> bool {
     table_loaded(ctx, "comctl32")
 }
@@ -371,7 +366,6 @@ pub(super) fn comctl32_loaded(ctx: &Ctx<'_, '_, User>) -> bool {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&Ctx<User>, &str) -> bool)]
 pub(super) fn table_loaded(ctx: &Ctx<'_, '_, User>, stem: &str) -> bool {
     ctx.view().table_loaded(stem)
 }
@@ -413,7 +407,6 @@ pub(super) fn base_units(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) -> Result<(i32
 /// - 後: [`crate::win::gdi32::Gdi::edit_margin`] と同じ @test(sake::guests dxmenuja::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Result<i32, crate::win::gdi32::text::font::BaseUnitsError>)]
 pub(super) fn edit_margin(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Result<i32, crate::win::gdi32::text::font::BaseUnitsError> {
     ctx.view().gdi32.edit_margin(font)
 }
@@ -425,7 +418,6 @@ pub(super) fn edit_margin(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Result<i32, cr
 /// - 後: [`crate::win::gdi32::Gdi::logfont_of`] と同じ @test(sake::guests sfxpress::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Option<[u8; 60]>)]
 pub(super) fn logfont(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Option<[u8; 60]> {
     ctx.view().gdi32.logfont_of(font)
 }
@@ -450,7 +442,6 @@ pub(super) fn delete_font(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) {
 /// - 後: 外して付け直していなければ真 @test(sake::guests showpopcap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> bool)]
 pub(super) fn ime_detached(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
     ctx.view().imm32.detached(hwnd)
 }
@@ -574,7 +565,6 @@ pub(super) fn select_font(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, font: u32) {
 /// - 後: 文字の色と背景の色 @test(sake::guests ctlpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Option<(ColorRef, ColorRef)>)]
 pub(super) fn dc_colors(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Option<(ColorRef, ColorRef)> {
     ctx.view().gdi32.control_colors(dc)
 }
@@ -600,7 +590,6 @@ pub(super) fn set_dc_colors(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, text: crate::
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Hgdi, &[u8]) -> Result<crate::win::gdi32::look::TextSize, End>)]
 pub(super) fn text_size(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8]) -> Result<crate::win::gdi32::look::TextSize, End> {
     crate::win::gdi32::look::text_size(&ctx.view().gdi32, dc.0, text)
 }
@@ -628,7 +617,6 @@ pub(super) fn draw_look(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, ops: &[crate::win
 /// - 後: kernel32 の並びの順 @test(sake::guests dxmenu::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[u8], &[u8], crate::run::CodePage) -> Option<core::cmp::Ordering>)]
 pub(super) fn text_order(first: &[u8], second: &[u8], code_page: crate::run::CodePage) -> Option<core::cmp::Ordering> {
     crate::win::kernel32::sortkey::text_order(first, second, code_page)
 }
@@ -679,7 +667,6 @@ pub(super) fn read_cursor_file(ctx: &mut Ctx<'_, '_, User>, path: &HostPath) -> 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
-#[flux_rs::spec(fn(IoOutcome, u64, &[u8]) -> Result<Option<&[u8]>, End>)]
 pub(super) fn whole_cursor_bytes(outcome: IoOutcome, expected: u64, data: &[u8]) -> Result<Option<&[u8]>, End> {
     crate::win::kernel32::file::whole_bytes(outcome, expected, data)
 }
@@ -691,7 +678,6 @@ pub(super) fn whole_cursor_bytes(outcome: IoOutcome, expected: u64, data: &[u8])
 /// - 後: 文字列の幅と tmHeight @test(sake::guests drawtext::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &str, u32, &[u8]) -> Result<(i32, i32), End>)]
 pub(super) fn text_extent(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32, bytes: &[u8]) -> Result<(i32, i32), End> {
     crate::win::gdi32::text::text_extent(&ctx.view().gdi32, api, dc, bytes)
 }
@@ -721,7 +707,6 @@ pub(super) fn font_height(ctx: &mut Ctx<'_, '_, User>, api: &'static str, font: 
 ///
 /// 篩型で絞らない: 種類の印はどのビットでも (写すだけ)
 #[must_use]
-#[flux_rs::spec(fn(&Ctx<User>) -> u32)]
 pub(super) const fn common_controls(ctx: &Ctx<'_, '_, User>) -> u32 {
     ctx.view().comctl32.registered
 }

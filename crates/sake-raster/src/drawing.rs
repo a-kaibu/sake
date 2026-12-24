@@ -65,7 +65,6 @@ impl Stroke {
     /// - 後: 分け持っている画素 @test(a_long_list_is_painted)
     ///
     /// 篩型で絞らない: 画素はどの値でも (そのまま渡すだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<&Rc<Vec<u8>>>)]
     const fn texels(&self) -> Option<&Rc<Vec<u8>>> {
         match self {
             Stroke::Triangle { shade: Shade::Texture { sheet, .. }, .. } => Some(&sheet.texels),
@@ -102,7 +101,6 @@ impl Drawing {
     /// - 後: 幅 `width`、高さ `height` の、命令の無い面 @test(sake::guests d3d9init::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (画素は塗るときに作る)
-    #[flux_rs::spec(fn(u16, u16, bool) -> Self)]
     #[must_use]
     pub fn new(width: u16, height: u16, alpha: bool) -> Self {
         Drawing { width, height, alpha, base: Rc::default(), plain: Some(0), strokes: Rc::default(), strip: false, held: 0 }
@@ -115,7 +113,6 @@ impl Drawing {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (16 ビットどうしなのであふれない)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn bytes(&self) -> usize {
         host_len(u32::from(self.width)).saturating_mul(host_len(u32::from(self.height))).saturating_mul(4)
     }
@@ -239,7 +236,6 @@ impl Drawing {
     ///
     /// 篩型で絞らない: 画素はどの値でも (そのまま渡すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> Vec<u8>)]
     pub fn into_pixels(mut self) -> Vec<u8> {
         self.settle();
         Rc::unwrap_or_clone(self.base)

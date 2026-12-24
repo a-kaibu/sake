@@ -36,20 +36,17 @@ const _: () = assert!(REGION_BASE + 4 <= SCRATCH && SLOTS.is_multiple_of(8), "�
 ///
 /// 篩型で絞らない: 欄の数は CPU の種類ごとに違う
 #[must_use]
-#[flux_rs::spec(fn(u32) -> u32)]
 pub const fn slot(index: u32) -> u32 {
     SLOTS.saturating_add(index.saturating_mul(8))
 }
 
 /// 状態の記憶の `offset` から 8 バイトの整数。
-#[flux_rs::spec(fn(&[u8], u32) -> Option<u64>)]
 pub(super) fn word(bytes: &[u8], offset: u32) -> Option<u64> {
     let at = usize::try_from(offset).ok()?;
     bytes.get(at..)?.first_chunk::<8>().map(|word| u64::from_le_bytes(*word))
 }
 
 /// 状態の記憶の `offset` から 16 バイトの整数。
-#[flux_rs::spec(fn(&[u8], u32) -> Option<u128>)]
 pub(super) fn vector(bytes: &[u8], offset: u32) -> Option<u128> {
     let at = usize::try_from(offset).ok()?;
     bytes.get(at..)?.first_chunk::<16>().map(|vector| u128::from_le_bytes(*vector))
@@ -79,7 +76,6 @@ pub(super) fn begin(bytes: &mut [u8], next: u64, bases: Bases) {
 /// - 後: フラグの値 @test(an_unknown_lazy_code_changes_nothing)
 ///
 /// 篩型で絞らない: 欄の番号はどの値でも (外なら拒む)
-#[flux_rs::spec(fn(&[u8], u32) -> Option<u32>)]
 pub(super) fn flags<O: LazyFlags>(bytes: &[u8], index: u32) -> Option<u32> {
     let stored = u32::try_from(word(bytes, slot(index))?).ok()?;
     // 番号の欄の後の 4 バイトは表の先頭。

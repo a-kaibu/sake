@@ -20,7 +20,6 @@ pub(super) struct ScanEdge {
 
 impl ScanEdge {
     /// 上端から下端までの辺を作る。
-    #[flux_rs::spec(fn((i64, i64), (i64, i64), bool) -> ScanEdge)]
     fn new(top: (i64, i64), bottom: (i64, i64), down: bool) -> ScanEdge {
         let dy = bottom.1.saturating_sub(top.1);
         let dx = bottom.0.saturating_sub(top.0);

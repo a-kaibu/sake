@@ -27,7 +27,6 @@ pub(super) const WM_SHOWWINDOW: u32 = 0x0018;
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[must_use]
-#[flux_rs::spec(fn(&User, Hwnd) -> Option<&Window>)]
 pub(in crate::win::user32) fn quiet_child(user: &User, hwnd: Hwnd) -> Option<&Window> {
     let window = user.window(hwnd.0)?;
     let (Family::Child { parent, .. }, Role::Control(_)) = (window.family, &window.role) else { return None };
@@ -42,7 +41,6 @@ pub(in crate::win::user32) fn quiet_child(user: &User, hwnd: Hwnd) -> Option<&Wi
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[must_use]
-#[flux_rs::spec(fn(&User, Hwnd, bool) -> Option<(bool, Vec<Step>)>)]
 pub(in crate::win::user32) fn change(user: &User, hwnd: Hwnd, show: bool) -> Option<(bool, Vec<Step>)> {
     let was = quiet_child(user, hwnd)?.style & WS_VISIBLE != 0;
     let steps = if was == show {

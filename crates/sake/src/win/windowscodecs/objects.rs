@@ -143,7 +143,6 @@ impl Object {
     /// - 後: 物の種類ごとの面 @kani(wic_faces_answer_themselves)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(&Self) -> Face)]
     pub(super) const fn face(&self) -> Face {
         match self {
             Object::Factory => Face::Factory,
@@ -168,7 +167,6 @@ impl Object {
     /// - 後: ビットマップ、切り抜きと JPEG でない絵の他は `Filter` (絵の源でない物は源にならない) @test(sake::guests wicscaler::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(&Self) -> Kind)]
     pub(super) fn kind(&self) -> Kind {
         match self {
             Object::Bitmap(_) => Kind::Bitmap,
@@ -190,7 +188,6 @@ impl Object {
     /// - 後: 物を消すときに減らすポインタ @test(sake::guests wicedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     fn holds(&self) -> Vec<u32> {
         match self {
             Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) => Vec::new(),
@@ -234,7 +231,6 @@ impl From<Refusal> for Halt {
 /// - 後: 終わりまで進めば S_OK、途中の答えはその答え @test(sake::guests wicbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 結果はどれでも (写すだけ)
-#[flux_rs::spec(fn(Result<(), Halt>) -> Result<Reply, End>)]
 pub(super) fn settled(result: Result<(), Halt>) -> Result<Reply, End> {
     match result {
         Ok(()) => Ok(Reply::Return(S_OK)),
@@ -250,7 +246,6 @@ pub(super) fn settled(result: Result<(), Halt>) -> Result<Reply, End> {
 /// - 後: `addr` は NULL でない @test(sake::guests wicbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(Va) -> Result<(), Halt>)]
 pub(super) fn given(addr: Va) -> Result<(), Halt> {
     if addr.get() == 0 { Err(Refusal::InvalidArgument.into()) } else { Ok(()) }
 }
@@ -302,7 +297,6 @@ pub(super) fn write(ctx: &mut Ctx<'_, '_, Windowscodecs>, addr: Va, bytes: &[u8]
 /// - 後: 物の種類と状態を貸す @test(sake::guests wicbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<&Object, End>)]
 pub(super) fn object<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c Object, End> {
     ctx.dll().objects.kind_ref(this).ok_or(unsupported(api, WindowscodecsCase::NotWicObject))
 }
@@ -328,7 +322,6 @@ pub(super) fn object_mut<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'sta
 /// - 後: パレットの写し @test(sake::guests wicpalette::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<Palette, Halt>)]
 pub(super) fn palette_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32) -> Result<Palette, Halt> {
     given(Va::new(addr))?;
     if let Object::Palette(palette) = object(ctx, api, addr)? { Ok(palette.clone()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject).into()) }
@@ -383,7 +376,6 @@ const fn interface(face: Face) -> &'static Interface {
 /// - 後: 答える面。答えないと測った IID は `None` @kani(wic_faces_answer_themselves) @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
-#[flux_rs::spec(fn(Face, [u8; 16]) -> Result<Option<Face>, WindowscodecsCase>)]
 fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, WindowscodecsCase> {
     let asked = match iid {
         IID_IUNKNOWN => {

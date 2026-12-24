@@ -53,7 +53,6 @@ pub(in crate::win::gdi32) fn set_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, 
 /// - 後: x と y を下の桁から並べた 8 バイト @kani(gdi_origin_bytes)
 ///
 /// 篩型で絞らない: 座標はどの値でも (並べるだけ)
-#[flux_rs::spec(fn((i32, i32)) -> [u8; _])]
 pub(in crate::win::gdi32) const fn origin_bytes((x, y): (i32, i32)) -> [u8; 8] {
     let ([a, b, c, d], [e, f, g, h]) = (x.to_le_bytes(), y.to_le_bytes());
     [a, b, c, d, e, f, g, h]
@@ -78,7 +77,6 @@ pub(in crate::win::gdi32) fn get_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, 
 }
 
 /// クリップ用の対角の 2 点を、装置の座標で左上と右下にそろえる。
-#[flux_rs::spec(fn(&DcState, [i32; 4]) -> Area)]
 pub(super) fn clip_rect(dc: &DcState, [x0, y0, x1, y1]: [i32; 4]) -> Area {
     let (x0, y0) = dc.device(x0, y0);
     let (x1, y1) = dc.device(x1, y1);
@@ -103,7 +101,6 @@ pub(in crate::win::gdi32) fn intersect_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc
 }
 
 /// DC `dc` の見える領域 — 面の全体をシステムの clip と DC の clip で切ったもの。
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<(&DcState, Area, Region), End>)]
 fn visible<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<(&'a DcState, Area, Region), End> {
     let current = dc_ref_of(ctx.dll(), api, dc)?;
     let bounds = surface_bounds(ctx, api, current)?;

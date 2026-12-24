@@ -26,7 +26,6 @@ impl Focus {
     /// - 拒む: なし
     /// - 後: 持つウィンドウ。無ければ `None` @test(sake::guests childnest::the_default_host_matches_windows)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> Option<Hwnd>)]
     pub const fn hwnd(self) -> Option<Hwnd> {
         self.0
     }

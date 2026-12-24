@@ -98,7 +98,6 @@ pub enum Scale {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Scale, u32, u32, u32) -> Option<u32>)]
 pub fn scale_index(scale: Scale, from: u32, to: u32, i: u32) -> Option<u32> {
     if i >= to {
         return None;
@@ -136,7 +135,6 @@ pub fn scale_index(scale: Scale, from: u32, to: u32, i: u32) -> Option<u32> {
 /// - 後: 転送元の画素の番号 (転送元の大きさより小さい) @kani(ddraw_scaled_pixels_stay_in_the_source) @test(sake::guests ddscale::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (届かなければ None で返す全関数)
-#[flux_rs::spec(fn(u32, u32, u32, bool) -> Option<u32>)]
 fn device_index(from: u32, to: u32, i: u32, late: bool) -> Option<u32> {
     let last = from.checked_sub(1)?;
     // 拡大の歩みは、端の画素から端の画素まで。
@@ -179,7 +177,6 @@ pub struct Within {
 #[must_use]
 ///
 /// 篩型で絞らない: 座標はどの値でも (全関数)
-#[flux_rs::spec(fn(Format, Rect, Rect, bool) -> Within)]
 pub fn within(format: Format, from: Rect, to: Rect, plain: bool) -> Within {
     const NONE: Within = Within { extra: 0, floor: false };
     if from.overlap(to).is_none() {
@@ -372,7 +369,6 @@ impl Work<'_> {
     /// - 後: [`Transfer::scales`] の横の写像の列の位置 @test(transfers_follow_the_pixel_model)
     ///
     /// 篩型で絞らない: 座標はどの値でも (全関数)
-    #[flux_rs::spec(fn(&Self, i32) -> Option<usize>)]
     fn column(&self, x: i32) -> Option<usize> {
         let Transfer { from, to, mirror, .. } = self.transfer;
         let format = self.source.plane.format();
@@ -391,7 +387,6 @@ impl Work<'_> {
     /// - 後: [`Transfer::scales`] の縦の写像の行から後 @test(transfers_follow_the_pixel_model)
     ///
     /// 篩型で絞らない: 座標はどの値でも (全関数)
-    #[flux_rs::spec(fn(&Self, Plane, i32) -> Option<&[u8]>)]
     fn line(&self, plane: Plane, y: i32) -> Option<&[u8]> {
         let Transfer { from, to, mirror, .. } = self.transfer;
         let (_, down) = self.transfer.scales(plane.format());
@@ -562,7 +557,6 @@ pub fn stretch(dst: &mut [u8], plane: Plane, corner: Point<i32>, source: Source<
 /// - 後: `to` - `from` (32 ビットの全ての座標の組で正しい) @kani(ddraw_distances_cover_every_coordinate)
 ///
 /// 篩型で絞らない: 座標はどの値でも (届かなければ None で返す全関数)
-#[flux_rs::spec(fn(i32, i32) -> Option<u32>)]
 pub(super) const fn distance(from: i32, to: i32) -> Option<u32> {
     if to < from { None } else { Some(to.abs_diff(from)) }
 }

@@ -72,7 +72,6 @@ pub enum Item {
 /// - 後: 1 から 12 @test(sake::guests varday::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&str) -> Option<u32>)]
 fn month(word: &str) -> Option<u32> {
     if word.len() < MONTH_LETTERS {
         return None;
@@ -95,7 +94,6 @@ struct Scanner<'a> {
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varday::the_default_host_matches_windows) @test(sake::guests varjapan::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&[u16], Locale) -> Result<Vec<Item>, Refused>)]
 pub fn items(units: &[u16], locale: Locale) -> Result<Vec<Item>, Refused> {
     let mut scanner = Scanner { cursor: Cursor::new(units, locale), items: Vec::new(), apart: false };
     loop {

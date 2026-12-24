@@ -11,7 +11,6 @@ use crate::run::Screen;
 /// - 後: SM_CXSCREEN・SM_CXFULLSCREEN・SM_CXMAXTRACK・SM_CXMAXIMIZED・SM_CXVIRTUALSCREEN は幅の差、SM_CYSCREEN・SM_CYFULLSCREEN・SM_CYMAXTRACK・SM_CYMAXIMIZED・SM_CYVIRTUALSCREEN は高さの差だけ動かした値 @test(sake::guests screenhd::the_default_host_matches_windows) @kani(user_screen_metrics_follow_the_screen)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (足すだけ)
-#[flux_rs::spec(fn(Screen, i32, i32) -> i32)]
 pub(in crate::win::user32) const fn on_screen(screen: Screen, index: i32, value: i32) -> i32 {
     let ((width, height), (measured_width, measured_height)) = (screen.size(), Screen::Xga.size());
     match index {
@@ -28,7 +27,6 @@ pub(in crate::win::user32) const fn on_screen(screen: Screen, index: i32, value:
 #[must_use]
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(Screen, Insets) -> Vec<u8>)]
 pub fn min_max(screen: Screen, insets: Insets) -> Vec<u8> {
     let border = insets.border.saturating_add(insets.edge);
     let (width, height) = screen.size();
@@ -59,7 +57,6 @@ pub fn min_max(screen: Screen, insets: Insets) -> Vec<u8> {
 #[must_use]
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(Rect, &[u8]) -> Option<Rect>)]
 pub fn tracked(rect: Rect, info: &[u8]) -> Option<Rect> {
     super::track(rect, info).map(floored)
 }
@@ -70,7 +67,6 @@ pub fn tracked(rect: Rect, info: &[u8]) -> Option<Rect> {
 /// - 後: 左上は同じで、幅と高さがその値より小さければその値 @kani(user_tracked_floor)
 ///
 /// 篩型で絞らない: 長方形はどの値でも (比べて足すだけ)
-#[flux_rs::spec(fn(Rect) -> Rect)]
 pub(in crate::win::user32) fn floored(rect: Rect) -> Rect {
     Rect { right: rect.right.max(rect.left.saturating_add(MIN_TRACK.0)), bottom: rect.bottom.max(rect.top.saturating_add(MIN_TRACK.1)), ..rect }
 }

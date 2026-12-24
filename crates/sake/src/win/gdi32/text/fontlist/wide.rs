@@ -50,7 +50,6 @@ pub(super) struct WideListed {
 /// - 後: 名前の単位を前から置き、残りは 0。収まらない単位は落とす @kani(gdi_wide_name_field) @test(sake::guests widefont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&[u16]) -> [u16; _])]
 fn field<const ROOM: usize>(name: &[u16]) -> [u16; ROOM] {
     let mut units = [0; ROOM];
     for (slot, unit) in units.iter_mut().zip(name) {
@@ -65,7 +64,6 @@ fn field<const ROOM: usize>(name: &[u16]) -> [u16; ROOM] {
 /// - 後: 名前は各々の欄の NUL の後ろが 0 @test(sake::guests widefont_matches_japanese_windows) @test(sake::guests fontfamw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&[u32; 7], (&[u16], &[u16], &[u16])) -> Vec<u8>)]
 fn log_font_bytes(font: &[u32; 7], (face, full, style): (&[u16], &[u16], &[u16])) -> Vec<u8> {
     let mut bytes = le_bytes(font);
     let mut put = |units: &[u16]| bytes.extend(units.iter().flat_map(|unit| unit.to_le_bytes()));
@@ -82,7 +80,6 @@ impl WideListed {
     /// - 後: LOGFONTW の名前の前の 7 語、名前、全体の名前、形の名前、文字集合の名前 (各々 NUL の後ろは 0) @test(sake::guests widefont_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     pub(super) fn enum_log_font(&self) -> Vec<u8> {
         let mut bytes = log_font_bytes(&self.font, (self.face, self.full, self.style));
         bytes.extend(field::<32>(self.script).iter().flat_map(|unit| unit.to_le_bytes()));
@@ -95,7 +92,6 @@ impl WideListed {
     /// - 後: 25 語 @test(sake::guests widefont_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     pub(super) fn metrics(&self) -> Vec<u8> {
         self.metric.iter().flat_map(|word| word.to_le_bytes()).collect()
     }
@@ -108,7 +104,6 @@ impl WideListed {
 /// - 後: 表の書体 @test(sake::guests widefont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(usize, u16) -> Option<&WideListed>)]
 pub(super) fn listed(list: usize, index: u16) -> Option<&'static WideListed> {
     WIDE_LISTS_932.get(list).and_then(|(_, _, rows)| rows.get(usize::from(index)))
 }
@@ -120,7 +115,6 @@ pub(super) fn listed(list: usize, index: u16) -> Option<&'static WideListed> {
 /// - 後: 文字集合と名前の同じ列挙の番号と、その書体の数 @test(sake::guests widefont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(CodePage, u8, &[u16]) -> Option<(usize, u16)>)]
 fn measured(page: CodePage, charset: u8, face: &[u16]) -> Option<(usize, u16)> {
     match page {
         CodePage::Japanese => {
@@ -177,7 +171,6 @@ impl WideFamily {
     /// - 後: LOGFONTW の名前の前の 7 語、名前、全体の名前、形の名前 (各々 NUL の後ろは 0) @test(sake::guests fontfamw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     pub(super) fn enum_log_font(&self) -> Vec<u8> {
         let [face, full, style] = self.names.map(|name| name.encode_utf16().collect::<Vec<u16>>());
         log_font_bytes(&self.font, (&face, &full, &style))
@@ -189,7 +182,6 @@ impl WideFamily {
     /// - 後: 測った語 @test(sake::guests fontfamw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     pub(super) fn metrics(&self) -> Vec<u8> {
         self.metric.iter().flat_map(|word| word.to_le_bytes()).collect()
     }
@@ -202,7 +194,6 @@ impl WideFamily {
 /// - 後: 名前 (`None` は NULL) が大文字と小文字 (ASCII) を除いて同じ測った列挙の番号の列。NULL の他は二つの関数で同じ @test(sake::guests fontfamw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(CodePage, bool, Option<&[u8]>) -> Option<&[u16]>)]
 fn measured_family(page: CodePage, fonts: bool, family: Option<&[u8]>) -> Option<&'static [u16]> {
     match page {
         CodePage::Western => {

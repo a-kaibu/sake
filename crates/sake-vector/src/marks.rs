@@ -25,7 +25,6 @@ impl Flags {
     /// - 後: 1 の桁が縁を引かない旗、2 の桁が角を丸める旗 @kani(d2d_marks_read_flags)
     ///
     /// 篩型で絞らない: 語はどの値でも (桁を見るだけ)
-    #[flux_rs::spec(fn(u32) -> Flags)]
     #[must_use]
     pub const fn of(flags: u32) -> Flags {
         Flags { hidden: flags & 1 != 0, round: flags & 2 != 0 }
@@ -74,7 +73,6 @@ impl Run {
     /// - 後: 閉じた輪郭は丸い。引かない線の次から始まる並びの始めは平らで、終わりの側だけを描く @test(sake::guests d2dmark::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 端はどれでも (選ぶだけ)
-    #[flux_rs::spec(fn(&Self, [Cap; 2], Cap) -> [Cap; 2])]
     #[must_use]
     pub const fn still(&self, [begin, finish]: [Cap; 2], dash: Cap) -> [Cap; 2] {
         let [start, end] = self.rims;
@@ -90,7 +88,6 @@ type Stretched = [usize; 2];
 /// # 契約
 /// - 拒む: 引く線が残っていなければ `None`
 /// - 後: 範囲の中は引く線だけで、範囲の前と次は引かない線か並びの端 @kani(d2d_marks_split_runs)
-#[flux_rs::spec(fn(&[Flags], usize) -> Option<[usize; 2]>)]
 fn stretch(marks: &[Flags], from: usize) -> Option<Stretched> {
     let mut start = None;
     for (index, mark) in marks.iter().enumerate().skip(from) {
@@ -110,7 +107,6 @@ impl Contour {
     /// - 後: 旗を置いていなければ [`Flags::PLAIN`] @test(sake::guests d2ddash::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (無い番号は旗が無い)
-    #[flux_rs::spec(fn(&Self, usize) -> Flags)]
     #[must_use]
     pub fn mark(&self, index: usize) -> Flags {
         self.marks.get(index).copied().unwrap_or(Flags::PLAIN)

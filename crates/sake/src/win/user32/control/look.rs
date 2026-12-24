@@ -152,7 +152,6 @@ pub struct Arrow {
 /// - 後: 16・17・19 は幅 5 の 3 行、20 からは幅 7 の 4 行。21 からは位置が左から 5、上から 7 と、21 を超えた分の半分 (切り捨て) の和 @test(sake::guests comboface::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows) @kani(user_combo_arrow)
 ///
 /// 篩型で絞らない: 高さはどの値でも (表を引いて足すだけ)
-#[flux_rs::spec(fn(u32) -> Option<Arrow>)]
 #[must_use]
 pub fn arrow_of(height: u32) -> Option<Arrow> {
     match height {
@@ -171,7 +170,6 @@ pub fn arrow_of(height: u32) -> Option<Arrow> {
 /// - 後: 箱の幅 13 と 2 と、`digit` の半分 (切り捨て) の和。guest/dxmenu.golden は 4 で 17、guest/dxmenuja.golden と guest/ctlpaint.golden は 6 で 18、guest/ctlpaint.golden は 8 で 19 @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 幅はどの値でも (飽和する)
-#[flux_rs::spec(fn(i64) -> i64)]
 #[must_use]
 pub const fn check_text(digit: i64) -> i64 {
     BOX.saturating_add(CHECK_GAP).saturating_add(digit.wrapping_div(2))
@@ -183,7 +181,6 @@ pub const fn check_text(digit: i64) -> i64 {
 /// - 後: 四辺を内へ `by` 動かした矩形 @kani(user_look_nested)
 ///
 /// 篩型で絞らない: 座標はどの値でも (飽和する)
-#[flux_rs::spec(fn(Area, i64) -> Area)]
 #[must_use]
 pub const fn nested(area: Area, by: i64) -> Area {
     Area { left: area.left.saturating_add(by), top: area.top.saturating_add(by), right: area.right.saturating_sub(by), bottom: area.bottom.saturating_sub(by) }
@@ -242,7 +239,6 @@ fn write_disabled(ops: &mut Vec<Op>, label: &Label, at: (i64, i64)) {
 /// - 後: (`room` - `size`) / 2 (0 へ向けて切り捨て) @kani(user_control_face)
 ///
 /// 篩型で絞らない: 長さはどの値でも (飽和する)
-#[flux_rs::spec(fn(i64, i64) -> i64)]
 #[must_use]
 pub const fn middle(room: i64, size: i64) -> i64 {
     room.saturating_sub(size).wrapping_div(2)
@@ -387,7 +383,6 @@ fn arrow(ops: &mut Vec<Op>, at: (i64, i64), rows: i64, ink: Color) {
 /// - 後: 文字の左端から幅より 1 だけ広い、行の高さの矩形 @test(sake::guests dlgstart::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 座標はどの値でも (飽和する)
-#[flux_rs::spec(fn(&Label, i64) -> Area)]
 #[must_use]
 pub const fn chosen_area(label: &Label, left: i64) -> Area {
     Area { left, top: 0, right: left.saturating_add(label.size.width).saturating_add(1), bottom: label.size.height }
@@ -399,7 +394,6 @@ pub const fn chosen_area(label: &Label, left: i64) -> Area {
 /// - 後: 幅 1、行の高さの矩形 @test(sake::guests dlgstart::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 座標はどの値でも (飽和する)
-#[flux_rs::spec(fn(TextSize, i64, i64) -> Area)]
 #[must_use]
 pub const fn caret_area(size: TextSize, left: i64, before: i64) -> Area {
     let at = left.saturating_add(before);
@@ -436,7 +430,6 @@ pub fn rich_frame(area: Area) -> Vec<Op> {
 /// - 後: `room` × (`pos` - `low`) / (`high` - `low`) に最も近い数。`room` - 1 を超えず、範囲が空なら 0 @kani(user_progress_length) @test(sake::guests sfxpress::the_default_host_matches_windows) @test(sake::guests dlgstart::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (範囲に収める)
-#[flux_rs::spec(fn(u32, i32, i32, i32) -> i64)]
 #[must_use]
 pub fn progress_length(room: u32, low: i32, high: i32, pos: i32) -> i64 {
     let Some(whole) = NonZeroU64::new(u64::from(high.abs_diff(low))).filter(|_| low < high) else { return 0 };
@@ -452,7 +445,6 @@ pub fn progress_length(room: u32, low: i32, high: i32, pos: i32) -> i64 {
 /// - 後: 全体が COLOR_3DFACE で、棒の長さ `length` が COLOR_HIGHLIGHT @test(sake::guests dlgstart::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (飽和する)
-#[flux_rs::spec(fn((u32, u32), i64) -> Vec<Op>)]
 #[must_use]
 pub fn progress_ops((width, height): (u32, u32), length: i64) -> Vec<Op> {
     let whole = Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) };
@@ -469,7 +461,6 @@ pub fn progress_ops((width, height): (u32, u32), length: i64) -> Vec<Op> {
 /// - 後: モジュールの説明の形の、描く順の並び @test(sake::guests dxmenu::the_default_host_matches_windows) @test(the_edge_gives_the_corners_to_the_lower_right)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (飽和する)
-#[flux_rs::spec(fn(Look, (u32, u32), &Label, Paints) -> Vec<Op>)]
 #[must_use]
 pub fn ops(look: Look, (width, height): (u32, u32), label: &Label, paints: Paints) -> Vec<Op> {
     let whole = Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) };
@@ -516,7 +507,6 @@ pub struct Mnemonic {
 /// - 後: & を除いた文字と、最後に & の付いた文字のバイトの範囲 @test(ampersands_mark_the_next_letter) @test(sake::guests dxmenu::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn<L>(&[u8], L) -> Mnemonic)]
 #[must_use]
 pub fn mnemonic<L: Fn(u8) -> bool>(text: &[u8], lead: L) -> Mnemonic {
     let mut found = Mnemonic::default();

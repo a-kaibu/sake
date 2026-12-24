@@ -16,7 +16,6 @@ use crate::win::state;
 /// - 後: 面の中の行だけ。上から並ぶ DIB はそのまま、他は裏返す @test(sake::guests gldib::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: どの行でも (面の外は除く)
-#[flux_rs::spec(fn(&Pixels, Range<u32>) -> (Range<u32>, bool))]
 fn placed(pixels: &Pixels, rows: Range<u32>) -> (Range<u32>, bool) {
     let height = pixels.layout().height();
     let (start, end) = (rows.start.min(height), rows.end.min(height));

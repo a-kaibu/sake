@@ -76,7 +76,6 @@ impl Scene {
     /// - 後: 積んだ数から外した数を引いた数 @kani(d2d_first_error_ends_the_frame)
     ///
     /// 篩型で絞らない: 数はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     #[must_use]
     pub const fn depth(&self) -> usize {
         self.depth

@@ -7,7 +7,6 @@ use crate::win::cases::D2d1Case;
 use crate::win::ole32::com::{IID_IUNKNOWN, guid};
 
 /// IID の 16 バイトを下の桁から並べた数。数で比べれば、バイトを一つずつ比べない。
-#[flux_rs::spec(fn(u32, u16, u16, [u8; 8]) -> u128)]
 const fn known(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> u128 {
     u128::from_le_bytes(guid(data1, data2, data3, data4))
 }
@@ -16,7 +15,6 @@ const fn known(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> u128 {
 pub(super) const UNKNOWN: u128 = u128::from_le_bytes(IID_IUNKNOWN);
 
 /// Direct2D 1.0 の IID の、初めの語の他の 12 バイト。
-#[flux_rs::spec(fn(u32) -> u128)]
 const fn first(data1: u32) -> u128 {
     known(data1, 0x12E2, 0x11DC, [0x9F, 0xED, 0x00, 0x11, 0x43, 0xA0, 0x55, 0xF9])
 }
@@ -196,7 +194,6 @@ pub(super) enum Wanted {
 ///
 /// # 契約
 /// - 後: 種類のインターフェイスとその親の IID @kani(d2d_interfaces)
-#[flux_rs::spec(fn(Class) -> &[u128])]
 pub(super) const fn answered(class: Class) -> &'static [u128] {
     match class {
         Class::Factory => &[FACTORY, FACTORY1, FACTORY2],
@@ -227,7 +224,6 @@ pub(super) const fn answered(class: Class) -> &'static [u128] {
 /// - 後: IUnknown と、その種類のインターフェイスとその親は `Main`、工場の ID2D1Multithread は `Multithread`、描画先の ID2D1DeviceContext は `Context`、ID2D1GdiInteropRenderTarget は `Interop`、測った他の IID は `Refused` @kani(d2d_interfaces) @test(sake::guests d2dfact::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
-#[flux_rs::spec(fn(Class, [u8; 16]) -> Result<Wanted, D2d1Case>)]
 pub(super) fn wanted(class: Class, iid: [u8; 16]) -> Result<Wanted, D2d1Case> {
     let iid = u128::from_le_bytes(iid);
     if iid == UNKNOWN || answered(class).contains(&iid) {

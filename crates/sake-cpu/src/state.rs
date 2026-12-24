@@ -209,7 +209,6 @@ impl RegRef {
     ///
     /// 篩型で絞らない: 命令の生の番号なので、どのバイトも受け取って下位のビットを読む
     #[must_use]
-    #[flux_rs::spec(fn(Width, u8) -> RegRef)]
     pub const fn from_bits(width: Width, bits: u8) -> RegRef {
         match width {
             Width::W8 if bits & 4 == 0 => RegRef { reg: Reg::from_bits(bits), part: Part::Low8 },
@@ -312,7 +311,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: 生のフラグのビット列なので、どの 32 ビットも受け取る
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Flags)]
     pub const fn from_bits(bits: u32) -> Flags {
         Flags(bits | Flags::FIXED)
     }
@@ -324,7 +322,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: フラグはビットごとに独立で、数値としての範囲に意味は無い
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn bits(self) -> u32 {
         self.0
     }
@@ -336,7 +333,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: 問い合わせるビットの組合せは任意
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> bool)]
     pub const fn any(self, mask: u32) -> bool {
         self.0 & mask != 0
     }
@@ -348,7 +344,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: ビットの組合せと値は任意
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32, u32) -> Flags)]
     pub const fn with(self, mask: u32, value: u32) -> Flags {
         Flags((self.0 & !mask) | (value & mask))
     }
@@ -360,7 +355,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: スタックから戻すビット列は任意
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> Flags)]
     pub const fn popped(self, value: u32) -> Flags {
         self.with(Flags::POPF, value)
     }
@@ -372,7 +366,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: スタックから戻すビット列は任意
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
     pub const fn word_popped(self, value: u32) -> u32 {
         (self.0 & 0xFFFF_0000) | (value & 0xFFFF)
     }
@@ -384,7 +377,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: フラグはビットごとに独立で、数値としての範囲に意味は無い
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn pushed(self) -> u32 {
         self.0 & !Flags::HIDDEN
     }
@@ -414,7 +406,6 @@ impl Cpu {
     ///
     /// 篩型で絞らない: どの 32 ビットの番地からでも始めうる
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Cpu)]
     pub const fn new(eip: u32) -> Cpu {
         Cpu { regs: Regs::new(eip), fpu: crate::fpu::Fpu::INIT, sse: crate::sse::Sse::INIT, selectors: crate::segment::Selectors::WINDOWS }
     }
@@ -479,7 +470,6 @@ impl Regs {
     ///
     /// 篩型で絞らない: どの 32 ビットの番地からでも始めうる
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Regs)]
     pub const fn new(eip: u32) -> Regs {
         Regs {
             eax: 0,
@@ -504,7 +494,6 @@ impl Regs {
     ///
     /// 篩型で絞らない: レジスタの値はどの 32 ビットもありうる
     #[must_use]
-    #[flux_rs::spec(fn(&Self, Reg) -> u32)]
     pub const fn reg(&self, reg: Reg) -> u32 {
         match reg {
             Reg::Eax => self.eax,

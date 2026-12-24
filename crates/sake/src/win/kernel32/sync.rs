@@ -49,7 +49,6 @@ pub(super) struct Spin(u32);
 
 impl FromArg for Spin {
     /// 篩型で絞らない: 渡す回数はゲストの値で、u32 の全ての値をとる
-    #[flux_rs::sig(fn(u32) -> Spin)]
     fn from_arg(raw: u32) -> Self {
         Spin(given_spin(raw))
     }
@@ -93,7 +92,6 @@ enum ExInit {
 /// - 後: 回る回数の上の 8 ビットか旗のビット 29-31 が立つか、NO_DEBUG_INFO と FORCE_DEBUG_INFO の組なら `Invalid`。他で STATIC_INIT なら `Static`、FORCE_DEBUG_INFO なら `ForcedDebugInfo`。他は DYNAMIC_SPIN か回る回数 0 なら既定の印と回数、そうでなければ回る回数に、NO_DEBUG_INFO と RESOURCE_TYPE の旗のビットを足した `Fields`。旗の下の 24 ビットは使わない (guest/critsecex.golden) @test(sake::guests critsecex::the_default_host_matches_windows) @kani(critical_section_ex_rules)
 ///
 /// 篩型で絞らない: 回る回数と旗はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32, u32) -> ExInit)]
 const fn ex_request(spin: u32, flags: u32) -> ExInit {
     let both_debug = NO_DEBUG_INFO_FLAG | FORCE_DEBUG_INFO;
     if spin & REFUSED_SPIN != 0 || flags & REFUSED_FLAGS != 0 || flags & both_debug == both_debug {
@@ -139,7 +137,6 @@ pub(in crate::win) struct Records {
 /// - 後: 印があり回る回数が 100 より多ければ一つ減らした SpinCount、他は `spin` のまま @kani(section_wait_and_wake) @test(sake::guests secmany::the_default_host_matches_windows) @test(sake::guests spinzero::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: どの SpinCount の値でも呼べる (ゲストの欄を読んだ値)
-#[flux_rs::sig(fn(u32) -> u32)]
 const fn contended_spin(spin: u32) -> u32 {
     if spin & DYNAMIC_SPIN != 0 && spin & SPIN_MASK > SPIN_FLOOR { spin.saturating_sub(1) } else { spin }
 }
@@ -171,20 +168,17 @@ impl Records {
 }
 
 /// LockCount の値の、待つスレッドの数。
-#[flux_rs::sig(fn(u32) -> u32)]
 const fn waiters(lock_count: u32) -> u32 {
     (!lock_count) / 4
 }
 
 /// 前の合図を手放してよいか: 欄 LockCount の待つスレッドが、待ったまま終わったスレッド `abandoned` の他に無い
 /// (初期化し直しと削除が使う。待つスレッドがあれば、Windows ではそのスレッドは誰にも起こされずに待ち続ける)。
-#[flux_rs::sig(fn(u32, u32) -> bool)]
 const fn unwaited(lock_count: u32, abandoned: u32) -> bool {
     waiters(lock_count) <= abandoned
 }
 
 /// 呼んだスレッドの Windows のスレッド ID。
-#[flux_rs::spec(fn<S>(&Ctx<S>, kome::ThreadId) -> Result<u32, End>)]
 pub(in crate::win) fn caller<S: crate::win::ctx::DllState>(ctx: &Ctx<'_, '_, S>, thread: kome::ThreadId) -> Result<u32, End> {
     ctx.core().threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))
 }
@@ -443,7 +437,6 @@ pub(in crate::win) fn section_wake(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,
 }
 
 /// 起こす合図を待った結果が、合図で解けたか (期限の無い一つの合図の待機は、合図でしか解けない)。
-#[flux_rs::sig(fn(WaitOutcome) -> bool)]
 const fn handed(outcome: WaitOutcome) -> bool {
     match outcome {
         WaitOutcome::Signaled { .. } => true,

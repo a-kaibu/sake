@@ -38,7 +38,6 @@ fn fill(d3d: &mut D3d9, api: &'static str, target: u32, part: Rect<u32>, color: 
 /// - 後: 両方に入る点だけを持つ空でない矩形 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_clear_rects)
 ///
 /// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(Rect<i32>, Rect<u32>) -> Option<Rect<u32>>)]
 pub(super) fn clipped(rect: Rect<i32>, within: Rect<u32>) -> Option<Rect<u32>> {
     let floor = |value: i32| value.max(0).cast_unsigned();
     Rect { left: floor(rect.left), top: floor(rect.top), right: floor(rect.right), bottom: floor(rect.bottom) }.overlap(within)

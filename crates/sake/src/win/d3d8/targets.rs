@@ -22,7 +22,6 @@ use crate::win::ctx::Ctx;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d8, &str, u32, Option<u32>) -> Result<bool, End>)]
 fn matched(d3d: &D3d8, api: &'static str, target: u32, depth: Option<u32>) -> Result<bool, End> {
     let target = d3d.image(api, target)?.shape;
     let Some(depth) = depth else {

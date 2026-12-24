@@ -36,7 +36,6 @@ const MODE_SWITCH: u32 = 2;
 /// - 後: 色はそのまま、透けは 0 @kani(dxgi_window_pixels)
 ///
 /// 篩型で絞らない: 画素はどの値でも (並べ替えるだけ)
-#[flux_rs::spec(fn(Order, [u8; _]) -> [u8; _])]
 pub(in crate::win::dxgi) const fn shown(order: Order, [first, green, third, _]: [u8; 4]) -> [u8; 4] {
     match order {
         Order::Rgba => [third, green, first, 0],
@@ -218,7 +217,6 @@ pub(in crate::win::dxgi) fn get_fullscreen_state(ctx: &mut Ctx<'_, '_, Dxgi>, (t
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Dxgi, &str, u32) -> Result<Option<Id>, End>)]
 fn screen(dxgi: &Dxgi, api: &'static str, this: u32) -> Result<Option<Id>, End> {
     let (id, _) = dxgi.chain(api, this)?;
     let owner = dxgi.parent(dxgi.device_of(id)?)?;

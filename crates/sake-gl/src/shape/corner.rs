@@ -40,7 +40,6 @@ impl Corner {
     ///
     /// 篩型で絞らない: どの割合でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, &Corner, f32) -> Corner)]
     fn toward(&self, outside: &Corner, t: f32) -> Corner {
         let mix = |inside: f32, outside: f32| inside + t * (outside - inside);
         Corner { clip: zip(self.clip, outside.clip, mix), color: zip(self.color, outside.color, mix), eye: mix(self.eye, outside.eye), inner: zip6(self.inner, outside.inner, mix), edge: self.edge }
@@ -54,7 +53,6 @@ impl Corner {
 ///
 /// 篩型で絞らない: どの値でも
 #[must_use]
-#[flux_rs::spec(fn([f32; 4], [f32; 4], _) -> [f32; 4])]
 pub fn zip([a, b, c, d]: [f32; 4], [e, f, g, h]: [f32; 4], join: impl Fn(f32, f32) -> f32) -> [f32; 4] {
     [join(a, e), join(b, f), join(c, g), join(d, h)]
 }
@@ -65,7 +63,6 @@ pub fn zip([a, b, c, d]: [f32; 4], [e, f, g, h]: [f32; 4], join: impl Fn(f32, f3
 /// - 後: 同じ場所の二つの値の `join` の答え @test(planes_cut_polygons_and_lines)
 ///
 /// 篩型で絞らない: どの値でも
-#[flux_rs::spec(fn([f32; _], [f32; _], _) -> [f32; _])]
 fn zip6([a, b, c, d, e, f]: [f32; PLANES], [g, h, i, j, k, l]: [f32; PLANES], join: impl Fn(f32, f32) -> f32) -> [f32; PLANES] {
     [join(a, g), join(b, h), join(c, i), join(d, j), join(e, k), join(f, l)]
 }
@@ -77,7 +74,6 @@ fn zip6([a, b, c, d, e, f]: [f32; PLANES], [g, h, i, j, k, l]: [f32; PLANES], jo
 ///
 /// 篩型で絞らない: どの座標でも
 #[must_use]
-#[flux_rs::spec(fn(Enables, &[[f32; 4]; _], [f32; 4]) -> [f32; _])]
 pub fn inner(enables: Enables, planes: &[[f32; 4]; PLANES], [x, y, z, w]: [f32; 4]) -> [f32; PLANES] {
     let mut inner = [0.0; PLANES];
     for ((inner, cap), [a, b, c, d]) in inner.iter_mut().zip(CAPS).zip(planes) {
@@ -123,7 +119,6 @@ impl Wall {
     /// - 後: 0 以上なら内側 @test(polygons_are_cut_by_the_view)
     ///
     /// 篩型で絞らない: どの長さもありうる
-    #[flux_rs::spec(fn(Self, &Corner) -> f32)]
     fn inside(self, corner: &Corner) -> f32 {
         let [x, y, z, w] = corner.clip;
         let along = |axis: Axis| match axis {
@@ -157,7 +152,6 @@ pub struct Cut {
 ///
 /// 篩型で絞らない: どの値でも
 #[must_use]
-#[flux_rs::spec(fn(&[Corner]) -> Cut)]
 pub fn cut(corners: &[Corner]) -> Cut {
     let mut all = Cut { corners: corners.to_vec(), crossings: 0, changed: false };
     for wall in VIEW {
@@ -207,7 +201,6 @@ impl Cut {
 /// - 後: 内側の部分の両端 @test(planes_cut_polygons_and_lines)
 ///
 /// 篩型で絞らない: どの値でも
-#[flux_rs::spec(fn([Corner; 2], &[Wall]) -> Option<[Corner; 2]>)]
 fn trimmed(mut ends: [Corner; 2], walls: &[Wall]) -> Option<[Corner; 2]> {
     for wall in walls {
         let [a, b] = ends;
@@ -230,7 +223,6 @@ fn trimmed(mut ends: [Corner; 2], walls: &[Wall]) -> Option<[Corner; 2]> {
 ///
 /// 篩型で絞らない: どの値でも
 #[must_use]
-#[flux_rs::spec(fn([Corner; 2]) -> Option<[Corner; 2]>)]
 pub fn within_planes(ends: [Corner; 2]) -> Option<[Corner; 2]> {
     trimmed(ends, &OWN)
 }
@@ -243,7 +235,6 @@ pub fn within_planes(ends: [Corner; 2]) -> Option<[Corner; 2]> {
 ///
 /// 篩型で絞らない: どの値でも
 #[must_use]
-#[flux_rs::spec(fn([Corner; 2]) -> Option<[Corner; 2]>)]
 pub fn within_view(ends: [Corner; 2]) -> Option<[Corner; 2]> {
     trimmed(ends, &VIEW)
 }
@@ -255,7 +246,6 @@ pub fn within_view(ends: [Corner; 2]) -> Option<[Corner; 2]> {
 ///
 /// 篩型で絞らない: どの頂点でも
 #[must_use]
-#[flux_rs::spec(fn(&[Corner]) -> f64)]
 pub fn area(corners: &[Corner]) -> f64 {
     let flat = |corner: &Corner| {
         let [x, y, _, w] = corner.clip;

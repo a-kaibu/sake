@@ -78,7 +78,6 @@ enum Field {
 /// - 後: 0 以上は `Extra`、GCL_* と GCW_ATOM はその値、-34 から -1 の残りは -2・-6・-27 が `Internal` で他は `Unnamed`、-35 以下は `Outside` @kani(user_class_fields) @test(sake::guests classlong::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Field)]
 const fn field(index: u32) -> Field {
     match index.cast_signed() {
         0.. => Field::Extra(index),
@@ -147,7 +146,6 @@ const CS_DBLCLKS: u32 = 8;
 /// - 後: クラスの値。追加のバイトに収まらない位置と `Outside` は ERROR_INVALID_INDEX @test(sake::guests classlong::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: クラスの値はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&Class, Option<&ClassExtra>, Encoding, Field) -> Result<Answer, User32Case>)]
 fn value(class: &Class, extra: Option<&ClassExtra>, encoding: Encoding, field: Field) -> Result<Answer, User32Case> {
     if class.instance == 0 && !matches!(field, Field::Icon | Field::Style | Field::Atom | Field::Unnamed | Field::Outside) {
         return Err(User32Case::OtherClassIndex);

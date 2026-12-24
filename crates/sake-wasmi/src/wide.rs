@@ -106,7 +106,6 @@ impl<I> Loader<Addr64> for Wasmi<I> {
 
     ///
     /// 篩型で絞らない: バイト数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     fn held(&self) -> usize {
         self.machine.held()
     }

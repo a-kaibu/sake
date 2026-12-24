@@ -63,7 +63,6 @@ fn get_thread_id(ctx: &mut Ctx<'_, '_, Kernel32>, (thread,): (u32,)) -> Result<R
 /// - 後: `id` の下位 2 ビットを 0 にした 4 の倍数 @kani(ids_are_multiples_of_four) @test(sake::guests procthr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn numbered(id: u32) -> u32 {
     id & !3
 }

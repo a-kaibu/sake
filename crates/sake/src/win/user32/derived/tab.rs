@@ -77,7 +77,6 @@ pub struct Tab {
 ///
 /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, u32, u32) -> (u32, u32))]
 pub(super) const fn select(count: u32, selected: u32, index: u32) -> (u32, u32) {
     if index < count { (selected, index) } else { (NONE, selected) }
 }
@@ -89,7 +88,6 @@ pub(super) const fn select(count: u32, selected: u32, index: u32) -> (u32, u32) 
 ///
 /// 篩型で絞らない: 座標はどの値でも (足すだけ)
 #[must_use]
-#[flux_rs::spec(fn([i32; 4], i32) -> [i32; 4])]
 pub(super) const fn inner([left, top, right, bottom]: [i32; 4], height: i32) -> [i32; 4] {
     [left.wrapping_add(EDGE), top.wrapping_add(height).wrapping_add(ROW_EXTRA), right.wrapping_sub(EDGE), bottom.wrapping_sub(EDGE)]
 }
@@ -101,7 +99,6 @@ pub(super) const fn inner([left, top, right, bottom]: [i32; 4], height: i32) -> 
 /// - 後: 初めの `room` - 1 バイトまでと終わりの 0 @test(sake::guests qlieconf::the_default_host_matches_windows) @kani(user_tab_text_fits)
 ///
 /// 篩型で絞らない: 長さはどの値でも (短い方で切るだけ)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<Vec<u8>>)]
 pub(super) fn cut(text: &[u8], room: usize) -> Option<Vec<u8>> {
     let kept = room.checked_sub(1)?.min(text.len());
     let mut out = text.get(..kept)?.to_vec();
@@ -124,7 +121,6 @@ fn state_of(user: &mut User, holder: Holder) -> Result<&mut Tab, End> {
 }
 
 /// 見出しの数。
-#[flux_rs::spec(fn(&Tab) -> Result<u32, End>)]
 fn count(tab: &Tab) -> Result<u32, End> {
     u32::try_from(tab.items.len()).map_err(|_| crate::win::state("タブの見出しの数が 32 ビットを超えた"))
 }

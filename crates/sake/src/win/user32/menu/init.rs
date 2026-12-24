@@ -22,7 +22,6 @@ use crate::win::user32::{Hwnd, User, Window};
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, bool) -> u32)]
 pub(super) const fn answer(style: u32, alive: bool) -> u32 {
     if captioned(style) && alive { 1 } else { 0 }
 }
@@ -34,7 +33,6 @@ pub(super) const fn answer(style: u32, alive: bool) -> u32 {
 /// - 後: 何も変えない @test(sake::guests formbar::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&User, Hwnd, u32) -> Result<(), End>)]
 pub(in crate::win::user32) fn check_init(user: &User, hwnd: Hwnd, result: u32) -> Result<(), End> {
     let expected = user.window(hwnd.0).and_then(|window| Some(answer(window.style, user.menus.get(window.menu.as_ref()?.handle).is_some())));
     if expected.is_none_or(|expected| expected == result) { Ok(()) } else { Err(unsupported(LAYOUT, User32Case::MenuInitAnswer)) }
@@ -73,7 +71,6 @@ pub(in crate::win::user32) fn init_menu(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd,
 /// - 後: `hwnd` への上の段 (答えは [`answer`]) @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests formmenu::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd) -> Step)]
 pub(in crate::win::user32) const fn init_step(hwnd: Hwnd) -> Step {
     Step::Send(Send { hwnd, message: WM_UAHINITMENU, wparam: Param::Value(0), lparam: Param::MenuInit(hwnd), check: Check::MenuInit(hwnd) })
 }
@@ -85,7 +82,6 @@ pub(in crate::win::user32) const fn init_step(hwnd: Hwnd) -> Step {
 /// - 後: メニューがあって項目があれば真。壊されたメニューも、行に残した項目があれば真 @test(sake::guests vclform::the_default_host_matches_windows) @test(sake::guests formbar::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, &Window) -> bool)]
 pub(in crate::win::user32) fn has_row(user: &User, window: &Window) -> bool {
     window.menu.as_ref().is_some_and(|menu| user.menus.bar(menu.handle).is_some_and(|found| !found.items.is_empty()))
 }

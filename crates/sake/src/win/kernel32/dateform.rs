@@ -93,7 +93,6 @@ struct DateFlags {
 /// - 後: 旗の意味 (書式を選ぶ旗が無ければ短い書式、自動の向きは左から) @kani(date_flag_rules) @test(sake::guests datefmt::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを分けるだけ)
-#[flux_rs::spec(fn(u32, bool, bool) -> Option<DateFlags>)]
 const fn date_flags(flags: u32, given: bool, wide: bool) -> Option<DateFlags> {
     if given && flags & (SHORT_DATE | LONG_DATE | YEAR_MONTH | NO_USER_OVERRIDE) != 0 {
         return None;
@@ -121,7 +120,6 @@ const fn date_flags(flags: u32, given: bool, wide: bool) -> Option<DateFlags> {
 /// - 後: 旗の意味 @kani(time_flag_rules) @test(sake::guests datefmt::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを分けるだけ)
-#[flux_rs::spec(fn(u32, bool) -> Option<(Omit, bool)>)]
 const fn time_flags(flags: u32, given: bool) -> Option<(Omit, bool)> {
     let own = NO_MINUTES | NO_SECONDS | NO_MARKER | TWENTY_FOUR_HOURS;
     if flags & !(own | NO_USER_OVERRIDE | USE_DEFAULT_CODE_PAGE) != 0 || (given && flags & NO_USER_OVERRIDE != 0) {
@@ -138,7 +136,6 @@ const fn time_flags(flags: u32, given: bool) -> Option<(Omit, bool)> {
 /// - 後: 0x409 は英語と 1252、0x411 は日本語と 932、0x7F は地域によらない言葉と 1252、既定の番号 (0x400・0x800・0) は `acp` の地域 @test(sake::guests datefmt::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 地域の番号はどの値でも (表と比べるだけ)
-#[flux_rs::spec(fn(&str, u32, CodePage) -> Result<Result<(Language, CodePage), WinError>, End>)]
 fn language_of(api: &'static str, locale: u32, acp: CodePage) -> Result<Result<(Language, CodePage), WinError>, End> {
     Ok(match locale {
         0x0409 => Ok((Language::English, CodePage::Western)),

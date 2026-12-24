@@ -45,7 +45,6 @@ pub static IWICPALETTE: Interface = Interface {
 /// - 後: 番号のパレット。[`number_of`] で元に戻る @kani(wic_palette_types_round_trip) @test(sake::guests wicpalette::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (拒む)
-#[flux_rs::spec(fn(u32) -> Option<Predefined>)]
 pub(super) const fn predefined_of(number: u32) -> Option<Predefined> {
     match number {
         2 => Some(Predefined::BlackWhite),
@@ -69,7 +68,6 @@ pub(super) const fn predefined_of(number: u32) -> Option<Predefined> {
 /// - 後: 決まったパレットなら 2〜12、色を渡したパレットは 0 (WICBitmapPaletteTypeCustom) @kani(wic_palette_types_round_trip) @test(sake::guests wicpalette::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 列挙の値だけ
-#[flux_rs::spec(fn(Option<Predefined>) -> u32)]
 const fn number_of(kind: Option<Predefined>) -> u32 {
     match kind {
         None => 0,

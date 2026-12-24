@@ -33,7 +33,6 @@ impl SmallIcon {
     /// - 後: NULL なら `Absent`、他はそのハンドルの `Given` @kani(user_class_small_icon)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (0 と比べるだけ)
-    #[flux_rs::spec(fn(u32) -> SmallIcon)]
     pub(super) const fn registered(handle: u32) -> SmallIcon {
         if handle == 0 { SmallIcon::Absent } else { SmallIcon::Given(handle) }
     }
@@ -44,7 +43,6 @@ impl SmallIcon {
     /// - 後: 渡した小さいアイコンがあるか、同じアイコンなら何も変えない。他は [`ClassIcon::made`] @kani(user_class_icon_replaced) @test(sake::guests classicon::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, u32, u32, ClassIcon) -> (SmallIcon, Option<WinError>))]
     pub(super) const fn after_big(self, old: u32, new: u32, icon: ClassIcon) -> (SmallIcon, Option<WinError>) {
         match self {
             SmallIcon::Absent | SmallIcon::Made if old != new => icon.made(),
@@ -58,7 +56,6 @@ impl SmallIcon {
     /// - 後: NULL でなければ `Given` で何も書かない。NULL なら [`ClassIcon::made`] @kani(user_class_icon_replaced) @test(sake::guests classicon::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (0 と比べるだけ)
-    #[flux_rs::spec(fn(u32, ClassIcon) -> (SmallIcon, Option<WinError>))]
     pub(super) const fn replaced(new: u32, icon: ClassIcon) -> (SmallIcon, Option<WinError>) {
         if new == 0 { icon.made() } else { (SmallIcon::Given(new), None) }
     }
@@ -96,7 +93,6 @@ impl ClassIcon {
 /// - 後: 0 なら `None`、Windows の共有のアイコンか ExtractIconA のアイコンは `System`、モジュールの資源のアイコンは `Resource` @test(sake::guests classicon::the_default_host_matches_windows) @test(sake::guests iconerr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<ClassIcon, End>)]
 pub(super) fn class_icon(ctx: &Ctx<'_, '_, User>, api: &'static str, handle: u32) -> Result<ClassIcon, End> {
     let handle = Hcursor(handle);
     if handle.0 == 0 {
@@ -121,7 +117,6 @@ pub(super) fn class_icon(ctx: &Ctx<'_, '_, User>, api: &'static str, handle: u32
 /// - 後: 上の答え (書かなければ `None`)。資源のアイコンは一度だけ小さいアイコンを作り、他は何も変えない @kani(user_class_small_icon) @test(sake::guests classicon::the_default_host_matches_windows) @test(sake::guests ownerr::the_default_host_matches_windows) @test(sake::guests iconerr::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(ClassIcon, SmallIcon, bool) -> (Option<WinError>, SmallIcon))]
 pub(super) const fn class_icon_error(icon: ClassIcon, small: SmallIcon, used: bool) -> (Option<WinError>, SmallIcon) {
     match (icon, small) {
         (ClassIcon::System, _) if !used => (Some(WinError::INVALID_HANDLE), small),

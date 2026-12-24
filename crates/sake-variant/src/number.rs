@@ -28,7 +28,6 @@ pub enum Number {
 /// - 後: `True` と `False` は大文字と小文字を区別しない。`#TRUE#` と `#FALSE#` は大文字だけ @test(sake::guests vartext::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&[u16], Locale) -> Option<bool>)]
 #[must_use]
 pub fn truth(units: &[u16], locale: Locale) -> Option<bool> {
     let mut cursor = Cursor::new(units, locale);
@@ -52,7 +51,6 @@ pub fn truth(units: &[u16], locale: Locale) -> Option<bool> {
 /// - 後: 全て ASCII で、空白を除いて `&` で始まれば真 @test(sake::guests vartext::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&[u16], bool) -> bool)]
 #[must_use]
 pub fn bare(units: &[u16], truths: bool) -> bool {
     let mut cursor = Cursor::new(units, Locale::English);
@@ -67,7 +65,6 @@ pub fn bare(units: &[u16], truths: bool) -> bool {
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests vartext::the_default_host_matches_windows) @test(sake::guests vardec::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&[u16], Locale) -> Result<Number, Refused>)]
 pub fn read(units: &[u16], locale: Locale) -> Result<Number, Refused> {
     let mut cursor = Cursor::new(units, locale);
     cursor.blanks();

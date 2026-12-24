@@ -113,7 +113,6 @@ pub(super) const IN_GUEST: [(Dll, &str); 72] = [
 ///
 /// # 契約
 /// - 後: DLL と名前の組が IN_GUEST にあれば真 @test(every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables)
-#[flux_rs::sig(fn(&str, &Symbol) -> bool)]
 pub(super) fn in_guest(module: &str, symbol: &Symbol) -> bool {
     match symbol {
         Symbol::Name(name) => Dll::named(module).is_some_and(|dll| IN_GUEST.iter().any(|&(owner, known)| owner == dll && known == name)),

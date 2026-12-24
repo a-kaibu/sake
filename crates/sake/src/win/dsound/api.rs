@@ -77,13 +77,11 @@ pub(super) fn dwrite(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, addr: u32
 }
 
 /// バイト列の `at` からの小さい端の 16 ビット。足りなければ 0 (固定長の入力を読むので届かないことはない)。
-#[flux_rs::spec(fn(&[u8], usize) -> u16)]
 pub(super) fn u16_at(bytes: &[u8], at: usize) -> u16 {
     bytes.get(at..).and_then(|tail| tail.first_chunk::<2>()).map_or(0, |chunk| u16::from_le_bytes(*chunk))
 }
 
 /// バイト列の `at` からの小さい端の 32 ビット。足りなければ 0 (固定長の入力を読むので届かないことはない)。
-#[flux_rs::spec(fn(&[u8], usize) -> u32)]
 pub(super) fn u32_at(bytes: &[u8], at: usize) -> u32 {
     bytes.get(at..).and_then(|tail| tail.first_chunk::<4>()).map_or(0, |chunk| u32::from_le_bytes(*chunk))
 }
@@ -97,7 +95,6 @@ pub(super) fn dnew_object(ctx: &mut Ctx<'_, '_, Dsound>, interface: &'static Int
 }
 
 /// オブジェクトの状態。DirectSound のオブジェクトでなければ扱わない使い方。
-#[flux_rs::spec(fn(&Ctx<Dsound>, &str, u32) -> Result<&Kind, End>)]
 pub(super) fn dobject<'a>(ctx: &'a Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<&'a Kind, End> {
     ctx.dll().objects.get(&this).map(|object| &object.kind).ok_or(unsupported(api, DsoundCase::NotDirectSoundObject))
 }
@@ -109,7 +106,6 @@ pub(super) fn dobject_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dsound>, api: &'static st
 }
 
 /// バッファのオブジェクトの番地 — IUnknown の facade なら本体に辿る。
-#[flux_rs::spec(fn(&Ctx<Dsound>, &str, u32) -> Result<u32, End>)]
 pub(super) fn resolve_buffer(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<u32, End> {
     match dobject(ctx, api, this)? {
         Kind::BufferUnknown { buffer } => Ok(*buffer),
@@ -329,7 +325,6 @@ fn new_device(ctx: &mut Ctx<'_, '_, Dsound>, version: Version, stage: Stage) -> 
 }
 
 /// 終端の 0 を足したバイト列。
-#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
 fn nulstr(bytes: &[u8]) -> Vec<u8> {
     let mut out = bytes.to_vec();
     out.push(0);
@@ -337,7 +332,6 @@ fn nulstr(bytes: &[u8]) -> Vec<u8> {
 }
 
 /// `index` 番目の音の出力装置で列挙の呼び返しを呼ぶ。
-#[flux_rs::spec(fn(u32, u32, usize) -> Result<Reply, End>)]
 fn call_enumerate_device(target: u32, ctx: u32, index: usize) -> Result<Reply, End> {
     let device = ENUM_DEVICES.get(index).ok_or(crate::win::state("列挙の音の装置の番号"))?;
     let guid_arg = match device.guid {
@@ -374,7 +368,6 @@ fn direct_sound_enumerate_a(_: &mut Ctx<'_, '_, Dsound>, (callback, context): (u
 /// - 失敗: 何も変えない @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u32, usize, u32) -> Result<Reply, End>)]
 pub fn enumerate_returned(target: u32, ctx: u32, next: usize, result: u32) -> Result<Reply, End> {
     if result == 0 || next >= ENUM_DEVICES.len() {
         return Ok(Reply::Return(DS_OK));
@@ -456,7 +449,6 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<
 }
 
 /// 新規作成・複製ともに、再生と通知を持たない先頭位置のバッファ。
-#[flux_rs::spec(fn(Version, u32, FrameLen, Wave, Option<u32>, Option<(u32, u32)>) -> Buffer)]
 const fn new_buffer(version: Version, flags: u32, bytes: FrameLen, wave: Wave, primary: Option<u32>, memory: Option<(u32, u32)>) -> Buffer {
     Buffer {
         version,

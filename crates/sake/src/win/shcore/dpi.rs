@@ -32,7 +32,6 @@ const E_HANDLE: u32 = 0x8007_0006;
 /// - 後: 画面なら DPI を知らないプロセスの横と縦の 96 @kani(dpi_of_monitors)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Result<[u32; _], u32>)]
 const fn of_monitor(monitor: u32) -> Result<[u32; 2], u32> {
     if monitor == PRIMARY { Ok(UNAWARE) } else { Err(E_HANDLE) }
 }

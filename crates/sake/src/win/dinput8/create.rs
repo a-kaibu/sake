@@ -21,7 +21,6 @@ const DIERR_BETADIRECTINPUTVERSION: u32 = 0x8007_0481;
 /// - 後: 0 は DIERR_NOTINITIALIZED、古い版は DIERR_BETADIRECTINPUTVERSION、新しい版は DIERR_OLDDIRECTINPUTVERSION @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinput5::the_default_host_matches_windows) @kani(dinput_version)
 ///
 /// 篩型で絞らない: 版はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Edition, u32) -> Option<u32>)]
 pub(crate) const fn version_failure(edition: Edition, version: u32) -> Option<u32> {
     let (known, newest) = match edition {
         Edition::Classic => (matches!(version, 0x0300 | 0x0500 | 0x050A | 0x05B2 | 0x0602 | 0x061A | CLASSIC_VERSION), CLASSIC_VERSION),
@@ -63,7 +62,6 @@ const KNOWN_FLAGS: u32 = 0x0007_0101;
 /// - 後: 知らない旗があれば `Invalid`。ゲームコントローラー (dinput.dll の DIDEVTYPE_JOYSTICK も同じ 4) のつながったものは `Nothing` @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows) @kani(dinput_enumeration)
 ///
 /// 篩型で絞らない: 種類と旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Enumeration)]
 pub(super) const fn enumeration(kind: u32, flags: u32) -> Enumeration {
     if kind != GAME_CONTROLLERS {
         Enumeration::Unmeasured
@@ -82,7 +80,6 @@ pub(super) const fn enumeration(kind: u32, flags: u32) -> Enumeration {
 /// - 後: dinput.dll は 0、dinput8.dll は ERROR_INSUFFICIENT_BUFFER @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 世代を見るだけ
-#[flux_rs::spec(fn(Edition) -> WinError)]
 pub(super) const fn error_after_enumeration(edition: Edition) -> WinError {
     match edition {
         Edition::Classic => WinError::SUCCESS,

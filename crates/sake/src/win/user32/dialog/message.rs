@@ -41,7 +41,6 @@ pub(super) enum Route {
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> Route)]
 pub(super) const fn route(message: u32) -> Route {
     match message {
         0x0201 => Route::Click,

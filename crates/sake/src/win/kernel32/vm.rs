@@ -83,7 +83,6 @@ const _: () = assert!(GATE_SLOT == 16, "入口のバイトは枠の大きさ");
 /// - 後: GATE_FIRST から GATE_LAST までなら真 @test(the_entries_are_found_at_both_ends)
 ///
 /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(kome::GuestAddr) -> bool)]
 pub(in crate::win) fn is_gate(addr: kome::GuestAddr) -> bool {
     let first = u64::from(GATE_FIRST);
     let last = u64::from(GATE_LAST);
@@ -194,7 +193,6 @@ impl PageProtect {
     #[must_use]
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn value(self) -> u32 {
         match self {
             PageProtect::NoAccess => 0x01,
@@ -260,7 +258,6 @@ impl Protection {
     ///
     /// 篩型で絞らない: `PAGE_*` は値の集まりで、範囲で述べる数ではない
     #[must_use]
-    #[flux_rs::spec(fn(Protection) -> u32)]
     pub const fn value(self) -> u32 {
         self.page.value() | if self.guard { PAGE_GUARD } else { 0 }
     }
@@ -310,7 +307,6 @@ pub enum Protect {
 /// - 後: 書くまでの写しで書ける権限なら [`copy_protect`]、そうでなければ権限の `PAGE_*` @test(sake::guests vprotimg::the_default_host_matches_windows) @test(sake::guests imgwrite::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: `PAGE_*` は値の集まりで、範囲で述べる数ではない
-#[flux_rs::sig(fn(Shown) -> Result<u32, End>)]
 fn shown_protect(shown: Shown) -> Result<u32, End> {
     let open = shown.prot.unguarded();
     // kome の書き込み時の複製 (FILE_MAP_COPY の見え方の、まだ書いていないページ。guest/filemap.golden の view.copy.query)。
@@ -330,7 +326,6 @@ fn shown_protect(shown: Shown) -> Result<u32, End> {
 #[must_use]
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-#[flux_rs::spec(fn(u32) -> Protect)]
 pub const fn protect(value: u32) -> Protect {
     let guard = value & PAGE_GUARD != 0;
     if guard && value & PAGE_NOCACHE != 0 {
@@ -499,7 +494,6 @@ impl BasicInfo {
     #[must_use]
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(Self) -> [u8; 28])]
     pub fn bytes(self) -> [u8; 28] {
         let fields = [self.base, self.allocation, self.allocation_protect, self.size, self.state, self.protect, self.kind];
         let mut out = [0u8; 28];
@@ -528,7 +522,6 @@ pub enum Kind {
 #[must_use]
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-#[flux_rs::spec(fn(u32) -> Kind)]
 pub const fn alloc_kind(value: u32) -> Kind {
     let special = MEM_RESET | MEM_RESET_UNDO | MEM_WRITE_WATCH | MEM_PHYSICAL | MEM_LARGE_PAGES;
     if value & special != 0 && value & !(special | MEM_TOP_DOWN | MEM_COMMIT | MEM_RESERVE) == 0 {
@@ -550,7 +543,6 @@ pub const fn alloc_kind(value: u32) -> Kind {
 /// - 後: それを満たす最も大きい先頭 @kani(top_of_gap_is_the_highest_fit)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
 const fn top_of_gap(start: u32, end: u32, len: u32) -> Option<u32> {
     match end.checked_sub(len) {
         Some(room) => {
@@ -571,7 +563,6 @@ struct Pages {
 
 impl Pages {
     /// `addr` から `size` バイトにかかるページ。アドレス空間を越えるなら `None`。
-    #[flux_rs::spec(fn(u32, u32) -> Option<Pages>)]
     fn covering(addr: u32, size: u32) -> Option<Pages> {
         let first = align_down(addr, PAGE);
         let end = align_up(addr.checked_add(size)?, PAGE)?;
@@ -579,13 +570,11 @@ impl Pages {
     }
 
     /// ページの並びのバイト数。
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn len(self) -> u32 {
         self.end.wrapping_sub(self.first)
     }
 
     /// ページの並びが `base` から `len` バイトの中にあるか。
-    #[flux_rs::spec(fn(Self, u32, u32) -> bool)]
     fn within(self, base: u32, len: u32) -> bool {
         base <= self.first && base.checked_add(len).is_some_and(|end| self.end <= end)
     }
@@ -598,20 +587,17 @@ impl Windows {
     /// - 後: 記録した確保の長さの和 (32 ビットを超えれば u32::MAX) @test(the_krkrboot_scenario_translated_matches_windows)
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(in crate::win) fn allocated_bytes(&self) -> u32 {
         self.kernel32.allocations.values().fold(0u32, |sum, allocation| sum.saturating_add(allocation.len))
     }
 
     /// `addr` を含む確保の先頭と確保。
-    #[flux_rs::spec(fn(&Self, u32) -> Option<(u32, Allocation)>)]
     fn allocation_of(&self, addr: u32) -> Option<(u32, Allocation)> {
         let (&base, &allocation) = self.kernel32.allocations.range(..=addr).next_back()?;
         (addr.wrapping_sub(base) < allocation.len).then_some((base, allocation))
     }
 
     /// `addr` を含む `VirtualAlloc` の領域の先頭と長さ。他の出どころの確保は扱わない。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<Option<(u32, u32)>, End>)]
     fn region_of(&self, api: &'static str, addr: u32) -> Result<Option<(u32, u32)>, End> {
         match self.allocation_of(addr) {
             None => Ok(None),
@@ -630,7 +616,6 @@ impl Windows {
     /// - 後: `addr` を含む VirtualAlloc の領域かイメージの先頭と長さ。どの確保にも入らなければ `None` @test(sake::guests vprotimg::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: アドレスはゲストの値で、u32 の全ての値をとる
-    #[flux_rs::sig(fn(&Self, &str, u32) -> Result<Option<(u32, u32)>, End>)]
     fn protectable_region(&self, api: &'static str, addr: u32) -> Result<Option<(u32, u32)>, End> {
         match self.allocation_of(addr) {
             None => Ok(None),
@@ -642,7 +627,6 @@ impl Windows {
     }
 
     /// 利用者の領域のうち、`len` バイトが入る最も低い空きを探す。
-    #[flux_rs::spec(fn(&Self, &Env, u32) -> Result<Option<Va>, End>)]
     fn find_user(&self, env: &Env<'_>, len: u32) -> Result<Option<Va>, End> {
         let within = Va::new(USER_FIRST).range(u64::from(USER_SPAN)).ok_or(state("利用者の範囲"))?;
         let granule = PageSize::new(u64::from(GRANULE)).ok_or(state("確保の粒度"))?;
@@ -658,7 +642,6 @@ impl Windows {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, &Env, u32) -> Result<Option<Va>, End>)]
     fn find_user_top(&self, env: &Env<'_>, len: u32) -> Result<Option<Va>, End> {
         const USER_END: u32 = USER_FIRST.wrapping_add(USER_SPAN);
         let narrow = |addr: kome::GuestAddr| u32::try_from(addr.get()).map_err(|_| state("32 ビットに収まらないマッピング"));
@@ -863,7 +846,6 @@ impl Windows {
     /// - 失敗: 何も変えない @test(sake::guests vquery::any_working_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, &Env, u32) -> Result<Result<BasicInfo, WinError>, End>)]
     pub fn virtual_query(&self, env: &Env<'_>, addr: u32) -> Result<Result<BasicInfo, WinError>, End> {
         let unsupported = |case: Kernel32Case| End::Unsupported(Unsupported::Api { api: API_QUERY, case: case.into() });
         let page = align_down(addr, PAGE);
@@ -922,7 +904,6 @@ impl Windows {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, &Env, Pages) -> Result<(Option<u32>, u32), End>)]
     fn same_run(&self, env: &Env<'_>, pages: Pages) -> Result<(Option<u32>, u32), End> {
         let (head, mut at) = self.mapping_run(env, pages.first, pages.end)?;
         while at < pages.end {
@@ -944,7 +925,6 @@ impl Windows {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, &Env, u32, u32) -> Result<(Option<u32>, u32), End>)]
     fn mapping_run(&self, env: &Env<'_>, at: u32, end: u32) -> Result<(Option<u32>, u32), End> {
         match self.mapping_span(env, at, end)? {
             (None, until) => Ok((None, until)),
@@ -959,7 +939,6 @@ impl Windows {
     }
 
     /// `at` のマッピングの権限 (予約だけなら `None`) と、その終わり (`end` で切る)。
-    #[flux_rs::spec(fn(&Self, &Env, u32, u32) -> Result<(Option<Prot>, u32), End>)]
     fn mapping_span(&self, env: &Env<'_>, at: u32, end: u32) -> Result<(Option<Prot>, u32), End> {
         let mapping = env.kernel.mapping_at(self.core.process, Va::new(at).kome())?.ok_or(state("領域の中に穴がある"))?;
         let last = u32::try_from(mapping.range().last().get()).map_err(|_| state("32 ビットに収まらないマッピング"))?;
@@ -1254,7 +1233,6 @@ impl Windows {
 }
 
 /// `page` から `end` までの空き。
-#[flux_rs::spec(fn(u32, u32) -> BasicInfo)]
 const fn free(page: u32, end: u32) -> BasicInfo {
     BasicInfo { base: page, allocation: 0, allocation_protect: 0, size: end.wrapping_sub(page), state: MEM_FREE, protect: PageProtect::NoAccess.value(), kind: 0 }
 }

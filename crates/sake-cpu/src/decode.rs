@@ -445,7 +445,6 @@ fn relative(cur: &Cursor<'_>, eip: u32, offset: u32) -> u32 {
 }
 
 /// 位置 `offset` を幅 `width` で回したもの。
-#[flux_rs::spec(fn(Width, u32) -> u32)]
 const fn wrapped(width: Width, offset: u32) -> u32 {
     offset & width.mask()
 }

@@ -67,7 +67,6 @@ pub(in crate::win::user32) struct Asked {
 /// - 後: dmFields に届かない dmSize なら真。欄の途中までの dmSize なら偽。それ以外は、求めた欄の全てに合う設定が番号の順の設定にあるか @kani(user_display_asked) @test(sake::guests cdstest::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの構造の欄はどの値でも (照らすだけ)
-#[flux_rs::spec(fn(Asked, (u32, u32)) -> Result<bool, User32Case>)]
 pub(in crate::win::user32) fn available(asked: Asked, now: (u32, u32)) -> Result<bool, User32Case> {
     let has = |field: u32| asked.fields & field != 0;
     if asked.size <= SIZE_WITHOUT_FIELDS {

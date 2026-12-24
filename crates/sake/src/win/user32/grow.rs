@@ -19,7 +19,6 @@ const PIXEL: usize = 4;
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (足りない所を 0 にする)
 #[must_use]
-#[flux_rs::spec(fn(&[u8], usize, usize, usize) -> Vec<u8>)]
 pub(in crate::win::user32) fn relaid(old: &[u8], before: usize, width: usize, height: usize) -> Vec<u8> {
     let (from, to) = (before.saturating_mul(PIXEL), width.saturating_mul(PIXEL));
     let kept = from.min(to);
@@ -40,7 +39,6 @@ pub(in crate::win::user32) fn relaid(old: &[u8], before: usize, width: usize, he
 /// - 後: 今の大きさ `now` の中の、前の大きさの外の点。前の更新の領域 `update` も (今の大きさの中だけ) 残る @test(sake::guests fullwin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (領域を演算するだけ)
-#[flux_rs::spec(fn(&Region, (u32, u32), (u32, u32)) -> Region)]
 fn exposed(update: &Region, before: (u32, u32), now: (u32, u32)) -> Region {
     let area = |(width, height): (u32, u32)| [Area::at(0, 0, i64::from(width), i64::from(height))];
     let fresh = combine_scanline(&area(now), &area(before), Mode::Diff);
@@ -69,7 +67,6 @@ pub(in crate::win::user32) fn grown(window: &mut Window, before: (u32, u32)) {
 /// - 後: 同じ四辺の矩形 @test(sake::guests formmove::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 四辺はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Rect) -> Area)]
 pub(super) fn area(rect: Rect) -> Area {
     Area { left: i64::from(rect.left), top: i64::from(rect.top), right: i64::from(rect.right), bottom: i64::from(rect.bottom) }
 }
@@ -90,7 +87,6 @@ fn frame_on_screen(outer: Rect, client: Rect, screen: Rect) -> Region {
 ///
 /// 篩型で絞らない: 長方形はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(Rect, Rect, Rect) -> bool)]
 fn frame_outside(outer: Rect, client: Rect, screen: Rect) -> bool {
     let (left, top) = (outer.left.max(screen.left), outer.top.max(screen.top));
     let (right, bottom) = (outer.right.min(screen.right), outer.bottom.min(screen.bottom));

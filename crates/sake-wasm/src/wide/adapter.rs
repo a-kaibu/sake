@@ -32,7 +32,6 @@ const LANE: u32 = 16;
 const _: () = assert!(SCRATCH_BYTES == 2 * LANE, "受け渡しの領域は 128 ビットの値二つ");
 
 /// 記憶 `env.guest` の `offset` からの 128 ビット。
-#[flux_rs::spec(fn(u32) -> MemArg)]
 fn guest(offset: u32) -> MemArg {
     MemArg { target: wasm_encoder::MemArgTarget::Memory(1), ..at(offset, 0) }
 }
@@ -51,7 +50,6 @@ fn copy(body: &mut Function, host_at: u32, to_state: bool) {
 }
 
 /// ブロックの `load` (`load` が真) か `store` の本体。
-#[flux_rs::spec(fn(bool, u32) -> Function)]
 fn access(load: bool, host_at: u32) -> Function {
     let mut body = Function::new([(1, ValType::I32)]);
     if !load {
@@ -84,7 +82,6 @@ fn access(load: bool, host_at: u32) -> Function {
 ///
 /// 篩型で絞らない: 位置はどの値でも (即値へ写すだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> Vec<u8>)]
 pub fn module(host_at: u32) -> Vec<u8> {
     let mut types = TypeSection::new();
     types.ty().function([ValType::I32, ValType::I64, ValType::I32, ValType::I64], [ValType::I32]);

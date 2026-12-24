@@ -48,7 +48,6 @@ impl Dashes {
     /// - 後: 太さを掛けた大きさの並び。奇数なら二度並べる @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(&Self, Real) -> Vec<Double>)]
     fn measured(&self, width: Real) -> Vec<Double> {
         let width = Double::of(width.abs());
         let mut lengths: Vec<Double> = self.lengths.iter().map(|length| Double::of(length.abs()) * width).collect();
@@ -65,7 +64,6 @@ impl Dashes {
 /// - 後: 幅と高さの一方が無ければ [`Course::Line`]、両方無ければ [`Course::Point`] @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn([Real; 4]) -> Course)]
 const fn folded([left, top, right, bottom]: [Real; 4]) -> Course {
     match (left.equals(right), top.equals(bottom)) {
         (true, true) => Course::Point,
@@ -80,7 +78,6 @@ const fn folded([left, top, right, bottom]: [Real; 4]) -> Course {
 /// - 後: 向きを変えずに伸ばした長方形は長方形のまま。つぶれた長方形を縦か横の向きに一度だけ変換した物は、縁を並べ直した長方形 @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Outline, &[[Real; 6]]) -> (Outline, Course))]
 #[must_use]
 pub fn coursed(outline: &Outline, stages: &[Matrix]) -> (Outline, Course) {
     let placed = stages.iter().fold(outline.clone(), |outline, matrix| outline.through(*matrix));
@@ -107,7 +104,6 @@ pub fn coursed(outline: &Outline, stages: &[Matrix]) -> (Outline, Course) {
 /// - 後: 四つの角を回って閉じた輪郭 @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&Pen, [Way; 4], [Way; 4], (Join, bool)) -> Contour)]
 fn sided(pen: &Pen, points: [Way; 4], ways: [Way; 4], (join, sides): (Join, bool)) -> Contour {
     let ([p, q, r, s], [first, second, third, fourth]) = (points, ways);
     let mut rails = Rails::new(pen, p, pen.aim(first));
@@ -195,7 +191,6 @@ impl Tracer<'_> {
     /// - 後: 線 `edge` の上の点と、端の形の向き @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(&Edge, &Span, Option<[Double; 2]>) -> (Way, Way))]
     fn begin(edge: &Edge, span: &Span, dot: Option<[Double; 2]>) -> (Way, Way) {
         let [cut, _] = span.cuts;
         let zero = Double::ZERO;
@@ -218,7 +213,6 @@ impl Tracer<'_> {
     /// - 後: 終わりの位置より前で終わる線では、線の終わりの点 @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(&Edge, &Span, Option<[Double; 2]>) -> (Way, Way))]
     fn finish(edge: &Edge, span: &Span, dot: Option<[Double; 2]>) -> (Way, Way) {
         let [_, cut] = span.cuts;
         let to = dot.map(|[_, to]| to);
@@ -235,7 +229,6 @@ impl Tracer<'_> {
     /// - 後: 点を囲む輪郭 @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(&Self, &Span, [Cap; 2]) -> Option<Contour>)]
     fn trace(&self, span: &Span, [begin, finish]: [Cap; 2]) -> Option<Contour> {
         let (pen, end) = (self.pen, self.edges.last()?);
         let Reach { first, last, dot } = self.reach(span, end);
@@ -285,7 +278,6 @@ impl Tracer<'_> {
 /// - 後: 点ごとの輪郭と、始めの端の輪郭 @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn((&Outline, Course), [Real; 6], Real, (Look, &Dashes)) -> Result<Vec<Contour>, Refusal>)]
 pub fn dashed((outline, course): (&Outline, Course), matrix: Matrix, width: Real, (look, dashes): (Look, &Dashes)) -> Result<Vec<Contour>, Refusal> {
     let Some(pen) = Pen::new(matrix, width)? else { return Ok(Vec::new()) };
     let join = if course == Course::Round { Join::Round } else { look.join };
@@ -318,7 +310,6 @@ pub fn dashed((outline, course): (&Outline, Course), matrix: Matrix, width: Real
 /// - 後: 始めの位置か、点の始めより後で終わりまでなら `true` @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&[Double], Double) -> bool)]
 fn starts_inked(lengths: &[Double], phase: Double) -> bool {
     let mut start = Double::ZERO;
     phase.equals(Double::ZERO) || lengths.iter().enumerate().any(|(index, length)| {
@@ -344,7 +335,6 @@ fn dotted(pen: &Pen, at: Way, look: (Join, bool)) -> Contour {
 /// - 後: 長さの無い辺も直角の向きで回る輪郭 @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&Pen, &Contour, [Real; 6], Join) -> Option<Contour>)]
 fn lined(pen: &Pen, contour: &Contour, matrix: Matrix, join: Join) -> Option<Contour> {
     let [a, b, c] = contour.pieces.as_slice() else { return None };
     let points = [contour.start, a.last(), b.last(), c.last()].map(|point| Way::straight(matrix, point));
@@ -385,7 +375,6 @@ impl<'a> Seam<'a> {
     /// - 後: 始めの線の並びの始めの点と、最後の線の並びの最後の点から決める @test(sake::guests d2ddash::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 並びはどれでも (端を見るだけ)
-    #[flux_rs::spec(fn(&[Thread]) -> Seam)]
     fn of(threads: &'a [Thread]) -> Seam<'a> {
         let (first, last) = (threads.first(), threads.last());
         Seam {
@@ -404,7 +393,6 @@ impl Thread {
     /// - 後: 線の始めから順の点。長さの無い閉じた輪郭では、始めの点をまたぐ点だけ @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(Run, (Course, [Real; 6]), (&[Double], Cycle)) -> Result<Thread, Refusal>)]
     fn new(run: Run, (course, matrix): (Course, Matrix), (lengths, cycle): (&[Double], Cycle)) -> Result<Thread, Refusal> {
         let edges = edges(&run.contour, course, matrix, cycle)?;
         let still = run.contour.closed && edges.last().is_none_or(|last| last.to.equals(Double::ZERO));
@@ -425,7 +413,6 @@ impl Thread {
     /// - 後: 点ごとの輪郭と、始めの端の輪郭。線の無い輪郭は、始めが点なら端の形だけ。形は [`Run::still`] @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(&Self, (&Pen, [Real; 6], Join), Seam, Look) -> Vec<Contour>)]
     fn strung(&self, (pen, matrix, join): (&Pen, Matrix, Join), seam: Seam<'_>, look: Look) -> Vec<Contour> {
         let Thread { run: Run { contour, rims }, edges, spans } = self;
         let ([start, end], [begin, finish], cap) = (*rims, look.caps, look.dash);

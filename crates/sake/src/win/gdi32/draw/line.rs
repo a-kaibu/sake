@@ -8,7 +8,6 @@ use crate::win::error::WinError;
 use crate::win::gdi32::Gdi;
 
 /// 図形の枠を引くペンの色。PS_NULL なら `None` (枠を引かない)、PS_INSIDEFRAME は太さ 1 まで実線と同じ。
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, &Target) -> Result<Option<u32>, End>)]
 pub(super) fn pen_frame(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Target) -> Result<Option<u32>, End> {
     let pen = pen_draw(ctx, api, target)?;
     if pen.style == 5 {
@@ -48,7 +47,6 @@ pub(super) fn pen_draw(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
 }
 
 /// ペンの混ぜ方 (ROP2): ペンと転送先のビットごとの組合せ。実機で測った規則 (guest/gdiline.golden の x 行)。
-#[flux_rs::spec(fn(u32, u32, u32) -> u32)]
 pub(in crate::win::gdi32) const fn rop2(mode: u32, pen: u32, dst: u32) -> u32 {
     match mode {
         1 => 0,
@@ -94,7 +92,6 @@ pub(super) fn draw_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, (x0, y0): (
 }
 
 /// 線の画素の並び (終点は含まない。実機で測った規則: 主な方向に 1 ずつ進め、従う方向は絶対の座標で真ん中ちょうどを下に丸める)。
-#[flux_rs::spec(fn((i64, i64), (i64, i64)) -> Result<Vec<(i64, i64)>, End>)]
 pub(super) fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
     let dx = x1.checked_sub(x0).ok_or(state("線の長さ"))?;
     let dy = y1.checked_sub(y0).ok_or(state("線の長さ"))?;
@@ -131,7 +128,6 @@ pub(super) fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<V
 
 
 /// 破線の模様 (点灯・消灯の画素数の並び。kikizake lines の golden/lines-32 で実機から測った規則)。
-#[flux_rs::spec(fn(u32) -> &[u32])]
 pub(super) const fn dash_pattern(style: u32) -> &'static [u32] {
     match style {
         1 => &[18, 6],
@@ -144,7 +140,6 @@ pub(super) const fn dash_pattern(style: u32) -> &'static [u32] {
 }
 
 /// 破線の位相 `phase` (進んだ画素数) で画素が灯くか。点灯と消灯の帯を繰り返す。
-#[flux_rs::spec(fn(&[u32], u32) -> bool)]
 pub(super) fn dash_lit(pattern: &[u32], phase: u32) -> bool {
     let period: u32 = pattern.iter().sum();
     if period == 0 {
@@ -161,7 +156,6 @@ pub(super) fn dash_lit(pattern: &[u32], phase: u32) -> bool {
 }
 
 /// 太いペンの幅とキャップとジョイン。細い化粧ペンなら `None`。
-#[flux_rs::spec(fn(&str, &PenDraw) -> Result<Option<(i64, wide::Cap, wide::Join)>, End>)]
 pub(super) fn wide_pen_spec(api: &'static str, pen: &PenDraw) -> Result<Option<(i64, wide::Cap, wide::Join)>, End> {
     let geometric = pen.style & 0x0001_0000 != 0;
     if pen.width <= 1 && !geometric {
@@ -216,7 +210,6 @@ pub(super) fn fill_wide_figures(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, fig
 ///
 /// 実機の規則 (insidesweep プローブ): 中心線の両方向の長さが残る限り、枠は外側の矩形へ
 /// ちょうどペンの太さだけ入った直角の帯になる。帯同士が重なる小さい矩形では全面を塗る。
-#[flux_rs::spec(fn(&Target, i64, i64, i64, i64, i64) -> Vec<(i64, Vec<(i64, i64)>)>)]
 pub(super) fn inside_frame_rows(target: &Target, l: i64, t: i64, r: i64, b: i64, pen_width: i64) -> Vec<(i64, Vec<(i64, i64)>)> {
     let height = b.saturating_sub(t);
     let first = t.max(0);
@@ -421,7 +414,6 @@ fn connect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &T
 /// - 後: 並びの順の数 @kani(gdi_point_counts)
 ///
 /// 篩型で絞らない: 数はどの値でも (2 より少なければ断る)
-#[flux_rs::spec(fn(&[[u8; 4]]) -> Option<Vec<u32>>)]
 pub(super) fn point_counts(words: &[[u8; 4]]) -> Option<Vec<u32>> {
     let mut lengths = Vec::new();
     let mut short = false;

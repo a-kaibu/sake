@@ -20,14 +20,12 @@ const fn simd_error(raised: Exceptions) -> Exit {
 }
 
 /// 128 ビットの値の下の 64 ビット。
-#[flux_rs::spec(fn(u128) -> u64)]
 fn low(value: u128) -> u64 {
     lane(value, Lane::Q, 0)
 }
 
 impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// XMM のメモリのオペランドの番地。
-    #[flux_rs::spec(fn(&Self, MemRef, u8, bool) -> Result<Addr64, Exit>)]
     pub(super) fn simd_address(&self, mem: MemRef, bytes: u8, aligned: bool) -> Result<Addr64, Exit> {
         // 揃っていない番地の例外は、正準でない番地の例外 (スタックなら #SS) より先。揃った番地の 16 バイトは正準の範囲の境を跨がない。
         if aligned && !linear(self.old, self.next.rip, mem).is_multiple_of(16) {

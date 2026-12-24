@@ -116,7 +116,6 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// - 後: 置いているブロックの数 @test(any_cache_limits_run_the_same_as_the_reference)
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub(crate) fn len(&self) -> usize {
         self.entries.len()
     }
@@ -127,7 +126,6 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// - 後: 置いているブロックの Wasm のバイト数の合計 @test(any_cache_limits_run_the_same_as_the_reference)
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub(crate) const fn bytes(&self) -> usize {
         self.bytes
     }
@@ -218,7 +216,6 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// - 後: ブロックの数が上限に届いているか、`held` に `size` を足すと上限のバイト数を超えるか @test(any_cache_limits_run_the_same_as_the_reference)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (上限と比べるだけ)
-    #[flux_rs::spec(fn(&Self, usize, usize) -> bool)]
     pub(crate) fn full(&self, held: usize, size: usize) -> bool {
         self.entries.len() >= self.limits.blocks || held.saturating_add(size) > self.limits.bytes
     }

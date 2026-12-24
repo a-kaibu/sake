@@ -33,7 +33,6 @@ impl Axis {
     ///
     /// 篩型で絞らない: どの画素でも (範囲に止める)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32) -> Range<u32>)]
     pub fn cells(&self, at: u32) -> Range<u32> {
         let (low, high) = self.limits;
         let place = |at: f64| self.origin + self.zoom * at;
@@ -53,7 +52,6 @@ impl Axis {
     ///
     /// 篩型で絞らない: どの大きさでも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32) -> Range<u32>)]
     pub fn reach(&self, size: u32) -> Range<u32> {
         let (low, high) = self.limits;
         if low >= high || self.zoom == 0.0 {
@@ -84,7 +82,6 @@ impl Stamp {
     ///
     /// 篩型で絞らない: ゲストの渡すどの位置と倍率でも
     #[must_use]
-    #[flux_rs::spec(fn([f64; 2], [f32; 2], bool, Bounds) -> Stamp)]
     pub fn new([x, y]: [f64; 2], zoom: [f32; 2], depth: bool, bounds: Bounds) -> Stamp {
         let plain = zoom == [1.0, 1.0];
         let origin = |at: f64| if plain { (at + 0.5).floor() } else { at };
@@ -102,7 +99,6 @@ impl Stamp {
     ///
     /// 篩型で絞らない: どの位置でも
     #[must_use]
-    #[flux_rs::spec(fn([i32; 2], Bounds) -> Stamp)]
     pub fn plain([x, y]: [i32; 2], bounds: Bounds) -> Stamp {
         Stamp::new([f64::from(x), f64::from(y)], [1.0, 1.0], false, bounds)
     }
@@ -125,7 +121,6 @@ pub enum Paint {
 /// - 後: 整数にした値の下の 8 ビット @test(elements_become_paints)
 ///
 /// 篩型で絞らない: どの値でも
-#[flux_rs::spec(fn(f64) -> u8)]
 pub(crate) const fn stencil_byte(value: f64) -> u8 {
     let [low, ..] = index_word(value).to_le_bytes();
     low
@@ -140,7 +135,6 @@ impl Change<'_> {
     ///
     /// 篩型で絞らない: 切れ端の長さは [`Image::piece`] が決める
     #[must_use]
-    #[flux_rs::spec(fn(&Self, &Image, &Store, Kind, &[u8], u8, u32) -> Vec<Paint>)]
     pub fn paints(&self, image: &Image, store: &Store, kind: Kind, bytes: &[u8], bit: u8, count: u32) -> Vec<Paint> {
         let of_index = |value: f64| Paint::Color(if kind == Kind::Index { [narrow(self.index(value)), 0.0, 0.0, 0.0] } else { self.color_of_index(value) });
         match (image.packing, image.format) {

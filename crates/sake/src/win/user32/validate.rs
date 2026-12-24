@@ -57,7 +57,6 @@ pub(super) enum Change {
 /// - 後: 左右と上下をそれぞれ小さい順に並べた範囲 @kani(user_upright_rect)
 ///
 /// 篩型で絞らない: 座標はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Rect) -> Area)]
 pub(super) fn upright(given: Rect) -> Area {
     let (left, right) = (i64::from(given.left), i64::from(given.right));
     let (top, bottom) = (i64::from(given.top), i64::from(given.bottom));
@@ -70,7 +69,6 @@ pub(super) fn upright(given: Rect) -> Area {
 /// - 後: 四辺をずらした範囲 (端で止まる) @kani(user_shifted_area)
 ///
 /// 篩型で絞らない: 座標はどの値でも (端で止まる)
-#[flux_rs::spec(fn(Area, (i64, i64)) -> Area)]
 const fn shifted(area: Area, (dx, dy): (i64, i64)) -> Area {
     Area { left: area.left.saturating_add(dx), top: area.top.saturating_add(dy), right: area.right.saturating_add(dx), bottom: area.bottom.saturating_add(dy) }
 }
@@ -166,7 +164,6 @@ fn target(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<R
 /// - 後: 領域の矩形。領域でなければ `None` @test(sake::guests validate::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32) -> Result<Option<Vec<Area>>, End>)]
 fn shape(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, region: u32) -> Result<Option<Vec<Area>>, End> {
     if region == 0 {
         let bounds = seq::window_bounds(ctx, hwnd)?;

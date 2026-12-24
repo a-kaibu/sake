@@ -30,7 +30,6 @@ impl Pass {
     /// - 後: 上の端から始まって、行のある段なら真 @test(woven_pictures_keep_whole_passes)
     ///
     /// 篩型で絞らない: 段はどれでも
-    #[flux_rs::spec(fn(&Self) -> bool)]
     const fn first(&self) -> bool {
         let (_, top, _, _) = self.grid;
         top == 0 && self.height > 0
@@ -42,7 +41,6 @@ impl Pass {
     /// - 後: 始まりに、行の数だけ一行のバイト数を足した所 @test(woven_pictures_keep_whole_passes)
     ///
     /// 篩型で絞らない: 段はどれでも
-    #[flux_rs::spec(fn(&Self) -> usize)]
     const fn end(&self) -> usize {
         self.start.saturating_add(self.height.saturating_mul(self.line))
     }
@@ -79,7 +77,6 @@ impl Pass {
 /// - 後: 7 つの段。幅か高さの無い段は 0 行 @test(woven_pictures_keep_whole_passes)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
-#[flux_rs::spec(fn(Size, u32) -> Result<Vec<Pass>, Fault>)]
 fn passes(size: Size, bits: u32) -> Result<Vec<Pass>, Fault> {
     let mut passes = Vec::new();
     let mut start = 0_usize;
@@ -104,7 +101,6 @@ fn passes(size: Size, bits: u32) -> Result<Vec<Pass>, Fault> {
 /// - 後: 足すと `end` になる @test(woven_pictures_keep_whole_passes)
 ///
 /// 篩型で絞らない: 段の並びはどの値でも
-#[flux_rs::spec(fn(&[Pass], usize) -> Runs)]
 fn turns(passes: &[Pass], end: usize) -> Runs {
     let mut turns = Vec::new();
     let mut held = 0_usize;
@@ -127,7 +123,6 @@ fn turns(passes: &[Pass], end: usize) -> Runs {
 /// - 後: 6 段目までは [`turns`] の回ごとに揃った分だけ残り、終わりの揃わない行はフィルタを戻さない。0 行目を作る回の途中で流れが決まりどおりに終わっていれば、足りなかった段の初めの行も、フィルタを戻さずにあるだけ残る。7 段目は [`straight`] と同じ行が残る @test(woven_pictures_keep_whole_passes)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
-#[flux_rs::spec(fn(&Chunks, Size, u32) -> Result<Rows, Fault>)]
 pub(super) fn woven(found: &Chunks<'_>, size: Size, bits: u32) -> Result<Rows, Fault> {
     let len = row_len(size.width, bits)?;
     let mut rows = Rows::new(vec![0; len]);

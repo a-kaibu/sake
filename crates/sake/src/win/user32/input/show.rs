@@ -31,7 +31,6 @@ const SWP_SHOWN_FOREGROUND: u32 = 0x4000_0000;
 /// - 後: 上の旗 @kani(user_shown_flags) @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests drawbar::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 真偽の組だけ
-#[flux_rs::spec(fn(bool, bool, bool) -> Result<u32, User32Case>)]
 const fn shown_flags(sorted: bool, behind: bool, restyled: bool) -> Result<u32, User32Case> {
     let shown = if restyled || !behind { SWP_SHOWN | SWP_SHOWN_FOREGROUND } else { SWP_SHOWN };
     match (sorted, behind) {

@@ -44,7 +44,6 @@ impl Scope {
     /// - 後: 0 は自分のセッション、1 は全てのセッション @kani(wts_registrations) @test(sake::guests wtsnotif::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Scope>)]
     #[must_use]
     pub const fn of(flags: u32) -> Option<Scope> {
         match flags {
@@ -91,7 +90,6 @@ pub struct Entered {
 /// - 後: 数を一つ増やし、範囲を足す。その範囲が無かったときだけ `fresh` @kani(wts_registrations) @test(sake::guests wtsnotif::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (超えれば拒む)
-#[flux_rs::spec(fn(Option<Registration>, Scope) -> Result<Entered, Wtsapi32Case>)]
 pub const fn entered(held: Option<Registration>, scope: Scope) -> Result<Entered, Wtsapi32Case> {
     let Some(held) = held else {
         return Ok(Entered { now: Registration { scopes: Scopes::One(scope), count: 1 }, fresh: true });
@@ -114,7 +112,6 @@ pub const fn entered(held: Option<Registration>, scope: Scope) -> Result<Entered
 /// - 後: 数を一つ減らす。両方の範囲があったなら、残るのはどちらかになる @kani(wts_registrations) @test(sake::guests wtsnotif::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (1 以下なら無くなる)
-#[flux_rs::spec(fn(Registration) -> Option<Registration>)]
 #[must_use]
 pub const fn left(held: Registration) -> Option<Registration> {
     match held.count.checked_sub(1) {
@@ -138,7 +135,6 @@ pub const fn left(held: Registration) -> Option<Registration> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Wtsapi32>, &str, Hwnd) -> Result<bool, End>)]
 fn own_window(ctx: &Ctx<'_, '_, Wtsapi32>, api: &'static str, hwnd: Hwnd) -> Result<bool, End> {
     match super::needs::window_thread(ctx, hwnd) {
         None => Ok(false),

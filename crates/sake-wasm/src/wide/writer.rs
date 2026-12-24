@@ -92,13 +92,11 @@ impl<M: Target> Writer<'_, M> {
     }
 
     /// 値 `value` の局所変数 (入口の値は入口の局所変数)。割り当てに無い値の番号は、module の検査が拒む。
-    #[flux_rs::spec(fn(&Self, Value) -> u32)]
     fn local(&self, value: Value) -> u32 {
         self.places.value(value).unwrap_or(u32::MAX)
     }
 
     /// 入口の状態 `input` の局所変数。割り当てに無い番号は、module の検査が拒む。
-    #[flux_rs::spec(fn(&Self, M::Input) -> u32)]
     fn entry_local(&self, input: M::Input) -> u32 {
         self.places.entry(M::slot(input)).unwrap_or(u32::MAX)
     }
@@ -261,7 +259,6 @@ impl<M: Target> Writer<'_, M> {
     }
 
     /// 値 `value` が定数 `k` か。
-    #[flux_rs::spec(fn(&Self, Value, u32) -> bool)]
     fn is_const(&self, value: Value, k: u32) -> bool {
         matches!(self.block.node(value), Some(Node::Const(c)) if c.long() == u64::from(k))
     }

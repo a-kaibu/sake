@@ -31,7 +31,6 @@ pub struct Printer {
 /// - 後: 先頭より後ろの最初の逆斜線の次も逆斜線なら (無くても) 名前のまま。他は逆斜線を 2 つにし、改行の前に逆斜線を足す @test(sake::guests d3dpremix::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの値でも
-#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
 pub fn escaped(name: &[u8]) -> Vec<u8> {
     let first = name.iter().skip(1).position(|&byte| byte == b'\\');
     let next = first.and_then(|at| name.get(at.saturating_add(2)));
@@ -54,7 +53,6 @@ pub fn escaped(name: &[u8]) -> Vec<u8> {
 /// - 後: `"` で囲んだ [`escaped`]。そのままの名前なら、逆斜線の数の NUL が後ろに続く @test(sake::guests d3dpremix::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの値でも
-#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
 pub fn literal(name: &[u8]) -> Vec<u8> {
     let mut out = [b"\"", escaped(name).as_slice(), b"\""].concat();
     let room = name.iter().filter(|&&byte| byte == b'\\').count().saturating_add(name.len()).saturating_add(2);
@@ -69,7 +67,6 @@ pub fn literal(name: &[u8]) -> Vec<u8> {
 /// - 後: 名前は [`escaped`] の形
 ///
 /// 篩型で絞らない: 番号も名前もどの値でも
-#[flux_rs::spec(fn(u32, &[u8]) -> Result<Vec<u8>, Stop>)]
 fn heading(line: u32, name: &[u8]) -> Result<Vec<u8>, Stop> {
     let text = [format!("#line {line} \"").as_bytes(), &escaped(name), b"\"\n"].concat();
     if text.len() >= LINE_ROOM { Err(Stop::Long) } else { Ok(text) }
@@ -192,7 +189,6 @@ impl Printer {
     /// - 後: 定数と警告の `#pragma` を前に、始めた行の字下げと NUL を後ろに付ける @test(sake::guests d3dpreprag::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 溜まったものはどの値でも
-    #[flux_rs::spec(fn(Self, &Pragmas) -> Result<Vec<u8>, Stop>)]
     pub fn finish(mut self, pragmas: &Pragmas) -> Result<Vec<u8>, Stop> {
         let mut out = Vec::new();
         let mut constants: Vec<_> = pragmas.constants.iter().rev().collect();

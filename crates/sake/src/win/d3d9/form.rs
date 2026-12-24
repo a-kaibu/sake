@@ -47,7 +47,6 @@ impl Type {
     /// - 後: FLOAT1 から 4 は 0 から 3、色は 4、四つのバイトは 5 @test(sake::guests d3d9own::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 単精度の個数はどの値でも (引くか掛けて抑えるだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn word(self) -> u32 {
         match self {
             Type::Floats(count) => count.saturating_sub(1),
@@ -62,7 +61,6 @@ impl Type {
     /// - 後: 単精度は一つ四バイト、色と四つのバイトは四バイト @test(sake::guests d3d9own::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 単精度の個数はどの値でも (引くか掛けて抑えるだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn bytes(self) -> u32 {
         match self {
             Type::Floats(count) => count.saturating_mul(4),
@@ -101,7 +99,6 @@ impl Usage {
     /// - 後: D3DDECLUSAGE の番号 @test(sake::guests d3d9own::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない (決まった番号を返すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn number(self) -> u32 {
         match self {
             Usage::Position => 0,
@@ -147,7 +144,6 @@ impl Layout {
 /// - 後: 二ビットの符号 0・1・2・3 は 2・3・4・1 個で、符号の無い 8 番からは 2 個 @test(sake::guests d3d9own::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 形はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 const fn coordinates(fvf: u32, index: u32) -> u32 {
     if index > 7 {
         return 2;
@@ -167,7 +163,6 @@ const fn coordinates(fvf: u32, index: u32) -> u32 {
 /// - 後: 位置・重み・行列の番号・法線・点の大きさ・色・テクスチャの座標の順の、流れ 0 のすき間の無い要素 @test(sake::guests d3d9own::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 形はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> Option<Vec<[u32; 2]>>)]
 pub(super) fn elements_of(fvf: u32) -> Option<Vec<Element>> {
     let mut layout = Layout::default();
     let place = fvf & POSITION;
@@ -229,7 +224,6 @@ pub(super) fn elements_of(fvf: u32) -> Option<Vec<Element>> {
 /// - 後: [`elements_of`] が同じ並びになる形。無ければ 0 @test(sake::guests d3d9own::the_default_host_matches_windows) @test(a_form_and_its_elements_agree)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[[u32; 2]]) -> u32)]
 pub(super) fn form_of(elements: &[Element]) -> u32 {
     let (mut place, mut betas, mut rest, mut textures) = (0u32, 0u32, 0u32, 0u32);
     let mut weight = None;

@@ -56,7 +56,6 @@ pub(super) fn reframe_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, request: Re
 /// - 後: 同じか、手続きがウィンドウを壊していれば `Ok(())` @test(sake::guests reframeshown::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長方形はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&User, Hwnd, Rect) -> Result<(), End>)]
 pub(in crate::win::user32) fn same_client(user: &User, hwnd: Hwnd, client: Rect) -> Result<(), End> {
     if user.window(hwnd.0).is_some_and(|window| window.client != client) {
         return Err(unsupported("SetWindowPos", User32Case::ReframeShownClient));

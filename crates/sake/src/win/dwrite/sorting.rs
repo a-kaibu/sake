@@ -15,7 +15,6 @@ const INSERTED: usize = 32;
 /// - 後: 二つとも中の番号なら `before` の答え、外の番号があれば `false` @kani(dwrite_match_sort)
 ///
 /// 篩型で絞らない: 番号はどの値でも (外なら false)
-#[flux_rs::spec(fn(&[T], usize, usize, &F) -> bool)]
 fn goes_before<T: Copy, F: Fn(T, T) -> bool>(items: &[T], b: usize, a: usize, before: &F) -> bool {
     match (items.get(b), items.get(a)) {
         (Some(b), Some(a)) => before(*b, *a),

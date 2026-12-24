@@ -30,14 +30,12 @@ const D3DERR_INVALIDSTATEBLOCK: u32 = 0x8876_0834;
 /// 頂点の系のレンダーステート — create/capture の VERTEX (3) に入る。
 /// ambient (139) が VERTEX に入り PIXEL に入らないことは実機で確かめた (sb-capvres/sb-capres)。
 /// 他は DirectX 7 のドキュメントの頂点処理の系 (照明・材料) で、測定はまだ無い。
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn is_vertex_state(state: u32) -> bool {
     matches!(state, 29 | 32 | 137 | 139 | 140 | 141 | 145 | 146 | 147 | 148)
 }
 
 /// 種類で選んだステートを装置から撮る — 1 (ALL) は全部、3 (VERTEX) は頂点の系、
 /// 2 (PIXEL) はそれ以外。0 はどれにも合わず空になる (種類 0 の create は実機も DD_OK)。
-#[flux_rs::spec(fn(&[u32; 256], u32) -> Vec<(u32, u32)>)]
 fn capture_states(states: &[u32; 256], kind: u32) -> Vec<(u32, u32)> {
     let mut pairs = Vec::new();
     for (index, value) in states.iter().enumerate() {
@@ -69,7 +67,6 @@ fn block_slot<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32, token: u32
 }
 
 /// トークンを配列の番号に引く — 0 は実機でクラッシュするので契約違反とする。
-#[flux_rs::spec(fn(&str, u32) -> Result<usize, End>)]
 fn block_index(api: &'static str, token: u32) -> Result<usize, End> {
     if token == 0 {
         return Err(unsupported(api, DdrawCase::StateBlockTokenZero));

@@ -57,7 +57,6 @@ pub(super) const fn cstr(order: Ordering) -> u32 {
 /// - 後: 前なら -1、同じなら 0、後なら 1 @test(sake::guests trialmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: -1 は u32 の 0xFFFFFFFF で返す
-#[flux_rs::sig(fn(Ordering) -> u32)]
 const fn signed(order: Ordering) -> u32 {
     match order {
         Ordering::Less => u32::MAX,
@@ -99,7 +98,6 @@ pub enum Sorting {
 /// - 後: -1 は終わりの 0 まで、0 以上はその数 @test(the_krkrboot_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(&str, u32) -> Result<Length, End>)]
 fn length(api: &'static str, value: u32) -> Result<Length, End> {
     match value.cast_signed() {
         -1 => Ok(Length::Terminated),
@@ -222,7 +220,6 @@ fn lstrcmpi_w(ctx: &mut Ctx<'_, '_, Kernel32>, texts: (u32, u32)) -> Result<Repl
 /// - 後: 同じ列は `Equal`、他はキーの順 @test(sake::guests lstrcmpa::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[u8], &[u8], Rules) -> Option<Ordering>)]
 fn order_of(first: &[u8], second: &[u8], rules: Rules) -> Option<Ordering> {
     if first == second { Some(Ordering::Equal) } else { compare_keys(first, second, rules) }
 }
@@ -234,7 +231,6 @@ fn order_of(first: &[u8], second: &[u8], rules: Rules) -> Option<Ordering> {
 /// - 後: 同じ列は `Equal`、他は同じ文字のバイト列の [`order_of`] @test(sake::guests cmpw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はどの値でも (変換して比べるだけ)
-#[flux_rs::spec(fn(&[u16], &[u16], Rules) -> Option<Ordering>)]
 fn wide_order(first: &[u16], second: &[u16], rules: Rules) -> Option<Ordering> {
     if first == second {
         return Some(Ordering::Equal);
@@ -249,7 +245,6 @@ fn wide_order(first: &[u16], second: &[u16], rules: Rules) -> Option<Ordering> {
 /// - 後: `units` へ戻るバイト列 @test(sake::guests cmpw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はどの値でも (変換するだけ)
-#[flux_rs::spec(fn(&[u16], CodePage) -> Option<Vec<u8>>)]
 fn exact_ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
     ansi(units, code_page).filter(|bytes| wide(bytes, code_page).as_deref() == Some(units))
 }

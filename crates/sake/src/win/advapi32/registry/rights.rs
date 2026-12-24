@@ -37,7 +37,6 @@ impl KeyRights {
     ///
     /// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> KeyRights)]
     pub(super) const fn of(access: u32) -> KeyRights {
         const EVERY: u32 = GENERIC_ALL | MAXIMUM_ALLOWED;
         KeyRights {
@@ -54,7 +53,6 @@ impl KeyRights {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
-    #[flux_rs::spec(fn(KeyRights) -> bool)]
     pub(super) const fn query(self) -> bool {
         self.query
     }
@@ -66,7 +64,6 @@ impl KeyRights {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
-    #[flux_rs::spec(fn(KeyRights) -> bool)]
     pub(super) const fn set(self) -> bool {
         self.set
     }
@@ -78,7 +75,6 @@ impl KeyRights {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
-    #[flux_rs::spec(fn(KeyRights) -> bool)]
     pub(super) const fn enumerate(self) -> bool {
         self.enumerate
     }

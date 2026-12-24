@@ -35,7 +35,6 @@ impl Word {
     /// - 後: 幅いっぱいの -1 @test(sake::guests x64locks::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 二つの値のどちらか
-    #[flux_rs::spec(fn(Self) -> u64)]
     pub(in crate::win) const fn ones(self) -> u64 {
         match self {
             Self::Narrow => 0xFFFF_FFFF,
@@ -87,7 +86,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: PE32+ のプロセスなら広い語 @test(sake::guests x64locks::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> Word)]
     pub(in crate::win) const fn word(&self) -> Word {
         if self.is_wide() { Word::Wide } else { Word::Narrow }
     }

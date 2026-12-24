@@ -80,7 +80,6 @@ pub(in crate::win::ddraw) fn vb_get_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, de
 }
 
 /// 頂点バッファの中で、色とテクスチャ座標の始まる DWORD の位置。
-#[flux_rs::spec(fn(u32) -> (Option<usize>, Option<usize>, usize))]
 pub(super) fn vertex_slots(fvf: u32) -> (Option<usize>, Option<usize>, usize) {
     let position = match fvf & 0x0e {
         0x02 => 3usize,

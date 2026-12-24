@@ -64,7 +64,6 @@ impl Placed<u32> for Content {
 
     ///
     /// 篩型で絞らない: バイト列はどの長さでも (読み出すだけ)
-    #[flux_rs::spec(fn(&Self) -> &[u8])]
     fn wasm(&self) -> &[u8] {
         &self.block.wasm
     }
@@ -212,7 +211,6 @@ impl<E, M> Translator<E, M> {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn blocks(&self) -> usize {
         self.shelf.blocks.len()
     }
@@ -224,7 +222,6 @@ impl<E, M> Translator<E, M> {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub const fn bytes(&self) -> usize {
         self.shelf.blocks.bytes()
     }
@@ -253,7 +250,6 @@ impl<E, M> Translator<E, M> {
     /// - 後: 置いているブロック @test(a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<&Block>)]
     pub fn block(&self, start: u32) -> Option<&Block> {
         self.shelf.blocks.get(start).map(|entry| &entry.content.block)
     }

@@ -89,7 +89,6 @@ pub static APIS: [Api; 59] = [
 /// - 後: z が 0 で w が 1 の位置 @test(sake::guests gldraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-#[flux_rs::spec(fn<T>([T; 2]) -> [f32; 4])]
 fn at2<T: Component>([x, y]: [T; 2]) -> [f32; 4] {
     [x.number(), y.number(), 0.0, 1.0]
 }
@@ -100,7 +99,6 @@ fn at2<T: Component>([x, y]: [T; 2]) -> [f32; 4] {
 /// - 後: w が 1 の位置 @test(sake::guests gldraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-#[flux_rs::spec(fn<T>([T; 3]) -> [f32; 4])]
 fn at3<T: Component>([x, y, z]: [T; 3]) -> [f32; 4] {
     [x.number(), y.number(), z.number(), 1.0]
 }
@@ -111,7 +109,6 @@ fn at3<T: Component>([x, y, z]: [T; 3]) -> [f32; 4] {
 /// - 後: 同じ値の位置 @test(sake::guests gldraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-#[flux_rs::spec(fn<T>([T; 4]) -> [f32; 4])]
 fn at4<T: Component>(place: [T; 4]) -> [f32; 4] {
     place.map(Component::number)
 }
@@ -140,7 +137,6 @@ impl Rectangle {
     /// - 後: 倍率を掛けない座標 @test(sake::guests gldraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn<T>([T; 2], [T; 2]) -> Rectangle)]
     fn new<T: Component>(from: [T; 2], to: [T; 2]) -> Rectangle {
         Rectangle([from, to].map(|corner| corner.map(Component::number)))
     }

@@ -202,7 +202,6 @@ enum Opening {
 /// - 後: 目印が `IL` で版が 0x0101 でなければ `Refused`、印が 0x10FF・0x21・0x20 の他か、大きさか持てる数が 0 なら `Unmeasured`、他は欄の値 @kani(imagelist_opening) @test(sake::guests imagelist::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (届かない欄は 0)
-#[flux_rs::spec(fn(&[u8]) -> Opening)]
 fn opening(bytes: &[u8]) -> Opening {
     let half = |at: usize| read_le(bytes, at, 2).unwrap_or(0);
     if half(0) != MAGIC || half(2) != VERSION {
@@ -228,7 +227,6 @@ fn opening(bytes: &[u8]) -> Opening {
 /// - 後: 見出し、色の帯、(`Section` でなければ) マスクの帯、(`Device` なら) 終わりの 22 バイトの順。帯は BITMAPFILEHEADER・BITMAPINFOHEADER・(`indexed` なら) 色表・画素の順 @kani(imagelist_order) @test(sake::guests imagelist::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 列挙を写すだけ
-#[flux_rs::spec(fn(Part, Kind, bool) -> Option<Part>)]
 const fn after(part: Part, kind: Kind, indexed: bool) -> Option<Part> {
     match (part, kind) {
         (Part::Head, _) => Some(Part::File(Strip::Color)),
@@ -248,7 +246,6 @@ const fn after(part: Part, kind: Kind, indexed: bool) -> Option<Part> {
 /// - 後: 4096 に入る行の数だけのバイト数と残りの小さい方 @kani(imagelist_chunk) @test(sake::guests imagelist::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (割って掛けるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
 fn chunk(row: u32, left: u32) -> Option<u32> {
     let whole = CHUNK.checked_div(row)?.checked_mul(row)?;
     if whole == 0 { None } else { Some(if left < whole { left } else { whole }) }
@@ -260,7 +257,6 @@ fn chunk(row: u32, left: u32) -> Option<u32> {
 /// - 後: 横に 4 枚ずつ並ぶ帯の枠 (あふれは飽和) @kani(imagelist_cell) @test(sake::guests imagelist::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (掛けて足すだけ)
-#[flux_rs::spec(fn(u32, [u32; 2]) -> [u32; 4])]
 const fn cell(index: u32, [width, height]: [u32; 2]) -> [u32; 4] {
     let left = (index % COLUMNS).saturating_mul(width);
     let top = (index / COLUMNS).saturating_mul(height);
@@ -274,7 +270,6 @@ const fn cell(index: u32, [width, height]: [u32; 2]) -> [u32; 4] {
 /// - 後: 帯の形 @test(sake::guests imagelist::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (届かない欄は 0)
-#[flux_rs::spec(fn(&[u8], &Head, Strip) -> Result<Option<packed::Layout>, Comctl32Case>)]
 fn strip_shape(bytes: &[u8], head: &Head, strip: Strip) -> Result<Option<packed::Layout>, Comctl32Case> {
     if read_le(bytes, 0, 4) != Some(INFO_LEN) {
         return Ok(None);
@@ -451,7 +446,6 @@ pub(in crate::win) fn read_returned(ctx: &mut Ctx<'_, '_, Comctl32>, mut reading
 /// - 後: 並びが無ければ [`FIRST_LIST`]、他は `last` に [`LIST_STEP`] を足した、NULL でも今のどのハンドルでもない値 @kani(imagelist_handles)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (あふれは断る)
-#[flux_rs::spec(fn(Option<u32>) -> Option<u32>)]
 fn next_list(last: Option<u32>) -> Option<u32> {
     last.map_or(Some(FIRST_LIST), |last| last.checked_add(LIST_STEP))
 }
@@ -481,7 +475,6 @@ impl Comctl32 {
 /// - 後: NULL なら `None`、他は並び @test(sake::guests imagelist::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Comctl32>, &str, u32) -> Result<Option<List>, End>)]
 fn list_of(ctx: &Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32) -> Result<Option<List>, End> {
     if handle == 0 {
         return Ok(None);

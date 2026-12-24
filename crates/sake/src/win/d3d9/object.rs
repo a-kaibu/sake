@@ -173,7 +173,6 @@ impl ComKind {
     ///
     /// # 契約
     /// - 後: インターフェイスの表 @test(sake::guests d3d9init::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> &Interface)]
     pub(super) const fn interface(self) -> &'static Interface {
         match self {
             ComKind::Factory => &vtables::IDIRECT3D9,
@@ -197,7 +196,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 種類がただ一つに決めるインターフェイス @kani(d3d9_kind_interfaces) @test(sake::guests d3d9init::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> ComKind)]
     pub(super) const fn com_kind(&self) -> ComKind {
         match self {
             Kind::Factory => ComKind::Factory,
@@ -218,7 +216,6 @@ impl Kind {
     }
 
     /// 見せる参照が 0 でない間、参照を一つ持つ相手。
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     const fn owner(&self) -> Option<u32> {
         match self {
             Kind::Factory | Kind::Validator(_) | Kind::Surface(Surface::Level { .. }) => None,
@@ -294,7 +291,6 @@ impl D3d9 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Result<u64, End>)]
     pub(super) fn video_bytes(&self, device: u32) -> Result<u64, End> {
         let mut total = 0u64;
         for object in self.objects.values() {
@@ -327,7 +323,6 @@ impl D3d9 {
     /// - 後: テクスチャの段の面ならテクスチャ、他は `surface` 自身 @test(sake::guests d3d9view::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
     pub(super) fn keeper(&self, surface: u32) -> u32 {
         match self.objects.get(&surface) {
             Some(Object { kind: Kind::Surface(Surface::Level { texture, .. }), .. }) => *texture,
@@ -342,7 +337,6 @@ impl D3d9 {
     }
 
     /// 番地 `this` のオブジェクト。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Object, End>)]
     pub(super) fn object(&self, api: &'static str, this: u32) -> Result<&Object, End> {
         self.objects.get(&this).ok_or(unsupported(api, D3d9Case::NotDirect3dObject))
     }
@@ -354,7 +348,6 @@ impl D3d9 {
     }
 
     /// 番地 `this` のオブジェクトの種類と状態。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Kind, End>)]
     pub(super) fn kind(&self, api: &'static str, this: u32) -> Result<&Kind, End> {
         Ok(&self.object(api, this)?.kind)
     }
@@ -366,13 +359,11 @@ impl D3d9 {
     }
 
     /// `this` が IDirect3D9 であることを確かめる。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<(), End>)]
     pub(super) fn factory(&self, api: &'static str, this: u32) -> Result<(), End> {
         if matches!(self.kind(api, this)?, Kind::Factory) { Ok(()) } else { Err(unsupported(api, D3d9Case::NotFactory)) }
     }
 
     /// 装置 `this` の状態。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Device, End>)]
     pub(super) fn device(&self, api: &'static str, this: u32) -> Result<&Device, End> {
         let Kind::Device(device) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotDevice));
@@ -390,7 +381,6 @@ impl D3d9 {
     }
 
     /// テクスチャ `this` の状態。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Texture, End>)]
     pub(super) fn texture(&self, api: &'static str, this: u32) -> Result<&Texture, End> {
         let Kind::Texture(texture) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotTexture));
@@ -408,7 +398,6 @@ impl D3d9 {
     }
 
     /// 頂点バッファ `this` の状態。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Buffer, End>)]
     pub(super) fn vertex_buffer(&self, api: &'static str, this: u32) -> Result<&Buffer, End> {
         let Kind::VertexBuffer(buffer) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotVertexBuffer));
@@ -417,7 +406,6 @@ impl D3d9 {
     }
 
     /// インデックスのバッファ `this` の状態。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Buffer, End>)]
     pub(super) fn index_buffer(&self, api: &'static str, this: u32) -> Result<&Buffer, End> {
         let Kind::IndexBuffer(buffer) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotIndexBuffer));
@@ -426,7 +414,6 @@ impl D3d9 {
     }
 
     /// 頂点かインデックスのバッファ `this` の種類と状態 (Lock は二つで同じ)。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<(ComKind, &Buffer), End>)]
     pub(super) fn buffer(&self, api: &'static str, this: u32) -> Result<(ComKind, &Buffer), End> {
         let kind = self.kind(api, this)?;
         let (Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer)) = kind else {
@@ -436,7 +423,6 @@ impl D3d9 {
     }
 
     /// 状態のブロック `this`。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Block, End>)]
     pub(super) fn block(&self, api: &'static str, this: u32) -> Result<&Block, End> {
         let Kind::StateBlock(block) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotStateBlock));
@@ -454,7 +440,6 @@ impl D3d9 {
     }
 
     /// スワップチェーン `this`。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Chain, End>)]
     pub(super) fn chain(&self, api: &'static str, this: u32) -> Result<&Chain, End> {
         let Kind::SwapChain(chain) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotSwapChain));
@@ -472,7 +457,6 @@ impl D3d9 {
     }
 
     /// 頂点の宣言 `this`。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Declaration, End>)]
     pub(super) fn declaration(&self, api: &'static str, this: u32) -> Result<&Declaration, End> {
         let Kind::Declaration(declaration) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotDeclaration));
@@ -488,7 +472,6 @@ impl D3d9 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<u32, End>)]
     pub(super) fn maker(&self, api: &'static str, this: u32) -> Result<u32, End> {
         match self.kind(api, self.keeper(this))? {
             Kind::Device(_) => Err(unsupported(api, D3d9Case::NotDirect3dObject)),
@@ -497,7 +480,6 @@ impl D3d9 {
     }
 
     /// 頂点かピクセルのシェーダー `this`。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Shader, End>)]
     pub(super) fn shader(&self, api: &'static str, this: u32) -> Result<&Shader, End> {
         let Kind::Shader(shader) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotShader));
@@ -522,7 +504,6 @@ impl D3d9 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<Option<u32>, End>)]
     pub(super) fn largest_level(&self, api: &'static str, this: u32) -> Result<Option<u32>, End> {
         match self.kind(api, this)? {
             Kind::Surface(Surface::Level { texture, level: 0 }) => Ok(Some(*texture)),
@@ -532,7 +513,6 @@ impl D3d9 {
     }
 
     /// 面 `this` の中身。テクスチャの段の面はテクスチャの段の中身。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Image, End>)]
     pub(super) fn image(&self, api: &'static str, this: u32) -> Result<&Image, End> {
         let Kind::Surface(surface) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotSurface));
@@ -551,7 +531,6 @@ impl D3d9 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<Class, End>)]
     pub(super) fn class(&self, api: &'static str, this: u32) -> Result<Class, End> {
         let image = self.image(api, this)?;
         Ok(if matches!(image.pixels, Pixels::Depth(_)) {

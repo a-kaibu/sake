@@ -74,7 +74,6 @@ struct Style {
 /// - 後: 下位の値の書式と、NOCRLF なら空・NOCR なら LF・他は CR LF の行の終わり @kani(crypt_encode_styles) @test(sake::guests cryptenc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (断るか書式を返すだけ)
-#[flux_rs::spec(fn(u32) -> Result<Style, WinError>)]
 const fn style(flags: u32) -> Result<Style, WinError> {
     let percent = flags & PERCENT_ESCAPE != 0;
     let format = flags & !(NO_CRLF | NO_CR | HASH_DATA | PERCENT_ESCAPE);
@@ -138,7 +137,6 @@ impl Pieces {
     /// - 後: 字は `capacity` 個まで。長さは `capacity` か、切れて良い部分が全て入っていれば終わりの 0 を含む長さ @kani(crypt_short_pieces) @test(sake::guests cryptenc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, usize) -> (Vec<u8>, usize))]
     fn short(&self, capacity: usize) -> (Vec<u8>, usize) {
         let mut placed = 0usize;
         let mut ended = false;
@@ -173,7 +171,6 @@ impl Pieces {
 /// - 後: 三つの字は `%2B`・`%2F`・`%3D`、他はそのまま @test(sake::guests cryptenc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
 fn percent_escaped(text: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(text.len());
     for unit in text {
@@ -193,7 +190,6 @@ fn percent_escaped(text: &[u8]) -> Vec<u8> {
 /// - 後: 書式の文字列と、足りない入れ物での切れ方 @test(sake::guests cryptenc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8], Style) -> Pieces)]
 fn pieces(data: &[u8], style: Style) -> Pieces {
     let mut out = Pieces::default();
     let base64 = |alphabet| {

@@ -57,7 +57,6 @@ impl Directory {
     }
 
     /// 名前の、位置の番号。
-    #[flux_rs::spec(fn(&Self, &Name) -> Option<i64>)]
     pub(crate) fn place(&self, name: &Name) -> Option<i64> {
         self.entries.get(name).map(|entry| entry.place)
     }
@@ -68,7 +67,6 @@ impl Directory {
     }
 
     /// 名前の数。
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub(crate) fn len(&self) -> usize {
         self.entries.len()
     }
@@ -107,7 +105,6 @@ impl Directory {
     }
 
     /// 位置 `at` から列挙する、初めの名前。
-    #[flux_rs::spec(fn(&Self, i64) -> Option<(i64, &Name, NodeId)>)]
     pub(crate) fn from(&self, at: i64) -> Option<(i64, &Name, NodeId)> {
         let marked = self.places.range(..=at).next_back().and_then(|(_, turn)| self.turns.get(turn));
         let name = marked.or_else(|| self.turns.last_key_value().map(|(_, name)| name))?;
@@ -115,7 +112,6 @@ impl Directory {
     }
 
     /// 位置 `at` の名前の、次の位置。
-    #[flux_rs::spec(fn(&Self, i64) -> i64)]
     pub(crate) fn after(&self, at: i64) -> i64 {
         let older = self.places.get(&at).and_then(|turn| self.turns.range(..*turn).next_back());
         older.and_then(|(_, name)| self.place(name)).unwrap_or(END)

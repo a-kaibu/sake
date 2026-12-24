@@ -73,7 +73,6 @@ enum Kind {
 
 impl Kind {
     /// 種類の表 (始め, 終わり, 値)。
-    #[flux_rs::spec(fn(Self) -> &[(u16, u16, u16)])]
     fn table(self) -> &'static [(u16, u16, u16)] {
         match self {
             Kind::Ctype1 => &CTYPE1,
@@ -99,7 +98,6 @@ enum Case {
 /// - 後: `unit` を含む続きの値 (続きが無ければ 0) @test(sake::guests ctype::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[(u16, u16, u16)], u16) -> u16)]
 fn look(table: &[(u16, u16, u16)], unit: u16) -> u16 {
     let index = table.partition_point(|&(_, end, _)| end < unit);
     table.get(index).map_or(0, |&(_, _, value)| value)
@@ -111,7 +109,6 @@ fn look(table: &[(u16, u16, u16)], unit: u16) -> u16 {
 /// - 後: 実機で測った CT_CTYPE1 の値 @test(sake::guests ctype::the_default_host_matches_windows) @test(sake::guests chartype::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16) -> u16)]
 pub(in crate::win) fn ctype1(unit: u16) -> u16 {
     look(&CTYPE1, unit)
 }
@@ -122,7 +119,6 @@ pub(in crate::win) fn ctype1(unit: u16) -> u16 {
 /// - 後: 実機で測った CT_CTYPE3 の値 @test(sake::guests ctype::the_default_host_matches_windows) @test(sake::guests compcheck::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16) -> u16)]
 pub(in crate::win) fn ctype3(unit: u16) -> u16 {
     look(&CTYPE3, unit)
 }
@@ -133,7 +129,6 @@ pub(in crate::win) fn ctype3(unit: u16) -> u16 {
 /// - 後: 実機で測った写し (変わらない単位はそのまま) @test(sake::guests casemap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Case, u16) -> u16)]
 fn map(case: Case, unit: u16) -> u16 {
     // ASCII の写しは英字だけ (guest/casemap.golden)。文字列のほとんどなので表を引かない。
     if let Ok(byte) = u8::try_from(unit)
@@ -157,7 +152,6 @@ fn map(case: Case, unit: u16) -> u16 {
 /// - 後: 実機で測った LCMAP_LOWERCASE の写し @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests charlower::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16) -> u16)]
 pub(in crate::win) fn lower(unit: u16) -> u16 {
     map(Case::Lower, unit)
 }
@@ -169,7 +163,6 @@ pub(in crate::win) fn lower(unit: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: 実機で測った LCMAP_UPPERCASE の写し @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests namecase::the_default_host_matches_windows)
-#[flux_rs::sig(fn(u16) -> u16)]
 pub(crate) fn upper(unit: u16) -> u16 {
     map(Case::Upper, unit)
 }
@@ -182,7 +175,6 @@ pub(crate) fn upper(unit: u16) -> u16 {
 /// - 後: -1 と -2 は終わりの 0 まで (実機で同じと測った)、正の数はその数 @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests ctype::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(&str, u32) -> Result<Length, End>)]
 fn length(api: &'static str, value: u32) -> Result<Length, End> {
     match value.cast_signed() {
         -2 | -1 => Ok(Length::Terminated),
@@ -213,7 +205,6 @@ fn write_units(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32, units: &[u16]) -> Resul
 /// - 後: 誤りが無ければ `None`、一つならその最後のエラー @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests ctype::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, &[(bool, WinError)]) -> Result<Option<WinError>, End>)]
 fn one_error(api: &'static str, errors: &[(bool, WinError)]) -> Result<Option<WinError>, End> {
     let mut first = None;
     for &(holds, error) in errors {
@@ -356,7 +347,6 @@ fn map_case(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, locale: u32, fla
 /// - 後: [`LOCALE_NAMES`] のどれかと ASCII の大文字と小文字を除いて同じなら真 @test(sake::guests lcmapex::the_default_host_matches_windows) @kani(lcmapex_measured_names)
 ///
 /// 篩型で絞らない: 名前はどの文字列でも (表と比べるだけ)
-#[flux_rs::sig(fn(&[u8]) -> bool)]
 fn measured_locale_name(name: &[u8]) -> bool {
     LOCALE_NAMES.iter().any(|known| known.as_bytes().eq_ignore_ascii_case(name))
 }

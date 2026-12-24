@@ -44,7 +44,6 @@ pub(in crate::win) struct Wide {
 /// - 後: 番号 @test(every_row_is_whole)
 ///
 /// 篩型で絞らない: 行はどの文字列でも (形が違えば拒む)
-#[flux_rs::spec(fn(&str) -> Option<Vec<usize>>)]
 fn listed(text: &str) -> Option<Vec<usize>> {
     if text == "-" { Some(Vec::new()) } else { text.split(',').map(|at| at.parse().ok()).collect() }
 }
@@ -56,7 +55,6 @@ fn listed(text: &str) -> Option<Vec<usize>> {
 /// - 後: その行の関数 @test(every_row_is_whole)
 ///
 /// 篩型で絞らない: 行はどの文字列でも (形が違えば拒む)
-#[flux_rs::spec(fn(&str) -> Option<Wide>)]
 fn row(line: &'static str) -> Option<Wide> {
     let mut columns = line.split('\t');
     let (module, name) = (columns.next()?, columns.next()?);
@@ -83,7 +81,6 @@ impl Wide {
     /// - 後: 表の行の関数 @test(sake::win64 every_listed_function_is_called)
     ///
     /// 篩型で絞らない: 名前はどれでも (表と比べるだけ)
-    #[flux_rs::spec(fn(&str, &str) -> Option<Wide>)]
     pub(super) fn find(module: &str, name: &str) -> Option<Wide> {
         let module = module.to_ascii_lowercase();
         let module = module.strip_suffix(".dll").unwrap_or(&module);

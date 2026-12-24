@@ -63,7 +63,6 @@ impl Refresh {
     /// - 後: DDEDM_REFRESHRATES があれば `Each`、無ければ `Unasked` @kani(ddraw_mode_flags)
     ///
     /// 篩型で絞らない: 旗はどの値でも (照らすだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Refresh>)]
     pub(super) const fn of_flags(flags: u32) -> Option<Self> {
         match flags {
             0 | 2 => Some(Self::Unasked),
@@ -79,7 +78,6 @@ impl Refresh {
     /// - 後: `Unasked` なら 0 の一つ、`Each` なら [`RATES`] @test(sake::guests ddrate::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 二つの値のどちらでも (表を選ぶだけ)
-    #[flux_rs::spec(fn(Refresh) -> &[u32])]
     const fn rates(self) -> &'static [u32] {
         match self {
             Self::Unasked => &[0],
@@ -106,7 +104,6 @@ pub struct Listing {
 /// - 後: モードの順に、モードごとにレートの並びの順 @test(sake::guests ddrate::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(usize, Refresh) -> Option<((u32, u32, u32), u32)>)]
 fn mode_at(next: usize, refresh: Refresh) -> Option<((u32, u32, u32), u32)> {
     let rates = refresh.rates();
     let mode = MODES.get(next.checked_div(rates.len())?)?;
@@ -121,7 +118,6 @@ fn mode_at(next: usize, refresh: Refresh) -> Option<((u32, u32, u32), u32)> {
 /// - 後: `from` 以上で大きさの合う最も小さい番号 @test(sake::guests ddvideo::the_default_host_matches_windows) @kani(ddraw_next_mode)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Refresh, Option<(u32, u32)>, usize) -> Option<(usize, ((u32, u32, u32), u32))>)]
 pub(super) fn next_mode(refresh: Refresh, size: Option<(u32, u32)>, from: usize) -> Option<(usize, ((u32, u32, u32), u32))> {
     let mut at = from;
     loop {
@@ -142,7 +138,6 @@ pub(super) fn next_mode(refresh: Refresh, size: Option<(u32, u32)>, from: usize)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(usize, Listing, u32, u32) -> Result<Reply, End>)]
 fn call_mode(next: usize, listing: Listing, target: u32, context: u32) -> Result<Reply, End> {
     let Some((at, (mode, rate))) = next_mode(listing.refresh, listing.size, next) else {
         return Ok(Reply::Return(DD_OK));
@@ -213,7 +208,6 @@ pub(super) fn enum_display_modes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, des
 /// - 失敗: 何も変えない @test(sake::guests ddenum::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u32, usize, Listing, u32) -> Result<Reply, End>)]
 pub fn enum_modes_returned(target: u32, context: u32, next: usize, listing: Listing, _result: u32) -> Result<Reply, End> {
     call_mode(next, listing, target, context)
 }

@@ -51,7 +51,6 @@ const fn word_size(size: Span) -> Option<MemSize> {
 }
 
 /// 並びの、メモリの中の `at` 番目の要素が置かれる所 (レジスタの順番、要素の番号)。
-#[flux_rs::spec(fn(u8, u8, u8) -> (u8, u8))]
 const fn spot(count: u8, members: u8, at: u8) -> (u8, u8) {
     let (row, member) = match (at.checked_div(members), at.checked_rem(members)) {
         (Some(row), Some(member)) => (row, member),

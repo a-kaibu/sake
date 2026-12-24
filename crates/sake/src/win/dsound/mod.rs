@@ -170,7 +170,6 @@ pub(crate) struct Buffer {
 /// - 後: ループは周回を除いた位置、それ以外は終端で停止。長さ 0 の位置は 0 @test(exhaustive_playback_cursors)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u64, bool) -> u32)]
 fn cursor(size: u32, total: u64, looping: bool) -> u32 {
     let end = u64::from(size);
     let position = if looping { total.checked_rem(end).unwrap_or(0) } else { total.min(end) };
@@ -184,19 +183,16 @@ impl Buffer {
     }
 
     /// 再生の周波数 — freq が 0 なら元の rate (dsound.golden の freq-after)。
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(crate) const fn frequency(&self) -> u32 {
         if self.freq == 0 { self.wave.rate } else { self.freq }
     }
 
     /// 一秒のバイト数 — 周波数 × ブロックの大きさ。
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub(crate) fn bytes_per_second(&self) -> u64 {
         u64::from(self.frequency()).saturating_mul(u64::from(self.wave.align))
     }
 
     /// 錨から時刻 `now` までに進んだバイト数。
-    #[flux_rs::spec(fn(&Self, Play, Instant) -> u64)]
     fn advanced(&self, play: Play, now: Instant) -> u64 {
         let elapsed = now.nanos().saturating_sub(play.anchor.nanos());
         let scaled = u128::from(elapsed).saturating_mul(u128::from(self.bytes_per_second()));
@@ -205,7 +201,6 @@ impl Buffer {
     }
 
     /// 時刻 `now` の再生位置。ループならバイト数で回り、ループでなければ終わりで止まる。
-    #[flux_rs::spec(fn(&Self, Instant) -> u32)]
     pub(crate) fn position(&self, now: Instant) -> u32 {
         match self.playing {
             Some(play) => {
@@ -223,7 +218,6 @@ impl Buffer {
     /// - 後: 再生位置を含むフレームの頭。終わりまで鳴って止まったバッファは 0 @test(sake::guests dsodd::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, Instant) -> u32)]
     pub(crate) fn seen_position(&self, now: Instant) -> u32 {
         if self.playing.is_some() && !self.is_playing(now) {
             return 0;

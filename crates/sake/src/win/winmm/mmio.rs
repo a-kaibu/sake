@@ -107,7 +107,6 @@ pub struct Mmio {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (先頭だけを見る)
 #[must_use]
-#[flux_rs::spec(fn(&[u8], bool) -> u32)]
 pub(super) fn fourcc(text: &[u8], upper: bool) -> u32 {
     let mut code = [b' '; 4];
     for (slot, byte) in code.iter_mut().zip(text) {
@@ -123,7 +122,6 @@ pub(super) fn fourcc(text: &[u8], upper: bool) -> u32 {
 /// - 後: 初めは [`FIRST_MMIO`]、以後は `next`。渡す番号は 0 (NULL) にならず、次の番号はそれより大きい @kani(winmm_mmio_handles)
 ///
 /// 篩型で絞らない: 番号はどの値でも (越えれば拒む)
-#[flux_rs::spec(fn(u32) -> Option<(u32, u32)>)]
 pub(super) const fn issue(next: u32) -> Option<(u32, u32)> {
     let handle = if next == 0 { FIRST_MMIO } else { next };
     match handle.checked_add(MMIO_STEP) {
@@ -138,7 +136,6 @@ pub(super) const fn issue(next: u32) -> Option<(u32, u32)> {
 /// - 後: 初めの番号から `next` の手前までの、増え方の倍数だけ離れた番号なら真 @kani(winmm_mmio_handles)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 pub(super) const fn issued(handle: u32, next: u32) -> bool {
     FIRST_MMIO <= handle && handle < next && handle.wrapping_sub(FIRST_MMIO) & (MMIO_STEP - 1) == 0
 }
@@ -178,7 +175,6 @@ fn first_raise(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
 /// - 後: 開いていればそのファイル。NULL と閉じた番号は `None` @test(sake::guests mmiowrite::the_default_host_matches_windows) @test(sake::guests mmiofile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Winmm, &str, u32) -> Result<Option<Opened>, End>)]
 fn opened(winmm: &Winmm, api: &'static str, handle: u32) -> Result<Option<Opened>, End> {
     let found = winmm.mmio.open.get(&handle).copied();
     if found.is_none() && handle != 0 && !issued(handle, winmm.mmio.next) {

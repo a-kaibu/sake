@@ -57,7 +57,6 @@ impl Word for u32 {
 
     ///
     /// 篩型で絞らない: 整数を扱わない (表を引くだけ)
-    #[flux_rs::spec(fn(&Tlbs, ProcessId) -> Option<&Table<u32>>)]
     fn table(tlbs: &Tlbs, process: ProcessId) -> Option<&Table<u32>> {
         tlbs.narrow.get(&process)
     }
@@ -89,7 +88,6 @@ impl Word for u64 {
 
     ///
     /// 篩型で絞らない: 整数を扱わない (表を引くだけ)
-    #[flux_rs::spec(fn(&Tlbs, ProcessId) -> Option<&Table<u64>>)]
     fn table(tlbs: &Tlbs, process: ProcessId) -> Option<&Table<u64>> {
         tlbs.wide.get(&process)
     }
@@ -116,7 +114,6 @@ impl<W: Word> Table<W> {
     /// - 後: `tlb` を持つ表 @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(SoftTlb<W>) -> Table<W>)]
     pub(super) const fn new(tlb: SoftTlb<W>) -> Table<W> {
         Table { tlb }
     }
@@ -141,7 +138,6 @@ impl<W: Word> Table<W> {
     /// - 後: SoftTlb::probe と同じ (基準の経路が `addr` に届ける実体の位置の、線形領域の中の位置) @test(sake::memory memory::accesses_are_whole_or_change_nothing)
     ///
     /// 篩型で絞らない: 位置は線形領域のどこでもありうる。
-    #[flux_rs::sig(fn(&Self, addr: GuestAddr, access: Access) -> Option<u64>)]
     pub(super) fn lookup(&self, addr: GuestAddr, access: Access) -> Option<u64> {
         self.tlb.probe(addr, access).map(kome::LinearOffset::get)
     }
@@ -206,7 +202,6 @@ impl<W: Word> sake_guestmem::backing::FastTable for Table<W> {
     }
 
     /// 表の項目の並びの、ホストのアドレス。
-    #[flux_rs::spec(fn(&Self) -> usize)]
     fn host_addr(&self) -> usize {
         self.tlb.entries().as_ptr().addr()
     }
@@ -227,7 +222,6 @@ impl<W: Word> sake_guestmem::backing::FastTable for Table<W> {
     }
 
     /// 変更の番号: 表の項目を変えた回数 (SoftTlb::edits)。
-    #[flux_rs::spec(fn(&Self) -> u64)]
     fn epoch(&self) -> u64 {
         self.tlb.edits()
     }

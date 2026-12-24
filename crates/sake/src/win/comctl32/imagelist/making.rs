@@ -44,7 +44,6 @@ const ILC_MASK: u32 = 1;
 /// - 後: 色の印の表の形と、ILC_MASK があれば真 @kani(imagelist_flags) @test(sake::guests imageops::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 印はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Result<Option<(Grain, bool)>, Comctl32Case>)]
 pub(super) const fn shape_of(flags: u32) -> Result<Option<(Grain, bool)>, Comctl32Case> {
     if flags > 0xFF {
         return Err(Comctl32Case::ListFlags);
@@ -67,7 +66,6 @@ pub(super) const fn shape_of(flags: u32) -> Result<Option<(Grain, bool)>, Comctl
 /// - 後: 枠の左上と幅と高さ (符号のある範囲で切る) @kani(imagelist_places) @test(sake::guests imageops::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (掛けて足すだけ)
-#[flux_rs::spec(fn(u32, [u32; 2]) -> ((i32, i32), (i32, i32)))]
 pub(super) fn frame(index: u32, size: [u32; 2]) -> ((i32, i32), (i32, i32)) {
     let near = |value: u32| value.min(i32::MAX.cast_unsigned()).cast_signed();
     let [left, top, _, _] = cell(index, size);
@@ -80,7 +78,6 @@ pub(super) fn frame(index: u32, size: [u32; 2]) -> ((i32, i32), (i32, i32)) {
 /// - 後: 背景の色の下の 24 ビットの色。CLR_NONE なら黒 @kani(imagelist_flags) @test(sake::guests imageops::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 色はどの値でも (上のバイトは見ない)
-#[flux_rs::spec(fn(u32) -> Rgb)]
 pub(super) const fn under(background: u32) -> Rgb {
     if background == CLR_NONE {
         return Rgb { red: 0, green: 0, blue: 0 };
@@ -95,7 +92,6 @@ pub(super) const fn under(background: u32) -> Rgb {
 /// - 後: 全ての枠 ([`frame`]) が入る最も低い帯 (あふれは飽和) @kani(imagelist_expanse) @test(sake::guests imageops::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (あふれは飽和)
-#[flux_rs::spec(fn([u32; 2], u32) -> (u32, u32))]
 pub(super) const fn expanse([width, height]: [u32; 2], cells: u32) -> (u32, u32) {
     (width.saturating_mul(COLUMNS), height.saturating_mul(cells.div_ceil(COLUMNS)))
 }
@@ -190,7 +186,6 @@ pub(super) fn touch_corner(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, l
 /// - 後: 足りれば今の `capacity`、足りなければ `grow` と `more` の大きい方と 1 を足した数 @kani(imagelist_room) @test(sake::guests imageops::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (あふれは飽和)
-#[flux_rs::spec(fn(u32, u32, u32, u32) -> u32)]
 pub(super) const fn room(capacity: u32, count: u32, more: u32, grow: u32) -> u32 {
     let need = count.saturating_add(more);
     if need <= capacity { capacity } else { capacity.saturating_add(if more > grow { more } else { grow }).saturating_add(1) }
@@ -225,7 +220,6 @@ fn image_list_create(ctx: &mut Ctx<'_, '_, Comctl32>, (width, height, flags, ini
 /// - 後: 始めの数は負なら 0、増やす数は 4 より小さければ (負も) 4、他は 4 の倍数へ切り上げる @kani(imagelist_room) @test(sake::guests imageops::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (切り上げは飽和)
-#[flux_rs::spec(fn(u32, u32) -> (u32, u32))]
 pub(super) const fn capacities(initial: u32, grow: u32) -> (u32, u32) {
     let initial = if initial.cast_signed() < 0 { 0 } else { initial };
     let grow = if grow.cast_signed() < 4 { 4 } else { grow.div_ceil(4).saturating_mul(4) };
@@ -285,7 +279,6 @@ fn image_list_add(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, image, mask): (u32, 
 /// - 後: 1 以上の幅 @test(sake::guests imageops::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 参照だけ
-#[flux_rs::spec(fn(&str, &List) -> Result<u32, End>)]
 pub(super) fn solid_width(api: &'static str, list: &List) -> Result<u32, End> {
     if list.size.iter().any(|side| side.cast_signed() <= 0) { Err(unsupported(api, Comctl32Case::FlatList)) } else { Ok(list.size[0]) }
 }

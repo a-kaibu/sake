@@ -59,7 +59,6 @@ impl Marks {
     /// - 後: `at` の印と、印の有無が `at` と違う最初のページの先頭と `end` の小さい方 @test(marks_follow_the_protection)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> (bool, u32))]
     pub(super) fn execute_run(&self, at: u32, end: u32) -> (bool, u32) {
         let mut next = at;
         for &marked in self.execute.range(at..end) {

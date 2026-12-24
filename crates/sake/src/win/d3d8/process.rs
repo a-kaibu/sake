@@ -26,7 +26,6 @@ const STRAY: u32 = 8;
 /// - 後: 小さい桁からの 4 バイトずつの語 @test(sake::guests d3d8process::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも
-#[flux_rs::spec(fn(&[u8]) -> Vec<u32>)]
 fn words(bytes: &[u8]) -> Vec<u32> {
     bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect()
 }

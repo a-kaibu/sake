@@ -42,7 +42,6 @@ const FAILED: u32 = u32::MAX;
 /// - 後: 上限 127 に足りなければ真 (guest/suspend.golden の most.last・most.over) @kani(suspend_limit)
 ///
 /// 篩型で絞らない: 数はどの値でも (上限と比べるだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn below_limit(previous: u32) -> bool {
     previous < MOST
 }

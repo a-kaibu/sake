@@ -92,7 +92,6 @@ impl Converter {
     /// - 後: 初期化した中身を貸す @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (拒む)
-    #[flux_rs::spec(fn(&Self) -> Result<&Ready, Refusal>)]
     pub(super) const fn ready(&self) -> Result<&Ready, Refusal> {
         match self {
             Converter::New | Converter::Refused(_) | Converter::Broken(_) => Err(Refusal::WrongState),
@@ -106,7 +105,6 @@ impl Converter {
     /// - 後: 源への参照を、初期化していない源を断った後は一つ、使えなくなった後は二つ、他は [`Kind::converter_holds`] の数と、渡されたパレットへの参照 @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn holds(&self) -> Vec<u32> {
         match self {
             Converter::New => Vec::new(),
@@ -246,7 +244,6 @@ fn prepared(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32,
 /// - 後: 源のパレットは WINCODEC_ERR_PALETTEUNAVAILABLE、先のパレットと並べるディザは E_INVALIDARG @kani(wic_scaler_refusals_stop) @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicdither::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 列挙の値だけ
-#[flux_rs::spec(fn(Refused) -> Refusal)]
 pub(super) const fn refusal(refused: Refused) -> Refusal {
     match refused {
         Refused::SourcePalette => Refusal::PaletteUnavailable,

@@ -101,7 +101,6 @@ include!(concat!(env!("OUT_DIR"), "/pages_table.rs"));
 /// - 後: 932、測った他のコードページの CPINFO、無いと測った番号のどれか @test(sake::guests cp932::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(&str, u32, u32) -> Result<Page, End>)]
 fn page(api: &'static str, code_page: u32, acp: u32) -> Result<Page, End> {
     let code_page = if ANSI_PAGES.contains(&code_page) { acp } else { code_page };
     if code_page == CP932 {
@@ -136,7 +135,6 @@ enum Conversion {
 /// - 後: 変換できるならその変換、ERROR_INVALID_PARAMETER なら `None` @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32, [u32; 4]) -> Result<Option<Conversion>, End>)]
 fn usable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, code_page: u32, [source, source_len, out, out_len]: [u32; 4]) -> Result<Option<Conversion>, End> {
     let room = out_len.cast_signed();
     let invalid_parameter = source == 0 || source_len == 0 || room < 0 || (out == 0 && room > 0);
@@ -151,7 +149,6 @@ fn usable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, code_page: u32, [sourc
 /// - 後: 932、1252、65001、実機に無いと測った番号のどれか @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(&str, u32, u32) -> Result<Conversion, End>)]
 fn conversion(api: &'static str, code_page: u32, acp: u32) -> Result<Conversion, End> {
     let number = if ANSI_PAGES.contains(&code_page) { acp } else { code_page };
     match page(api, code_page, acp)? {
@@ -192,7 +189,6 @@ pub(in crate::win) enum Length {
 /// - 後: -1 は終わりの 0 まで、正の数はその数 @test(sake::guests cp932::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(&str, u32) -> Result<Length, End>)]
 pub(in crate::win::kernel32) fn length(api: &'static str, value: u32) -> Result<Length, End> {
     match value.cast_signed() {
         -1 => Ok(Length::Terminated),
@@ -232,7 +228,6 @@ pub(crate) struct Decoding {
 /// - 後: 実機と同じ順 (入れ物が埋まって列が残れば次の文字を読む前に足りない、変換できない列で止まる) で書いた文字と止まった理由 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], CodePage, Decoding, Option<usize>) -> Option<Written>)]
 pub(crate) fn decode_into(bytes: &[u8], page: CodePage, how: Decoding, capacity: Option<usize>) -> Option<Written> {
     let mut out = Vec::new();
     let mut rest = bytes;
@@ -304,7 +299,6 @@ fn default_byte(api: &'static str, ctx: &mut Ctx<'_, '_, Kernel32>, page: CodePa
 /// - 後: 書いた (大きさを問うなら数えた) バイト、足りずに止まったか、書いた文字に既定の文字があったか @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u16], CodePage, bool, u8, Option<usize>) -> Filled)]
 pub(crate) fn encode_into(units: &[u16], page: CodePage, best_fit: bool, default: u8, capacity: Option<usize>) -> Filled {
     let mut filled = Filled { bytes: Vec::new(), short: false, used: false };
     for unit in units {
@@ -349,7 +343,6 @@ pub(crate) struct Filled {
 /// - 後: `written` を u32 にした値 @test(sake::guests cp932::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 個数はどの値でも (数えを写すだけ)
-#[flux_rs::spec(fn(&str, usize) -> Result<u32, End>)]
 fn count(api: &'static str, written: usize) -> Result<u32, End> {
     u32::try_from(written).map_err(|_| unsupported(api, Kernel32Case::ConversionOver4GiB))
 }
@@ -508,7 +501,6 @@ fn wide_to_utf8(ctx: &mut Ctx<'_, '_, Kernel32>, [flags, wide, wide_len, text, t
 /// - 後: 0 なら `None`、他はその数 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(&str, u32) -> Result<Option<usize>, End>)]
 fn room(api: &'static str, value: u32) -> Result<Option<usize>, End> {
     if value == 0 {
         return Ok(None);
@@ -587,7 +579,6 @@ fn write_out(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32, data: 
 /// - 後: 重ならない @test(sake::guests cp932::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&str, u32, usize, u32, usize) -> Result<(), End>)]
 fn overlap(api: &'static str, input: u32, input_len: usize, output: u32, output_len: usize) -> Result<(), End> {
     let span = |start: u32, len: usize| (u64::from(start), u64::from(start).saturating_add(u64::try_from(len).unwrap_or(u64::MAX)));
     let ((a, b), (c, d)) = (span(input, input_len), span(output, output_len));
@@ -647,7 +638,6 @@ pub(in crate::win) fn read_units(process: ProcessId, env: &mut Env<'_>, at: u32,
 }
 
 /// 測った CPINFO の LeadByte の範囲 (下と上の組の並び。0 と 0 の組で終わる) に `byte` が入るか。
-#[flux_rs::spec(fn(&[u8; 12], u8) -> bool)]
 fn in_lead_ranges(ranges: &[u8; 12], byte: u8) -> bool {
     // 閉包で選ぶ繰り返し (`take_while`・`any`) と組の型紙は Flux が扱えないので、`for` で位置を読む。
     for &[low, high] in ranges.as_chunks::<2>().0 {
@@ -726,7 +716,6 @@ fn get_cp_info(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, info): (u32, u32)) -
 /// - 後: 932 は MultiByteToWideChar(932, MB_ERR_INVALID_CHARS) と同じ単位、1252 は表の文字 @test(sake::guests process::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], CodePage) -> Option<Vec<u16>>)]
 pub(crate) fn wide(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
     widen(bytes, code_page, Invalid::Fail)
 }
@@ -738,7 +727,6 @@ pub(crate) fn wide(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
 /// - 後: 932 は MultiByteToWideChar(932) と同じ単位 (`Replace` なら変換できない組は置き換える)、1252 は表の文字 @test(sake::guests findwin::the_default_host_matches_windows) @test(sake::guests process::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], CodePage, Invalid) -> Option<Vec<u16>>)]
 pub(crate) fn widen(bytes: &[u8], code_page: CodePage, invalid: Invalid) -> Option<Vec<u16>> {
     match code_page {
         CodePage::Western => Some(bytes.iter().map(|byte| western_unit(*byte)).collect()),
@@ -753,7 +741,6 @@ pub(crate) fn widen(bytes: &[u8], code_page: CodePage, invalid: Invalid) -> Opti
 /// - 後: 932 の旗の無い MultiByteToWideChar と同じ文字 (文字の無い組は U+30FB) @test(sake::guests strikes::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<Vec<u16>>)]
 pub(crate) fn drawn_japanese(bytes: &[u8]) -> Option<Vec<u16>> {
     cp932::decode(bytes, Invalid::Replace).ok()
 }
@@ -765,7 +752,6 @@ pub(crate) fn drawn_japanese(bytes: &[u8]) -> Option<Vec<u16>> {
 /// - 後: 932 は WideCharToMultiByte(932, 0) と同じバイト (最も近い文字にもできなければ既定の文字 `?`。日本語版 Windows 実機の guest/loadstr.ja-golden)、1252 は表のそのままの対応で、仮名と漢字は既定の文字 `?` (guest/dxmenuja.golden の text) @test(sake::guests loadstr::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows) @test(sake::guests exename::the_default_host_matches_windows) @test(sake::guests loadstr_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u16], CodePage) -> Option<Vec<u8>>)]
 pub(crate) fn ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
     match code_page {
         CodePage::Western => units.iter().map(|unit| western(*unit).or(matches!(unit, 0x3040..=0x30FF | 0x4E00..=0x9FFF).then_some(b'?'))).collect(),
@@ -779,7 +765,6 @@ pub(crate) fn ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
 /// - 後: WideCharToMultiByte(932, 0) と同じバイト (最も近い文字にもできなければ既定の文字 `?`) @test(sake::guests loadstr_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u16]) -> Vec<u8>)]
 pub(in crate::win::kernel32) fn cp932_bytes(units: &[u16]) -> Vec<u8> {
     let [default, _] = CP932_INFO.default_char;
     encode_into(units, CodePage::Japanese, true, default, None).bytes
@@ -792,7 +777,6 @@ pub(in crate::win::kernel32) fn cp932_bytes(units: &[u16]) -> Vec<u8> {
 ///
 /// 篩型で絞らない: 単位はどの値でも (表を引いて比べるだけ)
 #[cfg(any(test, kani))]
-#[flux_rs::spec(fn(u16))]
 pub(crate) fn japanese_ansi_holds(unit: u16) {
     let bytes = ansi(&[unit], CodePage::Japanese);
     assert!(bytes.as_ref().is_some_and(|bytes| (1..=2).contains(&bytes.len())));

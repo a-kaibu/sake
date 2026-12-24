@@ -45,7 +45,6 @@ impl Elements {
     /// - 後: 範囲に収まる要素だけ。範囲が空か要素の大きさが 0 なら一つも無い @kani(safearray_elements_stay_inside)
     ///
     /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
-    #[flux_rs::spec(fn(Owned, Array, u32, u32, Job) -> Elements)]
     pub(super) fn new(owned: Owned, array: Array, from: u32, to: u32, job: Job) -> Elements {
         let left = to.saturating_sub(from).checked_div(array.element).unwrap_or(0);
         Elements { owned, at: array.data.wrapping_add(from), stride: array.element, left, job }
@@ -58,7 +57,6 @@ impl Elements {
     /// - 後: 一つ少なく、要素と元の番地が要素一つ分進む @kani(safearray_elements_stay_inside)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self) -> Option<Elements>)]
     fn rest(self) -> Option<Elements> {
         let left = self.left.checked_sub(1)?;
         let job = match self.job {

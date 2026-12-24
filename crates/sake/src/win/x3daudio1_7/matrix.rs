@@ -34,7 +34,6 @@ struct Column<'a> {
 /// - 後: `position` に回した腕を足した位置。積と和の順は DLL の作りごとに実機のもの @test(sake::guests x3dscene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(Build, Vector, (Single, Single), Vector, Vector) -> Vector)]
 fn turned(build: Build, [ux, uy, uz]: Vector, (cos, sin): (Single, Single), [rx, ry, rz]: Vector, [px, py, pz]: Vector) -> Vector {
     let rest = cos.like(crate::win::float::ONE) - cos;
     let (across_x, across_y, across_z) = (ux * sin, uy * sin, uz * sin);

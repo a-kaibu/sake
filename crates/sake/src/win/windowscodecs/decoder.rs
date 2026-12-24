@@ -139,7 +139,6 @@ impl Decoding {
     /// - 後: 答えないと測った IID なら真 @kani(wic_blocks_are_refused) @test(sake::guests wicdecoder::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, bool, [u8; 16]) -> Result<bool, WindowscodecsCase>)]
     pub(super) fn denies(&self, frame: bool, iid: [u8; 16]) -> Result<bool, WindowscodecsCase> {
         denied(self.file.container, frame, iid)
     }
@@ -159,7 +158,6 @@ const IID_TRANSFORM: [u8; 16] = guid(0x3B16_811B, 0x6A43, 0x4EC9, [0xB7, 0x13, 0
 /// - 後: 塊と変換の IID で、答えないと測ったものなら真。ほかの IID は偽 @kani(wic_blocks_are_refused) @test(sake::guests wicdecoder::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
-#[flux_rs::spec(fn(Container, bool, [u8; 16]) -> Result<bool, WindowscodecsCase>)]
 const fn denied(container: Container, frame: bool, iid: [u8; 16]) -> Result<bool, WindowscodecsCase> {
     let other = match iid {
         IID_BLOCKS | IID_TRANSFORM => true,
@@ -176,7 +174,6 @@ const fn denied(container: Container, frame: bool, iid: [u8; 16]) -> Result<bool
 /// - 後: Windows の答え @test(sake::guests wicpng::the_default_host_matches_windows) @kani(wic_faults_are_failures)
 ///
 /// 篩型で絞らない: 列挙の値だけ
-#[flux_rs::spec(fn(Fault) -> Refusal)]
 pub(super) const fn faulted(fault: Fault) -> Refusal {
     match fault {
         Fault::Unknown => Refusal::ComponentNotFound,
@@ -199,7 +196,6 @@ pub(super) const fn faulted(fault: Fault) -> Refusal {
 /// - 後: 読んだファイル @test(sake::guests wicdecoder::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-#[flux_rs::spec(fn(&str, u64, &[u8]) -> Result<File, Halt>)]
 fn parsed(api: &'static str, base: u64, data: &[u8]) -> Result<File, Halt> {
     let read = File::read(data);
     if base != 0 && !matches!(read, Err(Unread::Fault(Fault::Unknown))) {
@@ -344,7 +340,6 @@ pub(super) fn discard(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, d
 /// - 後: デコーダーの状態を貸す @test(sake::guests wicdecoder::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<&Decoding, End>)]
 pub(super) fn decoding<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c Decoding, End> {
     match (ctx.dll().objects.face_at(this), object(ctx, api, this)?) {
         (Some(Face::Decoder), Object::Decoder(decoding)) => Ok(decoding),
@@ -358,7 +353,6 @@ pub(super) fn decoding<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static st
 /// - 後: 入れ物ごとの違う GUID @kani(wic_containers_have_their_guids) @test(sake::guests wicdecoder::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 列挙の値だけ
-#[flux_rs::spec(fn(Container) -> [u8; 16])]
 pub(super) const fn container_guid(container: Container) -> [u8; 16] {
     match container {
         Container::Bmp => guid(0x0AF1_D87E, 0xFCFE, 0x4188, [0xBD, 0xEB, 0xA7, 0x90, 0x64, 0x71, 0xCB, 0xE3]),

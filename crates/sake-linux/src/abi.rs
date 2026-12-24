@@ -107,7 +107,6 @@ impl Abi {
     ///
     /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[must_use]
-    #[flux_rs::spec(fn(Self, u64) -> u64)]
     pub const fn untagged(self, at: u64) -> u64 {
         match self {
             Abi::I386 => at,
@@ -122,7 +121,6 @@ impl Abi {
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[must_use]
-    #[flux_rs::spec(fn(Self, u64, u64) -> bool)]
     pub const fn reaches(self, at: u64, len: u64) -> bool {
         match self {
             Abi::I386 => true,
@@ -140,7 +138,6 @@ impl Abi {
     ///
     /// 篩型で絞らない: 番地はどの値でも (引くだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self, u64) -> u64)]
     pub const fn longest(self, lowest: u64) -> u64 {
         match self {
             Abi::I386 => self.task_end(),
@@ -155,7 +152,6 @@ impl Abi {
     ///
     /// 篩型で絞らない: 旗はどの値でも (ゲストが決める)
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
     pub const fn open_flags(self, flags: u32) -> u32 {
         match self {
             Abi::I386 => flags,
@@ -170,7 +166,6 @@ impl Abi {
     ///
     /// 篩型で絞らない: 旗の組で、大きさとしては使わない
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn opens_large(self) -> u32 {
         match self.width() {
             AddrWidth::Bits32 => 0,
@@ -185,7 +180,6 @@ impl Abi {
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[must_use]
-    #[flux_rs::spec(fn(Self, u64) -> i64)]
     pub fn signed(self, argument: u64) -> i64 {
         match self.width() {
             AddrWidth::Bits32 => i64::from(low32(argument).cast_signed()),
@@ -200,7 +194,6 @@ impl Abi {
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[must_use]
-    #[flux_rs::spec(fn(Self, [u64; 2]) -> i64)]
     pub const fn position(self, [first, second]: [u64; 2]) -> i64 {
         match self.width() {
             AddrWidth::Bits32 => {
@@ -232,7 +225,6 @@ impl Abi {
     ///
     /// 篩型で絞らない: 語はどの値でも (並べるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self, &[u64]) -> Vec<u8>)]
     pub fn encode(self, words: &[u64]) -> Vec<u8> {
         match self.width() {
             AddrWidth::Bits32 => words.iter().flat_map(|word| low32(*word).to_le_bytes()).collect(),
@@ -247,7 +239,6 @@ impl Abi {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (語の数だけ読む)
     #[must_use]
-    #[flux_rs::spec(fn(Self, &[u8]) -> Vec<u64>)]
     pub fn decode(self, bytes: &[u8]) -> Vec<u64> {
         match self.width() {
             AddrWidth::Bits32 => bytes.as_chunks::<4>().0.iter().map(|word| u64::from(u32::from_le_bytes(*word))).collect(),

@@ -92,7 +92,6 @@ const RULES: [Rule; 64] = {
 };
 
 /// CPUID の表の一つの語。
-#[flux_rs::sig(fn(Register) -> u32)]
 const fn register(which: Register) -> u32 {
     let [max, _, _, _] = leaf(0);
     let [max_extended, _, _, _] = leaf(0x8000_0000);
@@ -106,7 +105,6 @@ const fn register(which: Register) -> u32 {
 }
 
 /// 一つのビット。
-#[flux_rs::sig(fn(u32, u32) -> bool)]
 const fn bit(value: u32, at: u32) -> bool {
     match value.checked_shr(at) {
         Some(shifted) => shifted & 1 == 1,
@@ -120,7 +118,6 @@ pub(super) struct Feature(u32);
 
 impl FromArg for Feature {
     /// 篩型で絞らない: 番号はゲストの値で、u32 の全ての値をとる (64 以上は偽)
-    #[flux_rs::sig(fn(u32) -> Feature)]
     fn from_arg(raw: u32) -> Self {
         Feature(raw)
     }
@@ -188,7 +185,6 @@ pub(super) enum View {
 /// - 後: Wow は (0 (x86)、プロセスの番地の上限 0x7FFEFFFF、586)、Native は (9 (AMD64)、0xFFFEFFFF、8664) (guest/sysmisc.golden の info.*、guest/nativeinfo.golden の native.*) @test(sake::guests sysmisc::the_default_host_matches_windows) @test(sake::guests nativeinfo::the_default_host_matches_windows) @kani(processor_view_fields)
 ///
 /// 篩型で絞らない: 見る側を受け取るだけ
-#[flux_rs::spec(fn(View) -> (u16, u32, u32))]
 pub(super) const fn view_fields(view: View) -> (u16, u32, u32) {
     match view {
         View::Wow => (ARCHITECTURE_INTEL, super::vm::USER_LIMIT, PROCESSOR_INTEL_PENTIUM),
@@ -203,7 +199,6 @@ pub(super) const fn view_fields(view: View) -> (u16, u32, u32) {
 /// - 後: (系列, モデル << 8 | ステッピング) を 16 ビットに収めた組 @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(processor_level_revision)
 ///
 /// 篩型で絞らない: CPUID の署名はビットの集まりで、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32) -> (u16, u16))]
 const fn level_and_revision(signature: u32) -> (u16, u16) {
     // EAX の並び: ステッピング 0..4、モデル 4..8、系列 8..12、拡張のモデル 16..20、拡張の系列 20..28。
     let [low, family_byte, high, top] = signature.to_le_bytes();
@@ -277,7 +272,6 @@ pub(super) enum Wow64Target {
 /// - 後: 自分のプロセスは 1 (64 ビットの Windows の 32 ビットのプロセス)、NULL のハンドルは 0 (guest/wow64.golden の pseudo・opened・null) @test(sake::guests wow64::the_default_host_matches_windows) @kani(processor_wow64_answer)
 ///
 /// 篩型で絞らない: 問われたプロセスを受け取るだけ
-#[flux_rs::spec(fn(Wow64Target) -> u32)]
 pub(super) const fn wow64_answer(target: Wow64Target) -> u32 {
     match target {
         Wow64Target::Own => TRUE,

@@ -46,7 +46,6 @@ const PREFIX_CHARS: usize = 3;
 /// - 後: `dir`、区切りで終わらなければ `\`、`prefix` の先頭の 3 単位、`number` の 16 進の大文字 (0 を詰めない)、`.tmp` を並べたもの @test(sake::guests tmpname::the_default_host_matches_windows) @kani(temp_name_shape)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (並べるだけ)
-#[flux_rs::sig(fn(&[u16], &[u16], u16) -> Vec<u16>)]
 fn temp_name(dir: &[u16], prefix: &[u16], number: u16) -> Vec<u16> {
     let mut name = dir.to_vec();
     if !dir.last().is_some_and(|unit| separator(*unit)) {
@@ -69,7 +68,6 @@ fn temp_name(dir: &[u16], prefix: &[u16], number: u16) -> Vec<u16> {
 }
 
 /// 番号 0 のときの最初の番号 (GetTickCount の下位 16 ビット)。
-#[flux_rs::sig(fn(u64) -> u16)]
 const fn first_number(millis: u64) -> u16 {
     let [low, high, ..] = millis.to_le_bytes();
     u16::from_le_bytes([low, high])
@@ -88,7 +86,6 @@ const fn usable_number(number: u16) -> u16 {
 }
 
 /// 関数 `api` のディレクトリか作る名前 `name` をホストの道にする。
-#[flux_rs::spec(fn(&str, &[u16], &crate::host::HostPath) -> Result<crate::host::HostPath, End>)]
 fn temp_path(api: &'static str, name: &[u16], current: &crate::host::HostPath) -> Result<crate::host::HostPath, End> {
     match resolve_wide(&Wide::new(name.to_vec()), current) {
         Ok(path) => Ok(path),
