@@ -104,10 +104,9 @@ jobs:
       - name: 公式のモデルと突き合わせる
         # 種は実行ごとに変える。後半は、置いてある記録 (model.txt) と Isla の式 (proofs/spec.rs) を作り直し、変わらないことを確かめる。
         run: |
-          checks/arm64-oracle/build.sh
           cargo run -q --locked --manifest-path checks/arm64-oracle/Cargo.toml -- compare 4000000 ${{ github.run_id }}
           cargo run -q --locked --manifest-path checks/arm64-oracle/Cargo.toml -- record
-          checks/arm64-oracle/isla.sh
+          cargo run -q --locked --manifest-path checks/arm64-oracle/Cargo.toml -- spec
           git diff --exit-code -- crates/sake-arm64
 
   report:

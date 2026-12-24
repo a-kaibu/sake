@@ -15,7 +15,7 @@ pub const SLOW: [&str; 5] = ["dlgspy", "filetimes", "loaddx", "loadpairs", "strf
 /// 変えたら、全てのゲストの作り方が変わりうるもの。
 pub(crate) const TOOLS: [&str; 2] = ["crates/sake-guestbuild/", "crates/sake-testkit/build.rs"];
 /// 実機の環境を作るもの。
-const MACHINE: [&str; 2] = [".github/actions/windows-machine/", "scripts/ci/fonts.sh"];
+const MACHINE: [&str; 2] = [".github/actions/windows-machine/", "crates/sake-guestbuild/src/fonts.rs"];
 
 /// 一覧の行。
 type Rows = BTreeMap<String, toml::Value>;

@@ -4,7 +4,7 @@ use super::{CharRange, FontFile, OutlineUnits, Panose, ScanControl};
 use crate::bytecode::Ppem;
 use crate::cleartype::Dropout;
 
-/// msgothic.ttc を読む (scripts/ci/fonts.sh が target/fonts に置く)。
+/// msgothic.ttc を読む (`sake-ci fonts` が target/fonts に置く)。
 #[must_use]
 pub(crate) fn gothic() -> FontFile {
     FontFile::parse(&sake_testkit::machine_font("msgothic.ttc").unwrap()).unwrap()

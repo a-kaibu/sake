@@ -24,9 +24,9 @@ const BY_PATH: [(&str, &[&str]); 7] = [
     ("oracle-cpu", &["crates/sake-cpu/", "crates/sake-x64/", "crates/sake-isa/", "crates/sake-num/", "crates/sake-harness/", "checks/x86-oracle/", "checks/testfloat/", "checks/sst/", "rust-toolchain.toml"]),
     ("oracle-types", &["crates/sake-win64/src/types/", "checks/win32-types/", "rust-toolchain.toml"]),
     ("arm64", &["crates/sake-linux/", "crates/sake-arm64/", "crates/sake-process/", "crates/sake-files/", "crates/sake-testkit/build.rs", "crates/sake-testkit/src/linux.rs", "crates/sake-guestbuild/", "guest/linux/"]),
-    ("bench", &[".cargo/config.toml", "rust-toolchain.toml", "node/bench", "crates/sake-bench/", "crates/sake-census/", "crates/sake-wasmi/", "docs/bench.json", "docs/memory-budget.json"]),
+    ("bench", &[".cargo/config.toml", "rust-toolchain.toml", "node/bench", "crates/sake-ci/src/bench.rs", "crates/sake-bench/", "crates/sake-census/", "crates/sake-wasmi/", "docs/bench.json", "docs/memory-budget.json"]),
     ("cross", &["docs/trials.tsv", "docs/trial-input/", "crates/sake-trials/src/runs.rs"]),
-    ("kikizake", &["docs/kikizake.rev"]),
+    ("kikizake", &["docs/kikizake.rev", "crates/sake-ci/src/kikizake.rs", "crates/sake-ci/src/recorded.rs"]),
     ("shipped", &[".cargo/config.toml", "rust-toolchain.toml"]),
 ];
 /// Chrome で動かす製品 (sake-node の wasm32) に入らない crate。新しい crate は、確かめる側に入る。
@@ -189,8 +189,8 @@ mod tests {
             ("crates/sake/src/win/menu.rs", "wasm"),
             ("crates/sake-cpu/src/lib.rs", "oracle oracle-cpu wasm"),
             ("crates/sake-win64/src/types/win32.tsv", "oracle oracle-types wasm"),
-            ("checks/sst/build.sh", "oracle oracle-cpu"),
-            ("checks/sail-x86/a.py", ""),
+            ("checks/sst/src/run.rs", "oracle oracle-cpu"),
+            ("checks/sail-x86/driver.cpp", ""),
             ("crates/sake-new/build.rs", "wasm"),
             ("crates/sake-ci/src/lib.rs", ""),
             ("crates/sake-linux/src/lib.rs", "arm64 wasm"),

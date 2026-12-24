@@ -192,7 +192,7 @@ codegen-units = 1
 [profile.release.package.wasmi_ir]
 codegen-units = 1
 
-# 配る sake_node.wasm の作り方 (scripts/ci/ship.sh)。全ての crate を一つに最適化し、関数の名前と標準ライブラリのデバッグ情報を
+# 配る sake_node.wasm の作り方 (`sake-ci ship`)。全ての crate を一つに最適化し、関数の名前と標準ライブラリのデバッグ情報を
 # 外す。release は名前を残す (node/prof.mjs と --cpu-prof が関数の名前を引く)。速さは同じ (docs/measurements.md「配る wasm の大きさ」)。
 [profile.ship]
 inherits = "release"

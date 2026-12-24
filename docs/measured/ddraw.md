@@ -246,7 +246,7 @@
 
 ## DirectDraw 7 — 転送・キー・色表・DC (kikizake の ddraw・ddclip・ddpal・dddc・ddlock・ddflip・dd8)
 
-`scripts/ci/kikizake.py` が 7 つのスイートの全てのケースを、Windows の記録と毎回照合する。
+`sake-ci kikizake` が 7 つのスイートの全てのケースを、Windows の記録と毎回照合する。
 
 - 転送は一画素のバイト数が同じなら形式が違っても画素のビットをそのまま写し、違えば E_NOTIMPL。32 ビットの面は上の 8 ビットも写す。
 - 拡大と縮小の転送元の番号は (e + i×元) ÷ 先。e は、等倍なら 0、拡大なら横は (元−1)÷2・縦は 元÷2、縮小なら

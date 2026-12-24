@@ -1,5 +1,5 @@
 # Microsoft が配る Win32 の型情報 (win32metadata、MIT) から、関数の引数と構造体の、32 ビットと 64 ビットでの形の表
-# crates/sake-win64/src/types/win32.tsv を作る道具。型情報は build.sh が取る (このリポジトリには入れない)。
+# crates/sake-win64/src/types/win32.tsv を作る道具。型情報は取り寄せる (このリポジトリには入れない)。
 [package]
 name = "win32-types"
 version = "0.1.0"
@@ -11,6 +11,8 @@ publish = false
 [workspace]
 
 [dependencies]
+sake-guestbuild = { path = "../../crates/sake-guestbuild" }
+sha2 = { version = "0.10", default-features = false }
 windows-metadata = { version = "=0.102.0", default-features = false }
 
 [lints.clippy]

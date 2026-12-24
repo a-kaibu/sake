@@ -1,4 +1,4 @@
-//! 変更から、走らせる検査を選ぶ。
+//! 変更から走らせる検査を選び、性能・記録・配る wasm の検査を進める。
 //!
 //! ここは計算だけで、git・cargo・ファイルに触れるのは同じ crate の実行ファイル `sake-ci`。
 
@@ -10,7 +10,10 @@ pub mod jobs;
 pub mod map;
 pub mod pick;
 pub mod proof;
+pub mod recorded;
 pub mod repo;
+pub mod rustc;
 pub mod suite;
 pub mod symbol;
 pub mod times;
+pub mod wasm;

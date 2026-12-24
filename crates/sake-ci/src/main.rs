@@ -1,9 +1,13 @@
-//! 変更に関わる検査を選んで走らせる道具。リポジトリの頂で動かす。選び方は [`sake_ci`]。
+//! 検査を選んで走らせる道具。リポジトリの頂で動かす。選び方は [`sake_ci`]。
 
+mod bench;
 mod build;
+mod fonts;
 mod git;
+mod kikizake;
 mod run;
 mod scope;
+mod ship;
 mod trace;
 
 use std::path::Path;
@@ -21,6 +25,11 @@ BASE は変える前のコミット (origin/main など)。空なら全てを走
   fresh [shipped]      CI がビルドの途中結果を戻した後に、ソースの時刻を合わせる
   trim [host]          CI がビルドの途中結果を残す前に、残さないものを消す
   scope                CI のこの run で走らせるジョブを決める
+  bench node           Node のホストの時間・記憶・数を、変更前と比べる
+  bench counts         偽のホストで動かした試験のゲストの数を、変更前と比べる
+  kikizake 置き場      取り出した kikizake の Windows の記録と sake を照らす
+  fonts [outlines]     機械のフォントを target/fonts に置く (outlines なら日本語の補助フォントだけ)
+  ship                 配る sake_node.wasm を作って確かめる
   map 組 置き場        組の試験を計測を入れて走らせ、通った関数を記録する
   maps 置き場...       記録を集めて、試験の通る関数の表を書く";
 
@@ -39,10 +48,16 @@ fn answer(args: &[&str]) -> Result<bool, String> {
         ["trim"] => build::trim(false),
         ["trim", "host"] => build::trim(true),
         ["scope"] => scope::write(),
+        ["bench", "node"] => bench::node(),
+        ["bench", "counts"] => bench::counts(),
+        ["kikizake", repo] => kikizake::matched(repo),
+        ["fonts"] => fonts::placed(false),
+        ["fonts", "outlines"] => fonts::placed(true),
+        ["ship"] => ship::shipped(),
         ["map", share, place] => Share::read(share).and_then(|_| trace::record(share, Path::new(place))),
         ["maps", places @ ..] if !places.is_empty() => trace::join(places),
         ["traced", command @ ..] => trace::traced(command),
-        [rustc, ..] if Path::new(rustc).file_stem().is_some_and(|name| name == "rustc") => trace::compiled(args),
+        [rustc, ..] if Path::new(rustc).file_stem().is_some_and(|name| name == "rustc" || name == "clippy-driver") => trace::compiled(args),
         _ => Err(USAGE.to_owned()),
     }
 }

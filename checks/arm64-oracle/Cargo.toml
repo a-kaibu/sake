@@ -1,6 +1,6 @@
 # Arm の公式の擬似コードから作られた Sail のモデルを相手に、sake-arm64 の参照実行器の答えを記録し、比べる道具。
 #
-# モデルは別のプロセスで動かす (build.sh が target/arm64-oracle に作る)。作業場の外に置くのは、モデルの無い所で
+# モデルは別のプロセスで動かす (src/model.rs が target/arm64-oracle に作る)。作業場の外に置くのは、モデルの無い所で
 # 作業場の全ての試験が通るようにするためである。
 [package]
 name = "arm64-oracle"
@@ -13,6 +13,8 @@ publish = false
 [workspace]
 
 [dependencies]
+serde_json = "1"
+sake-guestbuild = { path = "../../crates/sake-guestbuild" }
 sake-arm64 = { path = "../../crates/sake-arm64" }
 sake-harness = { path = "../../crates/sake-harness" }
 sake-isa = { path = "../../crates/sake-isa" }

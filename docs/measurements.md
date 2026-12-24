@@ -483,7 +483,7 @@ batch_after は 4・6・7 を比べた: 4 は compute で翻訳が 45 → 55 (�
 | 同 (1 億命令) | 1,351 → 217 | 129 → 70 |
 
 翻訳する数は少し増える (体験版で 418 → 463、数のゲートの window で 82 → 96)。性能のゲートの数に `modules` を足し、
-ブロックごとの読み込みに戻ると増えて落ちる (scripts/ci/bench.sh が、基準を一つ減らした写しを拒むことも確かめる)。
+ブロックごとの読み込みに戻ると増えて落ちる (`sake-ci bench node`。`node node/bench.mjs --test` が、数の増えたものを拒むことを確かめる)。
 
 この体験版では、読み込みは CPU 時間の 1% ほどになった。重いのはブロックの出入り (jit_call と、実行ごとにつなぎを
 外して置き直す `WebAssembly.Table.set` が 12%) の方。
@@ -743,7 +743,7 @@ compute で 2.6 % 減った。V8 で体験版を動かした時間の差は、�
 
 ## 配る wasm の大きさ (2026-12-22)
 
-配る `sake_node.wasm` は `scripts/ci/ship.sh` が作る (Cargo.toml の `[profile.ship]`)。release は、プロファイルが関数の名前を
+配る `sake_node.wasm` は `sake-ci ship` が作る (Cargo.toml の `[profile.ship]`)。release は、プロファイルが関数の名前を
 引くために名前を残す。同じコードを作り方だけ変えて比べた。速さは体験版 47d8・113f・e155 を V8 で 6 億命令まで動かした、眠りを
 除いた時間 (ミリ秒、2 回から 5 回の中央)。
 

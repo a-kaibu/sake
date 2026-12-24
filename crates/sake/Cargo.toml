@@ -43,7 +43,7 @@ proptest = { workspace = true, optional = true }
 sake-testkit = { workspace = true, optional = true }
 sake-unit-macros = { workspace = true, optional = true }
 
-# 単体試験 (`cfg(test)` の分) をライブラリの中に作る。scripts/ci/rustc-parallel.sh が rustc に `--cfg test` を渡す。
+# 単体試験 (`cfg(test)` の分) をライブラリの中に作る。`sake-ci` (crates/sake-ci/src/rustc.rs) が rustc に `--cfg test` を渡す。
 [features]
 unit = ["dep:linkme", "dep:proptest", "dep:sake-testkit", "dep:sake-unit-macros"]
 

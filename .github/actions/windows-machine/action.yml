@@ -1,4 +1,4 @@
-# Windows の runner を、測った日本語版 Windows (808) に近い機械にする。取り寄せるものは版と SHA-256 で固定し、リポジトリには入れない。
+# Windows の runner を、測った日本語版 Windows (808) に近い機械にする。取り寄せるものは版と SHA-256 で固定し、リポジトリには入れない。先に tools が要る。
 name: windows-machine
 description: 仮想の音声装置・機械のフォント・DirectX の再頒布の DLL を入れる
 runs:
@@ -39,8 +39,8 @@ runs:
       shell: pwsh
       run: |
         $ErrorActionPreference = 'Stop'
-        bash scripts/ci/fonts.sh outlines
-        if ($LASTEXITCODE -ne 0) { throw 'scripts/ci/fonts.sh が失敗した' }
+        sake-ci fonts outlines
+        if ($LASTEXITCODE -ne 0) { throw 'sake-ci fonts が失敗した' }
         $name = 'msgothic.ttc'
         $source = Join-Path (Get-Location) "target\fonts\$name"
         $target = Join-Path $env:WINDIR "Fonts\$name"
