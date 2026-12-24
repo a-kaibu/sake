@@ -11,6 +11,7 @@ use crate::end::{Broken, End};
 use crate::guest::{Va, le_bytes};
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{ComObject, DataLength, EnumNumber, ValueType};
 use crate::win::cases::D2d1Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -39,7 +40,7 @@ pub(super) const PLAIN_STATE: [u32; 12] = {
 
 /// 工場を作る関数。
 pub static APIS: [Api; 1] = [
-    api!(D2d1, "D2D1CreateFactory", create_factory, loads Unmeasured),
+    api!(D2d1, "D2D1CreateFactory", typed create_factory, loads Unmeasured),
 ];
 
 /// 語の並びを数と見る。
@@ -142,8 +143,8 @@ pub(super) const fn error_after_creation(kind: u32, level: u32, first: bool) -> 
 /// - 失敗: 変えうる ctx — 工場を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va, Va)) -> Result<Reply, End>)]
-fn create_factory(ctx: &mut Ctx<'_, '_, D2d1>, (kind, iid, options, out): (u32, Va, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ValueType, Va, Va, Va)) -> Result<Reply, End>)]
+fn create_factory(ctx: &mut Ctx<'_, '_, D2d1>, (kind, iid, options, out): (ValueType, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "D2D1CreateFactory";
     given(API, &[iid, out])?;
     let level = if options.get() == 0 {
@@ -159,19 +160,19 @@ fn create_factory(ctx: &mut Ctx<'_, '_, D2d1>, (kind, iid, options, out): (u32, 
         Err(raised) => return Ok(raised),
     };
     let first = !ctx.dll().refused;
-    if !known_factory(kind, level) {
+    if !known_factory(kind.0, level) {
         ctx.dll_mut().refused = true;
-        ctx.set_last_error(error_after_creation(kind, level, first))?;
+        ctx.set_last_error(error_after_creation(kind.0, level, first))?;
         return refuse(ctx, API, out, E_INVALIDARG);
     }
     let main = create(ctx, API, Object::Factory)?;
     if let Some(addr) = answering(ctx, API, main, iid)? {
-        ctx.set_last_error(error_after_creation(kind, level, false))?;
+        ctx.set_last_error(error_after_creation(kind.0, level, false))?;
         return Ok(ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)));
     }
-    release(ctx, (main,))?;
+    release(ctx, (ComObject(main),))?;
     ctx.dll_mut().refused = true;
-    ctx.set_last_error(error_after_creation(kind, level, first))?;
+    ctx.set_last_error(error_after_creation(kind.0, level, first))?;
     refuse(ctx, API, out, E_NOINTERFACE)
 }
 
@@ -209,14 +210,14 @@ fn produce(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, body: Body
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, (u32, Va, Va), fn([Real; N]) -> Body) -> Result<Reply, End>)]
-fn shape<const N: usize>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, from, out): (u32, Va, Va), body: fn([Real; N]) -> Body) -> Result<Reply, End>
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, (ComObject, Va, Va), fn([Real; N]) -> Body) -> Result<Reply, End>)]
+fn shape<const N: usize>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, from, out): (ComObject, Va, Va), body: fn([Real; N]) -> Body) -> Result<Reply, End>
 where
     [u32; N]: crate::win::abi::Layout,
 {
     given(api, &[from, out])?;
     match ctx.read_or_raise::<[u32; N]>(from)? {
-        Ok(words) => produce(ctx, api, this, body(reals(words)), out),
+        Ok(words) => produce(ctx, api, this.0, body(reals(words)), out),
         Err(raised) => Ok(raised),
     }
 }
@@ -230,9 +231,9 @@ where
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn reload_system_metrics(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
-    factory(ctx.dll(), "ID2D1Factory2::ReloadSystemMetrics", this)?;
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn reload_system_metrics(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
+    factory(ctx.dll(), "ID2D1Factory2::ReloadSystemMetrics", this.0)?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -245,10 +246,10 @@ pub(super) fn reload_system_metrics(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_desktop_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_desktop_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Factory2::GetDesktopDpi";
-    factory(ctx.dll(), API, this)?;
+    factory(ctx.dll(), API, this.0)?;
     given(API, &[across, down])?;
     for out in [across, down] {
         if let Err(raised) = ctx.write_or_raise(out, &DPI.bits().to_le_bytes())? {
@@ -267,8 +268,8 @@ pub(super) fn get_desktop_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down):
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_rectangle_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_rectangle_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (ComObject, Va, Va)) -> Result<Reply, End> {
     shape(ctx, "ID2D1Factory2::CreateRectangleGeometry", args, Body::Rectangle)
 }
 
@@ -281,8 +282,8 @@ pub(super) fn create_rectangle_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (u32,
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_rounded_rectangle_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_rounded_rectangle_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (ComObject, Va, Va)) -> Result<Reply, End> {
     shape(ctx, "ID2D1Factory2::CreateRoundedRectangleGeometry", args, Body::Rounded)
 }
 
@@ -295,8 +296,8 @@ pub(super) fn create_rounded_rectangle_geometry(ctx: &mut Ctx<'_, '_, D2d1>, arg
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_ellipse_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_ellipse_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (ComObject, Va, Va)) -> Result<Reply, End> {
     shape(ctx, "ID2D1Factory2::CreateEllipseGeometry", args, Body::Ellipse)
 }
 
@@ -321,23 +322,23 @@ fn own(dll: &D2d1, api: &'static str, this: u32, geometry: u32) -> Result<bool, 
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn create_geometry_group(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode, list, count, out): (u32, u32, Va, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, EnumNumber, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn create_geometry_group(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode, list, count, out): (ComObject, EnumNumber, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Factory2::CreateGeometryGroup";
-    factory(ctx.dll(), API, this)?;
-    if !known_fill(mode) {
+    factory(ctx.dll(), API, this.0)?;
+    if !known_fill(mode.0) {
         return refuse(ctx, API, out, E_INVALIDARG);
     }
-    let sources = match words(ctx, list, count)? {
+    let sources = match words(ctx, list, count.0)? {
         Ok(sources) => sources,
         Err(raised) => return Ok(raised),
     };
     for source in &sources {
-        if !own(ctx.dll(), API, this, *source)? {
+        if !own(ctx.dll(), API, this.0, *source)? {
             return refuse(ctx, API, out, WRONG_FACTORY);
         }
     }
-    produce(ctx, API, this, Body::Group(Group { mode, sources }), out)
+    produce(ctx, API, this.0, Body::Group(Group { mode: mode.0, sources }), out)
 }
 
 /// ID2D1Factory::CreateTransformedGeometry。
@@ -349,18 +350,18 @@ pub(super) fn create_geometry_group(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode, li
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_transformed_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, source, matrix, out): (u32, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_transformed_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, source, matrix, out): (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Factory2::CreateTransformedGeometry";
     given(API, &[matrix, out])?;
     let matrix = match ctx.read_or_raise::<[u32; 6]>(matrix)? {
         Ok(words) => reals(words),
         Err(raised) => return Ok(raised),
     };
-    if !own(ctx.dll(), API, this, source)? {
+    if !own(ctx.dll(), API, this.0, source.0)? {
         return refuse(ctx, API, out, WRONG_FACTORY);
     }
-    produce(ctx, API, this, Body::Transformed(source, matrix), out)
+    produce(ctx, API, this.0, Body::Transformed(source.0, matrix), out)
 }
 
 /// ID2D1Factory::CreatePathGeometry。
@@ -372,9 +373,9 @@ pub(super) fn create_transformed_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, so
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn create_path_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    produce(ctx, "ID2D1Factory2::CreatePathGeometry", this, Body::Path(Path::New, Outline::empty()), out)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn create_path_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    produce(ctx, "ID2D1Factory2::CreatePathGeometry", this.0, Body::Path(Path::New, Outline::empty()), out)
 }
 
 /// ID2D1Factory::CreateStrokeStyle。
@@ -386,19 +387,19 @@ pub(super) fn create_path_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u3
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn create_stroke_style(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties, dashes, count, out): (u32, Va, Va, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn create_stroke_style(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties, dashes, count, out): (ComObject, Va, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Factory2::CreateStrokeStyle";
     given(API, &[properties, out])?;
     let properties = match ctx.read_or_raise::<[u32; 7]>(properties)? {
         Ok(properties) => properties,
         Err(raised) => return Ok(raised),
     };
-    if !acceptable(properties, dashes.get() != 0, count) {
+    if !acceptable(properties, dashes.get() != 0, count.0) {
         return refuse(ctx, API, out, E_INVALIDARG);
     }
-    match words(ctx, dashes, if dashes.get() == 0 { 0 } else { count })? {
-        Ok(custom) => produce(ctx, API, this, Body::Stroke(Stroke::new(properties, custom)), out),
+    match words(ctx, dashes, if dashes.get() == 0 { 0 } else { count.0 })? {
+        Ok(custom) => produce(ctx, API, this.0, Body::Stroke(Stroke::new(properties, custom)), out),
         Err(raised) => Ok(raised),
     }
 }
@@ -412,8 +413,8 @@ pub(super) fn create_stroke_style(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_drawing_state_block(ctx: &mut Ctx<'_, '_, D2d1>, (this, description, text, out): (u32, Va, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_drawing_state_block(ctx: &mut Ctx<'_, '_, D2d1>, (this, description, text, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Factory2::CreateDrawingStateBlock";
     if text.get() != 0 {
         return Err(unsupported(API, D2d1Case::TextParams));
@@ -426,7 +427,7 @@ pub(super) fn create_drawing_state_block(ctx: &mut Ctx<'_, '_, D2d1>, (this, des
             Err(raised) => return Ok(raised),
         }
     };
-    produce(ctx, API, this, Body::Block(state), out)
+    produce(ctx, API, this.0, Body::Block(state), out)
 }
 
 /// ID2D1Resource::GetFactory。
@@ -438,11 +439,11 @@ pub(super) fn create_drawing_state_block(ctx: &mut Ctx<'_, '_, D2d1>, (this, des
 /// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_factory(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_factory(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Resource::GetFactory";
     given(API, &[out])?;
-    let factory = maker(ctx.dll(), API, this)?;
+    let factory = maker(ctx.dll(), API, this.0)?;
     hand_over(ctx, API, factory, out, Reply::Return(0))
 }
 

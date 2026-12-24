@@ -16,14 +16,15 @@ use crate::end::End;
 use crate::guest::{Va, host_len, len32};
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::DataLength;
 use crate::win::ctx::Ctx;
 use crate::win::state;
 
 /// 関数の表。
 pub static APIS: [Api; 3] = [
-    api!(Windowscodecs, "WICMapGuidToShortName", map_guid_to_short_name),
-    api!(Windowscodecs, "WICMapSchemaToName", map_schema_to_name),
-    api!(Windowscodecs, "WICMapShortNameToGuid", map_short_name_to_guid),
+    api!(Windowscodecs, "WICMapGuidToShortName", typed map_guid_to_short_name),
+    api!(Windowscodecs, "WICMapSchemaToName", typed map_schema_to_name),
+    api!(Windowscodecs, "WICMapShortNameToGuid", typed map_short_name_to_guid),
 ];
 
 /// XMP の名前空間を知るメタデータの形式。
@@ -75,13 +76,13 @@ fn spell(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: &str, room: u32, buffer: Va
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Va, u32, Va, Va)) -> Result<Reply, End>)]
-fn map_guid_to_short_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (format, room, buffer, count): (Va, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn map_guid_to_short_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (format, room, buffer, count): (Va, DataLength, Va, Va)) -> Result<Reply, End> {
     settled(given(format).and_then(|()| {
         let guid = read::<[u8; 16]>(ctx, format)?;
         let name = short_of(guid)?;
         looked_up(ctx, Listed::Everything)?;
-        spell(ctx, name, room, buffer, count)
+        spell(ctx, name, room.0, buffer, count)
     }))
 }
 
@@ -115,8 +116,8 @@ fn map_short_name_to_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (name, out): (Va
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Va, Va, u32, Va, Va)) -> Result<Reply, End>)]
-fn map_schema_to_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (format, space, room, buffer, count): (Va, Va, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Va, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn map_schema_to_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (format, space, room, buffer, count): (Va, Va, DataLength, Va, Va)) -> Result<Reply, End> {
     settled(given(format).and(given(space)).and(given(count)).and_then(|()| {
         let guid = read::<[u8; 16]>(ctx, format)?;
         let units = needs::units(ctx, space)?;
@@ -124,6 +125,6 @@ fn map_schema_to_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (format, space, room
             return Err(Refusal::PropertyNotFound.into());
         }
         let Some((_, name)) = SCHEMAS.iter().find(|(known, _)| known.encode_utf16().eq(units.iter().copied())) else { return Err(Refusal::PropertyNotFound.into()) };
-        spell(ctx, name, room, buffer, count)
+        spell(ctx, name, room.0, buffer, count)
     }))
 }

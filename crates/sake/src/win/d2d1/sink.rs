@@ -5,6 +5,7 @@
 use super::D2d1;
 use super::factory::{E_INVALIDARG, answer, known_fill, reals, refuse};
 use super::marks::Flags;
+use crate::win::args;
 use super::figure::{Outline, Piece, Point};
 use super::object::{Body, Object, create, given, made, stranger};
 use super::scene::WRONG_STATE;
@@ -12,6 +13,7 @@ use super::path::{Counts, Fault, Path, Step};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
+use crate::win::args::{ComObject, DataLength, EnumNumber};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
 use crate::win::real::Real;
@@ -111,15 +113,15 @@ const fn pair([a, b, c, d]: [Real; 4]) -> [Point; 2] {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn open(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn open(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1PathGeometry1::Open";
     given(API, &[out])?;
-    let Some(Object::Made(_, Body::Path(path, _))) = ctx.dll_mut().objects.kind_mut(this) else { return Err(stranger(API)) };
+    let Some(Object::Made(_, Body::Path(path, _))) = ctx.dll_mut().objects.kind_mut(this.0) else { return Err(stranger(API)) };
     if path.open().is_err() {
         return refuse(ctx, API, out, WRONG_STATE);
     }
-    let sink = create(ctx, API, Object::Sink(this))?;
+    let sink = create(ctx, API, Object::Sink(this.0))?;
     Ok(ctx.write_or_raise(out, &sink.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
 }
 
@@ -150,9 +152,9 @@ fn counted(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, out): (u32, Va
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_segment_count(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    counted(ctx, "ID2D1PathGeometry1::GetSegmentCount", (this, out), |counts| counts.segments)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_segment_count(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    counted(ctx, "ID2D1PathGeometry1::GetSegmentCount", (this.0, out), |counts| counts.segments)
 }
 
 /// ID2D1PathGeometry1::GetFigureCount。
@@ -164,9 +166,9 @@ pub(super) fn get_segment_count(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_figure_count(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    counted(ctx, "ID2D1PathGeometry1::GetFigureCount", (this, out), |counts| counts.figures)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_figure_count(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    counted(ctx, "ID2D1PathGeometry1::GetFigureCount", (this.0, out), |counts| counts.figures)
 }
 
 /// ID2D1GeometrySink::SetFillMode。
@@ -178,9 +180,9 @@ pub(super) fn get_figure_count(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, V
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_fill_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode): (u32, u32)) -> Result<Reply, End> {
-    step(ctx, "ID2D1GeometrySink::SetFillMode", (this, Step::Setting(known_fill(mode))), |outline| outline.winding = mode != 0)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
+pub(super) fn set_fill_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode): (ComObject, EnumNumber)) -> Result<Reply, End> {
+    step(ctx, "ID2D1GeometrySink::SetFillMode", (this.0, Step::Setting(known_fill(mode.0))), |outline| outline.winding = mode.0 != 0)
 }
 
 /// ID2D1GeometrySink::SetSegmentFlags。
@@ -192,9 +194,9 @@ pub(super) fn set_fill_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode): (u32, u32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_segment_flags(ctx: &mut Ctx<'_, '_, D2d1>, (this, flags): (u32, u32)) -> Result<Reply, End> {
-    step(ctx, "ID2D1GeometrySink::SetSegmentFlags", (this, Step::Setting(flags & !SEGMENT_FLAGS == 0)), |outline| outline.mark = Flags::of(flags))
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, args::Flags)) -> Result<Reply, End>)]
+pub(super) fn set_segment_flags(ctx: &mut Ctx<'_, '_, D2d1>, (this, flags): (ComObject, args::Flags)) -> Result<Reply, End> {
+    step(ctx, "ID2D1GeometrySink::SetSegmentFlags", (this.0, Step::Setting(flags.0 & !SEGMENT_FLAGS == 0)), |outline| outline.mark = Flags::of(flags.0))
 }
 
 /// ID2D1GeometrySink::BeginFigure。
@@ -206,9 +208,9 @@ pub(super) fn set_segment_flags(ctx: &mut Ctx<'_, '_, D2d1>, (this, flags): (u32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Real, Real, u32)) -> Result<Reply, End>)]
-pub(super) fn begin_figure(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y, begin): (u32, Real, Real, u32)) -> Result<Reply, End> {
-    step(ctx, "ID2D1GeometrySink::BeginFigure", (this, Step::Begin(begin <= LAST_BEGIN)), |outline| outline.begin([x, y], begin == 0))
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real, Real, EnumNumber)) -> Result<Reply, End>)]
+pub(super) fn begin_figure(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y, begin): (ComObject, Real, Real, EnumNumber)) -> Result<Reply, End> {
+    step(ctx, "ID2D1GeometrySink::BeginFigure", (this.0, Step::Begin(begin.0 <= LAST_BEGIN)), |outline| outline.begin([x, y], begin.0 == 0))
 }
 
 /// ID2D1GeometrySink::AddLines。
@@ -220,9 +222,9 @@ pub(super) fn begin_figure(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y, begin): (u3
 /// - 失敗: 変えうる ctx — 点の並びを読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn add_lines(ctx: &mut Ctx<'_, '_, D2d1>, (this, points, count): (u32, Va, u32)) -> Result<Reply, End> {
-    stretch::<2>(ctx, "ID2D1GeometrySink::AddLines", (this, points, count), |outline, point| outline.add(Piece::Line(point)))
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn add_lines(ctx: &mut Ctx<'_, '_, D2d1>, (this, points, count): (ComObject, Va, DataLength)) -> Result<Reply, End> {
+    stretch::<2>(ctx, "ID2D1GeometrySink::AddLines", (this.0, points, count.0), |outline, point| outline.add(Piece::Line(point)))
 }
 
 /// ID2D1GeometrySink::AddBeziers。
@@ -234,9 +236,9 @@ pub(super) fn add_lines(ctx: &mut Ctx<'_, '_, D2d1>, (this, points, count): (u32
 /// - 失敗: 変えうる ctx — 点の並びを読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn add_beziers(ctx: &mut Ctx<'_, '_, D2d1>, (this, curves, count): (u32, Va, u32)) -> Result<Reply, End> {
-    stretch::<6>(ctx, "ID2D1GeometrySink::AddBeziers", (this, curves, count), Outline::bend)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn add_beziers(ctx: &mut Ctx<'_, '_, D2d1>, (this, curves, count): (ComObject, Va, DataLength)) -> Result<Reply, End> {
+    stretch::<6>(ctx, "ID2D1GeometrySink::AddBeziers", (this.0, curves, count.0), Outline::bend)
 }
 
 /// ID2D1GeometrySink::EndFigure。
@@ -248,9 +250,9 @@ pub(super) fn add_beziers(ctx: &mut Ctx<'_, '_, D2d1>, (this, curves, count): (u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn end_figure(ctx: &mut Ctx<'_, '_, D2d1>, (this, end): (u32, u32)) -> Result<Reply, End> {
-    step(ctx, "ID2D1GeometrySink::EndFigure", (this, Step::End(match end { 0 => Some(false), 1 => Some(true), _ => None })), |outline| outline.end(end == 1))
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
+pub(super) fn end_figure(ctx: &mut Ctx<'_, '_, D2d1>, (this, end): (ComObject, EnumNumber)) -> Result<Reply, End> {
+    step(ctx, "ID2D1GeometrySink::EndFigure", (this.0, Step::End(match end.0 { 0 => Some(false), 1 => Some(true), _ => None })), |outline| outline.end(end.0 == 1))
 }
 
 /// ID2D1GeometrySink::AddLine。
@@ -262,9 +264,9 @@ pub(super) fn end_figure(ctx: &mut Ctx<'_, '_, D2d1>, (this, end): (u32, u32)) -
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Real, Real)) -> Result<Reply, End>)]
-pub(super) fn add_line(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y): (u32, Real, Real)) -> Result<Reply, End> {
-    step(ctx, "ID2D1GeometrySink::AddLine", (this, Step::Segments(1)), |outline| outline.add(Piece::Line([x, y])))
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real, Real)) -> Result<Reply, End>)]
+pub(super) fn add_line(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y): (ComObject, Real, Real)) -> Result<Reply, End> {
+    step(ctx, "ID2D1GeometrySink::AddLine", (this.0, Step::Segments(1)), |outline| outline.add(Piece::Line([x, y])))
 }
 
 /// ID2D1GeometrySink::AddBezier。
@@ -276,9 +278,9 @@ pub(super) fn add_line(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y): (u32, Real, Re
 /// - 失敗: 変えうる ctx — 点の並びを読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn add_bezier(ctx: &mut Ctx<'_, '_, D2d1>, (this, curve): (u32, Va)) -> Result<Reply, End> {
-    stretch::<6>(ctx, "ID2D1GeometrySink::AddBezier", (this, curve, 1), Outline::bend)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn add_bezier(ctx: &mut Ctx<'_, '_, D2d1>, (this, curve): (ComObject, Va)) -> Result<Reply, End> {
+    stretch::<6>(ctx, "ID2D1GeometrySink::AddBezier", (this.0, curve, 1), Outline::bend)
 }
 
 /// ID2D1GeometrySink::AddQuadraticBezier。
@@ -290,9 +292,9 @@ pub(super) fn add_bezier(ctx: &mut Ctx<'_, '_, D2d1>, (this, curve): (u32, Va)) 
 /// - 失敗: 変えうる ctx — 点の並びを読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn add_quadratic_bezier(ctx: &mut Ctx<'_, '_, D2d1>, (this, curve): (u32, Va)) -> Result<Reply, End> {
-    stretch::<4>(ctx, "ID2D1GeometrySink::AddQuadraticBezier", (this, curve, 1), |outline, points| outline.pull(pair(points)))
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn add_quadratic_bezier(ctx: &mut Ctx<'_, '_, D2d1>, (this, curve): (ComObject, Va)) -> Result<Reply, End> {
+    stretch::<4>(ctx, "ID2D1GeometrySink::AddQuadraticBezier", (this.0, curve, 1), |outline, points| outline.pull(pair(points)))
 }
 
 /// ID2D1GeometrySink::AddQuadraticBeziers。
@@ -304,9 +306,9 @@ pub(super) fn add_quadratic_bezier(ctx: &mut Ctx<'_, '_, D2d1>, (this, curve): (
 /// - 失敗: 変えうる ctx — 点の並びを読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn add_quadratic_beziers(ctx: &mut Ctx<'_, '_, D2d1>, (this, curves, count): (u32, Va, u32)) -> Result<Reply, End> {
-    stretch::<4>(ctx, "ID2D1GeometrySink::AddQuadraticBeziers", (this, curves, count), |outline, points| outline.pull(pair(points)))
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn add_quadratic_beziers(ctx: &mut Ctx<'_, '_, D2d1>, (this, curves, count): (ComObject, Va, DataLength)) -> Result<Reply, End> {
+    stretch::<4>(ctx, "ID2D1GeometrySink::AddQuadraticBeziers", (this.0, curves, count.0), |outline, points| outline.pull(pair(points)))
 }
 
 /// 弧の記述 (D2D1_ARC_SEGMENT の 7 語) を道が受けるか。
@@ -329,12 +331,12 @@ pub(super) fn drawable([_, _, width, height, _, sweep, size]: [u32; 7]) -> bool 
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn add_arc(ctx: &mut Ctx<'_, '_, D2d1>, (this, arc): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn add_arc(ctx: &mut Ctx<'_, '_, D2d1>, (this, arc): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1GeometrySink::AddArc";
     given(API, &[arc])?;
     match ctx.read_or_raise::<[u32; 7]>(arc)? {
-        Ok(words) => step(ctx, API, (this, Step::Arc(drawable(words))), |outline| outline.turn(words)),
+        Ok(words) => step(ctx, API, (this.0, Step::Arc(drawable(words))), |outline| outline.turn(words)),
         Err(raised) => Ok(raised),
     }
 }
@@ -348,9 +350,9 @@ pub(super) fn add_arc(ctx: &mut Ctx<'_, '_, D2d1>, (this, arc): (u32, Va)) -> Re
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn close(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(match target(ctx, "ID2D1GeometrySink::Close", this)?.0.close() {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn close(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(match target(ctx, "ID2D1GeometrySink::Close", this.0)?.0.close() {
         Ok(()) => Reply::Return(S_OK),
         Err(fault) => failure(fault),
     })

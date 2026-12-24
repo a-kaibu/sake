@@ -13,6 +13,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{Bool32, Color, DataLength, EnumNumber, GpBrush, GpMatrix, GpPath};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::env::abi;
@@ -32,43 +33,43 @@ pub(in crate::win) use self::rules::PathGradient;
 
 /// 道のグラデーションの筆の関数。
 pub static APIS: [Api; 37] = [
-    api!(Gdiplus, "GdipCreatePathGradient", gdip_create_path_gradient),
-    api!(Gdiplus, "GdipCreatePathGradientFromPath", gdip_create_path_gradient_from_path),
-    api!(Gdiplus, "GdipCreatePathGradientI", gdip_create_path_gradient_i),
-    api!(Gdiplus, "GdipGetPathGradientBlend", gdip_get_path_gradient_blend),
-    api!(Gdiplus, "GdipGetPathGradientBlendCount", gdip_get_path_gradient_blend_count),
-    api!(Gdiplus, "GdipGetPathGradientCenterColor", gdip_get_path_gradient_center_color),
-    api!(Gdiplus, "GdipGetPathGradientCenterPoint", gdip_get_path_gradient_center_point),
-    api!(Gdiplus, "GdipGetPathGradientCenterPointI", gdip_get_path_gradient_center_point_i),
-    api!(Gdiplus, "GdipGetPathGradientFocusScales", gdip_get_path_gradient_focus_scales),
-    api!(Gdiplus, "GdipGetPathGradientGammaCorrection", gdip_get_path_gradient_gamma_correct_ion),
-    api!(Gdiplus, "GdipGetPathGradientPath", gdip_get_path_gradient_path),
-    api!(Gdiplus, "GdipGetPathGradientPointCount", gdip_get_path_gradient_point_count),
-    api!(Gdiplus, "GdipGetPathGradientPresetBlend", gdip_get_path_gradient_preset_blend),
-    api!(Gdiplus, "GdipGetPathGradientPresetBlendCount", gdip_get_path_gradient_preset_blend_count),
-    api!(Gdiplus, "GdipGetPathGradientRect", gdip_get_path_gradient_rect),
-    api!(Gdiplus, "GdipGetPathGradientRectI", gdip_get_path_gradient_rect_i),
-    api!(Gdiplus, "GdipGetPathGradientSurroundColorCount", gdip_get_path_gradient_surround_color_count),
-    api!(Gdiplus, "GdipGetPathGradientSurroundColorsWithCount", gdip_get_path_gradient_surround_colors_with_count),
-    api!(Gdiplus, "GdipGetPathGradientTransform", gdip_get_path_gradient_transform),
-    api!(Gdiplus, "GdipGetPathGradientWrapMode", gdip_get_path_gradient_wrap_mode),
-    api!(Gdiplus, "GdipMultiplyPathGradientTransform", gdip_multiply_path_gradient_transform),
-    api!(Gdiplus, "GdipResetPathGradientTransform", gdip_reset_path_gradient_transform),
-    api!(Gdiplus, "GdipRotatePathGradientTransform", gdip_rotate_path_gradient_transform),
-    api!(Gdiplus, "GdipScalePathGradientTransform", gdip_scale_path_gradient_transform),
-    api!(Gdiplus, "GdipSetPathGradientBlend", gdip_set_path_gradient_blend),
-    api!(Gdiplus, "GdipSetPathGradientCenterColor", gdip_set_path_gradient_center_color),
-    api!(Gdiplus, "GdipSetPathGradientCenterPoint", gdip_set_path_gradient_center_point),
-    api!(Gdiplus, "GdipSetPathGradientCenterPointI", gdip_set_path_gradient_center_point_i),
-    api!(Gdiplus, "GdipSetPathGradientFocusScales", gdip_set_path_gradient_focus_scales),
-    api!(Gdiplus, "GdipSetPathGradientGammaCorrection", gdip_set_path_gradient_gamma_correct_ion),
-    api!(Gdiplus, "GdipSetPathGradientLinearBlend", gdip_set_path_gradient_linear_blend),
-    api!(Gdiplus, "GdipSetPathGradientPresetBlend", gdip_set_path_gradient_preset_blend),
-    api!(Gdiplus, "GdipSetPathGradientSigmaBlend", gdip_set_path_gradient_sigma_blend),
-    api!(Gdiplus, "GdipSetPathGradientSurroundColorsWithCount", gdip_set_path_gradient_surround_colors_with_count),
-    api!(Gdiplus, "GdipSetPathGradientTransform", gdip_set_path_gradient_transform),
-    api!(Gdiplus, "GdipSetPathGradientWrapMode", gdip_set_path_gradient_wrap_mode),
-    api!(Gdiplus, "GdipTranslatePathGradientTransform", gdip_translate_path_gradient_transform),
+    api!(Gdiplus, "GdipCreatePathGradient", typed gdip_create_path_gradient),
+    api!(Gdiplus, "GdipCreatePathGradientFromPath", typed gdip_create_path_gradient_from_path),
+    api!(Gdiplus, "GdipCreatePathGradientI", typed gdip_create_path_gradient_i),
+    api!(Gdiplus, "GdipGetPathGradientBlend", typed gdip_get_path_gradient_blend),
+    api!(Gdiplus, "GdipGetPathGradientBlendCount", typed gdip_get_path_gradient_blend_count),
+    api!(Gdiplus, "GdipGetPathGradientCenterColor", typed gdip_get_path_gradient_center_color),
+    api!(Gdiplus, "GdipGetPathGradientCenterPoint", typed gdip_get_path_gradient_center_point),
+    api!(Gdiplus, "GdipGetPathGradientCenterPointI", typed gdip_get_path_gradient_center_point_i),
+    api!(Gdiplus, "GdipGetPathGradientFocusScales", typed gdip_get_path_gradient_focus_scales),
+    api!(Gdiplus, "GdipGetPathGradientGammaCorrection", typed gdip_get_path_gradient_gamma_correct_ion),
+    api!(Gdiplus, "GdipGetPathGradientPath", typed gdip_get_path_gradient_path),
+    api!(Gdiplus, "GdipGetPathGradientPointCount", typed gdip_get_path_gradient_point_count),
+    api!(Gdiplus, "GdipGetPathGradientPresetBlend", typed gdip_get_path_gradient_preset_blend),
+    api!(Gdiplus, "GdipGetPathGradientPresetBlendCount", typed gdip_get_path_gradient_preset_blend_count),
+    api!(Gdiplus, "GdipGetPathGradientRect", typed gdip_get_path_gradient_rect),
+    api!(Gdiplus, "GdipGetPathGradientRectI", typed gdip_get_path_gradient_rect_i),
+    api!(Gdiplus, "GdipGetPathGradientSurroundColorCount", typed gdip_get_path_gradient_surround_color_count),
+    api!(Gdiplus, "GdipGetPathGradientSurroundColorsWithCount", typed gdip_get_path_gradient_surround_colors_with_count),
+    api!(Gdiplus, "GdipGetPathGradientTransform", typed gdip_get_path_gradient_transform),
+    api!(Gdiplus, "GdipGetPathGradientWrapMode", typed gdip_get_path_gradient_wrap_mode),
+    api!(Gdiplus, "GdipMultiplyPathGradientTransform", typed gdip_multiply_path_gradient_transform),
+    api!(Gdiplus, "GdipResetPathGradientTransform", typed gdip_reset_path_gradient_transform),
+    api!(Gdiplus, "GdipRotatePathGradientTransform", typed gdip_rotate_path_gradient_transform),
+    api!(Gdiplus, "GdipScalePathGradientTransform", typed gdip_scale_path_gradient_transform),
+    api!(Gdiplus, "GdipSetPathGradientBlend", typed gdip_set_path_gradient_blend),
+    api!(Gdiplus, "GdipSetPathGradientCenterColor", typed gdip_set_path_gradient_center_color),
+    api!(Gdiplus, "GdipSetPathGradientCenterPoint", typed gdip_set_path_gradient_center_point),
+    api!(Gdiplus, "GdipSetPathGradientCenterPointI", typed gdip_set_path_gradient_center_point_i),
+    api!(Gdiplus, "GdipSetPathGradientFocusScales", typed gdip_set_path_gradient_focus_scales),
+    api!(Gdiplus, "GdipSetPathGradientGammaCorrection", typed gdip_set_path_gradient_gamma_correct_ion),
+    api!(Gdiplus, "GdipSetPathGradientLinearBlend", typed gdip_set_path_gradient_linear_blend),
+    api!(Gdiplus, "GdipSetPathGradientPresetBlend", typed gdip_set_path_gradient_preset_blend),
+    api!(Gdiplus, "GdipSetPathGradientSigmaBlend", typed gdip_set_path_gradient_sigma_blend),
+    api!(Gdiplus, "GdipSetPathGradientSurroundColorsWithCount", typed gdip_set_path_gradient_surround_colors_with_count),
+    api!(Gdiplus, "GdipSetPathGradientTransform", typed gdip_set_path_gradient_transform),
+    api!(Gdiplus, "GdipSetPathGradientWrapMode", typed gdip_set_path_gradient_wrap_mode),
+    api!(Gdiplus, "GdipTranslatePathGradientTransform", typed gdip_translate_path_gradient_transform),
 ];
 
 /// 点の並びから作った筆の、中心の色 (不透明な黒)。
@@ -174,14 +175,14 @@ fn move_center(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, point)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, i32, u32, Va)) -> Result<Reply, End>)]
-fn gdip_create_path_gradient(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, count, wrap, out): (Va, i32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, DataLength, EnumNumber, Va)) -> Result<Reply, End>)]
+fn gdip_create_path_gradient(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, count, wrap, out): (Va, DataLength, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreatePathGradient";
     if let Some(status) = objects::refused_output(ctx, out) {
         return Ok(status.reply());
     }
-    match usize::try_from(count) {
-        Ok(count) if points.get() != 0 => give_around(ctx, API, (points, count), wrap, out, Real::from_bits),
+    match usize::try_from(count.0.cast_signed()) {
+        Ok(count) if points.get() != 0 => give_around(ctx, API, (points, count), wrap.0, out, Real::from_bits),
         Ok(_) | Err(_) => objects::give_nothing(ctx, Status::OutOfMemory, out),
     }
 }
@@ -195,13 +196,13 @@ fn gdip_create_path_gradient(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, count, wra
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn gdip_create_path_gradient_from_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Va)) -> Result<Reply, End>)]
+fn gdip_create_path_gradient_from_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (GpPath, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreatePathGradientFromPath";
     if let Some(status) = objects::refused_output(ctx, out) {
         return Ok(status.reply());
     }
-    match objects::held_object::<Path>(ctx, API, path)? {
+    match objects::held_object::<Path>(ctx, API, path.0)? {
         Ok(path) => give_gradient(ctx, API, PathGradient::around(&path.points(), (WHITE, CLAMP)), out),
         Err(_) => objects::give_nothing(ctx, Status::OutOfMemory, out),
     }
@@ -216,14 +217,14 @@ fn gdip_create_path_gradient_from_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, ou
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, i32, u32, Va)) -> Result<Reply, End>)]
-fn gdip_create_path_gradient_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, count, wrap, out): (Va, i32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, DataLength, EnumNumber, Va)) -> Result<Reply, End>)]
+fn gdip_create_path_gradient_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, count, wrap, out): (Va, DataLength, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreatePathGradientI";
     if let Some(status) = objects::refused_pointers(ctx, &[out, points]) {
         return Ok(status.reply());
     }
-    match usize::try_from(count) {
-        Ok(count) => give_around(ctx, API, (points, count), wrap, out, whole),
+    match usize::try_from(count.0.cast_signed()) {
+        Ok(count) => give_around(ctx, API, (points, count), wrap.0, out, whole),
         Err(_) => Ok(Status::OutOfMemory.reply()),
     }
 }
@@ -237,8 +238,8 @@ fn gdip_create_path_gradient_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, count, w
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, Va, i32)) -> Result<Reply, End>)]
-fn gdip_get_path_gradient_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, out: (u32, Va, Va, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn gdip_get_path_gradient_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, out: (GpBrush, Va, Va, DataLength)) -> Result<Reply, End> {
     give_blend::<PathGradient>(ctx, "GdipGetPathGradientBlend", out, Pairs::of_factors)
 }
 
@@ -251,9 +252,9 @@ fn gdip_get_path_gradient_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, out: (u32, Va, V
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn gdip_get_path_gradient_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_count::<PathGradient>(ctx, "GdipGetPathGradientBlendCount", (brush, out), Blend::count)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn gdip_get_path_gradient_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_count::<PathGradient>(ctx, "GdipGetPathGradientBlendCount", (brush.0, out), Blend::count)
 }
 
 /// `GdipGetPathGradientCenterColor(筆, ARGB の出力先)`。
@@ -265,9 +266,9 @@ fn gdip_get_path_gradient_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, ou
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn gdip_get_path_gradient_center_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_kind(ctx, "GdipGetPathGradientCenterColor", brush, out, |part: &PathGradient| [part.color])
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn gdip_get_path_gradient_center_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_kind(ctx, "GdipGetPathGradientCenterColor", brush.0, out, |part: &PathGradient| [part.color])
 }
 
 /// `GdipGetPathGradientCenterPoint(筆, 点の出力先)`。
@@ -279,9 +280,9 @@ fn gdip_get_path_gradient_center_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, o
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn gdip_get_path_gradient_center_point(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_kind(ctx, "GdipGetPathGradientCenterPoint", brush, out, |part: &PathGradient| [part.center.x.bits(), part.center.y.bits()])
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn gdip_get_path_gradient_center_point(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_kind(ctx, "GdipGetPathGradientCenterPoint", brush.0, out, |part: &PathGradient| [part.center.x.bits(), part.center.y.bits()])
 }
 
 /// `GdipGetPathGradientCenterPointI(筆, 整数の点の出力先)`。
@@ -293,9 +294,9 @@ fn gdip_get_path_gradient_center_point(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, o
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn gdip_get_path_gradient_center_point_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_kind(ctx, "GdipGetPathGradientCenterPointI", brush, out, |part: &PathGradient| [part.center.x.to_int(), part.center.y.to_int()])
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn gdip_get_path_gradient_center_point_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_kind(ctx, "GdipGetPathGradientCenterPointI", brush.0, out, |part: &PathGradient| [part.center.x.to_int(), part.center.y.to_int()])
 }
 
 /// `GdipGetPathGradientFocusScales(筆, 横の倍率の出力先, 縦の倍率の出力先)`。
@@ -307,12 +308,12 @@ fn gdip_get_path_gradient_center_point_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn gdip_get_path_gradient_focus_scales(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, across, down): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va)) -> Result<Reply, End>)]
+fn gdip_get_path_gradient_focus_scales(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, across, down): (GpBrush, Va, Va)) -> Result<Reply, End> {
     if across.get() == 0 || down.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let part = match held_kind::<PathGradient>(ctx, "GdipGetPathGradientFocusScales", brush)? {
+    let part = match held_kind::<PathGradient>(ctx, "GdipGetPathGradientFocusScales", brush.0)? {
         Ok(part) => part,
         Err(status) => return Ok(status.reply()),
     };
@@ -332,9 +333,9 @@ fn gdip_get_path_gradient_focus_scales(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, a
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn gdip_get_path_gradient_gamma_correct_ion(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_kind(ctx, "GdipGetPathGradientGammaCorrection", brush, out, |part: &PathGradient| [part.gamma])
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn gdip_get_path_gradient_gamma_correct_ion(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_kind(ctx, "GdipGetPathGradientGammaCorrection", brush.0, out, |part: &PathGradient| [part.gamma])
 }
 
 /// `GdipGetPathGradientPath(筆, 道)`。
@@ -345,8 +346,8 @@ fn gdip_get_path_gradient_gamma_correct_ion(ctx: &mut Ctx<'_, '_, Gdiplus>, (bru
 /// - 変える: なし
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-const fn gdip_get_path_gradient_path(_ctx: &mut Ctx<'_, '_, Gdiplus>, (_, _): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpPath)) -> Result<Reply, End>)]
+const fn gdip_get_path_gradient_path(_ctx: &mut Ctx<'_, '_, Gdiplus>, (_, _): (GpBrush, GpPath)) -> Result<Reply, End> {
     Ok(Status::NotImplemented.reply())
 }
 
@@ -359,9 +360,9 @@ const fn gdip_get_path_gradient_path(_ctx: &mut Ctx<'_, '_, Gdiplus>, (_, _): (u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn gdip_get_path_gradient_point_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_points(ctx, "GdipGetPathGradientPointCount", (brush, out))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn gdip_get_path_gradient_point_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_points(ctx, "GdipGetPathGradientPointCount", (brush.0, out))
 }
 
 /// `GdipGetPathGradientPresetBlend(筆, 色の出力先, 位置の出力先, 数)`。
@@ -373,9 +374,9 @@ fn gdip_get_path_gradient_point_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, ou
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, Va, i32)) -> Result<Reply, End>)]
-fn gdip_get_path_gradient_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, colors, places, count): (u32, Va, Va, i32)) -> Result<Reply, End> {
-    if brush != 0 && colors.get() != 0 && count < 0 {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn gdip_get_path_gradient_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, colors, places, count): (GpBrush, Va, Va, DataLength)) -> Result<Reply, End> {
+    if brush.0 != 0 && colors.get() != 0 && count.0.cast_signed() < 0 {
         return Ok(Status::OutOfMemory.reply());
     }
     give_blend::<PathGradient>(ctx, "GdipGetPathGradientPresetBlend", (brush, colors, places, count), Pairs::of_last_colors)
@@ -390,9 +391,9 @@ fn gdip_get_path_gradient_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, c
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn gdip_get_path_gradient_preset_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_count::<PathGradient>(ctx, "GdipGetPathGradientPresetBlendCount", (brush, out), |blend| blend.colors().map_or(0, <[_]>::len))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn gdip_get_path_gradient_preset_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_count::<PathGradient>(ctx, "GdipGetPathGradientPresetBlendCount", (brush.0, out), |blend| blend.colors().map_or(0, <[_]>::len))
 }
 
 /// `GdipGetPathGradientRect(筆, 長方形の出力先)`。
@@ -404,9 +405,9 @@ fn gdip_get_path_gradient_preset_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (br
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn gdip_get_path_gradient_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_kind(ctx, "GdipGetPathGradientRect", brush, out, |part: &PathGradient| part.rect.map(Real::bits))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn gdip_get_path_gradient_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_kind(ctx, "GdipGetPathGradientRect", brush.0, out, |part: &PathGradient| part.rect.map(Real::bits))
 }
 
 /// `GdipGetPathGradientRectI(筆, 整数の長方形の出力先)`。
@@ -418,9 +419,9 @@ fn gdip_get_path_gradient_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn gdip_get_path_gradient_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_kind(ctx, "GdipGetPathGradientRectI", brush, out, |part: &PathGradient| part.rect.map(Real::to_int))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn gdip_get_path_gradient_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_kind(ctx, "GdipGetPathGradientRectI", brush.0, out, |part: &PathGradient| part.rect.map(Real::to_int))
 }
 
 /// `GdipGetPathGradientSurroundColorCount(筆, INT の出力先)`。
@@ -432,9 +433,9 @@ fn gdip_get_path_gradient_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn gdip_get_path_gradient_surround_color_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_points(ctx, "GdipGetPathGradientSurroundColorCount", (brush, out))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn gdip_get_path_gradient_surround_color_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_points(ctx, "GdipGetPathGradientSurroundColorCount", (brush.0, out))
 }
 
 /// `GdipGetPathGradientSurroundColorsWithCount(筆, ARGB の並びの出力先, 数の入出力)`。
@@ -446,12 +447,12 @@ fn gdip_get_path_gradient_surround_color_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn gdip_get_path_gradient_surround_colors_with_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, colors, count): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va)) -> Result<Reply, End>)]
+fn gdip_get_path_gradient_surround_colors_with_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, colors, count): (GpBrush, Va, Va)) -> Result<Reply, End> {
     if colors.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let part = match held_kind::<PathGradient>(ctx, "GdipGetPathGradientSurroundColorsWithCount", brush)? {
+    let part = match held_kind::<PathGradient>(ctx, "GdipGetPathGradientSurroundColorsWithCount", brush.0)? {
         Ok(part) => part,
         Err(status) => return Ok(status.reply()),
     };
@@ -483,8 +484,8 @@ fn gdip_get_path_gradient_surround_colors_with_count(ctx: &mut Ctx<'_, '_, Gdipl
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn gdip_get_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix)) -> Result<Reply, End>)]
+fn gdip_get_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMatrix)) -> Result<Reply, End> {
     give_turn::<PathGradient>(ctx, "GdipGetPathGradientTransform", handles)
 }
 
@@ -497,9 +498,9 @@ fn gdip_get_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn gdip_get_path_gradient_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_kind(ctx, "GdipGetPathGradientWrapMode", brush, out, |part: &PathGradient| [part.wrap])
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn gdip_get_path_gradient_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_kind(ctx, "GdipGetPathGradientWrapMode", brush.0, out, |part: &PathGradient| [part.wrap])
 }
 
 /// `GdipMultiplyPathGradientTransform(筆, 行列, 順)`。
@@ -511,8 +512,8 @@ fn gdip_get_path_gradient_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn gdip_multiply_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix, EnumNumber)) -> Result<Reply, End>)]
+fn gdip_multiply_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (GpBrush, GpMatrix, EnumNumber)) -> Result<Reply, End> {
     multiply_turn::<PathGradient>(ctx, "GdipMultiplyPathGradientTransform", args)
 }
 
@@ -525,9 +526,9 @@ fn gdip_multiply_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn gdip_reset_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): (u32,)) -> Result<Reply, End> {
-    straighten_brush::<PathGradient>(ctx, "GdipResetPathGradientTransform", brush)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush,)) -> Result<Reply, End>)]
+fn gdip_reset_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): (GpBrush,)) -> Result<Reply, End> {
+    straighten_brush::<PathGradient>(ctx, "GdipResetPathGradientTransform", brush.0)
 }
 
 /// `GdipRotatePathGradientTransform(筆, 角, 順)`。
@@ -539,9 +540,9 @@ fn gdip_reset_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, u32)) -> Result<Reply, End>)]
-fn gdip_rotate_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, angle, order): (u32, Real, u32)) -> Result<Reply, End> {
-    turn_brush::<PathGradient, _>(ctx, "GdipRotatePathGradientTransform", (brush, order), |matrix, order| matrix.rotated(angle, order))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, EnumNumber)) -> Result<Reply, End>)]
+fn gdip_rotate_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, angle, order): (GpBrush, Real, EnumNumber)) -> Result<Reply, End> {
+    turn_brush::<PathGradient, _>(ctx, "GdipRotatePathGradientTransform", (brush.0, order.0), |matrix, order| matrix.rotated(angle, order))
 }
 
 /// `GdipScalePathGradientTransform(筆, x, y, 順)`。
@@ -553,9 +554,9 @@ fn gdip_rotate_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, a
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Real, u32)) -> Result<Reply, End>)]
-fn gdip_scale_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (u32, Real, Real, u32)) -> Result<Reply, End> {
-    turn_brush::<PathGradient, _>(ctx, "GdipScalePathGradientTransform", (brush, order), |matrix, order| matrix.scaled(x, y, order))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End>)]
+fn gdip_scale_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End> {
+    turn_brush::<PathGradient, _>(ctx, "GdipScalePathGradientTransform", (brush.0, order.0), |matrix, order| matrix.scaled(x, y, order))
 }
 
 /// `GdipSetPathGradientBlend(筆, 係数, 位置, 数)`。
@@ -567,8 +568,8 @@ fn gdip_scale_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x,
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, Va, i32)) -> Result<Reply, End>)]
-fn gdip_set_path_gradient_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, values, places, count): (u32, Va, Va, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn gdip_set_path_gradient_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, values, places, count): (GpBrush, Va, Va, DataLength)) -> Result<Reply, End> {
     if places.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
@@ -584,10 +585,10 @@ fn gdip_set_path_gradient_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, values, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn gdip_set_path_gradient_center_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, color): (u32, u32)) -> Result<Reply, End> {
-    change_kind(ctx, "GdipSetPathGradientCenterColor", brush, |part: &mut PathGradient| {
-        part.color = color;
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Color)) -> Result<Reply, End>)]
+fn gdip_set_path_gradient_center_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, color): (GpBrush, Color)) -> Result<Reply, End> {
+    change_kind(ctx, "GdipSetPathGradientCenterColor", brush.0, |part: &mut PathGradient| {
+        part.color = color.0;
         Ok(())
     })
 }
@@ -601,9 +602,9 @@ fn gdip_set_path_gradient_center_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, c
 /// - 失敗: 変えうる ctx — 点を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn gdip_set_path_gradient_center_point(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, point): (u32, Va)) -> Result<Reply, End> {
-    move_center(ctx, "GdipSetPathGradientCenterPoint", (brush, point), Real::from_bits)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn gdip_set_path_gradient_center_point(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, point): (GpBrush, Va)) -> Result<Reply, End> {
+    move_center(ctx, "GdipSetPathGradientCenterPoint", (brush.0, point), Real::from_bits)
 }
 
 /// `GdipSetPathGradientCenterPointI(筆, 整数の点)`。
@@ -615,9 +616,9 @@ fn gdip_set_path_gradient_center_point(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, p
 /// - 失敗: 変えうる ctx — 点を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn gdip_set_path_gradient_center_point_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, point): (u32, Va)) -> Result<Reply, End> {
-    move_center(ctx, "GdipSetPathGradientCenterPointI", (brush, point), whole)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn gdip_set_path_gradient_center_point_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, point): (GpBrush, Va)) -> Result<Reply, End> {
+    move_center(ctx, "GdipSetPathGradientCenterPointI", (brush.0, point), whole)
 }
 
 /// `GdipSetPathGradientFocusScales(筆, 横の倍率, 縦の倍率)`。
@@ -629,9 +630,9 @@ fn gdip_set_path_gradient_center_point_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Real)) -> Result<Reply, End>)]
-fn gdip_set_path_gradient_focus_scales(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, across, down): (u32, Real, Real)) -> Result<Reply, End> {
-    change_kind(ctx, "GdipSetPathGradientFocusScales", brush, |part: &mut PathGradient| {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real)) -> Result<Reply, End>)]
+fn gdip_set_path_gradient_focus_scales(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, across, down): (GpBrush, Real, Real)) -> Result<Reply, End> {
+    change_kind(ctx, "GdipSetPathGradientFocusScales", brush.0, |part: &mut PathGradient| {
         part.focus = [across, down];
         Ok(())
     })
@@ -646,10 +647,10 @@ fn gdip_set_path_gradient_focus_scales(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, a
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn gdip_set_path_gradient_gamma_correct_ion(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, gamma): (u32, u32)) -> Result<Reply, End> {
-    change_kind(ctx, "GdipSetPathGradientGammaCorrection", brush, |part: &mut PathGradient| {
-        part.gamma = gamma;
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Bool32)) -> Result<Reply, End>)]
+fn gdip_set_path_gradient_gamma_correct_ion(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, gamma): (GpBrush, Bool32)) -> Result<Reply, End> {
+    change_kind(ctx, "GdipSetPathGradientGammaCorrection", brush.0, |part: &mut PathGradient| {
+        part.gamma = gamma.0;
         Ok(())
     })
 }
@@ -663,9 +664,9 @@ fn gdip_set_path_gradient_gamma_correct_ion(ctx: &mut Ctx<'_, '_, Gdiplus>, (bru
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Real)) -> Result<Reply, End>)]
-fn gdip_set_path_gradient_linear_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, focus, scale): (u32, Real, Real)) -> Result<Reply, End> {
-    reshape_blend::<PathGradient>(ctx, "GdipSetPathGradientLinearBlend", brush, Blend::triangle(focus, scale))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real)) -> Result<Reply, End>)]
+fn gdip_set_path_gradient_linear_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, focus, scale): (GpBrush, Real, Real)) -> Result<Reply, End> {
+    reshape_blend::<PathGradient>(ctx, "GdipSetPathGradientLinearBlend", brush.0, Blend::triangle(focus, scale))
 }
 
 /// `GdipSetPathGradientPresetBlend(筆, 色, 位置, 数)`。
@@ -677,8 +678,8 @@ fn gdip_set_path_gradient_linear_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, f
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, Va, i32)) -> Result<Reply, End>)]
-fn gdip_set_path_gradient_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (u32, Va, Va, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn gdip_set_path_gradient_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (GpBrush, Va, Va, DataLength)) -> Result<Reply, End> {
     replace_blend::<PathGradient, _>(ctx, "GdipSetPathGradientPresetBlend", args, Blend::of_colors)
 }
 
@@ -691,9 +692,9 @@ fn gdip_set_path_gradient_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Real)) -> Result<Reply, End>)]
-fn gdip_set_path_gradient_sigma_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, focus, scale): (u32, Real, Real)) -> Result<Reply, End> {
-    reshape_blend::<PathGradient>(ctx, "GdipSetPathGradientSigmaBlend", brush, Blend::sigma(focus, scale))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real)) -> Result<Reply, End>)]
+fn gdip_set_path_gradient_sigma_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, focus, scale): (GpBrush, Real, Real)) -> Result<Reply, End> {
+    reshape_blend::<PathGradient>(ctx, "GdipSetPathGradientSigmaBlend", brush.0, Blend::sigma(focus, scale))
 }
 
 /// `GdipSetPathGradientSurroundColorsWithCount(筆, ARGB の並び, 数)`。
@@ -705,13 +706,13 @@ fn gdip_set_path_gradient_sigma_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, fo
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn gdip_set_path_gradient_surround_colors_with_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, colors, count): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va)) -> Result<Reply, End>)]
+fn gdip_set_path_gradient_surround_colors_with_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, colors, count): (GpBrush, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GdipSetPathGradientSurroundColorsWithCount";
     if let Some(status) = objects::refused_output(ctx, colors) {
         return Ok(status.reply());
     }
-    let points = match held_kind::<PathGradient>(ctx, API, brush)? {
+    let points = match held_kind::<PathGradient>(ctx, API, brush.0)? {
         Ok(part) => part.surround.len(),
         Err(status) => return Ok(status.reply()),
     };
@@ -733,7 +734,7 @@ fn gdip_set_path_gradient_surround_colors_with_count(ctx: &mut Ctx<'_, '_, Gdipl
         Ok(held)
     })?;
     match ctx.or_raise(read) {
-        Ok(held) => change_kind(ctx, API, brush, |part: &mut PathGradient| {
+        Ok(held) => change_kind(ctx, API, brush.0, |part: &mut PathGradient| {
             part.surround_with(&held);
             Ok(())
         }),
@@ -750,8 +751,8 @@ fn gdip_set_path_gradient_surround_colors_with_count(ctx: &mut Ctx<'_, '_, Gdipl
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn gdip_set_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix)) -> Result<Reply, End>)]
+fn gdip_set_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMatrix)) -> Result<Reply, End> {
     set_turn::<PathGradient, _>(ctx, "GdipSetPathGradientTransform", handles, |_, by| *by)
 }
 
@@ -764,10 +765,10 @@ fn gdip_set_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn gdip_set_path_gradient_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, wrap): (u32, u32)) -> Result<Reply, End> {
-    change_kind(ctx, "GdipSetPathGradientWrapMode", brush, |part: &mut PathGradient| {
-        part.rewrap(wrap);
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, EnumNumber)) -> Result<Reply, End>)]
+fn gdip_set_path_gradient_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, wrap): (GpBrush, EnumNumber)) -> Result<Reply, End> {
+    change_kind(ctx, "GdipSetPathGradientWrapMode", brush.0, |part: &mut PathGradient| {
+        part.rewrap(wrap.0);
         Ok(())
     })
 }
@@ -781,7 +782,7 @@ fn gdip_set_path_gradient_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, wrap
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Real, u32)) -> Result<Reply, End>)]
-fn gdip_translate_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (u32, Real, Real, u32)) -> Result<Reply, End> {
-    turn_brush::<PathGradient, _>(ctx, "GdipTranslatePathGradientTransform", (brush, order), |matrix, order| matrix.translated(x, y, order))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End>)]
+fn gdip_translate_path_gradient_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End> {
+    turn_brush::<PathGradient, _>(ctx, "GdipTranslatePathGradientTransform", (brush.0, order.0), |matrix, order| matrix.translated(x, y, order))
 }

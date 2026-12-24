@@ -15,6 +15,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
+use crate::win::args::{Bool32, ComObject, EnumNumber, Hmonitor, SingleBits};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 
@@ -66,17 +67,17 @@ pub(super) fn string(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, at: Va) -
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32, u32, u32, u32, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_text_format(ctx: &mut Ctx<'_, '_, Dwrite>, (this, family, collection, weight, style, stretch, size, locale, out): (u32, Va, u32, u32, u32, u32, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, ComObject, EnumNumber, EnumNumber, EnumNumber, SingleBits, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_text_format(ctx: &mut Ctx<'_, '_, Dwrite>, (this, family, collection, weight, style, stretch, size, locale, out): (ComObject, Va, ComObject, EnumNumber, EnumNumber, EnumNumber, SingleBits, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFactory::CreateTextFormat";
-    if let Err(reply) = begun(ctx, API, this, out)? {
+    if let Err(reply) = begun(ctx, API, this.0, out)? {
         return Ok(reply);
     }
-    let design = Design { weight, style, stretch, size };
+    let design = Design { weight: weight.0, style: style.0, stretch: stretch.0, size: size.0 };
     if family.get() == 0 || locale.get() == 0 || !design.accepted() {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if collection != 0 && !matches!(ctx.dll().objects.kind_ref(collection), Some(Kind::Collection { .. })) {
+    if collection.0 != 0 && !matches!(ctx.dll().objects.kind_ref(collection.0), Some(Kind::Collection { .. })) {
         return Err(unsupported(API, DwriteCase::GuestCollection));
     }
     let family = match string(ctx, API, family)? {
@@ -94,11 +95,11 @@ pub(super) fn create_text_format(ctx: &mut Ctx<'_, '_, Dwrite>, (this, family, c
     for unit in &mut locale {
         *unit = lower(*unit);
     }
-    let collection = if collection == 0 {
-        system_collection(ctx, API, this, Asked::USUAL)?
+    let collection = if collection.0 == 0 {
+        system_collection(ctx, API, this.0, Asked::USUAL)?
     } else {
-        referenced(ctx, API, collection)?;
-        collection
+        referenced(ctx, API, collection.0)?;
+        collection.0
     };
     made(ctx, out, Kind::Format(Format::new(collection, family, locale, design)))
 }
@@ -127,9 +128,9 @@ fn machine(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, work: Work) -> Result<Reply, 
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn create_rendering_params(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    match begun(ctx, "IDWriteFactory::CreateRenderingParams", this, out)? {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn create_rendering_params(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    match begun(ctx, "IDWriteFactory::CreateRenderingParams", this.0, out)? {
         Ok(()) => machine(ctx, out, Work::Params),
         Err(reply) => Ok(reply),
     }
@@ -144,14 +145,14 @@ pub(super) fn create_rendering_params(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out)
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn create_monitor_rendering_params(ctx: &mut Ctx<'_, '_, Dwrite>, (this, monitor, out): (u32, u32, Va)) -> Result<Reply, End> {
-    if let Err(reply) = begun(ctx, "IDWriteFactory::CreateMonitorRenderingParams", this, out)? {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Hmonitor, Va)) -> Result<Reply, End>)]
+pub(super) fn create_monitor_rendering_params(ctx: &mut Ctx<'_, '_, Dwrite>, (this, monitor, out): (ComObject, Hmonitor, Va)) -> Result<Reply, End> {
+    if let Err(reply) = begun(ctx, "IDWriteFactory::CreateMonitorRenderingParams", this.0, out)? {
         return Ok(reply);
     }
-    if monitor == 0 {
+    if monitor.0 == 0 {
         machine(ctx, out, Work::Params)
-    } else if needs::is_monitor(ctx, monitor) {
+    } else if needs::is_monitor(ctx, monitor.0) {
         machine(ctx, out, Work::Monitor)
     } else {
         ctx.fail(WinError::INVALID_MONITOR_HANDLE, BAD_MONITOR)
@@ -188,9 +189,9 @@ fn custom(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, out): (u32, V
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32, u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn create_custom_rendering_params(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gamma, contrast, level, geometry, mode, out): (u32, u32, u32, u32, u32, u32, Va)) -> Result<Reply, End> {
-    custom(ctx, "IDWriteFactory::CreateCustomRenderingParams", (this, out), Params { gamma, contrast, gray: real::ONE, level, geometry, mode, fit: 0 }, Modes::Old)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, SingleBits, SingleBits, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
+pub(super) fn create_custom_rendering_params(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gamma, contrast, level, geometry, mode, out): (ComObject, SingleBits, SingleBits, SingleBits, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
+    custom(ctx, "IDWriteFactory::CreateCustomRenderingParams", (this.0, out), Params { gamma: gamma.0, contrast: contrast.0, gray: real::ONE, level: level.0, geometry: geometry.0, mode: mode.0, fit: 0 }, Modes::Old)
 }
 
 /// IDWriteFactory1::CreateCustomRenderingParams。
@@ -202,9 +203,9 @@ pub(super) fn create_custom_rendering_params(ctx: &mut Ctx<'_, '_, Dwrite>, (thi
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32, u32, u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn create_custom_rendering_params_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gamma, contrast, gray, level, geometry, mode, out): (u32, u32, u32, u32, u32, u32, u32, Va)) -> Result<Reply, End> {
-    custom(ctx, "IDWriteFactory1::CreateCustomRenderingParams", (this, out), Params { gamma, contrast, gray, level, geometry, mode, fit: 0 }, Modes::Old)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, SingleBits, EnumNumber, SingleBits, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
+pub(super) fn create_custom_rendering_params_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gamma, contrast, gray, level, geometry, mode, out): (ComObject, SingleBits, SingleBits, EnumNumber, SingleBits, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
+    custom(ctx, "IDWriteFactory1::CreateCustomRenderingParams", (this.0, out), Params { gamma: gamma.0, contrast: contrast.0, gray: gray.0, level: level.0, geometry: geometry.0, mode: mode.0, fit: 0 }, Modes::Old)
 }
 
 /// IDWriteFactory2::CreateCustomRenderingParams。
@@ -216,9 +217,9 @@ pub(super) fn create_custom_rendering_params_1(ctx: &mut Ctx<'_, '_, Dwrite>, (t
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32, u32, u32, u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn create_custom_rendering_params_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gamma, contrast, gray, level, geometry, mode, fit, out): (u32, u32, u32, u32, u32, u32, u32, u32, Va)) -> Result<Reply, End> {
-    custom(ctx, "IDWriteFactory2::CreateCustomRenderingParams", (this, out), Params { gamma, contrast, gray, level, geometry, mode, fit }, Modes::Old)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, SingleBits, EnumNumber, SingleBits, EnumNumber, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
+pub(super) fn create_custom_rendering_params_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gamma, contrast, gray, level, geometry, mode, fit, out): (ComObject, SingleBits, SingleBits, EnumNumber, SingleBits, EnumNumber, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
+    custom(ctx, "IDWriteFactory2::CreateCustomRenderingParams", (this.0, out), Params { gamma: gamma.0, contrast: contrast.0, gray: gray.0, level: level.0, geometry: geometry.0, mode: mode.0, fit: fit.0 }, Modes::Old)
 }
 
 /// IDWriteFactory3::CreateCustomRenderingParams。
@@ -230,9 +231,9 @@ pub(super) fn create_custom_rendering_params_2(ctx: &mut Ctx<'_, '_, Dwrite>, (t
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32, u32, u32, u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn create_custom_rendering_params_3(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gamma, contrast, gray, level, geometry, mode, fit, out): (u32, u32, u32, u32, u32, u32, u32, u32, Va)) -> Result<Reply, End> {
-    custom(ctx, "IDWriteFactory3::CreateCustomRenderingParams", (this, out), Params { gamma, contrast, gray, level, geometry, mode, fit }, Modes::New)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, SingleBits, EnumNumber, SingleBits, EnumNumber, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
+pub(super) fn create_custom_rendering_params_3(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gamma, contrast, gray, level, geometry, mode, fit, out): (ComObject, SingleBits, SingleBits, EnumNumber, SingleBits, EnumNumber, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
+    custom(ctx, "IDWriteFactory3::CreateCustomRenderingParams", (this.0, out), Params { gamma: gamma.0, contrast: contrast.0, gray: gray.0, level: level.0, geometry: geometry.0, mode: mode.0, fit: fit.0 }, Modes::New)
 }
 
 /// 数字の置き換えの方法 (DWRITE_NUMBER_SUBSTITUTION_METHOD) の、地域の名前の扱い。
@@ -271,13 +272,13 @@ pub(super) const fn method_of(number: u32) -> Option<Method> {
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn create_number_substitution(ctx: &mut Ctx<'_, '_, Dwrite>, (this, method, locale, _ignore, out): (u32, u32, Va, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, Va, Bool32, Va)) -> Result<Reply, End>)]
+pub(super) fn create_number_substitution(ctx: &mut Ctx<'_, '_, Dwrite>, (this, method, locale, _ignore, out): (ComObject, EnumNumber, Va, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFactory::CreateNumberSubstitution";
-    if let Err(reply) = begun(ctx, API, this, out)? {
+    if let Err(reply) = begun(ctx, API, this.0, out)? {
         return Ok(reply);
     }
-    let Some(method) = method_of(method) else { return thrown(ctx) };
+    let Some(method) = method_of(method.0) else { return thrown(ctx) };
     if method == Method::Keep {
         return made(ctx, out, Kind::Substitution);
     }

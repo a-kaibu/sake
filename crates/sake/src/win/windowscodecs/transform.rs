@@ -13,6 +13,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, Dll, api, unsupported};
+use crate::win::args::{ComObject, EnumNumber};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::{Interface, Slot};
 
@@ -21,15 +22,15 @@ pub static IWICBITMAPCLIPPER: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICBitmapClipper",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", get_size)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", get_pixel_format)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", get_resolution)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapClipper::Initialize", clipper_initialize)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", typed get_size)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", typed get_pixel_format)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", typed get_resolution)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", typed copy_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", typed copy_pixels)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapClipper::Initialize", typed clipper_initialize)),
     ],
 };
 
@@ -38,15 +39,15 @@ pub static IWICBITMAPFLIPROTATOR: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICBitmapFlipRotator",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", get_size)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", get_pixel_format)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", get_resolution)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapFlipRotator::Initialize", flip_initialize)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", typed get_size)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", typed get_pixel_format)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", typed get_resolution)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", typed copy_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", typed copy_pixels)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFlipRotator::Initialize", typed flip_initialize)),
     ],
 };
 
@@ -132,9 +133,9 @@ impl Turner {
 /// - 失敗: 変えうる ctx — 引数を読むために借り、参照の数があふれれば止まる。断った初期化は何も残さない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn clipper_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, rect): (u32, u32, Va)) -> Result<Reply, End> {
-    settled(clipped(ctx, this, under, rect))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
+fn clipper_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, rect): (ComObject, ComObject, Va)) -> Result<Reply, End> {
+    settled(clipped(ctx, this.0, under.0, rect))
 }
 
 /// [`clipper_initialize`] の中身。
@@ -171,9 +172,9 @@ fn clipped(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, rect: Va
 /// - 失敗: 変えうる ctx — 引数を読むために借り、参照の数があふれれば止まる。断った初期化は何も残さない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn flip_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, options): (u32, u32, u32)) -> Result<Reply, End> {
-    settled(turned(ctx, this, under, options))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, EnumNumber)) -> Result<Reply, End>)]
+fn flip_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, options): (ComObject, ComObject, EnumNumber)) -> Result<Reply, End> {
+    settled(turned(ctx, this.0, under.0, options.0))
 }
 
 /// [`flip_initialize`] の中身。

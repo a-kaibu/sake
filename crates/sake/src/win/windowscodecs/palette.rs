@@ -14,6 +14,7 @@ use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::{Bool32, ComObject, DataLength, EnumNumber};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::{Interface, Slot};
 
@@ -22,19 +23,19 @@ pub static IWICPALETTE: Interface = Interface {
     module: crate::win::api::Dll::Windowscodecs,
     name: "IWICPalette",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::InitializePredefined", initialize_predefined)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeCustom", initialize_custom)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeFromBitmap", initialize_from_bitmap)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeFromPalette", initialize_from_palette)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::GetType", get_type)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::GetColorCount", get_color_count)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::GetColors", get_colors)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::IsBlackWhite", is_black_white)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::IsGrayscale", is_grayscale)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::HasAlpha", has_alpha)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::InitializePredefined", typed initialize_predefined)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeCustom", typed initialize_custom)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeFromBitmap", typed initialize_from_bitmap)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeFromPalette", typed initialize_from_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::GetType", typed get_type)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::GetColorCount", typed get_color_count)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::GetColors", typed get_colors)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::IsBlackWhite", typed is_black_white)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::IsGrayscale", typed is_grayscale)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::HasAlpha", typed has_alpha)),
     ],
 };
 
@@ -94,11 +95,11 @@ const fn number_of(kind: Option<Predefined>) -> u32 {
 /// - 失敗: 変えうる ctx — 色を読むために借りる。パレットの中身は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn initialize_predefined(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, number, transparent): (u32, u32, u32)) -> Result<Reply, End> {
-    settled(match predefined_of(number) {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, EnumNumber, Bool32)) -> Result<Reply, End>)]
+fn initialize_predefined(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, number, transparent): (ComObject, EnumNumber, Bool32)) -> Result<Reply, End> {
+    settled(match predefined_of(number.0) {
         None => Err(Refusal::InvalidArgument.into()),
-        Some(kind) => set_palette_at(ctx, "IWICPalette::InitializePredefined", this, Palette::predefined(kind, transparent != 0)),
+        Some(kind) => set_palette_at(ctx, "IWICPalette::InitializePredefined", this.0, Palette::predefined(kind, transparent.0 != 0)),
     })
 }
 
@@ -111,9 +112,9 @@ fn initialize_predefined(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, number, tr
 /// - 失敗: 変えうる ctx — 色を読むために借りる。パレットの中身は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, u32)) -> Result<Reply, End>)]
-fn initialize_custom(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, colors, count): (u32, Va, u32)) -> Result<Reply, End> {
-    settled(customized(ctx, this, colors, count))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
+fn initialize_custom(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, colors, count): (ComObject, Va, DataLength)) -> Result<Reply, End> {
+    settled(customized(ctx, this.0, colors, count.0))
 }
 
 /// [`initialize_custom`] の中身。
@@ -173,20 +174,20 @@ pub(super) fn sampled(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, b
 /// - 失敗: 変えうる ctx — 絵を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, u32, u32)) -> Result<Reply, End>)]
-fn initialize_from_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, bitmap, count, transparent): (u32, Va, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, DataLength, Bool32)) -> Result<Reply, End>)]
+fn initialize_from_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, bitmap, count, transparent): (ComObject, Va, DataLength, Bool32)) -> Result<Reply, End> {
     const API: &str = "IWICPalette::InitializeFromBitmap";
-    if bitmap.get() == 0 || !(2..=256).contains(&count) {
+    if bitmap.get() == 0 || !(2..=256).contains(&count.0) {
         return Ok(Reply::Return(Refusal::InvalidArgument.code()));
     }
-    let count = host_len(count);
-    settled(palette_at(ctx, API, this).and_then(|_| source::outside(ctx, API, bitmap.get())).and_then(|_| {
+    let count = host_len(count.0);
+    settled(palette_at(ctx, API, this.0).and_then(|_| source::outside(ctx, API, bitmap.get())).and_then(|_| {
         if source::facts(ctx, API, bitmap.get())?.format == Format::Cmyk32 {
             inked(ctx)?;
         }
-        let palette = sampled(ctx, API, bitmap.get(), count, transparent != 0)?;
+        let palette = sampled(ctx, API, bitmap.get(), count, transparent.0 != 0)?;
         loads::bitmap(ctx)?;
-        set_palette_at(ctx, API, this, palette)
+        set_palette_at(ctx, API, this.0, palette)
     }))
 }
 
@@ -199,10 +200,10 @@ fn initialize_from_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, bitmap, c
 /// - 失敗: 変えうる ctx — 色を読むために借りる。パレットの中身は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32)) -> Result<Reply, End>)]
-fn initialize_from_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, from): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject)) -> Result<Reply, End>)]
+fn initialize_from_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, from): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IWICPalette::InitializeFromPalette";
-    settled(palette_at(ctx, API, from).and_then(|palette| set_palette_at(ctx, API, this, palette)))
+    settled(palette_at(ctx, API, from.0).and_then(|palette| set_palette_at(ctx, API, this.0, palette)))
 }
 
 /// パレットから求めた語を出力先へ書く。
@@ -228,9 +229,9 @@ fn told(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, out:
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_type(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    told(ctx, "IWICPalette::GetType", this, out, |palette| number_of(palette.kind()))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_type(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    told(ctx, "IWICPalette::GetType", this.0, out, |palette| number_of(palette.kind()))
 }
 
 /// IWICPalette::GetColorCount。
@@ -242,9 +243,9 @@ fn get_type(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Res
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_color_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    told(ctx, "IWICPalette::GetColorCount", this, out, Palette::count)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_color_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    told(ctx, "IWICPalette::GetColorCount", this.0, out, Palette::count)
 }
 
 /// IWICPalette::GetColors。
@@ -256,12 +257,12 @@ fn get_color_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va))
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn get_colors(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, count, colors, actual): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    settled(given(colors).and(given(actual)).and_then(|()| palette_at(ctx, "IWICPalette::GetColors", this)).and_then(|palette| {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn get_colors(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, count, colors, actual): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
+    settled(given(colors).and(given(actual)).and_then(|()| palette_at(ctx, "IWICPalette::GetColors", this.0)).and_then(|palette| {
         let mut bytes = Vec::new();
         let mut written = 0_u32;
-        for (color, _) in palette.colors().iter().zip(0..count) {
+        for (color, _) in palette.colors().iter().zip(0..count.0) {
             bytes.extend_from_slice(&color.to_le_bytes());
             written = written.saturating_add(1);
         }
@@ -279,9 +280,9 @@ fn get_colors(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, count, colors, actual
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn is_black_white(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    told(ctx, "IWICPalette::IsBlackWhite", this, out, |palette| u32::from(palette.is_black_white()))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn is_black_white(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    told(ctx, "IWICPalette::IsBlackWhite", this.0, out, |palette| u32::from(palette.is_black_white()))
 }
 
 /// IWICPalette::IsGrayscale。
@@ -293,9 +294,9 @@ fn is_black_white(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn is_grayscale(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    told(ctx, "IWICPalette::IsGrayscale", this, out, |palette| u32::from(palette.is_gray()))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn is_grayscale(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    told(ctx, "IWICPalette::IsGrayscale", this.0, out, |palette| u32::from(palette.is_gray()))
 }
 
 /// IWICPalette::HasAlpha。
@@ -307,9 +308,9 @@ fn is_grayscale(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) ->
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn has_alpha(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    told(ctx, "IWICPalette::HasAlpha", this, out, |palette| u32::from(palette.has_alpha()))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn has_alpha(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    told(ctx, "IWICPalette::HasAlpha", this.0, out, |palette| u32::from(palette.has_alpha()))
 }
 
 #[cfg(kani)]

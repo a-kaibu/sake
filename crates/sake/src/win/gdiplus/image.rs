@@ -15,6 +15,7 @@ use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{DataLength, Extent, GpImage, Number};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::gdiplus::Gdiplus;
@@ -26,18 +27,18 @@ use crate::win::gdiplus::status::Status;
 
 /// 絵の関数。
 pub static APIS: [Api; 12] = [
-    api!(Gdiplus, "GdipCloneImage", clone_image),
-    api!(Gdiplus, "GdipCreateBitmapFromScan0", create_bitmap),
-    api!(Gdiplus, "GdipDisposeImage", dispose_image),
-    api!(Gdiplus, "GdipGetImageDimension", get_dimension),
-    api!(Gdiplus, "GdipGetImageFlags", get_flags),
-    api!(Gdiplus, "GdipGetImageHeight", get_height),
-    api!(Gdiplus, "GdipGetImagePalette", get_palette),
-    api!(Gdiplus, "GdipGetImagePaletteSize", get_palette_size),
-    api!(Gdiplus, "GdipGetImagePixelFormat", get_format),
-    api!(Gdiplus, "GdipGetImageType", get_type),
-    api!(Gdiplus, "GdipGetImageWidth", get_width),
-    api!(Gdiplus, "GdipSetImagePalette", set_palette),
+    api!(Gdiplus, "GdipCloneImage", typed clone_image),
+    api!(Gdiplus, "GdipCreateBitmapFromScan0", typed create_bitmap),
+    api!(Gdiplus, "GdipDisposeImage", typed dispose_image),
+    api!(Gdiplus, "GdipGetImageDimension", typed get_dimension),
+    api!(Gdiplus, "GdipGetImageFlags", typed get_flags),
+    api!(Gdiplus, "GdipGetImageHeight", typed get_height),
+    api!(Gdiplus, "GdipGetImagePalette", typed get_palette),
+    api!(Gdiplus, "GdipGetImagePaletteSize", typed get_palette_size),
+    api!(Gdiplus, "GdipGetImagePixelFormat", typed get_format),
+    api!(Gdiplus, "GdipGetImageType", typed get_type),
+    api!(Gdiplus, "GdipGetImageWidth", typed get_width),
+    api!(Gdiplus, "GdipSetImagePalette", typed set_palette),
 ];
 
 /// 絵の種類 (ImageTypeBitmap)。
@@ -127,10 +128,10 @@ fn tell_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (image, out): (
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn clone_image(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va)) -> Result<Reply, End>)]
+fn clone_image(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpImage, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCloneImage";
-    match objects::held_for_output::<Image>(ctx, API, image, out)? {
+    match objects::held_for_output::<Image>(ctx, API, image.0, out)? {
         Ok(image) => {
             sheet::share_sheet(ctx, image.sheet)?;
             objects::give_object(ctx, API, image, out)
@@ -148,25 +149,25 @@ fn clone_image(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (u32, Va)) -> Resul
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdiplus>, (width, height, stride, code, scan0, out): (u32, u32, u32, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Extent, Extent, DataLength, Number, Va, Va)) -> Result<Reply, End>)]
+fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdiplus>, (width, height, stride, code, scan0, out): (Extent, Extent, DataLength, Number, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateBitmapFromScan0";
     if let Some(status) = objects::refused_output(ctx, out) {
         return Ok(status.reply());
     }
-    let owned = scan0 == 0;
-    if !owned && stride == 0 {
+    let owned = scan0.get() == 0;
+    if !owned && stride.0 == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let Some(format) = PixelFormat::of(code) else { return objects::give_nothing(ctx, Status::InvalidParameter, out) };
+    let Some(format) = PixelFormat::of(code.0) else { return objects::give_nothing(ctx, Status::InvalidParameter, out) };
     let plane = if owned {
-        sheet::fresh_plane(ctx, format, (width, height))?
-    } else if width == 0 || height == 0 || stride % 4 != 0 {
+        sheet::fresh_plane(ctx, format, (width.0, height.0))?
+    } else if width.0 == 0 || height.0 == 0 || stride.0 % 4 != 0 {
         None
-    } else if width.cast_signed() < 0 || height.cast_signed() < 0 {
+    } else if width.0.cast_signed() < 0 || height.0.cast_signed() < 0 {
         return Err(unsupported(API, GdiplusCase::NegativeSize));
     } else {
-        Some(Plane { format, width, height, stride, scan0 })
+        Some(Plane { format, width: width.0, height: height.0, stride: stride.0, scan0: scan0.get() })
     };
     let Some(plane) = plane else { return objects::give_nothing(ctx, Status::InvalidParameter, out) };
     let sheet = sheet::add_sheet(ctx, API, (plane, Palette::of(format), owned))?;
@@ -182,15 +183,15 @@ fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdiplus>, (width, height, stride, code, s
 /// - 失敗: 変えうる ctx — ブロックを返す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn dispose_image(ctx: &mut Ctx<'_, '_, Gdiplus>, (image,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage,)) -> Result<Reply, End>)]
+fn dispose_image(ctx: &mut Ctx<'_, '_, Gdiplus>, (image,): (GpImage,)) -> Result<Reply, End> {
     const API: &str = "GdipDisposeImage";
-    let sheet = match objects::held_object::<Image>(ctx, API, image)? {
+    let sheet = match objects::held_object::<Image>(ctx, API, image.0)? {
         Ok(image) => image.sheet,
         Err(status) => return Ok(status.reply()),
     };
     sheet::leave_sheet(ctx, sheet)?;
-    objects::discard_object::<Image>(ctx, API, image)
+    objects::discard_object::<Image>(ctx, API, image.0)
 }
 
 /// `GdipGetImageDimension(絵, 幅の出力先, 高さの出力先)`。
@@ -202,12 +203,12 @@ fn dispose_image(ctx: &mut Ctx<'_, '_, Gdiplus>, (image,): (u32,)) -> Result<Rep
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn get_dimension(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, width, height): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va, Va)) -> Result<Reply, End>)]
+fn get_dimension(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, width, height): (GpImage, Va, Va)) -> Result<Reply, End> {
     if width.get() == 0 || height.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let plane = match sheet::held_sheet(ctx, "GdipGetImageDimension", image)? {
+    let plane = match sheet::held_sheet(ctx, "GdipGetImageDimension", image.0)? {
         Ok(sheet) => sheet.plane,
         Err(status) => return Ok(status.reply()),
     };
@@ -228,9 +229,9 @@ fn get_dimension(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, width, height): (u32, V
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_flags(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (u32, Va)) -> Result<Reply, End> {
-    tell_sheet(ctx, "GdipGetImageFlags", (image, out), |sheet| sheet.plane.format.image_flags())
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va)) -> Result<Reply, End>)]
+fn get_flags(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpImage, Va)) -> Result<Reply, End> {
+    tell_sheet(ctx, "GdipGetImageFlags", (image.0, out), |sheet| sheet.plane.format.image_flags())
 }
 
 /// `GdipGetImageHeight(絵, 出力先)`。
@@ -242,9 +243,9 @@ fn get_flags(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (u32, Va)) -> Result<
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (u32, Va)) -> Result<Reply, End> {
-    tell_sheet(ctx, "GdipGetImageHeight", (image, out), |sheet| sheet.plane.height)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va)) -> Result<Reply, End>)]
+fn get_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpImage, Va)) -> Result<Reply, End> {
+    tell_sheet(ctx, "GdipGetImageHeight", (image.0, out), |sheet| sheet.plane.height)
 }
 
 /// `GdipGetImagePalette(絵, 出力先, 大きさ)`。
@@ -256,16 +257,16 @@ fn get_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (u32, Va)) -> Result
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, u32)) -> Result<Reply, End>)]
-fn get_palette(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out, size): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va, DataLength)) -> Result<Reply, End>)]
+fn get_palette(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out, size): (GpImage, Va, DataLength)) -> Result<Reply, End> {
     if out.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let palette = match sheet::held_sheet(ctx, "GdipGetImagePalette", image)? {
+    let palette = match sheet::held_sheet(ctx, "GdipGetImagePalette", image.0)? {
         Ok(sheet) => &sheet.palette,
         Err(status) => return Ok(status.reply()),
     };
-    let (room, needed) = (host_len(size), palette_size(palette));
+    let (room, needed) = (host_len(size.0), palette_size(palette));
     if room < needed || (room > needed && !palette.colors.is_empty()) {
         return Ok(Status::InvalidParameter.reply());
     }
@@ -284,13 +285,13 @@ fn get_palette(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out, size): (u32, Va, u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_palette_size(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va)) -> Result<Reply, End>)]
+fn get_palette_size(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpImage, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetImagePaletteSize";
     if out.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let size = match sheet::held_sheet(ctx, API, image)? {
+    let size = match sheet::held_sheet(ctx, API, image.0)? {
         Ok(sheet) => palette_size(&sheet.palette),
         Err(status) => return Ok(status.reply()),
     };
@@ -307,9 +308,9 @@ fn get_palette_size(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (u32, Va)) -> 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (u32, Va)) -> Result<Reply, End> {
-    tell_sheet(ctx, "GdipGetImagePixelFormat", (image, out), |sheet| sheet.plane.format.code())
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va)) -> Result<Reply, End>)]
+fn get_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpImage, Va)) -> Result<Reply, End> {
+    tell_sheet(ctx, "GdipGetImagePixelFormat", (image.0, out), |sheet| sheet.plane.format.code())
 }
 
 /// `GdipGetImageType(絵, 出力先)`。
@@ -321,9 +322,9 @@ fn get_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (u32, Va)) -> Result
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_type(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (u32, Va)) -> Result<Reply, End> {
-    tell_sheet(ctx, "GdipGetImageType", (image, out), |_| BITMAP)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va)) -> Result<Reply, End>)]
+fn get_type(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpImage, Va)) -> Result<Reply, End> {
+    tell_sheet(ctx, "GdipGetImageType", (image.0, out), |_| BITMAP)
 }
 
 /// `GdipGetImageWidth(絵, 出力先)`。
@@ -335,9 +336,9 @@ fn get_type(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (u32, Va)) -> Result<R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_width(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (u32, Va)) -> Result<Reply, End> {
-    tell_sheet(ctx, "GdipGetImageWidth", (image, out), |sheet| sheet.plane.width)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va)) -> Result<Reply, End>)]
+fn get_width(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpImage, Va)) -> Result<Reply, End> {
+    tell_sheet(ctx, "GdipGetImageWidth", (image.0, out), |sheet| sheet.plane.width)
 }
 
 /// `GdipSetImagePalette(絵, パレット)`。
@@ -349,10 +350,10 @@ fn get_width(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (u32, Va)) -> Result<
 /// - 失敗: 変えうる ctx — 画素を写す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn set_palette(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, palette): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va)) -> Result<Reply, End>)]
+fn set_palette(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, palette): (GpImage, Va)) -> Result<Reply, End> {
     const API: &str = "GdipSetImagePalette";
-    if image == 0 || palette.get() == 0 {
+    if image.0 == 0 || palette.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
     let [flags, count] = match ctx.read_or_raise::<[u32; 2]>(palette)? {
@@ -366,7 +367,7 @@ fn set_palette(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, palette): (u32, Va)) -> R
         Ok(rows) => rows.as_flattened().to_vec(),
         Err(reply) => return Ok(reply),
     };
-    let key = match sheet::sole_sheet(ctx, API, image)? {
+    let key = match sheet::sole_sheet(ctx, API, image.0)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };

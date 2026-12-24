@@ -337,9 +337,39 @@ word_args! {
     GlInt,
     /// OpenGL の色の成分 (GLuint)。
     Shade,
+    /// 列挙から選んだ一つの番号。
+    EnumNumber,
+    /// 呼ぶ先のメソッドへそのまま渡す語。
+    Passed,
+    /// GDI+ のブラシ。
+    GpBrush,
+    /// GDI+ の描く先。
+    GpGraphics,
+    /// GDI+ の行列。
+    GpMatrix,
+    /// GDI+ のペン。
+    GpPen,
+    /// GDI+ のフォント。
+    GpFont,
+    /// GDI+ の書体。
+    GpFamily,
+    /// GDI+ の文字列の書式。
+    GpFormat,
+    /// GDI+ の書体の集まり。
+    GpCollection,
+    /// GDI+ の画像。
+    GpImage,
+    /// GDI+ の線の端の形。
+    GpCap,
+    /// GDI+ の領域。
+    GpRegion,
+    /// GDI+ のパス。
+    GpPath,
+    /// GDI+ の画像の描き方。
+    GpAttributes,
 }
 
-/// 番地にも番号にもハンドルにもならない数。同じ種類の数を並べた配列は、そのまま表の行の引数にできる。
+/// 並べても取り違えにならない値 (番地にも番号にもハンドルにもならない数か、中を見ずに渡す語)。同じ種類の値の配列は、そのまま表の行の引数にできる。
 pub trait Scalar {}
 
 impl Scalar for i8 {}
@@ -350,8 +380,10 @@ impl Scalar for i32 {}
 impl Scalar for f32 {}
 impl Scalar for f64 {}
 impl Scalar for Shade {}
+impl Scalar for Passed {}
 
 impl TypedArg for f32 {}
+impl TypedArg for sake_vector::real::Real {}
 impl TypedArg for Va {}
 impl TypedArg for crate::win::user32::Hwnd {}
 impl TypedArg for crate::win::gdi32::Hgdi {}

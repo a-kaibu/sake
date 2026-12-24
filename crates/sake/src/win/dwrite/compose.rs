@@ -21,6 +21,7 @@ use crate::guest::{Va, host_len};
 use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, DataLength};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
 
@@ -419,11 +420,11 @@ fn whole_words(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, composed
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_layout_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_layout_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextLayout::GetMetrics";
-    answered_with(ctx, API, (this, None), |ctx, composed| {
-        let words = whole_words(ctx, API, this, &composed)?;
+    answered_with(ctx, API, (this.0, None), |ctx, composed| {
+        let words = whole_words(ctx, API, this.0, &composed)?;
         given(ctx, out, &words)
     })
 }
@@ -437,11 +438,11 @@ pub(super) fn get_layout_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_layout_metrics_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_layout_metrics_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextLayout2::GetMetrics";
-    answered_with(ctx, API, (this, None), |ctx, composed| {
-        let mut words = whole_words(ctx, API, this, &composed)?.to_vec();
+    answered_with(ctx, API, (this.0, None), |ctx, composed| {
+        let mut words = whole_words(ctx, API, this.0, &composed)?.to_vec();
         words.push(composed.height().to_bits());
         given(ctx, out, &words)
     })
@@ -495,9 +496,9 @@ fn line_words(composed: &Composed, more: bool) -> Vec<Vec<u32>> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_line_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room, total): (u32, Va, u32, Va)) -> Result<Reply, End> {
-    answered_with(ctx, "IDWriteTextLayout::GetLineMetrics", (this, Some(total)), |ctx, composed| listed(ctx, &line_words(&composed, false), (out, room, total)))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn get_line_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room, total): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
+    answered_with(ctx, "IDWriteTextLayout::GetLineMetrics", (this.0, Some(total)), |ctx, composed| listed(ctx, &line_words(&composed, false), (out, room.0, total)))
 }
 
 /// IDWriteTextLayout3::GetLineMetrics。
@@ -509,9 +510,9 @@ pub(super) fn get_line_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_line_metrics_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room, total): (u32, Va, u32, Va)) -> Result<Reply, End> {
-    answered_with(ctx, "IDWriteTextLayout3::GetLineMetrics", (this, Some(total)), |ctx, composed| listed(ctx, &line_words(&composed, true), (out, room, total)))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn get_line_metrics_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room, total): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
+    answered_with(ctx, "IDWriteTextLayout3::GetLineMetrics", (this.0, Some(total)), |ctx, composed| listed(ctx, &line_words(&composed, true), (out, room.0, total)))
 }
 
 /// まとまりの長さと印 (DWRITE_CLUSTER_METRICS の後ろの語)。
@@ -534,15 +535,15 @@ pub(super) fn cluster_flags(cluster: Cluster, turned: bool) -> u32 {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_cluster_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room, total): (u32, Va, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn get_cluster_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room, total): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextLayout::GetClusterMetrics";
-    answered_with(ctx, API, (this, Some(total)), |ctx, composed| {
+    answered_with(ctx, API, (this.0, Some(total)), |ctx, composed| {
         let mut items: Vec<Vec<u32>> = Vec::with_capacity(composed.pieces.len());
         for (index, piece) in composed.pieces.iter().enumerate() {
             let turned = composed.turned.get(index).copied().unwrap_or_default();
             items.push(vec![piece.cluster.width.to_bits(), cluster_flags(piece.cluster, turned)]);
         }
-        listed(ctx, &items, (out, room, total))
+        listed(ctx, &items, (out, room.0, total))
     })
 }

@@ -6,6 +6,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{DataLength, GpBrush};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::env::abi;
@@ -218,12 +219,12 @@ impl Focus {
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
 ///
 /// 篩型で絞らない: 引数はゲストの値でどの値でも
-#[flux_rs::spec(fn<K, F>(&mut Ctx<Gdiplus>, &str, (u32, Va, Va, i32), F) -> Result<Reply, End>)]
-pub(super) fn replace_blend<K: Blended, F: FnOnce(Vec<(u32, Real)>) -> Result<Blend, Status>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, values, places, count): (u32, Va, Va, i32), make: F) -> Result<Reply, End> {
-    if brush == 0 || values.get() == 0 {
+#[flux_rs::spec(fn<K, F>(&mut Ctx<Gdiplus>, &str, (GpBrush, Va, Va, DataLength), F) -> Result<Reply, End>)]
+pub(super) fn replace_blend<K: Blended, F: FnOnce(Vec<(u32, Real)>) -> Result<Blend, Status>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, values, places, count): (GpBrush, Va, Va, DataLength), make: F) -> Result<Reply, End> {
+    if brush.0 == 0 || values.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let Some(count) = some_pairs(count) else { return Ok(Status::InvalidParameter.reply()) };
+    let Some(count) = some_pairs(count.0.cast_signed()) else { return Ok(Status::InvalidParameter.reply()) };
     if count > MOST_PAIRS {
         return Err(unsupported(api, GdiplusCase::ManyPoints));
     }
@@ -238,7 +239,7 @@ pub(super) fn replace_blend<K: Blended, F: FnOnce(Vec<(u32, Real)>) -> Result<Bl
         Ok(pairs)
     })?;
     match ctx.or_raise(read) {
-        Ok(pairs) => reshape_blend::<K>(ctx, api, brush, make(pairs)),
+        Ok(pairs) => reshape_blend::<K>(ctx, api, brush.0, make(pairs)),
         Err(reply) => Ok(reply),
     }
 }
@@ -269,16 +270,16 @@ pub(super) fn reshape_blend<K: Blended>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'s
 /// - 失敗: 変えうる ctx — 並びを書く途中で止まる
 ///
 /// 篩型で絞らない: 引数はゲストの値でどの値でも
-#[flux_rs::spec(fn<K>(&mut Ctx<Gdiplus>, &str, (u32, Va, Va, i32), fn(&str, &Blend, usize) -> Result<Pairs, End>) -> Result<Reply, End>)]
-pub(super) fn give_blend<K: Blended>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, values_out, places_out, count): (u32, Va, Va, i32), pick: fn(&'static str, &Blend, usize) -> Result<Pairs, End>) -> Result<Reply, End> {
+#[flux_rs::spec(fn<K>(&mut Ctx<Gdiplus>, &str, (GpBrush, Va, Va, DataLength), fn(&str, &Blend, usize) -> Result<Pairs, End>) -> Result<Reply, End>)]
+pub(super) fn give_blend<K: Blended>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (brush, values_out, places_out, count): (GpBrush, Va, Va, DataLength), pick: fn(&'static str, &Blend, usize) -> Result<Pairs, End>) -> Result<Reply, End> {
     if values_out.get() == 0 || places_out.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let part = match held_kind::<K>(ctx, api, brush)? {
+    let part = match held_kind::<K>(ctx, api, brush.0)? {
         Ok(part) => part,
         Err(status) => return Ok(status.reply()),
     };
-    let Some(room) = some_pairs(count) else { return Ok(Status::InvalidParameter.reply()) };
+    let Some(room) = some_pairs(count.0.cast_signed()) else { return Ok(Status::InvalidParameter.reply()) };
     let picked = pick(api, part.blend(), room)?;
     let written = abi::batch(ctx.process(), ctx.env(), |memory| {
         let mut at = values_out;

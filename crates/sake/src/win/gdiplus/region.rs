@@ -4,6 +4,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::{GpGraphics, GpRegion};
 use crate::win::ctx::Ctx;
 use crate::win::gdiplus::Gdiplus;
 use crate::win::gdiplus::graphics::Graphics;
@@ -14,13 +15,13 @@ use crate::win::gdiplus::status::Status;
 
 /// 領域の関数。
 pub static APIS: [Api; 7] = [
-    api!(Gdiplus, "GdipCreateRegion", create_region),
-    api!(Gdiplus, "GdipCreateRegionRect", create_region_rect),
-    api!(Gdiplus, "GdipCreateRegionRectI", create_region_rect_i),
-    api!(Gdiplus, "GdipDeleteRegion", delete_region),
-    api!(Gdiplus, "GdipGetRegionBounds", get_region_bounds),
-    api!(Gdiplus, "GdipGetRegionBoundsI", get_region_bounds_i),
-    api!(Gdiplus, "GdipIsEmptyRegion", is_empty_region),
+    api!(Gdiplus, "GdipCreateRegion", typed create_region),
+    api!(Gdiplus, "GdipCreateRegionRect", typed create_region_rect),
+    api!(Gdiplus, "GdipCreateRegionRectI", typed create_region_rect_i),
+    api!(Gdiplus, "GdipDeleteRegion", typed delete_region),
+    api!(Gdiplus, "GdipGetRegionBounds", typed get_region_bounds),
+    api!(Gdiplus, "GdipGetRegionBoundsI", typed get_region_bounds_i),
+    api!(Gdiplus, "GdipIsEmptyRegion", typed is_empty_region),
 ];
 
 /// 限りの無い領域の境の長方形 (-2^22 から 2^22)。
@@ -109,9 +110,9 @@ fn create_region_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, out): (Va, Va)) -
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn delete_region(ctx: &mut Ctx<'_, '_, Gdiplus>, (region,): (u32,)) -> Result<Reply, End> {
-    objects::discard_object::<Region>(ctx, "GdipDeleteRegion", region)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpRegion,)) -> Result<Reply, End>)]
+fn delete_region(ctx: &mut Ctx<'_, '_, Gdiplus>, (region,): (GpRegion,)) -> Result<Reply, End> {
+    objects::discard_object::<Region>(ctx, "GdipDeleteRegion", region.0)
 }
 
 /// 問い合わせる領域と、描く先の単位。
@@ -159,9 +160,9 @@ fn tell_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (region, graph
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn is_empty_region(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (u32, u32, Va)) -> Result<Reply, End> {
-    let (region, page) = match seen_region(ctx, "GdipIsEmptyRegion", (region, graphics), out)? {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpRegion, GpGraphics, Va)) -> Result<Reply, End>)]
+fn is_empty_region(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (GpRegion, GpGraphics, Va)) -> Result<Reply, End> {
+    let (region, page) = match seen_region(ctx, "GdipIsEmptyRegion", (region.0, graphics.0), out)? {
         Ok(seen) => seen,
         Err(status) => return Ok(status.reply()),
     };
@@ -181,9 +182,9 @@ fn is_empty_region(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn get_region_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (u32, u32, Va)) -> Result<Reply, End> {
-    tell_bounds(ctx, "GdipGetRegionBounds", (region, graphics, out), Real::bits)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpRegion, GpGraphics, Va)) -> Result<Reply, End>)]
+fn get_region_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (GpRegion, GpGraphics, Va)) -> Result<Reply, End> {
+    tell_bounds(ctx, "GdipGetRegionBounds", (region.0, graphics.0, out), Real::bits)
 }
 
 /// `GdipGetRegionBoundsI(領域, 描く先, 整数の長方形の出力先)`。
@@ -195,7 +196,7 @@ fn get_region_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn get_region_bounds_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (u32, u32, Va)) -> Result<Reply, End> {
-    tell_bounds(ctx, "GdipGetRegionBoundsI", (region, graphics, out), Real::to_int)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpRegion, GpGraphics, Va)) -> Result<Reply, End>)]
+fn get_region_bounds_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (GpRegion, GpGraphics, Va)) -> Result<Reply, End> {
+    tell_bounds(ctx, "GdipGetRegionBoundsI", (region.0, graphics.0, out), Real::to_int)
 }

@@ -17,6 +17,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{Bool32, ComObject, DataLength, EnumNumber, Index, SingleBits};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
 
@@ -90,9 +91,9 @@ fn laid_out(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, format, out
 /// - 失敗: 変えうる ctx — [`laid_out`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32, u32, u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn create_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (this, string, length, format, width, height, out): (u32, Va, u32, u32, u32, u32, Va)) -> Result<Reply, End> {
-    laid_out(ctx, "IDWriteFactory::CreateTextLayout", (this, format, out), (string, length), [width, height], None)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, Va)) -> Result<Reply, End>)]
+pub(super) fn create_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (this, string, length, format, width, height, out): (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, Va)) -> Result<Reply, End> {
+    laid_out(ctx, "IDWriteFactory::CreateTextLayout", (this.0, format.0, out), (string, length.0), [width.0, height.0], None)
 }
 
 /// IDWriteFactory::CreateGdiCompatibleTextLayout。
@@ -104,13 +105,13 @@ pub(super) fn create_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (this, string, l
 /// - 失敗: 変えうる ctx — [`laid_out`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32, u32, u32, u32, u32, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn create_gdi_compatible_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (this, string, length, format, width, height, scale, transform, natural, out): (u32, Va, u32, u32, u32, u32, u32, Va, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, SingleBits, Va, Bool32, Va)) -> Result<Reply, End>)]
+pub(super) fn create_gdi_compatible_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (this, string, length, format, width, height, scale, transform, natural, out): (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, SingleBits, Va, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFactory::CreateGdiCompatibleTextLayout";
-    if let Err(reply) = begun(ctx, API, this, out)? {
+    if let Err(reply) = begun(ctx, API, this.0, out)? {
         return Ok(reply);
     }
-    if !real::number(scale) {
+    if !real::number(scale.0) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let matrix = if transform.get() == 0 {
@@ -121,8 +122,8 @@ pub(super) fn create_gdi_compatible_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (
             Err(reply) => return Ok(reply),
         }
     };
-    let compatible = Compatible { scale: f32::from_bits(scale), matrix, natural: natural != 0 };
-    laid_out(ctx, API, (this, format, out), (string, length), [width, height], Some(compatible))
+    let compatible = Compatible { scale: f32::from_bits(scale.0), matrix, natural: natural.0 != 0 };
+    laid_out(ctx, API, (this.0, format.0, out), (string, length.0), [width.0, height.0], Some(compatible))
 }
 
 /// レイアウト `this` の位置 `first` から `length` の書式を `change` で変える。`accepted` は値を受けるか。
@@ -173,13 +174,13 @@ fn style_given(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, position
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_max_width(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (u32, u32)) -> Result<Reply, End> {
-    let accepted = real::not_negative(value);
-    let layout = layout_mut(ctx, "IDWriteTextLayout::SetMaxWidth", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits)) -> Result<Reply, End>)]
+pub(super) fn set_max_width(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, SingleBits)) -> Result<Reply, End> {
+    let accepted = real::not_negative(value.0);
+    let layout = layout_mut(ctx, "IDWriteTextLayout::SetMaxWidth", this.0)?;
     if accepted {
         let [_, height] = layout.sides;
-        layout.sides = [value, height];
+        layout.sides = [value.0, height];
     }
     Ok(taken(accepted))
 }
@@ -193,9 +194,9 @@ pub(super) fn set_max_width(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (u32, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_max_width(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let [side, _] = layout_at(ctx, "IDWriteTextLayout::GetMaxWidth", this)?.sides;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_max_width(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let [side, _] = layout_at(ctx, "IDWriteTextLayout::GetMaxWidth", this.0)?.sides;
     Ok(Reply::ReturnSingle(side))
 }
 
@@ -208,13 +209,13 @@ pub(super) fn get_max_width(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> R
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_max_height(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (u32, u32)) -> Result<Reply, End> {
-    let accepted = real::not_negative(value);
-    let layout = layout_mut(ctx, "IDWriteTextLayout::SetMaxHeight", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits)) -> Result<Reply, End>)]
+pub(super) fn set_max_height(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, SingleBits)) -> Result<Reply, End> {
+    let accepted = real::not_negative(value.0);
+    let layout = layout_mut(ctx, "IDWriteTextLayout::SetMaxHeight", this.0)?;
     if accepted {
         let [width, _] = layout.sides;
-        layout.sides = [width, value];
+        layout.sides = [width, value.0];
     }
     Ok(taken(accepted))
 }
@@ -228,9 +229,9 @@ pub(super) fn set_max_height(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (u32,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_max_height(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let [_, side] = layout_at(ctx, "IDWriteTextLayout::GetMaxHeight", this)?.sides;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_max_height(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let [_, side] = layout_at(ctx, "IDWriteTextLayout::GetMaxHeight", this.0)?.sides;
     Ok(Reply::ReturnSingle(side))
 }
 
@@ -243,9 +244,9 @@ pub(super) fn get_max_height(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> 
 /// - 失敗: 変えうる ctx — [`styled`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_range_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    styled(ctx, "IDWriteTextLayout::SetFontWeight", this, [first, length], (1..=999).contains(&value), |style| style.weight = value)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, Index, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_range_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, EnumNumber, Index, DataLength)) -> Result<Reply, End> {
+    styled(ctx, "IDWriteTextLayout::SetFontWeight", this.0, [first.0, length.0], (1..=999).contains(&value.0), |style| style.weight = value.0)
 }
 
 /// IDWriteTextLayout::GetFontWeight。
@@ -257,9 +258,9 @@ pub(super) fn set_range_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_range_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    style_given(ctx, "IDWriteTextLayout::GetFontWeight", (this, position), (&[out], range), |style| vec![style.weight])
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_range_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
+    style_given(ctx, "IDWriteTextLayout::GetFontWeight", (this.0, position.0), (&[out], range), |style| vec![style.weight])
 }
 
 /// IDWriteTextLayout::SetFontStyle。
@@ -271,9 +272,9 @@ pub(super) fn get_range_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this, positi
 /// - 失敗: 変えうる ctx — [`styled`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_range_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    styled(ctx, "IDWriteTextLayout::SetFontStyle", this, [first, length], value <= 2, |style| style.slant = value)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, Index, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_range_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, EnumNumber, Index, DataLength)) -> Result<Reply, End> {
+    styled(ctx, "IDWriteTextLayout::SetFontStyle", this.0, [first.0, length.0], value.0 <= 2, |style| style.slant = value.0)
 }
 
 /// IDWriteTextLayout::GetFontStyle。
@@ -285,9 +286,9 @@ pub(super) fn set_range_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_range_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    style_given(ctx, "IDWriteTextLayout::GetFontStyle", (this, position), (&[out], range), |style| vec![style.slant])
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_range_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
+    style_given(ctx, "IDWriteTextLayout::GetFontStyle", (this.0, position.0), (&[out], range), |style| vec![style.slant])
 }
 
 /// IDWriteTextLayout::SetFontStretch。
@@ -299,9 +300,9 @@ pub(super) fn get_range_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this, positio
 /// - 失敗: 変えうる ctx — [`styled`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_range_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    styled(ctx, "IDWriteTextLayout::SetFontStretch", this, [first, length], (1..=9).contains(&value), |style| style.stretch = value)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, Index, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_range_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, EnumNumber, Index, DataLength)) -> Result<Reply, End> {
+    styled(ctx, "IDWriteTextLayout::SetFontStretch", this.0, [first.0, length.0], (1..=9).contains(&value.0), |style| style.stretch = value.0)
 }
 
 /// IDWriteTextLayout::GetFontStretch。
@@ -313,9 +314,9 @@ pub(super) fn set_range_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_range_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    style_given(ctx, "IDWriteTextLayout::GetFontStretch", (this, position), (&[out], range), |style| vec![style.stretch])
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_range_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
+    style_given(ctx, "IDWriteTextLayout::GetFontStretch", (this.0, position.0), (&[out], range), |style| vec![style.stretch])
 }
 
 /// IDWriteTextLayout::SetFontSize。
@@ -327,9 +328,9 @@ pub(super) fn get_range_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this, posit
 /// - 失敗: 変えうる ctx — [`styled`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_range_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    styled(ctx, "IDWriteTextLayout::SetFontSize", this, [first, length], real::positive(value), |style| style.size = f32::from_bits(value))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, Index, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_range_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, SingleBits, Index, DataLength)) -> Result<Reply, End> {
+    styled(ctx, "IDWriteTextLayout::SetFontSize", this.0, [first.0, length.0], real::positive(value.0), |style| style.size = f32::from_bits(value.0))
 }
 
 /// IDWriteTextLayout::GetFontSize。
@@ -341,9 +342,9 @@ pub(super) fn set_range_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, f
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_range_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    style_given(ctx, "IDWriteTextLayout::GetFontSize", (this, position), (&[out], range), |style| vec![style.size.to_bits()])
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_range_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
+    style_given(ctx, "IDWriteTextLayout::GetFontSize", (this.0, position.0), (&[out], range), |style| vec![style.size.to_bits()])
 }
 
 /// IDWriteTextLayout::SetUnderline。
@@ -355,9 +356,9 @@ pub(super) fn get_range_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position
 /// - 失敗: 変えうる ctx — [`styled`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_range_underline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    styled(ctx, "IDWriteTextLayout::SetUnderline", this, [first, length], true, |style| style.underline = value != 0)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32, Index, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_range_underline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, Bool32, Index, DataLength)) -> Result<Reply, End> {
+    styled(ctx, "IDWriteTextLayout::SetUnderline", this.0, [first.0, length.0], true, |style| style.underline = value.0 != 0)
 }
 
 /// IDWriteTextLayout::GetUnderline。
@@ -369,9 +370,9 @@ pub(super) fn set_range_underline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, f
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_range_underline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    style_given(ctx, "IDWriteTextLayout::GetUnderline", (this, position), (&[out], range), |style| vec![u32::from(style.underline)])
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_range_underline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
+    style_given(ctx, "IDWriteTextLayout::GetUnderline", (this.0, position.0), (&[out], range), |style| vec![u32::from(style.underline)])
 }
 
 /// IDWriteTextLayout::SetStrikethrough。
@@ -383,9 +384,9 @@ pub(super) fn get_range_underline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position
 /// - 失敗: 変えうる ctx — [`styled`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_range_strikethrough(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    styled(ctx, "IDWriteTextLayout::SetStrikethrough", this, [first, length], true, |style| style.strike = value != 0)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32, Index, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_range_strikethrough(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, Bool32, Index, DataLength)) -> Result<Reply, End> {
+    styled(ctx, "IDWriteTextLayout::SetStrikethrough", this.0, [first.0, length.0], true, |style| style.strike = value.0 != 0)
 }
 
 /// IDWriteTextLayout::GetStrikethrough。
@@ -397,9 +398,9 @@ pub(super) fn set_range_strikethrough(ctx: &mut Ctx<'_, '_, Dwrite>, (this, valu
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_range_strikethrough(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    style_given(ctx, "IDWriteTextLayout::GetStrikethrough", (this, position), (&[out], range), |style| vec![u32::from(style.strike)])
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_range_strikethrough(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
+    style_given(ctx, "IDWriteTextLayout::GetStrikethrough", (this.0, position.0), (&[out], range), |style| vec![u32::from(style.strike)])
 }
 
 /// 0 で終わる名前の引数を読む。
@@ -426,11 +427,11 @@ fn named(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, name: Va) 
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_range_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, first, length): (u32, Va, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Index, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_range_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, first, length): (ComObject, Va, Index, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextLayout::SetFontFamilyName";
-    match named(ctx, API, this, name)? {
-        Ok(family) => styled(ctx, API, this, [first, length], true, |style| style.family.clone_from(&family)),
+    match named(ctx, API, this.0, name)? {
+        Ok(family) => styled(ctx, API, this.0, [first.0, length.0], true, |style| style.family.clone_from(&family)),
         Err(reply) => Ok(reply),
     }
 }
@@ -444,10 +445,10 @@ pub(super) fn set_range_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, n
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_range_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, first, length): (u32, Va, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Index, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_range_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, first, length): (ComObject, Va, Index, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextLayout::SetLocaleName";
-    let mut locale = match named(ctx, API, this, name)? {
+    let mut locale = match named(ctx, API, this.0, name)? {
         Ok(locale) => locale,
         Err(reply) => return Ok(reply),
     };
@@ -455,7 +456,7 @@ pub(super) fn set_range_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, 
     for unit in &mut locale {
         *unit = lower(*unit);
     }
-    styled(ctx, API, this, [first, length], accepted, |style| style.locale.clone_from(&locale))
+    styled(ctx, API, this.0, [first.0, length.0], accepted, |style| style.locale.clone_from(&locale))
 }
 
 /// IDWriteTextLayout::GetFontFamilyNameLength。
@@ -467,11 +468,11 @@ pub(super) fn set_range_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_range_font_family_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (u32, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_range_font_family_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextLayout::GetFontFamilyNameLength";
-    let length = measured(layout_at(ctx, API, this)?.styles.at(position).value.family.len())?;
-    style_given(ctx, API, (this, position), (&[out], range), |_| vec![length])
+    let length = measured(layout_at(ctx, API, this.0)?.styles.at(position.0).value.family.len())?;
+    style_given(ctx, API, (this.0, position.0), (&[out], range), |_| vec![length])
 }
 
 /// 位置 `position` の書式から `named` の選ぶ名前を `name` へ写す。
@@ -499,9 +500,9 @@ fn style_named(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, position
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_range_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, name, size, range): (u32, u32, Va, u32, Va)) -> Result<Reply, End> {
-    style_named(ctx, "IDWriteTextLayout::GetFontFamilyName", (this, position), (name, size, range), |style| style.family.clone())
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn get_range_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, name, size, range): (ComObject, Index, Va, DataLength, Va)) -> Result<Reply, End> {
+    style_named(ctx, "IDWriteTextLayout::GetFontFamilyName", (this.0, position.0), (name, size.0, range), |style| style.family.clone())
 }
 
 /// IDWriteTextLayout::GetLocaleNameLength。
@@ -513,11 +514,11 @@ pub(super) fn get_range_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, p
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_range_locale_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (u32, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_range_locale_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextLayout::GetLocaleNameLength";
-    let length = measured(layout_at(ctx, API, this)?.styles.at(position).value.locale.len())?;
-    style_given(ctx, API, (this, position), (&[out], range), |_| vec![length])
+    let length = measured(layout_at(ctx, API, this.0)?.styles.at(position.0).value.locale.len())?;
+    style_given(ctx, API, (this.0, position.0), (&[out], range), |_| vec![length])
 }
 
 /// IDWriteTextLayout::GetLocaleName。
@@ -529,9 +530,9 @@ pub(super) fn get_range_locale_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_range_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, name, size, range): (u32, u32, Va, u32, Va)) -> Result<Reply, End> {
-    style_named(ctx, "IDWriteTextLayout::GetLocaleName", (this, position), (name, size, range), |style| style.locale.clone())
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn get_range_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, name, size, range): (ComObject, Index, Va, DataLength, Va)) -> Result<Reply, End> {
+    style_named(ctx, "IDWriteTextLayout::GetLocaleName", (this.0, position.0), (name, size.0, range), |style| style.locale.clone())
 }
 
 /// IDWriteTextLayout1::SetCharacterSpacing。
@@ -543,10 +544,10 @@ pub(super) fn get_range_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, positi
 /// - 失敗: 変えうる ctx — [`styled`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_character_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, leading, trailing, least, first, length): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let accepted = real::number(leading) && real::number(trailing) && real::not_negative(least);
-    styled(ctx, "IDWriteTextLayout1::SetCharacterSpacing", this, [first, length], accepted, |style| style.gaps = [leading, trailing, least].map(f32::from_bits))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, SingleBits, SingleBits, Index, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_character_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, leading, trailing, least, first, length): (ComObject, SingleBits, SingleBits, SingleBits, Index, DataLength)) -> Result<Reply, End> {
+    let accepted = real::number(leading.0) && real::number(trailing.0) && real::not_negative(least.0);
+    styled(ctx, "IDWriteTextLayout1::SetCharacterSpacing", this.0, [first.0, length.0], accepted, |style| style.gaps = [leading.0, trailing.0, least.0].map(f32::from_bits))
 }
 
 /// IDWriteTextLayout1::GetCharacterSpacing。
@@ -558,7 +559,7 @@ pub(super) fn set_character_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, leadin
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_character_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, leading, trailing, least, range): (u32, u32, Va, Va, Va, Va)) -> Result<Reply, End> {
-    style_given(ctx, "IDWriteTextLayout1::GetCharacterSpacing", (this, position), (&[leading, trailing, least], range), |style| style.gaps.map(f32::to_bits).to_vec())
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_character_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, leading, trailing, least, range): (ComObject, Index, Va, Va, Va, Va)) -> Result<Reply, End> {
+    style_given(ctx, "IDWriteTextLayout1::GetCharacterSpacing", (this.0, position.0), (&[leading, trailing, least], range), |style| style.gaps.map(f32::to_bits).to_vec())
 }

@@ -10,6 +10,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{Flags, GpImage, Number};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::gdiplus::Gdiplus;
@@ -25,8 +26,8 @@ use crate::win::gdiplus::status::Status;
 
 /// 貸し出しの関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdiplus, "GdipBitmapLockBits", lock_bits),
-    api!(Gdiplus, "GdipBitmapUnlockBits", unlock_bits),
+    api!(Gdiplus, "GdipBitmapLockBits", typed lock_bits),
+    api!(Gdiplus, "GdipBitmapUnlockBits", typed unlock_bits),
 ];
 
 /// 読むための貸し出し (ImageLockModeRead)。
@@ -123,12 +124,12 @@ fn give_lent(ctx: &mut Ctx<'_, '_, Gdiplus>, status: Status, (lent, out): (Lent,
 /// - 失敗: 変えうる ctx — 変換の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, u32, u32, Va)) -> Result<Reply, End>)]
-fn lock_bits(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, rect, flags, code, out): (u32, Va, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va, Flags, Number, Va)) -> Result<Reply, End>)]
+fn lock_bits(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, rect, flags, code, out): (GpImage, Va, Flags, Number, Va)) -> Result<Reply, End> {
     if out.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let key = match sheet::sole_sheet(ctx, "GdipBitmapLockBits", bitmap)? {
+    let key = match sheet::sole_sheet(ctx, "GdipBitmapLockBits", bitmap.0)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
@@ -145,24 +146,24 @@ fn lock_bits(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, rect, flags, code, out): (
             Err(reply) => return Ok(reply),
         }
     };
-    let format = PixelFormat::of(code).filter(|format| format.lends() || (*format == plane.format && format.has_size()));
-    let (Some((loan, width)), Some(format), true) = (area, format, flags <= MOST_FLAGS) else { return Ok(Status::InvalidParameter.reply()) };
+    let format = PixelFormat::of(code.0).filter(|format| format.lends() || (*format == plane.format && format.has_size()));
+    let (Some((loan, width)), Some(format), true) = (area, format, flags.0 <= MOST_FLAGS) else { return Ok(Status::InvalidParameter.reply()) };
     let height = loan.height;
     let mut lent = match ctx.read_or_raise::<[u32; 6]>(out)? {
-        Ok(words) => Lent { width, height, format: code, kept: flags, ..Lent::of(words) },
+        Ok(words) => Lent { width, height, format: code.0, kept: flags.0, ..Lent::of(words) },
         Err(reply) => return Ok(reply),
     };
     let (start, before) = plane.place(loan.x, loan.y);
-    if flags & MINE == 0 {
+    if flags.0 & MINE == 0 {
         if format == plane.format && before == 0 {
             sheet::sheet_mut(ctx, key)?.loan = Some(loan);
             return give_lent(ctx, Status::Ok, (Lent { stride: plane.stride, scan0: start.get(), ..lent }, out));
         }
         let Some((stride, size)) = sheet::packed_size(format, width, height) else { return give_lent(ctx, Status::ValueOverflow, (lent, out)) };
         let Some(scan0) = sheet::pixel_block(ctx, size)? else { return give_lent(ctx, Status::OutOfMemory, (lent, out)) };
-        lent = Lent { stride, scan0, kept: flags | MADE, ..lent };
+        lent = Lent { stride, scan0, kept: flags.0 | MADE, ..lent };
     }
-    if flags & READ != 0 {
+    if flags.0 & READ != 0 {
         let from = Side { plane, corner: (loan.x, loan.y), palette };
         match turn::turn_area(ctx, Way::Read, (&from, &lent.side(format)), (width, height))? {
             Ok(true) => {}
@@ -208,13 +209,13 @@ fn write_back(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, key: u32, (loan
 /// - 失敗: 変えうる ctx — 書き戻す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn unlock_bits(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, data): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va)) -> Result<Reply, End>)]
+fn unlock_bits(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, data): (GpImage, Va)) -> Result<Reply, End> {
     const API: &str = "GdipBitmapUnlockBits";
     if data.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let key = match objects::held_object::<Image>(ctx, API, bitmap)? {
+    let key = match objects::held_object::<Image>(ctx, API, bitmap.0)? {
         Ok(image) => image.sheet,
         Err(status) => return Ok(status.reply()),
     };

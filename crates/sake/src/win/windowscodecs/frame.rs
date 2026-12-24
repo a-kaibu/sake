@@ -24,6 +24,7 @@ use crate::end::End;
 use crate::guest::{Va, len32, len64};
 use crate::win::Reply;
 use crate::win::api::{Api, Dll, api, unsupported};
+use crate::win::args::{ComObject, DataLength};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::ole32::com::{Interface, Slot};
@@ -35,17 +36,17 @@ pub static IWICBITMAPFRAMEDECODE: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICBitmapFrameDecode",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", get_size)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", get_pixel_format)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", get_resolution)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetMetadataQueryReader", get_picture_metadata)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetColorContexts", get_picture_contexts)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetThumbnail", get_picture_thumbnail)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", typed get_size)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", typed get_pixel_format)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", typed get_resolution)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", typed copy_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", typed copy_pixels)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetMetadataQueryReader", typed get_picture_metadata)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetColorContexts", typed get_picture_contexts)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetThumbnail", typed get_picture_thumbnail)),
     ],
 };
 
@@ -525,14 +526,14 @@ fn went_on(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, a
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_picture_metadata(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_picture_metadata(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapFrameDecode::GetMetadataQueryReader";
-    let (decoding, number) = framed(ctx, API, this)?;
+    let (decoding, number) = framed(ctx, API, this.0)?;
     let container = decoding.file.container;
     settled(given(out).and_then(|()| match container {
         Container::Bmp => Err(Refusal::UnsupportedOperation.into()),
-        Container::Gif | Container::Jpeg | Container::Png => reader::from_picture(ctx, API, this, Some(number), out),
+        Container::Gif | Container::Jpeg | Container::Png => reader::from_picture(ctx, API, this.0, Some(number), out),
     }))
 }
 
@@ -545,10 +546,10 @@ fn get_picture_metadata(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn get_picture_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _, _, count): (u32, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn get_picture_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _, _, count): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapFrameDecode::GetColorContexts";
-    let decoding = framed(ctx, API, this)?.0;
+    let decoding = framed(ctx, API, this.0)?.0;
     let (container, profile, profiled) = (decoding.file.container, decoding.file.extras.profile, decoding.profiled);
     if matches!(container, Container::Bmp | Container::Gif) {
         return Ok(Reply::Return(Refusal::UnsupportedOperation.code()));
@@ -558,7 +559,7 @@ fn get_picture_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _, _, count
             return Err(unsupported(API, WindowscodecsCase::ColorProfile).into());
         }
         if container == Container::Jpeg && !profiled {
-            settle(ctx, API, this)?.profiled = true;
+            settle(ctx, API, this.0)?.profiled = true;
             ctx.set_last_error(WinError::SUCCESS)?;
         }
         write(ctx, count, &[0; 4])
@@ -574,10 +575,10 @@ fn get_picture_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _, _, count
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_picture_thumbnail(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_picture_thumbnail(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapFrameDecode::GetThumbnail";
-    let file = Rc::clone(&framed(ctx, API, this)?.0.file);
+    let file = Rc::clone(&framed(ctx, API, this.0)?.0.file);
     if file.container != Container::Jpeg {
         return Ok(Reply::Return(Refusal::NoThumbnail.code()));
     }

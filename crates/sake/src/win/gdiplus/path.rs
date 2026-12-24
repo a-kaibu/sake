@@ -13,6 +13,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{Coord, DataLength, EnumNumber, Extent, GpPath};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::env::abi;
@@ -26,23 +27,23 @@ use self::rules::Node;
 
 /// 道の関数。
 pub static APIS: [Api; 17] = [
-    api!(Gdiplus, "GdipAddPathEllipse", add_path_ellipse),
-    api!(Gdiplus, "GdipAddPathEllipseI", add_path_ellipse_i),
-    api!(Gdiplus, "GdipAddPathPolygon", add_path_polygon),
-    api!(Gdiplus, "GdipAddPathPolygonI", add_path_polygon_i),
-    api!(Gdiplus, "GdipAddPathRectangle", add_path_rectangle),
-    api!(Gdiplus, "GdipAddPathRectangleI", add_path_rectangle_i),
-    api!(Gdiplus, "GdipClonePath", clone_path),
-    api!(Gdiplus, "GdipCreatePath", create_path),
-    api!(Gdiplus, "GdipCreatePath2", create_path2),
-    api!(Gdiplus, "GdipCreatePath2I", create_path2i),
-    api!(Gdiplus, "GdipDeletePath", delete_path),
-    api!(Gdiplus, "GdipGetPathFillMode", get_path_fill_mode),
-    api!(Gdiplus, "GdipGetPathPoints", get_path_points),
-    api!(Gdiplus, "GdipGetPathTypes", get_path_types),
-    api!(Gdiplus, "GdipGetPointCount", get_point_count),
-    api!(Gdiplus, "GdipResetPath", reset_path),
-    api!(Gdiplus, "GdipSetPathFillMode", set_path_fill_mode),
+    api!(Gdiplus, "GdipAddPathEllipse", typed add_path_ellipse),
+    api!(Gdiplus, "GdipAddPathEllipseI", typed add_path_ellipse_i),
+    api!(Gdiplus, "GdipAddPathPolygon", typed add_path_polygon),
+    api!(Gdiplus, "GdipAddPathPolygonI", typed add_path_polygon_i),
+    api!(Gdiplus, "GdipAddPathRectangle", typed add_path_rectangle),
+    api!(Gdiplus, "GdipAddPathRectangleI", typed add_path_rectangle_i),
+    api!(Gdiplus, "GdipClonePath", typed clone_path),
+    api!(Gdiplus, "GdipCreatePath", typed create_path),
+    api!(Gdiplus, "GdipCreatePath2", typed create_path2),
+    api!(Gdiplus, "GdipCreatePath2I", typed create_path2i),
+    api!(Gdiplus, "GdipDeletePath", typed delete_path),
+    api!(Gdiplus, "GdipGetPathFillMode", typed get_path_fill_mode),
+    api!(Gdiplus, "GdipGetPathPoints", typed get_path_points),
+    api!(Gdiplus, "GdipGetPathTypes", typed get_path_types),
+    api!(Gdiplus, "GdipGetPointCount", typed get_point_count),
+    api!(Gdiplus, "GdipResetPath", typed reset_path),
+    api!(Gdiplus, "GdipSetPathFillMode", typed set_path_fill_mode),
 ];
 
 /// 点と種類の並び から道を作る関数の始めの確かめ。
@@ -139,12 +140,12 @@ fn add_shape(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, path: u32, place
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn create_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (fill, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (fill, out): (EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreatePath";
     match objects::refused_output(ctx, out) {
         Some(status) => Ok(status.reply()),
-        None => objects::give_object(ctx, API, Path::new(fill), out),
+        None => objects::give_object(ctx, API, Path::new(fill.0), out),
     }
 }
 
@@ -157,14 +158,14 @@ fn create_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (fill, out): (u32, Va)) -> Result
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va, i32, u32, Va)) -> Result<Reply, End>)]
-fn create_path2(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, types, count, fill, out): (Va, Va, i32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va, DataLength, EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_path2(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, types, count, fill, out): (Va, Va, DataLength, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreatePath2";
     if let Some(status) = refused_lists(ctx, (points, types), out) {
         return Ok(status.reply());
     }
-    match usize::try_from(count) {
-        Ok(count) => give_path(ctx, API, (points, types, count), fill, out, Real::from_bits),
+    match usize::try_from(count.0.cast_signed()) {
+        Ok(count) => give_path(ctx, API, (points, types, count), fill.0, out, Real::from_bits),
         Err(_) => objects::give_nothing(ctx, Status::OutOfMemory, out),
     }
 }
@@ -178,14 +179,14 @@ fn create_path2(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, types, count, fill, out
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va, i32, u32, Va)) -> Result<Reply, End>)]
-fn create_path2i(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, types, count, fill, out): (Va, Va, i32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va, DataLength, EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_path2i(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, types, count, fill, out): (Va, Va, DataLength, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreatePath2I";
     if let Some(status) = refused_lists(ctx, (points, types), out) {
         return Ok(status.reply());
     }
-    match usize::try_from(count) {
-        Ok(count) => give_path(ctx, API, (points, types, count), fill, out, whole),
+    match usize::try_from(count.0.cast_signed()) {
+        Ok(count) => give_path(ctx, API, (points, types, count), fill.0, out, whole),
         Err(_) => Ok(Status::OutOfMemory.reply()),
     }
 }
@@ -199,10 +200,10 @@ fn create_path2i(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, types, count, fill, ou
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn clone_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Va)) -> Result<Reply, End>)]
+fn clone_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (GpPath, Va)) -> Result<Reply, End> {
     const API: &str = "GdipClonePath";
-    match objects::held_for_output::<Path>(ctx, API, path, out)? {
+    match objects::held_for_output::<Path>(ctx, API, path.0, out)? {
         Ok(path) => objects::give_object(ctx, API, path, out),
         Err(status) => Ok(status.reply()),
     }
@@ -217,9 +218,9 @@ fn clone_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (u32, Va)) -> Result<
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn delete_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path,): (u32,)) -> Result<Reply, End> {
-    objects::discard_object::<Path>(ctx, "GdipDeletePath", path)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath,)) -> Result<Reply, End>)]
+fn delete_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path,): (GpPath,)) -> Result<Reply, End> {
+    objects::discard_object::<Path>(ctx, "GdipDeletePath", path.0)
 }
 
 /// `GdipResetPath(道)`。
@@ -231,10 +232,10 @@ fn delete_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path,): (u32,)) -> Result<Reply,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn reset_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath,)) -> Result<Reply, End>)]
+fn reset_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path,): (GpPath,)) -> Result<Reply, End> {
     const API: &str = "GdipResetPath";
-    match objects::held_mut::<Path>(ctx, API, path)? {
+    match objects::held_mut::<Path>(ctx, API, path.0)? {
         Ok(path) => {
             *path = Path::default();
             Ok(Status::Ok.reply())
@@ -252,10 +253,10 @@ fn reset_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path,): (u32,)) -> Result<Reply, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_point_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Va)) -> Result<Reply, End>)]
+fn get_point_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (GpPath, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetPointCount";
-    objects::tell(ctx, API, path, out, |path: &Path| u32::try_from(path.nodes.len()).map_err(|_| unsupported(API, GdiplusCase::ManyPoints)))
+    objects::tell(ctx, API, path.0, out, |path: &Path| u32::try_from(path.nodes.len()).map_err(|_| unsupported(API, GdiplusCase::ManyPoints)))
 }
 
 /// `GdipGetPathPoints(道, REAL の点の出力先, 数)`。
@@ -267,9 +268,9 @@ fn get_point_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (u32, Va)) -> Re
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, i32)) -> Result<Reply, End>)]
-fn get_path_points(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, points, count): (u32, Va, i32)) -> Result<Reply, End> {
-    copy_out(ctx, "GdipGetPathPoints", (path, points, count), |node, bytes| {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Va, DataLength)) -> Result<Reply, End>)]
+fn get_path_points(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, points, count): (GpPath, Va, DataLength)) -> Result<Reply, End> {
+    copy_out(ctx, "GdipGetPathPoints", (path.0, points, count.0.cast_signed()), |node, bytes| {
         bytes.extend_from_slice(&node.at.x.bits().to_le_bytes());
         bytes.extend_from_slice(&node.at.y.bits().to_le_bytes());
     })
@@ -284,9 +285,9 @@ fn get_path_points(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, points, count): (u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, i32)) -> Result<Reply, End>)]
-fn get_path_types(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, types, count): (u32, Va, i32)) -> Result<Reply, End> {
-    copy_out(ctx, "GdipGetPathTypes", (path, types, count), |node, bytes| bytes.push(node.kind))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Va, DataLength)) -> Result<Reply, End>)]
+fn get_path_types(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, types, count): (GpPath, Va, DataLength)) -> Result<Reply, End> {
+    copy_out(ctx, "GdipGetPathTypes", (path.0, types, count.0.cast_signed()), |node, bytes| bytes.push(node.kind))
 }
 
 /// `GdipGetPathFillMode(道, 出力先)`。
@@ -298,9 +299,9 @@ fn get_path_types(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, types, count): (u32, Va
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_path_fill_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (u32, Va)) -> Result<Reply, End> {
-    objects::tell(ctx, "GdipGetPathFillMode", path, out, |path: &Path| Ok(path.fill))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Va)) -> Result<Reply, End>)]
+fn get_path_fill_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (GpPath, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetPathFillMode", path.0, out, |path: &Path| Ok(path.fill))
 }
 
 /// `GdipSetPathFillMode(道, 塗りの決まり)`。
@@ -312,12 +313,12 @@ fn get_path_fill_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (u32, Va)) ->
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_path_fill_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, fill): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, EnumNumber)) -> Result<Reply, End>)]
+fn set_path_fill_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, fill): (GpPath, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "GdipSetPathFillMode";
-    match objects::held_mut::<Path>(ctx, API, path)? {
+    match objects::held_mut::<Path>(ctx, API, path.0)? {
         Ok(path) => {
-            path.fill = fill;
+            path.fill = fill.0;
             Ok(Status::Ok.reply())
         }
         Err(status) => Ok(status.reply()),
@@ -333,9 +334,9 @@ fn set_path_fill_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, fill): (u32, u32)) 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Real, Real, Real)) -> Result<Reply, End>)]
-fn add_path_ellipse(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height): (u32, Real, Real, Real, Real)) -> Result<Reply, End> {
-    add_shape(ctx, "GdipAddPathEllipse", path, [x, y, width, height], Path::add_ellipse)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Real, Real, Real, Real)) -> Result<Reply, End>)]
+fn add_path_ellipse(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height): (GpPath, Real, Real, Real, Real)) -> Result<Reply, End> {
+    add_shape(ctx, "GdipAddPathEllipse", path.0, [x, y, width, height], Path::add_ellipse)
 }
 
 /// `GdipAddPathEllipseI(道, x, y, 幅, 高さ)`。
@@ -347,9 +348,9 @@ fn add_path_ellipse(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height):
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, i32, i32, i32, i32)) -> Result<Reply, End>)]
-fn add_path_ellipse_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height): (u32, i32, i32, i32, i32)) -> Result<Reply, End> {
-    add_shape(ctx, "GdipAddPathEllipseI", path, [x, y, width, height].map(Real::from_int), Path::add_ellipse)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
+fn add_path_ellipse_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height): (GpPath, Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
+    add_shape(ctx, "GdipAddPathEllipseI", path.0, [x.0, y.0, width.0, height.0].map(|side| Real::from_int(side.cast_signed())), Path::add_ellipse)
 }
 
 /// `GdipAddPathRectangle(道, x, y, 幅, 高さ)`。
@@ -361,9 +362,9 @@ fn add_path_ellipse_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Real, Real, Real)) -> Result<Reply, End>)]
-fn add_path_rectangle(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height): (u32, Real, Real, Real, Real)) -> Result<Reply, End> {
-    add_shape(ctx, "GdipAddPathRectangle", path, [x, y, width, height], Path::add_rectangle)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Real, Real, Real, Real)) -> Result<Reply, End>)]
+fn add_path_rectangle(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height): (GpPath, Real, Real, Real, Real)) -> Result<Reply, End> {
+    add_shape(ctx, "GdipAddPathRectangle", path.0, [x, y, width, height], Path::add_rectangle)
 }
 
 /// `GdipAddPathRectangleI(道, x, y, 幅, 高さ)`。
@@ -375,9 +376,9 @@ fn add_path_rectangle(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, i32, i32, i32, i32)) -> Result<Reply, End>)]
-fn add_path_rectangle_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height): (u32, i32, i32, i32, i32)) -> Result<Reply, End> {
-    add_shape(ctx, "GdipAddPathRectangleI", path, [x, y, width, height].map(Real::from_int), Path::add_rectangle)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
+fn add_path_rectangle_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height): (GpPath, Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
+    add_shape(ctx, "GdipAddPathRectangleI", path.0, [x.0, y.0, width.0, height.0].map(|side| Real::from_int(side.cast_signed())), Path::add_rectangle)
 }
 
 /// `GdipAddPathPolygon(道, REAL の点, 数)`。
@@ -389,12 +390,12 @@ fn add_path_rectangle_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, heig
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, i32)) -> Result<Reply, End>)]
-fn add_path_polygon(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, points, count): (u32, Va, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Va, DataLength)) -> Result<Reply, End>)]
+fn add_path_polygon(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, points, count): (GpPath, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GdipAddPathPolygon";
-    let Some(count) = usize::try_from(count).ok().filter(|count| *count >= 3 && path != 0 && points.get() != 0) else { return Ok(Status::InvalidParameter.reply()) };
+    let Some(count) = usize::try_from(count.0.cast_signed()).ok().filter(|count| *count >= 3 && path.0 != 0 && points.get() != 0) else { return Ok(Status::InvalidParameter.reply()) };
     match objects::read_points(ctx, API, (points, count), Real::from_bits)? {
-        Ok(points) => match objects::held_mut::<Path>(ctx, API, path)? {
+        Ok(points) => match objects::held_mut::<Path>(ctx, API, path.0)? {
             Ok(path) => Ok(path.add_polygon(&points).reply()),
             Err(status) => Ok(status.reply()),
         },
@@ -411,12 +412,12 @@ fn add_path_polygon(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, points, count): (u32,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, i32)) -> Result<Reply, End>)]
-fn add_path_polygon_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, points, count): (u32, Va, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Va, DataLength)) -> Result<Reply, End>)]
+fn add_path_polygon_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, points, count): (GpPath, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GdipAddPathPolygonI";
-    let Ok(count) = usize::try_from(count) else { return Ok(Status::OutOfMemory.reply()) };
+    let Ok(count) = usize::try_from(count.0.cast_signed()) else { return Ok(Status::OutOfMemory.reply()) };
     match objects::read_points(ctx, API, (points, count), whole)? {
-        Ok(points) => match objects::held_mut::<Path>(ctx, API, path)? {
+        Ok(points) => match objects::held_mut::<Path>(ctx, API, path.0)? {
             Ok(path) => Ok(path.add_polygon(&points).reply()),
             Err(status) => Ok(status.reply()),
         },

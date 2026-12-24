@@ -21,6 +21,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, EnumNumber, Hbitmap};
 use crate::win::cases::D2d1Case;
 use crate::win::ctx::Ctx;
 use crate::win::real::Real;
@@ -115,18 +116,18 @@ where
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn clear(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn clear(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::Clear";
     let [red, green, blue, alpha] = match optional::<4>(ctx, color)? {
         Ok(color) => reals(color.unwrap_or([0; 4])),
         Err(raised) => return Ok(raised),
     };
-    if !ready(ctx, API, this, None)? {
+    if !ready(ctx, API, this.0, None)? {
         return Ok(Reply::Return(0));
     }
-    let alpha = if target(ctx.dll(), API, this)?.format.alpha == IGNORED { Real::ONE } else { alpha };
-    paint(ctx, API, this, |_, canvas| Ok(Some(Step::Clear(blend::solid([red, green, blue, alpha], Real::ONE), canvas.area))))
+    let alpha = if target(ctx.dll(), API, this.0)?.format.alpha == IGNORED { Real::ONE } else { alpha };
+    paint(ctx, API, this.0, |_, canvas| Ok(Some(Step::Clear(blend::solid([red, green, blue, alpha], Real::ONE), canvas.area))))
 }
 
 /// ブラシ `brush` で、`canvas` の `placed` を塗る色。
@@ -198,11 +199,11 @@ pub(super) fn inked<P: IntoIterator<Item = Placed>>(dll: &D2d1, api: &'static st
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn fill_rectangle(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, brush): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, ComObject)) -> Result<Reply, End>)]
+pub(super) fn fill_rectangle(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, brush): (ComObject, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::FillRectangle";
-    drawn_rect(ctx, API, (this, rect), Some(brush), |ctx, rect| {
-        paint(ctx, API, this, |dll, canvas| inked(dll, API, brush, (&canvas, canvas.place(rect).map_err(D2d1Case::from))))
+    drawn_rect(ctx, API, (this.0, rect), Some(brush.0), |ctx, rect| {
+        paint(ctx, API, this.0, |dll, canvas| inked(dll, API, brush.0, (&canvas, canvas.place(rect).map_err(D2d1Case::from))))
     })
 }
 
@@ -229,10 +230,10 @@ fn fill(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, brush): (u32, u32
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn fill_ellipse(ctx: &mut Ctx<'_, '_, D2d1>, (this, ellipse, brush): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, ComObject)) -> Result<Reply, End>)]
+pub(super) fn fill_ellipse(ctx: &mut Ctx<'_, '_, D2d1>, (this, ellipse, brush): (ComObject, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::FillEllipse";
-    drawn_rect(ctx, API, (this, ellipse), Some(brush), |ctx, ellipse| fill(ctx, API, (this, brush), &Figure::of(Outline::ellipse(ellipse))))
+    drawn_rect(ctx, API, (this.0, ellipse), Some(brush.0), |ctx, ellipse| fill(ctx, API, (this.0, brush.0), &Figure::of(Outline::ellipse(ellipse))))
 }
 
 /// 図形のオブジェクト `geometry` の図形。
@@ -298,18 +299,18 @@ pub(super) fn drawable_shape(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (th
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn fill_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, geometry, brush, mask): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, ComObject, Hbitmap)) -> Result<Reply, End>)]
+pub(super) fn fill_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, geometry, brush, mask): (ComObject, ComObject, ComObject, Hbitmap)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::FillGeometry";
-    if !ready(ctx, API, this, Some(brush))? {
+    if !ready(ctx, API, this.0, Some(brush.0))? {
         return Ok(Reply::Return(0));
     }
-    if mask != 0 {
-        change(ctx, API, this)?.record(INCOMPATIBLE_BRUSHES);
+    if mask.0 != 0 {
+        change(ctx, API, this.0)?.record(INCOMPATIBLE_BRUSHES);
         return Ok(Reply::Return(0));
     }
-    match drawable_shape(ctx, API, (this, geometry))? {
-        Some(figure) => fill(ctx, API, (this, brush), &figure),
+    match drawable_shape(ctx, API, (this.0, geometry.0))? {
+        Some(figure) => fill(ctx, API, (this.0, brush.0), &figure),
         None => Ok(Reply::Return(0)),
     }
 }
@@ -334,8 +335,8 @@ fn spread(canvas: &Canvas, drawing: Drawing, place: Option<[Real; 4]>, source: O
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32, Va, Real, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, bitmap, place, opacity, sampling, source): (u32, u32, Va, Real, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, Va, Real, EnumNumber, Va)) -> Result<Reply, End>)]
+pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, bitmap, place, opacity, sampling, source): (ComObject, ComObject, Va, Real, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::DrawBitmap";
     let place = match optional::<4>(ctx, place)? {
         Ok(place) => place.map(reals),
@@ -345,21 +346,21 @@ pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, bitmap, place, opa
         Ok(source) => source.map(reals),
         Err(raised) => return Ok(raised),
     };
-    if !ready(ctx, API, this, Some(bitmap))? {
+    if !ready(ctx, API, this.0, Some(bitmap.0))? {
         return Ok(Reply::Return(0));
     }
-    let held = change(ctx, API, this)?;
-    if sampling > LAST_SAMPLING {
+    let held = change(ctx, API, this.0)?;
+    if sampling.0 > LAST_SAMPLING {
         held.record(E_INVALIDARG);
         return Ok(Reply::Return(0));
     }
-    if held.place == Place::Bitmap(bitmap) {
+    if held.place == Place::Bitmap(bitmap.0) {
         held.record(BOUND_AS_TARGET);
         return Ok(Reply::Return(0));
     }
-    paint(ctx, API, this, |dll, canvas| {
-        let Thing::Bitmap(held) = thing(dll, API, bitmap)?.1 else { return Err(stranger(API)) };
-        let drawing = Drawing { image: held.image.clone(), scale: held.scale, opacity, linear: sampling == LAST_SAMPLING, opaque: false };
+    paint(ctx, API, this.0, |dll, canvas| {
+        let Thing::Bitmap(held) = thing(dll, API, bitmap.0)?.1 else { return Err(stranger(API)) };
+        let drawing = Drawing { image: held.image.clone(), scale: held.scale, opacity, linear: sampling.0 == LAST_SAMPLING, opaque: false };
         let planned = spread(&canvas, drawing, place, source).map_err(|case| unsupported(API, case))?;
         Ok(planned.map(|(placed, source)| Step::Fill(placed, Box::new(source))))
     })
@@ -374,16 +375,16 @@ pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, bitmap, place, opa
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn push_axis_aligned_clip(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, mode): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, EnumNumber)) -> Result<Reply, End>)]
+pub(super) fn push_axis_aligned_clip(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, mode): (ComObject, Va, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::PushAxisAlignedClip";
-    drawn_rect(ctx, API, (this, rect), None, |ctx, rect| {
-        let held = change(ctx, API, this)?;
-        if mode > super::state::LAST_SMOOTHING {
+    drawn_rect(ctx, API, (this.0, rect), None, |ctx, rect| {
+        let held = change(ctx, API, this.0)?;
+        if mode.0 > super::state::LAST_SMOOTHING {
             held.record(E_INVALIDARG);
             return Ok(Reply::Return(0));
         }
-        let canvas = Canvas { smooth: mode == 0, ..held.canvas() };
+        let canvas = Canvas { smooth: mode.0 == 0, ..held.canvas() };
         let clip = Clip::new(&canvas, rect).map_err(|case| unsupported(API, D2d1Case::from(case)))?;
         held.scene.push();
         held.queue.add(Step::Push(clip));
@@ -400,11 +401,11 @@ pub(super) fn push_axis_aligned_clip(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, m
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn pop_axis_aligned_clip(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn pop_axis_aligned_clip(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::PopAxisAlignedClip";
-    if ready(ctx, API, this, None)? {
-        let Target { scene, state, queue, .. } = change(ctx, API, this)?;
+    if ready(ctx, API, this.0, None)? {
+        let Target { scene, state, queue, .. } = change(ctx, API, this.0)?;
         if scene.pop(state.tags) {
             queue.add(Step::Pop);
         }

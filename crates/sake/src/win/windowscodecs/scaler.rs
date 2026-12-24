@@ -23,6 +23,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, Dll, api, unsupported};
+use crate::win::args::{ComObject, EnumNumber, Extent};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::{Interface, Slot};
 
@@ -31,15 +32,15 @@ pub static IWICBITMAPSCALER: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICBitmapScaler",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", get_size)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", get_pixel_format)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", get_resolution)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapScaler::Initialize", initialize)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", typed get_size)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", typed get_pixel_format)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", typed get_resolution)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", typed copy_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", typed copy_pixels)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapScaler::Initialize", typed initialize)),
     ],
 };
 
@@ -125,9 +126,9 @@ impl Scaling {
 /// - 失敗: 変えうる ctx — 源のパレットを遅れて写す途中で止まり、参照の数があふれれば止まる。断った初期化は何も残さない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, width, height, mode): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    settled(initialized(ctx, this, under, Size { width, height }, mode))
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Extent, Extent, EnumNumber)) -> Result<Reply, End>)]
+fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, width, height, mode): (ComObject, ComObject, Extent, Extent, EnumNumber)) -> Result<Reply, End> {
+    settled(initialized(ctx, this.0, under.0, Size { width: width.0, height: height.0 }, mode.0))
 }
 
 /// [`initialize`] の中身。

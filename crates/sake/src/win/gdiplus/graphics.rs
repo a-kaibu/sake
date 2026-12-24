@@ -8,6 +8,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::{Coord, EnumNumber, GpGraphics, GpImage, Hdc, Number};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::gdiplus::Gdiplus;
@@ -17,30 +18,31 @@ use crate::win::gdiplus::needs;
 use crate::win::gdiplus::objects;
 use crate::win::real::Real;
 use crate::win::gdiplus::status::Status;
+use crate::win::user32::Hwnd;
 
 /// 描く先の関数。
 pub static APIS: [Api; 21] = [
-    api!(Gdiplus, "GdipCreateFromHDC", create_from_dc),
-    api!(Gdiplus, "GdipCreateFromHWND", create_from_window),
-    api!(Gdiplus, "GdipDeleteGraphics", delete_graphics),
-    api!(Gdiplus, "GdipFlush", flush),
-    api!(Gdiplus, "GdipGetCompositingQuality", get_compositing_quality),
-    api!(Gdiplus, "GdipGetImageGraphicsContext", get_image_graphics_context),
-    api!(Gdiplus, "GdipGetInterpolationMode", get_interpolation_mode),
-    api!(Gdiplus, "GdipGetPageScale", get_page_scale),
-    api!(Gdiplus, "GdipGetPageUnit", get_page_unit),
-    api!(Gdiplus, "GdipGetRenderingOrigin", get_rendering_origin),
-    api!(Gdiplus, "GdipGetSmoothingMode", get_smoothing_mode),
-    api!(Gdiplus, "GdipGetTextContrast", get_text_contrast),
-    api!(Gdiplus, "GdipGetTextRenderingHint", get_text_rendering_hint),
-    api!(Gdiplus, "GdipSetCompositingQuality", set_compositing_quality),
-    api!(Gdiplus, "GdipSetInterpolationMode", set_interpolation_mode),
-    api!(Gdiplus, "GdipSetPageScale", set_page_scale),
-    api!(Gdiplus, "GdipSetPageUnit", set_page_unit),
-    api!(Gdiplus, "GdipSetRenderingOrigin", set_rendering_origin),
-    api!(Gdiplus, "GdipSetSmoothingMode", set_smoothing_mode),
-    api!(Gdiplus, "GdipSetTextContrast", set_text_contrast),
-    api!(Gdiplus, "GdipSetTextRenderingHint", set_text_rendering_hint),
+    api!(Gdiplus, "GdipCreateFromHDC", typed create_from_dc),
+    api!(Gdiplus, "GdipCreateFromHWND", typed create_from_window),
+    api!(Gdiplus, "GdipDeleteGraphics", typed delete_graphics),
+    api!(Gdiplus, "GdipFlush", typed flush),
+    api!(Gdiplus, "GdipGetCompositingQuality", typed get_compositing_quality),
+    api!(Gdiplus, "GdipGetImageGraphicsContext", typed get_image_graphics_context),
+    api!(Gdiplus, "GdipGetInterpolationMode", typed get_interpolation_mode),
+    api!(Gdiplus, "GdipGetPageScale", typed get_page_scale),
+    api!(Gdiplus, "GdipGetPageUnit", typed get_page_unit),
+    api!(Gdiplus, "GdipGetRenderingOrigin", typed get_rendering_origin),
+    api!(Gdiplus, "GdipGetSmoothingMode", typed get_smoothing_mode),
+    api!(Gdiplus, "GdipGetTextContrast", typed get_text_contrast),
+    api!(Gdiplus, "GdipGetTextRenderingHint", typed get_text_rendering_hint),
+    api!(Gdiplus, "GdipSetCompositingQuality", typed set_compositing_quality),
+    api!(Gdiplus, "GdipSetInterpolationMode", typed set_interpolation_mode),
+    api!(Gdiplus, "GdipSetPageScale", typed set_page_scale),
+    api!(Gdiplus, "GdipSetPageUnit", typed set_page_unit),
+    api!(Gdiplus, "GdipSetRenderingOrigin", typed set_rendering_origin),
+    api!(Gdiplus, "GdipSetSmoothingMode", typed set_smoothing_mode),
+    api!(Gdiplus, "GdipSetTextContrast", typed set_text_contrast),
+    api!(Gdiplus, "GdipSetTextRenderingHint", typed set_text_rendering_hint),
 ];
 
 /// 描いた画素の行き先。
@@ -232,14 +234,14 @@ fn adjust<F: FnOnce(&mut Graphics) -> Result<(), Status>>(ctx: &mut Ctx<'_, '_, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn create_from_dc(ctx: &mut Ctx<'_, '_, Gdiplus>, (dc, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Hdc, Va)) -> Result<Reply, End>)]
+fn create_from_dc(ctx: &mut Ctx<'_, '_, Gdiplus>, (dc, out): (Hdc, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateFromHDC";
     if let Some(status) = objects::refused_output(ctx, out) {
         return Ok(status.reply());
     }
-    match needs::is_dc(ctx, dc) {
-        Some(true) => return objects::give_object(ctx, API, Graphics::on(Target::Dc(dc)), out),
+    match needs::is_dc(ctx, dc.0) {
+        Some(true) => return objects::give_object(ctx, API, Graphics::on(Target::Dc(dc.0)), out),
         Some(false) => {}
         None => ctx.set_last_error(WinError::INVALID_HANDLE)?,
     }
@@ -255,16 +257,16 @@ fn create_from_dc(ctx: &mut Ctx<'_, '_, Gdiplus>, (dc, out): (u32, Va)) -> Resul
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn create_from_window(ctx: &mut Ctx<'_, '_, Gdiplus>, (window, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn create_from_window(ctx: &mut Ctx<'_, '_, Gdiplus>, (window, out): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateFromHWND";
     if let Some(status) = objects::refused_output(ctx, out) {
         return Ok(status.reply());
     }
-    if window == 0 || needs::has_window(ctx, window) {
-        return objects::give_object(ctx, API, Graphics::on(Target::Window(window)), out);
+    if window.0 == 0 || needs::has_window(ctx, window.0) {
+        return objects::give_object(ctx, API, Graphics::on(Target::Window(window.0)), out);
     }
-    let error = needs::absent_window(ctx, window)?;
+    let error = needs::absent_window(ctx, window.0)?;
     ctx.set_last_error(error)?;
     objects::give_nothing(ctx, Status::OutOfMemory, out)
 }
@@ -278,9 +280,9 @@ fn create_from_window(ctx: &mut Ctx<'_, '_, Gdiplus>, (window, out): (u32, Va)) 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn delete_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics,): (u32,)) -> Result<Reply, End> {
-    objects::discard_object::<Graphics>(ctx, "GdipDeleteGraphics", graphics)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics,)) -> Result<Reply, End>)]
+fn delete_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics,): (GpGraphics,)) -> Result<Reply, End> {
+    objects::discard_object::<Graphics>(ctx, "GdipDeleteGraphics", graphics.0)
 }
 
 /// `GdipFlush(描く先, 待ち方)`。
@@ -292,9 +294,9 @@ fn delete_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics,): (u32,)) -> Resul
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn flush(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, _intention): (u32, u32)) -> Result<Reply, End> {
-    let held = objects::held_object::<Graphics>(ctx, "GdipFlush", graphics)?;
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
+fn flush(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, _intention): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
+    let held = objects::held_object::<Graphics>(ctx, "GdipFlush", graphics.0)?;
     Ok(held.err().unwrap_or(Status::Ok).reply())
 }
 
@@ -307,9 +309,9 @@ fn flush(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, _intention): (u32, u32)) -> 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_compositing_quality(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (u32, Va)) -> Result<Reply, End> {
-    objects::tell(ctx, "GdipGetCompositingQuality", graphics, out, |held: &Graphics| Ok(held.quality))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
+fn get_compositing_quality(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetCompositingQuality", graphics.0, out, |held: &Graphics| Ok(held.quality))
 }
 
 /// `GdipGetImageGraphicsContext(絵, 出力先)`。
@@ -321,14 +323,14 @@ fn get_compositing_quality(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_image_graphics_context(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va)) -> Result<Reply, End>)]
+fn get_image_graphics_context(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpImage, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetImageGraphicsContext";
     if out.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    match image::paintable(ctx, API, image)? {
-        Ok(true) => objects::give_object(ctx, API, Graphics::on(Target::Image(image)), out),
+    match image::paintable(ctx, API, image.0)? {
+        Ok(true) => objects::give_object(ctx, API, Graphics::on(Target::Image(image.0)), out),
         Ok(false) => objects::give_nothing(ctx, Status::OutOfMemory, out),
         Err(status) => Ok(status.reply()),
     }
@@ -343,9 +345,9 @@ fn get_image_graphics_context(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_interpolation_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (u32, Va)) -> Result<Reply, End> {
-    match objects::held_object::<Graphics>(ctx, "GdipGetInterpolationMode", graphics)? {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
+fn get_interpolation_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
+    match objects::held_object::<Graphics>(ctx, "GdipGetInterpolationMode", graphics.0)? {
         Ok(held) => Ok(ctx.write_or_raise(out, &held.interpolation.to_le_bytes())?.err().unwrap_or(Status::Ok.reply())),
         Err(status) => Ok(status.reply()),
     }
@@ -360,9 +362,9 @@ fn get_interpolation_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (u32,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_page_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (u32, Va)) -> Result<Reply, End> {
-    objects::tell(ctx, "GdipGetPageScale", graphics, out, |held: &Graphics| Ok(held.page.scale.bits()))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
+fn get_page_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetPageScale", graphics.0, out, |held: &Graphics| Ok(held.page.scale.bits()))
 }
 
 /// `GdipGetPageUnit(描く先, 出力先)`。
@@ -374,9 +376,9 @@ fn get_page_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (u32, Va)) ->
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_page_unit(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (u32, Va)) -> Result<Reply, End> {
-    objects::tell(ctx, "GdipGetPageUnit", graphics, out, |held: &Graphics| Ok(held.page.unit.number()))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
+fn get_page_unit(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetPageUnit", graphics.0, out, |held: &Graphics| Ok(held.page.unit.number()))
 }
 
 /// `GdipGetRenderingOrigin(描く先, x の出力先, y の出力先)`。
@@ -388,9 +390,9 @@ fn get_page_unit(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (u32, Va)) -> 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn get_rendering_origin(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, across, down): (u32, Va, Va)) -> Result<Reply, End> {
-    let [x, y] = match objects::held_for_output::<Graphics>(ctx, "GdipGetRenderingOrigin", graphics, across)? {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va, Va)) -> Result<Reply, End>)]
+fn get_rendering_origin(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, across, down): (GpGraphics, Va, Va)) -> Result<Reply, End> {
+    let [x, y] = match objects::held_for_output::<Graphics>(ctx, "GdipGetRenderingOrigin", graphics.0, across)? {
         Ok(held) => held.origin,
         Err(status) => return Ok(status.reply()),
     };
@@ -412,9 +414,9 @@ fn get_rendering_origin(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, across, down)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_smoothing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (u32, Va)) -> Result<Reply, End> {
-    objects::tell(ctx, "GdipGetSmoothingMode", graphics, out, |held: &Graphics| Ok(held.smoothing))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
+fn get_smoothing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetSmoothingMode", graphics.0, out, |held: &Graphics| Ok(held.smoothing))
 }
 
 /// `GdipGetTextContrast(描く先, 出力先)`。
@@ -426,9 +428,9 @@ fn get_smoothing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (u32, Va)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_text_contrast(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (u32, Va)) -> Result<Reply, End> {
-    objects::tell(ctx, "GdipGetTextContrast", graphics, out, |held: &Graphics| Ok(held.contrast))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
+fn get_text_contrast(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetTextContrast", graphics.0, out, |held: &Graphics| Ok(held.contrast))
 }
 
 /// `GdipGetTextRenderingHint(描く先, 出力先)`。
@@ -440,9 +442,9 @@ fn get_text_contrast(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (u32, Va))
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_text_rendering_hint(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (u32, Va)) -> Result<Reply, End> {
-    objects::tell(ctx, "GdipGetTextRenderingHint", graphics, out, |held: &Graphics| Ok(held.hint))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
+fn get_text_rendering_hint(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetTextRenderingHint", graphics.0, out, |held: &Graphics| Ok(held.hint))
 }
 
 /// `GdipSetCompositingQuality(描く先, 色の混ぜ方の質)`。
@@ -454,10 +456,10 @@ fn get_text_rendering_hint(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (u32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_compositing_quality(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (u32, u32)) -> Result<Reply, End> {
-    adjust(ctx, "GdipSetCompositingQuality", graphics, |held| {
-        held.quality = value;
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
+fn set_compositing_quality(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
+    adjust(ctx, "GdipSetCompositingQuality", graphics.0, |held| {
+        held.quality = value.0;
         Ok(())
     })
 }
@@ -471,9 +473,9 @@ fn set_compositing_quality(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_interpolation_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (u32, u32)) -> Result<Reply, End> {
-    adjust(ctx, "GdipSetInterpolationMode", graphics, |held| held.set_interpolation(value))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
+fn set_interpolation_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
+    adjust(ctx, "GdipSetInterpolationMode", graphics.0, |held| held.set_interpolation(value.0))
 }
 
 /// `GdipSetPageScale(描く先, 倍率)`。
@@ -485,9 +487,9 @@ fn set_interpolation_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real)) -> Result<Reply, End>)]
-fn set_page_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (u32, Real)) -> Result<Reply, End> {
-    adjust(ctx, "GdipSetPageScale", graphics, |held| held.set_scale(value))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Real)) -> Result<Reply, End>)]
+fn set_page_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics, Real)) -> Result<Reply, End> {
+    adjust(ctx, "GdipSetPageScale", graphics.0, |held| held.set_scale(value))
 }
 
 /// `GdipSetPageUnit(描く先, 長さの単位)`。
@@ -499,9 +501,9 @@ fn set_page_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (u32, Real)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_page_unit(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (u32, u32)) -> Result<Reply, End> {
-    adjust(ctx, "GdipSetPageUnit", graphics, |held| held.set_unit(value))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
+fn set_page_unit(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
+    adjust(ctx, "GdipSetPageUnit", graphics.0, |held| held.set_unit(value.0))
 }
 
 /// `GdipSetRenderingOrigin(描く先, x, y)`。
@@ -513,10 +515,10 @@ fn set_page_unit(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (u32, u32)) 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn set_rendering_origin(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y): (u32, u32, u32)) -> Result<Reply, End> {
-    adjust(ctx, "GdipSetRenderingOrigin", graphics, |held| {
-        held.origin = [x, y];
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Coord, Coord)) -> Result<Reply, End>)]
+fn set_rendering_origin(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y): (GpGraphics, Coord, Coord)) -> Result<Reply, End> {
+    adjust(ctx, "GdipSetRenderingOrigin", graphics.0, |held| {
+        held.origin = [x.0, y.0];
         Ok(())
     })
 }
@@ -530,9 +532,9 @@ fn set_rendering_origin(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y): (u32, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_smoothing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (u32, u32)) -> Result<Reply, End> {
-    adjust(ctx, "GdipSetSmoothingMode", graphics, |held| held.set_smoothing(value))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
+fn set_smoothing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
+    adjust(ctx, "GdipSetSmoothingMode", graphics.0, |held| held.set_smoothing(value.0))
 }
 
 /// `GdipSetTextContrast(描く先, 文字の濃さの強め方)`。
@@ -544,9 +546,9 @@ fn set_smoothing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (u32, u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_text_contrast(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (u32, u32)) -> Result<Reply, End> {
-    adjust(ctx, "GdipSetTextContrast", graphics, |held| held.set_contrast(value))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Number)) -> Result<Reply, End>)]
+fn set_text_contrast(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics, Number)) -> Result<Reply, End> {
+    adjust(ctx, "GdipSetTextContrast", graphics.0, |held| held.set_contrast(value.0))
 }
 
 /// `GdipSetTextRenderingHint(描く先, 文字の滑らかさ)`。
@@ -558,7 +560,7 @@ fn set_text_contrast(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (u32, u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_text_rendering_hint(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (u32, u32)) -> Result<Reply, End> {
-    adjust(ctx, "GdipSetTextRenderingHint", graphics, |held| held.set_hint(value))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
+fn set_text_rendering_hint(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
+    adjust(ctx, "GdipSetTextRenderingHint", graphics.0, |held| held.set_hint(value.0))
 }

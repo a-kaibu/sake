@@ -14,6 +14,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::{DataLength, EnumNumber, GpMatrix};
 use crate::win::ctx::Ctx;
 use crate::win::env::abi;
 use crate::win::gdiplus::Gdiplus;
@@ -26,27 +27,27 @@ pub(super) use self::rules::Order;
 
 /// 行列の関数。
 pub static APIS: [Api; 21] = [
-    api!(Gdiplus, "GdipCloneMatrix", clone_matrix),
-    api!(Gdiplus, "GdipCreateMatrix", create_matrix),
-    api!(Gdiplus, "GdipCreateMatrix2", create_matrix2),
-    api!(Gdiplus, "GdipCreateMatrix3", create_matrix3),
-    api!(Gdiplus, "GdipCreateMatrix3I", create_matrix3i),
-    api!(Gdiplus, "GdipDeleteMatrix", delete_matrix),
-    api!(Gdiplus, "GdipGetMatrixElements", get_matrix_elements),
-    api!(Gdiplus, "GdipInvertMatrix", invert_matrix),
-    api!(Gdiplus, "GdipIsMatrixEqual", is_matrix_equal),
-    api!(Gdiplus, "GdipIsMatrixIdentity", is_matrix_identity),
-    api!(Gdiplus, "GdipIsMatrixInvertible", is_matrix_invertible),
-    api!(Gdiplus, "GdipMultiplyMatrix", multiply_matrix),
-    api!(Gdiplus, "GdipRotateMatrix", rotate_matrix),
-    api!(Gdiplus, "GdipScaleMatrix", scale_matrix),
-    api!(Gdiplus, "GdipSetMatrixElements", set_matrix_elements),
-    api!(Gdiplus, "GdipShearMatrix", shear_matrix),
-    api!(Gdiplus, "GdipTransformMatrixPoints", transform_matrix_points),
-    api!(Gdiplus, "GdipTransformMatrixPointsI", transform_matrix_points_i),
-    api!(Gdiplus, "GdipTranslateMatrix", translate_matrix),
-    api!(Gdiplus, "GdipVectorTransformMatrixPoints", vector_transform_matrix_points),
-    api!(Gdiplus, "GdipVectorTransformMatrixPointsI", vector_transform_matrix_points_i),
+    api!(Gdiplus, "GdipCloneMatrix", typed clone_matrix),
+    api!(Gdiplus, "GdipCreateMatrix", typed create_matrix),
+    api!(Gdiplus, "GdipCreateMatrix2", typed create_matrix2),
+    api!(Gdiplus, "GdipCreateMatrix3", typed create_matrix3),
+    api!(Gdiplus, "GdipCreateMatrix3I", typed create_matrix3i),
+    api!(Gdiplus, "GdipDeleteMatrix", typed delete_matrix),
+    api!(Gdiplus, "GdipGetMatrixElements", typed get_matrix_elements),
+    api!(Gdiplus, "GdipInvertMatrix", typed invert_matrix),
+    api!(Gdiplus, "GdipIsMatrixEqual", typed is_matrix_equal),
+    api!(Gdiplus, "GdipIsMatrixIdentity", typed is_matrix_identity),
+    api!(Gdiplus, "GdipIsMatrixInvertible", typed is_matrix_invertible),
+    api!(Gdiplus, "GdipMultiplyMatrix", typed multiply_matrix),
+    api!(Gdiplus, "GdipRotateMatrix", typed rotate_matrix),
+    api!(Gdiplus, "GdipScaleMatrix", typed scale_matrix),
+    api!(Gdiplus, "GdipSetMatrixElements", typed set_matrix_elements),
+    api!(Gdiplus, "GdipShearMatrix", typed shear_matrix),
+    api!(Gdiplus, "GdipTransformMatrixPoints", typed transform_matrix_points),
+    api!(Gdiplus, "GdipTransformMatrixPointsI", typed transform_matrix_points_i),
+    api!(Gdiplus, "GdipTranslateMatrix", typed translate_matrix),
+    api!(Gdiplus, "GdipVectorTransformMatrixPoints", typed vector_transform_matrix_points),
+    api!(Gdiplus, "GdipVectorTransformMatrixPointsI", typed vector_transform_matrix_points_i),
 ];
 
 /// ポインタ `handle` の行列を、順の番号 `order` で `change` した行列にする。
@@ -242,10 +243,10 @@ fn create_matrix3i(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va, Va)) -> Result
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn clone_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Va)) -> Result<Reply, End>)]
+fn clone_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (GpMatrix, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCloneMatrix";
-    match held_for_output::<Matrix>(ctx, API, matrix, out)? {
+    match held_for_output::<Matrix>(ctx, API, matrix.0, out)? {
         Ok(matrix) => objects::give_object(ctx, API, matrix, out),
         Err(status) => Ok(status.reply()),
     }
@@ -260,9 +261,9 @@ fn clone_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (u32, Va)) -> Res
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn delete_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (handle,): (u32,)) -> Result<Reply, End> {
-    objects::discard_object::<Matrix>(ctx, "GdipDeleteMatrix", handle)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix,)) -> Result<Reply, End>)]
+fn delete_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (handle,): (GpMatrix,)) -> Result<Reply, End> {
+    objects::discard_object::<Matrix>(ctx, "GdipDeleteMatrix", handle.0)
 }
 
 /// `GdipSetMatrixElements(行列, m11, m12, m21, m22, dx, dy)`。
@@ -274,10 +275,10 @@ fn delete_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (handle,): (u32,)) -> Result<Re
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Real, Real, Real, Real, Real)) -> Result<Reply, End>)]
-fn set_matrix_elements(ctx: &mut Ctx<'_, '_, Gdiplus>, (handle, m11, m12, m21, m22, dx, dy): (u32, Real, Real, Real, Real, Real, Real)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Real, Real, Real, Real, Real, Real)) -> Result<Reply, End>)]
+fn set_matrix_elements(ctx: &mut Ctx<'_, '_, Gdiplus>, (handle, m11, m12, m21, m22, dx, dy): (GpMatrix, Real, Real, Real, Real, Real, Real)) -> Result<Reply, End> {
     const API: &str = "GdipSetMatrixElements";
-    match objects::held_mut::<Matrix>(ctx, API, handle)? {
+    match objects::held_mut::<Matrix>(ctx, API, handle.0)? {
         Ok(matrix) => {
             *matrix = Matrix::of([m11, m12, m21, m22, dx, dy]);
             Ok(Status::Ok.reply())
@@ -295,10 +296,10 @@ fn set_matrix_elements(ctx: &mut Ctx<'_, '_, Gdiplus>, (handle, m11, m12, m21, m
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_matrix_elements(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Va)) -> Result<Reply, End>)]
+fn get_matrix_elements(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (GpMatrix, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetMatrixElements";
-    let matrix = match held_for_output::<Matrix>(ctx, API, matrix, out)? {
+    let matrix = match held_for_output::<Matrix>(ctx, API, matrix.0, out)? {
         Ok(matrix) => matrix,
         Err(status) => return Ok(status.reply()),
     };
@@ -315,17 +316,17 @@ fn get_matrix_elements(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (u32, Va))
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn multiply_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, by, order): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, GpMatrix, EnumNumber)) -> Result<Reply, End>)]
+fn multiply_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, by, order): (GpMatrix, GpMatrix, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "GdipMultiplyMatrix";
-    let factor = match held_object::<Matrix>(ctx, API, by)? {
+    let factor = match held_object::<Matrix>(ctx, API, by.0)? {
         Ok(factor) => factor,
         Err(status) => return Ok(status.reply()),
     };
     if matrix == by {
         return Ok(Status::ObjectBusy.reply());
     }
-    change(ctx, API, matrix, order, |matrix, order| matrix.multiplied(&factor, order))
+    change(ctx, API, matrix.0, order.0, |matrix, order| matrix.multiplied(&factor, order))
 }
 
 /// `GdipTranslateMatrix(行列, x, y, 順)`。
@@ -337,10 +338,10 @@ fn multiply_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, by, order): (u32, u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Real, u32)) -> Result<Reply, End>)]
-fn translate_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, x, y, order): (u32, Real, Real, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Real, Real, EnumNumber)) -> Result<Reply, End>)]
+fn translate_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, x, y, order): (GpMatrix, Real, Real, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "GdipTranslateMatrix";
-    change(ctx, API, matrix, order, |matrix, order| matrix.translated(x, y, order))
+    change(ctx, API, matrix.0, order.0, |matrix, order| matrix.translated(x, y, order))
 }
 
 /// `GdipScaleMatrix(行列, x, y, 順)`。
@@ -352,10 +353,10 @@ fn translate_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, x, y, order): (u32,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Real, u32)) -> Result<Reply, End>)]
-fn scale_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, x, y, order): (u32, Real, Real, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Real, Real, EnumNumber)) -> Result<Reply, End>)]
+fn scale_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, x, y, order): (GpMatrix, Real, Real, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "GdipScaleMatrix";
-    change(ctx, API, matrix, order, |matrix, order| matrix.scaled(x, y, order))
+    change(ctx, API, matrix.0, order.0, |matrix, order| matrix.scaled(x, y, order))
 }
 
 /// `GdipShearMatrix(行列, x, y, 順)`。
@@ -367,10 +368,10 @@ fn scale_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, x, y, order): (u32, Rea
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Real, u32)) -> Result<Reply, End>)]
-fn shear_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, x, y, order): (u32, Real, Real, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Real, Real, EnumNumber)) -> Result<Reply, End>)]
+fn shear_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, x, y, order): (GpMatrix, Real, Real, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "GdipShearMatrix";
-    change(ctx, API, matrix, order, |matrix, order| matrix.sheared(x, y, order))
+    change(ctx, API, matrix.0, order.0, |matrix, order| matrix.sheared(x, y, order))
 }
 
 /// `GdipRotateMatrix(行列, 度, 順)`。
@@ -382,10 +383,10 @@ fn shear_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, x, y, order): (u32, Rea
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, u32)) -> Result<Reply, End>)]
-fn rotate_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, degrees, order): (u32, Real, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Real, EnumNumber)) -> Result<Reply, End>)]
+fn rotate_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, degrees, order): (GpMatrix, Real, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "GdipRotateMatrix";
-    change(ctx, API, matrix, order, |matrix, order| matrix.rotated(degrees, order))
+    change(ctx, API, matrix.0, order.0, |matrix, order| matrix.rotated(degrees, order))
 }
 
 /// `GdipInvertMatrix(行列)`。
@@ -397,10 +398,10 @@ fn rotate_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, degrees, order): (u32,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn invert_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (handle,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix,)) -> Result<Reply, End>)]
+fn invert_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (handle,): (GpMatrix,)) -> Result<Reply, End> {
     const API: &str = "GdipInvertMatrix";
-    match objects::held_mut::<Matrix>(ctx, API, handle)? {
+    match objects::held_mut::<Matrix>(ctx, API, handle.0)? {
         Ok(matrix) => {
             let Some(inverse) = matrix.inverted() else { return Ok(Status::InvalidParameter.reply()) };
             *matrix = inverse;
@@ -419,10 +420,10 @@ fn invert_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (handle,): (u32,)) -> Result<Re
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, i32)) -> Result<Reply, End>)]
-fn transform_matrix_points(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, points, count): (u32, Va, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Va, DataLength)) -> Result<Reply, End>)]
+fn transform_matrix_points(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, points, count): (GpMatrix, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GdipTransformMatrixPoints";
-    move_points(ctx, API, (matrix, points, count), Matrix::point)
+    move_points(ctx, API, (matrix.0, points, count.0.cast_signed()), Matrix::point)
 }
 
 /// `GdipTransformMatrixPointsI(行列, INT の点, 数)`。
@@ -434,11 +435,11 @@ fn transform_matrix_points(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, points, coun
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, i32)) -> Result<Reply, End>)]
-fn transform_matrix_points_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, points, count): (u32, Va, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Va, DataLength)) -> Result<Reply, End>)]
+fn transform_matrix_points_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, points, count): (GpMatrix, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GdipTransformMatrixPointsI";
-    let Ok(count) = usize::try_from(count) else { return Ok(Status::OutOfMemory.reply()) };
-    move_whole_points(ctx, API, (matrix, points, count), Matrix::point)
+    let Ok(count) = usize::try_from(count.0.cast_signed()) else { return Ok(Status::OutOfMemory.reply()) };
+    move_whole_points(ctx, API, (matrix.0, points, count), Matrix::point)
 }
 
 /// `GdipVectorTransformMatrixPoints(行列, REAL の点, 数)`。
@@ -450,10 +451,10 @@ fn transform_matrix_points_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, points, co
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, i32)) -> Result<Reply, End>)]
-fn vector_transform_matrix_points(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, points, count): (u32, Va, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Va, DataLength)) -> Result<Reply, End>)]
+fn vector_transform_matrix_points(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, points, count): (GpMatrix, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GdipVectorTransformMatrixPoints";
-    move_points(ctx, API, (matrix, points, count), Matrix::vector)
+    move_points(ctx, API, (matrix.0, points, count.0.cast_signed()), Matrix::vector)
 }
 
 /// `GdipVectorTransformMatrixPointsI(行列, INT の点, 数)`。
@@ -465,14 +466,14 @@ fn vector_transform_matrix_points(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, point
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, i32)) -> Result<Reply, End>)]
-fn vector_transform_matrix_points_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, points, count): (u32, Va, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Va, DataLength)) -> Result<Reply, End>)]
+fn vector_transform_matrix_points_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, points, count): (GpMatrix, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GdipVectorTransformMatrixPointsI";
-    let count = match usize::try_from(count) {
-        Ok(count) if matrix != 0 && points.get() != 0 => count,
+    let count = match usize::try_from(count.0.cast_signed()) {
+        Ok(count) if matrix.0 != 0 && points.get() != 0 => count,
         _ => return Ok(Status::InvalidParameter.reply()),
     };
-    move_whole_points(ctx, API, (matrix, points, count), Matrix::vector)
+    move_whole_points(ctx, API, (matrix.0, points, count), Matrix::vector)
 }
 
 /// `GdipIsMatrixInvertible(行列, BOOL の出力先)`。
@@ -484,10 +485,10 @@ fn vector_transform_matrix_points_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, poi
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn is_matrix_invertible(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Va)) -> Result<Reply, End>)]
+fn is_matrix_invertible(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (GpMatrix, Va)) -> Result<Reply, End> {
     const API: &str = "GdipIsMatrixInvertible";
-    objects::tell(ctx, API, matrix, out, |matrix: &Matrix| Ok(u32::from(matrix.inverted().is_some())))
+    objects::tell(ctx, API, matrix.0, out, |matrix: &Matrix| Ok(u32::from(matrix.inverted().is_some())))
 }
 
 /// `GdipIsMatrixIdentity(行列, BOOL の出力先)`。
@@ -499,10 +500,10 @@ fn is_matrix_invertible(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (u32, Va)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn is_matrix_identity(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Va)) -> Result<Reply, End>)]
+fn is_matrix_identity(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (GpMatrix, Va)) -> Result<Reply, End> {
     const API: &str = "GdipIsMatrixIdentity";
-    objects::tell(ctx, API, matrix, out, |matrix: &Matrix| Ok(u32::from(matrix.is_identity())))
+    objects::tell(ctx, API, matrix.0, out, |matrix: &Matrix| Ok(u32::from(matrix.is_identity())))
 }
 
 /// `GdipIsMatrixEqual(行列, 比べる行列, BOOL の出力先)`。
@@ -514,12 +515,12 @@ fn is_matrix_identity(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (u32, Va)) 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn is_matrix_equal(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, other, out): (u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, GpMatrix, Va)) -> Result<Reply, End>)]
+fn is_matrix_equal(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, other, out): (GpMatrix, GpMatrix, Va)) -> Result<Reply, End> {
     const API: &str = "GdipIsMatrixEqual";
-    let against = match held_object::<Matrix>(ctx, API, other)? {
+    let against = match held_object::<Matrix>(ctx, API, other.0)? {
         Ok(against) => against,
         Err(status) => return Ok(status.reply()),
     };
-    objects::tell(ctx, API, matrix, out, |elements: &Matrix| Ok(u32::from(matrix == other || elements.equals(&against))))
+    objects::tell(ctx, API, matrix.0, out, |elements: &Matrix| Ok(u32::from(matrix == other || elements.equals(&against))))
 }

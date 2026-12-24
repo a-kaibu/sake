@@ -13,111 +13,113 @@ use crate::end::End;
 use crate::guest::{Va, len32};
 use crate::win::api::{Api, api};
 use crate::win::callback::{Arg, Callback, Then};
+use crate::win::args::Passed;
+use crate::win::args::ComObject;
 use crate::win::ctx::Ctx;
 use crate::win::{Reply, state};
 
 /// 関数の表。型の引数は、呼ぶメソッドの表の番号、0 を拒む引数 (下の位から)、引数の数。
 pub static APIS: [Api; 100] = [
-    api!(Windowscodecs, "IPropertyBag2_Write_Proxy", passed_on::<4, 0b1, 4>),
-    api!(Windowscodecs, "IWICBitmapClipper_Initialize_Proxy", passed_on::<8, 0b1, 3>),
-    api!(Windowscodecs, "IWICBitmapCodecInfo_DoesSupportAnimation_Proxy", passed_on::<18, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapCodecInfo_DoesSupportLossless_Proxy", passed_on::<20, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapCodecInfo_DoesSupportMultiframe_Proxy", passed_on::<21, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapCodecInfo_GetContainerFormat_Proxy", passed_on::<11, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapCodecInfo_GetDeviceManufacturer_Proxy", passed_on::<14, 0b1, 4>),
-    api!(Windowscodecs, "IWICBitmapCodecInfo_GetDeviceModels_Proxy", passed_on::<15, 0b1, 4>),
-    api!(Windowscodecs, "IWICBitmapCodecInfo_GetFileExtensions_Proxy", passed_on::<17, 0b1, 4>),
-    api!(Windowscodecs, "IWICBitmapCodecInfo_GetMimeTypes_Proxy", passed_on::<16, 0b1, 4>),
-    api!(Windowscodecs, "IWICBitmapDecoder_CopyPalette_Proxy", passed_on::<7, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapDecoder_GetColorContexts_Proxy", passed_on::<10, 0b1, 4>),
-    api!(Windowscodecs, "IWICBitmapDecoder_GetDecoderInfo_Proxy", passed_on::<6, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapDecoder_GetFrameCount_Proxy", passed_on::<12, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapDecoder_GetFrame_Proxy", passed_on::<13, 0b1, 3>),
-    api!(Windowscodecs, "IWICBitmapDecoder_GetMetadataQueryReader_Proxy", passed_on::<8, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapDecoder_GetPreview_Proxy", passed_on::<9, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapDecoder_GetThumbnail_Proxy", passed_on::<11, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapEncoder_Commit_Proxy", passed_on::<11, 0b1, 1>),
-    api!(Windowscodecs, "IWICBitmapEncoder_CreateNewFrame_Proxy", passed_on::<10, 0b11, 3>),
-    api!(Windowscodecs, "IWICBitmapEncoder_GetEncoderInfo_Proxy", passed_on::<5, 0b11, 2>),
-    api!(Windowscodecs, "IWICBitmapEncoder_GetMetadataQueryWriter_Proxy", passed_on::<12, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapEncoder_Initialize_Proxy", passed_on::<3, 0b11, 3>),
-    api!(Windowscodecs, "IWICBitmapEncoder_SetPalette_Proxy", passed_on::<7, 0b11, 2>),
-    api!(Windowscodecs, "IWICBitmapEncoder_SetThumbnail_Proxy", passed_on::<8, 0b11, 2>),
-    api!(Windowscodecs, "IWICBitmapFlipRotator_Initialize_Proxy", passed_on::<8, 0b1, 3>),
-    api!(Windowscodecs, "IWICBitmapFrameDecode_GetColorContexts_Proxy", passed_on::<9, 0b1, 4>),
-    api!(Windowscodecs, "IWICBitmapFrameDecode_GetMetadataQueryReader_Proxy", passed_on::<8, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapFrameDecode_GetThumbnail_Proxy", passed_on::<10, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapFrameEncode_Commit_Proxy", passed_on::<12, 0b1, 1>),
-    api!(Windowscodecs, "IWICBitmapFrameEncode_GetMetadataQueryWriter_Proxy", passed_on::<13, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapFrameEncode_Initialize_Proxy", passed_on::<3, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapFrameEncode_SetColorContexts_Proxy", passed_on::<7, 0b101, 3>),
-    api!(Windowscodecs, "IWICBitmapFrameEncode_SetResolution_Proxy", set_resolution),
-    api!(Windowscodecs, "IWICBitmapFrameEncode_SetSize_Proxy", passed_on::<4, 0b111, 3>),
-    api!(Windowscodecs, "IWICBitmapFrameEncode_SetThumbnail_Proxy", passed_on::<9, 0b11, 2>),
-    api!(Windowscodecs, "IWICBitmapFrameEncode_WriteSource_Proxy", write_source),
-    api!(Windowscodecs, "IWICBitmapLock_GetDataPointer_STA_Proxy", passed_on::<5, 0b1, 3>),
-    api!(Windowscodecs, "IWICBitmapLock_GetStride_Proxy", passed_on::<4, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapScaler_Initialize_Proxy", passed_on::<8, 0b1, 5>),
-    api!(Windowscodecs, "IWICBitmapSource_CopyPalette_Proxy", passed_on::<6, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapSource_CopyPixels_Proxy", passed_on::<7, 0b1, 5>),
-    api!(Windowscodecs, "IWICBitmapSource_GetPixelFormat_Proxy", passed_on::<4, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmapSource_GetResolution_Proxy", passed_on::<5, 0b1, 3>),
-    api!(Windowscodecs, "IWICBitmapSource_GetSize_Proxy", passed_on::<3, 0b1, 3>),
-    api!(Windowscodecs, "IWICBitmap_Lock_Proxy", passed_on::<8, 0b1, 4>),
-    api!(Windowscodecs, "IWICBitmap_SetPalette_Proxy", passed_on::<9, 0b1, 2>),
-    api!(Windowscodecs, "IWICBitmap_SetResolution_Proxy", passed_on::<10, 0b1, 5>),
-    api!(Windowscodecs, "IWICColorContext_InitializeFromMemory_Proxy", passed_on::<4, 0b1, 3>),
-    api!(Windowscodecs, "IWICComponentFactory_CreateMetadataWriterFromReader_Proxy", passed_on::<31, 0b1, 4>),
-    api!(Windowscodecs, "IWICComponentFactory_CreateQueryWriterFromBlockWriter_Proxy", passed_on::<33, 0b1, 3>),
-    api!(Windowscodecs, "IWICComponentInfo_GetAuthor_Proxy", passed_on::<6, 0b1, 4>),
-    api!(Windowscodecs, "IWICComponentInfo_GetCLSID_Proxy", passed_on::<4, 0b1, 2>),
-    api!(Windowscodecs, "IWICComponentInfo_GetFriendlyName_Proxy", passed_on::<10, 0b1, 4>),
-    api!(Windowscodecs, "IWICComponentInfo_GetSpecVersion_Proxy", passed_on::<9, 0b1, 4>),
-    api!(Windowscodecs, "IWICComponentInfo_GetVersion_Proxy", passed_on::<8, 0b1, 4>),
-    api!(Windowscodecs, "IWICFastMetadataEncoder_Commit_Proxy", passed_on::<3, 0b1, 1>),
-    api!(Windowscodecs, "IWICFastMetadataEncoder_GetMetadataQueryWriter_Proxy", passed_on::<4, 0b1, 2>),
-    api!(Windowscodecs, "IWICFormatConverter_Initialize_Proxy", passed_on::<8, 0b1, 8>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateBitmapClipper_Proxy", passed_on::<12, 0b11, 2>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateBitmapFlipRotator_Proxy", passed_on::<13, 0b11, 2>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateBitmapFromHBITMAP_Proxy", passed_on::<21, 0b1, 5>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateBitmapFromHICON_Proxy", passed_on::<22, 0b1, 3>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateBitmapFromMemory_Proxy", passed_on::<20, 0b1, 8>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateBitmapFromSource_Proxy", passed_on::<18, 0b1, 4>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateBitmapScaler_Proxy", passed_on::<11, 0b11, 2>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateBitmap_Proxy", passed_on::<17, 0b1, 6>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateComponentInfo_Proxy", passed_on::<6, 0b101, 3>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateDecoderFromFileHandle_Proxy", passed_on::<5, 0b10001, 5>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateDecoderFromFilename_Proxy", passed_on::<3, 0b10_0011, 6>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateDecoderFromStream_Proxy", passed_on::<4, 0b10011, 5>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateEncoder_Proxy", passed_on::<8, 0b1011, 4>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateFastMetadataEncoderFromDecoder_Proxy", passed_on::<24, 0b1, 3>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateFastMetadataEncoderFromFrameDecode_Proxy", passed_on::<25, 0b1, 3>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateFormatConverter_Proxy", passed_on::<10, 0b11, 2>),
-    api!(Windowscodecs, "IWICImagingFactory_CreatePalette_Proxy", passed_on::<9, 0b11, 2>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateQueryWriterFromReader_Proxy", passed_on::<27, 0b1, 4>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateQueryWriter_Proxy", passed_on::<26, 0b1, 4>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateStream_Proxy", passed_on::<14, 0b11, 2>),
-    api!(Windowscodecs, "IWICMetadataBlockReader_GetCount_Proxy", passed_on::<4, 0b1, 2>),
-    api!(Windowscodecs, "IWICMetadataBlockReader_GetReaderByIndex_Proxy", passed_on::<5, 0b1, 3>),
-    api!(Windowscodecs, "IWICMetadataQueryReader_GetContainerFormat_Proxy", passed_on::<3, 0b1, 2>),
-    api!(Windowscodecs, "IWICMetadataQueryReader_GetEnumerator_Proxy", passed_on::<6, 0b1, 2>),
-    api!(Windowscodecs, "IWICMetadataQueryReader_GetLocation_Proxy", passed_on::<4, 0b1, 4>),
-    api!(Windowscodecs, "IWICMetadataQueryReader_GetMetadataByName_Proxy", passed_on::<5, 0b1, 3>),
-    api!(Windowscodecs, "IWICMetadataQueryWriter_RemoveMetadataByName_Proxy", passed_on::<8, 0b1, 2>),
-    api!(Windowscodecs, "IWICMetadataQueryWriter_SetMetadataByName_Proxy", passed_on::<7, 0b1, 3>),
-    api!(Windowscodecs, "IWICPalette_GetColorCount_Proxy", get_color_count),
-    api!(Windowscodecs, "IWICPalette_GetColors_Proxy", passed_on::<9, 0b1, 4>),
-    api!(Windowscodecs, "IWICPalette_GetType_Proxy", passed_on::<7, 0b1, 2>),
-    api!(Windowscodecs, "IWICPalette_HasAlpha_Proxy", passed_on::<12, 0b1, 2>),
-    api!(Windowscodecs, "IWICPalette_InitializeCustom_Proxy", passed_on::<4, 0b1, 3>),
-    api!(Windowscodecs, "IWICPalette_InitializeFromBitmap_Proxy", passed_on::<5, 0b1, 4>),
-    api!(Windowscodecs, "IWICPalette_InitializeFromPalette_Proxy", passed_on::<6, 0b1, 2>),
-    api!(Windowscodecs, "IWICPalette_InitializePredefined_Proxy", passed_on::<3, 0b1, 3>),
-    api!(Windowscodecs, "IWICPixelFormatInfo_GetBitsPerPixel_Proxy", passed_on::<13, 0b1, 2>),
-    api!(Windowscodecs, "IWICPixelFormatInfo_GetChannelCount_Proxy", passed_on::<14, 0b1, 2>),
-    api!(Windowscodecs, "IWICPixelFormatInfo_GetChannelMask_Proxy", passed_on::<15, 0b1, 5>),
-    api!(Windowscodecs, "IWICStream_InitializeFromIStream_Proxy", passed_on::<14, 0b1, 2>),
-    api!(Windowscodecs, "IWICStream_InitializeFromMemory_Proxy", passed_on::<16, 0b1, 3>),
+    api!(Windowscodecs, "IPropertyBag2_Write_Proxy", typed passed_on::<4, 0b1, 4>),
+    api!(Windowscodecs, "IWICBitmapClipper_Initialize_Proxy", typed passed_on::<8, 0b1, 3>),
+    api!(Windowscodecs, "IWICBitmapCodecInfo_DoesSupportAnimation_Proxy", typed passed_on::<18, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapCodecInfo_DoesSupportLossless_Proxy", typed passed_on::<20, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapCodecInfo_DoesSupportMultiframe_Proxy", typed passed_on::<21, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapCodecInfo_GetContainerFormat_Proxy", typed passed_on::<11, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapCodecInfo_GetDeviceManufacturer_Proxy", typed passed_on::<14, 0b1, 4>),
+    api!(Windowscodecs, "IWICBitmapCodecInfo_GetDeviceModels_Proxy", typed passed_on::<15, 0b1, 4>),
+    api!(Windowscodecs, "IWICBitmapCodecInfo_GetFileExtensions_Proxy", typed passed_on::<17, 0b1, 4>),
+    api!(Windowscodecs, "IWICBitmapCodecInfo_GetMimeTypes_Proxy", typed passed_on::<16, 0b1, 4>),
+    api!(Windowscodecs, "IWICBitmapDecoder_CopyPalette_Proxy", typed passed_on::<7, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapDecoder_GetColorContexts_Proxy", typed passed_on::<10, 0b1, 4>),
+    api!(Windowscodecs, "IWICBitmapDecoder_GetDecoderInfo_Proxy", typed passed_on::<6, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapDecoder_GetFrameCount_Proxy", typed passed_on::<12, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapDecoder_GetFrame_Proxy", typed passed_on::<13, 0b1, 3>),
+    api!(Windowscodecs, "IWICBitmapDecoder_GetMetadataQueryReader_Proxy", typed passed_on::<8, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapDecoder_GetPreview_Proxy", typed passed_on::<9, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapDecoder_GetThumbnail_Proxy", typed passed_on::<11, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapEncoder_Commit_Proxy", typed passed_on::<11, 0b1, 1>),
+    api!(Windowscodecs, "IWICBitmapEncoder_CreateNewFrame_Proxy", typed passed_on::<10, 0b11, 3>),
+    api!(Windowscodecs, "IWICBitmapEncoder_GetEncoderInfo_Proxy", typed passed_on::<5, 0b11, 2>),
+    api!(Windowscodecs, "IWICBitmapEncoder_GetMetadataQueryWriter_Proxy", typed passed_on::<12, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapEncoder_Initialize_Proxy", typed passed_on::<3, 0b11, 3>),
+    api!(Windowscodecs, "IWICBitmapEncoder_SetPalette_Proxy", typed passed_on::<7, 0b11, 2>),
+    api!(Windowscodecs, "IWICBitmapEncoder_SetThumbnail_Proxy", typed passed_on::<8, 0b11, 2>),
+    api!(Windowscodecs, "IWICBitmapFlipRotator_Initialize_Proxy", typed passed_on::<8, 0b1, 3>),
+    api!(Windowscodecs, "IWICBitmapFrameDecode_GetColorContexts_Proxy", typed passed_on::<9, 0b1, 4>),
+    api!(Windowscodecs, "IWICBitmapFrameDecode_GetMetadataQueryReader_Proxy", typed passed_on::<8, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapFrameDecode_GetThumbnail_Proxy", typed passed_on::<10, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapFrameEncode_Commit_Proxy", typed passed_on::<12, 0b1, 1>),
+    api!(Windowscodecs, "IWICBitmapFrameEncode_GetMetadataQueryWriter_Proxy", typed passed_on::<13, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapFrameEncode_Initialize_Proxy", typed passed_on::<3, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapFrameEncode_SetColorContexts_Proxy", typed passed_on::<7, 0b101, 3>),
+    api!(Windowscodecs, "IWICBitmapFrameEncode_SetResolution_Proxy", typed set_resolution),
+    api!(Windowscodecs, "IWICBitmapFrameEncode_SetSize_Proxy", typed passed_on::<4, 0b111, 3>),
+    api!(Windowscodecs, "IWICBitmapFrameEncode_SetThumbnail_Proxy", typed passed_on::<9, 0b11, 2>),
+    api!(Windowscodecs, "IWICBitmapFrameEncode_WriteSource_Proxy", typed write_source),
+    api!(Windowscodecs, "IWICBitmapLock_GetDataPointer_STA_Proxy", typed passed_on::<5, 0b1, 3>),
+    api!(Windowscodecs, "IWICBitmapLock_GetStride_Proxy", typed passed_on::<4, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapScaler_Initialize_Proxy", typed passed_on::<8, 0b1, 5>),
+    api!(Windowscodecs, "IWICBitmapSource_CopyPalette_Proxy", typed passed_on::<6, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapSource_CopyPixels_Proxy", typed passed_on::<7, 0b1, 5>),
+    api!(Windowscodecs, "IWICBitmapSource_GetPixelFormat_Proxy", typed passed_on::<4, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmapSource_GetResolution_Proxy", typed passed_on::<5, 0b1, 3>),
+    api!(Windowscodecs, "IWICBitmapSource_GetSize_Proxy", typed passed_on::<3, 0b1, 3>),
+    api!(Windowscodecs, "IWICBitmap_Lock_Proxy", typed passed_on::<8, 0b1, 4>),
+    api!(Windowscodecs, "IWICBitmap_SetPalette_Proxy", typed passed_on::<9, 0b1, 2>),
+    api!(Windowscodecs, "IWICBitmap_SetResolution_Proxy", typed passed_on::<10, 0b1, 5>),
+    api!(Windowscodecs, "IWICColorContext_InitializeFromMemory_Proxy", typed passed_on::<4, 0b1, 3>),
+    api!(Windowscodecs, "IWICComponentFactory_CreateMetadataWriterFromReader_Proxy", typed passed_on::<31, 0b1, 4>),
+    api!(Windowscodecs, "IWICComponentFactory_CreateQueryWriterFromBlockWriter_Proxy", typed passed_on::<33, 0b1, 3>),
+    api!(Windowscodecs, "IWICComponentInfo_GetAuthor_Proxy", typed passed_on::<6, 0b1, 4>),
+    api!(Windowscodecs, "IWICComponentInfo_GetCLSID_Proxy", typed passed_on::<4, 0b1, 2>),
+    api!(Windowscodecs, "IWICComponentInfo_GetFriendlyName_Proxy", typed passed_on::<10, 0b1, 4>),
+    api!(Windowscodecs, "IWICComponentInfo_GetSpecVersion_Proxy", typed passed_on::<9, 0b1, 4>),
+    api!(Windowscodecs, "IWICComponentInfo_GetVersion_Proxy", typed passed_on::<8, 0b1, 4>),
+    api!(Windowscodecs, "IWICFastMetadataEncoder_Commit_Proxy", typed passed_on::<3, 0b1, 1>),
+    api!(Windowscodecs, "IWICFastMetadataEncoder_GetMetadataQueryWriter_Proxy", typed passed_on::<4, 0b1, 2>),
+    api!(Windowscodecs, "IWICFormatConverter_Initialize_Proxy", typed passed_on::<8, 0b1, 8>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateBitmapClipper_Proxy", typed passed_on::<12, 0b11, 2>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateBitmapFlipRotator_Proxy", typed passed_on::<13, 0b11, 2>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateBitmapFromHBITMAP_Proxy", typed passed_on::<21, 0b1, 5>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateBitmapFromHICON_Proxy", typed passed_on::<22, 0b1, 3>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateBitmapFromMemory_Proxy", typed passed_on::<20, 0b1, 8>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateBitmapFromSource_Proxy", typed passed_on::<18, 0b1, 4>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateBitmapScaler_Proxy", typed passed_on::<11, 0b11, 2>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateBitmap_Proxy", typed passed_on::<17, 0b1, 6>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateComponentInfo_Proxy", typed passed_on::<6, 0b101, 3>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateDecoderFromFileHandle_Proxy", typed passed_on::<5, 0b10001, 5>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateDecoderFromFilename_Proxy", typed passed_on::<3, 0b10_0011, 6>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateDecoderFromStream_Proxy", typed passed_on::<4, 0b10011, 5>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateEncoder_Proxy", typed passed_on::<8, 0b1011, 4>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateFastMetadataEncoderFromDecoder_Proxy", typed passed_on::<24, 0b1, 3>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateFastMetadataEncoderFromFrameDecode_Proxy", typed passed_on::<25, 0b1, 3>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateFormatConverter_Proxy", typed passed_on::<10, 0b11, 2>),
+    api!(Windowscodecs, "IWICImagingFactory_CreatePalette_Proxy", typed passed_on::<9, 0b11, 2>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateQueryWriterFromReader_Proxy", typed passed_on::<27, 0b1, 4>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateQueryWriter_Proxy", typed passed_on::<26, 0b1, 4>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateStream_Proxy", typed passed_on::<14, 0b11, 2>),
+    api!(Windowscodecs, "IWICMetadataBlockReader_GetCount_Proxy", typed passed_on::<4, 0b1, 2>),
+    api!(Windowscodecs, "IWICMetadataBlockReader_GetReaderByIndex_Proxy", typed passed_on::<5, 0b1, 3>),
+    api!(Windowscodecs, "IWICMetadataQueryReader_GetContainerFormat_Proxy", typed passed_on::<3, 0b1, 2>),
+    api!(Windowscodecs, "IWICMetadataQueryReader_GetEnumerator_Proxy", typed passed_on::<6, 0b1, 2>),
+    api!(Windowscodecs, "IWICMetadataQueryReader_GetLocation_Proxy", typed passed_on::<4, 0b1, 4>),
+    api!(Windowscodecs, "IWICMetadataQueryReader_GetMetadataByName_Proxy", typed passed_on::<5, 0b1, 3>),
+    api!(Windowscodecs, "IWICMetadataQueryWriter_RemoveMetadataByName_Proxy", typed passed_on::<8, 0b1, 2>),
+    api!(Windowscodecs, "IWICMetadataQueryWriter_SetMetadataByName_Proxy", typed passed_on::<7, 0b1, 3>),
+    api!(Windowscodecs, "IWICPalette_GetColorCount_Proxy", typed get_color_count),
+    api!(Windowscodecs, "IWICPalette_GetColors_Proxy", typed passed_on::<9, 0b1, 4>),
+    api!(Windowscodecs, "IWICPalette_GetType_Proxy", typed passed_on::<7, 0b1, 2>),
+    api!(Windowscodecs, "IWICPalette_HasAlpha_Proxy", typed passed_on::<12, 0b1, 2>),
+    api!(Windowscodecs, "IWICPalette_InitializeCustom_Proxy", typed passed_on::<4, 0b1, 3>),
+    api!(Windowscodecs, "IWICPalette_InitializeFromBitmap_Proxy", typed passed_on::<5, 0b1, 4>),
+    api!(Windowscodecs, "IWICPalette_InitializeFromPalette_Proxy", typed passed_on::<6, 0b1, 2>),
+    api!(Windowscodecs, "IWICPalette_InitializePredefined_Proxy", typed passed_on::<3, 0b1, 3>),
+    api!(Windowscodecs, "IWICPixelFormatInfo_GetBitsPerPixel_Proxy", typed passed_on::<13, 0b1, 2>),
+    api!(Windowscodecs, "IWICPixelFormatInfo_GetChannelCount_Proxy", typed passed_on::<14, 0b1, 2>),
+    api!(Windowscodecs, "IWICPixelFormatInfo_GetChannelMask_Proxy", typed passed_on::<15, 0b1, 5>),
+    api!(Windowscodecs, "IWICStream_InitializeFromIStream_Proxy", typed passed_on::<14, 0b1, 2>),
+    api!(Windowscodecs, "IWICStream_InitializeFromMemory_Proxy", typed passed_on::<16, 0b1, 3>),
 ];
 
 /// IWICBitmapFrameEncode::SetResolution の番号。
@@ -138,8 +140,9 @@ const FINEST: f64 = f64::EPSILON;
 /// - 失敗: 変えうる ctx — 表を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, [u32; N]) -> Result<Reply, End>)]
-fn passed_on<const SLOT: usize, const NEEDED: u32, const N: usize>(ctx: &mut Ctx<'_, '_, Windowscodecs>, args: [u32; N]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, [Passed; N]) -> Result<Reply, End>)]
+fn passed_on<const SLOT: usize, const NEEDED: u32, const N: usize>(ctx: &mut Ctx<'_, '_, Windowscodecs>, args: [Passed; N]) -> Result<Reply, End> {
+    let args = args.map(|Passed(word)| word);
     if !supplied(&args, NEEDED) {
         return Ok(refused());
     }
@@ -155,8 +158,9 @@ fn passed_on<const SLOT: usize, const NEEDED: u32, const N: usize>(ctx: &mut Ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, [u32; 5]) -> Result<Reply, End>)]
-fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, args: [u32; 5]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, [Passed; 5]) -> Result<Reply, End>)]
+fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, args: [Passed; 5]) -> Result<Reply, End> {
+    let args = args.map(|Passed(word)| word);
     let [this, x, x_high, y, y_high] = args;
     if this == 0 || !fine(x, x_high) || !fine(y, y_high) {
         return Ok(refused());
@@ -173,9 +177,9 @@ fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, args: [u32; 5]) -> Resul
 /// - 失敗: 変えうる ctx — 矩形と表を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn write_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, source, rect): (u32, u32, Va)) -> Result<Reply, End> {
-    if this == 0 || source == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
+fn write_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, source, rect): (ComObject, ComObject, Va)) -> Result<Reply, End> {
+    if this.0 == 0 || source.0 == 0 {
         return Ok(refused());
     }
     let mut passed = 0;
@@ -190,7 +194,7 @@ fn write_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, source, rect): (u32
             Err(Halt::End(end)) => return Err(end),
         }
     }
-    called(ctx, WRITE_SOURCE, vec![Arg::Value(this), Arg::Value(source), Arg::Value(passed)], Then::Result)
+    called(ctx, WRITE_SOURCE, vec![Arg::Value(this.0), Arg::Value(source.0), Arg::Value(passed)], Then::Result)
 }
 
 /// IWICPalette_GetColorCount_Proxy。
@@ -202,12 +206,12 @@ fn write_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, source, rect): (u32
 /// - 失敗: 変えうる ctx — 表を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32)) -> Result<Reply, End>)]
-fn get_color_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, u32)) -> Result<Reply, End> {
-    if this == 0 || out == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_color_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    if this.0 == 0 || out.get() == 0 {
         return Ok(refused());
     }
-    called(ctx, GET_COLOR_COUNT, vec![Arg::Value(this), Arg::Block(vec![0; 4])], Then::PaletteCount { out })
+    called(ctx, GET_COLOR_COUNT, vec![Arg::Value(this.0), Arg::Block(vec![0; 4])], Then::PaletteCount { out: out.get() })
 }
 
 /// IWICPalette_GetColorCount_Proxy の、メソッドが戻った続き。

@@ -11,6 +11,7 @@ use super::target::{change, target};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
+use crate::win::args::ComObject;
 use crate::win::cases::D2d1Case;
 use crate::win::ctx::Ctx;
 use crate::win::real::Real;
@@ -66,11 +67,11 @@ where
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32, Real, u32)) -> Result<Reply, End>)]
-pub(super) fn draw_rectangle(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, brush, width, style): (u32, Va, u32, Real, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, ComObject, Real, ComObject)) -> Result<Reply, End>)]
+pub(super) fn draw_rectangle(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, brush, width, style): (ComObject, Va, ComObject, Real, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::DrawRectangle";
-    drawn_rect(ctx, API, (this, rect), Some(brush), |ctx, rect| {
-        draw(ctx, API, (this, brush, style), |canvas, style| match style {
+    drawn_rect(ctx, API, (this.0, rect), Some(brush.0), |ctx, rect| {
+        draw(ctx, API, (this.0, brush.0, style.0), |canvas, style| match style {
             Some(_) => canvas.lined(&Figure::of(Outline::rectangle(rect)), width, style),
             None if rect.iter().chain(&canvas.matrix).chain(&[width]).all(|value| value.is_finite()) => canvas.framed(rect, width, true),
             None => Ok(Vec::new()),
@@ -87,11 +88,11 @@ pub(super) fn draw_rectangle(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, brush, wi
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32, Real, u32)) -> Result<Reply, End>)]
-pub(super) fn draw_ellipse(ctx: &mut Ctx<'_, '_, D2d1>, (this, ellipse, brush, width, style): (u32, Va, u32, Real, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, ComObject, Real, ComObject)) -> Result<Reply, End>)]
+pub(super) fn draw_ellipse(ctx: &mut Ctx<'_, '_, D2d1>, (this, ellipse, brush, width, style): (ComObject, Va, ComObject, Real, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::DrawEllipse";
-    drawn_rect(ctx, API, (this, ellipse), Some(brush), |ctx, ellipse| {
-        draw(ctx, API, (this, brush, style), |canvas, style| canvas.lined(&Figure::of(Outline::ellipse(ellipse)), width, style))
+    drawn_rect(ctx, API, (this.0, ellipse), Some(brush.0), |ctx, ellipse| {
+        draw(ctx, API, (this.0, brush.0, style.0), |canvas, style| canvas.lined(&Figure::of(Outline::ellipse(ellipse)), width, style))
     })
 }
 
@@ -104,14 +105,14 @@ pub(super) fn draw_ellipse(ctx: &mut Ctx<'_, '_, D2d1>, (this, ellipse, brush, w
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32, u32, Real, u32)) -> Result<Reply, End>)]
-pub(super) fn draw_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, geometry, brush, width, style): (u32, u32, u32, Real, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, ComObject, Real, ComObject)) -> Result<Reply, End>)]
+pub(super) fn draw_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, geometry, brush, width, style): (ComObject, ComObject, ComObject, Real, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::DrawGeometry";
-    if !ready(ctx, API, this, Some(brush))? {
+    if !ready(ctx, API, this.0, Some(brush.0))? {
         return Ok(Reply::Return(0));
     }
-    match drawable_shape(ctx, API, (this, geometry))? {
-        Some(figure) => draw(ctx, API, (this, brush, style), |canvas, style| canvas.lined(&figure, width, style)),
+    match drawable_shape(ctx, API, (this.0, geometry.0))? {
+        Some(figure) => draw(ctx, API, (this.0, brush.0, style.0), |canvas, style| canvas.lined(&figure, width, style)),
         None => Ok(Reply::Return(0)),
     }
 }

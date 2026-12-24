@@ -24,6 +24,7 @@ use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
 use crate::win::api::{Api, Dll, api, unsupported};
+use crate::win::args::{ComObject, DataLength, Index};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::companions::Deed;
@@ -36,20 +37,20 @@ pub static IWICBITMAPDECODER: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICBitmapDecoder",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
         Slot::Missing("IWICBitmapDecoder::QueryCapability"),
         Slot::Missing("IWICBitmapDecoder::Initialize"),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetContainerFormat", get_container_format)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetContainerFormat", typed get_container_format)),
         Slot::Missing("IWICBitmapDecoder::GetDecoderInfo"),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::CopyPalette", copy_whole_palette)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetMetadataQueryReader", get_file_metadata)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetPreview", get_preview)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetColorContexts", get_file_contexts)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetThumbnail", get_file_thumbnail)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetFrameCount", get_frame_count)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetFrame", get_frame)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::CopyPalette", typed copy_whole_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetMetadataQueryReader", typed get_file_metadata)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetPreview", typed get_preview)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetColorContexts", typed get_file_contexts)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetThumbnail", typed get_file_thumbnail)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetFrameCount", typed get_frame_count)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetFrame", typed get_frame)),
     ],
 };
 
@@ -371,9 +372,9 @@ pub(super) const fn container_guid(container: Container) -> [u8; 16] {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_container_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    let container = decoding(ctx, "IWICBitmapDecoder::GetContainerFormat", this)?.file.container;
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_container_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    let container = decoding(ctx, "IWICBitmapDecoder::GetContainerFormat", this.0)?.file.container;
     settled(given(out).and_then(|()| write(ctx, out, &container_guid(container))))
 }
 
@@ -386,10 +387,10 @@ fn get_container_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32,
 /// - 失敗: 変えうる ctx — パレットへ書くために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn copy_whole_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn copy_whole_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapDecoder::CopyPalette";
-    let file = Rc::clone(&decoding(ctx, API, this)?.file);
+    let file = Rc::clone(&decoding(ctx, API, this.0)?.file);
     let Some(palette) = file.palette.clone() else { return Ok(Reply::Return(Refusal::PaletteUnavailable.code())) };
     settled(given(out).and_then(|()| set_palette_at(ctx, API, out.get(), palette)))
 }
@@ -403,9 +404,9 @@ fn copy_whole_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, V
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_preview(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (u32, Va)) -> Result<Reply, End> {
-    decoding(ctx, "IWICBitmapDecoder::GetPreview", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_preview(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (ComObject, Va)) -> Result<Reply, End> {
+    decoding(ctx, "IWICBitmapDecoder::GetPreview", this.0)?;
     Ok(Reply::Return(Refusal::UnsupportedOperation.code()))
 }
 
@@ -418,9 +419,9 @@ fn get_preview(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (u32, Va)) -> Re
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn get_file_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    decoding(ctx, "IWICBitmapDecoder::GetColorContexts", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn get_file_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
+    decoding(ctx, "IWICBitmapDecoder::GetColorContexts", this.0)?;
     Ok(Reply::Return(Refusal::UnsupportedOperation.code()))
 }
 
@@ -433,9 +434,9 @@ fn get_file_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (u32, u32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_file_thumbnail(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (u32, Va)) -> Result<Reply, End> {
-    decoding(ctx, "IWICBitmapDecoder::GetThumbnail", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_file_thumbnail(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (ComObject, Va)) -> Result<Reply, End> {
+    decoding(ctx, "IWICBitmapDecoder::GetThumbnail", this.0)?;
     Ok(Reply::Return(Refusal::NoThumbnail.code()))
 }
 
@@ -448,12 +449,12 @@ fn get_file_thumbnail(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (u32, Va)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_frame_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_frame_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapDecoder::GetFrameCount";
-    let count = u32::try_from(decoding(ctx, API, this)?.file.pictures.len()).map_err(|_| state("絵の数"))?;
+    let count = u32::try_from(decoding(ctx, API, this.0)?.file.pictures.len()).map_err(|_| state("絵の数"))?;
     settled(given(out).and_then(|()| {
-        super::frame::scanned(ctx, API, this, usize::MAX, true)?;
+        super::frame::scanned(ctx, API, this.0, usize::MAX, true)?;
         write(ctx, out, &count.to_le_bytes())
     }))
 }
@@ -467,16 +468,16 @@ fn get_frame_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va))
 /// - 失敗: 変えうる ctx — 絵の区画を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn get_frame(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, number, out): (u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+fn get_frame(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, number, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapDecoder::GetFrame";
-    let known = super::frame::picture(decoding(ctx, API, this)?, number).is_some();
+    let known = super::frame::picture(decoding(ctx, API, this.0)?, number.0).is_some();
     settled(given(out).and_then(|()| {
-        super::frame::scanned(ctx, API, this, host_len(number).saturating_add(1), false)?;
+        super::frame::scanned(ctx, API, this.0, host_len(number.0).saturating_add(1), false)?;
         if !known {
             return Err(Refusal::FrameMissing.into());
         }
-        let addr = super::objects::shown(ctx, this, Face::Frame(number))?;
+        let addr = super::objects::shown(ctx, this.0, Face::Frame(number.0))?;
         write(ctx, out, &addr.to_le_bytes())?;
         retain(ctx, API, addr)?;
         Ok(())
@@ -492,12 +493,12 @@ fn get_frame(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, number, out): (u32, u3
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn get_file_metadata(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_file_metadata(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapDecoder::GetMetadataQueryReader";
-    let container = decoding(ctx, API, this)?.file.container;
+    let container = decoding(ctx, API, this.0)?.file.container;
     settled(given(out).and_then(|()| match container {
-        Container::Gif => reader::from_picture(ctx, API, this, None, out),
+        Container::Gif => reader::from_picture(ctx, API, this.0, None, out),
         Container::Bmp | Container::Jpeg | Container::Png => Err(Refusal::UnsupportedOperation.into()),
     }))
 }
