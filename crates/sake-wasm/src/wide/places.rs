@@ -40,7 +40,6 @@ impl Places {
     /// - 後: 一語の入口の状態と、`needs` の成り立つ 128 ビットの入口の状態と、`used` の真の値に、種類ごとに続く違う番号。入口の値の番号は、その入口の状態の番号と同じ @test(x64_modules_run_the_same_as_the_reference)
     ///
     /// 篩型で絞らない: 印の長さはどの値でも (無い値は使わない)
-    #[flux_rs::spec(fn<M, N>(&Block<M>, &[bool], N) -> Option<Places>)]
     pub(super) fn new<M: Target, N: Fn(M::Input) -> bool>(block: &Block<M>, used: &[bool], needs: N) -> Option<Places> {
         let first = ENTRY.checked_add(M::WORDS)?;
         let closing = [first, first.checked_add(1)?];
@@ -80,13 +79,11 @@ impl Places {
     }
 
     /// 入口の状態の欄 `slot` の局所変数。
-    #[flux_rs::spec(fn(&Self, u32) -> Option<u32>)]
     pub(super) fn entry(&self, slot: u32) -> Option<u32> {
         self.entries.get(usize::try_from(slot).ok()?).copied().flatten()
     }
 
     /// 値 `value` の局所変数。
-    #[flux_rs::spec(fn(&Self, Value) -> Option<u32>)]
     pub(super) fn value(&self, value: Value) -> Option<u32> {
         self.values.get(value.index()).copied().flatten()
     }

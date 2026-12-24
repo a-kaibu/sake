@@ -57,7 +57,6 @@ pub static APIS: [Api; 22] = [
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ポインタはゲストの値でどの値でも
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, &str, u32) -> Result<Format, End>)]
 fn held_format(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Format, End> {
     objects::held_object::<Format>(ctx, api, handle)?.map_err(|_| unsupported(api, GdiplusCase::NullFormat))
 }
@@ -124,7 +123,6 @@ fn give_generic(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, which: Generi
 /// - 後: 負の数は 0、他はその数 @test(sake::guests gdipfmt::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はゲストの値でどの値でも
-#[flux_rs::spec(fn(i32) -> usize)]
 fn counted(count: i32) -> usize {
     host_len(count.max(0).cast_unsigned())
 }

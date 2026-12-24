@@ -27,7 +27,6 @@ type Region = ([u32; 3], [u32; 3]);
 /// - 後: 左上手前の角と、右下奥までの寸法 @test(sake::guests d3d11use::the_default_host_matches_windows) @kani(d3d11_boxes)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn([u32; _]) -> Option<Region>)]
 pub(super) const fn region(corners: [u32; 6]) -> Option<Region> {
     let [left, top, front, right, bottom, back] = corners;
     if left < right && top < bottom && front < back {
@@ -43,7 +42,6 @@ pub(super) const fn region(corners: [u32; 6]) -> Option<Region> {
 /// - 後: どの辺も寸法を超えず、先頭が単位の倍数で、終わりが単位の倍数か寸法の端なら真 @test(sake::guests d3d11use::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 寸法はどの値でも (あふれは偽)
-#[flux_rs::spec(fn(Region, [u32; _], Block) -> bool)]
 fn inside((from, extent): Region, size: [u32; 3], block: Block) -> bool {
     let [_, _, deep] = size;
     let [wide, high] = block.edges();
@@ -57,7 +55,6 @@ fn inside((from, extent): Region, size: [u32; 3], block: Block) -> bool {
 }
 
 /// 範囲の一行のバイト数・行の数・面の数。
-#[flux_rs::spec(fn(Unit, [u32; _]) -> Option<(u32, u32, u32)>)]
 fn rows(unit: Unit, [width, height, depth]: [u32; 3]) -> Option<(u32, u32, u32)> {
     Some((unit.across(width).checked_mul(unit.bytes)?, unit.down(height), depth))
 }
@@ -88,7 +85,6 @@ pub(super) fn gather(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, unit: Unit,
 }
 
 /// 番 `part` の中の範囲の、行ごとの位置と長さ。
-#[flux_rs::spec(fn(Unit, Part, Region) -> Result<(Vec<u32>, u32), End>)]
 fn lines(unit: Unit, part: Part, (from, extent): Region) -> Result<(Vec<u32>, u32), End> {
     let outside = || state("資源の範囲の位置");
     let [x, y, z] = from;
@@ -206,7 +202,6 @@ fn alike(to: &Resource, from: &Resource) -> bool {
 }
 
 /// 文脈 `this` の写す命令の、写し先と写し元。
-#[flux_rs::spec(fn(&Dxgi, &str, (u32, u32, u32)) -> Result<[(Id, &Resource); _], End>)]
 fn ends<'a>(dxgi: &'a Dxgi, api: &'static str, (this, to, from): (u32, u32, u32)) -> Result<[(Id, &'a Resource); 2], End> {
     dxgi.context(api, this)?;
     let (target, source) = (dxgi.resource(api, to)?, dxgi.resource(api, from)?);

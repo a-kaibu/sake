@@ -29,7 +29,6 @@ const MISSING: u32 = u32::MAX;
 /// - 後: `index` の 4 倍 @kani(search_places)
 ///
 /// 篩型で絞らない: 数はどの値でも (範囲を確かめるだけ)
-#[flux_rs::spec(fn(i32, u32) -> Option<u32>)]
 const fn place(count: i32, index: u32) -> Option<u32> {
     if count <= 0 || index >= count.unsigned_abs() {
         return None;

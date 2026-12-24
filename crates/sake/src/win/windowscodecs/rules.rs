@@ -84,7 +84,6 @@ pub(super) enum Refusal {
 /// - 後: 上の 16 ビットが 0x8007、下の 16 ビットがエラーの下の 16 ビット @kani(wic_refusals_are_failures) @test(sake::guests wicstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: エラーはどの値でも (下の 16 ビットを取るだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn of_windows(error: u32) -> u32 {
     let [a, b, ..] = error.to_le_bytes();
     u32::from_le_bytes([a, b, 7, 0x80])
@@ -97,7 +96,6 @@ impl Refusal {
     /// - 後: 失敗の HRESULT (最上位のビットが立つ) @kani(wic_refusals_are_failures) @test(sake::guests wicedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn code(self) -> u32 {
         match self {
             Refusal::InvalidArgument => 0x8007_0057,
@@ -156,7 +154,6 @@ impl Kind {
     /// - 後: ビットマップの形式を変えるときだけ四つ、ほかは三つ @kani(wic_references_are_counted) @test(sake::guests wicscaler::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Self, bool) -> usize)]
     pub(super) const fn converter_holds(self, converts: bool) -> usize {
         if converts && matches!(self, Kind::Bitmap) { 4 } else { 3 }
     }
@@ -167,7 +164,6 @@ impl Kind {
     /// - 後: ビットマップは一つ (入れ替えるなら二つ)、切り抜きは一つ、ほかは二つ @kani(wic_references_are_counted) @test(sake::guests wicscaler::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Self, bool) -> usize)]
     pub(super) const fn turner_holds(self, swaps: bool) -> usize {
         match self {
             Kind::Bitmap if swaps => 2,
@@ -182,7 +178,6 @@ impl Kind {
     /// - 後: 形式がそのままならビットマップと切り抜きは二つでほかは三つ。変えるなら切り抜きは三つでほかは四つ @kani(wic_references_are_counted) @test(sake::guests wicscaler::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Self, bool) -> usize)]
     pub(super) const fn scaler_holds(self, converts: bool) -> usize {
         match (self, converts) {
             (Kind::Bitmap | Kind::Clipper, false) => 2,
@@ -199,7 +194,6 @@ impl Kind {
 /// - 後: 積は 32 ビットに収まる @kani(wic_scaled_sizes) @test(sake::guests wicscaler::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
-#[flux_rs::spec(fn(u8, Size) -> Result<(), Refusal>)]
 pub(super) fn scaled(bits: u8, size: Size) -> Result<(), Refusal> {
     let row = u64::from(size.width).wrapping_mul(u64::from(bits)).wrapping_add(7);
     if row > 0x7FFF_FFFF {
@@ -219,7 +213,6 @@ pub(super) type Words = [i32; 4];
 /// - 後: 絵に収まる空でない矩形 @kani(wic_rectangles_are_checked)
 ///
 /// 篩型で絞らない: 語はどの値でも (拒む)
-#[flux_rs::spec(fn([i32; 4], Size) -> Result<Rect, Refusal>)]
 pub(super) fn inside(words: Words, size: Size) -> Result<Rect, Refusal> {
     let [x, y, width, height] = words;
     let (Ok(x), Ok(y), Ok(width), Ok(height)) = (u32::try_from(x), u32::try_from(y), u32::try_from(width), u32::try_from(height)) else {
@@ -236,7 +229,6 @@ pub(super) fn inside(words: Words, size: Size) -> Result<Rect, Refusal> {
 /// - 後: 絵に収まる空でない矩形 @kani(wic_rectangles_are_checked)
 ///
 /// 篩型で絞らない: 語はどの値でも (拒む)
-#[flux_rs::spec(fn([i32; 4], Size) -> Result<Rect, Refusal>)]
 pub(super) fn clipped(words: Words, size: Size) -> Result<Rect, Refusal> {
     inside(words, size).map_err(|_| Refusal::InvalidArgument)
 }
@@ -248,7 +240,6 @@ pub(super) fn clipped(words: Words, size: Size) -> Result<Rect, Refusal> {
 /// - 後: 幅と高さ @kani(wic_rectangles_are_checked)
 ///
 /// 篩型で絞らない: 語はどの値でも (拒む)
-#[flux_rs::spec(fn([i32; 4]) -> Result<Size, Refusal>)]
 pub(super) fn extent(words: Words) -> Result<Size, Refusal> {
     let [_, _, width, height] = words;
     match (u32::try_from(width), u32::try_from(height)) {
@@ -264,7 +255,6 @@ pub(super) fn extent(words: Words) -> Result<Size, Refusal> {
 /// - 後: 隣の行と重ならない @kani(wic_buffers_hold_the_rows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
-#[flux_rs::spec(fn(u64, u32) -> Result<(), Refusal>)]
 pub(super) const fn wide_enough(row: u64, stride: u32) -> Result<(), Refusal> {
     let [a, b, c, d] = stride.to_le_bytes();
     if u64::from_le_bytes([a, b, c, d, 0, 0, 0, 0]) < row { Err(Refusal::InvalidArgument) } else { Ok(()) }
@@ -276,7 +266,6 @@ pub(super) const fn wide_enough(row: u64, stride: u32) -> Result<(), Refusal> {
 /// - 後: 行が無ければ 0 @kani(wic_buffers_hold_the_rows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも
-#[flux_rs::spec(fn(u64, u32, u32) -> u64)]
 pub(super) fn span(row: u64, stride: u32, height: u32) -> u64 {
     match height.checked_sub(1) {
         None => 0,
@@ -291,7 +280,6 @@ pub(super) fn span(row: u64, stride: u32, height: u32) -> u64 {
 /// - 後: 全ての行の終わりが `size` までにある @kani(wic_buffers_hold_the_rows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
-#[flux_rs::spec(fn(u64, u32, u32, u32) -> Result<(), Refusal>)]
 pub(super) fn long_enough(row: u64, stride: u32, height: u32, size: u32) -> Result<(), Refusal> {
     if u64::from(size) < span(row, stride, height) { Err(Refusal::InsufficientBuffer) } else { Ok(()) }
 }
@@ -303,7 +291,6 @@ pub(super) fn long_enough(row: u64, stride: u32, height: u32, size: u32) -> Resu
 /// - 後: 1 (使うときに置く) は偽、2 (今置く) は真 @kani(wic_cache_options)
 ///
 /// 篩型で絞らない: 語はどの値でも (拒む)
-#[flux_rs::spec(fn(u32) -> Result<bool, Refusal>)]
 pub(super) const fn cached(option: u32) -> Result<bool, Refusal> {
     match option & 0x0FFF_FFFF {
         0 => Err(Refusal::InvalidArgument),
@@ -320,7 +307,6 @@ pub(super) const fn cached(option: u32) -> Result<bool, Refusal> {
 /// - 後: 源に収まる空でない範囲 @kani(wic_ranges_are_cut)
 ///
 /// 篩型で絞らない: 語はどの値でも (拒む)
-#[flux_rs::spec(fn(u32, u32, u32) -> Result<(u32, u32), Refusal>)]
 pub(super) const fn cut(start: u32, count: u32, length: u32) -> Result<(u32, u32), Refusal> {
     if count == 0 || count > 0x7FFF_FFFF || start >= length {
         return Err(Refusal::InvalidArgument);
@@ -348,7 +334,6 @@ impl Access {
     /// - 後: 読むか書くかの少なくとも一方 @kani(wic_locks_exclude_writers)
     ///
     /// 篩型で絞らない: 語はどの値でも (拒む)
-    #[flux_rs::spec(fn(u32) -> Result<Self, Refusal>)]
     pub(super) const fn of(flags: u32) -> Result<Access, Refusal> {
         let access = Access { read: flags & 1 != 0, write: flags & 2 != 0 };
         if access.read || access.write { Ok(access) } else { Err(Refusal::InvalidArgument) }
@@ -375,7 +360,6 @@ impl Locks {
     /// - 後: 足した後の据え付け @kani(wic_locks_exclude_writers)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Self, Access) -> Result<Self, Refusal>)]
     pub(super) const fn locked(self, access: Access) -> Result<Locks, Refusal> {
         match (self, access.write) {
             (Locks::Free, true) => Ok(Locks::Exclusive),
@@ -394,7 +378,6 @@ impl Locks {
     /// - 後: 足す前の据え付け @kani(wic_locks_exclude_writers)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Self) -> Self)]
     pub(super) const fn unlocked(self) -> Locks {
         match self {
             Locks::Free | Locks::Exclusive => Locks::Free,
@@ -413,7 +396,6 @@ impl Locks {
 /// - 後: `row` 以上の最小の 4 の倍数 @kani(wic_buffers_hold_the_rows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
-#[flux_rs::spec(fn(u64) -> Result<u32, Refusal>)]
 pub(super) fn aligned(row: u64) -> Result<u32, Refusal> {
     row.checked_next_multiple_of(4).and_then(|stride| u32::try_from(stride).ok()).ok_or(Refusal::ValueOverflow)
 }
@@ -425,7 +407,6 @@ pub(super) fn aligned(row: u64) -> Result<u32, Refusal> {
 /// - 後: 収まる矩形なら [`Turn::source`] の矩形。32 ビットに収まらない値は端に切り詰める @kani(wic_turned_words)
 ///
 /// 篩型で絞らない: 語はどの値でも
-#[flux_rs::spec(fn([i32; 4], sake_image::Turn, Size) -> [i32; 4])]
 pub(super) fn turned(words: Words, turn: Turn, under: Size) -> Words {
     let [x, y, width, height] = words;
     let (x, y, width, height) = if turn.swaps() { (y, x, height, width) } else { (x, y, width, height) };

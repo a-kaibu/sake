@@ -14,7 +14,6 @@ use sake_guestmem::backing::Filled;
 const TABLE_PAGES: usize = 2;
 
 /// プロセス `process` の速い経路の表 (まだ作っていなければ `None`)。
-#[flux_rs::sig(fn(&Backings, process: ProcessId) -> Option<&Table<W>>)]
 fn table_for_access<W: Word>(backings: &Backings, process: ProcessId) -> Option<&Table<W>> {
     W::table(&backings.tlbs, process)
 }
@@ -23,7 +22,6 @@ fn table_for_access<W: Word>(backings: &Backings, process: ProcessId) -> Option<
 ///
 /// # 契約
 /// - 後: 同じ種類の kome のアクセス @test(faults_end_with_the_same_signal_as_linux)
-#[flux_rs::sig(fn(exec::Access) -> Access)]
 #[must_use]
 pub const fn wanted(access: exec::Access) -> Access {
     match access {

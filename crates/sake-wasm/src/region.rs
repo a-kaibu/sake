@@ -64,7 +64,6 @@ pub fn starts<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, l
 }
 
 /// 命令のバイトだけで決まる行き先。
-#[flux_rs::spec(fn(Outline) -> _)]
 fn known(part: Outline) -> impl Iterator<Item = u32> {
     part.targets.into_iter().flatten()
 }
@@ -107,7 +106,6 @@ fn forward<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, limi
 /// - 後: `eip` と、前への分岐だけで `eip` への分岐を持つブロックへ着くブロックの先頭 @test(a_loop_of_many_blocks_is_one_region)
 ///
 /// 篩型で絞らない: 番地はどの値でも
-#[flux_rs::spec(fn(&[Outline], u32) -> Vec<u32>)]
 fn round(parts: &[Outline], eip: u32) -> Vec<u32> {
     let mut order: Vec<&Outline> = parts.iter().collect();
     order.sort_unstable_by_key(|part| core::cmp::Reverse(part.start));
@@ -127,7 +125,6 @@ fn round(parts: &[Outline], eip: u32) -> Vec<u32> {
 /// - 後: `eip` と、たどれるブロックを近い順に、命令が (入口を含めて) 合わせて `most` を越えないだけ @test(a_region_holds_only_blocks_the_tier_can_join)
 ///
 /// 篩型で絞らない: 番地はどの値でも
-#[flux_rs::spec(fn<F>(&[Outline], u32, usize, F) -> Vec<u32>)]
 fn reachable<F: Fn(u32) -> bool>(parts: &[Outline], eip: u32, most: usize, wanted: F) -> Vec<u32> {
     let find = |start: u32| parts.iter().find(|part| part.start == start);
     let mut taken = vec![eip];

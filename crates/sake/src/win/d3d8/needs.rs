@@ -19,7 +19,6 @@ use super::D3d8;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<D3d8>, u32) -> Option<(u32, u32)>)]
 pub(super) fn client_area(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<(u32, u32)> {
     ctx.view().user32.window(hwnd).map(|window| window.client.size())
 }
@@ -32,7 +31,6 @@ pub(super) fn client_area(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<(u32, u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<D3d8>, u32) -> Option<bool>)]
 pub(super) fn shown(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<bool> {
     ctx.view().user32.window(hwnd).map(|window| window.visible)
 }
@@ -96,7 +94,6 @@ pub(super) fn destroy_cursor(ctx: &mut Ctx<'_, '_, D3d8>, cursor: Hcursor) {
 /// # 契約
 /// - 拒む: 今のカーソルが NULL なら `None`
 /// - 後: GetCursor の答え @test(sake::guests d3d8cursor::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Ctx<D3d8>) -> Option<Hcursor>)]
 pub(super) fn current_cursor(ctx: &Ctx<'_, '_, D3d8>) -> Option<Hcursor> {
     ctx.view().user32.cursors.of(ctx.thread())
 }

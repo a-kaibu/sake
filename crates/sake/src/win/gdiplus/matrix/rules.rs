@@ -41,7 +41,6 @@ impl Order {
     /// - 後: 0 は前、1 は後
     ///
     /// 篩型で絞らない: 番号はゲストの値でどの値でも
-    #[flux_rs::spec(fn(u32) -> Option<Order>)]
     pub(in crate::win::gdiplus) const fn of(raw: u32) -> Option<Order> {
         match raw {
             0 => Some(Order::Prepend),
@@ -90,7 +89,6 @@ impl Matrix {
     pub(in crate::win::gdiplus) const IDENTITY: Matrix = Matrix::of([Real::ONE, Real::ZERO, Real::ZERO, Real::ONE, Real::ZERO, Real::ZERO]);
 
     /// 要素の並び (m11, m12, m21, m22, dx, dy) から。
-    #[flux_rs::spec(fn([Real; 6]) -> Matrix)]
     pub(in crate::win::gdiplus) const fn of([m11, m12, m21, m22, dx, dy]: [Real; 6]) -> Matrix {
         Matrix { m11, m12, m21, m22, dx, dy }
     }
@@ -101,7 +99,6 @@ impl Matrix {
     /// - 後: [`Matrix::of`] に渡せば同じ行列になる並び @kani(gdiplus_matrix_elements)
     ///
     /// 篩型で絞らない: 要素は Real のどの値でも (並べるだけ)
-    #[flux_rs::spec(fn(&Self) -> [Real; 6])]
     pub(in crate::win::gdiplus) const fn elements(&self) -> [Real; 6] {
         [self.m11, self.m12, self.m21, self.m22, self.dx, self.dy]
     }
@@ -300,7 +297,6 @@ impl Matrix {
     /// - 後: 三点を通る変換。位置が大きさよりずっと大きい長方形では、行列式の丸めの誤差がそのまま残る。掛ける順は NaN の内容を決める @test(the_rules_match_the_windows_grid) @test(the_line_shapes_match_the_windows_grid)
     ///
     /// 篩型で絞らない: 要素は Real のどの値でも (計算するだけ)
-    #[flux_rs::spec(fn([Real; 4], [Point; 3]) -> Option<Matrix>)]
     pub(in crate::win::gdiplus) fn onto([x, y, width, height]: [Real; 4], [origin, right, below]: [Point; 3]) -> Option<Matrix> {
         let corner = cross(x + width, y + height, x, y);
         let determinant = corner + cross(-height, x, y, width);

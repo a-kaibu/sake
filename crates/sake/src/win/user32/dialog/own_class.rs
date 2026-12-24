@@ -36,7 +36,6 @@ const DLGWINDOWEXTRA: usize = 30;
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> Option<Color>)]
 pub(in crate::win::user32) const fn color_of(message: u32) -> Option<Color> {
     match message {
         0x0133 | 0x0134 => Some(Color::Window),
@@ -67,7 +66,6 @@ pub(in crate::win::user32) fn color_brush(ctx: &mut Ctx<'_, '_, User>, message: 
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn same_as_window(message: u32) -> bool {
     matches!(
         message,

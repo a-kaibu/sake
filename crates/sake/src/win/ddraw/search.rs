@@ -56,7 +56,6 @@ impl Search {
     /// - 後: 組の列挙 @kani(ddraw_search_flags) @test(sake::guests ddlisted::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 旗はどの値でも (照らすだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Search>)]
     pub(super) const fn of_flags(flags: u32) -> Option<Self> {
         match flags {
             0x11 => Some(Self::All),
@@ -75,7 +74,6 @@ impl Search {
     /// - 後: ほかの記述は `Ok`
     ///
     /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-    #[flux_rs::spec(fn(Search, &SurfaceDesc) -> Result<(), u32>)]
     pub(super) const fn accepts(self, desc: &SurfaceDesc) -> Result<(), u32> {
         if desc.flags & DDSD_LPSURFACE != 0 {
             return Err(E_INVALIDARG);
@@ -95,7 +93,6 @@ impl Search {
 ///   オーバレイのキーには合わない。ほかの旗は見ない @test(sake::guests ddsearch::the_default_host_matches_windows) @test(sake::guests ddfound::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&SurfaceDesc, &SurfaceDesc) -> bool)]
 pub(super) fn answers(asked: &SurfaceDesc, made: &SurfaceDesc) -> bool {
     let free = |flag: u32| asked.flags & flag == 0;
     (free(DDSD_CAPS) || asked.caps == made.caps)
@@ -128,7 +125,6 @@ impl Listed {
     /// - 後: 並べた面の番地 @test(sake::guests ddenumref::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Listed, &Ddraw) -> Option<u32>)]
     fn live(self, ddraw: &Ddraw) -> Option<u32> {
         let object = ddraw.objects.get(&self.at)?;
         (object.serial == self.serial && matches!(object.kind, Kind::Surface(_))).then_some(self.at)
@@ -218,7 +214,6 @@ impl Walk {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Ddraw, u32, u32, SurfaceVersion, &[u32]) -> Result<Walk, End>)]
     pub(super) fn new(ddraw: &Ddraw, target: u32, context: u32, version: SurfaceVersion, surfaces: &[u32]) -> Result<Self, End> {
         let mut rest = Vec::new();
         for at in surfaces.iter().rev() {
@@ -335,7 +330,6 @@ pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, co
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 記述はどの値でも (計画に渡すだけ)
-#[flux_rs::spec(fn(&Ctx<Ddraw>, u32, DrawVersion, &SurfaceDesc) -> Result<Creatable, End>)]
 fn creatable(ctx: &Ctx<'_, '_, Ddraw>, this: u32, version: DrawVersion, asked: &SurfaceDesc) -> Result<Creatable, End> {
     let sized = asked.flags & SIZED != 0;
     let screen = asked.flags & DDSD_CAPS != 0 && asked.caps.caps & DDSCAPS_PRIMARYSURFACE != 0;
@@ -373,7 +367,6 @@ fn creatable(ctx: &Ctx<'_, '_, Ddraw>, this: u32, version: DrawVersion, asked: &
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 記述はどの値でも (計画に渡すだけ)
-#[flux_rs::spec(fn(&Ctx<Ddraw>, u32, DrawVersion, &SurfaceDesc) -> Result<Option<Vec<u8>>, End>)]
 fn offered(ctx: &Ctx<'_, '_, Ddraw>, this: u32, version: DrawVersion, desc: &SurfaceDesc) -> Result<Option<Vec<u8>>, End> {
     let Ok(plan) = plan(version, desc, super::api::device(ctx.dll(), API_ENUM, this)?.exclusive) else { return Ok(None) };
     let plane = root_plane(ctx, &plan)?;

@@ -85,7 +85,6 @@ impl Letter {
     /// - 後: 小文字は LCMAP_LOWERCASE、大文字は LCMAP_UPPERCASE の写し @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charupper::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Self, u16) -> u16)]
     pub(super) fn apply(self, unit: u16) -> u16 {
         match self {
             Self::Lower => lower(unit),
@@ -101,7 +100,6 @@ impl Letter {
 /// - 後: 測った 932 の表の文字 @test(the_charlower_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u8) -> Option<u16>)]
 fn japanese_unit(byte: u8) -> Option<u16> {
     if cp932::is_lead(byte) {
         return None;
@@ -117,7 +115,6 @@ fn japanese_unit(byte: u8) -> Option<u16> {
 /// - 後: 1252 か 932 の表の文字 @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests chartype_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(CodePage, u8) -> Option<u16>)]
 pub(super) fn ansi_unit(pages: CodePage, byte: u8) -> Option<u16> {
     match pages {
         CodePage::Western => Some(western_unit(byte)),
@@ -132,7 +129,6 @@ pub(super) fn ansi_unit(pages: CodePage, byte: u8) -> Option<u16> {
 /// - 後: 測った 932 の表のバイト @test(the_charlower_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u16) -> Option<u8>)]
 fn japanese_byte(unit: u16) -> Option<u8> {
     match cp932::encode(unit, false) {
         Encoded::One(byte) => Some(byte),
@@ -147,7 +143,6 @@ fn japanese_byte(unit: u16) -> Option<u8> {
 /// - 後: バイトを文字へ読み、LCMAP_LOWERCASE か LCMAP_UPPERCASE で写し、変わればバイトへ戻したもの (変わらなければ元のバイト)。西欧の設定で写した文字が 1252 に無ければ元のバイト (µ の大文字 U+039C、guest/charupper.golden の a1.0x000000b0)。日本語の設定の先頭のバイトは元のバイト @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charlower_matches_japanese_windows) @test(sake::guests charupper_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(CodePage, Letter, u8) -> Option<u8>)]
 pub(super) fn letter_byte(pages: CodePage, letter: Letter, byte: u8) -> Option<u8> {
     let Some(unit) = ansi_unit(pages, byte) else { return Some(byte) };
     let mapped = letter.apply(unit);
@@ -167,7 +162,6 @@ pub(super) fn letter_byte(pages: CodePage, letter: Letter, byte: u8) -> Option<u
 /// - 後: 西欧の設定の OEM は実機の表の値。日本語の設定の OEM はそのままのバイト。小文字と大文字は `letter_byte` @test(the_oemchar_scenario_translated_matches_windows) @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests oemchar_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(CodePage, Mapping, u8) -> Option<u8>)]
 pub(super) fn map(pages: CodePage, mapping: Mapping, byte: u8) -> Option<u8> {
     let table = match (mapping, pages) {
         (Mapping::Letter(letter), _) => return letter_byte(pages, letter, byte),
@@ -179,7 +173,6 @@ pub(super) fn map(pages: CodePage, mapping: Mapping, byte: u8) -> Option<u8> {
 }
 
 /// 先が元の中 (元より後ろ) を指すか (Windows は 1 バイトずつ写すので、写した文字を元として読み直す)。
-#[flux_rs::spec(fn(u32, usize, u32) -> bool)]
 fn reads_back(from: u32, len: usize, to: u32) -> bool {
     let end = u64::from(from).saturating_add(u64::try_from(len).unwrap_or(u64::MAX));
     from < to && u64::from(to) < end
@@ -227,7 +220,6 @@ fn rewrite(api: &'static str, mapping: Mapping, span: Length, ctx: &mut Ctx<'_, 
 /// - 後: 終わりの 0 も含めて 932 の列として読み (変換できない組は U+30FB、先頭のバイトと終わりの 0 も一つの組)、`letter` で写して 932 へ戻し (似た文字への置き換えあり)、元の長さで切ったバイト @test(sake::guests charlower_matches_japanese_windows) @test(sake::guests charupper_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], Letter) -> Vec<u8>)]
 fn japanese_letters(bytes: &[u8], letter: Letter) -> Vec<u8> {
     let units: Vec<u16> = cp932::decode(bytes, Invalid::Replace).unwrap_or_default().into_iter().map(|unit| letter.apply(unit)).collect();
     let [default, _] = CP932_INFO.default_char;
@@ -321,7 +313,6 @@ fn char_to_oem_buff_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Rep
 }
 
 /// 上位の語が 0 の引数 (一つの文字) の、下位の語。
-#[flux_rs::spec(fn(u32) -> Option<u16>)]
 fn single(arg: u32) -> Option<u16> {
     u16::try_from(arg).ok()
 }
@@ -535,7 +526,6 @@ fn char_upper_buff_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Re
 ///
 /// 篩型で絞らない: バイトはどの値でも (表を引いて比べるだけ)
 #[cfg(any(test, kani))]
-#[flux_rs::spec(fn(Mapping, u8, u8))]
 pub(super) fn japanese_byte_maps_hold(mapping: Mapping, first: u8, second: u8) {
     // 写し方ごとに表を引くと、証明の式に同じ表が何度も載る (Kani が 6.9 GB 使った)。写し方も引数にして一度だけ引く。
     let wanted = match mapping {

@@ -51,7 +51,6 @@ impl Strip {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 矩形はどの値でも (収まらなければ拒む)
-    #[flux_rs::spec(fn(Source, Shape, [u32; 2]) -> Result<Self, End>)]
     pub(super) fn of(source: Source, to: Shape, corner: [u32; 2]) -> Result<Self, End> {
         let Source { shape, base, part } = source;
         let [width, height] = extent(part);
@@ -197,7 +196,6 @@ pub(super) fn paste(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, to: u32, pla
 /// - 後: 右と左、下と上の差 (裏返しなら 0) @kani(d3d9_copies_stay_inside)
 ///
 /// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(Rect<u32>) -> [u32; 2])]
 pub(super) const fn extent(part: Rect<u32>) -> [u32; 2] {
     [part.right.saturating_sub(part.left), part.bottom.saturating_sub(part.top)]
 }
@@ -209,7 +207,6 @@ pub(super) const fn extent(part: Rect<u32>) -> [u32; 2] {
 /// - 後: 同じ左上 @kani(d3d9_copies_stay_inside)
 ///
 /// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn([i32; 2], [u32; 2], Shape) -> Option<[u32; 2]>)]
 pub(super) fn placed(corner: [i32; 2], size: [u32; 2], shape: Shape) -> Option<[u32; 2]> {
     let ([left, top], [width, height]) = (corner, size);
     let (left, top) = (u32::try_from(left).ok()?, u32::try_from(top).ok()?);

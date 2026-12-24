@@ -7,7 +7,6 @@ use crate::inst::{Float, FloatOp, FloatUnary, Inst, Lane, LaneUnary, Second, Vec
 use crate::state::Size;
 
 /// 形式と、要素の数。
-#[flux_rs::spec(fn(u32, Fields) -> Option<(Precision, u32)>)]
 const fn format(word: u32, fields: Fields) -> Option<(Precision, u32)> {
     let (precision, lane) = if flag(word, 22) { (Precision::Double, Lane::D) } else { (Precision::Single, Lane::S) };
     match fields.shape(lane) {
@@ -17,7 +16,6 @@ const fn format(word: u32, fields: Fields) -> Option<(Precision, u32)> {
 }
 
 /// 三つのレジスタの、同じ幅の要素の演算。
-#[flux_rs::spec(fn(u32, Fields) -> Option<Inst>)]
 pub(super) const fn three_same(word: u32, fields: Fields) -> Option<Inst> {
     let Some((precision, count)) = format(word, fields) else { return None };
     let Fields { scalar, second, rd, rn, rm, .. } = fields;
@@ -56,7 +54,6 @@ pub(super) const fn three_same(word: u32, fields: Fields) -> Option<Inst> {
 }
 
 /// 全ての要素を一つにまとめる命令と、二つの要素を一つにする形。
-#[flux_rs::spec(fn(u32, Fields) -> Option<Inst>)]
 pub(super) const fn across(word: u32, fields: Fields) -> Option<Inst> {
     let Fields { scalar, full, second, rd, rn, .. } = fields;
     let (code, upper, double) = (field(word, 12, 5), flag(word, 23), flag(word, 22));
@@ -74,7 +71,6 @@ pub(super) const fn across(word: u32, fields: Fields) -> Option<Inst> {
 }
 
 /// 一つのレジスタの要素ごとの演算。
-#[flux_rs::spec(fn(u32, Fields) -> Option<Inst>)]
 pub(super) const fn two_misc(word: u32, fields: Fields) -> Option<Inst> {
     let Fields { scalar, second, rd, rn, .. } = fields;
     let (code, upper, double) = (field(word, 12, 5), flag(word, 23), flag(word, 22));
@@ -124,7 +120,6 @@ pub(super) const fn two_misc(word: u32, fields: Fields) -> Option<Inst> {
 }
 
 /// 精度を変える命令 (FCVTL・FCVTN・FCVTXN)。
-#[flux_rs::spec(fn(u32, Fields) -> Option<Inst>)]
 const fn resize(word: u32, fields: Fields) -> Option<Inst> {
     let Fields { scalar, second, rd, rn, .. } = fields;
     let double = flag(word, 22);

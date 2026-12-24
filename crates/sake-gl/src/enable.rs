@@ -268,7 +268,6 @@ impl Enables {
     /// - 後: [`Cap::ALL`] の並びの番号のビット一つ @test(each_cap_is_its_own_switch)
     ///
     /// 篩型で絞らない: 一つのビットを返すだけ
-    #[flux_rs::spec(fn(Cap) -> u64)]
     const fn bit(cap: Cap) -> u64 {
         1u64.rotate_left(cap.index())
     }
@@ -279,7 +278,6 @@ impl Enables {
     /// - 後: `first` から `first + 8` の語の機能のビットだけが立つ @test(the_last_evaluator_stays)
     ///
     /// 篩型で絞らない: どの語でも (比べるだけ)
-    #[flux_rs::spec(fn(&[Cap], u32) -> u64)]
     const fn family(rest: &[Cap], first: u32) -> u64 {
         match rest.split_first() {
             Some((cap, rest)) => Enables::family(rest, first) | if first <= cap.word() && cap.word() <= first | 8 { Enables::bit(*cap) } else { 0 },

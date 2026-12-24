@@ -21,7 +21,6 @@ pub(crate) enum Stage {
 }
 
 /// 装置のオブジェクトの番地 — IUnknown の facade なら本体に辿る (集約の内側)。
-#[flux_rs::spec(fn(&Ctx<Dsound>, &str, u32) -> Result<u32, End>)]
 fn resolve_device(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<u32, End> {
     match dobject(ctx, api, this)? {
         Kind::DeviceUnknown { device, .. } => Ok(*device),
@@ -38,7 +37,6 @@ fn resolve_device(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Re
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Dsound>, &str, u32) -> Result<Result<u32, u32>, End>)]
 pub(super) fn ready_device(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<Result<u32, u32>, End> {
     let target = resolve_device(ctx, api, this)?;
     let Kind::Device(device) = dobject(ctx, api, target)? else { return Err(unsupported(api, DsoundCase::NotDevice)) };
@@ -52,7 +50,6 @@ pub(super) fn ready_device(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u
 /// - 後: 作ったままなら DSERR_UNINITIALIZED、済ませていれば `None` @kani(dsound_stage)
 ///
 /// 篩型で絞らない: 段はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Stage) -> Option<u32>)]
 const fn before_initialize(stage: Stage) -> Option<u32> {
     match stage {
         Stage::Fresh => Some(DSERR_UNINITIALIZED),
@@ -66,7 +63,6 @@ const fn before_initialize(stage: Stage) -> Option<u32> {
 /// - 後: 作ったままなら済ませて DS_OK、済ませていればそのままで DSERR_ALREADYINITIALIZED @kani(dsound_stage)
 ///
 /// 篩型で絞らない: 段はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Stage) -> (Stage, u32))]
 const fn initialized(stage: Stage) -> (Stage, u32) {
     match stage {
         Stage::Fresh => (Stage::Ready, DS_OK),

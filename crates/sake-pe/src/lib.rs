@@ -173,7 +173,6 @@ impl StackSizes<u64> {
     /// # 契約
     /// - 拒む: 32 ビットに収まらない大きさなら `None` (取れる所が無い)
     /// - 後: 同じ大きさ @test(sake::guests x64call::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(StackSizes<u64>) -> Option<StackSizes>)]
     #[must_use]
     pub fn narrowed(self) -> Option<StackSizes> {
         Some(StackSizes { reserve: u32::try_from(self.reserve).ok()?, commit: u32::try_from(self.commit).ok()? })
@@ -241,21 +240,18 @@ impl<A: Width> Image<A> {
     #[must_use]
     ///
     /// 篩型で絞らない: 大きさはどの値でも (欄を返すだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub fn size(&self) -> u32 {
         u32::try_from(self.contents.len()).unwrap_or(u32::MAX)
     }
 }
 
 /// `at` の 16 ビット (リトルエンディアン)。
-#[flux_rs::spec(fn(&[u8], usize) -> Option<u16>)]
 fn u16_at(bytes: &[u8], at: usize) -> Option<u16> {
     let end = at.checked_add(2)?;
     Some(u16::from_le_bytes(bytes.get(at..end)?.try_into().ok()?))
 }
 
 /// 中身の `at` からの 32 ビット。
-#[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
 #[must_use]
 pub fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
     let end = at.checked_add(4)?;
@@ -263,19 +259,16 @@ pub fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
 }
 
 /// イメージの中の位置 (RVA) から 32 ビットを読む。
-#[flux_rs::spec(fn(&[u8], u32) -> Option<u32>)]
 fn rva_u32(contents: &[u8], rva: u32) -> Option<u32> {
     u32_at(contents, host_len(rva))
 }
 
 /// イメージの中の、0 で終わる表示可能な ASCII の名前。
-#[flux_rs::spec(fn(&[u8], u32) -> Result<String, PeError>)]
 fn name_at(contents: &[u8], rva: u32) -> Result<String, PeError> {
     name_str_at(contents, rva).map(str::to_owned)
 }
 
 /// 名前を所有せずに PE の中から読む。
-#[flux_rs::spec(fn(&[u8], u32) -> Result<&str, PeError>)]
 fn name_str_at(contents: &[u8], rva: u32) -> Result<&str, PeError> {
     let bad = PeError::Malformed(Defect::Name);
     let tail = contents.get(host_len(rva)..).ok_or(bad)?;
@@ -303,7 +296,6 @@ struct Optional<A> {
 
 impl<A: Width> Optional<A> {
     /// ページに揃えたイメージの大きさ。
-    #[flux_rs::spec(fn(&Self) -> Result<u32, PeError>)]
     fn image_size(&self) -> Result<u32, PeError> {
         if !self.section_align.is_power_of_two() {
             return Err(PeError::Malformed(Defect::Alignment));
@@ -335,7 +327,6 @@ const DIR_LOAD_CONFIG: usize = 10;
 const DIR_COM: usize = 14;
 
 /// 入口、基底、セクションの粒度、大きさ、ヘッダの大きさ、サブシステムとその版、DllCharacteristics、スタックの予約と確定、データディレクトリ。
-#[flux_rs::spec(fn<A>(&[u8], usize, usize) -> Result<Optional<A>, PeError>)]
 fn optional<A: Width>(bytes: &[u8], at: usize, len: usize) -> Result<Optional<A>, PeError> {
     let short = PeError::Truncated(Part::OptionalHeader);
     let header = bytes.get(at..at.checked_add(len).ok_or(short)?).ok_or(short)?;
@@ -374,7 +365,6 @@ fn optional<A: Width>(bytes: &[u8], at: usize, len: usize) -> Result<Optional<A>
 }
 
 /// セクションの特性から権限を決める。
-#[flux_rs::spec(fn(u32) -> Prot)]
 const fn section_prot(characteristics: u32) -> Prot {
     Prot::NONE
         .with_if(Access::Read, characteristics & 0x4000_0000 != 0)
@@ -401,7 +391,6 @@ fn mark(pages: &mut [Option<Prot>], rva: u32, len: u32, prot: Prot) -> Option<()
 /// - 失敗: 何も変えない @test(a_damaged_header_still_reads_the_same_as_object)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
-#[flux_rs::spec(fn<A>(&[u8]) -> Result<Image<A>, PeError>)]
 pub fn parse<A: Width>(file: &[u8]) -> Result<Image<A>, PeError> {
     parse_image(file, false)
 }
@@ -414,13 +403,11 @@ pub fn parse<A: Width>(file: &[u8]) -> Result<Image<A>, PeError> {
 /// - 失敗: 何も変えない @test(any_damaged_library_keeps_the_runtime_whole)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
-#[flux_rs::spec(fn<A>(&[u8]) -> Result<Image<A>, PeError>)]
 pub fn parse_dll<A: Width>(file: &[u8]) -> Result<Image<A>, PeError> {
     parse_image(file, true)
 }
 
 /// PE のファイルを解析する。`dll` は DLL を求めるか。
-#[flux_rs::spec(fn<A>(&[u8], bool) -> Result<Image<A>, PeError>)]
 fn parse_image<A: Width>(file: &[u8], dll: bool) -> Result<Image<A>, PeError> {
     if file.get(..2) != Some(b"MZ") {
         return Err(if file.len() < 2 { PeError::Truncated(Part::DosHeader) } else { PeError::Malformed(Defect::DosMagic) });
@@ -536,7 +523,6 @@ fn parse_image<A: Width>(file: &[u8], dll: bool) -> Result<Image<A>, PeError> {
 /// TLS のディレクトリ (`rva` から `len` バイト)。指すアドレス (望む基底 `base` での仮想アドレス) は
 /// イメージの中になければならない。内容はスレッドごとにページの境から置くので、ページまでの
 /// アラインメント (Characteristics の値 13 まで) を満たす。
-#[flux_rs::spec(fn<A>(&[u8], A, u32, u32) -> Result<Tls<A>, PeError>)]
 fn tls<A: Width>(contents: &[u8], base: A, rva: u32, len: u32) -> Result<Tls<A>, PeError> {
     let bad = PeError::Malformed(Defect::Tls);
     // 4 つの番地の後に、0 の埋め草の大きさと Characteristics が 4 バイトずつ続く。
@@ -572,7 +558,6 @@ struct Relocations {
 }
 
 /// 再配置の場所 (RVA) の並び。
-#[flux_rs::spec(fn<A>(&[u8], u32, u32) -> Result<Relocations, PeError>)]
 fn relocations<A: Width>(contents: &[u8], rva: u32, len: u32) -> Result<Relocations, PeError> {
     let bad = PeError::Malformed(Defect::Relocation);
     let end = rva.checked_add(len).ok_or(bad)?;
@@ -616,7 +601,6 @@ fn relocations<A: Width>(contents: &[u8], rva: u32, len: u32) -> Result<Relocati
 }
 
 /// 記述子の順、表の順の import (モジュール、名前か序数、アドレスの表の場所)。
-#[flux_rs::spec(fn<A>(&[u8], u32) -> Result<Vec<Import>, PeError>)]
 fn imports<A: Width>(contents: &[u8], rva: u32) -> Result<Vec<Import>, PeError> {
     let bad = PeError::Malformed(Defect::Import);
     let field = |at: u32, offset: u32| at.checked_add(offset).and_then(|at| rva_u32(contents, at)).ok_or(bad);

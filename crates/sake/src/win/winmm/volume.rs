@@ -28,7 +28,6 @@ impl Volume {
     /// - 後: 下の 16 ビットが左、上の 16 ビットが右 @kani(wave_volume_words)
     ///
     /// 篩型で絞らない: 語はどの値でも (分けるだけ)
-    #[flux_rs::spec(fn(u32) -> Volume)]
     pub(super) const fn of(word: u32) -> Volume {
         let [left_low, left_high, right_low, right_high] = word.to_le_bytes();
         Volume { left: u16::from_le_bytes([left_low, left_high]), right: u16::from_le_bytes([right_low, right_high]) }
@@ -40,7 +39,6 @@ impl Volume {
     /// - 後: [`Volume::of`] で同じ大きさに戻る語 @kani(wave_volume_words)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (並べるだけ)
-    #[flux_rs::spec(fn(Volume) -> u32)]
     pub(super) const fn word(self) -> u32 {
         let [left_low, left_high] = self.left.to_le_bytes();
         let [right_low, right_high] = self.right.to_le_bytes();
@@ -53,7 +51,6 @@ impl Volume {
     /// - 後: 左右とも `level` @kani(wave_volume_words)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (写すだけ)
-    #[flux_rs::spec(fn(u16) -> Volume)]
     pub(super) const fn even(level: u16) -> Volume {
         Volume { left: level, right: level }
     }
@@ -64,7 +61,6 @@ impl Volume {
     /// - 後: 左右のどちらかで、どちらよりも小さくない @kani(wave_volume_words)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Volume) -> u16)]
     pub(super) const fn loudest(self) -> u16 {
         if self.left > self.right { self.left } else { self.right }
     }

@@ -44,7 +44,6 @@ pub struct Notices {
 /// - 後: 番号ごとに違う、0 でないハンドル @kani(device_notice_answers)
 ///
 /// 篩型で絞らない: 番号はどの値でも (溢れは `None`)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 const fn handle_of(count: u32) -> Option<u32> {
     match count.checked_mul(STEP) {
         Some(offset) => offset.checked_add(FIRST),
@@ -59,7 +58,6 @@ const fn handle_of(count: u32) -> Option<u32> {
 /// - 後: 受けるなら `None`、他は最後のエラー @kani(device_notice_answers) @test(sake::guests frompt::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗と種類はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Result<Option<WinError>, InputCase>)]
 const fn refusal(flags: u32, kind: u32) -> Result<Option<WinError>, InputCase> {
     if flags & !0x1F != 0 {
         return Err(InputCase::NoticeFlags);

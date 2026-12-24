@@ -41,7 +41,6 @@ pub enum Shape {
 }
 
 /// 種類 `kind` の値のビットの数。
-#[flux_rs::spec(fn(Kind) -> u32)]
 const fn bits<W: Word>(kind: Kind) -> u32 {
     match kind {
         Kind::Word => W::BITS,

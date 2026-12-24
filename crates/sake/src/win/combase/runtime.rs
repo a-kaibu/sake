@@ -27,7 +27,6 @@ pub static APIS: [Api; 2] = [
 /// - 後: 0 は一本、1 は複数 @kani(runtime_kinds)
 ///
 /// 篩型で絞らない: 種類はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32) -> Option<Apartment>)]
 const fn apartment_of(kind: u32) -> Option<Apartment> {
     match kind {
         0 => Some(Apartment::Single),

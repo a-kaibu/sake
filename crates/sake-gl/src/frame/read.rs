@@ -31,7 +31,6 @@ impl Overlap {
     ///
     /// 篩型で絞らない: ゲストの渡すどの位置と大きさでも
     #[must_use]
-    #[flux_rs::spec(fn(i32, u32, u32) -> Overlap)]
     pub fn new(origin: i32, size: u32, limit: u32) -> Overlap {
         let window = origin.max(0).cast_unsigned();
         let image = if origin < 0 { origin.unsigned_abs() } else { 0 };
@@ -91,7 +90,6 @@ impl Reader<'_> {
     /// - 後: 色と明るさは [`Element::from_component`]、奥行きは [`Reader::depth`]、番号は [`Element::from_index`] @test(rows_become_elements)
     ///
     /// 篩型で絞らない: 番号は面の中のものだけを渡す
-    #[flux_rs::spec(fn(&Self, usize, [f32; 4], Part, Element) -> [u8; 4])]
     fn element(&self, place: usize, [red, green, blue, alpha]: [f32; 4], part: Part, element: Element) -> [u8; 4] {
         match part {
             Part::Red => element.from_component(red),
@@ -110,7 +108,6 @@ impl Reader<'_> {
     /// - 後: 成分を最も大きい値の逆数倍した色 (無いアルファは 1) を変えたもの。番号の面では番号の色 @test(rows_become_elements)
     ///
     /// 篩型で絞らない: 番号は面の中のものだけを渡す
-    #[flux_rs::spec(fn(&Self, usize) -> [f32; 4])]
     fn color(&self, place: usize) -> [f32; 4] {
         if indexed(self.frame.format()) {
             return self.change.color_of_index(f64::from(self.number(place)));
@@ -129,7 +126,6 @@ impl Reader<'_> {
     /// - 後: DIB の画素の値 @test(rows_become_elements)
     ///
     /// 篩型で絞らない: 番号は面の中のものだけを渡す
-    #[flux_rs::spec(fn(&Self, usize) -> u32)]
     fn raw(&self, place: usize) -> u32 {
         self.frame.pixels(read_plane(self.side)).get(place).copied().unwrap_or(0)
     }
@@ -140,7 +136,6 @@ impl Reader<'_> {
     /// - 後: 画素の値の番号 @test(rows_become_elements)
     ///
     /// 篩型で絞らない: 番号は面の中のものだけを渡す
-    #[flux_rs::spec(fn(&Self, usize) -> u32)]
     fn number(&self, place: usize) -> u32 {
         self.frame.index_at(read_plane(self.side), place)
     }
@@ -151,7 +146,6 @@ impl Reader<'_> {
     /// - 後: `part` がステンシルならステンシルの値、他は色の番号 @test(rows_become_elements) @test(bits_keep_their_neighbours)
     ///
     /// 篩型で絞らない: 番号は面の中のものだけを渡す
-    #[flux_rs::spec(fn(&Self, usize, Part) -> u32)]
     fn index(&self, place: usize, part: Part) -> u32 {
         index_word(if part == Part::Stencil { self.change.stencil(f64::from(self.frame.stencil_at(place))) } else { self.change.index(f64::from(self.number(place))) })
     }
@@ -162,7 +156,6 @@ impl Reader<'_> {
     /// - 後: 変えない奥行きの、符号の無い 32 ビットは固定小数点の 32 ビット、符号の無い 16 ビットは上の 16 ビット。他は 0 から 1 の値を変えたもの @test(depths_are_read_as_measured)
     ///
     /// 篩型で絞らない: 番号は面の中のものだけを渡す
-    #[flux_rs::spec(fn(&Self, usize, Element) -> [u8; 4])]
     fn depth(&self, place: usize, element: Element) -> [u8; 4] {
         let (held, bits) = (self.frame.depth_at(place), self.frame.format().depth);
         let by = self.change.transfer.depth;

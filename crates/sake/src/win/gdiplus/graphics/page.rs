@@ -46,7 +46,6 @@ impl Unit {
     /// - 後: [`Unit::number`] の逆 @kani(gdiplus_page_units)
     ///
     /// 篩型で絞らない: 番号はゲストの値でどの値でも
-    #[flux_rs::spec(fn(u32) -> Option<Unit>)]
     pub(in crate::win::gdiplus) const fn of(raw: u32) -> Option<Unit> {
         match raw {
             1 => Some(Unit::Display),
@@ -130,7 +129,6 @@ impl Page {
     /// - 後: 横か縦の両端の [`first_pixel`] が、始まりの方が小さくなければ真 @test(sake::guests gdipgfx::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 長方形はゲストの値でどの値でも
-    #[flux_rs::spec(fn(Self, [Real; 4]) -> bool)]
     pub(in crate::win::gdiplus) fn misses(self, [x, y, width, height]: [Real; 4]) -> bool {
         let dots = self.dots();
         let empty = |start: Real, length: Real| first_pixel(start * dots) >= first_pixel((start + length) * dots);
@@ -144,7 +142,6 @@ impl Page {
 /// - 後: 1/16 画素の一番近い位置 (同じ近さなら上) へ直してから、画素の境へ切り上げた数。直した位置が 32 ビットに入らないか NaN なら、-2^31 から切り上げる @test(sake::guests gdipgfx::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn(Real) -> i32)]
 pub(in crate::win::gdiplus) fn first_pixel(at: Real) -> i32 {
     raised((at * FINE).to_int().cast_signed())
 }
@@ -155,7 +152,6 @@ pub(in crate::win::gdiplus) fn first_pixel(at: Real) -> i32 {
 /// - 後: `at` 以上の最小の 16 の倍数を 16 で割った数 @kani(gdiplus_pixel_edges)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn(i32) -> i32)]
 fn raised(at: i32) -> i32 {
     ceil_div(at, 16)
 }

@@ -71,7 +71,6 @@ impl<E: Engine> Executor for Jit<E> {
 
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&E::Region) -> Option<u32>)]
     fn blocks(region: &E::Region) -> Option<u32> {
         Some(sake_guestmem::region::BlockRegion::base(region))
     }
@@ -113,7 +112,6 @@ impl<I: Arch, E: WideEngine<I>> WideExecutor<I::Cpu> for WideJit<I, E> {
 
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&E::Region) -> Option<u32>)]
     fn base(region: &E::Region) -> Option<u32> {
         Some(sake_guestmem::region::BlockRegion::base(region))
     }

@@ -9,7 +9,6 @@ use crate::state::{Reg, RegRef, Width};
 use super::{Cursor, DecodeError, Prefixes, Rm, modrm, near_target, short_target};
 
 /// 文字列命令の番号 (A4 から A7・AA から AF) の種類。
-#[flux_rs::spec(fn(u8) -> StrOp)]
 pub(super) const fn string_op(opcode: u8) -> StrOp {
     match opcode {
         0xA4 | 0xA5 => StrOp::Movs,
@@ -21,7 +20,6 @@ pub(super) const fn string_op(opcode: u8) -> StrOp {
 }
 
 /// ECX (CX) を数える分岐の番号 (E0 から E3) の種類。
-#[flux_rs::spec(fn(u8) -> LoopKind)]
 pub(super) const fn loop_kind(opcode: u8) -> LoopKind {
     match opcode {
         0xE0 => LoopKind::Loopne,

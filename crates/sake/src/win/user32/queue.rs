@@ -27,7 +27,6 @@ impl Last {
     /// - 後: 時刻と追加の語はそのまま、位置は下位の語が横で上位の語が縦 @kani(user_message_extra)
     ///
     /// 篩型で絞らない: 位置と語はどの値でも (詰めるだけ)
-    #[flux_rs::spec(fn(TickCount, Point, u32) -> Last)]
     pub fn taken(time: TickCount, pt: Point, extra: u32) -> Last {
         Last { time: time.get(), pos: input::point_lparam(pt), extra }
     }
@@ -93,7 +92,6 @@ impl Queue {
     #[must_use]
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(ObjectId, Instant) -> Queue)]
     pub fn new(wake: ObjectId, now: Instant) -> Queue {
         Queue {
             posted: VecDeque::new(),
@@ -121,7 +119,6 @@ impl Queue {
     /// - 後: 投函した順のメッセージ @test(taking_follows_the_windows_order)
     ///
     /// 篩型で絞らない: 整数を返さない
-    #[flux_rs::spec(fn(&Queue) -> &VecDeque<Message>)]
     #[must_use]
     pub const fn posted(&self) -> &VecDeque<Message> {
         &self.posted
@@ -160,7 +157,6 @@ impl Queue {
     /// - 後: 立てた WM_QUIT の印の終了コード @test(sake::guests quitqueue::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 終了コードはどの値でも
-    #[flux_rs::spec(fn(&Queue) -> Option<u32>)]
     #[must_use]
     pub const fn quit(&self) -> Option<u32> {
         self.quit
@@ -209,7 +205,6 @@ impl Queue {
     /// - 後: 立っている印 @test(sake::guests queuestat::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を返さない
-    #[flux_rs::spec(fn(&Queue) -> &Changes)]
     #[must_use]
     pub const fn changes(&self) -> &Changes {
         &self.changes
@@ -233,7 +228,6 @@ impl Queue {
     /// - 後: 積んだ順の処理 @test(sake::guests notify::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を返さない
-    #[flux_rs::spec(fn(&Queue) -> &VecDeque<seq::Step>)]
     #[must_use]
     pub const fn incoming(&self) -> &VecDeque<seq::Step> {
         &self.incoming
@@ -273,7 +267,6 @@ impl Queue {
     /// - 後: 投函か WM_QUIT か (取り除いてから次の取り出しまでの WM_QUIT か) WM_MOUSELEAVE があれば QS_POSTMESSAGE・QS_ALLPOSTMESSAGE、キー・動き・ボタンの入力があればその印、送られた処理があれば QS_SENDMESSAGE @test(sake::guests queuestat::the_default_host_matches_windows) @test(sake::guests inputstate::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数は印の重なり
-    #[flux_rs::spec(fn(&Queue) -> u32)]
     #[must_use]
     pub fn waiting(&self) -> u32 {
         let mut bits = 0;
@@ -295,7 +288,6 @@ impl Queue {
     /// - 後: 届いた順の入力 @test(the_input_scenario_matches_windows)
     ///
     /// 篩型で絞らない: 整数を返さない
-    #[flux_rs::spec(fn(&Queue) -> &VecDeque<Queued>)]
     #[must_use]
     pub const fn input(&self) -> &VecDeque<Queued> {
         &self.input
@@ -405,7 +397,6 @@ impl Queue {
 /// - 後: キーは QS_KEY、マウスの動きは QS_MOUSEMOVE、ボタンとホイールは QS_MOUSEBUTTON、生の入力は QS_RAWINPUT、TrackMouseEvent の WM_MOUSELEAVE は投函なので QS_POSTMESSAGE・QS_ALLPOSTMESSAGE @test(sake::guests inputstate::the_default_host_matches_windows) @test(sake::guests rawmsg::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 印は種類ごとに決まる値
-#[flux_rs::spec(fn(Kind) -> u32)]
 const fn input_bits(kind: Kind) -> u32 {
     match kind {
         Kind::Key { .. } => QS_KEY,
@@ -431,7 +422,6 @@ impl Queues {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
-    #[flux_rs::spec(fn() -> Queues)]
     pub const fn new() -> Queues {
         Queues { slots: Vec::new() }
     }
@@ -443,7 +433,6 @@ impl Queues {
     /// - 後: 番号の順に並んだ切れ端の二分探索の答え @test(sake::messages messages::queues_follow_a_sorted_map)
     ///
     /// 篩型で絞らない: スレッドはどれでも
-    #[flux_rs::spec(fn(&Queues, ThreadId) -> Result<usize, usize>)]
     fn find(&self, thread: ThreadId) -> Result<usize, usize> {
         self.slots.binary_search_by_key(&thread, |(id, _)| *id)
     }
@@ -455,7 +444,6 @@ impl Queues {
     /// - 後: `thread` の列 @test(sake::messages messages::queues_follow_a_sorted_map)
     ///
     /// 篩型で絞らない: スレッドはどれでも
-    #[flux_rs::spec(fn(&Queues, &ThreadId) -> Option<&Queue>)]
     #[must_use]
     pub fn get(&self, thread: &ThreadId) -> Option<&Queue> {
         self.find(*thread).ok().and_then(|at| self.slots.get(at)).map(|(_, queue)| queue)
@@ -481,7 +469,6 @@ impl Queues {
     /// - 後: 印のある列があれば真 @test(sake::guests winnls_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(&Queues) -> bool)]
     #[must_use]
     pub fn ime_started(&self) -> bool {
         self.slots.iter().any(|(_, queue)| queue.ime_started)
@@ -493,7 +480,6 @@ impl Queues {
     /// - 後: `thread` の列があれば真 @test(sake::messages messages::queues_follow_a_sorted_map)
     ///
     /// 篩型で絞らない: スレッドはどれでも
-    #[flux_rs::spec(fn(&Queues, &ThreadId) -> bool)]
     #[must_use]
     pub fn contains(&self, thread: &ThreadId) -> bool {
         self.find(*thread).is_ok()
@@ -540,7 +526,6 @@ impl Queues {
     /// - 後: 番号の順の組 @test(sake::messages messages::queues_follow_a_sorted_map)
     ///
     /// 篩型で絞らない: 整数を返さない
-    #[flux_rs::spec(fn(&Queues) -> &[(ThreadId, Queue)])]
     #[must_use]
     pub fn slots(&self) -> &[(ThreadId, Queue)] {
         &self.slots
@@ -583,7 +568,6 @@ impl<T: Copy + PartialEq> Replies<T> {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
-    #[flux_rs::spec(fn() -> Replies<T>)]
     pub const fn new() -> Replies<T> {
         Replies { senders: Vec::new() }
     }
@@ -640,7 +624,6 @@ impl<T: Copy + PartialEq> Replies<T> {
     /// - 後: 降ろしていない送り手があれば (先に答えていても) 真 @kani(user_replies_nest)
     ///
     /// 篩型で絞らない: 整数を返さない
-    #[flux_rs::spec(fn(&Replies<T>) -> bool)]
     pub const fn active(&self) -> bool {
         !self.senders.is_empty()
     }
@@ -651,7 +634,6 @@ impl<T: Copy + PartialEq> Replies<T> {
     /// - 後: 積んだ順の送り手 @kani(user_replies_nest)
     ///
     /// 篩型で絞らない: 整数を返さない
-    #[flux_rs::spec(fn(&Replies<T>) -> &[(T, bool)])]
     pub fn senders(&self) -> &[(T, bool)] {
         &self.senders
     }
@@ -663,7 +645,6 @@ impl<T: Copy + PartialEq> Replies<T> {
     /// - 後: 降ろしていない送り手があれば一番内側のもの、無ければ `None` @kani(user_replies_nest)
     ///
     /// 篩型で絞らない: 整数を返さない
-    #[flux_rs::spec(fn(&Replies<T>) -> Option<(T, bool)>)]
     pub fn innermost(&self) -> Option<(T, bool)> {
         self.senders.last().copied()
     }

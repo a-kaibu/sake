@@ -42,7 +42,6 @@ pub(super) fn place(base: Va, piece: &Piece) -> Va {
 /// - 後: `group` の倍数 @test(sake::guests glfault::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: どの番地でも (32 ビットで回る)
-#[flux_rs::spec(fn(MemFault, Va, u32) -> usize)]
 fn before(fault: MemFault, start: Va, group: u32) -> usize {
     let reached = fault.addr.wrapping_sub(start.get());
     index(reached.checked_rem(group).map_or(0, |rest| reached.saturating_sub(rest)))

@@ -102,7 +102,6 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, User>, (proc_addr, data): (u32, u32), 
 /// - 後: 最上位のウィンドウなら真 @test(sake::guests findwin::the_default_host_matches_windows) @test(sake::guests wintree::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&Window, &str, User32Case) -> Result<bool, End>)]
 fn listed_top(window: &Window, api: &'static str, dying: User32Case) -> Result<bool, End> {
     // コンボボックスの開く一覧 (クラス ComboLBox) は Windows では親の無いウィンドウで、列挙に現れる。
     if let super::Role::Control(super::control::Control { kind: super::control::Kind::ComboBox { .. }, .. }) = window.role {
@@ -124,7 +123,6 @@ fn listed_top(window: &Window, api: &'static str, dying: User32Case) -> Result<b
 /// - 後: 無ければ `Ok(())` @test(sake::guests krkrmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&User, &str) -> Result<(), End>)]
 fn refuse_lists(user: &User, api: &'static str) -> Result<(), End> {
     if super::derived::has_list(user) { Err(unsupported(api, User32Case::ComboListWindow)) } else { Ok(()) }
 }
@@ -324,7 +322,6 @@ fn find_window_ex_a(ctx: &mut Ctx<'_, '_, User>, (parent, after, class_name, win
 /// - 後: `None` は 0、`Some(at)` は `at + 1` @kani(find_child_start) @test(sake::guests comboedit::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置は子の並びの位置 (position が返す)
-#[flux_rs::spec(fn(Option<usize>) -> Option<usize>)]
 const fn search_start(after_at: Option<usize>) -> Option<usize> {
     match after_at {
         None => Some(0),
@@ -340,7 +337,6 @@ const fn search_start(after_at: Option<usize>) -> Option<usize> {
 ///   `fold_unit` で畳んだもの @test(sake::guests findwin::the_default_host_matches_windows) @kani(findwin_title_fold)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8], CodePage) -> Option<Vec<u16>>)]
 fn folded_title(text: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
     widen(text, code_page, Invalid::Replace).map(|units| folded(&units))
 }
@@ -351,7 +347,6 @@ fn folded_title(text: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
 /// - 後: 各々の単位を `fold_unit` で畳んだ同じ長さの並び @test(sake::guests findwin::the_default_host_matches_windows) @kani(findwin_title_fold)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u16]) -> Vec<u16>)]
 fn folded(units: &[u16]) -> Vec<u16> {
     units.iter().copied().map(crate::host::fold_unit).collect()
 }
@@ -403,7 +398,6 @@ enum ClassWanted {
 
 impl ClassWanted {
     /// ウィンドウ `window` のクラスが探すクラスか。
-    #[flux_rs::spec(fn(&Self, &User, &super::Window) -> bool)]
     fn matches(&self, user: &User, window: &super::Window) -> bool {
         match self {
             Self::Any => true,

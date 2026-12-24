@@ -62,7 +62,6 @@ fn file_time_to_dos_date_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, date, tim
 /// - 後: 次の 2 秒の境目へ切り上げた時刻の (日付、時刻) @test(sake::guests dostime::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (分解するだけ)
-#[flux_rs::spec(fn(u64) -> Option<(u16, u16)>)]
 fn to_dos(ticks: u64) -> Option<(u16, u16)> {
     let steps = ticks.div_ceil(STEP);
     let seconds = steps.checked_mul(2)?;
@@ -100,7 +99,6 @@ fn dos_date_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (date, time, out)
 /// - 後: 1601 年からの 100 ナノ秒 @test(sake::guests dostime::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-#[flux_rs::spec(fn(u32, u32) -> Option<u64>)]
 fn from_dos(date: u32, time: u32) -> Option<u64> {
     let year = FIRST_YEAR.saturating_add(u64::from(date >> 9));
     let (month, day) = (u64::from((date >> 5) & 0xF), u64::from(date & 0x1F));
@@ -118,7 +116,6 @@ fn from_dos(date: u32, time: u32) -> Option<u64> {
 /// - 後: 1601 年 1 月 1 日 0 時からの 100 ナノ秒 @test(sake::guests dostime::the_default_host_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄は暦の値で、正しさは呼び出し元が確かめる
-#[flux_rs::sig(fn((u64, u64, u64), (u64, u64, u64)) -> u64)]
 fn ticks_at((year, month, day): (u64, u64, u64), (hour, minute, second): (u64, u64, u64)) -> u64 {
     let days = days_before(year, month).saturating_add(day.saturating_sub(1));
     let seconds = days.saturating_mul(DAY_SECONDS).saturating_add(hour.saturating_mul(3600)).saturating_add(minute.saturating_mul(60)).saturating_add(second);
@@ -150,7 +147,6 @@ fn system_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, 
 /// - 後: 1601 年からの 100 ナノ秒 @test(sake::guests trialmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はゲストの値で、u64 の全ての値をとる (誤りは None)
-#[flux_rs::sig(fn(&[u64]) -> Option<u64>)]
 pub(super) fn from_fields(fields: &[u64]) -> Option<u64> {
     let TimeFields { date, time, milliseconds } = time_fields(fields)?;
     Some(ticks_at(date, time).saturating_add(milliseconds.saturating_mul(SECOND / 1000)))
@@ -174,7 +170,6 @@ struct TimeFields {
 /// - 後: 曜日を除いた欄 @kani(system_time_fields)
 ///
 /// 篩型で絞らない: 欄はゲストの値で、u64 の全ての値をとる (誤りは None)
-#[flux_rs::sig(fn(&[u64]) -> Option<TimeFields>)]
 fn time_fields(fields: &[u64]) -> Option<TimeFields> {
     let &[year, month, _weekday, day, hour, minute, second, milliseconds] = fields else { return None };
     if !SYSTEM_YEARS.contains(&year) || day == 0 || day > month_length(year, month) || hour >= 24 || minute >= 60 || second >= 60 || milliseconds >= 1000 {
@@ -190,7 +185,6 @@ fn time_fields(fields: &[u64]) -> Option<TimeFields> {
 /// - 後: 日の数 @test(sake::guests dostime::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 年月はどの値でも (日数を数えるだけ)
-#[flux_rs::spec(fn(u64, u64) -> u64)]
 pub(super) fn days_before(year: u64, month: u64) -> u64 {
     let years = year.saturating_sub(1601);
     let mut days = years.saturating_mul(365).saturating_add(years / 4).saturating_sub(years / 100).saturating_add(years / 400);

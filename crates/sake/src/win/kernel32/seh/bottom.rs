@@ -23,7 +23,6 @@ pub(super) enum Verdict {
 /// - 後: 負 (最上位のビットが 1) なら続け、他は底まで巻き戻して終える @test(each_disposition_leads_where_windows_goes)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(u32) -> Verdict)]
 pub(super) const fn verdict(value: u32) -> Verdict {
     if value & 0x8000_0000 != 0 { Verdict::Continue } else { Verdict::Final }
 }

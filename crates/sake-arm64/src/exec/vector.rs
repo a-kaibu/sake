@@ -6,7 +6,6 @@ use crate::simd::{binary, get, high_half, long, narrow, put, shift, splat, unary
 use crate::state::{Cpu, Vreg};
 
 /// 要素を下から順に `element` で作った値。余りは 0。
-#[flux_rs::spec(fn(Shape, F) -> u128)]
 pub(super) fn build<F: FnMut(u32) -> u64>(shape: Shape, mut element: F) -> u128 {
     let mut value = 0;
     for index in 0..shape.count {
@@ -16,7 +15,6 @@ pub(super) fn build<F: FnMut(u32) -> u64>(shape: Shape, mut element: F) -> u128 
 }
 
 /// 二つ目のオペランドの、レジスタ全体の値。
-#[flux_rs::spec(fn(&Cpu, Lane, Second) -> u128)]
 pub(super) fn second(cpu: &Cpu, lane: Lane, rm: Second) -> u128 {
     match rm {
         Second::All(rm) => cpu.vector(rm),
@@ -25,7 +23,6 @@ pub(super) fn second(cpu: &Cpu, lane: Lane, rm: Second) -> u128 {
 }
 
 /// 二つをつないだ並びの、`index` 番目の要素。
-#[flux_rs::spec(fn(Shape, u128, u128, u32) -> u64)]
 pub(super) const fn joined(shape: Shape, low: u128, high: u128, index: u32) -> u64 {
     match index.checked_sub(shape.count) {
         Some(index) => get(high, shape.lane, index),
@@ -41,7 +38,6 @@ pub(super) fn set_narrow(cpu: &mut Cpu, rd: Vreg, high: bool, value: u128) {
 }
 
 /// 上半分を使うなら、上半分を下へ下ろした値。
-#[flux_rs::spec(fn(bool, u128) -> u128)]
 pub(super) const fn half(high: bool, value: u128) -> u128 {
     if high { value.wrapping_shr(64) } else { value }
 }
@@ -155,13 +151,11 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Vector) {
 }
 
 /// 要素の幅を二倍にした形。
-#[flux_rs::spec(fn(Shape) -> Shape)]
 const fn doubled(shape: Shape) -> Shape {
     Shape { lane: shape.lane.doubled(), count: shape.count }
 }
 
 /// ビットごとの演算。`d` は書き込み先の元の値。
-#[flux_rs::spec(fn(VectorLogic, u128, u128, u128) -> u128)]
 const fn logic(op: VectorLogic, d: u128, n: u128, m: u128) -> u128 {
     match op {
         VectorLogic::And => n & m,

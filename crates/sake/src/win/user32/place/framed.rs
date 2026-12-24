@@ -34,7 +34,6 @@ pub(super) struct FramedFlags {
 /// - 後: WM_WINDOWPOSCHANGED は [`PLACED_FRAMED`] に、大きさが替わらなければ SWP_NOSIZE、位置が替わらなければ SWP_NOMOVE を足した旗。WM_NCCALCSIZE はそれに SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足した旗 @kani(user_framed_flags) @test(sake::guests restyle::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 真偽の組だけ
-#[flux_rs::spec(fn(bool, bool) -> FramedFlags)]
 pub(super) const fn framed_flags(moved: bool, sized: bool) -> FramedFlags {
     let placed = PLACED_FRAMED | if sized { 0 } else { SWP_NOSIZE } | if moved { 0 } else { SWP_NOMOVE };
     FramedFlags { calc: placed | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE, placed }
@@ -48,7 +47,6 @@ pub(super) const fn framed_flags(moved: bool, sized: bool) -> FramedFlags {
 /// - 後: 測った形なら `Ok(())`
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(bool, u32, bool) -> Result<(), User32Case>)]
 pub(in crate::win::user32) const fn hidden_place_case(visible: bool, style: u32, menu: bool) -> Result<(), User32Case> {
     if visible {
         return Err(User32Case::PosFrameVisible);

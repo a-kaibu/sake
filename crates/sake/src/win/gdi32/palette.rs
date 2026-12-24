@@ -36,7 +36,6 @@ impl Gdi {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, Hgdi) -> Option<&[u32]>)]
     pub fn palette(&self, handle: Hgdi) -> Option<&[u32]> {
         match self.objects.get(&handle) {
             Some(Object::Palette(entries)) => Some(entries),
@@ -261,7 +260,6 @@ pub(super) fn palette_object(ctx: &mut Ctx<'_, '_, Gdi>, entries: &[u32], size: 
 /// - 後: `entries` の長さ (u16 の最大で止まる) @test(the_palette_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&[u32]) -> u16)]
 fn count_of(entries: &[u32]) -> u16 {
     entries.iter().fold(0, |count: u16, _| count.saturating_add(1))
 }

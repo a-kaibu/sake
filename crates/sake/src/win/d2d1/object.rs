@@ -109,7 +109,6 @@ impl Thing {
     /// - 後: 描画先は工場を二つと、合わせた描画先ならビットマップを二つ。線形グラデーションは色の並び @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dtarget::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     fn holds(&self) -> Vec<u32> {
         match self {
             Thing::Target(target) => match target.place {
@@ -130,7 +129,6 @@ impl Group {
     /// - 後: 並びの図形のポインタ @kani(d2d_group_sources)
     ///
     /// 篩型で絞らない: 番号はどの値でも (並びの後は `None`)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<u32>)]
     pub(super) fn source(&self, at: u32) -> Option<u32> {
         usize::try_from(at).ok().and_then(|at| self.sources.get(at)).copied()
     }
@@ -187,7 +185,6 @@ impl Object {
     /// - 後: 工場の作った物は工場、続けて元の図形を並びの順に。口は道、装置は工場、装置の物は装置と [`Thing::holds`] @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dfact::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn holds(&self) -> Vec<u32> {
         match self {
             Object::Factory => Vec::new(),
@@ -204,7 +201,6 @@ impl Object {
 ///
 /// # 契約
 /// - 後: 種類の表。工場と描画先の別のポインタは、その面の表 @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Class, Face) -> &Interface)]
 const fn interface(class: Class, face: Face) -> &'static Interface {
     match (face, class) {
         (Face::Multithread, _) => &vtables::ID2D1MULTITHREAD,
@@ -236,13 +232,11 @@ pub(super) fn stranger(api: &'static str) -> End {
 }
 
 /// 方法 `api` のポインタの引数 `pointers` に NULL が無いことを確かめる。
-#[flux_rs::spec(fn(&str, &[Va]) -> Result<(), End>)]
 pub(super) fn given(api: &'static str, pointers: &[Va]) -> Result<(), End> {
     if pointers.iter().any(|pointer| pointer.get() == 0) { Err(unsupported(api, D2d1Case::NullPointer)) } else { Ok(()) }
 }
 
 /// 方法 `api` を呼んだ `this` の、工場の作った物の状態。
-#[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<(u32, &Body), End>)]
 pub(super) fn made<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u32, &'c Body), End> {
     match dll.objects.kind_ref(this) {
         Some(Object::Made(factory, body)) => Ok((*factory, body)),
@@ -251,7 +245,6 @@ pub(super) fn made<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u
 }
 
 /// 方法 `api` を呼んだ `this` の、属する装置と、装置の物の状態。
-#[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<(u32, &Thing), End>)]
 pub(super) fn thing<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u32, &'c Thing), End> {
     match dll.objects.kind_ref(this) {
         Some(Object::Owned(device, thing)) => Ok((*device, thing)),
@@ -266,7 +259,6 @@ pub(super) fn thing<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(
 /// - 後: 工場のポインタ。装置の物は装置の工場 @test(sake::guests d2dbrush::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<u32, End>)]
 pub(super) fn maker(dll: &D2d1, api: &'static str, this: u32) -> Result<u32, End> {
     let owner = match dll.objects.kind_ref(this) {
         Some(Object::Owned(device, _)) => dll.objects.kind_ref(*device),

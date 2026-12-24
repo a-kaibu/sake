@@ -65,7 +65,6 @@ pub(super) fn file_time(ctx: &mut Ctx<'_, '_, Kernel32>) -> u64 {
 /// - 後: 作った時刻、触れた時刻、書いた時刻の順の、下と上の半分 @kani(stat_fields)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (分けるだけ)
-#[flux_rs::spec(fn(Stamp) -> [u32; 6])]
 fn times(stamp: Stamp) -> [u32; 6] {
     let [(a, b), (c, d), (e, f)] = [stamp.created, stamp.accessed(), stamp.written].map(split);
     [a, b, c, d, e, f]
@@ -77,7 +76,6 @@ fn times(stamp: Stamp) -> [u32; 6] {
 /// - 後: 属性、三つの時刻、長さの上と下の半分 @kani(stat_fields)
 ///
 /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(u32, Stamp, u64) -> [u32; 9])]
 fn attribute_data(attributes: u32, stamp: Stamp, len: u64) -> [u32; 9] {
     let [a, b, c, d, e, f] = times(stamp);
     let (low, high) = split(len);
@@ -90,7 +88,6 @@ fn attribute_data(attributes: u32, stamp: Stamp, len: u64) -> [u32; 9] {
 /// - 後: 属性、三つの時刻、ボリュームの番号、長さの上と下の半分、名前の数 1、ファイルの番号の上と下の半分 @kani(stat_fields)
 ///
 /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(u32, Stamp, u64) -> [u32; 13])]
 fn handle_information(attributes: u32, stamp: Stamp, len: u64) -> [u32; 13] {
     let [attributes, a, b, c, d, e, f, high, low] = attribute_data(attributes, stamp, len);
     let (number_low, number_high) = split(stamp.number);
@@ -103,7 +100,6 @@ fn handle_information(attributes: u32, stamp: Stamp, len: u64) -> [u32; 13] {
 /// - 後: 属性は FILE_ATTRIBUTE_NORMAL、三つの時刻とボリュームの番号は 0、長さの上と下の半分、名前の数 1、番号の上と下の半分 @kani(stat_fields) @test(sake::guests pipedup::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(u64, u64) -> [u32; 13])]
 fn pipe_information(len: u64, number: u64) -> [u32; 13] {
     let ((low, high), (number_low, number_high)) = (split(len), split(number));
     [NORMAL, 0, 0, 0, 0, 0, 0, 0, high, low, LINKS, number_high, number_low]
@@ -115,7 +111,6 @@ fn pipe_information(len: u64, number: u64) -> [u32; 13] {
 /// - 後: 各々のリトルエンディアンの 4 バイトを並べたもの @test(sake::guests attrex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(&[u32]) -> Vec<u8>)]
 fn bytes_of(fields: &[u32]) -> Vec<u8> {
     fields.iter().flat_map(|field| field.to_le_bytes()).collect()
 }

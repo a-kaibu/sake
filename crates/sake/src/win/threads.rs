@@ -426,7 +426,6 @@ impl Windows {
 /// - 後: 0x34 から 4 バイトの欄の先頭で、sake の書く他の欄と重ならない @kani(teb_last_error_field)
 ///
 /// 篩型で絞らない: 番地はどの値でも (足すだけ)
-#[flux_rs::spec(fn(Va) -> Va)]
 const fn last_error_at(teb: Va) -> Va {
     teb.wrapping_add(TEB_LAST_ERROR)
 }

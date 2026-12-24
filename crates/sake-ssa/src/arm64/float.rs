@@ -84,7 +84,6 @@ pub(super) const fn lifted(inst: Float) -> bool {
 }
 
 /// 2 の `power` 乗のビット。
-#[flux_rs::spec(fn(Size, i32) -> u64)]
 const fn power_of_two(size: Size, power: i32) -> u64 {
     let (bias, fraction) = match size {
         Size::Single => (127i32, 23),
@@ -104,7 +103,6 @@ struct Form {
 
 impl Form {
     /// 形式 `precision` の `count` 個の要素の形。
-    #[flux_rs::spec(fn(Precision, u32) -> Option<Self>)]
     fn new(precision: Precision, count: u32) -> Option<Form> {
         let shape = Shape { lane: Lane::of(precision), count };
         size_of(precision).map(|size| Form { size, shape, extent: if count == 1 { Extent::Low } else { Extent::All } })

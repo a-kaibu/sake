@@ -70,7 +70,6 @@ impl Dye {
     /// - 後: 四つの値とも、掛けてから足して 1 で止めた値 @test(sake::guests d3d9alpha::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9shade::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (掛けて足すだけ)
-    #[flux_rs::spec(fn(Self, [f32; _]) -> [f32; _])]
     fn on(self, [blue, green, red, alpha]: Channels<f32>) -> Channels<f32> {
         let [tint_blue, tint_green, tint_red, _] = shares(self.tint);
         let [glow_blue, glow_green, glow_red, _] = shares(self.glow);
@@ -84,7 +83,6 @@ impl Dye {
     /// - 後: 掛ける値と足す値のアルファを、掛けてから足して 1 で止めた値 @test(tested_texels_match_the_single_precision_alphas) @test(sake::guests d3d9alpha::the_default_host_matches_windows) @test(sake::guests d3d9pal::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (掛けて足すだけ)
-    #[flux_rs::spec(fn(Self, f32) -> f32)]
     fn opacity(self, alpha: f32) -> f32 {
         let ([_, _, _, kept], [_, _, _, own]) = (self.tint, self.glow);
         (alpha * share(kept) + share(own)).min(1.0)
@@ -96,7 +94,6 @@ impl Dye {
     /// - 後: アルファはどのテクセルでも、255 のテクセルの値 @test(sake::guests d3d9draw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどれも 8 ビット
-    #[flux_rs::spec(fn(Self) -> Self)]
     const fn opaque(self) -> Self {
         let ([tint_blue, tint_green, tint_red, kept], [glow_blue, glow_green, glow_red, own]) = (self.tint, self.glow);
         Dye { tint: [tint_blue, tint_green, tint_red, 0], glow: [glow_blue, glow_green, glow_red, kept.saturating_add(own)] }
@@ -109,7 +106,6 @@ impl Dye {
 /// - 後: 試験が無いか、8 ビットへ丸める前の `alpha` が下限の [`share`] 以上なら真 @test(sake::guests d3d9pal::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(f32, Option<u8>) -> bool)]
 fn enough(alpha: f32, floor: Option<u8>) -> bool {
     floor.is_none_or(|floor| alpha >= share(floor))
 }
@@ -120,7 +116,6 @@ fn enough(alpha: f32, floor: Option<u8>) -> bool {
 /// - 後: 番号の値をアルファに持つテクセルの [`Dye::faded`] の [`enough`] @test(tested_texels_match_the_single_precision_alphas)
 ///
 /// 篩型で絞らない: 色はどの値でも (掛けて比べるだけ)
-#[flux_rs::spec(fn(Dye, u8) -> [bool; _])]
 fn passing(dye: Dye, floor: u8) -> [bool; 256] {
     let mut table = [false; 256];
     for (value, drawn) in (0..=u8::MAX).zip(&mut table) {
@@ -135,7 +130,6 @@ fn passing(dye: Dye, floor: u8) -> [bool; 256] {
 /// - 後: 255 で割った最も近い単精度の値 @test(sake::guests d3d9shade::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれも 8 ビット
-#[flux_rs::spec(fn(u8) -> f32)]
 fn share(value: u8) -> f32 {
     f32::from(value) / 255.0
 }
@@ -146,7 +140,6 @@ fn share(value: u8) -> f32 {
 /// - 後: 一つずつの [`share`] @test(sake::guests d3d9shade::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれも 8 ビット
-#[flux_rs::spec(fn([u8; _]) -> [f32; _])]
 pub(super) fn shares(color: Channels<u8>) -> Channels<f32> {
     color.map(share)
 }
@@ -157,7 +150,6 @@ pub(super) fn shares(color: Channels<u8>) -> Channels<f32> {
 /// - 後: 単精度で混ぜて 255 を掛け、最も近い整数 (二つあれば偶数) へ丸めて 0 から 255 で止めた値 @test(sake::guests d3d9shade::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (0 から 255 で止まる)
-#[flux_rs::spec(fn([f32; _], Blend, [u8; _]) -> [u8; _])]
 fn blended(source: Channels<f32>, blend: Blend, under: Channels<u8>) -> Channels<u8> {
     let [_, _, _, alpha] = source;
     let mut made = [0; 4];
@@ -173,7 +165,6 @@ fn blended(source: Channels<f32>, blend: Blend, under: Channels<u8>) -> Channels
 /// - 後: 単精度の積と和 @test(sake::guests d3d9shade::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (掛けて足すだけ)
-#[flux_rs::spec(fn(Blend, f32, f32, f32) -> f32)]
 fn blend_share(blend: Blend, value: f32, alpha: f32, below: f32) -> f32 {
     match blend {
         Blend::Replace => value,
@@ -190,7 +181,6 @@ fn blend_share(blend: Blend, value: f32, alpha: f32, below: f32) -> f32 {
 /// - 後: 255 を掛けて 0 から 255 で止め、最も近い整数 (二つあれば偶数) へ丸めた値 @test(sake::guests d3d9shade::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (0 から 255 で止まる)
-#[flux_rs::spec(fn(f32) -> u8)]
 fn nearest_byte(share: f32) -> u8 {
     // 2^23 を足すと小数部が最も近い整数 (半分は偶数) へ丸まり、仮数の下の 8 ビットが答えになる。
     ((share * 255.0).clamp(0.0, 255.0) + 8_388_608.0).to_bits().to_le_bytes()[0]
@@ -240,7 +230,6 @@ impl<'a> Source<'a> {
     /// - 後: `shade` と同じ種類で、テクスチャなら `triangle` の座標の平面を持つ @test(sake::guests d3d9coord::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも (列の数)
-    #[flux_rs::spec(fn(&Shade, &Piece, u16) -> Self)]
     fn of(shade: &'a Shade, triangle: &Piece, width: u16) -> Self {
         match shade {
             Shade::Diffuse => Source::Diffuse(triangle.colors()),
@@ -262,7 +251,6 @@ impl<'a> Source<'a> {
     /// - 後: 列の番号で引くテクセルの行 @test(sake::guests d3d9frame::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 行はどの値でも (平面は全ての位置で定まる)
-    #[flux_rs::spec(fn(&Self, u16) -> Option<Line>)]
     fn line(&self, y: u16) -> Option<Line<'_>> {
         match self {
             Source::Texture { texture, dye, down, columns, .. } => Some(Line { texture, dye: *dye, texels: texture.line(down.row(y)?)?, columns }),
@@ -276,7 +264,6 @@ impl<'a> Source<'a> {
     /// - 後: 求め方の画素での色 @test(sake::guests d3d9draw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 画素の位置はどの値でも (平面は全ての位置で定まる)
-    #[flux_rs::spec(fn(&Self, u16, u16) -> [f32; _])]
     fn at(&self, x: u16, y: u16) -> Channels<f32> {
         match self {
             Source::Diffuse(planes) => planes.map(|plane| plane.at(x, y)),
@@ -307,7 +294,6 @@ impl Line<'_> {
     /// - 後: [`Texture::sample`] の端数の無い色 @test(sake::guests d3d9frame::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> Option<[u8; _]>)]
     fn texel(&self, x: u16) -> Option<Channels<u8>> {
         let (column, _) = *self.columns.from(usize::from(x)).first()?;
         self.texels.get(column?).map(|texel| self.texture.color(*texel))
@@ -453,7 +439,6 @@ impl Canvas<'_> {
 /// - 後: 0 より前を除いた同じ範囲。逆さなら空 @test(sake::guests d3d9draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 端はどの値でも (面の中へ切ってある)
-#[flux_rs::spec(fn(std::ops::Range<i64>) -> std::ops::Range<usize>)]
 fn host_range(range: std::ops::Range<i64>) -> std::ops::Range<usize> {
     let [start, end] = [range.start, range.end].map(|at| {
         let [low, high, ..] = at.clamp(0, 65_535).to_le_bytes();
@@ -468,7 +453,6 @@ fn host_range(range: std::ops::Range<i64>) -> std::ops::Range<usize> {
 /// - 後: 一番小さい位置から一番大きい位置までの画素と、0 から `len` までの重なり @test(neighbours_share_every_pixel_exactly_once)
 ///
 /// 篩型で絞らない: 位置はどの値でも (範囲を狭めるだけ)
-#[flux_rs::spec(fn([i64; _], i64) -> std::ops::Range<i64>)]
 fn reach(places: [i64; 3], len: i64) -> std::ops::Range<i64> {
     let least = places.iter().copied().min().unwrap_or(0);
     let most = places.iter().copied().max().unwrap_or(0);
@@ -483,7 +467,6 @@ impl Piece {
     /// - 後: 中心が三角形の内か、上の辺か左の辺の上にある画素の列の範囲 @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(neighbours_share_every_pixel_exactly_once)
     ///
     /// 篩型で絞らない: 位置は d3d9 が 2^24 より小さくしている
-    #[flux_rs::spec(fn(&Self, i64, i64) -> std::ops::Range<i64>)]
     fn span(&self, row: i64, width: i64) -> std::ops::Range<i64> {
         let (mut start, mut end) = (0, width);
         let y = row.saturating_mul(GRID);
@@ -507,7 +490,6 @@ impl Piece {
     }
 
     /// 高さ `height` の面の中の、三角形の掛かりうる行。
-    #[flux_rs::spec(fn(&Self, i64) -> std::ops::Range<i64>)]
     fn rows(&self, height: i64) -> std::ops::Range<i64> {
         reach(self.spots.map(|Spot { at: [_, y], .. }| y), height)
     }
@@ -518,7 +500,6 @@ impl Piece {
     /// - 後: 一番左の頂点から一番右の頂点までの列と面の重なり ([`Triangle::span`] はどの行でもこの中) @test(neighbours_share_every_pixel_exactly_once)
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲を狭めるだけ)
-    #[flux_rs::spec(fn(&Self, i64) -> std::ops::Range<i64>)]
     fn columns(&self, width: i64) -> std::ops::Range<i64> {
         reach(self.spots.map(|Spot { at: [x, _], .. }| x), width)
     }
@@ -529,7 +510,6 @@ impl Piece {
     /// - 後: 頂点の位置の [`Plane::new`] @test(sake::guests d3d9coord::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (掛けて足すだけ)
-    #[flux_rs::spec(fn(&Self, [f32; _]) -> Plane)]
     fn plane(&self, values: [f32; 3]) -> Plane {
         let [a, b, c] = self.spots.map(|spot| spot.at);
         // 面積の 2 倍は、1/GRID 画素の二乗の数。
@@ -542,7 +522,6 @@ impl Piece {
     /// - 後: 四つの値ずつの平面 @test(sake::guests d3d9shade::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 色はどの値でも (掛けて足すだけ)
-    #[flux_rs::spec(fn(&Self) -> [Plane; _])]
     fn colors(&self) -> [Plane; 4] {
         let of = |pick: fn(Channels<f32>) -> f32| self.plane(self.spots.map(|spot| pick(spot.color)));
         [of(|[blue, _, _, _]| blue), of(|[_, green, _, _]| green), of(|[_, _, red, _]| red), of(|[_, _, _, alpha]| alpha)]
@@ -554,7 +533,6 @@ impl Piece {
     /// - 後: 頂点の座標に `size` を掛けた値の平面 @test(sake::guests d3d9coord::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (掛けるだけ)
-    #[flux_rs::spec(fn(&Self, [u16; _]) -> [Plane; _])]
     fn coordinates(&self, [width, height]: [u16; 2]) -> [Plane; 2] {
         let across = self.spots.map(|Spot { uv: [u, _], .. }| u * f32::from(width));
         let down = self.spots.map(|Spot { uv: [_, v], .. }| v * f32::from(height));

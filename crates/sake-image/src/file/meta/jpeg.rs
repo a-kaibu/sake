@@ -12,7 +12,6 @@ use super::{Block, Entry, Item, Kind, Name, Value, block, text, unknown};
 /// - 後: 応用の塊と注釈、1 番の量子化の表、0 番の量子化の表 @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも
-#[flux_rs::spec(fn(&[u8]) -> Vec<Entry>)]
 pub(super) fn blocks(data: &[u8]) -> Vec<Entry> {
     let mut found = Vec::new();
     let mut tables = [None, None];
@@ -58,7 +57,6 @@ pub(super) fn blocks(data: &[u8]) -> Vec<Entry> {
 /// - 後: JFIF は値を読み、14 バイトに足りなければ `Pixels`、小さい絵が足りなければ `Short`。EXIF・XMP・Photoshop は `Unmeasured`、ほかは印から後の全て @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも
-#[flux_rs::spec(fn(u8, [u8; 2], &[u8]) -> Entry)]
 fn application(marker: u8, length: [u8; 2], body: &[u8]) -> Entry {
     match marker {
         0xe0 if body.starts_with(b"JFIF\0") => jfif(body),
@@ -74,7 +72,6 @@ fn application(marker: u8, length: [u8; 2], body: &[u8]) -> Entry {
 /// - 後: 番号の名前の七つの値。14 バイトに足りなければ `Pixels`、小さい絵が足りなければ `Short` @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも
-#[flux_rs::spec(fn(&[u8]) -> Entry)]
 fn jfif(body: &[u8]) -> Entry {
     let Some((&[_, _, _, _, _, major, minor, unit, x1, x0, y1, y0, across, down], small)) = body.split_first_chunk::<14>() else {
         return Entry::Broken(Fault::Pixels);

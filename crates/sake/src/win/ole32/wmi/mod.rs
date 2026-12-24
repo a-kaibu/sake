@@ -70,7 +70,6 @@ impl Wmi {
     ///
     /// # 契約
     /// - 後: 全てのオブジェクトを放してあれば真 @test(sake::guests wmimods::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub(super) fn is_empty(&self) -> bool {
         self.things.counted_none()
     }
@@ -101,7 +100,6 @@ impl Thing {
     ///
     /// # 契約
     /// - 後: 種類の IID @kani(ole32_wmi_faces)
-    #[flux_rs::spec(fn(Self) -> [u8; 16])]
     const fn iid(self) -> [u8; 16] {
         match self {
             Thing::Locator => IID_LOCATOR,
@@ -115,7 +113,6 @@ impl Thing {
     ///
     /// # 契約
     /// - 後: 種類の表 @test(sake::guests wmi::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> &Interface)]
     const fn interface(self) -> &'static Interface {
         match self {
             Thing::Locator => &vtables::IWBEMLOCATOR,
@@ -132,7 +129,6 @@ impl Thing {
     /// - 後: 自分の IID と、代理でない物の IUnknown は `Itself`。WMI の他の三つは `Refused` @test(sake::guests wmi::the_default_host_matches_windows) @kani(ole32_wmi_faces)
     ///
     /// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, [u8; 16]) -> Face)]
     fn face(self, iid: [u8; 16]) -> Face {
         if iid == self.iid() {
             return Face::Itself;
@@ -152,7 +148,6 @@ impl Thing {
 /// - 後: その種類と状態 @test(sake::guests wmi::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Ole32>, &str, u32) -> Result<Thing, End>)]
 fn thing(ctx: &Ctx<'_, '_, Ole32>, api: &'static str, this: u32) -> Result<Thing, End> {
     ctx.dll().wmi.things.counted_value(this).ok_or(unsupported(api, Ole32Case::WmiNotObject))
 }
@@ -302,7 +297,6 @@ fn connect_server(ctx: &mut Ctx<'_, '_, Ole32>, [this, path, user, password, loc
 /// - 後: `proxy` が WMI の接続なら真 @test(sake::guests wmi::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Ole32>, u32) -> bool)]
 pub(super) fn is_connection(ctx: &Ctx<'_, '_, Ole32>, proxy: u32) -> bool {
     ctx.dll().wmi.things.counted_value(proxy) == Some(Thing::Services)
 }

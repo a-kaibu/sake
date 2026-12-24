@@ -16,13 +16,11 @@ const NESTED_DIRECTIVES: u32 = 32;
 
 impl Token {
     /// 行の終わりかソースの終わりか。
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub const fn ends(&self) -> bool {
         matches!(self.kind, Kind::Newline | Kind::End)
     }
 
     /// 同じ位置の、行の終わりの字句。
-    #[flux_rs::spec(fn(&Self) -> Self)]
     pub const fn newline(&self) -> Self {
         Self { kind: Kind::Newline, ..*self }
     }
@@ -408,7 +406,6 @@ impl State {
     }
 
     /// 今読んでいるソースで始めた条件の組が残っているか。
-    #[flux_rs::spec(fn(&Self) -> bool)]
     fn grouped(&self) -> bool {
         self.groups.len() > self.file().base
     }
@@ -509,7 +506,6 @@ impl State {
     }
 
     /// 次の文字が `(` か。
-    #[flux_rs::spec(fn(&Self) -> bool)]
     fn lexer_touches(&self) -> bool {
         self.file().lexer.touches(&self.sources)
     }
@@ -590,7 +586,6 @@ impl State {
     }
 
     /// 名前 `name` のマクロが、引数を集めている途中でないこと。
-    #[flux_rs::spec(fn(&Self, &[u8]) -> Result<(), Stop>)]
     fn idle(&self, name: &[u8]) -> Result<(), Stop> {
         if self.calling.iter().any(|&text| self.sources.bytes(text) == name) {
             return Err(Stop::Refused(Refusal::RedefinedCall));
@@ -604,7 +599,6 @@ impl State {
     /// - 後: 引数の数と、中身の字句の文字 (引数は番号) が同じなら真。間の空白は見ない @test(sake::guests d3dpremac::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 中身はどの値でも
-    #[flux_rs::spec(fn(&Self, &Macro, &Macro) -> bool)]
     fn same(&self, old: &Macro, new: &Macro) -> bool {
         old.parameters == new.parameters
             && old.body.len() == new.body.len()

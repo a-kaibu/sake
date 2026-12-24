@@ -45,7 +45,6 @@ pub(super) const WS_EX_TRANSPARENT: u32 = 0x20;
 /// - 後: CWP_SKIPINVISIBLE と WS_VISIBLE の無い子、CWP_SKIPDISABLED と WS_DISABLED の子、CWP_SKIPTRANSPARENT と WS_EX_TRANSPARENT の子なら真 @kani(user_child_point_skips)
 ///
 /// 篩型で絞らない: 旗と様式はどの値でも (ビットを比べるだけ)
-#[flux_rs::spec(fn(u32, bool, u32, u32) -> bool)]
 const fn skipped(flags: u32, visible: bool, style: u32, ex_style: u32) -> bool {
     (flags & SKIP_INVISIBLE != 0 && !visible)
         || (flags & SKIP_DISABLED != 0 && style & WS_DISABLED != 0)
@@ -59,7 +58,6 @@ const fn skipped(flags: u32, visible: bool, style: u32, ex_style: u32) -> bool {
 /// - 後: 点を含む、飛ばさない最初の子。`boxes` が [`Boxes::Last`] なら、枠のボタンは他の子が無いときだけ。どれも無ければ親 @test(sake::guests winpoint::the_default_host_matches_windows) @test(sake::guests dlgpoint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 点と旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&User, Hwnd, Point, (u32, Boxes)) -> Option<Hwnd>)]
 fn under(user: &User, parent: Hwnd, at: Point, (flags, boxes): (u32, Boxes)) -> Option<Hwnd> {
     let window = user.windows.get(&parent)?;
     let (x, y) = (window.client.left.wrapping_add(at.x), window.client.top.wrapping_add(at.y));
@@ -92,7 +90,6 @@ enum Boxes {
 /// - 後: システムの Button の BS_GROUPBOX なら真 (同じ様式のゲストのクラスは偽) @test(sake::guests dlgpoint::the_default_host_matches_windows) @test(sake::guests winpoint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> bool)]
 fn group_box(user: &User, hwnd: Hwnd) -> bool {
     user.windows.get(&hwnd).is_some_and(|window| matches!(&window.role, Role::Control(control) if control.kind == Kind::GroupBox))
 }

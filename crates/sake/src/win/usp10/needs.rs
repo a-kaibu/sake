@@ -32,7 +32,6 @@ pub(super) fn allocate_tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<Va, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Usp10>, u32) -> Option<&MeasuredFont>)]
 pub(super) fn measured_font(ctx: &Ctx<'_, '_, Usp10>, dc: u32) -> Option<&'static MeasuredFont> {
     ctx.view().gdi32.measured_font(dc, ctx.core().code_page)
 }

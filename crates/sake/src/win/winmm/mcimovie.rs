@@ -80,7 +80,6 @@ impl Notice {
     /// - 後: MCI_NOTIFY_SUCCESSFUL か MCI_NOTIFY_ABORTED @test(sake::guests mcistop::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn word(self) -> u32 {
         match self {
             Notice::Finished => 1,
@@ -176,7 +175,6 @@ impl Movies {
     /// - 後: 番号を使っていれば真 @test(sake::guests mcistop::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub(super) fn open(&self, id: u32) -> bool {
         self.player.as_ref().is_some_and(|player| player.id == id) || self.reads.values().any(|read| read.id == id)
     }
@@ -195,7 +193,6 @@ impl Movies {
     /// - 後: そうなら真 @test(sake::guests mcistop::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub(super) fn knows(&self, id: u32) -> bool {
         self.closed == Some(id) || self.player.as_ref().is_some_and(|player| player.id == id)
     }

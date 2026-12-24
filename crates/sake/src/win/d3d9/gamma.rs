@@ -18,7 +18,6 @@ pub(super) const RAMP: usize = 384;
 ///
 /// # 契約
 /// - 後: どの色も番号そのままの値 @test(sake::guests d3d9param::the_default_host_matches_windows)
-#[flux_rs::spec(fn() -> Box<[u32]>)]
 pub(super) fn first_ramp() -> Box<[u32]> {
     // 一語に、隣り合う二つの値が下から並ぶ。
     (0..3).flat_map(|_| (0u32..256).step_by(2)).map(|low| (low | 1) << 16 | low).collect()

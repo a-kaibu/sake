@@ -22,7 +22,6 @@ use crate::win::user32::desktop::desktop_rect;
 /// - 後: 子なら `value`、他は WS_CLIPSIBLINGS を足した様式 @kani(user_kept_style)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを足すだけ)
-#[flux_rs::sig(fn(u32, bool) -> u32)]
 pub(in crate::win::user32) const fn kept_style(value: u32, child: bool) -> u32 {
     if child { value } else { value | WS_CLIPSIBLINGS }
 }
@@ -110,7 +109,6 @@ pub(in crate::win::user32) enum StyleRewrite {
 /// - 後: 同じ様式と WS_POPUP の変化と枠を全て除く変化は `Bits`、WS_VISIBLE を外す変化は `Hide` @kani(user_style_rewrite)
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, bool, bool, bool) -> Result<StyleRewrite, User32Case>)]
 pub(in crate::win::user32) const fn style_rewrite_case(old: u32, new: u32, visible: bool, menu: bool, children: bool) -> Result<StyleRewrite, User32Case> {
     let captioned = old & frame::WS_CAPTION == frame::WS_CAPTION && old & WS_CHILD == 0;
     let bared = !visible && old & frame::WS_POPUP != 0 && old & !new == POPUP_FRAME && new & !old == 0;
@@ -179,7 +177,6 @@ pub(in crate::win::user32) const fn restyle(window: &mut Window, value: u32) {
 /// - 後: 題名の欄があればそのまま、無ければ WS_EX_WINDOWEDGE だけを除いたもの @kani(user_style_rewrite) @test(sake::guests fullpop::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べて 1 ビットを除くだけ)
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 pub(in crate::win::user32) const fn edge_kept(style: u32, ex_style: u32) -> u32 {
     if style & frame::WS_CAPTION == frame::WS_CAPTION { ex_style } else { ex_style & !frame::WS_EX_WINDOWEDGE }
 }
@@ -202,7 +199,6 @@ pub(in crate::win::user32) struct ExStyles {
 /// - 後: 上の二つの拡張様式 @test(sake::guests oncecapstyle::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Result<ExStyles, User32Case>)]
 pub(in crate::win::user32) const fn ex_style_rewrite(old: u32, value: u32) -> Result<ExStyles, User32Case> {
     let edge = old & frame::WS_EX_WINDOWEDGE;
     if old & WS_EX_TOPMOST == 0 && value == old | WS_EX_TOPMOST {

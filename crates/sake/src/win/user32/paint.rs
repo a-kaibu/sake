@@ -50,7 +50,6 @@ impl DcKind {
     /// - 後: CS_OWNDC だけなら `Own`、CS_CLASSDC だけなら `Class(atom)` @kani(user_kept_dc_kind)
     ///
     /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-    #[flux_rs::spec(fn(u32, u16) -> Option<DcKind>)]
     pub(in crate::win::user32) const fn kept(style: u32, atom: u16) -> Option<DcKind> {
         match (style & CS_OWNDC != 0, style & CS_CLASSDC != 0) {
             (true, false) => Some(DcKind::Own),
@@ -167,7 +166,6 @@ impl Dcs {
     /// - 後: 渡していれば真 @test(sake::guests classdc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: アトムはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> bool)]
     #[must_use]
     pub fn shares(&self, atom: u16) -> bool {
         self.given.values().any(|dc| dc.kind == DcKind::Class(atom))
@@ -239,7 +237,6 @@ pub(in crate::win) fn draw_over<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(user
 }
 
 /// 面 `shown` のウィンドウの画面。大きさが無ければ `None`。
-#[flux_rs::spec(fn(&Window, Hwnd, Shown, kome::Instant) -> Option<Frame>)]
 fn frame(window: &Window, hwnd: Hwnd, shown: Shown, now: kome::Instant) -> Option<Frame> {
     let layout = window.layout()?;
     let shown = shown.sized(crate::guest::host_len(layout.bytes()));
@@ -254,7 +251,6 @@ fn frame(window: &Window, hwnd: Hwnd, shown: Shown, now: kome::Instant) -> Optio
 /// - 後: `hwnd` が 0 か [`super::desktop::DESKTOP`] なら真 @kani(user_screen_window)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn screen_window(hwnd: u32) -> bool {
     hwnd == 0 || hwnd == super::desktop::DESKTOP
 }
@@ -362,7 +358,6 @@ fn present_kept(ctx: &mut Ctx<'_, '_, User>, owner: Hwnd) -> Reply {
 /// - 後: ウィンドウの DC は描く先のウィンドウ、GetDC の画面の DC はデスクトップのウィンドウ、メモリの DC と NULL は 0 @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, u32) -> Option<u32>)]
 fn shown_window(ctx: &Ctx<'_, '_, User>, dc: u32) -> Option<u32> {
     let handle = Hgdi(dc);
     let aim = if let Some(shown) = ctx.dll().dcs.get(handle) {
@@ -398,7 +393,6 @@ impl DcAim {
     /// - 後: ウィンドウの DC はそのウィンドウ、画面の DC はデスクトップのウィンドウ、描く先の無い DC は 0 @test(sake::guests widewin::the_default_host_matches_windows) @kani(user_drawn_window)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self) -> Option<u32>)]
     const fn shown(self) -> Option<u32> {
         match self {
             DcAim::Window(hwnd) => Some(hwnd.0),
@@ -440,7 +434,6 @@ pub struct Painting {
 }
 
 /// 呼んだスレッドのウィンドウ。
-#[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<(), End>)]
 pub(super) fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End> {
     let at = ctx.at();
     let window = ctx.dll().window(hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?;
@@ -536,7 +529,6 @@ pub(super) enum Ended {
 /// - 後: EndPaint のウィンドウの DC は BeginPaint のものも GetDC のものも返し、使い続けるもの (CS_OWNDC・CS_CLASSDC) は残す。NULL は `Missing`、もう返した DC は `Again`。別のウィンドウの DC と知らない値は `Refused` @test(sake::guests endstray::the_default_host_matches_windows) @kani(user_end_paint)
 ///
 /// 篩型で絞らない: DC はどの値でも (0 かを見るだけ)
-#[flux_rs::spec(fn(Hgdi, Option<(bool, DcKind)>, bool) -> Ended)]
 pub(super) const fn ended(dc: Hgdi, given: Option<(bool, DcKind)>, released: bool) -> Ended {
     let Some((same, kind)) = given else {
         if dc.0 == 0 {
@@ -625,7 +617,6 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
 /// - 後: 左・上・右・下。領域が空 (`None`) なら四つとも 0 @kani(user_update_sides)
 ///
 /// 篩型で絞らない: 辺はどの値でも (届かなければ None で返す全関数)
-#[flux_rs::spec(fn(Option<Area>) -> Option<[i32; _]>)]
 pub(super) fn update_sides(bounds: Option<Area>) -> Option<[i32; 4]> {
     let Some(Area { left, top, right, bottom }) = bounds else { return Some([0; 4]) };
     let side = |value: i64| i32::try_from(value).ok();
@@ -704,7 +695,6 @@ pub enum PaintSender {
 ///
 /// # 契約
 /// - 後: 見えていて (`visible`)、消去を求められたままで (`erase`)、更新の領域が残っている (`empty` でない) なら真 @test(sake::guests enddisp::the_default_host_matches_windows) @kani(user_paint_erase_left)
-#[flux_rs::spec(fn(bool, bool, bool) -> bool)]
 pub(super) const fn erase_left(visible: bool, erase: bool, empty: bool) -> bool {
     visible && erase && !empty
 }
@@ -751,7 +741,6 @@ const REDRAW_FLAGS: [u32; 3] = [0x0005, 0x0485, 0x0585];
 /// - 後: 測った形なら真 @test(sake::guests flatsb::the_default_host_matches_windows) @kani(user_redraw_hidden)
 ///
 /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(bool, bool, u32) -> bool)]
 pub(super) const fn redraws_nothing(visible: bool, whole: bool, flags: u32) -> bool {
     let [client, plain, now] = REDRAW_FLAGS;
     !visible && whole && (flags == client || flags == plain || flags == now)

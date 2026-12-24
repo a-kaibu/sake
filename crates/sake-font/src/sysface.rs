@@ -152,7 +152,6 @@ impl ScanControl {
     /// - 後: 二つの上限 @test(the_scan_control_comes_from_the_prep_program)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Option<ScanControl>)]
     fn read(prep: &[u8]) -> Option<ScanControl> {
         let head: &[u8; 34] = prep.first_chunk()?;
         let limit = |at: usize| Some(u16::from_be_bytes([*head.get(at)?, *head.get(at.checked_add(1)?)?]));
@@ -166,7 +165,6 @@ impl ScanControl {
     /// - 後: [`ScanControl::read`] の読む形の 34 バイト @test(the_scan_control_comes_from_the_prep_program)
     ///
     /// 篩型で絞らない: 上限はどの値でも (並べるだけ)
-    #[flux_rs::spec(fn(Self) -> [u8; 34])]
     #[rustfmt::skip]
     const fn program(self) -> [u8; 34] {
         const SVTCA: u8 = 0x00;
@@ -212,7 +210,6 @@ impl Face {
     /// - 後: prep の補う上限までは先端を除いて補い、超えれば補わない @test(the_scan_control_comes_from_the_prep_program)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Dropout>)]
     #[must_use]
     pub fn dropout(&self, ppem: u32) -> Option<Dropout> {
         let control = self.scan_control?;
@@ -231,7 +228,6 @@ impl Face {
     /// - 後: gasp で最初に届く範囲が [`SMOOTH_OUTLINE`] で、EBLC にその大きさが無ければ真 @test(the_small_sizes_use_bitmaps_and_instructions)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     #[must_use]
     pub fn draws_plain_outlines(&self, ppem: u32) -> bool {
         self.behavior(ppem) == Some(SMOOTH_OUTLINE) && !self.has_strike(ppem)
@@ -244,7 +240,6 @@ impl Face {
     /// - 後: 最初に届く範囲の rangeGaspBehavior @test(the_small_sizes_use_bitmaps_and_instructions)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<u16>)]
     #[must_use]
     pub fn behavior(&self, ppem: u32) -> Option<u16> {
         self.behaviors.iter().find(|(most, _)| u32::from(*most) >= ppem).map(|(_, behavior)| *behavior)
@@ -257,7 +252,6 @@ impl Face {
     /// - 後: 届いた範囲の GASP_DOGRAY @test(the_small_sizes_use_bitmaps_and_instructions)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<bool>)]
     #[must_use]
     pub fn grays(&self, ppem: u32) -> Option<bool> {
         self.behavior(ppem).map(|behavior| behavior & GASP_DOGRAY != 0)
@@ -269,7 +263,6 @@ impl Face {
     /// - 後: EBLC にその大きさがあれば真 @test(the_small_sizes_use_bitmaps_and_instructions)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     #[must_use]
     pub fn has_strike(&self, ppem: u32) -> bool {
         self.strikes.iter().any(|strike| u32::from(*strike) == ppem)
@@ -289,7 +282,6 @@ const GASP_DOGRAY: u16 = 2;
 /// - 後: (rangeMaxPPEM, rangeGaspBehavior) の表の順 @test(the_small_sizes_use_bitmaps_and_instructions)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(Reader) -> Option<Vec<(u16, u16)>>)]
 fn behaviors(gasp: Reader<'_>) -> Option<Vec<(u16, u16)>> {
     let range = |index: usize| {
         let at = index.checked_mul(4)?.checked_add(4)?;
@@ -305,7 +297,6 @@ fn behaviors(gasp: Reader<'_>) -> Option<Vec<(u16, u16)>> {
 /// - 後: BitmapSize の ppemY の表の順 @test(the_small_sizes_use_bitmaps_and_instructions)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(Reader) -> Option<Vec<u8>>)]
 fn strikes(eblc: Reader<'_>) -> Option<Vec<u8>> {
     let count = usize::try_from(eblc.u32(4)?).ok()?;
     (0..count).map(|index| eblc.bytes.get(index.checked_mul(48)?.checked_add(53)?).copied()).collect()
@@ -368,7 +359,6 @@ const TTC_TAG: u32 = u32::from_be_bytes(*b"ttcf");
 /// - 後: TTC は numFonts の目録の位置、他は `[0]` @test(the_collection_faces_are_named_in_every_language)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<Vec<usize>>)]
 fn directories(bytes: &[u8]) -> Option<Vec<usize>> {
     let r = Reader { bytes };
     if r.u32(0)? != TTC_TAG {
@@ -390,7 +380,6 @@ fn directories(bytes: &[u8]) -> Option<Vec<usize>> {
 /// - 後: 名前表の順の、範囲の番号の (言語・番号・綴り) @test(the_collection_faces_are_named_in_every_language)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(Reader, RangeInclusive<u16>) -> Option<Vec<Spelling>>)]
 #[must_use]
 pub fn spellings(name: Reader<'_>, wanted: RangeInclusive<u16>) -> Option<Vec<Spelling>> {
     let count = usize::from(name.u16(2)?);
@@ -432,7 +421,6 @@ pub struct Families {
 /// - 後: 全ての言語の綴りを名前表の順に重なりを除いたものと、最後の英語と日本語の綴り @test(the_collection_faces_are_named_in_every_language)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(Reader) -> Option<Families>)]
 #[must_use]
 pub fn family_names(name: Reader<'_>) -> Option<Families> {
     let mut every: Vec<Vec<u16>> = Vec::new();
@@ -461,7 +449,6 @@ pub fn family_names(name: Reader<'_>) -> Option<Families> {
 /// - 後: 表の値のまま @test(the_pgothic_outline_units_are_read)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(Reader, Reader, Reader, Reader) -> Option<OutlineUnits>)]
 fn outline_units(os2: Reader<'_>, head: Reader<'_>, hhea: Reader<'_>, post: Reader<'_>) -> Option<OutlineUnits> {
     Some(OutlineUnits {
         panose: *os2.bytes.get(32..42)?.first_chunk::<10>()?,
@@ -489,7 +476,6 @@ fn outline_units(os2: Reader<'_>, head: Reader<'_>, hhea: Reader<'_>, post: Read
 /// - 後: 最後が 0xFFFF なら対応の 0xFFFF より小さい最後の文字 (無ければ 0xFFFF)、他は `written` のまま @test(the_last_character_comes_from_the_map_beyond_the_plane) @test(sake::guests meiryow_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 範囲はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(CharRange, &[(u32, u16)]) -> CharRange)]
 fn char_range(written: CharRange, cmap: &[(u32, u16)]) -> CharRange {
     if written.last != u16::MAX {
         return written;
@@ -506,7 +492,6 @@ fn char_range(written: CharRange, cmap: &[(u32, u16)]) -> CharRange {
 /// - 後: hmtx の頭から numberOfHMetrics の advanceWidth @test(the_pgothic_advances_follow_hmtx)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(Reader, Reader) -> Option<Vec<u16>>)]
 fn advances(hhea: Reader<'_>, hmtx: Reader<'_>) -> Option<Vec<u16>> {
     let count = usize::from(hhea.u16(34)?);
     if count == 0 {
@@ -544,7 +529,6 @@ impl FontFile {
     /// - 後: 目録の順の面 (名前・文字の対応・寸法の欄・送り幅・埋め込みビットマップ) @test(the_collection_faces_are_named_in_every_language)
     ///
     /// 篩型で絞らない: 中身はどの長さでも (読むだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Option<FontFile>)]
     pub fn parse(bytes: &[u8]) -> Option<FontFile> {
         let mut faces = Vec::new();
         let mut bitmaps = Vec::new();
@@ -593,7 +577,6 @@ impl FontFile {
     /// - 後: yPels の値 @test(the_linear_sizes_are_read)
     ///
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<u8>)]
     #[must_use]
     pub fn linear_from(&self, face: &Face, glyph: u16) -> Option<u8> {
         let table = face.linear?;
@@ -610,7 +593,6 @@ impl FontFile {
     /// - 後: 輪郭の無いグリフは長さ 0 @test(the_outlines_keep_their_control_points)
     ///
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<&[u8]>)]
     fn record(&self, face: &Face, glyph: u16) -> Option<&[u8]> {
         let tables = tables_at(&self.bytes, face.directory)?;
         let (loca, glyf) = (tables.get(*b"loca")?, tables.get(*b"glyf")?);
@@ -627,7 +609,6 @@ impl FontFile {
     /// - 後: 空白の字は偽 @test(sake::guests gdipmeas::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<bool>)]
     #[must_use]
     pub fn has_outline(&self, face: &Face, glyph: u16) -> Option<bool> {
         self.record(face, glyph).map(|record| !record.is_empty())
@@ -640,7 +621,6 @@ impl FontFile {
     /// - 後: 箱の左の端と、輪郭ごとの点と命令のバイト。長さ 0 のグリフは左の端が 0 で、輪郭も命令もなし @test(the_outlines_keep_their_control_points)
     ///
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<Written>)]
     fn program(&self, face: &Face, glyph: u16) -> Option<Written<'_>> {
         let bytes = self.record(face, glyph)?;
         if bytes.is_empty() {
@@ -657,7 +637,6 @@ impl FontFile {
     /// - 後: 左の端から hmtx の左の余白だけ左と、そこから送り幅だけ右 @test(the_advance_starts_at_the_left_bearing)
     ///
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &Face, u16, i16) -> Option<[i64; 2]>)]
     fn sides(&self, face: &Face, glyph: u16, left: i16) -> Option<[i64; 2]> {
         let metrics = tables_at(&self.bytes, face.directory)?.get(*b"hmtx")?;
         let (advance, bearing) = long_metric(metrics, face.advances.len(), usize::from(glyph))?;
@@ -672,7 +651,6 @@ impl FontFile {
     /// - 後: 輪郭ごとの点。長さ 0 のグリフは輪郭なし @test(the_outlines_keep_their_control_points)
     ///
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<Vec<Vec<OutlinePoint>>>)]
     #[must_use]
     pub fn contours(&self, face: &Face, glyph: u16) -> Option<Vec<Vec<OutlinePoint>>> {
         self.program(face, glyph).map(|written| written.contours)
@@ -696,7 +674,6 @@ impl FontFile {
     /// - 後: 輪郭ごとの点と、命令の決めた送り幅。長さ 0 のグリフは輪郭なし @test(the_hinted_outline_is_that_of_freetype) @test(sake::guests kanawidth_matches_japanese_windows)
     ///
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &Face, u16, Ppem) -> Option<Hinted>)]
     #[must_use]
     pub fn hinted(&self, face: &Face, glyph: u16, size: Ppem) -> Option<Hinted> {
         let tables = tables_at(&self.bytes, face.directory)?;

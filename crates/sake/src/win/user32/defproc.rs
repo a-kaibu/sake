@@ -107,7 +107,6 @@ pub(super) const WM_DWMNCRENDERINGCHANGED: u32 = 0x031F;
 const WINDOWPOS_WORDS: usize = 7;
 
 /// lParam の点 (符号つき 16 ビットの組)。
-#[flux_rs::spec(fn(u32) -> Point)]
 fn point(lparam: u32) -> Point {
     let [x0, x1, y0, y1] = lparam.to_le_bytes();
     Point { x: i32::from(i16::from_le_bytes([x0, x1])), y: i32::from(i16::from_le_bytes([y0, y1])) }
@@ -148,7 +147,6 @@ const WS_POPUP_OR_CHILD: u32 = 0xC000_0000;
 /// - 後: 上の答え @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests swpmove::the_default_host_matches_windows) @kani(user_changing_sizes)
 ///
 /// 篩型で絞らない: 旗と様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Result<bool, User32Case>)]
 pub(super) const fn changing_sizes(flags: u32, style: u32) -> Result<bool, User32Case> {
     if flags & SWP_NOSIZE != 0 {
         Ok(false)

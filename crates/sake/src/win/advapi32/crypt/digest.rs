@@ -25,7 +25,6 @@ impl Algorithm {
     /// - 後: 番号の種類 @kani(advapi_crypt_algorithms)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Algorithm>)]
     pub(super) const fn of(id: u32) -> Option<Algorithm> {
         match id {
             CALG_MD5 => Some(Algorithm::Md5),
@@ -40,7 +39,6 @@ impl Algorithm {
     /// - 後: [`Algorithm::of`] の逆 @kani(advapi_crypt_algorithms)
     ///
     /// 篩型で絞らない: 種類ごとに決まった値を返すだけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn id(self) -> u32 {
         match self {
             Algorithm::Md5 => CALG_MD5,
@@ -54,7 +52,6 @@ impl Algorithm {
     /// - 後: MD5 は 16、SHA-1 は 20 バイト @kani(advapi_crypt_algorithms) @test(sake::guests crypta::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 種類ごとに決まった値を返すだけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn size(self) -> u32 {
         match self {
             Algorithm::Md5 => 16,
@@ -95,7 +92,6 @@ impl Hashing {
     ///
     /// # 契約
     /// - 後: データを足せる空のハッシュ @test(sake::guests crypta::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Algorithm) -> Hashing)]
     pub(super) fn new(algorithm: Algorithm) -> Hashing {
         let running = match algorithm {
             Algorithm::Md5 => Running::Md5(Md5::new()),
@@ -108,7 +104,6 @@ impl Hashing {
     ///
     /// # 契約
     /// - 後: 作ったときの種類 @test(sake::guests cryptmd5::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> Algorithm)]
     pub(super) const fn algorithm(&self) -> Algorithm {
         self.algorithm
     }
@@ -117,7 +112,6 @@ impl Hashing {
     ///
     /// # 契約
     /// - 後: 値を取り出した後なら真 @test(sake::guests cryptmd5::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub(super) const fn finished(&self) -> bool {
         matches!(self.state, State::Done(_))
     }

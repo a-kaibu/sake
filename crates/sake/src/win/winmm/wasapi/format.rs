@@ -49,7 +49,6 @@ impl Sample {
     /// - 後: 番号 1 の 8・16・24・32 ビットと、番号 3 の 32 ビット @kani(wasapi_verdicts)
     ///
     /// 篩型で絞らない: 番号とビットの数はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(u16, u16) -> Option<Sample>)]
     const fn of(tag: u16, bits: u16) -> Option<Sample> {
         match (tag, bits) {
             (TAG_PCM, 8) => Some(Sample::Eight),
@@ -93,7 +92,6 @@ impl Sample {
     ///
     /// # 契約
     /// - 後: サンプルごとの、上の 16 ビット (浮動小数点は [`narrowed`]) @test(every_sample_shape_is_narrowed_to_sixteen_bits)
-    #[flux_rs::spec(fn(Self, &[u8]) -> Vec<u8>)]
     pub(super) fn sixteen(self, bytes: &[u8]) -> Vec<u8> {
         match self {
             Sample::Eight => bytes.iter().flat_map(|sample| [0, sample ^ 0x80]).collect(),
@@ -111,7 +109,6 @@ impl Sample {
 /// - 後: 32768 倍して最も近い整数 (半分は 0 から遠い方) へ丸め、16 ビットの範囲へ詰めた値。数でない値は 0 @kani(wasapi_narrowed)
 ///
 /// 篩型で絞らない: ビットはどの値でも (浮動小数点の全ての値)
-#[flux_rs::spec(fn(u32) -> i16)]
 fn narrowed(bits: u32) -> i16 {
     let exponent = (bits >> 23) & 0xFF;
     let fraction = bits & 0x7F_FFFF;
@@ -170,7 +167,6 @@ impl Shape {
     /// # 契約
     /// - 拒む: KSDATAFORMAT_SUBTYPE の決まった形でない SubFormat と、後の欄の無い WAVEFORMATEXTENSIBLE は `None`
     /// - 後: 欄の値 @test(the_mix_format_reads_back_as_an_accepted_float)
-    #[flux_rs::spec(fn(&[u8; _], Option<&[u8; 22]>) -> Option<Shape>)]
     pub(super) fn read(plain: &[u8; PLAIN_LEN], extra: Option<&[u8; 22]>) -> Option<Shape> {
         let [t0, t1, c0, c1, r0, r1, r2, r3, a0, a1, a2, a3, l0, l1, b0, b1, _, _] = *plain;
         let mut shape = Shape {
@@ -223,7 +219,6 @@ impl Shape {
 /// - 後: 48000 Hz・2 チャンネル・32 ビットの浮動小数点で、位置は前の左右 @test(sake::guests wasapiclient::the_default_host_matches_windows) @test(the_mix_format_reads_back_as_an_accepted_float)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn() -> Vec<u8>)]
 pub(super) fn mix() -> Vec<u8> {
     let align = Sample::Float.frame();
     let mut bytes = Vec::with_capacity(40);

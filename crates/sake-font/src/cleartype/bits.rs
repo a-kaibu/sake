@@ -29,7 +29,6 @@ impl Six {
     /// - 後: `start` 以上 `end` 未満の標本だけが灯る (範囲の外の番号は 0 から 6 へ切る) @kani(gdi_six_span)
     ///
     /// 篩型で絞らない: 番号は切ってから使う
-    #[flux_rs::spec(fn(i64, i64) -> Six)]
     pub const fn span(start: i64, end: i64) -> Six {
         /// 左から `n` 個の標本。
         ///
@@ -37,7 +36,6 @@ impl Six {
         /// - 後: 左から `n` 個 (0 から 6 へ切る) が灯ったビット @kani(gdi_six_span)
         ///
         /// 篩型で絞らない: 番号は切ってから使う
-        #[flux_rs::spec(fn(i64) -> u8)]
         const fn left(n: i64) -> u8 {
             match n {
                 i64::MIN..=0 => 0,
@@ -70,7 +68,6 @@ impl Six {
     /// - 後: この画素と左の画素のうち灯りのあるものが二つ以上なら画素の全ての標本、そうでなければ重ねた標本 @test(the_bold_cells_smear_and_fill)
     ///
     /// 篩型で絞らない: 標本はどの値でも (重ねるだけ)
-    #[flux_rs::spec(fn(Six, &[Six]) -> Six)]
     fn smeared(self, behind: &[Six]) -> Six {
         let mut lit = behind.iter().chain([&self]).filter(|cell| !cell.is_empty());
         match (lit.next(), lit.next()) {
@@ -86,7 +83,6 @@ impl Six {
     /// - 後: 左の画素 `before` と右の画素 `after` にまたがる窓の (赤, 緑, 青) の灯りの数 (0 から 6) @kani(gdi_six_windows)
     ///
     /// 篩型で絞らない: 標本はどの値でも (数えるだけ)
-    #[flux_rs::spec(fn(Six, Six, Six) -> [u32; 3])]
     pub const fn windows(before: Six, now: Six, after: Six) -> [u32; 3] {
         let red = (before.0 >> 4).count_ones().wrapping_add((now.0 & 0b1111).count_ones());
         let blue = (now.0 >> 2).count_ones().wrapping_add((after.0 & 0b11).count_ones());
@@ -99,7 +95,6 @@ impl Six {
     /// - 後: 左の組の数 × 9 + 中の組の数 × 3 + 右の組の数 (0 から 26) @kani(gdi_six_pairs)
     ///
     /// 篩型で絞らない: 標本はどの値でも (数えるだけ)
-    #[flux_rs::spec(fn(Six) -> u32)]
     pub const fn pairs(self) -> u32 {
         let middle = (self.0 & 0b1100).count_ones().wrapping_mul(3);
         (self.0 & 0b11).count_ones().wrapping_mul(9).wrapping_add(middle).wrapping_add((self.0 >> 4).count_ones())
@@ -111,7 +106,6 @@ impl Six {
     /// - 後: 番号の大きい方。片方がもう片方の標本を全て含めば、含む方と同じ番号になる @kani(gdi_six_raised)
     ///
     /// 篩型で絞らない: 標本はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Six, Six) -> Six)]
     pub const fn raised(self, under: Six) -> Six {
         if self.pairs() < under.pairs() { under } else { self }
     }
@@ -123,7 +117,6 @@ impl Six {
 /// - 後: (`sum` × 6 + 108) / 216 の切り捨て。6 を超えれば 6 @kani(gdi_coverage_level)
 ///
 /// 篩型で絞らない: 数はどの値でも (割るだけ)
-#[flux_rs::spec(fn(u32) -> u8)]
 pub const fn level(sum: u32) -> u8 {
     match sum.saturating_add(18).wrapping_div(36) {
         0 => 0,
@@ -145,7 +138,6 @@ const PAIRED: u32 = 243;
 /// - 後: 番号の五つの桁 a・b・c・d・e の (a + b + c, b + c + d, c + d + e) @kani(gdi_folded_levels)
 ///
 /// 篩型で絞らない: 番号はどの値でも (五桁だけを読む)
-#[flux_rs::spec(fn(u32) -> [u8; 3])]
 const fn shade(code: u32) -> Levels {
     let (a, b, c) = (code % 3, code.wrapping_div(3) % 3, code.wrapping_div(9) % 3);
     let (d, e) = (code.wrapping_div(27) % 3, code.wrapping_div(81) % 3);
@@ -158,7 +150,6 @@ const fn shade(code: u32) -> Levels {
 /// - 後: 和。6 を超えれば 6 @kani(gdi_folded_levels)
 ///
 /// 篩型で絞らない: 数はどの値でも (足すだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> u8)]
 const fn level_of(first: u32, second: u32, third: u32) -> u8 {
     level(first.saturating_add(second).saturating_add(third).saturating_mul(36))
 }
@@ -169,7 +160,6 @@ const fn level_of(first: u32, second: u32, third: u32) -> u8 {
 /// - 後: 赤 × 49 + 緑 × 7 + 青を 128 で割った商と、余りの桁だけが立つ語 @kani(gdi_folded_levels)
 ///
 /// 篩型で絞らない: 濃さはどの値でも (商の無い語は無い組)
-#[flux_rs::spec(fn([u8; 3]) -> (u32, u128))]
 const fn place([red, green, blue]: Levels) -> (u32, u128) {
     // `u32::from` は定数の関数で使えないので、赤と緑を 8 ビットずつの語に置いて読む。
     let [red, green, blue] = [u32::from_le_bytes([red, 0, 0, 0]), u32::from_le_bytes([green, 0, 0, 0]), u32::from_le_bytes([blue, 0, 0, 0])];
@@ -198,7 +188,6 @@ const SHADES: [u128; 3] = {
 /// - 後: [`shade`] の値のどれかなら真 @kani(gdi_folded_levels)
 ///
 /// 篩型で絞らない: 濃さはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn([u8; 3]) -> bool)]
 const fn listed(levels: Levels) -> bool {
     let [first, second, third] = SHADES;
     match place(levels) {
@@ -215,7 +204,6 @@ const fn listed(levels: Levels) -> bool {
 /// - 後: 差の二乗の和 @kani(gdi_folded_levels)
 ///
 /// 篩型で絞らない: 濃さはどの値でも (引いて掛けるだけ)
-#[flux_rs::spec(fn([u8; 3], [u8; 3]) -> u32)]
 fn apart(one: Levels, other: Levels) -> u32 {
     one.into_iter().zip(other).map(|(one, other)| u32::from(one.abs_diff(other)).pow(2)).sum()
 }
@@ -226,7 +214,6 @@ fn apart(one: Levels, other: Levels) -> u32 {
 /// - 後: 二つの組の片方で、([`apart`]、組) の順でどちらより後でもない @kani(gdi_folded_levels)
 ///
 /// 篩型で絞らない: 濃さはどの値でも (比べるだけ)
-#[flux_rs::spec(fn([u8; 3], [u8; 3], [u8; 3]) -> [u8; 3])]
 fn nearer(levels: Levels, one: Levels, other: Levels) -> Levels {
     if (apart(levels, other), other) < (apart(levels, one), one) { other } else { one }
 }
@@ -241,7 +228,6 @@ fn nearer(levels: Levels, one: Levels, other: Levels) -> Levels {
 /// - 後: 表にある組はそのまま、他は三色の差の二乗の和の最も小さい組 (並べば赤・緑・青の順に濃さの小さい組) @test(every_level_goes_to_the_nearest_shade)
 ///
 /// 篩型で絞らない: 濃さはどの値でも (比べるだけ)
-#[flux_rs::spec(fn([u8; 3]) -> [u8; 3])]
 #[must_use]
 pub fn folded(levels: Levels) -> Levels {
     if listed(levels) {
@@ -281,7 +267,6 @@ impl Samples {
     /// - 後: 範囲の標本だけが灯る像 @test(the_samples_keep_every_lit_column)
     ///
     /// 篩型で絞らない: 番号は割って写すだけ
-    #[flux_rs::spec(fn(&[(i64, Vec<(i64, i64)>)], i64) -> Option<Samples>)]
     pub fn of(rows: &[(i64, Vec<Span>)], spread: i64) -> Option<Samples> {
         let mut spans = rows.iter().flat_map(|(_, spans)| spans);
         let first = *spans.next()?;
@@ -321,7 +306,6 @@ impl Samples {
     ///   ([`Six::raised`]) @test(the_bold_cells_smear_and_fill) @test(the_bold_rows_take_the_larger_number)
     ///
     /// 篩型で絞らない: 数はどの値でも (くり返すだけ)
-    #[flux_rs::spec(fn(Samples, usize, usize) -> Samples)]
     pub fn bold(mut self, right: usize, up: usize) -> Samples {
         let mut cells = Vec::with_capacity(self.cells.len());
         for row in self.cells.chunks(self.width.max(1)) {
@@ -346,7 +330,6 @@ impl Samples {
     /// - 後: 灯りのある画素ごとに、三色の窓の 5 行の数を [`WEIGHTS`] で重み付けして [`level`] に丸め、[`folded`] で写した濃さ @test(a_full_pixel_colors_its_neighbours)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Samples) -> Image)]
     pub fn levels(&self) -> Image {
         let width = self.width.max(1);
         let mut levels = Vec::with_capacity(self.cells.len().div_ceil(WEIGHTS.len()));
@@ -391,7 +374,6 @@ impl Image {
     /// - 後: 色の窓と太字の余白を含む範囲 @test(a_full_pixel_colors_its_neighbours)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Image) -> (i64, i64))]
     #[must_use]
     pub const fn columns(&self) -> (i64, i64) {
         (self.start, self.end)
@@ -403,7 +385,6 @@ impl Image {
     /// - 後: 列の範囲だけが違う像 @test(sake::guests textpace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(Image, i64, i64) -> Image)]
     #[must_use]
     pub const fn spanning(mut self, start: i64, end: i64) -> Image {
         self.start = start;
@@ -417,7 +398,6 @@ impl Image {
     /// - 後: 三色のどれかの濃さが 0 でない画素を、上から左から順に @test(a_full_pixel_colors_its_neighbours)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Image) -> Vec<((i64, i64), [u8; 3])>)]
     #[must_use]
     pub fn lit(&self) -> Vec<((i64, i64), Levels)> {
         let mut out = Vec::new();

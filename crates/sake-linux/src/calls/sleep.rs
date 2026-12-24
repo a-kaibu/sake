@@ -22,7 +22,6 @@ const UNTIL: u32 = 1;
 /// - 後: ナノ秒の数。64 ビットを超えれば最大の値 @test(sake-linux calls::sleep::tests::spans_are_checked_and_saturate)
 ///
 /// 篩型で絞らない: 組はどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(Pair) -> Result<u64, Errno>)]
 fn span((seconds, nanos): Pair) -> Result<u64, Errno> {
     let seconds = u64::try_from(seconds).map_err(|_| Errno::Invalid)?;
     if nanos < SECOND { Ok(seconds.saturating_mul(SECOND).saturating_add(nanos)) } else { Err(Errno::Invalid) }

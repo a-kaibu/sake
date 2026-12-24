@@ -26,7 +26,6 @@ impl Value {
     ///
     /// 篩型で絞らない: どの整数もありうる
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> i32)]
     pub fn integer(self) -> i32 {
         match self {
             Value::Int(value) => value,

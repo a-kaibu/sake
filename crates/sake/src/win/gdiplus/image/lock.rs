@@ -59,13 +59,11 @@ struct Lent {
 
 impl Lent {
     /// ゲストのメモリの語の並びから。
-    #[flux_rs::spec(fn([u32; 6]) -> Lent)]
     const fn of([width, height, stride, format, scan0, kept]: [u32; 6]) -> Lent {
         Lent { width, height, stride, format, scan0, kept }
     }
 
     /// ゲストのメモリの語の並び。
-    #[flux_rs::spec(fn(Lent) -> [u32; 6])]
     const fn words(self) -> [u32; 6] {
         [self.width, self.height, self.stride, self.format, self.scan0, self.kept]
     }
@@ -87,7 +85,6 @@ impl Lent {
 /// - 後: 左上・高さと、幅。長方形は画素の中にある @kani(gdiplus_texture_parts) @test(sake::guests gdiplock::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長方形はゲストの値でどの値でも
-#[flux_rs::spec(fn(&Plane, [u32; 4]) -> Option<(Loan, u32)>)]
 pub(super) fn inside(plane: &Plane, words: [u32; 4]) -> Option<(Loan, u32)> {
     let [x, y, width, height] = words;
     let (right, bottom) = (x.checked_add(width)?, y.checked_add(height)?);
@@ -100,7 +97,6 @@ pub(super) fn inside(plane: &Plane, words: [u32; 4]) -> Option<(Loan, u32)> {
 /// - 後: 左上は (0, 0) で、幅は全て。高さは、行の幅との積が 31 ビットに収まる最大で止める @test(sake::guests gdipbusy::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも
-#[flux_rs::spec(fn(&Plane) -> (Loan, u32))]
 fn whole_area(plane: &Plane) -> (Loan, u32) {
     let most = i32::MAX.cast_unsigned().checked_div(plane.stride.cast_signed().unsigned_abs());
     (Loan { x: 0, y: 0, height: most.map_or(plane.height, |most| plane.height.min(most)) }, plane.width)

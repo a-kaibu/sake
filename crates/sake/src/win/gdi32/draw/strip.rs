@@ -65,7 +65,6 @@ impl Stamp {
     /// - 後: 写し方の ROP3 の番号 @test(sake::guests imageops::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    #[flux_rs::spec(fn(Self) -> u8)]
     const fn code(self) -> u8 {
         match self {
             Stamp::Copy => SRCCOPY,
@@ -119,7 +118,6 @@ pub(in crate::win) fn make_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, Hgdi) -> Result<Target, End>)]
 fn on_bitmap(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<Target, End> {
     target_of(ctx, api, &ctx.dll().new_dc(Surface::Bitmap(bitmap), None).state)
 }
@@ -132,7 +130,6 @@ fn on_bitmap(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, Hgdi) -> Result<(u32, u32), End>)]
 pub(in crate::win) fn strip_size(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<(u32, u32), End> {
     let layout = on_bitmap(ctx, api, bitmap)?.pixels.layout();
     Ok((layout.width(), layout.height()))
@@ -185,7 +182,6 @@ pub(in crate::win) fn stamp_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str,
 /// - 後: 左上からの矩形で、幅と高さは 0 以上 @test(sake::guests imageops::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 座標はどの値でも (64 ビットに広げる)
-#[flux_rs::spec(fn([i32; 4]) -> Area)]
 fn asked([left, top, width, height]: [i32; 4]) -> Area {
     Area::at(i64::from(left), i64::from(top), i64::from(width.max(0)), i64::from(height.max(0)))
 }
@@ -265,7 +261,6 @@ pub(in crate::win) fn tint_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, 
 /// - 拒む: ビットマップでないハンドルと既定のビットマップ、色表が空の DIB は `End`
 /// - 後: 形式の値にして戻した色が `color` と同じなら真 @test(sake::guests imageextra::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, Hgdi, Rgb) -> Result<bool, End>)]
 pub(in crate::win) fn holds_color(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, color: Rgb) -> Result<bool, End> {
     let pixels = on_bitmap(ctx, api, bitmap)?.pixels;
     let depth = pixels.layout().depth();
@@ -325,7 +320,6 @@ pub(in crate::win) fn mix_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, b
 /// - 後: 各成分が、`Half` は和の半分 (8 ビットより短い成分は、それぞれの半分の切り捨ての和)、`Quarter` は `one` の 3 倍と `other` の和の 4 分の 1 (切り捨て)。三つの成分の外のビットは 0 @kani(gdi_mixed) @test(sake::guests imageramp::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (成分ごとに切り出す)
-#[flux_rs::spec(fn(u32, u32, u32, Share) -> u32)]
 pub(in crate::win::gdi32) const fn mixed(one: u32, other: u32, bits: u32, share: Share) -> u32 {
     let low = 1u32.wrapping_shl(bits).wrapping_sub(1);
     let mut whole = 0;

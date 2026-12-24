@@ -407,7 +407,6 @@ pub(in crate::win) struct Rights {
 }
 
 /// プロセス ID `pid` のプロセスの最初のスレッド (実行ファイルの入口から始まる) の ID。
-#[flux_rs::spec(fn(u32) -> u32)]
 const fn main_thread_id(pid: u32) -> u32 {
     pid.wrapping_add(4)
 }
@@ -517,7 +516,6 @@ impl Windows {
     #[must_use]
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     pub fn exit_code(&self) -> Option<u32> {
         self.root_core().and_then(|core| core.exit)
     }
@@ -539,7 +537,6 @@ impl Windows {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn open_handles(&self) -> usize {
         self.core.handles.len()
     }

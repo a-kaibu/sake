@@ -9,7 +9,6 @@ use sake_cpu::ieee::{self, Mode, Size};
 /// - 後: 0 へ向かって切り捨てた整数。31 ビットに収まらなければ (無限と NaN も) 符号の側の端 @kani(single_trunc)
 ///
 /// 篩型で絞らない: 値はどの値でも (収まらなければ端で止まる)
-#[flux_rs::spec(fn(f32) -> i32)]
 #[must_use]
 pub fn trunc_i32(value: f32) -> i32 {
     let bits = value.to_bits();
@@ -35,7 +34,6 @@ pub fn trunc_i32(value: f32) -> i32 {
 /// - 後: 最も近い値で、二つあれば仮数が偶数のもの @test(singles_are_the_nearest_ones)
 ///
 /// 篩型で絞らない: 値はどの値でも (丸めるだけ)
-#[flux_rs::spec(fn(i64) -> f32)]
 #[must_use]
 pub fn nearest_f32(value: i64) -> f32 {
     f32::from_bits(low32(ieee::from_int(Size::Single, value, Mode::NEAREST).bits))
@@ -47,7 +45,6 @@ pub fn nearest_f32(value: i64) -> f32 {
 /// - 後: `value` 以下の最大の整数。32 ビットに収まらなければ端、NaN は 0 @kani(double_floor)
 ///
 /// 篩型で絞らない: 値はどの値でも (収まらなければ端で止まる)
-#[flux_rs::spec(fn(f64) -> i32)]
 #[must_use]
 pub fn floor_i32(value: f64) -> i32 {
     if value.is_nan() {
@@ -65,7 +62,6 @@ pub fn floor_i32(value: f64) -> i32 {
 /// - 後: IEEE 754 の丸め。NaN は NaN @kani(double_narrows)
 ///
 /// 篩型で絞らない: 値はどの値でも (全ての値に答えがある)
-#[flux_rs::spec(fn(f64) -> f32)]
 #[must_use]
 pub fn narrow(value: f64) -> f32 {
     if value.is_nan() {

@@ -51,7 +51,6 @@ pub(super) static HAL_DEVICE_CAPS: [u8; 236] = with_transform(HAL.caps);
 /// - 後: 3 バイト目の最下位のビットだけを立て、他は同じ (足りない長さは 0) @kani(ddraw_hardware_transform) @test(sake::guests d3d7hal::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイト列はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&[u8]) -> [u8; 236])]
 pub(super) const fn with_transform(caps: &[u8]) -> [u8; 236] {
     let mut out = [0; 236];
     if let (Some((to, _)), Some((from, _))) = (out.split_at_mut_checked(236), caps.split_at_checked(236)) {
@@ -90,7 +89,6 @@ pub(super) const GUID_NULL: [u8; 16] = [0x22, 0xdf, 0x67, 0x87, 0xcc, 0xba, 0xd1
 /// - 後: 既定の値。HAL では 2 と 40 が 0xffffffff で、他は RGB Emulation と同じ @test(sake::guests d3d7halcopy::the_default_host_matches_windows) @kani(ddraw_state_defaults)
 ///
 /// 篩型で絞らない: 番号はどの値でも (届かなければ None で返す全関数)
-#[flux_rs::spec(fn(Rasterizer, usize) -> Option<u32>)]
 pub(super) fn state_default(rasterizer: Rasterizer, index: usize) -> Option<u32> {
     let value = STATE_DEFAULTS.get(index).copied().flatten()?;
     Some(match (rasterizer, index) {

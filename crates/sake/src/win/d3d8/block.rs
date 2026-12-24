@@ -40,7 +40,6 @@ pub(super) struct Block {
 /// - 後: 空いている最も小さい番号 @test(sake::guests d3d8state::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&BTreeMap<u32, T>, u32, u32) -> Option<u32>)]
 pub(super) fn lowest_free<T>(used: &BTreeMap<u32, T>, first: u32, step: u32) -> Option<u32> {
     let mut candidate = first;
     while used.contains_key(&candidate) {
@@ -53,7 +52,6 @@ pub(super) fn lowest_free<T>(used: &BTreeMap<u32, T>, first: u32, step: u32) -> 
 ///
 /// # 契約
 /// - 後: `values` の番号ごとの今の値。値の無い番号は抜ける @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Values, &State) -> Values)]
 fn recorded(values: &Values, state: &State) -> Values {
     let mut now = Values::new();
     for key in values.keys() {
@@ -70,7 +68,6 @@ fn recorded(values: &Values, state: &State) -> Values {
 /// - 後: 据えた番号のうち、種類の覆う番号の今の値 @test(sake::guests d3d8state::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (無い種類は何も覆わない)
-#[flux_rs::spec(fn(u32, &State) -> Values)]
 fn covered(kind: u32, state: &State) -> Values {
     let mut now = Values::new();
     for (key, words) in &state.values {
@@ -86,7 +83,6 @@ impl Block {
     ///
     /// # 契約
     /// - 後: 記録した塊なら覚えている番号の、種類の塊なら種類の覆う据えた番号の、今の値 @test(sake::guests d3d8state::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &State) -> Values)]
     fn captured(&self, state: &State) -> Values {
         match self.scope {
             Scope::Recorded => recorded(&self.values, state),
@@ -98,7 +94,6 @@ impl Block {
     ///
     /// # 契約
     /// - 後: 覚えた値と、種類の塊が覆うが作ったときには据えていなかった番号の初めの値 @test(sake::guests d3d8state::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &Values) -> Values)]
     fn applied(&self, now: &Values) -> Values {
         let mut values = self.values.clone();
         if let Scope::Kind(kind) = self.scope {
@@ -219,7 +214,6 @@ pub(super) fn create_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, out):
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d8, &str, u32, u32, F) -> Result<Option<T>, End>)]
 fn with_block<T, F: FnOnce(&Block, &State) -> T>(d3d: &D3d8, api: &'static str, this: u32, token: u32, ask: F) -> Result<Option<T>, End> {
     let device = d3d.device(api, this)?;
     if device.state.recording.is_some() {

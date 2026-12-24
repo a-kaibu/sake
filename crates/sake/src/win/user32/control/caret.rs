@@ -155,7 +155,6 @@ pub(in crate::win::user32) fn take_blink(user: &mut User, thread: ThreadId, filt
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::sig(fn(u32, u32, u32) -> bool)]
 pub(in crate::win::user32) const fn blinks(message: u32, wparam: u32, lparam: u32) -> bool {
     message == WM_SYSTIMER && wparam == BLINK_ID && lparam == BLINK_PROC
 }

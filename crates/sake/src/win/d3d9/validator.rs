@@ -101,7 +101,6 @@ impl Report {
     /// - 後: 命令の誤りは命令の場所、語とシェーダー全体の誤りは NULL の名前と `line`。旗は場所と、限りを超えたか @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 場所はどの値でも (渡すだけ)
-    #[flux_rs::spec(fn((u32, u32), u32, Fault) -> Self)]
     fn new(place: (u32, u32), line: u32, fault: Fault) -> Report {
         let (place, flags) = match fault.place {
             Place::Instruction => (place, INSTRUCTION),
@@ -122,7 +121,6 @@ impl Validator {
     /// - 後: 報告ごとに (名前、行、旗、番号、文、値) を渡す呼び返しの後で `value`、無いか報告の関数が NULL なら `value` @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (渡すだけ)
-    #[flux_rs::spec(fn(&Self, Vec<Report>, u32) -> Reply)]
     fn answer(&self, reports: Vec<Report>, value: u32) -> Reply {
         if self.report == 0 {
             return Reply::Return(value);
@@ -252,7 +250,6 @@ impl Validator {
 /// - 後: 残りが無ければ `value`、あれば最初の引数で呼び、続きは残り @test(sake::guests d3d9rule::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(u32, Vec<Vec<Arg>>, u32) -> Reply)]
 pub(in crate::win) fn reported(target: u32, mut rest: Vec<Vec<Arg>>, value: u32) -> Reply {
     if rest.is_empty() {
         return Reply::Return(value);

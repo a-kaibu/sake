@@ -142,7 +142,6 @@ fn stream_seek(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, low, high, origin, o
 /// - 後: `low` が下の 32 ビット、`high` が上の 32 ビット @kani(wic_stream_moves)
 ///
 /// 篩型で絞らない: 語はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> u64)]
 pub(super) const fn joined(low: u32, high: u32) -> u64 {
     let ([a, b, c, d], [e, f, g, h]) = (low.to_le_bytes(), high.to_le_bytes());
     u64::from_le_bytes([a, b, c, d, e, f, g, h])
@@ -155,7 +154,6 @@ pub(super) const fn joined(low: u32, high: u32) -> u64 {
 /// - 後: E_NOTIMPL @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<Reply, End>)]
 fn never(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Reply, End> {
     flow::stream_number(ctx, api, this)?;
     Ok(Reply::Return(Refusal::NotImplemented.code()))

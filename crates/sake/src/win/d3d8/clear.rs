@@ -33,7 +33,6 @@ pub(super) const D24S8: u32 = 75;
 /// - 後: 知られた旗だけが一つはあり、深度は深度の面のあるとき、ステンシルは D24S8 のときだけ真 @test(sake::guests d3d8init::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32, Option<u32>) -> bool)]
 const fn takes(flags: u32, depth: Option<u32>) -> bool {
     let known = flags != 0 && flags & !(TARGET | ZBUFFER | STENCIL) == 0;
     known && (flags & ZBUFFER == 0 || depth.is_some()) && (flags & STENCIL == 0 || matches!(depth, Some(D24S8)))
@@ -45,7 +44,6 @@ const fn takes(flags: u32, depth: Option<u32>) -> bool {
 /// - 後: ビューポートと描く先の重なり @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&State, Shape) -> Rect<u32>)]
 fn window(state: &State, shape: Shape) -> Rect<u32> {
     let word = |at| state.word(Key::Viewport, at);
     let view = Rect { left: word(0), top: word(1), right: word(0).saturating_add(word(2)), bottom: word(1).saturating_add(word(3)) };

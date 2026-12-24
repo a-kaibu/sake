@@ -20,7 +20,6 @@ include!(concat!(env!("OUT_DIR"), "/syscolor_table.rs"));
 ///
 /// 篩型で絞らない: 番号はどの値でも (表の外は黒)
 #[must_use]
-#[flux_rs::spec(fn(u8) -> Rgb)]
 pub(in crate::win) fn system_color(index: u8) -> Rgb {
     let [red, green, blue, _] = SYSTEM_COLORS.get(usize::from(index)).copied().unwrap_or(0).to_le_bytes();
     Rgb { red, green, blue }
@@ -51,7 +50,6 @@ fn get_sys_color_brush(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<
 /// - 後: 表の番号はそのまま @kani(user_system_color_index)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<u8>)]
 fn known(index: u32) -> Option<u8> {
     match u8::try_from(index) {
         Ok(index) if usize::from(index) < SYSTEM_COLORS.len() => Some(index),
@@ -111,7 +109,6 @@ impl Color {
     ///
     /// 篩型で絞らない: 表の定数を返すだけ (証明 user_colors_are_in_the_table が範囲を確かめる)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u8)]
     pub const fn index(self) -> u8 {
         match self {
             Self::Window => 5,
@@ -146,7 +143,6 @@ pub fn rgb(color: Color) -> Rgb {
 /// - 後: システムの色の番号 + 1 (1 から色の表の長さまで) ならその色、他はブラシのハンドル @kani(user_class_brush) @test(sake::guests othershow::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> crate::win::gdi32::ClassBrush)]
 pub(super) fn class_brush(background: u32) -> crate::win::gdi32::ClassBrush {
     use crate::win::gdi32::ClassBrush;
     let index = background.checked_sub(1).and_then(|index| u8::try_from(index).ok()).filter(|index| usize::from(*index) < SYSTEM_COLORS.len());

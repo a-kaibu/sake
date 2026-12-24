@@ -20,7 +20,6 @@ use crate::win::user32::{Hwnd, User};
 /// - 後: 左上を保つか、大きさを保つか @kani(user_kept_by_procedure)
 ///
 /// 篩型で絞らない: 旗はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<Kept>)]
 pub(in crate::win::user32) const fn kept_by_procedure(sent: u32, asked: u32) -> Option<Kept> {
     if asked & !(SWP_NOMOVE | SWP_NOSIZE) != sent & !(SWP_NOMOVE | SWP_NOSIZE) || asked & sent != sent {
         return None;
@@ -43,7 +42,6 @@ pub(in crate::win::user32) struct Kept {
 /// - 後: WM_WINDOWPOSCHANGING を送り、戻ったら [`requested`] の列へ続く段 @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長方形と旗はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, [i32; 4], u32) -> Step)]
 pub(in crate::win::user32) const fn asking(hwnd: Hwnd, given: [i32; 4], flags: u32) -> Step {
     sending(hwnd, WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: HWND_TOP, rect: given, flags }), Check::Requested(hwnd))
 }

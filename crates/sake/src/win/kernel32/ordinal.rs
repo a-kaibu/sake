@@ -34,7 +34,6 @@ const MAX_TEXT: usize = 0x7FFF;
 /// - 後: 初めに違う単位の番号の順 (`fold` なら [`upper`] にした番号)。違う単位が無ければ長さの順 @kani(ordinal_order) @test(sake::guests localeids::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[u16], &[u16], bool) -> Ordering)]
 fn order(one: &[u16], two: &[u16], fold: bool) -> Ordering {
     if fold { one.iter().map(|unit| upper(*unit)).cmp(two.iter().map(|unit| upper(*unit))) } else { one.cmp(two) }
 }
@@ -154,7 +153,6 @@ fn read_pair(ctx: &mut Ctx<'_, '_, Kernel32>, one: Va, two: Va, count: u32) -> R
 /// - 後: 2 バイトずつの単位 (余りの 1 バイトは捨てる) @test(sake::guests localeids::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&[u8]) -> Vec<u16>)]
 fn units(bytes: &[u8]) -> Vec<u16> {
     bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).collect()
 }

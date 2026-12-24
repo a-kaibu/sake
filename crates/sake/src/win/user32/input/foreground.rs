@@ -32,7 +32,6 @@ enum Bring {
 /// - 後: `hwnd` が活性なら前面かどうかで [`Bring::Already`] か [`Bring::Foreground`]、他が活性なら [`Bring::Activate`] @test(the_sdlwindow_scenario_translated_matches_windows) @kani(user_foreground_bring)
 ///
 /// 篩型で絞らない: 状態の組はどれでも (場合を分けるだけ)
-#[flux_rs::spec(fn(bool, bool, bool, Option<Hwnd>, Hwnd) -> Result<Bring, User32Case>)]
 const fn bring_case(visible: bool, focused: bool, behind: bool, active: Option<Hwnd>, hwnd: Hwnd) -> Result<Bring, User32Case> {
     // もう前面なら、隠れていても何も送らない (guest/dlgstart.golden)。
     let front = !behind && matches!(active, Some(active) if active.0 == hwnd.0);

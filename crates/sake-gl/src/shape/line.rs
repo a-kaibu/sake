@@ -32,7 +32,6 @@ impl Painter<'_> {
     /// - 後: 1 から 10 に止めて丸めた太さ @test(sake-gl shape::tests::lines_take_their_course)
     ///
     /// 篩型で絞らない: どの値でも
-    #[flux_rs::spec(fn(&Self) -> u32)]
     fn thick(&self) -> u32 {
         unsigned((self.groups.line.width.clamp(1.0, 10.0) + 0.5).floor())
     }
@@ -204,7 +203,6 @@ impl Painter<'_> {
     /// - 後: 番号の形式では 1 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
     ///
     /// 篩型で絞らない: どの値でも
-    #[flux_rs::spec(fn(&Self) -> [f32; 4])]
     pub(super) fn scales(&self) -> [f32; 4] {
         Scales::drawn(self.format).get()
     }

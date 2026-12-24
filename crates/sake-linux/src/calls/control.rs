@@ -18,7 +18,6 @@ use crate::mman::Failure;
 const PIPE_SIZE: u32 = 65536;
 
 /// 命令 `command` が、`abi` の fcntl にあるか。64 ビットの位置の鍵 (F_GETLK64 から F_SETLKW64 まで) は、32 ビットのプロセスだけにある。
-#[flux_rs::spec(fn(Abi, u32) -> bool)]
 const fn known(abi: Abi, command: u32) -> bool {
     matches!(abi, Abi::I386) && matches!(command, 12..=14) || matches!(command, 5..=11 | 15..=17 | 36..=38 | 1024..=1027 | 1031..=1038)
 }

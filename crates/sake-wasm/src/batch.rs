@@ -37,7 +37,6 @@ pub struct Batch {
 ///
 /// 篩型で絞らない: どの番号にも名前がある。
 #[must_use]
-#[flux_rs::sig(fn(index: usize) -> String)]
 pub fn export_name(index: usize) -> String {
     if index == 0 { "run".to_owned() } else { format!("run{index}") }
 }
@@ -49,7 +48,6 @@ impl Batch {
     /// - 拒む: 空、どれかがブロックの module の形 (型・import・関数一つ・export 一つ・code 一つ) でない、頭か関数の型が違えば `None`
     /// - 後: 型と import の section は同じ、関数 `i` は `modules[i]` の本体 (局所変数の宣言を含む) で export_name(i) の名前で export する module。一つだけなら元のバイト列と同じ @test(one_block_batches_to_its_own_module) @test(a_batch_runs_each_block_like_its_own_module) @test(blocks_with_other_heads_do_not_batch) @test(every_part_of_the_head_must_match_to_batch)
     #[must_use]
-    #[flux_rs::sig(fn(modules: &[&[u8]]) -> Option<Batch>)]
     pub fn of(modules: &[&[u8]]) -> Option<Batch> {
         let parts: Vec<Parts<'_>> = modules.iter().map(|module| Parts::of(module)).collect::<Option<_>>()?;
         let first = parts.first()?;
@@ -100,7 +98,6 @@ impl Batch {
     /// # 契約
     /// - 後: まとめた module のバイト列 @test(a_batch_runs_each_block_like_its_own_module)
     #[must_use]
-    #[flux_rs::sig(fn(&Batch) -> &[u8])]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }
@@ -136,7 +133,6 @@ impl<'a> Parts<'a> {
     /// # 契約
     /// - 拒む: 型・import・関数一つ・export 一つ (関数)・code 一つの section をこの順に持つ module でなければ `None` @test(modules_with_extra_bytes_or_other_exports_do_not_batch)
     /// - 後: 型と import の section の中身、関数の型の番号、export した関数の番号、code section の関数 @test(one_block_batches_to_its_own_module)
-    #[flux_rs::sig(fn(module: &[u8]) -> Option<Parts>)]
     fn of(module: &'a [u8]) -> Option<Parts<'a>> {
         let mut sections = Reader(module.strip_prefix(&MAGIC)?);
         let types = sections.section(TYPES)?;

@@ -33,7 +33,6 @@ enum Part {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&Texts, End>)]
 fn strings<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Texts, End> {
     let Kind::Strings(texts) = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(texts)
@@ -47,7 +46,6 @@ fn strings<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Re
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (範囲を確かめる)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, (u32, u32), Part) -> Result<Option<Vec<u16>>, End>)]
 fn part(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (this, index): (u32, u32), part: Part) -> Result<Option<Vec<u16>>, End> {
     Ok(at(strings(ctx, api, this)?, index).map(|(locale, text)| match part {
         Part::Locale => locale.encode_utf16().collect(),

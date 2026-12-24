@@ -51,7 +51,6 @@ const API: &str = "ControlProc";
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Gdi, u32, &[u8]) -> Result<TextSize, End>)]
 pub(in crate::win) fn text_size(gdi: &Gdi, dc: u32, text: &[u8]) -> Result<TextSize, End> {
     let (width, height, ascent) = label_size(gdi, API, dc, text)?;
     Ok(TextSize { width, height, ascent })
@@ -141,7 +140,6 @@ fn exclusive_or<C: Fn(u32, u32) -> bool>(ctx: &mut Ctx<'_, '_, Gdi>, target: &Ta
 /// - 後: 上の辺・下の辺 (幅の全体) と、その間の左の辺・右の辺 @kani(gdi_look_edges_do_not_overlap)
 ///
 /// 篩型で絞らない: 座標はどの値でも (端で止まる足し算)
-#[flux_rs::spec(fn(Area) -> [Area; 4])]
 #[must_use]
 pub(in crate::win) const fn edges(area: Area) -> [Area; 4] {
     let Area { left, top, right, bottom } = area;

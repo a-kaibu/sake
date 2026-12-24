@@ -17,7 +17,6 @@ const DIAGONAL: Double = Double::from_bits(0x3FF6_A09E_667F_3BCD);
 /// - 後: 直線だけの閉じた輪郭 @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn([Real; 2], &[[Real; 2]]) -> Contour)]
 fn ribbon(start: Point, rest: &[Point]) -> Contour {
     Contour { start, pieces: rest.iter().copied().map(Piece::Line).collect(), marks: Vec::new(), closed: true, filled: true }
 }
@@ -28,7 +27,6 @@ fn ribbon(start: Point, rest: &[Point]) -> Contour {
 /// - 後: 左上から時計回りの、閉じた三つの線 @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (写すだけ)
-#[flux_rs::spec(fn([Real; 4]) -> Contour)]
 fn plate([left, top, right, bottom]: Edges) -> Contour {
     ribbon([left, top], &[[right, top], [right, bottom], [left, bottom]])
 }
@@ -39,7 +37,6 @@ fn plate([left, top, right, bottom]: Edges) -> Contour {
 /// - 後: 線が長方形の幅か高さより太ければ、外の縁の長方形が一つ。他は、角の四つと辺の四つの長方形 @kani(d2d_frame_tiles) @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn([Real; 4], Real) -> Vec<[Real; 4]>)]
 #[must_use]
 pub fn tiles(rect: Edges, width: Real) -> Vec<Edges> {
     let ([left, top, right, bottom], width) = (ordered(rect), width.abs());
@@ -61,7 +58,6 @@ pub fn tiles(rect: Edges, width: Real) -> Vec<Edges> {
 /// - 後: 長方形ごとの、直線だけの閉じた輪郭。`winding` は塗り方 @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Vec<[Real; 4]>, bool) -> Outline)]
 pub fn paved(tiles: Vec<Edges>, winding: bool) -> Outline {
     Outline { winding, contours: tiles.into_iter().map(plate).collect(), ..Outline::empty() }
 }
@@ -72,7 +68,6 @@ pub fn paved(tiles: Vec<Edges>, winding: bool) -> Outline {
 /// - 後: 角を落とすか切るか丸めた外の縁と、線が入り切れば内の縁 @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn([Real; 4], Real, Join) -> Vec<Contour>)]
 #[must_use]
 pub fn banded(rect: Edges, width: Real, join: Join) -> Vec<Contour> {
     let ([left, top, right, bottom], width) = (ordered(rect), width.abs());
@@ -115,7 +110,6 @@ pub const fn squared(join: Join) -> bool {
 /// - 後: 半径を太さの半分だけ増やした外の縁と、線が入り切れば、減らした内の縁 @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn([Real; 4], Real, Real) -> Vec<Contour>)]
 #[must_use]
 pub fn hoop([left, top, right, bottom]: Edges, radius: Real, width: Real) -> Vec<Contour> {
     let width = width.abs();

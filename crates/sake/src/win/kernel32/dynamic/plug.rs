@@ -196,7 +196,6 @@ pub(super) fn load_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name
 /// - 後: [`Counting::Added`] は外れない DLL の他の数を一つ増やし、[`Counting::Pinned`] は外れない印を付け、[`Counting::Unchanged`] は何も変えない @kani(plug_counts)
 ///
 /// 篩型で絞らない: 数はどの値でも (あふれは断る)
-#[flux_rs::spec(fn(u32, bool, Counting) -> Option<(u32, bool)>)]
 pub(super) const fn counted(loads: u32, pinned: bool, counting: Counting) -> Option<(u32, bool)> {
     match (counting, pinned) {
         (Counting::Unchanged, _) | (Counting::Added, true) => Some((loads, pinned)),
@@ -367,7 +366,6 @@ enum Place {
 /// - 拒む: `PATH` のディレクトリの名前を扱えなければ `Unsupported`
 /// - 後: 読み込んだ DLL・KnownDLLs・C のランタイムは探さない。他は、`search` のディレクトリ、OS のディレクトリ、現在のディレクトリ、`PATH` の順。
 ///   OS にある DLL は OS のディレクトリの番でそれになる @test(sake::guests loadplug::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, &str, &Search) -> Result<Place, End>)]
 fn place(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, search: &Search) -> Result<Place, End> {
     if ctx.core().modules.iter().any(|loaded| loaded.name == name) || Windows::known_dll(name) || runtime(name).is_some() {
         return Ok(Place::Known);
@@ -463,7 +461,6 @@ pub(in crate::win) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, 
 }
 
 /// `names` の `next` 番目から後で、初期化の関数を持つ最初の DLL の番号・関数・基底。
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &[String], usize) -> Option<(usize, u32, u32)>)]
 fn next_entry(ctx: &Ctx<'_, '_, Kernel32>, names: &[String], next: usize) -> Option<(usize, u32, u32)> {
     names.iter().enumerate().skip(next).find_map(|(index, name)| {
         let module = ctx.core().modules.iter().find(|loaded| loaded.name == *name)?;
@@ -472,7 +469,6 @@ fn next_entry(ctx: &Ctx<'_, '_, Kernel32>, names: &[String], next: usize) -> Opt
 }
 
 /// 初期化の関数 `entry` を `reason` で呼ぶ答え (実行中の読み込みと解放は、三つ目の引数が NULL)。
-#[flux_rs::spec(fn(u32, u32, TlsReason) -> Reply)]
 fn call(entry: u32, base: u32, reason: TlsReason) -> Reply {
     Reply::Call(Callback { target: entry, args: vec![Arg::Value(base), Arg::Value(reason.value()), Arg::Value(0)], then: Then::Library })
 }

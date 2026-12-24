@@ -135,7 +135,6 @@ pub(super) fn get_stream_source(ctx: &mut Ctx<'_, '_, D3d9>, (this, stream, out,
 /// - 後: 0、インデックスと実体の両方の印、0 番の流れの実体の印は偽。他は真 @test(sake::guests d3d9param::the_default_host_matches_windows) @kani(d3d9_stream_frequencies)
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 pub(super) const fn takes_frequency(stream: u32, setting: u32) -> bool {
     let (indexed, instanced) = (setting & INDEXED_DATA != 0, setting & INSTANCE_DATA != 0);
     setting != 0 && !(instanced && (indexed || stream == 0))
@@ -221,7 +220,6 @@ pub(super) fn get_indices(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) 
 ///
 /// # 契約
 /// - 後: 頂点なら頂点の、画素なら画素のシェーダーの状態 @test(sake::guests d3d9bind::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Stage) -> Key)]
 const fn shader_key(stage: Stage) -> Key {
     match stage {
         Stage::Vertex => Key::VertexShader,

@@ -43,7 +43,6 @@ pub const fn narrow(value: f64) -> f32 {
 ///
 /// 篩型で絞らない: どの整数もありうる
 #[must_use]
-#[flux_rs::spec(fn(f32) -> i32)]
 pub const fn truncated(value: f32) -> i32 {
     let bits = value.to_bits();
     let exponent = bits >> 23 & 0xff;
@@ -64,7 +63,6 @@ pub const fn truncated(value: f32) -> i32 {
 ///
 /// 篩型で絞らない: どの整数もありうる
 #[must_use]
-#[flux_rs::spec(fn(f32) -> i32)]
 pub const fn nearest(value: f32) -> i32 {
     truncated(value.round())
 }
@@ -76,7 +74,6 @@ pub const fn nearest(value: f32) -> i32 {
 ///
 /// 篩型で絞らない: どの整数もありうる
 #[must_use]
-#[flux_rs::spec(fn(f64) -> u64)]
 pub const fn wide(value: f64) -> u64 {
     if value.is_nan() || value.is_sign_negative() {
         return 0;
@@ -99,7 +96,6 @@ pub const fn wide(value: f64) -> u64 {
 ///
 /// 篩型で絞らない: どの整数もありうる
 #[must_use]
-#[flux_rs::spec(fn(f32) -> u32)]
 pub fn unsigned(value: f32) -> u32 {
     word(wide(f64::from(value)))
 }
@@ -111,7 +107,6 @@ pub fn unsigned(value: f32) -> u32 {
 ///
 /// 篩型で絞らない: どの整数でも (端で止める)
 #[must_use]
-#[flux_rs::spec(fn(u64) -> u32)]
 pub const fn word(value: u64) -> u32 {
     let [a, b, c, d, ..] = if value >> 32 == 0 { value } else { u64::MAX }.to_le_bytes();
     u32::from_le_bytes([a, b, c, d])
@@ -124,7 +119,6 @@ pub const fn word(value: u64) -> u32 {
 ///
 /// 篩型で絞らない: どの整数でも (端で止める)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> u8)]
 pub const fn octet(value: u32) -> u8 {
     let [low, ..] = if value >> 8 == 0 { value } else { u32::MAX }.to_le_bytes();
     low
@@ -139,7 +133,6 @@ const _: () = assert!(usize::BITS >= u32::BITS, "32 ビットの語は添字に�
 ///
 /// 篩型で絞らない: どの語でも
 #[must_use]
-#[flux_rs::spec(fn(u32) -> usize)]
 pub const fn index(value: u32) -> usize {
     let mut bytes = [0; size_of::<usize>()];
     if let Some(low) = bytes.first_chunk_mut::<4>() {
@@ -155,7 +148,6 @@ pub const fn index(value: u32) -> usize {
 ///
 /// 篩型で絞らない: どの語もありうる
 #[must_use]
-#[flux_rs::spec(fn(f64) -> u32)]
 pub const fn index_word(value: f64) -> u32 {
     if value.is_nan() {
         return 0x8000_0000;
@@ -171,7 +163,6 @@ pub const fn index_word(value: f64) -> u32 {
 ///
 /// 篩型で絞らない: ゲストの渡すどの値でも
 #[must_use]
-#[flux_rs::spec(fn(f32) -> f32)]
 pub fn wrapped_index(index: f32) -> f32 {
     let held = truncated(index);
     let part = index - narrow(f64::from(held));
@@ -187,7 +178,6 @@ pub fn wrapped_index(index: f32) -> f32 {
 ///
 /// 篩型で絞らない: どの整数もありうる
 #[must_use]
-#[flux_rs::spec(fn(f64) -> i64)]
 pub const fn whole(value: f64) -> i64 {
     let size = wide(value.abs());
     let size = if size > u64::MAX >> 1 { i64::MAX } else { size.cast_signed() };
@@ -201,7 +191,6 @@ pub const fn whole(value: f64) -> i64 {
 ///
 /// 篩型で絞らない: どの整数でも
 #[must_use]
-#[flux_rs::spec(fn(i64) -> f64)]
 pub fn real(value: i64) -> f64 {
     let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
     f64::from(i32::from_le_bytes([e, f, g, h])) * 4_294_967_296.0 + f64::from(u32::from_le_bytes([a, b, c, d]))

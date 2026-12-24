@@ -50,7 +50,6 @@ fn read_moves(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, rects: u32, points
 /// - 後: 元の矩形 (左右はバイト、上下は塊の行) と、行き先のバイトと行 @test(sake::guests d3d8init::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(Move, Shape, Shape) -> Option<(Rect<u32>, (u32, u32))>)]
 fn settle((rect, corner): Move, from: Shape, into: Shape) -> Option<(Rect<u32>, (u32, u32))> {
     let moved = rect.moved(corner.0.checked_sub(rect.left)?, corner.1.checked_sub(rect.top)?)?;
     let fits = |rect: Rect<i32>, shape: Shape| Span { rect, front: 0, back: 1 }.fits(shape);

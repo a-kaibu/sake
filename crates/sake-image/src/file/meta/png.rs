@@ -26,7 +26,6 @@ const COLORS: [(&str, u32); 8] = [
 /// - 後: 検査の数まで揃った塊だけを、ファイルの順に並べる @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも
-#[flux_rs::spec(fn(&[u8]) -> (Vec<Entry>, usize))]
 pub(super) fn blocks(data: &[u8]) -> (Vec<Entry>, usize) {
     let mut found = Vec::new();
     let mut rest = data.get(SIGNATURE.len()..).unwrap_or(&[]);
@@ -53,7 +52,6 @@ pub(super) fn blocks(data: &[u8]) -> (Vec<Entry>, usize) {
 /// - 後: 知っている名前なら値を読んだ塊、ほかは中身を読まない塊 @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも
-#[flux_rs::spec(fn([u8; 4], &[u8], &[u8]) -> Entry)]
 fn chunk(name: [u8; 4], body: &[u8], raw: &[u8]) -> Entry {
     match &name {
         b"sRGB" => block(Kind::Srgb, vec![("RenderingIntent", Value::Byte(match body {
@@ -83,7 +81,6 @@ fn chunk(name: [u8; 4], body: &[u8], raw: &[u8]) -> Entry {
 /// - 後: 2 バイトごとの数。余りの 1 バイトは捨てる @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも
-#[flux_rs::spec(fn(&[u8]) -> Vec<u16>)]
 fn shorts(body: &[u8]) -> Vec<u16> {
     body.as_chunks::<2>().0.iter().map(|&pair| u16::from_be_bytes(pair)).collect()
 }
@@ -94,7 +91,6 @@ fn shorts(body: &[u8]) -> Vec<u16> {
 /// - 後: 八つの数。長さが違えば決まった値 @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも
-#[flux_rs::spec(fn(&[u8]) -> Entry)]
 fn colors(body: &[u8]) -> Entry {
     let given = if body.len() == 32 { body.as_chunks::<4>().0 } else { &[] };
     let mut items = Vec::new();
@@ -110,7 +106,6 @@ fn colors(body: &[u8]) -> Entry {
 /// - 後: 初めの NUL までの名前と、その後の文字列。NUL が無ければ値の無い壊れた塊、名前が [`LONGEST`] を超えれば値の無い塊 @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも
-#[flux_rs::spec(fn(&[u8]) -> Entry)]
 fn texts(body: &[u8]) -> Entry {
     let key = text(body);
     let value = body.get(key.len().saturating_add(1)..);
@@ -129,7 +124,6 @@ fn texts(body: &[u8]) -> Entry {
 /// - 後: 年から秒まで。範囲の外の月と日は 1、時と分と秒は 0。長さが違えば全てが範囲の外の塊と年 0 @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも
-#[flux_rs::spec(fn(&[u8]) -> Entry)]
 fn time(body: &[u8]) -> Entry {
     let [y1, y0, month, day, hour, minute, second] = body.first_chunk::<7>().filter(|_| body.len() == 7).copied().unwrap_or_default();
     let from_one = |value: u8, last: u8| Value::Byte(if (1..=last).contains(&value) { value } else { 1 });
@@ -161,7 +155,6 @@ struct International {
 /// - 後: NUL は前にも後にも入らない @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも (拒む)
-#[flux_rs::spec(fn(&[u8]) -> Option<(&[u8], &[u8])>)]
 fn cut(body: &[u8]) -> Option<(&[u8], &[u8])> {
     let end = body.iter().position(|&byte| byte == 0)?;
     Some((body.get(..end)?, body.get(end.checked_add(1)?..)?))
@@ -174,7 +167,6 @@ fn cut(body: &[u8]) -> Option<(&[u8], &[u8])> {
 /// - 後: UTF-16 の文字列 @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも (拒む)
-#[flux_rs::spec(fn(&[u8]) -> Option<Vec<u16>>)]
 fn wide(bytes: &[u8]) -> Option<Vec<u16>> {
     Some(std::str::from_utf8(bytes).ok()?.encode_utf16().take_while(|&unit| unit != 0).collect())
 }
@@ -187,7 +179,6 @@ impl International {
     /// - 後: 名前・旗・言語・訳した名前・文字列 @test(blocks_match_windows)
     ///
     /// 篩型で絞らない: 中身はどのバイト列でも (拒む)
-    #[flux_rs::spec(fn(&[u8]) -> Option<Self>)]
     fn read(body: &[u8]) -> Option<International> {
         let (keyword, rest) = cut(body)?;
         let (&[flag, method], rest) = rest.split_first_chunk::<2>()?;
@@ -215,7 +206,6 @@ impl International {
 /// - 後: 五つの値と、空の XMP の塊。読めない中身は全て空。XMP の名前の塊は `Unmeasured` @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも
-#[flux_rs::spec(fn(&[u8]) -> Entry)]
 fn international(body: &[u8]) -> Entry {
     let International { keyword, compressed, language, translated, text } = International::read(body).unwrap_or_default();
     if keyword == b"XML:com.adobe.xmp" {
@@ -237,7 +227,6 @@ fn international(body: &[u8]) -> Entry {
 /// - 後: 中身が空なら空のプロファイル。中身があれば、Windows は塊の数が中身によって変わるので `Unmeasured` @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも
-#[flux_rs::spec(fn(&[u8]) -> Entry)]
 fn profile(body: &[u8]) -> Entry {
     if !body.is_empty() {
         return Entry::Unmeasured;

@@ -16,7 +16,6 @@ impl Sub {
     ///
     /// 篩型で絞らない: どの列でも (端で止める)
     #[must_use]
-    #[flux_rs::spec(fn(i64) -> Sub)]
     pub const fn center(at: i64) -> Sub {
         Sub(at.saturating_mul(256).saturating_add(128))
     }
@@ -28,7 +27,6 @@ impl Sub {
     ///
     /// 篩型で絞らない: どの値でも
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> i64)]
     pub const fn pixel(self) -> i64 {
         self.0 >> 8
     }
@@ -40,7 +38,6 @@ impl Sub {
     ///
     /// 篩型で絞らない: どの値でも
     #[must_use]
-    #[flux_rs::spec(fn(Self, Sub) -> i64)]
     pub const fn past(self, from: Sub) -> i64 {
         self.0.saturating_sub(from.0)
     }
@@ -53,7 +50,6 @@ impl Sub {
 ///
 /// 篩型で絞らない: どの長さでも
 #[must_use]
-#[flux_rs::spec(fn(i64) -> f32)]
 pub fn pixels(length: i64) -> f32 {
     narrow(real(length)) / 256.0
 }
@@ -66,7 +62,6 @@ pub fn pixels(length: i64) -> f32 {
 ///
 /// 篩型で絞らない: どの整数でも
 #[must_use]
-#[flux_rs::spec(fn(i64, i64) -> i64)]
 pub fn divided(value: i64, by: i64) -> i64 {
     if by <= 0 {
         return 0;
@@ -112,7 +107,6 @@ impl Window {
     ///
     /// 篩型で絞らない: どの高さでも
     #[must_use]
-    #[flux_rs::spec(fn(&Viewport, u32) -> Window)]
     pub fn new(viewport: &Viewport, height: u32) -> Window {
         let area = viewport.area;
         let [near, far] = viewport.depth.map(f64::from);
@@ -126,7 +120,6 @@ impl Window {
     ///
     /// 篩型で絞らない: どの座標でも
     #[must_use]
-    #[flux_rs::spec(fn([f32; 4]) -> [f32; 3])]
     pub fn divide([x, y, z, w]: [f32; 4]) -> [f32; 3] {
         let inverse = if w == 0.0 { 0.0 } else { 1.0 / w };
         [x * inverse, y * inverse, z * inverse]
@@ -139,7 +132,6 @@ impl Window {
     ///
     /// 篩型で絞らない: どの座標でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, [f32; 4]) -> [f64; 2])]
     pub fn place(&self, clip: [f32; 4]) -> [f64; 2] {
         let ([x, y, _], [left, bottom], [width, height]) = (Window::divide(clip), self.origin, self.size);
         [(f64::from(x) + 1.0) * width / 2.0 + left, (f64::from(y) + 1.0) * height / 2.0 + bottom]
@@ -152,7 +144,6 @@ impl Window {
     ///
     /// 篩型で絞らない: どの座標でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, [f32; 4]) -> Place)]
     pub fn biased(&self, clip: [f32; 4]) -> Place {
         Place::new(clip, self.area, self.height)
     }
@@ -164,7 +155,6 @@ impl Window {
     ///
     /// 篩型で絞らない: どの座標でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, [f32; 4]) -> Spot)]
     pub fn spot(&self, clip: [f32; 4]) -> Spot {
         let place = self.biased(clip);
         let count = |at: f32| whole(f64::from(at - BIAS) * 256.0);
@@ -178,7 +168,6 @@ impl Window {
     ///
     /// 篩型で絞らない: どの奥行きでも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, f32) -> f32)]
     pub fn depth(&self, z: f32) -> f32 {
         let [scale, center] = self.slope;
         z * scale + center

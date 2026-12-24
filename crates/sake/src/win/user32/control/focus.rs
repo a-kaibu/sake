@@ -50,7 +50,6 @@ const API: &str = "ControlProc";
 /// - 後: 番号と知らせを合わせた wParam と、コントロールのハンドルの lParam の WM_COMMAND @test(sake::guests dlgfocus::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 知らせの番号はどの値でも (合わせるだけ)
-#[flux_rs::spec(fn(&User, Hwnd, u32) -> Result<Step, End>)]
 pub(super) fn notice(user: &User, hwnd: Hwnd, code: u32) -> Result<Step, End> {
     let Some(Family::Child { parent, id }) = user.window(hwnd.0).map(|window| window.family) else {
         return Err(state("知らせを送るコントロールの親が無い"));

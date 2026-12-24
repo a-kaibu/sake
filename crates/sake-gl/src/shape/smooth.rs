@@ -27,7 +27,6 @@ pub struct Place {
 ///
 /// 篩型で絞らない: どの整数でも
 #[must_use]
-#[flux_rs::spec(fn(i64) -> f32)]
 pub fn single(value: i64) -> f32 {
     narrow(real(value))
 }
@@ -39,7 +38,6 @@ pub fn single(value: i64) -> f32 {
 ///
 /// 篩型で絞らない: どの値でも
 #[must_use]
-#[flux_rs::spec(fn(f32) -> i64)]
 pub fn cut(value: f32) -> i64 {
     whole(f64::from(value))
 }
@@ -52,7 +50,6 @@ pub fn cut(value: f32) -> i64 {
 ///
 /// 篩型で絞らない: どの列でも
 #[must_use]
-#[flux_rs::spec(fn(i64) -> Option<u32>)]
 pub fn unbiased(at: i64) -> Option<u32> {
     u32::try_from(at.saturating_sub(BIAS_WHOLE)).ok()
 }
@@ -64,7 +61,6 @@ pub fn unbiased(at: i64) -> Option<u32> {
 ///
 /// 篩型で絞らない: どの範囲でも
 #[must_use]
-#[flux_rs::spec(fn(u32, u32) -> core::ops::Range<i64>)]
 pub fn biased(low: u32, high: u32) -> core::ops::Range<i64> {
     BIAS_WHOLE.saturating_add(i64::from(low))..BIAS_WHOLE.saturating_add(i64::from(high))
 }
@@ -77,7 +73,6 @@ impl Place {
     ///
     /// 篩型で絞らない: どの座標でも
     #[must_use]
-    #[flux_rs::spec(fn([f32; 4], Area, u32) -> Place)]
     pub fn new([x, y, _, w]: [f32; 4], area: Area, height: u32) -> Place {
         let whole = |value: u32| single(i64::from(value));
         let (wide, high) = (whole(area.width) * 0.5, whole(area.height) * 0.5);
@@ -96,7 +91,6 @@ impl Place {
     ///
     /// 篩型で絞らない: どの点でも
     #[must_use]
-    #[flux_rs::spec(fn(Self, Area, u32) -> Place)]
     pub fn inside(self, area: Area, height: u32) -> Place {
         let whole = |value: u32| single(i64::from(value));
         let left = single(i64::from(area.x)) + BIAS;
@@ -113,7 +107,6 @@ impl Place {
 ///
 /// 篩型で絞らない: どの値でも
 #[must_use]
-#[flux_rs::spec(fn<T>([(T, Place); 3]) -> [(T, Place); 3])]
 pub fn by_row<T>([a, b, c]: [(T, Place); 3]) -> [(T, Place); 3] {
     let (p, q, r) = (a.1.y, b.1.y, c.1.y);
     if p < q {
@@ -162,7 +155,6 @@ impl Side {
     /// - 後: 三つ目の角と同じ側なら真 @test(samples_inside_are_counted)
     ///
     /// 篩型で絞らない: どの点でも
-    #[flux_rs::spec(fn(&Self, f32, f32) -> bool)]
     fn holds(&self, x: f32, y: f32) -> bool {
         ((self.across * x + self.down * y) + self.rest > 0.0) == self.positive
     }
@@ -187,7 +179,6 @@ pub struct Patch {
 /// - 後: 三つの値の最も小さい値と最も大きい値 @test(samples_inside_are_counted)
 ///
 /// 篩型で絞らない: どの値でも
-#[flux_rs::spec(fn([f32; 3]) -> (f32, f32))]
 const fn ends([a, b, c]: [f32; 3]) -> (f32, f32) {
     (a.min(b).min(c), a.max(b).max(c))
 }
@@ -198,7 +189,6 @@ const fn ends([a, b, c]: [f32; 3]) -> (f32, f32) {
 /// - 後: 標本が一つでも内側にある画素。割合は内側の標本の数、色を取る点は内側の標本を囲む箱の中央。1/8 に切り捨てた角の面積が 0 なら無い @test(samples_inside_are_counted)
 ///
 /// 篩型で絞らない: 一辺は 4 か 8
-#[flux_rs::spec(fn([Place; 3], u8, Bounds, _))]
 pub fn patches(places: [Place; 3], side: u8, bounds: Bounds, mut each: impl FnMut(&Patch)) {
     let [p, q, r] = places;
     let [a, b, c] = places.map(|place| [place.x, place.y].map(|at| (at * 8.0).trunc() / 8.0));
@@ -248,7 +238,6 @@ pub fn patches(places: [Place; 3], side: u8, bounds: Bounds, mut each: impl FnMu
 ///
 /// 篩型で絞らない: どの点でも
 #[must_use]
-#[flux_rs::spec(fn([f32; 2], [f32; 2], [f32; 2]) -> bool)]
 pub const fn flat([ax, ay]: [f32; 2], [bx, by]: [f32; 2], [cx, cy]: [f32; 2]) -> bool {
     (ax - cx) * (by - cy) - (ay - cy) * (bx - cx) == 0.0
 }
@@ -272,7 +261,6 @@ impl Level {
     ///
     /// 篩型で絞らない: どの値でも
     #[must_use]
-    #[flux_rs::spec(fn([Place; 3], [f32; 3]) -> Level)]
     pub fn new([a, b, c]: [Place; 3], [p, q, r]: [f32; 3]) -> Level {
         let ([x1, y1, z1], [x2, y2, z2]) = ([b.x - a.x, b.y - a.y, q - p], [c.x - a.x, c.y - a.y, r - p]);
         let (nx, ny, nz) = (y1 * z2 - z1 * y2, z1 * x2 - x1 * z2, x1 * y2 - y1 * x2);
@@ -286,7 +274,6 @@ impl Level {
     ///
     /// 篩型で絞らない: どの点でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, [f32; 2]) -> f32)]
     pub const fn at(&self, [x, y]: [f32; 2]) -> f32 {
         -((self.across * x + self.down * y) + self.rest)
     }
@@ -299,7 +286,6 @@ impl Level {
 ///
 /// 篩型で絞らない: どの番号でも
 #[must_use]
-#[flux_rs::spec(fn(f32, f32) -> f32)]
 pub fn covered_index(index: f32, cover: f32) -> f32 {
     single(cut(index) & !15 | cut(cover * 15.0 + 0.5))
 }

@@ -97,7 +97,6 @@ impl Capacity {
     }
 
     /// 容量のバイト数。
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn get(self) -> u32 {
         self.0
     }
@@ -422,7 +421,6 @@ pub(in crate::win) fn alloc_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, size: u32, ze
 /// - 後: ブロックに最後に頼まれた大きさ @test(the_heap_scenario_translated_matches_windows) @test(sake::guests heapcreate::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, Which, u32) -> Option<u32>)]
 fn size_in(ctx: &Ctx<'_, '_, Kernel32>, which: Which, start: u32) -> Option<u32> {
     let heap = match which {
         Which::Process => &ctx.dll().heaps.process,
@@ -438,7 +436,6 @@ fn size_in(ctx: &Ctx<'_, '_, Kernel32>, which: Which, start: u32) -> Option<u32>
 /// - 後: ブロックに最後に頼まれた大きさ @test(the_heap_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> Option<u32>)]
 pub(in crate::win) fn size_of(ctx: &Ctx<'_, '_, Kernel32>, start: u32) -> Option<u32> {
     size_in(ctx, Which::Process, start)
 }
@@ -555,7 +552,6 @@ pub(in crate::win) fn resize_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32, u32) -> Result<Which, End>)]
 fn check(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, heap: u32, flags: u32) -> Result<Which, End> {
     if !accepted_flags(flags) {
         return Err(unsupported(api, Kernel32Case::OtherHeapFlags));
@@ -575,7 +571,6 @@ fn check(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, heap: u32, flags: u32) 
 /// - 後: 他のビットが 0 なら真 @kani(heap_block_rules)
 ///
 /// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32) -> bool)]
 const fn accepted_flags(flags: u32) -> bool {
     flags & !(HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY) == 0
 }
@@ -739,7 +734,6 @@ fn heap_destroy(ctx: &mut Ctx<'_, '_, Kernel32>, (heap,): (u32,)) -> Result<Repl
 /// - 後: 空いた範囲と `rest` の最大 (どちらも無ければ 0) @kani(heap_largest_free) @test(sake::guests heapcompact::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(F, u32) -> u32)]
 fn largest<F: Iterator<Item = u32>>(free: F, rest: u32) -> u32 {
     free.fold(rest, u32::max)
 }

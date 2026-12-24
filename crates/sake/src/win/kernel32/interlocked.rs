@@ -44,7 +44,6 @@ impl Change {
     /// - 後: `Add` は 32 ビットで回る和、`Set` はその値、`Compare` は前の値が `comparand` と同じなら `value`、違えば前の値のまま @kani(interlocked_values) @kani(interlocked_compared)
     ///
     /// 篩型で絞らない: 値はどの値でも (32 ビットで回るか写すだけ)
-    #[flux_rs::sig(fn(Change, u32) -> u32)]
     const fn after(self, old: u32) -> u32 {
         match self {
             Change::Add(amount) => old.wrapping_add(amount),
@@ -152,7 +151,6 @@ const SLIST_HEADER: usize = 8;
 ///
 /// # 契約
 /// - 後: 次の項目・深さ・数が全て 0 の 8 バイト (guest/sysmisc.golden の slist.*) @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(slist_empty_header)
-#[flux_rs::sig(fn() -> [u8; _])]
 const fn empty_slist_header() -> [u8; SLIST_HEADER] {
     let next = 0u32.to_le_bytes();
     let [depth_low, depth_high] = 0u16.to_le_bytes();

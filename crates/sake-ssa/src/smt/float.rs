@@ -78,7 +78,6 @@ pub(super) fn resize(from: Size) -> String {
 }
 
 /// 幅 `width` の整数と大きさ `size` の値の間の変換の関数の名前。
-#[flux_rs::spec(fn(bool, Sign, u32, Size) -> String)]
 pub(super) fn whole(to: bool, sign: Sign, width: u32, size: Size) -> String {
     let way = if to { "to" } else { "from" };
     let sign = match sign {
@@ -171,7 +170,6 @@ fn functions() -> alloc::vec::Vec<Function> {
 }
 
 /// 引数 `x` を 0 の方へ丸めた、幅 `width` の整数の式。
-#[flux_rs::spec(fn(Sign, u32, Size, &str) -> String)]
 fn saturated(sign: Sign, width: u32, size: Size, convert: &str) -> String {
     let x = read(size, "x");
     let real = |power: u32, negative: bool| {

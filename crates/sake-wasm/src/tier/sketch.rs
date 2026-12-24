@@ -60,7 +60,6 @@ pub(super) struct Drawn<'a> {
 /// 周の実行量は入口で確かめる。途中の出口は作用からだけ開く:
 /// 失敗なら作用のある命令の前、コードへの書き込みならその命令の後。
 /// 終端は含めない (呼び出し側が別に扱う)。
-#[flux_rs::spec(fn(&[Step]) -> Option<Step>)]
 fn fault_boundary(pair: &[Step]) -> Option<Step> {
     let step = *pair.first()?;
     let next = pair.get(1)?;
@@ -72,7 +71,6 @@ fn fault_boundary(pair: &[Step]) -> Option<Step> {
 }
 
 /// 途中の抜け道に使う値を、後でそのまま配置に使う表に数える。
-#[flux_rs::spec(fn(&Block) -> Vec<u8>)]
 fn fault_uses(block: &Block) -> Vec<u8> {
     let mut uses = vec![0u8; block.nodes.len()];
     for step in block.steps.windows(2).filter_map(fault_boundary) {
@@ -90,7 +88,6 @@ fn fault_uses(block: &Block) -> Vec<u8> {
 /// - 後: 実際に使う EFLAGS のビットを含む需要解析 ([`demand`]) の見積もり @test(joined_programs_match_the_reference)
 ///
 /// 篩型で絞らない: ビットの需要は上からの見積もりで、篩型には書けない
-#[flux_rs::spec(fn(&Block, bool) -> u32)]
 pub(super) fn entry_need(block: &Block, full: bool) -> u32 {
     let effects = block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, ALL));
     let exits = block.steps.windows(2).filter_map(fault_boundary).chain(block.steps.last().copied()).flat_map(|step| state_uses(block, &step).into_iter().flatten());
@@ -124,13 +121,11 @@ impl<'a> Sketch<'a> {
     /// - 後: 周を繰り返さない、`need` と `full` の見通し @test(joined_programs_match_the_reference)
     ///
     /// 篩型で絞らない: ビットの集まりはどの値でも
-    #[flux_rs::spec(fn(&Block, x87::Form, u32, bool, Option<Value>) -> Option<Self>)]
     pub(super) fn within(block: &'a Block, form: x87::Form, need: u32, full: bool, leaves: Option<Value>) -> Option<Sketch<'a>> {
         Sketch::new(block, form, need, full, leaves, false)
     }
 
     /// 作用と最後の状態と `leaves` に要る値を、時の順に本筋で計算する見通し。x87 のスタックの形が周で変わるなら周を繰り返さない。
-    #[flux_rs::spec(fn(&Block, x87::Form, u32, bool, Option<Value>, bool) -> Option<Self>)]
     fn new(block: &'a Block, form: x87::Form, need: u32, full: bool, leaves: Option<Value>, loops: bool) -> Option<Sketch<'a>> {
         let times = block.checked_times()?;
         let last = *block.steps.last()?;

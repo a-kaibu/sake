@@ -102,7 +102,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// 子のプロセス `process` の終了コード (動いていれば `None`)。
-    #[flux_rs::spec(fn(&Self, kome::ProcessId) -> Result<Option<u32>, End>)]
     pub(crate) fn process_exit_code(&self, process: kome::ProcessId) -> Result<Option<u32>, End> {
         self.win.process_exit_code(process)
     }
@@ -118,13 +117,11 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// 子のプロセス `process` の最初のスレッドの終了コード (動いていれば `None`)。
-    #[flux_rs::spec(fn(&Self, kome::ProcessId) -> Result<Option<u32>, End>)]
     pub(crate) fn main_thread_exit_code(&self, process: kome::ProcessId) -> Result<Option<u32>, End> {
         self.win.main_thread_exit_code(process)
     }
 
     /// スレッド `thread` (どのプロセスのものでも) のゲストに見せるプロセス ID とスレッド ID。
-    #[flux_rs::spec(fn(&Self, ThreadId) -> Result<(u32, u32), End>)]
     pub(crate) fn guest_ids(&self, thread: ThreadId) -> Result<(u32, u32), End> {
         let process = self.env.kernel.process_of(thread).map_err(End::from)?;
         let core = self.win.core_of(process).ok_or(End::Broken(Broken::State("スレッドのプロセスの状態が無い")))?;
@@ -139,7 +136,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// - 後: `guest_ids` がその番号を答えるスレッド @test(sake::guests enumthread::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<ThreadId>)]
     pub(crate) fn thread_numbered(&self, id: u32) -> Option<ThreadId> {
         self.win.cores().find_map(|core| core.threads.iter().find(|(_, state)| state.id == id).map(|(&thread, _)| thread))
     }
@@ -290,7 +286,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
 /// スタックの一つの語から作る引数の型。
 pub(crate) trait FromArg: Sized {
     /// 語 `raw` を型にする。
-    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self;
 }
 
@@ -317,7 +312,6 @@ impl<D: SetsLastError> Ctx<'_, '_, D> {
 impl FromArg for u32 {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self {
         raw
     }
@@ -326,7 +320,6 @@ impl FromArg for u32 {
 impl FromArg for i32 {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self {
         raw.cast_signed()
     }
@@ -335,7 +328,6 @@ impl FromArg for i32 {
 impl FromArg for sake_vector::real::Real {
     ///
     /// 篩型で絞らない: 数のビット列はどの値でも
-    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self {
         Self::from_bits(raw)
     }
@@ -344,7 +336,6 @@ impl FromArg for sake_vector::real::Real {
 impl FromArg for f32 {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self {
         f32::from_bits(raw)
     }
@@ -356,7 +347,6 @@ macro_rules! narrow_args {
         impl FromArg for $number {
             ///
             /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-            #[flux_rs::spec(fn(u32) -> Self)]
             fn from_arg(raw: u32) -> Self {
                 let [$($low,)+ ..] = raw.to_le_bytes();
                 $number::from_le_bytes([$($low),+])
@@ -370,7 +360,6 @@ narrow_args!(u8 [low], i8 [low], u16 [low, high], i16 [low, high]);
 impl FromArg for Va {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self {
         Va::new(raw)
     }
@@ -382,7 +371,6 @@ pub(crate) struct Capacity(pub(crate) u32);
 
 impl FromArg for Capacity {
     /// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
-    #[flux_rs::sig(fn(u32) -> Capacity)]
     fn from_arg(raw: u32) -> Self {
         Capacity(raw)
     }
@@ -391,7 +379,6 @@ impl FromArg for Capacity {
 impl FromArg for Hwnd {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self {
         Hwnd(raw)
     }
@@ -400,7 +387,6 @@ impl FromArg for Hwnd {
 impl FromArg for KernelHandle {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self {
         KernelHandle(raw)
     }
@@ -412,7 +398,6 @@ pub(crate) trait Args: Sized {
     const COUNT: usize;
 
     /// スタックから読んだ語の並びを組にする。
-    #[flux_rs::spec(fn(&[u32]) -> Option<Self>)]
     fn from_words(words: &[u32]) -> Option<Self>;
 }
 
@@ -421,7 +406,6 @@ impl Args for () {
 
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&[u32]) -> Option<Self>)]
     fn from_words(words: &[u32]) -> Option<Self> {
         words.is_empty().then_some(())
     }
@@ -433,7 +417,6 @@ impl<const N: usize> Args for [u32; N] {
 
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&[u32]) -> Option<Self>)]
     fn from_words(words: &[u32]) -> Option<Self> {
         words.try_into().ok()
     }
@@ -445,7 +428,6 @@ impl<const N: usize> Args for [f64; N] {
 
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&[u32]) -> Option<Self>)]
     fn from_words(words: &[u32]) -> Option<Self> {
         let (pairs, []) = words.as_chunks::<2>() else { return None };
         let pairs: [[u32; 2]; N] = pairs.try_into().ok()?;
@@ -461,7 +443,6 @@ macro_rules! tuple_args {
 
             ///
             /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-            #[flux_rs::spec(fn(&[u32]) -> Option<Self>)]
             fn from_words(words: &[u32]) -> Option<Self> {
                 let [$($word),+]: [u32; $count] = words.try_into().ok()?;
                 Some(($($name::from_arg($word),)+))
@@ -527,7 +508,6 @@ where
 }
 
 /// 処理の関数の引数の数 (表の行の `args`)。
-#[flux_rs::spec(fn<M, H>(&H) -> u8)]
 pub(crate) const fn args_of<M, H: Handle<M>>(_: &H) -> u8 {
     H::ARGS
 }
@@ -551,5 +531,4 @@ impl TypedArgs for () {}
 typed_tuples!(A; A, B; A, B, C; A, B, C, D; A, B, C, D, E; A, B, C, D, E, F; A, B, C, D, E, F, G; A, B, C, D, E, F, G, H; A, B, C, D, E, F, G, H, I; A, B, C, D, E, F, G, H, I, J; A, B, C, D, E, F, G, H, I, J, K; A, B, C, D, E, F, G, H, I, J, K, L);
 
 /// `api!(.., typed f)` の行で、`f` の引数が全て型つきだとコンパイルで確かめる。
-#[flux_rs::spec(fn<D, A, F>(&F))]
 pub(crate) const fn typed_args<D: DllState, A: TypedArgs, F: Fn(&mut Ctx<'_, '_, D>, A) -> Result<Reply, End>>(_: &F) {}

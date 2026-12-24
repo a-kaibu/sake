@@ -66,7 +66,6 @@ impl Look {
     /// - 後: 旗のとおりの書き方。値の番号の旗 (0x2) と命令の数の旗 (0x10) は文を変えない @test(sake::guests d3dasmflags::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 旗はどの値でも (知らない旗を拒むのが仕事)
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     #[must_use]
     pub const fn of(flags: u32) -> Option<Self> {
         if flags & !0xF7 == 0 { Some(Self { flags, ranged: false }) } else { None }
@@ -78,7 +77,6 @@ impl Look {
     /// - 後: その旗のビットが立っているか @test(sake::guests d3dasmflags::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数はどの値でも
-    #[flux_rs::spec(fn(Self, Style) -> bool)]
     #[must_use]
     pub const fn has(self, style: Style) -> bool {
         let bit = match style {
@@ -99,7 +97,6 @@ impl Look {
 /// - 後: 段の名前と版
 ///
 /// 篩型で絞らない: 語はどの値でも (無い段は拒む)
-#[flux_rs::spec(fn(u32) -> Option<String>)]
 fn version_name(version: u32) -> Option<String> {
     let stage = match version >> 16 {
         0 => "ps",
@@ -212,7 +209,6 @@ const FOREIGN: &[Tag] = &[*b"Aon9", *b"XNAS", *b"XNAP", *b"IFCE", *b"SDBG", *b"S
 /// - 後: 本体の文。D3DReflect の読める入れ物なら、見出しと命令の数の注釈も付く @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 入れ物は確かめたもので、区画の中身はどの値でも
-#[flux_rs::spec(fn(&Container, Look, &[u8]) -> Result<Vec<u8>, Stop>)]
 pub fn text(container: &Container, look: Look, comments: &[u8]) -> Result<Vec<u8>, Stop> {
     if container.find(FOREIGN).is_some() {
         return Err(Stop::Strange);
@@ -238,7 +234,6 @@ pub fn text(container: &Container, look: Look, comments: &[u8]) -> Result<Vec<u8
 /// - 後: 見出し・版・命令・命令の数の注釈の順の、NUL で終わる文。見出しの要らない書き方なら版と命令だけ @test(sake::guests d3dasmflags::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (読めない本体を拒むのが仕事)
-#[flux_rs::spec(fn(&[u32], Look, &[u8], u32) -> Result<Vec<u8>, Stop>)]
 fn disassemble(body: &[u32], look: Look, heading: &[u8], slots: u32) -> Result<Vec<u8>, Stop> {
     let mut words = Code::new(body);
     let version = words.next()?;

@@ -19,7 +19,6 @@ const GRID: i64 = 256;
 /// - 後: 半分は偶数へ丸めた位置 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (収まらなければ端で止まる)
-#[flux_rs::spec(fn([f32; _]) -> Point<i32>)]
 pub(super) fn snap([x, y]: [f32; 2]) -> Point<i32> {
     let along = |at: f32| trunc_i32((at * 256.0).round_ties_even());
     Point { x: along(x), y: along(y) }
@@ -32,7 +31,6 @@ pub(super) fn snap([x, y]: [f32; 2]) -> Point<i32> {
 /// - 後: 256 で割った値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (割るだけ)
-#[flux_rs::spec(fn(Point<i32>) -> [f32; _])]
 pub(super) fn places(at: Point<i32>) -> [f32; 2] {
     [at.x, at.y].map(|at| crate::single::narrow(f64::from(at)) / 256.0)
 }
@@ -52,7 +50,6 @@ impl Cover {
     /// - 後: 時計回りに並べ直した三角形 @test(neighbours_share_every_pixel)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn([Point<i32>; _]) -> Option<Self>)]
     pub(super) fn new(corners: [Point<i32>; 3]) -> Option<Self> {
         let [a, b, c] = corners.map(|corner| [i64::from(corner.x), i64::from(corner.y)]);
         match edge(a, b, c) {
@@ -68,7 +65,6 @@ impl Cover {
     /// - 後: 一番上の頂点から一番下の頂点までの行 @test(neighbours_share_every_pixel)
     ///
     /// 篩型で絞らない: 行はどの値でも (中へ寄せる)
-    #[flux_rs::spec(fn(&Self, Range<u16>) -> Range<u16>)]
     pub(super) fn rows(&self, rows: Range<u16>) -> Range<u16> {
         let ys = self.corners.map(|[_, y]| y);
         let (top, bottom) = ys.iter().fold((i64::MAX, i64::MIN), |(top, bottom), y| (top.min(*y), bottom.max(*y)));
@@ -81,7 +77,6 @@ impl Cover {
     /// - 後: 中心が内か、上の辺か左の辺の上にある画素 @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(neighbours_share_every_pixel)
     ///
     /// 篩型で絞らない: 行はどの値でも
-    #[flux_rs::spec(fn(&Self, u16, Range<u16>) -> Range<u16>)]
     pub(super) fn span(&self, row: u16, columns: Range<u16>) -> Range<u16> {
         let y = i64::from(row).saturating_mul(GRID);
         let (mut start, mut end) = (0, i64::from(u16::MAX));
@@ -111,7 +106,6 @@ impl Cover {
 /// - 後: 重なり。無ければ空 @test(neighbours_share_every_pixel)
 ///
 /// 篩型で絞らない: 端はどの値でも (中へ寄せる)
-#[flux_rs::spec(fn(Range<i64>, Range<u16>) -> Range<u16>)]
 fn within(range: Range<i64>, limit: Range<u16>) -> Range<u16> {
     let clamp = |at: i64| {
         let [low, high, ..] = at.clamp(i64::from(limit.start), i64::from(limit.end.max(limit.start))).to_le_bytes();
@@ -127,7 +121,6 @@ fn within(range: Range<i64>, limit: Range<u16>) -> Range<u16> {
 /// - 後: 点が範囲の外なら空。他は、大きさの半分だけ手前から先まで (端は最も近い 1/256 画素。手前の端は含む) の番号 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置と大きさはどの値でも
-#[flux_rs::spec(fn(f32, PointSize, Range<u16>) -> Range<u16>)]
 pub(super) fn point(at: f32, size: PointSize, limit: Range<u16>) -> Range<u16> {
     if at + size.raw < f32::from(limit.start) || at - size.raw >= f32::from(limit.end) {
         return 0..0;

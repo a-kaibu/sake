@@ -31,7 +31,6 @@ pub enum Side {
 /// - 後: 立っているビットの順の説明。説明の無いビットは飛ばす @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも
-#[flux_rs::spec(fn(u32) -> Vec<&str>)]
 pub fn features(bits: u32) -> Vec<&'static str> {
     const FEATURES: [(u32, &str); 14] = [
         (0, "Double-precision floating point"),
@@ -58,7 +57,6 @@ pub fn features(bits: u32) -> Vec<&'static str> {
 /// - 後: 種類の字と空白。無い番号は `<unknown buffer type> ` @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(u32) -> &str)]
 pub const fn buffer(kind: u32) -> &'static str {
     match kind {
         0 => "cbuffer ",
@@ -75,7 +73,6 @@ pub const fn buffer(kind: u32) -> &'static str {
 /// - 後: 型の名前。無い番号は `UNKNOWN` @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(u32) -> &str)]
 pub const fn base(kind: u32) -> &'static str {
     match kind {
         0 => "void",
@@ -132,7 +129,6 @@ pub const fn base(kind: u32) -> &'static str {
 /// - 後: 表の字。無い番号は `NONE` @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(u32) -> &str)]
 const fn system(system: u32) -> &'static str {
     match system {
         1 => "POS",
@@ -168,7 +164,6 @@ const fn system(system: u32) -> &'static str {
 /// - 後: 名前の決めるレジスタの名前。無ければ、決まった意味が PRIMID なら `primID`、他は `special` @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前も番号もどの値でも
-#[flux_rs::spec(fn(&[u8], u32) -> &str)]
 fn place(name: &[u8], system: u32) -> &'static str {
     const PLACES: [(&[u8], &str); 5] = [
         (b"SV_Depth", "oDepth"),
@@ -187,7 +182,6 @@ fn place(name: &[u8], system: u32) -> &'static str {
 /// - 後: 下の 4 ビットの、立っていれば `x`・`y`・`z`・`w`、他は空白の 4 字 @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 並びはどの値でも (下の 4 ビットだけを見る)
-#[flux_rs::spec(fn(u8) -> String)]
 fn components(mask: u8) -> String {
     [(1, 'x'), (2, 'y'), (4, 'z'), (8, 'w')].map(|(bit, name)| if mask & bit == 0 { ' ' } else { name }).into_iter().collect()
 }
@@ -198,7 +192,6 @@ fn components(mask: u8) -> String {
 /// - 後: 番号・要素・レジスタ・決まった意味・型・使う要素。書く側の使う要素は、いつも書かない要素の残り。レジスタに載らない要素は使うかだけ @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 要素はどの値でも
-#[flux_rs::spec(fn(Side, &Parameter) -> String)]
 pub fn parameter(side: Side, parameter: &Parameter) -> String {
     let [mask, always] = parameter.masks.to_le_bytes();
     let read = matches!(side, Side::Input | Side::PatchRead);
@@ -226,7 +219,6 @@ pub fn parameter(side: Side, parameter: &Parameter) -> String {
 /// - 後: 領域の名前。無い番号は `<internal error>` @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(u32) -> &str)]
 pub const fn domain(kind: u32) -> &'static str {
     match kind {
         0 => "Undefined",
@@ -243,7 +235,6 @@ pub const fn domain(kind: u32) -> &'static str {
 /// - 後: 図形の名前。無い番号は `<internal error>` @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(u32) -> &str)]
 pub const fn output(kind: u32) -> &'static str {
     match kind {
         0 => "Undefined",
@@ -261,7 +252,6 @@ pub const fn output(kind: u32) -> &'static str {
 /// - 後: 分け方の名前。無い番号は `<internal error>` @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(u32) -> &str)]
 pub const fn partitioning(kind: u32) -> &'static str {
     match kind {
         0 => "Undefined",

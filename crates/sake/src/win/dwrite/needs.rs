@@ -16,7 +16,6 @@ use crate::win::gdi32::text::sysface::FontFile;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, u32) -> bool)]
 pub(super) const fn is_monitor(_: &Ctx<'_, '_, Dwrite>, handle: u32) -> bool {
     handle == crate::win::user32::monitors::PRIMARY
 }
@@ -27,7 +26,6 @@ pub(super) const fn is_monitor(_: &Ctx<'_, '_, Dwrite>, handle: u32) -> bool {
 /// - 後: 大文字と小文字、`-` と `_` を区別せずに、表の名前と同じなら真 @test(sake::guests dwlocale::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの並びでも (表と比べるだけ)
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 pub(super) fn is_installed_locale(key: &[u16]) -> bool {
     crate::win::kernel32::localename::is_listed(key)
 }
@@ -40,7 +38,6 @@ pub(super) fn is_installed_locale(key: &[u16]) -> bool {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 道筋はどの並びでも (比べるだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str) -> Option<&FontFile>)]
 fn machine_file<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, path: &str) -> Option<&'a FontFile> {
     let name = path.rsplit('\\').next()?;
     ctx.view().gdi32.system.iter().find(|file| file.machine.as_deref().is_some_and(|known| known.eq_ignore_ascii_case(name)))
@@ -54,7 +51,6 @@ fn machine_file<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, path: &str) -> Option<&'a Font
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 書体はどれでも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, Look) -> Result<(&FontFile, usize), End>)]
 pub(super) fn font_file<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, look: Look) -> Result<(&'a FontFile, usize), End> {
     let file = machine_file(ctx, look.row.path).ok_or(unsupported(api, DwriteCase::AbsentFontFile))?;
     Ok((file, crate::guest::host_len(look.row.index)))
@@ -67,7 +63,6 @@ pub(super) fn font_file<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, loo
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 道筋はどの並びでも (比べるだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str) -> u64)]
 pub(super) fn font_time(ctx: &Ctx<'_, '_, Dwrite>, path: &str) -> u64 {
     machine_file(ctx, path).and_then(FontFile::modified).unwrap_or_default()
 }

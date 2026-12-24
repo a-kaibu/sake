@@ -92,7 +92,6 @@ enum Before {
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varday::the_default_host_matches_windows) @test(sake::guests varjapan::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 年は暦の計算が範囲を確かめる
-#[flux_rs::spec(fn(&[Item], Locale, u32) -> Result<Moment, Refused>)]
 pub fn moment(items: &[Item], locale: Locale, today: u32) -> Result<Moment, Refused> {
     let mut shape = Shape { locale, pieces: Vec::new(), parts: [None; 3], clock: [None; 3], time: None, half: None, half_inside: false, era: None, closed: false };
     let mut before = Before::Start;
@@ -144,7 +143,6 @@ pub fn moment(items: &[Item], locale: Locale, today: u32) -> Result<Moment, Refu
 /// - 後: 列は一つ以上の数で、残りは列の後から @test(sake::guests varday::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数は並べるだけ
-#[flux_rs::spec(fn(u32, &[Item]) -> (Vec<u32>, &[Item]))]
 fn clock_run(first: u32, mut rest: &[Item]) -> (Vec<u32>, &[Item]) {
     let mut run = vec![first];
     while let (Some(Item::Colon), Some(Item::Number(number))) = (rest.first(), rest.get(1)) {
@@ -310,7 +308,6 @@ impl Shape {
     /// - 後: 規則はこのファイルの先頭 @test(sake::guests varjapan::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 年は暦の計算が範囲を確かめる
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Moment>)]
     fn finish(&self, today: u32) -> Option<Moment> {
         let tagged = self.clock.iter().any(Option::is_some);
         if self.era.is_some() || (tagged && !matches!(self.pieces.len(), 0 | 3)) {
@@ -335,7 +332,6 @@ impl Shape {
     /// - 後: 規則はこのファイルの先頭 @test(sake::guests varday::the_default_host_matches_windows) @test(sake::guests varjapan::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 年は暦の計算が範囲を確かめる
-    #[flux_rs::spec(fn(&Self, u32) -> Option<i64>)]
     fn days(&self, today: u32) -> Option<i64> {
         if self.pieces.len() > 3 {
             return None;
@@ -383,7 +379,6 @@ impl Shape {
 /// - 後: 0 から 49 は 2000 年代、50 から 99 は 1900 年代、100 からはそのまま @kani(oleaut_date_century)
 ///
 /// 篩型で絞らない: 年は飽和の足し算をするだけ
-#[flux_rs::spec(fn(u32) -> u32)]
 const fn century(year: u32) -> u32 {
     match year {
         0..=49 => year.saturating_add(2000),
@@ -399,7 +394,6 @@ const fn century(year: u32) -> u32 {
 /// - 後: 午前の 12 時は 0 時、午後の 12 時より前は 12 を足す。13 時からは印を見ない @kani(oleaut_date_seconds)
 ///
 /// 篩型で絞らない: 範囲を確かめてから掛ける
-#[flux_rs::spec(fn([u32; 3], Option<Half>) -> Option<u32>)]
 const fn seconds([hour, minute, second]: [u32; 3], half: Option<Half>) -> Option<u32> {
     if hour > 23 || minute > 59 || second > 59 {
         return None;

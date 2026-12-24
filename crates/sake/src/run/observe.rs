@@ -82,7 +82,6 @@ const fn input_kind(event: &InputEvent) -> InputKind {
 /// - 後: 画面は見せた時刻の画面の出来事、音を開いたら形式 (一秒のバイト数は周波数 × チャンネル × バイト)、鳴らしたら鳴らし終えた時刻とバイト数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&Output, u64) -> Option<(u64, Event)>)]
 fn output_event(output: &Output, now_ns: u64) -> Option<(u64, Event)> {
     match output {
         Output::Frame(frame) => Some((frame.at.nanos(), Event::Frame { window: frame.window, width: frame.width, height: frame.height })),

@@ -316,7 +316,6 @@ fn advance(ctx: &mut Ctx<'_, '_, Msacm32>, mut job: Job) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 後: 値か、スタックに置く中身 @test(sake::guests acmuser::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Param) -> Arg)]
 fn arg(param: Param) -> Arg {
     match param {
         Param::Value(value) => Arg::Value(value),

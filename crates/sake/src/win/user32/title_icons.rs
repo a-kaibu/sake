@@ -54,7 +54,6 @@ impl TitleIcons {
     /// - 後: 小さいアイコンが無ければ大きいアイコン、あれば 0 @kani(user_icon_replaced)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (選ぶだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn source(self) -> u32 {
         if self.small == 0 { self.big } else { 0 }
     }
@@ -66,7 +65,6 @@ impl TitleIcons {
     /// - 後: 種類のアイコン。ICON_SMALL2 は小さいアイコンか、無ければ作ったもの @kani(user_icon_answers) @kani(user_icon_replaced) @test(sake::guests bigicon::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 種類はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, u32) -> Option<u32>)]
     pub(super) const fn answer(self, kind: u32) -> Option<u32> {
         match kind {
             ICON_BIG => Some(self.big),
@@ -82,7 +80,6 @@ impl TitleIcons {
     /// - 後: 前のアイコンと、替えた後のものと、小さいアイコンを作り直すか。作り直すのは作る元があって、大きいアイコンが別のものになったか、小さいアイコンを NULL にした (前から無くても) とき。作り直さなければ、元がある間は前に作ったものを持ち続け、無ければ持たない @kani(user_icon_replaced)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (選ぶだけ)
-    #[flux_rs::spec(fn(Self, Slot, u32) -> (u32, Self, bool))]
     pub(super) const fn replaced(self, slot: Slot, icon: u32) -> (u32, Self, bool) {
         let (old, mut next, changed) = match slot {
             Slot::Big => (self.big, Self { big: icon, ..self }, icon != self.big),
@@ -101,7 +98,6 @@ impl TitleIcons {
     /// - 後: 作ったアイコンが `made`、他は同じ @kani(user_icon_replaced)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self, u32) -> Self)]
     pub(super) const fn with_made(self, made: u32) -> Self {
         Self { made, ..self }
     }
@@ -114,7 +110,6 @@ impl TitleIcons {
 /// - 後: 資源のアイコンなら 0、システムのアイコンと ExtractIconA のアイコンなら ERROR_INVALID_HANDLE @test(sake::guests bigicon::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, u32) -> Option<WinError>)]
 fn made_error(user: &User, icon: u32) -> Option<WinError> {
     let icon = Hcursor(icon);
     if super::rescursor::is_loaded_icon(user, icon) {
@@ -129,7 +124,6 @@ fn made_error(user: &User, icon: u32) -> Option<WinError> {
 /// - 後: あるウィンドウが今持つ、作ったアイコンなら真 @test(a_made_icon_is_known_while_its_window_lives)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hcursor) -> bool)]
 pub(super) fn made(user: &User, handle: Hcursor) -> bool {
     handle.0 != 0 && user.windows.values().any(|window| window.title_icons.made == handle.0)
 }
@@ -142,7 +136,6 @@ pub(super) fn made(user: &User, handle: Hcursor) -> bool {
 /// - 後: 測った形なら `Ok(())`
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(TitleIcons, Slot, u32) -> Result<(), User32Case>)]
 pub(super) const fn shown_case(icons: TitleIcons, slot: Slot, icon: u32) -> Result<(), User32Case> {
     match slot {
         Slot::Big if icon != 0 && icons.small == 0 => Ok(()),
@@ -159,7 +152,6 @@ pub(super) const fn shown_case(icons: TitleIcons, slot: Slot, icon: u32) -> Resu
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&User, &str, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn get(user: &User, api: &'static str, handle: Hwnd, kind: u32) -> Result<Reply, End> {
     let icons = user.window(handle.0).map_or_else(Default::default, |window| window.title_icons);
     icons.answer(kind).map(Reply::Return).ok_or(unsupported(api, User32Case::OtherGetIcon))

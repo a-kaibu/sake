@@ -164,7 +164,6 @@ impl Compiler {
     /// - 後: 最大 `limit` ([`Compiler::with_limit`]) 命令。先頭以外の gate、読めない命令、持ち上げられない命令の手前か、分岐の直後までの module と計数 @test(the_compiler_reports_why_it_has_no_block) @test(the_compiler_respects_gate_limit_and_wrapping_addresses) @test(the_compiler_and_both_runtime_paths_emit_the_same_block)
     ///
     /// 篩型で絞らない: 番地はどの値でも、バイト列はどの長さでも (短ければ読めずに拒む)
-    #[flux_rs::spec(fn(&Self, u32, &[u8], Option<Gate>) -> Result<Compiled, Error>)]
     pub fn compile(&self, start: u32, bytes: &[u8], gate: Option<Gate>) -> Result<Compiled, Error> {
         let lifted = lift_bytes(start, bytes, gate, self.limit);
         let prepared = tier::optimize(lifted, self.passes, &mut Off);
@@ -202,7 +201,6 @@ fn nothing(block: &sake_ssa::ir::Block) -> Option<Stop> {
 /// - 後: 入口から一番遠い終わりまでの範囲・命令の数の和・使う状態の合併と、入口でないブロックの先頭 @test(a_loop_of_many_blocks_is_one_region) @test(the_compiler_and_both_runtime_paths_emit_the_same_block)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&[sake_ssa::ir::Block], Vec<u8>) -> Option<Block>)]
 fn whole(blocks: &[sake_ssa::ir::Block], wasm: Vec<u8>) -> Option<Block> {
     let start = blocks.first()?.start();
     // 番地は 32 ビットで回るので、終わりは入口からの長さで比べる。

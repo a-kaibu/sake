@@ -85,7 +85,6 @@ pub(super) enum Emptied {
 /// - 後: その側 @test(sake::guests flatsb::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<Side>)]
 const fn side(bar: u32) -> Option<Side> {
     match bar {
         0 => Some(Side::Horizontal),
@@ -101,7 +100,6 @@ const fn side(bar: u32) -> Option<Side> {
 /// - 後: `side` に空の範囲を置いた入れ物 (大きさは 1 までに収める。もう片方は前のまま、入れ物が無かったか、両方が空になって `emptied` が戻すなら 0 から 100) @test(sake::guests flatform::the_default_host_matches_windows) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows) @kani(user_scroll_set_empty)
 ///
 /// 篩型で絞らない: 入れ物と大きさはどの値でも (比べて写すだけ)
-#[flux_rs::spec(fn(Option<Bars>, Side, u32, Emptied) -> Option<Bars>)]
 pub(super) const fn set_empty(scroll: Option<Bars>, side: Side, page: u32, emptied: Emptied) -> Option<Bars> {
     let old = match scroll {
         Some(old) => old,
@@ -129,7 +127,6 @@ pub(super) const fn set_empty(scroll: Option<Bars>, side: Side, page: u32, empti
 /// - 後: 大きさ、fMask、`side` の最小・最大・大きさ・位置と、引いている位置。空の範囲を置いた側は 0・0・1 までの大きさ、まだ置いていない側は 0・100・0。位置はどれも 0 @test(sake::guests flatsb::the_default_host_matches_windows) @kani(user_scroll_info_words)
 ///
 /// 篩型で絞らない: 入れ物はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Bars, Side) -> [u32; 7])]
 const fn info_words(scroll: Bars, side: Side) -> [u32; 7] {
     let range = match side {
         Side::Horizontal => scroll.horizontal,

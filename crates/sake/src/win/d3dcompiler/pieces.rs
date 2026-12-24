@@ -172,13 +172,11 @@ impl Owned {
     }
 
     /// `index` 番目の定数バッファの番地。
-    #[flux_rs::spec(fn(&Self, usize) -> Option<u32>)]
     pub(super) fn buffer(&self, index: usize) -> Option<u32> {
         self.buffers.get(index).copied()
     }
 
     /// `index` 番目の変数の番地。
-    #[flux_rs::spec(fn(&Self, usize) -> Option<u32>)]
     pub(super) fn variable(&self, index: usize) -> Option<u32> {
         self.variables.get(index).copied()
     }
@@ -192,13 +190,11 @@ impl Owned {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<D3dcompiler>, &str, u32) -> Result<Piece, End>)]
 fn piece(ctx: &Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32) -> Result<Piece, End> {
     ctx.dll().reflections.pieces.get(&this).copied().ok_or(unsupported(api, D3dcompilerCase::NotReflection))
 }
 
 /// 反映の中の `part` を、反映と共に取る。
-#[flux_rs::spec(fn(&Ctx<D3dcompiler>, Part, _) -> Result<(&Held, &Resources, &T), End>)]
 fn part<'c, T>(ctx: &'c Ctx<'_, '_, D3dcompiler>, part: Part, pick: impl Fn(&'c Resources) -> &'c Vec<T>) -> Result<(&'c Held, &'c Resources, &'c T), End> {
     let held = ctx.dll().reflections.held(part.owner).ok_or(state("オブジェクトの元の反映"))?;
     let resources = held.read.resources.as_ref().ok_or(state("オブジェクトの元の反映の情報"))?;
@@ -214,7 +210,6 @@ fn part<'c, T>(ctx: &'c Ctx<'_, '_, D3dcompiler>, part: Part, pick: impl Fn(&'c 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<D3dcompiler>, &str, u32) -> Result<Option<(&Held, &Resources, &Buffer)>, End>)]
 fn buffer<'c>(ctx: &'c Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32) -> Result<Option<(&'c Held, &'c Resources, &'c Buffer)>, End> {
     match piece(ctx, api, this)? {
         Piece::Buffer(Some(found)) => part(ctx, found, |resources| &resources.buffers).map(Some),
@@ -231,7 +226,6 @@ fn buffer<'c>(ctx: &'c Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32) -
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<D3dcompiler>, &str, u32) -> Result<Option<(&Held, &Resources, &Variable)>, End>)]
 fn variable<'c>(ctx: &'c Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32) -> Result<Option<(&'c Held, &'c Resources, &'c Variable)>, End> {
     match piece(ctx, api, this)? {
         Piece::Variable(Some(found)) => part(ctx, found, |resources| &resources.variables).map(Some),
@@ -248,7 +242,6 @@ fn variable<'c>(ctx: &'c Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<D3dcompiler>, &str, u32) -> Result<Option<(&Held, &Resources, &Type)>, End>)]
 fn kind<'c>(ctx: &'c Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32) -> Result<Option<(&'c Held, &'c Resources, &'c Type)>, End> {
     match piece(ctx, api, this)? {
         Piece::Type(Some(found)) => part(ctx, found, |resources| &resources.types).map(Some),
@@ -529,7 +522,6 @@ pub(super) fn type_get_base_class(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (
 }
 
 /// 反映 `held` の、番号 `number` の型の番地。
-#[flux_rs::spec(fn(&Held, Option<usize>) -> u32)]
 fn related(held: &Held, number: Option<usize>) -> u32 {
     match number.and_then(|number| held.owned.types.get(number)) {
         Some(&addr) => addr,

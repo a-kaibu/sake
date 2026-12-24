@@ -42,7 +42,6 @@ impl Record {
     /// - 後: 番号・長さ・種類・名前・次の位置の欄。初めの名前なら、次の位置の欄に、まずその名前の位置を書く。長さは、広い形は 8、狭い形は 4 の倍数 @test(listing_into_little_room_matches_linux)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Listed, i64, bool, Layout) -> Result<Record, Errno>)]
     fn new(listed: &Listed, next: i64, first: bool, layout: Layout) -> Result<Record, Errno> {
         let number = number(listed);
         let kind = vec![kind(listed.kind)];
@@ -82,7 +81,6 @@ impl Record {
     }
 
     /// 元の内容 `old` の、書ける先頭の `room` バイトに欄を書いた内容と、全ての欄を書けたか。
-    #[flux_rs::spec(fn(&Self, &[u8], usize) -> (Vec<u8>, bool))]
     fn onto(&self, old: &[u8], room: usize) -> (Vec<u8>, bool) {
         let mut bytes: Vec<u8> = old.iter().copied().take(room).collect();
         for (at, field) in &self.fields {
@@ -94,19 +92,16 @@ impl Record {
 }
 
 /// `at` からの名前の欄。終わりの 0 を先に書く。
-#[flux_rs::spec(fn(usize, &[u8]) -> [Field; 2])]
 fn name(at: usize, name: &[u8]) -> [Field; 2] {
     [(at.saturating_add(name.len()), vec![0]), (at, name.to_vec())]
 }
 
 /// 長さの、16 ビットの欄。
-#[flux_rs::spec(fn(usize) -> Vec<u8>)]
 fn half(len: usize) -> Vec<u8> {
     len.to_le_bytes().iter().copied().take(2).collect()
 }
 
 /// 番号の、32 ビットの欄。
-#[flux_rs::spec(fn(u64) -> Result<Vec<u8>, Errno>)]
 fn narrow(number: u64) -> Result<Vec<u8>, Errno> {
     u32::try_from(number).map(|number| number.to_le_bytes().to_vec()).map_err(|_| Errno::Overflow)
 }
@@ -130,7 +125,6 @@ const fn kind(kind: Kind) -> u8 {
 /// - 後: `stat` の示す番号と同じ @test(listing_matches_linux)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(&Listed) -> u64)]
 const fn number(listed: &Listed) -> u64 {
     listed.number.saturating_add(1)
 }

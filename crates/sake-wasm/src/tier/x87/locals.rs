@@ -47,7 +47,6 @@ pub(in crate::tier) const I64_LOCALS: u32 = 3;
 
 impl Locals {
     /// i32 を `int` から、i64 を `wide` から、f64 を `real` から並べる (home を持つのは `homes` のビットの欄だけ)。
-    #[flux_rs::spec(fn(u32, u32, u32, u8) -> Locals)]
     pub(in crate::tier) fn new(int: u32, wide: u32, real: u32, homes: u8) -> Locals {
         let i = |n: u32| int.saturating_add(n);
         let w = |n: u32| wide.saturating_add(n);
@@ -82,13 +81,11 @@ impl Locals {
     }
 
     /// 80 ビットの形の値 `value` (仮数の i64 の局所変数) の、符号と指数の i32 の局所変数。
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
     pub(in crate::tier) const fn exponent(&self, value: u32) -> u32 {
         value.wrapping_add(self.companion)
     }
 
     /// 値の局所変数 (f64。80 ビットの形なら i64 と i32 の組) の数。
-    #[flux_rs::spec(fn(u32, u8) -> u32)]
     pub(in crate::tier) const fn reals(values: u32, homes: u8) -> u32 {
         values.saturating_add(homes.count_ones())
     }

@@ -66,7 +66,6 @@ pub(super) struct Texture {
 
 impl Texture {
     /// `level` 段の中身。
-    #[flux_rs::spec(fn(&Self, usize) -> Option<&Image>)]
     pub(super) fn image(&self, level: usize) -> Option<&Image> {
         self.levels.get(level).map(|level| &level.image)
     }
@@ -99,7 +98,6 @@ impl Texture {
     }
 
     /// 作った段の面のオブジェクト。
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn surfaces(&self) -> Vec<u32> {
         self.levels.iter().filter_map(|level| level.surface).collect()
     }
@@ -122,7 +120,6 @@ struct Request {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (測っていない値は拒む)
-#[flux_rs::spec(fn(&str, Request) -> Result<Option<Vec<Shape>>, End>)]
 fn planned(api: &'static str, request: Request) -> Result<Option<Vec<Shape>>, End> {
     let shape = request.shape;
     let chain = full_chain(shape.width, shape.height);
@@ -285,7 +282,6 @@ pub(super) fn get_surface_level(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out):
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地と段の番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d9, &str, u32, u32) -> Result<Option<Spot>, End>)]
 fn level_spot(d3d: &D3d9, api: &'static str, this: u32, level: u32) -> Result<Option<Spot>, End> {
     let level = crate::guest::host_len(level);
     Ok(d3d.texture(api, this)?.image(level).map(|_| Spot::Level(this, level)))

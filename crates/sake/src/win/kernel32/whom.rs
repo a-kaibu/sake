@@ -65,7 +65,6 @@ const fn target(object: Option<Object>, right: Right) -> Result<Result<Target, W
 /// - 後: 現在のプロセスの疑似ハンドルは呼んだスレッドのプロセス、他は [`target`] の答え @test(sake::guests termproc::the_default_host_matches_windows) @test(sake::guests kernmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32, Right) -> Result<Result<Target, WinError>, End>)]
 pub(super) fn target_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, right: Right) -> Result<Result<Target, WinError>, End> {
     if handle == CURRENT_PROCESS {
         return Ok(Ok(Target::Own));

@@ -71,7 +71,6 @@ impl From<DestFactor> for Factor {
 ///
 /// 篩型で絞らない: どの値でも
 #[must_use]
-#[flux_rs::spec(fn((SourceFactor, DestFactor), [f64; 2], [f64; 2]) -> [f64; 2])]
 pub fn factors((source, dest): (SourceFactor, DestFactor), [drawn, alpha]: [f64; 2], [held, held_alpha]: [f64; 2]) -> [f64; 2] {
     let of = |which: Of| match which {
         Of::Source => drawn,
@@ -109,7 +108,6 @@ const UNIT: f32 = 1.0 / 255.0;
 /// - 後: 0 から 255 @test(eight_bit_blends_match_windows)
 ///
 /// 篩型で絞らない: どの値でも (端で止める)
-#[flux_rs::spec(fn(f32) -> u8)]
 pub(super) fn byte(value: f32) -> u8 {
     octet(unsigned(value))
 }
@@ -121,7 +119,6 @@ pub(super) fn byte(value: f32) -> u8 {
 ///
 /// 篩型で絞らない: どの色の組でも
 #[must_use]
-#[flux_rs::spec(fn((SourceFactor, DestFactor), Pair) -> [u8; 4])]
 pub fn blended((source, dest): (SourceFactor, DestFactor), pair: Pair) -> [u8; 4] {
     let [red, green, blue, alpha] = pair.source;
     let [held_red, held_green, held_blue] = pair.held;
@@ -170,7 +167,6 @@ pub fn blended((source, dest): (SourceFactor, DestFactor), pair: Pair) -> [u8; 4
 ///
 /// 篩型で絞らない: どの色の組でも
 #[must_use]
-#[flux_rs::spec(fn((SourceFactor, DestFactor), Pair, [u8; 3], f32) -> [u8; 4])]
 pub fn blended_small((source, dest): (SourceFactor, DestFactor), pair: Pair, bits: [u8; 3], add: f32) -> [u8; 4] {
     let [red, green, blue, alpha] = pair.source.map(|channel| f64::from(channel) / 255.0);
     let [red_bits, green_bits, blue_bits] = bits;
@@ -207,7 +203,6 @@ pub fn blended_small((source, dest): (SourceFactor, DestFactor), pair: Pair, bit
 ///
 /// 篩型で絞らない: どの値でも (要るビットは呼ぶ側が残す)
 #[must_use]
-#[flux_rs::spec(fn(LogicOp, u32, u32) -> u32)]
 pub const fn logic(operation: LogicOp, source: u32, held: u32) -> u32 {
     match operation {
         LogicOp::Clear => 0,
@@ -236,7 +231,6 @@ pub const fn logic(operation: LogicOp, source: u32, held: u32) -> u32 {
 ///
 /// 篩型で絞らない: どの値でも
 #[must_use]
-#[flux_rs::spec(fn(Compare, u64, u64) -> bool)]
 pub const fn passes(compare: Compare, value: u64, held: u64) -> bool {
     match compare {
         Compare::Never => false,
@@ -257,7 +251,6 @@ pub const fn passes(compare: Compare, value: u64, held: u64) -> bool {
 ///
 /// 篩型で絞らない: どの点でも (下の 2 ビットだけを使う)
 #[must_use]
-#[flux_rs::spec(fn(u32, u32) -> f32)]
 pub fn dither(x: u32, down: u32) -> f32 {
     let row: u32 = match down & 3 {
         0 => 0xa280,
@@ -276,7 +269,6 @@ pub fn dither(x: u32, down: u32) -> f32 {
 ///
 /// 篩型で絞らない: どの値でも (端で止める)
 #[must_use]
-#[flux_rs::spec(fn(f32) -> u8)]
 pub fn rounded(value: f32) -> u8 {
     byte((value * 255.0 + 0.5).floor())
 }

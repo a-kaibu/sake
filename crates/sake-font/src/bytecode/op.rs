@@ -107,7 +107,6 @@ impl Op {
     /// - 後: OpenType の仕様の番号の命令 @kani(gdi_bytecode_ops)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(u8) -> Option<Self>)]
     pub const fn of(byte: u8) -> Option<Op> {
         Some(match byte {
             0x00 => Op::Vectors(Axis::Y),
@@ -166,7 +165,6 @@ impl Binary {
     /// - 後: 比べる命令は 1 か 0、他は和と差 (`a` - `b`) @kani(gdi_bytecode_values)
     ///
     /// 篩型で絞らない: 値はどの値でも (溢れは断る)
-    #[flux_rs::spec(fn(Self, i64, i64) -> Option<i64>)]
     pub const fn of(self, a: i64, b: i64) -> Option<i64> {
         let truth = match self {
             Binary::AtMost => a <= b,
@@ -188,7 +186,6 @@ impl Unary {
     /// - 後: 符号の反対、`a` 以下の最大の画素の整数、`a` 以上の最小の画素の整数 @kani(gdi_bytecode_values)
     ///
     /// 篩型で絞らない: 値はどの値でも (溢れは断る)
-    #[flux_rs::spec(fn(Self, i64) -> Option<i64>)]
     pub fn of(self, a: i64) -> Option<i64> {
         match self {
             Unary::Negate => a.checked_neg(),

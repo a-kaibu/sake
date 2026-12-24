@@ -35,21 +35,18 @@ impl Real {
     pub const HALF: Real = Real(0x3f00_0000);
 
     /// 定数 `value` の数。
-    #[flux_rs::spec(fn(f32) -> Real)]
     #[must_use]
     pub const fn of(value: f32) -> Real {
         Real(value.to_bits())
     }
 
     /// ビット列から。
-    #[flux_rs::spec(fn(u32) -> Real)]
     #[must_use]
     pub const fn from_bits(bits: u32) -> Real {
         Real(bits)
     }
 
     /// ビット列。
-    #[flux_rs::spec(fn(Self) -> u32)]
     #[must_use]
     pub const fn bits(self) -> u32 {
         self.0
@@ -61,7 +58,6 @@ impl Real {
     /// - 後: `value` に最も近い単精度の数 (同じ近さなら偶数) @test(real_arithmetic_matches_the_cpu)
     ///
     /// 篩型で絞らない: 整数はどの値でも (変換するだけ)
-    #[flux_rs::spec(fn(i32) -> Real)]
     #[must_use]
     pub fn from_int(value: i32) -> Real {
         single(ieee::from_int(Size::Single, i64::from(value), Mode::NEAREST).bits)
@@ -73,7 +69,6 @@ impl Real {
     /// - 後: 単精度で 0.5 を足した数を負の無限大の方向へ丸めた整数。NaN か 32 ビットに入らなければ 0x80000000 @test(the_rules_match_the_windows_grid)
     ///
     /// 篩型で絞らない: 整数はどの値でも (変換するだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     #[must_use]
     pub fn to_int(self) -> u32 {
         (self + Real::HALF).floored().cast_unsigned()
@@ -85,7 +80,6 @@ impl Real {
     /// - 後: `self` 以下の最大の整数。NaN か 32 ビットに入らなければ -2^31 @test(the_rules_match_the_windows_grid)
     ///
     /// 篩型で絞らない: 整数はどの値でも (変換するだけ)
-    #[flux_rs::spec(fn(Self) -> i32)]
     #[must_use]
     pub fn floored(self) -> i32 {
         let down = Mode { rounding: Rounding::Down, ..Mode::NEAREST };
@@ -98,7 +92,6 @@ impl Real {
     /// - 後: 最も近い整数。NaN か 32 ビットに入らなければ -2^31 @kani(real_nearest) @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (変換するだけ)
-    #[flux_rs::spec(fn(Self) -> i32)]
     #[must_use]
     pub fn nearest(self) -> i32 {
         low32(ieee::to_int(Size::Single, u64::from(self.0), Mode::NEAREST, false, IntWidth::Dword).0).cast_signed()
@@ -246,7 +239,6 @@ impl Real {
     /// - 拒む: 有限で 0 でなければ `None` (値は計算して決まる)
     /// - 後: 有限でなければどちらも [`Real::unsettled`] の数、0 は同じ符号の 0 と 1 @kani(real_plain_angles)
     /// - 失敗: 何も変えない
-    #[flux_rs::spec(fn(Self) -> Option<(Real, Real)>)]
     const fn plain_angle(self) -> Option<(Real, Real)> {
         match self.unsettled() {
             Some(answer) => Some((answer, answer)),
@@ -286,7 +278,6 @@ impl Real {
 }
 
 /// ieee の単精度の答え (下位 32 ビット)。
-#[flux_rs::spec(fn(u64) -> Real)]
 const fn single(bits: u64) -> Real {
     let [a, b, c, d, ..] = bits.to_le_bytes();
     Real(u32::from_le_bytes([a, b, c, d]))

@@ -56,7 +56,6 @@ impl Language {
     ///
     /// # 契約
     /// - 後: 日本語は日本語、他は英語 @test(sake::guests datefmt::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> Region)]
     const fn region(self) -> Region {
         match self {
             Language::English | Language::Invariant => Region::English,
@@ -70,7 +69,6 @@ impl Language {
     /// - 後: 表の最初の文字列。無ければ空 @test(sake::guests datefmt::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Self, u32, usize) -> &str)]
     fn text(self, calendar: u32, kind: usize) -> &'static str {
         texts(self.region(), calendar, kind).first().copied().unwrap_or_default()
     }
@@ -94,7 +92,6 @@ impl Language {
     /// - 後: 地域によらない言葉は `MM/dd/yyyy`・`dddd, dd MMMM yyyy`・`yyyy MMMM`、他は暦の表の最初の書式 @test(sake::guests datefmt::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず、返すのは表の書式
-    #[flux_rs::spec(fn(Self, DateStyle, bool) -> Vec<u16>)]
     pub(super) fn date_format(self, style: DateStyle, alternate: bool) -> Vec<u16> {
         let text = match (self, style) {
             (Language::Invariant, DateStyle::Short) => "MM/dd/yyyy",
@@ -113,7 +110,6 @@ impl Language {
     /// - 後: 英語は `h:mm:ss tt`、日本語は `H:mm:ss`、地域によらない言葉は `HH:mm:ss` @test(sake::guests datefmt::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず、返すのは定数の書式
-    #[flux_rs::spec(fn(Self) -> Vec<u16>)]
     pub(super) fn time_format(self) -> Vec<u16> {
         let text = match self {
             Language::English => "h:mm:ss tt",
@@ -129,7 +125,6 @@ impl Language {
     /// - 後: 1 個は印の最初の文字、2 個は印、3 個からは幅の狭い印 (英語の名前は小文字の最初の文字、日本語は印のまま) @test(sake::guests datefmt::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (分けるだけ)
-    #[flux_rs::spec(fn(Self, bool, usize) -> &str)]
     const fn marker(self, afternoon: bool, count: usize) -> &'static str {
         match (self, afternoon, count) {
             (Language::Japanese, _, 1) => "午",
@@ -164,7 +159,6 @@ enum Piece {
 /// - 後: 引用符の外の `letters` の同じ文字の続きは一つの `Field`、引用符の中 (閉じなければ終わりまで) の単位は `Open` の後の `Quoted` (二つ続く引用符は一つの引用符)、他は `Plain` @test(quotes_and_runs_split_the_format) @test(sake::guests datefmt::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (分けるだけ)
-#[flux_rs::spec(fn(&[u16], &[u8]) -> Vec<Piece>)]
 fn pieces(format: &[u16], letters: &[u8]) -> Vec<Piece> {
     let mut out: Vec<Piece> = Vec::with_capacity(format.len());
     let mut quoted = false;
@@ -201,7 +195,6 @@ fn pieces(format: &[u16], letters: &[u8]) -> Vec<Piece> {
 /// - 後: すぐ後が引用符の外の「年」か、引用符の始まりとその中の「年」 (間に空の引用符・空白・書式の文字があれば違う) @test(sake::guests eradate::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (無ければ違う)
-#[flux_rs::spec(fn(&[Piece], usize) -> bool)]
 fn before_year(pieces: &[Piece], index: usize) -> bool {
     let rest = pieces.get(index.saturating_add(1)..).unwrap_or_default();
     rest.first() == Some(&Piece::Plain(YEAR)) || rest.starts_with(&[Piece::Open, Piece::Quoted(YEAR)])
@@ -225,7 +218,6 @@ fn number(out: &mut Vec<u16>, value: u64, width: usize) {
 /// - 後: 下位 8 ビットの値 @test(weekdays_and_eras_follow_the_calendar)
 ///
 /// 篩型で絞らない: 値はどれでも (下位を取るだけ)
-#[flux_rs::sig(fn(u64) -> usize)]
 fn low(value: u64) -> usize {
     let [byte, ..] = value.to_le_bytes();
     usize::from(byte)
@@ -249,7 +241,6 @@ impl Date {
     /// - 後: 1601 年 1 月 1 日 (月曜) からの日の数を 7 で割った余り @test(weekdays_and_eras_follow_the_calendar) @test(sake::guests datefmt::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 余りの範囲はバイトを介すので Flux は追えない
-    #[flux_rs::spec(fn(Self) -> usize)]
     fn weekday(self) -> usize {
         low(days_before(self.year, self.month).saturating_add(self.day.saturating_sub(1)) % 7)
     }
@@ -260,7 +251,6 @@ impl Date {
     /// - 後: 始まりがこの日付より後でない最も新しい元号と、始まりの年を 1 年とした年。明治の始まりより前の日付は、明治と年の無い `None` @test(weekdays_and_eras_follow_the_calendar) @test(sake::guests eradate::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 欄は確かめた日付 (表と比べるだけ)
-    #[flux_rs::spec(fn(Self) -> (usize, Option<u64>))]
     fn era(self) -> (usize, Option<u64>) {
         let years = texts(Region::Japanese, JAPANESE, ERA_YEARS);
         let mut oldest = 0_usize;
@@ -315,7 +305,6 @@ impl Date {
     /// - 後: 書式の部分を順に [`Date::field`] とそのままの単位にした並び。印があれば各々の書式の文字と引用符の始まりの前に置く。元号の最初の年の `y` は (何個でも)、すぐ後が「年」 ([`before_year`]) なら「元」 @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-    #[flux_rs::spec(fn(Self, &[u16], Language, bool, Option<u16>) -> Vec<u16>)]
     pub(super) fn render(self, format: &[u16], language: Language, eras: bool, mark: Option<u16>) -> Vec<u16> {
         let era = eras.then(|| self.era());
         let first_year = matches!(era, Some((_, Some(1))));
@@ -345,7 +334,6 @@ impl Date {
     /// - 後: その欄の日付 @kani(only_calendar_days_are_dates)
     ///
     /// 篩型で絞らない: 欄はゲストの値で、u16 の全ての値をとる (誤りは None)
-    #[flux_rs::sig(fn(u64, u64, u64) -> Option<Date>)]
     pub(super) fn checked(year: u64, month: u64, day: u64) -> Option<Date> {
         ((1601..=30827).contains(&year) && day != 0 && day <= month_length(year, month)).then_some(Date { year, month, day })
     }
@@ -389,7 +377,6 @@ impl Skip {
     /// - 後: 読んだ後の読み方と、消えずに残る部分。二つ目なら単位を一つだけ消す @test(skipping_eats_pairs_after_a_quote) @test(sake::guests eradate::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 部分はどれでも (分けるだけ)
-    #[flux_rs::spec(fn(Self, Piece) -> (Skip, Option<Piece>))]
     const fn read(self, piece: Piece) -> (Skip, Option<Piece>) {
         match (self, piece) {
             (Skip::Nothing, _) => (Skip::Nothing, Some(piece)),
@@ -410,7 +397,6 @@ impl Skip {
     /// - 後: 省き始めならすぐ後、二つずつなら個数だけ進めた側、一つずつならそのまま @test(skipping_eats_pairs_after_a_quote) @test(sake::guests eradate::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 個数はどの値でも (偶奇を見るだけ)
-    #[flux_rs::spec(fn(Self, usize) -> Skip)]
     const fn past_clock(self, count: usize) -> Skip {
         match self {
             Skip::Nothing | Skip::Marker | Skip::Fresh => Skip::Fresh,
@@ -442,7 +428,6 @@ impl Time {
     /// - 後: その欄の時刻 @kani(leap_seconds_are_times)
     ///
     /// 篩型で絞らない: 欄はゲストの値で、u16 の全ての値をとる (誤りは None)
-    #[flux_rs::sig(fn(u64, u64, u64, u64) -> Option<Time>)]
     pub(super) fn checked(hour: u64, minute: u64, second: u64, milliseconds: u64) -> Option<Time> {
         (hour < 24 && minute < 60 && second <= 60 && milliseconds < 1000).then_some(Time { hour, minute, second })
     }
@@ -472,7 +457,6 @@ impl Time {
     /// - 後: 書式の部分を順に [`Time::field`] とそのままの単位にした並び。分か秒を省くと、直前の部分からそこまでの引用符の外の単位と引用符そのものを除き、次に書く部分までは [`Skip`] の読み方で引用符の外の空白だけを残す。印を省くと、直前の部分から次に書く部分までを除く。もう書く部分が無ければ省いた後の空白も除く @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-    #[flux_rs::spec(fn(Self, &[u16], Language, bool, Omit) -> Vec<u16>)]
     pub(super) fn render(self, format: &[u16], language: Language, twenty_four: bool, omit: Omit) -> Vec<u16> {
         let mut out = Vec::new();
         // 直前に書いた部分の後の単位と、その引用符の中か。

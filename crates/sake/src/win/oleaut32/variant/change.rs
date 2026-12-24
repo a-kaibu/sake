@@ -68,7 +68,6 @@ trait Stops {
 }
 
 impl Stops for Refused {
-    #[flux_rs::spec(fn(Self, &str) -> Stop)]
     fn stop(self, api: &'static str) -> Stop {
         match self {
             Refused::Mismatch => failed(DISP_E_TYPEMISMATCH),
@@ -151,7 +150,6 @@ fn content(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, from: Reference, 
 }
 
 /// 番地 `at` の VARIANT `value` の中身を指す参照。元から参照なら、その参照。
-#[flux_rs::spec(fn(Stored, u32) -> Reference)]
 const fn own(value: Stored, at: u32) -> Reference {
     if value.kind & BYREF != 0 {
         return value.reference();
@@ -173,7 +171,6 @@ fn deliver(work: &mut Errand, to: u32, words: [u32; 4]) {
 }
 
 /// 種類 `kind` と中身の 8 バイト `bits` の、VARIANT の四語。
-#[flux_rs::spec(fn(u16, u64) -> [u32; 4])]
 fn words(kind: u16, bits: u64) -> [u32; 4] {
     [u32::from(kind), 0, sake_cpu::alu::low32(bits), sake_cpu::alu::low32(bits >> 32)]
 }
@@ -278,7 +275,6 @@ fn plain(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, content: Content, k
 }
 
 /// 種類 `kind` が、オブジェクトの既定の値を要るか。
-#[flux_rs::spec(fn(u16) -> bool)]
 const fn wants_value(kind: u16) -> bool {
     Kind::of(kind).is_some() || kind == TEXT
 }
@@ -334,7 +330,6 @@ fn value(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, content: Content, k
 /// - 後: [`Amount::to`] @test(sake::guests varnumber::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (決まった表を引くだけ)
-#[flux_rs::spec(fn(&Amount, u16) -> Result<[u32; 4], Refused>)]
 fn number_words(amount: &Amount, kind: u16) -> Result<[u32; 4], Refused> {
     Ok(match amount.to(Kind::of(kind).ok_or(Refused::Mismatch)?)? {
         amount::Stored::Bits(bits) => words(kind, bits),
@@ -348,7 +343,6 @@ fn number_words(amount: &Amount, kind: u16) -> Result<[u32; 4], Refused> {
 /// - 後: 種類の幅の外のビットは見ない @test(sake::guests varnumber::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ビットはどの値でも (種類の幅で切るだけ)
-#[flux_rs::spec(fn(Kind, u64) -> Amount)]
 fn amount(kind: Kind, bits: u64) -> Amount {
     let [a, b, ..] = bits.to_le_bytes();
     match kind {
@@ -388,7 +382,6 @@ fn from_text(ctx: &mut Ctx<'_, '_, Oleaut32>, units: &[u16], kind: u16, locale: 
 /// - 後: 真偽の値は、旗が在るか日本語なら True か False、他は -1 か 0 @test(sake::guests varflag::the_default_host_matches_windows) @test(sake::guests varjapan::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類と旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Amount, u16, u16, Locale) -> Result<String, Refused>)]
 fn spelled(amount: &Amount, kind: u16, flags: u16, locale: Locale) -> Result<String, Refused> {
     Ok(match amount {
         Amount::Truth(value) if flags & SPELLED != 0 => (if *value == 0 { "False" } else { "True" }).to_owned(),
@@ -407,7 +400,6 @@ fn spelled(amount: &Amount, kind: u16, flags: u16, locale: Locale) -> Result<Str
 /// - 後: 既定は、コードページが日本語なら日本語、西欧なら英語 @test(sake::guests varflag::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&Ctx<Oleaut32>, &str, Asked) -> Result<Locale, End>)]
 fn locale(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, asked: Asked) -> Result<Locale, End> {
     let default = match ctx.core().code_page {
         CodePage::Japanese => Locale::Japanese,
@@ -447,7 +439,6 @@ pub(in crate::win::oleaut32) fn given(work: &mut Errand, to: u32, kind: u16, obj
 /// - 後: VT_DISPATCH は IID_IDispatch、他は IID_IUnknown @test(sake::guests varflag::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u16) -> [u8; 16])]
 pub(in crate::win::oleaut32) const fn interface(kind: u16) -> [u8; 16] {
     let first = if kind == DISPATCH { [0x00, 0x04, 0x02, 0x00] } else { [0; 4] };
     let [a, b, c, d] = first;

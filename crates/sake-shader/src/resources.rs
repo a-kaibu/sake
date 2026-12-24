@@ -124,7 +124,6 @@ pub struct Resources {
 /// - 後: 位置と文字 @test(sake::guests d3dreflect::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (外を拒むのが仕事)
-#[flux_rs::spec(fn(&Body, u32) -> Option<Name>)]
 #[must_use]
 pub fn name(body: &Body<'_>, at: u32) -> Option<Name> {
     Some(Name { place: body.place(at)?, text: body.text(at)?.to_vec() })
@@ -136,7 +135,6 @@ pub fn name(body: &Body<'_>, at: u32) -> Option<Name> {
 /// - 後: 下と上の 16 ビット @test(sake::guests d3dreflect::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも
-#[flux_rs::spec(fn(u32) -> [u32; _])]
 const fn halves(word: u32) -> [u32; 2] {
     [word & 0xFFFF, word >> 16]
 }
@@ -231,7 +229,6 @@ fn read_variable(body: &Body<'_>, long: bool, at: u32, (buffer, buffer_kind): (u
 /// - 後: 記録のとおりの割り当て。空間と番号の無い版では、空間は 0、番号は始まりと同じ @kani(d3dcompiler_bindings) @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (外を拒むのが仕事)
-#[flux_rs::spec(fn(&Body, bool, u32) -> Option<Binding>)]
 #[must_use]
 pub fn read_binding(body: &Body<'_>, spaced: bool, at: u32) -> Option<Binding> {
     let [label, kind, returned, dimension, samples, point, count, flags] = body.words(at)?;
@@ -249,7 +246,6 @@ pub fn read_binding(body: &Body<'_>, spaced: bool, at: u32) -> Option<Binding> {
 /// - 後: 区画のとおりの、記録の順の定数バッファ・変数・型・割り当て @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 中身はどの値でも (壊れた区画を拒むのが仕事)
-#[flux_rs::spec(fn(&Body) -> Option<Resources>)]
 #[must_use]
 pub fn read_resources(body: &Body<'_>) -> Option<Resources> {
     let [buffers, buffer_table, bindings, binding_table, version, flags, creator] = body.words(0)?;
@@ -288,7 +284,6 @@ pub fn read_resources(body: &Body<'_>) -> Option<Resources> {
 /// - 後: インターフェイスの変数の、大きさより小さい番号だけが始まりからの番号で、他は -1 @test(sake::guests d3dreflectkin::the_default_host_matches_windows) @kani(d3dcompiler_interface_slots)
 ///
 /// 篩型で絞らない: 番号はどの値でも (外は -1)
-#[flux_rs::spec(fn(Option<u32>, u32, u32) -> u32)]
 #[must_use]
 pub const fn interface_slot(first: Option<u32>, size: u32, index: u32) -> u32 {
     match first {
@@ -304,7 +299,6 @@ impl Resources {
     /// - 後: 基のクラスを順にたどった型のどれかで真 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (無い番号は偽)
-    #[flux_rs::spec(fn(&Self, usize, _) -> bool)]
     fn lineage(&self, kind: usize, wanted: impl Fn(&Type) -> bool) -> bool {
         let mut next = Some(kind);
         while let Some(kind) = next.and_then(|number| self.types.get(number)) {
@@ -323,7 +317,6 @@ impl Resources {
     /// - 後: 自分か基のクラスのどれかの記録が `wanted` なら真 @kani(d3dcompiler_type_relations) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号も位置もどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, usize, u32) -> bool)]
     #[must_use]
     pub fn descends(&self, kind: usize, wanted: u32) -> bool {
         self.lineage(kind, |one| one.at == wanted)
@@ -335,7 +328,6 @@ impl Resources {
     /// - 後: 自分か基のクラスのどれかの、実装するインターフェイスの記録が `wanted` なら真 @kani(d3dcompiler_type_relations) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号も位置もどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, usize, u32) -> bool)]
     #[must_use]
     pub fn implements(&self, kind: usize, wanted: u32) -> bool {
         self.lineage(kind, |one| one.interfaces.iter().any(|&number| self.types.get(number).is_some_and(|face| face.at == wanted)))

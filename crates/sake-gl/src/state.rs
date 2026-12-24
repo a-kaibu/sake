@@ -114,7 +114,6 @@ impl Area {
     /// - 後: 引数のままの範囲 @test(areas_have_no_negative_size)
     ///
     /// 篩型で絞らない: ゲストの渡すどの値でも (負の大きさは拒む)
-    #[flux_rs::spec(fn(i32, i32, i32, i32) -> Result<Area, GlError>)]
     pub fn new(x: i32, y: i32, width: i32, height: i32) -> Result<Area, GlError> {
         let size = |value: i32| u32::try_from(value).map_err(|_| GlError::InvalidValue);
         Ok(Area { x, y, width: size(width)?, height: size(height)? })
@@ -254,7 +253,6 @@ impl Groups {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (窓は [`MAX_VIEWPORT`] までにする)
     #[must_use]
-    #[flux_rs::spec(fn(Format, u32, u32) -> Groups)]
     pub fn new(format: Format, width: u32, height: u32) -> Groups {
         let area = Area { x: 0, y: 0, width, height };
         let index_mask = match format.kind {

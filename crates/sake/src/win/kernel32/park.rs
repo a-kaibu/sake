@@ -50,7 +50,6 @@ pub(in crate::win) struct Parking {
 /// - 後: PARK_ONE は一つ、PARK_ALL は全て、PARK_LOCK は先頭が排他なら一つで共有なら続く共有の全て。列の長さを越えない @kani(park_wake_counts)
 ///
 /// 篩型で絞らない: 数はどの値でも (小さい方を選ぶだけ)
-#[flux_rs::spec(fn(u32, usize, usize) -> Option<usize>)]
 const fn woken_count(how: u32, leading_shared: usize, len: usize) -> Option<usize> {
     let wanted = match how {
         PARK_ONE => 1,

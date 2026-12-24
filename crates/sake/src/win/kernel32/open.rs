@@ -66,7 +66,6 @@ const TRUNCATE_EXISTING: u32 = 5;
 /// - 後: 記憶域の作り方と切り詰めるか @test(every_disposition_has_one_meaning)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(u32) -> Option<(Create, bool)>)]
 const fn disposition(value: u32) -> Option<(Create, bool)> {
     match value {
         CREATE_NEW => Some((Create::New, false)),
@@ -103,7 +102,6 @@ fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Repl
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn plain_attributes(flags: u32) -> bool {
     flags & !(CREATE_ATTRIBUTES | ACCESS_HINTS | WRITE_THROUGH | OVERLAPPED) == 0
 }
@@ -115,7 +113,6 @@ const fn plain_attributes(flags: u32) -> bool {
 /// - 後: GENERIC_READ か FILE_GENERIC_READ なら読め、GENERIC_WRITE なら書ける @test(sake::guests fileinfo::the_default_host_matches_windows) @kani(create_file_rights)
 ///
 /// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Option<(bool, bool)>)]
 const fn rights(access: u32) -> Option<(bool, bool)> {
     if access == FILE_GENERIC_READ {
         return Some((true, false));
@@ -132,7 +129,6 @@ const fn rights(access: u32) -> Option<(bool, bool)> {
 /// - 後: CREATE_NEW なら偽 (在ることを先に答える @test(sake::guests d3dfiles::the_default_host_matches_windows))。READONLY のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開くか、HIDDEN か SYSTEM のファイルをその属性を渡さずに CREATE_ALWAYS で開くなら真 (guest/fileattr.golden の attr.readonly.*・over.*) @test(sake::guests fileattr::the_default_host_matches_windows) @kani(create_file_refuses_marked_files)
 ///
 /// 篩型で絞らない: 開き方と旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<Marks>, bool, u32, u32) -> bool)]
 const fn refused(marks: Option<Marks>, write: bool, how: u32, flags: u32) -> bool {
     let Some(Marks::File(marks)) = marks else {
         return false;
@@ -150,7 +146,6 @@ const fn refused(marks: Option<Marks>, write: bool, how: u32, flags: u32) -> boo
 /// - 後: 前に無ければ `Attributes::created(flags)`、CREATE_ALWAYS なら前の印の `recreated(flags)`、TRUNCATE_EXISTING なら前の印の `archived` @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows) @kani(create_file_replaces_attributes)
 ///
 /// 篩型で絞らない: 開き方と旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<Marks>, bool, u32, u32) -> Option<Attributes>)]
 const fn marks_after(before: Option<Marks>, existed: bool, how: u32, flags: u32) -> Option<Attributes> {
     if !existed {
         return Some(Attributes::created(flags));

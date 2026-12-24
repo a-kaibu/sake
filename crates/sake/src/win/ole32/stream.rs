@@ -94,7 +94,6 @@ const IID_WIC_SOURCE: [u8; 16] = guid(0x0000_0120, 0xA8F2, 0x4877, [0xBA, 0x0A, 
 /// - 後: IUnknown・ISequentialStream・IStream なら真。答えないと測った IID なら偽 @test(sake::guests olestream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
-#[flux_rs::spec(fn([u8; 16]) -> Result<bool, Ole32Case>)]
 const fn answers(iid: [u8; 16]) -> Result<bool, Ole32Case> {
     match iid {
         IID_IUNKNOWN | IID_ISEQUENTIAL_STREAM | IID_ISTREAM => Ok(true),
@@ -111,7 +110,6 @@ const fn answers(iid: [u8; 16]) -> Result<bool, Ole32Case> {
 /// - 後: NULL なら E_INVALIDARG @kani(ole_stream_answers) @test(sake::guests olestream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 pub(super) const fn refused(pointer: u32) -> Option<u32> {
     if pointer == 0 { Some(E_INVALIDARG) } else { None }
 }
@@ -135,7 +133,6 @@ pub(super) enum Still {
 /// - 後: Commit と Revert は S_OK、LockRegion と UnlockRegion は STG_E_INVALIDFUNCTION @kani(ole_stream_answers) @test(sake::guests olestream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 列挙はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Still) -> u32)]
 pub(super) const fn still(method: Still) -> u32 {
     match method {
         Still::Commit | Still::Revert => S_OK,
@@ -395,7 +392,6 @@ fn unlock_region(ctx: &mut Ctx<'_, '_, Ole32>, (this, ..): (u32, u32, u32, u32, 
 /// - 後: 種類が STGTY_STREAM、大きさが `size`、名前・時刻・旗・CLSID は全て 0 @kani(ole_stream_status) @test(sake::guests olestream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (並べるだけ)
-#[flux_rs::spec(fn(u32) -> [u8; _])]
 pub(in crate::win) const fn status(size: u32) -> [u8; STATSTG] {
     let [k0, k1, k2, k3] = STGTY_STREAM.to_le_bytes();
     let [s0, s1, s2, s3] = size.to_le_bytes();

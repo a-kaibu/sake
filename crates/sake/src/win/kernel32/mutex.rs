@@ -308,7 +308,6 @@ pub(super) fn signal_of(kernel32: &Kernel32, key: MutexKey) -> Result<ObjectId, 
 /// - 後: 持ち主が `me` なら真 @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Kernel32, MutexKey, u32) -> Result<bool, End>)]
 pub(super) fn holds(kernel32: &Kernel32, key: MutexKey, me: u32) -> Result<bool, End> {
     Ok(kernel32.mutexes.table.get(&key).ok_or(state("mutex のハンドルに状態が無い"))?.owner == Some(me))
 }

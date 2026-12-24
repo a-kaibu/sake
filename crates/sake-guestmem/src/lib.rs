@@ -111,7 +111,6 @@ pub trait PageOf<A>: Copy + Debug + Ord + Hash {
 impl PageOf<u32> for Page {
     ///
     /// 篩型で絞らない: 番地はどの値でも
-    #[flux_rs::spec(fn(u32) -> Page)]
     fn holding(addr: u32) -> Page {
         Page::of(addr)
     }

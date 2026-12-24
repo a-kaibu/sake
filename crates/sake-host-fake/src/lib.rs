@@ -263,7 +263,6 @@ impl FakeHost {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
-    #[flux_rs::spec(fn(&Self, &str) -> Option<&[u8]>)]
     pub fn file(&self, path: &str) -> Option<&[u8]> {
         self.files.get(&spelled_path(path).folded().into_path()).map(Vec::as_slice)
     }
@@ -284,7 +283,6 @@ impl FakeHost {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
-    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub fn stdout(&self) -> &[u8] {
         &self.out
     }
@@ -296,7 +294,6 @@ impl FakeHost {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
-    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub fn stderr(&self) -> &[u8] {
         &self.err
     }
@@ -308,7 +305,6 @@ impl FakeHost {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn open_files(&self) -> usize {
         self.open.len()
     }
@@ -320,7 +316,6 @@ impl FakeHost {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn submitted(&self) -> u64 {
         self.submitted
     }
@@ -332,7 +327,6 @@ impl FakeHost {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn cancels(&self) -> u64 {
         self.cancels
     }
@@ -530,7 +524,6 @@ impl FakeHost {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn idle_awaits(&self) -> u64 {
         self.idle_awaits
     }
@@ -542,7 +535,6 @@ impl FakeHost {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
-    #[flux_rs::spec(fn(&Self) -> &[Output])]
     pub fn outputs(&self) -> &[Output] {
         &self.outputs
     }
@@ -713,7 +705,6 @@ impl FakeHost {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn pending_inputs(&self) -> usize {
         self.inputs.len()
     }

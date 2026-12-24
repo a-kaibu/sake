@@ -120,7 +120,6 @@ fn running(ctx: &Ctx<'_, '_, Kernel32>) -> Result<Vec<Running>, End> {
 /// - 後: TH32CS_SNAPPROCESS だけか、それに TH32CS_INHERIT を足した旗なら真 @kani(toolhelp_flags)
 ///
 /// 篩型で絞らない: 旗はどの値でも (印を見るだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn process_snapshot(flags: u32) -> bool {
     flags & !INHERIT == SNAP_PROCESS
 }
@@ -161,7 +160,6 @@ pub(super) struct Stepped {
 /// - 後: Process32First は最初の項目、Process32Next は `next` の項目を答え、次はその後。`count` に着いていれば答えは無く、位置は動かない @test(sake::guests toolhelp::the_default_host_matches_windows) @kani(toolhelp_positions)
 ///
 /// 篩型で絞らない: 位置はどの値でも (`count` と比べる)
-#[flux_rs::spec(fn(usize, usize, bool) -> Stepped)]
 pub(super) const fn step(count: usize, next: usize, first: bool) -> Stepped {
     let at = if first { 0 } else { next };
     if at < count { Stepped { shown: Some(at), next: at.saturating_add(1) } } else { Stepped { shown: None, next: at } }
@@ -174,7 +172,6 @@ pub(super) const fn step(count: usize, next: usize, first: bool) -> Stepped {
 /// - 後: 使われない欄は 0 で、番号・スレッドの数・親・優先度と、[`NAME_LEN`] に収まる名前と終わりの 0 @test(sake::guests toolhelp::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号と数はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&Running) -> Vec<u8>)]
 fn entry_bytes(process: &Running) -> Vec<u8> {
     let mut bytes = crate::guest::le_bytes(&[0, process.id, 0, 0, process.threads, process.parent, process.priority, 0]);
     bytes.extend(process.name.iter().take(NAME_LEN.saturating_sub(1)));
@@ -199,7 +196,6 @@ pub(super) enum Checked {
 /// - 後: 296 以上の大きさと写しなら `Read`。小さい大きさは ERROR_BAD_LENGTH、写しでないハンドルは ERROR_INVALID_HANDLE、両方は `Unmeasured` @test(sake::guests toolhelp::the_default_host_matches_windows) @kani(toolhelp_entry_checks)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, Option<SnapshotKey>) -> Checked)]
 pub(super) const fn checked(size: u32, key: Option<SnapshotKey>) -> Checked {
     match (size < ENTRY_LEN, key) {
         (true, Some(_)) => Checked::Fail(WinError::BAD_LENGTH),

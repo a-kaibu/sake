@@ -75,7 +75,6 @@ impl Buffers {
     ///
     /// # 契約
     /// - 後: 番地が同じで、大きさが用意したとき以下で、先を後から空にしたのでなければ真 @kani(acm_prepared_buffers) @test(sake::guests acmstream::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &Buffers) -> bool)]
     const fn hold(&self, now: &Buffers) -> bool {
         self.source == now.source && self.target == now.target && now.given <= self.given && now.room <= self.room && (now.room != 0 || self.room == 0)
     }
@@ -103,7 +102,6 @@ impl Msacm32 {
     /// - 後: Windows の駆動部か足した駆動部の流れなら真 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     fn streaming(&self, handle: u32) -> bool {
         self.streams.contains_key(&handle) || self.flows.contains_key(&handle)
     }
@@ -114,7 +112,6 @@ impl Msacm32 {
     /// - 後: 一つでも残っていれば真 @test(sake::guests acmmode::the_default_host_matches_windows) @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     fn holds_header(&self, handle: u32) -> bool {
         self.streams.get(&handle).is_some_and(|stream| !stream.prepared.is_empty()) || self.flows.get(&handle).is_some_and(OwnFlow::holds)
     }
@@ -126,7 +123,6 @@ impl Msacm32 {
     /// - 後: 用意したときの値 @test(sake::guests acmstream::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルと番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> Option<Buffers>)]
     fn prepared(&self, handle: u32, addr: u32) -> Option<Buffers> {
         let built_in = self.streams.get(&handle).and_then(|stream| stream.prepared.get(&addr).copied());
         built_in.or_else(|| self.flows.get(&handle).and_then(|flow| flow.head(addr)))
@@ -154,7 +150,6 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 開いたときの駆動部 @test(sake::guests acmadmin::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> Place)]
     pub(super) const fn place(&self) -> Place {
         self.place
     }
@@ -211,7 +206,6 @@ fn touch(ctx: &mut Ctx<'_, '_, Msacm32>, conversion: &Conversion) -> Result<(), 
 /// - 後: 元と先の形式を扱い、PCM どうしなら PCM の変換、他は別のファイルの駆動部 @test(sake::guests acmadmin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 組はどれでも (合わなければ拒む)
-#[flux_rs::spec(fn(&Conversion, &Format, &Format, Option<Place>) -> Option<Place>)]
 fn converter(conversion: &Conversion, from: &Format, to: &Format, asked: Option<Place>) -> Option<Place> {
     let fits = |driver: &AcmDriver| driver.is_codec() == conversion.by_codec() && driver.handles(from.tag()) && driver.handles(to.tag());
     searched().into_iter().find(|(place, driver)| asked.is_none_or(|asked| asked == *place) && fits(driver)).map(|(place, _)| place)
@@ -244,7 +238,6 @@ fn filtered(ctx: &mut Ctx<'_, '_, Msacm32>, filter: u32, same: bool) -> Result<u
 /// - 後: ACM_STREAMOPENF_NONREALTIME があれば [`Care::Best`]、無ければ [`Care::Quick`] @test(sake::guests acmpack::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (一つの桁を見るだけ)
-#[flux_rs::spec(fn(u32) -> Care)]
 const fn care(flags: u32) -> Care {
     if flags & OPEN_NONREALTIME == 0 { Care::Quick } else { Care::Best }
 }
@@ -276,7 +269,6 @@ pub(super) fn converts(ctx: &mut Ctx<'_, '_, Msacm32>, args: OpenArgs) -> Result
 /// - 後: ウィンドウと関数の受け手は番地が要り、同期の流れは番地も値も受け取らない @kani(acm_stream_listeners) @test(sake::guests acmedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> bool)]
 const fn listens(callback: u32, instance: u32, flags: u32) -> bool {
     let needs = matches!(flags & CALLBACKS, CALLBACK_WINDOW | CALLBACK_FUNCTION);
     if needs && callback == 0 {
@@ -410,7 +402,6 @@ fn acm_stream_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (u32, u32))
 /// - 後: 開いていなければ旗によらず MMSYSERR_INVALHANDLE、0 でない旗は MMSYSERR_INVALFLAG、他は MMSYSERR_NOERROR @kani(acm_stream_flags) @test(sake::guests acmedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(bool, u32) -> u32)]
 const fn plain(standing: bool, flags: u32) -> u32 {
     if !standing {
         INVALHANDLE

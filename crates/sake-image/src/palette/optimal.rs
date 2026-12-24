@@ -53,7 +53,6 @@ struct Section {
 /// - 後: 段が 32 より小さければ、三つの段ごとに別の、[`CELLS`] より小さい番目 @kani(cells_are_apart)
 ///
 /// 篩型で絞らない: 段はどの値でも (5 ビットだけを使う)
-#[flux_rs::spec(fn(u8, u8, u8) -> usize)]
 fn cell(red: u8, green: u8, blue: u8) -> usize {
     usize::from(red & 31) << 10 | usize::from(green & 31) << 5 | usize::from(blue & 31)
 }
@@ -65,7 +64,6 @@ fn cell(red: u8, green: u8, blue: u8) -> usize {
 /// - 後: 段の平均の 0〜31 を 0〜255 に広げた最も近い整数 @kani(levels_widen_to_bytes)
 ///
 /// 篩型で絞らない: 重みはどの値でも (0 なら 0)
-#[flux_rs::spec(fn(u64, u64) -> u8)]
 fn mean(sum: u64, weight: u64) -> u8 {
     let level = sum.checked_div(weight).unwrap_or(0).min(31);
     let [byte, ..] = (level.wrapping_mul(255).wrapping_add(15) / 31).to_le_bytes();
@@ -80,7 +78,6 @@ impl Section {
     /// - 後: 積の最も大きい辺 (同じなら赤・緑・青の順で先) @test(optimal_palettes_cut_the_heaviest_side)
     ///
     /// 篩型で絞らない: 箱はどれでも
-    #[flux_rs::spec(fn(&Self) -> Option<(usize, u64)>)]
     fn longest(&self) -> Option<(usize, u64)> {
         if self.weight == 1 {
             return None;
@@ -104,7 +101,6 @@ impl Section {
     /// - 後: 三つの成分が [`mean`] の、不透明な色 @test(optimal_palettes_cut_the_heaviest_side)
     ///
     /// 篩型で絞らない: 箱はどれでも
-    #[flux_rs::spec(fn(&Self) -> u32)]
     fn color(&self) -> u32 {
         let [red, green, blue] = self.sums;
         u32::from_le_bytes([mean(blue, self.weight), mean(green, self.weight), mean(red, self.weight), u8::MAX])
@@ -152,7 +148,6 @@ impl Census {
     /// - 後: 中の升目の重みの和と、辺ごとの段と重みの積の和 @test(optimal_palettes_cut_the_heaviest_side)
     ///
     /// 篩型で絞らない: 段はどの値でも (立方体の外の升目は無い)
-    #[flux_rs::spec(fn(&Self, [u8; _], [u8; _]) -> Section)]
     fn section(&self, low: [u8; 3], high: [u8; 3]) -> Section {
         let mut weight = 0_u64;
         let mut sums = [0_u64; 3];
@@ -178,7 +173,6 @@ impl Census {
     /// - 後: 重い順 (同じなら分けた順) の箱 @test(optimal_palettes_cut_the_heaviest_side)
     ///
     /// 篩型で絞らない: 数はどの値でも (切れる箱が無くなれば止める)
-    #[flux_rs::spec(fn(&Self, usize) -> Vec<Section>)]
     fn sections(&self, most: usize) -> Vec<Section> {
         let mut cut = vec![self.section([0; 3], [31; 3])];
         while cut.len() < most {
@@ -219,7 +213,6 @@ impl Census {
     ///
     /// 篩型で絞らない: 数はどの値でも (拒む)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, usize, bool) -> Option<Palette>)]
     pub fn palette(&self, count: usize, transparent: bool) -> Option<Palette> {
         let most = count.saturating_sub(usize::from(transparent));
         let mut colors = if self.colors.len() <= most {

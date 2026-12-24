@@ -27,7 +27,6 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: コンソール・他の DLL のもの (レジストリのキー・デスクトップ・ウィンドウステーション・ソケット) は Windows で測っていない
 /// - 後: ファイル・パイプの端・NUL なら真、他のものと無いハンドルは偽 @kani(cancel_targets) @test(sake::guests pipedup::the_default_host_matches_windows) @test(sake::guests netmisc::the_default_host_matches_windows)
-#[flux_rs::sig(fn(Option<Object>) -> Result<bool, Kernel32Case>)]
 const fn cancellable(object: Option<Object>) -> Result<bool, Kernel32Case> {
     match object {
         Some(Object::File(_) | Object::Pipe(_) | Object::Null) => Ok(true),

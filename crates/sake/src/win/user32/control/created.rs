@@ -29,7 +29,6 @@ impl Kind {
     ///
     /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32) -> crate::win::user32::frame::dialog::Prepares)]
     pub const fn prepares(&self, style: u32) -> Prepares {
         match self {
             Self::Progress { .. } => Prepares::SizeAndDialog,

@@ -105,7 +105,6 @@ enum Dropped {
 /// - 後: FIRST_ACCEL から STEP ずつ。次の覚えは渡すハンドルより大きい @kani(user_accel_handles)
 ///
 /// 篩型で絞らない: 覚えはどの値でも (足すだけ)
-#[flux_rs::spec(fn(u32) -> Option<(u32, u32)>)]
 pub(super) const fn minted(next: u32) -> Option<(u32, u32)> {
     let handle = if next == 0 { FIRST_ACCEL } else { next };
     match handle.checked_add(STEP) {
@@ -178,7 +177,6 @@ impl Accels {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<&[Row]>)]
     pub fn rows(&self, handle: u32) -> Option<&[Row]> {
         self.tables.get(&handle).map(|table| table.rows.as_slice())
     }
@@ -191,7 +189,6 @@ impl Accels {
 /// - 後: 各行の fVirt の下位のバイト (終わりの印を除く)・key・cmd @test(sake::guests accel::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, &[u8]) -> Result<Vec<Row>, End>)]
 fn parse(api: &'static str, bytes: &[u8]) -> Result<Vec<Row>, End> {
     let (chunks, rest) = bytes.as_chunks::<RESOURCE_ROW>();
     if !rest.is_empty() || chunks.is_empty() {
@@ -217,7 +214,6 @@ fn parse(api: &'static str, bytes: &[u8]) -> Result<Vec<Row>, End> {
 /// - 後: 一バイトの文字列として UTF-16 にした単位 (932 の先頭のバイトは文字にならず 0) @kani(user_accel_ansi_unit) @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(CodePage, u8) -> u16)]
 pub(super) fn ansi_unit(pages: CodePage, byte: u8) -> u16 {
     match pages {
         CodePage::Western => western_unit(byte),
@@ -232,7 +228,6 @@ pub(super) fn ansi_unit(pages: CodePage, byte: u8) -> u16 {
 /// - 後: 一バイトの文字なら下位のバイトだけを替え (上位のバイトは UTF-16 のまま)、932 の二バイトの文字なら先頭のバイトを下位に置く。似た文字も無ければ `?` の一バイト @kani(user_accel_ansi_key) @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Encoded, u8) -> u16)]
 pub(super) const fn ansi_key(encoded: Encoded, high: u8) -> u16 {
     u16::from_le_bytes(match encoded {
         Encoded::One(byte) => [byte, high],
@@ -247,7 +242,6 @@ pub(super) const fn ansi_key(encoded: Encoded, high: u8) -> u16 {
 /// - 後: UTF-16 はそのまま。ANSI は下位のバイトだけの [`ansi_unit`] @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
 ///
 /// 篩型で絞らない: キーはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Text, u16) -> u16)]
 fn stored_key(text: Text, key: u16) -> u16 {
     let [low, _] = key.to_le_bytes();
     match text {
@@ -262,7 +256,6 @@ fn stored_key(text: Text, key: u16) -> u16 {
 /// - 後: UTF-16 はそのまま。ANSI は最も近い文字の [`ansi_key`] @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
 ///
 /// 篩型で絞らない: キーはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Text, u16) -> u16)]
 fn copied_key(text: Text, key: u16) -> u16 {
     let [_, high] = key.to_le_bytes();
     match text {
@@ -278,7 +271,6 @@ fn copied_key(text: Text, key: u16) -> u16 {
 /// - 後: fVirt は終わりの印を除き、詰め物は捨てる。仮想キーの行のキーはそのまま、文字の行のキーは [`stored_key`] @kani(user_accel_row_round_trip) @test(sake::guests accelmake::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Text, [u8; _]) -> Row)]
 pub(super) fn read_row(text: Text, [flags, _, k0, k1, c0, c1]: [u8; ACCEL_ROW]) -> Row {
     let key = u16::from_le_bytes([k0, k1]);
     let key = if flags & FVIRTKEY == 0 { stored_key(text, key) } else { key };
@@ -291,7 +283,6 @@ pub(super) fn read_row(text: Text, [flags, _, k0, k1, c0, c1]: [u8; ACCEL_ROW]) 
 /// - 後: 詰め物は 0。仮想キーの行のキーはそのまま、文字の行のキーは [`copied_key`] @kani(user_accel_row_round_trip) @test(sake::guests accelmake::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 行はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Text, Row) -> [u8; _])]
 pub(super) fn written_row(text: Text, row: Row) -> [u8; ACCEL_ROW] {
     let key = if row.flags & FVIRTKEY == 0 { copied_key(text, row.key) } else { row.key };
     let ([k0, k1], [c0, c1]) = (key.to_le_bytes(), row.cmd.to_le_bytes());
@@ -305,7 +296,6 @@ pub(super) fn written_row(text: Text, row: Row) -> [u8; ACCEL_ROW] {
 /// - 後: 1 から 32767 ならその数 @kani(user_accel_counts) @test(sake::guests accelmake::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<usize>)]
 pub(super) fn row_count(count: u32) -> Option<usize> {
     if count == 0 || count > MAX_ROWS { None } else { Some(crate::guest::host_len(count)) }
 }

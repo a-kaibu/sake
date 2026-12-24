@@ -26,7 +26,6 @@ pub static APIS: [Api; 1] = [
 /// - 後: 120・220・221 なら真 @test(sake::guests d3d8caps::the_default_host_matches_windows) @kani(d3d8_versions)
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn accepts(version: u32) -> bool {
     matches!(version, 120 | 220 | 221)
 }
@@ -59,7 +58,6 @@ fn direct3d_create8(ctx: &mut Ctx<'_, '_, D3d8>, (version,): (u32,)) -> Result<R
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<D3d8>, &str, u32, u32, Option<Answer>) -> Result<Reply, End>)]
 fn answered(ctx: &Ctx<'_, '_, D3d8>, api: &'static str, this: u32, adapter: u32, answer: Option<Answer>) -> Result<Reply, End> {
     ctx.dll().factory(api, this)?;
     if adapter != 0 {

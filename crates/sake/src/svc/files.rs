@@ -123,7 +123,6 @@ impl OpenFile {
     #[must_use]
     ///
     /// 篩型で絞らない: 位置はどの値でも (移すだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn position(&self) -> u64 {
         self.position
     }
@@ -394,7 +393,6 @@ impl Files {
     #[must_use]
     ///
     /// 篩型で絞らない: 大きさはどの値でも (欄を返すだけ)
-    #[flux_rs::spec(fn(&Self, FileKey) -> Option<u64>)]
     pub fn length(&self, key: FileKey) -> Option<u64> {
         self.get(key).and_then(|file| self.lengths.get(&file.path).copied())
     }
@@ -407,7 +405,6 @@ impl Files {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (欄を返すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, &FoldedPath) -> Option<u64>)]
     pub fn known_length(&self, path: &FoldedPath) -> Option<u64> {
         self.lengths.get(path).copied()
     }
@@ -610,7 +607,6 @@ impl Files {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn len(&self) -> usize {
         self.open.len()
     }

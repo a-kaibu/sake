@@ -36,7 +36,6 @@ const SPACED: [&str; 2] = ["xmp", "xmpstruct"];
 /// - 後: 短い名前 @test(sake::guests wicflat::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: GUID はどのバイト列でも (拒む)
-#[flux_rs::spec(fn([u8; 16]) -> Result<&str, Refusal>)]
 fn short_of(guid: [u8; 16]) -> Result<&'static str, Refusal> {
     NAMES.iter().find(|(known, _)| *known == guid).map(|(_, name)| *name).ok_or(Refusal::PropertyNotFound)
 }

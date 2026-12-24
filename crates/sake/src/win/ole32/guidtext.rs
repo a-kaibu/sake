@@ -57,7 +57,6 @@ const ORDER: [Option<usize>; 20] = [
 /// - 後: 0 から 9 は `0`-`9`、10 から 15 は `A`-`F` @kani(ole_guid_text_reads_back)
 ///
 /// 篩型で絞らない: 上位のビットは見ない
-#[flux_rs::spec(fn(u8) -> u16)]
 fn hex_unit(nibble: u8) -> u16 {
     let low = u16::from(nibble & 0x0F);
     low.saturating_add(if low < 10 { 0x30 } else { 0x37 })
@@ -69,7 +68,6 @@ fn hex_unit(nibble: u8) -> u16 {
 /// - 後: `{8-4-4-4-12}` の大文字の十六進と終わりの 0。[`braced`] が元の `id` に読み戻す @test(sake::guests guidtext::the_default_host_matches_windows) @kani(ole_guid_text_reads_back)
 ///
 /// 篩型で絞らない: バイトはどの値でも (桁に分けるだけ)
-#[flux_rs::spec(fn(&Clsid) -> [u16; _])]
 fn text_of(id: &Clsid) -> [u16; TEXT_UNITS] {
     let mut text = [0u16; TEXT_UNITS];
     let mut units = text.iter_mut();
@@ -98,7 +96,6 @@ fn text_of(id: &Clsid) -> [u16; TEXT_UNITS] {
 /// - 後: [`text_of`] の単位の下位のバイトから並べた 78 バイト @test(sake::guests guidtext::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (写すだけ)
-#[flux_rs::spec(fn(&Clsid) -> Vec<u8>)]
 fn text_bytes(id: &Clsid) -> Vec<u8> {
     text_of(id).iter().flat_map(|unit| unit.to_le_bytes()).collect()
 }
@@ -109,7 +106,6 @@ fn text_bytes(id: &Clsid) -> Vec<u8> {
 /// - 後: [`text_of`] の波括弧の中の 36 字の小文字と 0。[`plain_id`] が元の `id` に読み戻す @kani(ole_plain_text_reads_back) @test(sake::guests uuid::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (桁に分けるだけ)
-#[flux_rs::spec(fn(&Clsid) -> [u8; _])]
 pub(in crate::win) fn plain_text(id: &Clsid) -> [u8; PLAIN_LEN + 1] {
     let braced = text_of(id);
     let mut text = [0u8; PLAIN_LEN + 1];
@@ -129,7 +125,6 @@ pub(in crate::win) fn plain_text(id: &Clsid) -> [u8; PLAIN_LEN + 1] {
 /// - 後: 大文字と小文字を区別せずに読んだ GUID @kani(ole_plain_text_reads_back) @test(sake::guests uuid::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (長さを確かめる)
-#[flux_rs::spec(fn(&[u16]) -> Option<Clsid>)]
 pub(in crate::win) fn plain_id(text: &[u16]) -> Option<Clsid> {
     if text.len() != PLAIN_LEN {
         return None;
@@ -149,7 +144,6 @@ pub(in crate::win) fn plain_id(text: &[u16]) -> Option<Clsid> {
 /// - 後: 39 以上なら真 (負は偽) @kani(ole_guid_text_capacity)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(i32) -> bool)]
 const fn holds_text(capacity: i32) -> bool {
     capacity >= TEXT_COUNT.cast_signed()
 }
@@ -277,7 +271,6 @@ fn is_equal_guid(ctx: &mut Ctx<'_, '_, Ole32>, (left, right): (u32, u32)) -> Res
 /// - 後: 16 バイトの全てが同じなら 1、一つでも違えば 0 @kani(ole_guid_equality)
 ///
 /// 篩型で絞らない: バイトはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Clsid, &Clsid) -> u32)]
 pub(in crate::win) fn equality(left: &Clsid, right: &Clsid) -> u32 {
     u32::from(left == right)
 }

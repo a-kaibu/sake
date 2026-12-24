@@ -25,7 +25,6 @@ const A8R8G8B8: u32 = 21;
 /// - 後: 小さい方へ丸めた番号。`at` が絵の中なら答えも中 @test(sake::guests d3d8cursor::the_default_host_matches_windows) @kani(d3d8_cursor_spots)
 ///
 /// 篩型で絞らない: 番号と大きさはどの値でも (溢れれば拒む)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
 pub(super) const fn scaled(at: u32, to: u32, from: u32) -> Option<u32> {
     match at.checked_mul(to) {
         Some(product) => product.checked_div(from),
@@ -40,7 +39,6 @@ pub(super) const fn scaled(at: u32, to: u32, from: u32) -> Option<u32> {
 /// - 後: 32x32 に写した印。アルファが 0xFF でない画素は、AND の面が 1 で色が 0 @test(sake::guests d3d8cursor::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (受けない大きさは拒む)
-#[flux_rs::spec(fn(&[u32], (u32, u32), (u32, u32)) -> Option<Cursor>)]
 fn picture(texels: &[u32], (width, height): (u32, u32), (x, y): (u32, u32)) -> Option<Cursor> {
     if !width.is_power_of_two() || !height.is_power_of_two() || x >= width || y >= height {
         return None;
@@ -68,7 +66,6 @@ fn picture(texels: &[u32], (width, height): (u32, u32), (x, y): (u32, u32)) -> O
 /// - 後: 面の形 @test(sake::guests d3d8cursor::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<D3d8>, &str, u32, u32) -> Result<Option<Shape>, End>)]
 fn named(ctx: &Ctx<'_, '_, D3d8>, api: &'static str, this: u32, surface: u32) -> Result<Option<Shape>, End> {
     ctx.dll().device(api, this)?;
     if surface == 0 { Ok(None) } else { Ok(Some(ctx.dll().image(api, surface)?.shape)) }

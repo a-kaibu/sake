@@ -25,7 +25,6 @@ mod vector_memory;
 /// - 後: 語が表す命令 @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
 ///
 /// 篩型で絞らない: 語はビットの並びで、どの 32 ビットも受け取る
-#[flux_rs::spec(fn(u32) -> Option<Inst>)]
 #[must_use]
 pub const fn decode(word: u32) -> Option<Inst> {
     match field(word, 25, 4) {
@@ -40,7 +39,6 @@ pub const fn decode(word: u32) -> Option<Inst> {
 }
 
 /// ビット `low` からの 5 ビットが指すレジスタ (31 は 0)。
-#[flux_rs::spec(fn(u32, u32) -> Gpr)]
 const fn reg(word: u32, low: u32) -> Gpr {
     match Index::new(field5(word, low)) {
         Some(index) => Gpr::X(index),
@@ -49,7 +47,6 @@ const fn reg(word: u32, low: u32) -> Gpr {
 }
 
 /// ビット `low` からの 5 ビットが指すレジスタ (31 は SP)。
-#[flux_rs::spec(fn(u32, u32) -> Gpr)]
 const fn reg_or_sp(word: u32, low: u32) -> Gpr {
     match Index::new(field5(word, low)) {
         Some(index) => Gpr::X(index),
@@ -58,13 +55,11 @@ const fn reg_or_sp(word: u32, low: u32) -> Gpr {
 }
 
 /// 語の一番上のビット (sf) が決める幅。
-#[flux_rs::spec(fn(u32) -> Size)]
 const fn size(word: u32) -> Size {
     Size::from_sf(flag(word, 31))
 }
 
 /// シフトの種類の番号 (下位 2 ビット) が表す種類。
-#[flux_rs::spec(fn(u32) -> Shift)]
 const fn shift_kind(bits: u32) -> Shift {
     match bits % 4 {
         0 => Shift::Lsl,
@@ -75,7 +70,6 @@ const fn shift_kind(bits: u32) -> Shift {
 }
 
 /// 要素の大きさの番号 (下位 2 ビット) が表す大きさ。
-#[flux_rs::spec(fn(u32) -> MemSize)]
 const fn mem_size(bits: u32) -> MemSize {
     match bits % 4 {
         0 => MemSize::B1,
@@ -86,7 +80,6 @@ const fn mem_size(bits: u32) -> MemSize {
 }
 
 /// 条件の番号 (下位 4 ビット) が表す条件。
-#[flux_rs::spec(fn(u32) -> Cond)]
 const fn cond(bits: u32) -> Cond {
     match bits % 16 {
         0 => Cond::Eq,

@@ -94,7 +94,6 @@ fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, n
 /// - 後: `Hash::Number` で "#" と十進の数ならその番号、他は大文字にした UTF-16 の名前 @test(sake::guests findres::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, &[u8], Hash) -> Result<Key, End>)]
 fn ascii_key(api: &'static str, text: &[u8], hash: Hash) -> Result<Key, End> {
     if let Some(digits) = text.strip_prefix(b"#") {
         return match hash {
@@ -152,7 +151,6 @@ fn wide_text_key(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static st
 /// - 後: 0x7F までの語はそのバイト @kani(resource_wide_ascii_units) @test(sake::guests findresw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (範囲を比べるだけ)
-#[flux_rs::spec(fn(u16) -> Option<u8>)]
 #[must_use]
 const fn ascii_unit(unit: u16) -> Option<u8> {
     if unit < 0x80 { Some(unit.to_le_bytes()[0]) } else { None }
@@ -243,7 +241,6 @@ fn name_key(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, api: &'static str, 
 /// - 後: 十進の数の番号 @test(sake::guests findres::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<u16>)]
 fn hashed_id(digits: &[u8]) -> Option<u16> {
     if digits.is_empty() {
         return None;
@@ -265,7 +262,6 @@ fn hashed_id(digits: &[u8]) -> Option<u16> {
 /// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Core, &str, u32, u16, &Key) -> Result<Option<Data>, End>)]
 pub(super) fn single(core: &Core, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Data>, End> {
     let Ok(Some(resources)) = core.resources_of(module) else {
         return Err(unsupported(api, User32Case::ModuleWithoutResources));
@@ -280,7 +276,6 @@ pub(super) fn single(core: &Core, api: &'static str, module: u32, kind: u16, nam
 /// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&str, &[Data]) -> Result<Option<Data>, End>)]
 pub(crate) fn one_language(api: &'static str, languages: &[Data]) -> Result<Option<Data>, End> {
     match languages {
         [] => Ok(None),
@@ -370,13 +365,11 @@ fn bytes_of(core: &Core, env: &mut Env<'_>, api: &'static str, module: u32, data
 }
 
 /// `bytes` の `at` からの little endian の 16 ビット (外なら 0)。
-#[flux_rs::spec(fn(&[u8], usize) -> u16)]
 pub(super) fn word(bytes: &[u8], at: usize) -> u16 {
     bytes.get(at..at.saturating_add(2)).and_then(|pair| pair.try_into().ok()).map_or(0, u16::from_le_bytes)
 }
 
 /// `bytes` の `at` からの little endian の 32 ビット (外なら 0)。
-#[flux_rs::spec(fn(&[u8], usize) -> u32)]
 pub(super) fn dword(bytes: &[u8], at: usize) -> u32 {
     bytes.get(at..at.saturating_add(4)).and_then(|quad| quad.try_into().ok()).map_or(0, u32::from_le_bytes)
 }
@@ -388,7 +381,6 @@ pub(super) fn dword(bytes: &[u8], at: usize) -> u32 {
 /// - 後: 項目に書いた大きさに関わらず、像の番号 @test(the_rescursor_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, &[u8]) -> Result<u16, End>)]
 fn image_id(api: &'static str, group: &[u8]) -> Result<u16, End> {
     if group.len() < GROUP_HEADER.saturating_add(GROUP_ENTRY) || word(group, 0) != 0 || word(group, 2) != 2 {
         return Err(unsupported(api, User32Case::BrokenCursorSet));
@@ -407,7 +399,6 @@ fn image_id(api: &'static str, group: &[u8]) -> Result<u16, End> {
 /// - 後: 熱点と [`dib_shape`] の形 @test(the_rescursor_scenario_translated_matches_windows) @test(sake::guests cursor8::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, &[u8]) -> Result<Cursor, End>)]
 fn shape(api: &'static str, image: &[u8]) -> Result<Cursor, End> {
     let dib = image.get(HOTSPOT..).ok_or(unsupported(api, User32Case::ShortCursorImage))?;
     dib_shape((word(image, 0), word(image, 2)), dib, Depth::Indexed8).map_err(|case| unsupported(api, case))
@@ -420,7 +411,6 @@ fn shape(api: &'static str, image: &[u8]) -> Result<Cursor, End> {
 /// - 後: 熱点 `hot`、大きさ、上から下への行の AND と XOR の面 (`colored` は色表の色) @test(the_rescursor_scenario_translated_matches_windows) @test(sixteen_color_cursor_files_keep_their_pixels) @test(sake::guests cursor8::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn((u16, u16), &[u8], Depth) -> Result<Cursor, User32Case>)]
 pub(super) fn dib_shape(hot: (u16, u16), dib: &[u8], colored: Depth) -> Result<Cursor, User32Case> {
     let depth = match word(dib, 14) {
         1 => Depth::Indexed1,
@@ -461,7 +451,6 @@ struct ImageParts {
 ///
 /// # 契約
 /// - 後: 見出しの後に、色表 (ビット数の色を 4 バイトずつ)、XOR の面、AND の面が隙間なく続く @kani(cursor_image_parts) @test(sixteen_color_cursor_files_keep_their_pixels)
-#[flux_rs::spec(fn(Layout, Layout) -> ImageParts)]
 fn image_parts(xor: Layout, mask: Layout) -> ImageParts {
     let table = INFO_LEN.saturating_add(4usize.saturating_mul(1 << xor.depth().bits().min(8)));
     let planes = table.saturating_add(host_len(xor.bytes()));
@@ -475,7 +464,6 @@ fn image_parts(xor: Layout, mask: Layout) -> ImageParts {
 /// - 後: 行の順だけを逆にした面 @test(sixteen_color_cursor_files_keep_their_pixels)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べ直すだけ)
-#[flux_rs::spec(fn(&[u8], Layout) -> Vec<u8>)]
 fn from_top(plane: &[u8], layout: Layout) -> Vec<u8> {
     let mut out = Vec::with_capacity(plane.len());
     for row in plane.chunks_exact(host_len(layout.stride()).max(1)).rev() {
@@ -491,7 +479,6 @@ fn from_top(plane: &[u8], layout: Layout) -> Vec<u8> {
 /// - 後: 画素ごとの 0x00RRGGBB @test(sixteen_color_cursor_files_keep_their_pixels)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], Layout, &[u8]) -> Option<Vec<u32>>)]
 fn colors_from_top(plane: &[u8], layout: Layout, table: &[u8]) -> Option<Vec<u32>> {
     let palette: Vec<Quad> = table.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect();
     let band = layout.band(0, layout.height())?;

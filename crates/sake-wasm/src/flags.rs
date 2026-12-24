@@ -52,7 +52,6 @@ pub fn formula(op: sake_ssa::ir::LazyOp) -> Option<Formula> {
 /// - 後: EFLAGS の値と、そこから辿れて二度以上使う、定数でも入口の値でもない値に 0 から順に番号を振った置き方 @test(every_lazy_formula_fits_the_flags_locals)
 ///
 /// 篩型で絞らない: 番号は置く値を数えるだけ
-#[flux_rs::spec(fn(&Block) -> Option<(Value, Vec<Option<u32>>)>)]
 fn placement(block: &Block) -> Option<(Value, Vec<Option<u32>>)> {
     let result = block.steps.last()?.after().flags;
     let mut uses = vec![0u32; block.nodes.len()];

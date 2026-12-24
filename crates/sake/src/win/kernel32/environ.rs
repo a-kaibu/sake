@@ -62,7 +62,6 @@ impl Environment {
     /// - 後: その変数の値のバイト (GetEnvironmentVariableA が書くもの) @test(sake::guests temppath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &[u8]) -> Option<&[u8]>)]
     pub(in crate::win::kernel32) fn value(&self, name: &[u8]) -> Option<&[u8]> {
         self.vars.get(&key(name)).map(|(_, value)| value.as_slice())
     }
@@ -73,7 +72,6 @@ impl Environment {
     /// - 後: 変数ごとに `名前=値` と 0、最後にもう一つ 0 (変数が無ければ 0 が二つ) @test(sake::guests environ::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 変数の数と長さはどれでも (並べるだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     pub(in crate::win) fn block(&self) -> Vec<u8> {
         let mut block = Vec::new();
         for (name, value) in self.vars.values() {
@@ -100,7 +98,6 @@ enum Width {
 }
 
 /// 比べるための名前 (ASCII の英字を大文字に)。
-#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
 fn key(name: &[u8]) -> Vec<u8> {
     name.to_ascii_uppercase()
 }
@@ -180,7 +177,6 @@ fn set_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (u
 /// - 後: 932 は MultiByteToWideChar(932, 0) と同じ文字 (0 も一文字) の UTF-16 のバイト、1252 は MultiByteToWideChar(1252, 0) と同じ表の文字のバイト @test(sake::guests envw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], crate::run::CodePage) -> Result<Vec<u8>, End>)]
 fn widen(block: &[u8], code_page: crate::run::CodePage) -> Result<Vec<u8>, End> {
     let units: Vec<u16> = match code_page {
         crate::run::CodePage::Western => block.iter().map(|byte| crate::win::kernel32::codepage::western_unit(*byte)).collect(),

@@ -111,7 +111,6 @@ impl<M: Isa> Machine<'_, M> {
     /// - 後: 計算してある値 @test(x64_blocks_and_their_rewrites_match_the_reference)
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn(&Self, V128) -> Result<u128, Refused>)]
     pub(crate) fn vector(&self, value: V128) -> Result<u128, Refused> {
         match self.values.get(value.0.index()) {
             Some(Datum::Vector(vector)) => Ok(*vector),
@@ -157,14 +156,12 @@ impl<M: Isa> Machine<'_, M> {
 
 impl Machine<'_, X86> {
     /// 四つの値を下位の欄から並べた 128 ビット。
-    #[flux_rs::spec(fn(&Self, [Value; 4]) -> Result<u128, Refused>)]
     fn whole(&self, [a, b, c, d]: [Value; 4]) -> Result<u128, Refused> {
         Ok(u128::from(quad(self.value(a)?, self.value(b)?)) | (u128::from(quad(self.value(c)?, self.value(d)?)) << 64))
     }
 }
 
 /// 32 ビットの x86 の入口の状態 `cpu` の値。
-#[flux_rs::spec(fn(&Cpu, Input) -> u32)]
 fn entry(cpu: &Cpu, input: Input) -> u32 {
     match input {
         Input::Reg(reg) => cpu.reg(reg),
@@ -198,7 +195,6 @@ const fn bytes(width: Width) -> usize {
 }
 
 /// 書き込み `addr`・`len` がブロックの命令の範囲 `start..end` に重なるか。
-#[flux_rs::spec(fn(&Block, u32, usize) -> bool)]
 fn overlaps(block: &Block, addr: u32, len: usize) -> bool {
     let (start, end) = (u64::from(block.start), u64::from(block.end));
     let first = u64::from(addr);
@@ -208,7 +204,6 @@ fn overlaps(block: &Block, addr: u32, len: usize) -> bool {
 }
 
 /// 二つの 32 ビットの値を下位・上位とした 64 ビット。
-#[flux_rs::spec(fn(u32, u32) -> u64)]
 fn quad(low: u32, high: u32) -> u64 {
     (u64::from(high) << 32) | u64::from(low)
 }

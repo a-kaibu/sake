@@ -48,7 +48,6 @@ const UNKNOWN_FLAG: u32 = 0x100;
 /// - 後: REPLACE_EXISTING を含めば真 @kani(move_flags_replace)
 ///
 /// 篩型で絞らない: 旗はどの値でも (表を引くだけ)
-#[flux_rs::sig(fn(u32) -> Option<bool>)]
 const fn move_flags(flags: u32) -> Option<bool> {
     match flags {
         0 | MOVEFILE_COPY_ALLOWED | MOVEFILE_WRITE_THROUGH | UNKNOWN_FLAG => Some(false),
@@ -392,7 +391,6 @@ fn copy_locked(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, over: bool) -> Resu
 /// - 後: ファイルの印が `bits` のどれかを持つなら真、ディレクトリの印と覚えていない名前は偽 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(copied_marks)
 ///
 /// 篩型で絞らない: 立つ所はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<Marks>, u32) -> bool)]
 const fn guarded(marks: Option<Marks>, bits: u32) -> bool {
     match marks {
         Some(Marks::File(marks)) => marks.any(bits),
@@ -405,7 +403,6 @@ const fn guarded(marks: Option<Marks>, bits: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 元のファイルの印の `archived` と、在った先のファイルの印の和 @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests movecopy::the_default_host_matches_windows) @kani(copied_marks)
-#[flux_rs::spec(fn(Option<Marks>, Option<Marks>) -> Attributes)]
 const fn copied(source: Option<Marks>, target: Option<Marks>) -> Attributes {
     Marks::file_or(source, Attributes::FRESH_FILE).archived().joined(Marks::file_or(target, Attributes::FRESH_DIRECTORY))
 }

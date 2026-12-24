@@ -79,7 +79,6 @@ impl WindowPos {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(Self) -> Vec<u8>)]
     pub fn bytes(self) -> Vec<u8> {
         let [x, y, cx, cy] = self.rect.map(i32::cast_unsigned);
         crate::guest::le_bytes(&[self.hwnd.0, self.after, x, y, cx, cy, self.flags])
@@ -243,7 +242,6 @@ impl Send {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Hwnd, u32, u32, u32) -> Send)]
     pub const fn values(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Send {
         Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing }
     }
@@ -255,7 +253,6 @@ impl Send {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(OwnControl, u32, u32, u32) -> Send)]
     pub const fn control(control: OwnControl, message: u32, wparam: u32, lparam: u32) -> Send {
         Send { hwnd: control.hwnd(), message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing }
     }
@@ -450,7 +447,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
 /// - 後: 始めの 16 バイト @test(sake::guests formmove::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 中身はどの長さでも (足りなければ拒む)
-#[flux_rs::spec(fn(Option<&[u8]>) -> Result<[u8; 16], End>)]
 fn calc_client(contents: Option<&[u8]>) -> Result<[u8; 16], End> {
     contents.and_then(|bytes| bytes.first_chunk()).copied().ok_or(state("NCCALCSIZE_PARAMS"))
 }

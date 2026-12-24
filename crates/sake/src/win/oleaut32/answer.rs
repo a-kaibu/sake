@@ -45,13 +45,11 @@ impl From<End> for Stop {
 }
 
 /// 失敗の HRESULT `code` で終わる。
-#[flux_rs::spec(fn(u32) -> Stop)]
 pub(super) const fn failed(code: u32) -> Stop {
     Stop::Answer(Reply::Return(code))
 }
 
 /// 処理の答え `done` を API の答えにする。
-#[flux_rs::spec(fn(Result<u32, Stop>) -> Result<Reply, End>)]
 pub(super) fn settled(done: Result<u32, Stop>) -> Result<Reply, End> {
     match done {
         Ok(value) => Ok(Reply::Return(value)),
@@ -61,7 +59,6 @@ pub(super) fn settled(done: Result<u32, Stop>) -> Result<Reply, End> {
 }
 
 /// 番地 `start` から `offset` バイト後ろ。
-#[flux_rs::spec(fn(u32, u32) -> Va)]
 pub(super) const fn after(start: u32, offset: u32) -> Va {
     Va::new(start.wrapping_add(offset))
 }

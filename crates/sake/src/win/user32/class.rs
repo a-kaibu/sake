@@ -20,7 +20,6 @@ use crate::win::error::WinError;
 #[must_use]
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(Vec<u8>) -> Vec<u8>)]
 pub fn class_key(mut name: Vec<u8>) -> Vec<u8> {
     name.make_ascii_uppercase();
     name
@@ -124,7 +123,6 @@ fn register_class_ex(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: E
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Encoding, [u32; 12]) -> Result<Option<([u32; 10], u32)>, User32Case>)]
 const fn class_ex_fields(encoding: Encoding, fields: [u32; 12]) -> Result<Option<([u32; 10], u32)>, User32Case> {
     let [size, style, proc_addr, class_extra, window_extra, instance, icon, cursor, background, menu_name, class_name, small] = fields;
     match (encoding, size) {
@@ -240,7 +238,6 @@ pub(super) fn register_class_ex_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (u32,)) ->
 /// - 後: i386 の WNDCLASSEXW の 12 語。元の W の手続きと所有者、クラスの追加のバイト数 `extra`、照会した名前を返し、メニュー・小アイコンは 0 @test(sake::classexw measured_registration_rows_match_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Class, u32, u32) -> [u32; 12])]
 const fn wide_info(class: &Class, extra: u32, name: u32) -> [u32; 12] {
     [
         WNDCLASSEX_LEN, class.style, class.proc_addr, extra, class.window_extra, class.instance,
@@ -369,7 +366,6 @@ impl ClassExtra {
     /// - 後: 長さが `length` で、中身は 0 @test(sake::guests classlong::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 長さは登録が確かめる (確保するだけ)
-    #[flux_rs::spec(fn(u32) -> ClassExtra)]
     fn zeroed(length: u32) -> ClassExtra {
         ClassExtra { length, bytes: vec![0; crate::guest::host_len(length)].into() }
     }
@@ -380,7 +376,6 @@ impl ClassExtra {
     /// - 後: 登録した数 @test(sake::guests classlong::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 長さはどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn length(&self) -> u32 {
         self.length
     }
@@ -419,7 +414,6 @@ impl ClassExtra {
     /// - 後: その 4 バイト @test(sake::guests classlong::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲の外は `None`)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<[u8; 4]>)]
     pub(super) fn long(&self, offset: u32) -> Option<[u8; 4]> {
         self.bytes.get(usize::try_from(offset).ok()?..)?.first_chunk().copied()
     }
@@ -432,7 +426,6 @@ impl super::Local {
     /// - 後: 登録した追加のバイト数 (無ければ 0) @test(sake::guests classlong::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: アトムはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> u32)]
     pub(super) fn class_extra(&self, atom: u16) -> u32 {
         self.class_bytes.get(&atom).map_or(0, ClassExtra::length)
     }
@@ -460,7 +453,6 @@ impl User {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self, &[u8], u32) -> Option<u16>)]
     pub fn find_class(&self, key: &[u8], instance: u32) -> Option<u16> {
         self.local.classes.values().find(|class| *class.key == *key && class.instance == instance).map(|class| class.atom)
     }

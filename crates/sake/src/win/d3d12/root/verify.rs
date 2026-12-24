@@ -66,7 +66,6 @@ impl Stage {
     /// - 後: d3d12.h の番号の段 @test(sake::guests d3d12root::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの渡す番号はどの値でも
-    #[flux_rs::spec(fn(u32) -> Option<Stage>)]
     pub(super) const fn of(number: u32) -> Option<Stage> {
         Some(match number {
             0 => Stage::All,
@@ -87,7 +86,6 @@ impl Stage {
     /// - 後: D3D12_SHADER_VISIBILITY_ の後の名前 @test(sake::guests d3d12root::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    #[flux_rs::spec(fn(Self) -> &str)]
     pub(super) const fn name(self) -> &'static str {
         match self {
             Stage::All => "ALL",
@@ -234,7 +232,6 @@ impl Warning {
     /// - 後: Windows の文 @test(sake::guests d3d12root::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    #[flux_rs::spec(fn(Self) -> &str)]
     pub(in crate::win::d3d12) const fn text(self) -> &'static str {
         match self {
             Warning::NoConstants => "Root constants Num32BitValues should be > 0.\n",
@@ -251,7 +248,6 @@ pub(in crate::win::d3d12) struct Verified {
 
 impl Verified {
     /// 記述。
-    #[flux_rs::spec(fn(&Self) -> &Root<Body>)]
     pub(in crate::win::d3d12) const fn root(&self) -> &Root<Body> {
         &self.root
     }
@@ -263,7 +259,6 @@ impl Verified {
     /// - 後: 検査が残した知らせ @test(sake::guests d3d12root::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 欄を写すだけ
-    #[flux_rs::spec(fn(&Self) -> Option<Warning>)]
     pub(in crate::win::d3d12) const fn warning(&self) -> Option<Warning> {
         self.warning
     }
@@ -276,7 +271,6 @@ impl Verified {
 /// - 後: 検査を通った記述と、語の数が 0 の定数の知らせ @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 記述はどの値でも (拒むのが仕事)
-#[flux_rs::spec(fn(Root<Asked>) -> Result<Verified, Fault>)]
 pub(in crate::win::d3d12) fn verify(root: Root<Asked>) -> Result<Verified, Fault> {
     let local = root_flags(root.flags)?;
     let mut bound = Vec::new();
@@ -306,7 +300,6 @@ pub(in crate::win::d3d12) fn verify(root: Root<Asked>) -> Result<Verified, Fault
 /// - 後: 局所の署名か @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_root_flags_follow_the_masks)
 ///
 /// 篩型で絞らない: 旗はどの値でも
-#[flux_rs::spec(fn(u32) -> Result<bool, Fault>)]
 pub(super) const fn root_flags(flags: u32) -> Result<bool, Fault> {
     if flags & ROOT_FLAGS_REFUSED != 0 {
         return Err(Fault::RootFlags(flags));
@@ -324,7 +317,6 @@ pub(super) const fn root_flags(flags: u32) -> Result<bool, Fault> {
 /// - 後: 番号の段 @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 段はどの値でも
-#[flux_rs::spec(fn(u32, bool, Place) -> Result<Stage, Fault>)]
 const fn visible(visibility: u32, local: bool, place: Place) -> Result<Stage, Fault> {
     match Stage::of(visibility) {
         None => Err(Fault::Visibility(visibility, place)),
@@ -376,7 +368,6 @@ fn parameter_binds(body: &Body, stage: Stage, number: u32, bound: &mut Vec<Bindi
 /// - 後: 旗は 0 か DATA_* の一つ @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_descriptor_flags_take_one_data_flag)
 ///
 /// 篩型で絞らない: 旗はどの値でも
-#[flux_rs::spec(fn(u32) -> Result<(), Fault>)]
 pub(super) const fn descriptor_flags(flags: u32) -> Result<(), Fault> {
     if flags & !DATA != 0 {
         return Err(Fault::DescriptorFlags(flags));
@@ -394,7 +385,6 @@ pub(super) const fn descriptor_flags(flags: u32) -> Result<(), Fault> {
 /// - 後: サンプラーの範囲の旗は 0 か DESCRIPTORS_VOLATILE @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_range_flags_follow_the_kind)
 ///
 /// 篩型で絞らない: 旗と種類はどの値でも
-#[flux_rs::spec(fn(u32, u32) -> Result<(), Fault>)]
 pub(super) const fn range_flags(kind: u32, flags: u32) -> Result<(), Fault> {
     if flags & !(DESCRIPTORS_VOLATILE | DATA | BOUNDS_CHECKS) != 0 {
         return Err(Fault::RangeFlags(flags));
@@ -427,7 +417,6 @@ pub(super) const fn range_flags(kind: u32, flags: u32) -> Result<(), Fault> {
 /// - 後: 種類の族 @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも
-#[flux_rs::spec(fn(u32) -> Option<Class>)]
 const fn range_class(kind: u32) -> Option<Class> {
     match kind {
         0 => Some(Class::Srv),
@@ -454,7 +443,6 @@ pub(super) enum Next {
 /// - 後: どの範囲の登録も 32 ビットに収まる @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (拒むのが仕事)
-#[flux_rs::spec(fn(&[Range], u32) -> Result<(), Fault>)]
 fn table(ranges: &[Range], parameter: u32) -> Result<(), Fault> {
     let (mut samplers, mut others) = (false, false);
     let mut next = Next::At(0);
@@ -480,7 +468,6 @@ fn table(ranges: &[Range], parameter: u32) -> Result<(), Fault> {
 /// - 後: 数のある範囲は自分の位置に数を足した次。数の無い範囲の後は続けられない @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_ranges_stay_in_the_registers)
 ///
 /// 篩型で絞らない: 欄はどの値でも (拒むのが仕事)
-#[flux_rs::spec(fn(&Range, Next, Place) -> Result<Next, Fault>)]
 pub(super) fn placed(range: &Range, next: Next, place: Place) -> Result<Next, Fault> {
     if range.count == 0 {
         return Err(Fault::NoDescriptors(place));
@@ -510,7 +497,6 @@ pub(super) fn placed(range: &Range, next: Next, place: Place) -> Result<Next, Fa
 /// - 後: 旗が 0 なら枠の色はどの値でもよい @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (拒むのが仕事)
-#[flux_rs::spec(fn(&Sampler) -> Result<(), Fault>)]
 fn sampler_fields(sampler: &Sampler) -> Result<(), Fault> {
     if !filter_known(sampler.filter) {
         return Err(Fault::Filter);
@@ -546,7 +532,6 @@ fn sampler_fields(sampler: &Sampler) -> Result<(), Fault> {
 /// - 後: 旗が 0 なら何も見ない @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (拒むのが仕事)
-#[flux_rs::spec(fn(&Sampler) -> Result<(), Fault>)]
 fn sampler_flags(sampler: &Sampler) -> Result<(), Fault> {
     let flags = sampler.flags;
     if flags == 0 {
@@ -587,7 +572,6 @@ fn sampler_flags(sampler: &Sampler) -> Result<(), Fault> {
 /// - 後: 縮小・拡大・ミップの点と線形の八つか ANISOTROPIC に、還元の種類を足した 36 の値なら真 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_filters_are_the_thirty_six)
 ///
 /// 篩型で絞らない: フィルターはどの値でも
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn filter_known(filter: u32) -> bool {
     let base = filter & !FILTER_REDUCTION;
     base & !FILTER_LINEAR == 0 || base == FILTER_ANISOTROPIC
@@ -599,7 +583,6 @@ pub(super) const fn filter_known(filter: u32) -> bool {
 /// - 後: 0・0x14 と、それに最小・最大の還元を足した六つなら真 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_filters_are_the_thirty_six)
 ///
 /// 篩型で絞らない: フィルターはどの値でも
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn filter_unnormalized(filter: u32) -> bool {
     matches!(filter & !FILTER_REDUCTION, 0 | FILTER_MIN_MAG) && filter & FILTER_REDUCTION != FILTER_COMPARISON
 }
@@ -649,7 +632,6 @@ fn bind(bound: &mut Vec<Binding>, new: Binding) -> Result<(), Fault> {
 /// - 後: 新しい方が ALL なら ALL から段の番号の順。他は自分の段、ALL の順 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_overlap_is_symmetric)
 ///
 /// 篩型で絞らない: 登録はどの値でも
-#[flux_rs::spec(fn(&Binding, &Binding) -> Option<Turn>)]
 pub(super) fn meets(new: &Binding, old: &Binding) -> Option<Turn> {
     if new.class != old.class || new.space != old.space || new.first > old.last || old.first > new.last {
         return None;

@@ -40,7 +40,6 @@ impl Vertex {
     /// - 後: 語の並びの形 @test(sake::guests d3d9frame::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (分けるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     const fn from_fvf(fvf: u32) -> Option<Self> {
         match fvf {
             0x144 => Some(Vertex::Plain),
@@ -91,7 +90,6 @@ const FIXED_SAMPLER: [(u32, u32); 4] = [
 /// - 後: 状態の値の [`Pipeline::of`] @test(sake::guests d3d9draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 状態はどの値でも (測っていない組は拒む)
-#[flux_rs::spec(fn(&State, bool) -> Option<Pipeline>)]
 fn pipeline_of(state: &State, depth: bool) -> Option<Pipeline> {
     let render = |index: u32| state.word(Key::Render(index));
     let stage = |index: u32| state.word(Key::Stage(0, index));
@@ -127,7 +125,6 @@ fn pipeline_of(state: &State, depth: bool) -> Option<Pipeline> {
 /// - 後: 位置は 1/256 画素へ、半分は偶数へ丸めたもの @test(sake::guests d3d9draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (測っていない頂点は拒む)
-#[flux_rs::spec(fn(&[u8], Vertex) -> Option<Corner>)]
 fn corner(bytes: &[u8], vertex: Vertex) -> Option<Corner> {
     let mut words = bytes.as_chunks::<4>().0.iter().copied();
     let [x, y, z, rhw] = [words.next()?, words.next()?, words.next()?, words.next()?].map(f32::from_le_bytes);
@@ -152,7 +149,6 @@ fn corner(bytes: &[u8], vertex: Vertex) -> Option<Corner> {
 /// - 後: 状態の取り方で標本するテクスチャ @test(sake::guests d3d9draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(Shape, Rc<Vec<u8>>, Pipeline) -> Option<Sheet>)]
 fn sampled(shape: Shape, texels: Rc<Vec<u8>>, pipeline: Pipeline) -> Option<Sheet> {
     if pipeline.filter == Filter::Point && !(shape.width.is_power_of_two() && shape.height.is_power_of_two()) {
         return None;
@@ -208,7 +204,6 @@ impl Primitive {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 語はどの値でも (測っていない種類は拒む)
-    #[flux_rs::spec(fn(&str, u32) -> Result<Option<Self>, End>)]
     pub(super) fn from_word(api: &'static str, kind: u32) -> Result<Option<Self>, End> {
         match kind {
             0 | 7 => Ok(None),
@@ -226,7 +221,6 @@ impl Primitive {
     /// - 後: 並びなら三つずつ、帯と扇なら二つと一つずつ @kani(d3d9_vertex_counts)
     ///
     /// 篩型で絞らない: 個数はどの値でも (収まらなければ拒む)
-    #[flux_rs::spec(fn(Self, u32) -> Option<u32>)]
     pub(super) const fn vertices(self, count: u32) -> Option<u32> {
         match self {
             Primitive::List => count.checked_mul(3),
@@ -240,7 +234,6 @@ impl Primitive {
     /// - 後: 並びは続く三つずつ。帯は一つずつずらした三つで、奇数番は向きが揃うよう初めの二頂点を入れ替える。扇はどれも最初の頂点から始める @kani(d3d9_primitive_corners) @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (足りる頂点の番号かは [`triangles`] が見る)
-    #[flux_rs::spec(fn(Self, usize) -> [usize; 3])]
     pub(super) const fn numbers(self, index: usize) -> [usize; 3] {
         let (next, last) = (index.saturating_add(1), index.saturating_add(2));
         match self {
@@ -261,7 +254,6 @@ impl Primitive {
 /// - 後: 頂点の足りる限りの、描く順の三角形 @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9copy::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (足りなければ空)
-#[flux_rs::spec(fn(Primitive, usize) -> Vec<[usize; _]>)]
 fn triangles(kind: Primitive, count: usize) -> Vec<[usize; 3]> {
     let mut made = Vec::new();
     for index in 0..count {
@@ -403,7 +395,6 @@ pub(super) fn draw_primitive(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, start, co
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d9, &str, u32) -> Result<[u32; 3], End>)]
 pub(super) fn first_stream(d3d: &D3d9, api: &'static str, this: u32) -> Result<[u32; 3], End> {
     d3d.device(api, this)?.state.words(Key::Stream(0)).ok_or(state("三語でない頂点の流れ"))
 }

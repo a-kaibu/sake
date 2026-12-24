@@ -35,7 +35,6 @@ impl Address {
     /// - 後: 0 以上 `len` 未満で、内の番号は変わらない @test(sake::guests d3d9draw::the_default_host_matches_windows) @kani(d3d9_address_stays_inside)
     ///
     /// 篩型で絞らない: 番号はどの値でも (内へ写す)
-    #[flux_rs::spec(fn(Self, i32, i32) -> i32)]
     pub(super) fn index(self, index: i32, len: i32) -> i32 {
         // 内の番号は割り算をせずに返す。
         if (0..len).contains(&index) {
@@ -120,7 +119,6 @@ impl Plane {
     /// - 後: 冒頭の規則の順に単精度で求めた平面 @test(sake::guests d3d9coord::the_default_host_matches_windows) @test(sake::guests d3d9turn::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置と値はどの値でも (掛けて足すだけ)
-    #[flux_rs::spec(fn([[f32; _]; _], f32, [f32; _]) -> Self)]
     pub(super) fn new(places: [[f32; 2]; 3], twice: f32, values: [f32; 3]) -> Self {
         let [[px, py], [qx, qy], [rx, ry]] = places;
         let [p, q, r] = values;
@@ -138,7 +136,6 @@ impl Plane {
     /// - 後: 画素の中心の 0.5 を足した位置の値 @test(sake::guests d3d9coord::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 画素の位置はどの値でも (平面は全ての位置で定まる)
-    #[flux_rs::spec(fn(&Self, u16, u16) -> f32)]
     pub(super) fn at(&self, x: u16, y: u16) -> f32 {
         (self.constant + (f32::from(y) + 0.5) * self.down) + (f32::from(x) + 0.5) * self.across
     }
@@ -152,7 +149,6 @@ impl Plane {
     /// - 後: どの行でも同じ [`Plane::at`] の値 @test(sake::guests d3d9frame::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列はどの値でも (平面は全ての位置で定まる)
-    #[flux_rs::spec(fn(&Self, u16) -> Option<f32>)]
     pub(super) fn column(&self, x: u16) -> Option<f32> {
         (self.down == 0.0).then(|| self.at(x, 0))
     }
@@ -164,14 +160,12 @@ impl Plane {
     /// - 後: どの列でも同じ [`Plane::at`] の値 @test(sake::guests d3d9frame::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 行はどの値でも (平面は全ての位置で定まる)
-    #[flux_rs::spec(fn(&Self, u16) -> Option<f32>)]
     pub(super) fn row(&self, y: u16) -> Option<f32> {
         (self.across == 0.0).then(|| self.at(0, y))
     }
 }
 
 /// 単精度の値の床。
-#[flux_rs::spec(fn(f32) -> i32)]
 fn floor(value: f32) -> i32 {
     // 負でない値の床は小数部を除くだけで、数学の関数の呼び出しが要らない。
     if value >= 0.0 { trunc_i32(value) } else { trunc_i32(value.floor()) }
@@ -187,7 +181,6 @@ fn floor(value: f32) -> i32 {
 /// - 後: 端数の無い値 (128 の倍数) は [`shares`] と同じ @test(whole_texels_have_the_share_of_their_byte) @test(sake::guests d3d9alpha::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きい値も 1 を超える割合になるだけ
-#[flux_rs::spec(fn(u16) -> f32)]
 fn mixed_share(value: u16) -> f32 {
     let value = f32::from(value);
     (value + value * (1.0 / 255.0)) / 32_768.0
@@ -200,7 +193,6 @@ impl Texture<'_> {
     /// - 後: 座標から 0.5 を引いて 1/[`STEPS`] へ切り捨てた値の整数の部分と端数 @test(sake::guests d3d9coord::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 座標はどの値でも (収まらなければ端で止まる)
-    #[flux_rs::spec(fn(f32) -> (i32, i32))]
     fn step(at: f32) -> (i32, i32) {
         let step = floor((at - 0.5) * 32.0);
         (floor_div(step, STEPS), step.rem_euclid(STEPS))
@@ -213,7 +205,6 @@ impl Texture<'_> {
     /// - 後: [`Texture::sample`] の読む番号と同じ @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9coord::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 座標はどの値でも
-    #[flux_rs::spec(fn(&Self, f32, u16, Address) -> Option<usize>)]
     fn alone(&self, at: f32, len: u16, address: Address) -> Option<usize> {
         let index = match self.filter {
             Filter::Point => floor((at * 64.0 + 0.5).floor() / 64.0),
@@ -232,7 +223,6 @@ impl Texture<'_> {
     /// - 後: 幅の数のテクセル @test(sake::guests d3d9frame::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 座標はどの値でも
-    #[flux_rs::spec(fn(&Self, f32) -> Option<&[[u8; _]]>)]
     pub(super) fn line(&self, v: f32) -> Option<&[Channels<u8>]> {
         let [_, down] = self.address;
         let row = self.alone(v, self.height, down)?;
@@ -246,7 +236,6 @@ impl Texture<'_> {
     /// - 後: 幅より小さい番号 @test(sake::guests d3d9frame::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 座標はどの値でも
-    #[flux_rs::spec(fn(&Self, f32) -> Option<usize>)]
     pub(super) fn column(&self, u: f32) -> Option<usize> {
         let [across, _] = self.address;
         self.alone(u, self.width, across)
@@ -258,7 +247,6 @@ impl Texture<'_> {
     /// - 後: アルファの無い形式のアルファは 255 @test(sake::guests d3d9draw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどれも 8 ビット
-    #[flux_rs::spec(fn(&Self, [u8; _]) -> [u8; _])]
     pub(super) const fn color(&self, [blue, green, red, alpha]: Channels<u8>) -> Channels<u8> {
         [blue, green, red, if self.alpha { alpha } else { u8::MAX }]
     }
@@ -270,7 +258,6 @@ impl Texture<'_> {
     /// - 後: 冒頭の規則の色 @test(sake::guests d3d9coord::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 座標はどの値でも
-    #[flux_rs::spec(fn(&Self, f32, f32) -> [f32; _])]
     pub(super) fn sample(&self, u: f32, v: f32) -> Channels<f32> {
         if let (Some(line), Some(column)) = (self.line(v), self.column(u)) {
             return shares(self.color(line.get(column).copied().unwrap_or_default()));
@@ -303,7 +290,6 @@ impl Texture<'_> {
     /// - 後: 外の番号は [`Address::index`] で内へ写したテクセル。アルファの無い形式のアルファは 255 @test(sake::guests d3d9draw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (内へ写す)
-    #[flux_rs::spec(fn(&Self, i32, i32) -> [u8; _])]
     fn texel(&self, column: i32, row: i32) -> Channels<u8> {
         let [across, down] = self.address;
         let column = across.index(column, i32::from(self.width));

@@ -111,7 +111,6 @@ impl Bitmap {
     /// - 後: 源を持つビットマップならその一つ @test(sake::guests wicwrap::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn holds(&self) -> Vec<u32> {
         match self.pixels {
             Pixels::Held(_) | Pixels::Section { .. } => Vec::new(),
@@ -126,7 +125,6 @@ impl Bitmap {
     /// - 後: 読むだけの据え付けの間もできる @test(sake::guests wicbitmap::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (拒む)
-    #[flux_rs::spec(fn(&Self) -> Result<(), Refusal>)]
     pub(super) const fn readable(&self) -> Result<(), Refusal> {
         match self.locks {
             Locks::Free | Locks::Shared(_) => Ok(()),
@@ -172,7 +170,6 @@ impl Lock {
     /// - 後: 参照を一つ持つポインタ @test(sake::guests wicbitmap::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn bitmap(&self) -> u32 {
         self.bitmap
     }
@@ -199,7 +196,6 @@ fn bitmap_mut<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static str, th
 /// - 後: ビットマップを貸す @test(sake::guests wicbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<&Bitmap, End>)]
 fn bitmap_at<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c Bitmap, End> {
     if let Object::Bitmap(bitmap) = object(ctx, api, this)? { Ok(bitmap) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
@@ -210,7 +206,6 @@ fn bitmap_at<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
 /// - 後: 32 ビットの番地の計算 @test(sake::guests wicbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも
-#[flux_rs::spec(fn(Held, u32) -> u32)]
 const fn row_at(held: Held, y: u32) -> u32 {
     held.at.wrapping_add(held.stride.wrapping_mul(y))
 }
@@ -550,7 +545,6 @@ fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, x0, x1, y0, y1): 
 /// - 後: 据え付けの写し @test(sake::guests wicbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<Lock, End>)]
 fn lock_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Lock, End> {
     if let Object::Lock(lock) = object(ctx, api, this)? { Ok(lock.clone()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }

@@ -43,7 +43,6 @@ impl Names {
     /// - 後: `found` の順の名前と位置。確保は `text` と `rows` の一つずつ @test(names_share_one_buffer_and_find_their_exports)
     ///
     /// 篩型で絞らない: 位置はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&[(&str, u32)]) -> Names)]
     fn new(found: &[(&str, u32)]) -> Names {
         let mut text = String::with_capacity(found.iter().fold(0, |sum: usize, (name, _)| sum.saturating_add(name.len())));
         let mut rows = Vec::with_capacity(found.len());
@@ -61,7 +60,6 @@ impl Names {
     /// - 後: `at` 番目 (表の順) の名前と位置 @test(names_share_one_buffer_and_find_their_exports)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表の外なら None)
-    #[flux_rs::spec(fn(&Names, usize) -> Option<(&str, u32)>)]
     #[must_use]
     pub fn get(&self, at: usize) -> Option<(&str, u32)> {
         let &(end, position) = self.rows.get(at)?;
@@ -76,7 +74,6 @@ impl Names {
     /// - 後: 名前 `name` (大文字小文字を区別する) の最初の位置 @test(exports_are_read_by_name_ordinal_and_forward)
     ///
     /// 篩型で絞らない: 位置はどの値でも (覚えた値を返すだけ)
-    #[flux_rs::spec(fn(&Names, &str) -> Option<u32>)]
     fn find(&self, name: &str) -> Option<u32> {
         let mut at = 0usize;
         while let Some((entry, position)) = self.get(at) {
@@ -109,7 +106,6 @@ impl Exports {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<&Export>)]
     pub fn by_ordinal(&self, ordinal: u32) -> Option<&Export> {
         let index = ordinal.checked_sub(self.base)?;
         self.entries.get(host_len(index))?.as_ref()
@@ -117,7 +113,6 @@ impl Exports {
 }
 
 /// export のディレクトリ (`rva` から `len` バイト) を読む。
-#[flux_rs::spec(fn(&[u8], u32, u32) -> Result<Exports, PeError>)]
 pub(super) fn exports(contents: &[u8], rva: u32, len: u32) -> Result<Exports, PeError> {
     let bad = PeError::Malformed(Defect::Export);
     let end = rva.checked_add(len).ok_or(bad)?;
@@ -153,7 +148,6 @@ pub(super) fn exports(contents: &[u8], rva: u32, len: u32) -> Result<Exports, Pe
 }
 
 /// 転送先の名前 (`MODULE.Name`)。点が一つ以上あり、両側が空でない。
-#[flux_rs::spec(fn(&[u8], u32) -> Result<String, PeError>)]
 fn forward(contents: &[u8], rva: u32) -> Result<String, PeError> {
     let text = name_at(contents, rva)?;
     match text.rsplit_once('.') {

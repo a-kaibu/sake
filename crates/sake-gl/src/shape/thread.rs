@@ -26,7 +26,6 @@ impl End {
     ///
     /// 篩型で絞らない: どの色でも
     #[must_use]
-    #[flux_rs::spec(fn(&Corner, [f32; 4]) -> End)]
     pub fn new(corner: &Corner, scales: [f32; 4]) -> End {
         End { clip: corner.clip, color: zip(corner.color, scales, |color, scale| color * scale) }
     }
@@ -38,7 +37,6 @@ impl End {
 /// - 後: 左・右・下・上・手前・奥の順。外かは w と座標を直に比べる @test(threads_are_cut_by_the_view)
 ///
 /// 篩型で絞らない: 6 以上の番号は奥の面
-#[flux_rs::spec(fn([f32; 4], u8) -> (f32, bool))]
 fn wall([x, y, z, w]: [f32; 4], wall: u8) -> (f32, bool) {
     let along = match wall >> 1 {
         0 => x,
@@ -56,7 +54,6 @@ fn wall([x, y, z, w]: [f32; 4], wall: u8) -> (f32, bool) {
 ///
 /// 篩型で絞らない: どの値でも
 #[must_use]
-#[flux_rs::spec(fn([End; 2]) -> Option<([End; 2], [bool; 2])>)]
 pub fn within(ends: [End; 2]) -> Option<([End; 2], [bool; 2])> {
     let outside = |end: End| (0..6).map(move |at| wall(end.clip, at).1);
     let [first, second] = ends;
@@ -112,7 +109,6 @@ impl Dashes {
     /// - 後: 0 から 1。隣り合う二つのビットを、画素の掛かる割合で混ぜたもの @test(dashes_blend_neighbouring_bits)
     ///
     /// 篩型で絞らない: どの長さでも
-    #[flux_rs::spec(fn(Self, f32) -> f32)]
     fn keeps(self, length: f32) -> f32 {
         let factor = f32::from(self.factor);
         let start = (f32::from(self.phase.position) * factor + f32::from(self.phase.count)) - 0.5;
@@ -153,7 +149,6 @@ fn length(from: Place, to: Place) -> f32 {
 ///
 /// 篩型で絞らない: どの太さでも
 #[must_use]
-#[flux_rs::spec(fn(f32) -> f32)]
 pub fn thickness(width: f32) -> f32 {
     if width <= 0.5 {
         0.5
@@ -224,7 +219,6 @@ impl Gait {
     /// - 後: 一番上のビットが立っていれば斜めの一歩 @test(threads_fade_at_their_sides)
     ///
     /// 篩型で絞らない: どの値でも
-    #[flux_rs::spec(fn(&Self, u32) -> Pace)]
     const fn pace(&self, fraction: u32) -> Pace {
         if fraction >> 31 == 0 { self.little } else { self.big }
     }
@@ -271,7 +265,6 @@ pub struct Speck {
 /// - 後: 線を並べた列ごとに、始まりから一画素ずつ。割合は、横切る長さと両端からの長さと破線で決まり、0 なら渡さない @test(threads_fade_at_their_sides)
 ///
 /// 篩型で絞らない: どの色でも
-#[flux_rs::spec(fn([Place; 2], [[f32; 4]; 2], f32, Option<Dashes>, _))]
 pub fn specks([from, to]: [Place; 2], [first, second]: [[f32; 4]; 2], width: f32, dashes: Option<Dashes>, mut each: impl FnMut(&Speck)) {
     let (dx, dy, reach) = (to.x - from.x, to.y - from.y, length(from, to));
     let inverse = if reach == 0.0 { 0.0 } else { 1.0 / reach };
@@ -368,7 +361,6 @@ pub struct Fleck {
 /// - 後: 32768 から 65535 の単精度の値の、整数の部分と下の 8 ビット @test(thin_threads_split_two_pixels)
 ///
 /// 篩型で絞らない: どの座標でも
-#[flux_rs::spec(fn(f32) -> (i64, i64))]
 fn split(value: f32) -> (i64, i64) {
     let bits = value.to_bits();
     (i64::from((bits & 0x007f_ff00 | 0x0080_0000) >> 8), i64::from(bits & 0xff))
@@ -381,7 +373,6 @@ fn split(value: f32) -> (i64, i64) {
 ///
 /// 篩型で絞らない: どの値でも
 #[must_use]
-#[flux_rs::spec(fn(i32) -> u8)]
 pub const fn upper(value: i32) -> u8 {
     let [_, _, byte, _] = value.to_le_bytes();
     byte
@@ -393,7 +384,6 @@ pub const fn upper(value: i32) -> u8 {
 /// - 後: 一歩ごとに隣り合う二つの画素。二つの重みの和は 255 @test(thin_threads_split_two_pixels)
 ///
 /// 篩型で絞らない: どの色でも
-#[flux_rs::spec(fn([Place; 2], [[f32; 4]; 2], f32, [u32; 2], _))]
 pub fn flecks([from, to]: [Place; 2], [first, second]: [[f32; 4]; 2], scale: f32, [wide, high]: [u32; 2], mut each: impl FnMut(&Fleck)) {
     let far = |from: f32, to: f32| i64::from(to.to_bits()).saturating_sub(i64::from(from.to_bits()));
     let (dx, dy) = (far(from.x, to.x), far(from.y, to.y));

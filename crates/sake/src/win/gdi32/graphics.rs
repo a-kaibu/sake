@@ -38,7 +38,6 @@ pub(super) enum GraphicsStep {
 /// - 後: GM_COMPATIBLE は `Compatible`、0 と 3 以上は `OutOfRange` @kani(gdi_graphics_step)
 ///
 /// 篩型で絞らない: 形はどの値でも (値で分けるだけ)
-#[flux_rs::spec(fn(u32) -> Result<GraphicsStep, Gdi32Case>)]
 pub(super) const fn graphics_step(mode: u32) -> Result<GraphicsStep, Gdi32Case> {
     match mode {
         GM_COMPATIBLE => Ok(GraphicsStep::Compatible),

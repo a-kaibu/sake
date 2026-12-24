@@ -28,7 +28,6 @@ impl<'a> Rows<'a> {
     /// - 後: 上から `width` 画素ずつの行 (端数の画素は使わない)。`width` が 0 なら行は無い @test(replaced_rows_match_pointwise)
     ///
     /// 篩型で絞らない: 幅はどの値でも
-    #[flux_rs::spec(fn(&[u32], usize) -> Rows)]
     pub(super) fn packed(pixels: &'a [u32], width: usize) -> Rows<'a> {
         let count = pixels.len().checked_div(width).unwrap_or(0);
         let rows = (0..count).map(|at| at.saturating_mul(width)..at.saturating_add(1).saturating_mul(width)).collect();
@@ -41,7 +40,6 @@ impl<'a> Rows<'a> {
     /// # 契約
     /// - 拒む: 転送元が sw × sh の並びでないか、転送先の画素のどれかが転送元の一画素に決まらなければ (畳む縮小) `None`
     /// - 後: 部分の画素ごとに `scaled_pixel` と同じ値 @test(scaled_rows_match_pointwise)
-    #[flux_rs::spec(fn(&ScaledBlit, Area) -> Option<Rows>)]
     pub(super) fn scaled(job: &ScaledBlit<'a>, part: Area) -> Option<Rows<'a>> {
         let (width, height) = (usize::try_from(job.sw).ok()?, usize::try_from(job.sh).ok()?);
         if job.pixels.len() != width.checked_mul(height)? {
@@ -81,7 +79,6 @@ impl<'a> Rows<'a> {
     /// - 後: 行の画素の並び @test(replaced_rows_match_pointwise)
     ///
     /// 篩型で絞らない: 番号はどの値でも (無ければ拒む)
-    #[flux_rs::spec(fn(&Self, usize) -> Option<&[u32]>)]
     pub(super) fn row(&self, at: usize) -> Option<&[u32]> {
         self.pixels.get(self.rows.get(at)?.clone())
     }
@@ -103,7 +100,6 @@ impl<'a> Rows<'a> {
 /// - 後: 通常の伸縮転送と同じ転送元の画素番号 @test(scaled_rows_match_pointwise)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i64, i64, i64, u32, bool) -> Option<usize>)]
 fn mapped(at: i64, src: i64, dst: i64, mode: u32, other_unscaled: bool) -> Option<usize> {
     if !(0..dst).contains(&at) {
         return None;

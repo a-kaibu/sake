@@ -38,7 +38,6 @@ impl Style {
     ///
     /// # 契約
     /// - 後: 形式の集まり・家族・地域・太さ・傾き・幅・大きさで、線と間隔の無い書式 @test(sake::guests dwrange::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Format) -> Self)]
     fn of(format: &Format) -> Self {
         Self {
             collection: format.collection,
@@ -95,7 +94,6 @@ impl Layout {
     /// - 後: 全体が形式の書式のレイアウト @test(sake::guests dwrange::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの値はどの値でも (範囲を確かめるだけ)
-    #[flux_rs::spec(fn((u32, Format), Vec<u16>, [u32; 2], Option<Compatible>) -> Option<Self>)]
     pub(in crate::win::dwrite) fn new((factory, format): (u32, Format), text: Vec<u16>, sides: [u32; 2], compatible: Option<Compatible>) -> Option<Self> {
         let styles = Spans::new(Style::of(&format));
         sides.iter().all(|side| real::not_negative(*side)).then_some(Self { factory, text, format, sides, parted: false, styles, compatible })

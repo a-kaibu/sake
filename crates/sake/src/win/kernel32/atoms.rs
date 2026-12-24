@@ -113,7 +113,6 @@ impl Atoms {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self, &[u16]) -> Option<u16>)]
     pub fn find(&self, name: &[u16]) -> Option<u16> {
         for (index, entry) in self.entries.iter().enumerate() {
             if let Some(entry) = entry
@@ -191,7 +190,6 @@ impl Atoms {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> Option<&[u16]>)]
     pub fn name(&self, atom: u16) -> Option<&[u16]> {
         let entry = self.entries.get(index_of(atom)?)?.as_ref()?;
         Some(&entry.name)
@@ -205,13 +203,11 @@ impl Atoms {
 }
 
 /// 位置 `index` の番号。
-#[flux_rs::spec(fn(usize) -> Option<u16>)]
 fn atom_of(index: usize) -> Option<u16> {
     FIRST_STRING_ATOM.checked_add(u16::try_from(index).ok()?)
 }
 
 /// 番号 `atom` の位置。
-#[flux_rs::spec(fn(u16) -> Option<usize>)]
 fn index_of(atom: u16) -> Option<usize> {
     atom.checked_sub(FIRST_STRING_ATOM).map(usize::from)
 }
@@ -255,7 +251,6 @@ pub(crate) fn read_atom_name(process: ProcessId, env: &mut Env<'_>, api: &'stati
 /// - 後: `a` から `z` は大文字、他はそのまま @kani(atom_names) @test(sake::guests atomsw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はゲストの値で、どの値もとる
-#[flux_rs::spec(fn(u16) -> u16)]
 const fn folded(unit: u16) -> u16 {
     match unit {
         0x61..=0x7A => unit ^ 0x20,
@@ -269,7 +264,6 @@ const fn folded(unit: u16) -> u16 {
 /// - 後: 長さと、ASCII の小文字を大文字にした単位が同じなら真 @kani(atom_names) @test(sake::guests atomsw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[u16], &[u16]) -> bool)]
 fn same_name(a: &[u16], b: &[u16]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(one, other)| folded(*one) == folded(*other))
 }
@@ -281,7 +275,6 @@ fn same_name(a: &[u16], b: &[u16]) -> bool {
 /// - 後: 数字を左から読んだ値 (32 ビットを超えた桁は捨てる) @kani(atom_numbers) @test(sake::guests atomsw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u16]) -> Option<u32>)]
 fn number_of(text: &[u16]) -> Option<u32> {
     let (hash, digits) = text.split_first()?;
     if *hash != u16::from(b'#') || digits.is_empty() {
@@ -301,7 +294,6 @@ fn number_of(text: &[u16]) -> Option<u32> {
 /// - 後: 空は `Empty`、255 単位を超えれば `Long`。"#10 進" は 1 から 0xBFFF なら `Integer`、他は `ReservedText`。残りは `Text` @test(sake::guests atomsw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (分けるだけ)
-#[flux_rs::spec(fn(Vec<u16>) -> Named)]
 fn classify(text: Vec<u16>) -> Named {
     if text.is_empty() {
         return Named::Empty;
@@ -450,7 +442,6 @@ enum Copy {
 /// - 後: 大きさ 0 は ERROR_MORE_DATA。プロセスの表は大きさ 1 が ERROR_INSUFFICIENT_BUFFER、他は大きさ - 1 文字までと終わりの 0 で成功。グローバルの表の A 版は入り切らなければ大きさ - 1 文字と終わりの 0 を書いて断り、W 版は負の大きさが ERROR_INSUFFICIENT_BUFFER、他は大きさの文字までを書いて成功 (終わりの 0 は入るときだけ)。W 版の他は、負の大きさは足りる大きさ @kani(atom_copies) @test(sake::guests atomsw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはゲストの値で、どの値もとる
-#[flux_rs::spec(fn(Scope, Chars, usize, u32) -> Copy)]
 fn copy_plan(scope: Scope, chars: Chars, len: usize, size: u32) -> Copy {
     if size == 0 {
         return Copy::Refused(WinError::MORE_DATA);

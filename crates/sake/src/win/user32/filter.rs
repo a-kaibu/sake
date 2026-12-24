@@ -44,7 +44,6 @@ pub struct MessageFilter {
 
 impl MessageFilter {
     /// `message` の状態。
-    #[flux_rs::spec(fn(&MessageFilter, u16) -> Option<Entry>)]
     fn entry(&self, message: u16) -> Option<Entry> {
         self.entries.binary_search_by_key(&message, |&(key, _)| key).ok().and_then(|at| self.entries.get(at)).map(|&(_, entry)| entry)
     }
@@ -80,7 +79,6 @@ pub enum Outcome {
 ///   あれば [`Entry::Removed`] になり、除いた後なら [`Outcome::Invalid`] (guest/msgfilter.golden) @kani(user_message_filter_outcome) @test(sake::guests msgfilter::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, Option<Entry>) -> Result<Outcome, User32Case>)]
 pub fn outcome(message: u32, flag: u32, entry: Option<Entry>) -> Result<Outcome, User32Case> {
     if flag > 3 {
         return Err(User32Case::MessageFilterFlagUnmeasured);

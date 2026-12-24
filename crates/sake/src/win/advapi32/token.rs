@@ -85,7 +85,6 @@ pub(super) enum Answer {
 ///   (guest/tokenlevel.golden)、上げていれば 2・1 (guest/runas.golden の child)・0x3000 (scripts/ci/windows-2025/tokenlevel.diff) @kani(advapi_token_answer) @test(sake::guests token::the_default_host_matches_windows) @test(sake::guests runas::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32, bool) -> Option<Answer>)]
 pub(super) const fn token_answer(access: u32, class: u32, length: u32, elevated: bool) -> Option<Answer> {
     if access & TOKEN_QUERY == 0 {
         return None;
@@ -109,7 +108,6 @@ pub(super) const fn token_answer(access: u32, class: u32, length: u32, elevated:
 /// - 後: SID の番地 (置き場の 8 バイト先)、属性 SE_GROUP_INTEGRITY | SE_GROUP_INTEGRITY_ENABLED (0x60)、S-1-16-`level` の SID (版 1・部分 1 つ・権限 16・部分) @kani(advapi_token_label) @test(sake::guests tokenlevel::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (番地は回す)
-#[flux_rs::spec(fn(u32, u32) -> [u32; 5])]
 const fn label_words(buffer: u32, level: u32) -> [u32; 5] {
     [buffer.wrapping_add(8), 0x60, u32::from_le_bytes([1, 1, 0, 0]), u32::from_le_bytes([0, 0, 0, 16]), level]
 }

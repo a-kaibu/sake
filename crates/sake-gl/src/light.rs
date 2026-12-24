@@ -37,7 +37,6 @@ impl Scales {
     ///
     /// 篩型で絞らない: 形式が決める
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> [f32; 4])]
     pub const fn get(self) -> [f32; 4] {
         self.0
     }
@@ -59,7 +58,6 @@ impl Scales {
     ///
     /// 篩型で絞らない: ゲストの渡すどの色でも
     #[must_use]
-    #[flux_rs::spec(fn(Self, [f32; 4]) -> [f32; 4])]
     pub fn round_trip(self, color: [f32; 4]) -> [f32; 4] {
         let Scales([a, b, c, d]) = self;
         let [red, green, blue, alpha] = color;
@@ -80,7 +78,6 @@ impl Glow {
     ///
     /// 篩型で絞らない: ゲストの渡すどの色でも
     #[must_use]
-    #[flux_rs::spec(fn([f32; 4]) -> Glow)]
     pub const fn new(color: [f32; 4]) -> Glow {
         Glow(color)
     }
@@ -92,7 +89,6 @@ impl Glow {
     ///
     /// 篩型で絞らない: どの倍率でも
     #[must_use]
-    #[flux_rs::spec(fn(Self, Scales) -> [f32; 4])]
     pub const fn scaled(self, scales: Scales) -> [f32; 4] {
         let (Glow([red, green, blue, alpha]), Scales([a, b, c, d])) = (self, scales);
         [red * a, green * b, blue * c, alpha * d]
@@ -105,7 +101,6 @@ impl Glow {
     ///
     /// 篩型で絞らない: どの倍率でも
     #[must_use]
-    #[flux_rs::spec(fn(Self, Scales) -> [f32; 4])]
     pub fn shown(self, scales: Scales) -> [f32; 4] {
         scales.round_trip(self.0)
     }
@@ -234,7 +229,6 @@ impl Material {
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, MaterialColor, Scales) -> [f32; 4])]
     pub fn color(&self, which: MaterialColor, scales: Scales) -> [f32; 4] {
         match which {
             MaterialColor::Ambient => self.ambient,
@@ -438,7 +432,6 @@ impl Lighting {
     ///
     /// 篩型で絞らない: ゲストの渡すどの語でも (光でない語は拒む)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32) -> Option<(usize, Light)>)]
     pub fn numbered(&self, word: u32) -> Option<(usize, Light)> {
         let index = usize::try_from(word.checked_sub(LIGHT0)?).ok()?;
         Some((index, *self.lights.get(index)?))
@@ -493,7 +486,6 @@ impl Lighting {
 /// - 後: 表は `change` に表の面を、裏は裏の面を渡した答え @test(tracked_colors_ignore_material_calls)
 ///
 /// 篩型で絞らない: どの材質でも (渡して答えを並べるだけ)
-#[flux_rs::spec(fn<F>([Material; 2], F) -> [Material; 2])]
 fn by_side<F: Fn(Face, Material) -> Material>([front, back]: [Material; 2], change: F) -> [Material; 2] {
     [change(Face::Front, front), change(Face::Back, back)]
 }

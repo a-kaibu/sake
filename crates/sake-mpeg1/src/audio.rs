@@ -39,7 +39,6 @@ impl Steps {
     /// - 後: 65536 / 段の数 * 2^(1 - `scale`/3) (表 3-B.1) を小数 9 桁に丸めた大きさ。予約の符号 63 は 0 @test(scales_fall_by_a_third_of_a_power)
     ///
     /// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Self, u32) -> f32)]
     fn unit(self, scale: u32) -> f32 {
         let base = match scale % 3 {
             _ if scale >= 63 => return 0.0,
@@ -58,7 +57,6 @@ impl Steps {
     /// - 後: `code` - (段の数 - 1) / 2 @test(frames_decode_to_the_measured_samples)
     ///
     /// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Self, u16) -> f32)]
     fn centred(self, code: u16) -> f32 {
         f32::from(code) - f32::from(self.levels / 2)
     }
@@ -70,7 +68,6 @@ impl Steps {
 /// - 後: 詰めた量子化 @test(frames_decode_to_the_measured_samples)
 ///
 /// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16, u32) -> Steps)]
 const fn grouped(levels: u16, bits: u32) -> Steps {
     Steps { levels, bits, grouped: true }
 }
@@ -81,7 +78,6 @@ const fn grouped(levels: u16, bits: u32) -> Steps {
 /// - 後: 詰めない量子化 @test(frames_decode_to_the_measured_samples)
 ///
 /// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16, u32) -> Steps)]
 const fn single(levels: u16, bits: u32) -> Steps {
     Steps { levels, bits, grouped: false }
 }
@@ -231,7 +227,6 @@ impl Audio {
     /// - 後: まだ一つも標本を出していない復号器 @test(frames_decode_to_the_measured_samples)
     ///
     /// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Vec<u8>) -> Result<Audio, Broken>)]
     pub fn open(stream: Vec<u8>) -> Result<Audio, Broken> {
         let header = Header::read(&mut Bits::new(&stream))?;
         Ok(Audio { stream, at: 0, header, synthesis: [Synthesis::new(), Synthesis::new()], kernel: Kernel::new() })
@@ -267,7 +262,6 @@ impl Audio {
     ///
     /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub const fn unread(&self) -> usize {
         self.stream.len().saturating_sub(self.at)
     }
@@ -321,7 +315,6 @@ impl Audio {
 ///
 /// 篩型で絞らない: 組はどの長さでも (読むだけ)
 #[must_use]
-#[flux_rs::spec(fn(&[Payload]) -> Option<Ticks>)]
 pub fn sound_end(payloads: &[Payload]) -> Option<Ticks> {
     let last = payloads.iter().rposition(|payload| payload.start.is_some())?;
     let from = payloads.get(last..)?;
@@ -339,7 +332,6 @@ pub fn sound_end(payloads: &[Payload]) -> Option<Ticks> {
 /// - 後: 終わりまで揃ったフレームの数 (1 以上) @test(the_sound_ends_after_its_last_frame)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<(u64, u32)>)]
 fn run_of_frames(data: &[u8]) -> Option<(u64, u32)> {
     let mut rest = data;
     let mut frames = 0_u64;

@@ -38,7 +38,6 @@ use crate::engine::{JsEngine, SCRATCH, load_word, memory, store_word, wide_compu
 use crate::host::{JsClock, JsHost, JsInput};
 
 /// 数 `calls` を一つ増やす。
-#[flux_rs::spec(fn(&Cell<u64>) -> ())]
 fn count(calls: &Cell<u64>) {
     calls.set(calls.get().wrapping_add(1));
 }
@@ -72,7 +71,6 @@ thread_local! {
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 番号はどの値でも (JavaScript との境界を渡るだけ)
-#[flux_rs::spec(fn(usize, u32) -> *mut u8)]
 pub extern "C" fn sake_capture(len: usize, limit: u32) -> *mut u8 {
     CAPTURE.with(|capture| {
         let mut capture = capture.borrow_mut();
@@ -90,7 +88,6 @@ pub extern "C" fn sake_capture(len: usize, limit: u32) -> *mut u8 {
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 番号はどの値でも (JavaScript との境界を渡るだけ)
-#[flux_rs::spec(fn(usize) -> *mut u8)]
 pub extern "C" fn sake_input(len: usize) -> *mut u8 {
     INPUT.with(|input| fresh(input, len))
 }
@@ -104,7 +101,6 @@ pub extern "C" fn sake_input(len: usize) -> *mut u8 {
 /// # 契約
 /// - 後: 16 ビットに収まれば `fold_unit` の写し、他は `unit` そのまま @test(node_names_are_matched_with_the_measured_upper_table)
 #[unsafe(no_mangle)]
-#[flux_rs::sig(fn(u32) -> u32)]
 pub extern "C" fn sake_fold_unit(unit: u32) -> u32 {
     u16::try_from(unit).map_or(unit, |unit| u32::from(sake::host::fold_unit(unit)))
 }
@@ -116,7 +112,6 @@ pub extern "C" fn sake_fold_unit(unit: u32) -> u32 {
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (決まった場所や値を返すだけ)
-#[flux_rs::spec(fn() -> *const u8)]
 pub extern "C" fn sake_output() -> *const u8 {
     OUTPUT.with(|output| output.borrow().as_ptr())
 }
@@ -128,7 +123,6 @@ pub extern "C" fn sake_output() -> *const u8 {
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-#[flux_rs::spec(fn() -> usize)]
 pub extern "C" fn sake_output_len() -> usize {
     OUTPUT.with(|output| output.borrow().len())
 }
@@ -139,7 +133,6 @@ fn set_output(text: &str) {
 }
 
 /// 出力の領域を `bytes` にする。
-#[flux_rs::spec(fn(&[u8]) -> ())]
 fn set_output_bytes(bytes: &[u8]) {
     OUTPUT.with(|output| {
         let mut output = output.borrow_mut();
@@ -155,7 +148,6 @@ fn set_output_bytes(bytes: &[u8]) {
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (決まった場所や値を返すだけ)
-#[flux_rs::spec(fn() -> usize)]
 pub extern "C" fn sake_jit_adapter() -> usize {
     set_output_bytes(&adapter::module());
     sake_output_len()
@@ -168,14 +160,12 @@ pub extern "C" fn sake_jit_adapter() -> usize {
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (決まった場所や値を返すだけ)
-#[flux_rs::spec(fn() -> usize)]
 pub extern "C" fn sake_jit_chain() -> usize {
     set_output_bytes(&sake_wasm::chain::module());
     sake_output_len()
 }
 
 /// 演算 `import` の口の答え: 一語目を返し、二語目を `jit_high` のために覚える。
-#[flux_rs::spec(fn(Import, &[i32]) -> i64)]
 fn answer(import: Import, args: &[i32]) -> i64 {
     HELPER_CALLS.with(count);
     let [low, high] = adapter::answer(import, args);
@@ -221,7 +211,6 @@ arith! {
 ///
 /// 篩型で絞らない: 引数はどの値でも (知らない番号なら断る答え)
 #[unsafe(no_mangle)]
-#[flux_rs::spec(fn(i32, i32, i64, i32, i64, i32) -> i64)]
 pub extern "C" fn sake_jit_float(op: i32, control: i32, a: i64, a_exponent: i32, b: i64, b_exponent: i32) -> i64 {
     HELPER_CALLS.with(count);
     let float::Answer { value, meta } = float::answer([op, control], [(a, a_exponent), (b, b_exponent)]);
@@ -236,7 +225,6 @@ pub extern "C" fn sake_jit_float(op: i32, control: i32, a: i64, a_exponent: i32,
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (決まった場所や値を返すだけ)
-#[flux_rs::spec(fn() -> i64)]
 pub extern "C" fn sake_jit_high() -> i64 {
     HIGH.with(Cell::get)
 }
@@ -248,7 +236,6 @@ pub extern "C" fn sake_jit_high() -> i64 {
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-#[flux_rs::spec(fn(u32, u32) -> i64)]
 pub extern "C" fn sake_jit_load(addr: u32, len: u32) -> i64 {
     MEMORY_CALLS.with(count);
     load_word(addr, len)
@@ -261,7 +248,6 @@ pub extern "C" fn sake_jit_load(addr: u32, len: u32) -> i64 {
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-#[flux_rs::spec(fn(u32, u32, u32, u32) -> i32)]
 pub extern "C" fn sake_jit_store(addr: u32, len: u32, value: u32, running: u32) -> i32 {
     MEMORY_CALLS.with(count);
     store_word(addr, len, value, running)
@@ -274,7 +260,6 @@ pub extern "C" fn sake_jit_store(addr: u32, len: u32, value: u32, running: u32) 
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (決まった場所や値を返すだけ)
-#[flux_rs::spec(fn() -> *mut u8)]
 pub extern "C" fn sake_jit_scratch() -> *mut u8 {
     SCRATCH.with(|scratch| scratch.as_ptr().cast::<u8>())
 }
@@ -287,7 +272,6 @@ pub extern "C" fn sake_jit_scratch() -> *mut u8 {
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-#[flux_rs::spec(fn(u32, u32, u32, u32) -> i32)]
 pub extern "C" fn sake_jit_memory(load: u32, addr: u32, len: u32, running: u32) -> i32 {
     MEMORY_CALLS.with(count);
     memory(load != 0, addr, len, running)
@@ -300,7 +284,6 @@ pub extern "C" fn sake_jit_memory(load: u32, addr: u32, len: u32, running: u32) 
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 番地はどの値でも (64 ビットで回る)
-#[flux_rs::spec(fn(u32, u64, u32, u64) -> i32)]
 pub extern "C" fn sake_jit_wide_memory(load: u32, addr: u64, len: u32, running: u64) -> i32 {
     MEMORY_CALLS.with(count);
     wide_memory(load != 0, addr, len, running)
@@ -313,14 +296,12 @@ pub extern "C" fn sake_jit_wide_memory(load: u32, addr: u64, len: u32, running: 
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 引数はどの値でも (知らない番号は trap する)
-#[flux_rs::spec(fn(u32, u64, u64, u64) -> u64)]
 pub extern "C" fn sake_jit_wide_compute(code: u32, a: u64, b: u64, c: u64) -> u64 {
     HELPER_CALLS.with(count);
     wide_compute(code, a, b, c).unwrap_or_else(|| core::arch::wasm32::unreachable())
 }
 
 /// 実行の結果 `outcome` と、翻訳したなら翻訳の数 `stats` を一行に一つずつ書いた報告。
-#[flux_rs::spec(fn(&Outcome, Option<(Stats, usize, usize)>) -> String)]
 fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
     let mut text = format!(
         "end {:?}\nsteps {}\ntime {}\npeak_guest_bytes {}\nmemory_calls {}\nhelper_calls {}\n",
@@ -336,7 +317,6 @@ fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
 }
 
 /// 翻訳したなら、翻訳の数 `stats` を一行に一つずつ書いたもの。翻訳していなければ空。
-#[flux_rs::spec(fn(Option<(Stats, usize, usize)>) -> String)]
 fn stats_lines(stats: Option<(Stats, usize, usize)>) -> String {
     let Some((stats, blocks, bytes)) = stats else { return String::new() };
     format!(
@@ -356,7 +336,6 @@ fn stats_lines(stats: Option<(Stats, usize, usize)>) -> String {
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
-#[flux_rs::spec(fn(u32, u64, u32, u32, u32) -> u32)]
 pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench: u32, code_page: u32) -> u32 {
     execute(translate, step_limit, speakers, bench, code_page, Record::Off)
 }
@@ -371,7 +350,6 @@ pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
-#[flux_rs::spec(fn(u32, u64, u32, u32, u64, u32) -> u32)]
 pub extern "C" fn sake_run_profiled(translate: u32, step_limit: u64, speakers: u32, bench: u32, every: u64, code_page: u32) -> u32 {
     execute(translate, step_limit, speakers, bench, code_page, Record::On(NonZeroU64::new(every)))
 }
@@ -383,7 +361,6 @@ pub extern "C" fn sake_run_profiled(translate: u32, step_limit: u64, speakers: u
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-#[flux_rs::spec(fn() -> usize)]
 pub extern "C" fn sake_profile() -> usize {
     let text = PROFILE.with(|profile| core::mem::take(&mut *profile.borrow_mut()));
     set_output(&text);
@@ -420,7 +397,6 @@ fn measured<X: Executor>(host: &mut JsHost, executor: X, exe: &[u8], options: Op
 }
 
 /// [`sake_run`] と [`sake_run_profiled`] の中身。
-#[flux_rs::spec(fn(u32, u64, u32, u32, u32, Record) -> u32)]
 fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, code_page: u32, record: Record) -> u32 {
     let exe = INPUT.with(taken);
     MEMORY_CALLS.with(|calls| calls.set(0));
@@ -495,7 +471,6 @@ impl Beside {
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 番号はどの値でも (JavaScript との境界を渡るだけ)
-#[flux_rs::spec(fn(u32, usize, usize) -> *mut u8)]
 pub extern "C" fn sake_beside(font: u32, name: usize, len: usize) -> *mut u8 {
     BESIDE.with(|beside| {
         let mut beside = beside.borrow_mut();
@@ -513,7 +488,6 @@ pub extern "C" fn sake_beside(font: u32, name: usize, len: usize) -> *mut u8 {
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
-#[flux_rs::spec(fn(u64) -> u32)]
 pub extern "C" fn sake_run_scenes(step_limit: u64) -> u32 {
     let exe = INPUT.with(taken);
     let words = ARGUMENTS.with(taken);
@@ -533,7 +507,6 @@ pub extern "C" fn sake_run_scenes(step_limit: u64) -> u32 {
 /// - 後: 動かした台本の報告 @test(a_scene_program_on_node_reports_the_same_as_the_native_host)
 ///
 /// 篩型で絞らない: 切れ端と数はどの値でも (使えないものは断る)
-#[flux_rs::spec(fn(&[u8], &[u8], &[Beside], u64) -> Result<String, String>)]
 fn played(exe: &[u8], words: &[u8], beside: &[Beside], step_limit: u64) -> Result<String, String> {
     let words = core::str::from_utf8(words).map_err(|error| format!("引数が UTF-8 でない: {error}"))?;
     let [name, code_page, screen, program] = words.split('\0').collect::<Vec<_>>().try_into().map_err(|words: Vec<&str>| format!("引数の数が 4 でない: {}", words.len()))?;
@@ -564,7 +537,6 @@ fn played(exe: &[u8], words: &[u8], beside: &[Beside], step_limit: u64) -> Resul
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 番号はどの値でも (JavaScript との境界を渡るだけ)
-#[flux_rs::spec(fn(usize) -> *mut u8)]
 pub extern "C" fn sake_arguments(len: usize) -> *mut u8 {
     ARGUMENTS.with(|arguments| fresh(arguments, len))
 }
@@ -576,13 +548,11 @@ pub extern "C" fn sake_arguments(len: usize) -> *mut u8 {
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 番号はどの値でも (JavaScript との境界を渡るだけ)
-#[flux_rs::spec(fn(usize) -> *mut u8)]
 pub extern "C" fn sake_standard_input(len: usize) -> *mut u8 {
     STANDARD_INPUT.with(|bytes| fresh(bytes, len))
 }
 
 /// 領域 `region` を 0 の `len` バイトにし、その先頭を返す。
-#[flux_rs::spec(fn(&RefCell<Vec<u8>>, usize) -> *mut u8)]
 fn fresh(region: &RefCell<Vec<u8>>, len: usize) -> *mut u8 {
     let mut region = region.borrow_mut();
     region.clear();
@@ -591,13 +561,11 @@ fn fresh(region: &RefCell<Vec<u8>>, len: usize) -> *mut u8 {
 }
 
 /// 領域 `region` のバイトを取り出し、空にする。
-#[flux_rs::spec(fn(&RefCell<Vec<u8>>) -> Vec<u8>)]
 fn taken(region: &RefCell<Vec<u8>>) -> Vec<u8> {
     core::mem::take(&mut *region.borrow_mut())
 }
 
 /// 呼び出しの数を 0 に戻し、入力の領域の実行ファイルと、引数の領域を取り出す。
-#[flux_rs::spec(fn() -> (Vec<u8>, Vec<u8>))]
 fn command() -> (Vec<u8>, Vec<u8>) {
     MEMORY_CALLS.with(|calls| calls.set(0));
     HELPER_CALLS.with(|calls| calls.set(0));
@@ -605,7 +573,6 @@ fn command() -> (Vec<u8>, Vec<u8>) {
 }
 
 /// 番号 `translate` の、64 ビットの翻訳の形。
-#[flux_rs::spec(fn(u32) -> Result<Option<Profile>, String>)]
 fn wide_profile(translate: u32) -> Result<Option<Profile>, String> {
     match translate {
         0 => Ok(None),
@@ -622,7 +589,6 @@ fn wide_translator<I: Arch>(profile: Profile) -> Result<WideJit<I, JsEngine<Addr
 }
 
 /// 64 ビットの翻訳の数と、置いているブロックの数とバイト数。
-#[flux_rs::spec(fn<I>(&WideJit<I, JsEngine<Addr64>>) -> (Stats, usize, usize))]
 fn wide_counts<I: Arch>(jit: &WideJit<I, JsEngine<Addr64>>) -> (Stats, usize, usize) {
     (jit.0.stats(), jit.0.blocks(), jit.0.bytes())
 }
@@ -639,7 +605,6 @@ fn settled<T>(ran: Result<T, String>) -> Option<T> {
 }
 
 /// 終わったコマンドの報告を出力の領域へ書く。
-#[flux_rs::spec(fn<E>(&E, u64, Option<(Stats, usize, usize)>))]
 fn report_command<E: core::fmt::Debug>(end: &E, steps: u64, stats: Option<(Stats, usize, usize)>) {
     let mut text = format!("end {end:?}\nsteps {steps}\nmemory_calls {}\nhelper_calls {}\n", MEMORY_CALLS.with(Cell::get), HELPER_CALLS.with(Cell::get));
     text.push_str(&stats_lines(stats));
@@ -660,7 +625,6 @@ fn signaled(number: u8) -> u32 {
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
-#[flux_rs::spec(fn(u32, u64) -> u32)]
 pub extern "C" fn sake_run_mac(translate: u32, step_limit: u64) -> u32 {
     let (exe, words) = command();
     let mut arguments: Vec<&[u8]> = Vec::new();
@@ -727,7 +691,6 @@ fn run_linux(translate: u32, abi: Abi, exe: &[u8], input: &mut JsInput, contents
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
-#[flux_rs::spec(fn(u32, u64) -> u32)]
 pub extern "C" fn sake_run_linux(translate: u32, step_limit: u64) -> u32 {
     let (exe, words) = command();
     let mut input = JsInput::new(STANDARD_INPUT.with(taken));

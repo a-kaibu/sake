@@ -27,13 +27,11 @@ pub(super) struct ScalarFact {
 pub(crate) const HALVES: usize = 16;
 
 /// 半分の番号: XMM `xmm` の欄 `lane` を含む半分。
-#[flux_rs::spec(fn(u8, u8) -> usize)]
 pub(crate) fn half(xmm: u8, lane: u8) -> usize {
     usize::from(xmm & 7).saturating_mul(2).saturating_add(usize::from((lane & 3) >> 1))
 }
 
 /// 半分 `half` のビット (半分の集まりの中の位置)。
-#[flux_rs::spec(fn(usize) -> u16)]
 pub(crate) fn bit(half: usize) -> u16 {
     u32::try_from(half).ok().and_then(|half| 1u16.checked_shl(half)).unwrap_or(0)
 }
@@ -87,13 +85,11 @@ pub(crate) struct Plan {
 pub(crate) const VECTOR_WORK: u32 = 2;
 
 /// XMM `xmm` の二つの半分のビット。
-#[flux_rs::spec(fn(u8) -> u16)]
 fn both(xmm: u8) -> u16 {
     bit(half(xmm, 0)) | bit(half(xmm, 2))
 }
 
 /// 作用 `effect` が書く半分のビット。
-#[flux_rs::spec(fn(Effect) -> u16)]
 fn writes(effect: Effect) -> u16 {
     match effect {
         Effect::XmmStore { xmm, lane, value: _ } => bit(half(xmm, lane)),
@@ -104,7 +100,6 @@ fn writes(effect: Effect) -> u16 {
 }
 
 /// 作用 `effect` が読む半分のビット。
-#[flux_rs::spec(fn(Effect) -> u16)]
 fn reads(effect: Effect) -> u16 {
     match effect {
         Effect::XmmLoad { xmm, lane } | Effect::XmmStore { xmm, lane, value: _ } => bit(half(xmm, lane)),
@@ -115,7 +110,6 @@ fn reads(effect: Effect) -> u16 {
 }
 
 /// 値 `value` が XMM の欄の読み出しの値なら、その作用の番号と半分と欄。
-#[flux_rs::spec(fn(&Block, Value) -> Option<(usize, usize, u8)>)]
 fn xmm_read(block: &Block, value: Value) -> Option<(usize, usize, u8)> {
     let Some(Node::Load(k)) = block.node(value) else { return None };
     let k = k.index();
@@ -129,7 +123,6 @@ fn xmm_read(block: &Block, value: Value) -> Option<(usize, usize, u8)> {
 /// 一つの XMM の欄の 0 からの読み出しならその XMM、大きさ `span` の広い読み出し (その一つ前の作用) の欄の 0 からの読み出しなら受け渡しの
 /// 領域 (持ち上げが計算の命令の中で作る形)。読み出しと計算の間に作用が無いので、その間に XMM も受け渡しの領域も
 /// 変わらない。
-#[flux_rs::spec(fn(&Block, usize, &[Value], Span) -> Option<Vector>)]
 fn direct_vector(block: &Block, k: usize, src: &[Value], span: Span) -> Option<Vector> {
     let first = k.checked_sub(src.len())?;
     let mut xmm = None;
@@ -170,7 +163,6 @@ fn direct_vector(block: &Block, k: usize, src: &[Value], span: Span) -> Option<V
 /// 作用 `k` の計算の二つ目のオペランド (`size`、`low`・`high`) を直に読める半分: 倍精度はすぐ前の二つの作用が同じ
 /// 半分の下位の欄と上位の欄の読み出し、単精度はすぐ前の作用が半分の下位の欄の読み出し (持ち上げが計算の命令の中で
 /// 作る形)。読み出しと計算の間に作用が無いので、その間に半分は変わらない。
-#[flux_rs::spec(fn(&Block, usize, Size, Value, Value) -> Option<usize>)]
 fn direct_half(block: &Block, k: usize, size: Size, low: Value, high: Value) -> Option<usize> {
     let (low_at, half, lane) = xmm_read(block, low)?;
     let adjacent = match size {
@@ -183,7 +175,6 @@ fn direct_half(block: &Block, k: usize, size: Size, low: Value, high: Value) -> 
 }
 
 /// 作用 `k` が組の二つ目の XMM の欄の書き込みなら、組の一つ目の作用の番号と、二つの書き込みの値 (下位の欄から)。
-#[flux_rs::spec(fn(&Block, &[bool], usize) -> Option<(usize, Value, Value)>)]
 fn pair_values(block: &Block, paired: &[bool], k: usize) -> Option<(usize, Value, Value)> {
     let first = k.checked_sub(1).filter(|first| paired.get(*first).copied().unwrap_or(false))?;
     let value = |at: usize| match block.effect(at) {
@@ -196,7 +187,6 @@ fn pair_values(block: &Block, paired: &[bool], k: usize) -> Option<(usize, Value
 /// 作用 `k` が組の二つ目の XMM の欄の書き込みで、組の二つの値が同じ広い読み出しの欄 2j・2j+1 で、広い読み出しから
 /// `k` までの作用が欄の読み出しと XMM の欄の書き込みだけ (受け渡しの領域を書かない: 持ち上げが一つの命令の中で
 /// 作る形) なら、受け渡しの領域の中の 8 バイトの位置 4 * 2j。
-#[flux_rs::spec(fn(&Block, &[bool], usize) -> Option<u32>)]
 fn wide_pair(block: &Block, paired: &[bool], k: usize) -> Option<u32> {
     let (_, low, high) = pair_values(block, paired, k)?;
     let lane_of = |value: Value| {
@@ -215,7 +205,6 @@ fn wide_pair(block: &Block, paired: &[bool], k: usize) -> Option<u32> {
 /// 作用 `k` が組の二つ目の XMM の欄の書き込みで、組の二つの値が一つの半分の下位と上位の欄の読み出しで、読み出しから
 /// 組の一つ目までの作用が XMM の欄の読み書きだけで、その中にその半分への書き込みが無い (持ち上げが一つの移動の命令の
 /// 中で作る形: 読み出しが全て先) なら、読む半分。読み出しから `k` までの間に半分は変わらない (組の一つ目は命令を作らない)。
-#[flux_rs::spec(fn(&Block, &[bool], usize) -> Option<usize>)]
 fn copy_pair(block: &Block, paired: &[bool], k: usize) -> Option<usize> {
     let (first, low, high) = pair_values(block, paired, k)?;
     let (low_at, source, low_lane) = xmm_read(block, low)?;
@@ -236,7 +225,6 @@ fn copy_pair(block: &Block, paired: &[bool], k: usize) -> Option<usize> {
 
 /// 作用 `k` が広い書き込みで、値が 8 バイトごとに一つの半分の下位と上位の欄の読み出しで、最初の読み出しから `k` までの
 /// 作用が XMM の欄の読み出しだけなら、8 バイトごとの半分 (8 バイトの書き込みでは二つとも同じ半分)。
-#[flux_rs::spec(fn(&Block, usize) -> Option<[usize; 2]>)]
 fn halves_stored(block: &Block, k: usize) -> Option<[usize; 2]> {
     let Some(Effect::StoreWide { chunk, addr: _ }) = block.effect(k) else { return None };
     let mut halves = [0usize; 2];
@@ -260,13 +248,11 @@ fn halves_stored(block: &Block, k: usize) -> Option<[usize; 2]> {
 }
 
 /// 作用 `k` か次の作用が、組の二つ目として `list` に印のある書き込みか (組の二つの値は直に読むので数えない)。
-#[flux_rs::spec(fn<T>(&[Option<T>], usize) -> bool)]
 fn in_pair<T: Copy>(list: &[Option<T>], k: usize) -> bool {
     list.get(k).copied().flatten().is_some() || k.checked_add(1).and_then(|next| list.get(next)).copied().flatten().is_some()
 }
 
 /// ブロック `block` の XMM の局所変数を、半分と v128 のそれぞれで 0 から割り当てる ([`Plan::place`] が置く)。
-#[flux_rs::spec(fn(&Block, &[Option<usize>]) -> Plan)]
 pub(crate) fn plan(block: &Block, loaded: &[Option<usize>]) -> Plan {
     let effects = &block.effects;
     // XMM も MM レジスタも触らないブロック (ほとんど全て) は何も割り当てず、作用ごとの並びも作らない (確保しない)。
@@ -381,7 +367,6 @@ pub(crate) fn plan(block: &Block, loaded: &[Option<usize>]) -> Plan {
 
 impl super::Tier<'_> {
     /// 半分 `half` の局所変数。
-    #[flux_rs::spec(fn(&Self, usize) -> u32)]
     pub(super) fn half_local(&self, half: usize) -> u32 {
         self.xmm.locals.get(half).copied().flatten().unwrap_or(u32::MAX)
     }
@@ -425,7 +410,6 @@ impl super::Tier<'_> {
     }
 
     /// 半分 `half` の XMM の v128 の写しが半分の局所変数より新しければ、写しの局所変数。
-    #[flux_rs::spec(fn(&Self, usize) -> Option<u32>)]
     fn stale_vector(&self, half: usize) -> Option<u32> {
         let xmm = half >> 1;
         let stale = self.vec_stale & 1u8.checked_shl(u32::try_from(xmm).unwrap_or(8)).unwrap_or(0) != 0;
@@ -434,7 +418,6 @@ impl super::Tier<'_> {
 
     /// 作用 `k` (パックの計算でない) が読むか書く半分のビット: XMM の欄の読み書き・スカラーの計算の書く半分と直に読む
     /// 半分・半分から書く広い書き込みの半分・丸ごと写す半分。パックの計算は v128 の写しを使うので 0、量を読むシフトは量の半分だけ。
-    #[flux_rs::spec(fn(&Self, u32, Effect) -> u16)]
     fn halves_used(&self, k: u32, effect: Effect) -> u16 {
         let at = usize::try_from(k).unwrap_or(usize::MAX);
         let listed = |list: &[Option<usize>]| list.get(at).copied().flatten().map_or(0, bit);
@@ -579,7 +562,6 @@ impl super::Tier<'_> {
     }
 
     /// 半分 `half` の値が符号付き i32 から作られたと分かっているか。精度を変えて読むとき、この由来は使わない。
-    #[flux_rs::spec(fn(&Self, usize) -> bool)]
     pub(super) fn xmm_from_i32(&self, half: usize) -> bool {
         self.xmm_i32_origin & bit(half) != 0
     }
@@ -617,7 +599,6 @@ pub(crate) const LOW_LANE: u64 = 0xFFFF_FFFF;
 pub(crate) const HIGH_LANE: u64 = !LOW_LANE;
 
 /// 半分 `half` の状態の記憶の位置。
-#[flux_rs::spec(fn(usize) -> u32)]
 fn half_offset(half: usize) -> u32 {
     let xmm = u8::try_from(half >> 1).unwrap_or(0);
     let lane = if half & 1 == 0 { 0 } else { 2 };

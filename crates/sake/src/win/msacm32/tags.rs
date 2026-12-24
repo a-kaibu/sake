@@ -46,7 +46,6 @@ enum Query {
 /// - 後: 0・1・2 の聞き方 @kani(acm_tag_queries) @test(sake::guests acmedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Result<Query, u32>)]
 const fn query(flags: u32) -> Result<Query, u32> {
     match flags {
         0 => Ok(Query::Index),
@@ -63,7 +62,6 @@ const fn query(flags: u32) -> Result<Query, u32> {
 /// - 後: 六つの語と、文字の欄 @kani(acm_tag_queries)
 ///
 /// 篩型で絞らない: 決まった二つの数
-#[flux_rs::spec(fn(Text) -> u32)]
 const fn full(kind: Text) -> u32 {
     match kind {
         Text::Ansi => 24 + ROOM,
@@ -80,7 +78,6 @@ type Row = ([u32; 5], &'static [u8]);
 /// - 後: 番号の順 @test(sake::guests dxsound::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 実機の語はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&AcmDriver) -> Vec<_>)]
 fn rows(driver: &AcmDriver) -> Vec<Row> {
     (0u32..).zip(driver.tags).map(|(index, ([tag, size, support, count], name))| ([index, *tag, *size, *support, *count], *name)).collect()
 }
@@ -92,7 +89,6 @@ fn rows(driver: &AcmDriver) -> Vec<Row> {
 /// - 後: 他のどれも cbFormatSize が大きくない @test(sake::guests acmadmin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 実機の語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Vec<_>, u32) -> Option<_>)]
 fn largest(rows: Vec<Row>, tag: u32) -> Option<Row> {
     let mut best: Option<Row> = None;
     for row in rows {
@@ -171,7 +167,6 @@ fn describe(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, kind: Text, (hand
 /// - 後: 語はそのまま。名前は初めの 0 までを直し、後ろは 0 @test(sake::guests acmuser::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (短ければ 0)
-#[flux_rs::spec(fn(&Ctx<Msacm32>, Vec<u8>, Text) -> Option<Vec<u8>>)]
 pub(super) fn converted(ctx: &Ctx<'_, '_, Msacm32>, block: Vec<u8>, kind: Text) -> Option<Vec<u8>> {
     let mut bytes = match kind {
         Text::Wide => block,
@@ -187,7 +182,6 @@ pub(super) fn converted(ctx: &Ctx<'_, '_, Msacm32>, block: Vec<u8>, kind: Text) 
 /// # 契約
 /// - 拒む: PCM を扱う駆動部が無ければ `None`
 /// - 後: PCM の変換の付けた PCM の名前 @test(sake::guests acmadmin::the_default_host_matches_windows)
-#[flux_rs::spec(fn() -> Option<&[u8]>)]
 fn nothing() -> Option<&'static [u8]> {
     searched().into_iter().flat_map(|(_, driver)| driver.tags).find(|([tag, ..], _)| *tag == u32::from(TAG_PCM)).map(|(_, name)| *name)
 }

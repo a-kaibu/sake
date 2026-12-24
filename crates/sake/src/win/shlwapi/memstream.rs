@@ -127,7 +127,6 @@ enum Face {
 /// - 後: IUnknown・ISequentialStream・IStream は `Same`、IMarshal・IAgileObject は `Marshaled`、他は `Unknown` @kani(mem_stream_faces) @test(sake::guests memstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの IID はどれでも
-#[flux_rs::spec(fn(&[u8; 16]) -> Face)]
 const fn face(iid: &[u8; 16]) -> Face {
     match *iid {
         IID_IUNKNOWN | IID_ISEQUENTIALSTREAM | IID_ISTREAM => Face::Same,
@@ -156,7 +155,6 @@ impl Plain {
     /// - 後: Commit だけが S_OK、他は E_NOTIMPL @kani(mem_stream_plain) @test(sake::guests memstream::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 関数の種類は型で決まる
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn answer(self) -> u32 {
         match self {
             Plain::Commit => S_OK,
@@ -172,7 +170,6 @@ impl Plain {
 /// - 後: 起点に符号付きの `by` を足した位置 @kani(mem_stream_seek) @test(sake::guests memstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの値はどれでも (外れれば拒む)
-#[flux_rs::spec(fn(u32, u32, u32, u32) -> Result<u32, u32>)]
 const fn sought(position: u32, length: u32, by: u32, origin: u32) -> Result<u32, u32> {
     let start = match origin {
         SEEK_SET => 0,
@@ -192,7 +189,6 @@ const fn sought(position: u32, length: u32, by: u32, origin: u32) -> Result<u32,
 /// - 後: 頼んだ数と残りの小さい方 (位置が長さを越えていれば 0) @kani(mem_stream_spans) @test(sake::guests memstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの値はどれでも
-#[flux_rs::spec(fn(u32, u32, u32) -> u32)]
 const fn readable(position: u32, length: u32, count: u32) -> u32 {
     let left = length.saturating_sub(position);
     if count < left { count } else { left }
@@ -205,7 +201,6 @@ const fn readable(position: u32, length: u32, count: u32) -> u32 {
 /// - 後: 頼んだ数と残りの小さい方 @kani(mem_stream_copies) @test(sake::guests memstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの値はどれでも (外れれば拒む)
-#[flux_rs::spec(fn(u32, u32, u32, u32) -> Option<u32>)]
 const fn copyable(position: u32, length: u32, count: u32, above: u32) -> Option<u32> {
     let asked = if above == 0 { count } else { u32::MAX };
     if asked != 0 && position > length { None } else { Some(readable(position, length, asked)) }
@@ -218,7 +213,6 @@ const fn copyable(position: u32, length: u32, count: u32, above: u32) -> Option<
 /// - 後: 位置は書いた終わり。長さは、数が 0 ならそのまま、他は元の長さと終わりの大きい方 @kani(mem_stream_spans) @test(sake::guests memstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの値はどれでも (外れれば拒む)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<(u32, u32)>)]
 const fn written(position: u32, length: u32, count: u32) -> Option<(u32, u32)> {
     match position.checked_add(count) {
         Some(end) if end <= i32::MAX.cast_unsigned() => Some((end, if count == 0 || end < length { length } else { end })),
@@ -234,7 +228,6 @@ const fn written(position: u32, length: u32, count: u32) -> Option<(u32, u32)> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Shlwapi>, &str, u32) -> Result<Stream, End>)]
 fn stream(ctx: &Ctx<'_, '_, Shlwapi>, api: &'static str, this: u32) -> Result<Stream, End> {
     let known = &ctx.dll().memory;
     let id = known.streams.counted_value(this).ok_or(unsupported(api, ShlwapiCase::NotMemoryStream))?;

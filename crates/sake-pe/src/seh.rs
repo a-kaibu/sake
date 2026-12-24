@@ -33,7 +33,6 @@ impl Handlers {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub fn allow(&self, rva: u32) -> bool {
         match self {
             Self::Any => true,
@@ -52,7 +51,6 @@ impl Handlers {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], u32, u16, Option<(u32, u32)>) -> Result<Handlers, PeError>)]
 pub(super) fn handlers(contents: &[u8], base: u32, characteristics: u16, config: Option<(u32, u32)>) -> Result<Handlers, PeError> {
     if characteristics & NO_SEH == NO_SEH {
         return Ok(Handlers::Never);

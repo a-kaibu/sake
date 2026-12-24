@@ -160,7 +160,6 @@ const LAST_REGISTERED: u32 = 0xFFFF;
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, bool) -> bool)]
 pub(super) const fn clears_error(message: u32, removed: bool) -> bool {
     removed && matches!(message, super::input::api::WM_CHAR | FIRST_REGISTERED..=LAST_REGISTERED)
 }
@@ -199,7 +198,6 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, me
 }
 
 /// 手続きを呼ぶ (取り出しの続きとして)。
-#[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32, u32, u32, Retrieve) -> Result<Reply, End>)]
 fn call(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, then: Retrieve) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?;
     let args = [hwnd.0, message, wparam, lparam].map(Arg::Value).to_vec();
@@ -411,7 +409,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
 /// - 後: 当たりの番号の下位 16 ビットと、メッセージの番号 @test(the_input_scenario_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (語を組むだけ)
-#[flux_rs::spec(fn(&Queued, Hit) -> u32)]
 const fn pointed(entry: &Queued, hit: Hit) -> u32 {
     entry.message.message << 16 | (hit.code() & 0xFFFF)
 }
@@ -464,7 +461,6 @@ fn thread_window_below(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued
 /// - 後: 間が [`DOUBLE_CLICK_TIME`] 以下なら真 @kani(user_double_click_time)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (回る引き算)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 pub(super) const fn within_double_click(first: u32, second: u32) -> bool {
     second.wrapping_sub(first) <= DOUBLE_CLICK_TIME
 }

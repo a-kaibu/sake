@@ -54,7 +54,6 @@ pub(super) const fn after_exception(block: &mut Block, record: &mut ExceptionRec
 /// - 後: `limit <= reg`、`reg + 8 <= base`、`reg` が 4 の倍数のとき真 @test(each_disposition_leads_where_windows_goes)
 ///
 /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> bool)]
 pub(super) const fn on_stack(reg: u32, limit: u32, base: u32) -> bool {
     reg >= limit && reg.is_multiple_of(4) && match reg.checked_add(8) {
         Some(end) => end <= base,

@@ -47,7 +47,6 @@ pub struct Printed {
 /// - 後: 旗が 0 で、`texts` のそれぞれの単位の数と番地を順に引数に持つ記録 @kani(seh_print_records)
 ///
 /// 篩型で絞らない: 番地と数はどの値でも (写すだけ)
-#[flux_rs::spec(fn(u32, u32, Text, Option<Text>) -> ExceptionRecord)]
 pub(super) const fn text_record(code: u32, address: u32, first: Text, second: Option<Text>) -> ExceptionRecord {
     let mut record = ExceptionRecord::plain(code, 0, 0, address);
     let (params, third, fourth) = match second {

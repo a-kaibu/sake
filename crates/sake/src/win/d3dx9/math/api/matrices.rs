@@ -21,7 +21,6 @@ use super::{answer, compute, guest, store};
 /// - 後: 同じ値の、回転の中心・角・平行移動 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ビットはどの値でも (載せるだけ)
-#[flux_rs::spec(fn(Floats, Option<[u32; 2]>, u32, Option<[u32; 2]>) -> Turn)]
 pub(super) fn turn(floats: Floats, center: Option<[u32; 2]>, angle: u32, shift: Option<[u32; 2]>) -> Turn {
     Turn { center: center.map(|words| floats.singles(words)), angle: floats.single(angle), shift: shift.map(|words| floats.singles(words)) }
 }

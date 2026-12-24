@@ -48,7 +48,6 @@ impl Image {
     /// - 後: 全てのバイトが 0 (透けを見ない形式では黒) @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (大き過ぎれば `None`)
-    #[flux_rs::spec(fn([u32; 2], Format) -> Option<Image>)]
     pub fn new(pixels: [u32; 2], format: Format) -> Option<Image> {
         let [width, height] = pixels.map(host_len);
         let len = width.checked_mul(height)?.checked_mul(format.bytes()).filter(|len| *len <= HUGE)?;
@@ -61,7 +60,6 @@ impl Image {
     /// - 後: 作ったときの大きさ @test(sake::guests d2dbitmap::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> [u32; 2])]
     #[must_use]
     pub const fn pixels(&self) -> [u32; 2] {
         self.pixels
@@ -77,7 +75,6 @@ impl Image {
     }
 
     /// 位置 (`x`, `y`) から `count` 個の画素のバイトの、並びの中の範囲。
-    #[flux_rs::spec(fn(&Self, u32, u32, u32) -> Option<core::ops::Range<usize>>)]
     fn span(&self, x: u32, y: u32, count: u32) -> Option<core::ops::Range<usize>> {
         let [width, height] = self.pixels;
         if y >= height || x.checked_add(count)? > width {
@@ -95,7 +92,6 @@ impl Image {
     /// - 後: 形式のままのバイト @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (外は `None`)
-    #[flux_rs::spec(fn(&Self, u32, u32, u32) -> Option<&[u8]>)]
     #[must_use]
     pub fn row(&self, x: u32, y: u32, count: u32) -> Option<&[u8]> {
         self.data.get(self.span(x, y, count)?)
@@ -124,7 +120,6 @@ impl Image {
     /// - 後: 青、緑、赤、透け。透けを見ない形式の透けは 255 @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (外は `None`)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> Option<[u8; 4]>)]
     #[must_use]
     pub fn color(&self, x: u32, y: u32) -> Option<Pixel> {
         let order = self.format.order()?;

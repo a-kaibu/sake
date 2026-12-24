@@ -23,7 +23,6 @@ const CHECK: &str = "(check-sat-using (then simplify (using-params smt :arith.so
 /// - 後: 2 の W::BITS 乗 @test(constant_divisions_become_multiplications)
 ///
 /// 篩型で絞らない: 幅は型ごとの定数で、篩型に書けない
-#[flux_rs::spec(fn<W>() -> i128)]
 const fn modulus<W: Word>() -> i128 {
     1i128.wrapping_shl(W::BITS)
 }
@@ -43,7 +42,6 @@ pub enum Linear {
 type Range = (i128, i128);
 
 /// 値 `k` を符号なしの整数にしたもの。
-#[flux_rs::spec(fn<W>(W) -> i128)]
 fn unsigned<W: Word>(k: W) -> i128 {
     let k: u128 = k.into();
     k.cast_signed()
@@ -74,7 +72,6 @@ fn wrap<W: Word>(x: &str, range: Range) -> (String, Range) {
 /// - 後: 値 `node` を 一語の範囲 の整数とした式 (Bin::apply・Wide::apply と同じ値) と、値の範囲 @test(constant_divisions_become_multiplications)
 ///
 /// 篩型で絞らない: 範囲の並びはどの長さでも (届かない値は線形でないものとして拒む)
-#[flux_rs::spec(fn<M>(char, &Block<M>, &[Range], NodeOf<M>) -> Option<(String, Range)>)]
 fn expr<M: Isa>(prefix: char, block: &Block<M>, ranges: &[Range], node: NodeOf<M>) -> Option<(String, Range)> {
     let (modulus, word) = (modulus::<M::Word>(), word::<M::Word>());
     let half = modulus.wrapping_shr(1);
@@ -144,7 +141,6 @@ fn expr<M: Isa>(prefix: char, block: &Block<M>, ranges: &[Range], node: NodeOf<M
 
 /// 被除数 `n` (二語の整数の式) を定数 `d` で割る演算 `op` の整数の式 (Wide::apply と同じ: #DE になる入力の商と余りは
 /// 0、溢れは 1)。
-#[flux_rs::spec(fn<W>(Wide, &str, W) -> String)]
 fn wide<W: Word>(op: Wide, n: &str, d: W) -> String {
     let signed = matches!(op, Wide::DivS | Wide::RemS | Wide::OverS);
     if d == W::from(0) {

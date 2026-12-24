@@ -60,7 +60,6 @@ pub struct Combo {
 ///
 /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, Option<u32>, u32) -> (u32, Option<u32>))]
 pub(super) const fn choose(count: u32, selected: Option<u32>, index: u32) -> (u32, Option<u32>) {
     if index < count { (index, Some(index)) } else { (CB_ERR, selected) }
 }
@@ -80,7 +79,6 @@ fn state_of(user: &mut User, holder: Holder) -> Result<&mut Combo, End> {
 }
 
 /// 一覧の項目の数。
-#[flux_rs::spec(fn(&Combo) -> Result<u32, End>)]
 fn count(combo: &Combo) -> Result<u32, End> {
     u32::try_from(combo.items.len()).map_err(|_| crate::win::state("コンボボックスの項目の数が 32 ビットを超えた"))
 }

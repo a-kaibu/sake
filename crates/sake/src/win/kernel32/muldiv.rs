@@ -26,7 +26,6 @@ const FAILED: i32 = -1;
 #[must_use]
 ///
 /// 篩型で絞らない: 整数はどの値でも (積と商を計算するだけ — 商の範囲は入力に依存する)
-#[flux_rs::spec(fn(i32, i32, i32) -> i32)]
 pub fn mul_div(a: i32, b: i32, c: i32) -> i32 {
     let divisor = u64::from(c.unsigned_abs());
     let half = u64::from((c.unsigned_abs().cast_signed() >> 1).cast_unsigned());

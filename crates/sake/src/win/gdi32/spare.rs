@@ -118,7 +118,6 @@ impl Device {
     /// - 後: [`Device::raws`] の全ての画素の値 @test(sake::guests loadbitmap::the_default_host_matches_windows) @kani(gdi_screen_bits_spare)
     ///
     /// 篩型で絞らない: 整数を受け取らず、画素を並べるだけ
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn every_raw(&self) -> Vec<u32> {
         let mut raws = Vec::with_capacity(self.pixels.len());
         let tops = match &self.spare {
@@ -168,7 +167,6 @@ impl Device {
     ///
     /// 篩型で絞らない: 番号はどの値でも (ビットマップの外は 0)
     #[cfg(any(test, kani))]
-    #[flux_rs::spec(fn(&Self, usize) -> u8)]
     pub(super) fn spare_of(&self, index: usize) -> u8 {
         match &self.spare {
             Spare::Zero => 0,

@@ -76,7 +76,6 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: ビットの並びからの変換はビット演算で、値は篩型に載らない
-    #[flux_rs::spec(fn(u32) -> Rounded)]
     pub fn from_f32_bits(bits: u32) -> Rounded {
         from_ieee(u64::from(bits), &SINGLE)
     }
@@ -88,7 +87,6 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: ビットの並びからの変換はビット演算で、値は篩型に載らない
-    #[flux_rs::spec(fn(u64) -> Rounded)]
     pub fn from_f64_bits(bits: u64) -> Rounded {
         from_ieee(bits, &DOUBLE)
     }
@@ -100,7 +98,6 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: ビットの並びへの変換はビット演算で、値は篩型に載らない
-    #[flux_rs::spec(fn(Self, Rounding) -> (u32, Exceptions, bool))]
     pub fn to_f32_bits(self, rounding: Rounding) -> (u32, Exceptions, bool) {
         let (bits, raised, up) = to_ieee(self, &SINGLE, rounding);
         (u32::try_from(bits).unwrap_or(0), raised, up)
@@ -113,7 +110,6 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: ビットの並びへの変換はビット演算で、値は篩型に載らない
-    #[flux_rs::spec(fn(Self, Rounding) -> (u64, Exceptions, bool))]
     pub fn to_f64_bits(self, rounding: Rounding) -> (u64, Exceptions, bool) {
         to_ieee(self, &DOUBLE, rounding)
     }
@@ -125,7 +121,6 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: ビットの並びへの変換はビット演算で、値は篩型に載らない
-    #[flux_rs::spec(fn(Self, u16) -> (u32, Exceptions, bool))]
     pub fn store_f32(self, control: u16) -> (u32, Exceptions, bool) {
         let (bits, raised, up) = self.to_f32_bits(Rounding::from_control(control));
         (bits, raised.storing(bits & 0x7FFF_FFFF != 0 && bits & 0x7F80_0000 == 0, control), up)
@@ -138,7 +133,6 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: ビットの並びへの変換はビット演算で、値は篩型に載らない
-    #[flux_rs::spec(fn(Self, u16) -> (u64, Exceptions, bool))]
     pub fn store_f64(self, control: u16) -> (u64, Exceptions, bool) {
         let (bits, raised, up) = self.to_f64_bits(Rounding::from_control(control));
         (bits, raised.storing(bits << 1 != 0 && bits & 0x7FF0_0000_0000_0000 == 0, control), up)
@@ -151,7 +145,6 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: 整数からの変換はビットの並べ替えで、値は篩型に載らない
-    #[flux_rs::spec(fn(i64) -> F80)]
     pub fn from_i64(value: i64) -> F80 {
         if value == 0 {
             return F80::ZERO;
@@ -170,7 +163,6 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: 整数への変換はビットの並べ替えと丸めで、値は篩型に載らない
-    #[flux_rs::spec(fn(Self, Integer, Rounding) -> (i64, Exceptions, bool))]
     pub fn to_int(self, integer: Integer, rounding: Rounding) -> (i64, Exceptions, bool) {
         let (indefinite, limit) = integer.range();
         match self.class() {
@@ -200,7 +192,6 @@ impl F80 {
 
 
 /// IEEE の形式 `format` の値を 80 ビットへ (常に正確)。
-#[flux_rs::spec(fn(u64, &Format) -> Rounded)]
 fn from_ieee(bits: u64, format: &Format) -> Rounded {
     let negative = (bits >> format.sign) & 1 != 0;
     let field = (bits >> format.fraction) & format.top;
@@ -229,7 +220,6 @@ fn from_ieee(bits: u64, format: &Format) -> Rounded {
 
 /// 80 ビットの値を IEEE の形式 `format` へ丸める (SoftFloat の roundPackToF32・F64 と同じ規則、小ささは
 /// 丸めた後で判定)。(ビット、例外、切り上げたか)。
-#[flux_rs::spec(fn(F80, &Format, Rounding) -> (u64, Exceptions, bool))]
 fn to_ieee(value: F80, format: &Format, rounding: Rounding) -> (u64, Exceptions, bool) {
     let negative = value.negative();
     let sign = u64::from(negative) << format.sign;

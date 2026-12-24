@@ -12,7 +12,6 @@ use crate::number::{narrow, octet, whole, wide, word};
 /// - 後: 切り捨てた整数の下位 `bits` ビット (0 より小さい値と、最も大きい値を超える値は回る) @test(thick_colors_wrap_around)
 ///
 /// 篩型で絞らない: ビット数は形式の表が決める
-#[flux_rs::spec(fn(f32, u8) -> u8)]
 fn low_bits(value: f32, bits: u8) -> u8 {
     let [low, ..] = whole(f64::from(value)).to_le_bytes();
     low & largest(bits)
@@ -25,7 +24,6 @@ fn low_bits(value: f32, bits: u8) -> u8 {
 ///
 /// 篩型で絞らない: ビット数は形式の表が決める
 #[must_use]
-#[flux_rs::spec(fn([f32; 4], [u8; 4], Option<f32>) -> [u8; 4])]
 pub fn stored_thick([red, green, blue, alpha]: [f32; 4], [red_bits, green_bits, blue_bits, alpha_bits]: [u8; 4], threshold: Option<f32>) -> [u8; 4] {
     let one = |value: f32, bits: u8| low_bits(value + threshold.unwrap_or(if bits < 8 { 0.5 } else { 0.0 }), bits);
     [one(red, red_bits), one(green, green_bits), one(blue, blue_bits), one(alpha, alpha_bits)]
@@ -51,7 +49,6 @@ pub struct Thick {
 ///
 /// 篩型で絞らない: ビット数は形式の表が決める
 #[must_use]
-#[flux_rs::spec(fn((SourceFactor, DestFactor), Thick, f32) -> [u8; 4])]
 pub fn blended_thick(blend: (SourceFactor, DestFactor), pair: Thick, add: f32) -> [u8; 4] {
     let ([red, green, blue, alpha], [held_red, held_green, held_blue, held_alpha]) = (pair.source, pair.held);
     let ([red_scale, green_scale, blue_scale, alpha_scale], [red_bits, green_bits, blue_bits, alpha_bits]) = (pair.scales, pair.bits);
@@ -78,7 +75,6 @@ pub fn blended_thick(blend: (SourceFactor, DestFactor), pair: Thick, add: f32) -
 ///
 /// 篩型で絞らない: ビット数は形式の表が決める
 #[must_use]
-#[flux_rs::spec(fn((SourceFactor, DestFactor), [f32; 4], [u8; 3], u8, [u8; 3]) -> [u8; 4])]
 pub fn weighted((_, dest): (SourceFactor, DestFactor), [red, green, blue, _]: [f32; 4], [held_red, held_green, held_blue]: [u8; 3], weight: u8, [red_bits, green_bits, blue_bits]: [u8; 3]) -> [u8; 4] {
     let times = |weight: u8, value: u32| u32::from(weight).saturating_mul(value) >> 8;
     let one = |source: f32, held: u8, bits: u8| {

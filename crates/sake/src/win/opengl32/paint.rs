@@ -58,7 +58,6 @@ pub(super) fn checked<T>(ctx: &mut Ctx<'_, '_, Opengl32>, check: impl FnOnce(&Co
 /// - 後: 前の面に触れないなら空。書く行は、はさみの内側 @test(sake::guests gldib::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 行は面の中のもの
-#[flux_rs::spec(fn(&Context, &Frame, Touch) -> (Range<u32>, Range<u32>))]
 fn rows(context: &Context, frame: &Frame, touch: Touch) -> (Range<u32>, Range<u32>) {
     let groups = &context.groups;
     let inside = writable(frame, groups);

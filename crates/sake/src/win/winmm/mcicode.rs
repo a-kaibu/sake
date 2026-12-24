@@ -51,7 +51,6 @@ impl Code {
     /// - 後: MCIERR_* の番号 (0x101 から 0x148) @kani(mci_failure_codes)
     ///
     /// 篩型で絞らない: どの答えでも (番号を選ぶだけ)
-    #[flux_rs::spec(fn(Code) -> u32)]
     pub(super) const fn word(self) -> u32 {
         match self {
             Code::InvalidDeviceId => 0x101,

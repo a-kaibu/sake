@@ -64,7 +64,6 @@ const TEXTS: [(u32, &str); 25] = [
 /// - 後: 番号の文 @test(sake::guests wavetext::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32) -> Option<&str>)]
 fn text_of(error: u32) -> Option<&'static str> {
     TEXTS.iter().find(|(code, _)| *code == error).map(|(_, text)| *text)
 }
@@ -75,7 +74,6 @@ fn text_of(error: u32) -> Option<&'static str> {
 /// - 後: `len` と `room` - 1 (0 なら 0) の短い方 @kani(wave_text_keeps)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (短い方を取るだけ)
-#[flux_rs::spec(fn(usize, u32) -> usize)]
 pub(super) fn kept(len: usize, room: u32) -> usize {
     host_len(room).saturating_sub(1).min(len)
 }
@@ -86,7 +84,6 @@ pub(super) fn kept(len: usize, room: u32) -> usize {
 /// - 後: 文の先頭の `room` - 1 文字までと 0 を、`chars` の文字で並べたもの @test(sake::guests wavetext::the_default_host_matches_windows) @test(sake::guests mcierror::the_default_host_matches_windows) @test(sake::guests waveinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (短い方を取るだけ)
-#[flux_rs::spec(fn(&str, u32, Chars) -> Vec<u8>)]
 fn clipped(message: &str, room: u32, chars: Chars) -> Vec<u8> {
     let mut text = message.as_bytes().to_vec();
     text.truncate(kept(message.len(), room));
@@ -158,7 +155,6 @@ const DRIVER_CLOSED: u32 = 0x116;
 /// - 後: 上の 16 ビットが 0 なら番号そのもの、他は [`DRIVER_CLOSED`] @kani(mci_error_codes_stay_in_the_table)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn mci_code(error: u32) -> u32 {
     if error >> 16 == 0 { error } else { DRIVER_CLOSED }
 }
@@ -170,7 +166,6 @@ pub(super) const fn mci_code(error: u32) -> u32 {
 /// - 後: 上の 16 ビットが 0 なら番号の文 (waveOutGetErrorTextA の文と [`MCI_TEXTS`])、他は駆動の側の閉じた装置の文 @test(sake::guests mcierror::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<&str>)]
 fn mci_text_of(error: u32) -> Option<&'static str> {
     let code = mci_code(error);
     text_of(code).or_else(|| MCI_TEXTS.iter().find(|(known, _)| *known == code).map(|(_, text)| *text))
@@ -183,7 +178,6 @@ fn mci_text_of(error: u32) -> Option<&'static str> {
 /// - 後: 同じ束 (下の 4 ビットの他が同じ番号) に文のある番号が無ければ ERROR_RESOURCE_NAME_NOT_FOUND、あれば `None` (最後のエラーを変えない) @test(sake::guests mcierror::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<WinError>)]
 fn missing_error(error: u32) -> Option<WinError> {
     let bundle = error >> 4;
     if TEXTS.iter().chain(&MCI_TEXTS).any(|(code, _)| *code >> 4 == bundle) { None } else { Some(WinError::RESOURCE_NAME_NOT_FOUND) }
@@ -195,7 +189,6 @@ fn missing_error(error: u32) -> Option<WinError> {
 /// - 後: 大きさ 0 なら終わりの 0 の無い文の全体 (Windows は入れ物の大きさを調べない)、他は大きさ - 1 バイトまでの文と 0 @test(sake::guests mcierror::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (短い方を取るだけ)
-#[flux_rs::spec(fn(&str, u32) -> Vec<u8>)]
 fn mci_bytes(message: &str, size: u32) -> Vec<u8> {
     if size == 0 { message.as_bytes().to_vec() } else { clipped(message, size, Chars::Ansi) }
 }

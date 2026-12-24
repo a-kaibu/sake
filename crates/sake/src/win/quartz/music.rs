@@ -98,7 +98,6 @@ impl Graph {
     /// - 後: 最後に頼まれた音量 (初めは 0) @kani(quartz_audio_answers) @test(sake::guests graphmidi::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 音量はどの値でも (覚えた値を返すだけ)
-    #[flux_rs::spec(fn(&Self) -> Result<i32, u32>)]
     const fn volume(&self) -> Result<i32, u32> {
         if self.song.is_none() { Err(E_NOTIMPL) } else { Ok(self.volume) }
     }
@@ -109,7 +108,6 @@ impl Graph {
     /// - 後: 音楽を読み込んでいなければ E_NOTIMPL、他は VFW_E_MONO_AUDIO_HW @kani(quartz_audio_answers) @test(sake::guests graphmidi::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 決まった二つの値を返すだけ
-    #[flux_rs::spec(fn(&Self) -> u32)]
     const fn balance(&self) -> u32 {
         if self.song.is_none() { E_NOTIMPL } else { VFW_E_MONO_AUDIO_HW }
     }

@@ -68,7 +68,6 @@ impl crate::win::Core {
     /// - 後: そのモジュールの資源のディレクトリ (無ければ `None`) @test(sake::guests image::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Result<Option<&crate::pe::Resources>, NotModule>)]
     pub(in crate::win) fn resources_of(&self, hinst: u32) -> Result<Option<&crate::pe::Resources>, NotModule> {
         if hinst == self.image_base {
             return Ok(self.image_resources.0.as_ref());
@@ -83,7 +82,6 @@ impl crate::win::Core {
 /// - 後: IMAGE_ICON で 16x16、旗が LR_SHARED だけなら真 @kani(user_shared_small_icon) @test(sake::guests bgiwin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, [u32; 2], u32) -> bool)]
 const fn is_shared_small_icon(kind: u32, [width, height]: [u32; 2], flags: u32) -> bool {
     kind == IMAGE_ICON && width == SMALL_ICON && height == SMALL_ICON && flags == LR_SHARED
 }
@@ -216,7 +214,6 @@ fn load_string_w(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u
 /// - 後: `len` と `room - 1` の小さい方 @test(wide_store_checks_the_written_range_before_mutating)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(usize, NonZeroU32) -> u32)]
 fn wide_count(len: usize, room: NonZeroU32) -> u32 {
     u32::try_from(len).unwrap_or(u32::MAX).min(room.get().saturating_sub(1))
 }
@@ -228,7 +225,6 @@ fn wide_count(len: usize, room: NonZeroU32) -> u32 {
 /// - 後: `wide_count` 個の単位と終端 0 の UTF-16LE のバイトと、終端を除く個数 @test(wide_store_checks_the_written_range_before_mutating)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u16], NonZeroU32) -> (Vec<u8>, u32))]
 fn wide_bytes(units: &[u16], room: NonZeroU32) -> (Vec<u8>, u32) {
     let count = wide_count(units.len(), room);
     let mut bytes: Vec<u8> = units.iter().take(host_len(count)).flat_map(|unit| unit.to_le_bytes()).collect();
@@ -309,7 +305,6 @@ fn block_string(api: StringApi, ctx: &mut Ctx<'_, '_, User>, module: u32, data: 
 /// - 後: `index` 番目にある文字列の範囲、空の欄も含む @test(checked_entries_distinguish_empty_from_truncated)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u16], u32, u32) -> Option<&[u16]>)]
 fn block_entry(mut units: &[u16], index: u32, slots: u32) -> Option<&[u16]> {
     let mut found = None;
     for slot in 0..slots {

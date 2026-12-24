@@ -57,7 +57,6 @@ const fn kind(size: Size) -> Kind {
 
 impl Tier<'_> {
     /// 大きさ `size` の作業用の局所変数 `index` (0 は一つ目のオペランド、1 は二つ目、2 は結果)。
-    #[flux_rs::spec(fn(&Self, Size, u32) -> u32)]
     pub(super) const fn float_local(&self, size: Size, index: u32) -> u32 {
         let base = match size {
             Size::Double => self.floats,
@@ -340,7 +339,6 @@ impl Tier<'_> {
     }
 
     /// 作用 `k` の計算の二つ目のオペランドを直に読む半分 ([`crate::tier::xmm::Plan::direct`])。
-    #[flux_rs::spec(fn(&Self, u32) -> Option<usize>)]
     pub(super) fn direct(&self, k: u32) -> Option<usize> {
         usize::try_from(k).ok().and_then(|k| self.xmm.direct.get(k).copied()).flatten()
     }

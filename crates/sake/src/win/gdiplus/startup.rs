@@ -47,7 +47,6 @@ struct Input {
 /// - 後: 版 1・2・3 は起動してよく、他の版は UnsupportedGdiplusVersion。版 1 で裏のスレッドを作らせず出力の構造も無ければ InvalidParameter @kani(gdiplus_admission)
 ///
 /// 篩型で絞らない: ゲストの構造の欄はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Input, bool) -> Result<Status, GdiplusCase>)]
 const fn admit(input: Input, output: bool) -> Result<Status, GdiplusCase> {
     match (input.version, input.callback, input.suppress_thread, output) {
         (1..=3, 0, false, _) => Ok(Status::Ok),
@@ -66,7 +65,6 @@ const fn admit(input: Input, output: bool) -> Result<Status, GdiplusCase> {
 /// - 後: [`FIRST_TOKEN`] に `made` を足した番号で、0 にならず、`made` ごとに違う @kani(gdiplus_tokens_differ)
 ///
 /// 篩型で絞らない: 数はどの値でも (足すだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 const fn next_token(made: u32) -> Option<u32> {
     FIRST_TOKEN.checked_add(made)
 }

@@ -117,7 +117,6 @@ const ORDERED_CHARS: [(u16, Weight); 4] = [
 /// - 後: 主の重み `primary` と種類 `script` の、濁点の無い普通の大きさのかな @test(sake::guests lonebyte_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 重みは u8 の全ての値をとる
-#[flux_rs::sig(fn([u8; 2], Script) -> Weight)]
 const fn full_kana(primary: [u8; 2], script: Script) -> Weight {
     Weight::Kana(Kana { primary, voicing: Voicing::Plain, size: KanaSize::Normal, script })
 }
@@ -153,7 +152,6 @@ impl Rules {
     /// - 後: 旗ごとの決まり @kani(sort_rules_of_flags)
     ///
     /// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
-    #[flux_rs::sig(fn(u32, CodePage) -> Option<Rules>)]
     pub(super) const fn of(flags: u32, code_page: CodePage) -> Option<Self> {
         if flags & !(NORM_IGNORECASE | SORT_STRINGSORT) != 0 {
             return None;
@@ -167,7 +165,6 @@ impl Rules {
     /// - 後: SORT_STRINGSORT なら特別の重み (w, 12) は主の重み (06, w)、他の重みはそのまま。12 でない特別の重みは測っていない @kani(string_sort_weights) @test(sake::guests stringsort_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 重みはどの値でも (移すだけ)
-    #[flux_rs::sig(fn(Self, Weight) -> Weight)]
     const fn placed(self, weight: Weight) -> Weight {
         match weight {
             Weight::Special([value, SPECIAL_KIND]) if self.string_sort => Weight::Primary([SYMBOL, value]),
@@ -183,7 +180,6 @@ impl Rules {
 /// - 後: 932 の設定で日本語の表にある文字はその重み、他は英語 (米国) の表の重み (表の外は測っていない) を、[`Rules::placed`] で移したもの @test(sake::guests sortkey::the_default_host_matches_windows) @test(the_japanese_yen_sorts_where_measured)
 ///
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる (表の外は測っていない)
-#[flux_rs::sig(fn(u8, Rules) -> Weight)]
 fn weight(byte: u8, rules: Rules) -> Weight {
     let japanese = match rules.code_page {
         CodePage::Japanese => JAPANESE_WEIGHTS.iter().find(|(measured, _)| *measured == byte).map(|(_, weight)| *weight),
@@ -198,7 +194,6 @@ fn weight(byte: u8, rules: Rules) -> Weight {
 /// - 後: guest/sortkeyja.ja-golden で測った文字と [`ORDERED_CHARS`] の文字はその重み、他は `Unmeasured` @test(sake::guests lonebyte_matches_japanese_windows) @test(sake::guests sortkeyja_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 文字のコードは u16 の全ての値をとる (表の外は測っていない)
-#[flux_rs::sig(fn(u16) -> Weight)]
 fn japanese_char(code: u16) -> Weight {
     if let Some((_, weight)) = ORDERED_CHARS.iter().find(|(ordered, _)| *ordered == code) {
         return *weight;
@@ -213,7 +208,6 @@ fn japanese_char(code: u16) -> Weight {
 /// - 後: 文字の重み (`Unmeasured` でない) と、その文字のバイトの数 (1 か 2)。列の終わりの先頭のバイトは [`LONE_LEAD`] @test(sake::guests lonebyte_matches_japanese_windows) @test(sake::guests sortkey::the_default_host_matches_windows) @test(sake::guests sortkeyja_matches_japanese_windows)
 ///
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる
-#[flux_rs::sig(fn(&[u8], usize, Rules) -> Option<(Weight, usize)>)]
 fn char_weight(text: &[u8], at: usize, rules: Rules) -> Option<(Weight, usize)> {
     let byte = *text.get(at)?;
     let (found, len) = match rules.code_page {
@@ -262,7 +256,6 @@ impl Trailing {
     /// - 後: 書いた重みも書いていない重みも無い @kani(trailing_weights_trim)
     ///
     /// 篩型で絞らない: 既定の重みは u8 の全ての値をとる
-    #[flux_rs::spec(fn(u8) -> Self)]
     const fn new(default: u8) -> Self {
         Self { bytes: Vec::new(), pending: 0, default }
     }
@@ -316,7 +309,6 @@ const fn script_weight(script: Script) -> u8 {
 /// - 後: かなが無ければ (`sizes` に何も足していなければ) 空、あれば「大きさの重み、FF、02、種類の重み、FF、FF」 @kani(kana_extra_shape) @test(sake::guests sortkeyja_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 重みは u8 の全ての値をとる
-#[flux_rs::spec(fn(Trailing, Trailing) -> Vec<u8>)]
 fn kana_extra(sizes: Trailing, scripts: Trailing) -> Vec<u8> {
     if sizes.bytes.is_empty() && sizes.pending == 0 {
         return Vec::new();
@@ -377,7 +369,6 @@ fn part(weight: Weight, ignore_case: bool) -> Part {
 /// - 後: 主・区別・大文字と小文字・余り・特別の重みを 01 で区切り 00 で終えたキー (NORM_IGNORECASE なら大文字の印を 02 に、SORT_STRINGSORT なら特別の重みを主の重みにする) @test(sake::guests sortkey::the_default_host_matches_windows) @test(sake::guests sortkeyja_matches_japanese_windows)
 ///
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる (測っていない値は None)
-#[flux_rs::sig(fn(&[u8], Rules) -> Option<Vec<u8>>)]
 pub(super) fn sort_key(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
     if let [byte] = text {
         return single_byte_key(*byte, rules);
@@ -391,7 +382,6 @@ pub(super) fn sort_key(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
 /// - 後: 主・大文字小文字・特別の重みを所定の順で組み立てて 00 で終える。932 の設定の 0x80 以上は測ったキー (どの決まりでも同じ) @test(sake::guests lonebyte_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 全ての u8 が入力になり、未測定の値は None で返す
-#[flux_rs::sig(fn(u8, Rules) -> Option<Vec<u8>>)]
 fn single_byte_key(byte: u8, rules: Rules) -> Option<Vec<u8>> {
     const S: u8 = SEPARATOR;
     if let (CodePage::Japanese, Some(at)) = (rules.code_page, byte.checked_sub(0x80)) {
@@ -408,7 +398,6 @@ fn single_byte_key(byte: u8, rules: Rules) -> Option<Vec<u8>> {
 }
 
 /// 任意の長さのバイト列から従来の手順でキーを作る。
-#[flux_rs::sig(fn(&[u8], Rules) -> Option<Vec<u8>>)]
 fn sort_key_general(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
     let mut primary = Vec::new();
     let mut marks = Trailing::new(PLAIN);
@@ -461,7 +450,6 @@ fn sort_key_general(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
 /// - 後: 同じバイトなら等しい、他は [`compare_keys`] の順 @test(sake::guests dxmenu::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[u8], &[u8], CodePage) -> Option<Ordering>)]
 pub(in crate::win) fn text_order(first: &[u8], second: &[u8], code_page: CodePage) -> Option<Ordering> {
     if first == second { Some(Ordering::Equal) } else { compare_keys(first, second, Rules { ignore_case: true, string_sort: false, code_page }) }
 }
@@ -473,7 +461,6 @@ pub(in crate::win) fn text_order(first: &[u8], second: &[u8], code_page: CodePag
 /// - 後: 両方のキーを作れれば [`compare_full_keys`] の順 (ASCII と guest/sortkeyja.ja-golden の文字)、他は主の重みの列の順 ([`primary::order`]) @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests sortkeyja_matches_japanese_windows) @test(the_measured_pairs_order_like_windows)
 ///
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる
-#[flux_rs::sig(fn(&[u8], &[u8], Rules) -> Option<Ordering>)]
 pub(super) fn compare_keys(first: &[u8], second: &[u8], rules: Rules) -> Option<Ordering> {
     if let Some(order) = compare_full_keys(first, second, rules) {
         return Some(order);
@@ -497,7 +484,6 @@ pub(super) fn compare_keys(first: &[u8], second: &[u8], rules: Rules) -> Option<
 /// - 後: 二つのキーのバイトの列の辞書順、SORT_STRINGSORT なら [`string_sort_order`] の順 @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests sortkeyja_matches_japanese_windows)
 ///
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる
-#[flux_rs::sig(fn(&[u8], &[u8], Rules) -> Option<Ordering>)]
 fn compare_full_keys(first: &[u8], second: &[u8], rules: Rules) -> Option<Ordering> {
     let (first, second) = (sort_key(first, rules)?, sort_key(second, rules)?);
     Some(if rules.string_sort { string_sort_order(&first, &second) } else { first.cmp(&second) })
@@ -509,7 +495,6 @@ fn compare_full_keys(first: &[u8], second: &[u8], rules: Rules) -> Option<Orderi
 /// - 後: 2 バイトごとの上のバイトが全て 06 なら真 (空も真) @kani(string_sort_tails)
 ///
 /// 篩型で絞らない: 重みは u8 の全ての値をとる
-#[flux_rs::sig(fn(&[u8]) -> bool)]
 fn only_symbols(rest: &[u8]) -> bool {
     rest.iter().step_by(2).all(|high| *high == SYMBOL)
 }
@@ -521,7 +506,6 @@ fn only_symbols(rest: &[u8]) -> bool {
 /// - 後: 最初の [`SEPARATOR`] の前と後 (区切りは後に入る)。区切りが無ければ全てが主の重み @kani(string_sort_tails)
 ///
 /// 篩型で絞らない: キーはバイトの列で、どの長さでも
-#[flux_rs::sig(fn(&[u8]) -> (&[u8], &[u8]))]
 fn primary_part(key: &[u8]) -> (&[u8], &[u8]) {
     key.iter().position(|byte| *byte == SEPARATOR).and_then(|at| key.split_at_checked(at)).unwrap_or((key, &[]))
 }
@@ -533,7 +517,6 @@ fn primary_part(key: &[u8]) -> (&[u8], &[u8]) {
 /// - 後: 片方の主の重みがもう片方の先頭と同じで、残りが [`only_symbols`] なら、主の重みより後の欄の順、それも同じなら主の重みの短い方が先。他はキーのバイトの列の辞書順 @kani(string_sort_tails) @test(sake::guests stringtail_matches_japanese_windows) @test(sake::guests stringsort_matches_japanese_windows)
 ///
 /// 篩型で絞らない: キーはバイトの列で、どの長さでも
-#[flux_rs::sig(fn(&[u8], &[u8]) -> Ordering)]
 fn string_sort_order(first: &[u8], second: &[u8]) -> Ordering {
     let ((a, a_rest), (b, b_rest)) = (primary_part(first), primary_part(second));
     match a.strip_prefix(b).or_else(|| b.strip_prefix(a)) {

@@ -13,7 +13,6 @@ pub struct Code<'a> {
 
 impl<'a> Code<'a> {
     /// `rest` を先頭から読む。
-    #[flux_rs::spec(fn(&[u32]) -> Self)]
     pub const fn new(rest: &'a [u32]) -> Self {
         Self { rest, read: 0 }
     }
@@ -36,7 +35,6 @@ impl<'a> Code<'a> {
     }
 
     /// 読んだ語の数。
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub const fn read(&self) -> u32 {
         self.read
     }
@@ -48,7 +46,6 @@ impl<'a> Code<'a> {
     /// - 後: `count` 語を読んだ後の並び
     ///
     /// 篩型で絞らない: 数はどの値でも (終わりを越えるのを拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Result<Self, Stop>)]
     pub fn after(&self, count: u32) -> Result<Self, Stop> {
         let rest = usize::try_from(count).ok().and_then(|count| self.rest.get(count..)).ok_or(Stop::Strange)?;
         Ok(Self { rest, read: self.read.saturating_add(count) })

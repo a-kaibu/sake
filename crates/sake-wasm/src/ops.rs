@@ -5,7 +5,6 @@ use sake_ssa::ir::{Bin, Lanes, Node, Value};
 use wasm_encoder::Instruction;
 
 /// 値が使う値。
-#[flux_rs::spec(fn<W, I, V>(Node<W, I, V>) -> [Option<Value>; 3])]
 pub(crate) fn operands<W: Copy, I: Copy, V: Lanes>(node: Node<W, I, V>) -> [Option<Value>; 3] {
     match node {
         Node::Bin(_, a, b) => [Some(a), Some(b), None],
@@ -18,7 +17,6 @@ pub(crate) fn operands<W: Copy, I: Copy, V: Lanes>(node: Node<W, I, V>) -> [Opti
 
 
 /// 演算 `op` の Wasm の命令の列。引数は一つずつ `widen` で広げてから積む。
-#[flux_rs::spec(fn(Bin) -> &[Instruction])]
 pub(crate) const fn bin(op: Bin) -> &'static [Instruction<'static>] {
     match op {
         Bin::Add => &[Instruction::I32Add],
@@ -41,7 +39,6 @@ pub(crate) const fn bin(op: Bin) -> &'static [Instruction<'static>] {
 
 
 /// 演算 `op` の引数を積んだ直後に置く命令 (上位の積は i64 へ符号拡張する)。
-#[flux_rs::spec(fn(Bin) -> &[Instruction])]
 pub(crate) const fn widen(op: Bin) -> &'static [Instruction<'static>] {
     match op {
         Bin::MulHigh => &[Instruction::I64ExtendI32S],

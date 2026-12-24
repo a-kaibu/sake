@@ -23,7 +23,6 @@ use crate::win::user32::Hwnd;
 use crate::win::{Reply, state};
 
 /// 画面の並び (実機: 1024×768 なら行の幅 4096)。
-#[flux_rs::spec(fn((i32, i32)) -> Result<Plane, End>)]
 pub(super) fn screen(size: (i32, i32)) -> Result<Plane, End> {
     let width = u32::try_from(size.0).map_err(|_| state("画面の幅"))?;
     let height = u32::try_from(size.1).map_err(|_| state("画面の高さ"))?;
@@ -37,7 +36,6 @@ pub(super) fn screen(size: (i32, i32)) -> Result<Plane, End> {
 ///   DDSURFACEDESC の深度の面は形式の旗の代わりに深さを持つ。実行バッファは幅と行の幅だけを持つ。DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並び @test(sake::guests ddfaces::the_default_host_matches_windows) @test(sake::guests ddmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&Surface, u32, DescForm) -> SurfaceDesc)]
 pub(super) fn describe(surface: &Surface, pointer: u32, form: DescForm) -> SurfaceDesc {
     let plane = surface.plane;
     let commands = surface.is(DDSCAPS_EXECUTEBUFFER);
@@ -83,7 +81,6 @@ pub(super) fn describe(surface: &Surface, pointer: u32, form: DescForm) -> Surfa
 /// - 後: 大きさの形 @kani(ddraw_faces_join)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<DescForm>)]
 pub(super) const fn form_of(size: u32) -> Option<DescForm> {
     if size == DescForm::Second.size() {
         Some(DescForm::Second)
@@ -129,7 +126,6 @@ pub(super) fn restore(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<R
 }
 
 /// オフスクリーン面の画素の番地。
-#[flux_rs::spec(fn(&Surface, &str) -> Result<u32, End>)]
 pub(super) fn pixels_of(surface: &Surface, api: &'static str) -> Result<u32, End> {
     match surface.backing {
         Some(Backing { pixels, reserved: _ }) => Ok(pixels),
@@ -153,7 +149,6 @@ fn full_rect(plane: &super::plane::Plane) -> Result<Rect, End> {
 /// - 後: 四辺が `full` の中にあり、裏返しでなければ真 (空は通る) @kani(ddraw_lock_rectangles)
 ///
 /// 篩型で絞らない: 座標はどの値でも (全関数)
-#[flux_rs::spec(fn(Rect, Rect) -> bool)]
 pub(super) const fn lockable(area: Rect, full: Rect) -> bool {
     full.left <= area.left && area.left <= area.right && area.right <= full.right && full.top <= area.top && area.top <= area.bottom && area.bottom <= full.bottom
 }
@@ -202,7 +197,6 @@ fn hold(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, rect): (u32, u32
 /// - 後: DDLOCK_WAIT・READONLY・WRITEONLY・NOSYSLOCK・NOOVERWRITE・DISCARDCONTENTS・DONOTWAIT・HASVOLUMETEXTUREBOXRECT の組なら真 @kani(ddraw_lock_flags) @test(sake::guests ddflags::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (照らすだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn lock_flags(flags: u32) -> bool {
     const NOOVERWRITE: u32 = 0x1000;
     const DISCARDCONTENTS: u32 = 0x2000;
@@ -276,7 +270,6 @@ pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect): (u32, u32)) -> 
 ///   DDCKEY_SRCBLT と DDCKEY_COLORSPACE だけなら `None` @kani(ddraw_color_key_flags) @test(sake::guests ddflags::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 pub(super) const fn key_flags(flags: u32) -> Option<u32> {
     let others = DDCKEY_DESTBLT | DDCKEY_DESTOVERLAY | DDCKEY_SRCOVERLAY;
     if flags & !(DDCKEY_COLORSPACE | DDCKEY_SRCBLT | others) != 0 || flags & !DDCKEY_COLORSPACE == 0 {
@@ -666,7 +659,6 @@ pub(super) fn get_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32))
 }
 
 /// 連鎖の次の面 (連鎖でなければ `None`)。
-#[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32) -> Result<Option<u32>, End>)]
 fn chain_next(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<Option<u32>, End> {
     match surface(ctx.dll(), api, this)?.chain {
         Chain::Front { next, backs: _ } | Chain::Back { next } => Ok(Some(next)),
@@ -675,7 +667,6 @@ fn chain_next(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<
 }
 
 /// 連鎖の面を先頭から輪の順に集める。
-#[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32) -> Result<Vec<u32>, End>)]
 pub(super) fn chain_ring(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, front: u32) -> Result<Vec<u32>, End> {
     let mut ring = vec![front];
     let mut at = chain_next(ctx, api, front)?;
@@ -756,7 +747,6 @@ pub(super) fn get_flip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (u32,
 }
 
 /// PALETTEENTRY (赤・緑・青・フラグ) から GDI の Quad (青・緑・赤・予約) へ。
-#[flux_rs::spec(fn(u32) -> Quad)]
 const fn quad_of(entry: u32) -> Quad {
     let [red, green, blue, flags] = entry.to_le_bytes();
     Quad { blue, green, red, reserved: flags }
@@ -768,7 +758,6 @@ const fn quad_of(entry: u32) -> Quad {
 /// - 後: 青・緑・赤と 0 の色 @kani(ddraw_standard_colors_keep_their_channels) @test(sake::guests dddc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32) -> Quad)]
 pub(super) const fn quad_of_rgb(color: u32) -> Quad {
     let [blue, green, red, _] = color.to_le_bytes();
     Quad { blue, green, red, reserved: 0 }
@@ -831,7 +820,6 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> R
 /// - 後: `Ok` なら `hdc` は貸した DC @kani(ddraw_returnable_dc) @test(sake::guests dddc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<u32>, u32) -> Result<(), u32>)]
 pub(super) const fn returnable(lent: Option<u32>, hdc: u32) -> Result<(), u32> {
     match lent {
         None => Err(DDERR_NODC),
@@ -999,7 +987,6 @@ pub(super) fn page_unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (u32, u32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32) -> Result<Reply, End>)]
 fn lod_or_priority(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<Reply, End> {
     let surface = surface(ctx.dll(), api, this)?;
     // 実機: オフスクリーン面は DDERR_INVALIDOBJECT、システムメモリのテクスチャは E_INVALIDARG (ddsurfq.golden)。
@@ -1121,7 +1108,6 @@ pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key, out, si
 /// - 後: 足りれば DD_OK、足りなければ DDERR_MOREDATA @kani(ddraw_private_data_needs_room) @test(sake::guests ddsurfq::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 pub(super) const fn private_room(needed: u32, room: u32) -> u32 {
     if room < needed { DDERR_MOREDATA } else { DD_OK }
 }

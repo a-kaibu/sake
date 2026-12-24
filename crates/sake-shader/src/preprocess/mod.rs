@@ -95,7 +95,6 @@ pub struct Outcome {
 /// - 後: 答えは入力だけで決まる。取り込みが足りなければ [`Verdict::Open`] で終わり、足して初めからやり直す @test(sake::guests d3dpremix::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 入力はどの値でも
-#[flux_rs::spec(fn(&Input, &[Option<Rc<[u8]>>]) -> Result<Outcome, Refusal>)]
 pub fn run(input: &Input, given: &[Option<Rc<[u8]>>]) -> Result<Outcome, Refusal> {
     let mut state = State::new(Rc::clone(&input.source), &input.name, given.to_vec(), input.handler);
     let verdict = match process(&mut state, &input.defines) {

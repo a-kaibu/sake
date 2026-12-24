@@ -35,7 +35,6 @@ impl Ordered {
     /// - 後: 上は最も上で先の角、下は残りの最も下で先の角 @test(depths_walk_down_the_left_edge)
     ///
     /// 篩型で絞らない: どの値でも
-    #[flux_rs::spec(fn([Post; 3]) -> Ordered)]
     fn new([a, b, c]: [Post; 3]) -> Ordered {
         let height = |post: &Post| post.spot.y;
         let (top, first, second) = if height(&a) >= height(&b) && height(&a) >= height(&c) {
@@ -54,7 +53,6 @@ impl Ordered {
     /// - 後: 中の角が左にあれば正、右なら負、一直線なら 0 @test(centers_right_of_the_left_edge_are_drawn)
     ///
     /// 篩型で絞らない: どの値でも
-    #[flux_rs::spec(fn(&Self) -> i64)]
     const fn turn(&self) -> i64 {
         let (top, middle, bottom) = (self.top.spot, self.middle.spot, self.bottom.spot);
         middle.x.past(top.x).saturating_mul(bottom.y.past(top.y)).saturating_sub(bottom.x.past(top.x).saturating_mul(middle.y.past(top.y)))
@@ -101,7 +99,6 @@ impl Edge {
     /// - 後: 2 の -22 乗画素の横 @test(centers_right_of_the_left_edge_are_drawn)
     ///
     /// 篩型で絞らない: どの値でも
-    #[flux_rs::spec(fn(&Self, Sub) -> i64)]
     const fn at(&self, y: Sub) -> i64 {
         self.start.saturating_add((self.first.past(y) >> 8).saturating_mul(self.step))
     }
@@ -121,7 +118,6 @@ const fn under(y: Sub) -> Sub {
 /// - 後: 中心が `at` にある列は含まない @test(centers_right_of_the_left_edge_are_drawn)
 ///
 /// 篩型で絞らない: どの横でも
-#[flux_rs::spec(fn(i64) -> i64)]
 const fn column(at: i64) -> i64 {
     ((at >> FINE).saturating_sub(128) >> 8).saturating_add(1)
 }
@@ -202,7 +198,6 @@ impl Tilt {
     ///
     /// 篩型で絞らない: どの値でも
     #[must_use]
-    #[flux_rs::spec(fn([Post; 3]) -> Tilt)]
     pub fn new(posts: [Post; 3]) -> Tilt {
         Tilt::of(&Ordered::new(posts))
     }
@@ -287,7 +282,6 @@ impl Walk {
     /// - 後: 切り捨てた整数の下位 32 ビット。範囲の外は 0x80000000 @test(depths_walk_down_the_left_edge)
     ///
     /// 篩型で絞らない: どの値でも
-    #[flux_rs::spec(fn(&Self, f32) -> u32)]
     fn fixed(&self, value: f32) -> u32 {
         fixed(value, self.slant.bits)
     }
@@ -323,7 +317,6 @@ impl Walk {
 ///
 /// 篩型で絞らない: どの値でも
 #[must_use]
-#[flux_rs::spec(fn(f32, Depth) -> u32)]
 pub fn fixed(value: f32, bits: Depth) -> u32 {
     index_word(f64::from(value) * match bits {
         Depth::Bits32 => 2_147_483_648.0,
@@ -338,7 +331,6 @@ pub fn fixed(value: f32, bits: Depth) -> u32 {
 ///
 /// 篩型で絞らない: どの整数でも
 #[must_use]
-#[flux_rs::spec(fn(i64) -> u32)]
 pub const fn low(value: i64) -> u32 {
     word(value.cast_unsigned() & 0xffff_ffff)
 }
@@ -350,7 +342,6 @@ pub const fn low(value: i64) -> u32 {
 ///
 /// 篩型で絞らない: どの範囲でも
 #[must_use]
-#[flux_rs::spec(fn(i64, i64, u32, u32) -> core::ops::Range<u32>)]
 pub fn held(first: i64, end: i64, left: u32, right: u32) -> core::ops::Range<u32> {
     let start = u32::try_from(first).map_or_else(|_| if first < 0 { left } else { right }, |first| first.max(left));
     let end = u32::try_from(end).map_or_else(|_| if end < 0 { left } else { right }, |end| end.min(right));
@@ -363,7 +354,6 @@ pub fn held(first: i64, end: i64, left: u32, right: u32) -> core::ops::Range<u32
 /// - 後: 左の辺より右で右の辺までに中心のある画素を、上の行から左から @test(centers_right_of_the_left_edge_are_drawn) @test(depths_walk_down_the_left_edge)
 ///
 /// 篩型で絞らない: 角はどこにあってもよい
-#[flux_rs::spec(fn([Post; 3], Bounds, Option<Slant>, _))]
 pub fn triangle(posts: [Post; 3], bounds: Bounds, slant: Option<Slant>, mut each: impl FnMut(u32, u32, Option<u64>)) {
     let shape = Ordered::new(posts);
     let mut walk = slant.map(|slant| Walk { slant, tilt: Tilt::of(&shape), held: None });
@@ -397,7 +387,6 @@ impl Sheet {
     ///
     /// 篩型で絞らない: どの値でも
     #[must_use]
-    #[flux_rs::spec(fn([Spot; 3], [[f32; 4]; 3]) -> Sheet)]
     pub fn new(spots: [Spot; 3], [first, second, third]: [[f32; 4]; 3]) -> Sheet {
         let [a, b, c] = spots.map(|spot| [real(spot.x.0), real(spot.y.0)]);
         let from = |[x, y]: [f64; 2]| {
@@ -419,7 +408,6 @@ impl Sheet {
     ///
     /// 篩型で絞らない: どの画素でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32, u32) -> [f32; 4])]
     pub fn at(&self, x: u32, y: u32) -> [f32; 4] {
         let ([left, bottom], [[bx, by], [cx, cy]]) = (self.base, self.sides);
         let (x, y) = (f64::from(x) * 256.0 + 128.0 - left, f64::from(y) * 256.0 + 128.0 - bottom);

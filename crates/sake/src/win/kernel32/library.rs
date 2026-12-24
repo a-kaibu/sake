@@ -103,7 +103,6 @@ impl Windows {
     /// - 後: 大文字と小文字を区別せずにパスが等しい実行ファイルか読み込んだゲストの DLL の基底 @test(sake::guests loadplug::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 基底はどの番地でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, &str) -> Option<u32>)]
     fn module_at(&self, path: &str) -> Option<u32> {
         if self.exe_path().eq_ignore_ascii_case(path) {
             return Some(self.core.image_base);
@@ -135,7 +134,6 @@ impl Windows {
 /// - 後: 上のとおり (最後の部分は最後の `\` か `/` の後) @test(settled_paths_name_one_file) @test(sake::guests loadplug::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&str) -> String)]
 pub(in crate::win::kernel32) fn with_extension(text: &str) -> String {
     if let Some(bare) = text.strip_suffix('.') {
         return bare.to_owned();
@@ -151,7 +149,6 @@ pub(in crate::win::kernel32) fn with_extension(text: &str) -> String {
 /// - 後: 上のとおりなら真 @test(settled_paths_name_one_file)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (形を見るだけ)
-#[flux_rs::spec(fn(&str) -> bool)]
 fn settled_path(name: &str) -> bool {
     let mut parts = name.split('\\');
     let drive = parts.next().unwrap_or_default();
@@ -178,7 +175,6 @@ pub(in crate::win) enum Unloaded {
 ///
 /// # 契約
 /// - 後: 読み込んだ表の DLL が測った組だけなら無い、他は扱わない @kani(module_lookup_decisions)
-#[flux_rs::spec(fn(bool) -> Unloaded)]
 pub(in crate::win) const fn unloaded(only_measured: bool) -> Unloaded {
     if only_measured { Unloaded::Absent } else { Unloaded::Refused }
 }
@@ -332,7 +328,6 @@ enum ExRequest {
 /// - 後: 8 より大きい旗は `Unmeasured`。8、PIN と UNCHANGED_REFCOUNT の組、FROM_ADDRESS で NULL のアドレスは `Invalid`。他は FROM_ADDRESS ならアドレス、名前が NULL なら実行ファイル、そうでなければ名前を、旗の数え方で引く (guest/modex.golden の flags.*) @kani(module_ex_request_rules) @test(sake::guests modex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗と名前はゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(u32, u32) -> ExRequest)]
 const fn ex_request(flags: u32, name: u32) -> ExRequest {
     if flags > LAST_MEASURED_FLAGS {
         return ExRequest::Unmeasured;

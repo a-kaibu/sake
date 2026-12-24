@@ -18,7 +18,6 @@ const WESTERN_HIGH: [(u16, u8); 27] = [
 #[must_use]
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16) -> Option<u8>)]
 pub(crate) fn western(unit: u16) -> Option<u8> {
     match unit {
         0..=0x7F | 0x81 | 0x8D | 0x8F | 0x90 | 0x9D | 0xA0..=0xFF => u8::try_from(unit).ok(),
@@ -34,7 +33,6 @@ include!(concat!(env!("OUT_DIR"), "/bestfit_table.rs"));
 /// - 後: ASCII はそのまま、他は測ったバイト、測って `?` だったものは `?` (guest/bestfit.golden) @test(western_fit_matches_windows) @test(sake::guests mmiowide::the_default_host_matches_windows) @test(sake::guests menuwide::the_default_host_matches_windows) @test(sake::guests accelmake::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16) -> u8)]
 pub(crate) fn western_fit(unit: u16) -> u8 {
     match u8::try_from(unit) {
         Ok(byte) if byte.is_ascii() => byte,
@@ -49,7 +47,6 @@ pub(crate) fn western_fit(unit: u16) -> u8 {
 #[must_use]
 ///
 /// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u8) -> u16)]
 pub(crate) fn western_unit(byte: u8) -> u16 {
     // 閉包で選ぶ繰り返し (`find`) の後の組の型紙は Flux が扱いにくいので、`for` で読む。
     for &(unit, high) in &WESTERN_HIGH {
@@ -66,7 +63,6 @@ pub(crate) fn western_unit(byte: u8) -> u16 {
 /// - 後: 表の文字 ([`western`]) と、置き換えるなら似た文字 ([`western_fit`]) はそのバイト、他 (バイトに文字のある範囲の制御文字と代用の単位も) は既定の文字 @test(sake::guests western::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16, bool) -> Encoded)]
 pub(super) fn encode(unit: u16, best_fit: bool) -> Encoded {
     match western(unit) {
         Some(byte) => Encoded::One(byte),
@@ -101,7 +97,6 @@ const PARTS: [(u16, [u16; 2]); 60] = [
 /// - 後: 60 個の文字の、基底の文字と記号 @test(sake::guests western::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16) -> Option<[u16; _]>)]
 pub(super) fn decompose(unit: u16) -> Option<[u16; 2]> {
     PARTS.binary_search_by_key(&unit, |(key, _)| *key).ok().and_then(|at| PARTS.get(at)).map(|(_, parts)| *parts)
 }

@@ -97,7 +97,6 @@ fn copy_counted(mem: &mut abi::Batch<'_, '_>, to: TextOut<Ansi>, from: TextIn<An
 /// - 後: 一単位のバイト数だけ後ろ (32 ビットで回る) @kani(lstrcpy_unit_ends)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(Encoding, Va) -> Va)]
 const fn next_unit(encoding: Encoding, at: Va) -> Va {
     match encoding {
         Encoding::Ansi => at.wrapping_add(1),
@@ -226,7 +225,6 @@ fn append(mem: &mut abi::Batch<'_, '_>, to: TextOut<Ansi>, from: TextIn<Ansi>) -
 /// - 後: `end` + (長さ - 1 - `order`) (32 ビットで回る) の番地と `tail` の (長さ - 1 - `order`) 番目のバイト @kani(lstrcat_backward_writes)
 ///
 /// 篩型で絞らない: 番地はゲストの値で u32 の全ての値をとり、バイトはゲストのメモリの値
-#[flux_rs::sig(fn(u32, &[u8], usize) -> Option<(Va, u8)>)]
 fn backward_write(end: u32, tail: &[u8], order: usize) -> Option<(Va, u8)> {
     let offset = tail.len().checked_sub(order)?.checked_sub(1)?;
     let byte = *tail.get(offset)?;

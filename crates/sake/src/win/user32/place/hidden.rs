@@ -41,7 +41,6 @@ impl Order {
     /// - 後: HWND_NOTOPMOST と HWND_TOPMOST はその並べ方 @kani(user_hidden_order)
     ///
     /// 篩型で絞らない: 後ろの窓はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Order>)]
     pub(in crate::win::user32) const fn of(after: u32) -> Option<Self> {
         match after {
             HWND_NOTOPMOST => Some(Self::NoTopmost),
@@ -102,7 +101,6 @@ impl HiddenMove {
     /// - 後: 上の旗 @kani(user_hidden_move) @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 真偽の組だけ
-    #[flux_rs::spec(fn(Self) -> Option<u32>)]
     pub(in crate::win::user32) const fn changed_flags(self) -> Option<u32> {
         match self {
             Self::Same => None,
@@ -128,7 +126,6 @@ impl HiddenMove {
 /// - 後: 上の形 @kani(user_hidden_move)
 ///
 /// 篩型で絞らない: 様式と長方形はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(bool, u32, bool, Standing, Order, Rect, Rect) -> Result<HiddenMove, User32Case>)]
 pub(in crate::win::user32) const fn hidden_move(visible: bool, style: u32, menu: bool, standing: Standing, order: Order, from: Rect, to: Rect) -> Result<HiddenMove, User32Case> {
     if visible {
         return Err(User32Case::ReplaceVisible);

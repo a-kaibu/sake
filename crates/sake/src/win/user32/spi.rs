@@ -73,7 +73,6 @@ const SVGA_WORK_AREA: [u32; 4] = [0, 0, 800, 552];
 /// - 後: 測った 4 語 @test(the_spi_scenario_translated_matches_windows) @test(sake::guests screenhd::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 画面の種類ごとに決まった値を返すだけ
-#[flux_rs::spec(fn(Screen) -> Option<&[u32]>)]
 fn work_words(screen: Screen) -> Option<&'static [u32]> {
     match screen {
         Screen::Xga => Some(SPI_SIMPLE.iter().find(|simple| simple.action == WORK_AREA)?.words),
@@ -121,7 +120,6 @@ pub(super) struct Answer {
 const REFUSED: Answer = Answer { offset: 0, words: Cow::Borrowed(&[]), ok: false, error: None };
 
 /// cbSize で始まる構造を書く答え (cbSize の後ろから)。
-#[flux_rs::spec(fn(&[u32]) -> Answer)]
 fn sized(words: &'static [u32]) -> Answer {
     Answer { offset: 4, words: Cow::Borrowed(words.get(1..).unwrap_or(&[])), ok: true, error: None }
 }
@@ -218,7 +216,6 @@ pub(in crate::win::user32) enum Saver {
 /// - 後: 他の操作なら `None`。読む操作は [`Saver::Read`] か (NULL なら) [`Saver::NoPlace`]、変える操作は uiParam が 0 か 1 なら [`Saver::Accepted`]、5 なら [`Saver::Refused`] (出力先は見ない) @test(sake::guests spisaver::the_default_host_matches_windows) @kani(user_saver)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, bool, u32) -> Result<Option<Saver>, User32Case>)]
 pub(in crate::win::user32) const fn saver(action: u32, param: u32, null: bool, flags: u32) -> Result<Option<Saver>, User32Case> {
     match action {
         SAVER_GET if param != 0 => Err(User32Case::UnmeasuredUiParam),
@@ -300,7 +297,6 @@ pub(crate) enum AnimationShape {
 /// - 後: cbSize が 8 でなければ Refused、8 で uiParam も 8 なら Filled、8 で uiParam が他なら Zeroed @test(sake::guests spianim::the_default_host_matches_windows) @kani(user_animation_shape)
 ///
 /// 篩型で絞らない: uiParam と cbSize はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> AnimationShape)]
 #[must_use]
 pub(crate) const fn animation_shape(param: u32, size: u32) -> AnimationShape {
     const ANIMATION_INFO_LEN: u32 = 8;

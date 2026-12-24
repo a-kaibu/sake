@@ -136,7 +136,6 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (u32, Va)) -> Re
 /// - 後: 濃さを掛けた単色か、グラデーションの色 @test(sake::guests d2dpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D2d1, &str, u32, (&Canvas, &Placed)) -> Result<Source, End>)]
 fn ink(dll: &D2d1, api: &'static str, brush: u32, placed: (&Canvas, &Placed)) -> Result<Source, End> {
     match thing(dll, api, brush)?.1 {
         Thing::Solid(solid) => Ok(Source::Solid(blend::solid(solid.color, solid.look.opacity))),
@@ -181,7 +180,6 @@ where
 /// - 後: 置き方ごとの塗る命令 @test(sake::guests d2dpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn<P>(&D2d1, &str, u32, (&Canvas, Result<P, D2d1Case>)) -> Result<Vec<Step>, End>)]
 pub(super) fn inked<P: IntoIterator<Item = Placed>>(dll: &D2d1, api: &'static str, brush: u32, (canvas, placed): (&Canvas, Result<P, D2d1Case>)) -> Result<Vec<Step>, End> {
     let mut steps = Vec::new();
     for placed in placed.map_err(|case| unsupported(api, case))? {
@@ -244,7 +242,6 @@ pub(super) fn fill_ellipse(ctx: &mut Ctx<'_, '_, D2d1>, (this, ellipse, brush): 
 /// - 後: 集まりは元の図形を並びの順に、変換は内側から順に持つ図形。誤り無く閉じていない道があれば `None` @test(sake::guests d2dgeom::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<Option<Figure>, End>)]
 fn shape_of(dll: &D2d1, api: &'static str, geometry: u32) -> Result<Option<Figure>, End> {
     let mut waiting = vec![(geometry, Vec::new())];
     let (mut parts, mut winding) = (Vec::new(), None);
@@ -322,7 +319,6 @@ pub(super) fn fill_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, geometry, brush,
 /// # 契約
 /// - 拒む: 遠過ぎる長方形か、固定小数点で引けない位置か、色を 1 バイトずつ持たない形式
 /// - 後: 長方形を塗るのと同じ縁の置き方と、引いた色。描く物が無ければ `None` @test(sake::guests d2dpaint::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Canvas, Drawing, Option<[Real; 4]>, Option<[Real; 4]>) -> Result<Option<(Placed, Source)>, D2d1Case>)]
 fn spread(canvas: &Canvas, drawing: Drawing, place: Option<[Real; 4]>, source: Option<[Real; 4]>) -> Result<Option<(Placed, Source)>, D2d1Case> {
     let Some(taken) = drawing.taken(place, source) else { return Ok(None) };
     let Some(placed) = canvas.place(taken.place)? else { return Ok(None) };
@@ -423,7 +419,6 @@ pub(super) fn pop_axis_aligned_clip(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)
 /// - 後: 描画先か領域に画素が無ければ `None` で、ウィンドウは元のまま。大きさが同じならそのまま、違えば周りの画素と混ぜて全体に伸ばす @test(sake::guests d2dpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも
-#[flux_rs::spec(fn(&Image, [u32; 2]) -> Result<Option<Vec<u8>>, D2d1Case>)]
 fn shown(image: &Image, client: [u32; 2]) -> Result<Option<Vec<u8>>, D2d1Case> {
     if client.contains(&0) || image.pixels().contains(&0) {
         return Ok(None);

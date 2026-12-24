@@ -27,7 +27,6 @@ pub(super) const SHORT_BUFFER: u32 = 0x8007_007A;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&Format, End>)]
 fn format<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Format, End> {
     let kind = kind_at(ctx, api, this)?;
     if let Kind::Format(format) = kind {
@@ -59,7 +58,6 @@ fn format_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32
 ///
 /// # 契約
 /// - 後: 受けたなら S_OK、他は E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(bool) -> Reply)]
 pub(super) const fn taken(accepted: bool) -> Reply {
     Reply::Return(if accepted { S_OK } else { E_INVALIDARG })
 }
@@ -86,7 +84,6 @@ fn choose(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, value): (u32,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32, Choice) -> Result<Reply, End>)]
 fn chosen(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, choice: Choice) -> Result<Reply, End> {
     Ok(Reply::Return(format(ctx, api, this)?.choices.get(choice)))
 }
@@ -131,7 +128,6 @@ pub(super) fn read_items(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, (count, each): (
 /// - 後: 同じ数 @kani(dwrite_name_lengths) @test(sake::guests dwformat::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (範囲を確かめる)
-#[flux_rs::spec(fn(usize) -> Result<u32, End>)]
 pub(super) fn measured(length: usize) -> Result<u32, End> {
     u32::try_from(length).map_err(|_| crate::win::state("名前の長さ"))
 }

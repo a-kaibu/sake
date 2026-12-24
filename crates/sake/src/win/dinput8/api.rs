@@ -245,7 +245,6 @@ pub(crate) fn release(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Result
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dinput8>, u32) -> Face)]
 fn same_face(ctx: &Ctx<'_, '_, Dinput8>, this: u32) -> Face {
     if ctx.dll().objects.face(this, Face::Wide) == Some(this) { Face::Wide } else { Face::Ansi }
 }
@@ -366,13 +365,11 @@ fn device<'a>(ctx: &'a mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -
 }
 
 /// 装置の種類。
-#[flux_rs::spec(fn(&Ctx<Dinput8>, &str, u32) -> Result<Gear, End>)]
 fn gear(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<Gear, End> {
     ctx.dll().objects.kind(this).and_then(Kind::gear).ok_or(unsupported(api, Dinput8Case::NotDevice))
 }
 
 /// 装置を作った DLL の世代。
-#[flux_rs::spec(fn(&Ctx<Dinput8>, &str, u32) -> Result<Edition, End>)]
 fn edition(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<Edition, End> {
     ctx.dll().objects.kind(this).map(Kind::edition).ok_or(unsupported(api, Dinput8Case::NotDevice))
 }

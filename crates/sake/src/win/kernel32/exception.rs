@@ -71,7 +71,6 @@ fn unhandled_exception_filter(ctx: &mut Ctx<'_, '_, Kernel32>, (pointers,): (u32
 /// - 後: EXCEPTION_CONTINUE_EXECUTION (-1) はそのまま、他の値は全て EXCEPTION_EXECUTE_HANDLER (0・2・-2 も。guest/uef.golden の search・two・minus_two) @test(sake::guests uef::the_default_host_matches_windows) @kani(unhandled_filter_answer)
 ///
 /// 篩型で絞らない: 答えはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(in crate::win) const fn unhandled(value: u32) -> u32 {
     match value {
         CONTINUE_EXECUTION => CONTINUE_EXECUTION,

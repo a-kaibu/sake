@@ -44,7 +44,6 @@ const HEADERS: usize = 22;
 ///   他は項目の熱点 (アイコンなら [`ICON_HOT`]) と、項目の位置と大きさの DIB の形 @test(sixteen_color_cursor_files_keep_their_pixels) @test(sake::guests curfile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Result<Option<Cursor>, User32Case>)]
 fn parse(file: &[u8]) -> Result<Option<Cursor>, User32Case> {
     if file.starts_with(ANIMATED) {
         return Err(User32Case::AnimatedCursorFile);

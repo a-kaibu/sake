@@ -7,7 +7,6 @@ use crate::inst::{Data, FieldFill, Inst, Logic, MoveWide, Operand, SetFlags};
 use crate::state::Size;
 
 /// 即値を使うデータ処理の命令。
-#[flux_rs::spec(fn(u32) -> Option<Inst>)]
 pub(super) const fn decode(word: u32) -> Option<Inst> {
     let data = match field(word, 23, 3) {
         0b000 | 0b001 => Some(address(word)),
@@ -25,7 +24,6 @@ pub(super) const fn decode(word: u32) -> Option<Inst> {
 }
 
 /// ADR と ADRP。
-#[flux_rs::spec(fn(u32) -> Data)]
 const fn address(word: u32) -> Data {
     let page = flag(word, 31);
     let offset = sign_extend(wide(field(word, 5, 19).wrapping_shl(2) | field(word, 29, 2)), 21);
@@ -33,7 +31,6 @@ const fn address(word: u32) -> Data {
 }
 
 /// 即値の足し算・引き算。
-#[flux_rs::spec(fn(u32) -> Data)]
 const fn add_sub(word: u32) -> Data {
     let imm = wide(field(word, 10, 12));
     let flags = set_flags(flag(word, 29));
@@ -51,13 +48,11 @@ const fn add_sub(word: u32) -> Data {
 }
 
 /// フラグを書くかどうかのビットの意味。
-#[flux_rs::spec(fn(bool) -> SetFlags)]
 pub(super) const fn set_flags(write: bool) -> SetFlags {
     if write { SetFlags::Write } else { SetFlags::Keep }
 }
 
 /// 即値のビットごとの演算。
-#[flux_rs::spec(fn(u32) -> Option<Data>)]
 const fn logic(word: u32) -> Option<Data> {
     let size = size(word);
     let Some(imm) = logical_immediate(size, flag(word, 22), field(word, 16, 6), field(word, 10, 6)) else {
@@ -72,7 +67,6 @@ const fn logic(word: u32) -> Option<Data> {
 }
 
 /// ビットごとの演算の種類 (ビット 29 と 30)。
-#[flux_rs::spec(fn(u32) -> (Logic, SetFlags))]
 pub(super) const fn logic_kind(word: u32) -> (Logic, SetFlags) {
     match field(word, 29, 2) {
         0 => (Logic::And, SetFlags::Keep),
@@ -83,7 +77,6 @@ pub(super) const fn logic_kind(word: u32) -> (Logic, SetFlags) {
 }
 
 /// 16 ビットの即値を置く命令。
-#[flux_rs::spec(fn(u32) -> Option<Data>)]
 const fn move_wide(word: u32) -> Option<Data> {
     let op = match field(word, 29, 2) {
         0 => MoveWide::Not,
@@ -99,7 +92,6 @@ const fn move_wide(word: u32) -> Option<Data> {
 }
 
 /// ビット欄の移動。
-#[flux_rs::spec(fn(u32) -> Option<Data>)]
 const fn bitfield(word: u32) -> Option<Data> {
     let fill = match field(word, 29, 2) {
         0 => FieldFill::Sign,
@@ -115,7 +107,6 @@ const fn bitfield(word: u32) -> Option<Data> {
 }
 
 /// EXTR。
-#[flux_rs::spec(fn(u32) -> Option<Data>)]
 const fn extract(word: u32) -> Option<Data> {
     let (size, lsb): (Size, u32) = (size(word), field(word, 10, 6));
     if field(word, 29, 2) != 0 || flag(word, 21) || flag(word, 22) != flag(word, 31) || lsb >= size.bits() {

@@ -111,7 +111,6 @@ const fn machine(page: CodePage) -> &'static Fallbacks {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, Look, u32) -> Result<bool, End>)]
 fn holds(ctx: &Ctx<'_, '_, Dwrite>, look: Look, point: u32) -> Result<bool, End> {
     let (file, face) = needs::font_file(ctx, API, look)?;
     Ok(file.glyph(face, point).ok_or(unsupported(API, DwriteCase::BrokenFontFile))? != 0)
@@ -125,7 +124,6 @@ fn holds(ctx: &Ctx<'_, '_, Dwrite>, look: Look, point: u32) -> Result<bool, End>
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &FamilyRow, Shape, u32) -> Result<Option<Look>, End>)]
 fn look_with(ctx: &Ctx<'_, '_, Dwrite>, row: &'static FamilyRow, wanted: Shape, point: u32) -> Result<Option<Look>, End> {
     let mut fonts = Vec::new();
     for font in row.real {
@@ -142,7 +140,6 @@ fn look_with(ctx: &Ctx<'_, '_, Dwrite>, row: &'static FamilyRow, wanted: Shape, 
 /// - 後: 測った、無い文字の範囲の外なら真 @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwfallrun::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Stand, &FamilyRow, &FontRow, u32) -> bool)]
 fn stands(stand: &Stand, row: &FamilyRow, font: &FontRow, point: u32) -> bool {
     for lack in stand.lacks {
         if row.fonts.get(host_len(lack.font)).is_some_and(|known| **known == *font) {
@@ -159,7 +156,6 @@ fn stands(stand: &Stand, row: &FamilyRow, font: &FontRow, point: u32) -> bool {
 /// - 後: 持つ書体が無ければ `None` @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwfalljoin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Stand, &FamilyRow, Shape, u32) -> Option<Look>)]
 fn stand_with(stand: &Stand, row: &'static FamilyRow, wanted: Shape, point: u32) -> Option<Look> {
     let mut fonts = Vec::new();
     for font in row.real {
@@ -206,7 +202,6 @@ pub(super) enum Cover {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 文字列はどの並びでも (辿るだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, Wish) -> Result<Option<(usize, Cover)>, Halt>)]
 pub(super) fn covering(ctx: &Ctx<'_, '_, Dwrite>, wish: Wish<'_>) -> Result<Option<(usize, Cover)>, Halt> {
     let mut walk = Walk::new(wish.answers, wish.length)?;
     let tables = machine(ctx.core().code_page);
@@ -251,7 +246,6 @@ pub(super) fn covering(ctx: &Ctx<'_, '_, Dwrite>, wish: Wish<'_>) -> Result<Opti
 /// - 後: 英字を小文字にした名前の [`tongue`] @test(sake::guests dwfall::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの並びでも (比べるだけ)
-#[flux_rs::spec(fn(CodePage, Vec<u16>) -> Option<Tongue>)]
 pub(super) fn tongue_of(page: CodePage, mut name: Vec<u16>) -> Option<Tongue> {
     if name.is_empty() {
         return Some(match page {
@@ -303,7 +297,6 @@ impl Mapping {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲を確かめる)
-    #[flux_rs::spec(fn(&Self, usize) -> Result<u32, End>)]
     fn position(&self, at: usize) -> Result<u32, End> {
         Ok(self.start.wrapping_add(measured(at)?))
     }

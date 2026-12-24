@@ -106,7 +106,6 @@ impl Procs {
     /// - 後: 最初のプロセスが `root`、休んでいるプロセスも回収した子も無く、次のプロセス ID が `next_pid` @test(sake::guests childproc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(ProcessId, u32, crate::run::Speakers) -> Procs)]
     pub(super) const fn new(root: ProcessId, next_pid: u32, speakers: crate::run::Speakers) -> Procs {
         Procs { root, parked: BTreeMap::new(), next_pid, ended: BTreeMap::new(), speakers, busy: 0 }
     }
@@ -354,7 +353,6 @@ impl Windows {
     /// - 後: [`Windows::charge`] で付けた時間の和 @test(sake::cputime computing_threads_are_charged_the_cpu_time)
     ///
     /// 篩型で絞らない: 時間はどの値でも (覚えた値を返すだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub(super) const fn busy_nanos(&self) -> u64 {
         self.procs.busy
     }
@@ -365,7 +363,6 @@ impl Windows {
     /// - 後: 動いているプロセスの他の、終わっていないプロセスに番号 `id` のスレッドがあれば真 @test(sake::guests procthr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub(super) fn foreign_thread(&self, id: u32) -> bool {
         self.procs.parked.values().any(|parked| parked.core.exit.is_none() && parked.core.threads.values().any(|thread| thread.id == id))
     }
@@ -502,7 +499,6 @@ impl Windows {
     /// - 後: 状態があればその終了コード (動いていれば `None`)、回収されていれば覚えた終了コード @test(sake::guests childproc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 終了コードはどの値でも (覚えた値を返すだけ)
-    #[flux_rs::spec(fn(&Self, ProcessId) -> Result<Option<u32>, End>)]
     pub(crate) fn process_exit_code(&self, process: ProcessId) -> Result<Option<u32>, End> {
         match self.core_of(process) {
             Some(core) => Ok(core.exit),
@@ -547,7 +543,6 @@ impl Windows {
     ///   他は `None` (guest/childproc.golden の exitthread.after) @test(sake::guests childproc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と終了コードはどの値でも (覚えた値を返すだけ)
-    #[flux_rs::spec(fn(&Self, ProcessId) -> Result<Option<u32>, End>)]
     pub(crate) fn main_thread_exit_code(&self, process: ProcessId) -> Result<Option<u32>, End> {
         let recorded = self.core_of(process).and_then(|core| core.records.code(super::main_thread_id(core.pid)).ok().flatten());
         match recorded {
@@ -564,7 +559,6 @@ impl Windows {
 /// - 後: イベント・セマフォ・mutex・写像はその名前空間の項目 @kani(procs_exit_count) @test(sake::guests childproc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 中身はどの値でも (種類を見るだけ)
-#[flux_rs::spec(fn(&Object) -> Option<Shared>)]
 pub(super) const fn exit_count(object: &Object) -> Option<Shared> {
     match *object {
         Object::Event(signal) => Some(Shared::Event(signal)),

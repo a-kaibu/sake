@@ -33,7 +33,6 @@ const KNOWN: u32 = 1 | WANT_PALM;
 /// - 後: 知らない旗は偽、0 と TWF_WANTPALM は真 @kani(touch_flags) @test(sake::guests rawinput::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Result<bool, InputCase>)]
 const fn accepted(flags: u32) -> Result<bool, InputCase> {
     if flags & !KNOWN != 0 {
         Ok(false)

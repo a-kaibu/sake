@@ -32,7 +32,6 @@ pub(super) struct WcFlags {
 /// - 後: 測った誤ったフラグ (1・2・4・0x8・0x10・0x20・0x40・0x80・0x100・0x480・0x800・0x2A0・0x80000000) なら `Ok(None)`、他は読んだフラグ @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests compcheck::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(&str, u32) -> Result<Option<WcFlags>, End>)]
 pub(super) fn read(api: &'static str, flags: u32) -> Result<Option<WcFlags>, End> {
     match flags {
         0 => Ok(Some(WcFlags { best_fit: true, composite: false })),
@@ -52,7 +51,6 @@ impl WcFlags {
     /// - 後: 似た文字に置き換えるか @test(sake::guests compcheck::the_default_host_matches_windows) @test(sake::guests cp932::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self, &str, &[u16]) -> Result<bool, End>)]
     pub(super) fn best_fit(&self, api: &'static str, units: &[u16]) -> Result<bool, End> {
         if self.composite && units.iter().skip(1).any(|&unit| ctype3(unit) & (C3_NONSPACING | C3_ALPHA) == C3_NONSPACING) {
             return Err(unsupported(api, Kernel32Case::CompositeCheckCombining));

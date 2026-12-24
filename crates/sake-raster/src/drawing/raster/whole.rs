@@ -19,7 +19,6 @@ pub(super) const RUN: usize = 64;
 /// - 後: 最も近い整数 @kani(d3d9_whole_rounding)
 ///
 /// 篩型で絞らない: 255 で割る代わりのシフトの正しさはビット演算で、篩型に載らない
-#[flux_rs::spec(fn(u16) -> u8)]
 pub(super) const fn nearest(part: u16) -> u8 {
     let part = part.wrapping_add(128);
     let [_, made] = part.wrapping_add(part >> 8).to_le_bytes();
@@ -32,7 +31,6 @@ pub(super) const fn nearest(part: u16) -> u8 {
 /// - 後: 正確な積 (16 ビットに収まる) @test(whole_texels_match_the_single_precision_colors)
 ///
 /// 篩型で絞らない: 値はどれも 8 ビット
-#[flux_rs::spec(fn(u8, u8) -> u16)]
 fn times(a: u8, b: u8) -> u16 {
     u16::from(a).wrapping_mul(u16::from(b))
 }
@@ -205,7 +203,6 @@ fn mixed<F: Fn(u8, u8, u8) -> u8>(dye: Dye, texels: &[Channels<u8>], pixels: &mu
 /// - 後: 値を 256 倍、割合を 257 倍した 16 ビットどうしの積の上の 16 ビットの和を、256 分の 1 へ四捨五入して 255 で止めた値。`fades` なら透けない色は `source`、透明な色は `under` で、正確な値との差は 1 より小さい @kani(d3d9_layered_values) @test(layered_values_stay_next_to_the_exact_ones) @test(sake::guests d3d9shade::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれも 8 ビット
-#[flux_rs::spec(fn(u8, u8, u8, bool) -> u8)]
 pub(super) fn layer(source: u8, under: u8, alpha: u8, fades: bool) -> u8 {
     // 256 倍と 257 倍の積の上の 16 ビット。
     let high = |value: u8, share: u8| times(value, share).wrapping_add(times(value, share) >> 8);
@@ -220,7 +217,6 @@ pub(super) fn layer(source: u8, under: u8, alpha: u8, fades: bool) -> u8 {
 /// - 後: 置き換えと和は 8 ビットの値の置き換えと 255 で止めた和、割合を掛ける混ぜは四つの値とも [`layer`] @test(sake::guests d3d9shade::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれも 8 ビット
-#[flux_rs::spec(fn([u8; _], Blend, [u8; _]) -> [u8; _])]
 pub(super) fn layered(source: Channels<u8>, blend: Blend, under: Channels<u8>) -> Channels<u8> {
     let [_, _, _, alpha] = source;
     // 透けない色と透明な色の混ぜは、混ぜる前の値のまま ([`layer`])。絵のほとんどの画素。

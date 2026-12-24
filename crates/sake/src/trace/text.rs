@@ -452,7 +452,6 @@ impl<'a> Words<'a> {
 /// - 失敗: 何も変えない @test(the_text_format_is_refused_line_by_line)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, usize) -> Result<Event, ReplayError>)]
 pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
     let mut words = Words { words: text.split(' '), line };
     let event = match words.word()? {

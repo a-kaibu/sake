@@ -102,7 +102,6 @@ static MESSAGES: [Message; 17] = [
 ];
 
 /// 差し込み (`%`) の無い文か。
-#[flux_rs::spec(fn(&[Message]) -> bool)]
 const fn without_inserts(messages: &[Message]) -> bool {
     let mut rest = messages;
     while let Some((message, tail)) = rest.split_first() {
@@ -115,7 +114,6 @@ const fn without_inserts(messages: &[Message]) -> bool {
 }
 
 /// `%` のバイトを含むか (UTF-8 の続きのバイトは `%` と重ならない)。
-#[flux_rs::spec(fn(&[u8]) -> bool)]
 const fn has_percent(text: &[u8]) -> bool {
     let mut rest = text;
     while let Some((byte, tail)) = rest.split_first() {
@@ -162,7 +160,6 @@ struct Request {
 /// - 後: ALLOCATE_BUFFER の有無と、幅 0 なら CRLF、0xFF なら空白の終わり @kani(message_request_rules)
 ///
 /// 篩型で絞らない: 旗はゲストが渡すどの値でも (ビットを調べるだけ)
-#[flux_rs::sig(fn(u32) -> Option<Request>)]
 const fn request_of(flags: u32) -> Option<Request> {
     if flags & FROM_SYSTEM == 0 || flags & !(FROM_SYSTEM | IGNORE_INSERTS | ARGUMENT_ARRAY | ALLOCATE_BUFFER | WIDTH_MASK) != 0 {
         return None;
@@ -194,7 +191,6 @@ enum Chosen {
 /// - 後: 0 と 0x400 は設定の言語 (932 なら日本語、1252 なら英語)、0x409 は英語、932 の設定の 0x411 は日本語、1252 の設定の 0x411・0x412・0x804 は資源が無い @kani(message_language_rules)
 ///
 /// 篩型で絞らない: 言語の指定はゲストが渡すどの値でも (比べるだけ)
-#[flux_rs::sig(fn(u32, CodePage) -> Option<Chosen>)]
 const fn language_of(requested: u32, code_page: CodePage) -> Option<Chosen> {
     match (requested, code_page) {
         (0 | NEUTRAL_DEFAULT | JA_JP, CodePage::Japanese) => Some(Chosen::Text(Language::Japanese)),
@@ -221,7 +217,6 @@ enum Found {
 /// - 後: 表にあればその言語の文、[`ABSENT`] なら無い、他は測っていない @test(sake::guests formatmsg::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はゲストが渡すどの値でも (表を引くだけ)
-#[flux_rs::sig(fn(u32, Language) -> Found)]
 fn find(id: u32, language: Language) -> Found {
     match MESSAGES.iter().find(|message| message.id == id) {
         Some(message) => Found::Text(match language {
@@ -250,7 +245,6 @@ enum Placed {
 /// - 後: `size` が `len` より大きければ全て、0 なら何も置かない、他は `size` - 1 単位 @kani(message_placement_rules)
 ///
 /// 篩型で絞らない: 長さと大きさはどの値でも (比べるだけ)
-#[flux_rs::sig(fn(u32, u32) -> Placed)]
 const fn wide_placed(len: u32, size: u32) -> Placed {
     if size > len {
         Placed::All
@@ -267,7 +261,6 @@ const fn wide_placed(len: u32, size: u32) -> Placed {
 /// - 後: `size` が `wide` 以下なら何も置かない、`narrow` より大きければ全て、他は `size` - 1 バイト @kani(message_placement_rules)
 ///
 /// 篩型で絞らない: 長さと大きさはどの値でも (比べるだけ)
-#[flux_rs::sig(fn(u32, u32, u32) -> Placed)]
 const fn narrow_placed(wide: u32, narrow: u32, size: u32) -> Placed {
     if size <= wide {
         Placed::Nothing
@@ -284,7 +277,6 @@ const fn narrow_placed(wide: u32, narrow: u32, size: u32) -> Placed {
 /// - 後: 先頭から文字ごとに進んで `kept` に着き、そこの文字が一バイトなら真 @kani(message_cut_rules)
 ///
 /// 篩型で絞らない: バイトはどの値でも (先頭から読むだけ)
-#[flux_rs::sig(fn(&[u8], usize) -> bool)]
 fn cut_on_single(bytes: &[u8], kept: usize) -> bool {
     let mut at = 0usize;
     while at < kept {
@@ -299,7 +291,6 @@ fn cut_on_single(bytes: &[u8], kept: usize) -> bool {
 }
 
 /// 文と終わり。
-#[flux_rs::sig(fn(&str, Ending) -> String)]
 fn ended(text: &str, ending: Ending) -> String {
     let tail = match ending {
         Ending::Line => "\r\n",
@@ -356,7 +347,6 @@ struct Laid {
 }
 
 /// 文を要素にして、置く分を決める。
-#[flux_rs::spec(fn(&str, Width, &str, CodePage, u32) -> Result<Laid, End>)]
 fn laid(api: &'static str, width: Width, text: &str, code_page: CodePage, size: u32) -> Result<Laid, End> {
     let units: Vec<u16> = text.encode_utf16().collect();
     let wide = u32::try_from(units.len()).map_err(|_| unsupported(api, Kernel32Case::ConversionOver4GiB))?;

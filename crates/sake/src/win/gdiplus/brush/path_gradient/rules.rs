@@ -41,7 +41,6 @@ const SURROUND: u32 = 0xffff_ffff;
 /// - 後: 横の最も小さい値は、等しいか NaN なら後の点の値。縦の最も小さい値と、どちらの最も大きい値も、等しいか NaN なら前の値 @test(the_path_gradient_shapes_match_the_windows_grid)
 ///
 /// 篩型で絞らない: 点はゲストの値でどの値でも
-#[flux_rs::spec(fn(Point, &[Point]) -> [Real; 4])]
 fn bounds(first: Point, others: &[Point]) -> [Real; 4] {
     let (mut least, mut most) = (first, first);
     for point in others {
@@ -58,7 +57,6 @@ fn bounds(first: Point, others: &[Point]) -> [Real; 4] {
 /// - 後: 前から順に足した和を、数で割った点 @test(the_path_gradient_shapes_match_the_windows_grid)
 ///
 /// 篩型で絞らない: 点はゲストの値でどの値でも
-#[flux_rs::spec(fn(&[Point]) -> Option<Point>)]
 fn middle(points: &[Point]) -> Option<Point> {
     let count = Real::from_int(i32::try_from(points.len()).ok()?);
     let mut sum = Point { x: Real::ZERO, y: Real::ZERO };
@@ -76,7 +74,6 @@ impl PathGradient {
     /// - 後: 中心は点の平均、囲む色は全て不透明な白、係数は一つ (1)、倍率は 0 @test(the_path_gradient_shapes_match_the_windows_grid)
     ///
     /// 篩型で絞らない: 色と番号はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&[Point], (u32, u32)) -> Option<PathGradient>)]
     pub(super) fn around(points: &[Point], (color, wrap): (u32, u32)) -> Option<PathGradient> {
         let (first, others) = points.split_first()?;
         let rect = bounds(*first, others);
@@ -132,7 +129,6 @@ impl PathGradient {
     /// - 後: 終わりに続く同じ色を一つに数えた数。全て同じなら 1 @kani(gdiplus_path_gradient_colors)
     ///
     /// 篩型で絞らない: 色はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) fn told_colors(&self) -> u32 {
         let mut told = 1;
         for (at, (before, color)) in (2_u32..).zip(self.surround.iter().zip(self.surround.iter().skip(1))) {

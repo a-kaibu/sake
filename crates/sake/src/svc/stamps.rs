@@ -35,7 +35,6 @@ impl Stamp {
     ///
     /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u64)]
     pub const fn accessed(self) -> u64 {
         if self.created > self.written { self.created } else { self.written }
     }
@@ -61,7 +60,6 @@ impl Left {
     /// - 後: 前のファイルの作った時刻 (時計が戻っていれば、まだ過ぎていない) @kani(stamp_tunnel) @test(sake::guests filetimes::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, u64) -> Option<u64>)]
     const fn heir(self, now: u64) -> Option<u64> {
         if now.saturating_sub(self.at) > TUNNEL { None } else { Some(self.created) }
     }

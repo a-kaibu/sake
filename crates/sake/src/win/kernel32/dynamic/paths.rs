@@ -136,7 +136,6 @@ pub(in crate::win) const CLASS_DLLS: [ClassDll; 1] = [ClassDll {
 
 impl Kernel32 {
     /// import に書かれたものとして持つ表の DLL の名前。
-    #[flux_rs::spec(fn(&Self) -> Vec<String>)]
     pub(in crate::win) fn imported_tables(&self) -> Vec<String> {
         let mut out = Vec::new();
         for (stem, module) in &self.table_modules {
@@ -295,7 +294,6 @@ impl SetIndex {
     /// # 契約
     /// - 拒む: `class` の組の数を超える位置なら `None`
     /// - 後: その位置の組 @test(class_dll_sets_match_their_goldens)
-    #[flux_rs::sig(fn(SetIndex, &ClassDll) -> Option<&MeasuredSet>)]
     pub(in crate::win) fn of(self, class: &ClassDll) -> Option<&'static MeasuredSet> {
         class.sets.get(usize::from(self.0))
     }
@@ -315,7 +313,6 @@ const _: () = {
 /// # 契約
 /// - 拒む: 同じ集まりの組が無ければ `None`
 /// - 後: 組の `imports` が `unmeasured` と同じ集まりならその位置 @test(class_dll_sets_match_their_goldens)
-#[flux_rs::sig(fn(&ClassDll, &[&str]) -> Option<SetIndex>)]
 pub(in crate::win) fn matching_set(class: &ClassDll, unmeasured: &[&str]) -> Option<SetIndex> {
     let index = class.sets.iter().position(|set| set.imports.len() == unmeasured.len() && unmeasured.iter().all(|loaded| set.imports.contains(loaded)))?;
     u8::try_from(index).ok().map(SetIndex)
@@ -361,7 +358,6 @@ const SEARCHED: [&str; 2] = ["msdmo", "usp10"];
 ///   名前だけの DLL ([`NAMED_DLLS`]) と [`SEARCHED`] の DLL (KnownDLLs でない) のディレクトリは SYSTEM32 と綴る (guest/loaddmo.golden の path、guest/loadusp.golden) @test(the_loaded_paths_keep_the_measured_spelling)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (つなぐだけ)
-#[flux_rs::sig(fn(&str, &str) -> String)]
 pub(super) fn named_path(stem: &str, text: &str) -> String {
     let directory = if named_dll(stem).is_some() || SEARCHED.contains(&stem) { r"C:\Windows\SYSTEM32\" } else { r"C:\Windows\System32\" };
     let tail = if text.contains('.') { "" } else { ".DLL" };
@@ -396,7 +392,6 @@ pub(in crate::win) enum PathSource {
 ///
 /// # 契約
 /// - 後: 実行ファイルかゲストの DLL のパスがあればそれ、無ければ表の DLL のパス (測っていなければ測っていない)、どれでもなければ無い @kani(module_lookup_decisions)
-#[flux_rs::spec(fn(bool, TablePath) -> PathSource)]
 pub(in crate::win) const fn path_source(image: bool, table: TablePath<'_>) -> PathSource {
     match (image, table) {
         (true, _) => PathSource::Image,
@@ -416,7 +411,6 @@ const SYSTEM32_PREFIX: usize = 20;
 /// - 後: [`system32_shaped`] が真なら前の 20 バイトを除いた残り @test(system32_names_split_like_the_trial)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (分けるだけ)
-#[flux_rs::sig(fn(&str) -> Option<&str>)]
 pub(super) fn system32_file(text: &str) -> Option<&str> {
     if system32_shaped(text.as_bytes()) { text.get(SYSTEM32_PREFIX..) } else { None }
 }
@@ -427,7 +421,6 @@ pub(super) fn system32_file(text: &str) -> Option<&str> {
 /// - 後: 区切りで分けた部分が `C:`・`Windows`・`system32` (大文字と小文字を区別しない) と空でない一つの名前なら真 @test(system32_names_split_like_the_trial) @kani(system32_file_names)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (形を見るだけ)
-#[flux_rs::sig(fn(&[u8]) -> bool)]
 pub(super) fn system32_shaped(bytes: &[u8]) -> bool {
     const PREFIX: &[u8; SYSTEM32_PREFIX] = b"c:\\windows\\system32\\";
     let (Some(head), Some(file)) = (bytes.get(..SYSTEM32_PREFIX), bytes.get(SYSTEM32_PREFIX..)) else { return false };
@@ -458,7 +451,6 @@ impl Release {
     /// # 契約
     /// - 後: `class_last` か、`counted` かつ `class_loaded` かつ import しないなら真 @kani(class_dll_release_rule) @test(class_dll_release_is_refused_only_where_unmeasured)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub(in crate::win::kernel32) const fn refused(self) -> bool {
         self.class_last || (self.counted && self.class_loaded && !self.imported)
     }

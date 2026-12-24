@@ -71,7 +71,6 @@ impl Params {
     ///
     /// # 契約
     /// - 後: ガンマが 0 より大きく 256 以下、コントラスト二つと強さが 0 以上、画素の並びと合わせ方が 2 以下、方法が古い並びなら 6 以下、新しい並びなら 7 以下のときだけ真 @kani(dwrite_params_ranges) @test(sake::guests dwparams::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self, Modes) -> bool)]
     pub(super) const fn accepted(self, modes: Modes) -> bool {
         let last = match modes {
             Modes::Old => DOWNSAMPLED - 1,
@@ -92,7 +91,6 @@ impl Params {
     /// - 後: 間引く方法 (7) は 5、他は同じ番号 @kani(dwrite_params_ranges) @test(sake::guests dwparams::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 方法の範囲は [`Params::accepted`] が作るときに確かめる
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn old_mode(self) -> u32 {
         if self.mode == DOWNSAMPLED { SYMMETRIC } else { self.mode }
     }
@@ -103,7 +101,6 @@ impl Params {
     /// - 後: 小数の四つは作ったときの語を ST(0) で、番号は EAX で返す。古い並びの方法だけは [`Params::old_mode`] @kani(dwrite_params_answers) @test(sake::guests dwparams::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値の範囲は [`Params::accepted`] が作るときに確かめる
-    #[flux_rs::spec(fn(Self, Shown) -> Reply)]
     pub(super) const fn shown(self, shown: Shown) -> Reply {
         match shown {
             Shown::Gamma => Reply::ReturnSingle(self.gamma),
@@ -126,7 +123,6 @@ impl Params {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<Params, End>)]
 pub(super) fn params(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<Params, End> {
     let Kind::Params(params) = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(*params)

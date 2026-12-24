@@ -67,7 +67,6 @@ fn pair(generic: Vk) -> Option<(Vk, Vk)> {
 ///
 /// 篩型で絞らない: 語はどの値でも (ビットを落とすだけ)
 #[must_use]
-#[flux_rs::spec(fn(u8) -> u8)]
 pub(in crate::win::user32) const fn set_byte(byte: u8) -> u8 {
     byte & (DOWN | LOW)
 }
@@ -90,7 +89,6 @@ impl Keys {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn([u8; 256]) -> Keys)]
     pub const fn from_bytes(bytes: [u8; 256]) -> Self {
         Keys(bytes)
     }
@@ -102,7 +100,6 @@ impl Keys {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn([u8; 256]) -> Keys)]
     pub fn set_from(bytes: [u8; 256]) -> Self {
         Keys(bytes.map(set_byte))
     }
@@ -114,13 +111,11 @@ impl Keys {
     #[must_use]
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(&Self) -> [u8; 256])]
     pub const fn bytes(&self) -> [u8; 256] {
         self.0
     }
 
     /// 仮想キーの状態のバイト (範囲の外は 0)。
-    #[flux_rs::spec(fn(&Self, Vk) -> u8)]
     fn get(&self, vk: Vk) -> u8 {
         self.0.get(usize::from(vk.0)).copied().unwrap_or(0)
     }
@@ -194,7 +189,6 @@ impl Keys {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, Vk) -> u32)]
     pub fn key_state(&self, vk: Vk) -> u32 {
         let state = self.get(vk);
         let high = if state & DOWN != 0 { 0xFFFF_FF80 } else { 0 };
@@ -232,7 +226,6 @@ impl Keys {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Scan, bool, bool, bool) -> u32)]
 pub fn key_lparam(scan: Scan, alt: bool, was_down: bool, down: bool) -> u32 {
     let mut lparam = 1 | u32::from(scan.code) << 16;
     if scan.extended {
@@ -257,7 +250,6 @@ pub fn key_lparam(scan: Scan, alt: bool, was_down: bool, down: bool) -> u32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub fn repeat(lparam: u32) -> u32 {
     let count = (lparam & 0xFFFF).saturating_add(1).min(0xFFFF);
     (lparam & !0xFFFF) | count
@@ -293,7 +285,6 @@ const NUMPAD_OPERATORS: [(u8, u8); 5] = [(0x6A, b'*'), (0x6B, b'+'), (0x6D, b'-'
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Vk, &Keys) -> Option<u8>)]
 pub fn us_char(vk: Vk, keys: &Keys) -> Option<u8> {
     let shift = keys.down(VK_SHIFT);
     let ctrl = keys.down(VK_CONTROL);

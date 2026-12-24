@@ -28,7 +28,6 @@ impl Program {
     }
 
     /// 動いている間、木の中の使っているもの。
-    #[flux_rs::spec(fn(&Self) -> [NodeId; 2])]
     pub(crate) const fn uses(&self) -> [NodeId; 2] {
         [self.node, self.parent]
     }

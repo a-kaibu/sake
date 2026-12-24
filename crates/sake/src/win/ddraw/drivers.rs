@@ -35,7 +35,6 @@ const ATTACHED_NAME: &[u8] = b"\\\\.\\DISPLAY1\0";
 /// - 後: DDENUM_ATTACHEDSECONDARYDEVICES があれば真。切り離した装置と表示でない装置は参照機に無い @kani(ddraw_enumerate_flags) @test(sake::guests ddenumex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Option<bool>)]
 pub(super) const fn lists_attached(flags: u32) -> Option<bool> {
     if flags & !KNOWN != 0 {
         return None;
@@ -50,7 +49,6 @@ pub(super) const fn lists_attached(flags: u32) -> Option<bool> {
 /// - 後: 全て 0 (最初の装置) か、列挙がモニターに付いた装置に渡す GUID なら真 @kani(ddraw_two_guids_name_the_display)
 ///
 /// 篩型で絞らない: GUID はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[u8; 16]) -> bool)]
 pub(super) const fn names_display(guid: &[u8; 16]) -> bool {
     let guid = u128::from_le_bytes(*guid);
     guid == 0 || guid == u128::from_le_bytes(ATTACHED_GUID)
@@ -101,7 +99,6 @@ fn direct_draw_enumerate_ex_a(ctx: &mut Ctx<'_, '_, Ddraw>, (callback, context, 
 /// - 後: 続ける答え (0 でない) ならモニターに付いた装置を渡して、その答えに関わらず DD_OK。止める答えなら DD_OK @test(sake::guests ddenumex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Reply)]
 pub(in crate::win) fn primary_returned(target: u32, context: u32, result: u32) -> Reply {
     if result == 0 {
         return Reply::Return(DD_OK);

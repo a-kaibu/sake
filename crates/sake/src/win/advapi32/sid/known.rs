@@ -176,7 +176,6 @@ const DOMAIN_HEAD: [u8; 12] = [1, 5, 0, 0, 0, 0, 0, 5, 21, 0, 0, 0];
 /// - 後: 表の値。表の外の種類は `Known::None` @test(sake::guests sidtext::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(u32) -> Known)]
 fn known(kind: u32) -> Known {
     match usize::try_from(kind).ok().and_then(|kind| KNOWN.get(kind)) {
         Some(known) => *known,
@@ -194,7 +193,6 @@ const LONGEST_FIXED: usize = 32;
 /// - 後: 版 1・部分の数・権限・部分の並びと、8 + 4 × 部分の数 @kani(known_sids_match_only_themselves) @test(sake::guests sids::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 並びはどの長さでも (収まらなければ断る)
-#[flux_rs::spec(fn(u8, &[u32]) -> Option<([u8; _], usize)>)]
 fn fixed(authority: u8, parts: &[u32]) -> Option<([u8; LONGEST_FIXED], usize)> {
     let len = sid_len(u8::try_from(parts.len()).ok()?);
     let mut bytes = [0u8; LONGEST_FIXED];
@@ -213,7 +211,6 @@ fn fixed(authority: u8, parts: &[u32]) -> Option<([u8; LONGEST_FIXED], usize)> {
 /// - 後: 決まった SID か、領域の SID の部分の数を 1 増やして後に部分を足したもの @kani(known_sids_match_only_themselves) @kani(domain_sids_append_one_part) @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 領域はゲストのメモリの SID で、どの長さでも (後に足すだけ)
-#[flux_rs::spec(fn(Known, Option<&[u8]>) -> Option<Vec<u8>>)]
 fn made(known: Known, domain: Option<&[u8]>) -> Option<Vec<u8>> {
     match known {
         Known::Fixed(authority, parts) => {
@@ -241,7 +238,6 @@ fn made(known: Known, domain: Option<&[u8]>) -> Option<Vec<u8>> {
 /// - 後: 決まった SID は同じバイト、領域の種類は S-1-5-21 の後に部分が三つと決まった部分の一つ、ログオンの種類は S-1-5-5 の後に部分が二つ。他の種類は偽 @kani(known_sid_shapes) @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: SID はゲストのメモリのもので、どの長さでも (比べるだけ)
-#[flux_rs::spec(fn(Known, u32, &[u8]) -> bool)]
 fn matches(known: Known, kind: u32, sid: &[u8]) -> bool {
     match known {
         Known::Fixed(authority, parts) => fixed(authority, parts).is_some_and(|(bytes, len)| bytes.get(..len) == Some(sid)),

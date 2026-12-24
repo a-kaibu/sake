@@ -40,7 +40,6 @@ impl Edition {
     /// - 後: 命令の形 @test(sake::guests d3d9rule::the_default_host_matches_windows) @test(the_table_of_operations_matches_the_measured_shaders)
     ///
     /// 篩型で絞らない: 命令の番号はどの値でも (分けるだけ)
-    #[flux_rs::spec(fn(Self, u32) -> Option<Shape>)]
     pub(super) const fn shape(self, opcode: u32) -> Option<Shape> {
         let (sources, reads, slots) = match (opcode, self) {
             (MOV, _) => (1, Reads::Same, 1),
@@ -69,7 +68,6 @@ impl Edition {
     /// - 後: 誤りの文に出る名前 @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 命令の番号はどの値でも (分けるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<&str>)]
     pub const fn scalar_name(opcode: u32) -> Option<&'static str> {
         match opcode {
             0x06 => Some("rcp"),
@@ -88,7 +86,6 @@ impl Edition {
 /// - 後: 同じ文の二つの誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (文に書くだけ)
-#[flux_rs::spec(fn(u32, u32) -> Vec<Fault>)]
 fn out_of_range(index: u32, most: u32) -> Vec<Fault> {
     let text = format!("Invalid reg num: {index} for first source param. Max allowed for this type is {most}.");
     vec![Fault::new(0x2AA, text.clone()), Fault::new(0x169, text)]
@@ -132,7 +129,6 @@ impl Vertex {
     /// - 後: 何も書いても宣言してもいない @test(sake::guests d3d9perf::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない (版だけ)
-    #[flux_rs::spec(fn(Edition) -> Self)]
     pub const fn new(edition: Edition) -> Vertex {
         Vertex {
             edition,
@@ -337,7 +333,6 @@ impl Vertex {
     /// - 後: 二つ以上の違う定数か入力を読めばその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
-    #[flux_rs::spec(fn(&Self, &[Source]) -> Option<Vec<Fault>>)]
     fn ports(&self, sources: &[Source]) -> Option<Vec<Fault>> {
         let (constants, inputs) = (distinct(sources, |file| file == File::Constant), distinct(sources, |file| file == File::Input));
         let relative = sources.iter().filter(|source| source.relative).count();
@@ -360,7 +355,6 @@ impl Vertex {
     /// - 後: 一つの成分を並べたのでない元があればその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
-    #[flux_rs::spec(fn(&Self, u32, &[Source]) -> Option<Vec<Fault>>)]
     fn scalars(&self, opcode: u32, sources: &[Source]) -> Option<Vec<Fault>> {
         let mixed = sources.iter().filter(|source| !source.replicated()).count();
         match (Edition::scalar_name(opcode), mixed, self.edition) {
@@ -377,7 +371,6 @@ impl Vertex {
     /// - 後: vs_2_0 で番号が範囲の外の一時レジスタか入力なら二つの誤り。宣言していない入力の成分か、vs_1_1 で書いていない一時レジスタの成分を読めばその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
-    #[flux_rs::spec(fn(&Self, &Source, usize, Reads, u32) -> Option<Vec<Fault>>)]
     fn reads(&self, source: &Source, at: usize, reads: Reads, mask: u32) -> Option<Vec<Fault>> {
         let index = source.register.index;
         // vs_2_0 は、相対の番地の a0 を書いたかを見ない (relative_vs20)。
@@ -453,7 +446,6 @@ impl Vertex {
     /// - 後: 全ての成分を書かなければその誤り、vs_1_1 の mov で一つの成分を並べたのでない元を書けばその誤り @test(sake::guests d3d9perf::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
-    #[flux_rs::spec(fn(&Self, u32, u32, &[Source]) -> Option<Vec<Fault>>)]
     fn write_scalar(&self, opcode: u32, mask: u32, sources: &[Source]) -> Option<Vec<Fault>> {
         if mask != 15 {
             let id = if self.edition == Edition::One { 0x1E1 } else { 0x1E3 };
@@ -472,7 +464,6 @@ impl Vertex {
     /// - 後: 閉じていない繰り返しか、枠の数の限りを超えればその誤り。位置を書かない vs_1_1 は `Unmeasured` @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない (覚えたことを見るだけ)
-    #[flux_rs::spec(fn(&Self) -> Step)]
     pub fn finish(&self) -> Step {
         let (id, target, most) = match self.edition {
             Edition::One => (0x264, "vs_1_1", 128),

@@ -128,7 +128,6 @@ impl Modal {
     ///
     /// 篩型で絞らない: 値はどの値でも (覚えるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> Self)]
     pub const fn ended_with(self, value: u32) -> Self {
         Modal { ended: Some(value), ..self }
     }
@@ -148,7 +147,6 @@ pub enum DialogStep {
 }
 
 /// 追加のバイトの `offset` の語。
-#[flux_rs::spec(fn(&[u8], usize) -> u32)]
 fn extra_word(extra: &[u8], offset: usize) -> u32 {
     extra.get(offset..offset.saturating_add(4)).and_then(|bytes| bytes.try_into().ok()).map_or(0, u32::from_le_bytes)
 }
@@ -162,7 +160,6 @@ fn put_word(extra: &mut [u8], offset: usize, value: u32) {
 }
 
 /// ダイアログ `hwnd` の状態。
-#[flux_rs::spec(fn(&User, Hwnd) -> Option<&Modal>)]
 fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
     match user.windows.get(&hwnd).map(|window| &window.role) {
         Some(Role::Dialog(modal)) => Some(modal),
@@ -185,7 +182,6 @@ fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> {
 /// - 後: 子の並びの順で最初の、番号が `id` の子 @test(sake::guests dialog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd, u32) -> Option<Hwnd>)]
 fn child_by_id(user: &User, parent: Hwnd, id: u32) -> Option<Hwnd> {
     let window = user.windows.get(&parent)?;
     let children: Vec<(Hwnd, Family)> = window.children.iter().filter_map(|child| user.windows.get(child).map(|entry| (*child, entry.family))).collect();
@@ -200,7 +196,6 @@ fn child_by_id(user: &User, parent: Hwnd, id: u32) -> Option<Hwnd> {
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(&[(Hwnd, Family)], Hwnd, u32) -> Option<Hwnd>)]
 pub fn first_item(children: &[(Hwnd, Family)], parent: Hwnd, id: u32) -> Option<Hwnd> {
     children.iter().find(|(_, family)| *family == Family::Child { parent, id }).map(|(child, _)| *child)
 }
@@ -212,7 +207,6 @@ pub fn first_item(children: &[(Hwnd, Family)], parent: Hwnd, id: u32) -> Option<
 /// - 後: 子の並びの順で最初の、WS_TABSTOP と WS_VISIBLE があり WS_DISABLED が無い子 (Windows 実機 guest/dialog.golden の init.wparam) @test(sake::guests dialog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> Option<Hwnd>)]
 fn first_tab_stop(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
     let window = user.windows.get(&hwnd)?;
     window.children.iter().copied().find(|child| {
@@ -305,7 +299,6 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, u32) -> i32)]
 pub(super) const fn child_edge(style: u32, ex_style: u32) -> i32 {
     let border: i32 = if style & control::WS_BORDER != 0 { 1 } else { 0 };
     let static_edge = if ex_style & control::WS_EX_STATICEDGE != 0 { 1 } else { 0 };
@@ -315,7 +308,6 @@ pub(super) const fn child_edge(style: u32, ex_style: u32) -> i32 {
 
 /// 長方形 `rect` を各辺から `edge` だけ縮めたもの (潰れれば幅か高さが 0)。
 #[must_use]
-#[flux_rs::spec(fn(Rect, i32) -> Rect)]
 pub(super) fn inset(rect: Rect, edge: i32) -> Rect {
     let left = rect.left.saturating_add(edge);
     let top = rect.top.saturating_add(edge);
@@ -361,7 +353,6 @@ fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgpr
 /// - 後: 932 で DS_SHELLFONT の MS Shell Dlg は MS Shell Dlg 2、他は `face` のまま @kani(user_shell_face) @test(sake::guests fontsubst_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(u32, &[u8], CodePage) -> &[u8])]
 fn shell_face(style: u32, face: &[u8], code_page: CodePage) -> &[u8] {
     const SHELL_FONT: u32 = template::DS_SETFONT | DS_FIXEDSYS;
     match code_page {

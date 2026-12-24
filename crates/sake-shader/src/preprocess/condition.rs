@@ -88,7 +88,6 @@ impl Pair {
     /// - 後: 記号ごとの演算子
     ///
     /// 篩型で絞らない: 中身はどの値でも
-    #[flux_rs::spec(fn(&[u8]) -> Option<Self>)]
     pub const fn new(mark: &[u8]) -> Option<Self> {
         match mark {
             b"||" => Some(Self::Or),
@@ -116,7 +115,6 @@ impl Pair {
     /// - 後: C と同じ順 @test(sake::guests d3dpreif::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数が無い
-    #[flux_rs::spec(fn(Self) -> u8)]
     const fn strength(self) -> u8 {
         match self {
             Self::Or => 1,
@@ -138,7 +136,6 @@ impl Pair {
     /// - 後: 符号の無い 32 ビットの答え @kani(d3dcompiler_preprocess_values)
     ///
     /// 篩型で絞らない: 値はどれでも
-    #[flux_rs::spec(fn(Self, u32, u32) -> Option<u32>)]
     pub fn apply(self, left: u32, right: u32) -> Option<u32> {
         Some(match self {
             Self::Or => u32::from(left != 0 || right != 0),
@@ -162,7 +159,6 @@ impl Pair {
 
 impl Single {
     /// 記号 `mark` の演算子。
-    #[flux_rs::spec(fn(&[u8]) -> Option<Self>)]
     const fn new(mark: &[u8]) -> Option<Self> {
         match mark {
             b"!" => Some(Self::Not),
@@ -178,7 +174,6 @@ impl Single {
     /// - 後: 符号の無い 32 ビットの答え @test(sake::guests d3dpreif::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどれでも
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
     fn apply(self, value: u32) -> u32 {
         match self {
             Self::Not => u32::from(value == 0),
@@ -473,7 +468,6 @@ impl Parser {
     /// - 後: 上の 2 つが `?` と値なら真 @test(sake::guests d3dpreif::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数が無い
-    #[flux_rs::spec(fn(&Self) -> bool)]
     fn asked(&self) -> bool {
         let Some(top) = self.stack.last_chunk() else { return false };
         let [question, value] = *top;

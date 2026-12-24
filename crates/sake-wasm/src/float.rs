@@ -189,7 +189,6 @@ impl Op {
     ///
     /// 篩型で絞らない: 番号はどの値でも (知らなければ None)
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Option<Op>)]
     pub fn from_number(number: u32) -> Option<Op> {
         Op::ALL.get(usize::try_from(number).ok()?).copied()
     }
@@ -209,19 +208,16 @@ impl Answer {
     const REFUSED: Answer = Answer { value: 0, meta: REFUSED };
 
     /// 状態語のビット `status` だけの答え。
-    #[flux_rs::spec(fn(u16) -> Answer)]
     fn status(status: u16) -> Answer {
         Answer { value: 0, meta: u32::from(status) << STATUS_SHIFT }
     }
 
     /// 断る答えならそのまま、でなければ状態語のビット `status` を足した答え。
-    #[flux_rs::spec(fn(Answer, u16) -> Answer)]
     fn with(self, status: u16) -> Answer {
         if self.meta & REFUSED != 0 { self } else { Answer { meta: self.meta | u32::from(status) << STATUS_SHIFT, ..self } }
     }
 
     /// 値 `value` と符号・指数 `sign_exponent`、例外 `raised` が不正確だけなら PE と切り上げたか `up`、他の例外もあれば REFUSED だけの答え。
-    #[flux_rs::spec(fn(u64, u16, Exceptions, bool) -> Answer)]
     fn new(value: u64, sign_exponent: u16, raised: Exceptions, up: bool) -> Answer {
         if !Exceptions::PRECISION.contains(raised) {
             return Answer::REFUSED;
@@ -234,7 +230,6 @@ impl Answer {
     /// - 後: 丸めた 80 ビットの値 `rounded` の答え。小さすぎる結果で制御語 `control` が下位桁あふれを隠していなければ、正確でも REFUSED だけ (参照実行器は指数をずらした値を書き、下位桁あふれを起こす) @test(an_exact_tiny_result_is_refused_only_while_underflow_is_unmasked)
     ///
     /// 篩型で絞らない: 制御語はどの値でも (ビットを読むだけ)
-    #[flux_rs::spec(fn(Rounded, u16) -> Answer)]
     fn rounded(rounded: Rounded, control: u16) -> Answer {
         Answer::new(rounded.value.significand, rounded.value.sign_exponent, rounded.raised_under(control), rounded.up)
     }
@@ -247,7 +242,6 @@ impl Answer {
 ///
 /// 篩型で絞らない: 値と制御語はどの値でも (計算するだけ)
 #[must_use]
-#[flux_rs::spec(fn(Op, u16, F80, F80) -> Answer)]
 pub fn compute(op: Op, control: u16, a: F80, b: F80) -> Answer {
     let (precision, rounding) = (Precision::from_control(control), Rounding::from_control(control));
     let compare = |signaling| {
@@ -332,7 +326,6 @@ pub fn compute(op: Op, control: u16, a: F80, b: F80) -> Answer {
 ///
 /// 篩型で絞らない: 引数はどの値でも (下位 16 ビットだけを読む語と、知らなければ断る番号)
 #[must_use]
-#[flux_rs::spec(fn([i32; 2], [(i64, i32); 2]) -> Answer)]
 pub fn answer([op, control]: [i32; 2], values: [(i64, i32); 2]) -> Answer {
     let low = |value: i32| {
         let bytes = value.to_le_bytes();

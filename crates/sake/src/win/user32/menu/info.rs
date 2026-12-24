@@ -93,7 +93,6 @@ struct Info {
 /// - 後: 知らない旗が無く、MIIM_TYPE と MIIM_STRING・MIIM_BITMAP・MIIM_FTYPE の組でなければ真 @kani(user_insert_menu_item_shape) @test(sake::guests menuquery::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn usable(mask: u32) -> bool {
     mask & !MIIM_ALL == 0 && (mask & MIIM_TYPE == 0 || mask & MIIM_SPLIT == 0)
 }
@@ -148,7 +147,6 @@ pub(super) enum Typed {
 /// - 後: MFT_BITMAP ならビットマップ、区切りと持ち主が描くものは読まず、他は名前 @kani(user_insert_menu_item_shape) @test(sake::guests menuchange::the_default_host_matches_windows) @test(sake::guests menuodd::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(Kind) -> Typed)]
 pub(super) const fn typed(kind: Kind) -> Typed {
     if kind.has(MFT_BITMAP) {
         Typed::Bitmap
@@ -185,7 +183,6 @@ pub(super) fn typed_fields(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text:
 /// - 後: `kind` のまま @test(sake::guests menufields::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(&str, Kind) -> Result<Kind, End>)]
 fn ordered(api: &'static str, kind: Kind) -> Result<Kind, End> {
     if kind.has(MFT_RIGHTORDER) { Err(unsupported(api, User32Case::RightOrderItem)) } else { Ok(kind) }
 }
@@ -211,7 +208,6 @@ fn name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, at: u32) -> 
 /// - 後: 頼まれた欄のままの種類と状態 @kani(user_insert_menu_item_shape) @test(sake::guests menuchange::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(Info) -> Option<(Kind, ItemState)>)]
 const fn words(info: Info) -> Option<(Kind, ItemState)> {
     let kind = Kind::of(if info.mask & (MIIM_TYPE | MIIM_FTYPE) == 0 { 0 } else { info.kind });
     match (kind, ItemState::of(if info.mask & MIIM_STATE == 0 { 0 } else { info.state })) {
@@ -441,7 +437,6 @@ fn get(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, 
 /// - 後: 頼まれない欄は `info` のまま。hSubMenu は頼まれなければ 0。MIIM_TYPE は種類 (ビットマップのある項目は MFT_BITMAP も) と [`named`] の答え、MIIM_STRING は [`named`] の答え。MIIM_BITMAP と MIIM_TYPE は hbmpItem @test(sake::guests menuquery::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Info, &Item, Text) -> Option<(Info, Vec<u8>)>)]
 fn answered(info: Info, entry: &Item, text: Text) -> Option<(Info, Vec<u8>)> {
     let asked = |flag: u32| info.mask & flag != 0;
     let mut answer = Info { sub: 0, ..info };
@@ -480,7 +475,6 @@ fn answered(info: Info, entry: &Item, text: Text) -> Option<(Info, Vec<u8>)> {
 /// - 後: MIIM_TYPE で、ビットマップのある項目はビットマップと名前の長さ、区切りと持ち主が描くものは 0 と名前の長さで、何も書かない。入れ物が無いか大きさが 0 なら 0 と名前の長さ。他は入る分を写し、番地と写した長さ (MIIM_TYPE で写した長さが 0 なら番地も 0) @test(sake::guests menuquery::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Info, &Item, Text) -> Option<(u32, u32, Vec<u8>)>)]
 fn named(info: Info, entry: &Item, text: Text) -> Option<(u32, u32, Vec<u8>)> {
     let typed = info.mask & MIIM_TYPE != 0;
     let kept = typed && (entry.bitmap != 0 || entry.kind.has(MFT_SEPARATOR | MFT_OWNERDRAW));

@@ -27,7 +27,6 @@ const FLAT: Real = Real::from_bits(0x3400_0000);
 /// - 後: 1/256 画素の一番近い位置から切り上げる @test(sake::guests gdipdraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はゲストの値でどの値でも
-#[flux_rs::spec(fn(Point) -> Spot)]
 fn spot(point: Point) -> Spot {
     (first_pixel(point.x * FINE), first_pixel(point.y * FINE))
 }
@@ -49,7 +48,6 @@ fn extent(a: Real, b: Real) -> (Real, Real) {
 /// - 後: 装置の画素の位置。線を一度元の長さへ戻し、線に垂直な向きへ半分ずつ動かしてから、装置へ直す @test(sake::guests gdipdraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はゲストの値でどの値でも
-#[flux_rs::spec(fn([Point; 2], Real, Real) -> Option<[Point; 4]>)]
 fn outline(ends: [Point; 2], width: Real, dots: Real) -> Option<[Point; 4]> {
     let device = Matrix::of([dots, Real::ZERO, Real::ZERO, dots, Real::ZERO, Real::ZERO]);
     let world = device.inverted()?;
@@ -70,7 +68,6 @@ fn outline(ends: [Point; 2], width: Real, dots: Real) -> Option<[Point; 4]> {
 /// - 後: 両端が近すぎて線の無いときと、太さ 0 の縦か横の線は `Outside`。線を囲む長方形を太さの分だけ広げ、四つの値のどれかが受け取る大きさを超えれば `TooLarge`、絵の外なら `Outside`。World と画素の他の単位で 1.5 画素より太い線は、塗る画素の無い `Touches` @test(sake::guests gdipdraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はゲストの値でどの値でも
-#[flux_rs::spec(fn([Point; 2], &Pen, (Real, u32), (u32, u32)) -> Reach)]
 pub(super) fn stroke(ends: [Point; 2], pen: &Pen, (dots, smoothing): (Real, u32), size: (u32, u32)) -> Reach {
     let [from, to] = ends.map(|end| Point { x: end.x * dots, y: end.y * dots });
     let ((left, width), (top, height)) = (extent(from.x, to.x), extent(from.y, to.y));

@@ -32,7 +32,6 @@ impl Imm32 {
     /// - 後: 外して付け直していなければ真 @test(sake::guests showpopcap::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Hwnd) -> bool)]
     #[must_use]
     pub(in crate::win) fn detached(&self, hwnd: Hwnd) -> bool {
         self.associations.get(&hwnd) == Some(&0)

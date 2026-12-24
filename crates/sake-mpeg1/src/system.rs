@@ -15,7 +15,6 @@ impl Ticks {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u64)]
     pub const fn count(self) -> u64 {
         self.0
     }
@@ -28,7 +27,6 @@ impl Ticks {
     ///
     /// 篩型で絞らない: 数はどの値でも (越えれば断る)
     #[must_use]
-    #[flux_rs::spec(fn(Self, u64) -> Option<Ticks>)]
     pub const fn after(self, count: u64) -> Option<Ticks> {
         match self.0.checked_add(count) {
             Some(sum) => Some(Ticks(sum)),
@@ -135,7 +133,6 @@ impl Splitter {
     ///
     /// 篩型で絞らない: 速さは読んだままの値
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     pub const fn speed(&self) -> Option<u32> {
         self.speed
     }
@@ -245,7 +242,6 @@ impl Unit<'_> {
     /// - 後: 開始符号が無いか、`ended` でなく部分の終わりがまだ無ければ `None` @test(packets_split_by_their_stream)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-    #[flux_rs::spec(fn(&[u8], bool) -> Result<Option<(Unit, &[u8])>, Broken>)]
     fn read(data: &[u8], ended: bool) -> Result<Option<(Unit<'_>, &[u8])>, Broken> {
         let Some(at) = data.windows(3).position(|three| three == [0, 0, 1]) else { return Ok(None) };
         let after = data.get(at.saturating_add(3)..).ok_or(Broken::Cut)?;
@@ -279,7 +275,6 @@ impl Streams {
     /// - 後: 番号が最初に現れた映像と音の、全ての組の中身をつないだもの @test(packets_split_by_their_stream)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Result<Streams, Broken>)]
     pub fn of(data: &[u8]) -> Result<Streams, Broken> {
         let mut splitter = Splitter { rest: data.to_vec(), ..Splitter::default() };
         splitter.finish()?;
@@ -294,7 +289,6 @@ impl Streams {
 /// - 後: 6 バイトの上限と印の後に 3 バイトずつ並ぶ、番号の中の映像と音 @test(the_heads_tell_the_speed_and_the_streams)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Declared)]
 fn read_declared(packet: &[u8]) -> Declared {
     let ids = || packet.get(6..).unwrap_or_default().as_chunks::<3>().0.iter().map(|[id, ..]| *id);
     Declared { video: ids().any(|id| (0xe0..=0xef).contains(&id)), audio: ids().any(|id| (0xc0..=0xdf).contains(&id)) }
@@ -310,7 +304,6 @@ type Sized<'a> = Option<(&'a [u8], &'a [u8])>;
 /// - 後: (中身, その後)。`ended` でなく、まだ揃っていなければ `None` @test(packets_split_by_their_stream) @test(any_cut_of_the_stream_splits_the_same)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8], bool) -> Result<Option<(&[u8], &[u8])>, Broken>)]
 fn sized(data: &[u8], ended: bool) -> Result<Sized<'_>, Broken> {
     let Some((length, body)) = data.split_first_chunk::<2>() else {
         return if ended { Err(Broken::Cut) } else { Ok(None) };
@@ -329,7 +322,6 @@ fn sized(data: &[u8], ended: bool) -> Result<Sized<'_>, Broken> {
 /// - 後: 見せる時刻 (あれば) と中身 @test(packets_split_by_their_stream)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Result<(Option<Ticks>, &[u8]), Broken>)]
 fn read_packet(packet: &[u8]) -> Result<(Option<Ticks>, &[u8]), Broken> {
     let stuffing = packet.iter().take_while(|byte| **byte == 0xff).count();
     let mut rest = packet.get(stuffing..).ok_or(Broken::Cut)?;

@@ -114,7 +114,6 @@ pub(in crate::win::user32) fn idle(user: &mut User, env: &mut Env<'_>, thread: T
 /// - 後: 覚えた動きの宛先のスレッドが `thread` なら真 @test(sake::guests rawmsg::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: スレッドはどれでも (比べるだけ)
-#[flux_rs::spec(fn(&User, ThreadId) -> bool)]
 pub(in crate::win::user32) fn awaited(user: &User, thread: ThreadId) -> bool {
     user.desktop.moved.is_some_and(|moved| moved.thread == thread)
 }

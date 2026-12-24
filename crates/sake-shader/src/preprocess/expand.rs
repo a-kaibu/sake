@@ -247,7 +247,6 @@ impl Expander {
     }
 
     /// 次に読み直す字句。
-    #[flux_rs::spec(fn(&Self) -> Option<Token>)]
     fn peek(&self) -> Option<Token> {
         self.lists.iter().rev().find_map(|list| list.tokens.get(list.at)).copied()
     }
@@ -507,7 +506,6 @@ impl Call {
 /// - 後: 間のある字句と、展開した字句の前後に空白 1 つ。`"` と、文字列の中の `\` には `\` を付ける @test(sake::guests d3dpremac::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字句はどの値でも
-#[flux_rs::spec(fn(&State, &[Token]) -> Vec<u8>)]
 fn quote(state: &State, tokens: &[Token]) -> Vec<u8> {
     let (mut text, mut before) = (vec![b'"'], None);
     for token in tokens {

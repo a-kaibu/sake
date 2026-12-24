@@ -33,7 +33,6 @@ impl ComKind {
     /// # 契約
     /// - 拒む: 番号を測っていない種類なら `None`
     /// - 後: 自分のインターフェイスと、親のインターフェイス @test(sake::guests d3d9own::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> Option<&[Guid]>)]
     const fn identities(self) -> Option<&'static [Guid]> {
         match self {
             ComKind::Factory => Some(&[[0x81BD_CBCA, 0x426D_64D4, 0x01AD_8DAE, 0x5C27_F447]]),
@@ -144,7 +143,6 @@ pub(super) fn pre_load(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<R
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d9, &str, u32) -> Result<bool, End>)]
 fn ranked(d3d: &D3d9, api: &'static str, this: u32) -> Result<bool, End> {
     match d3d.kind(api, this)? {
         Kind::Texture(texture) => Ok(texture.image(0).ok_or(state("段の無いテクスチャ"))?.shape.pool == POOL_MANAGED),

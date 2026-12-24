@@ -81,7 +81,6 @@ impl QuartzClass {
     /// - 後: フィルタグラフは 0、標本の入れ物は 1 (guest/crt/quartz.c の CreateObject が分ける値) @test(sake::guests directshow::dsalloc_matches_japanese_windows) @kani(ole32_class_rules)
     ///
     /// 篩型で絞らない: どのクラスでも (二つだけの列挙)
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn kind(self) -> u32 {
         match self {
             QuartzClass::FilterGraph => 0,
@@ -115,7 +114,6 @@ impl Class {
     /// - 後: 表の CLSID ならそのクラス @test(sake::guests comdsound::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: CLSID はどのバイト列でも (表を引くだけ)
-    #[flux_rs::spec(fn(&[u8; 16]) -> Option<Class>)]
     const fn of(clsid: &[u8; 16]) -> Option<Class> {
         match *clsid {
             CLSID_DIRECT_SOUND => Some(Class::DirectSound),
@@ -134,7 +132,6 @@ impl Class {
     ///
     /// # 契約
     /// - 後: WbemLocator は [`Deed::WmiLocator`]、MMDeviceEnumerator は [`Deed::SoundEnumerator`]、DirectSound と DirectSound8 は [`Deed::SoundClass`]、フィルタグラフは [`Deed::GraphClass`]、標本の入れ物は [`Deed::Unmeasured`]、WIC の工場は [`Deed::ImagingClass`]、WebBrowser は (載る DLL を測っていないので) [`Deed::Unmeasured`] @test(sake::guests wicmods::the_default_host_matches_windows) @test(sake::guests commods::the_default_host_matches_windows) @test(sake::guests wmimods::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> Deed)]
     const fn deed(self) -> Deed {
         match self {
             Class::DirectSound | Class::DirectSound8 => Deed::SoundClass,
@@ -190,7 +187,6 @@ impl Context {
     /// - 後: 1・5・0x17 は `InProcess`、4 は `LocalServer`、0 と 2 は `NoServer` @kani(ole32_activation)
     ///
     /// 篩型で絞らない: 文脈はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Context>)]
     const fn of(word: u32) -> Option<Context> {
         match word {
             1 | 5 | 0x17 => Some(Context::InProcess),
@@ -221,7 +217,6 @@ impl Refusal {
     /// - 後: 出力先の NULL は E_INVALIDARG、他は CO_E_NOTINITIALIZED・REGDB_E_CLASSNOTREG・CLASS_E_NOAGGREGATION @kani(ole32_activation)
     ///
     /// 篩型で絞らない: 列挙はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn answer(self) -> u32 {
         match self {
             Refusal::NullOut => E_INVALIDARG,
@@ -239,7 +234,6 @@ impl Refusal {
 /// - 後: 初期化していないスレッドは他の引数に関わらず `NotInitialized`。初期化してあれば、出力先の NULL は `NullOut`、サーバの無い文脈は `NotRegistered`、集約は `NoAggregation`、どれでもなければ `None` @kani(ole32_activation)
 ///
 /// 篩型で絞らない: 文脈と真偽はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(bool, bool, u32, bool) -> Result<Option<Refusal>, Ole32Case>)]
 const fn refusal(initialized: bool, null_out: bool, context: u32, aggregated: bool) -> Result<Option<Refusal>, Ole32Case> {
     let Some(context) = Context::of(context) else { return Err(Ole32Case::UnmeasuredActivation) };
     match (initialized, null_out, context, aggregated) {

@@ -190,7 +190,6 @@ impl Writer<'_, '_> {
     /// - 後: 旗の値の名前。無い値は `???` か空 @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (他の宣言は拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<String>)]
     fn flags(&self, number: u32) -> Option<String> {
         let value = self.token >> 11;
         Some(match number {
@@ -399,7 +398,6 @@ impl Writer<'_, '_> {
 /// - 後: 並べ方の名前。無い番号は `???` @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(u32) -> &str)]
 const fn topology(number: u32) -> &'static str {
     match number {
         0 => "undefined",
@@ -416,7 +414,6 @@ const fn topology(number: u32) -> &'static str {
 /// - 後: 図形の名前。制御点の並びは `patch` と数、無い番号は `???` @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(u32) -> String)]
 fn primitive(number: u32) -> String {
     match number {
         0 => "undefined".to_owned(),

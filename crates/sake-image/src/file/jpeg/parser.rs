@@ -20,7 +20,6 @@ impl<'a> Parser<'a> {
     /// - 後: 表と見出しの無い読み手 @test(jpegs_match_the_reference)
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも
-    #[flux_rs::spec(fn(&[u8]) -> Self)]
     pub(super) const fn new(data: &'a [u8]) -> Parser<'a> {
         let mut source = Source::new(data);
         // 名乗りは確かめてある。

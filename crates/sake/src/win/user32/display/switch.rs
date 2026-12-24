@@ -51,7 +51,6 @@ pub(in crate::win::user32) enum Request {
 /// - 後: 今と同じ大きさ、測った大きさ ([`Screen`])、一覧に無い大きさのどれか @kani(user_display_request)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Screen, (u32, u32)) -> Result<Request, User32Case>)]
 pub(in crate::win::user32) fn request(now: Screen, size: (u32, u32)) -> Result<Request, User32Case> {
     let is = |screen: Screen| {
         let (width, height) = screen.size();

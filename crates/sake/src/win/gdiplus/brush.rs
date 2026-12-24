@@ -90,7 +90,6 @@ impl Hatch {
     /// - 後: 番号と色をそのまま持つ
     ///
     /// 篩型で絞らない: 番号と色はゲストの値でどの値でも
-    #[flux_rs::spec(fn(u32, u32, u32) -> Option<Hatch>)]
     const fn of(style: u32, fore: u32, back: u32) -> Option<Hatch> {
         if style <= LAST_STYLE { Some(Hatch { style, fore, back }) } else { None }
     }
@@ -132,7 +131,6 @@ impl Brush {
     /// - 後: 一色の筆はその色、網かけの筆は同じ場所の欄 @test(sake::guests gdipbrush::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 色はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     const fn color(&self) -> Option<u32> {
         match self {
             Brush::Solid { color } | Brush::Hatch { color, .. } => Some(*color),

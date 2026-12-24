@@ -40,7 +40,6 @@ pub(crate) const IN_PAGE: u32 = PAGE - 1;
 const SLOT_MASK: u32 = sake_guestmem::tlb::TLB_SLOTS - 1;
 
 /// `env.guest` (記憶 1) の読み書きの即値。
-#[flux_rs::spec(fn(u32, u32) -> MemArg)]
 pub(crate) fn guest(offset: u32, align: u32) -> MemArg {
     MemArg { offset: u64::from(offset), align, target: MemArgTarget::Memory(1), ordering: None }
 }
@@ -316,7 +315,6 @@ pub(crate) fn open_known(code: &mut Body, access: Access, addr: u32, entry: u32,
 }
 
 /// 受け渡しの領域の `offset` バイト目の 8 バイトの読み書きの即値 (状態の記憶)。
-#[flux_rs::spec(fn(u32) -> MemArg)]
 pub(crate) fn at_scratch(offset: u32) -> MemArg {
     at(abi::SCRATCH.saturating_add(offset), 3)
 }

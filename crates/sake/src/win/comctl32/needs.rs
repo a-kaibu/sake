@@ -180,7 +180,6 @@ pub(super) fn subclass(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Op
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Comctl32>, Hwnd) -> Result<Option<WinError>, End>)]
 pub(super) fn absent(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Option<WinError>, End> {
     let user = &ctx.view().user32;
     if user.window(hwnd.0).is_some() { Ok(None) } else { crate::win::user32::imewnd::absent(user, hwnd.0).map(Some) }
@@ -320,7 +319,6 @@ pub(super) fn holds_color(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bi
 /// - 後: GetSysColor の色 @test(sake::guests imageops::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表の外は 0)
-#[flux_rs::spec(fn(u8) -> u32)]
 pub(super) fn system_color(index: u8) -> u32 {
     crate::win::user32::syscolor::system_color(index).colorref()
 }

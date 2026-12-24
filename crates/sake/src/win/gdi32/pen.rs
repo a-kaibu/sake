@@ -59,7 +59,6 @@ impl Pen {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(u32, i32, ColorRef) -> Option<Pen>)]
     pub const fn made(style: u32, width: i32, color: ColorRef) -> Option<Self> {
         let kind = style & !PS_GEOMETRIC;
         if kind > MEASURED_STYLE {
@@ -77,7 +76,6 @@ impl Pen {
     #[must_use]
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(Self) -> [u8; 16])]
     pub fn logpen(self) -> [u8; 16] {
         let mut bytes = [0u8; 16];
         for (slot, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip([self.style, self.width, 0, self.color.word()]) {
@@ -95,7 +93,6 @@ impl Pen {
     #[must_use]
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(Self) -> [u8; 24])]
     pub fn extlogpen(self) -> [u8; 24] {
         let mut bytes = [0u8; 24];
         for (slot, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip([self.style, self.width, 0, self.color.word(), 0, 0]) {

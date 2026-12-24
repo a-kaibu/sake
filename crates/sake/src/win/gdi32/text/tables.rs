@@ -54,7 +54,6 @@ impl Source<'_> {
     ///
     /// # 契約
     /// - 後: 登録したフォントは 0、TTC の面はその目録の位置 @test(sake::guests texttable::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> (&[u8], usize))]
     fn file(&self) -> (&[u8], usize) {
         match self {
             Source::Registered(_, bytes, _) => (bytes, 0),
@@ -69,7 +68,6 @@ impl Source<'_> {
     /// - 後: 表の中身 @test(sake::guests texttable::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: タグはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, [u8; 4]) -> Option<Reader>)]
     fn table(&self, tag: [u8; 4]) -> Option<Reader<'_>> {
         let (bytes, directory) = self.file();
         tables_at(bytes, directory)?.get(tag)
@@ -83,7 +81,6 @@ impl Source<'_> {
 /// - 後: フォントの中身と論理フォント @test(sake::guests texttable::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<Source, End>)]
 fn source<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<Source<'a>, End> {
     let gdi = ctx.dll();
     if let Some((face, logical)) = own_face_of(gdi, api, dc)? {
@@ -108,7 +105,6 @@ fn source<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<S
 /// - 後: 残りと頼んだ長さの小さい方 @kani(gdi_font_data_share) @test(sake::guests texttable::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(usize, usize, usize, bool) -> Option<usize>)]
 fn share(len: usize, offset: usize, size: usize, whole: bool) -> Option<usize> {
     let rest = len.checked_sub(offset)?;
     Some(if whole { rest } else { rest.min(size) })
@@ -156,7 +152,6 @@ fn get_font_data(ctx: &mut Ctx<'_, '_, Gdi>, (dc, table, offset, out, size): (u3
 /// - 後: 長さ (16 バイトと、範囲ごとに 4 バイト)、旗 0、字の数の和、範囲の数 @kani(gdi_glyph_set) @test(sake::guests texttable::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 範囲はどの値でも (溢れは断る)
-#[flux_rs::spec(fn(&[(u16, u16)]) -> Option<[u32; 4]>)]
 fn glyph_set(runs: &[(u16, u16)]) -> Option<[u32; 4]> {
     let count = u32::try_from(runs.len()).ok()?;
     let size = count.checked_mul(4)?.checked_add(16)?;
@@ -205,7 +200,6 @@ fn get_font_unicode_ranges(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) ->
 /// - 後: 面に無い字は GGI_MARK_NONEXISTING_GLYPHS なら 0xFFFF、他は番号のまま @kani(gdi_told_glyph) @test(sake::guests texttable::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号と旗はどの値でも (写すだけ)
-#[flux_rs::spec(fn(u16, u32) -> u16)]
 const fn told_glyph(glyph: u16, flags: u32) -> u16 {
     if glyph == 0 && flags & GGI_MARK_NONEXISTING_GLYPHS != 0 { u16::MAX } else { glyph }
 }
@@ -245,7 +239,6 @@ fn get_glyph_indices_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out, flags): 
 /// - 後: 出力先があって 0 個のときだけ真 @kani(gdi_kerning_room) @test(sake::guests texttable::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数と番地はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 const fn roomless(count: u32, out: u32) -> bool {
     count == 0 && out != 0
 }
@@ -305,7 +298,6 @@ fn get_kerning_pairs_w(ctx: &mut Ctx<'_, '_, Gdi>, arguments: (u32, u32, u32)) -
 /// - 後: ulUnicodeRange1 から 4 と ulCodePageRange1・2 の順の六つの語 @kani(gdi_font_signature) @test(sake::guests texttable::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数は表だけ
-#[flux_rs::spec(fn(&Reader) -> Option<[u32; 6]>)]
 fn signature(os2: &Reader<'_>) -> Option<[u32; 6]> {
     if os2.u16(0)? == 0 {
         return None;
@@ -322,7 +314,6 @@ fn signature(os2: &Reader<'_>) -> Option<[u32; 6]> {
 /// - 後: (文字集合、六つの語) @test(sake::guests texttable::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<(u32, [u32; 6]), End>)]
 fn charset_facts(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<(u32, [u32; 6]), End> {
     let unmeasured = || unsupported(api, Gdi32Case::UnmeasuredFontFacts);
     let found = source(ctx, api, dc)?;

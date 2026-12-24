@@ -160,14 +160,12 @@ const DONE: (u64, u64) = (0, 0);
 /// - 後: 下の 32 ビットの値 @test(every_call_answers_as_macos_did)
 ///
 /// 篩型で絞らない: 引数はどの値でも (上の 32 ビットは捨てる)
-#[flux_rs::spec(fn(u64) -> i32)]
 const fn int(value: u64) -> i32 {
     let [a, b, c, d, ..] = value.to_le_bytes();
     i32::from_le_bytes([a, b, c, d])
 }
 
 /// 引数の下の 16 ビット (権限)。
-#[flux_rs::spec(fn(u64) -> u16)]
 const fn mode(value: u64) -> u16 {
     let [a, b, ..] = value.to_le_bytes();
     u16::from_le_bytes([a, b])
@@ -179,7 +177,6 @@ const fn mode(value: u64) -> u16 {
 /// - 後: `flags` に立っている状態の全て @test(every_call_answers_as_macos_did)
 ///
 /// 篩型で絞らない: 旗はどの値でも (知らないビットは読まない)
-#[flux_rs::spec(fn(u32) -> Status)]
 fn status(flags: u32) -> Status {
     Status::from_bits(flags, &STATUS)
 }
@@ -191,7 +188,6 @@ fn status(flags: u32) -> Status {
 /// - 後: 開き方 @test(every_call_answers_as_macos_did)
 ///
 /// 篩型で絞らない: 旗と権限はどの値でも (知らなければ拒む)
-#[flux_rs::spec(fn(u32, u16) -> Result<Open, Stop>)]
 fn opening(flags: u32, mode: u16) -> Result<Open, Stop> {
     let access = match flags & 3 {
         0 => Access::Read,
@@ -224,7 +220,6 @@ fn opening(flags: u32, mode: u16) -> Result<Open, Stop> {
 /// - 後: 値を 64 ビットへ符号を保って広げた答え @test(every_call_answers_as_macos_did)
 ///
 /// 篩型で絞らない: 答えはどの値でも
-#[flux_rs::spec(fn(i64) -> (u64, u64))]
 const fn signed(value: i64) -> (u64, u64) {
     (value.cast_unsigned(), 0)
 }
@@ -394,7 +389,6 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     }
 
     /// 記述子が指す外の口。
-    #[flux_rs::spec(fn(&Self, i32) -> Result<Option<u32>, Stop>)]
     fn outside(&self, fd: i32) -> Result<Option<u32>, Stop> {
         Ok(match self.files.stat_open(fd)? {
             Shown::Outside(outside) => Some(outside),
@@ -516,7 +510,6 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
 /// - 後: `count`
 ///
 /// 篩型で絞らない: 長さはどの値でも (大きすぎれば拒む)
-#[flux_rs::spec(fn(u64) -> Result<usize, Stop>)]
 fn length(count: u64) -> Result<usize, Stop> {
     match usize::try_from(count) {
         Ok(size) if count <= TRANSFER_MAX => Ok(size),

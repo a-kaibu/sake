@@ -45,7 +45,6 @@ const PAST_INT: Real = Real::from_bits(0x4f00_0000);
 /// - 後: 不透明度 0 なら全て 0、255 なら掛けない。`gamma` なら、成分を光の強さに直してから掛ける @test(sake::guests gdipgrad::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 色はゲストの値でどの値でも
-#[flux_rs::spec(fn(u32, bool) -> Tint)]
 fn tint(color: u32, gamma: bool) -> Tint {
     let [blue, green, red, alpha] = color.to_le_bytes();
     let whole = |value: u8| Real::from_int(i32::from(value));
@@ -66,7 +65,6 @@ fn tint(color: u32, gamma: bool) -> Tint {
 /// - 後: 一つの係数は、1 でない正の数なら位置をその数で冪乗した値で、他は位置のまま。並びは、位置を挟む二つの係数の間の値。同じ位置に二つあれば平均 @test(sake::guests gdipgrad::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置は 0 から 1 で、係数はゲストの値でどの値でも
-#[flux_rs::spec(fn(&[(Real, Real)], Real) -> Real)]
 fn share(pairs: &[(Real, Real)], place: Real) -> Real {
     for (before, after) in pairs.iter().zip(pairs.iter().skip(1)) {
         if !SLIP.below(place - after.1) {
@@ -83,7 +81,6 @@ fn share(pairs: &[(Real, Real)], place: Real) -> Real {
 /// - 後: 位置を挟む二つの色の間の値。同じ位置に二つあれば平均で、並びの終わりを過ぎれば終わりの色 @test(sake::guests gdipgrad::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置は 0 から 1 で、色はゲストの値でどの値でも
-#[flux_rs::spec(fn(&[(u32, Real)], Real, bool) -> Tint)]
 fn chosen(pairs: &[(u32, Real)], place: Real, gamma: bool) -> Tint {
     for (before, after) in pairs.iter().zip(pairs.iter().skip(1)) {
         if !after.1.below(place) {
@@ -97,7 +94,6 @@ fn chosen(pairs: &[(u32, Real)], place: Real, gamma: bool) -> Tint {
 }
 
 /// 二つの色の成分ごとの、`mix` の答え。
-#[flux_rs::spec(fn<F>(Tint, Tint, F) -> Tint)]
 fn paired<F: Fn(Real, Real) -> Real>([blue, green, red, alpha]: Tint, [b, g, r, a]: Tint, mix: F) -> Tint {
     [mix(blue, b), mix(green, g), mix(red, r), mix(alpha, a)]
 }
@@ -108,7 +104,6 @@ fn paired<F: Fn(Real, Real) -> Real>([blue, green, red, alpha]: Tint, [b, g, r, 
 /// - 後: 0 から 65535 の値はそのまま。青の上の 16 ビットは赤に、緑の上の 16 ビットは不透明度に重なる @kani(gdiplus_ramp_lanes)
 ///
 /// 篩型で絞らない: 係数はゲストの値で、成分はどの値にもなる
-#[flux_rs::spec(fn([u32; 4]) -> Entry)]
 fn packed([blue, green, red, alpha]: [u32; 4]) -> Entry {
     let halves = |value: u32| {
         let [a, b, c, d] = value.to_le_bytes();
@@ -124,7 +119,6 @@ fn packed([blue, green, red, alpha]: [u32; 4]) -> Entry {
 /// - 後: 不透明度は 0 から 255 で止める。成分は、不透明度で割って 1023 段の表を引き、不透明度を掛け直した値 @test(sake::guests gdipgrad::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 係数はゲストの値で、成分はどの値にもなる
-#[flux_rs::spec(fn(Tint) -> Entry)]
 fn dimmed([blue, green, red, share]: Tint) -> Entry {
     let within = |value: Real, most: i32| value.to_int().cast_signed().clamp(0, most).to_le_bytes();
     let [alpha, ..] = within(share, 255);
@@ -155,7 +149,6 @@ pub(super) struct Ramp {
 /// - 後: 混ぜ方の並びが三つまでなら 16。四つからは、長方形の幅と高さの和が 128 までなら 16、512 までなら 64、他は 256 @test(sake::guests gdipgrad::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 三つの値のどれかで、表を作る回数に使うだけ
-#[flux_rs::spec(fn(&Line) -> i32)]
 fn grain(line: &Line) -> i32 {
     let [_, _, width, height] = line.rect;
     let long = match &line.blend {
@@ -179,7 +172,6 @@ fn grain(line: &Line) -> i32 {
 /// - 後: `half` + 1 個の色 @test(sake::guests gdipgrad::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 段の数は [`grain`] の三つの値だけ
-#[flux_rs::spec(fn(&Line, i32) -> Vec<Entry>)]
 fn shades(line: &Line, half: i32) -> Vec<Entry> {
     let gamma = line.gamma != 0;
     let [first, last] = line.colors.map(|color| tint(color, gamma));
@@ -206,7 +198,6 @@ fn shades(line: &Line, half: i32) -> Vec<Entry> {
 /// - 後: 成分ごとの、重みつきの和の四捨五入。16 ビットを超える分は落ちる @kani(gdiplus_ramp_steps)
 ///
 /// 篩型で絞らない: 重みはどの値でも
-#[flux_rs::spec(fn((Entry, Entry), u8) -> u32)]
 fn stepped(([blue, green, red, alpha], [b, g, r, a]): (Entry, Entry), weight: u8) -> u32 {
     let mix = |from: u16, to: u16| {
         let far = u32::from(to).wrapping_mul(u32::from(weight));
@@ -224,7 +215,6 @@ impl Ramp {
     /// - 後: 横に折り返す塗り方 (1 と 3) では、一周おきに逆に進む @test(sake::guests gdipgrad::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 筆の欄はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&Line, Real) -> Option<Ramp>)]
     pub(super) fn of(line: &Line, dots: Real) -> Option<Ramp> {
         let half = grain(line);
         let shades = shades(line, half);
@@ -251,7 +241,6 @@ impl Ramp {
     /// - 後: 画素ごとの、不透明度を掛けた色 @test(sake::guests gdipgrad::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
-    #[flux_rs::spec(fn(&Self, u32, Range<u32>) -> Vec<u32>)]
     pub(super) fn line(&self, y: u32, columns: Range<u32>) -> Vec<u32> {
         let mask = low32(len64(self.steps.len())).wrapping_sub(1);
         let start = self.start.wrapping_add(y.wrapping_mul(self.down));

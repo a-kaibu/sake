@@ -61,7 +61,6 @@ const RAMP_STEPS: u32 = 3 * 256;
 /// - 後: 白黒の行を 16 ビットにそろえたバイト数。あふれは飽和 @test(sake::guests devbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn mono_stride(width: u32) -> u32 {
     (width.saturating_add(15) / 16).saturating_mul(2)
 }
@@ -73,7 +72,6 @@ pub(super) const fn mono_stride(width: u32) -> u32 {
 /// - 後: BITMAP の語の並び (32 ビットは行の幅が幅の 4 倍、白黒は幅を 16 ビットへ揃えたバイト数。あふれは飽和) @test(sake::guests devbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-#[flux_rs::spec(fn((u32, u32), Format) -> [u32; 6])]
 pub(super) const fn object((width, height): (u32, u32), format: Format) -> [u32; 6] {
     let (bits, row) = match format {
         Format::Screen => (SCREEN_BITS, width.saturating_mul(4)),
@@ -89,7 +87,6 @@ pub(super) const fn object((width, height): (u32, u32), format: Format) -> [u32;
 /// - 後: 32 ビットは COLORREF と PALETTERGB の赤・緑・青そのまま、PALETTEINDEX は標準のパレットのその項目の色。白黒は灰色の明るさが 0x80 以上なら白、他は黒 @test(sake::guests devbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, Format, u32) -> Result<Rgb, End>)]
 pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<Rgb, End> {
     let [red, green, blue, kind] = value.to_le_bytes();
     match (format, kind) {
@@ -119,7 +116,6 @@ pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<R
 /// - 後: 黒と白はその色の一色。0x7F7F7F と 0x808080 は偶数が白、奇数が黒の市松 (guest/devbitmap.golden の mono.blt.gray・mono.blt.dark) @test(sake::guests devbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&str, Rgb) -> Result<[Rgb; 2], End>)]
 pub(super) fn mono_brush(api: &'static str, color: Rgb) -> Result<[Rgb; 2], End> {
     if color.red != color.green || color.green != color.blue {
         return Err(unsupported(api, Gdi32Case::NonGrayBrushToMono));
@@ -203,7 +199,6 @@ pub(super) const MONO_TABLE: [Quad; 2] = [Quad { blue: 0, green: 0, red: 0, rese
 /// - 後: 下の行から並べた画素と色表 @test(sake::guests compatbits::the_default_host_matches_windows) @test(sake::guests imagelist::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ビットの数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Device, u32) -> Result<dibits::Image, Gdi32Case>)]
 fn readable(device: &Device, bits: u32) -> Result<dibits::Image<'static>, Gdi32Case> {
     let (depth, palette): (Depth, &'static [Quad]) = match (device.format, bits) {
         (Format::Screen, 32 | 24 | 16) => (Depth::Rgb32, &[]),
@@ -274,7 +269,6 @@ const DPI_TENTHS: i32 = 960;
 /// - 後: HORZRES・DESKTOPHORZRES は画面の幅、VERTRES・DESKTOPVERTRES は高さ、HORZSIZE・VERTSIZE は 96 DPI での長さ (mm、四捨五入)、他は `value` @test(the_devcaps_scenario_translated_matches_windows) @test(sake::guests screenhd::the_default_host_matches_windows) @kani(gdi_caps_follow_the_screen)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Screen, i32, i32) -> i32)]
 fn caps_on(screen: Screen, index: i32, value: i32) -> i32 {
     let (width, height) = screen.size();
     match index {
@@ -292,7 +286,6 @@ fn caps_on(screen: Screen, index: i32, value: i32) -> i32 {
 /// - 後: 測った値を [`caps_on`] で画面の大きさに合わせた値。測った番号の外は 0 @test(sake::guests dibcaps::the_default_host_matches_windows) @kani(gdi_no_system_palette)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表に無ければ 0)
-#[flux_rs::spec(fn(Screen, i32) -> i32)]
 pub(super) fn told_cap(screen: Screen, index: i32) -> i32 {
     let value = usize::try_from(index).ok().and_then(|index| DEVICE_CAPS.get(index)).copied().unwrap_or(0);
     caps_on(screen, index, value)
@@ -331,7 +324,6 @@ fn get_device_caps(ctx: &mut Ctx<'_, '_, Gdi>, (dc, index): (u32, u32)) -> Resul
 /// - 後: ビット列 @test(sake::guests devbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&Device) -> Vec<u8>)]
 fn mono_bits(device: &Device) -> Vec<u8> {
     let row_bytes = mono_stride(device.width);
     let mut bytes = vec![0u8; crate::guest::host_len(row_bytes.saturating_mul(device.height))];
@@ -357,7 +349,6 @@ fn mono_bits(device: &Device) -> Vec<u8> {
 /// - 後: 画素ごとに青・緑・赤と上の 8 ビットの 4 バイト @test(sake::guests loadbitmap::the_default_host_matches_windows) @kani(gdi_screen_bits_spare)
 ///
 /// 篩型で絞らない: 整数を受け取らず、画素を並べるだけ
-#[flux_rs::spec(fn(&Device) -> Vec<u8>)]
 fn screen_bits(device: &Device) -> Vec<u8> {
     let raws = device.every_raw();
     let mut bytes = Vec::with_capacity(raws.len().saturating_mul(4));

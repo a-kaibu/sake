@@ -31,7 +31,6 @@ pub(super) const WS_EX_ACCEPTFILES: u32 = 0x0000_0010;
 /// - 後: WS_CAPTION の二つのビットと WS_SYSMENU が共に立っていれば真 @kani(user_shows_icon) @test(sake::guests hidfocus::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn shows_icon(style: u32) -> bool {
     super::frame::captioned(style) && style & super::frame::WS_SYSMENU != 0
 }
@@ -112,7 +111,6 @@ pub(super) fn ask_icons_once(user: &mut User, handle: Hwnd) -> IconsAsked {
 /// - 後: 上の順の三つの段 @test(sake::guests qlieform::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd) -> [Step; 3])]
 pub(super) fn icon_steps(handle: Hwnd) -> [Step; 3] {
     let ask = |kind, check| Step::Send(Send { hwnd: handle, message: WM_GETICON, wparam: Param::Value(kind), lparam: Param::Value(0), check });
     [ask(ICON_SMALL2, Check::IconFound), ask(ICON_SMALL, Check::Equals(0)), ask(ICON_BIG, Check::Nothing)]
@@ -143,7 +141,6 @@ pub(super) enum StyleAnswer {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(u32, [u32; 2], bool, bool, bool) -> Result<StyleAnswer, User32Case>)]
 pub(super) const fn style_change_answer(index: u32, [old, new]: [u32; 2], captioned: bool, menu: bool, asked: bool) -> Result<StyleAnswer, User32Case> {
     let same = old == new;
     if index != GWL_EXSTYLE && index != GWL_STYLE {
@@ -197,7 +194,6 @@ pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hand
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 様式はどのビットでも (1 ビットを替えるだけ)
-#[flux_rs::spec(fn(u32, bool) -> u32)]
 pub(super) const fn accept_files_style(old: u32, accept: bool) -> u32 {
     if accept { old | WS_EX_ACCEPTFILES } else { old & !WS_EX_ACCEPTFILES }
 }

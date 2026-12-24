@@ -86,7 +86,6 @@ pub(in crate::win) enum Answer {
 
 impl Answer {
     /// 起こすのを頼んだ関数の名前 (止めるときに使う)。
-    #[flux_rs::spec(fn(Answer) -> &str)]
     pub(in crate::win) const fn api(self) -> &'static str {
         match self {
             Self::Process(_) => "CreateProcessA",
@@ -136,20 +135,17 @@ const MAX_COMMAND: usize = 32_767;
 const EXE: &[u8] = b".exe";
 
 /// 測った引数の形か: アプリケーションの名前もセキュリティの属性も継承も旗も環境もディレクトリも無い。
-#[flux_rs::spec(fn(u32, u32, u32, u32, u32, u32, u32) -> bool)]
 pub(in crate::win) const fn measured_arguments(application: u32, process_security: u32, thread_security: u32, inherit: u32, flags: u32, environment: u32, directory: u32) -> bool {
     application == 0 && process_security == 0 && thread_security == 0 && inherit == 0 && flags == 0 && environment == 0 && directory == 0
 }
 
 /// 空白かタブか。
-#[flux_rs::spec(fn(u8) -> bool)]
 const fn blank(byte: u8) -> bool {
     byte == b' ' || byte == b'\t'
 }
 
 /// コマンド行 `command` から試す実行ファイルの名前の長さ (先頭からのバイト数) の並び。引用符で始まれば一つ (引用符の中)、
 /// 他は空白かタブの前までを短い順に、最後に先頭の語の全体。
-#[flux_rs::spec(fn(&[u8]) -> Vec<(usize, usize)>)]
 pub(in crate::win) fn exe_names(command: &[u8]) -> Vec<(usize, usize)> {
     if command.first() == Some(&b'"') {
         return quoted_end(command).map_or_else(Vec::new, |end| vec![(1, end)]);
@@ -170,7 +166,6 @@ pub(in crate::win) fn exe_names(command: &[u8]) -> Vec<(usize, usize)> {
 /// - 後: 1 より大きい終わりで、1 から終わりの前までに `"` が無く、終わりは `"` の位置かコマンド行の長さ @kani(child_quoted_end)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (位置を数えるだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<usize>)]
 pub(in crate::win) fn quoted_end(command: &[u8]) -> Option<usize> {
     let end = command.iter().skip(1).position(|&byte| byte == b'"').map_or(command.len(), |at| at.saturating_add(1));
     (end > 1).then_some(end)
@@ -183,7 +178,6 @@ pub(in crate::win) fn quoted_end(command: &[u8]) -> Option<usize> {
 /// - 後: `0 < end <= len`、`end - 1` のバイトが空白でもタブでもなく、`end` が終わりか空白かタブの位置なら真 @kani(child_name_ends_at)
 ///
 /// 篩型で絞らない: 位置はどの値でも (範囲の外は偽)
-#[flux_rs::spec(fn(&[u8], usize) -> bool)]
 pub(in crate::win) fn name_ends_at(command: &[u8], end: usize) -> bool {
     let Some(&last) = command.get(end.wrapping_sub(1)) else {
         return false;
@@ -192,7 +186,6 @@ pub(in crate::win) fn name_ends_at(command: &[u8], end: usize) -> bool {
 }
 
 /// 実行ファイルの名前 `name` の最後の部分に拡張子が無ければ `.exe` を足す。
-#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
 pub(in crate::win) fn with_extension(name: &[u8]) -> Vec<u8> {
     let last = name.iter().rposition(|&byte| byte == b'\\' || byte == b'/').map_or(0, |at| at.saturating_add(1));
     let mut out = name.to_vec();
@@ -203,7 +196,6 @@ pub(in crate::win) fn with_extension(name: &[u8]) -> Vec<u8> {
 }
 
 /// 名前 `name` を探すディレクトリ (区切りかドライブのある名前は現在のディレクトリだけ)。
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &[u8]) -> Result<Vec<HostPath>, End>)]
 fn search_dirs(ctx: &Ctx<'_, '_, Kernel32>, name: &[u8]) -> Result<Vec<HostPath>, End> {
     if name.iter().any(|&byte| byte == b'\\' || byte == b'/' || byte == b':') {
         return Ok(vec![ctx.dll().current_dir.clone()]);
@@ -386,7 +378,6 @@ fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u
 /// - 後: `Some(code)` なら `code`、`None` なら STILL_ACTIVE @kani(child_reported_exit_code)
 ///
 /// 篩型で絞らない: 終了コードはどの値でも (そのまま返す)
-#[flux_rs::spec(fn(Option<u32>) -> u32)]
 pub(in crate::win) const fn reported_exit_code(code: Option<u32>) -> u32 {
     match code {
         Some(code) => code,

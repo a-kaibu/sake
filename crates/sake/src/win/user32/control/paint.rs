@@ -60,7 +60,6 @@ pub(in crate::win::user32) fn control(user: &User, hwnd: Hwnd) -> Result<(&Windo
 /// - 後: モジュールの説明の番号と部分 @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 様式はどの値でも (分けるだけ)
-#[flux_rs::spec(fn(&Kind, u32) -> Result<(u32, &[Part]), User32Case>)]
 const fn asks(kind: &Kind, style: u32) -> Result<(u32, &'static [Part]), User32Case> {
     let disabled = style & family::WS_DISABLED != 0;
     let field = if disabled { WM_CTLCOLORSTATIC } else { WM_CTLCOLOREDIT };
@@ -103,7 +102,6 @@ pub(super) fn color_steps(user: &User, hwnd: Hwnd, update: bool) -> Result<Vec<S
 /// - 後: コントロールの DC とハンドルを渡す `message` (戻ったら [`draw`]) @test(sake::guests ctlpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, Hwnd, u32, bool, Part) -> Step)]
 const fn ask(parent: Hwnd, hwnd: Hwnd, message: u32, update: bool, part: Part) -> Step {
     Step::Send(Send { hwnd: parent, message, wparam: Param::ControlDc { control: hwnd, update }, lparam: Param::Value(hwnd.0), check: Check::Control { control: hwnd, part } })
 }
@@ -229,7 +227,6 @@ const BLANK: Label = Label { text: Vec::new(), size: TextSize { width: 0, height
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写して測るだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Hgdi, &[u8], bool, (i64, i64)) -> Result<Label, End>)]
 fn label(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8], prefix: bool, room: (i64, i64)) -> Result<Label, End> {
     if text.iter().any(u8::is_ascii_control) {
         return Err(unsupported(API, User32Case::ControlTextMarks));

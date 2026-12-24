@@ -131,7 +131,6 @@ pub struct ProcessMemory<R> {
 /// - 後: 読み・書き・実行の旗の権限で、書けるか実行できれば読める @test(memory_answers_as_macos_did)
 ///
 /// 篩型で絞らない: 旗はどのビットの組でも (他のビットは見ない)
-#[flux_rs::spec(fn(u32) -> Prot)]
 const fn protection(bits: u32) -> Prot {
     granting(bits & PROT_READ != 0, bits & PROT_WRITE != 0, bits & PROT_EXECUTE != 0)
 }
@@ -157,7 +156,6 @@ const fn granted(rights: Rights) -> Prot {
 /// - 後: `size` バイトを含む、最も近いページの境 @kani(mac_range_is_its_pages)
 ///
 /// 篩型で絞らない: 番地と長さはどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(u64, u64) -> Option<u64>)]
 const fn range_end(at: u64, size: u64) -> Option<u64> {
     if page_down(at) != at {
         return None;
@@ -193,7 +191,6 @@ impl<R: Region> ProcessMemory<R> {
     /// - 後: 範囲の内容と続く 0 のページ、塞いだ所の下と 0 のスタック @test(every_file_ends_as_on_macos)
     ///
     /// 篩型で絞らない: 番地はどの値でも (重なれば止まる)
-    #[flux_rs::spec(fn(Space<R>, &Image, Taken, u64) -> Result<ProcessMemory<R>, End>)]
     pub fn new(space: Space<R>, image: &Image<'_>, stack: Taken, stack_top: u64) -> Result<ProcessMemory<R>, End> {
         let mut memory = ProcessMemory { space, areas: Areas::default(), lowest: image.lowest, sources: Vec::new() };
         for region in &image.regions {
@@ -279,7 +276,6 @@ impl<R: Region> ProcessMemory<R> {
     }
 
     /// page zero の番地を求める使い方は、本物で確かめていない。
-    #[flux_rs::spec(fn(&Self, u64) -> Result<(), Failure>)]
     const fn above_page_zero(&self, at: u64) -> Result<(), Failure> {
         if at < self.lowest { Err(Failure::Unmeasured(Case::PageZero)) } else { Ok(()) }
     }
@@ -291,7 +287,6 @@ impl<R: Region> ProcessMemory<R> {
     /// - 後: 範囲に掛かる全ての範囲 @test(memory_answers_as_macos_did)
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u64, u64) -> Result<Vec<Area>, Failure>)]
     fn mapped(&self, start: u64, end: u64) -> Result<Vec<Area>, Failure> {
         let mut at = start;
         let mut found = Vec::new();
@@ -373,7 +368,6 @@ impl<R: Region> ProcessMemory<R> {
     /// - 後: 範囲の全てが対応している @test(memory_answers_as_macos_did)
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&Self, u64, u64, u32) -> Result<(), Failure>)]
     pub fn sync(&self, at: u64, size: u64, flags: u32) -> Result<(), Failure> {
         let end = range_end(at, size).filter(|end| *end > at).ok_or(Refusal::Invalid)?;
         if flags & MS_ASYNC != 0 && flags & MS_SYNC != 0 {
@@ -461,7 +455,6 @@ impl<R: Region> ProcessMemory<R> {
     /// - 後: `wish` 以上のページの境で、どの使われている範囲とも重ならない @test(memory_answers_as_macos_did)
     ///
     /// 篩型で絞らない: 番地と長さはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u64, u64) -> Option<u64>)]
     fn room(&self, wish: u64, bytes: u64) -> Option<u64> {
         let low = wish.checked_next_multiple_of(PAGE_BYTES)?.max(SEARCH_LOWEST).max(self.lowest);
         lowest_gap(self.areas.as_slice(), 0, low, USER_END, bytes)

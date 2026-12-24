@@ -10,7 +10,6 @@ use crate::win::callback::After;
 mod proofs;
 
 /// 読み出しの終端から、ゲストに渡せるバイト列を取り出す。
-#[flux_rs::spec(fn(&[u8], u32, bool) -> Result<Option<&[u8]>, End>)]
 fn completed_read_prefix(data: &[u8], done: u32, failed: bool) -> Result<Option<&[u8]>, End> {
     if failed {
         return Ok(None);
@@ -28,13 +27,11 @@ pub const TIME_STAMP_HZ: u64 = 1_000_000_000;
 /// - 後: kome の時刻のナノ秒 ([`TIME_STAMP_HZ`] が 1 GHz なので刻みの数と同じ。時刻とともに減らない) @kani(time_stamp_follows_the_clock) @test(sake::guests rdtsc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: kome の時刻はホストが進め、u64 のナノ秒の全ての値をとる
-#[flux_rs::spec(fn(kome::Instant) -> u64)]
 pub(super) const fn time_stamp_count(now: kome::Instant) -> u64 {
     now.nanos().saturating_mul(TIME_STAMP_HZ / 1_000_000_000)
 }
 
 /// x86 の 64 ビット整数を戻す二語 (EAX、EDX の順)。
-#[flux_rs::spec(fn(u64) -> (u32, u32))]
 pub(super) const fn return_words_64(value: u64) -> (u32, u32) {
     let [b0, b1, b2, b3, b4, b5, b6, b7] = value.to_le_bytes();
     (u32::from_le_bytes([b0, b1, b2, b3]), u32::from_le_bytes([b4, b5, b6, b7]))

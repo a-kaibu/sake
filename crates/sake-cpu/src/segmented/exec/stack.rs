@@ -9,7 +9,6 @@ impl<W: World> Run<'_, W> {
     }
 
     /// 位置 `at` を SS の幅で `delta` だけ動かす。
-    #[flux_rs::spec(fn(&Self, u32, u32) -> u32)]
     pub(super) const fn moved(&self, at: u32, delta: u32) -> u32 {
         at.wrapping_add(delta) & self.old.segments.ss.size.mask()
     }

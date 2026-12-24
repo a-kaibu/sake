@@ -282,7 +282,6 @@ pub fn runtime() -> String {
 #[must_use]
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-#[flux_rs::spec(fn(&[(&str, &[u8])]) -> String)]
 pub fn embedded(runtimes: &[(&str, &[u8])]) -> String {
     let mut sorted = runtimes.to_vec();
     sorted.sort();
@@ -315,7 +314,6 @@ fn named_bytes(hasher: &mut Sha256, name: &str, bytes: &[u8]) {
 #[must_use]
 ///
 /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-#[flux_rs::spec(fn(Program) -> [u8; 32])]
 pub fn image_hash(program: Program<'_>) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(program.exe);

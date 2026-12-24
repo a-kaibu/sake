@@ -4,7 +4,6 @@ use super::*;
 
 impl<W: World> Run<'_, W> {
     /// セグメント `reg` の位置 `offset` から `len` バイトの線形番地 (命令の前のセグメントで決める)。
-    #[flux_rs::spec(fn(&Self, SegReg, offset: u32, len: u32, touch: Touch) -> Result<u32, Stop>)]
     pub(super) const fn linear(&self, reg: SegReg, offset: u32, len: u32, touch: Touch) -> Result<u32, Stop> {
         match self.old.segments.get(reg).linear(offset, len, touch) {
             Some(linear) => Ok(linear),

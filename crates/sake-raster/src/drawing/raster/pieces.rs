@@ -46,7 +46,6 @@ impl Piece {
     /// - 後: `base` から時計回りの同じ三頂点 @test(pieces_go_clockwise_from_their_base) @test(sake::guests d3d9turn::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置は [`Corner`] が 2^24 より小さくしている
-    #[flux_rs::spec(fn(Spot, Spot, Spot) -> Option<Self>)]
     pub(super) fn new(base: Spot, here: Spot, next: Spot) -> Option<Self> {
         match edge(base.at, here.at, next.at).cmp(&0) {
             std::cmp::Ordering::Greater => Some(Piece { spots: [base, here, next] }),
@@ -61,7 +60,6 @@ impl Piece {
     /// - 後: 三角形の平面の元は多角形の初めの点 @test(cut_pieces_stay_inside_and_cover_the_same_pixels)
     ///
     /// 篩型で絞らない: 点の数はどの値でも (二つより少なければ空)
-    #[flux_rs::spec(fn(&[Spot]) -> Vec<Self>)]
     fn fan(spots: &[Spot]) -> Vec<Self> {
         let Some((base, rest)) = spots.split_first() else { return Vec::new() };
         rest.windows(2).filter_map(|pair| if let [here, next] = pair { Piece::new(*base, *here, *next) } else { None }).collect()
@@ -86,7 +84,6 @@ impl Axis {
     /// - 後: 0 番の画素の左の端が -1、最後の画素の右の端が 1 @test(sake::guests d3d9turn::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 正の長さはどの値でも (割るだけ)
-    #[flux_rs::spec(fn(NonZeroU16) -> Self)]
     pub(super) fn of(len: NonZeroU16) -> Self {
         let len = f32::from(len.get());
         let half = len / 2.0;
@@ -99,7 +96,6 @@ impl Axis {
     /// - 後: 冒頭の規則の順に単精度で求めた値 @test(sake::guests d3d9turn::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (引いて掛けるだけ)
-    #[flux_rs::spec(fn(Self, f32) -> f32)]
     pub(super) fn inward(self, at: f32) -> f32 {
         ((at + 0.5) - self.half) * self.scale
     }
@@ -110,7 +106,6 @@ impl Axis {
     /// - 後: 0 から範囲の長さまでの最も近い整数で、半分は偶数 @test(sake::guests d3d9turn::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 座標はどの値でも (収めて掛けて足すだけ)
-    #[flux_rs::spec(fn(Self, f32) -> f32)]
     fn outward(self, at: f32) -> f32 {
         ((at.clamp(-1.0, 1.0) * self.half + self.half) * 256.0).round_ties_even()
     }
@@ -139,7 +134,6 @@ impl Side {
     /// - 後: 切る順の、この端の番号の値 @test(cut_pieces_stay_inside_and_cover_the_same_pixels)
     ///
     /// 篩型で絞らない: 値はどの値でも (選ぶだけ)
-    #[flux_rs::spec(fn(Self, &[f32; _]) -> f32)]
     const fn of(self, [left, right, top, bottom]: &[f32; 4]) -> f32 {
         match self {
             Side::Left => *left,
@@ -155,7 +149,6 @@ impl Side {
     /// - 後: 左と上は 0 より前、右と下は最後の画素の次の中心より後なら真 @test(only_the_passed_sides_cut) @test(sake::guests d3d9turn::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置と範囲はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, &Corner, &[Axis; _]) -> bool)]
     pub(super) fn passed(self, corner: &Corner, [across, down]: &[Axis; 2]) -> bool {
         let [x, y] = corner.place;
         match self {
@@ -186,7 +179,6 @@ impl Point {
     /// # 契約
     /// - 前: 自らは端の内か上、`outer` は端の外 @caller
     /// - 後: 冒頭の規則の順に補間した座標・隔たり・値 @test(sake::guests d3d9turn::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &Self, Side) -> Self)]
     fn cut(&self, outer: &Self, side: Side) -> Self {
         let inside = side.of(&self.depths);
         let (share, whole) = (f64::from(inside), f64::from(inside - side.of(&outer.depths)));
@@ -204,7 +196,6 @@ impl Point {
 ///
 /// # 契約
 /// - 後: 回る向きの同じ多角形。内の点はそのまま残り、端を跨ぐ辺ごとに [`Point::cut`] の点が入る @test(cut_pieces_stay_inside_and_cover_the_same_pixels) @test(sake::guests d3d9turn::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[Point], Side) -> Vec<Point>)]
 fn within(points: &[Point], side: Side) -> Vec<Point> {
     let mut kept = Vec::with_capacity(points.len().saturating_add(1));
     for (here, next) in points.iter().zip(points.iter().cycle().skip(1)) {
@@ -225,7 +216,6 @@ fn within(points: &[Point], side: Side) -> Vec<Point> {
 ///
 /// # 契約
 /// - 後: 範囲の中で元の三角形と同じ所を一度ずつ覆う三角形 @test(cut_pieces_stay_inside_and_cover_the_same_pixels) @test(sake::guests d3d9turn::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Triangle) -> Vec<Piece>)]
 pub(super) fn pieces(triangle: &Triangle) -> Vec<Piece> {
     let (corners, axes) = (triangle.corners(), triangle.axes());
     let [across, down] = axes;

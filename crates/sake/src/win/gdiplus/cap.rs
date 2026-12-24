@@ -59,7 +59,6 @@ pub static APIS: [Api; 23] = [
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ポインタはゲストの値でどの値でも
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, &str, u32) -> Result<Path, End>)]
 fn path_or_none(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Path, End> {
     Ok(objects::held_object::<Path>(ctx, api, handle)?.unwrap_or_default())
 }

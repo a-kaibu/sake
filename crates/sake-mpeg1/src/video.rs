@@ -36,7 +36,6 @@ impl Start {
     /// - 後: 表 (2.4.2.1 節) の種類 @test(a_stream_decodes_to_the_measured_pictures)
     ///
     /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
-    #[flux_rs::spec(fn(u8) -> Start)]
     const fn of(code: u8) -> Start {
         match code {
             0x00 => Start::Picture,
@@ -56,7 +55,6 @@ impl Start {
 /// - 後: 00 00 01 の後の 1 バイトの種類と、その次の位置 @test(a_stream_decodes_to_the_measured_pictures)
 ///
 /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<(Start, usize)>)]
 fn next_start(data: &[u8], from: usize) -> Option<(Start, usize)> {
     let rest = data.get(from..)?;
     let at = rest.windows(4).position(|four| matches!(four, [0, 0, 1, _]))?;
@@ -159,7 +157,6 @@ impl Sequence {
     /// - 後: 大きさ・速さ・量子化の行列 @test(a_stream_decodes_to_the_measured_pictures)
     ///
     /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
-    #[flux_rs::spec(fn(&[u8]) -> Result<Sequence, Broken>)]
     fn read(data: &[u8]) -> Result<Sequence, Broken> {
         let mut bits = Bits::new(data);
         let width = bits.take(12)?;
@@ -187,7 +184,6 @@ impl Video {
     /// - 後: まだ一つも絵を出していない復号器 @test(a_stream_decodes_to_the_measured_pictures)
     ///
     /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
-    #[flux_rs::spec(fn(Vec<u8>) -> Result<Video, Broken>)]
     pub fn open(stream: Vec<u8>) -> Result<Video, Broken> {
         let (start, at) = next_start(&stream, 0).ok_or(Broken::Cut)?;
         if start != Start::Sequence {
@@ -204,7 +200,6 @@ impl Video {
     /// - 後: 組の時刻を覚えた [`Video::open`] の復号器 @test(pictures_carry_the_times_of_their_packets)
     ///
     /// 篩型で絞らない: 組はどの長さでも (読むだけ)
-    #[flux_rs::spec(fn(&[Payload]) -> Result<Video, Broken>)]
     pub fn timed(payloads: &[Payload]) -> Result<Video, Broken> {
         let mut video = Video::open(payloads.iter().flat_map(|payload| payload.data.iter().copied()).collect())?;
         let mut at = 0_usize;
@@ -223,7 +218,6 @@ impl Video {
     ///
     /// 篩型で絞らない: 符号は読んだままの値
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     pub fn group_time(&self) -> Option<u32> {
         let mut from = self.at;
         loop {
@@ -265,7 +259,6 @@ impl Video {
     ///
     /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub const fn unread(&self) -> usize {
         self.stream.len().saturating_sub(self.at)
     }
@@ -345,7 +338,6 @@ impl Video {
     /// - 後: 次の絵・並び・組・終わりの開始符号の頭 @test(a_stream_decodes_to_the_measured_pictures)
     ///
     /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
-    #[flux_rs::spec(fn(&Self, usize) -> Option<usize>)]
     fn picture_end(&self, from: usize) -> Option<usize> {
         let mut from = from;
         loop {

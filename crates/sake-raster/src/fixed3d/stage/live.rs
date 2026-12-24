@@ -19,7 +19,6 @@ impl Combine {
     ///
     /// # 契約
     /// - 後: SELECTARG1 と SELECTARG2 なら真 @test(sake::guests d3d8rules::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     const fn picks(&self) -> bool {
         matches!(self.operation, Operation::First { ahead: false } | Operation::Second)
     }
@@ -28,7 +27,6 @@ impl Combine {
     ///
     /// # 契約
     /// - 後: CURRENT の引数と演算の割合の読む部分 @test(sake::guests d3d8rules::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, Part) -> Wanted)]
     fn before(&self, part: Part) -> Wanted {
         let mut read = Wanted { color: false, alpha: self.operation == Operation::Mix(Share::Current) };
         for argument in self.arguments.iter().flatten().filter(|argument| argument.source == Source::Current) {
@@ -45,7 +43,6 @@ impl Stage<'_> {
     ///
     /// # 契約
     /// - 後: 読まれる部分の演算だけ。DOTPRODUCT3 の色の演算は、アルファも作る @test(sake::guests d3d8rules::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, Wanted) -> [Option<(&Combine, Part)>; _])]
     fn live(&self, wanted: Wanted) -> [Option<(&Combine, Part)>; 2] {
         let is_dot = self.color.operation == Operation::Dot;
         let color = (wanted.color || wanted.alpha && is_dot).then_some((&self.color, Part::Color));
@@ -56,7 +53,6 @@ impl Stage<'_> {
     ///
     /// # 契約
     /// - 後: 作る演算の [`Combine::before`] を合わせたもの @test(sake::guests d3d8rules::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, Wanted) -> Wanted)]
     fn before(&self, wanted: Wanted) -> Wanted {
         let mut read = Wanted { color: false, alpha: false };
         for (combine, part) in self.live(wanted).into_iter().flatten() {
@@ -71,7 +67,6 @@ impl Stage<'_> {
 ///
 /// # 契約
 /// - 後: 最後の段から読まれる部分をたどり、作る演算が全て引数を選ぶだけなら `Floored`、他は `Kept` @test(sake::guests d3d8rules::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[Step]) -> Sums)]
 pub(super) fn sums(steps: &[Step<'_>]) -> Sums {
     let mut wanted = Wanted { color: true, alpha: true };
     for step in steps.iter().rev() {

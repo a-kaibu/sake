@@ -33,7 +33,6 @@ use crate::win::state;
 /// - 後: 源をたどって求めた値 @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<Facts, Halt>)]
 pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Facts, Halt> {
     match object(ctx, api, this)? {
         Object::Bitmap(bitmap) => {
@@ -74,7 +73,6 @@ pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
 /// - 後: 源の [`facts`] @test(sake::guests wicconvert::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<Facts, Halt>)]
 pub(super) fn outside(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Facts, Halt> {
     if ctx.dll().objects.kind_ref(this).is_none() {
         return Err(unsupported(api, WindowscodecsCase::ForeignSource).into());
@@ -153,7 +151,6 @@ pub(super) struct Rows {
 /// - 後: 詰めた一行のバイト数 @test(sake::guests wicbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 幅はどの値でも (拒む)
-#[flux_rs::spec(fn(Format, u32) -> Result<usize, Refusal>)]
 pub(super) fn row_len(format: Format, width: u32) -> Result<usize, Refusal> {
     usize::try_from(format.row_bytes(width)).map_err(|_| Refusal::ValueOverflow)
 }
@@ -252,7 +249,6 @@ impl Buffer {
     /// - 後: 全ての行が入る @kani(wic_buffers_hold_the_rows) @test(sake::guests wicedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (拒む)
-    #[flux_rs::spec(fn(Self, Format, Size) -> Result<(), Refusal>)]
     fn holds(self, format: Format, extent: Size) -> Result<(), Refusal> {
         let row = format.row_bytes(extent.width);
         rules::wide_enough(row, self.stride)?;
@@ -267,7 +263,6 @@ impl Buffer {
 /// - 後: 源の大きさに収まる空でない矩形 @test(sake::guests wicedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32, [i32; 4]) -> Result<Rect, Halt>)]
 fn placed(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: Words) -> Result<Rect, Halt> {
     match object(ctx, api, this)? {
         Object::Bitmap(bitmap) => match bitmap.pixels {
@@ -308,7 +303,6 @@ fn placed(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words:
 /// - 後: 絵に収まる矩形。読む行が無ければ `None` @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32, [i32; 4], Buffer) -> Result<Option<Rect>, Halt>)]
 fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: Words, buffer: Buffer) -> Result<Option<Rect>, Halt> {
     let format = facts(ctx, api, this)?.format;
     let Buffer { stride, size } = buffer;
@@ -478,7 +472,6 @@ pub(super) fn get_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, across
 /// - 後: 小さい桁の語から並べた 8 バイト @test(sake::guests wicbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (写すだけ)
-#[flux_rs::spec(fn(u32, u32) -> [u8; 8])]
 const fn double(low: u32, high: u32) -> [u8; 8] {
     let ([a, b, c, d], [e, f, g, h]) = (low.to_le_bytes(), high.to_le_bytes());
     [a, b, c, d, e, f, g, h]

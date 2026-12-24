@@ -206,7 +206,6 @@ impl Element {
     /// - 後: 名前が大文字と小文字を区別せずに同じで、番号も同じなら真 @test(sake::guests d3d11shader::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, &[u8], u32) -> bool)]
     fn means(&self, name: &[u8], index: u32) -> bool {
         self.index == index && self.name.eq_ignore_ascii_case(name)
     }
@@ -219,7 +218,6 @@ impl Element {
 /// - 後: 頂点シェーダの、頂点バッファから来る入力の全てに要素がある @test(sake::guests d3d11shader::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 並びはどれでも (比べるだけ)
-#[flux_rs::spec(fn(&Program, &[Element]) -> Result<(), Refused>)]
 fn matching(program: &Program, elements: &[Element]) -> Result<(), Refused> {
     let filled = program.inputs.iter().all(|input| input.system != 0 || elements.iter().any(|element| element.means(&input.name, input.index)));
     if program.stage != Stage::Vertex || !elements.iter().all(Element::sound) || !filled {

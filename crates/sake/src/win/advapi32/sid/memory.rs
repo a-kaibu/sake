@@ -41,7 +41,6 @@ pub(super) const MOST_SUB_AUTHORITIES: u8 = 15;
 /// - 後: 版の下の 4 ビットが 1 で、部分が 15 個までなら真 (上の 4 ビットは見ない) @kani(sid_validity) @test(sake::guests sids::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 版と数はゲストの値で、u8 の全ての値をとる
-#[flux_rs::spec(fn(u8, u8) -> bool)]
 pub(in crate::win::advapi32) const fn valid(revision: u8, count: u8) -> bool {
     revision & 0xF == REVISION && count <= MOST_SUB_AUTHORITIES
 }

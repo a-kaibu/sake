@@ -85,7 +85,6 @@ impl Paint {
     /// - 後: 重なりをバッファの左上からの座標にした四角 @test(sake::guests bufpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 四角はどの値でも (重なりを取る)
-    #[flux_rs::spec(fn(&Self, Option<Rect<i32>>) -> Option<Rect<u32>>)]
     fn part(&self, area: Option<Rect<i32>>) -> Option<Rect<u32>> {
         let part = area.map_or(Some(self.area), |area| self.area.overlap(area))?;
         let left = u32::try_from(part.left.checked_sub(self.area.left)?).ok()?;
@@ -145,7 +144,6 @@ fn cleared(ctx: &mut Ctx<'_, '_, Uxtheme>, value: u32) -> Result<Reply, End> {
 /// - 後: NULL なら `None`、他ならそのバッファ @test(sake::guests bufpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Uxtheme>, &str, u32) -> Result<Option<&Paint>, End>)]
 fn paint<'c>(ctx: &'c Ctx<'_, '_, Uxtheme>, api: &'static str, handle: u32) -> Result<Option<&'c Paint>, End> {
     if handle == 0 {
         return Ok(None);

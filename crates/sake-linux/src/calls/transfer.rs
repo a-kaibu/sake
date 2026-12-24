@@ -46,7 +46,6 @@ struct Gathered {
 }
 
 /// 頼まれた長さの合計。
-#[flux_rs::spec(fn(&[Piece]) -> u64)]
 fn asked(pieces: &[Piece]) -> u64 {
     pieces.iter().fold(0, |sum, (_, len)| sum.saturating_add(*len))
 }
@@ -57,7 +56,6 @@ fn asked(pieces: &[Piece]) -> u64 {
 /// - 後: 長さと、和が、符号つきの 64 ビットに収まれば真 @test(transfers_end_within_the_positions_as_linux)
 ///
 /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(i64, u64) -> bool)]
 fn fits(at: i64, count: u64) -> bool {
     i64::try_from(count).is_ok_and(|count| at.checked_add(count).is_some())
 }
@@ -76,7 +74,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 標準の入出力は向き、他はファイル @test(memory_calls_match_linux)
     ///
     /// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Direction>)]
     pub(super) fn mappable(&self, descriptor: u32) -> Option<Direction> {
         self.disk.port(descriptor).ok().map(|port| match port {
             Some(Port::Input) => Direction::Read,
@@ -281,7 +278,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// 待つ必要があるときの答え。相手は自分だけなので、待つ印なら限りなく待つ。
-    #[flux_rs::spec(fn(&Self, i32) -> Result<Failure, Failure>)]
     fn blocked(&self, fd: i32) -> Result<Failure, Failure> {
         let status = self.disk.files.opened(fd).map_err(failure)?.status;
         Ok(if status.has(Status::NONBLOCK) { Errno::Again.into() } else { Failure::Unsupported(Case::EndlessPipe) })
@@ -321,7 +317,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// 書ける記述子の指すもの。
-    #[flux_rs::spec(fn(&Self, u32) -> Result<Sink, Failure>)]
     fn sink(&self, descriptor: u32) -> Result<Sink, Failure> {
         match self.disk.port(descriptor).map_err(failure)? {
             Some(Port::Output(stream)) => Ok(Sink::Host(stream)),
@@ -425,7 +420,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 収まるか、後の確かめが断る記述子 @test(transfers_end_within_the_positions_as_linux)
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&Self, i32, Option<i64>, u64, _) -> Result<(), Failure>)]
     fn within(&self, fd: i32, at: Option<i64>, count: u64, allowed: impl Fn(Access) -> bool) -> Result<(), Failure> {
         let Ok(now) = self.disk.files.position(fd) else { return Ok(()) };
         let usable = allowed(self.disk.files.opened(fd).map_err(failure)?.access);
@@ -445,7 +439,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// 記述子の届く位置に収まる分の `data`。`at` は書き始める位置で、無ければ今の位置。
-    #[flux_rs::spec(fn(&Self, i32, Option<i64>, &[u8]) -> Result<&[u8], Failure>)]
     pub(super) fn fitting<'d>(&self, fd: i32, at: Option<i64>, data: &'d [u8]) -> Result<&'d [u8], Failure> {
         let opened = self.disk.files.opened(fd).map_err(failure)?;
         if data.is_empty() || opened.kept & LARGE != 0 {

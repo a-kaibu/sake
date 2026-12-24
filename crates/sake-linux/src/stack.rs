@@ -126,7 +126,6 @@ impl Room {
     /// - 後: 上限から、番地の分を引いたバイト数。引数は、無くても一つに数える @test(running_programs_match_linux)
     ///
     /// 篩型で絞らない: 個数はどの値でも
-    #[flux_rs::spec(fn(usize, usize) -> Option<Room>)]
     pub(crate) fn new(arguments: usize, environment: usize) -> Option<Room> {
         let pointers = len64(arguments.max(1)).saturating_add(len64(environment)).saturating_mul(POINTER_COST);
         TOTAL_LIMIT.checked_sub(pointers).filter(|left| *left > 0).map(Room)
@@ -174,7 +173,6 @@ struct Down {
 
 impl Down {
     /// 次に積む所の番地。
-    #[flux_rs::spec(fn(&Self) -> Option<u64>)]
     fn at(&self) -> Option<u64> {
         self.top.checked_sub(len64(self.reversed.len()))
     }
@@ -204,7 +202,6 @@ impl Down {
 ///
 /// 篩型で絞らない: 番地はどの値でも (スタックの終わりから引くだけ)
 #[must_use]
-#[flux_rs::spec(fn(Abi, &Image, Contents, u64, [u8; 16]) -> Option<Stack>)]
 pub fn initial(abi: Abi, image: &Image, contents: Contents<'_>, features: u64, random: [u8; 16]) -> Option<Stack> {
     let Contents { path, arguments, environment, identity } = contents;
     let mut down = Down { top: abi.task_end(), reversed: Vec::new() };

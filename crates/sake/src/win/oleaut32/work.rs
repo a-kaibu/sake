@@ -121,7 +121,6 @@ impl Op {
     /// - 後: 錠は外し、作りかけの配列は放す @kani(oleaut_work_failure)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self) -> Option<Op>)]
     const fn on_failure(self) -> Option<Op> {
         match self {
             Op::Made { array, out } | Op::Discard { array, out } => Some(Op::Discard { array, out }),
@@ -158,13 +157,11 @@ pub struct Errand {
 
 impl Errand {
     /// `api` の空の処理。
-    #[flux_rs::spec(fn(&str) -> Errand)]
     pub(super) const fn new(api: &'static str) -> Errand {
         Errand { api, ops: Vec::new(), answer: S_OK, asked: None }
     }
 
     /// 呼ばれた API の名前。
-    #[flux_rs::spec(fn(&Errand) -> &str)]
     pub(super) const fn api(&self) -> &'static str {
         self.api
     }

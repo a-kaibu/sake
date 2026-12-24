@@ -18,7 +18,6 @@ pub enum TlsReason {
 
 impl TlsReason {
     /// 関数に渡す値。
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn value(self) -> u32 {
         match self {
             TlsReason::ProcessDetach => 0,

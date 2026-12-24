@@ -42,7 +42,6 @@ const _: () = assert!(FX_REGS + 8 * FX_REG == FX_XMM);
 ///
 /// 篩型で絞らない: x87 のどの状態も 108 バイトの像に写すだけで、入力にも出力の長さにも更に絞る整数は無い
 #[must_use]
-#[flux_rs::spec(fn(&Fpu) -> [u8; _])]
 pub fn saved(fpu: &Fpu) -> [u8; SAVE_BYTES] {
     image(fpu, Layout::Bits32).0
 }
@@ -82,7 +81,6 @@ fn fill(slot: &mut [u8], value: &[u8]) {
 }
 
 /// 欄 `slot` の先頭の `N` バイト (欄が短ければ残りは 0)。
-#[flux_rs::spec(fn(&[u8]) -> [u8; N])]
 fn leading<const N: usize>(slot: &[u8]) -> [u8; N] {
     let mut out = [0u8; N];
     fill(&mut out, slot);
@@ -96,7 +94,6 @@ fn leading<const N: usize>(slot: &[u8]) -> [u8; N] {
 ///
 /// 篩型で絞らない: x87・SSE のどの状態も 512 バイトの像に写すだけで、入力にも出力の長さにも更に絞る整数は無い
 #[must_use]
-#[flux_rs::spec(fn(&Fpu, &Sse) -> [u8; _])]
 pub fn fx_saved(fpu: &Fpu, sse: &Sse) -> [u8; FX_BYTES] {
     let mut out = [0u8; FX_BYTES];
     put(&mut out, FX_CONTROL, &fpu.control().to_le_bytes());

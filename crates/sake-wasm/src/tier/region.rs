@@ -74,7 +74,6 @@ impl Way {
     }
 
     /// 分かっている行き先。
-    #[flux_rs::spec(fn(Self) -> _)]
     pub(crate) fn targets(self) -> impl Iterator<Item = u32> {
         let both = match self {
             Way::To(a) => [Some(a), None],
@@ -86,7 +85,6 @@ impl Way {
 }
 
 /// `from` 番目のブロックから、先頭が `target` のブロックへ領域の中で移れるなら、その番号。
-#[flux_rs::spec(fn(&[Block], usize, u32) -> Option<usize>)]
 fn inside(blocks: &[Block], from: usize, target: u32) -> Option<usize> {
     let at = blocks.binary_search_by_key(&target, sake_ssa::ir::Block::start).ok()?;
     (at == 0 || at > from).then_some(at)
@@ -98,7 +96,6 @@ fn inside(blocks: &[Block], from: usize, target: u32) -> Option<usize> {
 /// - 後: 領域の中のどの道でも、要るビットを入口の局所変数が持つ組: EFLAGS を書かないブロックは次のブロックの要るビットも要り、書くブロックは次が状態フラグを読むなら値そのものを作る @test(joined_programs_match_the_reference)
 ///
 /// 篩型で絞らない: ビットの集まりはどの値でも (増えるだけなので止まる)
-#[flux_rs::spec(fn(&[Block], &[Way]) -> Vec<(u32, bool)>)]
 fn flags_through(blocks: &[Block], ways: &[Way]) -> Vec<(u32, bool)> {
     let status = sake_cpu::Flags::STATUS;
     let mut through: Vec<(u32, bool)> = blocks.iter().map(|block| (entry_need(block, false), false)).collect();
@@ -132,7 +129,6 @@ fn flags_through(blocks: &[Block], ways: &[Way]) -> Vec<(u32, bool)> {
 /// - 後: どのブロックから出ても、一つずつの module をつないだときと同じ状態・実行数・理由になる module @test(joined_programs_match_the_reference) @test(a_region_stops_at_every_budget) @test(a_region_that_rewrites_its_later_block_runs_the_new_code)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
-#[flux_rs::spec(fn(&Head, &[Block], bool, Size) -> Option<Vec<u8>>)]
 pub(super) fn module(head: &Head, blocks: &[Block], compact_exits: bool, native: Size) -> Option<Vec<u8>> {
     let form = x87::Form::of(head, native);
     let ways: Vec<Way> = blocks.iter().map(Way::of).collect::<Option<_>>()?;
@@ -220,7 +216,6 @@ impl Tier<'_> {
     }
 
     /// 深さ `level` の `block` の終わりか `loop` の頭への `br` の番号。
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
     const fn label(&self, level: u32) -> u32 {
         self.code.depth().saturating_sub(level)
     }

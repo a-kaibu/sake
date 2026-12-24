@@ -27,7 +27,6 @@ const STENCIL: u32 = 2;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Dxgi, &View) -> Result<Vec<(u32, u32, u32, u32)>, End>)]
 fn planes(dxgi: &Dxgi, view: &View) -> Result<Vec<(u32, u32, u32, u32)>, End> {
     let gone = || state("見え方の見る番が無い");
     let resource = dxgi.resource_of(view.resource)?;

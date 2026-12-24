@@ -48,7 +48,6 @@ pub trait Entry: Component {
     /// - 後: 小さい端の順の値の並び @test(entries_come_back_as_measured)
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Vec<Self>)]
     fn list(bytes: &[u8]) -> Vec<Self>;
 
     /// 値のバイトを `out` の後ろに足す。
@@ -67,7 +66,6 @@ pub trait Entry: Component {
     /// - 後: 整数は同じビット、小数は四捨五入 @test(entries_come_back_as_measured)
     ///
     /// 篩型で絞らない: ゲストの渡すどの値でも
-    #[flux_rs::spec(fn(Self) -> i32)]
     fn to_index(self) -> i32;
 
     /// 成分の表の値。
@@ -76,7 +74,6 @@ pub trait Entry: Component {
     /// - 後: 整数は倍率を掛けた値 (32 ビットの最も大きい値は 1 を少し超える)、小数は 0 から 1 に止めた値 @test(entries_come_back_as_measured)
     ///
     /// 篩型で絞らない: ゲストの渡すどの値でも
-    #[flux_rs::spec(fn(Self) -> f32)]
     fn to_level(self) -> f32 {
         self.color()
     }
@@ -87,7 +84,6 @@ pub trait Entry: Component {
     /// - 後: 整数は下のビット、小数は最も近い値 @test(entries_come_back_as_measured)
     ///
     /// 篩型で絞らない: どの番号でも
-    #[flux_rs::spec(fn(i32) -> Self)]
     fn of_index(value: i32) -> Self;
 
     /// 成分 `value` を読み出した値。
@@ -96,7 +92,6 @@ pub trait Entry: Component {
     /// - 後: 倍率を掛けて四捨五入した整数か、同じ小数 @test(entries_come_back_as_measured)
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn(f32) -> Self)]
     fn of_level(value: f32) -> Self;
 }
 
@@ -105,7 +100,6 @@ impl Entry for f32 {
 
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Vec<f32>)]
     fn list(bytes: &[u8]) -> Vec<f32> {
         bytes.as_chunks().0.iter().map(|bytes| f32::from_le_bytes(*bytes)).collect()
     }
@@ -119,28 +113,24 @@ impl Entry for f32 {
 
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn(Self) -> i32)]
     fn to_index(self) -> i32 {
         nearest(self)
     }
 
     ///
     /// 篩型で絞らない: どの値でも (端で止める)
-    #[flux_rs::spec(fn(Self) -> f32)]
     fn to_level(self) -> f32 {
         self.clamp(0.0, 1.0)
     }
 
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn(i32) -> f32)]
     fn of_index(value: i32) -> f32 {
         narrow(f64::from(value))
     }
 
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn(f32) -> f32)]
     fn of_level(value: f32) -> f32 {
         value
     }
@@ -151,7 +141,6 @@ impl Entry for u32 {
 
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Vec<u32>)]
     fn list(bytes: &[u8]) -> Vec<u32> {
         bytes.as_chunks().0.iter().map(|bytes| u32::from_le_bytes(*bytes)).collect()
     }
@@ -165,21 +154,18 @@ impl Entry for u32 {
 
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn(Self) -> i32)]
     fn to_index(self) -> i32 {
         self.cast_signed()
     }
 
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn(i32) -> u32)]
     fn of_index(value: i32) -> u32 {
         value.cast_unsigned()
     }
 
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn(f32) -> u32)]
     fn of_level(value: f32) -> u32 {
         unsigned((value * WORD_SCALE).round())
     }
@@ -190,7 +176,6 @@ impl Entry for u16 {
 
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Vec<u16>)]
     fn list(bytes: &[u8]) -> Vec<u16> {
         bytes.as_chunks().0.iter().map(|bytes| u16::from_le_bytes(*bytes)).collect()
     }
@@ -204,14 +189,12 @@ impl Entry for u16 {
 
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn(Self) -> i32)]
     fn to_index(self) -> i32 {
         i32::from(self)
     }
 
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn(i32) -> u16)]
     fn of_index(value: i32) -> u16 {
         let [low, high, ..] = value.to_le_bytes();
         u16::from_le_bytes([low, high])
@@ -219,7 +202,6 @@ impl Entry for u16 {
 
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn(f32) -> u16)]
     fn of_level(value: f32) -> u16 {
         u16::of_index(truncated((value * 65535.0).round()))
     }
@@ -269,7 +251,6 @@ impl MapName {
     /// - 後: 名前と数 @test(sizes_are_checked)
     ///
     /// 篩型で絞らない: ゲストの渡すどの語と数でも (外は拒む)
-    #[flux_rs::spec(fn(u32, i32) -> Result<(MapName, u32), GlError>)]
     pub fn sized(word: u32, count: i32) -> Result<(MapName, u32), GlError> {
         let name = MapName::new(word).ok_or(GlError::InvalidEnum)?;
         let count = u32::try_from(count).ok().filter(|count| *count <= MOST_ENTRIES).ok_or(GlError::InvalidValue)?;
@@ -348,7 +329,6 @@ impl Maps {
     ///
     /// 篩型で絞らない: 数の上限は [`MapName::sized`] が守る
     #[must_use]
-    #[flux_rs::spec(fn(&Self, MapName) -> usize)]
     pub const fn size(&self, name: MapName) -> usize {
         match self.slot(name) {
             Slot::Indexes(table) => table.len(),
@@ -373,7 +353,6 @@ impl Maps {
     ///
     /// 篩型で絞らない: どの番号でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, f64) -> [f32; 4])]
     pub fn color(&self, value: f64) -> [f32; 4] {
         let [red, green, blue, alpha] = &self.colors;
         [red, green, blue, alpha].map(|table| entry(table, value))
@@ -386,7 +365,6 @@ impl Maps {
     ///
     /// 篩型で絞らない: どの色でも (0 から 1 に止める)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, [f64; 4]) -> [f64; 4])]
     pub fn levels(&self, color: [f64; 4]) -> [f64; 4] {
         let ([red, green, blue, alpha], [red_table, green_table, blue_table, alpha_table]) = (color, &self.levels);
         [level(red_table, red), level(green_table, green), level(blue_table, blue), level(alpha_table, alpha)]
@@ -399,7 +377,6 @@ impl Maps {
 /// - 後: 番号を整数にし、表の数より 1 小さい数とのビットの積の所の値 @test(lookups_wrap_and_stop)
 ///
 /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-#[flux_rs::spec(fn<T>(&[T], f64) -> T)]
 fn entry<T: Copy + Default>(table: &[T], value: f64) -> T {
     table.get(index(index_word(value)) & table.len().saturating_sub(1)).copied().unwrap_or_default()
 }
@@ -410,7 +387,6 @@ fn entry<T: Copy + Default>(table: &[T], value: f64) -> T {
 /// - 後: 成分に表の数を掛けて切り捨てた所 (最後まで) の値 @test(lookups_wrap_and_stop)
 ///
 /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-#[flux_rs::spec(fn(&[f32], f64) -> f64)]
 fn level(table: &[f32], value: f64) -> f64 {
     let size = u32::try_from(table.len()).ok();
     let held = size.and_then(|size| table.get(index(index_word(value.clamp(0.0, 1.0) * f64::from(size)))).or(table.last()));

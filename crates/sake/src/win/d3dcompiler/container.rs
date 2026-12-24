@@ -27,7 +27,6 @@ const HEAD: u32 = 32;
 /// - 後: 区画の数と、最初の区画があるはずの位置 @test(sake::guests d3dbox::the_default_host_matches_windows) @kani(d3dcompiler_heads)
 ///
 /// 篩型で絞らない: 頭の語はどの値でも (壊れた入れ物を拒むのが仕事)
-#[flux_rs::spec(fn(&[u32; _], u32) -> Option<(u32, u32)>)]
 pub(super) const fn head(head: &[u32; 8], size: u32) -> Option<(u32, u32)> {
     let &[magic, _, _, _, _, version, total, count] = head;
     let first = HEAD.wrapping_add(count.wrapping_mul(4));
@@ -40,7 +39,6 @@ pub(super) const fn head(head: &[u32; 8], size: u32) -> Option<(u32, u32)> {
 /// - 後: 頭の終わりが全体の大きさを超えないときだけ真 @test(sake::guests d3dbox::the_default_host_matches_windows) @kani(d3dcompiler_chunk_ends)
 ///
 /// 篩型で絞らない: 位置はどの値でも (外を拒むのが仕事)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 pub(super) const fn head_fits(at: u32, total: u32) -> bool {
     match at.checked_add(8) {
         Some(end) => end <= total,
@@ -55,7 +53,6 @@ pub(super) const fn head_fits(at: u32, total: u32) -> bool {
 /// - 後: 32 ビットで足した終わり @test(sake::guests d3dbox::the_default_host_matches_windows) @kani(d3dcompiler_chunk_ends)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (外を拒むのが仕事)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
 pub(super) const fn chunk_end(at: u32, size: u32, total: u32) -> Option<u32> {
     let end = at.wrapping_add(8).wrapping_add(size);
     if end >= at && end.saturating_sub(1) <= total { Some(end) } else { None }

@@ -30,7 +30,6 @@ pub(super) struct Line {
 /// - 後: 切り上げた整数から 0.5 を引いた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn(f32) -> f32)]
 fn owner(at: f32) -> f32 {
     at.ceil() - 0.5
 }
@@ -41,7 +40,6 @@ fn owner(at: f32) -> f32 {
 /// - 後: 下の半分は縁も、縦に長い線なら右の角も中 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn([f32; _], [f32; _], bool) -> bool)]
 fn in_diamond([x, y]: [f32; 2], [cx, cy]: [f32; 2], wide: bool) -> bool {
     let far = (x - cx).abs() + (y - cy).abs();
     if y > cy || (y == cy && !wide && x > cx) { far <= 0.5 } else { far < 0.5 }
@@ -53,7 +51,6 @@ fn in_diamond([x, y]: [f32; 2], [cx, cy]: [f32; 2], wide: bool) -> bool {
 /// - 後: 長い向きに 1/256 画素だけ中心を越え、短い向きは線に沿う量 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn([f32; _], [f32; _], [f32; _], bool) -> [f32; _])]
 fn nudge([x, y]: [f32; 2], [cx, cy]: [f32; 2], [dx, dy]: [f32; 2], wide: bool) -> [f32; 2] {
     let past = |run: f32| if run > 0.0 { NUDGE } else { -NUDGE };
     if wide {
@@ -73,7 +70,6 @@ impl Line {
     /// - 後: 端を動かした線 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(Point<i32>, Point<i32>) -> Option<Self>)]
     pub(super) fn new(from: Point<i32>, to: Point<i32>) -> Option<Self> {
         let [[x0, y0], [x1, y1]] = [from, to].map(|end| places(end).map(|at| at + 0.5));
         if [x0, y0] == [x1, y1] {
@@ -103,7 +99,6 @@ impl Line {
     /// - 後: 線が中心の列か行を、中心から半画素の内で横切れば真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 画素はどれでも
-    #[flux_rs::spec(fn(&Self, u16, u16) -> bool)]
     pub(super) fn lights(&self, x: u16, y: u16) -> bool {
         let ([left, top], [dx, dy]) = (self.start, self.run);
         let (across, down) = (left - (f32::from(x) + 0.5), top - (f32::from(y) + 0.5));
@@ -119,7 +114,6 @@ impl Line {
     ///
     /// # 契約
     /// - 後: 光らせる画素を全て含む範囲 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, u16, u16) -> [Range<u16>; _])]
     pub(super) fn reach(&self, width: u16, height: u16) -> [Range<u16>; 2] {
         let ([left, top], [dx, dy]) = (self.start, self.run);
         let along = |from: f32, run: f32, len: u16| {

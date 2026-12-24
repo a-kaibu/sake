@@ -25,7 +25,6 @@ pub static APIS: [Api; 1] = [api!(Ole32, "PropVariantClear", prop_variant_clear)
 /// - 後: VT_EMPTY・VT_NULL・VT_I2・VT_I4・VT_R8・VT_DATE・VT_ERROR・VT_BOOL・VT_UI4・VT_I8・VT_UI8・VT_FILETIME は持たないので 0、VT_LPSTR・VT_LPWSTR・VT_CLSID は初めの語、VT_BLOB は二番目の語 @kani(prop_variant_owned) @test(sake::guests propclear::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 型と語はどの値でも (選ぶだけ)
-#[flux_rs::spec(fn(u16, u32, u32) -> Option<u32>)]
 const fn owned(kind: u16, low: u32, high: u32) -> Option<u32> {
     match kind {
         0..=3 | 5 | 7 | 10 | 11 | 19..=21 | 64 => Some(0),

@@ -48,13 +48,11 @@ impl Pen {
     /// - 後: 色と太さをそのまま持つ @test(sake::guests gdippen::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 色と番号はゲストの値でどの値でも
-    #[flux_rs::spec(fn(u32, Real, u32) -> Option<Pen>)]
     const fn of(color: u32, width: Real, unit: u32) -> Option<Pen> {
         if unit <= LAST_UNIT && unit != DISPLAY { Some(Pen { color, width, unit }) } else { None }
     }
 
     /// 色 (ARGB)。
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn color(&self) -> u32 {
         self.color
     }

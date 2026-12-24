@@ -73,7 +73,6 @@ impl Step {
     ///
     /// 篩型で絞らない: 番号と引数はどの値でも (写すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Hwnd, u32, u32, u32) -> Step)]
     pub const fn tell(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Step {
         Step::Send(Send::values(hwnd, message, wparam, lparam))
     }

@@ -78,13 +78,11 @@ pub(crate) const fn stored(error: StoreError) -> Failure {
 }
 
 /// 位置を置き場所の番地にする。
-#[flux_rs::spec(fn(i64) -> Result<u64, Failure>)]
 pub(crate) fn place(offset: i64) -> Answer<u64> {
     u64::try_from(offset).map_err(|_| Refusal::Invalid.into())
 }
 
 /// `from` から `len` バイト進んだ位置。
-#[flux_rs::spec(fn(i64, usize) -> Result<i64, Failure>)]
 fn after(from: i64, len: usize) -> Answer<i64> {
     i64::try_from(len).ok().and_then(|len| from.checked_add(len)).ok_or(Failure::Unmeasured(Case::FarWrite))
 }
@@ -96,7 +94,6 @@ fn after(from: i64, len: usize) -> Answer<i64> {
 /// - 後: 0 以上の位置 @kani(a_sought_place_is_never_negative)
 ///
 /// 篩型で絞らない: 位置はどの値でも (表せなければ断る)
-#[flux_rs::spec(fn(i64, i64, Option<i64>, i64, Whence) -> Result<i64, Refusal>)]
 pub(crate) fn sought(from: i64, size: i64, hole: Option<i64>, offset: i64, whence: Whence) -> Result<i64, Refusal> {
     let found = hole.filter(|hole| (0..*hole).contains(&offset)).ok_or(Refusal::NothingThere);
     let to = match whence {
@@ -265,13 +262,11 @@ impl<S: Store> Files<S> {
     ///
     /// 篩型で絞らない: 番号はどの値でも (開いているものだけを返す)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, i32, i32) -> Vec<i32>)]
     pub fn open_between(&self, first: i32, last: i32) -> Vec<i32> {
         self.table.between(first, last)
     }
 
     /// 開いたファイルの、内容の番号。
-    #[flux_rs::spec(fn(&Self, NodeId) -> Result<u64, Failure>)]
     fn content(&self, id: NodeId) -> Answer<u64> {
         match self.tree.node(id)?.body {
             Body::File => Ok(id.get()),
@@ -382,7 +377,6 @@ impl<S: Store> Files<S> {
     /// - 後: 待たずに入る長さ。パイプの書く側でなければ `None` @test(pipes_match_linux)
     ///
     /// 篩型で絞らない: 番号と長さはどの値でも (開いていなければ断る)
-    #[flux_rs::spec(fn(&Self, i32, usize) -> Result<Option<Room>, Failure>)]
     pub fn vacancy(&self, fd: i32, len: usize) -> Answer<Option<Room>> {
         match self.table.description(fd)?.target {
             Target::PipeWrite(id) => self.table.vacancy(id, len, &self.rules).map(Some),
@@ -527,7 +521,6 @@ impl<S: Store> Files<S> {
     }
 
     /// 木の中のものの終わりの位置。
-    #[flux_rs::spec(fn(&Self, NodeId) -> Result<i64, Failure>)]
     fn end(&self, id: NodeId) -> Answer<i64> {
         i64::try_from(self.show(id)?.size).map_err(|_| Refusal::Overflow.into())
     }
@@ -563,7 +556,6 @@ impl<S: Store> Files<S> {
     }
 
     /// `offset` から後の、最初の `side` の位置 (Linux)。終わりは隙間とみなす。
-    #[flux_rs::spec(fn(&Self, NodeId, i64, i64, Side) -> Result<Option<i64>, Failure>)]
     fn searched(&self, id: NodeId, offset: i64, size: i64, side: Side) -> Answer<Option<i64>> {
         if !(0..size).contains(&offset) {
             return Ok(None);
@@ -607,7 +599,6 @@ impl<S: Store> Files<S> {
     }
 
     /// 位置を決めた読み書きの、向きより先に確かめること (Linux)。
-    #[flux_rs::spec(fn(&Self, i32, i64) -> Result<(), Failure>)]
     fn located(&self, fd: i32, offset: i64) -> Answer<()> {
         if self.rules.manner == Manner::Linux {
             place(offset)?;
@@ -617,7 +608,6 @@ impl<S: Store> Files<S> {
     }
 
     /// 書ける、位置を持つもの。
-    #[flux_rs::spec(fn(&Self, i32) -> Result<NodeId, Failure>)]
     fn writable(&self, fd: i32) -> Answer<NodeId> {
         let description = self.table.description(fd)?;
         if description.opened.access.writes() { self.seekable(description.target) } else { Err(Refusal::BadDescriptor.into()) }
@@ -630,7 +620,6 @@ impl<S: Store> Files<S> {
     /// - 後: 次に読み書きする位置 @test(files_match_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
-    #[flux_rs::spec(fn(&Self, i32) -> Result<i64, Failure>)]
     pub fn position(&self, fd: i32) -> Answer<i64> {
         let description = self.table.description(fd)?;
         self.seekable(description.target)?;
@@ -653,7 +642,6 @@ impl<S: Store> Files<S> {
     /// - 後: 外の口なら OS の層の付けた番号、他は `None` @test(files_match_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
-    #[flux_rs::spec(fn(&Self, i32) -> Result<Option<u32>, Failure>)]
     pub fn beyond(&self, fd: i32) -> Answer<Option<u32>> {
         match self.table.description(fd)?.target {
             Target::Outside(outside) => Ok(Some(outside)),
@@ -668,7 +656,6 @@ impl<S: Store> Files<S> {
     /// - 後: 木の中のものはいつも読み書きでき、パイプは入っている量と相手の開き方で決まる @test(files_match_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
-    #[flux_rs::spec(fn(&Self, i32) -> Result<Ready, Failure>)]
     pub fn ready(&self, fd: i32) -> Answer<Ready> {
         match self.table.description(fd)?.target {
             Target::Node(_) => Ok(Ready { read: true, write: true, ended: false, unread: false }),
@@ -685,7 +672,6 @@ impl<S: Store> Files<S> {
     /// - 後: 木の中のものならその `stat`、パイプなら入っている量、外の口ならその番号 @test(every_case_answers_as_macos_did)
     ///
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
-    #[flux_rs::spec(fn(&Self, i32) -> Result<Shown, Failure>)]
     pub fn stat_open(&self, fd: i32) -> Answer<Shown> {
         match self.table.description(fd)?.target {
             Target::Node(id) => Ok(Shown::Node(self.show(id)?)),
@@ -745,7 +731,6 @@ impl<S: Store> Files<S> {
     /// - 後: 閉じるなら真 @test(every_case_answers_as_macos_did)
     ///
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
-    #[flux_rs::spec(fn(&Self, i32) -> Result<bool, Failure>)]
     pub fn closes_on_exec(&self, fd: i32) -> Answer<bool> {
         self.table.closes_on_exec(fd)
     }
@@ -771,7 +756,6 @@ impl<S: Store> Files<S> {
     /// - 後: 向きと、状態の旗と、書いたか @test(every_case_answers_as_macos_did)
     ///
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
-    #[flux_rs::spec(fn(&Self, i32) -> Result<Opened, Failure>)]
     pub fn opened(&self, fd: i32) -> Answer<Opened> {
         Ok(self.table.description(fd)?.opened)
     }

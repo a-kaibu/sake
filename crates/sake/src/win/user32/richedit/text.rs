@@ -77,7 +77,6 @@ pub(super) struct Rows {
 ///
 /// 篩型で絞らない: 高さはどの値でも (飽和する)
 #[must_use]
-#[flux_rs::spec(fn(u8, i64) -> Rows)]
 pub(super) const fn rows(charset: u8, text: i64) -> Rows {
     let above = if charset == SHIFTJIS { text.saturating_mul(15).saturating_add(50).wrapping_div(100) } else { 0 };
     Rows { height: text.saturating_add(above.saturating_mul(2)), above }
@@ -91,7 +90,6 @@ pub(super) const fn rows(charset: u8, text: i64) -> Rows {
 ///
 /// 篩型で絞らない: 書体はどの値でも (測った形だけを通す)
 #[must_use]
-#[flux_rs::spec(fn(i32, u32, (u8, u8, u8)) -> Option<[u32; _]>)]
 pub(super) const fn format_head(height: i32, weight: u32, decorations: (u8, u8, u8)) -> Option<[u32; 6]> {
     let (NORMAL_WEIGHT, (0, 0, 0)) = (weight, decorations) else { return None };
     match height.unsigned_abs().checked_mul(TWIPS) {
@@ -108,7 +106,6 @@ pub(super) const fn format_head(height: i32, weight: u32, decorations: (u8, u8, 
 ///
 /// 篩型で絞らない: 書体はどの値でも (測った形だけを通す)
 #[must_use]
-#[flux_rs::spec(fn(&[u8; _]) -> Option<Vec<u8>>)]
 fn format_bytes(logfont: &[u8; LOGFONT_LEN]) -> Option<Vec<u8>> {
     let word = |at: usize| logfont.get(at..at.checked_add(4)?)?.try_into().ok().map(u32::from_le_bytes);
     let [italic, underline, strike_out, charset] = word(20)?.to_le_bytes();
@@ -144,7 +141,6 @@ struct Line {
 /// - 後: CR LF で切った行。終わりが CR LF なら空の行で終わる @test(the_lines_end_at_the_breaks)
 ///
 /// 篩型で絞らない: 文字はどの並びでも (切るだけ)
-#[flux_rs::spec(fn(&[u8]) -> Vec<Line>)]
 fn lines(text: &[u8]) -> Vec<Line> {
     let mut found = Vec::new();
     let mut start = 0usize;
@@ -165,7 +161,6 @@ fn lines(text: &[u8]) -> Vec<Line> {
 /// - 後: `at` が文字の途中なら次の文字の始め、始めならそのまま @test(the_characters_are_counted_by_their_lead_bytes)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (数えるだけ)
-#[flux_rs::spec(fn(&[u8], CodePage, usize) -> (u32, usize))]
 fn characters(text: &[u8], code_page: CodePage, at: usize) -> (u32, usize) {
     let (mut units, mut place, mut next) = (0u32, 0usize, None);
     while let Some(&byte) = text.get(place) {
@@ -180,7 +175,6 @@ fn characters(text: &[u8], code_page: CodePage, at: usize) -> (u32, usize) {
 }
 
 /// RICHEDIT `hwnd` の文字と、空の文字の全体を選んでいるか。
-#[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<(Vec<u8>, bool), End>)]
 fn content(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Vec<u8>, bool), End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("RICHEDIT が無い"))?;
     let whole = match &window.role {
@@ -192,7 +186,6 @@ fn content(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Vec<u8>, bool), End> 
 }
 
 /// 選択が文字の終わりにある RICHEDIT `hwnd` の文字。
-#[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<Vec<u8>, End>)]
 fn tail(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<u8>, End> {
     let (text, whole) = content(ctx, hwnd)?;
     if whole { Err(unsupported(API, User32Case::UnmeasuredRichEditMessage)) } else { Ok(text) }
@@ -358,7 +351,6 @@ pub(super) fn set_format(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, range: u32, ad
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ウィンドウの番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<[u8; _], End>)]
 fn logfont(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<[u8; LOGFONT_LEN], End> {
     let font = Hgdi(paint::control(ctx.dll(), hwnd)?.1.font);
     needs::logfont(ctx, font).ok_or(unsupported(API, User32Case::UnmeasuredRichEditMessage))

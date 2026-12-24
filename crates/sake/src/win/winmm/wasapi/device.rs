@@ -57,7 +57,6 @@ impl Property {
     /// - 後: 三つの名前の項目 @kani(wasapi_properties)
     ///
     /// 篩型で絞らない: 束と番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&[u8; 16], u32) -> Option<Property>)]
     const fn of(set: &[u8; 16], number: u32) -> Option<Property> {
         match (*set, number) {
             (DEVICE_KEYS, 2) => Some(Property::Description),
@@ -71,7 +70,6 @@ impl Property {
     ///
     /// # 契約
     /// - 後: sake の仮想の装置の名前 @test(the_full_name_joins_the_description_and_the_adapter)
-    #[flux_rs::spec(fn(Self) -> &str)]
     const fn text(self) -> &'static str {
         match self {
             Property::Description => "Speakers",
@@ -85,7 +83,6 @@ impl Property {
     /// # 契約
     /// - 拒む: 変えない終端の説明は `None`
     /// - 後: 装置の名前を含む二つは 0 @kani(wasapi_properties) @test(sake::guests wasapidev::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> Option<WinError>)]
     const fn error(self) -> Option<WinError> {
         match self {
             Property::Description => None,
@@ -112,7 +109,6 @@ enum Asked {
 /// - 後: 向きが 3 以上か、状態が 0 か 0xF より大きければ `Refused`。他は、向き 1 は `Microphones`、0 と 2 は `Speakers` @kani(wasapi_asked) @test(sake::guests wasapidev::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 向きと状態はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Result<Asked, WinmmCase>)]
 const fn listed(flow: u32, states: u32) -> Result<Asked, WinmmCase> {
     match (flow, states) {
         (3.., _) | (_, 0 | 0x10..) => Ok(Asked::Refused),
@@ -127,7 +123,6 @@ const fn listed(flow: u32, states: u32) -> Result<Asked, WinmmCase> {
 /// # 契約
 /// - 拒む: 測っていない形の文字列は `AudioEndpointName`
 /// - 後: 出力の終端の番号なら S_OK、同じ形の他の番号なら ERROR_NOT_FOUND、波括弧で始まらなければ E_INVALIDARG @test(only_the_own_id_names_an_endpoint) @test(sake::guests wasapidev::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[u16], bool) -> Result<u32, WinmmCase>)]
 fn named(id: &[u16], present: bool) -> Result<u32, WinmmCase> {
     let shaped = id.len() == ID.len() && id.iter().zip(ID.encode_utf16()).all(|(unit, ours)| {
         let digit = u8::try_from(*unit).is_ok_and(|byte| byte.is_ascii_hexdigit());
@@ -177,7 +172,6 @@ pub(super) fn enum_audio_endpoints(ctx: &mut Ctx<'_, '_, Winmm>, (this, flow, st
 /// - 後: 何も返さない @test(sake::guests wasapidev::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Winmm>, &str, u32) -> Result<(), End>)]
 fn enumerator(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<(), End> {
     match thing(ctx, api, this)? {
         (_, Thing::Enumerator) => Ok(()),
@@ -251,7 +245,6 @@ pub(super) fn get_device(ctx: &mut Ctx<'_, '_, Winmm>, (this, id, out): (u32, u3
 /// - 後: 集まりの持つ終端 @test(sake::guests wasapidev::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Winmm>, &str, u32) -> Result<Option<u32>, End>)]
 fn collection(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<Option<u32>, End> {
     match thing(ctx, api, this)? {
         (_, Thing::Collection(device)) => Ok(device),
@@ -312,7 +305,6 @@ pub(super) fn item(ctx: &mut Ctx<'_, '_, Winmm>, (this, number, out): (u32, u32,
 /// - 後: 主なポインタと、使い方ごとに開いた名前の項目 @test(sake::guests wasapidev::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Winmm>, &str, u32) -> Result<(u32, [Option<u32>; 3]), End>)]
 fn device(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<(u32, [Option<u32>; 3]), End> {
     match thing(ctx, api, this)? {
         (main, Thing::Device(store)) => Ok((main, store)),

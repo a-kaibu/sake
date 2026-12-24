@@ -48,7 +48,6 @@ impl Copy {
     /// - 後: 引数の矩形 @test(copies_are_checked)
     ///
     /// 篩型で絞らない: ゲストの渡すどの値でも (外は拒む)
-    #[flux_rs::spec(fn([i32; 4], u32) -> Result<Copy, GlError>)]
     pub fn new([x, y, width, height]: [i32; 4], source: u32) -> Result<Copy, GlError> {
         let size = |value: i32| u32::try_from(value).map_err(|_| GlError::InvalidValue);
         let (width, height) = (size(width)?, size(height)?);
@@ -61,7 +60,6 @@ impl Copy {
     /// - 後: 縦に縮めて裏返すときは、動かない行から上と下へ一行ずつの組。他は全てが一つの組 @test(shrinking_flips_read_from_the_middle)
     ///
     /// 篩型で絞らない: どの位置と倍率でも
-    #[flux_rs::spec(fn(&Self, f64, f64, Overlap) -> Vec<Vec<u32>>)]
     fn batches(&self, bottom: f64, zoom: f64, rows: Overlap) -> Vec<Vec<u32>> {
         let (start, end) = (rows.window, rows.window.saturating_add(rows.count));
         if zoom >= 0.0 || zoom <= -1.0 {
@@ -122,7 +120,6 @@ impl Copy {
     /// - 後: 左からの画素の、変えた値 @test(copies_read_before_they_write)
     ///
     /// 篩型で絞らない: 行と列は [`Overlap`] が窓の中にする
-    #[flux_rs::spec(fn(&Self, &Frame, &Groups, &Maps, u32, Overlap) -> Vec<Paint>)]
     fn taken(&self, frame: &Frame, groups: &Groups, maps: &Maps, row: u32, columns: Overlap) -> Vec<Paint> {
         let change = Change { transfer: &groups.transfer, maps };
         let channels = frame.channels();

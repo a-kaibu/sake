@@ -109,14 +109,12 @@ impl Rails {
     }
 
     /// 始めの右と左の点。
-    #[flux_rs::spec(fn(&Self) -> [Way; 2])]
     #[must_use]
     pub const fn starts(&self) -> [Way; 2] {
         [self.right.start, self.left.start]
     }
 
     /// 終わりの左と右の点。
-    #[flux_rs::spec(fn(&Self) -> [Way; 2])]
     #[must_use]
     pub fn ends(&self) -> [Way; 2] {
         [self.left.end(), self.right.end()]
@@ -128,7 +126,6 @@ impl Rails {
     /// - 後: 右の縁の始めから、始めの端、左の縁、終わりの端、右の縁を逆にたどる輪郭 @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(&Self, &[Stretch], &[Stretch]) -> Contour)]
     pub fn contour(&self, start: &[Stretch], finish: &[Stretch]) -> Contour {
         let mut pieces: Vec<Piece> = start.iter().chain(&self.left.lines).chain(finish).map(Stretch::piece).collect();
         pieces.extend(self.right.reversed());
@@ -340,7 +337,6 @@ impl Corner {
 /// - 後: 二つの端をつないだ輪郭 @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&Pen, Way, Way, [Cap; 2]) -> Contour)]
 #[must_use]
 pub fn spot(pen: &Pen, at: Way, tangent: Way, [start, finish]: [Cap; 2]) -> Contour {
     let rails = Rails::new(pen, at, pen.aim(tangent));

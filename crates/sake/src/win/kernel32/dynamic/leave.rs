@@ -12,7 +12,6 @@ use crate::win::modules::{Module, breadth_first};
 /// - 後: 根から `edges` を辿って着くものを除いた番号 (小さい順) @test(only_modules_reached_from_a_root_stay)
 ///
 /// 篩型で絞らない: 番号は並びの中の位置で、外のものは辿らない
-#[flux_rs::spec(fn(&[(bool, Vec<usize>)]) -> Vec<usize>)]
 fn unreached(edges: &[(bool, Vec<usize>)]) -> Vec<usize> {
     let mut roots = Vec::new();
     let mut targets = Vec::new();
@@ -42,7 +41,6 @@ fn unreached(edges: &[(bool, Vec<usize>)]) -> Vec<usize> {
 /// - 後: [`unreached`] の番号を一度ずつ、import する DLL が import される DLL より先に並ぶ順 @test(modules_leave_depth_first_after_their_importers)
 ///
 /// 篩型で絞らない: 番号は並びの中の位置で、外のものは辿らない
-#[flux_rs::spec(fn(&[(bool, Vec<usize>)], usize) -> Option<Vec<usize>>)]
 fn detach_order(edges: &[(bool, Vec<usize>)], first: usize) -> Option<Vec<usize>> {
     let mut order: Vec<usize> = Vec::new();
     let mut open = vec![first];
@@ -69,7 +67,6 @@ fn detach_order(edges: &[(bool, Vec<usize>)], first: usize) -> Option<Vec<usize>
 /// - 後: 番号が `order` に無く、`edges` で `at` へ続くものがあれば真 @test(modules_leave_depth_first_after_their_importers)
 ///
 /// 篩型で絞らない: 番号は並びの中の位置で、外のものは無い
-#[flux_rs::spec(fn(&[(bool, Vec<usize>)], &[usize], usize) -> bool)]
 fn held(edges: &[(bool, Vec<usize>)], order: &[usize], at: usize) -> bool {
     for (index, (_, targets)) in edges.iter().enumerate() {
         if targets.contains(&at) && !order.contains(&index) {
@@ -80,7 +77,6 @@ fn held(edges: &[(bool, Vec<usize>)], order: &[usize], at: usize) -> bool {
 }
 
 /// 読み込んだ DLL の [`unreached`] と [`detach_order`] の見る形。
-#[flux_rs::spec(fn(&[Module]) -> Vec<(bool, Vec<usize>)>)]
 fn edges(modules: &[Module]) -> Vec<(bool, Vec<usize>)> {
     let mut out = Vec::new();
     for loaded in modules {
@@ -101,7 +97,6 @@ pub(super) struct Leaving(Vec<String>);
 
 impl Leaving {
     /// 送る順の名前。
-    #[flux_rs::spec(fn(&Self) -> &[String])]
     pub(super) fn names(&self) -> &[String] {
         &self.0
     }
@@ -110,7 +105,6 @@ impl Leaving {
     ///
     /// # 契約
     /// - 後: `told` にある名前は元の順のまま一つ目、他は二つ目 @test(sake::guests loadplug::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self, &[String]) -> (Self, Vec<String>))]
     pub(super) fn told(self, told: &[String]) -> (Self, Vec<String>) {
         let (mut seen, mut unseen) = (Vec::new(), Vec::new());
         for name in self.0 {
@@ -127,7 +121,6 @@ impl Leaving {
 /// - 後: まだ着くなら空。他は [`detach_order`] の順 @test(sake::guests loadplug::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号は並びの中の位置で、外なら空
-#[flux_rs::spec(fn(&[Module], &str, usize) -> Result<Leaving, End>)]
 pub(super) fn leaving(modules: &[Module], api: &'static str, first: usize) -> Result<Leaving, End> {
     let edges = edges(modules);
     if !unreached(&edges).contains(&first) {

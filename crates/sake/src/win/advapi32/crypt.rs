@@ -134,7 +134,6 @@ impl Bad {
     /// - 後: 0 は `Null`、他は `Unknown` @kani(advapi_crypt_param_answers)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(u32) -> Bad)]
     const fn of(handle: u32) -> Bad {
         if handle == 0 { Bad::Null } else { Bad::Unknown }
     }
@@ -171,7 +170,6 @@ enum Room {
 /// - 後: `data` が NULL なら `Ask`、`room` が `need` 以上なら `Write`、他は `Short` @kani(advapi_crypt_param_answers) @test(sake::guests cryptmd5::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地と大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Room)]
 const fn room_for(data: u32, room: u32, need: u32) -> Room {
     if data == 0 {
         Room::Ask

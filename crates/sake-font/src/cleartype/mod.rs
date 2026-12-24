@@ -26,7 +26,6 @@ pub use self::scan::{Dropout, Point, Scan, nearest};
 /// - 後: 縦は (20 `ppem` - 10) / 1000 の切り捨て、横はそれに 1 を足した値 @kani(gdi_emboldening)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (溢れは止める)
-#[flux_rs::spec(fn(u32) -> (u32, u32))]
 #[must_use]
 pub const fn emboldening(ppem: u32) -> (u32, u32) {
     let up = ppem.saturating_mul(20).saturating_sub(10).wrapping_div(1000);
@@ -40,7 +39,6 @@ pub const fn emboldening(ppem: u32) -> (u32, u32) {
 /// - 後: 64 `units` `ppem` / `upm` に最も近い整数 (半分は大きい方) @test(the_coordinates_round_halves_up)
 ///
 /// 篩型で絞らない: 座標はどの値でも (掛けて割るだけ)
-#[flux_rs::spec(fn(i16, u32, u16) -> i64)]
 #[must_use]
 pub fn placed(units: i16, ppem: u32, upm: u16) -> i64 {
     let upm = i64::from(upm);
@@ -56,7 +54,6 @@ pub fn placed(units: i16, ppem: u32, upm: u16) -> i64 {
 /// - 後: 上の規則の濃さの像。灯りの無い輪郭は空の像。背景に入る列は、輪郭の点の 1/64 画素の範囲を含む画素の、左右の 1 画素外 (太字は右へ重ねる分も) まで @test(the_letters_match_the_measured_pixels)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (溢れは止める)
-#[flux_rs::spec(fn<D>(&[Vec<OutlinePoint>], u16, D, u32, bool) -> Option<Image>)]
 pub fn image<D: Fn(u32) -> Option<Dropout>>(contours: &[Vec<OutlinePoint>], upm: u16, dropout: D, ppem: u32, bold: bool) -> Option<Image> {
     let (right, up) = if bold { emboldening(ppem) } else { (0, 0) };
     let size = ppem.checked_sub(up)?;
@@ -87,7 +84,6 @@ pub fn image<D: Fn(u32) -> Option<Dropout>>(contours: &[Vec<OutlinePoint>], upm:
 /// - 後: 画素の真ん中が輪郭の中にある画素と、`dropout` の補う画素。重なりは一度とは限らない @test(sake::guests widefont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 点はどの値でも (溢れは断る)
-#[flux_rs::spec(fn(&[Vec<Point>], Dropout) -> Option<Vec<(i64, i64)>>)]
 #[must_use]
 pub fn solid(contours: &[Vec<Point>], dropout: Dropout) -> Option<Vec<(i64, i64)>> {
     let mut scan = Scan::default();

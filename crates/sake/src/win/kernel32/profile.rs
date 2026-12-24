@@ -15,7 +15,6 @@ impl Windows {
     /// - 後: `addr` の入口が実装している関数か COM の方法ならその名前の枠、他の入口はその種類、どの入口でもなければ Gate::Unknown @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, u32) -> Frame)]
     pub(crate) fn gate_frame(&self, addr: u32) -> Frame {
         let spec = match self.target_at(addr) {
             None => return Frame::Gate(Gate::Unknown),
@@ -41,7 +40,6 @@ impl Windows {
     /// - 後: その関数のモジュール・名前・引数の数 (stdcall で捨てる 4 バイトの数) @test(captured_calls_carry_arguments_and_results)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<(&str, &str, u8)>)]
     pub(crate) fn call_spec(&self, addr: u32) -> Option<(&'static str, &'static str, u8)> {
         let spec = match self.target_at(addr)? {
             GateTarget::Api(spec) => Some(*spec),
@@ -86,7 +84,6 @@ impl Windows {
     /// - 後: 開いている装置のハンドルと、その装置が鳴らすものを失って止まった回数 @test(the_device_counts_each_time_it_runs_dry)
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<(u32, u64)>)]
     pub(crate) fn sound_starved(&self) -> Vec<(u32, u64)> {
         self.winmm.waves.iter().map(|(handle, wave)| (*handle, wave.device.starved())).collect()
     }
@@ -112,7 +109,6 @@ impl Windows {
     /// - 後: スレッドを作ったときの開始関数のアドレス @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, kome::ThreadId) -> Option<u32>)]
     pub(crate) fn thread_start(&self, thread: kome::ThreadId) -> Option<u32> {
         self.core.threads.get(&thread).map(|state| state.start)
     }
@@ -123,7 +119,6 @@ impl Windows {
     /// - 後: 置いた DLL の数に実行ファイルの一つを足した数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub(crate) const fn image_count(&self) -> usize {
         self.core.modules.len().saturating_add(1)
     }
@@ -134,7 +129,6 @@ impl Windows {
     /// - 後: 実行ファイルと、置いた DLL の、基底と大きさ (バイト) @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<(u32, u32)>)]
     pub(crate) fn image_ranges(&self) -> Vec<(u32, u32)> {
         let mut ranges = vec![(self.core.image_base, self.core.image_size)];
         ranges.extend(self.core.modules.iter().map(|module| (module.base, module.size)));

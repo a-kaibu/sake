@@ -71,7 +71,6 @@ pub(super) enum Way {
 /// - 後: マスクの無い並びと ILD_IMAGE は `Whole`、ILD_MASK は背景の色が無ければ `MaskOnly`、あれば `MaskCopy`、他は背景の色の有無で `Clear` か `Back`。ILD_TRANSPARENT は背景の色を無いものにする @kani(imagelist_ways) @test(sake::guests imageops::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 印はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32, u32, Option<Hgdi>) -> Way)]
 pub(super) const fn way_of(style: u32, back: u32, mask: Option<Hgdi>) -> Way {
     let clear = back == CLR_NONE || style & TRANSPARENT != 0;
     let Some(mask) = mask else { return Way::Whole };
@@ -111,7 +110,6 @@ struct Job {
 /// - 後: 帯の外は前の色 (上の 8 ビットは 0)。マスクが黒く、横と縦の和が偶数なら、上の 8 ビットは画像のままで前の色。他は画像のまま @kani(imagelist_speckled) @test(sake::guests imageextra::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置と画素はどの値でも (ビットを替えるだけ)
-#[flux_rs::spec(fn((u32, u32), Option<u32>, bool, Rgb) -> u32)]
 pub(super) const fn speckled((x, y): (u32, u32), image: Option<u32>, veiled: bool, fore: Rgb) -> u32 {
     let color = u32::from_le_bytes([fore.blue, fore.green, fore.red, 0]);
     match image {
@@ -151,7 +149,6 @@ enum Made {
 /// - 後: ILD_BLEND50 があって ILD_BLEND25 が無ければ `Half`、他は `Quarter` @kani(imagelist_ways) @test(sake::guests imagemix::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 印はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Share)]
 pub(super) const fn share_of(style: u32) -> Share {
     if style & BLEND == BLEND50 { Share::Half } else { Share::Quarter }
 }
@@ -163,7 +160,6 @@ pub(super) const fn share_of(style: u32) -> Share {
 /// - 後: 他は `size` そのもの (前の大きさは囲まない) @kani(imagelist_bench_grown) @test(sake::guests imagework::the_default_host_matches_windows) @test(sake::guests imagestale::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn((i32, i32), (i32, i32)) -> Option<(i32, i32)>)]
 pub(super) const fn bench_grown(bench: (i32, i32), size: (i32, i32)) -> Option<(i32, i32)> {
     if size.0 > bench.0 || size.1 > bench.1 { Some(size) } else { None }
 }
@@ -221,7 +217,6 @@ fn spared(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (list, fresh): (&L
 /// - 後: 前の色が覚えたもの (始めは CLR_NONE の黒) と同じなら覚えたまま、違えば新しい前の色と割合 @kani(imagelist_blend_kept) @test(sake::guests imagemix::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 色はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<Blend>, u32, Share) -> Option<Blend>)]
 pub(super) const fn blend_kept(blend: Option<Blend>, fore: u32, share: Share) -> Option<Blend> {
     let known = match blend {
         Some(blend) => blend.fore,
@@ -236,7 +231,6 @@ pub(super) const fn blend_kept(blend: Option<Blend>, fore: u32, share: Share) ->
 /// - 後: 幅と高さは 0 以上、頼まれた大きさ以下で、帯の右と下を超えない (頼まれた大きさが負なら 0) @kani(imagelist_inside) @test(sake::guests imageramp::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置と大きさはどの値でも (切り詰めるだけ)
-#[flux_rs::spec(fn((i32, i32), (i32, i32), (u32, u32)) -> (i32, i32))]
 pub(super) fn inside(at: (i32, i32), size: (i32, i32), strip: (u32, u32)) -> (i32, i32) {
     let left = |at: i32, length: i32, limit: u32| length.min(limit.saturating_sub_signed(at).min(i32::MAX.cast_unsigned()).cast_signed()).max(0);
     (left(at.0, size.0, strip.0), left(at.1, size.1, strip.1))

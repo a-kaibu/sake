@@ -19,7 +19,6 @@ const RAMP_LEN: u32 = 0x600;
 /// - 後: 番目 `at` が [`level`] の [`RAMP_LEN`] バイト @test(sake::guests ddgamma::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数が無い
-#[flux_rs::spec(fn() -> Vec<u8>)]
 fn identity() -> Vec<u8> {
     (0..RAMP_LEN).map(level).collect()
 }
@@ -30,7 +29,6 @@ fn identity() -> Vec<u8> {
 /// - 後: 三つの色のどれも、番号 `n` の語が `n * 0x101` になるバイト (上と下のバイトが `n`) @kani(ddraw_identity_ramp)
 ///
 /// 篩型で絞らない: 番目はどの値でも (割るだけ)
-#[flux_rs::spec(fn(u32) -> u8)]
 pub(super) const fn level(at: u32) -> u8 {
     let [level, ..] = (at >> 1).to_le_bytes();
     level
@@ -43,7 +41,6 @@ pub(super) const fn level(at: u32) -> u8 {
 /// - 後: 主面で、旗が 0 なら真 @test(sake::guests ddgamma::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32, u32) -> Result<bool, End>)]
 fn adjustable(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, flags: u32) -> Result<bool, End> {
     Ok(surface(ctx.dll(), api, this)?.is(DDSCAPS_PRIMARYSURFACE) && flags == 0)
 }

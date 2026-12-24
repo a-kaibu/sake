@@ -51,7 +51,6 @@ enum Ancestor {
 /// - 後: 1 は GA_PARENT、2 は GA_ROOT、3 は GA_ROOTOWNER @kani(user_ancestor_step)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<Ancestor>)]
 const fn ancestor(flags: u32) -> Option<Ancestor> {
     match flags {
         1 => Some(Ancestor::Parent),
@@ -68,7 +67,6 @@ const fn ancestor(flags: u32) -> Option<Ancestor> {
 /// - 後: 子は親。GA_ROOTOWNER なら WS_POPUP の持ち主へも上がる @kani(user_ancestor_step)
 ///
 /// 篩型で絞らない: 番号と様式はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Ancestor, Family, u32) -> Option<Hwnd>)]
 const fn above(wanted: Ancestor, family: Family, style: u32) -> Option<Hwnd> {
     match family {
         Family::Child { parent, .. } => Some(parent),
@@ -85,7 +83,6 @@ const fn above(wanted: Ancestor, family: Family, style: u32) -> Option<Hwnd> {
 /// - 後: 上がる先の無い最初のウィンドウ @test(sake::guests wintree::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd, Ancestor) -> Hwnd)]
 fn climbed(user: &User, hwnd: Hwnd, wanted: Ancestor) -> Hwnd {
     let mut at = hwnd;
     while let Some(up) = user.windows.get(&at).and_then(|window| above(wanted, window.family, window.style)) {
@@ -139,7 +136,6 @@ enum Climb {
 /// - 後: 子なら、その親が `parent` かどうか。子でなければ [`Climb::Ended`] @kani(user_child_climb)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Family, u32) -> Climb)]
 const fn climb(family: Family, parent: u32) -> Climb {
     match family {
         Family::Child { parent: up, .. } => {
@@ -159,7 +155,6 @@ const fn climb(family: Family, parent: u32) -> Climb {
 /// - 後: 一番上の子、無ければ 0 @kani(user_top_child)
 ///
 /// 篩型で絞らない: 並びはどの長さでも (最初を読むだけ)
-#[flux_rs::spec(fn(&[Hwnd]) -> u32)]
 fn top_child(children: &[Hwnd]) -> u32 {
     children.first().map_or(0, |child| child.0)
 }
@@ -171,7 +166,6 @@ fn top_child(children: &[Hwnd]) -> u32 {
 /// - 後: NULL は最上位のウィンドウだけ、デスクトップはその子孫も @kani(user_child_enum_reach)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<Reach>)]
 const fn top_reach(parent: u32) -> Option<Reach> {
     match parent {
         0 => Some(Reach::Tops),

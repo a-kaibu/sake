@@ -50,7 +50,6 @@ const NOOP: u32 = 4;
 /// - 後: 1 から 19 のうち 12 と 13 を除いた番号なら真。アルファの欄は 3・4・9・10・16・17 も除く @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_state_enums)
 ///
 /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32, bool) -> bool)]
 pub(super) const fn factor(value: u32, alpha: bool) -> bool {
     matches!(value, 1..=11 | 14..=19) && !(alpha && matches!(value, 3 | 4 | 9 | 10 | 16 | 17))
 }
@@ -62,7 +61,6 @@ pub(super) const fn factor(value: u32, alpha: bool) -> bool {
 /// - 後: 混ぜない描く先は {0, 0, ONE, ZERO, ADD, ONE, ZERO, ADD, NOOP, 書く色}、混ぜる描く先は旗を 1 にした値 @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn(Target) -> Result<Target, Refused>)]
 const fn target(desc: Target) -> Result<Target, Refused> {
     let [enable, logic, from, to, op, from_alpha, to_alpha, op_alpha, _, mask] = desc;
     if logic != 0 {
@@ -85,7 +83,6 @@ const fn target(desc: Target) -> Result<Target, Refused> {
 /// - 後: 二つの旗は 0 か 1。描く先ごとに分けないなら全ての描く先が一つ目と同じ @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn(u32, u32, &[Target; _]) -> Result<Vec<u32>, Refused>)]
 fn blend(coverage: u32, independent: u32, targets: &[Target; 8]) -> Result<Vec<u32>, Refused> {
     let apart = independent != 0;
     let mut desc = vec![u32::from(coverage != 0), u32::from(apart)];
@@ -102,7 +99,6 @@ fn blend(coverage: u32, independent: u32, targets: &[Target; 8]) -> Result<Vec<u
 /// - 後: 1 から 8 なら真 @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_state_enums)
 ///
 /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn comparison(value: u32) -> bool {
     matches!(value, 1..=8)
 }
@@ -114,7 +110,6 @@ pub(super) const fn comparison(value: u32) -> bool {
 /// - 後: 深さを使わなければ {0, 1, LESS}、ステンシルを使わなければ {0, 0xFFFF, KEEP・KEEP・KEEP・ALWAYS の二組} @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn([u32; _]) -> Result<Vec<u32>, Refused>)]
 fn depth(desc: [u32; 13]) -> Result<Vec<u32>, Refused> {
     let [enable, write, func, stencil, masks, a0, a1, a2, a3, b0, b1, b2, b3] = desc;
     let faces = [a0, a1, a2, a3, b0, b1, b2, b3];
@@ -141,7 +136,6 @@ fn depth(desc: [u32; 13]) -> Result<Vec<u32>, Refused> {
 /// - 後: 真偽の欄は 0 か 1 @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn([u32; _]) -> Result<Vec<u32>, Refused>)]
 fn raster(desc: [u32; 11]) -> Result<Vec<u32>, Refused> {
     let [fill, cull, front, bias, clamp, slope, clip, scissor, multisample, line, forced] = desc;
     if !matches!(fill, 2 | 3) || !matches!(cull, 1..=3) {
@@ -160,7 +154,6 @@ fn raster(desc: [u32; 11]) -> Result<Vec<u32>, Refused> {
 /// - 後: 点と線の 8 通りと非等方を、そのまま・比べる・最小・最大の 4 組に並べた番号なら真 @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_state_enums)
 ///
 /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn filter(value: u32) -> bool {
     value < 0x200 && matches!(value & 0x7F, 0 | 1 | 4 | 5 | 0x10 | 0x11 | 0x14 | 0x15 | 0x55)
 }
@@ -172,7 +165,6 @@ pub(super) const fn filter(value: u32) -> bool {
 /// - 後: 非等方でなければ非等方の度は 0、比べなければ比べ方は 1、縁を使わなければ縁の色は 0 @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11state::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn([u32; _]) -> Result<Vec<u32>, Refused>)]
 fn sampler(desc: [u32; 13]) -> Result<Vec<u32>, Refused> {
     let [kind, u, v, w, bias, anisotropy, func, r, g, b, a, least, most] = desc;
     let addresses = [u, v, w];
@@ -243,21 +235,18 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, class: Clas
 /// - 後: 論理の演算の無い、同じ混ぜ方 @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (並べ替えるだけ)
-#[flux_rs::spec(fn([u32; _]) -> Target)]
 const fn widened(desc: [u32; 8]) -> Target {
     let [enable, from, to, op, from_alpha, to_alpha, op_alpha, mask] = desc;
     [enable, 0, from, to, op, from_alpha, to_alpha, op_alpha, NOOP, mask]
 }
 
 /// `words` の `at` 番目の描く先の `N` 語。
-#[flux_rs::spec(fn(&[u32], usize) -> [u32; N])]
 fn slot<const N: usize>(words: &[u32], at: usize) -> [u32; N] {
     let start = at.saturating_mul(N).saturating_add(2);
     core::array::from_fn(|word| words.get(start.saturating_add(word)).copied().unwrap_or(0))
 }
 
 /// 混ぜ方の書く色の語の、使う下のバイト (後ろの 3 バイトは詰め物)。
-#[flux_rs::spec(fn([u32; N]) -> [u32; N])]
 fn padded<const N: usize>(mut desc: [u32; N]) -> [u32; N] {
     if let Some(mask) = desc.last_mut() {
         *mask &= 0xFF;

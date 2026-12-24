@@ -9,7 +9,6 @@ use crate::win::user32::seq::{Check, Effect, Param, Send, Step, WindowPos};
 use crate::win::user32::{Hwnd, User};
 
 /// 活性化の変化 (Z 順の WINDOWPOS)。
-#[flux_rs::spec(fn(Hwnd, [i32; 4], u32) -> Param)]
 const fn zorder_pos(hwnd: Hwnd, rect: [i32; 4], flags: u32) -> Param {
     Param::Pos(WindowPos { hwnd, after: 0, rect, flags })
 }
@@ -31,7 +30,6 @@ pub enum Raise {
 /// - 失敗: 何も変えない @test(the_gui_scenario_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&User, Hwnd, u32, Raise) -> Result<Vec<Step>, End>)]
 pub fn activation_steps(user: &User, hwnd: Hwnd, previous_thread: u32, raise: Raise) -> Result<Vec<Step>, End> {
     let window = user.window(hwnd.0).ok_or(state("活性にするウィンドウが無い"))?;
     let rect = window.window;
@@ -81,7 +79,6 @@ pub(in crate::win::user32) enum Focused {
 /// - 後: 上の順の段。後ろの窓は他のアプリのウィンドウ @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, Place, Focused) -> [Step; 6])]
 pub(in crate::win::user32) fn activated_steps(hwnd: Hwnd, place: Place, focused: Focused) -> [Step; 6] {
     let (activate, active) = match place {
         Place::Behind => (Effect::ActivateBehind(hwnd), 0),
@@ -109,7 +106,6 @@ pub(in crate::win::user32) fn activated_steps(hwnd: Hwnd, place: Place, focused:
 #[must_use]
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(Hwnd, u32) -> Vec<Step>)]
 pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
     vec![
         Step::Send(Send { hwnd, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::ZeroUnsupported(User32Case::NcActivateRefused) }),

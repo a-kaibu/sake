@@ -64,7 +64,6 @@ struct Measure {
 /// - 後: 知らない問いは MMSYSERR_NOTSUPPORTED で何も書かない。駆動部の数の問い (1〜6・20〜24) は NULL だけが答えを持ち、20〜22 はこのプロセスだけの駆動部。フィルターと使えなくした駆動部とハードウェアの圧縮は 0。装置の問い (30・31) は音の装置でない相手には MMSYSERR_INVALHANDLE と 0xFFFFFFFF。50 は形式の最も大きいバイト数、51 はフィルターが無いので ACMERR_NOTPOSSIBLE、100 と 101 は HACMDRIVERID だけが答えを持つ @kani(acm_metric_answers) @test(sake::guests acmedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 問いはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, Subject, Facts) -> Measure)]
 const fn measure(metric: u32, subject: Subject, facts: Facts) -> Measure {
     let [local_codecs, local_converters] = facts.local;
     match (metric, subject) {
@@ -92,7 +91,6 @@ const fn measure(metric: u32, subject: Subject, facts: Facts) -> Measure {
 /// - 後: MMSYSERR_NOERROR で、最後のエラーが 0 になる @kani(acm_metric_answers)
 ///
 /// 篩型で絞らない: 数はどの値でも (置くだけ)
-#[flux_rs::spec(fn(u32) -> Measure)]
 const fn counted(value: u32) -> Measure {
     Measure { answer: NOERROR, value: Some(value), clears: true }
 }
@@ -103,7 +101,6 @@ const fn counted(value: u32) -> Measure {
 /// - 後: MMSYSERR_INVALHANDLE で、最後のエラーは変わらない @kani(acm_metric_answers)
 ///
 /// 篩型で絞らない: 数はどの値でも (置くだけ)
-#[flux_rs::spec(fn(Option<u32>) -> Measure)]
 const fn absent(value: Option<u32>) -> Measure {
     Measure { answer: INVALHANDLE, value, clears: false }
 }
@@ -116,7 +113,6 @@ impl Msacm32 {
     /// - 後: HACMDRIVERID か HACMDRIVER か HACMSTREAM @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Subject>)]
     fn own_subject(&self, object: u32) -> Option<Subject> {
         if self.flows.contains_key(&object) {
             return Some(Subject::Stream);
@@ -134,7 +130,6 @@ impl Msacm32 {
     /// - 後: NULL は駆動部の無い [`Subject::All`] @test(sake::guests acmedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<(Subject, Option<Place>)>)]
     fn subject(&self, object: u32) -> Option<(Subject, Option<Place>)> {
         if object == 0 {
             return Some((Subject::All, None));

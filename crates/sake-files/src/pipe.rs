@@ -48,7 +48,6 @@ impl Room {
     /// - 後: `reached` か `total` までに写し終えるページの長さの合計 @test(pipes_match_linux)
     ///
     /// 篩型で絞らない: 長さはどの値でも
-    #[flux_rs::spec(fn(Self, usize) -> usize)]
     #[must_use]
     pub const fn whole(self, reached: usize) -> usize {
         let Some(past) = reached.checked_sub(self.merged) else { return 0 };
@@ -79,13 +78,11 @@ impl Pipe {
     }
 
     /// 入っているバイト数。
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub(crate) fn waiting(&self) -> usize {
         self.waiting.len()
     }
 
     /// 空いているページの数。
-    #[flux_rs::spec(fn(&Self, Capacity) -> Result<usize, Failure>)]
     pub(crate) fn free(&self, capacity: Capacity) -> Answer<usize> {
         match capacity {
             Capacity::Known(limit) if self.waiting.len() < limit => Ok(1),
@@ -101,7 +98,6 @@ impl Pipe {
     /// - 後: 端数 (ページの大きさで割った余り) は最後のページに収まればその続きに、残りは空いているページに入る @test(pipes_match_linux)
     ///
     /// 篩型で絞らない: 長さと上限はどの値でも
-    #[flux_rs::spec(fn(&Self, usize, Capacity) -> Result<Room, Failure>)]
     pub(crate) fn vacancy(&self, len: usize, capacity: Capacity) -> Answer<Room> {
         let odd = len % PAGE_LEN;
         let merged = match self.pages.back() {

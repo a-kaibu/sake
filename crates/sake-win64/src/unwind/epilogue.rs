@@ -95,7 +95,6 @@ impl Code {
 }
 
 /// `window` が RSP を戻す命令なら、戻した RSP と命令の長さ。
-#[flux_rs::spec(fn(&Cpu, &Info, [u8; _]) -> Option<(u64, u64)>)]
 fn release(cpu: &Cpu, info: &Info, window: [u8; WINDOW]) -> Option<(u64, u64)> {
     let near = |byte: u8| i64::from(byte.cast_signed());
     let far = |bytes: [u8; 4]| i64::from(i32::from_le_bytes(bytes));
@@ -129,7 +128,6 @@ fn release(cpu: &Cpu, info: &Info, window: [u8; WINDOW]) -> Option<(u64, u64)> {
 }
 
 /// `window` が 8 バイトの `pop` なら、レジスタと命令の長さ。
-#[flux_rs::spec(fn([u8; _]) -> Option<(Reg, u64)>)]
 const fn popped(window: [u8; WINDOW]) -> Option<(Reg, u64)> {
     match window {
         [code, ..] if code & 0xF8 == 0x58 => Some((Reg::from_bits(code & 7), 1)),

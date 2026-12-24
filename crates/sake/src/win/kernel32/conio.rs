@@ -46,7 +46,6 @@ enum Asked {
 /// - 後: 装置 (パイプの端・NUL・標準出力と標準エラー) の読み書きは ERROR_INVALID_FUNCTION、ファイルから読むのは ERROR_INVALID_PARAMETER、他は無いハンドルも含めて ERROR_INVALID_HANDLE @kani(console_refusals) @test(sake::guests conhandle::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (種類を見るだけ)
-#[flux_rs::spec(fn(Option<Object>, Asked) -> Result<WinError, Kernel32Case>)]
 const fn refusal(object: Option<Object>, asked: Asked) -> Result<WinError, Kernel32Case> {
     match (object, asked) {
         (Some(Object::Key(..) | Object::Desktop | Object::Station), _) => Err(Kernel32Case::RegistryKeyHandle),

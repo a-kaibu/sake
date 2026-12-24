@@ -32,7 +32,6 @@ struct Owner {
 /// - 後: 一つ深い深さ @kani(loader_lock_depth)
 ///
 /// 篩型で絞らない: 深さは入った数で、u32 のどの値もとりうる
-#[flux_rs::spec(fn(u32, bool) -> Option<u32>)]
 pub(super) const fn entered(depth: u32, mine: bool) -> Option<u32> {
     if depth != 0 && !mine { None } else { depth.checked_add(1) }
 }

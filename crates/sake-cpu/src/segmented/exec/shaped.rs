@@ -13,7 +13,6 @@ impl<W: World> Run<'_, W> {
     }
 
     /// 口の番号。
-    #[flux_rs::spec(fn(&Self, Port) -> u16)]
     const fn port(&self, port: Port) -> u16 {
         match port {
             Port::Imm(port) => u16::from_le_bytes([port, 0]),

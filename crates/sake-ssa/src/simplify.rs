@@ -132,7 +132,6 @@ impl Hasher for Mix {
 
     ///
     /// 篩型で絞らない: 混ざった値はどの値でも (索引の位置にしか使わない)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     fn finish(&self) -> u64 {
         self.0
     }
@@ -140,14 +139,12 @@ impl Hasher for Mix {
 
 impl Seen {
     /// `count` 個の値を、欄を増やさずに覚えられる空の索引 (欄の数は 2 の冪で、`count` の倍以上)。
-    #[flux_rs::spec(fn(usize) -> Seen)]
     fn with_room(count: usize) -> Seen {
         let size = count.saturating_mul(2).saturating_add(1).checked_next_power_of_two().unwrap_or(64).max(64);
         Seen { slots: alloc::vec![0; size], len: 0 }
     }
 
     /// `node` の欄の番号の始まり (欄の数 `mask + 1` は 2 の冪)。
-    #[flux_rs::spec(fn(Node<W, I, V>, usize) -> usize)]
     fn start<W: Hash, I: Hash, V: Hash>(node: Node<W, I, V>, mask: usize) -> usize {
         let mut mix = Mix::default();
         node.hash(&mut mix);
@@ -157,7 +154,6 @@ impl Seen {
     }
 
     /// `nodes` の中で `node` と同じ値か、新しい値を置く空き欄。
-    #[flux_rs::spec(fn(&Self, &[Node<W, I, V>], Node<W, I, V>) -> Option<Slot>)]
     fn entry<W: Word, I: Entry, V: Lanes>(&self, nodes: &[Node<W, I, V>], node: Node<W, I, V>) -> Option<Slot> {
         let mask = self.slots.len().checked_sub(1)?;
         let mut at = Seen::start(node, mask);
@@ -225,7 +221,6 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     }
 
     /// 定数の値。
-    #[flux_rs::spec(fn(&Self, Value) -> Option<W>)]
     fn constant(&self, value: Value) -> Option<W> {
         self.node(value)?.constant()
     }
@@ -393,7 +388,6 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     /// - 後: `a >> c` と同じ値 `y` @test(shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows)
     ///
     /// 篩型で絞らない: ずらす量はどの値でも (一語のビットの数で割った余りと比べる)
-    #[flux_rs::spec(fn(&Self, Value, u32) -> Option<Value>)]
     fn unshift(&self, a: Value, c: u32) -> Option<Value> {
         let Some(Node::Bin(Bin::Shl, y, by)) = self.node(a) else { return None };
         if amount(self.constant(by)?) != c || self.reach(y).leading_zeros() < c {
@@ -436,7 +430,6 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     }
 
     /// 値が立てうるビット (分からなければ全ビット)。未知も全ビットの定数も同じ上からの見積もり。
-    #[flux_rs::spec(fn(&Self, Value) -> W)]
     fn reach(&self, a: Value) -> W {
         self.reached.get(a.index()).copied().unwrap_or(W::MAX)
     }
@@ -507,7 +500,6 @@ fn top<W: Word>(k: W) -> bool {
 }
 
 /// 既に処理した値の新しい番号。
-#[flux_rs::spec(fn(&[Value], Value) -> Value)]
 fn mapped(map: &[Value], value: Value) -> Value {
     map.get(value.index()).copied().unwrap_or(value)
 }

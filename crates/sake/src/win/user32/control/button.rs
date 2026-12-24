@@ -88,7 +88,6 @@ fn button(user: &User, hwnd: Hwnd) -> Result<(Kind, bool, Option<Hold>), End> {
 ///
 /// 篩型で絞らない: 引数はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, (u32, u32)) -> bool)]
 pub(super) fn point_inside(lparam: u32, (width, height): (u32, u32)) -> bool {
     let [x0, x1, y0, y1] = lparam.to_le_bytes();
     let (x, y) = (u16::from_le_bytes([x0, x1]), u16::from_le_bytes([y0, y1]));
@@ -102,7 +101,6 @@ pub(super) fn point_inside(lparam: u32, (width, height): (u32, u32)) -> bool {
 ///
 /// 篩型で絞らない: 印を受け取って定数の和を返すだけ (証明 user_button_state)
 #[must_use]
-#[flux_rs::spec(fn(bool, bool, bool, Option<Hold>) -> u32)]
 pub(super) const fn state_word(checked: bool, pressed: bool, focus: bool, hold: Option<Hold>) -> u32 {
     let held = match hold {
         Some(Hold::Mouse) => 0x60,
@@ -165,7 +163,6 @@ fn restyle(user: &mut User, hwnd: Hwnd, style: u32, redraw: bool) -> Result<Vec<
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号と引数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&User, Hwnd, u32, (u32, u32)) -> Result<Vec<Step>, End>)]
 fn input_steps(user: &User, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u32)) -> Result<Vec<Step>, End> {
     let (kind, pressed, hold) = button(user, hwnd)?;
     let inside = point_inside(lparam, user.window(hwnd.0).ok_or(state("ボタンのコントロールが無い"))?.client.size());

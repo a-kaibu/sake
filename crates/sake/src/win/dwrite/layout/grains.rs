@@ -31,7 +31,6 @@ pub(in crate::win::dwrite) struct Grain {
 /// - 後: LF の前の CR は [`Role::Return`]、他の改行は [`Role::Newline`]。タブ・soft hyphen・空白はその役割、他は [`Role::Plain`] @test(grains_join_marks_to_their_base) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (場合を分けるだけ)
-#[flux_rs::spec(fn(u32, Class, Option<Class>) -> Role)]
 fn role(point: u32, class: Class, next: Option<Class>) -> Role {
     if class == Class::Cr && next == Some(Class::Lf) {
         return Role::Return;
@@ -69,7 +68,6 @@ fn settle(grains: &mut [Grain], first: usize, settled: bool) {
 /// - 後: 長さの和が文字列の長さの、初めからの順のまとまり。`parts` の位置を跨ぐまとまりは無い @test(grains_join_marks_to_their_base) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はどの並びでも (順に見るだけ)
-#[flux_rs::spec(fn(&[u16], &[usize]) -> Vec<Grain>)]
 pub(in crate::win::dwrite) fn grains(text: &[u16], parts: &[usize]) -> Vec<Grain> {
     let mut points = Vec::new();
     let mut rest = text;

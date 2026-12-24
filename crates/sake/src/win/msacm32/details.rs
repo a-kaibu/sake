@@ -40,7 +40,6 @@ const LETTERS: u32 = {
 /// - 後: 語と HICON の 40 バイトと、文字の欄 @kani(acm_details_sizes)
 ///
 /// 篩型で絞らない: 決まった二つの数
-#[flux_rs::spec(fn(Text) -> u32)]
 const fn full(text: Text) -> u32 {
     match text {
         Text::Ansi => 40 + LETTERS,
@@ -55,7 +54,6 @@ const fn full(text: Text) -> u32 {
 /// - 後: cbStruct、語、HICON、五つの文字列。文字列の後ろは 0 @test(sake::guests dxsound::the_default_host_matches_windows) @test(sake::guests acmadmin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 実機の語はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&Ctx<Msacm32>, &AcmDriver, Text, u32) -> Option<Vec<u8>>)]
 fn details(ctx: &Ctx<'_, '_, Msacm32>, driver: &AcmDriver, kind: Text, size: u32) -> Option<Vec<u8>> {
     let icon = if driver.icon { driver_icon() } else { 0 };
     let mut bytes = le_bytes(&[size]);
@@ -123,7 +121,6 @@ pub(super) fn hand(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, out: u32, 
 /// - 後: 語と HICON はそのまま。文字の欄は初めの 0 までを直し、後ろは 0 @test(sake::guests acmuser::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (短ければ 0)
-#[flux_rs::spec(fn(&Ctx<Msacm32>, Vec<u8>, Text) -> Option<Vec<u8>>)]
 pub(super) fn converted(ctx: &Ctx<'_, '_, Msacm32>, block: Vec<u8>, kind: Text) -> Option<Vec<u8>> {
     if kind == Text::Wide {
         return Some(block);

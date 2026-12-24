@@ -100,7 +100,6 @@ impl Depth {
     ///
     /// 篩型で絞らない: 列挙の値だけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u8)]
     pub(crate) const fn mask(self) -> u8 {
         match self {
             Depth::One => 1,
@@ -169,7 +168,6 @@ impl Format {
     ///
     /// 篩型で絞らない: 幅はどの値でも (64 ビットで数える)
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> u64)]
     pub fn row_bytes(self, width: u32) -> u64 {
         u64::from(width).wrapping_mul(u64::from(self.bits())).div_ceil(8)
     }

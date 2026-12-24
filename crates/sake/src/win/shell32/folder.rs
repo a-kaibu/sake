@@ -75,7 +75,6 @@ impl Folder {
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Option<Folder>)]
     pub(super) const fn of_csidl(csidl: u32) -> Option<Folder> {
         match csidl {
             0x05 => Some(Folder::Documents),
@@ -97,7 +96,6 @@ impl Folder {
     ///
     /// 篩型で絞らない: GUID はどの値でも (表を引くだけ)
     #[must_use]
-    #[flux_rs::spec(fn([u32; _]) -> Option<Folder>)]
     const fn of_id(id: [u32; 4]) -> Option<Folder> {
         match id {
             [0xA520_A1A4, 0x4FF6_1780, 0x7316_18BD, 0x16AF_C543] => Some(Folder::LocalLow),
@@ -113,7 +111,6 @@ impl Folder {
     /// # 契約
     /// - 後: 根からの部分 @test(sake::guests folderw::the_default_host_matches_windows)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> &[&str])]
     pub(super) const fn parts(self) -> &'static [&'static str] {
         match self {
             Folder::Documents => &["Users", "sake", "Documents"],
@@ -148,7 +145,6 @@ impl Folder {
     ///
     /// 篩型で絞らない: 組の印は型ごとに決まる値 (証明は shell32_folder_errors)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> (u8, u8))]
     const fn groups(self) -> (u8, u8) {
         match self {
             Folder::ProgramData => (COMMON, COMMON),
@@ -239,7 +235,6 @@ pub(super) fn found(ctx: &mut Ctx<'_, '_, Shell32>, folder: Folder, asked: Asked
 /// - 後: [`Folder::path`] の UTF-16 (リトルエンディアン) と終わりの 0 @test(sake::guests folderw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず、返すのは道筋のバイト
-#[flux_rs::spec(fn(Folder) -> Vec<u8>)]
 fn wide(folder: Folder) -> Vec<u8> {
     folder.path().encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect()
 }

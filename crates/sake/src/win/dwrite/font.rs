@@ -31,7 +31,6 @@ pub(super) enum Information {
 /// - 後: 名前表の番号か meta の印 @kani(dwrite_information_ids) @test(sake::guests dwfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<Information>)]
 pub(super) const fn information(id: u32) -> Option<Information> {
     Some(match id {
         1 => Information::Name(0),
@@ -66,7 +65,6 @@ pub(super) const fn information(id: u32) -> Option<Information> {
 /// - 後: 0x409 は en-us、0x411 は ja-jp @test(sake::guests dwfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 言語はどの値でも (場合を分けるだけ)
-#[flux_rs::spec(fn(u16) -> Option<&str>)]
 const fn locale_of(language: u16) -> Option<&'static str> {
     match language {
         0x0409 => Some("en-us"),

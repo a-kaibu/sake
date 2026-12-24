@@ -48,7 +48,6 @@ pub(super) const HKL_US: u32 = 0x0409_0409;
 /// - 後: 米国の英語 0x0409 @test(sake::guests clipboard2::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値は一つだけ
-#[flux_rs::spec(fn() -> u32)]
 pub(in crate::win::user32) const fn language() -> u32 {
     HKL_US & 0xFFFF
 }
@@ -156,7 +155,6 @@ const QUEUELESS: [u8; 5] = [0x02, 0xF0, 0xF3, 0xF6, 0xFB];
 /// - 後: [`QUEUELESS`] の仮想キーだけ切り替えの印 (1)、他は 0 の 256 バイト @test(sake::guests keyboard::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-#[flux_rs::spec(fn() -> [u8; 256])]
 fn queueless() -> [u8; 256] {
     let mut bytes = [0; 256];
     for vk in QUEUELESS {
@@ -168,7 +166,6 @@ fn queueless() -> [u8; 256] {
 }
 
 /// 配列のハンドルを確かめる。
-#[flux_rs::spec(fn(&str, u32) -> Result<(), End>)]
 pub(super) fn us_layout(api: &'static str, hkl: u32) -> Result<(), End> {
     if hkl != 0 && hkl != HKL_US {
         return Err(unsupported(api, User32Case::NonUsLayout));
@@ -251,7 +248,6 @@ fn map_virtual_key_ex_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> R
 /// - 後: 仮想キーの下位の語が VK_PACKET なら、走査コードの下位のバイトが 0 のときだけ文字 0。他は仮想キーの下位のバイトの米国の配列の文字 @test(sake::guests keypacket::the_default_host_matches_windows) @kani(user_typed_ignored_bits)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u32, &Keys) -> Option<u8>)]
 pub(in crate::win::user32) fn typed(vk: u32, scan: u32, keys: &Keys) -> Option<u8> {
     let ([vk, middle, _, _], [scan_code, _, _, _]) = (vk.to_le_bytes(), scan.to_le_bytes());
     if scan & KEY_UP != 0 {

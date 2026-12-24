@@ -98,7 +98,6 @@ fn make(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan) -> Result<u32, End
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 大きさはどの値でも (溢れを調べる)
-#[flux_rs::spec(fn(&Ctx<Ddraw>, &Plan) -> Result<Plane, End>)]
 pub(super) fn root_plane(ctx: &Ctx<'_, '_, Ddraw>, plan: &Plan) -> Result<Plane, End> {
     match plan.body {
         Body::Screen => screen(super::needs::screen_size(ctx)),

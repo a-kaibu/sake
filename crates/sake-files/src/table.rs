@@ -70,7 +70,6 @@ impl Status {
     ///
     /// 篩型で絞らない: 旗はどの値でも (対応に無いビットは読まない)
     #[must_use]
-    #[flux_rs::spec(fn(u32, &[(u32, Status)]) -> Self)]
     pub fn from_bits(flags: u32, table: &[(u32, Status)]) -> Status {
         let mut all = Status::NONE;
         for (bit, one) in table {
@@ -181,19 +180,16 @@ const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 
 impl Table {
     /// 開いたものの無い表。
-    #[flux_rs::spec(fn(i32) -> Self)]
     pub(crate) const fn new(limit: i32) -> Table {
         Table { descriptions: BTreeMap::new(), descriptors: BTreeMap::new(), pipes: BTreeMap::new(), next: 0, limit }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
-    #[flux_rs::spec(fn(&Self, i32) -> bool)]
     pub(crate) const fn is_number(&self, fd: i32) -> bool {
         0 <= fd && fd < self.limit
     }
 
     /// `from` 以上の、空いている最も小さい番号。
-    #[flux_rs::spec(fn(&Self, i32) -> Result<i32, Failure>)]
     pub(crate) fn lowest(&self, from: i32) -> Answer<i32> {
         (from.max(0)..self.limit).find(|fd| !self.descriptors.contains_key(fd)).ok_or(Failure::Refused(Refusal::TooManyOpen))
     }
@@ -216,13 +212,11 @@ impl Table {
     }
 
     /// 記述子。
-    #[flux_rs::spec(fn(&Self, i32) -> Result<Descriptor, Failure>)]
     fn descriptor(&self, fd: i32) -> Answer<Descriptor> {
         self.descriptors.get(&fd).copied().ok_or(BAD)
     }
 
     /// 記述子の指す、開いたもの。
-    #[flux_rs::spec(fn(&Self, i32) -> Result<Description, Failure>)]
     pub(crate) fn description(&self, fd: i32) -> Answer<Description> {
         let id = self.descriptor(fd)?.description;
         self.descriptions.get(&id).copied().ok_or(Failure::Broken("記述子の指すものが無い"))
@@ -274,19 +268,16 @@ impl Table {
     }
 
     /// 番号が開いているか。
-    #[flux_rs::spec(fn(&Self, i32) -> bool)]
     pub(crate) fn is_open(&self, fd: i32) -> bool {
         self.descriptors.contains_key(&fd)
     }
 
     /// `first` から `last` までの開いている記述子。
-    #[flux_rs::spec(fn(&Self, i32, i32) -> Vec<i32>)]
     pub(crate) fn between(&self, first: i32, last: i32) -> Vec<i32> {
         if first > last { Vec::new() } else { self.descriptors.range(first..=last).map(|(fd, _)| *fd).collect() }
     }
 
     /// `exec` で閉じるか。
-    #[flux_rs::spec(fn(&Self, i32) -> Result<bool, Failure>)]
     pub(crate) fn closes_on_exec(&self, fd: i32) -> Answer<bool> {
         Ok(self.descriptor(fd)?.close_on_exec)
     }
@@ -312,7 +303,6 @@ impl Table {
     }
 
     /// パイプの様子。
-    #[flux_rs::spec(fn(&Self, u64) -> Result<Shown, Failure>)]
     pub(crate) fn pipe_state(&self, id: u64) -> Answer<Shown> {
         let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
         Ok(Shown::Pipe { number: id, mode: pipe.mode, waiting: pipe.waiting(), times: pipe.times })
@@ -335,7 +325,6 @@ impl Table {
     }
 
     /// パイプの読む側の様子。
-    #[flux_rs::spec(fn(&Self, u64) -> Result<Ready, Failure>)]
     pub(crate) fn readable(&self, id: u64) -> Answer<Ready> {
         let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
         Ok(Ready { read: pipe.waiting() > 0, write: false, ended: !pipe.write, unread: false })
@@ -348,7 +337,6 @@ impl Table {
     /// - 後: 空いているページがあれば書け、読む側が無ければそのことも示す @test(pipes_match_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも
-    #[flux_rs::spec(fn(&Self, u64, &Rules) -> Result<Ready, Failure>)]
     pub(crate) fn writable(&self, id: u64, rules: &Rules) -> Answer<Ready> {
         let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
         Ok(Ready { read: false, write: pipe.free(rules.pipe)? > 0, ended: false, unread: !pipe.read })
@@ -375,7 +363,6 @@ impl Table {
     }
 
     /// 書けるパイプか。
-    #[flux_rs::spec(fn(&Self, u64, &Rules) -> Result<&Pipe, Failure>)]
     fn read_pipe(&self, id: u64, rules: &Rules) -> Answer<&Pipe> {
         let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
         match rules.manner {
@@ -386,7 +373,6 @@ impl Table {
     }
 
     /// パイプへ `len` バイトを書くときに、待たずに入る分。
-    #[flux_rs::spec(fn(&Self, u64, usize, &Rules) -> Result<Room, Failure>)]
     pub(crate) fn vacancy(&self, id: u64, len: usize, rules: &Rules) -> Answer<Room> {
         self.read_pipe(id, rules)?.vacancy(len, rules.pipe)
     }
@@ -420,7 +406,6 @@ impl Table {
     }
 
     /// 実行するファイルを替えるときに閉じる記述子。
-    #[flux_rs::spec(fn(&Self) -> Vec<i32>)]
     pub(crate) fn closing(&self) -> Vec<i32> {
         let mut closing = Vec::new();
         for (fd, descriptor) in &self.descriptors {

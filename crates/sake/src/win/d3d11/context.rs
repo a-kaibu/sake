@@ -11,7 +11,6 @@ use crate::win::dxgi::object::{Face, Id, Kind, face, put};
 
 impl Dxgi {
     /// 面 `this` の文脈の番号。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<Id, End>)]
     pub(super) fn context(&self, api: &'static str, this: u32) -> Result<Id, End> {
         let id = self.id(api, this)?;
         let Kind::Child(Child::Context(_)) = self.object(id)?.kind else {

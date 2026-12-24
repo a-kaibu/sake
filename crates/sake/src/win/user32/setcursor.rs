@@ -49,7 +49,6 @@ pub(super) enum Choice {
 /// - 後: 左右は IDC_SIZEWE、上下は IDC_SIZENS、左上と右下は IDC_SIZENWSE、右上と左下は IDC_SIZENESW @test(sake::guests setcurdef::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 当たりはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 const fn sizing_arrow(hit: u32) -> Option<u32> {
     match hit {
         10 | 11 => Some(IDC_SIZEWE),
@@ -67,7 +66,6 @@ const fn sizing_arrow(hit: u32) -> Option<u32> {
 /// - 後: 大きさを変える当たりは、枠の無いウィンドウと題名の欄と大きさを変える枠のあるウィンドウなら向きの矢印、題名の欄だけのウィンドウなら IDC_ARROW。マウスのメッセージのある HTCLIENT はクラスのカーソル。他は IDC_ARROW @kani(user_pointed_cursor) @test(sake::guests setcurdef::the_default_host_matches_windows) @test(sake::guests classcur::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 様式も引数もどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Result<Choice, User32Case>)]
 const fn choice(style: u32, lparam: u32) -> Result<Choice, User32Case> {
     const SIZEABLE: u32 = WS_CAPTION | WS_THICKFRAME;
     let (hit, mouse) = (lparam & 0xFFFF, lparam >> 16);

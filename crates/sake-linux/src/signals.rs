@@ -58,7 +58,6 @@ impl Action {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (違う長さは拒む)
     #[must_use]
-    #[flux_rs::spec(fn(Abi, &[u8]) -> Option<Action>)]
     pub fn read(abi: Abi, bytes: &[u8]) -> Option<Action> {
         let (words, mask) = bytes.split_last_chunk::<8>()?;
         let [handler, flags, restorer] = *abi.decode(words).as_array()?;
@@ -72,7 +71,6 @@ impl Action {
     ///
     /// 篩型で絞らない: 長さは [`Self::record`] で、並びの長さは型の上では見えない
     #[must_use]
-    #[flux_rs::spec(fn(Self, Abi) -> Vec<u8>)]
     pub fn bytes(self, abi: Abi) -> Vec<u8> {
         let mut bytes = abi.encode(&[self.handler, self.flags, self.restorer]);
         bytes.extend(self.mask.to_le_bytes());
@@ -113,7 +111,6 @@ impl AltStack {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (違う長さは拒む)
     #[must_use]
-    #[flux_rs::spec(fn(Abi, &[u8]) -> Option<AltStack>)]
     pub fn read(abi: Abi, bytes: &[u8]) -> Option<AltStack> {
         let [start, flags, size] = *abi.decode(bytes).as_array()?;
         Some(AltStack { start, flags: low32(flags), size })
@@ -126,7 +123,6 @@ impl AltStack {
     ///
     /// 篩型で絞らない: 長さは [`Self::record`] で、並びの長さは型の上では見えない
     #[must_use]
-    #[flux_rs::spec(fn(Self, Abi) -> Vec<u8>)]
     pub fn bytes(self, abi: Abi) -> Vec<u8> {
         abi.encode(&[self.start, u64::from(self.flags), self.size])
     }
@@ -137,7 +133,6 @@ impl AltStack {
     /// - 後: 配るときに外す旗が無く、`pointer` が先頭より上でバイト数以内なら `true` @test(signal_calls_match_linux)
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, u64) -> bool)]
     const fn holds(self, pointer: u64) -> bool {
         self.flags & AUTO_DISARM == 0 && pointer > self.start && pointer.wrapping_sub(self.start) <= self.size
     }
@@ -162,7 +157,6 @@ impl Change {
     /// - 後: 0 は足す、1 は外す、2 は置き換える @test(signal_calls_match_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(u32) -> Result<Change, Errno>)]
     pub const fn numbered(how: u32) -> Result<Change, Errno> {
         match how {
             0 => Ok(Change::Block),
@@ -272,7 +266,6 @@ impl Signals {
     ///
     /// 篩型で絞らない: 並びはどのビットの組でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn blocked(&self) -> u64 {
         self.blocked
     }
@@ -301,7 +294,6 @@ impl Signals {
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u64) -> AltStack)]
     pub const fn stack(&self, pointer: u64) -> AltStack {
         let state = if self.stack.size == 0 {
             DISABLED

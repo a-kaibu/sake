@@ -87,19 +87,16 @@ impl Lexer {
     }
 
     /// 置き場 `source` を、名前 `name` のソースとして読み始める。
-    #[flux_rs::spec(fn(u32, Name, Blame) -> Self)]
     pub const fn new(source: u32, name: Name, blame: Blame) -> Self {
         Self { source, at: 0, origin: 0, line: 1, name, last: (1, 1), quiet: false, gap: false, blame }
     }
 
     /// 今の位置の桁。
-    #[flux_rs::spec(fn(&Self) -> u32)]
     const fn column(&self) -> u32 {
         self.at.wrapping_sub(self.origin).wrapping_add(1)
     }
 
     /// 残り。
-    #[flux_rs::spec(fn(&Self, &Sources) -> &[u8])]
     fn rest<'a>(&self, sources: &'a Sources) -> &'a [u8] {
         sources.rest(self.source, self.at)
     }
@@ -125,7 +122,6 @@ impl Lexer {
     /// - 後: 2 か 3 @test(sake::guests d3dpremix::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 中身はどの値でも
-    #[flux_rs::spec(fn(&[u8]) -> Option<usize>)]
     const fn splice(rest: &[u8]) -> Option<usize> {
         match rest {
             [b'\\', b'\n', ..] => Some(2),
@@ -354,7 +350,6 @@ impl Lexer {
     }
 
     /// 次のバイトが `(` か。
-    #[flux_rs::spec(fn(&Self, &Sources) -> bool)]
     pub fn touches(&self, sources: &Sources) -> bool {
         self.rest(sources).first() == Some(&b'(')
     }
@@ -390,7 +385,6 @@ impl Lexer {
     }
 
     /// 文字の無い字句。
-    #[flux_rs::spec(fn(&Self, Kind, (u32, u32)) -> Token)]
     const fn empty(&self, kind: Kind, at: (u32, u32)) -> Token {
         Token {
             kind,
@@ -407,7 +401,6 @@ impl Lexer {
     /// - 後: 位置は最後の字句の次の桁 @test(sake::guests d3dpremix::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数が無い
-    #[flux_rs::spec(fn(&Self) -> Token)]
     pub const fn newline(&self) -> Token {
         self.empty(Kind::Newline, self.last)
     }

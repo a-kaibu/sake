@@ -51,7 +51,6 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Version>, io: IoId, file: Fi
 /// - 後: 版の情報の資源の中身。PE の印の無いファイルと資源の無い PE はそのエラー @test(sake::guests verother::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&str, &[u8]) -> Result<Result<Vec<u8>, WinError>, End>)]
 fn info_of(api: &'static str, file: &[u8]) -> Result<Result<Vec<u8>, WinError>, End> {
     if !signed(file) {
         return Ok(Err(NOT_IMAGE));
@@ -66,7 +65,6 @@ fn info_of(api: &'static str, file: &[u8]) -> Result<Result<Vec<u8>, WinError>, 
 }
 
 /// PE の印 (先頭の "MZ" と、位置 0x3C の指す "PE\0\0") があるか。
-#[flux_rs::spec(fn(&[u8]) -> bool)]
 fn signed(file: &[u8]) -> bool {
     if !file.starts_with(b"MZ") {
         return false;

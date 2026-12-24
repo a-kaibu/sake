@@ -182,7 +182,6 @@ impl Tabs {
     /// - 後: `at` より後ろの初めの位置。位置が尽きれば、最後の間隔の倍数。最後の間隔が 0 なら 1 だけ後ろ @kani(gdiplus_text_tabs) @test(sake::guests gdiplay::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Self, i64) -> i64)]
     pub(super) fn after(&self, at: i64) -> i64 {
         if let Some(stop) = self.stops.iter().find(|stop| at < **stop) {
             return *stop;
@@ -199,7 +198,6 @@ impl Tabs {
     /// - 後: タブは [`Tabs::after`]、他は送り幅だけ後ろ @test(sake::guests gdiplay::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Self, i64, &Letter) -> i64)]
     pub(super) fn step(&self, x: i64, letter: &Letter) -> i64 {
         if letter.role == Role::Tab { self.after(x) } else { x.saturating_add(letter.advance) }
     }
@@ -207,7 +205,6 @@ impl Tabs {
 
 impl Paragraph<'_> {
     /// 改行を含めた終わり。
-    #[flux_rs::spec(fn(&Self) -> usize)]
     fn end(&self) -> usize {
         self.letters.len().saturating_add(usize::from(self.feed))
     }
@@ -218,7 +215,6 @@ impl Paragraph<'_> {
     /// - 後: 終わりの空白を除いた幅。印と空白だけなら 0 @test(sake::guests gdiplay::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲の外の字は無い)
-    #[flux_rs::spec(fn(&Self, usize, usize, bool) -> i64)]
     fn width(&self, start: usize, end: usize, trailing: bool) -> i64 {
         let letters = self.letters.get(start..end.min(self.letters.len())).unwrap_or(&[]);
         let marked = letters.first().is_some_and(|letter| letter.role == Role::Mark);
@@ -243,7 +239,6 @@ impl Paragraph<'_> {
     /// - 後: 空白の後ろか、種類の組が許す所なら真。空白の前と、見えない字の後ろでは折り返さない。ダッシュの後ろだけは空白の前でも折り返す @test(sake::guests gdiplay::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲の外の字は無い)
-    #[flux_rs::spec(fn(&Self, usize, usize) -> bool)]
     fn opens(&self, start: usize, at: usize) -> bool {
         let (before, after) = (self.letters.get(start..at).unwrap_or(&[]), self.letters.get(at..).unwrap_or(&[]));
         let (Some(last), Some(first)) = (before.last(), after.first()) else { return false };
@@ -273,7 +268,6 @@ impl Paragraph<'_> {
     /// - 後: 改行しない空白の両側と、ダッシュの前では切らない (空白を挟んでも改行しない空白とは切り離さない)。ダッシュの後ろでは切る @test(sake::guests gdiplay::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲の外の字は無い)
-    #[flux_rs::spec(fn(&Self, usize, usize) -> bool)]
     fn cuts(&self, start: usize, at: usize) -> bool {
         let (before, after) = (self.letters.get(start..at).unwrap_or(&[]), self.letters.get(at..).unwrap_or(&[]));
         let adjacent = before.last().zip(after.first()).filter(|(last, first)| !last.blank() && !first.blank());
@@ -297,7 +291,6 @@ impl Paragraph<'_> {
     /// - 後: 見える字を少なくとも一つ入れる。残りが見えない字だけなら段落の終わり @test(sake::guests gdiplay::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置と幅はどの値でも (範囲の外の字は無い)
-    #[flux_rs::spec(fn(&Self, usize, i64) -> usize)]
     fn forced(&self, start: usize, room: i64) -> usize {
         let rest = self.letters.get(start..).unwrap_or(&[]);
         let mut x = 0;
@@ -323,7 +316,6 @@ impl Paragraph<'_> {
     /// - 後: `start` からの字が全て見えないなら `end` のまま @test(sake::guests gdiplay::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲の外の字は無い)
-    #[flux_rs::spec(fn(&Self, usize, usize) -> usize)]
     fn unhidden(&self, start: usize, end: usize) -> usize {
         let taken = self.letters.get(start..end).unwrap_or(&[]);
         match taken.iter().rposition(|letter| letter.role != Role::Hidden) {
@@ -344,7 +336,6 @@ impl Paragraph<'_> {
     /// - 後: 残りが入れば段落の終わり。入らなければ、終わりの空白を除いて入る最も後ろの折り返せる所、無ければ [`Paragraph::forced`] @test(sake::guests gdiplay::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置と幅はどの値でも (範囲の外の字は無い)
-    #[flux_rs::spec(fn(&Self, usize, Option<i64>) -> Result<usize, Untold>)]
     fn line_end(&self, start: usize, limit: Option<i64>) -> Result<usize, Untold> {
         let Some(limit) = limit else { return Ok(self.end()) };
         if self.marked() {
@@ -375,7 +366,6 @@ impl Paragraph<'_> {
     /// - 後: 入る行はそのまま。`more` なら点を置く。点の二倍が入らない幅には点を置かない @test(sake::guests gdiplay::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲の外の字は無い)
-    #[flux_rs::spec(fn(&Self, usize, bool) -> Result<(usize, i64), Untold>)]
     fn trim(&self, start: usize, more: bool) -> Result<(usize, i64), Untold> {
         let (stop, trailing, dots) = (self.letters.len(), self.asked.trailing, self.asked.dots.plain);
         let dotted = matches!(self.asked.trimming, Trimming::EllipsisCharacter | Trimming::EllipsisWord);
@@ -421,7 +411,6 @@ impl Paragraph<'_> {
     /// - 後: 語ごとなら入る最も後ろの折り返せる所。無いか字ごとなら入るだけの字で、少なくとも一つ @test(sake::guests gdiplay::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置と幅はどの値でも (範囲の外の字は無い)
-    #[flux_rs::spec(fn(&Self, usize, i64, bool) -> usize)]
     fn kept(&self, start: usize, room: i64, dotted: bool) -> usize {
         let words = matches!(self.asked.trimming, Trimming::Word | Trimming::EllipsisWord);
         let (mut x, mut ink) = (0, 0);
@@ -461,7 +450,6 @@ impl Paragraph<'_> {
     /// - 後: 後ろに字が無ければ真。語ごとなら [`Paragraph::opens`]、字ごとなら [`Paragraph::cuts`] @test(sake::guests gdiplay::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲の外の字は無い)
-    #[flux_rs::spec(fn(&Self, usize, usize, bool) -> bool)]
     fn parts(&self, start: usize, at: usize, words: bool) -> bool {
         let after = self.letters.get(at..).unwrap_or(&[]);
         match after.iter().position(|letter| !letter.blank()) {
@@ -477,7 +465,6 @@ impl Paragraph<'_> {
     /// - 後: 最後の `\` から後ろが入れば、後ろを残して頭から入るだけの字。他は頭と終わりから半分の幅ずつで、中ほどの字を少なくとも点の数だけ替える @test(sake::guests gdiplay::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置と幅はどの値でも (範囲の外の字は無い)
-    #[flux_rs::spec(fn(&Self, usize, i64) -> i64)]
     fn shortened(&self, start: usize, room: i64) -> i64 {
         let (letters, end) = (self.letters, self.end());
         let solid = letters.iter().rposition(|letter| !(letter.blank() || letter.role == Role::Hidden)).map_or(0, |last| last.saturating_add(1));
@@ -523,7 +510,6 @@ impl Paragraph<'_> {
 /// - 後: 改行ごとの段落。改行で終わる並びの後ろに空の段落は無い @test(sake::guests gdiplay::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&[Letter], &Asked) -> Vec<Paragraph>)]
 fn paragraphs<'a>(letters: &'a [Letter], asked: &'a Asked) -> Vec<Paragraph<'a>> {
     let mut found = Vec::new();
     let mut rest = letters;
@@ -545,7 +531,6 @@ fn paragraphs<'a>(letters: &'a [Letter], asked: &'a Asked) -> Vec<Paragraph<'a>>
 /// - 後: 入った行の数と字の数と最も広い行の幅、入った行の並び @test(every_short_text_is_laid_out) @test(sake::guests gdiplay::the_default_host_matches_windows) @test(sake::guests gdipmeas::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも
-#[flux_rs::spec(fn(&[Letter], &Asked) -> Result<(Fit, Vec<Shown>), Untold>)]
 pub(super) fn arrange(letters: &[Letter], asked: &Asked) -> Result<(Fit, Vec<Shown>), Untold> {
     let least = match asked.trimming {
         Trimming::None | Trimming::Character | Trimming::Word => None,

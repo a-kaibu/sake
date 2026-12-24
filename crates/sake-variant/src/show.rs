@@ -14,7 +14,6 @@ use super::digits::length;
 /// - 後: 規則はこのファイルの先頭。負の 0 は `0` で、無限と NaN は C ランタイムの綴り @test(sake::guests vardec::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(f64, Precise) -> String)]
 #[must_use]
 pub fn real(value: f64, precise: Precise) -> String {
     let sign = if value.is_sign_negative() { "-" } else { "" };
@@ -51,7 +50,6 @@ pub fn real(value: f64, precise: Precise) -> String {
 /// - 後: 足りない桁は 0 で補い、小数点の後の終わりの 0 は置いたまま。`places` が負なら 0 を後ろに足す @test(sake::guests vardec::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 桁の数は飽和の計算をするだけ
-#[flux_rs::spec(fn(&str, i32) -> String)]
 fn pointed(digits: &str, places: i32) -> String {
     let after = host_len(places.max(0).unsigned_abs());
     let zeros = host_len(places.min(0).unsigned_abs());
@@ -69,7 +67,6 @@ fn pointed(digits: &str, places: i32) -> String {
 /// - 後: 小数点の後の終わりの 0 は除き、0 は符号を付けない @test(sake::guests vardec::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(Decimal) -> String)]
 #[must_use]
 pub fn decimal(value: Decimal) -> String {
     let mut text = pointed(&value.value.to_string(), value.scale.cast_signed());

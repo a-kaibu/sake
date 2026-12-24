@@ -43,7 +43,6 @@ pub(super) struct Seat {
 /// - 後: 残りは 1 以上 2 未満の仮数の対数。0 と無限大も、指数の桁のとおりに分ける @test(sake::guests d3d8mip::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (ビットのまま読む)
-#[flux_rs::spec(fn(f32) -> (f32, f32))]
 fn logarithm(value: f32) -> (f32, f32) {
     let bits = value.to_bits();
     let [_, _, _, high] = (bits << 1).to_le_bytes();
@@ -57,7 +56,6 @@ impl Mips {
     /// - 後: 冒頭の規則の段。番号は一番小さい段まで。混ぜるなら次の段も @test(sake::guests d3d8mip::the_default_host_matches_windows) @kani(fixed3d_seats)
     ///
     /// 篩型で絞らない: 長さはどの値でも (段の端で止まる)
-    #[flux_rs::spec(fn(Self, (f32, f32)) -> Seat)]
     pub(super) fn seat(self, (value, share): (f32, f32)) -> Seat {
         let (power, rest) = logarithm(value);
         self.settled((power * share + self.bias) + rest * share)
@@ -69,7 +67,6 @@ impl Mips {
     /// - 後: 端で止めた位置の段 @kani(fixed3d_seats)
     ///
     /// 篩型で絞らない: 位置はどの値でも (段の端で止まる)
-    #[flux_rs::spec(fn(Self, f32) -> Seat)]
     pub(super) fn settled(self, place: f32) -> Seat {
         let place = place.max(self.least).min(f32::from(self.last));
         // 半分は小さい方へ丸める。

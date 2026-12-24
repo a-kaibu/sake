@@ -26,7 +26,6 @@ impl Windows {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, &Env, u32) -> Result<Look, End>)]
     pub(in crate::win) fn look(&self, env: &Env<'_>, addr: u32) -> Result<Look, End> {
         if (HIGH_FIRST..HIGH_END).contains(&addr) {
             return Ok(Look::Empty);
@@ -57,7 +56,6 @@ impl Windows {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, &Env, u32, u32) -> Result<bool, End>)]
     pub(in crate::win) fn readable(&self, env: &Env<'_>, addr: u32, size: u32) -> Result<bool, End> {
         let Some(pages) = Pages::covering(addr, size) else { return Ok(false) };
         let mut at = pages.first;

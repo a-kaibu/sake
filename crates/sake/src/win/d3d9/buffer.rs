@@ -74,7 +74,6 @@ impl Width {
     /// - 後: INDEX16 (101) か INDEX32 (102) の幅 @test(sake::guests d3d9copy::the_default_host_matches_windows) @kani(d3d9_index_widths)
     ///
     /// 篩型で絞らない: 語はどの値でも (分けるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     pub(super) const fn from_format(format: u32) -> Option<Self> {
         match format {
             101 => Some(Width::Short),

@@ -21,13 +21,11 @@ pub enum BadCall {
 }
 
 /// `value` のビットをそのまま u32 として。
-#[flux_rs::spec(fn(i32) -> u32)]
 const fn u(value: i32) -> u32 {
     value.cast_unsigned()
 }
 
 /// `value` のビットをそのまま i32 として。
-#[flux_rs::spec(fn(u32) -> i32)]
 const fn i(value: u32) -> i32 {
     value.cast_signed()
 }
@@ -55,7 +53,6 @@ struct Out {
 }
 
 /// 結果 `values` を先頭に置いた N 個の結果。
-#[flux_rs::spec(fn([i32; N]) -> Out)]
 fn out<const N: usize>(values: [i32; N]) -> Out {
     const { assert!(N <= MAX_RESULTS) };
     let mut all = [0; MAX_RESULTS];
@@ -66,7 +63,6 @@ fn out<const N: usize>(values: [i32; N]) -> Out {
 }
 
 /// (結果, 変えるフラグ, フラグの値) の三つの結果。
-#[flux_rs::spec(fn(u32, Update) -> Out)]
 fn update(result: u32, update: Update) -> Out {
     out([i(result), i(update.mask()), i(update.value())])
 }

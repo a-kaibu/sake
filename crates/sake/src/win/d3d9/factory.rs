@@ -28,7 +28,6 @@ pub static APIS: [Api; 1] = [
 /// - 後: 31・32・0x8000001f・0x80000020・220 なら真 @test(sake::guests d3d9caps::the_default_host_matches_windows) @kani(d3d9_versions)
 ///
 /// 篩型で絞らない: 版はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn known_version(version: u32) -> bool {
     matches!(version & 0x7FFF_FFFF, 31 | 32) || version == 220
 }
@@ -59,7 +58,6 @@ fn direct3d_create9(ctx: &mut Ctx<'_, '_, D3d9>, (version,): (u32,)) -> Result<R
 }
 
 /// 表の答えを返す。
-#[flux_rs::spec(fn(&str, Option<Answer>) -> Result<Reply, End>)]
 fn answered(api: &'static str, answer: Option<Answer>) -> Result<Reply, End> {
     answer.map(|answer| Reply::Return(answer.code())).ok_or(unsupported(api, D3d9Case::UnmeasuredCheck))
 }

@@ -35,7 +35,6 @@ pub(super) enum Found {
 /// - 後: A から Z は a から z、他はそのまま @kani(dwrite_locale_units)
 ///
 /// 篩型で絞らない: 単位はどの値でも
-#[flux_rs::spec(fn(u16) -> u16)]
 pub(super) const fn lower(unit: u16) -> u16 {
     match unit {
         0x41..=0x5A => unit.wrapping_add(0x20),
@@ -49,7 +48,6 @@ pub(super) const fn lower(unit: u16) -> u16 {
 /// - 後: `_` は `-`、他は [`lower`] @kani(dwrite_locale_units)
 ///
 /// 篩型で絞らない: 単位はどの値でも
-#[flux_rs::spec(fn(u16) -> u16)]
 pub(super) const fn folded(unit: u16) -> u16 {
     if unit == UNDERSCORE { HYPHEN } else { lower(unit) }
 }
@@ -72,7 +70,6 @@ impl Part {
     /// - 後: 英字か数字を一つ増やすか、他の単位を含む印を立てた数え方 @kani(dwrite_locale_units)
     ///
     /// 篩型で絞らない: 単位はどの値でも
-    #[flux_rs::spec(fn(Self, u16) -> Self)]
     pub(super) const fn with(self, unit: u16) -> Part {
         match lower(unit) {
             0x61..=0x7A => Part { letters: self.letters.saturating_add(1), ..self },
@@ -87,7 +84,6 @@ impl Part {
     /// - 後: 英字が `count` で、他に何も無ければ真 @kani(dwrite_locale_units)
     ///
     /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, usize) -> bool)]
     pub(super) const fn only_letters(self, count: usize) -> bool {
         self.letters == count && self.digits == 0 && !self.other
     }
@@ -133,7 +129,6 @@ impl Stage {
     /// - 後: 最初は一文字か言語。言語の後は `-` に続く文字の種類・国・一文字、文字の種類の後は `-` に続く国・一文字、一文字と国の後はどちらの区切りでも 1 から 8 文字 @kani(dwrite_locale_stages) @test(sake::guests dwlocale::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 区切りの単位はどの値でも
-    #[flux_rs::spec(fn(Self, Option<u16>, Part) -> Option<Self>)]
     pub(super) const fn after(self, joint: Option<u16>, part: Part) -> Option<Stage> {
         let hyphen = matches!(joint, Some(HYPHEN));
         match self {
@@ -154,7 +149,6 @@ impl Stage {
 /// - 後: 空か、84 単位までで [`Stage::after`] を辿って一文字の部分の直後でない所で終わるなら真 @kani(dwrite_locale_shapes) @test(sake::guests dwlocale::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの並びでも (段を辿るだけ)
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 pub(super) fn shaped(name: &[u16]) -> bool {
     if name.is_empty() {
         return true;
@@ -187,7 +181,6 @@ pub(super) fn shaped(name: &[u16]) -> bool {
 /// - 後: 空か、`-` か `_` で区切った 1 から 8 文字の英数字の部分の並びで、最初の部分が英字だけなら真 (長さの上限は無い) @kani(dwrite_locale_tags) @test(sake::guests dwlocale::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの並びでも (部分を数えるだけ)
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 pub(super) fn tagged(name: &[u16]) -> bool {
     if name.is_empty() {
         return true;
@@ -214,7 +207,6 @@ pub(super) fn tagged(name: &[u16]) -> bool {
 /// - 後: 大文字と小文字を区別せずに、[`NATIVE`] のどれかと同じか、その後に `-` が続くなら真 @test(native_digits_follow_the_language) @test(sake::guests dwlocale::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの並びでも (表と比べるだけ)
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 pub(super) fn native(name: &[u16]) -> bool {
     for language in NATIVE {
         let mut rest = name;

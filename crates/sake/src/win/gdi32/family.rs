@@ -41,7 +41,6 @@ impl Handles {
     /// # 契約
     /// - 拒む: 番号が尽きていれば `None`
     /// - 後: 次の番号に種類の番号を足したハンドル @kani(gdi_handle_families)
-    #[flux_rs::spec(fn(&Self, Family) -> Option<Hgdi>)]
     pub(super) const fn coming(&self, family: Family) -> Option<Hgdi> {
         match self.next.checked_add(family.bits()) {
             Some(handle) => Some(Hgdi(handle)),
@@ -54,7 +53,6 @@ impl Handles {
     /// # 契約
     /// - 拒む: 番号が尽きれば `None`
     /// - 後: 前のどのハンドルとも重ならない番号 @kani(gdi_handle_families)
-    #[flux_rs::spec(fn(&Self) -> Option<Self>)]
     pub(super) const fn advanced(&self) -> Option<Handles> {
         match self.next.checked_add(HANDLE_STEP) {
             Some(next) => Some(Handles { next }),
@@ -68,7 +66,6 @@ impl Handles {
     /// - 後: 最初の番号から次の番号の前までなら `true` @test(sake::guests gdigone::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (範囲を見るだけ)
-    #[flux_rs::spec(fn(&Self, Hgdi) -> bool)]
     pub(super) const fn covers(&self, handle: Hgdi) -> bool {
         handle.0 >= FIRST_HANDLE && handle.0 < self.next
     }
@@ -98,7 +95,6 @@ impl Family {
     /// - 後: [`Family::bits`] の逆 @kani(gdi_handle_families)
     ///
     /// 篩型で絞らない: 番号はどの値でも (種類の番号でなければ None)
-    #[flux_rs::spec(fn(Hgdi) -> Option<Self>)]
     pub(super) const fn from_handle(handle: Hgdi) -> Option<Family> {
         match handle.0 % HANDLE_STEP {
             0 => Some(Family::Dc),
@@ -115,7 +111,6 @@ impl Family {
     ///
     /// # 契約
     /// - 後: オブジェクトの種類 @test(sake::guests gdigone::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Object) -> Self)]
     pub(super) const fn of(object: &Object) -> Family {
         match object {
             Object::Dc(_) => Family::Dc,
@@ -136,7 +131,6 @@ impl Gdi {
     /// - 後: 消したオブジェクトの種類 @test(sake::guests gdigone::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (範囲を見るだけ)
-    #[flux_rs::spec(fn(&Self, Hgdi) -> Option<Family>)]
     pub(super) fn gone(&self, handle: Hgdi) -> Option<Family> {
         if self.objects.contains_key(&handle) || !self.handles.covers(handle) {
             return None;

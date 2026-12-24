@@ -30,7 +30,6 @@ impl Ring {
     #[must_use]
     ///
     /// 篩型で絞らない: 容量はどの値でも (確保するだけ)
-    #[flux_rs::spec(fn(usize, u8) -> Ring)]
     pub fn new(capacity: usize, silence: u8) -> Ring {
         Ring { bytes: vec![0; capacity].into_boxed_slice(), read: 0, len: 0, silence, underrun: 0, dropped: 0 }
     }
@@ -42,7 +41,6 @@ impl Ring {
     #[must_use]
     ///
     /// 篩型で絞らない: 容量はどの値でも (欄を返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn capacity(&self) -> usize {
         self.bytes.len()
     }
@@ -54,7 +52,6 @@ impl Ring {
     #[must_use]
     ///
     /// 篩型で絞らない: 長さは容量以下だが欄の不変条件は型に出せない (new から push・pull の変形を辿るので絞らない)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub const fn len(&self) -> usize {
         self.len
     }
@@ -75,7 +72,6 @@ impl Ring {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn underrun(&self) -> u64 {
         self.underrun
     }
@@ -87,7 +83,6 @@ impl Ring {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn dropped(&self) -> u64 {
         self.dropped
     }

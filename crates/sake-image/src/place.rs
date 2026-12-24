@@ -44,7 +44,6 @@ impl Rect {
     ///
     /// 篩型で絞らない: 位置はどの値でも (はみ出せば拒む)
     #[must_use]
-    #[flux_rs::spec(fn(Self, Rect) -> Option<Rect>)]
     pub fn part(self, inner: Rect) -> Option<Rect> {
         if !self.size.holds(inner) {
             return None;
@@ -61,7 +60,6 @@ impl Size {
     ///
     /// 篩型で絞らない: 位置はどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(Self, Rect) -> bool)]
     pub const fn holds(self, rect: Rect) -> bool {
         // 右端 = x + 幅 が桁あふれしないよう、残りの幅と比べる。
         rect.x <= self.width && rect.size.width <= self.width.wrapping_sub(rect.x) && rect.y <= self.height && rect.size.height <= self.height.wrapping_sub(rect.y)
@@ -74,7 +72,6 @@ impl Size {
     ///
     /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> Rect)]
     pub const fn full(self) -> Rect {
         Rect { x: 0, y: 0, size: self }
     }
@@ -86,7 +83,6 @@ impl Size {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self, Self) -> bool)]
     pub const fn covers(self, other: Size) -> bool {
         self.width >= other.width && self.height >= other.height
     }
@@ -99,7 +95,6 @@ impl Size {
 /// - 後: 裏返しても長さの中 @kani(turned_rectangles_show_the_same_pixels)
 ///
 /// 篩型で絞らない: 位置はどの値でも (はみ出せば拒む)
-#[flux_rs::spec(fn(bool, u32, u32, u32) -> Option<u32>)]
 fn mirrored(flip: bool, length: u32, start: u32, count: u32) -> Option<u32> {
     let rest = length.checked_sub(start)?.checked_sub(count)?;
     Some(if flip { rest } else { start })
@@ -114,7 +109,6 @@ impl Turn {
     ///
     /// 篩型で絞らない: 全ての語を受ける
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Self)]
     pub const fn of_options(options: u32) -> Turn {
         let (swap, across, down) = match options & 3 {
             0 => (false, false, false),
@@ -132,7 +126,6 @@ impl Turn {
     ///
     /// 篩型で絞らない: 向きの値だけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub const fn swaps(self) -> bool {
         self.swap
     }
@@ -144,7 +137,6 @@ impl Turn {
     ///
     /// 篩型で絞らない: 向きの値だけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub const fn across(self) -> bool {
         self.across
     }
@@ -156,7 +148,6 @@ impl Turn {
     ///
     /// 篩型で絞らない: 向きの値だけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub const fn down(self) -> bool {
         self.down
     }
@@ -168,7 +159,6 @@ impl Turn {
     ///
     /// 篩型で絞らない: 向きの値だけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub const fn keeps(self) -> bool {
         !self.swap && !self.across && !self.down
     }
@@ -180,7 +170,6 @@ impl Turn {
     ///
     /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(Self, Size) -> Size)]
     pub const fn size(self, size: Size) -> Size {
         if self.swap { Size { width: size.height, height: size.width } } else { size }
     }
@@ -193,7 +182,6 @@ impl Turn {
     ///
     /// 篩型で絞らない: 位置はどの値でも (はみ出せば拒む)
     #[must_use]
-    #[flux_rs::spec(fn(Self, Size, Rect) -> Option<Rect>)]
     pub fn source(self, source: Size, shown: Rect) -> Option<Rect> {
         let (x, y) = if self.swap { (shown.y, shown.x) } else { (shown.x, shown.y) };
         let size = self.size(shown.size);
@@ -207,7 +195,6 @@ impl Turn {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (足りない画素は 0)
     #[must_use]
-    #[flux_rs::spec(fn(Self, Format, Size, &[u8]) -> Vec<u8>)]
     pub fn pixels(self, format: Format, size: Size, source: &[u8]) -> Vec<u8> {
         match format.bits() {
             8 => self.cells::<1>(size, source),
@@ -230,7 +217,6 @@ impl Turn {
     /// - 後: 画素 (x, y) は元の [`Turn::source`] の画素 @test(turns_match_the_measured_pictures)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (足りない画素は 0)
-    #[flux_rs::spec(fn(Self, Size, &[u8]) -> Vec<u8>)]
     fn cells<const N: usize>(self, size: Size, source: &[u8]) -> Vec<u8> {
         let (width, height) = (index(size.width), index(size.height));
         let (cells, _) = source.as_chunks::<N>();
@@ -258,7 +244,6 @@ const _: () = assert!(usize::BITS >= u32::BITS, "番目が 32 ビットより狭
 /// - 後: 同じ数 @test(turns_match_the_measured_pictures) @kani(counts_become_indices)
 ///
 /// 篩型で絞らない: 全ての値を受ける
-#[flux_rs::spec(fn(u32) -> usize)]
 pub(crate) fn index(count: u32) -> usize {
     let [a, b, c, d] = count.to_le_bytes();
     usize::from(u16::from_le_bytes([c, d])).wrapping_shl(16) | usize::from(u16::from_le_bytes([a, b]))
@@ -270,7 +255,6 @@ pub(crate) fn index(count: u32) -> usize {
 /// - 後: 行ごとに `width` 個の値 @test(turns_match_the_measured_pictures)
 ///
 /// 篩型で絞らない: ビット数はどの値でも (8 を超えれば 8 とみなす)
-#[flux_rs::spec(fn(u8, u32, &[u8]) -> Vec<u8>)]
 fn spread(bits: u8, width: u32, source: &[u8]) -> Vec<u8> {
     let bits = u32::from(bits.clamp(1, 8));
     let row = index(width).wrapping_mul(index(bits)).div_ceil(8).max(1);
@@ -297,7 +281,6 @@ fn spread(bits: u8, width: u32, source: &[u8]) -> Vec<u8> {
 /// - 後: 行ごとに詰めた画素。端数のビットは 0 @test(turns_match_the_measured_pictures)
 ///
 /// 篩型で絞らない: ビット数はどの値でも (8 を超えれば 8 とみなす)
-#[flux_rs::spec(fn(u8, u32, &[u8]) -> Vec<u8>)]
 fn pack(bits: u8, width: u32, source: &[u8]) -> Vec<u8> {
     let bits = u32::from(bits.clamp(1, 8));
     let per = 8_u32.checked_div(bits).unwrap_or(1);
@@ -357,7 +340,6 @@ pub fn copy_row(format: Format, source: &[u8], x: u32, width: u32, target: &mut 
 /// - 後: 端数が無ければ 0xff @test(rows_copy_from_any_pixel)
 ///
 /// 篩型で絞らない: 幅はどの値でも
-#[flux_rs::spec(fn(Format, u32) -> u8)]
 #[must_use]
 pub fn last_mask(format: Format, width: u32) -> u8 {
     // 幅の桁あふれは 8 の倍数だけ動かすので、端数は変わらない。
@@ -372,7 +354,6 @@ pub fn last_mask(format: Format, width: u32) -> u8 {
 /// - 後: 上のバイトの残りと下のバイトの頭を継いだ値 @kani(shifted_bytes_join_their_neighbors)
 ///
 /// 篩型で絞らない: 16 以上なら 0
-#[flux_rs::spec(fn(u8, u8, u32) -> u8)]
 fn joined(high: u8, low: u8, shift: u32) -> u8 {
     let [out, _] = u16::from_be_bytes([high, low]).checked_shl(shift).unwrap_or(0).to_be_bytes();
     out

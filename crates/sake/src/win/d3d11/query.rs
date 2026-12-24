@@ -42,7 +42,6 @@ enum Progress {
 /// - 後: D3D11_QUERY の 16 種の大きさ @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_query_sizes)
 ///
 /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 pub(super) const fn size(kind: u32) -> Option<u32> {
     match kind {
         0 | 5 | 7 | 9 | 11 | 13 | 15 => Some(4),
@@ -69,7 +68,6 @@ impl Query {
     /// - 後: 出来事は 1、時刻は End の時の QueryPerformanceCounter の値、途切れは QueryPerformanceFrequency の値と 0 (後ろの詰め物は書かない)、他は 0 @test(sake::guests d3d11use::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 時計はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self, u64) -> Option<Vec<u8>>)]
     fn answer(&self, ended: u64) -> Option<Vec<u8>> {
         Some(match self.kind {
             0 => 1u32.to_le_bytes().to_vec(),
@@ -82,7 +80,6 @@ impl Query {
 
 impl Dxgi {
     /// 面 `this` の問い合わせの番号と状態。
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<(Id, &Query), End>)]
     fn query(&self, api: &'static str, this: u32) -> Result<(Id, &Query), End> {
         let id = self.id(api, this)?;
         let Kind::Child(Child::Query(query)) = &self.object(id)?.kind else {

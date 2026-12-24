@@ -62,7 +62,6 @@ pub(super) enum Key {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 鍵はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Key) -> Option<Set>)]
 pub(super) fn set_of(key: Key) -> Option<Set> {
     for (charset, page, bits) in CHARSETS {
         let same = match key {
@@ -84,7 +83,6 @@ pub(super) fn set_of(key: Key) -> Option<Set> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 語はどの値でも
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn oem_bits(bits: u32) -> u32 {
     if bits >= 0x1_0000 { bits } else { OEM_BITS }
 }
@@ -107,7 +105,6 @@ pub(super) enum Place {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号はどの値でも (測っていない番号は `Unmeasured`)
-#[flux_rs::spec(fn(u32, CodePage) -> Place)]
 pub(super) fn place(locale: u32, pages: CodePage) -> Place {
     let [low, high, sort, top] = locale.to_le_bytes();
     let primary = u16::from_le_bytes([low, high]) & 0x3FF;

@@ -104,7 +104,6 @@ const fn fresh(kind: Kind) -> Marks {
 /// - 後: 種類の印の [`Attributes::set`] @test(sake::guests fileattr::the_default_host_matches_windows) @kani(set_attributes_by_kind)
 ///
 /// 篩型で絞らない: 立つ所はどの値でも (捨てるだけ)
-#[flux_rs::spec(fn(Kind, u32) -> Option<Marks>)]
 const fn marks_of(kind: Kind, bits: u32) -> Option<Marks> {
     match kind {
         Kind::File => Some(Marks::File(Attributes::set(bits))),

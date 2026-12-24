@@ -11,7 +11,6 @@ const LOGPIXELSY: i32 = 96;
 /// - 後: x と cx は MulDiv(値, 横, 4)、y と cy は MulDiv(値, 縦, 8) (Windows 実機 guest/dialog.golden の map と子の rect) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_dialog_units_to_pixels)
 ///
 /// 篩型で絞らない: 値はどの値でも (MulDiv で計算する)
-#[flux_rs::spec(fn([i32; 4], (i32, i32)) -> [i32; 4])]
 #[must_use]
 pub fn to_pixels([x, y, cx, cy]: [i32; 4], (across, down): (i32, i32)) -> [i32; 4] {
     [mul_div(x, across, 4), mul_div(y, down, 8), mul_div(cx, across, 4), mul_div(cy, down, 8)]
@@ -24,7 +23,6 @@ pub fn to_pixels([x, y, cx, cy]: [i32; 4], (across, down): (i32, i32)) -> [i32; 
 /// - 後: `low` + (`high` - `low` - `size`) / 2 (0 へ向けて切り捨て) @kani(user_dialog_centered)
 ///
 /// 篩型で絞らない: 値はどの値でも (64 ビットで計算して収まらなければ拒む)
-#[flux_rs::spec(fn(i32, i32, i32) -> Option<i32>)]
 #[must_use]
 pub fn centered(low: i32, high: i32, size: i32) -> Option<i32> {
     let room = i64::from(high).checked_sub(i64::from(low))?.checked_sub(i64::from(size))?;
@@ -38,7 +36,6 @@ pub fn centered(low: i32, high: i32, size: i32) -> Option<i32> {
 ///
 /// 篩型で絞らない: ポイントはどの値でも (MulDiv で計算する)
 #[must_use]
-#[flux_rs::spec(fn(u16) -> i32)]
 pub(super) fn font_height(points: u16) -> i32 {
     mul_div(i32::from(points), LOGPIXELSY, 72).saturating_neg()
 }

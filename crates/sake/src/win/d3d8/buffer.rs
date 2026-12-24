@@ -43,7 +43,6 @@ pub(super) struct Buffer {
 /// - 後: 知られた使い道で、置き場所が SYSTEMMEM までで、動的なら MANAGED でなければ真 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_buffer_usages)
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 pub(super) const fn placeable(usage: u32, pool: u32) -> bool {
     usage & !USAGES == 0 && pool <= POOL_SYSTEMMEM && !(pool == POOL_MANAGED && usage & USAGE_DYNAMIC != 0)
 }

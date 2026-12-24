@@ -14,7 +14,6 @@ use crate::win::user32::Hwnd;
 /// - 後: 今あるウィンドウのクライアント領域の幅と高さ @test(sake::guests d2dtarget::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<D2d1>, u32) -> Option<[u32; 2]>)]
 pub(super) fn client_size(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> Option<[u32; 2]> {
     let (width, height) = ctx.view().user32.window(hwnd)?.client.size();
     Some([width, height])
@@ -26,7 +25,6 @@ pub(super) fn client_size(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> Option<[u32; 2]
 /// - 後: 今ある、見えているウィンドウなら `true` @test(sake::guests d2dtarget::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<D2d1>, u32) -> bool)]
 pub(super) fn window_shown(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> bool {
     ctx.view().user32.window(hwnd).is_some_and(|window| window.visible)
 }

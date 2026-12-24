@@ -32,7 +32,6 @@ pub(super) enum Place {
 /// - 後: 装置の名前空間なら、最初の部分が `pipe` かで分ける。`\\localhost\pipe\` の下は [`Place::Host`]、他は [`Place::Elsewhere`] @test(pipe_names_read_like_windows) @test(sake::guests npname::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
-#[flux_rs::spec(fn(&[u16]) -> Result<Place, PathError>)]
 pub(super) fn place(text: &[u16]) -> Result<Place, PathError> {
     let doubled = text.first().copied().is_some_and(separator) && text.get(1).copied().is_some_and(separator);
     if !doubled {
@@ -64,7 +63,6 @@ pub(super) fn place(text: &[u16]) -> Result<Place, PathError> {
 /// - 後: 部分をつなぐと区切りを除いた `text` になる @test(pipe_names_read_like_windows)
 ///
 /// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
-#[flux_rs::spec(fn(&[u16], bool) -> Vec<Vec<u16>>)]
 fn spread(text: &[u16], exact: bool) -> Vec<Vec<u16>> {
     let mut parts = Vec::new();
     let mut part = Vec::new();
@@ -86,7 +84,6 @@ fn spread(text: &[u16], exact: bool) -> Vec<Vec<u16>> {
 /// - 後: `.` と空の部分を除き、`..` で一つ戻し、終わりの点と空白を捨てた部分。区切りで終わる名前の後には空の部分がある @test(pipe_names_read_like_windows)
 ///
 /// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
-#[flux_rs::spec(fn(&[u16]) -> Result<Vec<Vec<u16>>, PathError>)]
 fn folded_parts(text: &[u16]) -> Result<Vec<Vec<u16>>, PathError> {
     let mut parts: Vec<Vec<u16>> = Vec::new();
     let mut open = false;
@@ -120,7 +117,6 @@ fn folded_parts(text: &[u16]) -> Result<Vec<Vec<u16>>, PathError> {
 /// - 後: 最初の部分が `pipe` なら、続く名前があれば [`Place::Pipe`]、無ければ [`Place::Root`]。他は [`Place::Device`] @test(pipe_names_read_like_windows)
 ///
 /// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
-#[flux_rs::spec(fn(&[Vec<u16>]) -> Result<Place, PathError>)]
 fn device(parts: &[Vec<u16>]) -> Result<Place, PathError> {
     let Some((first, rest)) = parts.split_first() else { return Ok(Place::Device(false)) };
     if ascii_eq(first, b"pipe") {

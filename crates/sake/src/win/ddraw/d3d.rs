@@ -42,14 +42,12 @@ pub(super) const DDERR_NO3D: u32 = 0x8876_02EB;
 pub(super) const DDERR_INVALIDSURFACETYPE: u32 = 0x8876_0064;
 
 /// RGB Emulation の IDirect3DDevice7 のオブジェクトを読む。HAL・T&L HAL で測った操作は [`any_device7`] を使う。
-#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Device7State, End>)]
 pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
     let device = any_device7(ddraw, api, this)?;
     if device.rasterizer == Rasterizer::Rgb { Ok(device) } else { Err(unsupported(api, DdrawCase::HardwareDevice)) }
 }
 
 /// レンダーステートと DrawPrimitive を測った、RGB Emulation か HAL の IDirect3DDevice7 のオブジェクトを読む。
-#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Device7State, End>)]
 pub(super) fn measured7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
     let device = any_device7(ddraw, api, this)?;
     match device.rasterizer {
@@ -59,7 +57,6 @@ pub(super) fn measured7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> R
 }
 
 /// どの描く仕組みでも、IDirect3DDevice7 のオブジェクトを読む。
-#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Device7State, End>)]
 pub(super) fn any_device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
     match ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Device7(state)) => Ok(state),
@@ -86,7 +83,6 @@ pub(super) fn any_device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this:
 }
 
 /// IDirect3D7 の持ち主の DirectDraw のインターフェイス。
-#[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
 pub(super) fn d3d7_owner(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
     match ctx.dll().objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Direct3d { owner, version: super::faces::Direct3dVersion::Seventh }) => Ok(*owner),
@@ -98,7 +94,6 @@ pub(super) fn d3d7_owner(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32)
 /// FVF の頂点一つの大きさ (バイト)。位置は XYZ (0x2) が 12・XYZRHW (0x4) が 16、
 /// NORMAL (0x10) は 12・DIFFUSE (0x40) は 4・SPECULAR (0x80) は 4、テクスチャは組ごとに 8。
 /// 分からない位置の形は 0 とする (実機は FVF 0 のバッファも作れる — d3d7vb.golden の cvb-fvf0)。
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(in crate::win) fn fvf_stride(fvf: u32) -> u32 {
     let position: u32 = match fvf & 0x0e {
         0x02 => 12,
@@ -117,7 +112,6 @@ pub(in crate::win) fn fvf_stride(fvf: u32) -> u32 {
 }
 
 /// IDirect3DVertexBuffer7 のオブジェクトの状態。
-#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&super::VertexBuffer7, End>)]
 fn vertex_buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a super::VertexBuffer7, End> {
     match ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::VertexBuffer7(state)) => Ok(state),
@@ -128,7 +122,6 @@ fn vertex_buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&
 
 /// 行列の積 — 引数×現在 の順で、各演算を単精度で丸めながら左から順に足す
 /// (MultiplyTransform と同じ規則 — 実機: d3d7xform.golden)。
-#[flux_rs::spec(fn(&[u32; 16], &[u32; 16]) -> [u32; 16])]
 pub(in crate::win) fn mat_mul(a: &[u32; 16], b: &[u32; 16]) -> [u32; 16] {
     let mut collected = Vec::with_capacity(16);
     for row in a.as_chunks::<4>().0 {

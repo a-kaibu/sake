@@ -125,7 +125,6 @@ impl Number {
     ///
     /// 篩型で絞らない: 番号はゲストの渡すどの値でも (範囲の外は拒む)
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Option<Number>)]
     pub const fn new(value: u32) -> Option<Number> {
         if value >= 1 && value <= COUNT { Some(Number(value)) } else { None }
     }
@@ -137,7 +136,6 @@ impl Number {
     ///
     /// 篩型で絞らない: 作るときに確かめた値を返すだけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn get(self) -> u32 {
         self.0
     }
@@ -263,7 +261,6 @@ impl Format {
     ///
     /// 篩型で絞らない: 決まった語の一つを返すだけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn flags(self) -> u32 {
         let always = SUPPORT_OPENGL | GENERIC_FORMAT;
         match (self.color, self.buffers) {
@@ -280,7 +277,6 @@ impl Format {
     ///
     /// 篩型で絞らない: 決まった組の一つを返すだけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> [(u8, u8); 3])]
     pub const fn channels(self) -> [(u8, u8); 3] {
         match self.color {
             Color::Bits32 | Color::Bits24 => [(8, 16), (8, 8), (8, 0)],
@@ -308,7 +304,6 @@ impl Format {
     /// # 契約
     /// - 後: 色のビット数。8 を超えない (色の形式でも同じ) @test(indexes_have_at_most_eight_bits)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u8)]
     ///
     /// 篩型で絞らない: 決まった数の一つを返すだけ
     pub const fn index_bits(self) -> u8 {
@@ -325,7 +320,6 @@ impl Format {
     ///
     /// 篩型で絞らない: ゲストの渡すどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(Self, f32) -> f32)]
     pub fn held_index(self, index: f32) -> f32 {
         let fixed = truncated(index * 16.0).cast_unsigned() & (self.index_mask() << 4 | 0xf);
         let [low, high, _, _] = fixed.to_le_bytes();
@@ -337,7 +331,6 @@ impl Format {
     /// # 契約
     /// - 後: 下から [`Format::index_bits`] 個のビット @test(indexes_have_at_most_eight_bits)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     ///
     /// 篩型で絞らない: 決まった数の一つを返すだけ
     pub const fn index_mask(self) -> u32 {
@@ -354,7 +347,6 @@ impl Format {
     ///
     /// 篩型で絞らない: 決まった組の一つを返すだけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> (u8, [u8; 4]))]
     pub const fn accum(self) -> Accum {
         match (self.color, self.kind) {
             (Color::Bits32 | Color::Bits24 | Color::Bits16 | Color::Bits8 | Color::Bits4, Kind::Index) => (0, [0; 4]),
@@ -374,7 +366,6 @@ impl Format {
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> [u8; _])]
     pub const fn descriptor(self) -> [u8; DESCRIPTOR_LEN] {
         let [f0, f1, f2, f3] = self.flags().to_le_bytes();
         let [(red, red_at), (green, green_at), (blue, blue_at)] = self.channels();
@@ -425,7 +416,6 @@ impl Wanted {
     /// # 契約
     /// - 後: 並びの位置の欄 @test(the_measured_choices_follow)
     #[must_use]
-    #[flux_rs::spec(fn(&[u8; _]) -> Wanted)]
     pub const fn read(bytes: &[u8; DESCRIPTOR_LEN]) -> Wanted {
         let [_, _, _, _, f0, f1, f2, f3, pixel_type, color, _, _, _, _, _, _, alpha, _, accum, _, _, _, _, depth, ..] = *bytes;
         Wanted { flags: u32::from_le_bytes([f0, f1, f2, f3]), pixel_type, color, alpha, accum, depth }
@@ -439,7 +429,6 @@ impl Wanted {
     ///
     /// 篩型で絞らない: 和の上限は証明 gl_format_choice が確かめる
     #[must_use]
-    #[flux_rs::spec(fn(Self, Format) -> u32)]
     pub const fn distance(self, format: Format) -> u32 {
         let twice = self.flags & DOUBLEBUFFER != 0 && self.flags & DOUBLEBUFFER_DONTCARE == 0;
         let buffers: u32 = if twice && matches!(format.buffers, Buffers::Single) { 2 } else { 0 };

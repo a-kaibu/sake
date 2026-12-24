@@ -135,7 +135,6 @@ pub(super) fn buried<'a>(d3d: &'a mut D3d8, api: &'static str, depth: u32) -> Re
 /// - 後: D24S8 と D24X8 は 24 ビット、D16 は 16 ビット @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<Grain>)]
 pub(super) const fn grain(format: u32) -> Option<Grain> {
     match format {
         75 | 77 => Some(Grain::TwentyFour),
@@ -273,7 +272,6 @@ struct Plan {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(&D3d8, &str, u32, (u32, u32)) -> Result<Option<Plan>, End>)]
 fn planned(d3d: &D3d8, api: &'static str, this: u32, (kind, count): (u32, u32)) -> Result<Option<Plan>, End> {
     let shader = d3d.device(api, this)?.state.word(Key::VertexShader, 0);
     if kind == 0 || (count == 0 && Shape::of(kind).is_some()) {
@@ -296,7 +294,6 @@ fn planned(d3d: &D3d8, api: &'static str, this: u32, (kind, count): (u32, u32)) 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d8, &str, u32) -> Result<Stream, End>)]
 pub(super) fn stream(d3d: &D3d8, api: &'static str, this: u32) -> Result<Stream, End> {
     let state = &d3d.device(api, this)?.state;
     match state.word(Key::Stream(0), 0) {

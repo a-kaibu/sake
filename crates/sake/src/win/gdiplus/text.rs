@@ -88,7 +88,6 @@ enum Sign {
 /// - 後: 印の後ろの `&` は字、空白は行の終わりでも幅に数える空白 @test(sake::guests gdiplay::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文章はどの単位の並びでも
-#[flux_rs::spec(fn(&[u16], bool) -> Vec<Sign>)]
 fn signs(units: &[u16], hotkeys: bool) -> Vec<Sign> {
     let mut marked = false;
     let mut found = Vec::new();
@@ -138,7 +137,6 @@ impl Hint {
     /// - 後: 1 から 5 の順の滑らかさ @kani(gdiplus_text_hints)
     ///
     /// 篩型で絞らない: 番号はどの値でも (場合を分けるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Hint>)]
     const fn given(value: u32) -> Option<Hint> {
         match value {
             1 => Some(Hint::Solid),
@@ -158,7 +156,6 @@ impl Hint {
     /// - 後: 初めの文章が既定なら、画面の設定 (guest/spi.golden の 1 と 2) の ClearType。他は、設定によらず白黒 @kani(gdiplus_text_hints) @test(sake::guests gdipauto::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 滑らかさはどの値でも (場合を分けるだけ)
-    #[flux_rs::spec(fn(Option<Hint>) -> Hint)]
     const fn system(first: Option<Hint>) -> Hint {
         match first {
             None => Hint::Color,
@@ -187,7 +184,6 @@ struct Text<'a> {
 
 impl Text<'_> {
     /// 並べ方の旗 `flag` があるか。
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     const fn has(&self, flag: u32) -> bool {
         self.format.flags & flag != 0
     }
@@ -199,7 +195,6 @@ impl Text<'_> {
     /// - 後: [`Text::glyph`] の幅 @test(sake::guests gdipmeas::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 字はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&Self, u16) -> Result<Advance, GdiplusCase>)]
     fn advance(&self, unit: u16) -> Result<Advance, GdiplusCase> {
         self.glyph(self.found(unit)?).ok_or(GdiplusCase::AbsentGlyph)
     }
@@ -211,7 +206,6 @@ impl Text<'_> {
     /// - 後: 0 でない番号 @test(sake::guests gdipmeas::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 字はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&Self, u16) -> Result<u16, GdiplusCase>)]
     fn found(&self, unit: u16) -> Result<u16, GdiplusCase> {
         glyph_of(self.font.1, u32::from(unit)).filter(|glyph| *glyph != 0).ok_or(GdiplusCase::AbsentGlyph)
     }
@@ -223,7 +217,6 @@ impl Text<'_> {
     /// - 後: hmtx の送り幅 (表より後ろのグリフは最後の幅)。太らせるのは輪郭のあるグリフだけ @test(sake::guests gdipmeas::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも
-    #[flux_rs::spec(fn(&Self, u16) -> Option<Advance>)]
     fn glyph(&self, glyph: u16) -> Option<Advance> {
         let (file, face) = self.font;
         let units = face.advances.get(usize::from(glyph)).or(face.advances.last()).copied()?;
@@ -238,7 +231,6 @@ impl Text<'_> {
     /// - 後: [`Ruler::sum`] の答えと、字ごとの [`Ruler::summed`] の幅 @test(sake::guests gdipsize::the_default_host_matches_windows) @test(sake::guests gdiplay::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅は書体の値でどの値でも
-    #[flux_rs::spec(fn(&Self) -> Result<Option<(Size, Vec<i32>)>, GdiplusCase>)]
     fn summed(&self) -> Result<Option<(Size, Vec<i32>)>, GdiplusCase> {
         let simple = |sign: &Sign| match sign {
             Sign::Plain(unit) => traits_of(*unit).is_some_and(|traits| traits.simple),
@@ -269,7 +261,6 @@ impl Text<'_> {
     /// # 契約
     /// - 拒む: 面に無い字なら `AbsentGlyph`、測っていない字なら `UnmeasuredLetter`、幅が 32 ビットに入らなければ `OversizedText`
     /// - 後: 改行しない空白の幅は、空白の幅 @test(sake::guests gdiplay::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, Sign) -> Result<Letter, GdiplusCase>)]
     fn letter(&self, sign: Sign) -> Result<Letter, GdiplusCase> {
         let (role, drawn) = match sign {
             Sign::Mark => (Role::Mark, None),
@@ -299,7 +290,6 @@ impl Text<'_> {
     /// - 後: [`Ruler::laid`] の幅 @test(sake::guests gdipsize::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも
-    #[flux_rs::spec(fn(&Self, Advance, bool) -> Result<i64, GdiplusCase>)]
     fn laid(&self, width: Advance, tracked: bool) -> Result<i64, GdiplusCase> {
         let laid = self.ruler.laid(width, tracked);
         if laid < 0 { Err(GdiplusCase::OversizedText) } else { Ok(laid) }
@@ -343,7 +333,6 @@ impl Text<'_> {
     /// # 契約
     /// - 拒む: 測っていない字・書体に無い字・測っていない削り方・大き過ぎる長さなら、その場合
     /// - 後: [`layout::arrange`] の割り付けの [`Ruler::boxed`] の答えと、入った行 @test(sake::guests gdiplay::the_default_host_matches_windows) @test(sake::guests gdipmeas::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> Result<(Size, Laid), GdiplusCase>)]
     fn arranged(&self) -> Result<(Size, Laid), GdiplusCase> {
         let [_, _, width, height] = self.place.rect;
         let limit = match self.ruler.room(width) {

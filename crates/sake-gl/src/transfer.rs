@@ -49,7 +49,6 @@ impl Change<'_> {
     ///
     /// 篩型で絞らない: どの番号でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, f64) -> [f32; 4])]
     pub fn color_of_index(&self, value: f64) -> [f32; 4] {
         self.maps.color(self.shifted(value))
     }
@@ -61,7 +60,6 @@ impl Change<'_> {
     ///
     /// 篩型で絞らない: どの色でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, [f64; 4]) -> [f64; 4])]
     pub fn color(&self, color: [f64; 4]) -> [f64; 4] {
         let ([red, green, blue, alpha], [by_red, by_green, by_blue, by_alpha]) = (color, self.transfer.color);
         let changed = [(red, by_red), (green, by_green), (blue, by_blue), (alpha, by_alpha)].map(|(value, by)| (value * f64::from(by.scale) + f64::from(by.bias)).clamp(0.0, 1.0));

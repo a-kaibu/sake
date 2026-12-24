@@ -44,7 +44,6 @@ impl Refresh {
     /// - 後: [`Refresh::pass`] が真になる最も早い時刻 @kani(user_refresh_pass)
     ///
     /// 篩型で絞らない: 時刻はどの値でも
-    #[flux_rs::spec(fn(Self) -> u64)]
     pub(super) const fn next(self) -> u64 {
         self.0
     }

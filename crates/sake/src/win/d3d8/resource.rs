@@ -30,7 +30,6 @@ impl Face {
     ///
     /// # 契約
     /// - 後: 自分のインターフェイスと、親のインターフェイス @test(sake::guests d3d8caps::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_kind_identities)
-    #[flux_rs::spec(fn(Self) -> &[Guid])]
     pub(super) const fn identities(self) -> &'static [Guid] {
         match self {
             Face::Factory => &[[0x1DD9_E8DA, 0x4D40_1C77, 0xFE98_CFB0, 0x1295_FFFD]],
@@ -179,7 +178,6 @@ pub(super) fn pre_load(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) -> Result<R
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d8, &str, u32) -> Result<bool, End>)]
 fn managed(d3d: &D3d8, api: &'static str, this: u32) -> Result<bool, End> {
     match &d3d.object(api, this)?.kind {
         Kind::Texture(texture) => Ok(texture.first().ok_or(state("段の無いテクスチャ"))?.pool == POOL_MANAGED),

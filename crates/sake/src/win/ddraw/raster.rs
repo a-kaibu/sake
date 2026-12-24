@@ -13,7 +13,6 @@ use super::desc::{Layout, Tlvertex};
 const SHIFT: u32 = 32;
 
 /// f32 のビットから固定小数点 (値 × 2^32) へ。仮数の切り捨てが要るほど小さい値は丸める (実用の座標では起きない)。
-#[flux_rs::spec(fn(u32) -> Option<i128>)]
 pub(super) fn fixed(bits: u32) -> Option<i128> {
     let sign = bits >> 31;
     let exp = (bits >> 23) & 0xff;
@@ -53,14 +52,12 @@ pub(super) struct Vertex {
 }
 
 /// 頂点の 32 バイトから読む。
-#[flux_rs::spec(fn(&[u8]) -> Option<Vertex>)]
 pub(super) fn vertex(bytes: &[u8]) -> Option<Vertex> {
     let raw = Tlvertex::read(bytes).ok()?;
     Some(Vertex { x: fixed(raw.sx)?, y: fixed(raw.sy)?, z: fixed(raw.sz).unwrap_or(0), zbits: raw.sz, color: raw.color, fog: raw.specular.checked_shr(24).unwrap_or(0) & 0xff, tu: fixed(raw.tu)?, tv: fixed(raw.tv)? })
 }
 
 /// 辺の関数: 頂点 a・b の結ぶ線と点 (px, py) の、符号付きの面積の二倍 (値 × 2^64)。
-#[flux_rs::spec(fn(&[Vertex; 3], usize, usize, i128, i128) -> Option<i128>)]
 fn edge(v: &[Vertex; 3], a: usize, b: usize, px: i128, py: i128) -> Option<i128> {
     let (va, vb) = (v.get(a)?, v.get(b)?);
     let first = va.x.checked_sub(px)?.checked_mul(vb.y.checked_sub(py)?)?;
@@ -69,14 +66,12 @@ fn edge(v: &[Vertex; 3], a: usize, b: usize, px: i128, py: i128) -> Option<i128>
 }
 
 /// 正の rational n/d を半分は下へ丸める (実機: d3d7tri.golden — 10.5 は 10、15.5 は 15)。
-#[flux_rs::spec(fn(i128, i128) -> Option<u32>)]
 fn round_half_down(n: i128, d: i128) -> Option<u32> {
     let twice = n.checked_mul(2)?.checked_add(d)?.checked_sub(1)?;
     u32::try_from(twice.checked_div(d.checked_mul(2)?)?).ok()
 }
 
 /// 正の rational n/d を半分は上へ丸める (重みの量子化 — 実機: d3d7tri.golden の gouraud)。
-#[flux_rs::spec(fn(i128, i128) -> Option<i128>)]
 fn round_half_up(n: i128, d: i128) -> Option<i128> {
     let twice = n.checked_mul(2)?.checked_add(d)?;
     twice.checked_div(d.checked_mul(2)?)
@@ -88,7 +83,6 @@ fn round_half_up(n: i128, d: i128) -> Option<i128> {
 const WEIGHT_BITS: u32 = 15;
 
 /// 画素での重み — 辺の関数の比を WEIGHT_BITS の固定小数点へ半分は上で量子化したもの。
-#[flux_rs::spec(fn([i128; 3], i128) -> Option<[i128; 3]>)]
 fn weights_of(edges: [i128; 3], area: i128) -> Option<[i128; 3]> {
     // edge と area は同じ 2^64 のスケールなので比は無次元。中か境界では符号はそろっている — 正に直す
     let mut weights: [i128; 3] = [0; 3];
@@ -102,7 +96,6 @@ fn weights_of(edges: [i128; 3], area: i128) -> Option<[i128; 3]> {
 /// 3 頂点の色を画素で内挿し、面の形式の生の値にする。重みは辺の関数の比を WEIGHT_BITS の
 /// 固定小数点へ半分は上で量子化し、8 ビットの桁を混ぜて幅へ半分は下で丸める
 /// (実機: d3d7tri.golden の gouraud — 全 28 画素で一致)。
-#[flux_rs::spec(fn(Format, &[Vertex; 3], [i128; 3], i128) -> Option<u32>)]
 fn shade(format: Format, v: &[Vertex; 3], edges: [i128; 3], area: i128) -> Option<u32> {
     let weights = weights_of(edges, area)?;
     let mut parts: [(i128, u32); 3] = [(0, 0); 3];
@@ -117,7 +110,6 @@ fn shade(format: Format, v: &[Vertex; 3], edges: [i128; 3], area: i128) -> Optio
 
 /// 重みと色の対から画素の生の値を混ぜる。重みは WEIGHT_BITS の固定小数点 (2^WEIGHT_BITS で 1)。
 /// 8 ビットの桁を重みで混ぜて、形式の幅へ半分は下で丸める (実機: d3d7tri.golden の gouraud)。
-#[flux_rs::spec(fn(Format, &[(i128, u32)]) -> Option<u32>)]
 fn blend(format: Format, parts: &[(i128, u32)]) -> Option<u32> {
     let mix = |shift: u32, max: i128| {
         let numerator = mixed_numerator(parts, shift)?;
@@ -131,7 +123,6 @@ fn blend(format: Format, parts: &[(i128, u32)]) -> Option<u32> {
 
 /// 重みと色の対から、チャンネルの混合の分子 (重み × チャンネルの和。8 ビット × 2^WEIGHT_BITS の
 /// スケール) を計算する。
-#[flux_rs::spec(fn(&[(i128, u32)], u32) -> Option<i128>)]
 fn mixed_numerator(parts: &[(i128, u32)], shift: u32) -> Option<i128> {
     let mut numerator: i128 = 0;
     for (weight, color) in parts {
@@ -142,7 +133,6 @@ fn mixed_numerator(parts: &[(i128, u32)], shift: u32) -> Option<i128> {
 }
 
 /// 重み付けられた 8 ビットのチャンネルを混ぜる。重みは WEIGHT_BITS の固定小数点。
-#[flux_rs::spec(fn(&[(i128, u32)], u32) -> Option<u32>)]
 fn mix8(parts: &[(i128, u32)], shift: u32) -> Option<u32> {
     round_half_down(mixed_numerator(parts, shift)?, 1i128.checked_shl(WEIGHT_BITS)?)
 }
@@ -170,7 +160,6 @@ pub(super) struct Texture<'a> {
 
 /// 面の形式の生の値を 8 ビットのチャンネルへ広げる。565 は桁を左に詰めるだけ
 /// (下の桁は埋めない — 実機: d3d7tex.golden で白い頂点色との変調が最下位ビットを落とす)。
-#[flux_rs::spec(fn(Format, u32) -> Option<(u32, u32, u32, u32)>)]
 fn expand(format: Format, raw: u32) -> Option<(u32, u32, u32, u32)> {
     let [r, g, b] = format.masks()?.unpack(raw, Widen::Zero);
     let alpha = match format {
@@ -183,7 +172,6 @@ fn expand(format: Format, raw: u32) -> Option<(u32, u32, u32, u32)> {
 }
 
 /// uv をアドレッシングの規則で写す (2^32 の固定小数点のまま)。
-#[flux_rs::spec(fn(u32, i128) -> i128)]
 fn address_uv(mode: u32, u: i128) -> i128 {
     const ONE: i128 = 1i128 << 32;
     match mode {
@@ -199,7 +187,6 @@ fn address_uv(mode: u32, u: i128) -> i128 {
 }
 
 /// テクセルをひとつ読む。
-#[flux_rs::spec(fn(&Texture, u32, u32) -> Option<(u32, u32, u32, u32)>)]
 fn texel_at(texture: &Texture<'_>, x: u32, y: u32) -> Option<(u32, u32, u32, u32)> {
     let raw = texture.plane.get(texture.bytes, x, y)?;
     expand(texture.format, raw)
@@ -207,7 +194,6 @@ fn texel_at(texture: &Texture<'_>, x: u32, y: u32) -> Option<(u32, u32, u32, u32
 
 /// テクスチャを重みで標本化する。uv は頂点の値を重みで混ぜ、テクセルの番号は
 /// u×幅の切り捨て (実機: d3d7tex.golden — 中心への最近ではなく切り捨て)。
-#[flux_rs::spec(fn(&Texture, &[Vertex; 3], [i128; 3]) -> Option<(u32, u32, u32, u32)>)]
 fn sample(texture: &Texture<'_>, v: &[Vertex; 3], weights: [i128; 3]) -> Option<(u32, u32, u32, u32)> {
     // tu・tv は 2^32 の固定小数点、重みは 2^15 — 積を足して 2^15 で割り 2^32 のスケールに戻す
     let (mut u_acc, mut v_acc): (i128, i128) = (0, 0);
@@ -276,7 +262,6 @@ fn sample(texture: &Texture<'_>, v: &[Vertex; 3], weights: [i128; 3]) -> Option<
 }
 
 /// 8 ビットのチャンネルを面の形式の生の値に収める。桁は上のビットを取る (切り捨て)。
-#[flux_rs::spec(fn(Format, u32, u32, u32) -> Option<u32>)]
 fn pack(format: Format, r: u32, g: u32, b: u32) -> Option<u32> {
     Some(format.masks()?.pack(r, g, b))
 }
@@ -286,7 +271,6 @@ fn pack(format: Format, r: u32, g: u32, b: u32) -> Option<u32> {
 /// ADD (7) は飽和の和、SELECTARG1 (2)・SELECTARG2 (3) は引数の片方、DISABLE (1) は
 /// 拡散色そのまま (実機: d3d7tss.golden)。引数の選択は DIFFUSE (0) と CURRENT (1) を
 /// 同じ拡散色、TEXTURE (2) をテクセルとみなす (段 0 では CURRENT は DIFFUSE に等しい)。
-#[flux_rs::spec(fn((u32, u32, u32), (u32, u32, u32), (u32, u32, u32)) -> (u32, u32, u32))]
 pub(super) fn combine(colorop: (u32, u32, u32), diffuse: (u32, u32, u32), texel: (u32, u32, u32)) -> (u32, u32, u32) {
     let (op, arg1, arg2) = colorop;
     let pick = |sel: u32| if sel == 2 { texel } else { diffuse };
@@ -313,7 +297,6 @@ pub(super) fn combine(colorop: (u32, u32, u32), diffuse: (u32, u32, u32), texel:
 /// 画素のアルファ — ALPHAOP で拡散色とテクスチャのアルファから作る。
 /// SELECTARG1 (2) はテクスチャ (既定 — d3d7tex32.golden)、SELECTARG2 (3) は拡散色、
 /// MODULATE (4) は (ta×da)>>8、DISABLE (1) は拡散色。引数の選択は色と同じ。
-#[flux_rs::spec(fn((u32, u32, u32), u32, u32) -> u32)]
 pub(super) fn alpha_out(alphaop: (u32, u32, u32), diffuse_alpha: u32, tex_alpha: u32) -> u32 {
     let (op, arg1, arg2) = alphaop;
     let pick = |sel: u32| if sel == 2 { tex_alpha } else { diffuse_alpha };
@@ -329,7 +312,6 @@ pub(super) fn alpha_out(alphaop: (u32, u32, u32), diffuse_alpha: u32, tex_alpha:
 /// 拡散色とテクセルを変調して面の形式の生の値にする。チャンネルごとに (a×b)>>8 で
 /// 暗くなり (実機: d3d7tex.golden — 白同士でも最下位ビットが落ちる)、形式の桁は上の
 /// ビットを取る (切り捨て)。
-#[flux_rs::spec(fn(Format, (u32, u32, u32), (u32, u32, u32), (u32, u32, u32)) -> Option<u32>)]
 fn modulated(format: Format, colorop: (u32, u32, u32), diffuse: (u32, u32, u32), texel: (u32, u32, u32)) -> Option<u32> {
     let (r, g, b) = combine(colorop, diffuse, texel);
     pack(format, r, g, b)
@@ -346,7 +328,6 @@ pub(super) struct Blend {
 }
 
 /// 画素の拡散色のチャンネル — 平たんなら頂点のそのまま、グーローなら重みで混合する。
-#[flux_rs::spec(fn(&[Vertex; 3], bool, [i128; 3], i128) -> Option<(u32, u32, u32, u32)>)]
 fn diffuse_channels(v: &[Vertex; 3], flatc: bool, edges: [i128; 3], area: i128) -> Option<(u32, u32, u32, u32)> {
     if flatc {
         let c = v[0].color;
@@ -363,7 +344,6 @@ fn diffuse_channels(v: &[Vertex; 3], flatc: bool, edges: [i128; 3], area: i128) 
 /// アルファテストの比較 (D3DCMP)。1 は NEVER、2 は LESS、3 は EQUAL、4 は LESSEQUAL、
 /// 5 は GREATER、6 は NOTEQUAL、7 は GREATEREQUAL、8 は ALWAYS。参照は 255 に切り詰めない
 /// (実機: d3d7atest.golden の ref256 — 255 でも 256 以上には届かない)。
-#[flux_rs::spec(fn(u32, u32, u32) -> bool)]
 const fn alpha_passes(func: u32, alpha: u32, reference: u32) -> bool {
     match func {
         1 => false,
@@ -382,7 +362,6 @@ const fn alpha_passes(func: u32, alpha: u32, reference: u32) -> bool {
 /// DESTALPHA (7) と INVDESTALPHA (8) は描画先のアルファ (565 には無いので 255)、DESTCOLOR (9) と
 /// INVDESTCOLOR (10) は描画先のチャンネル。それ以外 — 実機は不正な値を ONE と同じに振る舞わせる
 /// (d3d7blend.golden の blend99draw)。14 は未測定。
-#[flux_rs::spec(fn(u32, u32, u32, u32, u32) -> u32)]
 fn factor(kind: u32, src_alpha: u32, dst_alpha: u32, src_channel: u32, dst_channel: u32) -> u32 {
     match kind {
         1 => 0,
@@ -406,7 +385,6 @@ fn factor(kind: u32, src_alpha: u32, dst_alpha: u32, src_channel: u32, dst_chann
 
 /// チャンネルをひとつ混ぜる: (src×fs + dst×fd) >> 8 で、255 に飽和する
 /// (実機: d3d7blend.golden — zero-alpha でも描画先は 1 暗くなる。加算は切り詰めず飽和)。
-#[flux_rs::spec(fn(u32, u32, u32, u32) -> u32)]
 fn blend_channel(src: u32, fs: u32, dst: u32, fd: u32) -> u32 {
     let mixed = src.checked_mul(fs).unwrap_or(0).checked_add(dst.checked_mul(fd).unwrap_or(0)).unwrap_or(0) >> 8;
     mixed.min(255)
@@ -414,7 +392,6 @@ fn blend_channel(src: u32, fs: u32, dst: u32, fd: u32) -> u32 {
 
 /// ブレンドの有効な画素の書き戻し: 描画先を読み、形式の桁を左に詰めて広げ、チャンネルごとに
 /// 混ぜて、上のビットを取る切り捨てで書き戻す。
-#[flux_rs::spec(fn(&[u8], Plane, Format, Blend, (u32, u32), (u32, u32, u32, u32)) -> Option<u32>)]
 fn blend_pixel(bytes: &[u8], plane: Plane, format: Format, blend: Blend, at: (u32, u32), channels: (u32, u32, u32, u32)) -> Option<u32> {
     let (x, y) = at;
     let (r, g, b, a) = channels;
@@ -469,7 +446,6 @@ pub(super) struct Pipe<'a> {
 }
 
 /// 0 以上の単精度の整数部 (切り捨て)。f32 のビットを組み立て直して `as` を避ける。
-#[flux_rs::spec(fn(f32) -> u32)]
 pub(super) fn trunc_u32(value: f32) -> u32 {
     if !value.is_finite() || value <= 0.0 {
         return 0;
@@ -493,13 +469,11 @@ pub(super) fn trunc_u32(value: f32) -> u32 {
 }
 
 /// 0 から 255 の小さい整数を単精度に。キャストを避ける。
-#[flux_rs::spec(fn(u32) -> f32)]
 fn small_f32(value: u32) -> f32 {
     f32::from(u16::try_from(value).unwrap_or(0))
 }
 
 /// 画素の頂点フォグか表フォグの係数。1 が元の色のまま、0 がフォグの色。
-#[flux_rs::spec(fn(Fog, &[Vertex; 3], [i128; 3], i128) -> Option<f32>)]
 fn fog_factor(fog: Fog, v: &[Vertex; 3], edges: [i128; 3], area: i128) -> Option<f32> {
     let weights = weights_of(edges, area)?;
     if fog.mode == 0 {
@@ -537,7 +511,6 @@ fn fog_factor(fog: Fog, v: &[Vertex; 3], edges: [i128; 3], area: i128) -> Option
 
 /// 色をフォグで混ぜる。実機の 565 の測定では各チャンネルを切り捨ててから形式へ収める
 /// (d3d7fog.golden — alpha 0x80 の緑フォグは 128 でなく 127 に落ちる)。
-#[flux_rs::spec(fn(Fog, (u32, u32, u32), f32) -> (u32, u32, u32))]
 fn apply_fog(fog: Fog, channels: (u32, u32, u32), factor: f32) -> (u32, u32, u32) {
     let one = |channel: u32, shift: u32| {
         let fog_channel = small_f32(fog.color.checked_shr(shift).unwrap_or(0) & 0xff);
@@ -685,7 +658,6 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
 /// Clear とは違い、ソフトウェアラスタライザの三角形の色は桁の上のビットを取る (切り捨て)。
 /// 測定したプローブの一色は 0 か 255 なので丸め方は区別できないが、Gouraud の補間が
 /// 一色の頂点に同じ値を返すようにこちらを使う。
-#[flux_rs::spec(fn(Format, u32) -> Option<u32>)]
 fn flat_raw(format: Format, color: u32) -> Option<u32> {
     clear_raw(format, color)
 }
@@ -695,7 +667,6 @@ fn flat_raw(format: Format, color: u32) -> Option<u32> {
 /// 実機 (d3d7blend.golden の r63dump で決定的): 565 では桁の上のビットを取る切り捨て — クリアした
 /// (240,18,90) は 30/4/11 で入る (四捨五入なら赤は 29、桁の丸めなら緑は 5)。d3d7draw の測定値
 /// (赤 8→1、緑 4→1、青 16→2) は切り捨てでも同じ。32 ビットでは桁はそのまま (kikizake color-7-rgb-32)。
-#[flux_rs::spec(fn(Format, u32) -> Option<u32>)]
 pub(super) fn clear_raw(format: Format, color: u32) -> Option<u32> {
     // 桁の上のビットを取る切り捨て (実機: d3d7blend.golden — クリアした (240,18,90) は
     // 30/4/11 で入る。四捨五入なら赤は 29、桁の丸めなら緑は 5 になる)
@@ -705,7 +676,6 @@ pub(super) fn clear_raw(format: Format, color: u32) -> Option<u32> {
 
 /// 正の denominator を持つ rational n/d を半分は下へ丸める (符号あり — 負の座標で使う)。
 /// ちょうど半分なら小さい方 (負の無限大の側)。
-#[flux_rs::spec(fn(i128, i128) -> Option<i128>)]
 fn round_half_down_signed(n: i128, d: i128) -> Option<i128> {
     let twice = n.checked_mul(2)?.checked_add(d)?.checked_sub(1)?;
     Some(floor_div(twice, d.checked_mul(2)?))
@@ -766,7 +736,6 @@ pub(super) fn rasterize_line(bytes: &mut [u8], plane: Plane, format: Format, va:
 
 /// 線分上の色を内挿する。t = numer/span (0 から span) で、重みは span-numer と numer を
 /// WEIGHT_BITS の固定小数点へ半分は上で量子化し、三角形と同じ二段階で幅へ丸める。
-#[flux_rs::spec(fn(Format, &Vertex, &Vertex, i128, i128) -> Option<u32>)]
 fn shade_line(format: Format, a: &Vertex, b: &Vertex, numer: i128, span: i128) -> Option<u32> {
     let weight_b = round_half_up(numer.checked_shl(WEIGHT_BITS)?, span)?;
     let weight_a = round_half_up(span.checked_sub(numer)?.checked_shl(WEIGHT_BITS)?, span)?;

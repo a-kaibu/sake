@@ -28,7 +28,6 @@ impl Addr64 {
     ///
     /// 篩型で絞らない: 番地は全てのビットの並びで、添字・長さには使わない
     #[must_use]
-    #[flux_rs::spec(fn(u64) -> Addr64)]
     pub const fn new(value: u64) -> Addr64 {
         Addr64(value)
     }
@@ -38,7 +37,6 @@ impl Addr64 {
     ///
     /// 篩型で絞らない: 番地は全てのビットの並びで、添字・長さには使わない
     #[must_use]
-    #[flux_rs::spec(fn(Addr64) -> u64)]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -50,7 +48,6 @@ impl Addr64 {
     ///
     /// 篩型で絞らない: 番地は 2 の冪で回る算術の全てのビットの並びで、添字・長さには使わない
     #[must_use]
-    #[flux_rs::spec(fn(Addr64, u64) -> Addr64)]
     pub const fn wrapping_add(self, offset: u64) -> Addr64 {
         Addr64(self.0.wrapping_add(offset))
     }
@@ -144,7 +141,6 @@ impl<A: Copy + Ord> Gate<A> {
     #[must_use]
     ///
     /// 篩型で絞らない: 番地は全ての値を受け付け、戻り値は真偽
-    #[flux_rs::spec(fn(Self, A) -> bool)]
     pub fn contains(self, addr: A) -> bool {
         self.first <= addr && addr <= self.last
     }
@@ -183,7 +179,6 @@ pub trait Address: Copy + Debug + Default + Ord + Hash {
     /// - 後: `start` に足すとこの番地になる、アドレス空間の大きさより小さい数 @test(a_distance_wraps_with_the_width_of_the_address)
     ///
     /// 篩型で絞らない: 上限は番地の幅で、型ごとに違う
-    #[flux_rs::spec(fn(Self, Self) -> u64)]
     fn since(self, start: Self) -> u64;
     /// この番地から `distance` バイト先 (アドレス空間の端で回る)。
     ///
@@ -191,7 +186,6 @@ pub trait Address: Copy + Debug + Default + Ord + Hash {
     /// - 後: この番地からの距離が `distance` (アドレス空間の大きさで割った余り) の番地 @test(a_distance_wraps_with_the_width_of_the_address)
     ///
     /// 篩型で絞らない: 距離はどの値でも (端で回る)
-    #[flux_rs::spec(fn(Self, u64) -> Self)]
     #[must_use]
     fn plus(self, distance: u64) -> Self;
 }
@@ -199,14 +193,12 @@ pub trait Address: Copy + Debug + Default + Ord + Hash {
 impl Address for u32 {
     ///
     /// 篩型で絞らない: 上限は番地の幅で、型ごとに違う
-    #[flux_rs::spec(fn(Self, Self) -> u64)]
     fn since(self, start: u32) -> u64 {
         u64::from(self.wrapping_sub(start))
     }
 
     ///
     /// 篩型で絞らない: 距離はどの値でも (端で回る)
-    #[flux_rs::spec(fn(Self, u64) -> Self)]
     fn plus(self, distance: u64) -> u32 {
         let [a, b, c, d, ..] = distance.to_le_bytes();
         self.wrapping_add(u32::from_le_bytes([a, b, c, d]))
@@ -216,14 +208,12 @@ impl Address for u32 {
 impl Address for Addr64 {
     ///
     /// 篩型で絞らない: 上限は番地の幅で、型ごとに違う
-    #[flux_rs::spec(fn(Self, Self) -> u64)]
     fn since(self, start: Addr64) -> u64 {
         self.0.wrapping_sub(start.0)
     }
 
     ///
     /// 篩型で絞らない: 距離はどの値でも (端で回る)
-    #[flux_rs::spec(fn(Self, u64) -> Self)]
     fn plus(self, distance: u64) -> Addr64 {
         Addr64(self.0.wrapping_add(distance))
     }

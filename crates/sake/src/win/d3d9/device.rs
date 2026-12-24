@@ -60,7 +60,6 @@ pub(super) struct Device {
 
 impl Device {
     /// 装置の留めている全てのオブジェクト (同じものが二度現れることがある)。
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn pinned(&self) -> Vec<u32> {
         let mut found = self.state.held();
         found.push(self.chain);
@@ -78,7 +77,6 @@ impl Device {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 旗はどの値でも (一つのビットを見る)
-    #[flux_rs::spec(fn(&Self, &str) -> Result<(), End>)]
     pub(super) fn hardware_vertices(&self, api: &'static str) -> Result<(), End> {
         let [_, _, _, behavior] = self.creation;
         if behavior & HARDWARE_VERTICES != 0 { Ok(()) } else { Err(unsupported(api, D3d9Case::DeviceBehavior)) }

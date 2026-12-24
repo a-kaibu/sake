@@ -96,7 +96,6 @@ struct Place {
 }
 
 /// メモリの順に並べた、要素の対応 (写す形では、メモリの要素ごとに一つ目の位置)。
-#[flux_rs::spec(fn(Layout) -> _)]
 fn places(layout: Layout) -> impl Iterator<Item = Place> {
     let (lane, first, count, members, total) = match layout {
         Layout::Whole { shape, groups, members } => (shape.lane, 0, shape.count, members, shape.count.wrapping_mul(groups).wrapping_mul(members)),
@@ -111,7 +110,6 @@ fn places(layout: Layout) -> impl Iterator<Item = Place> {
 }
 
 /// 小さい数を、配列の位置として読む。
-#[flux_rs::spec(fn(u32) -> usize)]
 fn small(value: u32) -> usize {
     let [low, ..] = value.to_le_bytes();
     usize::from(low)
@@ -122,7 +120,6 @@ struct Bytes([u8; MOST]);
 
 impl Bytes {
     /// 全て 0。
-    #[flux_rs::spec(fn() -> Self)]
     const fn new() -> Bytes {
         Bytes([0; MOST])
     }
@@ -144,14 +141,12 @@ impl Bytes {
     }
 
     /// 始めから数えて `at` 番目の、幅 `lane` の要素の始めのバイトと、バイト数。
-    #[flux_rs::spec(fn(u32, Lane) -> (usize, usize))]
     fn place(at: u32, lane: Lane) -> (usize, usize) {
         let size = lane.bits().wrapping_shr(3);
         (small(at.wrapping_mul(size)), small(size))
     }
 
     /// `at` 番目の、幅 `lane` の要素。
-    #[flux_rs::spec(fn(&Self, u32, Lane) -> u64)]
     fn element(&self, at: u32, lane: Lane) -> u64 {
         let (first, size) = Self::place(at, lane);
         let mut out = [0; 8];
@@ -171,7 +166,6 @@ impl Bytes {
     }
 
     /// `at` 番目の、大きさ `size` の値。
-    #[flux_rs::spec(fn(&Self, u32, Span) -> u128)]
     fn span(&self, at: u32, size: Span) -> u128 {
         let lane = match size {
             Span::B1 => Lane::B,

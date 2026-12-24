@@ -102,7 +102,6 @@ pub static IWICPIXELFORMATINFO2: Interface = Interface {
 /// - 後: その GUID の情報 @test(sake::guests wicinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: GUID はどのバイト列でも (比べるだけ)
-#[flux_rs::spec(fn([u8; 16]) -> Option<&Info>)]
 pub(super) fn info_of(guid: [u8; 16]) -> Option<&'static Info> {
     INFOS.iter().find(|info| info.guid == guid)
 }
@@ -163,7 +162,6 @@ fn shared_info(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, clsid: Va, out: 
 /// - 後: 情報 @test(sake::guests wicinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<&Info, End>)]
 fn info_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'static Info, End> {
     if let Object::Info(info) = object(ctx, api, this)? { Ok(info) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }

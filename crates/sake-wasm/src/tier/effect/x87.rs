@@ -86,7 +86,6 @@ const _: () = assert!(CF_ZF == sake_cpu::Flags::CF | sake_cpu::Flags::ZF);
 /// - 後: 演算 `op` (a が ST(0) か行き先) の計算と、施す順の二つの局所変数 (逆の形は入れ替える) @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
 ///
 /// 篩型で絞らない: 局所変数の番号はどの値でも (並べ替えて返すだけ)
-#[flux_rs::spec(fn(Arith, u32, u32) -> (Calc, u32, u32))]
 const fn ordered(op: Arith, a: u32, b: u32) -> (Calc, u32, u32) {
     match op {
         Arith::Add => (Calc::Add, a, b),
@@ -127,7 +126,6 @@ impl Tier<'_> {
     }
 
     /// `track` の位置の ST(`i`) の値の f64 の局所変数。
-    #[flux_rs::spec(fn(&Self, &Track, u8) -> u32)]
     fn x87_st(&self, track: &Track, i: u8) -> u32 {
         let slot = track.slot(i);
         let home = self.x87.locals.home.get(slot).copied().unwrap_or(u32::MAX);

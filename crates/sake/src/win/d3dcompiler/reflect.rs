@@ -68,7 +68,6 @@ pub(super) struct Held {
 
 impl Reflections {
     /// 番地 `this` の反映。
-    #[flux_rs::spec(fn(&Self, u32) -> Option<&Held>)]
     pub(super) fn held(&self, this: u32) -> Option<&Held> {
         self.held.get(&this)
     }
@@ -82,7 +81,6 @@ impl Reflections {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<D3dcompiler>, &str, u32) -> Result<&Held, End>)]
 fn held<'c>(ctx: &'c Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32) -> Result<&'c Held, End> {
     ctx.dll().reflections.held(this).ok_or(unsupported(api, D3dcompilerCase::NotReflection))
 }
@@ -94,7 +92,6 @@ fn held<'c>(ctx: &'c Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32) -> 
 /// - 後: Direct3D 12 の IID なら真、11 の IID なら偽 @test(sake::guests d3dreflectbad::the_default_host_matches_windows) @kani(d3dcompiler_reflection_interfaces)
 ///
 /// 篩型で絞らない: どの IID でも (比べるだけ)
-#[flux_rs::spec(fn(&[u8; _]) -> Option<bool>)]
 pub(super) fn made_by(wanted: &[u8; 16]) -> Option<bool> {
     if *wanted == IID_ELEVEN {
         Some(false)
@@ -111,7 +108,6 @@ pub(super) fn made_by(wanted: &[u8; 16]) -> Option<bool> {
 /// - 後: IUnknown と、作れる二つの IID だけが真 @test(sake::guests d3dreflectbad::the_default_host_matches_windows) @kani(d3dcompiler_reflection_interfaces)
 ///
 /// 篩型で絞らない: どの IID でも (比べるだけ)
-#[flux_rs::spec(fn(&[u8; _]) -> bool)]
 pub(super) fn answers(wanted: &[u8; 16]) -> bool {
     *wanted == IID_IUNKNOWN || made_by(wanted).is_some()
 }
@@ -286,7 +282,6 @@ pub(super) fn read_label(ctx: &mut Ctx<'_, '_, D3dcompiler>, text: Va) -> Result
 /// - 後: 大文字と小文字も同じ、最初のものの番号 @kani(d3dcompiler_reflection_names) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(_, Option<&Vec<u8>>) -> Option<usize>)]
 pub(super) fn named<'n>(mut names: impl Iterator<Item = &'n Name>, label: Option<&Vec<u8>>) -> Option<usize> {
     let label = label?;
     names.position(|name| name.text == *label)
@@ -409,7 +404,6 @@ pub(super) fn get_resource_binding_desc_by_name(ctx: &mut Ctx<'_, '_, D3dcompile
 /// - 後: 名前・意味の番号・レジスタ・決まった意味・要素の型・二つの要素の組・流れ・精度の順の語 @test(sake::guests d3dreflect::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (足すだけ)
-#[flux_rs::spec(fn(u32, &Parameter) -> [u32; _])]
 fn parameter_words(block: u32, parameter: &Parameter) -> [u32; 8] {
     [
         address(block, Some(parameter.name.place)),

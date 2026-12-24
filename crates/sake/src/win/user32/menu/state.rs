@@ -38,7 +38,6 @@ const MISSING: u32 = u32::MAX;
 /// - 後: 番号なら [`Menus::find_command`] の項目、位置ならその位置の項目 (持つメニューのハンドルと位置) @test(sake::guests menusep::the_default_host_matches_windows) @test(sake::guests menuquery::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って探すだけ)
-#[flux_rs::spec(fn(&Menus, u32, u32, bool) -> Option<(u32, usize)>)]
 pub(super) fn find(menus: &Menus, menu: u32, item: u32, by_position: bool) -> Option<(u32, usize)> {
     if !by_position {
         return menus.find_command(menu, item).ok().flatten();

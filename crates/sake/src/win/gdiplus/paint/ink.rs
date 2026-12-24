@@ -86,7 +86,6 @@ const SIDE: u32 = 8;
 const FAR: Real = Real::from_bits(0x4b80_0000);
 
 /// 不透明度を掛けない色 (ARGB) に不透明度を掛けた色。
-#[flux_rs::spec(fn(u32) -> u32)]
 fn covering(color: u32) -> u32 {
     let [blue, green, red, alpha] = color.to_le_bytes();
     u32::from_le_bytes([premultiplied(blue, alpha), premultiplied(green, alpha), premultiplied(red, alpha), alpha])
@@ -98,7 +97,6 @@ fn covering(color: u32) -> u32 {
 /// - 後: 四つの値それぞれの、count / full 倍に一番近い整数 (同じ近さなら上)。全て塗れば `color` のまま @kani(gdiplus_shared_color)
 ///
 /// 篩型で絞らない: 数は 64 までで、Kani が全ての値で確かめる
-#[flux_rs::spec(fn(u32, u32, u32) -> u32)]
 pub(super) fn shared_color(color: u32, count: u32, full: u32) -> u32 {
     let part = |value: u8| {
         let twice = u32::from(value).wrapping_mul(count).wrapping_mul(2).wrapping_add(full);
@@ -114,7 +112,6 @@ pub(super) fn shared_color(color: u32, count: u32, full: u32) -> u32 {
 /// - 後: 重みつきの和の、256 で割った整数の部分 @kani(gdiplus_mesh_shades)
 ///
 /// 篩型で絞らない: 濃さは表の値だけ
-#[flux_rs::spec(fn(u8, u8, u32) -> u8)]
 fn between(fore: u8, back: u8, weight: u32) -> u8 {
     let sum = u32::from(fore).wrapping_mul(weight).wrapping_add(u32::from(back).wrapping_mul(256u32.wrapping_sub(weight)));
     let [_, high, ..] = sum.to_le_bytes();
@@ -127,7 +124,6 @@ fn between(fore: u8, back: u8, weight: u32) -> u8 {
 /// - 後: 地の不透明度から線の不透明度へ、差の 32/35 だけ (地の側へ寄せた整数で) 動いた値 @kani(gdiplus_mesh_shades) @test(sake::guests gdipfill::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 不透明度はどの値でも
-#[flux_rs::spec(fn(u8, u8) -> u8)]
 fn dense_alpha(fore: u8, back: u8) -> u8 {
     let near = |gap: u8| u32::from(gap).wrapping_mul(32);
     let narrow = |value: u32| {
@@ -147,7 +143,6 @@ fn dense_alpha(fore: u8, back: u8) -> u8 {
 /// - 後: 0 は地の色、3 は線の色、間は不透明度を掛けた色を混ぜた色。光の強さで混ぜるとき (`gamma`) は、濃さ 2 の不透明度だけ [`dense_alpha`] @test(sake::guests gdipfill::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 色はゲストの値でどの値でも
-#[flux_rs::spec(fn(u32, u32, bool) -> [u32; 4])]
 fn shades(fore: u32, back: u32, gamma: bool) -> [u32; 4] {
     let (fore, back) = (covering(fore), covering(back));
     let ([b, g, r, a], [blue, green, red, alpha]) = (fore.to_le_bytes(), back.to_le_bytes());
@@ -164,7 +159,6 @@ fn shades(fore: u32, back: u32, gamma: bool) -> [u32; 4] {
 /// - 後: 絵の中の画素。折り返す並べ方 (`folded`) では、一枚おきに逆に並ぶ @kani(gdiplus_tiled_places)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn(i64, u32, (bool, bool)) -> Option<u32>)]
 fn laid_at(at: i64, length: u32, (folded, once): (bool, bool)) -> Option<u32> {
     let whole = i64::from(length);
     let sheet = floor_div(at, whole);
@@ -221,7 +215,6 @@ impl Ink {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 筆の欄はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&Ctx<Gdiplus>, &str, &Brush, ([u32; 2], bool, Real)) -> Result<Ink, End>)]
     pub(super) fn of(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, brush: &Brush, (origin, gamma, dots): ([u32; 2], bool, Real)) -> Result<Ink, End> {
         match brush {
             Brush::Solid { color } => Ok(Ink::Even(covering(*color))),
@@ -301,7 +294,6 @@ impl Tiles {
 /// - 後: 横と縦の移動 @test(sake::guests gdiptile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 行列はゲストの値でどの値でも
-#[flux_rs::spec(fn(&Matrix) -> Option<(i32, i32)>)]
 fn whole_shift(matrix: &Matrix) -> Option<(i32, i32)> {
     let [m11, m12, m21, m22, dx, dy] = matrix.elements();
     let still = m11.equals(Real::ONE) && m22.equals(Real::ONE) && m12.equals(Real::ZERO) && m21.equals(Real::ZERO);

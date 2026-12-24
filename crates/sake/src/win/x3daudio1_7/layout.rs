@@ -37,7 +37,6 @@ pub(super) enum Speakers {
 /// - 後: 知っている配置は、チャンネルの順の方位。知らない配置は空の並び @kani(x3d_speakers) @test(sake::guests x3dplace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 配置はどの値でも (知らない配置は空の並び)
-#[flux_rs::spec(fn(u32, bool) -> Speakers)]
 pub(super) const fn speakers(mask: u32, centerless: bool) -> Speakers {
     Speakers::Around(match (mask, centerless) {
         (0x4, _) => return Speakers::Center,
@@ -71,7 +70,6 @@ pub(super) struct Sides {
 /// - 後: `centerless` なら 1 より大きい番号を一つ、低音の欄があれば中央の話者の在る配置で 2、無い配置で 1 より大きい番号を一つずらした行 @kani(x3d_rows) @test(sake::guests x3dplace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (話者は 7 つまでなので飽和しない)
-#[flux_rs::spec(fn(u32, u32, bool, bool) -> u32)]
 pub(super) const fn row(index: u32, mask: u32, centerless: bool, lfe: bool) -> u32 {
     let row = if centerless && index > 1 { index.saturating_add(1) } else { index };
     let before = if mask & 0x4 != 0 { 2 } else { 1 };
@@ -86,7 +84,6 @@ pub(super) const fn row(index: u32, mask: u32, centerless: bool, lfe: bool) -> u
 /// - 後: 左は方位を越えない側で最も近い話者、右は反対側で最も近い話者。角は 0 以上 @test(sake::guests x3dplace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 方位はどの値でも (NaN なら両側とも一つ目の話者)
-#[flux_rs::spec(fn(Floats, &[u32], Single) -> (Sides, Raised))]
 pub(super) fn sides(floats: Floats, around: &[u32], azimuth: Single) -> (Sides, Raised) {
     let mut seen = Raised::default();
     let mut above = |one: Single, other: Single| {
@@ -124,7 +121,6 @@ pub(super) fn sides(floats: Floats, around: &[u32], azimuth: Single) -> (Sides, 
 /// - 後: 低音の行と、中央を使わないときの 2 行目でなければ真 @kani(x3d_spread_rows)
 ///
 /// 篩型で絞らない: 行はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, bool, u32) -> bool)]
 pub(super) const fn spreads(lfe: u32, centerless: bool, row: u32) -> bool {
     row != lfe && !(row == 2 && centerless)
 }
@@ -135,7 +131,6 @@ pub(super) const fn spreads(lfe: u32, centerless: bool, row: u32) -> bool {
 /// - 後: 行の数から、低音の行と使わない中央の行を除いた数 (32 ビットで回る) @kani(x3d_spread_rows)
 ///
 /// 篩型で絞らない: 行の数はどの値でも (実機と同じく 32 ビットで回る)
-#[flux_rs::spec(fn(u32, u32, bool) -> u32)]
 pub(super) const fn spread_rows(rows: u32, lfe: u32, centerless: bool) -> u32 {
     let rows = if lfe == u32::MAX { rows } else { rows.wrapping_sub(1) };
     if centerless { rows.wrapping_sub(1) } else { rows }

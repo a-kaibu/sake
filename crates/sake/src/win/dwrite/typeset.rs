@@ -69,7 +69,6 @@ struct Strip<'a> {
 /// - 後: 改行・タブ・折り返せるハイフン・幅の無い空白なら真 @kani(dwrite_typeset_characters) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn is_bare(point: u32) -> bool {
     matches!(point, 0x09..=0x0D | 0x85 | 0xAD | 0x200B | 0x2028 | 0x2029)
 }
@@ -80,7 +79,6 @@ pub(super) const fn is_bare(point: u32) -> bool {
 /// - 後: 異体字の選択なら真 @kani(dwrite_typeset_characters) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn is_selector(point: u32) -> bool {
     matches!(point, 0xFE00..=0xFE0F | 0xE_0100..=0xE_01EF)
 }
@@ -91,7 +89,6 @@ pub(super) const fn is_selector(point: u32) -> bool {
 /// - 後: 設計の寸法に比例した値 @test(sake::guests dwheight::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (計算するだけ)
-#[flux_rs::spec(fn(Look, f32, bool) -> Rise)]
 fn rise_of(look: Look, size: f32, gap: bool) -> Rise {
     let [unit, ascent, descent, between, ..] = look.row.metrics;
     let scaled = |units: f32| units * size / f32::from(unit);
@@ -107,7 +104,6 @@ fn rise_of(look: Look, size: f32, gap: bool) -> Rise {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32, &Style) -> Result<(&FamilyRow, Look), End>)]
 fn base_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, factory: u32, style: &Style) -> Result<(&'static FamilyRow, Look), End> {
     let rows = if style.collection == 0 { usual_families(ctx, api, factory)? } else { families(ctx, api, style.collection)? };
     let row = family_named(rows, &style.family).and_then(|index| rows.get(index)).ok_or(unsupported(api, DwriteCase::AbsentLayoutFamily))?;
@@ -119,7 +115,6 @@ fn base_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, factory: u32, style: &S
 ///
 /// # 契約
 /// - 後: 太さ・幅・傾き @test(sake::guests dwlines::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Style) -> Shape)]
 const fn wanted(style: &Style) -> Shape {
     Shape { weight: style.weight.cast_signed(), stretch: style.stretch.cast_signed(), style: style.slant.cast_signed() }
 }
@@ -130,7 +125,6 @@ const fn wanted(style: &Style) -> Shape {
 /// - 拒む: [`base_of`] と [`covering`] の `End`。どの書体も持たない文字なら `End`
 /// - 後: 文字列の初めからの、隙間の無い並び。書式の範囲を跨がない @test(sake::guests dwlines::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, &Layout) -> Result<Vec<Strip>, End>)]
 fn strips<'a>(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &'a Layout) -> Result<Vec<Strip<'a>>, End> {
     let mut strips: Vec<Strip<'a>> = Vec::new();
     for span in layout.styles.all() {
@@ -180,7 +174,6 @@ fn strips<'a>(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &'a Layout) 
 /// - 拒む: 機械に無いか読めない書体のファイル、用字系の決まる文字の無い段落の、書体が結合する記号とするグリフ、[`substituted`] の組み立てられない並びなら `End`
 /// - 後: 記号を全て合成できる字は合成した字のグリフ、異体字の選択は前のグリフに入る。ZWJ は幅 0 の空白のグリフ。書体が結合する記号とするグリフは幅 0。太く模倣した書体の送り幅は em の 1/50 の単位だけ広い @test(sake::guests dwlines::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, &Strip, &[Grain]) -> Result<Vec<(Drawn, usize)>, End>)]
 fn drawn(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, strip: &Strip<'_>, grains: &[Grain]) -> Result<Vec<(Drawn, usize)>, End> {
     const SPACE: u32 = 0x20;
     let broken = || unsupported(api, DwriteCase::BrokenFontFile);
@@ -247,7 +240,6 @@ fn drawn(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, strip: &Strip<'_>, grains
 ///
 /// # 契約
 /// - 後: 初めからの順の文字 @test(sake::guests dwlines::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[u16]) -> Vec<u32>)]
 pub(super) fn text_points(text: &[u16]) -> Vec<u32> {
     let (mut rest, mut points) = (text, Vec::new());
     while let Some((point, width)) = character(rest) {
@@ -263,7 +255,6 @@ pub(super) fn text_points(text: &[u16]) -> Vec<u32> {
 /// - 拒む: [`drawn`] の `End`
 /// - 後: 字を描かない並びは幅 0。他は字の送り幅の和 (間隔の最小より小さければ最小) に前と後ろの間隔を足した幅。合字のまとまりの役目は初めの、折り返しの印は終わりのもの @test(sake::guests dwlines::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, (&Strip, Rise), &[Grain]) -> Result<Vec<Piece>, End>)]
 fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise): (&Strip<'_>, Rise), grains: &[Grain]) -> Result<Vec<Piece>, End> {
     let size = strip.style.size;
     let run = if strip.bare { Vec::new() } else { drawn(ctx, api, strip, grains)? };
@@ -304,7 +295,6 @@ fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise): (&Strip<'
 /// - 拒む: 書体のファイルが機械に無いか、書体の無い文字などの扱わない使い方なら `End`
 /// - 後: 文字列の初めからの全てのまとまりと、終わりの書式の家族の寸法 @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwheight::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, &Layout) -> Result<(Vec<Piece>, Rise), End>)]
 pub(super) fn pieces(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &Layout) -> Result<(Vec<Piece>, Rise), End> {
     let gap = layout.format.spacing.gap != 1;
     let strips = strips(ctx, api, layout)?;

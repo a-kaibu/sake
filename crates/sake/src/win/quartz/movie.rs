@@ -60,7 +60,6 @@ fn refused(why: Unplayable) -> End {
 /// - 後: 出せたもの (ゲストへの答えは 1) @kani(quartz_movie_answers)
 ///
 /// 篩型で絞らない: どの進みでも (四つだけの列挙)
-#[flux_rs::spec(fn(Progress<T>) -> Result<T, u32>)]
 fn made<T>(progress: Progress<T>) -> Result<T, u32> {
     match progress {
         Progress::Made(value) => Ok(value),
@@ -344,7 +343,6 @@ pub(in crate::win) fn mpeg_bit_rate(_: &mut Ctx<'_, '_, Quartz>, (bytes, period)
 /// - 後: 16 は YUY2 (上の行から)、24 は B・G・R (下の行から、行は 4 バイトの境)、32 は B・G・R・0 (下の行から) @test(the_japanese_host_matches_japanese_windows)
 ///
 /// 篩型で絞らない: ビット数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Frame, u32) -> Option<Vec<u8>>)]
 fn pixels(frame: &Frame, bits: u32) -> Option<Vec<u8>> {
     let kept = match bits {
         16 => return Some(frame.yuy2()),
@@ -363,7 +361,6 @@ fn pixels(frame: &Frame, bits: u32) -> Option<Vec<u8>> {
 /// - 後: 行は下から上へ、一行は画素の初めの `kept` バイト (4 なら全て、他は 3) を左から並べて 4 バイトの境まで 0 @kani(quartz_movie_rows)
 ///
 /// 篩型で絞らない: 幅はどの値でも (溢れれば飽和し、行が無いので空になる)
-#[flux_rs::spec(fn(&[u8], usize, usize) -> Vec<u8>)]
 fn bottom_up(whole: &[u8], width: usize, kept: usize) -> Vec<u8> {
     let stride = width.saturating_mul(kept).next_multiple_of(4);
     let rows = whole.chunks_exact(width.saturating_mul(4).max(1));

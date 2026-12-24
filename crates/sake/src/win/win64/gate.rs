@@ -54,7 +54,6 @@ pub(super) enum After {
 /// - 後: 関数の名前と理由 @test(sake::win64 what_does_not_fit_is_named)
 ///
 /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&str, Lost) -> End)]
 const fn lost(api: &'static str, lost: Lost) -> End {
     End::Unsupported(Unsupported::Wide { api, lost })
 }
@@ -66,7 +65,6 @@ const fn lost(api: &'static str, lost: Lost) -> End {
 /// - 後: 同じ番地
 ///
 /// 篩型で絞らない: 番地はどの値でも (収まらなければ断る)
-#[flux_rs::spec(fn(u64, u64) -> Result<u32, End>)]
 fn near(rip: u64, addr: u64) -> Result<u32, End> {
     u32::try_from(addr).map_err(|_| End::Unsupported(Unsupported::WideAddress { rip, addr }))
 }

@@ -39,7 +39,6 @@ const RIGHT_SHIFT_BREAK: u8 = RIGHT_SHIFT | 0x80;
 /// - 後: 印があってもなくても 0x36 と 0xB6 は右の Shift (0x36)。他は、拡張キーなら 0x80 を足したもの @test(sake::guests dinputfg::the_default_host_matches_windows) @test(sake::guests dinputscan::the_default_host_matches_windows) @kani(user_scan_numbers)
 ///
 /// 篩型で絞らない: 走査コードはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Scan) -> Option<u8>)]
 #[must_use]
 pub const fn dik(scan: Scan) -> Option<u8> {
     match (scan.code, scan.extended) {
@@ -57,7 +56,6 @@ impl Scans {
     /// - 後: 今までの [`Scans::press`] の数 @kani(user_scan_events)
     ///
     /// 篩型で絞らない: 数はどの値でも (読むだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     #[must_use]
     pub const fn events(&self) -> u64 {
         self.events
@@ -84,7 +82,6 @@ impl Scans {
     /// - 後: 最後の出来事が `since` 個目の後で押したものなら 0x80、他は 0 @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(user_scan_events)
     ///
     /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u64) -> [u8; 256])]
     #[must_use]
     pub fn since(&self, since: u64) -> [u8; 256] {
         self.keys.map(|key| if key.down && key.at > since { 0x80 } else { 0 })

@@ -52,7 +52,6 @@ static ANSWERS: [&[u32]; 21] = [
 /// - 後: 番号の語。14 番は 0 の語を一つ足した大きさも受ける @test(sake::guests d3d11device::the_default_host_matches_windows) @kani(d3d11_feature_sizes)
 ///
 /// 篩型で絞らない: 番号と大きさはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<(&[u32], bool)>)]
 pub(super) fn answer(feature: u32, size: u32) -> Option<(&'static [u32], bool)> {
     let words = *ANSWERS.get(usize::try_from(feature).ok()?)?;
     let plain = u32::try_from(words.len()).ok()?.checked_mul(4)?;

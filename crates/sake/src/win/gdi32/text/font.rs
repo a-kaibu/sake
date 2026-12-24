@@ -89,7 +89,6 @@ impl Font {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn([u32; 7], [u8; _]) -> Font)]
     pub(in crate::win::gdi32) const fn stock_font(header: [u32; 7], face: [u8; FACE_LEN]) -> Font {
         Font { header, face, bound: Bound::Nothing }
     }
@@ -101,7 +100,6 @@ impl Font {
     #[must_use]
     ///
     /// 篩型で絞らない: 語はどの値でも (欄を返すだけ)
-    #[flux_rs::spec(fn(&Self) -> &[u32; 7])]
     pub(super) const fn header(&self) -> &[u32; 7] {
         &self.header
     }
@@ -114,7 +112,6 @@ impl Font {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     pub const fn bound_memfont_id(&self) -> Option<u32> {
         match self.bound {
             Bound::Memory(id) => Some(id),
@@ -129,7 +126,6 @@ impl Font {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> i32)]
     pub(in crate::win::gdi32) const fn effective_height(&self) -> i32 {
         match self.header[0].cast_signed() {
             0 => -18,
@@ -142,7 +138,6 @@ impl Font {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(in crate::win::gdi32) const fn weight(&self) -> u32 {
         self.header[4]
     }
@@ -174,7 +169,6 @@ impl Font {
     ///
     /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> u8)]
     pub(in crate::win::gdi32) const fn charset(&self) -> u8 {
         self.header[5].to_le_bytes()[3]
     }
@@ -184,7 +178,6 @@ impl Font {
     ///
     /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> i32)]
     pub(in crate::win::gdi32) const fn width(&self) -> i32 {
         self.header[1].cast_signed()
     }
@@ -202,7 +195,6 @@ impl Font {
     ///
     /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> super::system::Asked)]
     pub(super) const fn asked(&self) -> super::system::Asked {
         super::system::Asked { charset: self.charset(), pitch_and_family: self.header[6].to_le_bytes()[3] }
     }
@@ -212,7 +204,6 @@ impl Font {
     ///
     /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> u8)]
     pub(in crate::win::gdi32) const fn quality(&self) -> u8 {
         self.header[6].to_le_bytes()[2]
     }
@@ -224,7 +215,6 @@ impl Font {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (切るだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub(in crate::win::gdi32) fn name(&self) -> &[u8] {
         self.face.split(|&byte| byte == 0).next().unwrap_or_default()
     }
@@ -243,7 +233,6 @@ impl Font {
     #[must_use]
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(&Self) -> [u8; 60])]
     pub fn logfont(&self) -> [u8; 60] {
         let mut bytes = [0u8; 60];
         let (head, face) = bytes.split_at_mut(HEADER_LEN);
@@ -263,7 +252,6 @@ impl Font {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&[u8; 60]) -> Font)]
     pub fn from_logfont(bytes: &[u8; 60]) -> Font {
         let (head, face) = bytes.split_at(HEADER_LEN);
         let header = header_words(head);
@@ -284,7 +272,6 @@ impl Font {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn face_len(&self) -> usize {
         let mut len = 0usize;
         for &byte in &self.face {
@@ -305,7 +292,6 @@ impl Font {
 /// - 後: 一致する登録があればその添字、無ければ一致する機械のフォントの面、どちらも無ければ `Nothing` @test(sake::guests gdifont::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&Gdi, &Font, CodePage) -> Bound)]
 fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
     let want: Vec<u8> = font.face.split(|&b| b == 0).next().unwrap_or_default().iter().map(u8::to_ascii_lowercase).collect();
     for registered in &gdi.memfonts {
@@ -344,7 +330,6 @@ const AXES_AT: u32 = 352;
 const MOST_AXES: u32 = 16;
 
 /// LOGFONTW の名前の欄の UTF-16 の単位 `units` (最初の NUL まで) を既定の ANSI コードページ `code_page` の名前の欄にする。
-#[flux_rs::spec(fn(&[u16], CodePage) -> Result<[u8; _], Gdi32Case>)]
 fn wide_face(units: &[u16], code_page: CodePage) -> Result<[u8; FACE_LEN], Gdi32Case> {
     let name = units.split(|&unit| unit == 0).next().unwrap_or_default();
     let bytes = crate::win::kernel32::codepage::ansi(name, code_page).ok_or(Gdi32Case::WideNameNotInAnsi)?;
@@ -358,7 +343,6 @@ fn wide_face(units: &[u16], code_page: CodePage) -> Result<[u8; FACE_LEN], Gdi32
 /// - 後: `bytes` を前に置き、後ろを 0 で埋めた 32 バイト @kani(gdi_font_padded)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (長さを比べて写すだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<[u8; _]>)]
 fn padded(bytes: &[u8]) -> Option<[u8; FACE_LEN]> {
     if bytes.len() > FACE_LEN {
         return None;
@@ -400,7 +384,6 @@ fn create_font_indirect_w(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (u32,)) -> Res
 /// - 後: [`MOST_AXES`] までなら真 @kani(gdi_font_axes) @test(sake::guests fontexw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<bool>)]
 const fn axes_fit(axes: u32) -> Option<bool> {
     if axes & 0x8000_0000 != 0 { None } else { Some(axes <= MOST_AXES) }
 }
@@ -432,7 +415,6 @@ fn create_font_indirect_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (font,): (u32,)) -> Res
 }
 
 /// LOGFONT の名前の前の 28 バイト `head` を 7 つの語にする (足りない語は 0)。
-#[flux_rs::spec(fn(&[u8]) -> [u32; _])]
 fn header_words(head: &[u8]) -> [u32; 7] {
     let mut header = [0u32; 7];
     for (word, slot) in header.iter_mut().zip(head.as_chunks::<4>().0) {
@@ -499,7 +481,6 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Rep
 /// - 後: 高さ・幅・傾き 2 つ・太さはそのまま、斜体から文字集合までと、精度 2 つ・品質・形は引数の下位のバイトを並べた語 @kani(gdi_font_header) @test(sake::guests createfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(Arguments) -> [u32; 7])]
 fn header_of((height, width, escapement, orientation, weight, italic, underline, strike_out, char_set, out_precision, clip_precision, quality, pitch_and_family, _): Arguments) -> [u32; 7] {
     let bytes = |values: [u32; 4]| u32::from_le_bytes(values.map(|value| value.to_le_bytes()[0]));
     [height, width, escapement, orientation, weight, bytes([italic, underline, strike_out, char_set]), bytes([out_precision, clip_precision, quality, pitch_and_family])]
@@ -660,7 +641,6 @@ impl Gdi {
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, Hgdi) -> Option<[u8; 60]>)]
     pub(in crate::win) fn logfont_of(&self, font: Hgdi) -> Option<[u8; 60]> {
         let font = if font.0 == 0 { self.stock(crate::win::gdi32::SYSTEM_FONT)? } else { font };
         match self.get(font) {
@@ -677,7 +657,6 @@ impl Gdi {
     /// - 後: (英字の幅 / 26 + 1) / 2 と tmHeight (機械のフォントは輪郭の送り幅を大きさにした値の和と em の画素の数) @test(sake::guests dialog::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Hgdi) -> Result<(i32, i32), BaseUnitsError>)]
     pub(in crate::win) fn base_units(&self, font: Hgdi) -> Result<(i32, i32), BaseUnitsError> {
         let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
         let (width, height) = match logical.bound {
@@ -711,7 +690,6 @@ impl Gdi {
     /// - 後: 上の余白 @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 余白はフォントで決まる (狭い面は負にもなりうる)
-    #[flux_rs::spec(fn(&Self, Hgdi) -> Result<i32, BaseUnitsError>)]
     pub(in crate::win) fn edit_margin(&self, font: Hgdi) -> Result<i32, BaseUnitsError> {
         let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
         let (bearing, upm) = match logical.bound {
@@ -765,7 +743,6 @@ pub struct Registered {
 /// - 後: cp932 のカバレッジがあれば 2、なければ 1 @test(sake::guests gdifont::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
 ///
 /// 篩型で絞らない: フォントはどの値でも (印を見るだけ)
-#[flux_rs::spec(fn(&super::ttf::Ttf) -> u32)]
 pub(in crate::win::gdi32) fn face_count(ttf: &super::ttf::Ttf) -> u32 {
     if ttf.os2.is_some_and(|os2| os2.cp932) { 2 } else { 1 }
 }
@@ -793,7 +770,6 @@ impl Gdi {
     /// - 後: 外していない登録ならそのフォント、なければ `None` @test(sake::guests gdifont::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<&super::ttf::Ttf>)]
     pub(in crate::win::gdi32) fn registered(&self, id: u32) -> Option<&super::ttf::Ttf> {
         self.registration(id).map(|registered| &registered.ttf)
     }
@@ -805,7 +781,6 @@ impl Gdi {
     /// - 後: 外していない登録ならその登録 @test(sake::guests texttable::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<&Registered>)]
     pub(super) fn registration(&self, id: u32) -> Option<&Registered> {
         self.memfonts.iter().find(|registered| registered.id == id)
     }

@@ -35,7 +35,6 @@ pub(super) struct Axis {
 /// - 後: NaN は 0、他は同じ値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも
-#[flux_rs::spec(fn(f32) -> f32)]
 const fn number(value: f32) -> f32 {
     if value.is_nan() { 0.0 } else { value }
 }
@@ -47,7 +46,6 @@ impl Footprint {
     /// - 後: 二つの二乗の大きい方 @test(sake::guests d3d8mip::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 足跡はどの値でも
-    #[flux_rs::spec(fn(Self, [f32; _]) -> f32)]
     pub(super) fn longest(self, [width, height]: [f32; 2]) -> f32 {
         let square = |[u, v]: [f32; 2]| (u * width) * (u * width) + (v * height) * (v * height);
         square(self.across).max(square(self.down))
@@ -59,7 +57,6 @@ impl Footprint {
     /// - 後: 比は標本の数の上限で止め、短い軸が 1 テクセルより短ければその分だけ縮めた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 足跡はどの値でも (数でなければ 0)
-    #[flux_rs::spec(fn(Self, [f32; _], u32) -> Axis)]
     pub(super) fn axis(self, [width, height]: [f32; 2], most: u32) -> Axis {
         let texels = |[u, v]: [f32; 2]| [u * width, v * height];
         let (a, b) = (texels(self.across), texels(self.down));
@@ -100,7 +97,6 @@ impl Footprint {
 /// - 後: 隣どうしの標本の平均を、一つになるまで繰り返した値。8 ビットの形式は標本を 255 の 1/64 へ切り捨てる。軸の比が 1 以下なら線形の標本 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 座標はどの値でも
-#[flux_rs::spec(fn(&Texture, &Level, [f64; _], &Axis) -> Weighted)]
 pub(super) fn spread(texture: &Texture<'_>, level: &Level<'_>, at: [f64; 2], axis: &Axis) -> Weighted {
     let Axis { ratio, along: [dx, dy], taps, .. } = *axis;
     if ratio <= 1.0 {
@@ -145,7 +141,6 @@ pub(super) fn spread(texture: &Texture<'_>, level: &Level<'_>, at: [f64; 2], axi
 /// - 後: 組ごとの平均の平均 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも
-#[flux_rs::spec(fn(Vec<[T; _]>, F) -> Option<[T; _]>)]
 fn averaged<T: Copy, F: Fn(T, T) -> T>(mut values: Vec<Rgba<T>>, mean: F) -> Option<Rgba<T>> {
     while values.len() > 1 {
         let mut halved = Vec::with_capacity(values.len());

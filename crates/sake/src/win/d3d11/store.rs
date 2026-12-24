@@ -40,7 +40,6 @@ pub(in crate::win) enum Memory {
 /// - 後: `value` 以上の最小の倍数 @kani(d3d11_layout_rounds)
 ///
 /// 篩型で絞らない: 値はどの値でも (割って掛けるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
 pub(super) const fn round(value: u32, step: u32) -> Option<u32> {
     value.checked_next_multiple_of(step)
 }
@@ -51,7 +50,6 @@ pub(super) const fn round(value: u32, step: u32) -> Option<u32> {
 /// - 後: 各辺を 2 で `level` 度割った値と 1 の大きい方 @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 寸法と段はどの値でも (右へずらすだけ)
-#[flux_rs::spec(fn([u32; _], u32) -> [u32; _])]
 pub(in crate::win) fn shrunk(size: [u32; 3], level: u32) -> [u32; 3] {
     let [width, height, depth] = size;
     let half = |edge: u32| edge.checked_shr(level).unwrap_or(0).max(1);
@@ -65,7 +63,6 @@ pub(in crate::win) fn shrunk(size: [u32; 3], level: u32) -> [u32; 3] {
 /// - 後: 行の歩幅は 4 の倍数、枚が二つ以上なら面の歩幅は 16 の倍数、段の先頭は 16 の倍数 @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 寸法と数はどの値でも (あふれは拒む)
-#[flux_rs::spec(fn(Unit, [u32; _], u32, u32) -> Option<(Vec<Level>, u32)>)]
 pub(in crate::win) fn layout(unit: Unit, size: [u32; 3], mips: u32, array: u32) -> Option<(Vec<Level>, u32)> {
     let mut levels = Vec::new();
     let mut offset = 0u32;
@@ -112,7 +109,6 @@ const fn outside() -> End {
 }
 
 /// `bytes` の `offset` から `len` バイト。
-#[flux_rs::spec(fn(&[u8], u32, u32) -> Option<&[u8]>)]
 fn cut(bytes: &[u8], offset: u32, len: u32) -> Option<&[u8]> {
     let start = usize::try_from(offset).ok()?;
     bytes.get(start..start.checked_add(usize::try_from(len).ok()?)?)

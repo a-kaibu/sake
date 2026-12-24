@@ -58,7 +58,6 @@ pub(super) const STATUS: [(u32, Status); 6] = [(APPEND, Status::APPEND), (NONBLO
 /// - 後: 知っている旗の全て @test(files_match_linux)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(u32) -> Status)]
 pub(super) fn status(flags: u32) -> Status {
     Status::from_bits(flags, &STATUS)
 }
@@ -100,19 +99,16 @@ pub(super) const fn failure(failure: sake_files::Failure) -> Failure {
 }
 
 /// 名前をたどり始める所。
-#[flux_rs::spec(fn(u32) -> From)]
 pub(super) const fn start(from: u32) -> From {
     if from == AT_CURRENT { From::Current } else { From::Open(from.cast_signed()) }
 }
 
 /// 記述子の番号の答え。
-#[flux_rs::spec(fn(i32) -> u64)]
 pub(super) fn shown(fd: i32) -> u64 {
     fd.cast_unsigned().into()
 }
 
 /// 値の無い答え。
-#[flux_rs::spec(fn(sake_files::Answer<()>) -> Result<u64, Failure>)]
 fn done(answer: sake_files::Answer<()>) -> Result<u64, Failure> {
     answer.map(|()| 0).map_err(failure)
 }

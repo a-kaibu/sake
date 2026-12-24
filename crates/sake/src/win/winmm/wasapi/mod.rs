@@ -104,7 +104,6 @@ impl Wanted {
     /// - 後: 表の IID のインターフェイス @test(sake::guests wasapidev::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: IID はどのバイト列でも (表を引くだけ)
-    #[flux_rs::spec(fn(&[u8; 16]) -> Option<Wanted>)]
     const fn of(iid: &[u8; 16]) -> Option<Wanted> {
         match *iid {
             IID_IUNKNOWN => Some(Wanted::Unknown),
@@ -137,7 +136,6 @@ impl Thing {
     ///
     /// # 契約
     /// - 後: 種類の表 @test(sake::guests wasapidev::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> &Interface)]
     const fn interface(self) -> &'static Interface {
         match self {
             Thing::Enumerator => &vtables::IMMDEVICEENUMERATOR,
@@ -153,7 +151,6 @@ impl Thing {
     ///
     /// # 契約
     /// - 後: 終端は IMMEndpoint、他は IUnknown @test(sake::guests wasapidev::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> &Interface)]
     const fn second_interface(self) -> &'static Interface {
         match self {
             Thing::Device(_) => &vtables::IMMENDPOINT,
@@ -165,7 +162,6 @@ impl Thing {
     ///
     /// # 契約
     /// - 後: 自分のインターフェイスは `Main`。IUnknown は、クライアントと出力の面だけ `Second` で、他は `Main`。終端の IMMEndpoint は `Second`。他は `Refused` @kani(wasapi_faces) @test(sake::guests wasapidev::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self, Wanted) -> Face)]
     const fn face(self, wanted: Wanted) -> Face {
         match (self, wanted) {
             (Thing::Client | Thing::Render(_), Wanted::Unknown) | (Thing::Device(_), Wanted::Endpoint) => Face::Second,
@@ -185,7 +181,6 @@ impl Thing {
     /// - 後: 集まりは終端、終端は使い方ごとに開いた名前の項目、出力の面はクライアント、他は無い @kani(wasapi_faces)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self) -> [Option<u32>; 3])]
     const fn holds(self) -> [Option<u32>; 3] {
         match self {
             Thing::Collection(held) => [held, None, None],
@@ -263,7 +258,6 @@ fn finish(stream: &mut Stream, env: &mut Env<'_>, client: u32) {
 /// - 後: 主なポインタと種類 @test(sake::guests wasapidev::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Winmm>, &str, u32) -> Result<(u32, Thing), End>)]
 fn thing(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<(u32, Thing), End> {
     let audio = &ctx.dll().audio;
     let main = audio.seconds.get(&this).copied().unwrap_or(this);
@@ -357,7 +351,6 @@ fn second(ctx: &mut Ctx<'_, '_, Winmm>, main: u32, thing: Thing) -> Result<u32, 
 /// - 後: 作ったポインタ @test(sake::guests wasapiface::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&BTreeMap<u32, u32>, u32) -> Option<u32>)]
 fn second_of(seconds: &BTreeMap<u32, u32>, main: u32) -> Option<u32> {
     seconds.iter().find(|(_, held)| **held == main).map(|(second, _)| *second)
 }

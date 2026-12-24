@@ -136,7 +136,6 @@ pub struct ProcessMemory<R> {
 /// - 後: 読み・書き・実行の旗の権限。書けるか実行できれば読める @kani(linux_page_protection)
 ///
 /// 篩型で絞らない: 旗はどのビットの組でも (他のビットは見ない)
-#[flux_rs::spec(fn(u32) -> Prot)]
 const fn protection(bits: u32) -> Prot {
     // (Arm64 では、実行だけを許す FEAT_EPAN が CPU に無い)
     granting(bits & PROT_READ != 0, bits & PROT_WRITE != 0, bits & PROT_EXEC != 0)
@@ -149,7 +148,6 @@ const fn protection(bits: u32) -> Prot {
 /// - 後: `start` より上、`unit` 以内で、`unit` の倍数 @kani(linux_huge_page_boundary)
 ///
 /// 篩型で絞らない: 番地はどの値でも (引くだけ)
-#[flux_rs::spec(fn(u64, u64) -> u64)]
 const fn highest_aligned(start: u64, unit: u64) -> u64 {
     let end = start.saturating_add(unit);
     match end.checked_rem(unit) {
@@ -191,7 +189,6 @@ impl<R: Region> ProcessMemory<R> {
     /// - 後: 区画の内容と続く 0 のページがあり、brk はイメージの終わりをページへ切り上げた所から始まる @test(sort_orders_like_linux)
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Abi, Space<R>, Image, u64) -> Result<ProcessMemory<R>, End>)]
     pub(crate) fn new(abi: Abi, space: Space<R>, image: Image, lowest: u64) -> Result<ProcessMemory<R>, End> {
         let start = page_up(image.end);
         let mut memory = ProcessMemory {
@@ -257,7 +254,6 @@ impl<R: Region> ProcessMemory<R> {
     }
 
     /// 引数の権限の旗を、このプロセスの権限にする。
-    #[flux_rs::spec(fn(&Self, u32) -> Prot)]
     const fn asked(&self, bits: u32) -> Prot {
         if self.read_executes && bits & PROT_READ != 0 { protection(bits | PROT_EXEC) } else { protection(bits) }
     }
@@ -318,7 +314,6 @@ impl<R: Region> ProcessMemory<R> {
     /// - 後: 切った後の数が上限以下なら真 @test(sake-linux mman::tests::the_number_of_areas_is_limited)
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, [u64; 2]) -> bool)]
     fn can_split(&self, edges: [u64; 2]) -> bool {
         let cuts = edges.into_iter().filter(|edge| self.areas.at_or_above(*edge).is_some_and(|area| area.start < *edge)).count();
         cuts == 0 || self.areas.count().saturating_add(cuts) <= self.area_limit
@@ -480,13 +475,11 @@ impl<R: Region> ProcessMemory<R> {
     /// - 後: 使われている所にも、スタックの下の隙間にも重ならなければ真 @test(memory_calls_match_linux)
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u64, u64) -> bool)]
     fn is_clear(&self, start: u64, end: u64) -> bool {
         self.areas.at_or_above(start).is_none_or(|area| end <= area.guarded_start(GUARD_GAP))
     }
 
     /// 決まった番地 `start` を確かめる。
-    #[flux_rs::spec(fn(&Self, u64, u64) -> Result<u64, Failure>)]
     const fn fixed(&self, start: u64, bytes: u64) -> Result<u64, Failure> {
         if start.saturating_add(bytes) > self.abi.task_end() {
             return Err(Failure::Errno(Errno::NoMemory));
@@ -507,7 +500,6 @@ impl<R: Region> ProcessMemory<R> {
     /// - 後: 使われている所にも、スタックの下の隙間にも重ならない先頭 @test(memory_calls_match_linux)
     ///
     /// 篩型で絞らない: 長さはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u64) -> Option<u64>)]
     fn free(&self, bytes: u64) -> Option<u64> {
         let areas = self.areas.as_slice();
         highest_gap(areas, GUARD_GAP, SEARCH_LOWEST, self.abi.mmap_base(), bytes).or_else(|| lowest_gap(areas, GUARD_GAP, self.abi.bottom_up_base(), self.abi.task_end(), bytes))
@@ -520,7 +512,6 @@ impl<R: Region> ProcessMemory<R> {
     /// - 後: 望む番地が空いていればそのページ、そうでなければ最も高い空き。望む番地が無く、大きなページの倍数の長さなら、その境に揃える @test(sake-linux mman::tests::arm64_places_memory_where_linux_does)
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&Self, u64, u64, bool) -> Result<u64, Failure>)]
     fn place_for(&self, hint: u64, bytes: u64, private: bool) -> Result<u64, Failure> {
         let limit = self.abi.task_end();
         let hint = page_down(hint);
@@ -580,7 +571,6 @@ impl<R: Region> ProcessMemory<R> {
 /// - 後: 向きの合わない権限なら EACCES、種類が正しくなければ EINVAL、他は ENODEV。実行できる対応づけと MAP_SHARED_VALIDATE は扱わない使い方 @test(memory_calls_match_linux)
 ///
 /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(Direction, u32, u32) -> Failure)]
 const fn refused_pipe(direction: Direction, kind: u32, bits: u32) -> Failure {
     match kind {
         MAP_SHARED | MAP_PRIVATE | MAP_SHARED_VALIDATE if matches!(direction, Direction::File) => Failure::Unsupported(Case::FileMapping),

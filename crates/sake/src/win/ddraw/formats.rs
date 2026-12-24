@@ -51,20 +51,17 @@ const MOST: Offers = Offers { video_plain: Some(VIDEO_ALIGN), video_texture: tru
 const ALL: Offers = Offers { target: true, ..MOST };
 
 /// 赤・緑・青・α のマスク。
-#[flux_rs::spec(fn(Masks, u32) -> [u32; 4])]
 pub(super) const fn colors(masks: Masks, alpha: u32) -> [u32; 4] {
     let [red, green, blue] = masks.words();
     [red, green, blue, alpha]
 }
 
 /// RGB (色表・明るさ・傾きを含む) の形式の行。
-#[flux_rs::spec(fn(u32, u32, [u32; 4], Format, Offers) -> Known)]
 const fn plain(flags: u32, bits: u32, masks: [u32; 4], format: Format, offers: Offers) -> Known {
     Known { flags, four_cc: 0, bits, masks, format, offers }
 }
 
 /// FourCC の形式の行。
-#[flux_rs::spec(fn([u8; 4], Cell, Offers) -> Known)]
 const fn four(name: [u8; 4], cell: Cell, offers: Offers) -> Known {
     Known { flags: DDPF_FOURCC, four_cc: u32::from_le_bytes(name), bits: 0, masks: [0; 4], format: Format::Raw(cell), offers }
 }
@@ -122,7 +119,6 @@ pub(super) const DISPLAY: PixelFormat = PixelFormat { size: FORMAT_LEN, flags: D
 /// - 後: 同じ形式の行 @test(sake::guests ddformat::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&PixelFormat) -> Option<Known>)]
 pub(super) fn known(asked: &PixelFormat) -> Option<Known> {
     let PixelFormat { size: _, flags, four_cc, bits, masks: [red, green, blue, alpha] } = *asked;
     let coded = flags & DDPF_FOURCC != 0;

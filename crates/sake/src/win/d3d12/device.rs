@@ -39,7 +39,6 @@ static CLASSES: [([u8; 16], Kind); 5] = [
 /// - 後: 11_0・11_1・12_0・12_1 と、計算だけの 1_0_GENERIC・1_0_CORE なら作れる @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_levels_are_the_six)
 ///
 /// 篩型で絞らない: ゲストの渡す番号はどの値でも
-#[flux_rs::spec(fn(u32) -> Result<(), u32>)]
 pub(super) const fn level_reached(level: u32) -> Result<(), u32> {
     match level {
         0xB000 | 0xB100 | 0xC000 | 0xC100 | 0x1000 | 0x100 => Ok(()),
@@ -115,7 +114,6 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d12>, (adapter, level, iid, 
 /// - 後: 五つのクラスの一つの種類 @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_classes_make_their_kinds)
 ///
 /// 篩型で絞らない: クラスはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[u8; 16]) -> Option<Kind>)]
 pub(super) fn class_kind(class: &[u8; 16]) -> Option<Kind> {
     for (id, kind) in &CLASSES {
         if id == class {
@@ -153,7 +151,6 @@ pub(super) fn get_interface(ctx: &mut Ctx<'_, '_, D3d12>, (class, iid, out): (Va
 /// - 後: 検査の層・道具・外れたときの記録の設定の順で、`wanted` を答える始めの種類。どれも答えなければ検査の層 @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_debug_kinds_answer)
 ///
 /// 篩型で絞らない: IID はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[u8; 16]) -> Kind)]
 pub(super) fn debug_kind(wanted: &[u8; 16]) -> Kind {
     for kind in [Kind::Debug, Kind::Tools, Kind::Removed] {
         if kind.answering(wanted).is_some() {
@@ -187,7 +184,6 @@ pub(super) fn get_debug_interface(ctx: &mut Ctx<'_, '_, D3d12>, (iid, out): (Va,
 /// - 後: D3D12TiledResourceTier4 だけ真 @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_one_feature_is_enableable)
 ///
 /// 篩型で絞らない: IID はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[u8; 16]) -> bool)]
 pub(super) fn enableable(feature: &[u8; 16]) -> bool {
     *feature == TILED_RESOURCE_TIER_4
 }
@@ -260,7 +256,6 @@ pub(super) fn get_descriptor_handle_increment_size(ctx: &mut Ctx<'_, '_, D3d12>,
 /// - 後: 資源とサンプラーは 64、描画先は 16、奥行きは 4、知らない種類は 0 @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_increments_are_the_four)
 ///
 /// 篩型で絞らない: ゲストの渡す番号はどの値でも
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn increment(kind: u32) -> u32 {
     match kind {
         0 | 1 => 64,
@@ -293,7 +288,6 @@ pub(super) fn get_device_removed_reason(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<D3d12>, &str, u32) -> Result<(), End>)]
 fn on_device(ctx: &Ctx<'_, '_, D3d12>, api: &'static str, this: u32) -> Result<(), End> {
     if owner(ctx, api, this)?.1.kind.is_device() { Ok(()) } else { Err(unsupported(api, D3d12Case::NotDirect3dObject)) }
 }

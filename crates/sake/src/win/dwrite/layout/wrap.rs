@@ -74,7 +74,6 @@ impl Cluster {
     ///
     /// # 契約
     /// - 後: 空白・タブ・CR・改行なら真 @kani(dwrite_line_roles)
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub(in crate::win::dwrite) const fn is_white(self) -> bool {
         matches!(self.role, Role::Space | Role::Tab | Role::Return | Role::Newline)
     }
@@ -85,7 +84,6 @@ impl Cluster {
     /// - 後: タブなら次の止まり、他は幅だけ進んだ所 @test(lines_follow_the_measured_rules) @test(sake::guests dwlines::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(Self, f32, f32) -> f32)]
     pub(in crate::win::dwrite) fn after(self, across: f32, tab: f32) -> f32 {
         if self.role == Role::Tab { ((across / tab).floor() + 1.0) * tab } else { across + self.width }
     }
@@ -97,7 +95,6 @@ impl Cluster {
 /// - 後: 1 から並びの長さまで。改行があればその後ろまで、`width` を超えなければ全て、超えれば方法ごとの所の、続く空白まで @test(lines_follow_the_measured_rules) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&[Cluster], f32, Wrapping, f32) -> usize)]
 fn taken(rest: &[Cluster], width: f32, wrapping: Wrapping, tab: f32) -> usize {
     let mut across = 0.0;
     let mut chance = None;
@@ -151,7 +148,6 @@ fn taken(rest: &[Cluster], width: f32, wrapping: Wrapping, tab: f32) -> usize {
 /// - 後: 長さの和、タブでない後ろの空白の長さと、それを除く幅と含む幅、終わりの改行の長さ (CR と LF なら両方) @test(lines_follow_the_measured_rules) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&[Cluster], f32) -> Line)]
 fn measured_line(clusters: &[Cluster], tab: f32) -> Line {
     let mut line = Line { clusters: clusters.len(), length: 0, trailing: 0, newline: 0, width: 0.0, whole: 0.0 };
     for cluster in clusters {
@@ -178,7 +174,6 @@ fn measured_line(clusters: &[Cluster], tab: f32) -> Line {
 /// - 後: 1 から並びの長さまで。`width` を初めて超えるまとまりから先の、折り返せる最初の所まで。改行があればその後ろまで、超えなければ全て @test(lines_follow_the_measured_rules) @test(sake::guests dwjustcl::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&[Cluster], f32, Wrapping, f32) -> usize)]
 fn overrun(rest: &[Cluster], width: f32, wrapping: Wrapping, tab: f32) -> usize {
     let (mut across, mut count) = (0.0, 0_usize);
     let mut crossed = false;
@@ -205,7 +200,6 @@ fn overrun(rest: &[Cluster], width: f32, wrapping: Wrapping, tab: f32) -> usize 
 /// - 後: [`taken`] の数ずつの行。`last` が真の行は [`overrun`] の数。空の並びか改行の終わりの後には空の行が一つ @test(lines_follow_the_measured_rules) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&[Cluster], f32, Wrapping, f32, _) -> Vec<Line>)]
 pub(in crate::win::dwrite) fn lines(clusters: &[Cluster], width: f32, wrapping: Wrapping, tab: f32, mut last: impl FnMut(Range<usize>) -> bool) -> Vec<Line> {
     let mut lines = Vec::new();
     let (mut rest, mut first) = (clusters, 0_usize);

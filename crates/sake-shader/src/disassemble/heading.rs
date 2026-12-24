@@ -51,7 +51,6 @@ impl Notes {
 }
 
 /// `depth` 段の字下げ。
-#[flux_rs::spec(fn(usize) -> String)]
 fn indent(depth: usize) -> String {
     ["   ".to_owned(), "    ".repeat(depth)].concat()
 }
@@ -255,7 +254,6 @@ fn write_signature(notes: &mut Notes, side: Side, parameters: &[Parameter]) {
 /// - 後: 作り手・注釈・要る機能・定数バッファ・割り当て・(区画があれば) パッチの定数・入力・出力・標本ごとに走る印・テッセレーションの順 @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 反映はどの値でも
-#[flux_rs::spec(fn(&Reflection, &Container, &[u8], Look) -> Result<Vec<u8>, Stop>)]
 pub fn heading(shader: &Reflection, container: &Container, comments: &[u8], look: Look) -> Result<Vec<u8>, Stop> {
     let mut notes = Notes::default();
     let creator = match shader.resources.as_ref().and_then(|found| found.creator) {

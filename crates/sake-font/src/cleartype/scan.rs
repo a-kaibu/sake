@@ -67,7 +67,6 @@ impl Lines {
     }
 
     /// 番号 `line` の行か列の、番号 `at` の交わりの数。
-    #[flux_rs::spec(fn(&Self, i64, i64) -> usize)]
     fn count(&self, line: i64, at: i64) -> usize {
         self.0.get(&line).map_or(0, |crossings| crossings.on.iter().chain(&crossings.off).filter(|found| **found == at).count())
     }
@@ -90,7 +89,6 @@ impl Lines {
     }
 
     /// 並べた交わりの組。
-    #[flux_rs::spec(fn(&Self) -> Option<Vec<(i64, Vec<(i64, i64)>)>>)]
     fn pairs(&self) -> Option<Vec<(i64, Vec<Span>)>> {
         let pair = |(line, crossings): (&i64, &Crossings)| {
             let (mut on, mut off) = (crossings.on.clone(), crossings.off.clone());
@@ -109,7 +107,6 @@ impl Lines {
 /// - 後: `n / d` に最も近い整数 (半分は 0 から遠い方)。`d` が 0 なら 0 @kani(gdi_scan_nearest)
 ///
 /// 篩型で絞らない: 整数は割るだけ
-#[flux_rs::spec(fn(i64, i64) -> i64)]
 #[must_use]
 pub const fn nearest(n: i64, d: i64) -> i64 {
     let (Some(half), whole) = (d.unsigned_abs().checked_div(2), n.unsigned_abs()) else { return 0 };
@@ -135,7 +132,6 @@ const fn over(n: Units, d: Units) -> Units {
 ///   どちらも無し。水平の辺は、入るときは左向きが上り・右向きが下り、出るときは右向きが上り・左向きが下り @kani(gdi_scan_corner)
 ///
 /// 篩型で絞らない: 符号は比べるだけ
-#[flux_rs::spec(fn((i64, i64), (i64, i64)) -> (bool, bool))]
 pub const fn corner(before: (i64, i64), after: (i64, i64)) -> (bool, bool) {
     let up_in = before.1 > 0 || before.1 == 0 && before.0 < 0;
     let up_out = after.1 > 0 || after.1 == 0 && after.0 > 0;
@@ -196,7 +192,6 @@ impl Axis {
     }
 
     /// 交わりの番号。
-    #[flux_rs::spec(fn(&Self) -> i64)]
     const fn crossing(&self) -> i64 {
         self.at.wrapping_add(self.shift)
     }
@@ -215,7 +210,6 @@ impl Axis {
 }
 
 /// 列か行 `k` の真ん中の座標。
-#[flux_rs::spec(fn(i64) -> Units)]
 fn center(k: i64) -> Units {
     Wrapping(k) * Wrapping(64) + Wrapping(32)
 }
@@ -507,7 +501,6 @@ impl Scan {
     /// - 後: 並べた灯り始めと灯り終えを順に組にした、空でない範囲と、`dropout` の補う標本 ([`Scan::filled`])。範囲は重なることもある @test(straight_edges_light_the_centers_on_both_sides)
     ///
     /// 篩型で絞らない: 交わりはどの形でも (並べるだけ)
-    #[flux_rs::spec(fn(&Self, Dropout) -> Option<Vec<(i64, Vec<Span>)>>)]
     #[must_use]
     pub fn spans(&self, dropout: Dropout) -> Option<Vec<(i64, Vec<Span>)>> {
         let pairs = self.rows.pairs()?;
@@ -565,7 +558,6 @@ impl Scan {
 /// - 後: 並べた灯り始めと灯り終えを順に組にした、空でない範囲。逆の組 (輪郭が裏返しに重なる所) も、二つの番号の間を灯す @test(straight_edges_light_the_centers_on_both_sides) @test(a_reversed_overlap_is_lit)
 ///
 /// 篩型で絞らない: 交わりはどの形でも (選ぶだけ)
-#[flux_rs::spec(fn(&[(i64, Vec<Span>)]) -> BTreeMap<i64, Vec<Span>>)]
 fn bare(pairs: &[(i64, Vec<Span>)]) -> BTreeMap<i64, Vec<Span>> {
     let mut lit = BTreeMap::new();
     for (row, spans) in pairs {

@@ -32,7 +32,6 @@ impl Stage {
     /// - 後: 上の 16 ビットが 0xFFFE なら頂点、0xFFFF ならピクセル @kani(d3d9_shader_versions)
     ///
     /// 篩型で絞らない: 語はどの値でも (分けるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     #[must_use]
     pub const fn from_word(word: u32) -> Option<Stage> {
         match word >> 16 {
@@ -77,7 +76,6 @@ pub enum Version {
 /// - 後: 規則を持つ版か、Direct3D 9 に無い (大きいほうの番号が 3 を超える) ピクセルシェーダーの版 @test(sake::guests d3d9perf::the_default_host_matches_windows) @kani(d3d9_shader_versions)
 ///
 /// 篩型で絞らない: 語はどの値でも (分けるだけ)
-#[flux_rs::spec(fn(u32) -> Option<Version>)]
 #[must_use]
 pub const fn version(word: u32) -> Option<Version> {
     match word {
@@ -97,7 +95,6 @@ pub const fn version(word: u32) -> Option<Version> {
 /// - 後: コメントなら語に書いた長さ。版 2.0 は語に書いた数、版 1.1 は命令ごとに決まった数 @test(the_operand_counts_follow_the_version) @kani(d3d9_operand_counts)
 ///
 /// 篩型で絞らない: 語はどの値でも (分けるだけ)
-#[flux_rs::spec(fn(Model, u32) -> Option<u32>)]
 #[must_use]
 pub const fn operands(model: Model, head: u32) -> Option<u32> {
     if head & 0x8000_FFFF == COMMENT {
@@ -163,7 +160,6 @@ impl Fault {
     /// - 後: 場所が命令で、限りでない誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(u32, String) -> Self)]
     const fn new(id: u32, text: String) -> Fault {
         Fault { place: Place::Instruction, limit: false, id, text }
     }
@@ -174,7 +170,6 @@ impl Fault {
     /// - 後: 限りの誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(Place, u32, String) -> Self)]
     const fn limit(place: Place, id: u32, text: String) -> Fault {
         Fault { place, limit: true, id, text }
     }
@@ -185,7 +180,6 @@ impl Fault {
     /// - 後: 場所がシェーダー全体で、限りでない誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(u32, String) -> Self)]
     const fn shader(id: u32, text: String) -> Fault {
         Fault { place: Place::Shader, limit: false, id, text }
     }
@@ -209,7 +203,6 @@ impl Step {
     /// - 後: `fits` なら空の `Go`、違えば `Unmeasured` @test(every_broken_rule_is_not_valid)
     ///
     /// 篩型で絞らない: 整数を受け取らない (真偽だけ)
-    #[flux_rs::spec(fn(bool) -> Self)]
     const fn fits(fits: bool) -> Step {
         if fits { Step::Go(Vec::new()) } else { Step::Unmeasured }
     }
@@ -225,7 +218,6 @@ impl Step {
     /// - 後: 破った決まりが二つ以上なら (報告の順を測っていないので) `Unmeasured`、他は破った決まりの誤りの全て @test(one_instruction_reports_one_rule)
     ///
     /// 篩型で絞らない: 整数を受け取らない (誤りの列だけ)
-    #[flux_rs::spec(fn(Vec<Vec<Fault>>) -> Self)]
     fn gather(rules: Vec<Vec<Fault>>) -> Step {
         let mut broken = rules.into_iter().filter(|faults| !faults.is_empty());
         match (broken.next(), broken.next()) {
@@ -258,7 +250,6 @@ impl Reads {
     /// - 後: 下の 4 ビットの集まり @test(the_swizzle_picks_the_read_components)
     ///
     /// 篩型で絞らない: 集まりはどの値でも (分けるだけ)
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
     const fn places(self, mask: u32) -> u32 {
         match self {
             Reads::Same => mask,
@@ -288,7 +279,6 @@ struct Shape {
 /// - 後: 書く先と `count` 個の元 @test(every_broken_rule_is_not_valid)
 ///
 /// 篩型で絞らない: ゲストの語はどの値でも (分けるだけ)
-#[flux_rs::spec(fn(&[u32], usize, bool) -> Option<(Target, Vec<Source>)>)]
 fn parts(operands: &[u32], count: usize, addressed: bool) -> Option<(Target, Vec<Source>)> {
     let (&target, mut rest) = operands.split_first()?;
     let mut sources = Vec::with_capacity(count);
@@ -317,7 +307,6 @@ const ADDRESS_X: u32 = 0xB000_0000;
 /// - 後: a0.x・a0.y・a0.z・a0.w の語なら真 @test(the_address_word_names_one_component) @kani(d3d9_address_component)
 ///
 /// 篩型で絞らない: 語はどの値でも (分けるだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn address_component(word: u32) -> bool {
     matches!(word ^ ADDRESS_X, 0 | 0x0055_0000 | 0x00AA_0000 | 0x00FF_0000)
 }
@@ -354,7 +343,6 @@ struct MacroIds {
 /// - 後: 書く先が読む元と同じ一時レジスタの誤りと、書く成分の誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 命令の番号はどの値でも (分けるだけ)
-#[flux_rs::spec(fn(MacroIds, u32, Target, &[Source]) -> [Vec<Fault>; 2])]
 fn macro_faults(ids: MacroIds, opcode: u32, target: Target, sources: &[Source]) -> [Vec<Fault>; 2] {
     let same = |at: usize| target.register.file == File::Temp && sources.get(at).is_some_and(|source| source.register == target.register);
     let fault = |broken: bool, id: u32, text: &str| if broken { vec![Fault::new(id, text.to_owned())] } else { Vec::new() };
@@ -379,7 +367,6 @@ fn macro_faults(ids: MacroIds, opcode: u32, target: Target, sources: &[Source]) 
 /// - 後: 重なりを除いた数 @test(sake::guests d3d9rule::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 元はいくつでも (数えるだけ)
-#[flux_rs::spec(fn(&[Source], F) -> usize)]
 fn distinct<F: Fn(File) -> bool>(sources: &[Source], picked: F) -> usize {
     let mut seen: Vec<Register> = Vec::new();
     for source in sources {
@@ -408,7 +395,6 @@ impl Program {
     /// - 後: 何も書いても宣言してもいない @test(sake::guests d3d9perf::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない (版だけ)
-    #[flux_rs::spec(fn(Model) -> Self)]
     #[must_use]
     pub fn new(model: Model) -> Program {
         match model {
@@ -423,7 +409,6 @@ impl Program {
     ///
     /// # 契約
     /// - 後: [`Program::new`] に渡した版 @test(the_operand_counts_follow_the_version)
-    #[flux_rs::spec(fn(&Self) -> Model)]
     const fn model(&self) -> Model {
         match self {
             Program::Vertex(vertex) => match vertex.edition {
@@ -465,7 +450,6 @@ impl Program {
     ///
     /// # 契約
     /// - 後: c255 を超える定数を、相対の番地でなく読む頂点シェーダーなら真 @test(sake::guests d3d9make::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     #[must_use]
     pub const fn beyond_device(&self) -> bool {
         match self {
@@ -480,7 +464,6 @@ impl Program {
     /// - 後: 出力と命令の枠の決まりに合えば空の `Go`、測った誤りなら報告、他は `Unmeasured` @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない (覚えたことを見るだけ)
-    #[flux_rs::spec(fn(&Self) -> Step)]
     #[must_use]
     pub fn finish(&self) -> Step {
         match self {

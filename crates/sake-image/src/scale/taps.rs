@@ -36,7 +36,6 @@ impl Side {
     /// - 後: 初めの番目から数だけ @test(parts_are_parts_of_the_whole)
     ///
     /// 篩型で絞らない: 番目はどの値でも
-    #[flux_rs::spec(fn(Self) -> core::ops::Range<u32>)]
     const fn made(self) -> core::ops::Range<u32> {
         self.start..self.start.wrapping_add(self.count)
     }
@@ -47,7 +46,6 @@ impl Side {
     /// - 後: 0 から終わりの番目まで @kani(taps_stay_inside_the_picture)
     ///
     /// 篩型で絞らない: 番目はどの値でも (端で止める)
-    #[flux_rs::spec(fn(Self, i64) -> u32)]
     fn edge(self, at: i64) -> u32 {
         let [a, b, c, d, ..] = at.clamp(0, i64::from(self.from.saturating_sub(1))).to_le_bytes();
         u32::from_le_bytes([a, b, c, d])
@@ -60,7 +58,6 @@ impl Side {
 /// - 後: 一画素の幅を切り捨てて求めた中心から半画素を引いた位置 @test(pictures_match_the_measured_rules)
 ///
 /// 篩型で絞らない: 長さはどの値でも (0 の長さは 1 とみなす)
-#[flux_rs::spec(fn(Side, u32) -> i64)]
 pub(super) fn center(side: Side, at: u32) -> i64 {
     let step = i64::from(side.from).wrapping_shl(16).checked_div(i64::from(side.to)).unwrap_or(0);
     (i64::from(at).wrapping_mul(2).wrapping_add(1).wrapping_mul(step) >> 1).wrapping_sub(0x8000)
@@ -72,7 +69,6 @@ pub(super) fn center(side: Side, at: u32) -> i64 {
 /// - 後: 位置の左と右の画素。絵の端で止める @kani(taps_stay_inside_the_picture)
 ///
 /// 篩型で絞らない: 位置はどの値でも (端で止める)
-#[flux_rs::spec(fn(Side, i64) -> [u32; _])]
 pub(super) fn lines(side: Side, place: i64) -> [u32; 2] {
     [side.edge(place >> 16), side.edge((place >> 16).wrapping_add(1))]
 }
@@ -83,7 +79,6 @@ pub(super) fn lines(side: Side, place: i64) -> [u32; 2] {
 /// - 後: 位置の左の二つと右の二つの画素。絵の端で止める @kani(taps_stay_inside_the_picture)
 ///
 /// 篩型で絞らない: 位置はどの値でも (端で止める)
-#[flux_rs::spec(fn(Side, i64) -> [u32; _])]
 pub(super) fn curves(side: Side, place: i64) -> [u32; 4] {
     let at = place >> 16;
     [side.edge(at.wrapping_sub(1)), side.edge(at), side.edge(at.wrapping_add(1)), side.edge(at.wrapping_add(2))]
@@ -95,7 +90,6 @@ pub(super) fn curves(side: Side, place: i64) -> [u32; 4] {
 /// - 後: 番目 × 源 ÷ 出力 を切り捨てた番目 @kani(areas_cover_the_output_pixel)
 ///
 /// 篩型で絞らない: 長さはどの値でも (端で止める)
-#[flux_rs::spec(fn(Side, u32) -> u32)]
 pub(super) fn first_row(side: Side, at: u32) -> u32 {
     side.edge(i64::from(at).wrapping_mul(i64::from(side.from)).checked_div(i64::from(side.to)).unwrap_or(0))
 }
@@ -106,7 +100,6 @@ pub(super) fn first_row(side: Side, at: u32) -> u32 {
 /// - 後: 左の端の下の画素から、右の端を含む画素まで @kani(areas_cover_the_output_pixel)
 ///
 /// 篩型で絞らない: 長さはどの値でも (端で止める)
-#[flux_rs::spec(fn(Side, u32) -> (u32, u32))]
 pub(super) fn areas(side: Side, at: u32) -> (u32, u32) {
     (first_row(side, at), last_row(side, at))
 }
@@ -117,7 +110,6 @@ pub(super) fn areas(side: Side, at: u32) -> (u32, u32) {
 /// - 後: (番目 + 1) × 源 ÷ 出力 を切り上げて 1 を引いた番目 @kani(areas_cover_the_output_pixel)
 ///
 /// 篩型で絞らない: 長さはどの値でも (端で止める)
-#[flux_rs::spec(fn(Side, u32) -> u32)]
 fn last_row(side: Side, at: u32) -> u32 {
     let end = i64::from(at).wrapping_add(1).wrapping_mul(i64::from(side.from)).wrapping_sub(1);
     side.edge(end.checked_div(i64::from(side.to)).unwrap_or(0))
@@ -129,7 +121,6 @@ fn last_row(side: Side, at: u32) -> u32 {
 /// - 後: 下の 16 ビット @kani(taps_stay_inside_the_picture)
 ///
 /// 篩型で絞らない: 全ての値を受ける
-#[flux_rs::spec(fn(i64) -> u16)]
 const fn fraction(place: i64) -> u16 {
     let [low, high, ..] = place.to_le_bytes();
     u16::from_le_bytes([low, high])
@@ -141,7 +132,6 @@ const fn fraction(place: i64) -> u16 {
 /// - 後: 出力ごとに、(番目 + 1) × 源 ÷ 出力 を切り上げて 1 を引いた番目 @test(pictures_match_the_measured_rules)
 ///
 /// 篩型で絞らない: 長さはどの値でも (端で止める)
-#[flux_rs::spec(fn(Side) -> Vec<u32>)]
 pub(super) fn nearest(side: Side) -> Vec<u32> {
     let mut taps = Vec::new();
     for at in side.made() {
@@ -156,7 +146,6 @@ pub(super) fn nearest(side: Side) -> Vec<u32> {
 /// - 後: 端数の上の 8 ビットの重さ。初めの画素より前には出ず、終わりの画素は一つだけで読む @kani(taps_stay_inside_the_picture) @test(pictures_match_the_measured_rules)
 ///
 /// 篩型で絞らない: 長さはどの値でも (端で止める)
-#[flux_rs::spec(fn(Side) -> Vec<[Tap<i32>; _]>)]
 pub(super) fn linear(side: Side) -> Vec<[Tap<i32>; 4]> {
     let mut made = Vec::new();
     for at in side.made() {
@@ -171,7 +160,6 @@ pub(super) fn linear(side: Side) -> Vec<[Tap<i32>; 4]> {
 /// - 後: 二つの重さの和は 256。残りの二つは重さ 0 @kani(taps_stay_inside_the_picture)
 ///
 /// 篩型で絞らない: 位置はどの値でも (端で止める)
-#[flux_rs::spec(fn(Side, i64) -> [Tap<i32>; _])]
 fn line_taps(side: Side, place: i64) -> [Tap<i32>; 4] {
     let [_, part] = fraction(place).to_le_bytes();
     let [first, second] = lines(side, place);
@@ -186,7 +174,6 @@ fn line_taps(side: Side, place: i64) -> [Tap<i32>; 4] {
 /// - 後: 端数を 64 等分に切り捨てた位置の重さ。絵の外は端の画素を読む @kani(taps_stay_inside_the_picture) @test(pictures_match_the_measured_rules)
 ///
 /// 篩型で絞らない: 長さはどの値でも (端で止める)
-#[flux_rs::spec(fn(Side) -> Vec<[Tap<i32>; _]>)]
 pub(super) fn cubic(side: Side) -> Vec<[Tap<i32>; 4]> {
     let mut made = Vec::new();
     for at in side.made() {
@@ -201,7 +188,6 @@ pub(super) fn cubic(side: Side) -> Vec<[Tap<i32>; 4]> {
 /// - 後: 四つの重さの和は 65536 (丸めの余りは三つ目が持つ) @kani(taps_stay_inside_the_picture)
 ///
 /// 篩型で絞らない: 位置はどの値でも (端で止める)
-#[flux_rs::spec(fn(Side, i64) -> [Tap<i32>; _])]
 fn curve_taps(side: Side, place: i64) -> [Tap<i32>; 4] {
     let part = i32::from(fraction(place) >> 10);
     let [left, near, next, right] = curves(side, place);
@@ -222,7 +208,6 @@ fn curve_taps(side: Side, place: i64) -> [Tap<i32>; 4] {
 /// - 後: 距離 1 までは 1.5 x^3 - 2.5 x^2 + 1、2 までは -0.5 x^3 + 2.5 x^2 - 4 x + 2 @test(cubic_weights_are_the_curve)
 ///
 /// 篩型で絞らない: 距離はどの値でも (折り返すだけ)
-#[flux_rs::spec(fn(i32) -> i32)]
 const fn curve(far: i32) -> i32 {
     let square = far.wrapping_mul(far);
     let cube = square.wrapping_mul(far);
@@ -240,7 +225,6 @@ const fn curve(far: i32) -> i32 {
 /// - 後: 整数の重さに、源と出力の長さの積の逆数を単精度で掛けた重さ。読む画素は初めて現れた順 @test(pictures_match_the_measured_rules)
 ///
 /// 篩型で絞らない: 長さはどの値でも (端で止める)
-#[flux_rs::spec(fn(Side) -> Vec<Vec<Tap<f32>>>)]
 pub(super) fn fant(side: Side) -> Vec<Vec<Tap<f32>>> {
     // 源の画素の幅を `to`、出力の画素の幅を `from` とする整数の目盛りで、二つの列の境目を順にたどる。積は 2^48 まで。
     let (inner, outer) = (u64::from(side.to), u64::from(side.from));
@@ -297,7 +281,6 @@ fn put(taps: &mut Vec<Tap<u64>>, at: u32, weight: u64) {
 /// - 後: 最も近い単精度 (中央は偶数) @test(reals_are_the_nearest)
 ///
 /// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
-#[flux_rs::spec(fn(u64) -> f32)]
 fn real(value: u64) -> f32 {
     let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
     let (low, high) = (u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h]));
@@ -310,7 +293,6 @@ fn real(value: u64) -> f32 {
 /// - 後: 最も近い単精度 (中央は偶数) @test(reals_are_the_nearest)
 ///
 /// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
-#[flux_rs::spec(fn(i64) -> f32)]
 fn signed(value: i64) -> f32 {
     let size = real(value.unsigned_abs());
     if value < 0 { -size } else { size }
@@ -322,7 +304,6 @@ fn signed(value: i64) -> f32 {
 /// - 後: 距離 0 は 1。他は距離と逆数の積の三次の重さ (a = -1/2) を、単精度で一つずつ計算した値。2 以上は 0 @test(pictures_match_the_measured_rules)
 ///
 /// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
-#[flux_rs::spec(fn(f32, f32) -> f32)]
 fn kernel(far: f32, part: f32) -> f32 {
     let far = far.abs() * part;
     if far >= 2.0 {
@@ -354,7 +335,6 @@ impl Wide {
     /// - 後: 縮めるなら比に合わせて広がり、読む数は源の長さまで @test(pictures_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
-    #[flux_rs::spec(fn(Side) -> Self)]
     fn of(side: Side) -> Wide {
         let scale = real(u64::from(side.from)) / real(u64::from(side.to));
         let radius = if scale > 1.0 { scale } else { 1.0 };
@@ -369,7 +349,6 @@ impl Wide {
     /// - 後: 読む初めの番目は、窓が源の中に収まる所 @test(high_quality_windows_stay_inside)
     ///
     /// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
-    #[flux_rs::spec(fn(Self, Side, u32) -> (f32, i64, i64))]
     fn place(self, side: Side, at: u32) -> (f32, i64, i64) {
         let center = (real(u64::from(at)) + 0.5) * self.scale;
         // 初めの番目は -(2^25) 以上なので、2^26 を足して切り捨てる。
@@ -384,7 +363,6 @@ impl Wide {
 /// - 後: [`high_quality`] の重さの番目の全て @test(high_quality_windows_stay_inside)
 ///
 /// 篩型で絞らない: 長さはどの値でも (端で止める)
-#[flux_rs::spec(fn(Side, u32) -> core::ops::RangeInclusive<u32>)]
 pub(super) fn windows(side: Side, at: u32) -> core::ops::RangeInclusive<u32> {
     let wide = Wide::of(side);
     let (_, _, start) = wide.place(side, at);
@@ -397,7 +375,6 @@ pub(super) fn windows(side: Side, at: u32) -> core::ops::RangeInclusive<u32> {
 /// - 後: 窓の番目の順の重さ。端の外の重さは端の画素に足し、和で割る @test(pictures_match_the_measured_rules)
 ///
 /// 篩型で絞らない: 長さはどの値でも (端で止める)
-#[flux_rs::spec(fn(Side) -> Vec<Vec<Tap<f32>>>)]
 pub(super) fn high_quality(side: Side) -> Vec<Vec<Tap<f32>>> {
     let wide = Wide::of(side);
     let Wide { radius, reach, slots, .. } = wide;

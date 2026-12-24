@@ -39,7 +39,6 @@ impl<'a> Lexer<'a> {
     /// - 後: 1 行目の先頭 @test(tokens_follow_the_measured_forms)
     ///
     /// 篩型で絞らない: 文はどのバイト列でも (読むだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Self)]
     pub fn new(source: &'a [u8]) -> Lexer<'a> {
         Lexer { rest: source.strip_suffix(&[0]).unwrap_or(source), line: 1 }
     }

@@ -156,7 +156,6 @@ const LOOPS: [&[u8]; 2] = [b"NETSCAPE2.0", b"ANIMEXTS1.0"];
 /// - 後: 名前の後の小さい塊の並び @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも (拒む)
-#[flux_rs::spec(fn(u8, &[u8]) -> Option<&[u8]>)]
 pub(super) fn loops(label: u8, body: &[u8]) -> Option<&[u8]> {
     let (name, rest) = body.strip_prefix(&[11])?.split_at_checked(11)?;
     if label == 0xff && LOOPS.contains(&name) { Some(rest) } else { None }
@@ -170,7 +169,6 @@ impl<'a> Layout<'a> {
     /// - 後: 絵が一つはある区画の並び。初めの絵より後で読み進められなければ、そこまで @test(files_stop_at_broken_sections)
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-    #[flux_rs::spec(fn(&[u8]) -> Result<Self, Unread>)]
     pub(super) fn read(data: &'a [u8]) -> Result<Layout<'a>, Unread> {
         let mut reader = GifBytes { data, at: 0 };
         let head: [u8; 13] = reader.take(13).and_then(|head| head.try_into().ok()).ok_or(Fault::Short)?;
@@ -204,7 +202,6 @@ impl<'a> Layout<'a> {
 /// - 後: 絵ごとの索引の絵。パレットは絵の表か全体の表 (どちらも無ければ黒と白) で、透明な番目は透明度 0。それと、全体の表に初めの絵の透明な番目を入れたパレットと、区画の終わり方 @test(animations_match_the_measured_rules) @test(files_tell_their_own_palette)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-#[flux_rs::spec(fn(&[u8]) -> Result<(Vec<Picture>, Option<Palette>, Close), Unread>)]
 pub(super) fn read(data: &[u8]) -> Result<(Vec<Picture>, Option<Palette>, Close), Unread> {
     let layout = Layout::read(data)?;
     let ground = if layout.colors.is_some() { layout.head.get(11).copied().unwrap_or(0) } else { 0 };
@@ -235,7 +232,6 @@ pub(super) fn read(data: &[u8]) -> Result<(Vec<Picture>, Option<Palette>, Close)
 /// - 後: `clear` の色だけ透明度が 0。番目が色の外なら色のまま @test(animations_match_the_measured_rules) @test(files_tell_their_own_palette)
 ///
 /// 篩型で絞らない: 番目はどの値でも
-#[flux_rs::spec(fn(Vec<u32>, Option<u8>) -> Option<Palette>)]
 fn shown(mut colors: Vec<u32>, clear: Option<u8>) -> Option<Palette> {
     if let Some(color) = clear.and_then(|index| colors.get_mut(usize::from(index))) {
         *color &= 0x00ff_ffff;
@@ -324,7 +320,6 @@ impl<'a> GifBytes<'a> {
 /// - 後: 一つの絵。画素を読み進められなければ、画素を写すときの答えを持つ @test(broken_animations_answer_as_windows)
 ///
 /// 篩型で絞らない: 区画はどれでも (拒む)
-#[flux_rs::spec(fn(&Shot, &[u32], u8, Option<u8>, bool) -> Result<Picture, Unread>)]
 fn picture(shot: &Shot<'_>, global: &[u32], ground: u8, clear: Option<u8>, first: bool) -> Result<Picture, Unread> {
     let [_, _, _, _, w0, w1, h0, h1, flags] = shot.head;
     let size = Size { width: u32::from(u16::from_le_bytes([w0, w1])), height: u32::from(u16::from_le_bytes([h0, h1])) };
@@ -346,7 +341,6 @@ fn picture(shot: &Shot<'_>, global: &[u32], ground: u8, clear: Option<u8>, first
 /// - 後: 組み込んだ順の絵は上からの順に戻した行。小さい塊が尽きた後の画素は 0。符号の長さが 1 なら全て `ground` @test(animations_match_the_measured_rules)
 ///
 /// 篩型で絞らない: データはどのバイト列でも (拒む)
-#[flux_rs::spec(fn(&[u8], u8, Size, bool, u8) -> Result<Rows, Fault>)]
 fn rows(data: &[u8], least: u8, size: Size, laced: bool, ground: u8) -> Result<Rows, Fault> {
     let len = usize::from(u16::try_from(size.width).map_err(|_| Fault::Pixels)?);
     if least > 8 {
@@ -395,7 +389,6 @@ impl<'a> Lines<'a> {
     /// - 後: 何も読んでいない読み手 @test(animations_match_the_measured_rules)
     ///
     /// 篩型で絞らない: データはどのバイト列でも、長さは呼ぶ側が 8 以下にしている
-    #[flux_rs::spec(fn(&[u8], u8) -> Self)]
     fn new(blocks: &'a [u8], least: u8) -> Lines<'a> {
         Lines { blocks, held: &[], lzw: Decoder::new(BitOrder::Lsb, least.max(2)) }
     }

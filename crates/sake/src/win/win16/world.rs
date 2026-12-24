@@ -16,7 +16,6 @@ pub(crate) struct World16<'a, 'm> {
 }
 
 /// 何も指さないセレクター (0 から 3) を入れた、使えないセグメント。
-#[flux_rs::spec(fn(u16) -> Segment)]
 const fn unusable(selector: u16) -> Segment {
     Segment { selector, base: 0, limit: 0, size: AddrSize::A16, rights: Rights::Unusable }
 }
@@ -28,7 +27,6 @@ const fn unusable(selector: u16) -> Segment {
 /// - 後: セグメントの基底・上限・種類 @test(sake::win16 a_task_starts_with_its_registers)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(SegReg, u16, Option<Descriptor>) -> Result<Segment, Exception>)]
 pub(super) const fn loaded(reg: SegReg, selector: u16, descriptor: Option<Descriptor>) -> Result<Segment, Exception> {
     let refused = Exception::Protection(selector & !3);
     let Some(Descriptor { base, last, usage }) = descriptor else {
@@ -67,7 +65,6 @@ impl Bus for World16<'_, '_> {
 
 impl World for World16<'_, '_> {
     /// 利用者。
-    #[flux_rs::spec(fn(&Self) -> Mode)]
     fn mode(&self) -> Mode {
         Mode::User
     }

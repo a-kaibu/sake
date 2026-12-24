@@ -42,7 +42,6 @@ impl Header {
     /// - 後: 見出しの値 @test(bitmaps_match_the_measured_rules)
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-    #[flux_rs::spec(fn(&[u8]) -> Result<Self, Unread>)]
     fn read(data: &[u8]) -> Result<Header, Unread> {
         let short = Unread::Fault(Fault::Short);
         let pixels = usize::try_from(dword(data, 10).ok_or(short)?).map_err(|_| short)?;
@@ -77,7 +76,6 @@ impl Header {
     /// - 後: 幅と、符号の無い高さ @kani(bitmap_sizes_are_bounded)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (拒む)
-    #[flux_rs::spec(fn(i32, i32, u16) -> Result<Size, Fault>)]
     pub(super) fn size(width: i32, height: i32, bits: u16) -> Result<Size, Fault> {
         let deep = u32::from(bits).max(32);
         let (Ok(width), down) = (u32::try_from(width), height.unsigned_abs()) else { return Err(Fault::Header) };
@@ -99,7 +97,6 @@ impl Header {
 /// - 後: 上の行から並ぶ絵と、見出しとパレットの終わり (画素がすぐ後に続かなければ `None`) @test(bitmaps_match_the_measured_rules) @test(files_tell_where_they_are_read)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-#[flux_rs::spec(fn(&[u8]) -> Result<(Picture, Option<u64>), Unread>)]
 pub(super) fn read(data: &[u8]) -> Result<(Picture, Option<u64>), Unread> {
     let header = Header::read(data)?;
     let size = Header::size(header.width, header.height, header.bits)?;
@@ -149,7 +146,6 @@ pub(super) fn read(data: &[u8]) -> Result<(Picture, Option<u64>), Unread> {
 /// - 後: 0 なら 96、ほかは 0.0254 を掛けた数 @test(bitmaps_match_the_measured_rules)
 ///
 /// 篩型で絞らない: 数はどの値でも
-#[flux_rs::spec(fn(u32) -> f64)]
 fn inches(meter: u32) -> f64 {
     if meter == 0 { 96.0 } else { f64::from(meter) * 0.0254 }
 }
@@ -161,7 +157,6 @@ fn inches(meter: u32) -> f64 {
 /// - 後: 見出しの 54 バイト目からの欄。透明度の欄は長い見出しだけが持つ (無ければ 0) @test(bitmaps_match_the_measured_rules)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-#[flux_rs::spec(fn(&[u8], usize) -> Result<[u32; 4], Unread>)]
 fn fields(data: &[u8], header: usize) -> Result<Fields, Unread> {
     let at = |place: usize| dword(data, place).ok_or(Unread::Unmeasured);
     Ok([at(54)?, at(58)?, at(62)?, if header >= 108 { at(66)? } else { 0 }])
@@ -174,7 +169,6 @@ fn fields(data: &[u8], header: usize) -> Result<Fields, Unread> {
 /// - 後: 8 ビット以下の絵の色。使う数が 0 か多すぎればビット数の全ての色、8 ビットを超える絵は空。それと、パレットの終わりの位置 @test(bitmaps_match_the_measured_rules)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-#[flux_rs::spec(fn(&[u8], Header) -> Result<(Vec<u32>, usize), Unread>)]
 fn palette(data: &[u8], header: Header) -> Result<(Vec<u32>, usize), Unread> {
     let mut colors = Vec::new();
     let every = 1_u32.wrapping_shl(u32::from(header.bits));
@@ -199,7 +193,6 @@ fn palette(data: &[u8], header: Header) -> Result<(Vec<u32>, usize), Unread> {
 /// - 後: ビット数が `bits` の形式 ([`format`] の受けるビット数だけを渡す) @test(bitmaps_match_the_measured_rules)
 ///
 /// 篩型で絞らない: ビット数はどの値でも
-#[flux_rs::spec(fn(u16) -> Format)]
 const fn format_of_bits(bits: u16) -> Format {
     match bits {
         1 => Format::Index(Depth::One),
@@ -218,7 +211,6 @@ const fn format_of_bits(bits: u16) -> Format {
 /// - 後: 決まった並びの欄はその形式で画素をそのまま、ほかの欄は Bgr32 @test(bitmaps_match_the_measured_rules)
 ///
 /// 篩型で絞らない: ビット数と欄はどの値でも (拒む)
-#[flux_rs::spec(fn(u16, Option<[u32; 4]>) -> Option<(Format, Option<[u32; 4]>)>)]
 const fn format(bits: u16, fields: Option<Fields>) -> Option<(Format, Option<Fields>)> {
     let Some(fields) = fields else {
         return match bits {
@@ -243,7 +235,6 @@ const fn format(bits: u16, fields: Option<Fields>) -> Option<(Format, Option<Fie
 /// - 後: 青・緑・赤・0 の並び。`row` バイトで止める @test(bitmaps_match_the_measured_rules)
 ///
 /// 篩型で絞らない: 行はどのバイト列でも
-#[flux_rs::spec(fn(&[u8], u16, [u32; 4], usize) -> Vec<u8>)]
 fn spread(line: &[u8], bits: u16, [red, green, blue, _]: Fields, row: usize) -> Vec<u8> {
     let mut out = Vec::with_capacity(row);
     let (step, high) = if bits == 16 { (2, false) } else { (4, true) };
@@ -266,7 +257,6 @@ fn spread(line: &[u8], bits: u16, [red, green, blue, _]: Fields, row: usize) -> 
 /// - 後: 8 ビットより狭ければビットを繰り返し、広ければ上の 8 ビット。欄が無ければ 0 @kani(bit_fields_repeat_to_eight_bits)
 ///
 /// 篩型で絞らない: 値と欄はどの値でも
-#[flux_rs::spec(fn(u32, u32) -> u8)]
 pub(super) const fn field(value: u32, mask: u32) -> u8 {
     let width = mask.count_ones();
     // 左に詰めた値。狭い欄は、詰めた値を自分の幅だけ右へずらして重ねる。
@@ -303,7 +293,6 @@ impl<'a> Runs<'a> {
     /// - 後: 位置は全て 0 @test(run_lengths_match_the_measured_rules)
     ///
     /// 篩型で絞らない: データと大きさはどの値でも
-    #[flux_rs::spec(fn(&[u8], Size, &[u32]) -> Self)]
     const fn new(data: &'a [u8], size: Size, palette: &'a [u32]) -> Runs<'a> {
         Runs { data, size, palette, at: 0, x: 0, y: 0 }
     }
@@ -351,7 +340,6 @@ impl<'a> Runs<'a> {
     /// - 後: 終わりの印・データの終わり・絵の上の端までの画素。届かない画素は 0 @test(run_lengths_match_the_measured_rules)
     ///
     /// 篩型で絞らない: データはどのバイト列でも
-    #[flux_rs::spec(fn(Self, Vec<u8>, bool) -> Rows)]
     fn rows(mut self, blank: Vec<u8>, packed: bool) -> Rows {
         let mut rows = Rows::new(blank);
         while self.y < self.size.height {

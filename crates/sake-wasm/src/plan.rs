@@ -12,7 +12,6 @@ use crate::ops::operands;
 pub(crate) const DONE: u32 = 1;
 
 /// 値ごとの印の表。
-#[flux_rs::spec(fn(usize) -> Vec<bool>)]
 pub(crate) fn alloc_flags(len: usize) -> Vec<bool> {
     vec![false; len]
 }
@@ -65,7 +64,6 @@ pub(crate) fn reach<M: Isa, I: Iterator<Item = Value>>(block: &Block<M>, roots: 
 ///
 /// 篩型で絞らない: 位置はどの値でも (外なら偽)
 #[cfg(test)]
-#[flux_rs::spec(fn(&[bool], &[bool], usize) -> bool)]
 pub(crate) fn pending(need: &[bool], done: &[bool], at: usize) -> bool {
     need.get(at) == Some(&true) && done.get(at) == Some(&false)
 }
@@ -116,7 +114,6 @@ fn mark_pending(value: Value, done: &[bool], marks: &mut [bool], order: &mut Vec
 /// - 後: 値ごとに、使う所で式のまま書くか: `forced` に無い定数と、本筋で一度だけ使う演算 @test(optimized_blocks_run_the_same_as_the_reference) @test(x64_modules_run_the_same_as_the_reference)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (調べるだけ)
-#[flux_rs::spec(fn<M, I>(&Block<M>, &[bool], I) -> Vec<bool>)]
 pub(crate) fn inlined<M: Isa, I: Iterator<Item = Value>>(block: &Block<M>, main: &[bool], forced: I) -> Vec<bool> {
     inlined_with_uses(block, main, forced, core::iter::empty())
 }
@@ -171,7 +168,6 @@ pub(crate) fn inlined_with_counts<M: Isa, I: Iterator<Item = Value>, U: Iterator
 /// - 後: `main` の真の位置を `times` の順に並べたもの @test(optimized_blocks_run_the_same_as_the_reference) @test(x64_modules_run_the_same_as_the_reference)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&[bool], &[u32]) -> Vec<usize>)]
 pub(crate) fn order(main: &[bool], times: &[u32]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..main.len()).filter(|at| main.get(*at).copied().unwrap_or(false)).collect();
     order.sort_by_key(|at| times.get(*at).copied().unwrap_or(u32::MAX));

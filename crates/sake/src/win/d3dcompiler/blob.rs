@@ -73,7 +73,6 @@ pub(in crate::win) fn put(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, bytes: &[
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<D3dcompiler>, &str, u32) -> Result<Blob, End>)]
 fn blob(ctx: &Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32) -> Result<Blob, End> {
     ctx.dll().blobs.counted_value(this).ok_or(unsupported(api, D3dcompilerCase::NotBlob))
 }
@@ -84,7 +83,6 @@ fn blob(ctx: &Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32) -> Result<
 /// - 後: IUnknown と ID3DBlob だけが真 @test(sake::guests d3dparts::the_default_host_matches_windows) @kani(d3dcompiler_blob_interfaces)
 ///
 /// 篩型で絞らない: どの IID でも (比べるだけ)
-#[flux_rs::spec(fn(&[u8; _]) -> bool)]
 pub(super) fn answers(wanted: &[u8; 16]) -> bool {
     *wanted == IID_IUNKNOWN || *wanted == IID_ID3DBLOB
 }

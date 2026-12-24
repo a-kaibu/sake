@@ -15,7 +15,6 @@ impl Dc {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(usize, i32) -> Option<usize>)]
 pub(super) fn restore_index(depth: usize, level: i32) -> Option<usize> {
     let n = usize::try_from(level.unsigned_abs()).ok()?;
     if n == 0 || n > depth {

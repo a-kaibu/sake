@@ -51,7 +51,6 @@ struct Header {
 /// - 後: `at` からの 2 バイトの大きい端の値 @test(sake::guests olepicture::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8], usize) -> Result<u16, Oleaut32Case>)]
 fn word(data: &[u8], at: usize) -> Result<u16, Oleaut32Case> {
     let bytes = data.get(at..).and_then(|rest| rest.first_chunk::<2>()).ok_or(Oleaut32Case::TruncatedJpeg)?;
     Ok(u16::from_be_bytes(*bytes))
@@ -64,7 +63,6 @@ fn word(data: &[u8], at: usize) -> Result<u16, Oleaut32Case> {
 /// - 後: 中身と、印の次の位置 @test(sake::guests olepicture::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8], usize) -> Result<(&[u8], usize), Oleaut32Case>)]
 fn segment(data: &[u8], at: usize) -> Result<(&[u8], usize), Oleaut32Case> {
     let length = usize::from(word(data, at)?);
     if length < 2 {
@@ -122,7 +120,6 @@ impl Header {
     /// - 後: 受けた scan @test(sake::guests olepicture::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-    #[flux_rs::spec(fn(&Self, &[u8]) -> Result<(), Oleaut32Case>)]
     fn scan(&self, body: &[u8]) -> Result<(), Oleaut32Case> {
         if self.size.is_none() {
             return Err(Oleaut32Case::SosBeforeSof);
@@ -150,7 +147,6 @@ impl Header {
     /// - 後: 受けた形 @test(sake::guests olepicture::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 見出しはどの値でも (拒む)
-    #[flux_rs::spec(fn(&Self) -> Result<(), Oleaut32Case>)]
     fn measured(&self) -> Result<(), Oleaut32Case> {
         if !self.jfif {
             return Err(Oleaut32Case::JpegWithoutJfif);
@@ -176,7 +172,6 @@ impl Header {
 /// - 後: 詰め物 (`FF 00`)、やり直しの印、埋め草の `FF` を除いた初めの印が `FF D9` なら真 @test(sake::guests olepicture::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn(&[u8], usize) -> bool)]
 fn ends_with_eoi(data: &[u8], scan: usize) -> bool {
     let coded = data.get(scan..).unwrap_or(&[]);
     coded.array_windows::<2>().find(|&&[sign, code]| sign == 0xff && !matches!(code, 0x00 | 0xd0..=0xd7 | 0xff)).is_some_and(|&[_, code]| code == 0xd9)
@@ -189,7 +184,6 @@ fn ends_with_eoi(data: &[u8], scan: usize) -> bool {
 /// - 後: 受けた JPEG @test(sake::guests olepicture::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Result<(), Oleaut32Case>)]
 fn accepted(data: &[u8]) -> Result<(), Oleaut32Case> {
     if data.get(..2) != Some(&[0xFF, 0xD8]) {
         return Err(Oleaut32Case::DataNotStartingWithSoi);
@@ -246,7 +240,6 @@ fn accepted(data: &[u8]) -> Result<(), Oleaut32Case> {
 /// - 後: 上から下の B G R の画素 (灰色は B=G=R) @test(sake::guests olepicture::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読めなければ拒む)
-#[flux_rs::spec(fn(&[u8]) -> Result<Image, Oleaut32Case>)]
 pub fn decode(data: &[u8]) -> Result<Image, Oleaut32Case> {
     accepted(data)?;
     let file = File::read(data).map_err(|why| match why {

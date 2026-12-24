@@ -76,7 +76,6 @@ impl<T> Guest<T> for Result<T, GuestError> {
 /// ゲストのメモリに置く値の配置 (小さい端の順のバイト列)。読むためのバイトはスタックに置き、ヒープから取らない。
 pub(crate) trait Layout: Sized {
     /// 値のバイトを `fill` で埋めて読む。
-    #[flux_rs::spec(fn<F>(F) -> Result<Self, GuestError>)]
     fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<Self, GuestError>;
 }
 
@@ -104,7 +103,6 @@ impl<T: Plain> Layout for T {
 impl Layout for crate::win::geom::Rect<i32> {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない (fill の埋めたバイトを読むだけ)
-    #[flux_rs::spec(fn<F>(F) -> Result<crate::win::geom::Rect<i32>, GuestError>)]
     fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<Self, GuestError> {
         let mut bytes = [0u8; 16];
         fill(&mut bytes)?;

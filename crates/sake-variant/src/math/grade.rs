@@ -59,7 +59,6 @@ impl Grade {
     /// - 後: 種類の通り @test(sake::guests varadd::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Kind) -> Option<Grade>)]
     #[must_use]
     pub const fn of(kind: Kind) -> Option<Grade> {
         Some(match kind {
@@ -85,7 +84,6 @@ impl Grade {
     ///   - VT_R4 と 4 バイト以上の整数、日時の差と積、通貨と浮動小数点の数の積は VT_R8 @test(sake::guests varadd::the_default_host_matches_windows) @test(sake::guests varsub::the_default_host_matches_windows) @test(sake::guests varmul::the_default_host_matches_windows) @test(sake::guests vardiv::the_default_host_matches_windows) @test(sake::guests varidiv::the_default_host_matches_windows) @test(sake::guests varmod::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self, Sum, Grade) -> Grade)]
     #[must_use]
     pub fn with(self, sum: Sum, right: Grade) -> Grade {
         let (low, high) = (self.min(right), self.max(right));

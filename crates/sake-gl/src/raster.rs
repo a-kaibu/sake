@@ -31,7 +31,6 @@ impl Raster {
     ///
     /// 篩型で絞らない: どの座標でも
     #[must_use]
-    #[flux_rs::spec(fn([f64; 3], f32, u32) -> Raster)]
     pub fn at([x, y, z]: [f64; 3], clip: f32, height: u32) -> Raster {
         let down = f64::from(height) - y;
         Raster { valid: true, place: [x, down, z], single: [narrow(x), narrow(down), narrow(z), clip], color: [1.0; 4], coords: [0.0, 0.0, 0.0, 1.0], eye: 0.0 }
@@ -44,7 +43,6 @@ impl Raster {
     ///
     /// 篩型で絞らない: どの座標でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, [f32; 4], &Viewport, u32) -> Raster)]
     pub fn moved(&self, clip: [f32; 4], viewport: &Viewport, height: u32) -> Raster {
         let window = Window::new(viewport, height);
         let ([x, y], [_, _, z], [_, _, _, w]) = (window.place(clip), Window::divide(clip), clip);
@@ -59,7 +57,6 @@ impl Raster {
     ///
     /// 篩型で絞らない: どの高さでも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32) -> [f64; 3])]
     pub fn window(&self, height: u32) -> [f64; 3] {
         let [x, down, z] = self.place;
         [x, f64::from(height) - down, z]
@@ -72,7 +69,6 @@ impl Raster {
     ///
     /// 篩型で絞らない: どの高さでも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32) -> [f32; 4])]
     pub fn shown(&self, height: u32) -> [f32; 4] {
         let [x, down, z, w] = self.single;
         [x, narrow(f64::from(height)) - down, z, w]
@@ -116,7 +112,6 @@ impl Raster {
     ///
     /// 篩型で絞らない: どの色でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, &Groups, [f32; 4], bool) -> [f32; 4])]
     pub fn fogged(&self, groups: &Groups, color: [f32; 4], indexed: bool) -> [f32; 4] {
         if groups.enables.has(Cap::Fog) { groups.fog.over(color, groups.fog.factor(self.eye), indexed) } else { color }
     }

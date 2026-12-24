@@ -72,7 +72,6 @@ pub(super) enum Room {
 /// - 後: 0x80000000 以上は `Refused`、0x3FFFFFFF から 0x7FFFFFF0 は `TooLong`、その間の残りは `Unmeasured`。他は中身が長さの 2 倍、置き場所はそれに 6 を足したもの (32 ビットであふれない) @test(sake::guests bstr::the_default_host_matches_windows) @kani(oleaut_bstr_room)
 ///
 /// 篩型で絞らない: 長さはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Room)]
 pub(super) const fn room(length: u32) -> Room {
     match length {
         REFUSED.. => Room::Refused,
@@ -95,7 +94,6 @@ const MOST_BYTES: u32 = 0xFFFF_FFEA;
 /// - 後: 中身に、前の語と終わりの 0 を足した大きさ (32 ビットであふれない) @kani(oleaut_bstr_byte_room) @test(sake::guests bstrmore::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 const fn byte_room(bytes: u32) -> Option<u32> {
     if bytes <= MOST_BYTES { bytes.checked_add(EXTRA) } else { None }
 }
@@ -107,7 +105,6 @@ const fn byte_room(bytes: u32) -> Option<u32> {
 /// - 後: 前の語の番地 ([`string_of`] の逆) @test(sake::guests bstr::the_default_host_matches_windows) @kani(oleaut_bstr_block)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 const fn block_of(string: u32) -> Option<u32> {
     if string == 0 { None } else { Some(string.wrapping_sub(PREFIX)) }
 }
@@ -118,7 +115,6 @@ const fn block_of(string: u32) -> Option<u32> {
 /// - 後: 前の語の後の番地 @test(sake::guests bstr::the_default_host_matches_windows) @kani(oleaut_bstr_block)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-#[flux_rs::spec(fn(u32) -> u32)]
 const fn string_of(block: u32) -> u32 {
     block.wrapping_add(PREFIX)
 }

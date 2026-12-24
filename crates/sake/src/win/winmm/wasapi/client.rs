@@ -58,7 +58,6 @@ const PERIOD: u64 = 100_000;
 /// - 後: 主なポインタ @test(sake::guests wasapiclient::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Winmm>, &str, u32) -> Result<u32, End>)]
 fn client(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<u32, End> {
     match thing(ctx, api, this)? {
         (main, Thing::Client) => Ok(main),
@@ -447,7 +446,6 @@ pub(super) fn get_service(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, out): (u32, 
 /// - 後: 出力の面を渡したクライアント @test(sake::guests wasapirender::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Winmm>, &str, u32) -> Result<u32, End>)]
 fn rendered(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<u32, End> {
     match thing(ctx, api, this)? {
         (_, Thing::Render(client)) => Ok(client),

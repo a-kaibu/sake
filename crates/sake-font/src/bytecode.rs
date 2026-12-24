@@ -34,7 +34,6 @@ pub struct Ppem {
 
 impl Ppem {
     /// 横と縦が同じ大きさの、画素の数。
-    #[flux_rs::spec(fn(Self) -> Option<u32>)]
     #[must_use]
     pub const fn square(self) -> Option<u32> {
         if self.wide == self.tall { Some(self.tall) } else { None }
@@ -84,7 +83,6 @@ impl<T: Copy> Pair<T> {
 /// - 後: 最も近い整数 (半分は大きい方) @kani(gdi_bytecode_scaled)
 ///
 /// 篩型で絞らない: 値はどの値でも (溢れは断る)
-#[flux_rs::spec(fn(i64, i64, i64) -> Option<i64>)]
 fn scaled(value: i64, by: i64, over: i64) -> Option<i64> {
     let doubled = value.checked_mul(by)?.checked_mul(2)?.checked_add(over)?;
     (over > 0).then(|| floor_div(doubled, over.saturating_mul(2)))
@@ -255,7 +253,6 @@ impl<'a> Machine<'a> {
     /// - 後: prep の終わりの CVT と描き方の決まり。向きと基準の点は始まりの値 @test(the_programs_of_the_gothic_run_at_every_size)
     ///
     /// 篩型で絞らない: 表はどの長さでも (読むだけ)
-    #[flux_rs::spec(fn(Program, u16, Ppem) -> Option<Self>)]
     #[must_use]
     pub fn prepared(program: Program<'a>, upm: u16, size: Ppem) -> Option<Machine<'a>> {
         let ppem = Pair { wide: i64::from(size.wide), tall: i64::from(size.tall) };
@@ -301,7 +298,6 @@ impl<'a> Machine<'a> {
     /// - 後: SCANCTRL の条件に合えば SCANTYPE の補い方、合わなければ [`Dropout::Off`] @test(the_scan_control_follows_the_size)
     ///
     /// 篩型で絞らない: 決まりはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<Dropout>)]
     #[must_use]
     pub const fn dropout(&self) -> Option<Dropout> {
         let (most, conditions) = (self.scan_control & 0xFF, self.scan_control >> 8);
@@ -370,7 +366,6 @@ impl<'a> Machine<'a> {
     /// - 後: 送り幅の両端の今の間隔に最も近い画素の数 @test(the_advance_ends_move_with_the_instructions)
     ///
     /// 篩型で絞らない: 引数が無い (点を引くだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<i32>)]
     #[must_use]
     pub fn advance(&self) -> Option<i32> {
         let [.., start, end] = self.knots.as_slice() else { return None };
@@ -506,7 +501,6 @@ impl<'a> Machine<'a> {
     }
 
     /// em の単位の長さ `units` に今の向きの大きさを掛けた長さ。
-    #[flux_rs::spec(fn(&Self, i64) -> Option<i64>)]
     fn length(&self, units: i64) -> Option<i64> {
         scaled(units, self.ppem.along(self.axis).checked_mul(PIXEL)?, self.upm)
     }
@@ -605,7 +599,6 @@ impl<'a> Machine<'a> {
 /// - 後: 元の座標が二つの触った点の間なら、em の単位の比を保つ所。外なら近い方の動いただけ動かした所 @test(the_untouched_points_keep_their_proportion)
 ///
 /// 篩型で絞らない: 座標はどの値でも (溢れは断る)
-#[flux_rs::spec(fn(&Knot, &Knot, &Knot, Axis) -> Option<i64>)]
 fn between(knot: &Knot, a: &Knot, b: &Knot, axis: Axis) -> Option<i64> {
     let (low, high) = if a.units.along(axis) <= b.units.along(axis) { (a, b) } else { (b, a) };
     let first = knot.first.along(axis);

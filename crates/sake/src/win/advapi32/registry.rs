@@ -444,7 +444,6 @@ fn reg_close_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (Hkey,)) -> Result<Rep
 }
 
 /// 長さをゲストの 32 ビットにする。
-#[flux_rs::spec(fn(usize) -> Result<u32, End>)]
 fn len32(len: usize) -> Result<u32, End> {
     u32::try_from(len).map_err(|_| state("値の長さ"))
 }
@@ -465,7 +464,6 @@ fn reg_flush_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (Hkey,)) -> Result<Rep
 }
 
 /// A 版で答えるキーの名前のバイト (終わりの 0 を含めない)。
-#[flux_rs::spec(fn(&str, &[u16]) -> Result<Vec<u8>, End>)]
 fn ansi_name(api: &'static str, name: &[u16]) -> Result<Vec<u8>, End> {
     name.iter().map(|unit| u8::try_from(*unit).ok().filter(u8::is_ascii).ok_or(unsupported(api, Advapi32Case::NonAsciiName))).collect()
 }

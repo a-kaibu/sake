@@ -253,7 +253,6 @@ pub(super) enum Method {
 /// - 後: 0 と 3 は `Culture`、2 は `Keep`、1 と 4 は `Script` @kani(dwrite_substitution_methods) @test(sake::guests dwlocale::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (場合を分けるだけ)
-#[flux_rs::spec(fn(u32) -> Option<Method>)]
 pub(super) const fn method_of(number: u32) -> Option<Method> {
     match number {
         0 | 3 => Some(Method::Culture),

@@ -9,7 +9,6 @@ use super::{Entry, Kind, Value, block, text, unknown};
 /// - 後: 絵の扱いは初めの絵のものも絵に、初めの絵より前のほかの拡張は全体に付く。終わりの絵より後の拡張はどこにも無い @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも
-#[flux_rs::spec(fn(&[u8], Option<u32>) -> Vec<Entry>)]
 pub(super) fn blocks(data: &[u8], picture: Option<u32>) -> Vec<Entry> {
     let Ok(layout) = Layout::read(data) else { return Vec::new() };
     let mut before = Vec::new();
@@ -49,7 +48,6 @@ pub(super) fn blocks(data: &[u8], picture: Option<u32>) -> Vec<Entry> {
 /// - 後: ビットの真偽 @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 番目はどの値でも
-#[flux_rs::spec(fn(u8, u32) -> Value)]
 const fn flag(flags: u8, at: u32) -> Value {
     Value::Flag(flags.wrapping_shr(at) & 1 == 1)
 }
@@ -60,7 +58,6 @@ const fn flag(flags: u8, at: u32) -> Value {
 /// - 後: 九つの値 @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 見出しはどのバイト列でも
-#[flux_rs::spec(fn([u8; 13]) -> Entry)]
 fn screen(head: [u8; 13]) -> Entry {
     let [s0, s1, s2, s3, s4, s5, w0, w1, h0, h1, flags, ground, aspect] = head;
     block(Kind::Screen, vec![
@@ -82,7 +79,6 @@ fn screen(head: [u8; 13]) -> Entry {
 /// - 後: 八つの値。大きさの無い絵は `Unmeasured` @test(blocks_match_windows) @test(empty_shots_are_unmeasured)
 ///
 /// 篩型で絞らない: 見出しはどのバイト列でも
-#[flux_rs::spec(fn(&Shot) -> Entry)]
 fn drawn(shot: &Shot<'_>) -> Entry {
     let [x0, x1, y0, y1, w0, w1, h0, h1, flags] = shot.head;
     if [w0, w1] == [0, 0] || [h0, h1] == [0, 0] {
@@ -106,7 +102,6 @@ fn drawn(shot: &Shot<'_>) -> Entry {
 /// - 後: 五つの値 @test(blocks_match_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも
-#[flux_rs::spec(fn([u8; 4]) -> Entry)]
 fn controlled([flags, low, high, index]: [u8; 4]) -> Entry {
     block(Kind::Control, vec![
         ("Disposal", Value::Byte(flags.wrapping_shr(2) & 7)),
@@ -124,7 +119,6 @@ fn controlled([flags, low, high, index]: [u8; 4]) -> Entry {
 /// - 後: 注釈は小さい塊をつないだ文字列、11 文字の名前の応用は名前と小さい塊の並び、ほかの応用と文字の拡張は中身を読まない塊。回数の塊の無い繰り返しに塊が続けば、名前の値は無く、並びは空 @test(blocks_match_windows) @test(sake::guests wicloops::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも (拒む)
-#[flux_rs::spec(fn(u8, &[u8], &[u8]) -> Option<Entry>)]
 fn other(label: u8, raw: &[u8], body: &[u8]) -> Option<Entry> {
     match label {
         0xfe => {

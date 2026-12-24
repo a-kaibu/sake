@@ -98,7 +98,6 @@ fn stretch<const N: usize>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this
 }
 
 /// 二つの数ずつの点。
-#[flux_rs::spec(fn([Real; 4]) -> [[Real; 2]; 2])]
 const fn pair([a, b, c, d]: [Real; 4]) -> [Point; 2] {
     [[a, b], [c, d]]
 }
@@ -316,7 +315,6 @@ pub(super) fn add_quadratic_beziers(ctx: &mut Ctx<'_, '_, D2d1>, (this, curves, 
 /// - 後: 二つの半径が負でなく (-0 と NaN は負でない)、向きと大きさが 0 か 1 なら `true`。点と傾きは見ない @kani(d2d_arcs) @test(sake::guests d2dfact::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn([u32; 7]) -> bool)]
 pub(super) fn drawable([_, _, width, height, _, sweep, size]: [u32; 7]) -> bool {
     let negative = |radius: u32| Real::from_bits(radius).below(Real::ZERO);
     !negative(width) && !negative(height) && sweep <= LAST_ARC && size <= LAST_ARC

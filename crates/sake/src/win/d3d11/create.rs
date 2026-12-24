@@ -65,7 +65,6 @@ pub(super) const BAD: Refused = Refused::Answer(E_INVALIDARG);
 
 impl Refused {
     /// 方法 `api` の答え。
-    #[flux_rs::spec(fn(Self, &str) -> Result<u32, End>)]
     pub(in crate::win) fn code(self, api: &'static str) -> Result<u32, End> {
         match self {
             Refused::Answer(code) => Ok(code),
@@ -94,7 +93,6 @@ impl Access {
     /// - 後: DYNAMIC は書くだけで結び先が要り、描く先にはならない。STAGING は結び先が無く CPU が触る。IMMUTABLE は CPU が触らない。DEFAULT の CPU の触り方は資源の種類が決める @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_usage_pairs)
     ///
     /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-    #[flux_rs::spec(fn(Self) -> Option<Usage>)]
     pub(super) const fn usage(self) -> Option<Usage> {
         let Access { usage, bind, cpu } = self;
         match usage {
@@ -114,7 +112,6 @@ impl Access {
 /// - 後: 定数のバッファは 16 の倍数だけの大きさで他の結び先と組まない。構造の歩幅は STRUCTURED のときだけ残る @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn([u32; _]) -> Result<Resource, Refused>)]
 fn buffer(desc: [u32; 6]) -> Result<Resource, Refused> {
     let [size, usage, bind, cpu, misc, stride] = desc;
     let usage = Access { usage, bind, cpu }.usage().ok_or(BAD)?;
@@ -148,7 +145,6 @@ fn buffer(desc: [u32; 6]) -> Result<Resource, Refused> {
 /// - 後: 0 なら一番長い辺を 1 になるまで半分にした数、他は渡した数 @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_mip_counts)
 ///
 /// 篩型で絞らない: 寸法と数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn([u32; _], u32) -> Option<u32>)]
 pub(super) const fn mips(size: [u32; 3], asked: u32) -> Option<u32> {
     let [width, height, depth] = size;
     let whole = 32u32.saturating_sub((width | height | depth).leading_zeros());
@@ -184,7 +180,6 @@ struct Texels {
 /// - 後: どの結び先にも、形の使い道の旗がある。旗が無くても、B8G8R8X8_TYPELESS と 2D の sRGB の二つの形は順番の無い見え方の、2D の R10G10B10_XR_BIAS_A2 は深さの他の全ての結び先を受ける @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11lines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗と番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Shape, u32, u32) -> bool)]
 fn bound(shape: Shape, format: u32, bind: u32) -> bool {
     let spare = match (shape, format) {
         (_, BGRX_TYPELESS) | (Shape::Plane, RGBA_SRGB | BGRA_SRGB) => BIND_UNORDERED,
@@ -203,7 +198,6 @@ fn bound(shape: Shape, format: u32, bind: u32) -> bool {
 /// - 後: 段の数を数え直した資源 (中身は空) @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn(Shape, Texels, u32) -> Result<Resource, Refused>)]
 fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resource, Refused> {
     let Texels { size, mips: asked, array, format, samples, access, misc } = texels;
     if support(format) & room == 0 {
@@ -245,7 +239,6 @@ fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resource, Refused>
 /// - 後: 幅は 16384、枚は 2048 まで。立方体にはならない @test(sake::guests d3d11lines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn([u32; _]) -> Result<Resource, Refused>)]
 fn linear(desc: [u32; 8]) -> Result<Resource, Refused> {
     let [width, asked, array, format, usage, bind, cpu, misc] = desc;
     if width >= LONGEST || array > MOST_SLICES || misc & MISC_CUBE != 0 {
@@ -263,7 +256,6 @@ fn linear(desc: [u32; 8]) -> Result<Resource, Refused> {
 /// - 後: 立方体は正方形で枚が 6 の倍数、標本の数は形が受けて質が 0 @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn([u32; _]) -> Result<Resource, Refused>)]
 fn plane(desc: [u32; 11]) -> Result<Resource, Refused> {
     let [width, height, asked, array, format, samples, grade, usage, bind, cpu, misc] = desc;
     if width > LONGEST || height > LONGEST {
@@ -286,7 +278,6 @@ fn plane(desc: [u32; 11]) -> Result<Resource, Refused> {
 /// - 後: 1 段・1 枚・標本 1 つの、描く先とシェーダの資源になる DEFAULT のテクスチャ @test(sake::guests d3d11swap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 寸法と番号はどの値でも ([`plane`] が確かめる)
-#[flux_rs::spec(fn([u32; _], u32) -> Result<Resource, Refused>)]
 pub(in crate::win) fn back_buffer([width, height]: [u32; 2], format: u32) -> Result<Resource, Refused> {
     let resource = plane([width, height, 1, 1, format, 1, 0, 0, BIND_SHADER | BIND_TARGET, 0, 0])?;
     let len = total(&resource).filter(|len| *len <= i32::MAX.unsigned_abs()).and_then(|len| usize::try_from(len).ok());
@@ -301,7 +292,6 @@ pub(in crate::win) fn back_buffer([width, height]: [u32; 2], format: u32) -> Res
 /// - 後: 深さの面にはならず、一辺は 2048 まで @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn([u32; _]) -> Result<Resource, Refused>)]
 fn volume(desc: [u32; 9]) -> Result<Resource, Refused> {
     let [width, height, depth, asked, format, usage, bind, cpu, misc] = desc;
     if [width, height, depth].iter().any(|edge| *edge > DEEPEST) || bind & BIND_DEPTH != 0 || misc & MISC_CUBE != 0 {
@@ -313,7 +303,6 @@ fn volume(desc: [u32; 9]) -> Result<Resource, Refused> {
 }
 
 /// 資源の中身のバイト数。
-#[flux_rs::spec(fn(&Resource) -> Option<u32>)]
 fn total(resource: &Resource) -> Option<u32> {
     if resource.shape == Shape::Buffer {
         return resource.levels.first().map(|level| level.slice);

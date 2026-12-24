@@ -16,7 +16,6 @@ const LOOSE: Real = Real::of(0.25);
 /// - 後: 一方の向きの座標と、もう一方の座標 @kani(d2d_strips_hold_points)
 ///
 /// 篩型で絞らない: 数はどの値でも (写すだけ)
-#[flux_rs::spec(fn([Real; 2], bool) -> [Real; 2])]
 #[must_use]
 pub const fn turned([x, y]: Point, down: bool) -> Point {
     if down { [y, x] } else { [x, y] }
@@ -28,7 +27,6 @@ pub const fn turned([x, y]: Point, down: bool) -> Point {
 /// - 後: 離れ方が四分の一画素に入る点と、終わりの点 @test(sake::guests d2dshape::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn([Real; 2], [[Real; 2]; 3]) -> Vec<[Real; 2]>)]
 fn loosened(from: Point, [first, second, to]: [Point; 3]) -> Vec<Point> {
     divided([from, first, second, to], LOOSE).into_iter().map(|(point, _)| point).chain([to]).collect()
 }
@@ -58,7 +56,6 @@ pub fn polygon(contour: &Contour) -> Vec<Point> {
 /// - 後: 帯の中の曲線はそのまま、帯の片側だけにある曲線は一本の直線 @test(sake::guests d2dshape::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Contour, bool, Real) -> Option<Vec<Piece>>)]
 fn opened(contour: &Contour, down: bool, most: Real) -> Option<Vec<Piece>> {
     let (mut pieces, mut at) = (Vec::new(), contour.start);
     for piece in &contour.pieces {
@@ -99,7 +96,6 @@ fn opened(contour: &Contour, down: bool, most: Real) -> Option<Vec<Piece>> {
 /// - 後: 横切る点。計算があふれれば有限でない @test(sake::guests d2dshape::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn([Real; 2], [Real; 2], bool, Real) -> [Real; 2])]
 fn crossed(from: Point, to: Point, down: bool, bound: Real) -> Point {
     let ([x, a], [y, b]) = (turned(from, down), turned(to, down));
     turned([bound, ((b - a) * bound + (a * y - b * x)) / (y - x)], down)
@@ -111,7 +107,6 @@ fn crossed(from: Point, to: Point, down: bool, bound: Real) -> Point {
 /// - 後: 外の線を除き、横切る所に点を足した線。始めの点は最後の線の終わり @test(sake::guests d2dshape::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(([Real; 2], Vec<Piece>), bool, Real, bool) -> ([Real; 2], Vec<Piece>))]
 fn trimmed((start, pieces): (Point, Vec<Piece>), down: bool, bound: Real, high: bool) -> (Point, Vec<Piece>) {
     let inside = |point: Point| {
         let [along, _] = turned(point, down);
@@ -142,7 +137,6 @@ fn trimmed((start, pieces): (Point, Vec<Piece>), down: bool, bound: Real, high: 
 /// - 後: 塗る輪郭の範囲の中の部分。線の無くなった輪郭は無い。分けた点に有限でない点があれば空 @test(sake::guests d2dshape::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Vec<Contour>, Real) -> Vec<Contour>)]
 #[must_use]
 pub fn held(mut contours: Vec<Contour>, most: Real) -> Vec<Contour> {
     for down in [false, true] {
@@ -166,7 +160,6 @@ pub fn held(mut contours: Vec<Contour>, most: Real) -> Vec<Contour> {
 /// - 後: 横か縦の大きさが `most` 以上の点があり、その全てが同じ向きの対角線の上にあれば `true` @kani(d2d_strips_hold_points)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[[Real; 2]], Real) -> bool)]
 #[must_use]
 pub fn diagonal(points: &[Point], most: Real) -> bool {
     let far = |point: &Point| point.iter().any(|at| most.at_most(at.abs()));

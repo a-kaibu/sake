@@ -80,7 +80,6 @@ enum End {
 }
 
 /// 字句 `token` で終わる終わり方。
-#[flux_rs::spec(fn(Token) -> End)]
 const fn end(token: Token) -> End {
     if token.ends() { End::Line(token) } else { End::Broken(token) }
 }
@@ -134,7 +133,6 @@ fn mark(state: &mut State, mark: &[u8]) -> Result<(), Token> {
 /// - 後: 引用符を除き、逆斜線を解いて、NUL の前で切る @test(sake::guests d3dpreprag::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字句は文字列
-#[flux_rs::spec(fn(&State, &Token) -> Vec<u8>)]
 fn text(state: &State, token: &Token) -> Vec<u8> {
     let bytes = state.sources.bytes(token.text);
     let mut text = scan::unescape(bytes.get(1..bytes.len().saturating_sub(1)).unwrap_or_default());
@@ -287,7 +285,6 @@ fn warning(state: &mut State) -> Result<End, Token> {
 /// - 後: 名前か段の種類 @test(sake::guests d3dpreprag::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字句はどの値でも
-#[flux_rs::spec(fn(&State, &Token) -> Option<Change>)]
 fn change(state: &State, token: &Token) -> Option<Change> {
     let bytes = state.sources.bytes(token.text);
     match (token.kind, bytes) {

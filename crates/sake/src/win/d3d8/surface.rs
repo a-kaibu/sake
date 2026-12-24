@@ -94,7 +94,6 @@ pub(super) fn create_image_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, width, he
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&str, Shape) -> Result<bool, End>)]
 fn plain_creatable(api: &'static str, shape: Shape) -> Result<bool, End> {
     let unmeasured = unsupported(api, D3d8Case::SurfaceShape);
     let known = creatable((shape.usage, SURFACE), shape.format).ok_or(unmeasured.clone())?;

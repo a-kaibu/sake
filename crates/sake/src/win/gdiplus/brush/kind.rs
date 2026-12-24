@@ -19,7 +19,6 @@ use crate::win::gdiplus::status::Status;
 /// 専用の関数を持つ筆の種類。
 pub(super) trait Kind: Clone + Into<Brush> {
     /// 筆 `brush` の、この種類の中身。
-    #[flux_rs::spec(fn(&Brush) -> Option<&Self>)]
     fn part(brush: &Brush) -> Option<&Self>;
 }
 
@@ -55,7 +54,6 @@ kinds! {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ポインタはゲストの値でどの値でも
-#[flux_rs::spec(fn<K>(&Ctx<Gdiplus>, &str, u32) -> Result<Result<K, Status>, End>)]
 pub(super) fn held_kind<K: Kind>(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<K, Status>, End> {
     match objects::held_object::<Brush>(ctx, api, handle)? {
         Ok(brush) => match K::part(&brush) {

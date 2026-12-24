@@ -76,7 +76,6 @@ enum Wanted {
 /// - 後: IGraphBuilder と IFilterGraph は `Builder`、IMediaControl は `Control`、IMediaEvent と IMediaEventEx は `Event`、IBasicAudio は `Audio`、IUnknown は `Unknown` の面。IDirectSound と IDispatch は `Refused` @test(sake::guests comgraph::the_default_host_matches_windows) @test(sake::guests graphmidi::the_default_host_matches_windows) @kani(quartz_wanted)
 ///
 /// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
-#[flux_rs::spec(fn([u8; 16]) -> Result<Wanted, QuartzCase>)]
 const fn wanted(iid: [u8; 16]) -> Result<Wanted, QuartzCase> {
     match iid {
         IID_IGRAPHBUILDER | IID_IFILTERGRAPH => Ok(Wanted::Face(Face::Builder)),

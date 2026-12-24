@@ -186,7 +186,6 @@ enum Mark {
 
 impl Mark {
     /// kome の合図に置く数。
-    #[flux_rs::spec(fn(Self) -> u64)]
     const fn count(self) -> u64 {
         match self {
             Mark::Set => 1,

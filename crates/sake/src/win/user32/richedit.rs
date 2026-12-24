@@ -82,7 +82,6 @@ pub(super) const EM_EXLIMITTEXT: u32 = 0x0435;
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[must_use]
-#[flux_rs::spec(fn(&[u8]) -> Option<SystemClass>)]
 pub(super) fn class_named(key: &[u8]) -> Option<SystemClass> {
     [SystemClass::RichEdit, SystemClass::RichEdit20A].into_iter().find(|class| class_key(class.name().to_vec()) == key)
 }
@@ -95,7 +94,6 @@ pub(super) fn class_named(key: &[u8]) -> Option<SystemClass> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&Ctx<User>, &[u8]) -> Option<SystemClass>)]
 pub(super) fn present(ctx: &Ctx<'_, '_, User>, key: &[u8]) -> Option<SystemClass> {
     class_named(key).filter(|_| super::needs::table_loaded(ctx, "riched32"))
 }
@@ -156,7 +154,6 @@ pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_
 ///
 /// 篩型で絞らない: 語はどの値でも (並べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, u32, u32) -> [u32; 11])]
 pub(super) const fn class_info_words(proc_addr: u32, window_extra: u32, name: u32) -> [u32; 11] {
     [CLASS_STYLE, proc_addr, 0, window_extra, 0, 0, 0, CLASS_BACKGROUND, 0, name, 0]
 }
@@ -171,7 +168,6 @@ mod proofs;
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(&[u32; 12]) -> bool)]
 const fn measured_creation(args: &[u32; 12]) -> bool {
     let [ex_style, _, _, style, _, _, cx, cy, _, _, _, param] = *args;
     ex_style == 0 && style == MEASURED_STYLE && param == 0 && cx.cast_signed() >= 0 && cy.cast_signed() >= 0

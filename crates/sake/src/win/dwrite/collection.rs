@@ -29,7 +29,6 @@ pub(super) const E_FAIL: u32 = 0x8000_4005;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&[FamilyRow], End>)]
 pub(super) fn families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'static [FamilyRow], End> {
     let Kind::Collection { model, renewed, .. } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(rows(ctx.core().code_page, *model, *renewed))
@@ -43,7 +42,6 @@ pub(super) fn families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&[FamilyRow], End>)]
 pub(super) fn usual_families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, factory: u32) -> Result<&'static [FamilyRow], End> {
     let Kind::Factory(body) = kind_at(ctx, api, factory)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(rows(ctx.core().code_page, Asked::USUAL.model, body.checked))
@@ -53,7 +51,6 @@ pub(super) fn usual_families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, facto
 ///
 /// # 契約
 /// - 後: 機械の ANSI コードページと、分け方と、更新を確かめた後かで決まる並び @test(sake::guests dwfonts::the_default_host_matches_windows)
-#[flux_rs::spec(fn(CodePage, Model, bool) -> &[FamilyRow])]
 const fn rows(page: CodePage, model: Model, renewed: bool) -> &'static [FamilyRow] {
     let machine = match page {
         CodePage::Western => &WESTERN,
@@ -97,7 +94,6 @@ pub(super) fn system_collection(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str
 /// - 後: 工場で初めてなら 0。二度目からは、CI の Windows Server は変えず、808 の Windows 11 は 3 (登録された置き場所の一つが無い) @test(sake::guests dwfirstchecked::the_default_host_matches_windows) @test(sake::guests dwcollect_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 場合を分けるだけ
-#[flux_rs::spec(fn(bool, CodePage) -> Option<WinError>)]
 const fn left_by_check(first: bool, machine: CodePage) -> Option<WinError> {
     match (first, machine) {
         (true, CodePage::Western | CodePage::Japanese) => Some(WinError::SUCCESS),
@@ -142,7 +138,6 @@ fn gathered(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, out, check)
 /// - 後: 0 は活字の家族、他は太さ・幅・傾き @kani(dwrite_family_models) @test(sake::guests dwcollect::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (場合を分けるだけ)
-#[flux_rs::spec(fn(u32) -> Model)]
 pub(super) const fn model_of(number: u32) -> Model {
     if number == 0 { Model::Typographic } else { Model::Shapes }
 }
@@ -280,7 +275,6 @@ pub(super) fn get_font_family(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out):
 /// - 後: その番号の要素 @kani(dwrite_row_index) @test(sake::guests dwobj::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (範囲を確かめる)
-#[flux_rs::spec(fn(&[T], u32) -> Option<&T>)]
 pub(super) fn at<T>(rows: &[T], index: u32) -> Option<&T> {
     rows.get(usize::try_from(index).ok()?)
 }

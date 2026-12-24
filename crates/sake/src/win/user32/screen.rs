@@ -37,7 +37,6 @@ const DEFAULT_IME: u32 = 0x0001_0003;
 /// - 後: クライアントの幅と高さ @test(sake::guests mcivideo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (読むだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> Option<(u32, u32)>)]
 pub(in crate::win) fn client_size(user: &User, target: Hwnd) -> Option<(u32, u32)> {
     user.window(target.0).map(|window| window.client.size())
 }
@@ -100,7 +99,6 @@ struct Standing {
 /// - 後: 親と見え方と長方形 @test(sake::guests mcivideo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<Standing, End>)]
 fn standing(ctx: &Ctx<'_, '_, User>, target: Hwnd) -> Result<Standing, End> {
     let user = ctx.dll();
     let window = user.window(target.0).ok_or(state("映す先のウィンドウが無い"))?;
@@ -124,7 +122,6 @@ fn standing(ctx: &Ctx<'_, '_, User>, target: Hwnd) -> Result<Standing, End> {
 /// - 後: 親が見えている @test(sake::guests mcivideo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(bool) -> Result<(), End>)]
 fn in_shown_parent(open: bool) -> Result<(), End> {
     if open { Ok(()) } else { Err(unsupported(API, User32Case::MovieInHiddenParent)) }
 }
@@ -218,7 +215,6 @@ pub(in crate::win) fn close(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, screen: H
 /// - 後: 親へ WM_NCACTIVATE (0)・WM_ACTIVATE (0)・WM_ACTIVATEAPP (0)・WM_KILLFOCUS・WM_IME_SETCONTEXT (0)・IME のウィンドウの後ろの WM_WINDOWPOSCHANGING と WM_WINDOWPOSCHANGED・WM_ACTIVATEAPP (1)・WM_NCACTIVATE (1)・WM_ACTIVATE (1)・WM_IME_SETCONTEXT (1)・WM_SETFOCUS。相手のウィンドウはどれも `screen` @test(sake::guests mcivideo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, Hwnd, u32) -> Vec<Step>)]
 fn handover(parent: Hwnd, screen: Hwnd, owner: u32) -> Vec<Step> {
     let values = |message, wparam, lparam| Step::Send(Send::values(parent, message, wparam, lparam));
     let pos = |message, lparam| Step::Send(Send { hwnd: parent, message, wparam: Param::Value(0), lparam, check: Check::Nothing });

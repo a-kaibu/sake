@@ -412,7 +412,6 @@ impl<'a> Assembler<'a> {
 /// - 後: 版の無い文は知らせ X2001 と D3DXERR_INVALIDDATA。他は知らせ X2015 の後に誤りの知らせを並べ、誤りが無ければ版 1.1 の語の列 @test(sake::guests asmps10::the_default_host_matches_windows) @test(messages_match_windows)
 ///
 /// 篩型で絞らない: 文はどのバイト列でも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Result<Assembly, Refusal>)]
 pub fn assemble(text: &[u8]) -> Result<Assembly, Refusal> {
     let mut lexer = Lexer::new(text);
     let version = lexer.next()?;

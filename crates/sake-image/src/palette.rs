@@ -57,7 +57,6 @@ pub struct Palette {
 /// - 後: 0 番目は 0、最後は 255 @test(predefined_palettes_are_the_measured_ones)
 ///
 /// 篩型で絞らない: 段の数は呼ぶ側の定数
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 fn level(at: u32, count: u32) -> u32 {
     let steps = count.saturating_sub(1).max(1);
     at.wrapping_mul(510).wrapping_add(steps).checked_div(steps.wrapping_mul(2)).unwrap_or(0)
@@ -71,7 +70,6 @@ impl Predefined {
     /// - 後: ハーフトーンなら段の数 @test(predefined_palettes_are_the_measured_ones)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Self) -> Option<(u32, u32, u32)>)]
     pub(crate) const fn cube(self) -> Option<(u32, u32, u32)> {
         match self {
             Predefined::BlackWhite | Predefined::Gray4 | Predefined::Gray16 | Predefined::Gray256 => None,
@@ -91,7 +89,6 @@ impl Predefined {
     /// - 後: 灰色のパレットの段の数 (ハーフトーンでは使わない) @test(predefined_palettes_are_the_measured_ones)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn grays(self) -> u32 {
         match self {
             Predefined::Gray4 => 4,
@@ -118,7 +115,6 @@ impl Palette {
     ///
     /// 篩型で絞らない: 色はどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(Vec<u32>) -> Option<Self>)]
     pub fn custom(colors: Vec<u32>) -> Option<Palette> {
         if colors.len() > 256 {
             return None;
@@ -133,7 +129,6 @@ impl Palette {
     ///
     /// 篩型で絞らない: 列挙と真偽の値だけ
     #[must_use]
-    #[flux_rs::spec(fn(Predefined, bool) -> Self)]
     pub fn predefined(kind: Predefined, transparent: bool) -> Palette {
         let mut colors = Vec::new();
         let Some((reds, greens, blues)) = kind.cube() else {
@@ -169,7 +164,6 @@ impl Palette {
     /// # 契約
     /// - 後: 256 色まで @test(custom_palettes_hold_up_to_256_colors)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> &[u32])]
     pub fn colors(&self) -> &[u32] {
         &self.colors
     }
@@ -181,7 +175,6 @@ impl Palette {
     ///
     /// 篩型で絞らない: 256 までの範囲は作るときに確かめる
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub const fn count(&self) -> u32 {
         // 作るときに 256 色までと確かめてあるので、下の 16 ビットが全て。
         let [low, high, ..] = self.colors.len().to_le_bytes();
@@ -194,7 +187,6 @@ impl Palette {
     /// - 拒む: 色を渡したパレットは `None`
     /// - 後: [`Palette::predefined`] に渡した種類 @test(predefined_palettes_are_the_measured_ones)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Option<Predefined>)]
     pub const fn kind(&self) -> Option<Predefined> {
         self.predefined
     }
@@ -204,7 +196,6 @@ impl Palette {
     /// # 契約
     /// - 後: 2 色で、不透明な黒と白を両方持てば真 @test(properties_follow_the_colors)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub fn is_black_white(&self) -> bool {
         matches!(*self.colors, [0xff00_0000, 0xffff_ffff] | [0xffff_ffff, 0xff00_0000])
     }
@@ -214,7 +205,6 @@ impl Palette {
     /// # 契約
     /// - 後: 青・緑・赤が同じで不透明な色だけなら真 @test(properties_follow_the_colors)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub fn is_gray(&self) -> bool {
         self.colors.iter().all(|color| {
             let [blue, green, red, alpha] = color.to_le_bytes();
@@ -227,7 +217,6 @@ impl Palette {
     /// # 契約
     /// - 後: 透明度が 255 でない色があれば真 @test(properties_follow_the_colors)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub fn has_alpha(&self) -> bool {
         self.colors.iter().any(|&color| color < 0xff00_0000)
     }
@@ -236,7 +225,6 @@ impl Palette {
     ///
     /// # 契約
     /// - 後: 黒と白を並べた 1 ビットの索引への白黒と、256 段の灰色を並べた 8 ビットの索引への灰色だけ真 (2・4 ビットの灰色は、値は同じでも画素ごとに変える) @test(gray_palettes_keep_the_bytes)
-    #[flux_rs::spec(fn(&Self, Format, Format) -> bool)]
     pub(crate) fn names(&self, from: Format, to: Format) -> bool {
         let grays = match (from, to) {
             (Format::BlackWhite, Format::Index(Depth::One)) => Predefined::BlackWhite,
@@ -250,7 +238,6 @@ impl Palette {
     ///
     /// # 契約
     /// - 後: 256 個の画素 @test(indices_past_the_palette_are_black)
-    #[flux_rs::spec(fn(&Self) -> Vec<[u8; _]>)]
     pub(crate) fn pixels(&self) -> Vec<Pixel> {
         let mut pixels = vec![BLACK; 256];
         for (pixel, color) in pixels.iter_mut().zip(&self.colors) {
@@ -270,7 +257,6 @@ pub(crate) struct Nearest(Vec<u8>);
 /// - 後: 0 から 65025 @kani(distances_are_squares)
 ///
 /// 篩型で絞らない: 全ての値を受ける
-#[flux_rs::spec(fn(u8, u8) -> u32)]
 pub(crate) const fn square(a: u8, b: u8) -> u32 {
     let apart = u32::from_le_bytes([a.abs_diff(b), 0, 0, 0]);
     apart.wrapping_mul(apart)
@@ -281,7 +267,6 @@ impl Nearest {
     ///
     /// # 契約
     /// - 後: 段の色 (4 ビットの 17 倍、不透明) との差の二乗の和 (透明度も含む) が最も小さい、最初の番目 @test(nearest_colors_match_a_plain_search)
-    #[flux_rs::spec(fn(&Palette, Depth) -> Self)]
     pub(crate) fn new(palette: &Palette, depth: Depth) -> Nearest {
         let mut best = vec![(u32::MAX, 0_u8); 4096];
         for (index, color) in (0..=depth.mask()).zip(&palette.colors) {
@@ -313,7 +298,6 @@ impl Nearest {
     /// - 後: 画素の段の番目 @test(nearest_colors_match_a_plain_search)
     ///
     /// 篩型で絞らない: 全ての画素を受ける
-    #[flux_rs::spec(fn(&Self, [u8; _]) -> u8)]
     pub(crate) fn index(&self, [blue, green, red, _]: Pixel) -> u8 {
         let cell = usize::from(red >> 4) << 8 | usize::from(green & 0xf0) | usize::from(blue >> 4);
         self.0.get(cell).copied().unwrap_or(0)

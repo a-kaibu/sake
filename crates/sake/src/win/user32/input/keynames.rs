@@ -53,7 +53,6 @@ const US_NAMES: [u32; 4] = [0, 1, 0x0409, HKL_US];
 /// - 後: 打てる字なら仮想キーと修飾、打てない字なら -1 @kani(user_typed_chars_come_back) @test(sake::guests keynames::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16) -> u32)]
 pub(super) fn scan_of(unit: u16) -> u32 {
     typed_by(unit).map_or(NOT_TYPED, u32::from)
 }
@@ -64,7 +63,6 @@ pub(super) fn scan_of(unit: u16) -> u32 {
 /// - 後: ASCII なら [`scan_of`]、他は -1 @kani(user_typed_chars_come_back) @test(sake::guests keynames::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u8) -> u32)]
 pub(super) fn scan_of_byte(byte: u8) -> u32 {
     if byte.is_ascii() { scan_of(u16::from(byte)) } else { NOT_TYPED }
 }
@@ -77,7 +75,6 @@ pub(super) fn scan_of_byte(byte: u8) -> u32 {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&str, (u32, u32)) -> Result<Reply, End>)]
 fn scan_a(api: &'static str, (text, hkl): (u32, u32)) -> Result<Reply, End> {
     us_layout(api, hkl)?;
     let [byte, ..] = text.to_le_bytes();
@@ -92,7 +89,6 @@ fn scan_a(api: &'static str, (text, hkl): (u32, u32)) -> Result<Reply, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&str, (u32, u32)) -> Result<Reply, End>)]
 fn scan_w(api: &'static str, (text, hkl): (u32, u32)) -> Result<Reply, End> {
     us_layout(api, hkl)?;
     let [low, high, ..] = text.to_le_bytes();
@@ -153,14 +149,12 @@ fn vk_key_scan_ex_w(_: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply
 /// - 後: `room` - 1 文字までの初めの部分 (`room` が 0 なら空) @kani(user_key_name_fits)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (短い方で切るだけ)
-#[flux_rs::spec(fn(&[u8], u32) -> &[u8])]
 pub(in crate::win::user32) fn fitting(name: &[u8], room: u32) -> &[u8] {
     let room = crate::guest::host_len(room.saturating_sub(1));
     name.get(..room).unwrap_or(name)
 }
 
 /// 書いた文字の数の答え。
-#[flux_rs::spec(fn(usize) -> Result<Reply, End>)]
 fn written(count: usize) -> Result<Reply, End> {
     Ok(Reply::Return(u32::try_from(count).map_err(|_| crate::win::state("キーの名前の長さ"))?))
 }
@@ -255,7 +249,6 @@ pub(super) enum Listing {
 /// - 後: 入れ物が無ければ数だけ、数が正なら一つ書く、0 と -1 は失敗、他の負の数は測っていない @kani(user_layout_listing) @test(sake::guests keynames::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, bool) -> Listing)]
 pub(super) const fn listing(count: u32, room: bool) -> Listing {
     match count {
         _ if !room => Listing::Counted,
@@ -272,7 +265,6 @@ pub(super) const fn listing(count: u32, room: bool) -> Listing {
 /// - 後: 米国の配列・その言語の番号・HKL_PREV・HKL_NEXT なら前の配列 (米国の配列)、入れていない配列なら 0 @kani(user_layout_switch) @test(sake::guests keynames::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) fn switched(hkl: u32) -> u32 {
     if US_NAMES.contains(&hkl) { HKL_US } else { 0 }
 }

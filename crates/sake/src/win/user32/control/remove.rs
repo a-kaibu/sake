@@ -21,7 +21,6 @@ use super::OwnControl;
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[must_use]
-#[flux_rs::spec(fn(&User, Hwnd) -> Option<(Hwnd, u32)>)]
 pub(in crate::win::user32) fn notifying(user: &User, hwnd: Hwnd) -> Option<(Hwnd, u32)> {
     let window = user.window(hwnd.0)?;
     let Family::Child { parent, id } = window.family else { return None };
@@ -52,7 +51,6 @@ pub(in crate::win::user32) fn removable(user: &User, control: OwnControl) -> boo
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
 #[must_use]
-#[flux_rs::spec(fn(bool, bool, u32) -> bool)]
 pub(super) const fn quiet_removal(alive: bool, childless: bool, ex_style: u32) -> bool {
     alive && childless && ex_style & WS_EX_NOPARENTNOTIFY != 0
 }

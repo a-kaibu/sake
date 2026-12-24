@@ -46,7 +46,6 @@ impl Resources {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
-    #[flux_rs::spec(fn(BTreeMap<(Key, Key), Vec<Data>>) -> Resources)]
     pub const fn of(entries: BTreeMap<(Key, Key), Vec<Data>>) -> Resources {
         Resources { entries }
     }
@@ -59,7 +58,6 @@ impl Resources {
     #[must_use]
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(&Self, &Key, &Key) -> &[Data])]
     pub fn languages(&self, kind: &Key, name: &Key) -> &[Data] {
         self.entries.get(&(kind.clone(), name.clone())).map_or(&[], Vec::as_slice)
     }
@@ -81,7 +79,6 @@ impl Resources {
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u16) -> Option<Data>)]
     pub fn only(&self, kind: u16) -> Option<Data> {
         let mut found = None;
         for ((each, _), languages) in self.all() {
@@ -103,7 +100,6 @@ impl Resources {
     /// - 後: (種類、名前) の順の全ての資源 @test(every_guest_image_reads_the_same_as_object)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(&Self) -> btree_map::Iter<(Key, Key), Vec<Data>>)]
     pub fn all(&self) -> btree_map::Iter<'_, (Key, Key), Vec<Data>> {
         self.entries.iter()
     }
@@ -129,7 +125,6 @@ const HIGH: u32 = 0x8000_0000;
 /// - 失敗: 何も変えない @test(a_damaged_header_still_reads_the_same_as_object)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], u32, u32) -> Result<Resources, PeError>)]
 pub fn resources(contents: &[u8], rva: u32, len: u32) -> Result<Resources, PeError> {
     let bad = PeError::Malformed(Defect::Resource);
     let end = rva.checked_add(len).ok_or(bad)?;
@@ -166,7 +161,6 @@ pub fn resources(contents: &[u8], rva: u32, len: u32) -> Result<Resources, PeErr
 }
 
 /// ディレクトリの先頭から `at` の段の項目。
-#[flux_rs::spec(fn(&[u8], u32) -> Result<Vec<Entry>, PeError>)]
 fn level(dir: &[u8], at: u32) -> Result<Vec<Entry>, PeError> {
     let bad = PeError::Malformed(Defect::Resource);
     let at = host_len(at);
@@ -185,7 +179,6 @@ fn level(dir: &[u8], at: u32) -> Result<Vec<Entry>, PeError> {
 }
 
 /// ディレクトリの先頭から `at` の `IMAGE_RESOURCE_DIR_STRING_U` (16 ビットの長さと UTF-16)。
-#[flux_rs::spec(fn(&[u8], u32) -> Result<Vec<u16>, PeError>)]
 fn string(dir: &[u8], at: u32) -> Result<Vec<u16>, PeError> {
     let bad = PeError::Malformed(Defect::Resource);
     let at = host_len(at);

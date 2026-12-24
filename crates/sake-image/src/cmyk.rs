@@ -46,7 +46,6 @@ struct Tables<'a> {
 /// - 後: 16 ビットの値。表の外は 0 @test(ink_tables_are_whole)
 ///
 /// 篩型で絞らない: 番目はどの値でも (外は 0)
-#[flux_rs::spec(fn(&[[u8; _]], u64) -> u64)]
 fn word(table: &[[u8; 2]], at: u64) -> u64 {
     usize::try_from(at).ok().and_then(|at| table.get(at)).map_or(0, |&word| u64::from(u16::from_le_bytes(word)))
 }
@@ -56,7 +55,6 @@ impl Tables<'static> {
     ///
     /// # 契約
     /// - 後: 並びの順の八つの表で、余りは無い @test(ink_tables_are_whole)
-    #[flux_rs::spec(fn() -> Self)]
     fn new() -> Tables<'static> {
         let words = TABLES.as_chunks::<2>().0;
         let (inks, words) = words.split_at_checked(4 * 256).unwrap_or_default();
@@ -76,7 +74,6 @@ impl Tables<'static> {
 /// - 後: 隣の段との間を 8 ビットの端数で補った値 @kani(curves_stay_between_their_steps)
 ///
 /// 篩型で絞らない: 値はどれでも
-#[flux_rs::spec(fn(F, u16) -> u64)]
 fn curved<F: Fn(u64) -> u64>(curve: F, value: u16) -> u64 {
     let value = u64::from(value);
     let place = value.wrapping_sub(value >> 8);
@@ -104,7 +101,6 @@ impl<const D: usize> Spot<D> {
     /// - 後: 端数の大きい成分から一つずつ進めた、成分の数より一つ多い頂点。重みの和は `one` @test(corners_share_one_whole)
     ///
     /// 篩型で絞らない: 点はどれでも (番目は上限で止める)
-    #[flux_rs::spec(fn(Self) -> Vec<(u64, u64)>)]
     fn corners(self) -> Vec<(u64, u64)> {
         let mut order: Vec<(u64, usize)> = self.part.into_iter().zip(0..).collect();
         order.sort_by_key(|&(part, _)| std::cmp::Reverse(part));
@@ -130,7 +126,6 @@ impl<const D: usize> Spot<D> {
 /// - 後: 後の成分ほど速く進む番目 @test(corners_share_one_whole)
 ///
 /// 篩型で絞らない: 番目はどの値でも
-#[flux_rs::spec(fn([u64; _], u64) -> u64)]
 fn placed<const D: usize>(cell: [u64; D], side: u64) -> u64 {
     cell.into_iter().fold(0, |at, step| at.wrapping_mul(side).wrapping_add(step))
 }
@@ -141,7 +136,6 @@ fn placed<const D: usize>(cell: [u64; D], side: u64) -> u64 {
 /// - 後: 0 段目は 0、1023 段目は 65535、その後は 0 @kani(straight_steps_reach_both_ends)
 ///
 /// 篩型で絞らない: 段はどの値でも
-#[flux_rs::spec(fn(u64) -> u64)]
 const fn straight(step: u64) -> u64 {
     if step > 1023 { 0 } else { ((step.wrapping_mul(1025).wrapping_add(16) >> 5).wrapping_mul(65535).wrapping_add(0x3fff)) >> 15 }
 }
@@ -152,7 +146,6 @@ const fn straight(step: u64) -> u64 {
 /// - 後: 0 段目は 0、1023 段目は 65535、その後は 0 @kani(straight_steps_reach_both_ends)
 ///
 /// 篩型で絞らない: 段はどの値でも
-#[flux_rs::spec(fn(u64) -> u64)]
 fn linear(step: u64) -> u64 {
     if step > 1023 { 0 } else { (step.wrapping_mul(0x4_00fc).wrapping_add(0x7ff) >> 12).min(0xffff) }
 }
@@ -163,7 +156,6 @@ fn linear(step: u64) -> u64 {
 /// - 後: 和の上の桁を 1023 段に縮めて、間を補った値 @kani(straight_steps_reach_both_ends)
 ///
 /// 篩型で絞らない: 和はどの値でも (下の 32 ビットを使う)
-#[flux_rs::spec(fn(u64, F) -> u64)]
 fn settled<F: Fn(u64) -> u64>(total: u64, steps: F) -> u64 {
     let total = total & 0xffff_ffff;
     let total = total.wrapping_add(total >> 16) & 0xffff_ffff;
@@ -178,7 +170,6 @@ fn settled<F: Fn(u64) -> u64>(total: u64, steps: F) -> u64 {
 /// - 後: `last` 段からは曲線の終わりの値、手前は二つの段の間 @kani(curves_stay_between_their_steps) @test(inks_match_the_measured_colors)
 ///
 /// 篩型で絞らない: 段はどの値でも (曲線の端で止める)
-#[flux_rs::spec(fn(&F, u64, u64, u64) -> u64)]
 fn between<F: Fn(u64) -> u64>(curve: &F, at: u64, part: u64, last: u64) -> u64 {
     if at >= last {
         return curve(last);
@@ -194,7 +185,6 @@ fn between<F: Fn(u64) -> u64>(curve: &F, at: u64, part: u64, last: u64) -> u64 {
 /// - 後: 負は 0、上に出た値は曲線の終わりにした 16 ビットの三つの値 @test(inks_match_the_measured_colors)
 ///
 /// 篩型で絞らない: 値はどれでも (曲線の端で止める)
-#[flux_rs::spec(fn([u64; _], &[[i64; _]; _], E, L) -> [u64; _])]
 fn mixed<E: Fn(u64) -> u64, L: Fn(u64) -> u64>(values: [u64; 3], matrix: &[[i64; 3]; 3], enter: E, leave: L) -> [u64; 3] {
     let values = values.map(|value| {
         let place = value.wrapping_sub(value >> 8);
@@ -218,7 +208,6 @@ fn mixed<E: Fn(u64) -> u64, L: Fn(u64) -> u64>(values: [u64; 3], matrix: &[[i64;
 /// - 後: 65535 で止めた三つの値 @test(inks_match_the_measured_colors)
 ///
 /// 篩型で絞らない: 値はどれでも (曲線の外は端の値)
-#[flux_rs::spec(fn(&Tables, [u64; _]) -> [u64; _])]
 fn xyz_of_lab(tables: &Tables<'_>, lab: [u64; 3]) -> [u64; 3] {
     let look = |place: i64| {
         let Ok(place) = u64::try_from(place) else { return 0 };
@@ -245,7 +234,6 @@ fn xyz_of_lab(tables: &Tables<'_>, lab: [u64; 3]) -> [u64; 3] {
 /// - 後: 0 から 65535 の三つの値 @test(inks_match_the_measured_colors)
 ///
 /// 篩型で絞らない: 値はどれでも (曲線の外は端の値)
-#[flux_rs::spec(fn(&Tables, [u64; _]) -> [u64; _])]
 fn lab_of_xyz(tables: &Tables<'_>, [x, y, z]: [u64; 3]) -> [u64; 3] {
     let look = |place: u64, shift: u32| {
         let at = place.wrapping_shr(shift);
@@ -275,7 +263,6 @@ fn lab_of_xyz(tables: &Tables<'_>, [x, y, z]: [u64; 3]) -> [u64; 3] {
 /// - 後: 成分ごとの 16 ビットの値 @test(inks_match_the_measured_colors)
 ///
 /// 篩型で絞らない: 位置はどれでも (格子の端で止める)
-#[flux_rs::spec(fn(&[[u8; _]], u64, [u64; _], F) -> [u64; _])]
 fn gridded<const D: usize, const N: usize, F: Fn(u64) -> u64>(grid: &[[u8; 2]], side: u64, places: [u64; D], steps: F) -> [u64; N] {
     let places = places.map(|place| place.wrapping_mul(side));
     let spot = Spot { cell: places.map(|place| place >> 16), part: places.map(|place| place & 0xffff), one: 0x1_0000, top: side.wrapping_sub(1) };
@@ -295,7 +282,6 @@ fn gridded<const D: usize, const N: usize, F: Fn(u64) -> u64>(grid: &[[u8; 2]], 
 /// - 後: 255 までの数はそのまま @kani(straight_steps_reach_both_ends)
 ///
 /// 篩型で絞らない: 数はどの値でも (下の 8 ビット)
-#[flux_rs::spec(fn(usize) -> u8)]
 const fn lane(count: usize) -> u8 {
     let [low, ..] = count.to_le_bytes();
     low
@@ -307,7 +293,6 @@ const fn lane(count: usize) -> u8 {
 /// - 後: 成分ごとの和 @test(inks_match_the_measured_colors)
 ///
 /// 篩型で絞らない: 点はどれでも
-#[flux_rs::spec(fn(&[[u16; _]], Spot<_>) -> [u64; _])]
 fn cubed<const D: usize, const N: usize>(cube: &[[u16; N]], spot: Spot<D>) -> [u64; N] {
     let mut totals = [0_u64; N];
     for (at, weight) in spot.corners() {
@@ -325,7 +310,6 @@ fn cubed<const D: usize, const N: usize>(cube: &[[u16; N]], spot: Spot<D>) -> [u
 /// - 後: 下の 16 ビット @kani(straight_steps_reach_both_ends)
 ///
 /// 篩型で絞らない: 値はどれでも
-#[flux_rs::spec(fn(u64) -> u16)]
 const fn low(value: u64) -> u16 {
     let [a, b, ..] = value.to_le_bytes();
     u16::from_le_bytes([a, b])
@@ -345,7 +329,6 @@ impl Inks {
     ///
     /// # 契約
     /// - 後: 四成分の曲線と 16^4 の格子の色 @test(inks_match_the_measured_colors)
-    #[flux_rs::spec(fn() -> Self)]
     pub(crate) fn new() -> Inks {
         let tables = Tables::new();
         // 格子の位置の曲線はまっすぐ (9 段に縮めてある)。
@@ -369,7 +352,6 @@ impl Inks {
     /// - 後: 16 ビットで求めて 257 で割って切り捨てた三色と、255 の透明度 @test(inks_match_the_measured_colors)
     ///
     /// 篩型で絞らない: 全ての画素を受ける
-    #[flux_rs::spec(fn(&Self, [u8; _]) -> [u8; _])]
     pub(crate) fn pixel(&self, inks: Pixel) -> Pixel {
         let mut places = [0; 4];
         for ((place, ink), curve) in places.iter_mut().zip(inks).zip(self.curves.as_chunks::<256>().0) {
@@ -388,7 +370,6 @@ impl Inks {
 /// - 後: 65535 なら 255 @kani(straight_steps_reach_both_ends)
 ///
 /// 篩型で絞らない: 値はどれでも (下の 16 ビット)
-#[flux_rs::spec(fn(u64) -> u8)]
 const fn eighth(value: u64) -> u8 {
     let [byte, _] = (low(value) / 257).to_le_bytes();
     byte
@@ -406,7 +387,6 @@ impl Inking {
     ///
     /// # 契約
     /// - 後: 32^3 の格子の CMYK @test(inks_match_the_measured_colors)
-    #[flux_rs::spec(fn() -> Self)]
     pub(crate) fn new() -> Inking {
         let tables = Tables::new();
         let step = |value: u64| value << 11 | value << 6 | value << 1 | value >> 4;
@@ -429,7 +409,6 @@ impl Inking {
     /// - 後: 16 ビットで求めて 257 で割って切り捨てた四つの値 @test(inks_match_the_measured_colors)
     ///
     /// 篩型で絞らない: 全ての画素を受ける
-    #[flux_rs::spec(fn(&Self, [u8; _]) -> [u8; _])]
     pub(crate) fn pixel(&self, [blue, green, red, _]: Pixel) -> Pixel {
         let enter = |at: u64| (at.wrapping_mul(257).wrapping_mul(0x1_0000) / 0xffff).wrapping_mul(31) / 32;
         let places = [red, green, blue].map(|value| curved(enter, u16::from_le_bytes([value, value])));

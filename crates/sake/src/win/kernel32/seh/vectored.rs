@@ -56,7 +56,6 @@ impl Numbers {
     /// - 後: 番号は 0 でなく、使った範囲の外で、先頭ならその前、末尾ならその後ろ。新しい範囲は前の範囲と番号を含む @kani(vectored_numbers_are_fresh)
     ///
     /// 篩型で絞らない: 範囲はどの値でも (尽きれば `None`)
-    #[flux_rs::spec(fn(Self, Place) -> Option<(u32, Numbers)>)]
     const fn give(self, place: Place) -> Option<(u32, Numbers)> {
         match place {
             Place::First if self.lowest <= 1 => None,
@@ -112,7 +111,6 @@ impl Vectored {
     /// - 後: `after` より大きい一番小さい番号とそのハンドラ。`after` がもう一覧に無くてもよい @test(numbers_are_never_reused_and_keep_the_order)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, List, Option<u32>) -> Option<(u32, u32)>)]
     pub(in crate::win::kernel32) fn following(&self, list: List, after: Option<u32>) -> Option<(u32, u32)> {
         let entries = match list {
             List::Exceptions => &self.exceptions,
@@ -138,7 +136,6 @@ impl Vectored {
 /// - 後: 0xFFFFFFFF だけ真 @kani(only_minus_one_continues)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストの答え)
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn continues(answer: u32) -> bool {
     answer == u32::MAX
 }

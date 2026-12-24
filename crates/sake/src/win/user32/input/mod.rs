@@ -205,7 +205,6 @@ pub struct Desktop {
 /// - 後: 幅と高さの半分 @test(sake::guests screenhd::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 画面の種類ごとに決まった値を返すだけ
-#[flux_rs::spec(fn(Screen) -> Point)]
 const fn centre(screen: Screen) -> Point {
     let (width, height) = screen.size();
     Point { x: width / 2, y: height / 2 }
@@ -296,7 +295,6 @@ impl Desktop {
     /// - 後: 相手がいればその番号、いなければ 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn partner_word(&self) -> u32 {
         match self.partner {
             Some(partner) => partner.0,
@@ -311,7 +309,6 @@ impl Desktop {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub fn mk(&self) -> u32 {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut mk = 0;
@@ -348,7 +345,6 @@ impl super::User {
 
 
 /// クライアントの座標の lParam。
-#[flux_rs::spec(fn(&User, Hwnd, Point) -> Result<u32, End>)]
 fn client_lparam(user: &User, hwnd: Hwnd, pt: Point) -> Result<u32, End> {
     let client = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client;
     Ok(point_lparam(client.to_client(pt)))
@@ -375,7 +371,6 @@ pub(super) fn aim_buttons(user: &mut User, thread: ThreadId) -> Result<(), End> 
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Point) -> u32)]
 pub fn point_lparam(pt: Point) -> u32 {
     let low = |value: i32| value.cast_unsigned() & 0xFFFF;
     low(pt.y) << 16 | low(pt.x)
@@ -419,7 +414,6 @@ pub(super) fn mouse_move(user: &mut User, env: &mut Env<'_>, extra: u32) -> Resu
 }
 
 /// ボタンのメッセージの番号 (押したか離したか)。
-#[flux_rs::spec(fn(Button, bool) -> u32)]
 const fn button_message(button: Button, down: bool) -> u32 {
     let base = match button {
         Button::Left => WM_LBUTTONDOWN,
@@ -469,7 +463,6 @@ fn move_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32, origin: Origi
 /// - 後: 画面 `screen` の内の、最も近い点 @test(the_input_scenario_matches_windows) @kani(user_cursor_on_screen)
 ///
 /// 篩型で絞らない: 座標はどの値でも (収めるだけ)
-#[flux_rs::spec(fn(Screen, i32, i32) -> Point)]
 fn on_screen(screen: Screen, x: i32, y: i32) -> Point {
     let (width, height) = screen.size();
     Point { x: x.clamp(0, width.saturating_sub(1)), y: y.clamp(0, height.saturating_sub(1)) }
@@ -666,7 +659,6 @@ pub fn deliver(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step>)
 /// - 後: スレッドの状態があり、その番号が `id` なら真 @test(sake::guests keyboard::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&crate::win::Core, ThreadId, u32) -> bool)]
 pub(super) fn own_thread_is(core: &crate::win::Core, thread: ThreadId, id: u32) -> bool {
     core.threads.get(&thread).is_some_and(|entry| entry.id == id)
 }

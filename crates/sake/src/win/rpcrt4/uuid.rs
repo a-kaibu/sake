@@ -96,7 +96,6 @@ impl Ticks {
 /// - 後: 時刻の 60 ビットと版 1、`node` の後ろの 8 バイト (変種はそのまま) に番地の組の印を立てたもの @kani(rpc_sequential_uuid) @test(sake::guests uuid::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻とバイトはどの値でも (写すだけ)
-#[flux_rs::spec(fn(u64, Uuid) -> Uuid)]
 const fn sequential(ticks: u64, node: Uuid) -> Uuid {
     let [t0, t1, t2, t3, t4, t5, t6, t7] = ticks.to_le_bytes();
     let [.., s0, s1, n0, n1, n2, n3, n4, n5] = node;

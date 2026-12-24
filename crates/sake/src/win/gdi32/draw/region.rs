@@ -6,7 +6,6 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
 /// どちらかが NULL なら None。それ以外は描画先と論理座標の領域を返す。
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32, u32) -> Result<Option<(Target, &Region)>, End>)]
 fn region_target<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rgn: u32) -> Result<Option<(Target, &'a Region)>, End> {
     if dc == 0 || rgn == 0 {
         return Ok(None);
@@ -17,7 +16,6 @@ fn region_target<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rgn:
 }
 
 /// DC が受け取る i32 の範囲に収めた論理座標。
-#[flux_rs::spec(fn(i64) -> Result<i32, End>)]
 fn logical_coord(value: i64) -> Result<i32, End> {
     i32::try_from(value.clamp(i64::from(i32::MIN), i64::from(i32::MAX))).map_err(|_| state("領域の座標"))
 }
@@ -100,7 +98,6 @@ pub(in crate::win::gdi32) fn frame_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn, bru
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 太さはどの値でも (負なら縁が無い)
-#[flux_rs::spec(fn(&Region, i64, i64) -> Region)]
 fn frame_of(region: &Region, w: i64, h: i64) -> Region {
     let Some(bounds) = region.bounds() else { return Region::default() };
     if w < 0 || h < 0 {

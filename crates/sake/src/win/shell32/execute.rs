@@ -80,7 +80,6 @@ pub(in crate::win) enum Answer {
 /// - 後: 欄 0・1・2・6・7・8 から 13 が上の値なら真 @kani(shell_execute_shape)
 ///
 /// 篩型で絞らない: 欄はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[u32; _]) -> bool)]
 pub(in crate::win) const fn measured_shape(fields: &[u32; FIELDS]) -> bool {
     fields[0] == INFO_SIZE
         && fields[1] == MEASURED_MASK
@@ -102,7 +101,6 @@ pub(in crate::win) const fn measured_shape(fields: &[u32; FIELDS]) -> bool {
 /// - 後: NULL は [`Verb::Default`]、ちょうど `runas` は [`Verb::RunAs`] @kani(shell_execute_verb)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(Option<&[u8]>) -> Option<Verb>)]
 pub(in crate::win) const fn verb_of(verb: Option<&[u8]>) -> Option<Verb> {
     match verb {
         None => Some(Verb::Default),
@@ -117,7 +115,6 @@ pub(in crate::win) const fn verb_of(verb: Option<&[u8]>) -> Option<Verb> {
 /// - 後: 長さが 7 以上で、0 番目が英字、1 番目が `:`、2 番目が `\`、最後の 4 バイトが大文字小文字を区別せず `.exe` なら真 @kani(shell_execute_file)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[u8]) -> bool)]
 pub(in crate::win) fn measured_file(file: &[u8]) -> bool {
     let [drive, b':', b'\\', ..] = file else {
         return false;
@@ -134,7 +131,6 @@ pub(in crate::win) fn measured_file(file: &[u8]) -> bool {
 /// - 後: `"` + `file` + `"` + ` ` + `parameters` @kani(shell_execute_command)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&[u8], &[u8]) -> Vec<u8>)]
 pub(in crate::win) fn command_line(file: &[u8], parameters: &[u8]) -> Vec<u8> {
     let mut line = Vec::with_capacity(file.len().saturating_add(parameters.len()).saturating_add(3));
     line.push(b'"');
@@ -150,7 +146,6 @@ pub(in crate::win) fn command_line(file: &[u8], parameters: &[u8]) -> Vec<u8> {
 /// - 後: [`Answer::Started`] は 0x2A とそのハンドル、[`Answer::Missing`] は 2 と 0 @kani(shell_execute_answer)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Answer) -> (u32, u32))]
 pub(in crate::win) const fn answer_fields(answer: Answer) -> (u32, u32) {
     match answer {
         Answer::Started(handle) => (STARTED_INSTANCE, handle),

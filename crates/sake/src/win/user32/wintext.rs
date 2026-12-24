@@ -52,7 +52,6 @@ const WIDE_TITLE_LIMIT: usize = 0x8000;
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(in crate::win::user32) const fn carries_text(message: u32) -> bool {
     matches!(
         message,
@@ -69,7 +68,6 @@ pub(in crate::win::user32) const fn carries_text(message: u32) -> bool {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: メッセージの番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &str, Encoding, Hwnd, u32) -> Result<(), End>)]
 pub(super) fn same_encoding(ctx: &Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, handle: Hwnd, message: u32) -> Result<(), End> {
     match ctx.dll().encoding(handle) {
         Some(own) if own != encoding && carries_text(message) => Err(unsupported(api, User32Case::OtherEncodingText)),
@@ -283,7 +281,6 @@ pub(super) fn read_title(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, addr: 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &[u8]) -> Result<Wide, End>)]
 pub(super) fn title(ctx: &Ctx<'_, '_, User>, bytes: &[u8]) -> Result<Wide, End> {
     codepage::widen(bytes, ctx.core().code_page, Invalid::Replace).map(Wide::new).ok_or(state("置き換える変換の失敗"))
 }
@@ -318,7 +315,6 @@ impl Held {
     /// - 後: 並びの長さ @test(titles_copy_a_prefix_and_a_terminator)
     ///
     /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     const fn len(&self) -> usize {
         match self {
             Held::Ansi(bytes) => bytes.len(),
@@ -333,7 +329,6 @@ impl Held {
     /// - 後: min(長さ, `count`) 単位と 0 一単位の小さい端のバイト @test(titles_copy_a_prefix_and_a_terminator)
     ///
     /// 篩型で絞らない: 数はどの値でも (長さで止める)
-    #[flux_rs::spec(fn(&Self, usize) -> Result<Vec<u8>, User32Case>)]
     pub(super) fn copied(&self, count: usize) -> Result<Vec<u8>, User32Case> {
         match self {
             Held::Ansi(bytes) => {
@@ -384,7 +379,6 @@ pub(super) fn default_get_text(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, 
 ///
 /// 篩型で絞らない: 長さと大きさはどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(Encoding, u32, u32) -> Option<u32>)]
 pub(in crate::win::user32) const fn title_count(encoding: Encoding, len: u32, size: u32) -> Option<u32> {
     if size == 0 {
         return None;
@@ -404,7 +398,6 @@ pub(in crate::win::user32) const fn title_count(encoding: Encoding, len: u32, si
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Encoding, Hwnd) -> Result<u32, End>)]
 pub(super) fn default_text_length(ctx: &Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd) -> Result<u32, End> {
     Ok(u32::try_from(held(ctx, encoding, handle)?.len()).unwrap_or(u32::MAX))
 }

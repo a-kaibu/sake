@@ -146,7 +146,6 @@ impl Store {
     }
 
     /// `addr` へ幅 `width` の `value` (小さい順) を書く書き込み。
-    #[flux_rs::spec(fn(u32, Width, u32) -> Store)]
     const fn value(addr: u32, width: Width, value: u32) -> Self {
         let mut bytes = [0; 32];
         let [b0, b1, b2, b3] = value.to_le_bytes();
@@ -163,7 +162,6 @@ impl Store {
     }
 
     /// `data` (32 バイトまで。超えた分は書かない) を `addr` から書く。
-    #[flux_rs::spec(fn(u32, &[u8]) -> Store)]
     fn bytes(addr: u32, data: &[u8]) -> Store {
         let mut bytes = [0; 32];
         let len = data.len().min(bytes.len());
@@ -238,7 +236,6 @@ struct Ctx<'a, B> {
 }
 
 /// セグメントの基底を足す前の実効アドレス。
-#[flux_rs::spec(fn(&Regs, MemRef) -> u32)]
 pub(crate) fn offset_of(cpu: &Regs, mem: MemRef) -> u32 {
     let base = mem.base.map_or(0, |reg| cpu.reg(reg));
     let index = mem.index.map_or(0, |(reg, scale)| cpu.reg(reg) << (scale & 3));
@@ -246,7 +243,6 @@ pub(crate) fn offset_of(cpu: &Regs, mem: MemRef) -> u32 {
 }
 
 /// セグメント `seg` の基底 (平らなら 0、FS・GS はその基底)。
-#[flux_rs::spec(fn(&Regs, Seg) -> u32)]
 const fn segment_base(cpu: &Regs, seg: Seg) -> u32 {
     match seg {
         Seg::Flat => 0,
@@ -256,7 +252,6 @@ const fn segment_base(cpu: &Regs, seg: Seg) -> u32 {
 }
 
 /// セグメントの基底 + 実効アドレス (2^32 で回る)。
-#[flux_rs::spec(fn(&Regs, MemRef) -> u32)]
 fn address_of(cpu: &Regs, mem: MemRef) -> u32 {
     segment_base(cpu, mem.seg).wrapping_add(offset_of(cpu, mem))
 }

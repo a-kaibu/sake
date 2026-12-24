@@ -57,7 +57,6 @@ impl Noted {
     /// # 契約
     /// - 後: 活性になるウィンドウ @kani(user_activation_changes)
     #[must_use]
-    #[flux_rs::spec(fn(Noted) -> Hwnd)]
     pub const fn hwnd(self) -> Hwnd {
         self.0
     }
@@ -87,7 +86,6 @@ impl Popups {
     /// - 後: 覚えたウィンドウ、無ければ `root` @test(sake::guests guiinfo::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Popups, Hwnd) -> Hwnd)]
     fn last(&self, root: Hwnd) -> Hwnd {
         self.0.get(&root).copied().unwrap_or(root)
     }
@@ -116,7 +114,6 @@ impl Popups {
 /// - 後: `last` が `gone` ならその持ち主、他は `last` @kani(user_popup_after_loss)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Hwnd, Hwnd, (Hwnd, Option<Hwnd>)) -> Option<Hwnd>)]
 fn left(root: Hwnd, last: Hwnd, (gone, owner): (Hwnd, Option<Hwnd>)) -> Option<Hwnd> {
     let next = if last == gone { owner? } else { last };
     (root != gone && next != root).then_some(next)
@@ -151,7 +148,6 @@ impl User {
 /// - 後: `thread` の作ったウィンドウならハンドル、他は 0 @test(sake::guests guiinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, ThreadId, Option<Hwnd>) -> u32)]
 fn owned_by(user: &User, thread: ThreadId, hwnd: Option<Hwnd>) -> u32 {
     hwnd.filter(|hwnd| user.window(hwnd.0).is_some_and(|window| window.thread == thread)).map_or(0, |hwnd| hwnd.0)
 }
@@ -163,7 +159,6 @@ fn owned_by(user: &User, thread: ThreadId, hwnd: Option<Hwnd>) -> u32 {
 /// - 後: 番号 `id` のスレッド @test(sake::guests threadinfo::the_default_host_matches_windows) @test(sake::guests queuestat::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, u32) -> Option<ThreadId>)]
 pub(super) fn thread_with_queue(ctx: &Ctx<'_, '_, User>, id: u32) -> Option<ThreadId> {
     let found = ctx.core().threads.iter().find(|(_, entry)| entry.id == id).map(|(thread, _)| *thread);
     found.filter(|thread| *thread == ctx.thread() || ctx.dll().queues.get(thread).is_some())
@@ -176,7 +171,6 @@ pub(super) fn thread_with_queue(ctx: &Ctx<'_, '_, User>, id: u32) -> Option<Thre
 /// - 後: このプロセスの番号 `id` のスレッド。無いか、呼んだスレッドの他でメッセージの列をまだ持たなければ `None` @test(sake::guests threadinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, u32) -> Result<Option<ThreadId>, End>)]
 fn asked_thread(ctx: &Ctx<'_, '_, User>, id: u32) -> Result<Option<ThreadId>, End> {
     if id != 0 {
         return Ok(thread_with_queue(ctx, id));

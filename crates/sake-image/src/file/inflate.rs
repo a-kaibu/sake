@@ -40,7 +40,6 @@ const WINDOW: u8 = 15;
 /// - 後: `want` バイトまでの中身と、切れ目ごとの出せたバイト数と、終わり方 @test(streams_match_the_reference) @test(broken_streams_tell_where_they_break)
 ///
 /// 篩型で絞らない: データはどのバイト列でも
-#[flux_rs::spec(fn(&[u8], &[usize], usize) -> Flow)]
 pub(super) fn inflate(data: &[u8], seams: &[usize], want: usize) -> Flow {
     let mut stream = Inflate::new(true, WINDOW);
     let mut chunk = vec![0; CHUNK];

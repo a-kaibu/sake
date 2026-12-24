@@ -21,7 +21,6 @@ const MONTH_DAYS: [u64; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /// - 後: グレゴリオ暦の (年、月、日) @test(sake::guests clock::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 日数はどの値でも (年月日の範囲は除算と剰余の連鎖で Flux は追えない)
-#[flux_rs::spec(fn(u64) -> (u64, u64, u64))]
 #[must_use]
 pub fn civil(days: u64) -> (u64, u64, u64) {
     let (cycles, rest) = (days / DAYS_400, days % DAYS_400);
@@ -54,7 +53,6 @@ pub fn civil(days: u64) -> (u64, u64, u64) {
 /// - 後: 4 で割り切れ 100 で割り切れないか、400 で割り切れれば真 @test(sake::guests dostime::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 年はどの値でも (剰余で決めるだけ)
-#[flux_rs::spec(fn(u64) -> bool)]
 #[must_use]
 pub const fn leap(year: u64) -> bool {
     (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400)
@@ -66,7 +64,6 @@ pub const fn leap(year: u64) -> bool {
 /// - 後: 平年の表の日の数 (閏年の 2 月は 29)。0 と 12 を超える月は 0 @test(sake::guests dostime::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 年月はどの値でも (表と剰余で決めるだけ)
-#[flux_rs::spec(fn(u64, u64) -> u64)]
 #[must_use]
 pub fn month_length(year: u64, month: u64) -> u64 {
     let Some(&length) = month.checked_sub(1).and_then(|index| usize::try_from(index).ok()).and_then(|index| MONTH_DAYS.get(index)) else {

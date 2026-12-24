@@ -45,7 +45,6 @@ impl Bank {
     /// - 後: 終わりの番号 (含まない) @test(sake::guests d3d9param::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, u32, u32) -> Option<u32>)]
     fn end(self, first: u32, count: u32) -> Option<u32> {
         first.checked_add(count).filter(|end| *end <= self.count)
     }

@@ -46,7 +46,6 @@ pub enum Arg {
 /// - 後: 4 バイトまでは一語、8 バイトは二語、他は番地にある値 @test(sake-win64::call tests::values_are_pushed_by_size)
 ///
 /// 篩型で絞らない: 値はどれでも (収まらなければ断る)
-#[flux_rs::spec(fn(usize, u64) -> Result<Arg, Lost>)]
 fn same(len: usize, value: u64) -> Result<Arg, Lost> {
     Ok(match len {
         1 | 2 | 4 => Arg::Word(low(value)),
@@ -61,7 +60,6 @@ fn same(len: usize, value: u64) -> Result<Arg, Lost> {
 /// - 後: 下の 32 ビット @test(sake-win64::call tests::values_are_pushed_by_size)
 ///
 /// 篩型で絞らない: 値はどれでも (半分を取るだけ)
-#[flux_rs::spec(fn(u64) -> u32)]
 const fn low(value: u64) -> u32 {
     let [a, b, c, d, _, _, _, _] = value.to_le_bytes();
     u32::from_le_bytes([a, b, c, d])
@@ -74,7 +72,6 @@ const fn low(value: u64) -> u32 {
 /// - 後: 書いた順の引数。写しの長さをバイトで持つ引数は、32 ビットの形の長さになる @test(sake-win64::call tests::copies_follow_the_count)
 ///
 /// 篩型で絞らない: 値はどれでも (収まらなければ断る)
-#[flux_rs::spec(fn(&Function, &[u64]) -> Result<Vec<Arg>, Lost>)]
 pub fn lower(function: &Function, values: &[u64]) -> Result<Vec<Arg>, Lost> {
     if values.len() != function.params.len() {
         return Err(Lost::Length);
@@ -121,7 +118,6 @@ pub fn lower(function: &Function, values: &[u64]) -> Result<Vec<Arg>, Lost> {
 /// - 後: 4 バイトまでの整数は上を 0 にし、8 バイトの値は EDX が上、大きさの -1 は幅いっぱいの -1、他は [`widen_word`] @test(sake-win64::call tests::answers_are_widened)
 ///
 /// 篩型で絞らない: 値はどれでも (幅を広げるだけ)
-#[flux_rs::spec(fn(Option<Value>, u32, u32) -> Option<u64>)]
 #[must_use]
 pub fn answer(value: Option<Value>, eax: u32, edx: u32) -> Option<u64> {
     match value? {
@@ -142,7 +138,6 @@ impl Copy {
     /// - 後: 一つの大きさと数の積 @test(sake-win64::call tests::copies_follow_the_count)
     ///
     /// 篩型で絞らない: 長さは表の値のまま
-    #[flux_rs::spec(fn(&Copy) -> Result<(usize, usize), Lost>)]
     pub fn lengths(&self) -> Result<(usize, usize), Lost> {
         let (narrow, wide) = self.kind.sizes().ok_or(Lost::Length)?;
         Ok((narrow.checked_mul(self.count).ok_or(Lost::Length)?, wide.checked_mul(self.count).ok_or(Lost::Length)?))
@@ -155,7 +150,6 @@ impl Copy {
     /// - 後: 32 ビットの形の並び。書くだけの関数へは 0 (番地の先はまだ値でない) @test(sake-win64::call tests::copies_come_back)
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ断る)
-    #[flux_rs::spec(fn(&Copy, &[u8]) -> Result<Vec<u8>, Lost>)]
     pub fn narrowed(&self, wide: &[u8]) -> Result<Vec<u8>, Lost> {
         let (narrow_len, wide_len) = self.lengths()?;
         if wide.len() != wide_len {

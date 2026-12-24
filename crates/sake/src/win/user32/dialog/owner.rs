@@ -57,7 +57,6 @@ pub(super) fn disable_then_create(ctx: &mut Ctx<'_, '_, User>, opening: Opening)
 /// - 後: 持ち主があれば WS_DISABLED を外して WM_ENABLE (1) を送る段、無ければ空 @test(sake::guests dlgowner::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Option<Hwnd>) -> Vec<Step>)]
 pub(super) fn enable_steps(owner: Option<Hwnd>) -> Vec<Step> {
     match owner {
         Some(owner) => vec![Step::Effect(Effect::Disabled { hwnd: owner, disabled: false }), Step::Send(Send::values(owner, family::WM_ENABLE, TRUE, 0))],
@@ -73,7 +72,6 @@ pub(super) fn enable_steps(owner: Option<Hwnd>) -> Vec<Step> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, u32) -> Result<Option<Hwnd>, End>)]
 pub(super) fn owner_of(ctx: &Ctx<'_, '_, User>, owner: u32) -> Result<Option<Hwnd>, End> {
     if owner == 0 {
         return Ok(None);

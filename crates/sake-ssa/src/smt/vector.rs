@@ -13,14 +13,12 @@ use crate::ir::Value;
 use super::float;
 
 /// 値 `x` の、幅 `bits` の欄 `index`。
-#[flux_rs::spec(fn(&str, u32, u32) -> String)]
 fn part(x: &str, bits: u32, index: u32) -> String {
     let low = bits.saturating_mul(index);
     format!("((_ extract {} {low}) {x})", low.saturating_add(bits).saturating_sub(1))
 }
 
 /// 幅 `bits` の欄ごとの式 `each(欄の番号)` を、上の欄から順につないだ 128 ビットの式。
-#[flux_rs::spec(fn<F>(u32, F) -> String)]
 fn joined<F: Fn(u32) -> String>(bits: u32, each: F) -> String {
     let count = u128::BITS.checked_div(bits).unwrap_or(0);
     let lanes: Vec<String> = (0..count).rev().map(each).collect();
@@ -28,14 +26,12 @@ fn joined<F: Fn(u32) -> String>(bits: u32, each: F) -> String {
 }
 
 /// 幅 `bits` の定数 `value` (幅に切る)。
-#[flux_rs::spec(fn(u32, u64) -> String)]
 fn number(bits: u32, value: u64) -> String {
     let cut = if bits >= u64::BITS { value } else { value & 1u64.wrapping_shl(bits).wrapping_sub(1) };
     format!("(_ bv{cut} {bits})")
 }
 
 /// `bits` だけ広げる関数の名前。
-#[flux_rs::spec(fn(Sign, u32) -> String)]
 fn extend(sign: Sign, bits: u32) -> String {
     match sign {
         Sign::Signed => format!("(_ sign_extend {bits})"),
@@ -44,7 +40,6 @@ fn extend(sign: Sign, bits: u32) -> String {
 }
 
 /// 符号つきの式 `x` (幅 `wide`) を、幅 `bits` の整数 (`sign`) の範囲に切り詰めた、幅 `bits` の式。
-#[flux_rs::spec(fn(Sign, &str, u32, u32) -> String)]
 fn clamped(sign: Sign, x: &str, wide: u32, bits: u32) -> String {
     let top = 1u64.wrapping_shl(bits.saturating_sub(1));
     let (min, max) = match sign {
@@ -152,7 +147,6 @@ fn bin(op: VectorBin, a: &str, b: &str) -> String {
 }
 
 /// 真偽の 1 ビットの式 `holds` を、幅 `bits` の全てのビットへ広げた式。
-#[flux_rs::spec(fn(u32, &str) -> String)]
 fn spread(bits: u32, holds: &str) -> String {
     format!("((_ sign_extend {}) {holds})", bits.saturating_sub(1))
 }
@@ -174,7 +168,6 @@ fn change(op: Change, a: &str) -> String {
 }
 
 /// 半分 `half` の、倍の幅 `doubled` の欄 `at` に当たる欄の番号。
-#[flux_rs::spec(fn(Half, Lane, u32) -> u32)]
 fn halved(half: Half, doubled: Lane, at: u32) -> u32 {
     match half {
         Half::Low => at,

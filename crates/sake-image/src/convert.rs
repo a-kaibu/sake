@@ -75,7 +75,6 @@ impl Green {
     /// - 後: 5 か 6 @test(conversions_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn bits(self) -> u32 {
         match self {
             Green::Five => 5,
@@ -89,7 +88,6 @@ impl Green {
     /// - 後: 10 か 11 @test(conversions_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn red_at(self) -> u32 {
         match self {
             Green::Five => 10,
@@ -187,7 +185,6 @@ pub struct Conversion {
 /// - 後: 透明度の逆数 (16.16 の固定小数点、切り捨て) を掛けて切り捨て、255 までに切り詰めた値。透明度 0 なら 0 @kani(alpha_multiplies_and_divides)
 ///
 /// 篩型で絞らない: 全ての値を受ける
-#[flux_rs::spec(fn(u8, u8) -> u8)]
 fn divided(value: u8, alpha: u8) -> u8 {
     let reciprocal = 0x00ff_0000_u32.checked_div(u32::from(alpha)).unwrap_or(0);
     let [byte, ..] = (u32::from(value).wrapping_mul(reciprocal) >> 16).min(0xff).to_le_bytes();
@@ -200,7 +197,6 @@ fn divided(value: u8, alpha: u8) -> u8 {
 /// - 後: 積の 1/255 を最も近い整数に丸めた値 @kani(alpha_multiplies_and_divides)
 ///
 /// 篩型で絞らない: 全ての値を受ける
-#[flux_rs::spec(fn(u8, u8) -> u8)]
 fn multiplied(value: u8, alpha: u8) -> u8 {
     let [out, ..] = (u32::from(value).wrapping_mul(u32::from(alpha)).wrapping_add(127) / 255).to_le_bytes();
     out
@@ -213,7 +209,6 @@ fn multiplied(value: u8, alpha: u8) -> u8 {
 /// - 後: 0 は 0、全てのビットが立てば 255 @kani(fields_widen_by_repeating_bits)
 ///
 /// 篩型で絞らない: どの語でも
-#[flux_rs::spec(fn(u16, u32, u32) -> u8)]
 fn widened(word: u16, at: u32, bits: u32) -> u8 {
     let [byte, _] = word.checked_shr(at).unwrap_or(0).to_le_bytes();
     let high = byte.checked_shl(8_u32.saturating_sub(bits)).unwrap_or(0);
@@ -227,7 +222,6 @@ impl Steps {
     /// - 後: 段の数より小さい番目 @kani(gray_steps_fit_their_depth)
     ///
     /// 篩型で絞らない: 全ての値を受ける
-    #[flux_rs::spec(fn(Self, u8) -> u8)]
     const fn of(self, gray: u8) -> u8 {
         match self {
             Steps::Two => gray >> 7,
@@ -251,7 +245,6 @@ impl Value {
     /// - 後: 求め方の値 @test(conversions_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 全ての画素を受ける
-    #[flux_rs::spec(fn(&Self, [u8; _]) -> u8)]
     pub(crate) fn of(&self, pixel: Pixel) -> u8 {
         let [blue, green, red, alpha] = pixel;
         match self {
@@ -268,7 +261,6 @@ impl Value {
 /// - 後: 番目を 0〜255 に等分した灰色の、256 個の画素。`top` を超える番目は不透明な黒 @test(conversions_match_the_measured_rules)
 ///
 /// 篩型で絞らない: 段の数は呼ぶ側の定数
-#[flux_rs::spec(fn(u8) -> Vec<[u8; _]>)]
 fn grays(top: u8) -> Vec<Pixel> {
     let mut table = vec![BLACK; 256];
     let step = u8::MAX.checked_div(top).unwrap_or(0);
@@ -287,7 +279,6 @@ impl Read {
     /// - 後: 形式の読み方 @test(conversions_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Format, Option<&Palette>) -> Result<Self, Refused>)]
     pub(crate) fn new(format: Format, palette: Option<&Palette>) -> Result<Read, Refused> {
         Ok(match format {
             Format::BlackWhite => Read::Table(Depth::One, grays(1)),
@@ -431,7 +422,6 @@ impl Write {
     ///
     /// # 契約
     /// - 後: 緑が 6 ビットの形式だけ真 @test(patterns_follow_the_place)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub(crate) const fn has_wide_green(&self) -> bool {
         matches!(self, Write::Packed(Green::Six))
     }
@@ -443,7 +433,6 @@ impl Write {
     /// - 後: 形式の書き方 @test(conversions_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Format, Option<&Palette>) -> Result<Self, Refused>)]
     pub(crate) fn new(format: Format, palette: Option<&Palette>) -> Result<Write, Refused> {
         Ok(match format {
             Format::BlackWhite => Write::Small(Depth::One, Value::Gray(Box::new(Curve::new()), Steps::Two)),
@@ -526,7 +515,6 @@ impl Wide {
     /// - 後: 16 ビットの灰色・三色・透明度つきだけ `Some` @test(conversions_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Format) -> Option<Self>)]
     const fn of(format: Format) -> Option<Wide> {
         match format {
             Format::Gray16 => Some(Wide::Gray),
@@ -623,7 +611,6 @@ impl Conversion {
     /// - 後: 変換。白黒と 256 段の灰色から、同じ色を並べたパレットの索引へは、同じ形式と同じくバイトをそのまま写す @test(conversions_match_the_measured_rules) @test(gray_palettes_keep_the_bytes)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Format, Option<&Palette>, Format, Option<&Palette>) -> Result<Self, Refused>)]
     pub fn new(from: Format, source: Option<&Palette>, to: Format, target: Option<&Palette>) -> Result<Conversion, Refused> {
         let route = if from == to || target.is_some_and(|palette| palette.names(from, to)) {
             Route::Same
@@ -640,7 +627,6 @@ impl Conversion {
     /// # 契約
     /// - 後: 作ったときの元の形式 @test(conversions_match_the_measured_rules)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Format)]
     pub const fn from(&self) -> Format {
         self.from
     }
@@ -650,7 +636,6 @@ impl Conversion {
     /// # 契約
     /// - 後: 作ったときの先の形式 @test(conversions_match_the_measured_rules)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Format)]
     pub const fn to(&self) -> Format {
         self.to
     }
@@ -659,7 +644,6 @@ impl Conversion {
     ///
     /// # 契約
     /// - 後: 同じ形式と、値が番目そのものになるパレットへの変換だけ真 @test(gray_palettes_keep_the_bytes)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub(crate) const fn copies(&self) -> bool {
         matches!(self.route, Route::Same)
     }

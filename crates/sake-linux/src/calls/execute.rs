@@ -46,7 +46,6 @@ type Reader = (Vec<u8>, Option<Vec<u8>>);
 /// - 後: 名前は初めの空白か 0 まで、引数は残りの全て (両端の空白を除き、0 まで) @test(sake-linux calls::execute::tests::the_first_line_names_its_reader) @test(scripts_run_as_on_linux)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (始めだけ読む)
-#[flux_rs::spec(fn(&[u8]) -> Option<Reader>)]
 fn reader(code: &[u8]) -> Option<Reader> {
     // (短いファイルの後ろは 0 として読む)
     let mut head = code.get(..HEAD).unwrap_or(code).to_vec();
@@ -72,7 +71,6 @@ fn reader(code: &[u8]) -> Option<Reader> {
 }
 
 /// ゲストの文字列を、終わりの 0 のある形にする。
-#[flux_rs::spec(fn(Vec<u8>) -> Result<CString, Failure>)]
 fn owned(text: Vec<u8>) -> Result<CString, Failure> {
     CString::new(text).map_err(|_| state("0 までを読んだ文字列の途中に 0 がある").into())
 }

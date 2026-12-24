@@ -45,7 +45,6 @@ impl Layout {
     /// - 後: 平らは 3、立体は 4、立方体は 5 @test(sake::guests d3d8init::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない (種類の番号を引くだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn resource(self) -> u32 {
         match self {
             Layout::Flat => 3,
@@ -80,7 +79,6 @@ impl Texture {
     /// # 契約
     /// - 拒む: 段が無ければ `None`
     /// - 後: 形 @test(sake::guests d3d8lock::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> Option<Shape>)]
     pub(super) fn first(&self) -> Option<Shape> {
         self.images.first().map(|image| image.shape)
     }
@@ -92,7 +90,6 @@ impl Texture {
     /// - 後: [`Self::images`] の番号 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> Option<usize>)]
     fn index(&self, face: u32, level: u32) -> Option<usize> {
         let faces = if self.layout == Layout::Cube { FACES } else { 1 };
         (face < faces && level < self.levels).then(|| host_len(face.saturating_mul(self.levels).saturating_add(level)))
@@ -138,7 +135,6 @@ impl Form {
     /// - 後: 頼んだ数。0 なら 1x1 までの数 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_level_counts)
     ///
     /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-    #[flux_rs::spec(fn(Self) -> Option<u32>)]
     pub(super) fn level_count(self) -> Option<u32> {
         let Shape { format, width, height, depth, .. } = self.shape;
         let longest = width.max(height).max(depth);
@@ -156,7 +152,6 @@ impl Form {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Self, &str) -> Result<bool, End>)]
     fn allowed(self, api: &'static str) -> Result<bool, End> {
         let Shape { format, usage, pool, width, height, depth, .. } = self.shape;
         let unmeasured = unsupported(api, D3d8Case::TextureShape);
@@ -189,7 +184,6 @@ impl Form {
     /// - 後: 面ごとに、初めの段から辺を半分 (1 まで) にしていった `levels` 段の形 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-    #[flux_rs::spec(fn(Self, u32) -> Vec<Shape>)]
     fn shapes(self, levels: u32) -> Vec<Shape> {
         let faces = if self.layout == Layout::Cube { FACES } else { 1 };
         let mut shapes = Vec::new();
@@ -445,7 +439,6 @@ pub(super) fn unlock_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, level): (u32, u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d8, &str, u32, u32, u32) -> Result<Option<Spot>, End>)]
 fn face_level(d3d: &D3d8, api: &'static str, this: u32, face: u32, level: u32) -> Result<Option<Spot>, End> {
     let texture = d3d.texture(api, this)?;
     if face >= FACES {

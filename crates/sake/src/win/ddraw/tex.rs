@@ -84,7 +84,6 @@ pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage
 /// - 後: ADDRESS (12) は自らと両軸 (13・14)、他は自らだけ (実機: d3d7tss.golden の uvlegacy-u13) @kani(ddraw_stage_writes)
 ///
 /// 篩型で絞らない: 番号はどの値でも (選ぶだけ)
-#[flux_rs::spec(fn(u32) -> [Option<u32>; 3])]
 pub(super) const fn written(index: u32) -> [Option<u32>; 3] {
     if index == 12 { [Some(12), Some(13), Some(14)] } else { [Some(index), None, None] }
 }

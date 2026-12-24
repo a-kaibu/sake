@@ -37,7 +37,6 @@ const BACKSLASH: u16 = 0x5C;
 /// - 後: 空白かタブなら真 @test(sake::guests cmdargv::the_default_host_matches_windows) @kani(argv_separators)
 ///
 /// 篩型で絞らない: 単位は u16 の全ての値をとる
-#[flux_rs::sig(fn(u16) -> bool)]
 const fn blank(unit: u16) -> bool {
     matches!(unit, 0x20 | 0x09)
 }
@@ -48,7 +47,6 @@ const fn blank(unit: u16) -> bool {
 /// - 後: 空白と、それより小さい単位 (制御の字) なら真 @test(sake::guests cmdargv::the_default_host_matches_windows) @kani(argv_separators)
 ///
 /// 篩型で絞らない: 単位は u16 の全ての値をとる
-#[flux_rs::sig(fn(u16) -> bool)]
 const fn ends_program(unit: u16) -> bool {
     unit <= 0x20
 }
@@ -59,7 +57,6 @@ const fn ends_program(unit: u16) -> bool {
 /// - 後: 上の規則で分けた引数 (一つ以上) @test(sake::guests cmdargv::the_default_host_matches_windows) @kani(argv_split_never_grows)
 ///
 /// 篩型で絞らない: 行はどの長さでも (分けるだけ)
-#[flux_rs::sig(fn(&[u16]) -> Vec<Vec<u16>>)]
 fn split(line: &[u16]) -> Vec<Vec<u16>> {
     let (program, rest) = match line.strip_prefix(&[QUOTE]) {
         Some(quoted) => cut(quoted, |unit| unit == QUOTE),
@@ -81,7 +78,6 @@ fn split(line: &[u16]) -> Vec<Vec<u16>> {
 /// - 後: 無ければ全てと空 @test(sake::guests cmdargv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 行はどの長さでも (分けるだけ)
-#[flux_rs::sig(fn(&[u16], fn(u16) -> bool) -> (&[u16], &[u16]))]
 fn cut(line: &[u16], ends: fn(u16) -> bool) -> (&[u16], &[u16]) {
     match line.iter().position(|&unit| ends(unit)) {
         Some(at) => (line.get(..at).unwrap_or_default(), line.get(at.saturating_add(1)..).unwrap_or_default()),
@@ -95,7 +91,6 @@ fn cut(line: &[u16], ends: fn(u16) -> bool) -> (&[u16], &[u16]) {
 /// - 後: 空か、空きでない単位で始まる残り @test(sake::guests cmdargv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 行はどの長さでも (除くだけ)
-#[flux_rs::sig(fn(&[u16]) -> &[u16])]
 fn after_blanks(line: &[u16]) -> &[u16] {
     let start = line.iter().position(|&unit| !blank(unit)).unwrap_or(line.len());
     line.get(start..).unwrap_or_default()
@@ -107,7 +102,6 @@ fn after_blanks(line: &[u16]) -> &[u16] {
 /// - 後: 引用の外の空きか終わりまでの引数。`\` と `"` は上の規則で畳む @test(sake::guests cmdargv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 行はどの長さでも (分けるだけ)
-#[flux_rs::sig(fn(&[u16]) -> (Vec<u16>, &[u16]))]
 fn argument(line: &[u16]) -> (Vec<u16>, &[u16]) {
     let mut out: Vec<u16> = Vec::new();
     let mut backslashes: usize = 0;
@@ -156,7 +150,6 @@ fn argument(line: &[u16]) -> (Vec<u16>, &[u16]) {
 /// - 後: `base` に置く、番地の表 (引数ごとの番地と終わりの NULL) と、0 で終わる引数の並び @test(sake::guests cmdargv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (足すだけ)
-#[flux_rs::sig(fn(u32, &[Vec<u16>]) -> Option<Vec<u8>>)]
 fn block(base: u32, arguments: &[Vec<u16>]) -> Option<Vec<u8>> {
     let table = u32::try_from(arguments.len()).ok()?.checked_add(1)?.checked_mul(4)?;
     let mut bytes = Vec::new();

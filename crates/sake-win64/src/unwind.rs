@@ -38,7 +38,6 @@ impl Function {
     /// - 後: 始まり・終わり・巻き戻しの情報の RVA (リトルエンディアン) @test(sake::pe_object pe_object::every_x64_function_is_found_by_each_of_its_addresses)
     ///
     /// 篩型で絞らない: バイトはどの値でも
-    #[flux_rs::spec(fn([u8; 12]) -> Function)]
     #[must_use]
     pub const fn from_bytes(bytes: [u8; 12]) -> Function {
         let [a, b, c, d, e, f, g, h, i, j, k, l] = bytes;

@@ -18,7 +18,6 @@ struct Channel {
 /// - 後: 色ごとの場所。色どうしは、8 ビットの番号のほかは重ならない @kani(ddraw_tints_keep_each_channel)
 ///
 /// 篩型で絞らない: 列挙子を見るだけ
-#[flux_rs::spec(fn(Format) -> Option<[Channel; 4]>)]
 const fn channels(format: Format) -> Option<[Channel; 4]> {
     let [red, green, blue, alpha] = match format {
         Format::Rgb32 => [(8, 16), (8, 8), (8, 0), (0, 0)],
@@ -34,7 +33,6 @@ const fn channels(format: Format) -> Option<[Channel; 4]> {
 }
 
 /// 色の場所。
-#[flux_rs::spec(fn((u32, u32)) -> Channel)]
 const fn at((bits, shift): (u32, u32)) -> Channel {
     Channel { bits, shift }
 }
@@ -45,7 +43,6 @@ const fn at((bits, shift): (u32, u32)) -> Channel {
 /// - 後: 32 以上なら全てのビット @kani(ddraw_tints_keep_each_channel)
 ///
 /// 篩型で絞らない: 数はどの値でも (全関数)
-#[flux_rs::spec(fn(u32) -> u32)]
 const fn ones(bits: u32) -> u32 {
     match u32::MAX.checked_shl(bits) {
         Some(rest) => !rest,
@@ -60,7 +57,6 @@ const fn ones(bits: u32) -> u32 {
 /// - 後: `to` ビットに収まる値。0 は 0 に、全てのビットは全てのビットになる @kani(ddraw_tints_keep_each_channel) @test(sake::guests ddconvert::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも (ずらして絞るだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> u32)]
 const fn widen(value: u32, from: u32, to: u32) -> u32 {
     if from == 0 {
         return 0;
@@ -96,7 +92,6 @@ impl Tint {
     /// - 後: 二つの形式の変換 @test(sake::guests ddconvert::the_default_host_matches_windows) @test(sake::guests ddcross::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
-    #[flux_rs::spec(fn(Format, Format) -> Option<Tint>)]
     #[must_use]
     pub const fn new(from: Format, to: Format) -> Option<Tint> {
         let (Some(source), Some(target)) = (channels(from), channels(to)) else { return None };
@@ -113,7 +108,6 @@ impl Tint {
     /// - 後: 色ごとに [`widen`] した値 @kani(ddraw_tints_keep_each_channel) @test(sake::guests ddconvert::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 画素はどの値でも (ビットを動かすだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
     #[must_use]
     pub fn apply(&self, raw: u32) -> u32 {
         let mut out = self.fill;
@@ -153,7 +147,6 @@ impl Key {
     ///
     /// 篩型で絞らない: キーはどの値でも (比べるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Format, Format, u32) -> Option<Key>)]
     pub fn device(from: Format, onto: Format, low: u32) -> Option<Key> {
         let read = if onto.bytes() == 4 { Format::Rgb32 } else { Format::Rgb565 };
         let (source, keyed) = (channels(from)?, channels(read)?);
@@ -176,7 +169,6 @@ impl Key {
     ///
     /// 篩型で絞らない: 画素はどの値でも (比べるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> bool)]
     pub fn drops(self, raw: u32) -> bool {
         match self {
             Key::Whole(key) => raw == key,

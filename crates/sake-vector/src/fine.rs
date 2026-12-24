@@ -17,7 +17,6 @@ impl Fine {
     /// - 後: `value` の値の数 @test(sake::guests d2dgeom::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(i32) -> Fine)]
     #[must_use]
     pub fn of(value: i32) -> Fine {
         Fine(i128::from(value))
@@ -29,7 +28,6 @@ impl Fine {
     /// - 後: 同じ値。32 ビットに入らなければ近い方の端 @kani(d2d_fine_narrows)
     ///
     /// 篩型で絞らない: 数はどの値でも
-    #[flux_rs::spec(fn(Self) -> i32)]
     #[must_use]
     pub fn narrow(self) -> i32 {
         let [a, b, c, d, ..] = self.0.clamp(i128::from(i32::MIN), i128::from(i32::MAX)).to_le_bytes();
@@ -51,7 +49,6 @@ impl Fine {
     /// - 後: 掛けた数 @test(sake::guests d2dgeom::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (128 ビットで回る)
-    #[flux_rs::spec(fn(Self, i32) -> Fine)]
     #[must_use]
     pub fn times(self, times: i32) -> Fine {
         Fine(self.0.wrapping_mul(i128::from(times)))
@@ -63,7 +60,6 @@ impl Fine {
     /// - 後: 左へずらした数 @kani(d2d_fine_narrows)
     ///
     /// 篩型で絞らない: 数はどの値でも (128 ビットで回る)
-    #[flux_rs::spec(fn(Self, u32) -> Fine)]
     #[must_use]
     pub const fn lifted(self, by: u32) -> Fine {
         Fine(self.0.wrapping_shl(by))
@@ -75,7 +71,6 @@ impl Fine {
     /// - 後: 符号を保って右へずらした数 @kani(d2d_fine_narrows)
     ///
     /// 篩型で絞らない: 数はどの値でも (符号を保つ)
-    #[flux_rs::spec(fn(Self, u32) -> Fine)]
     #[must_use]
     pub const fn lowered(self, by: u32) -> Fine {
         Fine(self.0.wrapping_shr(by))
@@ -87,7 +82,6 @@ impl Fine {
     /// - 後: 商。`parts` が 0 なら 0 @test(sake::guests d2dgeom::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (0 で割れば 0)
-    #[flux_rs::spec(fn(Self, i32) -> Fine)]
     #[must_use]
     pub fn split(self, parts: i32) -> Fine {
         Fine(self.0.checked_div(i128::from(parts)).unwrap_or_default())

@@ -113,7 +113,6 @@ impl Lines<'_> {
     /// - 後: その行の番目。場所が無ければ並びの外 @test(kept_rows_show_the_old_pixels)
     ///
     /// 篩型で絞らない: 場所はどの値でも (外は無い)
-    #[flux_rs::spec(fn(&Self, &Placed, usize) -> usize)]
     fn at(&self, placed: &Placed, at: usize) -> usize {
         match placed.from.get(at) {
             Some(&Origin::Held(at)) => at,
@@ -130,7 +129,6 @@ impl Lines<'_> {
 /// - 後: 計算する形式と答える形式 @test(formats_match_the_measured_ones)
 ///
 /// 篩型で絞らない: 列挙の値だけ
-#[flux_rs::spec(fn(Interpolation, Format) -> Result<(Format, Format), ScaleRefused>)]
 const fn formats(mode: Interpolation, from: Format) -> Result<(Format, Format), ScaleRefused> {
     let own = matches!(mode, Interpolation::HighQualityCubic);
     let fant = matches!(mode, Interpolation::Fant);
@@ -154,7 +152,6 @@ impl Layout {
     /// - 後: 色の数と幅 @test(pictures_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Format) -> Self)]
     const fn of(format: Format) -> Layout {
         let wide = matches!(format, Format::Gray16 | Format::Rgb48 | Format::Rgba64);
         let channels = match format {
@@ -214,7 +211,6 @@ impl Layout {
     /// - 後: 詰めた画素。`multiplies` なら三色は 65536 倍を透明度で割って切り捨て、65535 で止める (透明なら 0) @test(pictures_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 全ての値を受ける
-    #[flux_rs::spec(fn(Self, &[u16]) -> Vec<u8>)]
     fn write(self, samples: &[u16]) -> Vec<u8> {
         let mut row = Vec::new();
         for pixel in samples.chunks(self.channels.max(1)) {
@@ -244,7 +240,6 @@ impl Layout {
 /// - 後: 65536 で割って切り捨てた値 @kani(halves_multiply_and_divide)
 ///
 /// 篩型で絞らない: 全ての値を受ける
-#[flux_rs::spec(fn(u32) -> u16)]
 const fn high_half(value: u32) -> u16 {
     let [_, _, low, high] = value.to_le_bytes();
     u16::from_le_bytes([low, high])
@@ -256,7 +251,6 @@ const fn high_half(value: u32) -> u16 {
 /// - 後: 65536 倍を透明度で割って切り捨て、65535 で止めた値。透明なら 0 @kani(halves_multiply_and_divide)
 ///
 /// 篩型で絞らない: 全ての値を受ける
-#[flux_rs::spec(fn(u16, u16) -> u16)]
 fn divided(value: u16, alpha: u16) -> u16 {
     let quotient = u32::from(value).wrapping_shl(16).checked_div(u32::from(alpha)).unwrap_or(0).min(0xffff);
     let [low, high, _, _] = quotient.to_le_bytes();
@@ -269,7 +263,6 @@ fn divided(value: u16, alpha: u16) -> u16 {
 /// - 後: 0 より小さければ 0、`top` 以上なら `top`、間は単精度で 0.5 を足して切り捨てた値 @test(pictures_match_the_measured_rules)
 ///
 /// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
-#[flux_rs::spec(fn(f32, u16) -> u16)]
 fn rounded(value: f32, top: u16) -> u16 {
     if value < 0.0 {
         return 0;
@@ -287,7 +280,6 @@ fn rounded(value: f32, top: u16) -> u16 {
 /// - 後: 重さと値の積を順に足した和。`lanes` で五つ以上なら四つの列に分けて足し、余りの二つを列 0 と 1 に、最後の一つを列 0 に足して、(0 + 2) + (1 + 3) @test(pictures_match_the_measured_rules)
 ///
 /// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
-#[flux_rs::spec(fn(&[Tap<f32>], u32, &[u16], usize, usize, bool) -> f32)]
 fn summed(taps: &[Tap<f32>], first: u32, row: &[u16], channels: usize, channel: usize, lanes: bool) -> f32 {
     let value = |tap: &Tap<f32>| tap.weight * f32::from(sample(row, tap.at.wrapping_sub(first), channels, channel));
     let mut sums = [0.0_f32; 4];
@@ -319,7 +311,6 @@ fn summed(taps: &[Tap<f32>], first: u32, row: &[u16], channels: usize, channel: 
 /// - 後: その値。並びの外なら 0 @test(pictures_match_the_measured_rules)
 ///
 /// 篩型で絞らない: 番目はどの値でも (外は 0)
-#[flux_rs::spec(fn(&[u16], u32, usize, usize) -> u16)]
 fn sample(row: &[u16], at: u32, channels: usize, channel: usize) -> u16 {
     row.get(index(at).wrapping_mul(channels).wrapping_add(channel)).copied().unwrap_or(0)
 }
@@ -330,7 +321,6 @@ fn sample(row: &[u16], at: u32, channels: usize, channel: usize) -> u16 {
 /// - 後: 0 から 255 @kani(sums_are_held_to_bytes)
 ///
 /// 篩型で絞らない: 全ての値を受ける
-#[flux_rs::spec(fn(i32) -> i32)]
 const fn held(value: i32) -> i32 {
     if value < 0 {
         0
@@ -349,7 +339,6 @@ impl Scaler {
     /// - 後: 大きさの変換 @test(pictures_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (拒む)
-    #[flux_rs::spec(fn(Interpolation, Format, Option<&Palette>, Size, Size) -> Result<Self, ScaleRefused>)]
     pub fn new(mode: Interpolation, from: Format, palette: Option<&Palette>, source: Size, target: Size) -> Result<Scaler, ScaleRefused> {
         for side in [source.width, source.height, target.width, target.height] {
             if side == 0 || side > EXTENT {
@@ -367,7 +356,6 @@ impl Scaler {
     /// # 契約
     /// - 後: 作る画素の形式 @test(formats_match_the_measured_ones)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Format)]
     pub const fn format(&self) -> Format {
         self.out.to()
     }
@@ -377,7 +365,6 @@ impl Scaler {
     /// # 契約
     /// - 後: 作ったときの先の大きさ @test(pictures_match_the_measured_rules)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Size)]
     pub const fn size(&self) -> Size {
         self.target
     }
@@ -389,7 +376,6 @@ impl Scaler {
     ///
     /// 篩型で絞らない: 並びの長さはどの値でも (足りない所は 0)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32, &[u8]) -> Vec<u8>)]
     pub fn converted(&self, width: u32, source: &[u8]) -> Vec<u8> {
         let (read, work, answer) = (Row::new(self.into.from(), width), Row::new(self.into.to(), width), Row::new(self.out.to(), width));
         let mut out = Vec::new();
@@ -410,7 +396,6 @@ impl Scaler {
     ///
     /// 篩型で絞らない: 位置はどの値でも (拒む)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, Rect, &Held) -> Option<Part>)]
     pub fn part(&self, shown: Rect, held: &Held) -> Option<Part<'_>> {
         if shown.size.width == 0 || shown.size.height == 0 || !self.target.holds(shown) {
             return None;
@@ -435,7 +420,6 @@ impl Part<'_> {
     /// # 契約
     /// - 後: 源に収まる、一行ずつの矩形。同じ行を二度読むこともあり、全ての行が残っていれば空 @test(parts_are_parts_of_the_whole) @test(rows_are_read_in_the_order_of_windows)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Vec<Rect>)]
     pub fn reads(&self) -> Vec<Rect> {
         let (first, last) = self.columns;
         let mut reads = Vec::with_capacity(self.order.reads.len());
@@ -488,7 +472,6 @@ impl Part<'_> {
     /// - 後: 値の並び @test(pictures_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 行はどのバイト列でも (足りない所は 0)
-    #[flux_rs::spec(fn(&Self, &[u8], u32) -> Vec<u16>)]
     fn values(&self, line: &[u8], width: u32) -> Vec<u16> {
         let scaler = self.scaler;
         let mut row = vec![0; Row::new(scaler.into.to(), width).bytes];
@@ -504,7 +487,6 @@ impl Part<'_> {
     /// - 後: 番目の画素をそのまま並べた行 @test(pictures_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 並びの長さはどの値でも (足りない所は 0)
-    #[flux_rs::spec(fn(&Self, &Lines, &[u32]) -> Vec<Vec<u16>>)]
     fn taken(&self, rows: &Lines<'_>, across: &[u32]) -> Vec<Vec<u16>> {
         let channels = self.scaler.layout.channels;
         let mut made = Vec::with_capacity(self.order.placed.len());
@@ -527,7 +509,6 @@ impl Part<'_> {
     /// - 後: 横は重さの和 (線形は 256、三次は 65536 が 1)。縦は、三次なら半分に切り捨てた重さと値の積を一つずつ 8192 で切り捨てて足し、4 で割る @test(pictures_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 並びの長さはどの値でも (足りない所は 0)
-    #[flux_rs::spec(fn(&Self, &Lines, &[[Tap<i32>; _]], &[[Tap<i32>; _]], bool) -> Vec<Vec<u16>>)]
     fn fixed(&self, rows: &Lines<'_>, across: &[[Tap<i32>; 4]], down: &[[Tap<i32>; 4]], steep: bool) -> Vec<Vec<u16>> {
         let channels = self.scaler.layout.channels;
         let shift = if steep { 16 } else { 8 };
@@ -572,7 +553,6 @@ impl Part<'_> {
     /// - 後: 横の和を縦の順に足して [`rounded`] で整数にした値 @test(pictures_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 並びの長さはどの値でも (足りない所は 0)
-    #[flux_rs::spec(fn(&Self, &Lines, &[Vec<Tap<f32>>], &[Vec<Tap<f32>>], bool) -> Vec<Vec<u16>>)]
     fn float(&self, rows: &Lines<'_>, across: &[Vec<Tap<f32>>], down: &[Vec<Tap<f32>>], lanes: bool) -> Vec<Vec<u16>> {
         let Layout { channels, wide, .. } = self.scaler.layout;
         let top = if wide { u16::MAX } else { 255 };
@@ -618,7 +598,6 @@ impl Row {
     /// - 後: `width` 画素を詰めたバイト数 @test(pictures_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 幅はどの値でも
-    #[flux_rs::spec(fn(Format, u32) -> Self)]
     fn new(format: Format, width: u32) -> Row {
         // 幅は 2^24 までなので、一行は 2^27 バイトまで。
         let [a, b, c, d, ..] = format.row_bytes(width).to_le_bytes();
@@ -632,7 +611,6 @@ impl Row {
 /// - 後: その行。無ければ空 @test(pictures_match_the_measured_rules)
 ///
 /// 篩型で絞らない: 番目はどの値でも (外は空)
-#[flux_rs::spec(fn(&[Vec<T>], usize) -> &[T])]
 fn line<T>(rows: &[Vec<T>], y: usize) -> &[T] {
     match rows.get(y) {
         Some(row) => row,
@@ -647,7 +625,6 @@ fn line<T>(rows: &[Vec<T>], y: usize) -> &[T] {
 /// - 後: 同じ値 @kani(sums_are_held_to_bytes)
 ///
 /// 篩型で絞らない: 下の 16 ビットだけを見る
-#[flux_rs::spec(fn(i32) -> u16)]
 const fn byte(value: i32) -> u16 {
     let [low, high, _, _] = value.to_le_bytes();
     u16::from_le_bytes([low, high])

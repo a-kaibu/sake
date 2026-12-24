@@ -102,13 +102,11 @@ impl Array {
     }
 
     /// 旗 `flag` のどれかが立っているか。
-    #[flux_rs::spec(fn(Self, u16) -> bool)]
     const fn has(self, flag: u16) -> bool {
         self.features & flag != 0
     }
 
     /// 範囲の置き場所。
-    #[flux_rs::spec(fn(Self) -> Va)]
     const fn bounds(self) -> Va {
         after(self.at, HEAD)
     }
@@ -162,7 +160,6 @@ impl Array {
     /// - 後: [`layout::owned`] @test(sake::guests saown::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self, &str) -> Result<Option<Owned>, Stop>)]
     fn owned(self, api: &'static str) -> Result<Option<Owned>, Stop> {
         if self.has(layout::RECORD) {
             return Err(unsupported(api, Oleaut32Case::RecordArray).into());

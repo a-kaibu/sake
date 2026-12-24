@@ -84,7 +84,6 @@ fn refuse_null_dc(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32) -> Result<Option<Reply>, 
 /// - 後: メモリのフォントに対応づいていれば参照、なければ (NULL の DC も) `None` @test(sake::guests gdifont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Gdi, u32) -> Option<(&super::text::ttf::Ttf, &super::text::font::Font)>)]
 pub(super) fn memfont_of(gdi: &Gdi, dc: u32) -> Option<(&super::text::ttf::Ttf, &super::text::font::Font)> {
     if dc == 0 {
         return None;
@@ -105,7 +104,6 @@ pub(super) fn memfont_of(gdi: &Gdi, dc: u32) -> Option<(&super::text::ttf::Ttf, 
 /// - 後: 機械のフォントの面に結ぶ生きたフォントなら面と論理フォント、なければ (NULL の DC も) `None` @test(sake::guests sysfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Gdi, u32) -> Option<(system::SystemFace, &font::Font)>)]
 pub(super) fn sysfont_of(gdi: &Gdi, dc: u32) -> Option<(system::SystemFace, &font::Font)> {
     if dc == 0 {
         return None;
@@ -127,7 +125,6 @@ pub(super) fn sysfont_of(gdi: &Gdi, dc: u32) -> Option<(system::SystemFace, &fon
 /// - 後: 機械のフォントなら面と論理フォント、他のフォントなら `None` @test(sake::guests textwide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Gdi, &str, u32) -> Result<Option<(system::SystemFace, &font::Font)>, End>)]
 pub(super) fn own_face_of<'a>(gdi: &'a Gdi, api: &'static str, dc: u32) -> Result<Option<(system::SystemFace, &'a font::Font)>, End> {
     match sysfont_of(gdi, dc) {
         Some((face, _)) if face.choice == system::Choice::Shell => Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont)),
@@ -165,7 +162,6 @@ pub(super) fn system_error(api: &'static str, error: system::SystemError) -> End
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&str, system::SystemFace, &font::Font, &[u8]) -> Result<Vec<u32>, End>)]
 fn system_codes(api: &'static str, face: system::SystemFace, logical: &font::Font, text: &[u8]) -> Result<Vec<u32>, End> {
     if text.iter().any(u8::is_ascii_control) {
         return Err(unsupported(api, Gdi32Case::ControlCharacter));
@@ -178,7 +174,6 @@ fn system_codes(api: &'static str, face: system::SystemFace, logical: &font::Fon
 }
 
 /// 既定のフォントが選ばれているか。
-#[flux_rs::spec(fn(&Gdi, &str, u32) -> Result<(), End>)]
 fn default_font(gdi: &Gdi, api: &'static str, dc: u32) -> Result<(), End> {
     let state = dc_ref_of(gdi, api, dc)?;
     let stock = gdi.stock(SYSTEM_FONT).ok_or(crate::win::state("標準の SYSTEM_FONT"))?;
@@ -260,7 +255,6 @@ fn get_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
 /// - 後: (LONG、斜体なら 255 で他は 0) @test(sake::guests gdifont::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
 ///
 /// 篩型で絞らない: フォントはどの値でも (寸法を引くだけ)
-#[flux_rs::spec(fn(&str, &ttf::Ttf, &font::Font) -> Result<([i64; 11], u8), End>)]
 fn memfont_longs(api: &'static str, ttf: &ttf::Ttf, logical: &font::Font) -> Result<([i64; 11], u8), End> {
     let m = super::text::truetype::metrics(ttf, logical).ok_or(unsupported(api, Gdi32Case::FontSizeUndetermined))?;
     let italic = if m[8] == 0 { 0 } else { 0xFF };
@@ -273,7 +267,6 @@ fn memfont_longs(api: &'static str, ttf: &ttf::Ttf, logical: &font::Font) -> Res
 /// - 後: 寸法 `m` を並べた LONG @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 寸法はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(&system::Metrics) -> [i64; 11])]
 fn system_longs(m: &system::Metrics) -> [i64; 11] {
     [m.height, m.ascent, m.descent, m.internal, 0, m.average, m.maximum, m.weight, 0, 96, 96].map(i64::from)
 }
@@ -363,7 +356,6 @@ fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Gdi, &str, u32, &[u8]) -> Result<(i32, i32), End>)]
 pub(in crate::win) fn text_extent(gdi: &Gdi, api: &'static str, dc: u32, bytes: &[u8]) -> Result<(i32, i32), End> {
     let too_wide = |_| unsupported(api, Gdi32Case::TooWide);
     if let Some((ttf, logical)) = memfont_of(gdi, dc) {
@@ -409,7 +401,6 @@ pub(in crate::win) fn text_extent(gdi: &Gdi, api: &'static str, dc: u32, bytes: 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (足すだけ)
-#[flux_rs::spec(fn(&raster::Raster, &str, &[u8], i32) -> Result<Vec<i64>, End>)]
 fn raster_ends(font: &raster::Raster, api: &'static str, text: &[u8], extra: i32) -> Result<Vec<i64>, End> {
     let mut ends = Vec::with_capacity(text.len());
     let mut end = 0i64;
@@ -506,7 +497,6 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
 ///
 /// 篩型で絞らない: 長さはどの値でも (写すだけ)
 #[must_use]
-#[flux_rs::spec(fn(&[u16]) -> Option<Vec<u8>>)]
 pub fn ascii_face(family: &[u16]) -> Option<Vec<u8>> {
     let mut bytes = Vec::new();
     for &unit in family {

@@ -150,7 +150,6 @@ impl Insets {
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, FrameEra, u32, u32, bool) -> Result<Insets, End>)]
 pub fn insets(api: &'static str, era: FrameEra, style: u32, ex_style: u32, menu: bool) -> Result<Insets, End> {
     if style & !KNOWN_STYLES != 0 {
         return Err(unsupported(api, User32Case::UnmeasuredStyleFrame));
@@ -184,7 +183,6 @@ pub fn insets(api: &'static str, era: FrameEra, style: u32, ex_style: u32, menu:
 /// - 後: 縁は `border`、上はそれに題名の欄の高さを足したもの @test(sake::guests formedge::the_default_host_matches_windows) @test(sake::guests formedge400::the_default_host_matches_windows) @kani(user_from_point_frame)
 ///
 /// 篩型で絞らない: 幅はどの値でも (足すだけ)
-#[flux_rs::spec(fn(i32) -> Insets)]
 #[must_use]
 pub const fn captioned_insets(border: i32) -> Insets {
     Insets { border, top: border.saturating_add(CAPTION), edge: 0 }
@@ -394,7 +392,6 @@ const OVERLAPPED_STYLES: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAX
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> bool)]
 pub const fn captioned(style: u32) -> bool {
     style & WS_CAPTION == WS_CAPTION
 }
@@ -424,7 +421,6 @@ pub struct Placement {
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, u32, u32, [u32; 4]) -> Result<Placement, End>)]
 pub fn placement(api: &'static str, style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<Placement, End> {
     let overlapped = style & WS_POPUP == 0;
     // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。ポップアップのものは [`popup_frame`] が見る。WS_EX_WINDOWEDGE は渡さなくても足される (guest/otherwin.golden)。
@@ -472,7 +468,6 @@ pub fn placement(api: &'static str, style: u32, ex_style: u32, [x, y, cx, cy]: [
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn([u32; 4]) -> Option<((i32, i32), (u32, u32))>)]
 #[must_use]
 pub fn popup_default(given: [u32; 4]) -> Option<((i32, i32), (u32, u32))> {
     let defaults = given.iter().filter(|value| **value == CW_USEDEFAULT).count();
@@ -493,7 +488,6 @@ pub fn popup_default(given: [u32; 4]) -> Option<((i32, i32), (u32, u32))> {
 #[must_use]
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(Rect, &[u8]) -> Option<Rect>)]
 pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
     let words: [u8; 40] = info.try_into().ok()?;
     let word = |at: usize| words.as_chunks::<4>().0.get(at).map(|bytes| i32::from_le_bytes(*bytes));

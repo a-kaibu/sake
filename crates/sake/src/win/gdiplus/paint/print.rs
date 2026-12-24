@@ -67,7 +67,6 @@ struct Pigment {
 /// - 後: 三つの範囲の重なり。無ければ空 @kani(gdiplus_printed_spans)
 ///
 /// 篩型で絞らない: 位置はどの値でも (溢れは止める)
-#[flux_rs::spec(fn(i64, u64, Option<(i64, i64)>, u32) -> Range<u32>)]
 fn within(from: i64, count: u64, clip: Option<(i64, i64)>, limit: u32) -> Range<u32> {
     let (first, last) = clip.unwrap_or((0, i64::MAX));
     let start = from.max(first).max(0);
@@ -84,14 +83,12 @@ fn within(from: i64, count: u64, clip: Option<(i64, i64)>, limit: u32) -> Range<
 /// - 後: Argb32 は、不透明度を掛けて戻した値。他は変わらない @test(sake::guests gdipink::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 画素の値はどの値でも
-#[flux_rs::spec(fn(PixelFormat, u64) -> u64)]
 fn returned(format: PixelFormat, value: u64) -> u64 {
     if format == PixelFormat::Argb32 { recast(PixelFormat::Pargb32, format, recast(format, PixelFormat::Pargb32, value)) } else { value }
 }
 
 impl Pigment {
     /// 色 `color` の、コントラスト `contrast` の描き方。
-    #[flux_rs::spec(fn(u32, u32) -> Option<Pigment>)]
     fn of(color: u32, contrast: u32) -> Option<Pigment> {
         let at = host_len(contrast);
         let [blue, green, red, alpha] = color.to_le_bytes();
@@ -104,7 +101,6 @@ impl Pigment {
     /// - 後: 不透明度の積を丸めてから色に掛けた値 @kani(gdiplus_printed_inks)
     ///
     /// 篩型で絞らない: 不透明度はどの値でも
-    #[flux_rs::spec(fn(&Self, u8) -> u32)]
     fn thinned(&self, ink: u8) -> u32 {
         let alpha = premultiplied(self.alpha, ink);
         let [blue, green, red] = self.color.map(|value| premultiplied(value, alpha));
@@ -117,7 +113,6 @@ impl Pigment {
     /// - 後: 濃さが 0 なら `under`。他は光の強さで混ぜて、一番近い整数にしてから色の値に戻した値 @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(&Self, u8, u8, u8) -> u8)]
     fn blended(&self, ink: u8, under: u8, level: u8) -> u8 {
         if level == 0 {
             return under;
@@ -136,7 +131,6 @@ impl Pigment {
     /// - 後: 三色とも 0 か、透明な筆なら [`returned`]。他は、不透明度を掛けた色に [`Pigment::blended`] で混ぜた不透明な色で、全て塗る不透明な筆は筆の色 @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 画素の値はどの値でも
-    #[flux_rs::spec(fn(&Self, PixelFormat, u64, [u8; 3]) -> u64)]
     fn tinted(&self, format: PixelFormat, value: u64, [red, green, blue]: [u8; 3]) -> u64 {
         let levels = [blue, green, red];
         if levels == [0; 3] || self.alpha == 0 {

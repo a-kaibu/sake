@@ -81,7 +81,6 @@ impl Status {
 ///
 /// 篩型で絞らない: 方式はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(Status, Status) -> [Option<u32>; 3])]
 pub const fn notices(before: Status, after: Status) -> [Option<u32>; 3] {
     [
         if before.open == after.open { None } else { Some(IMN_SETOPENSTATUS) },
@@ -97,7 +96,6 @@ pub const fn notices(before: Status, after: Status) -> [Option<u32>; 3] {
 /// - 後: NULL は `None`。他は書いた状態で、まだ書いていなければ [`Status::initial`] @kani(imm_held_status) @test(sake::guests imewnd::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 入力文脈の番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, Option<u32>, Option<Status>, CodePage) -> Result<Option<Status>, Imm32Case>)]
 pub const fn held(context: u32, default: Option<u32>, written: Option<Status>, page: CodePage) -> Result<Option<Status>, Imm32Case> {
     if context == 0 {
         return Ok(None);
@@ -120,7 +118,6 @@ pub const fn held(context: u32, default: Option<u32>, written: Option<Status>, p
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 入力文脈の番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Imm32>, &str, u32) -> Result<Option<Status>, End>)]
 fn status(ctx: &Ctx<'_, '_, Imm32>, api: &'static str, context: u32) -> Result<Option<Status>, End> {
     let default = ctx.dll().defaults.get(&ctx.thread()).copied();
     let written = ctx.dll().statuses.get(&context).copied();
@@ -135,7 +132,6 @@ fn status(ctx: &Ctx<'_, '_, Imm32>, api: &'static str, context: u32) -> Result<O
 /// - 後: NULL と自分のウィンドウは真、無いウィンドウは偽 @kani(imm_answers_default_window) @test(sake::guests imewnd::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Hwnd, Option<bool>) -> Result<bool, Imm32Case>)]
 pub const fn answers(hwnd: Hwnd, own: Option<bool>) -> Result<bool, Imm32Case> {
     if hwnd.0 == 0 {
         return Ok(true);

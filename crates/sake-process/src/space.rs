@@ -46,7 +46,6 @@ pub struct Ran<E> {
 }
 
 /// `start` から `end` (含まない) までの範囲。
-#[flux_rs::spec(fn(u64, u64) -> Result<GuestRange, Abort>)]
 fn range(start: u64, end: u64) -> Result<GuestRange, Abort> {
     end.checked_sub(start).and_then(|len| GuestRange::new(GuestAddr::new(start), len)).ok_or(state("空の範囲"))
 }
@@ -71,7 +70,6 @@ impl<R: Region> Space<R> {
     /// - 後: 同時に置いていたバイト数の最大 @test(a_space_out_of_resources_still_ends_clean)
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn peak_bytes(&self) -> u64 {
         self.backings.peak_bytes()
     }
@@ -204,7 +202,6 @@ impl<R: Region> Space<R> {
     }
 
     /// `from` を含むか、その上の、内容を置いてある最初の所 (先頭と、含まない終わり)。
-    #[flux_rs::spec(fn(&Self, u64) -> Result<Option<(u64, u64)>, Abort>)]
     fn placed_from(&self, from: u64) -> Result<Option<(u64, u64)>, Abort> {
         let found = self.kernel.next_mapping(self.process, GuestAddr::new(from))?;
         Ok(found.map(|mapping| (mapping.range().start().get(), mapping.range().last().get().saturating_add(1))))
@@ -373,7 +370,6 @@ pub const fn is_accessible(prot: Prot) -> bool {
 /// - 後: `len` 以上で最も小さいページの倍数 @test(pages_round_as_the_quotient_does)
 ///
 /// 篩型で絞らない: ビットごとの演算の範囲は Flux が追えない (docs/flux.md)
-#[flux_rs::spec(fn(u64) -> u64)]
 #[must_use]
 pub const fn page_up(len: u64) -> u64 {
     page_down(len.saturating_add(PAGE_BYTES - 1))
@@ -385,7 +381,6 @@ pub const fn page_up(len: u64) -> u64 {
 /// - 後: `at` 以下で最も大きいページの倍数 @test(pages_round_as_the_quotient_does)
 ///
 /// 篩型で絞らない: ビットごとの演算の範囲は Flux が追えない (docs/flux.md)
-#[flux_rs::spec(fn(u64) -> u64)]
 #[must_use]
 pub const fn page_down(at: u64) -> u64 {
     at & !(PAGE_BYTES - 1)

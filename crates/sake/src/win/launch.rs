@@ -26,7 +26,6 @@ impl Core {
     ///   モジュールも無い核 (起こされ方の権利は `start`)。スレッドのスタックの大きさはイメージの `stack` で決まる @test(sake::guests childproc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と大きさはどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(ProcessId, [u32; 2], crate::pe::StackSizes, crate::run::CodePage, modules::Libraries, super::Rights, super::leaf::Leaves) -> Core)]
     pub(super) fn fresh(process: ProcessId, [pid, parent_pid]: [u32; 2], stack: crate::pe::StackSizes, code_page: crate::run::CodePage, libraries: modules::Libraries, start: super::Rights, leaves: super::leaf::Leaves) -> Core {
         Core {
             leaves,
@@ -79,7 +78,6 @@ pub enum Executable {
 
 impl Executable {
     /// 32 ビットのスタックの大きさ (予約の 0 は既定)。
-    #[flux_rs::spec(fn(&Self) -> Option<crate::pe::StackSizes>)]
     pub(super) fn stack(&self) -> Option<crate::pe::StackSizes> {
         match self {
             Executable::Flat(image) => Some(image.stack),

@@ -59,7 +59,6 @@ impl Selection {
     ///
     /// 篩型で絞らない: 引数はどの値でも (長さに収める)
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32, u32, u32) -> Self)]
     pub const fn chosen(self, from: u32, to: u32, len: u32) -> Selection {
         if from == u32::MAX {
             return Selection { from: self.to, to: self.to };
@@ -76,7 +75,6 @@ impl Selection {
     ///
     /// 篩型で絞らない: 位置はどの値でも (写すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> (u32, u32))]
     pub const fn ends(self) -> (u32, u32) {
         (self.from, self.to)
     }

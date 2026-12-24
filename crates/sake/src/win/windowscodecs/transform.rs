@@ -89,7 +89,6 @@ impl Turning {
     /// - 後: 初期化した中身を貸す @test(sake::guests wicconvert::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (拒む)
-    #[flux_rs::spec(fn(&Self) -> Result<&Turner, Refusal>)]
     pub(super) const fn ready(&self) -> Result<&Turner, Refusal> {
         match self {
             Turning::New | Turning::Refused(_) => Err(Refusal::NotInitialized),
@@ -103,7 +102,6 @@ impl Turning {
     /// - 後: 断った源への参照は一つ、初期化した後は [`Kind::turner_holds`] の数の、源への参照 @test(sake::guests wicscaler::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (写すだけ)
-    #[flux_rs::spec(fn(Self) -> Vec<u32>)]
     pub(super) fn holds(self) -> Vec<u32> {
         match self {
             Turning::New => Vec::new(),
@@ -120,7 +118,6 @@ impl Turner {
     /// - 後: [`Kind::turner_holds`] の数の、源への参照 @test(sake::guests wicscaler::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (写すだけ)
-    #[flux_rs::spec(fn(Self) -> Vec<u32>)]
     fn holds(self) -> Vec<u32> {
         vec![self.source; self.kind.turner_holds(self.turn.swaps())]
     }

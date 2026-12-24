@@ -123,7 +123,6 @@ pub struct Scenes {
 /// - 後: `count` ミリ秒の長さ (u64 のナノ秒の上限で止まる) @test(a_program_plays_to_its_end)
 ///
 /// 篩型で絞らない: ミリ秒はどの値でも (上限で止まる)
-#[flux_rs::spec(fn(u64) -> Duration)]
 const fn millis(count: u64) -> Duration {
     Duration::from_nanos(count.saturating_mul(1_000_000))
 }
@@ -185,7 +184,6 @@ fn goal<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<Goal, String> {
 /// - 後: 升ごとの平均の色 @test(cells_agree_with_the_recorder)
 ///
 /// 篩型で絞らない: 色はどの値でも (数は升の数だけ)
-#[flux_rs::spec(fn(&Frame) -> Option<Vec<u8>>)]
 fn cells(frame: &Frame) -> Option<Vec<u8>> {
     let stride = host_len(frame.width.checked_mul(4)?);
     if frame.width < CELLS_X || frame.height < CELLS_Y || frame.shown.bytes() != stride.checked_mul(host_len(frame.height))? {
@@ -222,7 +220,6 @@ fn cells(frame: &Frame) -> Option<Vec<u8>> {
 /// - 後: 色のどれかが `gap` より違う升の数と、全ての色の差の和 @test(a_screen_is_the_same_within_the_limits)
 ///
 /// 篩型で絞らない: 色はどの値でも
-#[flux_rs::spec(fn(&[u8], &[u8], u8) -> (u32, u32))]
 fn difference(a: &[u8], b: &[u8], gap: u8) -> (u32, u32) {
     let (mut bad, mut total) = (0_u32, 0_u32);
     for (a, b) in a.chunks(3).zip(b.chunks(3)) {
@@ -448,7 +445,6 @@ impl Scenes {
     #[must_use]
     ///
     /// 篩型で絞らない: 着いた画面の数はどの値でも
-    #[flux_rs::spec(fn(&Self) -> &[Arrival])]
     pub fn arrivals(&self) -> &[Arrival] {
         &self.arrivals
     }
@@ -500,7 +496,6 @@ impl Scenes {
     ///
     /// 篩型で絞らない: 数はどの値でも (文に写すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, &End, u64) -> String)]
     pub fn report(&self, end: &End, steps: u64) -> String {
         let mut lines: Vec<String> = self.arrivals.iter().map(|arrival| format!("arrive {} {}", arrival.name, arrival.at.nanos() / 1_000_000)).collect();
         lines.push(match self.stand() {

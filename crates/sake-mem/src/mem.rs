@@ -272,7 +272,6 @@ impl Backings {
     }
 
     /// `backing` の `offset` から `len` バイトの、領域の中の位置。実体の外へ出るなら `None`。
-    #[flux_rs::spec(fn(&Self, BackingId, u64, usize) -> Option<u64>)]
     fn position(&self, backing: BackingId, offset: u64, len: usize) -> Option<u64> {
         let (start, size) = self.layout.locate(backing)?;
         offset.checked_add(len64(len)).filter(|end| *end <= size)?;
@@ -310,7 +309,6 @@ impl Backings {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn peak_bytes(&self) -> u64 {
         self.peak
     }
@@ -345,7 +343,6 @@ impl Backings {
     }
 
     /// `backing` の `offset` から `len` バイトにかかる頁の書き込みの数の和。
-    #[flux_rs::spec(fn(&Self, BackingId, u64, u64) -> u64)]
     fn written(&self, backing: BackingId, offset: u64, len: u64) -> u64 {
         let last = offset.saturating_add(len.saturating_sub(1)) >> PAGE_BITS;
         self.writes.range((backing, offset >> PAGE_BITS)..=(backing, last)).map(|(_, count)| *count).fold(0, u64::saturating_add)
@@ -358,7 +355,6 @@ impl Backings {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn len(&self) -> usize {
         self.layout.len()
     }
@@ -370,7 +366,6 @@ impl Backings {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn unplaced(&self) -> usize {
         self.ledger.values().filter(|content| **content == Content::Unplaced).count()
     }
@@ -391,7 +386,6 @@ impl Backings {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn total_bytes(&self) -> u64 {
         self.total
     }
@@ -459,7 +453,6 @@ impl<'a> Memory<'a> {
     #[must_use]
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(Self, Option<u32>) -> Memory)]
     pub const fn with_blocks(mut self, base: Option<u32>) -> Self {
         self.blocks = base;
         self
@@ -510,14 +503,12 @@ impl<'a> Memory<'a> {
 
     /// 先頭が `first` の頁に見えている実体の部分を (実体、実体の中の位置、バイト数) で順に `each` へ渡す。
     /// kome がこのプロセスを知らなければ失敗する。
-    #[flux_rs::spec(fn<F>(&Self, u64, F) -> Result<(), kome::Error>)]
     fn pieces<F: FnMut(BackingId, u64, u64)>(&self, first: u64, each: F) -> Result<(), kome::Error> {
         pieces_of(self.kernel, self.process, first, each)
     }
 
     /// 先頭が `first` の頁の全体が一つのマッピングで一つの実体の一続きの区間に見えていれば、その実体・位置・
     /// 権限。
-    #[flux_rs::spec(fn(&Self, u64) -> Option<MapId>)]
     fn page_mapping(&self, first: u64) -> Option<MapId> {
         let last = first.saturating_add(PAGE_LAST);
         let mapping = self.kernel.mapping_at(self.process, kome::GuestAddr::new(first)).ok().flatten()?;

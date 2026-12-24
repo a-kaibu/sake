@@ -47,7 +47,6 @@ impl Stop {
     /// - 後: 触れられない番地の例外の答え @test(sake::guests x3dscene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(Stop, &str) -> Result<Reply, End>)]
     pub(super) fn reply(self, api: &'static str) -> Result<Reply, End> {
         match self {
             Stop::End(end) => Err(end),

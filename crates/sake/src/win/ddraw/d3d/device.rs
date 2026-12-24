@@ -21,7 +21,6 @@ use crate::win::{Reply, state};
 /// - 後: GUID の描く仕組み @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[u8]) -> Result<Rasterizer, u32>)]
 fn rasterizer_of(guid: &[u8]) -> Result<Rasterizer, u32> {
     match guid {
         _ if guid == GUID_RGB => Ok(Rasterizer::Rgb),
@@ -40,7 +39,6 @@ fn rasterizer_of(guid: &[u8]) -> Result<Rasterizer, u32> {
 /// - 後: DDSCAPS_3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE、ビデオメモリに無い面の HAL・T&L HAL は DDERR_NO3D、作れれば `None` @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 状態を見るだけ
-#[flux_rs::spec(fn(&Surface, Rasterizer) -> Option<u32>)]
 const fn unusable_target(target: &Surface, rasterizer: Rasterizer) -> Option<u32> {
     let in_video = target.is(super::super::DDSCAPS_VIDEOMEMORY);
     match (target.is(super::super::DDSCAPS_3DDEVICE), rasterizer, in_video) {
@@ -158,7 +156,6 @@ pub(in crate::win::ddraw) fn get_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
 /// - 後: 中と外が変わるなら DD_OK、変わらなければ D3DERR_SCENE_IN_SCENE か D3DERR_SCENE_NOT_IN_SCENE。いつも `begin` の側になる @kani(ddraw_scenes_open_and_close)
 ///
 /// 篩型で絞らない: 四つの組のどれでも (選ぶだけ)
-#[flux_rs::spec(fn(bool, bool) -> (bool, u32))]
 pub(in crate::win::ddraw) const fn scene(inside: bool, begin: bool) -> (bool, u32) {
     const D3DERR_SCENE_IN_SCENE: u32 = 0x8876_02f8;
     const D3DERR_SCENE_NOT_IN_SCENE: u32 = 0x8876_02f9;
@@ -244,13 +241,11 @@ pub(in crate::win::ddraw) fn get_device_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this
 
 
 /// 装置を作ったときのビューポート — 描画先いっぱいで z は 0 から 1 (d3d7vp.golden の vp)。
-#[flux_rs::spec(fn(&Plane) -> [u32; 6])]
 const fn initial_viewport(plane: &Plane) -> [u32; 6] {
     [0, 0, plane.width(), plane.height(), 0, 0x3F80_0000]
 }
 
 /// 単位行列の並び (種類 1 から 6。0 は使わないが単位で埋める)。
-#[flux_rs::spec(fn() -> [[u32; 16]; 7])]
 fn identity_transforms() -> [[u32; 16]; 7] {
     let mut transforms = [[0u32; 16]; 7];
     for slot in &mut transforms {

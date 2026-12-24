@@ -32,7 +32,6 @@ pub(super) struct Bitmap {
 }
 
 /// 方法 `api` を呼んだビットマップ `this`。
-#[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<&Bitmap, End>)]
 pub(super) fn bitmap<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Bitmap, End> {
     match thing(dll, api, this)?.1 {
         Thing::Bitmap(bitmap) => Ok(bitmap),

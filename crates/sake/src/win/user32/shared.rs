@@ -44,7 +44,6 @@ pub(super) struct Run {
 ///
 /// 篩型で絞らない: 大きさと位置はどの値でも (外は拒む)
 #[must_use]
-#[flux_rs::spec(fn((i64, i64), (i64, i64), (i64, i64), i64) -> Option<Run>)]
 pub(super) const fn run((width, height): (i64, i64), (across, down): (i64, i64), (root_width, root_height): (i64, i64), y: i64) -> Option<Run> {
     let row = down.saturating_add(y);
     if y < 0 || y >= height || row < 0 || row >= root_height {
@@ -68,7 +67,6 @@ pub(super) const fn run((width, height): (i64, i64), (across, down): (i64, i64),
 /// - 後: 4 バイトごとの画素の範囲 @test(a_child_row_maps_pixel_by_pixel)
 ///
 /// 篩型で絞らない: 番号はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(i64, i64) -> Option<core::ops::Range<usize>>)]
 fn bytes_of(start: i64, len: i64) -> Option<core::ops::Range<usize>> {
     let start = usize::try_from(start).ok()?.checked_mul(PIXEL)?;
     let len = usize::try_from(len).ok()?.checked_mul(PIXEL)?;
@@ -82,7 +80,6 @@ impl Shared {
     /// - 後: 面と同じ大きさで、ずれの無い場所 @test(a_child_draws_on_the_surface_the_host_sees)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (面の長さは u64 で計算する)
-    #[flux_rs::spec(fn(Hwnd, (u32, u32)) -> Shared)]
     pub(super) const fn whole(root: Hwnd, size: (u32, u32)) -> Shared {
         Shared { root, offset: (0, 0), size, root_size: size }
     }
@@ -93,7 +90,6 @@ impl Shared {
     /// - 後: 大きさ `size` の面のバイト数 @test(a_child_row_maps_pixel_by_pixel)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (飽和で計算する)
-    #[flux_rs::spec(fn((u32, u32)) -> usize)]
     pub(super) fn len((width, height): (u32, u32)) -> usize {
         host_len(width).saturating_mul(host_len(height)).saturating_mul(PIXEL)
     }
@@ -105,14 +101,12 @@ impl Shared {
     /// - 後: 両方の中の全ての画素の並び @test(a_child_row_maps_pixel_by_pixel)
     ///
     /// 篩型で絞らない: 行はどの値でも (外は拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Run>)]
     fn row(&self, y: u32) -> Option<Run> {
         let wide = |(width, height): (u32, u32)| (i64::from(width), i64::from(height));
         run(wide(self.size), self.offset, wide(self.root_size), i64::from(y))
     }
 
     /// 子のクライアントの大きさ。
-    #[flux_rs::spec(fn(&Self) -> (u32, u32))]
     pub(super) const fn size(&self) -> (u32, u32) {
         self.size
     }
@@ -124,7 +118,6 @@ impl Shared {
     ///
     /// 篩型で絞らない: 面と範囲はどの長さでも (外は 0)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, &[u8], core::ops::Range<usize>) -> Vec<u8>)]
     pub(super) fn lift(&self, surface: &[u8], range: core::ops::Range<usize>) -> Vec<u8> {
         let mut pixels = vec![0; range.len()];
         let stride = host_len(self.size.0).saturating_mul(PIXEL);

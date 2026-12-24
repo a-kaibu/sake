@@ -74,14 +74,12 @@ pub(super) const fn full(lane: Lane) -> u8 {
 }
 
 /// 要素の番号や数の、並べ替えの表での値。
-#[flux_rs::spec(fn(u32) -> u8)]
 pub(super) const fn small(value: u32) -> u8 {
     let [low, ..] = value.to_le_bytes();
     low
 }
 
 /// `lane` の要素ごとに、`from` の番号の要素を選ぶ並べ替えの表。番号は一つ目の値の要素から数え、二つ目の値の要素が続く。
-#[flux_rs::spec(fn<F>(Lane, F) -> [u8; 16])]
 fn order<F: Fn(u8) -> u8>(lane: Lane, from: F) -> [u8; 16] {
     let (bytes, mask) = (size(lane), full(lane).wrapping_mul(2).wrapping_sub(1));
     [0u8, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(|at| {
@@ -91,7 +89,6 @@ fn order<F: Fn(u8) -> u8>(lane: Lane, from: F) -> [u8; 16] {
 }
 
 /// 形の要素が並ぶビット数。
-#[flux_rs::spec(fn(Shape) -> u32)]
 const fn extent(shape: Shape) -> u32 {
     shape.lane.bits().wrapping_mul(shape.count)
 }

@@ -47,7 +47,6 @@ const IDENTITY: [u32; 4] = [0x0001_0000, 0, 0, 0x0001_0000];
 /// - 後: 濃さの形は縦が 7 から 256 で横が 8 から 256 か縦と同じ、GGO_BITMAP は横と縦が同じ 23 から 64 なら真 @kani(gdi_form_sizes)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Shade, Ppem) -> bool)]
 fn is_measured(shade: Shade, size: Ppem) -> bool {
     let square = size.wide == size.tall;
     match shade {
@@ -77,7 +76,6 @@ impl Shade {
     /// - 後: 番号の形 @kani(gdi_form_shades)
     ///
     /// 篩型で絞らない: 番号は比べるだけ
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     const fn of(format: u32) -> Option<Shade> {
         match format {
             1 => Some(Shade::Bit),
@@ -94,7 +92,6 @@ impl Shade {
     /// - 後: 1・2・4・8 @kani(gdi_form_shades)
     ///
     /// 篩型で絞らない: 形ごとの数を選ぶだけ
-    #[flux_rs::spec(fn(Self) -> i64)]
     const fn samples(self) -> i64 {
         match self {
             Shade::Bit => 1,
@@ -110,7 +107,6 @@ impl Shade {
     /// - 後: 標本の数の 2 乗 @kani(gdi_form_shades)
     ///
     /// 篩型で絞らない: 形ごとの数を選ぶだけ
-    #[flux_rs::spec(fn(Self) -> u8)]
     const fn full(self) -> u8 {
         match self {
             Shade::Bit => 1,
@@ -126,7 +122,6 @@ impl Shade {
     /// - 後: 画素を入れる DWORD の数の 4 倍 @kani(gdi_form_stride)
     ///
     /// 篩型で絞らない: 幅はどの値でも (溢れは止める)
-    #[flux_rs::spec(fn(Self, usize) -> usize)]
     pub(super) const fn stride(self, width: usize) -> usize {
         let per_dword = match self {
             Shade::Bit => 32,
@@ -143,7 +138,6 @@ impl Shade {
 /// - 後: 真ん中が範囲の中 (両端を含む) にある標本。無ければ、すぐ上の標本一つだけ @kani(gdi_form_covered)
 ///
 /// 篩型で絞らない: 座標はどの値でも (溢れは止める)
-#[flux_rs::spec(fn(i64, i64) -> (i64, i64))]
 fn covered(low: i64, high: i64) -> (i64, i64) {
     let first = floor_div(low.saturating_add(31), 64);
     (first, floor_div(high.saturating_add(32), 64).max(first.saturating_add(1)))
@@ -156,7 +150,6 @@ fn covered(low: i64, high: i64) -> (i64, i64) {
 /// - 後: どちらの端も標本の範囲を含む最も狭い画素の範囲 @kani(gdi_form_pixels)
 ///
 /// 篩型で絞らない: 番号はどの値でも (割るだけ)
-#[flux_rs::spec(fn((i64, i64), i64) -> (i64, i64))]
 pub(super) fn pixels(covered: (i64, i64), samples: i64) -> (i64, i64) {
     (floor_div(covered.0, samples), ceil_div(covered.1, samples))
 }
@@ -170,7 +163,6 @@ pub(super) fn pixels(covered: (i64, i64), samples: i64) -> (i64, i64) {
 /// - 後: 範囲の外の標本を最も近い端の標本に替えた範囲 @kani(gdi_form_clamped)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn((i64, i64), (i64, i64)) -> (i64, i64))]
 fn clamped(span: (i64, i64), covered: (i64, i64)) -> (i64, i64) {
     let start = span.0.max(covered.0).min(covered.1.saturating_sub(1));
     (start, span.1.min(covered.1).max(start.saturating_add(1)))
@@ -209,7 +201,6 @@ pub(super) struct Raster {
 /// - 後: 黒い箱は点の範囲の標本 ([`covered`])。箱の外に補う標本は、箱の端で灯る @test(the_letters_are_the_measured_ones)
 ///
 /// 篩型で絞らない: 輪郭はどの形でも (走査するだけ)
-#[flux_rs::spec(fn(&[Vec<Point>], (i64, i64), Dropout) -> Option<Raster>)]
 pub(super) fn raster(contours: &[Vec<Point>], (across, down): (i64, i64), dropout: Dropout) -> Option<Raster> {
     let placed: Vec<Vec<Point>> = contours.iter().map(|contour| contour.iter().map(|point| Point { x: sampled(point.x, across), y: sampled(point.y, down), on: point.on }).collect()).collect();
     let range = |of: fn(&Point) -> i64| {
@@ -236,7 +227,6 @@ pub(super) fn raster(contours: &[Vec<Point>], (across, down): (i64, i64), dropou
 /// - 後: `units` の `samples` 倍。32 ビットの座標なら端数も溢れも無く、元の座標へちょうど戻る @kani(gdi_hinted_units)
 ///
 /// 篩型で絞らない: 座標はどの値でも (溢れは止める)
-#[flux_rs::spec(fn(i64, i64) -> i64)]
 const fn sampled(units: i64, samples: i64) -> i64 {
     units.saturating_mul(samples)
 }
@@ -249,7 +239,6 @@ const fn sampled(units: i64, samples: i64) -> i64 {
 /// - 後: 上の規則の形 @test(the_letters_are_the_measured_ones)
 ///
 /// 篩型で絞らない: 輪郭はどの形でも (走査するだけ)
-#[flux_rs::spec(fn(&Hinted, Shade, bool, (i64, i64)) -> Option<Form>)]
 pub(super) fn form(glyph: &Hinted, shade: Shade, bold: bool, lines: (i64, i64)) -> Option<Form> {
     let samples = shade.samples();
     let raster = raster(&glyph.contours, (samples, samples), glyph.dropout)?;
@@ -281,7 +270,6 @@ pub(super) fn form(glyph: &Hinted, shade: Shade, bold: bool, lines: (i64, i64)) 
 /// - 後: どれかの範囲に入る列を一度ずつ小さい順に @test(overlapping_spans_light_a_column_once)
 ///
 /// 篩型で絞らない: 範囲はどれでも (並べて重なりを除くだけ)
-#[flux_rs::spec(fn(Vec<(i64, i64)>) -> Vec<i64>)]
 fn lit(mut spans: Vec<(i64, i64)>) -> Vec<i64> {
     spans.sort_unstable();
     let mut columns: Vec<i64> = Vec::new();
@@ -315,7 +303,6 @@ fn smear(line: &mut [u8], full: u8) {
 /// - 後: GGO_BITMAP は濃さが 0 でない画素を左から上の位のビットに、他は濃さを 1 バイトずつ、残りは 0 @kani(gdi_form_packed)
 ///
 /// 篩型で絞らない: 幅はどの値でも (入らない画素は捨てる)
-#[flux_rs::spec(fn(&[u8], Shade, usize) -> Vec<u8>)]
 fn packed(line: &[u8], shade: Shade, stride: usize) -> Vec<u8> {
     let mut bytes = match shade {
         Shade::Bit => line.chunks(8).map(|eight| eight.iter().zip([0x80u8, 0x40, 0x20, 0x10, 8, 4, 2, 1]).fold(0, |byte, (cell, bit)| if *cell == 0 { byte } else { byte | bit })).collect(),
@@ -348,7 +335,6 @@ fn is_identity(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, matrix: u32) -> Re
 /// - 後: 形 (輪郭の無い字は `None`) と進み @test(sake::guests glyphhash::the_default_host_matches_windows) @test(sake::guests glyphforms::the_default_host_matches_windows) @test(sake::guests glyphbits::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Gdi, system::SystemFace, &super::font::Font, u32, Shade) -> Result<(Option<Form>, i32), SystemError>)]
 fn drawn(gdi: &Gdi, face: system::SystemFace, logical: &super::font::Font, code: u32, shade: Shade) -> Result<(Option<Form>, i32), SystemError> {
     let metrics = system::metrics(&gdi.system, face, logical)?;
     let found = system::sized(&gdi.system, face, logical)?;

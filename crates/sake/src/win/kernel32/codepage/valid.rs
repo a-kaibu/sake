@@ -72,7 +72,6 @@ const MEASURED: [(u32, bool); 35] = [
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<bool>)]
 #[must_use]
 pub fn measured_validity(page: u32) -> Option<bool> {
     MEASURED.iter().find(|(measured, _)| *measured == page).map(|(_, valid)| *valid)
@@ -123,7 +122,6 @@ const BOTH_FLAGS: u32 = 3;
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<bool>)]
 #[must_use]
 pub fn measured_locale_validity(locale: u32, flags: u32) -> Option<bool> {
     let valid = MEASURED_LOCALES.iter().find(|(measured, _)| *measured == locale).map(|(_, valid)| *valid)?;

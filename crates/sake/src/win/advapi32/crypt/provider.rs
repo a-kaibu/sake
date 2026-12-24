@@ -47,7 +47,6 @@ impl Name {
     /// - 後: 測った名前の種類 @test(sake::guests cryptw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 名前はどの中身でも (比べるだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Option<Name>)]
     const fn of(name: &[u8]) -> Option<Name> {
         match name {
             b"Intel Hardware Cryptographic Service Provider" => Some(Name::Intel),
@@ -75,7 +74,6 @@ pub(super) enum Verdict {
 /// - 後: 名前の無い PROV_RSA_FULL と CRYPT_VERIFYCONTEXT は開く。種類 0 と 999 より上は NTE_BAD_PROV_TYPE、名前の無い PROV_INTEL_SEC は NTE_PROV_TYPE_NOT_DEF、無い名前は NTE_KEYSET_NOT_DEF、旗 0xF0000001 は `BadFlags` @kani(advapi_crypt_verdicts) @test(sake::guests cryptw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類と旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Name, u32, u32) -> Option<Verdict>)]
 pub(super) const fn verdict(name: Name, kind: u32, flags: u32) -> Option<Verdict> {
     match (name, kind, flags) {
         (Name::Default, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT) => Some(Verdict::Open),
@@ -158,7 +156,6 @@ type Block = [u8; 20];
 /// - 後: 番号の SHA-1 (番号ごとに違い、同じ番号ならいつも同じ) @test(random_blocks_differ)
 ///
 /// 篩型で絞らない: 番号はどの値でも (ハッシュを取るだけ)
-#[flux_rs::spec(fn(u64) -> [u8; _])]
 fn block(serial: u64) -> Block {
     Sha1::digest(serial.to_le_bytes()).into()
 }

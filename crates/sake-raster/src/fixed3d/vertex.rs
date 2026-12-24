@@ -28,7 +28,6 @@ impl Values {
     /// - 後: 渡した値を持つ一揃い @test(sake::guests d3d8scene::the_default_host_matches_windows) @kani(fixed3d_values)
     ///
     /// 篩型で絞らない: 値はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn((f32, f32), f32, ([f32; _], [f32; _]), [[f32; _]; _]) -> Self)]
     pub(super) fn new((z, rhw): (f32, f32), fog: f32, (diffuse, specular): (Rgba, Rgba), sets: [[f32; 3]; STAGES]) -> Self {
         let mut made = [0.0; COUNT];
         let parts = [z, rhw].into_iter().chain(diffuse).chain(specular).chain(sets.into_iter().flatten()).chain([fog]);
@@ -44,7 +43,6 @@ impl Values {
     /// - 後: 奥行と同次の座標の逆数は変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(Self, f32) -> Self)]
     pub(super) fn weighed(mut self, rhw: f32) -> Self {
         for value in self.0.iter_mut().skip(NEAR) {
             *value *= rhw;
@@ -58,7 +56,6 @@ impl Values {
     /// - 後: 奥行と同次の座標の逆数は変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(Self, f32) -> Self)]
     pub(super) fn divided(mut self, rhw: f32) -> Self {
         for value in self.0.iter_mut().skip(NEAR) {
             *value /= rhw;
@@ -70,7 +67,6 @@ impl Values {
     ///
     /// # 契約
     /// - 後: 他の値は変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> Self)]
     pub(super) fn rounded(mut self) -> Self {
         for value in self.0.iter_mut().skip(NEAR).take(SETS.saturating_sub(NEAR)) {
             *value = share(byte(*value));
@@ -84,7 +80,6 @@ impl Values {
     /// - 後: 他の値は変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(Self, f32, f32) -> Self)]
     pub(super) const fn set_at(mut self, depth: f32, rhw: f32) -> Self {
         let [z, place, ..] = &mut self.0;
         *z = depth;
@@ -98,7 +93,6 @@ impl Values {
     /// - 後: 他の値は変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(Self, [f32; _]) -> Self)]
     pub(super) fn colored(mut self, diffuse: Rgba) -> Self {
         for (place, value) in self.0.iter_mut().skip(NEAR).zip(diffuse) {
             *place = value;
@@ -112,7 +106,6 @@ impl Values {
     /// - 後: 他の値は変わらず、割る値は 1 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(Self, [f32; _]) -> Self)]
     pub(super) fn spread_over(mut self, [u, v]: [f32; 2]) -> Self {
         for (place, value) in self.0.iter_mut().skip(SETS).zip([[u, v, 1.0]; STAGES].into_iter().flatten()) {
             *place = value;
@@ -126,7 +119,6 @@ impl Values {
     /// - 後: 差が半分を越える座標だけ、近づく向きへ 1 動く。二度は動かない @test(sake::guests d3d8light::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(Self, &Self, &[u32; _]) -> Self)]
     pub(super) fn wound(mut self, first: &Self, wraps: &[u32; STAGES]) -> Self {
         let sets = self.0.iter_mut().skip(SETS).zip(first.0.iter().skip(SETS));
         let lanes = wraps.iter().flat_map(|wrap| [wrap & 1, wrap & 2, 0]);
@@ -145,7 +137,6 @@ impl Values {
     ///
     /// # 契約
     /// - 後: 値ごとの答え @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &Self, F) -> Self)]
     pub(super) fn joined<F: Fn(f32, f32) -> f32>(&self, other: &Self, join: F) -> Self {
         let mut made = *self;
         for (value, other) in made.0.iter_mut().zip(other.0) {
@@ -158,7 +149,6 @@ impl Values {
     ///
     /// # 契約
     /// - 後: 値ごとの答え @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn([&Self; _], F) -> Values<T>)]
     pub(super) fn gathered<T: Copy + Default, F: Fn([f32; 3]) -> T>([a, b, c]: [&Self; 3], make: F) -> Values<T> {
         let mut made = [T::default(); COUNT];
         for (place, ((a, b), c)) in made.iter_mut().zip(a.0.iter().zip(b.0).zip(c.0)) {
@@ -173,7 +163,6 @@ impl<T: Copy + Default> Values<T> {
     ///
     /// # 契約
     /// - 後: 作るときに渡した値 @kani(fixed3d_values)
-    #[flux_rs::spec(fn(&Self) -> T)]
     pub(super) const fn depth(&self) -> T {
         let [z, ..] = self.0;
         z
@@ -183,7 +172,6 @@ impl<T: Copy + Default> Values<T> {
     ///
     /// # 契約
     /// - 後: 作るときに渡した値 @kani(fixed3d_values)
-    #[flux_rs::spec(fn(&Self) -> T)]
     pub(super) const fn rhw(&self) -> T {
         let [_, rhw, ..] = self.0;
         rhw
@@ -193,7 +181,6 @@ impl<T: Copy + Default> Values<T> {
     ///
     /// # 契約
     /// - 後: 作るときに渡した値 @kani(fixed3d_values)
-    #[flux_rs::spec(fn(&Self) -> [T; _])]
     pub(super) const fn diffuse(&self) -> Rgba<T> {
         let [_, _, red, green, blue, alpha, ..] = self.0;
         [red, green, blue, alpha]
@@ -203,7 +190,6 @@ impl<T: Copy + Default> Values<T> {
     ///
     /// # 契約
     /// - 後: 作るときに渡した値 @kani(fixed3d_values)
-    #[flux_rs::spec(fn(&Self) -> [T; _])]
     pub(super) const fn specular(&self) -> Rgba<T> {
         let [_, _, _, _, _, _, red, green, blue, alpha, ..] = self.0;
         [red, green, blue, alpha]
@@ -215,7 +201,6 @@ impl<T: Copy + Default> Values<T> {
     /// - 後: 作るときに渡した値。無い段は既定の値 @kani(fixed3d_values)
     ///
     /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
-    #[flux_rs::spec(fn(&Self, usize) -> [T; _])]
     pub(super) fn coordinates_of(&self, stage: usize) -> [T; 3] {
         let start = stage.saturating_mul(3).saturating_add(SETS);
         self.0.get(start..).and_then(<[T]>::first_chunk::<3>).copied().unwrap_or_default()
@@ -225,7 +210,6 @@ impl<T: Copy + Default> Values<T> {
     ///
     /// # 契約
     /// - 後: 作るときに渡した値 @kani(fixed3d_values)
-    #[flux_rs::spec(fn(&Self) -> T)]
     pub(super) const fn fog(&self) -> T {
         let [.., fog] = self.0;
         fog
@@ -265,7 +249,6 @@ impl Vertex {
     /// - 後: 奥行と同次の座標の逆数も、位置から作り直した頂点 (D3D8.CLIP.DEPTH) @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(Corner<[f32; _]>, &View, f32) -> Self)]
     pub(super) fn cornered(Corner { place, values, edge }: Corner<[f32; 4]>, view: &View, shift: f32) -> Self {
         let [_, _, z, w] = place;
         let rhw = 1.0 / w;
@@ -276,7 +259,6 @@ impl Vertex {
     ///
     /// # 契約
     /// - 後: 変換する頂点なら切り取りの空間のどれかの面の外、変換した頂点なら端の外 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &View) -> bool)]
     pub(super) fn leaves(&self, view: &View) -> bool {
         let [x, y] = self.place;
         match self.clip {
@@ -289,7 +271,6 @@ impl Vertex {
     ///
     /// # 契約
     /// - 後: 中心が切り取りの空間の左右と上下の中にある変換する頂点か、四角がビューポートの外へ出る変換した頂点なら、値に同次の座標の逆数を掛けて戻し、他は同じ頂点 (D3D8.CLIP.POINT) @test(sake::guests d3d8rules::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &View) -> Self)]
     pub(super) fn cropped(&self, view: &View) -> Self {
         let half = self.size.drawn / 2.0;
         let is_in = |at: f32, size: u16| at - half >= 0.0 && at + half <= f32::from(size);
@@ -309,7 +290,6 @@ impl Vertex {
     ///
     /// # 契約
     /// - 後: 変換する頂点なら切り取りの空間の面の外。変換した頂点は、奥行の面の外へは出ない @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, Side, &View) -> bool)]
     pub(super) fn passes(&self, side: Side, view: &View) -> bool {
         let ([x, y], [width, height]) = (self.place, [view.width, view.height].map(f32::from));
         match (self.clip, side) {
@@ -326,7 +306,6 @@ impl Vertex {
     ///
     /// # 契約
     /// - 後: 画面の横と縦の位置。前の形で切った頂点は、切り取りの空間の (同次の座標を掛けた) 横の位置 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &View) -> [f32; _])]
     pub(super) fn left(&self, view: &View) -> [f32; 2] {
         let [x, y] = self.place;
         match self.clip {
@@ -374,7 +353,6 @@ impl PointRule {
     /// - 後: 変換する頂点だけを隔たりで縮め、大きい端、小さい端の順に止める @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(&Self, Option<f32>, Option<(f32, f32)>) -> PointSize)]
     fn size(&self, size: Option<f32>, seen: Option<(f32, f32)>) -> PointSize {
         let size = size.unwrap_or(self.size);
         let shrink = |[a, b, c]: [f32; 3], (far, height): (f32, f32)| height * size * (1.0 / (a + b * far + c * far * far)).sqrt();
@@ -408,7 +386,6 @@ impl<'a> Placer<'a> {
     ///
     /// # 契約
     /// - 後: 三つの行列の積と、無い組の読み方を先に決めたもの @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Layout, &Space, View, PointRule, &[Stage; _]) -> Self)]
     pub(super) fn new(layout: Layout, space: &'a Space, view: View, points: PointRule, stages: &'a [Stage<'a>; STAGES]) -> Self {
         let stray = Stray::of(stages.iter().map_while(|stage| stage.is_on().then_some(stage.coordinates)), layout.sets);
         Placer { layout, space, frames: space.frames(), view, points, stages, stray }
@@ -421,7 +398,6 @@ impl<'a> Placer<'a> {
     /// - 後: 画面に置いた頂点。無い色は白、無い反射の色は 0 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: バイトはどの値でも (足りなければ拒む)
-    #[flux_rs::spec(fn(&Self, &[u8]) -> Option<Vertex>)]
     pub(super) fn vertex(&self, raw: &[u8]) -> Option<Vertex> {
         let words: Vec<u32> = raw.as_chunks::<4>().0.iter().map(|bytes| u32::from_le_bytes(*bytes)).collect();
         let Raw { place, rhw, weights, normal, size, diffuse, specular, sets } = self.layout.read(&words)?;
@@ -463,7 +439,6 @@ impl View {
     /// - 後: 割った値を、手前から奥への割合にした値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(&Self, f32, f32) -> f32)]
     pub(super) fn depth(&self, z: f32, rhw: f32) -> f32 {
         self.near + (z * rhw) * (self.far - self.near)
     }
@@ -474,7 +449,6 @@ impl View {
     /// - 後: 単精度で、中央に、中央からの割合と半分の大きさの積を足した位置 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Self, [f32; _], f32, f32) -> [f32; _])]
     pub(super) fn screen(&self, [x, y, _, _]: [f32; 4], rhw: f32, shift: f32) -> [f32; 2] {
         let [across, down] = [self.width, self.height].map(|size| f32::from(size) / 2.0);
         let (middle, center) = (f32::from(self.x) + shift + across, f32::from(self.y) + shift + down);

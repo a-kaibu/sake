@@ -29,7 +29,6 @@ use super::objects::Halt;
 /// - 後: 表の DLL として読み込まれているか、他の DLL や動作と一緒に読み込まれていれば真 @test(sake::guests wicloaded::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str) -> bool)]
 pub(super) fn present(ctx: &Ctx<'_, '_, Windowscodecs>, stem: &str) -> bool {
     ctx.view().table_present(stem)
 }
@@ -121,7 +120,6 @@ pub(super) fn unmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, view: u32) -> Result<(
 /// - 後: ole32 の作った、消えていない流れなら真 @test(sake::guests wicstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, u32) -> bool)]
 pub(super) fn is_outer(ctx: &Ctx<'_, '_, Windowscodecs>, stream: u32) -> bool {
     flow::is_stream(&ctx.view().ole32, stream)
 }
@@ -133,7 +131,6 @@ pub(super) fn is_outer(ctx: &Ctx<'_, '_, Windowscodecs>, stream: u32) -> bool {
 /// - 後: 大きさ @test(sake::guests wicstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<u32, End>)]
 pub(super) fn outer_length(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32) -> Result<u32, End> {
     flow::length(&ctx.view().ole32, api, stream)
 }
@@ -145,7 +142,6 @@ pub(super) fn outer_length(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, 
 /// - 後: 位置。絵の読み手だけが知る所なら、その読み手 @test(sake::guests wicframe::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<Spot<u32>, End>)]
 pub(super) fn outer_spot(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32) -> Result<Spot<u32>, End> {
     flow::spot(&ctx.view().ole32, api, stream)
 }
@@ -341,7 +337,6 @@ pub(super) fn units(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: Va) -> Result<Ve
 /// - 後: 1252 は [`western_fit`] を一文字ずつ、932 は [`ansi`] @test(sake::guests wicwide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: コードページはどれでも
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>) -> fn(&[u16]) -> Option<Vec<u8>>)]
 pub(super) fn narrowing(ctx: &Ctx<'_, '_, Windowscodecs>) -> fn(&[u16]) -> Option<Vec<u8>> {
     match ctx.view().core.code_page {
         CodePage::Western => |units| Some(units.iter().map(|unit| western_fit(*unit)).collect()),

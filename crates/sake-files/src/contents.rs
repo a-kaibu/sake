@@ -18,7 +18,6 @@ impl<S: Store> Files<S> {
     /// - 後: 普通のファイルならその番号、ディレクトリ・リンク・パイプなら `None` @test(a_file_shows_its_contents_without_a_descriptor)
     ///
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
-    #[flux_rs::spec(fn(&Self, i32) -> Result<Option<FileId>, Failure>)]
     pub fn file(&self, fd: i32) -> Answer<Option<FileId>> {
         match self.table.description(fd)?.target {
             Target::Node(id) => Ok((self.tree.node(id)?.body == Body::File).then_some(FileId(id))),
@@ -34,7 +33,6 @@ impl<S: Store> Files<S> {
     /// - 後: 内容のバイト数。もう無いファイルなら 0 @test(a_file_shows_its_contents_without_a_descriptor)
     ///
     /// 篩型で絞らない: 長さはどの値でも (置き場所が決める)
-    #[flux_rs::spec(fn(&Self, FileId) -> Result<u64, Failure>)]
     pub fn length(&self, FileId(id): FileId) -> Answer<u64> {
         if self.tree.has(id) { self.store.size(id.get()).map_err(stored) } else { Ok(0) }
     }

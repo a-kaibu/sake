@@ -57,7 +57,6 @@ impl Haze {
     /// - 後: 0 から 1 で止めて 8 ビットへ丸めた割合 @test(sake::guests d3d8light::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(&Self, f32, f32) -> f32)]
     pub(super) fn clear(&self, z: f32, far: f32) -> f32 {
         share(byte(self.mode.clear(if self.range { far } else { z.abs() }, 0.0)))
     }
@@ -86,7 +85,6 @@ impl Space {
     ///
     /// # 契約
     /// - 後: 手前、奥、切り取りの面の順 @test(sake::guests d3d8light::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> Vec<Side>)]
     pub(super) fn bounds(&self) -> Vec<Side> {
         let whole = product(&self.view, &self.projection);
         DEPTHS.into_iter().chain(self.planes.iter().map(|plane| Side::Plane(solved(&whole, *plane)))).collect()
@@ -96,7 +94,6 @@ impl Space {
     ///
     /// # 契約
     /// - 後: WORLD ごとに、左から先に作った積 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> Frames)]
     pub(super) fn frames(&self) -> Frames {
         let whole = self.worlds.iter().map(|world| {
             let seen = product(world, &self.view);
@@ -111,7 +108,6 @@ impl Space {
     /// - 後: 最後の値の重みは 1 から他の重みを引いた値 @test(sake::guests d3d8process::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(&Self, &[u32], I) -> [f32; _])]
     pub(super) fn blended<I: Iterator<Item = [f32; 4]>>(&self, weights: &[u32], spots: I) -> [f32; 4] {
         let mut made = [0.0; 4];
         for (weight, spot) in self.shares(weights).into_iter().zip(spots) {
@@ -126,7 +122,6 @@ impl Space {
     /// - 後: 頂点の重みの後に、1 から他の重みを引いた値 @test(sake::guests d3d8light::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(&Self, &[u32]) -> [f32; _])]
     fn shares(&self, weights: &[u32]) -> [f32; 4] {
         let last = self.worlds.len().saturating_sub(1);
         let mut rest = 1.0;
@@ -143,7 +138,6 @@ impl Space {
     /// - 後: 行列ごとに置いた値に重みを掛けた和。最後の行列の重みは 1 から他の重みを引いた値 @test(sake::guests d3d8light::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(&Self, &Frames, [f32; _], &[u32], Option<[f32; _]>) -> Seat)]
     pub(super) fn seat(&self, frames: &Frames, [x, y, z]: [f32; 3], weights: &[u32], normal: Option<[f32; 3]>) -> Seat {
         let mut made = Seat { camera: [0.0; 4], clip: [0.0; 4], normal: [0.0; 3] };
         for (weight, frame) in self.shares(weights).into_iter().zip(&frames.whole) {

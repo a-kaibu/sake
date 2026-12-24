@@ -35,7 +35,6 @@ fn low_half(cpu: &Cpu) -> Sse {
 ///
 /// 篩型で絞らない: どの状態も 512 バイトの像に写すだけで、絞る整数は無い
 #[must_use]
-#[flux_rs::spec(fn(&Cpu, bool) -> [u8; _])]
 pub fn saved(cpu: &Cpu, wide: bool) -> [u8; FX_BYTES] {
     let mut image = fx_saved(&cpu.fpu, &low_half(cpu));
     if let Some(area) = image.get_mut(XMM..WRITTEN) {

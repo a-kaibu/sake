@@ -25,7 +25,6 @@ impl Route {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号はゲストの値で、u32 の全ての値をとる
-    #[flux_rs::spec(fn(u32, u32) -> Option<Route>)]
     #[must_use]
     pub const fn between(from: u32, to: u32) -> Option<Route> {
         match (from, to) {
@@ -50,7 +49,6 @@ pub enum Level {
 ///
 /// # 契約
 /// - 後: 0 より大きく 1 より小さい値はそのまま [`Level::Inside`]、1 以上は 1、他は 0 の [`Level::End`] @kani(d2d_channel_is_clamped)
-#[flux_rs::spec(fn(Real) -> Level)]
 #[must_use]
 pub const fn clamped(value: Real) -> Level {
     if !Real::ZERO.below(value) {
@@ -66,7 +64,6 @@ pub const fn clamped(value: Real) -> Level {
 ///
 /// # 契約
 /// - 後: 0.04045 までは 12.92 で割った値、それより上は (value + 0.055) / 1.055 の 2.4 乗 @test(sake::guests d2dmath::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Real) -> Real)]
 fn linear(value: Real) -> Real {
     if Real::of(0.04045).below(value) {
         ((value + Real::of(0.055)) / Real::of(1.055)).power(Real::of(2.4))
@@ -79,7 +76,6 @@ fn linear(value: Real) -> Real {
 ///
 /// # 契約
 /// - 後: 0.0031308 までは 12.92 を掛けた値、他は 1.055 に 1 / 2.4 乗を掛けて 0.055 を引いた値 @test(sake::guests d2dmath::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Real) -> Real)]
 fn encoded(value: Real) -> Real {
     if Real::of(0.003_130_8).below(value) {
         Real::of(1.055) * value.power(Real::of(1.0 / 2.4)) - Real::of(0.055)
@@ -92,7 +88,6 @@ fn encoded(value: Real) -> Real {
 ///
 /// # 契約
 /// - 後: 同じ色空間ならそのまま。違えば 0 から 1 に収めて曲線で変換し、0 と 1 は 0 と 1 のまま @test(sake::guests d2dmath::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Real, Route) -> Real)]
 fn channel(value: Real, route: Route) -> Real {
     match (route, clamped(value)) {
         (Route::Same, Level::End(_) | Level::Inside(_)) => value,
@@ -106,7 +101,6 @@ fn channel(value: Real, route: Route) -> Real {
 ///
 /// # 契約
 /// - 後: 色の三つを [`channel`] で変換し、不透明度はそのまま @test(sake::guests d2dmath::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Route, [Real; 4]) -> [Real; 4])]
 #[must_use]
 pub fn converted(route: Route, [red, green, blue, alpha]: Color) -> Color {
     [channel(red, route), channel(green, route), channel(blue, route), alpha]

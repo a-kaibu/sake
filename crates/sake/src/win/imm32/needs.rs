@@ -18,7 +18,6 @@ use super::Imm32;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Imm32>, Hwnd) -> Option<ThreadId>)]
 pub(super) fn window_thread(ctx: &Ctx<'_, '_, Imm32>, hwnd: Hwnd) -> Option<ThreadId> {
     ctx.view().user32.window(hwnd.0).map(|window| window.thread)
 }

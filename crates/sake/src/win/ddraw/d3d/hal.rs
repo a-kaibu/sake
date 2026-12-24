@@ -28,7 +28,6 @@ const WORDS: usize = 6;
 /// - 後: 座標に 0.5 を足した整数 @kani(ddraw_hal_edges_are_half_a_pixel_early)
 ///
 /// 篩型で絞らない: ビットはどの値でも (NaN と無限も None で返す全関数)
-#[flux_rs::spec(fn(u32) -> Option<i32>)]
 pub(in crate::win::ddraw) fn pixel_edge(bits: u32) -> Option<i32> {
     let doubled = raster::fixed(bits)?.checked_add(1 << 31)?;
     if doubled & 0xffff_ffff != 0 {
@@ -44,7 +43,6 @@ pub(in crate::win::ddraw) fn pixel_edge(bits: u32) -> Option<i32> {
 /// - 後: その整数 @kani(ddraw_hal_texels_come_back)
 ///
 /// 篩型で絞らない: ビットと大きさはどの値でも (届かなければ None で返す全関数)
-#[flux_rs::spec(fn(u32, u16) -> Option<u16>)]
 pub(in crate::win::ddraw) fn texel_edge(bits: u32, size: u16) -> Option<u16> {
     let scaled = raster::fixed(bits)?.checked_mul(i128::from(size))?.checked_add(1 << 31)?;
     let at = u16::try_from(scaled >> 32).ok()?;
@@ -59,7 +57,6 @@ pub(in crate::win::ddraw) fn texel_edge(bits: u32, size: u16) -> Option<u16> {
 /// - 後: テクスチャの矩形と描画先の矩形 (描画先からはみ出してもよい) @test(only_aligned_quads_are_copies)
 ///
 /// 篩型で絞らない: 頂点の語はどの値でも (届かなければ None で返す全関数)
-#[flux_rs::spec(fn(&[[u32; _]; 4], u16, u16) -> Option<(Rect, Rect)>)]
 pub(in crate::win::ddraw) fn quad(corners: &[[u32; WORDS]; 4], width: u16, height: u16) -> Option<(Rect, Rect)> {
     const ONE: u32 = 0x3f80_0000;
     let [[left, top, ..], _, _, [right, bottom, ..]] = *corners;
@@ -88,7 +85,6 @@ pub(in crate::win::ddraw) fn quad(corners: &[[u32; WORDS]; 4], width: u16, heigh
 /// - 後: 測った状態なら真 @test(sake::guests d3d7halcopy::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 状態はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Device7State) -> bool)]
 fn measured(dev: &Device7State) -> bool {
     let states = (0..).zip(dev.states).all(|(index, value)| match index {
         22 => matches!(value, 1..=3),
@@ -114,7 +110,6 @@ fn measured(dev: &Device7State) -> bool {
 /// - 後: 使えるなら真 @test(sake::guests d3d7halcopy::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 面はどの状態でも (比べるだけ)
-#[flux_rs::spec(fn(&Surface) -> bool)]
 fn usable(surface: &Surface) -> bool {
     surface.is(DDSCAPS_LOCALVIDMEM) && surface.format() == Format::Rgb32 && surface.locks.is_empty() && surface.dc.is_none() && surface.key.is_none() && surface.zbuf().is_none()
 }

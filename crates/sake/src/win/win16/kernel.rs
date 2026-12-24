@@ -20,7 +20,6 @@ use crate::win::{Env, Windows, state};
 /// - 後: セレクターの刻み (`__AHSHIFT`・`__AHINCR`) と CPU の旗 (`__WINFLAGS`) @test(sake::win16 the_global_heap_hands_out_selectors)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(&str, &str) -> Option<u16>)]
 pub(super) fn constant(module: &str, name: &str) -> Option<u16> {
     match (module, name) {
         ("KERNEL", "__AHSHIFT") => Some(3),
@@ -39,7 +38,6 @@ macro_rules! own {
 }
 
 /// 引数の幅だけを変えて kernel32 の `to` を呼ぶ行。
-#[flux_rs::spec(fn(&str, &[Param], &str) -> Api16)]
 const fn thunk(name: &'static str, params: &'static [Param], to: &'static str) -> Api16 {
     Api16 { module: "KERNEL", name, params, call: Call::Thunk { dll: Kernel32, name: to, answer: Outcome::Plain } }
 }
@@ -78,7 +76,6 @@ static KERNEL: &[Api16] = &[
 /// - 後: その関数の行 @test(sake::win16 what_is_not_listed_is_named)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(&str, &str) -> Option<&Api16>)]
 pub(super) fn find(module: &str, name: &str) -> Option<&'static Api16> {
     [KERNEL, super::user::USER, super::gdi::GDI].into_iter().flatten().find(|api| api.module == module && api.name == name)
 }
@@ -89,7 +86,6 @@ pub(super) fn find(module: &str, name: &str) -> Option<&'static Api16> {
 /// - 後: 実行ファイルの名前の後の、空白から始まる 126 バイトまで @test(sake::win16 a_task_starts_with_its_registers)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
 pub(super) fn arguments(command: &[u8]) -> Vec<u8> {
     let (body, end, skipped) = command.strip_prefix(b"\"").map_or((command, b' ', 0), |quoted| (quoted, b'"', 1));
     let rest = body.iter().position(|byte| *byte == end).and_then(|at| body.get(at.saturating_add(skipped)..)).unwrap_or(&[]);
@@ -217,7 +213,6 @@ fn near(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, at: u16, bytes: 
 /// - 後: 同じ値 @test(sake::win16 the_local_heap_keeps_its_bytes)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(u32) -> Result<u16, End>)]
 fn half(value: u32) -> Result<u16, End> {
     u16::try_from(value).map_err(|_| state("16 ビットの引数"))
 }

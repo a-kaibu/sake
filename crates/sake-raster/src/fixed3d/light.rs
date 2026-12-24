@@ -61,7 +61,6 @@ pub struct Lighting {
 ///
 /// # 契約
 /// - 後: 段ごとの答え @test(sake::guests d3d8light::the_default_host_matches_windows)
-#[flux_rs::spec(fn([f32; _], [f32; _], F) -> [f32; _])]
 fn each<F: Fn(f32, f32) -> f32>([ar, ag, ab, aa]: Rgba, [br, bg, bb, ba]: Rgba, join: F) -> Rgba {
     [join(ar, br), join(ag, bg), join(ab, bb), join(aa, ba)]
 }
@@ -74,7 +73,6 @@ impl Source {
     /// - 後: 番号の所 @test(sake::guests d3d8light::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     #[must_use]
     pub const fn of(code: u32) -> Option<Self> {
         match code {
@@ -94,7 +92,6 @@ impl Light {
     /// - 後: 位置と向きをカメラの空間へ移した光 @test(sake::guests d3d8light::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (種類だけを拒む)
-    #[flux_rs::spec(fn(&[u32; _], &[f32; _]) -> Option<Self>)]
     pub fn of(words: &[u32; 26], view: &Matrix) -> Option<Self> {
         let [kind, dr, dg, db, da, sr, sg, sb, sa, ar, ag, ab, aa, x, y, z, wx, wy, wz, range, falloff, still, linear, square, inner, outer] = words.map(f32::from_bits);
         let near = [range, still, linear, square];
@@ -119,7 +116,6 @@ impl Light {
     /// - 後: 長さ 1 の向きと、隔たりと円錐の角で薄れた強さ @test(sake::guests d3d8light::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Self, [f32; _]) -> Option<([f32; _], f32)>)]
     fn toward(&self, [px, py, pz]: [f32; 3]) -> Option<([f32; 3], f32)> {
         let back = self.way.map(|value| -value);
         let ([range, still, linear, square], cone) = match self.reach {
@@ -152,7 +148,6 @@ impl Lighting {
     /// - 後: 0 から 1 で止めて 8 ビットへ丸めた色。アルファは材質の拡散と反射の色のアルファ。反射を求めなければ、頂点の反射の色のまま @test(sake::guests d3d8light::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(&Self, &Seen, ([f32; _], [f32; _])) -> ([f32; _], [f32; _]))]
     pub(super) fn lit(&self, seen: &Seen, own: (Rgba, Rgba)) -> (Rgba, Rgba) {
         let [diffuse, specular, ambient, emissive] = self.colors.map(|(color, source)| match source {
             Source::Material => color,

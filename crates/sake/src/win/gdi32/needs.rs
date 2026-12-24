@@ -92,7 +92,6 @@ pub(super) fn window_area(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Area, En
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 座標はどの値でも (画面の外のウィンドウもある)
-#[flux_rs::spec(fn(&Ctx<Gdi>, Hwnd) -> Result<(i32, i32), End>)]
 pub(super) fn client_origin(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<(i32, i32), End> {
     let window = ctx.view().user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?;
     Ok((window.client.left, window.client.top))
@@ -202,7 +201,6 @@ pub(super) fn font_path(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: u32
 /// - 後: 実行の設定か ChangeDisplaySettingsA で替わった画面 @test(sake::guests screenhd::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 状態の値を返すだけ
-#[flux_rs::spec(fn(&Ctx<Gdi>) -> Screen)]
 pub(super) const fn screen(ctx: &Ctx<'_, '_, Gdi>) -> Screen {
     ctx.view().user32.desktop.screen
 }

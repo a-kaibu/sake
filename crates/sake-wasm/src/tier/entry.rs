@@ -7,13 +7,11 @@ use sake_ssa::ir::{Block, Input, Node, Step, Value};
 use super::operands;
 
 /// 値 `value` がレジスタの欄 `index` の入口の値そのものか。
-#[flux_rs::spec(fn(&Block, u32, Value) -> bool)]
 pub(super) fn holds_entry(block: &Block, index: u32, value: Value) -> bool {
     Reg::ALL.into_iter().find(|reg| reg.number() == index).is_some_and(|reg| block.nodes.get(value.index()) == Some(&Node::Input(Input::Reg(reg))))
 }
 
 /// 命令 `step` の後の値が入口の値そのものであるレジスタの欄 (番号の順)。
-#[flux_rs::spec(fn(&Block, &Step) -> [bool; 8])]
 fn unchanged(block: &Block, step: &Step) -> [bool; 8] {
     let mut same = [true; 8];
     for ((index, value), slot) in (0u32..).zip(step.after().regs).zip(&mut same) {
@@ -26,7 +24,6 @@ fn unchanged(block: &Block, step: &Step) -> [bool; 8] {
 ///
 /// # 契約
 /// - 後: 欄ごとに、最後の statepoint の値が入口の値そのものか (命令が無ければ全て真) @test(registers_the_loop_keeps_are_not_written_back)
-#[flux_rs::spec(fn(&Block) -> [bool; 8])]
 pub(super) fn kept(block: &Block) -> [bool; 8] {
     block.steps.last().map_or([true; 8], |last| unchanged(block, last))
 }
@@ -42,13 +39,11 @@ pub(super) struct Untouched {
 impl Untouched {
     /// # 契約
     /// - 後: 欄ごとに、`blocks` の全ての statepoint の値が入口の値そのものか。EFLAGS も同じ (書き方が Unchanged) @test(a_fault_between_two_swaps_leaves_the_swapped_registers) @test(registers_restored_by_their_block_are_right_at_every_fault) @test(a_fault_between_two_carry_flips_leaves_the_flipped_flags)
-    #[flux_rs::spec(fn(&[Block]) -> Untouched)]
     pub(super) fn across(blocks: &[Block]) -> Untouched {
         blocks.iter().fold(Untouched { regs: [true; 8], flags: true }, Untouched::and)
     }
 
     /// self の真の欄のうち、`block` のどの命令の後も入口の値そのものである欄だけを真にした表。
-    #[flux_rs::spec(fn(Self, &Block) -> Untouched)]
     fn and(self, block: &Block) -> Untouched {
         let Untouched { mut regs, mut flags } = self;
         for step in &block.steps {
@@ -61,7 +56,6 @@ impl Untouched {
     }
 
     /// レジスタの欄ごとの真偽 (番号の順)。
-    #[flux_rs::spec(fn(Self) -> [bool; 8])]
     pub(super) const fn regs(self) -> [bool; 8] {
         self.regs
     }
@@ -80,7 +74,6 @@ impl Untouched {
 /// - 後: 欄ごとに、入口の値を使う命令を作りうるか: 値・作用・EIP・EFLAGS・遅延した形が使う、kept でない欄、kept でも別の欄か入口と違う値として書く @test(only_the_registers_a_block_uses_are_read_at_entry)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (読む欄の表を返すだけ)
-#[flux_rs::spec(fn(&Block, [bool; 8]) -> [bool; 8])]
 pub(super) fn entry_reads(block: &Block, kept: [bool; 8]) -> [bool; 8] {
     let mut read = [false; 8];
     let mut mark = |value: Value| {

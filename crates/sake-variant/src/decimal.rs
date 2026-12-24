@@ -31,7 +31,6 @@ pub struct Decimal {
 }
 
 /// 10 の `power` 乗。
-#[flux_rs::spec(fn(u32) -> u128)]
 #[must_use]
 pub const fn ten(power: u32) -> u128 {
     10u128.saturating_pow(power)
@@ -43,7 +42,6 @@ pub const fn ten(power: u32) -> u128 {
 /// - 後: 128 ビットの上は 0 @kani(oleaut_decimal_words)
 ///
 /// 篩型で絞らない: 128 以上のずらしは 0 (値は Flux の扱う整数より広い)
-#[flux_rs::spec(fn(u128, u32) -> u32)]
 #[must_use]
 pub const fn word(value: u128, shift: u32) -> u32 {
     let Some(value) = value.checked_shr(shift) else { return 0 };
@@ -58,7 +56,6 @@ pub const fn word(value: u128, shift: u32) -> u32 {
 /// - 後: 商との差は半分以下で、ちょうど半分なら偶数 @kani(oleaut_nearest)
 ///
 /// 篩型で絞らない: 値はどの値でも (除算の後の大小で決めるだけ)
-#[flux_rs::spec(fn(u128, u128) -> u128)]
 #[must_use]
 pub const fn nearest(value: u128, by: u128) -> u128 {
     let (Some(quotient), Some(rest)) = (value.checked_div(by), value.checked_rem(by)) else {
@@ -90,7 +87,6 @@ impl Precise {
 }
 
 /// 数 `value` に 10 の `power` 乗 (負なら割る) を掛ける。
-#[flux_rs::spec(fn(f64, i32) -> f64)]
 fn scaled(value: f64, power: i32) -> f64 {
     let by = usize::try_from(power.unsigned_abs()).ok().and_then(|index| POWERS.get(index)).copied().unwrap_or(1.0);
     if power < 0 { value / by } else { value * by }
@@ -102,7 +98,6 @@ fn scaled(value: f64, power: i32) -> f64 {
 /// - 後: (残りの整数, 残りの桁の数)。除くのは `scale` と `most` の桁まで。下のビットが 0 でない塊は割り切れないので試さず、試した塊が割り切れなければその幅は終わる @test(sake::guests varnumber::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 桁の数は飽和の引き算で減るだけ
-#[flux_rs::spec(fn(u128, u32, u32) -> (u128, u32))]
 fn trimmed(mut value: u128, mut scale: u32, most: u32) -> (u128, u32) {
     let mut left = scale.min(most);
     for width in [8u32, 4, 2, 1] {
@@ -124,7 +119,6 @@ impl Decimal {
     /// - 後: 種類の語の上に桁の数と符号、次の語に上の 32 ビット、下の二語に下と中の 32 ビット @kani(oleaut_decimal_words)
     ///
     /// 篩型で絞らない: 語はどの値でも (欄を読むだけ)
-    #[flux_rs::spec(fn([u32; 4]) -> Option<Decimal>)]
     #[must_use]
     pub fn read(words: [u32; 4]) -> Option<Decimal> {
         let [head, high, low, middle] = words;
@@ -142,7 +136,6 @@ impl Decimal {
     /// - 後: [`Decimal::read`] の逆 @kani(oleaut_decimal_words)
     ///
     /// 篩型で絞らない: 種類はどの値でも (欄へ置くだけ)
-    #[flux_rs::spec(fn(Self, u16) -> [u32; 4])]
     #[must_use]
     pub fn words(self, kind: u16) -> [u32; 4] {
         let sign = if self.negative { NEGATIVE } else { 0 };
@@ -156,7 +149,6 @@ impl Decimal {
     /// - 後: その値 @kani(oleaut_decimal_words)
     ///
     /// 篩型で絞らない: 値の幅は比べて決める
-    #[flux_rs::spec(fn(bool, u32, u128) -> Option<Decimal>)]
     #[must_use]
     pub fn of(negative: bool, scale: u32, value: u128) -> Option<Decimal> {
         (value < LIMIT).then_some(Decimal { negative, scale, value })
@@ -168,7 +160,6 @@ impl Decimal {
     /// - 後: 丸めた大きさ (符号は見ない) @test(sake::guests vardec::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 冪は飽和するだけ
-    #[flux_rs::spec(fn(Self, u32) -> u128)]
     #[must_use]
     pub const fn rounded(self, places: u32) -> u128 {
         if self.scale >= places {
@@ -184,7 +175,6 @@ impl Decimal {
     /// - 後: 上の 32 ビットと下の 64 ビットを足してから 10 の冪で一度割った値 @test(sake::guests vardec::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self) -> f64)]
     #[must_use]
     pub fn real(self) -> f64 {
         let part = |shift: u32| f64::from(word(self.value, shift));
@@ -200,7 +190,6 @@ impl Decimal {
     /// - 後: 桁の数を指数から見積もり、足りなければ一桁増やして整数へ丸め、終わりの 0 を除く。小さすぎる数は符号の無い 0 @test(sake::guests varnumber::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数は篩型に載らない (指数の計算は飽和)
-    #[flux_rs::spec(fn(f64, Precise) -> Option<Decimal>)]
     #[must_use]
     pub fn from_real(value: f64, precise: Precise) -> Option<Decimal> {
         const ZERO: Decimal = Decimal { negative: false, scale: 0, value: 0 };

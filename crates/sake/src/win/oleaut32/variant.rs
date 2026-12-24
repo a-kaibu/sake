@@ -78,7 +78,6 @@ impl Stored {
     }
 
     /// 中身を指す参照。
-    #[flux_rs::spec(fn(Self) -> Reference)]
     const fn reference(self) -> Reference {
         let [at, info] = self.data;
         Reference { kind: self.kind, at, info }
@@ -152,7 +151,6 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, [kind,
 /// - 後: `quiet` なら何もせずに進む @test(sake::guests saown::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (返すだけ)
-#[flux_rs::spec(fn(bool, u32) -> Result<(), Stop>)]
 const fn refused(quiet: bool, code: u32) -> Result<(), Stop> {
     if quiet { Ok(()) } else { Err(failed(code)) }
 }

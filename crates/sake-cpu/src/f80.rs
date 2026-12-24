@@ -57,7 +57,6 @@ impl Exceptions {
     #[must_use]
     ///
     /// 篩型で絞らない: 例外はフラグのビットの並びで、添字・長さには使わない
-    #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn bits(self) -> u16 {
         self.0
     }
@@ -69,7 +68,6 @@ impl Exceptions {
     #[must_use]
     ///
     /// 篩型で絞らない: ビットは決まった位置だけを読むので全ての値を受け付け、戻り値は例外の入れ物
-    #[flux_rs::spec(fn(u16) -> Exceptions)]
     pub const fn from_bits(bits: u16) -> Exceptions {
         Exceptions(bits & 0x3F)
     }
@@ -92,7 +90,6 @@ impl Exceptions {
     ///
     /// 篩型で絞らない: 制御語はどの値でも (ビットを読むだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self, bool, u16) -> Exceptions)]
     pub const fn storing(self, denormal: bool, control: u16) -> Exceptions {
         let raised = self.without_denormal();
         if denormal && control & Exceptions::UNDERFLOW.0 == 0 { raised.with(Exceptions::UNDERFLOW) } else { raised }
@@ -137,7 +134,6 @@ impl Precision {
     #[must_use]
     ///
     /// 篩型で絞らない: 制御語は決まったビットだけを読むので全ての値を受け付け、戻り値は列挙型
-    #[flux_rs::spec(fn(u16) -> Precision)]
     pub const fn from_control(control: u16) -> Precision {
         match (control >> 8) & 3 {
             0 => Precision::Single,
@@ -168,7 +164,6 @@ impl Rounding {
     #[must_use]
     ///
     /// 篩型で絞らない: 制御語は決まったビットだけを読むので全ての値を受け付け、戻り値は列挙型
-    #[flux_rs::spec(fn(u16) -> Rounding)]
     pub const fn from_control(control: u16) -> Rounding {
         match (control >> 10) & 3 {
             0 => Rounding::Nearest,
@@ -202,7 +197,6 @@ pub enum Integer {
 
 impl Integer {
     /// (整数の不定値 = 最小の値、絶対値の上限 = 最小の値の絶対値)。
-    #[flux_rs::spec(fn(Self) -> (i64, u64))]
     const fn range(self) -> (i64, u64) {
         match self {
             Integer::I16 => (-0x8000, 0x8000),
@@ -276,7 +270,6 @@ impl Rounded {
     ///
     /// 篩型で絞らない: 制御語はどの値でも (ビットを読むだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Rounded, u16) -> Exceptions)]
     pub const fn raised_under(self, control: u16) -> Exceptions {
         let tiny = self.wrapped.is_some() && !self.raised.contains(Exceptions::OVERFLOW);
         if tiny && control & Exceptions::UNDERFLOW.bits() == 0 { self.raised.with(Exceptions::UNDERFLOW) } else { self.raised }
@@ -317,7 +310,6 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: バイト列からの再構成はビット演算で、値は篩型に載らない
-    #[flux_rs::spec(fn([u8; 10]) -> F80)]
     pub const fn from_bytes(bytes: [u8; 10]) -> Self {
         let [a, b, c, d, e, f, g, h, i, j] = bytes;
         F80 { significand: u64::from_le_bytes([a, b, c, d, e, f, g, h]), sign_exponent: u16::from_le_bytes([i, j]) }
@@ -330,7 +322,6 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: バイト列への分解はビット演算で、値は篩型に載らない
-    #[flux_rs::spec(fn(Self) -> [u8; 10])]
     pub const fn to_bytes(self) -> [u8; 10] {
         let [a, b, c, d, e, f, g, h] = self.significand.to_le_bytes();
         let [i, j] = self.sign_exponent.to_le_bytes();
@@ -403,7 +394,6 @@ impl F80 {
     }
 
     /// 符号・偏った指数・仮数から。
-    #[flux_rs::spec(fn(bool, u16, u64) -> F80)]
     const fn pack(negative: bool, exponent: u16, significand: u64) -> F80 {
         let sign: u16 = if negative { 0x8000 } else { 0 };
         F80 { significand, sign_exponent: sign | (exponent & 0x7FFF) }
@@ -545,13 +535,11 @@ impl F80 {
 }
 
 /// 上位 64 ビット。
-#[flux_rs::spec(fn(u128) -> u64)]
 const fn high(value: u128) -> u64 {
     low(value >> 64)
 }
 
 /// 下位 64 ビット。
-#[flux_rs::spec(fn(u128) -> u64)]
 pub(crate) const fn low(value: u128) -> u64 {
     let [a, b, c, d, e, f, g, h, ..] = value.to_le_bytes();
     u64::from_le_bytes([a, b, c, d, e, f, g, h])
@@ -561,7 +549,6 @@ pub(crate) const fn low(value: u128) -> u64 {
 /// 128 ビットの割り算 (商、余り)。除数は整数ビットの立った仮数で 0 にならない (0 なら (0, 0))。
 /// Kani の証明では、どんな (商、余り) でも止まらないことを確かめるため、任意の値に置き換える
 /// (u128 の割り算は Kani では解けない大きさになる)。
-#[flux_rs::spec(fn(u128, u128) -> (u128, u128))]
 fn wide_divide(dividend: u128, divisor: u128) -> (u128, u128) {
     (dividend.checked_div(divisor).unwrap_or(0), dividend.checked_rem(divisor).unwrap_or(0))
 }
@@ -573,7 +560,6 @@ fn wide_divide(dividend: u128, divisor: u128) -> (u128, u128) {
 /// - 後: `n` の平方根の整数部 (根の平方は `n` 以下、根 + 1 の平方は `n` より大きい) @test(isqrt_is_the_floor_root)
 ///
 /// 篩型で絞らない: 根は繰り返しで一桁ずつ求めるので篩型の検査器は追えない (性質は試験 isqrt_is_the_floor_root が確かめる)
-#[flux_rs::spec(fn(u128) -> u128)]
 const fn isqrt(n: u128) -> u128 {
     let mut rest = n;
     let mut root = 0u128;

@@ -35,7 +35,6 @@ pub(super) struct BlitInput {
 }
 
 /// ブリット系の転送の入り口の処理: 面と矩形とパターンを作り、白黒と色の組を決める。
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, [u32; 8], bool) -> Result<BlitInput, End>)]
 pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 8], use_pattern: bool) -> Result<BlitInput, End> {
     let [dc, x, y, width, height, source_dc, source_x, source_y] = args;
     let target = draw_target(ctx, api, dc)?;
@@ -57,7 +56,6 @@ pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 
 ///
 /// 篩型で絞らない: 位置はどの値でも (あふれは端の値で止める)
 #[must_use]
-#[flux_rs::spec(fn(Area, Area, (i64, i64)) -> Area)]
 pub(super) fn within_source(area: Area, bounds: Area, (dx, dy): (i64, i64)) -> Area {
     area.intersect(bounds.shift(dx.saturating_neg(), dy.saturating_neg()))
 }
@@ -203,7 +201,6 @@ pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
 /// - 変える: なし
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (確かめるだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<Reply>)]
 pub(super) fn nothing_to_stretch(dc: u32, width: u32, height: u32) -> Option<Reply> {
     if dc == 0 {
         return Some(Reply::Return(FALSE));
@@ -306,7 +303,6 @@ impl Vertex {
     /// # 契約
     /// - 後: 位置と、青・緑・赤・アルファの順の色 @test(sake::guests gdigrad::the_default_host_matches_windows)
     /// - 変える: なし
-    #[flux_rs::spec(fn(&[u8; 16]) -> Vertex)]
     const fn read(bytes: &[u8; 16]) -> Vertex {
         let [x0, x1, x2, x3, y0, y1, y2, y3, r0, r1, g0, g1, b0, b1, a0, a1] = *bytes;
         Vertex {
@@ -323,7 +319,6 @@ impl Vertex {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 語はどの値でも (0 の長さは始めの色)
-#[flux_rs::spec(fn(u16, u16, i64, i64) -> u8)]
 pub(super) fn ramp(from: u16, to: u16, at: i64, span: i64) -> u8 {
     let step = i64::from(to).wrapping_sub(i64::from(from)).wrapping_mul(at);
     let moved = if span <= 0 { 0 } else { floor_div(step, span) };
@@ -495,7 +490,6 @@ pub(super) struct ScaledBlit<'a> {
 }
 
 /// 転送先の 1 画素に対応する転送元の区間を、一軸ずつ求める。
-#[flux_rs::spec(fn(i64, i64, i64, u32, bool) -> Result<std::ops::Range<i64>, End>)]
 pub(super) fn scaled_span(at: i64, src: i64, dst: i64, mode: u32, other_unscaled: bool) -> Result<std::ops::Range<i64>, End> {
     if matches!(mode, 1 | 2) && src > dst {
         let edge = |i: i64| i.checked_mul(src).and_then(|v| v.checked_div(dst)).ok_or(state("写像"));
@@ -514,7 +508,6 @@ pub(super) fn scaled_span(at: i64, src: i64, dst: i64, mode: u32, other_unscaled
 }
 
 /// 転送先の一点に対応する色を求める。縮む方向ではモードに従って畳む。
-#[flux_rs::spec(fn(&ScaledBlit, u32, u32) -> Result<u32, End>)]
 pub(super) fn scaled_pixel(job: &ScaledBlit<'_>, px: u32, py: u32) -> Result<u32, End> {
     let col = i64::from(px).checked_sub(job.area.left).ok_or(state("画素の位置"))?;
     let row = i64::from(py).checked_sub(job.area.top).ok_or(state("画素の位置"))?;

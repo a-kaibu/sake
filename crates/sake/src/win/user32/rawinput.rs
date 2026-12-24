@@ -49,7 +49,6 @@ const WIDER_HEADER: u32 = 8;
 /// - 後: 各語のリトルエンディアンの並び @test(sake::guests rawmsg::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(&[u32]) -> Vec<u8>)]
 fn bytes_of(words: &[u32]) -> Vec<u8> {
     words.iter().flat_map(|word| word.to_le_bytes()).collect()
 }
@@ -172,7 +171,6 @@ enum Answer {
 /// - 後: 使えないハンドルは入れ物があれば大きさに 8 を足し、足りない大きさは要る大きさに 8 を足して失敗する。入れ物が無ければ要る大きさ @kani(raw_data_answers) @test(sake::guests rawmsg::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (溢れは 2^32 で回る)
-#[flux_rs::spec(fn(Option<u32>, bool, u32) -> Answer)]
 const fn data_answer(needed: Option<u32>, buffer: bool, room: u32) -> Answer {
     match (needed, buffer) {
         (None, true) => Answer::Invalid(Some(room.wrapping_add(WIDER_HEADER))),

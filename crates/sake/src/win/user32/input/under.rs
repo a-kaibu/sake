@@ -32,7 +32,6 @@ enum Under {
 /// - 後: 並びの最も前の点を含むウィンドウから、点を含む最も前の子へ、無くなるまで降りた先。マウスを通す Static ([`super::super::control::Mouse::Through`]) と、止めたゲストのクラスの子とコントロールは無いものとし、受け方を測っていない子の上ならその親 @test(the_pointer_reaches_the_deepest_shown_child)
 ///
 /// 篩型で絞らない: 並びはどの長さでも (空なら `None`)
-#[flux_rs::spec(fn<F>(&[Hwnd], F) -> Option<Hwnd>)]
 fn deepest<'w, F: Fn(Hwnd) -> Option<Pane<'w>>>(order: &[Hwnd], pane: F) -> Option<Hwnd> {
     let mut at = order.iter().copied().find(|hwnd| pane(*hwnd).is_some())?;
     loop {

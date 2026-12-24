@@ -19,7 +19,6 @@ impl Columns {
     /// - 後: 面の中の `range` の列だけを持ち、続く長さは、テクセルの列が 1 ずつ増える列の数 (自分を含む) @test(runs_are_the_columns_that_step_by_one)
     ///
     /// 篩型で絞らない: 列はどの値でも (表の外は読まない)
-    #[flux_rs::spec(fn<F>(std::ops::Range<usize>, u16, F) -> Self)]
     pub(super) fn of<F: Fn(u16) -> Option<usize>>(range: Range<usize>, width: u16, column: F) -> Self {
         let mut reads: Vec<(Option<usize>, usize)> = (0..width).skip(range.start).take(range.len()).map(|x| (column(x), 0)).collect();
         // 右の隣の (列, 続く長さ)。
@@ -38,7 +37,6 @@ impl Columns {
     /// - 後: 表の終わりまで。表の外なら空 @test(runs_are_the_columns_that_step_by_one)
     ///
     /// 篩型で絞らない: 列はどの値でも (表の外は空)
-    #[flux_rs::spec(fn(&Self, usize) -> &[(Option<usize>, usize)])]
     pub(super) fn from(&self, x: usize) -> &[(Option<usize>, usize)] {
         x.checked_sub(self.first).and_then(|at| self.reads.get(at..)).unwrap_or_default()
     }

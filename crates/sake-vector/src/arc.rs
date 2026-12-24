@@ -45,7 +45,6 @@ struct Turn {
 /// - 後: 内積と外積 @test(sake::guests d2dgeom::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn([Real; 2], [Real; 2]) -> (Real, Real))]
 fn products([ax, ay]: Point, [bx, by]: Point) -> (Real, Real) {
     (ax * bx + ay * by, ax * by - ay * bx)
 }
@@ -57,7 +56,6 @@ impl Turn {
     /// - 後: 四分の一周ごとに一つの等分 @test(sake::guests d2dgeom::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn([[Real; 2]; 2], bool, bool) -> Turn)]
     fn new(ends: [Point; 2], clockwise: bool, large: bool) -> Turn {
         let [from, to] = ends;
         let (cosine, sine) = products(from, to);
@@ -83,7 +81,6 @@ impl Turn {
     /// - 後: 等分の角の四分の一の正接の 4/3。角が無ければ 0 @test(sake::guests d2dgeom::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(&Self) -> Real)]
     fn reach(&self) -> Real {
         let [cosine, _] = self.part;
         let middle = Real::HALF * (Real::ONE + cosine);
@@ -100,7 +97,6 @@ impl Turn {
     /// - 後: 等分の数だけのベジェ @test(sake::guests d2dgeom::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(&Self, [Real; 6], bool, [Real; 2]) -> Vec<Piece>)]
     fn curves(&self, ellipse: Matrix, clockwise: bool, end: Point) -> Vec<Piece> {
         let reach = if clockwise { self.reach() } else { -self.reach() };
         let ahead = |[x, y]: Point| [-(reach * y), reach * x];
@@ -123,7 +119,6 @@ impl Arc {
     /// - 後: 等分ごとのベジェ。始めと終わりが同じなら線は無く、どちらかの半径が 0 なら、引く点も終わりの点にあるベジェ。届かない半径は、届くまで両方を同じ割合で伸ばす @test(sake::guests d2dgeom::the_default_host_matches_windows) @test(sake::guests d2dedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(&Self, [Real; 2]) -> Vec<Piece>)]
     pub fn pieces(&self, [left, top]: Point) -> Vec<Piece> {
         let ([right, bottom], [mut across, mut down]) = (self.end, self.radii.map(Real::abs));
         let (x, y) = (Real::HALF * (right - left), Real::HALF * (bottom - top));
@@ -159,7 +154,6 @@ impl Arc {
 /// - 後: 引く点を、両端から三分の二だけ寄せた三次のベジェ @test(sake::guests d2dgeom::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn([Real; 2], [[Real; 2]; 2]) -> Piece)]
 #[must_use]
 pub fn raised_quadratic([x, y]: Point, [[px, py], [far, low]]: [Point; 2]) -> Piece {
     let share = Real::of(2.0) / Real::of(3.0);

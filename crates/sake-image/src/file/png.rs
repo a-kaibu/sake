@@ -40,7 +40,6 @@ impl Color {
     /// - 後: 1 から 4 @test(pictures_match_the_measured_files)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn samples(self) -> u32 {
         match self {
             Color::Gray | Color::Index => 1,
@@ -80,7 +79,6 @@ impl<'a> Chunks<'a> {
     /// - 後: 見出しとパレットは初め、透明色と解像度は終わりの塊。途中で終わる塊は、初めの画素の塊だけがあるだけ残る @test(pictures_match_the_measured_files)
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-    #[flux_rs::spec(fn(&[u8]) -> Result<Self, Fault>)]
     fn read(data: &'a [u8]) -> Result<Chunks<'a>, Fault> {
         let mut found = Chunks::default();
         let mut started = false;
@@ -127,7 +125,6 @@ impl<'a> Chunks<'a> {
     /// - 後: 索引の絵 (`colored`) は、終わりに初めのパレットの塊を読み直すので、その検査の数の後 (塊が無ければ 12)。ほかは初めの画素の塊の名前の後 @test(files_tell_where_they_are_read)
     ///
     /// 篩型で絞らない: 塊はどこにあっても
-    #[flux_rs::spec(fn(&Self, bool) -> usize)]
     fn rest(&self, colored: bool) -> usize {
         if colored {
             self.colors.saturating_add(NAMED).saturating_add(self.palette.map_or(0, <[u8]>::len)).saturating_add(4)
@@ -142,7 +139,6 @@ impl<'a> Chunks<'a> {
     /// - 後: 画素の塊が一つで、次の塊の名前までを一度に読めれば、その終わり。ほかは終わりを答えない @test(files_tell_where_they_are_read)
     ///
     /// 篩型で絞らない: 塊はどれでも
-    #[flux_rs::spec(fn(&Self) -> Reads)]
     fn reads(&self) -> Reads {
         let end = self.end.filter(|end| self.seams.len() == 1 && end.saturating_sub(self.start) <= PORTION);
         Reads::Ahead { end: end.and_then(|end| u64::try_from(end).ok()) }
@@ -172,7 +168,6 @@ impl<'a> Chunks<'a> {
 /// - 後: 画素が壊れていても、残った行のある絵と、初めの画素の塊の名前の後の位置 @test(pictures_match_the_measured_files) @test(files_tell_where_they_are_read)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-#[flux_rs::spec(fn(&[u8]) -> Result<(Picture, u64), Unread>)]
 pub(super) fn read(data: &[u8]) -> Result<(Picture, u64), Unread> {
     let found = Chunks::read(data)?;
     let Some([w0, w1, w2, w3, h0, h1, h2, h3, depth, kind, _, _, laced]) = found.header else { return Err(Fault::Header.into()) };
@@ -216,7 +211,6 @@ pub(super) fn read(data: &[u8]) -> Result<(Picture, u64), Unread> {
 /// - 後: 単位がメートルなら 0.0254 を掛けて単精度に丸めた数、塊が無いか単位が違えば 96 @test(pictures_match_the_measured_files)
 ///
 /// 篩型で絞らない: 塊はどのバイト列でも
-#[flux_rs::spec(fn(Option<[u8; 9]>) -> [f64; 2])]
 fn resolution(density: Option<[u8; 9]>) -> [f64; 2] {
     match density {
         Some([x0, x1, x2, x3, y0, y1, y2, y3, 1]) => {
@@ -232,7 +226,6 @@ fn resolution(density: Option<[u8; 9]>) -> [f64; 2] {
 /// - 後: 2 の 29 乗より 1 大きい数を掛けて引き戻すと、53 ビットの下の 29 ビットが丸めて落ちる @test(meters_are_rounded_to_single_precision)
 ///
 /// 篩型で絞らない: 解像度は 2 の 32 乗より小さい
-#[flux_rs::spec(fn(f64) -> f64)]
 pub(super) const fn single(value: f64) -> f64 {
     let scaled = value * 536_870_913.0;
     scaled - (scaled - value)
@@ -245,7 +238,6 @@ pub(super) const fn single(value: f64) -> f64 {
 /// - 後: 3 バイトずつの色。透明度の塊より後の色は不透明 @test(pictures_match_the_measured_files)
 ///
 /// 篩型で絞らない: 塊はどのバイト列でも (拒む)
-#[flux_rs::spec(fn(Option<&[u8]>, &[u8]) -> Option<Palette>)]
 fn indexed(palette: Option<&[u8]>, alphas: &[u8]) -> Option<Palette> {
     let mut colors = Vec::new();
     let mut alphas = alphas.iter().copied();
@@ -262,7 +254,6 @@ fn indexed(palette: Option<&[u8]>, alphas: &[u8]) -> Option<Palette> {
 /// - 後: 標本ごとの 16 ビット。16 ビットより浅い灰色は 1 バイトの塊も 2 バイトを超える塊も受け、8 ビットの三色は下のバイトだけを見る @test(pictures_match_the_measured_files)
 ///
 /// 篩型で絞らない: 塊はどのバイト列でも (拒む)
-#[flux_rs::spec(fn(Color, u8, &[u8]) -> Option<[u16; 3]>)]
 fn key(color: Color, depth: u8, clear: &[u8]) -> Option<[u16; 3]> {
     match color {
         Color::Gray => {
@@ -297,7 +288,6 @@ impl Layout {
     /// - 後: 答える形式。透明色のある灰色は索引 (16 ビットなら Rgba64)、透明色のある三色は透明度つき。三色の透明色は 6 バイトだけを受ける @test(pictures_match_the_measured_files)
     ///
     /// 篩型で絞らない: 塊はどのバイト列でも
-    #[flux_rs::spec(fn(Color, u8, Option<&[u8]>) -> Result<Self, Fault>)]
     fn new(color: Color, depth: u8, clear: Option<&[u8]>) -> Result<Layout, Fault> {
         let key = clear.and_then(|clear| key(color, depth, clear));
         let format = match (color, depth, key) {
@@ -326,7 +316,6 @@ impl Layout {
     /// - 後: 0 から白までの段。透明色の下のビットの段は透明な黒 @test(pictures_match_the_measured_files)
     ///
     /// 篩型で絞らない: 並べ方はどれでも
-    #[flux_rs::spec(fn(&Self) -> Option<Palette>)]
     fn gray_palette(&self) -> Option<Palette> {
         let (Format::Index(depth), Some([key, _, _])) = (self.format, self.key) else { return None };
         let last = depth.mask();
@@ -344,7 +333,6 @@ impl Layout {
     /// - 後: 1 バイトに収まる画素と灰色はそのまま、三色は青から (16 ビットは赤から、小さい桁を先に)、透明色の画素の透明度は 0 @test(pictures_match_the_measured_files)
     ///
     /// 篩型で絞らない: 行はどのバイト列でも
-    #[flux_rs::spec(fn(&Self, &[u8]) -> Vec<u8>)]
     fn row(&self, line: &[u8]) -> Vec<u8> {
         let mut out = Vec::with_capacity(line.len());
         let seen = |pixel: [u16; 3]| if self.key == Some(pixel) { 0 } else { 0xff };
@@ -409,7 +397,6 @@ impl Layout {
 /// - 後: ビット数の積を 8 で割って切り上げた数 @test(pictures_match_the_measured_files)
 ///
 /// 篩型で絞らない: 幅はどの値でも (拒む)
-#[flux_rs::spec(fn(u32, u32) -> Result<usize, Fault>)]
 fn row_len(width: u32, bits: u32) -> Result<usize, Fault> {
     usize::try_from(u64::from(width).wrapping_mul(u64::from(bits)).div_ceil(8)).map_err(|_| Fault::Pixels)
 }
@@ -436,7 +423,6 @@ type Runs = Vec<(usize, usize)>;
 /// - 後: `at` 以下で最も後の区切り。並びの終わりなら、次は 0 @test(errors_past_a_row_lose_it_within_a_portion)
 ///
 /// 篩型で絞らない: 並びはどの値でも
-#[flux_rs::spec(fn(&Runs, usize) -> (usize, usize))]
 fn moved(runs: &Runs, at: usize) -> (usize, usize) {
     let mut start = 0_usize;
     for &(line, count) in runs {
@@ -458,7 +444,6 @@ fn moved(runs: &Runs, at: usize) -> (usize, usize) {
 /// - 後: 誤りがあれば、それを見つけた回より前に移した行だけ。絵が揃った後の誤りは見つけない @test(errors_past_a_row_lose_it_within_a_portion)
 ///
 /// 篩型で絞らない: 並びはどの値でも
-#[flux_rs::spec(fn(&Chunks, &Runs) -> (Vec<u8>, Taken))]
 fn unpacked(found: &Chunks<'_>, runs: &Runs) -> (Vec<u8>, Taken) {
     let (whole, _) = moved(runs, usize::MAX);
     let room = runs.iter().map(|&(line, _)| line).max().unwrap_or(0).saturating_add(SPARE);
@@ -490,7 +475,6 @@ fn unpacked(found: &Chunks<'_>, runs: &Runs) -> (Vec<u8>, Taken) {
 /// - 後: 流れが決まりどおりに終われば、途中までの行の残りは 0。ほかは、丸ごと移した行だけ @test(errors_past_a_row_lose_it_within_a_portion) @test(pictures_match_the_measured_files)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
-#[flux_rs::spec(fn(&Chunks, Size, u32) -> Result<Rows, Fault>)]
 fn straight(found: &Chunks<'_>, size: Size, bits: u32) -> Result<Rows, Fault> {
     let len = row_len(size.width, bits)?;
     let line = len.saturating_add(1);
@@ -517,7 +501,6 @@ fn straight(found: &Chunks<'_>, size: Size, bits: u32) -> Result<Rows, Fault> {
 /// - 後: 1 画素のバイト数。1 バイトに満たなければ 1 @test(pictures_match_the_measured_files)
 ///
 /// 篩型で絞らない: ビット数はどの値でも
-#[flux_rs::spec(fn(u32) -> Result<usize, Fault>)]
 fn step(bits: u32) -> Result<usize, Fault> {
     usize::try_from(bits.div_ceil(8)).map_err(|_| Fault::Pixels)
 }
@@ -528,7 +511,6 @@ fn step(bits: u32) -> Result<usize, Fault> {
 /// - 後: 行の頭の種類 0 から 4 の決まりで戻した行。ほかの種類は 0 とみなす @test(filters_are_undone)
 ///
 /// 篩型で絞らない: データはどのバイト列でも
-#[flux_rs::spec(fn(&[u8], usize, usize) -> Vec<Vec<u8>>)]
 fn unfiltered(data: &[u8], len: usize, step: usize) -> Vec<Vec<u8>> {
     let mut rows: Vec<Vec<u8>> = Vec::new();
     let mut above = vec![0; len];
@@ -559,7 +541,6 @@ fn unfiltered(data: &[u8], len: usize, step: usize) -> Vec<Vec<u8>> {
 /// - 後: 左 + 上 - 左上 に最も近い値。同じ近さなら左、上、左上の順 @kani(the_nearest_neighbor_is_chosen)
 ///
 /// 篩型で絞らない: バイトはどの値でも
-#[flux_rs::spec(fn(u8, u8, u8) -> u8)]
 pub(super) const fn nearest(left: u8, up: u8, corner: u8) -> u8 {
     let (by_left, by_up) = (up.abs_diff(corner), left.abs_diff(corner));
     // 左上が二つの間にあるときだけ、左上の遠さは二つの差になる。ほかでは和で、選ばれない。

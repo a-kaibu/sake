@@ -38,7 +38,6 @@ pub struct Stroke {
 /// - 後: 実線は空、他は点と間の長さ @kani(d2d_stroke_styles) @test(sake::guests d2dfact::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<&[Real]>)]
 #[must_use]
 pub const fn pattern(style: u32) -> Option<&'static [Real]> {
     const DOT: Real = Real::ZERO;
@@ -59,7 +58,6 @@ pub const fn pattern(style: u32) -> Option<&'static [Real]> {
 /// - 後: 列挙の値が全て知っている番号で、自分で決めた点線なら並びが空でなく、決まった点線なら並びが NULL なら `true` (決まった点線は、NULL なら個数を見ず、NULL でない並びは 0 個でも断る)。尖りの限りとずれはどの値でもよい @kani(d2d_stroke_styles) @test(sake::guests d2dfact::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn([u32; 7], bool, u32) -> bool)]
 #[must_use]
 pub const fn acceptable([start, end, dash, join, _, style, _]: Properties, given: bool, count: u32) -> bool {
     start <= LAST_SHAPE && end <= LAST_SHAPE && dash <= LAST_SHAPE && join <= LAST_SHAPE && style <= CUSTOM && given == (style == CUSTOM) && (style != CUSTOM || count != 0)
@@ -73,7 +71,6 @@ impl Stroke {
     /// - 後: 記述の値をそのまま持ち、決まった点線は [`pattern`] の長さを持つ書式 @test(sake::guests d2dfact::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-    #[flux_rs::spec(fn([u32; 7], Vec<u32>) -> Self)]
     #[must_use]
     pub fn new([start, end, dash, join, miter, style, offset]: Properties, custom: Vec<u32>) -> Stroke {
         let dashes = pattern(style).map_or(custom, |dashes| dashes.iter().map(|dash| dash.bits()).collect());

@@ -30,7 +30,6 @@ struct End {
 
 impl End {
     /// 位置 `spot` の端。縦に長い線 (`steep`) なら縦が長い向き。
-    #[flux_rs::spec(fn(Spot, bool) -> End)]
     const fn of((x, y): Spot, steep: bool) -> End {
         let (along, aside) = if steep { (y, x) } else { (x, y) };
         End { along, aside, rest: Real::ZERO }
@@ -42,7 +41,6 @@ impl End {
     /// - 後: 短い向きの位置は、単精度で求めた値の整数の部分と端数に分ける @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(Self, i32, Real) -> End)]
     fn cut_along(self, edge: i32, slope: Real) -> End {
         let place = Real::from_int(edge.wrapping_sub(self.along)) * slope + Real::from_int(self.aside);
         let aside = place.floored();
@@ -55,7 +53,6 @@ impl End {
     /// - 後: 長い向きへ、単精度で求めた長さの整数の部分だけ動く。端数はそのまま残る @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(Self, i32, Real) -> End)]
     fn cut_aside(self, edge: i32, inverse: Real) -> End {
         let moved = (Real::from_int(edge) - (Real::from_int(self.aside) + self.rest)) * inverse;
         End { along: self.along.wrapping_add(moved.floored()), aside: edge, rest: self.rest }
@@ -67,7 +64,6 @@ impl End {
     /// - 後: 単精度で求めた値の整数の部分 @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Self, i32, Real) -> i32)]
     fn aside_at(&self, at: i32, slope: Real) -> i32 {
         (Real::from_int(at.wrapping_sub(self.along)) * slope + Real::from_int(self.aside) + self.rest).floored()
     }
@@ -79,7 +75,6 @@ impl End {
 /// - 後: `at` から半画素より手前には無く、半画素以上は先に無い 16 の倍数 @kani(gdiplus_trace_centers)
 ///
 /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
-#[flux_rs::spec(fn(i32) -> i32)]
 const fn center(at: i32) -> i32 {
     at.wrapping_add(HALF - 1) & !(PIXEL - 1)
 }
@@ -90,7 +85,6 @@ const fn center(at: i32) -> i32 {
 /// - 後: 差の絶対値の和が半画素より小さければ真。境では、長い向きと短い向きの先の角だけが中 @kani(gdiplus_trace_diamond)
 ///
 /// 篩型で絞らない: 差はどの値でも
-#[flux_rs::spec(fn(i32, i32) -> bool)]
 const fn in_diamond(along: i32, aside: i32) -> bool {
     let away = along.unsigned_abs().saturating_add(aside.unsigned_abs());
     away < HALF.unsigned_abs() || (along == 0 && aside == HALF) || (aside == 0 && along == HALF)
@@ -103,7 +97,6 @@ impl End {
     /// - 後: 始めは、端が画素の中心を過ぎて菱形の外なら次の画素。終わりは、端が画素の中心に届かず菱形の外なら前の画素 @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
-    #[flux_rs::spec(fn(&Self) -> (i32, i32))]
     const fn pixels(&self) -> (i32, i32) {
         let near = center(self.along);
         let outside = !in_diamond(self.along.wrapping_sub(near), self.aside.wrapping_sub(center(self.aside)));
@@ -172,7 +165,6 @@ impl Kept {
     /// - 後: 両端とも、絵の始めの画素の半画素前から、終わりの画素の中心の半画素後までに入る。短い向きは、線が絵へ向かう側の端だけを切る @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(End, End, Real, (u32, u32)) -> Option<Kept>)]
     fn of(mut from: End, mut to: End, slope: Real, (length, limit): (u32, u32)) -> Option<Kept> {
         const LEAST: i32 = HALF.wrapping_neg();
         let edge = |side: u32| side.cast_signed().wrapping_mul(PIXEL).wrapping_sub(HALF);
@@ -209,7 +201,6 @@ impl Kept {
 /// - 後: 空なら `x` だけ、他は `row` と `x` を含む最も狭い範囲 @test(sake::guests gdipdraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 画素の位置はどの値でも (始まりが終わりを超えないことは範囲の型が決める)
-#[flux_rs::spec(fn(&Range<u32>, u32) -> Range<u32>)]
 const fn with(row: &Range<u32>, x: u32) -> Range<u32> {
     let next = x.wrapping_add(1);
     let after = if next < x { x } else { next };
@@ -228,7 +219,6 @@ const fn with(row: &Range<u32>, x: u32) -> Range<u32> {
 /// - 後: 絵の行の数だけの並び @test(sake::guests gdipdraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はゲストの値でどの値でも
-#[flux_rs::spec(fn(Spot, Spot, (u32, u32)) -> Option<Vec<Range<u32>>>)]
 pub(super) fn trace(from: Spot, to: Spot, size: (u32, u32)) -> Option<Vec<Range<u32>>> {
     if from == to {
         return None;

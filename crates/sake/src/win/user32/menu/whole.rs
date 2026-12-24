@@ -79,7 +79,6 @@ impl Whole {
     /// - 後: `mask` の旗のある欄は `from` のもの、他は前のまま @kani(user_menu_whole_fields)
     ///
     /// 篩型で絞らない: 欄と旗はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self, Whole, u32) -> Whole)]
     const fn replaced(self, from: Whole, mask: u32) -> Whole {
         Whole {
             style: if mask & MIM_STYLE != 0 { from.style } else { self.style },
@@ -96,7 +95,6 @@ impl Whole {
     /// - 後: dwStyle・cyMax・hbrBack・dwContextHelpID・dwMenuData の順の欄 @kani(user_menu_whole_fields)
     ///
     /// 篩型で絞らない: 語はどの値でも (写すだけ)
-    #[flux_rs::spec(fn([u32; 5]) -> Whole)]
     const fn of(words: [u32; 5]) -> Whole {
         let [style, max_height, background, help, data] = words;
         Whole { style, max_height, background, help, data }
@@ -108,7 +106,6 @@ impl Whole {
     /// - 後: [`Self::of`] へ渡した語 @kani(user_menu_whole_fields)
     ///
     /// 篩型で絞らない: 語はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self) -> [u32; 5])]
     const fn words(self) -> [u32; 5] {
         [self.style, self.max_height, self.background, self.help, self.data]
     }
@@ -129,7 +126,6 @@ impl Whole {
 /// - 後: cbSize が 28 で、知らない旗が無く、様式を書くなら知らない様式のビットも無ければ真 @kani(user_menu_whole_header)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> bool)]
 const fn sound(size: u32, mask: u32, style: u32) -> bool {
     size == MENUINFO_LEN && mask & !MIM_ALL == 0 && (mask & MIM_STYLE == 0 || style & !MNS_ALL == 0)
 }
@@ -140,7 +136,6 @@ const fn sound(size: u32, mask: u32, style: u32) -> bool {
 /// - 後: 灰色でも選べなくもないか、GMDI_USEDISABLED があれば真 @kani(user_menu_default_usable)
 ///
 /// 篩型で絞らない: 状態と旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 const fn usable(state: u32, flags: u32) -> bool {
     state & (MFS_GRAYED | MFS_DISABLED) == 0 || flags & GMDI_USEDISABLED != 0
 }
@@ -153,7 +148,6 @@ impl Menus {
     /// - 後: 既定の項目。GMDI_GOINTOPOPUPS なら、サブメニューの中 (入れ子も) に答えるものがあればそれ @test(sake::guests menudefault::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルと旗はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> Option<(u32, &Item)>)]
     fn default_item(&self, handle: u32, flags: u32) -> Option<(u32, &Item)> {
         // サブメニューは輪にならない (Menus::holds_itself) ので、下りる繰り返しは終わる。
         let mut best = None;

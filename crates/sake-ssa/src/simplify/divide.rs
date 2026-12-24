@@ -31,7 +31,6 @@ pub struct UnsignedMagic<W = u32> {
 #[must_use]
 ///
 /// 篩型で絞らない: 除数はどの値でも (2 の冪か小さい値は拒み、他は掛ける数を作る)
-#[flux_rs::spec(fn(W) -> Option<UnsignedMagic<W>>)]
 pub fn unsigned_magic<W: Word>(divisor: W) -> Option<UnsignedMagic<W>> {
     let d: u128 = divisor.into();
     if d < 3 || d.is_power_of_two() {
@@ -66,7 +65,6 @@ pub fn unsigned_magic<W: Word>(divisor: W) -> Option<UnsignedMagic<W>> {
 #[must_use]
 ///
 /// 篩型で絞らない: 除数はどの値でも (絶対値が 2 の冪か小さい値は拒み、他は掛ける数を作る)
-#[flux_rs::spec(fn(W) -> Option<(W, u32)>)]
 pub fn signed_magic<W: Word>(divisor: W) -> Option<(W, u32)> {
     let ad = divisor.signed().unsigned_abs();
     if ad < 3 || ad.is_power_of_two() {

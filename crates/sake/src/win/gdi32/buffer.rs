@@ -37,7 +37,6 @@ impl Buffer {
     /// - 後: ゲストへ渡すハンドル @test(sake::guests bufpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (返すだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(in crate::win) const fn dc(&self) -> u32 {
         self.lent.handle()
     }

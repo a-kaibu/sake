@@ -95,7 +95,6 @@ impl LockWaits {
 /// - 後: 排他の旗があれば排他、無ければ共有。待たない旗があれば真 @kani(lock_flags_choose_the_hold) @test(sake::guests overlap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ビットの検査は Flux で追えない (docs/flux.md)
-#[flux_rs::spec(fn(u32) -> (Hold, bool))]
 const fn asked(flags: u32) -> (Hold, bool) {
     let hold = if flags & LOCKFILE_EXCLUSIVE_LOCK != 0 { Hold::Exclusive } else { Hold::Shared };
     (hold, flags & LOCKFILE_FAIL_IMMEDIATELY != 0)
@@ -108,7 +107,6 @@ const fn asked(flags: u32) -> (Hold, bool) {
 /// - 後: [`lockable`] の答え @test(sake::guests overlap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Lockable, End>)]
 fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Lockable, End> {
     let target = lockable(ctx, api, handle)?;
     match target {

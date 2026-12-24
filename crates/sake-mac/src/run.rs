@@ -92,7 +92,6 @@ pub fn run<H: Clock + Console + Control, X: WideExecutor<Cpu, Exit = Exit>, S: S
 /// - 後: ファイルの決めたレジスタで、RIP は `entry`、RSP は `pointer` @test(the_registers_come_from_the_file)
 ///
 /// 篩型で絞らない: レジスタの値は全てのビットの並び
-#[flux_rs::spec(fn(Registers, u64, u64) -> Cpu)]
 fn start(registers: Registers, entry: u64, pointer: u64) -> Cpu {
     const ORDER: [Reg; 16] = [Reg::Rax, Reg::Rbx, Reg::Rcx, Reg::Rdx, Reg::Rdi, Reg::Rsi, Reg::Rbp, Reg::Rsp, Reg::R8, Reg::R9, Reg::R10, Reg::R11, Reg::R12, Reg::R13, Reg::R14, Reg::R15];
     let mut cpu = Cpu::new(entry);

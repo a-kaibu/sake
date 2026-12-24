@@ -31,7 +31,6 @@ const TERMINATED: u32 = u32::MAX;
 ///
 /// 篩型で絞らない: 座標はどの値でも (足すだけ)
 #[must_use]
-#[flux_rs::spec(fn(i32, i32, (i32, i32)) -> [i32; 4])]
 pub(super) const fn measured(left: i32, top: i32, (width, height): (i32, i32)) -> [i32; 4] {
     [left, top, left.wrapping_add(width), top.wrapping_add(height)]
 }
@@ -43,7 +42,6 @@ pub(super) const fn measured(left: i32, top: i32, (width, height): (i32, i32)) -
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(&[u8]) -> bool)]
 pub(super) fn plain(text: &[u8]) -> bool {
     !text.is_empty() && text.iter().all(|byte| !byte.is_ascii_control() && *byte != b'&')
 }

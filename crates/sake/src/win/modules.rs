@@ -112,7 +112,6 @@ impl Contents {
     /// - 後: 中身のバイト列 (写さない) @test(sake::dll dll::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (返すだけ)
-    #[flux_rs::spec(fn(&Contents) -> &[u8])]
     fn bytes(&self) -> &[u8] {
         match self {
             Contents::Runtime(bytes) => bytes,
@@ -134,7 +133,6 @@ pub(in crate::win) const KERNELBASE_PATH: &str = r"C:\Windows\System32\KERNELBAS
 
 /// sake の C のランタイムの DLL の中身。KnownDLLs と同じく、実行ファイルと同じ所の同じ名前の
 /// DLL より先に使う。
-#[flux_rs::spec(fn(&str) -> Option<&[u8]>)]
 pub(super) fn runtime(name: &str) -> Option<&'static [u8]> {
     sake_crt::RUNTIMES.iter().find(|(runtime, _)| *runtime == name).map(|(_, bytes)| *bytes)
 }
@@ -146,13 +144,11 @@ pub(super) fn runtime(name: &str) -> Option<&'static [u8]> {
 /// - 後: [`runtime`] にも [`api::Dll::named`] にもある名前なら真 @test(sake::guests loadpairs::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの文字列でも (探すだけ)
-#[flux_rs::spec(fn(&str) -> bool)]
 pub(super) fn table_runtime(name: &str) -> bool {
     runtime(name).is_some() && api::Dll::named(name).is_some()
 }
 
 /// 読み込める DLL: 実行ファイルと同じ所の DLL と、sake の C のランタイム (同じ名前なら C のランタイム)。
-#[flux_rs::spec(fn(&[crate::run::Library]) -> Libraries)]
 pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
     let mut libraries: Libraries = beside
         .iter()
@@ -198,7 +194,6 @@ pub(super) fn file_name(module: &str) -> Cow<'_, str> {
 /// - 後: 含む最初のイメージの基底・RVA・記録。無ければ `None`。範囲はアドレス 0 へ折り返さない @test(first_guest_image_contains_only_its_mapped_span)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn<T, I>(u32, I) -> Option<(u32, u32, T)>)]
 fn containing_image<T, I: IntoIterator<Item = (u32, u32, T)>>(at: u32, images: I) -> Option<(u32, u32, T)> {
     images.into_iter().find_map(|(base, size, record)| {
         let rva = at.checked_sub(base)?;
@@ -244,7 +239,6 @@ impl Windows {
     /// - 後: [`Windows::beside_exe`] の DLL の import のモジュールの名前を、重ならないように現れた順に @test(sake::dll dll::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(&Self, &[crate::pe::Import]) -> Vec<String>)]
     pub(super) fn beside_exe_imports(&self, imports: &[crate::pe::Import]) -> Vec<String> {
         let mut needed: Vec<String> = Vec::new();
         for import in imports {
@@ -324,7 +318,6 @@ impl Windows {
     }
 
     /// 最後につけた、置いた順の番号。
-    #[flux_rs::spec(fn(&Self) -> u32)]
     fn last_placed(&self) -> u32 {
         self.core.modules.iter().map(|loaded| loaded.placed).max().unwrap_or(0)
     }
@@ -476,7 +469,6 @@ impl Windows {
     /// - 後: 含むイメージがあればその印 ([`crate::pe::Handlers::allow`]) の答え、無ければ真 @test(sake::guests sehunhandled::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub(super) fn image_allows(&self, at: u32) -> bool {
         self.core.guest_image_at(at).is_none_or(|(_, rva, handlers)| handlers.allow(rva))
     }
@@ -594,7 +586,6 @@ impl Windows {
     }
 
     /// 知らせる関数の `index` 番目が DLL の初期化の関数なら、その DLL の名前。
-    #[flux_rs::spec(fn(&Self, u32) -> Option<&str>)]
     pub(super) fn notice_module(&self, entry: u32) -> Option<&str> {
         self.core.modules.iter().find(|loaded| loaded.entry == Some(entry)).map(|loaded| loaded.name.as_str())
     }
@@ -606,7 +597,6 @@ impl Windows {
 /// - 後: 着く番号を一度ずつ、着いた順に並べる (`edges` の外の番号は続かない) @test(breadth_first_visits_each_level_in_order)
 ///
 /// 篩型で絞らない: 番号は並びの中の位置で、外のものは辿らない
-#[flux_rs::spec(fn(&[usize], &[Vec<usize>]) -> Vec<usize>)]
 pub(super) fn breadth_first(roots: &[usize], edges: &[Vec<usize>]) -> Vec<usize> {
     let mut order: Vec<usize> = Vec::new();
     let mut open: std::collections::VecDeque<usize> = roots.iter().copied().collect();
@@ -631,7 +621,6 @@ impl crate::win::Core {
     /// - 後: 実行ファイルを先に、読み込んだ DLL をその順に調べ、最初に `at` を含む基底・RVA・例外ハンドラの印を返す。無ければ `None` @test(sake::guests sehunhandled::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<(u32, u32, &crate::pe::Handlers)>)]
     pub(in crate::win) fn guest_image_at(&self, at: u32) -> Option<(u32, u32, &crate::pe::Handlers)> {
         let exe = core::iter::once((self.image_base, self.image_size, &self.image_handlers));
         let dlls = self.modules.iter().map(|module| (module.base, module.size, &module.handlers));

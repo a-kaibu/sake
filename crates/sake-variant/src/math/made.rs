@@ -27,7 +27,6 @@ impl Made {
     /// - 後: 種類の 2 バイトと値だけを書く @test(sake::guests varspot::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 種類はどの値でも (バイトに分けるだけ)
-    #[flux_rs::spec(fn(u16, &[u8]) -> Made)]
     #[must_use]
     pub fn value(kind: u16, data: &[u8]) -> Made {
         Made { head: kind.to_le_bytes().to_vec(), data: data.to_vec(), answer: S_OK }
@@ -39,7 +38,6 @@ impl Made {
     /// - 後: 中身の 8 バイト全てを 0 にする @test(sake::guests varspot::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 種類はどの値でも (バイトに分けるだけ)
-    #[flux_rs::spec(fn(u16) -> Made)]
     #[must_use]
     pub fn zero(kind: u16) -> Made {
         Made::value(kind, &[0; 8])
@@ -51,7 +49,6 @@ impl Made {
     /// - 後: 16 バイト全てを書く @kani(oleaut_made_words) @test(sake::guests varspot::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (バイトに分けるだけ)
-    #[flux_rs::spec(fn([u32; 4]) -> Made)]
     #[must_use]
     pub fn whole([kind, spare, low, high]: [u32; 4]) -> Made {
         let pair = |first: u32, second: u32| (u64::from(second) << 32 | u64::from(first)).to_le_bytes().to_vec();
@@ -64,7 +61,6 @@ impl Made {
     /// - 後: 16 バイト全てを書く @test(sake::guests vardecs::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Decimal) -> Made)]
     #[must_use]
     pub fn decimal(value: Decimal) -> Made {
         Made::whole(value.words(DECIMAL))
@@ -76,7 +72,6 @@ impl Made {
     /// - 後: 一つ目の予約の語も 0 にする @test(sake::guests varspot::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self) -> Made)]
     #[must_use]
     pub fn wide(mut self) -> Made {
         self.head.resize(4, 0);
@@ -89,7 +84,6 @@ impl Made {
     /// - 後: 種類の語を 32 ビットの 0 にする @test(sake::guests varspot::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (返すだけ)
-    #[flux_rs::spec(fn(u32, &[u8]) -> Made)]
     #[must_use]
     pub fn failure(answer: u32, data: &[u8]) -> Made {
         Made { head: vec![0; 4], data: data.to_vec(), answer }

@@ -36,7 +36,6 @@ pub struct Moves {
 }
 
 /// 相手 `operand` が ST(i) なら i。
-#[flux_rs::spec(fn(Operand) -> Option<u8>)]
 const fn st(operand: Operand) -> Option<u8> {
     match operand {
         Operand::St(i) => Some(i),
@@ -194,7 +193,6 @@ impl X87Step {
     ///
     /// 篩型で絞らない: ビット数は形ごとの定数
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> Option<u32>)]
     pub const fn stored_bits(self) -> Option<u32> {
         let op = match self.op {
             Unit::X87(op) => op.0,
@@ -261,7 +259,6 @@ impl X87Step {
     ///
     /// 篩型で絞らない: 値の番号はどの値でも (入れ物の中身を並べるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> [Value; 6])]
     pub const fn values(self) -> [Value; 6] {
         let [low, high, top] = self.src;
         [low, high, top, self.offset, self.addr, self.flags]

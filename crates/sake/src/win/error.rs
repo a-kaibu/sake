@@ -49,7 +49,6 @@ impl WinError {
     /// - 後: 番号が `CODE`。ERROR_NOACCESS・ERROR_INVALID_USER_BUFFER・STATUS_GUARD_PAGE_VIOLATION はコンパイルできない @test(codes_keep_their_number)
     ///
     /// 篩型で絞らない: 許さない番号はコンパイル時の assert が拒む
-    #[flux_rs::sig(fn() -> WinError)]
     #[must_use]
     pub const fn code<const CODE: u32>() -> WinError {
         const { assert!(CODE != WinError::NOACCESS.0 && CODE != WinError::INVALID_USER_BUFFER.0 && CODE != WinError::GUARD_PAGE_VIOLATION.0) };
@@ -68,7 +67,6 @@ impl WinError {
     /// - 後: 作ったときの番号 @test(codes_keep_their_number)
     ///
     /// 篩型で絞らない: どの番号もありうる
-    #[flux_rs::sig(fn(self: WinError) -> u32)]
     #[must_use]
     pub const fn number(self) -> u32 {
         self.0

@@ -25,7 +25,6 @@ impl Channel {
     /// - 後: 色の順の番の値 @test(sake::guests d3d11clears::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (選ぶだけ)
-    #[flux_rs::spec(fn(Self, [u32; _]) -> u32)]
     pub(super) const fn of(self, values: [u32; 4]) -> u32 {
         let [red, green, blue, alpha] = values;
         match self {
@@ -73,7 +72,6 @@ pub(super) struct Field {
 
 impl Field {
     /// 色 `channel` を、書き方 `coding` の `width` ビットで持つ欄。
-    #[flux_rs::spec(fn(Channel, Coding, u32) -> Self)]
     const fn new(channel: Channel, coding: Coding, width: u32) -> Self {
         Self { channel, coding, width }
     }
@@ -86,7 +84,6 @@ impl Field {
 /// - 後: 幅の和が画素のビット数になる欄の並び @test(sake::guests d3d11clears::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<&[Field]>)]
 pub(super) const fn fields(format: u32) -> Option<&'static [Field]> {
     Some(match format {
         0x02 => const { &[Field::new(Red, Single, 32), Field::new(Green, Single, 32), Field::new(Blue, Single, 32), Field::new(Alpha, Single, 32)] },
@@ -149,7 +146,6 @@ pub(super) const fn fields(format: u32) -> Option<&'static [Field]> {
 /// - 後: 幅の和を 8 で割った数 @test(sake::guests d3d11clears::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (足すだけ)
-#[flux_rs::spec(fn(&[Field]) -> usize)]
 pub(super) fn bytes(fields: &[Field]) -> usize {
     crate::guest::host_len(fields.iter().map(|field| field.width).fold(0, u32::saturating_add) >> 3)
 }
@@ -160,7 +156,6 @@ pub(super) fn bytes(fields: &[Field]) -> usize {
 /// - 後: 欄が整数の書き方の形だけ真 @test(sake::guests d3d11clears::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) fn integral(format: u32) -> bool {
     fields(format).is_some_and(|fields| fields.iter().any(|field| matches!(field.coding, Uint | Sint)))
 }

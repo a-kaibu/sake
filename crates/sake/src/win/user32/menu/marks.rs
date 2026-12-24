@@ -35,7 +35,6 @@ const MARK_SIZE: u32 = 15 << 16 | 15;
 /// - 後: 選んだ項目は種類に MFT_RADIOCHECK、状態に MFS_CHECKED が付く。他は状態の MFS_CHECKED だけが外れる @kani(menu_radio_marks) @test(sake::guests menuradio::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類と状態はどの値でも (ビットを替えるだけ)
-#[flux_rs::spec(fn(Kind, ItemState, bool) -> (Kind, ItemState))]
 const fn radio_marked(kind: Kind, state: ItemState, chosen: bool) -> (Kind, ItemState) {
     if chosen { (kind.with_radio(), state.replaced(MFS_CHECKED, MFS_CHECKED)) } else { (kind, state.replaced(MFS_CHECKED, 0)) }
 }
@@ -46,7 +45,6 @@ const fn radio_marked(kind: Kind, state: ItemState, chosen: bool) -> (Kind, Item
 /// - 後: 在る、区切りでない項目なら真 @test(sake::guests menuflag::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Menus, u32, usize) -> bool)]
 fn markable(menus: &Menus, menu: u32, index: usize) -> bool {
     menus.item(menu, index).is_some_and(|item| !item.kind.has(MFT_SEPARATOR))
 }
@@ -57,7 +55,6 @@ fn markable(menus: &Menus, menu: u32, index: usize) -> bool {
 /// - 後: 範囲のうち在る番号を小さい順に [`Menus::find_command`] で探した区切りでない項目のうち、最も小さい番号の項目と同じメニューのもの (番号、持つメニュー、位置) @test(sake::guests menuradio::the_default_host_matches_windows) @test(radio_ranges_stay_in_the_menu_of_the_lowest_id)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Menus, u32, u32, u32) -> Vec<(u32, u32, usize)>)]
 fn by_command(menus: &Menus, menu: u32, first: u32, last: u32) -> Vec<(u32, u32, usize)> {
     let mut found: Vec<(u32, u32, usize)> = Vec::new();
     for id in menus.ids(menu).into_iter().filter(|id| (first..=last).contains(id)) {
@@ -76,7 +73,6 @@ fn by_command(menus: &Menus, menu: u32, first: u32, last: u32) -> Vec<(u32, u32,
 /// - 後: 範囲のうち在る位置の区切りでない項目 (位置、`menu`、位置) @test(sake::guests menuradio::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (在る項目だけを数える)
-#[flux_rs::spec(fn(&Menus, u32, u32, u32) -> Vec<(u32, u32, usize)>)]
 fn by_position(menus: &Menus, menu: u32, first: u32, last: u32) -> Vec<(u32, u32, usize)> {
     let count = menus.get(menu).map_or(0, |menu| menu.items.len());
     let mut found = Vec::new();
@@ -94,7 +90,6 @@ fn by_position(menus: &Menus, menu: u32, first: u32, last: u32) -> Vec<(u32, u32
 /// - 後: 位置なら [`by_position`]、番号なら [`by_command`] の項目 (番号か位置、持つメニュー、位置) @test(radio_ranges_stay_in_the_menu_of_the_lowest_id)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Menus, u32, (u32, u32), bool) -> Vec<(u32, u32, usize)>)]
 pub(super) fn radio_items(menus: &Menus, menu: u32, (first, last): (u32, u32), positions: bool) -> Vec<(u32, u32, usize)> {
     if positions { by_position(menus, menu, first, last) } else { by_command(menus, menu, first, last) }
 }

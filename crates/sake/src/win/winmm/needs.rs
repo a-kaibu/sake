@@ -128,7 +128,6 @@ pub(super) fn command_text(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, text
 /// - 後: 記憶域の道筋と、`C:\\` から始まる名前 @test(sake::guests mciwave::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (kernel32 へ渡すだけ)
-#[flux_rs::spec(fn(&Ctx<Winmm>, &str, &str) -> Result<(HostPath, String), End>)]
 pub(super) fn wave_file(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, name: &str) -> Result<(HostPath, String), End> {
     let current = &ctx.view().kernel32.current_dir;
     let units: Vec<u16> = name.encode_utf16().collect();
@@ -149,7 +148,6 @@ pub(super) fn wave_file(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, name: &str)
 /// - 後: 文字の並びと終わりの 0 @test(sake::guests mciwave::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&Ctx<Winmm>, &str, &str, Chars) -> Result<Vec<u8>, End>)]
 pub(super) fn answer_text(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, text: &str, chars: Chars) -> Result<Vec<u8>, End> {
     let mut units: Vec<u16> = text.encode_utf16().collect();
     match chars {
@@ -172,7 +170,6 @@ pub(super) fn answer_text(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, text: &st
 /// - 後: 全て収まれば `None`、他は初めの `room` 文字 @test(sake::guests mciwave::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文はどの長さでも (数えて切るだけ)
-#[flux_rs::spec(fn(&Ctx<Winmm>, &str, &str, Chars, usize) -> Result<Option<&str>, End>)]
 pub(super) fn shortened<'t>(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, text: &'t str, chars: Chars, room: usize) -> Result<Option<&'t str>, End> {
     let length = match chars {
         Chars::Ansi => answer_text(ctx, api, text, chars)?.len().saturating_sub(1),
@@ -208,7 +205,6 @@ pub(super) fn read_movie(ctx: &mut Ctx<'_, '_, Winmm>, path: &HostPath) -> Resul
 /// - 後: クライアントの幅と高さ @test(sake::guests mcivideo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (読むだけ)
-#[flux_rs::spec(fn(&Ctx<Winmm>, Hwnd) -> Option<(u32, u32)>)]
 pub(super) fn client_size(ctx: &Ctx<'_, '_, Winmm>, target: Hwnd) -> Option<(u32, u32)> {
     screen::client_size(&ctx.view().user32, target)
 }
@@ -449,7 +445,6 @@ pub(super) fn read_wide_name(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, na
 /// - 後: 小さい端の単位と終わりの 0 @test(sake::guests mmiowide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&Ctx<Winmm>, &[u8]) -> Option<Vec<u8>>)]
 pub(super) fn wide_text(ctx: &Ctx<'_, '_, Winmm>, bytes: &[u8]) -> Option<Vec<u8>> {
     let units = wide(bytes, ctx.view().core.code_page)?;
     Some(units.iter().chain([&0]).flat_map(|unit| unit.to_le_bytes()).collect())

@@ -45,7 +45,6 @@ pub(super) struct Side {
 
 impl Side {
     /// 面 `surface` の、転送から見たところ。
-    #[flux_rs::spec(fn(&Surface) -> Side)]
     pub(super) const fn of(surface: &Surface) -> Side {
         Side { described: surface.described, format: surface.format(), video: surface.is(DDSCAPS_VIDEOMEMORY), texture: surface.is(DDSCAPS_TEXTURE) }
     }
@@ -56,7 +55,6 @@ impl Side {
     /// - 後: 名のある RGB と 8 ビットの色表と、[`SAMPLED`] の形式なら真 @test(sake::guests ddacross::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 形式はどれでも (照らすだけ)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     fn sampled(&self) -> bool {
         match self.format {
             Format::Rgb32 | Format::Argb32 | Format::Rgb555 | Format::Rgb565 | Format::Argb1555 | Format::Argb4444 | Format::Indexed8 => true,
@@ -74,7 +72,6 @@ impl Side {
     /// - 後: まとまりの形か、記述の旗で決まる種類 @test(sake::guests ddblocks::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-    #[flux_rs::spec(fn(&Self) -> Cloth)]
     const fn cloth(&self) -> Cloth {
         let flags = self.described.flags;
         match self.format {
@@ -173,7 +170,6 @@ pub(super) enum Refusal {
 /// - 後: 写し方。[`Way::Pixels`] と、変換の無い [`Way::Device`] は、一画素のバイト数の同じ面の間だけ @kani(ddraw_ways_keep_the_pixel_size)
 ///
 /// 篩型で絞らない: 形式はどれでも (照らすだけ)
-#[flux_rs::spec(fn(&Side, &Side, Shape) -> Result<Way, Refusal>)]
 pub(super) fn way(onto: &Side, from: &Side, shape: Shape) -> Result<Way, Refusal> {
     let same = onto.format == from.format && onto.described.same(&from.described);
     match (onto.video, from.video) {
@@ -192,7 +188,6 @@ pub(super) fn way(onto: &Side, from: &Side, shape: Shape) -> Result<Way, Refusal
 /// - 後: 写し方 @test(sake::guests ddprimary::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 形式はどれでも (照らすだけ)
-#[flux_rs::spec(fn(&Side, Shape) -> Result<Way, Refusal>)]
 pub(super) const fn window(from: &Side, shape: Shape) -> Result<Way, Refusal> {
     let tint = match from.format {
         Format::Argb32 | Format::Rgb555 | Format::Rgb565 | Format::Argb1555 => Tint::new(from.format, Format::Rgb32),
@@ -218,7 +213,6 @@ pub(super) const fn window(from: &Side, shape: Shape) -> Result<Way, Refusal> {
 /// - 後: 写し方
 ///
 /// 篩型で絞らない: 形式はどれでも (照らすだけ)
-#[flux_rs::spec(fn(&Side, &Side, Shape, bool) -> Result<Way, Refusal>)]
 const fn processor(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, Refusal> {
     match (onto.cloth(), from.cloth()) {
         (Cloth::Block, _) | (_, Cloth::Block) => {
@@ -245,7 +239,6 @@ const fn processor(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result
 /// - 後: 表示装置の写し方
 ///
 /// 篩型で絞らない: 形式はどれでも (照らすだけ)
-#[flux_rs::spec(fn(&Side, &Side, Shape, bool) -> Result<Way, Refusal>)]
 fn device(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, Refusal> {
     const FAILED: Result<Way, Refusal> = Err(Refusal::Answer(E_FAIL));
     let means = match shape.fold {
@@ -286,7 +279,6 @@ fn device(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, Ref
 /// - 後: 同じ形式なら CPU の写し方。違えば、画素のビットをそのまま写すか、変えながら写す
 ///
 /// 篩型で絞らない: 形式はどれでも (照らすだけ)
-#[flux_rs::spec(fn(&Side, &Side, Shape, bool) -> Result<Way, Refusal>)]
 fn crossing(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, Refusal> {
     if same {
         // 実機: 表示装置への転送路は、色表の番号のテクスチャと、テクスチャでない番号の面を違う形式とみなす。拡大・縮小・キー・鏡映は CPU が写す。
@@ -322,7 +314,6 @@ fn crossing(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, R
 /// - 後: 書く値 @test(sake::guests ddblocks::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 形式と値はどれでも (照らすだけ)
-#[flux_rs::spec(fn(&Side, u32) -> Result<u32, Refusal>)]
 pub(super) const fn painted(side: &Side, raw: u32) -> Result<u32, Refusal> {
     match (side.cloth(), side.video) {
         (Cloth::Color, true) => match side.format {

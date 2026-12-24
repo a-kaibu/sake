@@ -49,7 +49,6 @@ impl Sight {
     /// - 後: 見えなければ (0, 0)、見えれば (CURSOR_SHOWING, ハンドル) @kani(user_cursor_sight)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self) -> (u32, u32))]
     const fn words(self) -> (u32, u32) {
         /// CURSOR_SHOWING。
         const SHOWING: u32 = 1;
@@ -67,7 +66,6 @@ impl Sight {
 /// - 後: 数が負なら見えず、0 以上なら今のカーソルが見える @kani(user_cursor_sight) @test(sake::guests cursorinfo_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 数とハンドルはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(i32, Option<Hcursor>) -> Option<Sight>)]
 const fn sight(count: i32, cursor: Option<Hcursor>) -> Option<Sight> {
     match cursor {
         _ if count < 0 => Some(Sight::Hidden),
@@ -124,7 +122,6 @@ pub(in crate::win::user32) fn get_cursor_info(ctx: &mut Ctx<'_, '_, User>, (info
 /// - 後: TRUE @kani(user_clip_release)
 ///
 /// 篩型で絞らない: 番地はどの値でも (分けるだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 const fn unclipped(rect: u32) -> Option<u32> {
     if rect == 0 { Some(TRUE) } else { None }
 }

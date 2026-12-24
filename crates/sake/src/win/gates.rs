@@ -49,7 +49,6 @@ pub(super) enum GateTarget {
 /// - 後: GATE_FIRST から GATE_SLOT ごとに並べた `index` 番目のアドレス @test(sake::guests sse::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(usize) -> Option<u32>)]
 fn gate_at(index: usize) -> Option<u32> {
     let offset = u32::try_from(index).ok()?.checked_mul(GATE_SLOT)?;
     GATE_FIRST.checked_add(offset).filter(|addr| *addr <= GATE_LAST)
@@ -63,7 +62,6 @@ impl Windows {
     /// - 後: その番地の入口 @test(a_built_program_calls_functions_in_order)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<&GateTarget>)]
     pub(super) fn target_at(&self, addr: u32) -> Option<&GateTarget> {
         let offset = addr.wrapping_sub(GATE_FIRST);
         if !offset.is_multiple_of(GATE_SLOT) {
@@ -108,7 +106,6 @@ impl Windows {
     /// - 後: `target` の入口のアドレス @test(sake::guests sse::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, &GateTarget) -> Option<u32>)]
     pub(super) fn gate_of(&self, target: &GateTarget) -> Option<u32> {
         gate_at(self.core.gates.iter().position(|gate| gate == target)?)
     }
@@ -124,19 +121,16 @@ impl Windows {
     }
 
     /// 通知のスレッドの入口のアドレス (境界の入口 2)。
-    #[flux_rs::spec(fn() -> u32)]
     pub(super) const fn wave_service_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(2))
     }
 
     /// 例外ハンドラからの復帰の入口のアドレス (境界の入口 4)。
-    #[flux_rs::spec(fn() -> u32)]
     pub(super) const fn exception_return_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(4))
     }
 
     /// 入れ子の登録のハンドラの入口のアドレス (例外は境界の入口 5、巻き戻しは 6)。
-    #[flux_rs::spec(fn(kernel32::seh::Nested) -> u32)]
     pub(super) const fn nested_gate(nested: kernel32::seh::Nested) -> u32 {
         let index = match nested {
             kernel32::seh::Nested::Exception => 5,
@@ -146,19 +140,16 @@ impl Windows {
     }
 
     /// スレッドの連なりの底の登録のハンドラの入口のアドレス (境界の入口 7)。
-    #[flux_rs::spec(fn() -> u32)]
     pub(super) const fn bottom_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(7))
     }
 
     /// `addr` が入れ子の登録のハンドラの入口なら、その種類。
-    #[flux_rs::spec(fn(u32) -> Option<kernel32::seh::Nested>)]
     pub(super) fn nested_of(addr: u32) -> Option<kernel32::seh::Nested> {
         [kernel32::seh::Nested::Exception, kernel32::seh::Nested::Unwind].into_iter().find(|nested| Self::nested_gate(*nested) == addr)
     }
 
     /// 知らせの入口のアドレス (境界の入口 3)。
-    #[flux_rs::spec(fn() -> u32)]
     pub(super) const fn attach_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(3))
     }

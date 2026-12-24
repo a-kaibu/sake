@@ -33,14 +33,12 @@ impl Double {
     pub const ONE: Double = Double(0x3ff0_0000_0000_0000);
 
     /// ビット列 `bits` の数。
-    #[flux_rs::spec(fn(u64) -> Double)]
     #[must_use]
     pub const fn from_bits(bits: u64) -> Double {
         Double(bits)
     }
 
     /// 倍精度の定数 `value`。
-    #[flux_rs::spec(fn(f64) -> Double)]
     #[must_use]
     pub const fn exact(value: f64) -> Double {
         Double(value.to_bits())
@@ -203,7 +201,6 @@ pub fn heading(across: Real, down: Real) -> Real {
 /// - 後: 255 に対する割合を 2.2 乗した強さ @test(sake::guests gdipgrad::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 明るさはどの値でも
-#[flux_rs::spec(fn(u8) -> Real)]
 #[must_use]
 pub fn light(value: u8) -> Real {
     Double((255.0 * libm::pow(f64::from(value) / 255.0, 2.2)).to_bits()).real()
@@ -215,7 +212,6 @@ pub fn light(value: u8) -> Real {
 /// - 後: 1023 に対する割合の 2.2 乗根を四捨五入した明るさ。1023 からは 255 @test(sake::guests gdipgrad::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 段はどの値でも
-#[flux_rs::spec(fn(u16) -> u8)]
 #[must_use]
 pub fn shown(step: u16) -> u8 {
     let bright = Double((255.0 * libm::pow(f64::from(step) / 1023.0, 1.0 / 2.2)).to_bits()).real();
@@ -229,7 +225,6 @@ pub fn shown(step: u16) -> u8 {
 /// - 後: 3354 に対する割合を sRGB の曲線 (0.0031308 までは 12.92 倍、上は 2.4 乗根の 1.055 倍から 0.055 を引いた数) で明るさにして四捨五入した数。3354 からは 255 @test(sake::guests d2dpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 段はどの値でも
-#[flux_rs::spec(fn(u16) -> u8)]
 #[must_use]
 pub fn displayed(step: u16) -> u8 {
     let share = f64::from(step.min(3354)) / 3354.0;
@@ -246,7 +241,6 @@ pub fn displayed(step: u16) -> u8 {
 /// - 後: 0 で 0、255 で 1、`step` と 255 - `step` の和は 1 @test(sake::guests gdipblend::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表の全ての場所)
-#[flux_rs::spec(fn(u8) -> Real)]
 #[must_use]
 pub fn bell(step: u8) -> Real {
     let edge = libm::erf(core::f64::consts::SQRT_2);

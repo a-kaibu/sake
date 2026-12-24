@@ -98,7 +98,6 @@ impl Format {
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn bytes(self) -> u32 {
         self.unit().bytes
     }
@@ -111,7 +110,6 @@ impl Format {
     ///
     /// 篩型で絞らない: 幅はどの値でも (溢れを調べる)
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> Option<u32>)]
     pub const fn row(self, width: u32) -> Option<u32> {
         let unit = self.unit();
         width.div_ceil(unit.width).checked_mul(unit.bytes)
@@ -125,7 +123,6 @@ impl Format {
     ///
     /// 篩型で絞らない: 高さはどの値でも (溢れを調べる)
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> Option<u32>)]
     pub const fn rows(self, height: u32) -> Option<u32> {
         let rows = height.div_ceil(self.unit().height);
         match self {
@@ -141,7 +138,6 @@ impl Format {
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub const fn is_flat(self) -> bool {
         let Unit { width, height, bytes: _ } = self.unit();
         width == 1 && height == 1 && !matches!(self, Format::Raw(Cell::Planar))
@@ -154,7 +150,6 @@ impl Format {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn mask(self) -> u32 {
         match self.unit().bytes {
             1 => 0xFF,
@@ -173,7 +168,6 @@ impl Format {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
     pub const fn keyed(self, low: u32) -> u32 {
         low & self.mask()
     }
@@ -216,7 +210,6 @@ impl Plane {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (溢れを調べる)
-    #[flux_rs::spec(fn(u32, u32, Format, u32) -> Option<Plane>)]
     pub fn aligned(width: u32, height: u32, format: Format, align: u32) -> Option<Plane> {
         let pitch = format.row(width)?.checked_next_multiple_of(align)?;
         Plane::with_pitch(width, height, pitch, format)
@@ -231,7 +224,6 @@ impl Plane {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(u32, u32, Format) -> Option<Plane>)]
     pub fn surface(width: u32, height: u32, format: Format) -> Option<Plane> {
         Plane::aligned(width, height, format, 8)
     }
@@ -244,13 +236,11 @@ impl Plane {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(u32, u32, Format) -> Option<Plane>)]
     pub fn packed(width: u32, height: u32, format: Format) -> Option<Plane> {
         Plane::with_pitch(width, height, format.row(width)?, format)
     }
 
     /// その大きさ・行の幅・形式の面。
-    #[flux_rs::spec(fn(u32, u32, u32, Format) -> Option<Plane>)]
     fn with_pitch(width: u32, height: u32, pitch: u32, format: Format) -> Option<Plane> {
         if width == 0 || height == 0 {
             return None;
@@ -266,7 +256,6 @@ impl Plane {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn width(self) -> u32 {
         self.width
     }
@@ -278,7 +267,6 @@ impl Plane {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn height(self) -> u32 {
         self.height
     }
@@ -290,7 +278,6 @@ impl Plane {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn pitch(self) -> u32 {
         self.pitch
     }
@@ -311,7 +298,6 @@ impl Plane {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn bytes(self) -> u32 {
         match self.format.rows(self.height) {
             Some(rows) => self.pitch.wrapping_mul(rows),
@@ -350,7 +336,6 @@ impl Plane {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, u32, u32) -> Option<u32>)]
     pub fn offset(self, x: u32, y: u32) -> Option<u32> {
         if x >= self.width || y >= self.height {
             return None;
@@ -367,7 +352,6 @@ impl Plane {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, u32, u32) -> Option<u32>)]
     pub fn corner(self, x: u32, y: u32) -> Option<u32> {
         if x > self.width || y > self.height {
             return None;
@@ -383,7 +367,6 @@ impl Plane {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, u32, u32) -> Option<(u32, Plane)>)]
     pub fn band(self, top: u32, bottom: u32) -> Option<(u32, Plane)> {
         if top >= bottom || bottom > self.height {
             return None;
@@ -399,7 +382,6 @@ impl Plane {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(Self, &[u8], u32, u32) -> Option<u32>)]
     pub fn get(self, bytes: &[u8], x: u32, y: u32) -> Option<u32> {
         let at = usize::try_from(self.offset(x, y)?).ok()?;
         pixels::read_le(bytes, at, usize::try_from(self.format.bytes()).ok()?)

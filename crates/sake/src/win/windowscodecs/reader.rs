@@ -129,7 +129,6 @@ pub(super) fn from_picture(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static s
 /// - 後: 読んだところ @test(sake::guests wicmeta::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 出どころはどれでも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, &Source) -> Result<&Asked, End>)]
 pub(super) fn asked<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, source: &Source) -> Result<&'c Asked, End> {
     frame::held(ctx, api, source.owner)?.asked.get(&source.picture).ok_or(state("メタデータの読み手のデコーダー"))
 }
@@ -201,7 +200,6 @@ pub(super) fn stirred(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, s
 /// - 後: 読み手の写し @test(sake::guests wicmeta::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<MetaReader, End>)]
 fn reader_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<MetaReader, End> {
     if let Object::Reader(reader) = object(ctx, api, this)? { Ok(reader.clone()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
@@ -316,7 +314,6 @@ fn named(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, name: Va, out: Va) -> 
 /// - 後: 訳ごとの答え @test(sake::guests wicnames::the_default_host_matches_windows) @kani(wic_misses_are_failures)
 ///
 /// 篩型で絞らない: 列挙の値だけ
-#[flux_rs::spec(fn(Miss, bool) -> Option<Refusal>)]
 const fn missed(miss: Miss, whole: bool) -> Option<Refusal> {
     Some(match miss {
         Miss::Slash if whole => Refusal::PropertyNotSupported,
@@ -362,7 +359,6 @@ const VT_UNKNOWN: u8 = 13;
 /// - 後: 種類・0 の予約・値の 16 バイト @test(sake::guests wicmeta::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも (並べるだけ)
-#[flux_rs::spec(fn(u8, u32, u32) -> [u8; 16])]
 const fn laid(kind: u8, first: u32, second: u32) -> [u8; 16] {
     let ([a, b, c, d], [e, f, g, h]) = (first.to_le_bytes(), second.to_le_bytes());
     [kind, 0, 0, 0, 0, 0, 0, 0, a, b, c, d, e, f, g, h]
@@ -411,7 +407,6 @@ fn variant(ctx: &mut Ctx<'_, '_, Windowscodecs>, out: Va, value: &Value) -> Resu
 /// - 後: 種類に VT_VECTOR を足した PROPVARIANT @test(sake::guests wicmeta::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも (写すだけ)
-#[flux_rs::spec(fn([u8; 16]) -> [u8; 16])]
 const fn vector(laid: [u8; 16]) -> [u8; 16] {
     let [kind, _, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = laid;
     [kind, VECTOR, c, d, e, f, g, h, i, j, k, l, m, n, o, p]

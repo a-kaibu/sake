@@ -74,7 +74,6 @@ impl Priority {
     /// - 後: `word` を [`Priority::word`] に持つ優先度 @kani(thread_priorities_round_trip)
     ///
     /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Priority>)]
     const fn of(word: u32) -> Option<Priority> {
         match word.cast_signed() {
             -15 => Some(Priority::Idle),
@@ -94,7 +93,6 @@ impl Priority {
     /// - 後: THREAD_PRIORITY_* の値を符号つきの 32 ビットで表した語 @kani(thread_priorities_round_trip)
     ///
     /// 篩型で絞らない: 語は優先度ごとに決まる (値の対応は Kani が全ての優先度で示す)
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn word(self) -> u32 {
         let value: i32 = match self {
             Priority::Idle => -15,
@@ -117,7 +115,6 @@ impl Priority {
 /// - 後: 疑似ハンドルなら呼んだスレッド、`right` のどれかを持つスレッドのハンドルならそのスレッド (終わっていても) の ID。権利が無ければ ERROR_ACCESS_DENIED、スレッドでないハンドルか無いハンドルは ERROR_INVALID_HANDLE @test(sake::guests waitmany::the_default_host_matches_windows) @test(sake::guests procthr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32, u32) -> Result<Result<u32, WinError>, End>)]
 pub(super) fn thread_id(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, right: u32) -> Result<Result<u32, WinError>, End> {
     if handle == CURRENT_THREAD {
         return caller(ctx, ctx.thread()).map(Ok);
@@ -201,7 +198,6 @@ fn rest(ctx: &mut Ctx<'_, '_, Kernel32>, millis: u32, interruptible: Interruptib
 /// - 後: 一本でもあれば 1、無ければ 0 @kani(switch_answers)
 ///
 /// 篩型で絞らない: 数はどの値でも (0 と比べるだけ)
-#[flux_rs::spec(fn(usize) -> u32)]
 const fn switched(ready: usize) -> u32 {
     if ready > 0 { 1 } else { 0 }
 }
@@ -249,7 +245,6 @@ pub(in crate::win) enum Aimed {
 }
 
 /// `right` の権利の全てが要るスレッドの関数に渡されたハンドルの指す先を引く。
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32, u32) -> Result<Aimed, End>)]
 pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, right: u32) -> Result<Aimed, End> {
     if handle == CURRENT_THREAD {
         return Ok(Aimed::Live(ctx.thread()));
@@ -271,7 +266,6 @@ pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, hand
 /// - 後: スレッドならその番号と権利、他のものと無いハンドルは `None` @kani(thread_objects)
 ///
 /// 篩型で絞らない: 番号はどの値でも (取り出すだけ)
-#[flux_rs::spec(fn(Option<Object>) -> Result<Option<ThreadRef>, Kernel32Case>)]
 pub(super) const fn thread_object(object: Option<Object>) -> Result<Option<ThreadRef>, Kernel32Case> {
     match object {
         Some(Object::Thread(thread)) => Ok(Some(thread)),

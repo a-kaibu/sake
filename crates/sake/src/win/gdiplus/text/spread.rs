@@ -38,7 +38,6 @@ pub(super) struct Cell {
 ///
 /// # 契約
 /// - 後: 空白だけの並びなら空の範囲。他は、空白でない初めの字から終わりの字まで @kani(gdiplus_text_inner_cells)
-#[flux_rs::spec(fn(&[Cell]) -> Range<usize>)]
 pub(super) fn inner(cells: &[Cell]) -> Range<usize> {
     let leading = cells.iter().take_while(|cell| cell.blank).count();
     let trailing = cells.iter().skip(leading).rev().take_while(|cell| cell.blank).count();
@@ -51,7 +50,6 @@ pub(super) fn inner(cells: &[Cell]) -> Range<usize> {
 /// - 後: 前から順 @test(sake::guests gdippace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 範囲はどれでも (外は読まない)
-#[flux_rs::spec(fn(&[Cell], Range<usize>) -> Vec<usize>)]
 fn blanks(cells: &[Cell], inside: Range<usize>) -> Vec<usize> {
     let mut found = Vec::new();
     for (at, cell) in cells.iter().enumerate().take(inside.end).skip(inside.start) {
@@ -68,7 +66,6 @@ fn blanks(cells: &[Cell], inside: Range<usize>) -> Vec<usize> {
 /// - 後: 前から順。範囲の終わりの字は無い @test(sake::guests gdippace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 範囲はどれでも (外は読まない)
-#[flux_rs::spec(fn(&[Cell], Range<usize>) -> Vec<usize>)]
 fn joints(cells: &[Cell], inside: Range<usize>) -> Vec<usize> {
     let followers = cells.iter().take(inside.end).skip(1);
     let mut found = Vec::new();
@@ -87,7 +84,6 @@ fn joints(cells: &[Cell], inside: Range<usize>) -> Vec<usize> {
 /// - 後: 商との違いは半分以下 @kani(gdiplus_text_even_shares)
 ///
 /// 篩型で絞らない: 数はどの値でも (溢れは止める)
-#[flux_rs::spec(fn(i64, i64) -> i64)]
 pub(super) fn nearest(value: i64, by: i64) -> i64 {
     floor_div(value.saturating_mul(2).saturating_add(by), by.saturating_mul(2))
 }
@@ -98,7 +94,6 @@ pub(super) fn nearest(value: i64, by: i64) -> i64 {
 /// - 後: 全ての分の和は `total`。どの分も、割った数を挟む二つの整数のどちらか @kani(gdiplus_text_even_shares)
 ///
 /// 篩型で絞らない: 数はどの値でも (溢れは止める)
-#[flux_rs::spec(fn(i64, i64, i64) -> i64)]
 pub(super) fn share(total: i64, count: i64, at: i64) -> i64 {
     let until = |at: i64| nearest(total.saturating_mul(at), count);
     until(at.saturating_add(1)).saturating_sub(until(at))
@@ -154,7 +149,6 @@ struct Gaps {
 ///
 /// # 契約
 /// - 後: 始めと終わりの空白の他 @test(sake::guests gdippace::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[Cell]) -> Gaps)]
 fn gaps(cells: &[Cell]) -> Gaps {
     let inside = inner(cells);
     let places = blanks(cells, inside.clone());
@@ -183,7 +177,6 @@ impl Limits {
     ///   測った幅に足しても一番狭い幅に届かなければ、空白を測った幅の 2 倍にする @test(sake::guests gdippace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも (溢れは止める)
-    #[flux_rs::spec(fn(&Self, i64, &Gaps) -> (i64, Option<i64>))]
     fn change(&self, used: i64, gaps: &Gaps) -> (i64, Option<i64>) {
         let all = gaps.count.saturating_mul(i64::from(gaps.first.step));
         let over = used.saturating_sub(self.most);
@@ -202,7 +195,6 @@ impl Limits {
 ///
 /// # 契約
 /// - 後: 空白で足りれば均して詰めるか広げ、足りなければ残りを後ろの字の間から 1 画素ずつ吸う @test(sake::guests gdippace::the_default_host_matches_windows) @test(sake::guests gdipstr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[Cell], &Limits) -> Vec<i64>)]
 pub(super) fn fit_summed(cells: &[Cell], limits: &Limits) -> Vec<i64> {
     let mut widths: Vec<i64> = cells.iter().map(|cell| i64::from(cell.step)).collect();
     let gaps = gaps(cells);
@@ -236,7 +228,6 @@ impl Scale {
     /// - 後: 一番近い整数 @test(sake::guests gdippace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも
-    #[flux_rs::spec(fn(Scale, Real) -> i64)]
     pub(super) fn units(self, pixels: Real) -> i64 {
         i64::from(whole(pixels * GRID / self.em))
     }
@@ -248,7 +239,6 @@ impl Scale {
     /// - 後: 一番近い整数 @test(sake::guests gdippace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 長さはどの値でも
-    #[flux_rs::spec(fn(Scale, i64, i32) -> Option<i64>)]
     pub(super) fn parts(self, units: i64, parts: i32) -> Option<i64> {
         i32::try_from(units).ok().map(|units| i64::from(whole(Real::from_int(units) * self.em / GRID * Real::from_int(parts))))
     }
@@ -257,7 +247,6 @@ impl Scale {
     ///
     /// # 契約
     /// - 後: 測った幅の和から、命令の決めた幅の和を引いた長さ @test(sake::guests gdippace::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Scale, &[Cell]) -> i64)]
     pub(super) fn missing(self, cells: &[Cell]) -> i64 {
         let inside = inner(cells);
         let within = cells.iter().take(inside.end).skip(inside.start);
@@ -270,7 +259,6 @@ impl Scale {
     /// - 後: [`Scale::units`] の長さ @test(sake::guests gdippace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 送り幅は書体の値でどの値でも
-    #[flux_rs::spec(fn(Scale, &Cell) -> i64)]
     fn hinted(self, cell: &Cell) -> i64 {
         self.units(Real::from_int(cell.step))
     }
@@ -282,7 +270,6 @@ impl Scale {
     ///   変えなければ、間の字はどれも命令の決めた幅 @test(sake::guests gdippace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも (溢れは止める)
-    #[flux_rs::spec(fn(Scale, &[Cell], i64) -> Vec<i64>)]
     pub(super) fn fit_laid(self, cells: &[Cell], change: i64) -> Vec<i64> {
         let mut widths: Vec<i64> = cells.iter().map(|cell| self.hinted(cell)).collect();
         let gaps = gaps(cells);
@@ -338,7 +325,6 @@ pub(super) struct Slack {
 ///
 /// # 契約
 /// - 後: 空白だけの並びなら全ての幅 @test(sake::guests gdippace::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[Cell]) -> i64)]
 pub(super) fn leading(cells: &[Cell]) -> i64 {
     let mut width = 0_i64;
     for cell in cells {
@@ -358,7 +344,6 @@ pub(super) fn leading(cells: &[Cell]) -> i64 {
 ///   真ん中の行の終わりの並びは、詰める幅に終わりの字の右の余りを足し、一つだけの並びなら変える代わりに半分だけずれる @test(sake::guests gdippace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 幅はどの値でも (溢れは止める)
-#[flux_rs::spec(fn(i64, Slack, (u32, bool, bool)) -> (i64, i64))]
 pub(super) fn settled(missing: i64, slack: Slack, (align, first, last): (u32, bool, bool)) -> (i64, i64) {
     let kept = |least: i64| missing.min(EM_UNITS).max(least.max(0).saturating_neg());
     match align {
@@ -387,7 +372,6 @@ pub(super) fn settled(missing: i64, slack: Slack, (align, first, last): (u32, bo
 /// - 後: 半画素からは切り上げる @test(sake::guests gdippace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (溢れは止める)
-#[flux_rs::spec(fn(i64, i64) -> i64)]
 fn grains(units: i64, grain: i64) -> i64 {
     floor_div(units.saturating_abs().saturating_add(floor_div(grain, 2)), grain)
 }
@@ -399,7 +383,6 @@ fn grains(units: i64, grain: i64) -> i64 {
 ///   [`LEAST`]。他は均した違いを足した幅で、測った幅の 2 倍まで @test(sake::guests gdippace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 幅はどの値でも (溢れは止める)
-#[flux_rs::spec(fn(&Gaps, i64, i64) -> i64)]
 fn blank_width(gaps: &Gaps, change: i64, width: i64) -> i64 {
     let nominal = gaps.count.saturating_mul(gaps.first.nominal);
     let short = nominal.saturating_add(change) < gaps.count.saturating_mul(LEAST);

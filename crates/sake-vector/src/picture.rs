@@ -37,7 +37,6 @@ impl Walk {
     /// - 後: 初めの位置と進みを、それぞれ最も近い 16.16 にした歩き @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (入らなければ断る)
-    #[flux_rs::spec(fn([u32; 2], Real, Real) -> Result<Walk, Refusal>)]
     pub fn new([first, end]: [u32; 2], step: Real, offset: Real) -> Result<Walk, Refusal> {
         let fixed = |value: Real| {
             let value = value * UNIT;
@@ -54,7 +53,6 @@ impl Walk {
     /// - 後: 初めの位置に、進んだ画素の数だけ進みを足した位置 @kani(d2d_walks)
     ///
     /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
-    #[flux_rs::spec(fn(&Self, u32) -> i32)]
     const fn position(&self, at: u32) -> i32 {
         self.start.wrapping_add(self.step.wrapping_mul(at.wrapping_sub(self.first).cast_signed()))
     }
@@ -65,7 +63,6 @@ impl Walk {
     /// - 後: 24.8 に丸めた位置の、整数の部分と小数の部分 @kani(d2d_walks) @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Self, u32) -> (i32, u8))]
     #[must_use]
     pub const fn weighted(&self, at: u32) -> (i32, u8) {
         let place = self.position(at).wrapping_add(128) >> 8;
@@ -80,7 +77,6 @@ impl Walk {
 /// - 後: バイトごとに丸めた重み付きの平均。どのバイトも二つの間 @kani(d2d_weighted_bytes) @test(sake::guests d2dpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも
-#[flux_rs::spec(fn([u8; 4], [u8; 4], u8) -> [u8; 4])]
 #[must_use]
 pub fn between([a, b, c, d]: Pixel, [e, f, g, h]: Pixel, weight: u8) -> Pixel {
     let mixed = |from: u8, to: u8| {
@@ -152,7 +148,6 @@ impl Slant {
     /// - 後: 画素の真ん中を逆に移した位置 @test(sake::guests d2dedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(&Self, [u32; 2]) -> [Double; 2])]
     fn position(&self, place: [u32; 2]) -> [Double; 2] {
         let place = place.map(|at| count(at) + Real::HALF);
         match self {
@@ -171,7 +166,6 @@ impl Slant {
     /// - 後: 切り捨てる向きは 0、最も近い段へ丸める向きは 1/2 @test(sake::guests d2dedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 向きはどれでも (選ぶだけ)
-    #[flux_rs::spec(fn(&Self) -> [Double; 2])]
     const fn rounding(&self) -> [Double; 2] {
         let (zero, half) = (Double::ZERO, Double::exact(0.5));
         match self {
@@ -189,7 +183,6 @@ impl Slant {
 /// - 後: 順に並べて、はみ出した側だけを端に寄せた範囲。`extent` の外側だけなら逆さまの範囲 @test(sake::guests d2dpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも
-#[flux_rs::spec(fn(Real, Real, Real) -> Option<(Real, Real)>)]
 fn cut(first: Real, second: Real, extent: Real) -> Option<(Real, Real)> {
     if !(first.at_most(second) || second.at_most(first)) || (first.equals(second) && !first.is_finite()) {
         return None;
@@ -215,7 +208,6 @@ impl Drawing {
     /// - 後: 範囲を渡さなければ全て、置く先を渡さなければ原点からの引く範囲と同じ大きさ。引く範囲か置く先に幅か高さが無いか、置く先が有限でなければ `None` @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも
-    #[flux_rs::spec(fn(&Self, Option<[Real; 4]>, Option<[Real; 4]>) -> Option<Taken>)]
     pub fn taken(&self, place: Option<Edges>, source: Option<Edges>) -> Option<Taken> {
         let ([wide, tall], [across, down]) = (self.image.pixels().map(count), self.scale);
         let (width, height) = (wide / across, tall / down);
@@ -281,7 +273,6 @@ impl Drawing {
 /// - 後: 置く方の行列の逆。`matrix` が単位行列なら、二つの範囲から直に計算した行列 @test(sake::guests d2dpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも
-#[flux_rs::spec(fn([Real; 6], &Taken) -> Option<[Real; 6]>)]
 fn back(matrix: Matrix, taken: &Taken) -> Option<Matrix> {
     let ([left, top, right, bottom], [x, y, far, low]) = (taken.texels, taken.place);
     let (zero, one) = (Real::ZERO, Real::ONE);
@@ -298,7 +289,6 @@ fn back(matrix: Matrix, taken: &Taken) -> Option<Matrix> {
 /// - 後: 引く範囲を置く先へ伸ばす行列と `matrix` の積 @test(sake::guests d2dpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも
-#[flux_rs::spec(fn([Real; 6], &Taken) -> [Real; 6])]
 fn ahead(matrix: Matrix, taken: &Taken) -> Matrix {
     let ([left, top, right, bottom], [x, y, far, low]) = (taken.texels, taken.place);
     let (across, down) = ((far - x) / (right - left), (low - y) / (bottom - top));
@@ -312,7 +302,6 @@ impl Picture {
     /// - 後: 端に寄せた画素の色。画素が無ければ透けた黒 @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (端に寄せる)
-    #[flux_rs::spec(fn(&Self, i32, i32) -> [u8; 4])]
     fn texel(&self, x: i32, y: i32) -> Pixel {
         let [width, height] = self.drawing.image.pixels();
         let held = |at: i32, size: u32| at.max(0).cast_unsigned().min(size.saturating_sub(1));
@@ -326,7 +315,6 @@ impl Picture {
     /// - 後: 混ぜるなら、[`Slant::rounding`] で丸めた重みで縦に混ぜた二つを横に混ぜ、[`faded`] で濃さを掛けた色 @test(sake::guests d2dshape::the_default_host_matches_windows) @test(sake::guests d2dedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (外は端に寄せる)
-    #[flux_rs::spec(fn(&Self, Slant, [u32; 2]) -> [u8; 4])]
     fn slanted(&self, slant: Slant, place: [u32; 2]) -> Pixel {
         let ([across, down], [first, second]) = (slant.position(place), slant.rounding());
         let opacity = share(self.drawing.opacity);
@@ -351,7 +339,6 @@ impl Picture {
     /// - 後: 引いた色に濃さを掛けた色。混ぜるなら、向きを保つ行列は縦から、入れ替える行列は横から混ぜ、斜めの行列は [`Picture::slanted`] @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Self, u32, u32) -> [u8; 4])]
     #[must_use]
     pub fn at(&self, x: u32, y: u32) -> Pixel {
         let (column, row, turned) = match &self.route {

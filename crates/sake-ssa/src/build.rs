@@ -16,7 +16,6 @@ use crate::isa::{Isa, Word, X86};
 /// 命令の幅。値は幅の中に収まり、上は 0。
 pub(crate) trait Breadth: Copy {
     /// ビットの数。
-    #[flux_rs::spec(fn(Self) -> u32)]
     fn bits(self) -> u32;
 
     /// 覆い (幅の中のビットが全て 1)。
@@ -33,7 +32,6 @@ pub(crate) trait Breadth: Copy {
 impl Breadth for Width {
     ///
     /// 篩型で絞らない: 幅の表の値
-    #[flux_rs::spec(fn(Self) -> u32)]
     fn bits(self) -> u32 {
         self.bits()
     }
@@ -46,7 +44,6 @@ struct Doubled<B>(B);
 impl<B: Breadth> Breadth for Doubled<B> {
     ///
     /// 篩型で絞らない: 幅の表の値の倍
-    #[flux_rs::spec(fn(Self) -> u32)]
     fn bits(self) -> u32 {
         self.0.bits().wrapping_mul(2)
     }

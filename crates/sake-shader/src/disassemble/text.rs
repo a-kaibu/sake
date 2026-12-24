@@ -20,13 +20,11 @@ pub struct Text {
 
 impl Text {
     /// 空の文。
-    #[flux_rs::spec(fn(bool) -> Self)]
     pub const fn new(colored: bool) -> Self {
         Self { out: Vec::new(), colored }
     }
 
     /// 色の印を付けるか。
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub const fn colored(&self) -> bool {
         self.colored
     }
@@ -88,7 +86,6 @@ impl Text {
     }
 
     /// 書いた文。
-    #[flux_rs::spec(fn(Self) -> Vec<u8>)]
     pub fn finish(self) -> Vec<u8> {
         self.out
     }

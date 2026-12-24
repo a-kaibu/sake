@@ -109,7 +109,6 @@ enum Segment {
 }
 
 /// `addr` から `len` バイトが全て正準の番地にあることを確かめる。
-#[flux_rs::spec(fn(u64, u8, Segment) -> Result<Addr64, Exit>)]
 fn reach(addr: u64, len: u8, segment: Segment) -> Result<Addr64, Exit> {
     let last = addr.wrapping_add(u64::from(len)).wrapping_sub(1);
     if canonical(addr) && canonical(last) {
@@ -154,7 +153,6 @@ fn touch<B: Bus<Addr64>>(bus: &mut B, at: Addr64, bytes: &mut [u8], access: Acce
 }
 
 /// セグメントの基底を足す前の実効アドレス。
-#[flux_rs::spec(fn(&Cpu, u64, MemRef) -> u64)]
 fn offset_of(cpu: &Cpu, next: u64, mem: MemRef) -> u64 {
     let base = match mem.base {
         Base::None => 0,
@@ -166,7 +164,6 @@ fn offset_of(cpu: &Cpu, next: u64, mem: MemRef) -> u64 {
 }
 
 /// セグメント `seg` の基底 (平らなら 0、FS・GS はその基底)。
-#[flux_rs::spec(fn(&Cpu, Seg) -> u64)]
 const fn segment_base(cpu: &Cpu, seg: Seg) -> u64 {
     match seg {
         Seg::Flat => 0,
@@ -176,13 +173,11 @@ const fn segment_base(cpu: &Cpu, seg: Seg) -> u64 {
 }
 
 /// 正準かを確かめる前の、メモリのオペランドの番地。
-#[flux_rs::spec(fn(&Cpu, u64, MemRef) -> u64)]
 fn linear(cpu: &Cpu, next: u64, mem: MemRef) -> u64 {
     segment_base(cpu, mem.seg).wrapping_add(offset_of(cpu, next, mem))
 }
 
 /// メモリのオペランドの `len` バイトの番地。
-#[flux_rs::spec(fn(&Cpu, u64, MemRef, u8) -> Result<Addr64, Exit>)]
 fn address_of(cpu: &Cpu, next: u64, mem: MemRef, len: u8) -> Result<Addr64, Exit> {
     reach(linear(cpu, next, mem), len, segment_of(mem))
 }
@@ -309,7 +304,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     }
 
     /// 即値の回数か、命令の前の CL (8 ビット)。
-    #[flux_rs::spec(fn(&Self, Count) -> u32)]
     fn count(&self, count: Count) -> u32 {
         match count {
             Count::Imm(imm) => u32::from(imm),
@@ -342,13 +336,11 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
 
 impl Store {
     /// `addr` へ幅 `width` の `value` (小さい順) を書く書き込み。
-    #[flux_rs::spec(fn(Addr64, Width, u64) -> Store)]
     fn value(addr: Addr64, width: Width, value: u64) -> Store {
         Store::wide(addr, u128::from(value), width.bytes())
     }
 
     /// `addr` へ `value` の下の `len` バイト (小さい順) を書く書き込み。
-    #[flux_rs::spec(fn(Addr64, u128, u8) -> Store)]
     fn wide(addr: Addr64, value: u128, len: u8) -> Store {
         Store { addr, bytes: value.to_le_bytes(), len: usize::from(len) }
     }

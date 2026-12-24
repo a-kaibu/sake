@@ -56,7 +56,6 @@ impl State {
 struct Written(u8);
 
 /// 状態の記憶の `offset` への揃え `align` の即値。
-#[flux_rs::spec(fn(u32, u32) -> wasm_encoder::MemArg)]
 fn state(offset: u32, align: u32) -> wasm_encoder::MemArg {
     at(offset, align)
 }

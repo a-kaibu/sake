@@ -52,7 +52,6 @@ pub struct Turns {
 ///
 /// # 契約
 /// - 後: 書式をまだ変えていなければ空。他は範囲ごとの、NULL でない集まり・効果・行の中のオブジェクト @test(sake::guests dwlayheld::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Layout) -> Vec<Grip>)]
 pub(super) fn gripped(layout: &Layout) -> Vec<Grip> {
     let mut grips = Vec::new();
     if !layout.parted {
@@ -73,7 +72,6 @@ pub(super) fn gripped(layout: &Layout) -> Vec<Grip> {
 ///
 /// # 契約
 /// - 後: 並び `after` の順の、`before` の同じものと一つずつ組になった後の残り @kani(dwrite_layout_grips)
-#[flux_rs::spec(fn(&[Grip], &[Grip]) -> Vec<Grip>)]
 pub(super) fn gained(before: &[Grip], after: &[Grip]) -> Vec<Grip> {
     let mut paired = before.to_vec();
     let mut left = Vec::new();

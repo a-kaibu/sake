@@ -60,7 +60,6 @@ impl<T: Copy> Spot<T> {
     /// - 後: 先頭からのバイト数 @test(sake::guests wicframe::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (拒む)
-    #[flux_rs::spec(fn(Self) -> Option<T>)]
     pub(in crate::win) const fn known(self) -> Option<T> {
         match self {
             Spot::At(at) => Some(at),
@@ -77,7 +76,6 @@ impl View {
     /// - 後: 先頭からのバイト数 @test(sake::guests olestream::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (拒む)
-    #[flux_rs::spec(fn(Self, &str) -> Result<u32, End>)]
     fn at(self, api: &'static str) -> Result<u32, End> {
         self.at.known().ok_or(unsupported(api, Ole32Case::AdriftStream))
     }
@@ -102,7 +100,6 @@ pub(in crate::win) struct Streams {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ole32, &str, u32) -> Result<(View, Shared), End>)]
 fn found(ole32: &Ole32, api: &'static str, stream: u32) -> Result<(View, Shared), End> {
     let view = ole32.streams.views.counted_value(stream).ok_or(unsupported(api, Ole32Case::NotStream))?;
     let shared = ole32.streams.shared.counted_value(view.shared).ok_or(state("流れの中身が無い"))?;
@@ -115,7 +112,6 @@ fn found(ole32: &Ole32, api: &'static str, stream: u32) -> Result<(View, Shared)
 /// - 後: CreateStreamOnHGlobal か Clone の作った、消えていない流れなら真 @test(sake::guests olepicture::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ole32, u32) -> bool)]
 pub(in crate::win) fn is_stream(ole32: &Ole32, stream: u32) -> bool {
     ole32.streams.views.counted_value(stream).is_some()
 }
@@ -128,7 +124,6 @@ pub(in crate::win) fn is_stream(ole32: &Ole32, stream: u32) -> bool {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ole32, &str, u32) -> Result<(u32, u32), End>)]
 pub(in crate::win) fn place(ole32: &Ole32, api: &'static str, stream: u32) -> Result<(u32, u32), End> {
     let (view, shared) = found(ole32, api, stream)?;
     Ok((view.at(api)?, shared.size))
@@ -141,7 +136,6 @@ pub(in crate::win) fn place(ole32: &Ole32, api: &'static str, stream: u32) -> Re
 /// - 後: 流れの大きさ。位置が決まっていなくても答える @test(sake::guests wicstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ole32, &str, u32) -> Result<u32, End>)]
 pub(in crate::win) fn length(ole32: &Ole32, api: &'static str, stream: u32) -> Result<u32, End> {
     Ok(found(ole32, api, stream)?.1.size)
 }
@@ -168,7 +162,6 @@ pub(in crate::win) fn cast_off(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, 
 /// - 後: 位置 @test(sake::guests wicframe::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ole32, &str, u32) -> Result<Spot<u32>, End>)]
 pub(in crate::win) fn spot(ole32: &Ole32, api: &'static str, stream: u32) -> Result<Spot<u32>, End> {
     Ok(found(ole32, api, stream)?.0.at)
 }
@@ -181,7 +174,6 @@ pub(in crate::win) fn spot(ole32: &Ole32, api: &'static str, stream: u32) -> Res
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ole32, &str, u32) -> Result<u32, End>)]
 pub(super) fn memory(ole32: &Ole32, api: &'static str, stream: u32) -> Result<u32, End> {
     Ok(found(ole32, api, stream)?.1.memory)
 }
@@ -528,7 +520,6 @@ pub(super) const fn readable(at: u32, size: u32, count: u32) -> u32 {
 /// - 後: 動いた後の位置 @kani(ole_stream_places) @test(sake::guests olestream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの引数はどの値でも (動けなければ `None`)
-#[flux_rs::spec(fn(u32, u32, u32, u32) -> Option<u32>)]
 pub(super) const fn sought(origin: u32, by: u32, at: u32, size: u32) -> Option<u32> {
     let by = by.cast_signed();
     match origin {

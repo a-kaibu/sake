@@ -31,7 +31,6 @@ struct Segment {
 }
 
 /// セグメントの欄を読む。
-#[flux_rs::spec(fn(&[u8]) -> Result<Segment, Fault>)]
 fn segment(body: &[u8]) -> Result<Segment, Fault> {
     let long = |at: usize| long(body, at).ok_or(Fault::Segment);
     let word = |at: usize| word(body, at).ok_or(Fault::Segment);
@@ -63,7 +62,6 @@ pub(crate) struct Space<'a> {
 
 impl<'a> Space<'a> {
     /// 何も無いメモリ。`entry` は `slide` だけずらした後の番地。
-    #[flux_rs::spec(fn(&[u8], Slice, u64, u64) -> Self)]
     pub(crate) const fn new(file: &'a [u8], slice: Slice, slide: u64, entry: u64) -> Self {
         Self { file, slice, slide, entry, lowest: 0, regions: Vec::new(), started: false, header: false, read_only: false }
     }
@@ -164,7 +162,6 @@ impl<'a> Space<'a> {
     }
 
     /// 番地を持つ範囲の権限。
-    #[flux_rs::spec(fn(&Self, u64) -> Option<Rights>)]
     pub(crate) fn rights(&self, at: u64) -> Option<Rights> {
         let found = self.regions.iter().find(|region| region.start <= at && at < region.end())?;
         Some(found.rights)
@@ -172,7 +169,6 @@ impl<'a> Space<'a> {
 }
 
 /// 頭とコマンドを読むのに要る頁がファイルにあるか。カーネルはコマンドの終わりまでの頁を丸ごと読む。
-#[flux_rs::spec(fn(&[u8], &Slice, u64, u64) -> Option<&[u8]>)]
 pub(crate) fn commands<'a>(file: &'a [u8], slice: &Slice, from: u64, size: u64) -> Option<&'a [u8]> {
     let program = file.get(usize::try_from(slice.at).ok()?..)?;
     let end = from.checked_add(size)?;
@@ -184,7 +180,6 @@ pub(crate) fn commands<'a>(file: &'a [u8], slice: &Slice, from: u64, size: u64) 
 }
 
 /// 番地 0 の頁が閉じているか。閉じていないプログラムを macOS は始めない。
-#[flux_rs::spec(fn(u64) -> bool)]
 pub(crate) const fn closed(lowest: u64) -> bool {
     lowest >= PAGE
 }

@@ -128,7 +128,6 @@ impl Statepoint for State {
 
     ///
     /// 篩型で絞らない: 位置はどの値でも (外の位置の種類は誰も使わない)
-    #[flux_rs::spec(fn(usize) -> Kind)]
     fn operand(at: usize) -> Kind {
         if at < WORDS { Kind::Word } else { Kind::Vector }
     }
@@ -212,7 +211,6 @@ impl Action for Effect {
 
     ///
     /// 篩型で絞らない: 位置はどの値でも (外の位置の種類は誰も使わない)
-    #[flux_rs::spec(fn(Self, usize) -> Kind)]
     fn operand(self, at: usize) -> Kind {
         match (self, at) {
             (Effect::StoreVector { .. }, 1) => Kind::Vector,
@@ -242,7 +240,6 @@ impl Action for Effect {
 
     ///
     /// 篩型で絞らない: 読んだビットの数は幅の表の値で、作用ごとの場合分けは一つの篩型に書けない
-    #[flux_rs::spec(fn(Self) -> u32)]
     fn loaded_bits(self) -> u32 {
         match self {
             Effect::Load { width, addr: _ } => width.bits(),
@@ -253,7 +250,6 @@ impl Action for Effect {
 
     ///
     /// 篩型で絞らない: 使う値の位置はどの値でも (外なら全てのビット)
-    #[flux_rs::spec(fn(Self, usize) -> Seen)]
     fn seen(self, at: usize) -> Seen {
         match (self, at) {
             (Effect::Store { width, addr: _, value: _ }, 1) => Seen::Low(width.bits()),
@@ -267,7 +263,6 @@ impl Action for Effect {
 impl Breadth for Width {
     ///
     /// 篩型で絞らない: 幅の表の値
-    #[flux_rs::spec(fn(Self) -> u32)]
     fn bits(self) -> u32 {
         self.bits()
     }
@@ -281,7 +276,6 @@ impl LazyOp<Width> {
     ///
     /// 篩型で絞らない: フラグの値と引数は任意のビットの並び
     #[must_use]
-    #[flux_rs::spec(fn(LazyOp<Width>, u64, u64, u32) -> u32)]
     pub const fn apply(self, a: u64, b: u64, prior: u32) -> u32 {
         let update = match self.kind {
             LazyKind::Add => alu::add(self.width, a, b, false).1,
@@ -321,7 +315,6 @@ impl LazyFlags for LazyOp<Width> {
 
     ///
     /// 篩型で絞らない: 番号はどの値でも (知らない番号は拒む)
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     fn from_code(code: u32) -> Option<Self> {
         [LazyKind::Add, LazyKind::Sub, LazyKind::Logic]
             .into_iter()
@@ -331,14 +324,12 @@ impl LazyFlags for LazyOp<Width> {
 
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも意味を持つ
-    #[flux_rs::spec(fn(Self) -> u32)]
     fn defines(self) -> u32 {
         LazyOp::defines(self)
     }
 
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも意味を持つ
-    #[flux_rs::spec(fn(Self, u64, u64, u32) -> u32)]
     fn flags(self, a: u64, b: u64, prior: u32) -> u32 {
         self.apply(a, b, prior)
     }

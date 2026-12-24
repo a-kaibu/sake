@@ -55,7 +55,6 @@ const NAME: usize = 32;
 /// - 後: 表の中ならその番号 @test(sake::guests dxgifirst::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表の長さと比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<usize>)]
 fn at(index: u32) -> Option<usize> {
     usize::try_from(index).ok().filter(|index| *index < ADAPTERS.len())
 }
@@ -66,7 +65,6 @@ fn at(index: u32) -> Option<usize> {
 /// - 後: 先頭が `text` で後ろが 0 の、2 * `units` バイト @test(sake::guests dxgifirst::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (並べるだけ)
-#[flux_rs::spec(fn(&str, usize) -> Vec<u8>)]
 fn wide(text: &str, units: usize) -> Vec<u8> {
     text.encode_utf16().chain(core::iter::repeat(0)).take(units).flat_map(u16::to_le_bytes).collect()
 }
@@ -78,7 +76,6 @@ fn wide(text: &str, units: usize) -> Vec<u8> {
 /// - 後: 名前、番号の欄、専用のメモリ 0、共有のメモリは物理メモリの半分、LUID @test(sake::guests dxgifirst::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(usize) -> Option<Vec<u8>>)]
 fn description(index: usize) -> Option<Vec<u8>> {
     let adapter = ADAPTERS.get(index)?;
     let mut bytes = wide(adapter.description, DESCRIPTION);

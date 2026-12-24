@@ -127,14 +127,12 @@ pub(super) fn draw_xyz_flat_bytes(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzFlatArg
 }
 
 /// world (1)・view (2)・projection (3) の行列を読む。
-#[flux_rs::spec(fn(&Device7State) -> ([u32; 16], [u32; 16], [u32; 16]))]
 fn read_transforms(dev: &Device7State) -> ([u32; 16], [u32; 16], [u32; 16]) {
     let at = |index: usize| dev.transforms.get(index).copied().unwrap_or([0u32; 16]);
     (at(1), at(2), at(3))
 }
 
 /// world (1) × view (2) × projection (3) の合成行列を読む。
-#[flux_rs::spec(fn(&Device7State) -> [u32; 16])]
 fn combined_transform(dev: &Device7State) -> [u32; 16] {
     let (world, view, proj) = read_transforms(dev);
     mat_mul(&mat_mul(&world, &view), &proj)
@@ -143,7 +141,6 @@ fn combined_transform(dev: &Device7State) -> [u32; 16] {
 
 /// XYZ 系の頂点を読み、world・view・projection の順に clip 空間へ変換する —
 /// DrawPrimitive と DrawIndexedPrimitive で共有。
-#[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32, &[u8], u32, bool) -> Result<Vec<ClipVertex>, End>)]
 pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, bytes: &[u8], fvf: u32, lighting: bool) -> Result<Vec<ClipVertex>, End> {
     let stride = fvf_stride(fvf);
     // 頂点を読む — x・y・z、法線は読み飛ばし、diffuse・specular・uv の順
@@ -191,7 +188,6 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
 }
 
 /// 3x3 の逆行列 — 余因子の展開で、各演算は単精度で丸める。行列は行優先の 9 個。
-#[flux_rs::spec(fn([u32; 9]) -> [u32; 9])]
 fn invert3(m: [u32; 9]) -> [u32; 9] {
     // 標準の並び: m = [[a,b,c],[d,e,f],[g,h,i]] — 行優先
     let f = |index: usize| f32::from_bits(m.get(index).copied().unwrap_or(0));
@@ -222,14 +218,12 @@ fn invert3(m: [u32; 9]) -> [u32; 9] {
 }
 
 /// 8 ビットのチャンネルを 0 から 1 の浮動小数点に。
-#[flux_rs::spec(fn(u32) -> f32)]
 fn channel_f32(value: u32) -> f32 {
     super::clip::small_f32(value & 0xff) / super::clip::small_f32(255)
 }
 
 /// 0 から 1 の浮動小数点を 8 ビットのチャンネルに — ×256 の切り捨てで 255 に被える
 /// (実機: d3d7light.golden — 0.5 は 128、1/√2 は 181)。
-#[flux_rs::spec(fn(f32) -> u32)]
 fn channel_u8(value: f32) -> u32 {
     if !value.is_finite() || value <= 0.0 {
         return 0;
@@ -244,7 +238,6 @@ fn channel_u8(value: f32) -> u32 {
 }
 
 /// 3 つの float のビット (オフセット at から) を正規化する — 零なら `None`。
-#[flux_rs::spec(fn(&[u32; 26], usize) -> Option<(f32, f32, f32)>)]
 fn normalized(data: &[u32; 26], at: usize) -> Option<(f32, f32, f32)> {
     let dx = f32::from_bits(data.get(at).copied().unwrap_or(0));
     let dy = f32::from_bits(data.get(at.saturating_add(1)).copied().unwrap_or(0));
@@ -258,7 +251,6 @@ fn normalized(data: &[u32; 26], at: usize) -> Option<(f32, f32, f32)> {
 
 /// 光ひとつの向き (頂点から光へ) と減衰 — 方向光は direction の正規化、点光とスポットは
 /// 頂点へのベクトルの正規化と距離の減衰。スポットは cone の係数が掛かる。
-#[flux_rs::spec(fn(&[u32; 26], u32, &XyzVertex) -> Option<(f32, f32, f32, f32)>)]
 fn light_terms(data: &[u32; 26], light_type: u32, rv: &XyzVertex) -> Option<(f32, f32, f32, f32)> {
     if light_type == 3 {
         let (ux, uy, uz) = normalized(data, 16)?;
@@ -308,7 +300,6 @@ fn light_terms(data: &[u32; 26], light_type: u32, rv: &XyzVertex) -> Option<(f32
 /// 環境光 (ステート 139 × 材料の ambient) を足す。拡散の源はステート 145 — 1 (COLOR1)
 /// なら頂点の diffuse、0 なら材料の diffuse (実機: d3d7light.golden)。
 /// 法線は正規化せず生の内積を被えずに使い、光の方向は正規化する。
-#[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32, &XyzVertex, [u32; 9]) -> Result<u32, End>)]
 fn light_vertex(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, rv: &XyzVertex, normal_matrix: [u32; 9]) -> Result<u32, End> {
     let dev = device7(ctx.dll(), api, this)?;
     // 法線を逆行列で変換 — n' = n × M⁻¹ の行ベクトル。正規化はしない (実機: lit-nzhalf)

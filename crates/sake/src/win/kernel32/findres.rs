@@ -105,7 +105,6 @@ fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, module: u32, name: &
 /// - 後: その資源の在りか @test(sake::guests findres::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, u32, u32) -> Option<Data>)]
 fn located(ctx: &Ctx<'_, '_, Kernel32>, module: u32, info: u32) -> Option<Data> {
     let module = if module == 0 { ctx.core().image_base } else { module };
     let entry = info.checked_sub(module)?;

@@ -65,7 +65,6 @@ struct Rooted<'a> {
 /// - 後: `at` 以後の最初の区切りの位置、無ければ長さ @test(sake::guests fullname::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (範囲の外なら長さ)
-#[flux_rs::spec(fn(&[u16], usize) -> usize)]
 fn part_end(text: &[u16], at: usize) -> usize {
     text.iter().skip(at).position(|&unit| separator(unit)).map_or(text.len(), |len| at.saturating_add(len))
 }
@@ -76,7 +75,6 @@ fn part_end(text: &[u16], at: usize) -> usize {
 /// - 後: 上の頭の規則の [`Rooted`] @test(sake::guests fullname::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、どの長さでも
-#[flux_rs::spec(fn(&[u16], &HostPath) -> Rooted)]
 fn rooted<'a>(name: &'a [u16], current: &HostPath) -> Rooted<'a> {
     let at = |index: usize| name.get(index).copied();
     let is_separator = |index: usize| at(index).is_some_and(separator);
@@ -122,7 +120,6 @@ fn rooted<'a>(name: &'a [u16], current: &HostPath) -> Rooted<'a> {
 /// - 後: `a` から `z` は大文字、他はそのまま @kani(full_path_parts)
 ///
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::sig(fn(u16) -> u16)]
 const fn upper(unit: u16) -> u16 {
     if matches!(unit, 0x61..=0x7A) { unit ^ 0x20 } else { unit }
 }
@@ -133,7 +130,6 @@ const fn upper(unit: u16) -> u16 {
 /// - 後: 2 単位以上で終わりが点、その前が点でなければ長さ - 1、他は長さ @test(sake::guests fullpathw::the_default_host_matches_windows) @kani(full_path_parts)
 ///
 /// 篩型で絞らない: 部分はゲストの単位で、どの長さでも
-#[flux_rs::spec(fn(&[u16]) -> usize)]
 const fn inner_len(part: &[u16]) -> usize {
     match part {
         [.., before, DOT] if *before != DOT => part.len().saturating_sub(1),
@@ -147,7 +143,6 @@ const fn inner_len(part: &[u16]) -> usize {
 /// - 後: 点でも空白でもない最後の単位の次の位置、無ければ 0 @test(sake::guests fullpathw::the_default_host_matches_windows) @kani(full_path_parts)
 ///
 /// 篩型で絞らない: 部分はゲストの単位で、どの長さでも
-#[flux_rs::spec(fn(&[u16]) -> usize)]
 fn last_len(part: &[u16]) -> usize {
     part.iter().rposition(|unit| !matches!(*unit, DOT | SPACE)).map_or(0, |at| at.saturating_add(1))
 }
@@ -159,7 +154,6 @@ fn last_len(part: &[u16]) -> usize {
 /// - 後: 終わりの点・空白・コロンを除いた名前の全体がデバイスの名前か、ドライブか現在のディレクトリからの名前の最後の部分が `NUL` なら、その部分 @test(sake::guests fullname::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、どの長さでも
-#[flux_rs::spec(fn(&[u16]) -> Option<&[u16]>)]
 fn device(name: &[u16]) -> Option<&[u16]> {
     let kept = name.iter().rposition(|unit| !matches!(*unit, DOT | SPACE | COLON)).map_or(0, |at| at.saturating_add(1));
     let name = name.get(..kept).unwrap_or_default();
@@ -175,7 +169,6 @@ fn device(name: &[u16]) -> Option<&[u16]> {
 }
 
 /// 名前 `name` に区切りが無いか。
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 fn is_whole(name: &[u16]) -> bool {
     !name.iter().copied().any(separator)
 }
@@ -186,7 +179,6 @@ fn is_whole(name: &[u16]) -> bool {
 /// - 後: `COM` か `LPT` (大文字と小文字を区別しない) に U+00B9・U+00B2・U+00B3 の一つが続く @test(sake::guests fullname::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、どの長さでも
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 fn raised_port(name: &[u16]) -> bool {
     let (head, digit) = name.split_at_checked(3).unwrap_or((name, &[]));
     (ascii_eq(head, b"COM") || ascii_eq(head, b"LPT")) && matches!(digit, [0xB9 | 0xB2 | 0xB3])
@@ -199,7 +191,6 @@ fn raised_port(name: &[u16]) -> bool {
 /// - 後: 上の規則で畳んだ名前と、最後の部分の始まり @test(sake::guests fullname::the_default_host_matches_windows) @test(sake::guests fullpathw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、どの長さでも
-#[flux_rs::spec(fn(&[u16], &HostPath) -> Option<Full<u16>>)]
 pub(in crate::win) fn full_units(name: &[u16], current: &HostPath) -> Option<Full<u16>> {
     if name.iter().all(|&unit| unit == SPACE) {
         return None;
@@ -260,7 +251,6 @@ pub(in crate::win) fn full_units(name: &[u16], current: &HostPath) -> Option<Ful
 /// - 後: UTF-16 にした名前の [`full_units`] のバイトと、最後の部分の始まりのバイトの位置。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 名前はゲストのバイトで、どの長さでも
-#[flux_rs::spec(fn(&[u8], NamePage, &HostPath) -> Result<Option<Full<u8>>, PathError>)]
 pub fn full_name(name: &[u8], page: NamePage, current: &HostPath) -> Result<Option<Full<u8>>, PathError> {
     let Some(Full { bytes: units, part, joined }) = full_units(&decode(name, page)?, current) else { return Ok(None) };
     let part = match part {
@@ -279,7 +269,6 @@ pub(super) fn name_error(api: &'static str, error: PathError) -> End {
 }
 
 /// 最後の部分の位置 `part` (単位の大きさ `width` の数) の、入れ物 `buffer` の中の番地。
-#[flux_rs::spec(fn(u32, Option<usize>, u32) -> Result<u32, End>)]
 fn part_address(buffer: u32, part: Option<usize>, width: u32) -> Result<u32, End> {
     let Some(part) = part else { return Ok(0) };
     u32::try_from(part).ok().and_then(|part| part.checked_mul(width)).and_then(|offset| buffer.checked_add(offset)).ok_or(state("名前の部分の番地"))

@@ -193,7 +193,6 @@ fn apply(form: Form, op: Op, text: &[u16], ext: &[u16], buffer: &mut Buffer) -> 
 /// - 後: 上の決まりで字を歩くなら真 @test(sake::guests pathwarm_matches_japanese_windows) @kani(path_first_call)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (先頭を見るだけ)
-#[flux_rs::spec(fn(Form, Op, &[u16]) -> bool)]
 fn walks(form: Form, op: Op, text: &[u16]) -> bool {
     let Some(&head) = text.first() else { return false };
     match op {

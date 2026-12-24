@@ -95,7 +95,6 @@ impl Origin {
     /// - 後: 0 は先頭、1 は今の位置、2 は終わり @kani(wic_stream_moves) @test(sake::guests wicstream::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (拒む)
-    #[flux_rs::spec(fn(u32) -> Result<Self, Refusal>)]
     pub(super) const fn of(word: u32) -> Result<Origin, Refusal> {
         match word {
             0 => Ok(Origin::Start),
@@ -111,7 +110,6 @@ impl Origin {
     /// - 後: [`Origin::of`] で元に戻る語 @kani(wic_stream_moves)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn word(self) -> u32 {
         match self {
             Origin::Start => 0,
@@ -126,7 +124,6 @@ impl Origin {
     /// - 後: 先頭は 0、今の位置は `at`、終わりは `size` @kani(wic_stream_moves)
     ///
     /// 篩型で絞らない: 位置はどの値でも (選ぶだけ)
-    #[flux_rs::spec(fn(Self, u64, u64) -> u64)]
     const fn base(self, at: u64, size: u64) -> u64 {
         match self {
             Origin::Start => 0,
@@ -143,7 +140,6 @@ impl Origin {
 /// - 後: 動いた位置 @kani(wic_stream_moves)
 ///
 /// 篩型で絞らない: 位置はどの値でも (拒む)
-#[flux_rs::spec(fn(u64, i64) -> Option<u64>)]
 const fn moved(base: u64, by: i64) -> Option<u64> {
     match base.checked_add_signed(by) {
         Some(to) if to <= i64::MAX.cast_unsigned() => Some(to),
@@ -158,7 +154,6 @@ const fn moved(base: u64, by: i64) -> Option<u64> {
 /// - 後: 大きさ以下の位置 @kani(wic_memory_stream_moves) @test(sake::guests wicstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (拒む)
-#[flux_rs::spec(fn(Origin, i64, u32, u32) -> Result<u32, Refusal>)]
 pub(super) fn in_memory(origin: Origin, by: i64, at: u32, size: u32) -> Result<u32, Refusal> {
     let to = moved(origin.base(u64::from(at), u64::from(size)), by).ok_or(Refusal::ValueOverflow)?;
     let to = u32::try_from(to).map_err(|_| Refusal::ValueOverflow)?;
@@ -186,7 +181,6 @@ impl Part {
     /// - 後: 在る分の大きさ以下の位置 @kani(wic_stream_moves) @test(sake::guests wicstream::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (拒む)
-    #[flux_rs::spec(fn(Self, Origin, i64) -> Result<u64, Refusal>)]
     pub(super) const fn sought(self, origin: Origin, by: i64) -> Result<u64, Refusal> {
         if matches!(origin, Origin::End) && self.present < self.size {
             return Ok(self.present);
@@ -206,7 +200,6 @@ impl Part {
 /// - 後: `size` と、`start` から終わりまでの小さい方 @kani(wic_stream_moves) @test(sake::guests wicstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
-#[flux_rs::spec(fn(u64, u64, u64) -> Option<u64>)]
 pub(super) const fn present(start: u64, size: u64, under: u64) -> Option<u64> {
     match under.checked_sub(start) {
         Some(left) if left < size => Some(left),
@@ -221,7 +214,6 @@ pub(super) const fn present(start: u64, size: u64, under: u64) -> Option<u64> {
 /// - 後: 小さい方 @kani(wic_stream_moves)
 ///
 /// 篩型で絞らない: 数はどの値でも (小さい方を選ぶだけ)
-#[flux_rs::spec(fn(u32, u64) -> u32)]
 const fn within(count: u32, left: u64) -> u32 {
     let [a, b, c, d, e, f, g, h] = left.to_le_bytes();
     let low = u32::from_le_bytes([a, b, c, d]);
@@ -235,7 +227,6 @@ const fn within(count: u32, left: u64) -> u32 {
 /// - 後: 流れの写し @test(sake::guests wicstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (拒む)
-#[flux_rs::spec(fn(&Windowscodecs, u32) -> Result<Flow, End>)]
 pub(super) fn flow(dll: &Windowscodecs, number: u32) -> Result<Flow, End> {
     dll.flows.counted_value(number).ok_or(state("流れが表に無い"))
 }
@@ -278,7 +269,6 @@ pub(super) fn set_flow(dll: &mut Windowscodecs, number: u32, flow: Flow) -> Resu
 /// - 後: 番地の流れ @test(sake::guests wicstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<Tap, End>)]
 pub(super) fn tap(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32) -> Result<Tap, End> {
     if let Some(Object::Stream(number)) = ctx.dll().objects.kind_ref(addr) {
         return Ok(Tap::Inner(*number));
@@ -346,7 +336,6 @@ pub(super) fn loosen(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, ta
 /// - 後: 開いたときに読んだ中身 @test(sake::guests wicstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (拒む)
-#[flux_rs::spec(fn(&Windowscodecs, u32) -> Result<Rc<[u8]>, End>)]
 pub(super) fn contents(dll: &Windowscodecs, number: u32) -> Result<Rc<[u8]>, End> {
     dll.held.get(&number).map(|held| Rc::clone(&held.bytes)).ok_or(state("流れのファイルの中身が無い"))
 }
@@ -358,7 +347,6 @@ pub(super) fn contents(dll: &Windowscodecs, number: u32) -> Result<Rc<[u8]>, End
 /// - 後: 大きさと、時刻のある流れか @test(sake::guests wicstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 流れはどれでも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, Tap) -> Result<(u64, bool), Halt>)]
 pub(super) fn extent(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<(u64, bool), Halt> {
     let number = match tap {
         Tap::Inner(number) => number,
@@ -383,7 +371,6 @@ pub(super) fn extent(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: T
 /// - 後: 先頭からのバイト数 @test(sake::guests wicstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (拒む)
-#[flux_rs::spec(fn(Spot<T>, &str) -> Result<T, End>)]
 fn placed<T: Copy>(spot: Spot<T>, api: &'static str) -> Result<T, End> {
     spot.known().ok_or(unsupported(api, WindowscodecsCase::AdriftStream))
 }
@@ -395,7 +382,6 @@ fn placed<T: Copy>(spot: Spot<T>, api: &'static str) -> Result<T, End> {
 /// - 後: 起点が今の位置なら位置、ほかは 0 @test(sake::guests wicstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (拒む)
-#[flux_rs::spec(fn(Spot<T>, Origin, &str) -> Result<T, End>)]
 fn here<T: Copy + Default>(spot: Spot<T>, origin: Origin, api: &'static str) -> Result<T, End> {
     if matches!(origin, Origin::Here) { placed(spot, api) } else { Ok(T::default()) }
 }
@@ -593,7 +579,6 @@ pub(super) fn push(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
 /// - 後: 底の流れの位置 @test(sake::guests wicstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 流れはどれでも (たどるだけ)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, Tap) -> Result<Option<u64>, End>)]
 pub(super) fn outer_position(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<Option<u64>, End> {
     match tap {
         Tap::Outer(addr) => Ok(Some(u64::from(placed(needs::outer_spot(ctx, api, addr)?, api)?))),
@@ -611,7 +596,6 @@ pub(super) fn outer_position(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str
 /// - 後: 流れは初期化の前 @test(sake::guests wicstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, u32) -> Result<(), Halt>)]
 pub(super) fn unset(ctx: &Ctx<'_, '_, Windowscodecs>, number: u32) -> Result<(), Halt> {
     match flow(ctx.dll(), number)? {
         Flow::New => Ok(()),
@@ -626,7 +610,6 @@ pub(super) fn unset(ctx: &Ctx<'_, '_, Windowscodecs>, number: u32) -> Result<(),
 /// - 後: 流れの番号 @test(sake::guests wicstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<u32, End>)]
 pub(super) fn stream_number(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<u32, End> {
     if let Object::Stream(number) = object(ctx, api, this)? { Ok(*number) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
@@ -638,7 +621,6 @@ pub(super) fn stream_number(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str,
 /// - 後: 位置。絵の読み手だけが知る所なら、その読み手 @test(sake::guests wicframe::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 流れはどれでも (たどるだけ)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, Tap) -> Result<Spot<u64>, Halt>)]
 pub(super) fn spot(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<Spot<u64>, Halt> {
     let near = match tap {
         Tap::Outer(addr) => needs::outer_spot(ctx, api, addr)?,
@@ -690,7 +672,6 @@ pub(super) fn cast_off(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, 
 /// - 後: 底がゲストのメモリなら偽、ファイルと ole32 の流れなら真 @test(sake::guests wicframe::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 流れはどれでも (たどるだけ)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, Tap) -> Result<bool, End>)]
 pub(super) fn resets_error(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<bool, End> {
     let number = match tap {
         Tap::Outer(_) => return Ok(true),

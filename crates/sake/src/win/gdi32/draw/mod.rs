@@ -96,7 +96,6 @@ impl Pixels {
     }
 
     /// DIB の色表 (ウィンドウの面は空)。
-    #[flux_rs::spec(fn(&Self) -> &[Quad])]
     pub(super) fn palette(&self) -> &[Quad] {
         match self {
             Pixels::Guest(dib) => &dib.palette,
@@ -121,14 +120,12 @@ impl Target {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, &Gdi, &str, ColorRef) -> Result<Rgb, End>)]
     pub(super) fn color(&self, gdi: &Gdi, api: &'static str, color: ColorRef) -> Result<Rgb, End> {
         color.color(gdi.palette(self.dc.palette).unwrap_or(&[]), self.pixels.palette()).map_err(|case| unsupported(api, case))
     }
 }
 
 /// DC と、その DC が描く画素。
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<Target, End>)]
 pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
     target_of(ctx, api, dc_ref_of(ctx.dll(), api, handle)?)
 }
@@ -139,7 +136,6 @@ pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32
 /// - 拒む: [`undrawable`] の設定の DC、既定の 1 ビットのビットマップを選んだ DC、画面の DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
 /// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体 (ウィンドウなら画面に入る所) をシステムの clip と DC の clip で切った領域 @test(the_gdi_scenario_matches_windows)
 /// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, &DcState) -> Result<Target, End>)]
 fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Result<Target, End> {
     if let Some(case) = undrawable(current) {
         return Err(unsupported(api, case));
@@ -169,7 +165,6 @@ fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Re
 /// - 変える: なし
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (DC でなければ `false`)
-#[flux_rs::spec(fn(&Gdi, u32) -> bool)]
 pub(super) fn selects_default_bitmap(gdi: &Gdi, handle: u32) -> bool {
     let Some(dc) = gdi.dc_ref(Hgdi(handle)) else { return false };
     let Surface::Bitmap(bitmap) = dc.surface else { return false };
@@ -230,7 +225,6 @@ fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) 
 /// - 後: ビットマップのハンドルと、点が面と clip の中ならその画素の番号 @test(sake::guests devbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Gdi>, u32, u32, u32) -> Option<(Hgdi, Option<usize>)>)]
 fn device_point(ctx: &Ctx<'_, '_, Gdi>, handle: u32, x: u32, y: u32) -> Option<(Hgdi, Option<usize>)> {
     let dc = ctx.dll().dc_ref(Hgdi(handle)).filter(|dc| undrawable(dc).is_none())?;
     let bitmap = dc.bitmap()?;
@@ -245,14 +239,12 @@ fn device_point(ctx: &Ctx<'_, '_, Gdi>, handle: u32, x: u32, y: u32) -> Option<(
 }
 
 /// ROP の値の三項の番号。
-#[flux_rs::spec(fn(u32) -> u8)]
 const fn rop_code(rop: u32) -> u8 {
     let [_, _, code, _] = rop.to_le_bytes();
     code
 }
 
 /// 論理の左上と大きさを装置の矩形にする。負の幅・高さは扱わない。
-#[flux_rs::spec(fn(&str, &DcState, u32, u32, u32, u32) -> Result<Area, End>)]
 fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32) -> Result<Area, End> {
     let (width, height) = (width.cast_signed(), height.cast_signed());
     if width < 0 || height < 0 {
@@ -293,7 +285,6 @@ impl Pattern {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 矩形はどの値でも (面の外は断る)
-    #[flux_rs::spec(fn(&Self, Area, Reading) -> Result<Laid, End>)]
     fn laid(&self, area: Area, reading: Reading) -> Result<Laid<'_>, End> {
         let left = u32::try_from(area.left).map_err(|_| state("面の外の画素"))?;
         let lead = match self {
@@ -313,7 +304,6 @@ impl Laid<'_> {
     /// - 後: 装置の座標 (`x`, `y`) の画素の模様の値 @test(sake::guests patphase::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> u32)]
     fn at(&self, x: u32, y: u32) -> u32 {
         match self.pattern {
             Pattern::Solid(value) => *value,
@@ -349,7 +339,6 @@ impl Laid<'_> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らない (形式は列挙)
-#[flux_rs::spec(fn(Depth) -> u32)]
 fn cell_step(depth: Depth) -> u32 {
     u32::from(depth.bits() / 8).max(1)
 }
@@ -418,7 +407,6 @@ fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> 
 }
 
 /// 帯の面の中のバイトの範囲。
-#[flux_rs::spec(fn(Band) -> Result<core::ops::Range<usize>, End>)]
 fn band_range(band: Band) -> Result<core::ops::Range<usize>, End> {
     let start = host_len(band.offset);
     Ok(start..start.checked_add(host_len(band.len)).ok_or(state("帯の長さ"))?)

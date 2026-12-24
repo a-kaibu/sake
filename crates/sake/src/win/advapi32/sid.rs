@@ -51,7 +51,6 @@ const HEAD: usize = 8;
 /// - 後: 頭の 8 バイトと部分ごとの 4 バイト @kani(advapi_sid_layout)
 ///
 /// 篩型で絞らない: 数はどの値でも (掛けて足すだけ)
-#[flux_rs::spec(fn(u8) -> usize)]
 pub(super) fn sid_len(count: u8) -> usize {
     HEAD.saturating_add(usize::from(count).saturating_mul(4))
 }
@@ -63,7 +62,6 @@ pub(super) fn sid_len(count: u8) -> usize {
 /// - 後: 版 1・数・権限 6 バイト・部分 (little endian) の並び (guest/sidcheck.golden の bytes、count0) @kani(advapi_sid_layout) @test(sake::guests sidcheck::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (並べるだけ)
-#[flux_rs::spec(fn([u8; 6], u8, [u32; 8]) -> Option<[u8; 40]>)]
 fn sid_bytes(authority: [u8; 6], count: u8, parts: [u32; 8]) -> Option<[u8; 40]> {
     if count > MOST_PARTS {
         return None;
@@ -85,7 +83,6 @@ fn sid_bytes(authority: [u8; 6], count: u8, parts: [u32; 8]) -> Option<[u8; 40]>
 ///   上げていれば Administrators は `true` (guest/runas.golden の child admins) @kani(advapi_token_member) @test(sake::guests sidcheck::the_default_host_matches_windows) @test(sake::guests runas::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn([u8; 8], u32, u32, bool) -> Option<bool>)]
 const fn token_member(head: [u8; 8], first: u32, second: u32, elevated: bool) -> Option<bool> {
     let [revision, count, a0, a1, a2, a3, a4, a5] = head;
     let [n0, n1, n2, n3, n4, n5] = NT_AUTHORITY;
@@ -181,7 +178,6 @@ fn free_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End
 /// - 後: 頭の 8 バイトと番号ごとの 4 バイトだけ先 (部分の数と番号は確かめず、番号 256 も丸めない) @kani(advapi_sub_authority) @test(sake::guests tokenlevel::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (番地は 32 ビットで回す)
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 const fn sub_authority_at(sid: u32, index: u32) -> u32 {
     sid.wrapping_add(8).wrapping_add(index.wrapping_mul(4))
 }

@@ -58,13 +58,11 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Arrange) {
 }
 
 /// `shape` の外の上のビットを 0 にする。
-#[flux_rs::spec(fn(Shape, u128) -> u128)]
 fn cut(shape: Shape, value: u128) -> u128 {
     build(shape, |index| get(value, shape.lane, index))
 }
 
 /// 要素の並べ替え。
-#[flux_rs::spec(fn(Permute, Shape, u128, u128) -> u128)]
 fn permute(op: Permute, shape: Shape, n: u128, m: u128) -> u128 {
     build(shape, |index| {
         let first = index & 1 == 0;
@@ -80,7 +78,6 @@ fn permute(op: Permute, shape: Shape, n: u128, m: u128) -> u128 {
 }
 
 /// 続くレジスタ `registers` 個を並べた表の、`wanted` 番目のバイト。
-#[flux_rs::spec(fn(&Cpu, u32, Vreg, u64) -> Option<u64>)]
 fn table(cpu: &Cpu, registers: u32, first: Vreg, wanted: u64) -> Option<u64> {
     let wanted = u32::try_from(wanted).ok()?;
     let register = wanted.wrapping_shr(4);

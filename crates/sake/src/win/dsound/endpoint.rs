@@ -36,7 +36,6 @@ const DEFAULTS: [[u8; 16]; 3] = [
 /// - 後: 既定の装置を指す GUID か、列挙の知らせる装置の GUID なら真 @test(sake::guests dsguid::the_default_host_matches_windows) @kani(dsound_device_guids)
 ///
 /// 篩型で絞らない: GUID はどのバイトの列でも (比べるだけ)
-#[flux_rs::spec(fn([u8; 16]) -> bool)]
 pub(super) fn plays(wanted: [u8; 16]) -> bool {
     DEFAULTS.contains(&wanted) || ENUM_DEVICES.iter().any(|device| device.guid == Some(wanted))
 }

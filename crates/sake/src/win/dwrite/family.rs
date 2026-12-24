@@ -23,7 +23,6 @@ use crate::win::ctx::Ctx;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<(Home, Vec<Look>), End>)]
 fn listed(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(Home, Vec<Look>), End> {
     if let Kind::List { home, fonts } = kind_at(ctx, api, this)? {
         return Ok((*home, fonts.clone()));

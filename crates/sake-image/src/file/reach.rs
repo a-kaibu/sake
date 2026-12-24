@@ -50,7 +50,6 @@ impl Reads {
     ///
     /// 篩型で絞らない: 行はどの値でも (拒む)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32) -> Option<(u64, u64)>)]
     pub fn line(&self, y: u32) -> Option<(u64, u64)> {
         let Reads::Lines { first, height, upward, stride, row } = *self else { return None };
         let below = height.checked_sub(y)?.checked_sub(1)?;
@@ -65,7 +64,6 @@ impl Reads {
 /// - 後: 見出しの終わりまでの [`BLOCK`] バイトずつの塊の終わりか、ファイルの終わり @test(headers_are_read_as_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも
-#[flux_rs::spec(fn(usize, usize) -> usize)]
 pub(super) fn blocks(len: usize, head: usize) -> usize {
     len.min(head.max(1).div_ceil(BLOCK).saturating_mul(BLOCK))
 }
@@ -241,7 +239,6 @@ impl Scan {
     /// - 後: 絵ごとの位置と、終わりの位置 @test(headers_are_read_as_windows)
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも
-    #[flux_rs::spec(fn(&[u8], usize, Close) -> Self)]
     pub(super) fn of_gif(data: &[u8], count: usize, close: Close) -> Scan {
         let mut window = Window { len: data.len(), at: 0, end: 0 };
         let mut shots = Vec::new();
@@ -283,7 +280,6 @@ impl Extras {
     /// - 後: iCCP か eXIf の塊があれば色のプロファイル @test(files_tell_their_extras)
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも
-    #[flux_rs::spec(fn(&[u8]) -> Self)]
     pub(super) fn of_png(data: &[u8]) -> Extras {
         let mut rest = data.get(super::png::SIGNATURE.len()..).unwrap_or(&[]);
         while let Some((&[l0, l1, l2, l3, n0, n1, n2, n3], after)) = rest.split_first_chunk::<8>() {
@@ -304,7 +300,6 @@ impl Extras {
     /// - 後: 拾った物と、初めの走査の見出しの終わり @test(files_tell_their_extras) @test(files_tell_where_they_are_read)
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも
-    #[flux_rs::spec(fn(&[u8]) -> (Self, usize))]
     pub(super) fn of_jpeg(data: &[u8]) -> (Extras, usize) {
         let mut found = Extras::default();
         let mut rest = data.get(2..).unwrap_or(&[]);

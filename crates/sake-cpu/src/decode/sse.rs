@@ -143,7 +143,6 @@ pub fn binary(cur: &mut Cursor<'_>, prefix: Mandatory, opcode: u8) -> Result<Opt
 ///
 /// 篩型で絞らない: 番号は全ての値を受け付け、戻り値は命令の意味
 #[must_use]
-#[flux_rs::spec(fn(u8, u8) -> Option<(Shift, Lane)>)]
 pub const fn shift_group(opcode: u8, field: u8) -> Option<(Shift, Lane)> {
     Some(match (opcode, field) {
         (0x71, 2) => (Shift::Right, Lane::W),
@@ -266,7 +265,6 @@ impl Lanewise {
     /// - 後: 0x60 から 0x6D、0x74 から 0x76、0xD1 から 0xD5、0xD8 から 0xEF (0xE6・0xE7 を除く)、0xF1 から 0xF6、0xF8 から 0xFE なら `Some`、他は `None` @test(sse_instructions_match_the_cpu) @test(mmx_instructions_match_the_cpu)
     ///
     /// 篩型で絞らない: 番号は全てのバイトを受け付け (欄ごとの演算でなければ `None`)、戻り値は命令の意味
-    #[flux_rs::spec(fn(u8) -> Option<Lanewise>)]
     pub(super) const fn of(opcode: u8) -> Option<Lanewise> {
         use Lanewise::{Bits as B, Int as I, Mix as M, Shift as S};
         Some(match opcode {

@@ -70,7 +70,6 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Gdiplus>, start: u32) -> Result<()
 /// - 変える: なし
 ///
 /// 篩型で絞らない: ハンドルはゲストの値でどの値でも
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, u32) -> Option<bool>)]
 pub(super) fn is_dc(ctx: &Ctx<'_, '_, Gdiplus>, dc: u32) -> Option<bool> {
     ctx.view().gdi32.get(Hgdi(dc)).map(|object| matches!(object, Object::Dc(_)))
 }
@@ -82,7 +81,6 @@ pub(super) fn is_dc(ctx: &Ctx<'_, '_, Gdiplus>, dc: u32) -> Option<bool> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: ハンドルはゲストの値でどの値でも
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, u32) -> bool)]
 pub(super) fn has_window(ctx: &Ctx<'_, '_, Gdiplus>, window: u32) -> bool {
     ctx.view().user32.window(window).is_some()
 }
@@ -94,7 +92,6 @@ pub(super) fn has_window(ctx: &Ctx<'_, '_, Gdiplus>, window: u32) -> bool {
 /// - 後: ERROR_INVALID_WINDOW_HANDLE @test(sake::guests gdipgfx::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, u32) -> Result<WinError, End>)]
 pub(super) fn absent_window(ctx: &Ctx<'_, '_, Gdiplus>, window: u32) -> Result<WinError, End> {
     crate::win::user32::imewnd::absent(&ctx.view().user32, window)
 }
@@ -142,7 +139,6 @@ pub(super) fn added_path(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, name
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 名前はどの単位の並びでも
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, &[u16]) -> bool)]
 pub(super) fn shows_family(ctx: &Ctx<'_, '_, Gdiplus>, name: &[u16]) -> bool {
     let gdi = &ctx.view().gdi32;
     gdi.font_list.shows(gdi.system.iter().any(|file| file.faces.iter().any(|face| face.english == name)))
@@ -156,7 +152,6 @@ pub(super) fn shows_family(ctx: &Ctx<'_, '_, Gdiplus>, name: &[u16]) -> bool {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 名前はどの単位の並びでも
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, &[u16]) -> Option<(&FontFile, &Face)>)]
 pub(super) fn system_face<'a>(ctx: &'a Ctx<'_, '_, Gdiplus>, name: &[u16]) -> Option<(&'a FontFile, &'a Face)> {
     let mut only = None;
     for file in &ctx.view().gdi32.system {

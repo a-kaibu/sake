@@ -43,7 +43,6 @@ pub struct Timer {
 /// - 後: `due` から周期の倍数だけ後で、`now` より後の一周期以内 (`now` が期限の前なら期限の一周期後) @kani(user_timer_fires_again)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (端で止まる)
-#[flux_rs::spec(fn(Instant, NonZeroU64, Instant) -> Instant)]
 pub(super) fn following(due: Instant, period: NonZeroU64, now: Instant) -> Instant {
     let late = now.nanos().saturating_sub(due.nanos());
     let periods = (late / period).saturating_add(1);
@@ -57,7 +56,6 @@ impl Timer {
     /// - 後: まだ見ていないか期限の前に見たなら期限、期限の後に見たならその後の最初の周期の時刻 @kani(user_timer_fires_again) @test(sake::guests inputscan::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 時刻はどの値でも (端で止まる)
-    #[flux_rs::spec(fn(&Self) -> Instant)]
     #[must_use]
     pub fn fires(&self) -> Instant {
         match self.looked {

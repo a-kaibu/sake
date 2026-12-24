@@ -62,7 +62,6 @@ impl Rex {
     const NONE: Rex = Rex { present: false, w: false, r: 0, x: 0, b: 0 };
 
     /// 0x40 から 0x4F のバイトの下の 4 ビットの W・R・X・B。
-    #[flux_rs::spec(fn(u8) -> Rex)]
     const fn new(byte: u8) -> Rex {
         Rex { present: true, w: byte & 8 != 0, r: (byte & 4) << 1, x: (byte & 2) << 2, b: (byte & 1) << 3 }
     }
@@ -90,7 +89,6 @@ impl Prefixes {
     }
 
     /// 番号の最下位のビットが 0 なら 8 ビットの命令。
-    #[flux_rs::spec(fn(&Self, u8) -> Width)]
     const fn width(&self, opcode: u8) -> Width {
         if opcode & 1 == 0 { Width::W8 } else { self.wide() }
     }
@@ -101,13 +99,11 @@ impl Prefixes {
     }
 
     /// 番号 `bits` (REX の拡張を含む) が指す幅 `width` のレジスタ。
-    #[flux_rs::spec(fn(&Self, Width, u8) -> RegRef)]
     const fn reg(&self, width: Width, bits: u8) -> RegRef {
         RegRef::from_bits(width, bits, self.rex.present)
     }
 
     /// 命令の番号の下の 3 ビットが指すレジスタ。
-    #[flux_rs::spec(fn(&Self, u8) -> u8)]
     const fn low(&self, opcode: u8) -> u8 {
         (opcode & 7) | self.rex.b
     }
@@ -191,7 +187,6 @@ fn modrm(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<ModRm, DecodeError
 /// - 後: 命令と長さ。分岐先は `rip` から決まる番地 @test(sake-x64::iced any_bytes_agree_with_iced)
 ///
 /// 篩型で絞らない: バイト列と番地は全ての値を受け付ける (長さの範囲は [`Inst`] の不変条件)
-#[flux_rs::spec(fn(&[u8], u64) -> Result<Inst, DecodeError>)]
 pub fn decode(bytes: &[u8], rip: u64) -> Result<Inst, DecodeError> {
     let mut cur = Cursor::new(bytes);
     let (prefixes, opcode) = read_prefixes(&mut cur)?;
@@ -231,7 +226,6 @@ fn read_prefixes(cur: &mut Cursor<'_>) -> Result<(Prefixes, u8), DecodeError> {
 }
 
 /// 次の命令の番地から `offset` だけ離れた分岐先。分岐の変位を読み終えた後に呼ぶ。
-#[flux_rs::spec(fn(&Cursor, u64, u64) -> u64)]
 fn relative(cur: &Cursor<'_>, rip: u64, offset: u64) -> u64 {
     rip.wrapping_add(u64::from(cur.at())).wrapping_add(offset)
 }

@@ -25,7 +25,6 @@ impl Report {
     /// - 後: 転送量を返す形は `done`、他は TRUE @kani(report_values) @test(sake::guests lfile::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 転送量はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
     pub(in crate::win) const fn finished(self, done: u32) -> u32 {
         match self {
             Self::Flag | Self::Counted(_) => TRUE,

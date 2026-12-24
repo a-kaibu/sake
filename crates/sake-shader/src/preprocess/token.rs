@@ -100,7 +100,6 @@ pub struct Sources {
 /// - 後: `bytes` と 0 の 1 バイト @kani(d3dcompiler_preprocess_sealed)
 ///
 /// 篩型で絞らない: 中身はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&[u8]) -> Rc<[u8]>)]
 #[must_use]
 pub fn sealed(bytes: &[u8]) -> Rc<[u8]> {
     bytes.iter().copied().chain([0]).collect()
@@ -113,7 +112,6 @@ impl Name {
 
 impl Place {
     /// 1 字分の位置。
-    #[flux_rs::spec(fn(Name, u32, u32) -> Self)]
     pub const fn point(name: Name, line: u32, column: u32) -> Self {
         Self { name, line, first: column, last_line: line, last: column }
     }
@@ -121,7 +119,6 @@ impl Place {
 
 impl Sources {
     /// 空の置き場。
-    #[flux_rs::spec(fn() -> Self)]
     pub const fn new() -> Self {
         Self { texts: Vec::new(), names: Vec::new(), renamed: BTreeMap::new() }
     }
@@ -166,25 +163,21 @@ impl Sources {
     }
 
     /// 番号 `name` の名前。
-    #[flux_rs::spec(fn(&Self, Name) -> &[u8])]
     pub fn named(&self, name: Name) -> &[u8] {
         self.names.get(sake_mem::guest::host_len(name.0)).map_or(&[], Vec::as_slice)
     }
 
     /// 置き場 `source` の、数えない 0 を除いた長さ。
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
     pub fn size(&self, source: u32) -> u32 {
         self.texts.get(sake_mem::guest::host_len(source)).and_then(|text| sake_mem::guest::len32(text.len())).map_or(0, |size| size.saturating_sub(1))
     }
 
     /// 置き場 `source` の `at` からの残り。
-    #[flux_rs::spec(fn(&Self, u32, u32) -> &[u8])]
     pub fn rest(&self, source: u32, at: u32) -> &[u8] {
         self.bytes(Text { source, start: at, end: self.size(source) })
     }
 
     /// 範囲 `text` の文字。
-    #[flux_rs::spec(fn(&Self, Text) -> &[u8])]
     pub fn bytes(&self, text: Text) -> &[u8] {
         let range = sake_mem::guest::host_len(text.start)..sake_mem::guest::host_len(text.end);
         self.texts.get(sake_mem::guest::host_len(text.source)).and_then(|bytes| bytes.get(range)).unwrap_or_default()
@@ -197,13 +190,11 @@ impl Sources {
     /// - 後: 範囲のバイト列 @test(sake::guests d3dpretok::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 範囲はどの値でも (外を拒むのが仕事)
-    #[flux_rs::spec(fn(&Self, Text) -> Result<&[u8], Stop>)]
     pub fn whole(&self, text: Text) -> Result<&[u8], Stop> {
         if text.end > self.size(text.source) { Err(Stop::Refused(Refusal::TornString)) } else { Ok(self.bytes(text)) }
     }
 
     /// 字句 `token` が記号 `mark` か。
-    #[flux_rs::spec(fn(&Self, &Token, &[u8]) -> bool)]
     pub fn is(&self, token: &Token, mark: &[u8]) -> bool {
         token.kind == Kind::Mark && self.bytes(token.text) == mark
     }
