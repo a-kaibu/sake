@@ -242,7 +242,7 @@ fn d2d_objects_hold_their_parts() {
     assert!(held(Object::Made(factory, Body::Transformed(source, matrix))) == [factory, source]);
     assert!(held(Object::Made(factory, group)) == [factory, source, source]);
     assert!(held(Object::Device(Device::new(factory, None))) == [factory]);
-    assert!(Object::Factory.source().is_none());
+    assert!(core::mem::ManuallyDrop::new(Object::Device(Device::new(factory, None))).source().is_none());
     let look = Look { opacity: Real::ONE, matrix };
     let point = [Real::ZERO; 2];
     assert!(held(Object::Owned(source, Thing::Linear(Linear { look, start: point, end: point, stops: path }))) == [source, path]);
