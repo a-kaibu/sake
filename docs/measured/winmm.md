@@ -86,7 +86,7 @@
   渡したウィンドウには何も届かず、親に届くものは同じ。
 - 親が見えないか前面でなければ、活性のやりとりは前面にいるアプリに左右される (sake は断る)。
 - CI の実機 (Windows Server 2025) は前面を取れない: 取り戻すときの WM_NCACTIVATE の wParam は 0 で、並べ替えの WM_WINDOWPOSCHANGED が届かない
-  (scripts/ci/windows-2025/mcivideo.diff)。他の順は同じ。
+  (guest/windows-2025/mcivideo.diff)。他の順は同じ。
 
 ## 装置の数 (guest/oncewavein.golden、808、2026-12-22、体験版 35b2)
 

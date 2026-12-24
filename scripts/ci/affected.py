@@ -545,7 +545,7 @@ def changed_guests(change):
         if path == GUESTS:
             old, new = ({row["name"]: row for row in tomllib.loads(text or "guest = []")["guest"]} for text in (change.old(path), change.new(path)))
             names |= {name for name in new if new[name] != old.get(name)}
-        elif match := re.match(r"(?:guest|scripts/ci/windows-2025)/([^/]+)$", path):
+        elif match := re.match(r"(?:guest|guest/windows-2025)/([^/]+)$", path):
             if path.endswith(".h"):
                 headers.add(match[1])
             elif not path.endswith(".def"):
@@ -663,13 +663,10 @@ def select_tests(change, table):
 
 # ---- Windows の実機 ----
 
-# 変えたら、選んだゲストを実機と実ホストの両方で確かめるもの (実機を動かす台本)。
-NATIVE = r"^scripts/ci/(?:windows|windows-guests|native-guest)\.sh$"
-# 製品の Windows でだけ作られる部分と、それを動かす台本 (他の crate は cfg(windows) を持たない。コマンドの
-# 振る舞いは Linux の試験が確かめる)。
-HOST = r"^(?:crates/sake-(?:host-native|rawread-ci)/|scripts/ci/(?:sake-windows\.sh|windows-guests\.sh|rawread))"
-# 実機の環境を作る台本。
-MACHINE = r"^scripts/ci/(?:audio-device|system-fonts|redist|timer_resolution|windows_profile|fonts)"
+# 製品の Windows でだけ作られる部分 (他の crate は cfg(windows) を持たない。コマンドの振る舞いは Linux の試験が確かめる)。
+HOST = r"^crates/sake-host-native/"
+# 実機の環境を作るもの。
+MACHINE = r"^(?:\.github/actions/windows-machine/|scripts/ci/fonts)"
 
 
 # 実機で一つに 7〜18 秒かかるゲスト (他は一秒もかからない)。変えたときと毎朝だけ動かし、標本には選ばない。
@@ -688,7 +685,7 @@ def native_guests(change):
         return None, None
     own, through = changed_guests(change)
     golden = [row["name"] for row in tomllib.loads(change.new(GUESTS))["guest"] if row.get("golden")]
-    shared = golden if any(GUEST_TOOLS.match(path) for path in change.files) or matches(change, MACHINE) or matches(change, NATIVE) else [name for name in golden if name in through]
+    shared = golden if any(GUEST_TOOLS.match(path) for path in change.files) or matches(change, MACHINE) else [name for name in golden if name in through]
     native = {name for name in golden if name in own} | spread([name for name in shared if name not in SLOW])
     # 実ホストのゲストの結果は試験のジョブの偽ホストとも比べるので、実ホストを変えたときは標本でよい。
     return native, native | spread(golden) if matches(change, HOST) else set()
@@ -855,7 +852,7 @@ def rewritten(change, job):
 
 
 # Chrome で動かす製品 (sake-node の wasm32) に入るソース。入らない crate の名前を除くので、新しい crate は確かめる側に入る。
-WASM = (r"^(?:crates/(?!sake-(?:bench|census|cli|harness|host-fake|host-native|lint|prof|rawread-ci|runner|testkit|wasmi|win16)/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)"
+WASM = (r"^(?:crates/(?!sake-(?:bench|census|cli|harness|host-fake|host-native|lint|prof|runner|testkit|wasmi|win16)/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)"
         r"|Cargo\.(?:toml|lock)$|\.cargo/config\.toml$|rust-toolchain\.toml$|clippy\.toml$)")
 
 
@@ -1017,9 +1014,9 @@ def main(argv):
             change = Change(base)
             tests = select_tests(change, read_map(ROOT / TEST_MAP))
             write_tests(change, tests, folder, share)
-        case ["windows", base, out]:
-            named = ["ALL" if guests is None else " ".join(sorted(guests)) for guests in native_guests(Change(base))]
-            Path(out).write_text(f"native {named[0]}\nsake {named[1]}\n", encoding="utf-8", newline="\n")
+        case ["windows", "native" | "sake" as where, base]:
+            guests = native_guests(Change(base))[where == "sake"] if base else None
+            print("ALL" if guests is None else " ".join(sorted(guests)))
         case ["flux", base]:
             print(flux_choice(Change(base)))
         case ["jobs", base]:
@@ -1040,7 +1037,7 @@ def main(argv):
             shown = {"試験": tests, "証明": proofs}
             print("、".join(f"{what} {'全て' if some is None else f'{len(some)} 件'}" for what, some in shown.items()), file=sys.stderr)
         case _:
-            sys.exit("使い方: affected.py jobs BASE (BASE が空なら全て) | tests BASE DIR SHARE | windows BASE FILE | flux BASE")
+            sys.exit("使い方: affected.py jobs BASE (BASE が空なら全て) | tests BASE DIR SHARE | windows native|sake BASE | flux BASE")
 
 
 if __name__ == "__main__":

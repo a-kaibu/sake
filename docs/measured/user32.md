@@ -187,7 +187,7 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 
 - Delphi の TApplication と同じ様式 0x94CA0000 (WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX)、位置 (512, 384)、大きさ 0: 作る列 (WM_NCCREATE・WM_NCCALCSIZE・WM_CREATE・WM_SIZE・WM_MOVE) の後に、隠れて作ってから ShowWindow(SW_SHOW) を呼ぶのと同じ列 (WM_SHOWWINDOW から WM_WINDOWPOSCHANGED まで。大きさの無いポップアップの SW_SHOWDEFAULT とも同じ) を CreateWindowExA の中で送る。最後のエラーは 0 のまま返る。
 - 作った後は見え、入力の焦点を持つが前面のウィンドウではない (前面のアプリの後ろに出る)。WM_DWMNCRENDERINGCHANGED (1) が一つ投函されている。
-- 808 (日本語の IME) は WM_IME_SETCONTEXT の中で WM_IME_NOTIFY を送らず、WM_SETFOCUS に入るときの最後のエラーが 2。golden は CI の形 (WM_IME_NOTIFY があり、エラー 0)、windows-2025 は WM_IME_NOTIFY が無い (scripts/ci/windows-2025/createvis.diff)。
+- 808 (日本語の IME) は WM_IME_SETCONTEXT の中で WM_IME_NOTIFY を送らず、WM_SETFOCUS に入るときの最後のエラーが 2。golden は CI の形 (WM_IME_NOTIFY があり、エラー 0)、windows-2025 は WM_IME_NOTIFY が無い (guest/windows-2025/createvis.diff)。
 
 ## WaitMessage (guest/waitmsg.golden、808、2026-12-21、3 回同じ、体験版 7766)
 
@@ -361,7 +361,7 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 
 - 選ぶだけの ComboBox (CBS_DROPDOWNLIST) を引き継いだ隠れたウィンドウ: WM_NCCREATE が様式から WS_VSCROLL を外す。WM_CREATE は開く一覧を作って自分へ WM_PARENTNOTIFY (番号 1000) を送り、高さを tmHeight + 8 にし、最後のエラーは 0。WM_SETFONT は同じ決まりで高さを変えて 1。CB_ADDSTRING は足した位置、CB_SETCURSEL は選んだ位置 (範囲の外は -1 で選びはそのまま)、CB_RESETCONTENT は 1。文字の欄が無いので WM_SETTEXT と CB_LIMITTEXT は ERROR_INVALID_COMBOBOX_MESSAGE で -1。
 - 見えない親の中の子の SetWindowPos: WM_WINDOWPOSCHANGING の後、長方形が変わらなければ終わり。変われば WM_NCCALCSIZE (1) と WM_WINDOWPOSCHANGED。座標は親のクライアントの左上から。
-- CI の実機 (英語、Windows Server 2025) は既定のフォント (SYSTEM_FONT) の高さが 18 でなく 16 (stock.diff) なので、WM_SETFONT の前のコンボボックスの高さは 26 でなく 24。WM_SETFONT の後は同じ (scripts/ci/windows-2025/qlieconf.diff)。
+- CI の実機 (英語、Windows Server 2025) は既定のフォント (SYSTEM_FONT) の高さが 18 でなく 16 (stock.diff) なので、WM_SETFONT の前のコンボボックスの高さは 26 でなく 24。WM_SETFONT の後は同じ (guest/windows-2025/qlieconf.diff)。
 
 ## システムの範囲のメッセージの PostMessageA (guest/postsys.golden、CI の Windows Server 2025、2026-12-22、体験版 4666 の 2 回目の起動)
 
@@ -578,7 +578,7 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN の重なるウィンドウを隠したまま作り、MoveWindow で動かすと、その場で WM_MOVE と WM_SIZE が届く。それでも初めて見せる ShowWindow(SW_SHOW) は、前面の活性化と WM_WINDOWPOSCHANGED の後に WM_SIZE と WM_MOVE をもう一度送る。
 - 枠を変える SetWindowPos (0x37) と、同じ長方形への MoveWindow も、この「まだ送っていない」印を変えない。
 - WM_IME_NOTIFY の数・WM_SETFOCUS のときの最後のエラー・WM_SYNCPAINT は実行ごとに変わるので、このゲストは書かない。
-- CI の実機 (Windows Server 2025) は showpoparea と同じく前面を取れない: GetForegroundWindow が自分のウィンドウでなく、WM_NCACTIVATE は 0 で、壊すときの非活性化の 4 つのメッセージが来ない。他の行は 808 と同じ (scripts/ci/windows-2025/showmoved.diff)。
+- CI の実機 (Windows Server 2025) は showpoparea と同じく前面を取れない: GetForegroundWindow が自分のウィンドウでなく、WM_NCACTIVATE は 0 で、壊すときの非活性化の 4 つのメッセージが来ない。他の行は 808 と同じ (guest/windows-2025/showmoved.diff)。
 
 ## 区切りとメニューの項目の印 (guest/menusep.golden)
 
@@ -605,7 +605,7 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - 前に出る隠れたウィンドウを SW_SHOW で見せる順は、WM_SHOWWINDOW (1, 0)、WM_WINDOWPOSCHANGING (旗 0x43、続けて 0x3)、WM_ACTIVATEAPP、WM_NCACTIVATE (1)、WM_ACTIVATE (1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (旗 0x10001843)。大きさと位置は作ったときに送ったので WM_SIZE と WM_MOVE は来ない。答えは 0、最後のエラーは 0。
 - WM_NCACTIVATE の既定の処理は、ウィンドウで最初の一度だけ WM_GETICON を 2, 0, 1 の順に尋ねる。wParam が 1 でも 0 でも同じ。
 - 見えて前にいるウィンドウへもう一度 SW_SHOW すると、何も送らず、答えは 0 でない値、最後のエラーは変わらない。
-- CI の実機 (Windows Server 2025) は、前のゲストのウィンドウが前面を持ったまま終わるので、このゲストのプロセスは前面を取れない: WM_NCACTIVATE は 0 で、壊すときの WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS が来ない (順を変えた二度の実行で同じ。scripts/ci/windows-2025/showpoparea.diff)。
+- CI の実機 (Windows Server 2025) は、前のゲストのウィンドウが前面を持ったまま終わるので、このゲストのプロセスは前面を取れない: WM_NCACTIVATE は 0 で、壊すときの WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS が来ない (順を変えた二度の実行で同じ。guest/windows-2025/showpoparea.diff)。
 
 ## 大きさを変えられる枠つきのウィンドウの MoveWindow (guest/movequiet.golden、CI の windows-2025、2026-12-22、体験版 113f)
 
@@ -702,7 +702,7 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 ## 枠のあるウィンドウの SW_SHOWNORMAL (guest/shownormal.golden、体験版 2037)
 
 - 隠れたメニューの行の無い枠のあるウィンドウへの SW_SHOWNORMAL は、SW_SHOW と同じ列を送って前面に出す。見えるウィンドウへの SW_SHOWNORMAL は WM_SHOWWINDOW を送らない。
-- CI の実機 (Windows Server 2025) は前面を取れない: 見せる前に Shift を送って最後の入力を受けても同じで、WM_NCACTIVATE は 0、GetForegroundWindow は自分のウィンドウでなく、壊すときの非活性化の四つのメッセージが来ない。他の行は同じ (scripts/ci/windows-2025/shownormal.diff)。808 (Windows 11 26300) の前面を取れた回は golden と同じで、カーソルがウィンドウの中にあった分の WM_NCHITTEST・WM_SETCURSOR・WM_MOUSEMOVE だけが多く、前面を取れない回は CI と同じ列。
+- CI の実機 (Windows Server 2025) は前面を取れない: 見せる前に Shift を送って最後の入力を受けても同じで、WM_NCACTIVATE は 0、GetForegroundWindow は自分のウィンドウでなく、壊すときの非活性化の四つのメッセージが来ない。他の行は同じ (guest/windows-2025/shownormal.diff)。808 (Windows 11 26300) の前面を取れた回は golden と同じで、カーソルがウィンドウの中にあった分の WM_NCHITTEST・WM_SETCURSOR・WM_MOUSEMOVE だけが多く、前面を取れない回は CI と同じ列。
 
 ## 枠の太さと実行ファイルの版 (guest/framever・framever400・spi400・delphiapp400・movewin400・infostyle400・formmove400・formedge・formedge400.golden、CI と 808、2026-12-22、体験版 0e23・2037)
 
@@ -887,7 +887,7 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - 見えて活性のウィンドウの 0x233 は、WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の間に WM_NCPAINT (画面に見える枠と、描き直しを待つ領域) と WM_ERASEBKGND (DC は待つ領域だけに描ける。待つ領域が無くても送る) を送る。InvalidateRect が消去を求めていなくても、待つ領域は背景で消える。クライアントの他の画素は残り、WM_PAINT は後で来る。最後のエラーは変えない。
 - HWND_TOP は、もう先頭にあるウィンドウには SWP_NOZORDER が付く。既定の IME のウィンドウは、スレッドで最初の最上位のウィンドウを持ち主にして、そのすぐ上にある。SWP_NOOWNERZORDER なら、ウィンドウだけがその上へ出る。付けなければ組ごと動くので、持ち主は IME のウィンドウの下になり、もう一度呼んでも SWP_NOZORDER は付かない。作る・見せる・活性にするときも組ごと動く。二つ目のウィンドウは組にならない。
 - 0x33 が最後のエラーを 0 にするのは、組のあるウィンドウだけ。
-- golden は前面を取れた実行の記録。初めに input が前面を取った後の CI の実機では、見せても前面にならず (WM_NCACTIVATE は 0)、その間の HWND_TOP などに SWP_NOZORDER が付く (scripts/ci/windows-2025/movequiet.diff・reframeshown.diff)。
+- golden は前面を取れた実行の記録。初めに input が前面を取った後の CI の実機では、見せても前面にならず (WM_NCACTIVATE は 0)、その間の HWND_TOP などに SWP_NOZORDER が付く (guest/windows-2025/movequiet.diff・reframeshown.diff)。
 
 ## 見えるフォームの移動と大きさの変更・WindowFromPoint (guest/formmove・qlieform.golden、808、2026-12-22、体験版 b502)
 
@@ -895,7 +895,7 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - 大きさが変われば WM_NCCALCSIZE (1)・WM_NCPAINT (領域)・WM_ERASEBKGND・WM_WINDOWPOSCHANGED。描いてある画素はクライアントの左上をそろえて運ばれ、描き直さない。広がった所と、待っていた領域が新しい更新の領域。WM_NCPAINT の領域は、前と後のウィンドウの和から描いてある所を除いたもの (画面の座標)。
 - 位置だけなら WM_NCCALCSIZE は無い。待つ領域があるときだけ WM_NCPAINT と WM_ERASEBKGND を送る。WM_ERASEBKGND の DC は更新の領域だけに描ける。
 - WindowFromPoint は点の下のウィンドウへ WM_NCHITTEST (wParam 0) を送り、HTTRANSPARENT なら下のウィンドウ、他はどの答えでもそのウィンドウ。題名の欄の内側 (左右と上から 8 より内) では尋ねない。最後のエラーは変えない。
-- CI の実機 (Windows Server 2025) は前面を取れない: GetForegroundWindow と WindowFromPoint が自分のウィンドウでなく、WM_NCACTIVATE は 0 で、壊すときの非活性化のメッセージが来ない。他の行は 808 と同じ (scripts/ci/windows-2025/qlieform.diff・qliebars.diff)。点の下のウィンドウを尋ねるゲスト (formmove・formedge・formstay) は、最前面のフォームを作って測るので、CI の実機でも 808 と全ての行が同じ。
+- CI の実機 (Windows Server 2025) は前面を取れない: GetForegroundWindow と WindowFromPoint が自分のウィンドウでなく、WM_NCACTIVATE は 0 で、壊すときの非活性化のメッセージが来ない。他の行は 808 と同じ (guest/windows-2025/qlieform.diff・qliebars.diff)。点の下のウィンドウを尋ねるゲスト (formmove・formedge・formstay) は、最前面のフォームを作って測るので、CI の実機でも 808 と全ての行が同じ。
 
 ## 見えるポップアップの SetWindowPos (SWP_NOZORDER) (guest/swpmove.golden、808、2026-12-21、体験版 f5b8)
 
@@ -942,7 +942,7 @@ golden には入れていない (他のプロセスに最後のエラーを書�
   WM_PAINT の中で WM_NCPAINT (1) と WM_ERASEBKGND が来る。UpdateWindow(子) は親の更新の領域から子の下を除く。
 - 隠すとき: WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING (0x97)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1897)。0x18 を返し、親に WM_PAINT が来る。
 - CI の実機 (Windows Server 2025) も同じ。前面を取れないので、親を壊すときの非活性の列 (WM_NCACTIVATE から WM_KILLFOCUS) だけが来ない
-  (scripts/ci/windows-2025/childshow.diff・childlate.diff。ownedform・ownedtool も同じ理由の差)。
+  (guest/windows-2025/childshow.diff・childlate.diff。ownedform・ownedtool も同じ理由の差)。
 - WS_VISIBLE の作成は WM_PARENTNOTIFY の後に見せる順、見える子の破棄は WM_PARENTNOTIFY の後に隠す順、その後に WM_DESTROY・WM_NCDESTROY。
 
 ## 送られたメッセージだけの待ちと GetQueueStatus (guest/sendwait.golden、808、2026-12-22、3 回同じ、体験版 47d8)
@@ -978,7 +978,7 @@ golden には入れていない (他のプロセスに最後のエラーを書�
 - GetWindowLongA (GWL_WNDPROC) の答える番地は user32.dll の中、SetWindowLongA が最初に返す前の手続きは ntdll.dll の中で、違う値。
   user32 の番地を据え直した後は、どちらも user32 の番地を答える。
 - 文字を替えると親へ WM_COMMAND の EN_UPDATE (0x400)、EN_CHANGE (0x300) を送る (同じ文字でも空でも)。空でない文字だけ最後のエラーを 0 にする。
-- 始めの EM_GETSEL は 0、EM_GETLIMITTEXT は 30000。WM_SETFONT は 1 を返し、最後のエラーを変えない (CI の Windows Server 2025 では 0 になる。scripts/ci/windows-2025/editchild.diff)。
+- 始めの EM_GETSEL は 0、EM_GETLIMITTEXT は 30000。WM_SETFONT は 1 を返し、最後のエラーを変えない (CI の Windows Server 2025 では 0 になる。guest/windows-2025/editchild.diff)。
 - 手続きを差し替えた入力欄の EnableWindow (FALSE) は、その手続きへ WM_CANCELMODE、WM_ENABLE の順に送る。
 - 子を壊す順は、子の WM_UAHDESTROYWINDOW、親の WM_PARENTNOTIFY、子の WM_DESTROY、子の WM_NCDESTROY で、最後のエラーは変わらない。
 

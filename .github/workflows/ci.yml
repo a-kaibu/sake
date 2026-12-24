@@ -817,7 +817,7 @@ jobs:
           key: target-wasm-${{ github.run_id }}
 
   windows:
-    # Windows 実機で guest/*.golden を確かめる。ゲストを作って動かす道具 (scripts/ci/native-guest.sh) は main の run の残したものを使い、変えた
+    # Windows 実機で guest/*.golden を確かめる。ゲストを作って動かす道具 (native-guest) は main の run の残したものを使い、変えた
     # ゲストだけを作るので、Rust のツールチェーンは道具の源を変えたときだけ入る。
     name: windows
     needs: scope
@@ -871,38 +871,7 @@ jobs:
           key: target-windows-${{ github.run_id }}
           restore-keys: target-windows-
       - run: python -B scripts/ci/build_cache.py fresh
-      - name: 仮想の音声装置 (guest/audio.golden のため)
-        shell: pwsh
-        timeout-minutes: 8
-        run: scripts/ci/audio-device.ps1
-      - name: 機械のフォント (msgothic.ttc、システムのフォントの層の guest のため)
-        shell: pwsh
-        timeout-minutes: 5
-        run: scripts/ci/system-fonts.ps1
-      - name: D3DX 9 の 35 版 (d3dx9_35.dll、日本語版 Windows 808 と同じもの。guest/asmps10・loaddx35・exportsd3dx のため)
-        shell: pwsh
-        timeout-minutes: 5
-        run: scripts/ci/redist.ps1 -Name d3dx9_35.dll -Want 2198022938156B790E9CFB0F7997494B66A11A1AD49B395BE58251D635B66B26 -Cab Aug2007_d3dx9_35_x86.cab -CabSum 4914D2B5C3251B00C0CC236F51AFE469728D92B50C953C66D213F079AC928EAC
-      - name: D3DX 9 の 43 版 (d3dx9_43.dll、日本語版 Windows 808 と同じもの。guest/loaddx43・exportsdx43 のため)
-        shell: pwsh
-        timeout-minutes: 5
-        run: scripts/ci/redist.ps1 -Name d3dx9_43.dll -Want 0B28546BE22C71834501F7D7185EDE5D79742457331C7EE09EFC14490DD64F5F -Cab Jun2010_d3dx9_43_x86.cab -CabSum 457C5CE48EAA0FE551B46DFFC1E4DCA985D261686D8D4E6BCED533EE1F682FCE
-      - name: XInput の 1.3 版 (xinput1_3.dll、guest/xinput.golden のため)
-        shell: pwsh
-        timeout-minutes: 5
-        run: scripts/ci/redist.ps1 -Name xinput1_3.dll -Want 8D540D484EA41E374FD0107D55D253F87DED4CE780D515D8FD59BBE8C98970A7 -Cab APR2007_xinput_x86.cab -CabSum B6C1166C57D91AFEEEAA745238D0D6465FF2084F0606FD29FAF1BFA9E008A6C5
-      - name: X3DAudio の 1.7 版 (x3daudio1_7.dll、guest/x3dplace.golden のため)
-        shell: pwsh
-        timeout-minutes: 5
-        run: scripts/ci/redist.ps1 -Name x3daudio1_7.dll -Want 288C701BDEDF1D45C63DD0B7D424A752F8819F90FEB5088C582F76BC98970BA3 -Cab Feb2010_X3DAudio_x86.cab -CabSum 3CDD51AFCA42C61A7FCF0E7348EE4F2095D1BB9DEBA31F7C09F5694A028B0D35
-      - name: XAudio2 の 2.7 版 (xaudio2_7.dll、guest/exportsxaudio.golden のため)
-        shell: pwsh
-        timeout-minutes: 5
-        run: scripts/ci/redist.ps1 -Name xaudio2_7.dll -Want D1690B602CB317F7F1E1E13E3FC5819AD8B5B38A92D812078AFB1B408CCC4B69 -Cab Jun2010_XAudio_x86.cab -CabSum C364833271396D78811A9A3388341CB9E1CF5E6E0FE2D7986CB4DD2F931A0DAE
-      - name: XAPOFX の 1.5 版 (xapofx1_5.dll、guest/exportsxaudio.golden のため)
-        shell: pwsh
-        timeout-minutes: 5
-        run: scripts/ci/redist.ps1 -Name xapofx1_5.dll -Want BECFDCD6B16523573CB52DF87AA7D993F1B345BA903D0618C3B36535C3800197 -Cab Jun2010_XAudio_x86.cab -CabSum C364833271396D78811A9A3388341CB9E1CF5E6E0FE2D7986CB4DD2F931A0DAE
+      - uses: ./.github/actions/windows-machine
       - name: 実機比較の環境を記録
         shell: pwsh
         run: |
@@ -911,12 +880,24 @@ jobs:
           Get-CimInstance Win32_OperatingSystem | Select-Object Caption, BuildNumber
           Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate
           Get-CimInstance Win32_SoundDevice | Select-Object Name, Status
-      - name: 機種差の照合の自己試験
-        run: python -B scripts/ci/test_windows_profile.py
+      # 道具は源のハッシュの名前で target/ に置き、main の run が残す。源を変えない PR は、Rust のツールチェーンも途中結果も要らない (取り寄せと戻しに
+      # 40 秒かかっていた)。前の源の道具は二度と使わない。
+      - name: ゲストを作って動かす道具 (native-guest)
+        run: |
+          key=$(git rev-parse HEAD:crates/sake-guestbuild HEAD:rust-toolchain.toml | git hash-object --stdin)
+          tool="target/native-guest/$key.exe"
+          if [ ! -x "$tool" ]; then
+            rustup show active-toolchain || rustup toolchain install
+            cargo build --locked -p sake-guestbuild --bin native-guest --target-dir "$RUNNER_TEMP/native-guest-build"
+            rm -rf target/native-guest
+            mkdir -p target/native-guest
+            cp "$RUNNER_TEMP/native-guest-build/debug/native-guest.exe" "$tool"
+          fi
+          echo "NATIVE_GUEST=$tool" >> "$GITHUB_ENV"
       - name: 実機の比較 (guest/*.golden)
-        env:
-          SAKE_WINDOWS_PROFILE: windows-2025
-        run: scripts/ci/windows.sh
+        run: |
+          read -ra chosen <<< "$(python -B scripts/ci/affected.py windows native "$CHECK_BASE")"
+          "$NATIVE_GUEST" windows windows-2025 "${chosen[@]}"
       - name: 残さない試験の実行ファイルを消す
         if: "!cancelled() && github.ref == 'refs/heads/main'"
         run: python -B scripts/ci/build_cache.py trim
@@ -988,7 +969,14 @@ jobs:
           restore-keys: target-sake-windows-
       - run: python -B scripts/ci/build_cache.py fresh
       - name: sake の実ホストの比較 (guest/*.golden)
-        run: scripts/ci/sake-windows.sh
+        # crate の中の LTO は、変えていない所の機械語まで作り直すので使わない。
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+        run: |
+          scripts/ci/fonts.sh
+          cargo build -q --locked --release -p sake-cli
+          read -ra chosen <<< "$(python -B scripts/ci/affected.py windows sake "$CHECK_BASE")"
+          cargo run -q --locked -p sake-guestbuild --bin native-guest -- sake "${chosen[@]}"
       - name: 残さない試験の実行ファイルを消す
         if: "!cancelled() && github.ref == 'refs/heads/main' && env.CHECK_BASE == ''"
         run: python -B scripts/ci/build_cache.py trim

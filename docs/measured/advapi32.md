@@ -12,8 +12,8 @@
 - 808 の普段の起動 (管理者に上げていない UAC の分けたトークン): TokenElevationType は 3 (Limited)、TokenElevation は 0。成り立てば最後のエラーは変えない。
 - GetTokenInformation の大きさが 3、NULL で 0 は値を書かずに書いた大きさ 4 と FALSE・ERROR_INSUFFICIENT_BUFFER (0x7A)。大きさ 8 は成功して書いた大きさ 4。閉じたハンドルは値も書いた大きさも書かずに ERROR_INVALID_HANDLE。
 - OpenProcessToken(NULL) は受け取り先に 0 を書いて FALSE と ERROR_INVALID_HANDLE。CloseHandle(トークン) は TRUE で最後のエラーを変えない。
-- CI の Windows は管理者に上げたトークンで動くので値が違いうる (scripts/ci/windows-2025/token.diff)。
-- runas の子も CI の Windows では管理者に上げたトークンのまま (種類 1・昇格 1) で、普通の子も同じ (scripts/ci/windows-2025/runas.diff)。
+- CI の Windows は管理者に上げたトークンで動くので値が違いうる (guest/windows-2025/token.diff)。
+- runas の子も CI の Windows では管理者に上げたトークンのまま (種類 1・昇格 1) で、普通の子も同じ (guest/windows-2025/runas.diff)。
 
 ## SID の API (guest/sids.golden・sidtext.golden・rawptr.golden、CI の Windows、2026-12-22)
 

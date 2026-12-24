@@ -48,7 +48,7 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
   決まる通り (guest/loaddx.golden、808、2026-12-22、3 回同じ)。
 - d2d1 はいつも 0 で、一緒に読み込まれるのは msvcrt だけ。dwrite はいつも 0x7A で、一緒に読み込まれるのは bcryptprimitives・msvcp_win・rpcrt4・ucrtbase (guest/loadd2d.golden、808、2026-12-22、3 回同じ)。
 - opengl32 は combase も shell32 も先に無ければ 2 (combase の初期化)、どちらか有って user32 が無ければ 0x36B7 (user32 の初期化)、他は変えない。shell32 だけが有るときは combase が無くても変えない (combase を一緒に読み込まない comctl32 や user32 だけのときは 2)。一緒に読み込まれるのは advapi32・combase・dxcore・gdi32・gdi32full・glu32・imm32・msvcp_win・msvcrt・rpcrt4・sechost・ucrtbase・user32・win32u (guest/loadgl.golden、CI の Windows、2026-12-22)。
-- comdlg32 は 0x7E で、comctl32 が先なら 2 (combase の初期化の値)、comctl32 と combase が先なら変えない (guest/loadcdlg.golden と guest/delaymods.golden の dialog、808、2026-12-22、2 回同じ)。 CI の Windows Server 2025 は wintypes も一緒に読み込み、msvfw32 が先なら変えない (scripts/ci/windows-2025/loadcdlg.diff)。
+- comdlg32 は 0x7E で、comctl32 が先なら 2 (combase の初期化の値)、comctl32 と combase が先なら変えない (guest/loadcdlg.golden と guest/delaymods.golden の dialog、808、2026-12-22、2 回同じ)。 CI の Windows Server 2025 は wintypes も一緒に読み込み、msvfw32 が先なら変えない (guest/windows-2025/loadcdlg.diff)。
 - d3dcompiler_47 は、ucrtbase がまだ読み込まれていなければ 0、読み込まれていれば呼ぶ前の値のまま。一緒に読み込まれるのは cryptsp・msvcp_win・rpcrt4・ucrtbase (guest/loadd3dc.golden、CI の Windows Server 2025、2026-12-22、2 回同じ)。
 - d3d12 は、先に何が読み込まれていても 0 (自分が既に読み込まれているときだけ、呼ぶ前の値のまま)。一緒に読み込まれるのは msvcp_win・ucrtbase (guest/loadd12set.golden、CI の Windows Server 2025、2026-12-22、2 回同じ)。
 
@@ -169,7 +169,7 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - サービスパック 0.0、wSuiteMask 0x300 (VER_SUITE_SINGLEUSERTS | VER_SUITE_PERSONAL)、wProductType 1 (VER_NT_WORKSTATION)、wReserved 0。156 バイトより後ろは書かない。
 - wSuiteMask と wProductType は Windows の版で変わる (Home の値)。sake の既定のホストは 808 の値を見せる。
 - 2 回続けて呼んでも同じ。3 回とも同じ (sha256 DEB99BEC…、636 バイト)。
-- CI の windows-2025 (Windows Server): wSuiteMask 0x190、wProductType 3 (VER_NT_SERVER)。他の欄は 808 と同じ (scripts/ci/windows-2025/versionex.diff)。
+- CI の windows-2025 (Windows Server): wSuiteMask 0x190、wProductType 3 (VER_NT_SERVER)。他の欄は 808 と同じ (guest/windows-2025/versionex.diff)。
 
 ## InitializeCriticalSectionEx (guest/critsecex.golden、測った範囲)
 
@@ -309,7 +309,7 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 ## UTF-16 の環境変数・版・現在のディレクトリ・計算機の名前 (guest/wideenv.golden、808、2026-12-21、体験版 35b2 の mono.dll)
 
 - GetEnvironmentVariableW: 収まれば値と終わりの 0 を書いて長さ、収まらなければ先頭に 0 だけを書いて 0 を含めた長さ (GetEnvironmentVariableA は何も書かない)。大きさ 0 は書かない。どれも最後のエラーを変えない。無い変数・`=` を含む名前・空の名前・ANSI で表せない名前は 0 と ERROR_ENVVAR_NOT_FOUND (203)。空の値は 0 を返す。
-- GetVersionExW は 276 バイトと 284 バイトの形だけを受け取り、他の大きさは ERROR_INSUFFICIENT_BUFFER (122) で何も書かない。szCSDVersion は先頭の一単位だけを 0 にする。wSuiteMask と wProductType は GetVersionExA と同じく機械で違う (scripts/ci/windows-2025/wideenv.diff)。
+- GetVersionExW は 276 バイトと 284 バイトの形だけを受け取り、他の大きさは ERROR_INSUFFICIENT_BUFFER (122) で何も書かない。szCSDVersion は先頭の一単位だけを 0 にする。wSuiteMask と wProductType は GetVersionExA と同じく機械で違う (guest/windows-2025/wideenv.diff)。
 - GetCurrentDirectoryW は GetCurrentDirectoryA と同じ規則を単位で数える。収まらなければ何も書かない。
 - GetComputerNameA・W は成功しても W だけが最後のエラーを ERROR_ENVVAR_NOT_FOUND (203) にする。足りなければ FALSE と ERROR_BUFFER_OVERFLOW (111)、大きさの欄は 0 を含めた長さ。
 
@@ -364,7 +364,7 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 
 - どれも名前だけの LoadLibraryA で読め、GetModuleFileNameA は `C:\Windows\SYSTEM32\` に渡した名前の綴りをつないだ道。拡張子を省いた名前は `.dll` を足して探すので `Ksproxy` は ERROR_MOD_NOT_FOUND (在るのは `.ax`)。
 - 最後のエラー: Msdmo を初めて (数が 0 から) 読むと 2、Ksproxy.ax は 0、Ksuser と olepro32 は変えない。読み込み済みなら変えない。
-- FreeLibrary は、数が 0 になる回だけ Msdmo が最後のエラーを 0、Ksproxy.ax が 6 にする。Ksuser と olepro32 は変えない。CI の Windows (windows-2025) では Ksproxy.ax も 0 で、違いは scripts/ci/windows-2025/loaddmo.diff に置く。
+- FreeLibrary は、数が 0 になる回だけ Msdmo が最後のエラーを 0、Ksproxy.ax が 6 にする。Ksuser と olepro32 は変えない。CI の Windows (windows-2025) では Ksproxy.ax も 0 で、違いは guest/windows-2025/loaddmo.diff に置く。
 - 在る export の GetProcAddress は最後のエラーを変えず、無い名前は NULL と ERROR_PROC_NOT_FOUND。
 
 ## x64 のヒープ・錠・スレッド (guest/x64locks.golden)
@@ -478,7 +478,7 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - CopyFile の先は元の書いた時刻を持ち、在った先なら作った時刻と番号を保つ。MoveFileEx の置き換えは移した方の番号。
 - 中の名前を作る・消す・移すと、親のディレクトリの書いた時刻が動く。
 - SetFilePointerEx の失敗は位置を動かさず、位置は 2^63 - 1 まで。
-- CI の Windows (windows-2025) の作業のドライブは、空いた名前の作った時刻を引き継がない (scripts/ci/windows-2025/filetimes.diff)。作り直しは今の時刻、移したファイルは元の作った時刻になる。sake は 808 と同じく引き継ぐ。
+- CI の Windows (windows-2025) の作業のドライブは、空いた名前の作った時刻を引き継がない (guest/windows-2025/filetimes.diff)。作り直しは今の時刻、移したファイルは元の作った時刻になる。sake は 808 と同じく引き継ぐ。
 - 2^63 - 1 の位置からの 1 バイトの ReadFile は 0 バイト読めて成功するが、Windows の上の sake の実ホストでは同じ位置からの std の `read_to_end` が失敗した (CI の windows のジョブ、2026-12-21)。sake の実ホストは終わり以後の読みをホストへ頼まない。
 
 ## ファイルの時刻の比べ方・地方時の変換・ディスクの空き・属性 (guest/fileattr.golden、CI の Windows (windows-2025)、2026-12-21)

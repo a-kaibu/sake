@@ -392,7 +392,7 @@ dependencies = ["serde", "toml"]
 unsafe = false
 host_io = ["src/bin/native-guest.rs", "src/guests.rs", "src/lib.rs"]
 io_paths = []
-real_time = []
+real_time = ["src/bin/native-guest.rs"]
 thread_locals = []
 process_globals = []
 executable = true
@@ -418,16 +418,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 executable = true
-
-[component.sake-rawread-ci]
-about = "Windows CI が使う rawread の実ホストの照合。製品の依存や引数を増やさない"
-dependencies = ["sake", "sake-host-native", "sake-testkit"]
-unsafe = false
-host_io = ["examples/rawread-host.rs"]
-io_paths = []
-real_time = []
-thread_locals = []
-process_globals = []
 
 [component.sake-lint]
 about = "設計上の規則の検査"

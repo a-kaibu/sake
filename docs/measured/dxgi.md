@@ -1,7 +1,7 @@
 # DXGI の、Windows 実機で測った規則
 
 実機の出力 (`guest/<名前>.golden`、808 実機、体験版 35b2) から決めた規則。規則を変えるときは golden を測り直す。
-CI のランナーとの違いは `scripts/ci/windows-2025/<名前>.diff` に置く。
+CI のランナーとの違いは `guest/windows-2025/<名前>.diff` に置く。
 
 ## 工場・アダプタ・出力 (dxgifirst・d3d11output)
 

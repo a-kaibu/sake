@@ -116,6 +116,15 @@ pub struct Guest {
     pub arguments: Vec<String>,
     /// ゲストの標準入力のパイプの中身 (無ければ標準入力は NUL)。
     pub stdin: Option<String>,
+    /// 既定の分解能の時計で待ちの長さを測る。
+    #[serde(default)]
+    pub timed: bool,
+    /// CI の Windows が、golden と、差分を当てた記録のどちらかで答える。
+    #[serde(default)]
+    pub two_ways: bool,
+    /// CI の Windows の行のうち、初めと終わりが合えば終わりを置き換えて比べるもの。
+    #[serde(default)]
+    pub same: Vec<[String; 3]>,
 }
 
 /// 偽のホストの様々な振る舞いで比べる試験の作り方 (guest/guests.toml の behaviors)。
@@ -225,7 +234,9 @@ pub fn read(guest: &Path) -> Result<Vec<Guest>, String> {
         if !entry.safeseh && entry.machine == Cpu::X64 {
             return Err(format!("{}: {} は x64 なのに safeseh の欄がある (/SAFESEH は i686 だけ)", path.display(), entry.name));
         }
-        // CI の Windows のジョブは引数を 0x1F で区切った一行で受け取る。
+        if (entry.two_ways || !entry.same.is_empty()) && !guest.join("windows-2025").join(format!("{}.diff", entry.name)).is_file() {
+            return Err(format!("{}: {} は two_ways か same があるのに guest/windows-2025/{}.diff が無い", path.display(), entry.name, entry.name));
+        }
         if entry.arguments.iter().any(|argument| argument.is_empty() || argument.contains(|ch: char| ch.is_ascii_control())) {
             return Err(format!("{}: {} の arguments に空か制御文字を含む引数がある", path.display(), entry.name));
         }
@@ -256,8 +267,8 @@ const FORWARDS: [(&str, &str); 2] = [
 const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
-/// import ライブラリを作る DLL の一覧の置き場 (guest/ からの名前)。一覧を源に書くと、DLL を足すたびに、源のハッシュで残した native-guest
-/// (scripts/ci/native-guest.sh) を作り直すことになる。
+/// import ライブラリを作る DLL の一覧の置き場 (guest/ からの名前)。一覧を源に書くと、DLL を足すたびに、CI が源のハッシュで残した native-guest を
+/// 作り直すことになる。
 const DLLS: &str = "libraries.txt";
 
 /// import ライブラリを作る DLL の一覧。
@@ -360,5 +371,17 @@ pub fn executable(guest: &Path, out: &Path, libs: &Libraries, entry: &Guest) -> 
     extra.push(&subsystem);
     extra.extend(entry.exports.iter().map(String::as_str));
     link_exe(machine, &objects, libs, &exe, &extra)?;
+    Ok(exe)
+}
+
+/// 実機の設定を読み書きする小さい実行ファイル `out/<名前>.exe` を `guest/native/<名前>.c` から作る。
+///
+/// # Errors
+///
+/// 道具が失敗した。
+pub fn helper(guest: &Path, out: &Path, libs: &Libraries, name: &str) -> Result<PathBuf, String> {
+    let object = compile(Machine::X86, &guest.join("native"), out, name, Language::C, &[])?;
+    let exe = out.join(format!("{name}.exe"));
+    link_exe(Machine::X86, &[object], &libs.x86, &exe, &[])?;
     Ok(exe)
 }

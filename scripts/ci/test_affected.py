@@ -187,7 +187,7 @@ class Tests(Case):
         self.assertEqual(self.picked({"crates/sake/tests/menu.rs": FILES["crates/sake/tests/menu.rs"].replace("go", "come")}), {PICKS})
 
     def test_a_guest_selects_its_own_tests_and_a_header_those_of_its_users(self):
-        for path in ("guest/beta.c", "guest/beta.golden", "scripts/ci/windows-2025/beta.diff"):
+        for path in ("guest/beta.c", "guest/beta.golden", "guest/windows-2025/beta.diff"):
             with self.subTest(path):
                 self.assertEqual(self.picked({path: '#include "out.h"\n// x\n'}), {BETA})
         self.assertIn(ALPHA, self.picked({"guest/user.h": '#include "out.h"\n// x\n'}))
@@ -297,16 +297,14 @@ class Others(Case):
         self.assertEqual(affected.native_guests(self.change({"guest/user.h": "x"})), ({"alpha"}, set()))
         self.assertEqual(affected.native_guests(self.change({MENU: "x"})), (set(), set()))
         self.assertEqual(affected.native_guests(self.change({"crates/sake-host-native/src/lib.rs": "x"})), (set(), {"alpha", "beta"}))
-        self.assertEqual(affected.native_guests(self.change({"scripts/ci/windows.sh": "x"})), ({"alpha", "beta"}, set()))
-        self.assertEqual(affected.native_guests(self.change({"scripts/ci/sake-windows.sh": "x"})), (set(), {"alpha", "beta"}))
-        self.assertEqual(affected.native_guests(self.change({"scripts/ci/windows-guests.sh": "x"})), ({"alpha", "beta"}, {"alpha", "beta"}))
+        self.assertEqual(affected.native_guests(self.change({".github/actions/windows-machine/action.yml": "x"})), ({"alpha", "beta"}, set()))
         self.assertEqual(affected.native_guests(self.change({"crates/sake-cli/src/main.rs": "x"})), (set(), set()))
         self.assertEqual(affected.native_guests(self.change({"Cargo.toml": "x = 1"})), (set(), set()))
         self.assertEqual(affected.native_guests(self.change({"rust-toolchain.toml": "x"})), (None, None))
         self.assertEqual(affected.native_guests(self.change({".gitattributes": "x"})), (None, None))
         with mock.patch.object(affected, "SLOW", frozenset({"alpha"})):
             # 時間のかかるゲストは標本に入れず、変えたときは動かす。
-            self.assertEqual(affected.native_guests(self.change({"scripts/ci/windows.sh": "slow"})), ({"beta"}, set()))
+            self.assertEqual(affected.native_guests(self.change({".github/actions/windows-machine/action.yml": "slow"})), ({"beta"}, set()))
             self.assertEqual(affected.native_guests(self.change({"guest/alpha.c": "slow"})), ({"alpha"}, set()))
 
     def test_every_slow_guest_is_still_listed(self):

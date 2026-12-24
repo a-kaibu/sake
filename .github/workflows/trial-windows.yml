@@ -50,22 +50,7 @@ jobs:
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: 仮想の音声装置
-        shell: pwsh
-        timeout-minutes: 8
-        run: scripts/ci/audio-device.ps1
-      - name: 機械のフォント
-        shell: pwsh
-        timeout-minutes: 5
-        run: scripts/ci/system-fonts.ps1
-      - name: D3DX 9 の 35 版
-        shell: pwsh
-        timeout-minutes: 5
-        run: scripts/ci/redist.ps1 -Name d3dx9_35.dll -Want 2198022938156B790E9CFB0F7997494B66A11A1AD49B395BE58251D635B66B26 -Cab Aug2007_d3dx9_35_x86.cab -CabSum 4914D2B5C3251B00C0CC236F51AFE469728D92B50C953C66D213F079AC928EAC
-      - name: D3DX 9 の 43 版
-        shell: pwsh
-        timeout-minutes: 5
-        run: scripts/ci/redist.ps1 -Name d3dx9_43.dll -Want 0B28546BE22C71834501F7D7185EDE5D79742457331C7EE09EFC14490DD64F5F -Cab Jun2010_d3dx9_43_x86.cab -CabSum 457C5CE48EAA0FE551B46DFFC1E4DCA985D261686D8D4E6BCED533EE1F682FCE
+      - uses: ./.github/actions/windows-machine
       - name: 実機の用意
         shell: bash
         run: python -B scripts/ci/trial_windows.py setup

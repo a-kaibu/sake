@@ -77,7 +77,7 @@
 - HAL・T&L HAL の CreateDevice は、描画先がビデオメモリ (LOCALVIDMEM・NONLOCALVIDMEM のどちらも) なら DD_OK、システムメモリなら DDERR_NO3D。
   DDSCAPS_3DDEVICE の無い面の DDERR_INVALIDSURFACETYPE と DDERR_NO3D は、出力先に NULL を書く。
 - HAL の装置の GetCaps は列挙 (EnumDevices) の HAL の値に D3DDEVCAPS_HWTRANSFORMANDLIGHT (0x10000) を足したもので、残りの 232 バイトは同じ。
-- 値は画面の装置に依るので、CI の Windows Server 2025 (WARP) との差は scripts/ci/windows-2025/d3d7hal.diff に置く。
+- 値は画面の装置に依るので、CI の Windows Server 2025 (WARP) との差は guest/windows-2025/d3d7hal.diff に置く。
 - T&L HAL の GetCaps と、HAL・T&L HAL の装置での描画は測っていない (DdrawCase::HardwareDevice で止める)。
 
 ## Direct3D 7 — HAL の装置の写し (guest/d3d7halcopy.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)

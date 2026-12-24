@@ -774,10 +774,16 @@ sake-guestbuild native::tests::a_window_guest_first_runs_after_the_first_inputs_
 sake-guestbuild native::tests::a_window_guest_runs_after_every_earlier_window_guest
 sake-guestbuild native::tests::on_sake_only_the_chosen_guests_run
 sake-guestbuild native::tests::the_desktop_is_found_by_the_name_of_its_dll
+sake-guestbuild native::tests::the_guests_after_spi400_were_measured_without_the_ime_window
+sake-guestbuild record::tests::a_difference_shows_only_the_rows_between_the_common_ends
+sake-guestbuild record::tests::a_two_way_guest_answers_wholly_one_way_or_the_other
+sake-guestbuild record::tests::a_value_a_place_or_a_count_that_differs_is_refused
+sake-guestbuild record::tests::only_the_named_row_may_end_otherwise
 sake-guestbuild::compile_fail an_option_longer_than_its_buffer_does_not_compile
 sake-guestbuild::kept a_function_is_never_cast_to_a_type_that_does_not_fit
 sake-guestbuild::kept an_object_is_made_again_only_when_a_file_it_takes_in_changes
 sake-guestbuild::listed an_own_guest_needs_its_test_in_any_crate
+sake-guestbuild::records every_recorded_difference_applies_to_its_golden
 sake-guestmem region::tests::a_length_that_cannot_be_held_changes_nothing
 sake-guestmem region::tests::a_linear_region_stays_in_place_up_to_its_first_room
 sake-guestmem region::tests::growing_by_pages_moves_the_bytes_a_few_times
@@ -3777,6 +3783,8 @@ sake::guests rawptr::any_working_host_matches_windows
 sake::guests rawptr::the_default_host_matches_windows
 sake::guests rawptrk::any_working_host_matches_windows
 sake::guests rawptrk::the_default_host_matches_windows
+sake::guests rawread::any_working_host_matches_windows
+sake::guests rawread::the_default_host_matches_windows
 sake::guests rdtsc::any_working_host_matches_windows
 sake::guests rdtsc::the_default_host_matches_windows
 sake::guests realpoint::any_working_host_matches_windows
@@ -4588,7 +4596,6 @@ sake::profile profile::dll_functions_are_named_by_their_exports
 sake::profile profile::missing_imports_are_listed_before_the_first_one_is_called
 sake::profile profile::sampling_keeps_its_interval_across_short_runs
 sake::quartz quartz::a_song_goes_to_the_host
-sake::rawread direct_regular_read_matches_native_modes
 sake::reclaim a_host_failure_and_a_hang_return_every_host_file
 sake::reclaim a_reused_host_does_not_give_an_old_completion_to_a_new_run
 sake::reclaim a_run_on_a_reused_host_replays_with_the_old_completion_in_its_record

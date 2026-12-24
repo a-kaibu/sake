@@ -21,7 +21,7 @@
 ## 三つの DLL (guest/x3dplace.golden・exportsxaudio.golden、CI の Windows、2026-12-22)
 
 - xaudio2_8.dll の関数は全て xaudio2_9.dll の関数への転送。x3daudio1_7.dll は Windows に付かないので、CI は Microsoft の再頒布の書庫から
-  取り出す (scripts/ci/redist.ps1)。
+  取り出す (.github/actions/windows-machine)。
 - 手順は同じで、途中の値を丸める所が違う。x3daudio1_7.dll は x87 の 80 ビットで、xaudio2_9.dll は SSE2 の単精度と倍精度で計算するので、
   答えの最後の桁が違うことがある。
 - LoadLibrary の後の最後のエラーは、x3daudio1_7.dll が user32 の無いプロセスで 0x36B7 (ERROR_SXS_KEY_NOT_FOUND)、在れば前の値のまま。xaudio2_8.dll は前の値のまま、

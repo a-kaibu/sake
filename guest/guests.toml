@@ -1,7 +1,7 @@
 # ゲストの一覧: 試験のゲスト (guest/<名前>.c) を足すときに書く唯一の所。
 #
 # sake-testkit の build.rs がここからゲストをビルドし、実行ファイル・golden・終了コードの定数 (名前の大文字) と
-# 一覧 sake_testkit::GUESTS を作る。CI の Windows のジョブ (scripts/ci/windows.sh) は `native-guest --list` で
+# 一覧 sake_testkit::GUESTS を作る。CI の Windows のジョブ (`native-guest windows`) は
 # golden のあるゲストを、ここの順に実機で動かす (前のゲストの入力が後のゲストの前面の判定に効くので順は意味を持つ)。
 #
 # 欄:
@@ -28,6 +28,11 @@
 #   own のゲストだけが持てる。
 # - tests: own の golden を比べる試験のファイルの名前 (既定 <name>)。いくつかのゲストの出力を合わせて一つの表にするとき。
 # - arguments: コマンド行の引数の並び (実行ファイルの名前の後)。
+# - timed: 既定の分解能の時計で待ちの長さを測る。実機では時計の割り込みが既定の間隔に戻るのを待ってから、sake では他のゲストが終わってから一つずつ動かす。
+# - two_ways: 同じ Windows が、機械の状態 (前のプロセスがフォントの幅を読んであるかなど) で二通りに答える。CI の Windows は、golden か、
+#   guest/windows-2025/<name>.diff を当てたもののどちらかに全ての行が揃えばよい。
+# - same: CI の Windows の行のうち、[初め, 終わり, 置き換え] の初めと終わりに合うものの終わりを置き換えて比べる (GetScanLine が垂直帰線中に
+#   返す DDERR_VERTICALBLANKINPROGRESS、前に読んだ DLL の有無で変わる最後のエラー)。
 # - stdin: 標準入力のパイプの中身 (書き終えて閉じてある)。無ければ標準入力は NUL。
 # - behaviors: guests.rs の、偽のホストの様々な振る舞いの性質試験。既定の "any" は全ての振る舞い、"paced" は命令の速さだけ
 #   既定のまま (画素にキャレットの点滅が写り、Windows でも書く間に 530 ミリ秒が過ぎれば出力が変わるゲスト)、"none" は作らない
@@ -128,6 +133,7 @@ golden = true
 name = "ddenum"
 about = "DirectDraw 7 の列挙と残量の照会のゲスト (`guest/ddenum.c`)。"
 golden = true
+same = [["scanline=", "0x88760219", "0x00000000"]]
 
 [[guest]]
 name = "ddrate"
@@ -173,6 +179,7 @@ golden = true
 name = "ddver"
 about = "DirectDraw の版の行列のゲスト (`guest/ddver.c`)。"
 golden = true
+same = [["dd2-scanline=", "0x88760219", "0x00000000"], ["dd4-scanline=", "0x88760219", "0x00000000"]]
 
 [[guest]]
 name = "ddfaces"
@@ -716,6 +723,7 @@ golden = true
 name = "sleepgrid"
 about = "待ちの期限が時計の割り込みの格子で解けることと Sleep(0) が譲ることのゲスト (`guest/sleepgrid.c`)。"
 golden = true
+timed = true
 
 [[guest]]
 name = "nchit"
@@ -732,6 +740,7 @@ name = "dll"
 about = "DLL の縦断シナリオのゲスト (`guest/dll.c`)。同じ所に [`DLLBASE`] と [`DLLMOD`] を置く。"
 golden = true
 own = true
+two_ways = true
 
 [[guest]]
 name = "x87"
@@ -783,7 +792,6 @@ golden = true
 name = "rawread"
 about = "i386 の msvcrt _read の通常ファイルを四つの手順で読むゲスト。"
 golden = true
-own = true
 
 [[guest]]
 name = "printf"
@@ -880,6 +888,7 @@ exports = ["/export:dynamic_forward=KERNEL32.GetLastError"]
 name = "mmtimer"
 about = "マルチメディアの時計のゲスト (`guest/mmtimer.c`)。"
 golden = true
+timed = true
 
 [[guest]]
 name = "image"
@@ -1033,6 +1042,7 @@ name = "waveinfo"
 about = "waveOut の装置の説明・音量・番号・メッセージの縦断シナリオのゲスト (`guest/waveinfo.c`)。"
 golden = true
 codepage = 1252
+two_ways = true
 
 [[guest]]
 name = "wavetext"
@@ -1620,6 +1630,7 @@ name = "tickcount"
 about = "GetTickCount の進み方を確かめるゲスト (`guest/tickcount.c`)。"
 golden = true
 codepage = 1252
+timed = true
 
 [[guest]]
 name = "pointer"
@@ -3851,6 +3862,7 @@ name = "waitcycle"
 about = "周期のある待機可能タイマ (SetWaitableTimer の lPeriod)を確かめるゲスト (`guest/waitcycle.c`)。"
 golden = true
 codepage = 1252
+timed = true
 
 [[guest]]
 name = "avrtset"
@@ -5430,6 +5442,7 @@ golden = true
 name = "loadpairs"
 about = "DLL の二つの組を順に名前で読み込んだ後の最後のエラーのゲスト (`guest/loadpairs.c`、体験版 35b2)。"
 golden = true
+same = [["dinput8.dll= ", " 4d2", " 2"]]
 
 [[guest]]
 name = "dupstd"
@@ -6458,6 +6471,7 @@ golden = true
 exit = 42
 codepage = 1252
 safeseh = false
+two_ways = true
 
 [[guest]]
 name = "dwfirstfile"
@@ -7050,6 +7064,7 @@ name = "textspan"
 about = "UTF-16 の文字列の幅と高さと、最大の幅に収まる字の数を、メモリのフォントと MS ゴシックの三つの面から読むゲスト (`guest/textspan.c`)。"
 golden = true
 codepage = 1252
+two_ways = true
 
 [[guest]]
 name = "texttable"
