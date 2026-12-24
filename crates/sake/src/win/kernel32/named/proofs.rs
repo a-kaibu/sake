@@ -4,7 +4,7 @@ use kome::SignalMode;
 
 use super::mode;
 
-/// 0 でない BOOL は手動 (待ちで減らない合図)、0 は自動。
+/// 手動なら待ちで減らない合図、自動なら待ちで減る合図。
 #[kani::proof]
 #[kani::unwind(1)]
 fn waitable_signal_mode() {
