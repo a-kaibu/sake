@@ -1,5 +1,5 @@
 //! combase が他の DLL とプロセス全体に頼むこと。combase の処理の関数がプロセスの核の外へ手を伸ばすのは、ここの関数を
-//! 通すときだけ (規則 ctx-needs)。
+//! 通すときだけ。
 
 use crate::end::End;
 use crate::win::Reply;

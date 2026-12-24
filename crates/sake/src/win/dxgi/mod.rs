@@ -59,7 +59,7 @@ impl crate::win::ctx::DllState for Dxgi {
     const SETTLE: Option<crate::win::ctx::Settle<Self>> = Some(private::settle);
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Dxgi`] の [`crate::win::api::Dll::tables`])。win/dxgi/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+/// この DLL の関数の表 ([`crate::win::api::Dll::Dxgi`] の [`crate::win::api::Dll::tables`])。win/dxgi/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &factory::APIS,
 ];

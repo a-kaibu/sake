@@ -3,7 +3,7 @@
 //!
 //! どの操作がどの種類の変化を何回起こすかは Windows 実機 (guest/chgkinds.golden) で測った。記憶域の名前か中身を変える
 //! handler は、変えた後で [`created`]・[`removed`]・[`renamed`]・[`copied`]・[`written`]・[`changed`] のどれかを呼ぶ
-//! (lint の `disk-changes-noted`)。見張る表と、合図の後の変化の溜め方は [`crate::svc::watches`]。
+//!。見張る表と、合図の後の変化の溜め方は [`crate::svc::watches`]。
 
 use crate::guest::Va;
 use crate::win::args::{Bool32, Flags};

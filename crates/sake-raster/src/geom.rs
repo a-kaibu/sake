@@ -1,7 +1,7 @@
 //! 長方形と点。user32 のウィンドウの座標 (`Rect<i32>`)、DirectDraw の面の矩形 (`Rect<i32>`)、GDI の装置の座標
 //! (`Rect<i64>`) が同じ型を使う。長方形はどれも左と上の辺を含み、右と下の辺を含まない。
 //!
-//! 長方形と点の型はここだけで定義する (sake-lint の規則 geom-types)。
+//! 長方形と点の型はここだけで定義する。
 
 /// 長方形 (left, top, right, bottom)。左と上の辺を含み、右と下の辺を含まない。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

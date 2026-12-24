@@ -10,8 +10,8 @@
 //!   書く UTF-8 の拡張) で渡す。単位の並みへ損なわずに戻る。サロゲートを含まなければ UTF-8 そのものなので、
 //!   [`Wtf8::as_str`] は写さずに `&str` を返す。含めば `None` で、呼ぶ側はその場合を書かなければならない。
 //!
-//! `String::from_utf16`・`from_utf16_lossy`・`char::decode_utf16` は clippy.toml が禁じ、単位を一つずつ文字にする
-//! `char::from_u32(u32::from(..))` は sake-lint の `guest-text` が禁じる (W 版の関数を足すときに壊れる道を塞ぐ)。
+//! `String::from_utf16`・`from_utf16_lossy`・`char::decode_utf16` は clippy.toml が禁じる。単位を一つずつ `char::from_u32` で
+//! 文字にすることもしない (対のサロゲートが壊れる)。
 
 use std::fmt;
 

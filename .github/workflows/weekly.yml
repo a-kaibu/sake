@@ -1,7 +1,7 @@
 name: weekly
 
 # 週次の長い検査: fuzz (fuzz/ の各対象) と変異試験 (cargo-mutants: 全体を週ごとに回す shard と、docs/guards.toml の守る関数)、Arm の公式のモデルとの突き合わせ。結果は一つの Issue にする
-# (scripts/ci/weekly-report.sh)。sake-lint の weekly-checks が対象と段の揃いを確かめる。
+# (scripts/ci/weekly-report.sh)。
 on:
   schedule:
     # 毎週日曜 1:43 JST (他の日の同じ時刻は nightly.yml。遅れて朝に始まる)。

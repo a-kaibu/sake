@@ -7,7 +7,7 @@ rust-version.workspace = true
 repository.workspace = true
 description = "x86-32 の命令の意味定義と参照実行器。OS・ホスト・kome のどれにも依存しない"
 
-# 依存は篩型の注釈 (flux-rs、属性だけ) と CPU に依らない語彙 (sake-isa) だけ。sake-lint の ARCH001-dependencies が architecture.toml と照合する。
+# 依存は篩型の注釈 (flux-rs、属性だけ) と CPU に依らない語彙 (sake-isa) だけ。
 [dependencies]
 flux-rs.workspace = true
 sake-isa.workspace = true
@@ -24,7 +24,7 @@ libm.workspace = true
 iced-x86.workspace = true
 sake-harness.workspace = true
 
-# 作業場の規則から arithmetic_side_effects だけを外した表 (docs/exceptions.toml の例外。sake-lint の required-lints が照合する)。
+# 作業場の規則から arithmetic_side_effects だけを外した表 (architecture.toml の omits)。
 # この crate は整数演算そのものを定義する。演算が止まらないことは、lint の代わりに Kani の
 # 証明 (src/proofs.rs の *_never_panics) が全ての入力について確かめる。
 [lints.rust]
@@ -60,7 +60,7 @@ doc_markdown = "allow"
 missing_errors_doc = "allow"
 # 文字列への書き足しは write! だと Result を返し、let_underscore_must_use で捨てられない。push_str(&format!(..)) が失敗の無い書き方。
 format_push_string = "allow"
-# 概念ごとのファイルは親のモジュールの名前を `use super::*` で共有する (dll-layout の形)。
+# 概念ごとのファイルは親のモジュールの名前を `use super::*` で共有する。
 wildcard_imports = "allow"
 # Option::map_or_else の閉包は Flux が篩型を運べない (docs/flux.md)。match で書く。
 option_if_let_else = "allow"
@@ -70,12 +70,12 @@ or_fun_call = "allow"
 assert_is_empty = "allow"
 # pub(crate) は「crate の中だけ」という意図を書く。非公開のモジュールの中でも pub に縮めない。
 redundant_pub_crate = "allow"
-# 列挙の腕や一覧は型の名前で書く (`Phase::Run`)。sake-lint は型の名前で腕・一覧・欄を照らし合わせる。
+# 列挙の腕や一覧は型の名前で書く (`Phase::Run`)。どの型の話かが、その行だけで読める。
 use_self = "allow"
 # API のハンドラは api! の表の型 (引数は組、答えは Result<Reply, End>) に揃える。組を配列にして共通の関数へ渡すのも、失敗しないハンドラが Result を返すのもこの形のため。
 tuple_array_conversions = "allow"
 unnecessary_wraps = "allow"
-# 関数の長さは sake-lint の function-size が docs/exceptions.toml の理由つきの例外と合わせて決める。
+# 長さで切ると、続けて読む手順が名前だけの関数に分かれる。
 too_many_lines = "allow"
 # 関数の中の表や小さな関数は、使う文の隣に置く。
 items_after_statements = "allow"

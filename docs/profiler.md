@@ -17,8 +17,8 @@ kome には手を入れない (依存を持たず `no_std` のまま)。kome の
 sake の実行統括が kome を呼ぶ所で取る。
 
 計測しない実行の費用は 0。実行器の定数 `Executor::METERED` が偽 (`Reference`・`Translator`) なら、観測の
-関数 (`run/observe.rs`) は最初の文で戻り、出来事を作らない (定数なので最適化で消える)。lint
-`meter-frames` が全ての観測の関数の最初の文を確かめる。
+関数 (`run/observe.rs`) は最初の文で戻り、出来事を作らない (定数なので最適化で消える)。観測の関数を足すときも
+最初の文をこれにする。
 
 ## 使い方
 
@@ -164,12 +164,12 @@ event <実時間 ns> <仮想の時刻 ns> <種類> …
 ## 確保の数
 
 `sake prof run` は大域のアロケータを包み (`crates/sake-prof/src/alloc.rs`、unsafe は
-docs/exceptions.toml に載せる)、枠ごとの確保のバイト数と回数を数える。Node の記録は確保を数えない
+architecture.toml が許す)、枠ごとの確保のバイト数と回数を数える。Node の記録は確保を数えない
 (Rust 側の確保の経路はネイティブと同じなので、確保はネイティブの記録で読む)。
 
-## 約束 (lint)
+## 約束
 
-- `meter-frames`: 製品のコードは、関数の中で入った枠を同じ関数の中で同じ数だけ閉じる。`Phase`・`Gauge`・
+- 製品のコードは、関数の中で入った枠を同じ関数の中で同じ数だけ閉じる。`Phase`・`Gauge`・
   `InputKind`・`Fallback`・`BlockExit` の `ALL` は全てどこかで使う。`run/observe.rs` の self を取る関数は
   最初の文が `if !X::METERED`。計測器へ出来事・引数・実装していない import・数を渡す呼び出しは sake では
   `run/observe.rs` にだけ書く。

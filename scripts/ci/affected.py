@@ -625,7 +625,7 @@ def node_tests(listed):
 
 def select_tests(change, table):
     """走らせる試験 (docs/tests.txt の行)。None は全て。"""
-    listed = {line for line in change.new(TESTS).splitlines() if line.strip() and not line.startswith(("sake-lint ", "sake-lint::"))}
+    listed = {line for line in change.new(TESTS).splitlines() if line.strip()}
     if table is None or matches(change, TOOLCHAIN):
         return None
     groups = reaching(table, change)
@@ -665,7 +665,7 @@ def select_tests(change, table):
 
 # 変えたら、選んだゲストを実機と実ホストの両方で確かめるもの (実機を動かす台本)。
 NATIVE = r"^scripts/ci/(?:windows|windows-guests|native-guest)\.sh$"
-# 製品の Windows でだけ作られる部分と、それを動かす台本 (sake-lint の changed-only が、他の crate の cfg(windows) を拒む。コマンドの
+# 製品の Windows でだけ作られる部分と、それを動かす台本 (他の crate は cfg(windows) を持たない。コマンドの
 # 振る舞いは Linux の試験が確かめる)。
 HOST = r"^(?:crates/sake-(?:host-native|rawread-ci)/|scripts/ci/(?:sake-windows\.sh|windows-guests\.sh|rawread))"
 # 実機の環境を作る台本。
@@ -866,7 +866,7 @@ SHIPPED = r"^(?:Cargo\.toml$|\.cargo/config\.toml$|rust-toolchain\.toml$)"
 # oracle の二つの組: この CPU・TestFloat・80386 の記録との比較 (checks/ の三つが使う crate) と、Win32 の型の表。片方だけを変えた PR が、もう片方の
 # ヘッダの取り寄せ (20 秒) や命令の試験 (50 秒) を待っていた。
 ORACLES = {
-    "oracle-cpu": r"^(?:crates/sake-(?:cpu|x64|isa|harness)/|checks/(?:x86-oracle|testfloat|sst)/|scripts/ci/oracle\.sh$|docs/oracle-tests\.toml$|rust-toolchain\.toml$)",
+    "oracle-cpu": r"^(?:crates/sake-(?:cpu|x64|isa|harness)/|checks/(?:x86-oracle|testfloat|sst)/|scripts/ci/oracle\.sh$|rust-toolchain\.toml$)",
     "oracle-types": r"^(?:crates/sake-win64/src/types/|checks/win32-types/|rust-toolchain\.toml$)",
 }
 
@@ -1011,43 +1011,12 @@ def write_tests(change, tests, folder, share="0/1"):
         (folder / name).write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
 
 
-# リンターの、規則の中身でない行 (規則の一覧への登録・取り込み)。
-LISTING = re.compile(r"^\s*(?:[\w:]+,(?:\s*[\w:]+,)*|(?:pub(?:\([^)]*\))? )?use .*;)$")
-
-
-def rule_at(lines, at):
-    """`at` 行目 (0 から) を中に持つ規則 (`Rule { id: "名前", .. }`) の名前。規則の外なら None。"""
-    for line in reversed(lines[:at + 1]):
-        if found := re.search(r'\bid: "([^"]+)"', line):
-            return found[1]
-        if re.match(r"(?: {4})?[}\]][,;]?$", line):
-            return None
-    return None
-
-
-def lint_changed(change):
-    """リンターの自己試験が確かめ直す、変えたファイルと、変えた規則 (`rule:名前`)。リンターのソースは、規則の中身か共通の道具を変えたものだけ。"""
-    listed = []
-    for path in change.files:
-        if not (path.startswith("crates/sake-lint/src/") and path.endswith(".rs")):
-            listed.append(path)
-            continue
-        texts = (change.old(path).splitlines(), change.new(path).splitlines())
-        rows = [(lines, row) for a, b, c, d in change.hunks.get(path, []) for lines, at, count in ((texts[0], a, b), (texts[1], c, d)) for row in range(at - 1, at - 1 + count)]
-        rules = {rule_at(lines, row) for lines, row in rows if not IDLE.match(lines[row]) and not LISTING.match(lines[row])}
-        listed += [path if rule is None else f"rule:{rule}" for rule in sorted(rules, key=str)]
-    return listed
-
-
 def main(argv):
     match argv:
         case ["tests", base, folder, share]:
             change = Change(base)
             tests = select_tests(change, read_map(ROOT / TEST_MAP))
             write_tests(change, tests, folder, share)
-        case ["lint", base, out]:
-            Path(out).parent.mkdir(parents=True, exist_ok=True)
-            Path(out).write_text("".join(f"{path}\n" for path in lint_changed(Change(base))), encoding="utf-8")
         case ["windows", base, out]:
             named = ["ALL" if guests is None else " ".join(sorted(guests)) for guests in native_guests(Change(base))]
             Path(out).write_text(f"native {named[0]}\nsake {named[1]}\n", encoding="utf-8", newline="\n")
@@ -1071,7 +1040,7 @@ def main(argv):
             shown = {"試験": tests, "証明": proofs}
             print("、".join(f"{what} {'全て' if some is None else f'{len(some)} 件'}" for what, some in shown.items()), file=sys.stderr)
         case _:
-            sys.exit("使い方: affected.py jobs BASE (BASE が空なら全て) | tests BASE DIR SHARE | lint BASE FILE | windows BASE FILE | flux BASE")
+            sys.exit("使い方: affected.py jobs BASE (BASE が空なら全て) | tests BASE DIR SHARE | windows BASE FILE | flux BASE")
 
 
 if __name__ == "__main__":

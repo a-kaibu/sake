@@ -61,7 +61,7 @@
   空か逆さの長方形は DDERR_INVALIDRECT で画面は変わらない。CI の Windows はウィンドウを見せる間に
   動きを付けて画素を混ぜるので、プローブは見せてから待つ
 - **オブジェクトを返す Get 系は参照を一つ増やす** (ddsurfq の ddiface-lent、d3d7misc の gd3d-lent、ddclipfree の found.release)。
-  sake では `lend` だけがこれを書く (lint `lent-objects`)
+  sake では `lend` だけがこれを書く
 
 ## Direct3D 7 — ComputeSphereVisibility (2025-12-10 測定、d3d7csv.golden)
 

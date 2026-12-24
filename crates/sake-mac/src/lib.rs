@@ -12,7 +12,7 @@
 //!
 //! 確かめていない使い方に当たれば、推測の答えを返さずに [`end::End::Unsupported`] で止まる。
 
-// Flux の標準ライブラリの篩型。全ての製品の crate が読む (sake-lint の flux-scope)。
+// Flux の標準ライブラリの篩型。全ての製品の crate が読む。
 #[cfg(flux)]
 extern crate flux_core;
 

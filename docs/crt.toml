@@ -1,8 +1,6 @@
 # ゲストの中で動く C のランタイム (guest/crt/) の関数の台帳。
 #
-# 一つの [[function]] が guest/crt/<module>.def の一つの export に対応する。sake-lint の crt-ledger が、
-# .def の export と台帳が一対一であること、どの関数にも Windows 実機の出力の行 (verified) があり、
-# その行が guest/<名前>.golden に実在することを確かめる。
+# 一つの [[function]] が guest/crt/<module>.def の一つの export に対応する。どの関数にも Windows 実機の出力の行 (verified) がある。
 #
 # - contract: 扱う使い方と、返す値。
 # - verified: 「<名前>.golden: <行の名前>, ...」。Windows 実機の msvcrt.dll で出した行と sake の行が同じ。

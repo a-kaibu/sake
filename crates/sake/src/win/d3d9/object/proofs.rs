@@ -18,7 +18,7 @@ fn any_kind() -> Kind {
 }
 
 /// インターフェイスが IDirect3D9 のものなのは工場だけで、どの種類も自分のものを得る。関数の表の実体は、表の先の全ての関数を Kani が
-/// 読むので触れない (規則 proofs-vtables)。
+/// 読むので触れない。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d9_kind_interfaces() {

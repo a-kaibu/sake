@@ -477,7 +477,7 @@ fn get_queued_completion_status(ctx: &mut Ctx<'_, '_, Kernel32>, (port, count, k
 }
 
 /// `GetQueuedCompletionStatusEx(ポート, 並び, 長さ, 受けた数, ミリ秒, 警告可能)`。sake にはスレッドへ APC を積む API が無いので、警告可能な
-/// 待ちも同じ答えになる (sake-lint apc-free)。
+/// 待ちも同じ答えになる。
 ///
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの

@@ -9,7 +9,7 @@
 //!
 //! システムコールの番号・errno・旗・シグナル・番地の決め方と、CPU の種類は知らない。それらは OS ごとの crate が持つ。
 
-// Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (sake-lint の flux-scope)。
+// Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む。
 #[cfg(flux)]
 extern crate flux_core;
 

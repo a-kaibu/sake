@@ -1,7 +1,7 @@
 //! ID3DBlob: Direct3D の DLL が結果のバイト列を渡す COM のオブジェクト。
 //!
 //! 同じ IID と同じ方法のオブジェクトを d3dcompiler_47・d3d10・d3d12・d3dx9 (ID3DXBuffer) が作るので、ここの一つだけを共有し、
-//! 他の DLL は自分の needs.rs から [`put`] を呼ぶ (sake-lint one-blob)。
+//! 他の DLL は自分の needs.rs から [`put`] を呼ぶ。
 
 use crate::win::args::ComObject;
 use kome::Resource;

@@ -1,5 +1,5 @@
 //! version が他の DLL とプロセス全体に頼むこと。version の処理の関数がプロセスの核の外へ手を伸ばすのは、
-//! ここの関数を通すときだけ (規則 ctx-needs)。
+//! ここの関数を通すときだけ。
 
 use crate::end::End;
 use crate::win::ctx::Ctx;

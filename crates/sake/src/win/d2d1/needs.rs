@@ -1,5 +1,5 @@
 //! d2d1 が他の DLL に頼むこと。d2d1 の処理の関数が自分の状態 ([`super::D2d1`]) の外へ手を伸ばすのは、ここの関数を通すときだけ
-//! (規則 ctx-needs)。
+//!。
 
 use super::D2d1;
 use crate::end::End;

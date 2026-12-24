@@ -74,10 +74,10 @@ ADD・SUB・MUL・DIV・SQRT・MIN・MAX (PS・PD) を Wasm の v128 (f32x4・f6
 ブロックの中で持ち続ける (式の途中の結果を XMM の 64 ビットの半分へ戻さない。半分へ書き戻すのは、半分を読む作用の前と
 ブロックの出口だけ)。番人は欄ごとの入力と結果の検査を all_true でまとめ、一つでも外れれば命令の前の状態で参照実行器へ
 抜ける。MIN・MAX は SSE の向き (等しい・NaN なら二つ目) に合う pmin・pmax の引数を入れ替えた形だけを使い、Wasm の
-min・max と relaxed は使わない (lint `simd-exact`)。一回の繰り返しは約 2.8 万命令 (参照実行器へ抜けていた時) から
+min・max と relaxed は使わない。一回の繰り返しは約 2.8 万命令 (参照実行器へ抜けていた時) から
 約 1.8 千命令になった。wasmi の simd 機能は PIE の起動の再配置 (R_X86_64_RELATIVE) を約 4 千個 (約 5.4 万命令) 増やしたが、
 wasmi を使う実行ファイル `sake` (sake-cli。`sake prof`・`sake bench` も同じ実行ファイル) は Linux の x86-64 では non-PIE で link する
-(sake-cli/build/no_pie.rs、lint `no-pie`) ので再配置そのものが無い。これで全ての場面の一度だけの費用が約 31 万命令減った
+(sake-cli/build/no_pie.rs) ので再配置そのものが無い。これで全ての場面の一度だけの費用が約 31 万命令減った
 (`empty.optimizing` 3,724,352 → 3,413,208、simd を入れる前の同じ環境の 3,667,618 より少ない)。生成物は `codegen.sse-packed`。
 
 ## 生成した命令の数 (crates/sake-bench/src/codegen.rs)
@@ -116,7 +116,7 @@ EFLAGS を作らずに、演算の番号と引数を状態の記憶 (`LAZY_OP`�
   (`sake_ssa::lazy::materialize`) から、二度使う値だけを局所変数に置いて作る。
 - 周を繰り返すブロックは、周の入口の EFLAGS を局所変数に持ち、周の入口で抜けるとき
   (`store_loop_flags`) と、周の入口と状態フラグの外で同じ EFLAGS を書く抜け道で書く。
-- EFLAGS の欄を書く関数は lint `flags-slot-owners` が決めた所だけに限り、`LAZY_OP` も書くことを確かめる。
+- EFLAGS の欄を書く関数は、`LAZY_OP` も必ず書く。
 
 効き目 (codegen の筋の命令の数): cmp-jb 160 → 86、ram-loop 249 → 192 (SSA のフラグの値 33 → 3)、
 count-loop 161 → 110。wasmi の命令の数: headless.optimizing −30%、crt −16%、ddraw −8.5%、compute −3.6%、ramloop 一周 −29%。
@@ -188,9 +188,3 @@ z3 のビット列の問いは 64 ビットの割り算と定数の積を比べ�
 `every_contract_detects_each_of_its_breakages` が全ての壊し方を検出することを確かめる。実装を壊して確かめた例
 (2026-12-06): 頁の世代をアドレス空間の世代に戻すと virtual-alloc-loop が、つなぎの並びを実行ごとに作り直すと
 state-api-loop が落ちる。計測器の枠の外で簡約を二度掛けると、契約ではなく数のゲート (確保の数) が落ちる。
-
-## 書いた形で守る規則 (sake-lint)
-
-数で守れない形 (作ってはならない型、熱い経路での確保や dyn) は sake-lint が確かめる: hot-path
-(docs/hot-paths.toml)、translator-cost (命令の値の列・簡約の木の表・命令ごとの実行量の抜け道・ブロックごとの
-module の頭)。特定の行の書き方を固定する規則は、数のゲートと契約へ置き換えていく (レビュー ada52fb7 §4)。

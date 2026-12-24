@@ -8,7 +8,7 @@ repository.workspace = true
 description = "差分試験の共通の道具: 決まった種の乱数、権限つきの試験のメモリ、命令だけを読ませるメモリ、無作為な入口の状態"
 publish = false
 
-# 依存は architecture.toml の表 (sake-arm64・sake-cpu・sake-guestmem・sake-isa・sake-x64) だけ。sake-lint の ARCH001-dependencies が照合する。
+# 依存は architecture.toml の表 (sake-arm64・sake-cpu・sake-guestmem・sake-isa・sake-x64) だけ。
 [dependencies]
 sake-guestmem.workspace = true
 sake-arm64.workspace = true

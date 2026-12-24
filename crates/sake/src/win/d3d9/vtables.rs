@@ -1,6 +1,6 @@
 //! Direct3D 9 のインターフェイスの仮想関数の表。
 //!
-//! 並びは DirectX 9 SDK の d3d9.h の宣言の順で、guest/d3d9.h と同じ (sake-lint の com-vtables が確かめる)。
+//! 並びは DirectX 9 SDK の d3d9.h の宣言の順で、guest/d3d9.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::bind::{get_indices, get_pixel_shader, get_stream_source, get_stream_source_freq, get_texture, get_vertex_shader, set_indices, set_pixel_shader, set_stream_source, set_stream_source_freq, set_texture, set_vertex_shader};

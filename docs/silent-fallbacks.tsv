@@ -1,5 +1,5 @@
 # 変換の失敗を別の値で読み替える所 (try_from(..).unwrap_or(..)) のファイルごとの数。sake-lint の silent-fallbacks が照合する。
-# 増やさない。直したら数を減らす (`cargo run -q -p sake-lint -- silent-fallbacks` で今の数を出せる)。
+# 増やさない。直したら数を減らす。
 # 道筋<TAB>数
 crates/sake-bench/src/scenarios.rs	1
 crates/sake-bench/src/tally.rs	2

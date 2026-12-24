@@ -89,7 +89,7 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
 }
 
 /// ウィンドウ `window` の、見えるかと様式の WS_VISIBLE を一緒に替える。二つがずれないように、見えるかを書くのはここだけ
-/// (規則 owners)。
+///。
 ///
 /// # 契約
 /// - 後: 見えるかと WS_VISIBLE が `visible` で、他の様式は変わらない @test(sake::guests restyle::the_default_host_matches_windows)

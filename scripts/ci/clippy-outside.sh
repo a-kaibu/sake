@@ -2,7 +2,7 @@
 # ワークスペースの普段の clippy が見ない Rust を clippy にかける: ワークスペースの外の検査 (checks/) と fuzz。sake-node の wasm32 の部分は、
 # ジョブ wasm が見る (ここでも見ると、同じ検査の途中結果 0.5 GB を二つの組で残していた)。CHECK_BASE に変更前のコミットがあれば、変えたものだけ。ワークスペースの Cargo.toml・Cargo.lock の変更も、外の
 # Cargo.lock だけの変更も見ない (sake に依存を一つ足しただけの PR が、fuzz のために sake の全てを一から検査して 45〜66 秒かけていた): 外の
-# Cargo.lock とのずれは sake-lint の outside-locks が見つけ、残りは毎朝の run が確かめる。
+# Cargo.lock とのずれは、毎朝の run の --locked が見つける。
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."

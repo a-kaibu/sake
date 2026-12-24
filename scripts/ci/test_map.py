@@ -106,7 +106,7 @@ def join(out, folders):
                     keys[name] = sources.key(name)
             reached[row] = {keys[name] for name in names} - {None}
     listed = {line for line in (ROOT / affected.TESTS).read_text(encoding="utf-8").splitlines() if line}
-    wanted = {row for row in listed if not row.startswith(("sake-lint ", "sake-lint::", f"{affected.NODE_TESTS} ", f"{affected.NODE_TESTS}::"))}
+    wanted = {row for row in listed if not row.startswith((f"{affected.NODE_TESTS} ", f"{affected.NODE_TESTS}::"))}
     missing = sorted(wanted - set(reached))
     print(f"記録の無い試験 {len(missing)} 件: {missing[:MOST_MISSING]}")
     if len(missing) > MOST_MISSING:

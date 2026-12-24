@@ -85,13 +85,6 @@ class LedgersTest(unittest.TestCase):
         self.assertFalse(clean)
         self.assertLess(text.index("lock, "), text.index("fn a"))
 
-    def test_rules_added_at_the_same_place_by_both_sides_are_kept(self):
-        def rules(*names):
-            rows = "".join(f'    Rule {{\n        id: "{name}",\n    }},\n' if name.islower() else f"    {name}::RULE,\n" for name in names)
-            return f"use a;\npub const RULES: &[Rule] = &[\n{rows}];\n\nfn tail() {{\n}}\n"
-        text, clean = ledgers.merged("crates/sake-lint/src/rules.rs", rules("a"), rules("a", "B"), rules("a", "c"))
-        self.assertEqual((text, clean), (rules("a", "c", "B"), True))
-
     def test_comments_after_a_blank_line_go_with_the_next_entry(self):
         text = f"[[check]]\nkani = \"b\"\n# b の注\n\n# a の注\n[[check]]\nkani = \"a\"\n"
         kind = ledgers.kind_of("docs/api-evidence.toml")

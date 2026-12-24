@@ -2,7 +2,7 @@
 //! ブロック ([`crate::wide`]) で同じ形)。
 //!
 //! 最適化の段は本筋の値を時の順に計算するので、割り算の値は #DE の作用より先に計算されることがある。ここで積む
-//! Wasm は #DE になる入力でも止まらない (sake-lint `wasm-divisions-guarded`)。
+//! Wasm は #DE になる入力でも止まらない。
 
 use sake_ssa::ir::{Value, Wide};
 use wasm_encoder::Instruction;
@@ -57,8 +57,7 @@ fn dividend<S: Stack>(stack: &mut S, from: Dividend) {
 /// 被除数 `from` を、除数 `divisor` で `division` の Wasm の割り算で割る。Wasm の割り算は
 /// 0 で割ると止まり、i64.div_s は -2^63 を -1 で割っても止まるので、除数がそれらの値なら 1 に替えて割る
 /// (#DE になる入力の商と余りは、#DE の作用が先に抜けるので使われない。符号つきの商の -1 は
-/// [`signed_quotient`] が別の枝で求める)。Wasm の割り算の命令はここでだけ積む (sake-lint
-/// `wasm-divisions-guarded`)。
+/// [`signed_quotient`] が別の枝で求める)。Wasm の割り算の命令はここでだけ積む。
 ///
 /// # 契約
 /// - 後: 被除数を、止まらない形に替えた除数で割った i64 を積む命令を足す @test(divisions_in_optimized_blocks_match_the_reference)

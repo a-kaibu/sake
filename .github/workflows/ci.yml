@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
     # closed: 閉じた (マージした) PR の run を、同じ concurrency の組で取り消すためだけに受ける。全てのジョブは
-    # closed では動かない (sake-lint の ci-queue)。
+    # closed では動かない。
     # 下書きの PR では、手元で確かめられない Windows の照合だけを走らせ、他は飛ばす。GitHub は下書きをマージできないので、
     # マージの前には必ず ready_for_review の run が全てのジョブを走らせる (下書きかは scope が今の PR に問う)。下書きのまま全てを走らせるには workflow_dispatch。
     types: [opened, synchronize, reopened, ready_for_review, closed]
@@ -135,10 +135,8 @@ jobs:
           key: target-lint-${{ github.run_id }}
           restore-keys: target-lint-
       - run: python3 -B scripts/ci/build_cache.py fresh
-      - name: nextest を入れる
-        run: scripts/ci/nextest.sh
-      - name: sake-lint (リポジトリに違反が無いことと、全ての規則が自分の壊し方を検出すること)
-        run: scripts/ci/test.sh lint
+      - name: sake-lint (リポジトリに違反が無いことと、規則の自己試験)
+        run: cargo test --locked -p sake-lint
       - name: 残さない試験の実行ファイルを消す
         if: "!cancelled() && github.ref == 'refs/heads/main'"
         run: python3 -B scripts/ci/build_cache.py trim
@@ -258,7 +256,7 @@ jobs:
       - name: ビルドと試験
         env:
           TEST_SHARE: ${{ matrix.share }}
-        run: scripts/ci/test.sh product
+        run: scripts/ci/test.sh
       # どの組も同じものを作るので、初めの組だけが残す。
       - name: 残さない試験の実行ファイルを消す
         if: "!cancelled() && github.ref == 'refs/heads/main' && startsWith(matrix.share, '0/')"

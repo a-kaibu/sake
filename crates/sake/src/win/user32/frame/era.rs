@@ -6,7 +6,7 @@
 //! SM_CXPADDEDBORDER と iPaddedBorderWidth は 0 になる。太い枠と、WS_BORDER・WS_DLGFRAME だけの枠は同じ。4.0・4.10・5.0・5.01・5.02・5.10 は
 //! どれも同じ、6.0・6.1・6.2 もどれも同じで、コンソールと GUI のサブシステムの違いも無い。
 //!
-//! 枠の太さの値はここだけが読み、他は [`FrameEra`] を渡さないと枠の幅を得られない (sake-lint の `frame-era`)。
+//! 枠の太さの値はここだけが読み、他は [`FrameEra`] を渡さないと枠の幅を得られない。
 
 use super::{SM_CXFIXEDFRAME, SM_CXFRAME, SM_CXPADDEDBORDER};
 use crate::pe::SubsystemVersion;

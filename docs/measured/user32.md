@@ -571,7 +571,7 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 
 ## 前面のスレッドを問う測定 (guest/threadinfo.golden、CI の Windows、2026-12-22、3 回同じ)
 
-- 前のゲストが最後の入力を受けていると、見せたウィンドウは前面にならず GetGUIThreadInfo(0) は他のプロセスのスレッドを答える。入力を送ってから SetForegroundWindow を呼ぶと、呼んだスレッドになる。リンターの規則 golden-on-windows がこの順を見る。
+- 前のゲストが最後の入力を受けていると、見せたウィンドウは前面にならず GetGUIThreadInfo(0) は他のプロセスのスレッドを答える。入力を送ってから SetForegroundWindow を呼ぶと、呼んだスレッドになる。
 
 ## 動かした隠れたウィンドウの ShowWindow(SW_SHOW) (guest/showmoved.golden、808、2026-12-21、体験版 e155)
 

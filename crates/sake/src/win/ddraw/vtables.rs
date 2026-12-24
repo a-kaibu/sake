@@ -1,6 +1,6 @@
 //! インターフェイスの仮想関数の表。
 //!
-//! 並びは DirectX 7 SDK の ddraw.h の宣言の順で、guest/ddraw.h と同じ (sake-lint の com-vtables が
+//! 並びは DirectX 7 SDK の ddraw.h の宣言の順で、guest/ddraw.h と同じ (試験 com_vtables が
 //! 確かめる)。実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::gamma::{get_gamma_ramp, set_gamma_ramp};

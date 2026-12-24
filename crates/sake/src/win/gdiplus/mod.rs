@@ -74,7 +74,7 @@ impl crate::win::leaf::Leaf for GdiplusLeaf {
     }
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Gdiplus`] の [`crate::win::api::Dll::tables`])。win/gdiplus/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+/// この DLL の関数の表 ([`crate::win::api::Dll::Gdiplus`] の [`crate::win::api::Dll::tables`])。win/gdiplus/ の下の `static APIS` を全て並べる。
 static TABLES: [&[crate::win::api::Api]; 23] = [
     &block::APIS,
     &brush::APIS,

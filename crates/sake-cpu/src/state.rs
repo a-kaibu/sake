@@ -412,7 +412,7 @@ impl Cpu {
 
     /// FXSAVE の形の像の x87・MXCSR・XMM を読み込む (FXRSTOR、NtContinue の CONTEXT の拡張の部分)。
     /// 他の crate はこれを使い、結果を match で分ける (`?`・`.ok()`・`.is_err()` で読むと、篩型の検査器 Flux が
-    /// 内部の誤りで止まる。lint flux-ice)。
+    /// 内部の誤りで止まる)。
     ///
     /// # 契約
     /// - 拒む: MXCSR の予約のビットが立っていれば、その値の `ReservedMxcsr` (何も変えない) @test(a_saved_context_restores_the_same_fpu)

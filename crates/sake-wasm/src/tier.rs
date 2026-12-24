@@ -163,7 +163,7 @@ const fn input_offset(input: Input) -> u32 {
 }
 
 /// 入口で読み、抜けるときに書くレジスタの欄 (番号の順)。EFLAGS の欄は [`Tier::store_flags`] だけが
-/// 遅延したフラグの欄と一緒に書く (lint flags-slot-owners)。
+/// 遅延したフラグの欄と一緒に書く。
 const REG_SLOTS: [(u32, u32); 8] = [
     (0, abi::REGS),
     (1, abi::REGS.saturating_add(4)),

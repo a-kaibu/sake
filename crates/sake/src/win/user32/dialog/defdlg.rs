@@ -117,7 +117,7 @@ fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, l
         }
         // 背景はダイアログ自身に色を問うて塗る。
         crate::win::user32::defproc::WM_ERASEBKGND => own_class::erase(ctx, hwnd, wparam),
-        // どちらも sake が送る番号 (sake-lint own-procedures) で、答えは DefWindowProcA のもの。
+        // どちらも sake が送る番号 で、答えは DefWindowProcA のもの。
         WM_CHANGEUISTATE | WM_NCDESTROY => {
             if message == WM_NCDESTROY {
                 crate::win::user32::needs::delete_font(ctx, crate::win::gdi32::Hgdi(modal.font));
