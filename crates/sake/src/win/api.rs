@@ -454,6 +454,10 @@ macro_rules! api {
     ($dll:ident, $name:literal, $handler:expr, loads $deed:ident) => {
         $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::first_use!($dll), $crate::win::companions::Deeds::of($crate::win::companions::Deed::$deed))
     };
+    ($dll:ident, $name:literal, typed $handler:expr, loads $deed:ident) => {{
+        const _: () = $crate::win::ctx::typed_args(&$handler);
+        $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::first_use!($dll), $crate::win::companions::Deeds::of($crate::win::companions::Deed::$deed))
+    }};
     ($dll:ident, $name:literal, typed $handler:expr) => {{
         const _: () = $crate::win::ctx::typed_args(&$handler);
         $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::first_use!($dll), $crate::win::companions::Deeds::NONE)

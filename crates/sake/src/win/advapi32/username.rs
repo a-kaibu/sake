@@ -30,7 +30,7 @@ impl SetsLastError for Account {}
 
 /// 利用者の名前の関数。
 pub static APIS: [Api; 1] = [
-    api!(Advapi32, "GetUserNameA", get_user_name_a, loads UserName),
+    api!(Advapi32, "GetUserNameA", typed get_user_name_a, loads UserName),
 ];
 
 /// 利用者の名前 (終わりの 0 を含む)。

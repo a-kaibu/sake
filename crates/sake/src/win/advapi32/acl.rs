@@ -6,6 +6,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::ctx::Capacity;
+use crate::win::args::{AccessMask, Flags, Index, InfoClass, Revision};
 use crate::end::End;
 use crate::guest::{Va, len32};
 use crate::win::Reply;
@@ -20,15 +22,15 @@ use crate::win::error::WinError;
 
 /// アクセス制御の一覧の関数。
 pub static APIS: [Api; 9] = [
-    api!(Advapi32, "AddAccessAllowedAce", add_access_allowed_ace),
-    api!(Advapi32, "AddAccessAllowedAceEx", add_access_allowed_ace_ex),
-    api!(Advapi32, "AddAccessDeniedAce", add_access_denied_ace),
-    api!(Advapi32, "AddAccessDeniedAceEx", add_access_denied_ace_ex),
-    api!(Advapi32, "AddAce", add_ace),
-    api!(Advapi32, "GetAce", get_ace),
-    api!(Advapi32, "GetAclInformation", get_acl_information),
-    api!(Advapi32, "InitializeAcl", initialize_acl),
-    api!(Advapi32, "IsValidAcl", is_valid_acl),
+    api!(Advapi32, "AddAccessAllowedAce", typed add_access_allowed_ace),
+    api!(Advapi32, "AddAccessAllowedAceEx", typed add_access_allowed_ace_ex),
+    api!(Advapi32, "AddAccessDeniedAce", typed add_access_denied_ace),
+    api!(Advapi32, "AddAccessDeniedAceEx", typed add_access_denied_ace_ex),
+    api!(Advapi32, "AddAce", typed add_ace),
+    api!(Advapi32, "GetAce", typed get_ace),
+    api!(Advapi32, "GetAclInformation", typed get_acl_information),
+    api!(Advapi32, "InitializeAcl", typed initialize_acl),
+    api!(Advapi32, "IsValidAcl", typed is_valid_acl),
 ];
 
 /// 一覧の頭の大きさ。
@@ -416,13 +418,13 @@ fn stored_size(size: u32) -> Option<u16> {
 /// - 失敗: 変えうる ctx — 頭を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32, u32)) -> Result<Reply, End>)]
-fn initialize_acl(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, size, revision): (Va, u32, u32)) -> Result<Reply, End> {
-    if size < 8 {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Capacity, Revision)) -> Result<Reply, End>)]
+fn initialize_acl(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, size, revision): (Va, Capacity, Revision)) -> Result<Reply, End> {
+    if size.0 < 8 {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE);
     }
-    let Some([low, high]) = stored_size(size).map(u16::to_le_bytes) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    let Some(revision) = u8::try_from(revision).ok().filter(|revision| (OLDEST..=NEWEST).contains(revision)) else {
+    let Some([low, high]) = stored_size(size.0).map(u16::to_le_bytes) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let Some(revision) = u8::try_from(revision.0).ok().filter(|revision| (OLDEST..=NEWEST).contains(revision)) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
     // 大きさから書く。
@@ -534,9 +536,9 @@ fn inserted(acl: &[u8], index: usize, list: &[u8], added: u16, revision: u8) -> 
 /// - 失敗: 変えうる ctx — 項目を書いた後で頭を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32, u32, Va)) -> Result<Reply, End>)]
-fn add_access_allowed_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask, sid): (Va, u32, u32, Va)) -> Result<Reply, End> {
-    add_plain(ctx, "AddAccessAllowedAce", acl, revision, sid, Plain { kind: ALLOWED, known_flags: ALLOWED_FLAGS, flags: 0, mask })
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, AccessMask, Va)) -> Result<Reply, End>)]
+fn add_access_allowed_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask, sid): (Va, Revision, AccessMask, Va)) -> Result<Reply, End> {
+    add_plain(ctx, "AddAccessAllowedAce", acl, revision.0, sid, Plain { kind: ALLOWED, known_flags: ALLOWED_FLAGS, flags: 0, mask: mask.0 })
 }
 
 /// # 契約
@@ -546,9 +548,9 @@ fn add_access_allowed_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask,
 /// - 失敗: 変えうる ctx — 項目を書いた後で頭を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn add_access_allowed_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, flags, mask, sid): (Va, u32, u32, u32, Va)) -> Result<Reply, End> {
-    add_plain(ctx, "AddAccessAllowedAceEx", acl, revision, sid, Plain { kind: ALLOWED, known_flags: ALLOWED_FLAGS, flags, mask })
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, Flags, AccessMask, Va)) -> Result<Reply, End>)]
+fn add_access_allowed_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, flags, mask, sid): (Va, Revision, Flags, AccessMask, Va)) -> Result<Reply, End> {
+    add_plain(ctx, "AddAccessAllowedAceEx", acl, revision.0, sid, Plain { kind: ALLOWED, known_flags: ALLOWED_FLAGS, flags: flags.0, mask: mask.0 })
 }
 
 /// # 契約
@@ -558,9 +560,9 @@ fn add_access_allowed_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, fl
 /// - 失敗: 変えうる ctx — 項目を書いた後で頭を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32, u32, Va)) -> Result<Reply, End>)]
-fn add_access_denied_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask, sid): (Va, u32, u32, Va)) -> Result<Reply, End> {
-    add_plain(ctx, "AddAccessDeniedAce", acl, revision, sid, Plain { kind: DENIED, known_flags: DENIED_FLAGS, flags: 0, mask })
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, AccessMask, Va)) -> Result<Reply, End>)]
+fn add_access_denied_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask, sid): (Va, Revision, AccessMask, Va)) -> Result<Reply, End> {
+    add_plain(ctx, "AddAccessDeniedAce", acl, revision.0, sid, Plain { kind: DENIED, known_flags: DENIED_FLAGS, flags: 0, mask: mask.0 })
 }
 
 /// # 契約
@@ -570,9 +572,9 @@ fn add_access_denied_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask, 
 /// - 失敗: 変えうる ctx — 項目を書いた後で頭を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn add_access_denied_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, flags, mask, sid): (Va, u32, u32, u32, Va)) -> Result<Reply, End> {
-    add_plain(ctx, "AddAccessDeniedAceEx", acl, revision, sid, Plain { kind: DENIED, known_flags: DENIED_FLAGS, flags, mask })
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, Flags, AccessMask, Va)) -> Result<Reply, End>)]
+fn add_access_denied_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, flags, mask, sid): (Va, Revision, Flags, AccessMask, Va)) -> Result<Reply, End> {
+    add_plain(ctx, "AddAccessDeniedAceEx", acl, revision.0, sid, Plain { kind: DENIED, known_flags: DENIED_FLAGS, flags: flags.0, mask: mask.0 })
 }
 
 /// # 契約
@@ -582,25 +584,25 @@ fn add_access_denied_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, fla
 /// - 失敗: 変えうる ctx — 並びを書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32, u32, Va, u32)) -> Result<Reply, End>)]
-fn add_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, index, list, size): (Va, u32, u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, Index, Va, Capacity)) -> Result<Reply, End>)]
+fn add_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, index, list, size): (Va, Revision, Index, Va, Capacity)) -> Result<Reply, End> {
     const API: &str = "AddAce";
     let Some(bytes) = valid_acl(ctx, API, acl)? else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    let revision = u8::try_from(revision).map_err(|_| unsupported(API, Advapi32Case::AclRevisionOver255))?;
-    let added = match listed(ctx, list, size, revision)? {
+    let revision = u8::try_from(revision.0).map_err(|_| unsupported(API, Advapi32Case::AclRevisionOver255))?;
+    let added = match listed(ctx, list, size.0, revision)? {
         Ok(Some(added)) => added,
         Ok(None) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
         Err(reply) => return Ok(reply),
     };
     // 一覧より長い並びは入らないので、読まない。
-    let Some(size) = usize::try_from(size).ok().filter(|size| *size <= bytes.len()) else { return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE) };
+    let Some(size) = usize::try_from(size.0).ok().filter(|size| *size <= bytes.len()) else { return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE) };
     let at = ctx.at();
     let list = match abi::read_vec(ctx.process(), ctx.env(), list, size).or_raise(at)? {
         Ok(list) => list,
         Err(reply) => return Ok(reply),
     };
     let count = word(&bytes, 4).unwrap_or_default();
-    let index = usize::try_from(index).map_or(count, |index| index.min(count));
+    let index = usize::try_from(index.0).map_or(count, |index| index.min(count));
     let Some(grown) = inserted(&bytes, index, &list, added, revision) else { return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE) };
     if let Err(reply) = ctx.write_or_raise(acl, &grown)? {
         return Ok(reply);
@@ -615,14 +617,14 @@ fn add_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, index, list, size): 
 /// - 失敗: 変えうる ctx — 番地を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32, Va)) -> Result<Reply, End>)]
-fn get_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, index, out): (Va, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Index, Va)) -> Result<Reply, End>)]
+fn get_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, index, out): (Va, Index, Va)) -> Result<Reply, End> {
     let bytes = match touch_acl(ctx, acl)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
     let known = bytes.first().is_some_and(|revision| (OLDEST..=NEWEST).contains(revision));
-    let index = usize::try_from(index).ok().filter(|index| known && word(&bytes, 4).is_some_and(|count| *index < count));
+    let index = usize::try_from(index.0).ok().filter(|index| known && word(&bytes, 4).is_some_and(|count| *index < count));
     let Some(place) = index.and_then(|index| ace_at(&bytes, index)).and_then(len32) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     if let Err(reply) = ctx.write_or_raise(out, &acl.get().wrapping_add(place).to_le_bytes())? {
         return Ok(reply);
@@ -653,8 +655,8 @@ fn usage(count: usize, used: usize, size: usize) -> Option<Vec<u8>> {
 /// - 失敗: 変えうる ctx — 答えを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, u32, u32)) -> Result<Reply, End>)]
-fn get_acl_information(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, out, size, kind): (Va, Va, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, Capacity, InfoClass)) -> Result<Reply, End>)]
+fn get_acl_information(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, out, size, kind): (Va, Va, Capacity, InfoClass)) -> Result<Reply, End> {
     let bytes = match touch_acl(ctx, acl)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
@@ -662,7 +664,7 @@ fn get_acl_information(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, out, size, kind): 
     let Some(revision) = bytes.first().copied().filter(|revision| (OLDEST..=NEWEST).contains(revision)) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    let told = match kind {
+    let told = match kind.0 {
         1 => Some(u32::from(revision).to_le_bytes().to_vec()),
         2 => {
             let count = word(&bytes, 4).unwrap_or_default();
@@ -671,7 +673,7 @@ fn get_acl_information(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, out, size, kind): 
         _ => None,
     };
     let Some(told) = told else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    if usize::try_from(size).is_ok_and(|size| size < told.len()) {
+    if usize::try_from(size.0).is_ok_and(|size| size < told.len()) {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE);
     }
     if let Err(reply) = ctx.write_or_raise(out, &told)? {
