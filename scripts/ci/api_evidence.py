@@ -175,9 +175,17 @@ def identity(kind, name):
     return (binary, path.rsplit("::", 1)[-1])
 
 
-def lint(current, previous):
+# 証明の対象の関数そのものを消したハーネス。ここに名前と訳を書いたものだけ、登録が消えてよい。
+# 同じ名前が docs/proofs.tsv に残っていれば誤りにする (生きている証明は外せない)。
+RETIRED = {
+    "ole_picture_coefficients": "OleLoadPicture の自前の JPEG 復号 (差の符号の戻し) を zune-jpeg に替えた",
+    "ole_picture_samples": "OleLoadPicture の自前の JPEG 復号 (逆 DCT の後の切り詰め) を zune-jpeg に替えた",
+}
+
+
+def lint(current, previous, harnesses=()):
     # 既存分も一度検査を登録したら、他の API で件数を埋め合わせることはできない。
-    errors = []
+    errors = [f"{name}: 外したハーネスが docs/proofs.tsv に残っている" for name in sorted(RETIRED.keys() & set(harnesses))]
     for api, entry in sorted(current.items()):
         old = previous.get(api)
         now = entry.coverage()
@@ -189,7 +197,8 @@ def lint(current, previous):
             # 一致する検査を先に対応させる。改名も一対一で対応させ、同じ関数名の別の検査を
             # 何度も使って消えた検査を埋め合わせない。
             renamed = Counter(identity(kind, name) for name in now[kind] - names)
-            for name in sorted(names - now[kind]):
+            gone = names - now[kind] - (RETIRED.keys() if kind == "kani" else set())
+            for name in sorted(gone):
                 key = identity(kind, name)
                 if renamed[key]:
                     renamed[key] -= 1
@@ -237,13 +246,25 @@ def self_test():
             return {"kani": {"proof"}, "test": self.tests, "clauses": set()}
 
     old = {"user32!SetRect": Fake(["sake win::user::geometry_tests::exhaustive_rect_sets"])}
-    lint({"user32!SetRect": Fake(["sake win::user32::geometry_tests::exhaustive_rect_sets"])}, old)
+    lint({"user32!SetRect": Fake(["sake win::user32::geometry_tests::exhaustive_rect_sets"])}, old, {})
     for broken in (["sake win::user32::geometry_tests::exhaustive_rect_unions"], ["other win::user::geometry_tests::exhaustive_rect_sets"]):
         try:
-            lint({"user32!SetRect": Fake(broken)}, old)
+            lint({"user32!SetRect": Fake(broken)}, old, {})
         except ValueError:
             continue
         raise ValueError(f"自己試験: 消えた試験 {broken} を検出しない")
+    # 外してよいのは一覧にあるハーネスだけで、生きている証明は一覧にあっても誤り。
+    retired = next(iter(RETIRED))
+    kept = {"user32!SetRect": Fake([])}
+    before = {"user32!SetRect": Fake([])}
+    before["user32!SetRect"].coverage = lambda: {"kani": {"proof", retired}, "test": set(), "clauses": set()}
+    lint(kept, before, {})
+    for proofs, previous in (({retired: ""}, before), ({}, {"user32!SetRect": Fake(["sake a::gone"])})):
+        try:
+            lint(kept, previous, proofs)
+        except ValueError:
+            continue
+        raise ValueError("自己試験: 外してはいけない検査を見落とす")
     # @test の付け替えは契約の変更ではないが、文面の変更は変更として残る。
     marked = "描く @test(sake::d3d7idx d3d7idx::the_d3d7idx_scenario_matches_windows)"
     if wording(marked) != wording("描く @test(sake::guests d3d7idx::the_default_host_matches_windows)"):
@@ -268,6 +289,6 @@ if __name__ == "__main__":
         kani = sum(bool(entry.coverage()["kani"]) for entry in apis.values())
         print(f"全 {len(apis)} API、検査の登録あり {linked}、未登録 {len(apis) - linked}。"
               f"Kani 登録あり {kani}、なし {len(apis) - kani}。登録数は証明済み件数を示さない。")
-        lint(apis, {} if args.strict else baseline(args.base or "HEAD"))
+        lint(apis, {} if args.strict else baseline(args.base or "HEAD"), harnesses)
     except (ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"api-evidence: {error}\n")

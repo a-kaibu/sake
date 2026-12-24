@@ -7473,18 +7473,6 @@ domain = "入れ物の大きさの全ての 32 ビットの値。"
 [[check]]
 apis = ["oleaut32!OleLoadPicture"]
 clauses = []
-kani = "ole_picture_coefficients"
-domain = "JPEG の差の符号の戻し方。復号の全体は guest/olepicture.c の縦断試験"
-
-[[check]]
-apis = ["oleaut32!OleLoadPicture"]
-clauses = []
-kani = "ole_picture_samples"
-domain = "逆 DCT の後の標本の切り詰め。復号の全体は guest/olepicture.c の縦断試験"
-
-[[check]]
-apis = ["oleaut32!OleLoadPicture"]
-clauses = []
 kani = "packed_header_rules"
 domain = "BMP の見出しの読み方。画素の並べ直しは単体の試験 only_the_measured_shape_is_read と guest/olebmp.c の縦断試験"
 
