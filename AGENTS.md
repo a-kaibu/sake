@@ -1,6 +1,6 @@
 # sake のビルド環境メモ (このマシン: Visual Studio なし)
 
-ビルドと検証のやり方だけを書く。Windows 実機で測った API の規則は docs/measured/<DLL>.md に置く。
+ビルドと検証のやり方だけを書く。コードの書き方 (引数の型・DLL の足し方・規則・道具) は docs/conventions.md に置く。Windows 実機で測った API の規則は docs/measured/<DLL>.md に置く。
 
 ## ツールチェーン (動作検証済み)
 
