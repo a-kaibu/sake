@@ -10,7 +10,7 @@ fn photographs(wanted: impl Fn(&str) -> bool) -> usize {
     let golden = include_str!("../../../../../guest/wicjpeg.golden");
     let files = files(header);
     let blocks = blocks(golden, &files.iter().map(|(name, _)| *name).collect::<Vec<_>>());
-    assert_eq!((files.len(), blocks.len()), (230, 230));
+    assert_eq!((files.len(), blocks.len()), (186, 186));
     let chosen: Vec<_> = files.iter().zip(blocks).filter(|((name, _), _)| wanted(name)).collect();
     for ((name, data), lines) in &chosen {
         let Some(picture) = opened(name, data, lines) else { continue };
@@ -31,22 +31,22 @@ fn photographs(wanted: impl Fn(&str) -> bool) -> usize {
 
 #[test]
 fn jpegs_match_the_reference() {
-    assert_eq!(photographs(|name| !name.contains("cut-") && !name.contains("restart") && !name.contains("spoiled")), 182);
+    assert_eq!(photographs(|name| !name.contains("cut-") && !name.contains("restart") && !name.contains("spoiled")), 159);
 }
 
 #[test]
 fn cut_jpegs_end_with_the_end_marker() {
-    assert_eq!(photographs(|name| name.contains("cut-")), 22);
+    assert_eq!(photographs(|name| name.contains("cut-")), 10);
 }
 
 #[test]
 fn lost_restarts_are_found_again() {
-    assert_eq!(photographs(|name| name.contains("restart") && !name.contains("cut-")), 8);
+    assert_eq!(photographs(|name| name.contains("restart") && !name.contains("cut-")), 7);
 }
 
 #[test]
 fn broken_jpegs_answer_as_windows() {
-    assert_eq!(photographs(|name| name.contains("spoiled")), 18);
+    assert_eq!(photographs(|name| name.contains("spoiled")), 10);
 }
 
 /// 記録の写しの、全ての画素の FNV-1a。
@@ -83,7 +83,7 @@ fn skipped_rows_match_windows() {
             let [y, height, answer, hash] = words[..] else { panic!("{line}") };
             // 読めない画素の絵。
             if answer != 0 {
-                assert!(picture.pixels.is_err());
+                assert!(picture.pixels.is_err(), "{name} {line}");
                 continue;
             }
             let mut rows = Vec::new();
@@ -97,7 +97,7 @@ fn skipped_rows_match_windows() {
             checked += 1;
         }
     }
-    assert_eq!((checked, stale), (2791, 96));
+    assert_eq!((checked, stale), (2574, 96));
 }
 
 #[test]

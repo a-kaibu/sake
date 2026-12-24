@@ -15,7 +15,7 @@
 //! - BMP は、大きさに 0 を渡しても流れの大きさを渡しても、実行の形が FALSE でも TRUE でも同じ絵になる。
 
 mod bmp;
-pub mod jpeg;
+mod jpeg;
 
 use crate::win::cases::Oleaut32Case;
 use crate::win::abi::{self, Guest};
@@ -138,10 +138,7 @@ fn bottom_up(layout: Layout, row: usize, rows: &[u8]) -> Option<Vec<u8>> {
 /// 篩型で絞らない: 切れ端はどの長さでも (読めなければ拒む)
 #[flux_rs::spec(fn(&str, &[u8]) -> Result<Dib, End>)]
 fn jpeg_dib(api: &'static str, bytes: &[u8]) -> Result<Dib, End> {
-    let image = jpeg::decode(bytes).map_err(|refusal| match refusal {
-        jpeg::Refusal::Unsupported(why) => unsupported(api, why),
-        jpeg::Refusal::Invariant(why) => state(why),
-    })?;
+    let image = jpeg::decode(bytes).map_err(|why| unsupported(api, why))?;
     let too_large = || unsupported(api, Oleaut32Case::PictureTooLarge);
     let (Ok(width), Ok(height)) = (i32::try_from(image.width), i32::try_from(image.height)) else {
         return Err(too_large());

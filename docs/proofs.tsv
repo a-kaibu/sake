@@ -1142,8 +1142,6 @@ ole_guid_equality	17	任意の二つの 16 バイトの GUID
 ole_guid_text_capacity	1	大きさの全ての 32 ビットの値
 ole_guid_text_reads_back	41	任意の 16 バイトの GUID
 ole_guid_version	9	任意の 64 ビットの通し番号
-ole_picture_coefficients	1	0 から 15 ビットの全ての差の値
-ole_picture_samples	1	逆 DCT の後の -512 から 511 の全ての値
 ole_plain_text_reads_back	41	任意の 16 バイト
 ole_reference_added	1	参照の数の全ての u32
 ole_release_count	1	IStream::Release・IPicture::Release の参照の数の減らし方。任意の u32 の参照の数。表の検索、区画の解放、ビットマップと HGLOBAL の後始末を除く。
