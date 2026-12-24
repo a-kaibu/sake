@@ -104,7 +104,7 @@ fn has_top(api: &'static str, pixels: &Pixels) -> Result<bool, End> {
 /// 転送先の DC `dc` と転送元の DC `source_dc` の、測った形式の面。
 fn surfaces(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, source_dc: u32) -> Result<(Target, Target, bool), End> {
     let target = draw_target(ctx, api, dc)?;
-    let source = draw_target(ctx, api, source_dc)?;
+    let source = source_target(ctx, api, source_dc)?;
     has_top(api, &target.pixels)?;
     let has_alpha = has_top(api, &source.pixels)?;
     Ok((target, source, has_alpha))

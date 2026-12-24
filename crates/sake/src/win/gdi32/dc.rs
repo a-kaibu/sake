@@ -55,7 +55,7 @@ impl Gdi {
     ///
     /// # 契約
     /// - 拒む: DC でなければ `None`、戻す先が無ければ `Some(false)` で何も変えない
-    /// - 後: 戻せれば状態を戻して `Some(true)`。模様を並べる原点は、保存する前に失っていても、戻したブラシの原点になる @test(sake::guests brushorg::the_default_host_matches_windows) @test(sake::guests gditext::the_default_host_matches_windows) @test(saved_states_restore_bitmap_owner)
+    /// - 後: 戻せれば状態を戻して `Some(true)`。模様を並べる原点は、保存する前に失っていても、戻したブラシの原点になる。フォントは [`ChosenFont::choose`] で戻す @test(sake::guests brushorg::the_default_host_matches_windows) @test(sake::guests gditext::the_default_host_matches_windows) @test(saved_states_restore_bitmap_owner)
     /// - 変える: self.objects
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -67,14 +67,16 @@ impl Gdi {
         if snapshot.bitmap().is_some_and(|b| !self.is_stock(b) && self.owner(b) != Some(handle))
             || !matches!(self.get(snapshot.brush), Some(Object::Brush(_))) || !matches!(self.get(snapshot.pen), Some(Object::Pen(..)))
             || self.palette(snapshot.palette).is_none()
-            || !matches!(self.get(snapshot.font), Some(Object::Font(..)))
+            || !matches!(self.get(snapshot.font.handle()), Some(Object::Font(..)))
         {
             return Some(false);
         }
         let dc = self.dc_object_mut(handle)?;
         let old = dc.state.bitmap();
         let restored = dc.saved.get_mut(index)?;
+        let font = dc.state.font.chosen(restored.font.handle());
         std::mem::swap(&mut dc.state, restored);
+        dc.state.font = font;
         dc.state.attributes.brush_origin = dc.state.attributes.brush_origin.restored();
         let dropped = dc.saved.drain(index..).skip(1).filter_map(|state| state.bitmap()).collect::<Vec<_>>();
         for bitmap in old.into_iter().chain(dropped) {

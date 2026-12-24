@@ -6,6 +6,7 @@ use crate::win::gdi32::colorspace::Transform;
 use crate::win::cases::Gdi32Case;
 use crate::win::error::WinError;
 use crate::win::gdi32::{Attributes, DcState, Hgdi, Hwnd, Surface, stock};
+use crate::win::gdi32::text::smooth::ChosenFont;
 
 /// SetICMMode: 任意の状態と形と DC の様子で、次の状態は形か元の状態か OFF で、答えと最後のエラーは測ったとおり。
 #[kani::proof]
@@ -65,7 +66,7 @@ fn gdi_batch_step() {
 fn gdi_undrawable() {
     let (layout, icm, space): (u32, u32, u32) = kani::any();
     let attributes = Attributes { layout, icm, color_space: Hgdi(space), ..Attributes::INITIAL };
-    let dc = DcState { surface: Surface::Screen, brush: Hgdi(0), viewport: (0, 0), window: (0, 0), clip: None, system: None, palette: Hgdi(0), pen: Hgdi(0), attributes, font: Hgdi(0) };
+    let dc = DcState { surface: Surface::Screen, brush: Hgdi(0), viewport: (0, 0), window: (0, 0), clip: None, system: None, palette: Hgdi(0), pen: Hgdi(0), attributes, font: ChosenFont::new(Hgdi(0)) };
     let expected = if layout != 0 && layout != 8 {
         Some(Gdi32Case::MirroredLayout)
     } else if icm == 2 && space != stock(20).0 {

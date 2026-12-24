@@ -16,6 +16,7 @@
 use crate::win::division::{ceil_div, floor_div};
 use crate::win::gdi32::text::font::Font;
 use super::cleartype;
+use super::smooth::Smooth;
 use crate::win::gdi32::text::ttf::{self, Ttf};
 
 /// n / d を半分上に丸める (d > 0)。
@@ -168,7 +169,7 @@ pub(super) fn glyph_width(font: &Ttf, logical: &Font, glyph: u16) -> Option<i64>
 /// - 後: (a, b, c)。輪郭が無いか、上がりと下がりの外なら空の矩形 (a 0・b 1・c w-1) @test(sake::guests gdifont::the_default_host_matches_windows) @test(sake::guests textwide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub(super) fn abc(font: &Ttf, logical: &Font, glyph: u16) -> Option<(i64, i64, i64)> {
+pub(super) fn abc(font: &Ttf, logical: &Font, glyph: u16, smooth: Smooth) -> Option<(i64, i64, i64)> {
     let z = sized(font, logical)?;
     let w = glyph_width(font, logical, glyph)?;
     let Some((bbox, contours)) = font.glyphs.get(usize::from(glyph))? else {
@@ -178,7 +179,7 @@ pub(super) fn abc(font: &Ttf, logical: &Font, glyph: u16) -> Option<(i64, i64, i
     if y1 < z.descent.wrapping_neg() || y0 > z.ascent {
         return Some((0, 1, w.checked_sub(1)?));
     }
-    // 境界を 1/64 ピクセルに: 左は半分下に、右は半分上に。斜体ならずらした点の範囲。
+    // 境界を 1/64 ピクセルに。斜体ならずらした点の範囲。
     let (l, r) = if z.italic {
         let mut lo = i64::MAX;
         let mut hi = i64::MIN;
@@ -196,8 +197,7 @@ pub(super) fn abc(font: &Ttf, logical: &Font, glyph: u16) -> Option<(i64, i64, i
     } else {
         (z.q(x0), z.q(x1))
     };
-    let a = ceil_div(l.checked_sub(32)?, 64);
-    let right = floor_div(r.checked_add(32)?, 64);
+    let (a, right) = smooth.columns(l, r)?;
     let bold = i64::from(z.bold);
     let b = right.checked_sub(a)?.max(1).checked_add(bold)?;
     Some((a, b, w.checked_sub(a)?.checked_sub(b)?))

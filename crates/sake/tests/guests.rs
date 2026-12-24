@@ -635,6 +635,12 @@ fn uilang_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("uilang"), Ok(()));
 }
 
+/// `guest/qlieconf.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn qlieconf_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("qlieconf"), Ok(()));
+}
+
 /// `guest/outlinetm.c` は日本語版 Windows 実機 (932) と同じ。
 #[test]
 fn outlinetm_matches_japanese_windows() {

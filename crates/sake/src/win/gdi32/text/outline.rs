@@ -39,6 +39,7 @@ const TRUNCATED: u32 = 212;
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, DataLength, Va)) -> Result<Reply, End>)]
 fn get_outline_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (Hdc, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetOutlineTextMetricsW";
+    ctx.dll_mut().font_used(dc.0);
     let unmeasured = || unsupported(API, Gdi32Case::UnmeasuredWideFont);
     dc_ref_of(ctx.dll(), API, dc.0)?;
     let code_page = ctx.core().code_page;

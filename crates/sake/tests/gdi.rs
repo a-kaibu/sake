@@ -67,6 +67,11 @@ mod gdi {
         assert_eq!(returned(call(Dll::Gdi32, "SelectObject", &[memory, other])), system);
         assert_eq!(returned(call(Dll::Gdi32, "GetCurrentObject", &[memory, 6])), other);
 
+        // 作ったばかりの DC の既定のビットマップへの描画は、画素を残さずに TRUE (guest/defdraw.golden)。
+        assert_eq!(returned(call(Dll::Gdi32, "TextOutA", &[memory, 3, 2, 0, 0])), 1);
+        let bitmap = returned(call(Dll::Gdi32, "CreateCompatibleBitmap", &[screen, 4, 4]));
+        assert_ne!(returned(call(Dll::Gdi32, "SelectObject", &[memory, bitmap])), 0);
+
         // 実機の結果は仮定せず、今の Sake が扱わない二つの範囲を確認する。
         let expected = End::Unsupported(Unsupported::Api { api: "TextOutA", case: Gdi32Case::DrawNonMemoryFont.into() });
         let actual = [memory, screen].map(|dc| call(Dll::Gdi32, "TextOutA", &[dc, 3, 2, 0, 0]));

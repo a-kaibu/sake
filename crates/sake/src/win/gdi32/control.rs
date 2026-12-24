@@ -30,7 +30,7 @@ impl Gdi {
     #[flux_rs::spec(fn(&mut Self, Hgdi, u32))]
     pub(crate) fn control_font(&mut self, dc: Hgdi, font: u32) {
         if font != 0 && let Some(state) = self.dc_state_mut(dc) {
-            state.font = Hgdi(font);
+            state.font = state.font.chosen(Hgdi(font));
         }
     }
 

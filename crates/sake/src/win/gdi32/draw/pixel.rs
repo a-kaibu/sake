@@ -128,7 +128,7 @@ pub(in crate::win::gdi32) fn copy_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
         Some(Bitmap::Dib(dib)) => Pixels::Guest(dib.clone()),
         Some(Bitmap::Device(device)) => device_pixels(bitmap, device)?,
         Some(Bitmap::Artwork(_)) => return Err(unsupported(api, Gdi32Case::ArtworkPixels)),
-        Some(Bitmap::Default) | None => return Err(unsupported(api, Gdi32Case::DrawDefaultMonoBitmap)),
+        Some(Bitmap::Default) | None => return Err(unsupported(api, Gdi32Case::DefaultMonoBitmapSource)),
     };
     let mono = |pixels: &Pixels| matches!(pixels, Pixels::Device { format: Format::Mono, .. });
     if mono(&source) != mono(&target.pixels) {
@@ -278,7 +278,7 @@ pub(super) fn target_of_source(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle
     if handle == 0 {
         return Err(unsupported(api, Gdi32Case::RopWithSourceNullDc));
     }
-    draw_target(ctx, api, handle)
+    source_target(ctx, api, handle)
 }
 
 /// 論理の点の装置の座標。clip の外なら `None`。

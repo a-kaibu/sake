@@ -401,6 +401,7 @@ pub(super) struct Asked {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, Asked) -> Result<Reply, End>)]
 pub(super) fn answered(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, code: u32, Asked { dc, format, metrics, size, buffer, matrix }: Asked) -> Result<Reply, End> {
+    ctx.dll_mut().font_used(dc);
     let shade = Shade::of(format).ok_or(unsupported(api, Gdi32Case::OtherGlyphFormat))?;
     if !is_identity(ctx, api, matrix)? {
         return Err(unsupported(api, Gdi32Case::OtherGlyphMatrix));

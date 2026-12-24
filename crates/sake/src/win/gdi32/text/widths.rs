@@ -6,10 +6,10 @@ use crate::win::args::{DataLength, Hdc, Number};
 use super::font::Font;
 use super::raster::{Raster, raster_of};
 use super::strike::StrikeError;
-use super::system::bilevel::edges;
 use super::system::{self, Sized, SystemError, SHIFTJIS_CHARSET};
 use super::ttf::{self, Ttf};
 use super::metrics::MemfontError;
+use super::smooth::Smooth;
 use super::{cleartype, default_font, memfont_error, memfont_of, metrics, own_face_of, system_error, truetype, written_true};
 use crate::end::End;
 use crate::guest::Va;
@@ -103,7 +103,16 @@ pub(super) fn fonted<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) 
         default_font(ctx.dll(), api, dc)?;
         return Ok(Fonted::Stock);
     };
-    let found = system::sized(&ctx.dll().system, face, logical).map_err(|error| system_error(api, error))?;
+    machine(ctx.dll(), api, face, logical)
+}
+
+/// 論理フォント `logical` の結んだ機械のフォントの面。
+///
+/// # 契約
+/// - 拒む: [`system::sized`] の拒む形のフォントなら `End`
+/// - 後: 面の大きさと、文字集合が SHIFTJIS_CHARSET か @test(sake::guests textwide::the_default_host_matches_windows)
+fn machine<'a>(gdi: &'a Gdi, api: &'static str, face: system::SystemFace, logical: &Font) -> Result<Fonted<'a>, End> {
+    let found = system::sized(&gdi.system, face, logical).map_err(|error| system_error(api, error))?;
     let shiftjis = system::charset(logical.charset(), face.code_page) == Some(SHIFTJIS_CHARSET);
     Ok(Fonted::Machine(found, shiftjis))
 }
@@ -179,6 +188,29 @@ fn byte_char(api: &'static str, code: u32, double: bool, code_page: CodePage) ->
 }
 
 impl Fonted<'_> {
+    /// 行の高さ。
+    ///
+    /// # 契約
+    /// - 拒む: 大きさの決まらないフォント、溢れる高さ、1252 の SYSTEM_FONT の他の点の文字のフォント、ファイルを添えていない SYSTEM_FONT なら `End`
+    /// - 後: 文字の上と下の高さの和 @test(sake::guests textspan::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 高さはどの値でも (溢れれば断る)
+    pub(super) fn height(&self, api: &'static str) -> Result<i32, End> {
+        match self {
+            Fonted::Memory(ttf, logical) => {
+                let [height, ..] = truetype::metrics(ttf, logical).ok_or(unsupported(api, Gdi32Case::FontSizeUndetermined))?;
+                i32::try_from(height).map_err(|_| unsupported(api, Gdi32Case::TooWide))
+            }
+            Fonted::Machine(found, _) => found.height().map_err(|error| system_error(api, error)),
+            Fonted::Raster(raster) if raster.is_western_system() => {
+                let [height, ..] = raster.longs;
+                i32::try_from(height).map_err(|_| unsupported(api, Gdi32Case::TooWide))
+            }
+            Fonted::Raster(_) | Fonted::Stock => Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont)),
+        }
+    }
+
     /// 2 バイトの文字集合のフォントか。
     ///
     /// # 契約
@@ -199,7 +231,7 @@ impl Fonted<'_> {
     /// - 後: メモリのフォントに無い字は 0 番のグリフの値 @test(sake::guests textwide::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    fn char_values(&self, api: &'static str, code: u32, reading: Reading, shape: Shape, code_page: CodePage) -> Result<[i32; 3], End> {
+    fn char_values(&self, api: &'static str, code: u32, reading: Reading, (shape, smooth): (Shape, Smooth), code_page: CodePage) -> Result<[i32; 3], End> {
         if matches!(self, Fonted::Stock) {
             let known = matches!(reading, Reading::Bytes) || (0x20..=0x7E).contains(&code);
             let width = metrics::charcode_width(code).filter(|_| known).ok_or(unsupported(api, Gdi32Case::UnmeasuredCharacter))?;
@@ -213,11 +245,11 @@ impl Fonted<'_> {
             Reading::Units => Some(code & 0xFFFF),
         };
         match self {
-            Fonted::Memory(ttf, logical) => memory_values(api, ttf, logical, code.map_or(0, |code| ttf::glyph_of(ttf, code)), shape),
+            Fonted::Memory(ttf, logical) => memory_values(api, ttf, logical, code.map_or(0, |code| ttf::glyph_of(ttf, code)), (shape, smooth)),
             Fonted::Machine(found, _) => {
                 let code = code.ok_or(unsupported(api, Gdi32Case::UnmeasuredCharacter))?;
                 let (glyph, step) = found.placed(code).map_err(|error| system_error(api, error))?;
-                machine_values(found, glyph, step, shape).map_err(|error| system_error(api, error))
+                machine_values(found, glyph, step, (shape, smooth)).map_err(|error| system_error(api, error))
             }
             Fonted::Raster(_) | Fonted::Stock => Err(unsupported(api, Gdi32Case::UnmeasuredCharacter)),
         }
@@ -234,11 +266,11 @@ impl Fonted<'_> {
         let [_, width, _] = match self {
             Fonted::Memory(ttf, logical) => match ttf::glyph_of(ttf, code) {
                 0 => return Err(unsupported(api, Gdi32Case::LinkedFontGlyph)),
-                glyph => memory_values(api, ttf, logical, glyph, Shape::Whole)?,
+                glyph => memory_values(api, ttf, logical, glyph, (Shape::Whole, Smooth::Bilevel))?,
             },
             Fonted::Machine(found, _) => {
                 let (glyph, step) = found.placed(code).map_err(|error| system_error(api, error))?;
-                machine_values(found, glyph, step, Shape::Whole).map_err(|error| system_error(api, error))?
+                machine_values(found, glyph, step, (Shape::Whole, Smooth::Bilevel)).map_err(|error| system_error(api, error))?
             }
             Fonted::Raster(_) | Fonted::Stock => return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont)),
         };
@@ -252,16 +284,16 @@ impl Fonted<'_> {
     /// - 後: 無い番号は 0 番のグリフの値 @test(sake::guests textwide::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    fn glyph_values(&self, api: &'static str, glyph: u16, shape: Shape) -> Result<[i32; 3], End> {
+    fn glyph_values(&self, api: &'static str, glyph: u16, (shape, smooth): (Shape, Smooth)) -> Result<[i32; 3], End> {
         match self {
             Fonted::Memory(ttf, logical) => {
                 let glyph = if glyph < ttf.num_glyphs { glyph } else { 0 };
-                memory_values(api, ttf, logical, glyph, shape)
+                memory_values(api, ttf, logical, glyph, (shape, smooth))
             }
             Fonted::Machine(found, _) => {
                 let glyph = if glyph < found.face.glyph_count { glyph } else { 0 };
                 let step = found.stepped(glyph, None).map_err(|error| system_error(api, error))?;
-                machine_values(found, glyph, step, shape).map_err(|error| system_error(api, error))
+                machine_values(found, glyph, step, (shape, smooth)).map_err(|error| system_error(api, error))
             }
             Fonted::Raster(_) | Fonted::Stock => Err(unsupported(api, Gdi32Case::NonDefaultFont)),
         }
@@ -271,16 +303,19 @@ impl Fonted<'_> {
 /// 点の文字のフォントの番号 `code` の字の値。
 ///
 /// # 契約
-/// - 拒む: UTF-16 の単位は 0x20 から 0x7E の他は測っていないので `UnmeasuredCharacter`
-/// - 後: 字の前後の隙間の無い [0, 送り幅, 0]。0xFF を超える番号は 2 バイトの字 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
+/// - 拒む: UTF-16 の単位は [`Raster::unit_width`] の拒むものなら `UnmeasuredCharacter`
+/// - 後: 字の前後の隙間の無い [0, 送り幅, 0]。0xFF を超える番号は 2 バイトの字 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows) @test(sake::guests westfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn raster_values(api: &'static str, raster: &Raster, code: u32, reading: Reading) -> Result<[i32; 3], End> {
-    let unmeasured = || unsupported(api, Gdi32Case::UnmeasuredCharacter);
-    if matches!(reading, Reading::Units) && !(0x20..=0x7E).contains(&code) {
-        return Err(unmeasured());
-    }
-    let step = raster.code_step(code).ok_or_else(unmeasured)?;
+    let step = match reading {
+        Reading::Bytes => raster.code_step(code),
+        Reading::Units => {
+            let [low, high, _, _] = code.to_le_bytes();
+            raster.unit_width(u16::from_le_bytes([low, high]))
+        }
+    };
+    let step = step.ok_or(unsupported(api, Gdi32Case::UnmeasuredCharacter))?;
     Ok([0, i32::from(step), 0])
 }
 
@@ -291,7 +326,7 @@ fn raster_values(api: &'static str, raster: &Raster, code: u32, reading: Reading
 /// - 後: 送り幅の関数なら [0, 送り幅, 0]、ABC の関数なら三つの幅 @test(sake::guests textwide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-fn memory_values(api: &'static str, ttf: &Ttf, logical: &Font, glyph: u16, shape: Shape) -> Result<[i32; 3], End> {
+fn memory_values(api: &'static str, ttf: &Ttf, logical: &Font, glyph: u16, (shape, smooth): (Shape, Smooth)) -> Result<[i32; 3], End> {
     let whole = |pixels: i64| i32::try_from(pixels).map_err(|_| memfont_error(api, MemfontError::Overflow));
     match shape {
         Shape::Whole | Shape::Sixteenth => {
@@ -299,7 +334,7 @@ fn memory_values(api: &'static str, ttf: &Ttf, logical: &Font, glyph: u16, shape
             Ok([0, whole(width)?, 0])
         }
         Shape::Sides | Shape::FloatSides => {
-            let (before, width, after) = truetype::abc(ttf, logical, glyph).ok_or(memfont_error(api, MemfontError::NoOutline))?;
+            let (before, width, after) = truetype::abc(ttf, logical, glyph, smooth).ok_or(memfont_error(api, MemfontError::NoOutline))?;
             Ok([whole(before)?, whole(width)?, whole(after)?])
         }
     }
@@ -312,24 +347,24 @@ fn memory_values(api: &'static str, ttf: &Ttf, logical: &Font, glyph: u16, shape
 /// - 後: 送り幅の関数なら [0, 送り幅, 0]、ABC の関数なら [`sides`] @test(sake::guests textwide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-fn machine_values(found: &Sized<'_>, glyph: u16, step: i32, shape: Shape) -> Result<[i32; 3], SystemError> {
+fn machine_values(found: &Sized<'_>, glyph: u16, step: i32, (shape, smooth): (Shape, Smooth)) -> Result<[i32; 3], SystemError> {
     match shape {
         Shape::Whole | Shape::Sixteenth => Ok([0, step, 0]),
-        Shape::Sides | Shape::FloatSides => sides(found, glyph, step),
+        Shape::Sides | Shape::FloatSides => sides(found, glyph, step, smooth),
     }
 }
 
 /// 送り幅 `step` のグリフ `glyph` の、前の隙間・字の幅・後ろの隙間。
 ///
-/// 埋め込みのビットマップのある大きさはその像の灯った列 ([`Dots::inked`](super::strike::Dots::inked))、他は命令で合わせた輪郭の両端 ([`edges`])。点の無いグリフは幅 1 の字として答える。
+/// 埋め込みのビットマップのある大きさはその像の灯った列 ([`Dots::inked`](super::strike::Dots::inked))、他は `smooth` の灯す列 ([`Smooth::columns`]。ClearType は命令で合わせない輪郭、他は合わせた輪郭から)。点の無いグリフは幅 1 の字として答える。
 /// 太字の合成は、縮めた輪郭 ([`cleartype::emboldening`]) を右へ重ねた幅になる。
 ///
 /// # 契約
-/// - 拒む: 溢れれば `Unsized`、読めないビットマップは `Strike`、命令を実行できなければ `Undrawable`、縦横の違う大きさの太字は `Unmeasured`
-/// - 後: 三つの和は `step` @test(sake::guests textwide::the_default_host_matches_windows) @test(sake::guests widefont_matches_japanese_windows)
+/// - 拒む: 溢れれば `Unsized`、読めないビットマップは `Strike`、命令を実行できなければ `Undrawable`、縦横の違う大きさの太字と、ClearType で命令の合わせる大きさは `Unmeasured`
+/// - 後: 三つの和は `step` @test(sake::guests textwide::the_default_host_matches_windows) @test(sake::guests textink::the_default_host_matches_windows) @test(sake::guests widefont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-fn sides(found: &Sized<'_>, glyph: u16, step: i32) -> Result<[i32; 3], SystemError> {
+fn sides(found: &Sized<'_>, glyph: u16, step: i32, smooth: Smooth) -> Result<[i32; 3], SystemError> {
     let spread = |left: i32, width: i32| {
         let after = step.checked_sub(left).and_then(|rest| rest.checked_sub(width)).ok_or(SystemError::Unsized)?;
         Ok([left, width, after])
@@ -351,11 +386,24 @@ fn sides(found: &Sized<'_>, glyph: u16, step: i32) -> Result<[i32; 3], SystemErr
     } else {
         (0, found.size)
     };
-    let fitted = found.file.hinted(found.face, glyph, size).ok_or(SystemError::Undrawable)?;
-    let columns = || fitted.contours.iter().flatten().map(|point| point.x);
-    let (Some(least), Some(most)) = (columns().min(), columns().max()) else { return spread(0, 1) };
-    let (left, right) = edges(least, most).ok_or(SystemError::Unsized)?;
-    spread(left, right.checked_sub(left).and_then(|width| width.checked_add(over)).ok_or(SystemError::Unsized)?)
+    // 埋め込みのビットマップのある大きさは、ビットマップの無いグリフも白黒で描く。
+    let smooth = if strikes.is_some_and(|(_, ppem)| found.face.has_strike(ppem)) { Smooth::Bilevel } else { smooth };
+    let (least, most) = if smooth == Smooth::Clear {
+        if !found.size.square().is_some_and(|ppem| found.face.draws_plain_outlines(ppem)) {
+            return Err(SystemError::Unmeasured);
+        }
+        let contours = found.file.contours(found.face, glyph).ok_or(SystemError::Undrawable)?;
+        let columns = || contours.iter().flatten().map(|point| cleartype::placed(point.x, size.wide, found.face.upm));
+        (columns().min(), columns().max())
+    } else {
+        let fitted = found.file.hinted(found.face, glyph, size).ok_or(SystemError::Undrawable)?;
+        let columns = || fitted.contours.iter().flatten().map(|point| point.x);
+        (columns().min(), columns().max())
+    };
+    let (Some(least), Some(most)) = (least, most) else { return spread(0, 1) };
+    let (left, right) = smooth.columns(least, most).ok_or(SystemError::Unsized)?;
+    let near = |at: i64| i32::try_from(at).map_err(|_| SystemError::Unsized);
+    spread(near(left)?, near(right.saturating_sub(left).saturating_add(i64::from(over)))?)
 }
 
 /// 32 ビットの浮動小数点の値にした画素の数。
@@ -433,11 +481,13 @@ fn ranged(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, first, last, out]:
     if !taken {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
+    let smooth = ctx.dll().smooth_of(dc).ok_or(unsupported(api, Gdi32Case::UnmeasuredWideFont))?;
     let mut bytes = Vec::new();
     for code in first..=last {
-        let values = font.char_values(api, code, reading, shape, code_page)?;
+        let values = font.char_values(api, code, reading, (shape, smooth), code_page)?;
         append(api, values, shape, &mut bytes)?;
     }
+    ctx.dll_mut().font_used(dc);
     written_true(ctx, api, out, &bytes)
 }
 
@@ -495,10 +545,14 @@ fn listed(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, first, count, list
         }
     }
     let font = fonted(ctx, api, dc)?;
+    let smooth = ctx.dll().smooth_of(dc).ok_or(unsupported(api, Gdi32Case::UnmeasuredWideFont))?;
     let mut bytes = Vec::new();
     for glyph in glyphs {
-        let values = font.glyph_values(api, glyph, shape)?;
+        let values = font.glyph_values(api, glyph, (shape, smooth))?;
         append(api, values, shape, &mut bytes)?;
+    }
+    if matches!(shape, Shape::Sides) {
+        ctx.dll_mut().font_used(dc);
     }
     written_true(ctx, api, out, &bytes)
 }

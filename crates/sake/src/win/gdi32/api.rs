@@ -381,7 +381,7 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (Hdc, Hgdi)) -> Resul
     if ctx.dll().is_stock(object) && matches!(ctx.dll().get(object), Some(Object::Palette(_))) {
         return ctx.fail(WinError::INVALID_FUNCTION, 0);
     }
-    let field: fn(&mut DcState) -> &mut Hgdi = match ctx.dll().get(object) {
+    let choose: fn(&mut DcState, Hgdi) -> Hgdi = match ctx.dll().get(object) {
         Some(Object::Bitmap(Bitmap::Artwork(_), _)) => return Err(unsupported(API, Gdi32Case::ArtworkPixels)),
         Some(Object::Bitmap(_, owner)) => {
             if owner.is_some_and(|owner| owner != dc) {
@@ -390,10 +390,13 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (Hdc, Hgdi)) -> Resul
             let old = ctx.dll_mut().select_bitmap(dc, object).ok_or(unsupported(API, Gdi32Case::BitmapIntoWindowDc))?;
             return Ok(Reply::Return(old.0));
         }
-        Some(Object::Brush(_)) => |state| &mut state.brush,
-        Some(Object::Pen(_, Life::Live)) => |state| &mut state.pen,
+        Some(Object::Brush(_)) => |state, brush| std::mem::replace(&mut state.brush, brush),
+        Some(Object::Pen(_, Life::Live)) => |state, pen| std::mem::replace(&mut state.pen, pen),
         Some(Object::Pen(_, Life::Deleted)) => return Err(unsupported(API, Gdi32Case::DeletedSelectedPen)),
-        Some(Object::Font(_, Life::Live)) => |state| &mut state.font,
+        Some(Object::Font(_, Life::Live)) => |state, font| {
+            let chosen = state.font.chosen(font);
+            std::mem::replace(&mut state.font, chosen).handle()
+        },
         // 消したフォントと色空間は選べず、NULL を返して最後のエラーを変えない (guest/fontselect.golden と guest/colorsp.golden の deleted.select)。
         Some(Object::Font(_, Life::Deleted) | Object::ColorSpace(_, Life::Deleted)) => return Ok(Reply::Return(0)),
         Some(Object::Palette(_)) => return Err(unsupported(API, Gdi32Case::SelectedPalette)),
@@ -401,8 +404,7 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (Hdc, Hgdi)) -> Resul
         Some(Object::Dc(_) | Object::Region(_)) | None => return Err(unsupported(API, Gdi32Case::UnselectableHandle)),
     };
     let current = ctx.dll_mut().dc_state_mut(dc).ok_or(state("選んだ DC が無い"))?;
-    let old = std::mem::replace(field(current), object);
-    Ok(Reply::Return(old.0))
+    Ok(Reply::Return(choose(current, object).0))
 }
 
 /// # 契約

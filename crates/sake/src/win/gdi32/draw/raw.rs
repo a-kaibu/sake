@@ -4,7 +4,7 @@
 
 use core::ops::Range;
 
-use super::{Area, Pixels, band_of, draw_target, paint, read_target_band};
+use super::{Area, Pixels, band_of, source_target, paint, read_target_band};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::{Gdi, Hgdi};
@@ -21,7 +21,7 @@ fn placed(pixels: &Pixels, rows: Range<u32>) -> (Range<u32>, bool) {
     let (start, end) = (rows.start.min(height), rows.end.min(height));
     let kept = match pixels {
         Pixels::Guest(dib) => dib.layout.top_down(),
-        Pixels::Window { .. } | Pixels::Device { .. } => false,
+        Pixels::Window { .. } | Pixels::Device { .. } | Pixels::Nowhere { .. } => false,
     };
     if kept { (start..end, false) } else { (height.saturating_sub(end)..height.saturating_sub(start), true) }
 }
@@ -29,7 +29,7 @@ fn placed(pixels: &Pixels, rows: Range<u32>) -> (Range<u32>, bool) {
 /// DC `dc` の描く先の、行 `rows` の画素の値。
 ///
 /// # 契約
-/// - 拒む: [`draw_target`] の拒む DC、読めない画素なら `End`
+/// - 拒む: [`source_target`] の拒む DC、読めない画素なら `End`
 /// - 後: 行の順の、左からの画素の値。面の外の行は無い @test(sake::guests gldib::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
@@ -37,7 +37,7 @@ fn placed(pixels: &Pixels, rows: Range<u32>) -> (Range<u32>, bool) {
 /// 篩型で絞らない: どの行でも (面の外は除く)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, Range<u32>) -> Result<Vec<Vec<u32>>, End>)]
 pub(in crate::win) fn raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, rows: Range<u32>) -> Result<Vec<Vec<u32>>, End> {
-    let pixels = draw_target(ctx, api, dc.0)?.pixels;
+    let pixels = source_target(ctx, api, dc.0)?.pixels;
     let width = pixels.layout().width();
     let (rows, reversed) = placed(&pixels, rows);
     if rows.is_empty() || width == 0 {
@@ -60,7 +60,7 @@ pub(in crate::win) fn raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc
 /// DC `dc` の描く先の、行 `first` からの行を、画素の値 `lines` にする。
 ///
 /// # 契約
-/// - 拒む: [`draw_target`] の拒む DC、読み書きできない画素なら `End`
+/// - 拒む: [`source_target`] の拒む DC、読み書きできない画素なら `End`
 /// - 後: 面の中の、値のある画素だけがその値になる @test(sake::guests gldib::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
@@ -68,7 +68,7 @@ pub(in crate::win) fn raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc
 /// 篩型で絞らない: どの行でも (面の外は除く)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, u32, &[Vec<u32>]) -> Result<(), End>)]
 pub(in crate::win) fn put_raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, first: u32, lines: &[Vec<u32>]) -> Result<(), End> {
-    let pixels = draw_target(ctx, api, dc.0)?.pixels;
+    let pixels = source_target(ctx, api, dc.0)?.pixels;
     let width = pixels.layout().width();
     let last = lines.iter().fold(first, |last, _| last.saturating_add(1));
     let (rows, reversed) = placed(&pixels, first..last);
