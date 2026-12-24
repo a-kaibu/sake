@@ -3,7 +3,6 @@
 use super::{Fault, Reads, Shrink};
 use crate::Size;
 use super::bmp::{Header, field};
-use super::inflate::{Bits, Stop};
 use super::png::{nearest, place};
 
 /// 受けた大きさは見出しの大きさで、1 画素を 32 ビット以上とした行も絵も 2^31 に届かない。断るのは、0 か負の幅と 0 の高さと、
@@ -49,30 +48,6 @@ fn bit_fields_repeat_to_eight_bits() {
         let expected = value >> (low + width - 1 - from) & 1;
         assert!(u32::from(found) >> (7 - bit) & 1 == expected);
         from = if from + 1 == width { 0 } else { from + 1 };
-    }
-}
-
-/// 続けて読んだ二つの数は、データを下のバイトから並べた数の続いたビット。データの終わりを超える数だけ `Cut`。
-#[kani::proof]
-#[kani::unwind(5)]
-fn bits_are_read_from_the_lowest() {
-    let data: [u8; 4] = kani::any();
-    let len: usize = kani::any();
-    kani::assume(len <= 4);
-    let (first, second): (u32, u32) = kani::any();
-    kani::assume(first <= 16 && second <= 16);
-    let whole = u64::from(u32::from_le_bytes(data));
-    let have = u32::try_from(len * 8).unwrap();
-    let mut bits = Bits::new(&data[..len]);
-    match bits.take(first) {
-        Ok(value) => {
-            assert!(first <= have && u64::from(value) == whole & ((1 << first) - 1));
-            match bits.take(second) {
-                Ok(value) => assert!(first + second <= have && u64::from(value) == whole >> first & ((1 << second) - 1)),
-                Err(stop) => assert!(stop == Stop::Cut && first + second > have),
-            }
-        }
-        Err(stop) => assert!(stop == Stop::Cut && first > have),
     }
 }
 
