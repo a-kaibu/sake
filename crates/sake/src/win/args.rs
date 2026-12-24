@@ -115,6 +115,42 @@ impl TaskHandle {
     }
 }
 
+/// 意味の違う語を、別の型にする。取り違えた引数はコンパイルが通らない。
+macro_rules! word_args {
+    ($($(#[$doc:meta])+ $name:ident),+ $(,)?) => {$(
+        $(#[$doc])+
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct $name(pub(crate) u32);
+
+        impl TypedArg for $name {}
+
+        impl FromArg for $name {
+            ///
+            /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+            #[flux_rs::spec(fn(u32) -> Self)]
+            fn from_arg(raw: u32) -> Self {
+                $name(raw)
+            }
+        }
+    )+};
+}
+
+word_args! {
+    /// レジストリのキーのハンドル (HKEY)。
+    Hkey,
+    /// 予約の引数 (0 を渡す決まり)。
+    Reserved,
+    /// 開き方や作り方の指定のビット (Options)。
+    Options,
+    /// 求める権利のビット (アクセスマスク)。
+    AccessMask,
+    /// 並びの何番目かの番号。
+    Index,
+    /// 値の種類の番号。
+    ValueType,
+}
+
+impl TypedArg for Va {}
 impl<E> TypedArg for TextIn<E> {}
 impl<E> TypedArg for TextOut<E> {}
 impl TypedArg for WordInOut {}

@@ -540,9 +540,13 @@ pub(crate) fn dispatch<M, H: Handle<M>>(handler: H, win: &mut Windows, env: &mut
 /// 引数が全て型つきの組。
 pub(crate) trait TypedArgs: Args {}
 
-impl<A: TypedArg + FromArg> TypedArgs for (A,) {}
-impl<A: TypedArg + FromArg, B: TypedArg + FromArg> TypedArgs for (A, B) {}
-impl<A: TypedArg + FromArg, B: TypedArg + FromArg, C: TypedArg + FromArg> TypedArgs for (A, B, C) {}
+macro_rules! typed_tuples {
+    ($($($name:ident),+);+) => {$(
+        impl<$($name: TypedArg + FromArg),+> TypedArgs for ($($name,)+) {}
+    )+};
+}
+
+typed_tuples!(A; A, B; A, B, C; A, B, C, D; A, B, C, D, E; A, B, C, D, E, F; A, B, C, D, E, F, G; A, B, C, D, E, F, G, H; A, B, C, D, E, F, G, H, I);
 
 /// `api!(.., typed f)` の行で、`f` の引数が全て型つきだとコンパイルで確かめる。
 #[flux_rs::spec(fn<D, A, F>(&F))]
