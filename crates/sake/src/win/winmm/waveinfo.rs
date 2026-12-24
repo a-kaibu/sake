@@ -10,7 +10,7 @@ use crate::run::Speakers;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
-use crate::win::args::{DataLength, Message, Number, Param, WaveOut};
+use crate::win::args::{DataLength, MessageNumber, Number, Param, WaveOut};
 use crate::win::cases::WinmmCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -432,8 +432,8 @@ const fn told(named: Named, message: u32) -> Option<Told> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Message, Param, Param)) -> Result<Reply, End>)]
-fn wave_out_message(ctx: &mut Ctx<'_, '_, Winmm>, (wave, message, one, _two): (WaveOut, Message, Param, Param)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, MessageNumber, Param, Param)) -> Result<Reply, End>)]
+fn wave_out_message(ctx: &mut Ctx<'_, '_, Winmm>, (wave, message, one, _two): (WaveOut, MessageNumber, Param, Param)) -> Result<Reply, End> {
     const API: &str = "waveOutMessage";
     let Some(named) = named(ctx.dll(), wave.0) else { return Ok(Reply::Return(MMSYSERR_BADDEVICEID)) };
     match told(named, message.0).ok_or(unsupported(API, WinmmCase::UnmeasuredWaveMessage))? {

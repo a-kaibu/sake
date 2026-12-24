@@ -4,6 +4,7 @@
 //! ない、作ったカーソルとは違うカーソル。今のカーソルの DestroyCursor は FALSE で、選ばれなくなったときに
 //! 消え、それを外す SetCursor は NULL を返す)。カーソルの形は覚えるが、ホストの画面のポインタには映さない。
 
+use crate::win::args::{Bool32, Coord, Extent, Hicon, Hinstance};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -20,12 +21,12 @@ use crate::win::Reply;
 
 /// カーソルの関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "CreateCursor", create_cursor),
-    api!(User32, "ShowCursor", show_cursor),
-    api!(User32, "DestroyCursor", destroy_cursor),
-    api!(User32, "GetCursor", get_cursor),
-    api!(User32, "SetCursor", set_cursor, crate::win::api::FirstUse::CALLED),
-    api!(User32, "PtInRect", pt_in_rect),
+    api!(User32, "CreateCursor", typed create_cursor),
+    api!(User32, "ShowCursor", typed show_cursor),
+    api!(User32, "DestroyCursor", typed destroy_cursor),
+    api!(User32, "GetCursor", typed get_cursor),
+    api!(User32, "SetCursor", typed set_cursor, crate::win::api::FirstUse::CALLED),
+    api!(User32, "PtInRect", typed pt_in_rect),
 ];
 
 /// カーソルのハンドル。
@@ -309,28 +310,28 @@ const fn plane_len(width: u32, height: u32) -> u32 {
 }
 
 /// AND と XOR の面を読んでカーソルを作り、ハンドルを返す (最後のエラーは変えない)。読めなければ access violation。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, and, xor): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Coord, Coord, Extent, Extent, Va, Va)) -> Result<Reply, End>)]
+fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, and, xor): (Hinstance, Coord, Coord, Extent, Extent, Va, Va)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "CreateCursor";
-    if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
+    if width.0.cast_signed() <= 0 || height.0.cast_signed() <= 0 {
         return Err(unsupported(API, User32Case::NonPositiveSize));
     }
-    let len = crate::guest::host_len(plane_len(width, height));
+    let len = crate::guest::host_len(plane_len(width.0, height.0));
     let (mut and_plane, mut xor_plane) = (vec![0u8; len], vec![0u8; len]);
-    let read = abi::read_into(ctx.core().process, ctx.env(), Va::new(and), &mut and_plane).and_then(|()| abi::read_into(ctx.core().process, ctx.env(), Va::new(xor), &mut xor_plane));
+    let read = abi::read_into(ctx.core().process, ctx.env(), and, &mut and_plane).and_then(|()| abi::read_into(ctx.core().process, ctx.env(), xor, &mut xor_plane));
     if let Err(reply) = read.or_raise(at)? {
         return Ok(reply);
     }
-    let cursor = Cursor { hot: (x.cast_signed(), y.cast_signed()), size: (width, height), and: and_plane, xor: Xor::Mono(xor_plane) };
+    let cursor = Cursor { hot: (x.0.cast_signed(), y.0.cast_signed()), size: (width.0, height.0), and: and_plane, xor: Xor::Mono(xor_plane) };
     let handle = ctx.dll_mut().cursors.insert(cursor).ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
     Ok(Reply::Return(handle.0))
 }
 
 /// LoadCursorA の共有のカーソル (システムのものと資源のもの) は今のカーソルでも消さずに TRUE (guest/icons.golden・guest/rescursor.golden)。どのスレッドも選んでいない作ったカーソルなら消して TRUE。今のカーソルなら消さずに、選ばれなくなったときに消える印をつけて FALSE (最後のエラーは変えない)。無いカーソルか NULL は ERROR_INVALID_CURSOR_HANDLE で FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn destroy_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, End> {
-    let handle = Hcursor(cursor);
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hicon,)) -> Result<Reply, End>)]
+fn destroy_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (Hicon,)) -> Result<Reply, End> {
+    let handle = Hcursor(cursor.0);
     if handle == ARROW {
         return Err(unsupported("DestroyCursor", User32Case::SystemCursor));
     }
@@ -351,11 +352,11 @@ fn destroy_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Repl
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn show_cursor(ctx: &mut Ctx<'_, '_, User>, (show,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Bool32,)) -> Result<Reply, End>)]
+fn show_cursor(ctx: &mut Ctx<'_, '_, User>, (show,): (Bool32,)) -> Result<Reply, End> {
     let at = ctx.at();
     let count = ctx.dll_mut().cursors.shown.entry(at.thread).or_insert(FIRST_SHOWN);
-    *count = shown_after(*count, show != 0);
+    *count = shown_after(*count, show.0 != 0);
     Ok(Reply::Return(count.cast_unsigned()))
 }
 
@@ -366,9 +367,9 @@ fn get_cursor(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 }
 
 /// 呼んだスレッドの今のカーソルを替え (NULL なら無くし)、[`select`] の答えを返す。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn set_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, End> {
-    select(ctx, "SetCursor", cursor).map(Reply::Return)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hicon,)) -> Result<Reply, End>)]
+fn set_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (Hicon,)) -> Result<Reply, End> {
+    select(ctx, "SetCursor", cursor.0).map(Reply::Return)
 }
 
 /// 呼んだスレッドの今のカーソルを替える (`cursor` が 0 なら無くす)。`api` は止まるときの関数の名前。
@@ -396,15 +397,15 @@ pub(super) fn select(ctx: &mut Ctx<'_, '_, User>, api: &'static str, cursor: u32
 }
 
 /// 点が長方形の中 (左と上の辺を含み、右と下の辺を含まない) なら TRUE、外か空の長方形か NULL なら FALSE。読めなければ access violation。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn pt_in_rect(ctx: &mut Ctx<'_, '_, User>, (rect, x, y): (u32, u32, u32)) -> Result<Reply, End> {
-    if rect == 0 {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Coord, Coord)) -> Result<Reply, End>)]
+fn pt_in_rect(ctx: &mut Ctx<'_, '_, User>, (rect, x, y): (Va, Coord, Coord)) -> Result<Reply, End> {
+    if rect.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let area = match ctx.read_or_raise::<super::Rect>(Va::new(rect))? {
+    let area = match ctx.read_or_raise::<super::Rect>(rect)? {
         Ok(rect) => rect,
         Err(reply) => return Ok(reply),
     };
-    let point = super::Point { x: x.cast_signed(), y: y.cast_signed() };
+    let point = super::Point { x: x.0.cast_signed(), y: y.0.cast_signed() };
     Ok(Reply::Return(u32::from(area.contains(point.x, point.y))))
 }

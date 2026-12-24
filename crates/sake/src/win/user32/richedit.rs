@@ -18,6 +18,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
+use crate::win::args::Hinstance;
 use crate::win::callback::Then;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -109,13 +110,13 @@ pub(super) fn present(ctx: &Ctx<'_, '_, User>, key: &[u8]) -> Option<SystemClass
 /// - 順序: 名前・クラスの有無・cbSize を確かめてからクラスを登録し、まとめて書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hinstance, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetClassInfoExA";
-    if instance != 0 {
+    if instance.0 != 0 {
         return Err(unsupported(API, User32Case::ModuleClassInfoEx));
     }
-    let key = match super::api::name(ctx, API, class_name)? {
+    let key = match super::api::name(ctx, API, class_name.get())? {
         Ok(Ok(text)) => class_key(text),
         Ok(Err(_)) => return Err(unsupported(API, User32Case::UnmeasuredGlobalClassQuery)),
         Err(reply) => return Ok(reply),
@@ -133,14 +134,14 @@ pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_
     if present(ctx, &key).is_none() {
         return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0);
     }
-    if !matches!(abi::read_value::<[u32; 1]>(ctx.core().process, ctx.env(), Va::new(wc)).or_fault()?, Ok([WNDCLASSEXA_LEN])) {
+    if !matches!(abi::read_value::<[u32; 1]>(ctx.core().process, ctx.env(), wc).or_fault()?, Ok([WNDCLASSEXA_LEN])) {
         return Err(unsupported(API, User32Case::UnreadableOrWrongCbSize));
     }
     let (atom, proc_addr) = control::ensure_class(ctx, class)?;
-    let fields = class_info_words(proc_addr, class.window_extra(), class_name);
+    let fields = class_info_words(proc_addr, class.window_extra(), class_name.get());
     let bytes: Vec<u8> = crate::guest::le_bytes(&fields);
     let body = wc.checked_add(4).ok_or(unsupported(API, User32Case::UnwritableWndClassExA))?;
-    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(body), &bytes).or_fault()?.is_err() {
+    if abi::write_bytes(ctx.core().process, ctx.env(), body, &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableWndClassExA));
     }
     Ok(Reply::Return(u32::from(atom)))

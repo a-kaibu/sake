@@ -12,6 +12,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::Bool32;
 use std::collections::BTreeSet;
 
 use kome::ThreadId;
@@ -28,7 +29,7 @@ use crate::win::user32::{Hwnd, User};
 
 /// IME の入り切りの関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "WINNLSEnableIME", winnls_enable_ime),
+    api!(User32, "WINNLSEnableIME", typed winnls_enable_ime),
 ];
 
 /// スレッドごとの IME の状態。
@@ -104,8 +105,8 @@ pub(in crate::win::user32) const fn switch(named: Named, focus: Option<Hwnd>, wi
 /// - 順序: 状態を変えてからメッセージを送る
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Bool32)) -> Result<Reply, End>)]
+fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)) -> Result<Reply, End> {
     const API: &str = "WINNLSEnableIME";
     match ctx.core().code_page {
         CodePage::Western => return ctx.fail(WinError::CALL_NOT_IMPLEMENTED, FALSE),
@@ -114,15 +115,15 @@ fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) ->
     let thread = ctx.at().thread;
     let user = ctx.dll();
     let was = !user.ime.off.contains(&thread);
-    let on = enable != 0;
+    let on = enable.0 != 0;
     if was == on {
         return Ok(Reply::Return(u32::from(was)));
     }
-    super::imewnd::absent(user, hwnd)?;
-    let named = match (hwnd, user.window(hwnd).map(|window| window.thread == thread)) {
+    super::imewnd::absent(user, hwnd.0)?;
+    let named = match (hwnd.0, user.window(hwnd.0).map(|window| window.thread == thread)) {
         (0, _) => Named::Null,
         (_, None) => Named::Missing,
-        (_, Some(true)) => Named::Own(Hwnd(hwnd)),
+        (_, Some(true)) => Named::Own(hwnd),
         (_, Some(false)) => Named::Foreign,
     };
     let (focus, started) = user.queues.get(&thread).map_or((None, false), |queue| (queue.focus.hwnd(), queue.ime_started));

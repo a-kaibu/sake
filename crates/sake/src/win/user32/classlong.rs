@@ -12,6 +12,7 @@
 
 use core::mem::replace;
 
+use crate::win::args::{Index, Number, WindowWord};
 use super::class::{ClassExtra, STYLES_WITHOUT_DC};
 use super::rescursor::MenuName;
 use super::winicon::SmallIcon;
@@ -29,12 +30,12 @@ mod proofs;
 
 /// 実装している関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "GetClassLongA", get_class_long_a),
-    api!(User32, "GetClassLongW", get_class_long_w),
-    api!(User32, "SetClassLongA", set_class_long_a),
-    api!(User32, "SetClassLongW", set_class_long_w),
-    api!(User32, "GetClassWord", get_class_word),
-    api!(User32, "SetClassWord", set_class_word),
+    api!(User32, "GetClassLongA", typed get_class_long_a),
+    api!(User32, "GetClassLongW", typed get_class_long_w),
+    api!(User32, "SetClassLongA", typed set_class_long_a),
+    api!(User32, "SetClassLongW", typed set_class_long_w),
+    api!(User32, "GetClassWord", typed get_class_word),
+    api!(User32, "SetClassWord", typed set_class_word),
 ];
 
 /// 番号の指すクラスの値。
@@ -206,13 +207,13 @@ fn class_of<'c>(ctx: &'c mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32) ->
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (u32, u32)) -> Result<Reply, End>)]
-fn get_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, index): (u32, u32)) -> Result<Reply, End> {
-    let answer = if hwnd == desktop::DESKTOP {
-        desktop_value(field(index))
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Hwnd, Index)) -> Result<Reply, End>)]
+fn get_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, index): (Hwnd, Index)) -> Result<Reply, End> {
+    let answer = if hwnd.0 == desktop::DESKTOP {
+        desktop_value(field(index.0))
     } else {
-        let Some((class, extra)) = class_of(ctx, api, hwnd)? else { return imewnd::missing(ctx, hwnd, 0) };
-        value(class, extra.as_deref(), encoding, field(index))
+        let Some((class, extra)) = class_of(ctx, api, hwnd.0)? else { return imewnd::missing(ctx, hwnd.0, 0) };
+        value(class, extra.as_deref(), encoding, field(index.0))
     };
     let answer = answer.map_err(|case| unsupported(api, case))?;
     reply(ctx, answer)
@@ -227,22 +228,22 @@ fn get_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, 
 /// - 失敗: 変えうる ctx — アイコンを替えた後、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (u32, u32, u32)) -> Result<Reply, End>)]
-fn set_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, index, new): (u32, u32, u32)) -> Result<Reply, End> {
-    if hwnd == desktop::DESKTOP {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Hwnd, Index, WindowWord)) -> Result<Reply, End>)]
+fn set_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, index, new): (Hwnd, Index, WindowWord)) -> Result<Reply, End> {
+    if hwnd.0 == desktop::DESKTOP {
         return ctx.fail(WinError::ACCESS_DENIED, 0);
     }
-    let field = field(index);
-    let Some((class, extra)) = class_of(ctx, api, hwnd)? else { return imewnd::missing(ctx, hwnd, 0) };
+    let field = field(index.0);
+    let Some((class, extra)) = class_of(ctx, api, hwnd.0)? else { return imewnd::missing(ctx, hwnd.0, 0) };
     let answer = match field {
-        Field::Icon | Field::SmallIcon => return set_icon(ctx, api, hwnd, field == Field::SmallIcon, new),
+        Field::Icon | Field::SmallIcon => return set_icon(ctx, api, hwnd.0, field == Field::SmallIcon, new.0),
         Field::ClassExtra | Field::Atom => Err(WinError::INVALID_PARAMETER),
         Field::Unnamed => Err(WinError::INVALID_INDEX),
         Field::MenuName | Field::Background | Field::Cursor | Field::Module | Field::WindowExtra | Field::Proc | Field::Style | Field::Internal | Field::Extra(_) | Field::Outside => {
             let answer = value(class, extra.as_deref(), encoding, field).map_err(|case| unsupported(api, case))?;
             match (field, extra) {
-                (Field::Extra(offset), Some(extra)) => extra.set_long(offset, new),
-                _ if answer.is_ok() => store(class, field, new).map_err(|case| unsupported(api, case))?,
+                (Field::Extra(offset), Some(extra)) => extra.set_long(offset, new.0),
+                _ if answer.is_ok() => store(class, field, new.0).map_err(|case| unsupported(api, case))?,
                 _ => {}
             }
             answer
@@ -322,18 +323,18 @@ fn set_icon(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, small: bo
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, u32), Option<u16>) -> Result<Reply, End>)]
-fn word(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (u32, u32), new: Option<u16>) -> Result<Reply, End> {
-    let field = field(index);
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hwnd, Index), Option<u16>) -> Result<Reply, End>)]
+fn word(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (Hwnd, Index), new: Option<u16>) -> Result<Reply, End> {
+    let field = field(index.0);
     let reads_atom = field == Field::Atom && new.is_none();
-    let answer = if hwnd == desktop::DESKTOP {
+    let answer = if hwnd.0 == desktop::DESKTOP {
         match new {
             Some(_) => Err(WinError::ACCESS_DENIED),
             None if reads_atom => Ok(desktop::DESKTOP_ATOM),
             None => Err(WinError::INVALID_INDEX),
         }
     } else {
-        let Some((class, extra)) = class_of(ctx, api, hwnd)? else { return imewnd::missing(ctx, hwnd, 0) };
+        let Some((class, extra)) = class_of(ctx, api, hwnd.0)? else { return imewnd::missing(ctx, hwnd.0, 0) };
         if let Field::Extra(offset) = field {
             if class.instance == 0 {
                 return Err(unsupported(api, User32Case::OtherClassIndex));
@@ -355,8 +356,8 @@ fn word(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (u32, u32
 /// - 失敗: 変えうる ctx — [`get_long`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_class_long_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index)) -> Result<Reply, End>)]
+fn get_class_long_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index)) -> Result<Reply, End> {
     get_long(ctx, "GetClassLongA", Encoding::Ansi, args)
 }
 
@@ -367,8 +368,8 @@ fn get_class_long_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Rep
 /// - 失敗: 変えうる ctx — [`set_long`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index, WindowWord)) -> Result<Reply, End>)]
+fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index, WindowWord)) -> Result<Reply, End> {
     set_long(ctx, "SetClassLongA", Encoding::Ansi, args)
 }
 
@@ -379,8 +380,8 @@ fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Resul
 /// - 失敗: 変えうる ctx — [`get_long`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_class_long_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index)) -> Result<Reply, End>)]
+fn get_class_long_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index)) -> Result<Reply, End> {
     get_long(ctx, "GetClassLongW", Encoding::Wide, args)
 }
 
@@ -391,8 +392,8 @@ fn get_class_long_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Rep
 /// - 失敗: 変えうる ctx — [`set_long`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn set_class_long_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index, WindowWord)) -> Result<Reply, End>)]
+fn set_class_long_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index, WindowWord)) -> Result<Reply, End> {
     set_long(ctx, "SetClassLongW", Encoding::Wide, args)
 }
 
@@ -403,8 +404,8 @@ fn set_class_long_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Resul
 /// - 失敗: 変えうる ctx — [`word`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_class_word(ctx: &mut Ctx<'_, '_, User>, at: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index)) -> Result<Reply, End>)]
+fn get_class_word(ctx: &mut Ctx<'_, '_, User>, at: (Hwnd, Index)) -> Result<Reply, End> {
     word(ctx, "GetClassWord", at, None)
 }
 
@@ -415,8 +416,8 @@ fn get_class_word(ctx: &mut Ctx<'_, '_, User>, at: (u32, u32)) -> Result<Reply, 
 /// - 失敗: 変えうる ctx — [`word`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn set_class_word(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32, u32)) -> Result<Reply, End> {
-    let [low, high, ..] = value.to_le_bytes();
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index, Number)) -> Result<Reply, End>)]
+fn set_class_word(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (Hwnd, Index, Number)) -> Result<Reply, End> {
+    let [low, high, ..] = value.0.to_le_bytes();
     word(ctx, "SetClassWord", (hwnd, index), Some(u16::from_le_bytes([low, high])))
 }

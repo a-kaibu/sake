@@ -19,6 +19,8 @@
 
 pub mod template;
 mod defdlg;
+use crate::guest::Va;
+use crate::win::args::{Hinstance, Param};
 use self::defdlg::def_dlg_proc_a;
 pub(crate) use self::defdlg::def_dlg_returned;
 pub(super) mod items;
@@ -60,9 +62,9 @@ use crate::win::gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "DialogBoxParamA", dialog_box_param_a, crate::win::api::FirstUse::BOTH, loads Unmeasured),
-    api!(User32, "EndDialog", end_dialog, crate::win::api::FirstUse::BOTH),
-    api!(User32, "DefDlgProcA", def_dlg_proc_a, crate::win::api::FirstUse::BOTH),
+    api!(User32, "DialogBoxParamA", typed dialog_box_param_a, crate::win::api::FirstUse::BOTH, loads Unmeasured),
+    api!(User32, "EndDialog", typed end_dialog, crate::win::api::FirstUse::BOTH),
+    api!(User32, "DefDlgProcA", typed def_dlg_proc_a, crate::win::api::FirstUse::BOTH),
 ];
 
 /// RT_DIALOG。
@@ -323,10 +325,10 @@ pub(super) fn inset(rect: Rect, edge: i32) -> Rect {
 /// - 順序: 資源を引く → 持ち主を止める → フォント → ダイアログを作る → WM_SETFONT
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
+fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";
-    let (module, key) = match super::rescursor::resource_key(ctx, API, [instance, name])? {
+    let (module, key) = match super::rescursor::resource_key(ctx, API, (instance, name))? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
@@ -339,8 +341,8 @@ fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgpr
         return ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, u32::MAX);
     };
     let template = template::parse(&bytes).map_err(|_| unsupported(API, User32Case::MalformedDialogTemplate))?;
-    let owner = owner::owner_of(ctx, owner)?;
-    let opening = Opening { instance, template, owner, dlgproc, param };
+    let owner = owner::owner_of(ctx, owner.0)?;
+    let opening = Opening { instance: instance.0, template, owner, dlgproc: dlgproc.get(), param: param.0 };
     owner::disable_then_create(ctx, opening)
 }
 

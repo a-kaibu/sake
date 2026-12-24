@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/curfile.golden) で測った規則はそれぞれの関数の契約に書く。カーソルはファイル全体を読み終えてから
 //! 作る ([`crate::win::Whole::CursorFile`])。読んだ後のファイルは要らない (体験版 a3fd は読んだ直後に消す)。
 
+use crate::guest::Va;
 use kome::IoOutcome;
 
 use super::cursor::Cursor;
@@ -21,7 +22,7 @@ use crate::win::kernel32::file::{Started, Unstarted};
 use crate::win::{Answered, Pending, Reply, Whole, state};
 
 /// ファイルのカーソルの関数。
-pub static APIS: [Api; 1] = [api!(User32, "LoadCursorFromFileA", load_cursor_from_file_a)];
+pub static APIS: [Api; 1] = [api!(User32, "LoadCursorFromFileA", typed load_cursor_from_file_a)];
 
 /// 関数の名前。
 const API: &str = "LoadCursorFromFileA";
@@ -75,9 +76,9 @@ fn parse(file: &[u8]) -> Result<Option<Cursor>, User32Case> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書くかファイルを開く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn load_cursor_from_file_a(ctx: &mut Ctx<'_, '_, User>, (name,): (u32,)) -> Result<Reply, End> {
-    let path = match cursor_path(ctx, API, name)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn load_cursor_from_file_a(ctx: &mut Ctx<'_, '_, User>, (name,): (Va,)) -> Result<Reply, End> {
+    let path = match cursor_path(ctx, API, name.get())? {
         Ok(path) => path,
         Err(reply) => return Ok(reply),
     };

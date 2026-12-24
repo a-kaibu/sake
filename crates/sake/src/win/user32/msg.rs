@@ -1,5 +1,6 @@
 //! メッセージとタイマの関数: 送る (手続きを直に呼ぶ)、投函する、取り出す (待つ)、配る、タイマ。
 
+use crate::win::args::{Flags, Lparam, MessageNumber, Millis, Number, ThreadNumber, TimerNumber, Wparam};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -94,8 +95,8 @@ fn target(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Option<Target> {
 }
 
 /// 既定の IME のウィンドウは [`super::ime::control`]。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。別のスレッドのウィンドウはそのスレッドが手続きを呼んだ答えまで待つ。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn send_message_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(super) fn send_message_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     send_message(ctx, Encoding::Ansi, args)
 }
 
@@ -108,26 +109,26 @@ pub(super) fn send_message_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, 
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn send_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(super) fn send_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let api = encoding.pick("SendMessageA", "SendMessageW");
-    if hwnd == HWND_BROADCAST {
+    if hwnd.0 == HWND_BROADCAST {
         return Err(unsupported(api, User32Case::Broadcast));
     }
-    if super::imewnd::is_own(ctx, hwnd)? {
+    if super::imewnd::is_own(ctx, hwnd.0)? {
         return super::imewnd::sent(ctx, (message, wparam, lparam));
     }
     let thread = ctx.thread();
-    let window = match window_or_fail(ctx, hwnd, 0)? {
+    let window = match window_or_fail(ctx, hwnd.0, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
     let owner = window.thread;
-    super::wintext::same_encoding(ctx, api, encoding, Hwnd(hwnd), message)?;
+    super::wintext::same_encoding(ctx, api, encoding, hwnd, message.0)?;
     if owner != thread {
-        return super::sent::send_to_other_thread(ctx, api, owner, Hwnd(hwnd), message, wparam, lparam);
+        return super::sent::send_to_other_thread(ctx, api, owner, hwnd, message.0, wparam.0, lparam.0);
     }
-    send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), Then::Result)
+    send(ctx, hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Result)
 }
 
 /// `SendNotifyMessageA(hwnd, message, wparam, lparam)`。
@@ -140,19 +141,19 @@ pub(super) fn send_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwn
 /// - 失敗: 変えうる ctx — 手続きを呼ぶか段を積む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn send_notify_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(super) fn send_notify_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     const API: &str = "SendNotifyMessageA";
-    if hwnd == HWND_BROADCAST {
+    if hwnd.0 == HWND_BROADCAST {
         return Err(unsupported(API, User32Case::Broadcast));
     }
     // 無いウィンドウへの知らせは測っていない。
-    let owner = ctx.dll().window(hwnd).map(|window| window.thread).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    super::wintext::same_encoding(ctx, API, super::Encoding::Ansi, Hwnd(hwnd), message)?;
+    let owner = ctx.dll().window(hwnd.0).map(|window| window.thread).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    super::wintext::same_encoding(ctx, API, super::Encoding::Ansi, hwnd, message.0)?;
     if owner != ctx.at().thread {
-        return super::sent::notify_other_thread(ctx, API, owner, Hwnd(hwnd), message, wparam, lparam);
+        return super::sent::notify_other_thread(ctx, API, owner, hwnd, message.0, wparam.0, lparam.0);
     }
-    send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), Then::Value(TRUE))
+    send(ctx, hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Value(TRUE))
 }
 
 /// CallWindowProcA が呼ぶ番地: 手続き `proc` (`wide` は W で登録したクラスの手続きか)。
@@ -179,12 +180,12 @@ pub(super) const fn window_proc_target(proc: u32, wide: bool) -> Result<u32, Use
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn call_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, message, wparam, lparam): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(super) fn call_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, message, wparam, lparam): (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     const API: &str = "CallWindowProcA";
-    let wide = ctx.dll().local.classes.values().any(|class| class.proc_addr == proc && matches!(class.encoding, Encoding::Wide));
-    let target = window_proc_target(proc, wide).map_err(|case| unsupported(API, case))?;
-    Ok(Reply::Call(Callback { target, args: vec![Arg::Value(hwnd), Arg::Value(message), Arg::Value(wparam), Arg::Value(lparam)], then: Then::Result }))
+    let wide = ctx.dll().local.classes.values().any(|class| class.proc_addr == proc.get() && matches!(class.encoding, Encoding::Wide));
+    let target = window_proc_target(proc.get(), wide).map_err(|case| unsupported(API, case))?;
+    Ok(Reply::Call(Callback { target, args: vec![Arg::Value(hwnd.0), Arg::Value(message.0), Arg::Value(wparam.0), Arg::Value(lparam.0)], then: Then::Result }))
 }
 
 /// # 契約
@@ -194,8 +195,8 @@ pub(super) fn call_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, messa
 /// - 失敗: 変えうる ctx — 積んだ後で合図を送れずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     post_message(ctx, (Encoding::Ansi, "PostMessageA"), args)
 }
 
@@ -208,35 +209,35 @@ pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, 
 /// - 失敗: 変えうる ctx — 積んだ後で合図を送れずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Encoding, &str), (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn post_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encoding, &'static str), (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Encoding, &str), (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(super) fn post_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encoding, &'static str), (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let at = ctx.at();
-    if hwnd == HWND_BROADCAST {
+    if hwnd.0 == HWND_BROADCAST {
         return Err(unsupported(api, User32Case::Broadcast));
     }
     // 番号の範囲はウィンドウより先に、番号ごとの投函の可否は後に見る (guest/postsys.golden の gone)。
-    if message > LAST_MESSAGE {
+    if message.0 > LAST_MESSAGE {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let owner = if hwnd == 0 {
+    let owner = if hwnd.0 == 0 {
         at.thread
     } else {
-        match window_or_fail(ctx, hwnd, FALSE)? {
+        match window_or_fail(ctx, hwnd.0, FALSE)? {
             Ok(window) => window.thread,
             Err(reply) => return Ok(reply),
         }
     };
     // 投函されたキーは機器入力と違い、キーの状態を変えず、繰り返しをまとめない。
-    let to = if hwnd == 0 { PostTo::Thread } else { PostTo::Window };
-    let wparam = match posting((encoding, ctx.core().code_page), to, message, wparam, lparam).map_err(|case| unsupported(api, case))? {
+    let to = if hwnd.0 == 0 { PostTo::Thread } else { PostTo::Window };
+    let wparam = match posting((encoding, ctx.core().code_page), to, message.0, wparam.0, lparam.0).map_err(|case| unsupported(api, case))? {
         Posting::Queued { wparam } => wparam,
-        Posting::Dropped => return super::imewnd::missing(ctx, hwnd, TRUE),
+        Posting::Dropped => return super::imewnd::missing(ctx, hwnd.0, TRUE),
         Posting::Failed(error) => return ctx.fail(error, FALSE),
     };
     let time = TickCount::at(ctx.now());
     let pt = ctx.dll().desktop.cursor;
     let (user, _, env) = ctx.parts();
-    post(user, env, owner, Message { hwnd, message, wparam, lparam, time, pt })?;
+    post(user, env, owner, Message { hwnd: hwnd.0, message: message.0, wparam, lparam: lparam.0, time, pt })?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -249,8 +250,8 @@ pub(super) fn post_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encodi
 /// - 失敗: 変えうる ctx — 投函した後で起こせずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn post_thread_message_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (ThreadNumber, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(super) fn post_thread_message_a(ctx: &mut Ctx<'_, '_, User>, args: (ThreadNumber, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     post_thread_message(ctx, (Encoding::Ansi, "PostThreadMessageA"), args)
 }
 
@@ -263,16 +264,16 @@ pub(super) fn post_thread_message_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32
 /// - 失敗: 変えうる ctx — 投函した後で起こせずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Encoding, &str), (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encoding, &'static str), (id, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    if message > LAST_MESSAGE {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Encoding, &str), (ThreadNumber, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(super) fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encoding, &'static str), (id, message, wparam, lparam): (ThreadNumber, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+    if message.0 > LAST_MESSAGE {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let rule = posting((encoding, ctx.core().code_page), PostTo::Thread, message, wparam, lparam).map_err(|case| unsupported(api, case))?;
+    let rule = posting((encoding, ctx.core().code_page), PostTo::Thread, message.0, wparam.0, lparam.0).map_err(|case| unsupported(api, case))?;
     if rule == Posting::Dropped {
         return super::imewnd::missing(ctx, 0, TRUE);
     }
-    let Some(thread) = super::threadinfo::thread_with_queue(ctx, id) else {
+    let Some(thread) = super::threadinfo::thread_with_queue(ctx, id.0) else {
         return ctx.fail(WinError::INVALID_THREAD_ID, FALSE);
     };
     let wparam = match rule {
@@ -283,25 +284,25 @@ pub(super) fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): 
     let time = TickCount::at(ctx.now());
     let pt = ctx.dll().desktop.cursor;
     let (user, _, env) = ctx.parts();
-    post(user, env, thread, Message { hwnd: 0, message, wparam, lparam, time, pt })?;
+    post(user, env, thread, Message { hwnd: 0, message: message.0, wparam, lparam: lparam.0, time, pt })?;
     Ok(Reply::Return(TRUE))
 }
 
 /// 呼んだスレッドの列に WM_QUIT の印 (`code`) を立て、合図を送って 0。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn post_quit_message(ctx: &mut Ctx<'_, '_, User>, (code,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Number,)) -> Result<Reply, End>)]
+pub(super) fn post_quit_message(ctx: &mut Ctx<'_, '_, User>, (code,): (Number,)) -> Result<Reply, End> {
     let at = ctx.at();
     ensure_queue_in(ctx, at.thread)?;
     let entry = queue(ctx.dll_mut(), at.thread)?;
-    entry.post_quit(code);
+    entry.post_quit(code.0);
     let wake = entry.wake;
     ctx.raise_signal(wake)?;
     Ok(Reply::Return(0))
 }
 
 /// 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。そうでなければ (PM_REMOVE なら取り除いて) 取り出し、無ければ 0。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn peek_message(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End>)]
+pub(in crate::win) fn peek_message(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End> {
     peek_message_of(ctx, "PeekMessageA", args)
 }
 
@@ -314,23 +315,23 @@ pub(in crate::win) fn peek_message(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32,
 /// - 失敗: 変えうる ctx — 取り出す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn peek_message_of(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (msg, hwnd, first, last, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Va, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End>)]
+pub(super) fn peek_message_of(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (msg, hwnd, first, last, flags): (Va, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End> {
     let at = ctx.at();
-    if flags & !(PM_REMOVE | PM_NOYIELD) != 0 {
+    if flags.0 & !(PM_REMOVE | PM_NOYIELD) != 0 {
         return Err(unsupported(api, User32Case::QueueStatusFilter));
     }
-    let Some(target) = target(ctx, hwnd) else { return super::imewnd::missing(ctx, hwnd, FALSE) };
-    let how = How::Peek { remove: flags & PM_REMOVE != 0 };
-    retrieve_with(ctx, at.thread, Retrieve::new(Out::Guest(Va::new(msg)), Filter::new(target, first, last), how))
+    let Some(target) = target(ctx, hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, FALSE) };
+    let how = How::Peek { remove: flags.0 & PM_REMOVE != 0 };
+    retrieve_with(ctx, at.thread, Retrieve::new(Out::Guest(msg), Filter::new(target, first.0, last.0), how))
 }
 
 /// 無効なウィンドウは INVALID_WINDOW_HANDLE で -1。そうでなければ取り出す (無ければ待つ)。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hwnd, MessageNumber, MessageNumber)) -> Result<Reply, End>)]
+pub(super) fn get_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last): (Va, Hwnd, MessageNumber, MessageNumber)) -> Result<Reply, End> {
     let at = ctx.at();
-    let Some(target) = target(ctx, hwnd) else { return super::imewnd::missing(ctx, hwnd, u32::MAX) };
-    retrieve(ctx, at.thread, Out::Guest(Va::new(msg)), Filter::new(target, first, last))
+    let Some(target) = target(ctx, hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, u32::MAX) };
+    retrieve(ctx, at.thread, Out::Guest(msg), Filter::new(target, first.0, last.0))
 }
 
 /// GetMessageA の取り出し (待ちが解けた後も)。
@@ -351,9 +352,9 @@ pub(super) fn read_msg(ctx: &mut Ctx<'_, '_, User>, msg: u32) -> Result<Result<M
 
 /// 登録していない TIMERPROC の WM_TIMER、別のスレッドのウィンドウ、W 版のウィンドウへの文字を運ぶメッセージ、[`super::menu::set::rendering_lost`] の拒む WM_DWMNCRENDERINGCHANGED (0) は止まる。
 /// TIMERPROC のある WM_TIMER はそれを呼ぶ。キャレットの点滅は反転して 0。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す (WM_PAINT は [`super::paint::painted`] の後で、WM_DWMNCRENDERINGCHANGED (0) は枠を変えてから)。MSG を読めなければ access violation。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) -> Result<Reply, End> {
-    dispatch_message(ctx, Encoding::Ansi, msg)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (Va,)) -> Result<Reply, End> {
+    dispatch_message(ctx, Encoding::Ansi, msg.get())
 }
 
 /// DispatchMessageA と DispatchMessageW の共通。
@@ -470,12 +471,12 @@ pub(super) const fn timer_reply(hwnd: u32, id: u32) -> u32 {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, elapse, proc_addr): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, TimerNumber, Millis, Va)) -> Result<Reply, End>)]
+pub(super) fn set_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, elapse, proc_addr): (Hwnd, TimerNumber, Millis, Va)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SetTimer";
-    if hwnd != 0 {
-        let window = match window_or_fail(ctx, hwnd, 0)? {
+    if hwnd.0 != 0 {
+        let window = match window_or_fail(ctx, hwnd.0, 0)? {
             Ok(window) => window,
             Err(reply) => return Ok(reply),
         };
@@ -484,19 +485,19 @@ pub(super) fn set_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, elapse, proc_add
         }
     }
     let now = ctx.now();
-    let id = ctx.dll_mut().set_timer(at.thread, hwnd, id, elapse, proc_addr, now).ok_or(End::Limit(kome::Resource::HostMemory))?;
-    Ok(Reply::Return(timer_reply(hwnd, id)))
+    let id = ctx.dll_mut().set_timer(at.thread, hwnd.0, id.0, elapse.0, proc_addr.get(), now).ok_or(End::Limit(kome::Resource::HostMemory))?;
+    Ok(Reply::Return(timer_reply(hwnd.0, id)))
 }
 
 /// 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。タイマがあれば消して TRUE、無ければ最後のエラーを変えずに FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn kill_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, TimerNumber)) -> Result<Reply, End>)]
+pub(super) fn kill_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (Hwnd, TimerNumber)) -> Result<Reply, End> {
     let at = ctx.at();
-    if hwnd != 0
-        && let Err(reply) = window_or_fail(ctx, hwnd, FALSE)?
+    if hwnd.0 != 0
+        && let Err(reply) = window_or_fail(ctx, hwnd.0, FALSE)?
     {
         return Ok(reply);
     }
     // 無いタイマでは FALSE を返し、最後のエラーは変えない (Windows 実機)。
-    Ok(Reply::Return(if ctx.dll_mut().kill_timer(at.thread, hwnd, id) { TRUE } else { FALSE }))
+    Ok(Reply::Return(if ctx.dll_mut().kill_timer(at.thread, hwnd.0, id.0) { TRUE } else { FALSE }))
 }

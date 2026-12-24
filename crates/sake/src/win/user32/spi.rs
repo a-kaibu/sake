@@ -21,6 +21,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Flags, Number};
 use std::borrow::Cow;
 
 use crate::run::Screen;
@@ -38,7 +39,7 @@ use crate::win::{Reply, state};
 
 /// SystemParametersInfoA。
 pub static APIS: [Api; 1] = [
-    api!(User32, "SystemParametersInfoA", system_parameters_info_a, crate::win::api::FirstUse::SharesMetrics, loads Metrics),
+    api!(User32, "SystemParametersInfoA", typed system_parameters_info_a, crate::win::api::FirstUse::SharesMetrics, loads Metrics),
 ];
 
 /// 単純な操作の測った結果。
@@ -370,28 +371,28 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
 /// - 失敗: 変えうる ctx — 語か最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Flags, Number, Va, Flags)) -> Result<Reply, End>)]
+fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags): (Flags, Number, Va, Flags)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SystemParametersInfoA";
-    let answer = match saver(action, param, out == 0, flags).map_err(|case| unsupported(API, case))? {
+    let answer = match saver(action.0, param.0, out.get() == 0, flags.0).map_err(|case| unsupported(API, case))? {
         Some(saver) => saver_answer(ctx, saver)?,
-        None => flagged(ctx, action, param, out, flags)?,
+        None => flagged(ctx, action.0, param.0, out.get(), flags.0)?,
     };
     let once = ctx.dll().local.metrics;
     let called = match once.called() {
-        Once::Pending if (SPI_FIRST.contains(&action) || accesskeys::FIRST.contains(&action) || action == SAVER_GET) && answer.ok && answer.error.is_none() => true,
+        Once::Pending if (SPI_FIRST.contains(&action.0) || accesskeys::FIRST.contains(&action.0) || action.0 == SAVER_GET) && answer.ok && answer.error.is_none() => true,
         Once::Pending => return Err(unsupported(API, User32Case::FirstCallUnmeasuredAction)),
         Once::Unknown => return Err(unsupported(API, User32Case::FirstCallAfterUnmeasured)),
         Once::Done => false,
     };
-    let nonclient = match (once.sized(), action == NONCLIENT && answer.ok) {
+    let nonclient = match (once.sized(), action.0 == NONCLIENT && answer.ok) {
         (Once::Pending, true) => true,
         (Once::Unknown, true) => return Err(unsupported(API, User32Case::FirstNonClientMetricsAfterUnmeasured)),
         (Once::Pending | Once::Unknown | Once::Done, false) | (Once::Done, true) => false,
     };
     let bytes: Vec<u8> = crate::guest::le_bytes(&answer.words);
-    if !bytes.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out.wrapping_add(answer.offset)), &bytes).or_raise(at)?.is_err() {
+    if !bytes.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), out.wrapping_add(answer.offset), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableOut));
     }
     ctx.dll_mut().local.metrics.done(nonclient);

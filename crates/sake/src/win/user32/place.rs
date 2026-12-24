@@ -35,6 +35,7 @@ pub(in crate::win::user32) mod visible;
 
 pub(in crate::win) use self::fit::fit_client;
 
+use crate::win::args::{Coord, Extent, Flags};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -59,12 +60,12 @@ mod proofs;
 
 /// ウィンドウを置く関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "SetWindowPos", set_window_pos),
-    api!(User32, "MoveWindow", move_window),
-    api!(User32, "IsWindowVisible", is_window_visible),
-    api!(User32, "IsZoomed", is_zoomed),
-    api!(User32, "IsIconic", is_iconic),
-    api!(User32, "GetParent", get_parent),
+    api!(User32, "SetWindowPos", typed set_window_pos),
+    api!(User32, "MoveWindow", typed move_window),
+    api!(User32, "IsWindowVisible", typed is_window_visible),
+    api!(User32, "IsZoomed", typed is_zoomed),
+    api!(User32, "IsIconic", typed is_iconic),
+    api!(User32, "GetParent", typed get_parent),
 ];
 
 /// WS_EX_TOPMOST。
@@ -138,85 +139,85 @@ pub(in crate::win::user32) const fn frame_request(after: u32, flags: u32, standi
 /// - 順序: 移す先を覚えてから列を始める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hwnd, Coord, Coord, Extent, Extent, Flags)) -> Result<Reply, End>)]
+fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags): (Hwnd, Hwnd, Coord, Coord, Extent, Extent, Flags)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SetWindowPos";
-    let thread = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.thread;
+    let thread = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.thread;
     if thread != at.thread {
         // 子を同じ親の中で並べ替えるだけなら、メッセージの行き先の他は自分のスレッドの子と同じ (Windows 実機 guest/childback.golden)。
-        if let (super::Family::Child { parent, .. }, Some(_)) = (ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.family, super::child::reorder_edge(after, flags)) {
+        if let (super::Family::Child { parent, .. }, Some(_)) = (ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.family, super::child::reorder_edge(after.0, flags.0)) {
             super::across::same_process(ctx, API, thread)?;
-            return super::child::shift::set_pos(ctx, Hwnd(hwnd), parent, [after, x, y, cx, cy, flags]);
+            return super::child::shift::set_pos(ctx, hwnd, parent, [after.0, x.0, y.0, cx.0, cy.0, flags.0]);
         }
-        return super::across::set_window_pos(ctx, thread, Hwnd(hwnd), after, [x, y, cx, cy].map(u32::cast_signed), flags);
+        return super::across::set_window_pos(ctx, thread, hwnd, after.0, [x.0, y.0, cx.0, cy.0].map(u32::cast_signed), flags.0);
     }
     // 見えないダイアログの中のコントロールの重ね順だけを替える (Windows 実機 guest/richedit.golden の order)。
-    if flags == super::control::order::REORDER_FLAGS
-        && let (Some(control), Some(sibling)) = (super::control::own_control(ctx.dll(), Hwnd(hwnd)), super::control::own_control(ctx.dll(), Hwnd(after)))
+    if flags.0 == super::control::order::REORDER_FLAGS
+        && let (Some(control), Some(sibling)) = (super::control::own_control(ctx.dll(), hwnd), super::control::own_control(ctx.dll(), after))
         && let Some(parent) = super::control::order::reorderable(ctx.dll(), control, sibling)
     {
         super::control::order::reorder(ctx, parent, control, sibling)?;
         return Ok(Reply::Return(TRUE));
     }
-    if let super::Family::Child { parent, .. } = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.family {
-        return super::child::shift::set_pos(ctx, Hwnd(hwnd), parent, [after, x, y, cx, cy, flags]);
+    if let super::Family::Child { parent, .. } = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.family {
+        return super::child::shift::set_pos(ctx, hwnd, parent, [after.0, x.0, y.0, cx.0, cy.0, flags.0]);
     }
-    if let Some(request) = frame_request(after, flags, ctx.dll().standing(Hwnd(hwnd))) {
-        if ctx.dll().window(hwnd).is_some_and(|window| window.visible) {
-            if after == HWND_TOP {
-                ctx.dll_mut().raise(Hwnd(hwnd));
-                ctx.dll_mut().fronted(Hwnd(hwnd), Lift::Alone);
+    if let Some(request) = frame_request(after.0, flags.0, ctx.dll().standing(hwnd)) {
+        if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible) {
+            if after.0 == HWND_TOP {
+                ctx.dll_mut().raise(hwnd);
+                ctx.dll_mut().fronted(hwnd, Lift::Alone);
             }
-            return reframe::reframe_shown(ctx, Hwnd(hwnd), request);
+            return reframe::reframe_shown(ctx, hwnd, request);
         }
-        if after == HWND_TOP && flags != SWP_FRAME {
-            ctx.dll_mut().lifted(Hwnd(hwnd), if flags == REFRAME_KEEP_OWNER { Lift::Alone } else { Lift::Group });
+        if after.0 == HWND_TOP && flags.0 != SWP_FRAME {
+            ctx.dll_mut().lifted(hwnd, if flags.0 == REFRAME_KEEP_OWNER { Lift::Alone } else { Lift::Group });
         }
-        return super::menu::set::reframe(ctx, API, hwnd, request);
+        return super::menu::set::reframe(ctx, API, hwnd.0, request);
     }
-    if let Some(shape) = offscreen::shape(after, flags) {
-        return offscreen::place(ctx, Hwnd(hwnd), shape, [x, y, cx, cy].map(u32::cast_signed));
+    if let Some(shape) = offscreen::shape(after.0, flags.0) {
+        return offscreen::place(ctx, hwnd, shape, [x.0, y.0, cx.0, cy.0].map(u32::cast_signed));
     }
-    if flags == PLACE_FRAMED {
-        return place_framed(ctx, Hwnd(hwnd), [x, y, cx, cy].map(u32::cast_signed));
+    if flags.0 == PLACE_FRAMED {
+        return place_framed(ctx, hwnd, [x.0, y.0, cx.0, cy.0].map(u32::cast_signed));
     }
-    let given = [x, y, cx, cy].map(u32::cast_signed);
-    if (flags == SWP_NOZORDER | SWP_NOSIZE || after == HWND_TOP && flags == SWP_NOSIZE) && matches!(ctx.dll().window(hwnd).map(|window| &window.role), Some(super::Role::Dialog(_))) {
-        return move_dialog(ctx, Hwnd(hwnd), given, flags);
+    let given = [x.0, y.0, cx.0, cy.0].map(u32::cast_signed);
+    if (flags.0 == SWP_NOZORDER | SWP_NOSIZE || after.0 == HWND_TOP && flags.0 == SWP_NOSIZE) && matches!(ctx.dll().window(hwnd.0).map(|window| &window.role), Some(super::Role::Dialog(_))) {
+        return move_dialog(ctx, hwnd, given, flags.0);
     }
     // 題名の欄とメニューの行のあるポップアップ (体験版 4025) と、重なるウィンドウ (DXUT) は、送る列が違う。
-    let popup = flags == 0 && ctx.dll().window(hwnd).is_some_and(|window| window.style & super::frame::WS_POPUP != 0);
-    if let Some(order) = hidden::Order::of(after).filter(|_| popup) {
-        return hidden::replace(ctx, Hwnd(hwnd), order, given);
+    let popup = flags.0 == 0 && ctx.dll().window(hwnd.0).is_some_and(|window| window.style & super::frame::WS_POPUP != 0);
+    if let Some(order) = hidden::Order::of(after.0).filter(|_| popup) {
+        return hidden::replace(ctx, hwnd, order, given);
     }
-    match flags {
-        SWP_NOZORDER => return move_shown(ctx, Hwnd(hwnd), given),
-        MOVE_FLAGS | super::reshape::SIZE_FLAGS | super::reshape::STAY_FLAGS if ctx.dll().window(hwnd).is_some_and(|window| window.visible) => return super::reshape::reshape(ctx, hwnd, given, flags),
-        MOVE_FLAGS => return super::moving::move_hidden(ctx, API, Hwnd(hwnd), given, true),
-        SHOW_QUIET => return show_quiet(ctx, Hwnd(hwnd), given),
+    match flags.0 {
+        SWP_NOZORDER => return move_shown(ctx, hwnd, given),
+        MOVE_FLAGS | super::reshape::SIZE_FLAGS | super::reshape::STAY_FLAGS if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible) => return super::reshape::reshape(ctx, hwnd.0, given, flags.0),
+        MOVE_FLAGS => return super::moving::move_hidden(ctx, API, hwnd, given, true),
+        SHOW_QUIET => return show_quiet(ctx, hwnd, given),
         _ => {}
     }
-    if after == HWND_TOPMOST && flags == SWP_ORDER_ONLY {
-        return make_topmost(ctx, Hwnd(hwnd));
+    if after.0 == HWND_TOPMOST && flags.0 == SWP_ORDER_ONLY {
+        return make_topmost(ctx, hwnd);
     }
-    if flags == super::destroy::SWP_HIDE {
-        return hide::hide(ctx, Hwnd(hwnd));
+    if flags.0 == super::destroy::SWP_HIDE {
+        return hide::hide(ctx, hwnd);
     }
-    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let window = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
     if let super::Family::Owned { owner } = window.family
         && window.visible
-        && (after, flags) == (HWND_TOP, super::form::FRONT)
+        && (after.0, flags.0) == (HWND_TOP, super::form::FRONT)
     {
-        return super::form::raise(ctx, Hwnd(hwnd), owner, given);
+        return super::form::raise(ctx, hwnd, owner, given);
     }
-    if after != HWND_NOTOPMOST {
+    if after.0 != HWND_NOTOPMOST {
         return Err(unsupported(API, User32Case::OtherZOrder));
     }
-    if let Some(shape) = hidden_shape(flags) {
-        return place_hidden(ctx, Hwnd(hwnd), given, shape);
+    if let Some(shape) = hidden_shape(flags.0) {
+        return place_hidden(ctx, hwnd, given, shape);
     }
-    if flags != SWP_NOMOVE | SWP_NOCOPYBITS | SWP_SHOWWINDOW {
+    if flags.0 != SWP_NOMOVE | SWP_NOCOPYBITS | SWP_SHOWWINDOW {
         return Err(unsupported(API, User32Case::OtherSetWindowPosFlags));
     }
     if window.visible || window.window == window.client {
@@ -225,13 +226,13 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     if !ctx.dll().desktop.activation.other_app_front() {
         return Err(unsupported(API, User32Case::ForegroundOrActiveElsewhere));
     }
-    let handle = Hwnd(hwnd);
+    let handle = hwnd;
     let origin = window.window;
-    let target = Rect { left: origin.left, top: origin.top, right: origin.left.saturating_add(cx.cast_signed()), bottom: origin.top.saturating_add(cy.cast_signed()) };
+    let target = Rect { left: origin.left, top: origin.top, right: origin.left.saturating_add(cx.0.cast_signed()), bottom: origin.top.saturating_add(cy.0.cast_signed()) };
     ctx.dll_mut().placing.insert(handle, target);
     let send = |message, wparam, lparam, check| sending(handle, message, wparam, lparam, check);
     let mut steps = vec![
-        changing(handle, given, flags),
+        changing(handle, given, flags.0),
         send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_CALC }, Check::CalcSize(handle)),
         Step::Effect(Effect::Show(handle)),
     ];
@@ -657,16 +658,16 @@ fn show_quiet(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, given: [i32; 4]) -> Res
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_window_visible(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().window(hwnd).ok_or(unsupported("IsWindowVisible", User32Case::MissingWindow))?;
-    Ok(Reply::Return(u32::from(super::family::shown(ctx.dll(), Hwnd(hwnd)))))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn is_window_visible(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    ctx.dll().window(hwnd.0).ok_or(unsupported("IsWindowVisible", User32Case::MissingWindow))?;
+    Ok(Reply::Return(u32::from(super::family::shown(ctx.dll(), hwnd))))
 }
 
 /// ウィンドウは最大化できない (WS_MAXIMIZE を持たない) ので FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_zoomed(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().window(hwnd).ok_or(unsupported("IsZoomed", User32Case::MissingWindow))?;
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn is_zoomed(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    ctx.dll().window(hwnd.0).ok_or(unsupported("IsZoomed", User32Case::MissingWindow))?;
     Ok(Reply::Return(FALSE))
 }
 
@@ -677,9 +678,9 @@ fn is_zoomed(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End>
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_iconic(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    match super::api::window_or_fail(ctx, hwnd, FALSE)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn is_iconic(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    match super::api::window_or_fail(ctx, hwnd.0, FALSE)? {
         Ok(window) => Ok(Reply::Return(iconic_answer(window.style))),
         Err(reply) => Ok(reply),
     }
@@ -703,9 +704,9 @@ pub(super) const fn iconic_answer(style: u32) -> u32 {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    match super::api::window_or_fail(ctx, hwnd, 0)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    match super::api::window_or_fail(ctx, hwnd.0, 0)? {
         Ok(window) => Ok(Reply::Return(super::family::parent_answer(window.family, window.style))),
         Err(reply) => Ok(reply),
     }

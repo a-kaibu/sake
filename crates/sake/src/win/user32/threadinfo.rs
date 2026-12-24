@@ -11,6 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::ThreadNumber;
 use std::collections::BTreeMap;
 
 use kome::ThreadId;
@@ -28,8 +29,8 @@ use super::{Family, Hwnd};
 
 /// スレッドの欄の関数。
 pub static APIS: [Api; 2] = [
-    api!(User32, "GetGUIThreadInfo", get_gui_thread_info),
-    api!(User32, "GetLastActivePopup", get_last_active_popup),
+    api!(User32, "GetGUIThreadInfo", typed get_gui_thread_info),
+    api!(User32, "GetLastActivePopup", typed get_last_active_popup),
 ];
 
 /// 拒む使い方を伝えるときの名前。
@@ -190,16 +191,16 @@ fn asked_thread(ctx: &Ctx<'_, '_, User>, id: u32) -> Result<Option<ThreadId>, En
 /// - 失敗: 変えうる ctx — 欄を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_gui_thread_info(ctx: &mut Ctx<'_, '_, User>, (id, info): (u32, u32)) -> Result<Reply, End> {
-    let size = match ctx.read_or_raise::<u32>(Va::new(info))? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (ThreadNumber, Va)) -> Result<Reply, End>)]
+fn get_gui_thread_info(ctx: &mut Ctx<'_, '_, User>, (id, info): (ThreadNumber, Va)) -> Result<Reply, End> {
+    let size = match ctx.read_or_raise::<u32>(info)? {
         Ok(size) => size,
         Err(reply) => return Ok(reply),
     };
     if size != INFO_SIZE {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let Some(thread) = asked_thread(ctx, id)? else {
+    let Some(thread) = asked_thread(ctx, id.0)? else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
     let user = ctx.dll();
@@ -208,7 +209,7 @@ fn get_gui_thread_info(ctx: &mut Ctx<'_, '_, User>, (id, info): (u32, u32)) -> R
     let focus = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd()).map_or(0, |hwnd| hwnd.0);
     let (caret, [left, top, right, bottom]) = super::caret::own(user, thread, API)?.bounds().map_err(|case| unsupported(API, case))?.map_or((0, [0; 4]), |(owner, rect)| (owner.0, rect));
     let fields = le_bytes(&[0, active, focus, capture, 0, 0, caret, left, top, right, bottom]);
-    match ctx.write_or_raise(Va::new(info).wrapping_add(4), &fields)? {
+    match ctx.write_or_raise(info.wrapping_add(4), &fields)? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(reply) => Ok(reply),
     }
@@ -221,13 +222,13 @@ fn get_gui_thread_info(ctx: &mut Ctx<'_, '_, User>, (id, info): (u32, u32)) -> R
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_last_active_popup(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    if hwnd == super::desktop::DESKTOP {
-        return Ok(Reply::Return(hwnd));
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn get_last_active_popup(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    if hwnd.0 == super::desktop::DESKTOP {
+        return Ok(Reply::Return(hwnd.0));
     }
-    if let Err(reply) = super::api::window_or_fail(ctx, hwnd, 0)? {
+    if let Err(reply) = super::api::window_or_fail(ctx, hwnd.0, 0)? {
         return Ok(reply);
     }
-    Ok(Reply::Return(ctx.dll().desktop.popups.last(Hwnd(hwnd)).0))
+    Ok(Reply::Return(ctx.dll().desktop.popups.last(hwnd).0))
 }

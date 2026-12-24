@@ -2,6 +2,7 @@
 
 use crate::end::End;
 use crate::win::api::unsupported;
+use crate::win::args::{Lparam, MessageNumber, Wparam};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -25,20 +26,20 @@ const WM_NCDESTROY: u32 = 0x0082;
 /// - 失敗: 変えうる ctx — 既定の処理の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn def_dlg_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let handle = Hwnd(hwnd);
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(super) fn def_dlg_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+    let handle = hwnd;
     if modal(ctx.dll(), handle).is_none() {
-        return own_class::default(ctx, handle, message, wparam, lparam);
+        return own_class::default(ctx, handle, message.0, wparam.0, lparam.0);
     }
     let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ダイアログが無い"))?;
     put_word(&mut window.extra, DWLP_MSGRESULT, 0);
     let dlgproc = extra_word(&window.extra, DWLP_DLGPROC);
     if dlgproc == 0 {
-        return default(ctx, handle, message, wparam, lparam);
+        return default(ctx, handle, message.0, wparam.0, lparam.0);
     }
-    let args = vec![Arg::Value(hwnd), Arg::Value(message), Arg::Value(wparam), Arg::Value(lparam)];
-    Ok(Reply::Call(Callback { target: dlgproc, args, then: Then::DefDlg { hwnd: handle, message, wparam, lparam } }))
+    let args = vec![Arg::Value(hwnd.0), Arg::Value(message.0), Arg::Value(wparam.0), Arg::Value(lparam.0)];
+    Ok(Reply::Call(Callback { target: dlgproc, args, then: Then::DefDlg { hwnd: handle, message: message.0, wparam: wparam.0, lparam: lparam.0 } }))
 }
 
 /// ダイアログの手続きの答えをそのまま返すメッセージ (WM_CTLCOLOR*・WM_COMPAREITEM・WM_VKEYTOITEM・WM_CHARTOITEM・WM_QUERYDRAGICON・WM_INITDIALOG)。
@@ -121,8 +122,8 @@ fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, l
             if message == WM_NCDESTROY {
                 crate::win::user32::needs::delete_font(ctx, crate::win::gdi32::Hgdi(modal.font));
             }
-            crate::win::user32::defproc::def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam))
+            crate::win::user32::defproc::def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam)))
         }
-        _ => crate::win::user32::defproc::def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam)),
+        _ => crate::win::user32::defproc::def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam))),
     }
 }

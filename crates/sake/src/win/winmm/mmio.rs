@@ -17,7 +17,7 @@ mod want;
 #[cfg(kani)]
 mod proofs;
 
-use crate::win::args::{DataLength, Flags, Fourcc, Message, MmioHandle, Offset, Param, SeekOrigin};
+use crate::win::args::{DataLength, Flags, Fourcc, MessageNumber, MmioHandle, Offset, Param, SeekOrigin};
 use std::collections::BTreeMap;
 
 use crate::end::End;
@@ -549,8 +549,8 @@ fn mmio_install_io_proc_w(ctx: &mut Ctx<'_, '_, Winmm>, (code, procedure, flags)
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Message, Param, Param)) -> Result<Reply, End>)]
-fn mmio_send_message(ctx: &mut Ctx<'_, '_, Winmm>, (handle, message, first, second): (MmioHandle, Message, Param, Param)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, MessageNumber, Param, Param)) -> Result<Reply, End>)]
+fn mmio_send_message(ctx: &mut Ctx<'_, '_, Winmm>, (handle, message, first, second): (MmioHandle, MessageNumber, Param, Param)) -> Result<Reply, End> {
     const API: &str = "mmioSendMessage";
     if opened(ctx.dll(), API, handle.0)?.is_none() {
         return Err(unsupported(API, WinmmCase::UnopenedMmio));

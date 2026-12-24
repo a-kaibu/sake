@@ -19,9 +19,9 @@ use crate::win::Reply;
 
 /// マウスの捕まえの関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "SetCapture", set_capture),
-    api!(User32, "ReleaseCapture", release_capture),
-    api!(User32, "GetCapture", get_capture),
+    api!(User32, "SetCapture", typed set_capture),
+    api!(User32, "ReleaseCapture", typed release_capture),
+    api!(User32, "GetCapture", typed get_capture),
 ];
 
 /// WM_CAPTURECHANGED。
@@ -54,14 +54,14 @@ fn change(ctx: &mut Ctx<'_, '_, User>, next: Option<Hwnd>, value: u32) -> Result
 }
 
 /// マウスをウィンドウに捕まえ、前に捕まえていたウィンドウ (無ければ NULL) を返す。前のウィンドウがあれば (同じウィンドウでも)、それに WM_CAPTURECHANGED を送る。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn set_capture(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn set_capture(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     let at = ctx.at();
-    if ctx.dll().window(hwnd).is_none_or(|window| window.thread != at.thread) {
+    if ctx.dll().window(hwnd.0).is_none_or(|window| window.thread != at.thread) {
         return Err(unsupported("SetCapture", User32Case::MissingOrForeignOrNullWindow));
     }
     let previous = ctx.dll().desktop.capture.map_or(0, |hwnd| hwnd.0);
-    change(ctx, Some(Hwnd(hwnd)), previous)
+    change(ctx, Some(hwnd), previous)
 }
 
 /// 捕まえを外して TRUE。捕まえていたウィンドウには WM_CAPTURECHANGED (0、NULL) を送る。捕まえていなければ何もせず TRUE。

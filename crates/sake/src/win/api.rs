@@ -450,17 +450,13 @@ pub(crate) struct At {
 /// 互換層の側 (kernelbase.dll の PeekMessageA の遅い道など) なら書ける。他の DLL の行は関わらない。呼ぶと Windows が DLL を
 /// 読み込む関数の行は、終わりに `loads <動作>` を書く ([`crate::win::companions::Deed`]。docs/measured/psapi.md)。
 macro_rules! api {
+    ($dll:ident, $name:literal, typed $handler:expr $(, $($rest:tt)+)?) => {{
+        const _: () = $crate::win::ctx::typed_args(&$handler);
+        $crate::win::api::api!($dll, $name, $handler $(, $($rest)+)?)
+    }};
     ($dll:ident, $name:literal, $handler:expr, loads $deed:ident) => {
         $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::first_use!($dll), $crate::win::companions::Deeds::of($crate::win::companions::Deed::$deed))
     };
-    ($dll:ident, $name:literal, typed $handler:expr, loads $deed:ident) => {{
-        const _: () = $crate::win::ctx::typed_args(&$handler);
-        $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::first_use!($dll), $crate::win::companions::Deeds::of($crate::win::companions::Deed::$deed))
-    }};
-    ($dll:ident, $name:literal, typed $handler:expr) => {{
-        const _: () = $crate::win::ctx::typed_args(&$handler);
-        $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::first_use!($dll), $crate::win::companions::Deeds::NONE)
-    }};
     (User32, $name:literal, $handler:expr, $first:expr, loads $deed:ident) => {
         $crate::win::api::api!(@row User32, $name, $handler, $first, $crate::win::companions::Deeds::of($crate::win::companions::Deed::$deed))
     };

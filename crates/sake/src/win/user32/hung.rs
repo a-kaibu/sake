@@ -10,6 +10,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::user32::Hwnd;
 use kome::Instant;
 
 use crate::end::End;
@@ -21,7 +22,7 @@ use crate::win::state;
 use crate::win::user32::User;
 
 /// 応えないウィンドウの関数。
-pub static APIS: [Api; 1] = [api!(User32, "IsHungAppWindow", is_hung_app_window)];
+pub static APIS: [Api; 1] = [api!(User32, "IsHungAppWindow", typed is_hung_app_window)];
 
 /// 列を読まないスレッドが応えないとされるまでのナノ秒。
 const PATIENCE: u64 = 5_000_000_000;
@@ -95,12 +96,12 @@ impl Read {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_hung_app_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    if hwnd == super::desktop::DESKTOP {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn is_hung_app_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    if hwnd.0 == super::desktop::DESKTOP {
         return Ok(Reply::Return(FALSE));
     }
-    let thread = match super::api::window_or_fail(ctx, hwnd, FALSE)? {
+    let thread = match super::api::window_or_fail(ctx, hwnd.0, FALSE)? {
         Ok(window) => window.thread,
         Err(reply) => return Ok(reply),
     };

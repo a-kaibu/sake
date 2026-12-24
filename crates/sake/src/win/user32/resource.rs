@@ -5,6 +5,7 @@
 //! 資源のディレクトリのあるモジュールからは、共有の (LR_SHARED) 16x16 のアイコンだけを読む (guest/bgiwin.golden)。その他の像、
 //! 系の像 (hinst が NULL)、ファイルからの読み込みは止める。
 
+use crate::win::args::{DataLength, Extent, Flags, Hinstance, Number, ValueType};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -26,9 +27,9 @@ mod proofs;
 
 /// 資源の関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "LoadImageA", load_image_a, loads Unmeasured),
-    api!(User32, "LoadStringA", load_string_a, crate::win::api::FirstUse::BOTH),
-    api!(User32, "LoadStringW", load_string_w, crate::win::api::FirstUse::WideString),
+    api!(User32, "LoadImageA", typed load_image_a, loads Unmeasured),
+    api!(User32, "LoadStringA", typed load_string_a, crate::win::api::FirstUse::BOTH),
+    api!(User32, "LoadStringW", typed load_string_w, crate::win::api::FirstUse::WideString),
 ];
 
 /// IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR の最大 (IMAGE_CURSOR)。
@@ -95,23 +96,23 @@ const fn is_shared_small_icon(kind: u32, [width, height]: [u32; 2], flags: u32) 
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn load_image_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name, kind, cx, cy, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End>)]
+fn load_image_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name, kind, cx, cy, flags): (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End> {
     const API: &str = "LoadImageA";
-    if hinst == 0 {
+    if hinst.0 == 0 {
         return Err(unsupported(API, User32Case::NullInstanceSystemImage));
     }
-    if flags & LR_LOADFROMFILE != 0 {
+    if flags.0 & LR_LOADFROMFILE != 0 {
         return Err(unsupported(API, User32Case::LoadFromFile));
     }
-    if kind > IMAGE_LAST {
+    if kind.0 > IMAGE_LAST {
         return Err(unsupported(API, User32Case::OtherImageType));
     }
-    let Ok(resources) = ctx.core().resources_of(hinst) else {
+    let Ok(resources) = ctx.core().resources_of(hinst.0) else {
         return Err(unsupported(API, User32Case::NotImageHandle));
     };
     if resources.is_some() {
-        if is_shared_small_icon(kind, [cx, cy], flags) {
+        if is_shared_small_icon(kind.0, [cx.0, cy.0], flags.0) {
             return super::rescursor::load_icon(ctx, super::Encoding::Ansi, API, (hinst, name), super::cursor::IconSize::Small);
         }
         return Err(unsupported(API, User32Case::ModuleImageWithResources));
@@ -152,14 +153,14 @@ impl StringApi {
 /// - 失敗: 変えうる ctx — 文字列を書いた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Number, Va, DataLength)) -> Result<Reply, End>)]
+fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (Hinstance, Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "LoadStringA";
-    let size = i32::from_ne_bytes(size.to_ne_bytes());
+    let size = i32::from_ne_bytes(size.0.to_ne_bytes());
     let Ok(room) = u32::try_from(size) else {
         return Err(unsupported(API, User32Case::NegativeLength));
     };
-    let text = string_resource(StringApi::Ansi, ctx, hinst, id)?;
+    let text = string_resource(StringApi::Ansi, ctx, hinst.0, id.0)?;
     if room == 0 {
         return match text {
             Some(text) if !text.is_empty() => Ok(Reply::Return(u32::MAX)),
@@ -174,7 +175,7 @@ fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u
     }
     let mut written = bytes.get(..keep).unwrap_or_default().to_vec();
     written.push(0);
-    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &written).or_fault()?.is_err() {
+    if abi::write_bytes(ctx.core().process, ctx.env(), buffer, &written).or_fault()?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableReceiver));
     }
     let count = u32::try_from(keep).map_err(|_| unsupported(API, User32Case::StringOver4GiB))?;
@@ -193,15 +194,15 @@ fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u
 /// - 失敗: 変えうる ctx — 書けない受け取り先の範囲は何も書かない。成功後の最後のエラーの設定で止まりうる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn load_string_w(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Number, Va, DataLength)) -> Result<Reply, End>)]
+fn load_string_w(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (Hinstance, Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "LoadStringW";
-    let room = u32::try_from(size.cast_signed()).map_err(|_| unsupported(API, User32Case::NegativeLength))?;
+    let room = u32::try_from(size.0.cast_signed()).map_err(|_| unsupported(API, User32Case::NegativeLength))?;
     let room = NonZeroU32::new(room).ok_or(unsupported(API, User32Case::ZeroLengthPointerReturn))?;
-    let text = string_resource(StringApi::Wide, ctx, hinst, id)?;
+    let text = string_resource(StringApi::Wide, ctx, hinst.0, id.0)?;
     let units = text.as_deref().unwrap_or_default();
     let (bytes, count) = wide_bytes(units, room);
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &bytes).or_unsupported(API, User32Case::UnwritableReceiver)?;
+    abi::write_bytes(ctx.core().process, ctx.env(), buffer, &bytes).or_unsupported(API, User32Case::UnwritableReceiver)?;
     match text {
         None => ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0),
         Some(_) => Ok(Reply::Return(count)),

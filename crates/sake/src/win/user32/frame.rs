@@ -4,8 +4,10 @@
 //! 96 DPI の Windows 実機で、題名の欄のある枠は左右と下が 8、上が 8 + 題名の欄の 23。
 //! WS_THICKFRAME だけの枠は 7。点の移動と枠の拡張は 32 ビットで回る。
 
+use crate::win::args::{Bool32, Flags};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
+use crate::win::user32::Hwnd;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use super::api::window_or_fail;
@@ -19,14 +21,14 @@ use crate::win::{Reply, access_violation};
 
 /// 枠の大きさの関数。
 pub static APIS: [Api; 8] = [
-    api!(User32, "GetSystemMetrics", get_system_metrics, crate::win::api::FirstUse::Metrics, loads Metrics),
-    api!(User32, "AdjustWindowRectEx", adjust_window_rect_ex, crate::win::api::FirstUse::CALLED),
-    api!(User32, "AdjustWindowRect", adjust_window_rect, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetWindowRect", get_window_rect, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetClientRect", get_client_rect),
-    api!(User32, "ClientToScreen", client_to_screen),
-    api!(User32, "ScreenToClient", screen_to_client),
-    api!(User32, "GetMenu", get_menu),
+    api!(User32, "GetSystemMetrics", typed get_system_metrics, crate::win::api::FirstUse::Metrics, loads Metrics),
+    api!(User32, "AdjustWindowRectEx", typed adjust_window_rect_ex, crate::win::api::FirstUse::CALLED),
+    api!(User32, "AdjustWindowRect", typed adjust_window_rect, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetWindowRect", typed get_window_rect, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetClientRect", typed get_client_rect),
+    api!(User32, "ClientToScreen", typed client_to_screen),
+    api!(User32, "ScreenToClient", typed screen_to_client),
+    api!(User32, "GetMenu", typed get_menu),
 ];
 
 /// WS_POPUP。
@@ -243,10 +245,10 @@ pub(super) fn write_rect(ctx: &mut Ctx<'_, '_, User>, at: At, addr: u32, rect: R
 /// - 失敗: 変えうる ctx — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn adjust_window_rect_ex(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu, ex_style): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Flags, Bool32, Flags)) -> Result<Reply, End>)]
+fn adjust_window_rect_ex(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu, ex_style): (Va, Flags, Bool32, Flags)) -> Result<Reply, End> {
     let at = ctx.at();
-    adjust("AdjustWindowRectEx", ctx, at, [rect, style, menu, ex_style])
+    adjust("AdjustWindowRectEx", ctx, at, [rect.get(), style.0, menu.0, ex_style.0])
 }
 
 /// # 契約
@@ -256,10 +258,10 @@ fn adjust_window_rect_ex(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu, ex_sty
 /// - 失敗: 変えうる ctx — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn adjust_window_rect(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Flags, Bool32)) -> Result<Reply, End>)]
+fn adjust_window_rect(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu): (Va, Flags, Bool32)) -> Result<Reply, End> {
     let at = ctx.at();
-    adjust("AdjustWindowRect", ctx, at, [rect, style, menu, 0])
+    adjust("AdjustWindowRect", ctx, at, [rect.get(), style.0, menu.0, 0])
 }
 
 /// AdjustWindowRect・AdjustWindowRectEx (`api`) の共通の処理。
@@ -305,30 +307,30 @@ fn put_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: u32, pick: fn(&Window)
 }
 
 /// 画面の座標のウィンドウの長方形を書いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_window_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Result<Reply, End> {
-    put_rect(ctx, hwnd, rect, |window| window.window)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn get_window_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Result<Reply, End> {
+    put_rect(ctx, hwnd.0, rect.get(), |window| window.window)
 }
 
 /// 左上を 0,0 にしたクライアントの長方形を書いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_client_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Result<Reply, End> {
-    put_rect(ctx, hwnd, rect, |window| {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn get_client_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Result<Reply, End> {
+    put_rect(ctx, hwnd.0, rect.get(), |window| {
         let (width, height) = window.client.size();
         Rect { left: 0, top: 0, right: width.cast_signed(), bottom: height.cast_signed() }
     })
 }
 
 /// 点にクライアントの左上の画面の座標を足して TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn client_to_screen(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (u32, u32)) -> Result<Reply, End> {
-    move_point(ctx, hwnd, point, Rect::to_screen)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn client_to_screen(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (Hwnd, Va)) -> Result<Reply, End> {
+    move_point(ctx, hwnd.0, point.get(), Rect::to_screen)
 }
 
 /// 点からクライアントの左上の画面の座標を引いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn screen_to_client(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (u32, u32)) -> Result<Reply, End> {
-    move_point(ctx, hwnd, point, Rect::to_client)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn screen_to_client(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (Hwnd, Va)) -> Result<Reply, End> {
+    move_point(ctx, hwnd.0, point.get(), Rect::to_client)
 }
 
 /// クライアントの左上を原点として点の座標を変換する。
@@ -364,10 +366,10 @@ pub(super) fn write_point(ctx: &mut Ctx<'_, '_, User>, addr: u32, point: [i32; 2
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    match window_or_fail(ctx, hwnd, 0)? {
-        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd).map_or(0, |window| super::family::menu_field(window.family, window.menu.as_ref().map(|menu| menu.handle))))),
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn get_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    match window_or_fail(ctx, hwnd.0, 0)? {
+        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd.0).map_or(0, |window| super::family::menu_field(window.family, window.menu.as_ref().map(|menu| menu.handle))))),
         Err(reply) => Ok(reply),
     }
 }

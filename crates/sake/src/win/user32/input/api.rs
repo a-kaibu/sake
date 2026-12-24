@@ -8,6 +8,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::guest::Va;
+use crate::win::args::{ShowCommand, VirtualKey};
 use crate::win::cases::{InputCase, User32Case};
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -91,31 +93,31 @@ pub(in crate::win::user32) fn take_activation(ctx: &mut Ctx<'_, '_, User>, api: 
 /// - 順序: 前の活性を外してから、見せる・活性にする・描く列を Windows と同じ順で送る。最後のエラーは WM_SHOWWINDOW の後で 0 にする (guest/imewnd.golden)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ShowCommand)) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (Hwnd, ShowCommand)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "ShowWindow";
-    if let Err(reply) = crate::win::user32::api::own_window_or_fail(ctx, API, hwnd)? {
+    if let Err(reply) = crate::win::user32::api::own_window_or_fail(ctx, API, hwnd.0)? {
         return Ok(reply);
     }
-    if matches!(command, SW_HIDE | SW_SHOW) && let Some((was, steps)) = crate::win::user32::control::hide::change(ctx.dll(), Hwnd(hwnd), command == SW_SHOW) {
+    if matches!(command.0, SW_HIDE | SW_SHOW) && let Some((was, steps)) = crate::win::user32::control::hide::change(ctx.dll(), hwnd, command.0 == SW_SHOW) {
         return seq::run(ctx, at.thread, steps, Done::Value(if was { WAS_VISIBLE } else { FALSE }));
     }
-    if command == SW_SHOW && let Some(control) = crate::win::user32::control::own_control(ctx.dll(), Hwnd(hwnd))
+    if command.0 == SW_SHOW && let Some(control) = crate::win::user32::control::own_control(ctx.dll(), hwnd)
         && let Some(steps) = crate::win::user32::control::hide::show_steps(ctx.dll(), control)
     {
         return seq::run(ctx, at.thread, steps, Done::Value(0));
     }
-    let window = own_window(ctx, API, hwnd)?;
+    let window = own_window(ctx, API, hwnd.0)?;
     // 隠れたウィンドウを隠しても何も送らず、前は隠れていたと返す (SDL 1.2 は作った直後に隠す)。
-    if !window.visible && command == SW_HIDE {
+    if !window.visible && command.0 == SW_HIDE {
         return Ok(Reply::Return(FALSE));
     }
     if let (crate::win::user32::Family::Child { parent, .. }, &crate::win::user32::Role::Guest) = (window.family, &window.role) {
-        return match (window.visible, command) {
+        return match (window.visible, command.0) {
             (true, SW_SHOW | SW_SHOWNORMAL | SW_SHOWNOACTIVATE | SW_SHOWNA | SW_RESTORE | SW_SHOWDEFAULT) => Ok(Reply::Return(WAS_VISIBLE)),
-            (true, SW_HIDE) => crate::win::user32::child::hide(ctx, Hwnd(hwnd), parent),
-            (false, SW_SHOW | SW_SHOWNORMAL | SW_SHOWNOACTIVATE | SW_SHOWNA | SW_RESTORE | SW_SHOWDEFAULT) => crate::win::user32::child::show(ctx, Hwnd(hwnd), parent),
+            (true, SW_HIDE) => crate::win::user32::child::hide(ctx, hwnd, parent),
+            (false, SW_SHOW | SW_SHOWNORMAL | SW_SHOWNOACTIVATE | SW_SHOWNA | SW_RESTORE | SW_SHOWDEFAULT) => crate::win::user32::child::show(ctx, hwnd, parent),
             (_, _) => Err(unsupported(API, User32Case::OtherShowForChild)),
         };
     }
@@ -123,15 +125,15 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
         return Err(unsupported(API, User32Case::PlacedChild));
     }
     let framed = window.window != window.client;
-    let again = command == SW_SHOW || command == SW_SHOWDEFAULT && framed && window.menu.is_none();
-    if again && !window.visible && ctx.dll().desktop.activation.active() == Some(Hwnd(hwnd)) {
-        return show_active(ctx, Hwnd(hwnd));
+    let again = command.0 == SW_SHOW || command.0 == SW_SHOWDEFAULT && framed && window.menu.is_none();
+    if again && !window.visible && ctx.dll().desktop.activation.active() == Some(hwnd) {
+        return show_active(ctx, hwnd);
     }
     if framed {
-        return show_framed(ctx, Hwnd(hwnd), command);
+        return show_framed(ctx, hwnd, command.0);
     }
     let (visible, rect) = (window.visible, window.window);
-    match (visible, command) {
+    match (visible, command.0) {
         (true, SW_SHOW) => return Ok(Reply::Return(WAS_VISIBLE)),
         (false, SW_SHOW | SW_SHOWNORMAL) => {}
         (true, SW_SHOWNORMAL) => return Err(unsupported(API, User32Case::ShowNormalVisible)),
@@ -140,7 +142,7 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     if !ctx.dll().desktop.activation.focused() {
         return Err(unsupported(API, User32Case::ShowForegroundElsewhere));
     }
-    let handle = Hwnd(hwnd);
+    let handle = hwnd;
     let previous = take_activation(ctx, API, handle)?;
     let size = [rect.left, rect.top, rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)];
     let pos = |rect, flags| Param::Pos(WindowPos { hwnd: handle, after: 0, rect, flags });
@@ -354,18 +356,18 @@ pub(in crate::win::user32) fn empty_popup_steps(handle: Hwnd) -> Vec<Step> {
 pub(in crate::win::user32) const OTHER_APP_WINDOW: u32 = 0x0001_0001;
 
 /// 呼んだスレッドの待ち行列が見たキーの状態 (押した印と切り替えの印)。待ち行列が無ければ 0。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn get_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (VirtualKey,)) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn get_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (VirtualKey,)) -> Result<Reply, End> {
     let at = ctx.at();
-    let vk = u8::try_from(vk).map_err(|_| unsupported("GetKeyState", InputCase::VirtualKeyAbove255))?;
+    let vk = u8::try_from(vk.0).map_err(|_| unsupported("GetKeyState", InputCase::VirtualKeyAbove255))?;
     let value = ctx.dll().queues.get(&at.thread).map_or(0, |queue| queue.keys.key_state(Vk(vk)));
     Ok(Reply::Return(value))
 }
 
 /// 今のキーの状態と、前に尋ねてから押されたかの印。その印は消す。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn get_async_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (u32,)) -> Result<Reply, End> {
-    let vk = u8::try_from(vk).map_err(|_| unsupported("GetAsyncKeyState", InputCase::VirtualKeyAbove255))?;
+#[flux_rs::spec(fn(&mut Ctx<User>, (VirtualKey,)) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn get_async_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (VirtualKey,)) -> Result<Reply, End> {
+    let vk = u8::try_from(vk.0).map_err(|_| unsupported("GetAsyncKeyState", InputCase::VirtualKeyAbove255))?;
     Ok(Reply::Return(ctx.dll_mut().desktop.keys.async_state(Vk(vk))))
 }
 
@@ -376,9 +378,9 @@ pub(in crate::win::user32) fn get_async_key_state(ctx: &mut Ctx<'_, '_, User>, (
 /// - 失敗: 変えうる ctx — MSG を読むために借りた後で [`translate`] が止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) -> Result<Reply, End> {
-    match read_msg(ctx, msg)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (msg,): (Va,)) -> Result<Reply, End> {
+    match read_msg(ctx, msg.get())? {
         Ok(message) => Ok(Reply::Return(translate(ctx, message)?)),
         Err(reply) => Ok(reply),
     }

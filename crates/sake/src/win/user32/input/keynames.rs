@@ -13,8 +13,10 @@
 //!   配列なら 0 を返す。最後のエラーは変えず、焦点のあるウィンドウにもメッセージは届かない。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{DataLength, Flags, Hkl, Number};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -24,14 +26,14 @@ use crate::win::user32::layout::{key_name, typed_by};
 
 /// 字を打つキーとキーの名前の関数。
 pub static APIS: [Api; 8] = [
-    api!(User32, "VkKeyScanA", vk_key_scan_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "VkKeyScanW", vk_key_scan_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "VkKeyScanExA", vk_key_scan_ex_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "VkKeyScanExW", vk_key_scan_ex_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetKeyNameTextA", get_key_name_text_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetKeyNameTextW", get_key_name_text_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetKeyboardLayoutList", get_keyboard_layout_list, crate::win::api::FirstUse::CALLED),
-    api!(User32, "ActivateKeyboardLayout", activate_keyboard_layout, crate::win::api::FirstUse::CALLED),
+    api!(User32, "VkKeyScanA", typed vk_key_scan_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "VkKeyScanW", typed vk_key_scan_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "VkKeyScanExA", typed vk_key_scan_ex_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "VkKeyScanExW", typed vk_key_scan_ex_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetKeyNameTextA", typed get_key_name_text_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetKeyNameTextW", typed get_key_name_text_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetKeyboardLayoutList", typed get_keyboard_layout_list, crate::win::api::FirstUse::CALLED),
+    api!(User32, "ActivateKeyboardLayout", typed activate_keyboard_layout, crate::win::api::FirstUse::CALLED),
 ];
 
 /// 打てない字の VkKeyScan の答え (SHORT の -1 を符号拡張した 32 ビット)。
@@ -75,9 +77,9 @@ pub(super) fn scan_of_byte(byte: u8) -> u32 {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-fn scan_a(api: &'static str, (text, hkl): (u32, u32)) -> Result<Reply, End> {
-    us_layout(api, hkl)?;
-    let [byte, ..] = text.to_le_bytes();
+fn scan_a(api: &'static str, (text, hkl): (Va, Hkl)) -> Result<Reply, End> {
+    us_layout(api, hkl.0)?;
+    let [byte, ..] = text.get().to_le_bytes();
     Ok(Reply::Return(scan_of_byte(byte)))
 }
 
@@ -89,9 +91,9 @@ fn scan_a(api: &'static str, (text, hkl): (u32, u32)) -> Result<Reply, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-fn scan_w(api: &'static str, (text, hkl): (u32, u32)) -> Result<Reply, End> {
-    us_layout(api, hkl)?;
-    let [low, high, ..] = text.to_le_bytes();
+fn scan_w(api: &'static str, (text, hkl): (Va, Hkl)) -> Result<Reply, End> {
+    us_layout(api, hkl.0)?;
+    let [low, high, ..] = text.get().to_le_bytes();
     Ok(Reply::Return(scan_of(u16::from_le_bytes([low, high]))))
 }
 
@@ -102,9 +104,9 @@ fn scan_w(api: &'static str, (text, hkl): (u32, u32)) -> Result<Reply, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn vk_key_scan_a(_: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    scan_a("VkKeyScanA", (text, 0))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn vk_key_scan_a(_: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    scan_a("VkKeyScanA", (text, Hkl(0)))
 }
 
 /// # 契約
@@ -114,9 +116,9 @@ fn vk_key_scan_a(_: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, En
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn vk_key_scan_w(_: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    scan_w("VkKeyScanW", (text, 0))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn vk_key_scan_w(_: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    scan_w("VkKeyScanW", (text, Hkl(0)))
 }
 
 /// # 契約
@@ -126,8 +128,8 @@ fn vk_key_scan_w(_: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, En
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn vk_key_scan_ex_a(_: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hkl)) -> Result<Reply, End>)]
+fn vk_key_scan_ex_a(_: &mut Ctx<'_, '_, User>, args: (Va, Hkl)) -> Result<Reply, End> {
     scan_a("VkKeyScanExA", args)
 }
 
@@ -138,8 +140,8 @@ fn vk_key_scan_ex_a(_: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn vk_key_scan_ex_w(_: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hkl)) -> Result<Reply, End>)]
+fn vk_key_scan_ex_w(_: &mut Ctx<'_, '_, User>, args: (Va, Hkl)) -> Result<Reply, End> {
     scan_w("VkKeyScanExW", args)
 }
 
@@ -166,22 +168,22 @@ fn written(count: usize) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 名前か最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_key_name_text_a(ctx: &mut Ctx<'_, '_, User>, (key, text, room): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Number, Va, DataLength)) -> Result<Reply, End>)]
+fn get_key_name_text_a(ctx: &mut Ctx<'_, '_, User>, (key, text, room): (Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetKeyNameTextA";
-    match room {
+    match room.0 {
         MINUS_ONE => return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
         NAME_ROOM_WRAPS => {
-            put(ctx, API, text, &[0])?;
+            put(ctx, API, text.get(), &[0])?;
             return ctx.fail(WinError::KEYBOARD_ROOM, 0);
         }
-        _ if room > NAME_ROOM_LIMIT => return Err(unsupported(API, User32Case::KeyNameRoom)),
+        _ if room.0 > NAME_ROOM_LIMIT => return Err(unsupported(API, User32Case::KeyNameRoom)),
         _ => {}
     }
-    let name = fitting(key_name(key).unwrap_or("").as_bytes(), room);
+    let name = fitting(key_name(key.0).unwrap_or("").as_bytes(), room.0);
     let mut bytes = name.to_vec();
     bytes.push(0);
-    put(ctx, API, text, &bytes)?;
+    put(ctx, API, text.get(), &bytes)?;
     written(name.len())
 }
 
@@ -192,22 +194,22 @@ fn get_key_name_text_a(ctx: &mut Ctx<'_, '_, User>, (key, text, room): (u32, u32
 /// - 失敗: 変えうる ctx — 名前か最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_key_name_text_w(ctx: &mut Ctx<'_, '_, User>, (key, text, room): (u32, u32, u32)) -> Result<Reply, End> {
-    if room.cast_signed() < 0 {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Number, Va, DataLength)) -> Result<Reply, End>)]
+fn get_key_name_text_w(ctx: &mut Ctx<'_, '_, User>, (key, text, room): (Number, Va, DataLength)) -> Result<Reply, End> {
+    if room.0.cast_signed() < 0 {
         return ctx.fail(WinError::KEYBOARD_ROOM, 0);
     }
-    let Some(name) = key_name(key) else { return Ok(Reply::Return(0)) };
-    if room == 0 {
+    let Some(name) = key_name(key.0) else { return Ok(Reply::Return(0)) };
+    if room.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    let name = fitting(name.as_bytes(), room);
+    let name = fitting(name.as_bytes(), room.0);
     let mut bytes = Vec::with_capacity(name.len().saturating_add(1).saturating_mul(2));
     for unit in name {
         bytes.extend([*unit, 0]);
     }
     bytes.extend([0, 0]);
-    put(ctx, "GetKeyNameTextW", text, &bytes)?;
+    put(ctx, "GetKeyNameTextW", text.get(), &bytes)?;
     written(name.len())
 }
 
@@ -218,12 +220,12 @@ fn get_key_name_text_w(ctx: &mut Ctx<'_, '_, User>, (key, text, room): (u32, u32
 /// - 失敗: 変えうる ctx — 一覧か最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_keyboard_layout_list(ctx: &mut Ctx<'_, '_, User>, (count, list): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (DataLength, Va)) -> Result<Reply, End>)]
+fn get_keyboard_layout_list(ctx: &mut Ctx<'_, '_, User>, (count, list): (DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetKeyboardLayoutList";
-    match listing(count, list != 0) {
+    match listing(count.0, list.get() != 0) {
         Listing::Counted => {}
-        Listing::Written => put(ctx, API, list, &HKL_US.to_le_bytes())?,
+        Listing::Written => put(ctx, API, list.get(), &HKL_US.to_le_bytes())?,
         Listing::Refused(error) => return ctx.fail(error, 0),
         Listing::Unmeasured => return Err(unsupported(API, User32Case::NegativeLayoutCount)),
     }
@@ -276,10 +278,10 @@ pub(super) fn switched(hkl: u32) -> u32 {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn activate_keyboard_layout(_: &mut Ctx<'_, '_, User>, (hkl, flags): (u32, u32)) -> Result<Reply, End> {
-    if !ACTIVATE_FLAGS.contains(&flags) {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hkl, Flags)) -> Result<Reply, End>)]
+fn activate_keyboard_layout(_: &mut Ctx<'_, '_, User>, (hkl, flags): (Hkl, Flags)) -> Result<Reply, End> {
+    if !ACTIVATE_FLAGS.contains(&flags.0) {
         return Err(unsupported("ActivateKeyboardLayout", User32Case::OtherLayoutFlags));
     }
-    Ok(Reply::Return(switched(hkl)))
+    Ok(Reply::Return(switched(hkl.0)))
 }

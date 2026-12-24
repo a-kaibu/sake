@@ -8,6 +8,7 @@ pub(in crate::win::user32) mod change;
 mod devices;
 pub(in crate::win::user32) mod switch;
 
+use crate::win::args::Index;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::run::Screen;
@@ -25,10 +26,10 @@ mod proofs;
 
 /// 画面の設定の関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "ChangeDisplaySettingsA", change_display_settings_a),
-    api!(User32, "EnumDisplayDevicesA", enum_display_devices_a),
-    api!(User32, "EnumDisplayDevicesW", enum_display_devices_w),
-    api!(User32, "EnumDisplaySettingsA", enum_display_settings_a),
+    api!(User32, "ChangeDisplaySettingsA", typed change_display_settings_a),
+    api!(User32, "EnumDisplayDevicesA", typed enum_display_devices_a),
+    api!(User32, "EnumDisplayDevicesW", typed enum_display_devices_w),
+    api!(User32, "EnumDisplaySettingsA", typed enum_display_settings_a),
 ];
 
 /// ENUM_CURRENT_SETTINGS。
@@ -148,25 +149,25 @@ fn setting(index: u32, [now, home]: [Screen; 2]) -> Option<Setting> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Index, Va)) -> Result<Reply, End>)]
+fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode): (Va, Index, Va)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "EnumDisplaySettingsA";
-    let base = Va::new(devmode);
+    let base = devmode;
     if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), base.wrapping_add(DM_SIZE), &DEVMODE_SIZE.to_le_bytes()).or_raise(at)? {
         return Ok(fault);
     }
-    if device != 0 {
-        let name = abi::read_c_string(ctx.process(), ctx.env(), Va::new(device), NAME_ROOM).or_unsupported(API, User32Case::UnreadableName)?;
+    if device.get() != 0 {
+        let name = abi::read_c_string(ctx.process(), ctx.env(), device, NAME_ROOM).or_unsupported(API, User32Case::UnreadableName)?;
         if !name.is_some_and(|name| name.eq_ignore_ascii_case(DEVICE)) {
             return Ok(Reply::Return(FALSE));
         }
     }
     let screens = [ctx.dll().desktop.screen, ctx.dll().desktop.home];
-    if index == ENUM_BARE_SETTINGS && screens[0] != screens[1] {
+    if index.0 == ENUM_BARE_SETTINGS && screens[0] != screens[1] {
         return Err(unsupported(API, User32Case::DisplayBareAfterChange));
     }
-    let Some(setting) = setting(index, screens) else {
+    let Some(setting) = setting(index.0, screens) else {
         return Ok(Reply::Return(FALSE));
     };
     let mut head = crate::guest::le_bytes(&[setting.versions, DEVMODE_SIZE, setting.fields]);

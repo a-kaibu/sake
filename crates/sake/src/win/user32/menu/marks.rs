@@ -10,20 +10,22 @@
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, FirstUse, TRUE, api, unsupported};
+use crate::win::args::{Flags, Hbitmap, Hmenu, MenuItem};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
 use crate::win::user32::menu::item::{Fields, Kind, MFS_CHECKED, MFT_SEPARATOR, Marks, ItemState};
+use crate::win::user32::menu::edit::changeable;
 use crate::win::user32::menu::state::{MF_BYPOSITION, find};
 use crate::win::user32::menu::{Menus, is_bar};
 
 /// 印とメニューの判定の関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "CheckMenuRadioItem", check_menu_radio_item, FirstUse::CALLED),
-    api!(User32, "GetMenuCheckMarkDimensions", get_menu_check_mark_dimensions, FirstUse::CALLED),
-    api!(User32, "IsMenu", is_menu, FirstUse::CALLED),
-    api!(User32, "SetMenuItemBitmaps", set_menu_item_bitmaps, FirstUse::CALLED),
+    api!(User32, "CheckMenuRadioItem", typed check_menu_radio_item, FirstUse::CALLED),
+    api!(User32, "GetMenuCheckMarkDimensions", typed get_menu_check_mark_dimensions, FirstUse::CALLED),
+    api!(User32, "IsMenu", typed is_menu, FirstUse::CALLED),
+    api!(User32, "SetMenuItemBitmaps", typed set_menu_item_bitmaps, FirstUse::CALLED),
 ];
 
 /// 印の絵の幅 (下位) と高さ (上位)。96 dpi の Windows の SM_CXMENUCHECK と SM_CYMENUCHECK は、どちらも 15。
@@ -101,13 +103,13 @@ pub(super) fn radio_items(menus: &Menus, menu: u32, (first, last): (u32, u32), p
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn check_menu_radio_item(ctx: &mut Ctx<'_, '_, User>, (menu, first, last, check, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, MenuItem, MenuItem, Flags)) -> Result<Reply, End>)]
+fn check_menu_radio_item(ctx: &mut Ctx<'_, '_, User>, (menu, first, last, check, flags): (Hmenu, MenuItem, MenuItem, MenuItem, Flags)) -> Result<Reply, End> {
     const API: &str = "CheckMenuRadioItem";
-    if ctx.dll().menus.get(menu).is_none() {
+    if ctx.dll().menus.get(menu.0).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
-    let items = radio_items(&ctx.dll().menus, menu, (first, last), flags & MF_BYPOSITION != 0);
+    let items = radio_items(&ctx.dll().menus, menu.0, (first.0, last.0), flags.0 & MF_BYPOSITION != 0);
     if items.is_empty() {
         return ctx.fail(WinError::MENU_ITEM_NOT_FOUND, FALSE);
     }
@@ -117,8 +119,8 @@ fn check_menu_radio_item(ctx: &mut Ctx<'_, '_, User>, (menu, first, last, check,
     let mut marked = FALSE;
     for (id, owner, index) in items {
         let item = ctx.dll_mut().menus.item_mut(owner, index).ok_or(unsupported(API, User32Case::DestroyedMenu))?;
-        (item.kind, item.state) = radio_marked(item.kind, item.state, id == check);
-        if id == check {
+        (item.kind, item.state) = radio_marked(item.kind, item.state, id == check.0);
+        if id == check.0 {
             marked = TRUE;
         }
     }
@@ -132,19 +134,14 @@ fn check_menu_radio_item(ctx: &mut Ctx<'_, '_, User>, (menu, first, last, check,
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。項目は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_menu_item_bitmaps(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags, unchecked, checked): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, Hbitmap, Hbitmap)) -> Result<Reply, End>)]
+fn set_menu_item_bitmaps(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags, unchecked, checked): (Hmenu, MenuItem, Flags, Hbitmap, Hbitmap)) -> Result<Reply, End> {
     const API: &str = "SetMenuItemBitmaps";
-    if ctx.dll().menus.get(menu).is_none() {
-        return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
-    }
-    let Some((owner, index)) = find(&ctx.dll().menus, menu, item, flags & MF_BYPOSITION != 0) else {
-        return ctx.fail(WinError::MENU_ITEM_NOT_FOUND, FALSE);
+    let (owner, index) = match changeable(ctx, API, (menu, item, flags), User32Case::MarkMenuBarItem)? {
+        Ok(found) => found,
+        Err(reply) => return Ok(reply),
     };
-    if is_bar(ctx, owner) {
-        return Err(unsupported(API, User32Case::MarkMenuBarItem));
-    }
-    let marks = Fields { marks: Some(Marks { checked, unchecked }), ..Fields::default() };
+    let marks = Fields { marks: Some(Marks { checked: checked.0, unchecked: unchecked.0 }), ..Fields::default() };
     ctx.dll_mut().menus.change_item(owner, index, marks).map_err(|case| unsupported(API, case))?;
     Ok(Reply::Return(TRUE))
 }
@@ -156,9 +153,9 @@ fn set_menu_item_bitmaps(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags, unchec
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_menu(ctx: &mut Ctx<'_, '_, User>, (menu,): (u32,)) -> Result<Reply, End> {
-    if ctx.dll().menus.get(menu).is_some() { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE) }
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu,)) -> Result<Reply, End>)]
+fn is_menu(ctx: &mut Ctx<'_, '_, User>, (menu,): (Hmenu,)) -> Result<Reply, End> {
+    if ctx.dll().menus.get(menu.0).is_some() { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE) }
 }
 
 /// # 契約

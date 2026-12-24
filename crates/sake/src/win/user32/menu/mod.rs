@@ -30,6 +30,7 @@ pub(crate) mod rect;
 pub(crate) mod resource;
 pub(crate) mod whole;
 
+use crate::win::args::{Hmenu, MenuItem};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -54,9 +55,9 @@ use crate::win::{Reply, access_violation};
 
 /// メニューの関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "GetMenuItemCount", get_menu_item_count, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetSubMenu", get_sub_menu, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetMenuItemID", get_menu_item_id, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetMenuItemCount", typed get_menu_item_count, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetSubMenu", typed get_sub_menu, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetMenuItemID", typed get_menu_item_id, crate::win::api::FirstUse::CALLED),
 ];
 
 /// メニューの行を並べる処理の名前 (WM_NCCALCSIZE と WM_UAHMEASUREMENUITEM の既定の処理)。
@@ -446,9 +447,9 @@ pub struct WindowMenu {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_menu_item_count(ctx: &mut Ctx<'_, '_, User>, (menu,): (u32,)) -> Result<Reply, End> {
-    let Some(found) = ctx.dll().menus.get(menu) else {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu,)) -> Result<Reply, End>)]
+fn get_menu_item_count(ctx: &mut Ctx<'_, '_, User>, (menu,): (Hmenu,)) -> Result<Reply, End> {
+    let Some(found) = ctx.dll().menus.get(menu.0) else {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, u32::MAX);
     };
     Ok(Reply::Return(u32::try_from(found.items.len()).unwrap_or(u32::MAX)))
@@ -461,13 +462,13 @@ fn get_menu_item_count(ctx: &mut Ctx<'_, '_, User>, (menu,): (u32,)) -> Result<R
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_sub_menu(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem)) -> Result<Reply, End>)]
+fn get_sub_menu(ctx: &mut Ctx<'_, '_, User>, (menu, position): (Hmenu, MenuItem)) -> Result<Reply, End> {
     let menus = &ctx.dll().menus;
-    if menus.get(menu).is_none() {
+    if menus.get(menu.0).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, 0);
     }
-    Ok(Reply::Return(menus.item(menu, crate::guest::host_len(position)).and_then(|item| item.sub).unwrap_or(0)))
+    Ok(Reply::Return(menus.item(menu.0, crate::guest::host_len(position.0)).and_then(|item| item.sub).unwrap_or(0)))
 }
 
 /// # 契約
@@ -477,13 +478,13 @@ fn get_sub_menu(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -> Re
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_menu_item_id(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem)) -> Result<Reply, End>)]
+fn get_menu_item_id(ctx: &mut Ctx<'_, '_, User>, (menu, position): (Hmenu, MenuItem)) -> Result<Reply, End> {
     let menus = &ctx.dll().menus;
-    if menus.get(menu).is_none() {
+    if menus.get(menu.0).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, u32::MAX);
     }
-    match menus.item(menu, crate::guest::host_len(position)) {
+    match menus.item(menu.0, crate::guest::host_len(position.0)) {
         Some(item) => Ok(Reply::Return(item.number())),
         None => ctx.fail(WinError::INVALID_PARAMETER, u32::MAX),
     }

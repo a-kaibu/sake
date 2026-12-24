@@ -57,16 +57,16 @@ const fn bring_case(visible: bool, focused: bool, behind: bool, active: Option<H
 /// - 順序: 前の活性を外してから活性化の列を送る
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SetForegroundWindow";
-    let owner = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.thread;
+    let owner = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.thread;
     if owner != at.thread {
-        return crate::win::user32::across::set_foreground(ctx, owner, Hwnd(hwnd));
+        return crate::win::user32::across::set_foreground(ctx, owner, hwnd);
     }
-    let window = own_window(ctx, API, hwnd)?;
-    let handle = Hwnd(hwnd);
+    let window = own_window(ctx, API, hwnd.0)?;
+    let handle = hwnd;
     let activation = &ctx.dll().desktop.activation;
     match bring_case(window.visible, activation.focused(), activation.behind(), activation.active(), handle).map_err(|case| unsupported(API, case))? {
         Bring::Foreground => return seq::run(ctx, at.thread, foreground_steps(ctx.dll(), handle), Done::Value(TRUE)),

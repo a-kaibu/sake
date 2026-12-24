@@ -13,6 +13,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::Flags;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -98,20 +99,20 @@ pub(in crate::win::user32) fn available(asked: Asked, now: (u32, u32)) -> Result
 /// - 失敗: 変えうる ctx — DEVMODEA を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn change_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (devmode, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Flags)) -> Result<Reply, End>)]
+pub(super) fn change_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (devmode, flags): (Va, Flags)) -> Result<Reply, End> {
     const API: &str = "ChangeDisplaySettingsA";
-    if flags & CDS_TEST == 0 {
-        return super::switch::switch(ctx, (devmode, flags));
+    if flags.0 & CDS_TEST == 0 {
+        return super::switch::switch(ctx, (devmode.get(), flags.0));
     }
-    if !TESTS.contains(&flags) {
+    if !TESTS.contains(&flags.0) {
         return Err(unsupported(API, User32Case::DisplayChangeFlags));
     }
     let answer = |result: i32| Ok(Reply::Return(result.cast_unsigned()));
-    if devmode == 0 {
+    if devmode.get() == 0 {
         return answer(SUCCESSFUL);
     }
-    let base = Va::new(devmode);
+    let base = devmode;
     // dmSize の語の上の半分は dmDriverExtra で、答えを変えない。
     let [sizes, fields] = match ctx.read_or_raise::<[u32; 2]>(base.wrapping_add(DM_SIZE))? {
         Ok(words) => words,

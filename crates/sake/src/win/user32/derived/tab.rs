@@ -12,9 +12,11 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{TRUE, unsupported};
+use crate::win::args::{Lparam, MessageNumber, Wparam};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
+use crate::win::user32::Hwnd;
 use crate::win::user32::User;
 use super::super::caption::GWL_STYLE;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
@@ -134,10 +136,10 @@ fn count(tab: &Tab) -> Result<u32, End> {
 /// - 失敗: 変えうる ctx — ゲストのメモリを読み書きする途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let holder = holder(ctx.dll(), API, hwnd)?;
-    match message {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(in crate::win) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+    let holder = holder(ctx.dll(), API, hwnd.0)?;
+    match message.0 {
         WM_NCCREATE | WM_NCCALCSIZE | WM_STYLECHANGING | WM_STYLECHANGED | WM_MOVE | WM_WINDOWPOSCHANGING | WM_PARENTNOTIFY | WM_UAHDESTROYWINDOW | WM_DESTROY => {
             def_window_proc_a(ctx, (hwnd, message, wparam, lparam))
         }
@@ -148,7 +150,7 @@ pub(in crate::win) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpar
         WM_CREATE => create(ctx, holder),
         WM_SIZE => Ok(Reply::Return(0)),
         WM_SETFONT => {
-            state_of(ctx.dll_mut(), holder)?.font = wparam;
+            state_of(ctx.dll_mut(), holder)?.font = wparam.0;
             Ok(Reply::Return(0))
         }
         TCM_GETITEMCOUNT => Ok(Reply::Return(count(state_of(ctx.dll_mut(), holder)?)?)),
@@ -158,32 +160,32 @@ pub(in crate::win) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpar
         }
         TCM_SETCURSEL => {
             let tab = state_of(ctx.dll_mut(), holder)?;
-            let (answer, selected) = select(count(tab)?, tab.selected, wparam);
+            let (answer, selected) = select(count(tab)?, tab.selected, wparam.0);
             tab.selected = selected;
             Ok(Reply::Return(answer))
         }
-        TCM_INSERTITEMA => insert(ctx, holder, wparam, lparam),
+        TCM_INSERTITEMA => insert(ctx, holder, wparam.0, lparam.0),
         TCM_SETITEMA | TCM_GETITEMA => {
-            let fields = match ctx.read_or_raise::<[u32; ITEM_WORDS]>(Va::new(lparam))? {
+            let fields = match ctx.read_or_raise::<[u32; ITEM_WORDS]>(Va::new(lparam.0))? {
                 Ok(fields) => fields,
                 Err(reply) => return Ok(reply),
             };
-            if message == TCM_SETITEMA { set(ctx, holder, wparam, fields) } else { get(ctx, holder, wparam, lparam, fields) }
+            if message.0 == TCM_SETITEMA { set(ctx, holder, wparam.0, fields) } else { get(ctx, holder, wparam.0, lparam.0, fields) }
         }
-        TCM_ADJUSTRECT if wparam == 0 => {
+        TCM_ADJUSTRECT if wparam.0 == 0 => {
             let tab = state_of(ctx.dll_mut(), holder)?;
             if tab.items.is_empty() {
                 return Err(unsupported(API, User32Case::DerivedControlState));
             }
             let font = tab.font;
             let height = super::super::needs::font_height(ctx, API, font)?;
-            let rect = read_rect_at(ctx, API, lparam)?;
-            write_rect_at(ctx, API, lparam, inner(rect, height))?;
+            let rect = read_rect_at(ctx, API, lparam.0)?;
+            write_rect_at(ctx, API, lparam.0, inner(rect, height))?;
             Ok(Reply::Return(0))
         }
         // 隠れたタブでは何も起こらず、範囲の外でも 0。
-        TCM_HIGHLIGHTITEM if lparam == 0 => Ok(Reply::Return(0)),
-        _ if application(message) => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
+        TCM_HIGHLIGHTITEM if lparam.0 == 0 => Ok(Reply::Return(0)),
+        _ if application(message.0) => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     }
 }
