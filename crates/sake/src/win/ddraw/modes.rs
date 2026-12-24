@@ -1,8 +1,10 @@
 //! 参照機の表示モードの表と、IDirectDraw の EnumDisplayModes の列挙。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, Flags, Param};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::DdrawCase;
 use crate::win::ctx::Ctx;
@@ -183,18 +185,18 @@ fn mode_filter(ctx: &mut Ctx<'_, '_, Ddraw>, desc: u32) -> Result<Result<Option<
 /// - 失敗: 変えうる ctx — 記述を読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn enum_display_modes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, context, target): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let version = draw_version(ctx.dll(), API_MODES, this)?;
-    if target == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va, Param, Va)) -> Result<Reply, End>)]
+pub(super) fn enum_display_modes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, context, target): (ComObject, Flags, Va, Param, Va)) -> Result<Reply, End> {
+    let version = draw_version(ctx.dll(), API_MODES, this.0)?;
+    if target.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let refresh = Refresh::of_flags(flags).ok_or(unsupported(API_MODES, DdrawCase::EnumFlagsOrFilter))?;
-    if desc != 0 && (flags != 0 || version != DrawVersion::Seventh) {
+    let refresh = Refresh::of_flags(flags.0).ok_or(unsupported(API_MODES, DdrawCase::EnumFlagsOrFilter))?;
+    if desc.get() != 0 && (flags.0 != 0 || version != DrawVersion::Seventh) {
         return Err(unsupported(API_MODES, DdrawCase::EnumFlagsOrFilter));
     }
-    match mode_filter(ctx, desc)? {
-        Ok(size) => call_mode(0, Listing { refresh, size, form: version.surface().form() }, target, context),
+    match mode_filter(ctx, desc.get())? {
+        Ok(size) => call_mode(0, Listing { refresh, size, form: version.surface().form() }, target.get(), context.0),
         Err(reply) => Ok(reply),
     }
 }

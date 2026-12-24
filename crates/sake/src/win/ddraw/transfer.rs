@@ -1,5 +1,6 @@
 //! 転送: Blt・BltFast と塗りつぶし、主面への転送。旗と DDBLTFX から仕事を決める [`plan`] は純粋で、面とメモリは [`blt`] が扱う。
 
+use crate::win::args::{ComObject, Coord, Flags};
 use kome::ProcessId;
 
 use super::api::*;
@@ -315,6 +316,18 @@ fn read_fx(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, flags: u32, fx: u32)
     Ok(Ok(BltFx::read(&read_in(ctx, api, fx, FX_LEN)?)?))
 }
 
+/// 転送先 `this` と転送元 `source` (NULL なら無し) の面。
+///
+/// # 契約
+/// - 拒む: NULL でない番地が面でなければ `api` の `End`
+/// - 後: 二つの面 @test(sake::guests ddunique::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+fn ends<'a>(ddraw: &'a Ddraw, api: &'static str, this: ComObject, source: ComObject) -> Result<(&'a Surface, Option<&'a Surface>), End> {
+    let target = surface(ddraw, api, this.0)?;
+    Ok((target, if source.0 == 0 { None } else { Some(surface(ddraw, api, source.0)?) }))
+}
+
 /// # 契約
 /// - 拒む: 面でないハンドル、読めない引数、`to_primary` の拒む主面への転送なら `End`。
 ///   ほかは次の順に最初に当たるエラー: `read_fx` の誤り、Lock か DC の残る面は DDERR_SURFACEBUSY、[`plan`] の誤り、リストの無いクリッパは DDERR_NOCLIPLIST、
@@ -325,30 +338,28 @@ fn read_fx(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, flags: u32, fx: u32)
 /// - 失敗: 変えうる ctx — 引数を読むために借りるか、書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags, fx): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, ComObject, Va, Flags, Va)) -> Result<Reply, End>)]
+pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags, fx): (ComObject, Va, ComObject, Va, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Blt";
-    surface(ctx.dll(), API, this)?;
-    let fx = match read_fx(ctx, API, flags, fx)? {
+    surface(ctx.dll(), API, this.0)?;
+    let fx = match read_fx(ctx, API, flags.0, fx.get())? {
         Ok(fx) => fx,
         Err(error) => return Ok(Reply::Return(error)),
     };
-    let (to, from) = (read_rect(ctx, API, dest)?, read_rect(ctx, API, from)?);
-    let target = surface(ctx.dll(), API, this)?;
-    let origin = if source == 0 { None } else { Some(surface(ctx.dll(), API, source)?) };
+    let (to, from) = (read_rect(ctx, API, dest.get())?, read_rect(ctx, API, from.get())?);
+    let (target, origin) = ends(ctx.dll(), API, this, source)?;
     if busy(target) || origin.is_some_and(busy) {
         return Ok(Reply::Return(DDERR_SURFACEBUSY));
     }
     // 実機: 断る転送でも、使える面なら中身の変わった印が残る (guest/ddunique.golden の blt none・blt empty)。
-    surface_mut(ctx.dll_mut(), API, this)?.rewritten();
-    let target = surface(ctx.dll(), API, this)?;
-    let origin = if source == 0 { None } else { Some(surface(ctx.dll(), API, source)?) };
+    surface_mut(ctx.dll_mut(), API, this.0)?.rewritten();
+    let (target, origin) = ends(ctx.dll(), API, this, source)?;
     let onto = Onto { depth: target.is(DDSCAPS_ZBUFFER), format: target.format() };
-    let work = match plan(flags, &fx, onto, origin.map(|origin| From(origin.key))) {
+    let work = match plan(flags.0, &fx, onto, origin.map(|origin| From(origin.key))) {
         Ok(work) => work,
         Err(error) => return Ok(Reply::Return(error)),
     };
-    let clip = clip_of(ctx.dll(), API, this)?;
+    let clip = clip_of(ctx.dll(), API, this.0)?;
     if matches!(clip, Clip::Unlisted) {
         return Ok(Reply::Return(DDERR_NOCLIPLIST));
     }
@@ -359,16 +370,16 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
             Work::MirrorOfNothing => return Ok(Reply::Return(DDERR_EXCEPTION)),
             Work::Copy { .. } => return Err(state("転送元の無い写し")),
         };
-        return fill(ctx, this, to, value, &clip);
+        return fill(ctx, this.0, to, value, &clip);
     };
     let from = from.unwrap_or(origin.plane.bounds());
     if !origin.plane.contains(from) {
         return Ok(Reply::Return(DDERR_INVALIDRECT));
     }
     match work {
-        Work::Copy { mirror, key } => hand_over(ctx, API, (this, source), Sent { from, to, mirror, key }, &clip),
+        Work::Copy { mirror, key } => hand_over(ctx, API, (this.0, source.0), Sent { from, to, mirror, key }, &clip),
         // 転送元を見ないラスター演算。転送元の矩形は確かめる。
-        Work::Paint(value) => fill(ctx, this, to, value, &clip),
+        Work::Paint(value) => fill(ctx, this.0, to, value, &clip),
         Work::MirrorOfNothing => Err(state("転送元のある、転送元の無い鏡映")),
     }
 }
@@ -647,29 +658,29 @@ pub(super) fn fast_key(flags: u32, source: Option<u32>) -> Result<Option<u32>, u
 /// - 失敗: 変えうる ctx — 引数か帯を読むために借りるか、書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Coord, Coord, ComObject, Va, Flags)) -> Result<Reply, End>)]
+pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, flags): (ComObject, Coord, Coord, ComObject, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::BltFast";
-    if flags & !(DDBLTFAST_WAIT | DDBLTFAST_DONOTWAIT | DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY) != 0 {
+    if flags.0 & !(DDBLTFAST_WAIT | DDBLTFAST_DONOTWAIT | DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY) != 0 {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
-    let from = read_rect(ctx, API, from)?;
-    let (target, origin) = (surface(ctx.dll(), API, this)?, surface(ctx.dll(), API, source)?);
+    let from = read_rect(ctx, API, from.get())?;
+    let (target, origin) = (surface(ctx.dll(), API, this.0)?, surface(ctx.dll(), API, source.0)?);
     pixels_of(target, API)?;
     let held = busy(target) || busy(origin);
     if !held {
         // 実機: 断る転送でも、使える面なら中身の変わった印が残る (guest/ddunique.golden の fast past)。
-        surface_mut(ctx.dll_mut(), API, this)?.rewritten();
+        surface_mut(ctx.dll_mut(), API, this.0)?.rewritten();
     }
-    let (target, origin) = (surface(ctx.dll(), API, this)?, surface(ctx.dll(), API, source)?);
+    let (target, origin) = (surface(ctx.dll(), API, this.0)?, surface(ctx.dll(), API, source.0)?);
     // 矩形 → 色のキー → クリッパ の順 (kikizake #669 の Windows 実測)。面の外へ出る位置は切り詰めない。
     let from = from.unwrap_or(origin.plane.bounds());
     if !origin.plane.contains(from) {
         return Ok(Reply::Return(DDERR_INVALIDRECT));
     }
     let (width, height) = from.size();
-    let Some(to) = Rect::at(x, y, width, height).filter(|to| target.plane.contains(*to)) else { return Ok(Reply::Return(DDERR_INVALIDRECT)) };
-    let key = match fast_key(flags, origin.key) {
+    let Some(to) = Rect::at(x.0, y.0, width, height).filter(|to| target.plane.contains(*to)) else { return Ok(Reply::Return(DDERR_INVALIDRECT)) };
+    let key = match fast_key(flags.0, origin.key) {
         Ok(key) => key,
         Err(hr) => return Ok(Reply::Return(hr)),
     };
@@ -679,5 +690,5 @@ pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, 
     if held {
         return Ok(Reply::Return(DDERR_SURFACEBUSY));
     }
-    hand_over(ctx, API, (this, source), Sent { from, to, mirror: Mirror::default(), key }, &Clip::Free)
+    hand_over(ctx, API, (this.0, source.0), Sent { from, to, mirror: Mirror::default(), key }, &Clip::Free)
 }

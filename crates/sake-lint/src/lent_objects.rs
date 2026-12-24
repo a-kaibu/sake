@@ -46,8 +46,8 @@ pub(crate) const RULE: Rule = Rule {
     about: "DirectDraw の関数が既にあるオブジェクトをゲストへ渡すときは lend で参照を一つ増やす (番地だけを書かない)",
     check: lent_objects,
     breaks: &[
-        |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("lend(ctx, API, out, clipper)?;", "write_out(ctx, API, out, &clipper.to_le_bytes())?;", 1)),
-        |repo| repo.edit("crates/sake/src/win/ddraw/d3d/device.rs", |text| text.replacen("lend(ctx, API, out, d3d)?;", "write_out(ctx, API, out, &d3d.to_le_bytes())?;", 1)),
-        |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("lend(ctx, API, out, this)?;", "let object = this;\n    write_out(ctx, API, out, &object.to_le_bytes())?;", 1)),
+        |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("lend(ctx, API, out.get(), clipper)?;", "write_out(ctx, API, out, &clipper.to_le_bytes())?;", 1)),
+        |repo| repo.edit("crates/sake/src/win/ddraw/d3d/device.rs", |text| text.replacen("lend(ctx, API, out.get(), d3d)?;", "write_out(ctx, API, out, &d3d.to_le_bytes())?;", 1)),
+        |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("lend(ctx, API, out.get(), this.0)?;", "let object = this;\n    write_out(ctx, API, out, &object.to_le_bytes())?;", 1)),
     ],
 };

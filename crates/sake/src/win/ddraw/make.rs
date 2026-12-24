@@ -1,5 +1,7 @@
 //! 決めた計画 ([`super::create::plan`]) のとおりに面を作る: 画素のメモリを確保し、連鎖やミップマップの面をつなぐ。
 
+use crate::guest::Va;
+use crate::win::args::ComObject;
 use super::api::{DD_OK, DDERR_NOCOOPERATIVELEVELSET, DDERR_PRIMARYSURFACEALREADYEXISTS, E_INVALIDARG, device, device_mut, read_in, read_word, surface_mut, write_out};
 use super::plane::{Cell, Format, Plane};
 use super::create::{Body, DDSCAPS2_CUBEMAP, DDSCAPS2_FACES, DDSCAPS2_MIPMAPSUBLEVEL, Group, Pixels, Plan, faces_below, first_face, plan};
@@ -29,33 +31,33 @@ const API: &str = "IDirectDraw7::CreateSurface";
 /// - 順序: メモリを確保してから面を作り、主面を覚え、番地を書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let version = draw_version(ctx.dll(), API, this)?;
-    if outer != 0 {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, ComObject)) -> Result<Reply, End>)]
+pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, outer): (ComObject, Va, Va, ComObject)) -> Result<Reply, End> {
+    let version = draw_version(ctx.dll(), API, this.0)?;
+    if outer.0 != 0 {
         return Err(unsupported(API, DdrawCase::Aggregation));
     }
     let size = version.surface().form().size();
-    if read_word(ctx, API, desc)? != size {
+    if read_word(ctx, API, desc.get())? != size {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     // DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並びなので、後ろの欄を 0 にして読む。
-    let mut bytes = read_in(ctx, API, desc, size)?;
+    let mut bytes = read_in(ctx, API, desc.get(), size)?;
     bytes.resize(host_len(DESC_LEN), 0);
     let desc = SurfaceDesc::read(&bytes)?;
-    let device = device(ctx.dll(), API, this)?;
+    let device = device(ctx.dll(), API, this.0)?;
     let (level, primary) = (device.level, device.primary);
     let refusal = match plan(version, &desc, device.exclusive) {
         Err(error) => error,
         Ok(_) if level.is_none() => DDERR_NOCOOPERATIVELEVELSET,
         Ok(plan) if primary.is_some() && plan.body == Body::Screen => DDERR_PRIMARYSURFACEALREADYEXISTS,
         Ok(plan) => {
-            let front = make(ctx, this, &plan)?;
-            write_out(ctx, API, out, &front.to_le_bytes())?;
+            let front = make(ctx, this.0, &plan)?;
+            write_out(ctx, API, out.get(), &front.to_le_bytes())?;
             return Ok(Reply::Return(DD_OK));
         }
     };
-    write_out(ctx, API, out, &[0; 4])?;
+    write_out(ctx, API, out.get(), &[0; 4])?;
     Ok(Reply::Return(refusal))
 }
 

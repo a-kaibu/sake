@@ -2,6 +2,8 @@
 //!
 //! 実機: どの面からも得られるが、表を読み書きできるのは主面だけで、旗も 0 だけを受け取る (guest/ddgamma.golden)。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, Flags};
 use super::api::{DD_OK, E_INVALIDARG, read_in, surface, write_out};
 use super::{DDSCAPS_PRIMARYSURFACE, Ddraw};
 use crate::end::End;
@@ -52,13 +54,13 @@ fn adjustable(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, flags: u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_gamma_ramp(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va)) -> Result<Reply, End>)]
+pub(super) fn get_gamma_ramp(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out): (ComObject, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawGammaControl::GetGammaRamp";
-    if !adjustable(ctx, API, this, flags)? || out == 0 {
+    if !adjustable(ctx, API, this.0, flags.0)? || out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    write_out(ctx, API, out, &identity())?;
+    write_out(ctx, API, out.get(), &identity())?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -69,13 +71,13 @@ pub(super) fn get_gamma_ramp(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out): (
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_gamma_ramp(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, ramp): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va)) -> Result<Reply, End>)]
+pub(super) fn set_gamma_ramp(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, ramp): (ComObject, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawGammaControl::SetGammaRamp";
-    if !adjustable(ctx, API, this, flags)? {
+    if !adjustable(ctx, API, this.0, flags.0)? {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if ramp != 0 && read_in(ctx, API, ramp, RAMP_LEN)? != identity() {
+    if ramp.get() != 0 && read_in(ctx, API, ramp.get(), RAMP_LEN)? != identity() {
         return Err(unsupported(API, DdrawCase::ChangedGamma));
     }
     Ok(Reply::Return(DD_OK))

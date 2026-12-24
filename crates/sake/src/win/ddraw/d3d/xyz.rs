@@ -1,5 +1,7 @@
 //! XYZ 系の頂点の変換と、material/light の状態とライティング。
 
+use crate::guest::Va;
+use crate::win::args::{Bool32, ComObject, DataLength, Flags, Index};
 use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, read_words, write_out, write_words};
 use super::super::{Device7 as Device7State, Rasterizer};
@@ -387,32 +389,32 @@ fn light_vertex(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, rv: &Xyz
 }
 
 /// 材料の 17 個のビットを据えて DD_OK。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn set_material(ctx: &mut Ctx<'_, '_, Ddraw>, (this, data): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn set_material(ctx: &mut Ctx<'_, '_, Ddraw>, (this, data): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetMaterial";
-    let bits: [u32; 17] = read_words(ctx, API, data)?;
-    device7_mut(ctx.dll_mut(), API, this)?.material = bits;
+    let bits: [u32; 17] = read_words(ctx, API, data.get())?;
+    device7_mut(ctx.dll_mut(), API, this.0)?.material = bits;
     Ok(Reply::Return(DD_OK))
 }
 
 /// 材料の 17 個のビットを写して DD_OK。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn get_material(ctx: &mut Ctx<'_, '_, Ddraw>, (this, data): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn get_material(ctx: &mut Ctx<'_, '_, Ddraw>, (this, data): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetMaterial";
-    let material = device7(ctx.dll(), API, this)?.material;
-    write_words(ctx, API, data, &material)?;
+    let material = device7(ctx.dll(), API, this.0)?.material;
+    write_words(ctx, API, data.get(), &material)?;
     Ok(Reply::Return(DD_OK))
 }
 
 /// 光を据える。方向光 (type 3) で方向が零なら E_INVALIDARG (d3d7light.golden の。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn set_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, data): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn set_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, data): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetLight";
     const E_INVALIDARG: u32 = 0x8007_0057;
-    let bits: [u32; 26] = read_words(ctx, API, data)?;
+    let bits: [u32; 26] = read_words(ctx, API, data.get())?;
     // 方向光で方向が零なら弾く
     if bits.first().copied().unwrap_or(0) == 3 && bits.get(16).copied().unwrap_or(0) == 0 && bits.get(17).copied().unwrap_or(0) == 0 && bits.get(18).copied().unwrap_or(0) == 0 {
-        let _ = device7(ctx.dll(), API, this)?;
+        let _ = device7(ctx.dll(), API, this.0)?;
         return Ok(Reply::Return(E_INVALIDARG));
     }
     // スポットで theta > phi なら弾く — 光は据え直されない (実機: d3d7light.golden の
@@ -421,47 +423,47 @@ pub(in crate::win::ddraw) fn set_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx,
         let theta = f32::from_bits(bits.get(24).copied().unwrap_or(0));
         let phi = f32::from_bits(bits.get(25).copied().unwrap_or(0));
         if theta > phi {
-            let _ = device7(ctx.dll(), API, this)?;
+            let _ = device7(ctx.dll(), API, this.0)?;
             return Ok(Reply::Return(E_INVALIDARG));
         }
     }
-    let dev = device7_mut(ctx.dll_mut(), API, this)?;
-    let was_enabled = dev.lights.iter().any(|(number, _, lit)| *number == idx && *lit);
-    dev.lights.retain(|(number, _, _)| *number != idx);
-    dev.lights.push((idx, bits, was_enabled));
+    let dev = device7_mut(ctx.dll_mut(), API, this.0)?;
+    let was_enabled = dev.lights.iter().any(|(number, _, lit)| *number == idx.0 && *lit);
+    dev.lights.retain(|(number, _, _)| *number != idx.0);
+    dev.lights.push((idx.0, bits, was_enabled));
     Ok(Reply::Return(DD_OK))
 }
 
 /// 据えた光を写して DD_OK。無ければ零。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn get_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, data): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn get_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, data): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetLight";
-    let dev = device7(ctx.dll(), API, this)?;
-    let found = dev.lights.iter().find(|(number, _, _)| *number == idx).map_or([0u32; 26], |(_, bits, _)| *bits);
-    write_words(ctx, API, data, &found)?;
+    let dev = device7(ctx.dll(), API, this.0)?;
+    let found = dev.lights.iter().find(|(number, _, _)| *number == idx.0).map_or([0u32; 26], |(_, bits, _)| *bits);
+    write_words(ctx, API, data.get(), &found)?;
     Ok(Reply::Return(DD_OK))
 }
 
 /// 光の番号を灯すか消すかにして DD_OK (d3d7light.golden の en)。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn light_enable(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, enable): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Index, Bool32)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn light_enable(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, enable): (ComObject, Index, Bool32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::LightEnable";
-    let dev = device7_mut(ctx.dll_mut(), API, this)?;
-    if let Some(entry) = dev.lights.iter_mut().find(|(number, _, _)| *number == idx) {
-        entry.2 = enable != 0;
+    let dev = device7_mut(ctx.dll_mut(), API, this.0)?;
+    if let Some(entry) = dev.lights.iter_mut().find(|(number, _, _)| *number == idx.0) {
+        entry.2 = enable.0 != 0;
     } else {
-        dev.lights.push((idx, [0u32; 26], enable != 0));
+        dev.lights.push((idx.0, [0u32; 26], enable.0 != 0));
     }
     Ok(Reply::Return(DD_OK))
 }
 
 /// 灯いていれば 0x80、消えていれば 0 を書く — 実機の RGB エミュレーションは。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn get_light_enable(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn get_light_enable(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetLightEnable";
-    let dev = device7(ctx.dll(), API, this)?;
-    let enabled = dev.lights.iter().any(|(number, _, lit)| *number == idx && *lit);
-    write_out(ctx, API, out, &u32::from(enabled).checked_mul(0x80).unwrap_or(0).to_le_bytes())?;
+    let dev = device7(ctx.dll(), API, this.0)?;
+    let enabled = dev.lights.iter().any(|(number, _, lit)| *number == idx.0 && *lit);
+    write_out(ctx, API, out.get(), &u32::from(enabled).checked_mul(0x80).unwrap_or(0).to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 /// # 契約
@@ -475,10 +477,10 @@ pub(in crate::win::ddraw) fn get_light_enable(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
 /// - 失敗: 変えうる ctx
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn compute_sphere_visibility(ctx: &mut Ctx<'_, '_, Ddraw>, (this, centers, radii, count, _flags, out): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, DataLength, Flags, Va)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn compute_sphere_visibility(ctx: &mut Ctx<'_, '_, Ddraw>, (this, centers, radii, count, _flags, out): (ComObject, Va, Va, DataLength, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::ComputeSphereVisibility";
-    let dev = device7(ctx.dll(), API, this)?;
+    let dev = device7(ctx.dll(), API, this.0)?;
     let total = combined_transform(dev);
     // 錐台の面をワールドの空間へ — 列の組み合わせ (v×m の行ベクトル規則)。
     // 内側は a·x+b·y+c·z+d >= 0。並びは左・右・上・下・前・奥 (実機のビットの順)
@@ -497,9 +499,9 @@ pub(in crate::win::ddraw) fn compute_sphere_visibility(ctx: &mut Ctx<'_, '_, Ddr
         combine(2, 1.0, 0.0),  // 前: z >= 0
         combine(2, -1.0, 1.0), // 奥: w - z >= 0
     ];
-    let n = crate::guest::host_len(count);
-    let cbytes = read_in(ctx, API, centers, count.checked_mul(12).unwrap_or(0))?;
-    let rbytes = read_in(ctx, API, radii, count.checked_mul(4).unwrap_or(0))?;
+    let n = crate::guest::host_len(count.0);
+    let cbytes = read_in(ctx, API, centers.get(), count.0.checked_mul(12).unwrap_or(0))?;
+    let rbytes = read_in(ctx, API, radii.get(), count.0.checked_mul(4).unwrap_or(0))?;
     let mut results = Vec::new();
     for at in 0..n {
         let cstart = at.saturating_mul(12);
@@ -528,7 +530,7 @@ pub(in crate::win::ddraw) fn compute_sphere_visibility(ctx: &mut Ctx<'_, '_, Ddr
         results.push(dword);
     }
     for (at, dword) in results.iter().enumerate() {
-        write_out(ctx, API, out.checked_add(u32::try_from(at).unwrap_or(0).checked_mul(4).unwrap_or(0)).unwrap_or(0), &dword.to_le_bytes())?;
+        write_out(ctx, API, out.get().checked_add(u32::try_from(at).unwrap_or(0).checked_mul(4).unwrap_or(0)).unwrap_or(0), &dword.to_le_bytes())?;
     }
     Ok(Reply::Return(DD_OK))
 }

@@ -1,6 +1,7 @@
 //! ddraw の関数の表、オブジェクトを引くこと、DirectDraw の作る方法。版と問い合わせは [`super::ask`]、参照の数は [`super::refs`]。
 //! 面・色表・クリッパの方法は [`super::surface`]、仮想関数の表は [`super::vtables`]。
 
+use crate::win::args::{ComObject, Flags, Param};
 use crate::win::cases::DdrawCase;
 use crate::win::abi::{self, Guest};
 
@@ -24,11 +25,11 @@ use super::query::surface_from_dc;
 
 /// 実装している ddraw の関数。
 pub static APIS: [Api; 5] = [
-    api!(Ddraw, "DirectDrawEnumerateA", direct_draw_enumerate_a),
-    api!(Ddraw, "DirectDrawCreate", direct_draw_create, loads Unmeasured),
-    api!(Ddraw, "DirectDrawCreateClipper", direct_draw_create_clipper, loads Unmeasured),
-    api!(Ddraw, "DirectDrawCreateEx", direct_draw_create_ex, loads Unmeasured),
-    api!(Ddraw, "GetSurfaceFromDC", surface_from_dc),
+    api!(Ddraw, "DirectDrawEnumerateA", typed direct_draw_enumerate_a),
+    api!(Ddraw, "DirectDrawCreate", typed direct_draw_create, loads Unmeasured),
+    api!(Ddraw, "DirectDrawCreateClipper", typed direct_draw_create_clipper, loads Unmeasured),
+    api!(Ddraw, "DirectDrawCreateEx", typed direct_draw_create_ex, loads Unmeasured),
+    api!(Ddraw, "GetSurfaceFromDC", typed surface_from_dc),
 ];
 
 /// 最初の表示の装置の説明 (Windows 実機 guest/ddenuma.golden・ddenuma.ja-golden。日本語は CP932 の「プライマリ ディスプレイ ドライバー」)。
@@ -59,14 +60,14 @@ pub(super) const fn primary_description(page: CodePage) -> &'static [u8] {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
-fn direct_draw_enumerate_a(ctx: &mut Ctx<'_, '_, Ddraw>, (callback, context): (u32, u32)) -> Result<Reply, End> {
-    if callback == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (Va, Param)) -> Result<Reply, End>)]
+fn direct_draw_enumerate_a(ctx: &mut Ctx<'_, '_, Ddraw>, (callback, context): (Va, Param)) -> Result<Reply, End> {
+    if callback.get() == 0 {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
     let description = primary_description(ctx.core().code_page);
-    let args = vec![Arg::Value(0), Arg::Block(description.to_vec()), Arg::Block(PRIMARY_NAME.to_vec()), Arg::Value(context)];
-    Ok(Reply::Call(Callback { target: callback, args, then: Then::Value(DD_OK) }))
+    let args = vec![Arg::Value(0), Arg::Block(description.to_vec()), Arg::Block(PRIMARY_NAME.to_vec()), Arg::Value(context.0)];
+    Ok(Reply::Call(Callback { target: callback.get(), args, then: Then::Value(DD_OK) }))
 }
 
 pub(super) const DD_OK: u32 = 0;
@@ -269,57 +270,57 @@ pub(super) fn clipper_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 }
 
 /// 本体の協調レベルのウィンドウを覚えて DD_OK。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hwnd, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Hwnd, Flags)) -> Result<Reply, End>)]
+pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hwnd, flags): (ComObject, Hwnd, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::SetCooperativeLevel";
     // 実機: DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN はどちらも受け付け、何度でも決め直せる。
-    let exclusive = match flags {
+    let exclusive = match flags.0 {
         DDSCL_NORMAL => false,
         f if f == DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN => true,
         _ => return Err(unsupported(API, DdrawCase::OtherCooperativeLevel)),
     };
     // 実機: DDSCL_NORMAL なら hWnd は NULL でよい (ddpal.golden)。
-    if hwnd != 0 && super::needs::window_of(ctx, Hwnd(hwnd)).is_none() {
+    if hwnd.0 != 0 && super::needs::window_of(ctx, Hwnd(hwnd.0)).is_none() {
         return Err(unsupported(API, DdrawCase::NotWindow));
     }
-    if hwnd == 0 && exclusive {
+    if hwnd.0 == 0 && exclusive {
         return Err(unsupported(API, DdrawCase::ExclusiveNullWindow));
     }
-    let device = device_mut(ctx.dll_mut(), API, this)?;
-    device.level = Some(Hwnd(hwnd));
+    let device = device_mut(ctx.dll_mut(), API, this.0)?;
+    device.level = Some(Hwnd(hwnd.0));
     device.exclusive = exclusive;
     Ok(Reply::Return(DD_OK))
 }
 
 /// 面は失われないので DD_OK。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn restore_all_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
-    device(ctx.dll(), "IDirectDraw7::RestoreAllSurfaces", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn restore_all_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
+    device(ctx.dll(), "IDirectDraw7::RestoreAllSurfaces", this.0)?;
     // システムメモリとビデオメモリの面は、表示の形式が変わらない限り失われない。
     Ok(Reply::Return(DD_OK))
 }
 
 /// DD_OK。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::TestCooperativeLevel";
-    if device(ctx.dll(), API, this)?.level.is_none() {
+    if device(ctx.dll(), API, this.0)?.level.is_none() {
         return Err(unsupported(API, DdrawCase::QueryBeforeCooperativeLevel));
     }
     Ok(Reply::Return(DD_OK))
 }
 
 /// ウィンドウを決めていないクリッパを作ったインターフェイスのものにし ([`owned_by`])、その番地を書いて DD_OK。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va, ComObject)) -> Result<Reply, End>)]
+pub(super) fn create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out, outer): (ComObject, Flags, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreateClipper";
-    device(ctx.dll(), API, this)?;
-    if flags != 0 || outer != 0 {
+    device(ctx.dll(), API, this.0)?;
+    if flags.0 != 0 || outer.0 != 0 {
         return Err(unsupported(API, DdrawCase::OtherFlagsOrAggregation));
     }
-    let owner = owned_by(ctx, API, this)?;
+    let owner = owned_by(ctx, API, this.0)?;
     let addr = new_object(ctx, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { owner: Some(owner), hwnd: None, list: None }))?;
-    write_out(ctx, API, out, &addr.to_le_bytes())?;
+    write_out(ctx, API, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -356,28 +357,28 @@ pub(super) const fn clipper_refusal(flags: u32, out: u32, outer: u32) -> Option<
 /// - 順序: 作ってから番地を書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn direct_draw_create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (flags, out, outer): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (Flags, Va, ComObject)) -> Result<Reply, End>)]
+fn direct_draw_create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (flags, out, outer): (Flags, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "DirectDrawCreateClipper";
-    match clipper_refusal(flags, out, outer) {
+    match clipper_refusal(flags.0, out.get(), outer.0) {
         Some(ClipperRefusal::Untouched(result)) => return Ok(Reply::Return(result)),
         Some(ClipperRefusal::Cleared(result)) => {
-            write_out(ctx, API, out, &0u32.to_le_bytes())?;
+            write_out(ctx, API, out.get(), &0u32.to_le_bytes())?;
             return Ok(Reply::Return(result));
         }
         None => {}
     }
     let addr = new_object(ctx, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { owner: None, hwnd: None, list: None }))?;
-    write_out(ctx, API, out, &addr.to_le_bytes())?;
+    write_out(ctx, API, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 
 /// 深さに応じた色数を読んだ色表を作ったインターフェイスのものにし ([`owned_by`])、その番地を書いて DD_OK。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, entries, out, outer): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va, Va, ComObject)) -> Result<Reply, End>)]
+pub(super) fn create_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, entries, out, outer): (ComObject, Flags, Va, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreatePalette";
-    device(ctx.dll(), API, this)?;
-    if outer != 0 {
+    device(ctx.dll(), API, this.0)?;
+    if outer.0 != 0 {
         return Err(unsupported(API, DdrawCase::Aggregation));
     }
     const DEPTHS: u32 = DDPCAPS_1BIT | DDPCAPS_2BIT | DDPCAPS_4BIT | DDPCAPS_8BIT;
@@ -385,22 +386,22 @@ pub(super) fn create_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, entries
     // 8BITENTRIES は 8 ビットで DDERR_INVALIDPARAMS。知らない旗も同じく DDERR_INVALIDPARAMS
     // (ddver.golden — 0x800 のみの呼び出しは v4・v2 とも 0x80070057)。
     const KNOWN: u32 = DEPTHS | DDPCAPS_8BITENTRIES | DDPCAPS_INITIALIZE | DDPCAPS_PRIMARYSURFACE | DDPCAPS_ALLOW256 | DDPCAPS_ALPHA;
-    let depths = flags & DEPTHS;
-    let invalid = flags & !KNOWN != 0
+    let depths = flags.0 & DEPTHS;
+    let invalid = flags.0 & !KNOWN != 0
         || depths.count_ones() != 1
-        || flags & DDPCAPS_PRIMARYSURFACE != 0
-        || (flags & DDPCAPS_ALLOW256 != 0 && flags & DDPCAPS_8BIT == 0)
-        || (flags & DDPCAPS_8BITENTRIES != 0 && flags & DDPCAPS_8BIT != 0);
+        || flags.0 & DDPCAPS_PRIMARYSURFACE != 0
+        || (flags.0 & DDPCAPS_ALLOW256 != 0 && flags.0 & DDPCAPS_8BIT == 0)
+        || (flags.0 & DDPCAPS_8BITENTRIES != 0 && flags.0 & DDPCAPS_8BIT != 0);
     if invalid {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
-    let colors = Palette::colors(flags);
-    let entries = if flags & DDPCAPS_8BITENTRIES != 0 {
-        Entries::Indices(read_in(ctx, API, entries, colors)?)
+    let colors = Palette::colors(flags.0);
+    let entries = if flags.0 & DDPCAPS_8BITENTRIES != 0 {
+        Entries::Indices(read_in(ctx, API, entries.get(), colors)?)
     } else {
-        let mut table = read_in(ctx, API, entries, colors.wrapping_mul(4))?.as_chunks::<4>().0.to_vec();
+        let mut table = read_in(ctx, API, entries.get(), colors.wrapping_mul(4))?.as_chunks::<4>().0.to_vec();
         // 実機: 8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。
-        if !Palette::writes(flags, 0) {
+        if !Palette::writes(flags.0, 0) {
             if let Some(first) = table.first_mut() {
                 *first = [0, 0, 0, first[3]];
             }
@@ -411,9 +412,9 @@ pub(super) fn create_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, entries
         Entries::Colors(table)
     };
     // 実機 (ddpal.golden): GetCaps は INITIALIZE と ALPHA を落とす。作るときに落としておく。
-    let caps = flags & !(DDPCAPS_INITIALIZE | DDPCAPS_ALPHA);
-    let owner = owned_by(ctx, API, this)?;
+    let caps = flags.0 & !(DDPCAPS_INITIALIZE | DDPCAPS_ALPHA);
+    let owner = owned_by(ctx, API, this.0)?;
     let addr = new_object(ctx, &IDIRECTDRAWPALETTE, Kind::Palette(Palette { owner, caps, entries }))?;
-    write_out(ctx, API, out, &addr.to_le_bytes())?;
+    write_out(ctx, API, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }

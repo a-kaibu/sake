@@ -1,5 +1,7 @@
 //! IDirect3DDevice7 の Clear と、メモリの頂点の列からの DrawPrimitive 系。
 
+use crate::guest::Va;
+use crate::win::args::{Color, ComObject, DataLength, Flags, Number, SingleBits, ValueType};
 use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, surface};
 use super::super::blit;
@@ -25,26 +27,26 @@ use crate::win::{Reply, state};
 /// - 失敗: 変えうる ctx — 帯を読んだり書いたりする途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, rects, flags, color, z, _stencil): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, DataLength, Va, Flags, Color, SingleBits, Number)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, rects, flags, color, z, _stencil): (ComObject, DataLength, Va, Flags, Color, SingleBits, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::Clear";
     const D3DCLEAR_TARGET: u32 = 1;
     const D3DCLEAR_ZBUFFER: u32 = 2;
     const D3DCLEAR_STENCIL: u32 = 4;
     const D3DERR_ZBUFFER_NOTPRESENT: u32 = 0x8876_0816;
-    if flags & !(D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL) != 0 {
+    if flags.0 & !(D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL) != 0 {
         return Err(unsupported(API, DdrawCase::OtherClearFlags));
     }
-    if flags & D3DCLEAR_STENCIL != 0 {
+    if flags.0 & D3DCLEAR_STENCIL != 0 {
         return Err(unsupported(API, DdrawCase::StencilClear));
     }
-    if flags & (D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER) == 0 {
+    if flags.0 & (D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER) == 0 {
         // 実機: フラグ 0 は E_INVALIDARG (d3d7draw.golden の clear-noflags)。
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let dev = device7(ctx.dll(), API, this)?;
+    let dev = device7(ctx.dll(), API, this.0)?;
     let surface_id = dev.surface;
-    let zsurface_id = if flags & D3DCLEAR_ZBUFFER != 0 {
+    let zsurface_id = if flags.0 & D3DCLEAR_ZBUFFER != 0 {
         let zsurface = surface(ctx.dll(), API, surface_id)?.zbuf();
         if zsurface.is_none() {
             return Ok(Reply::Return(D3DERR_ZBUFFER_NOTPRESENT));
@@ -58,14 +60,14 @@ pub(in crate::win::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, r
     };
     let target = surface(ctx.dll(), API, surface_id)?;
     let bounds = target.plane.bounds();
-    let color_raw = if flags & D3DCLEAR_TARGET != 0 {
-        Some(raster::clear_raw(target.format(), color).ok_or(unsupported(API, DdrawCase::ClearOtherTargetFormat))?)
+    let color_raw = if flags.0 & D3DCLEAR_TARGET != 0 {
+        Some(raster::clear_raw(target.format(), color.0).ok_or(unsupported(API, DdrawCase::ClearOtherTargetFormat))?)
     } else {
         None
     };
     // 深度は 0 から 1 を 65536 倍して切り捨て、両端に切り詰める
     // (実機: d3d7zbuf.golden — 0.5 は 0x8000、1.0 は 0xffff、0.0 は 0)。
-    let zf = f32::from_bits(z);
+    let zf = f32::from_bits(z.0);
     let depth_raw = if zf >= 1.0 {
         0xffff
     } else if zf > 0.0 {
@@ -76,12 +78,12 @@ pub(in crate::win::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, r
         0
     };
     let mut areas = Vec::new();
-    if count == 0 {
+    if count.0 == 0 {
         // 実機: 矩形の数 0 は描画先の全体を塗る (d3d7draw.golden の clear-zero)。
         areas.push(bounds);
     } else {
-        let bytes = read_in(ctx, API, rects, count.checked_mul(16).ok_or(crate::win::state("矩形の大きさ"))?)?;
-        for index in 0..usize::try_from(count).unwrap_or(usize::MAX) {
+        let bytes = read_in(ctx, API, rects.get(), count.0.checked_mul(16).ok_or(crate::win::state("矩形の大きさ"))?)?;
+        for index in 0..usize::try_from(count.0).unwrap_or(usize::MAX) {
             let at = index.checked_mul(16).ok_or(crate::win::state("矩形の番号"))?;
             let mut sixteen = [0u8; 16];
             sixteen.copy_from_slice(bytes.get(at..at.checked_add(16).ok_or(crate::win::state("矩形の大きさ"))?).ok_or(crate::win::state("矩形の読み"))?);
@@ -97,7 +99,7 @@ pub(in crate::win::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, r
             }
         }
     }
-    let target = color_raw.filter(|_| flags & D3DCLEAR_TARGET != 0).map(|raw| (surface_id, raw, "確かめた塗りつぶしができない"));
+    let target = color_raw.filter(|_| flags.0 & D3DCLEAR_TARGET != 0).map(|raw| (surface_id, raw, "確かめた塗りつぶしができない"));
     let depth = zsurface_id.map(|zid| (zid, depth_raw, "確かめた深度の塗りつぶしができない"));
     for area in areas {
         for (id, raw, broken) in [target, depth].into_iter().flatten() {
@@ -145,20 +147,27 @@ fn draw_tl_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: TlDrawArgs) -> Result<R
     render(ctx, api, this, primtype, &verts, None)
 }
 
-/// 三角形リスト (4) とストリップ (5) は頂点を読んで描画先へ三角形を塗る — 画素の中心は整数で、。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn draw_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, vertices, count, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice7::DrawPrimitive";
+/// 頂点の形 (FVF) で、画面座標の頂点と XYZ 系の頂点の描画に分ける。形が 0 なら E_FAIL。DrawPrimitive と DrawIndexedPrimitive で共有。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, XyzDrawArgs) -> Result<Reply, End>)]
+fn draw_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs) -> Result<Reply, End> {
     const D3DFVF_TLVERTEX: u32 = 0x1c4;
     const E_FAIL: u32 = 0x8000_4005;
-    if fvf == 0 {
-        device7(ctx.dll(), API, this)?;
-        return Ok(Reply::Return(E_FAIL));
+    let XyzDrawArgs { api, this, primtype, fvf, vertices, count, flags, indices } = args;
+    match fvf {
+        0 => {
+            device7(ctx.dll(), api, this)?;
+            Ok(Reply::Return(E_FAIL))
+        }
+        D3DFVF_TLVERTEX => draw_tl_primitive(ctx, TlDrawArgs { api, this, primtype, vertices, count, flags, indices }),
+        _ => draw_xyz_primitive(ctx, args),
     }
-    if fvf != D3DFVF_TLVERTEX {
-        return draw_xyz_primitive(ctx, XyzDrawArgs { api: API, this, primtype, fvf, vertices, count, flags, indices: None });
-    }
-    draw_tl_primitive(ctx, TlDrawArgs { api: API, this, primtype, vertices, count, flags, indices: None })
+}
+
+/// 三角形リスト (4) とストリップ (5) は頂点を読んで描画先へ三角形を塗る — 画素の中心は整数で、。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Flags, Va, DataLength, Flags)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn draw_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, vertices, count, flags): (ComObject, ValueType, Flags, Va, DataLength, Flags)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice7::DrawPrimitive";
+    draw_vertices(ctx, XyzDrawArgs { api: API, this: this.0, primtype: primtype.0, fvf: fvf.0, vertices: vertices.get(), count: count.0, flags: flags.0, indices: None })
 }
 
 /// # 契約
@@ -171,20 +180,10 @@ pub(in crate::win::ddraw) fn draw_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, (this,
 /// - 失敗: 変えうる ctx — 頂点か索引か帯の読み書きの途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, vertices, count, indices, index_count, flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Flags, Va, DataLength, Va, DataLength, Flags)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, vertices, count, indices, index_count, flags): (ComObject, ValueType, Flags, Va, DataLength, Va, DataLength, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawIndexedPrimitive";
-    const D3DFVF_TLVERTEX: u32 = 0x1c4;
-    const E_FAIL: u32 = 0x8000_4005;
-    if fvf == 0 {
-        device7(ctx.dll(), API, this)?;
-        return Ok(Reply::Return(E_FAIL));
-    }
-    let xyz = fvf != D3DFVF_TLVERTEX;
-    if xyz {
-        return draw_xyz_primitive(ctx, XyzDrawArgs { api: API, this, primtype, fvf, vertices, count, flags, indices: Some((indices, index_count)) });
-    }
-    draw_tl_primitive(ctx, TlDrawArgs { api: API, this, primtype, vertices, count, flags, indices: Some((indices, index_count)) })
+    draw_vertices(ctx, XyzDrawArgs { api: API, this: this.0, primtype: primtype.0, fvf: fvf.0, vertices: vertices.get(), count: count.0, flags: flags.0, indices: Some((indices.get(), index_count.0)) })
 }
 
 /// strided の描画に渡す引数の束。
@@ -236,10 +235,10 @@ fn draw_strided_xyz(ctx: &mut Ctx<'_, '_, Ddraw>, args: StridedDrawArgs) -> Resu
 /// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn draw_primitive_strided(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, data, count, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Flags, Va, DataLength, Flags)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn draw_primitive_strided(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, data, count, flags): (ComObject, ValueType, Flags, Va, DataLength, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawPrimitiveStrided";
-    draw_strided_xyz(ctx, StridedDrawArgs { api: API, this, primtype, fvf, data, count, flags, indices: None })
+    draw_strided_xyz(ctx, StridedDrawArgs { api: API, this: this.0, primtype: primtype.0, fvf: fvf.0, data: data.get(), count: count.0, flags: flags.0, indices: None })
 }
 
 /// # 契約
@@ -251,8 +250,8 @@ pub(in crate::win::ddraw) fn draw_primitive_strided(ctx: &mut Ctx<'_, '_, Ddraw>
 /// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn draw_indexed_primitive_strided(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, data, count, indices, index_count, flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Flags, Va, DataLength, Va, DataLength, Flags)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn draw_indexed_primitive_strided(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, data, count, indices, index_count, flags): (ComObject, ValueType, Flags, Va, DataLength, Va, DataLength, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawIndexedPrimitiveStrided";
-    draw_strided_xyz(ctx, StridedDrawArgs { api: API, this, primtype, fvf, data, count, flags, indices: Some((indices, index_count)) })
+    draw_strided_xyz(ctx, StridedDrawArgs { api: API, this: this.0, primtype: primtype.0, fvf: fvf.0, data: data.get(), count: count.0, flags: flags.0, indices: Some((indices.get(), index_count.0)) })
 }

@@ -4,6 +4,8 @@
 //! 大きさ欄の合わない構造は E_INVALIDARG (ddcaps.golden)。能力の値は参照機の答えを写す。
 //! GetDisplayMode は参照機の表示 (2560×1440・32bpp) を答える。GetFourCCCodes は DD_OK で個数を変えない。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, DataLength, Flags, Hdc, Millis, Number};
 use crate::win::cases::DdrawCase;
 use super::api::{DD_OK, DDERR_NOTFOUND, E_INVALIDARG, device, device_mut, laid_out, read_word, surface, write_out};
 use super::faces::{DrawVersion, SurfaceVersion};
@@ -108,15 +110,15 @@ fn fill_caps(out: &mut [u8], size: u32, table: &[(usize, u32)]) {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, driver, hel): (u32, u32, u32)) -> Result<Reply, End> {
-    device(ctx.dll(), API_CAPS, this)?;
-    if driver == 0 && hel == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, driver, hel): (ComObject, Va, Va)) -> Result<Reply, End> {
+    device(ctx.dll(), API_CAPS, this.0)?;
+    if driver.get() == 0 && hel.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     // 実機: 大きさの欄が 0x13c・0x16c・0x17c のいずれかでなければ E_INVALIDARG。先に両方確かめてから書く。
     let mut sides = Vec::new();
-    for (target, table) in [(driver, CAPS_DRIVER), (hel, CAPS_HEL)] {
+    for (target, table) in [(driver.get(), CAPS_DRIVER), (hel.get(), CAPS_HEL)] {
         if target != 0 {
             let size = read_word(ctx, API_CAPS, target)?;
             if !matches!(size, 0x13c | 0x16c | 0x17c) {
@@ -223,13 +225,13 @@ pub(super) fn mode_desc(mode: (u32, u32, u32), rate: u32, form: DescForm) -> Res
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetDisplayMode";
     // 実機の答え (ddcaps.golden): dwFlags=0x4100e。縦横と深さは SetDisplayMode で変わる (ddmode.golden)。
-    let mode = device(ctx.dll(), API, this)?.mode;
-    let form = draw_version(ctx.dll(), API, this)?.surface().form();
-    write_out(ctx, API, desc, &mode_desc(mode, NOW_RATE, form)?)?;
+    let mode = device(ctx.dll(), API, this.0)?.mode;
+    let form = draw_version(ctx.dll(), API, this.0)?.surface().form();
+    write_out(ctx, API, desc.get(), &mode_desc(mode, NOW_RATE, form)?)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -240,9 +242,9 @@ pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (u32,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_four_cc_codes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _count, _codes): (u32, u32, u32)) -> Result<Reply, End> {
-    device(ctx.dll(), "IDirectDraw7::GetFourCCCodes", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_four_cc_codes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _count, _codes): (ComObject, Va, Va)) -> Result<Reply, End> {
+    device(ctx.dll(), "IDirectDraw7::GetFourCCCodes", this.0)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -254,15 +256,15 @@ pub(super) fn get_four_cc_codes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _count, _co
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_available_vid_mem(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps, total, free): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_available_vid_mem(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps, total, free): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetAvailableVidMem";
-    device(ctx.dll(), API, this)?;
-    let caps_word = read_word(ctx, API, caps)?;
+    device(ctx.dll(), API, this.0)?;
+    let caps_word = read_word(ctx, API, caps.get())?;
     // 実機 (ddenum.golden): free は total よりちょうど 0xe10000 少ない。
     let (total_v, free_v) = if caps_word & 0x1000 != 0 { (0xffff_0000_u32, 0xff1e_0000_u32) } else { (0xc000_0000_u32, 0xbf1f_0000_u32) };
-    write_out(ctx, API, total, &total_v.to_le_bytes())?;
-    write_out(ctx, API, free, &free_v.to_le_bytes())?;
+    write_out(ctx, API, total.get(), &total_v.to_le_bytes())?;
+    write_out(ctx, API, free.get(), &free_v.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -273,11 +275,11 @@ pub(super) fn get_available_vid_mem(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps, t
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_scan_line(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_scan_line(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetScanLine";
-    device(ctx.dll(), API, this)?;
-    write_out(ctx, API, out, &0u32.to_le_bytes())?;
+    device(ctx.dll(), API, this.0)?;
+    write_out(ctx, API, out.get(), &0u32.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -288,11 +290,11 @@ pub(super) fn get_scan_line(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_vertical_blank_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_vertical_blank_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetVerticalBlankStatus";
-    device(ctx.dll(), API, this)?;
-    write_out(ctx, API, out, &0u32.to_le_bytes())?;
+    device(ctx.dll(), API, this.0)?;
+    write_out(ctx, API, out.get(), &0u32.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -347,11 +349,11 @@ const DEVICE_IDENTIFIER: &[(usize, u32)] = &[
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_monitor_frequency(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_monitor_frequency(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetMonitorFrequency";
-    device(ctx.dll(), API, this)?;
-    write_out(ctx, API, out, &0x64u32.to_le_bytes())?;
+    device(ctx.dll(), API, this.0)?;
+    write_out(ctx, API, out.get(), &0x64u32.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -362,13 +364,13 @@ pub(super) fn get_monitor_frequency(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_gdi_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_gdi_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetGDISurface";
-    let Some(primary) = device(ctx.dll(), API, this)?.primary else { return Ok(Reply::Return(DDERR_NOTFOUND)) };
-    let version = draw_version(ctx.dll(), API, this)?;
+    let Some(primary) = device(ctx.dll(), API, this.0)?.primary else { return Ok(Reply::Return(DDERR_NOTFOUND)) };
+    let version = draw_version(ctx.dll(), API, this.0)?;
     let face = if version.held() { surface_face(ctx, API, primary, version.surface())? } else { primary };
-    lend(ctx, API, out, face)?;
+    lend(ctx, API, out.get(), face)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -379,9 +381,9 @@ pub(super) fn get_gdi_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn flip_to_gdi_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
-    device(ctx.dll(), "IDirectDraw7::FlipToGDISurface", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn flip_to_gdi_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
+    device(ctx.dll(), "IDirectDraw7::FlipToGDISurface", this.0)?;
     Ok(Reply::Return(0x8876_00ff))
 }
 
@@ -410,19 +412,19 @@ fn surface_of_dc(ddraw: &Ddraw, hdc: u32) -> Option<u32> {
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_surface_from_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hdc, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Hdc, Va)) -> Result<Reply, End>)]
+pub(super) fn get_surface_from_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hdc, out): (ComObject, Hdc, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetSurfaceFromDC";
-    let version = draw_version(ctx.dll(), API, this)?.of_dc_surface();
-    if out == 0 {
+    let version = draw_version(ctx.dll(), API, this.0)?.of_dc_surface();
+    if out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let Some(core) = surface_of_dc(ctx.dll(), hdc) else {
-        write_out(ctx, API, out, &[0; 4])?;
+    let Some(core) = surface_of_dc(ctx.dll(), hdc.0) else {
+        write_out(ctx, API, out.get(), &[0; 4])?;
         return Ok(Reply::Return(DDERR_NOTFOUND));
     };
     let face = surface_face(ctx, API, core, version)?;
-    lend(ctx, API, out, face)?;
+    lend(ctx, API, out.get(), face)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -437,19 +439,19 @@ pub(super) fn get_surface_from_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hdc, out)
 /// - 順序: 画面の DC を用意してから面を渡す
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn surface_from_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (hdc, out, device_dc): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (Hdc, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn surface_from_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (hdc, out, device_dc): (Hdc, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetSurfaceFromDC";
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if device_dc == 0 {
-        write_out(ctx, API, out, &[0; 4])?;
+    if device_dc.get() == 0 {
+        write_out(ctx, API, out.get(), &[0; 4])?;
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let Some(core) = surface_of_dc(ctx.dll(), hdc) else {
-        write_out(ctx, API, out, &[0; 4])?;
-        write_out(ctx, API, device_dc, &[0; 4])?;
+    let Some(core) = surface_of_dc(ctx.dll(), hdc.0) else {
+        write_out(ctx, API, out.get(), &[0; 4])?;
+        write_out(ctx, API, device_dc.get(), &[0; 4])?;
         return Ok(Reply::Return(DDERR_NOTFOUND));
     };
     let maker = surface(ctx.dll(), API, core)?.owner.face;
@@ -460,8 +462,8 @@ pub(super) fn surface_from_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (hdc, out, device_dc
     };
     device_mut(ctx.dll_mut(), API, maker)?.screen_dc = Some(screen);
     let face = surface_face(ctx, API, core, SurfaceVersion::First)?;
-    lend(ctx, API, out, face)?;
-    write_out(ctx, API, device_dc, &screen.to_le_bytes())?;
+    lend(ctx, API, out.get(), face)?;
+    write_out(ctx, API, device_dc.get(), &screen.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -473,21 +475,21 @@ pub(super) fn surface_from_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (hdc, out, device_dc
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_device_identifier(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, _flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Flags)) -> Result<Reply, End>)]
+pub(super) fn get_device_identifier(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, _flags): (ComObject, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetDeviceIdentifier";
-    device(ctx.dll(), API, this)?;
-    if out == 0 {
+    device(ctx.dll(), API, this.0)?;
+    if out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     // 大きさの欄の無い構造。IDirectDraw7 だけが、最後に dwWHQLLevel を持つ (ddlisted.golden)。
-    let size = match draw_version(ctx.dll(), API, this)? {
+    let size = match draw_version(ctx.dll(), API, this.0)? {
         DrawVersion::First | DrawVersion::Second | DrawVersion::Fourth => 0x428,
         DrawVersion::Seventh => 0x42c,
     };
     let mut bytes = vec![0u8; crate::guest::host_len(size)];
     fill_caps(&mut bytes, size, DEVICE_IDENTIFIER);
-    write_out(ctx, API, out, &bytes)?;
+    write_out(ctx, API, out.get(), &bytes)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -499,22 +501,22 @@ pub(super) fn get_device_identifier(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, _f
 /// - 失敗: 何も変えない @test(sake::guests ddmode::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width, height, bpp, refresh, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Number, Number, Number, Number, Flags)) -> Result<Reply, End>)]
+pub(super) fn set_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width, height, bpp, refresh, flags): (ComObject, Number, Number, Number, Number, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::SetDisplayMode";
-    device(ctx.dll(), API, this)?;
+    device(ctx.dll(), API, this.0)?;
     // 実機: flags は STANDARDVGAMODE (1) まで通り、未知のビットは E_INVALIDARG (ddmode.golden の sdm-flagx)。
-    if flags & !1 != 0 {
+    if flags.0 & !1 != 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if refresh != 0 {
+    if refresh.0 != 0 {
         return Err(unsupported(API, DdrawCase::RefreshRate));
     }
     // 実機: 列挙するモードに無い幅・高さ・深さは E_NOTIMPL (0x80004001 — sdm-w0/h0/bpp0/bpp12/huge/bogus)。
-    if !MODES.contains(&(width, height, bpp)) {
+    if !MODES.contains(&(width.0, height.0, bpp.0)) {
         return Ok(Reply::Return(0x8000_4001));
     }
-    device_mut(ctx.dll_mut(), API, this)?.mode = (width, height, bpp);
+    device_mut(ctx.dll_mut(), API, this.0)?.mode = (width.0, height.0, bpp.0);
     Ok(Reply::Return(DD_OK))
 }
 
@@ -527,9 +529,9 @@ pub(super) fn set_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width, heigh
 /// - 失敗: 何も変えない @test(sake::guests ddlegacy::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_display_mode_first(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width, height, bpp): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    set_display_mode(ctx, (this, width, height, bpp, 0, 0))
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Number, Number, Number)) -> Result<Reply, End>)]
+pub(super) fn set_display_mode_first(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width, height, bpp): (ComObject, Number, Number, Number)) -> Result<Reply, End> {
+    set_display_mode(ctx, (this, width, height, bpp, Number(0), Flags(0)))
 }
 
 /// # 契約
@@ -539,11 +541,11 @@ pub(super) fn set_display_mode_first(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn restore_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn restore_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::RestoreDisplayMode";
-    device(ctx.dll(), API, this)?;
-    device_mut(ctx.dll_mut(), API, this)?.mode = (2560, 1440, 32);
+    device(ctx.dll(), API, this.0)?;
+    device_mut(ctx.dll_mut(), API, this.0)?.mode = (2560, 1440, 32);
     Ok(Reply::Return(DD_OK))
 }
 
@@ -554,10 +556,10 @@ pub(super) fn restore_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn initialize_dd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _guid): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn initialize_dd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _guid): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::Initialize";
-    device(ctx.dll(), API, this)?;
+    device(ctx.dll(), API, this.0)?;
     // 実機: GUID に関わらず 0x88760005 (ddrest.golden)。
     Ok(Reply::Return(0x8876_0005))
 }
@@ -569,11 +571,11 @@ pub(super) fn initialize_dd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _guid): (u32, u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn compact(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn compact(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::Compact";
     // 実機: 排他でないとき 0x887600e1 (ddrest.golden)。
-    if device(ctx.dll(), API, this)?.exclusive {
+    if device(ctx.dll(), API, this.0)?.exclusive {
         Ok(Reply::Return(DD_OK))
     } else {
         Ok(Reply::Return(0x8876_00e1))
@@ -587,24 +589,24 @@ pub(super) fn compact(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<R
 /// - 失敗: 変えうる ctx — 面を作った後や番地を書く途中で止まる @test(sake::guests ddrest::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn duplicate_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surf, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn duplicate_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surf, out): (ComObject, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::DuplicateSurface";
-    device(ctx.dll(), API, this)?;
-    if surf == 0 || out == 0 {
+    device(ctx.dll(), API, this.0)?;
+    if surf.0 == 0 || out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let version = draw_version(ctx.dll(), API, this)?.surface();
-    let original = surface(ctx.dll(), API, surf)?;
+    let version = draw_version(ctx.dll(), API, this.0)?.surface();
+    let original = surface(ctx.dll(), API, surf.0)?;
     if original.is(DDSCAPS_PRIMARYSURFACE) {
         return Ok(Reply::Return(DDERR_CANTDUPLICATE));
     }
     if !original.links.all().is_empty() || matches!(original.chain, Chain::Back { .. } | Chain::Part { .. }) {
         return Err(unsupported(API, DdrawCase::DuplicateWithAttachments));
     }
-    let copy = original.duplicate(this, version);
+    let copy = original.duplicate(this.0, version);
     let addr = new_object(ctx, version.interface(), Kind::Surface(Box::new(copy)))?;
-    write_out(ctx, API, out, &addr.to_le_bytes())?;
+    write_out(ctx, API, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -615,11 +617,11 @@ pub(super) fn duplicate_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surf, out):
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn start_mode_test(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _modes, _count, _flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, DataLength, Flags)) -> Result<Reply, End>)]
+pub(super) fn start_mode_test(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _modes, _count, _flags): (ComObject, Va, DataLength, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::StartModeTest";
     // 実機: 排他でないとき NULL でも flags でも 0x887602b4 (ddrest.golden)。排他での試験は測っていない。
-    if device(ctx.dll(), API, this)?.exclusive {
+    if device(ctx.dll(), API, this.0)?.exclusive {
         return Err(unsupported(API, DdrawCase::ExclusiveTestMode));
     }
     Ok(Reply::Return(0x8876_02b4))
@@ -632,11 +634,11 @@ pub(super) fn start_mode_test(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _modes, _coun
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn evaluate_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _flags, _timeout): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Millis)) -> Result<Reply, End>)]
+pub(super) fn evaluate_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _flags, _timeout): (ComObject, Flags, Millis)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::EvaluateMode";
     // 実機: 排他でないとき flags 0 でも 1 でも E_INVALIDARG、timeout は変わらない (ddrest.golden)。排他での評価は測っていない。
-    if device(ctx.dll(), API, this)?.exclusive {
+    if device(ctx.dll(), API, this.0)?.exclusive {
         return Err(unsupported(API, DdrawCase::ExclusiveEvaluate));
     }
     Ok(Reply::Return(E_INVALIDARG))

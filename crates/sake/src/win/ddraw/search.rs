@@ -2,6 +2,8 @@
 //!
 //! 規則は Windows 実機の出力 (guest/ddlisted.golden・guest/ddsearch.golden・guest/ddfound.golden)。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, Flags, Param};
 use super::api::{DD_OK, DDERR_INVALIDCAPS, DDSD_BACKBUFFERCOUNT, DDSD_CAPS, DDSD_HEIGHT, DDSD_PIXELFORMAT, DDSD_WIDTH, E_INVALIDARG, read_in, read_word, surface};
 use super::create::{Body, DDSD_CKSRCBLT, DDSD_KEPT, DDSD_MIPMAPCOUNT, DDSD_TEXTURESTAGE, KNOWN_CAPS3, plan};
 use super::desc::{DESC_LEN, Layout, PixelFormat, SurfaceDesc};
@@ -283,29 +285,29 @@ pub(super) fn call_surface(ctx: &mut Ctx<'_, '_, Ddraw>, mut walk: Box<Walk>) ->
 /// - 失敗: 変えうる ctx — 記述を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, context, target): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let draw = draw_version(ctx.dll(), API_ENUM, this)?;
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va, Param, Va)) -> Result<Reply, End>)]
+pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, context, target): (ComObject, Flags, Va, Param, Va)) -> Result<Reply, End> {
+    let draw = draw_version(ctx.dll(), API_ENUM, this.0)?;
     let version = draw.surface();
     let form = version.form();
-    let Some(search) = Search::of_flags(flags) else { return Ok(Reply::Return(E_INVALIDARG)) };
-    if target == 0 || desc == 0 && search != Search::All || desc != 0 && read_word(ctx, API_ENUM, desc)? != form.size() {
+    let Some(search) = Search::of_flags(flags.0) else { return Ok(Reply::Return(E_INVALIDARG)) };
+    if target.get() == 0 || desc.get() == 0 && search != Search::All || desc.get() != 0 && read_word(ctx, API_ENUM, desc.get())? != form.size() {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     // DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並びなので、後ろの欄を 0 にして読む。
-    let mut bytes = if desc == 0 { Vec::new() } else { read_in(ctx, API_ENUM, desc, form.size())? };
+    let mut bytes = if desc.get() == 0 { Vec::new() } else { read_in(ctx, API_ENUM, desc.get(), form.size())? };
     bytes.resize(host_len(DESC_LEN), 0);
     let asked = SurfaceDesc::read(&bytes)?;
     if let Err(error) = search.accepts(&asked) {
         return Ok(Reply::Return(error));
     }
     if search == Search::Creatable {
-        let rest = Rest::Creatable(creatable(ctx, this, draw, &asked)?);
-        return call_surface(ctx, Box::new(Walk { target, context, version, rest }));
+        let rest = Rest::Creatable(creatable(ctx, this.0, draw, &asked)?);
+        return call_surface(ctx, Box::new(Walk { target: target.get(), context: context.0, version, rest }));
     }
     // 実機: 面は作ったのと逆の順で並ぶ (ddcaps.golden — 先に 3D の面)。
     let mut surfaces = Vec::new();
-    for at in children(ctx.dll(), core_of(ctx.dll(), this)).into_iter().rev() {
+    for at in children(ctx.dll(), core_of(ctx.dll(), this.0)).into_iter().rev() {
         let Kind::Surface(made) = super::api::kind(ctx.dll(), API_ENUM, at)? else { continue };
         let wanted = match search {
             Search::Match => answers(&asked, &describe(made, 0, form)),
@@ -316,7 +318,7 @@ pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, co
             surfaces.push(at);
         }
     }
-    let walk = Box::new(Walk::new(ctx.dll(), target, context, version, &surfaces)?);
+    let walk = Box::new(Walk::new(ctx.dll(), target.get(), context.0, version, &surfaces)?);
     call_surface(ctx, walk)
 }
 
