@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{SidKind};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -20,8 +21,8 @@ use super::memory::{MOST_SUB_AUTHORITIES, place_sid, read_valid};
 
 /// 決まった SID の関数。
 pub static APIS: [Api; 2] = [
-    api!(Advapi32, "CreateWellKnownSid", create_well_known_sid),
-    api!(Advapi32, "IsWellKnownSid", is_well_known_sid),
+    api!(Advapi32, "CreateWellKnownSid", typed create_well_known_sid),
+    api!(Advapi32, "IsWellKnownSid", typed is_well_known_sid),
 ];
 
 /// 種類の SID の決まり方。
@@ -256,8 +257,8 @@ fn matches(known: Known, kind: u32, sid: &[u8]) -> bool {
 /// - 失敗: 変えうる ctx — SID を書いた後で大きさを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, Va, Va, Va)) -> Result<Reply, End>)]
-fn create_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (kind, domain, sid, size): (u32, Va, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (SidKind, Va, Va, Va)) -> Result<Reply, End>)]
+fn create_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (kind, domain, sid, size): (SidKind, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "CreateWellKnownSid";
     let room = match ctx.read_or_raise::<u32>(size)? {
         Ok(room) => room,
@@ -271,7 +272,7 @@ fn create_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (kind, domain, sid, si
         };
         Some(base)
     };
-    let Some(bytes) = made(known(kind), base.as_deref()) else {
+    let Some(bytes) = made(known(kind.0), base.as_deref()) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
     let need = crate::guest::len32(bytes.len()).ok_or(unsupported(API, Advapi32Case::UnwritableReceiver))?;
@@ -300,10 +301,10 @@ fn create_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (kind, domain, sid, si
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32)) -> Result<Reply, End>)]
-fn is_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, kind): (Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, SidKind)) -> Result<Reply, End>)]
+fn is_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, kind): (Va, SidKind)) -> Result<Reply, End> {
     match read_valid(ctx, sid)? {
-        Some(bytes) => ctx.fail(WinError::SUCCESS, if matches(known(kind), kind, &bytes) { TRUE } else { FALSE }),
+        Some(bytes) => ctx.fail(WinError::SUCCESS, if matches(known(kind.0), kind.0, &bytes) { TRUE } else { FALSE }),
         None => Ok(Reply::Return(FALSE)),
     }
 }

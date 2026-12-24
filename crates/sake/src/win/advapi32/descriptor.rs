@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Bool32, Revision};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -19,17 +20,17 @@ use crate::win::error::WinError;
 
 /// セキュリティ記述子の関数。
 pub static APIS: [Api; 11] = [
-    api!(Advapi32, "GetSecurityDescriptorControl", get_security_descriptor_control),
-    api!(Advapi32, "GetSecurityDescriptorDacl", get_security_descriptor_dacl),
-    api!(Advapi32, "GetSecurityDescriptorGroup", get_security_descriptor_group),
-    api!(Advapi32, "GetSecurityDescriptorLength", get_security_descriptor_length),
-    api!(Advapi32, "GetSecurityDescriptorOwner", get_security_descriptor_owner),
-    api!(Advapi32, "InitializeSecurityDescriptor", initialize_security_descriptor),
-    api!(Advapi32, "IsValidSecurityDescriptor", is_valid_security_descriptor),
-    api!(Advapi32, "SetSecurityDescriptorDacl", set_security_descriptor_dacl),
-    api!(Advapi32, "SetSecurityDescriptorGroup", set_security_descriptor_group),
-    api!(Advapi32, "SetSecurityDescriptorOwner", set_security_descriptor_owner),
-    api!(Advapi32, "SetSecurityDescriptorSacl", set_security_descriptor_sacl),
+    api!(Advapi32, "GetSecurityDescriptorControl", typed get_security_descriptor_control),
+    api!(Advapi32, "GetSecurityDescriptorDacl", typed get_security_descriptor_dacl),
+    api!(Advapi32, "GetSecurityDescriptorGroup", typed get_security_descriptor_group),
+    api!(Advapi32, "GetSecurityDescriptorLength", typed get_security_descriptor_length),
+    api!(Advapi32, "GetSecurityDescriptorOwner", typed get_security_descriptor_owner),
+    api!(Advapi32, "InitializeSecurityDescriptor", typed initialize_security_descriptor),
+    api!(Advapi32, "IsValidSecurityDescriptor", typed is_valid_security_descriptor),
+    api!(Advapi32, "SetSecurityDescriptorDacl", typed set_security_descriptor_dacl),
+    api!(Advapi32, "SetSecurityDescriptorGroup", typed set_security_descriptor_group),
+    api!(Advapi32, "SetSecurityDescriptorOwner", typed set_security_descriptor_owner),
+    api!(Advapi32, "SetSecurityDescriptorSacl", typed set_security_descriptor_sacl),
 ];
 
 /// 記述子の版 (SECURITY_DESCRIPTOR_REVISION)。
@@ -288,9 +289,9 @@ fn put_head(ctx: &mut Ctx<'_, '_, Advapi32>, at: Va, head: Head) -> Result<Reply
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32)) -> Result<Reply, End>)]
-fn initialize_security_descriptor(ctx: &mut Ctx<'_, '_, Advapi32>, (at, revision): (Va, u32)) -> Result<Reply, End> {
-    if revision != u32::from(REVISION) {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision)) -> Result<Reply, End>)]
+fn initialize_security_descriptor(ctx: &mut Ctx<'_, '_, Advapi32>, (at, revision): (Va, Revision)) -> Result<Reply, End> {
+    if revision.0 != u32::from(REVISION) {
         return ctx.fail(WinError::UNKNOWN_REVISION, FALSE);
     }
     put_head(ctx, at, Head { revision: REVISION, extra: 0, control: 0, owner: 0, group: 0, sacl: 0, dacl: 0 })
@@ -303,10 +304,10 @@ fn initialize_security_descriptor(ctx: &mut Ctx<'_, '_, Advapi32>, (at, revision
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32, u32)) -> Result<Reply, End>)]
-fn set_security_descriptor_owner(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defaulted): (Va, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, Bool32)) -> Result<Reply, End>)]
+fn set_security_descriptor_owner(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defaulted): (Va, Va, Bool32)) -> Result<Reply, End> {
     match settable_head(ctx, at)? {
-        Ok(head) => put_head(ctx, at, Head { owner: sid, control: marked(head.control, OWNER_DEFAULTED, defaulted != 0), ..head }),
+        Ok(head) => put_head(ctx, at, Head { owner: sid.get(), control: marked(head.control, OWNER_DEFAULTED, defaulted.0 != 0), ..head }),
         Err(reply) => Ok(reply),
     }
 }
@@ -333,10 +334,10 @@ fn get_security_descriptor_owner(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defa
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32, u32)) -> Result<Reply, End>)]
-fn set_security_descriptor_group(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defaulted): (Va, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, Bool32)) -> Result<Reply, End>)]
+fn set_security_descriptor_group(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defaulted): (Va, Va, Bool32)) -> Result<Reply, End> {
     match settable_head(ctx, at)? {
-        Ok(head) => put_head(ctx, at, Head { group: sid, control: marked(head.control, GROUP_DEFAULTED, defaulted != 0), ..head }),
+        Ok(head) => put_head(ctx, at, Head { group: sid.get(), control: marked(head.control, GROUP_DEFAULTED, defaulted.0 != 0), ..head }),
         Err(reply) => Ok(reply),
     }
 }
@@ -363,10 +364,10 @@ fn get_security_descriptor_group(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defa
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_security_descriptor_dacl(ctx: &mut Ctx<'_, '_, Advapi32>, (at, present, acl, defaulted): (Va, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Bool32, Va, Bool32)) -> Result<Reply, End>)]
+fn set_security_descriptor_dacl(ctx: &mut Ctx<'_, '_, Advapi32>, (at, present, acl, defaulted): (Va, Bool32, Va, Bool32)) -> Result<Reply, End> {
     match settable_head(ctx, at)? {
-        Ok(head) => put_head(ctx, at, head.with_list(List::Dacl, (present != 0).then_some(acl), defaulted != 0)),
+        Ok(head) => put_head(ctx, at, head.with_list(List::Dacl, (present.0 != 0).then_some(acl.get()), defaulted.0 != 0)),
         Err(reply) => Ok(reply),
     }
 }
@@ -378,10 +379,10 @@ fn set_security_descriptor_dacl(ctx: &mut Ctx<'_, '_, Advapi32>, (at, present, a
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_security_descriptor_sacl(ctx: &mut Ctx<'_, '_, Advapi32>, (at, present, acl, defaulted): (Va, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Bool32, Va, Bool32)) -> Result<Reply, End>)]
+fn set_security_descriptor_sacl(ctx: &mut Ctx<'_, '_, Advapi32>, (at, present, acl, defaulted): (Va, Bool32, Va, Bool32)) -> Result<Reply, End> {
     match settable_head(ctx, at)? {
-        Ok(head) => put_head(ctx, at, head.with_list(List::Sacl, (present != 0).then_some(acl), defaulted != 0)),
+        Ok(head) => put_head(ctx, at, head.with_list(List::Sacl, (present.0 != 0).then_some(acl.get()), defaulted.0 != 0)),
         Err(reply) => Ok(reply),
     }
 }

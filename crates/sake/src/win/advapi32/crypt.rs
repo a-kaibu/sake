@@ -6,6 +6,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::win::ctx::Capacity;
+use crate::win::args::{AlgorithmId, Flags, Hcrypt, InfoClass};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -24,14 +26,14 @@ mod provider;
 
 /// 暗号のサービスの関数。
 pub static APIS: [Api; 8] = [
-    api!(Advapi32, "CryptAcquireContextA", crypt_acquire_context_a, loads CryptProvider),
-    api!(Advapi32, "CryptAcquireContextW", crypt_acquire_context_w, loads CryptProvider),
-    api!(Advapi32, "CryptGenRandom", crypt_gen_random),
-    api!(Advapi32, "CryptReleaseContext", crypt_release_context),
-    api!(Advapi32, "CryptCreateHash", crypt_create_hash),
-    api!(Advapi32, "CryptHashData", crypt_hash_data),
-    api!(Advapi32, "CryptGetHashParam", crypt_get_hash_param),
-    api!(Advapi32, "CryptDestroyHash", crypt_destroy_hash),
+    api!(Advapi32, "CryptAcquireContextA", typed crypt_acquire_context_a, loads CryptProvider),
+    api!(Advapi32, "CryptAcquireContextW", typed crypt_acquire_context_w, loads CryptProvider),
+    api!(Advapi32, "CryptGenRandom", typed crypt_gen_random),
+    api!(Advapi32, "CryptReleaseContext", typed crypt_release_context),
+    api!(Advapi32, "CryptCreateHash", typed crypt_create_hash),
+    api!(Advapi32, "CryptHashData", typed crypt_hash_data),
+    api!(Advapi32, "CryptGetHashParam", typed crypt_get_hash_param),
+    api!(Advapi32, "CryptDestroyHash", typed crypt_destroy_hash),
 ];
 
 /// CryptReleaseContext の、測った 0 でない旗。
@@ -72,6 +74,11 @@ pub struct Crypt {
 }
 
 impl Crypt {
+    /// `handle` が開いている提供者か。
+    fn is_provider(&self, handle: Hcrypt) -> bool {
+        matches!(self.held.get(&handle.0), Some(Held::Provider))
+    }
+
     /// `held` に新しいハンドルを付ける。
     ///
     /// # 契約
@@ -184,9 +191,9 @@ const fn room_for(data: u32, room: u32, need: u32) -> Room {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地とハンドルはどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, u32, u32) -> Result<Reply, End>)]
-fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, out: u32, handle: u32) -> Result<Reply, End> {
-    match ctx.write_or_raise(Va::new(out), &handle.to_le_bytes())? {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va, u32) -> Result<Reply, End>)]
+fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, out: Va, handle: u32) -> Result<Reply, End> {
+    match ctx.write_or_raise(out, &handle.to_le_bytes())? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(reply) => Ok(reply),
     }
@@ -199,21 +206,21 @@ fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, out: u32, handle: u32) -> Result<Re
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。提供者は旗 1 のときだけ閉じている
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32)) -> Result<Reply, End>)]
-fn crypt_release_context(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, Flags)) -> Result<Reply, End>)]
+fn crypt_release_context(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, flags): (Hcrypt, Flags)) -> Result<Reply, End> {
     const API: &str = "CryptReleaseContext";
-    if !matches!(flags, 0 | RELEASE_FLAG) {
+    if !matches!(flags.0, 0 | RELEASE_FLAG) {
         return Err(unsupported(API, Advapi32Case::CryptFlags));
     }
     let held = &ctx.dll().crypt.held;
-    if !matches!(held.get(&provider), Some(Held::Provider)) {
-        return Bad::of(provider).answer(ctx, API);
+    if !ctx.dll().crypt.is_provider(provider) {
+        return Bad::of(provider.0).answer(ctx, API);
     }
-    if held.values().any(|held| matches!(held, Held::Hash { provider: owner, .. } if *owner == provider)) {
+    if held.values().any(|held| matches!(held, Held::Hash { provider: owner, .. } if *owner == provider.0)) {
         return Err(unsupported(API, Advapi32Case::ReleaseWithOpenHash));
     }
-    ctx.dll_mut().crypt.held.remove(&provider);
-    if flags == RELEASE_FLAG {
+    ctx.dll_mut().crypt.held.remove(&provider.0);
+    if flags.0 == RELEASE_FLAG {
         return ctx.fail(WinError::BAD_FLAGS, FALSE);
     }
     Ok(Reply::Return(TRUE))
@@ -226,20 +233,20 @@ fn crypt_release_context(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, flags): (u3
 /// - 失敗: 変えうる ctx — 最後のエラーかハンドルを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn crypt_create_hash(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, alg, key, flags, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, AlgorithmId, Hcrypt, Flags, Va)) -> Result<Reply, End>)]
+fn crypt_create_hash(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, alg, key, flags, out): (Hcrypt, AlgorithmId, Hcrypt, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "CryptCreateHash";
-    let Some(algorithm) = Algorithm::of(alg).filter(|_| key == 0) else {
+    let Some(algorithm) = Algorithm::of(alg.0).filter(|_| key.0 == 0) else {
         return Err(unsupported(API, Advapi32Case::OtherHashAlgorithm));
     };
-    if flags != 0 {
+    if flags.0 != 0 {
         return Err(unsupported(API, Advapi32Case::CryptFlags));
     }
-    if !matches!(ctx.dll().crypt.held.get(&provider), Some(Held::Provider)) {
-        return Bad::of(provider).answer(ctx, API);
+    if !ctx.dll().crypt.is_provider(provider) {
+        return Bad::of(provider.0).answer(ctx, API);
     }
     let crypt = &mut ctx.dll_mut().crypt;
-    let handle = crypt.open(Held::Hash { provider, hashing: Hashing::new(algorithm) })?;
+    let handle = crypt.open(Held::Hash { provider: provider.0, hashing: Hashing::new(algorithm) })?;
     if !core::mem::replace(&mut crypt.hashed, true) {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
@@ -253,24 +260,24 @@ fn crypt_create_hash(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, alg, key, flags
 /// - 失敗: 変えうる ctx — 最後のエラーを書くか読む途中で止まる。ハッシュは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn crypt_hash_data(ctx: &mut Ctx<'_, '_, Advapi32>, (hash, data, size, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, Va, Capacity, Flags)) -> Result<Reply, End>)]
+fn crypt_hash_data(ctx: &mut Ctx<'_, '_, Advapi32>, (hash, data, size, flags): (Hcrypt, Va, Capacity, Flags)) -> Result<Reply, End> {
     const API: &str = "CryptHashData";
-    if flags != 0 {
+    if flags.0 != 0 {
         return Err(unsupported(API, Advapi32Case::CryptFlags));
     }
-    match ctx.dll_mut().crypt.hash(hash) {
+    match ctx.dll_mut().crypt.hash(hash.0) {
         Err(bad) => return bad.answer(ctx, API),
-        Ok(_) if size == 0 => return Ok(Reply::Return(TRUE)),
+        Ok(_) if size.0 == 0 => return Ok(Reply::Return(TRUE)),
         Ok(hashing) if hashing.finished() => return ctx.fail(WinError::BAD_HASH_STATE, FALSE),
         Ok(_) => {}
     }
     let at = ctx.at();
-    let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| state("データの長さ"))?];
-    if let Err(reply) = abi::read_into(ctx.process(), ctx.env(), Va::new(data), &mut bytes).or_raise(at)? {
+    let mut bytes = vec![0u8; usize::try_from(size.0).map_err(|_| state("データの長さ"))?];
+    if let Err(reply) = abi::read_into(ctx.process(), ctx.env(), data, &mut bytes).or_raise(at)? {
         return Ok(reply);
     }
-    if let Ok(hashing) = ctx.dll_mut().crypt.hash(hash) {
+    if let Ok(hashing) = ctx.dll_mut().crypt.hash(hash.0) {
         hashing.add(&bytes);
     }
     Ok(Reply::Return(TRUE))
@@ -283,39 +290,39 @@ fn crypt_hash_data(ctx: &mut Ctx<'_, '_, Advapi32>, (hash, data, size, flags): (
 /// - 失敗: 変えうる ctx — 値か大きさか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn crypt_get_hash_param(ctx: &mut Ctx<'_, '_, Advapi32>, (hash, which, data, size, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, InfoClass, Va, Va, Flags)) -> Result<Reply, End>)]
+fn crypt_get_hash_param(ctx: &mut Ctx<'_, '_, Advapi32>, (hash, which, data, size, flags): (Hcrypt, InfoClass, Va, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "CryptGetHashParam";
-    if flags != 0 {
+    if flags.0 != 0 {
         return Err(unsupported(API, Advapi32Case::CryptFlags));
     }
-    if !matches!(which, HP_ALGID | HP_HASHSIZE | HP_HASHVAL) {
+    if !matches!(which.0, HP_ALGID | HP_HASHSIZE | HP_HASHVAL) {
         return Err(unsupported(API, Advapi32Case::OtherHashParam));
     }
-    let algorithm = match ctx.dll_mut().crypt.hash(hash) {
+    let algorithm = match ctx.dll_mut().crypt.hash(hash.0) {
         Ok(hashing) => hashing.algorithm(),
         Err(bad) => return bad.answer(ctx, API),
     };
-    let need = if which == HP_HASHVAL { algorithm.size() } else { 4 };
-    let room = match ctx.read_or_raise::<[u8; 4]>(Va::new(size))? {
+    let need = if which.0 == HP_HASHVAL { algorithm.size() } else { 4 };
+    let room = match ctx.read_or_raise::<[u8; 4]>(size)? {
         Ok(bytes) => u32::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
     };
-    let answer = room_for(data, room, need);
+    let answer = room_for(data.get(), room, need);
     if answer == Room::Write {
-        let written = match (which, ctx.dll_mut().crypt.hash(hash)) {
+        let written = match (which.0, ctx.dll_mut().crypt.hash(hash.0)) {
             (HP_HASHVAL, Ok(hashing)) => {
                 let value = hashing.value();
-                ctx.write_or_raise(Va::new(data), &value)?
+                ctx.write_or_raise(data, &value)?
             }
-            (HP_ALGID, _) => ctx.write_or_raise(Va::new(data), &algorithm.id().to_le_bytes())?,
-            (_, _) => ctx.write_or_raise(Va::new(data), &algorithm.size().to_le_bytes())?,
+            (HP_ALGID, _) => ctx.write_or_raise(data, &algorithm.id().to_le_bytes())?,
+            (_, _) => ctx.write_or_raise(data, &algorithm.size().to_le_bytes())?,
         };
         if let Err(reply) = written {
             return Ok(reply);
         }
     }
-    if let Err(reply) = ctx.write_or_raise(Va::new(size), &need.to_le_bytes())? {
+    if let Err(reply) = ctx.write_or_raise(size, &need.to_le_bytes())? {
         return Ok(reply);
     }
     match answer {
@@ -331,12 +338,12 @@ fn crypt_get_hash_param(ctx: &mut Ctx<'_, '_, Advapi32>, (hash, which, data, siz
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。ハッシュは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32,)) -> Result<Reply, End>)]
-fn crypt_destroy_hash(ctx: &mut Ctx<'_, '_, Advapi32>, (hash,): (u32,)) -> Result<Reply, End> {
-    if let Err(bad) = ctx.dll_mut().crypt.hash(hash) {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt,)) -> Result<Reply, End>)]
+fn crypt_destroy_hash(ctx: &mut Ctx<'_, '_, Advapi32>, (hash,): (Hcrypt,)) -> Result<Reply, End> {
+    if let Err(bad) = ctx.dll_mut().crypt.hash(hash.0) {
         return bad.answer(ctx, "CryptDestroyHash");
     }
-    ctx.dll_mut().crypt.held.remove(&hash);
+    ctx.dll_mut().crypt.held.remove(&hash.0);
     Ok(Reply::Return(TRUE))
 }
 

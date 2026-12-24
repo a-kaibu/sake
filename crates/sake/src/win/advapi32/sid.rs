@@ -12,6 +12,8 @@ pub(super) mod memory;
 mod proofs;
 pub(super) mod text;
 
+use crate::win::handles::Handle as KernelHandle;
+use crate::win::args::{Index, SidParts, SubAuthority};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -24,10 +26,10 @@ use crate::win::Reply;
 
 /// SID とトークンの関数。
 pub static APIS: [Api; 4] = [
-    api!(Advapi32, "AllocateAndInitializeSid", allocate_and_initialize_sid),
-    api!(Advapi32, "CheckTokenMembership", check_token_membership),
-    api!(Advapi32, "FreeSid", free_sid),
-    api!(Advapi32, "GetSidSubAuthority", get_sid_sub_authority),
+    api!(Advapi32, "AllocateAndInitializeSid", typed allocate_and_initialize_sid),
+    api!(Advapi32, "CheckTokenMembership", typed check_token_membership),
+    api!(Advapi32, "FreeSid", typed free_sid),
+    api!(Advapi32, "GetSidSubAuthority", typed get_sid_sub_authority),
 ];
 
 /// SID の版 (SID_REVISION)。
@@ -107,17 +109,17 @@ const fn token_member(head: [u8; 8], first: u32, second: u32, elevated: bool) ->
 /// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, SidParts, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, Va)) -> Result<Reply, End>)]
 fn allocate_and_initialize_sid(
     ctx: &mut Ctx<'_, '_, Advapi32>,
-    (authority_at, count, s0, s1, s2, s3, s4, s5, s6, s7, sid_out): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32),
+    (authority_at, count, s0, s1, s2, s3, s4, s5, s6, s7, sid_out): (Va, SidParts, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, Va),
 ) -> Result<Reply, End> {
     const API: &str = "AllocateAndInitializeSid";
     // 部分の数は BYTE の引数 (積んだ 4 バイトの下の 1 バイト)。
-    let [count, ..] = count.to_le_bytes();
+    let [count, ..] = count.0.to_le_bytes();
     let mut authority = [0u8; 6];
-    abi::read_into(ctx.process(), ctx.env(), Va::new(authority_at), &mut authority).or_unsupported(API, Advapi32Case::UnreadableArgs)?;
-    let Some(bytes) = sid_bytes(authority, count, [s0, s1, s2, s3, s4, s5, s6, s7]) else {
+    abi::read_into(ctx.process(), ctx.env(), authority_at, &mut authority).or_unsupported(API, Advapi32Case::UnreadableArgs)?;
+    let Some(bytes) = sid_bytes(authority, count, [s0.0, s1.0, s2.0, s3.0, s4.0, s5.0, s6.0, s7.0]) else {
         return ctx.fail(WinError::INVALID_SID, FALSE);
     };
     let len = sid_len(count);
@@ -125,7 +127,7 @@ fn allocate_and_initialize_sid(
     let block = super::needs::heap_block(ctx, size)?.ok_or(unsupported(API, Advapi32Case::HeapExhausted))?;
     let written = bytes.get(..len).ok_or(unsupported(API, Advapi32Case::HeapExhausted))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), written).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
-    abi::write_u32(ctx.process(), ctx.env(), Va::new(sid_out), block).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
+    abi::write_u32(ctx.process(), ctx.env(), sid_out, block).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -138,18 +140,18 @@ fn allocate_and_initialize_sid(
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn check_token_membership(ctx: &mut Ctx<'_, '_, Advapi32>, (token, sid, member_out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, Va, Va)) -> Result<Reply, End>)]
+fn check_token_membership(ctx: &mut Ctx<'_, '_, Advapi32>, (token, sid, member_out): (KernelHandle, Va, Va)) -> Result<Reply, End> {
     const API: &str = "CheckTokenMembership";
-    if token != 0 {
+    if token.0 != 0 {
         return Err(unsupported(API, Advapi32Case::OtherToken));
     }
     let mut bytes = [0u8; 16];
-    abi::read_into(ctx.process(), ctx.env(), Va::new(sid), &mut bytes).or_unsupported(API, Advapi32Case::UnreadableArgs)?;
+    abi::read_into(ctx.process(), ctx.env(), sid, &mut bytes).or_unsupported(API, Advapi32Case::UnreadableArgs)?;
     let [h0, h1, h2, h3, h4, h5, h6, h7, f0, f1, f2, f3, t0, t1, t2, t3] = bytes;
     let member = token_member([h0, h1, h2, h3, h4, h5, h6, h7], u32::from_le_bytes([f0, f1, f2, f3]), u32::from_le_bytes([t0, t1, t2, t3]), ctx.core().start.elevated)
         .ok_or(unsupported(API, Advapi32Case::UnmeasuredMembership))?;
-    abi::write_u32(ctx.process(), ctx.env(), Va::new(member_out), u32::from(member)).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
+    abi::write_u32(ctx.process(), ctx.env(), member_out, u32::from(member)).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -162,12 +164,12 @@ fn check_token_membership(ctx: &mut Ctx<'_, '_, Advapi32>, (token, sid, member_o
 /// - 失敗: 変えうる ctx — 大きさを確かめた使っているブロックの解放は断られない (断れば何も変えずに抜ける)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32,)) -> Result<Reply, End>)]
-fn free_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
+fn free_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End> {
     const API: &str = "FreeSid";
-    let size = super::needs::heap_size(ctx, sid).ok_or(unsupported(API, Advapi32Case::NotAllocatedSid))?;
+    let size = super::needs::heap_size(ctx, sid.get()).ok_or(unsupported(API, Advapi32Case::NotAllocatedSid))?;
     let allocated = (0..=MOST_PARTS).any(|count| usize::try_from(size).is_ok_and(|size| size == sid_len(count)));
-    if !allocated || !super::needs::heap_free(ctx, sid) {
+    if !allocated || !super::needs::heap_free(ctx, sid.get()) {
         return Err(unsupported(API, Advapi32Case::NotAllocatedSid));
     }
     Ok(Reply::Return(0))
@@ -193,8 +195,8 @@ const fn sub_authority_at(sid: u32, index: u32) -> u32 {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_sid_sub_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, index): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Index)) -> Result<Reply, End>)]
+fn get_sid_sub_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, index): (Va, Index)) -> Result<Reply, End> {
     ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(sub_authority_at(sid, index)))
+    Ok(Reply::Return(sub_authority_at(sid.get(), index.0)))
 }

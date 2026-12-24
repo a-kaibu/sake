@@ -23,10 +23,10 @@ use super::{HEAD, MACHINE, REVISION};
 
 /// SID の文字の関数。
 pub static APIS: [Api; 4] = [
-    api!(Advapi32, "ConvertSidToStringSidA", convert_sid_to_string_sid_a),
-    api!(Advapi32, "ConvertSidToStringSidW", convert_sid_to_string_sid_w),
-    api!(Advapi32, "ConvertStringSidToSidA", convert_string_sid_to_sid_a),
-    api!(Advapi32, "ConvertStringSidToSidW", convert_string_sid_to_sid_w),
+    api!(Advapi32, "ConvertSidToStringSidA", typed convert_sid_to_string_sid_a),
+    api!(Advapi32, "ConvertSidToStringSidW", typed convert_sid_to_string_sid_w),
+    api!(Advapi32, "ConvertStringSidToSidA", typed convert_string_sid_to_sid_a),
+    api!(Advapi32, "ConvertStringSidToSidW", typed convert_string_sid_to_sid_w),
 ];
 
 /// 読む文字の数の上限 (部分は 2 文字以上なので、収まる文字の部分の数は 255 を超えない)。

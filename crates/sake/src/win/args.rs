@@ -136,6 +136,26 @@ macro_rules! word_args {
 }
 
 word_args! {
+    /// 暗号の提供者かハッシュか鍵のハンドル (HCRYPTPROV・HCRYPTHASH・HCRYPTKEY)。
+    Hcrypt,
+    /// 構造の版の番号。
+    Revision,
+    /// 動きを選ぶ旗 (dwFlags)。
+    Flags,
+    /// 問う情報の種類の番号。
+    InfoClass,
+    /// 暗号の提供者の種類の番号。
+    ProviderType,
+    /// 暗号のアルゴリズムの番号 (ALG_ID)。
+    AlgorithmId,
+    /// Win32 の BOOL (0 でなければ真)。
+    Bool32,
+    /// よく知られた SID の種類の番号。
+    SidKind,
+    /// SID の副機関の値。
+    SubAuthority,
+    /// SID の副機関の数 (BYTE の引数)。
+    SidParts,
     /// レジストリのキーのハンドル (HKEY)。
     Hkey,
     /// 予約の引数 (0 を渡す決まり)。
@@ -151,6 +171,7 @@ word_args! {
 }
 
 impl TypedArg for Va {}
+impl TypedArg for crate::win::handles::Handle {}
 impl<E> TypedArg for TextIn<E> {}
 impl<E> TypedArg for TextOut<E> {}
 impl TypedArg for WordInOut {}
