@@ -3,6 +3,7 @@
 //! ここでは画素を書かず、開いた折れ線を塗るべき閉じた輪郭へ変える。走査と ROP2 の適用は
 //! `draw` が行う。幾何は WidenPath/GetPath の実機測定と、直接描いた画素への照合で決めた。
 //! 零長さの線では、整数画素の中心に置くペン頂点を 1/16 画素だけ中心へ寄せる。
+use sake_num::Clamped;
 use crate::win::division::floor_div;
 
 use core::cmp::Ordering;
@@ -50,88 +51,43 @@ const HOBBY: [&[(i32, i32)]; 6] = [HOBBY1, HOBBY2, HOBBY3, HOBBY4, HOBBY5, HOBBY
 const HOBBY_LIMIT: i128 = 104;
 
 /// 飽和の加算。座標は通常の面では桁に余裕があるが、API 境界の整数でも安全性を崩さないため。
-///
-/// # 契約
-/// - 後: `a + b` の飽和値
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(i128, i128) -> i128)]
 const fn add(a: i128, b: i128) -> i128 {
     a.saturating_add(b)
 }
 
 /// 飽和の減算。
-///
-/// # 契約
-/// - 後: `a - b` の飽和値
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(i128, i128) -> i128)]
 const fn sub(a: i128, b: i128) -> i128 {
     a.saturating_sub(b)
 }
 
 /// 飽和の乗算。
-///
-/// # 契約
-/// - 後: `a × b` の飽和値
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(i128, i128) -> i128)]
 const fn mul(a: i128, b: i128) -> i128 {
     a.saturating_mul(b)
 }
 
 /// 飽和の符号反転。
-///
-/// # 契約
-/// - 後: `-a` の飽和値
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(i128) -> i128)]
 const fn neg(a: i128) -> i128 {
     a.saturating_neg()
 }
 
 
 /// 幅に対応する Hobby pen。6.5 画素以上の扁平な楕円ペンはまだ測っていない。
-///
-/// # 契約
-/// - 前: `width` は 28.4 の幅
-/// - 拒む: なし
-/// - 後: 6.5 画素未満なら Hobby pen。他は `None`
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i128) -> Option<&[(i32, i32)]>)]
 fn hobby_pen(width: i128) -> Option<&'static [(i32, i32)]> {
     if width >= HOBBY_LIMIT {
         return None;
     }
     let n = floor_div(add(width, 8), 16).clamp(1, 6);
-    let index = usize::try_from(n.saturating_sub(1)).unwrap_or(0);
+    let index = usize::clamped(n.saturating_sub(1));
     HOBBY.get(index).copied()
 }
 
 /// ペンの頂点を固定小数点で読む。
-///
-/// # 契約
-/// - 前: `index < pen.len()`
-/// - 後: ペンの中心を原点とする 28.4 の頂点
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&[(i32, i32)], usize) -> Pt)]
 fn vertex(pen: &[(i32, i32)], index: usize) -> Pt {
     let (x, y) = pen.get(index).copied().unwrap_or((0, 0));
     (i128::from(x), i128::from(y))
 }
 
 /// 半画素 (8/16) の格子へ、0 から遠い側へ丸める。
-///
-/// # 契約
-/// - 後: 最も近い 8 の倍数。ちょうど半分なら 0 から遠い側
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(i128) -> i128)]
 fn half_pixel(value: i128) -> i128 {
     let magnitude = floor_div(add(value.saturating_abs(), 4), 8);
     mul(value.signum(), mul(8, magnitude))
@@ -141,13 +97,6 @@ fn half_pixel(value: i128) -> i128 {
 ///
 /// ペンの辺と平行なときは、線分の向きを右向き (急な線では下向き) に正規化したときに
 /// より先へ進む頂点を取る。実機の WidenPath で測った規則。
-///
-/// # 契約
-/// - 前: `pen` は偶数個の頂点を持ち、中心で点対称。`(dx, dy)` は 0 でない方向
-/// - 後: 左と右の頂点の番号
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&[(i32, i32)], i128, i128) -> (usize, usize))]
 fn draw_vertices(pen: &[(i32, i32)], dx: i128, dy: i128) -> (usize, usize) {
     let n = pen.len();
     let axis_vertex = pen.iter().any(|&(_, y)| y == 0);
@@ -174,24 +123,11 @@ fn draw_vertices(pen: &[(i32, i32)], dx: i128, dy: i128) -> (usize, usize) {
 }
 
 /// usize の飽和加算。
-///
-/// # 契約
-/// - 後: `a + b` の飽和値
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(usize, usize) -> usize)]
 const fn add_usize(a: usize, b: usize) -> usize {
     a.saturating_add(b)
 }
 
 /// 有理数 `num / den` を半画素の格子へ丸める。win32k の式は `8 floor((v + 4) / 8)`。
-///
-/// # 契約
-/// - 前: `den > 0`
-/// - 後: 最も近い 8 の倍数。ちょうど半分なら正の無限大側
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(i128, i128) -> i128)]
 fn round_half_grid(num: i128, den: i128) -> i128 {
     mul(8, floor_div(add(num, mul(4, den)), mul(8, den)))
 }
@@ -201,13 +137,6 @@ fn round_half_grid(num: i128, den: i128) -> i128 {
 /// ペン境界で接線が線分と平行になる点を、draw vertex と隣の頂点の間で放物線補間し、
 /// 線分の向きに応じた半単位の偏りを足して半画素の格子へ丸める。放物線補間は有理数なので
 /// 浮動小数点を通さない。
-///
-/// # 契約
-/// - 前: `pen` は `width` の Hobby pen。`(dx, dy)` は 0 でない方向
-/// - 後: 右側線のずれ (左側線はその逆)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&[(i32, i32)], i128, i128, i128) -> Pt)]
 fn flat_vector(pen: &[(i32, i32)], width: i128, dx0: i128, dy0: i128) -> Pt {
     let _ = width;
     let flip = dx0 < 0 || (dx0 == 0 && dy0 < 0);
@@ -248,13 +177,6 @@ fn flat_vector(pen: &[(i32, i32)], width: i128, dx0: i128, dy0: i128) -> Pt {
 }
 
 /// `2a / sqrt(len2)` と整数 `b` の大小。平方は符号ごとに比べる。
-///
-/// # 契約
-/// - 前: `len2 > 0`
-/// - 後: 左辺と右辺の大小
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(i128, i128, i128) -> Ordering)]
 fn cmp_scaled_sqrt(a: i128, len2: i128, b: i128) -> Ordering {
     if a == 0 {
         return 0i128.cmp(&b);
@@ -276,26 +198,12 @@ fn cmp_scaled_sqrt(a: i128, len2: i128, b: i128) -> Ordering {
 }
 
 /// `a / sqrt(len2) + 1/2` と整数 `q` の大小。
-///
-/// # 契約
-/// - 前: `len2 > 0`
-/// - 後: 左辺と右辺の大小
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(i128, i128, i128) -> Ordering)]
 fn cmp_halfsqrt_to_int(a: i128, len2: i128, q: i128) -> Ordering {
     let b = sub(mul(2, q), 1);
     cmp_scaled_sqrt(a, len2, b)
 }
 
 /// `a / sqrt(len2) + 1/2` の床。値の範囲はペンの半径に限られるので整数で走査する。
-///
-/// # 契約
-/// - 前: `len2 > 0`。`limit` は `abs(a / sqrt(len2)) + 1` 以上
-/// - 後: 式の床
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(i128, i128, i128) -> i128)]
 fn floor_halfsqrt(a: i128, len2: i128, limit: i128) -> i128 {
     let lo = neg(add(limit, 1));
     let hi = add(limit, 1);
@@ -312,13 +220,6 @@ fn floor_halfsqrt(a: i128, len2: i128, limit: i128) -> i128 {
 }
 
 /// 四角いキャップの線分方向への延長。幅の半分を線分へ射影し、最も近い整数へ丸める。
-///
-/// # 契約
-/// - 前: `(dx, dy)` は 0 でない方向。`width` は 28.4 の幅
-/// - 後: キャップの延長 (28.4)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(i128, i128, i128) -> Pt)]
 fn square_extension(width: i128, dx: i128, dy: i128) -> Pt {
     let len2 = add(mul(dx, dx), mul(dy, dy));
     if len2 == 0 {
@@ -344,13 +245,6 @@ struct Seg {
 }
 
 /// 折れ目の向き。0 はまっすぐ、符号は外側を決める。
-///
-/// # 契約
-/// - 前: 2 つの方向は 0 でない
-/// - 後: 外積の符号。逆転では win32k の外側の規則
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(i128, i128, i128, i128) -> i128)]
 const fn turn_sign(ax: i128, ay: i128, bx: i128, by: i128) -> i128 {
     let cross = sub(mul(ax, by), mul(ay, bx));
     if cross != 0 {
@@ -366,26 +260,11 @@ const fn turn_sign(ax: i128, ay: i128, bx: i128, by: i128) -> i128 {
 }
 
 /// 有理数 `num / den` を最も近い整数へ丸める。半分は正の無限大側。
-///
-/// # 契約
-/// - 前: `den > 0`
-/// - 後: `num / den + 1/2` の床
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(i128, i128) -> i128)]
 fn round_ratio(num: i128, den: i128) -> i128 {
     floor_div(add(mul(2, num), den), mul(2, den))
 }
 
 /// マイターの交点。長さが限度を越えるときは `None` (win32k はベベルに落とす)。
-///
-/// # 契約
-/// - 前: `width > 0`。`limit` は半幅に対する倍率
-/// - 拒む: なし
-/// - 後: 折れ目の中心からのずれ (28.4)。限度を越えるか平行なら `None`
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(Pt, Pt, Pt, Pt, i128, i128) -> Option<Pt>)]
 fn miter_point(sa: Pt, da: Pt, sb: Pt, db: Pt, width: i128, limit: i128) -> Option<Pt> {
     let mut den = sub(mul(da.0, db.1), mul(da.1, db.0));
     if den == 0 {
@@ -412,15 +291,8 @@ fn miter_point(sa: Pt, da: Pt, sb: Pt, db: Pt, width: i128, limit: i128) -> Opti
 
 /// 小さい固定小数点のベクトルを角度の順序付けのためだけに倍精度へ写す。
 /// Hobby pen の範囲では値は小さく、倍精度では正確。
-///
-/// # 契約
-/// - 前: `value` は Hobby pen のずれの範囲
-/// - 後: 同じ値の倍精度
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(i128) -> f64)]
 fn small_float(value: i128) -> f64 {
-    f64::from(i32::try_from(value).unwrap_or(0))
+    f64::from(i32::clamped(value))
 }
 
 /// 開いた折れ線の輪郭を組み立てる器。
@@ -438,13 +310,6 @@ struct Outliner {
 
 impl Outliner {
     /// 器を作る。
-    ///
-    /// # 契約
-    /// - 前: `pen` は偶数個の頂点を持ち中心で点対称
-    /// - 後: 空の器
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(i128, Cap, Join, &[(i32, i32)]) -> Outliner)]
     fn new(width: i128, cap: Cap, join: Join, pen: &'static [(i32, i32)]) -> Outliner {
         let max_x = pen.iter().map(|&(x, _)| i128::from(x).saturating_abs()).max().unwrap_or(0);
         Outliner {
@@ -461,10 +326,6 @@ impl Outliner {
     }
 
     /// 線分の幾何を作る。
-    ///
-    /// # 契約
-    /// - 前: `a != b`
-    /// - 後: 方向・draw vertex・垂直ベクトル・キャップの延長
     fn seg(&self, a: Pt, b: Pt) -> Seg {
         let dx = sub(b.0, a.0);
         let dy = sub(b.1, a.1);
@@ -480,22 +341,11 @@ impl Outliner {
     }
 
     /// 点へずれを足した頂点を並べる。
-    ///
-    /// # 契約
-    /// - 後: `points` に頂点を足す
-    /// - 変える: self
     fn push(&mut self, p: Pt, v: Pt) {
         self.points.push((add(p.0, v.0), add(p.1, v.1)));
     }
 
     /// ペン頂点 `index` を点 `p` の周りに置く。`p` が整数画素なら 1/16 画素だけ内側へ寄せる。
-    ///
-    /// # 契約
-    /// - 前: `index < pen.len()`
-    /// - 後: `points` に頂点を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, Pt, usize))]
     fn pen_at(&mut self, p: Pt, index: usize) {
         let q = vertex(self.pen, index);
@@ -505,13 +355,6 @@ impl Outliner {
     }
 
     /// ペン頂点を `a` から `b` までペンの順にたどる。
-    ///
-    /// # 契約
-    /// - 前: `a` と `b` はペンの番号
-    /// - 後: 指定した端を含む頂点を `points` へ足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, Pt, usize, usize, bool, bool))]
     fn walk(&mut self, p: Pt, a: usize, b: usize, include_a: bool, include_b: bool) {
         if include_a {
@@ -535,11 +378,6 @@ impl Outliner {
     ///
     /// 頂点が端の半直線に乗るときだけ、指定に従って端に含める。角度の順序は参照実装と同じく
     /// 倍精度の atan2 で決めるが、半直線への乗り方は整数の外積で決める。
-    ///
-    /// # 契約
-    /// - 前: `a` と `b` は 0 でないずれ
-    /// - 後: 楔形の頂点を `points` へ足す
-    /// - 変える: self
     fn wedge(&mut self, p: Pt, a: Pt, b: Pt, start_include: bool, end_include: bool) {
         let tau = std::f64::consts::TAU;
         let start_angle = libm::atan2(small_float(a.1), small_float(a.0));
@@ -580,10 +418,6 @@ impl Outliner {
     }
 
     /// 折れ目での片側のずれ。
-    ///
-    /// # 契約
-    /// - 前: `right` は右側なら真
-    /// - 後: 線分の側線のずれ
     fn join_side(&self, seg: &Seg, right: bool) -> Pt {
         if self.round_join_sides {
             let q = vertex(self.pen, if right { seg.right } else { seg.left });
@@ -596,10 +430,6 @@ impl Outliner {
     }
 
     /// キャップでの片側のずれ。
-    ///
-    /// # 契約
-    /// - 前: `right` は右側なら真
-    /// - 後: 線分の側線のずれ
     fn cap_side(&self, seg: &Seg, right: bool) -> Pt {
         if self.round_round {
             let q = vertex(self.pen, if right { seg.right } else { seg.left });
@@ -612,11 +442,6 @@ impl Outliner {
     }
 
     /// キャップを置く。始点では線分の後ろへ回り、終点では前へ回る。
-    ///
-    /// # 契約
-    /// - 前: `seg` は点 `p` から出るか `p` へ入る線分
-    /// - 後: キャップの頂点を `points` へ足す
-    /// - 変える: self
     fn cap_at(&mut self, p: Pt, seg: &Seg, start: bool) {
         if self.cap == Cap::Round {
             // 始点は左側から右側へ、終点は右側から左側へ回る。
@@ -647,11 +472,6 @@ impl Outliner {
     }
 
     /// 折れ目の片側を置く。
-    ///
-    /// # 契約
-    /// - 前: 輪郭の順に `before` から `after` へ進む。`right` は右側なら真
-    /// - 後: 折れ目の頂点を `points` へ足す
-    /// - 変える: self
     fn join_at(&mut self, p: Pt, before: &Seg, after: &Seg, right: bool, outer: bool) {
         let sa = self.join_side(before, right);
         let sb = self.join_side(after, right);
@@ -695,10 +515,6 @@ impl Outliner {
     }
 
     /// たまった頂点をひとつの閉じた輪郭として出す。
-    ///
-    /// # 契約
-    /// - 後: 連続した重複と末尾の始点の繰り返しを除き、3 頂点以上なら `out` へ足す
-    /// - 変える: self
     fn flush(&mut self) {
         let mut figure: Vec<Pt> = Vec::new();
         let mut last: Option<Pt> = None;
@@ -720,11 +536,6 @@ impl Outliner {
     /// 零長さの図形。丸いキャップではペン全体、他では何も描かない。
     ///
     /// 実機の直接描画では、整数画素の点に置く頂点を `pen_at` と同じく内側へ寄せる。
-    ///
-    /// # 契約
-    /// - 前: `p` は 28.4 の点
-    /// - 後: 丸いキャップならペンの輪郭を出す
-    /// - 変える: self
     fn dot(&mut self, p: Pt) {
         if self.cap != Cap::Round {
             return;
@@ -736,13 +547,6 @@ impl Outliner {
     }
 
     /// 開いた折れ線の輪郭を組み立てる。
-    ///
-    /// # 契約
-    /// - 前: `path` の連続する点は重ならない。頂点は 28.4
-    /// - 後: 始点キャップ・右側・終点キャップ・左側の順で輪郭を出す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(&mut Self, &[Pt]))]
     fn open(&mut self, path: &[Pt]) {
         if path.len() < 2 {
@@ -784,13 +588,6 @@ impl Outliner {
 }
 
 /// 連続して重なる点を除く。
-///
-/// # 契約
-/// - 前: `points` は 28.4 の点
-/// - 後: 連続する重複のない点の列
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[(i64, i64)]) -> Vec<Pt>)]
 fn distinct(points: &[(i64, i64)]) -> Vec<Pt> {
     let mut out: Vec<Pt> = Vec::new();
     for &(x, y) in points {
@@ -806,16 +603,6 @@ fn distinct(points: &[(i64, i64)]) -> Vec<Pt> {
 ///
 /// 戻り値の頂点は 28.4 固定小数点。輪郭は閉じ方を示す終点を繰り返さない。塗りは
 /// WINDING の走査で行う必要がある。6.5 画素以上の扁平な楕円ペンでは `None`。
-///
-/// # 契約
-/// - 前: `points` は装置の画素座標を 16 倍した 28.4 固定小数点
-/// - 拒む: なし
-/// - 後: Hobby pen の幅なら塗るべき輪郭。太すぎる幅なら `None`
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[(i64, i64)], i64, Cap, Join) -> Option<Vec<Vec<(i64, i64)>>>)]
 pub(crate) fn widen_open_fixed(points: &[(i64, i64)], width: i64, cap: Cap, join: Join) -> Option<Vec<Vec<(i64, i64)>>> {
     let width = i128::from(width);
     let pen = hobby_pen(width)?;
@@ -829,7 +616,7 @@ pub(crate) fn widen_open_fixed(points: &[(i64, i64)], width: i64, cap: Cap, join
     for figure in outliner.out {
         let mut converted = Vec::new();
         for (x, y) in figure {
-            converted.push((i64::try_from(x).unwrap_or(i64::MAX), i64::try_from(y).unwrap_or(i64::MAX)));
+            converted.push((i64::clamped(x), i64::clamped(y)));
         }
         figures.push(converted);
     }

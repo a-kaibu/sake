@@ -5,8 +5,10 @@
 //! 規則は ANSI の関数と同じで、大きさと長さを文字の形の単位で数える (guest/volinfo.golden)。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::DataLength;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
@@ -30,9 +32,9 @@ pub static APIS: [Api; 5] = [
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_system_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (u32, u32)) -> Result<Reply, End> {
-    write_system_name(ctx, "GetSystemDirectoryW", Chars::Wide, &[WINDOWS, SYSTEM], Out { buffer, size })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
+fn get_system_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, DataLength)) -> Result<Reply, End> {
+    write_system_name(ctx, "GetSystemDirectoryW", Chars::Wide, &[WINDOWS, SYSTEM], Out { buffer: buffer.get(), size: size.0 })
 }
 
 /// 機械の Windows のディレクトリの名前を読む (sake の機械は利用者ごとの Windows のディレクトリを持たないので GetWindowsDirectoryA と同じ)。
@@ -44,9 +46,9 @@ fn get_system_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (u32,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_system_windows_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (u32, u32)) -> Result<Reply, End> {
-    write_system_name(ctx, "GetSystemWindowsDirectoryA", Chars::Ansi, &[WINDOWS], Out { buffer, size })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
+fn get_system_windows_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, DataLength)) -> Result<Reply, End> {
+    write_system_name(ctx, "GetSystemWindowsDirectoryA", Chars::Ansi, &[WINDOWS], Out { buffer: buffer.get(), size: size.0 })
 }
 
 /// GetSystemWindowsDirectoryA の W 版。
@@ -58,9 +60,9 @@ fn get_system_windows_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_system_windows_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (u32, u32)) -> Result<Reply, End> {
-    write_system_name(ctx, "GetSystemWindowsDirectoryW", Chars::Wide, &[WINDOWS], Out { buffer, size })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
+fn get_system_windows_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, DataLength)) -> Result<Reply, End> {
+    write_system_name(ctx, "GetSystemWindowsDirectoryW", Chars::Wide, &[WINDOWS], Out { buffer: buffer.get(), size: size.0 })
 }
 
 /// GetSystemWow64DirectoryA の W 版。
@@ -72,9 +74,9 @@ fn get_system_windows_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_system_wow64_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (u32, u32)) -> Result<Reply, End> {
-    write_system_name(ctx, "GetSystemWow64DirectoryW", Chars::Wide, &[WINDOWS, SYSTEM_WOW64], Out { buffer, size })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
+fn get_system_wow64_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, DataLength)) -> Result<Reply, End> {
+    write_system_name(ctx, "GetSystemWow64DirectoryW", Chars::Wide, &[WINDOWS, SYSTEM_WOW64], Out { buffer: buffer.get(), size: size.0 })
 }
 
 /// GetWindowsDirectoryA の W 版。
@@ -86,7 +88,7 @@ fn get_system_wow64_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size):
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_windows_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (u32, u32)) -> Result<Reply, End> {
-    write_system_name(ctx, "GetWindowsDirectoryW", Chars::Wide, &[WINDOWS], Out { buffer, size })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
+fn get_windows_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, DataLength)) -> Result<Reply, End> {
+    write_system_name(ctx, "GetWindowsDirectoryW", Chars::Wide, &[WINDOWS], Out { buffer: buffer.get(), size: size.0 })
 }

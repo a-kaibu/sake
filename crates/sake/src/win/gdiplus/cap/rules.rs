@@ -31,7 +31,6 @@ impl LineCap {
     /// - 後: [`LineCap::number`] が `raw` になる端 @kani(gdiplus_line_caps)
     ///
     /// 篩型で絞らない: 番号はゲストの値でどの値でも
-    #[flux_rs::spec(fn(u32) -> Option<LineCap>)]
     pub(super) const fn of(raw: u32) -> Option<LineCap> {
         match raw {
             0 => Some(LineCap::Flat),
@@ -106,10 +105,6 @@ impl Shape {
     }
 
     /// 矢じりなら、その形。
-    ///
-    /// # 契約
-    /// - 拒む: 矢じりでなければ `None`
-    /// - 後: 矢じりの形
     pub(super) const fn arrow(self) -> Option<Arrow> {
         match self {
             Shape::Paths => None,
@@ -141,7 +136,6 @@ pub(in crate::win) struct Cap {
 ///
 /// # 契約
 /// - 後: `closed` なら終わりの点から始めの点への辺も数え、横の幅が 2^-23 より小さい辺は数えない。軸の下で交わる辺が無ければ -0 @test(sake::guests gdipcap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[Point], bool) -> Real)]
 fn depth(points: &[Point], closed: bool) -> Real {
     let mut lowest = Real::ZERO;
     let (Some(first), Some(last)) = (points.first(), points.last()) else { return lowest.minus() };
@@ -189,7 +183,6 @@ impl Arrow {
     /// - 後: `part` の値だけが違う形 @kani(gdiplus_arrow_parts)
     ///
     /// 篩型で絞らない: 値はゲストの値でどの値でも
-    #[flux_rs::spec(fn(Self, Part) -> Option<Arrow>)]
     pub(super) const fn with(self, part: Part) -> Option<Arrow> {
         let (same, arrow) = match part {
             Part::Height(height) => (self.height.equals(height), Arrow { height, ..self }),
@@ -236,7 +229,6 @@ impl Cap {
     /// - 後: 底の端は、番号 `base` が 0 から 3 でなければ LineCapFlat。倍率は 1、つなぎは 0、線の端は LineCapFlat @test(sake::guests gdipcap::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と数はゲストの値でどの値でも
-    #[flux_rs::spec(fn(u32, Real) -> Cap)]
     pub(super) const fn plain(base: u32, inset: Real) -> Cap {
         let base = match LineCap::of(base) {
             Some(base) => base,

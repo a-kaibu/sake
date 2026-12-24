@@ -14,6 +14,7 @@ use crate::win::cases::User32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::ctx::Ctx;
 use crate::guest::Va;
+use crate::win::handles::Handle as KernelHandle;
 use crate::win::user32::User;
 use super::api::window_or_fail;
 use super::{Encoding, Hwnd, class_key};
@@ -65,7 +66,6 @@ pub struct Registered {
 /// - 後: 最初に登録したときの名前 @test(sake::guests clipboard::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, u32) -> Option<&[u8]>)]
 pub(super) fn registered_name(user: &User, atom: u32) -> Option<&[u8]> {
     for registered in user.messages.values() {
         if u32::from(registered.atom) == atom {
@@ -118,24 +118,24 @@ fn key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Key,
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn set_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name, data): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, KernelHandle)) -> Result<Reply, End>)]
+fn set_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name, data): (Hwnd, Va, KernelHandle)) -> Result<Reply, End> {
     const API: &str = "SetPropA";
-    if let Err(reply) = window_or_fail(ctx, hwnd, 0)? {
+    if let Err(reply) = window_or_fail(ctx, hwnd.0, 0)? {
         return Ok(reply);
     }
-    let (atom, named) = match key(ctx, API, name)? {
+    let (atom, named) = match key(ctx, API, name.get())? {
         Key::Atom(atom) => (atom, false),
         Key::Text(text) => (super::needs::add_atom(ctx, &text).ok_or(unsupported(API, User32Case::AtomsExhausted))?, true),
         Key::Raise(reply) => return Ok(reply),
     };
-    let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
     match window.props.iter_mut().find(|prop| prop.atom == atom) {
         Some(prop) => {
-            prop.data = data;
+            prop.data = data.0;
             prop.named |= named;
         }
-        None => window.props.push(Prop { atom, data, named }),
+        None => window.props.push(Prop { atom, data: data.0, named }),
     }
     Ok(Reply::Return(TRUE))
 }
@@ -149,17 +149,17 @@ fn set_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name, data): (u32, u32, u32)) 
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn get_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "GetPropA";
     // コンボボックスの開く一覧は本当のウィンドウで、ゲストの付けたプロパティを持たない。
-    let props = if super::derived::is_list(ctx.dll(), super::Hwnd(hwnd)) { Vec::new() } else {
-        match window_or_fail(ctx, hwnd, 0)? {
+    let props = if super::derived::is_list(ctx.dll(), hwnd) { Vec::new() } else {
+        match window_or_fail(ctx, hwnd.0, 0)? {
             Ok(window) => window.props.clone(),
             Err(reply) => return Ok(reply),
         }
     };
-    let atom = match key(ctx, API, name)? {
+    let atom = match key(ctx, API, name.get())? {
         Key::Atom(atom) => atom,
         Key::Text(text) => match super::needs::find_atom(ctx, &text) {
             Some(atom) => atom,
@@ -180,18 +180,18 @@ fn get_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (u32, u32)) -> Result<R
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn remove_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn remove_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "RemovePropA";
-    if ctx.dll().window(hwnd).is_none() {
+    if ctx.dll().window(hwnd.0).is_none() {
         return Err(unsupported(API, User32Case::MissingWindow));
     }
-    let (atom, by_name) = match key(ctx, API, name)? {
+    let (atom, by_name) = match key(ctx, API, name.get())? {
         Key::Atom(atom) => (atom, false),
         Key::Text(text) => (super::needs::find_atom(ctx, &text).ok_or(unsupported(API, User32Case::NameNotInTable))?, true),
         Key::Raise(reply) => return Ok(reply),
     };
-    let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let Some(index) = window.props.iter().position(|prop| prop.atom == atom) else {
         return Ok(Reply::Return(0));
     };
@@ -229,7 +229,6 @@ pub(crate) fn release_props(atoms: &mut crate::win::kernel32::atoms::Atoms, prop
 /// - 後: 最初は [`super::FIRST_ATOM`]、次からは前の番号の次。覚える値はその番号の次 @kani(user_next_atom) @test(sake::guests msgwide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (あふれは `None`)
-#[flux_rs::spec(fn(u16) -> Option<(u16, u16)>)]
 pub(super) const fn next_atom(next: u16) -> Option<(u16, u16)> {
     let atom = if next == 0 { super::FIRST_ATOM } else { next };
     match atom.checked_add(1) {
@@ -247,10 +246,10 @@ pub(super) const fn next_atom(next: u16) -> Option<(u16, u16)> {
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn register_window_message_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn register_window_message_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
     let at = ctx.at();
-    register_name("RegisterWindowMessageA", Encoding::Ansi, ctx, at, text)
+    register_name("RegisterWindowMessageA", Encoding::Ansi, ctx, at, text.get())
 }
 
 /// RegisterWindowMessageW。
@@ -262,10 +261,10 @@ fn register_window_message_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Re
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn register_window_message_w(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn register_window_message_w(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
     let at = ctx.at();
-    register_name("RegisterWindowMessageW", Encoding::Wide, ctx, at, text)
+    register_name("RegisterWindowMessageW", Encoding::Wide, ctx, at, text.get())
 }
 
 /// RegisterClipboardFormatA。実機 (guest/delphiapp.golden) では RegisterWindowMessageA と同じ表で、同じ名前には同じ番号、
@@ -278,10 +277,10 @@ fn register_window_message_w(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Re
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn register_clipboard_format_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn register_clipboard_format_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
     let at = ctx.at();
-    register_name("RegisterClipboardFormatA", Encoding::Ansi, ctx, at, text)
+    register_name("RegisterClipboardFormatA", Encoding::Ansi, ctx, at, text.get())
 }
 
 /// RegisterWindowMessageA・RegisterWindowMessageW・RegisterClipboardFormatA の共通の登録。
@@ -312,14 +311,14 @@ fn register_name(api: &'static str, encoding: Encoding, ctx: &mut Ctx<'_, '_, Us
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn register_clipboard_format_w(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn register_clipboard_format_w(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
     const API: &str = "RegisterClipboardFormatW";
-    if text >> 16 == 0 {
+    if text.get() >> 16 == 0 {
         return Err(unsupported(API, User32Case::IntAtomName));
     }
     let at = ctx.at();
-    let name = match abi::read_wide(ctx.process(), ctx.env(), Va::new(text), MESSAGE_NAME_MAX.saturating_add(1)).or_fault()? {
+    let name = match abi::read_wide(ctx.process(), ctx.env(), text, MESSAGE_NAME_MAX.saturating_add(1)).or_fault()? {
         Ok(name) => name.and_then(|name| name.ascii()).ok_or(unsupported(API, User32Case::NameOver255BytesOrNonAscii))?,
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
@@ -361,7 +360,7 @@ pub(super) fn message_number(api: &'static str, ctx: &mut Ctx<'_, '_, User>, tex
     if let Some(registered) = ctx.dll().messages.get(&key) {
         return Ok(u32::from(registered.atom));
     }
-    if ctx.dll().local.classes.values().any(|class| class.key == key) {
+    if ctx.dll().local.classes.values().any(|class| *class.key == *key) {
         return Err(unsupported(api, User32Case::ClassNameSameAsWindow));
     }
     let atom = ctx.dll_mut().take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;

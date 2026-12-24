@@ -10,6 +10,7 @@ use crate::run::Speakers;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{DataLength, MessageNumber, Number, Param, WaveOut};
 use crate::win::cases::WinmmCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -78,7 +79,6 @@ impl Route {
     /// - 後: 0 は仮想の装置、WAVE_MAPPER は [`Route::Mapper`] @kani(wave_routes)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Route>)]
     pub(super) const fn of(id: u32) -> Option<Route> {
         match id {
             0 => Some(Route::Device),
@@ -93,7 +93,6 @@ impl Route {
     /// - 後: [`Route::of`] で同じ先に戻る番号 @kani(wave_routes)
     ///
     /// 篩型で絞らない: どの先でも (番号を選ぶだけ)
-    #[flux_rs::spec(fn(Route) -> u32)]
     const fn id(self) -> u32 {
         match self {
             Route::Device => 0,
@@ -120,7 +119,6 @@ impl Caps {
     /// - 後: wMid・wPid・vDriverVersion、後ろを 0 で埋めた 32 文字の szPname、dwFormats・wChannels・wReserved1 (0)・dwSupport @test(sake::guests waveinfo::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: どの説明でも (並べるだけ)
-    #[flux_rs::spec(fn(&Self, Chars) -> Vec<u8>)]
     fn bytes(&self, chars: Chars) -> Vec<u8> {
         let mut out = le_bytes(&[self.ids, self.version]);
         let units = self.pname.encode_utf16().chain(std::iter::repeat(0)).take(PNAME_LEN);
@@ -161,7 +159,6 @@ impl Named {
 /// - 後: 先の番号ならその先、開いている HWAVEOUT ならそれ @test(sake::guests waveinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Winmm, u32) -> Option<Named>)]
 fn named(winmm: &Winmm, word: u32) -> Option<Named> {
     match winmm.speakers {
         Speakers::None => None,
@@ -194,7 +191,6 @@ impl Wish {
     /// - 後: 大きさ 0、NULL の順に調べ、A 版は構造体の大きさまでをそのまま写し、W 版は構造体の大きさだけを写す @kani(wave_caps_sizes)
     ///
     /// 篩型で絞らない: 大きさも番地もどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Chars, u32, u32) -> Wish)]
     const fn of(chars: Chars, size: u32, caps: u32) -> Wish {
         if size == 0 {
             return Wish::Nothing;
@@ -220,15 +216,15 @@ impl Wish {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (u32, u32, u32)) -> Result<Reply, End>)]
-fn dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (device, caps, size): (u32, u32, u32)) -> Result<Reply, End> {
-    let wish = Wish::of(chars, size, caps);
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (WaveOut, Va, DataLength)) -> Result<Reply, End>)]
+fn dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (device, caps, size): (WaveOut, Va, DataLength)) -> Result<Reply, End> {
+    let wish = Wish::of(chars, size.0, caps.get());
     match wish {
         Wish::Nothing => return Ok(Reply::Return(MMSYSERR_NOERROR)),
         Wish::NoRoom => return Ok(Reply::Return(MMSYSERR_INVALPARAM)),
         Wish::Copy(_) | Wish::Short | Wish::Long => {}
     }
-    let Some(named) = named(ctx.dll(), device) else {
+    let Some(named) = named(ctx.dll(), device.0) else {
         return match chars {
             Chars::Ansi => Ok(Reply::Return(MMSYSERR_BADDEVICEID)),
             Chars::Wide => ctx.fail(WinError::SUCCESS, MMSYSERR_BADDEVICEID),
@@ -240,9 +236,9 @@ fn dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (devi
         Wish::Copy(keep) => {
             let mut bytes = named.route().caps().bytes(chars);
             bytes.truncate(host_len(keep));
-            (abi::write_bytes(core.process, env, Va::new(caps), &bytes).or_none()?.is_some(), MMSYSERR_NOERROR)
+            (abi::write_bytes(core.process, env, caps, &bytes).or_none()?.is_some(), MMSYSERR_NOERROR)
         }
-        Wish::Short => (named.route() == Route::Mapper || flag_support(core.process, env, caps)?, MMSYSERR_INVALPARAM),
+        Wish::Short => (named.route() == Route::Mapper || flag_support(core.process, env, caps.get())?, MMSYSERR_INVALPARAM),
         Wish::Nothing | Wish::NoRoom | Wish::Long => return Err(unsupported(api, WinmmCase::LongWaveCaps)),
     };
     if !written {
@@ -276,8 +272,8 @@ fn flag_support(process: kome::ProcessId, env: &mut crate::win::Env<'_>, caps: u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn wave_out_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Va, DataLength)) -> Result<Reply, End>)]
+fn wave_out_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (WaveOut, Va, DataLength)) -> Result<Reply, End> {
     dev_caps(ctx, "waveOutGetDevCapsA", Chars::Ansi, args)
 }
 
@@ -288,8 +284,8 @@ fn wave_out_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (u32, u32, u32)) 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn wave_out_get_dev_caps_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Va, DataLength)) -> Result<Reply, End>)]
+fn wave_out_get_dev_caps_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (WaveOut, Va, DataLength)) -> Result<Reply, End> {
     dev_caps(ctx, "waveOutGetDevCapsW", Chars::Wide, args)
 }
 
@@ -300,13 +296,13 @@ fn wave_out_get_dev_caps_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (u32, u32, u32)) 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32)) -> Result<Reply, End>)]
-fn wave_out_get_id(ctx: &mut Ctx<'_, '_, Winmm>, (wave, out): (u32, u32)) -> Result<Reply, End> {
-    if out == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Va)) -> Result<Reply, End>)]
+fn wave_out_get_id(ctx: &mut Ctx<'_, '_, Winmm>, (wave, out): (WaveOut, Va)) -> Result<Reply, End> {
+    if out.get() == 0 {
         return Ok(Reply::Return(MMSYSERR_INVALPARAM));
     }
-    match named(ctx.dll(), wave) {
-        Some(Named::Handle(route)) => answer(ctx, "waveOutGetID", out, route.id()),
+    match named(ctx.dll(), wave.0) {
+        Some(Named::Handle(route)) => answer(ctx, "waveOutGetID", out.get(), route.id()),
         Some(Named::Route(_)) | None => Ok(Reply::Return(MMSYSERR_INVALHANDLE)),
     }
 }
@@ -350,15 +346,15 @@ fn tell_volume(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, out: u32) -> Res
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32)) -> Result<Reply, End>)]
-fn wave_out_get_volume(ctx: &mut Ctx<'_, '_, Winmm>, (wave, out): (u32, u32)) -> Result<Reply, End> {
-    if out == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Va)) -> Result<Reply, End>)]
+fn wave_out_get_volume(ctx: &mut Ctx<'_, '_, Winmm>, (wave, out): (WaveOut, Va)) -> Result<Reply, End> {
+    if out.get() == 0 {
         return Ok(Reply::Return(MMSYSERR_INVALPARAM));
     }
-    if named(ctx.dll(), wave).is_none() {
+    if named(ctx.dll(), wave.0).is_none() {
         return Ok(Reply::Return(MMSYSERR_BADDEVICEID));
     }
-    tell_volume(ctx, "waveOutGetVolume", out)
+    tell_volume(ctx, "waveOutGetVolume", out.get())
 }
 
 /// # 契約
@@ -368,12 +364,12 @@ fn wave_out_get_volume(ctx: &mut Ctx<'_, '_, Winmm>, (wave, out): (u32, u32)) ->
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32)) -> Result<Reply, End>)]
-fn wave_out_set_volume(ctx: &mut Ctx<'_, '_, Winmm>, (wave, level): (u32, u32)) -> Result<Reply, End> {
-    if named(ctx.dll(), wave).is_none() {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Number)) -> Result<Reply, End>)]
+fn wave_out_set_volume(ctx: &mut Ctx<'_, '_, Winmm>, (wave, level): (WaveOut, Number)) -> Result<Reply, End> {
+    if named(ctx.dll(), wave.0).is_none() {
         return Ok(Reply::Return(MMSYSERR_BADDEVICEID));
     }
-    volume::change(ctx, "waveOutSetVolume", Volume::of(level))?;
+    volume::change(ctx, "waveOutSetVolume", Volume::of(level.0))?;
     volume::succeeded(ctx)?;
     Ok(Reply::Return(MMSYSERR_NOERROR))
 }
@@ -415,7 +411,6 @@ const INTERFACE_SIZE: u32 = 0x80;
 /// - 後: 番号 3 は 0x60000 (WAVE_MAPPER で開いた HWAVEOUT は 1)、4 と 5 は MMSYSERR_NODRIVER、音量は HWAVEOUT だけが答え (番号なら MMSYSERR_NODRIVER)、装置の道筋の大きさは番号 0 だけが答える。他は MMSYSERR_NOTSUPPORTED @kani(wave_messages)
 ///
 /// 篩型で絞らない: メッセージはどの値でも (分けるだけ)
-#[flux_rs::spec(fn(Named, u32) -> Option<Told>)]
 const fn told(named: Named, message: u32) -> Option<Told> {
     match (named, message) {
         (Named::Route(Route::Mapper), DRV_QUERYMAPID)
@@ -437,14 +432,14 @@ const fn told(named: Named, message: u32) -> Option<Told> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn wave_out_message(ctx: &mut Ctx<'_, '_, Winmm>, (wave, message, one, _two): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, MessageNumber, Param, Param)) -> Result<Reply, End>)]
+fn wave_out_message(ctx: &mut Ctx<'_, '_, Winmm>, (wave, message, one, _two): (WaveOut, MessageNumber, Param, Param)) -> Result<Reply, End> {
     const API: &str = "waveOutMessage";
-    let Some(named) = named(ctx.dll(), wave) else { return Ok(Reply::Return(MMSYSERR_BADDEVICEID)) };
-    match told(named, message).ok_or(unsupported(API, WinmmCase::UnmeasuredWaveMessage))? {
+    let Some(named) = named(ctx.dll(), wave.0) else { return Ok(Reply::Return(MMSYSERR_BADDEVICEID)) };
+    match told(named, message.0).ok_or(unsupported(API, WinmmCase::UnmeasuredWaveMessage))? {
         Told::Value(value) => Ok(Reply::Return(value)),
-        Told::Volume => tell_volume(ctx, API, one),
-        Told::NameLen => answer(ctx, API, one, INTERFACE_SIZE),
+        Told::Volume => tell_volume(ctx, API, one.0),
+        Told::NameLen => answer(ctx, API, one.0, INTERFACE_SIZE),
     }
 }
 

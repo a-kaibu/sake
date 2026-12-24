@@ -26,7 +26,6 @@ impl Windows {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, &Env, u32) -> Result<Look, End>)]
     pub(in crate::win) fn look(&self, env: &Env<'_>, addr: u32) -> Result<Look, End> {
         if (HIGH_FIRST..HIGH_END).contains(&addr) {
             return Ok(Look::Empty);
@@ -57,7 +56,6 @@ impl Windows {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, &Env, u32, u32) -> Result<bool, End>)]
     pub(in crate::win) fn readable(&self, env: &Env<'_>, addr: u32, size: u32) -> Result<bool, End> {
         let Some(pages) = Pages::covering(addr, size) else { return Ok(false) };
         let mut at = pages.first;
@@ -76,12 +74,12 @@ impl Windows {
     /// # 契約
     /// - 拒む: 範囲が空間の終わりを越えるか、一度に留められる数を超えるなら、何も留めずに偽
     /// - 後: 範囲のページは全て留めたページ @test(sake::guests othermem::the_default_host_matches_windows)
-    /// - 変える: self.kernel32
+    /// - 変える: self.own.kernel32
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> bool)]
     pub(in crate::win) fn lock_pages(&mut self, addr: u32, size: u32) -> bool {
-        Pages::covering(addr, size).is_some_and(|pages| self.kernel32.page_marks.lock(pages))
+        Pages::covering(addr, size).is_some_and(|pages| self.own.kernel32.page_marks.lock(pages))
     }
 
     /// `addr` から `size` バイトのページを留めるのをやめる。
@@ -89,11 +87,11 @@ impl Windows {
     /// # 契約
     /// - 拒む: 範囲が空間の終わりを越えるか、留めていないページがあれば、何も変えずに偽
     /// - 後: 範囲のページは全て留めたページではない @test(sake::guests othermem::the_default_host_matches_windows)
-    /// - 変える: self.kernel32
+    /// - 変える: self.own.kernel32
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> bool)]
     pub(in crate::win) fn unlock_pages(&mut self, addr: u32, size: u32) -> bool {
-        Pages::covering(addr, size).is_some_and(|pages| self.kernel32.page_marks.unlock(pages))
+        Pages::covering(addr, size).is_some_and(|pages| self.own.kernel32.page_marks.unlock(pages))
     }
 }

@@ -40,17 +40,7 @@ pub struct Msacm32 {
     flows: BTreeMap<u32, own::OwnFlow>,
 }
 
-impl crate::win::ctx::DllState for Msacm32 {
-    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
-        (&mut win.msacm32, &mut win.core)
-    }
-
-    fn of(win: &crate::win::Windows) -> &Self {
-        &win.msacm32
-    }
-}
-
-/// この DLL の関数の表 ([`crate::win::api::Dll::Msacm32`] の [`crate::win::api::Dll::tables`])。win/msacm32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+/// この DLL の関数の表 ([`crate::win::api::Dll::Msacm32`] の [`crate::win::api::Dll::tables`])。win/msacm32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 7] = [
     &details::APIS,
     &driver::APIS,

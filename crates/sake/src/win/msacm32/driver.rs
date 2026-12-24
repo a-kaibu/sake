@@ -4,6 +4,7 @@
 //! 実機の最後のエラー: msacm32.dll の中にある PCM の変換は変えない。別のファイルにある他の五つは、説明を聞く・開く・形式を聞く・
 //! 閉じる度に 0 にする。列挙が終わると 0 になる。
 
+use crate::win::args::{AcmHandle, Flags, Param};
 use super::{Msacm32, own};
 use crate::end::End;
 use crate::guest::Va;
@@ -72,7 +73,6 @@ impl AcmDriver {
     /// - 後: 説明の fdwSupport の語 @test(sake::guests dxsound::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 実機の語はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn support(&self) -> u32 {
         let [_, _, _, _, _, support, _, _] = self.words;
         support
@@ -84,7 +84,6 @@ impl AcmDriver {
     /// - 後: fdwSupport に ACMDRIVERDETAILS_SUPPORTF_CODEC があれば真 @test(sake::guests dxsound::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 実機の語はどの値でも (ビットを見るだけ)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub(super) const fn is_codec(&self) -> bool {
         self.support() & SUPPORT_CODEC != 0
     }
@@ -95,7 +94,6 @@ impl AcmDriver {
     /// - 後: 形式の種類のどれかなら真 @test(sake::guests acmadmin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> bool)]
     pub(super) fn handles(&self, tag: u16) -> bool {
         self.tags.iter().any(|([known, ..], _)| *known == u32::from(tag))
     }
@@ -107,9 +105,9 @@ impl AcmDriver {
     /// - 後: cbFormatSize の最も大きいもの @test(sake::guests acmedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 実機の語はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, Option<u32>) -> Option<u32>)]
     pub(super) fn size(&self, tag: Option<u32>) -> Option<u32> {
-        self.tags.iter().filter_map(|([known, size, ..], _)| tag.is_none_or(|tag| *known == tag).then_some(*size)).max()
+        // 合う形式を探してから畳むと、畳み始める位置が `tag` で変わり、証明の式が百倍になる (上限のメモリを超える)。
+        self.tags.iter().map(|([known, size, ..], _)| tag.is_none_or(|tag| *known == tag).then_some(*size)).max().flatten()
     }
 
     /// 扱う形式の最も大きいバイト数。
@@ -118,7 +116,6 @@ impl AcmDriver {
     /// - 後: cbFormatSize の最も大きいもの @test(sake::guests acmadmin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 実機の語はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) fn largest(&self) -> u32 {
         self.size(None).unwrap_or(0)
     }
@@ -159,7 +156,6 @@ impl Object {
     /// - 後: [`Object::ordinal`] が `at` を答える値。種類か番号が違えば値も違う @kani(acm_handle_ordinals)
     ///
     /// 篩型で絞らない: 番号はどの値でも (数えるだけ)
-    #[flux_rs::spec(fn(Self, u32) -> Option<u32>)]
     pub(super) const fn handle(self, at: u32) -> Option<u32> {
         match at.checked_mul(STEP) {
             Some(past) => past.checked_add(self.first()),
@@ -174,7 +170,6 @@ impl Object {
     /// - 後: 並びの中の番号 @kani(acm_handle_ordinals)
     ///
     /// 篩型で絞らない: 値はどの値でも (数えるだけ)
-    #[flux_rs::spec(fn(Self, u32) -> Option<u32>)]
     pub(super) const fn ordinal(self, handle: u32) -> Option<u32> {
         match handle.checked_sub(self.first()) {
             Some(past) if past % STEP == 0 => Some(past / STEP),
@@ -195,7 +190,6 @@ impl Place {
     /// - 後: 表の駆動部 @test(sake::guests acmadmin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Self) -> Option<&AcmDriver>)]
     pub(super) fn driver(self) -> Option<&'static AcmDriver> {
         DRIVERS.get(usize::try_from(self.0).ok()?)
     }
@@ -206,7 +200,6 @@ impl Place {
     /// - 後: 表の行の数 @test(sake::guests acmadmin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 決まった数
-    #[flux_rs::spec(fn() -> u32)]
     pub(super) fn count() -> u32 {
         every().iter().map(|(place, _)| place.priority()).max().unwrap_or_default()
     }
@@ -217,7 +210,6 @@ impl Place {
     /// - 後: 形式の種類のどれかなら真 @test(sake::guests acmadmin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(u32) -> bool)]
     pub(super) fn handled(tag: u32) -> bool {
         Place::largest(Some(tag)).is_some()
     }
@@ -229,9 +221,8 @@ impl Place {
     /// - 後: cbFormatSize の最も大きいもの @test(sake::guests acmedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Option<u32>) -> Option<u32>)]
     pub(super) fn largest(tag: Option<u32>) -> Option<u32> {
-        every().into_iter().filter_map(|(_, driver)| driver.size(tag)).max()
+        DRIVERS.iter().map(|driver| driver.size(tag)).max().flatten()
     }
 
     /// 優先の順位。
@@ -240,7 +231,6 @@ impl Place {
     /// - 後: 列挙の順に 1 から @test(sake::guests acmadmin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (数えるだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn priority(self) -> u32 {
         self.0.saturating_add(1)
     }
@@ -252,7 +242,6 @@ impl Place {
 /// - 後: 列挙の順 @test(sake::guests dxsound::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 表を並べるだけ
-#[flux_rs::spec(fn() -> Vec<(Place, &AcmDriver)>)]
 pub(super) fn every() -> Vec<(Place, &'static AcmDriver)> {
     (0u32..).zip(&DRIVERS).map(|(at, driver)| (Place(at), driver)).collect()
 }
@@ -263,7 +252,6 @@ pub(super) fn every() -> Vec<(Place, &'static AcmDriver)> {
 /// - 後: PCM の変換が初めで、他は列挙の順 @test(sake::guests acmadmin::the_default_host_matches_windows) @test(sake::guests acmedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 表を並べるだけ
-#[flux_rs::spec(fn() -> Vec<(Place, &AcmDriver)>)]
 pub(super) fn searched() -> Vec<(Place, &'static AcmDriver)> {
     let (mut first, rest): (Vec<_>, Vec<_>) = every().into_iter().partition(|(_, driver)| !driver.is_codec());
     first.extend(rest);
@@ -278,7 +266,6 @@ impl Place {
     /// - 後: その駆動部の番号 @test(sake::guests acmedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
-    #[flux_rs::spec(fn(u32) -> Option<Place>)]
     pub(super) fn listed(id: u32) -> Option<Place> {
         let place = Place(Object::Driver.ordinal(id)?);
         place.driver().map(|_| place)
@@ -293,7 +280,6 @@ impl Msacm32 {
     /// - 後: 表の駆動部 @test(sake::guests acmadmin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<&AcmDriver>)]
     pub(super) fn opened(&self, handle: u32) -> Option<&'static AcmDriver> {
         self.open.get(&handle).and_then(|place| place.driver())
     }
@@ -305,7 +291,6 @@ impl Msacm32 {
     /// - 後: 表の駆動部 @test(sake::guests acmedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<&AcmDriver>)]
     pub(super) fn named(&self, handle: u32) -> Option<&'static AcmDriver> {
         Place::listed(handle).and_then(Place::driver).or_else(|| self.opened(handle))
     }
@@ -317,7 +302,6 @@ impl Msacm32 {
     /// - 後: 流れは変換している駆動部 @test(sake::guests acmadmin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Place>)]
     fn behind(&self, object: u32) -> Option<Place> {
         let open = self.open.get(&object).copied();
         Place::listed(object).or(open).or_else(|| self.streams.get(&object).map(super::stream::Stream::place))
@@ -375,19 +359,19 @@ const fn acm_get_version(_ctx: &mut Ctx<'_, '_, Msacm32>, (): ()) -> Result<Repl
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_driver_enum(ctx: &mut Ctx<'_, '_, Msacm32>, (target, instance, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    if target == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (Va, Param, Flags)) -> Result<Reply, End>)]
+fn acm_driver_enum(ctx: &mut Ctx<'_, '_, Msacm32>, (target, instance, flags): (Va, Param, Flags)) -> Result<Reply, End> {
+    if target.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    if flags & !(ENUM_NO_LOCAL | ENUM_DISABLED) != 0 {
+    if flags.0 & !(ENUM_NO_LOCAL | ENUM_DISABLED) != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
     load(ctx)?;
-    if let Some(reply) = own::refresh(ctx, "acmDriverEnum", own::Refreshed::Enum { target, instance, flags })? {
+    if let Some(reply) = own::refresh(ctx, "acmDriverEnum", own::Refreshed::Enum { target: target.get(), instance: instance.0, flags: flags.0 })? {
         return Ok(reply);
     }
-    listed(ctx, target, instance, flags)
+    listed(ctx, target.get(), instance.0, flags.0)
 }
 
 /// 今の並びの全ての駆動部で、呼び返し `target` を呼び始める。
@@ -453,17 +437,17 @@ pub fn returned(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, rest
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_driver_id(ctx: &mut Ctx<'_, '_, Msacm32>, (object, out, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Flags)) -> Result<Reply, End>)]
+fn acm_driver_id(ctx: &mut Ctx<'_, '_, Msacm32>, (object, out, flags): (AcmHandle, Va, Flags)) -> Result<Reply, End> {
     let state = ctx.dll();
-    let Some(id) = state.own_id(object).or_else(|| state.behind(object).and_then(|place| Object::Driver.handle(place.0))) else { return Ok(Reply::Return(INVALHANDLE)) };
-    if out == 0 {
+    let Some(id) = state.own_id(object.0).or_else(|| state.behind(object.0).and_then(|place| Object::Driver.handle(place.0))) else { return Ok(Reply::Return(INVALHANDLE)) };
+    if out.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    if flags != 0 {
+    if flags.0 != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
-    put(ctx, "acmDriverID", out, 0, id)?;
+    put(ctx, "acmDriverID", out.get(), 0, id)?;
     Ok(Reply::Return(NOERROR))
 }
 
@@ -476,24 +460,24 @@ fn acm_driver_id(ctx: &mut Ctx<'_, '_, Msacm32>, (object, out, flags): (u32, u32
 /// - 失敗: 変えうる ctx — 出力先か最後のエラーを書いた後で止まることがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_driver_open(ctx: &mut Ctx<'_, '_, Msacm32>, (out, id, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (Va, AcmHandle, Flags)) -> Result<Reply, End>)]
+fn acm_driver_open(ctx: &mut Ctx<'_, '_, Msacm32>, (out, id, flags): (Va, AcmHandle, Flags)) -> Result<Reply, End> {
     const API: &str = "acmDriverOpen";
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    put(ctx, API, out, 0, 0)?;
-    if flags != 0 {
+    put(ctx, API, out.get(), 0, 0)?;
+    if flags.0 != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
-    if let Some(reply) = own::open(ctx, API, id, out)? {
+    if let Some(reply) = own::open(ctx, API, id.0, out.get())? {
         return Ok(reply);
     }
-    let Some((place, driver)) = Place::listed(id).and_then(|place| place.driver().map(|driver| (place, driver))) else {
+    let Some((place, driver)) = Place::listed(id.0).and_then(|place| place.driver().map(|driver| (place, driver))) else {
         return Ok(Reply::Return(INVALHANDLE));
     };
     let handle = ctx.dll_mut().issue_open().ok_or(unsupported(API, Msacm32Case::DriversRunOut))?;
-    put(ctx, API, out, 0, handle)?;
+    put(ctx, API, out.get(), 0, handle)?;
     ctx.dll_mut().open.insert(handle, place);
     touch(ctx, driver)?;
     Ok(Reply::Return(NOERROR))
@@ -508,16 +492,16 @@ fn acm_driver_open(ctx: &mut Ctx<'_, '_, Msacm32>, (out, id, flags): (u32, u32, 
 /// - 失敗: 変えうる ctx — 閉じた後で最後のエラーを書けないことがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32)) -> Result<Reply, End>)]
-fn acm_driver_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (u32, u32)) -> Result<Reply, End> {
-    if let Some(reply) = own::close(ctx, "acmDriverClose", handle, flags)? {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Flags)) -> Result<Reply, End>)]
+fn acm_driver_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle, Flags)) -> Result<Reply, End> {
+    if let Some(reply) = own::close(ctx, "acmDriverClose", handle.0, flags.0)? {
         return Ok(reply);
     }
-    let Some(driver) = ctx.dll().opened(handle) else { return Ok(Reply::Return(INVALHANDLE)) };
-    if flags != 0 {
+    let Some(driver) = ctx.dll().opened(handle.0) else { return Ok(Reply::Return(INVALHANDLE)) };
+    if flags.0 != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
-    ctx.dll_mut().open.remove(&handle);
+    ctx.dll_mut().open.remove(&handle.0);
     touch(ctx, driver)?;
     Ok(Reply::Return(NOERROR))
 }

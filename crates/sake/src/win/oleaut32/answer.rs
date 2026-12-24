@@ -3,7 +3,6 @@
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
-use crate::win::abi::{self, Guest};
 use crate::win::ctx::Ctx;
 use crate::win::oleaut32::Oleaut32;
 
@@ -45,24 +44,11 @@ impl From<End> for Stop {
 }
 
 /// 失敗の HRESULT `code` で終わる。
-///
-/// # 契約
-/// - 後: `code` を返す答え
-///
-/// 篩型で絞らない: 値はどの値でも (返すだけ)
-#[flux_rs::spec(fn(u32) -> Stop)]
 pub(super) const fn failed(code: u32) -> Stop {
     Stop::Answer(Reply::Return(code))
 }
 
 /// 処理の答え `done` を API の答えにする。
-///
-/// # 契約
-/// - 拒む: 実行の終わりなら `End`
-/// - 後: 値か、途中で決まった答え
-///
-/// 篩型で絞らない: 値はどの値でも (返すだけ)
-#[flux_rs::spec(fn(Result<u32, Stop>) -> Result<Reply, End>)]
 pub(super) fn settled(done: Result<u32, Stop>) -> Result<Reply, End> {
     match done {
         Ok(value) => Ok(Reply::Return(value)),
@@ -72,12 +58,6 @@ pub(super) fn settled(done: Result<u32, Stop>) -> Result<Reply, End> {
 }
 
 /// 番地 `start` から `offset` バイト後ろ。
-///
-/// # 契約
-/// - 後: 32 ビットで回る和
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストの足し算と同じに回る)
-#[flux_rs::spec(fn(u32, u32) -> Va)]
 pub(super) const fn after(start: u32, offset: u32) -> Va {
     Va::new(start.wrapping_add(offset))
 }
@@ -107,8 +87,7 @@ pub(super) fn put(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, bytes: &[u8]) -> Resu
 /// 篩型で絞らない: 番地と長さはどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Va, u32) -> Result<Vec<u8>, Stop>)]
 pub(super) fn bytes_at(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, len: u32) -> Result<Vec<u8>, Stop> {
-    let call = ctx.at();
-    abi::read_vec(ctx.process(), ctx.env(), at, host_len(len)).or_raise(call)?.map_err(Stop::Answer)
+    ctx.read_vec_or_raise(at, host_len(len))?.map_err(Stop::Answer)
 }
 
 /// 番地 `at` の語。

@@ -134,7 +134,6 @@ impl FileCall {
     /// - 後: i386 の番号 `number` のシステムコール @test(files_match_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(u32) -> Option<FileCall>)]
     pub(super) const fn i386(number: u32) -> Option<FileCall> {
         Some(match number {
             5 => FileCall::Open,
@@ -207,7 +206,6 @@ impl FileCall {
     /// - 後: Arm64 の番号 `number` のシステムコール @test(sake-linux::arm64 arm64::programs_end_like_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(u32) -> Option<FileCall>)]
     pub(super) const fn arm64(number: u32) -> Option<FileCall> {
         Some(match number {
             17 => FileCall::Current,
@@ -270,7 +268,6 @@ impl FileCall {
 ///
 /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
 #[must_use]
-#[flux_rs::spec(fn(Abi, u32) -> Option<Call>)]
 pub const fn numbered(abi: Abi, number: u32) -> Option<Call> {
     match abi {
         Abi::I386 => i386(number),
@@ -285,12 +282,12 @@ pub const fn numbered(abi: Abi, number: u32) -> Option<Call> {
 /// - 後: i386 の番号 `number` のシステムコール @test(sort_orders_like_linux)
 ///
 /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(u32) -> Option<Call>)]
 const fn i386(number: u32) -> Option<Call> {
     Some(match number {
         1 | 252 => Call::Exit,
         3 => Call::Read,
         4 => Call::Write,
+        11 => Call::Execute,
         13 => Call::Seconds,
         20 | 224 => Call::Process,
         23 => Call::SetUser16,
@@ -329,6 +326,7 @@ const fn i386(number: u32) -> Option<Call> {
         311 => Call::RobustList,
         340 => Call::Limits,
         355 => Call::Random,
+        358 => Call::ExecuteAt,
         386 => Call::Restartable,
         403 => Call::Clock64,
         407 => Call::SleepClock64,
@@ -346,7 +344,6 @@ const fn i386(number: u32) -> Option<Call> {
 /// - 後: Arm64 の番号 `number` のシステムコール @test(sake-linux::arm64 arm64::programs_end_like_linux)
 ///
 /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(u32) -> Option<Call>)]
 const fn arm64(number: u32) -> Option<Call> {
     Some(match number {
         29 => Call::Control,
@@ -379,10 +376,12 @@ const fn arm64(number: u32) -> Option<Call> {
         176 | 177 => Call::Group,
         214 => Call::Break,
         215 => Call::Unmap,
+        221 => Call::Execute,
         222 => Call::MapBytes,
         226 => Call::Protect,
         261 => Call::Limits,
         278 => Call::Random,
+        281 => Call::ExecuteAt,
         293 => Call::Restartable,
         _ => match FileCall::arm64(number) {
             Some(call) => Call::File(call),

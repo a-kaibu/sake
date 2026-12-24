@@ -7,6 +7,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::DataLength;
 use crate::win::cases::WinmmCase;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::folders::Chars;
@@ -64,7 +65,6 @@ impl Said {
     ///
     /// # 契約
     /// - 後: 装置の名前とファイルの名前なら真 @test(sake::guests mciwave::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     const fn informs(&self) -> bool {
         match self {
             Said::Product | Said::File(_) => true,
@@ -203,10 +203,10 @@ impl Talk {
 /// - 失敗: 変えうる ctx — 命令の途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (u32, Va, u32, u32)) -> Result<Reply, End>)]
-fn send_string(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (command, at, size, callback): (u32, Va, u32, u32)) -> Result<Reply, End> {
-    let talk = Talk { api, chars, at, size, silent: false };
-    let text = match needs::command_text(ctx, api, command, chars)? {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (Va, Va, DataLength, Hwnd)) -> Result<Reply, End>)]
+fn send_string(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (command, at, size, callback): (Va, Va, DataLength, Hwnd)) -> Result<Reply, End> {
+    let talk = Talk { api, chars, at, size: size.0, silent: false };
+    let text = match needs::command_text(ctx, api, command.get(), chars)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
@@ -225,7 +225,7 @@ fn send_string(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (c
     }
     match ctx.dll().decks.named(&line.name) {
         Some((id, owner)) if owner == ctx.thread() => match line.order {
-            Ok(ref order) => device(ctx, Talk { silent: ctx.dll().decks.auto_opened(id), ..talk }, id, order, line.ending.wait, line.ending.notify.then_some(Hwnd(callback))),
+            Ok(ref order) => device(ctx, Talk { silent: ctx.dll().decks.auto_opened(id), ..talk }, id, order, line.ending.wait, line.ending.notify.then_some(Hwnd(callback.0))),
             Err(wrong) => talk.wrong(ctx, wrong),
         },
         Some(_) => Err(unsupported(api, WinmmCase::MciOfOtherThread)),
@@ -382,7 +382,6 @@ pub(super) fn device(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, id: u32, order: &
 /// - 後: 0 なら false、他は true @test(answers_are_words)
 ///
 /// 篩型で絞らない: 値はどれでも (0 と比べるだけ)
-#[flux_rs::spec(fn(u32) -> &str)]
 const fn truth(value: u32) -> &'static str {
     if value == 0 { "false" } else { "true" }
 }
@@ -393,7 +392,6 @@ const fn truth(value: u32) -> &'static str {
 /// - 後: 状態と時の単位は名前、用意と媒体の有無は真偽、他は数 @test(answers_are_words) @test(sake::guests mciwave::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも (写すだけ)
-#[flux_rs::spec(fn(Option<Unit>, u32, u32) -> Said)]
 const fn status_answer(unit: Option<Unit>, item: u32, value: u32) -> Said {
     match (item, unit) {
         (STATUS_MODE, _) => Said::Word(mciwave::mode_name(value)),
@@ -412,8 +410,8 @@ const fn status_answer(unit: Option<Unit>, item: u32, value: u32) -> Said {
 /// - 失敗: 変えうる ctx — [`send_string`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32, u32)) -> Result<Reply, End>)]
-fn mci_send_string_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (u32, Va, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, Va, DataLength, Hwnd)) -> Result<Reply, End>)]
+fn mci_send_string_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (Va, Va, DataLength, Hwnd)) -> Result<Reply, End> {
     send_string(ctx, "mciSendStringA", Chars::Ansi, args)
 }
 
@@ -426,8 +424,8 @@ fn mci_send_string_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (u32, Va, u32, u32)) ->
 /// - 失敗: 変えうる ctx — [`send_string`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32, u32)) -> Result<Reply, End>)]
-fn mci_send_string_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (u32, Va, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, Va, DataLength, Hwnd)) -> Result<Reply, End>)]
+fn mci_send_string_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (Va, Va, DataLength, Hwnd)) -> Result<Reply, End> {
     send_string(ctx, "mciSendStringW", Chars::Wide, args)
 }
 

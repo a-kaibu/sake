@@ -6,6 +6,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{Hmonitor, ValueType};
 use crate::win::cases::ShcoreCase;
 use crate::win::ctx::Ctx;
 use crate::win::shcore::Shcore;
@@ -32,7 +33,6 @@ const E_HANDLE: u32 = 0x8007_0006;
 /// - 後: 画面なら DPI を知らないプロセスの横と縦の 96 @kani(dpi_of_monitors)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Result<[u32; _], u32>)]
 const fn of_monitor(monitor: u32) -> Result<[u32; 2], u32> {
     if monitor == PRIMARY { Ok(UNAWARE) } else { Err(E_HANDLE) }
 }
@@ -46,18 +46,18 @@ const fn of_monitor(monitor: u32) -> Result<[u32; 2], u32> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shcore>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_dpi_for_monitor(ctx: &mut Ctx<'_, '_, Shcore>, (monitor, kind, x, y): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shcore>, (Hmonitor, ValueType, Va, Va)) -> Result<Reply, End>)]
+fn get_dpi_for_monitor(ctx: &mut Ctx<'_, '_, Shcore>, (monitor, kind, x, y): (Hmonitor, ValueType, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetDpiForMonitor";
-    if kind != EFFECTIVE {
+    if kind.0 != EFFECTIVE {
         return Err(unsupported(API, ShcoreCase::OtherDpiType));
     }
-    let both = match of_monitor(monitor) {
+    let both = match of_monitor(monitor.0) {
         Ok(both) => both,
         Err(error) => return Ok(Reply::Return(error)),
     };
     for (out, dpi) in [x, y].into_iter().zip(both) {
-        abi::write_u32(ctx.process(), ctx.env(), Va::new(out), dpi).or_unsupported(API, ShcoreCase::UnwritableReceiver)?;
+        abi::write_u32(ctx.process(), ctx.env(), out, dpi).or_unsupported(API, ShcoreCase::UnwritableReceiver)?;
     }
     Ok(Reply::Return(S_OK))
 }

@@ -57,7 +57,6 @@ const WM_QUEUESYNC: u32 = 0x0023;
 /// - 後: 上限が 0 か下限以上なら、二つの範囲が重なるとき。逆順なら、下限が並びの初めより後で、上限が並びの終わりより前のとき @kani(user_changes_covered)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn((u32, u32), (u32, u32)) -> bool)]
 const fn reaches((first, last): (u32, u32), (start, end): (u32, u32)) -> bool {
     if last == 0 {
         first <= end
@@ -74,7 +73,6 @@ const fn reaches((first, last): (u32, u32), (start, end): (u32, u32)) -> bool {
 /// - 後: `found` なら `bit`、違えば 0 @kani(user_changes_covered)
 ///
 /// 篩型で絞らない: 印はどの値でも (選ぶだけ)
-#[flux_rs::spec(fn(bool, u32) -> u32)]
 const fn when(found: bool, bit: u32) -> u32 {
     if found { bit } else { 0 }
 }
@@ -85,7 +83,6 @@ const fn when(found: bool, bit: u32) -> u32 {
 /// - 後: QS_POSTMESSAGE と QS_SENDMESSAGE はいつも。QS_ALLPOSTMESSAGE は範囲が無いか全ての番号のとき。他は範囲がその種類の番号に及ぶとき (キーとボタンは並びで、マウスの動き・タイマ・描き直しは番号の一つずつで比べる) @kani(user_changes_covered) @test(sake::guests inputscan::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<(u32, u32)>) -> u32)]
 pub(super) const fn covered(range: Option<(u32, u32)>) -> u32 {
     let Some(given) = range else { return u32::MAX };
     let sync = given.0 == WM_QUEUESYNC && given.1 == WM_QUEUESYNC;
@@ -161,7 +158,6 @@ impl Changes {
     /// - 後: 立っている印と `mask` の共通の部分 @kani(user_changes_follow_the_peeks)
     ///
     /// 篩型で絞らない: 印はどの値でも
-    #[flux_rs::spec(fn(&Changes, u32) -> u32)]
     pub const fn pending(&self, mask: u32) -> u32 {
         self.bits & mask
     }
@@ -172,7 +168,6 @@ impl Changes {
     /// - 後: タイマの印を降ろしていないか、最後に降ろしたのが `fired` より前なら真 @kani(user_timer_is_new_after_the_check)
     ///
     /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Changes, Instant) -> bool)]
     pub fn timer(&self, fired: Instant) -> bool {
         self.timers.is_none_or(|asked| fired > asked)
     }

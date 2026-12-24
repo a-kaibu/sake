@@ -78,12 +78,6 @@ impl Stored {
     }
 
     /// 中身を指す参照。
-    ///
-    /// # 契約
-    /// - 後: 種類と、中身の二語
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self) -> Reference)]
     const fn reference(self) -> Reference {
         let [at, info] = self.data;
         Reference { kind: self.kind, at, info }
@@ -157,7 +151,6 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, [kind,
 /// - 後: `quiet` なら何もせずに進む @test(sake::guests saown::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (返すだけ)
-#[flux_rs::spec(fn(bool, u32) -> Result<(), Stop>)]
 const fn refused(quiet: bool, code: u32) -> Result<(), Stop> {
     if quiet { Ok(()) } else { Err(failed(code)) }
 }
@@ -318,9 +311,9 @@ fn assign_target(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, fr
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn variant_init(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (u32,)) -> Result<Reply, End> {
-    settled(put(ctx, Va::new(value), &[0; 16]).map(|()| S_OK))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
+fn variant_init(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (Va,)) -> Result<Reply, End> {
+    settled(put(ctx, value, &[0; 16]).map(|()| S_OK))
 }
 
 /// `VariantClear(VARIANT)`。
@@ -332,10 +325,10 @@ fn variant_init(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (u32,)) -> Result<Rep
 /// - 失敗: 変えうる ctx — 手順の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn variant_clear(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
+fn variant_clear(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (Va,)) -> Result<Reply, End> {
     let mut work = Errand::new("VariantClear");
-    let first = clear(ctx, &mut work, value, false);
+    let first = clear(ctx, &mut work, value.get(), false);
     start(ctx, work, first)
 }
 
@@ -348,10 +341,10 @@ fn variant_clear(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (u32,)) -> Result<Re
 /// - 失敗: 変えうる ctx — 手順の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn variant_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
+fn variant_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (Va, Va)) -> Result<Reply, End> {
     let mut work = Errand::new("VariantCopy");
-    let first = assign(ctx, &mut work, to, from);
+    let first = assign(ctx, &mut work, to.get(), from.get());
     start(ctx, work, first)
 }
 
@@ -364,9 +357,9 @@ fn variant_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (u32, u32)) -> Resu
 /// - 失敗: 変えうる ctx — 手順の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn variant_copy_ind(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
+fn variant_copy_ind(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (Va, Va)) -> Result<Reply, End> {
     let mut work = Errand::new("VariantCopyInd");
-    let first = assign_target(ctx, &mut work, to, from);
+    let first = assign_target(ctx, &mut work, to.get(), from.get());
     start(ctx, work, first)
 }

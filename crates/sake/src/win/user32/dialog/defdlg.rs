@@ -2,11 +2,13 @@
 
 use crate::end::End;
 use crate::win::api::unsupported;
+use crate::win::args::{Lparam, MessageNumber, Wparam};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
-use crate::win::user32::seq::{Done, Step};
+use crate::win::user32::input::WM_ACTIVATE;
+use crate::win::user32::seq::{Done, Send, Step};
 use crate::win::user32::{Hwnd, control};
 use crate::win::{Reply, state};
 use super::{DM_GETDEFID, DWLP_DLGPROC, DWLP_MSGRESULT, WM_CHANGEUISTATE, WM_INITDIALOG};
@@ -24,20 +26,20 @@ const WM_NCDESTROY: u32 = 0x0082;
 /// - 失敗: 変えうる ctx — 既定の処理の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn def_dlg_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let handle = Hwnd(hwnd);
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(super) fn def_dlg_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+    let handle = hwnd;
     if modal(ctx.dll(), handle).is_none() {
-        return own_class::default(ctx, handle, message, wparam, lparam);
+        return own_class::default(ctx, handle, message.0, wparam.0, lparam.0);
     }
     let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ダイアログが無い"))?;
     put_word(&mut window.extra, DWLP_MSGRESULT, 0);
     let dlgproc = extra_word(&window.extra, DWLP_DLGPROC);
     if dlgproc == 0 {
-        return default(ctx, handle, message, wparam, lparam);
+        return default(ctx, handle, message.0, wparam.0, lparam.0);
     }
-    let args = vec![Arg::Value(hwnd), Arg::Value(message), Arg::Value(wparam), Arg::Value(lparam)];
-    Ok(Reply::Call(Callback { target: dlgproc, args, then: Then::DefDlg { hwnd: handle, message, wparam, lparam } }))
+    let args = vec![Arg::Value(hwnd.0), Arg::Value(message.0), Arg::Value(wparam.0), Arg::Value(lparam.0)];
+    Ok(Reply::Call(Callback { target: dlgproc, args, then: Then::DefDlg { hwnd: handle, message: message.0, wparam: wparam.0, lparam: lparam.0 } }))
 }
 
 /// ダイアログの手続きの答えをそのまま返すメッセージ (WM_CTLCOLOR*・WM_COMPAREITEM・WM_VKEYTOITEM・WM_CHARTOITEM・WM_QUERYDRAGICON・WM_INITDIALOG)。
@@ -47,7 +49,6 @@ pub(super) fn def_dlg_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> bool)]
 pub const fn direct_result(message: u32) -> bool {
     matches!(message, 0x0132..=0x0138 | 0x0039 | 0x002E | 0x002F | 0x0037 | WM_INITDIALOG)
 }
@@ -80,7 +81,7 @@ pub(crate) fn def_dlg_returned(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message:
 /// # 契約
 /// - 拒む: 既定の押しボタンの無い DM_GETDEFID、DefWindowProcA の拒むものなら `End`
 /// - 後: WM_SETFONT と WM_INITDIALOG は 0、WM_GETFONT はダイアログのフォント、DM_GETDEFID は既定の押しボタンの番号と DC_HASDEFID、
-///   WM_SETCURSOR はカーソルを矢印にして 0、WM_SETFOCUS は終わっていなければ最初の WS_TABSTOP の子へフォーカスを渡し、WM_ERASEBKGND は WM_CTLCOLORDLG の答えのブラシで塗って 1、WM_PARENTNOTIFY は何もせず 0 (DefWindowProcA と同じく子の知らせを受けるだけ)、WM_NCDESTROY はテンプレートの書体のフォントを消してから DefWindowProcA
+///   WM_SETCURSOR はカーソルを矢印にして 0、WM_SETFOCUS は終わっていなければ最初の WS_TABSTOP の子へ WM_GETDLGCODE を問うてからフォーカスを渡し (Windows 実機 guest/dlgfocus.golden)、WM_ERASEBKGND は WM_CTLCOLORDLG の答えのブラシで塗って 1、WM_PARENTNOTIFY は何もせず 0 (DefWindowProcA と同じく子の知らせを受けるだけ)、WM_NCDESTROY はテンプレートの書体のフォントを消してから DefWindowProcA
 ///   (Windows 実機 guest/dialog.golden の font.after)。他は DefWindowProcA @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DefWindowProcA の失敗
@@ -97,6 +98,8 @@ fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, l
             0 => Err(unsupported(API, User32Case::GetDefIdWithoutDefault)),
             id => Ok(Reply::Return(DC_HASDEFID << 16 | (id & 0xFFFF))),
         },
+        // 覚えたフォーカスの無いダイアログは、活性になってもフォーカスを動かさない (Windows 実機 guest/dlgheld.golden)。
+        WM_ACTIVATE if wparam & 0xFFFF != 0 && modal.focus.is_none() => Ok(Reply::Return(0)),
         // フォーカスを得たら最初の WS_TABSTOP の子へ渡す。終わったダイアログは持ったまま (Windows 実機 guest/dxmenu.golden)。
         crate::win::user32::seq::WM_SETFOCUS if modal.ended.is_none() => {
             if crate::win::user32::family::shown(ctx.dll(), hwnd) {
@@ -104,23 +107,23 @@ fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, l
             }
             let first = first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?;
             let thread = ctx.at().thread;
-            crate::win::user32::seq::run(ctx, thread, vec![Step::Focus(first)], Done::Value(0))
+            crate::win::user32::seq::run(ctx, thread, vec![Step::Send(Send::values(first, control::WM_GETDLGCODE, 0, 0)), Step::Focus(first)], Done::Value(0))
         }
         // ダイアログとコントロールのクラスのカーソルは矢印 (子の上でも、親のダイアログが決める)。
         crate::win::user32::retrieve::WM_SETCURSOR => {
             let thread = ctx.at().thread;
-            ctx.dll_mut().cursors.show_arrow(thread);
+            ctx.dll_mut().cursors.select(thread, Some(crate::win::user32::cursor::ARROW));
             Ok(Reply::Return(0))
         }
         // 背景はダイアログ自身に色を問うて塗る。
         crate::win::user32::defproc::WM_ERASEBKGND => own_class::erase(ctx, hwnd, wparam),
-        // どちらも sake が送る番号 (sake-lint own-procedures) で、答えは DefWindowProcA のもの。
+        // どちらも sake が送る番号 で、答えは DefWindowProcA のもの。
         WM_CHANGEUISTATE | WM_NCDESTROY => {
             if message == WM_NCDESTROY {
                 crate::win::user32::needs::delete_font(ctx, crate::win::gdi32::Hgdi(modal.font));
             }
-            crate::win::user32::defproc::def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam))
+            crate::win::user32::defproc::def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam)))
         }
-        _ => crate::win::user32::defproc::def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam)),
+        _ => crate::win::user32::defproc::def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam))),
     }
 }

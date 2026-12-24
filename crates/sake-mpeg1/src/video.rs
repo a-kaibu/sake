@@ -2,6 +2,8 @@
 //!
 //! 絵の種類の並びは型で表す: 参照する絵は [`References`] が持ち、P と B は参照の無いまま復号できない。
 
+mod times;
+
 use std::rc::Rc;
 
 use crate::Broken;
@@ -10,6 +12,10 @@ use crate::block::{Block, Matrices};
 use crate::codes::{LONG_JUMP, STUFFING, Tables};
 use crate::frame::{Frame, Part, Size};
 use crate::motion::{Reach, Vector};
+use crate::system::{Payload, Ticks};
+use self::times::Marks;
+
+pub use self::times::last_shown;
 
 /// 開始符号の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,7 +36,6 @@ impl Start {
     /// - 後: 表 (2.4.2.1 節) の種類 @test(a_stream_decodes_to_the_measured_pictures)
     ///
     /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
-    #[flux_rs::spec(fn(u8) -> Start)]
     const fn of(code: u8) -> Start {
         match code {
             0x00 => Start::Picture,
@@ -50,7 +55,6 @@ impl Start {
 /// - 後: 00 00 01 の後の 1 バイトの種類と、その次の位置 @test(a_stream_decodes_to_the_measured_pictures)
 ///
 /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<(Start, usize)>)]
 fn next_start(data: &[u8], from: usize) -> Option<(Start, usize)> {
     let rest = data.get(from..)?;
     let at = rest.windows(4).position(|four| matches!(four, [0, 0, 1, _]))?;
@@ -66,13 +70,32 @@ enum Coding {
     Both(Reach, Reach),
 }
 
+/// 復号した絵と、その組に書かれた見せる時刻。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Picture {
+    /// 画素。
+    pub frame: Rc<Frame>,
+    /// 見せる時刻。この絵が、時刻のある組で始まる最初の絵でなければ `None`。
+    pub start: Option<Ticks>,
+}
+
 /// 見終えた参照の絵。
 #[derive(Clone, Debug, Default)]
 struct References {
     /// 前の参照の絵。
-    past: Option<Rc<Frame>>,
+    past: Option<Picture>,
     /// 後の参照の絵。まだ見せていない。
-    future: Option<Rc<Frame>>,
+    future: Option<Picture>,
+}
+
+impl References {
+    /// 前と後の参照の絵の画素。
+    ///
+    /// # 契約
+    /// - 後: 無い側は `None` @test(a_stream_decodes_to_the_measured_pictures)
+    fn frames(&self) -> (Option<&Frame>, Option<&Frame>) {
+        (self.past.as_ref().map(|picture| &*picture.frame), self.future.as_ref().map(|picture| &*picture.frame))
+    }
 }
 
 /// 1 秒に見せる絵の数: `seconds` 秒に `frames` 枚。
@@ -91,6 +114,14 @@ pub struct Sequence {
     pub size: Size,
     /// 絵の速さ。
     pub rate: Rate,
+    /// 絵の速さの符号 (1〜8)。
+    pub rate_code: u32,
+    /// 画素の縦と横の比の符号。1 は正方形。
+    pub shape: u32,
+    /// 1 秒のビット数 (400 ビットを 1 とする)。
+    pub bit_rate: u32,
+    /// 開始符号を含む、ヘッダのバイトの並び。
+    pub header: Vec<u8>,
     matrices: Matrices,
 }
 
@@ -100,6 +131,7 @@ pub struct Video {
     stream: Vec<u8>,
     /// 次に見る開始符号の位置。
     at: usize,
+    marks: Marks,
     sequence: Sequence,
     tables: Tables,
     references: References,
@@ -125,18 +157,22 @@ impl Sequence {
     /// - 後: 大きさ・速さ・量子化の行列 @test(a_stream_decodes_to_the_measured_pictures)
     ///
     /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
-    #[flux_rs::spec(fn(&[u8]) -> Result<Sequence, Broken>)]
     fn read(data: &[u8]) -> Result<Sequence, Broken> {
         let mut bits = Bits::new(data);
         let width = bits.take(12)?;
         let height = bits.take(12)?;
-        bits.skip(4)?;
+        let shape = bits.take(4)?;
         let code = bits.take(4)?;
-        // ビットレート・印・仮の入れ物の大きさ・制約の印。
-        bits.skip(30)?;
+        let bit_rate = bits.take(18)?;
+        // 印・仮の入れ物の大きさ・制約の印。
+        bits.skip(12)?;
         let size = Size::of(width, height).ok_or(Broken::Header)?;
         let rate = usize::try_from(code).ok().and_then(|code| RATES.get(code.checked_sub(1)?)).ok_or(Broken::Header)?;
-        Ok(Sequence { size, rate: *rate, matrices: Matrices::read(&mut bits)? })
+        let matrices = Matrices::read(&mut bits)?;
+        // ヘッダはバイトの境で終わる (印を含めて 64 ビットと、書かれた行列の 512 ビットずつ)。
+        let read = data.len().checked_sub(bits.whole_bytes_left()).ok_or(Broken::Cut)?;
+        let header = [&[0, 0, 1, 0xb3], data.get(..read).ok_or(Broken::Cut)?].concat();
+        Ok(Sequence { size, rate: *rate, rate_code: code, shape, bit_rate, header, matrices })
     }
 }
 
@@ -144,18 +180,53 @@ impl Video {
     /// 要素ストリーム `stream` の復号器。
     ///
     /// # 契約
-    /// - 拒む: シーケンスヘッダで始まらないか、ヘッダが壊れていれば [`Broken`]
+    /// - 拒む: シーケンスヘッダで始まらないか、ヘッダが壊れていれば [`Broken`]。ヘッダの終わりまでがまだ無ければ [`Broken::Cut`]
     /// - 後: まだ一つも絵を出していない復号器 @test(a_stream_decodes_to_the_measured_pictures)
     ///
     /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
-    #[flux_rs::spec(fn(Vec<u8>) -> Result<Video, Broken>)]
     pub fn open(stream: Vec<u8>) -> Result<Video, Broken> {
-        let (start, at) = next_start(&stream, 0).ok_or(Broken::Header)?;
+        let (start, at) = next_start(&stream, 0).ok_or(Broken::Cut)?;
         if start != Start::Sequence {
             return Err(Broken::Header);
         }
         let sequence = Sequence::read(stream.get(at..).ok_or(Broken::Cut)?)?;
-        Ok(Video { stream, at, sequence, tables: Tables::new(), references: References::default() })
+        Ok(Video { stream, at, marks: Marks::default(), sequence, tables: Tables::new(), references: References::default() })
+    }
+
+    /// 組 `payloads` で始まる要素ストリームの復号器。
+    ///
+    /// # 契約
+    /// - 拒む: [`Video::open`] と同じ
+    /// - 後: 組の時刻を覚えた [`Video::open`] の復号器 @test(pictures_carry_the_times_of_their_packets)
+    ///
+    /// 篩型で絞らない: 組はどの長さでも (読むだけ)
+    pub fn timed(payloads: &[Payload]) -> Result<Video, Broken> {
+        let mut video = Video::open(payloads.iter().flat_map(|payload| payload.data.iter().copied()).collect())?;
+        let mut at = 0_usize;
+        for payload in payloads {
+            video.marks.put(at, payload.start);
+            at = at.saturating_add(payload.data.len());
+        }
+        Ok(video)
+    }
+
+    /// 次に見る絵の組 (GOP) の頭の時刻の符号 (25 ビット)。
+    ///
+    /// # 契約
+    /// - 拒む: 渡された分にまだ無ければ `None`
+    /// - 後: 次の組の頭の、開始符号の後の 25 ビット @test(pictures_carry_the_times_of_their_packets)
+    ///
+    /// 篩型で絞らない: 符号は読んだままの値
+    #[must_use]
+    pub fn group_time(&self) -> Option<u32> {
+        let mut from = self.at;
+        loop {
+            let (start, at) = next_start(&self.stream, from)?;
+            if start == Start::Group {
+                return Bits::new(self.stream.get(at..)?).take(25).ok();
+            }
+            from = at;
+        }
     }
 
     /// シーケンスヘッダの内容。
@@ -167,7 +238,32 @@ impl Video {
         &self.sequence
     }
 
-    /// 次に見せる絵。終わりなら `None`。
+    /// 要素ストリームの続きの組を渡す。使い終えた中身は捨てる。
+    ///
+    /// # 契約
+    /// - 後: [`Video::next_picture`] が続きを読む @test(pieces_decode_to_the_same_pictures)
+    /// - 変える: self
+    pub fn feed(&mut self, payload: &Payload) {
+        let used = self.at.min(self.stream.len());
+        self.marks.forget(used);
+        self.stream.drain(..used);
+        self.at = 0;
+        self.marks.put(self.stream.len(), payload.start);
+        self.stream.extend_from_slice(&payload.data);
+    }
+
+    /// 渡されて、まだ読んでいないバイト数。
+    ///
+    /// # 契約
+    /// - 後: 次に見る開始符号の位置の後の長さ @test(pieces_decode_to_the_same_pictures)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
+    #[must_use]
+    pub const fn unread(&self) -> usize {
+        self.stream.len().saturating_sub(self.at)
+    }
+
+    /// 次に見せる絵。渡された分に終わりまで揃った絵が無ければ `None` で、続きを渡せば続ける。
     ///
     /// 見せる番が次の参照の絵を待つ絵は、並びの終わりの符号で見せる。その符号の無いまま終わるストリームでは、Windows の
     /// 復号器 (quartz の MPEG Video Decoder) は、待っている絵も最後の絵 (次の開始符号が無いので終わりが決まらない) も
@@ -179,19 +275,43 @@ impl Video {
     /// - 変える: self
     /// - 失敗: 変えうる self — 壊れた絵の手前まで進む @test(broken_streams_are_refused_without_panicking)
     pub fn next_frame(&mut self) -> Result<Option<Rc<Frame>>, Broken> {
+        Ok(self.next_picture()?.map(|picture| picture.frame))
+    }
+
+    /// 復号の途中で残った絵があるか: 待っている参照の絵か、終わりの決まらない絵。
+    ///
+    /// # 契約
+    /// - 後: [`Video::next_picture`] が `None` を返した後、まだ見せていない絵が残っていれば真 @test(pictures_carry_the_times_of_their_packets)
+    #[must_use]
+    pub const fn leaves_pictures(&self) -> bool {
+        self.references.future.is_some()
+    }
+
+    /// 次に見せる絵と、組に書かれた見せる時刻。他は [`Video::next_frame`] と同じ。
+    ///
+    /// # 契約
+    /// - 拒む: 絵が仕様の外なら [`Broken`]
+    /// - 後: 復号した絵を見せる順に一つ @test(pictures_carry_the_times_of_their_packets)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 壊れた絵の手前まで進む @test(broken_streams_are_refused_without_panicking)
+    pub fn next_picture(&mut self) -> Result<Option<Picture>, Broken> {
         loop {
             let Some((start, at)) = next_start(&self.stream, self.at) else { return Ok(None) };
-            self.at = at;
             match start {
                 Start::Picture => {
-                    let Some(end) = self.picture_end() else { return Ok(None) };
+                    let Some(end) = self.picture_end(at) else { return Ok(None) };
                     let shown = self.picture(at, end)?;
                     self.at = end;
                     if shown.is_some() {
                         return Ok(shown);
                     }
+                    continue;
                 }
                 Start::Sequence => {
+                    // ヘッダの終わりは次の開始符号で分かる。
+                    if next_start(&self.stream, at).is_none() {
+                        return Ok(None);
+                    }
                     let next = Sequence::read(self.stream.get(at..).ok_or(Broken::Cut)?)?;
                     if next.size != self.sequence.size {
                         return Err(Broken::Header);
@@ -200,25 +320,26 @@ impl Video {
                 }
                 Start::Slice(_) => return Err(Broken::Order),
                 Start::End => {
+                    self.at = at;
                     if let Some(last) = std::mem::take(&mut self.references).future {
                         return Ok(Some(last));
                     }
                 }
                 Start::Group | Start::Other => {}
             }
+            self.at = at;
         }
     }
 
-    /// 今の絵の終わり (スライスでも絵の中の部分でもない次の開始符号の頭)。
+    /// `from` からの絵の終わり (スライスでも絵の中の部分でもない次の開始符号の頭)。
     ///
     /// # 契約
     /// - 拒む: 無ければ `None`
     /// - 後: 次の絵・並び・組・終わりの開始符号の頭 @test(a_stream_decodes_to_the_measured_pictures)
     ///
     /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
-    #[flux_rs::spec(fn(&Self) -> Option<usize>)]
-    fn picture_end(&self) -> Option<usize> {
-        let mut from = self.at;
+    fn picture_end(&self, from: usize) -> Option<usize> {
+        let mut from = from;
         loop {
             let (start, at) = next_start(&self.stream, from)?;
             match start {
@@ -237,15 +358,15 @@ impl Video {
     /// - 失敗: 変えうる self — 読めた所まで進む
     ///
     /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
-    #[flux_rs::spec(fn(&mut Self, usize, usize) -> Result<Option<Rc<Frame>>, Broken>)]
-    fn picture(&mut self, at: usize, end: usize) -> Result<Option<Rc<Frame>>, Broken> {
+    #[flux_rs::spec(fn(&mut Self, usize, usize) -> Result<Option<Picture>, Broken>)]
+    fn picture(&mut self, at: usize, end: usize) -> Result<Option<Picture>, Broken> {
         let data = self.stream.get(at..end).ok_or(Broken::Cut)?;
         let coding = read_coding(&mut Bits::new(data))?;
-        let References { past, future } = &self.references;
+        let (past, future) = self.references.frames();
         let (forward, backward) = match coding {
             Coding::Intra => (None, None),
-            Coding::Forward(reach) => (Some((future.as_deref().ok_or(Broken::Order)?, reach)), None),
-            Coding::Both(front, back) => (Some((past.as_deref().ok_or(Broken::Order)?, front)), Some((future.as_deref().ok_or(Broken::Order)?, back))),
+            Coding::Forward(reach) => (Some((future.ok_or(Broken::Order)?, reach)), None),
+            Coding::Both(front, back) => (Some((past.ok_or(Broken::Order)?, front)), Some((future.ok_or(Broken::Order)?, back))),
         };
         let types = match coding {
             Coding::Intra => &self.tables.type_i,
@@ -269,10 +390,12 @@ impl Video {
             from = at;
         }
         let frame = Rc::new(painter.finish()?);
+        let start = self.marks.take(at.saturating_sub(4));
+        let picture = Picture { frame, start };
         Ok(match coding {
-            Coding::Both(..) => Some(frame),
+            Coding::Both(..) => Some(picture),
             Coding::Intra | Coding::Forward(_) => {
-                self.references.past = self.references.future.replace(frame);
+                self.references.past = self.references.future.replace(picture);
                 self.references.past.clone()
             }
         })

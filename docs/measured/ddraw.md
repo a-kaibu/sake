@@ -61,7 +61,7 @@
   空か逆さの長方形は DDERR_INVALIDRECT で画面は変わらない。CI の Windows はウィンドウを見せる間に
   動きを付けて画素を混ぜるので、プローブは見せてから待つ
 - **オブジェクトを返す Get 系は参照を一つ増やす** (ddsurfq の ddiface-lent、d3d7misc の gd3d-lent、ddclipfree の found.release)。
-  sake では `lend` だけがこれを書く (lint `lent-objects`)
+  sake では `lend` だけがこれを書く
 
 ## Direct3D 7 — ComputeSphereVisibility (2025-12-10 測定、d3d7csv.golden)
 
@@ -77,7 +77,7 @@
 - HAL・T&L HAL の CreateDevice は、描画先がビデオメモリ (LOCALVIDMEM・NONLOCALVIDMEM のどちらも) なら DD_OK、システムメモリなら DDERR_NO3D。
   DDSCAPS_3DDEVICE の無い面の DDERR_INVALIDSURFACETYPE と DDERR_NO3D は、出力先に NULL を書く。
 - HAL の装置の GetCaps は列挙 (EnumDevices) の HAL の値に D3DDEVCAPS_HWTRANSFORMANDLIGHT (0x10000) を足したもので、残りの 232 バイトは同じ。
-- 値は画面の装置に依るので、CI の Windows Server 2025 (WARP) との差は scripts/ci/windows-2025/d3d7hal.diff に置く。
+- 値は画面の装置に依るので、CI の Windows Server 2025 (WARP) との差は guest/windows-2025/d3d7hal.diff に置く。
 - T&L HAL の GetCaps と、HAL・T&L HAL の装置での描画は測っていない (DdrawCase::HardwareDevice で止める)。
 
 ## Direct3D 7 — HAL の装置の写し (guest/d3d7halcopy.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)
@@ -193,6 +193,28 @@
   **因子の ONE は 256 として掛かり正確に素通しする** — アルファの計算から来る 255 は最下位ビットを
   落とすが、ONE では落ちない (satdst で決定的に区別できた)。14 は未測定
 
+## DirectDraw 7 — ビデオメモリの転送 (guest/ddconvert・ddscale・ddcross・ddupload・ddreadback・ddkeyed・ddoverlap、808、2026-12-22)
+
+表示装置 (RTX 2080 Ti) の答え。CPU の転送 (システムメモリどうし) とは規則が違う。
+
+- ビデオメモリの間は形式を変換する。狭める色は上のビットを残し、広げる色は上のビットを下に繰り返す。転送元に無い α は全て立つ
+  (X1R5G5B5 から A1R5G5B5 だけは 0)。16 ビットの形式と A4R4G4B4 の間の等倍は画素のビットのまま。8 ビットの色表の面と A4R4G4B4 への
+  ほかの変換は DDERR_GENERIC。
+- 拡大の写す画素は、転送先の i 番目に ⌊(2i+1)(元−1) ÷ (2(先−1))⌋、縮小は ⌊(2i+1)元 ÷ (2先)⌋。二つの画素の境に当たれば前の画素だが、
+  歩みが整数のときと、転送元が A4R4G4B4 のときは後の画素。鏡映の旗は効かない。
+- キーは転送先のビット数で R5G6B5 か X8R8G8B8 として読み、8 ビットに広げた三つの色が同じ画素と、α が 0 の画素が透ける。
+- 一つの面の中の重なる等倍の転送は、重なりの無い写しと同じ結果になる。
+- 値で塗ると、X8R8G8B8 の使わない 8 ビットは 0 になる (システムメモリは値のまま)。
+- **測ってはいけない**: 転送元が A4R4G4B4 か 8 ビットの色表の、キー付きの転送は表示装置の障害で面が全て失われる。DXT の、
+  システムメモリとの間の転送はプロセスのヒープを壊す。深度と色の面の間の転送は面を失う。
+
+## DirectDraw 7 — 作れる面 (guest/ddcreate・ddmany・ddformat・ddmips・ddparts、808、2026-12-22)
+
+- 作れる形式は形式の表 (`ddraw/formats.rs`) で決まり、種類 (テクスチャ・オフスクリーン) と場所ごとに違う。検査の順は、記述の大きさと旗、性質どうしの矛盾、
+  大きさ、形式、場所の順で、9,600 通りの記述の答えがこの順で決まる。
+- キューブマップは、根、根の下の段、残りの面を下の旗から順に作る。EnumSurfaces はその逆に並べる。記述の色のキーは根の面だけが持つ。
+- YUY2・UYVY の行の幅はビデオメモリで 256 バイトの倍数、YV12 は 512。
+
 ## DirectDraw 7 — 照会 (2025-12-11 測定、ddcaps.golden)
 
 - GetCaps は DDCAPS の大きさが **0x13c・0x16c・0x17c** (DX3/5/7 時代の構造) のときだけ成功 — 他の大きさ・NULL・
@@ -206,13 +228,37 @@
 - EnumDisplayModes の呼び返しに入ったときのスタックポインタは、EnumDisplayModes に入ったときより版 1・2 で 0x280、版 4・7 で
   0x1c0 だけ低い (2026-12-22 808 で 3 回とも、CI の Windows も同じ、ddresidue.golden)。旗とモードによらない。その下の語は、同じ exe でも最初の一度と
   二度目からで違う (書かれないまま残る語がある) ので golden に入れていない
-- EnumSurfaces は探索の旗 (ALL/MATCH/NOMATCH) だけでは E_INVALIDARG — CANBECREATED か DOESEXIST の組み合わせが要る。
-  呼び返し NULL も E_INVALIDARG。面は**作ったのと逆の順**で列挙する
+- EnumSurfaces の受ける旗は DOESEXIST (0x10) と ALL・MATCH・NOMATCH (1・2・4) の一つの組と、CANBECREATED | MATCH (0x0a) の四つだけで、
+  ほかと呼び返し NULL は E_INVALIDARG。面は**作ったのと逆の順**で列挙する (guest/ddlisted.golden・ddsearch.golden)
+- CANBECREATED は、記述の形式を持つ面を表示モードの大きさごとに試し、作れた面の記述を渡す。大きさを決めた記述なら一度だけ試す
+  (guest/ddlistable.golden・ddlistcaps.golden・ddlistkind.golden)
 - EnumSurfaces (2026-12-21 808 測定、ddenumref.golden) は呼び返しの前に面を **AddRef して渡す** (呼び返しの中で
   参照数は一つ多い。手放すのは呼び返し側の務めで、Release しなければ面は残る)。呼び返しの中で**まだ渡していない面を
   0 まで手放すと、その面は飛ばして**列挙を続ける (内部の失敗にしない)。sake は並べた面を番地と作った順の番号
-  (`ddraw::query::Listed`) で持ち、渡す直前に照らし直す
+  (`ddraw::search::Listed`) で持ち、渡す直前に照らし直す
 - GetFourCCCodes は DD_OK を返すだけで個数を変えない
+
+## DirectDraw 7 — 画素ごとに番地の無い形式 (guest/ddblocks.golden、808、2026-12-22)
+
+- システムメモリの DXT は、4×4 のまとまりの角に合う等倍の転送だけが、バイトのままの写し。YUY2・UYVY は面の全体の等倍だけ。4 ビット以下の色表と、
+  これらの形式の塗りは E_NOTIMPL。GetDC は 0x88760249。
+- 24 ビットの面は、色の並びによらず拡大と縮小の起点が 0。
+
+## DirectDraw 7 — 転送・キー・色表・DC (kikizake の ddraw・ddclip・ddpal・dddc・ddlock・ddflip・dd8)
+
+`sake-ci kikizake` が 7 つのスイートの全てのケースを、Windows の記録と毎回照合する。
+
+- 転送は一画素のバイト数が同じなら形式が違っても画素のビットをそのまま写し、違えば E_NOTIMPL。32 ビットの面は上の 8 ビットも写す。
+- 拡大と縮小の転送元の番号は (e + i×元) ÷ 先。e は、等倍なら 0、拡大なら横は (元−1)÷2・縦は 元÷2、縮小なら
+  ((元÷先)÷2)×先 + 先÷2。24 ビットの面・鏡映・重なる矩形の間は、いつも e = 0。
+- 8 ビットの同じ面の中を右へ (下へは動かず) ずらす重なる等倍の転送は、転送元の右端が 4 の倍数で幅が 4 以上なら、動かす幅を 4 で
+  割った余りの数だけ、転送先の左の画素も書く。
+- 塗りつぶしの色と色のキーは、画素に収まるビットだけを使う。32 ビットの面のキーは上の 8 ビットも比べる。
+- 256 色の色表は DDPCAPS_ALLOW256 が無ければ 0 番が黒、255 番が白のままで、SetEntries でも変わらない。
+- GetDC は全ての形式で開ける。色表の無い 8 ビットの面の DC は、決まった 256 色を使う。
+- 連鎖の裏の面は、参照が尽きても先頭の面が消えるまで残る。
+- ビデオメモリの面の行の幅は表示のドライバーが決める: kikizake の計測機 (Microsoft Basic Display) は 4 か 8 バイト、808 の
+  RTX 2080 Ti は 128 バイトにそろえる。sake は 808 に合わせ、照合ではこの欄だけを比べない。
 
 ## DirectDraw 7 — 面のメモリの場所と GetCaps (guest/ddvidmem.golden・ddtexmem.golden、808、2026-12-21、体験版 9ecf)
 
@@ -224,17 +270,14 @@
 - GetCaps の値は GetSurfaceDesc の dwCaps と同じ。IDirectDrawSurface7 は DDSCAPS2 の 16 バイト (後ろの三語は 0) を、IDirectDraw2 の作った面は
   DDSCAPS の 4 バイトだけを書く。
 
-## DirectDraw の COM の同一性 (2025-12 測定 — ddver プローブで計測。実装は全 QI に同じオブジェクトを返す)
+## DirectDraw の COM の同一性 (guest/ddfaces.golden・ddrefs.golden・ddshare.golden、808、2026-12-22)
 
-- 面の QI は版ごとに**別のポインタ**を返す: S7 を二度問い合わせると同じポインタ (安定)、
-  しかし S1 と S7 は別、S7 は元のインターフェイスとも別
-- v2 で作った面の元のインターフェイスは **S1 と同じポインタ** (dd2s1-orig=1)
-- v4 で作った面の元は S1 とも S7 とも別 — IID_IDirectDrawSurface4 での QI は失敗するのに
-  元の界面は存在する (おそらく S4 の vtable を持つが QI では辿れない)
-- 実装は全ての QI に同じオブジェクトを返す — 合わせるには面の状態を共有する界面ごとの
-  オブジェクトが要る大規模なオブジェクトモデルの変更。ゲームはポインタの同一性を
-  比較しないのが普通なので優先度は低い
-- IDirectDraw 本体の版の行列は実装済み — LegacyVersioned のオブジェクトが版ごとに別れる
+- 面は IDirectDrawSurface・2・3・4・7 と IDirect3DTexture・2 を、版ごとに別の番地で一つずつ持つ。同じ版は何度聞いても同じ番地で、参照の数は版ごとに
+  数える。どの版の参照も尽きたときに面が消える。IDirect3DTexture と 2 は自ら数えず、面を作った版の数を動かす。
+- 面を作る・列挙する・GetAttachedSurface・GetSurfaceFromDC の渡す版は、呼んだ版で決まる: IDirectDraw と 2 は IDirectDrawSurface、4 は
+  IDirectDrawSurface4、7 は IDirectDrawSurface7。
+- IUnknown の問い合わせの答えは、最初の版 (IDirectDrawSurface・IDirectDraw)。
+- IDirectDrawGammaControl は面のもう一つのインターフェイスで、参照を自ら数える (guest/ddgamma.golden)。
 
 ## DirectDraw のクリッパ・パレットの小さいスロット (2025-12-12 測定、ddobj.golden)
 
@@ -310,8 +353,7 @@
 ## レガシー DirectDraw v1 (2025-12-12 測定、ddlegacy.golden)
 
 - `DirectDrawCreate` (非 Ex・3引数) は v1 インターフェイスを返す。**v1 オブジェクトに v7 を問い合わせると通る** (qi-v7) — ただし
-  v7 の参照は別に数え、解放すると v1 が生きていても 0 に戻る (qi-v7-rel=0)。実装では本体の参照を内部扱い (0 始まり) にし、
-  古いインターフェイスの残る本体は壊さずに残す
+  v7 の参照は別に数え、解放すると v1 が生きていても 0 に戻る (qi-v7-rel=0)
 - **v1 の面の QueryInterface は v1 自身以外 (v7 の IID でも未知でも) 全て E_INVALIDARG** — E_NOINTERFACE ではない実機の癖
 - v1 の GetCaps は**引数が2つのポインタ** (driver と HEL) — 1つで呼ぶと実機でクラッシュする (0xc0000005)。
   有効な大きさは v7 と同じ 0x13c/0x16c/0x17c

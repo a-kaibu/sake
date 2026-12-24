@@ -14,7 +14,7 @@ use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
-use crate::win::user32::frame::{WS_CAPTION, WS_POPUP, min_max, track, window_insets};
+use crate::win::user32::frame::{min_max, track, window_insets};
 use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::win::user32::{Hwnd, Rect, User};
 
@@ -40,7 +40,6 @@ pub(in crate::win::user32) enum Fit {
 /// - 後: 同じなら `Same`、CS_VREDRAW と CS_HREDRAW のクラスなら `Whole`、他は `Shrunk` @kani(user_fit_size)
 ///
 /// 篩型で絞らない: 大きさと様式はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, (u32, u32), (u32, u32)) -> Result<Fit, User32Case>)]
 pub(in crate::win::user32) const fn fit(class: u32, old: (u32, u32), new: (u32, u32)) -> Result<Fit, User32Case> {
     if new.0 == old.0 && new.1 == old.1 {
         return Ok(Fit::Same);
@@ -73,7 +72,7 @@ pub(in crate::win) fn fit_client(ctx: &mut Ctx<'_, '_, User>, api: &'static str,
     if !window.visible {
         return Err(unsupported(api, User32Case::PosMoveHidden));
     }
-    if window.style & WS_CAPTION != WS_CAPTION || window.style & (WS_POPUP | super::WS_CHILD) != 0 || window.menu.is_some() {
+    if !window.plainly_captioned() {
         return Err(unsupported(api, User32Case::FitOtherStyle));
     }
     let [width, height] = size.map(u32::cast_signed);

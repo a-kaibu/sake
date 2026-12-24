@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod filesec {
     use sake::end::{End, Unsupported};
-    use sake::win::cases::{Case, CoreCase};
+    use sake::win::cases::CoreCase;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
     use sake_testkit::synth::{Arg, Call, Dll, Name, program};
@@ -22,6 +22,6 @@ mod filesec {
         };
         let mut host = FakeHost::new(Behavior::default());
         let outcome = host.run(&program(&[open], &attributes), Options::default());
-        assert_eq!(outcome.end, End::Unsupported(Unsupported::Api { api: "CreateFileA", case: Case::Core(CoreCase::SecurityDescriptorGiven) }));
+        assert_eq!(outcome.end, End::Unsupported(Unsupported::Api { api: "CreateFileA", case: CoreCase::SecurityDescriptorGiven.into() }));
     }
 }

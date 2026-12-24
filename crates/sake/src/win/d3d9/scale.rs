@@ -43,7 +43,6 @@ impl Axis {
     /// - 後: 冒頭の規則の画素と重みで、番号は面の中 @test(sake::guests d3d9stretch::the_default_host_matches_windows) @kani(d3d9_scaled_reach_stays_inside)
     ///
     /// 篩型で絞らない: 番号はどの値でも (面の中へ止める)
-    #[flux_rs::spec(fn(&Self, u32, Filter) -> Reach)]
     fn reach(&self, index: u32, filter: Filter) -> Reach {
         let Axis { start, len, made, whole } = *self;
         let step = len.saturating_mul(2).saturating_mul(ONE).saturating_add(made).checked_div(made.saturating_mul(2)).unwrap_or(0);
@@ -68,7 +67,6 @@ impl Axis {
     /// - 後: 先の長さの並び @test(sake::guests d3d9stretch::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 長さはどの値でも (面の中へ止める)
-    #[flux_rs::spec(fn(&Self, Filter) -> Vec<Reach>)]
     fn reaches(&self, filter: Filter) -> Vec<Reach> {
         (0..self.made).map(|index| self.reach(index, filter)).collect()
     }
@@ -80,7 +78,6 @@ impl Axis {
 /// - 後: 半分を上へ丸めた 8 ビットの値で、二つの値の間 @test(sake::guests d3d9stretch::the_default_host_matches_windows) @kani(d3d9_scaled_blend_stays_between)
 ///
 /// 篩型で絞らない: 重みは [`Reach`] が 256 まで
-#[flux_rs::spec(fn(u8, u8, u32) -> u8)]
 fn blend(near: u8, far: u8, weight: u32) -> u8 {
     let [near, far] = [near, far].map(u32::from);
     let sum = near.saturating_mul(WHOLE.saturating_sub(weight)).saturating_add(far.saturating_mul(weight)).saturating_add(WHOLE >> 1);
@@ -94,7 +91,6 @@ fn blend(near: u8, far: u8, weight: u32) -> u8 {
 /// - 後: 冒頭の規則の画素 @test(sake::guests d3d9stretch::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (並びの中だけを読む)
-#[flux_rs::spec(fn(&[u8], u32, Axis, Axis, Filter) -> Vec<u8>)]
 pub(super) fn scaled(pixels: &[u8], pitch: u32, across: Axis, down: Axis, filter: Filter) -> Vec<u8> {
     let (columns, rows) = (across.reaches(filter), down.reaches(filter));
     let line = |row: usize| pixels.chunks_exact(host_len(pitch).max(1)).nth(row).unwrap_or_default().as_chunks::<4>().0;

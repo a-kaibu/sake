@@ -37,7 +37,6 @@ pub struct Batch {
 ///
 /// 篩型で絞らない: どの番号にも名前がある。
 #[must_use]
-#[flux_rs::sig(fn(index: usize) -> String)]
 pub fn export_name(index: usize) -> String {
     if index == 0 { "run".to_owned() } else { format!("run{index}") }
 }
@@ -49,7 +48,6 @@ impl Batch {
     /// - 拒む: 空、どれかがブロックの module の形 (型・import・関数一つ・export 一つ・code 一つ) でない、頭か関数の型が違えば `None`
     /// - 後: 型と import の section は同じ、関数 `i` は `modules[i]` の本体 (局所変数の宣言を含む) で export_name(i) の名前で export する module。一つだけなら元のバイト列と同じ @test(one_block_batches_to_its_own_module) @test(a_batch_runs_each_block_like_its_own_module) @test(blocks_with_other_heads_do_not_batch) @test(every_part_of_the_head_must_match_to_batch)
     #[must_use]
-    #[flux_rs::sig(fn(modules: &[&[u8]]) -> Option<Batch>)]
     pub fn of(modules: &[&[u8]]) -> Option<Batch> {
         let parts: Vec<Parts<'_>> = modules.iter().map(|module| Parts::of(module)).collect::<Option<_>>()?;
         let first = parts.first()?;
@@ -61,26 +59,36 @@ impl Batch {
             return None;
         }
         // 関数・export・コードの節は、どれも要素の数で始まる。
-        let [mut functions, mut exports, mut code] = [(); 3].map(|()| Vec::new());
+        let [mut functions, mut exports] = [(); 2].map(|()| Vec::new());
         let elements = u64::try_from(count).ok()?;
-        for section in [&mut functions, &mut exports, &mut code] {
+        for section in [&mut functions, &mut exports] {
             unsigned(section, elements);
         }
-        for (index, part) in parts.iter().enumerate() {
+        let count_len = functions.len();
+        for index in 0..count {
             unsigned(&mut functions, first.ty);
             let name = export_name(index);
             unsigned(&mut exports, u64::try_from(name.len()).ok()?);
             exports.extend_from_slice(name.as_bytes());
             exports.push(FUNC_EXPORT);
             unsigned(&mut exports, first.run.checked_add(u64::try_from(index).ok()?)?);
-            code.extend_from_slice(part.body);
         }
         let mut bytes = Vec::with_capacity(modules.iter().map(|module| module.len()).sum());
         bytes.extend_from_slice(&MAGIC);
-        for (id, body) in [(TYPES, first.types), (IMPORTS, first.imports), (FUNCTIONS, &functions), (EXPORTS, &exports), (CODE, &code)] {
+        for (id, body) in [(TYPES, first.types), (IMPORTS, first.imports), (FUNCTIONS, &functions), (EXPORTS, &exports)] {
             bytes.push(id);
             unsigned(&mut bytes, u64::try_from(body.len()).ok()?);
             bytes.extend_from_slice(body);
+        }
+        // The code section has the same element-count prefix as the
+        // function section. Its size is that prefix plus all validated
+        // function bodies, which can be copied directly into the module.
+        let code_len = parts.iter().try_fold(count_len, |size, part| size.checked_add(part.body.len()))?;
+        bytes.push(CODE);
+        unsigned(&mut bytes, u64::try_from(code_len).ok()?);
+        unsigned(&mut bytes, elements);
+        for part in &parts {
+            bytes.extend_from_slice(part.body);
         }
         Some(Batch { bytes, count })
     }
@@ -90,7 +98,6 @@ impl Batch {
     /// # 契約
     /// - 後: まとめた module のバイト列 @test(a_batch_runs_each_block_like_its_own_module)
     #[must_use]
-    #[flux_rs::sig(fn(&Batch) -> &[u8])]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }
@@ -126,7 +133,6 @@ impl<'a> Parts<'a> {
     /// # 契約
     /// - 拒む: 型・import・関数一つ・export 一つ (関数)・code 一つの section をこの順に持つ module でなければ `None` @test(modules_with_extra_bytes_or_other_exports_do_not_batch)
     /// - 後: 型と import の section の中身、関数の型の番号、export した関数の番号、code section の関数 @test(one_block_batches_to_its_own_module)
-    #[flux_rs::sig(fn(module: &[u8]) -> Option<Parts>)]
     fn of(module: &'a [u8]) -> Option<Parts<'a>> {
         let mut sections = Reader(module.strip_prefix(&MAGIC)?);
         let types = sections.section(TYPES)?;

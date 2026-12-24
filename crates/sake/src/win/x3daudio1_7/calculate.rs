@@ -45,7 +45,6 @@ const LOW_FREQUENCY: u32 = 0x8;
 /// - 後: 低音の話者があれば、それより前の (左前・右前・中央の) 話者の数 @kani(x3d_low_channel) @test(sake::guests x3dplace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 配置はどの値でも (ビットを数えるだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn low_channel(mask: u32) -> u32 {
     if mask & LOW_FREQUENCY == 0 { u32::MAX } else { (mask & (LOW_FREQUENCY - 1)).count_ones() }
 }

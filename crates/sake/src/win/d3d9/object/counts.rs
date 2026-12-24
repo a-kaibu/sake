@@ -10,6 +10,7 @@
 //! どのオブジェクトも、見せる参照が 0 でない間だけ持ち主の参照を一つ持つ ([`retain`] と [`drop_reference`])。装置の持つ面・据えた資源・
 //! ブロックの覚える資源は、参照の数に現れない留め ([`pin`]) で残る。参照も留めも無くなると消える。
 
+use crate::win::args::ComObject;
 use kome::Resource;
 
 use super::super::D3d9;
@@ -45,14 +46,6 @@ pub(in crate::win::d3d9) fn retain(d3d: &mut D3d9, api: &'static str, this: u32)
 }
 
 /// 在るオブジェクト `object` の参照を増やして `out` に書く。
-///
-/// # 契約
-/// - 拒む: オブジェクトでないか、書けない出力先なら `End`
-/// - 後: `out` は `object` で、参照が一つ増えて D3D_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<Reply, End>)]
 pub(in crate::win::d3d9) fn give(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, object: u32, out: u32) -> Result<Reply, End> {
     retain(ctx.dll_mut(), api, object)?;
@@ -61,14 +54,6 @@ pub(in crate::win::d3d9) fn give(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str,
 }
 
 /// オブジェクト `this` の数だけを一つ増やす。
-///
-/// # 契約
-/// - 拒む: Direct3D 9 のオブジェクトでなければ `End`。あふれれば `Limit(Objects)`
-/// - 後: 増やした後の数
-/// - 変える: d3d
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut D3d9, &str, u32) -> Result<u32, End>)]
 fn raise(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<u32, End> {
     d3d.object_mut(api, this)?.raise().ok_or(End::Limit(Resource::Objects))
@@ -178,15 +163,6 @@ fn release_backs(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, backs: &[u32]) 
 }
 
 /// オブジェクト `this` を外し、中身の領域と区画を返す。
-///
-/// # 契約
-/// - 前: `this` は参照も留めも無くなったオブジェクト @caller
-/// - 拒む: オブジェクトが無いか、DC を取ったままの面か、領域か区画を返せなければ `End`
-/// - 後: オブジェクトとテクスチャの段の面と、それらの中身が無い。装置と状態のブロックの留めと、持たせたオブジェクトの参照を返した
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを外した後で領域か区画を返す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<(), End>)]
 fn destroy(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32) -> Result<(), End> {
     let object = ctx.dll_mut().objects.remove(&this).ok_or(state("消す Direct3D 9 のオブジェクトが無い"))?;
@@ -248,9 +224,9 @@ pub(in crate::win::d3d9) fn release_private(ctx: &mut Ctx<'_, '_, D3d9>, api: &'
 /// - 失敗: 変えうる ctx — 装置の参照を増やした後で面の参照があふれる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::d3d9) fn add_ref(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(retain(ctx.dll_mut(), "IUnknown::AddRef", this)?))
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(in crate::win::d3d9) fn add_ref(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(Reply::Return(retain(ctx.dll_mut(), "IUnknown::AddRef", this.0)?))
 }
 
 /// どのインターフェイスでも同じ Release — 手放した後の参照の数を返す。
@@ -262,7 +238,7 @@ pub(in crate::win::d3d9) fn add_ref(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)
 /// - 失敗: 変えうる ctx — オブジェクトを消す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::d3d9) fn release(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(drop_reference(ctx, "IUnknown::Release", this)?))
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(in crate::win::d3d9) fn release(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(Reply::Return(drop_reference(ctx, "IUnknown::Release", this.0)?))
 }

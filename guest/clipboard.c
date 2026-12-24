@@ -40,7 +40,7 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         put(" lparam=");
         put_hex(msg == WM_CHANGECBCHAIN || msg == WM_DRAWCLIPBOARD ? window_name((HWND)lparam) : (DWORD)lparam);
         put(" open=");
-        put_hex(window_name(GetOpenClipboardWindow()));
+        put_hex(window_name(open_clipboard_window()));
         put(" owner=");
         put_hex(window_name(GetClipboardOwner()));
         put("\r\n");
@@ -50,7 +50,7 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         return 0;
     }
     if (msg == WM_RENDERALLFORMATS) {
-        BOOL opened = OpenClipboard(hwnd);
+        BOOL opened = open_clipboard(hwnd);
         line("  renderall.open", (DWORD)opened);
         if (opened) {
             line("  renderall.set", SetClipboardData(CF_TEXT, text("all")) != NULL ? 1u : 0u);
@@ -77,7 +77,7 @@ static HWND window(void) {
 
 static void open_as(const char *name, HWND hwnd) {
     SetLastError(MARK);
-    value(name, (DWORD)OpenClipboard(hwnd));
+    value(name, (DWORD)open_clipboard(hwnd));
 }
 
 /* 並びと数。 */
@@ -135,7 +135,7 @@ static void closed(void) {
     value("closed.enum", EnumClipboardFormats(0));
     value("closed.available", (DWORD)IsClipboardFormatAvailable(CF_TEXT));
     value("closed.count", (DWORD)CountClipboardFormats());
-    value("closed.open_window", window_name(GetOpenClipboardWindow()));
+    value("closed.open_window", window_name(open_clipboard_window()));
 }
 
 /* 開く・持ち主・置く。 */
@@ -144,10 +144,10 @@ static void owners(void) {
     HANDLE handle;
     HANDLE got;
     open_as("null.open", NULL);
-    value("null.open_window", window_name(GetOpenClipboardWindow()));
+    value("null.open_window", window_name(open_clipboard_window()));
     open_as("null.again", NULL);
     open_as("null.with_window", first);
-    value("null.open_window_after", window_name(GetOpenClipboardWindow()));
+    value("null.open_window_after", window_name(open_clipboard_window()));
     value("null.empty", (DWORD)EmptyClipboard());
     value("null.owner", window_name(GetClipboardOwner()));
     formats("null.formats");
@@ -162,7 +162,7 @@ static void owners(void) {
     value("null.closed_other", (DWORD)IsClipboardFormatAvailable(CF_SYLK));
 
     open_as("first.open", first);
-    value("first.open_window", window_name(GetOpenClipboardWindow()));
+    value("first.open_window", window_name(open_clipboard_window()));
     value("first.owner_before", window_name(GetClipboardOwner()));
     open_as("first.other_window", second);
     before = GetClipboardSequenceNumber();
@@ -195,7 +195,7 @@ static void owners(void) {
     value("first.close", (DWORD)CloseClipboard());
     value("first.close_sequence", GetClipboardSequenceNumber() - before);
     value("first.owner_closed", window_name(GetClipboardOwner()));
-    value("first.open_window_closed", window_name(GetOpenClipboardWindow()));
+    value("first.open_window_closed", window_name(open_clipboard_window()));
     open_as("gone.open", dead);
 }
 
@@ -257,7 +257,7 @@ static void names(void) {
 static void delayed(void) {
     loud = TRUE;
     put("delayed.open_empty:\r\n");
-    OpenClipboard(first);
+    open_clipboard(first);
     EmptyClipboard();
     SetLastError(MARK);
     value("delayed.set", SetClipboardData(CF_TEXT, NULL) != NULL ? 1u : 0u);
@@ -276,7 +276,7 @@ static void delayed(void) {
     SetClipboardData(custom, NULL);
     CloseClipboard();
     /* 描いていない形式を残して持ち主を壊す。 */
-    OpenClipboard(dead = window());
+    open_clipboard(dead = window());
     EmptyClipboard();
     SetClipboardData(CF_TEXT, NULL);
     SetClipboardData(custom, NULL);
@@ -284,14 +284,14 @@ static void delayed(void) {
     put("delayed.destroy:\r\n");
     DestroyWindow(dead);
     value("delayed.destroyed_owner", window_name(GetClipboardOwner()));
-    OpenClipboard(first);
+    open_clipboard(first);
     formats("delayed.after_destroy");
     contents("delayed.after_destroy.text", CF_TEXT);
     CloseClipboard();
     /* 開いたままの窓を壊す。 */
-    OpenClipboard(dead = window());
+    open_clipboard(dead = window());
     DestroyWindow(dead);
-    value("destroyed_open.window", window_name(GetOpenClipboardWindow()));
+    value("destroyed_open.window", window_name(open_clipboard_window()));
     open_as("destroyed_open.other", first);
     CloseClipboard();
 }
@@ -306,7 +306,7 @@ static void watchers(void) {
     value("listener.add_again", (DWORD)AddClipboardFormatListener(first));
     pump("watch.nothing");
     put("watch.change:\r\n");
-    OpenClipboard(first);
+    open_clipboard(first);
     EmptyClipboard();
     SetClipboardData(CF_TEXT, text("watch"));
     SetClipboardData(custom, text("watch"));
@@ -314,7 +314,7 @@ static void watchers(void) {
     CloseClipboard();
     pump("watch.after");
     put("watch.unchanged:\r\n");
-    OpenClipboard(first);
+    open_clipboard(first);
     CloseClipboard();
     pump("watch.unchanged_after");
     SetLastError(MARK);
@@ -332,7 +332,7 @@ static BOOL thread_opened;
 
 static DWORD WINAPI opener(LPVOID parameter) {
     (void)parameter;
-    thread_opened = OpenClipboard(NULL);
+    thread_opened = open_clipboard(NULL);
     SetEvent(opened_event);
     WaitForSingleObject(release_event, INFINITE);
     /* 閉じずに終わる。 */
@@ -347,7 +347,7 @@ static void threads(void) {
     WaitForSingleObject(opened_event, INFINITE);
     line("thread.opened", (DWORD)thread_opened);
     open_as("thread.open", first);
-    value("thread.open_window", window_name(GetOpenClipboardWindow()));
+    value("thread.open_window", window_name(open_clipboard_window()));
     value("thread.empty", (DWORD)EmptyClipboard());
     value("thread.get", GetClipboardData(CF_TEXT) != NULL ? 1u : 0u);
     value("thread.close", (DWORD)CloseClipboard());
@@ -377,7 +377,7 @@ void entry(void) {
     dead = window();
     DestroyWindow(dead);
     custom = RegisterClipboardFormatA("sake-clip");
-    OpenClipboard(first);
+    open_clipboard(first);
     EmptyClipboard();
     CloseClipboard();
     closed();
@@ -387,7 +387,7 @@ void entry(void) {
     delayed();
     watchers();
     threads();
-    OpenClipboard(first);
+    open_clipboard(first);
     EmptyClipboard();
     CloseClipboard();
     ExitProcess(42);

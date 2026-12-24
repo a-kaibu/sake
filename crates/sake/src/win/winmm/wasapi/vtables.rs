@@ -1,6 +1,6 @@
 //! 音の終端と WASAPI のインターフェイスの仮想関数の表。
 //!
-//! 並びは SDK の mmdeviceapi.h・propsys.h・audioclient.h の宣言の順で、guest/wasapi.h と同じ (sake-lint の com-vtables が確かめる)。
+//! 並びは SDK の mmdeviceapi.h・propsys.h・audioclient.h の宣言の順で、guest/wasapi.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::client::{get_buffer, get_buffer_size, get_current_padding, get_device_period, get_mix_format, get_service, get_stream_latency, initialize, is_format_supported, release_buffer, reset, set_event_handle, start, stop};

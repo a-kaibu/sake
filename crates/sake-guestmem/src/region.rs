@@ -21,6 +21,8 @@
 //! sake-wasm の `abi::REGION_BASE` から先頭の番地を読むので、呼び出しの間で動いても構わない。呼び出しの
 //! 間 (ブロックの実行中) には伸ばさない。
 
+use sake_num::Clamped;
+
 /// 領域を伸ばせなかった (ホストのメモリが足りない、または上限を越える)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RegionFull;
@@ -79,7 +81,6 @@ pub trait BlockRegion: Region {
     /// - 後: 先頭の、ブロックの記憶 `env.guest` の中の番地 (呼び出しの合間に動きうる) @test(baseline_blocks_with_the_fast_path_run_the_same)
     ///
     /// 篩型で絞らない: ブロックの記憶の中の番地で、どの値もありうる
-    #[flux_rs::sig(fn(&Self) -> u32)]
     fn base(&self) -> u32;
 }
 
@@ -98,10 +99,6 @@ pub trait RegionSource {
 }
 
 /// `at` から `len` バイトの範囲 (`usize` に収まり、`limit` を越えないとき)。
-///
-/// # 契約
-/// - 拒む: usize に収まらないか `limit` を越えるなら `None`
-/// - 後: `at` から `len` バイトの範囲 (終わりは `limit` 以下) @flux
 #[flux_rs::sig(fn(at: u64, len: usize, limit: usize) -> Option<core::ops::Range<usize>{r: r.start == at && r.end == at + len && r.end <= limit}>)]
 fn span(at: u64, len: usize, limit: usize) -> Option<core::ops::Range<usize>> {
     let start = usize::try_from(at).ok()?;
@@ -236,9 +233,8 @@ impl BlockRegion for LinearRegion {
     /// 読まない。
     ///
     /// 篩型で絞らない: ブロックの記憶の中の番地で、どの値もありうる
-    #[flux_rs::sig(fn(&Self) -> u32)]
     fn base(&self) -> u32 {
-        u32::try_from(self.0.bytes.as_ptr().addr()).unwrap_or(0)
+        u32::clamped(self.0.bytes.as_ptr().addr())
     }
 }
 

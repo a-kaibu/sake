@@ -29,7 +29,6 @@ impl DepthFormat {
     /// - 後: [`DepthFormat::word`] の逆 @kani(d3d9_depth_formats)
     ///
     /// 篩型で絞らない: 語はどの値でも (分けるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     pub(super) const fn from_word(word: u32) -> Option<DepthFormat> {
         match word {
             80 => Some(DepthFormat::D16),
@@ -60,7 +59,6 @@ impl DepthFormat {
     ///
     /// # 契約
     /// - 後: D24S8 だけ真 @test(sake::guests d3d9pure::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn has_stencil(self) -> bool {
         match self {
             DepthFormat::D24S8 => true,
@@ -72,7 +70,6 @@ impl DepthFormat {
     ///
     /// # 契約
     /// - 後: 名前に LOCKABLE の付く二つだけ真 @kani(d3d9_depth_formats)
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn lockable(self) -> bool {
         match self {
             DepthFormat::D16Lockable | DepthFormat::D32fLockable => true,
@@ -87,7 +84,6 @@ impl DepthFormat {
 /// - 後: 大きい方の、最も高い立ったビットの位置に 1 を足した数。両方 0 なら 0 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_level_sizes)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 pub(super) const fn full_chain(width: u32, height: u32) -> u32 {
     u32::BITS.wrapping_sub((width | height).leading_zeros())
 }
@@ -98,7 +94,6 @@ pub(super) const fn full_chain(width: u32, height: u32) -> u32 {
 /// - 後: `size` を 2 の `level` 乗で割って切り捨て、0 なら 1 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_level_sizes)
 ///
 /// 篩型で絞らない: 長さはどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 pub(super) const fn level_size(size: u32, level: u32) -> u32 {
     match size.checked_shr(level) {
         Some(0) | None => 1,
@@ -125,7 +120,6 @@ pub(super) struct ClearFlags {
 /// - 後: 色の旗 (1) と深度の旗 (2) @kani(d3d9_clear_flags)
 ///
 /// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32, Option<DepthFormat>) -> Option<ClearFlags>)]
 pub(super) const fn clear_flags(flags: u32, depth: Option<DepthFormat>) -> Option<ClearFlags> {
     let read = ClearFlags { target: flags & 1 != 0, depth: flags & 2 != 0 };
     let stencil = flags & 4 != 0;
@@ -143,7 +137,6 @@ pub(super) const fn clear_flags(flags: u32, depth: Option<DepthFormat>) -> Optio
 /// - 後: 同じ座標の矩形 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9tex::the_default_host_matches_windows) @kani(d3d9_lock_rects)
 ///
 /// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(&Rect<i32>, u32, u32) -> Option<Rect<u32>>)]
 pub(super) fn lockable(rect: &Rect<i32>, width: u32, height: u32) -> Option<Rect<u32>> {
     let side = |value: i32| u32::try_from(value).ok();
     let inside = Rect { left: side(rect.left)?, top: side(rect.top)?, right: side(rect.right)?, bottom: side(rect.bottom)? };
@@ -156,7 +149,6 @@ pub(super) fn lockable(rect: &Rect<i32>, width: u32, height: u32) -> Option<Rect
 /// - 後: 精度の欄は 0、他の桁は変わらない @kani(d3d9_single_control)
 ///
 /// 篩型で絞らない: 制御語はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u16) -> u16)]
 pub(super) const fn single_control(control: u16) -> u16 {
     control & !0x0300
 }

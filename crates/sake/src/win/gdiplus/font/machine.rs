@@ -55,7 +55,6 @@ impl Listed {
     /// - 後: その言語の名前。並びに無ければ言語 0 の名前、それも無ければ英語の名前 @test(sake::guests gdipfont::the_default_host_matches_windows) @test(sake::guests gdipfont_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 言語はどの値でも
-    #[flux_rs::spec(fn(&Self, u16) -> &[u16])]
     pub(super) fn titled(&self, language: u16) -> &'static [u16] {
         let of = |language: u16| self.names.iter().find(|name| name.language == language);
         of(language).or_else(|| of(0)).or(self.names.first()).map_or(&[], |name| name.units)
@@ -119,7 +118,6 @@ pub(super) enum Found {
 /// - 後: 長さが同じで、各々の単位の大文字が同じなら真 @test(sake::guests gdipfam::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの単位の並びでも
-#[flux_rs::spec(fn(&[u16], &[u16]) -> bool)]
 pub(super) fn same_name(one: &[u16], other: &[u16]) -> bool {
     one.len() == other.len() && one.iter().zip(other).all(|(a, b)| ctype::upper(*a) == ctype::upper(*b))
 }
@@ -143,7 +141,6 @@ impl Machine {
     /// - 後: 一覧の中の番号 @test(sake::guests gdiplist::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 名前はどの単位の並びでも
-    #[flux_rs::spec(fn(&Self, &[u16]) -> Option<usize>)]
     fn listed(&self, name: &[u16]) -> Option<usize> {
         self.families.iter().position(|family| family.names.iter().any(|called| same_name(called.units, name)))
     }
@@ -154,7 +151,6 @@ impl Machine {
     /// - 後: 族の名前と別名は測った族、測った名前か ASCII だけの他の名前は `Absent`。英語の名前は全て測ったが、他の言語の名前は測った言語だけなので、ASCII でない他の名前は `Unlisted` @test(sake::guests gdiplist::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 名前はどの単位の並びでも
-    #[flux_rs::spec(fn(&Self, &[u16]) -> Found)]
     pub(super) fn find(&self, name: &[u16]) -> Found {
         if let Some(index) = self.listed(name) {
             return Found::Family(index);
@@ -171,7 +167,6 @@ impl Machine {
     /// - 後: 測った書体。GDI+ で使えない書体なら `Refused`、測っていない名前か文字集合か太さなら `Unmeasured` @test(sake::guests gdiplist::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: LOGFONT の値はどの値でも
-    #[flux_rs::spec(fn(&Self, &[u16], u8, (u32, bool)) -> Selected<&Drawn>)]
     pub(super) fn drawn(&self, name: &[u16], charset: u8, shape: (u32, bool)) -> Selected<&'static Drawn> {
         let shapes = match self.listed(name) {
             Some(index) => self.families.get(index).map(|listed| &listed.shapes),

@@ -6,11 +6,12 @@ use super::tree::{Data, Known, TextKind, Value};
 use super::{ACCESS_DENIED, FILE_NOT_FOUND, INVALID_HANDLE, MORE_DATA, NO_MORE_ITEMS, Opened, SUCCESS, known_key, ansi_name, len32, put, put_bytes, read_arg, read_name, readable_key, resolve};
 use crate::end::End;
 use crate::guest::Va;
+use crate::win::args::{Hkey, Index, Reserved, ValueType};
 use crate::win::abi::{self, Guest};
 use crate::win::advapi32::Advapi32;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Advapi32Case;
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Capacity, Ctx};
 use crate::win::kernel32::folders::Chars;
 use crate::win::{Reply, state};
 
@@ -42,12 +43,12 @@ pub(super) const REG_DWORD: u32 = 4;
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn query_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, reserved, kind_out, data, size): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if reserved != 0 {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End>)]
+fn query_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, reserved, kind_out, data, size): (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End> {
+    if reserved.0 != 0 {
         return Err(unsupported(api, Advapi32Case::Reserved));
     }
-    if data != 0 && size == 0 {
+    if data.get() != 0 && size.get() == 0 {
         return Err(unsupported(api, Advapi32Case::SizelessOut));
     }
     let name = read_name(ctx, api, chars, name)?;
@@ -62,7 +63,7 @@ fn query_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
             return Err(unsupported(api, Advapi32Case::WindowsKeyValuesAndOrder));
         }
         put(ctx, api, kind_out, 0)?;
-        if data == 0 {
+        if data.get() == 0 {
             put(ctx, api, size, 0)?;
         }
         return Ok(Reply::Return(FILE_NOT_FOUND));
@@ -70,8 +71,8 @@ fn query_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
     let Answer { kind, bytes, under } = answer_of(api, chars, &value.data)?;
     put(ctx, api, kind_out, kind)?;
     let needed = len32(bytes.len())?;
-    let capacity = if data == 0 { 0 } else { read_arg(ctx, api, size)? };
-    match delivery(size, data, capacity, needed) {
+    let capacity = if data.get() == 0 { 0 } else { read_arg(ctx, api, size)? };
+    match delivery(size.get(), data.get(), capacity, needed) {
         Delivery::Kind => return Ok(Reply::Return(SUCCESS)),
         Delivery::Size => {
             put(ctx, api, size, needed)?;
@@ -98,8 +99,8 @@ fn query_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
 /// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn reg_query_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End>)]
+fn reg_query_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End> {
     query_value(ctx, "RegQueryValueExA", Chars::Ansi, args)
 }
 
@@ -110,19 +111,12 @@ fn reg_query_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (u32, u32, u32, u
 /// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn reg_query_value_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End>)]
+fn reg_query_value_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End> {
     query_value(ctx, "RegQueryValueExW", Chars::Wide, args)
 }
 
 /// A 版で書く REG_SZ の UTF-16 の単位。
-///
-/// # 契約
-/// - 拒む: ASCII でない文字列なら `End`
-/// - 後: 各バイトの単位
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, &[u8]) -> Result<Vec<u16>, End>)]
 fn ansi_text(api: &'static str, bytes: &[u8]) -> Result<Vec<u16>, End> {
     if bytes.is_ascii() { Ok(bytes.iter().map(|byte| u16::from(*byte)).collect()) } else { Err(unsupported(api, Advapi32Case::NonAsciiString)) }
 }
@@ -134,20 +128,12 @@ fn ansi_text(api: &'static str, bytes: &[u8]) -> Result<Vec<u16>, End> {
 /// - 後: 2 バイトずつの単位 (終わりの 0 も含めたまま) @test(sake::guests regw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, &[u8]) -> Result<Vec<u16>, End>)]
 fn wide_text(api: &'static str, bytes: &[u8]) -> Result<Vec<u16>, End> {
     let (pairs, odd) = bytes.as_chunks::<2>();
     if odd.is_empty() { Ok(pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect()) } else { Err(unsupported(api, Advapi32Case::OddStringBytes)) }
 }
 
 /// 書く値の中身。
-///
-/// # 契約
-/// - 拒む: REG_SZ・REG_DWORD・REG_BINARY 以外の種類、4 バイトでない REG_DWORD、[`ansi_text`]・[`wide_text`] の拒む文字列なら `End`
-/// - 後: 持つ形の中身
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, Chars, u32, Vec<u8>) -> Result<Data, End>)]
 fn stored_of(api: &'static str, chars: Chars, kind: u32, bytes: Vec<u8>) -> Result<Data, End> {
     match kind {
         REG_SZ => match chars {
@@ -170,15 +156,15 @@ fn stored_of(api: &'static str, chars: Chars, kind: u32, bytes: Vec<u8>) -> Resu
 /// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態とレジストリは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn store_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, reserved, kind, data, size): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if reserved != 0 {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Reserved, ValueType, Va, Capacity)) -> Result<Reply, End>)]
+fn store_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, reserved, kind, data, size): (Hkey, Va, Reserved, ValueType, Va, Capacity)) -> Result<Reply, End> {
+    if reserved.0 != 0 {
         return Err(unsupported(api, Advapi32Case::Reserved));
     }
     let name = read_name(ctx, api, chars, name)?;
-    let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| state("値の長さ"))?];
-    abi::read_into(ctx.process(), ctx.env(), Va::new(data), &mut bytes).or_fault()?.map_err(|_| unsupported(api, Advapi32Case::UnreadableArgs))?;
-    let stored = stored_of(api, chars, kind, bytes)?;
+    let mut bytes = vec![0u8; usize::try_from(size.0).map_err(|_| state("値の長さ"))?];
+    abi::read_into(ctx.process(), ctx.env(), data, &mut bytes).or_fault()?.map_err(|_| unsupported(api, Advapi32Case::UnreadableArgs))?;
+    let stored = stored_of(api, chars, kind.0, bytes)?;
     let Some(Opened { id, rights }) = known_key(ctx, api, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     if !rights.set() {
         return Ok(Reply::Return(ACCESS_DENIED));
@@ -202,8 +188,8 @@ fn store_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
 /// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn reg_set_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Reserved, ValueType, Va, Capacity)) -> Result<Reply, End>)]
+fn reg_set_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved, ValueType, Va, Capacity)) -> Result<Reply, End> {
     store_value(ctx, "RegSetValueExA", Chars::Ansi, args)
 }
 
@@ -214,8 +200,8 @@ fn reg_set_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (u32, u32, u32, u32
 /// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn reg_set_value_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Reserved, ValueType, Va, Capacity)) -> Result<Reply, End>)]
+fn reg_set_value_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved, ValueType, Va, Capacity)) -> Result<Reply, End> {
     store_value(ctx, "RegSetValueExW", Chars::Wide, args)
 }
 
@@ -226,10 +212,10 @@ fn reg_set_value_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (u32, u32, u32, u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn reg_enum_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, reserved, kind, data, size): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Index, Va, Va, Reserved, Va, Va, Va)) -> Result<Reply, End>)]
+fn reg_enum_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, reserved, kind, data, size): (Hkey, Index, Va, Va, Reserved, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "RegEnumValueA";
-    if reserved != 0 {
+    if reserved.0 != 0 {
         return Err(unsupported(API, Advapi32Case::Reserved));
     }
     let Some(Opened { id, rights }) = readable_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
@@ -238,17 +224,17 @@ fn reg_enum_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, res
     }
     let node = ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?;
     let ordered = node.known == Known::Values;
-    match value_listing(len32(node.values.len())?, index, ordered) {
+    match value_listing(len32(node.values.len())?, index.0, ordered) {
         Listing::Value => {}
         Listing::End => return Ok(Reply::Return(NO_MORE_ITEMS)),
         Listing::Unordered => return Err(unsupported(API, Advapi32Case::UnmeasuredValueOrder)),
     }
-    let value = node.values.get(usize::try_from(index).map_err(|_| state("値の番号"))?).ok_or(state("値の番号"))?;
+    let value = node.values.get(usize::try_from(index.0).map_err(|_| state("値の番号"))?).ok_or(state("値の番号"))?;
     let Answer { kind: type_code, bytes, under } = answer_of(API, Chars::Ansi, &value.data)?;
     let mut text = ansi_name(API, &value.name)?;
     let length = len32(text.len())?;
     text.push(0);
-    if name == 0 || len == 0 || data == 0 || size == 0 {
+    if name.get() == 0 || len.get() == 0 || data.get() == 0 || size.get() == 0 {
         return Err(unsupported(API, Advapi32Case::EnumValueReceivers));
     }
     let needed = len32(under.as_ref().map_or(bytes.len(), Vec::len))?;
@@ -273,8 +259,8 @@ fn reg_enum_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, res
 /// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態とレジストリは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32)) -> Result<Reply, End>)]
-fn reg_delete_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va)) -> Result<Reply, End>)]
+fn reg_delete_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name): (Hkey, Va)) -> Result<Reply, End> {
     const API: &str = "RegDeleteValueA";
     let name = read_name(ctx, API, Chars::Ansi, name)?;
     let Some(Opened { id, rights }) = known_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };

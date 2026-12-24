@@ -77,7 +77,6 @@ pub(super) enum Verdict {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn([u32; _], Purpose) -> Result<Verdict, D3d8Case>)]
 pub(super) fn settle(words: [u32; PRESENT], purpose: Purpose) -> Result<Verdict, D3d8Case> {
     let [width, height, format, asked, count_of_samples, swap, window, windowed, depth, depth_format, flags, refresh, interval] = words;
     if windowed == 0 {
@@ -110,7 +109,6 @@ pub(super) fn settle(words: [u32; PRESENT], purpose: Purpose) -> Result<Verdict,
 /// - 後: 0 は 1、写す出し方 (3 と 4) は 1 まで、他は 3 まで @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_back_counts)
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
 pub(super) const fn settled_count(asked: u32, swap: u32) -> Option<u32> {
     let most = match swap {
         1 | 2 => MOST_BACKS,
@@ -137,7 +135,6 @@ pub(super) enum Behavior {
 /// - 後: 頂点の処理の旗 (0x20・0x40・0x80) が丁度一つで、D3DCREATE_PUREDEVICE はハードウェアの処理とだけなら受ける @test(sake::guests d3d8init::the_default_host_matches_windows) @kani(d3d8_behaviors)
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> Behavior)]
 pub(super) const fn behavior(flags: u32) -> Behavior {
     match (flags & (SOFTWARE | HARDWARE | MIXED), flags & PUREDEVICE) {
         (SOFTWARE | MIXED, 0) | (HARDWARE, _) => Behavior::Accepted,

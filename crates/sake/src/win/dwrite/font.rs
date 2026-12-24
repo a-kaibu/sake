@@ -12,6 +12,7 @@ use crate::end::End;
 use crate::guest::{Va, le_bytes};
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, EnumNumber, Number};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
 
@@ -31,7 +32,6 @@ pub(super) enum Information {
 /// - 後: 名前表の番号か meta の印 @kani(dwrite_information_ids) @test(sake::guests dwfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<Information>)]
 pub(super) const fn information(id: u32) -> Option<Information> {
     Some(match id {
         1 => Information::Name(0),
@@ -66,7 +66,6 @@ pub(super) const fn information(id: u32) -> Option<Information> {
 /// - 後: 0x409 は en-us、0x411 は ja-jp @test(sake::guests dwfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 言語はどの値でも (場合を分けるだけ)
-#[flux_rs::spec(fn(u16) -> Option<&str>)]
 const fn locale_of(language: u16) -> Option<&'static str> {
     match language {
         0x0409 => Some("en-us"),
@@ -84,10 +83,10 @@ const fn locale_of(language: u16) -> Option<&'static str> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_font_family_of(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_font_family_of(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFont::GetFontFamily";
-    let (_, home) = font_at(ctx, API, this)?;
+    let (_, home) = font_at(ctx, API, this.0)?;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
@@ -104,9 +103,9 @@ pub(super) fn get_font_family_of(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let (look, _) = font_at(ctx, "IDWriteFont::GetWeight", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let (look, _) = font_at(ctx, "IDWriteFont::GetWeight", this.0)?;
     Ok(Reply::Return(look.look_number(Word::Weight)))
 }
 
@@ -119,9 +118,9 @@ pub(super) fn get_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Resu
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let (look, _) = font_at(ctx, "IDWriteFont::GetStretch", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let (look, _) = font_at(ctx, "IDWriteFont::GetStretch", this.0)?;
     Ok(Reply::Return(look.look_number(Word::Stretch)))
 }
 
@@ -134,9 +133,9 @@ pub(super) fn get_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Res
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let (look, _) = font_at(ctx, "IDWriteFont::GetStyle", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let (look, _) = font_at(ctx, "IDWriteFont::GetStyle", this.0)?;
     Ok(Reply::Return(look.look_number(Word::Style)))
 }
 
@@ -149,9 +148,9 @@ pub(super) fn get_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Resul
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn is_symbol_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let (look, _) = font_at(ctx, "IDWriteFont::IsSymbolFont", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn is_symbol_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let (look, _) = font_at(ctx, "IDWriteFont::IsSymbolFont", this.0)?;
     Ok(Reply::Return(look.look_number(Word::Symbol)))
 }
 
@@ -164,9 +163,9 @@ pub(super) fn is_symbol_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_simulations(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let (look, _) = font_at(ctx, "IDWriteFont::GetSimulations", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_simulations(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let (look, _) = font_at(ctx, "IDWriteFont::GetSimulations", this.0)?;
     Ok(Reply::Return(look.look_number(Word::Simulations)))
 }
 
@@ -179,9 +178,9 @@ pub(super) fn get_simulations(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) ->
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    let (look, _) = font_at(ctx, "IDWriteFont::GetMetrics", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    let (look, _) = font_at(ctx, "IDWriteFont::GetMetrics", this.0)?;
     Ok(ctx.write_or_raise(out, &le_bytes(&look.row.metrics))?.err().unwrap_or(Reply::Return(0)))
 }
 
@@ -194,9 +193,9 @@ pub(super) fn get_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va))
 /// - 失敗: 変えうる ctx — 文字列を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_face_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    let (look, _) = font_at(ctx, "IDWriteFont::GetFaceNames", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_face_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    let (look, _) = font_at(ctx, "IDWriteFont::GetFaceNames", this.0)?;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
@@ -212,16 +211,16 @@ pub(super) fn get_face_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, V
 /// - 失敗: 変えうる ctx — 文字列を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_informational_strings(ctx: &mut Ctx<'_, '_, Dwrite>, (this, id, out, exists): (u32, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_informational_strings(ctx: &mut Ctx<'_, '_, Dwrite>, (this, id, out, exists): (ComObject, EnumNumber, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFont::GetInformationalStrings";
-    let (look, _) = font_at(ctx, API, this)?;
+    let (look, _) = font_at(ctx, API, this.0)?;
     for place in [out, exists] {
         if let Err(reply) = ctx.write_or_raise(place, &[0; 4])? {
             return Ok(reply);
         }
     }
-    let Some(information) = information(id) else { return Ok(Reply::Return(S_OK)) };
+    let Some(information) = information(id.0) else { return Ok(Reply::Return(S_OK)) };
     let (file, face) = needs::font_file(ctx, API, look)?;
     let texts: Texts = match information {
         Information::Name(id) => {
@@ -260,15 +259,15 @@ pub(super) const fn present(glyph: u16) -> u32 {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn has_character(ctx: &mut Ctx<'_, '_, Dwrite>, (this, point, exists): (u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Number, Va)) -> Result<Reply, End>)]
+pub(super) fn has_character(ctx: &mut Ctx<'_, '_, Dwrite>, (this, point, exists): (ComObject, Number, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFont::HasCharacter";
-    let (look, _) = font_at(ctx, API, this)?;
+    let (look, _) = font_at(ctx, API, this.0)?;
     if let Err(reply) = ctx.write_or_raise(exists, &[0; 4])? {
         return Ok(reply);
     }
     let (file, face) = needs::font_file(ctx, API, look)?;
-    let glyph = file.glyph(face, point).ok_or(unsupported(API, DwriteCase::BrokenFontFile))?;
+    let glyph = file.glyph(face, point.0).ok_or(unsupported(API, DwriteCase::BrokenFontFile))?;
     given(ctx, exists, &[present(glyph)])
 }
 
@@ -281,10 +280,10 @@ pub(super) fn has_character(ctx: &mut Ctx<'_, '_, Dwrite>, (this, point, exists)
 /// - 失敗: 変えうる ctx — 実体を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn create_font_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn create_font_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFont::CreateFontFace";
-    let (look, home) = font_at(ctx, API, this)?;
+    let (look, home) = font_at(ctx, API, this.0)?;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }

@@ -1,11 +1,11 @@
-# 数	値 (scripts/ci/trial_bench.py check --update が書く。仮想の時計で動かした sake prof summary)
+# 数	値 (sake-trials bench --update が書く。仮想の時計で動かした sake prof summary)
 blocks.count	983
 calls.captured	0
 end	StepLimit
 frame_gap.count	1
-frame_gap.max	4884988890
-frame_gap.p50	4884988890
-frame_gap.p95	4884988890
+frame_gap.max	4884468890
+frame_gap.p50	4884468890
+frame_gap.p95	4884468890
 frames	2
 growth.backings	42
 growth.compiled	599893569

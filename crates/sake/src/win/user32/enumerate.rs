@@ -24,6 +24,7 @@
 //! 呼び返しの中で壊されて次に来るはずのウィンドウ) は `Unsupported`。
 
 use crate::win::WinError;
+use crate::win::args::{Param, ThreadNumber};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -89,10 +90,10 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, mut enumeration: Enumerat
 /// - 変える: ctx
 ///
 /// 篩型で絞らない: 番地と番号はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32), Vec<Hwnd>, u32) -> Reply)]
-pub(super) fn begin(ctx: &mut Ctx<'_, '_, User>, (proc_addr, data): (u32, u32), rest: Vec<Hwnd>, empty: u32) -> Reply {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Param), Vec<Hwnd>, u32) -> Reply)]
+pub(super) fn begin(ctx: &mut Ctx<'_, '_, User>, (proc_addr, data): (Va, Param), rest: Vec<Hwnd>, empty: u32) -> Reply {
     let thread = ctx.thread();
-    next(ctx, thread, Enumeration { proc_addr, data, rest }, empty)
+    next(ctx, thread, Enumeration { proc_addr: proc_addr.get(), data: data.0, rest }, empty)
 }
 
 /// ウィンドウ `window` が最上位のウィンドウの並び (列挙と FindWindow) に現れるか。
@@ -102,7 +103,6 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, User>, (proc_addr, data): (u32, u32), 
 /// - 後: 最上位のウィンドウなら真 @test(sake::guests findwin::the_default_host_matches_windows) @test(sake::guests wintree::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&Window, &str, User32Case) -> Result<bool, End>)]
 fn listed_top(window: &Window, api: &'static str, dying: User32Case) -> Result<bool, End> {
     // コンボボックスの開く一覧 (クラス ComboLBox) は Windows では親の無いウィンドウで、列挙に現れる。
     if let super::Role::Control(super::control::Control { kind: super::control::Kind::ComboBox { .. }, .. }) = window.role {
@@ -124,7 +124,6 @@ fn listed_top(window: &Window, api: &'static str, dying: User32Case) -> Result<b
 /// - 後: 無ければ `Ok(())` @test(sake::guests krkrmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&User, &str) -> Result<(), End>)]
 fn refuse_lists(user: &User, api: &'static str) -> Result<(), End> {
     if super::derived::has_list(user) { Err(unsupported(api, User32Case::ComboListWindow)) } else { Ok(()) }
 }
@@ -147,8 +146,8 @@ pub(super) enum Reach {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, u32), Reach) -> Result<Reply, End>)]
-pub(super) fn every(ctx: &mut Ctx<'_, '_, User>, api: &'static str, asked: (u32, u32), reach: Reach) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Va, Param), Reach) -> Result<Reply, End>)]
+pub(super) fn every(ctx: &mut Ctx<'_, '_, User>, api: &'static str, asked: (Va, Param), reach: Reach) -> Result<Reply, End> {
     // ハンドルは作った順に大きくなるので、小さい順に並べて後ろから取ると新しい順。
     let mut rest = Vec::with_capacity(ctx.dll().windows.len());
     refuse_lists(ctx.dll(), api)?;
@@ -177,8 +176,8 @@ pub(super) fn every(ctx: &mut Ctx<'_, '_, User>, api: &'static str, asked: (u32,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn enum_windows(ctx: &mut Ctx<'_, '_, User>, asked: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Param)) -> Result<Reply, End>)]
+fn enum_windows(ctx: &mut Ctx<'_, '_, User>, asked: (Va, Param)) -> Result<Reply, End> {
     every(ctx, "EnumWindows", asked, Reach::Tops)
 }
 
@@ -197,13 +196,13 @@ fn enum_windows(ctx: &mut Ctx<'_, '_, User>, asked: (u32, u32)) -> Result<Reply,
 /// - 失敗: 変えうる ctx — 既定の IME のウィンドウのハンドルを取る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn enum_thread_windows(ctx: &mut Ctx<'_, '_, User>, (id, proc_addr, data): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (ThreadNumber, Va, Param)) -> Result<Reply, End>)]
+fn enum_thread_windows(ctx: &mut Ctx<'_, '_, User>, (id, proc_addr, data): (ThreadNumber, Va, Param)) -> Result<Reply, End> {
     const API: &str = "EnumThreadWindows";
-    if id == 0 {
+    if id.0 == 0 {
         return Err(unsupported(API, User32Case::EnumThreadZero));
     }
-    let Some(thread) = ctx.thread_numbered(id).filter(|thread| *thread == ctx.thread() || ctx.dll().queues.contains(thread) || ctx.dll().windows.values().any(|window| window.thread == *thread)) else {
+    let Some(thread) = ctx.thread_numbered(id.0).filter(|thread| *thread == ctx.thread() || ctx.dll().queues.contains(thread) || ctx.dll().windows.values().any(|window| window.thread == *thread)) else {
         return ctx.fail(WinError::INVALID_PARAMETER, TRUE);
     };
     let user = ctx.dll();
@@ -245,16 +244,16 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_window_thread_process_id(ctx: &mut Ctx<'_, '_, User>, (hwnd, process): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn get_window_thread_process_id(ctx: &mut Ctx<'_, '_, User>, (hwnd, process): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "GetWindowThreadProcessId";
-    let thread = match ctx.dll().window(hwnd).map(|window| window.thread) {
+    let thread = match ctx.dll().window(hwnd.0).map(|window| window.thread) {
         Some(thread) => thread,
-        None if super::imewnd::is_own(ctx, hwnd)? => ctx.thread(),
-        None => return super::imewnd::missing(ctx, hwnd, 0),
+        None if super::imewnd::is_own(ctx, hwnd.0)? => ctx.thread(),
+        None => return super::imewnd::missing(ctx, hwnd.0, 0),
     };
     let (pid, id) = ctx.guest_ids(thread)?;
-    if process != 0 && abi::write_u32(ctx.core().process, ctx.env(), Va::new(process), pid).or_fault()?.is_err() {
+    if process.get() != 0 && abi::write_u32(ctx.core().process, ctx.env(), process, pid).or_fault()?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableProcessIdOut));
     }
     Ok(Reply::Return(id))
@@ -268,30 +267,30 @@ fn get_window_thread_process_id(ctx: &mut Ctx<'_, '_, User>, (hwnd, process): (u
 /// - 失敗: 変えうる ctx — 名前を読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn find_window_ex_a(ctx: &mut Ctx<'_, '_, User>, (parent, after, class_name, window_name): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hwnd, Va, Va)) -> Result<Reply, End>)]
+fn find_window_ex_a(ctx: &mut Ctx<'_, '_, User>, (parent, after, class_name, window_name): (Hwnd, Hwnd, Va, Va)) -> Result<Reply, End> {
     const FIND: &str = "FindWindowExA";
-    let (class, title) = match wanted(ctx, FIND, Encoding::Ansi, class_name, window_name)? {
+    let (class, title) = match wanted(ctx, FIND, Encoding::Ansi, class_name.get(), window_name.get())? {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
     if let ClassWanted::Key(key) = &class
-        && !ctx.dll().local.classes.values().any(|registered| registered.key == *key)
+        && !ctx.dll().local.classes.values().any(|registered| *registered.key == **key)
         && !super::api::SYSTEM_CLASSES.contains(&key.as_slice())
     {
         return Err(unsupported(FIND, User32Case::FindUnregisteredClass));
     }
     let user = ctx.dll();
-    let Some(window) = user.window(parent) else {
+    let Some(window) = user.window(parent.0) else {
         return Err(unsupported(FIND, User32Case::FindChildOfNoWindow));
     };
-    if super::family::shown(user, Hwnd(parent)) {
+    if super::family::shown(user, parent) {
         return Err(unsupported(FIND, User32Case::FindAmongVisible));
     }
-    let after_at = if after == 0 {
+    let after_at = if after.0 == 0 {
         None
     } else {
-        Some(window.children.iter().position(|child| child.0 == after).ok_or(unsupported(FIND, User32Case::FindAfterNotChild))?)
+        Some(window.children.iter().position(|child| child.0 == after.0).ok_or(unsupported(FIND, User32Case::FindAfterNotChild))?)
     };
     let start = search_start(after_at).ok_or(state("子の位置"))?;
     for hwnd in window.children.iter().skip(start) {
@@ -324,7 +323,6 @@ fn find_window_ex_a(ctx: &mut Ctx<'_, '_, User>, (parent, after, class_name, win
 /// - 後: `None` は 0、`Some(at)` は `at + 1` @kani(find_child_start) @test(sake::guests comboedit::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置は子の並びの位置 (position が返す)
-#[flux_rs::spec(fn(Option<usize>) -> Option<usize>)]
 const fn search_start(after_at: Option<usize>) -> Option<usize> {
     match after_at {
         None => Some(0),
@@ -340,7 +338,6 @@ const fn search_start(after_at: Option<usize>) -> Option<usize> {
 ///   `fold_unit` で畳んだもの @test(sake::guests findwin::the_default_host_matches_windows) @kani(findwin_title_fold)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8], CodePage) -> Option<Vec<u16>>)]
 fn folded_title(text: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
     widen(text, code_page, Invalid::Replace).map(|units| folded(&units))
 }
@@ -351,7 +348,6 @@ fn folded_title(text: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
 /// - 後: 各々の単位を `fold_unit` で畳んだ同じ長さの並び @test(sake::guests findwin::the_default_host_matches_windows) @kani(findwin_title_fold)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u16]) -> Vec<u16>)]
 fn folded(units: &[u16]) -> Vec<u16> {
     units.iter().copied().map(crate::host::fold_unit).collect()
 }
@@ -403,18 +399,11 @@ enum ClassWanted {
 
 impl ClassWanted {
     /// ウィンドウ `window` のクラスが探すクラスか。
-    ///
-    /// # 契約
-    /// - 後: NULL なら真、アトムならウィンドウのアトムが等しいか、名前なら登録したクラスの名前が等しいか
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: アトムと名前はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, &User, &super::Window) -> bool)]
     fn matches(&self, user: &User, window: &super::Window) -> bool {
         match self {
             Self::Any => true,
             Self::Atom(atom) => window.atom == *atom,
-            Self::Key(key) => user.local.classes.get(&window.atom).is_some_and(|registered| registered.key == *key),
+            Self::Key(key) => user.local.classes.get(&window.atom).is_some_and(|registered| *registered.key == **key),
         }
     }
 }
@@ -426,8 +415,8 @@ impl ClassWanted {
 /// - 失敗: 変えうる ctx — 名前を読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn find_window_a(ctx: &mut Ctx<'_, '_, User>, names: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va)) -> Result<Reply, End>)]
+fn find_window_a(ctx: &mut Ctx<'_, '_, User>, names: (Va, Va)) -> Result<Reply, End> {
     find_window(ctx, Encoding::Ansi, names)
 }
 
@@ -438,8 +427,8 @@ fn find_window_a(ctx: &mut Ctx<'_, '_, User>, names: (u32, u32)) -> Result<Reply
 /// - 失敗: 変えうる ctx — 名前を読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn find_window_w(ctx: &mut Ctx<'_, '_, User>, names: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va)) -> Result<Reply, End>)]
+fn find_window_w(ctx: &mut Ctx<'_, '_, User>, names: (Va, Va)) -> Result<Reply, End> {
     find_window(ctx, Encoding::Wide, names)
 }
 
@@ -452,10 +441,10 @@ fn find_window_w(ctx: &mut Ctx<'_, '_, User>, names: (u32, u32)) -> Result<Reply
 /// - 失敗: 変えうる ctx — 名前を読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (u32, u32)) -> Result<Reply, End>)]
-fn find_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (class_name, window_name): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Va, Va)) -> Result<Reply, End>)]
+fn find_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (class_name, window_name): (Va, Va)) -> Result<Reply, End> {
     let find = encoding.pick("FindWindowA", "FindWindowW");
-    let (class, title) = match wanted(ctx, find, encoding, class_name, window_name)? {
+    let (class, title) = match wanted(ctx, find, encoding, class_name.get(), window_name.get())? {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
@@ -487,8 +476,8 @@ fn find_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (class_name, win
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    super::derived::refuse_list(ctx.dll(), Hwnd(hwnd))?;
-    Ok(Reply::Return(u32::from(hwnd == super::desktop::DESKTOP || ctx.dll().window(hwnd).is_some() || super::imewnd::is_own(ctx, hwnd)?)))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn is_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    super::derived::refuse_list(ctx.dll(), hwnd)?;
+    Ok(Reply::Return(u32::from(hwnd.0 == super::desktop::DESKTOP || ctx.dll().window(hwnd.0).is_some() || super::imewnd::is_own(ctx, hwnd.0)?)))
 }

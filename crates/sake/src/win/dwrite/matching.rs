@@ -46,7 +46,6 @@ impl Shape {
     /// - 後: 折り返す 32 ビットの (幅 - 5) * 1100、傾き * 700、(太さ - 400) * 5 @kani(dwrite_match_arrows)
     ///
     /// 篩型で絞らない: 頼まれる値はどの値でも (折り返して計算する)
-    #[flux_rs::spec(fn(Self) -> [i32; 3])]
     pub(super) const fn arrow(self) -> [i32; 3] {
         [self.stretch.wrapping_sub(5).wrapping_mul(1100), self.style.wrapping_mul(700), self.weight.wrapping_sub(400).wrapping_mul(5)]
     }
@@ -57,7 +56,6 @@ impl Shape {
     /// - 後: 太字の模倣は太さを 700 に、斜体の模倣は傾きを 1 にする。他は変えない @kani(dwrite_match_simulations)
     ///
     /// 篩型で絞らない: 印はどの並びでも (場合を分けるだけ)
-    #[flux_rs::spec(fn(Self, u32) -> Self)]
     pub(super) const fn simulated(self, simulations: u32) -> Self {
         Self {
             weight: if simulations & BOLD == 0 { self.weight } else { SIMULATED },
@@ -72,7 +70,6 @@ impl Shape {
     /// - 後: 太さは 550 以下の書体に、550 を超えて差が 100 を超える太さを頼まれたときだけ 700、傾きは立った書体に 0 でない傾きを頼まれたときだけ 1。幅は変えない @kani(dwrite_match_simulations) @test(sake::guests dwbold::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 頼まれる値はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, Self) -> Drawn)]
     pub(super) const fn drawn(self, wanted: Shape) -> Drawn {
         let bold = wanted.weight > BOLDER && self.weight <= BOLDER && wanted.weight.wrapping_sub(self.weight) > FAR;
         let oblique = wanted.style != 0 && self.style == 0;
@@ -87,7 +84,6 @@ impl Shape {
 /// - 後: 折り返す 32 ビットの積の和 @kani(dwrite_match_arrows)
 ///
 /// 篩型で絞らない: 矢はどの値でも (折り返して計算する)
-#[flux_rs::spec(fn([i32; 3], [i32; 3]) -> i32)]
 pub(super) const fn dot([a, b, c]: [i32; 3], [d, e, f]: [i32; 3]) -> i32 {
     a.wrapping_mul(d).wrapping_add(b.wrapping_mul(e)).wrapping_add(c.wrapping_mul(f))
 }
@@ -98,7 +94,6 @@ pub(super) const fn dot([a, b, c]: [i32; 3], [d, e, f]: [i32; 3]) -> i32 {
 /// - 後: 折り返す 32 ビットの成分ごとの差 @kani(dwrite_match_arrows)
 ///
 /// 篩型で絞らない: 矢はどの値でも (折り返して計算する)
-#[flux_rs::spec(fn([i32; 3], [i32; 3]) -> [i32; 3])]
 pub(super) const fn apart([a, b, c]: [i32; 3], [d, e, f]: [i32; 3]) -> [i32; 3] {
     [a.wrapping_sub(d), b.wrapping_sub(e), c.wrapping_sub(f)]
 }
@@ -109,7 +104,6 @@ pub(super) const fn apart([a, b, c]: [i32; 3], [d, e, f]: [i32; 3]) -> [i32; 3] 
 /// - 後: 差の長さの二乗と、`wanted` との内積で [`preferred`] を決めた答え @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwtypomatch::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 矢はどの値でも (折り返して計算する)
-#[flux_rs::spec(fn(Drawn, Drawn, [i32; 3]) -> bool)]
 fn better(a: Drawn, b: Drawn, wanted: [i32; 3]) -> bool {
     let judged = |arrow: [i32; 3]| {
         let gap = apart(arrow, wanted);
@@ -133,7 +127,6 @@ pub(super) struct Judged {
 /// - 後: 幅と傾きが同じで片方だけが太い模倣なら、もう片方が 550 を超える太さのとき、その本物が合う。他は差が小さい方、同じなら内積が大きい方、同じなら幅・傾き・太さの順に大きい方、形も同じなら模倣の印が小さい方 (本物の斜体が斜めの模倣より先)。互いに合うことも、自分より合うことも無い @kani(dwrite_match_order)
 ///
 /// 篩型で絞らない: 合い方はどの値でも (比べるだけ)
-#[flux_rs::spec(fn((Drawn, Judged), (Drawn, Judged)) -> bool)]
 pub(super) fn preferred((a, near): (Drawn, Judged), (b, far): (Drawn, Judged)) -> bool {
     let alike = a.shape.stretch == b.shape.stretch && a.shape.style == b.shape.style;
     match (a.simulations & BOLD == 0, b.simulations & BOLD == 0) {
@@ -163,12 +156,22 @@ pub(super) fn preferred((a, near): (Drawn, Judged), (b, far): (Drawn, Judged)) -
 /// - 後: 上の順に、[`better`] なら替えて残ったもの @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwmatch_matches_japanese_windows) @test(sake::guests dwtypomatch_matches_japanese_windows) @test(sake::guests dwfirstpick_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 頼まれる値はどの値でも (折り返して計算する)
-#[flux_rs::spec(fn(&FamilyRow, Shape) -> Option<Look>)]
 pub(super) fn first_match(family: &'static FamilyRow, wanted: Shape) -> Option<Look> {
+    first_of(family, family.real, wanted)
+}
+
+/// 家族 `family` の模倣していない書体の一部 `fonts` (もとの並びの順) から、[`first_match`] の順に選ぶ。
+///
+/// # 契約
+/// - 拒む: `fonts` が空なら `None`
+/// - 後: [`first_match`] の規則で残ったもの @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwmatch::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 頼まれる値はどの値でも (折り返して計算する)
+pub(super) fn first_of(family: &FamilyRow, fonts: &[&'static FontRow], wanted: Shape) -> Option<Look> {
     let arrow = wanted.arrow();
     let slanted = family.fonts.iter().any(|font| font.simulations & OBLIQUE != 0);
     let (mut order, mut last) = (Vec::new(), Vec::new());
-    for row in family.real {
+    for row in fonts {
         let drawn = row.shape.drawn(wanted);
         if slanted && drawn.simulations & OBLIQUE != 0 {
             last.push((*row, drawn));
@@ -193,7 +196,6 @@ pub(super) fn first_match(family: &'static FamilyRow, wanted: Shape) -> Option<L
 /// - 後: 書体を一つずつ、足した模倣と共に、[`better`] の順に [`sorted`] で並べたもの @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwbold::the_default_host_matches_windows) @test(sake::guests dwtypomatch::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 頼まれる値はどの値でも (折り返して計算する)
-#[flux_rs::spec(fn(&[&FontRow], Shape) -> Vec<Look>)]
 pub(super) fn ranked(real: &[&'static FontRow], wanted: Shape) -> Vec<Look> {
     let arrow = wanted.arrow();
     let mut order: Vec<(&'static FontRow, Drawn)> = real.iter().map(|font| (*font, font.shape.drawn(wanted))).collect();

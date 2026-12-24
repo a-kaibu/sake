@@ -4,6 +4,7 @@
 //! 小さい桁から)、最後のバイトのビット 7 が符号 (他のビットは読まない)。照らし合わせる相手は実機の x87
 //! (checks/x86-oracle)。
 
+use sake_num::Clamped;
 use super::{Exceptions, F80, Integer, Rounding};
 
 /// 詰めた 10 進数の不定値 (FBSTP の無効な演算の結果)。
@@ -19,7 +20,6 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: BCD からの変換は桁ごとの算術で、値の関係は篩型に載らない
-    #[flux_rs::spec(fn([u8; 10]) -> F80)]
     pub fn from_bcd(bytes: [u8; 10]) -> F80 {
         let [d0, d1, d2, d3, d4, d5, d6, d7, d8, sign] = bytes;
         let mut value = 0u64;
@@ -27,7 +27,7 @@ impl F80 {
             // 「桁」は 15 まで、18 桁で 1.7 × 10^18 未満なので u64 に収まる。
             value = value.wrapping_mul(100).wrapping_add(crate::u8_to_u64(byte / 16) * 10 + crate::u8_to_u64(byte % 16));
         }
-        let magnitude = F80::from_i64(i64::try_from(value).unwrap_or(i64::MAX));
+        let magnitude = F80::from_i64(i64::clamped(value));
         if sign & 0x80 != 0 { magnitude.neg() } else { magnitude }
     }
 
@@ -38,7 +38,6 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: BCD への変換は桁ごとの算術で、値の関係は篩型に載らない
-    #[flux_rs::spec(fn(Self, Rounding) -> ([u8; 10], Exceptions, bool))]
     pub fn to_bcd(self, rounding: Rounding) -> ([u8; 10], Exceptions, bool) {
         let (int, exceptions, up) = self.to_int(Integer::I64, rounding);
         let magnitude = int.unsigned_abs();
@@ -50,7 +49,7 @@ impl F80 {
         for byte in out.iter_mut().take(9) {
             let pair = rest % 100;
             rest /= 100;
-            *byte = u8::try_from(((pair / 10) << 4) | (pair % 10)).unwrap_or(0);
+            *byte = u8::clamped(((pair / 10) << 4) | (pair % 10));
         }
         if let Some(sign) = out.last_mut() {
             *sign = if self.negative() { 0x80 } else { 0 };

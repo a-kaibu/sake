@@ -42,7 +42,6 @@ enum Action {
 /// # 契約
 /// - 拒む: 除く理由が無ければ、FALSE とともに書く最後のエラー
 /// - 後: 作れば持つ。除けば持たず、元から持たなければ ERROR_INVALID_PARAMETER @kani(user32_shutdown_reason) @test(sake::guests shutblock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(bool, Action) -> Result<bool, WinError>)]
 const fn answer(held: bool, action: Action) -> Result<bool, WinError> {
     match (held, action) {
         (_, Action::Create) => Ok(true),
@@ -83,20 +82,20 @@ fn change(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, action: Act
 /// - 失敗: 変えうる ctx — [`change`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn shutdown_block_reason_create(ctx: &mut Ctx<'_, '_, User>, (hwnd, reason): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn shutdown_block_reason_create(ctx: &mut Ctx<'_, '_, User>, (hwnd, reason): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "ShutdownBlockReasonCreate";
     let at = ctx.at();
-    if reason == 0 {
+    if reason.get() == 0 {
         return Err(unsupported(API, User32Case::UnmeasuredShutdownReason));
     }
     let (_, core, env) = ctx.parts();
-    match abi::read_wide(core.process, env, Va::new(reason), REASON_LIMIT).or_raise(at)? {
+    match abi::read_wide(core.process, env, reason, REASON_LIMIT).or_raise(at)? {
         Ok(Some(text)) if !text.units().is_empty() => {}
         Ok(_) => return Err(unsupported(API, User32Case::UnmeasuredShutdownReason)),
         Err(reply) => return Ok(reply),
     }
-    change(ctx, API, hwnd, Action::Create)
+    change(ctx, API, hwnd.0, Action::Create)
 }
 
 /// # 契約
@@ -106,7 +105,7 @@ fn shutdown_block_reason_create(ctx: &mut Ctx<'_, '_, User>, (hwnd, reason): (u3
 /// - 失敗: 変えうる ctx — [`change`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn shutdown_block_reason_destroy(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    change(ctx, "ShutdownBlockReasonDestroy", hwnd, Action::Destroy)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn shutdown_block_reason_destroy(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    change(ctx, "ShutdownBlockReasonDestroy", hwnd.0, Action::Destroy)
 }

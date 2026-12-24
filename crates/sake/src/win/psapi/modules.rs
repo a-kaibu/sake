@@ -5,6 +5,8 @@
 //! 先頭は実行ファイル、ntdll、kernel32 で、残りの並びは実機でも走らせるたびに変わる。
 
 use super::{Psapi, needs};
+use crate::win::handles::Handle as KernelHandle;
+use crate::win::ctx::Capacity;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -41,21 +43,21 @@ const fn room(size: u32, many: u32) -> u32 {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Psapi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn enum_process_modules(ctx: &mut Ctx<'_, '_, Psapi>, (process, out, size, needed): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Psapi>, (KernelHandle, Va, Capacity, Va)) -> Result<Reply, End>)]
+fn enum_process_modules(ctx: &mut Ctx<'_, '_, Psapi>, (process, out, size, needed): (KernelHandle, Va, Capacity, Va)) -> Result<Reply, End> {
     const API: &str = "EnumProcessModules";
-    if process == 0 {
+    if process.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    if process != CURRENT_PROCESS {
+    if process.0 != CURRENT_PROCESS {
         return Err(unsupported(API, PsapiCase::ModulesOfOtherHandle));
     }
     let bases = needs::module_bases(ctx, API)?;
     let many = u32::try_from(bases.len()).map_err(|_| crate::win::state("モジュールの数が 32 ビットを超える"))?;
-    let kept = usize::try_from(room(size, many)).map_err(|_| crate::win::state("モジュールの数"))?;
+    let kept = usize::try_from(room(size.0, many)).map_err(|_| crate::win::state("モジュールの数"))?;
     let words: Vec<u32> = bases.into_iter().take(kept).collect();
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &crate::guest::le_bytes(&words)).or_unsupported(API, PsapiCase::UnwritableModules)?;
-    abi::write_u32(ctx.process(), ctx.env(), Va::new(needed), many.saturating_mul(4)).or_unsupported(API, PsapiCase::UnwritableModules)?;
+    abi::write_bytes(ctx.process(), ctx.env(), out, &crate::guest::le_bytes(&words)).or_unsupported(API, PsapiCase::UnwritableModules)?;
+    abi::write_u32(ctx.process(), ctx.env(), needed, many.saturating_mul(4)).or_unsupported(API, PsapiCase::UnwritableModules)?;
     Ok(Reply::Return(TRUE))
 }
 

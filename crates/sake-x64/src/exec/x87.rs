@@ -20,10 +20,6 @@ const fn replaces_pointers(op: X87) -> bool {
 }
 
 /// 環境と像の命令の、触れ方・欄のバイト数・最後のバイトの場所。
-///
-/// # 契約
-/// - 拒む: 環境か像を読み書きする命令でなければ `None`
-/// - 後: 触れ方と、最初の欄のバイト数と、最後のバイトの場所
 #[flux_rs::spec(fn(X87) -> Option<(Access, usize{v: v <= 4}, u32{v: v < 108})>)]
 const fn image(op: X87) -> Option<(Access, usize, u32)> {
     let (access, layout, env) = if let X87::StoreEnv(_, layout) = op {

@@ -1,5 +1,5 @@
 //! version が他の DLL とプロセス全体に頼むこと。version の処理の関数がプロセスの核の外へ手を伸ばすのは、
-//! ここの関数を通すときだけ (規則 ctx-needs)。
+//! ここの関数を通すときだけ。
 
 use crate::end::End;
 use crate::win::ctx::Ctx;
@@ -43,5 +43,5 @@ pub(super) fn exe_file_name(ctx: &Ctx<'_, '_, Version>) -> String {
 #[flux_rs::spec(fn(&mut Ctx<Version>))]
 pub(super) const fn names_compared(ctx: &mut Ctx<'_, '_, Version>) {
     let (win, _) = ctx.whole();
-    win.shell32.lookups.names_compared();
+    win.own.shell32.lookups.names_compared();
 }

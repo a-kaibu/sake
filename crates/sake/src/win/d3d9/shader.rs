@@ -4,6 +4,8 @@
 //! 定数の外を読まないもの。
 //! だから作るときも検査と同じ規則 ([`super::code`]) に語を順に渡す。
 
+use crate::guest::Va;
+use crate::win::args::ComObject;
 use super::code::{Program, Stage, Step, Version, operands, version};
 use super::image::{get_words, put_words};
 use super::object::{Kind, give_child};
@@ -89,12 +91,12 @@ fn read(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, stage: Stage, from: u32)
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_vertex_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, function, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_vertex_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, function, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateVertexShader";
-    ctx.dll().device(API, this)?;
-    match read(ctx, API, Stage::Vertex, function)? {
-        Some(words) => give_child(ctx, API, this, Kind::Shader(Shader { device: this, stage: Stage::Vertex, words }), out),
+    ctx.dll().device(API, this.0)?;
+    match read(ctx, API, Stage::Vertex, function.get())? {
+        Some(words) => give_child(ctx, API, this.0, Kind::Shader(Shader { device: this.0, stage: Stage::Vertex, words }), out.get()),
         None => Ok(Reply::Return(INVALIDCALL)),
     }
 }
@@ -108,14 +110,14 @@ pub(super) fn create_vertex_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, function,
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_pixel_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, function, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_pixel_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, function, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreatePixelShader";
-    ctx.dll().device(API, this)?;
-    if let Some(words) = read(ctx, API, Stage::Pixel, function)? {
-        return give_child(ctx, API, this, Kind::Shader(Shader { device: this, stage: Stage::Pixel, words }), out);
+    ctx.dll().device(API, this.0)?;
+    if let Some(words) = read(ctx, API, Stage::Pixel, function.get())? {
+        return give_child(ctx, API, this.0, Kind::Shader(Shader { device: this.0, stage: Stage::Pixel, words }), out.get());
     }
-    put_words(ctx, API, out, &[0])?;
+    put_words(ctx, API, out.get(), &[0])?;
     Ok(Reply::Return(INVALIDCALL))
 }
 
@@ -128,14 +130,14 @@ pub(super) fn create_pixel_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, function, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_function(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, size): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_function(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, size): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexShader9::GetFunction";
-    let words = ctx.dll().shader(API, this)?.words.clone();
-    if out != 0 {
-        put_words(ctx, API, out, &words)?;
+    let words = ctx.dll().shader(API, this.0)?.words.clone();
+    if out.get() != 0 {
+        put_words(ctx, API, out.get(), &words)?;
     }
     let bytes = u32::try_from(words.len()).ok().and_then(|count| count.checked_mul(4)).ok_or(unsupported(API, D3d9Case::ShaderCode))?;
-    put_words(ctx, API, size, &[bytes])?;
+    put_words(ctx, API, size.get(), &[bytes])?;
     Ok(Reply::Return(D3D_OK))
 }

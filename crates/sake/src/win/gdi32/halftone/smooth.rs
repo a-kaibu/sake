@@ -18,13 +18,6 @@ pub(in crate::win::gdi32) struct Tones {
 
 impl Tones {
     /// 画素の明るさ。`lit` は明るい方の画素か。
-    ///
-    /// # 契約
-    /// - 後: 真なら明るい方、偽なら暗い方
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self, bool) -> u8)]
     const fn of(self, lit: bool) -> u8 {
         if lit { self.light } else { self.dark }
     }
@@ -36,7 +29,6 @@ impl Tones {
     /// - 変える: なし
     ///
     /// 篩型で絞らない: 明るさはどの値でも (証明 gdi_smooth_between が全ての値を確かめる)
-    #[flux_rs::spec(fn(Self) -> u8)]
     const fn middle(self) -> u8 {
         self.dark.midpoint(self.light).wrapping_add((self.dark ^ self.light) & 1)
     }
@@ -49,7 +41,6 @@ impl Tones {
     /// - 変える: なし
     ///
     /// 篩型で絞らない: 明るさはどの値でも (和は 16 ビットに収まる。証明 gdi_smooth_between が全ての値を確かめる)
-    #[flux_rs::spec(fn(Self, u8, [bool; 2]) -> u8)]
     fn eased(self, now: u8, beyond: [bool; 2]) -> u8 {
         let [one, two] = beyond;
         let sum = u16::from(now)
@@ -72,25 +63,11 @@ struct Weave<'a> {
 
 impl Weave<'_> {
     /// 位置 (`x`, `y`) の画素の番号。
-    ///
-    /// # 契約
-    /// - 後: 上の行からの番号
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (番号を求めるだけ)
-    #[flux_rs::spec(fn(&Self, usize, usize) -> usize)]
     const fn index(&self, x: usize, y: usize) -> usize {
         y.wrapping_mul(self.width).wrapping_add(x)
     }
 
     /// 位置 (`x`, `y`) の画素が明るい方か。
-    ///
-    /// # 契約
-    /// - 後: 模様の中ならその画素、外なら偽
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (無ければ偽)
-    #[flux_rs::spec(fn(&Self, usize, usize) -> bool)]
     fn at(&self, x: usize, y: usize) -> bool {
         self.lit.get(self.index(x, y)).copied().unwrap_or(false)
     }
@@ -104,7 +81,6 @@ impl Weave<'_> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 位置はどの値でも (証明 gdi_smooth_around が範囲を確かめる)
-#[flux_rs::spec(fn(usize, usize) -> (usize, usize))]
 const fn around(first: usize, length: usize) -> (usize, usize) {
     let before = if first == 0 { 1 } else { first.wrapping_sub(1) };
     let after = first.wrapping_add(2);
@@ -122,7 +98,6 @@ const fn around(first: usize, length: usize) -> (usize, usize) {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 大きさと切れ端の長さはどの値でも (足りない画素は暗い方として読む)
-#[flux_rs::spec(fn(&[bool], usize, usize, Tones) -> Vec<u8>)]
 pub(in crate::win::gdi32) fn smoothed(lit: &[bool], width: usize, height: usize, tones: Tones) -> Vec<u8> {
     let weave = Weave { width, height, lit };
     let mut levels = Vec::with_capacity(lit.len());
@@ -176,12 +151,6 @@ fn smooth_square(weave: &Weave<'_>, tones: Tones, corner: (usize, usize), levels
 }
 
 /// `levels` の `at` 番目を `level` にする。
-///
-/// # 契約
-/// - 後: 中の番号なら置き換え、外なら何も変えない
-/// - 変える: levels
-///
-/// 篩型で絞らない: 番号はどの値でも (外なら書かない)
 #[flux_rs::spec(fn(&mut [u8], usize, u8))]
 fn put(levels: &mut [u8], at: usize, level: u8) {
     if let Some(slot) = levels.get_mut(at) {

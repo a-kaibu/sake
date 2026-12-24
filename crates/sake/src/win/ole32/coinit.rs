@@ -3,9 +3,8 @@
 //! 全て Windows 実機 (guest/coinit.golden) で測った。スレッドごとに初期化の回数を数える。
 //! - CoInitialize(NULL): 初めて (回数 0) なら S_OK で最後のエラーを 0 にする。二度目からは S_FALSE で最後のエラーを変えない。
 //! - 予約の引数が NULL でなければ E_INVALIDARG で最後のエラーを 0 にする (初期化した後で測った)。
-//! - CoUninitialize: 最後の一回 (回数 1 → 0) は最後のエラーを ERROR_MOD_NOT_FOUND (CoCreateInstance がサーバを
-//!   載せていれば 0) にする。他の回と、初期化していない
-//!   スレッドの呼び出しは最後のエラーを変えない。
+//! - CoUninitialize: 最後の一回 (回数 1 → 0) は最後のエラーを ERROR_MOD_NOT_FOUND (サーバを降ろした後も
+//!   oleaut32 が読み込まれているか、読み込まれている間に終わらせたことがあれば 0、guest/wicloaded.golden・guest/comlast.golden) にする。他の回と、初期化していないスレッドの呼び出しは最後のエラーを変えない。
 //! - OleInitialize(NULL) と OleUninitialize (guest/oleinit.golden): COM の初期化の回数を CoInitialize と同じく足し引きし
 //!   (答えと最後のエラーも同じ: 初めては S_OK と 0、二度目からは S_FALSE で変えない、最後の一回の解放は ERROR_MOD_NOT_FOUND)、
 //!   OLE の初期化の回数を別に数える。OLE の初期化の後の CoInitialize は S_FALSE。OLE の回数が 0 で COM も初期化していない
@@ -17,6 +16,7 @@
 //!   NULL は E_INVALIDARG。どちらも最後のエラーは変えない。sake は記録と再生で同じ実行になるように、プロセスの中の
 //!   通し番号を SplitMix64 で混ぜた値を使う (実機の GUID は実行ごとに違うが、ゲストは値の中身に頼れない)。
 
+use crate::win::args::{Flags, Reserved};
 use crate::win::cases::Ole32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
@@ -24,7 +24,7 @@ use std::collections::BTreeMap;
 use kome::ThreadId;
 
 use crate::win::api::{Api, api, unsupported};
-use crate::win::ole32::com::S_OK;
+use crate::win::ole32::com::{S_FALSE, S_OK};
 use crate::win::error::WinError;
 use crate::win::Reply;
 use crate::win::companions::Deed;
@@ -43,8 +43,6 @@ pub static APIS: [Api; 6] = [
     api!(Ole32, "CoCreateGuid", co_create_guid, loads Guid),
 ];
 
-/// S_FALSE (既に初期化してある)。
-const S_FALSE: u32 = 1;
 /// E_INVALIDARG。
 pub(in crate::win) const E_INVALIDARG: u32 = 0x8007_0057;
 
@@ -80,8 +78,8 @@ pub struct Com {
     guids: u64,
     /// CoCreateInstance を呼んだことがあるか。
     activated: bool,
-    /// CoCreateInstance がクラスのサーバを載せたことがあるか。
-    served: bool,
+    /// oleaut32 が読み込まれている間に、スレッドの最後の CoUninitialize をしたことがあるか。
+    automated: bool,
 }
 
 impl Com {
@@ -100,7 +98,6 @@ impl Com {
     /// - 後: 初期化していなければ 0、他はその回数 @test(sake::guests oleinit::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 回数は u32 の全ての値をとる
-    #[flux_rs::sig(fn(&Self, ThreadId) -> u32)]
     fn count(&self, thread: ThreadId) -> u32 {
         self.entered.get(&thread).map_or(0, |entered| entered.count.get())
     }
@@ -128,21 +125,14 @@ impl Com {
         !core::mem::replace(&mut self.activated, true)
     }
 
-    /// CoCreateInstance がクラスのサーバの DLL を載せたと覚える。
+    /// スレッドの最後の CoUninitialize が残す最後のエラー。`present` は、サーバを降ろした後に oleaut32 が読み込まれているか。
     ///
     /// # 契約
-    /// - 後: 最後の CoUninitialize がサーバを降ろし、最後のエラーを 0 にする @test(sake::guests comdsound::the_default_host_matches_windows)
+    /// - 後: 一度でも `present` で呼ばれていれば 0、いなければ ERROR_MOD_NOT_FOUND @test(sake::guests comlast::the_default_host_matches_windows) @test(sake::guests coinit::the_default_host_matches_windows)
     /// - 変える: self
-    pub(super) const fn loaded_server(&mut self) {
-        self.served = true;
-    }
-
-    /// スレッドの最後の CoUninitialize の後の最後のエラー。
-    ///
-    /// # 契約
-    /// - 後: サーバを載せていれば 0 (guest/comdsound.golden の uninit)、いなければ ERROR_MOD_NOT_FOUND (guest/coinit.golden) @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests coinit::the_default_host_matches_windows)
-    const fn uninitialized_error(&self) -> WinError {
-        if self.served { WinError::SUCCESS } else { WinError::MOD_NOT_FOUND }
+    const fn uninitialized_error(&mut self, present: bool) -> WinError {
+        self.automated |= present;
+        if self.automated { WinError::SUCCESS } else { WinError::MOD_NOT_FOUND }
     }
 }
 
@@ -152,7 +142,6 @@ impl Com {
 /// - 後: `state` を黄金比の定数だけ進めた値を混ぜた 64 ビット (異なる `state` は異なる値) @test(guids_are_version_4_and_differ)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u64) -> u64)]
 const fn mix(state: u64) -> u64 {
     let mut z = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -166,7 +155,6 @@ const fn mix(state: u64) -> u64 {
 /// - 後: 番号を混ぜた 128 ビットの、Data3 の上位 4 ビットを版 4、Data4[0] の上位 2 ビットを変種 0b10 にしたもの (番号ごとに違う) @kani(ole_guid_version) @test(guids_are_version_4_and_differ)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u64) -> [u8; 16])]
 fn guid(serial: u64) -> [u8; 16] {
     let low = mix(serial.wrapping_mul(2));
     let high = mix(serial.wrapping_mul(2).wrapping_add(1));
@@ -190,13 +178,13 @@ fn guid(serial: u64) -> [u8; 16] {
 /// - 失敗: 変えうる ctx — 番号を進めた後で書けずに止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
-fn co_create_guid(ctx: &mut Ctx<'_, '_, Ole32>, (out,): (u32,)) -> Result<Reply, End> {
-    if out == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va,)) -> Result<Reply, End>)]
+fn co_create_guid(ctx: &mut Ctx<'_, '_, Ole32>, (out,): (Va,)) -> Result<Reply, End> {
+    if out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let bytes = ctx.dll_mut().co_init.next_guid();
-    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_fault()?.is_err() {
+    if abi::write_bytes(ctx.process(), ctx.env(), out, &bytes).or_fault()?.is_err() {
         return Err(unsupported("CoCreateGuid", Ole32Case::UnwritableOut));
     }
     Ok(Reply::Return(S_OK))
@@ -209,11 +197,11 @@ fn co_create_guid(ctx: &mut Ctx<'_, '_, Ole32>, (out,): (u32,)) -> Result<Reply,
 /// - 失敗: 変えうる ctx — 回数を足した後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
-fn co_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Reserved,)) -> Result<Reply, End>)]
+fn co_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (Reserved,)) -> Result<Reply, End> {
     let thread = ctx.thread();
     const API: &str = "CoInitialize";
-    if reserved != 0 {
+    if reserved.0 != 0 {
         if !ctx.dll().co_init.initialized(thread) {
             return Err(unsupported(API, Ole32Case::ReservedOnUninitializedThread));
         }
@@ -230,7 +218,6 @@ fn co_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (u32,)) -> Result<Re
 /// - 後: 0 は複数、他は一本 @kani(apartment_rules)
 ///
 /// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32) -> Option<Apartment>)]
 const fn apartment_of(flags: u32) -> Option<Apartment> {
     match flags {
         0 => Some(Apartment::Multi),
@@ -246,13 +233,13 @@ const fn apartment_of(flags: u32) -> Option<Apartment> {
 /// - 失敗: 変えうる ctx — [`initialize`] の失敗
 ///
 /// 篩型で絞らない: 予約の引数と旗はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
-fn co_initialize_ex(ctx: &mut Ctx<'_, '_, Ole32>, (reserved, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Ole32>, (Reserved, Flags)) -> Result<Reply, End>)]
+fn co_initialize_ex(ctx: &mut Ctx<'_, '_, Ole32>, (reserved, flags): (Reserved, Flags)) -> Result<Reply, End> {
     const API: &str = "CoInitializeEx";
-    if reserved != 0 {
+    if reserved.0 != 0 {
         return Err(unsupported(API, Ole32Case::ReservedGivenToEx));
     }
-    let wanted = apartment_of(flags).ok_or(unsupported(API, Ole32Case::OtherInitFlags))?;
+    let wanted = apartment_of(flags.0).ok_or(unsupported(API, Ole32Case::OtherInitFlags))?;
     initialize(ctx, API, wanted).map(Reply::Return)
 }
 
@@ -325,7 +312,6 @@ enum InitStep {
 /// - 後: 初期化していなければ種類 `wanted` で回数 1 の `First`、同じ種類なら種類を保って回数を一つ足した `Again` (尽きていれば `Exhausted`)、違う種類なら `Changed` @kani(init_step_rule)
 ///
 /// 篩型で絞らない: 回数は u32 の全ての値をとる
-#[flux_rs::sig(fn(Option<Entered>, Apartment) -> InitStep)]
 const fn init_step(now: Option<Entered>, wanted: Apartment) -> InitStep {
     let Some(entered) = now else { return InitStep::First(Entered { apartment: wanted, count: core::num::NonZeroU32::MIN }) };
     match (entered.apartment, wanted) {
@@ -350,7 +336,7 @@ fn co_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, (): ()) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 回数を一つ減らして 0 を返す。最後の一回なら載せたサーバを降ろし、種類を忘れて最後のエラーを ERROR_MOD_NOT_FOUND ([`Com::uninitialized_error`]) か 0 にし、エラーの情報を手放す。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows) @test(sake::guests oleinit::the_default_host_matches_windows) @test(sake::guests winrtinit::the_default_host_matches_windows) @test(sake::guests comlast::the_default_host_matches_windows) @test(sake::guests errgive::the_default_host_matches_windows)
+/// - 後: 回数を一つ減らして 0 を返す。最後の一回なら載せたサーバを降ろし、種類を忘れて最後のエラーを ERROR_MOD_NOT_FOUND ([`Com::uninitialized_error`]) か 0 にし、エラーの情報を手放す。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows) @test(sake::guests oleinit::the_default_host_matches_windows) @test(sake::guests winrtinit::the_default_host_matches_windows) @test(sake::guests comlast::the_default_host_matches_windows) @test(sake::guests errgive::the_default_host_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests wicloaded::the_default_host_matches_windows) @test(sake::guests wicthread::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 回数を減らした後で最後のエラーを書く途中で止まる
 ///
@@ -362,12 +348,14 @@ pub(in crate::win) fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<Reply
         None => Ok(Reply::Return(0)),
         Some(None) => {
             ctx.dll_mut().co_init.entered.remove(&thread);
-            let alone = ctx.dll().co_init.entered.is_empty() && ctx.dll().wmi.is_empty();
+            let last = ctx.dll().co_init.entered.is_empty();
+            let alone = last && ctx.dll().wmi.is_empty();
             ctx.parts().1.deeds.unload_servers(alone);
-            if needs::automation_loaded(ctx) {
-                ctx.dll_mut().co_init.loaded_server();
+            if last {
+                needs::apartments_ended(ctx);
             }
-            let error = ctx.dll().co_init.uninitialized_error();
+            let present = needs::automation_present(ctx);
+            let error = ctx.dll_mut().co_init.uninitialized_error(present);
             ctx.set_last_error(error)?;
             needs::abandon_error_info(ctx)
         }
@@ -385,7 +373,6 @@ pub(in crate::win) fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<Reply
 /// - 後: 最後の一回 (回数 1) なら None、他は種類を保って回数を一つ減らした状態 @kani(release_step_rule)
 ///
 /// 篩型で絞らない: 回数は u32 の全ての値をとる
-#[flux_rs::sig(fn(Entered) -> Option<Entered>)]
 const fn release_step(now: Entered) -> Option<Entered> {
     match core::num::NonZeroU32::new(now.count.get().saturating_sub(1)) {
         Some(count) => Some(Entered { apartment: now.apartment, count }),
@@ -409,7 +396,6 @@ enum OleRelease {
 /// - 後: OLE の回数があれば `Release`、どちらも 0 なら `Nothing` @kani(ole_release_rule)
 ///
 /// 篩型で絞らない: 回数は u32 の全ての値をとる
-#[flux_rs::sig(fn(u32, u32) -> Result<OleRelease, Ole32Case>)]
 const fn ole_release(ole: u32, co: u32) -> Result<OleRelease, Ole32Case> {
     match (ole, co) {
         (0, 0) => Ok(OleRelease::Nothing),
@@ -425,10 +411,10 @@ const fn ole_release(ole: u32, co: u32) -> Result<OleRelease, Ole32Case> {
 /// - 失敗: 変えうる ctx — COM の回数を足した後で止まる
 ///
 /// 篩型で絞らない: 予約の引数はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
-fn ole_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Ole32>, (Reserved,)) -> Result<Reply, End>)]
+fn ole_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (Reserved,)) -> Result<Reply, End> {
     const API: &str = "OleInitialize";
-    if reserved != 0 {
+    if reserved.0 != 0 {
         return Err(unsupported(API, Ole32Case::OleReservedArg));
     }
     let thread = ctx.thread();

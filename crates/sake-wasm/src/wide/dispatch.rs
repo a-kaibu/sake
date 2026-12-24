@@ -186,7 +186,6 @@ impl Placed<Addr64> for Content {
 
     ///
     /// 篩型で絞らない: バイト列はどの長さでも (読み出すだけ)
-    #[flux_rs::spec(fn(&Self) -> &[u8])]
     fn wasm(&self) -> &[u8] {
         &self.wasm
     }
@@ -314,7 +313,6 @@ impl<I, E, M> WideTranslator<I, E, M> {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn blocks(&self) -> usize {
         self.shelf.blocks.len()
     }
@@ -326,7 +324,6 @@ impl<I, E, M> WideTranslator<I, E, M> {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub const fn bytes(&self) -> usize {
         self.shelf.blocks.bytes()
     }

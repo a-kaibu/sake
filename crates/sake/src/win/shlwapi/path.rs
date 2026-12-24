@@ -193,7 +193,6 @@ fn apply(form: Form, op: Op, text: &[u16], ext: &[u16], buffer: &mut Buffer) -> 
 /// - 後: 上の決まりで字を歩くなら真 @test(sake::guests pathwarm_matches_japanese_windows) @kani(path_first_call)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (先頭を見るだけ)
-#[flux_rs::spec(fn(Form, Op, &[u16]) -> bool)]
 fn walks(form: Form, op: Op, text: &[u16]) -> bool {
     let Some(&head) = text.first() else { return false };
     match op {
@@ -271,14 +270,6 @@ fn read_text(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, 
 }
 
 /// バッファの変わった単位 (`was` と違う初めから終わりまで) を、ゲストの `at` から書く。
-///
-/// # 契約
-/// - 拒む: 書けなければ `Unsupported`。kome の失敗は `End`
-/// - 後: `now` が `was` と違う初めの位置から最後の位置までを書いた (同じなら書かない)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32, &[u16], &[u16]) -> Result<(), End>)]
 fn write_changes(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, at: u32, was: &[u16], now: &[u16]) -> Result<(), End> {
     let differs = |i: usize| was.get(i) != now.get(i);
@@ -357,9 +348,9 @@ mod proofs;
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_remove_file_spec_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathRemoveFileSpecA", Family::Ansi, Op::RemoveFileSpec, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_remove_file_spec_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathRemoveFileSpecA", Family::Ansi, Op::RemoveFileSpec, path.get(), None)
 }
 
 /// PathRemoveFileSpecW (最後の部分を消す)。
@@ -371,9 +362,9 @@ fn path_remove_file_spec_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> R
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_remove_file_spec_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathRemoveFileSpecW", Family::Wide, Op::RemoveFileSpec, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_remove_file_spec_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathRemoveFileSpecW", Family::Wide, Op::RemoveFileSpec, path.get(), None)
 }
 
 /// PathFindFileNameA (ファイルの名前の位置)。
@@ -385,9 +376,9 @@ fn path_remove_file_spec_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> R
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_find_file_name_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathFindFileNameA", Family::Ansi, Op::FindFileName, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_find_file_name_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathFindFileNameA", Family::Ansi, Op::FindFileName, path.get(), None)
 }
 
 /// PathFindFileNameW (ファイルの名前の位置)。
@@ -399,9 +390,9 @@ fn path_find_file_name_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Res
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_find_file_name_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathFindFileNameW", Family::Wide, Op::FindFileName, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_find_file_name_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathFindFileNameW", Family::Wide, Op::FindFileName, path.get(), None)
 }
 
 /// PathFindExtensionA (拡張子の位置)。
@@ -413,9 +404,9 @@ fn path_find_file_name_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Res
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_find_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathFindExtensionA", Family::Ansi, Op::FindExtension, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_find_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathFindExtensionA", Family::Ansi, Op::FindExtension, path.get(), None)
 }
 
 /// PathFindExtensionW (拡張子の位置)。
@@ -427,9 +418,9 @@ fn path_find_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Res
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_find_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathFindExtensionW", Family::Wide, Op::FindExtension, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_find_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathFindExtensionW", Family::Wide, Op::FindExtension, path.get(), None)
 }
 
 /// PathRemoveBackslashA (最後の `\` を消す)。
@@ -441,9 +432,9 @@ fn path_find_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Res
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_remove_backslash_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathRemoveBackslashA", Family::Ansi, Op::RemoveBackslash, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_remove_backslash_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathRemoveBackslashA", Family::Ansi, Op::RemoveBackslash, path.get(), None)
 }
 
 /// PathRemoveBackslashW (最後の `\` を消す)。
@@ -455,9 +446,9 @@ fn path_remove_backslash_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> R
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_remove_backslash_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathRemoveBackslashW", Family::Wide, Op::RemoveBackslash, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_remove_backslash_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathRemoveBackslashW", Family::Wide, Op::RemoveBackslash, path.get(), None)
 }
 
 /// PathAddBackslashA (`\` を足す)。
@@ -469,9 +460,9 @@ fn path_remove_backslash_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> R
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_add_backslash_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathAddBackslashA", Family::Ansi, Op::AddBackslash, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_add_backslash_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathAddBackslashA", Family::Ansi, Op::AddBackslash, path.get(), None)
 }
 
 /// PathAddBackslashW (`\` を足す)。
@@ -483,9 +474,9 @@ fn path_add_backslash_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Resu
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_add_backslash_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathAddBackslashW", Family::Wide, Op::AddBackslash, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_add_backslash_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathAddBackslashW", Family::Wide, Op::AddBackslash, path.get(), None)
 }
 
 /// PathStripPathA (ファイルの名前だけを残す)。
@@ -497,9 +488,9 @@ fn path_add_backslash_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Resu
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_strip_path_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathStripPathA", Family::Ansi, Op::StripPath, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_strip_path_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathStripPathA", Family::Ansi, Op::StripPath, path.get(), None)
 }
 
 /// PathStripPathW (ファイルの名前だけを残す)。
@@ -511,9 +502,9 @@ fn path_strip_path_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_strip_path_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathStripPathW", Family::Wide, Op::StripPath, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_strip_path_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathStripPathW", Family::Wide, Op::StripPath, path.get(), None)
 }
 
 /// PathIsRelativeA (相対のパスか)。
@@ -525,9 +516,9 @@ fn path_strip_path_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_is_relative_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathIsRelativeA", Family::Ansi, Op::IsRelative, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_is_relative_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathIsRelativeA", Family::Ansi, Op::IsRelative, path.get(), None)
 }
 
 /// PathIsRelativeW (相対のパスか)。
@@ -539,9 +530,9 @@ fn path_is_relative_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_is_relative_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathIsRelativeW", Family::Wide, Op::IsRelative, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_is_relative_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathIsRelativeW", Family::Wide, Op::IsRelative, path.get(), None)
 }
 
 /// PathIsUNCA (UNC のパスか)。
@@ -553,9 +544,9 @@ fn path_is_relative_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_is_unc_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathIsUNCA", Family::Ansi, Op::IsUnc, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_is_unc_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathIsUNCA", Family::Ansi, Op::IsUnc, path.get(), None)
 }
 
 /// PathIsUNCW (UNC のパスか)。
@@ -567,9 +558,9 @@ fn path_is_unc_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Repl
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_is_unc_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathIsUNCW", Family::Wide, Op::IsUnc, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_is_unc_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathIsUNCW", Family::Wide, Op::IsUnc, path.get(), None)
 }
 
 /// PathIsRootA (根だけか)。
@@ -581,9 +572,9 @@ fn path_is_unc_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Repl
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_is_root_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathIsRootA", Family::Ansi, Op::IsRoot, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_is_root_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathIsRootA", Family::Ansi, Op::IsRoot, path.get(), None)
 }
 
 /// PathIsRootW (根だけか)。
@@ -595,9 +586,9 @@ fn path_is_root_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Rep
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_is_root_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathIsRootW", Family::Wide, Op::IsRoot, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_is_root_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathIsRootW", Family::Wide, Op::IsRoot, path.get(), None)
 }
 
 /// PathStripToRootA (根だけを残す)。
@@ -609,9 +600,9 @@ fn path_is_root_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Rep
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_strip_to_root_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathStripToRootA", Family::Ansi, Op::StripToRoot, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_strip_to_root_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathStripToRootA", Family::Ansi, Op::StripToRoot, path.get(), None)
 }
 
 /// PathStripToRootW (根だけを残す)。
@@ -623,9 +614,9 @@ fn path_strip_to_root_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Resu
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_strip_to_root_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathStripToRootW", Family::Wide, Op::StripToRoot, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_strip_to_root_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathStripToRootW", Family::Wide, Op::StripToRoot, path.get(), None)
 }
 
 /// PathSkipRootA (根の後ろの位置)。
@@ -637,9 +628,9 @@ fn path_strip_to_root_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Resu
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_skip_root_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathSkipRootA", Family::Ansi, Op::SkipRoot, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_skip_root_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathSkipRootA", Family::Ansi, Op::SkipRoot, path.get(), None)
 }
 
 /// PathSkipRootW (根の後ろの位置)。
@@ -651,9 +642,9 @@ fn path_skip_root_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<R
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_skip_root_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathSkipRootW", Family::Wide, Op::SkipRoot, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_skip_root_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathSkipRootW", Family::Wide, Op::SkipRoot, path.get(), None)
 }
 
 /// PathFindNextComponentA (次の部分の位置)。
@@ -665,9 +656,9 @@ fn path_skip_root_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<R
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_find_next_component_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathFindNextComponentA", Family::Ansi, Op::FindNextComponent, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_find_next_component_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathFindNextComponentA", Family::Ansi, Op::FindNextComponent, path.get(), None)
 }
 
 /// PathFindNextComponentW (次の部分の位置)。
@@ -679,9 +670,9 @@ fn path_find_next_component_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_find_next_component_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathFindNextComponentW", Family::Wide, Op::FindNextComponent, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_find_next_component_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathFindNextComponentW", Family::Wide, Op::FindNextComponent, path.get(), None)
 }
 
 /// PathGetDriveNumberA (ドライブの番号)。
@@ -693,9 +684,9 @@ fn path_find_next_component_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_get_drive_number_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathGetDriveNumberA", Family::Ansi, Op::GetDriveNumber, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_get_drive_number_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathGetDriveNumberA", Family::Ansi, Op::GetDriveNumber, path.get(), None)
 }
 
 /// PathGetDriveNumberW (ドライブの番号)。
@@ -707,9 +698,9 @@ fn path_get_drive_number_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> R
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_get_drive_number_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathGetDriveNumberW", Family::Wide, Op::GetDriveNumber, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_get_drive_number_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathGetDriveNumberW", Family::Wide, Op::GetDriveNumber, path.get(), None)
 }
 
 /// PathRemoveExtensionA (拡張子を消す)。
@@ -721,9 +712,9 @@ fn path_get_drive_number_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> R
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_remove_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathRemoveExtensionA", Family::Ansi, Op::RemoveExtension, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_remove_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathRemoveExtensionA", Family::Ansi, Op::RemoveExtension, path.get(), None)
 }
 
 /// PathRemoveExtensionW (拡張子を消す)。
@@ -735,9 +726,9 @@ fn path_remove_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> R
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_remove_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathRemoveExtensionW", Family::Wide, Op::RemoveExtension, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_remove_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathRemoveExtensionW", Family::Wide, Op::RemoveExtension, path.get(), None)
 }
 
 /// PathUnquoteSpacesA (両端の `"` を外す)。
@@ -749,9 +740,9 @@ fn path_remove_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> R
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_unquote_spaces_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathUnquoteSpacesA", Family::Ansi, Op::UnquoteSpaces, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_unquote_spaces_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathUnquoteSpacesA", Family::Ansi, Op::UnquoteSpaces, path.get(), None)
 }
 
 /// PathUnquoteSpacesW (両端の `"` を外す)。
@@ -763,9 +754,9 @@ fn path_unquote_spaces_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Res
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_unquote_spaces_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathUnquoteSpacesW", Family::Wide, Op::UnquoteSpaces, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_unquote_spaces_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathUnquoteSpacesW", Family::Wide, Op::UnquoteSpaces, path.get(), None)
 }
 
 /// PathRemoveBlanksA (前後の空白を除く)。
@@ -777,9 +768,9 @@ fn path_unquote_spaces_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Res
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_remove_blanks_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathRemoveBlanksA", Family::Ansi, Op::RemoveBlanks, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_remove_blanks_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathRemoveBlanksA", Family::Ansi, Op::RemoveBlanks, path.get(), None)
 }
 
 /// PathRemoveBlanksW (前後の空白を除く)。
@@ -791,9 +782,9 @@ fn path_remove_blanks_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Resu
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_remove_blanks_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathRemoveBlanksW", Family::Wide, Op::RemoveBlanks, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_remove_blanks_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathRemoveBlanksW", Family::Wide, Op::RemoveBlanks, path.get(), None)
 }
 
 /// PathIsFileSpecA (区切りの無い名前か)。
@@ -805,9 +796,9 @@ fn path_remove_blanks_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Resu
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_is_file_spec_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathIsFileSpecA", Family::Ansi, Op::IsFileSpec, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_is_file_spec_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathIsFileSpecA", Family::Ansi, Op::IsFileSpec, path.get(), None)
 }
 
 /// PathIsFileSpecW (区切りの無い名前か)。
@@ -819,9 +810,9 @@ fn path_is_file_spec_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Resul
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_is_file_spec_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathIsFileSpecW", Family::Wide, Op::IsFileSpec, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_is_file_spec_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathIsFileSpecW", Family::Wide, Op::IsFileSpec, path.get(), None)
 }
 
 /// PathRemoveArgsA (引数を除く)。
@@ -833,9 +824,9 @@ fn path_is_file_spec_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Resul
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_remove_args_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathRemoveArgsA", Family::Ansi, Op::RemoveArgs, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_remove_args_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathRemoveArgsA", Family::Ansi, Op::RemoveArgs, path.get(), None)
 }
 
 /// PathRemoveArgsW (引数を除く)。
@@ -847,9 +838,9 @@ fn path_remove_args_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_remove_args_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathRemoveArgsW", Family::Wide, Op::RemoveArgs, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_remove_args_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathRemoveArgsW", Family::Wide, Op::RemoveArgs, path.get(), None)
 }
 
 /// PathGetArgsA (引数の位置)。
@@ -861,9 +852,9 @@ fn path_remove_args_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_get_args_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathGetArgsA", Family::Ansi, Op::GetArgs, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_get_args_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathGetArgsA", Family::Ansi, Op::GetArgs, path.get(), None)
 }
 
 /// PathGetArgsW (引数の位置)。
@@ -875,9 +866,9 @@ fn path_get_args_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Re
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_get_args_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathGetArgsW", Family::Wide, Op::GetArgs, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_get_args_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathGetArgsW", Family::Wide, Op::GetArgs, path.get(), None)
 }
 
 /// PathIsUNCServerA (`\\server` か)。
@@ -889,9 +880,9 @@ fn path_get_args_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Re
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_is_unc_server_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathIsUNCServerA", Family::Ansi, Op::IsUncServer, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_is_unc_server_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathIsUNCServerA", Family::Ansi, Op::IsUncServer, path.get(), None)
 }
 
 /// PathIsUNCServerW (`\\server` か)。
@@ -903,9 +894,9 @@ fn path_is_unc_server_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Resu
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_is_unc_server_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathIsUNCServerW", Family::Wide, Op::IsUncServer, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_is_unc_server_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathIsUNCServerW", Family::Wide, Op::IsUncServer, path.get(), None)
 }
 
 /// PathIsUNCServerShareA (`\\server\share` か)。
@@ -917,9 +908,9 @@ fn path_is_unc_server_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Resu
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_is_unc_server_share_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathIsUNCServerShareA", Family::Ansi, Op::IsUncServerShare, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_is_unc_server_share_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathIsUNCServerShareA", Family::Ansi, Op::IsUncServerShare, path.get(), None)
 }
 
 /// PathIsUNCServerShareW (`\\server\share` か)。
@@ -931,9 +922,9 @@ fn path_is_unc_server_share_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_is_unc_server_share_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathIsUNCServerShareW", Family::Wide, Op::IsUncServerShare, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_is_unc_server_share_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathIsUNCServerShareW", Family::Wide, Op::IsUncServerShare, path.get(), None)
 }
 
 /// PathQuoteSpacesA (空白があれば `"` で囲む)。
@@ -945,9 +936,9 @@ fn path_is_unc_server_share_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_quote_spaces_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathQuoteSpacesA", Family::Ansi, Op::QuoteSpaces, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_quote_spaces_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathQuoteSpacesA", Family::Ansi, Op::QuoteSpaces, path.get(), None)
 }
 
 /// PathQuoteSpacesW (空白があれば `"` で囲む)。
@@ -959,9 +950,9 @@ fn path_quote_spaces_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Resul
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_quote_spaces_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    run(ctx, "PathQuoteSpacesW", Family::Wide, Op::QuoteSpaces, path, None)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_quote_spaces_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    run(ctx, "PathQuoteSpacesW", Family::Wide, Op::QuoteSpaces, path.get(), None)
 }
 
 /// PathAddExtensionA (拡張子が無ければ足す)。
@@ -973,9 +964,9 @@ fn path_quote_spaces_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Resul
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn path_add_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (u32, u32)) -> Result<Reply, End> {
-    run(ctx, "PathAddExtensionA", Family::Ansi, Op::AddExtension, path, Some(ext))
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn path_add_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (Va, Va)) -> Result<Reply, End> {
+    run(ctx, "PathAddExtensionA", Family::Ansi, Op::AddExtension, path.get(), Some(ext.get()))
 }
 
 /// PathAddExtensionW (拡張子が無ければ足す)。
@@ -987,9 +978,9 @@ fn path_add_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (u32, u32))
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn path_add_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (u32, u32)) -> Result<Reply, End> {
-    run(ctx, "PathAddExtensionW", Family::Wide, Op::AddExtension, path, Some(ext))
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn path_add_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (Va, Va)) -> Result<Reply, End> {
+    run(ctx, "PathAddExtensionW", Family::Wide, Op::AddExtension, path.get(), Some(ext.get()))
 }
 
 /// PathRenameExtensionA (拡張子を替える)。
@@ -1001,9 +992,9 @@ fn path_add_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (u32, u32))
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn path_rename_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (u32, u32)) -> Result<Reply, End> {
-    run(ctx, "PathRenameExtensionA", Family::Ansi, Op::RenameExtension, path, Some(ext))
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn path_rename_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (Va, Va)) -> Result<Reply, End> {
+    run(ctx, "PathRenameExtensionA", Family::Ansi, Op::RenameExtension, path.get(), Some(ext.get()))
 }
 
 /// PathRenameExtensionW (拡張子を替える)。
@@ -1015,7 +1006,7 @@ fn path_rename_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (u32, u3
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn path_rename_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (u32, u32)) -> Result<Reply, End> {
-    run(ctx, "PathRenameExtensionW", Family::Wide, Op::RenameExtension, path, Some(ext))
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn path_rename_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (Va, Va)) -> Result<Reply, End> {
+    run(ctx, "PathRenameExtensionW", Family::Wide, Op::RenameExtension, path.get(), Some(ext.get()))
 }

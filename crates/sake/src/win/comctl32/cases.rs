@@ -1,8 +1,8 @@
-//! comctl32 の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! comctl32 の関数が止める、扱わない使い方。
 
 cases! {
     /// comctl32 の、扱わない使い方。
-    Comctl32Case, Comctl32 {
+    Comctl32Case {
         FlatOtherProperty = "版 5.82 の FlatSB_SetScrollProp の、様式 (WSB_PROP_VSTYLE・WSB_PROP_HSTYLE) と背景の色 (WSB_PROP_VBKGCOLOR・WSB_PROP_HBKGCOLOR) の他の番号",
         FlatPositionBar = "FlatSB_GetScrollPos の SB_HORZ・SB_VERT の他",
         FlatMessage = "版 5.82 の平らなスクロールバーのウィンドウへ送る、測っていないメッセージ (wParam 0 の WM_NCCALCSIZE など)",
@@ -15,6 +15,9 @@ cases! {
         UnknownPage = "CreatePropertySheetPage の作ったページでないハンドル",
         UnreadablePage = "読めない PROPSHEETPAGE の欄か文字列",
         UnknownList = "NULL の並びの ImageList_GetImageInfo と、並びでないハンドル",
+        ListFlags = "ImageList_Create の下の 8 ビットの他の ILC_* の印",
+        FlatList = "幅か高さが 0 以下の画像の並びへ足すか描くとき",
+        ReadListGrowth = "ImageList_Read で作った画像の並びへ足すとき",
         RepeatedLaterClasses = "ICC_* のビット 8 から 13 の二度目の登録",
     }
 }

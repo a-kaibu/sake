@@ -19,6 +19,7 @@
 //!   言語は ERROR_MUI_FILE_NOT_FOUND、二度目からは ERROR_MUI_FILE_NOT_LOADED で 0 (A 版・W 版を問わず、
 //!   guest/formatlang.golden)。入れ物は変えない。
 
+use crate::win::args::{DataLength, Flags, Number};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
@@ -111,12 +112,6 @@ static MESSAGES: [Message; 17] = [
 ];
 
 /// 差し込み (`%`) の無い文か。
-///
-/// # 契約
-/// - 後: どの文も `%` を含まない (含めばコンパイルの誤り)
-///
-/// 篩型で絞らない: 文の並びはどれでも (読むだけ)
-#[flux_rs::spec(fn(&[Message]) -> bool)]
 const fn without_inserts(messages: &[Message]) -> bool {
     let mut rest = messages;
     while let Some((message, tail)) = rest.split_first() {
@@ -129,12 +124,6 @@ const fn without_inserts(messages: &[Message]) -> bool {
 }
 
 /// `%` のバイトを含むか (UTF-8 の続きのバイトは `%` と重ならない)。
-///
-/// # 契約
-/// - 後: どれかのバイトが `%` か
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> bool)]
 const fn has_percent(text: &[u8]) -> bool {
     let mut rest = text;
     while let Some((byte, tail)) = rest.split_first() {
@@ -181,7 +170,6 @@ struct Request {
 /// - 後: ALLOCATE_BUFFER の有無と、幅 0 なら CRLF、0xFF なら空白の終わり @kani(message_request_rules)
 ///
 /// 篩型で絞らない: 旗はゲストが渡すどの値でも (ビットを調べるだけ)
-#[flux_rs::sig(fn(u32) -> Option<Request>)]
 const fn request_of(flags: u32) -> Option<Request> {
     if flags & FROM_SYSTEM == 0 || flags & !(FROM_SYSTEM | IGNORE_INSERTS | ARGUMENT_ARRAY | ALLOCATE_BUFFER | WIDTH_MASK) != 0 {
         return None;
@@ -213,7 +201,6 @@ enum Chosen {
 /// - 後: 0 と 0x400 は設定の言語 (932 なら日本語、1252 なら英語)、0x409 は英語、932 の設定の 0x411 は日本語、1252 の設定の 0x411・0x412・0x804 は資源が無い @kani(message_language_rules)
 ///
 /// 篩型で絞らない: 言語の指定はゲストが渡すどの値でも (比べるだけ)
-#[flux_rs::sig(fn(u32, CodePage) -> Option<Chosen>)]
 const fn language_of(requested: u32, code_page: CodePage) -> Option<Chosen> {
     match (requested, code_page) {
         (0 | NEUTRAL_DEFAULT | JA_JP, CodePage::Japanese) => Some(Chosen::Text(Language::Japanese)),
@@ -240,7 +227,6 @@ enum Found {
 /// - 後: 表にあればその言語の文、[`ABSENT`] なら無い、他は測っていない @test(sake::guests formatmsg::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はゲストが渡すどの値でも (表を引くだけ)
-#[flux_rs::sig(fn(u32, Language) -> Found)]
 fn find(id: u32, language: Language) -> Found {
     match MESSAGES.iter().find(|message| message.id == id) {
         Some(message) => Found::Text(match language {
@@ -269,7 +255,6 @@ enum Placed {
 /// - 後: `size` が `len` より大きければ全て、0 なら何も置かない、他は `size` - 1 単位 @kani(message_placement_rules)
 ///
 /// 篩型で絞らない: 長さと大きさはどの値でも (比べるだけ)
-#[flux_rs::sig(fn(u32, u32) -> Placed)]
 const fn wide_placed(len: u32, size: u32) -> Placed {
     if size > len {
         Placed::All
@@ -286,7 +271,6 @@ const fn wide_placed(len: u32, size: u32) -> Placed {
 /// - 後: `size` が `wide` 以下なら何も置かない、`narrow` より大きければ全て、他は `size` - 1 バイト @kani(message_placement_rules)
 ///
 /// 篩型で絞らない: 長さと大きさはどの値でも (比べるだけ)
-#[flux_rs::sig(fn(u32, u32, u32) -> Placed)]
 const fn narrow_placed(wide: u32, narrow: u32, size: u32) -> Placed {
     if size <= wide {
         Placed::Nothing
@@ -303,7 +287,6 @@ const fn narrow_placed(wide: u32, narrow: u32, size: u32) -> Placed {
 /// - 後: 先頭から文字ごとに進んで `kept` に着き、そこの文字が一バイトなら真 @kani(message_cut_rules)
 ///
 /// 篩型で絞らない: バイトはどの値でも (先頭から読むだけ)
-#[flux_rs::sig(fn(&[u8], usize) -> bool)]
 fn cut_on_single(bytes: &[u8], kept: usize) -> bool {
     let mut at = 0usize;
     while at < kept {
@@ -318,12 +301,6 @@ fn cut_on_single(bytes: &[u8], kept: usize) -> bool {
 }
 
 /// 文と終わり。
-///
-/// # 契約
-/// - 後: `text` に CRLF か空白を足した UTF-16 の文
-///
-/// 篩型で絞らない: 文字列はどの長さでも (足すだけ)
-#[flux_rs::sig(fn(&str, Ending) -> Vec<u16>)]
 fn ended(text: &str, ending: Ending) -> Vec<u16> {
     let tail = match ending {
         Ending::Line => "\r\n",
@@ -341,9 +318,9 @@ fn ended(text: &str, ending: Ending) -> Vec<u16> {
 /// - 失敗: 変えうる ctx — [`message`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End>)]
-fn format_message_a(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _source, id, language, buffer, size, _arguments): (u32, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End> {
-    message(ctx, Width::Narrow, flags, id, language, buffer, size)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn format_message_a(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _source, id, language, buffer, size, _arguments): (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End> {
+    message(ctx, Width::Narrow, flags.0, id.0, language.0, buffer, size.0)
 }
 
 /// `FormatMessageW`。
@@ -355,13 +332,13 @@ fn format_message_a(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _source, id, langua
 /// - 失敗: 変えうる ctx — [`message`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End>)]
-fn format_message_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, source, id, language, buffer, size, arguments): (u32, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End> {
-    if let Some(given) = given_of(flags) {
-        let text = inserted(ctx, given, Va::new(source), arguments)?;
-        return lay(ctx, Width::Wide, &text, given.allocate, buffer, size);
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn format_message_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, source, id, language, buffer, size, arguments): (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End> {
+    if let Some(given) = given_of(flags.0) {
+        let text = inserted(ctx, given, source, arguments)?;
+        return lay(ctx, Width::Wide, &text, given.allocate, buffer, size.0);
     }
-    message(ctx, Width::Wide, flags, id, language, buffer, size)
+    message(ctx, Width::Wide, flags.0, id.0, language.0, buffer, size.0)
 }
 
 /// 文の要素の幅。
@@ -421,8 +398,8 @@ const fn given_of(flags: u32) -> Option<Given> {
 /// - 失敗: 変えうる ctx — 引数を読む途中か、va_list を進めるときに止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Given, Va, u32) -> Result<Vec<u16>, End>)]
-fn inserted(ctx: &mut Ctx<'_, '_, Kernel32>, given: Given, source: Va, arguments: u32) -> Result<Vec<u16>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Given, Va, Va) -> Result<Vec<u16>, End>)]
+fn inserted(ctx: &mut Ctx<'_, '_, Kernel32>, given: Given, source: Va, arguments: Va) -> Result<Vec<u16>, End> {
     const API: &str = "FormatMessageW";
     let long = unsupported(API, Kernel32Case::MessageTextUnmeasured);
     let unreadable = Kernel32Case::MessageTextUnreadable;
@@ -440,8 +417,8 @@ fn inserted(ctx: &mut Ctx<'_, '_, Kernel32>, given: Given, source: Va, arguments
             Part::Insert { at, form } => {
                 let list = match list {
                     Some(list) => list,
-                    None if given.array => *list.insert(arguments),
-                    None => *list.insert(abi::read_value(ctx.process(), ctx.env(), Va::new(arguments)).or_unsupported(API, unreadable)?),
+                    None if given.array => *list.insert(arguments.get()),
+                    None => *list.insert(abi::read_value(ctx.process(), ctx.env(), arguments).or_unsupported(API, unreadable)?),
                 };
                 taken = taken.max(at.saturating_add(1));
                 let place = at.checked_mul(4).and_then(|at| list.checked_add(at)).ok_or(unsupported(API, unreadable))?;
@@ -457,7 +434,7 @@ fn inserted(ctx: &mut Ctx<'_, '_, Kernel32>, given: Given, source: Va, arguments
     }
     if let Some(list) = list.filter(|_| !given.array) {
         let after = taken.checked_mul(4).and_then(|taken| list.checked_add(taken)).ok_or(unsupported(API, unreadable))?;
-        abi::write_u32(ctx.process(), ctx.env(), Va::new(arguments), after).or_unsupported(API, unreadable)?;
+        abi::write_u32(ctx.process(), ctx.env(), arguments, after).or_unsupported(API, unreadable)?;
     }
     Ok(made)
 }
@@ -473,13 +450,6 @@ struct Laid {
 }
 
 /// 文を要素にして、置く分を決める。
-///
-/// # 契約
-/// - 拒む: 文が 4 GiB を超えるか 932 に無い文字なら `End`、A 版で文字の途中で切るなら `End` (Windows で測っていない)
-/// - 後: 要素のバイト・長さ・[`wide_placed`] か [`narrow_placed`] の置く分 (Cut は置くバイトだけに縮める)
-///
-/// 篩型で絞らない: 大きさはゲストが渡すどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&str, Width, &[u16], CodePage, u32) -> Result<Laid, End>)]
 fn laid(api: &'static str, width: Width, units: &[u16], code_page: CodePage, size: u32) -> Result<Laid, End> {
     let wide = u32::try_from(units.len()).map_err(|_| unsupported(api, Kernel32Case::ConversionOver4GiB))?;
     let (mut bytes, len, placed) = match width {
@@ -509,14 +479,6 @@ fn laid(api: &'static str, width: Width, units: &[u16], code_page: CodePage, siz
 }
 
 /// 二つの版の共通。
-///
-/// # 契約
-/// - 拒む: [`request_of`]・[`language_of`] の拒む指定、文を測っていない番号 (資源の無い言語では無いと測った番号も)、[`laid`] の拒む文、入れ物へ書けなければ `End`
-/// - 後: 資源の無い言語は、プロセスで初めてなら ERROR_MUI_FILE_NOT_FOUND、二度目からは ERROR_MUI_FILE_NOT_LOADED で 0 (入れ物は変えない)。無いと測った番号は ERROR_MR_MID_NOT_FOUND で 0 (入れ物は変えない)。ALLOCATE_BUFFER なら文と 0 を入れた LocalAlloc のブロック (大きさ `size` 要素より小さくしない) の指し先を `buffer` へ書いて長さ (空の文は NULL を書いて ERROR_NO_WORK_DONE で 0、取れなければ ERROR_NOT_ENOUGH_MEMORY で 0)。他は [`Placed`] の通りに置いて、全てなら長さ (最後のエラーは変えない)、他は ERROR_INSUFFICIENT_BUFFER で 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後か入れ物の途中で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Width, u32, u32, u32, Va, u32) -> Result<Reply, End>)]
 fn message(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width, flags: u32, id: u32, language: u32, buffer: Va, size: u32) -> Result<Reply, End> {
     let api = width.api();

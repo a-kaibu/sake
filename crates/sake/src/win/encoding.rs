@@ -18,7 +18,6 @@ impl Encoding {
     ///
     /// 篩型で絞らない: 名前はどの値でも (選んで返すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self, &str, &str) -> &str)]
     pub const fn pick(self, ansi: &'static str, wide: &'static str) -> &'static str {
         match self {
             Encoding::Ansi => ansi,
@@ -33,7 +32,6 @@ impl Encoding {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> &[u8])]
     pub const fn terminator(self) -> &'static [u8] {
         match self {
             Encoding::Ansi => &[0],
@@ -61,7 +59,6 @@ impl Encoding {
     ///
     /// 篩型で絞らない: バイトはどの値でも (比べるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self, [u8; 2]) -> bool)]
     pub const fn ends(self, one: [u8; 2]) -> bool {
         let [low, high] = one;
         match self {
@@ -95,7 +92,6 @@ impl Encoding {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn unicode(self) -> u32 {
         match self {
             Encoding::Ansi => 0,

@@ -1,4 +1,4 @@
-//! 表示の装置の DC の Kani ハーネス。対象関数と入力範囲は docs/proofs.tsv。
+//! 表示の装置の DC の Kani ハーネス。
 
 use super::{Delete, Display, Named, Opened, Release, delete_answer, is_display_driver, opened, release_answer};
 use crate::win::error::WinError;

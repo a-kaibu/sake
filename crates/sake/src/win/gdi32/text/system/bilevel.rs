@@ -21,7 +21,6 @@ const PROOF: u8 = 2;
 /// - 後: 面と大きさ @test(sake::guests widefont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font) -> Result<Sized, SystemError>)]
 pub(in crate::win::gdi32::text) fn measured<'a>(files: &'a [FontFile], face: SystemFace, logical: &Font) -> Result<Sized<'a>, SystemError> {
     let found = sized(files, face, logical)?;
     if found.bold || logical.is_decorated() || logical.quality() != PROOF || !found.size.square().is_some_and(|ppem| MEASURED.contains(&ppem)) {
@@ -38,7 +37,6 @@ impl Sized<'_> {
     /// - 後: 1/64 画素の輪郭 @test(sake::guests widefont_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> Result<Hinted, SystemError>)]
     fn fitted(&self, glyph: u16) -> Result<Hinted, SystemError> {
         if !self.size.square().is_some_and(|ppem| self.face.draws_plain_outlines(ppem)) {
             return Err(SystemError::Unmeasured);
@@ -54,7 +52,6 @@ impl Sized<'_> {
 /// - 後: 文字の順の送り幅と、[`cleartype::solid`] の画素 @test(sake::guests widefont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, &[Letter]) -> Result<Line, SystemError>)]
 pub(in crate::win::gdi32::text) fn line(files: &[FontFile], face: SystemFace, logical: &Font, letters: &[Letter]) -> Result<Line, SystemError> {
     let found = measured(files, face, logical)?;
     let (ascent, descent) = found.rows()?;
@@ -77,7 +74,6 @@ pub(in crate::win::gdi32::text) fn line(files: &[FontFile], face: SystemFace, lo
 /// - 後: 一番近い画素の境で、半分なら輪郭の外の側 (左端は左、右端は右) @kani(gdi_glyph_edges) @test(sake::guests widefont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (溢れは断る)
-#[flux_rs::spec(fn(i64, i64) -> Option<(i32, i32)>)]
 pub(in crate::win::gdi32::text) fn edges(least: i64, most: i64) -> Option<(i32, i32)> {
     let left = ceil_div(least.checked_sub(32)?, 64);
     let right = floor_div(most.checked_add(32)?, 64);

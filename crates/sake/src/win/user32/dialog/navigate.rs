@@ -92,7 +92,6 @@ pub(super) enum Key {
 ///
 /// 篩型で絞らない: キーはどの値でも (表を引くだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> Key)]
 pub(super) const fn key(vk: u32) -> Key {
     match vk {
         0x09 => Key::Tab,
@@ -111,7 +110,6 @@ pub(super) const fn key(vk: u32) -> Key {
 ///
 /// 篩型で絞らない: 符号はどの値でも (ビットを見るだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, Key) -> bool)]
 pub(super) const fn wanted(code: u32, key: Key) -> bool {
     let own = match key {
         Key::Tab => DLGC_WANTTAB,
@@ -138,7 +136,6 @@ pub(super) struct Stop {
 ///
 /// 篩型で絞らない: 位置はどの値でも (並びの外なら端へ巡る)
 #[must_use]
-#[flux_rs::spec(fn(usize, usize, Way) -> usize)]
 const fn step(at: usize, len: usize, way: Way) -> usize {
     match way {
         Way::Next => {
@@ -160,7 +157,6 @@ const fn step(at: usize, len: usize, way: Way) -> usize {
 ///
 /// 篩型で絞らない: 並びはどの長さでも (一周で終わる)
 #[must_use]
-#[flux_rs::spec(fn(&[Stop], usize, Way) -> usize)]
 pub(super) fn next_tab(stops: &[Stop], at: usize, way: Way) -> usize {
     let mut place = at;
     for _ in 0..stops.len() {
@@ -180,7 +176,6 @@ pub(super) fn next_tab(stops: &[Stop], at: usize, way: Way) -> usize {
 ///
 /// 篩型で絞らない: 並びはどの長さでも (一周で終わる)
 #[must_use]
-#[flux_rs::spec(fn(&[Stop], usize, Way) -> usize)]
 fn beside(stops: &[Stop], at: usize, way: Way) -> usize {
     let leads = |place: usize| stops.get(place).is_some_and(|stop| stop.style & WS_GROUP != 0);
     let near = step(at, stops.len(), way);
@@ -215,7 +210,6 @@ fn beside(stops: &[Stop], at: usize, way: Way) -> usize {
 ///
 /// 篩型で絞らない: 並びはどの長さでも (一周で終わる)
 #[must_use]
-#[flux_rs::spec(fn(&[Stop], usize, Way) -> usize)]
 pub(super) fn next_in_group(stops: &[Stop], at: usize, way: Way) -> usize {
     let mut place = at;
     for _ in 0..stops.len() {
@@ -292,7 +286,6 @@ pub enum Act {
 /// - 後: 答えを次の [`Step::Dialog`] へ渡す送る段 @test(sake::guests dlgspy::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号と引数はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, u32, u32, u32) -> Step)]
 const fn ask(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Step {
     Step::Send(Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Answer })
 }
@@ -319,7 +312,6 @@ const fn dispatch(message: Message) -> Step {
 /// - 後: 移す先の符号を聞き、[`Act::To`] へ進む段 @test(sake::guests dlgspy::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Shift) -> [Step; 2])]
 const fn shift_steps(shift: Shift) -> [Step; 2] {
     [ask(shift.to, WM_GETDLGCODE, 0, 0), follow(Act::To(shift))]
 }
@@ -345,7 +337,7 @@ fn strip_steps(user: &User, dialog: Hwnd, from: Hwnd) -> Vec<Step> {
 /// # 契約
 /// - 後: スレッドのフォーカスが直の子にあれば、既定の押しボタンを既定でなくする段。他は空 @test(sake::guests dlgspy::the_default_host_matches_windows)
 pub(super) fn left_steps(user: &User, thread: ThreadId, dialog: Hwnd) -> Vec<Step> {
-    match user.queues.get(&thread).and_then(|queue| queue.focus) {
+    match user.queues.get(&thread).and_then(|queue| queue.focus.hwnd()) {
         Some(focus) if user.parent_of(focus) == Some(dialog) => strip_steps(user, dialog, focus),
         Some(_) | None => Vec::new(),
     }
@@ -360,7 +352,7 @@ pub(super) fn left_steps(user: &User, thread: ThreadId, dialog: Hwnd) -> Vec<Ste
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(super) fn clicked(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, message: Message) -> Result<Reply, End> {
     let thread = ctx.at().thread;
-    let from = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus).ok_or(unsupported(API, User32Case::DialogWithoutFocus))?;
+    let from = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd()).ok_or(unsupported(API, User32Case::DialogWithoutFocus))?;
     let mut steps = shift_steps(Shift { dialog, from, to: Hwnd(message.hwnd) }).to_vec();
     steps.push(dispatch(message));
     seq::run(ctx, thread, steps, Done::Value(TRUE))
@@ -405,14 +397,6 @@ pub(super) fn typed(ctx: &mut Ctx<'_, '_, User>, message: Message, msg: u32) -> 
 }
 
 /// ダイアログ `dialog` の直の子と、その中の `focus` の位置。
-///
-/// # 契約
-/// - 拒む: ダイアログの子に `focus` が無ければ内部の不変条件の違反
-/// - 後: 子の並び (作った順)、同じ順の行き先の情報、`focus` の位置
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd, Hwnd) -> Result<(Vec<Hwnd>, Vec<Stop>, usize), End>)]
 fn stops(user: &User, dialog: Hwnd, focus: Hwnd) -> Result<(Vec<Hwnd>, Vec<Stop>, usize), End> {
     let children = user.window(dialog.0).ok_or(state("ダイアログが無い"))?.children.clone();
     let at = children.iter().position(|child| *child == focus).ok_or(state("ダイアログの子でないフォーカス"))?;
@@ -428,7 +412,6 @@ fn stops(user: &User, dialog: Hwnd, focus: Hwnd) -> Result<(Vec<Hwnd>, Vec<Stop>
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd, u32) -> Result<Vec<Step>, End>)]
 fn command(user: &User, dialog: Hwnd, id: u32) -> Result<Vec<Step>, End> {
     let child = super::child_by_id(user, dialog, id);
     if child.and_then(|child| user.window(child.0)).is_some_and(|window| window.style & WS_DISABLED != 0) {
@@ -527,14 +510,6 @@ pub(in crate::win::user32) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer:
 }
 
 /// フォーカスを移す先の符号 `code` が、中の文字を選ばないものか。
-///
-/// # 契約
-/// - 拒む: DLGC_HASSETSEL (EM_SETSEL を送るもの) なら `End`
-/// - 後: 他は何もしない
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 符号はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Result<(), End>)]
 fn selectable(code: u32) -> Result<(), End> {
     if code & DLGC_HASSETSEL != 0 { Err(unsupported(API, User32Case::DialogFocusSelectsText)) } else { Ok(()) }
 }

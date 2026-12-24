@@ -4,6 +4,7 @@
 //! ゲストのオブジェクトも付けられる (guest/d3d11tags.golden): 付けると新しい物の AddRef、置き換えた古い物の Release の順に呼び、
 //! 取り出すたびに AddRef を呼び、持ち主が消えると Release を呼ぶ。
 
+use crate::win::args::{ComObject, DataLength};
 use std::collections::BTreeMap;
 
 use super::object::{Id, put};
@@ -39,7 +40,6 @@ impl Kept {
     /// - 後: 写したバイトか、オブジェクトの番地 @test(sake::guests d3d11tags::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: どのバイトの並びでも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     fn bytes(&self) -> Vec<u8> {
         match self {
             Kept::Bytes(bytes) => bytes.clone(),
@@ -54,7 +54,6 @@ impl Kept {
     /// - 後: オブジェクトの番地 @test(sake::guests d3d11tags::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     const fn guest(&self) -> Option<u32> {
         match self {
             Kept::Bytes(_) | Kept::Object(0) => None,
@@ -70,7 +69,6 @@ impl Private {
     /// - 後: 名前の順の番地 @test(sake::guests d3d11tags::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn guests(&self) -> Vec<u32> {
         self.0.values().filter_map(Kept::guest).collect()
     }
@@ -130,7 +128,7 @@ pub(in crate::win) fn proceed(ctx: &mut Ctx<'_, '_, Dxgi>, mut visits: Visits) -
 /// - 後: 手放す物が無ければ `reply`。あれば付いていた順に Release を呼び、答えの値を返す @test(sake::guests d3d11tags::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 手放す物の並びを取り出した後で止まる
-pub(super) fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, reply: Reply) -> Result<Reply, End> {
+pub(in crate::win) fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, reply: Reply) -> Result<Reply, End> {
     let farewells = core::mem::take(&mut ctx.dll_mut().farewells);
     if farewells.is_empty() {
         return Ok(reply);
@@ -160,7 +158,6 @@ pub(super) enum Fetch {
 /// - 後: 無ければ `Missing`、置き場が NULL なら `Size`、足りなければ `Short`、足りれば `Copy` @kani(dxgi_private_data_fits) @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<usize>, Option<usize>) -> Fetch)]
 pub(super) const fn fetch(stored: Option<usize>, room: Option<usize>) -> Fetch {
     match (stored, room) {
         (None, _) => Fetch::Missing,
@@ -178,20 +175,20 @@ pub(super) const fn fetch(stored: Option<usize>, room: Option<usize>) -> Fetch {
 /// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn set_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, size, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(in crate::win) fn set_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, size, data): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "SetPrivateData";
     let (id, key) = named(ctx, API, (this, name))?;
-    if data == 0 {
-        if size != 0 {
+    if data.get() == 0 {
+        if size.0 != 0 {
             return Err(unsupported(API, DxgiCase::NullPrivateData));
         }
         let removed = ctx.dll_mut().object_mut(id)?.private.0.remove(&key);
         ctx.dll_mut().farewells.extend(removed.as_ref().and_then(Kept::guest));
         return Ok(Reply::Return(if removed.is_some() { S_OK } else { S_FALSE }));
     }
-    let len = usize::try_from(size).map_err(|_| unsupported(API, DxgiCase::BadPointer))?;
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(data), len).or_unsupported(API, DxgiCase::BadPointer)?;
+    let len = usize::try_from(size.0).map_err(|_| unsupported(API, DxgiCase::BadPointer))?;
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), data, len).or_unsupported(API, DxgiCase::BadPointer)?;
     let replaced = ctx.dll_mut().object_mut(id)?.private.0.insert(key, Kept::Bytes(bytes));
     ctx.dll_mut().farewells.extend(replaced.as_ref().and_then(Kept::guest));
     Ok(Reply::Return(S_OK))
@@ -206,10 +203,10 @@ pub(in crate::win) fn set_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name,
 /// - 失敗: 変えうる ctx — 付けた後で、表を読めずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn set_private_data_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, object): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, ComObject)) -> Result<Reply, End>)]
+pub(in crate::win) fn set_private_data_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, object): (ComObject, Va, ComObject)) -> Result<Reply, End> {
     let (id, key) = named(ctx, "SetPrivateDataInterface", (this, name))?;
-    let new = Kept::Object(object);
+    let new = Kept::Object(object.0);
     let mut rest: Vec<(u32, Count)> = new.guest().into_iter().map(|object| (object, Count::Up)).collect();
     let replaced = ctx.dll_mut().object_mut(id)?.private.0.insert(key, new);
     rest.extend(replaced.as_ref().and_then(Kept::guest).map(|object| (object, Count::Down)));
@@ -225,11 +222,11 @@ pub(in crate::win) fn set_private_data_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (t
 /// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトは変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (u32, u32)) -> Result<(Id, [u8; 16]), End>)]
-fn named(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, name): (u32, u32)) -> Result<(Id, [u8; 16]), End> {
-    let id = ctx.dll().id(api, this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (ComObject, Va)) -> Result<(Id, [u8; 16]), End>)]
+fn named(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, name): (ComObject, Va)) -> Result<(Id, [u8; 16]), End> {
+    let id = ctx.dll().id(api, this.0)?;
     let mut key = [0u8; 16];
-    abi::read_into(ctx.process(), ctx.env(), Va::new(name), &mut key).or_unsupported(api, DxgiCase::BadPointer)?;
+    abi::read_into(ctx.process(), ctx.env(), name, &mut key).or_unsupported(api, DxgiCase::BadPointer)?;
     Ok((id, key))
 }
 
@@ -242,20 +239,20 @@ fn named(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, name): (u32, u32
 /// - 失敗: 変えうる ctx — 大きさを書いた後で写せずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn get_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, size, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(in crate::win) fn get_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, size, data): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetPrivateData";
     let (id, key) = named(ctx, API, (this, name))?;
-    let room: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(size)).or_unsupported(API, DxgiCase::BadPointer)?;
+    let room: u32 = abi::read_value(ctx.process(), ctx.env(), size).or_unsupported(API, DxgiCase::BadPointer)?;
     let room = usize::try_from(room).map_err(|_| unsupported(API, DxgiCase::BadPointer))?;
     let stored = ctx.dll().object(id)?.private.0.get(&key).cloned();
     let bytes = stored.as_ref().map(Kept::bytes);
-    let answer = fetch(bytes.as_ref().map(Vec::len), (data != 0).then_some(room));
+    let answer = fetch(bytes.as_ref().map(Vec::len), (data.get() != 0).then_some(room));
     let bytes = bytes.unwrap_or_default();
     let len = u32::try_from(bytes.len()).map_err(|_| unsupported(API, DxgiCase::BadPointer))?;
-    put(ctx, API, size, &len.to_le_bytes())?;
+    put(ctx, API, size.get(), &len.to_le_bytes())?;
     if answer == Fetch::Copy {
-        put(ctx, API, data, &bytes)?;
+        put(ctx, API, data.get(), &bytes)?;
         if let Some(object) = stored.as_ref().and_then(Kept::guest) {
             return proceed(ctx, Visits { rest: vec![(object, Count::Up)], value: S_OK });
         }

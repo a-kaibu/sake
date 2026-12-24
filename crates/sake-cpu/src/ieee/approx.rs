@@ -6,6 +6,8 @@
 //! Intel の SDM の相対誤差 1.5 × 2^-12 の範囲で比べる)。表がその範囲に入ることは tests/ieee.rs が全ての仮数で確かめる。例外は起こさず、
 //! MXCSR の丸め・FTZ・DAZ によらない。非正規化数の入力は 0 として扱い、非正規化数になる結果は 0 にする。
 
+use sake_num::Clamped;
+
 /// 単精度の符号。
 const SIGN: u32 = 0x8000_0000;
 /// 単精度の無限大。
@@ -22,7 +24,6 @@ const QUIET: u32 = 0x0040_0000;
 #[must_use]
 ///
 /// 篩型で絞らない: 近似はビットの並びの浮動小数点の算術で、値は篩型に載らない
-#[flux_rs::spec(fn(u32) -> u32)]
 pub fn reciprocal(bits: u32) -> u32 {
     let sign = bits & SIGN;
     let field = (bits >> 23) & 0xFF;
@@ -37,7 +38,7 @@ pub fn reciprocal(bits: u32) -> u32 {
             if field >= 253 {
                 return sign;
             }
-            let entry = RECIPROCAL.get(usize::try_from(mantissa >> 12).unwrap_or(0)).copied().unwrap_or(0);
+            let entry = RECIPROCAL.get(usize::clamped(mantissa >> 12)).copied().unwrap_or(0);
             sign | (result << 23) | (u32::from(entry) << 11)
         }
     }
@@ -50,7 +51,6 @@ pub fn reciprocal(bits: u32) -> u32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 近似はビットの並びの浮動小数点の算術で、値は篩型に載らない
-#[flux_rs::spec(fn(u32) -> u32)]
 pub fn reciprocal_root(bits: u32) -> u32 {
     let sign = bits & SIGN;
     let field = (bits >> 23) & 0xFF;
@@ -62,12 +62,12 @@ pub fn reciprocal_root(bits: u32) -> u32 {
         0xFF => 0,
         _ => {
             // 入力 2^E × 1.m (E = field - 127) の平方根の逆数は 2^(-floor(E / 2)) × (表の値、指数 126)。表は E の偶奇で選ぶ。
-            let unbiased = i32::try_from(field).unwrap_or(0).wrapping_sub(127);
+            let unbiased = i32::clamped(field).wrapping_sub(127);
             // floor(E / 2) は div_euclid (負の奇数も下へ丸める)。
             let table = if unbiased & 1 == 0 { &ROOT_EVEN } else { &ROOT_ODD };
             let half = unbiased.div_euclid(2);
-            let result = u32::try_from(126i32.wrapping_sub(half)).unwrap_or(0);
-            let entry = table.get(usize::try_from(mantissa >> 13).unwrap_or(0)).copied().unwrap_or(0);
+            let result = u32::clamped(126i32.wrapping_sub(half));
+            let entry = table.get(usize::clamped(mantissa >> 13)).copied().unwrap_or(0);
             (result << 23) | (u32::from(entry) << 11)
         }
     }

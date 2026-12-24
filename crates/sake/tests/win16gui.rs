@@ -3,7 +3,7 @@
 
 use self::common::{hosted, kept, passes};
 use sake::end::{End, Unsupported};
-use sake::win::cases::{Case, Gdi32Case};
+use sake::win::cases::Gdi32Case;
 use sake_testkit::ne::{Program, Word};
 
 #[path = "common/win16.rs"]
@@ -567,5 +567,5 @@ fn text_reaches_the_flat_function() {
     program.push(3);
     program.call("GDI", "TEXTOUT");
     program.exit(0);
-    assert_eq!(hosted(program).0, End::Unsupported(Unsupported::Api { api: "TextOutA", case: Case::Gdi32(Gdi32Case::DrawNonMemoryFont) }));
+    assert_eq!(hosted(program).0, End::Unsupported(Unsupported::Api { api: "TextOutA", case: Gdi32Case::DrawNonMemoryFont.into() }));
 }

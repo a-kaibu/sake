@@ -10,7 +10,7 @@ use crate::win::ctx::Ctx;
 use crate::win::dxgi::Dxgi;
 use crate::win::dxgi::needs;
 use crate::win::dxgi::object::Id;
-use crate::win::shading::contents::Contents;
+use sake_raster::shading::contents::Contents;
 
 /// 一つの段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,7 +41,6 @@ pub(in crate::win) enum Memory {
 /// - 後: `value` 以上の最小の倍数 @kani(d3d11_layout_rounds)
 ///
 /// 篩型で絞らない: 値はどの値でも (割って掛けるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
 pub(super) const fn round(value: u32, step: u32) -> Option<u32> {
     value.checked_next_multiple_of(step)
 }
@@ -52,7 +51,6 @@ pub(super) const fn round(value: u32, step: u32) -> Option<u32> {
 /// - 後: 各辺を 2 で `level` 度割った値と 1 の大きい方 @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 寸法と段はどの値でも (右へずらすだけ)
-#[flux_rs::spec(fn([u32; _], u32) -> [u32; _])]
 pub(in crate::win) fn shrunk(size: [u32; 3], level: u32) -> [u32; 3] {
     let [width, height, depth] = size;
     let half = |edge: u32| edge.checked_shr(level).unwrap_or(0).max(1);
@@ -66,7 +64,6 @@ pub(in crate::win) fn shrunk(size: [u32; 3], level: u32) -> [u32; 3] {
 /// - 後: 行の歩幅は 4 の倍数、枚が二つ以上なら面の歩幅は 16 の倍数、段の先頭は 16 の倍数 @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 寸法と数はどの値でも (あふれは拒む)
-#[flux_rs::spec(fn(Unit, [u32; _], u32, u32) -> Option<(Vec<Level>, u32)>)]
 pub(in crate::win) fn layout(unit: Unit, size: [u32; 3], mips: u32, array: u32) -> Option<(Vec<Level>, u32)> {
     let mut levels = Vec::new();
     let mut offset = 0u32;
@@ -84,14 +81,6 @@ pub(in crate::win) fn layout(unit: Unit, size: [u32; 3], mips: u32, array: u32) 
 }
 
 /// 資源 `id` の中身の `offset` から `len` バイト。
-///
-/// # 契約
-/// - 拒む: 資源でないか、中身の外なら内部の不変条件の違反
-/// - 後: 中身のバイト列
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
-///
-/// 篩型で絞らない: 位置はどの値でも (中身の外は拒む)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, u32, u32) -> Result<Vec<u8>, End>)]
 pub(in crate::win) fn read(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, len: u32) -> Result<Vec<u8>, End> {
     // 塗った中身は資源が持ち続けるので、続けて読んでも塗るのは一度。
@@ -106,14 +95,6 @@ pub(in crate::win) fn read(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, len
 }
 
 /// 資源 `id` の中身の `offset` から `bytes` を書く。
-///
-/// # 契約
-/// - 拒む: 資源でないか、中身の外なら内部の不変条件の違反
-/// - 後: 中身の `offset` からが `bytes`
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリへ書く途中で止まる
-///
-/// 篩型で絞らない: 位置はどの値でも (中身の外は拒む)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, u32, &[u8]) -> Result<(), End>)]
 pub(in crate::win) fn write(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, bytes: &[u8]) -> Result<(), End> {
     let base = match &mut ctx.dll_mut().resource_mut(id)?.memory {
@@ -161,21 +142,11 @@ pub(super) fn replace(dxgi: &mut Dxgi, id: Id, new: Contents) -> Result<(), End>
 }
 
 /// 中身の外を触った。
-///
-/// # 契約
-/// - 後: 内部の不変条件の違反
 const fn outside() -> End {
     crate::win::state("資源の中身の外を触った")
 }
 
 /// `bytes` の `offset` から `len` バイト。
-///
-/// # 契約
-/// - 拒む: 外なら `None`
-/// - 後: その範囲
-///
-/// 篩型で絞らない: 位置はどの値でも (外は拒む)
-#[flux_rs::spec(fn(&[u8], u32, u32) -> Option<&[u8]>)]
 fn cut(bytes: &[u8], offset: u32, len: u32) -> Option<&[u8]> {
     let start = usize::try_from(offset).ok()?;
     bytes.get(start..start.checked_add(usize::try_from(len).ok()?)?)

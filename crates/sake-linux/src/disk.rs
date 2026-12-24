@@ -1,6 +1,8 @@
 //! プロセスから見えるファイル。意味は [`sake_files`] が持ち、ここは Linux の規則と標準の入出力を決める。
 
-use sake::host::{Stream, WallClock};
+use std::ffi::CStr;
+
+use sake_core::host::{Stream, WallClock};
 use sake_cpu::alu::low32;
 use sake_files::store::{InMemory, Store};
 use sake_files::{Access, Answer, Files, Reading, Rules, Start, Time};
@@ -47,6 +49,15 @@ pub(crate) enum Port {
     Output(Stream),
 }
 
+/// 初めに動かす実行ファイル。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Executable<'a> {
+    /// 呼ばれた名前。
+    pub name: &'a CStr,
+    /// 内容。
+    pub contents: &'a [u8],
+}
+
 /// Linux の規則で動く、標準の入出力の開いたファイルの表と木。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Disk<S> {
@@ -61,32 +72,46 @@ const FILES_MAX: u64 = 1 << 30;
 /// 始めのディレクトリの権限。木はこの実行だけのもので、使う人が持つ。
 const HOME_MODE: u16 = 0o755;
 
-/// 時刻 `wall` に作った、`identity` の持つ空のディレクトリに居るプロセスのファイル。書いたファイルはメモリの中だけにある。
+/// 始めに居るディレクトリの、根からの名前。
+const HOME: &[u8] = b"/home/sake";
+/// 根からの名前で呼ばれなかった実行ファイルを置く所。
+const PROGRAMS: &str = "/bin/";
+/// 根のディレクトリの権限。
+const ROOT_MODE: u16 = 0o755;
+/// 根のディレクトリと実行ファイルの持ち主。
+const SYSTEM: sake_files::Identity = sake_files::Identity { user: 0, group: 0 };
+
+/// 時刻 `wall` に作った、`identity` の持つ空のディレクトリに居て、`program` を動かすプロセスのファイル。書いたファイルはメモリの中だけにある。
 ///
 /// # 契約
-/// - 拒む: 標準の入出力を開けなければ、その理由
+/// - 拒む: 標準の入出力を開けないか、実行ファイルを置けなければ、その理由
 /// - 後: 標準の入出力だけが開いている @test(sake-linux disk::tests::a_program_starts_in_an_empty_directory)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(Identity, WallClock) -> Result<Disk<InMemory>, sake_files::Failure>)]
-pub fn home(identity: Identity, wall: WallClock) -> Answer<Disk<InMemory>> {
-    Disk::new(identity, HOME_MODE, Reading::Relative, InMemory::new(FILES_MAX), wall)
+pub fn home(identity: Identity, wall: WallClock, program: Executable<'_>) -> Answer<Disk<InMemory>> {
+    Disk::new(identity, HOME_MODE, Reading::Relative, InMemory::new(FILES_MAX), wall, program)
 }
 
 impl<S: Store> Disk<S> {
-    /// 時刻 `wall` に作った、`identity` の持つ、権限 `mode` の空の根のディレクトリに居て、標準の入出力だけが開いているプロセスのファイル。
-    /// 読んだ時刻は `reading` の通りに残す。
+    /// 時刻 `wall` に作った、`identity` の持つ、権限 `mode` の空のディレクトリに居て、標準の入出力だけが開いている、`program` を動かす
+    /// プロセスのファイル。読んだ時刻は `reading` の通りに残す。
     ///
     /// # 契約
-    /// - 拒む: 標準の入出力を開けなければ、その理由
-    /// - 後: 記述子 0 は読む端、1 と 2 は書く端 @test(files_match_linux)
+    /// - 拒む: 標準の入出力を開けないか、実行ファイルを置けなければ、その理由
+    /// - 後: 記述子 0 は読む端、1 と 2 は書く端。動いているプログラムは、根からの名前なら `program` の名前に、他は `/bin` にある @test(files_match_linux)
     ///
     /// 篩型で絞らない: 権限はどの値でも
-    #[flux_rs::spec(fn(Identity, u16, Reading, S, WallClock) -> Result<Self, sake_files::Failure>)]
-    pub fn new(identity: Identity, mode: u16, reading: Reading, store: S, wall: WallClock) -> Answer<Disk<S>> {
+    pub fn new(identity: Identity, mode: u16, reading: Reading, store: S, wall: WallClock, program: Executable<'_>) -> Answer<Disk<S>> {
         let now = stamp(wall);
         let own = sake_files::Identity { user: identity.user, group: identity.group };
-        let mut files = Files::new(Rules { reading, ..Rules::LINUX }, Start { identity: own, root: own, mode, mask: MASK, descriptors: DESCRIPTORS.cast_signed(), now }, store);
+        let mut files = Files::new(Rules { reading, ..Rules::LINUX }, Start { identity: own, root: SYSTEM, mode: ROOT_MODE, mask: MASK, descriptors: DESCRIPTORS.cast_signed(), now }, store);
+        files.settle(HOME, SYSTEM, own, mode)?;
+        files.show_process(identity.process, SYSTEM)?;
+        let Executable { name, contents } = program;
+        let name = name.to_bytes();
+        let last = name.rsplit(|byte| *byte == b'/').next().unwrap_or(&[]);
+        let path = if name.starts_with(b"/") { name } else { &[PROGRAMS.as_bytes(), last].concat() };
+        files.install(path, SYSTEM, contents)?;
         files.attach(0, INPUT, Access::Read)?;
         files.attach(1, OUTPUT, Access::Write)?;
         files.attach(2, ERROR, Access::Write)?;
@@ -100,7 +125,6 @@ impl<S: Store> Disk<S> {
     /// - 後: 標準の入出力か、その写しなら口、他は `None` @test(files_match_linux)
     ///
     /// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&Self, u32) -> Result<Option<Port>, sake_files::Failure>)]
     pub(crate) fn port(&self, fd: u32) -> Answer<Option<Port>> {
         Ok(self.files.beyond(fd.cast_signed())?.map(|outside| match outside {
             INPUT => Port::Input,
@@ -117,11 +141,20 @@ mod tests {
 
     #[test]
     fn a_program_starts_in_an_empty_directory() {
-        let disk = home(Identity { user: 7, group: 8, process: 2, parent: 1 }, WallClock::FIXED).unwrap();
+        let disk = home(Identity { user: 7, group: 8, process: 2, parent: 1 }, WallClock::FIXED, Executable { name: c"./guest", contents: b"x" }).unwrap();
         let shown = disk.files.stat_current().unwrap();
         // (tmpfs の空のディレクトリの大きさは 40 バイト: `.` と `..` で 20 ずつ)
         assert_eq!((shown.mode, shown.links, shown.size, shown.owner), (0o755, 2, 40, sake_files::Identity { user: 7, group: 8 }));
         assert_eq!(disk.files.open_between(0, i32::MAX), [0, 1, 2]);
+    }
+
+    #[test]
+    fn a_program_is_at_the_name_it_was_called_by() {
+        let shown = |name: &CStr| {
+            let mut disk = home(Identity { user: 7, group: 8, process: 2, parent: 1 }, WallClock::FIXED, Executable { name, contents: b"x" }).unwrap();
+            String::from_utf8(disk.files.link_target(sake_files::Path::here(b"/proc/self/exe")).unwrap().into_owned()).unwrap()
+        };
+        assert_eq!([c"guest", c"../x/guest", c"/opt/a//guest", c"/home/sake/guest"].map(shown), ["/bin/guest", "/bin/guest", "/opt/a/guest", "/home/sake/guest"]);
     }
 
     #[test]

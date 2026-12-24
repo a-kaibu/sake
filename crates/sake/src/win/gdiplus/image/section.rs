@@ -9,6 +9,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::{Color, Extent, GpGraphics, GpImage};
 use crate::win::ctx::Ctx;
 use crate::win::env::abi;
 use crate::win::gdiplus::Gdiplus;
@@ -35,7 +36,6 @@ pub static APIS: [Api; 2] = [
 /// - 後: 不透明度は画素のまま。不透明度が 0 なら背景の成分で、他は、背景の成分に残りの不透明度を掛けて足し、255 で止めた値 @kani(gdiplus_laid_pixels) @test(sake::guests gdiphbm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 成分はどの値でも
-#[flux_rs::spec(fn([u8; 4], [u8; 4]) -> [u8; 4])]
 fn over([blue, green, red, alpha]: [u8; 4], [under_blue, under_green, under_red, _]: [u8; 4]) -> [u8; 4] {
     let mix = |top: u8, under: u8| if alpha == 0 { under } else { top.saturating_add(premultiplied(under, u8::MAX.saturating_sub(alpha))) };
     [mix(blue, under_blue), mix(green, under_green), mix(red, under_red), alpha]
@@ -76,13 +76,13 @@ fn lay_over(ctx: &mut Ctx<'_, '_, Gdiplus>, plane: &Plane, background: u32) -> R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn create_bitmap_from_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (width, height, graphics, out): (u32, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Extent, Extent, GpGraphics, Va)) -> Result<Reply, End>)]
+fn create_bitmap_from_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (width, height, graphics, out): (Extent, Extent, GpGraphics, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateBitmapFromGraphics";
-    if let Err(status) = objects::held_for_output::<Graphics>(ctx, API, graphics, out)? {
+    if let Err(status) = objects::held_for_output::<Graphics>(ctx, API, graphics.0, out)? {
         return Ok(status.reply());
     }
-    let Some(plane) = sheet::fresh_plane(ctx, PixelFormat::Pargb32, (width, height))? else {
+    let Some(plane) = sheet::fresh_plane(ctx, PixelFormat::Pargb32, (width.0.cast_unsigned(), height.0.cast_unsigned()))? else {
         return objects::give_nothing(ctx, Status::InvalidParameter, out);
     };
     let sheet = sheet::add_sheet(ctx, API, (plane, Palette::default(), true))?;
@@ -98,13 +98,13 @@ fn create_bitmap_from_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (width, height, g
 /// - 失敗: 変えうる ctx — 画素を写す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, u32)) -> Result<Reply, End>)]
-fn create_bitmap_handle(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out, background): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va, Color)) -> Result<Reply, End>)]
+fn create_bitmap_handle(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out, background): (GpImage, Va, Color)) -> Result<Reply, End> {
     const API: &str = "GdipCreateHBITMAPFromBitmap";
     if let Some(status) = objects::refused_output(ctx, out) {
         return Ok(status.reply());
     }
-    let (plane, palette) = match sheet::held_sheet(ctx, API, image)? {
+    let (plane, palette) = match sheet::held_sheet(ctx, API, image.0)? {
         Ok(sheet) => (sheet.plane, sheet.palette.clone()),
         Err(status) => return Ok(status.reply()),
     };
@@ -119,7 +119,7 @@ fn create_bitmap_handle(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out, background)
     if let Err(reply) = turn::turn_area(ctx, Way::Read, sides, (plane.width, plane.height))? {
         return Ok(reply);
     }
-    let laid = lay_over(ctx, &copy, background)?;
+    let laid = lay_over(ctx, &copy, background.0)?;
     if let Err(reply) = ctx.or_raise(laid) {
         return Ok(reply);
     }

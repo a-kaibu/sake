@@ -41,7 +41,6 @@ impl Samples {
     /// - 後: 一画素に一つなら、[`first_pixel`] の `from` から `to` まで。他は、両端を 1/256 画素の一番近い位置から 1/16 画素へ切り上げ、小さい順に並べ、画素の前の半分だけずらした標本 @test(sake::guests gdipfill::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(Real, Real, i32) -> Samples)]
     fn between(from: Real, to: Real, per: i32) -> Samples {
         if per == 1 {
             return Samples { start: first_pixel(from), end: first_pixel(to), per };
@@ -56,7 +55,6 @@ impl Samples {
     /// - 後: 0 から `per` までの数 @kani(gdiplus_covered_samples)
     ///
     /// 篩型で絞らない: 範囲は Kani が全ての値で確かめる
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
     pub(super) fn count(self, at: u32) -> u32 {
         let first = i64::from(at).wrapping_mul(i64::from(self.per));
         let last = first.wrapping_add(i64::from(self.per)).min(i64::from(self.end));
@@ -69,7 +67,6 @@ impl Samples {
     /// - 後: [`Samples::count`] が 0 でない、`length` より小さい画素の全て @kani(gdiplus_covered_samples)
     ///
     /// 篩型で絞らない: 長さはどの値でも
-    #[flux_rs::spec(fn(Self, u32) -> Range<u32>)]
     pub(super) fn pixels(self, length: u32) -> Range<u32> {
         if self.start >= self.end {
             return 0..0;
@@ -85,7 +82,6 @@ impl Samples {
 /// - 後: 一画素に一つなら `at` のまま。他は、画素の前の半分だけずらした位置の `per` 倍 @test(sake::guests gdipdraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn(i32, i32) -> i32)]
 pub(super) const fn sample_place(at: i32, per: i32) -> i32 {
     if per == 1 { at } else { at.saturating_add(8).saturating_mul(per) }
 }
@@ -96,7 +92,6 @@ pub(super) const fn sample_place(at: i32, per: i32) -> i32 {
 /// - 後: 滑らかにしなければ 1 と 1、8x4 の番号なら 8 と 4、他は 8 と 8 @test(sake::guests gdipfill::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号は 3 から 5 だけ
-#[flux_rs::spec(fn(u32) -> (i32, i32))]
 pub(super) const fn density(smoothing: u32) -> (i32, i32) {
     match smoothing {
         ROUGH => (1, 1),
@@ -111,7 +106,6 @@ pub(super) const fn density(smoothing: u32) -> (i32, i32) {
 /// - 後: 画素の中心を画素の座標の整数に合わせ、画素の前の半分だけずらした位置から、切り上げた標本 @kani(gdiplus_covered_samples)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn(i32, i32) -> i32)]
 fn sample_from(at: i32, per: i32) -> i32 {
     ceil_div(sample_place(at, per), 16)
 }
@@ -127,12 +121,6 @@ pub(super) struct Area {
 
 impl Area {
     /// 一画素の標本の数。
-    ///
-    /// # 契約
-    /// - 後: 横と縦の数の積
-    ///
-    /// 篩型で絞らない: 数は 1、4、8 だけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn full(self) -> u32 {
         self.across.per.unsigned_abs().wrapping_mul(self.down.per.unsigned_abs())
     }
@@ -163,7 +151,6 @@ pub(super) const fn too_large(value: Real) -> bool {
 /// - 後: 左上が絵の右下より前にあり、右下が -1 より大きければ真 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdipdraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長方形はゲストの値でどの値でも
-#[flux_rs::spec(fn([Real; 4], (u32, u32)) -> bool)]
 pub(super) fn sighted([x, y, width, height]: [Real; 4], size: (u32, u32)) -> bool {
     let before = |at: Real, side: u32| at.below(Real::from_int(side.cast_signed()));
     before(x, size.0) && before(y, size.1) && HIDDEN.below(x + width) && HIDDEN.below(y + height)
@@ -176,7 +163,6 @@ pub(super) fn sighted([x, y, width, height]: [Real; 4], size: (u32, u32)) -> boo
 /// - 後: 幅と高さが正なら、縁を滑らかにするときは幅か高さが、しないときは四つの値のどれかの絶対値が [`MOST`] を超えれば `TooLarge`。左上が絵の右下より前にあり、右下が -1 より大きければ `Touches`、他は `Outside`。幅か高さが 0 なら、縁を滑らかにしないときだけ、塗る画素の無い `Touches` になりうる。負か NaN なら `Outside` @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長方形はゲストの値でどの値でも
-#[flux_rs::spec(fn([Real; 4], u32, (u32, u32)) -> Reach)]
 pub(super) fn reach([x, y, width, height]: [Real; 4], smoothing: u32, size: (u32, u32)) -> Reach {
     let rough = smoothing == ROUGH;
     let filled = Real::ZERO.below(width) && Real::ZERO.below(height);

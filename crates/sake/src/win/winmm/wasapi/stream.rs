@@ -43,12 +43,6 @@ pub(super) const fn frames_for(length: u64) -> Option<u32> {
 const _: () = assert!(UNITS == 10_000 * 1_000 && RATE == 48 * 1_000);
 
 /// 時刻 `now` までに過ぎた、装置の格子の境の数。
-///
-/// # 契約
-/// - 後: 時刻を 10 ミリ秒で割った商
-///
-/// 篩型で絞らない: 時刻はどの値でも (割るだけ)
-#[flux_rs::spec(fn(Instant) -> u64)]
 const fn grid(now: Instant) -> u64 {
     now.nanos().wrapping_div(PERIOD_NANOS)
 }
@@ -99,7 +93,6 @@ pub(super) enum Returned {
 /// - 後: 貸してあれば `Already`、0 なら `Nothing`、空きより多ければ `TooMany`、他は `Whole` @kani(wasapi_lending) @test(sake::guests wasapirender::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, Option<u32>, u32) -> Lent)]
 const fn lend(frames: u32, queued: u32, lent: Option<u32>, wanted: u32) -> Lent {
     if lent.is_some() {
         Lent::Already
@@ -118,7 +111,6 @@ const fn lend(frames: u32, queued: u32, lent: Option<u32>, wanted: u32) -> Lent 
 /// - 後: 貸していなければ、0 は受け取り、他は `NotLent`。貸してあれば、知らない旗 (`known` が偽) は `BadFlags`、貸した数より多ければ `TooMany`、他は `Taken` @kani(wasapi_lending) @test(sake::guests wasapirender::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<u32>, u32, bool) -> Returned)]
 const fn give_back(lent: Option<u32>, given: u32, known: bool) -> Returned {
     match lent {
         None if given == 0 => Returned::Taken(0),
@@ -159,7 +151,6 @@ impl Stream {
     /// - 後: `frames` フレームの空の区画の流れ @test(the_device_takes_a_period_at_each_grid_line)
     ///
     /// 篩型で絞らない: 数はどの値でも (置くだけ)
-    #[flux_rs::spec(fn(Sample, u32, Va) -> Stream)]
     pub(super) const fn new(sample: Sample, frames: u32, base: Va) -> Stream {
         Stream { sample, frames, base, render: None, refused_again: false, queue: VecDeque::new(), queued: 0, lent: None, running: None }
     }
@@ -170,7 +161,6 @@ impl Stream {
     /// - 後: 返されて、まだ装置が取っていないフレームの数 @test(the_device_takes_a_period_at_each_grid_line)
     ///
     /// 篩型で絞らない: 整数を受け取らず、数は区画の大きさまで (数えるだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn queued(&self) -> u32 {
         self.queued
     }

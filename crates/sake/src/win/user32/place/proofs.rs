@@ -89,6 +89,14 @@ fn user_hide_case() {
     }
 }
 
+/// IsIconic: 様式の WS_MINIMIZE だけで決まる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_iconic_style() {
+    let style: u32 = kani::any();
+    assert_eq!(super::iconic_answer(style), (style >> 29) & 1);
+}
+
 /// 重なるウィンドウの様式は WS_CLIPSIBLINGS だけが足され、子の様式はそのまま。二度書いても同じ。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -229,7 +237,8 @@ fn user_client_grows() {
 }
 
 /// SetWindowLongA の GWL_STYLE は、同じ様式か、見えるメニューつきの題名のあるウィンドウの WS_POPUP だけの変化をビットの変化とし、
-/// メニューも子も無い見える題名のあるウィンドウの WS_VISIBLE だけの変化を隠すとする。他は拒む。任意の様式。
+/// メニューも子も無い見える題名のあるウィンドウの WS_VISIBLE だけの変化を隠すとする。隠れたメニューつきのポップアップの
+/// 枠を全て除く変化もビットの変化。他は拒む。題名の欄が無くなれば WS_EX_WINDOWEDGE だけが落ちる。任意の様式。
 #[kani::proof]
 #[kani::unwind(5)]
 fn user_style_rewrite() {
@@ -237,7 +246,8 @@ fn user_style_rewrite() {
     let [visible, menu, children]: [bool; 3] = kani::any();
     use crate::win::user32::place::style::{StyleRewrite, style_rewrite_case};
     let titled = visible && old & 0x00C0_0000 == 0x00C0_0000 && old & 0x4000_0000 == 0;
-    let expected = if old == new || (old ^ new == 0x8000_0000 && titled && menu) {
+    let bared = !visible && menu && old & 0xC0CB_0000 == 0x80CB_0000 && new == old - 0x00CB_0000;
+    let expected = if old == new || (old ^ new == 0x8000_0000 && titled && menu) || bared {
         Ok(StyleRewrite::Bits)
     } else if old ^ new == 0x1000_0000 && titled && !menu && !children {
         Ok(StyleRewrite::Hide)
@@ -245,16 +255,27 @@ fn user_style_rewrite() {
         Err(User32Case::ChangeStyle)
     };
     assert_eq!(style_rewrite_case(old, new, visible, menu, children), expected);
+    let ex_style: u32 = kani::any();
+    let kept = crate::win::user32::place::style::edge_kept(new, ex_style);
+    assert_eq!(ex_style ^ kept, if new & 0x00C0_0000 == 0x00C0_0000 { 0 } else { ex_style & 0x100 });
 }
 
-/// SetWindowLongA の GWL_EXSTYLE は今と同じ値か WS_EX_TOPMOST だけを足す値を受け、拡張様式を変えない。任意の様式。
+/// SetWindowLongA の GWL_EXSTYLE は、WS_EX_ACCEPTFILES (0x10) と WS_EX_WINDOWEDGE (0x100、外す向きだけ) だけの変化か、WS_EX_TOPMOST (8) だけを
+/// 足す値を受ける。ウィンドウの拡張様式で変わるのは WS_EX_ACCEPTFILES だけで、知らせる値は足せない WS_EX_TOPMOST の他は渡した値。任意の様式。
 #[kani::proof]
 #[kani::unwind(5)]
 fn user_ex_style_rewrite() {
     let [old, value]: [u32; 2] = kani::any();
+    let topmost = value ^ old == 8 && old & 8 == 0;
+    let written = (old ^ value) & !0x110 == 0 && (old & 0x100 != 0 || value & 0x100 == 0);
     match crate::win::user32::place::style::ex_style_rewrite(old, value) {
-        Ok(new) => assert!(new == old && (value == old || (old ^ value == 8 && value & 8 == 8))),
-        Err(_) => assert!(value != old && (old & 8 == 8 || value != old + 8)),
+        Ok(styles) => {
+            assert!(topmost || written);
+            assert_eq!(styles.stored & !0x10, old & !0x10);
+            assert_eq!(styles.stored & 0x10, value & 0x10);
+            assert_eq!(styles.told, if topmost { old } else { value });
+        }
+        Err(_) => assert!(!topmost && !written),
     }
 }
 
@@ -310,27 +331,18 @@ fn user_kept_by_procedure() {
     }
 }
 
-/// クライアントの大きさが 0 か、もう活性の形だけを通す。任意の様式。
+/// 隠れた、題名の欄のあるメニューの無い重なるウィンドウだけを通す。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_hidden_place_case() {
-    use super::framed::Before;
     let style: u32 = kani::any();
-    let (visible, menu, empty): (bool, bool, bool) = kani::any();
-    let active: bool = kani::any();
-    let before = match (empty, active) {
-        (true, _) => Before::Unplaced,
-        (false, true) => Before::Active,
-        (false, false) => Before::Inactive,
-    };
-    let got = super::framed::hidden_place_case(visible, style, menu, before);
+    let (visible, menu): (bool, bool) = kani::any();
+    let got = super::framed::hidden_place_case(visible, style, menu);
     let overlapped = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0;
     let expected = if visible {
         Err(User32Case::PosFrameVisible)
     } else if !overlapped || menu {
         Err(User32Case::PosFrameOtherStyle)
-    } else if !empty && !active {
-        Err(User32Case::PosFrameSizedClient)
     } else {
         Ok(())
     };

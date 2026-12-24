@@ -10,6 +10,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{DataLength, Hcolorspace, Hdc};
 use super::dcattr::{Kept, default_color_space};
 use super::deletion::Deletion;
 use super::{Gdi, Hgdi, Life, Object};
@@ -127,7 +128,6 @@ impl ColorSpace {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 語はどの値でも (証明 gdi_color_space_head が全ての値を確かめる)
-#[flux_rs::spec(fn([u32; 17], u32) -> Option<ColorSpace>)]
 fn checked(head: [u32; 17], length: u32) -> Option<ColorSpace> {
     let [signature, version, size, kind, intent, _, _, _, _, _, _, _, _, _, _, _, _] = head;
     let mut shape = [0; 12];
@@ -139,14 +139,6 @@ fn checked(head: [u32; 17], length: u32) -> Option<ColorSpace> {
 }
 
 /// `bytes` の 4 バイトごとの語。
-///
-/// # 契約
-/// - 拒む: 長さが 17 語でなければ `None`
-/// - 後: 小さい方から並べたバイトの 17 語
-/// - 変える: なし
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (17 語でなければ `None`)
-#[flux_rs::spec(fn(&[u8]) -> Option<[u32; 17]>)]
 fn head_words(bytes: &[u8]) -> Option<[u32; 17]> {
     let (words, []) = bytes.as_chunks::<4>() else { return None };
     let mut head = [0; 17];
@@ -164,7 +156,6 @@ fn head_words(bytes: &[u8]) -> Option<[u32; 17]> {
 /// # 契約
 /// - 後: 道筋の区切り (`\`・`/`・`:`) を含まず、sRGB のプロファイルの名前とも違えば真 @test(only_plain_unknown_names_are_missing)
 /// - 変える: なし
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 fn missing_profile(name: &[u16]) -> bool {
     let folded = |unit: u16| u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase()));
     let plain = !name.iter().any(|unit| br"\/:".iter().any(|byte| *unit == u16::from(*byte)));
@@ -227,9 +218,9 @@ pub(super) fn name_profile(ctx: &mut Ctx<'_, '_, Gdi>) -> Result<(), End> {
 /// - 失敗: 変えうる ctx — `create` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn create_color_space_a(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (u32,)) -> Result<Reply, End> {
-    create(ctx, "CreateColorSpaceA", space, false)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
+fn create_color_space_a(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (Va,)) -> Result<Reply, End> {
+    create(ctx, "CreateColorSpaceA", space.get(), false)
 }
 
 /// # 契約
@@ -239,9 +230,9 @@ fn create_color_space_a(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (u32,)) -> Result<
 /// - 失敗: 変えうる ctx — `create` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn create_color_space_w(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (u32,)) -> Result<Reply, End> {
-    create(ctx, "CreateColorSpaceW", space, true)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
+fn create_color_space_w(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (Va,)) -> Result<Reply, End> {
+    create(ctx, "CreateColorSpaceW", space.get(), true)
 }
 
 /// # 契約
@@ -251,9 +242,9 @@ fn create_color_space_w(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (u32,)) -> Result<
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
-    match ctx.dll().dc_ref(Hgdi(dc)).map(|dc| dc.attributes.kept(Kept::Space)) {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn get_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
+    match ctx.dll().dc_ref(Hgdi(dc.0)).map(|dc| dc.attributes.kept(Kept::Space)) {
         Some(space) => Ok(Reply::Return(space)),
         None => ctx.fail(WinError::INVALID_PARAMETER, 0),
     }
@@ -282,15 +273,15 @@ const fn selected_error(same: bool, managed: bool, standard: bool) -> Option<Win
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn set_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (dc, space): (u32, u32)) -> Result<Reply, End> {
-    if dc == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Hcolorspace)) -> Result<Reply, End>)]
+fn set_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (dc, space): (Hdc, Hcolorspace)) -> Result<Reply, End> {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    if ctx.dll().color_space(Hgdi(space)).is_none() {
+    if ctx.dll().color_space(Hgdi(space.0)).is_none() {
         return ctx.fail(INVALID_COLORSPACE, 0);
     }
-    choose(ctx, "SetColorSpace", dc, space)
+    choose(ctx, "SetColorSpace", dc.0, space.0)
 }
 
 /// DC の色空間を、在る色空間 `space` に替える (SetColorSpace と SelectObject)。
@@ -319,7 +310,6 @@ pub(super) fn choose(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, spa
 /// - 後: [`checked`] が同じ色空間に読む 17 語 @kani(gdi_color_space_told)
 ///
 /// 篩型で絞らない: 語はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(&ColorSpace, bool) -> [u32; 17])]
 const fn told_words(space: &ColorSpace, wide: bool) -> [u32; 17] {
     let [a, b, c, d, e, f, g, h, i, j, k, l] = space.shape;
     [SIGNATURE, VERSION, if wide { LENGTH_W } else { LENGTH_A }, space.kind, space.intent, a, b, c, d, e, f, g, h, i, j, k, l]
@@ -332,7 +322,6 @@ const fn told_words(space: &ColorSpace, wide: bool) -> [u32; 17] {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 語はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(&ColorSpace, bool) -> Vec<u8>)]
 fn log_bytes(space: &ColorSpace, wide: bool) -> Vec<u8> {
     let mut bytes = Vec::new();
     for word in told_words(space, wide) {
@@ -384,9 +373,9 @@ fn read(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [space, out, size]: [u32;
 /// - 失敗: 変えうる ctx — `read` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_log_color_space_a(ctx: &mut Ctx<'_, '_, Gdi>, (space, out, size): (u32, u32, u32)) -> Result<Reply, End> {
-    read(ctx, "GetLogColorSpaceA", [space, out, size], false)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hcolorspace, Va, DataLength)) -> Result<Reply, End>)]
+fn get_log_color_space_a(ctx: &mut Ctx<'_, '_, Gdi>, (space, out, size): (Hcolorspace, Va, DataLength)) -> Result<Reply, End> {
+    read(ctx, "GetLogColorSpaceA", [space.0, out.get(), size.0], false)
 }
 
 /// # 契約
@@ -396,9 +385,9 @@ fn get_log_color_space_a(ctx: &mut Ctx<'_, '_, Gdi>, (space, out, size): (u32, u
 /// - 失敗: 変えうる ctx — `read` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_log_color_space_w(ctx: &mut Ctx<'_, '_, Gdi>, (space, out, size): (u32, u32, u32)) -> Result<Reply, End> {
-    read(ctx, "GetLogColorSpaceW", [space, out, size], true)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hcolorspace, Va, DataLength)) -> Result<Reply, End>)]
+fn get_log_color_space_w(ctx: &mut Ctx<'_, '_, Gdi>, (space, out, size): (Hcolorspace, Va, DataLength)) -> Result<Reply, End> {
+    read(ctx, "GetLogColorSpaceW", [space.0, out.get(), size.0], true)
 }
 
 /// # 契約
@@ -408,9 +397,9 @@ fn get_log_color_space_w(ctx: &mut Ctx<'_, '_, Gdi>, (space, out, size): (u32, u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn delete_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (u32,)) -> Result<Reply, End> {
-    let space = Hgdi(space);
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hcolorspace,)) -> Result<Reply, End>)]
+fn delete_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (Hcolorspace,)) -> Result<Reply, End> {
+    let space = Hgdi(space.0);
     if ctx.dll().color_space(space).is_none() {
         return Ok(Reply::Return(FALSE));
     }

@@ -13,7 +13,7 @@ use kome::{Deadline, Instant, Interruptible, IoOutcome, ObjectId, SignalMode, Si
 
 use crate::end::{End, or_limit};
 use crate::guest::Va;
-use crate::host::{Output, Sound, SoundFormat, SoundStream};
+use crate::host::{Output, Sound, SoundStream};
 use crate::run::Speakers;
 use crate::svc::files::FileKey;
 use crate::win::api::unsupported;
@@ -111,7 +111,6 @@ impl WaveDecks {
     /// - 後: 開いていれば真 @test(sake::guests mciwave::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub(super) fn open(&self, id: u32) -> bool {
         self.decks.contains_key(&id)
     }
@@ -122,7 +121,6 @@ impl WaveDecks {
     /// - 後: 小さい順の番号 @test(sake::guests mciwave::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn ids(&self) -> Vec<u32> {
         self.decks.keys().copied().collect()
     }
@@ -134,7 +132,6 @@ impl WaveDecks {
     /// - 後: 大文字と小文字を区別せずに名前の合う装置 @test(sake::guests mciwave::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, &str) -> Option<(u32, ThreadId)>)]
     pub(super) fn named(&self, name: &str) -> Option<(u32, ThreadId)> {
         self.decks.iter().find(|(_, deck)| deck.name.eq_ignore_ascii_case(name)).map(|(id, deck)| (*id, deck.owner))
     }
@@ -146,7 +143,6 @@ impl WaveDecks {
     /// - 後: 開いたスレッド @test(sake::guests mciwave::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<ThreadId>)]
     pub(super) fn owner(&self, id: u32) -> Option<ThreadId> {
         self.decks.get(&id).map(|deck| deck.owner)
     }
@@ -158,7 +154,6 @@ impl WaveDecks {
     /// - 後: 完全な名前 @test(sake::guests mciwave::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<String>)]
     pub(super) fn file(&self, id: u32) -> Option<String> {
         self.decks.get(&id)?.media.as_ref().map(|media| media.full.clone())
     }
@@ -170,7 +165,6 @@ impl WaveDecks {
     /// - 後: 時の単位 @test(sake::guests mciwave::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Unit>)]
     pub(super) fn unit(&self, id: u32) -> Option<Unit> {
         self.decks.get(&id).map(|deck| deck.unit)
     }
@@ -181,7 +175,6 @@ impl WaveDecks {
     /// - 後: 終わるか止めれば閉じる装置なら真 @test(sake::guests mciwave::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub(super) fn auto_opened(&self, id: u32) -> bool {
         self.decks.get(&id).is_some_and(|deck| deck.once)
     }
@@ -216,7 +209,6 @@ impl WaveDecks {
 /// - 後: 番号ごとに違う、16 で割って 2 余る値 @kani(mci_streams)
 ///
 /// 篩型で絞らない: 番号はどの値でも (巡回して計算する)
-#[flux_rs::spec(fn(u32) -> SoundStream)]
 pub(super) const fn stream(id: u32) -> SoundStream {
     SoundStream(id.wrapping_mul(16).wrapping_sub(14))
 }
@@ -374,7 +366,6 @@ fn halt(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, at: u32) -> Result<(), End> {
 /// - 後: 位置のバイト (ファイルの無い装置は 0) @test(sake::guests mciwave::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Winmm>, u32) -> Result<u32, End>)]
 fn position(ctx: &Ctx<'_, '_, Winmm>, id: u32) -> Result<u32, End> {
     let now = ctx.now();
     let deck = ctx.dll().decks.decks.get(&id).ok_or(state("WAVE の装置が無い"))?;
@@ -576,7 +567,7 @@ pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, reach: Reach, notify: 
     deck.notify = notify;
     deck.sounding = true;
     let pcm = deck.media.as_ref().ok_or(state("ファイルの無い装置を鳴らした"))?.clip.pcm;
-    let format = SoundFormat { rate: pcm.rate(), channels: pcm.channels(), bits: pcm.bits() };
+    let format = pcm.sound();
     ctx.env().outputs.push(Output::Sound(Sound::Open { stream: stream(id), format }));
     if advance(ctx, id)?.is_some() {
         mcimovie::wake(ctx)?;
@@ -832,7 +823,6 @@ pub(super) fn status(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, i
 /// - 後: MCI_MODE_PLAY は playing、MCI_MODE_PAUSE は paused、他 (MCI_MODE_STOP) は stopped @test(answers_are_words)
 ///
 /// 篩型で絞らない: 値はどれでも (選ぶだけ)
-#[flux_rs::spec(fn(u32) -> &str)]
 pub(super) const fn mode_name(mode: u32) -> &'static str {
     match mode {
         MODE_PLAY => "playing",
@@ -848,7 +838,6 @@ pub(super) const fn mode_name(mode: u32) -> &'static str {
 /// - 後: 録音・動画・取り出しはできず、入力の数は 0、出力の数は 1、装置の種類は WAVE、他はできる @kani(mci_capabilities) @test(sake::guests mciwave::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (選ぶだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 pub(super) const fn capability(item: u32) -> Option<u32> {
     match item {
         1 | 3 | 7 | 0x4001 => Some(0),

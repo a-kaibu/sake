@@ -6,6 +6,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::ctx::Capacity;
+use crate::win::args::SidParts;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -39,7 +41,6 @@ pub(super) const MOST_SUB_AUTHORITIES: u8 = 15;
 /// - 後: 版の下の 4 ビットが 1 で、部分が 15 個までなら真 (上の 4 ビットは見ない) @kani(sid_validity) @test(sake::guests sids::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 版と数はゲストの値で、u8 の全ての値をとる
-#[flux_rs::spec(fn(u8, u8) -> bool)]
 pub(in crate::win::advapi32) const fn valid(revision: u8, count: u8) -> bool {
     revision & 0xF == REVISION && count <= MOST_SUB_AUTHORITIES
 }
@@ -77,8 +78,7 @@ fn read_sid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Result<Vec<u8>, 
         Ok(count) => count,
         Err(reply) => return Ok(Err(reply)),
     };
-    let at = ctx.at();
-    abi::read_vec(ctx.process(), ctx.env(), sid, sid_len(count)).or_raise(at)
+    ctx.read_vec_or_raise(sid, sid_len(count))
 }
 
 /// # 契約
@@ -88,9 +88,9 @@ fn read_sid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Result<Vec<u8>, 
 /// - 失敗: 変えうる ctx — 頭を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, u32)) -> Result<Reply, End>)]
-fn initialize_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, authority, count): (Va, Va, u32)) -> Result<Reply, End> {
-    let [count, ..] = count.to_le_bytes();
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, SidParts)) -> Result<Reply, End>)]
+fn initialize_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, authority, count): (Va, Va, SidParts)) -> Result<Reply, End> {
+    let [count, ..] = count.0.to_le_bytes();
     if count > MOST_SUB_AUTHORITIES {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
@@ -110,9 +110,9 @@ fn initialize_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, authority, count): (Va,
 /// - 変える: なし
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32,)) -> Result<Reply, End>)]
-fn get_sid_length_required(_ctx: &mut Ctx<'_, '_, Advapi32>, (count,): (u32,)) -> Result<Reply, End> {
-    let [count, ..] = count.to_le_bytes();
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (SidParts,)) -> Result<Reply, End>)]
+fn get_sid_length_required(_ctx: &mut Ctx<'_, '_, Advapi32>, (count,): (SidParts,)) -> Result<Reply, End> {
+    let [count, ..] = count.0.to_le_bytes();
     Ok(Reply::Return(bytes_needed(count)))
 }
 
@@ -195,13 +195,13 @@ fn get_length_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Repl
 /// - 失敗: 変えうる ctx — 写す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn copy_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (room, to, from): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Capacity, Va, Va)) -> Result<Reply, End>)]
+fn copy_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (room, to, from): (Capacity, Va, Va)) -> Result<Reply, End> {
     let bytes = match read_sid(ctx, from)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
-    if !u32::try_from(bytes.len()).is_ok_and(|len| len <= room) {
+    if !u32::try_from(bytes.len()).is_ok_and(|len| len <= room.0) {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE);
     }
     if let Err(reply) = ctx.write_or_raise(to, &bytes)? {
@@ -249,9 +249,9 @@ fn equal_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (one, two): (Va, Va)) -> Result<Re
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32,)) -> Result<Reply, End>)]
-fn get_sid_identifier_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (u32,)) -> Result<Reply, End> {
-    ctx.fail(WinError::SUCCESS, sid.wrapping_add(2))
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
+fn get_sid_identifier_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End> {
+    ctx.fail(WinError::SUCCESS, sid.get().wrapping_add(2))
 }
 
 /// # 契約
@@ -261,7 +261,7 @@ fn get_sid_identifier_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (u32,))
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32,)) -> Result<Reply, End>)]
-fn get_sid_sub_authority_count(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (u32,)) -> Result<Reply, End> {
-    ctx.fail(WinError::SUCCESS, sid.wrapping_add(1))
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
+fn get_sid_sub_authority_count(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End> {
+    ctx.fail(WinError::SUCCESS, sid.get().wrapping_add(1))
 }

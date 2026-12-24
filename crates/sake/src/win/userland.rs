@@ -26,15 +26,15 @@ use super::{Env, Windows, state};
 pub(super) const USERLAND: &str = "kernelbase.dll";
 
 /// スレッド環境の User32Reserved の三つ目の語: 今の時刻の GetTickCount の値 (guest/crt/kernelbase.c の
-/// TEB_TICK_COUNT と同じ位置、lint teb-offsets)。
+/// TEB_TICK_COUNT と同じ位置)。
 const TEB_TICK_COUNT: u32 = 0xB4;
 
 /// スレッド環境の User32Reserved の四つ目の語: 今の時刻の timeGetTime の値 (guest/crt/kernelbase.c の
-/// TEB_TIME_MILLIS と同じ位置、lint teb-offsets)。
+/// TEB_TIME_MILLIS と同じ位置)。
 const TEB_TIME_MILLIS: u32 = 0xB8;
 
 /// kernelbase.dll の同じ名前の export に結びつける関数 (DLL と名前)。
-pub(super) const IN_GUEST: [(Dll, &str); 71] = [
+pub(super) const IN_GUEST: [(Dll, &str); 72] = [
     (Dll::Kernel32, "EnterCriticalSection"),
     (Dll::Kernel32, "TryEnterCriticalSection"),
     (Dll::Kernel32, "LeaveCriticalSection"),
@@ -43,6 +43,7 @@ pub(super) const IN_GUEST: [(Dll, &str); 71] = [
     (Dll::Kernel32, "GetCurrentThreadId"),
     (Dll::Kernel32, "GetCurrentProcessId"),
     (Dll::Kernel32, "IsDebuggerPresent"),
+    (Dll::Kernel32, "DebugBreak"),
     (Dll::Kernel32, "TlsGetValue"),
     (Dll::Kernel32, "TlsSetValue"),
     (Dll::Kernel32, "GetTickCount"),
@@ -112,7 +113,6 @@ pub(super) const IN_GUEST: [(Dll, &str); 71] = [
 ///
 /// # 契約
 /// - 後: DLL と名前の組が IN_GUEST にあれば真 @test(every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables)
-#[flux_rs::sig(fn(&str, &Symbol) -> bool)]
 pub(super) fn in_guest(module: &str, symbol: &Symbol) -> bool {
     match symbol {
         Symbol::Name(name) => Dll::named(module).is_some_and(|dll| IN_GUEST.iter().any(|&(owner, known)| owner == dll && known == name)),

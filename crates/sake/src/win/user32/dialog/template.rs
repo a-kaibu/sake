@@ -268,7 +268,6 @@ impl Reader<'_> {
     /// - 後: 次の小さい端の 16 ビットの語 @test(templates_round_trip_through_the_encoder)
     ///
     /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
-    #[flux_rs::spec(fn(&Self) -> Result<u16, TemplateError>)]
     fn peek(&self) -> Result<u16, TemplateError> {
         Ok(u16::from_le_bytes(self.ahead::<2>()?))
     }
@@ -280,7 +279,6 @@ impl Reader<'_> {
     /// - 後: 位置からの `N` バイト @test(templates_round_trip_through_the_encoder)
     ///
     /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
-    #[flux_rs::spec(fn(&Self) -> Result<[u8; N], TemplateError>)]
     fn ahead<const N: usize>(&self) -> Result<[u8; N], TemplateError> {
         let truncated = TemplateError::Truncated { at: self.at };
         let end = self.at.checked_add(N).ok_or(truncated)?;
@@ -399,7 +397,6 @@ impl Reader<'_> {
 /// - 後: 先頭の 2 語が 1 と 0xFFFF なら DLGTEMPLATEEX、他は DLGTEMPLATE として、頭・メニュー・クラス・題名・(DS_SETFONT なら) 書体・項目の数だけの項目 @test(templates_round_trip_through_the_encoder) @test(the_trial_startdlg_template_parses)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Result<Template, TemplateError>)]
 pub fn parse(bytes: &[u8]) -> Result<Template, TemplateError> {
     let mut reader = Reader { bytes, at: 0 };
     let first = reader.word()?;

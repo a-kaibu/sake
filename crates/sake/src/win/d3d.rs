@@ -2,6 +2,15 @@
 //!
 //! どちらの DLL も CI の Windows の同じ描画装置 (Microsoft Basic Render Driver) で測った。答えの表は DLL ごとに持つ。UpdateTexture が写す所の記録も同じ。
 
+pub(in crate::win) mod beam;
+
+use crate::end::End;
+use crate::guest::Va;
+use crate::win::Reply;
+use crate::win::abi::{self, Guest};
+use crate::win::cases::Case;
+use crate::win::ctx::{Ctx, DllState};
+
 /// S_OK。
 pub(in crate::win) const D3D_OK: u32 = 0;
 /// D3DERR_INVALIDCALL。
@@ -44,7 +53,6 @@ pub(in crate::win) const DEFAULT_LIGHT: [u32; LIGHT] = [3, ONE, ONE, ONE, 0, 0, 
 /// - 後: 実機が受けた番号なら真 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_transforms)
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(in crate::win) const fn is_transform(state: u32) -> bool {
     matches!(state, 2 | 3 | 16..=23 | 256..=511)
 }
@@ -56,8 +64,7 @@ pub(in crate::win) const fn is_transform(state: u32) -> bool {
 /// - 後: 出力先が NULL なら D3D_OK、足りない大きさなら D3DERR_MOREDATA @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地と大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
-pub(in crate::win) const fn early_answer(data: u32, room: u32, len: u32) -> Option<u32> {
+const fn early_answer(data: u32, room: u32, len: u32) -> Option<u32> {
     if data == 0 {
         Some(D3D_OK)
     } else if room < len {
@@ -65,6 +72,22 @@ pub(in crate::win) const fn early_answer(data: u32, room: u32, len: u32) -> Opti
     } else {
         None
     }
+}
+
+/// 私有のデータの要る大きさ `len` を `size` へ書き、データを書く前に答えが決まればその答え。
+///
+/// # 契約
+/// - 拒む: 渡された大きさを読めないか、要る大きさを書けなければ、`cases` の読めない場合か書けない場合の `End`
+/// - 後: `size` の語は `len`。答えは [`early_answer`] @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地と大きさはどの値でも (ゲストのメモリを読み書きして比べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<D>, &str, (C, C), (Va, Va), u32) -> Result<Option<Reply>, End>)]
+pub(in crate::win) fn sized_answer<D: DllState, C: Into<Case>>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, (unreadable, unwritable): (C, C), (data, size): (Va, Va), len: u32) -> Result<Option<Reply>, End> {
+    let room = abi::read_value::<u32>(ctx.process(), ctx.env(), size).or_unsupported(api, unreadable)?;
+    abi::write_bytes(ctx.process(), ctx.env(), size, &len.to_le_bytes()).or_unsupported(api, unwritable)?;
+    Ok(early_answer(data.get(), room, len).map(Reply::Return))
 }
 
 /// 検査の答え。
@@ -89,7 +112,6 @@ impl Answer {
     /// - 後: 名前の HRESULT @test(sake::guests d3d9caps::the_default_host_matches_windows) @test(sake::guests d3d8caps::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない (決まった番号を返すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(in crate::win) const fn code(self) -> u32 {
         match self {
             Answer::Ok => D3D_OK,
@@ -124,7 +146,6 @@ impl<const TEXTS: usize> Identifier<TEXTS> {
     /// - 後: 512 バイトごとの文字列と、終わりに詰めた DriverVersion から後ろの語 @test(sake::guests d3d9caps::the_default_host_matches_windows) @test(sake::guests d3d8caps::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない (表の行を並べるだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<[u8; _]>)]
     pub(in crate::win) fn bytes<const BYTES: usize>(&self) -> Option<[u8; BYTES]> {
         let mut bytes = [0; BYTES];
         for (field, text) in bytes.chunks_mut(512).zip(&self.texts) {
@@ -145,7 +166,6 @@ impl<const TEXTS: usize> Identifier<TEXTS> {
 /// - 後: [`Identifier::bytes`] @test(sake::guests d3d9caps::the_default_host_matches_windows) @test(sake::guests d3d8caps::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[Identifier<TEXTS>], u32) -> Option<[u8; _]>)]
 pub(in crate::win) fn identified<const TEXTS: usize, const BYTES: usize>(known: &[Identifier<TEXTS>], flags: u32) -> Option<[u8; BYTES]> {
     known.iter().find(|identifier| identifier.flags == flags)?.bytes()
 }
@@ -170,7 +190,6 @@ impl<P> Dirty<P> {
     /// - 後: `part` だけを持つ記録 @test(added_rectangles_cover_their_union_until_there_are_too_many)
     ///
     /// 篩型で絞らない: 矩形はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(P) -> Self)]
     pub(in crate::win) fn all(part: P) -> Self {
         Dirty { parts: vec![part] }
     }

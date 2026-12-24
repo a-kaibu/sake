@@ -1,8 +1,8 @@
-//! version の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! version の関数が止める、扱わない使い方。
 
 cases! {
     /// version の、扱わない使い方。
-    VersionCase, Version {
+    VersionCase {
         BrokenVersionInfo = "壊れた版の情報",
         BufferSizeMismatch = "資源より大きく全ての大きさと違う入れ物",
         TruncatingBuffer = "64 バイトより大きく資源より小さい入れ物か、W 版の資源より小さい入れ物 (Windows は木を縮めて成功する。縮め方は測っていない)",

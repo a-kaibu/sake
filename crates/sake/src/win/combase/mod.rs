@@ -9,17 +9,7 @@ mod runtime;
 #[derive(Debug, Default)]
 pub struct Combase;
 
-impl crate::win::ctx::DllState for Combase {
-    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
-        (&mut win.combase, &mut win.core)
-    }
-
-    fn of(win: &crate::win::Windows) -> &Self {
-        &win.combase
-    }
-}
-
-/// この DLL の関数の表 ([`crate::win::api::Dll::Combase`] の [`crate::win::api::Dll::tables`])。win/combase/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+/// この DLL の関数の表 ([`crate::win::api::Dll::Combase`] の [`crate::win::api::Dll::tables`])。win/combase/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &runtime::APIS,
 ];

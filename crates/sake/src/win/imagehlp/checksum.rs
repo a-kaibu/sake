@@ -9,8 +9,8 @@ use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::pe::u32_at;
 use crate::win::Reply;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::DataLength;
 use crate::win::cases::ImagehlpCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -50,7 +50,6 @@ enum Header {
 /// - 後: `MZ` と、像の中に FILE_HEADER より後ろまである `PE\0\0` があれば、版で分けた位置。他は `Missing` @kani(checksum_headers_stay_inside) @test(sake::guests checksum::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 像はどのバイトの並びでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Header)]
 fn header(image: &[u8]) -> Header {
     if image.len() < DOS_SIZE || !image.starts_with(b"MZ") {
         return Header::Missing;
@@ -71,7 +70,6 @@ fn header(image: &[u8]) -> Header {
 /// - 後: 1 の補数の和 (16 ビットに収まる) @kani(checksum_order)
 ///
 /// 篩型で絞らない: バイトはどの値でも (足すだけ)
-#[flux_rs::spec(fn(u32, &[u8]) -> u32)]
 fn summed(sum: u32, bytes: &[u8]) -> u32 {
     let mut sum = sum;
     for pair in bytes.chunks(2) {
@@ -88,7 +86,6 @@ fn summed(sum: u32, bytes: &[u8]) -> u32 {
 /// - 後: 上の 16 ビットを下の 16 ビットに足した値 @kani(checksum_order)
 ///
 /// 篩型で絞らない: 語はどの値でも (足すだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 const fn folded(sum: u32) -> u32 {
     (sum & 0xFFFF).wrapping_add(sum >> 16)
 }
@@ -100,7 +97,6 @@ const fn folded(sum: u32) -> u32 {
 /// - 後: 欄の前の語、欄の後の語の和。奇数の位置なら、欄の直前と像の終わりの半端なバイトを足さない @kani(checksum_ignores_its_field) @test(sake::guests checksum::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (像の外は拒む)
-#[flux_rs::spec(fn(&[u8], usize) -> Result<u32, ImagehlpCase>)]
 fn image_sum(image: &[u8], at: usize) -> Result<u32, ImagehlpCase> {
     let field = at.saturating_add(FIELD);
     let odd = at & 1 == 1;
@@ -124,31 +120,30 @@ fn image_sum(image: &[u8], at: usize) -> Result<u32, ImagehlpCase> {
 /// - 失敗: 変えうる ctx — 一つ目の検査和を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Imagehlp>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn check_sum_mapped_file(ctx: &mut Ctx<'_, '_, Imagehlp>, (base, length, field, sum): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Imagehlp>, (Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn check_sum_mapped_file(ctx: &mut Ctx<'_, '_, Imagehlp>, (base, length, field, sum): (Va, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "CheckSumMappedFile";
-    if base == 0 || length == 0 {
+    if base.get() == 0 || length.0 == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let at = ctx.at();
-    let image = match abi::read_vec(ctx.process(), ctx.env(), Va::new(base), host_len(length)).or_raise(at)? {
+    let image = match ctx.read_vec_or_raise(base, host_len(length.0))? {
         Ok(image) => image,
         Err(raised) => return Ok(raised),
     };
     let (stored, computed, answer) = match header(&image) {
-        Header::Missing => (0, summed(0, &image).wrapping_add(length), 0),
+        Header::Missing => (0, summed(0, &image).wrapping_add(length.0), 0),
         Header::Unknown => (0, 0, 0),
         Header::Found(place) => {
             let computed = image_sum(&image, place).map_err(|case| unsupported(API, case))?;
             let stored = u32_at(&image, place.saturating_add(FIELD)).ok_or(unsupported(API, ImagehlpCase::HeaderCutShort))?;
             let offset = u32_at(&image, NEW_HEADER).ok_or(unsupported(API, ImagehlpCase::HeaderCutShort))?;
-            (stored, computed.wrapping_add(length), base.wrapping_add(offset))
+            (stored, computed.wrapping_add(length.0), base.wrapping_add(offset).get())
         }
     };
-    if let Err(raised) = ctx.write_or_raise(Va::new(field), &stored.to_le_bytes())? {
+    if let Err(raised) = ctx.write_or_raise(field, &stored.to_le_bytes())? {
         return Ok(raised);
     }
-    if let Err(raised) = ctx.write_or_raise(Va::new(sum), &computed.to_le_bytes())? {
+    if let Err(raised) = ctx.write_or_raise(sum, &computed.to_le_bytes())? {
         return Ok(raised);
     }
     Ok(Reply::Return(answer))

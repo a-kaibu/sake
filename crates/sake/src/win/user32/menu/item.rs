@@ -60,7 +60,6 @@ impl Kind {
     ///
     /// 篩型で絞らない: 値はどれでも (ビットを見るだけ)
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Option<Kind>)]
     pub const fn of(bits: u32) -> Option<Kind> {
         if bits & !KINDS == 0 { Some(Kind(bits)) } else { None }
     }
@@ -72,7 +71,6 @@ impl Kind {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn bits(self) -> u32 {
         self.0
     }
@@ -84,7 +82,6 @@ impl Kind {
     ///
     /// 篩型で絞らない: 印はどの値でも (ビットを見るだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> bool)]
     pub const fn has(self, flags: u32) -> bool {
         self.0 & flags != 0
     }
@@ -112,7 +109,6 @@ impl ItemState {
     ///
     /// 篩型で絞らない: 値はどれでも (ビットを見るだけ)
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Option<ItemState>)]
     pub const fn of(bits: u32) -> Option<ItemState> {
         if bits & !STATES == 0 { Some(ItemState(bits)) } else { None }
     }
@@ -124,7 +120,6 @@ impl ItemState {
     ///
     /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> ItemState)]
     pub const fn flagged(flags: u32) -> ItemState {
         ItemState(flags & (STATES & !MFS_DEFAULT))
     }
@@ -136,7 +131,6 @@ impl ItemState {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn bits(self) -> u32 {
         self.0
     }
@@ -148,7 +142,6 @@ impl ItemState {
     ///
     /// 篩型で絞らない: 印はどの値でも (ビットを見るだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> bool)]
     pub const fn has(self, flags: u32) -> bool {
         self.0 & flags != 0
     }
@@ -160,7 +153,6 @@ impl ItemState {
     ///
     /// 篩型で絞らない: 印はどの値でも (ビットを見るだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32, u32) -> ItemState)]
     pub const fn replaced(self, mask: u32, flags: u32) -> ItemState {
         ItemState(self.0 & !mask | flags & mask & STATES)
     }
@@ -221,7 +213,6 @@ impl Label {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
-    #[flux_rs::spec(fn(Option<Vec<u16>>) -> Label)]
     pub fn of(text: Option<Vec<u16>>) -> Label {
         text.map_or(Label::Null, Label::Units)
     }
@@ -285,7 +276,6 @@ impl Item {
     ///
     /// 篩型で絞らない: 欄はどの値でも (写すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Fields) -> Item)]
     pub fn new(fields: Fields) -> Item {
         let mut item = Item::default();
         item.apply(fields);
@@ -299,7 +289,6 @@ impl Item {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub const fn number(&self) -> u32 {
         if self.sub.is_some() { u32::MAX } else { self.id }
     }
@@ -311,7 +300,6 @@ impl Item {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> &[u16])]
     pub fn name(&self) -> &[u16] {
         self.text.as_deref().unwrap_or_default()
     }
@@ -333,7 +321,6 @@ impl Item {
     ///
     /// 篩型で絞らない: 項目の数はどの値でも (比べるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, usize) -> Option<u32>)]
     pub fn state_answer(&self, count: usize) -> Option<u32> {
         let count = self.sub.map(|_| count);
         let bitmap_only = self.bitmap != 0 && self.text.is_none();
@@ -349,7 +336,6 @@ impl Item {
 ///
 /// 篩型で絞らない: 種類と状態はどの値でも (ビットを見るだけ)
 #[must_use]
-#[flux_rs::spec(fn(Kind, ItemState, bool) -> (Kind, ItemState))]
 pub const fn settled(kind: Kind, state: ItemState, shown: bool) -> (Kind, ItemState) {
     let kind = if shown || kind.has(MFT_SEPARATOR | MFT_OWNERDRAW) { kind } else { Kind::SEPARATOR };
     let state = if kind.has(MFT_SEPARATOR) { ItemState(state.0 | MFS_GRAYED | MFS_DISABLED) } else { state };
@@ -364,7 +350,6 @@ pub const fn settled(kind: Kind, state: ItemState, shown: bool) -> (Kind, ItemSt
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(Option<u32>, Option<u32>) -> Option<u32>)]
 pub const fn dropped(before: Option<u32>, after: Option<u32>) -> Option<u32> {
     match (before, after) {
         (Some(old), Some(new)) if old == new => None,
@@ -380,7 +365,6 @@ pub const fn dropped(before: Option<u32>, after: Option<u32>) -> Option<u32> {
 ///
 /// 篩型で絞らない: 項目の数はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(Kind, ItemState, bool, Option<usize>) -> Option<u32>)]
 pub fn state_word(kind: Kind, state: ItemState, bitmap_only: bool, count: Option<usize>) -> Option<u32> {
     let word = kind.0 | state.0 | if bitmap_only { MFT_BITMAP } else { 0 };
     match count {

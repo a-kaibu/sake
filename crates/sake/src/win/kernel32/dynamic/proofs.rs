@@ -30,6 +30,7 @@ fn load_ex_routes() {
     assert!(first == First::Keep || target == "combase" || target == "user32");
 }
 
+/// 範囲: lookup の export の有無 (3 通り) と任意の互換層の関数の有無。
 #[kani::proof]
 #[kani::unwind(1)]
 fn proc_lookup_decision() {
@@ -47,6 +48,7 @@ fn proc_lookup_decision() {
     }
 }
 
+/// 範囲: thread_calls_answer のハンドルの種類の 5 つの印の全 32 通り。
 #[kani::proof]
 #[kani::unwind(1)]
 fn thread_calls_decision() {

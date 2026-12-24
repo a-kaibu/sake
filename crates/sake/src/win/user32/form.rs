@@ -43,7 +43,6 @@ const SWP_SHOWN: u32 = 0x1000_1847;
 /// - 後: 測った形なら `Ok(())`
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(u32, bool, bool) -> Result<(), User32Case>)]
 const fn owned_case(style: u32, pending: bool, others: bool) -> Result<(), User32Case> {
     if !frame::captioned(style) || style & (frame::WS_POPUP | WS_CHILD) != 0 {
         return Err(User32Case::ShowOwnedOtherStyle);
@@ -121,7 +120,6 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd) -> Resu
 /// - 後: WS_VISIBLE のゲストのクラスの子があればその子 @test(sake::guests formshow::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> Result<Option<Hwnd>, User32Case>)]
 fn shown_child(user: &User, form: Hwnd) -> Result<Option<Hwnd>, User32Case> {
     let Some(window) = user.windows.get(&form) else { return Ok(None) };
     let (mut shown, mut guest) = (0_usize, None);
@@ -145,7 +143,6 @@ fn shown_child(user: &User, form: Hwnd) -> Result<Option<Hwnd>, User32Case> {
 /// - 後: 上の段 @test(sake::guests qlieform::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長方形と旗はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, u32, [i32; 4], u32) -> Step)]
 const fn behind(hwnd: Hwnd, after: u32, rect: [i32; 4], flags: u32) -> Step {
     let place = WindowPos { hwnd, after, rect, flags };
     Step::Send(Send { hwnd, message: WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: Param::Pos(place), check: Check::Nothing })
@@ -156,7 +153,6 @@ const fn behind(hwnd: Hwnd, after: u32, rect: [i32; 4], flags: u32) -> Step {
 ///
 /// # 契約
 /// - 後: 測った形なら真 @test(sake::guests qlieform::the_default_host_matches_windows) @kani(user_raise_case)
-#[flux_rs::spec(fn(bool, bool, bool) -> bool)]
 const fn raise_case(active: bool, beside: bool, others: bool) -> bool {
     active && beside && !others
 }
@@ -190,7 +186,6 @@ pub(super) fn raise(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd, given:
 /// - 後: 上の段 @test(sake::guests ownedform::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, Hwnd) -> Vec<Step>)]
 pub(super) fn deactivation_steps(form: Hwnd, owner: Hwnd) -> Vec<Step> {
     let mut steps = Vec::new();
     for step in input::deactivation_steps(form, OTHER_APP_THREAD) {

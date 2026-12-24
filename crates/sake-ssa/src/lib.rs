@@ -15,7 +15,7 @@
 //! | [`simplify`] | 定数の畳み込み・恒等式・共通部分式・不要な値の除去 |
 //! | [`demand`] | ビットの需要 (値のどのビットが作用と状態へ書く値に届くか) と、状態の EFLAGS の書き方 |
 //! | [`dedupe`] | 重複ロードの削減 (同じ番地・幅の読み出しの間に書き込みが無いとき) |
-//! | [`support`] | どの命令を持ち上げるか (持ち上げない命令の種類は台帳 docs/ssa-ops.toml) |
+//! | [`support`] | どの命令を持ち上げるか |
 //! | [`x64`] | 64 ビットの x86 のブロック・持ち上げ・実行 |
 //! | [`arm64`] | Arm64 のブロック・持ち上げ・実行 |
 //! | [`smt`] | 二つのブロックが同じ作用と statepoint を持つこと、または (メモリの模型で) 同じ結果になることの SMT-LIB2 の問い |
@@ -25,7 +25,7 @@
 #![no_std]
 
 // Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
-// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。sake-lint の flux-scope。
+// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。
 #[cfg(flux)]
 extern crate flux_core;
 

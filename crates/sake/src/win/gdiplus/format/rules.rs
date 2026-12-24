@@ -76,7 +76,6 @@ impl Format {
     /// - 後: 削り方は文字ごと、他の番号は 0、並びは空 @test(sake::guests gdipfmt::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 旗はゲストの値でどの値でも
-    #[flux_rs::spec(fn(u32) -> Format)]
     pub(super) const fn new(flags: u32) -> Format {
         Format { flags, align: 0, line_align: 0, hotkey: 0, trimming: TRIM_CHARACTER, digits: Digits { language: 0, substitute: 0 }, first_stop: Real::ZERO, stops: Vec::new(), ranges: Vec::new(), typographic: false }
     }

@@ -38,7 +38,6 @@ impl Kinds {
     /// - 後: `bits` の種類の組 @kani(watch_kinds)
     ///
     /// 篩型で絞らない: ビットはどの値でも (範囲を確かめるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Kinds>)]
     #[must_use]
     pub const fn of_filter(bits: u32) -> Option<Kinds> {
         if bits == 0 || bits & !Kinds::ALL.0 != 0 { None } else { Some(Kinds(bits)) }

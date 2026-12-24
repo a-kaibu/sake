@@ -27,7 +27,6 @@ const UNCHANGED: [u32; 4] = [TRUE, 0, 0, 0];
 /// - 後: 各語のリトルエンディアンの並び @kani(winhttp_config_bytes)
 ///
 /// 篩型で絞らない: 語はどの値でも (並べるだけ)
-#[flux_rs::spec(fn([u32; _]) -> [u8; _])]
 const fn layout(words: [u32; 4]) -> [u8; 16] {
     let [detect, url, proxy, bypass] = words;
     let [a, b, c, d] = detect.to_le_bytes();
@@ -46,12 +45,12 @@ const fn layout(words: [u32; 4]) -> [u8; 16] {
 /// - 失敗: 変えうる ctx — 書いた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winhttp>, (u32,)) -> Result<Reply, End>)]
-fn win_http_get_ie_proxy_config_for_current_user(ctx: &mut Ctx<'_, '_, Winhttp>, (config,): (u32,)) -> Result<Reply, End> {
-    if config == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Winhttp>, (Va,)) -> Result<Reply, End>)]
+fn win_http_get_ie_proxy_config_for_current_user(ctx: &mut Ctx<'_, '_, Winhttp>, (config,): (Va,)) -> Result<Reply, End> {
+    if config.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(config), &layout(UNCHANGED)).or_unsupported("WinHttpGetIEProxyConfigForCurrentUser", WinhttpCase::UnwritableConfig)?;
+    abi::write_bytes(ctx.process(), ctx.env(), config, &layout(UNCHANGED)).or_unsupported("WinHttpGetIEProxyConfigForCurrentUser", WinhttpCase::UnwritableConfig)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))
 }

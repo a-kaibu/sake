@@ -18,6 +18,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
+use crate::win::args::Hinstance;
 use crate::win::callback::Then;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -27,7 +28,7 @@ use crate::win::{Reply, state};
 use super::child::WM_PARENTNOTIFY;
 use super::control::{self, Control, Kind, SystemClass};
 use super::family::Family;
-use super::{Hwnd, Role, class_key};
+use super::{Encoding, Hwnd, Role, class_key};
 
 /// RichEdit のクラスの様式 (CS_GLOBALCLASS | CS_PARENTDC | CS_DBLCLKS、guest/richedit.golden の style)。
 pub(super) const CLASS_STYLE: u32 = 0x4000 | 0x0080 | 0x0008;
@@ -53,6 +54,24 @@ const WM_DESTROY: u32 = 0x0002;
 const WM_NCDESTROY: u32 = 0x0082;
 /// EM_GETLIMITTEXT。
 const EM_GETLIMITTEXT: u32 = 0x00D5;
+/// EM_GETLINECOUNT。
+const EM_GETLINECOUNT: u32 = 0x00BA;
+/// EM_LINEINDEX。
+const EM_LINEINDEX: u32 = 0x00BB;
+/// EM_REPLACESEL。
+const EM_REPLACESEL: u32 = 0x00C2;
+/// EM_GETFIRSTVISIBLELINE。
+const EM_GETFIRSTVISIBLELINE: u32 = 0x00CE;
+/// EM_POSFROMCHAR。
+const EM_POSFROMCHAR: u32 = 0x00D6;
+/// WM_PRINTCLIENT。
+const WM_PRINTCLIENT: u32 = 0x0318;
+/// EM_GETCHARFORMAT。
+const EM_GETCHARFORMAT: u32 = 0x043A;
+/// EM_GETEVENTMASK。
+const EM_GETEVENTMASK: u32 = 0x043B;
+/// EM_SETCHARFORMAT。
+const EM_SETCHARFORMAT: u32 = 0x0444;
 /// EM_EXLIMITTEXT。
 pub(super) const EM_EXLIMITTEXT: u32 = 0x0435;
 
@@ -64,7 +83,6 @@ pub(super) const EM_EXLIMITTEXT: u32 = 0x0435;
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[must_use]
-#[flux_rs::spec(fn(&[u8]) -> Option<SystemClass>)]
 pub(super) fn class_named(key: &[u8]) -> Option<SystemClass> {
     [SystemClass::RichEdit, SystemClass::RichEdit20A].into_iter().find(|class| class_key(class.name().to_vec()) == key)
 }
@@ -77,7 +95,6 @@ pub(super) fn class_named(key: &[u8]) -> Option<SystemClass> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&Ctx<User>, &[u8]) -> Option<SystemClass>)]
 pub(super) fn present(ctx: &Ctx<'_, '_, User>, key: &[u8]) -> Option<SystemClass> {
     class_named(key).filter(|_| super::needs::table_loaded(ctx, "riched32"))
 }
@@ -93,18 +110,18 @@ pub(super) fn present(ctx: &Ctx<'_, '_, User>, key: &[u8]) -> Option<SystemClass
 /// - 順序: 名前・クラスの有無・cbSize を確かめてからクラスを登録し、まとめて書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hinstance, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetClassInfoExA";
-    if instance != 0 {
+    if instance.0 != 0 {
         return Err(unsupported(API, User32Case::ModuleClassInfoEx));
     }
-    let key = match super::api::name(ctx, API, class_name)? {
+    let key = match super::api::name(ctx, API, class_name.get())? {
         Ok(Ok(text)) => class_key(text),
         Ok(Err(_)) => return Err(unsupported(API, User32Case::UnmeasuredGlobalClassQuery)),
         Err(reply) => return Ok(reply),
     };
-    if ctx.dll().local.classes.values().any(|class| class.key == key && class.instance != 0) {
+    if ctx.dll().local.classes.values().any(|class| *class.key == *key && class.instance != 0) {
         return Err(unsupported(API, User32Case::GlobalClassShadowed));
     }
     let Some(class) = class_named(&key) else {
@@ -117,14 +134,14 @@ pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_
     if present(ctx, &key).is_none() {
         return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0);
     }
-    if !matches!(abi::read_value::<[u32; 1]>(ctx.core().process, ctx.env(), Va::new(wc)).or_fault()?, Ok([WNDCLASSEXA_LEN])) {
+    if !matches!(abi::read_value::<[u32; 1]>(ctx.core().process, ctx.env(), wc).or_fault()?, Ok([WNDCLASSEXA_LEN])) {
         return Err(unsupported(API, User32Case::UnreadableOrWrongCbSize));
     }
     let (atom, proc_addr) = control::ensure_class(ctx, class)?;
-    let fields = class_info_words(proc_addr, class.window_extra(), class_name);
+    let fields = class_info_words(proc_addr, class.window_extra(), class_name.get());
     let bytes: Vec<u8> = crate::guest::le_bytes(&fields);
     let body = wc.checked_add(4).ok_or(unsupported(API, User32Case::UnwritableWndClassExA))?;
-    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(body), &bytes).or_fault()?.is_err() {
+    if abi::write_bytes(ctx.core().process, ctx.env(), body, &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableWndClassExA));
     }
     Ok(Reply::Return(u32::from(atom)))
@@ -138,7 +155,6 @@ pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_
 ///
 /// 篩型で絞らない: 語はどの値でも (並べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, u32, u32) -> [u32; 11])]
 pub(super) const fn class_info_words(proc_addr: u32, window_extra: u32, name: u32) -> [u32; 11] {
     [CLASS_STYLE, proc_addr, 0, window_extra, 0, 0, 0, CLASS_BACKGROUND, 0, name, 0]
 }
@@ -153,7 +169,6 @@ mod proofs;
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(&[u32; 12]) -> bool)]
 const fn measured_creation(args: &[u32; 12]) -> bool {
     let [ex_style, _, _, style, _, _, cx, cy, _, _, _, param] = *args;
     ex_style == 0 && style == MEASURED_STYLE && param == 0 && cx.cast_signed() >= 0 && cy.cast_signed() >= 0
@@ -196,12 +211,12 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     }
     let origin = ctx.dll().window(parent).map(|window| (window.client.left, window.client.top)).ok_or(state("ダイアログが無い"))?;
     let window = super::control::child::child_rect(origin, [x, y, cx, cy]);
-    let style = style & !WS_VSCROLL;
     let ex_style = control::WS_EX_CLIENTEDGE;
     let client = super::dialog::inset(window, super::dialog::child_edge(style, ex_style));
-    let kind = Kind::RichEdit { limit: DEFAULT_LIMIT };
+    let kind = Kind::RichEdit { limit: DEFAULT_LIMIT, whole: false };
     let created_error = kind.created_error();
     let prepares = kind.prepares(style);
+    let style = style & !WS_VSCROLL;
     let shape = super::dialog::Shape {
         class, style, ex_style, window, client, text: crate::text::Wide::default(),
         family: Family::Child { parent: dialog.hwnd(), id: menu }, role: Role::Control(Control::new(kind, 0)),
@@ -229,32 +244,49 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     const API: &str = "ControlProc";
-    let Some(Role::Control(Control { kind: Kind::RichEdit { limit }, .. })) = ctx.dll().window(hwnd.0).map(|window| &window.role) else {
+    let Some(Role::Control(Control { kind: Kind::RichEdit { limit, .. }, .. })) = ctx.dll().window(hwnd.0).map(|window| &window.role) else {
         return Err(state("RICHEDIT でない"));
     };
     let limit = *limit;
     match message {
-        control::WM_GETFONT | WM_DESTROY | WM_NCDESTROY => Ok(Reply::Return(0)),
         WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, super::Encoding::Ansi, hwnd).map(Reply::Return),
         EM_GETLIMITTEXT => Ok(Reply::Return(limit)),
         control::WM_SETFONT => {
             if super::family::shown(ctx.dll(), hwnd) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
+            // WM_GETFONT は 0 のまま、書体だけを替える (guest/sfxrich.ja-golden の fonted)。
+            control::set_font(ctx, hwnd, wparam)?;
             ctx.fail(WinError::INVALID_HANDLE, 1)
         }
         EM_EXLIMITTEXT => {
             if wparam != 0 || lparam == 0 {
                 return Err(unsupported(API, User32Case::UnmeasuredRichEditMessage));
             }
-            if let Some(Role::Control(Control { kind: Kind::RichEdit { limit }, .. })) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) {
+            if let Some(Role::Control(Control { kind: Kind::RichEdit { limit, .. }, .. })) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) {
                 *limit = lparam;
             }
             Ok(Reply::Return(0))
         }
+        control::edit::EM_GETSEL => text::selected(ctx, hwnd, (wparam, lparam)),
+        control::focus::EM_SETSEL => text::select(ctx, hwnd, wparam, lparam),
+        EM_REPLACESEL => text::append(ctx, hwnd, wparam, lparam),
+        EM_GETCHARFORMAT => text::format(ctx, hwnd, lparam),
+        EM_SETCHARFORMAT => text::set_format(ctx, hwnd, wparam, lparam),
+        EM_GETLINECOUNT => text::line_count(ctx, hwnd),
+        EM_LINEINDEX => text::line_index(ctx, hwnd, wparam),
+        EM_GETFIRSTVISIBLELINE => text::first_line(ctx, hwnd),
+        EM_POSFROMCHAR => text::position(ctx, hwnd, wparam, lparam),
+        super::wintext::WM_GETTEXT => super::wintext::default_get_text(ctx, Encoding::Ansi, hwnd, wparam, lparam),
+        // 知らせの印は初めから 0、WM_PRINTCLIENT は何も描かない (guest/sfxrich.ja-golden の events・one)。
+        control::WM_GETFONT | WM_DESTROY | WM_NCDESTROY | EM_GETEVENTMASK | WM_PRINTCLIENT | super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),
+        super::seq::WM_SETFOCUS | super::seq::WM_KILLFOCUS => control::focus::edit(ctx, hwnd, message),
+        super::retrieve::WM_PAINT => control::paint::paint_message(ctx, hwnd),
         _ => Err(unsupported(API, User32Case::UnmeasuredRichEditMessage)),
     }
 }
+
+pub(super) mod text;
 
 #[cfg(test)]
 mod tests {

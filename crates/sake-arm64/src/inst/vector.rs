@@ -25,7 +25,6 @@ impl Lane {
     ///
     /// # 契約
     /// - 後: 半精度なら H、単精度なら S、倍精度なら D @test(lanes_split_and_join_registers)
-    #[flux_rs::spec(fn(Precision) -> Self)]
     #[must_use]
     pub const fn of(precision: Precision) -> Lane {
         match precision {
@@ -54,7 +53,6 @@ impl Lane {
     ///
     /// # 契約
     /// - 後: B なら H、H なら S、S と D なら D @test(lanes_split_and_join_registers)
-    #[flux_rs::spec(fn(Self) -> Self)]
     #[must_use]
     pub const fn doubled(self) -> Lane {
         match self {
@@ -644,7 +642,6 @@ impl Layout {
     /// - 後: 触れる要素の数と幅の積 (64 以下) @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
     ///
     /// 篩型で絞らない: 数の範囲は解読が決める
-    #[flux_rs::spec(fn(Self) -> u32)]
     #[must_use]
     pub const fn bytes(self) -> u32 {
         let (lane, elements) = match self {

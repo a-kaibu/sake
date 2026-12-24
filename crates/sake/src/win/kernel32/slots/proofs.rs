@@ -1,4 +1,4 @@
-//! TLS の欄の置き場の Kani ハーネス。対象関数と入力範囲は docs/proofs.tsv。
+//! TLS の欄の置き場の Kani ハーネス。
 
 use super::{ALL, Cell, DIRECT, TEB_TLS_SLOTS, TEB64_TLS_EXPANSION, TEB64_TLS_SLOTS, cell};
 use crate::guest::Va;

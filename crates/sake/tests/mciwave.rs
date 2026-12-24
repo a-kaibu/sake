@@ -63,6 +63,7 @@ mod mciwave {
                 }
                 Sound::Close { stream } => assert!(open.remove(&stream.0), "開いていない流れを閉じた {stream:?}"),
                 Sound::Volume { .. } => {}
+                Sound::Speed { stream, .. } => panic!("waveaudio は速さを変えない: {stream:?}"),
                 Sound::Music { stream, .. } => panic!("waveaudio は音楽のファイルを渡さない: {stream:?}"),
             }
         }

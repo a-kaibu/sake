@@ -23,7 +23,7 @@
 - 長音と繰り返しの印: 前の字がかななら {U+30FC, U+2015}、{U+FF70}、{U+3031, U+3033, U+3035, U+309D, U+30FD}、{U+3032, U+3034, U+309E, U+30FE}、{U+3005, U+303B}、{U+30A0}、{U+A015} の組の中だけで同じ。前が英数字・空白・漢字 (漢字は日本語版だけ) なら、初めの三つの組は互いに同じで、前の字の小文字とも同じになる。前が `-`・U+3001・U+30FB (英語版は漢字も) なら、初めの三つの組が互いに同じになるだけ。前に字が無ければ全ての印が同じ。
 - 英語版と日本語版の違い: U+2015 は日本語版だけが印。日本語版は U+AFF4 からのハングルと漢字の仲間が JIS の漢字の順の番号で重なる。
 - 最後のエラー: プロセスで一度だけの準備が二つある。A の文字列の準備 (StrStrA・StrStrIA・StrRStrIA と PathRemoveFileSpecA が共有する) は 14007、並べ方の準備 (CompareString と共有する) は 0 にする。両方を一度にする呼び出しの後は、日本語版の StrStrA が 0、他は 14007。英語版の StrStrA は並べ方で比べるときだけ A の文字列の準備をする (日本語版は空でない文字列ならいつも)。StrStrA は初めの字の後の違う字を比べるとき、StrStrW は初めの字が見つかったときだけ並べ方の準備をする。空の文字列では何もしない。
-- GitHub Actions のログは `利用者:合言葉@` の形を `***` に置き換えるので、ログから写した出力は SHA-256 か行ごとの照合で確かめる (規則 masked-oracles)。
+- GitHub Actions のログは `利用者:合言葉@` の形を `***` に置き換えるので、ログから写した出力は SHA-256 か行ごとの照合で確かめる。
 
 ## URL の関数 (guest/urlgrid.h・urlchars.h、CI の英語版 Windows Server と 808 の日本語版 Windows 11、2026-12-22)
 
@@ -45,7 +45,7 @@
 
 格子: 6 字 (`a` `\` `/` `:` `.` と A の 0x83 / W の U+30BD) を長さ 0 から 4 まで並べた全ての文字列 1555 個と手で選んだ文字列を、'x' で埋めた 300 単位のバッファに写して各関数に通し、返り値と書き換えたバッファを全て書く。W の出力は CI と 808 でバイトまで同じ。A は 1252 (pathgrid.golden) と 932 (pathgrid.ja-golden、808 の出力の SHA256 で全体を確かめた) で、932 の行は 2 バイトの字の 2 バイト目の 0x5C を区切りとしないところだけ違う。規則の本体は crates/sake/src/win/shlwapi/path/rules.rs (rules/tests.rs が三つの格子と全ての行で照らす)。
 
-- 最後のエラー: W は変えない。A はプロセスで初めて文字列の字を歩くときに user32 を読み込み、user32 がまだ無ければその初期化が ERROR_SXS_KEY_NOT_FOUND (0x36B7) にする。user32 が先に読み込まれていれば変えない (guest/delaymods.golden) (guest/pathwarm.c: 27 個の関数と 25 個の文字列の組ごとに新しいプロセスで一度呼ぶ、808)。空の文字列では歩かない。PathIsRoot・PathSkipRoot・PathIsUNCServer・PathIsUNCServerShare は `\\名前` のときだけ、PathStripToRoot は根があるときだけ、PathFindNextComponent は初めが `\` でないとき、PathIsFileSpec は初めが `\` でも `:` でもないとき、PathQuoteSpaces は初めが空白でないときに歩く。PathIsRelative・PathIsUNC・PathGetDriveNumber・PathUnquoteSpaces は歩かない。 CI の英語版 Windows Server 2025 (1252) は PathRemoveFileSpecA・PathCanonicalizeA が長い文字列で、PathFindNextComponentA・PathQuoteSpacesA と `\\名前` の四つがいつも変えないなど、変える組が少ない (scripts/ci/windows-2025/pathwarm.diff)。
+- 最後のエラー: W は変えない。A はプロセスで初めて文字列の字を歩くときに user32 を読み込み、user32 がまだ無ければその初期化が ERROR_SXS_KEY_NOT_FOUND (0x36B7) にする。user32 が先に読み込まれていれば変えない (guest/delaymods.golden) (guest/pathwarm.c: 27 個の関数と 25 個の文字列の組ごとに新しいプロセスで一度呼ぶ、808)。空の文字列では歩かない。PathIsRoot・PathSkipRoot・PathIsUNCServer・PathIsUNCServerShare は `\\名前` のときだけ、PathStripToRoot は根があるときだけ、PathFindNextComponent は初めが `\` でないとき、PathIsFileSpec は初めが `\` でも `:` でもないとき、PathQuoteSpaces は初めが空白でないときに歩く。PathIsRelative・PathIsUNC・PathGetDriveNumber・PathUnquoteSpaces は歩かない。 CI の英語版 Windows Server 2025 (1252) は PathRemoveFileSpecA・PathCanonicalizeA が長い文字列で、PathFindNextComponentA・PathQuoteSpacesA と `\\名前` の四つがいつも変えないなど、変える組が少ない (guest/windows-2025/pathwarm.diff)。
 - A は `\\?\` の接頭辞を知らない (PathIsUNC・PathIsRoot・PathStripToRoot・PathSkipRoot・PathIsUNCServer・PathIsUNCServerShare は `\\?` で始まる文字列を UNC でも根でもないとする)。W は `\\?\X:`・`\\?\UNC\`・`\\?\Volume{GUID}` (名前の ASCII の大小と GUID の 16 進の字の大小はどの組でも根。GUID は 8-4-4-4-12 で `}` で閉じ、続く `\` までが根。`\\.\Volume{..}` は UNC) を根とする。
 - ドライブの文字: PathIsRelative と PathGetDriveNumber は ASCII の英字だけ。W の根の関数 (PathRemoveFileSpec・PathStripToRoot・PathSkipRoot・PathIsRoot) は U+00C0 から U+00FF も (× と ÷ の他)。ª µ º Ā ı ſ α А Ⅰ K Ⓐ ア 一 Ａ ａ は根でない。
 - PathFindFileName: 区切りは `\` `/` と、区切りで分けた部分に一つだけある `:`。次の字が区切りでも終わりでもない最後の区切りの次。
@@ -78,6 +78,6 @@
 ## 小さい関数 (guest/shlmisc.c、CI の英語版 Windows Server と 808 の日本語版 Windows 11、2026-12-22)
 
 - FDSA_* は序数 208 から 211 だけで export する。決まりは crates/sake/src/win/shlwapi/fdsa.rs の頭。
-- IsOS (序数 437) は Windows の種類で答えが違う。sake は 808 の Windows 11 Home に合わせ、CI の Windows Server の違いは scripts/ci/windows-2025/shlmisc.diff に置く。種類 0x0E と 0x1C は初めだけ最後のエラーを変える。
+- IsOS (序数 437) は Windows の種類で答えが違う。sake は 808 の Windows 11 Home に合わせ、CI の Windows Server の違いは guest/windows-2025/shlmisc.diff に置く。種類 0x0E と 0x1C は初めだけ最後のエラーを変える。
 - SHUnlockShared(NULL) は Windows 自身が落ちる。
 - DllGetVersion は shlwapi が 10.0.10586.10068、comctl32 が 5.82.10586.8521 (808)。

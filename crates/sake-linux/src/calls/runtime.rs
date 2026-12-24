@@ -1,7 +1,7 @@
 //! C のランタイム (glibc) が始めに使うシステムコール: 乱数、資源の上限、名前、やり直せる区間。
 
-use sake::guest::len64;
-use sake::host::{Clock, Console, Control};
+use sake_mem::guest::len64;
+use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 
@@ -36,7 +36,6 @@ const NODE_AT: u64 = 20;
 /// - 後: 版 [`crate::calls::RELEASE`] の、メモリが 4 GiB の機械の既定の値 @test(runtime_calls_match_linux)
 ///
 /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(u32) -> Option<(u64, u64)>)]
 const fn limit(resource: u32) -> Option<(u64, u64)> {
     match resource {
         // CPU の時間、ファイルの大きさ、データ、置いている大きさ、番地の範囲、ファイルの鍵、実時間の CPU の時間。

@@ -8,6 +8,7 @@
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::Flags;
 use crate::win::cases::CombaseCase;
 use crate::win::combase::{Combase, needs};
 use crate::win::ctx::Ctx;
@@ -27,7 +28,6 @@ pub static APIS: [Api; 2] = [
 /// - 後: 0 は一本、1 は複数 @kani(runtime_kinds)
 ///
 /// 篩型で絞らない: 種類はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32) -> Option<Apartment>)]
 const fn apartment_of(kind: u32) -> Option<Apartment> {
     match kind {
         0 => Some(Apartment::Single),
@@ -43,10 +43,10 @@ const fn apartment_of(kind: u32) -> Option<Apartment> {
 /// - 失敗: 変えうる ctx — 回数を足した後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 種類はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(&mut Ctx<Combase>, (u32,)) -> Result<Reply, End>)]
-fn ro_initialize(ctx: &mut Ctx<'_, '_, Combase>, (kind,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Combase>, (Flags,)) -> Result<Reply, End>)]
+fn ro_initialize(ctx: &mut Ctx<'_, '_, Combase>, (kind,): (Flags,)) -> Result<Reply, End> {
     const API: &str = "RoInitialize";
-    let Some(wanted) = apartment_of(kind) else {
+    let Some(wanted) = apartment_of(kind.0) else {
         if needs::initialized(ctx) {
             return Err(unsupported(API, CombaseCase::BadKindOnInitializedThread));
         }

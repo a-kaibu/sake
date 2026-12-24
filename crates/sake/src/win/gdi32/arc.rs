@@ -1,6 +1,7 @@
 //! 楕円の弧の幾何。win32k の角度表・3 次ベジェ・28.4 固定小数点の規則。
 //!
 //! ここでは画素を書かず、弧の制御点と平坦化した点を返す。描画は `draw` が行う。
+use sake_num::Clamped;
 use crate::win::division::floor_div;
 use crate::win::single::trunc_i32;
 
@@ -52,9 +53,6 @@ enum Quadrant {
 
 impl Quadrant {
     /// 反時計回りの次の象限。
-    ///
-    /// # 契約
-    /// - 後: `First`→`Second`→`Third`→`Fourth`→`First`
     const fn next(self) -> Quadrant {
         match self {
             Quadrant::First => Quadrant::Second,
@@ -65,9 +63,6 @@ impl Quadrant {
     }
 
     /// 象限の始まりの角度 (度)。
-    ///
-    /// # 契約
-    /// - 後: 0、90、180、270
     const fn start_angle(self) -> f32 {
         match self {
             Quadrant::First => 0.0,
@@ -78,9 +73,6 @@ impl Quadrant {
     }
 
     /// 象限の始まりの単位ベクトル `(cos,sin)`。
-    ///
-    /// # 契約
-    /// - 後: (1,0)、(0,1)、(-1,0)、(0,-1)
     const fn axis(self) -> (f32, f32) {
         match self {
             Quadrant::First => (1.0, 0.0),
@@ -91,12 +83,6 @@ impl Quadrant {
     }
 
     /// vArctan の八分位 (下位 2 ビットが基の向き、4 が対角を越えた印) の象限。
-    ///
-    /// # 契約
-    /// - 後: 八分位の下位 2 ビットが 0 なら `First`、1 なら `Second`、2 なら `Fourth`、3 なら `Third`
-    ///
-    /// 篩型で絞らない: 下位 2 ビットだけを読むので、八分位は u32 の全ての値をとってよい
-    #[flux_rs::sig(fn(u32) -> Quadrant)]
     const fn of_octant(octant: u32) -> Quadrant {
         match octant & 3 {
             0 => Quadrant::First,
@@ -110,12 +96,6 @@ impl Quadrant {
 const ARC_INSET_MAGIC: i64 = 0x729d_7775;
 
 /// i32 を IEEE 単精度へ写す。cvtdq2ps と同じく最も近い値へ偶数丸めする (Rust の `as` は使えない)。
-///
-/// # 契約
-/// - 後: `value` に最も近い単精度の値
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i32) -> f32)]
 fn f32_from_i32_exact(value: i32) -> f32 {
     if value == 0 {
         return 0.0;
@@ -145,26 +125,16 @@ fn f32_from_i32_exact(value: i32) -> f32 {
 }
 
 /// `value` の負の符号を見る。IEEE の -0 は win32k の comiss と同じく負に数えない。
-///
-/// # 契約
-/// - 後: 値が負なら真。-0 は偽
 fn negative(value: f32) -> bool {
     value.is_sign_negative() && value != 0.0
 }
 
 /// `value` から切り捨てた整数を引いた小数部。引き算は単精度。
-///
-/// # 契約
-/// - 後: `value - trunc(value)` の単精度の値
 fn fraction(value: f32) -> f32 {
     value - f32_from_i32_exact(trunc_i32(value))
 }
 
 /// win32kbase の efSin。角度を 32 等分の正弦表で線形に補間する。
-///
-/// # 契約
-/// - 前: `degrees` は度数
-/// - 後: win32k の表による正弦。全ての中間計算は単精度
 fn ef_sin(degrees: f32) -> f32 {
     let neg = negative(degrees);
     let magnitude = if neg { -degrees } else { degrees };
@@ -191,28 +161,16 @@ fn ef_sin(degrees: f32) -> f32 {
 }
 
 /// win32kbase の efCos。efSin(degrees + 90) そのもの。
-///
-/// # 契約
-/// - 前: `degrees` は度数
-/// - 後: win32k の表による余弦。全ての中間計算は単精度
 fn ef_cos(degrees: f32) -> f32 {
     ef_sin(degrees + 90.0)
 }
 
 /// win32kfull の vCosSin が並べる `(cos, sin)`。
-///
-/// # 契約
-/// - 前: `degrees` は度数
-/// - 後: 単位円上の `(cos, sin)` を win32k の表で求めた値
 fn cos_sin(degrees: f32) -> (f32, f32) {
     (ef_cos(degrees), ef_sin(degrees))
 }
 
 /// 3 度未満の弧で使う Taylor 級数の余弦・正弦。win32kfull 0x14032d618 の逐次単精度の規則。
-///
-/// # 契約
-/// - 前: `degrees` は度数
-/// - 後: 単位円上の `(cos, sin)`。級数は 12 次まで
 fn cos_sin_precise(degrees: f32) -> (f32, f32) {
     let input_negative = negative(degrees);
     let magnitude = if input_negative { -degrees } else { degrees };
@@ -260,13 +218,6 @@ fn cos_sin_precise(degrees: f32) -> (f32, f32) {
 }
 
 /// win32kfull の vArctan。tan の表を線形に補間し、八分位の規則で 0..360 度へ写す。
-///
-/// # 契約
-/// - 前: `x` と `y` は楕円の半径で割った方向 (両方 0 でもよい)
-/// - 後: 角度と象限
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(f32, f32) -> (f32, Quadrant))]
 fn v_arctan(x: f32, y: f32) -> (f32, Quadrant) {
     let mut ax = x;
     let mut ay = y;
@@ -313,13 +264,6 @@ fn v_arctan(x: f32, y: f32) -> (f32, Quadrant) {
 }
 
 /// win32kfull の efHalfDiff。整数の `(a-b)/2` を、桁あふれを避ける規則で単精度にする。
-///
-/// # 契約
-/// - 前: `a` と `b` は装置の座標
-/// - 後: `(a-b)/2` の単精度の値
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i32, i32) -> f32)]
 fn ef_half_diff(a: i32, b: i32) -> f32 {
     let half = a.wrapping_shr(1).wrapping_sub(b.wrapping_shr(1));
     let value = f32_from_i32_exact(half);
@@ -333,25 +277,12 @@ fn ef_half_diff(a: i32, b: i32) -> f32 {
 }
 
 /// i64 の下位 32 ビットを符号つきで読む。
-///
-/// # 契約
-/// - 後: 32 ビットで折り返した値
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i64) -> i32)]
 pub(super) const fn wrap_i32(value: i64) -> i32 {
     let [b0, b1, b2, b3, ..] = value.to_le_bytes();
     i32::from_le_bytes([b0, b1, b2, b3])
 }
 
 /// 径の端点から win32k の角度と象限を求める。矩形は API の右と下をそのまま使う (走査の箱の -1 とは違う)。
-///
-/// # 契約
-/// - 前: `(l,t,r,b)` は装置の矩形、`point` は径の上の点
-/// - 後: 中心からの方向の角度と象限
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i64, i64, i64, i64, (i64, i64)) -> (f32, Quadrant))]
 fn radial_angle(l: i64, t: i64, r: i64, b: i64, point: (i64, i64)) -> (f32, Quadrant) {
     let (il, it, ir, ib) = (wrap_i32(l), wrap_i32(t), wrap_i32(r), wrap_i32(b));
     let cy = ef_half_diff(it, ib.wrapping_neg());
@@ -364,12 +295,6 @@ fn radial_angle(l: i64, t: i64, r: i64, b: i64, point: (i64, i64)) -> (f32, Quad
 }
 
 /// 28.4 固定小数点への丸め。win32k の ptlXform と同じく、絶対値で 0.5 を足して床にし、符号を戻す。
-///
-/// # 契約
-/// - 後: 最も近い整数。ちょうど半分は 0 から遠い側
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(f32) -> i64)]
 fn round_fixed(value: f32) -> i64 {
     let magnitude = value.abs();
     let whole = trunc_i32(magnitude);
@@ -381,14 +306,14 @@ fn round_fixed(value: f32) -> i64 {
 
 /// 楕円と丸い角の矩形の形を作る箱の、矩形からの取り方 (guest/roundrgn.golden)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Extent {
+pub(super) enum Reach {
     /// 枠を引く図形: 左上の画素から右下の画素まで。
     Framed,
-    /// 領域と、枠を引かない図形: 左上は一画素の 4 分の 1 外側、右下は [`Extent::Framed`] より一画素の 4 分の 3 内側。
+    /// 領域と、枠を引かない図形: 左上は一画素の 4 分の 1 外側、右下は [`Reach::Framed`] より一画素の 4 分の 3 内側。
     Filled,
 }
 
-impl Extent {
+impl Reach {
     /// 一つの軸の `[lo, hi)` の画素の、28.4 固定小数点の両端 (32 ビットで折り返す)。
     ///
     /// # 契約
@@ -396,12 +321,11 @@ impl Extent {
     /// - 変える: なし
     ///
     /// 篩型で絞らない: 座標はどの値でも (証明 gdi_extent_ends が全ての値を確かめる)
-    #[flux_rs::spec(fn(Self, i32, i32) -> (i32, i32))]
     pub(super) const fn ends(self, lo: i32, hi: i32) -> (i32, i32) {
         let (lo, hi) = (lo.wrapping_mul(16), hi.wrapping_mul(16));
         match self {
-            Extent::Framed => (lo, hi.wrapping_sub(16)),
-            Extent::Filled => (lo.wrapping_sub(4), hi.wrapping_sub(28)),
+            Reach::Framed => (lo, hi.wrapping_sub(16)),
+            Reach::Filled => (lo.wrapping_sub(4), hi.wrapping_sub(28)),
         }
     }
 }
@@ -419,14 +343,7 @@ struct ArcBox {
 
 impl ArcBox {
     /// API の矩形から win32k の EBOX を作る。右と下の画素は箱に入らない。
-    ///
-    /// # 契約
-    /// - 前: `(l,t,r,b)` は装置の座標
-    /// - 後: `extent` の取り方の 28.4 の角と半分のベクトルと中心
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Extent, i64, i64, i64, i64) -> Self)]
-    fn new(extent: Extent, l: i64, t: i64, r: i64, b: i64) -> Self {
+    fn new(extent: Reach, l: i64, t: i64, r: i64, b: i64) -> Self {
         let (ll, rr) = extent.ends(wrap_i32(l), wrap_i32(r));
         let (tt, bb) = extent.ends(wrap_i32(t), wrap_i32(b));
         let (ll, rr, tt, bb) = (i64::from(ll), i64::from(rr), i64::from(tt), i64::from(bb));
@@ -443,15 +360,8 @@ impl ArcBox {
     }
 
     /// 単位円の座標を箱の 28.4 固定小数点へ写す。乗算と加算は単精度で行い、それから整数へ丸める。
-    ///
-    /// # 契約
-    /// - 前: `(x,y)` は単位円の座標
-    /// - 後: 箱へ写した 28.4 の座標
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, (f32, f32)) -> (i64, i64))]
     fn xform(&self, point: (f32, f32)) -> (i64, i64) {
-        let small = |v: i64| f32_from_i32_exact(i32::try_from(v).unwrap_or(i32::MAX));
+        let small = |v: i64| f32_from_i32_exact(i32::clamped(v));
         let (xn, yn) = point;
         let x = small(self.w.0) * xn + small(self.h.0) * yn;
         let y = small(self.w.1) * xn + small(self.h.1) * yn;
@@ -460,24 +370,11 @@ impl ArcBox {
 }
 
 /// 整数の半分のベクトルへ掛ける 1-κ の近似。win32k は 64 ビットの積の上位 32 ビットを算術シフトで取る。
-///
-/// # 契約
-/// - 後: `(value * 0x729d7775) >> 32` (算術シフト)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i64) -> i64)]
 fn inset_magic(value: i64) -> i64 {
-    i64::try_from(i128::from(value).saturating_mul(i128::from(ARC_INSET_MAGIC)) >> 32).unwrap_or(0)
+    i64::clamped(i128::from(value).saturating_mul(i128::from(ARC_INSET_MAGIC)) >> 32)
 }
 
 /// partial 象限の 3 次ベジェ 4 点を単位円上に作る。
-///
-/// # 契約
-/// - 前: `p0` と `p3` は `(cos,sin)`、`a0` と `a3` はその角度
-/// - 後: 始点・2 つの制御点・終点。端点がほぼ同じ方向なら縮退した 4 点
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn((f32, f32), f32, (f32, f32), f32) -> [(f32, f32); 4])]
 fn partial_controls(p0: (f32, f32), a0: f32, p3: (f32, f32), a3: f32) -> [(f32, f32); 4] {
     let (x0, y0) = p0;
     let (x3, y3) = p3;
@@ -497,13 +394,6 @@ fn partial_controls(p0: (f32, f32), a0: f32, p3: (f32, f32), a3: f32) -> [(f32, 
 }
 
 /// partial 象限の点を固定小数点へ写して制御点の列へ足す。列が既にあれば先頭は重ねない。
-///
-/// # 契約
-/// - 前: `chain` は 3n+1 個の制御点
-/// - 後: 4 点のベジェを固定小数点で足した列
-/// - 変える: chain
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut Vec<(i64, i64)>, &ArcBox, (f32, f32), f32, (f32, f32), f32))]
 fn append_partial(chain: &mut Vec<(i64, i64)>, arcbox: &ArcBox, p0: (f32, f32), a0: f32, p3: (f32, f32), a3: f32) {
     let [start, first, second, end] = partial_controls(p0, a0, p3, a3);
@@ -516,38 +406,16 @@ fn append_partial(chain: &mut Vec<(i64, i64)>, arcbox: &ArcBox, p0: (f32, f32), 
 }
 
 /// 28.4 の点へベクトルを足す。
-///
-/// # 契約
-/// - 後: 成分ごとの和。あふれは飽和する
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn((i64, i64), (i64, i64)) -> (i64, i64))]
 const fn fixed_add(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
     (p.0.saturating_add(u.0), p.1.saturating_add(u.1))
 }
 
 /// 28.4 の点からベクトルを引く。
-///
-/// # 契約
-/// - 後: 成分ごとの差。あふれは飽和する
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn((i64, i64), (i64, i64)) -> (i64, i64))]
 const fn fixed_sub(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
     (p.0.saturating_sub(u.0), p.1.saturating_sub(u.1))
 }
 
 /// 全象限の 3 つの点 (2 つの制御点と終点) を整数規則で求める。
-///
-/// # 契約
-/// - 前: `w` と `h` はこの象限の楕円の半分のベクトル
-/// - 後: 反時計回りの象限 `quadrant` の 3 点
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&ArcBox, (i64, i64), (i64, i64), Quadrant) -> [(i64, i64); 3])]
 fn full_quadrant_points(arcbox: &ArcBox, w: (i64, i64), h: (i64, i64), quadrant: Quadrant) -> [(i64, i64); 3] {
     let mw = (inset_magic(w.0), inset_magic(w.1));
     let mh = (inset_magic(h.0), inset_magic(h.1));
@@ -560,28 +428,12 @@ fn full_quadrant_points(arcbox: &ArcBox, w: (i64, i64), h: (i64, i64), quadrant:
 }
 
 /// 全象限の 3 つの点 (2 つの制御点と終点) を整数規則で足す。
-///
-/// # 契約
-/// - 前: `chain` の最後はこの象限の始点
-/// - 後: 反時計回りの象限 `quadrant` の 3 点を足した列
-/// - 変える: chain
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut Vec<(i64, i64)>, &ArcBox, Quadrant))]
 fn append_full_quadrant(chain: &mut Vec<(i64, i64)>, arcbox: &ArcBox, quadrant: Quadrant) {
     chain.extend(full_quadrant_points(arcbox, arcbox.w, arcbox.h, quadrant));
 }
 
 /// 3 次ベジェ 1 区間を平坦化して `chain` へ足す。HFD の返す列は始点を含まない。
-///
-/// # 契約
-/// - 前: `chain` の最後はベジェの始点
-/// - 拒む: 32 ビットの平坦化器の届かない大きさなら `End`
-/// - 後: 始点の次から終点までを足した列
-/// - 変える: chain
-/// - 失敗: 変えうる chain — 始点の次の途中まで足した分が残る
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&str, &mut Vec<(i64, i64)>, [(i64, i64); 4]) -> Result<(), End>)]
 fn append_flat_bezier(api: &'static str, chain: &mut Vec<(i64, i64)>, controls: [(i64, i64); 4]) -> Result<(), End> {
     chain.extend(bezier_flatten_hfd(api, controls)?);
@@ -589,17 +441,7 @@ fn append_flat_bezier(api: &'static str, chain: &mut Vec<(i64, i64)>, controls: 
 }
 
 /// RoundRect の輪郭を 28.4 固定小数点で平坦化する。角は win32k の直径から半径への単精度の換算と最も近い固定小数点への丸めを使う。
-///
-/// # 契約
-/// - 前: `area` は装置の画素の左・上・右・下。`corner` は API の楕円の直径
-/// - 拒む: 32 ビットの平坦化器の届かない大きさなら `End`
-/// - 後: 右辺の上の角の終わりから反時計回りに回る開いた折れ線 (閉路の重ねた最後の点は含まない)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, Extent, [i64; 4], (i32, i32)) -> Result<Vec<(i64, i64)>, End>)]
-pub(super) fn roundrect_geometry(api: &'static str, extent: Extent, [l, t, r, b]: [i64; 4], corner: (i32, i32)) -> Result<Vec<(i64, i64)>, End> {
+pub(super) fn roundrect_geometry(api: &'static str, extent: Reach, [l, t, r, b]: [i64; 4], corner: (i32, i32)) -> Result<Vec<(i64, i64)>, End> {
     let arcbox = ArcBox::new(extent, l, t, r, b);
     let (il, it, ir, ib) = (wrap_i32(l), wrap_i32(t), wrap_i32(r), wrap_i32(b));
     let half_w = ef_half_diff(ir, il);
@@ -609,13 +451,13 @@ pub(super) fn roundrect_geometry(api: &'static str, extent: Extent, [l, t, r, b]
             0.0
         } else {
             let magnitude = value.checked_neg().unwrap_or(i32::MAX).unsigned_abs();
-            let ratio = f32_from_i32_exact(i32::try_from(magnitude).unwrap_or(i32::MAX)) / half;
+            let ratio = f32_from_i32_exact(i32::clamped(magnitude)) / half;
             if ratio > 2.0 { 1.0 } else { ratio * 0.5 }
         }
     };
     let sx = scale(corner.0, half_w);
     let sy = scale(corner.1, half_h);
-    let small = |v: i64| f32_from_i32_exact(i32::try_from(v).unwrap_or(i32::MAX));
+    let small = |v: i64| f32_from_i32_exact(i32::clamped(v));
     let rounded = |v: f32| round_fixed(v);
     let w = (rounded(small(arcbox.w.0) * sx), rounded(small(arcbox.w.1) * sx));
     let h = (rounded(small(arcbox.h.0) * sy), rounded(small(arcbox.h.1) * sy));
@@ -649,18 +491,8 @@ pub(super) struct ArcGeometry {
 }
 
 /// win32k の bPartialArc 相当の制御点を作り、HFD で平坦化する。
-///
-/// # 契約
-/// - 前: 座標は装置の画素。`start` と `end` は中心から径を引く点
-/// - 拒む: 32 ビットの平坦化器の届かない大きさなら `End`
-/// - 後: 反時計回り (角度の増える向き) の弧の制御点と折れ線と中心
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, i64, i64, i64, i64, (i64, i64), (i64, i64)) -> Result<ArcGeometry, End>)]
 pub(super) fn arc_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i64, start: (i64, i64), end: (i64, i64)) -> Result<ArcGeometry, End> {
-    let arcbox = ArcBox::new(Extent::Framed, l, t, r, b);
+    let arcbox = ArcBox::new(Reach::Framed, l, t, r, b);
     let (a0, q0) = radial_angle(l, t, r, b, start);
     let (a1, q1) = radial_angle(l, t, r, b, end);
     let precise = a0 != a1 && (a1 - a0).abs() < FP_3_0;

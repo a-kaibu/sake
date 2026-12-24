@@ -28,7 +28,6 @@ impl Selectors {
     ///
     /// 篩型で絞らない: セレクタはどの 16 ビットの値もありうる
     #[must_use]
-    #[flux_rs::spec(fn(Self, SegReg) -> u16)]
     pub const fn get(self, sreg: SegReg) -> u16 {
         match sreg {
             SegReg::Es => self.es,
@@ -87,7 +86,6 @@ impl Selectors {
 ///
 /// 篩型で絞らない: セレクタはどの 16 ビットの値もありうる
 #[must_use]
-#[flux_rs::spec(fn(u16) -> bool)]
 pub const fn is_empty(selector: u16) -> bool {
     selector <= 3
 }
@@ -98,7 +96,6 @@ pub const fn is_empty(selector: u16) -> bool {
 /// - 後: 空なら 0、他は `selector` @test(returning_from_the_kernel_clears_empty_selectors)
 ///
 /// 篩型で絞らない: セレクタはどの 16 ビットの値もありうる
-#[flux_rs::spec(fn(u16) -> u16)]
 const fn returned(selector: u16) -> u16 {
     if is_empty(selector) { 0 } else { selector }
 }
@@ -162,7 +159,6 @@ impl SegmentLoad {
     ///
     /// 篩型で絞らない: セレクタはどの 16 ビットの値もありうる
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn selector(self) -> u16 {
         self.selector
     }

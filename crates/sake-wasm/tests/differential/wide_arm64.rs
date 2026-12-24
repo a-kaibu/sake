@@ -37,6 +37,8 @@ fn looped_case(seed: u64) -> Case<Cpu> {
 #[test]
 fn arm64_modules_run_the_same_as_the_reference() {
     modules_match::<Arm64>(looped_case);
+    // add x2,x2,x1; b +4 (a standalone block, no repeated rounds).
+    super::wide_module::check_standalone_budget::<Arm64>(&program(&[0x8B01_0042, 0x1400_0001], 1));
 }
 
 /// 命令 `words` の場合。X0 はデータを指し、X1 は `rounds`。

@@ -1,5 +1,8 @@
 //! 裏の面の並びと、窓へ出すこと: Present・GetBackBuffer・追加のスワップチェーン。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, Index, ValueType};
+use crate::win::user32::Hwnd;
 use super::image::{Image, POOL_DEFAULT, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, get_words, load, put_words};
 use super::object::{Kind, new_object, pin};
 use super::resource::give;
@@ -136,15 +139,15 @@ fn show(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain, asked: Sh
 /// - 失敗: 変えうる ctx — 窓へ出した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn present(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target, window, region): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va, Hwnd, Va)) -> Result<Reply, End>)]
+pub(super) fn present(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target, window, region): (ComObject, Va, Va, Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::Present";
-    let device = ctx.dll().device(API, this)?;
+    let device = ctx.dll().device(API, this.0)?;
     if device.lost {
         return Ok(Reply::Return(DEVICELOST));
     }
     let chain = device.chain.clone();
-    show(ctx, API, &chain, [source, target, window, region])
+    show(ctx, API, &chain, [source.get(), target.get(), window.0, region.get()])
 }
 
 /// IDirect3DSwapChain8::Present。
@@ -156,11 +159,11 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target, window
 /// - 失敗: 変えうる ctx — 窓へ出した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn present_chain(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target, window, region): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va, Hwnd, Va)) -> Result<Reply, End>)]
+pub(super) fn present_chain(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target, window, region): (ComObject, Va, Va, Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSwapChain8::Present";
-    let chain = ctx.dll().chain(API, this)?.clone();
-    show(ctx, API, &chain, [source, target, window, region])
+    let chain = ctx.dll().chain(API, this.0)?.clone();
+    show(ctx, API, &chain, [source.get(), target.get(), window.0, region.get()])
 }
 
 /// IDirect3DDevice8::GetBackBuffer。
@@ -172,13 +175,13 @@ pub(super) fn present_chain(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target, 
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_back_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, _kind, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, ValueType, Va)) -> Result<Reply, End>)]
+pub(super) fn get_back_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, _kind, out): (ComObject, Index, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetBackBuffer";
-    if let Some(back) = ctx.dll().device(API, this)?.chain.backs.get(host_len(index)).copied() {
-        return give(ctx, API, back, out);
+    if let Some(back) = ctx.dll().device(API, this.0)?.chain.backs.get(host_len(index.0)).copied() {
+        return give(ctx, API, back, out.get());
     }
-    put_words(ctx, API, out, &[0])?;
+    put_words(ctx, API, out.get(), &[0])?;
     Ok(Reply::Return(INVALIDCALL))
 }
 
@@ -191,11 +194,11 @@ pub(super) fn get_back_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, _kind, 
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_chain_back_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, _kind, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, ValueType, Va)) -> Result<Reply, End>)]
+pub(super) fn get_chain_back_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, _kind, out): (ComObject, Index, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSwapChain8::GetBackBuffer";
-    match ctx.dll().chain(API, this)?.backs.get(host_len(index)).copied() {
-        Some(back) => give(ctx, API, back, out),
+    match ctx.dll().chain(API, this.0)?.backs.get(host_len(index.0)).copied() {
+        Some(back) => give(ctx, API, back, out.get()),
         None => Ok(Reply::Return(INVALIDCALL)),
     }
 }
@@ -209,20 +212,20 @@ pub(super) fn get_chain_back_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, _
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_additional_swap_chain(ctx: &mut Ctx<'_, '_, D3d8>, (this, present, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_additional_swap_chain(ctx: &mut Ctx<'_, '_, D3d8>, (this, present, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CreateAdditionalSwapChain";
-    let focus = ctx.dll().device(API, this)?.chain.window;
-    let words: [u32; PRESENT] = get_words(ctx, API, present)?;
+    let focus = ctx.dll().device(API, this.0)?.chain.window;
+    let words: [u32; PRESENT] = get_words(ctx, API, present.get())?;
     let frame = match settle(words, Purpose::Chain).map_err(|case| unsupported(API, case))? {
         Verdict::Accepted(frame) => frame,
-        Verdict::Refused => return refuse(ctx, API, None, present, out),
-        Verdict::Corrected(count) => return refuse(ctx, API, Some(count), present, out),
+        Verdict::Refused => return refuse(ctx, API, None, present.get(), out.get()),
+        Verdict::Corrected(count) => return refuse(ctx, API, Some(count), present.get(), out.get()),
     };
-    let (chain, _) = build(ctx, API, this, focus, frame)?;
-    let made = new_object(ctx, 1, Some(this), Kind::Chain(chain))?;
-    put_count(ctx, API, present, frame.count)?;
-    put_words(ctx, API, out, &[made])?;
+    let (chain, _) = build(ctx, API, this.0, focus, frame)?;
+    let made = new_object(ctx, 1, Some(this.0), Kind::Chain(chain))?;
+    put_count(ctx, API, present.get(), frame.count)?;
+    put_words(ctx, API, out.get(), &[made])?;
     Ok(Reply::Return(D3D_OK))
 }
 

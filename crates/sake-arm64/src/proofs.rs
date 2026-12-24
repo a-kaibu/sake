@@ -1,10 +1,10 @@
 //! Kani の証明。
 //!
 //! - `*_agree_with_the_model_of_arm`: 整数の計算の命令の実行が、公式の Sail のモデルから Isla が導いた式 (`spec`) と、
-//!   全てのレジスタの値・全てのフラグで同じ答えになる。式は `checks/arm64-oracle/isla.sh` が書き出す。
+//!   全てのレジスタの値・全てのフラグで同じ答えになる。式は `arm64-oracle spec` (checks/arm64-oracle) が書き出す。
 //! - 残りは、Isla の式で示さない命令 (割り算、数え上げ) と、演算の定義そのものを、全ての入力で確かめる。
 //!
-//! 各証明の展開の上限と範囲は `docs/proofs.tsv` に書き、`scripts/ci/kani.py` が照合する。
+//! `sake-ci kani` が解く。
 
 mod spec;
 
@@ -76,72 +76,84 @@ const _: () = {
     }
 };
 
+/// 範囲: ADD・SUB の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ。
 #[kani::proof]
 #[kani::unwind(5)]
 fn sums_agree_with_the_model_of_arm() {
     spec::sums(&any_cpu());
 }
 
+/// 範囲: ADDS・SUBS (CMP・CMN) の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ。
 #[kani::proof]
 #[kani::unwind(5)]
 fn sums_with_flags_agree_with_the_model_of_arm() {
     spec::sums_with_flags(&any_cpu());
 }
 
+/// 範囲: ADC・ADCS・SBC・SBCS の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ。
 #[kani::proof]
 #[kani::unwind(5)]
 fn sums_with_carry_agree_with_the_model_of_arm() {
     spec::sums_with_carry(&any_cpu());
 }
 
+/// 範囲: AND・BIC・EOR・EON・ORR・ORN の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ。
 #[kani::proof]
 #[kani::unwind(5)]
 fn logic_agree_with_the_model_of_arm() {
     spec::logic(&any_cpu());
 }
 
+/// 範囲: ANDS・BICS の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ。
 #[kani::proof]
 #[kani::unwind(5)]
 fn logic_with_flags_agree_with_the_model_of_arm() {
     spec::logic_with_flags(&any_cpu());
 }
 
+/// 範囲: BFM・SBFM・UBFM・EXTR の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ。
 #[kani::proof]
 #[kani::unwind(5)]
 fn bitfields_agree_with_the_model_of_arm() {
     spec::bitfields(&any_cpu());
 }
 
+/// 範囲: MOVK・MOVN・MOVZ の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ。
 #[kani::proof]
 #[kani::unwind(5)]
 fn wide_moves_agree_with_the_model_of_arm() {
     spec::wide_moves(&any_cpu());
 }
 
+/// 範囲: CCMN・CCMP の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ。
 #[kani::proof]
 #[kani::unwind(5)]
 fn conditional_compares_agree_with_the_model_of_arm() {
     spec::conditional_compares(&any_cpu());
 }
 
+/// 範囲: CSEL・CSINC・CSINV・CSNEG の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ。
 #[kani::proof]
 #[kani::unwind(5)]
 fn conditional_selects_agree_with_the_model_of_arm() {
     spec::conditional_selects(&any_cpu());
 }
 
+/// 範囲: ASRV・LSLV・LSRV・RORV の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ。
 #[kani::proof]
 #[kani::unwind(5)]
 fn variable_shifts_agree_with_the_model_of_arm() {
     spec::variable_shifts(&any_cpu());
 }
 
+/// 範囲: RBIT・REV・REV16・REV32 の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ。
 #[kani::proof]
 #[kani::unwind(5)]
 fn reversals_agree_with_the_model_of_arm() {
     spec::reversals(&any_cpu());
 }
 
+/// 範囲: W の MADD・MSUB の、全てのレジスタの値と全てのフラグ。
 #[kani::proof]
 #[kani::unwind(5)]
 #[kani::solver(kissat)]
@@ -149,6 +161,7 @@ fn narrow_products_agree_with_the_model_of_arm() {
     spec::narrow_products(&any_cpu());
 }
 
+/// 範囲: X の MADD・MSUB の、全てのレジスタの値と全てのフラグ。
 #[kani::proof]
 #[kani::unwind(5)]
 #[kani::solver(kissat)]
@@ -156,6 +169,7 @@ fn wide_products_agree_with_the_model_of_arm() {
     spec::wide_products(&any_cpu());
 }
 
+/// 範囲: UMADDL・UMSUBL の、全てのレジスタの値と全てのフラグ。
 #[kani::proof]
 #[kani::unwind(5)]
 #[kani::solver(kissat)]
@@ -167,6 +181,7 @@ fn any_size() -> Size {
     Size::from_sf(kani::any())
 }
 
+/// 範囲: 両方の幅、全ての 64 ビットの値、全てのキャリー。
 #[kani::proof]
 #[kani::unwind(1)]
 fn additions_stay_in_size() {
@@ -214,6 +229,7 @@ fn shifts_match_their_definition() {
     assert!(shifted(Shift::Ror) == bit(value, above % bits));
 }
 
+/// 範囲: 両方の幅、N・immr・imms の全ての 32 ビットの値。
 #[kani::proof]
 #[kani::unwind(7)]
 fn logical_immediates_are_never_zero_or_all_ones() {
@@ -242,6 +258,7 @@ fn leading_bits_match_their_definition() {
     assert!(u64::from(at) != signs || bit(at) != bit(0));
 }
 
+/// 範囲: 両方の幅、符号の有無、全ての 64 ビットの値の組。
 #[kani::proof]
 #[kani::unwind(1)]
 fn divisions_never_panic_and_stay_in_size() {

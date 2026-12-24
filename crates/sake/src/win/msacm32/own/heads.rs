@@ -20,7 +20,6 @@ impl OwnFlow {
     /// - 後: 用意したときの元と先 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (表に無ければ拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Buffers>)]
     pub(in crate::win::msacm32) fn head(&self, at: u32) -> Option<Buffers> {
         self.prepared.get(&at).copied()
     }
@@ -33,7 +32,6 @@ impl OwnFlow {
 /// - 後: 開いた流れ @test(sake::guests acmuser::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
-#[flux_rs::spec(fn(&Ctx<Msacm32>, u32) -> Option<Begun>)]
 fn begun(ctx: &Ctx<'_, '_, Msacm32>, handle: u32) -> Option<Begun> {
     ctx.dll().flows.get(&handle).map(|flow| flow.begun)
 }

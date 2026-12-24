@@ -3,6 +3,8 @@
 //! 答えの表は guest/crypta.golden・guest/cryptw.golden (Windows 実機)。
 
 use super::{Advapi32, Bad, Held, hand_out};
+use crate::win::ctx::Capacity;
+use crate::win::args::{Flags, Hcrypt, ProviderType};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -45,7 +47,6 @@ impl Name {
     /// - 後: 測った名前の種類 @test(sake::guests cryptw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 名前はどの中身でも (比べるだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Option<Name>)]
     const fn of(name: &[u8]) -> Option<Name> {
         match name {
             b"Intel Hardware Cryptographic Service Provider" => Some(Name::Intel),
@@ -73,7 +74,6 @@ pub(super) enum Verdict {
 /// - 後: 名前の無い PROV_RSA_FULL と CRYPT_VERIFYCONTEXT は開く。種類 0 と 999 より上は NTE_BAD_PROV_TYPE、名前の無い PROV_INTEL_SEC は NTE_PROV_TYPE_NOT_DEF、無い名前は NTE_KEYSET_NOT_DEF、旗 0xF0000001 は `BadFlags` @kani(advapi_crypt_verdicts) @test(sake::guests cryptw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類と旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Name, u32, u32) -> Option<Verdict>)]
 pub(super) const fn verdict(name: Name, kind: u32, flags: u32) -> Option<Verdict> {
     match (name, kind, flags) {
         (Name::Default, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT) => Some(Verdict::Open),
@@ -96,9 +96,9 @@ pub(super) const fn verdict(name: Name, kind: u32, flags: u32) -> Option<Verdict
 /// - 失敗: 変えうる ctx — 最後のエラーかハンドルを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Option<Name>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn acquire(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, name: Option<Name>, (out, container, kind, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let verdict = name.filter(|_| container == 0).and_then(|name| verdict(name, kind, flags));
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Option<Name>, (Va, Va, ProviderType, Flags)) -> Result<Reply, End>)]
+fn acquire(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, name: Option<Name>, (out, container, kind, flags): (Va, Va, ProviderType, Flags)) -> Result<Reply, End> {
+    let verdict = name.filter(|_| container.get() == 0).and_then(|name| verdict(name, kind.0, flags.0));
     match verdict.ok_or_else(|| unsupported(api, Advapi32Case::OtherCryptProvider))? {
         Verdict::Open => {
             let handle = ctx.dll_mut().crypt.open(Held::Provider)?;
@@ -106,7 +106,7 @@ fn acquire(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, name: Option<Name
             hand_out(ctx, out, handle)
         }
         Verdict::Refuse(error) => ctx.fail(error, FALSE),
-        Verdict::BadFlags => match ctx.write_or_raise(Va::new(out), &0u32.to_le_bytes())? {
+        Verdict::BadFlags => match ctx.write_or_raise(out, &0u32.to_le_bytes())? {
             Ok(()) => ctx.fail(WinError::BAD_FLAGS, FALSE),
             Err(reply) => Ok(reply),
         },
@@ -120,9 +120,9 @@ fn acquire(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, name: Option<Name
 /// - 失敗: 変えうる ctx — 最後のエラーかハンドルを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn crypt_acquire_context_a(ctx: &mut Ctx<'_, '_, Advapi32>, (out, container, provider, kind, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let name = (provider == 0).then_some(Name::Default);
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, Va, ProviderType, Flags)) -> Result<Reply, End>)]
+pub(super) fn crypt_acquire_context_a(ctx: &mut Ctx<'_, '_, Advapi32>, (out, container, provider, kind, flags): (Va, Va, Va, ProviderType, Flags)) -> Result<Reply, End> {
+    let name = (provider.get() == 0).then_some(Name::Default);
     acquire(ctx, "CryptAcquireContextA", name, (out, container, kind, flags))
 }
 
@@ -133,13 +133,13 @@ pub(super) fn crypt_acquire_context_a(ctx: &mut Ctx<'_, '_, Advapi32>, (out, con
 /// - 失敗: 変えうる ctx — 最後のエラーかハンドルを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn crypt_acquire_context_w(ctx: &mut Ctx<'_, '_, Advapi32>, (out, container, provider, kind, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, Va, ProviderType, Flags)) -> Result<Reply, End>)]
+pub(super) fn crypt_acquire_context_w(ctx: &mut Ctx<'_, '_, Advapi32>, (out, container, provider, kind, flags): (Va, Va, Va, ProviderType, Flags)) -> Result<Reply, End> {
     const API: &str = "CryptAcquireContextW";
-    let name = if provider == 0 {
+    let name = if provider.get() == 0 {
         Some(Name::Default)
     } else {
-        abi::read_wide(ctx.process(), ctx.env(), Va::new(provider), NAME_LIMIT)
+        abi::read_wide(ctx.process(), ctx.env(), provider, NAME_LIMIT)
             .or_unsupported(API, Advapi32Case::UnreadableArgs)?
             .and_then(|name| name.ascii())
             .and_then(|name| Name::of(&name))
@@ -156,7 +156,6 @@ type Block = [u8; 20];
 /// - 後: 番号の SHA-1 (番号ごとに違い、同じ番号ならいつも同じ) @test(random_blocks_differ)
 ///
 /// 篩型で絞らない: 番号はどの値でも (ハッシュを取るだけ)
-#[flux_rs::spec(fn(u64) -> [u8; _])]
 fn block(serial: u64) -> Block {
     Sha1::digest(serial.to_le_bytes()).into()
 }
@@ -168,19 +167,19 @@ fn block(serial: u64) -> Block {
 /// - 失敗: 変えうる ctx — 書く途中で止まる。乱数の番号は書けた後で進める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn crypt_gen_random(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, length, buffer): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, Capacity, Va)) -> Result<Reply, End>)]
+pub(super) fn crypt_gen_random(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, length, buffer): (Hcrypt, Capacity, Va)) -> Result<Reply, End> {
     const API: &str = "CryptGenRandom";
-    if !matches!(ctx.dll().crypt.held.get(&provider), Some(Held::Provider)) {
-        return Bad::of(provider).answer(ctx, API);
+    if !ctx.dll().crypt.is_provider(provider) {
+        return Bad::of(provider.0).answer(ctx, API);
     }
     let mut serial = ctx.dll().crypt.randoms;
-    let mut bytes = vec![0u8; crate::guest::host_len(length)];
+    let mut bytes = vec![0u8; crate::guest::host_len(length.0)];
     for chunk in bytes.chunks_mut(size_of::<Block>()) {
         chunk.iter_mut().zip(block(serial)).for_each(|(byte, random)| *byte = random);
         serial = serial.wrapping_add(1);
     }
-    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(buffer), &bytes).or_fault()?.is_err() {
+    if abi::write_bytes(ctx.process(), ctx.env(), buffer, &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, Advapi32Case::UnwritableRandom));
     }
     ctx.dll_mut().crypt.randoms = serial;

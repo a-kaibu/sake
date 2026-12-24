@@ -33,7 +33,6 @@ impl Single {
     /// - 後: 同じ値。SNaN は静かになる @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (倍精度に全て収まる)
-    #[flux_rs::spec(fn(Single) -> Double)]
     pub(in crate::win) fn double(self) -> Double {
         let widened = ieee::convert(Size::Single, Size::Double, u64::from(self.bits), self.floats.mode);
         Double::kept(widened, self.raised, self.floats)
@@ -47,7 +46,6 @@ impl Double {
     /// - 後: 結果の値で、`raised` に演算の旗を足した旗を持つ @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 結果はどの値でも (載せるだけ)
-    #[flux_rs::spec(fn(Ieee, Raised, Floats) -> Double)]
     const fn kept(result: Ieee, raised: Raised, floats: Floats) -> Double {
         Double { bits: result.bits, raised: raised.with(Raised::sse(result.raised)), floats }
     }
@@ -58,7 +56,6 @@ impl Double {
     /// - 後: MXCSR の丸め方で単精度へ丸めた値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (収まらなければ無限大か 0 へ丸まる)
-    #[flux_rs::spec(fn(Double) -> Single)]
     pub(in crate::win) fn single(self) -> Single {
         let narrowed = ieee::convert(Size::Double, Size::Single, self.bits, self.floats.mode);
         self.floats.single(low32(narrowed.bits)).after(self.raised.with(Raised::sse(narrowed.raised)))
@@ -70,7 +67,6 @@ impl Double {
     /// - 後: 制御語の丸めの方向で単精度へ丸めた値 @test(sake::guests x3dscene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (収まらなければ無限大か 0 へ丸まる)
-    #[flux_rs::spec(fn(Double) -> Single)]
     pub(in crate::win) fn returned(self) -> Single {
         let (bits, raised, _) = F80::from_f64_bits(self.bits).value.to_f32_bits(self.floats.rounding);
         self.floats.single(bits).after(self.raised.with(Raised::x87(raised)))
@@ -82,7 +78,6 @@ impl Double {
     /// - 後: 倍精度へ丸めた平方根。負の値は不定値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (負の値と NaN も規則どおりに計算する)
-    #[flux_rs::spec(fn(Double) -> Double)]
     pub(in crate::win) fn root(self) -> Double {
         Double::kept(ieee::sqrt(Size::Double, self.bits, self.floats.mode), self.raised, self.floats)
     }
@@ -93,7 +88,6 @@ impl Double {
     /// - 後: 符号のビットだけを変えた値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (NaN も符号だけを変える)
-    #[flux_rs::spec(fn(Double) -> Double)]
     pub(in crate::win) const fn flipped(self) -> Double {
         Double { bits: self.bits ^ (1 << 63), ..self }
     }
@@ -104,7 +98,6 @@ impl Double {
     /// - 後: 最も近い倍精度の値で、`raised` と、倍精度で表せなければ不正確の旗を持つ @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 結果はどの値でも (丸めるだけ)
-    #[flux_rs::spec(fn(Rounded, Raised, Floats) -> Double)]
     fn from_wide(result: Rounded, raised: Raised, floats: Floats) -> Double {
         let (bits, inexact, _) = result.value.to_f64_bits(Rounding::Nearest);
         Double { bits, raised: raised.with(Raised::sse(result.raised.with(inexact))), floats }
@@ -117,7 +110,6 @@ impl Double {
     /// - 後: 答えの全ての桁に届く π で簡約し、倍精度へ丸めた値。無限大は不定値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (範囲の外は拒む)
-    #[flux_rs::spec(fn(Double, Function) -> Result<Double, HugeAngle>)]
     pub(in crate::win) fn trig(self, function: Function) -> Result<Double, HugeAngle> {
         let angle = F80::from_f64_bits(self.bits).value;
         match angle.trig_by(Pi::Full, function, Rounding::Nearest) {
@@ -132,7 +124,6 @@ impl Double {
     /// - 後: 象限まで決めた逆正接 atan2(self, x) を倍精度へ丸めた値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (0 と無限大と NaN も規則どおりに計算する)
-    #[flux_rs::spec(fn(Double, Double) -> Double)]
     pub(in crate::win) fn angle_from(self, x: Double) -> Double {
         let [y, x_value] = [self, x].map(|side| F80::from_f64_bits(side.bits).value);
         Double::from_wide(x_value.atan2(y, Rounding::Nearest), self.raised.with(x.raised), self.floats)
@@ -144,7 +135,6 @@ impl Double {
     /// - 後: atan2(√((1-x)(1+x)), x) を倍精度へ丸めた値。1 より大きい絶対値は不定値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (範囲の外は不定値)
-    #[flux_rs::spec(fn(Double) -> Double)]
     pub(in crate::win) fn arc_cosine(self) -> Double {
         let (extended, nearest) = (Precision::Extended, Rounding::Nearest);
         let one = F80::from_i64(1);

@@ -1,13 +1,18 @@
 //! 参照機の表示モードの表と、IDirectDraw の EnumDisplayModes の列挙。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, Flags, Param};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::DdrawCase;
 use crate::win::ctx::Ctx;
 use super::Ddraw;
-use super::api::{DDSD_HEIGHT, DDSD_WIDTH, DD_OK, DESC_LEN, E_INVALIDARG, device, read_word, read_words};
+use super::api::{DDSD_HEIGHT, DDSD_WIDTH, DD_OK, E_INVALIDARG, read_word, read_words};
+use super::desc::DESC_LEN;
+use super::faces::DrawVersion;
+use super::refs::draw_version;
 use super::query::{DescForm, mode_desc};
 
 const API_MODES: &str = "IDirectDraw7::EnumDisplayModes";
@@ -60,7 +65,6 @@ impl Refresh {
     /// - 後: DDEDM_REFRESHRATES があれば `Each`、無ければ `Unasked` @kani(ddraw_mode_flags)
     ///
     /// 篩型で絞らない: 旗はどの値でも (照らすだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Refresh>)]
     pub(super) const fn of_flags(flags: u32) -> Option<Self> {
         match flags {
             0 | 2 => Some(Self::Unasked),
@@ -76,7 +80,6 @@ impl Refresh {
     /// - 後: `Unasked` なら 0 の一つ、`Each` なら [`RATES`] @test(sake::guests ddrate::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 二つの値のどちらでも (表を選ぶだけ)
-    #[flux_rs::spec(fn(Refresh) -> &[u32])]
     const fn rates(self) -> &'static [u32] {
         match self {
             Self::Unasked => &[0],
@@ -103,7 +106,6 @@ pub struct Listing {
 /// - 後: モードの順に、モードごとにレートの並びの順 @test(sake::guests ddrate::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(usize, Refresh) -> Option<((u32, u32, u32), u32)>)]
 fn mode_at(next: usize, refresh: Refresh) -> Option<((u32, u32, u32), u32)> {
     let rates = refresh.rates();
     let mode = MODES.get(next.checked_div(rates.len())?)?;
@@ -118,7 +120,6 @@ fn mode_at(next: usize, refresh: Refresh) -> Option<((u32, u32, u32), u32)> {
 /// - 後: `from` 以上で大きさの合う最も小さい番号 @test(sake::guests ddvideo::the_default_host_matches_windows) @kani(ddraw_next_mode)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Refresh, Option<(u32, u32)>, usize) -> Option<(usize, ((u32, u32, u32), u32))>)]
 pub(super) fn next_mode(refresh: Refresh, size: Option<(u32, u32)>, from: usize) -> Option<(usize, ((u32, u32, u32), u32))> {
     let mut at = from;
     loop {
@@ -139,7 +140,6 @@ pub(super) fn next_mode(refresh: Refresh, size: Option<(u32, u32)>, from: usize)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(usize, Listing, u32, u32) -> Result<Reply, End>)]
 fn call_mode(next: usize, listing: Listing, target: u32, context: u32) -> Result<Reply, End> {
     let Some((at, (mode, rate))) = next_mode(listing.refresh, listing.size, next) else {
         return Ok(Reply::Return(DD_OK));
@@ -175,59 +175,29 @@ fn mode_filter(ctx: &mut Ctx<'_, '_, Ddraw>, desc: u32) -> Result<Result<Option<
     }
 }
 
+/// EnumDisplayModes。記述の形は呼んだ版で決まる ([`DescForm`])。
+///
 /// # 契約
-/// - 拒む: DirectDraw 本体でない、旗と絞り込みの記述の両方のある列挙、[`mode_filter`] か [`enum_modes_as`] の拒むものなら `End`
-/// - 後: 実機どおり参照機のモード (記述が幅と高さで絞り込めば合うものだけ) を小さい順に全部呼び返す。旗 1 ならモードごとにリフレッシュレートの順。呼び返しが NULL か記述の大きさが DDSURFACEDESC2 でなければ E_INVALIDARG。
+/// - 拒む: DirectDraw 本体でない、[`Refresh::of_flags`] の知らない旗、旗と絞り込みの記述の両方のある列挙、IDirectDraw7 でない版の絞り込みの記述、[`mode_filter`] の拒むものなら `End`
+/// - 後: 実機どおり参照機のモード (記述が幅と高さで絞り込めば合うものだけ) を小さい順に全部、版の形の記述で呼び返す。旗 1 ならモードごとにリフレッシュレートの順。呼び返しが NULL か記述の大きさが DDSURFACEDESC2 でなければ E_INVALIDARG。
 ///   実機は呼び返しが 0 を返しても止めない (ddenum.golden の edm-stop-n) @test(sake::guests ddenum::the_default_host_matches_windows) @test(sake::guests ddrate::the_default_host_matches_windows) @test(sake::guests ddvideo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記述を読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn enum_display_modes(ctx: &mut Ctx<'_, '_, Ddraw>, args: (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let (this, flags, desc, context, target) = args;
-    if flags != 0 || desc == 0 || target == 0 {
-        return enum_modes_as(ctx, args, DescForm::Second);
-    }
-    device(ctx.dll(), API_MODES, this)?;
-    match mode_filter(ctx, desc)? {
-        Ok(size) => call_mode(0, Listing { refresh: Refresh::Unasked, size, form: DescForm::Second }, target, context),
-        Err(reply) => Ok(reply),
-    }
-}
-
-/// IDirectDraw4 の EnumDisplayModes。記述の形は DDSURFACEDESC2 で、絞り込みの記述は Windows で測っていない。
-///
-/// # 契約
-/// - 拒む: [`enum_modes_as`] の拒むもの
-/// - 後: DDSURFACEDESC2 の記述での [`enum_modes_as`] @test(sake::guests ddrate::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Ddraw>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn enum_modes_second(ctx: &Ctx<'_, '_, Ddraw>, args: (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    enum_modes_as(ctx, args, DescForm::Second)
-}
-
-/// 記述の形 `form` での EnumDisplayModes。
-///
-/// # 契約
-/// - 拒む: DirectDraw 本体でないか、絞り込みの記述か [`Refresh::of_flags`] の知らない旗があれば `End`
-/// - 後: [`enum_display_modes`] と同じ列挙を `form` の記述で渡す @test(sake::guests ddrate::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Ddraw>, (u32, u32, u32, u32, u32), DescForm) -> Result<Reply, End>)]
-pub(super) fn enum_modes_as(ctx: &Ctx<'_, '_, Ddraw>, (this, flags, desc, context, target): (u32, u32, u32, u32, u32), form: DescForm) -> Result<Reply, End> {
-    device(ctx.dll(), API_MODES, this)?;
-    if target == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va, Param, Va)) -> Result<Reply, End>)]
+pub(super) fn enum_display_modes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, context, target): (ComObject, Flags, Va, Param, Va)) -> Result<Reply, End> {
+    let version = draw_version(ctx.dll(), API_MODES, this.0)?;
+    if target.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    match Refresh::of_flags(flags) {
-        Some(refresh) if desc == 0 => call_mode(0, Listing { refresh, form, size: None }, target, context),
-        Some(_) | None => Err(unsupported(API_MODES, DdrawCase::EnumFlagsOrFilter)),
+    let refresh = Refresh::of_flags(flags.0).ok_or(unsupported(API_MODES, DdrawCase::EnumFlagsOrFilter))?;
+    if desc.get() != 0 && (flags.0 != 0 || version != DrawVersion::Seventh) {
+        return Err(unsupported(API_MODES, DdrawCase::EnumFlagsOrFilter));
+    }
+    match mode_filter(ctx, desc.get())? {
+        Ok(size) => call_mode(0, Listing { refresh, size, form: version.surface().form() }, target.get(), context.0),
+        Err(reply) => Ok(reply),
     }
 }
 
@@ -240,7 +210,9 @@ pub(super) fn enum_modes_as(ctx: &Ctx<'_, '_, Ddraw>, (this, flags, desc, contex
 /// - 失敗: 何も変えない @test(sake::guests ddenum::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u32, usize, Listing, u32) -> Result<Reply, End>)]
 pub fn enum_modes_returned(target: u32, context: u32, next: usize, listing: Listing, _result: u32) -> Result<Reply, End> {
     call_mode(next, listing, target, context)
 }
+
+#[cfg(kani)]
+mod proofs;

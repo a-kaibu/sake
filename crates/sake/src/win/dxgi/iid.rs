@@ -298,7 +298,6 @@ impl Iid {
     /// - 後: 表の名前 @test(sake::guests d3d11device::the_default_host_matches_windows) @test(every_name_is_found_once)
     ///
     /// 篩型で絞らない: IID はどのバイト列でも (表を引くだけ)
-    #[flux_rs::spec(fn(&[u8; _]) -> Option<Iid>)]
     pub(in crate::win) fn of(bytes: &[u8; 16]) -> Option<Iid> {
         NAMES.iter().find(|(known, _)| known == bytes).map(|(_, name)| *name)
     }

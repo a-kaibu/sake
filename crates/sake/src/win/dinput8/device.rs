@@ -30,6 +30,7 @@ const EXCLUSIVE: u32 = 1;
 const NONEXCLUSIVE: u32 = 2;
 const FOREGROUND: u32 = 4;
 const BACKGROUND: u32 = 8;
+const NOWINKEY: u32 = 0x10;
 
 /// 協調レベル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -121,7 +122,6 @@ pub(crate) enum Before {
 /// - 後: dinput.dll は、他の装置を取得していなくて DISCL_FOREGROUND なら 0、他は ERROR_INVALID_HANDLE。dinput8.dll は、DISCL_FOREGROUND かプロセスで初めての取得なら 0、他は変えない @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_last_errors)
 ///
 /// 篩型で絞らない: どの組でも (場合を分けるだけ)
-#[flux_rs::spec(fn(Before, bool) -> Option<WinError>)]
 pub(crate) const fn error_after_acquire(before: Before, foreground: bool) -> Option<WinError> {
     match (before, foreground) {
         (Before::Classic { others: false } | Before::Eight { .. }, true) | (Before::Eight { first: true }, false) => Some(WinError::SUCCESS),
@@ -137,7 +137,6 @@ pub(crate) const fn error_after_acquire(before: Before, foreground: bool) -> Opt
 /// - 後: dinput.dll の、取得していた装置の解放だけが ERROR_INVALID_HANDLE にする @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_last_errors)
 ///
 /// 篩型で絞らない: 答えはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Edition, u32) -> Option<WinError>)]
 pub(crate) const fn error_after_unacquire(edition: Edition, result: u32) -> Option<WinError> {
     match edition {
         Edition::Classic if result == DI_OK => Some(WinError::INVALID_HANDLE),
@@ -159,18 +158,18 @@ pub(crate) enum LevelAnswer {
 /// SetCooperativeLevel(`hwnd`, `flags`) の答え (取得している装置は別に断る)。
 ///
 /// # 契約
-/// - 拒む: DISCL_EXCLUSIVE | DISCL_FOREGROUND、DISCL_NOWINKEY と知らない旗は `Unmeasured`
-/// - 後: 排他の二つの旗のちょうど一つと、前面の二つの旗のちょうど一つでなければ DIERR_INVALIDPARAM。DISCL_EXCLUSIVE | DISCL_BACKGROUND は E_NOTIMPL。DISCL_FOREGROUND の NULL のウィンドウは E_HANDLE。他はその協調レベル @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_cooperative_level)
+/// - 拒む: DISCL_EXCLUSIVE と DISCL_FOREGROUND の組は `Unmeasured`
+/// - 後: 排他の二つの旗のちょうど一つと、前面の二つの旗のちょうど一つと、DISCL_NOWINKEY の有無だけでなければ DIERR_INVALIDPARAM。DISCL_NONEXCLUSIVE | DISCL_BACKGROUND の他の NULL のウィンドウは E_HANDLE。DISCL_BACKGROUND と DISCL_EXCLUSIVE か DISCL_NOWINKEY の組は E_NOTIMPL。他はその協調レベルで、DISCL_NOWINKEY は装置の状態にもウィンドウに届くキーにも出ない (止めるのはシェルのキーで、ゲストから見えない) @test(sake::guests dinputlevel::the_default_host_matches_windows) @kani(dinput_cooperative_level)
 ///
 /// 篩型で絞らない: 旗とハンドルはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Hwnd, u32) -> LevelAnswer)]
 pub(crate) const fn level(hwnd: Hwnd, flags: u32) -> LevelAnswer {
-    if flags & !(EXCLUSIVE | NONEXCLUSIVE | FOREGROUND | BACKGROUND) != 0 {
-        return LevelAnswer::Unmeasured;
+    if flags & !(EXCLUSIVE | NONEXCLUSIVE | FOREGROUND | BACKGROUND | NOWINKEY) != 0 {
+        return LevelAnswer::Fail(DIERR_INVALIDPARAM);
     }
     match (flags & (EXCLUSIVE | NONEXCLUSIVE), flags & (FOREGROUND | BACKGROUND)) {
-        (NONEXCLUSIVE, BACKGROUND) => LevelAnswer::Set(Level::Background),
-        (NONEXCLUSIVE, FOREGROUND) if hwnd.0 == 0 => LevelAnswer::Fail(E_HANDLE),
+        (NONEXCLUSIVE, BACKGROUND) if flags & NOWINKEY == 0 => LevelAnswer::Set(Level::Background),
+        (NONEXCLUSIVE, BACKGROUND) => LevelAnswer::Fail(DIERR_UNSUPPORTED),
+        (EXCLUSIVE | NONEXCLUSIVE, FOREGROUND | BACKGROUND) if hwnd.0 == 0 => LevelAnswer::Fail(E_HANDLE),
         (NONEXCLUSIVE, FOREGROUND) => LevelAnswer::Set(Level::Foreground(hwnd)),
         (EXCLUSIVE, BACKGROUND) => LevelAnswer::Fail(DIERR_UNSUPPORTED),
         (EXCLUSIVE, FOREGROUND) => LevelAnswer::Unmeasured,
@@ -187,7 +186,6 @@ impl Device {
     /// # 契約
     /// - 拒む: DISCL_FOREGROUND の協調レベルでなければ `None`
     /// - 後: DISCL_FOREGROUND のウィンドウ @kani(dinput_device_steps)
-    #[flux_rs::spec(fn(&Self) -> Option<Hwnd>)]
     pub(crate) const fn window(&self) -> Option<Hwnd> {
         match self.level {
             Level::Foreground(hwnd) => Some(hwnd),
@@ -201,7 +199,6 @@ impl Device {
     /// - 後: 取得していなければ `Idle`、前面に結び付いた取得の後で協調レベルのウィンドウが活性でなくなったか無くなっていれば `Lost`、他は `Acquired` @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
     ///
     /// 篩型で絞らない: 回数はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, Front) -> Standing)]
     pub(crate) const fn standing(&self, front: Front) -> Standing {
         match self.hold {
             Hold::Idle => Standing::Idle,
@@ -290,7 +287,6 @@ impl Device {
     /// - 後: 据えた形と、取得したときまでに届いたキーの出来事の数 @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, Front, u32) -> Result<(Layout, u64), u32>)]
     pub(crate) const fn readable(&self, front: Front, size: u32) -> Result<(Layout, u64), u32> {
         match (self.standing(front), self.format) {
             (Standing::Idle, _) => Err(DIERR_NOTACQUIRED),

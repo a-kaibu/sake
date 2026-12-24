@@ -17,8 +17,8 @@ kome には手を入れない (依存を持たず `no_std` のまま)。kome の
 sake の実行統括が kome を呼ぶ所で取る。
 
 計測しない実行の費用は 0。実行器の定数 `Executor::METERED` が偽 (`Reference`・`Translator`) なら、観測の
-関数 (`run/observe.rs`) は最初の文で戻り、出来事を作らない (定数なので最適化で消える)。lint
-`meter-frames` が全ての観測の関数の最初の文を確かめる。
+関数 (`run/observe.rs`) は最初の文で戻り、出来事を作らない (定数なので最適化で消える)。観測の関数を足すときも
+最初の文をこれにする。
 
 ## 使い方
 
@@ -47,12 +47,12 @@ $P report v8.sakeprof
 - `run` の選択肢: `--engine reference|baseline|optimizing`、`--every <命令の数>` (標本の間隔、既定 10000)、
   `--no-guest` (標本を取らない)、`--args <型,…>` (`モジュール!名前`、`*` は何にでも合う。大小を区別しない)、
   `--args-limit <回数>` (一つの API ごと、既定 16)、`--root <C:\ にするディレクトリ>`、`--steps <上限>`、
-  `--codepage 932|1252`、`--screen 1024x768|1280x720`、`--bench` (ベンチの台本に答える。台本の終わりは終了コード 0)、`--input <入力の台本>` (sake の記録の
+  `--codepage 932|1252`、`--screen 1024x768|800x600|1280x720`、`--bench` (ベンチの台本に答える。台本の終わりは終了コード 0)、`--input <入力の台本>` (sake の記録の
   `input <ナノ秒> <入力>` の行を並べたテキスト。`#` の行は読まない。書いた時刻に届く)、`--scenes <場面の台本> --shots <ディレクトリ>`
-  (記録した画面に着くまで動かして止まり、報告 report.txt と着いた画面を置く。台本は `scripts/ci/trial_scenes.py program docs/trial-scenes/<sha>` が
+  (記録した画面に着くまで動かして止まり、報告 report.txt と着いた画面を置く。台本は `sake-trials stages <sha>` が
   作る。台本の終わりは終了コード 0)、`--record <sake の記録>`
   (ホストとのやり取りを sake-trace に書く)、`--virtual-clock` (時計を実時間でなく命令の数と眠りだけで進める。1 命令
-  10 ナノ秒、壁時計は 2026-01-01 から。同じ実行は毎回同じ数になり、実ゲームの継続ベンチ scripts/ci/trials.sh が使う)。
+  10 ナノ秒、互換層がゲストの代わりに写した画素一つが 1 ナノ秒、壁時計は 2026-01-01 から。同じ実行は毎回同じ数になり、実ゲームの継続ベンチ (crates/sake-trials) が使う)。
   ゲストの標準出力と終了コードは計測しない `sake run` と同じ。標本は同じスレッドが `--every` 命令を実行するたびに
   取り直し、短い実行が続いても間隔を守る。起動 (イメージと DLL を結ぶ) で止まった実行も終わり方が記録に残る。
 - `replay` は sake の記録を再生しながら計測する。記録は実行器を照らすので、記録したときと同じ `--engine` で。
@@ -164,15 +164,14 @@ event <実時間 ns> <仮想の時刻 ns> <種類> …
 ## 確保の数
 
 `sake prof run` は大域のアロケータを包み (`crates/sake-prof/src/alloc.rs`、unsafe は
-docs/exceptions.toml に載せる)、枠ごとの確保のバイト数と回数を数える。Node の記録は確保を数えない
+architecture.toml が許す)、枠ごとの確保のバイト数と回数を数える。Node の記録は確保を数えない
 (Rust 側の確保の経路はネイティブと同じなので、確保はネイティブの記録で読む)。
 
-## 約束 (lint)
+## 約束
 
-- `meter-frames`: 製品のコードは、関数の中で入った枠を同じ関数の中で同じ数だけ閉じる。`Phase`・`Gauge`・
+- 製品のコードは、関数の中で入った枠を同じ関数の中で同じ数だけ閉じる。`Phase`・`Gauge`・
   `InputKind`・`Fallback`・`BlockExit` の `ALL` は全てどこかで使う。`run/observe.rs` の self を取る関数は
   最初の文が `if !X::METERED`。計測器へ出来事・引数・実装していない import・数を渡す呼び出しは sake では
   `run/observe.rs` にだけ書く。
-- `contracts`: `&mut dyn Meter` のような範囲の外の trait の object の上のメソッドは、その引数を変えうると読む。
 - 実行器 (`Executor`) は計測器を持つか (`meter`)、計測するか (`METERED`)、翻訳の数 (`counts`) を必ず答える
   (既定の実装を持たない。新しい実行器が計測器を落とすとコンパイルできない)。

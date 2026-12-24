@@ -6,7 +6,7 @@
  * - テクスチャの標本 (拡大・縮小・段・座標の折り返し)。
  * - 混ぜ方、書く要素、深さとステンシル、切り抜きの矩形。
  *
- * シェーダーは guest/d3d11draw.asm。描いた先を staging へ写し、語かその畳んだ値 (FNV-1a) を書く。
+ * シェーダーは guest/d3d11draw_shaders.h。描いた先を staging へ写し、語かその畳んだ値 (FNV-1a) を書く。
  */
 #include "d3d11.h"
 #include "d3d11draw_shaders.h"

@@ -16,6 +16,7 @@ use crate::guest::{Va, host_len};
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::args::{DataLength, Flags};
 use crate::win::crypt32::base64::{self, Alphabet};
 use crate::win::crypt32::hex::{self, Columns};
 use crate::win::crypt32::{Crypt32, PERCENT_ESCAPE, STRICT, needs};
@@ -79,7 +80,6 @@ const HEX_ASCII_ADDRESS: (u32, Attempt) = (0xB, Attempt::Columns(Columns { addre
 /// - 後: `-` と `_` は BASE64URI、他は標準の字 @test(the_first_mark_chooses_the_alphabet) @test(sake::guests cryptgrid::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<Alphabet>)]
 fn marked(text: &[u8]) -> Option<Alphabet> {
     text.iter().find_map(|unit| match unit {
         b'-' | b'_' => Some(Alphabet::Url),
@@ -94,7 +94,6 @@ fn marked(text: &[u8]) -> Option<Alphabet> {
 /// - 後: `strict` は頼まれた字だけ。他は印の字を選び (無ければ頼まれた字)、BASE64URI の字の次は標準の字 @kani(crypt_decode_attempts) @test(the_first_mark_chooses_the_alphabet)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(Alphabet, Option<Alphabet>, bool) -> &[(u32, Attempt)])]
 const fn alphabets(requested: Alphabet, marked: Option<Alphabet>, strict: bool) -> &'static [(u32, Attempt)] {
     const EITHER: [(u32, Attempt); 2] = [URL_TRY, STANDARD_TRY];
     let chosen = match marked {
@@ -114,7 +113,6 @@ const fn alphabets(requested: Alphabet, marked: Option<Alphabet>, strict: bool) 
 /// - 後: 知らない書式と旗は空。BASE64_ANY は見出し・BASE64・BASE64URI、ANY はその後に BINARY、HEX_ANY は HEXADDR・HEXASCIIADDR・HEX・HEXASCII @kani(crypt_decode_attempts) @test(sake::guests cryptdec::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (決まった表を選ぶだけ)
-#[flux_rs::spec(fn(u32, Option<Alphabet>) -> &[(u32, Attempt)])]
 const fn attempts(flags: u32, marked: Option<Alphabet>) -> &'static [(u32, Attempt)] {
     const ANY: [(u32, Attempt); 4] = [(0, Attempt::Header), STANDARD_TRY, URL_TRY, (BINARY, Attempt::Binary)];
     const HEX_ANY: [(u32, Attempt); 4] = [HEX_ADDRESS, HEX_ASCII_ADDRESS, (4, Attempt::Hex), HEX_ASCII];
@@ -159,7 +157,6 @@ impl Reading {
     /// - 後: 一バイトも無い、読めなかった答え @test(sake::guests cryptdec::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 書式の番号はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
     const fn failed(used: u32) -> Self {
         Reading { bytes: Vec::new(), whole: false, used, skipped: 0, stumbled: true }
     }
@@ -172,7 +169,6 @@ impl Reading {
 /// - 後: `mark` が続く最初の位置 @test(sake::guests cryptline::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8], &[u8]) -> Option<usize>)]
 fn found(text: &[u8], mark: &[u8]) -> Option<usize> {
     (0..text.len()).find(|at| text.get(*at..).is_some_and(|rest| rest.starts_with(mark)))
 }
@@ -183,7 +179,6 @@ fn found(text: &[u8], mark: &[u8]) -> Option<usize> {
 /// - 後: 終わりの `-` を [`EXTRA_DASHES`] 個まで除いた `text` @test(two_dashes_before_a_header_belong_to_it)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> &[u8])]
 fn without_extra(text: &[u8]) -> &[u8] {
     let mut rest = text;
     for _ in 0..EXTRA_DASHES {
@@ -199,7 +194,6 @@ fn without_extra(text: &[u8]) -> &[u8] {
 /// - 後: 最初の BEGIN の見出しの後ろから、その後の最初の END の見出しの前まで。どちらも [`without_extra`] @test(sake::guests cryptline::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<(&[u8], usize)>)]
 fn between_headers(text: &[u8]) -> Option<(&[u8], usize)> {
     let begin = found(text, BEGIN)?;
     let name = text.get(begin.saturating_add(BEGIN.len())..)?;
@@ -215,7 +209,6 @@ fn between_headers(text: &[u8]) -> Option<(&[u8], usize)> {
 /// - 後: 番地か字の列のある十六進は、終わりが一つのバイトだけの HEXASCII の他は `stumbled` @test(sake::guests cryptdec::the_default_host_matches_windows) @test(sake::guests cryptgrid::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(u32, Attempt, &[u8], bool) -> Reading)]
 fn read(used: u32, attempt: Attempt, text: &[u8], strict: bool) -> Reading {
     match attempt {
         Attempt::Header => match between_headers(text) {
@@ -282,8 +275,8 @@ enum Raw {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Crypt32>, (Va, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End>)]
-fn string_to_binary_a(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Crypt32>, (Va, DataLength, Flags, Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn string_to_binary_a(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, DataLength, Flags, Va, Va, Va, Va)) -> Result<Reply, End> {
     string_to_binary(ctx, "CryptStringToBinaryA", Encoding::Ansi, args)
 }
 
@@ -296,8 +289,8 @@ fn string_to_binary_a(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, u32, u32, u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Crypt32>, (Va, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End>)]
-fn string_to_binary_w(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Crypt32>, (Va, DataLength, Flags, Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn string_to_binary_w(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, DataLength, Flags, Va, Va, Va, Va)) -> Result<Reply, End> {
     string_to_binary(ctx, "CryptStringToBinaryW", Encoding::Wide, args)
 }
 
@@ -344,14 +337,14 @@ fn source(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding: Encoding,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Crypt32>, &str, Encoding, (Va, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Crypt32>, &str, Encoding, (Va, DataLength, Flags, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn string_to_binary(
-    ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding: Encoding, (text, count, flags, bytes, size, skipped, used): (Va, u32, u32, u32, Va, u32, u32),
+    ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding: Encoding, (text, count, flags, bytes, size, skipped, used): (Va, DataLength, Flags, Va, Va, Va, Va),
 ) -> Result<Reply, End> {
     if text.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let source = match source(ctx, api, encoding, text, count, flags)? {
+    let source = match source(ctx, api, encoding, text, count.0, flags.0)? {
         Ok(Some(source)) => source,
         Ok(None) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
         Err(reply) => return Ok(reply),
@@ -360,13 +353,13 @@ fn string_to_binary(
         Ok(capacity) => host_len(capacity),
         Err(reply) => return Ok(reply),
     };
-    let outputs = Outputs { bytes: (bytes != 0).then_some(Va::new(bytes)), size, skipped, used };
+    let outputs = Outputs { bytes: (bytes.get() != 0).then_some(bytes), size, skipped: skipped.get(), used: used.get() };
     let mut error = None;
-    for &(number, attempt) in attempts(flags, marked(&source.text)) {
+    for &(number, attempt) in attempts(flags.0, marked(&source.text)) {
         if attempt == Attempt::Binary {
             return binary(ctx, &source, outputs, capacity, error);
         }
-        let reading = read(number, attempt, &source.text, flags & STRICT != 0);
+        let reading = read(number, attempt, &source.text, flags.0 & STRICT != 0);
         let fits = outputs.bytes.is_none() || reading.bytes.len() <= capacity;
         let partial = matches!(attempt, Attempt::Hex | Attempt::Columns(_));
         if let Some(place) = outputs.bytes
@@ -405,9 +398,8 @@ fn binary(ctx: &mut Ctx<'_, '_, Crypt32>, source: &Source, outputs: Outputs, cap
     let Some(place) = outputs.bytes else {
         return finished(ctx, outputs, [source.text.len(), 0, host_len(BINARY)], error);
     };
-    let at = ctx.at();
     let copied = if let Some(from) = from {
-        match abi::read_vec(ctx.process(), ctx.env(), from, capacity).or_raise(at)? {
+        match ctx.read_vec_or_raise(from, capacity)? {
             Ok(copied) => copied,
             Err(reply) => return Ok(reply),
         }

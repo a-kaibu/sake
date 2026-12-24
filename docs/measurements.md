@@ -141,8 +141,7 @@ IMUL (二つ・三つのオペランド) や MUL・DIV のように Guest SSA �
 | compute のブロックの呼び出し | 1,378 | 1,618 |
 | compute の実行 (交互に 3 回、中央値) | 28.1 ms | 25.4 ms |
 
-残りの 40,681 回の大半は IMUL (32,360 回) と MUL・DIV (5,994 回) で、持ち上げるのは E3 の仕事
-(docs/ssa-ops.toml)。
+残りの 40,681 回の大半は IMUL (32,360 回) と MUL・DIV (5,994 回) で、持ち上げるのは E3 の仕事。
 
 ## 演算の口を演算ごとにする (E2 の呼び出し境界の特殊化、2026-11-28)
 
@@ -163,7 +162,7 @@ IMUL (二つ・三つのオペランド) や MUL・DIV のように Guest SSA �
 compute のプロファイル (5 回の実行) で、sake の翻訳 (Guest SSA、Wasm の書き出し) が約 2 割、V8 の
 module の読み込みとブロックの初めての呼び出し (V8 が関数を遅れて訳す) が約 1.7 割、ブロックのコード
 そのものが約 2.3 割、演算の口が約 4% だった。翻訳の速さと Wasm の大きさ (一つのメモリのアクセスの
-照合が約 30 の Wasm の命令) が次の候補で、IMUL・MUL・DIV の持ち上げは E3 (docs/ssa-ops.toml)。
+照合が約 30 の Wasm の命令) が次の候補で、IMUL・MUL・DIV の持ち上げは E3。
 
 ## つなぎの表を一つの module に持たせる (翻訳と V8 の読み込み、2026-11-28)
 
@@ -223,7 +222,7 @@ lint link-table-owner は、ブロックの module・wasmi・JavaScript のど�
 8 回にした (`COLD_RUNS`)。16 回では compute の実行が戻り始める。headless の演算の import の呼び出しは
 1,252 から 0 に、compute のブロックの呼び出しは 1,618 から 1,041 になった (最適化の段のブロックは初めから
 つながる)。製品の形が冷たい入口を数えない・baseline を経る形に戻る・持ち上げない命令で始まるブロックを区切らない、の
-どれでも docs/guards.toml の cold-entries に挙げた試験が落ちる。
+どれでも sake-wasm の試験 (differential の cold と tier) が落ちる。
 
 この後の compute のプロファイル (30 回の実行) では、翻訳 (最適化の段の書き出し 9.0%・簡約 7.4%・
 持ち上げ 0.8%) が約 1.8 割、V8 の `Module`・`Instance`・`compile`・`Table.set` が合わせて約 7.6% になった。
@@ -347,7 +346,7 @@ profiler なしの経過時間 (9 プロセス × 2〜4 回目、27 観測の中
 
 **初回は 1 割に届かない**: 新しいプロセスの初回 run では、V8 の compile・instantiate・lazy compile が主スレッドの約 41% を占める (V8 trace、3 標本の中央値、compute 40.56%、headless 41.79%)。`CompileLazy` には module の識別が無く、sake_node.wasm 本体・adapter・生成ブロックへの内訳はまだ取れていない。次はこの内訳を取り、本体が大半なら compileStreaming やコンパイル済みモジュールのキャッシュ、ブロックが大半ならブロックをまとめて module 数を減らす方向を見る。
 
-再現: `node node/profile-load.mjs` (経過時間)、`node node/profile-cpu.mjs` (割合)、`node node/profile-trace.mjs` (初回の V8 trace)。どれも比較元の host を `--host` で渡せる。測定環境は Node v24.22.3 / V8 13.6、AMD EPYC 9V74、Rust 1.100.0。
+測定環境は Node v24.22.3 / V8 13.6、AMD EPYC 9V74、Rust 1.100.0。
 
 ## V8 の初回呼び出しと同じバイト列の使い回し (2026-11-29)
 
@@ -361,8 +360,8 @@ unkernel (pithings/unkernel `df6d726`) の Node ホストは、生成した modu
 書き戻し、Interpret 以外で返ったら読み込みを失敗にする。以前はこの費用が最初の `jit_call` やつなぎの呼び出しの中に
 紛れ、「V8 読み込み」の割合 (上の節の compute 7.2%・8.79%) に入っていなかった。
 
-**同じバイト列の使い回し**: V8 は同じプロセスの中で同じバイト列の module の機械語を使い回す。node/bench.mjs や
-profile-cpu.mjs のように同じゲストを一つのプロセスで繰り返すと、二回目からはブロックの Liftoff のコンパイルも遅延
+**同じバイト列の使い回し**: V8 は同じプロセスの中で同じバイト列の module の機械語を使い回す。node/bench.mjs の
+ように同じゲストを一つのプロセスで繰り返すと、二回目からはブロックの Liftoff のコンパイルも遅延
 コンパイルも起きず、背景で最適化した (TurboFan の) 機械語がすぐ走る。新しいゲームで初めて訳したブロックはそうならない。
 node/sake.mjs は、ブロックの module の末尾にプロセスで通しの番号の custom section を足してバイト列をいつも違える
 (以前は `freshBlocks` で選べたが、選べると測り方を間違えうるので選べなくした)。下の表の「同じバイト列」は選べた頃の測定。
@@ -484,7 +483,7 @@ batch_after は 4・6・7 を比べた: 4 は compute で翻訳が 45 → 55 (�
 | 同 (1 億命令) | 1,351 → 217 | 129 → 70 |
 
 翻訳する数は少し増える (体験版で 418 → 463、数のゲートの window で 82 → 96)。性能のゲートの数に `modules` を足し、
-ブロックごとの読み込みに戻ると増えて落ちる (scripts/ci/bench.sh が、基準を一つ減らした写しを拒むことも確かめる)。
+ブロックごとの読み込みに戻ると増えて落ちる (`sake-ci bench node`。`node node/bench.mjs --test` が、数の増えたものを拒むことを確かめる)。
 
 この体験版では、読み込みは CPU 時間の 1% ほどになった。重いのはブロックの出入り (jit_call と、実行ごとにつなぎを
 外して置き直す `WebAssembly.Table.set` が 12%) の方。
@@ -744,7 +743,7 @@ compute で 2.6 % 減った。V8 で体験版を動かした時間の差は、�
 
 ## 配る wasm の大きさ (2026-12-22)
 
-配る `sake_node.wasm` は `scripts/ci/ship.sh` が作る (Cargo.toml の `[profile.ship]`)。release は、プロファイルが関数の名前を
+配る `sake_node.wasm` は `sake-ci ship` が作る (Cargo.toml の `[profile.ship]`)。release は、プロファイルが関数の名前を
 引くために名前を残す。同じコードを作り方だけ変えて比べた。速さは体験版 47d8・113f・e155 を V8 で 6 億命令まで動かした、眠りを
 除いた時間 (ミリ秒、2 回から 5 回の中央)。
 
@@ -767,6 +766,12 @@ main に D3D の検証器などが入った後の大きさ (バイト):
 | release (名前つき) | 14,126,893 | |
 | `[profile.ship]` と `--compress-relocations` | 11,470,512 | |
 | 書体の列挙の表の語の並びを参照にし、十六進の文字で埋め込んでいた楕円の表を外す | 11,099,301 | 2,980,567 |
+| 12-23 の main (efb2f0c8、上の後に API を足した PR が約 50 本) | 16,331,871 | 4,331,486 |
+
+最後の行は、一つの大きな塊ではなく、足した API の分だけ全体に増えた。関数の名前を残して作り、部品ごとに数えると (KB)、
+コードは user32 1,217・kernel32 1,133・gdi32 857・GDI+ 552・Direct2D 390・DirectDraw 368・DirectWrite 334・winmm 326・
+Direct3D 9 319・Direct3D 8 317・WIC 306・D3D の翻訳 281 など合わせて 12,887、データは 4,056 だった。最も大きい関数でも 36 KB だった。
+上限はこの大きさに約 2 割の余裕を足した 20,000,000 にした。
 
 書体の列挙の表 (3,240 行) は、LOGFONTA・TEXTMETRICA の語の並びを行ごとに持っていて約 530 KB あった。違う並びは LOGFONTA の 954 個、
 TEXTMETRICA の文字集合の語の前の 299 個、残りの語の 489 個だけなので、行は並びを参照し、文字集合の語は LOGFONTA から作る。

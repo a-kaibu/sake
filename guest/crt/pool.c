@@ -1,7 +1,7 @@
 /*
  * スレッドの置き場の、昔からの形の関数 (kernelbase.dll の一部): 裏のスレッドに仕事を頼む kernel32 の QueueUserWorkItem、
  * タイマーの列 (CreateTimerQueue など)、待ちの登録 (RegisterWaitForSingleObject など)。スレッドと期限と待ちは lane.c。測った
- * 決まりは docs/measured/kernel32.md のスレッドの置き場の章、確かめた行は docs/crt.toml。
+ * 決まりは docs/measured/kernel32.md のスレッドの置き場の章。
  *
  * 道は三つ: どの置き場も指さない道 (common_lane)、タイマーのスレッドの道 (WT_EXECUTEINTIMERTHREAD)、待つスレッドの道
  * (WT_EXECUTEINWAITTHREAD)。後の二つはスレッドが一つなので、関数が重ならない。

@@ -1,5 +1,6 @@
 //! D3DPreprocess: 引数を読み、前処理の頼む取り込みを、呼び手の ID3DInclude か標準のファイルの読み込みで行う。
 
+use crate::win::args::DataLength;
 use std::rc::Rc;
 
 use crate::end::End;
@@ -16,7 +17,7 @@ use super::api::E_FAIL;
 use super::files::{Name, Reading, Step, failure};
 use super::needs::{bytes, c_text};
 use super::preprocess::{Input, Outcome, Request, Verdict, run, sealed};
-use super::task::{Target, Task, call, method};
+use super::task::{Target, Task, call};
 use super::{D3dcompiler, blob};
 
 /// 実装している関数。
@@ -142,7 +143,7 @@ impl Preprocessing {
     /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>) -> Result<Reply, End>)]
     fn start(self, ctx: &mut Ctx<'_, '_, D3dcompiler>) -> Result<Reply, End> {
-        let outcome = run(&self.input, &self.given).map_err(|case| unsupported(PREPROCESS, case))?;
+        let outcome = run(&self.input, &self.given).map_err(|refusal| unsupported(PREPROCESS, super::cases::D3dcompilerCase::from(refusal)))?;
         self.advance(ctx, outcome)
     }
 
@@ -196,7 +197,7 @@ impl Preprocessing {
     /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>, u32, u32, Vec<Arg>) -> Result<Reply, End>)]
     fn ask(self, ctx: &mut Ctx<'_, '_, D3dcompiler>, object: u32, slot: u32, args: Vec<Arg>) -> Result<Reply, End> {
-        match method(ctx, object, slot)? {
+        match ctx.method_at(object, slot)? {
             Ok(target) => call(ctx, Target::At(target), args, Task::Preprocess(Box::new(self))),
             Err(reply) => Ok(reply),
         }
@@ -309,24 +310,24 @@ fn macros(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32) -> Result<Result<Vec<(Vec
 /// - 失敗: 変えうる ctx — 途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, u32, u32, u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn d3d_preprocess(ctx: &mut Ctx<'_, '_, D3dcompiler>, (source, size, name, defines, include, code, errors): (Va, u32, u32, u32, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, DataLength, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn d3d_preprocess(ctx: &mut Ctx<'_, '_, D3dcompiler>, (source, size, name, defines, include, code, errors): (Va, DataLength, Va, Va, Va, Va, Va)) -> Result<Reply, End> {
     if source.get() == 0 || code.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let source = match bytes(ctx, source.get(), size).or_raise(ctx.at())? {
+    let source = match bytes(ctx, source.get(), size.0).or_raise(ctx.at())? {
         Ok(source) => sealed(&source),
         Err(reply) => return Ok(reply),
     };
-    let name = match if name == 0 { Ok(b"<memory>".to_vec()) } else { c_text(ctx, name)? } {
+    let name = match if name.get() == 0 { Ok(b"<memory>".to_vec()) } else { c_text(ctx, name.get())? } {
         Ok(name) => name,
         Err(reply) => return Ok(reply),
     };
-    let defines = match macros(ctx, defines)? {
+    let defines = match macros(ctx, defines.get())? {
         Ok(defines) => defines,
         Err(reply) => return Ok(reply),
     };
-    let handler = match include {
+    let handler = match include.get() {
         0 => Handler::Absent,
         STANDARD => Handler::Standard,
         object => Handler::Guest(object),
@@ -335,4 +336,16 @@ fn d3d_preprocess(ctx: &mut Ctx<'_, '_, D3dcompiler>, (source, size, name, defin
     let task = Preprocessing { input, handler, code, errors, given: Vec::new(), places: Vec::new(), closed: 0, stage: Stage::Naming };
     let args = vec![Arg::Block([name.as_slice(), b"\0"].concat()), Arg::Value(NAME_ROOM), Arg::Block(vec![0; host_len(NAME_ROOM)]), Arg::Value(0)];
     call(ctx, Target::Kernel("GetFullPathNameA"), args, Task::Preprocess(Box::new(task)))
+}
+
+impl From<sake_shader::preprocess::Refusal> for super::cases::D3dcompilerCase {
+    fn from(refusal: sake_shader::preprocess::Refusal) -> Self {
+        match refusal {
+            sake_shader::preprocess::Refusal::DeepDirective => super::cases::D3dcompilerCase::DeepDirective,
+            sake_shader::preprocess::Refusal::DeepMacro => super::cases::D3dcompilerCase::DeepMacro,
+            sake_shader::preprocess::Refusal::EndlessMacro => super::cases::D3dcompilerCase::EndlessMacro,
+            sake_shader::preprocess::Refusal::RedefinedCall => super::cases::D3dcompilerCase::RedefinedCall,
+            sake_shader::preprocess::Refusal::TornString => super::cases::D3dcompilerCase::TornString,
+        }
+    }
 }

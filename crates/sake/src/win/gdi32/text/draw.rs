@@ -12,6 +12,8 @@
 //! 三色の濃さで文字の色と下の色を混ぜる。不透明の背景は、文字の範囲の左右を 1 画素ずつ広げた矩形と文字の像の列を
 //! 合わせた幅で塗る。
 
+use crate::guest::Va;
+use crate::win::args::{Coord, DataLength, Hdc};
 use crate::win::cases::Gdi32Case;
 use crate::win::gdi32::api::dc_ref_of;
 use crate::win::gdi32::draw::{Pixels, fill, paint, draw_target};
@@ -22,9 +24,11 @@ use super::font::Font;
 use super::extents::read_units;
 use super::ttf::{self, Ttf};
 use super::widths::is_no_dc;
+use super::raster::raster_of;
 use super::{memfont_of, sysfont_of, system, system_codes, system_error};
 use self::ext::{ext_text_out_a, ext_text_out_w};
-use self::laid::{Laid, Marks, Pace, arranged, memory_line};
+use self::laid::{Laid, Marks, Pace, arranged, memory_line, raster_line};
+pub(super) use self::laid::spaced;
 use crate::win::gdi32::{Brush, Hgdi, SYSTEM_FONT};
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
@@ -44,13 +48,6 @@ mod ext;
 mod laid;
 
 /// 文字列のバイトを符号位置に (測ったのは ASCII)。
-///
-/// # 契約
-/// - 拒む: ASCII (0x20 から 0x7E) でないバイトがあれば `None`
-/// - 後: 符号位置の列
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<Vec<u32>>)]
 fn cps_of(bytes: &[u8]) -> Option<Vec<u32>> {
     let mut out = Vec::new();
     for &b in bytes {
@@ -68,7 +65,6 @@ fn cps_of(bytes: &[u8]) -> Option<Vec<u32>> {
 /// - 後: 右揃えは幅、中央は幅の半分 (奇数の幅は大きい方)、下は高さ、基線は上がりだけ戻った起点 @kani(gdi_text_aligned)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, i64, i64, i64, i64, i64) -> (i64, i64))]
 const fn aligned(align: u32, x: i64, y: i64, width: i64, height: i64, ascent: i64) -> (i64, i64) {
     // TA_LEFT 0・TA_RIGHT 2・TA_CENTER 6、TA_TOP 0・TA_BOTTOM 8・TA_BASELINE 24。
     let x = match align & 6 {
@@ -126,7 +122,6 @@ enum Text {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (表を引くだけ)
-#[flux_rs::spec(fn(&str, &Ttf, &Text) -> Result<Vec<u16>, End>)]
 fn memory_glyphs(api: &'static str, font: &Ttf, text: &Text) -> Result<Vec<u16>, End> {
     match text {
         Text::Ansi(bytes) => {
@@ -149,7 +144,6 @@ fn memory_glyphs(api: &'static str, font: &Ttf, text: &Text) -> Result<Vec<u16>,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&str, system::SystemFace, &Font, &Text) -> Result<Vec<system::Letter>, End>)]
 fn system_letters(api: &'static str, face: system::SystemFace, logical: &Font, text: &Text) -> Result<Vec<system::Letter>, End> {
     match text {
         Text::Ansi(bytes) => Ok(system_codes(api, face, logical, bytes)?.into_iter().map(system::Letter::Code).collect()),
@@ -176,10 +170,12 @@ fn system_letters(api: &'static str, face: system::SystemFace, logical: &Font, t
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&Gdi, &str, u32, &Text, (i32, &Pace), Depth, Smoothing) -> Result<Laid, End>)]
 fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i32, &Pace), depth: Depth, smoothing: Smoothing) -> Result<Laid, End> {
     if let Some((ttf, logical)) = memfont_of(gdi, dc) {
         return memory_line(api, ttf, logical, &memory_glyphs(api, ttf, text)?, i64::from(extra), pace, smoothing);
+    }
+    if let (Some(font), Text::Ansi(bytes)) = (raster_of(gdi, dc), text) {
+        return raster_line(api, &gdi.system, font, bytes, i64::from(extra), pace);
     }
     let (face, logical) = sysfont_of(gdi, dc).ok_or(unsupported(api, Gdi32Case::DrawNonMemoryFont))?;
     let letters = system_letters(api, face, logical, text)?;
@@ -195,7 +191,6 @@ fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i32,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 画素の値はどの値でも (色にして混ぜるだけ)
-#[flux_rs::spec(fn(&str, &Pixels, Rgb, u32, [u8; 3]) -> Result<u32, End>)]
 fn blended(api: &'static str, pixels: &Pixels, ink: Rgb, old: u32, levels: Levels) -> Result<u32, End> {
     let refuse = || unsupported(api, Gdi32Case::SystemTextDepth);
     let depth = pixels.layout().depth();
@@ -310,8 +305,10 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
             2 => x,
             _ => i64::from(attributes.position[0]),
         };
+        let long = |place: i64| i32::try_from(place).map_err(|_| unsupported(api, Gdi32Case::PositionOutOfRange));
+        let position = [long(nx)?, long(line.wrapping_add(end.1))?];
         if let Some(state) = ctx.dll_mut().dc_state_mut(Hgdi(dc_handle)) {
-            state.attributes.position = [i32::try_from(nx).unwrap_or(0), i32::try_from(line.wrapping_add(end.1)).unwrap_or(0)];
+            state.attributes.position = position;
         }
     }
     Ok(())
@@ -325,7 +322,6 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&Gdi, &str, u32, &[u8]) -> Result<(i64, i64, i64), End>)]
 pub(in crate::win::gdi32) fn label_size(gdi: &Gdi, api: &'static str, dc: u32, text: &[u8]) -> Result<(i64, i64, i64), End> {
     let line = laid(gdi, api, dc, &Text::Ansi(text.to_vec()), (0, &Pace::Natural), Depth::Rgb32, Smoothing::Font)?;
     Ok((line.end.0, line.height, line.ascent))
@@ -348,17 +344,9 @@ pub(in crate::win::gdi32) fn label(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str
 }
 
 /// 描く文字列のバイト。
-///
-/// # 契約
-/// - 拒む: 描けるフォント (メモリのフォントか機械のフォント) でないか、読めない文字列なら End
-/// - 後: 長さの分のバイト (長さ 0 は読まない)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32, u32) -> Result<Vec<u8>, End>)]
 fn drawn_bytes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u32, len: u32) -> Result<Vec<u8>, End> {
-    if memfont_of(ctx.dll(), dc).is_none() && sysfont_of(ctx.dll(), dc).is_none() {
+    if memfont_of(ctx.dll(), dc).is_none() && sysfont_of(ctx.dll(), dc).is_none() && raster_of(ctx.dll(), dc).is_none() {
         return Err(unsupported(api, Gdi32Case::DrawNonMemoryFont));
     }
     super::read_text(ctx, api, text, len)
@@ -382,7 +370,6 @@ pub(crate) enum TextLength {
 ///
 /// # 契約
 /// - 後: 上位のビットが立てば Negative、長さ 0 で `stock_memory_dc` なら Skip、他は Draw @test(sake::guests gditextzero::the_default_host_matches_windows)
-#[flux_rs::sig(fn(u32, bool) -> TextLength)]
 pub(crate) const fn text_length(len: u32, stock_memory_dc: bool) -> TextLength {
     if len & 0x8000_0000 != 0 {
         TextLength::Negative
@@ -407,26 +394,26 @@ pub(crate) const fn text_length(len: u32, stock_memory_dc: bool) -> TextLength {
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va, DataLength)) -> Result<Reply, End>)]
+fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (Hdc, Coord, Coord, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "TextOutA";
-    if dc == 0 {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     const DEFAULT_GUI_FONT: u32 = 17;
     let gdi = ctx.dll();
-    let stock_memory_dc = gdi.dc_ref(Hgdi(dc)).is_some_and(|state| {
+    let stock_memory_dc = gdi.dc_ref(Hgdi(dc.0)).is_some_and(|state| {
         state.bitmap().is_some() && (gdi.stock(SYSTEM_FONT) == Some(state.font) || gdi.stock(DEFAULT_GUI_FONT) == Some(state.font))
     });
-    match text_length(len, stock_memory_dc) {
+    match text_length(len.0, stock_memory_dc) {
         TextLength::Negative => return Err(unsupported(API, Gdi32Case::NegativeLength)),
         // 文字列も画素も読まず、最後のエラーや DC の状態に触れない。
         TextLength::Skip => return Ok(Reply::Return(1)),
         TextLength::Draw => {}
     }
-    let bytes = drawn_bytes(ctx, API, dc, text, len)?;
+    let bytes = drawn_bytes(ctx, API, dc.0, text.get(), len.0)?;
     let empty = bytes.is_empty();
-    draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &Text::Ansi(bytes), &Opts::PLAIN)?;
+    draw_text(ctx, API, dc.0, (i64::from(x.0), i64::from(y.0)), &Text::Ansi(bytes), &Opts::PLAIN)?;
     // 文字を描くと最後のエラーが 0 になる (guest/textsys.golden・guest/textpace.golden。空の文字列では変わらない)。
     if !empty {
         ctx.set_last_error(WinError::SUCCESS)?;
@@ -443,17 +430,17 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32,
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn text_out_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va, DataLength)) -> Result<Reply, End>)]
+fn text_out_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (Hdc, Coord, Coord, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "TextOutW";
-    if len == 0 {
+    if len.0 == 0 {
         return Ok(Reply::Return(1));
     }
-    if is_no_dc(ctx.dll(), dc) {
+    if is_no_dc(ctx.dll(), dc.0) {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    let units = read_units(ctx, API, text, len)?;
-    draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &Text::Wide(units), &Opts::PLAIN)?;
+    let units = read_units(ctx, API, text.get(), len.0)?;
+    draw_text(ctx, API, dc.0, (i64::from(x.0), i64::from(y.0)), &Text::Wide(units), &Opts::PLAIN)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(1))
 }

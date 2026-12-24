@@ -4,6 +4,7 @@ use crate::end::End;
 use crate::guest::{Va, le_bytes};
 use crate::win::abi::{self, Guest};
 use crate::win::api::{FALSE, TRUE, unsupported};
+use crate::win::args::Coord;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::{Side, WinError};
@@ -18,25 +19,19 @@ use crate::win::Reply;
 /// - 失敗: 変えうる ctx — カーソルを動かす途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (u32, u32)) -> Result<Reply, End> {
-    let (x, y) = (x.cast_signed(), y.cast_signed());
+#[flux_rs::spec(fn(&mut Ctx<User>, (Coord, Coord)) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (Coord, Coord)) -> Result<Reply, End> {
+    let (x, y) = (x.0, y.0);
     let (user, _, env) = ctx.parts();
     super::late::place(user, env, x, y)?;
     Ok(Reply::Return(TRUE))
 }
 
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: カーソルの位置を POINT に書いて TRUE。書けなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn get_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (point,): (u32,)) -> Result<Reply, End> {
+/// カーソルの位置を POINT に書いて TRUE。書けなければ access violation。
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn get_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (point,): (Va,)) -> Result<Reply, End> {
     let cursor = ctx.dll().desktop.cursor;
-    crate::win::user32::frame::write_point(ctx, point, [cursor.x, cursor.y])
+    crate::win::user32::frame::write_point(ctx, point.get(), [cursor.x, cursor.y])
 }
 
 /// GetCursorInfo の答える、画面のカーソルの様子。
@@ -55,7 +50,6 @@ impl Sight {
     /// - 後: 見えなければ (0, 0)、見えれば (CURSOR_SHOWING, ハンドル) @kani(user_cursor_sight)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self) -> (u32, u32))]
     const fn words(self) -> (u32, u32) {
         /// CURSOR_SHOWING。
         const SHOWING: u32 = 1;
@@ -73,7 +67,6 @@ impl Sight {
 /// - 後: 数が負なら見えず、0 以上なら今のカーソルが見える @kani(user_cursor_sight) @test(sake::guests cursorinfo_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 数とハンドルはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(i32, Option<Hcursor>) -> Option<Sight>)]
 const fn sight(count: i32, cursor: Option<Hcursor>) -> Option<Sight> {
     match cursor {
         _ if count < 0 => Some(Sight::Hidden),
@@ -98,10 +91,10 @@ const CURSORINFO_LEN: u32 = 20;
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn get_cursor_info(ctx: &mut Ctx<'_, '_, User>, (info,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn get_cursor_info(ctx: &mut Ctx<'_, '_, User>, (info,): (Va,)) -> Result<Reply, End> {
     let process = ctx.core().process;
-    let size = match abi::read_value::<u32>(process, ctx.env(), Va::new(info)).or_fault()? {
+    let size = match abi::read_value::<u32>(process, ctx.env(), info).or_fault()? {
         Ok(size) => size,
         Err(fault) => return ctx.fail(WinError::of_buffer(fault, Side::Out), FALSE),
     };
@@ -117,7 +110,7 @@ pub(in crate::win::user32) fn get_cursor_info(ctx: &mut Ctx<'_, '_, User>, (info
     };
     let (flags, cursor) = sight.words();
     let words = [0, flags, cursor, at.x.cast_unsigned(), at.y.cast_unsigned()];
-    match abi::write_bytes(process, ctx.env(), Va::new(info), &le_bytes(&words)).or_fault()? {
+    match abi::write_bytes(process, ctx.env(), info, &le_bytes(&words)).or_fault()? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(fault) => ctx.fail(WinError::of_buffer(fault, Side::Out), FALSE),
     }
@@ -130,7 +123,6 @@ pub(in crate::win::user32) fn get_cursor_info(ctx: &mut Ctx<'_, '_, User>, (info
 /// - 後: TRUE @kani(user_clip_release)
 ///
 /// 篩型で絞らない: 番地はどの値でも (分けるだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 const fn unclipped(rect: u32) -> Option<u32> {
     if rect == 0 { Some(TRUE) } else { None }
 }
@@ -144,9 +136,9 @@ const fn unclipped(rect: u32) -> Option<u32> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn clip_cursor(_: &mut Ctx<'_, '_, User>, (rect,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(unclipped(rect).ok_or(unsupported("ClipCursor", User32Case::ClipCursorRect))?))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn clip_cursor(_: &mut Ctx<'_, '_, User>, (rect,): (Va,)) -> Result<Reply, End> {
+    Ok(Reply::Return(unclipped(rect.get()).ok_or(unsupported("ClipCursor", User32Case::ClipCursorRect))?))
 }
 
 #[cfg(kani)]

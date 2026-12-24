@@ -22,6 +22,7 @@
 use sake_cpu::alu::{Cond, DivideError, Shift};
 use sake_cpu::inst::MulDiv;
 use sake_cpu::Width;
+use sake_num::Clamped;
 
 use sake_guestmem::backing::Backing;
 use sake_guestmem::backing::{Generation, MapId};
@@ -66,7 +67,6 @@ pub const SCRATCH_BYTES: u32 = 32;
 #[must_use]
 ///
 /// 篩型で絞らない: 長さはどの値でも (1・2・4・8・10・16・32 かを返すだけ)
-#[flux_rs::spec(fn(usize) -> bool)]
 pub const fn fills(len: usize) -> bool {
     matches!(len, 1 | 2 | 4 | 8 | 10 | 16 | 32)
 }
@@ -171,7 +171,6 @@ impl Sync {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (作用を数えるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&[sake_ssa::ir::Effect]) -> Sync)]
     pub fn of(effects: &[sake_ssa::ir::Effect]) -> Sync {
         Sync { simd: effects.iter().any(|effect| effect.touches_xmm()), x87: effects.iter().any(|effect| effect.touches_x87()) }
     }
@@ -206,7 +205,6 @@ const _: () = assert!(X87_LEN == 172 && STATE_BYTES == X87 + 172, "x87 は状態
 #[must_use]
 ///
 /// 篩型で絞らない: 番号と欄はどの値でも (下位のビットを読む。収まりはビットごとの演算の性質で Flux は追えない)
-#[flux_rs::spec(fn(u8, u8) -> u32)]
 pub fn xmm_lane(xmm: u8, lane: u8) -> u32 {
     XMM.saturating_add(u32::from(xmm & 7).saturating_mul(16)).saturating_add(u32::from(lane & 3).saturating_mul(4))
 }
@@ -306,7 +304,6 @@ impl Code {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号はどの値でも (知らない番号は拒む)
-    #[flux_rs::spec(fn(i32) -> Option<Code>)]
     pub fn from_number(number: i32) -> Option<Code> {
         Code::ALL.into_iter().find(|code| code.number() == number)
     }
@@ -329,7 +326,6 @@ impl<A: Address> Span<A> {
     #[must_use]
     ///
     /// 篩型で絞らない: 番地と長さはどの値でも (端で回る距離で重なりを調べる)
-    #[flux_rs::spec(fn(Self, A, u32) -> bool)]
     pub fn overlaps(self, addr: A, len: u32) -> bool {
         addr.since(self.start) < u64::from(self.bytes) || (self.bytes > 0 && self.start.since(addr) < u64::from(len))
     }
@@ -360,7 +356,6 @@ impl<P: Copy> Watch<P> {
     #[must_use]
     ///
     /// 篩型で絞らない: 頁の並びはどの長さでも (三つ以上は拒む)
-    #[flux_rs::spec(fn(&[(P, Generation)]) -> Option<Self>)]
     pub const fn new(pages: &[(P, Generation)]) -> Option<Self> {
         match *pages {
             [(page, generation)] => Some(Watch { first: Held { page, generation }, second: None }),
@@ -444,7 +439,6 @@ impl Stored {
     #[must_use]
     ///
     /// 篩型で絞らない: 番地と長さはどの値でも (重なりを調べるだけ)
-    #[flux_rs::spec(fn<E, A, P, B>(&Result<(), E>, A, u32, Running<A, P>, &B) -> Stored)]
     pub fn of<E, A: Address, P: Copy, B: Backing<A, P> + ?Sized>(written: &Result<(), E>, addr: A, len: u32, code: Running<A, P>, bus: &B) -> Stored {
         match written {
             Err(_) => Stored::Fault,
@@ -550,7 +544,6 @@ impl Import {
     #[must_use]
     ///
     /// 篩型で絞らない: 組のそれぞれの数は組の篩型には書けない
-    #[flux_rs::spec(fn(Self) -> (u8, u8))]
     pub const fn arity(self) -> (u8, u8) {
         match self {
             Import::Load | Import::Store | Import::Cond | Import::Popped => (2, 1),
@@ -572,10 +565,9 @@ impl Import {
     #[must_use]
     ///
     /// 篩型で絞らない: 並びの位置は繰り返しの探索で、Flux は繰り返しの中身を追えない
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub fn index(self) -> u32 {
         let at = Import::ALL.iter().position(|import| *import == self).unwrap_or(0);
-        u32::try_from(at).unwrap_or(0)
+        u32::clamped(at)
     }
 }
 
@@ -601,7 +593,6 @@ pub const fn width_code(width: Width) -> i32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号はどの値でも (8・16・32 でなければ拒む)
-#[flux_rs::spec(fn(i32) -> Option<Width>)]
 pub const fn width_from(code: i32) -> Option<Width> {
     match code {
         8 => Some(Width::W8),
@@ -637,7 +628,6 @@ pub const fn shift_code(shift: Shift) -> i32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号はどの値でも (0 から 7 でないか 6 なら拒む)
-#[flux_rs::spec(fn(i32) -> Option<Shift>)]
 pub fn shift_from(code: i32) -> Option<Shift> {
     let bits = u8::try_from(code).ok().filter(|bits| *bits < 8 && *bits != 6)?;
     Some(Shift::from_bits(bits))
@@ -678,7 +668,6 @@ pub const fn cond_code(cond: Cond) -> i32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号はどの値でも (0 から 15 でなければ拒む)
-#[flux_rs::spec(fn(i32) -> Option<Cond>)]
 pub fn cond_from(code: i32) -> Option<Cond> {
     u8::try_from(code).ok().filter(|bits| *bits < 16).map(Cond::from_bits)
 }
@@ -706,7 +695,6 @@ pub const fn muldiv_code(op: MulDiv) -> i32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号はどの値でも (0 から 3 でなければ拒む)
-#[flux_rs::spec(fn(i32) -> Option<MulDiv>)]
 pub const fn muldiv_from(code: i32) -> Option<MulDiv> {
     match code {
         0 => Some(MulDiv::Mul),
@@ -739,7 +727,6 @@ pub const fn divide_code(result: Result<(), DivideError>) -> i32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号はどの値でも (0 から 2 でなければ拒む)
-#[flux_rs::spec(fn(i32) -> Option<Result<(), DivideError>>)]
 pub const fn divide_from(code: i32) -> Option<Result<(), DivideError>> {
     match code {
         0 => Some(Ok(())),
@@ -756,11 +743,10 @@ pub const fn divide_from(code: i32) -> Option<Result<(), DivideError>> {
 #[must_use]
 ///
 /// 篩型で絞らない: 整数はどの値でも (状態の記憶へ写すだけ)
-#[flux_rs::spec(fn(&sake_cpu::Cpu, Bases) -> [u8; _])]
 pub fn encode(cpu: &sake_cpu::Cpu, bases: Bases) -> [u8; INTEGER_LEN] {
     let mut bytes = [0u8; INTEGER_LEN];
     let mut put = |offset: u32, value: u32| {
-        let start = usize::try_from(offset).unwrap_or(usize::MAX);
+        let start = usize::clamped(offset);
         if let Some(target) = bytes.get_mut(start..start.saturating_add(4)) {
             target.copy_from_slice(&value.to_le_bytes());
         }
@@ -785,7 +771,6 @@ pub fn encode(cpu: &sake_cpu::Cpu, bases: Bases) -> [u8; INTEGER_LEN] {
 #[must_use]
 ///
 /// 篩型で絞らない: 整数はどの値でも (状態の記憶へ写すだけ)
-#[flux_rs::spec(fn(&sake_cpu::Cpu) -> [u8; _])]
 pub fn encode_simd(cpu: &sake_cpu::Cpu) -> [u8; SIMD_LEN] {
     let mut bytes = [0u8; SIMD_LEN];
     if let Some(target) = bytes.get_mut(..4) {
@@ -806,7 +791,6 @@ pub fn encode_simd(cpu: &sake_cpu::Cpu) -> [u8; SIMD_LEN] {
 /// - 後: `at` からの 4 バイトの値 @test(x87_state_round_trips_through_the_state_memory)
 ///
 /// 篩型で絞らない: 位置はどの値でも (はみ出せば None)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
 fn word_at(bytes: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(bytes.get(at..at.checked_add(4)?)?.try_into().ok()?))
 }
@@ -818,7 +802,6 @@ fn word_at(bytes: &[u8], at: usize) -> Option<u32> {
 /// - 後: `at` からの 8 バイトの値 @test(x87_state_round_trips_through_the_state_memory)
 ///
 /// 篩型で絞らない: 位置はどの値でも (はみ出せば None)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<u64>)]
 fn long_at(bytes: &[u8], at: usize) -> Option<u64> {
     Some(u64::from_le_bytes(bytes.get(at..at.checked_add(8)?)?.try_into().ok()?))
 }
@@ -831,7 +814,6 @@ fn long_at(bytes: &[u8], at: usize) -> Option<u64> {
 #[must_use]
 ///
 /// 篩型で絞らない: フラグと引数はどの値でも (ビットの並びそのもの)
-#[flux_rs::spec(fn(u32, u32, u32, u32) -> Option<u32>)]
 pub fn flags(flags: u32, op: u32, a: u32, b: u32) -> Option<u32> {
     match op {
         0 => Some(flags),

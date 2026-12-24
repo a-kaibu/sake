@@ -8,6 +8,7 @@
 //! 仮想キーは下位のバイトだけ、走査コードは離した印 (0x8000) だけを見る (guest/keypacket.golden)。VK_PACKET だけは仮想キーの
 //! 下位の語が 0xE7 で走査コードの下位のバイトが 0 のときに文字 0 になり、他の走査コードでは文字にならない。
 
+use crate::win::args::{DataLength, Flags, Hkl, Number, ScanCode, ThreadNumber, ValueType, VirtualKey};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -48,7 +49,6 @@ pub(super) const HKL_US: u32 = 0x0409_0409;
 /// - 後: 米国の英語 0x0409 @test(sake::guests clipboard2::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値は一つだけ
-#[flux_rs::spec(fn() -> u32)]
 pub(in crate::win::user32) const fn language() -> u32 {
     HKL_US & 0xFFFF
 }
@@ -69,11 +69,11 @@ const UNICODE_LIMIT: u32 = 256;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_keyboard_layout(ctx: &mut Ctx<'_, '_, User>, (thread,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (ThreadNumber,)) -> Result<Reply, End>)]
+fn get_keyboard_layout(ctx: &mut Ctx<'_, '_, User>, (thread,): (ThreadNumber,)) -> Result<Reply, End> {
     let at = ctx.at();
-    let own = super::own_thread_is(ctx.core(), at.thread, thread);
-    if thread != 0 && !own {
+    let own = super::own_thread_is(ctx.core(), at.thread, thread.0);
+    if thread.0 != 0 && !own {
         return Err(unsupported("GetKeyboardLayout", User32Case::ForeignThreadId));
     }
     Ok(Reply::Return(HKL_US))
@@ -86,9 +86,9 @@ fn get_keyboard_layout(ctx: &mut Ctx<'_, '_, User>, (thread,): (u32,)) -> Result
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_keyboard_layout_name_a(ctx: &mut Ctx<'_, '_, User>, (out,): (u32,)) -> Result<Reply, End> {
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), NAME_US).or_fault()?.map_err(|_| unsupported("GetKeyboardLayoutNameA", User32Case::UnwritablePlace))?;
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn get_keyboard_layout_name_a(ctx: &mut Ctx<'_, '_, User>, (out,): (Va,)) -> Result<Reply, End> {
+    abi::write_bytes(ctx.core().process, ctx.env(), out, NAME_US).or_fault()?.map_err(|_| unsupported("GetKeyboardLayoutNameA", User32Case::UnwritablePlace))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -99,13 +99,13 @@ fn get_keyboard_layout_name_a(ctx: &mut Ctx<'_, '_, User>, (out,): (u32,)) -> Re
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn load_keyboard_layout_a(ctx: &mut Ctx<'_, '_, User>, (name, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Flags)) -> Result<Reply, End>)]
+fn load_keyboard_layout_a(ctx: &mut Ctx<'_, '_, User>, (name, flags): (Va, Flags)) -> Result<Reply, End> {
     const API: &str = "LoadKeyboardLayoutA";
-    if flags & !KLF_KNOWN != 0 {
+    if flags.0 & !KLF_KNOWN != 0 {
         return Err(unsupported(API, User32Case::OtherLayoutFlags));
     }
-    let text = abi::read_c_string(ctx.core().process, ctx.env(), Va::new(name), NAME_US.len()).or_fault()?.map_err(|_| unsupported(API, User32Case::UnreadableName))?;
+    let text = abi::read_c_string(ctx.core().process, ctx.env(), name, NAME_US.len()).or_fault()?.map_err(|_| unsupported(API, User32Case::UnreadableName))?;
     let us = NAME_US.strip_suffix(b"\0").unwrap_or(NAME_US);
     if text.as_deref() != Some(us) {
         return Err(unsupported(API, User32Case::NonUsLayoutName));
@@ -121,11 +121,11 @@ fn load_keyboard_layout_a(ctx: &mut Ctx<'_, '_, User>, (name, flags): (u32, u32)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_keyboard_state(ctx: &mut Ctx<'_, '_, User>, (out,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn get_keyboard_state(ctx: &mut Ctx<'_, '_, User>, (out,): (Va,)) -> Result<Reply, End> {
     let at = ctx.at();
     let bytes = ctx.dll().queues.get(&at.thread).map_or_else(queueless, |queue| queue.keys.bytes());
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_fault()?.map_err(|_| unsupported("GetKeyboardState", User32Case::UnwritablePlace))?;
+    abi::write_bytes(ctx.core().process, ctx.env(), out, &bytes).or_fault()?.map_err(|_| unsupported("GetKeyboardState", User32Case::UnwritablePlace))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -136,11 +136,11 @@ fn get_keyboard_state(ctx: &mut Ctx<'_, '_, User>, (out,): (u32,)) -> Result<Rep
 /// - 失敗: 変えうる ctx — 待ち行列を作る途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn set_keyboard_state(ctx: &mut Ctx<'_, '_, User>, (state,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn set_keyboard_state(ctx: &mut Ctx<'_, '_, User>, (state,): (Va,)) -> Result<Reply, End> {
     let thread = ctx.at().thread;
     let mut bytes = [0u8; 256];
-    abi::read_into(ctx.core().process, ctx.env(), Va::new(state), &mut bytes).or_fault()?.map_err(|_| unsupported("SetKeyboardState", User32Case::UnreadableKeyState))?;
+    abi::read_into(ctx.core().process, ctx.env(), state, &mut bytes).or_fault()?.map_err(|_| unsupported("SetKeyboardState", User32Case::UnreadableKeyState))?;
     crate::win::user32::msg::ensure_queue_in(ctx, thread)?;
     crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.keys = Keys::set_from(bytes);
     Ok(Reply::Return(TRUE))
@@ -156,7 +156,6 @@ const QUEUELESS: [u8; 5] = [0x02, 0xF0, 0xF3, 0xF6, 0xFB];
 /// - 後: [`QUEUELESS`] の仮想キーだけ切り替えの印 (1)、他は 0 の 256 バイト @test(sake::guests keyboard::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-#[flux_rs::spec(fn() -> [u8; 256])]
 fn queueless() -> [u8; 256] {
     let mut bytes = [0; 256];
     for vk in QUEUELESS {
@@ -168,14 +167,6 @@ fn queueless() -> [u8; 256] {
 }
 
 /// 配列のハンドルを確かめる。
-///
-/// # 契約
-/// - 拒む: 0 と米国の配列でない HKL は `Unsupported`
-/// - 後: 米国の配列である
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, u32) -> Result<(), End>)]
 pub(super) fn us_layout(api: &'static str, hkl: u32) -> Result<(), End> {
     if hkl != 0 && hkl != HKL_US {
         return Err(unsupported(api, User32Case::NonUsLayout));
@@ -192,11 +183,11 @@ pub(super) fn us_layout(api: &'static str, hkl: u32) -> Result<(), End> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&str, &mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn map_virtual_key(api: &'static str, ctx: &mut Ctx<'_, '_, User>, (code, kind, hkl): (u32, u32, u32)) -> Result<Reply, End> {
-    us_layout(api, hkl)?;
-    if let Some(mapping) = Mapping::from_code(kind)
-        && let Some(value) = map(code, mapping)
+#[flux_rs::spec(fn(&str, &mut Ctx<User>, (Number, ValueType, Hkl)) -> Result<Reply, End>)]
+fn map_virtual_key(api: &'static str, ctx: &mut Ctx<'_, '_, User>, (code, kind, hkl): (Number, ValueType, Hkl)) -> Result<Reply, End> {
+    us_layout(api, hkl.0)?;
+    if let Some(mapping) = Mapping::from_code(kind.0)
+        && let Some(value) = map(code.0, mapping)
     {
         return Ok(Reply::Return(value));
     }
@@ -210,9 +201,9 @@ fn map_virtual_key(api: &'static str, ctx: &mut Ctx<'_, '_, User>, (code, kind, 
 /// - 失敗: 変えうる ctx — 最後のエラーか答えを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn map_virtual_key_a(ctx: &mut Ctx<'_, '_, User>, (code, kind): (u32, u32)) -> Result<Reply, End> {
-    map_virtual_key("MapVirtualKeyA", ctx, (code, kind, 0))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Number, ValueType)) -> Result<Reply, End>)]
+fn map_virtual_key_a(ctx: &mut Ctx<'_, '_, User>, (code, kind): (Number, ValueType)) -> Result<Reply, End> {
+    map_virtual_key("MapVirtualKeyA", ctx, (code, kind, Hkl(0)))
 }
 
 /// # 契約
@@ -222,9 +213,9 @@ fn map_virtual_key_a(ctx: &mut Ctx<'_, '_, User>, (code, kind): (u32, u32)) -> R
 /// - 失敗: 変えうる ctx — 最後のエラーか答えを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn map_virtual_key_w(ctx: &mut Ctx<'_, '_, User>, (code, kind): (u32, u32)) -> Result<Reply, End> {
-    map_virtual_key("MapVirtualKeyW", ctx, (code, kind, 0))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Number, ValueType)) -> Result<Reply, End>)]
+fn map_virtual_key_w(ctx: &mut Ctx<'_, '_, User>, (code, kind): (Number, ValueType)) -> Result<Reply, End> {
+    map_virtual_key("MapVirtualKeyW", ctx, (code, kind, Hkl(0)))
 }
 
 /// # 契約
@@ -234,8 +225,8 @@ fn map_virtual_key_w(ctx: &mut Ctx<'_, '_, User>, (code, kind): (u32, u32)) -> R
 /// - 失敗: 変えうる ctx — 最後のエラーか答えを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn map_virtual_key_ex_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Number, ValueType, Hkl)) -> Result<Reply, End>)]
+fn map_virtual_key_ex_a(ctx: &mut Ctx<'_, '_, User>, args: (Number, ValueType, Hkl)) -> Result<Reply, End> {
     map_virtual_key("MapVirtualKeyExA", ctx, args)
 }
 
@@ -246,8 +237,8 @@ fn map_virtual_key_ex_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> R
 /// - 失敗: 変えうる ctx — 最後のエラーか答えを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn map_virtual_key_ex_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Number, ValueType, Hkl)) -> Result<Reply, End>)]
+fn map_virtual_key_ex_w(ctx: &mut Ctx<'_, '_, User>, args: (Number, ValueType, Hkl)) -> Result<Reply, End> {
     map_virtual_key("MapVirtualKeyExW", ctx, args)
 }
 
@@ -258,7 +249,6 @@ fn map_virtual_key_ex_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> R
 /// - 後: 仮想キーの下位の語が VK_PACKET なら、走査コードの下位のバイトが 0 のときだけ文字 0。他は仮想キーの下位のバイトの米国の配列の文字 @test(sake::guests keypacket::the_default_host_matches_windows) @kani(user_typed_ignored_bits)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u32, &Keys) -> Option<u8>)]
 pub(in crate::win::user32) fn typed(vk: u32, scan: u32, keys: &Keys) -> Option<u8> {
     let ([vk, middle, _, _], [scan_code, _, _, _]) = (vk.to_le_bytes(), scan.to_le_bytes());
     if scan & KEY_UP != 0 {
@@ -271,14 +261,6 @@ pub(in crate::win::user32) fn typed(vk: u32, scan: u32, keys: &Keys) -> Option<u
 }
 
 /// 渡されたキーの状態で仮想キーを文字にする。
-///
-/// # 契約
-/// - 拒む: 読めない状態は `Unsupported`
-/// - 後: [`typed`] の答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 状態を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, u32, u32) -> Result<Option<u8>, End>)]
 fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, vk: u32, scan: u32, state: u32) -> Result<Option<u8>, End> {
     let mut bytes = [0u8; 256];
@@ -287,14 +269,6 @@ fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, vk: u32, scan: u32,
 }
 
 /// 書く (書けなければ止める)。
-///
-/// # 契約
-/// - 拒む: 書けない場所は `Unsupported`
-/// - 後: `out` に `bytes` を書く
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, &[u8]) -> Result<(), End>)]
 pub(super) fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, out: u32, bytes: &[u8]) -> Result<(), End> {
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), bytes).or_fault()?.map_err(|_| unsupported(api, User32Case::UnwritablePlace))
@@ -309,14 +283,14 @@ pub(super) fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, out: u32, byte
 /// - 失敗: 変えうる ctx — 状態を読むか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&str, &mut Ctx<User>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn ascii(api: &'static str, ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, flags, hkl): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    us_layout(api, hkl)?;
-    if flags != 0 {
+#[flux_rs::spec(fn(&str, &mut Ctx<User>, (VirtualKey, ScanCode, Va, Va, Flags, Hkl)) -> Result<Reply, End>)]
+fn ascii(api: &'static str, ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, flags, hkl): (VirtualKey, ScanCode, Va, Va, Flags, Hkl)) -> Result<Reply, End> {
+    us_layout(api, hkl.0)?;
+    if flags.0 != 0 {
         return Err(unsupported(api, User32Case::MenuCheckMark));
     }
-    let Some(char) = translate(ctx, api, vk, scan, state)? else { return Ok(Reply::Return(0)) };
-    put(ctx, api, out, &[char])?;
+    let Some(char) = translate(ctx, api, vk.0, scan.0, state.get())? else { return Ok(Reply::Return(0)) };
+    put(ctx, api, out.get(), &[char])?;
     Ok(Reply::Return(1))
 }
 
@@ -327,9 +301,9 @@ fn ascii(api: &'static str, ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, 
 /// - 失敗: 変えうる ctx — 最後のエラーか答えを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn to_ascii(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    ascii("ToAscii", ctx, (vk, scan, state, out, flags, 0))
+#[flux_rs::spec(fn(&mut Ctx<User>, (VirtualKey, ScanCode, Va, Va, Flags)) -> Result<Reply, End>)]
+fn to_ascii(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, flags): (VirtualKey, ScanCode, Va, Va, Flags)) -> Result<Reply, End> {
+    ascii("ToAscii", ctx, (vk, scan, state, out, flags, Hkl(0)))
 }
 
 /// # 契約
@@ -339,8 +313,8 @@ fn to_ascii(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, flags): (u32, u3
 /// - 失敗: 変えうる ctx — 最後のエラーか答えを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn to_ascii_ex(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (VirtualKey, ScanCode, Va, Va, Flags, Hkl)) -> Result<Reply, End>)]
+fn to_ascii_ex(ctx: &mut Ctx<'_, '_, User>, args: (VirtualKey, ScanCode, Va, Va, Flags, Hkl)) -> Result<Reply, End> {
     ascii("ToAsciiEx", ctx, args)
 }
 
@@ -353,22 +327,22 @@ fn to_ascii_ex(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32, u32, u32)
 /// - 失敗: 変えうる ctx — 状態を読むか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&str, &mut Ctx<User>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn unicode(api: &'static str, ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, len, flags, hkl): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    us_layout(api, hkl)?;
-    if flags != 0 {
+#[flux_rs::spec(fn(&str, &mut Ctx<User>, (VirtualKey, ScanCode, Va, Va, DataLength, Flags, Hkl)) -> Result<Reply, End>)]
+fn unicode(api: &'static str, ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, len, flags, hkl): (VirtualKey, ScanCode, Va, Va, DataLength, Flags, Hkl)) -> Result<Reply, End> {
+    us_layout(api, hkl.0)?;
+    if flags.0 != 0 {
         return Err(unsupported(api, User32Case::Mark));
     }
-    if len == 0 || len > UNICODE_LIMIT {
+    if len.0 == 0 || len.0 > UNICODE_LIMIT {
         return Err(unsupported(api, User32Case::PlaceZeroOrOver256));
     }
-    let char = translate(ctx, api, vk, scan, state)?;
-    let units = usize::try_from(len).map_err(|_| crate::win::state("長さ"))?;
+    let char = translate(ctx, api, vk.0, scan.0, state.get())?;
+    let units = usize::try_from(len.0).map_err(|_| crate::win::state("長さ"))?;
     let mut bytes = vec![0u8; units.saturating_mul(2)];
     if let (Some(char), Some(first)) = (char, bytes.first_mut()) {
         *first = char;
     }
-    put(ctx, api, out, &bytes)?;
+    put(ctx, api, out.get(), &bytes)?;
     Ok(Reply::Return(u32::from(char.is_some())))
 }
 
@@ -379,9 +353,9 @@ fn unicode(api: &'static str, ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out
 /// - 失敗: 変えうる ctx — 最後のエラーか答えを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn to_unicode(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, len, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    unicode("ToUnicode", ctx, (vk, scan, state, out, len, flags, 0))
+#[flux_rs::spec(fn(&mut Ctx<User>, (VirtualKey, ScanCode, Va, Va, DataLength, Flags)) -> Result<Reply, End>)]
+fn to_unicode(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, len, flags): (VirtualKey, ScanCode, Va, Va, DataLength, Flags)) -> Result<Reply, End> {
+    unicode("ToUnicode", ctx, (vk, scan, state, out, len, flags, Hkl(0)))
 }
 
 /// # 契約
@@ -391,8 +365,8 @@ fn to_unicode(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, len, flags): (
 /// - 失敗: 変えうる ctx — 最後のエラーか答えを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn to_unicode_ex(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (VirtualKey, ScanCode, Va, Va, DataLength, Flags, Hkl)) -> Result<Reply, End>)]
+fn to_unicode_ex(ctx: &mut Ctx<'_, '_, User>, args: (VirtualKey, ScanCode, Va, Va, DataLength, Flags, Hkl)) -> Result<Reply, End> {
     unicode("ToUnicodeEx", ctx, args)
 }
 
@@ -407,8 +381,8 @@ const KEYBOARD_TYPE: [u32; 3] = [4, 0, 12];
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_keyboard_type(_: &mut Ctx<'_, '_, User>, (kind,): (u32,)) -> Result<Reply, End> {
-    let value = usize::try_from(kind).ok().and_then(|at| KEYBOARD_TYPE.get(at)).copied().unwrap_or(0);
+#[flux_rs::spec(fn(&mut Ctx<User>, (ValueType,)) -> Result<Reply, End>)]
+fn get_keyboard_type(_: &mut Ctx<'_, '_, User>, (kind,): (ValueType,)) -> Result<Reply, End> {
+    let value = usize::try_from(kind.0).ok().and_then(|at| KEYBOARD_TYPE.get(at)).copied().unwrap_or(0);
     Ok(Reply::Return(value))
 }

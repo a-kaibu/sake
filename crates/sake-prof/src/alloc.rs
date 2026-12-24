@@ -4,6 +4,7 @@
 
 use core::alloc::{GlobalAlloc, Layout};
 use core::sync::atomic::{AtomicU64, Ordering};
+use sake_num::Clamped;
 use std::alloc::System;
 
 use sake_meter::recorder::{Allocated, Allocs};
@@ -17,12 +18,10 @@ static BYTES: AtomicU64 = AtomicU64::new(0);
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Counting;
 
-/// # 契約
-/// - 後: 確保の回数を一つ、バイト数を `bytes` 増やす (順序を問わない数)
-/// - 変える: COUNT, BYTES
+/// 確保の回数を一つ、バイト数を `bytes` 増やす (順序を問わない数)。
 fn count(bytes: usize) {
     COUNT.fetch_add(1, Ordering::Relaxed);
-    BYTES.fetch_add(u64::try_from(bytes).unwrap_or(u64::MAX), Ordering::Relaxed);
+    BYTES.fetch_add(u64::clamped(bytes), Ordering::Relaxed);
 }
 
 // SAFETY: 全ての操作をそのままシステムのアロケータへ渡し、数を足すだけ。数を足すことは確保した

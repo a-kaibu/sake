@@ -8,6 +8,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{ComObject, Millis, Number};
 use std::collections::BTreeMap;
 
 use kome::{Deadline, Duration, Instant, Interruptible, IoId, IoOutcome, WaitMode, WaitStart};
@@ -41,7 +42,7 @@ const E_FAIL: u32 = 0x8000_4005;
 /// E_INVALIDARG。
 const E_INVALIDARG: u32 = 0x8007_0057;
 /// VFW_E_NOT_FOUND。
-const VFW_E_NOT_FOUND: u32 = 0x8004_0216;
+pub(super) const VFW_E_NOT_FOUND: u32 = 0x8004_0216;
 /// VFW_E_WRONG_STATE。
 const VFW_E_WRONG_STATE: u32 = 0x8004_0227;
 /// VFW_E_MONO_AUDIO_HW (左右の釣り合いを変えられない)。
@@ -98,7 +99,6 @@ impl Graph {
     /// - 後: 最後に頼まれた音量 (初めは 0) @kani(quartz_audio_answers) @test(sake::guests graphmidi::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 音量はどの値でも (覚えた値を返すだけ)
-    #[flux_rs::spec(fn(&Self) -> Result<i32, u32>)]
     const fn volume(&self) -> Result<i32, u32> {
         if self.song.is_none() { Err(E_NOTIMPL) } else { Ok(self.volume) }
     }
@@ -109,7 +109,6 @@ impl Graph {
     /// - 後: 音楽を読み込んでいなければ E_NOTIMPL、他は VFW_E_MONO_AUDIO_HW @kani(quartz_audio_answers) @test(sake::guests graphmidi::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 決まった二つの値を返すだけ
-    #[flux_rs::spec(fn(&Self) -> u32)]
     const fn balance(&self) -> u32 {
         if self.song.is_none() { E_NOTIMPL } else { VFW_E_MONO_AUDIO_HW }
     }
@@ -146,24 +145,12 @@ impl Songs {
 
 impl Quartz {
     /// 待っていたスレッドの終わった読み込みを忘れる。
-    ///
-    /// # 契約
-    /// - 後: 要求 `io` を覚えていない
-    /// - 変える: self.songs
     pub(in crate::win) fn forget_read(&mut self, io: IoId) {
         self.songs.reads.remove(&io);
     }
 }
 
 /// `this` のフィルタグラフの音楽の状態を借りる。
-///
-/// # 契約
-/// - 拒む: フィルタグラフのポインタでなければ `Unsupported`
-/// - 後: そのフィルタグラフの状態を貸す
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, &str, u32) -> Result<&mut Graph, End>)]
 fn graph<'c>(ctx: &'c mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> Result<&'c mut Graph, End> {
     ctx.dll_mut().graphs.kind_mut(this).ok_or(unsupported(api, QuartzCase::NotGraph))
@@ -193,14 +180,6 @@ fn silence(ctx: &mut Ctx<'_, '_, Quartz>, stream: SoundStream, left: Left) {
 }
 
 /// 最後のエラーを 0 にして `answer` を返す。
-///
-/// # 契約
-/// - 拒む: スレッド環境に書けなければ `End`
-/// - 後: 最後のエラーは 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 答えはどの値でも (返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, u32) -> Result<Reply, End>)]
 fn cleared(ctx: &mut Ctx<'_, '_, Quartz>, answer: u32) -> Result<Reply, End> {
     ctx.set_last_error(WinError::SUCCESS)?;
@@ -211,39 +190,37 @@ fn cleared(ctx: &mut Ctx<'_, '_, Quartz>, answer: u32) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタ、NULL でない再生の並び、音楽を読み込んだ後の二度目、無いの他の理由で開けないファイルは `End`
-/// - 後: 名前が NULL なら E_POINTER (最後のエラーは変えない)、無いファイルは ERROR_FILE_NOT_FOUND で VFW_E_NOT_FOUND、空のファイルは 0x80040265。他はファイルの読み込みを出してスレッドを止め、[`settled`] で答える @test(sake::guests graphmidi::the_default_host_matches_windows)
+/// - 後: 名前が NULL なら E_POINTER (最後のエラーは変えない)、無いファイルは ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で VFW_E_NOT_FOUND、空のファイルは 0x80040265。他はファイルの読み込みを出してスレッドを止め、[`settled`] で答える @test(sake::guests graphmidi::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むかファイルを開く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn render_file(ctx: &mut Ctx<'_, '_, Quartz>, (this, name, list): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn render_file(ctx: &mut Ctx<'_, '_, Quartz>, (this, name, list): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IGraphBuilder::RenderFile";
-    let rendered = graph(ctx, API, this)?.song.is_some();
-    if list != 0 {
+    let rendered = graph(ctx, API, this.0)?.song.is_some();
+    if list.get() != 0 {
         return Err(unsupported(API, QuartzCase::PlayList));
     }
-    if name == 0 {
+    if name.get() == 0 {
         return Ok(Reply::Return(E_POINTER));
     }
     if rendered {
         return Err(unsupported(API, QuartzCase::SecondRender));
     }
-    let path = match needs::song_path(ctx, API, name)? {
+    let path = match needs::song_path(ctx, API, name.get())? {
         Ok(path) => path,
         Err(reply) => return Ok(reply),
     };
     match needs::read_song(ctx, &path)? {
         Ok(Started::Reading(io, file)) => {
-            ctx.dll_mut().songs.reads.insert(io, this);
+            ctx.dll_mut().songs.reads.insert(io, this.0);
             Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Song, answer: None }))
         }
-        Ok(Started::Missing) => {
-            ctx.set_last_error(WinError::FILE_NOT_FOUND)?;
-            Ok(Reply::Return(VFW_E_NOT_FOUND))
-        }
+        Ok(Started::Missing) => ctx.fail(WinError::FILE_NOT_FOUND, VFW_E_NOT_FOUND),
         Ok(Started::Empty) => cleared(ctx, UNKNOWN_FILE),
-        Err(Unstarted::NoDirectory | Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(API, QuartzCase::UnopenableFile)),
+        Err(Unstarted::NoDirectory) => ctx.fail(WinError::PATH_NOT_FOUND, VFW_E_NOT_FOUND),
+        Err(Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(API, QuartzCase::UnopenableFile)),
     }
 }
 
@@ -300,11 +277,11 @@ fn started(ctx: &mut Ctx<'_, '_, Quartz>, before: FilterState) -> Result<Reply, 
 /// - 失敗: 変えうる ctx — 鳴らし始めた後で最後のエラーを書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn run(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn run(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IMediaControl::Run";
     let at = ctx.now();
-    let (stream, playback) = graph(ctx, API, this)?.song.as_mut().ok_or(unsupported(API, QuartzCase::EmptyGraph))?;
+    let (stream, playback) = graph(ctx, API, this.0)?.song.as_mut().ok_or(unsupported(API, QuartzCase::EmptyGraph))?;
     let stream = *stream;
     let (before, from) = playback.run(at);
     let sounding = playback.left(at).sounding;
@@ -326,11 +303,11 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (u32,)) -> Result<Repl
 /// - 失敗: 変えうる ctx — 一時停止した後で最後のエラーを書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn pause(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn pause(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IMediaControl::Pause";
     let now = ctx.now();
-    let (stream, playback) = graph(ctx, API, this)?.song.as_mut().ok_or(unsupported(API, QuartzCase::EmptyGraph))?;
+    let (stream, playback) = graph(ctx, API, this.0)?.song.as_mut().ok_or(unsupported(API, QuartzCase::EmptyGraph))?;
     let (stream, before) = (*stream, playback.pause(now));
     silence(ctx, stream, before);
     started(ctx, before.state)
@@ -345,10 +322,10 @@ pub(super) fn pause(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (u32,)) -> Result<Re
 /// - 失敗: 変えうる ctx — 止めた後で最後のエラーを書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn stop(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn stop(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
     let now = ctx.now();
-    let Some((stream, playback)) = graph(ctx, "IMediaControl::Stop", this)?.song.as_mut() else { return Ok(Reply::Return(S_OK)) };
+    let Some((stream, playback)) = graph(ctx, "IMediaControl::Stop", this.0)?.song.as_mut() else { return Ok(Reply::Return(S_OK)) };
     let (stream, before) = (*stream, playback.stop(now));
     silence(ctx, stream, before);
     match before.state {
@@ -366,9 +343,9 @@ pub(super) fn stop(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (u32,)) -> Result<Rep
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_state(ctx: &mut Ctx<'_, '_, Quartz>, (this, _timeout, out): (u32, u32, Va)) -> Result<Reply, End> {
-    let state = graph(ctx, "IMediaControl::GetState", this)?.song.map_or(FilterState::Stopped, |(_, playback)| playback.state());
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Millis, Va)) -> Result<Reply, End>)]
+pub(super) fn get_state(ctx: &mut Ctx<'_, '_, Quartz>, (this, _timeout, out): (ComObject, Millis, Va)) -> Result<Reply, End> {
+    let state = graph(ctx, "IMediaControl::GetState", this.0)?.song.map_or(FilterState::Stopped, |(_, playback)| playback.state());
     let word = match state {
         FilterState::Stopped => 0,
         FilterState::Paused => 1,
@@ -406,10 +383,10 @@ fn answer(ctx: &mut Ctx<'_, '_, Quartz>, out: Va, word: u32, value: u32) -> Resu
 /// - 失敗: 変えうる ctx — 番号を書いた後で待ちを始める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn wait_for_completion(ctx: &mut Ctx<'_, '_, Quartz>, (this, millis, code): (u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Millis, Va)) -> Result<Reply, End>)]
+pub(super) fn wait_for_completion(ctx: &mut Ctx<'_, '_, Quartz>, (this, millis, code): (ComObject, Millis, Va)) -> Result<Reply, End> {
     let now = ctx.now();
-    let completion = graph(ctx, "IMediaEvent::WaitForCompletion", this)?.song.as_mut().map_or(Completion::Wrong, |(_, playback)| playback.completion(now));
+    let completion = graph(ctx, "IMediaEvent::WaitForCompletion", this.0)?.song.as_mut().map_or(Completion::Wrong, |(_, playback)| playback.completion(now));
     let due = match completion {
         Completion::Wrong => return told(ctx, code, 0, VFW_E_WRONG_STATE),
         Completion::Reached => return told(ctx, code, EC_COMPLETE, S_OK),
@@ -418,18 +395,18 @@ pub(super) fn wait_for_completion(ctx: &mut Ctx<'_, '_, Quartz>, (this, millis, 
     if let Err(reply) = ctx.write_or_raise(code, &0_u32.to_le_bytes())? {
         return Ok(reply);
     }
-    if millis == 0 {
+    if millis.0 == 0 {
         return Ok(Reply::Return(E_ABORT));
     }
-    let deadline = match needs::deadline(ctx, millis) {
+    let deadline = match needs::deadline(ctx, millis.0) {
         Deadline::Never => Deadline::At(due),
         Deadline::At(limit) => Deadline::At(limit.min(due)),
     };
     let peeks = now.checked_add(PEEK);
     let thread = ctx.thread();
     match or_limit(ctx.env().kernel.wait(thread, &[], WaitMode::Any, deadline, Interruptible::No))? {
-        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Completion { graph: this, code, peeks })),
-        Ok(WaitStart::Done(_)) => woken(ctx, (this, code, peeks)),
+        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Completion { graph: this.0, code, peeks })),
+        Ok(WaitStart::Done(_)) => woken(ctx, (this.0, code, peeks)),
         Err(resource) => Err(End::Limit(resource)),
     }
 }
@@ -486,9 +463,9 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Quartz>, (this, code, peeks): 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, i32)) -> Result<Reply, End>)]
-pub(super) fn put_volume(ctx: &mut Ctx<'_, '_, Quartz>, (this, volume): (u32, i32)) -> Result<Reply, End> {
-    Ok(Reply::Return(graph(ctx, "IBasicAudio::put_Volume", this)?.set_volume(volume)))
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Number)) -> Result<Reply, End>)]
+pub(super) fn put_volume(ctx: &mut Ctx<'_, '_, Quartz>, (this, volume): (ComObject, Number)) -> Result<Reply, End> {
+    Ok(Reply::Return(graph(ctx, "IBasicAudio::put_Volume", this.0)?.set_volume(volume.0.cast_signed())))
 }
 
 /// IBasicAudio::get_Volume。
@@ -500,9 +477,9 @@ pub(super) fn put_volume(ctx: &mut Ctx<'_, '_, Quartz>, (this, volume): (u32, i3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_volume(ctx: &mut Ctx<'_, '_, Quartz>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    match graph(ctx, "IBasicAudio::get_Volume", this)?.volume() {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_volume(ctx: &mut Ctx<'_, '_, Quartz>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    match graph(ctx, "IBasicAudio::get_Volume", this.0)?.volume() {
         Ok(volume) => answer(ctx, out, volume.cast_unsigned(), E_FAIL),
         Err(refused) => Ok(Reply::Return(refused)),
     }
@@ -517,9 +494,9 @@ pub(super) fn get_volume(ctx: &mut Ctx<'_, '_, Quartz>, (this, out): (u32, Va)) 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn put_balance(ctx: &mut Ctx<'_, '_, Quartz>, (this, _balance): (u32, u32)) -> Result<Reply, End> {
-    Ok(Reply::Return(graph(ctx, "IBasicAudio::put_Balance", this)?.balance()))
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Number)) -> Result<Reply, End>)]
+pub(super) fn put_balance(ctx: &mut Ctx<'_, '_, Quartz>, (this, _balance): (ComObject, Number)) -> Result<Reply, End> {
+    Ok(Reply::Return(graph(ctx, "IBasicAudio::put_Balance", this.0)?.balance()))
 }
 
 /// IBasicAudio::get_Balance。
@@ -531,7 +508,7 @@ pub(super) fn put_balance(ctx: &mut Ctx<'_, '_, Quartz>, (this, _balance): (u32,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_balance(ctx: &mut Ctx<'_, '_, Quartz>, (this, _out): (u32, u32)) -> Result<Reply, End> {
-    Ok(Reply::Return(graph(ctx, "IBasicAudio::get_Balance", this)?.balance()))
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_balance(ctx: &mut Ctx<'_, '_, Quartz>, (this, _out): (ComObject, Va)) -> Result<Reply, End> {
+    Ok(Reply::Return(graph(ctx, "IBasicAudio::get_Balance", this.0)?.balance()))
 }

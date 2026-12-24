@@ -1,6 +1,6 @@
 //! ファイルの状態: stat64・stat・statx の欄の並び。
 
-use sake::host::{Clock, Console, Control};
+use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Identity, Kind, Path, Shown, Stat, Time, Times};
 use sake_guestmem::region::Region;
@@ -103,24 +103,12 @@ impl Shape {
 }
 
 /// 値の下の 32 ビット。
-///
-/// # 契約
-/// - 後: 2 の 32 乗で割った余り
-///
-/// 篩型で絞らない: 値はどれでも (下の半分を取るだけ)
-#[flux_rs::spec(fn(u64) -> [u8; 4])]
 const fn low(value: u64) -> [u8; 4] {
     let [a, b, c, d, ..] = value.to_le_bytes();
     [a, b, c, d]
 }
 
 /// 値の下の 16 ビット。
-///
-/// # 契約
-/// - 後: 2 の 16 乗で割った余り
-///
-/// 篩型で絞らない: 値はどれでも (下の半分を取るだけ)
-#[flux_rs::spec(fn(u32) -> [u8; 2])]
 const fn half(value: u32) -> [u8; 2] {
     let [a, b, ..] = value.to_le_bytes();
     [a, b]
@@ -134,7 +122,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 木の中のものはその状態、パイプは大きさ 0 の、持ち主だけが読み書きできるもの @test(files_match_linux)
     ///
     /// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&Self, i32) -> Result<Shape, Failure>)]
     fn shape_open(&self, fd: i32) -> Result<Shape, Failure> {
         let identity = self.thread.identity();
         let pipe = |number, mode: u16, times| Shape { device: PIPE_DEVICE, number, mode: 0o010_000 | u32::from(mode), links: 1, owner: Identity { user: identity.user, group: identity.group }, size: 0, blocks: 0, times, born: false };

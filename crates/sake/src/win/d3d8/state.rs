@@ -76,7 +76,6 @@ impl Key {
     /// - 後: 切り取りの面と画素シェーダーの定数なら真 @test(sake::guests d3d8reset::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数はどの値でも (全ての番号で定まる)
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn survives(self) -> bool {
         matches!(self, Key::Plane(_) | Key::PixelConstant(_))
     }
@@ -88,7 +87,6 @@ impl Key {
     /// - 後: 実機の初めの値 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_initial_values)
     ///
     /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Self) -> Option<&[u32]>)]
     pub(super) fn initial(self) -> Option<&'static [u32]> {
         match self {
             Key::Render(state) => RENDER.get(host_len(state))?.as_ref().map(<[u32; 1]>::as_slice),
@@ -109,7 +107,6 @@ impl Key {
     /// - 後: 全て (1) は全ての状態、画素 (2) は画素の描画の状態と段の状態と画素シェーダー、頂点 (3) は頂点の描画の状態と段の状態と光と頂点シェーダー。実機の記されていない番号と戻さない番号は偽 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_block_kinds)
     ///
     /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Self, u32) -> bool)]
     pub(super) fn covered(self, kind: u32) -> bool {
         let kept = |lists: &'static [&'static [u32]], state: u32| host_len(kind).checked_sub(1).and_then(|at| lists.get(at)).is_none_or(|list| list.contains(&state));
         match self {
@@ -127,7 +124,6 @@ impl Key {
     /// - 後: 読めて、実機の中で埋めたままの語でなければ真 @test(sake::guests d3d8state::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Self) -> bool)]
     fn documented(self) -> bool {
         self.initial().is_some_and(|words| *words != [UNDOCUMENTED])
     }
@@ -139,7 +135,6 @@ impl Key {
     /// - 後: 初めの語 @test(sake::guests d3d8state::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(Self, &[u32]) -> Option<u32>)]
     pub(super) fn held(self, words: &[u32]) -> Option<u32> {
         match self {
             Key::Texture(_) | Key::Stream(_) | Key::Indices => words.first().copied().filter(|object| *object != 0),
@@ -168,7 +163,6 @@ impl State {
     /// - 後: 据えた値か、初めの値 @test(sake::guests d3d8state::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Key) -> Option<&[u32]>)]
     pub(super) fn value(&self, key: Key) -> Option<&[u32]> {
         self.values.get(&key).map(Vec::as_slice).or_else(|| key.initial())
     }
@@ -180,9 +174,19 @@ impl State {
     /// - 後: 今の語 @test(sake::guests d3d8state::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Key, usize) -> u32)]
     pub(super) fn word(&self, key: Key, at: usize) -> u32 {
         self.value(key).and_then(|words| words.get(at)).copied().unwrap_or(0)
+    }
+
+    /// 点けた光の番号。
+    ///
+    /// # 契約
+    /// - 後: 小さい番号からの並び @test(sake::guests d3d8light::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (アプリが決める)
+    pub(super) fn lit(&self) -> Vec<u32> {
+        let lamps = self.values.range(Key::LightOn(0)..=Key::LightOn(u32::MAX));
+        lamps.filter_map(|(key, words)| if let Key::LightOn(index) = key { words.iter().any(|word| *word != 0).then_some(*index) } else { None }).collect()
     }
 
     /// 値 `words` を状態 `key` に置く。塊を記録していればその塊へ、いなければ装置の値へ。

@@ -69,13 +69,12 @@ pub enum SystemError {
 ///
 /// # 契約
 /// - 拒む: 読めないファイルがあれば `Unsupported::MachineFont` (ファイルの名前)
-/// - 後: 与えた順のファイルの面 @test(the_pgothic_dialog_font_has_measured_base_units)
+/// - 後: 点の文字のファイル ([`super::raster::is_raster`]) を除く、与えた順のファイルの面 @test(the_pgothic_dialog_font_has_measured_base_units)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[MachineFont]) -> Result<Vec<FontFile>, End>)]
 pub(in crate::win) fn load(fonts: &[MachineFont<'_>]) -> Result<Vec<FontFile>, End> {
     let mut files = Vec::new();
-    for font in fonts {
+    for font in fonts.iter().filter(|font| !super::raster::is_raster(font)) {
         let file = FontFile::parse(font.bytes).ok_or_else(|| End::Unsupported(Unsupported::MachineFont(font.name.to_owned())))?;
         files.push(FontFile { machine: Some(font.name.to_owned()), ..file });
     }
@@ -104,8 +103,7 @@ pub(super) struct Asked {
 /// - 後: ファイルの順・面の順で最初に一致する面 @test(faces_are_found_by_every_spelling_of_their_name)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[FontFile], &[u16]) -> Option<(usize, usize)>)]
-fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> {
+pub(super) fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> {
     for (file, font) in files.iter().enumerate() {
         for (index, candidate) in font.faces.iter().enumerate() {
             if candidate.names.iter().any(|spelled| spelled.len() == want.len() && spelled.iter().zip(want).all(|(have, want)| upper(*have) == *want)) {
@@ -125,7 +123,6 @@ fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> {
 ///   [`super::substitute::stand_in`] の面 @test(faces_are_found_by_every_spelling_of_their_name) @test(sake::guests fontsubst_matches_japanese_windows) @test(sake::guests facefall_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[FontFile], &[u8], Asked, CodePage) -> Option<SystemFace>)]
 pub(super) fn find(files: &[FontFile], face: &[u8], asked: Asked, code_page: CodePage) -> Option<SystemFace> {
     let name = face.split(|&byte| byte == 0).next().unwrap_or_default();
     let want: Vec<u16> = wide(name, code_page)?.into_iter().map(upper).collect();
@@ -150,7 +147,6 @@ pub(super) fn find(files: &[FontFile], face: &[u8], asked: Asked, code_page: Cod
 /// - 後: `name` の UTF-16 @test(faces_are_found_by_every_spelling_of_their_name)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&str) -> Vec<u16>)]
 fn units(name: &str) -> Vec<u16> {
     name.encode_utf16().collect()
 }
@@ -164,7 +160,6 @@ fn units(name: &str) -> Vec<u16> {
 /// - 後: 932 の別名は指す面、他は一致する面 @test(faces_are_found_by_every_spelling_of_their_name) @test(every_listed_face_is_found_by_its_name)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[FontFile], &[u16], CodePage) -> Option<SystemFace>)]
 pub(super) fn held(files: &[FontFile], want: &[u16], code_page: CodePage) -> Option<SystemFace> {
     let of = |(file, face): (usize, usize), choice| SystemFace { file, face, code_page, choice };
     let alias = match code_page {
@@ -184,7 +179,6 @@ pub(super) fn held(files: &[FontFile], want: &[u16], code_page: CodePage) -> Opt
 /// - 後: 負の高さはその大きさ、正の高さ (行の高さ) は行の高さ = em の面ではその大きさ @kani(gdi_system_ppem)
 ///
 /// 篩型で絞らない: 高さはどの値でも (符号で分けるだけ)
-#[flux_rs::spec(fn(i32, bool) -> Option<u32>)]
 pub(super) const fn ppem(height: i32, line_is_em: bool) -> Option<u32> {
     if height < 0 {
         Some(height.unsigned_abs())
@@ -237,7 +231,6 @@ pub(super) const SHIFTJIS_CHARSET: u8 = 0x80;
 /// - 後: 932 は SHIFTJIS_CHARSET、1252 は ANSI_CHARSET @kani(gdi_dialog_charset) @test(sake::guests fontsubst_matches_japanese_windows) @test(sake::guests dialog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: コードページは二つだけ (分けるだけ)
-#[flux_rs::spec(fn(CodePage) -> u8)]
 pub(super) const fn dialog_charset(code_page: CodePage) -> u8 {
     match code_page {
         CodePage::Japanese => SHIFTJIS_CHARSET,
@@ -253,7 +246,6 @@ pub(super) const fn dialog_charset(code_page: CodePage) -> u8 {
 /// - 後: ANSI_CHARSET と SHIFTJIS_CHARSET はそのまま、932 の DEFAULT_CHARSET は SHIFTJIS_CHARSET @kani(gdi_system_charset) @test(sake::guests fontsubst_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 整数は比べるだけ
-#[flux_rs::spec(fn(u8, CodePage) -> Option<u8>)]
 pub(super) const fn charset(asked: u8, code_page: CodePage) -> Option<u8> {
     match (asked, code_page) {
         (ANSI_CHARSET | SHIFTJIS_CHARSET, CodePage::Japanese | CodePage::Western) => Some(asked),
@@ -272,7 +264,6 @@ pub(super) const fn charset(asked: u8, code_page: CodePage) -> Option<u8> {
 /// - 後: (`units` × `ppem` + `upm` / 2) / `upm` @kani(gdi_system_scaled) @test(sake::guests sysfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (掛けて割るだけ、溢れは `None`)
-#[flux_rs::spec(fn(u32, u32, u16) -> Option<i32>)]
 pub(super) fn scaled(units: u32, ppem: u32, upm: u16) -> Option<i32> {
     let upm = u32::from(upm);
     let value = units.checked_mul(ppem)?.checked_add(upm.checked_div(2)?)?.checked_div(upm)?;
@@ -291,7 +282,6 @@ pub(super) fn scaled(units: u32, ppem: u32, upm: u16) -> Option<i32> {
 /// - 後: (2, 11) は等幅なら 0x36、そうでなければ 932 で 0x37・1252 で 0x27。等幅の (2, 0) は 0x06 @kani(gdi_system_pitch_and_family) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows) @test(sake::guests outlinetm_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 整数は表を引くだけ
-#[flux_rs::spec(fn(Panose, bool, CodePage) -> Option<u8>)]
 pub(in crate::win::gdi32) const fn pitch_and_family(panose: Panose, fixed: bool, code_page: CodePage) -> Option<u8> {
     /// TMPF_FIXED_PITCH (立っていれば可変の幅)。
     const VARIABLE: u8 = 0x01;
@@ -311,13 +301,6 @@ pub(in crate::win::gdi32) const fn pitch_and_family(panose: Panose, fixed: bool,
 }
 
 /// 面 `face`。
-///
-/// # 契約
-/// - 拒む: 面が無ければ `NoFace`
-/// - 後: 添字の面
-///
-/// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace) -> Result<&Face, SystemError>)]
 pub(super) fn face_of(files: &[FontFile], face: SystemFace) -> Result<&Face, SystemError> {
     files.get(face.file).and_then(|file| file.faces.get(face.face)).ok_or(SystemError::NoFace)
 }
@@ -331,7 +314,6 @@ pub(super) fn face_of(files: &[FontFile], face: SystemFace) -> Result<&Face, Sys
 /// - 後: 550 以下は偽、600 以上は真 @kani(gdi_system_bold) @test(sake::guests textsys::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 太さはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<bool>)]
 pub(super) const fn bold(weight: u32) -> Option<bool> {
     match weight {
         0..=550 => Some(false),
@@ -363,7 +345,6 @@ pub(super) struct Sized<'a> {
 /// - 後: 面と、em の画素の数と、太字を合成するか @test(sake::guests sysfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font) -> Result<Sized, SystemError>)]
 pub(super) fn sized<'a>(files: &'a [FontFile], at: SystemFace, logical: &Font) -> Result<Sized<'a>, SystemError> {
     let file = files.get(at.file).ok_or(SystemError::NoFace)?;
     let face = file.faces.get(at.face).ok_or(SystemError::NoFace)?;
@@ -395,7 +376,6 @@ pub(super) fn sized<'a>(files: &'a [FontFile], at: SystemFace, logical: &Font) -
 /// - 後: 平均の幅 `average` (em の単位 `upm`) が `width` 画素ちょうどになる em の画素の数 @kani(gdi_system_across) @test(sake::guests glyphbold_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 幅はどの値でも (溢れは断る)
-#[flux_rs::spec(fn(i32, u32, i16, u16) -> Option<u32>)]
 fn across(width: i32, y: u32, average: i16, upm: u16) -> Option<u32> {
     let (width, average) = (u32::try_from(width).ok()?, u32::from(u16::try_from(average).ok()?));
     if width == 0 {
@@ -413,7 +393,6 @@ impl Sized<'_> {
     /// - 後: cmap のグリフの番号と、その送り幅。MS Shell Dlg 2 の英字は [`ShellFont::letter`]。可変の幅の面の、比例し始める大きさ ([`hinted`]) より下は [`Sized::designed`]、他は [`doubles`] による [`Sized::widened`] @test(the_pgothic_advances_follow_hmtx) @test(sake::guests kanawidth_matches_japanese_windows) @test(sake::guests strikes::the_default_host_matches_windows) @test(sake::guests glyphadvance::the_default_host_matches_windows) @test(sake::guests glyphdense_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Result<(u16, i32), SystemError>)]
     pub(super) fn placed(&self, code: u32) -> Result<(u16, i32), SystemError> {
         let glyph = self.glyph(code)?;
         if let Some(width) = self.shell.and_then(|shell| shell.letter(code)) {
@@ -429,7 +408,6 @@ impl Sized<'_> {
     /// - 後: 行の上と下の画素の数の和 @test(the_pgothic_dialog_font_has_measured_base_units)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Self) -> Result<i32, SystemError>)]
     pub(super) fn height(&self) -> Result<i32, SystemError> {
         let (ascent, descent) = self.rows()?;
         ascent.checked_add(descent).ok_or(SystemError::Unsized)
@@ -442,7 +420,6 @@ impl Sized<'_> {
     /// - 後: em の単位で幅の無いグリフは (太字でも) 0、可変の幅の面の、比例し始める大きさ ([`hinted`]) より下は [`Sized::designed`]、他は [`Sized::widened`] @test(sake::guests textwide::the_default_host_matches_windows) @test(sake::guests kanawidth_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16, Option<bool>) -> Result<i32, SystemError>)]
     pub(super) fn stepped(&self, glyph: u16, doubled: Option<bool>) -> Result<i32, SystemError> {
         if self.units(glyph)? == 0 {
             return Ok(0);
@@ -460,7 +437,6 @@ impl Sized<'_> {
     /// - 後: 可変の幅の面で、比例し始める大きさ ([`hinted`]) より下なら真 @test(sake::guests kanawidth_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> Result<bool, SystemError>)]
     fn instructed(&self, glyph: u16) -> Result<bool, SystemError> {
         Ok(!self.face.fixed_pitch && hinted(self.size.wide, self.file.linear_from(self.face, glyph).ok_or(SystemError::Unmeasured)?))
     }
@@ -474,7 +450,6 @@ impl Sized<'_> {
     /// - 後: hmtx に比例しない大きさでは、命令の送り幅 `outline` (太字は 1 画素広い)、他は `advance` @test(sake::guests glyphchar_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも (溢れは断る)
-    #[flux_rs::spec(fn(&Self, u16, i32, i32) -> Result<i32, SystemError>)]
     pub(super) fn outlined(&self, glyph: u16, outline: i32, advance: i32) -> Result<i32, SystemError> {
         if self.instructed(glyph)? { outline.checked_add(i32::from(self.bold)).ok_or(SystemError::Undrawable) } else { Ok(advance) }
     }
@@ -486,7 +461,6 @@ impl Sized<'_> {
     /// - 後: 半角の中点のグリフと、その送り幅 @test(sake::guests glyphchar_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 引数は大きさを決めた面だけ
-    #[flux_rs::spec(fn(&Self) -> Result<(u16, i32), SystemError>)]
     pub(super) fn undefined(&self) -> Result<(u16, i32), SystemError> {
         self.placed(LINKED_MIDDLE_DOT)
     }
@@ -501,7 +475,6 @@ impl Sized<'_> {
     /// - 後: 像か命令の送り幅に、太字なら 1 を足したもの @test(sake::guests kanawidth_matches_japanese_windows) @test(sake::guests glyphforms::the_default_host_matches_windows) @test(sake::guests widedbcs::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> Result<i32, SystemError>)]
     fn designed(&self, glyph: u16) -> Result<i32, SystemError> {
         let strikes = self.face.bitmaps.and_then(|index| self.file.strikes.get(index)).zip(self.size.square());
         let advance = match strikes.map_or(Err(StrikeError::NoStrike), |(strikes, ppem)| strikes.dots(ppem, glyph)) {
@@ -519,7 +492,6 @@ impl Sized<'_> {
     /// - 後: cmap のグリフの番号 @test(the_pgothic_advances_follow_hmtx)
     ///
     /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Result<u16, SystemError>)]
     pub(super) fn glyph(&self, code: u32) -> Result<u16, SystemError> {
         glyph_of(self.face, code).ok_or(SystemError::MissingGlyph)
     }
@@ -531,7 +503,6 @@ impl Sized<'_> {
     /// - 後: 等幅の面の全角で `doubled` が真なら平均の幅の [`scaled`] の 2 倍、他は [`scaled`] の値に、太字なら 1 を足したもの @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests glyphwidths::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも (溢れは断る)
-    #[flux_rs::spec(fn(&Self, u32, Option<bool>) -> Result<i32, SystemError>)]
     fn widened(&self, units: u32, doubled: Option<bool>) -> Result<i32, SystemError> {
         let scaled = |units: u32| scaled(units, self.size.wide, self.face.upm);
         let average = u32::try_from(self.face.average_width).ok();
@@ -552,7 +523,6 @@ impl Sized<'_> {
     /// - 後: usWinAscent と usWinDescent の [`scaled`]、MS Shell Dlg 2 は [`ShellFont`] の値 @test(sake::guests textsys::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 寸法はどの値でも (溢れは断る)
-    #[flux_rs::spec(fn(&Self) -> Result<(i32, i32), SystemError>)]
     fn rows(&self) -> Result<(i32, i32), SystemError> {
         if let Some(shell) = self.shell {
             return Ok((shell.ascent, shell.descent));
@@ -570,7 +540,6 @@ impl Sized<'_> {
     /// - 後: hmtx の送り幅 (後ろのグリフは最後の値) @test(the_pgothic_advances_follow_hmtx)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> Result<u16, SystemError>)]
     fn units(&self, glyph: u16) -> Result<u16, SystemError> {
         self.face.advances.get(usize::from(glyph)).or(self.face.advances.last()).copied().ok_or(SystemError::NoFace)
     }
@@ -583,7 +552,6 @@ impl Sized<'_> {
 /// - 後: [`encode`] の似た字に置き換えない答えが 2 バイトか @test(the_full_width_letters_depend_on_the_code_page)
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<bool>)]
 fn double_byte(code: u32) -> Option<bool> {
     match encode(u16::try_from(code).ok()?, false) {
         Encoded::Two(..) => Some(true),
@@ -603,7 +571,6 @@ fn double_byte(code: u32) -> Option<bool> {
 /// - 後: 932 なら `double_byte`、1252 なら上の測った範囲の外 @kani(gdi_system_doubles) @test(the_full_width_letters_depend_on_the_code_page)
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (範囲で分けるだけ)
-#[flux_rs::spec(fn(u32, Option<bool>, CodePage) -> Option<bool>)]
 const fn doubles(code: u32, double_byte: Option<bool>, code_page: CodePage) -> Option<bool> {
     match (double_byte, code_page) {
         (None, _) => None,
@@ -633,7 +600,6 @@ impl Spelled {
     /// - 後: 上の読み方 @kani(gdi_system_spelled) @test(sake::guests glyphchar_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (バイトに分けるだけ)
-    #[flux_rs::spec(fn(u32, u8) -> Self)]
     pub(super) const fn of(ch: u32, charset: u8) -> Spelled {
         let [low, high, _, _] = ch.to_le_bytes();
         match (charset, high, low) {
@@ -650,7 +616,6 @@ impl Spelled {
     /// - 後: SHIFTJIS_CHARSET は 932、他は 1252 で読んだ字 (932 に無い並びと先のバイトだけの字は U+30FB) @test(sake::guests glyphchar_matches_japanese_windows)
     ///
     /// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Self, u8) -> Option<u32>)]
     pub(super) fn code(self, charset: u8) -> Option<u32> {
         let units = match (self, charset) {
             (Spelled::Cut, _) => return None,
@@ -669,7 +634,6 @@ impl Spelled {
 /// - 後: hmtx の送り幅を [`scaled`] で大きさにした値 (Windows 実機 guest/sysfont.golden の widths・letters、guest/strikes.golden)。太字の合成は 1 広い @test(sake::guests sysfont::the_default_host_matches_windows) @test(the_pgothic_advances_follow_hmtx)
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, u32) -> Result<i32, SystemError>)]
 pub(super) fn advance(files: &[FontFile], face: SystemFace, logical: &Font, code: u32) -> Result<i32, SystemError> {
     sized(files, face, logical)?.placed(code).map(|(_, width)| width)
 }
@@ -683,7 +647,6 @@ pub(super) fn advance(files: &[FontFile], face: SystemFace, logical: &Font, code
 /// - 後: `ppem` が `linear` より小さければ真 @kani(gdi_system_hinted) @test(sake::guests kanawidth_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u8) -> bool)]
 pub(super) fn hinted(ppem: u32, linear: u8) -> bool {
     ppem < u32::from(linear)
 }
@@ -695,7 +658,6 @@ pub(super) fn hinted(ppem: u32, linear: u8) -> bool {
 /// - 後: 対応の並びのその文字のグリフ @test(the_binary_search_finds_what_a_scan_finds)
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Face, u32) -> Option<u16>)]
 pub(in crate::win) fn glyph_of(face: &Face, code: u32) -> Option<u16> {
     let at = face.cmap.partition_point(|(have, _)| *have < code);
     match face.cmap.get(at) {
@@ -717,7 +679,6 @@ pub(super) const CLEARTYPE_QUALITIES: [u8; 5] = [0, 1, 2, 5, 6];
 /// - 後: ANTIALIASED (4) は gasp が灰色を許さない大きさだけ、他の 0 から 6 は必ず描く。7 からは測っていないので偽 @test(sake::guests textstrike::the_default_host_matches_windows) @test(the_antialiased_quality_follows_the_gasp_table)
 ///
 /// 篩型で絞らない: 品質はどの値でも (場合を分けるだけ)
-#[flux_rs::spec(fn(u8, Option<bool>) -> bool)]
 pub(super) const fn draws_strike(quality: u8, gray: Option<bool>) -> bool {
     match quality {
         0..=3 | 5 | 6 => true,
@@ -736,7 +697,6 @@ pub(super) const fn draws_strike(quality: u8, gray: Option<bool>) -> bool {
 /// - 後: 文字の順の送り幅と、埋め込みのビットマップか [`cleartype::image`] の像か [`bilevel::line`] の画素。基線から上 tmAscent・下 tmDescent の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, &[Letter], bool) -> Result<Line, SystemError>)]
 pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, letters: &[Letter], paletted: bool) -> Result<Line, SystemError> {
     let found = sized(files, face, logical)?;
     let ppem = found.size.square().ok_or(SystemError::Unmeasured)?;
@@ -801,7 +761,6 @@ pub(super) enum Letters {
 /// - 後: 行の上と下の画素の数の和 @test(the_pgothic_dialog_font_has_measured_base_units)
 ///
 /// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font) -> Result<i32, SystemError>)]
 pub(super) fn height(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<i32, SystemError> {
     sized(files, face, logical)?.height()
 }
@@ -815,7 +774,6 @@ pub(super) fn height(files: &[FontFile], face: SystemFace, logical: &Font) -> Re
 /// - 後: 上の範囲なら真 @kani(gdi_system_undrawn) @test(sake::guests glyphchar_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (範囲で分けるだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn is_undefined(code: u32) -> bool {
     matches!(code, 0x01 | 0x03..=0x0B | 0x0E..=0x1F | 0x80..=0x9F | 0xF8F0..=0xF8F3)
 }
@@ -829,7 +787,6 @@ pub(super) const fn is_undefined(code: u32) -> bool {
 /// - 後: U+FF65 で、等幅の面か既定の ANSI コードページ `code_page` が 932 なら偽 @test(the_linked_middle_dot_is_refused) @test(sake::guests glyphhash::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Face, u32, crate::run::CodePage) -> bool)]
 pub(super) const fn draws_own_glyph(face: &Face, code: u32, code_page: crate::run::CodePage) -> bool {
     match code_page {
         crate::run::CodePage::Japanese => code != LINKED_MIDDLE_DOT,
@@ -849,7 +806,6 @@ pub(super) const fn draws_own_glyph(face: &Face, code: u32, code_page: crate::ru
 /// - 後: 上の寸法と、tmCharSet は [`charset`] @test(sake::guests sysfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font) -> Result<Metrics, SystemError>)]
 pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<Metrics, SystemError> {
     let sized = sized(files, face, logical)?;
     let found = sized.face;
@@ -901,7 +857,6 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> R
 /// - 後: 上の名前 @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontw_matches_japanese_windows) @test(sake::guests fontsubst_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 添字や名前はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font) -> Result<Vec<u8>, SystemError>)]
 pub(super) fn text_face(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<Vec<u8>, SystemError> {
     let found = face_of(files, face)?;
     let family = match (face.choice, face.code_page) {
@@ -912,22 +867,20 @@ pub(super) fn text_face(files: &[FontFile], face: SystemFace, logical: &Font) ->
     ansi(family, face.code_page).ok_or(SystemError::Unmeasured)
 }
 
-/// ダイアログのテンプレートの書体の論理フォントの lfPitchAndFamily: 面の名前 `choice` で選んだ、行の幅が可変の (`fixed` でない) 面。
+/// ダイアログのテンプレートの書体の論理フォントの lfPitchAndFamily: 面の名前 `choice` で選んだ、等幅か (`fixed`) の面。
 ///
-/// Windows 実機 (guest/fontsubst.ja-golden の dialog.* の pitch): 932 で面の名前そのもの (MS UI Gothic) なら 0x32 (VARIABLE_PITCH |
-/// FF_MODERN)、別名 (MS Shell Dlg) なら 0。
+/// Windows 実機 (guest/dlgpitch.ja-golden の pitch、別名は guest/fontsubst.ja-golden の dialog.*): 932 の DLGTEMPLATEEX (`extended`) で
+/// 面の名前そのもの (英語でも日本語でも) なら FF_MODERN (0x30) と FIXED_PITCH (1) か VARIABLE_PITCH (2)。古い DLGTEMPLATE と、
+/// 別名 (MS Shell Dlg) なら 0。DS_SHELLFONT の有る無しでは変わらない。
 ///
 /// # 契約
-/// - 拒む: 932 の等幅の面は測っていないので `None`
-/// - 後: 上の値。1252 は 0 (Windows guest/dxmenuja.golden) @kani(gdi_dialog_pitch) @test(sake::guests fontsubst_matches_japanese_windows)
+/// - 後: 上の値。1252 は 0 (Windows guest/dxmenuja.golden) @kani(gdi_dialog_pitch) @test(sake::guests dlgpitch_matches_japanese_windows) @test(sake::guests fontsubst_matches_japanese_windows)
 ///
-/// 篩型で絞らない: 選んだ訳と等幅かで分けるだけ
-#[flux_rs::spec(fn(Choice, CodePage, bool) -> Option<u8>)]
-pub(super) const fn dialog_pitch(choice: Choice, code_page: CodePage, fixed: bool) -> Option<u8> {
-    match (choice, code_page, fixed) {
-        (Choice::Named, CodePage::Japanese, true) => None,
-        (Choice::Named, CodePage::Japanese, false) => Some(0x32),
-        (Choice::Substituted | Choice::Shell | Choice::Mapped, CodePage::Japanese, _) | (_, CodePage::Western, _) => Some(0),
+/// 篩型で絞らない: 選んだ訳とテンプレートの形と等幅かで分けるだけ
+pub(super) const fn dialog_pitch(choice: Choice, code_page: CodePage, extended: bool, fixed: bool) -> u8 {
+    match (choice, code_page) {
+        (Choice::Named, CodePage::Japanese) if extended => if fixed { 0x31 } else { 0x32 },
+        (Choice::Named | Choice::Substituted | Choice::Shell | Choice::Mapped, CodePage::Japanese | CodePage::Western) => 0,
     }
 }
 

@@ -1,16 +1,13 @@
 //! DirectSound の音量とパンを、ホストへ渡す PCM に適用する。
 
+use sake_num::Clamped;
+
 /// 振幅の倍率 1 を表す Q31 の値。
 const ONE: i64 = 1 << 31;
 /// 0.01 dB の減衰。round(2^31 × 10^(-1/2000))。
 const STEP: i64 = 2_145_012_689;
 
-/// # 契約
-/// - 前: 0 ≦ value, gain ≦ ONE
-/// - 後: value × gain / ONE を最も近い整数に丸める。積と丸めの和は i64 に収まる
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i64, i64) -> i64)]
+/// value × gain / ONE を最も近い整数に丸める。積と丸めの和は i64 に収まる。
 const fn multiply(value: i64, gain: i64) -> i64 {
     value.saturating_mul(gain).saturating_add(ONE / 2) >> 31
 }
@@ -20,7 +17,6 @@ const fn multiply(value: i64, gain: i64) -> i64 {
 /// - 後: 振幅比 10^(db/2000) の Q31 近似。-10000 以下は無音 @test(attenuation_matches_decibels)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i32) -> i64)]
 const fn gain(db: i32) -> i64 {
     if db <= -10_000 {
         return 0;
@@ -38,16 +34,11 @@ const fn gain(db: i32) -> i64 {
     result
 }
 
-/// # 契約
-/// - 前: 0 ≦ gain ≦ ONE
-/// - 後: 正負を対称に丸めて減衰させた標本。-32768 も絶対値を広げてから符号を戻す
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i16, i64) -> i16)]
+/// 正負を対称に丸めて減衰させた標本。-32768 も絶対値を広げてから符号を戻す。
 fn scale(sample: i16, gain: i64) -> i16 {
     let magnitude = multiply(i64::from(sample.unsigned_abs()), gain);
     let signed = if sample < 0 { magnitude.saturating_neg() } else { magnitude };
-    i16::try_from(signed).unwrap_or(sample)
+    i16::clamped(signed)
 }
 
 /// # 契約
@@ -72,7 +63,7 @@ pub(super) fn apply(bytes: &mut [u8], bits: u16, channels: u16, volume: i32, pan
         for (i, byte) in bytes.iter_mut().enumerate() {
             let factor = if i % 2 == 0 { left } else { right };
             let value = i16::from(*byte).saturating_sub(128);
-            *byte = u8::try_from(scale(value, factor).saturating_add(128)).unwrap_or(*byte);
+            *byte = u8::clamped(scale(value, factor).saturating_add(128));
         }
     } else {
         for (i, word) in bytes.as_chunks_mut::<2>().0.iter_mut().enumerate() {

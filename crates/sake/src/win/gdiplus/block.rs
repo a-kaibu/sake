@@ -4,8 +4,10 @@
 //! 他のブロックを返す使い方を止める (guest/gdippen.golden)。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::DataLength;
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -46,12 +48,12 @@ pub(super) fn free_all(ctx: &mut Ctx<'_, '_, Gdiplus>) -> Result<(), End> {
 /// - 失敗: 変えうる ctx — 確保の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn gdip_alloc(ctx: &mut Ctx<'_, '_, Gdiplus>, (size,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (DataLength,)) -> Result<Reply, End>)]
+fn gdip_alloc(ctx: &mut Ctx<'_, '_, Gdiplus>, (size,): (DataLength,)) -> Result<Reply, End> {
     if objects::stopped(ctx).is_some() {
         return Ok(Reply::Return(0));
     }
-    let Some(block) = needs::heap_alloc(ctx, size, false)? else {
+    let Some(block) = needs::heap_alloc(ctx, size.0, false)? else {
         ctx.set_last_error(WinError::NOT_ENOUGH_MEMORY)?;
         return Ok(Reply::Return(0));
     };
@@ -68,16 +70,16 @@ fn gdip_alloc(ctx: &mut Ctx<'_, '_, Gdiplus>, (size,): (u32,)) -> Result<Reply, 
 /// - 失敗: 変えうる ctx — ブロックを返す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn gdip_free(ctx: &mut Ctx<'_, '_, Gdiplus>, (block,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va,)) -> Result<Reply, End>)]
+fn gdip_free(ctx: &mut Ctx<'_, '_, Gdiplus>, (block,): (Va,)) -> Result<Reply, End> {
     const API: &str = "GdipFree";
-    if block == 0 {
+    if block.get() == 0 {
         return Ok(Status::Ok.reply());
     }
-    if !ctx.dll().blocks.contains(&block) {
+    if !ctx.dll().blocks.contains(&block.get()) {
         return Err(unsupported(API, GdiplusCase::UnknownBlock));
     }
-    needs::heap_free(ctx, block)?;
-    ctx.dll_mut().blocks.remove(&block);
+    needs::heap_free(ctx, block.get())?;
+    ctx.dll_mut().blocks.remove(&block.get());
     Ok(Status::Ok.reply())
 }

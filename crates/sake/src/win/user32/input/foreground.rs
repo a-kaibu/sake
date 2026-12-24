@@ -12,7 +12,6 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::defproc::{WM_ERASEBKGND, WM_NCPAINT};
-use crate::win::user32::place::moving::move_window_case;
 use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::win::user32::{Hwnd, User};
 
@@ -32,13 +31,14 @@ enum Bring {
 /// 見えるか `visible`、ホストのフォーカス `focused`、活性のウィンドウ `active` とそれが前面でないか `behind` から、`hwnd` を前面にする形。
 ///
 /// # 契約
-/// - 拒む: 隠れたウィンドウ、他のアプリが前面、の順に見た最初の違い @kani(user_foreground_bring)
+/// - 拒む: 前面でない隠れたウィンドウ、他のアプリが前面、の順に見た最初の違い @kani(user_foreground_bring)
 /// - 後: `hwnd` が活性なら前面かどうかで [`Bring::Already`] か [`Bring::Foreground`]、他が活性なら [`Bring::Activate`]、活性のウィンドウが無ければ [`Bring::Claim`] @test(the_sdlwindow_scenario_translated_matches_windows) @kani(user_foreground_bring)
 ///
 /// 篩型で絞らない: 状態の組はどれでも (場合を分けるだけ)
-#[flux_rs::spec(fn(bool, bool, bool, Option<Hwnd>, Hwnd) -> Result<Bring, User32Case>)]
 const fn bring_case(visible: bool, focused: bool, behind: bool, active: Option<Hwnd>, hwnd: Hwnd) -> Result<Bring, User32Case> {
-    if !visible {
+    // もう前面なら、隠れていても何も送らない (guest/dlgstart.golden)。
+    let front = !behind && matches!(active, Some(active) if active.0 == hwnd.0);
+    if !visible && !front {
         return Err(User32Case::HiddenWindow);
     }
     if !focused {
@@ -53,29 +53,29 @@ const fn bring_case(visible: bool, focused: bool, behind: bool, active: Option<H
 }
 
 /// # 契約
-/// - 拒む: 別のスレッドのウィンドウの [`crate::win::user32::across::set_foreground`] の拒むもの、隠れたウィンドウ、他のアプリが前面のとき、活性のウィンドウが無くて題名の欄のある重なるウィンドウでないかメニューのあるときなら `End`
-/// - 後: もう活性なら TRUE。活性のウィンドウが無ければ [`claim_steps`] の列を始めて TRUE、最後のエラーは 0 @test(sake::guests unitywin::the_default_host_matches_windows)。他は前の活性を外し、活性化の列を始めて TRUE を返す
+/// - 拒む: 別のスレッドのウィンドウの [`crate::win::user32::across::set_foreground`] の拒むもの、前面でない隠れたウィンドウ、他のアプリが前面のとき、活性のウィンドウが無くて題名の欄のある重なるウィンドウでないかメニューのあるときなら `End`
+/// - 後: もう前面なら (隠れていても) TRUE @test(sake::guests dlgstart::the_default_host_matches_windows)。活性のウィンドウが無ければ [`claim_steps`] の列を始めて TRUE、最後のエラーは 0 @test(sake::guests unitywin::the_default_host_matches_windows)。他は前の活性を外し、活性化の列を始めて TRUE を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の活性を外した後で列を作る途中で止まる
 /// - 順序: 前の活性を外してから活性化の列を送る
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SetForegroundWindow";
-    let owner = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.thread;
+    let owner = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.thread;
     if owner != at.thread {
-        return crate::win::user32::across::set_foreground(ctx, owner, Hwnd(hwnd));
+        return crate::win::user32::across::set_foreground(ctx, owner, hwnd);
     }
-    let window = own_window(ctx, API, hwnd)?;
-    let handle = Hwnd(hwnd);
+    let window = own_window(ctx, API, hwnd.0)?;
+    let handle = hwnd;
     let activation = &ctx.dll().desktop.activation;
     match bring_case(window.visible, activation.focused(), activation.behind(), activation.active(), handle).map_err(|case| unsupported(API, case))? {
         Bring::Foreground => return seq::run(ctx, at.thread, foreground_steps(ctx.dll(), handle), Done::Value(TRUE)),
         Bring::Already => return Ok(Reply::Return(TRUE)),
         Bring::Claim => {
-            if move_window_case(window.style).is_err() || window.menu.is_some() {
+            if !window.plainly_captioned() {
                 return Err(unsupported(API, User32Case::NoActiveWindow));
             }
             take_activation(ctx, API, handle)?;
@@ -100,7 +100,6 @@ pub(in crate::win::user32) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>,
 /// - 後: 上の順の段 @test(sake::guests unitywin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd) -> Vec<Step>)]
 fn claim_steps(hwnd: Hwnd) -> Vec<Step> {
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
     let mut steps = activated_steps(hwnd, Place::Front, Focused::Settled).to_vec();

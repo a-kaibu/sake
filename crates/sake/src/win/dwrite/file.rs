@@ -17,6 +17,7 @@ use crate::end::End;
 use crate::guest::{Va, le_bytes};
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, DataLength};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
 
@@ -39,7 +40,6 @@ const COLLECTION_FACE: u32 = 2;
 /// - 後: 時刻 8 バイト、道筋、終わりの 0。書体の置き場所の下の道筋は、印と名前に縮める @kani(dwrite_written_keys) @kani(dwrite_file_keys) @test(a_key_names_its_file) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwkey::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻と道筋はどの並びでも (写すだけ)
-#[flux_rs::spec(fn(u64, &str) -> Vec<u8>)]
 pub(super) fn key_of(time: u64, path: &str) -> Vec<u8> {
     let mut units: Vec<u16> = match path.strip_prefix(PLACE) {
         Some(name) => iter::once(SYSTEM_PLACE).chain(name.encode_utf16()).collect(),
@@ -58,7 +58,6 @@ pub(super) fn key_of(time: u64, path: &str) -> Vec<u8> {
 /// - 後: 書き込みの時刻と、初めの 0 までの道筋。初めの印は書体の置き場所に替える @kani(dwrite_written_keys) @kani(dwrite_file_keys) @test(a_key_names_its_file) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwkey::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 鍵はどの並びでも (確かめて読む)
-#[flux_rs::spec(fn(&[u8]) -> Option<(u64, Vec<u16>)>)]
 pub(super) fn read_key(key: &[u8]) -> Option<(u64, Vec<u16>)> {
     let (time, rest) = key.split_first_chunk::<8>()?;
     let (pairs, odd) = rest.as_chunks();
@@ -107,7 +106,6 @@ pub(super) fn file_made(ctx: &mut Ctx<'_, '_, Dwrite>, row: &'static FontRow) ->
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<(u32, &FontRow), End>)]
 fn file_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(u32, &'static FontRow), End> {
     let Kind::File { key, row } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok((*key, row))
@@ -137,10 +135,10 @@ fn given_key(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, key, size)
 /// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_files(ctx: &mut Ctx<'_, '_, Dwrite>, (this, count, files): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_files(ctx: &mut Ctx<'_, '_, Dwrite>, (this, count, files): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFace::GetFiles";
-    let file = face_at(ctx, API, this)?.file;
+    let file = face_at(ctx, API, this.0)?.file;
     if count.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
@@ -165,10 +163,10 @@ pub(super) fn get_files(ctx: &mut Ctx<'_, '_, Dwrite>, (this, count, files): (u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_reference_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_reference_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFile::GetReferenceKey";
-    let (key, row) = file_at(ctx, API, this)?;
+    let (key, row) = file_at(ctx, API, this.0)?;
     let bytes = key_of(0, row.path);
     if let Err(reply) = ctx.write_or_raise(out, &key.to_le_bytes())? {
         return Ok(reply);
@@ -185,10 +183,10 @@ pub(super) fn get_reference_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size)
 /// - 失敗: 変えうる ctx — 読み手を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_loader(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_loader(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFile::GetLoader";
-    file_at(ctx, API, this)?;
+    file_at(ctx, API, this.0)?;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
@@ -209,7 +207,6 @@ pub(super) fn get_loader(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) 
 /// - 後: 書体の集まりの実体なら集まり、他は一つの書体 @kani(dwrite_file_kinds)
 ///
 /// 篩型で絞らない: 種類はどの値でも (場合を分けるだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn file_kind(face: u32) -> u32 {
     if face == COLLECTION_FACE { COLLECTION_FILE } else { TRUETYPE_FILE }
 }
@@ -223,9 +220,9 @@ pub(super) const fn file_kind(face: u32) -> u32 {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn analyze(ctx: &mut Ctx<'_, '_, Dwrite>, (this, supported, kind_out, face, faces): (u32, Va, Va, Va, Va)) -> Result<Reply, End> {
-    let (_, row) = file_at(ctx, "IDWriteFontFile::Analyze", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn analyze(ctx: &mut Ctx<'_, '_, Dwrite>, (this, supported, kind_out, face, faces): (ComObject, Va, Va, Va, Va)) -> Result<Reply, End> {
+    let (_, row) = file_at(ctx, "IDWriteFontFile::Analyze", this.0)?;
     works(ctx, Work::Table)?;
     for (out, word) in [(supported, 1), (kind_out, file_kind(row.kind)), (face, row.kind), (faces, row.faces)] {
         if let Err(reply) = ctx.write_or_raise(out, &word.to_le_bytes())? {
@@ -244,9 +241,9 @@ pub(super) fn analyze(ctx: &mut Ctx<'_, '_, Dwrite>, (this, supported, kind_out,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_file_path_length_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, key, size, out): (u32, Va, u32, Va)) -> Result<Reply, End> {
-    let read = match given_key(ctx, "IDWriteLocalFontFileLoader::GetFilePathLengthFromKey", (this, key, size))? {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn get_file_path_length_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, key, size, out): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
+    let read = match given_key(ctx, "IDWriteLocalFontFileLoader::GetFilePathLengthFromKey", (this.0, key, size.0))? {
         Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
@@ -265,20 +262,20 @@ pub(super) fn get_file_path_length_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn get_file_path_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, key, size, out, room): (u32, Va, u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_file_path_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, key, size, out, room): (ComObject, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDWriteLocalFontFileLoader::GetFilePathFromKey";
-    let read = match given_key(ctx, API, (this, key, size))? {
+    let read = match given_key(ctx, API, (this.0, key, size.0))? {
         Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
     let Some((_, path)) = read else {
         return Ok(ctx.write_or_raise(out, &[0; 2])?.err().unwrap_or(Reply::Return(BAD_KEY)));
     };
-    if room != 0 && room <= measured(path.len())? {
+    if room.0 != 0 && room.0 <= measured(path.len())? {
         return Ok(ctx.write_or_raise(out, &[0; 2])?.err().unwrap_or(Reply::Return(SHORT_BUFFER)));
     }
-    name(ctx, API, path, (out, room))
+    name(ctx, API, path, (out, room.0))
 }
 
 /// IDWriteLocalFontFileLoader::GetLastWriteTimeFromKey。
@@ -290,9 +287,9 @@ pub(super) fn get_file_path_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, key, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_last_write_time_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, key, size, out): (u32, Va, u32, Va)) -> Result<Reply, End> {
-    let read = match given_key(ctx, "IDWriteLocalFontFileLoader::GetLastWriteTimeFromKey", (this, key, size))? {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn get_last_write_time_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, key, size, out): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
+    let read = match given_key(ctx, "IDWriteLocalFontFileLoader::GetLastWriteTimeFromKey", (this.0, key, size.0))? {
         Ok(read) => read,
         Err(reply) => return Ok(reply),
     };

@@ -38,7 +38,6 @@ impl Function {
     /// - 後: 始まり・終わり・巻き戻しの情報の RVA (リトルエンディアン) @test(sake::pe_object pe_object::every_x64_function_is_found_by_each_of_its_addresses)
     ///
     /// 篩型で絞らない: バイトはどの値でも
-    #[flux_rs::spec(fn([u8; 12]) -> Function)]
     #[must_use]
     pub const fn from_bytes(bytes: [u8; 12]) -> Function {
         let [a, b, c, d, e, f, g, h, i, j, k, l] = bytes;
@@ -82,38 +81,15 @@ pub struct Unwound {
 /// 巻き戻すプログラム: メモリの読み取りと、イメージの関数の表。
 pub trait Guest<E> {
     /// メモリを読む。
-    ///
-    /// # 契約
-    /// - 拒む: 読めなければ、使う側の理由
-    /// - 後: `at` からの内容で `out` を満たす
-    /// - 変える: self, out
-    /// - 失敗: 変えうる self, out — 読めた所まで書く (呼ぶ側は捨てる)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (読めなければ Err で返す)
     #[flux_rs::spec(fn(&mut Self, Addr64, &mut [u8]) -> Result<(), E>)]
     fn load(&mut self, at: Addr64, out: &mut [u8]) -> Result<(), E>;
 
     /// 関数の表から探す。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ `None`
-    /// - 後: RVA `rva` を含む項目
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (無ければ None)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<Function>)]
     fn function(&mut self, rva: u32) -> Option<Function>;
 }
 
 /// `at` の 8 バイト。
-///
-/// # 契約
-/// - 拒む: 読めなければ `Memory`
-/// - 後: `at` の 64 ビット (リトルエンディアン)
-/// - 変える: guest
-/// - 失敗: 変えうる guest — 読む側の控え (TLB など) だけで、メモリの中身は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn<E, G>(&mut G, u64) -> Result<u64, Failure<E>>)]
 fn word<E, G: Guest<E>>(guest: &mut G, at: u64) -> Result<u64, Failure<E>> {
     let mut bytes = [0; 8];
@@ -122,14 +98,6 @@ fn word<E, G: Guest<E>>(guest: &mut G, at: u64) -> Result<u64, Failure<E>> {
 }
 
 /// スタックの頂の 8 バイトを降ろす。
-///
-/// # 契約
-/// - 拒む: 読めなければ `Memory`
-/// - 後: 降ろした値。RSP は 8 進む
-/// - 変える: guest, cpu
-/// - 失敗: 変えうる guest — 読む側の控え (TLB など) だけで、メモリの中身は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (2^64 で回る)
 #[flux_rs::spec(fn<E, G>(&mut Cpu, &mut G) -> Result<u64, Failure<E>>)]
 fn pop<E, G: Guest<E>>(cpu: &mut Cpu, guest: &mut G) -> Result<u64, Failure<E>> {
     let at = cpu.reg(Reg::Rsp);
@@ -192,14 +160,6 @@ pub fn unwind<E, G: Guest<E>>(mut cpu: Cpu, base: u64, function: Function, guest
 }
 
 /// `function` が続きの部分なら、続く元を辿った本当の関数の項目。
-///
-/// # 契約
-/// - 拒む: 情報を読めなければ `Memory`、壊れているか続きが長すぎれば `Malformed`
-/// - 後: 続きの情報を持たない項目
-/// - 変える: guest
-/// - 失敗: 変えうる guest — 読む側の控え (TLB など) だけで、メモリの中身は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ Err で返す)
 #[flux_rs::spec(fn<E, G>(Function, u64, &mut G) -> Result<Function, Failure<E>>)]
 fn primary<E, G: Guest<E>>(function: Function, base: u64, guest: &mut G) -> Result<Function, Failure<E>> {
     let mut whole = direct(function, base, guest)?;
@@ -213,14 +173,6 @@ fn primary<E, G: Guest<E>>(function: Function, base: u64, guest: &mut G) -> Resu
 }
 
 /// 別の項目を指す項目なら、指す先の項目。
-///
-/// # 契約
-/// - 拒む: 指す先を読めなければ `Memory`
-/// - 後: `function` か、その指す先
-/// - 変える: guest
-/// - 失敗: 変えうる guest — 読む側の控え (TLB など) だけで、メモリの中身は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ Err で返す)
 #[flux_rs::spec(fn<E, G>(Function, u64, &mut G) -> Result<Function, Failure<E>>)]
 fn direct<E, G: Guest<E>>(function: Function, base: u64, guest: &mut G) -> Result<Function, Failure<E>> {
     if function.unwind & INDIRECT == 0 {
@@ -230,14 +182,6 @@ fn direct<E, G: Guest<E>>(function: Function, base: u64, guest: &mut G) -> Resul
 }
 
 /// `info` の操作のうち、`done` (`None` なら全て) までに終えたものを後ろから取り消す。割り込みの枠を降ろしたら真。
-///
-/// # 契約
-/// - 拒む: スタックを読めなければ `Memory`
-/// - 後: 操作の前の状態。割り込みの枠なら、RIP と RSP は割り込まれた所のもので真
-/// - 変える: guest, cpu
-/// - 失敗: 変えうる guest, cpu — 途中まで取り消して止まる (呼ぶ側は状態を捨てる)
-///
-/// 篩型で絞らない: 位置はどの値でも (比べるだけ)
 #[flux_rs::spec(fn<E, G>(&mut Cpu, &Info, Option<u64>, &mut G) -> Result<bool, Failure<E>>)]
 fn undo<E, G: Guest<E>>(cpu: &mut Cpu, info: &Info, done: Option<u64>, guest: &mut G) -> Result<bool, Failure<E>> {
     // 退避の位置は、スタックを取り終えた所から数える。

@@ -1,6 +1,8 @@
 //! 描画の関数: GetDC・ReleaseDC・BeginPaint・EndPaint・InvalidateRect・UpdateWindow と、描いた
 //! ウィンドウの面をホストへ見せること。
 
+use sake_num::Clamped;
+use crate::win::args::{Bool32, Flags, Hdc, Hrgn};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -50,7 +52,6 @@ impl DcKind {
     /// - 後: CS_OWNDC だけなら `Own`、CS_CLASSDC だけなら `Class(atom)` @kani(user_kept_dc_kind)
     ///
     /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-    #[flux_rs::spec(fn(u32, u16) -> Option<DcKind>)]
     pub(in crate::win::user32) const fn kept(style: u32, atom: u16) -> Option<DcKind> {
         match (style & CS_OWNDC != 0, style & CS_CLASSDC != 0) {
             (true, false) => Some(DcKind::Own),
@@ -167,7 +168,6 @@ impl Dcs {
     /// - 後: 渡していれば真 @test(sake::guests classdc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: アトムはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> bool)]
     #[must_use]
     pub fn shares(&self, atom: u16) -> bool {
         self.given.values().any(|dc| dc.kind == DcKind::Class(atom))
@@ -183,10 +183,6 @@ impl Dcs {
     }
 
     /// DC を返す。
-    ///
-    /// # 契約
-    /// - 後: `dc` は渡した DC でなく、渡していたなら最後に返した DC である
-    /// - 変える: self.given, self.released
     fn release(&mut self, dc: Hgdi) {
         if let Some(window) = self.given.remove(&dc) {
             self.released = Some((dc, window.hwnd));
@@ -194,9 +190,6 @@ impl Dcs {
     }
 
     /// `dc` がウィンドウ `hwnd` の、最後に返した DC か。
-    ///
-    /// # 契約
-    /// - 後: 最後に返したのがウィンドウ `hwnd` の `dc` なら真
     fn released(&self, dc: Hgdi, hwnd: Hwnd) -> bool {
         self.released == Some((dc, hwnd))
     }
@@ -246,13 +239,6 @@ pub(in crate::win) fn draw_over<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(user
 }
 
 /// 面 `shown` のウィンドウの画面。大きさが無ければ `None`。
-///
-/// # 契約
-/// - 拒む: 面の大きさが無ければ `None`
-/// - 後: クライアントの位置と大きさ、時刻 `now`、大きさに合わせた画素のウィンドウの画面
-///
-/// 篩型で絞らない: 画素はどの長さでも (クライアントの大きさに合わせる)
-#[flux_rs::spec(fn(&Window, Hwnd, Shown, kome::Instant) -> Option<Frame>)]
 fn frame(window: &Window, hwnd: Hwnd, shown: Shown, now: kome::Instant) -> Option<Frame> {
     let layout = window.layout()?;
     let shown = shown.sized(crate::guest::host_len(layout.bytes()));
@@ -267,7 +253,6 @@ fn frame(window: &Window, hwnd: Hwnd, shown: Shown, now: kome::Instant) -> Optio
 /// - 後: `hwnd` が 0 か [`super::desktop::DESKTOP`] なら真 @kani(user_screen_window)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn screen_window(hwnd: u32) -> bool {
     hwnd == 0 || hwnd == super::desktop::DESKTOP
 }
@@ -279,26 +264,26 @@ pub(super) const fn screen_window(hwnd: u32) -> bool {
 /// - 失敗: 変えうる ctx — ウィンドウの持つ DC を作った後で、その状態が無いと分かる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "GetDC";
-    if screen_window(hwnd) {
+    if screen_window(hwnd.0) {
         return Ok(Reply::Return(super::needs::screen_dc(ctx)?.0));
     }
-    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let window = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let owner = window.thread;
     if owner != at.thread {
         super::across::same_process(ctx, API, owner)?;
-        if kept_kind(ctx.dll(), Hwnd(hwnd)).is_some() {
+        if kept_kind(ctx.dll(), hwnd).is_some() {
             return Err(unsupported(API, User32Case::OtherThreadsOwnDc));
         }
     }
-    if let Some(kept) = kept_dc(ctx, API, Hwnd(hwnd), None)? {
+    if let Some(kept) = kept_dc(ctx, API, hwnd, None)? {
         return Ok(Reply::Return(kept.0));
     }
-    let dc = super::needs::window_dc(ctx, Hwnd(hwnd), None)?;
-    ctx.dll_mut().dcs.give(dc, WindowDc { hwnd: Hwnd(hwnd), kind: DcKind::Get });
+    let dc = super::needs::window_dc(ctx, hwnd, None)?;
+    ctx.dll_mut().dcs.give(dc, WindowDc { hwnd, kind: DcKind::Get });
     Ok(Reply::Return(dc.0))
 }
 
@@ -309,51 +294,51 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Rep
 /// - 失敗: 変えうる ctx — DC の覚えを消した後で、DC そのものが無いと分かる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd, dc): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hdc)) -> Result<Reply, End>)]
+pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd, dc): (Hwnd, Hdc)) -> Result<Reply, End> {
     const API: &str = "ReleaseDC";
-    if hwnd == 0 && let Some(display) = super::needs::display_dc(ctx, Hgdi(dc)) {
+    if hwnd.0 == 0 && let Some(display) = super::needs::display_dc(ctx, Hgdi(dc.0)) {
         return match crate::win::gdi32::display::release_answer(display) {
             Release::Keep => {
-                super::needs::release_display_dc(ctx, Hgdi(dc));
+                super::needs::release_display_dc(ctx, Hgdi(dc.0));
                 Ok(Reply::Return(TRUE))
             }
             Release::Fail(error) => ctx.fail(error, 0),
             Release::Unmeasured => Err(unsupported(API, User32Case::ReleasedDisplayDc)),
         };
     }
-    let desktop = hwnd == super::desktop::DESKTOP;
-    if screen_window(hwnd) && super::needs::is_screen_dc(ctx, Hgdi(dc)) {
-        super::needs::discard_dc(ctx, Hgdi(dc));
+    let desktop = hwnd.0 == super::desktop::DESKTOP;
+    if screen_window(hwnd.0) && super::needs::is_screen_dc(ctx, Hgdi(dc.0)) {
+        super::needs::discard_dc(ctx, Hgdi(dc.0));
         return Ok(Reply::Return(TRUE));
     }
-    if desktop && super::needs::display_dc(ctx, Hgdi(dc)).is_some() {
+    if desktop && super::needs::display_dc(ctx, Hgdi(dc.0)).is_some() {
         return Err(unsupported(API, User32Case::DesktopDisplayDc));
     }
-    if desktop && ctx.dll().dcs.get(Hgdi(dc)).is_none() {
+    if desktop && ctx.dll().dcs.get(Hgdi(dc.0)).is_none() {
         return Ok(Reply::Return(0));
     }
-    let Some(window) = ctx.dll().dcs.get(Hgdi(dc)) else {
-        if ctx.dll().dcs.released(Hgdi(dc), Hwnd(hwnd)) {
+    let Some(window) = ctx.dll().dcs.get(Hgdi(dc.0)) else {
+        if ctx.dll().dcs.released(Hgdi(dc.0), hwnd) {
             return Ok(Reply::Return(0));
         }
         return Err(unsupported(API, User32Case::DcNotFromGetDc));
     };
-    let same = window.hwnd.0 == hwnd;
+    let same = window.hwnd.0 == hwnd.0;
     match window.kind {
         DcKind::Paint => return Err(unsupported(API, User32Case::BeginPaintDc)),
         // 分け合う DC が別のウィンドウを指していても、同じクラスのウィンドウからなら返せて、描く先は変わらない。
-        DcKind::Class(atom) if ctx.dll().window(hwnd).is_some_and(|window| window.atom == atom) => return Ok(present_kept(ctx, window.hwnd)),
+        DcKind::Class(atom) if ctx.dll().window(hwnd.0).is_some_and(|window| window.atom == atom) => return Ok(present_kept(ctx, window.hwnd)),
         DcKind::Own if same => return Ok(present_kept(ctx, window.hwnd)),
         DcKind::Get if same => {}
         DcKind::Get | DcKind::Own | DcKind::Class(_) => return Err(unsupported(API, User32Case::OtherWindowDc)),
     }
-    ctx.dll_mut().dcs.release(Hgdi(dc));
-    if !super::needs::remove_dc(ctx, Hgdi(dc)) {
+    ctx.dll_mut().dcs.release(Hgdi(dc.0));
+    if !super::needs::remove_dc(ctx, Hgdi(dc.0)) {
         return Err(state("ウィンドウの DC が無い"));
     }
     let (user, _, env) = ctx.parts();
-    present(user, env, Hwnd(hwnd));
+    present(user, env, hwnd);
     Ok(Reply::Return(TRUE))
 }
 
@@ -375,7 +360,6 @@ fn present_kept(ctx: &mut Ctx<'_, '_, User>, owner: Hwnd) -> Reply {
 /// - 後: ウィンドウの DC は描く先のウィンドウ、GetDC の画面の DC はデスクトップのウィンドウ、メモリの DC と NULL は 0 @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, u32) -> Option<u32>)]
 fn shown_window(ctx: &Ctx<'_, '_, User>, dc: u32) -> Option<u32> {
     let handle = Hgdi(dc);
     let aim = if let Some(shown) = ctx.dll().dcs.get(handle) {
@@ -411,7 +395,6 @@ impl DcAim {
     /// - 後: ウィンドウの DC はそのウィンドウ、画面の DC はデスクトップのウィンドウ、描く先の無い DC は 0 @test(sake::guests widewin::the_default_host_matches_windows) @kani(user_drawn_window)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self) -> Option<u32>)]
     const fn shown(self) -> Option<u32> {
         match self {
             DcAim::Window(hwnd) => Some(hwnd.0),
@@ -429,9 +412,9 @@ impl DcAim {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn window_from_dc(ctx: &mut Ctx<'_, '_, User>, (dc,): (u32,)) -> Result<Reply, End> {
-    shown_window(ctx, dc).map(Reply::Return).ok_or(unsupported("WindowFromDC", User32Case::NotWindowDc))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hdc,)) -> Result<Reply, End>)]
+pub(super) fn window_from_dc(ctx: &mut Ctx<'_, '_, User>, (dc,): (Hdc,)) -> Result<Reply, End> {
+    shown_window(ctx, dc.0).map(Reply::Return).ok_or(unsupported("WindowFromDC", User32Case::NotWindowDc))
 }
 
 /// PAINTSTRUCT の、sake が書く部分の長さ (hdc・fErase・rcPaint・fRestore・fIncUpdate)。
@@ -453,14 +436,6 @@ pub struct Painting {
 }
 
 /// 呼んだスレッドのウィンドウ。
-///
-/// # 契約
-/// - 拒む: 無いウィンドウか、別のスレッドのウィンドウなら `End`
-/// - 後: 呼んだスレッドのウィンドウである
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<(), End>)]
 pub(super) fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End> {
     let at = ctx.at();
     let window = ctx.dll().window(hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?;
@@ -472,18 +447,18 @@ pub(super) fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Resu
 
 /// # 契約
 /// - 拒む: 呼んだスレッドのウィンドウでなければ `End`。DC を作れなければ `Limit(Objects)`
-/// - 後: 更新の領域を空にしてその領域 (WS_CLIPCHILDREN なら見える子の下を除く) だけへ描く DC を作り、見せてから枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送ってから PAINTSTRUCT を書く列を始める @test(sake::guests childshow::the_default_host_matches_windows)
+/// - 後: 更新の領域を空にしてその領域 (WS_CLIPCHILDREN なら見える子の下を除く) だけへ描く DC を作り、見せてから枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送ってから PAINTSTRUCT を書く列を始める @test(sake::guests childshow::the_default_host_matches_windows)。描く所が残らなければ消去は済んだことにして送らない @test(sake::guests clipchild::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 更新の領域を取り出した後で DC を作れずに止まる
 /// - 順序: WM_ERASEBKGND を送り終えてから PAINTSTRUCT を書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (Hwnd, Va)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "BeginPaint";
-    own(ctx, API, hwnd)?;
-    let handle = Hwnd(hwnd);
+    own(ctx, API, hwnd.0)?;
+    let handle = hwnd;
     let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
     // 更新の領域は BeginPaint で空になり、DC はその領域だけへ描く (Windows 実機: 離れた二つの
     // 矩形の間は描かれない)。
@@ -491,33 +466,36 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
     let erase = window.erase;
     let unframed = window.border.painted();
     let update = super::needs::uncovered(ctx.dll(), handle, update);
+    let covered = erase && update.is_empty();
+    // 子の下に隠れて描く所の残らないウィンドウは、消去を済んだことにする (Windows 実機 guest/clipchild.golden の inside.erase)。
+    if covered {
+        let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
+        window.erase = false;
+        window.unerased = false;
+    }
+    let update = ctx.dll().on_screen(handle, &update);
     let rect = update.bounds().map_or(Rect::default(), |area| {
-        let side = |value: i64| i32::try_from(value).unwrap_or(0);
+        let side = |value: i64| i32::clamped(value);
         Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }
     });
+    let frame = if unframed { Some(super::exposure::frame_region(ctx, handle, &update)?) } else { None };
     let dc = if let Some(kept) = kept_dc(ctx, "BeginPaint", handle, Some(update.clone()))? { kept } else {
         let dc = super::needs::window_dc(ctx, handle, Some(update))?;
         ctx.dll_mut().dcs.give(dc, WindowDc { hwnd: handle, kind: DcKind::Paint });
         dc
     };
-    let painting = Painting { hwnd: handle, dc, out, rect, eip: at.eip };
+    let painting = Painting { hwnd: handle, dc, out: out.get(), rect, eip: at.eip };
     let mut steps = Vec::new();
-    if unframed {
-        steps.push(super::child::frame_step(handle));
+    if let Some(region) = frame {
+        steps.push(super::child::frame_step(handle, region));
     }
-    if erase {
+    if erase && !covered {
         steps.push(Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Value(dc.0), lparam: Param::Value(0), check: Check::Erase(handle) }));
     }
     seq::run(ctx, at.thread, steps, Done::BeginPaint(painting))
 }
 
 /// BeginPaint の終わり: PAINTSTRUCT を書いて DC を返す。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: PAINTSTRUCT の先頭 (DC、消していない印、更新の矩形) を書いて DC を返す。書けなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn begin_paint_done(ctx: &mut Ctx<'_, '_, User>, painting: Painting) -> Result<Reply, End> {
     let unerased = ctx.dll().window(painting.hwnd.0).is_some_and(|window| window.unerased);
     let mut bytes = Vec::with_capacity(PAINTSTRUCT_HEAD);
@@ -553,7 +531,6 @@ pub(super) enum Ended {
 /// - 後: EndPaint のウィンドウの DC は BeginPaint のものも GetDC のものも返し、使い続けるもの (CS_OWNDC・CS_CLASSDC) は残す。NULL は `Missing`、もう返した DC は `Again`。別のウィンドウの DC と知らない値は `Refused` @test(sake::guests endstray::the_default_host_matches_windows) @kani(user_end_paint)
 ///
 /// 篩型で絞らない: DC はどの値でも (0 かを見るだけ)
-#[flux_rs::spec(fn(Hgdi, Option<(bool, DcKind)>, bool) -> Ended)]
 pub(super) const fn ended(dc: Hgdi, given: Option<(bool, DcKind)>, released: bool) -> Ended {
     let Some((same, kind)) = given else {
         if dc.0 == 0 {
@@ -577,22 +554,20 @@ pub(super) const fn ended(dc: Hgdi, given: Option<(bool, DcKind)>, released: boo
 /// - 失敗: 変えうる ctx — DC の覚えを消した後で、DC そのものが無いと分かる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "EndPaint";
-    own(ctx, API, hwnd)?;
-    let mut head = [0u8; 4];
-    if let Err(fault) = abi::read_into(ctx.core().process, ctx.env(), Va::new(paint), &mut head).or_fault()? {
-        return Ok(Reply::Raise(access_violation(at.eip, fault)));
-    }
-    let dc = Hgdi(u32::from_le_bytes(head));
-    let given = ctx.dll().dcs.get(dc).map(|given| (given.hwnd.0 == hwnd, given.kind));
-    match ended(dc, given, ctx.dll().dcs.released(dc, Hwnd(hwnd))) {
+    own(ctx, API, hwnd.0)?;
+    let dc = match ctx.read_or_raise::<u32>(paint)? {
+        Ok(dc) => Hgdi(dc),
+        Err(reply) => return Ok(reply),
+    };
+    let given = ctx.dll().dcs.get(dc).map(|given| (given.hwnd == hwnd, given.kind));
+    match ended(dc, given, ctx.dll().dcs.released(dc, hwnd)) {
         Ended::Release => {}
         Ended::Keep => {
-            super::needs::aim_dc(ctx, dc, Hwnd(hwnd), None)?;
-            return Ok(present_kept(ctx, Hwnd(hwnd)));
+            super::needs::aim_dc(ctx, dc, hwnd, None)?;
+            return Ok(present_kept(ctx, hwnd));
         }
         Ended::Missing => return ctx.fail(WinError::DC_NOT_FOUND, TRUE),
         Ended::Again => return Ok(Reply::Return(TRUE)),
@@ -603,35 +578,35 @@ pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (u32, u32)) 
         return Err(state("ウィンドウの DC が無い"));
     }
     let (user, _, env) = ctx.parts();
-    present(user, env, Hwnd(hwnd));
+    present(user, env, hwnd);
     Ok(Reply::Return(TRUE))
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのでないウィンドウか、[`change`] の拒むものなら `End`
+/// - 拒む: 呼んだスレッドのでないウィンドウなら `End`
 /// - 後: ウィンドウが NULL なら何もせずに TRUE (Windows 実機 guest/invalall.golden: 呼んだプロセスのウィンドウには何も届かず、更新の領域も変わらない)。動画を映すウィンドウは何も変えず TRUE @test(sake::guests mcivideo::the_default_host_matches_windows)。見えない子は何もせず TRUE @test(sake::guests ownedtool::the_default_host_matches_windows)。他は矩形 (0 ならクライアントの全体) をクライアントに切り詰めて更新の領域に足し、`erase` で空でなければ消去を求める。矩形を読めなければ access violation @test(sake::guests invalall::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 矩形を読むために借りた後で止まる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, Bool32)) -> Result<Reply, End>)]
+pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): (Hwnd, Va, Bool32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "InvalidateRect";
     let mut bytes = [0u8; 16];
-    if rect != 0 && let Err(fault) = abi::read_into(ctx.core().process, ctx.env(), Va::new(rect), &mut bytes).or_fault()? {
+    if rect.get() != 0 && let Err(fault) = abi::read_into(ctx.core().process, ctx.env(), rect, &mut bytes).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
-    if hwnd == 0 {
+    if hwnd.0 == 0 {
         return Ok(Reply::Return(TRUE));
     }
     // 動画を映すウィンドウの描き直しは、動画のスレッドが今の絵を描き直すので、絵は変わらない (Windows 実機 guest/mcivideo.golden)。
-    if ctx.dll().window(hwnd).is_some_and(|window| window.role == super::Role::Screen) {
+    if ctx.dll().window(hwnd.0).is_some_and(|window| window.role == super::Role::Screen) {
         return Ok(Reply::Return(TRUE));
     }
-    own(ctx, API, hwnd)?;
-    let area = if rect == 0 { super::seq::window_bounds(ctx, Hwnd(hwnd))? } else { upright(Rect::from_bytes(bytes)) };
-    change(ctx, API, Hwnd(hwnd), &[area], Change::Add { erase: erase != 0 })?;
+    own(ctx, API, hwnd.0)?;
+    let area = if rect.get() == 0 { super::seq::window_bounds(ctx, hwnd)? } else { upright(Rect::from_bytes(bytes)) };
+    change(ctx, hwnd, &[area], Change::Add { erase: erase.0 != 0 })?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -642,7 +617,6 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
 /// - 後: 左・上・右・下。領域が空 (`None`) なら四つとも 0 @kani(user_update_sides)
 ///
 /// 篩型で絞らない: 辺はどの値でも (届かなければ None で返す全関数)
-#[flux_rs::spec(fn(Option<Area>) -> Option<[i32; _]>)]
 pub(super) fn update_sides(bounds: Option<Area>) -> Option<[i32; 4]> {
     let Some(Area { left, top, right, bottom }) = bounds else { return Some([0; 4]) };
     let side = |value: i64| i32::try_from(value).ok();
@@ -656,18 +630,18 @@ pub(super) fn update_sides(bounds: Option<Area>) -> Option<[i32; 4]> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_update_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, Bool32)) -> Result<Reply, End>)]
+pub(super) fn get_update_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): (Hwnd, Va, Bool32)) -> Result<Reply, End> {
     const API: &str = "GetUpdateRect";
-    own(ctx, API, hwnd)?;
-    if erase != 0 {
+    own(ctx, API, hwnd.0)?;
+    if erase.0 != 0 {
         return Err(unsupported(API, User32Case::UpdateRectErase));
     }
-    let bounds = ctx.dll().window(hwnd).ok_or(state("ウィンドウが無い"))?.update.bounds();
-    if rect != 0 {
+    let bounds = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?.update.bounds();
+    if rect.get() != 0 {
         let sides = update_sides(bounds).ok_or(state("更新の領域の座標"))?;
         let bytes = crate::guest::le_bytes(&sides.map(i32::cast_unsigned));
-        if let Err(reply) = ctx.write_or_raise(Va::new(rect), &bytes)? {
+        if let Err(reply) = ctx.write_or_raise(rect, &bytes)? {
             return Ok(reply);
         }
     }
@@ -681,17 +655,17 @@ pub(super) fn get_update_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
 /// - 失敗: 変えうる ctx — WM_PAINT を送る列を積んだ後で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     const API: &str = "UpdateWindow";
-    own(ctx, API, hwnd)?;
+    own(ctx, API, hwnd.0)?;
     // 更新の領域があれば WM_PAINT を直に送り、続けて子孫へも送って TRUE を返す (Windows 実機 guest/bootdlg.golden)。
-    let children = super::family::descendants(ctx.dll(), Hwnd(hwnd));
-    let own = seq::needs_paint(ctx.dll(), Hwnd(hwnd));
+    let children = super::family::descendants(ctx.dll(), hwnd);
+    let own = seq::needs_paint(ctx.dll(), hwnd);
     if !own && !children.iter().any(|child| seq::needs_paint(ctx.dll(), *child)) {
         return Ok(Reply::Return(TRUE));
     }
-    let window = ctx.dll().window(hwnd).ok_or(state("ウィンドウが無い"))?;
+    let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
     let rect = window.window;
     if own && let super::Family::Child { parent, .. } = window.family && window.role == super::Role::Guest {
         let under = ctx.dll_mut().windows.get_mut(&parent).ok_or(state("子の親が無い"))?;
@@ -700,12 +674,12 @@ pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Res
         }
     }
     if !children.is_empty() {
-        let steps = core::iter::once(Hwnd(hwnd)).chain(children).map(Step::Paint).collect();
+        let steps = core::iter::once(hwnd).chain(children).map(Step::Paint).collect();
         return seq::run(ctx, ctx.at().thread, steps, Done::Value(TRUE));
     }
     // 更新の領域があれば WM_PAINT を直に送り、TRUE を返す (Windows 実機)。
-    let then = Then::Painted { hwnd: Hwnd(hwnd), sender: PaintSender::Update };
-    super::api::send(ctx, Hwnd(hwnd), WM_PAINT, Arg::Value(0), Arg::Value(0), then)
+    let then = Then::Painted { hwnd, sender: PaintSender::Update };
+    super::api::send(ctx, hwnd, WM_PAINT, Arg::Value(0), Arg::Value(0), then)
 }
 
 /// WM_PAINT を送った者。
@@ -721,7 +695,6 @@ pub enum PaintSender {
 ///
 /// # 契約
 /// - 後: 見えていて (`visible`)、消去を求められたままで (`erase`)、更新の領域が残っている (`empty` でない) なら真 @test(sake::guests enddisp::the_default_host_matches_windows) @kani(user_paint_erase_left)
-#[flux_rs::spec(fn(bool, bool, bool) -> bool)]
 pub(super) const fn erase_left(visible: bool, erase: bool, empty: bool) -> bool {
     visible && erase && !empty
 }
@@ -768,7 +741,6 @@ const REDRAW_FLAGS: [u32; 3] = [0x0005, 0x0485, 0x0585];
 /// - 後: 測った形なら真 @test(sake::guests flatsb::the_default_host_matches_windows) @kani(user_redraw_hidden)
 ///
 /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(bool, bool, u32) -> bool)]
 pub(super) const fn redraws_nothing(visible: bool, whole: bool, flags: u32) -> bool {
     let [client, plain, now] = REDRAW_FLAGS;
     !visible && whole && (flags == client || flags == plain || flags == now)
@@ -781,11 +753,11 @@ pub(super) const fn redraws_nothing(visible: bool, whole: bool, flags: u32) -> b
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn redraw_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, region, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, Hrgn, Flags)) -> Result<Reply, End>)]
+pub(super) fn redraw_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, region, flags): (Hwnd, Va, Hrgn, Flags)) -> Result<Reply, End> {
     const API: &str = "RedrawWindow";
-    own(ctx, API, hwnd)?;
-    if !redraws_nothing(super::family::shown(ctx.dll(), Hwnd(hwnd)), rect == 0 && region == 0, flags) {
+    own(ctx, API, hwnd.0)?;
+    if !redraws_nothing(super::family::shown(ctx.dll(), hwnd), rect.get() == 0 && region.0 == 0, flags.0) {
         return Err(unsupported(API, User32Case::RedrawForm));
     }
     Ok(Reply::Return(TRUE))

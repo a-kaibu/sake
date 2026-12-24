@@ -10,6 +10,7 @@
 //! - 検査をやめる誤りの後の命令は報告無しの E_FAIL で、End の後の Begin も「順が違う」と報告して E_FAIL を返す
 //!   (guest/d3d9rule.golden の stuck)。
 
+use crate::win::args::{ComObject, DataLength, Flags, Number, Param};
 use super::code::{Fault, Place, Program, Step, Version, version};
 use super::object::{Kind, new_object};
 use super::{D3D_OK, D3d9};
@@ -101,7 +102,6 @@ impl Report {
     /// - 後: 命令の誤りは命令の場所、語とシェーダー全体の誤りは NULL の名前と `line`。旗は場所と、限りを超えたか @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 場所はどの値でも (渡すだけ)
-    #[flux_rs::spec(fn((u32, u32), u32, Fault) -> Self)]
     fn new(place: (u32, u32), line: u32, fault: Fault) -> Report {
         let (place, flags) = match fault.place {
             Place::Instruction => (place, INSTRUCTION),
@@ -122,7 +122,6 @@ impl Validator {
     /// - 後: 報告ごとに (名前、行、旗、番号、文、値) を渡す呼び返しの後で `value`、無いか報告の関数が NULL なら `value` @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (渡すだけ)
-    #[flux_rs::spec(fn(&Self, Vec<Report>, u32) -> Reply)]
     fn answer(&self, reports: Vec<Report>, value: u32) -> Reply {
         if self.report == 0 {
             return Reply::Return(value);
@@ -252,7 +251,6 @@ impl Validator {
 /// - 後: 残りが無ければ `value`、あれば最初の引数で呼び、続きは残り @test(sake::guests d3d9rule::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(u32, Vec<Vec<Arg>>, u32) -> Reply)]
 pub(in crate::win) fn reported(target: u32, mut rest: Vec<Vec<Arg>>, value: u32) -> Reply {
     if rest.is_empty() {
         return Reply::Return(value);
@@ -276,14 +274,6 @@ fn create_validator(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {
 }
 
 /// 検査の一段 `step` を行って答える。
-///
-/// # 契約
-/// - 拒む: IDirect3DShaderValidator9 でないか、`step` が測っていないと答えれば `End`
-/// - 後: `step` の報告と答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `step` の途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, F) -> Result<Reply, End>)]
 fn step<F: FnOnce(&mut Validator) -> Option<Answer>>(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, step: F) -> Result<Reply, End> {
     let validator = ctx.dll_mut().validator_mut(api, this)?;
@@ -300,10 +290,10 @@ fn step<F: FnOnce(&mut Validator) -> Option<Answer>>(ctx: &mut Ctx<'_, '_, D3d9>
 /// - 失敗: 変えうる ctx — 報告の関数を覚えた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn begin(ctx: &mut Ctx<'_, '_, D3d9>, (this, report, context, _flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    step(ctx, "IDirect3DShaderValidator9::Begin", this, |validator| {
-        (validator.report, validator.context) = (report, context);
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Param, Flags)) -> Result<Reply, End>)]
+pub(super) fn begin(ctx: &mut Ctx<'_, '_, D3d9>, (this, report, context, _flags): (ComObject, Va, Param, Flags)) -> Result<Reply, End> {
+    step(ctx, "IDirect3DShaderValidator9::Begin", this.0, |validator| {
+        (validator.report, validator.context) = (report.get(), context.0);
         validator.begin()
     })
 }
@@ -317,14 +307,14 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, D3d9>, (this, report, context, _flags)
 /// - 失敗: 変えうる ctx — 命令を覚えた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn instruction(ctx: &mut Ctx<'_, '_, D3d9>, (this, file, line, from, count): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Number, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn instruction(ctx: &mut Ctx<'_, '_, D3d9>, (this, file, line, from, count): (ComObject, Va, Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DShaderValidator9::Instruction";
-    let count = usize::try_from(count.min(MOST_WORDS)).map_err(|_| unsupported(API, D3d9Case::ShaderRule))?;
+    let count = usize::try_from(count.0.min(MOST_WORDS)).map_err(|_| unsupported(API, D3d9Case::ShaderRule))?;
     let mut bytes = vec![0; count.saturating_mul(4)];
-    abi::read_into(ctx.process(), ctx.env(), Va::new(from), &mut bytes).or_unsupported(API, D3d9Case::UnreadableArgs)?;
+    abi::read_into(ctx.process(), ctx.env(), from, &mut bytes).or_unsupported(API, D3d9Case::UnreadableArgs)?;
     let words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|chunk| u32::from_le_bytes(*chunk)).collect();
-    step(ctx, API, this, |validator| validator.instruction((file, line), &words))
+    step(ctx, API, this.0, |validator| validator.instruction((file.get(), line.0), &words))
 }
 
 /// IDirect3DShaderValidator9::End。
@@ -336,7 +326,7 @@ pub(super) fn instruction(ctx: &mut Ctx<'_, '_, D3d9>, (this, file, line, from, 
 /// - 失敗: 変えうる ctx — [`step`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn end(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    step(ctx, "IDirect3DShaderValidator9::End", this, Validator::end)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn end(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    step(ctx, "IDirect3DShaderValidator9::End", this.0, Validator::end)
 }

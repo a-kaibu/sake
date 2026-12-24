@@ -7,6 +7,7 @@
 use crate::end::End;
 use crate::svc::files::{FileKey, Files, Hold, Span};
 use crate::win::api::{Api, CURRENT_PROCESS, FALSE, TRUE, api, pseudo, unsupported};
+use crate::win::args::{DataLength, Number};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -39,7 +40,6 @@ pub(super) enum Lockable {
 /// - 後: 開いているファイルの鍵か NUL。パイプは ERROR_INVALID_FUNCTION、無いハンドル、現在のプロセスの疑似ハンドル、他のカーネルのオブジェクトは ERROR_INVALID_HANDLE @test(sake::guests filelock::the_default_host_matches_windows) @test(sake::guests nuldevice::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Lockable, End>)]
 pub(super) fn lockable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Lockable, End> {
     if handle == CURRENT_PROCESS {
         return Ok(Lockable::Refused(WinError::INVALID_HANDLE));
@@ -63,7 +63,6 @@ pub(super) fn lockable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u
 /// - 後: 位置と長さ @kani(file_lock_words)
 ///
 /// 篩型で絞らない: ビットの組み立ては Flux で追えない (docs/flux.md)
-#[flux_rs::spec(fn([u32; 4]) -> (u64, u64))]
 pub(super) fn wide([low, high, len, len_high]: [u32; 4]) -> (u64, u64) {
     (u64::from(high) << 32 | u64::from(low), u64::from(len_high) << 32 | u64::from(len))
 }
@@ -107,9 +106,9 @@ fn lock_alone(files: &mut Files, key: FileKey, span: Span) -> bool {
 /// - 失敗: 変えうる ctx — `change_lock` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn lock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_high): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    change_lock(ctx, "LockFile", handle, [low, high, len, len_high], lock_alone, WinError::LOCK_VIOLATION)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Number, Number, DataLength, DataLength)) -> Result<Reply, End>)]
+fn lock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_high): (Handle, Number, Number, DataLength, DataLength)) -> Result<Reply, End> {
+    change_lock(ctx, "LockFile", handle.0, [low.0, high.0, len.0, len_high.0], lock_alone, WinError::LOCK_VIOLATION)
 }
 
 /// 錠を外し、その錠が外れるのを待っていたスレッドに掛ける。
@@ -122,9 +121,9 @@ fn lock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_high)
 /// - 順序: 錠を外してから待ちに掛ける
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn unlock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_high): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let reply = change_lock(ctx, "UnlockFile", handle, [low, high, len, len_high], Files::unlock, WinError::NOT_LOCKED)?;
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Number, Number, DataLength, DataLength)) -> Result<Reply, End>)]
+fn unlock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_high): (Handle, Number, Number, DataLength, DataLength)) -> Result<Reply, End> {
+    let reply = change_lock(ctx, "UnlockFile", handle.0, [low.0, high.0, len.0, len_high.0], Files::unlock, WinError::NOT_LOCKED)?;
     let (dll, core, env) = ctx.parts();
     lockex::freed(dll, core, env)?;
     Ok(reply)
@@ -140,17 +139,17 @@ fn unlock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_hig
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中か、待ちを始める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn flush_file_buffers(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn flush_file_buffers(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
     const API: &str = "FlushFileBuffers";
-    let object = ctx.core().handles.get(Handle(handle));
+    let object = ctx.core().handles.get(handle);
     if let Some(Object::Pipe(end)) = object {
         return pipe::flush(ctx, end);
     }
     let flushes = if let Some(Object::ConsoleOutput(_)) = object {
         Flushes::Written
     } else {
-        match lockable(ctx, API, handle)? {
+        match lockable(ctx, API, handle.0)? {
             Lockable::File(key) => {
                 if ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?.writable() { Flushes::Written } else { Flushes::ReadOnly }
             }
@@ -180,7 +179,6 @@ enum Flushes {
 /// # 契約
 /// - 拒む: 書いたものの渡っている相手なら `None` (断らない)
 /// - 後: 書けないファイルなら ERROR_ACCESS_DENIED、NUL なら ERROR_INVALID_FUNCTION @kani(file_flush_refusal) @test(sake::guests filelock::the_default_host_matches_windows) @test(sake::guests nuldevice::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Flushes) -> Option<WinError>)]
 const fn flush_refusal(flushes: Flushes) -> Option<WinError> {
     match flushes {
         Flushes::Written => None,

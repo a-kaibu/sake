@@ -1,5 +1,5 @@
 //! dsound が他の DLL とプロセス全体に頼むこと。dsound の処理の関数が自分の状態 ([`super::Dsound`]) と
-//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
+//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use kome::{ObjectId, ThreadId};
 

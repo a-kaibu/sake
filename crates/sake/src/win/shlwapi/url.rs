@@ -21,6 +21,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{DataLength, Flags, InfoClass};
 use crate::win::cases::ShlwapiCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -78,7 +79,6 @@ struct Output {
 /// - 後: 1 から 6 の部分 @kani(url_answers) @test(sake::guests urlgridw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Result<Part, u32>)]
 const fn part_of(number: u32) -> Result<Part, u32> {
     match number {
         0 => Err(E_INVALIDARG),
@@ -99,7 +99,6 @@ const fn part_of(number: u32) -> Result<Part, u32> {
 /// - 後: 終わりの 0 まで収まれば長さと真、収まらなければ要る大きさと偽 @kani(url_answers) @test(sake::guests urlgridw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(usize, u32) -> Option<(u32, bool)>)]
 fn fitted(len: usize, room: u32) -> Option<(u32, bool)> {
     let len = u32::try_from(len).ok()?;
     let whole = len.checked_add(1)?;
@@ -113,7 +112,6 @@ fn fitted(len: usize, room: u32) -> Option<(u32, bool)> {
 /// - 後: [`part`] の範囲の列。スキームは小文字。file の宛先と、スキームと問い合わせの前には何も置かない @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid)
 ///
 /// 篩型で絞らない: 列はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&[u16], Part, bool) -> Result<Vec<u16>, u32>)]
 fn part_text(url: &[u16], which: Part, keep: bool) -> Result<Vec<u16>, u32> {
     let span = part(url, which).map_err(|refusal| match refusal {
         Refusal::Fail => E_FAIL,
@@ -145,7 +143,6 @@ fn part_text(url: &[u16], which: Part, keep: bool) -> Result<Vec<u16>, u32> {
 /// - 後: [`applied`] の列 @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
 ///
 /// 篩型で絞らない: 列はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&[u16], u32) -> Option<Vec<u16>>)]
 fn applied_text(url: &[u16], flags: u32) -> Option<Vec<u16>> {
     match applied(url, flags) {
         Applied::Kept => None,
@@ -292,9 +289,9 @@ fn apply_scheme(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Famil
 /// - 失敗: 変えうる ctx — [`apply_scheme`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn url_apply_scheme_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    apply_scheme(ctx, "UrlApplySchemeA", Family::Ansi, url, Output { buffer, size }, flags)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, DataLength, Flags)) -> Result<Reply, End>)]
+fn url_apply_scheme_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, flags): (Va, Va, DataLength, Flags)) -> Result<Reply, End> {
+    apply_scheme(ctx, "UrlApplySchemeA", Family::Ansi, url.get(), Output { buffer: buffer.get(), size: size.0 }, flags.0)
 }
 
 /// UrlApplySchemeW。
@@ -306,9 +303,9 @@ fn url_apply_scheme_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, flags)
 /// - 失敗: 変えうる ctx — [`apply_scheme`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn url_apply_scheme_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    apply_scheme(ctx, "UrlApplySchemeW", Family::Wide, url, Output { buffer, size }, flags)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, DataLength, Flags)) -> Result<Reply, End>)]
+fn url_apply_scheme_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, flags): (Va, Va, DataLength, Flags)) -> Result<Reply, End> {
+    apply_scheme(ctx, "UrlApplySchemeW", Family::Wide, url.get(), Output { buffer: buffer.get(), size: size.0 }, flags.0)
 }
 
 /// UrlGetPartA。
@@ -320,9 +317,9 @@ fn url_apply_scheme_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, flags)
 /// - 失敗: 変えうる ctx — [`get_part`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn url_get_part_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, which, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    get_part(ctx, "UrlGetPartA", Family::Ansi, url, Output { buffer, size }, which, flags)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, DataLength, InfoClass, Flags)) -> Result<Reply, End>)]
+fn url_get_part_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, which, flags): (Va, Va, DataLength, InfoClass, Flags)) -> Result<Reply, End> {
+    get_part(ctx, "UrlGetPartA", Family::Ansi, url.get(), Output { buffer: buffer.get(), size: size.0 }, which.0, flags.0)
 }
 
 /// UrlGetPartW。
@@ -334,7 +331,7 @@ fn url_get_part_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, which, fla
 /// - 失敗: 変えうる ctx — [`get_part`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn url_get_part_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, which, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    get_part(ctx, "UrlGetPartW", Family::Wide, url, Output { buffer, size }, which, flags)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, DataLength, InfoClass, Flags)) -> Result<Reply, End>)]
+fn url_get_part_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (url, buffer, size, which, flags): (Va, Va, DataLength, InfoClass, Flags)) -> Result<Reply, End> {
+    get_part(ctx, "UrlGetPartW", Family::Wide, url.get(), Output { buffer: buffer.get(), size: size.0 }, which.0, flags.0)
 }

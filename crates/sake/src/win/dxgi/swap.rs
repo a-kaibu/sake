@@ -7,6 +7,7 @@ pub(super) mod show;
 
 pub(super) use self::show::{get_containing_output, get_frame_statistics, get_fullscreen_state, present, resize_buffers, resize_target, set_fullscreen_state};
 
+use crate::win::args::{ComObject, Flags, Index};
 use super::needs;
 use super::object::{Face, Id, Kind, face, hand_out, place, put};
 use super::{Dxgi, E_INVALIDARG, INVALID_CALL};
@@ -74,7 +75,6 @@ pub(super) enum Flaw {
 /// - 後: 形の並び @test(sake::guests d3d11swap::the_default_host_matches_windows) @kani(dxgi_chain_formats)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Result<Order, Flaw>)]
 pub(super) fn order(format: u32) -> Result<Order, Flaw> {
     if support(format) & DISPLAY == 0 {
         return Err(Flaw::Late(E_INVALIDARG));
@@ -93,7 +93,6 @@ pub(super) fn order(format: u32) -> Result<Order, Flaw> {
 /// - 後: 窓へ写す出し方 (DXGI_SWAP_EFFECT_DISCARD) の、標本が一つの説明 @test(sake::guests d3d11swap::the_default_host_matches_windows) @kani(dxgi_chain_descriptions)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn([u32; _]) -> Result<(), Flaw>)]
 pub(super) fn check(desc: [u32; 12]) -> Result<(), Flaw> {
     let [width, height, format, stereo, samples, quality, usage, buffers, scaling, effect, alpha, flags] = desc;
     match (effect, scaling) {
@@ -117,14 +116,6 @@ pub(super) fn check(desc: [u32; 12]) -> Result<(), Flaw> {
 
 impl Dxgi {
     /// 面 `this` の鎖の番号と状態。
-    ///
-    /// # 契約
-    /// - 拒む: 鎖の面でなければ `End`
-    /// - 後: 鎖
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<(Id, &Chain), End>)]
     fn chain(&self, api: &'static str, this: u32) -> Result<(Id, &Chain), End> {
         let id = self.id(api, this)?;
         let Kind::SwapChain(chain) = &self.object(id)?.kind else {
@@ -134,14 +125,6 @@ impl Dxgi {
     }
 
     /// [`Dxgi::chain`] の書き換えられる形。
-    ///
-    /// # 契約
-    /// - 拒む: 鎖の面でなければ `End`
-    /// - 後: 鎖 (自らは変えない)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Chain, End>)]
     fn chain_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Chain, End> {
         let id = self.id(api, this)?;
@@ -152,14 +135,6 @@ impl Dxgi {
     }
 
     /// 面 `this` が工場であることを確かめる。
-    ///
-    /// # 契約
-    /// - 拒む: 工場の面でなければ `End`
-    /// - 後: 工場の番号
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<Id, End>)]
     fn factory(&self, api: &'static str, this: u32) -> Result<Id, End> {
         let id = self.id(api, this)?;
         let Kind::Factory { .. } = self.object(id)?.kind else {
@@ -195,23 +170,23 @@ fn back(dxgi: &mut Dxgi, api: &'static str, chain: Id, size: [u32; 2], format: u
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_swap_chain_for_hwnd(ctx: &mut Ctx<'_, '_, Dxgi>, (this, device, hwnd, desc, full, output, out): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Hwnd, Va, Va, ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn create_swap_chain_for_hwnd(ctx: &mut Ctx<'_, '_, Dxgi>, (this, device, hwnd, desc, full, output, out): (ComObject, ComObject, Hwnd, Va, Va, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIFactory2::CreateSwapChainForHwnd";
-    let factory = ctx.dll().factory(API, this)?;
-    if device == 0 || hwnd == 0 || desc == 0 {
+    let factory = ctx.dll().factory(API, this.0)?;
+    if device.0 == 0 || hwnd.0 == 0 || desc.get() == 0 {
         return Ok(Reply::Return(INVALID_CALL));
     }
-    let owner = ctx.dll().id(API, device)?;
+    let owner = ctx.dll().id(API, device.0)?;
     let Kind::Device(_) = ctx.dll().object(owner)?.kind else {
         return Ok(Reply::Return(INVALID_CALL));
     };
-    if output != 0 {
+    if output.0 != 0 {
         return Err(unsupported(API, DxgiCase::ChainOutput));
     }
-    let desc: [u32; 12] = abi::read_value(ctx.process(), ctx.env(), Va::new(desc)).or_unsupported(API, DxgiCase::BadPointer)?;
-    let full = if full == 0 { WINDOWED } else { abi::read_value(ctx.process(), ctx.env(), Va::new(full)).or_unsupported(API, DxgiCase::BadPointer)? };
-    let window = Hwnd(hwnd);
+    let desc: [u32; 12] = abi::read_value(ctx.process(), ctx.env(), desc).or_unsupported(API, DxgiCase::BadPointer)?;
+    let full = if full.get() == 0 { WINDOWED } else { abi::read_value(ctx.process(), ctx.env(), full).or_unsupported(API, DxgiCase::BadPointer)? };
+    let window = hwnd;
     if full[4] != 1 {
         return Err(unsupported(API, DxgiCase::ChainFullscreen));
     }
@@ -219,10 +194,10 @@ pub(super) fn create_swap_chain_for_hwnd(ctx: &mut Ctx<'_, '_, Dxgi>, (this, dev
     match check(desc) {
         Ok(()) => {}
         Err(Flaw::Unmeasured(case)) => return Err(unsupported(API, case)),
-        Err(Flaw::Early(code)) => return refuse(ctx, API, out, code),
+        Err(Flaw::Early(code)) => return refuse(ctx, API, out.get(), code),
         Err(Flaw::Late(code)) => {
             ctx.set_last_error(WinError::FILE_NOT_FOUND)?;
-            return refuse(ctx, API, out, code);
+            return refuse(ctx, API, out.get(), code);
         }
     }
     let [width, height, format, ..] = desc;
@@ -230,12 +205,12 @@ pub(super) fn create_swap_chain_for_hwnd(ctx: &mut Ctx<'_, '_, Dxgi>, (this, dev
     let id = place(ctx.dll_mut(), Kind::SwapChain(Box::new(chain)), vec![owner, factory, factory], Vec::new())?;
     let buffer = match back(ctx.dll_mut(), API, id, [width, height], format)? {
         Ok(buffer) => buffer,
-        Err(code) => return refuse(ctx, API, out, code),
+        Err(code) => return refuse(ctx, API, out.get(), code),
     };
     ctx.dll_mut().keep(id, buffer)?;
     ctx.dll_mut().retain(id)?;
     let addr = face(ctx, id, Face::Main)?;
-    put(ctx, API, out, &addr.to_le_bytes())?;
+    put(ctx, API, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -263,15 +238,15 @@ fn refuse(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, out: u32, code: u32) -
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, iid, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, iid, out): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::GetBuffer";
-    let (id, chain) = ctx.dll().chain(API, this)?;
+    let (id, chain) = ctx.dll().chain(API, this.0)?;
     let [.., buffers, _, _, _, _] = chain.desc;
-    if index >= buffers {
-        return refuse(ctx, API, out, INVALID_CALL);
+    if index.0 >= buffers {
+        return refuse(ctx, API, out.get(), INVALID_CALL);
     }
-    if index != 0 {
+    if index.0 != 0 {
         return Err(unsupported(API, DxgiCase::LaterBuffer));
     }
     let buffer = ctx.dll().kept(id)?;
@@ -303,14 +278,14 @@ fn answer(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, out: u32, words: &[u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn chain_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn chain_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::GetDesc";
-    let (_, chain) = ctx.dll().chain(API, this)?;
+    let (_, chain) = ctx.dll().chain(API, this.0)?;
     let [width, height, format, _, samples, quality, usage, buffers, _, effect, _, flags] = chain.desc;
     let [numerator, denominator, lines, scaling, windowed] = chain.full;
     let words = [width, height, numerator, denominator, format, lines, scaling, samples, quality, usage, buffers, chain.window.0, windowed, effect, flags];
-    answer(ctx, API, out, &words)
+    answer(ctx, API, out.get(), &words)
 }
 
 /// IDXGISwapChain1::GetDesc1。
@@ -322,11 +297,11 @@ pub(super) fn chain_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn chain_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn chain_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain1::GetDesc1";
-    let words = ctx.dll().chain(API, this)?.1.desc;
-    answer(ctx, API, out, &words)
+    let words = ctx.dll().chain(API, this.0)?.1.desc;
+    answer(ctx, API, out.get(), &words)
 }
 
 /// IDXGISwapChain1::GetFullscreenDesc。
@@ -338,11 +313,11 @@ pub(super) fn chain_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn chain_full_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn chain_full_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain1::GetFullscreenDesc";
-    let words = ctx.dll().chain(API, this)?.1.full;
-    answer(ctx, API, out, &words)
+    let words = ctx.dll().chain(API, this.0)?.1.full;
+    answer(ctx, API, out.get(), &words)
 }
 
 /// IDXGISwapChain1::GetHwnd。
@@ -354,11 +329,11 @@ pub(super) fn chain_full_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn chain_window(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn chain_window(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain1::GetHwnd";
-    let window = ctx.dll().chain(API, this)?.1.window.0;
-    answer(ctx, API, out, &[window])
+    let window = ctx.dll().chain(API, this.0)?.1.window.0;
+    answer(ctx, API, out.get(), &[window])
 }
 
 /// IDXGISwapChain::GetLastPresentCount。
@@ -370,11 +345,11 @@ pub(super) fn chain_window(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32))
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_last_present_count(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_last_present_count(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::GetLastPresentCount";
-    let presents = ctx.dll().chain(API, this)?.1.presents;
-    answer(ctx, API, out, &[presents])
+    let presents = ctx.dll().chain(API, this.0)?.1.presents;
+    answer(ctx, API, out.get(), &[presents])
 }
 
 /// IDXGIFactory::MakeWindowAssociation。
@@ -386,12 +361,12 @@ pub(super) fn get_last_present_count(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn make_window_association(ctx: &mut Ctx<'_, '_, Dxgi>, (this, hwnd, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Hwnd, Flags)) -> Result<Reply, End>)]
+pub(super) fn make_window_association(ctx: &mut Ctx<'_, '_, Dxgi>, (this, hwnd, flags): (ComObject, Hwnd, Flags)) -> Result<Reply, End> {
     const API: &str = "IDXGIFactory::MakeWindowAssociation";
-    ctx.dll().factory(API, this)?;
-    needs::window_face(ctx, Hwnd(hwnd)).ok_or(unsupported(API, DxgiCase::ChainWindow))?;
-    Ok(Reply::Return(if flags & !7 == 0 { S_OK } else { INVALID_CALL }))
+    ctx.dll().factory(API, this.0)?;
+    needs::window_face(ctx, hwnd).ok_or(unsupported(API, DxgiCase::ChainWindow))?;
+    Ok(Reply::Return(if flags.0 & !7 == 0 { S_OK } else { INVALID_CALL }))
 }
 
 /// IDXGIFactory::GetWindowAssociation。
@@ -403,11 +378,11 @@ pub(super) fn make_window_association(ctx: &mut Ctx<'_, '_, Dxgi>, (this, hwnd, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_window_association(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_window_association(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIFactory::GetWindowAssociation";
-    ctx.dll().factory(API, this)?;
-    answer(ctx, API, out, &[0])
+    ctx.dll().factory(API, this.0)?;
+    answer(ctx, API, out.get(), &[0])
 }
 
 /// IDXGIFactory2::IsWindowedStereoEnabled。
@@ -419,8 +394,8 @@ pub(super) fn get_window_association(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn is_windowed_stereo_enabled(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().factory("IDXGIFactory2::IsWindowedStereoEnabled", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn is_windowed_stereo_enabled(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    ctx.dll().factory("IDXGIFactory2::IsWindowedStereoEnabled", this.0)?;
     Ok(Reply::Return(0))
 }

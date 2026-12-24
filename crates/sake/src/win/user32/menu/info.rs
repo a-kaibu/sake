@@ -14,6 +14,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, FirstUse, TRUE, api, unsupported};
+use crate::win::args::{Bool32, Hmenu, MenuItem};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -93,7 +94,6 @@ struct Info {
 /// - 後: 知らない旗が無く、MIIM_TYPE と MIIM_STRING・MIIM_BITMAP・MIIM_FTYPE の組でなければ真 @kani(user_insert_menu_item_shape) @test(sake::guests menuquery::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn usable(mask: u32) -> bool {
     mask & !MIIM_ALL == 0 && (mask & MIIM_TYPE == 0 || mask & MIIM_SPLIT == 0)
 }
@@ -148,7 +148,6 @@ pub(super) enum Typed {
 /// - 後: MFT_BITMAP ならビットマップ、区切りと持ち主が描くものは読まず、他は名前 @kani(user_insert_menu_item_shape) @test(sake::guests menuchange::the_default_host_matches_windows) @test(sake::guests menuodd::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(Kind) -> Typed)]
 pub(super) const fn typed(kind: Kind) -> Typed {
     if kind.has(MFT_BITMAP) {
         Typed::Bitmap
@@ -185,7 +184,6 @@ pub(super) fn typed_fields(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text:
 /// - 後: `kind` のまま @test(sake::guests menufields::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(&str, Kind) -> Result<Kind, End>)]
 fn ordered(api: &'static str, kind: Kind) -> Result<Kind, End> {
     if kind.has(MFT_RIGHTORDER) { Err(unsupported(api, User32Case::RightOrderItem)) } else { Ok(kind) }
 }
@@ -211,7 +209,6 @@ fn name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, at: u32) -> 
 /// - 後: 頼まれた欄のままの種類と状態 @kani(user_insert_menu_item_shape) @test(sake::guests menuchange::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(Info) -> Option<(Kind, ItemState)>)]
 const fn words(info: Info) -> Option<(Kind, ItemState)> {
     let kind = Kind::of(if info.mask & (MIIM_TYPE | MIIM_FTYPE) == 0 { 0 } else { info.kind });
     match (kind, ItemState::of(if info.mask & MIIM_STATE == 0 { 0 } else { info.state })) {
@@ -260,8 +257,8 @@ fn fields(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, info: Info
 /// - 失敗: 変えうる ctx — [`insert`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
+fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
     insert(ctx, "InsertMenuItemA", text, args)
 }
@@ -273,8 +270,8 @@ fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -
 /// - 失敗: 変えうる ctx — [`insert`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn insert_menu_item_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
+fn insert_menu_item_w(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
     insert(ctx, "InsertMenuItemW", Text::Wide, args)
 }
 
@@ -287,16 +284,16 @@ fn insert_menu_item_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。メニューは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn insert(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, by_position, info): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
+fn insert(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, by_position, info): (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
     let (info, words) = match asked(ctx, api, menu, info)? {
         Ok(asked) => asked,
-        Err(error) => return ctx.fail(error, FALSE),
+        Err(reply) => return Ok(reply),
     };
     let Some(fields) = fields(ctx, api, text, info, words)? else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    let (owner, index) = find(&ctx.dll().menus, menu, item, by_position != FALSE).unwrap_or((menu, usize::MAX));
+    let (owner, index) = find(&ctx.dll().menus, menu.0, item.0, by_position.0 != FALSE).unwrap_or((menu.0, usize::MAX));
     ctx.dll_mut().menus.insert_item(owner, index, Item::new(fields)).map_err(|case| unsupported(api, case))?;
     Ok(Reply::Return(TRUE))
 }
@@ -308,8 +305,8 @@ fn insert(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, ite
 /// - 失敗: 変えうる ctx — [`set`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
+fn set_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
     set(ctx, "SetMenuItemInfoA", text, args)
 }
@@ -321,8 +318,8 @@ fn set_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32))
 /// - 失敗: 変えうる ctx — [`set`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_menu_item_info_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
+fn set_menu_item_info_w(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
     set(ctx, "SetMenuItemInfoW", Text::Wide, args)
 }
 
@@ -335,13 +332,16 @@ fn set_menu_item_info_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32))
 /// - 失敗: 変えうる ctx — [`read`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, u32) -> Result<Result<(Info, (Kind, ItemState)), WinError>, End>)]
-fn asked(ctx: &mut Ctx<'_, '_, User>, api: &'static str, menu: u32, at: u32) -> Result<Result<(Info, (Kind, ItemState)), WinError>, End> {
-    let info = read(ctx, api, at)?;
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hmenu, Va) -> Result<Result<(Info, (Kind, ItemState)), Reply>, End>)]
+fn asked(ctx: &mut Ctx<'_, '_, User>, api: &'static str, menu: Hmenu, at: Va) -> Result<Result<(Info, (Kind, ItemState)), Reply>, End> {
+    let info = read(ctx, api, at.get())?;
     let Some((info, words)) = info.and_then(|info| words(info).map(|words| (info, words))) else {
-        return Ok(Err(WinError::INVALID_PARAMETER));
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE).map(Err);
     };
-    Ok(if ctx.dll().menus.get(menu).is_some() { Ok((info, words)) } else { Err(WinError::INVALID_MENU_HANDLE) })
+    if ctx.dll().menus.get(menu.0).is_none() {
+        return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE).map(Err);
+    }
+    Ok(Ok((info, words)))
 }
 
 /// 項目を書き換える。
@@ -353,13 +353,13 @@ fn asked(ctx: &mut Ctx<'_, '_, User>, api: &'static str, menu: u32, at: u32) -> 
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。メニューは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, by_position, info): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
+fn set(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, by_position, info): (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
     let (info, words) = match asked(ctx, api, menu, info)? {
         Ok(asked) => asked,
-        Err(error) => return ctx.fail(error, FALSE),
+        Err(reply) => return Ok(reply),
     };
-    let Some((owner, index)) = find(&ctx.dll().menus, menu, item, by_position != FALSE) else {
+    let Some((owner, index)) = find(&ctx.dll().menus, menu.0, item.0, by_position.0 != FALSE) else {
         return ctx.fail(WinError::MENU_ITEM_NOT_FOUND, FALSE);
     };
     if info.mask & !MIIM_STATE != 0 && is_bar(ctx, owner) {
@@ -379,8 +379,8 @@ fn set(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, 
 /// - 失敗: 変えうる ctx — [`get`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
+fn get_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
     get(ctx, "GetMenuItemInfoA", text, args)
 }
@@ -392,8 +392,8 @@ fn get_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32))
 /// - 失敗: 変えうる ctx — [`get`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_menu_item_info_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
+fn get_menu_item_info_w(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
     get(ctx, "GetMenuItemInfoW", Text::Wide, args)
 }
 
@@ -406,14 +406,14 @@ fn get_menu_item_info_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32))
 /// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, by_position, at): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let info = read(ctx, api, at)?;
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End>)]
+fn get(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, by_position, at): (Hmenu, MenuItem, Bool32, Va)) -> Result<Reply, End> {
+    let info = read(ctx, api, at.get())?;
     let menus = &ctx.dll().menus;
-    let (Some(info), true) = (info, menus.get(menu).is_some()) else {
+    let (Some(info), true) = (info, menus.get(menu.0).is_some()) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    let Some(entry) = find(menus, menu, item, by_position != FALSE).and_then(|(owner, index)| menus.item(owner, index)) else {
+    let Some(entry) = find(menus, menu.0, item.0, by_position.0 != FALSE).and_then(|(owner, index)| menus.item(owner, index)) else {
         return ctx.fail(WinError::MENU_ITEM_NOT_FOUND, FALSE);
     };
     if info.mask & (MIIM_TYPE | MIIM_STRING) != 0 && entry.unnamed() {
@@ -428,7 +428,7 @@ fn get(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, 
     let words = [answer.kind, answer.state, answer.id, answer.sub, answer.marks.checked, answer.marks.unchecked, answer.data, answer.text, answer.length];
     let bytes = crate::guest::le_bytes(&words).into_iter().chain(answer.bitmap.into_iter().flat_map(u32::to_le_bytes)).collect::<Vec<u8>>();
     // fType から後を書く (cbSize と fMask は読んだまま)。
-    match ctx.write_or_raise(Va::new(at.wrapping_add(8)), &bytes)? {
+    match ctx.write_or_raise(at.wrapping_add(8), &bytes)? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(reply) => Ok(reply),
     }
@@ -441,7 +441,6 @@ fn get(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, 
 /// - 後: 頼まれない欄は `info` のまま。hSubMenu は頼まれなければ 0。MIIM_TYPE は種類 (ビットマップのある項目は MFT_BITMAP も) と [`named`] の答え、MIIM_STRING は [`named`] の答え。MIIM_BITMAP と MIIM_TYPE は hbmpItem @test(sake::guests menuquery::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Info, &Item, Text) -> Option<(Info, Vec<u8>)>)]
 fn answered(info: Info, entry: &Item, text: Text) -> Option<(Info, Vec<u8>)> {
     let asked = |flag: u32| info.mask & flag != 0;
     let mut answer = Info { sub: 0, ..info };
@@ -480,7 +479,6 @@ fn answered(info: Info, entry: &Item, text: Text) -> Option<(Info, Vec<u8>)> {
 /// - 後: MIIM_TYPE で、ビットマップのある項目はビットマップと名前の長さ、区切りと持ち主が描くものは 0 と名前の長さで、何も書かない。入れ物が無いか大きさが 0 なら 0 と名前の長さ。他は入る分を写し、番地と写した長さ (MIIM_TYPE で写した長さが 0 なら番地も 0) @test(sake::guests menuquery::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Info, &Item, Text) -> Option<(u32, u32, Vec<u8>)>)]
 fn named(info: Info, entry: &Item, text: Text) -> Option<(u32, u32, Vec<u8>)> {
     let typed = info.mask & MIIM_TYPE != 0;
     let kept = typed && (entry.bitmap != 0 || entry.kind.has(MFT_SEPARATOR | MFT_OWNERDRAW));

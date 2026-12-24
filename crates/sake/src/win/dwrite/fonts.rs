@@ -113,7 +113,6 @@ impl Look {
     /// - 後: 太さ・幅・傾きと模倣は、足した模倣の後の値。他は表の行の値 @kani(dwrite_look_answers) @test(sake::guests dwsim::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (選ぶだけ)
-    #[flux_rs::spec(fn(Self, Word) -> u32)]
     pub(super) const fn look_number(self, word: Word) -> u32 {
         match word {
             Word::Weight => self.shape().weight.cast_unsigned(),
@@ -133,7 +132,6 @@ impl Look {
     /// - 後: 行の模倣と足した模倣を合わせたもの @test(sake::guests dwsim::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 印はどの並びでも (合わせるだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn simulations(self) -> u32 {
         self.row.simulations | self.added
     }
@@ -193,7 +191,6 @@ pub(super) fn texts(strings: Strings) -> Texts {
 /// - 後: 並びの順で初めの、鍵の同じ書体。並びに無い模倣を足した書体なら、模倣の前の書体に足したもの @kani(dwrite_face_keys) @test(sake::guests dwsim::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 鍵はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FamilyRow], FaceKey) -> Option<(&FamilyRow, Look)>)]
 pub(super) fn font_of(families: &'static [FamilyRow], key: FaceKey) -> Option<(&'static FamilyRow, Look)> {
     for added in [0, key.simulations] {
         for family in families {
@@ -214,7 +211,6 @@ pub(super) fn font_of(families: &'static [FamilyRow], key: FaceKey) -> Option<(&
 /// - 後: 単位ごとの大文字の写しが全て同じなら真 @kani(dwrite_names_alike) @test(sake::guests dwfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの並びでも (比べるだけ)
-#[flux_rs::spec(fn(&str, &[u16]) -> bool)]
 pub(super) fn alike(name: &str, given: &[u16]) -> bool {
     name.encode_utf16().map(upper).eq(given.iter().copied().map(upper))
 }
@@ -226,7 +222,6 @@ pub(super) fn alike(name: &str, given: &[u16]) -> bool {
 /// - 後: どれかの地域の名前が、大文字と小文字を区別せずに同じ家族 @test(sake::guests dwfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの並びでも (比べるだけ)
-#[flux_rs::spec(fn(&[FamilyRow], &[u16]) -> Option<usize>)]
 pub(super) fn family_named(families: &[FamilyRow], given: &[u16]) -> Option<usize> {
     families.iter().position(|family| family.names.iter().any(|(_, name)| alike(name, given)))
 }

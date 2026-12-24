@@ -4,6 +4,7 @@
 //! 既定のフォント (SYSTEM_FONT) の規則は Windows 実機 (guest/gditext.golden)、メモリの
 //! フォントの規則は Windows 実機 (guest/gdifont.golden) で測った。
 
+use sake_num::Clamped;
 use super::encoding::{self, Unit};
 use crate::win::kernel32::codepage::cp932::is_lead;
 
@@ -55,7 +56,6 @@ pub(super) struct SystemMeasure {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u8) -> Option<u32>)]
 fn byte_width(byte: u8) -> Option<u32> {
     match byte {
         32..=126 => WIDTHS.get(usize::from(byte.wrapping_sub(32))).copied(),
@@ -73,7 +73,6 @@ fn byte_width(byte: u8) -> Option<u32> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Unit) -> Option<u32>)]
 fn unit_width(unit: Unit) -> Option<u32> {
     if unit.is_double() {
         return Some(DOUBLE);
@@ -90,7 +89,6 @@ fn unit_width(unit: Unit) -> Option<u32> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], bool) -> Option<SystemMeasure>)]
 pub(super) fn measure_system(bytes: &[u8], cumulative: bool) -> Option<SystemMeasure> {
     let mut width = 0u32;
     let mut chars = 0u32;
@@ -118,10 +116,9 @@ pub(super) fn measure_system(bytes: &[u8], cumulative: bool) -> Option<SystemMea
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 pub(super) fn charcode_width(code: u32) -> Option<u32> {
     if code < 0x100 {
-        return byte_width(u8::try_from(code).unwrap_or_default());
+        return byte_width(u8::clamped(code));
     }
     if code > 0xffff {
         return None;
@@ -165,7 +162,6 @@ pub(super) struct MemfontMeasure {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&crate::win::gdi32::text::ttf::Ttf, &crate::win::gdi32::text::font::Font, Unit) -> Result<Option<u32>, MemfontError>)]
 fn memfont_unit_code(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi32::text::font::Font, unit: Unit) -> Result<Option<u32>, MemfontError> {
     use crate::win::kernel32::codepage::cp932::{self, Invalid};
     let first = unit.first();
@@ -234,14 +230,6 @@ const LINKED_INVALID_NEGATIVE: [u8; 256] = [
 ///
 /// 実機では置き換え文字の幅は埋め込んだフォントではなくリンク先のフォントの hinted な幅に
 /// なる。高さ 1 から 256 までを測った表を引く。太字の合成では 1 を足す (実機: target/memfont-link-sweep-256.txt)。
-///
-/// # 契約
-/// - 拒む: 257 以上の高さは `LinkedHeight`
-/// - 後: 論理フォントの高さと太さに対応する幅
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&crate::win::gdi32::text::font::Font) -> Result<i64, MemfontError>)]
 fn linked_invalid_width(logical: &crate::win::gdi32::text::font::Font) -> Result<i64, MemfontError> {
     let height = logical.effective_height();
     let negative = height < 0;
@@ -260,7 +248,6 @@ fn linked_invalid_width(logical: &crate::win::gdi32::text::font::Font) -> Result
 /// - 失敗: 何も変えない @test(sake::guests gdifont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&crate::win::gdi32::text::ttf::Ttf, &crate::win::gdi32::text::font::Font, &[u8], i64, bool) -> Result<MemfontMeasure, MemfontError>)]
 pub(super) fn measure_memfont(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi32::text::font::Font, bytes: &[u8], extra: i64, cumulative: bool) -> Result<MemfontMeasure, MemfontError> {
     let mut width = 0i64;
     let mut cumulative_by_byte = if cumulative { Vec::with_capacity(bytes.len()) } else { Vec::new() };
@@ -288,8 +275,6 @@ pub(super) fn measure_memfont(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: 
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i64, i64) -> i64)]
 pub(crate) fn memfont_extra(w: i64, extra: i64) -> i64 {
     w.checked_add(extra).unwrap_or(w).max(w.min(1))
 }
-

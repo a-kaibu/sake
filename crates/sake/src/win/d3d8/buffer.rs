@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8init.golden・d3d8lock.golden): Lock は範囲も旗も重ねた Lock も確かめず、いつも先頭から `offset` バイト先の番地を書く。
 //! Unlock はいつも D3D_OK。
 
+use crate::win::args::{ComObject, D3dFormat, D3dPool, DataLength, Flags, Offset};
 use super::image::{POOL_MANAGED, POOL_SYSTEMMEM, put_words};
 use super::object::{Kind, new_object};
 use super::texture::USAGE_DYNAMIC;
@@ -43,7 +44,6 @@ pub(super) struct Buffer {
 /// - 後: 知られた使い道で、置き場所が SYSTEMMEM までで、動的なら MANAGED でなければ真 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_buffer_usages)
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 pub(super) const fn placeable(usage: u32, pool: u32) -> bool {
     usage & !USAGES == 0 && pool <= POOL_SYSTEMMEM && !(pool == POOL_MANAGED && usage & USAGE_DYNAMIC != 0)
 }
@@ -80,11 +80,11 @@ fn create(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, asked: Buff
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, length, usage, fvf, pool, out): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, DataLength, Flags, Flags, D3dPool, Va)) -> Result<Reply, End>)]
+pub(super) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, length, usage, fvf, pool, out): (ComObject, DataLength, Flags, Flags, D3dPool, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CreateVertexBuffer";
-    let asked = Buffer { usage, pool, length, form: fvf, base: Va::new(0) };
-    create(ctx, API, this, asked, Some(fvf_stride(fvf)), Kind::Vertices, out)
+    let asked = Buffer { usage: usage.0, pool: pool.0, length: length.0, form: fvf.0, base: Va::new(0) };
+    create(ctx, API, this.0, asked, Some(fvf_stride(fvf.0)), Kind::Vertices, out.get())
 }
 
 /// IDirect3DDevice8::CreateIndexBuffer。
@@ -96,16 +96,16 @@ pub(super) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, length, u
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_index_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, length, usage, format, pool, out): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, DataLength, Flags, D3dFormat, D3dPool, Va)) -> Result<Reply, End>)]
+pub(super) fn create_index_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, length, usage, format, pool, out): (ComObject, DataLength, Flags, D3dFormat, D3dPool, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CreateIndexBuffer";
-    let least = match format {
+    let least = match format.0 {
         INDEX16 => Some(2),
         INDEX32 => Some(4),
         _ => None,
     };
-    let asked = Buffer { usage, pool, length, form: format, base: Va::new(0) };
-    create(ctx, API, this, asked, least, Kind::Indices, out)
+    let asked = Buffer { usage: usage.0, pool: pool.0, length: length.0, form: format.0, base: Va::new(0) };
+    create(ctx, API, this.0, asked, least, Kind::Indices, out.get())
 }
 
 /// IDirect3DVertexBuffer8::Lock — 番号のバッファも同じ。
@@ -117,11 +117,11 @@ pub(super) fn create_index_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, length, us
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn lock_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, offset, _size, out, _flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Offset, DataLength, Va, Flags)) -> Result<Reply, End>)]
+pub(super) fn lock_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, offset, _size, out, _flags): (ComObject, Offset, DataLength, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer8::Lock";
-    let base = ctx.dll().buffer(API, this)?.base;
-    put_words(ctx, API, out, &[base.get().wrapping_add(offset)])?;
+    let base = ctx.dll().buffer(API, this.0)?.base;
+    put_words(ctx, API, out.get(), &[base.get().wrapping_add(offset.0)])?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -134,10 +134,10 @@ pub(super) fn lock_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, offset, _size, out
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn unlock_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn unlock_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer8::Unlock";
-    ctx.dll().buffer(API, this)?;
+    ctx.dll().buffer(API, this.0)?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -150,12 +150,12 @@ pub(super) fn unlock_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) -> Res
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn vertex_buffer_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn vertex_buffer_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer8::GetDesc";
-    let buffer = ctx.dll().buffer(API, this)?;
+    let buffer = ctx.dll().buffer(API, this.0)?;
     let desc = [VERTEXDATA, 6, buffer.usage, buffer.pool, buffer.length, buffer.form];
-    put_words(ctx, API, out, &desc)?;
+    put_words(ctx, API, out.get(), &desc)?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -168,11 +168,11 @@ pub(super) fn vertex_buffer_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn index_buffer_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn index_buffer_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DIndexBuffer8::GetDesc";
-    let buffer = ctx.dll().buffer(API, this)?;
+    let buffer = ctx.dll().buffer(API, this.0)?;
     let desc = [buffer.form, 7, buffer.usage, buffer.pool, buffer.length];
-    put_words(ctx, API, out, &desc)?;
+    put_words(ctx, API, out.get(), &desc)?;
     Ok(Reply::Return(D3D_OK))
 }

@@ -7,6 +7,7 @@ use super::{Dwrite, real};
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::ComObject;
 use crate::win::ctx::Ctx;
 
 /// 描画の方法の並び。IDWriteFactory3 の方法だけが新しい並びで受ける。
@@ -71,7 +72,6 @@ impl Params {
     ///
     /// # 契約
     /// - 後: ガンマが 0 より大きく 256 以下、コントラスト二つと強さが 0 以上、画素の並びと合わせ方が 2 以下、方法が古い並びなら 6 以下、新しい並びなら 7 以下のときだけ真 @kani(dwrite_params_ranges) @test(sake::guests dwparams::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self, Modes) -> bool)]
     pub(super) const fn accepted(self, modes: Modes) -> bool {
         let last = match modes {
             Modes::Old => DOWNSAMPLED - 1,
@@ -92,7 +92,6 @@ impl Params {
     /// - 後: 間引く方法 (7) は 5、他は同じ番号 @kani(dwrite_params_ranges) @test(sake::guests dwparams::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 方法の範囲は [`Params::accepted`] が作るときに確かめる
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn old_mode(self) -> u32 {
         if self.mode == DOWNSAMPLED { SYMMETRIC } else { self.mode }
     }
@@ -103,7 +102,6 @@ impl Params {
     /// - 後: 小数の四つは作ったときの語を ST(0) で、番号は EAX で返す。古い並びの方法だけは [`Params::old_mode`] @kani(dwrite_params_answers) @test(sake::guests dwparams::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値の範囲は [`Params::accepted`] が作るときに確かめる
-    #[flux_rs::spec(fn(Self, Shown) -> Reply)]
     pub(super) const fn shown(self, shown: Shown) -> Reply {
         match shown {
             Shown::Gamma => Reply::ReturnSingle(self.gamma),
@@ -126,7 +124,6 @@ impl Params {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<Params, End>)]
 pub(super) fn params(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<Params, End> {
     let Kind::Params(params) = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(*params)
@@ -141,9 +138,9 @@ pub(super) fn params(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) ->
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_gamma(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(params(ctx, "IDWriteRenderingParams::GetGamma", this)?.shown(Shown::Gamma))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_gamma(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(params(ctx, "IDWriteRenderingParams::GetGamma", this.0)?.shown(Shown::Gamma))
 }
 
 /// IDWriteRenderingParams::GetEnhancedContrast。
@@ -155,9 +152,9 @@ pub(super) fn get_gamma(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Resul
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_enhanced_contrast(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(params(ctx, "IDWriteRenderingParams::GetEnhancedContrast", this)?.shown(Shown::Contrast))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_enhanced_contrast(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(params(ctx, "IDWriteRenderingParams::GetEnhancedContrast", this.0)?.shown(Shown::Contrast))
 }
 
 /// IDWriteRenderingParams::GetClearTypeLevel。
@@ -169,9 +166,9 @@ pub(super) fn get_enhanced_contrast(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_clear_type_level(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(params(ctx, "IDWriteRenderingParams::GetClearTypeLevel", this)?.shown(Shown::Level))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_clear_type_level(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(params(ctx, "IDWriteRenderingParams::GetClearTypeLevel", this.0)?.shown(Shown::Level))
 }
 
 /// IDWriteRenderingParams::GetPixelGeometry。
@@ -183,9 +180,9 @@ pub(super) fn get_clear_type_level(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_geometry(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(params(ctx, "IDWriteRenderingParams::GetPixelGeometry", this)?.shown(Shown::Geometry))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_pixel_geometry(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(params(ctx, "IDWriteRenderingParams::GetPixelGeometry", this.0)?.shown(Shown::Geometry))
 }
 
 /// IDWriteRenderingParams::GetRenderingMode。
@@ -197,9 +194,9 @@ pub(super) fn get_pixel_geometry(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,))
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(params(ctx, "IDWriteRenderingParams::GetRenderingMode", this)?.shown(Shown::OldMode))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(params(ctx, "IDWriteRenderingParams::GetRenderingMode", this.0)?.shown(Shown::OldMode))
 }
 
 /// IDWriteRenderingParams::GetGrayscaleEnhancedContrast。
@@ -211,9 +208,9 @@ pub(super) fn get_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,))
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_grayscale_enhanced_contrast(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(params(ctx, "IDWriteRenderingParams::GetGrayscaleEnhancedContrast", this)?.shown(Shown::Gray))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_grayscale_enhanced_contrast(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(params(ctx, "IDWriteRenderingParams::GetGrayscaleEnhancedContrast", this.0)?.shown(Shown::Gray))
 }
 
 /// IDWriteRenderingParams::GetGridFitMode。
@@ -225,9 +222,9 @@ pub(super) fn get_grayscale_enhanced_contrast(ctx: &mut Ctx<'_, '_, Dwrite>, (th
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_grid_fit_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(params(ctx, "IDWriteRenderingParams::GetGridFitMode", this)?.shown(Shown::Fit))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_grid_fit_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(params(ctx, "IDWriteRenderingParams::GetGridFitMode", this.0)?.shown(Shown::Fit))
 }
 
 /// IDWriteRenderingParams::GetRenderingMode1。
@@ -239,7 +236,7 @@ pub(super) fn get_grid_fit_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_rendering_mode_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(params(ctx, "IDWriteRenderingParams::GetRenderingMode1", this)?.shown(Shown::Mode))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_rendering_mode_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(params(ctx, "IDWriteRenderingParams::GetRenderingMode1", this.0)?.shown(Shown::Mode))
 }

@@ -17,6 +17,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::ComObject;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
 use crate::win::d3d::Guid;
@@ -173,7 +174,6 @@ impl ComKind {
     ///
     /// # 契約
     /// - 後: インターフェイスの表 @test(sake::guests d3d9init::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> &Interface)]
     pub(super) const fn interface(self) -> &'static Interface {
         match self {
             ComKind::Factory => &vtables::IDIRECT3D9,
@@ -197,7 +197,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 種類がただ一つに決めるインターフェイス @kani(d3d9_kind_interfaces) @test(sake::guests d3d9init::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> ComKind)]
     pub(super) const fn com_kind(&self) -> ComKind {
         match self {
             Kind::Factory => ComKind::Factory,
@@ -218,13 +217,6 @@ impl Kind {
     }
 
     /// 見せる参照が 0 でない間、参照を一つ持つ相手。
-    ///
-    /// # 契約
-    /// - 拒む: 相手が無ければ `None`
-    /// - 後: 装置なら作った IDirect3D9、他は装置。テクスチャの段の面の参照はテクスチャの参照なので `None`
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     const fn owner(&self) -> Option<u32> {
         match self {
             Kind::Factory | Kind::Validator(_) | Kind::Surface(Surface::Level { .. }) => None,
@@ -300,7 +292,6 @@ impl D3d9 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Result<u64, End>)]
     pub(super) fn video_bytes(&self, device: u32) -> Result<u64, End> {
         let mut total = 0u64;
         for object in self.objects.values() {
@@ -333,7 +324,6 @@ impl D3d9 {
     /// - 後: テクスチャの段の面ならテクスチャ、他は `surface` 自身 @test(sake::guests d3d9view::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
     pub(super) fn keeper(&self, surface: u32) -> u32 {
         match self.objects.get(&surface) {
             Some(Object { kind: Kind::Surface(Surface::Level { texture, .. }), .. }) => *texture,
@@ -342,94 +332,39 @@ impl D3d9 {
     }
 
     /// 作った区画 `addr` を、見せる参照 `refs` のオブジェクトとして覚える。
-    ///
-    /// # 契約
-    /// - 前: `addr` は作ったばかりの区画 @caller
-    /// - 後: `addr` のオブジェクトは参照 `refs` の `kind`
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地と数はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, u32, u32, Kind))]
     pub(super) fn adopt(&mut self, addr: u32, refs: u32, kind: Kind) {
         self.objects.insert(addr, Object { refs, pins: 0, private: BTreeMap::new(), priority: 0, kind });
     }
 
     /// 番地 `this` のオブジェクト。
-    ///
-    /// # 契約
-    /// - 拒む: Direct3D 9 のオブジェクトでなければ `End`
-    /// - 後: そのオブジェクト
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Object, End>)]
     pub(super) fn object(&self, api: &'static str, this: u32) -> Result<&Object, End> {
         self.objects.get(&this).ok_or(unsupported(api, D3d9Case::NotDirect3dObject))
     }
 
     /// [`D3d9::object`] の書き換えられる形。
-    ///
-    /// # 契約
-    /// - 拒む: Direct3D 9 のオブジェクトでなければ `End`
-    /// - 後: そのオブジェクト (自らは変えない)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Object, End>)]
     pub(super) fn object_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Object, End> {
         self.objects.get_mut(&this).ok_or(unsupported(api, D3d9Case::NotDirect3dObject))
     }
 
     /// 番地 `this` のオブジェクトの種類と状態。
-    ///
-    /// # 契約
-    /// - 拒む: Direct3D 9 のオブジェクトでなければ `End`
-    /// - 後: そのオブジェクトの状態
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Kind, End>)]
     pub(super) fn kind(&self, api: &'static str, this: u32) -> Result<&Kind, End> {
         Ok(&self.object(api, this)?.kind)
     }
 
     /// [`D3d9::kind`] の書き換えられる形。
-    ///
-    /// # 契約
-    /// - 拒む: Direct3D 9 のオブジェクトでなければ `End`
-    /// - 後: そのオブジェクトの状態 (自らは変えない)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Kind, End>)]
     fn kind_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Kind, End> {
         Ok(&mut self.object_mut(api, this)?.kind)
     }
 
     /// `this` が IDirect3D9 であることを確かめる。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3D9 でなければ `End`
-    /// - 後: IDirect3D9 のオブジェクト
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<(), End>)]
     pub(super) fn factory(&self, api: &'static str, this: u32) -> Result<(), End> {
         if matches!(self.kind(api, this)?, Kind::Factory) { Ok(()) } else { Err(unsupported(api, D3d9Case::NotFactory)) }
     }
 
     /// 装置 `this` の状態。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DDevice9 でなければ `End`
-    /// - 後: 装置の状態
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Device, End>)]
     pub(super) fn device(&self, api: &'static str, this: u32) -> Result<&Device, End> {
         let Kind::Device(device) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotDevice));
@@ -438,14 +373,6 @@ impl D3d9 {
     }
 
     /// [`D3d9::device`] の書き換えられる形。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DDevice9 でなければ `End`
-    /// - 後: 装置の状態 (自らは変えない)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Device, End>)]
     pub(super) fn device_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Device, End> {
         let Kind::Device(device) = self.kind_mut(api, this)? else {
@@ -455,14 +382,6 @@ impl D3d9 {
     }
 
     /// テクスチャ `this` の状態。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DTexture9 でなければ `End`
-    /// - 後: テクスチャの状態
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Texture, End>)]
     pub(super) fn texture(&self, api: &'static str, this: u32) -> Result<&Texture, End> {
         let Kind::Texture(texture) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotTexture));
@@ -470,15 +389,14 @@ impl D3d9 {
         Ok(texture)
     }
 
+    /// 装置 `device` の写しの元と先のテクスチャ。
+    #[flux_rs::spec(fn(&Self, &str, u32, (ComObject, ComObject)) -> Result<(&Texture, &Texture), End>)]
+    pub(super) fn copied_textures(&self, api: &'static str, device: u32, (from, to): (ComObject, ComObject)) -> Result<(&Texture, &Texture), End> {
+        self.device(api, device)?;
+        Ok((self.texture(api, from.0)?, self.texture(api, to.0)?))
+    }
+
     /// [`D3d9::texture`] の書き換えられる形。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DTexture9 でなければ `End`
-    /// - 後: テクスチャの状態 (自らは変えない)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Texture, End>)]
     pub(super) fn texture_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Texture, End> {
         let Kind::Texture(texture) = self.kind_mut(api, this)? else {
@@ -488,14 +406,6 @@ impl D3d9 {
     }
 
     /// 頂点バッファ `this` の状態。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DVertexBuffer9 でなければ `End`
-    /// - 後: 頂点バッファの状態
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Buffer, End>)]
     pub(super) fn vertex_buffer(&self, api: &'static str, this: u32) -> Result<&Buffer, End> {
         let Kind::VertexBuffer(buffer) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotVertexBuffer));
@@ -504,14 +414,6 @@ impl D3d9 {
     }
 
     /// インデックスのバッファ `this` の状態。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DIndexBuffer9 でなければ `End`
-    /// - 後: インデックスのバッファの状態
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Buffer, End>)]
     pub(super) fn index_buffer(&self, api: &'static str, this: u32) -> Result<&Buffer, End> {
         let Kind::IndexBuffer(buffer) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotIndexBuffer));
@@ -520,14 +422,6 @@ impl D3d9 {
     }
 
     /// 頂点かインデックスのバッファ `this` の種類と状態 (Lock は二つで同じ)。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DVertexBuffer9 でも IDirect3DIndexBuffer9 でもなければ `End`
-    /// - 後: バッファのインターフェイスと状態
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<(ComKind, &Buffer), End>)]
     pub(super) fn buffer(&self, api: &'static str, this: u32) -> Result<(ComKind, &Buffer), End> {
         let kind = self.kind(api, this)?;
         let (Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer)) = kind else {
@@ -537,14 +431,6 @@ impl D3d9 {
     }
 
     /// 状態のブロック `this`。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DStateBlock9 でなければ `End`
-    /// - 後: ブロックの状態
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Block, End>)]
     pub(super) fn block(&self, api: &'static str, this: u32) -> Result<&Block, End> {
         let Kind::StateBlock(block) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotStateBlock));
@@ -553,14 +439,6 @@ impl D3d9 {
     }
 
     /// [`D3d9::block`] の書き換えられる形。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DStateBlock9 でなければ `End`
-    /// - 後: ブロックの状態 (自らは変えない)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Block, End>)]
     pub(super) fn block_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Block, End> {
         let Kind::StateBlock(block) = self.kind_mut(api, this)? else {
@@ -570,14 +448,6 @@ impl D3d9 {
     }
 
     /// スワップチェーン `this`。
-    ///
-    /// # 契約
-    /// - 拒む: スワップチェーンでなければ `api` の `End`
-    /// - 後: 読み出しの借用
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Chain, End>)]
     pub(super) fn chain(&self, api: &'static str, this: u32) -> Result<&Chain, End> {
         let Kind::SwapChain(chain) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotSwapChain));
@@ -586,14 +456,6 @@ impl D3d9 {
     }
 
     /// 書き換えられるスワップチェーン `this`。
-    ///
-    /// # 契約
-    /// - 拒む: スワップチェーンでなければ `api` の `End`
-    /// - 後: 書き換えの借用
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Chain, End>)]
     pub(super) fn chain_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Chain, End> {
         let Kind::SwapChain(chain) = self.kind_mut(api, this)? else {
@@ -603,14 +465,6 @@ impl D3d9 {
     }
 
     /// 頂点の宣言 `this`。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DVertexDeclaration9 でなければ `End`
-    /// - 後: 宣言の状態
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Declaration, End>)]
     pub(super) fn declaration(&self, api: &'static str, this: u32) -> Result<&Declaration, End> {
         let Kind::Declaration(declaration) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotDeclaration));
@@ -626,7 +480,6 @@ impl D3d9 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<u32, End>)]
     pub(super) fn maker(&self, api: &'static str, this: u32) -> Result<u32, End> {
         match self.kind(api, self.keeper(this))? {
             Kind::Device(_) => Err(unsupported(api, D3d9Case::NotDirect3dObject)),
@@ -635,14 +488,6 @@ impl D3d9 {
     }
 
     /// 頂点かピクセルのシェーダー `this`。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DVertexShader9 でも IDirect3DPixelShader9 でもなければ `End`
-    /// - 後: 作ったシェーダー
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Shader, End>)]
     pub(super) fn shader(&self, api: &'static str, this: u32) -> Result<&Shader, End> {
         let Kind::Shader(shader) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotShader));
@@ -651,14 +496,6 @@ impl D3d9 {
     }
 
     /// 検査 `this` の書き換えられる状態。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DShaderValidator9 でなければ `End`
-    /// - 後: 検査の状態 (自らは変えない)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Validator, End>)]
     pub(super) fn validator_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Validator, End> {
         let Kind::Validator(validator) = self.kind_mut(api, this)? else {
@@ -675,7 +512,6 @@ impl D3d9 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<Option<u32>, End>)]
     pub(super) fn largest_level(&self, api: &'static str, this: u32) -> Result<Option<u32>, End> {
         match self.kind(api, this)? {
             Kind::Surface(Surface::Level { texture, level: 0 }) => Ok(Some(*texture)),
@@ -684,15 +520,14 @@ impl D3d9 {
         }
     }
 
+    /// 装置 `device` の写しの元と先の面の中身。
+    #[flux_rs::spec(fn(&Self, &str, u32, (ComObject, ComObject)) -> Result<(&Image, &Image), End>)]
+    pub(super) fn copied_images(&self, api: &'static str, device: u32, (from, to): (ComObject, ComObject)) -> Result<(&Image, &Image), End> {
+        self.device(api, device)?;
+        Ok((self.image(api, from.0)?, self.image(api, to.0)?))
+    }
+
     /// 面 `this` の中身。テクスチャの段の面はテクスチャの段の中身。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DSurface9 でなければ `End`
-    /// - 後: 面の形と画素
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Image, End>)]
     pub(super) fn image(&self, api: &'static str, this: u32) -> Result<&Image, End> {
         let Kind::Surface(surface) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotSurface));
@@ -711,7 +546,6 @@ impl D3d9 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<Class, End>)]
     pub(super) fn class(&self, api: &'static str, this: u32) -> Result<Class, End> {
         let image = self.image(api, this)?;
         Ok(if matches!(image.pixels, Pixels::Depth(_)) {
@@ -728,14 +562,6 @@ impl D3d9 {
     }
 
     /// [`D3d9::image`] の書き換えられる形。
-    ///
-    /// # 契約
-    /// - 拒む: IDirect3DSurface9 でなければ `End`
-    /// - 後: 面の形と画素 (自らは変えない)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Image, End>)]
     pub(super) fn image_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Image, End> {
         if let Kind::Surface(Surface::Level { texture, level }) = self.kind(api, this)? {
@@ -750,15 +576,6 @@ impl D3d9 {
 }
 
 /// `kind` の新しいオブジェクトを、見せる参照 `refs` で作る。
-///
-/// # 契約
-/// - 拒む: COM の区画を作れなければ `End` (尽きれば `Limit`)
-/// - 後: [`Kind::interface`] の区画を作り、参照 `refs` の `kind` のオブジェクトとして覚えて、その番地
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる。オブジェクトは覚えない
-/// - 順序: 区画を作ってからオブジェクトを覚える
-///
-/// 篩型で絞らない: 参照の数はどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Kind) -> Result<u32, End>)]
 pub(super) fn new_object(ctx: &mut Ctx<'_, '_, D3d9>, refs: u32, kind: Kind) -> Result<u32, End> {
     let addr = ctx.com_object(kind.com_kind().interface())?;

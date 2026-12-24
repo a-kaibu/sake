@@ -71,7 +71,6 @@ fn placed_after(children: &mut Vec<Hwnd>, moved: Hwnd, after: Hwnd) -> Option<()
 /// - 後: `from < at` なら `at`、`from > at` なら `at + 1` @kani(reorder_index) @test(control_moves_right_after_the_sibling)
 ///
 /// 篩型で絞らない: 位置は並びの位置 (position が返す)
-#[flux_rs::spec(fn(usize, usize) -> Option<usize>)]
 const fn reinsert_at(from: usize, at: usize) -> Option<usize> {
     if from == at {
         None

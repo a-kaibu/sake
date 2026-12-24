@@ -29,7 +29,6 @@ pub(in crate::win::shlwapi::path) enum Part {
 /// - 後: `.` は `Here`、`..` は `Up`、他は `Name` @kani(path_part_bounds)
 ///
 /// 篩型で絞らない: 部分はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[u16]) -> Part)]
 pub(in crate::win::shlwapi::path) const fn part_of(part: &[u16]) -> Part {
     match part {
         [DOT] => Part::Here,
@@ -44,7 +43,6 @@ pub(in crate::win::shlwapi::path) const fn part_of(part: &[u16]) -> Part {
 /// - 後: `from` から [`step`] で歩いた頭のうち `\` の初めのもの、無ければ長さ @kani(path_part_bounds)
 ///
 /// 篩型で絞らない: 位置はどの値でも (歩くだけ)
-#[flux_rs::spec(fn(Form, &[u16], usize) -> usize)]
 pub(in crate::win::shlwapi::path) fn part_end(form: Form, s: &[u16], from: usize) -> usize {
     let mut place = from;
     while place < s.len() && at(s, place) != BACKSLASH {
@@ -59,7 +57,6 @@ pub(in crate::win::shlwapi::path) fn part_end(form: Form, s: &[u16], from: usize
 /// - 後: バッファの初めの `n` 単位 (書いた分より長ければ書いた分) @kani(path_step_back_bounds)
 ///
 /// 篩型で絞らない: 長さはどの値でも (書いた分に限る)
-#[flux_rs::spec(fn(&Buffer, usize) -> &[u16])]
 fn written(buffer: &Buffer, n: usize) -> &[u16] {
     buffer.units().get(..n).unwrap_or(buffer.units())
 }
@@ -70,7 +67,6 @@ fn written(buffer: &Buffer, n: usize) -> &[u16] {
 /// - 後: どれかの形なら真 @kani(path_bare_root_forms) @test(sake::guests pathpfxw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(Form, &[u16]) -> bool)]
 pub(in crate::win::shlwapi::path) fn bare_root(form: Form, s: &[u16]) -> bool {
     match s {
         [BACKSLASH] | [BACKSLASH, BACKSLASH] => true,
@@ -85,7 +81,6 @@ pub(in crate::win::shlwapi::path) fn bare_root(form: Form, s: &[u16]) -> bool {
 /// - 後: 終わりの字の頭が `\` ならそれを外す。`up` ならさらに最後の `\` の前まで (無ければ 0) @kani(path_step_back_bounds)
 ///
 /// 篩型で絞らない: 長さはどの値でも (書いた分に限る)
-#[flux_rs::spec(fn(Form, &Buffer, usize, bool) -> usize)]
 pub(in crate::win::shlwapi::path) fn step_back(form: Form, buffer: &Buffer, n: usize, up: bool) -> usize {
     let last = |n: usize| heads_of(form.walk(), written(buffer, n), 0, n, BACKSLASH).0;
     let kept = match last(n) {
@@ -101,7 +96,6 @@ pub(in crate::win::shlwapi::path) fn step_back(form: Form, buffer: &Buffer, n: u
 /// - 後: W の `\\?\X:` は `X:` から、`\\?\UNC\` は `\\` とその後ろ。他はそのまま @test(sake::guests pathjoinw::the_default_host_matches_windows) @test(sake::guests pathpfxw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(Form, &[u16]) -> Vec<u16>)]
 fn plain(form: Form, path: &[u16]) -> Vec<u16> {
     if prefixed_disk(form, path) {
         return path.get(4..).unwrap_or_default().to_vec();
@@ -200,7 +194,6 @@ pub(crate) fn canonicalize(form: Form, path: &[u16], out: &mut Buffer) -> bool {
 /// - 後: `left` の最後の字が `\` ならそのまま、他は `\` を足して `right` を続ける @kani(path_combine_joins)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(Form, &[u16], &[u16]) -> Vec<u16>)]
 pub(in crate::win::shlwapi::path) fn joined(form: Form, left: &[u16], right: &[u16]) -> Vec<u16> {
     let mut whole = left.to_vec();
     let closed = head_before(form.walk(), left, left.len()).is_some_and(|last| at(left, last) == BACKSLASH);
@@ -217,7 +210,6 @@ pub(in crate::win::shlwapi::path) fn joined(form: Form, left: &[u16], right: &[u
 /// - 後: `\` と根のドライブの文字の `X:` で始まらなければ真 @kani(path_combine_joins) @test(sake::guests pathpfxw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(Form, &[u16]) -> bool)]
 pub(in crate::win::shlwapi::path) fn below(form: Form, s: &[u16]) -> bool {
     !(at(s, 0) == BACKSLASH || root_drive_at(form, s))
 }
@@ -259,7 +251,6 @@ pub(crate) fn combine(form: Form, left: &[u16], right: &[u16], out: &mut Buffer)
 /// - 後: UNC (W は `\\?\` で始まる名前も) はそのまま、他は初めの `\` を全て外したもの @kani(path_append_names) @test(sake::guests pathjoin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (先頭を外すだけ)
-#[flux_rs::spec(fn(Form, &[u16]) -> &[u16])]
 pub(in crate::win::shlwapi::path) fn appended(form: Form, more: &[u16]) -> &[u16] {
     if is_unc(form, more) || (form.prefixes() && starts(more, b"\\\\?\\", false)) {
         return more;

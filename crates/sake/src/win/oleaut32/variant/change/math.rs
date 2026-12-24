@@ -23,13 +23,10 @@ use crate::win::oleaut32::bstr;
 use super::super::kind::{ARRAY, held};
 use super::amount::{Amount, Kind, Whole};
 use super::decimal::Decimal;
-use super::{Asked, Content, DATA, DISPATCH, EMPTY, ERROR, NULL, Refused, Stored, TEXT, UNKNOWN, amount, locale, number, plain, reached};
+use super::{Asked, Content, DATA, DISPATCH, EMPTY, ERROR, NULL, Refused, Stops, Stored, TEXT, UNKNOWN, amount, locale, number, plain, reached};
 
-mod compute;
-mod decimals;
-mod grade;
-mod made;
 
+use sake_variant::math::{compute, grade, made};
 use self::compute::{Operand, computed, divided, negated};
 use self::grade::{Grade, Sum};
 use self::made::Made;
@@ -74,7 +71,6 @@ enum Given {
 /// - 後: VT_ERROR・VT_RECORD・配列は `Never` @test(sake::guests varkinds::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&str, Stored) -> Result<Given, Stop>)]
 fn given(api: &'static str, value: Stored) -> Result<Given, Stop> {
     let kind = value.kind;
     let [low, high] = value.data;
@@ -151,7 +147,6 @@ fn operand(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, given: Given, nul
 ///
 /// # 契約
 /// - 後: 種類の語だけを書く @test(sake::guests varspot::the_default_host_matches_windows)
-#[flux_rs::spec(fn() -> Made)]
 fn null() -> Made {
     Made::value(NULL, &[])
 }
@@ -306,17 +301,17 @@ fn placed(ctx: &mut Ctx<'_, '_, Oleaut32>, to: u32, made: Result<Made, Stop>) ->
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Sum, (u32, u32, u32)) -> Result<Reply, End>)]
-fn paired(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, sum: Sum, (left, right, to): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Sum, (Va, Va, Va)) -> Result<Reply, End>)]
+fn paired(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, sum: Sum, (left, right, to): (Va, Va, Va)) -> Result<Reply, End> {
     let mut made = || {
-        let (first, second) = (Stored::read(ctx, left)?, Stored::read(ctx, right)?);
+        let (first, second) = (Stored::read(ctx, left.get())?, Stored::read(ctx, right.get())?);
         match sum {
             Sum::Add | Sum::Subtract | Sum::Multiply | Sum::Divide => arithmetic(ctx, api, sum, first, second),
-            Sum::Whole | Sum::Rest => quotient(ctx, api, sum, (first, left), (second, right)),
+            Sum::Whole | Sum::Rest => quotient(ctx, api, sum, (first, left.get()), (second, right.get())),
         }
     };
     let made = made();
-    placed(ctx, to, made)
+    placed(ctx, to.get(), made)
 }
 
 /// 番地 `at` の VARIANT の符号を返した答え。
@@ -353,8 +348,8 @@ fn opposite(ctx: &mut Ctx<'_, '_, Oleaut32>, at: u32) -> Result<Made, Stop> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn var_add(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn var_add(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
     paired(ctx, "VarAdd", Sum::Add, places)
 }
 
@@ -367,8 +362,8 @@ fn var_add(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (u32, u32, u32)) -> Result<R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn var_div(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn var_div(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
     paired(ctx, "VarDiv", Sum::Divide, places)
 }
 
@@ -381,8 +376,8 @@ fn var_div(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (u32, u32, u32)) -> Result<R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn var_idiv(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn var_idiv(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
     paired(ctx, "VarIdiv", Sum::Whole, places)
 }
 
@@ -395,8 +390,8 @@ fn var_idiv(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (u32, u32, u32)) -> Result<
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn var_mod(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn var_mod(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
     paired(ctx, "VarMod", Sum::Rest, places)
 }
 
@@ -409,8 +404,8 @@ fn var_mod(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (u32, u32, u32)) -> Result<R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn var_mul(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn var_mul(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
     paired(ctx, "VarMul", Sum::Multiply, places)
 }
 
@@ -423,8 +418,8 @@ fn var_mul(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (u32, u32, u32)) -> Result<R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn var_sub(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn var_sub(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
     paired(ctx, "VarSub", Sum::Subtract, places)
 }
 
@@ -437,8 +432,8 @@ fn var_sub(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (u32, u32, u32)) -> Result<R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn var_neg(ctx: &mut Ctx<'_, '_, Oleaut32>, (value, to): (u32, u32)) -> Result<Reply, End> {
-    let made = opposite(ctx, value);
-    placed(ctx, to, made)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
+fn var_neg(ctx: &mut Ctx<'_, '_, Oleaut32>, (value, to): (Va, Va)) -> Result<Reply, End> {
+    let made = opposite(ctx, value.get());
+    placed(ctx, to.get(), made)
 }

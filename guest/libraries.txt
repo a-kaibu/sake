@@ -39,3 +39,5 @@ rpcrt4
 dnsapi
 imagehlp
 msdmo
+uxtheme
+opengl32

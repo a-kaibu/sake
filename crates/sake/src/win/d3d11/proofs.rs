@@ -1,9 +1,9 @@
-//! Direct3D 11 の数と番号の計算の検査。呼び出しとメモリの転送は除く (docs/proofs.tsv の範囲)。
+//! Direct3D 11 の数と番号の計算の検査。呼び出しとメモリの転送は除く。
 
 use super::constants::fits;
 use super::create::{Access, mips};
 use super::device::{Accepted, accepted, known_level};
-use super::encode::{half, uint8, unorm};
+use super::encode::{Tie, half, ones, sint, uint, unorm};
 use super::features::answer;
 use super::formats::{NoLevels, Samples, quality};
 use super::map::allowed;
@@ -223,7 +223,7 @@ fn nearest(most: u32, scale: f32) {
     const ONES: f32 = 8_388_608.0;
     let bits: u32 = kani::any();
     let value = f32::from_bits(bits);
-    let found = unorm(bits, most);
+    let found = unorm(bits, most, Tie::Even);
     if value >= 0.0 && value < 1.0 && bits < 0x8000_0000 {
         let expected = (value * scale + ONES).to_bits() & 0x7F_FFFF;
         assert_eq!(found, expected);
@@ -239,20 +239,62 @@ fn d3d11_unorm_is_nearest() {
     nearest(255, 255.0);
 }
 
-/// 整数の形の色は、負でない値の小数を捨てた値を 255 で止める。
+/// 整数の形の色 `found` は、`bits` の負でない値の小数を捨てた値を `most` (`top`) で止めたもの。
+fn whole(bits: u32, found: u32, (most, top): (u16, f32)) {
+    let value = f32::from_bits(bits);
+    let kept = f32::from(found as u16);
+    if bits >= 0x8000_0000 || value.is_nan() {
+        assert_eq!(found, 0);
+    } else if value >= top {
+        assert_eq!(found, u32::from(most));
+    } else {
+        assert!(found < u32::from(most) && kept <= value && value < kept + 1.0);
+    }
+}
+
+/// 8 ビットの整数の形の色。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d11_uint8_truncates() {
     let bits: u32 = kani::any();
-    let value = f32::from_bits(bits);
-    let found = uint8(bits);
-    let whole = f32::from(found as u8);
-    if bits >= 0x8000_0000 || value.is_nan() {
-        assert_eq!(found, 0);
-    } else if value >= 255.0 {
-        assert_eq!(found, 255);
+    whole(bits, uint(bits, 8), (255, 255.0));
+}
+
+/// 16 ビットの整数の形の色。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d11_uint_truncates() {
+    let bits: u32 = kani::any();
+    whole(bits, uint(bits, 16), (65535, 65535.0));
+}
+
+/// 生の値の塗りつぶしは、欄の幅の下の桁だけを残す。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d11_raw_keeps_low_bits() {
+    let (value, width): (u32, u32) = (kani::any(), kani::any());
+    let kept = value & ones(width);
+    if width >= 32 {
+        assert_eq!(kept, value);
     } else {
-        assert!(found < 255 && whole <= value && value < whole + 1.0);
+        assert!(kept >> width == 0 && (value ^ kept) << (31 - width) << 1 == 0);
+        assert_eq!((value ^ kept) >> width, value >> width);
+    }
+}
+
+/// 符号つきの整数の形の色は、小数を捨てた値を端で止める。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d11_sint_truncates() {
+    let bits: u32 = kani::any();
+    let value = f32::from_bits(bits);
+    let found = f32::from(sint(bits, 16) as u16 as i16);
+    if value.is_nan() {
+        assert!(found == 0.0);
+    } else if value.abs() < 32767.0 {
+        assert!(found.abs() <= value.abs() && value.abs() < found.abs() + 1.0 && found * value >= 0.0);
+    } else {
+        assert!(found == if value > 0.0 { 32767.0 } else if value > -32768.0 { -32767.0 } else { -32768.0 });
     }
 }
 
@@ -266,7 +308,7 @@ fn d3d11_half_truncates() {
     let (sign, kept) = (found & 0x8000, found & 0x7FFF);
     assert_eq!(sign << 16, bits & 0x8000_0000);
     if size > 0x7F80_0000 {
-        assert_eq!(kept, 0x7E00);
+        assert_eq!(kept, 0x7E00 | ((size >> 13) & 0x3FF));
     } else if size == 0x7F80_0000 {
         assert_eq!(kept, 0x7C00);
     } else {

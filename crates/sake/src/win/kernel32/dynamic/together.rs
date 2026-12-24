@@ -43,7 +43,6 @@ pub(super) const fn held(module: &TableModule) -> bool {
 /// - 後: 元の DLL が読み込まれている間は、その DLL のパス @test(companions_live_as_long_as_their_dll) @test(sake::guests dwmods::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&TableModules, &str) -> Option<&str>)]
 pub(super) fn brought(modules: &TableModules, stem: &str) -> Option<&'static str> {
     for together in &TOGETHER {
         if !modules.get(together.name).is_some_and(held) {
@@ -84,7 +83,6 @@ pub(super) fn keep_stays(modules: &mut TableModules, stem: &str) {
 /// - 後: 上のとおりなら真 @test(companions_live_as_long_as_their_dll)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&TableModules, &str) -> bool)]
 pub(super) fn measured(modules: &TableModules, stem: &str) -> bool {
     TOGETHER.iter().any(|together| together.name == stem || together.stays.iter().any(|&(name, _)| name == stem)) || brought(modules, stem).is_some()
 }

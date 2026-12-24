@@ -39,7 +39,6 @@ pub(super) enum Opening {
 /// - 後: y・x・z の順に足した、演算ごとに丸めた和 @test(sake::guests x3dplace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(Vector, Vector) -> Single)]
 pub(super) fn dot([ax, ay, az]: Vector, [bx, by, bz]: Vector) -> Single {
     ay * by + ax * bx + az * bz
 }
@@ -50,7 +49,6 @@ pub(super) fn dot([ax, ay, az]: Vector, [bx, by, bz]: Vector) -> Single {
 /// - 後: z・y・x の順に足した、登録の精度の和 @test(sake::guests x3dplace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(Vector, Vector) -> Wide)]
 fn wide_dot([ax, ay, az]: Vector, [bx, by, bz]: Vector) -> Wide {
     az.wide() * bz + ay.wide() * by + ax.wide() * bx
 }
@@ -62,7 +60,6 @@ impl Build {
     /// - 後: 単精度へ丸めた長さ @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(Build, Vector) -> Single)]
     pub(super) fn length(self, v: Vector) -> Single {
         match self {
             Build::X87 => {
@@ -82,7 +79,6 @@ impl Build {
     /// - 後: 単精度へ丸めた値 @test(sake::guests x3dscene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(Build, Vector, Vector, Single) -> Single)]
     pub(super) fn share(self, v: Vector, axis: Vector, length: Single) -> Single {
         match self {
             Build::X87 => (wide_dot(v, axis) / length).single(),
@@ -97,7 +93,6 @@ impl Build {
     /// - 後: 単精度へ丸めた値 @test(sake::guests x3dscene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 角はどの値でも (範囲の外は拒む)
-    #[flux_rs::spec(fn(Build, Single, Function) -> Result<Single, HugeAngle>)]
     pub(super) fn trig(self, angle: Single, function: Function) -> Result<Single, HugeAngle> {
         Ok(match self {
             Build::X87 => angle.wide().trig(function)?.single(),
@@ -112,7 +107,6 @@ impl Build {
     /// - 後: 余弦で比べた位置。間では余弦の割合 @test(sake::guests x3dscene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 角はどの値でも (範囲の外は拒む)
-    #[flux_rs::spec(fn(Build, (Vector, Single), Vector, (Single, Single)) -> Result<(Opening, Raised), HugeAngle>)]
     pub(super) fn opening(self, (toward, length): (Vector, Single), axis: Vector, (inner, outer): (Single, Single)) -> Result<(Opening, Raised), HugeAngle> {
         let reached = |order: Option<Ordering>| matches!(order, Some(Ordering::Greater | Ordering::Equal));
         let half = inner.like(HALF);
@@ -152,7 +146,6 @@ impl Build {
     /// - 後: 単精度へ丸めた傾き @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 角はどの値でも (範囲の外は拒む)
-    #[flux_rs::spec(fn(Build, Single, Single) -> Result<Single, HugeAngle>)]
     pub(super) fn slope(self, left: Single, right: Single) -> Result<Single, HugeAngle> {
         let quarter = left.like(QUARTER);
         match self {

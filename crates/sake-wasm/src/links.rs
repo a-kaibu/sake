@@ -147,7 +147,6 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
     #[must_use]
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-    #[flux_rs::spec(fn(&Self, A) -> Option<Running<A, P>>)]
     pub fn running(&self, start: A) -> Option<Running<A, P>> {
         let at = self.running.binary_search_by_key(&start, |(known, _)| *known).ok()?;
         self.running.get(at).map(|(_, running)| *running)
@@ -160,7 +159,6 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
     /// - 後: 欄 `slot` に置いたブロックの先頭 @test(chained_calls_returns_and_jumps_match_at_every_budget)
     ///
     /// 篩型で絞らない: 欄はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<A>)]
     fn holder(&self, slot: u32) -> Option<A> {
         let cell = self.slots.get(usize::try_from(slot).ok()?)?;
         if cell.occupied { Some(cell.owner) } else { None }

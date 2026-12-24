@@ -11,6 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Flags};
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -43,7 +44,6 @@ impl Scope {
     /// - 後: 0 は自分のセッション、1 は全てのセッション @kani(wts_registrations) @test(sake::guests wtsnotif::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Scope>)]
     #[must_use]
     pub const fn of(flags: u32) -> Option<Scope> {
         match flags {
@@ -90,7 +90,6 @@ pub struct Entered {
 /// - 後: 数を一つ増やし、範囲を足す。その範囲が無かったときだけ `fresh` @kani(wts_registrations) @test(sake::guests wtsnotif::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (超えれば拒む)
-#[flux_rs::spec(fn(Option<Registration>, Scope) -> Result<Entered, Wtsapi32Case>)]
 pub const fn entered(held: Option<Registration>, scope: Scope) -> Result<Entered, Wtsapi32Case> {
     let Some(held) = held else {
         return Ok(Entered { now: Registration { scopes: Scopes::One(scope), count: 1 }, fresh: true });
@@ -113,7 +112,6 @@ pub const fn entered(held: Option<Registration>, scope: Scope) -> Result<Entered
 /// - 後: 数を一つ減らす。両方の範囲があったなら、残るのはどちらかになる @kani(wts_registrations) @test(sake::guests wtsnotif::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (1 以下なら無くなる)
-#[flux_rs::spec(fn(Registration) -> Option<Registration>)]
 #[must_use]
 pub const fn left(held: Registration) -> Option<Registration> {
     match held.count.checked_sub(1) {
@@ -137,7 +135,6 @@ pub const fn left(held: Registration) -> Option<Registration> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Wtsapi32>, &str, Hwnd) -> Result<bool, End>)]
 fn own_window(ctx: &Ctx<'_, '_, Wtsapi32>, api: &'static str, hwnd: Hwnd) -> Result<bool, End> {
     match super::needs::window_thread(ctx, hwnd) {
         None => Ok(false),
@@ -155,10 +152,10 @@ fn own_window(ctx: &Ctx<'_, '_, Wtsapi32>, api: &'static str, hwnd: Hwnd) -> Res
 /// - 失敗: 変えうる ctx — 登録した後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Wtsapi32>, (Hwnd, u32)) -> Result<Reply, End>)]
-fn wts_register_session_notification(ctx: &mut Ctx<'_, '_, Wtsapi32>, (hwnd, flags): (Hwnd, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Wtsapi32>, (Hwnd, Flags)) -> Result<Reply, End>)]
+fn wts_register_session_notification(ctx: &mut Ctx<'_, '_, Wtsapi32>, (hwnd, flags): (Hwnd, Flags)) -> Result<Reply, End> {
     const API: &str = "WTSRegisterSessionNotification";
-    let Some(scope) = Scope::of(flags) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let Some(scope) = Scope::of(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     if !own_window(ctx, API, hwnd)? {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }

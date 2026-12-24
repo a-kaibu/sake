@@ -9,6 +9,7 @@
 //! - 最後の CoUninitialize と、COM を初期化したまま終わるスレッドは、情報を Release して手放す。COM を初期化していないスレッドは、情報を
 //!   Release しないまま終わる。
 
+use crate::win::args::Reserved;
 use std::collections::BTreeMap;
 
 use kome::{ProcessId, ThreadId};
@@ -248,15 +249,15 @@ pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Oleaut32>, step: Step, resu
 /// - 失敗: 変えうる ctx — 持つ情報を入れ替えた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_error_info(ctx: &mut Ctx<'_, '_, Oleaut32>, (reserved, new): (u32, u32)) -> Result<Reply, End> {
-    if reserved != 0 {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Reserved, Va)) -> Result<Reply, End>)]
+fn set_error_info(ctx: &mut Ctx<'_, '_, Oleaut32>, (reserved, new): (Reserved, Va)) -> Result<Reply, End> {
+    if reserved.0 != 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     touch(ctx)?;
     let thread = ctx.thread();
-    let old = ctx.dll_mut().errors.0.entry(thread).or_default().replace(new);
-    if old == 0 { keep(ctx, new) } else { call(ctx, old, Method::Release, Vec::new(), Then::ErrorInfo(Step::Released { new })) }
+    let old = ctx.dll_mut().errors.0.entry(thread).or_default().replace(new.get());
+    if old == 0 { keep(ctx, new.get()) } else { call(ctx, old, Method::Release, Vec::new(), Then::ErrorInfo(Step::Released { new: new.get() })) }
 }
 
 /// `GetErrorInfo(予約, 情報の出力先)`。
@@ -268,17 +269,17 @@ fn set_error_info(ctx: &mut Ctx<'_, '_, Oleaut32>, (reserved, new): (u32, u32)) 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_error_info(ctx: &mut Ctx<'_, '_, Oleaut32>, (reserved, out): (u32, u32)) -> Result<Reply, End> {
-    if reserved != 0 {
-        return nothing(ctx, out, E_INVALIDARG);
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Reserved, Va)) -> Result<Reply, End>)]
+fn get_error_info(ctx: &mut Ctx<'_, '_, Oleaut32>, (reserved, out): (Reserved, Va)) -> Result<Reply, End> {
+    if reserved.0 != 0 {
+        return nothing(ctx, out.get(), E_INVALIDARG);
     }
     touch(ctx)?;
     let thread = ctx.thread();
     let object = ctx.dll().errors.0.get(&thread).map_or(0, |slot| slot.held);
     if object == 0 {
-        return nothing(ctx, out, S_FALSE);
+        return nothing(ctx, out.get(), S_FALSE);
     }
-    let rest = vec![Arg::Block(IID_ERROR_INFO.to_vec()), Arg::Value(out)];
-    call(ctx, object, Method::Query, rest, Then::ErrorInfo(Step::Asked { object, out }))
+    let rest = vec![Arg::Block(IID_ERROR_INFO.to_vec()), Arg::Value(out.get())];
+    call(ctx, object, Method::Query, rest, Then::ErrorInfo(Step::Asked { object, out: out.get() }))
 }

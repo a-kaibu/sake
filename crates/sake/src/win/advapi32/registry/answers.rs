@@ -31,7 +31,6 @@ pub(super) enum View {
 /// - 後: 印が無いか KEY_WOW64_32KEY なら渡したキーのまま、KEY_WOW64_64KEY なら HKEY_LOCAL_MACHINE だけが 64 ビットの見え方、両方なら選べない @test(sake::guests cpukey::the_default_host_matches_windows) @kani(registry_open_answers) @test(sake::guests wincurver::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<View>)]
 pub(super) const fn view_of(key: u32, access: u32) -> Option<View> {
     let wide = access & KEY_WOW64_64KEY != 0;
     let narrow = access & KEY_WOW64_32KEY != 0;
@@ -52,7 +51,6 @@ pub(super) const fn view_of(key: u32, access: u32) -> Option<View> {
 /// - 後: 予め決まったキーそのもの (guest/regopen.golden の open.null_name・open.empty_name・open.user_null) @kani(registry_open_answers)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 pub(super) const fn empty_name_handle(key: u32) -> Option<u32> {
     if key >= PREDEFINED_FIRST { Some(key) } else { None }
 }
@@ -74,7 +72,6 @@ pub(super) enum Listing {
 /// - 後: 値が無いか、並びを測ったキーで番号が値の数以上なら `End` (guest/regopen.golden の d3d.values_end・guest/wincurver.golden の最後の enum)、並びを測ったキーの他の番号は `Value`、測っていないキーに値があれば `Unordered` @kani(registry_open_answers)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, bool) -> Listing)]
 pub(super) const fn value_listing(values: u32, index: u32, ordered: bool) -> Listing {
     if values == 0 {
         Listing::End
@@ -106,7 +103,6 @@ pub(super) enum Delivery {
 /// - 後: 大きさの受け取り先が無ければ `Kind`、中身の受け取り先が無ければ `Size`、入れ物が中身より小さければ `More`、他は `Contents` @kani(registry_query_delivery) @test(sake::guests registry::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地と大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32, u32) -> Delivery)]
 pub(super) const fn delivery(size: u32, data: u32, capacity: u32, needed: u32) -> Delivery {
     if size == 0 {
         Delivery::Kind
@@ -120,13 +116,6 @@ pub(super) const fn delivery(size: u32, data: u32, capacity: u32, needed: u32) -
 }
 
 /// REG_SZ の値を A 版で読むときの ANSI のバイト (0 で終わっていなければ 0 を足す)。
-///
-/// # 契約
-/// - 拒む: ASCII でない文字があれば `End`
-/// - 後: 各単位を 1 バイトにした列 (終わりが 0 でなければ 0 を足す)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, &[u16]) -> Result<Vec<u8>, End>)]
 fn ansi_of(api: &'static str, units: &[u16]) -> Result<Vec<u8>, End> {
     let mut bytes = Vec::with_capacity(units.len().saturating_add(1));
     for unit in units {
@@ -154,7 +143,6 @@ pub(super) struct Answer {
 /// - 後: 単位の並びのバイト (終わりが 0 でなければ 0 を足す) @test(sake::guests regw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u16]) -> Vec<u8>)]
 fn terminated(units: &[u16]) -> Vec<u8> {
     let mut bytes: Vec<u8> = crate::guest::le_bytes(units);
     if units.last() != Some(&0) {

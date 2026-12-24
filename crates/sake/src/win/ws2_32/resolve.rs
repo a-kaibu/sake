@@ -9,6 +9,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{Ansi, TextIn};
 use crate::win::cases::Ws2_32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -67,23 +68,23 @@ const fn measured(hints: [u32; 8]) -> bool {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn getaddrinfo(ctx: &mut Ctx<'_, '_, Ws2_32>, (name, _service, hints, found): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (TextIn<Ansi>, TextIn<Ansi>, Va, Va)) -> Result<Reply, End>)]
+fn getaddrinfo(ctx: &mut Ctx<'_, '_, Ws2_32>, (name, _service, hints, found): (TextIn<Ansi>, TextIn<Ansi>, Va, Va)) -> Result<Reply, End> {
     const API: &str = "getaddrinfo";
-    if name == 0 {
+    if name.va().get() == 0 {
         return Err(unsupported(API, Ws2_32Case::ResolveOwnName));
     }
-    let name = abi::read_c_string(ctx.process(), ctx.env(), Va::new(name), NAME_LIMIT).or_unsupported(API, Ws2_32Case::ResolveBadPointer)?;
+    let name = abi::read_c_string(ctx.process(), ctx.env(), name.va(), NAME_LIMIT).or_unsupported(API, Ws2_32Case::ResolveBadPointer)?;
     if !name.is_some_and(|name| elsewhere(&name)) {
         return Err(unsupported(API, Ws2_32Case::ResolveOwnName));
     }
-    let hints = if hints == 0 { [0; 8] } else { abi::read_value(ctx.process(), ctx.env(), Va::new(hints)).or_unsupported(API, Ws2_32Case::ResolveBadPointer)? };
+    let hints = if hints.get() == 0 { [0; 8] } else { abi::read_value(ctx.process(), ctx.env(), hints).or_unsupported(API, Ws2_32Case::ResolveBadPointer)? };
     if !measured(hints) {
         return Err(unsupported(API, Ws2_32Case::ResolveHints));
     }
     if ctx.dll().started == 0 {
         return ctx.fail(WinError::WSA_NOT_INITIALISED, WinError::WSA_NOT_INITIALISED.number());
     }
-    abi::write_u32(ctx.process(), ctx.env(), Va::new(found), 0).or_unsupported(API, Ws2_32Case::ResolveBadPointer)?;
+    abi::write_u32(ctx.process(), ctx.env(), found, 0).or_unsupported(API, Ws2_32Case::ResolveBadPointer)?;
     ctx.fail(WinError::WSA_HOST_NOT_FOUND, WinError::WSA_HOST_NOT_FOUND.number())
 }

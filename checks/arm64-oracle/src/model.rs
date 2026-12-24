@@ -1,12 +1,14 @@
 //! モデルのプロセスとの受け渡し (model.c の `struct Input` と `struct Output`)。
 
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 use sake_arm64::exec::{Exit, Trap};
 use sake_arm64::fp::{Control, Status};
 use sake_arm64::{Nzcv, Size, Vreg, untagged};
+use sake_guestbuild::run;
+use sake_guestbuild::tool::{Pinned, at, made, output, read as text_of, write};
 use sake_isa::{Access, Addr64, Cause, MemFault};
 
 use crate::cases::{DATA_BYTES, Machine, reg_or_sp};
@@ -27,6 +29,52 @@ pub enum Silent {
     Died,
 }
 
+/// Arm の公式の擬似コード (ASL) から作られた Sail のモデルの C (BSD 3-Clause Clear)。
+const ARM: Pinned = Pinned { url: "https://github.com/rems-project/sail-arm", revision: "329d5009fe33afcf6fa2cda0e52c1c1ed3d8a1d8", paths: "/arm-v9.4-a/snapshots/c/" };
+/// Sail の実行時の関数 (BSD 2-Clause)。
+const SAIL: Pinned = Pinned { url: "https://github.com/rems-project/sail", revision: "8217b279ef55b3c32e792b9683a75f2ce0cfad29", paths: "/lib/" };
+/// 一命令ずつ動かす台。
+const BENCH: &str = include_str!("../model.c");
+
+/// `source` のうち、`start` で始まる行から、`end` で終わる行まで。
+fn section<'a>(source: &'a str, start: &str, end: &str) -> Result<&'a str, String> {
+    let from = source.find(&format!("\n{start}")).map(|at| at + 1).ok_or_else(|| format!("モデルに {start} が無い"))?;
+    let rest = &source[from..];
+    rest.find(end).map(|at| &rest[..at + end.len()]).ok_or_else(|| format!("{start} の終わりが無い"))
+}
+
+/// モデルを model.c とつないだ実行ファイル。無ければ、固定した版を取り寄せて target/arm64-oracle に作る。
+///
+/// gcc、libgmp と zlib の開発用のファイル、4 GB ほどのメモリが要り、四、五分かかる。
+pub fn built(root: &Path) -> Result<PathBuf, String> {
+    let (place, bench) = (root.join("target/arm64-oracle"), root.join("target/arm64-oracle/bench"));
+    let (arm, sail) = (place.join("sail-arm"), place.join("sail"));
+    let (source, object, model) = (place.join("armv9.c"), place.join("armv9.o"), bench.join("model"));
+    let gcc = || {
+        let mut gcc = Command::new("gcc");
+        gcc.args(["-w", "-DHAVE_SETCONFIG", "-I"]).arg(sail.join("lib"));
+        gcc
+    };
+    made(&place, &[ARM.revision, SAIL.revision].join(" "), || {
+        ARM.fetch(&arm)?;
+        SAIL.fetch(&sail)?;
+        let unpacked = output(Command::new("gzip").arg("-dc").arg(arm.join("arm-v9.4-a/snapshots/c/armv9.c.gz")))?;
+        std::fs::write(&source, unpacked).map_err(at(&source))?;
+        run(gcc().args(["-c", "-O1"]).arg(&source).arg("-o").arg(&object))?;
+        run(Command::new("objcopy").args(["--redefine-sym", "main=sail_main"]).arg(&object))
+    })?;
+    // 台を直しても、大きいモデルは作り直さない。
+    made(&bench, BENCH, || {
+        let text = text_of(&source)?;
+        let types = [section(&text, "enum zFeature {", "\n")?, section(&text, "struct zProcState {", "\n};\n")?].concat();
+        write(&bench.join("model_types.h"), &format!("#include \"sail.h\"\nstruct Bits64 {{ uint64_t zbits; }};\n{types}"))?;
+        write(&bench.join("model.c"), BENCH)?;
+        let runtime = ["elf", "rts", "sail", "sail_failure"].map(|name| sail.join("lib").join(format!("{name}.c")));
+        run(gcc().arg("-O2").arg(bench.join("model.c")).arg(&object).args(runtime).args(["-lgmp", "-lz", "-o"]).arg(&model))
+    })?;
+    Ok(model)
+}
+
 /// 動いているモデル。
 pub struct Model {
     child: Child,
@@ -42,7 +90,7 @@ impl Model {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
-            .unwrap_or_else(|error| panic!("{} を起こせない ({error})。先に build.sh を走らせる", path.display()));
+            .unwrap_or_else(|error| panic!("{} を起こせない ({error})", path.display()));
         let input = child.stdin.take().unwrap();
         let output = child.stdout.take().unwrap();
         Model { child, input, output }

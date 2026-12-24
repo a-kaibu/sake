@@ -32,24 +32,13 @@ impl Imm32 {
     /// - 後: 外して付け直していなければ真 @test(sake::guests showpopcap::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Hwnd) -> bool)]
     #[must_use]
     pub(in crate::win) fn detached(&self, hwnd: Hwnd) -> bool {
         self.associations.get(&hwnd) == Some(&0)
     }
 }
 
-impl crate::win::ctx::DllState for Imm32 {
-    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
-        (&mut win.imm32, &mut win.core)
-    }
-
-    fn of(win: &crate::win::Windows) -> &Self {
-        &win.imm32
-    }
-}
-
-/// この DLL の関数の表 ([`crate::win::api::Dll::Imm32`] の [`crate::win::api::Dll::tables`])。win/imm32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+/// この DLL の関数の表 ([`crate::win::api::Dll::Imm32`] の [`crate::win::api::Dll::tables`])。win/imm32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
     &context::APIS,
     &status::APIS,

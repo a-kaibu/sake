@@ -2,6 +2,7 @@
 //! それを `名前 値` の行で書き (性能のゲートや手元の比較が読む)、`diff` は二つの記録の並びを比べる。
 //! ゲストのイメージごとの命令と時間 ([`modules`]) もここで数える。
 
+use sake_num::Clamped;
 use std::collections::BTreeMap;
 
 use sake_meter::event::{Gauge, Mark};
@@ -31,10 +32,6 @@ pub fn end(profile: &Profile) -> String {
 }
 
 /// 分布を名前の頭 `name` で並びへ足す。
-///
-/// # 契約
-/// - 後: `name.count`・`name.p50`・`name.p95`・`name.max` を足す
-/// - 変える: out
 fn spread(out: &mut Vec<(String, u64)>, name: &str, value: Spread) {
     out.push((format!("{name}.count"), value.count));
     out.push((format!("{name}.p50"), value.p50));
@@ -67,7 +64,7 @@ pub fn measures(profile: &Profile) -> Vec<(String, u64)> {
         out.push((format!("peak.{}", gauge.name()), experience.peak.get(gauge)));
         out.push((format!("growth.{}", gauge.name()), experience.growth.get(gauge)));
     }
-    let count = |items: usize| u64::try_from(items).unwrap_or(u64::MAX);
+    let count = |items: usize| u64::clamped(items);
     out.push(("missing.count".to_owned(), count(profile.missing.len())));
     out.push(("missing.called".to_owned(), count(profile.missing.iter().filter(|missing| missing.called).count())));
     out.push(("calls.captured".to_owned(), count(profile.timeline.iter().filter(|timed| matches!(timed.mark, Mark::Call { .. })).count())));

@@ -35,9 +35,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 use kome::{ObjectId, ThreadId};
 
-use crate::win::ctx::DllState;
 use crate::win::user32::Hwnd;
-use crate::win::{Core, Windows};
 use self::device::Device;
 
 /// 通知の仕方。
@@ -123,6 +121,12 @@ const fn first_count(counted: &mut bool, next: u32) -> bool {
     !core::mem::replace(counted, true) && next == 0
 }
 
+impl Default for Winmm {
+    fn default() -> Self {
+        Winmm::new(crate::run::Speakers::default())
+    }
+}
+
 impl Winmm {
     /// 開いた装置の無い状態。
     ///
@@ -168,17 +172,7 @@ impl Winmm {
     }
 }
 
-impl DllState for Winmm {
-    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
-        (&mut win.winmm, &mut win.core)
-    }
-
-    fn of(win: &Windows) -> &Self {
-        &win.winmm
-    }
-}
-
-/// この DLL の関数の表 ([`crate::win::api::Dll::Winmm`] の [`crate::win::api::Dll::tables`])。win/winmm/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+/// この DLL の関数の表 ([`crate::win::api::Dll::Winmm`] の [`crate::win::api::Dll::tables`])。win/winmm/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 10] = [
     &api::APIS,
     &errortext::APIS,

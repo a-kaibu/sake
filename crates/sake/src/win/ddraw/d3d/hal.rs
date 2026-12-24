@@ -4,11 +4,11 @@
 //! 描画先はテクセルの色そのものになり、使わない上の 8 ビットは 0 になる。GPU の補間の細かさが見える描き方は受けない。
 
 use super::super::api::{DD_OK, read_in, surface};
-use super::super::blit::{self, Format, Rect, Transfer};
-use super::super::memory::Memory;
-use super::super::surface::{read_surface_band, write_band};
+use super::super::blit;
+use super::super::plane::{Format, Rect};
+use super::super::transfer::{read_surface_band, write_band};
 use super::super::tables::state_default;
-use super::super::{Device7 as Device7State, Rasterizer, Role, Surface, raster};
+use super::super::{DDSCAPS_LOCALVIDMEM, DDSCAPS_TEXTURE, Device7 as Device7State, Rasterizer, Surface, raster};
 use super::any_device7;
 use super::xyz::XyzDrawArgs;
 use crate::end::End;
@@ -28,7 +28,6 @@ const WORDS: usize = 6;
 /// - 後: 座標に 0.5 を足した整数 @kani(ddraw_hal_edges_are_half_a_pixel_early)
 ///
 /// 篩型で絞らない: ビットはどの値でも (NaN と無限も None で返す全関数)
-#[flux_rs::spec(fn(u32) -> Option<i32>)]
 pub(in crate::win::ddraw) fn pixel_edge(bits: u32) -> Option<i32> {
     let doubled = raster::fixed(bits)?.checked_add(1 << 31)?;
     if doubled & 0xffff_ffff != 0 {
@@ -44,7 +43,6 @@ pub(in crate::win::ddraw) fn pixel_edge(bits: u32) -> Option<i32> {
 /// - 後: その整数 @kani(ddraw_hal_texels_come_back)
 ///
 /// 篩型で絞らない: ビットと大きさはどの値でも (届かなければ None で返す全関数)
-#[flux_rs::spec(fn(u32, u16) -> Option<u16>)]
 pub(in crate::win::ddraw) fn texel_edge(bits: u32, size: u16) -> Option<u16> {
     let scaled = raster::fixed(bits)?.checked_mul(i128::from(size))?.checked_add(1 << 31)?;
     let at = u16::try_from(scaled >> 32).ok()?;
@@ -52,15 +50,14 @@ pub(in crate::win::ddraw) fn texel_edge(bits: u32, size: u16) -> Option<u16> {
     if at <= size && exact == bits { Some(at) } else { None }
 }
 
-/// 三角形のストリップの四角 (左上・右上・左下・右下) が、テクスチャの同じ大きさの矩形を写すなら、その転送。
+/// 三角形のストリップの四角 (左上・右上・左下・右下) が、テクスチャの同じ大きさの矩形を写すなら、テクスチャの矩形と描画先の矩形。
 ///
 /// # 契約
 /// - 拒む: 奥行と rhw が 1 でない、角が半画素ずれの矩形でない、テクスチャの座標がテクセルの境でない、二つの矩形の大きさが違うか空なら `None` @test(only_aligned_quads_are_copies)
 /// - 後: テクスチャの矩形と描画先の矩形 (描画先からはみ出してもよい) @test(only_aligned_quads_are_copies)
 ///
 /// 篩型で絞らない: 頂点の語はどの値でも (届かなければ None で返す全関数)
-#[flux_rs::spec(fn(&[[u32; _]; 4], u16, u16) -> Option<Transfer>)]
-pub(in crate::win::ddraw) fn quad(corners: &[[u32; WORDS]; 4], width: u16, height: u16) -> Option<Transfer> {
+pub(in crate::win::ddraw) fn quad(corners: &[[u32; WORDS]; 4], width: u16, height: u16) -> Option<(Rect, Rect)> {
     const ONE: u32 = 0x3f80_0000;
     let [[left, top, ..], _, _, [right, bottom, ..]] = *corners;
     let [[.., from_left, from_top], _, _, [.., from_right, from_bottom]] = *corners;
@@ -78,7 +75,7 @@ pub(in crate::win::ddraw) fn quad(corners: &[[u32; WORDS]; 4], width: u16, heigh
         bottom: i32::from(texel_edge(from_bottom, height)?),
     };
     let (wide, high) = (from.width().filter(|wide| *wide > 0)?, from.height().filter(|high| *high > 0)?);
-    if to.width() == Some(wide) && to.height() == Some(high) { Some(Transfer { from, to, key: None }) } else { None }
+    if to.width() == Some(wide) && to.height() == Some(high) { Some((from, to)) } else { None }
 }
 
 /// 写しの結果を測った装置の状態か: レンダーステートはカリング (22) と照明 (137) の他が既定、テクスチャのステージは段 0 の
@@ -88,7 +85,6 @@ pub(in crate::win::ddraw) fn quad(corners: &[[u32; WORDS]; 4], width: u16, heigh
 /// - 後: 測った状態なら真 @test(sake::guests d3d7halcopy::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 状態はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Device7State) -> bool)]
 fn measured(dev: &Device7State) -> bool {
     let states = (0..).zip(dev.states).all(|(index, value)| match index {
         22 => matches!(value, 1..=3),
@@ -114,10 +110,8 @@ fn measured(dev: &Device7State) -> bool {
 /// - 後: 使えるなら真 @test(sake::guests d3d7halcopy::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 面はどの状態でも (比べるだけ)
-#[flux_rs::spec(fn(&Surface) -> bool)]
 fn usable(surface: &Surface) -> bool {
-    let local = matches!(surface.role, Role::Offscreen { memory: Memory::Local, .. });
-    local && surface.format() == Format::Rgb32 && surface.locks.is_empty() && surface.dc.is_none() && surface.key.is_none() && surface.zbuf.is_none()
+    surface.is(DDSCAPS_LOCALVIDMEM) && surface.format() == Format::Rgb32 && surface.locks.is_empty() && surface.dc.is_none() && surface.key.is_none() && surface.zbuf().is_none()
 }
 
 /// HAL の装置で、画面座標の頂点とテクスチャの座標一組 (XYZRHW と TEX1) の四角を描く。
@@ -141,7 +135,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs) -> Result<Re
         return Err(refused());
     }
     let (source, onto) = (surface(ctx.dll(), api, texture)?, surface(ctx.dll(), api, target)?);
-    if !source.is_texture() || !usable(source) || !usable(onto) {
+    if !source.is(DDSCAPS_TEXTURE) || !usable(source) || !usable(onto) {
         return Err(refused());
     }
     let (plane, bounds) = (source.plane, onto.plane.bounds());
@@ -152,14 +146,13 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs) -> Result<Re
     for (word, four) in corners.iter_mut().flatten().zip(bytes.as_chunks::<4>().0) {
         *word = u32::from_le_bytes(*four);
     }
-    let Transfer { from, to, key } = quad(&corners, width, height).ok_or_else(refused)?;
+    let (from, to) = quad(&corners, width, height).ok_or_else(refused)?;
     let Some(seen) = to.overlap(bounds).filter(|_| !culled) else { return Ok(Reply::Return(DD_OK)) };
     let shift = |a: i32, b: i32| a.checked_sub(b).ok_or(state("四角の矩形のずれ"));
     let from = seen.moved(shift(from.left, to.left)?, shift(from.top, to.top)?).ok_or(state("四角のテクセルの矩形"))?;
     let texels = read_surface_band(ctx, api, texture, from)?;
     let mut band = read_surface_band(ctx, api, target, seen)?;
-    let transfer = Transfer { from: texels.rect, to: band.rect, key };
-    blit::copy(&mut band.bytes, band.plane, &texels.bytes, texels.plane, transfer, None).ok_or(state("四角の写し"))?;
+    blit::copy_units(&mut band.bytes, band.plane, band.rect, &texels.bytes, texels.plane, texels.rect).ok_or(state("四角の写し"))?;
     blit::clear_high_bits(&mut band.bytes, band.plane, band.rect).ok_or(state("四角の上の 8 ビット"))?;
     write_band(ctx, &band)?;
     Ok(Reply::Return(DD_OK))
@@ -178,7 +171,7 @@ mod tests {
     #[test]
     fn only_aligned_quads_are_copies() {
         let good = corners();
-        let want = Transfer { from: Rect { left: 8, top: 4, right: 28, bottom: 14 }, to: Rect { left: 3, top: 5, right: 23, bottom: 15 }, key: None };
+        let want = (Rect { left: 8, top: 4, right: 28, bottom: 14 }, Rect { left: 3, top: 5, right: 23, bottom: 15 });
         assert_eq!(quad(&good, 40, 24), Some(want));
         assert_eq!(quad(&good, 41, 24), None);
         for at in 0..4 {

@@ -10,6 +10,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, DxgiFormat, Flags};
 use crate::win::cases::DxgiCase;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
@@ -68,32 +69,32 @@ fn descriptions(format: u32) -> impl Iterator<Item = [u32; 7]> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_display_mode_list(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, flags, count, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DxgiFormat, Flags, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_display_mode_list(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, flags, count, out): (ComObject, DxgiFormat, Flags, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIOutput::GetDisplayModeList";
-    ctx.dll().id(API, this)?;
-    let modes: Vec<[u32; 7]> = match listing(format, flags).map_err(|case| unsupported(API, case))? {
+    ctx.dll().id(API, this.0)?;
+    let modes: Vec<[u32; 7]> = match listing(format.0, flags.0).map_err(|case| unsupported(API, case))? {
         Listing::Invalid => return Ok(Reply::Return(INVALID_CALL)),
-        Listing::Full => descriptions(format).collect(),
+        Listing::Full => descriptions(format.0).collect(),
         Listing::Empty => Vec::new(),
     };
-    if count == 0 {
+    if count.get() == 0 {
         return Ok(Reply::Return(INVALID_CALL));
     }
     let total = u32::try_from(modes.len()).map_err(|_| state("画面の設定の数"))?;
-    let (written, answer) = if out == 0 {
+    let (written, answer) = if out.get() == 0 {
         (total, S_OK)
     } else {
-        let room: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(count)).or_unsupported(API, DxgiCase::BadPointer)?;
+        let room: u32 = abi::read_value(ctx.process(), ctx.env(), count).or_unsupported(API, DxgiCase::BadPointer)?;
         let mut bytes = Vec::new();
         for mode in modes.iter().take(crate::guest::host_len(room)) {
             for word in mode {
                 bytes.extend(word.to_le_bytes());
             }
         }
-        put(ctx, API, out, &bytes)?;
+        put(ctx, API, out.get(), &bytes)?;
         if room < total { (room, MORE_DATA) } else { (total, S_OK) }
     };
-    put(ctx, API, count, &written.to_le_bytes())?;
+    put(ctx, API, count.get(), &written.to_le_bytes())?;
     Ok(Reply::Return(answer))
 }

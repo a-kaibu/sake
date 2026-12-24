@@ -23,25 +23,12 @@ pub(super) struct Window<'a, B> {
 
 impl<'a, B: Bus<Addr64>> Window<'a, B> {
     /// 状態 `cpu` の今の命令 (次の命令の番地は `next`) の、メモリのオペランド `mem` を見せる窓口。
-    ///
-    /// # 契約
-    /// - 後: `mem` が番地 0 から見える窓口
-    /// - 変える: bus
-    ///
-    /// 篩型で絞らない: 番地は全てのビットの並び
     #[flux_rs::spec(fn(&mut B, &Cpu, u64, Option<MemRef>) -> Window<B>)]
     pub(super) fn new(bus: &'a mut B, cpu: &Cpu, next: u64, mem: Option<MemRef>) -> Window<'a, B> {
         Window { bus, operand: mem.map(|mem| (linear(cpu, next, mem), segment_of(mem))), rip: cpu.rip, refused: None }
     }
 
     /// オペランドの `at` バイト目から `len` バイトの番地。
-    ///
-    /// # 契約
-    /// - 拒む: 正準でなければ `Trap(Protection)` か `Trap(Stack)`
-    /// - 後: 64 ビットの番地
-    ///
-    /// 篩型で絞らない: 番地は全てのビットの並び
-    #[flux_rs::spec(fn(&Self, u32, usize) -> Result<Addr64, Exit>)]
     fn reach(&self, at: u32, len: usize) -> Result<Addr64, Exit> {
         let (base, segment) = self.operand.unwrap_or((0, Segment::Data));
         // x87 と MMX のオペランドは 108 バイトまで。
@@ -85,12 +72,6 @@ impl<'a, B: Bus<Addr64>> Window<'a, B> {
     }
 
     /// 触れられなかった理由を控える。
-    ///
-    /// # 契約
-    /// - 後: `refused` を控え、sake-cpu の実行器を止める 32 ビットの番地の失敗を返す
-    /// - 変える: self.refused
-    ///
-    /// 篩型で絞らない: 番地は全てのビットの並び
     #[flux_rs::spec(fn(&mut Self, u32, Access, Exit) -> MemFault)]
     const fn refuse(&mut self, addr: u32, access: Access, refused: Exit) -> MemFault {
         self.refused = Some(refused);
@@ -99,13 +80,7 @@ impl<'a, B: Bus<Addr64>> Window<'a, B> {
 }
 
 impl<B: Bus<Addr64>> Bus for Window<'_, B> {
-    /// # 契約
-    /// - 拒む: オペランドの `addr` バイト目からが正準でないか読めなければ fault (64 ビットの理由は `refused`)
-    /// - 後: `out` の長さだけ読んだ
-    /// - 変える: out, self.bus, self.refused
-    /// - 失敗: 変えうる out, self.bus, self.refused — 理由を控える。`out` の中身は Bus の実装による
-    ///
-    /// 篩型で絞らない: 番地は全てのビットの並び
+    /// `out` の長さだけ読んだ。
     #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
     fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
         let loaded = self.halves(addr, out.len(), Access::Read).and_then(|at| self.bus.load(at, out).map_err(Exit::Fault));
@@ -113,14 +88,6 @@ impl<B: Bus<Addr64>> Bus for Window<'_, B> {
     }
 
     /// 命令は解読できているので、その長さまでは必ず読める。先の、読めないバイトは 0 にする。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 今の命令からの命令のバイトを読んだ
-    /// - 変える: out, self.bus
-    /// - 失敗: 変えうる self.bus — 起きない (常に Ok)
-    ///
-    /// 篩型で絞らない: 番地は全てのビットの並び
     #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
     fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
         let (bytes, _, _) = fetch(self.bus, self.rip.wrapping_add(u64::from(addr.wrapping_sub(low32(self.rip)))));
@@ -130,13 +97,7 @@ impl<B: Bus<Addr64>> Bus for Window<'_, B> {
         Ok(())
     }
 
-    /// # 契約
-    /// - 拒む: オペランドの `addr` バイト目からが正準でないか書けなければ fault (64 ビットの理由は `refused`)
-    /// - 後: `data` を書いた
-    /// - 変える: self.bus, self.refused
-    /// - 失敗: 変えうる self.bus, self.refused — 理由を控える。ゲストのメモリの中身は変えない
-    ///
-    /// 篩型で絞らない: 番地は全てのビットの並び
+    /// `data` を書いた。
     #[flux_rs::spec(fn(&mut Self, u32, &[u8]) -> Result<(), MemFault>)]
     fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
         let stored = self.halves(addr, data.len(), Access::Write).and_then(|at| self.bus.store(at, data).map_err(Exit::Fault));

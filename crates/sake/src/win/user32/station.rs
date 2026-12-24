@@ -14,9 +14,11 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{DataLength, Index, ThreadNumber};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
+use crate::win::handles::Handle as KernelHandle;
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::folders::Chars;
 use crate::win::user32::User;
@@ -82,7 +84,6 @@ impl Named {
     /// - 後: 名前か種類 (ASCII) @kani(user_object_texts) @test(sake::guests deskname::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表と比べるだけ)
-    #[flux_rs::spec(fn(Named, u32) -> Option<&str>)]
     const fn text(self, index: u32) -> Option<&'static str> {
         match (self, index) {
             (Named::Desktop, NAME) => Some("Default"),
@@ -101,7 +102,6 @@ impl Named {
 /// - 後: 入れば、`chars` の大きさの `Ok` @kani(user_object_sizes) @test(sake::guests deskname::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, Chars, u32) -> Result<u32, u32>)]
 const fn sized(len: u32, chars: Chars, length: u32) -> Result<u32, u32> {
     let units = len.saturating_add(1);
     let wide = units.saturating_mul(2);
@@ -149,12 +149,12 @@ fn get_process_window_station(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Rep
 /// - 失敗: 変えうる ctx — ハンドルの表が尽きて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_thread_desktop(ctx: &mut Ctx<'_, '_, User>, (thread,): (u32,)) -> Result<Reply, End> {
-    if thread == 0 {
+#[flux_rs::spec(fn(&mut Ctx<User>, (ThreadNumber,)) -> Result<Reply, End>)]
+fn get_thread_desktop(ctx: &mut Ctx<'_, '_, User>, (thread,): (ThreadNumber,)) -> Result<Reply, End> {
+    if thread.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    if !ctx.core().threads.values().any(|entry| entry.id == thread) {
+    if !ctx.core().threads.values().any(|entry| entry.id == thread.0) {
         return Err(unsupported("GetThreadDesktop", User32Case::DesktopOfOtherThread));
     }
     handed(ctx, Named::Desktop)
@@ -234,9 +234,9 @@ fn information(ctx: &mut Ctx<'_, '_, User>, api: &'static str, chars: Chars, que
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_user_object_information_a(ctx: &mut Ctx<'_, '_, User>, (object, index, data, length, needed): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    information(ctx, "GetUserObjectInformationA", Chars::Ansi, &Query { object, index, data, length, needed })
+#[flux_rs::spec(fn(&mut Ctx<User>, (KernelHandle, Index, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn get_user_object_information_a(ctx: &mut Ctx<'_, '_, User>, (object, index, data, length, needed): (KernelHandle, Index, Va, DataLength, Va)) -> Result<Reply, End> {
+    information(ctx, "GetUserObjectInformationA", Chars::Ansi, &Query { object: object.0, index: index.0, data: data.get(), length: length.0, needed: needed.get() })
 }
 
 /// # 契約
@@ -246,7 +246,7 @@ fn get_user_object_information_a(ctx: &mut Ctx<'_, '_, User>, (object, index, da
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_user_object_information_w(ctx: &mut Ctx<'_, '_, User>, (object, index, data, length, needed): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    information(ctx, "GetUserObjectInformationW", Chars::Wide, &Query { object, index, data, length, needed })
+#[flux_rs::spec(fn(&mut Ctx<User>, (KernelHandle, Index, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn get_user_object_information_w(ctx: &mut Ctx<'_, '_, User>, (object, index, data, length, needed): (KernelHandle, Index, Va, DataLength, Va)) -> Result<Reply, End> {
+    information(ctx, "GetUserObjectInformationW", Chars::Wide, &Query { object: object.0, index: index.0, data: data.get(), length: length.0, needed: needed.get() })
 }

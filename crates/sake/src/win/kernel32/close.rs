@@ -21,26 +21,18 @@ pub static APIS: [Api; 1] = [
 /// - 後: 0xFFFFFFFF と 0xFFFFFFFE だけが真 (guest/sysmisc.golden の close.current_process・close.current_thread) @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(close_pseudo_handles)
 ///
 /// 篩型で絞らない: 語はどの値でも (二つの値と比べるだけ)
-#[flux_rs::sig(fn(u32) -> bool)]
 const fn current_pseudo(handle: u32) -> bool {
     handle == CURRENT_PROCESS || handle == CURRENT_THREAD
 }
 
-/// # 契約
-/// - 拒む: 錠を待つスレッドがいるファイル (閉じた後の待ちを Windows で測っていない) と、放す途中の失敗なら `End`。スレッドのハンドルの数が合わなければ内部の不変条件の違反
-/// - 後: 現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE で、最後のエラーは変えない (guest/sysmisc.golden の close.current_process・close.current_thread)。他はハンドルを消し、ファイルは閉じて外れた錠を待つスレッドに掛け、イベントとセマフォは放し、待機可能タイマはタイマと合図を放し、写像は名前空間の数を減らして使われなくなれば実体を放し、ミューテックスは閉じ、スレッドはハンドルの数を減らして記録を片付けて TRUE。無いハンドルなら ERROR_INVALID_HANDLE で FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ハンドルを消した後で放す途中で止まる
-/// - 順序: ハンドルを消してから指すものを放す
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    if current_pseudo(handle) {
+/// 現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE で、最後のエラーは変えない (guest/sysmisc.golden の close.current_process・close.current_thread)。他はハンドルを消し、ファイルは閉じて外れた錠を待つスレッドに掛け、イベントとセマフォは放し、待機可能タイマはタイマと合図を放し、写像は名前空間の数を減らして使われなくなれば実体を放し、ミューテックスは閉じ、スレッドはハンドルの数を減らして記録を片付けて TRUE。無いハンドルなら ERROR_INVALID_HANDLE で FALSE。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+pub(super) fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    if current_pseudo(handle.0) {
         return Ok(Reply::Return(TRUE));
     }
-    let Some(object) = ctx.core().handles.get(Handle(handle)) else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
-    close(ctx, Handle(handle), object)?;
+    let Some(object) = ctx.core().handles.get(handle) else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+    close(ctx, handle, object)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -63,13 +55,18 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Obj
     {
         return Err(unsupported("CloseHandle", Kernel32Case::CloseWaitedLock));
     }
+    if let Object::Pipe(end) = object
+        && ctx.dll().pipes.busy(end)
+    {
+        return Err(unsupported("CloseHandle", Kernel32Case::CloseWaitedPipe));
+    }
     ctx.parts().1.handles.remove(handle);
     match object {
         Object::Null | Object::ConsoleOutput(_) | Object::Process(_) | Object::Token(_) | Object::Socket(_) => {}
         Object::Key(..) | Object::Desktop | Object::Station => return Err(state("確かめた後で消したハンドルがキーかデスクトップになった")),
         Object::Pipe(end) => {
-            let (dll, core, env) = ctx.parts();
-            crate::win::kernel32::pipe::close(dll, core, env, end)?;
+            let (dll, _, env) = ctx.parts();
+            crate::win::kernel32::pipe::close(dll, env, end)?;
         }
         Object::Port(port) => crate::win::kernel32::ports::close(ctx, port)?,
         Object::File(key) => {

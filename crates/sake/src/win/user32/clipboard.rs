@@ -12,6 +12,8 @@
 //!
 //! ホストのクリップボードとは繋がっていない (ゲストのプロセスの中だけ)。GDI の手を置く形式は `Unsupported`。
 
+use crate::win::args::{ClipboardFormat, DataLength};
+use crate::win::handles::Handle as KernelHandle;
 use kome::ThreadId;
 
 use crate::end::End;
@@ -133,24 +135,11 @@ pub enum Announced {
 }
 
 /// 窓の番号 (0 は無し)。
-///
-/// # 契約
-/// - 拒む: 0 なら `None`
-/// - 後: その番号の窓
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
-#[flux_rs::spec(fn(u32) -> Option<Hwnd>)]
 const fn named_window(hwnd: u32) -> Option<Hwnd> {
     if hwnd == 0 { None } else { Some(Hwnd(hwnd)) }
 }
 
 /// 窓を語にする (無ければ 0)。
-///
-/// # 契約
-/// - 後: [`named_window`] の逆
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Option<Hwnd>) -> u32)]
 fn window_number(hwnd: Option<Hwnd>) -> u32 {
     hwnd.map_or(0, |hwnd| hwnd.0)
 }
@@ -164,7 +153,6 @@ fn window_number(hwnd: Option<Hwnd>) -> u32 {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 語はどの値でも (手続きへ渡すだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &str, Hwnd, u32, u32, u32, Then) -> Result<Reply, End>)]
 fn send_here(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, then: Then) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("クリップボードの窓が無い"))?;
     if window.thread != ctx.thread() {
@@ -180,15 +168,15 @@ fn send_here(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, message: u3
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn open_clipboard(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    if hwnd != 0
-        && let Err(reply) = super::api::own_window_or_fail(ctx, "OpenClipboard", hwnd)?
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn open_clipboard(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    if hwnd.0 != 0
+        && let Err(reply) = super::api::own_window_or_fail(ctx, "OpenClipboard", hwnd.0)?
     {
         return Ok(reply);
     }
     let thread = ctx.thread();
-    if ctx.dll_mut().clipboard.open(thread, named_window(hwnd)) { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::ACCESS_DENIED, FALSE) }
+    if ctx.dll_mut().clipboard.open(thread, named_window(hwnd.0)) { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::ACCESS_DENIED, FALSE) }
 }
 
 /// 呼んだスレッドが開いているか。
@@ -288,7 +276,6 @@ fn empty_clipboard(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 手はどの値でも (返すだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &str, PlacedBlock) -> Result<u32, End>)]
 fn own_block(ctx: &Ctx<'_, '_, User>, api: &'static str, block: PlacedBlock) -> Result<u32, End> {
     block.within(ctx.core().pid).ok_or(unsupported(api, ClipboardCase::OtherProcess))
 }
@@ -331,12 +318,6 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, User>, step: ClipStep) -> Result<Re
 
 /// GDI の手か、Global のメモリの手でない中身を置く形式 (CF_BITMAP・CF_METAFILEPICT・CF_DIB・CF_PALETTE・CF_ENHMETAFILE・CF_DIBV5、
 /// CF_OWNERDISPLAY から CF_DSPENHMETAFILE、CF_GDIOBJFIRST から CF_GDIOBJLAST)。
-///
-/// # 契約
-/// - 後: 画像の形式 (互いに作り合う) か、表示用か、GDI の手の形式なら真
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn drawn_format(format: u32) -> bool {
     matches!(format, 2 | 3 | 8 | 9 | 14 | 17 | 0x80..=0x8E | 0x300..=0x3FF)
 }
@@ -348,40 +329,40 @@ const fn drawn_format(format: u32) -> bool {
 /// - 失敗: 変えうる ctx — 中身の終わりを書くか、前の手を解放する途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn set_clipboard_data(ctx: &mut Ctx<'_, '_, User>, (format, handle): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (ClipboardFormat, KernelHandle)) -> Result<Reply, End>)]
+fn set_clipboard_data(ctx: &mut Ctx<'_, '_, User>, (format, handle): (ClipboardFormat, KernelHandle)) -> Result<Reply, End> {
     const API: &str = "SetClipboardData";
-    if !opened(ctx) || format == 0 {
+    if !opened(ctx) || format.0 == 0 {
         return ctx.fail(NOT_OPEN, 0);
     }
-    if drawn_format(format) {
+    if drawn_format(format.0) {
         return Err(unsupported(API, ClipboardCase::Picture));
     }
-    let format = Format(format);
-    let data = if handle == 0 {
+    let format = Format(format.0);
+    let data = if handle.0 == 0 {
         if ctx.dll().clipboard.owner().is_none() {
             return Err(unsupported(API, ClipboardCase::DelayedWithoutOwner));
         }
         Data::Delayed
     } else {
         if let Some(text) = TextFormat::of(format) {
-            let (at, mut bytes) = super::needs::global_bytes(ctx, API, handle)?;
+            let (at, mut bytes) = super::needs::global_bytes(ctx, API, handle.0)?;
             if bytes.len() < text.unit() {
                 return Err(unsupported(API, ClipboardCase::ShortText));
             }
             text::terminate(&mut bytes, text);
             write(ctx, at, &bytes)?;
         }
-        if super::needs::global_moveable(ctx, API, handle)? {
+        if super::needs::global_moveable(ctx, API, handle.0)? {
             ctx.set_last_error(WinError::SUCCESS)?;
         }
-        Data::Placed(PlacedBlock::new(ctx.core().pid, handle))
+        Data::Placed(PlacedBlock::new(ctx.core().pid, handle.0))
     };
     if let Some(old) = ctx.dll_mut().clipboard.place(format, data) {
         let old = own_block(ctx, API, old)?;
         super::needs::free_global(ctx, API, old)?;
     }
-    Ok(Reply::Return(handle))
+    Ok(Reply::Return(handle.0))
 }
 
 /// Global のブロックの中身へ書く。
@@ -405,12 +386,12 @@ fn write(ctx: &mut Ctx<'_, '_, User>, at: u32, bytes: &[u8]) -> Result<(), End> 
 /// - 失敗: 変えうる ctx — [`get`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_clipboard_data(ctx: &mut Ctx<'_, '_, User>, (format,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (ClipboardFormat,)) -> Result<Reply, End>)]
+fn get_clipboard_data(ctx: &mut Ctx<'_, '_, User>, (format,): (ClipboardFormat,)) -> Result<Reply, End> {
     if !opened(ctx) {
         return ctx.fail(NOT_OPEN, 0);
     }
-    get(ctx, Format(format))
+    get(ctx, Format(format.0))
 }
 
 /// `wanted` の中身の手を返す。
@@ -492,9 +473,9 @@ fn locale(ctx: &mut Ctx<'_, '_, User>) -> Result<u32, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_clipboard_format_available(ctx: &mut Ctx<'_, '_, User>, (format,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(u32::from(ctx.dll().clipboard.data(Format(format)).is_some())))
+#[flux_rs::spec(fn(&mut Ctx<User>, (ClipboardFormat,)) -> Result<Reply, End>)]
+fn is_clipboard_format_available(ctx: &mut Ctx<'_, '_, User>, (format,): (ClipboardFormat,)) -> Result<Reply, End> {
+    Ok(Reply::Return(u32::from(ctx.dll().clipboard.data(Format(format.0)).is_some())))
 }
 
 /// # 契約
@@ -516,12 +497,12 @@ fn count_clipboard_formats(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply,
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn enum_clipboard_formats(ctx: &mut Ctx<'_, '_, User>, (after,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (ClipboardFormat,)) -> Result<Reply, End>)]
+fn enum_clipboard_formats(ctx: &mut Ctx<'_, '_, User>, (after,): (ClipboardFormat,)) -> Result<Reply, End> {
     if !opened(ctx) {
         return ctx.fail(NOT_OPEN, 0);
     }
-    match ctx.dll().clipboard.following(Format(after)) {
+    match ctx.dll().clipboard.following(Format(after.0)) {
         Some(format) => Ok(Reply::Return(format.0)),
         None => ctx.fail(WinError::SUCCESS, 0),
     }
@@ -534,13 +515,13 @@ fn enum_clipboard_formats(ctx: &mut Ctx<'_, '_, User>, (after,): (u32,)) -> Resu
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, i32)) -> Result<Reply, End>)]
-fn get_priority_clipboard_format(ctx: &mut Ctx<'_, '_, User>, (list, count): (u32, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
+fn get_priority_clipboard_format(ctx: &mut Ctx<'_, '_, User>, (list, count): (Va, DataLength)) -> Result<Reply, End> {
     if ctx.dll().clipboard.count() == 0 {
         return Ok(Reply::Return(0));
     }
-    let mut at = Va::new(list);
-    for _ in 0..count {
+    let mut at = list;
+    for _ in 0..count.0.cast_signed() {
         let format = match ctx.read_or_raise::<u32>(at)? {
             Ok(format) => format,
             Err(reply) => return Ok(reply),
@@ -560,7 +541,6 @@ fn get_priority_clipboard_format(ctx: &mut Ctx<'_, '_, User>, (list, count): (u3
 /// - 後: 名前の先頭から `room - 1` バイトまで @kani(clipboard_names_fit_the_buffer)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (収まるだけ取る)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<Vec<u8>>)]
 fn fitted_name(name: &[u8], room: usize) -> Option<Vec<u8>> {
     if room < 2 {
         return None;
@@ -577,18 +557,18 @@ fn fitted_name(name: &[u8], room: usize) -> Option<Vec<u8>> {
 /// - 失敗: 変えうる ctx — 名前を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, i32)) -> Result<Reply, End>)]
-fn get_clipboard_format_name_a(ctx: &mut Ctx<'_, '_, User>, (format, buffer, size): (u32, u32, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (ClipboardFormat, Va, DataLength)) -> Result<Reply, End>)]
+fn get_clipboard_format_name_a(ctx: &mut Ctx<'_, '_, User>, (format, buffer, size): (ClipboardFormat, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetClipboardFormatNameA";
-    if format < FIRST_REGISTERED {
+    if format.0 < FIRST_REGISTERED {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let Some(name) = super::atoms::registered_name(ctx.dll(), format) else { return ctx.fail(WinError::INVALID_HANDLE, 0) };
-    let room = usize::try_from(size).map_err(|_| unsupported(API, User32Case::BufferNonPositiveCount))?;
+    let Some(name) = super::atoms::registered_name(ctx.dll(), format.0) else { return ctx.fail(WinError::INVALID_HANDLE, 0) };
+    let room = usize::try_from(size.0.cast_signed()).map_err(|_| unsupported(API, User32Case::BufferNonPositiveCount))?;
     let Some(mut bytes) = fitted_name(name, room) else { return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0) };
     let written = u32::try_from(bytes.len()).map_err(|_| state("形式の名前の長さ"))?;
     bytes.push(0);
-    match ctx.write_or_raise(Va::new(buffer), &bytes)? {
+    match ctx.write_or_raise(buffer, &bytes)? {
         Ok(()) => Ok(Reply::Return(written)),
         Err(reply) => Ok(reply),
     }
@@ -638,15 +618,15 @@ fn get_open_clipboard_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Repl
 /// - 順序: 頭にしてから送る
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn set_clipboard_viewer(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn set_clipboard_viewer(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     const API: &str = "SetClipboardViewer";
-    if hwnd != 0
-        && let Err(reply) = super::api::own_window_or_fail(ctx, API, hwnd)?
+    if hwnd.0 != 0
+        && let Err(reply) = super::api::own_window_or_fail(ctx, API, hwnd.0)?
     {
         return Ok(reply);
     }
-    let previous = window_number(ctx.dll_mut().clipboard.set_viewer(named_window(hwnd)));
+    let previous = window_number(ctx.dll_mut().clipboard.set_viewer(named_window(hwnd.0)));
     let notice = ctx.dll_mut().clipboard.notice();
     announce(ctx, notice, Announced::Value(previous))
 }
@@ -670,21 +650,21 @@ fn get_clipboard_viewer(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, En
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn change_clipboard_chain(ctx: &mut Ctx<'_, '_, User>, (removed, next): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hwnd)) -> Result<Reply, End>)]
+fn change_clipboard_chain(ctx: &mut Ctx<'_, '_, User>, (removed, next): (Hwnd, Hwnd)) -> Result<Reply, End> {
     const API: &str = "ChangeClipboardChain";
-    if let Err(reply) = window_or_fail(ctx, removed, FALSE)? {
+    if let Err(reply) = window_or_fail(ctx, removed.0, FALSE)? {
         return Ok(reply);
     }
-    if next != 0 && ctx.dll().window(next).is_none() {
+    if next.0 != 0 && ctx.dll().window(next.0).is_none() {
         return Err(unsupported(API, User32Case::MissingWindow));
     }
     match ctx.dll().clipboard.viewer() {
-        Some(head) if head.0 == removed => {
-            ctx.dll_mut().clipboard.set_viewer(named_window(next));
+        Some(head) if head.0 == removed.0 => {
+            ctx.dll_mut().clipboard.set_viewer(named_window(next.0));
             Ok(Reply::Return(TRUE))
         }
-        Some(head) => send_here(ctx, API, head, WM_CHANGECBCHAIN, removed, next, Then::Result),
+        Some(head) => send_here(ctx, API, head, WM_CHANGECBCHAIN, removed.0, next.0, Then::Result),
         None => Ok(Reply::Return(FALSE)),
     }
 }
@@ -696,12 +676,12 @@ fn change_clipboard_chain(ctx: &mut Ctx<'_, '_, User>, (removed, next): (u32, u3
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn add_clipboard_format_listener(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    if let Err(reply) = window_or_fail(ctx, hwnd, FALSE)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn add_clipboard_format_listener(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    if let Err(reply) = window_or_fail(ctx, hwnd.0, FALSE)? {
         return Ok(reply);
     }
-    if ctx.dll_mut().clipboard.listen(Hwnd(hwnd)) { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::INVALID_PARAMETER, FALSE) }
+    if ctx.dll_mut().clipboard.listen(hwnd) { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::INVALID_PARAMETER, FALSE) }
 }
 
 /// # 契約
@@ -711,10 +691,10 @@ fn add_clipboard_format_listener(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn remove_clipboard_format_listener(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    if let Err(reply) = window_or_fail(ctx, hwnd, FALSE)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn remove_clipboard_format_listener(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    if let Err(reply) = window_or_fail(ctx, hwnd.0, FALSE)? {
         return Ok(reply);
     }
-    if ctx.dll_mut().clipboard.ignore(Hwnd(hwnd)) { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::INVALID_PARAMETER, FALSE) }
+    if ctx.dll_mut().clipboard.ignore(hwnd) { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::INVALID_PARAMETER, FALSE) }
 }

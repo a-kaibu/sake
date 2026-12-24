@@ -13,13 +13,14 @@ use crate::guest::{Va, host_len, le_bytes};
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
+use crate::win::args::{Bool32, ComObject, DataLength, EnumNumber, SingleBits};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
 
 /// 入れ物が足りない失敗 (HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER))。
 pub(super) const SHORT_BUFFER: u32 = 0x8007_007A;
 
-/// ポインタ `this` の形式。
+/// ポインタ `this` の形式。レイアウトは自分の全体の形式。
 ///
 /// # 契約
 /// - 拒む: 形式のポインタでなければ `End`
@@ -27,13 +28,16 @@ pub(super) const SHORT_BUFFER: u32 = 0x8007_007A;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&Format, End>)]
 fn format<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Format, End> {
-    let Kind::Format(format) = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    Ok(format)
+    let kind = kind_at(ctx, api, this)?;
+    if let Kind::Format(format) = kind {
+        return Ok(format);
+    }
+    let Kind::Layout(layout) = kind else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    Ok(&layout.format)
 }
 
-/// ポインタ `this` の形式を、書き換えられる形で借りる。
+/// ポインタ `this` の形式 (レイアウトは自分の全体の形式) を、書き換えられる形で借りる。
 ///
 /// # 契約
 /// - 拒む: 形式のポインタでなければ `End`
@@ -44,16 +48,18 @@ fn format<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Res
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32) -> Result<&mut Format, End>)]
 fn format_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a mut Format, End> {
-    let Some(Kind::Format(format)) = ctx.dll_mut().objects.kind_mut(this) else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    Ok(format)
+    match ctx.dll_mut().objects.kind_mut(this) {
+        Some(Kind::Format(format)) => Ok(format),
+        Some(Kind::Layout(layout)) => Ok(&mut layout.format),
+        _ => Err(unsupported(api, DwriteCase::NotObject)),
+    }
 }
 
 /// 受けたかの答え。
 ///
 /// # 契約
 /// - 後: 受けたなら S_OK、他は E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(bool) -> Reply)]
-const fn taken(accepted: bool) -> Reply {
+pub(super) const fn taken(accepted: bool) -> Reply {
     Reply::Return(if accepted { S_OK } else { E_INVALIDARG })
 }
 
@@ -79,7 +85,6 @@ fn choose(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, value): (u32,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32, Choice) -> Result<Reply, End>)]
 fn chosen(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, choice: Choice) -> Result<Reply, End> {
     Ok(Reply::Return(format(ctx, api, this)?.choices.get(choice)))
 }
@@ -124,7 +129,6 @@ pub(super) fn read_items(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, (count, each): (
 /// - 後: 同じ数 @kani(dwrite_name_lengths) @test(sake::guests dwformat::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (範囲を確かめる)
-#[flux_rs::spec(fn(usize) -> Result<u32, End>)]
 pub(super) fn measured(length: usize) -> Result<u32, End> {
     u32::try_from(length).map_err(|_| crate::win::state("名前の長さ"))
 }
@@ -186,9 +190,9 @@ pub(super) fn name_written(ctx: &mut Ctx<'_, '_, Dwrite>, mut units: Vec<u16>, (
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_text_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (u32, u32)) -> Result<Reply, End> {
-    choose(ctx, "IDWriteTextFormat::SetTextAlignment", (this, value), Choice::Text)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
+pub(super) fn set_text_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, EnumNumber)) -> Result<Reply, End> {
+    choose(ctx, "IDWriteTextFormat::SetTextAlignment", (this.0, value.0), Choice::Text)
 }
 
 /// IDWriteTextFormat::GetTextAlignment。
@@ -200,9 +204,9 @@ pub(super) fn set_text_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_text_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    chosen(ctx, "IDWriteTextFormat::GetTextAlignment", this, Choice::Text)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_text_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    chosen(ctx, "IDWriteTextFormat::GetTextAlignment", this.0, Choice::Text)
 }
 
 /// IDWriteTextFormat::SetParagraphAlignment。
@@ -214,9 +218,9 @@ pub(super) fn get_text_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,))
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_paragraph_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (u32, u32)) -> Result<Reply, End> {
-    choose(ctx, "IDWriteTextFormat::SetParagraphAlignment", (this, value), Choice::Paragraph)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
+pub(super) fn set_paragraph_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, EnumNumber)) -> Result<Reply, End> {
+    choose(ctx, "IDWriteTextFormat::SetParagraphAlignment", (this.0, value.0), Choice::Paragraph)
 }
 
 /// IDWriteTextFormat::GetParagraphAlignment。
@@ -228,9 +232,9 @@ pub(super) fn set_paragraph_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, valu
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_paragraph_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    chosen(ctx, "IDWriteTextFormat::GetParagraphAlignment", this, Choice::Paragraph)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_paragraph_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    chosen(ctx, "IDWriteTextFormat::GetParagraphAlignment", this.0, Choice::Paragraph)
 }
 
 /// IDWriteTextFormat::SetWordWrapping。
@@ -242,9 +246,9 @@ pub(super) fn get_paragraph_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_word_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (u32, u32)) -> Result<Reply, End> {
-    choose(ctx, "IDWriteTextFormat::SetWordWrapping", (this, value), Choice::Wrapping)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
+pub(super) fn set_word_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, EnumNumber)) -> Result<Reply, End> {
+    choose(ctx, "IDWriteTextFormat::SetWordWrapping", (this.0, value.0), Choice::Wrapping)
 }
 
 /// IDWriteTextFormat::GetWordWrapping。
@@ -256,9 +260,9 @@ pub(super) fn set_word_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_word_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    chosen(ctx, "IDWriteTextFormat::GetWordWrapping", this, Choice::Wrapping)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_word_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    chosen(ctx, "IDWriteTextFormat::GetWordWrapping", this.0, Choice::Wrapping)
 }
 
 /// IDWriteTextFormat::SetReadingDirection。
@@ -270,9 +274,9 @@ pub(super) fn get_word_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_reading_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (u32, u32)) -> Result<Reply, End> {
-    choose(ctx, "IDWriteTextFormat::SetReadingDirection", (this, value), Choice::Reading)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
+pub(super) fn set_reading_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, EnumNumber)) -> Result<Reply, End> {
+    choose(ctx, "IDWriteTextFormat::SetReadingDirection", (this.0, value.0), Choice::Reading)
 }
 
 /// IDWriteTextFormat::GetReadingDirection。
@@ -284,9 +288,9 @@ pub(super) fn set_reading_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_reading_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    chosen(ctx, "IDWriteTextFormat::GetReadingDirection", this, Choice::Reading)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_reading_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    chosen(ctx, "IDWriteTextFormat::GetReadingDirection", this.0, Choice::Reading)
 }
 
 /// IDWriteTextFormat::SetFlowDirection。
@@ -298,9 +302,9 @@ pub(super) fn get_reading_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_flow_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (u32, u32)) -> Result<Reply, End> {
-    choose(ctx, "IDWriteTextFormat::SetFlowDirection", (this, value), Choice::Flow)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
+pub(super) fn set_flow_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, EnumNumber)) -> Result<Reply, End> {
+    choose(ctx, "IDWriteTextFormat::SetFlowDirection", (this.0, value.0), Choice::Flow)
 }
 
 /// IDWriteTextFormat::GetFlowDirection。
@@ -312,9 +316,9 @@ pub(super) fn set_flow_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_flow_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    chosen(ctx, "IDWriteTextFormat::GetFlowDirection", this, Choice::Flow)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_flow_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    chosen(ctx, "IDWriteTextFormat::GetFlowDirection", this.0, Choice::Flow)
 }
 
 /// IDWriteTextFormat::SetVerticalGlyphOrientation。
@@ -326,9 +330,9 @@ pub(super) fn get_flow_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,))
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_vertical_glyph_orientation(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (u32, u32)) -> Result<Reply, End> {
-    choose(ctx, "IDWriteTextFormat::SetVerticalGlyphOrientation", (this, value), Choice::Vertical)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
+pub(super) fn set_vertical_glyph_orientation(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, EnumNumber)) -> Result<Reply, End> {
+    choose(ctx, "IDWriteTextFormat::SetVerticalGlyphOrientation", (this.0, value.0), Choice::Vertical)
 }
 
 /// IDWriteTextFormat::GetVerticalGlyphOrientation。
@@ -340,9 +344,9 @@ pub(super) fn set_vertical_glyph_orientation(ctx: &mut Ctx<'_, '_, Dwrite>, (thi
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_vertical_glyph_orientation(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    chosen(ctx, "IDWriteTextFormat::GetVerticalGlyphOrientation", this, Choice::Vertical)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_vertical_glyph_orientation(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    chosen(ctx, "IDWriteTextFormat::GetVerticalGlyphOrientation", this.0, Choice::Vertical)
 }
 
 /// IDWriteTextFormat::SetLastLineWrapping。
@@ -354,9 +358,9 @@ pub(super) fn get_vertical_glyph_orientation(ctx: &mut Ctx<'_, '_, Dwrite>, (thi
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_last_line_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (u32, u32)) -> Result<Reply, End> {
-    choose(ctx, "IDWriteTextFormat::SetLastLineWrapping", (this, value), Choice::LastLine)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32)) -> Result<Reply, End>)]
+pub(super) fn set_last_line_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, Bool32)) -> Result<Reply, End> {
+    choose(ctx, "IDWriteTextFormat::SetLastLineWrapping", (this.0, value.0), Choice::LastLine)
 }
 
 /// IDWriteTextFormat::GetLastLineWrapping。
@@ -368,9 +372,9 @@ pub(super) fn set_last_line_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_last_line_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    chosen(ctx, "IDWriteTextFormat::GetLastLineWrapping", this, Choice::LastLine)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_last_line_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    chosen(ctx, "IDWriteTextFormat::GetLastLineWrapping", this.0, Choice::LastLine)
 }
 
 /// IDWriteTextFormat::SetOpticalAlignment。
@@ -382,9 +386,9 @@ pub(super) fn get_last_line_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_optical_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (u32, u32)) -> Result<Reply, End> {
-    choose(ctx, "IDWriteTextFormat::SetOpticalAlignment", (this, value), Choice::Optical)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
+pub(super) fn set_optical_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, EnumNumber)) -> Result<Reply, End> {
+    choose(ctx, "IDWriteTextFormat::SetOpticalAlignment", (this.0, value.0), Choice::Optical)
 }
 
 /// IDWriteTextFormat::GetOpticalAlignment。
@@ -396,9 +400,9 @@ pub(super) fn set_optical_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_optical_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    chosen(ctx, "IDWriteTextFormat::GetOpticalAlignment", this, Choice::Optical)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_optical_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    chosen(ctx, "IDWriteTextFormat::GetOpticalAlignment", this.0, Choice::Optical)
 }
 
 /// IDWriteTextFormat::SetAutomaticFontAxes。
@@ -410,9 +414,9 @@ pub(super) fn get_optical_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_automatic_font_axes(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (u32, u32)) -> Result<Reply, End> {
-    choose(ctx, "IDWriteTextFormat::SetAutomaticFontAxes", (this, value), Choice::Axes)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32)) -> Result<Reply, End>)]
+pub(super) fn set_automatic_font_axes(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, Bool32)) -> Result<Reply, End> {
+    choose(ctx, "IDWriteTextFormat::SetAutomaticFontAxes", (this.0, value.0), Choice::Axes)
 }
 
 /// IDWriteTextFormat::GetAutomaticFontAxes。
@@ -424,9 +428,9 @@ pub(super) fn set_automatic_font_axes(ctx: &mut Ctx<'_, '_, Dwrite>, (this, valu
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_automatic_font_axes(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    chosen(ctx, "IDWriteTextFormat::GetAutomaticFontAxes", this, Choice::Axes)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_automatic_font_axes(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    chosen(ctx, "IDWriteTextFormat::GetAutomaticFontAxes", this.0, Choice::Axes)
 }
 
 /// IDWriteTextFormat::SetIncrementalTabStop。
@@ -438,12 +442,12 @@ pub(super) fn get_automatic_font_axes(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_incremental_tab_stop(ctx: &mut Ctx<'_, '_, Dwrite>, (this, width): (u32, u32)) -> Result<Reply, End> {
-    let format = format_mut(ctx, "IDWriteTextFormat::SetIncrementalTabStop", this)?;
-    let accepted = real::positive(width);
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits)) -> Result<Reply, End>)]
+pub(super) fn set_incremental_tab_stop(ctx: &mut Ctx<'_, '_, Dwrite>, (this, width): (ComObject, SingleBits)) -> Result<Reply, End> {
+    let format = format_mut(ctx, "IDWriteTextFormat::SetIncrementalTabStop", this.0)?;
+    let accepted = real::positive(width.0);
     if accepted {
-        format.tab = width;
+        format.tab = width.0;
     }
     Ok(taken(accepted))
 }
@@ -457,9 +461,9 @@ pub(super) fn set_incremental_tab_stop(ctx: &mut Ctx<'_, '_, Dwrite>, (this, wid
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_incremental_tab_stop(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(format(ctx, "IDWriteTextFormat::GetIncrementalTabStop", this)?.shown(Shown::Tab))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_incremental_tab_stop(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(format(ctx, "IDWriteTextFormat::GetIncrementalTabStop", this.0)?.shown(Shown::Tab))
 }
 
 /// IDWriteTextFormat::GetFontWeight。
@@ -471,9 +475,9 @@ pub(super) fn get_incremental_tab_stop(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(format(ctx, "IDWriteTextFormat::GetFontWeight", this)?.shown(Shown::Weight))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(format(ctx, "IDWriteTextFormat::GetFontWeight", this.0)?.shown(Shown::Weight))
 }
 
 /// IDWriteTextFormat::GetFontStyle。
@@ -485,9 +489,9 @@ pub(super) fn get_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) ->
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(format(ctx, "IDWriteTextFormat::GetFontStyle", this)?.shown(Shown::Style))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(format(ctx, "IDWriteTextFormat::GetFontStyle", this.0)?.shown(Shown::Style))
 }
 
 /// IDWriteTextFormat::GetFontStretch。
@@ -499,9 +503,9 @@ pub(super) fn get_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(format(ctx, "IDWriteTextFormat::GetFontStretch", this)?.shown(Shown::Stretch))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(format(ctx, "IDWriteTextFormat::GetFontStretch", this.0)?.shown(Shown::Stretch))
 }
 
 /// IDWriteTextFormat::GetFontSize。
@@ -513,9 +517,9 @@ pub(super) fn get_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(format(ctx, "IDWriteTextFormat::GetFontSize", this)?.shown(Shown::Size))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(format(ctx, "IDWriteTextFormat::GetFontSize", this.0)?.shown(Shown::Size))
 }
 
 /// IDWriteTextFormat::GetFontFamilyNameLength。
@@ -527,9 +531,9 @@ pub(super) fn get_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> R
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_font_family_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    measured(format(ctx, "IDWriteTextFormat::GetFontFamilyNameLength", this)?.family.len()).map(Reply::Return)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_font_family_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    measured(format(ctx, "IDWriteTextFormat::GetFontFamilyNameLength", this.0)?.family.len()).map(Reply::Return)
 }
 
 /// IDWriteTextFormat::GetFontFamilyName。
@@ -541,11 +545,11 @@ pub(super) fn get_font_family_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this,)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn get_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size): (ComObject, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextFormat::GetFontFamilyName";
-    let units = format(ctx, API, this)?.family.clone();
-    name(ctx, API, units, (out, size))
+    let units = format(ctx, API, this.0)?.family.clone();
+    name(ctx, API, units, (out, size.0))
 }
 
 /// IDWriteTextFormat::GetLocaleNameLength。
@@ -557,9 +561,9 @@ pub(super) fn get_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, si
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_locale_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    measured(format(ctx, "IDWriteTextFormat::GetLocaleNameLength", this)?.locale.len()).map(Reply::Return)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_locale_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    measured(format(ctx, "IDWriteTextFormat::GetLocaleNameLength", this.0)?.locale.len()).map(Reply::Return)
 }
 
 /// IDWriteTextFormat::GetLocaleName。
@@ -571,11 +575,11 @@ pub(super) fn get_locale_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn get_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size): (ComObject, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextFormat::GetLocaleName";
-    let units = format(ctx, API, this)?.locale.clone();
-    name(ctx, API, units, (out, size))
+    let units = format(ctx, API, this.0)?.locale.clone();
+    name(ctx, API, units, (out, size.0))
 }
 
 /// IDWriteTextFormat::SetTrimming。
@@ -587,10 +591,10 @@ pub(super) fn get_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size): 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn set_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, ComObject)) -> Result<Reply, End>)]
+pub(super) fn set_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign): (ComObject, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextFormat::SetTrimming";
-    format(ctx, API, this)?;
+    format(ctx, API, this.0)?;
     if options.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
@@ -598,13 +602,13 @@ pub(super) fn set_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign):
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
-    if sign != 0 {
+    if sign.0 != 0 {
         return Err(unsupported(API, DwriteCase::GuestTrimmingSign));
     }
     let trimming = Trimming::of(words);
     let accepted = trimming.accepted();
     if accepted {
-        format_mut(ctx, API, this)?.trimming = trimming;
+        format_mut(ctx, API, this.0)?.trimming = trimming;
     }
     Ok(taken(accepted))
 }
@@ -618,9 +622,9 @@ pub(super) fn set_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign):
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign): (u32, Va, Va)) -> Result<Reply, End> {
-    let words = format(ctx, "IDWriteTextFormat::GetTrimming", this)?.trimming.words();
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign): (ComObject, Va, Va)) -> Result<Reply, End> {
+    let words = format(ctx, "IDWriteTextFormat::GetTrimming", this.0)?.trimming.words();
     if let Err(reply) = ctx.write_or_raise(options, &words.map(u32::to_le_bytes).concat())? {
         return Ok(reply);
     }
@@ -655,9 +659,9 @@ fn space(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, spacing: S
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_line_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, method, height, baseline): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    space(ctx, "IDWriteTextFormat::SetLineSpacing", this, Spacing::of([method, height, baseline, 0, 0]))
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, SingleBits, SingleBits)) -> Result<Reply, End>)]
+pub(super) fn set_line_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, method, height, baseline): (ComObject, EnumNumber, SingleBits, SingleBits)) -> Result<Reply, End> {
+    space(ctx, "IDWriteTextFormat::SetLineSpacing", this.0, Spacing::of([method.0, height.0, baseline.0, 0, 0]))
 }
 
 /// IDWriteTextFormat::GetLineSpacing。
@@ -669,9 +673,9 @@ pub(super) fn set_line_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, method, hei
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_line_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, method, height, baseline): (u32, Va, Va, Va)) -> Result<Reply, End> {
-    let [first, second, third, ..] = format(ctx, "IDWriteTextFormat::GetLineSpacing", this)?.spacing.words();
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_line_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, method, height, baseline): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
+    let [first, second, third, ..] = format(ctx, "IDWriteTextFormat::GetLineSpacing", this.0)?.spacing.words();
     for (out, word) in [(method, first), (height, second), (baseline, third)] {
         if let Err(reply) = ctx.write_or_raise(out, &word.to_le_bytes())? {
             return Ok(reply);
@@ -689,15 +693,15 @@ pub(super) fn get_line_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, method, hei
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn set_line_spacing_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn set_line_spacing_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextFormat2::SetLineSpacing";
-    format(ctx, API, this)?;
+    format(ctx, API, this.0)?;
     if options.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     match ctx.read_or_raise::<[u32; 5]>(options)? {
-        Ok(words) => space(ctx, API, this, Spacing::of(words)),
+        Ok(words) => space(ctx, API, this.0, Spacing::of(words)),
         Err(reply) => Ok(reply),
     }
 }
@@ -711,9 +715,9 @@ pub(super) fn set_line_spacing_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options):
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_line_spacing_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options): (u32, Va)) -> Result<Reply, End> {
-    let words = format(ctx, "IDWriteTextFormat2::GetLineSpacing", this)?.spacing.words();
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_line_spacing_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options): (ComObject, Va)) -> Result<Reply, End> {
+    let words = format(ctx, "IDWriteTextFormat2::GetLineSpacing", this.0)?.spacing.words();
     given(ctx, options, &words)
 }
 
@@ -726,11 +730,11 @@ pub(super) fn get_line_spacing_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options):
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, fallback): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject)) -> Result<Reply, End>)]
+pub(super) fn set_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, fallback): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextFormat::SetFontFallback";
-    format(ctx, API, this)?;
-    if fallback != 0 {
+    format(ctx, API, this.0)?;
+    if fallback.0 != 0 {
         return Err(unsupported(API, DwriteCase::GuestFallback));
     }
     Ok(Reply::Return(S_OK))
@@ -745,10 +749,10 @@ pub(super) fn set_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, fallback):
 /// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextFormat::GetFontCollection";
-    let collection = format(ctx, API, this)?.collection;
+    let collection = format(ctx, API, this.0)?.collection;
     referenced(ctx, API, collection)?;
     answered(ctx, out, collection)
 }
@@ -762,9 +766,9 @@ pub(super) fn get_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    format(ctx, "IDWriteTextFormat::GetFontFallback", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    format(ctx, "IDWriteTextFormat::GetFontFallback", this.0)?;
     given(ctx, out, &[0])
 }
 
@@ -777,8 +781,8 @@ pub(super) fn get_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_font_axis_value_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    format(ctx, "IDWriteTextFormat::GetFontAxisValueCount", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_font_axis_value_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    format(ctx, "IDWriteTextFormat::GetFontAxisValueCount", this.0)?;
     Ok(Reply::Return(0))
 }

@@ -32,7 +32,6 @@ impl<'a> Machine<'a> {
     /// - 後: 答えを一つも使っていない @kani(winmm_mmio_replay)
     ///
     /// 篩型で絞らない: 欄はどの値でも (置くだけ)
-    #[flux_rs::spec(fn(File, Device, &[Answer]) -> Machine)]
     pub(super) const fn new(file: File, device: Device, past: &'a [Answer]) -> Machine<'a> {
         Machine { file, device, past, at: 0 }
     }

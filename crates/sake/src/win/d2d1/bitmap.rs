@@ -12,6 +12,7 @@ use crate::guest::{Va, host_len};
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, DataLength, Span};
 use crate::win::cases::D2d1Case;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
@@ -32,13 +33,6 @@ pub(super) struct Bitmap {
 }
 
 /// 方法 `api` を呼んだビットマップ `this`。
-///
-/// # 契約
-/// - 拒む: ビットマップのポインタでなければ `NotObject`
-/// - 後: ビットマップ
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<&Bitmap, End>)]
 pub(super) fn bitmap<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Bitmap, End> {
     match thing(dll, api, this)?.1 {
         Thing::Bitmap(bitmap) => Ok(bitmap),
@@ -47,14 +41,6 @@ pub(super) fn bitmap<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<
 }
 
 /// ビットマップ `this` を変えるために借りる。
-///
-/// # 契約
-/// - 拒む: ビットマップのポインタでなければ `NotObject`
-/// - 後: ビットマップ
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<&mut Bitmap, End>)]
 pub(super) fn change<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<&'c mut Bitmap, End> {
     match ctx.dll_mut().objects.kind_mut(this) {
@@ -72,34 +58,34 @@ pub(super) fn change<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32, u32, Va, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, from, pitch, properties, out): (u32, u32, u32, Va, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Span, Span, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, from, pitch, properties, out): (ComObject, Span, Span, Va, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::CreateBitmap";
-    let default = target(ctx.dll(), API, this)?.dots;
+    let default = target(ctx.dll(), API, this.0)?.dots;
     given(API, &[properties, out])?;
     let [code, alpha, across, down] = match ctx.read_or_raise::<[u32; 4]>(properties)? {
         Ok(words) => words,
         Err(raised) => return Ok(raised),
     };
-    let pixels = [width, height];
+    let pixels = [width.0, height.0];
     let Some(dots) = form::dots(reals([across, down]), default) else {
         return refuse(ctx, API, out, E_INVALIDARG);
     };
-    let format = match form::bitmap_format(pixels, code, alpha).map_err(|case| unsupported(API, case))? {
+    let format = match form::bitmap_format(pixels, code, alpha).map_err(|case| unsupported(API, D2d1Case::from(case)))? {
         Ok(format) => format,
         Err(failure) => return refuse(ctx, API, out, failure),
     };
-    if (from.get() != 0 && pitch == 0) || pixels.iter().any(|side| *side > LARGEST) {
+    if (from.get() != 0 && pitch.0 == 0) || pixels.iter().any(|side| *side > LARGEST) {
         return refuse(ctx, API, out, E_INVALIDARG);
     }
     let mut image = Image::new(pixels, format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
     if from.get() != 0
-        && let Err(raised) = fill_rows(ctx, &mut image, Area::whole(pixels), (from, pitch))?
+        && let Err(raised) = fill_rows(ctx, &mut image, Area::whole(pixels), (from, pitch.0))?
     {
         return Ok(raised);
     }
     let made = Bitmap { image, scale: dots.map(|dots| dots / super::factory::DPI), dots };
-    keep(ctx, API, this, Thing::Bitmap(made), out)
+    keep(ctx, API, this.0, Thing::Bitmap(made), out)
 }
 
 /// 一行 `pitch` バイトで番地 `from` から並ぶ画素を、`image` の範囲 `area` に写す。
@@ -152,10 +138,10 @@ fn area(ctx: &mut Ctx<'_, '_, D2d1>, from: Va, pixels: [u32; 2]) -> Result<Resul
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetSize";
-    let held = bitmap(ctx.dll(), API, this)?;
+    let held = bitmap(ctx.dll(), API, this.0)?;
     let ([width, height], [across, down]) = (held.image.pixels().map(count), held.scale);
     structure(ctx, API, out, &raw([width / across, height / down]))
 }
@@ -169,10 +155,10 @@ pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_pixel_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetPixelSize";
-    let pixels = bitmap(ctx.dll(), API, this)?.image.pixels();
+    let pixels = bitmap(ctx.dll(), API, this.0)?.image.pixels();
     structure(ctx, API, out, &pixels)
 }
 
@@ -185,10 +171,10 @@ pub(super) fn get_pixel_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetPixelFormat";
-    let format = bitmap(ctx.dll(), API, this)?.image.format();
+    let format = bitmap(ctx.dll(), API, this.0)?.image.format();
     structure(ctx, API, out, &[format.code, format.alpha])
 }
 
@@ -201,10 +187,10 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, V
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetDpi";
-    let dots = bitmap(ctx.dll(), API, this)?.dots;
+    let dots = bitmap(ctx.dll(), API, this.0)?.dots;
     super::state::write_dots(ctx, API, [across, down], dots)
 }
 
@@ -217,15 +203,15 @@ pub(super) fn get_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (u32, V
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn copy_from_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, point, from, source): (u32, Va, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn copy_from_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, point, from, source): (ComObject, Va, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::CopyFromBitmap";
-    bitmap(ctx.dll(), API, this)?;
-    let image = bitmap(ctx.dll(), API, from)?.image.clone();
+    bitmap(ctx.dll(), API, this.0)?;
+    let image = bitmap(ctx.dll(), API, from.0)?.image.clone();
     if this == from {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    copy(ctx, API, (this, point), &image, source)
+    copy(ctx, API, (this.0, point), &image, source)
 }
 
 /// 画素 `image` の範囲 `source` を、ビットマップ `this` の位置 `point` へ写す。
@@ -264,24 +250,24 @@ fn copy(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, point): (u32, Va)
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn copy_from_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, point, from, source): (u32, Va, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn copy_from_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, point, from, source): (ComObject, Va, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::CopyFromRenderTarget";
-    bitmap(ctx.dll(), API, this)?;
-    let scene = &target(ctx.dll(), API, from)?.scene;
+    bitmap(ctx.dll(), API, this.0)?;
+    let scene = &target(ctx.dll(), API, from.0)?.scene;
     let (fault, depth) = (scene.fault(), scene.depth());
     if fault.is_none() && depth != 0 {
         return Ok(Reply::Return(CLIPPED));
     }
-    super::draw::settle(ctx, API, from)?;
+    super::draw::settle(ctx, API, from.0)?;
     if let Some(fault) = fault {
         return Ok(Reply::Return(fault.code));
     }
-    let image = match &target(ctx.dll(), API, from)?.place {
+    let image = match &target(ctx.dll(), API, from.0)?.place {
         Place::Window { image, .. } => image.clone(),
         Place::Bitmap(drawn) => bitmap(ctx.dll(), API, *drawn)?.image.clone(),
     };
-    copy(ctx, API, (this, point), &image, source)
+    copy(ctx, API, (this.0, point), &image, source)
 }
 
 /// ID2D1Bitmap::CopyFromMemory。
@@ -293,17 +279,17 @@ pub(super) fn copy_from_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, point,
 /// - 失敗: 変えうる ctx — 行の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn copy_from_memory(ctx: &mut Ctx<'_, '_, D2d1>, (this, place, from, pitch): (u32, Va, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn copy_from_memory(ctx: &mut Ctx<'_, '_, D2d1>, (this, place, from, pitch): (ComObject, Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::CopyFromMemory";
     given(API, &[from])?;
-    let pixels = bitmap(ctx.dll(), API, this)?.image.pixels();
+    let pixels = bitmap(ctx.dll(), API, this.0)?.image.pixels();
     let area = match area(ctx, place, pixels)? {
         Ok(area) => area,
         Err(raised) => return Ok(raised),
     };
-    let mut image = change(ctx, API, this)?.image.take();
-    let loaded = fill_rows(ctx, &mut image, area, (from, pitch));
-    change(ctx, API, this)?.image = image;
+    let mut image = change(ctx, API, this.0)?.image.take();
+    let loaded = fill_rows(ctx, &mut image, area, (from, pitch.0));
+    change(ctx, API, this.0)?.image = image;
     Ok(loaded?.err().unwrap_or(Reply::Return(S_OK)))
 }

@@ -20,10 +20,6 @@ fn span(text: &str) -> Result<(u16, u16), String> {
 }
 
 /// guest/charpages.golden から `VALID_PAGES` (使えるコードページの範囲) と `PAGE_LEADS` (先頭のバイトの範囲) を作る。
-///
-/// # 契約
-/// - 拒む: 隙間か重なりのある範囲、書き方の違う行なら `Err`
-/// - 後: 二つの表の Rust のソース
 pub fn generate(golden: &str) -> Result<String, String> {
     let mut valid = Vec::new();
     let mut leads = Vec::new();

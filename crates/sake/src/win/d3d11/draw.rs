@@ -1,4 +1,4 @@
-//! 三角形を描く方法 (Draw・DrawIndexed)。文脈に結び付けた物を [`paint::Draw`](crate::win::shading::paint::Draw) に写し、描く先の中身へ溜める。
+//! 三角形を描く方法 (Draw・DrawIndexed)。文脈に結び付けた物を [`paint::Draw`](sake_raster::shading::paint::Draw) に写し、描く先の中身へ溜める。
 
 use std::ops::Range;
 use std::rc::Rc;
@@ -13,17 +13,18 @@ use super::Kind as Child;
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, DataLength, Index, Offset};
 use crate::win::cases::D3d11Case;
 use crate::win::ctx::Ctx;
 use crate::win::dxgi::Dxgi;
 use crate::win::dxgi::object::{Id, Kind};
-use crate::win::shading::contents::Contents;
-use crate::win::shading::mesh::{Cull, Viewport};
-use crate::win::shading::output::{Compare, Join, Keep, Merge, Mix, Side, Stencil, Test, Weight};
-use crate::win::shading::math::short;
-use crate::win::shading::paint::{self, Action, Element, Field, Pixels, Stream, Slab};
-use crate::win::shading::program::Recipe;
-use crate::win::shading::texture::{Reach, Sampler, Texels, Texture};
+use sake_raster::shading::contents::Contents;
+use sake_raster::shading::mesh::{Cull, Viewport};
+use sake_raster::shading::output::{Compare, Join, Keep, Merge, Mix, Side, Stencil, Test, Weight};
+use sake_raster::shading::math::short;
+use sake_raster::shading::paint::{self, Action, Element, Field, Pixels, Stream, Slab};
+use sake_raster::shading::program::Recipe;
+use sake_raster::shading::texture::{Reach, Sampler, Texels, Texture};
 use crate::win::single::trunc_i32;
 use crate::win::state;
 
@@ -551,9 +552,9 @@ fn draw(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, count: u32, o
 /// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる。中身は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn draw_vertices(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, first): (u32, u32, u32)) -> Result<Reply, End> {
-    draw(ctx, "ID3D11DeviceContext::Draw", this, count, Order::Run(first))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Index)) -> Result<Reply, End>)]
+pub(super) fn draw_vertices(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, first): (ComObject, DataLength, Index)) -> Result<Reply, End> {
+    draw(ctx, "ID3D11DeviceContext::Draw", this.0, count.0, Order::Run(first.0))
 }
 
 /// ID3D11DeviceContext::DrawIndexed。
@@ -565,7 +566,7 @@ pub(super) fn draw_vertices(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, first): (
 /// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる。中身は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn draw_indexed(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, first, more): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    draw(ctx, "ID3D11DeviceContext::DrawIndexed", this, count, Order::Listed(first, more))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Index, Offset)) -> Result<Reply, End>)]
+pub(super) fn draw_indexed(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, first, more): (ComObject, DataLength, Index, Offset)) -> Result<Reply, End> {
+    draw(ctx, "ID3D11DeviceContext::DrawIndexed", this.0, count.0, Order::Listed(first.0, more.0))
 }

@@ -4,6 +4,7 @@ mod area;
 mod cover;
 mod ink;
 mod mix;
+pub(super) mod print;
 mod ramp;
 mod shape;
 mod sixteen;
@@ -16,6 +17,7 @@ use crate::end::End;
 use crate::guest::host_len;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{Coord, Extent, GpBrush, GpGraphics, GpPen};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::env::abi::{self, Batch};
@@ -149,13 +151,6 @@ struct Canvas {
 }
 
 /// 描く先 `held` の絵。
-///
-/// # 契約
-/// - 拒む: 描く先が絵でなければ `PaintedDevice`、[`sheet::held_sheet`] の拒むもの
-/// - 後: 絵が無ければその `Status`
-/// - 変える: なし
-/// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, &str, Graphics) -> Result<Result<Canvas, Status>, End>)]
 fn canvas_of(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, held: Graphics) -> Result<Result<Canvas, Status>, End> {
     let Target::Image(image) = held.target else { return Err(unsupported(api, GdiplusCase::PaintedDevice)) };
     Ok(sheet::held_sheet(ctx, api, image)?.map(|sheet| Canvas { held, image, size: (sheet.plane.width, sheet.plane.height) }))
@@ -178,15 +173,10 @@ fn paint(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas, bru
     let Canvas { held, image, .. } = *canvas;
     let gamma = matches!(held.quality, 2 | 3);
     let ink = Ink::of(ctx, api, brush, (held.origin, gamma, held.page.dots()))?;
-    let key = match sheet::sole_sheet(ctx, api, image)? {
-        Ok(key) => key,
+    let (plane, palette) = match sheet::open_sheet(ctx, api, image)? {
+        Ok(open) => open,
         Err(reply) => return Ok(reply),
     };
-    let sheet = sheet::sheet_at(ctx, key)?;
-    if sheet.loan.is_some() {
-        return Ok(Status::GenericError.reply());
-    }
-    let (plane, palette) = (sheet.plane, sheet.palette.clone());
     let flat = matches!(ink, Ink::Even(_)) && !matches!(cover, Some(Cover::Shape(_)));
     let scatter = if flat { [0, 0] } else { held.origin };
     let (cover, done) = if matches!(ink, Ink::Void) { (None, Status::GenericError) } else { (cover, Status::Ok) };
@@ -233,14 +223,14 @@ fn fill(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, brush): (u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, i32, i32, i32, i32)) -> Result<Reply, End>)]
-fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): (u32, u32, i32, i32, i32, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpPen, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
+fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): (GpGraphics, GpPen, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "GdipDrawLineI";
-    let held = match objects::held_object::<Graphics>(ctx, API, graphics)? {
+    let held = match objects::held_object::<Graphics>(ctx, API, graphics.0)? {
         Ok(held) => held,
         Err(status) => return Ok(status.reply()),
     };
-    let pen = match objects::held_object::<Pen>(ctx, API, pen)? {
+    let pen = match objects::held_object::<Pen>(ctx, API, pen.0)? {
         Ok(pen) => pen,
         Err(status) => return Ok(status.reply()),
     };
@@ -248,7 +238,7 @@ fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): 
         Ok(canvas) => canvas,
         Err(status) => return Ok(status.reply()),
     };
-    let ends = [(x1, y1), (x2, y2)].map(|(x, y)| Point { x: Real::from_int(x), y: Real::from_int(y) });
+    let ends = [(x1, y1), (x2, y2)].map(|(x, y)| Point { x: Real::from_int(x.0), y: Real::from_int(y.0) });
     let place = stroke(ends, &pen, (held.page.dots(), held.smoothing), canvas.size);
     paint(ctx, API, &canvas, &Brush::Solid { color: pen.color() }, place)
 }
@@ -262,9 +252,9 @@ fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Real, Real, Real, Real)) -> Result<Reply, End>)]
-fn fill_rectangle(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, brush, x, y, width, height): (u32, u32, Real, Real, Real, Real)) -> Result<Reply, End> {
-    fill(ctx, "GdipFillRectangle", (graphics, brush), [x, y, width, height])
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpBrush, Real, Real, Real, Real)) -> Result<Reply, End>)]
+fn fill_rectangle(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, brush, x, y, width, height): (GpGraphics, GpBrush, Real, Real, Real, Real)) -> Result<Reply, End> {
+    fill(ctx, "GdipFillRectangle", (graphics.0, brush.0), [x, y, width, height])
 }
 
 /// `GdipFillRectangleI(描く先, 筆, 左, 上, 幅, 高さ)`。
@@ -276,7 +266,7 @@ fn fill_rectangle(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, brush, x, y, width,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, i32, i32, i32, i32)) -> Result<Reply, End>)]
-fn fill_rectangle_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, brush, x, y, width, height): (u32, u32, i32, i32, i32, i32)) -> Result<Reply, End> {
-    fill(ctx, "GdipFillRectangleI", (graphics, brush), [x, y, width, height].map(Real::from_int))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpBrush, Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
+fn fill_rectangle_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, brush, x, y, width, height): (GpGraphics, GpBrush, Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
+    fill(ctx, "GdipFillRectangleI", (graphics.0, brush.0), [x.0, y.0, width.0, height.0].map(Real::from_int))
 }

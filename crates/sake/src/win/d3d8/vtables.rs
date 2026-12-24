@@ -1,6 +1,6 @@
 //! Direct3D 8 のインターフェイスの仮想関数の表。
 //!
-//! 並びは DirectX 8.1 SDK の d3d8.h の宣言の順で、guest/d3d8.h と同じ (sake-lint の com-vtables が確かめる)。
+//! 並びは DirectX 8.1 SDK の d3d8.h の宣言の順で、guest/d3d8.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::bind::{get_indices, get_stream_source, get_texture, set_indices, set_stream_source, set_texture};
@@ -9,12 +9,16 @@ use super::buffer::{create_index_buffer, create_vertex_buffer, index_buffer_desc
 use super::chain::{create_additional_swap_chain, get_back_buffer, get_chain_back_buffer, present, present_chain};
 use super::clear::clear;
 use super::copy::copy_rects;
+use super::cursor::{get_front_buffer, set_cursor_position, set_cursor_properties, show_cursor};
 use super::device::{create_device, get_creation_parameters, get_device_caps, get_direct3d, get_display_mode};
 use super::factory::{check_depth_stencil_match, check_device_format, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor, register_software_device};
 use super::draw::{draw_indexed_primitive, draw_indexed_primitive_up, draw_primitive, draw_primitive_up};
 use super::fixed::{get_clip_plane, get_clip_status, get_current_texture_palette, get_light, get_light_enable, get_material, get_palette_entries, get_transform, get_viewport, light_enable, multiply_transform, set_clip_plane, set_clip_status, set_current_texture_palette, set_light, set_material, set_palette_entries, set_transform, set_viewport};
-use super::misc::{delete_patch, get_available_texture_mem, get_gamma_ramp, get_info, resource_manager_discard_bytes, set_cursor_properties, set_gamma_ramp, show_cursor, validate_device};
+use super::misc::{
+    delete_patch, draw_rect_patch, draw_tri_patch, get_available_texture_mem, get_gamma_ramp, get_info, get_raster_status, resource_manager_discard_bytes, set_gamma_ramp, validate_device,
+};
 use super::object::{add_ref, release};
+use super::process::process_vertices;
 use super::render::{get_render_state, get_texture_stage_state, set_render_state, set_texture_stage_state};
 use super::reset::{reset, test_cooperative_level};
 use super::resource::{free_private_data, get_container, get_device, get_priority, get_private_data, get_type, pre_load, query_interface, set_priority, set_private_data};
@@ -66,13 +70,13 @@ pub static IDIRECT3DDEVICE8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetDisplayMode", get_display_mode)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetCreationParameters", get_creation_parameters)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::SetCursorProperties", set_cursor_properties)),
-        Slot::Missing("IDirect3DDevice8::SetCursorPosition"),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::SetCursorPosition", set_cursor_position)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::ShowCursor", show_cursor)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::CreateAdditionalSwapChain", create_additional_swap_chain)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::Reset", reset)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::Present", present)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetBackBuffer", get_back_buffer)),
-        Slot::Missing("IDirect3DDevice8::GetRasterStatus"),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::GetRasterStatus", get_raster_status)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::SetGammaRamp", set_gamma_ramp)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetGammaRamp", get_gamma_ramp)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::CreateTexture", create_texture)),
@@ -85,7 +89,7 @@ pub static IDIRECT3DDEVICE8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DDevice8::CreateImageSurface", create_image_surface)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::CopyRects", copy_rects)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::UpdateTexture", update_texture)),
-        Slot::Missing("IDirect3DDevice8::GetFrontBuffer"),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::GetFrontBuffer", get_front_buffer)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::SetRenderTarget", set_render_target)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetRenderTarget", get_render_target)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetDepthStencilSurface", get_depth_stencil_surface)),
@@ -129,7 +133,7 @@ pub static IDIRECT3DDEVICE8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DDevice8::DrawIndexedPrimitive", draw_indexed_primitive)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::DrawPrimitiveUP", draw_primitive_up)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::DrawIndexedPrimitiveUP", draw_indexed_primitive_up)),
-        Slot::Missing("IDirect3DDevice8::ProcessVertices"),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::ProcessVertices", process_vertices)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::CreateVertexShader", create_vertex_shader)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::SetVertexShader", set_vertex_shader)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetVertexShader", get_vertex_shader)),
@@ -149,8 +153,8 @@ pub static IDIRECT3DDEVICE8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DDevice8::SetPixelShaderConstant", set_pixel_shader_constant)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetPixelShaderConstant", get_pixel_shader_constant)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetPixelShaderFunction", get_pixel_shader_function)),
-        Slot::Missing("IDirect3DDevice8::DrawRectPatch"),
-        Slot::Missing("IDirect3DDevice8::DrawTriPatch"),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::DrawRectPatch", draw_rect_patch)),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::DrawTriPatch", draw_tri_patch)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::DeletePatch", delete_patch)),
     ],
 };

@@ -23,6 +23,7 @@ use self::vectors::{
 
 use crate::end::End;
 use crate::guest::Va;
+use crate::win::args::DataLength;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::D3dx9Case;
@@ -162,24 +163,24 @@ fn compute<F: FnOnce(Floats) -> [Single; N], const N: usize>(ctx: &mut Ctx<'_, '
 /// - 失敗: 変えうる ctx — 前の要素の答えを書いた後で止まる
 ///
 /// 篩型で絞らない: 番地・幅・個数はどの値でも (番地は 32 ビットで回り、触れられなければ access violation)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, &str, (Va, u32, Va, u32, Va, u32), fn([Single; I], &Matrix, Route) -> [Single; O],) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, &str, (Va, DataLength, Va, DataLength, Va, DataLength), fn([Single; I], &Matrix, Route) -> [Single; O],) -> Result<Reply, End>)]
 fn transform_each<const I: usize, const O: usize>(
     ctx: &mut Ctx<'_, '_, D3dx9>,
     api: &'static str,
-    (out, out_step, input, in_step, matrix, count): (Va, u32, Va, u32, Va, u32),
+    (out, out_step, input, in_step, matrix, count): (Va, DataLength, Va, DataLength, Va, DataLength),
     rule: fn([Single; I], &Matrix, Route) -> [Single; O],
 ) -> Result<Reply, End> {
     let alone = Route::of(matrix);
     let words = guest!(ctx.read_or_raise(matrix));
-    if !laid_apart::<I, O>((out, out_step, input, in_step), count) {
+    if !laid_apart::<I, O>((out, out_step.0, input, in_step.0), count.0) {
         return Err(unsupported(api, D3dx9Case::OverlappedOut));
     }
     let floats = needs::floats(ctx, api)?;
     let matrix = matrix::read(floats, words);
-    let bulk = vector::bulk(count);
-    for index in 0..count {
-        let from = Va::new(input.get().wrapping_add(index.wrapping_mul(in_step)));
-        let to = Va::new(out.get().wrapping_add(index.wrapping_mul(out_step)));
+    let bulk = vector::bulk(count.0);
+    for index in 0..count.0 {
+        let from = Va::new(input.get().wrapping_add(index.wrapping_mul(in_step.0)));
+        let to = Va::new(out.get().wrapping_add(index.wrapping_mul(out_step.0)));
         let element: [u32; I] = guest!(ctx.read_or_raise(from));
         let moved = rule(floats.singles(element), &matrix, if index < bulk { Route::Bulk } else { alone });
         if let Err(reply) = store(ctx, to, moved)? {

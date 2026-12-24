@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Coord, Extent, Hbitmap};
 use std::collections::BTreeMap;
 
 use kome::ThreadId;
@@ -33,17 +34,40 @@ pub static APIS: [Api; 4] = [
 const GRAY: u32 = 1;
 
 /// スレッドの挿入点。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Caret {
     /// 持つウィンドウ (挿入点が無ければ `None`)。
     pub owner: Option<Hwnd>,
-    /// 最後に置いた位置 (ウィンドウのクライアントの左上から)。挿入点が無くても残る。
-    pub at: Point,
+    /// 最後に置いた位置 (ウィンドウのクライアントの左上から)。挿入点が無くても残る。コントロール (Edit) が自分のキャレットを
+    /// 置いてからゲストが置き直すまでは、ゲストに見える位置が決まっていないので `None`。
+    pub at: Option<Point>,
     /// 作ったときの幅と高さ (挿入点が無ければ使わない)。
     size: (u32, u32),
 }
 
+impl Default for Caret {
+    /// 一度も置いていない挿入点。
+    ///
+    /// # 契約
+    /// - 後: 持つウィンドウは無く、位置は (0, 0) @test(sake::guests caret::the_default_host_matches_windows)
+    fn default() -> Caret {
+        Caret { owner: None, at: Some(Point { x: 0, y: 0 }), size: (0, 0) }
+    }
+}
+
 impl Caret {
+    /// コントロールが自分のキャレットを置くので、挿入点を渡す。
+    ///
+    /// # 契約
+    /// - 後: 挿入点は無くなり、位置も決まらない @kani(user_caret_keeps_its_place) @test(sake::guests dlgstart::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 引数が無い
+    #[flux_rs::spec(fn(&mut Self))]
+    pub const fn yield_to_control(&mut self) {
+        *self = Caret { owner: None, at: None, size: (0, 0) };
+    }
+
     /// 挿入点を、幅と高さが `size` の `owner` のものに作り直す。
     ///
     /// # 契約
@@ -60,16 +84,16 @@ impl Caret {
     /// 挿入点の長方形 (左・上・右・下、持つウィンドウのクライアントの左上から) の語。
     ///
     /// # 契約
-    /// - 拒む: 挿入点が無ければ `None`
-    /// - 後: 位置と、位置に大きさを足した右下。0 の幅と高さは 1 とする @kani(user_caret_bounds) @test(sake::guests guiinfo::the_default_host_matches_windows)
+    /// - 拒む: 挿入点があって、コントロールが置いてから置き直していなければ `ControlCaret`
+    /// - 後: 挿入点が無ければ `None`。あれば位置と、位置に大きさを足した右下。0 の幅と高さは 1 とする @kani(user_caret_bounds) @test(sake::guests guiinfo::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数が無い
-    #[flux_rs::spec(fn(&Self) -> Option<(Hwnd, [u32; 4])>)]
-    pub fn bounds(&self) -> Option<(Hwnd, [u32; 4])> {
-        let owner = self.owner?;
-        let (x, y) = (self.at.x.cast_unsigned(), self.at.y.cast_unsigned());
+    pub fn bounds(&self) -> Result<Option<(Hwnd, [u32; 4])>, User32Case> {
+        let Some(owner) = self.owner else { return Ok(None) };
+        let at = self.at.ok_or(User32Case::ControlCaret)?;
+        let (x, y) = (at.x.cast_unsigned(), at.y.cast_unsigned());
         let (cx, cy) = (self.size.0.max(1), self.size.1.max(1));
-        Some((owner, [x, y, x.wrapping_add(cx), y.wrapping_add(cy)]))
+        Ok(Some((owner, [x, y, x.wrapping_add(cx), y.wrapping_add(cy)])))
     }
 
     /// 挿入点を `at` へ動かす。
@@ -84,7 +108,7 @@ impl Caret {
         if self.owner.is_none() {
             return false;
         }
-        self.at = at;
+        self.at = Some(at);
         true
     }
 
@@ -115,65 +139,84 @@ impl Caret {
     }
 }
 
+/// スレッド `thread` のキャレットをコントロールが持っていなければ、ゲストの挿入点。
+///
+/// # 契約
+/// - 拒む: Edit か RICHEDIT が自分のキャレットを持っていれば `End`
+/// - 後: そのスレッドの挿入点の写し (無ければ一度も置いていないもの) @test(sake::guests caret::the_default_host_matches_windows)
+pub(super) fn own(user: &User, thread: ThreadId, api: &'static str) -> Result<Caret, End> {
+    if user.blinks.contains_key(&thread) {
+        return Err(unsupported(api, User32Case::ControlCaret));
+    }
+    Ok(user.carets.get(&thread).copied().unwrap_or_default())
+}
+
 /// スレッドごとの挿入点。
 pub type Carets = BTreeMap<ThreadId, Caret>;
 
 /// # 契約
-/// - 拒む: NULL でない無いウィンドウ、別のスレッドのウィンドウ、ビットマップでない像なら `End`
+/// - 拒む: NULL でない無いウィンドウ、別のスレッドのウィンドウ、ビットマップでない像、コントロールの持つキャレットなら `End`
 /// - 後: 呼んだスレッドの挿入点を、位置を変えずに `hwnd` のものに作り直して TRUE (大きさは像のビットマップの大きさ、像が無いか灰色なら渡した大きさ。最後のエラーは変えない)。NULL なら前の挿入点を残して ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests caret::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd, bitmap, cx, cy): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hbitmap, Extent, Extent)) -> Result<Reply, End>)]
+fn create_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd, bitmap, cx, cy): (Hwnd, Hbitmap, Extent, Extent)) -> Result<Reply, End> {
     const API: &str = "CreateCaret";
-    if hwnd == 0 {
-        return super::imewnd::missing(ctx, hwnd, FALSE);
+    if hwnd.0 == 0 {
+        return super::imewnd::missing(ctx, hwnd.0, FALSE);
     }
-    super::paint::own(ctx, API, hwnd)?;
+    super::paint::own(ctx, API, hwnd.0)?;
     let thread = ctx.thread();
-    let size = match bitmap {
-        0 | GRAY => (cx, cy),
+    let size = match bitmap.0 {
+        0 | GRAY => (cx.0.cast_unsigned(), cy.0.cast_unsigned()),
         bitmap => super::needs::bitmap_size(ctx, Hgdi(bitmap)).ok_or(unsupported(API, User32Case::CaretWithoutBitmap))?,
     };
-    ctx.dll_mut().carets.entry(thread).or_default().create(Hwnd(hwnd), size);
+    let mut caret = own(ctx.dll(), thread, API)?;
+    caret.create(hwnd, size);
+    ctx.dll_mut().carets.insert(thread, caret);
     Ok(Reply::Return(TRUE))
 }
 
 /// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 拒む: コントロールがキャレットを持っているか、最後のエラーを書けなければ `End`
 /// - 後: 呼んだスレッドの挿入点があれば動かして TRUE (最後のエラーは変えない)、無ければ ERROR_ACCESS_DENIED で FALSE @test(sake::guests caret::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 位置はどの値でも (覚えるだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn set_caret_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Coord, Coord)) -> Result<Reply, End>)]
+fn set_caret_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (Coord, Coord)) -> Result<Reply, End> {
+    let at = Point { x: x.0, y: y.0 };
     let thread = ctx.thread();
-    let at = Point { x: x.cast_signed(), y: y.cast_signed() };
-    if ctx.dll_mut().carets.entry(thread).or_default().place(at) { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::ACCESS_DENIED, FALSE) }
+    let mut caret = own(ctx.dll(), ctx.thread(), "SetCaretPos")?;
+    if !caret.place(at) {
+        return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+    }
+    ctx.dll_mut().carets.insert(thread, caret);
+    Ok(Reply::Return(TRUE))
 }
 
 /// # 契約
-/// - 拒む: kome の失敗なら `End`
+/// - 拒む: コントロールがキャレットを持っているか、置いてからゲストが置き直していないか、kome の失敗なら `End`
 /// - 後: 呼んだスレッドの最後に置いた位置 (挿入点が無くても。置いていなければ (0, 0)) を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests caret::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 位置を書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_caret_pos(ctx: &mut Ctx<'_, '_, User>, (out,): (u32,)) -> Result<Reply, End> {
-    let thread = ctx.thread();
-    let at = ctx.dll().carets.get(&thread).copied().unwrap_or_default().at;
-    match ctx.write_or_raise(Va::new(out), &crate::guest::le_bytes(&[at.x.cast_unsigned(), at.y.cast_unsigned()]))? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn get_caret_pos(ctx: &mut Ctx<'_, '_, User>, (out,): (Va,)) -> Result<Reply, End> {
+    const API: &str = "GetCaretPos";
+    let at = own(ctx.dll(), ctx.thread(), API)?.at.ok_or(unsupported(API, User32Case::ControlCaret))?;
+    match ctx.write_or_raise(out, &crate::guest::le_bytes(&[at.x.cast_unsigned(), at.y.cast_unsigned()]))? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(reply) => Ok(reply),
     }
 }
 
 /// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 拒む: コントロールがキャレットを持っているか、最後のエラーを書けなければ `End`
 /// - 後: 呼んだスレッドの挿入点があれば位置を残して消して TRUE (最後のエラーは変えない)、無ければ ERROR_ACCESS_DENIED で FALSE @test(sake::guests caret::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -182,5 +225,10 @@ fn get_caret_pos(ctx: &mut Ctx<'_, '_, User>, (out,): (u32,)) -> Result<Reply, E
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
 fn destroy_caret(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     let thread = ctx.thread();
-    if ctx.dll_mut().carets.entry(thread).or_default().destroy() { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::ACCESS_DENIED, FALSE) }
+    let mut caret = own(ctx.dll(), ctx.thread(), "DestroyCaret")?;
+    if !caret.destroy() {
+        return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+    }
+    ctx.dll_mut().carets.insert(thread, caret);
+    Ok(Reply::Return(TRUE))
 }

@@ -2,7 +2,7 @@
 //!
 //! sake の実行統括と互換層は、ホストと実行器の型ごとに作られる。試験の実行ファイルが `sake::run::run_program` を直に呼ぶと、
 //! 一つ一つが sake の全体を最適化つきで作り直す (約 60 本で、試験のビルドの時間の大半だった)。ここの実装は型の引数を持たないので、
-//! この crate で一度だけ作る。sake-lint の `test-build-once` が試験をここへ通す。
+//! この crate で一度だけ作る。
 
 use sake::run::{Options, Outcome, Program, Reference, run_program};
 use sake_host_fake::FakeHost;

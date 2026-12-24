@@ -14,6 +14,7 @@ mod proofs;
 
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{Coord, Flags};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -45,7 +46,6 @@ pub(super) const WS_EX_TRANSPARENT: u32 = 0x20;
 /// - 後: CWP_SKIPINVISIBLE と WS_VISIBLE の無い子、CWP_SKIPDISABLED と WS_DISABLED の子、CWP_SKIPTRANSPARENT と WS_EX_TRANSPARENT の子なら真 @kani(user_child_point_skips)
 ///
 /// 篩型で絞らない: 旗と様式はどの値でも (ビットを比べるだけ)
-#[flux_rs::spec(fn(u32, bool, u32, u32) -> bool)]
 const fn skipped(flags: u32, visible: bool, style: u32, ex_style: u32) -> bool {
     (flags & SKIP_INVISIBLE != 0 && !visible)
         || (flags & SKIP_DISABLED != 0 && style & WS_DISABLED != 0)
@@ -59,7 +59,6 @@ const fn skipped(flags: u32, visible: bool, style: u32, ex_style: u32) -> bool {
 /// - 後: 点を含む、飛ばさない最初の子。`boxes` が [`Boxes::Last`] なら、枠のボタンは他の子が無いときだけ。どれも無ければ親 @test(sake::guests winpoint::the_default_host_matches_windows) @test(sake::guests dlgpoint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 点と旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&User, Hwnd, Point, (u32, Boxes)) -> Option<Hwnd>)]
 fn under(user: &User, parent: Hwnd, at: Point, (flags, boxes): (u32, Boxes)) -> Option<Hwnd> {
     let window = user.windows.get(&parent)?;
     let (x, y) = (window.client.left.wrapping_add(at.x), window.client.top.wrapping_add(at.y));
@@ -92,7 +91,6 @@ enum Boxes {
 /// - 後: システムの Button の BS_GROUPBOX なら真 (同じ様式のゲストのクラスは偽) @test(sake::guests dlgpoint::the_default_host_matches_windows) @test(sake::guests winpoint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> bool)]
 fn group_box(user: &User, hwnd: Hwnd) -> bool {
     user.windows.get(&hwnd).is_some_and(|window| matches!(&window.role, Role::Control(control) if control.kind == Kind::GroupBox))
 }
@@ -128,9 +126,9 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (parent, (x, y)): (u32
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn child_window_from_point(ctx: &mut Ctx<'_, '_, User>, (parent, x, y): (u32, u32, u32)) -> Result<Reply, End> {
-    answer(ctx, "ChildWindowFromPoint", (parent, (x, y)), (0, Boxes::Counted))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Coord, Coord)) -> Result<Reply, End>)]
+fn child_window_from_point(ctx: &mut Ctx<'_, '_, User>, (parent, x, y): (Hwnd, Coord, Coord)) -> Result<Reply, End> {
+    answer(ctx, "ChildWindowFromPoint", (parent.0, (x.0.cast_unsigned(), y.0.cast_unsigned())), (0, Boxes::Counted))
 }
 
 /// # 契約
@@ -140,9 +138,9 @@ fn child_window_from_point(ctx: &mut Ctx<'_, '_, User>, (parent, x, y): (u32, u3
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn child_window_from_point_ex(ctx: &mut Ctx<'_, '_, User>, (parent, x, y, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    answer(ctx, "ChildWindowFromPointEx", (parent, (x, y)), (flags, Boxes::Counted))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Coord, Coord, Flags)) -> Result<Reply, End>)]
+fn child_window_from_point_ex(ctx: &mut Ctx<'_, '_, User>, (parent, x, y, flags): (Hwnd, Coord, Coord, Flags)) -> Result<Reply, End> {
+    answer(ctx, "ChildWindowFromPointEx", (parent.0, (x.0.cast_unsigned(), y.0.cast_unsigned())), (flags.0, Boxes::Counted))
 }
 
 /// # 契約
@@ -152,7 +150,7 @@ fn child_window_from_point_ex(ctx: &mut Ctx<'_, '_, User>, (parent, x, y, flags)
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn real_child_window_from_point(ctx: &mut Ctx<'_, '_, User>, (parent, x, y): (u32, u32, u32)) -> Result<Reply, End> {
-    answer(ctx, "RealChildWindowFromPoint", (parent, (x, y)), (SKIP_INVISIBLE, Boxes::Last))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Coord, Coord)) -> Result<Reply, End>)]
+fn real_child_window_from_point(ctx: &mut Ctx<'_, '_, User>, (parent, x, y): (Hwnd, Coord, Coord)) -> Result<Reply, End> {
+    answer(ctx, "RealChildWindowFromPoint", (parent.0, (x.0.cast_unsigned(), y.0.cast_unsigned())), (SKIP_INVISIBLE, Boxes::Last))
 }

@@ -15,7 +15,6 @@ use crate::exec::{Bus, Ctx, Done, Exit, Store, address_of};
 /// - 後: 選んだバイトだけを書く書き込み。どのバイトも選ばなければ何も書かない @test(sse_instructions_match_the_cpu) @test(mmx_instructions_match_the_cpu)
 ///
 /// 篩型で絞らない: バイトの並びは長さに関わらず先頭から読み、値は篩型に載らない
-#[flux_rs::spec(fn(&[u8], &[u8], u32) -> Done)]
 pub(super) fn masked(data: &[u8], selector: &[u8], addr: u32) -> Done {
     let mut chosen = 0u32;
     for (index, byte) in (0u32..32).zip(selector) {
@@ -33,12 +32,6 @@ pub(super) fn masked(data: &[u8], selector: &[u8], addr: u32) -> Done {
 
 impl<B: Bus> Ctx<'_, B> {
     /// MOVSS・MOVSD: スカラーの欄を移す。
-    ///
-    /// # 契約
-    /// - 拒む: メモリを読めなければ `Fault`
-    /// - 後: レジスタからレジスタは下の欄だけを移し、メモリから読めば上を 0 にし、メモリへは下の欄だけを書く
-    /// - 変える: self.sse, self.bus
-    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
     pub(super) fn move_scalar(&mut self, size: Size, dst: Xmm, src: Xmm) -> Result<Done, Exit> {
         let (bytes, bits) = width(size);
         match (dst, src) {
@@ -58,12 +51,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// MOVLPS・MOVHPS・MOVLPD・MOVHPD・MOVHLPS・MOVLHPS: 64 ビットの半分を移す。
-    ///
-    /// # 契約
-    /// - 拒む: 書く形でレジスタを指せば #UD、メモリを読めなければ `Fault`
-    /// - 後: 読む形は `xmm` の下か上の半分を、メモリの 64 ビット (MOVHLPS は `other` の上、MOVLHPS は下) にし、書く形は `xmm` の下か上の半分を書く
-    /// - 変える: self.sse, self.bus
-    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
     pub(super) fn move_half(&mut self, half: Half, xmm: RegBits, other: Xmm) -> Result<Done, Exit> {
         let old = self.old.sse.reg(xmm);
         match half {
@@ -94,12 +81,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// FXRSTOR: 512 バイトの像から x87・MXCSR・XMM を読み込む。
-    ///
-    /// # 契約
-    /// - 拒む: 番地が 16 の倍数でないか MXCSR の予約のビットが立っていれば #GP、読めなければ `Fault`
-    /// - 後: 写しの x87 と SSE の状態を像の値にした
-    /// - 変える: self.fpu, self.sse, self.bus
-    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
     pub(super) fn restore_all(&mut self, mem: MemRef) -> Result<Done, Exit> {
         let addr = self.simd_address(mem, true)?;
         let image = self.load_array::<{ crate::context::FX_BYTES }>(addr)?;

@@ -34,43 +34,27 @@ pub(super) struct FramedFlags {
 /// - 後: WM_WINDOWPOSCHANGED は [`PLACED_FRAMED`] に、大きさが替わらなければ SWP_NOSIZE、位置が替わらなければ SWP_NOMOVE を足した旗。WM_NCCALCSIZE はそれに SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足した旗 @kani(user_framed_flags) @test(sake::guests restyle::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 真偽の組だけ
-#[flux_rs::spec(fn(bool, bool) -> FramedFlags)]
 pub(super) const fn framed_flags(moved: bool, sized: bool) -> FramedFlags {
     let placed = PLACED_FRAMED | if sized { 0 } else { SWP_NOSIZE } | if moved { 0 } else { SWP_NOMOVE };
     FramedFlags { calc: placed | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE, placed }
 }
 
-/// 置く前の隠れたウィンドウ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win::user32) enum Before {
-    /// クライアントの大きさが 0。
-    Unplaced,
-    /// 大きさがあり、もう活性。
-    Active,
-    /// 大きさがあり、活性でない。
-    Inactive,
-}
-
 /// SetWindowPos の SWP_NOZORDER | SWP_FRAMECHANGED で置けると測ったウィンドウか: 隠れた、題名の欄がありメニューの無い、
-/// 親の無い重なるウィンドウを、クライアントの大きさが 0 のまま初めて置くか、もう活性のまま置き直す形 (`before`)。
+/// 親の無い重なるウィンドウ。クライアントの大きさが 0 かによらない (0 の形は guest/widewin.golden、0 でない形は guest/widewin400.golden)。
 ///
 /// # 契約
-/// - 拒む: 見える、題名の欄の無いか重なるウィンドウでないかメニューのある、活性でなくクライアントの大きさが 0 でないなら、その場合 @kani(user_hidden_place_case)
+/// - 拒む: 見える、題名の欄の無いか、重なるウィンドウでないか、メニューのあるなら、その場合 @kani(user_hidden_place_case)
 /// - 後: 測った形なら `Ok(())`
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(bool, u32, bool, Before) -> Result<(), User32Case>)]
-pub(in crate::win::user32) const fn hidden_place_case(visible: bool, style: u32, menu: bool, before: Before) -> Result<(), User32Case> {
+pub(in crate::win::user32) const fn hidden_place_case(visible: bool, style: u32, menu: bool) -> Result<(), User32Case> {
     if visible {
         return Err(User32Case::PosFrameVisible);
     }
     if style & WS_CAPTION != WS_CAPTION || style & (WS_POPUP | WS_CHILD) != 0 || menu {
         return Err(User32Case::PosFrameOtherStyle);
     }
-    match before {
-        Before::Unplaced | Before::Active => Ok(()),
-        Before::Inactive => Err(User32Case::PosFrameSizedClient),
-    }
+    Ok(())
 }
 
 /// SetWindowPos(ウィンドウ, 後ろの窓は見ない, x, y, cx, cy, SWP_NOZORDER | SWP_FRAMECHANGED) で隠れたウィンドウを `rect` (左、上、
@@ -85,7 +69,7 @@ pub(in crate::win::user32) const fn hidden_place_case(visible: bool, style: u32,
 ///
 /// # 契約
 /// - 拒む: [`hidden_place_case`] の拒む形、活性でなく、他のアプリが前面でないか活性のウィンドウがあるときなら `End`
-/// - 後: 移す先を覚えて上の列を始め、TRUE @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
+/// - 後: 移す先と、活性にするなら IME のウィンドウを並べ直す前 ([`crate::win::user32::Local::unsorted`]) であることを覚えて上の列を始め、TRUE @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests widewin400::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
@@ -97,18 +81,16 @@ pub(super) fn place_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32
     let at = ctx.at();
     let active = ctx.dll().desktop.activation.active() == Some(handle);
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let before = match (window.client.is_empty(), active) {
-        (true, _) => Before::Unplaced,
-        (false, true) => Before::Active,
-        (false, false) => Before::Inactive,
-    };
-    hidden_place_case(window.visible, window.style, window.menu.is_some(), before).map_err(|case| unsupported(API, case))?;
+    hidden_place_case(window.visible, window.style, window.menu.is_some()).map_err(|case| unsupported(API, case))?;
     let to = spanned(rect);
     let (from, client) = (window.window, window.client);
     let (moved, sized) = ((from.left, from.top) != (to.left, to.top), from.size() != to.size());
     let flags = framed_flags(moved, sized);
     if !active && !ctx.dll().desktop.activation.other_app_front() {
         return Err(unsupported(API, User32Case::ForegroundOrActiveElsewhere));
+    }
+    if !active {
+        ctx.dll_mut().local.unsorted = Some(handle);
     }
     ctx.dll_mut().placing.insert(handle, to);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
@@ -120,7 +102,7 @@ pub(super) fn place_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32
         steps.push(Step::Succeed);
         steps.extend(activated_steps(handle, Place::Hidden, Focused::Settled));
     }
-    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Framed { hwnd: handle, client, after: HWND_TOP, flags: flags.placed }, Check::Nothing));
+    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd: handle, after: HWND_TOP, flags: flags.placed, since: client }, Check::Nothing));
     if moved || sized {
         steps.push(Step::Succeed);
     }

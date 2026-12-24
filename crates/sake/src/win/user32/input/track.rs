@@ -10,13 +10,12 @@ mod proofs;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
-use crate::win::abi::{self, Guest};
 use crate::win::user32::Hwnd;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, access_violation};
+use crate::win::{Env, Reply};
 use super::{Kind, queue_input};
 
 /// 離れの追跡の関数。
@@ -108,7 +107,6 @@ impl Asked {
     /// - 後: 大きさが 16 でなければ旗によらず `BadSize`、他は旗がちょうど TME_QUERY か TME_LEAVE のときだけその頼み @kani(track_mouse_asked) @test(sake::guests track::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: どのバイトの並びでも (分けるだけ)
-    #[flux_rs::spec(fn([u8; 16]) -> Self)]
     const fn of(bytes: [u8; 16]) -> Self {
         let [s0, s1, s2, s3, f0, f1, f2, f3, h0, h1, h2, h3, _, _, _, _] = bytes;
         if u32::from_le_bytes([s0, s1, s2, s3]) != SIZE {
@@ -128,7 +126,6 @@ impl Asked {
 /// - 後: 大きさ 16、追跡していれば TME_LEAVE とそのウィンドウ (していなければ 0 と NULL)、hover 0 @kani(track_mouse_asked) @test(sake::guests track::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ウィンドウはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Option<Hwnd>) -> [u32; 4])]
 const fn told(tracked: Option<Hwnd>) -> [u32; 4] {
     match tracked {
         Some(hwnd) => [SIZE, TME_LEAVE, hwnd.0, 0],
@@ -137,28 +134,19 @@ const fn told(tracked: Option<Hwnd>) -> [u32; 4] {
 }
 
 /// `TrackMouseEvent(event)`。comctl32 の `_TrackMouseEvent` も同じ (guest/trackcc.golden)。
-///
-/// # 契約
-/// - 拒む: TME_LEAVE と TME_QUERY 以外の旗、無いか別のスレッドのウィンドウの TME_LEAVE、kome の失敗なら `End`
-/// - 後: 大きさが 16 でなければ ERROR_INVALID_PARAMETER で FALSE。TME_QUERY は大きさ 16、追跡していれば TME_LEAVE とそのウィンドウ (していなければ 0 と NULL)、hover 0 を書いて TRUE。TME_LEAVE はウィンドウを追跡し、ポインタがそのウィンドウの上に無ければ直ぐに WM_MOUSELEAVE を積んで追跡を終え、TRUE (最後のエラーは変えない)。読み書きできなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 追跡を替えた後で WM_MOUSELEAVE を積む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win) fn track_mouse_event(ctx: &mut Ctx<'_, '_, User>, (event,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+pub(in crate::win) fn track_mouse_event(ctx: &mut Ctx<'_, '_, User>, (event,): (Va,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "TrackMouseEvent";
-    let base = Va::new(event);
-    let mut bytes = [0u8; 16];
-    if let Err(fault) = abi::read_into(ctx.core().process, ctx.env(), base, &mut bytes).or_fault()? {
-        return Ok(Reply::Raise(access_violation(at.eip, fault)));
-    }
-    match Asked::of(bytes) {
+    let asked = match ctx.read_or_raise::<[u8; 16]>(event)? {
+        Ok(bytes) => Asked::of(bytes),
+        Err(reply) => return Ok(reply),
+    };
+    match asked {
         Asked::BadSize => ctx.fail(WinError::INVALID_PARAMETER, FALSE),
         Asked::Query => {
             let bytes: Vec<u8> = crate::guest::le_bytes(&told(ctx.dll().desktop.tracking));
-            if let Err(reply) = ctx.write_or_raise(base, &bytes)? {
+            if let Err(reply) = ctx.write_or_raise(event, &bytes)? {
                 return Ok(reply);
             }
             Ok(Reply::Return(TRUE))

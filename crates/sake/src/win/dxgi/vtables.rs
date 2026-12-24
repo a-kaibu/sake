@@ -1,6 +1,6 @@
 //! DXGI のインターフェイスの仮想関数の表。
 //!
-//! 並びは SDK の dxgi1_2.h・dxgi1_3.h の宣言の順で、guest/dxgi.h と同じ (sake-lint の com-vtables が確かめる)。
+//! 並びは SDK の dxgi1_2.h・dxgi1_3.h の宣言の順で、guest/dxgi.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::modes::get_display_mode_list;

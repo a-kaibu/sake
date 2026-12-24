@@ -17,6 +17,7 @@ mod want;
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{DataLength, Flags, Fourcc, MessageNumber, MmioHandle, Offset, Param, SeekOrigin};
 use std::collections::BTreeMap;
 
 use crate::end::End;
@@ -107,7 +108,6 @@ pub struct Mmio {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (先頭だけを見る)
 #[must_use]
-#[flux_rs::spec(fn(&[u8], bool) -> u32)]
 pub(super) fn fourcc(text: &[u8], upper: bool) -> u32 {
     let mut code = [b' '; 4];
     for (slot, byte) in code.iter_mut().zip(text) {
@@ -123,7 +123,6 @@ pub(super) fn fourcc(text: &[u8], upper: bool) -> u32 {
 /// - 後: 初めは [`FIRST_MMIO`]、以後は `next`。渡す番号は 0 (NULL) にならず、次の番号はそれより大きい @kani(winmm_mmio_handles)
 ///
 /// 篩型で絞らない: 番号はどの値でも (越えれば拒む)
-#[flux_rs::spec(fn(u32) -> Option<(u32, u32)>)]
 pub(super) const fn issue(next: u32) -> Option<(u32, u32)> {
     let handle = if next == 0 { FIRST_MMIO } else { next };
     match handle.checked_add(MMIO_STEP) {
@@ -138,7 +137,6 @@ pub(super) const fn issue(next: u32) -> Option<(u32, u32)> {
 /// - 後: 初めの番号から `next` の手前までの、増え方の倍数だけ離れた番号なら真 @kani(winmm_mmio_handles)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 pub(super) const fn issued(handle: u32, next: u32) -> bool {
     FIRST_MMIO <= handle && handle < next && handle.wrapping_sub(FIRST_MMIO) & (MMIO_STEP - 1) == 0
 }
@@ -178,7 +176,6 @@ fn first_raise(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
 /// - 後: 開いていればそのファイル。NULL と閉じた番号は `None` @test(sake::guests mmiowrite::the_default_host_matches_windows) @test(sake::guests mmiofile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Winmm, &str, u32) -> Result<Option<Opened>, End>)]
 fn opened(winmm: &Winmm, api: &'static str, handle: u32) -> Result<Option<Opened>, End> {
     let found = winmm.mmio.open.get(&handle).copied();
     if found.is_none() && handle != 0 && !issued(handle, winmm.mmio.next) {
@@ -288,39 +285,39 @@ fn choose(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, file: &mut File, name
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, bool, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, wide: bool, (name, info, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, bool, (Va, Va, Flags)) -> Result<Reply, End>)]
+fn open(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, wide: bool, (name, info, flags): (Va, Va, Flags)) -> Result<Reply, End> {
     /// 測った旗: 読み書き・作る・共有の仕方・完全な名前にする・消す・調べる・入れ物の確保。
     const MEASURED: u32 = 0x3 | 0x1000 | 0x70 | ASKING | ALLOCATED;
-    if flags & !MEASURED != 0 {
+    if flags.0 & !MEASURED != 0 {
         return Err(unsupported(api, WinmmCase::OtherMmioFlags));
     }
     first_use(ctx)?;
-    let mut file = if info == 0 { File::from_words([0; INFO_WORDS]) } else { read_info(ctx, api, info)? };
-    file.flags = flags;
+    let mut file = if info.get() == 0 { File::from_words([0; INFO_WORDS]) } else { read_info(ctx, api, info.get())? };
+    file.flags = flags.0;
     file.buffer_at = 0;
     file.disk_at = 0;
-    let read = if name == 0 {
+    let read = if name.get() == 0 {
         Ok(Vec::new())
     } else if wide {
-        needs::read_wide_name(ctx, api, name)?
+        needs::read_wide_name(ctx, api, name.get())?
     } else {
         let at = ctx.at();
-        crate::win::kernel32::folders::read_name(ctx.process(), ctx.env(), at, api, name)?
+        crate::win::kernel32::folders::read_name(ctx.process(), ctx.env(), at, api, name.get())?
     };
     let text = match read {
         Ok(text) => text,
         Err(raised) => return Ok(raised),
     };
     let device = choose(ctx, api, &mut file, &text)?;
-    if device == Device::Memory && flags & ASKING != 0 {
+    if device == Device::Memory && flags.0 & ASKING != 0 {
         return Err(unsupported(api, WinmmCase::OtherMmioOpen));
     }
     let mmio = &mut ctx.dll_mut().mmio;
     let (handle, next) = issue(mmio.next).ok_or(unsupported(api, WinmmCase::MmioHandlesExhausted))?;
     mmio.next = next;
-    let asked = Some(Asked { info, name, wide });
-    advance(ctx, Job { api, handle, device, operation: Operation::Open { named: name != 0 }, start: file, past: Vec::new(), name: text, asked, waiting: None })
+    let asked = Some(Asked { info: info.get(), name: name.get(), wide });
+    advance(ctx, Job { api, handle, device, operation: Operation::Open { named: name.get() != 0 }, start: file, past: Vec::new(), name: text, asked, waiting: None })
 }
 
 /// # 契約
@@ -330,8 +327,8 @@ fn open(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, wide: bool, (name, info
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_open_a(ctx: &mut Ctx<'_, '_, Winmm>, (name, info, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_open_a(ctx: &mut Ctx<'_, '_, Winmm>, (name, info, flags): (Va, Va, Flags)) -> Result<Reply, End> {
     open(ctx, "mmioOpenA", false, (name, info, flags))
 }
 
@@ -342,8 +339,8 @@ fn mmio_open_a(ctx: &mut Ctx<'_, '_, Winmm>, (name, info, flags): (u32, u32, u32
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_open_w(ctx: &mut Ctx<'_, '_, Winmm>, (name, info, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_open_w(ctx: &mut Ctx<'_, '_, Winmm>, (name, info, flags): (Va, Va, Flags)) -> Result<Reply, End> {
     open(ctx, "mmioOpenW", true, (name, info, flags))
 }
 
@@ -354,14 +351,14 @@ fn mmio_open_w(ctx: &mut Ctx<'_, '_, Winmm>, (name, info, flags): (u32, u32, u32
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32)) -> Result<Reply, End>)]
-fn mmio_close(ctx: &mut Ctx<'_, '_, Winmm>, (handle, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Flags)) -> Result<Reply, End>)]
+fn mmio_close(ctx: &mut Ctx<'_, '_, Winmm>, (handle, flags): (MmioHandle, Flags)) -> Result<Reply, End> {
     const API: &str = "mmioClose";
     const MMIO_FHOPEN: u32 = 0x10;
-    if flags & !MMIO_FHOPEN != 0 {
+    if flags.0 & !MMIO_FHOPEN != 0 {
         return Err(unsupported(API, WinmmCase::OtherMmioFlags));
     }
-    begin(ctx, API, handle, INVALID_HANDLE, Operation::Close { flags })
+    begin(ctx, API, handle.0, INVALID_HANDLE, Operation::Close { flags: flags.0 })
 }
 
 /// # 契約
@@ -371,9 +368,9 @@ fn mmio_close(ctx: &mut Ctx<'_, '_, Winmm>, (handle, flags): (u32, u32)) -> Resu
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_read(ctx: &mut Ctx<'_, '_, Winmm>, (handle, to, count): (u32, u32, u32)) -> Result<Reply, End> {
-    begin(ctx, "mmioRead", handle, FAILED, Operation::Read { to, count })
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, DataLength)) -> Result<Reply, End>)]
+fn mmio_read(ctx: &mut Ctx<'_, '_, Winmm>, (handle, to, count): (MmioHandle, Va, DataLength)) -> Result<Reply, End> {
+    begin(ctx, "mmioRead", handle.0, FAILED, Operation::Read { to: to.get(), count: count.0 })
 }
 
 /// # 契約
@@ -383,9 +380,9 @@ fn mmio_read(ctx: &mut Ctx<'_, '_, Winmm>, (handle, to, count): (u32, u32, u32))
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_write(ctx: &mut Ctx<'_, '_, Winmm>, (handle, from, count): (u32, u32, u32)) -> Result<Reply, End> {
-    begin(ctx, "mmioWrite", handle, FAILED, Operation::Write { from, count })
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, DataLength)) -> Result<Reply, End>)]
+fn mmio_write(ctx: &mut Ctx<'_, '_, Winmm>, (handle, from, count): (MmioHandle, Va, DataLength)) -> Result<Reply, End> {
+    begin(ctx, "mmioWrite", handle.0, FAILED, Operation::Write { from: from.get(), count: count.0 })
 }
 
 /// # 契約
@@ -395,9 +392,9 @@ fn mmio_write(ctx: &mut Ctx<'_, '_, Winmm>, (handle, from, count): (u32, u32, u3
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_seek(ctx: &mut Ctx<'_, '_, Winmm>, (handle, offset, origin): (u32, u32, u32)) -> Result<Reply, End> {
-    begin(ctx, "mmioSeek", handle, FAILED, Operation::Seek { offset, origin })
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Offset, SeekOrigin)) -> Result<Reply, End>)]
+fn mmio_seek(ctx: &mut Ctx<'_, '_, Winmm>, (handle, offset, origin): (MmioHandle, Offset, SeekOrigin)) -> Result<Reply, End> {
+    begin(ctx, "mmioSeek", handle.0, FAILED, Operation::Seek { offset: offset.0, origin: origin.0 })
 }
 
 /// # 契約
@@ -407,16 +404,16 @@ fn mmio_seek(ctx: &mut Ctx<'_, '_, Winmm>, (handle, offset, origin): (u32, u32, 
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_get_info(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_get_info(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (MmioHandle, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "mmioGetInfo";
-    if flags != 0 {
+    if flags.0 != 0 {
         return Err(unsupported(API, WinmmCase::OtherMmioFlags));
     }
     first_use(ctx)?;
-    let Some(found) = opened(ctx.dll(), API, handle)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
-    let words = crate::guest::le_bytes(&found.file.words(handle));
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(info), &words).or_unsupported(API, WinmmCase::UnwritableMmioInfo)?;
+    let Some(found) = opened(ctx.dll(), API, handle.0)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let words = crate::guest::le_bytes(&found.file.words(handle.0));
+    abi::write_bytes(ctx.process(), ctx.env(), info, &words).or_unsupported(API, WinmmCase::UnwritableMmioInfo)?;
     Ok(Reply::Return(DONE))
 }
 
@@ -427,17 +424,17 @@ fn mmio_get_info(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (u32, u32,
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_set_info(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_set_info(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (MmioHandle, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "mmioSetInfo";
-    if flags != 0 {
+    if flags.0 != 0 {
         return Err(unsupported(API, WinmmCase::OtherMmioFlags));
     }
     first_use(ctx)?;
-    let Some(mut found) = opened(ctx.dll(), API, handle)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
-    let given = read_info(ctx, API, info)?;
+    let Some(mut found) = opened(ctx.dll(), API, handle.0)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let given = read_info(ctx, API, info.get())?;
     found.file.take(&given);
-    ctx.dll_mut().mmio.open.insert(handle, found);
+    ctx.dll_mut().mmio.open.insert(handle.0, found);
     Ok(Reply::Return(DONE))
 }
 
@@ -448,9 +445,9 @@ fn mmio_set_info(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (u32, u32,
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_set_buffer(ctx: &mut Ctx<'_, '_, Winmm>, (handle, buffer, size, _flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    begin(ctx, "mmioSetBuffer", handle, INVALID_HANDLE, Operation::SetBuffer { buffer, size })
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, DataLength, Flags)) -> Result<Reply, End>)]
+fn mmio_set_buffer(ctx: &mut Ctx<'_, '_, Winmm>, (handle, buffer, size, _flags): (MmioHandle, Va, DataLength, Flags)) -> Result<Reply, End> {
+    begin(ctx, "mmioSetBuffer", handle.0, INVALID_HANDLE, Operation::SetBuffer { buffer: buffer.get(), size: size.0 })
 }
 
 /// # 契約
@@ -460,14 +457,14 @@ fn mmio_set_buffer(ctx: &mut Ctx<'_, '_, Winmm>, (handle, buffer, size, _flags):
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32)) -> Result<Reply, End>)]
-fn mmio_flush(ctx: &mut Ctx<'_, '_, Winmm>, (handle, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Flags)) -> Result<Reply, End>)]
+fn mmio_flush(ctx: &mut Ctx<'_, '_, Winmm>, (handle, flags): (MmioHandle, Flags)) -> Result<Reply, End> {
     const API: &str = "mmioFlush";
     const MMIO_EMPTYBUF: u32 = 0x10;
-    if flags & !MMIO_EMPTYBUF != 0 {
+    if flags.0 & !MMIO_EMPTYBUF != 0 {
         return Err(unsupported(API, WinmmCase::OtherMmioFlags));
     }
-    begin(ctx, API, handle, INVALID_HANDLE, Operation::Flush { flags })
+    begin(ctx, API, handle.0, INVALID_HANDLE, Operation::Flush { flags: flags.0 })
 }
 
 /// # 契約
@@ -477,16 +474,16 @@ fn mmio_flush(ctx: &mut Ctx<'_, '_, Winmm>, (handle, flags): (u32, u32)) -> Resu
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_advance(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_advance(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (MmioHandle, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "mmioAdvance";
     /// 読み書きの指定の欄 (MMIO_READ・MMIO_WRITE・MMIO_READWRITE と 3)。
     const MMIO_RWMODE: u32 = 3;
-    if flags > MMIO_RWMODE {
+    if flags.0 > MMIO_RWMODE {
         return Err(unsupported(API, WinmmCase::OtherMmioFlags));
     }
-    let given = if info == 0 { None } else { Some((info, read_info(ctx, API, info)?)) };
-    begin(ctx, API, handle, INVALID_HANDLE, Operation::Advance { given, flags })
+    let given = if info.get() == 0 { None } else { Some((info.get(), read_info(ctx, API, info.get())?)) };
+    begin(ctx, API, handle.0, INVALID_HANDLE, Operation::Advance { given, flags: flags.0 })
 }
 
 /// mmioInstallIOProcA と mmioInstallIOProcW の処理 (手続きの表は一つ)。
@@ -498,23 +495,23 @@ fn mmio_advance(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (u32, u32, 
 /// - 失敗: 変えうる ctx — 新しい入口を足した後で範囲を超えると分かる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, (u32, u32, u32)) -> Result<Reply, End>)]
-fn install(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, (code, procedure, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    let request = Request::of(flags).ok_or(unsupported(api, WinmmCase::OtherMmioFlags))?;
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, (Fourcc, Va, Flags)) -> Result<Reply, End>)]
+fn install(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, (code, procedure, flags): (Fourcc, Va, Flags)) -> Result<Reply, End> {
+    let request = Request::of(flags.0).ok_or(unsupported(api, WinmmCase::OtherMmioFlags))?;
     first_use(ctx)?;
     let procedures = &mut ctx.dll_mut().mmio.procedures;
     let answer = match request {
         Request::Nothing => 0,
         Request::Install => {
-            if procedure != 0 {
-                procedures.install(code, procedure);
+            if procedure.get() != 0 {
+                procedures.install(code.0, procedure.get());
             }
-            procedure
+            procedure.get()
         }
-        Request::Remove => procedures.remove(code).unwrap_or(0),
-        Request::Find => match procedures.find(code) {
+        Request::Remove => procedures.remove(code.0).unwrap_or(0),
+        Request::Find => match procedures.find(code.0) {
             Some(found) => found,
-            None if code == DISK || code == MEMORY => built_in(ctx, code)?,
+            None if code.0 == DISK || code.0 == MEMORY => built_in(ctx, code.0)?,
             None => 0,
         },
     };
@@ -528,8 +525,8 @@ fn install(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, (code, procedure, fl
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_install_io_proc_a(ctx: &mut Ctx<'_, '_, Winmm>, (code, procedure, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Fourcc, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_install_io_proc_a(ctx: &mut Ctx<'_, '_, Winmm>, (code, procedure, flags): (Fourcc, Va, Flags)) -> Result<Reply, End> {
     install(ctx, "mmioInstallIOProcA", (code, procedure, flags))
 }
 
@@ -540,8 +537,8 @@ fn mmio_install_io_proc_a(ctx: &mut Ctx<'_, '_, Winmm>, (code, procedure, flags)
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_install_io_proc_w(ctx: &mut Ctx<'_, '_, Winmm>, (code, procedure, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Fourcc, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_install_io_proc_w(ctx: &mut Ctx<'_, '_, Winmm>, (code, procedure, flags): (Fourcc, Va, Flags)) -> Result<Reply, End> {
     install(ctx, "mmioInstallIOProcW", (code, procedure, flags))
 }
 
@@ -552,13 +549,13 @@ fn mmio_install_io_proc_w(ctx: &mut Ctx<'_, '_, Winmm>, (code, procedure, flags)
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_send_message(ctx: &mut Ctx<'_, '_, Winmm>, (handle, message, first, second): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, MessageNumber, Param, Param)) -> Result<Reply, End>)]
+fn mmio_send_message(ctx: &mut Ctx<'_, '_, Winmm>, (handle, message, first, second): (MmioHandle, MessageNumber, Param, Param)) -> Result<Reply, End> {
     const API: &str = "mmioSendMessage";
-    if opened(ctx.dll(), API, handle)?.is_none() {
+    if opened(ctx.dll(), API, handle.0)?.is_none() {
         return Err(unsupported(API, WinmmCase::UnopenedMmio));
     }
-    begin(ctx, API, handle, 0, Operation::Send { message, first, second })
+    begin(ctx, API, handle.0, 0, Operation::Send { message: message.0, first: first.0, second: second.0 })
 }
 
 /// # 契約
@@ -568,18 +565,18 @@ fn mmio_send_message(ctx: &mut Ctx<'_, '_, Winmm>, (handle, message, first, seco
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_descend(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, parent, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_descend(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, parent, flags): (MmioHandle, Va, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "mmioDescend";
     if info == parent {
         return Err(unsupported(API, WinmmCase::ChunkIsItsParent));
     }
-    let find = Find::of(flags, read_chunk(ctx, API, info)?).ok_or(unsupported(API, WinmmCase::OtherMmioFlags))?;
-    let parent = if parent == 0 { None } else { Some(read_chunk(ctx, API, parent)?) };
-    if !write_word(ctx.process(), ctx.env(), info.wrapping_add(FLAGS_AT), 0)? {
+    let find = Find::of(flags.0, read_chunk(ctx, API, info.get())?).ok_or(unsupported(API, WinmmCase::OtherMmioFlags))?;
+    let parent = if parent.get() == 0 { None } else { Some(read_chunk(ctx, API, parent.get())?) };
+    if !write_word(ctx.process(), ctx.env(), info.wrapping_add(FLAGS_AT).get(), 0)? {
         return Err(unsupported(API, WinmmCase::UnwritableChunkInfo));
     }
-    begin(ctx, API, handle, DESCEND_INVALID_HANDLE, Operation::Descend { at: info, parent, find })
+    begin(ctx, API, handle.0, DESCEND_INVALID_HANDLE, Operation::Descend { at: info.get(), parent, find })
 }
 
 /// # 契約
@@ -589,14 +586,14 @@ fn mmio_descend(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, parent, flags): (u3
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_ascend(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_ascend(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (MmioHandle, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "mmioAscend";
-    if flags != 0 {
+    if flags.0 != 0 {
         return Err(unsupported(API, WinmmCase::OtherMmioFlags));
     }
-    let chunk = read_chunk(ctx, API, info)?;
-    begin(ctx, API, handle, CHUNK_INVALID_HANDLE, Operation::Ascend { at: info, chunk })
+    let chunk = read_chunk(ctx, API, info.get())?;
+    begin(ctx, API, handle.0, CHUNK_INVALID_HANDLE, Operation::Ascend { at: info.get(), chunk })
 }
 
 /// # 契約
@@ -606,9 +603,9 @@ fn mmio_ascend(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (u32, u32, u
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_create_chunk(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    begin(ctx, "mmioCreateChunk", handle, CHUNK_INVALID_HANDLE, Operation::CreateChunk { at: info, flags })
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_create_chunk(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (MmioHandle, Va, Flags)) -> Result<Reply, End> {
+    begin(ctx, "mmioCreateChunk", handle.0, CHUNK_INVALID_HANDLE, Operation::CreateChunk { at: info.get(), flags: flags.0 })
 }
 
 /// 名前 `text` の FOURCC を答える (mmioStringToFOURCCA と mmioStringToFOURCCW)。
@@ -635,16 +632,16 @@ fn answer_fourcc(ctx: &mut Ctx<'_, '_, Winmm>, text: &[u8], upper: bool) -> Resu
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32)) -> Result<Reply, End>)]
-fn mmio_string_to_fourcc_a(ctx: &mut Ctx<'_, '_, Winmm>, (text, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, Flags)) -> Result<Reply, End>)]
+fn mmio_string_to_fourcc_a(ctx: &mut Ctx<'_, '_, Winmm>, (text, flags): (Va, Flags)) -> Result<Reply, End> {
     const API: &str = "mmioStringToFOURCCA";
-    if flags & !MMIO_TOUPPER != 0 {
+    if flags.0 & !MMIO_TOUPPER != 0 {
         return Err(unsupported(API, WinmmCase::OtherMmioFlags));
     }
-    let upper = flags != 0;
+    let upper = flags.0 != 0;
     first_use(ctx)?;
     let at = ctx.at();
-    let text = match crate::win::kernel32::folders::read_name(ctx.process(), ctx.env(), at, API, text)? {
+    let text = match crate::win::kernel32::folders::read_name(ctx.process(), ctx.env(), at, API, text.get())? {
         Ok(text) => text,
         Err(raised) => return Ok(raised),
     };
@@ -661,15 +658,15 @@ fn mmio_string_to_fourcc_a(ctx: &mut Ctx<'_, '_, Winmm>, (text, flags): (u32, u3
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32)) -> Result<Reply, End>)]
-fn mmio_string_to_fourcc_w(ctx: &mut Ctx<'_, '_, Winmm>, (text, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, Flags)) -> Result<Reply, End>)]
+fn mmio_string_to_fourcc_w(ctx: &mut Ctx<'_, '_, Winmm>, (text, flags): (Va, Flags)) -> Result<Reply, End> {
     const API: &str = "mmioStringToFOURCCW";
-    if flags & !MMIO_TOUPPER != 0 {
+    if flags.0 & !MMIO_TOUPPER != 0 {
         return Err(unsupported(API, WinmmCase::OtherMmioFlags));
     }
-    let upper = flags != 0;
+    let upper = flags.0 != 0;
     first_use(ctx)?;
-    let text = match needs::read_wide_name(ctx, API, text)? {
+    let text = match needs::read_wide_name(ctx, API, text.get())? {
         Ok(text) => text,
         Err(raised) => return Ok(raised),
     };

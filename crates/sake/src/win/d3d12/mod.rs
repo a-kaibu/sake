@@ -15,9 +15,7 @@ pub mod vtables;
 
 use std::collections::BTreeMap;
 
-use crate::win::ctx::DllState;
 use crate::win::ole32::com::Counted;
-use crate::win::{Core, Windows};
 
 use self::object::Object;
 
@@ -34,17 +32,7 @@ pub struct D3d12 {
     warmed: bool,
 }
 
-impl DllState for D3d12 {
-    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
-        (&mut win.d3d12, &mut win.core)
-    }
-
-    fn of(win: &Windows) -> &Self {
-        &win.d3d12
-    }
-}
-
-/// この DLL の関数の表 ([`crate::win::api::Dll::D3d12`] の [`crate::win::api::Dll::tables`])。win/d3d12/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+/// この DLL の関数の表 ([`crate::win::api::Dll::D3d12`] の [`crate::win::api::Dll::tables`])。win/d3d12/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &api::APIS,
 ];

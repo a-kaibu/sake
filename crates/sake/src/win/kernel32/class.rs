@@ -10,9 +10,11 @@
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::args::PriorityNumber;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 
+use crate::win::handles::Handle;
 use super::Kernel32;
 use super::settings::{QUERY_ANY, SET_INFORMATION, Settings, own_process};
 
@@ -54,7 +56,6 @@ impl Class {
     /// - 後: 種類の *_PRIORITY_CLASS の値 (どれも違う一つのビット) @kani(priority_classes)
     ///
     /// 篩型で絞らない: 整数を受け取らず、答えは種類ごとに決まる
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn bit(self) -> u32 {
         match self {
             Class::Idle => 0x40,
@@ -72,7 +73,6 @@ impl Class {
     /// - 後: 種類の低い順に 4・6・8・10・13・24 @kani(priority_classes) @test(sake::guests procthr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず、答えは種類ごとに決まる
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(in crate::win) const fn base(self) -> u32 {
         match self {
             Class::Idle => 4,
@@ -91,7 +91,6 @@ impl Class {
     /// - 後: 含むビットの種類のうち最も低いもの @kani(priority_classes) @test(sake::guests procthr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Class>)]
     fn of(bits: u32) -> Option<Class> {
         Class::ALL.into_iter().find(|class| bits & class.bit() != 0)
     }
@@ -132,16 +131,16 @@ impl Settings {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_priority_class(ctx: &mut Ctx<'_, '_, Kernel32>, (process, asked): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, PriorityNumber)) -> Result<Reply, End>)]
+fn set_priority_class(ctx: &mut Ctx<'_, '_, Kernel32>, (process, asked): (Handle, PriorityNumber)) -> Result<Reply, End> {
     let elevated = ctx.core().start.elevated;
-    if asked != BACKGROUND_BEGIN && asked != BACKGROUND_END && Class::of(asked).is_none() {
+    if asked.0 != BACKGROUND_BEGIN && asked.0 != BACKGROUND_END && Class::of(asked.0).is_none() {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    if let Err(error) = own_process(ctx, "SetPriorityClass", process, SET_INFORMATION)? {
+    if let Err(error) = own_process(ctx, "SetPriorityClass", process.0, SET_INFORMATION)? {
         return ctx.fail(error, FALSE);
     }
-    match ctx.dll_mut().settings.classify(asked, elevated) {
+    match ctx.dll_mut().settings.classify(asked.0, elevated) {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(error) => ctx.fail(error, FALSE),
     }
@@ -156,9 +155,9 @@ fn set_priority_class(ctx: &mut Ctx<'_, '_, Kernel32>, (process, asked): (u32, u
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_priority_class(ctx: &mut Ctx<'_, '_, Kernel32>, (process,): (u32,)) -> Result<Reply, End> {
-    match own_process(ctx, "GetPriorityClass", process, QUERY_ANY)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn get_priority_class(ctx: &mut Ctx<'_, '_, Kernel32>, (process,): (Handle,)) -> Result<Reply, End> {
+    match own_process(ctx, "GetPriorityClass", process.0, QUERY_ANY)? {
         Ok(()) => Ok(Reply::Return(ctx.dll().settings.class.bit())),
         Err(error) => ctx.fail(error, 0),
     }

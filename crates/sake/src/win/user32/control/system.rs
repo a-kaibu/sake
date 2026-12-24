@@ -39,7 +39,6 @@ impl SystemClass {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> &[u8])]
     pub const fn name(self) -> &'static [u8] {
         match self {
             Self::Dialog => b"#32770",
@@ -63,7 +62,6 @@ impl SystemClass {
     ///
     /// 篩型で絞らない: アトムは表の定数 (証明 user_system_class_atoms_differ が範囲を確かめる)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> Option<u16>)]
     pub const fn atom(self) -> Option<u16> {
         match self {
             Self::Dialog => Some(0x8002),
@@ -83,7 +81,6 @@ impl SystemClass {
     ///
     /// 篩型で絞らない: 表の定数を返すだけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn window_extra(self) -> u32 {
         match self {
             Self::Dialog => 30,
@@ -129,7 +126,7 @@ pub(in crate::win::user32) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: S
         SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::Screen => (0, 0),
     };
     let entry = Class {
-        encoding: Encoding::Ansi, key, name: class.name().to_vec(), atom, instance: 0, proc_addr,
+        encoding: Encoding::Ansi, key: key.into_boxed_slice(), name: class.name().to_vec(), atom, instance: 0, proc_addr,
         style, window_extra: class.window_extra(), icon: 0, icon_small: crate::win::user32::winicon::SmallIcon::Absent, icon_replaced: false, background, cursor: 0, menu_name: None, windows: Usage::default(),
     };
     ctx.dll_mut().local.classes.insert(atom, entry);

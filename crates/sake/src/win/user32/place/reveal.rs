@@ -12,7 +12,6 @@ use super::super::input::api::OTHER_APP_WINDOW;
 use super::super::seq::{self, Check, Done, Effect, Param, SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, Step};
 use super::super::{Hwnd, Rect, User};
 use super::hidden::changes;
-use super::moving::move_window_case;
 use super::{SWP_NOACTIVATE, SWP_NOCOPYBITS, SWP_SHOWWINDOW, WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCPAINT, changing, sending, spanned};
 use crate::end::End;
 use crate::win::Reply;
@@ -42,7 +41,6 @@ pub(in crate::win::user32) enum Reveal {
 /// - 後: 上の形 @kani(user_reveal_shape)
 ///
 /// 篩型で絞らない: 長方形はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(bool, Rect, Rect) -> Result<Reveal, User32Case>)]
 pub(in crate::win::user32) const fn reveal_shape(visible: bool, from: Rect, to: Rect) -> Result<Reveal, User32Case> {
     let (moved, sized) = changes(from, to);
     match (visible, moved, sized) {
@@ -69,8 +67,7 @@ pub(super) fn reveal(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) 
     const API: &str = "SetWindowPos";
     let thread = ctx.at().thread;
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    move_window_case(window.style).map_err(|case| unsupported(API, case))?;
-    if window.menu.is_some() {
+    if !window.plainly_captioned() {
         return Err(unsupported(API, User32Case::MoveOtherStyle));
     }
     let target = spanned(rect);

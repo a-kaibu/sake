@@ -8,14 +8,12 @@ use crate::win::user32::{Hwnd, Role, User};
 use crate::win::Reply;
 
 /// 手続きがクラスの登録のままのコントロール。作れるのは [`own_control`] だけなので、これへ送るメッセージは
-/// 必ず [`control_proc`](super::control_proc) が受ける (sake-lint user-default が、`send_control(`・`Send::control(` で送る番号を
-/// [`control_proc`](super::control_proc) の腕と照らす)。
+/// 必ず [`control_proc`](super::control_proc) が受ける。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OwnControl(Hwnd);
 
 /// 手続きが DefDlgProcA の入口のままのダイアログ。作れるのは [`own_dialog`] だけなので、これへ送るメッセージは
-/// ダイアログの手続きの後に必ず DefDlgProcA の既定の処理 (`dialog::default`) が受ける (sake-lint user-default が、
-/// `send_dialog(` で送る番号を `dialog::default` の腕と照らす)。
+/// ダイアログの手続きの後に必ず DefDlgProcA の既定の処理 (`dialog::default`) が受ける。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OwnDialog(Hwnd);
 
@@ -48,7 +46,6 @@ impl OwnDialog {
 /// - 後: 在るコントロールの手続きがクラスの登録のままなら `Some` @test(sake::guests dialog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> Option<OwnControl>)]
 pub(in crate::win::user32) fn own_control(user: &User, hwnd: Hwnd) -> Option<OwnControl> {
     let window = user.window(hwnd.0)?;
     let class = user.local.classes.get(&window.atom)?;
@@ -79,7 +76,6 @@ pub(in crate::win::user32) fn own_dialog(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 語はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&Ctx<User>, OwnDialog, u32, u32, u32, Then) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn send_dialog(ctx: &Ctx<'_, '_, User>, dialog: OwnDialog, message: u32, wparam: u32, lparam: u32, then: Then) -> Result<Reply, End> {
     crate::win::user32::api::send(ctx, dialog.hwnd(), message, Arg::Value(wparam), Arg::Value(lparam), then)
 }

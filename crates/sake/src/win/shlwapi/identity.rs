@@ -9,6 +9,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::args::ValueType;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::version::dllversion::{self, DllVersion};
@@ -42,7 +43,6 @@ pub(super) struct Asked {
 /// - 後: Windows 11 Home の 32 ビットのプロセスに当たる種類だけ真。種類 0x0E・0x1C は初めだけ、0x23 はいつも、最後のエラーを変える @kani(os_kinds) @test(sake::guests shlmisc_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32, Asked) -> (bool, Option<WinError>))]
 const fn os_answer(kind: u32, asked: Asked) -> (bool, Option<WinError>) {
     let holds = matches!(kind, 0x01 | 0x03 | 0x04 | 0x07 | 0x12 | 0x13 | 0x14 | 0x19 | 0x1A | 0x1E | 0x25 | 0x28 | 0x29 | 0x2B);
     let error = match kind {
@@ -61,12 +61,12 @@ const fn os_answer(kind: u32, asked: Asked) -> (bool, Option<WinError>) {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn is_os(ctx: &mut Ctx<'_, '_, Shlwapi>, (kind,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ValueType,)) -> Result<Reply, End>)]
+fn is_os(ctx: &mut Ctx<'_, '_, Shlwapi>, (kind,): (ValueType,)) -> Result<Reply, End> {
     let asked = &mut ctx.dll_mut().asked;
-    let (holds, error) = os_answer(kind, *asked);
-    asked.switching |= kind == 0x0E;
-    asked.domain |= kind == 0x1C;
+    let (holds, error) = os_answer(kind.0, *asked);
+    asked.switching |= kind.0 == 0x0E;
+    asked.domain |= kind.0 == 0x1C;
     let value = if holds { TRUE } else { FALSE };
     match error {
         Some(error) => ctx.fail(error, value),

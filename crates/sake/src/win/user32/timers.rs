@@ -43,7 +43,6 @@ pub struct Timer {
 /// - 後: `due` から周期の倍数だけ後で、`now` より後の一周期以内 (`now` が期限の前なら期限の一周期後) @kani(user_timer_fires_again)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (端で止まる)
-#[flux_rs::spec(fn(Instant, NonZeroU64, Instant) -> Instant)]
 pub(super) fn following(due: Instant, period: NonZeroU64, now: Instant) -> Instant {
     let late = now.nanos().saturating_sub(due.nanos());
     let periods = (late / period).saturating_add(1);
@@ -57,7 +56,6 @@ impl Timer {
     /// - 後: まだ見ていないか期限の前に見たなら期限、期限の後に見たならその後の最初の周期の時刻 @kani(user_timer_fires_again) @test(sake::guests inputscan::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 時刻はどの値でも (端で止まる)
-    #[flux_rs::spec(fn(&Self) -> Instant)]
     #[must_use]
     pub fn fires(&self) -> Instant {
         match self.looked {
@@ -126,15 +124,15 @@ impl User {
         self.timers.len() != before
     }
 
-    /// `thread` のタイマのうち `filter` が選ぶもので最も近い期限。
+    /// `thread` のタイマとキャレットの点滅のうち `filter` が選ぶもので最も近い期限。
     ///
     /// # 契約
-    /// - 拒む: 選び方に合うタイマが無ければ `None`
-    /// - 後: そのスレッドの選び方に合うタイマの最も近い期限 @test(taking_follows_the_windows_order)
+    /// - 拒む: 選び方に合うタイマも点滅も無ければ `None`
+    /// - 後: そのスレッドの選び方に合うタイマと点滅の最も近い期限 @test(taking_follows_the_windows_order)
     #[must_use]
     pub fn next_due(&self, thread: ThreadId, filter: Filter) -> Option<Instant> {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で比べる。
-        let mut next: Option<Instant> = None;
+        let mut next: Option<Instant> = super::control::caret::due(self, thread, filter);
         for timer in &self.timers {
             if timer.thread == thread && filter.accepts(timer.hwnd, WM_TIMER) && next.is_none_or(|next| timer.due < next) {
                 next = Some(timer.due);

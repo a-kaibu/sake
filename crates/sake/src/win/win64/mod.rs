@@ -65,7 +65,6 @@ impl Win64 {
     /// # 契約
     /// - 拒む: x64 の形のスレッドでなければ `None`
     /// - 後: TEB64 の番地と、使い始めた追加の欄の番地 @test(sake::guests x64locks::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, ThreadId) -> Option<(Va, Option<Va>)>)]
     pub(in crate::win) fn slot_area(&self, thread: ThreadId) -> Option<(Va, Option<Va>)> {
         self.tasks.as_ref()?.get(&thread).map(|task| (task.teb, task.expansion))
     }
@@ -90,7 +89,6 @@ impl WideTask {
     ///
     /// # 契約
     /// - 後: 32 ビットの関数の中でも、終わる途中でもなければ真 @test(sake::win64 every_listed_function_is_called)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     const fn inside(&self) -> bool {
         self.levels.is_empty()
     }
@@ -102,7 +100,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 32 ビットのプロセスか、一番内側が 32 ビットの関数なら `None`
     /// - 後: CPU の状態 @test(sake::win64 every_listed_function_is_called)
-    #[flux_rs::spec(fn(&Self, ThreadId) -> Option<Cpu>)]
     pub(crate) fn task64(&self, thread: ThreadId) -> Option<Cpu> {
         self.win64.tasks.as_ref()?.get(&thread).filter(|task| task.inside()).map(|task| task.cpu)
     }
@@ -111,7 +108,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: PE32+ を置いたプロセスなら真 @test(sake::win64 an_exception_in_x64_code_is_named)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     pub(in crate::win) const fn is_wide(&self) -> bool {
         self.win64.tasks.is_some()
     }

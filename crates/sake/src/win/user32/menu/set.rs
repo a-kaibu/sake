@@ -20,19 +20,22 @@
 //! 測っていない使い方 (無いウィンドウ、別のスレッドのウィンドウ、[`super::super::reshape::reframe_case`] の拒む見えるウィンドウ、枠を測っていない様式 (子の
 //! ウィンドウなど)) は `Unsupported`。
 
+use crate::win::args::Hmenu;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::Hwnd;
 use crate::win::user32::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use crate::win::user32::menu::WindowMenu;
+use crate::win::user32::msg::Dispatcher;
+use crate::win::user32::frame::captioned;
 use crate::win::user32::seq::{self, Check, Done, Param, Send, Step, WindowPos};
 use crate::end::End;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
 use crate::win::user32::family::WS_CHILD;
-use crate::win::user32::frame::{WS_POPUP, captioned};
+use crate::win::user32::frame::WS_POPUP;
 
 /// ウィンドウのメニューを替える関数。
 pub static APIS: [Api; 2] = [
@@ -44,6 +47,8 @@ pub static APIS: [Api; 2] = [
 const WM_NCCALCSIZE: u32 = 0x0083;
 /// 枠を変える SetWindowPos の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)。
 pub(in crate::win::user32) const SWP_FRAME: u32 = 0x0037;
+/// SWP_NOZORDER。
+const SWP_NOZORDER: u32 = 0x0004;
 /// 隠れたウィンドウの WM_WINDOWPOSCHANGED に足す旗 (SWP_NOREDRAW)。
 const SWP_NOREDRAW: u32 = 0x0008;
 /// WM_NCCALCSIZE の WINDOWPOS の旗 (クライアントが変わっても SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE が付く。Windows 実機
@@ -51,14 +56,6 @@ const SWP_NOREDRAW: u32 = 0x0008;
 const SWP_CALC: u32 = SWP_FRAME | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
 
 /// 枠を変える列を始めるウィンドウを確かめる。
-///
-/// # 契約
-/// - 拒む: 無いウィンドウ、別のスレッドのウィンドウ、見えるウィンドウ、枠を測っていない様式 (子のウィンドウなど。[`crate::win::user32::frame::window_insets`]) なら `End`
-/// - 後: 列を始められる
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &str, At, u32) -> Result<(), End>)]
 fn framable(ctx: &Ctx<'_, '_, User>, api: &'static str, at: At, hwnd: u32) -> Result<(), End> {
     let window = ctx.dll().window(hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?;
     if window.thread != at.thread {
@@ -73,7 +70,7 @@ fn framable(ctx: &Ctx<'_, '_, User>, api: &'static str, at: At, hwnd: u32) -> Re
 
 /// 枠を変える SetWindowPos の形: WM_WINDOWPOSCHANGING の旗と後ろの窓、WM_NCCALCSIZE の WINDOWPOS の旗、
 /// WM_WINDOWPOSCHANGED の旗 (クライアントの変わらないときの SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE の前)、最初に最後のエラーを
-/// 0 にするか。
+/// 0 にするか、枠を描き直すか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win::user32) struct Reframe {
     /// WM_WINDOWPOSCHANGING の旗 (渡した旗)。
@@ -95,7 +92,6 @@ impl Reframe {
     /// - 後: WINDOWPOS の後ろの窓は `after` のまま、WM_WINDOWPOSCHANGED の旗は SWP_NOREDRAW を、WM_NCCALCSIZE の旗はさらに SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足し、最後のエラーは変えない @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests swpnoz::the_default_host_matches_windows) @kani(user_frame_request)
     ///
     /// 篩型で絞らない: 後ろの窓はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(u32) -> Reframe)]
     pub const fn unordered(after: u32) -> Reframe {
         Reframe { requested: SWP_FRAME, after, calc: SWP_CALC, placed: SWP_FRAME | SWP_NOREDRAW, cleared: false }
     }
@@ -106,7 +102,6 @@ impl Reframe {
     /// - 後: 二つの旗から SWP_NOREDRAW を除き、他は同じ @test(sake::guests reframeshown::the_default_host_matches_windows) @kani(user_frame_request)
     ///
     /// 篩型で絞らない: 旗はどの値でも (ビットを下ろすだけ)
-    #[flux_rs::spec(fn(Reframe) -> Reframe)]
     pub const fn shown(self) -> Reframe {
         Reframe { calc: self.calc & !SWP_NOREDRAW, placed: self.placed & !SWP_NOREDRAW, ..self }
     }
@@ -115,40 +110,71 @@ impl Reframe {
 /// SetMenu・DrawMenuBar の枠を変える形 (guest/setmenu.golden)。
 const MENU_REFRAME: Reframe = Reframe::unordered(0);
 
-/// 枠 (メニューの行を含む) が画面の外にある、呼んだスレッドの見えるメニューつきのウィンドウで、もうアイコンを尋ねたか。描き直す枠が
-/// 無いので、隠れたウィンドウと同じく WM_NCPAINT も WM_ERASEBKGND も送らない (画面の全体へ広げた体験版 2199 の
-/// ウィンドウ。guest/fullwin.golden の widebar)。
+/// 枠を描き直す形を測った、前面のアプリの後ろにあってもよい見えるウィンドウか: 呼んだスレッドの活性の、題名の欄とメニューの行のある
+/// ポップアップで、もうアイコンを尋ねていて、見える子が無い (体験版 4025 の初めての起動、guest/drawbar.golden)。
 ///
 /// # 契約
-/// - 後: 上の形なら真 @test(sake::guests fullwin::the_default_host_matches_windows)
+/// - 後: 上の形なら真 @test(sake::guests drawbar::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (ウィンドウを探すだけ)
-#[flux_rs::spec(fn(&Ctx<User>, At, u32) -> bool)]
-fn framed_off_screen(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
-    ctx.dll().window(hwnd).is_some_and(|window| {
-        window.thread == at.thread && window.visible && window.menu.is_some() && window.caption_icons_asked && super::super::grow::frame_hidden(window, ctx.dll().desktop.screen)
+fn frame_redrawn(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
+    let user = ctx.dll();
+    user.window(hwnd).is_some_and(|window| {
+        let form = window.style & (WS_CHILD | WS_POPUP) == WS_POPUP && captioned(window.style) && super::init::has_row(user, window);
+        let settled = window.visible && window.caption_icons_asked && user.desktop.activation.active() == Some(Hwnd(hwnd));
+        window.thread == at.thread && form && settled && !window.children.iter().any(|child| user.window(child.0).is_some_and(|child| child.visible))
     })
 }
 
-/// 枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU、
+/// 枠 (メニューの行を含む) の点が画面に一つも無い、呼んだスレッドの見えるウィンドウで、枠を変えてもアイコンを尋ねないか。描き直す
+/// 枠が無いので、隠れたウィンドウと同じく WM_NCPAINT も WM_ERASEBKGND も送らない (画面の全体へ広げた体験版 2199 の
+/// ウィンドウ、guest/fullwin.golden の widebar。枠もメニューも無い全画面の体験版 4025 のポップアップ、guest/fulldraw.golden の bar)。
+///
+/// # 契約
+/// - 後: 上の形で、メニューがあるか題名の欄の無いものなら真 @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests fulldraw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (ウィンドウを探すだけ)
+fn framed_off_screen(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
+    ctx.dll().window(hwnd).is_some_and(|window| {
+        let measured = if window.menu.is_some() { window.caption_icons_asked } else { !captioned(window.style) };
+        window.thread == at.thread && window.visible && measured && super::super::grow::frame_hidden(window, ctx.dll().desktop.screen)
+    })
+}
+
+/// ウィンドウ `hwnd` の枠を、渡した位置のまま [`MENU_REFRAME`] の形で変えられるか確かめる。
+///
+/// # 契約
+/// - 拒む: 枠の見えない見えるウィンドウ ([`framed_off_screen`]) と枠を描き直すポップアップ ([`frame_redrawn`]) の他の、[`framable`] の拒むウィンドウなら `End`
+/// - 後: 枠を変える列を始められる @test(sake::guests fulldraw::the_default_host_matches_windows) @test(sake::guests drawbar::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (ウィンドウを探すだけ)
+fn reframable_in_place(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End> {
+    let at = ctx.at();
+    if framed_off_screen(ctx, at, hwnd) || frame_redrawn(ctx, at, hwnd) {
+        return Ok(());
+    }
+    framable(ctx, api, at, hwnd)
+}
+
+/// 枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・(描き直すなら WM_NCPAINT・WM_ERASEBKGND・) WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU、
 /// ウィンドウで最初なら WM_GETICON) を始める。
 ///
 /// # 契約
 /// - 前: [`framable`] が通ったウィンドウ
 /// - 拒む: 列を処理できなければ `End`。ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 移す先を今の長方形にし、Windows と同じ順の列を `reframe` の旗と後ろの窓で始める (`reframe.cleared` か、題名の欄のあるウィンドウの枠を作る間に初めて決めるなら、初めに最後のエラーを 0 にする)。題名の欄があれば、プロセスで最初に枠を変えるか題名の欄のアイコンを尋ねるなら WM_WINDOWPOSCHANGED の後で最後のエラーを 0 にし、ウィンドウでまだアイコンを尋ねていない (`caption_icons_asked`) なら最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る。送り終えたら `value` を返す @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows)
+/// - 後: 移す先を今の長方形にし、Windows と同じ順の列を `reframe` の旗と後ろの窓で始める (`reframe.cleared` か、題名の欄のあるウィンドウの枠を作る間に初めて決めるなら、初めに最後のエラーを 0 にする)。題名の欄があれば、プロセスで最初に枠を変えるか題名の欄のアイコンを尋ねるなら WM_WINDOWPOSCHANGED の後で最後のエラーを 0 にし、ウィンドウでまだアイコンを尋ねていない (`caption_icons_asked`) なら最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る。送り終えたら `done` へ進む @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先と枠を変えた印を覚えた後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Reframe, u32) -> Result<Reply, End>)]
-fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, value: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Reframe, Done) -> Result<Reply, End>)]
+fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, done: Done) -> Result<Reply, End> {
     let at = ctx.at();
     let window = ctx.dll().windows.get(&hwnd).ok_or(crate::win::state("枠を変えるウィンドウが無い"))?;
     let (rect, client, menu) = (window.window, window.client, super::init::has_row(ctx.dll(), window));
     // WM_NCCALCSIZE の前 (WM_NCCREATE の中) に枠を変えると、題名の欄の枠の用意が初めに最後のエラーを 0 にする
     // (Windows 実機 guest/vclform.golden の nccreate.setmenu)。
-    let titled = captioned(window.style);
+    let titled = super::super::frame::captioned(window.style);
     let visible = window.visible;
     let painted = visible && !super::super::grow::frame_hidden(window, ctx.dll().desktop.screen);
     // 見えるウィンドウの枠は描き直すので、SWP_NOREDRAW が付かない (Windows 実機 guest/formstay.golden・guest/fullwin.golden の widebar)。
@@ -168,7 +194,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
     if painted {
         steps.extend(super::super::reshape::repaint(hwnd, menu));
     }
-    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Framed { hwnd, client, after, flags: shown(placed) }, Check::Nothing));
+    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd, after, flags: shown(placed), since: client }, Check::Nothing));
     // 題名の欄の無いウィンドウは、アイコンも最後のエラーも変えない (Windows 実機 guest/ownedpop.golden の pos.top)。
     if titled {
         steps.push(Step::LoadIcons);
@@ -177,14 +203,33 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
         steps.push(super::init::init_step(hwnd));
     }
     steps.push(Step::AskIcons(hwnd));
-    seq::run(ctx, at.thread, steps, Done::Value(value))
+    seq::run(ctx, at.thread, steps, done)
+}
+
+/// DispatchMessage の WM_DWMNCRENDERINGCHANGED (0): 手続きへ送る前に、SetMenu と同じ枠を変える列を送る (題名の欄を除いた
+/// ウィンドウ。隠れたままなら guest/fullpop.golden の hide の後、見えてからなら guest/fulldraw.golden の bar の後)。
+///
+/// # 契約
+/// - 拒む: メニューの行のあるウィンドウ、まだアイコンを尋ねていないウィンドウ、[`reframable_in_place`] の拒むウィンドウなら `End` (測っていない)
+/// - 後: 枠を変える列 ([`frame_changed`]) を始め、終えたら WM_DWMNCRENDERINGCHANGED (0) を手続きへ送ってその答えを返す @test(sake::guests fullpop::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (ウィンドウを探すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Dispatcher) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn rendering_lost(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, caller: Dispatcher) -> Result<Reply, End> {
+    if !ctx.dll().window(hwnd.0).is_some_and(|window| window.menu.is_none() && window.caption_icons_asked) {
+        return Err(unsupported(api, User32Case::RenderingLostOtherWindow));
+    }
+    reframable_in_place(ctx, api, hwnd.0)?;
+    frame_changed(ctx, hwnd, MENU_REFRAME, Done::RenderingLost { hwnd, caller })
 }
 
 /// 枠を変える SetWindowPos (SWP_FRAMECHANGED) の列を `reframe` の形で始める。
 ///
 /// # 契約
-/// - 拒む: [`framable`] の拒むウィンドウ、見えるウィンドウ、題名の欄のあるウィンドウでプロセスでまだ枠を変えていない (最後のエラーを 0 にする所を、初めに 0 にする形の他は測っていない) なら `End`
-/// - 後: 枠を変える列 ([`frame_changed`]) を `reframe` の形で始めて TRUE @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests movequiet::the_default_host_matches_windows)
+/// - 拒む: [`framable`] の拒むウィンドウ、見えるウィンドウ、活性にしてから初めて Z 順を渡す ([`crate::win::user32::Local::unsorted`]) なら `End`
+/// - 後: 枠を変える列 ([`frame_changed`]) を `reframe` の形で始めて TRUE @test(sake::guests oncecapframe::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests movequiet::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
@@ -196,10 +241,10 @@ pub(in crate::win::user32) fn reframe(ctx: &mut Ctx<'_, '_, User>, api: &'static
     if ctx.dll().window(hwnd).is_some_and(|window| window.visible) {
         return Err(unsupported(api, User32Case::VisibleWindow));
     }
-    if !reframe.cleared && !ctx.dll().local.caption_icons_loaded && ctx.dll().window(hwnd).is_some_and(|window| captioned(window.style)) {
-        return Err(unsupported(api, User32Case::FirstFrameChangeInProcess));
+    if reframe.requested & SWP_NOZORDER == 0 && ctx.dll().local.unsorted == Some(Hwnd(hwnd)) {
+        return Err(unsupported(api, User32Case::ReframeUnsorted));
     }
-    frame_changed(ctx, Hwnd(hwnd), reframe, TRUE)
+    frame_changed(ctx, Hwnd(hwnd), reframe, Done::Value(TRUE))
 }
 
 /// 子のウィンドウ (WS_POPUP の無い WS_CHILD) への SetMenu の最後のエラー。
@@ -213,7 +258,6 @@ pub(in crate::win::user32) fn reframe(ctx: &mut Ctx<'_, '_, User>, api: &'static
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, bool) -> Option<WinError>)]
 pub(in crate::win::user32) const fn child_menu_error(style: u32, menu_valid: bool) -> Option<WinError> {
     if style & (WS_CHILD | WS_POPUP) != WS_CHILD {
         return None;
@@ -229,41 +273,37 @@ pub(in crate::win::user32) const fn child_menu_error(style: u32, menu_valid: boo
 /// - 順序: メニューを替えてから列を始める (WM_NCCALCSIZE は新しいメニューで並べる)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hmenu)) -> Result<Reply, End>)]
+fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (Hwnd, Hmenu)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SetMenu";
-    let child = ctx.dll().window(hwnd).filter(|window| window.thread == at.thread).and_then(|window| child_menu_error(window.style, menu == 0 || ctx.dll().menus.get(menu).is_some()));
+    let child = ctx.dll().window(hwnd.0).filter(|window| window.thread == at.thread).and_then(|window| child_menu_error(window.style, menu.0 == 0 || ctx.dll().menus.get(menu.0).is_some()));
     if let Some(error) = child {
         return ctx.fail(error, FALSE);
     }
-    framable(ctx, API, at, hwnd)?;
-    if menu != 0 && ctx.dll().menus.get(menu).is_none() {
+    framable(ctx, API, at, hwnd.0)?;
+    if menu.0 != 0 && ctx.dll().menus.get(menu.0).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
-    let handle = Hwnd(hwnd);
-    let placed = (menu != 0).then(|| WindowMenu { handle: menu, items: Vec::new() });
+    let handle = hwnd;
+    let placed = (menu.0 != 0).then(|| WindowMenu { handle: menu.0, items: Box::default() });
     let before = ctx.dll_mut().windows.get_mut(&handle).and_then(|window| core::mem::replace(&mut window.menu, placed));
     if let Some(before) = before {
         ctx.dll_mut().menus.release(before.handle);
     }
-    frame_changed(ctx, handle, MENU_REFRAME, TRUE)
+    frame_changed(ctx, handle, MENU_REFRAME, Done::Value(TRUE))
 }
 
 /// # 契約
-/// - 拒む: 枠の見えない見えるウィンドウ ([`framed_off_screen`]) の他の、[`framable`] の拒むウィンドウなら `End`
-/// - 後: 枠を変える列 ([`frame_changed`]) を始めて TRUE @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows)
+/// - 拒む: [`reframable_in_place`] の拒むウィンドウなら `End`
+/// - 後: 枠を変える列 ([`frame_changed`]) を始めて TRUE @test(sake::guests fulldraw::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn draw_menu_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn draw_menu_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     const API: &str = "DrawMenuBar";
-    if framed_off_screen(ctx, at, hwnd) {
-        return frame_changed(ctx, Hwnd(hwnd), MENU_REFRAME, TRUE);
-    }
-    framable(ctx, API, at, hwnd)?;
-    frame_changed(ctx, Hwnd(hwnd), MENU_REFRAME, TRUE)
+    reframable_in_place(ctx, API, hwnd.0)?;
+    frame_changed(ctx, hwnd, MENU_REFRAME, Done::Value(TRUE))
 }

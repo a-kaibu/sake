@@ -7,9 +7,9 @@
 use std::collections::BTreeMap;
 
 use crate::end::End;
-use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{Ansi, TaskHandle, TextIn, WordInOut};
 use crate::win::cases::AvrtCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -67,7 +67,6 @@ impl Task {
 /// - 後: 測った仕事、登録のある仕事、他の名前 @test(sake::guests avrtset::the_default_host_matches_windows) @test(task_names_are_told_apart)
 ///
 /// 篩型で絞らない: 名前はどのバイト列でも (表と比べるだけ)
-#[flux_rs::spec(fn(&[u8]) -> Name)]
 fn task_of(name: &[u8]) -> Name {
     if name.eq_ignore_ascii_case(b"Pro Audio") {
         Name::Known(Task::ProAudio)
@@ -113,7 +112,6 @@ const HANDLE_STEP: u32 = 8;
 /// - 後: `last` より大きい、0 でないハンドル @kani(avrt_handles)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (足すだけ)
-#[flux_rs::sig(fn(u32) -> Option<u32>)]
 const fn next_handle(last: u32) -> Option<u32> {
     last.checked_add(HANDLE_STEP)
 }
@@ -139,7 +137,6 @@ impl Tasks {
     /// - 後: `thread` のハンドルがまだ外されていなければ真 @test(groups_follow_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     fn enrolled(&self, thread: u32) -> bool {
         self.members.values().any(|member| member.thread == thread)
     }
@@ -152,7 +149,6 @@ impl Tasks {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn<F>(&Self, u32, Name, u32, F) -> Result<(Entry, Option<Task>), AvrtCase>)]
     fn entry<F: Fn(u32) -> bool>(&self, thread: u32, name: Name, index: u32, alive: F) -> Result<(Entry, Option<Task>), AvrtCase> {
         let task = match name {
             Name::Known(task) => Some(task),
@@ -220,14 +216,14 @@ impl Tasks {
 /// - 失敗: 変えうる ctx — 番号を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Avrt>, (u32, u32)) -> Result<Reply, End>)]
-fn av_set_mm_thread_characteristics_a(ctx: &mut Ctx<'_, '_, Avrt>, (name, index): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Avrt>, (TextIn<Ansi>, WordInOut)) -> Result<Reply, End>)]
+fn av_set_mm_thread_characteristics_a(ctx: &mut Ctx<'_, '_, Avrt>, (name, index): (TextIn<Ansi>, WordInOut)) -> Result<Reply, End> {
     const API: &str = "AvSetMmThreadCharacteristicsA";
     let process = ctx.process();
     let thread = caller(ctx, ctx.thread())?;
-    let Some(task) = abi::read_c_string(process, ctx.env(), Va::new(name), NAME_LIMIT).or_unsupported(API, AvrtCase::UnreadableTask)? else { return Err(unsupported(API, AvrtCase::UnreadableTask)) };
+    let Some(task) = abi::read_c_string(process, ctx.env(), name.va(), NAME_LIMIT).or_unsupported(API, AvrtCase::UnreadableTask)? else { return Err(unsupported(API, AvrtCase::UnreadableTask)) };
     let mut asked = [0; 4];
-    abi::read_into(process, ctx.env(), Va::new(index), &mut asked).or_unsupported(API, AvrtCase::UnreadableIndex)?;
+    abi::read_into(process, ctx.env(), index.va(), &mut asked).or_unsupported(API, AvrtCase::UnreadableIndex)?;
     let asked = u32::from_le_bytes(asked);
     let (entry, task) = ctx.dll().tasks.entry(thread, task_of(&task), asked, |id| ctx.core().records.thread(id).is_some()).map_err(|case| unsupported(API, case))?;
     let (group, fresh, task) = match (entry, task) {
@@ -236,7 +232,7 @@ fn av_set_mm_thread_characteristics_a(ctx: &mut Ctx<'_, '_, Avrt>, (name, index)
         (Entry::Fails(error), _) => return ctx.fail(error, 0),
     };
     if fresh {
-        abi::write_u32(process, ctx.env(), Va::new(index), group).or_unsupported(API, AvrtCase::UnreadableIndex)?;
+        abi::write_u32(process, ctx.env(), index.va(), group).or_unsupported(API, AvrtCase::UnreadableIndex)?;
     }
     let handle = ctx.dll_mut().tasks.join(thread, task, group).map_err(|case| unsupported(API, case))?;
     ctx.parts().1.records.lend_priority(thread, task.priority()).ok_or(state("仕事に入るスレッドの記録が無い"))?;
@@ -252,10 +248,10 @@ fn av_set_mm_thread_characteristics_a(ctx: &mut Ctx<'_, '_, Avrt>, (name, index)
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Avrt>, (u32,)) -> Result<Reply, End>)]
-fn av_revert_mm_thread_characteristics(ctx: &mut Ctx<'_, '_, Avrt>, (handle,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Avrt>, (TaskHandle,)) -> Result<Reply, End>)]
+fn av_revert_mm_thread_characteristics(ctx: &mut Ctx<'_, '_, Avrt>, (handle,): (TaskHandle,)) -> Result<Reply, End> {
     let thread = caller(ctx, ctx.thread())?;
-    if !ctx.dll_mut().tasks.part(thread, handle).map_err(|case| unsupported("AvRevertMmThreadCharacteristics", case))? {
+    if !ctx.dll_mut().tasks.part(thread, handle.get()).map_err(|case| unsupported("AvRevertMmThreadCharacteristics", case))? {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
     ctx.parts().1.records.return_priority(thread).ok_or(state("仕事から抜けるスレッドの記録が無い"))?;
@@ -276,6 +272,42 @@ mod tests {
         assert_eq!(task_of(b"games"), Name::Registered);
         for absent in [&b""[..], b"No Such Task", b"Pro Audio "] {
             assert_eq!(task_of(absent), Name::Absent);
+        }
+    }
+
+    proptest::proptest! {
+        /// どの順で入っては抜けても、スレッドは一つの組にしか入らず、ハンドルは渡したスレッドだけが一度だけ外せる。
+        #[test]
+        fn handles_follow_a_model(steps in proptest::collection::vec((0u32..4, proptest::bool::ANY, 0usize..8), 0..64)) {
+            let mut tasks = Tasks::default();
+            let mut given: Vec<u32> = Vec::new();
+            let mut live = std::collections::BTreeMap::new();
+            for (thread, enter, pick) in steps {
+                if enter {
+                    let entry = tasks.entry(thread, Name::Known(Task::ProAudio), 0, |_| true);
+                    if live.values().any(|&member| member == thread) {
+                        proptest::prop_assert_eq!(entry, Ok((Entry::Fails(WinError::THREAD_ALREADY_IN_TASK), Some(Task::ProAudio))));
+                    } else if let Ok((Entry::Joins { group, .. }, _)) = entry {
+                        let handle = tasks.join(thread, Task::ProAudio, group);
+                        proptest::prop_assert!(handle.is_ok_and(|handle| handle != 0 && !given.contains(&handle)));
+                        given.extend(handle);
+                        live.extend(handle.map(|handle| (handle, thread)));
+                    } else {
+                        proptest::prop_assert!(false, "入れるはずのスレッドが入れない: {:?}", entry);
+                    }
+                } else if let Some(&handle) = given.get(pick) {
+                    let expected = match live.get(&handle) {
+                        None => Ok(false),
+                        Some(&owner) if owner != thread => Err(AvrtCase::OtherThreadsHandle),
+                        Some(_) => Ok(true),
+                    };
+                    proptest::prop_assert_eq!(tasks.part(thread, handle), expected);
+                    if expected == Ok(true) {
+                        live.remove(&handle);
+                    }
+                }
+                proptest::prop_assert_eq!(tasks.enrolled(thread), live.values().any(|&member| member == thread));
+            }
         }
     }
 

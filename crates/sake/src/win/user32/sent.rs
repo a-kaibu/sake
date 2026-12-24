@@ -18,6 +18,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Lresult, Reserved};
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalSpec, ThreadId, WaitMode, WaitStart};
 
 use super::api::WM_USER;
@@ -68,7 +69,6 @@ impl Sender {
     /// - 後: [`Sender::Waiting`] は [`SenderKind::Waiting`]、[`Sender::Notify`] は [`SenderKind::Notify`] @test(sake::guests notify::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Sender) -> SenderKind)]
     #[must_use]
     pub const fn kind(self) -> SenderKind {
         match self {
@@ -93,7 +93,6 @@ pub struct Sending {
 /// - 後: 同じプロセスならどの番号も真。別のプロセスなら WM_USER 以上だけ真 @kani(user_cross_process_message)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, bool) -> bool)]
 pub(crate) const fn sendable(message: u32, same_process: bool) -> bool {
     same_process || message >= WM_USER
 }
@@ -218,13 +217,6 @@ pub(crate) fn answered(user: &mut User, env: &mut Env<'_>, sender: ThreadId) -> 
 
 /// 受け手のスレッドが終わった: 手続きへ渡す前と渡している間の送られたメッセージの送り手へ 0 を答える。送り手が終われば
 /// 待ちを忘れる。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 終わったスレッドの列の、答えを返す送る段と答えている途中の送り手へ 0 を答え、終わったスレッドの待ちを忘れる (待つ資源は
-///   プロセスが生きていれば (`alive`) 放し、終わっていれば kome がプロセスとともに放す)
-/// - 変える: env, user
-/// - 失敗: 変えうる env, user — 途中まで答えて止まる
 pub(crate) fn thread_exited(user: &mut User, env: &mut Env<'_>, thread: ThreadId, queue: Option<&Queue>, alive: bool) -> Result<(), End> {
     if let Some(sending) = user.sending.remove(&thread)
         && alive
@@ -245,7 +237,7 @@ pub(crate) fn thread_exited(user: &mut User, env: &mut Env<'_>, thread: ThreadId
     for step in queue.incoming() {
         match step {
             Step::Send(Send { check: Check::Reply(sender), .. }) => senders.push(*sender),
-            Step::Send(_) | Step::Focus(_) | Step::FocusIfNone(_) | Step::FocusActivated(_) | Step::FocusBeforePaint(_) | Step::Unfocus | Step::DropFocus | Step::CarryShown(_) | Step::SameClient { .. } | Step::AskIcons(_) | Step::LoadIcons | Step::Accelerate(_, _) | Step::Dialog { .. } | Step::Repaint(_) | Step::Paint(_) | Step::Painted(_) | Step::Effect(_) | Step::Succeed | Step::Error(_) => {}
+            Step::Send(_) | Step::Focus(_) | Step::FocusIfNone(_) | Step::FocusActivated(_) | Step::FocusBeforePaint(_) | Step::Unfocus | Step::DropFocus | Step::CarryShown(_) | Step::SameClient { .. } | Step::AskIcons(_) | Step::LoadIcons | Step::Accelerate(_, _) | Step::Repaint(_) | Step::Paint(_) | Step::Painted(_) | Step::Dialog { .. } | Step::Effect(_) | Step::Quiet(_) | Step::Succeed | Step::Error(_) => {}
         }
     }
     for sender in senders {
@@ -296,7 +288,6 @@ pub(super) fn notify_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static str
 /// - 後: 送り手が無ければ ISMEX_NOSEND (0)、SendNotifyMessageA なら ISMEX_NOTIFY (2)、SendMessageA なら ISMEX_SEND (1) で、先に答えていれば ISMEX_REPLIED (8) も (guest/notify.golden の in_send_ex、guest/queuestat.golden の sent.handled) @kani(user_in_send_ex) @test(sake::guests notify::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(Option<(SenderKind, bool)>) -> u32)]
 pub(crate) const fn in_send_ex(innermost: Option<(SenderKind, bool)>) -> u32 {
     match innermost {
         None => 0,
@@ -315,10 +306,10 @@ pub(crate) const fn in_send_ex(innermost: Option<(SenderKind, bool)>) -> u32 {
 /// - 失敗: 変えうる ctx — 読むだけで、何も書かずに抜ける
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn in_send_message_ex(ctx: &mut Ctx<'_, '_, User>, (reserved,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Reserved,)) -> Result<Reply, End>)]
+fn in_send_message_ex(ctx: &mut Ctx<'_, '_, User>, (reserved,): (Reserved,)) -> Result<Reply, End> {
     const API: &str = "InSendMessageEx";
-    if reserved != 0 {
+    if reserved.0 != 0 {
         return Err(unsupported(API, User32Case::InSendMessageExReserved));
     }
     let thread = ctx.thread();
@@ -335,15 +326,15 @@ fn in_send_message_ex(ctx: &mut Ctx<'_, '_, User>, (reserved,): (u32,)) -> Resul
 /// - 失敗: 変えうる ctx — 答えたと覚えた後で起こせずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn reply_message(ctx: &mut Ctx<'_, '_, User>, (result,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Lresult,)) -> Result<Reply, End>)]
+fn reply_message(ctx: &mut Ctx<'_, '_, User>, (result,): (Lresult,)) -> Result<Reply, End> {
     let thread = ctx.thread();
     match ctx.dll_mut().queues.get_mut(&thread).and_then(|queue| queue.replying.reply()) {
         None => Ok(Reply::Return(FALSE)),
         Some(Sender::Notify) => Err(unsupported("ReplyMessage", User32Case::ReplyToNotify)),
         Some(Sender::Waiting(sender)) => {
             let (user, _, env) = ctx.parts();
-            answer(user, env, sender, result)?;
+            answer(user, env, sender, result.0)?;
             Ok(Reply::Return(TRUE))
         }
     }

@@ -6,6 +6,7 @@
 //! - 無い番号と名前は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。
 //! - 上から下の DIB (負の高さ) は NULL で、最後のエラーは変えない。
 
+use crate::win::args::Hinstance;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -35,13 +36,13 @@ const HEAD: u32 = 52;
 /// - 失敗: 変えうる ctx — 名前・中身を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn load_bitmap_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
+fn load_bitmap_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name): (Hinstance, Va)) -> Result<Reply, End> {
     const API: &str = "LoadBitmapA";
-    if hinst == 0 {
+    if hinst.0 == 0 {
         return Err(unsupported(API, User32Case::NullInstanceSystemImage));
     }
-    let (module, key) = match super::rescursor::resource_key(ctx, API, [hinst, name])? {
+    let (module, key) = match super::rescursor::resource_key(ctx, API, (hinst, name))? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };

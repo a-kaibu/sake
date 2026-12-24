@@ -1,0 +1,20 @@
+// guest/richja.c の資源: 書体が試験の書体 (guest/sakedlg.h) の、押しボタンだけのダイアログと、プロセスの
+// ANSI コードページを日本語 (932) にする宣言 (Windows Server 2022 から後の activeCodePage)。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+
+RICHDLG DIALOG 27, 47, 347, 100
+STYLE 0x90ca08c0
+CAPTION "Sake Japanese log"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "OK", 1, "Button", 0x50010001, 211, 80, 60, 14
+END
+
+1 24
+BEGIN
+    "<assembly xmlns=""urn:schemas-microsoft-com:asm.v1"" manifestVersion=""1.0""><application><windowsSettings>"
+    "<activeCodePage xmlns=""http://schemas.microsoft.com/SMI/2019/WindowsSettings"">ja-JP</activeCodePage>"
+    "</windowsSettings></application></assembly>"
+END

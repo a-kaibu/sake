@@ -11,6 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{WsaVersion};
 use crate::win::cases::Ws2_32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
@@ -63,7 +64,6 @@ pub struct Negotiated {
 /// - 後: 0.0 は扱えず 2.2 として書く。1.1 は 1.1 とソケットの最大数 0x7FFF・UDP の 0xFFBB。2.0・2.2 は頼んだ版、3.3 は 2.2 で、最大数は 0 (guest/wsastart.golden の start.*) @test(sake::guests wsastart::the_default_host_matches_windows) @kani(ws2_startup_versions)
 ///
 /// 篩型で絞らない: 版はどの値でも (表と比べるだけ)
-#[flux_rs::spec(fn(u16) -> Option<Negotiated>)]
 pub const fn negotiate(requested: u16) -> Option<Negotiated> {
     match requested {
         0x0000 => Some(Negotiated { version: HIGHEST, max_sockets: 0, max_udp: 0, supported: false }),
@@ -83,12 +83,12 @@ pub const fn negotiate(requested: u16) -> Option<Negotiated> {
 /// - 失敗: 変えうる ctx — WSADATA を書く途中で止まる (始めた数は書いた後で足す)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32, u32)) -> Result<Reply, End>)]
-fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (WsaVersion, Va)) -> Result<Reply, End>)]
+fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (WsaVersion, Va)) -> Result<Reply, End> {
     const API: &str = "WSAStartup";
-    let [low, high, ..] = requested.to_le_bytes();
+    let [low, high, ..] = requested.0.to_le_bytes();
     let Some(negotiated) = negotiate(u16::from_le_bytes([low, high])) else { return Err(unsupported(API, Ws2_32Case::UnmeasuredWinsockVersion)) };
-    if data == 0 {
+    if data.get() == 0 {
         return Err(unsupported(API, Ws2_32Case::NullWsaData));
     }
     let [v0, v1] = negotiated.version.to_le_bytes();
@@ -97,7 +97,7 @@ fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (u32, u32)) -> 
     head.extend_from_slice(DESCRIPTION);
     let [s0, s1] = negotiated.max_sockets.to_le_bytes();
     let [u0, u1] = negotiated.max_udp.to_le_bytes();
-    let base = Va::new(data);
+    let base = data;
     let process = ctx.core().process;
     for (at, bytes) in [(0, head), (STATUS_AT, STATUS.to_vec()), (LIMITS_AT, vec![s0, s1, u0, u1])] {
         abi::write_bytes(process, ctx.env(), base.wrapping_add(at), &bytes).or_unsupported(API, Ws2_32Case::UnwritableWsaData)?;

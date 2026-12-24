@@ -9,7 +9,7 @@ const TRACKING: Real = Real::from_bits(0x3f83_d70a);
 /// 太字を作るときに広げる幅の、em に対する割合 (0.02)。
 const EMBOLDENED: Real = Real::from_bits(0x3ca3_d70a);
 /// 行に割り付ける測り方の、em の細かさ (2048)。
-const GRID: Real = Real::from_bits(0x4500_0000);
+pub(super) const GRID: Real = Real::from_bits(0x4500_0000);
 /// em が細かさと同じ書体。
 const GRID_EM: u16 = 2048;
 /// 字を足すだけの測り方の、左右の余白の em に対する割合 (1/6)。
@@ -82,6 +82,8 @@ pub(super) enum Rows {
 pub(super) struct Size {
     /// 左・上・幅・高さ。
     pub(super) bounds: [Real; 4],
+    /// 長方形で切らない左と上。
+    pub(super) corner: [Real; 2],
     /// 入った字の数。
     pub(super) letters: usize,
     /// 行の数。
@@ -90,7 +92,7 @@ pub(super) struct Size {
 
 impl Size {
     /// 文章の無い答え。
-    pub(super) const NONE: Size = Size { bounds: [Real::ZERO; 4], letters: 0, lines: 0 };
+    pub(super) const NONE: Size = Size { bounds: [Real::ZERO; 4], corner: [Real::ZERO; 2], letters: 0, lines: 0 };
 }
 
 /// 一番近い整数 (同じ近さなら大きい方)。
@@ -99,8 +101,7 @@ impl Size {
 /// - 後: NaN と 32 ビットに入らない数は -2^31 @test(sake::guests gdipsize::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも
-#[flux_rs::spec(fn(Real) -> i32)]
-fn whole(value: Real) -> i32 {
+pub(super) fn whole(value: Real) -> i32 {
     value.to_int().cast_signed()
 }
 
@@ -143,8 +144,7 @@ impl Ruler {
     /// - 後: em の大きさを掛けてから em で割った数 @test(sake::guests gdipsize::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 長さはどの値でも
-    #[flux_rs::spec(fn(&Self, i32) -> Real)]
-    fn world(&self, units: i32) -> Real {
+    pub(super) fn world(&self, units: i32) -> Real {
         Real::from_int(units) * self.size / self.em()
     }
 
@@ -152,7 +152,7 @@ impl Ruler {
     ///
     /// # 契約
     /// - 後: 2048 を em の大きさで割った数 @test(sake::guests gdipsize::the_default_host_matches_windows)
-    fn fineness(&self) -> Real {
+    pub(super) fn fineness(&self) -> Real {
         GRID / self.size
     }
 
@@ -162,7 +162,6 @@ impl Ruler {
     /// - 後: 掛ける順まで Windows と同じ数 @test(sake::guests gdipsize::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 長さはどの値でも
-    #[flux_rs::spec(fn(&Self, i32) -> Real)]
     fn fine(&self, units: i32) -> Real {
         Real::from_int(units) * (self.size / self.em() * self.fineness())
     }
@@ -173,7 +172,6 @@ impl Ruler {
     /// - 後: 太字でなければそのままの幅 @test(sake::guests gdipsize::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも
-    #[flux_rs::spec(fn(&Self, Advance) -> i32)]
     fn emboldened(&self, width: Advance) -> i32 {
         i32::from(width.units).saturating_add(if width.bold { whole(self.em() * EMBOLDENED) } else { 0 })
     }
@@ -184,7 +182,6 @@ impl Ruler {
     /// - 後: 太字の幅を足してから、字の間を広げて丸めた幅 @test(sake::guests gdipsize::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも
-    #[flux_rs::spec(fn(&Self, Advance) -> i32)]
     pub(super) fn summed(&self, width: Advance) -> i32 {
         whole(Real::from_int(self.emboldened(width)) * self.tracking())
     }
@@ -195,7 +192,6 @@ impl Ruler {
     /// - 後: em が 2048 の書体の太字は丸める前に、他の書体の太字は丸めた後に広げた幅 @test(sake::guests gdipsize::the_default_host_matches_windows) @test(sake::guests gdiplay::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも
-    #[flux_rs::spec(fn(&Self, Advance, bool) -> i64)]
     pub(super) fn laid(&self, width: Advance, tracked: bool) -> i64 {
         let tracking = if tracked { self.tracking() } else { Real::ONE };
         if self.cells.em == GRID_EM {
@@ -211,7 +207,6 @@ impl Ruler {
     /// - 後: 丸めた長さ。NaN と 32 ビットに入らない数は -2^31 @test(sake::guests gdipmeas::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&Self, Real) -> i32)]
     pub(super) fn gridded(&self, value: Real) -> i32 {
         whole(value * self.fineness())
     }
@@ -230,7 +225,6 @@ impl Ruler {
     /// - 後: 幅が 0 に丸まるか、負でない測れない数なら限らない。負なら一字も入らない。他は左右の余白を除いた、0 以上の幅 @kani(gdiplus_text_rooms) @test(sake::guests gdipmeas::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&Self, Real) -> Room)]
     pub(super) fn room(&self, width: Real) -> Room {
         match self.gridded(width) {
             0 => Room::Free,
@@ -246,8 +240,7 @@ impl Ruler {
     /// - 後: 活字の並べ方なら 0、他は 682 @test(sake::guests gdipsize::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 二つの決まった数
-    #[flux_rs::spec(fn(&Self) -> i32)]
-    const fn margins(&self) -> i32 {
+    pub(super) const fn margins(&self) -> i32 {
         if self.typographic { 0 } else { LAID_MARGINS }
     }
 
@@ -257,8 +250,7 @@ impl Ruler {
     /// - 後: 書体の行の高さを丸めた数 @test(sake::guests gdipsize::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 高さは書体の値でどの値でも
-    #[flux_rs::spec(fn(&Self) -> i32)]
-    fn line(&self) -> i32 {
+    pub(super) fn line(&self) -> i32 {
         whole(self.fine(i32::from(self.cells.line)))
     }
 
@@ -269,7 +261,6 @@ impl Ruler {
     /// - 後: 高さが正の測れる数なら、`rows` の決め方で入る行の数 @test(sake::guests gdipmeas::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 高さはゲストの値でどの値でも
-    #[flux_rs::spec(fn(&Self, Real, Rows) -> Option<usize>)]
     pub(super) fn rows(&self, height: Real, rows: Rows) -> Option<usize> {
         let units = self.gridded(height);
         if !Real::ZERO.below(height) || units < 0 {
@@ -284,6 +275,14 @@ impl Ruler {
         count.and_then(|count| usize::try_from(count).ok())
     }
 
+    /// 字を足すだけの測り方の、左か右の余白。
+    ///
+    /// # 契約
+    /// - 後: 活字の並べ方なら 0、他は em の 1/6 @test(sake::guests gdipsize::the_default_host_matches_windows)
+    pub(super) fn margin(&self) -> Real {
+        if self.typographic { Real::ZERO } else { self.size * MARGIN }
+    }
+
     /// 字を足すだけの測り方の答え。`widths` は字ごとの [`Ruler::summed`] の幅、`blanks` はそのうち数えない終わりの空白の数。
     ///
     /// # 契約
@@ -291,10 +290,9 @@ impl Ruler {
     /// - 後: 幅の和に余白を足し、終わりの空白を一つずつ引いた一行 @test(sake::guests gdipsize::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも
-    #[flux_rs::spec(fn(&Self, &[i32], usize, Place, bool) -> Option<Size>)]
     pub(super) fn sum(&self, widths: &[i32], blanks: usize, place: Place, fitting: bool) -> Option<Size> {
         let [left, top, width, height] = place.rect;
-        let margin = if self.typographic { Real::ZERO } else { self.size * MARGIN };
+        let margin = self.margin();
         let mut inked = self.world(widths.iter().fold(0_i32, |sum, width| sum.wrapping_add(*width)));
         if fitting && Real::ZERO.below(width) && width.below(inked + margin + margin) {
             return None;
@@ -305,6 +303,7 @@ impl Ruler {
         let used = inked + margin + margin;
         let tall = self.world(i32::from(self.cells.ascent).saturating_add(i32::from(self.cells.descent))) + self.padding();
         let mut bounds = [aligned(left, width - used, place.align), aligned(top, height - tall, place.line_align), used, tall];
+        let corner = [bounds[0], bounds[1]];
         if place.clips {
             if Real::ZERO.below(width) && width.below(used) {
                 bounds = [left, bounds[1], width, bounds[3]];
@@ -313,7 +312,24 @@ impl Ruler {
                 bounds = [bounds[0], bounds[1], bounds[2], height];
             }
         }
-        Some(Size { bounds, letters: widths.len(), lines: 1 })
+        Some(Size { bounds, corner, letters: widths.len(), lines: 1 })
+    }
+
+    /// 余白の他の幅が `width` の行の、長方形の左から余白の始まりまでの長さ。どちらも行に割り付ける細かさ。
+    ///
+    /// # 契約
+    /// - 拒む: 長さが 32 ビットに入らなければ `None`
+    /// - 後: 余った長さを、行の向きの位置の分だけ 0 の方へ丸めた数。限らない幅は 0 とみなす @test(sake::guests gdipmeas::the_default_host_matches_windows) @test(sake::guests gdipstr::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも
+    pub(super) fn shift(&self, width: i64, place: Place) -> Option<i32> {
+        let [_, _, across, _] = place.rect;
+        let given = match self.room(across) {
+            Room::Free => 0,
+            Room::Of(_) | Room::Nothing => self.gridded(across),
+        };
+        let spare = i64::from(given).checked_sub(width)?.checked_sub(i64::from(self.margins()))?;
+        i32::try_from(i64::from(place.align).checked_mul(spare)?.wrapping_div(2)).ok()
     }
 
     /// 行に割り付けた `fit` の答え。`None` なら負の幅で一字も入らない。
@@ -323,21 +339,12 @@ impl Ruler {
     /// - 後: 左右の余白を足した最も広い行の幅と、行の高さの和に余白を足した高さ @test(sake::guests gdipsize::the_default_host_matches_windows) @test(sake::guests gdipmeas::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 長さはどの値でも
-    #[flux_rs::spec(fn(&Self, Option<Fit>, Place) -> Option<Size>)]
     pub(super) fn boxed(&self, fit: Option<Fit>, place: Place) -> Option<Size> {
         let [left, top, width, height] = place.rect;
-        let given = match self.room(width) {
-            Room::Free => 0,
-            Room::Of(_) | Room::Nothing => self.gridded(width),
-        };
         let shown = fit.filter(|fit| fit.lines > 0);
-        let used = match shown {
-            Some(fit) => i32::try_from(fit.width).ok()?.checked_add(self.margins())?,
-            None => 0,
-        };
-        let shift = match shown {
-            Some(_) => i32::try_from(i64::from(place.align).checked_mul(i64::from(given).checked_sub(i64::from(used))?)?.wrapping_div(2)).ok()?,
-            None => 0,
+        let (used, shift) = match shown {
+            Some(fit) => (i32::try_from(fit.width).ok()?.checked_add(self.margins())?, self.shift(fit.width, place)?),
+            None => (0, 0),
         };
         let fineness = self.fineness();
         let (start, end) = (Real::from_int(shift) / fineness, Real::from_int(shift.checked_add(used)?) / fineness);
@@ -347,6 +354,7 @@ impl Ruler {
             None => Real::ZERO,
         };
         let mut bounds = [left + start, aligned(top, height - tall, place.line_align), wide, tall];
+        let corner = [bounds[0], bounds[1]];
         if place.clips {
             if Real::ZERO.below(width) && width.below(wide) {
                 bounds = [left, bounds[1], width, bounds[3]];
@@ -355,7 +363,7 @@ impl Ruler {
                 bounds = [bounds[0], top, bounds[2], height];
             }
         }
-        Some(Size { bounds, letters: fit.map_or(0, |fit| fit.letters), lines: fit.map_or(0, |fit| fit.lines) })
+        Some(Size { bounds, corner, letters: fit.map_or(0, |fit| fit.letters), lines: fit.map_or(0, |fit| fit.lines) })
     }
 }
 
@@ -365,7 +373,6 @@ impl Ruler {
 /// - 後: 0 は始まりのまま、1 は余りの半分、2 は余りだけ後ろ @test(sake::guests gdipsize::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも
-#[flux_rs::spec(fn(Real, Real, u32) -> Real)]
 fn aligned(start: Real, spare: Real, align: u32) -> Real {
     match align {
         0 => start,

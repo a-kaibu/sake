@@ -9,12 +9,12 @@
 //! - CRYPT_STRING_HASHDATA は、データの代わりにその SHA-1 を書く。
 //! - CRYPT_STRING_PERCENTESCAPE は BASE64 と見出しの書式の `+`・`/`・`=` を `%2B`・`%2F`・`%3D` にし、BASE64_ANY などでは何も変えない。
 
+use crate::win::args::{DataLength, Flags};
 use sha1::{Digest, Sha1};
 
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::crypt32::base64::{self, Alphabet};
 use crate::win::crypt32::hex::{self, Columns};
@@ -74,7 +74,6 @@ struct Style {
 /// - 後: 下位の値の書式と、NOCRLF なら空・NOCR なら LF・他は CR LF の行の終わり @kani(crypt_encode_styles) @test(sake::guests cryptenc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (断るか書式を返すだけ)
-#[flux_rs::spec(fn(u32) -> Result<Style, WinError>)]
 const fn style(flags: u32) -> Result<Style, WinError> {
     let percent = flags & PERCENT_ESCAPE != 0;
     let format = flags & !(NO_CRLF | NO_CR | HASH_DATA | PERCENT_ESCAPE);
@@ -138,7 +137,6 @@ impl Pieces {
     /// - 後: 字は `capacity` 個まで。長さは `capacity` か、切れて良い部分が全て入っていれば終わりの 0 を含む長さ @kani(crypt_short_pieces) @test(sake::guests cryptenc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, usize) -> (Vec<u8>, usize))]
     fn short(&self, capacity: usize) -> (Vec<u8>, usize) {
         let mut placed = 0usize;
         let mut ended = false;
@@ -173,7 +171,6 @@ impl Pieces {
 /// - 後: 三つの字は `%2B`・`%2F`・`%3D`、他はそのまま @test(sake::guests cryptenc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
 fn percent_escaped(text: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(text.len());
     for unit in text {
@@ -193,7 +190,6 @@ fn percent_escaped(text: &[u8]) -> Vec<u8> {
 /// - 後: 書式の文字列と、足りない入れ物での切れ方 @test(sake::guests cryptenc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8], Style) -> Pieces)]
 fn pieces(data: &[u8], style: Style) -> Pieces {
     let mut out = Pieces::default();
     let base64 = |alphabet| {
@@ -272,8 +268,8 @@ fn hex_lines(out: &mut Pieces, data: &[u8], columns: Columns, eol: &[u8]) {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Crypt32>, (Va, u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn binary_to_string_a(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, u32, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Crypt32>, (Va, DataLength, Flags, Va, Va)) -> Result<Reply, End>)]
+fn binary_to_string_a(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, DataLength, Flags, Va, Va)) -> Result<Reply, End> {
     binary_to_string(ctx, "CryptBinaryToStringA", Encoding::Ansi, args)
 }
 
@@ -286,8 +282,8 @@ fn binary_to_string_a(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, u32, u32, u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Crypt32>, (Va, u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn binary_to_string_w(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, u32, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Crypt32>, (Va, DataLength, Flags, Va, Va)) -> Result<Reply, End>)]
+fn binary_to_string_w(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, DataLength, Flags, Va, Va)) -> Result<Reply, End> {
     binary_to_string(ctx, "CryptBinaryToStringW", Encoding::Wide, args)
 }
 
@@ -300,15 +296,15 @@ fn binary_to_string_w(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, u32, u32, u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Crypt32>, &str, Encoding, (Va, u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn binary_to_string(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding: Encoding, (data, size, flags, text, length): (Va, u32, u32, u32, Va)) -> Result<Reply, End> {
-    if data.get() == 0 || size == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Crypt32>, &str, Encoding, (Va, DataLength, Flags, Va, Va)) -> Result<Reply, End>)]
+fn binary_to_string(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding: Encoding, (data, size, flags, text, length): (Va, DataLength, Flags, Va, Va)) -> Result<Reply, End> {
+    if data.get() == 0 || size.0 == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let style = match style(flags) {
+    let style = match style(flags.0) {
         Ok(style) => style,
         Err(error) => {
-            if text == 0
+            if text.get() == 0
                 && let Err(reply) = ctx.write_or_raise(length, &[0; 4])?
             {
                 return Ok(reply);
@@ -316,15 +312,14 @@ fn binary_to_string(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding:
             return ctx.fail(error, FALSE);
         }
     };
-    let at = ctx.at();
-    let bytes = match abi::read_vec(ctx.process(), ctx.env(), data, host_len(size)).or_raise(at)? {
+    let bytes = match ctx.read_vec_or_raise(data, host_len(size.0))? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
-    let made = if flags & HASH_DATA == 0 { pieces(&bytes, style) } else { pieces(&Sha1::digest(&bytes), style) };
+    let made = if flags.0 & HASH_DATA == 0 { pieces(&bytes, style) } else { pieces(&Sha1::digest(&bytes), style) };
     let binary = style.form == Form::Binary;
     let needed = made.text.len().saturating_add(usize::from(!binary));
-    if text == 0 {
+    if text.get() == 0 {
         return answer(ctx, length, needed, None);
     }
     let capacity = match ctx.read_or_raise::<u32>(length)? {
@@ -337,7 +332,7 @@ fn binary_to_string(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding:
             Encoding::Wide => answer(ctx, length, made.short(capacity).1, Some(WinError::MORE_DATA)),
             Encoding::Ansi => {
                 let (bytes, count) = made.short(capacity);
-                match ctx.write_or_raise(Va::new(text), &bytes)? {
+                match ctx.write_or_raise(text, &bytes)? {
                     Ok(()) => answer(ctx, length, count, Some(WinError::MORE_DATA)),
                     Err(reply) => Ok(reply),
                 }
@@ -350,10 +345,10 @@ fn binary_to_string(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding:
         out.push(0);
     }
     // 旗の無い W の BINARY は、データのバイトをそのまま写す。
-    if encoding == Encoding::Wide && !(binary && flags & (HASH_DATA | PERCENT_ESCAPE) == 0) {
+    if encoding == Encoding::Wide && !(binary && flags.0 & (HASH_DATA | PERCENT_ESCAPE) == 0) {
         out = needs::widened(ctx, api, &out)?.iter().flat_map(|unit| unit.to_le_bytes()).collect();
     }
-    match ctx.write_or_raise(Va::new(text), &out)? {
+    match ctx.write_or_raise(text, &out)? {
         Ok(()) => answer(ctx, length, count, None),
         Err(reply) => Ok(reply),
     }

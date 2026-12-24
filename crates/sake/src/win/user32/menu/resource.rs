@@ -9,6 +9,7 @@
 //! - 種類の 0x0004 は右寄せ (MFT_RIGHTJUSTIFY) と読む (guest/menuflag.golden)。持ち主が描く項目のデータは名前の番地で、古い形では名前が付かない。
 //! - 名前の空の項目は名前の無い項目 (区切り) になる。
 
+use crate::win::args::Hinstance;
 use super::item::{Fields, KINDS, Kind, Label, MFS_CHECKED, MFS_DISABLED, MFS_GRAYED, MFT_BITMAP, MFT_OWNERDRAW, MFT_RIGHTJUSTIFY, MFT_RIGHTORDER, ItemState};
 use super::{Item, Menu, Menus};
 use crate::end::End;
@@ -61,7 +62,6 @@ impl Form {
     /// - 後: 0 は古い形、1 は拡張の形 @kani(menu_template_words) @test(sake::guests menuload::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 版はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(u16) -> Option<Form>)]
     const fn of(version: u16) -> Option<Form> {
         match version {
             0 => Some(Form::Old),
@@ -91,7 +91,6 @@ impl Header {
     /// - 後: 渡したとおりの欄。持ち主が描く項目のデータは名前の番地 @test(sake::guests menuodd::the_default_host_matches_windows) @test(sake::guests menuload::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self, Option<u32>, Option<Vec<u16>>, u32) -> Fields)]
     fn fields(self, id: Option<u32>, text: Option<Vec<u16>>, at: u32) -> Fields {
         let data = self.kind.has(MFT_OWNERDRAW).then_some(at);
         Fields { id, kind: Some(self.kind), state: Some(self.state), text: Some(Label::of(text)), data, ..Fields::default() }
@@ -105,7 +104,6 @@ impl Header {
 /// - 後: 旗のとおりの見出し @kani(menu_template_words) @test(sake::guests menuload::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Option<Header>)]
 fn old_header(flags: u32) -> Option<Header> {
     const STATES: u32 = MFS_GRAYED | MFS_DISABLED | MFS_CHECKED;
     if flags & !(KINDS | STATES | MF_POPUP | MF_END) != 0 {
@@ -121,7 +119,6 @@ fn old_header(flags: u32) -> Option<Header> {
 /// - 後: 欄のとおりの見出し @kani(menu_template_words) @test(sake::guests menuload::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<Header>)]
 fn extended_header(kind: u32, state: u32, info: u32) -> Option<Header> {
     if info & !(HAS_SUBMENU | MF_END) != 0 {
         return None;
@@ -136,7 +133,6 @@ fn extended_header(kind: u32, state: u32, info: u32) -> Option<Header> {
 /// - 後: 渡したとおりの見出し。ビットマップの種類のビット (0x0004) は右寄せと読む @kani(menu_template_words) @test(sake::guests menuflag::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32, u32, bool, bool) -> Option<Header>)]
 fn header(kind: u32, state: u32, popup: bool, last: bool) -> Option<Header> {
     let right = if kind & MFT_BITMAP == 0 { 0 } else { MFT_RIGHTJUSTIFY };
     let kind = Kind::of(kind & !MFT_BITMAP | right).filter(|kind| !kind.has(MFT_RIGHTORDER))?;
@@ -220,7 +216,6 @@ impl Reader<'_> {
     /// - 後: 雛形の番地に、読む位置を足したもの @test(sake::guests menuload::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Self) -> Result<u32, End>)]
     fn here(&self) -> Result<u32, End> {
         let at = u32::try_from(self.at).map_err(|_| unsupported(self.api, User32Case::BrokenMenuResource))?;
         Ok(self.base.wrapping_add(at))
@@ -325,8 +320,8 @@ fn build(menus: &mut Menus, api: &'static str, base: u32, bytes: &[u8]) -> Resul
 /// - 失敗: 変えうる ctx — 名前を読む途中か、[`load`] の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 2]) -> Result<Reply, End>)]
-fn load_menu_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
+fn load_menu_a(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance, Va)) -> Result<Reply, End> {
     const API: &str = "LoadMenuA";
     match resource_key(ctx, API, args)? {
         Ok((module, key)) => load(ctx, API, module, &key),
@@ -341,8 +336,8 @@ fn load_menu_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End
 /// - 失敗: 変えうる ctx — 名前を読む途中か、[`load`] の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 2]) -> Result<Reply, End>)]
-fn load_menu_w(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
+fn load_menu_w(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance, Va)) -> Result<Reply, End> {
     const API: &str = "LoadMenuW";
     match wide_resource_key(ctx, API, args)? {
         Ok((module, key)) => load(ctx, API, module, &key),
@@ -374,9 +369,9 @@ fn load(ctx: &mut Ctx<'_, '_, User>, api: &'static str, module: u32, key: &Key) 
 /// - 失敗: 変えうる ctx — [`indirect`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn load_menu_indirect_a(ctx: &mut Ctx<'_, '_, User>, (template,): (u32,)) -> Result<Reply, End> {
-    indirect(ctx, "LoadMenuIndirectA", template)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn load_menu_indirect_a(ctx: &mut Ctx<'_, '_, User>, (template,): (Va,)) -> Result<Reply, End> {
+    indirect(ctx, "LoadMenuIndirectA", template.get())
 }
 
 /// # 契約
@@ -386,9 +381,9 @@ fn load_menu_indirect_a(ctx: &mut Ctx<'_, '_, User>, (template,): (u32,)) -> Res
 /// - 失敗: 変えうる ctx — [`indirect`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn load_menu_indirect_w(ctx: &mut Ctx<'_, '_, User>, (template,): (u32,)) -> Result<Reply, End> {
-    indirect(ctx, "LoadMenuIndirectW", template)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn load_menu_indirect_w(ctx: &mut Ctx<'_, '_, User>, (template,): (Va,)) -> Result<Reply, End> {
+    indirect(ctx, "LoadMenuIndirectW", template.get())
 }
 
 /// メモリの雛形 `template` からメニューを作る。

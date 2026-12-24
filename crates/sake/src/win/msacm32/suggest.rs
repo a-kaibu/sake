@@ -2,6 +2,7 @@
 //!
 //! 管理は、元の形式を扱う駆動部に順に聞き、初めに勧めたものを写す。勧め方は駆動部ごとに違う ([`offer`])。
 
+use crate::win::args::{AcmHandle, DataLength, Flags};
 use super::{Msacm32, own};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Place, every, load, searched, touch};
 use super::format::{Adpcm, Codec, Fields, Format, TAG_ALAW, TAG_GSM, TAG_IMA, TAG_MPEG, TAG_MS, TAG_PCM, TAG_ULAW, bits, channels};
@@ -57,7 +58,6 @@ enum Style {
 /// - 後: PCM でない形式の種類で決まる @test(sake::guests acmadmin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 実機の語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&AcmDriver) -> Style)]
 fn style(driver: &AcmDriver) -> Style {
     if driver.handles(TAG_IMA) {
         Style::Adpcm(Codec::Ima)
@@ -98,7 +98,6 @@ impl Wish {
     /// - 後: 決めた欄が全て同じなら真 @kani(acm_wish_fits)
     ///
     /// 篩型で絞らない: 欄はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, &Fields) -> bool)]
     fn fits(&self, shape: &Fields) -> bool {
         self.tag.is_none_or(|tag| tag == shape.tag)
             && self.channels.is_none_or(|channels| channels == shape.channels)
@@ -127,7 +126,6 @@ impl Filled {
     /// - 後: 欄ごとに、書いた値があればそれ、無ければ前の値 @kani(acm_filled_over)
     ///
     /// 篩型で絞らない: 欄はどの値でも (選ぶだけ)
-    #[flux_rs::spec(fn(Self, Filled) -> Filled)]
     fn over(self, before: Filled) -> Filled {
         Filled { tag: self.tag.or(before.tag), channels: self.channels.or(before.channels), rate: self.rate.or(before.rate), bits: self.bits.or(before.bits) }
     }
@@ -138,7 +136,6 @@ impl Filled {
     /// - 後: 値のある欄だけ @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
-    #[flux_rs::spec(fn(Self) -> Vec<(u32, Vec<u8>)>)]
     fn writes(self) -> Vec<(u32, Vec<u8>)> {
         let words = [(0, self.tag), (2, self.channels), (BITS_AT, self.bits)];
         let mut writes: Vec<(u32, Vec<u8>)> = words.into_iter().filter_map(|(at, word)| word.map(|word| (at, word.to_le_bytes().to_vec()))).collect();
@@ -163,7 +160,6 @@ impl Refusal {
     /// - 後: `answer` だけの答え @kani(acm_wish_fits)
     ///
     /// 篩型で絞らない: 答えはどの値でも (置くだけ)
-    #[flux_rs::spec(fn(u32) -> Refusal)]
     const fn new(answer: u32) -> Refusal {
         Refusal { answer, filled: Filled { tag: None, channels: None, rate: None, bits: None } }
     }
@@ -176,7 +172,6 @@ impl Refusal {
 /// - 後: 全ての決めた欄が同じ @kani(acm_wish_fits) @test(sake::guests acmleft::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Wish, &Fields) -> Result<(), Refusal>)]
 fn compare(wish: &Wish, shape: &Fields) -> Result<(), Refusal> {
     let (tag, channels, rate, bits) = (
         settled(wish.tag, shape.tag),
@@ -203,7 +198,6 @@ fn compare(wish: &Wish, shape: &Fields) -> Result<(), Refusal> {
 /// - 後: 求めた値が違わないかと、求めていないときに写す先へ書く `own` @kani(acm_wish_fits)
 ///
 /// 篩型で絞らない: 欄はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<T>, T) -> (bool, Option<T>))]
 fn settled<T: PartialEq>(wished: Option<T>, own: T) -> (bool, Option<T>) {
     match wished {
         Some(wished) => (wished == own, None),
@@ -218,7 +212,6 @@ fn settled<T: PartialEq>(wished: Option<T>, own: T) -> (bool, Option<T>) {
 /// - 後: PCM の変換はどの周波数 (0 も) でも求めのとおりの PCM、圧縮はチャンネルと周波数を元と同じにした標準の形式、伸張は元と同じチャンネルと周波数の 16 ビットか求めの 8 ビットの PCM @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmadmin::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
-#[flux_rs::spec(fn(Style, &Format, &Wish) -> Result<Vec<u8>, Refusal>)]
 fn offer(style: Style, source: &Format, wish: &Wish) -> Result<Vec<u8>, Refusal> {
     if wish.other && style != Style::Adpcm(Codec::Ms) {
         return Err(Refusal::new(NOTSUPPORTED));
@@ -241,7 +234,6 @@ fn offer(style: Style, source: &Format, wish: &Wish) -> Result<Vec<u8>, Refusal>
 /// - 後: 決めていない欄は元と同じ @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
-#[flux_rs::spec(fn(Pcm, &Wish) -> Result<Vec<u8>, Refusal>)]
 fn converted(pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
     let count = wish.channels.and_then(channels).unwrap_or(pcm.channels);
     let depth = wish.bits.and_then(bits).unwrap_or(pcm.bits);
@@ -256,7 +248,6 @@ fn converted(pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
 /// - 後: チャンネルと周波数が元と同じ標準の形式 @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
-#[flux_rs::spec(fn(Codec, Pcm, &Wish) -> Result<Vec<u8>, Refusal>)]
 fn packed(codec: Codec, pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
     let Some(adpcm) = Adpcm::standard(codec, pcm.channels, pcm.rate) else { return Err(Refusal::new(NOTPOSSIBLE)) };
     match (compare(wish, &adpcm.fields()), codec) {
@@ -273,7 +264,6 @@ fn packed(codec: Codec, pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
 /// - 後: 元と同じチャンネルと周波数の、16 ビットか求めの 8 ビットの PCM @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
-#[flux_rs::spec(fn(Codec, &Adpcm, &Wish) -> Result<Vec<u8>, Refusal>)]
 fn unpacked(codec: Codec, adpcm: &Adpcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
     let shape = Fields::pcm(adpcm.channels(), adpcm.fields().rate, wish.bits.and_then(bits).unwrap_or(Bits::Sixteen));
     let moved = !Wish { bits: None, ..*wish }.fits(&shape);
@@ -289,7 +279,6 @@ fn unpacked(codec: Codec, adpcm: &Adpcm, wish: &Wish) -> Result<Vec<u8>, Refusal
 /// - 後: ACMERR_NOTPOSSIBLE で、種類が合えば、決めていない種類と、決めていない (0 の) ビット数を書く @test(sake::guests acmleft::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Wish) -> Refusal)]
 fn mpeg(wish: &Wish) -> Refusal {
     let mut refusal = Refusal::new(NOTPOSSIBLE);
     if wish.tag.is_none_or(|tag| tag == TAG_MPEG) {
@@ -305,7 +294,6 @@ fn mpeg(wish: &Wish) -> Refusal {
 /// - 後: 一つの標本が一バイトの WAVEFORMATEX で、cbSize は 0 @kani(acm_law_shapes) @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
-#[flux_rs::spec(fn(Pcm, &Wish) -> Result<Vec<u8>, Refusal>)]
 fn law(pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
     if pcm.bits != Bits::Sixteen {
         return Err(Refusal::new(NOTPOSSIBLE));
@@ -325,7 +313,6 @@ fn law(pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
 /// - 後: ブロックはチャンネルの数、平均はそれと周波数の (32 ビットで回る) 積 @kani(acm_law_shapes)
 ///
 /// 篩型で絞らない: 種類の番号はどの値でも (置くだけ)
-#[flux_rs::spec(fn(u16, Pcm) -> Fields)]
 const fn law_fields(tag: u16, pcm: Pcm) -> Fields {
     let (count, rate) = (pcm.channels.number(), pcm.rate.get());
     Fields { tag, channels: count, rate, average: rate.wrapping_mul(pcm.channels.count()), align: count, bits: 8 }
@@ -338,7 +325,6 @@ const fn law_fields(tag: u16, pcm: Pcm) -> Fields {
 /// - 後: 65 バイトに 320 フレームの GSM610WAVEFORMAT @kani(acm_law_shapes) @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
-#[flux_rs::spec(fn(Pcm, &Wish) -> Result<Vec<u8>, Refusal>)]
 fn gsm(pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
     let Some(shape) = gsm_fields(pcm) else { return Err(Refusal::new(NOTPOSSIBLE)) };
     compare(wish, &shape).map(|()| {
@@ -357,7 +343,6 @@ fn gsm(pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
 /// - 後: 平均は、周波数とブロックのバイト数の積を、フレームの数で割った切り捨ての値 @kani(acm_law_shapes)
 ///
 /// 篩型で絞らない: 周波数はどの値でも (64 ビットで掛ける)
-#[flux_rs::spec(fn(Pcm) -> Option<Fields>)]
 fn gsm_fields(pcm: Pcm) -> Option<Fields> {
     if pcm.channels != Channels::Mono {
         return None;
@@ -430,7 +415,6 @@ impl Source {
     /// - 後: その形式の wFormatTag @test(sake::guests acmforeign::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号を写すだけ
-    #[flux_rs::spec(fn(&Self) -> Option<u16>)]
     const fn tag(&self) -> Option<u16> {
         match self {
             Source::Known(format) => Some(format.tag()),
@@ -446,9 +430,8 @@ impl Source {
 /// - 後: 初めに勧めた駆動部の形式 @kani(acm_foreign_source) @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
-#[flux_rs::spec(fn(&Source, &Wish) -> Result<Vec<u8>, Refusal>)]
 fn search(source: &Source, wish: &Wish) -> Result<Vec<u8>, Refusal> {
-    let Some(size) = every().into_iter().filter_map(|(_, driver)| driver.size(wish.tag.map(u32::from))).max() else { return Err(Refusal::new(NOTPOSSIBLE)) };
+    let Some(size) = Place::largest(wish.tag.map(u32::from)) else { return Err(Refusal::new(NOTPOSSIBLE)) };
     if wish.tag.is_some() && wish.room < size {
         return Err(Refusal::new(INVALPARAM));
     }
@@ -505,7 +488,6 @@ type Written = (u32, Vec<(u32, Vec<u8>)>);
 /// - 後: 勧めた形式の全てか、断るまでに駆動部が書いた欄 @test(sake::guests acmleft::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
-#[flux_rs::spec(fn(Result<Vec<u8>, Refusal>) -> _)]
 fn written(answer: Result<Vec<u8>, Refusal>) -> Written {
     match answer {
         Ok(bytes) => (NOERROR, vec![(0, bytes)]),
@@ -543,37 +525,37 @@ pub(super) fn built_in(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, asked:
 /// - 失敗: 変えうる ctx — 形式を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_format_suggest(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, from, to, room, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Va, DataLength, Flags)) -> Result<Reply, End>)]
+fn acm_format_suggest(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, from, to, room, flags): (AcmHandle, Va, Va, DataLength, Flags)) -> Result<Reply, End> {
     const API: &str = "acmFormatSuggest";
-    if flags & !(SUGGEST_TAG | SUGGEST_CHANNELS | SUGGEST_RATE | SUGGEST_BITS | SUGGEST_OTHER) != 0 {
+    if flags.0 & !(SUGGEST_TAG | SUGGEST_CHANNELS | SUGGEST_RATE | SUGGEST_BITS | SUGGEST_OTHER) != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
-    if from == 0 || to == 0 {
+    if from.get() == 0 || to.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
     let state = ctx.dll();
-    let driver = state.opened(handle);
-    if driver.is_none() && handle != 0 && !state.opened_own.contains_key(&handle) {
+    let driver = state.opened(handle.0);
+    if driver.is_none() && handle.0 != 0 && !state.opened_own.contains_key(&handle.0) {
         return Ok(Reply::Return(INVALHANDLE));
     }
     if driver.is_none()
-        && let Some(reply) = own::suggest(ctx, API, Asked { handle, from, to, room, flags })?
+        && let Some(reply) = own::suggest(ctx, API, Asked { handle: handle.0, from: from.get(), to: to.get(), room: room.0, flags: flags.0 })?
     {
         return Ok(reply);
     }
     // 求めた種類が 0 なら、管理は駆動部にも元の形式にも聞かずに断る。
-    if flags & SUGGEST_TAG != 0 && own::short(ctx, API, to)? == 0 {
+    if flags.0 & SUGGEST_TAG != 0 && own::short(ctx, API, to.get())? == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    let source = Source::read(ctx, API, from)?;
+    let source = Source::read(ctx, API, from.get())?;
     load(ctx)?;
-    let wish = wish(ctx, to, room, flags)?;
+    let wish = wish(ctx, to.get(), room.0, flags.0)?;
     let answer = if let Some(driver) = driver {
         asked(ctx, driver, &source, &wish)?
     } else {
         // 種類を決めずに PCM でない元を渡すと、管理が先に、全ての形式の入る写す先かを見る。
-        if wish.tag.is_none() && source.tag() != Some(TAG_PCM) && room < Place::largest(None).max(ctx.dll().own_largest(None)).unwrap_or_default() {
+        if wish.tag.is_none() && source.tag() != Some(TAG_PCM) && room.0 < Place::largest(None).max(ctx.dll().own_largest(None)).unwrap_or_default() {
             return Ok(Reply::Return(INVALPARAM));
         }
         ctx.set_last_error(WinError::SUCCESS)?;
@@ -581,7 +563,7 @@ fn acm_format_suggest(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, from, to, room, f
     };
     let (answer, writes) = written(answer);
     for (at, bytes) in writes {
-        abi::write_bytes(ctx.process(), ctx.env(), Va::new(to.wrapping_add(at)), &bytes).or_unsupported(API, Msacm32Case::UnwritableOut)?;
+        abi::write_bytes(ctx.process(), ctx.env(), to.wrapping_add(at), &bytes).or_unsupported(API, Msacm32Case::UnwritableOut)?;
     }
     Ok(Reply::Return(answer))
 }

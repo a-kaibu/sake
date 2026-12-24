@@ -9,6 +9,7 @@
 //! - 大きさ 1 から 3 では otmSize が入らず、書いたバイトは OUTLINETEXTMETRICW の全体の大きさの下のバイト。
 //! - 文字列までの大きさ以上なら全てを書く。
 
+use crate::win::args::{DataLength, Hdc};
 use super::cleartype::nearest;
 use super::sysface::{Face, OutlineUnits};
 use super::system::{self, SystemError, SystemFace};
@@ -48,7 +49,6 @@ const NAME_ORDER: [u16; 4] = [1, 4, 2, 3];
 /// - 後: `units` × `ppem` / `upm` に最も近い整数 (半分は 0 から遠い方) @kani(gdi_outline_scaled) @test(sake::guests outlinetm_matches_japanese_windows) @test(sake::guests widefont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (掛けて割るだけ、溢れは `None`)
-#[flux_rs::spec(fn(i32, u32, u16) -> Option<i32>)]
 fn scaled(units: i32, ppem: u32, upm: u16) -> Option<i32> {
     if upm == 0 {
         return None;
@@ -62,7 +62,6 @@ fn scaled(units: i32, ppem: u32, upm: u16) -> Option<i32> {
 /// - 後: 932 は日本語 0x411、1252 は英語 0x409 @kani(gdi_outline_language)
 ///
 /// 篩型で絞らない: 二つの値を写すだけ
-#[flux_rs::spec(fn(CodePage) -> u16)]
 const fn language(code_page: CodePage) -> u16 {
     match code_page {
         CodePage::Japanese => 0x411,
@@ -85,7 +84,6 @@ struct Strings {
 /// - 後: 名前表の順で初めの綴り @test(sake::guests outlinetm_matches_japanese_windows) @test(sake::guests widefont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Face, u16, CodePage) -> Result<&[u16], SystemError>)]
 fn named(face: &Face, id: u16, code_page: CodePage) -> Result<&[u16], SystemError> {
     let found = face.spellings.iter().find(|spelling| spelling.id == id && spelling.language == language(code_page));
     Ok(&found.ok_or(SystemError::Unmeasured)?.units)
@@ -98,7 +96,6 @@ fn named(face: &Face, id: u16, code_page: CodePage) -> Result<&[u16], SystemErro
 /// - 後: 4 つの NUL で終わるバイトの列と、UTF-16 で並べた構造体の大きさ @test(sake::guests outlinetm_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (変換するだけ)
-#[flux_rs::spec(fn(&Face, CodePage) -> Result<Strings, SystemError>)]
 fn strings(face: &Face, code_page: CodePage) -> Result<Strings, SystemError> {
     let mut found = Strings { ansi: Vec::new(), wide_total: WIDE_FIXED_LEN };
     for id in NAME_ORDER {
@@ -129,7 +126,6 @@ struct Outline {
 /// - 後: 124 バイトの DWORD の並び @test(sake::guests outlinetm_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 表の値はどの値でも (大きさにして並べるだけ)
-#[flux_rs::spec(fn(&Face, u32, bool) -> Result<Vec<u8>, SystemError>)]
 fn dimensions(face: &Face, ppem: u32, bold: bool) -> Result<Vec<u8>, SystemError> {
     let OutlineUnits { panose: _, embedding, selection, slope, italic_angle, typo, bounds, mac, lowest_ppem, subscript, superscript, strikeout, underline } = face.outline;
     if selection != SELECTION_REGULAR || italic_angle != 0 {
@@ -174,7 +170,6 @@ fn dimensions(face: &Face, ppem: u32, bold: bool) -> Result<Vec<u8>, SystemError
 /// - 後: otmSize は全体の大きさ、寸法は大きさの画素、文字列は 212 バイトの後ろ、広い形の大きさ @test(sake::guests outlinetm_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 面はどの面でも (表を引いて並べるだけ)
-#[flux_rs::spec(fn(&Gdi, SystemFace, &Font, CodePage) -> Result<Outline, SystemError>)]
 fn whole(gdi: &Gdi, face: SystemFace, logical: &Font, code_page: CodePage) -> Result<Outline, SystemError> {
     let metrics = system::metrics(&gdi.system, face, logical)?;
     let system::Sized { file: _, face: found, code_page: _, size, bold, shell } = system::sized(&gdi.system, face, logical)?;
@@ -186,7 +181,7 @@ fn whole(gdi: &Gdi, face: SystemFace, logical: &Font, code_page: CodePage) -> Re
     let strings = strings(found, code_page)?;
     let [first, last, default, brk] = metrics.chars.ansi(code_page).ok_or(SystemError::Unmeasured)?;
     let mut bytes = vec![0; 4];
-    bytes.extend(wire::textmetrica_bytes(super::system_longs(&metrics), [first, last, default, brk, 0, 0, 0, metrics.pitch_and_family, metrics.charset]));
+    bytes.extend(wire::textmetrica_bytes(wire::longs(super::system_longs(&metrics)).ok_or(SystemError::Unmeasured)?, [first, last, default, brk, 0, 0, 0, metrics.pitch_and_family, metrics.charset]));
     // tmCharSet の後ろの詰め物の 3 バイトと otmFiller。
     bytes.extend([0; 4]);
     bytes.extend(found.outline.panose);
@@ -210,7 +205,6 @@ fn whole(gdi: &Gdi, face: SystemFace, logical: &Font, code_page: CodePage) -> Re
 /// - 後: 固定の 216 バイトと、NUL で終わる [`NAME_ORDER`] の順の四つの名前。名前の欄は構造の頭からの位置、頭の語は全体の大きさ @test(sake::guests widefont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (溢れは断る)
-#[flux_rs::spec(fn(&Face, u32, bool, &[u8], CodePage) -> Result<Vec<u8>, SystemError>)]
 pub(super) fn wide_whole(face: &Face, ppem: u32, bold: bool, text: &[u8], code_page: CodePage) -> Result<Vec<u8>, SystemError> {
     let size = |len: usize| crate::guest::len32(len).ok_or(SystemError::Unsized);
     let mut names = Vec::new();
@@ -233,12 +227,6 @@ pub(super) fn wide_whole(face: &Face, ppem: u32, bold: bool, text: &[u8], code_p
 }
 
 /// 初めの DWORD (otmSize) を `size` にする。
-///
-/// # 契約
-/// - 後: 初めの 4 バイトが `size` で、後ろは同じ
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (初めを書き換えるだけ)
-#[flux_rs::spec(fn(Vec<u8>, u32) -> Vec<u8>)]
 fn sized_bytes(mut bytes: Vec<u8>, size: u32) -> Vec<u8> {
     for (slot, byte) in bytes.iter_mut().zip(size.to_le_bytes()) {
         *slot = byte;
@@ -265,7 +253,6 @@ enum Fit {
 /// - 後: `total` 以上なら全体、3 以下なら `Sliver`、212 以下なら初めの `room` バイト、その間は `Short` @kani(gdi_outline_fits) @test(sake::guests outlinetm_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(usize, usize) -> Fit)]
 const fn fit(total: usize, room: usize) -> Fit {
     if room >= total {
         Fit::Whole
@@ -287,31 +274,31 @@ const fn fit(total: usize, room: usize) -> Fit {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_outline_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, room, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, DataLength, Va)) -> Result<Reply, End>)]
+fn get_outline_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, room, out): (Hdc, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetOutlineTextMetricsA";
-    if dc == 0 {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     let code_page = ctx.core().code_page;
-    let Some((face, logical)) = sysfont_of(ctx.dll(), dc) else {
+    let Some((face, logical)) = sysfont_of(ctx.dll(), dc.0) else {
         return Err(unsupported(API, Gdi32Case::UnmeasuredSystemFont));
     };
     let Outline { ansi: bytes, total, wide_total } = whole(ctx.dll(), face, logical, code_page).map_err(|error| system_error(API, error))?;
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(total));
     }
-    let (bytes, reply) = match fit(bytes.len(), crate::guest::host_len(room)) {
+    let (bytes, reply) = match fit(bytes.len(), crate::guest::host_len(room.0)) {
         Fit::Whole => (bytes, Some(total)),
         Fit::Sliver(len) => {
             let mut bytes = sized_bytes(bytes, wide_total);
             bytes.truncate(len);
-            (bytes, Some(room))
+            (bytes, Some(room.0))
         }
-        Fit::Head(len) => (head(bytes, room, len), Some(room)),
+        Fit::Head(len) => (head(bytes, room.0, len), Some(room.0)),
         Fit::Short => (head(bytes, 0, FIXED_LEN), None),
     };
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
+    abi::write_bytes(ctx.core().process, ctx.env(), out, &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     match reply {
         Some(size) => Ok(Reply::Return(size)),
         None => ctx.fail(WinError::CAN_NOT_COMPLETE, 0),
@@ -324,7 +311,6 @@ fn get_outline_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, room, out): (u32,
 /// - 後: 212 バイトまでの `len` バイト @test(sake::guests outlinetm_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (切るだけ)
-#[flux_rs::spec(fn(Vec<u8>, u32, usize) -> Vec<u8>)]
 fn head(mut bytes: Vec<u8>, size: u32, len: usize) -> Vec<u8> {
     bytes.truncate(FIXED_LEN);
     for byte in bytes.iter_mut().skip(OFFSETS_AT) {

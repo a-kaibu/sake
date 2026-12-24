@@ -8,6 +8,7 @@ pub(in crate::win::user32) mod change;
 mod devices;
 pub(in crate::win::user32) mod switch;
 
+use crate::win::args::Index;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::run::Screen;
@@ -86,7 +87,6 @@ const DEPTHS: [u32; 3] = [32, 16, 8];
 /// - 後: 番号を大きさの数で割った商のビット数と、余りの大きさ @test(the_screen_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32) -> Option<(u32, (u32, u32))>)]
 fn mode(index: u32) -> Option<(u32, (u32, u32))> {
     let count = u32::try_from(SIZES.len()).ok()?;
     let depth = DEPTHS.get(usize::try_from(index.checked_div(count)?).ok()?)?;
@@ -115,7 +115,6 @@ struct Setting {
 /// - 後: [`Screen::size`] の二つの語 @kani(user_display_settings)
 ///
 /// 篩型で絞らない: 画面の種類ごとに決まった値を写すだけ
-#[flux_rs::spec(fn(Screen) -> (u32, u32))]
 const fn pixels(screen: Screen) -> (u32, u32) {
     let (width, height) = screen.size();
     (width.cast_unsigned(), height.cast_unsigned())
@@ -128,7 +127,6 @@ const fn pixels(screen: Screen) -> (u32, u32) {
 /// - 後: 今の設定は今の画面 `now`、登録の設定は始めの画面 `home` (CDS_FULLSCREEN の切り替えは登録に書かない) で、他の欄は同じ (名前 CDD、版 0x0401、32 ビット)。その一つ前の番号は名前・版・ビット数の無い今の大きさ。番号の順の設定は名前 cdd と、その番号のビット数と大きさ @kani(user_display_settings)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, [Screen; 2]) -> Option<Setting>)]
 fn setting(index: u32, [now, home]: [Screen; 2]) -> Option<Setting> {
     let current = |screen: Screen| Setting { name: b"CDD\0", versions: VERSIONS, fields: CURRENT_FIELDS, bits: BITS, size: pixels(screen) };
     match index {
@@ -151,25 +149,25 @@ fn setting(index: u32, [now, home]: [Screen; 2]) -> Option<Setting> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Index, Va)) -> Result<Reply, End>)]
+fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode): (Va, Index, Va)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "EnumDisplaySettingsA";
-    let base = Va::new(devmode);
+    let base = devmode;
     if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), base.wrapping_add(DM_SIZE), &DEVMODE_SIZE.to_le_bytes()).or_raise(at)? {
         return Ok(fault);
     }
-    if device != 0 {
-        let name = abi::read_c_string(ctx.process(), ctx.env(), Va::new(device), NAME_ROOM).or_unsupported(API, User32Case::UnreadableName)?;
+    if device.get() != 0 {
+        let name = abi::read_c_string(ctx.process(), ctx.env(), device, NAME_ROOM).or_unsupported(API, User32Case::UnreadableName)?;
         if !name.is_some_and(|name| name.eq_ignore_ascii_case(DEVICE)) {
             return Ok(Reply::Return(FALSE));
         }
     }
     let screens = [ctx.dll().desktop.screen, ctx.dll().desktop.home];
-    if index == ENUM_BARE_SETTINGS && screens[0] != screens[1] {
+    if index.0 == ENUM_BARE_SETTINGS && screens[0] != screens[1] {
         return Err(unsupported(API, User32Case::DisplayBareAfterChange));
     }
-    let Some(setting) = setting(index, screens) else {
+    let Some(setting) = setting(index.0, screens) else {
         return Ok(Reply::Return(FALSE));
     };
     let mut head = crate::guest::le_bytes(&[setting.versions, DEVMODE_SIZE, setting.fields]);
