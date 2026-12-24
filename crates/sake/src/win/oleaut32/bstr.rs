@@ -16,6 +16,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::text::Wide;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::DataLength;
 use crate::win::cases::Oleaut32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -27,14 +28,14 @@ use super::needs;
 
 /// BSTR の関数。
 pub static APIS: [Api; 8] = [
-    api!(Oleaut32, "SysAllocString", sys_alloc_string),
-    api!(Oleaut32, "SysAllocStringByteLen", sys_alloc_string_byte_len),
-    api!(Oleaut32, "SysAllocStringLen", sys_alloc_string_len),
-    api!(Oleaut32, "SysFreeString", sys_free_string),
-    api!(Oleaut32, "SysReAllocString", sys_re_alloc_string),
-    api!(Oleaut32, "SysReAllocStringLen", sys_re_alloc_string_len),
-    api!(Oleaut32, "SysStringByteLen", sys_string_byte_len),
-    api!(Oleaut32, "SysStringLen", sys_string_len),
+    api!(Oleaut32, "SysAllocString", typed sys_alloc_string),
+    api!(Oleaut32, "SysAllocStringByteLen", typed sys_alloc_string_byte_len),
+    api!(Oleaut32, "SysAllocStringLen", typed sys_alloc_string_len),
+    api!(Oleaut32, "SysFreeString", typed sys_free_string),
+    api!(Oleaut32, "SysReAllocString", typed sys_re_alloc_string),
+    api!(Oleaut32, "SysReAllocStringLen", typed sys_re_alloc_string_len),
+    api!(Oleaut32, "SysStringByteLen", typed sys_string_byte_len),
+    api!(Oleaut32, "SysStringLen", typed sys_string_len),
 ];
 
 /// 前の、バイトの数の語の大きさ。
@@ -300,9 +301,9 @@ fn from_text(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, text: u32) -> R
 /// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn sys_alloc_string(ctx: &mut Ctx<'_, '_, Oleaut32>, (text,): (u32,)) -> Result<Reply, End> {
-    let made = if text == 0 { None } else { from_text(ctx, "SysAllocString", text)? };
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
+fn sys_alloc_string(ctx: &mut Ctx<'_, '_, Oleaut32>, (text,): (Va,)) -> Result<Reply, End> {
+    let made = if text.get() == 0 { None } else { from_text(ctx, "SysAllocString", text.get())? };
     Ok(Reply::Return(made.unwrap_or(0)))
 }
 
@@ -315,11 +316,11 @@ fn sys_alloc_string(ctx: &mut Ctx<'_, '_, Oleaut32>, (text,): (u32,)) -> Result<
 /// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn sys_alloc_string_byte_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (text, bytes): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, DataLength)) -> Result<Reply, End>)]
+fn sys_alloc_string_byte_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (text, bytes): (Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "SysAllocStringByteLen";
-    let contents = if byte_room(bytes).is_some() { source(ctx, API, text, bytes)? } else { None };
-    Ok(Reply::Return(make(ctx, API, bytes, contents)?.unwrap_or(0)))
+    let contents = if byte_room(bytes.0).is_some() { source(ctx, API, text.get(), bytes.0)? } else { None };
+    Ok(Reply::Return(make(ctx, API, bytes.0, contents)?.unwrap_or(0)))
 }
 
 /// `SysReAllocString(BSTR の置き場所, 元)`。
@@ -332,20 +333,20 @@ fn sys_alloc_string_byte_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (text, bytes): (u3
 /// - 順序: 元を写してから放す (元は前の BSTR の中を指せる)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn sys_re_alloc_string(ctx: &mut Ctx<'_, '_, Oleaut32>, (place, text): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
+fn sys_re_alloc_string(ctx: &mut Ctx<'_, '_, Oleaut32>, (place, text): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "SysReAllocString";
-    let old = match ctx.read_or_raise::<u32>(Va::new(place))? {
+    let old = match ctx.read_or_raise::<u32>(place)? {
         Ok(old) => old,
         Err(raised) => return Ok(raised),
     };
-    let new = if text == 0 {
+    let new = if text.get() == 0 {
         0
     } else {
-        let Some(made) = from_text(ctx, API, text)? else { return Ok(Reply::Return(FALSE)) };
+        let Some(made) = from_text(ctx, API, text.get())? else { return Ok(Reply::Return(FALSE)) };
         made
     };
-    if let Err(raised) = ctx.write_or_raise(Va::new(place), &new.to_le_bytes())? {
+    if let Err(raised) = ctx.write_or_raise(place, &new.to_le_bytes())? {
         return Ok(raised);
     }
     release(ctx, API, old)?;
@@ -361,9 +362,9 @@ fn sys_re_alloc_string(ctx: &mut Ctx<'_, '_, Oleaut32>, (place, text): (u32, u32
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn sys_string_byte_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (string,): (u32,)) -> Result<Reply, End> {
-    settled(length(ctx, string))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
+fn sys_string_byte_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (string,): (Va,)) -> Result<Reply, End> {
+    settled(length(ctx, string.get()))
 }
 
 /// `SysStringLen(BSTR)`。
@@ -375,9 +376,9 @@ fn sys_string_byte_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (string,): (u32,)) -> Re
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn sys_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (string,): (u32,)) -> Result<Reply, End> {
-    settled(length(ctx, string).map(|bytes| bytes >> 1))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
+fn sys_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (string,): (Va,)) -> Result<Reply, End> {
+    settled(length(ctx, string.get()).map(|bytes| bytes >> 1))
 }
 
 /// # 契約
@@ -387,16 +388,16 @@ fn sys_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (string,): (u32,)) -> Result<
 /// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn sys_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (text, length): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, DataLength)) -> Result<Reply, End>)]
+fn sys_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (text, length): (Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "SysAllocStringLen";
-    let (bytes, size) = match room(length) {
+    let (bytes, size) = match room(length.0) {
         Room::Fits { bytes, size } => (bytes, size),
         Room::Refused => return Ok(Reply::Return(0)),
         Room::TooLong => return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
         Room::Unmeasured => return Err(unsupported(API, Oleaut32Case::BstrLengthUnmeasured)),
     };
-    let contents = source(ctx, API, text, bytes)?;
+    let contents = source(ctx, API, text.get(), bytes)?;
     let Some(block) = needs::heap_alloc(ctx, size, false)? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
     let string = fill(ctx, API, block, bytes, contents)?;
     ctx.set_last_error(WinError::SUCCESS)?;
@@ -411,16 +412,16 @@ fn sys_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (text, length): (u32, u
 /// - 順序: 元を読んでから取り直す (元は前の BSTR の中を指せる)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn sys_re_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (place, text, length): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
+fn sys_re_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (place, text, length): (Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "SysReAllocStringLen";
-    let (bytes, size) = match room(length) {
+    let (bytes, size) = match room(length.0) {
         Room::Fits { bytes, size } => (bytes, size),
         Room::Refused => return Ok(Reply::Return(FALSE)),
         Room::TooLong | Room::Unmeasured => return Err(unsupported(API, Oleaut32Case::BstrLengthUnmeasured)),
     };
-    let old = ctx.read_or_raise::<u32>(Va::new(place))?.or(Err(unsupported(API, Oleaut32Case::BstrUnreadable)))?;
-    let contents = source(ctx, API, text, bytes)?;
+    let old = ctx.read_or_raise::<u32>(place)?.or(Err(unsupported(API, Oleaut32Case::BstrUnreadable)))?;
+    let contents = source(ctx, API, text.get(), bytes)?;
     let block = match block_of(old) {
         None => needs::heap_alloc(ctx, size, false)?,
         Some(old) if needs::heap_holds(ctx, old) => needs::heap_resize(ctx, old, size)?,
@@ -428,7 +429,7 @@ fn sys_re_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (place, text, length
     };
     let block = block.ok_or(unsupported(API, Oleaut32Case::BstrResizeFailed))?;
     let string = fill(ctx, API, block, bytes, contents)?;
-    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(place), &string.to_le_bytes()).or_fault()?.is_err() {
+    if abi::write_bytes(ctx.process(), ctx.env(), place, &string.to_le_bytes()).or_fault()?.is_err() {
         return Err(unsupported(API, Oleaut32Case::BstrUnreadable));
     }
     ctx.set_last_error(WinError::SUCCESS)?;
@@ -460,8 +461,8 @@ pub(in crate::win) fn string(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str,
 /// - 失敗: 変えうる ctx — 解放した後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn sys_free_string(ctx: &mut Ctx<'_, '_, Oleaut32>, (string,): (u32,)) -> Result<Reply, End> {
-    release(ctx, "SysFreeString", string)?;
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
+fn sys_free_string(ctx: &mut Ctx<'_, '_, Oleaut32>, (string,): (Va,)) -> Result<Reply, End> {
+    release(ctx, "SysFreeString", string.get())?;
     Ok(Reply::Return(0))
 }

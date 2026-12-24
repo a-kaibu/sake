@@ -10,6 +10,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::PropertyPage;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -23,10 +24,10 @@ use crate::win::kernel32::codepage::{Length, read_bytes, read_units};
 
 /// プロパティシートのページの関数。
 pub static APIS: [Api; 4] = [
-    api!(Comctl32, "CreatePropertySheetPage", create_property_sheet_page),
-    api!(Comctl32, "CreatePropertySheetPageA", create_property_sheet_page_a),
-    api!(Comctl32, "CreatePropertySheetPageW", create_property_sheet_page_w),
-    api!(Comctl32, "DestroyPropertySheetPage", destroy_property_sheet_page),
+    api!(Comctl32, "CreatePropertySheetPage", typed create_property_sheet_page),
+    api!(Comctl32, "CreatePropertySheetPageA", typed create_property_sheet_page_a),
+    api!(Comctl32, "CreatePropertySheetPageW", typed create_property_sheet_page_w),
+    api!(Comctl32, "DestroyPropertySheetPage", typed destroy_property_sheet_page),
 ];
 
 /// 写しの前の、ページの見出しの長さ (ハンドルは見出しの番地)。
@@ -233,12 +234,12 @@ fn create(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, source: Va, wide: 
 /// - 失敗: 変えうる ctx — [`released`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32,)) -> Result<Reply, End>)]
-fn destroy_property_sheet_page(ctx: &mut Ctx<'_, '_, Comctl32>, (page,): (u32,)) -> Result<Reply, End> {
-    let duties = duties_of(ctx, page)?;
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (PropertyPage,)) -> Result<Reply, End>)]
+fn destroy_property_sheet_page(ctx: &mut Ctx<'_, '_, Comctl32>, (page,): (PropertyPage,)) -> Result<Reply, End> {
+    let duties = duties_of(ctx, page.0)?;
     match duties.call() {
-        Some(target) => Ok(call(target, PSPCB_RELEASE, page, Then::SheetPage(page))),
-        None => released(ctx, page),
+        Some(target) => Ok(call(target, PSPCB_RELEASE, page.0, Then::SheetPage(page.0))),
+        None => released(ctx, page.0),
     }
 }
 

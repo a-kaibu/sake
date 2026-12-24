@@ -17,6 +17,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{ComObject, Flags, Number, ValueType};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::Ole32Case;
 use crate::win::companions::Deed;
@@ -31,8 +32,8 @@ mod proofs;
 
 /// クラスのオブジェクトの作成の関数。
 pub static APIS: [Api; 2] = [
-    api!(Ole32, "CoCreateInstance", co_create_instance),
-    api!(Ole32, "CoSetProxyBlanket", co_set_proxy_blanket),
+    api!(Ole32, "CoCreateInstance", typed co_create_instance),
+    api!(Ole32, "CoSetProxyBlanket", typed co_set_proxy_blanket),
 ];
 
 /// CO_E_NOTINITIALIZED。
@@ -306,12 +307,12 @@ fn served(ctx: &mut Ctx<'_, '_, Ole32>, class: Class) {
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va, ValueType, Va, Va)) -> Result<Reply, End>)]
+fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid, out): (Va, Va, ValueType, Va, Va)) -> Result<Reply, End> {
     const API: &str = "CoCreateInstance";
     let thread = ctx.thread();
     let initialized = ctx.dll().co_init.initialized(thread);
-    let refused = refusal(initialized, out == 0, context, outer != 0).map_err(|case| unsupported(API, case))?;
+    let refused = refusal(initialized, out.get() == 0, context.0, outer.get() != 0).map_err(|case| unsupported(API, case))?;
     let first = ctx.dll_mut().co_init.first_activation();
     let (answer, object, error) = match refused {
         Some(Refusal::NullOut) => return Ok(Reply::Return(Refusal::NullOut.answer())),
@@ -322,7 +323,7 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
             (REGDB_E_CLASSNOTREG, 0, Some(error))
         }
         aggregated @ (None | Some(Refusal::NoAggregation)) => {
-            let class = Class::of(&read_guid(ctx, API, clsid)?).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
+            let class = Class::of(&read_guid(ctx, API, clsid.get())?).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
             match (aggregated.map(|_| ()), class.aggregation()) {
                 (Some(()), Aggregation::Refused) => {
                     ctx.parts().1.deeds.mark(Deed::Unmeasured);
@@ -330,18 +331,18 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
                 }
                 (Some(()), Aggregation::Unmeasured) => return Err(unsupported(API, Ole32Case::UnmeasuredActivation)),
                 (None, _) | (Some(()), Aggregation::Ignored) => {
-                    let wanted = read_guid(ctx, API, iid)?;
+                    let wanted = read_guid(ctx, API, iid.get())?;
                     let made = match class {
                         Class::DirectSound => super::needs::make_sound_device(ctx, false, wanted)?,
                         Class::DirectSound8 => super::needs::make_sound_device(ctx, true, wanted)?,
-                        Class::WebBrowser => return web_browser(ctx, iid, out),
+                        Class::WebBrowser => return web_browser(ctx, iid.get(), out.get()),
                         Class::WbemLocator => super::wmi::activate(ctx, API, wanted)?,
                         Class::MMDeviceEnumerator => super::needs::find_sound_endpoints(ctx, API, wanted)?,
                         // 答えも出力先も最後のエラーも、quartz.dll が書く。
                         Class::Quartz(quartz) => {
                             let target = super::needs::quartz_export(ctx, "CreateObject")?;
                             served(ctx, class);
-                            let args = [quartz.kind(), iid, out].map(Arg::Value).to_vec();
+                            let args = [quartz.kind(), iid.get(), out.get()].map(Arg::Value).to_vec();
                             return Ok(Reply::Call(Callback { target, args, then: Then::Result }));
                         }
                         Class::ImagingFactory => super::needs::make_imaging_factory(ctx, API, wanted)?,
@@ -352,7 +353,7 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
             }
         }
     };
-    com_out(ctx.process(), ctx.env(), API, out, &object.to_le_bytes())?;
+    com_out(ctx.process(), ctx.env(), API, out.get(), &object.to_le_bytes())?;
     if let Some(error) = error {
         ctx.set_last_error(error)?;
     }
@@ -373,10 +374,10 @@ const LEVEL: u32 = 3;
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, [u32; 8]) -> Result<Reply, End>)]
-fn co_set_proxy_blanket(ctx: &mut Ctx<'_, '_, Ole32>, [proxy, service, authorization, principal, level, impersonation, identity, capabilities]: [u32; 8]) -> Result<Reply, End> {
-    let settings = [service, authorization, principal, level, impersonation, identity, capabilities];
-    if settings != [AUTHENTICATION_NTLM, 0, 0, LEVEL, LEVEL, 0, 0] || !super::wmi::is_connection(ctx, proxy) {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Number, Number, Va, Number, Number, Va, Flags)) -> Result<Reply, End>)]
+fn co_set_proxy_blanket(ctx: &mut Ctx<'_, '_, Ole32>, (proxy, service, authorization, principal, level, impersonation, identity, capabilities): (ComObject, Number, Number, Va, Number, Number, Va, Flags)) -> Result<Reply, End> {
+    let settings = [service.0, authorization.0, principal.get(), level.0, impersonation.0, identity.get(), capabilities.0];
+    if settings != [AUTHENTICATION_NTLM, 0, 0, LEVEL, LEVEL, 0, 0] || !super::wmi::is_connection(ctx, proxy.0) {
         return Err(unsupported("CoSetProxyBlanket", Ole32Case::OtherBlanket));
     }
     ctx.set_last_error(WinError::NO_TOKEN)?;

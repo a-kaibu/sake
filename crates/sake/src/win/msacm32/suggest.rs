@@ -2,6 +2,7 @@
 //!
 //! 管理は、元の形式を扱う駆動部に順に聞き、初めに勧めたものを写す。勧め方は駆動部ごとに違う ([`offer`])。
 
+use crate::win::args::{AcmHandle, DataLength, Flags};
 use super::{Msacm32, own};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Place, every, load, searched, touch};
 use super::format::{Adpcm, Codec, Fields, Format, TAG_ALAW, TAG_GSM, TAG_IMA, TAG_MPEG, TAG_MS, TAG_PCM, TAG_ULAW, bits, channels};
@@ -20,7 +21,7 @@ use crate::win::error::WinError;
 mod proofs;
 
 /// 勧めの関数。
-pub static APIS: [Api; 1] = [api!(Msacm32, "acmFormatSuggest", acm_format_suggest, loads Unmeasured)];
+pub static APIS: [Api; 1] = [api!(Msacm32, "acmFormatSuggest", typed acm_format_suggest, loads Unmeasured)];
 
 /// ACM_FORMATSUGGESTF_WFORMATTAG・NCHANNELS・NSAMPLESPERSEC・WBITSPERSAMPLE。
 const SUGGEST_TAG: u32 = 0x0001_0000;
@@ -524,37 +525,37 @@ pub(super) fn built_in(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, asked:
 /// - 失敗: 変えうる ctx — 形式を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_format_suggest(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, from, to, room, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Va, DataLength, Flags)) -> Result<Reply, End>)]
+fn acm_format_suggest(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, from, to, room, flags): (AcmHandle, Va, Va, DataLength, Flags)) -> Result<Reply, End> {
     const API: &str = "acmFormatSuggest";
-    if flags & !(SUGGEST_TAG | SUGGEST_CHANNELS | SUGGEST_RATE | SUGGEST_BITS | SUGGEST_OTHER) != 0 {
+    if flags.0 & !(SUGGEST_TAG | SUGGEST_CHANNELS | SUGGEST_RATE | SUGGEST_BITS | SUGGEST_OTHER) != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
-    if from == 0 || to == 0 {
+    if from.get() == 0 || to.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
     let state = ctx.dll();
-    let driver = state.opened(handle);
-    if driver.is_none() && handle != 0 && !state.opened_own.contains_key(&handle) {
+    let driver = state.opened(handle.0);
+    if driver.is_none() && handle.0 != 0 && !state.opened_own.contains_key(&handle.0) {
         return Ok(Reply::Return(INVALHANDLE));
     }
     if driver.is_none()
-        && let Some(reply) = own::suggest(ctx, API, Asked { handle, from, to, room, flags })?
+        && let Some(reply) = own::suggest(ctx, API, Asked { handle: handle.0, from: from.get(), to: to.get(), room: room.0, flags: flags.0 })?
     {
         return Ok(reply);
     }
     // 求めた種類が 0 なら、管理は駆動部にも元の形式にも聞かずに断る。
-    if flags & SUGGEST_TAG != 0 && own::short(ctx, API, to)? == 0 {
+    if flags.0 & SUGGEST_TAG != 0 && own::short(ctx, API, to.get())? == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    let source = Source::read(ctx, API, from)?;
+    let source = Source::read(ctx, API, from.get())?;
     load(ctx)?;
-    let wish = wish(ctx, to, room, flags)?;
+    let wish = wish(ctx, to.get(), room.0, flags.0)?;
     let answer = if let Some(driver) = driver {
         asked(ctx, driver, &source, &wish)?
     } else {
         // 種類を決めずに PCM でない元を渡すと、管理が先に、全ての形式の入る写す先かを見る。
-        if wish.tag.is_none() && source.tag() != Some(TAG_PCM) && room < Place::largest(None).max(ctx.dll().own_largest(None)).unwrap_or_default() {
+        if wish.tag.is_none() && source.tag() != Some(TAG_PCM) && room.0 < Place::largest(None).max(ctx.dll().own_largest(None)).unwrap_or_default() {
             return Ok(Reply::Return(INVALPARAM));
         }
         ctx.set_last_error(WinError::SUCCESS)?;
@@ -562,7 +563,7 @@ fn acm_format_suggest(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, from, to, room, f
     };
     let (answer, writes) = written(answer);
     for (at, bytes) in writes {
-        abi::write_bytes(ctx.process(), ctx.env(), Va::new(to.wrapping_add(at)), &bytes).or_unsupported(API, Msacm32Case::UnwritableOut)?;
+        abi::write_bytes(ctx.process(), ctx.env(), to.wrapping_add(at), &bytes).or_unsupported(API, Msacm32Case::UnwritableOut)?;
     }
     Ok(Reply::Return(answer))
 }

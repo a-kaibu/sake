@@ -16,6 +16,7 @@
 //!   NULL は E_INVALIDARG。どちらも最後のエラーは変えない。sake は記録と再生で同じ実行になるように、プロセスの中の
 //!   通し番号を SplitMix64 で混ぜた値を使う (実機の GUID は実行ごとに違うが、ゲストは値の中身に頼れない)。
 
+use crate::win::args::{Flags, Reserved};
 use crate::win::cases::Ole32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
@@ -34,12 +35,12 @@ use crate::guest::Va;
 
 /// COM の初期化の関数。
 pub static APIS: [Api; 6] = [
-    api!(Ole32, "CoInitialize", co_initialize),
-    api!(Ole32, "CoInitializeEx", co_initialize_ex),
-    api!(Ole32, "CoUninitialize", co_uninitialize),
-    api!(Ole32, "OleInitialize", ole_initialize),
-    api!(Ole32, "OleUninitialize", ole_uninitialize),
-    api!(Ole32, "CoCreateGuid", co_create_guid, loads Guid),
+    api!(Ole32, "CoInitialize", typed co_initialize),
+    api!(Ole32, "CoInitializeEx", typed co_initialize_ex),
+    api!(Ole32, "CoUninitialize", typed co_uninitialize),
+    api!(Ole32, "OleInitialize", typed ole_initialize),
+    api!(Ole32, "OleUninitialize", typed ole_uninitialize),
+    api!(Ole32, "CoCreateGuid", typed co_create_guid, loads Guid),
 ];
 
 /// E_INVALIDARG。
@@ -177,13 +178,13 @@ fn guid(serial: u64) -> [u8; 16] {
 /// - 失敗: 変えうる ctx — 番号を進めた後で書けずに止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
-fn co_create_guid(ctx: &mut Ctx<'_, '_, Ole32>, (out,): (u32,)) -> Result<Reply, End> {
-    if out == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va,)) -> Result<Reply, End>)]
+fn co_create_guid(ctx: &mut Ctx<'_, '_, Ole32>, (out,): (Va,)) -> Result<Reply, End> {
+    if out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let bytes = ctx.dll_mut().co_init.next_guid();
-    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_fault()?.is_err() {
+    if abi::write_bytes(ctx.process(), ctx.env(), out, &bytes).or_fault()?.is_err() {
         return Err(unsupported("CoCreateGuid", Ole32Case::UnwritableOut));
     }
     Ok(Reply::Return(S_OK))
@@ -196,11 +197,11 @@ fn co_create_guid(ctx: &mut Ctx<'_, '_, Ole32>, (out,): (u32,)) -> Result<Reply,
 /// - 失敗: 変えうる ctx — 回数を足した後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
-fn co_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Reserved,)) -> Result<Reply, End>)]
+fn co_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (Reserved,)) -> Result<Reply, End> {
     let thread = ctx.thread();
     const API: &str = "CoInitialize";
-    if reserved != 0 {
+    if reserved.0 != 0 {
         if !ctx.dll().co_init.initialized(thread) {
             return Err(unsupported(API, Ole32Case::ReservedOnUninitializedThread));
         }
@@ -232,13 +233,13 @@ const fn apartment_of(flags: u32) -> Option<Apartment> {
 /// - 失敗: 変えうる ctx — [`initialize`] の失敗
 ///
 /// 篩型で絞らない: 予約の引数と旗はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
-fn co_initialize_ex(ctx: &mut Ctx<'_, '_, Ole32>, (reserved, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Ole32>, (Reserved, Flags)) -> Result<Reply, End>)]
+fn co_initialize_ex(ctx: &mut Ctx<'_, '_, Ole32>, (reserved, flags): (Reserved, Flags)) -> Result<Reply, End> {
     const API: &str = "CoInitializeEx";
-    if reserved != 0 {
+    if reserved.0 != 0 {
         return Err(unsupported(API, Ole32Case::ReservedGivenToEx));
     }
-    let wanted = apartment_of(flags).ok_or(unsupported(API, Ole32Case::OtherInitFlags))?;
+    let wanted = apartment_of(flags.0).ok_or(unsupported(API, Ole32Case::OtherInitFlags))?;
     initialize(ctx, API, wanted).map(Reply::Return)
 }
 
@@ -410,10 +411,10 @@ const fn ole_release(ole: u32, co: u32) -> Result<OleRelease, Ole32Case> {
 /// - 失敗: 変えうる ctx — COM の回数を足した後で止まる
 ///
 /// 篩型で絞らない: 予約の引数はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
-fn ole_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Ole32>, (Reserved,)) -> Result<Reply, End>)]
+fn ole_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (Reserved,)) -> Result<Reply, End> {
     const API: &str = "OleInitialize";
-    if reserved != 0 {
+    if reserved.0 != 0 {
         return Err(unsupported(API, Ole32Case::OleReservedArg));
     }
     let thread = ctx.thread();

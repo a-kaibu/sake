@@ -17,6 +17,7 @@
 mod bmp;
 mod jpeg;
 
+use crate::win::args::{ComObject, Coord, DataLength, Extent, Hdc, ValueType};
 use crate::win::cases::Oleaut32Case;
 use crate::win::abi::{self, Guest};
 
@@ -33,7 +34,7 @@ use crate::guest::Va;
 
 /// OLE の絵の関数。
 pub static APIS: [Api; 1] = [
-    api!(Oleaut32, "OleLoadPicture", ole_load_picture, loads Unmeasured),
+    api!(Oleaut32, "OleLoadPicture", typed ole_load_picture, loads Unmeasured),
 ];
 
 /// IPicture (ocidl.h の宣言の順)。
@@ -43,13 +44,13 @@ pub static IPICTURE: Interface = Interface {
     slots: &[
         Slot::Missing("IPicture::QueryInterface"),
         Slot::Missing("IPicture::AddRef"),
-        Slot::Api(api!(Oleaut32, "IPicture::Release", picture_release)),
-        Slot::Api(api!(Oleaut32, "IPicture::get_Handle", get_handle)),
+        Slot::Api(api!(Oleaut32, "IPicture::Release", typed picture_release)),
+        Slot::Api(api!(Oleaut32, "IPicture::get_Handle", typed get_handle)),
         Slot::Missing("IPicture::get_hPal"),
-        Slot::Api(api!(Oleaut32, "IPicture::get_Type", get_type)),
-        Slot::Api(api!(Oleaut32, "IPicture::get_Width", get_width)),
-        Slot::Api(api!(Oleaut32, "IPicture::get_Height", get_height)),
-        Slot::Api(api!(Oleaut32, "IPicture::Render", render)),
+        Slot::Api(api!(Oleaut32, "IPicture::get_Type", typed get_type)),
+        Slot::Api(api!(Oleaut32, "IPicture::get_Width", typed get_width)),
+        Slot::Api(api!(Oleaut32, "IPicture::get_Height", typed get_height)),
+        Slot::Api(api!(Oleaut32, "IPicture::Render", typed render)),
         Slot::Missing("IPicture::set_hPal"),
         Slot::Missing("IPicture::get_CurDC"),
         Slot::Missing("IPicture::SelectPicture"),
@@ -155,24 +156,24 @@ fn jpeg_dib(api: &'static str, bytes: &[u8]) -> Result<Dib, End> {
 /// - 失敗: 変えうる ctx — ビットマップや絵を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn ole_load_picture(ctx: &mut Ctx<'_, '_, Oleaut32>, (stream, size, run_mode, iid, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, DataLength, ValueType, Va, Va)) -> Result<Reply, End>)]
+fn ole_load_picture(ctx: &mut Ctx<'_, '_, Oleaut32>, (stream, size, run_mode, iid, out): (Va, DataLength, ValueType, Va, Va)) -> Result<Reply, End> {
     const API: &str = "OleLoadPicture";
     let mut guid = [0u8; 16];
-    if abi::read_into(ctx.process(), ctx.env(), Va::new(iid), &mut guid).or_fault()?.is_err() {
+    if abi::read_into(ctx.process(), ctx.env(), iid, &mut guid).or_fault()?.is_err() {
         return Err(unsupported(API, Oleaut32Case::UnreadableIid));
     }
     if guid != IID_IPICTURE {
         return Err(unsupported(API, Oleaut32Case::OtherPictureIid));
     }
-    let Some(bytes) = crate::win::oleaut32::needs::rest_of_stream(ctx, API, stream)? else {
+    let Some(bytes) = crate::win::oleaut32::needs::rest_of_stream(ctx, API, stream.get())? else {
         return Err(unsupported(API, Oleaut32Case::StreamNotFromHglobal));
     };
     let is_bmp = bytes.starts_with(&bmp::MAGIC);
-    if size != 0 && !(is_bmp && crate::guest::host_len(size) == bytes.len()) {
+    if size.0 != 0 && !(is_bmp && crate::guest::host_len(size.0) == bytes.len()) {
         return Err(unsupported(API, Oleaut32Case::PartialSizeArg));
     }
-    if run_mode != 0 && !is_bmp {
+    if run_mode.0 != 0 && !is_bmp {
         return Err(unsupported(API, Oleaut32Case::RunMode));
     }
     let dib = if is_bmp { bmp::decode(&bytes).map_err(|why| unsupported(API, why))? } else { jpeg_dib(API, &bytes)? };
@@ -181,7 +182,7 @@ fn ole_load_picture(ctx: &mut Ctx<'_, '_, Oleaut32>, (stream, size, run_mode, ii
     let picture = Picture { bitmap, pixels: (width, height), himetric: (himetric(API, width)?, himetric(API, height)?) };
     let addr = ctx.com_object(&IPICTURE)?;
     ctx.dll_mut().pictures.counted_insert(addr, picture);
-    com_out(ctx.process(), ctx.env(), API, out, &addr.to_le_bytes())?;
+    com_out(ctx.process(), ctx.env(), API, out.get(), &addr.to_le_bytes())?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(S_OK))
 }
@@ -198,13 +199,13 @@ fn picture(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, this: u32) -> Result<
 /// - 失敗: 変えうる ctx — 外した後で消す途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn picture_release(ctx: &mut Ctx<'_, '_, Oleaut32>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ComObject,)) -> Result<Reply, End>)]
+fn picture_release(ctx: &mut Ctx<'_, '_, Oleaut32>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IPicture::Release";
-    picture(ctx, API, this)?;
-    let (refs, removed) = ctx.dll_mut().pictures.counted_release(this)?;
+    picture(ctx, API, this.0)?;
+    let (refs, removed) = ctx.dll_mut().pictures.counted_release(this.0)?;
     if let Some(picture) = removed {
-        ctx.free_com_object(this)?;
+        ctx.free_com_object(this.0)?;
         crate::win::oleaut32::needs::delete_dib(ctx, API, picture.bitmap)?;
     }
     Ok(Reply::Return(refs))
@@ -217,11 +218,11 @@ fn picture_release(ctx: &mut Ctx<'_, '_, Oleaut32>, (this,): (u32,)) -> Result<R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_handle(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_handle(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Handle";
-    let picture = picture(ctx, API, this)?;
-    com_out(ctx.process(), ctx.env(), API, out, &picture.bitmap.0.to_le_bytes())?;
+    let picture = picture(ctx, API, this.0)?;
+    com_out(ctx.process(), ctx.env(), API, out.get(), &picture.bitmap.0.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -232,11 +233,11 @@ fn get_handle(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Resul
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Type";
-    picture(ctx, API, this)?;
-    com_out(ctx.process(), ctx.env(), API, out, &u16::try_from(PICTYPE_BITMAP).map_err(|_| state("絵の種類"))?.to_le_bytes())?;
+    picture(ctx, API, this.0)?;
+    com_out(ctx.process(), ctx.env(), API, out.get(), &u16::try_from(PICTYPE_BITMAP).map_err(|_| state("絵の種類"))?.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -247,9 +248,9 @@ fn get_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_width(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<Reply, End> {
-    himetric_out(ctx, "IPicture::get_Width", this, out, Side::Width)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_width(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    himetric_out(ctx, "IPicture::get_Width", this.0, out.get(), Side::Width)
 }
 
 /// # 契約
@@ -259,9 +260,9 @@ fn get_width(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_height(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<Reply, End> {
-    himetric_out(ctx, "IPicture::get_Height", this, out, Side::Height)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ComObject, Va)) -> Result<Reply, End>)]
+fn get_height(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    himetric_out(ctx, "IPicture::get_Height", this.0, out.get(), Side::Height)
 }
 
 /// 絵の HIMETRIC の大きさのどちらの辺か。
@@ -314,15 +315,15 @@ fn placement(picture: &Picture, [x, y, cx, cy, src_x, src_y, src_cx, src_cy]: [i
 /// - 失敗: 変えうる ctx — 写す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn render(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, dc, x, y, cx, cy, src_x, src_y, src_cx, src_cy, bounds): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ComObject, Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End>)]
+fn render(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, dc, x, y, cx, cy, src_x, src_y, src_cx, src_cy, bounds): (ComObject, Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End> {
     const API: &str = "IPicture::Render";
-    let picture = picture(ctx, API, this)?;
-    if bounds != 0 {
+    let picture = picture(ctx, API, this.0)?;
+    if bounds.get() != 0 {
         return Err(unsupported(API, Oleaut32Case::MetafileBounds));
     }
-    let args = [x, y, cx, cy, src_x, src_y, src_cx, src_cy].map(u32::cast_signed);
+    let args = [x.0, y.0, cx.0, cy.0, src_x.0, src_y.0, src_cx.0, src_cy.0].map(u32::cast_signed);
     let origin = placement(&picture, args).ok_or(unsupported(API, Oleaut32Case::RenderPartOrFlipped))?;
-    crate::win::oleaut32::needs::draw_bitmap(ctx, API, dc, origin, picture.bitmap)?;
+    crate::win::oleaut32::needs::draw_bitmap(ctx, API, dc.0, origin, picture.bitmap)?;
     Ok(Reply::Return(S_OK))
 }

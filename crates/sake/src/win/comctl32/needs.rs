@@ -4,6 +4,7 @@
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
+use crate::win::args::{Bool32, ScrollBar};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
@@ -24,11 +25,11 @@ use super::Comctl32;
 /// - 失敗: 変えうる ctx — 範囲を替えた後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (user32 に渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End>)]
+pub(super) fn set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (hwnd, bar, info, redraw): (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    crate::win::user32::scroll::set_scroll_info(&mut Ctx::new(win, env, at), api, args)
+    crate::win::user32::scroll::set_scroll_info(&mut Ctx::new(win, env, at), api, (hwnd.0, bar.0, info.get(), redraw.0))
 }
 
 /// user32 にウィンドウの標準のスクロールバーの位置を尋ねる (GetScrollPos の処理。`api` は呼ばれた関数の名前)。

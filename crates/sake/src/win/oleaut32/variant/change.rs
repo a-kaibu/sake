@@ -12,6 +12,7 @@
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{Flags, Locale as LocaleId, ValueType};
 use crate::win::cases::Oleaut32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -36,8 +37,8 @@ use self::locale::Locale;
 
 /// 種類を変える関数。
 pub static APIS: [Api; 2] = [
-    api!(Oleaut32, "VariantChangeType", variant_change_type),
-    api!(Oleaut32, "VariantChangeTypeEx", variant_change_type_ex),
+    api!(Oleaut32, "VariantChangeType", typed variant_change_type),
+    api!(Oleaut32, "VariantChangeTypeEx", typed variant_change_type_ex),
 ];
 
 /// VT_EMPTY。
@@ -454,9 +455,9 @@ pub(in crate::win::oleaut32) const fn interface(kind: u16) -> [u8; 16] {
 /// - 失敗: 変えうる ctx — 手順の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn variant_change_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from, flags, kind): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    changed(ctx, "VariantChangeType", (to, from), (0, flags, kind))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Flags, ValueType)) -> Result<Reply, End>)]
+fn variant_change_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from, flags, kind): (Va, Va, Flags, ValueType)) -> Result<Reply, End> {
+    changed(ctx, "VariantChangeType", (to.get(), from.get()), (0, flags.0, kind.0))
 }
 
 /// `VariantChangeTypeEx(行き先, 元, ロケール, 旗, 種類)`。
@@ -468,9 +469,9 @@ fn variant_change_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from, flags, kind):
 /// - 失敗: 変えうる ctx — 手順の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn variant_change_type_ex(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from, locale, flags, kind): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    changed(ctx, "VariantChangeTypeEx", (to, from), (locale, flags, kind))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, LocaleId, Flags, ValueType)) -> Result<Reply, End>)]
+fn variant_change_type_ex(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from, locale, flags, kind): (Va, Va, LocaleId, Flags, ValueType)) -> Result<Reply, End> {
+    changed(ctx, "VariantChangeTypeEx", (to.get(), from.get()), (locale.0, flags.0, kind.0))
 }
 
 /// 種類を変える二つの関数の本体。

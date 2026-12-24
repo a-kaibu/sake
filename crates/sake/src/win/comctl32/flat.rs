@@ -21,6 +21,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::pe::Key;
 use crate::win::api::{Api, TRUE, api, unsupported};
+use crate::win::args::{Bool32, Index, ScrollBar};
 use crate::win::cases::Comctl32Case;
 use crate::win::comctl32::Comctl32;
 use crate::win::ctx::Ctx;
@@ -30,10 +31,10 @@ use crate::win::{Reply, abi::{self, Guest}};
 
 /// 平らなスクロールバーの関数。
 pub static APIS: [Api; 4] = [
-    api!(Comctl32, "FlatSB_GetScrollPos", flat_get_scroll_pos),
-    api!(Comctl32, "FlatSB_SetScrollInfo", flat_set_scroll_info),
-    api!(Comctl32, "FlatSB_SetScrollProp", flat_set_scroll_prop),
-    api!(Comctl32, "InitializeFlatSB", initialize_flat_sb),
+    api!(Comctl32, "FlatSB_GetScrollPos", typed flat_get_scroll_pos),
+    api!(Comctl32, "FlatSB_SetScrollInfo", typed flat_set_scroll_info),
+    api!(Comctl32, "FlatSB_SetScrollProp", typed flat_set_scroll_prop),
+    api!(Comctl32, "InitializeFlatSB", typed initialize_flat_sb),
 ];
 
 #[cfg(kani)]
@@ -262,10 +263,10 @@ pub(in crate::win) fn size_returned(ctx: &mut Ctx<'_, '_, Comctl32>, sizing: Siz
 /// - 失敗: 変えうる ctx — manifest を調べた答えを覚えて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, u32, u32, u32)) -> Result<Reply, End>)]
-fn flat_set_scroll_prop(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, index, _value, _redraw): (Hwnd, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, Index, Va, Bool32)) -> Result<Reply, End>)]
+fn flat_set_scroll_prop(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, index, _value, _redraw): (Hwnd, Index, Va, Bool32)) -> Result<Reply, End> {
     let version6 = is_version6(ctx)?;
-    let answer = prop_answer(version6, index, ctx.dll().flat.contains_key(&hwnd)).ok_or(unsupported("FlatSB_SetScrollProp", Comctl32Case::FlatOtherProperty))?;
+    let answer = prop_answer(version6, index.0, ctx.dll().flat.contains_key(&hwnd)).ok_or(unsupported("FlatSB_SetScrollProp", Comctl32Case::FlatOtherProperty))?;
     if let Some(flat) = ctx.dll_mut().flat.get_mut(&hwnd) {
         flat.adjusted = true;
     }
@@ -279,9 +280,9 @@ fn flat_set_scroll_prop(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, index, _value, _
 /// - 失敗: 変えうる ctx — 範囲を替えた後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (user32 に渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn flat_set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    if let Some(flat) = ctx.dll_mut().flat.get_mut(&Hwnd(args.0)) {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End>)]
+fn flat_set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, args: (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End> {
+    if let Some(flat) = ctx.dll_mut().flat.get_mut(&args.0) {
         flat.adjusted = true;
     }
     super::needs::set_scroll_info(ctx, "FlatSB_SetScrollInfo", args)
@@ -294,13 +295,13 @@ fn flat_set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, args: (u32, u32, u32, u
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (比べて渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32, u32)) -> Result<Reply, End>)]
-fn flat_get_scroll_pos(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, bar): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, ScrollBar)) -> Result<Reply, End>)]
+fn flat_get_scroll_pos(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, bar): (Hwnd, ScrollBar)) -> Result<Reply, End> {
     const API: &str = "FlatSB_GetScrollPos";
     if is_version6(ctx)? {
-        return super::needs::scroll_pos(ctx, API, (hwnd, bar));
+        return super::needs::scroll_pos(ctx, API, (hwnd.0, bar.0));
     }
-    if bar > 1 || super::needs::absent(ctx, Hwnd(hwnd))?.is_some() {
+    if bar.0 > 1 || super::needs::absent(ctx, Hwnd(hwnd.0))?.is_some() {
         return Err(unsupported(API, Comctl32Case::FlatPositionBar));
     }
     Ok(Reply::Return(0))
