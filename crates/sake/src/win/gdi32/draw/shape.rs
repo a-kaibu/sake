@@ -1,27 +1,33 @@
 //! 図形: Rectangle・Arc・ArcTo・Chord・Pie・Ellipse・RoundRect (28.4 の固定小数点の走査)。
+use crate::win::args::{Coord, Extent, Hdc};
 use crate::win::division::{ceil_div, floor_div};
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
+/// DC `dc` の描く先と、対角の二点の装置の座標を囲む箱 (二点はどの順でもよい)。DC が NULL なら FALSE、幅か高さが 0 なら何も描かず TRUE が図形の答え。
+fn boxed(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, top, right, bottom): (Coord, Coord, Coord, Coord)) -> Result<Result<(Target, Area), Reply>, End> {
+    if dc.0 == 0 {
+        return Ok(Err(Reply::Return(FALSE)));
+    }
+    let target = draw_target(ctx, api, dc.0)?;
+    let [from, to] = target.dc.devices([(left.0, top.0), (right.0, bottom.0)]);
+    let area = Area { left: from.0.min(to.0), top: from.1.min(to.1), right: from.0.max(to.0), bottom: from.1.max(to.1) };
+    Ok(if area.left == area.right || area.top == area.bottom { Err(Reply::Return(TRUE)) } else { Ok((target, area)) })
+}
+
 /// GDI の Rectangle: 枠をペンで、中をブラシで塗る。
 ///
 /// 実機で測った規則 (guest/gdiline.golden): 逆転は正規化し、中は右と下の縁だけを除く。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "Rectangle";
-    if dc == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    let target = draw_target(ctx, API, dc)?;
+    // 幅か高さが 0 なら枠も中も描かず TRUE (kikizake lines-32 の rect-both で測定)。
+    let (target, Area { left: l, top: t, right: r, bottom: b }) = match boxed(ctx, API, dc, (left, top, right, bottom))? {
+        Ok(found) => found,
+        Err(reply) => return Ok(reply),
+    };
     let pen = pen_draw(ctx, API, &target)?;
-    let [(l, t), (r, b)] = target.dc.devices([(left, top), (right, bottom)]);
-    // 逆なら正規化する。幅か高さが 0 なら枠も中も描かず TRUE (kikizake lines-32 の rect-both で測定)。
-    let (l, r) = if r < l { (r, l) } else { (l, r) };
-    let (t, b) = if b < t { (b, t) } else { (t, b) };
-    if r == l || b == t {
-        return Ok(Reply::Return(TRUE));
-    }
     if pen.style & 0xF == 6 && let Some((width, _, _)) = wide_pen_spec(API, &pen)? {
         draw_insideframe_rectangle(ctx, API, &target, Area { left: l, top: t, right: r, bottom: b }, &pen, width)?;
         return Ok(Reply::Return(TRUE));
@@ -103,23 +109,23 @@ pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, args
 }
 
 /// GDI の Arc: 楕円の弧をペンで引く。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn arc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    draw_arc_shape(ctx, "Arc", [dc, left, top, right, bottom, sx, sy, ex, ey], 0)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn arc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
+    draw_arc_shape(ctx, "Arc", [dc.0, left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0], 0)
 }
 
 /// GDI の ArcTo: 楕円の弧をペンで引き、現在の位置から弧の始点へ線を引いて、位置を弧の終点にする。
 ///
 /// 接続線は径の点と楕円の交わりを最も近い整数へ丸めた点へ引く。線の真ん中ちょうどは
 /// 通常の LineTo と反対側へ丸める。位置は終点の交わりを切り捨てた整数 (guest/gdiarc.golden)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "ArcTo";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target0 = draw_target(ctx, API, dc)?;
-    let Some(geometry) = directed_arc(API, &target0.dc, [left, top, right, bottom, sx, sy, ex, ey])? else {
+    let target0 = draw_target(ctx, API, dc.0)?;
+    let Some(geometry) = directed_arc(API, &target0.dc, [left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0])? else {
         return Ok(Reply::Return(TRUE));
     };
     if let Some(color) = pen_frame(ctx, API, &target0)? {
@@ -135,7 +141,7 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
             i32::try_from(floor_div(xfix, 16).saturating_add(i64::from(target0.dc.window.0)).saturating_sub(i64::from(target0.dc.viewport.0))).unwrap_or(0),
             i32::try_from(floor_div(yfix, 16).saturating_add(i64::from(target0.dc.window.1)).saturating_sub(i64::from(target0.dc.viewport.1))).unwrap_or(0),
         ];
-        if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
+        if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)) {
             current.attributes.position = logical;
         }
     }
@@ -143,15 +149,15 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
 }
 
 /// GDI の Chord: 楕円の弧と弦で囲んだ中を塗り、輪郭をペンで引く。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn chord(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    draw_arc_shape(ctx, "Chord", [dc, left, top, right, bottom, sx, sy, ex, ey], 1)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn chord(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
+    draw_arc_shape(ctx, "Chord", [dc.0, left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0], 1)
 }
 
 /// GDI の Pie: 楕円の弧と中心への線で囲んだ中を塗り、輪郭をペンで引く。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn pie(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    draw_arc_shape(ctx, "Pie", [dc, left, top, right, bottom, sx, sy, ex, ey], 2)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn pie(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
+    draw_arc_shape(ctx, "Pie", [dc.0, left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0], 2)
 }
 
 /// 楕円のベジェの制御点が辺から入る距離 `value × (7 − 4√2) / divisor` の床。
@@ -172,7 +178,7 @@ pub(super) fn ellipse_signed_inset(value: i64, up: bool) -> i64 {
 }
 
 /// Ellipse の 1 軸の、`extent` の取り方の 28.4 の両端。GDI と同じく 32 ビットで折り返す。
-const fn ellipse_axis_fixed(extent: Extent, lo: i64, hi: i64) -> Option<(i32, i32)> {
+const fn ellipse_axis_fixed(extent: Reach, lo: i64, hi: i64) -> Option<(i32, i32)> {
     let (lo, hi) = (arc::wrap_i32(lo), arc::wrap_i32(hi));
     let (a, b) = (lo.wrapping_mul(16), hi.wrapping_mul(16));
     let width = b.wrapping_sub(a);
@@ -186,7 +192,7 @@ const fn ellipse_axis_fixed(extent: Extent, lo: i64, hi: i64) -> Option<(i32, i3
 }
 
 /// Ellipse の 4 つの 3 次ベジェをつないだ 13 の点 (28.4)。右端の中ほどから反時計回り。
-pub(in crate::win::gdi32) fn ellipse_points_fixed(extent: Extent, [l, t, r, b]: [i64; 4]) -> Option<[(i64, i64); 13]> {
+pub(in crate::win::gdi32) fn ellipse_points_fixed(extent: Reach, [l, t, r, b]: [i64; 4]) -> Option<[(i64, i64); 13]> {
     let (fl, fr) = ellipse_axis_fixed(extent, l, r)?;
     let (ft, fb) = ellipse_axis_fixed(extent, t, b)?;
     let vx = fr.wrapping_sub(fl);
@@ -349,21 +355,15 @@ pub(super) fn paint_fixed_polyline(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, 
 /// - ブラシもあるとき、先に平坦化した形を 28.4 の走査で塗り、その輪郭をペンでなぞる。
 /// - PS_NULL では中だけを塗る。その中は CreateEllipticRgn と同じ行の区間。
 /// - DC が NULL なら FALSE。幅か高さが 0 でも TRUE。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn ellipse(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn ellipse(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "Ellipse";
-    if dc == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    let target = draw_target(ctx, API, dc)?;
-    let [(l0, t0), (r0, b0)] = target.dc.devices([(left, top), (right, bottom)]);
-    let (l, r) = (l0.min(r0), l0.max(r0));
-    let (t, b) = (t0.min(b0), t0.max(b0));
-    let width = r.checked_sub(l).ok_or(state("楕円の大きさ"))?;
-    let height = b.checked_sub(t).ok_or(state("楕円の大きさ"))?;
-    if width <= 0 || height <= 0 {
-        return Ok(Reply::Return(TRUE));
-    }
+    let (target, area) = match boxed(ctx, API, dc, (left, top, right, bottom))? {
+        Ok(found) => found,
+        Err(reply) => return Ok(reply),
+    };
+    let width = area.right.checked_sub(area.left).ok_or(state("楕円の大きさ"))?;
+    let height = area.bottom.checked_sub(area.top).ok_or(state("楕円の大きさ"))?;
     let frame = pen_frame(ctx, API, &target)?;
     let brush = selected_brush(ctx, &target.dc)?;
     if frame.is_none() {
@@ -372,15 +372,15 @@ pub(in crate::win::gdi32) fn ellipse(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top,
         }
         let mut rows = elliptic_rows(API, width, height)?;
         for (row, spans) in &mut rows {
-            *row = t.saturating_add(*row);
+            *row = area.top.saturating_add(*row);
             for (from, to) in spans {
-                (*from, *to) = (l.saturating_add(*from), l.saturating_add(*to));
+                (*from, *to) = (area.left.saturating_add(*from), area.left.saturating_add(*to));
             }
         }
         fill_fixed_rows(ctx, API, &target, &rows, brush)?;
         return Ok(Reply::Return(TRUE));
     }
-    let Some(points) = ellipse_points_fixed(Extent::Framed, [l, t, r, b]) else {
+    let Some(points) = ellipse_points_fixed(Reach::Framed, [area.left, area.top, area.right, area.bottom]) else {
         return Ok(Reply::Return(TRUE));
     };
     let line = flatten_polybezier(API, &points)?;
@@ -392,31 +392,26 @@ pub(in crate::win::gdi32) fn ellipse(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top,
 ///
 /// 角は中点楕円の外側の弧、まっすぐな辺はその間を結ぶ (guest/gdiround.golden)。枠のペンが無ければ、中は
 /// CreateRoundRectRgn の領域と同じ (guest/roundrgn.golden)。矩形の対角の二点はどの順でもよい。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn round_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, corner_w, corner_h): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn round_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, corner_w, corner_h): (Hdc, Coord, Coord, Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
     const API: &str = "RoundRect";
-    if dc == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    if corner_w == 0 || corner_h == 0 {
+    if corner_w.0 == 0 || corner_h.0 == 0 {
         return rectangle(ctx, (dc, left, top, right, bottom));
     }
-    let target = draw_target(ctx, API, dc)?;
-    let [(l0, t0), (r0, b0)] = target.dc.devices([(left, top), (right, bottom)]);
-    let area = [l0.min(r0), t0.min(b0), l0.max(r0), t0.max(b0)];
-    if l0 == r0 || t0 == b0 {
-        return Ok(Reply::Return(TRUE));
-    }
+    let (target, area) = match boxed(ctx, API, dc, (left, top, right, bottom))? {
+        Ok((target, Area { left, top, right, bottom })) => (target, [left, top, right, bottom]),
+        Err(reply) => return Ok(reply),
+    };
     let frame = pen_frame(ctx, API, &target)?;
     let brush = selected_brush(ctx, &target.dc)?;
-    let corner = (corner_w.cast_signed(), corner_h.cast_signed());
+    let corner = (corner_w.0.cast_signed(), corner_h.0.cast_signed());
     if frame.is_none() {
         if !matches!(brush, Brush::Hollow) {
             fill_fixed_rows(ctx, API, &target, &rounded_rows(API, area, corner)?, brush)?;
         }
         return Ok(Reply::Return(TRUE));
     }
-    let line = arc::roundrect_geometry(API, Extent::Framed, area, corner)?;
+    let line = arc::roundrect_geometry(API, Reach::Framed, area, corner)?;
     let mut outline = line;
     if let Some(first) = outline.first().copied() {
         outline.push(first);

@@ -1,4 +1,6 @@
 //! ベジエ曲線: 前進差分 (HFD) による平らな線への分割と PolyBezier。
+use crate::guest::Va;
+use crate::win::args::{DataLength, Hdc};
 use crate::win::division::floor_div;
 
 use crate::win::cases::Gdi32Case;
@@ -250,40 +252,40 @@ pub(super) fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target:
 }
 
 /// GDI の PolyBezier: 3 次のベジェ曲線をペンで引く。現在の位置は使わず動かさない。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn poly_bezier(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn poly_bezier(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "PolyBezier";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
     // 実機は点の数が 3n+1 でなければ FALSE (gdipoly.golden の bez.few・bez.odd)。
-    if count < 4 || count.saturating_sub(1) % 3 != 0 {
+    if count.0 < 4 || count.0.saturating_sub(1) % 3 != 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(ctx, API, dc)?;
-    let spots = read_points(ctx, API, &target, points, count)?;
+    let target = draw_target(ctx, API, dc.0)?;
+    let spots = read_points(ctx, API, &target, points.get(), count.0)?;
     draw_bezier(ctx, API, &target, &spots, false)?;
     Ok(Reply::Return(TRUE))
 }
 
 /// GDI の PolyBezierTo: 現在の位置から 3 次のベジェ曲線をペンで引き、位置は最後の点に移る。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "PolyBezierTo";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
     // 実機は点の数が 3 の倍数でなければ FALSE (gdipoly.golden の bezto.few)。
-    if count < 3 || count % 3 != 0 {
+    if count.0 < 3 || count.0 % 3 != 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(ctx, API, dc)?;
-    let spots = read_points(ctx, API, &target, points, count)?;
+    let target = draw_target(ctx, API, dc.0)?;
+    let spots = read_points(ctx, API, &target, points.get(), count.0)?;
     draw_bezier(ctx, API, &target, &spots, true)?;
     // 位置は最後に使った点の論理の座標 (3 の倍数に満たない端数は使わない)。
-    let used = count.checked_div(3).unwrap_or(0).saturating_mul(3);
+    let used = count.0.checked_div(3).unwrap_or(0).saturating_mul(3);
     let last_index = used.checked_sub(1).ok_or(state("点の列"))?;
-    set_position_to_point(ctx, API, dc, points, last_index)?;
+    set_position_to_point(ctx, API, dc.0, points.get(), last_index)?;
     Ok(Reply::Return(TRUE))
 }
 

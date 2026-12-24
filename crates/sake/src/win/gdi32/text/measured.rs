@@ -8,6 +8,7 @@ use crate::run::CodePage;
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::Hdc;
 use crate::win::cases::Gdi32Case;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
@@ -35,10 +36,10 @@ pub(super) fn measured_of(ctx: &Ctx<'_, '_, Gdi>, dc: u32) -> Option<&'static Me
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_font_language_info(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+pub(super) fn get_font_language_info(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "GetFontLanguageInfo";
-    let font = measured_of(ctx, dc).ok_or(unsupported(API, Gdi32Case::UnmeasuredLanguageInfo))?;
+    let font = measured_of(ctx, dc.0).ok_or(unsupported(API, Gdi32Case::UnmeasuredLanguageInfo))?;
     Ok(Reply::Return(font.language))
 }
 

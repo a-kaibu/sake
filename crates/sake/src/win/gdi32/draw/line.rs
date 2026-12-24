@@ -1,4 +1,6 @@
 //! 線: ペンの画素・ROP2・破線・太いペン・LineTo・Polyline・PolylineTo。
+use crate::guest::Va;
+use crate::win::args::{Coord, DataLength, Hdc, Number};
 use crate::win::division::ceil_div;
 
 use crate::win::cases::Gdi32Case;
@@ -327,23 +329,23 @@ pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, dc: 
 /// - 終点の画素は含まない。水平・垂直・斜めとも。位置は終点に移る。
 /// - 浅い線は主な方向に 1 ずつ進め、従う方向は絶対の座標で真ん中ちょうどを下に丸める。
 /// - DC が NULL なら FALSE。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hdc, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "LineTo";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(ctx, API, dc)?;
+    let target = draw_target(ctx, API, dc.0)?;
     let pen = pen_draw(ctx, API, &target)?;
     let (x0, y0) = target.dc.device(target.dc.attributes.position[0], target.dc.attributes.position[1]);
-    let (x1, y1) = target.dc.device(x.cast_signed(), y.cast_signed());
+    let (x1, y1) = target.dc.device(x.0.cast_signed(), y.0.cast_signed());
     let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &[(x0, y0), (x1, y1)], &pen)?;
     if !wide {
-        draw_styled_line(ctx, &target, dc, (x0, y0), (x1, y1), &pen)?;
+        draw_styled_line(ctx, &target, dc.0, (x0, y0), (x1, y1), &pen)?;
     }
     // 位置を終点に (装置の座標ではなく論理のまま)。
-    if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
-        current.attributes.position = [x.cast_signed(), y.cast_signed()];
+    if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)) {
+        current.attributes.position = [x.0.cast_signed(), y.0.cast_signed()];
     }
     Ok(Reply::Return(TRUE))
 }
@@ -371,16 +373,16 @@ fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (u32
 }
 
 /// gdi32 の Polyline: 点の列をペンで結ぶ。各セグメントは終点を含まず、現在の位置は動かない (実機で測った規則)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "Polyline";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    if count < 2 {
+    if count.0 < 2 {
         return Ok(Reply::Return(FALSE));
     }
-    join(ctx, API, (dc, points, count), false)?;
+    join(ctx, API, (dc.0, points.get(), count.0), false)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -435,26 +437,26 @@ pub(super) fn point_counts(words: &[[u8; 4]]) -> Option<Vec<u32>> {
 /// - 順序: 全ての数を確かめてから、折れ線を順に引く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, lines): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Number)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, lines): (Hdc, Va, Va, Number)) -> Result<Reply, End> {
     const API: &str = "PolyPolyline";
-    if dc == 0 {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    if points == 0 || counts == 0 || lines == 0 {
+    if points.get() == 0 || counts.get() == 0 || lines.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let len = host_len(lines).checked_mul(4).ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(counts), len).or_unsupported(API, Gdi32Case::UnreadablePoint)?;
+    let len = host_len(lines.0).checked_mul(4).ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), counts, len).or_unsupported(API, Gdi32Case::UnreadablePoint)?;
     let Some(lengths) = point_counts(bytes.as_chunks::<4>().0) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    let target = draw_target(ctx, API, dc)?;
+    let target = draw_target(ctx, API, dc.0)?;
     let pen = pen_draw(ctx, API, &target)?;
     let mut at = points;
     for count in lengths {
-        let spots = read_points(ctx, API, &target, at, count)?;
-        connect(ctx, API, (dc, &target), &pen, &spots)?;
+        let spots = read_points(ctx, API, &target, at.get(), count)?;
+        connect(ctx, API, (dc.0, &target), &pen, &spots)?;
         at = count.checked_mul(8).and_then(|len| at.checked_add(len)).ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
     }
     Ok(Reply::Return(TRUE))
@@ -469,18 +471,18 @@ pub(in crate::win::gdi32) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poin
 /// - 失敗: 変えうる ctx — 点の列を読むために借りるか、`draw_line` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn polyline_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn polyline_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "PolylineTo";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    if count < 1 {
+    if count.0 < 1 {
         return Ok(Reply::Return(FALSE));
     }
-    join(ctx, API, (dc, points, count), true)?;
+    join(ctx, API, (dc.0, points.get(), count.0), true)?;
     // 位置は最後の点の論理の座標。
-    let last_index = count.checked_sub(1).ok_or(state("点の列"))?;
-    set_position_to_point(ctx, API, dc, points, last_index)?;
+    let last_index = count.0.checked_sub(1).ok_or(state("点の列"))?;
+    set_position_to_point(ctx, API, dc.0, points.get(), last_index)?;
     Ok(Reply::Return(TRUE))
 }

@@ -390,6 +390,14 @@ impl FromArg for Hwnd {
     }
 }
 
+impl FromArg for crate::win::gdi32::Hgdi {
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    fn from_arg(raw: u32) -> Self {
+        Self(raw)
+    }
+}
+
 impl FromArg for KernelHandle {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
@@ -534,7 +542,7 @@ macro_rules! typed_tuples {
 
 impl TypedArgs for () {}
 
-typed_tuples!(A; A, B; A, B, C; A, B, C, D; A, B, C, D, E; A, B, C, D, E, F; A, B, C, D, E, F, G; A, B, C, D, E, F, G, H; A, B, C, D, E, F, G, H, I; A, B, C, D, E, F, G, H, I, J; A, B, C, D, E, F, G, H, I, J, K; A, B, C, D, E, F, G, H, I, J, K, L; A, B, C, D, E, F, G, H, I, J, K, L, M);
+typed_tuples!(A; A, B; A, B, C; A, B, C, D; A, B, C, D, E; A, B, C, D, E, F; A, B, C, D, E, F, G; A, B, C, D, E, F, G, H; A, B, C, D, E, F, G, H, I; A, B, C, D, E, F, G, H, I, J; A, B, C, D, E, F, G, H, I, J, K; A, B, C, D, E, F, G, H, I, J, K, L; A, B, C, D, E, F, G, H, I, J, K, L, M; A, B, C, D, E, F, G, H, I, J, K, L, M, N);
 
 /// `api!(.., typed f)` の行で、`f` の引数が全て型つきだとコンパイルで確かめる。
 pub(crate) const fn typed_args<D: DllState, A: TypedArgs, F: Fn(&mut Ctx<'_, '_, D>, A) -> Result<Reply, End>>(_: &F) {}

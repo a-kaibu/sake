@@ -106,7 +106,7 @@ pub(super) fn section_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str,
 pub(super) fn delete_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, bitmap: Hgdi) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    crate::win::gdi32::api::delete_object(&mut Ctx::new(win, env, at), (bitmap.0,)).map(|_| ())
+    crate::win::gdi32::api::delete_object(&mut Ctx::new(win, env, at), (Hgdi(bitmap.0),)).map(|_| ())
 }
 
 /// マウスの離れを追跡する (user32 の [`crate::win::user32::input::track::track_mouse_event`])。

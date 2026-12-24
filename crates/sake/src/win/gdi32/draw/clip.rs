@@ -1,5 +1,7 @@
 //! 原点と clip: SetViewportOrgEx・SetWindowOrgEx・IntersectClipRect・PtVisible・RectVisible・OffsetClipRgn・ExcludeClipRect・GetClipBox・SelectClipRgn・ExtSelectClipRgn・GetClipRgn・GdiFlush と背景の消去。
 
+use crate::guest::Va;
+use crate::win::args::{Coord, Hdc, Hrgn, Number};
 use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
@@ -36,15 +38,15 @@ pub(super) fn set_origin(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, which: O
 }
 
 /// ビューポートの原点を変える (`set_origin`)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn set_viewport_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    set_origin(ctx, "SetViewportOrgEx", Origin::Viewport, [dc, x, y, old])
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn set_viewport_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
+    set_origin(ctx, "SetViewportOrgEx", Origin::Viewport, [dc.0, x.0, y.0, old.get()])
 }
 
 /// ウィンドウの原点を変える (`set_origin`)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn set_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    set_origin(ctx, "SetWindowOrgEx", Origin::Window, [dc, x, y, old])
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn set_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
+    set_origin(ctx, "SetWindowOrgEx", Origin::Window, [dc.0, x.0, y.0, old.get()])
 }
 
 /// 原点の POINT のバイト列。
@@ -65,14 +67,14 @@ pub(in crate::win::gdi32) const fn origin_bytes((x, y): (i32, i32)) -> [u8; 8] {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn get_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn get_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point): (Hdc, Va)) -> Result<Reply, End> {
     const API: &str = "GetWindowOrgEx";
-    if dc == 0 || point == 0 {
+    if dc.0 == 0 || point.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let bytes = origin_bytes(dc_ref_of(ctx.dll(), API, dc)?.window);
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(point), &bytes).or_unsupported(API, Gdi32Case::UnwritablePoint)?;
+    let bytes = origin_bytes(dc_ref_of(ctx.dll(), API, dc.0)?.window);
+    abi::write_bytes(ctx.core().process, ctx.env(), point, &bytes).or_unsupported(API, Gdi32Case::UnwritablePoint)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -84,10 +86,10 @@ pub(super) fn clip_rect(dc: &DcState, [x0, y0, x1, y1]: [i32; 4]) -> Area {
 }
 
 /// 矩形を装置の座標にして clip と交差する。初回は常に COMPLEXREGION。既存 clip との重なりが空で、。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn intersect_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let current = dc_ref_of(ctx.dll(), "IntersectClipRect", dc)?;
-    let rect = clip_rect(current, [left, top, right, bottom].map(u32::cast_signed));
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn intersect_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
+    let current = dc_ref_of(ctx.dll(), "IntersectClipRect", dc.0)?;
+    let rect = clip_rect(current, [left.0, top.0, right.0, bottom.0].map(u32::cast_signed));
     // kikizake GDI.CLIP.AGAIN — 戻り値には更新前の clip の形も効く。
     let (clip, code) = if let Some(old) = &current.clip {
         let clip = clip_to_rect(old, rect);
@@ -96,7 +98,7 @@ pub(in crate::win::gdi32) fn intersect_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc
     } else {
         (Region::rect(rect), COMPLEXREGION)
     };
-    ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
+    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.clip = Some(clip);
     Ok(Reply::Return(code))
 }
 
@@ -111,14 +113,14 @@ fn visible<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<
 ///
 /// 実機で測った規則 (guest/gdiclip.golden): 面の範囲と clip の重なりの中なら 1。左端・上端を含み、
 /// 右端・下端は含まない。NULL の DC は 0xffffffff (-1)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn pt_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn pt_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hdc, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "PtVisible";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(0xffff_ffff));
     }
-    let (current, _, region) = visible(ctx, API, dc)?;
-    let (px, py) = current.device(x.cast_signed(), y.cast_signed());
+    let (current, _, region) = visible(ctx, API, dc.0)?;
+    let (px, py) = current.device(x.0.cast_signed(), y.0.cast_signed());
     let inside = region.contains(px, py);
     Ok(Reply::Return(u32::from(inside)))
 }
@@ -126,18 +128,18 @@ pub(in crate::win::gdi32) fn pt_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): 
 /// gdi32 の RectVisible: 矩形が少しでも見えるか。
 ///
 /// 実機で測った規則 (guest/gdiclip.golden): 重なりが少しでもあれば 1。NULL の DC は 0xffffffff、NULL の RECT なら 0。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn rect_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn rect_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "RectVisible";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(0xffff_ffff));
     }
-    if rect == 0 {
+    if rect.get() == 0 {
         return Ok(Reply::Return(0));
     }
-    let Ok([left, top, right, bottom]) = crate::win::api::read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Err(unsupported(API, Gdi32Case::UnreadableRect)) };
-    let (current, _, region) = visible(ctx, API, dc)?;
+    let Ok([left, top, right, bottom]) = crate::win::api::read_rect_16(ctx.core().process, ctx.env(), at, rect.get())? else { return Err(unsupported(API, Gdi32Case::UnreadableRect)) };
+    let (current, _, region) = visible(ctx, API, dc.0)?;
     let query = clip_rect(current, [left, top, right, bottom]);
     Ok(Reply::Return(u32::from(region.overlaps_rect(query))))
 }
@@ -145,37 +147,37 @@ pub(in crate::win::gdi32) fn rect_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect)
 /// gdi32 の OffsetClipRgn: clip をずらす。
 ///
 /// 実機で測った規則 (guest/gdiclip.golden): ずらした後の複雑さを返す。NULL の DC は 0。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn offset_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn offset_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hdc, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "OffsetClipRgn";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    let Some(clip) = &dc_ref_of(ctx.dll(), API, dc)?.clip else { return Ok(Reply::Return(SIMPLEREGION)) };
-    let moved = clip.offset(i64::from(x.cast_signed()), i64::from(y.cast_signed()));
+    let Some(clip) = &dc_ref_of(ctx.dll(), API, dc.0)?.clip else { return Ok(Reply::Return(SIMPLEREGION)) };
+    let moved = clip.offset(i64::from(x.0.cast_signed()), i64::from(y.0.cast_signed()));
     let code = complexity(&moved);
-    ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(moved);
+    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.clip = Some(moved);
     Ok(Reply::Return(code))
 }
 
 /// gdi32 の ExcludeClipRect: clip から矩形を抜く。
 ///
 /// 実機で測った規則 (kikizake GDI.CLIP.EXRESULT): 残りが単一矩形でも COMPLEXREGION を返す。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn exclude_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn exclude_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "ExcludeClipRect";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    let current = dc_ref_of(ctx.dll(), API, dc)?;
-    let rect = clip_rect(current, [left, top, right, bottom].map(u32::cast_signed));
+    let current = dc_ref_of(ctx.dll(), API, dc.0)?;
+    let rect = clip_rect(current, [left.0, top.0, right.0, bottom.0].map(u32::cast_signed));
     // 抜くのは clip そのもの。面で切るのは表示や照会のときだけ。
     let region = match &current.clip {
         Some(clip) => combine_scanline(clip.areas(), &[rect], Mode::Diff),
         None => combine_scanline(&[surface_bounds(ctx, API, current)?], &[rect], Mode::Diff),
     };
     let code = if region.is_empty() { NULLREGION } else { COMPLEXREGION };
-    ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(region);
+    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.clip = Some(region);
     Ok(Reply::Return(code))
 }
 
@@ -188,37 +190,37 @@ pub(in crate::win::gdi32) fn exclude_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, 
 /// - 失敗: 変えうる ctx — RECT を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn get_clip_box(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn get_clip_box(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) -> Result<Reply, End> {
     const API: &str = "GetClipBox";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(0));
     }
     // clip の領域 (無ければ面の全体) と面の全体の重なり。
-    let (_, bounds, region) = visible(ctx, API, dc)?;
+    let (_, bounds, region) = visible(ctx, API, dc.0)?;
     let code = if region.areas().len() > 1 { complexity(&clip_to_rect(&region, bounds)) } else { complexity(&region) };
     // 答えは論理座標 (ウィンドウの原点が (3, 2) のメモリ DC で測った。Windows 実機 guest/bufpaint.golden の clipbox)。
-    let (dx, dy) = ctx.dll().dc_ref(Hgdi(dc)).ok_or(state("DC が無い"))?.device(0, 0);
+    let (dx, dy) = ctx.dll().dc_ref(Hgdi(dc.0)).ok_or(state("DC が無い"))?.device(0, 0);
     let area = region.bounds().map_or(Area { left: 0, top: 0, right: 0, bottom: 0 }, |area| area.shift(dx.saturating_neg(), dy.saturating_neg()));
     let mut bytes = Vec::new();
     for v in [area.left, area.top, area.right, area.bottom] {
         bytes.extend_from_slice(&i32::try_from(v).unwrap_or(0).to_le_bytes());
     }
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &bytes).or_unsupported(API, Gdi32Case::UnwritableRect)?;
+    abi::write_bytes(ctx.core().process, ctx.env(), rect, &bytes).or_unsupported(API, Gdi32Case::UnwritableRect)?;
     Ok(Reply::Return(code))
 }
 
 /// DC の clip を領域の写しにして面との重なりの複雑さを返す。NULL は clip を外して SIMPLEREGION。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn select_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, region): (u32, u32)) -> Result<Reply, End> {
-    select_clip(ctx, "SelectClipRgn", dc, region, Mode::Copy)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Hrgn)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn select_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, region): (Hdc, Hrgn)) -> Result<Reply, End> {
+    select_clip(ctx, "SelectClipRgn", dc.0, region.0, Mode::Copy)
 }
 
 /// clip と領域をモードで組み合わせ、面との重なりの複雑さを返す。NULL は COPY だけ clip を外し、他のモードや不正なモードは 0。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn ext_select_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, region, mode): (u32, u32, u32)) -> Result<Reply, End> {
-    let Some(mode) = Mode::of(mode) else { return Ok(Reply::Return(0)) };
-    select_clip(ctx, "ExtSelectClipRgn", dc, region, mode)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Hrgn, Number)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn ext_select_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, region, mode): (Hdc, Hrgn, Number)) -> Result<Reply, End> {
+    let Some(mode) = Mode::of(mode.0) else { return Ok(Reply::Return(0)) };
+    select_clip(ctx, "ExtSelectClipRgn", dc.0, region.0, mode)
 }
 
 /// 領域の写しを使って clip を更新する。初回の OR・XOR・DIFF は面全体との演算。
@@ -246,19 +248,19 @@ pub(super) fn select_clip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32
 }
 
 /// clip を領域に写して 1。clip が無ければ 0 で領域は変えない。NULL なら 0。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn get_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, region): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Hrgn)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn get_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, region): (Hdc, Hrgn)) -> Result<Reply, End> {
     const API: &str = "GetClipRgn";
     use crate::win::gdi32::Object;
-    let current = dc_ref_of(ctx.dll(), API, dc)?;
-    if region == 0 {
+    let current = dc_ref_of(ctx.dll(), API, dc.0)?;
+    if region.0 == 0 {
         return Ok(Reply::Return(0));
     }
     let clip = match &current.clip {
         None => return Ok(Reply::Return(0)),
         Some(clip) => clip.clone(),
     };
-    match ctx.dll_mut().get_mut(Hgdi(region)) {
+    match ctx.dll_mut().get_mut(Hgdi(region.0)) {
         Some(Object::Region(into)) => *into = clip,
         _ => return Err(unsupported(API, Gdi32Case::NotRegion)),
     }

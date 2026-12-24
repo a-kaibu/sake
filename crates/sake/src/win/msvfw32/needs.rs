@@ -2,7 +2,9 @@
 //! ここの関数を通すときだけ (規則 ctx-needs)。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::Reply;
+use crate::win::args::{Coord, Extent, Hdc, Number, RasterOp};
 use crate::win::ctx::Ctx;
 
 use super::Msvfw32;
@@ -16,8 +18,8 @@ use super::Msvfw32;
 /// - 失敗: 変えうる ctx — `stretch_di_bits` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msvfw32>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn stretch(ctx: &mut Ctx<'_, '_, Msvfw32>, args: (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msvfw32>, (Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, Va, Va, Number, RasterOp)) -> Result<Reply, End>)]
+pub(super) fn stretch(ctx: &mut Ctx<'_, '_, Msvfw32>, args: (Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, Va, Va, Number, RasterOp)) -> Result<Reply, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
     crate::win::gdi32::draw::stretch_di_bits(&mut Ctx::new(win, env, at), args)
@@ -32,8 +34,8 @@ pub(super) fn stretch(ctx: &mut Ctx<'_, '_, Msvfw32>, args: (u32, u32, u32, u32,
 /// - 失敗: 変えうる ctx — `set_stretch_blt_mode` に従う
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msvfw32>, u32, u32) -> Result<(), End>)]
-pub(super) fn set_stretch_mode(ctx: &mut Ctx<'_, '_, Msvfw32>, dc: u32, mode: u32) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Msvfw32>, Hdc, Number) -> Result<(), End>)]
+pub(super) fn set_stretch_mode(ctx: &mut Ctx<'_, '_, Msvfw32>, dc: Hdc, mode: Number) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
     crate::win::gdi32::attrs::set_stretch_blt_mode(&mut Ctx::new(win, env, at), (dc, mode))?;

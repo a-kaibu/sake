@@ -4,6 +4,7 @@
 //! 持ち、peFlags (PC_RESERVED・PC_EXPLICIT・PC_NOCOLLAPSE と他の値) も変えない。32 ビットの画面では
 //! RealizePalette は何も対応づけずに 0 を返す。
 
+use crate::win::args::{Bool32, DataLength, Hdc, Hpalette, Number};
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -19,12 +20,12 @@ use crate::win::gdi32::Gdi;
 
 /// 論理パレットの関数。
 pub static APIS: [Api; 6] = [
-    api!(Gdi32, "CreatePalette", create_palette),
-    api!(Gdi32, "GetPaletteEntries", get_palette_entries),
-    api!(Gdi32, "SelectPalette", select_palette),
-    api!(Gdi32, "RealizePalette", realize_palette),
-    api!(Gdi32, "SetPaletteEntries", set_palette_entries),
-    api!(Gdi32, "CreateHalftonePalette", create_halftone_palette),
+    api!(Gdi32, "CreatePalette", typed create_palette),
+    api!(Gdi32, "GetPaletteEntries", typed get_palette_entries),
+    api!(Gdi32, "SelectPalette", typed select_palette),
+    api!(Gdi32, "RealizePalette", typed realize_palette),
+    api!(Gdi32, "SetPaletteEntries", typed set_palette_entries),
+    api!(Gdi32, "CreateHalftonePalette", typed create_halftone_palette),
 ];
 
 impl Gdi {
@@ -75,13 +76,13 @@ const MEASURED_OBJECT: u32 = 124;
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
+fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (Va,)) -> Result<Reply, End> {
     const API: &str = "CreatePalette";
-    if logical == 0 {
+    if logical.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let header = abi::read_vec(ctx.core().process, ctx.env(), Va::new(logical), 4).or_unsupported(API, Gdi32Case::UnreadableLogPalette)?;
+    let header = abi::read_vec(ctx.core().process, ctx.env(), logical, 4).or_unsupported(API, Gdi32Case::UnreadableLogPalette)?;
     let [v0, v1, c0, c1] = <[u8; 4]>::try_from(header.as_slice()).map_err(|_| unsupported(API, Gdi32Case::UnreadableLogPalette))?;
     let (version, count) = (u16::from_le_bytes([v0, v1]), u16::from_le_bytes([c0, c1]));
     if version != VERSION || count == 0 {
@@ -90,7 +91,7 @@ fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result<Repl
     if count > MEASURED_MAX {
         return Err(unsupported(API, Gdi32Case::Over1025Entries));
     }
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(logical.wrapping_add(4)), usize::from(count).saturating_mul(4)).or_unsupported(API, Gdi32Case::UnreadableLogPalette)?;
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), logical.wrapping_add(4), usize::from(count).saturating_mul(4)).or_unsupported(API, Gdi32Case::UnreadableLogPalette)?;
     let (words, _) = bytes.as_chunks::<4>();
     let entries: Vec<u32> = words.iter().map(|word| u32::from_le_bytes(*word)).collect();
     let handle = ctx.dll_mut().insert(Object::Palette(entries)).ok_or(End::Limit(Resource::Objects))?;
@@ -104,10 +105,10 @@ fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result<Repl
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn create_halftone_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn create_halftone_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "CreateHalftonePalette";
-    if dc != 0 && !matches!(super::api::dc_ref_of(ctx.dll(), API, dc)?.surface, Surface::Screen) {
+    if dc.0 != 0 && !matches!(super::api::dc_ref_of(ctx.dll(), API, dc.0)?.surface, Surface::Screen) {
         return Err(unsupported(API, Gdi32Case::HalftoneOtherDc));
     }
     let handle = ctx.dll_mut().insert(Object::Palette(HALFTONE_ENTRIES.to_vec())).ok_or(End::Limit(Resource::Objects))?;
@@ -121,33 +122,33 @@ fn create_halftone_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hpalette, Number, DataLength, Va)) -> Result<Reply, End>)]
+fn get_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, out): (Hpalette, Number, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetPaletteEntries";
-    let entries = match ctx.dll().palette(Hgdi(palette)) {
+    let entries = match ctx.dll().palette(Hgdi(palette.0)) {
         Some(entries) => entries,
-        None if ctx.dll().get(Hgdi(palette)).is_some() || ctx.dll().is_stock(Hgdi(palette)) => return Err(unsupported(API, Gdi32Case::NonPaletteGdiObject)),
+        None if ctx.dll().get(Hgdi(palette.0)).is_some() || ctx.dll().is_stock(Hgdi(palette.0)) => return Err(unsupported(API, Gdi32Case::NonPaletteGdiObject)),
         None => return ctx.fail(WinError::INVALID_HANDLE, 0),
     };
     let total = u32::from(count_of(entries));
-    if out == 0 {
-        if start != 0 {
+    if out.get() == 0 {
+        if start.0 != 0 {
             return Err(unsupported(API, Gdi32Case::NullOutNonzeroStart));
         }
         return Ok(Reply::Return(total));
     }
-    if start > total {
+    if start.0 > total {
         return Err(unsupported(API, Gdi32Case::StartBeyondCount));
     }
-    let shown = count.min(total.saturating_sub(start));
-    let end = start.saturating_add(shown);
+    let shown = count.0.min(total.saturating_sub(start.0));
+    let end = start.0.saturating_add(shown);
     let mut bytes = Vec::new();
     for (entry, index) in entries.iter().zip(0u32..) {
-        if index >= start && index < end {
+        if index >= start.0 && index < end {
             bytes.extend_from_slice(&entry.to_le_bytes());
         }
     }
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
+    abi::write_bytes(ctx.core().process, ctx.env(), out, &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(shown))
 }
 
@@ -158,18 +159,18 @@ fn get_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, out):
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn select_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc, palette, _): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Hpalette, Bool32)) -> Result<Reply, End>)]
+fn select_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc, palette, _): (Hdc, Hpalette, Bool32)) -> Result<Reply, End> {
     const API: &str = "SelectPalette";
-    if ctx.dll().palette(Hgdi(palette)).is_none() {
+    if ctx.dll().palette(Hgdi(palette.0)).is_none() {
         return Err(unsupported(API, Gdi32Case::NotPalette));
     }
-    let state = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(unsupported(API, Gdi32Case::NotDc))?;
+    let state = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(unsupported(API, Gdi32Case::NotDc))?;
     if let Surface::Window(_) = state.surface {
         return Err(unsupported(API, Gdi32Case::WindowDc));
     }
     let old = state.palette;
-    state.palette = Hgdi(palette);
+    state.palette = Hgdi(palette.0);
     Ok(Reply::Return(old.0))
 }
 
@@ -180,26 +181,26 @@ fn select_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc, palette, _): (u32, u32, u32))
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entries): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hpalette, Number, DataLength, Va)) -> Result<Reply, End>)]
+fn set_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entries): (Hpalette, Number, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "SetPaletteEntries";
-    if ctx.dll().palette(Hgdi(palette)).is_none() {
-        if ctx.dll().get(Hgdi(palette)).is_some() || ctx.dll().is_stock(Hgdi(palette)) {
+    if ctx.dll().palette(Hgdi(palette.0)).is_none() {
+        if ctx.dll().get(Hgdi(palette.0)).is_some() || ctx.dll().is_stock(Hgdi(palette.0)) {
             return Err(unsupported(API, Gdi32Case::NonPaletteGdiObject));
         }
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    let total = u32::from(count_of(ctx.dll().palette(Hgdi(palette)).unwrap_or(&[])));
-    let shown = count.min(total.saturating_sub(start));
+    let total = u32::from(count_of(ctx.dll().palette(Hgdi(palette.0)).unwrap_or(&[])));
+    let shown = count.0.min(total.saturating_sub(start.0));
     let mut bytes = Vec::new();
     for index in 0..shown {
         let at_entry = entries.wrapping_add(index.wrapping_mul(4));
-        let word = abi::read_vec(ctx.core().process, ctx.env(), Va::new(at_entry), 4).or_unsupported(API, Gdi32Case::UnreadableItem)?;
+        let word = abi::read_vec(ctx.core().process, ctx.env(), at_entry, 4).or_unsupported(API, Gdi32Case::UnreadableItem)?;
         bytes.push(u32::from_le_bytes(<[u8; 4]>::try_from(word.as_slice()).map_err(|_| unsupported(API, Gdi32Case::UnreadableItem))?));
     }
-    let Some(Object::Palette(target)) = ctx.dll_mut().get_mut(Hgdi(palette)) else { return Err(unsupported(API, Gdi32Case::NonPaletteGdiObject)) };
+    let Some(Object::Palette(target)) = ctx.dll_mut().get_mut(Hgdi(palette.0)) else { return Err(unsupported(API, Gdi32Case::NonPaletteGdiObject)) };
     for (word, index) in bytes.iter().zip(0u32..) {
-        let slot = usize::try_from(start.wrapping_add(index)).unwrap_or(usize::MAX);
+        let slot = usize::try_from(start.0.wrapping_add(index)).unwrap_or(usize::MAX);
         if let Some(cell) = target.get_mut(slot) {
             *cell = *word;
         }
@@ -214,10 +215,10 @@ fn set_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entri
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn realize_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn realize_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "RealizePalette";
-    match ctx.dll().dc_ref(Hgdi(dc)).map(|dc| dc.surface) {
+    match ctx.dll().dc_ref(Hgdi(dc.0)).map(|dc| dc.surface) {
         Some(Surface::Screen) => Ok(Reply::Return(0)),
         Some(Surface::Bitmap(bitmap)) if bitmap == ctx.dll().default_bitmap() => Ok(Reply::Return(0)),
         Some(Surface::Bitmap(_)) => Err(unsupported(API, Gdi32Case::MemoryDcWithBitmap)),

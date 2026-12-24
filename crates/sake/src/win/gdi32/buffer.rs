@@ -1,5 +1,6 @@
 //! 他の DLL の描画のバッファ (uxtheme の BeginBufferedPaint) にする、画素のメモリ・ビットマップ・メモリ DC の一組。
 
+use crate::win::args::{Blend, Coord, Extent, Hdc, RasterOp};
 use kome::Resource;
 
 use crate::end::End;
@@ -94,8 +95,8 @@ pub(in crate::win) fn show(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, buffer
     let (width, height) = area.size();
     let source = buffer.dc();
     let reply = match blend {
-        Some(blend) => super::draw::alpha_blend(ctx, api, (target, x, y, width, height, source, x, y, width, height, blend))?,
-        None => super::draw::bit_blt(ctx, (target, x, y, width, height, source, x, y, SRCCOPY))?,
+        Some(blend) => super::draw::alpha_blend(ctx, api, (Hdc(target), Coord(x), Coord(y), Extent(width), Extent(height), Hdc(source), Coord(x), Coord(y), Extent(width), Extent(height), Blend(blend)))?,
+        None => super::draw::bit_blt(ctx, (Hdc(target), Coord(x), Coord(y), Extent(width), Extent(height), Hdc(source), Coord(x), Coord(y), RasterOp(SRCCOPY)))?,
     };
     match reply {
         Reply::Return(TRUE) => Ok(()),

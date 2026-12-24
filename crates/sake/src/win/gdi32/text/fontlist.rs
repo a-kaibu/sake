@@ -26,6 +26,7 @@
 //! `EnumFontsA` (体験版 c02c の Inno Setup の子 trial.tmp。808 の guest/fontsa.c): どの名前と DC でも同じ引数の
 //! `EnumFontFamiliesA` と同じ書体を同じ順に同じ引数で渡し、答えと最後のエラーも同じ。
 
+use crate::win::args::{Flags, Hdc, Param};
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -52,12 +53,12 @@ use self::wide::{WideFamily, WideListed, enum_font_families_ex_w, enum_font_fami
 
 /// 書体の列挙の関数。
 pub static APIS: [Api; 6] = [
-    api!(Gdi32, "EnumFontFamiliesA", enum_font_families_a),
-    api!(Gdi32, "EnumFontFamiliesExA", enum_font_families_ex_a),
-    api!(Gdi32, "EnumFontFamiliesExW", enum_font_families_ex_w),
-    api!(Gdi32, "EnumFontFamiliesW", enum_font_families_w),
-    api!(Gdi32, "EnumFontsA", enum_fonts_a),
-    api!(Gdi32, "EnumFontsW", enum_fonts_w),
+    api!(Gdi32, "EnumFontFamiliesA", typed enum_font_families_a),
+    api!(Gdi32, "EnumFontFamiliesExA", typed enum_font_families_ex_a),
+    api!(Gdi32, "EnumFontFamiliesExW", typed enum_font_families_ex_w),
+    api!(Gdi32, "EnumFontFamiliesW", typed enum_font_families_w),
+    api!(Gdi32, "EnumFontsA", typed enum_fonts_a),
+    api!(Gdi32, "EnumFontsW", typed enum_fonts_w),
 ];
 
 const API: &str = "EnumFontFamiliesExA";
@@ -347,11 +348,11 @@ pub(super) fn lists(want: &[u16]) -> bool {
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn enum_font_families_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, proc_addr, data, _flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Param, Flags)) -> Result<Reply, End>)]
+fn enum_font_families_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, proc_addr, data, _flags): (Hdc, Va, Va, Param, Flags)) -> Result<Reply, End> {
     let at = ctx.at();
-    dc_ref_of(ctx.dll(), API, dc)?;
-    let Ok(bytes) = ctx.read_or_raise::<[u8; LOGFONT_LEN]>(Va::new(font))? else {
+    dc_ref_of(ctx.dll(), API, dc.0)?;
+    let Ok(bytes) = ctx.read_or_raise::<[u8; LOGFONT_LEN]>(font)? else {
         return Err(unsupported(API, Gdi32Case::UnreadableLogFont));
     };
     let charset = bytes.get(CHARSET_AT).copied().unwrap_or_default();
@@ -361,7 +362,7 @@ fn enum_font_families_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, proc_addr, dat
     };
     let rows = measured(ctx.core().code_page, charset, face.get(..end).unwrap_or_default()).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharsetAndName))?;
     let (gdi, core, _) = ctx.parts();
-    let walk = FontWalk::begin(gdi, core.code_page, (proc_addr, data), Table::Fonts, rows.iter().copied());
+    let walk = FontWalk::begin(gdi, core.code_page, (proc_addr.get(), data.0), Table::Fonts, rows.iter().copied());
     next(gdi, core.code_page, at.thread, walk, NOTHING)
 }
 
@@ -402,8 +403,8 @@ fn measured_family(page: CodePage, family: Option<&[u8]>) -> Option<&'static [u1
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn enum_font_families_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Param)) -> Result<Reply, End>)]
+fn enum_font_families_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, Va, Param)) -> Result<Reply, End> {
     walk_families(ctx, FAMILY_API, args)
 }
 
@@ -418,8 +419,8 @@ fn enum_font_families_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) 
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn enum_fonts_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Param)) -> Result<Reply, End>)]
+fn enum_fonts_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, Va, Param)) -> Result<Reply, End> {
     walk_families(ctx, FONTS_API, args)
 }
 
@@ -432,20 +433,20 @@ fn enum_fonts_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Resul
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn walk_families(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, family, proc_addr, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Va, Va, Param)) -> Result<Reply, End>)]
+fn walk_families(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, family, proc_addr, data): (Hdc, Va, Va, Param)) -> Result<Reply, End> {
     let at = ctx.at();
-    dc_ref_of(ctx.dll(), api, dc)?;
-    let name = if family == 0 {
+    dc_ref_of(ctx.dll(), api, dc.0)?;
+    let name = if family.get() == 0 {
         None
     } else {
-        let Ok(read) = abi::read_c_string(ctx.core().process, ctx.env(), Va::new(family), FACE_ROOM).or_raise(at)? else {
+        let Ok(read) = abi::read_c_string(ctx.core().process, ctx.env(), family, FACE_ROOM).or_raise(at)? else {
             return Err(unsupported(api, Gdi32Case::UnreadableName));
         };
         Some(read.ok_or(unsupported(api, Gdi32Case::NameWithoutNul))?)
     };
     let rows = measured_family(ctx.core().code_page, name.as_deref()).ok_or(unsupported(api, Gdi32Case::UnmeasuredCharsetAndName))?;
     let (gdi, core, _) = ctx.parts();
-    let walk = FontWalk::begin(gdi, core.code_page, (proc_addr, data), Table::Families, rows.iter().copied());
+    let walk = FontWalk::begin(gdi, core.code_page, (proc_addr.get(), data.0), Table::Families, rows.iter().copied());
     next(gdi, core.code_page, at.thread, walk, NOTHING)
 }

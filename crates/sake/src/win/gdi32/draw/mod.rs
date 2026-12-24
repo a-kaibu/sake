@@ -51,7 +51,7 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 use crate::win::abi::{self, Guest};
 use super::api::dc_ref_of;
-use super::arc::{self, Extent};
+use super::arc::{self, Reach};
 use super::dcattr::undrawable;
 use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity, elliptic_rows, rounded_rows};
 use super::entry::{hatch_raw, solid_raw};

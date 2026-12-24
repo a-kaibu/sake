@@ -9,6 +9,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Blend, Color, Coord, Extent, Hdc};
 use super::*;
 use crate::win::error::WinError;
 use crate::win::gdi32::colorref::ColorRef;
@@ -274,23 +275,23 @@ fn transfer(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, surfaces: (Target, &T
 /// - 順序: 転送元の矩形を全て読んでから転送先を書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, blend): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if dc == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Blend)) -> Result<Reply, End>)]
+pub(in crate::win) fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, blend): (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Blend)) -> Result<Reply, End> {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    if source_dc == 0 {
+    if source_dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let [operation, _, constant, format] = blend.to_le_bytes();
-    let sizes = sizes([width, height], [swidth, sheight]);
+    let [operation, _, constant, format] = blend.0.to_le_bytes();
+    let sizes = sizes([width.0, height.0], [swidth.0, sheight.0]);
     if operation != 0 || format > 1 || sizes == Sizes::Negative {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     if sizes == Sizes::Empty {
         return Ok(Reply::Return(TRUE));
     }
-    let (target, source, has_alpha) = surfaces(ctx, api, dc, source_dc)?;
+    let (target, source, has_alpha) = surfaces(ctx, api, dc.0, source_dc.0)?;
     let per_pixel = format == 1;
     if per_pixel && !has_alpha {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
@@ -298,7 +299,7 @@ pub(in crate::win) fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str,
     if per_pixel && matches!(source.pixels, Pixels::Window { .. }) {
         return Err(unsupported(api, Gdi32Case::WindowAlpha));
     }
-    let place = [x, y, width, height, sx, sy, swidth, sheight];
+    let place = [x.0, y.0, width.0, height.0, sx.0, sy.0, swidth.0, sheight.0];
     let formula = if per_pixel { Formula::Covered(constant) } else { Formula::Faded(constant) };
     transfer(ctx, api, (target, &source), place, formula)
 }
@@ -313,18 +314,18 @@ pub(in crate::win) fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str,
 /// - 順序: 転送元の矩形を全て読んでから転送先を書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, key): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if dc == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Color)) -> Result<Reply, End>)]
+pub(in crate::win) fn transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, key): (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Color)) -> Result<Reply, End> {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    if source_dc == 0 || sizes([width, height], [swidth, sheight]) != Sizes::Full {
+    if source_dc.0 == 0 || sizes([width.0, height.0], [swidth.0, sheight.0]) != Sizes::Full {
         return Ok(Reply::Return(FALSE));
     }
-    let (target, source, _) = surfaces(ctx, api, dc, source_dc)?;
+    let (target, source, _) = surfaces(ctx, api, dc.0, source_dc.0)?;
     let entries = ctx.dll().palette(source.dc.palette).unwrap_or(&[]);
-    let Rgb { red, green, blue } = ColorRef(key).color(entries, &[]).map_err(|case| unsupported(api, case))?;
-    transfer(ctx, api, (target, &source), [x, y, width, height, sx, sy, swidth, sheight], Formula::Except([blue, green, red]))
+    let Rgb { red, green, blue } = ColorRef(key.0).color(entries, &[]).map_err(|case| unsupported(api, case))?;
+    transfer(ctx, api, (target, &source), [x.0, y.0, width.0, height.0, sx.0, sy.0, swidth.0, sheight.0], Formula::Except([blue, green, red]))
 }
 
 /// # 契約
@@ -334,8 +335,8 @@ pub(in crate::win) fn transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static 
 /// - 失敗: 変えうる ctx — `alpha_blend` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn gdi_alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Blend)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn gdi_alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Blend)) -> Result<Reply, End> {
     alpha_blend(ctx, "GdiAlphaBlend", args)
 }
 
@@ -346,7 +347,7 @@ pub(in crate::win::gdi32) fn gdi_alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, args: (
 /// - 失敗: 変えうる ctx — `transparent_blt` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn gdi_transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Color)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn gdi_transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Color)) -> Result<Reply, End> {
     transparent_blt(ctx, "GdiTransparentBlt", args)
 }

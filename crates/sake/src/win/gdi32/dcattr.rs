@@ -11,6 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Color, Extent, Hbitmap, Hdc, Number};
 use super::colorspace::Transform;
 use super::pen::Pen;
 use super::{Attributes, Brush, DcState, Gdi, Hgdi, Hwnd, Object, Surface, stock};
@@ -25,18 +26,18 @@ use crate::win::Reply;
 
 /// DC の残りの属性の関数。
 pub static APIS: [Api; 12] = [
-    api!(Gdi32, "SetDCBrushColor", set_dc_brush_color),
-    api!(Gdi32, "GetDCBrushColor", get_dc_brush_color),
-    api!(Gdi32, "SetDCPenColor", set_dc_pen_color),
-    api!(Gdi32, "GetDCPenColor", get_dc_pen_color),
-    api!(Gdi32, "SetLayout", set_layout),
-    api!(Gdi32, "GetLayout", get_layout),
-    api!(Gdi32, "SetICMMode", set_icm_mode),
-    api!(Gdi32, "GetDCOrgEx", get_dc_org_ex),
-    api!(Gdi32, "GdiSetBatchLimit", gdi_set_batch_limit),
-    api!(Gdi32, "GdiGetBatchLimit", gdi_get_batch_limit),
-    api!(Gdi32, "SetBitmapDimensionEx", set_bitmap_dimension_ex),
-    api!(Gdi32, "GetBitmapDimensionEx", get_bitmap_dimension_ex),
+    api!(Gdi32, "SetDCBrushColor", typed set_dc_brush_color),
+    api!(Gdi32, "GetDCBrushColor", typed get_dc_brush_color),
+    api!(Gdi32, "SetDCPenColor", typed set_dc_pen_color),
+    api!(Gdi32, "GetDCPenColor", typed get_dc_pen_color),
+    api!(Gdi32, "SetLayout", typed set_layout),
+    api!(Gdi32, "GetLayout", typed get_layout),
+    api!(Gdi32, "SetICMMode", typed set_icm_mode),
+    api!(Gdi32, "GetDCOrgEx", typed get_dc_org_ex),
+    api!(Gdi32, "GdiSetBatchLimit", typed gdi_set_batch_limit),
+    api!(Gdi32, "GdiGetBatchLimit", typed gdi_get_batch_limit),
+    api!(Gdi32, "SetBitmapDimensionEx", typed set_bitmap_dimension_ex),
+    api!(Gdi32, "GetBitmapDimensionEx", typed get_bitmap_dimension_ex),
 ];
 
 /// 失敗の値 (CLR_INVALID と GDI_ERROR)。
@@ -231,9 +232,9 @@ fn kept(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, which: Kept) -> Result<Reply, End> 
 /// - 失敗: 変えうる ctx — `keep` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn set_dc_brush_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (u32, u32)) -> Result<Reply, End> {
-    keep(ctx, dc, Kept::Brush, color, WinError::INVALID_PARAMETER)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Color)) -> Result<Reply, End>)]
+fn set_dc_brush_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (Hdc, Color)) -> Result<Reply, End> {
+    keep(ctx, dc.0, Kept::Brush, color.0, WinError::INVALID_PARAMETER)
 }
 
 /// # 契約
@@ -243,9 +244,9 @@ fn set_dc_brush_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (u32, u32)) -> Re
 /// - 失敗: 変えうる ctx — `kept` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_dc_brush_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
-    kept(ctx, dc, Kept::Brush)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn get_dc_brush_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
+    kept(ctx, dc.0, Kept::Brush)
 }
 
 /// # 契約
@@ -255,9 +256,9 @@ fn get_dc_brush_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply
 /// - 失敗: 変えうる ctx — `keep` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn set_dc_pen_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (u32, u32)) -> Result<Reply, End> {
-    keep(ctx, dc, Kept::Pen, color, WinError::INVALID_PARAMETER)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Color)) -> Result<Reply, End>)]
+fn set_dc_pen_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (Hdc, Color)) -> Result<Reply, End> {
+    keep(ctx, dc.0, Kept::Pen, color.0, WinError::INVALID_PARAMETER)
 }
 
 /// # 契約
@@ -267,9 +268,9 @@ fn set_dc_pen_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (u32, u32)) -> Resu
 /// - 失敗: 変えうる ctx — `kept` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_dc_pen_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
-    kept(ctx, dc, Kept::Pen)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn get_dc_pen_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
+    kept(ctx, dc.0, Kept::Pen)
 }
 
 /// # 契約
@@ -279,10 +280,10 @@ fn get_dc_pen_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, 
 /// - 失敗: 変えうる ctx — `keep` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn set_layout(ctx: &mut Ctx<'_, '_, Gdi>, (dc, layout): (u32, u32)) -> Result<Reply, End> {
-    let error = if dc == 0 { WinError::INVALID_HANDLE } else { WinError::INVALID_PARAMETER };
-    keep(ctx, dc, Kept::Layout, layout, error)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
+fn set_layout(ctx: &mut Ctx<'_, '_, Gdi>, (dc, layout): (Hdc, Number)) -> Result<Reply, End> {
+    let error = if dc.0 == 0 { WinError::INVALID_HANDLE } else { WinError::INVALID_PARAMETER };
+    keep(ctx, dc.0, Kept::Layout, layout.0, error)
 }
 
 /// # 契約
@@ -292,9 +293,9 @@ fn set_layout(ctx: &mut Ctx<'_, '_, Gdi>, (dc, layout): (u32, u32)) -> Result<Re
 /// - 失敗: 変えうる ctx — `kept` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_layout(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
-    kept(ctx, dc, Kept::Layout)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn get_layout(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
+    kept(ctx, dc.0, Kept::Layout)
 }
 
 /// SetICMMode(ICM_ON) の前の DC。
@@ -363,23 +364,23 @@ pub(super) const fn icm_step(current: u32, managed: Managed, mode: u32) -> Optio
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn set_icm_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (u32, u32)) -> Result<Reply, End> {
-    let Some(attributes) = ctx.dll().dc_ref(Hgdi(dc)).map(|dc| dc.attributes) else {
-        return ctx.fail(if dc == 0 { WinError::INVALID_HANDLE } else { WinError::INVALID_PARAMETER }, 0);
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
+fn set_icm_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (Hdc, Number)) -> Result<Reply, End> {
+    let Some(attributes) = ctx.dll().dc_ref(Hgdi(dc.0)).map(|dc| dc.attributes) else {
+        return ctx.fail(if dc.0 == 0 { WinError::INVALID_HANDLE } else { WinError::INVALID_PARAMETER }, 0);
     };
-    let managed = ctx.dll().managed_on(Hgdi(dc), attributes.color_space);
-    let step = icm_step(attributes.icm, managed, mode).ok_or(unsupported("SetICMMode", Gdi32Case::PartlyCalibrated))?;
+    let managed = ctx.dll().managed_on(Hgdi(dc.0), attributes.color_space);
+    let step = icm_step(attributes.icm, managed, mode.0).ok_or(unsupported("SetICMMode", Gdi32Case::PartlyCalibrated))?;
     let gdi = ctx.dll_mut();
-    if let Some(current) = gdi.dc_state_mut(Hgdi(dc)) {
+    if let Some(current) = gdi.dc_state_mut(Hgdi(dc.0)) {
         current.attributes.icm = step.next;
     }
-    if mode == ICM_ON {
+    if mode.0 == ICM_ON {
         // ON にできなかった DC は変換を失い、次に ON にするとき作り直す (guest/dcattr.golden の managed.device)。
         if step.next == ICM_ON {
-            gdi.managed.insert(Hgdi(dc));
+            gdi.managed.insert(Hgdi(dc.0));
         } else {
-            gdi.managed.remove(&Hgdi(dc));
+            gdi.managed.remove(&Hgdi(dc.0));
         }
     }
     match step.error {
@@ -413,20 +414,20 @@ const fn asked_window(surface: Surface) -> Option<Hwnd> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn get_dc_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
+fn get_dc_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<Reply, End> {
     const API: &str = "GetDCOrgEx";
-    let Some(surface) = ctx.dll().dc_ref(Hgdi(dc)).map(|dc| dc.surface) else {
+    let Some(surface) = ctx.dll().dc_ref(Hgdi(dc.0)).map(|dc| dc.surface) else {
         return Ok(Reply::Return(FALSE));
     };
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
     let origin = match asked_window(surface) {
         None => (0, 0),
         Some(hwnd) => super::needs::client_origin(ctx, hwnd)?,
     };
-    write_pair(ctx, API, out, [origin.0, origin.1])?;
+    write_pair(ctx, API, out.get(), [origin.0, origin.1])?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -459,11 +460,11 @@ pub(super) const fn batch_step(current: u32, limit: u32) -> (u32, u32) {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn gdi_set_batch_limit(ctx: &mut Ctx<'_, '_, Gdi>, (limit,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Number,)) -> Result<Reply, End>)]
+fn gdi_set_batch_limit(ctx: &mut Ctx<'_, '_, Gdi>, (limit,): (Number,)) -> Result<Reply, End> {
     let thread = ctx.thread();
     let slot = ctx.dll_mut().batches.entry(thread).or_insert(BATCH);
-    let (next, answer) = batch_step(*slot, limit);
+    let (next, answer) = batch_step(*slot, limit.0);
     *slot = next;
     Ok(Reply::Return(answer))
 }
@@ -507,17 +508,17 @@ fn dimension(gdi: &Gdi, bitmap: u32) -> Option<[i32; 2]> {
 /// - 順序: 大きさを覚えてから前の大きさを書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_bitmap_dimension_ex(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, width, height, old): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let Some(previous) = dimension(ctx.dll(), bitmap) else {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hbitmap, Extent, Extent, Va)) -> Result<Reply, End>)]
+fn set_bitmap_dimension_ex(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, width, height, old): (Hbitmap, Extent, Extent, Va)) -> Result<Reply, End> {
+    let Some(previous) = dimension(ctx.dll(), bitmap.0) else {
         return Ok(Reply::Return(FALSE));
     };
-    ctx.dll_mut().dimensions.insert(Hgdi(bitmap), [width.cast_signed(), height.cast_signed()]);
-    if old == 0 {
+    ctx.dll_mut().dimensions.insert(Hgdi(bitmap.0), [width.0.cast_signed(), height.0.cast_signed()]);
+    if old.get() == 0 {
         return Ok(Reply::Return(TRUE));
     }
     let bytes = super::attrs::point_bytes(previous);
-    let written = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(old), &bytes).or_none()?;
+    let written = abi::write_bytes(ctx.core().process, ctx.env(), old, &bytes).or_none()?;
     Ok(Reply::Return(if written.is_some() { TRUE } else { FALSE }))
 }
 
@@ -528,11 +529,11 @@ fn set_bitmap_dimension_ex(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, width, height, o
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn get_bitmap_dimension_ex(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, out): (u32, u32)) -> Result<Reply, End> {
-    match dimension(ctx.dll(), bitmap) {
-        Some(size) if out != 0 => {
-            write_pair(ctx, "GetBitmapDimensionEx", out, size)?;
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hbitmap, Va)) -> Result<Reply, End>)]
+fn get_bitmap_dimension_ex(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, out): (Hbitmap, Va)) -> Result<Reply, End> {
+    match dimension(ctx.dll(), bitmap.0) {
+        Some(size) if out.get() != 0 => {
+            write_pair(ctx, "GetBitmapDimensionEx", out.get(), size)?;
             Ok(Reply::Return(TRUE))
         }
         _ => Ok(Reply::Return(FALSE)),

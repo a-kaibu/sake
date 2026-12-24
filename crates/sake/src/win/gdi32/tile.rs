@@ -7,6 +7,7 @@
 //!   8 ビットまで写す。
 //! - `CreateDIBPatternBrush` は GlobalLock して読み、GlobalUnlock する (最後のエラーの変わり方は GlobalUnlock のもの)。
 
+use crate::win::args::{Hbitmap, Hglobal, Number};
 use kome::Resource;
 
 use super::family::Family;
@@ -23,9 +24,9 @@ use crate::win::{Reply, state};
 
 /// 模様のブラシを作る関数。
 pub static APIS: [Api; 3] = [
-    api!(Gdi32, "CreatePatternBrush", create_pattern_brush),
-    api!(Gdi32, "CreateDIBPatternBrush", create_dib_pattern_brush),
-    api!(Gdi32, "CreateDIBPatternBrushPt", create_dib_pattern_brush_pt),
+    api!(Gdi32, "CreatePatternBrush", typed create_pattern_brush),
+    api!(Gdi32, "CreateDIBPatternBrush", typed create_dib_pattern_brush),
+    api!(Gdi32, "CreateDIBPatternBrushPt", typed create_dib_pattern_brush_pt),
 ];
 
 /// LOGBRUSH の形 BS_PATTERN と BS_DIBPATTERNPT。
@@ -171,10 +172,10 @@ fn section_cells(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dib: &Dib) -> Re
 /// - 失敗: 変えうる ctx — 画素を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn create_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hbitmap,)) -> Result<Reply, End>)]
+fn create_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap,): (Hbitmap,)) -> Result<Reply, End> {
     const API: &str = "CreatePatternBrush";
-    let found = ctx.dll().bitmap(Hgdi(bitmap)).cloned();
+    let found = ctx.dll().bitmap(Hgdi(bitmap.0)).cloned();
     let tile = match found {
         None => return Ok(Reply::Return(0)),
         Some(Bitmap::Artwork(_)) => return Err(unsupported(API, Gdi32Case::ArtworkPixels)),
@@ -244,9 +245,9 @@ fn packed_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, packed: u32, usag
 /// - 失敗: 変えうる ctx — 見出しと画素を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn create_dib_pattern_brush_pt(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (u32, u32)) -> Result<Reply, End> {
-    packed_brush(ctx, "CreateDIBPatternBrushPt", packed, usage)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Number)) -> Result<Reply, End>)]
+fn create_dib_pattern_brush_pt(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (Va, Number)) -> Result<Reply, End> {
+    packed_brush(ctx, "CreateDIBPatternBrushPt", packed.get(), usage.0)
 }
 
 /// # 契約
@@ -257,15 +258,15 @@ fn create_dib_pattern_brush_pt(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (u32
 /// - 順序: 鍵を足し、読んで作り、鍵を外す
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn create_dib_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hglobal, Number)) -> Result<Reply, End>)]
+fn create_dib_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (Hglobal, Number)) -> Result<Reply, End> {
     const API: &str = "CreateDIBPatternBrush";
-    if packed == 0 {
+    if packed.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    let at = super::needs::lock_global(ctx, packed)?;
-    let made = packed_brush(ctx, API, at, usage)?;
-    super::needs::unlock_global(ctx, packed)?;
+    let at = super::needs::lock_global(ctx, packed.0)?;
+    let made = packed_brush(ctx, API, at, usage.0)?;
+    super::needs::unlock_global(ctx, packed.0)?;
     Ok(made)
 }
 

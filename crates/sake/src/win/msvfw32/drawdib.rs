@@ -5,7 +5,7 @@
 
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::args::{Coord, DrawDib, Extent, Flags, Hdc};
+use crate::win::args::{Coord, DrawDib, Extent, Flags, Hdc, Number, RasterOp};
 use crate::win::{Reply, state};
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -204,7 +204,7 @@ fn draw_dib_draw(ctx: &mut Ctx<'_, '_, Msvfw32>, (handle, dc, x, y, width, heigh
     let asked = Place { to: signed(x.0, y.0), size: signed(width.0, height.0), from: signed(xs.0, ys.0), source: signed(swidth.0, sheight.0) };
     let place = placed(asked, whole).ok_or(unsupported(API, Msvfw32Case::OtherDrawForm))?;
     if flags.0 & DDF_SAME_HDC == 0 {
-        super::needs::set_stretch_mode(ctx, dc.0, COLORONCOLOR)?;
+        super::needs::set_stretch_mode(ctx, dc, Number(COLORONCOLOR))?;
     }
     if image.1 < 0 {
         return Ok(Reply::Return(FALSE));
@@ -215,8 +215,9 @@ fn draw_dib_draw(ctx: &mut Ctx<'_, '_, Msvfw32>, (handle, dc, x, y, width, heigh
     let bits = if bits.get() == 0 { header.wrapping_add(HEADER) } else { bits };
     // StretchDIBits の元の y は画像の下から数える。
     let below = image.1.saturating_sub(place.from.1).saturating_sub(place.source.1);
-    let word = i32::cast_unsigned;
-    let args = (dc.0, word(place.to.0), word(place.to.1), word(place.size.0), word(place.size.1), word(place.from.0), word(below), word(place.source.0), word(place.source.1), bits.get(), header.get(), DIB_RGB_COLORS, SRCCOPY);
+    let at = |word: i32| Coord(word.cast_unsigned());
+    let extent = |word: i32| Extent(word.cast_unsigned());
+    let args = (dc, at(place.to.0), at(place.to.1), extent(place.size.0), extent(place.size.1), at(place.from.0), at(below), extent(place.source.0), extent(place.source.1), bits, header, Number(DIB_RGB_COLORS), RasterOp(SRCCOPY));
     super::needs::stretch(ctx, args)?;
     Ok(Reply::Return(TRUE))
 }

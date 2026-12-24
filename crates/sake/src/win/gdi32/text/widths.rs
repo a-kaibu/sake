@@ -2,6 +2,7 @@
 //!
 //! 規則は CI の Windows で、メモリのフォントと MS ゴシックの三つの面を測った (guest/textwide.golden、docs/measured/gdi32.md)。
 
+use crate::win::args::{DataLength, Hdc, Number};
 use super::font::Font;
 use super::raster::{Raster, raster_of};
 use super::strike::StrikeError;
@@ -26,18 +27,18 @@ use crate::win::kernel32::codepage::{drawn_japanese, wide};
 
 /// 文字の幅の関数。
 pub static APIS: [Api; 12] = [
-    api!(Gdi32, "GetCharWidthA", get_char_width_a),
-    api!(Gdi32, "GetCharWidthW", get_char_width_w),
-    api!(Gdi32, "GetCharWidth32A", get_char_width32_a),
-    api!(Gdi32, "GetCharWidth32W", get_char_width32_w),
-    api!(Gdi32, "GetCharWidthFloatA", get_char_width_float_a),
-    api!(Gdi32, "GetCharWidthFloatW", get_char_width_float_w),
-    api!(Gdi32, "GetCharWidthI", get_char_width_i),
-    api!(Gdi32, "GetCharABCWidthsA", get_char_abc_widths_a),
-    api!(Gdi32, "GetCharABCWidthsW", get_char_abc_widths_w),
-    api!(Gdi32, "GetCharABCWidthsFloatA", get_char_abc_widths_float_a),
-    api!(Gdi32, "GetCharABCWidthsFloatW", get_char_abc_widths_float_w),
-    api!(Gdi32, "GetCharABCWidthsI", get_char_abc_widths_i),
+    api!(Gdi32, "GetCharWidthA", typed get_char_width_a),
+    api!(Gdi32, "GetCharWidthW", typed get_char_width_w),
+    api!(Gdi32, "GetCharWidth32A", typed get_char_width32_a),
+    api!(Gdi32, "GetCharWidth32W", typed get_char_width32_w),
+    api!(Gdi32, "GetCharWidthFloatA", typed get_char_width_float_a),
+    api!(Gdi32, "GetCharWidthFloatW", typed get_char_width_float_w),
+    api!(Gdi32, "GetCharWidthI", typed get_char_width_i),
+    api!(Gdi32, "GetCharABCWidthsA", typed get_char_abc_widths_a),
+    api!(Gdi32, "GetCharABCWidthsW", typed get_char_abc_widths_w),
+    api!(Gdi32, "GetCharABCWidthsFloatA", typed get_char_abc_widths_float_a),
+    api!(Gdi32, "GetCharABCWidthsFloatW", typed get_char_abc_widths_float_w),
+    api!(Gdi32, "GetCharABCWidthsI", typed get_char_abc_widths_i),
 ];
 
 /// 関数の書く値の形。
@@ -511,9 +512,9 @@ fn listed(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, first, count, list
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_char_width_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    ranged(ctx, "GetCharWidthA", [dc, first, last, out], Reading::Bytes, Shape::Whole)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
+fn get_char_width_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
+    ranged(ctx, "GetCharWidthA", [dc.0, first.0, last.0, out.get()], Reading::Bytes, Shape::Whole)
 }
 
 /// GetCharWidthW: UTF-16 の単位の範囲の送り幅 (INT)。
@@ -525,9 +526,9 @@ fn get_char_width_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, u3
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_char_width_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    ranged(ctx, "GetCharWidthW", [dc, first, last, out], Reading::Units, Shape::Whole)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
+fn get_char_width_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
+    ranged(ctx, "GetCharWidthW", [dc.0, first.0, last.0, out.get()], Reading::Units, Shape::Whole)
 }
 
 /// GetCharWidth32A: バイトの字の範囲の送り幅 (INT)。
@@ -539,9 +540,9 @@ fn get_char_width_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, u3
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_char_width32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    ranged(ctx, "GetCharWidth32A", [dc, first, last, out], Reading::Bytes, Shape::Whole)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
+fn get_char_width32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
+    ranged(ctx, "GetCharWidth32A", [dc.0, first.0, last.0, out.get()], Reading::Bytes, Shape::Whole)
 }
 
 /// GetCharWidth32W: UTF-16 の単位の範囲の送り幅 (INT)。
@@ -553,9 +554,9 @@ fn get_char_width32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, 
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_char_width32_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    ranged(ctx, "GetCharWidth32W", [dc, first, last, out], Reading::Units, Shape::Whole)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
+fn get_char_width32_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
+    ranged(ctx, "GetCharWidth32W", [dc.0, first.0, last.0, out.get()], Reading::Units, Shape::Whole)
 }
 
 /// GetCharWidthFloatA: バイトの字の範囲の送り幅の 16 分の 1 (FLOAT)。
@@ -567,9 +568,9 @@ fn get_char_width32_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, 
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_char_width_float_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    ranged(ctx, "GetCharWidthFloatA", [dc, first, last, out], Reading::Bytes, Shape::Sixteenth)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
+fn get_char_width_float_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
+    ranged(ctx, "GetCharWidthFloatA", [dc.0, first.0, last.0, out.get()], Reading::Bytes, Shape::Sixteenth)
 }
 
 /// GetCharWidthFloatW: UTF-16 の単位の範囲の送り幅の 16 分の 1 (FLOAT)。
@@ -581,9 +582,9 @@ fn get_char_width_float_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_char_width_float_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    ranged(ctx, "GetCharWidthFloatW", [dc, first, last, out], Reading::Units, Shape::Sixteenth)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
+fn get_char_width_float_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
+    ranged(ctx, "GetCharWidthFloatW", [dc.0, first.0, last.0, out.get()], Reading::Units, Shape::Sixteenth)
 }
 
 /// GetCharABCWidthsA: バイトの字の範囲の三つの幅 (INT)。
@@ -595,9 +596,9 @@ fn get_char_width_float_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_char_abc_widths_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    ranged(ctx, "GetCharABCWidthsA", [dc, first, last, out], Reading::Bytes, Shape::Sides)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
+fn get_char_abc_widths_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
+    ranged(ctx, "GetCharABCWidthsA", [dc.0, first.0, last.0, out.get()], Reading::Bytes, Shape::Sides)
 }
 
 /// GetCharABCWidthsW: UTF-16 の単位の範囲の三つの幅 (INT)。
@@ -609,9 +610,9 @@ fn get_char_abc_widths_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u3
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_char_abc_widths_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    ranged(ctx, "GetCharABCWidthsW", [dc, first, last, out], Reading::Units, Shape::Sides)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
+fn get_char_abc_widths_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
+    ranged(ctx, "GetCharABCWidthsW", [dc.0, first.0, last.0, out.get()], Reading::Units, Shape::Sides)
 }
 
 /// GetCharABCWidthsFloatA: バイトの字の範囲の三つの幅 (FLOAT)。
@@ -623,9 +624,9 @@ fn get_char_abc_widths_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u3
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_char_abc_widths_float_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    ranged(ctx, "GetCharABCWidthsFloatA", [dc, first, last, out], Reading::Bytes, Shape::FloatSides)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
+fn get_char_abc_widths_float_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
+    ranged(ctx, "GetCharABCWidthsFloatA", [dc.0, first.0, last.0, out.get()], Reading::Bytes, Shape::FloatSides)
 }
 
 /// GetCharABCWidthsFloatW: UTF-16 の単位の範囲の三つの幅 (FLOAT)。
@@ -637,9 +638,9 @@ fn get_char_abc_widths_float_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_char_abc_widths_float_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    ranged(ctx, "GetCharABCWidthsFloatW", [dc, first, last, out], Reading::Units, Shape::FloatSides)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
+fn get_char_abc_widths_float_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
+    ranged(ctx, "GetCharABCWidthsFloatW", [dc.0, first.0, last.0, out.get()], Reading::Units, Shape::FloatSides)
 }
 
 /// GetCharWidthI: グリフの番号の並びの送り幅 (INT)。
@@ -651,9 +652,9 @@ fn get_char_abc_widths_float_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out
 /// - 失敗: 変えうる ctx — [`listed`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_char_width_i(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, count, list, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    listed(ctx, "GetCharWidthI", [dc, first, count, list, out], Shape::Whole)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn get_char_width_i(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, count, list, out): (Hdc, Number, DataLength, Va, Va)) -> Result<Reply, End> {
+    listed(ctx, "GetCharWidthI", [dc.0, first.0, count.0, list.get(), out.get()], Shape::Whole)
 }
 
 /// GetCharABCWidthsI: グリフの番号の並びの三つの幅 (INT)。
@@ -665,9 +666,9 @@ fn get_char_width_i(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, count, list, out): (
 /// - 失敗: 変えうる ctx — [`listed`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_char_abc_widths_i(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, count, list, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    listed(ctx, "GetCharABCWidthsI", [dc, first, count, list, out], Shape::Sides)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn get_char_abc_widths_i(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, count, list, out): (Hdc, Number, DataLength, Va, Va)) -> Result<Reply, End> {
+    listed(ctx, "GetCharABCWidthsI", [dc.0, first.0, count.0, list.get(), out.get()], Shape::Sides)
 }
 
 #[cfg(kani)]

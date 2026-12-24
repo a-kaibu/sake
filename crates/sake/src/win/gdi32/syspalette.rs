@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Color, DataLength, Hdc, Hpalette, Number};
 use super::colorref::{BLACK, ColorRef, Kind, entry};
 use super::surface::{Depth, Quad, Rgb};
 use super::{Bitmap, Format, Gdi, Hgdi, Object, Surface};
@@ -21,13 +22,13 @@ use crate::win::error::WinError;
 
 /// 装置のパレットと近い色の関数。
 pub static APIS: [Api; 7] = [
-    api!(Gdi32, "GetSystemPaletteEntries", get_system_palette_entries),
-    api!(Gdi32, "GetSystemPaletteUse", get_system_palette_use),
-    api!(Gdi32, "SetSystemPaletteUse", set_system_palette_use),
-    api!(Gdi32, "GetNearestColor", get_nearest_color),
-    api!(Gdi32, "GetNearestPaletteIndex", get_nearest_palette_index),
-    api!(Gdi32, "AnimatePalette", animate_palette),
-    api!(Gdi32, "ResizePalette", resize_palette),
+    api!(Gdi32, "GetSystemPaletteEntries", typed get_system_palette_entries),
+    api!(Gdi32, "GetSystemPaletteUse", typed get_system_palette_use),
+    api!(Gdi32, "SetSystemPaletteUse", typed set_system_palette_use),
+    api!(Gdi32, "GetNearestColor", typed get_nearest_color),
+    api!(Gdi32, "GetNearestPaletteIndex", typed get_nearest_palette_index),
+    api!(Gdi32, "AnimatePalette", typed animate_palette),
+    api!(Gdi32, "ResizePalette", typed resize_palette),
 ];
 
 /// CLR_INVALID。
@@ -62,16 +63,16 @@ fn system_entry(index: u32) -> u32 {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_system_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, DataLength, Va)) -> Result<Reply, End>)]
+fn get_system_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, out): (Hdc, Number, DataLength, Va)) -> Result<Reply, End> {
     let mut bytes = Vec::new();
-    for index in start..start.saturating_add(count).min(SYSTEM_ENTRIES) {
+    for index in start.0..start.0.saturating_add(count.0).min(SYSTEM_ENTRIES) {
         bytes.extend_from_slice(&system_entry(index).to_le_bytes());
     }
-    if out != 0 && !bytes.is_empty() {
-        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported("GetSystemPaletteEntries", Gdi32Case::UnwritableOut)?;
+    if out.get() != 0 && !bytes.is_empty() {
+        abi::write_bytes(ctx.core().process, ctx.env(), out, &bytes).or_unsupported("GetSystemPaletteEntries", Gdi32Case::UnwritableOut)?;
     }
-    if dc == 0 {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     Ok(Reply::Return(0))
@@ -87,8 +88,8 @@ const NO_PALETTE: u32 = 0;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-const fn get_system_palette_use(_: &mut Ctx<'_, '_, Gdi>, (_,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+const fn get_system_palette_use(_: &mut Ctx<'_, '_, Gdi>, (_,): (Hdc,)) -> Result<Reply, End> {
     Ok(Reply::Return(NO_PALETTE))
 }
 
@@ -99,8 +100,8 @@ const fn get_system_palette_use(_: &mut Ctx<'_, '_, Gdi>, (_,): (u32,)) -> Resul
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-const fn set_system_palette_use(_: &mut Ctx<'_, '_, Gdi>, (_, _): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
+const fn set_system_palette_use(_: &mut Ctx<'_, '_, Gdi>, (_, _): (Hdc, Number)) -> Result<Reply, End> {
     Ok(Reply::Return(NO_PALETTE))
 }
 
@@ -146,10 +147,10 @@ fn nearest_color(color: u32, entries: &[u32], depths: Depths<'_>) -> Rgb {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn get_nearest_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Color)) -> Result<Reply, End>)]
+fn get_nearest_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (Hdc, Color)) -> Result<Reply, End> {
     let gdi = ctx.dll();
-    let Some(current) = gdi.dc_ref(Hgdi(dc)) else {
+    let Some(current) = gdi.dc_ref(Hgdi(dc.0)) else {
         return Ok(Reply::Return(CLR_INVALID));
     };
     let depths = match current.surface {
@@ -173,7 +174,7 @@ fn get_nearest_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (u32, u32)) -> Res
         return Err(crate::win::api::unsupported("GetNearestColor", Gdi32Case::DibEmptyColorTable));
     }
     let entries = gdi.palette(current.palette).unwrap_or(&[]);
-    Ok(Reply::Return(nearest_color(color, entries, depths).colorref()))
+    Ok(Reply::Return(nearest_color(color.0, entries, depths).colorref()))
 }
 
 /// 項目 `entries` のうち色 `wanted` に最も近いものの番号。`standard` は標準のパレットか。
@@ -207,17 +208,17 @@ fn nearest_entry(entries: &[u32], wanted: Rgb, standard: bool) -> Option<u32> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn get_nearest_palette_index(ctx: &mut Ctx<'_, '_, Gdi>, (palette, color): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hpalette, Color)) -> Result<Reply, End>)]
+fn get_nearest_palette_index(ctx: &mut Ctx<'_, '_, Gdi>, (palette, color): (Hpalette, Color)) -> Result<Reply, End> {
     let gdi = ctx.dll();
-    let Some(entries) = gdi.palette(Hgdi(palette)) else {
+    let Some(entries) = gdi.palette(Hgdi(palette.0)) else {
         return Ok(Reply::Return(CLR_INVALID));
     };
-    let wanted = match ColorRef(color).kind() {
+    let wanted = match ColorRef(color.0).kind() {
         Kind::Rgb(color) | Kind::Table(_, color) => color,
         Kind::Palette(index) => entry(entries, index),
     };
-    let standard = Hgdi(palette) == Gdi::default_palette();
+    let standard = Hgdi(palette.0) == Gdi::default_palette();
     Ok(Reply::Return(nearest_entry(entries, wanted, standard).unwrap_or(CLR_INVALID)))
 }
 
@@ -256,17 +257,17 @@ fn animated(target: &mut [u32], start: usize, words: &[[u8; 4]]) {
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn animate_palette(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entries): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let total = made_palette(ctx.dll_mut(), palette).map_or(0, |entries| entries.len());
-    let shown = crate::guest::host_len(count).min(total.saturating_sub(crate::guest::host_len(start)));
-    if shown == 0 || entries == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hpalette, Number, DataLength, Va)) -> Result<Reply, End>)]
+fn animate_palette(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entries): (Hpalette, Number, DataLength, Va)) -> Result<Reply, End> {
+    let total = made_palette(ctx.dll_mut(), palette.0).map_or(0, |entries| entries.len());
+    let shown = crate::guest::host_len(count.0).min(total.saturating_sub(crate::guest::host_len(start.0)));
+    if shown == 0 || entries.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
     let len = shown.saturating_mul(4);
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(entries), len).or_unsupported("AnimatePalette", Gdi32Case::UnreadableItem)?;
-    if let Some(target) = made_palette(ctx.dll_mut(), palette) {
-        animated(target, crate::guest::host_len(start), bytes.as_chunks::<4>().0);
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), entries, len).or_unsupported("AnimatePalette", Gdi32Case::UnreadableItem)?;
+    if let Some(target) = made_palette(ctx.dll_mut(), palette.0) {
+        animated(target, crate::guest::host_len(start.0), bytes.as_chunks::<4>().0);
     }
     Ok(Reply::Return(TRUE))
 }
@@ -294,10 +295,10 @@ fn resized(entries: &mut Vec<u32>, count: u32) -> bool {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn resize_palette(ctx: &mut Ctx<'_, '_, Gdi>, (palette, count): (u32, u32)) -> Result<Reply, End> {
-    let Some(entries) = made_palette(ctx.dll_mut(), palette) else {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hpalette, DataLength)) -> Result<Reply, End>)]
+fn resize_palette(ctx: &mut Ctx<'_, '_, Gdi>, (palette, count): (Hpalette, DataLength)) -> Result<Reply, End> {
+    let Some(entries) = made_palette(ctx.dll_mut(), palette.0) else {
         return Ok(Reply::Return(FALSE));
     };
-    Ok(Reply::Return(if resized(entries, count) { TRUE } else { FALSE }))
+    Ok(Reply::Return(if resized(entries, count.0) { TRUE } else { FALSE }))
 }

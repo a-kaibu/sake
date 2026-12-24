@@ -12,6 +12,8 @@
 //! 三色の濃さで文字の色と下の色を混ぜる。不透明の背景は、文字の範囲の左右を 1 画素ずつ広げた矩形と文字の像の列を
 //! 合わせた幅で塗る。
 
+use crate::guest::Va;
+use crate::win::args::{Coord, DataLength, Hdc};
 use crate::win::cases::Gdi32Case;
 use crate::win::gdi32::api::dc_ref_of;
 use crate::win::gdi32::draw::{Pixels, fill, paint, draw_target};
@@ -36,10 +38,10 @@ use crate::win::gdi32::Gdi;
 
 /// GDI のテキスト描画の API。
 pub static APIS: [Api; 4] = [
-    api!(Gdi32, "TextOutA", text_out_a),
-    api!(Gdi32, "TextOutW", text_out_w),
-    api!(Gdi32, "ExtTextOutA", ext_text_out_a),
-    api!(Gdi32, "ExtTextOutW", ext_text_out_w),
+    api!(Gdi32, "TextOutA", typed text_out_a),
+    api!(Gdi32, "TextOutW", typed text_out_w),
+    api!(Gdi32, "ExtTextOutA", typed ext_text_out_a),
+    api!(Gdi32, "ExtTextOutW", typed ext_text_out_w),
 ];
 
 mod ext;
@@ -390,26 +392,26 @@ pub(crate) const fn text_length(len: u32, stock_memory_dc: bool) -> TextLength {
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va, DataLength)) -> Result<Reply, End>)]
+fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (Hdc, Coord, Coord, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "TextOutA";
-    if dc == 0 {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     const DEFAULT_GUI_FONT: u32 = 17;
     let gdi = ctx.dll();
-    let stock_memory_dc = gdi.dc_ref(Hgdi(dc)).is_some_and(|state| {
+    let stock_memory_dc = gdi.dc_ref(Hgdi(dc.0)).is_some_and(|state| {
         state.bitmap().is_some() && (gdi.stock(SYSTEM_FONT) == Some(state.font) || gdi.stock(DEFAULT_GUI_FONT) == Some(state.font))
     });
-    match text_length(len, stock_memory_dc) {
+    match text_length(len.0, stock_memory_dc) {
         TextLength::Negative => return Err(unsupported(API, Gdi32Case::NegativeLength)),
         // 文字列も画素も読まず、最後のエラーや DC の状態に触れない。
         TextLength::Skip => return Ok(Reply::Return(1)),
         TextLength::Draw => {}
     }
-    let bytes = drawn_bytes(ctx, API, dc, text, len)?;
+    let bytes = drawn_bytes(ctx, API, dc.0, text.get(), len.0)?;
     let empty = bytes.is_empty();
-    draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &Text::Ansi(bytes), &Opts::PLAIN)?;
+    draw_text(ctx, API, dc.0, (i64::from(x.0.cast_signed()), i64::from(y.0.cast_signed())), &Text::Ansi(bytes), &Opts::PLAIN)?;
     // 文字を描くと最後のエラーが 0 になる (guest/textsys.golden・guest/textpace.golden。空の文字列では変わらない)。
     if !empty {
         ctx.set_last_error(WinError::SUCCESS)?;
@@ -426,17 +428,17 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32,
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn text_out_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va, DataLength)) -> Result<Reply, End>)]
+fn text_out_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (Hdc, Coord, Coord, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "TextOutW";
-    if len == 0 {
+    if len.0 == 0 {
         return Ok(Reply::Return(1));
     }
-    if is_no_dc(ctx.dll(), dc) {
+    if is_no_dc(ctx.dll(), dc.0) {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    let units = read_units(ctx, API, text, len)?;
-    draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &Text::Wide(units), &Opts::PLAIN)?;
+    let units = read_units(ctx, API, text.get(), len.0)?;
+    draw_text(ctx, API, dc.0, (i64::from(x.0.cast_signed()), i64::from(y.0.cast_signed())), &Text::Wide(units), &Opts::PLAIN)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(1))
 }

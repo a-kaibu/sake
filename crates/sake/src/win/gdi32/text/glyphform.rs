@@ -12,6 +12,7 @@
 //! - NULL の DC と、既定のビットマップのフォントと、足りないバッファは何も書かずに GDI_ERROR。大きさ 0 かバッファ NULL なら
 //!   GLYPHMETRICS だけを書く。大きいバッファは渡した大きさの全体を書く (形の後ろは 0)。最後のエラーは変えない。
 
+use crate::win::args::{DataLength, Hdc, Number};
 use super::bytecode::Ppem;
 use super::cleartype::{Dropout, Point, Scan};
 use super::sysface::Hinted;
@@ -30,7 +31,7 @@ use std::collections::BTreeMap;
 use system::SystemError;
 
 /// 字の形の関数。
-pub static APIS: [Api; 1] = [api!(Gdi32, "GetGlyphOutlineW", get_glyph_outline_w)];
+pub static APIS: [Api; 1] = [api!(Gdi32, "GetGlyphOutlineW", typed get_glyph_outline_w)];
 
 /// GetGlyphOutline の失敗の答え。
 const GDI_ERROR: u32 = u32::MAX;
@@ -366,9 +367,9 @@ fn drawn(gdi: &Gdi, face: system::SystemFace, logical: &super::font::Font, code:
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_glyph_outline_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, code, format, metrics, size, buffer, matrix): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    answered(ctx, "GetGlyphOutlineW", code, Asked { dc, format, metrics, size, buffer, matrix })
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn get_glyph_outline_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, code, format, metrics, size, buffer, matrix): (Hdc, Number, Number, Va, DataLength, Va, Va)) -> Result<Reply, End> {
+    answered(ctx, "GetGlyphOutlineW", code.0, Asked { dc: dc.0, format: format.0, metrics: metrics.get(), size: size.0, buffer: buffer.get(), matrix: matrix.get() })
 }
 
 /// GetGlyphOutline の、文字の他の引数。

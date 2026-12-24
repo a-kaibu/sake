@@ -7,6 +7,7 @@
 //! - `CreateDIBitmap` は見出しの大きさのビットマップを DC と互換の形で作り、CBM_INIT なら DIB の画素で埋める。白黒へは、
 //!   色表のある DIB なら色表の白に最も近い番号だけ、他なら真っ白だけが白になる。
 
+use crate::win::args::{Extent, Flags, Hdc, Number};
 use kome::Resource;
 
 use super::api::{BI_BITFIELDS, DIB_RGB_COLORS, header_word};
@@ -24,11 +25,11 @@ use crate::win::{Reply, state};
 
 /// 装置のビットマップを作る関数。
 pub static APIS: [Api; 5] = [
-    api!(Gdi32, "CreateBitmap", create_bitmap),
-    api!(Gdi32, "CreateBitmapIndirect", create_bitmap_indirect),
-    api!(Gdi32, "CreateCompatibleBitmap", create_compatible_bitmap),
-    api!(Gdi32, "CreateDiscardableBitmap", create_discardable_bitmap),
-    api!(Gdi32, "CreateDIBitmap", create_di_bitmap),
+    api!(Gdi32, "CreateBitmap", typed create_bitmap),
+    api!(Gdi32, "CreateBitmapIndirect", typed create_bitmap_indirect),
+    api!(Gdi32, "CreateCompatibleBitmap", typed create_compatible_bitmap),
+    api!(Gdi32, "CreateDiscardableBitmap", typed create_discardable_bitmap),
+    api!(Gdi32, "CreateDIBitmap", typed create_di_bitmap),
 ];
 
 /// 装置のビットマップの画素の数の上限 (4096 × 4096)。
@@ -150,19 +151,19 @@ fn from_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (format, width, heig
 /// - 失敗: 変えうる ctx — 画素を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (width, height, planes, bits, data): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Extent, Extent, Number, Number, Va)) -> Result<Reply, End>)]
+fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (width, height, planes, bits, data): (Extent, Extent, Number, Number, Va)) -> Result<Reply, End> {
     const API: &str = "CreateBitmap";
-    let (width, height) = match extent(width, height) {
+    let (width, height) = match extent(width.0, height.0) {
         Size::Stock => return Ok(Reply::Return(ctx.dll().default_bitmap().0)),
         Size::Negative => return ctx.fail(WinError::INVALID_PARAMETER, 0),
         Size::Made(width, height) => (width, height),
     };
-    if bits == 0 && data != 0 {
+    if bits.0 == 0 && data.get() != 0 {
         return Err(unsupported(API, Gdi32Case::OtherBitmapDepth));
     }
-    match format_of(planes, bits).map_err(|case| unsupported(API, case))? {
-        Some(format) => from_rows(ctx, API, (format, width, height), (data, row_bytes(format, width))),
+    match format_of(planes.0, bits.0).map_err(|case| unsupported(API, case))? {
+        Some(format) => from_rows(ctx, API, (format, width, height), (data.get(), row_bytes(format, width))),
         None => Ok(Reply::Return(0)),
     }
 }
@@ -185,14 +186,14 @@ fn whole_rows(stride: u32, width: u32, bits: u32) -> bool {
 /// - 失敗: 変えうる ctx — BITMAP と画素を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn create_bitmap_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
+fn create_bitmap_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap,): (Va,)) -> Result<Reply, End> {
     const API: &str = "CreateBitmapIndirect";
-    let bits = match ctx.read_or_raise::<[u8; 2]>(Va::new(bitmap.wrapping_add(BITS_PIXEL)))? {
+    let bits = match ctx.read_or_raise::<[u8; 2]>(bitmap.wrapping_add(BITS_PIXEL))? {
         Ok(bits) => u32::from(u16::from_le_bytes(bits)),
         Err(raised) => return Ok(raised),
     };
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(bitmap), BITMAP_LEN).or_unsupported(API, Gdi32Case::UnreadablePixels)?;
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), bitmap, BITMAP_LEN).or_unsupported(API, Gdi32Case::UnreadablePixels)?;
     let word = |at: usize| header_word(&bytes, at);
     let (width, height, stride, planes, data) = (word(4), word(8), word(12), word(16) & 0xFFFF, word(20));
     let size = extent(width, height);
@@ -240,10 +241,10 @@ fn compatible(gdi: &Gdi, api: &'static str, dc: Hgdi) -> Result<Option<Format>, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32)) -> Result<Reply, End>)]
-fn compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, width, height): (u32, u32, u32)) -> Result<Reply, End> {
-    let Some(format) = compatible(ctx.dll(), api, Hgdi(dc))? else { return Ok(Reply::Return(0)) };
-    match extent(width, height) {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Extent, Extent)) -> Result<Reply, End>)]
+fn compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, width, height): (Hdc, Extent, Extent)) -> Result<Reply, End> {
+    let Some(format) = compatible(ctx.dll(), api, Hgdi(dc.0))? else { return Ok(Reply::Return(0)) };
+    match extent(width.0, height.0) {
         Size::Stock => Ok(Reply::Return(ctx.dll().default_bitmap().0)),
         Size::Negative => Ok(Reply::Return(0)),
         Size::Made(width, height) => {
@@ -260,8 +261,8 @@ fn compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, width, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn create_compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Extent, Extent)) -> Result<Reply, End>)]
+fn create_compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Extent, Extent)) -> Result<Reply, End> {
     compatible_bitmap(ctx, "CreateCompatibleBitmap", args)
 }
 
@@ -272,8 +273,8 @@ fn create_compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32)) -
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn create_discardable_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Extent, Extent)) -> Result<Reply, End>)]
+fn create_discardable_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Extent, Extent)) -> Result<Reply, End> {
     compatible_bitmap(ctx, "CreateDiscardableBitmap", args)
 }
 
@@ -383,13 +384,13 @@ fn read_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [info, bits, usage]: 
 /// - 失敗: 変えうる ctx — 見出しと画素を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_di_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (dc, header, init, bits, info, usage): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Flags, Va, Va, Number)) -> Result<Reply, End>)]
+fn create_di_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (dc, header, init, bits, info, usage): (Hdc, Va, Flags, Va, Va, Number)) -> Result<Reply, End> {
     const API: &str = "CreateDIBitmap";
-    if header == 0 || usage >= UNKNOWN_USAGE {
+    if header.get() == 0 || usage.0 >= UNKNOWN_USAGE {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let head = abi::read_vec(ctx.core().process, ctx.env(), Va::new(header), 12).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;
+    let head = abi::read_vec(ctx.core().process, ctx.env(), header, 12).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;
     if usize::try_from(header_word(&head, 0)) != Ok(INFO) {
         return Err(unsupported(API, Gdi32Case::OtherInfoHeader));
     }
@@ -398,12 +399,12 @@ fn create_di_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (dc, header, init, bits, info, u
         Size::Negative => return ctx.fail(WinError::INVALID_PARAMETER, 0),
         Size::Made(width, height) => (width, height),
     };
-    let format = if dc == 0 { Format::Mono } else { compatible(ctx.dll(), API, Hgdi(dc))?.ok_or(unsupported(API, Gdi32Case::NotDc))? };
-    let filled = init & CBM_INIT != 0;
-    if filled && info == 0 {
+    let format = if dc.0 == 0 { Format::Mono } else { compatible(ctx.dll(), API, Hgdi(dc.0))?.ok_or(unsupported(API, Gdi32Case::NotDc))? };
+    let filled = init.0 & CBM_INIT != 0;
+    if filled && info.get() == 0 {
         return Ok(Reply::Return(0));
     }
-    let made = if filled && bits != 0 { read_dib(ctx, API, [info, bits, usage], (format, width, height))? } else { blank(API, format, width, height)? };
+    let made = if filled && bits.get() != 0 { read_dib(ctx, API, [info.get(), bits.get(), usage.0], (format, width, height))? } else { blank(API, format, width, height)? };
     insert(ctx, made)
 }
 

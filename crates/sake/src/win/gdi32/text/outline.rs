@@ -4,6 +4,8 @@
 //! DEFAULT_CHARSET・品質 PROOF の「ＭＳ ゴシック」を 8 ビットの DIB の DC に選んで測った。測った形
 //! ([`system::bilevel::measured`]) の他は断る。
 
+use crate::guest::Va;
+use crate::win::args::{DataLength, Hdc};
 use super::outlinetm::wide_whole;
 use super::system::{self, SHIFTJIS_CHARSET, SystemError};
 use super::{sysfont_of, system_error, system_longs, wire, written_true};
@@ -18,7 +20,7 @@ use crate::win::gdi32::api::dc_ref_of;
 
 /// 輪郭の書体の寸法の W の関数。
 pub static APIS: [Api; 1] = [
-    api!(Gdi32, "GetOutlineTextMetricsW", get_outline_text_metrics_w),
+    api!(Gdi32, "GetOutlineTextMetricsW", typed get_outline_text_metrics_w),
 ];
 
 /// 大きさの足りない出力先の、測った大きさ。
@@ -34,13 +36,13 @@ const TRUNCATED: u32 = 212;
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_outline_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, DataLength, Va)) -> Result<Reply, End>)]
+fn get_outline_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (Hdc, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetOutlineTextMetricsW";
     let unmeasured = || unsupported(API, Gdi32Case::UnmeasuredWideFont);
-    dc_ref_of(ctx.dll(), API, dc)?;
+    dc_ref_of(ctx.dll(), API, dc.0)?;
     let code_page = ctx.core().code_page;
-    let (at, logical) = sysfont_of(ctx.dll(), dc).ok_or_else(unmeasured)?;
+    let (at, logical) = sysfont_of(ctx.dll(), dc.0).ok_or_else(unmeasured)?;
     let refuse = |error: SystemError| system_error(API, error);
     let files = &ctx.dll().system;
     let found = system::bilevel::measured(files, at, logical).map_err(refuse)?;
@@ -52,12 +54,12 @@ fn get_outline_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32,
     let text = wire::textmetricw_bytes(system_longs(&m), chars, [0, 0, 0, m.pitch_and_family, m.charset]);
     let bytes = wide_whole(found.face, found.size.square().ok_or_else(unmeasured)?, found.bold, &text, code_page).map_err(refuse)?;
     let whole = u32::try_from(bytes.len()).map_err(|_| unmeasured())?;
-    match (out, size) {
+    match (out.get(), size.0) {
         (0, 0) => Ok(Reply::Return(whole)),
         (0, _) => Err(unmeasured()),
         (_, size) if size == whole || size == TRUNCATED => {
             let written = usize::try_from(size).ok().and_then(|size| bytes.get(..size)).ok_or_else(unmeasured)?;
-            written_true(ctx, API, out, written)?;
+            written_true(ctx, API, out.get(), written)?;
             Ok(Reply::Return(size))
         }
         _ => Err(unmeasured()),
