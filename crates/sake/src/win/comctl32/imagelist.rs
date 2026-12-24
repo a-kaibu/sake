@@ -20,6 +20,7 @@ use crate::guest::Va;
 use crate::guest::host_len;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{ImageList, Index};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::Comctl32Case;
 use crate::win::comctl32::{Comctl32, needs};
@@ -34,12 +35,12 @@ use crate::win::state;
 
 /// 画像の並びの関数。
 pub static APIS: [Api; 6] = [
-    api!(Comctl32, "ImageList_Destroy", image_list_destroy),
-    api!(Comctl32, "ImageList_GetBkColor", image_list_get_bk_color),
-    api!(Comctl32, "ImageList_GetIconSize", image_list_get_icon_size),
-    api!(Comctl32, "ImageList_GetImageCount", image_list_get_image_count),
-    api!(Comctl32, "ImageList_GetImageInfo", image_list_get_image_info),
-    api!(Comctl32, "ImageList_Read", image_list_read, loads Metrics),
+    api!(Comctl32, "ImageList_Destroy", typed image_list_destroy),
+    api!(Comctl32, "ImageList_GetBkColor", typed image_list_get_bk_color),
+    api!(Comctl32, "ImageList_GetIconSize", typed image_list_get_icon_size),
+    api!(Comctl32, "ImageList_GetImageCount", typed image_list_get_image_count),
+    api!(Comctl32, "ImageList_GetImageInfo", typed image_list_get_image_info),
+    api!(Comctl32, "ImageList_Read", typed image_list_read, loads Metrics),
 ];
 
 /// 関数の名前。
@@ -491,12 +492,12 @@ fn list_of(ctx: &Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32) -> Resul
 /// - 失敗: 変えうる ctx — 表を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32,)) -> Result<Reply, End>)]
-fn image_list_read(ctx: &mut Ctx<'_, '_, Comctl32>, (stream,): (u32,)) -> Result<Reply, End> {
-    if stream == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Va,)) -> Result<Reply, End>)]
+fn image_list_read(ctx: &mut Ctx<'_, '_, Comctl32>, (stream,): (Va,)) -> Result<Reply, End> {
+    if stream.get() == 0 {
         return Err(unsupported(READ, Comctl32Case::NullStream));
     }
-    ask(ctx, Reading { stream, part: Part::Head, head: None, gather: None, image: None, mask: None })
+    ask(ctx, Reading { stream: stream.get(), part: Part::Head, head: None, gather: None, image: None, mask: None })
 }
 
 /// `ImageList_Destroy(並び)`。
@@ -508,10 +509,10 @@ fn image_list_read(ctx: &mut Ctx<'_, '_, Comctl32>, (stream,): (u32,)) -> Result
 /// - 失敗: 変えうる ctx — 並びを外した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32,)) -> Result<Reply, End>)]
-fn image_list_destroy(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (u32,)) -> Result<Reply, End> {
-    let Some(list) = list_of(ctx, "ImageList_Destroy", handle)? else { return Ok(Reply::Return(FALSE)) };
-    ctx.dll_mut().lists.remove(&handle);
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList,)) -> Result<Reply, End>)]
+fn image_list_destroy(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
+    let Some(list) = list_of(ctx, "ImageList_Destroy", handle.0)? else { return Ok(Reply::Return(FALSE)) };
+    ctx.dll_mut().lists.remove(&handle.0);
     if ctx.dll().lists.is_empty() {
         ctx.dll_mut().bench = (0, 0);
     }
@@ -530,9 +531,9 @@ fn image_list_destroy(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (u32,)) -> Res
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32,)) -> Result<Reply, End>)]
-fn image_list_get_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(list_of(ctx, "ImageList_GetBkColor", handle)?.map_or(0, |list| list.background)))
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList,)) -> Result<Reply, End>)]
+fn image_list_get_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
+    Ok(Reply::Return(list_of(ctx, "ImageList_GetBkColor", handle.0)?.map_or(0, |list| list.background)))
 }
 
 /// `ImageList_GetImageCount(並び)`。
@@ -544,9 +545,9 @@ fn image_list_get_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (u32,)) -
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32,)) -> Result<Reply, End>)]
-fn image_list_get_image_count(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(list_of(ctx, "ImageList_GetImageCount", handle)?.map_or(0, |list| list.count)))
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList,)) -> Result<Reply, End>)]
+fn image_list_get_image_count(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
+    Ok(Reply::Return(list_of(ctx, "ImageList_GetImageCount", handle.0)?.map_or(0, |list| list.count)))
 }
 
 /// `ImageList_GetIconSize(並び, 幅, 高さ)`。
@@ -558,15 +559,15 @@ fn image_list_get_image_count(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (u32,)
 /// - 失敗: 変えうる ctx — 幅を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn image_list_get_icon_size(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, width, height): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Va, Va)) -> Result<Reply, End>)]
+fn image_list_get_icon_size(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, width, height): (ImageList, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ImageList_GetIconSize";
-    let Some(list) = list_of(ctx, API, handle)? else { return Ok(Reply::Return(FALSE)) };
-    if width == 0 || height == 0 {
+    let Some(list) = list_of(ctx, API, handle.0)? else { return Ok(Reply::Return(FALSE)) };
+    if width.get() == 0 || height.get() == 0 {
         return Err(unsupported(API, Comctl32Case::NullSizeOut));
     }
     for (at, value) in [width, height].into_iter().zip(list.size) {
-        if let Err(reply) = ctx.write_or_raise(Va::new(at), &value.to_le_bytes())? {
+        if let Err(reply) = ctx.write_or_raise(at, &value.to_le_bytes())? {
             return Ok(reply);
         }
     }
@@ -582,20 +583,20 @@ fn image_list_get_icon_size(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, width, hei
 /// - 失敗: 変えうる ctx — ハンドルを書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn image_list_get_image_info(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index, info): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Index, Va)) -> Result<Reply, End>)]
+fn image_list_get_image_info(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index, info): (ImageList, Index, Va)) -> Result<Reply, End> {
     /// IMAGEINFO の枠の位置。
     const RECT_AT: u32 = 16;
     const API: &str = "ImageList_GetImageInfo";
-    let list = list_of(ctx, API, handle)?.ok_or(unsupported(API, Comctl32Case::UnknownList))?;
+    let list = list_of(ctx, API, handle.0)?.ok_or(unsupported(API, Comctl32Case::UnknownList))?;
     // 負の番号は符号の無い値で数の外になる (数は 16 ビット)。
-    if index >= list.count {
+    if index.0 >= list.count {
         return Ok(Reply::Return(FALSE));
     }
     let handles = crate::guest::le_bytes(&[list.image.0, list.mask.map_or(0, |mask| mask.0)]);
-    let rect = crate::guest::le_bytes(&cell(index, list.size));
+    let rect = crate::guest::le_bytes(&cell(index.0, list.size));
     for (at, bytes) in [(info, handles), (info.wrapping_add(RECT_AT), rect)] {
-        if let Err(reply) = ctx.write_or_raise(Va::new(at), &bytes)? {
+        if let Err(reply) = ctx.write_or_raise(at, &bytes)? {
             return Ok(reply);
         }
     }

@@ -11,6 +11,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::ComObject;
 use crate::win::cases::QuartzCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -124,10 +125,10 @@ pub(super) fn music_builder(ctx: &mut Ctx<'_, '_, Quartz>) -> Result<u32, End> {
 /// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn query_interface(ctx: &mut Ctx<'_, '_, Quartz>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+fn query_interface(ctx: &mut Ctx<'_, '_, Quartz>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IFilterGraph::QueryInterface";
-    ctx.dll().graphs.kind(this).ok_or(unsupported(API, QuartzCase::NotGraph))?;
+    ctx.dll().graphs.kind(this.0).ok_or(unsupported(API, QuartzCase::NotGraph))?;
     if iid.get() == 0 || out.get() == 0 {
         return Err(unsupported(API, QuartzCase::NullInterfaceOut));
     }
@@ -138,14 +139,14 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Quartz>, (this, iid, out): (u32, Va, Va
     let (addr, answer) = match wanted(iid).map_err(|case| unsupported(API, case))? {
         Wanted::Refused => (0, E_NOINTERFACE),
         Wanted::Face(face) => {
-            let addr = if let Some(addr) = ctx.dll().graphs.face(this, face) {
+            let addr = if let Some(addr) = ctx.dll().graphs.face(this.0, face) {
                 addr
             } else {
                 let addr = ctx.com_object(interface(face))?;
-                ctx.dll_mut().graphs.add_face(this, face, addr)?;
+                ctx.dll_mut().graphs.add_face(this.0, face, addr)?;
                 addr
             };
-            ctx.dll_mut().graphs.add_ref(this, unsupported(API, QuartzCase::NotGraph))?;
+            ctx.dll_mut().graphs.add_ref(this.0, unsupported(API, QuartzCase::NotGraph))?;
             (addr, S_OK)
         }
     };
@@ -164,9 +165,9 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Quartz>, (this, iid, out): (u32, Va, Va
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32,)) -> Result<Reply, End>)]
-fn add_ref(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (u32,)) -> Result<Reply, End> {
-    let refs = ctx.dll_mut().graphs.add_ref(this, unsupported("IFilterGraph::AddRef", QuartzCase::NotGraph))?;
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
+fn add_ref(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let refs = ctx.dll_mut().graphs.add_ref(this.0, unsupported("IFilterGraph::AddRef", QuartzCase::NotGraph))?;
     Ok(Reply::Return(refs))
 }
 
@@ -179,10 +180,10 @@ fn add_ref(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (u32,)) -> Result<Reply, End>
 /// - 失敗: 変えうる ctx — フィルタグラフを忘れた後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32,)) -> Result<Reply, End>)]
-fn release(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (u32,)) -> Result<Reply, End> {
-    let graph = ctx.dll().graphs.kind(this);
-    match ctx.dll_mut().graphs.release(this).ok_or(unsupported("IFilterGraph::Release", QuartzCase::NotGraph))? {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
+fn release(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let graph = ctx.dll().graphs.kind(this.0);
+    match ctx.dll_mut().graphs.release(this.0).ok_or(unsupported("IFilterGraph::Release", QuartzCase::NotGraph))? {
         Dropped::Left(left) => Ok(Reply::Return(left)),
         Dropped::Last(faces) => {
             if let Some(graph) = graph {
@@ -202,9 +203,9 @@ pub static IGRAPHBUILDER: Interface = Interface {
     module: crate::win::api::Dll::Quartz,
     name: "IGraphBuilder",
     slots: &[
-        Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", query_interface)),
-        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", add_ref)),
-        Slot::Api(api!(Quartz, "IFilterGraph::Release", release)),
+        Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", typed add_ref)),
+        Slot::Api(api!(Quartz, "IFilterGraph::Release", typed release)),
         Slot::Missing("IFilterGraph::AddFilter"),
         Slot::Missing("IFilterGraph::RemoveFilter"),
         Slot::Missing("IFilterGraph::EnumFilters"),
@@ -215,7 +216,7 @@ pub static IGRAPHBUILDER: Interface = Interface {
         Slot::Missing("IFilterGraph::SetDefaultSyncSource"),
         Slot::Missing("IGraphBuilder::Connect"),
         Slot::Missing("IGraphBuilder::Render"),
-        Slot::Api(api!(Quartz, "IGraphBuilder::RenderFile", render_file)),
+        Slot::Api(api!(Quartz, "IGraphBuilder::RenderFile", typed render_file)),
         Slot::Missing("IGraphBuilder::AddSourceFilter"),
         Slot::Missing("IGraphBuilder::SetLogFile"),
         Slot::Missing("IGraphBuilder::Abort"),
@@ -228,17 +229,17 @@ pub static IMEDIACONTROL: Interface = Interface {
     module: crate::win::api::Dll::Quartz,
     name: "IMediaControl",
     slots: &[
-        Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", query_interface)),
-        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", add_ref)),
-        Slot::Api(api!(Quartz, "IFilterGraph::Release", release)),
+        Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", typed add_ref)),
+        Slot::Api(api!(Quartz, "IFilterGraph::Release", typed release)),
         Slot::Missing("IMediaControl::GetTypeInfoCount"),
         Slot::Missing("IMediaControl::GetTypeInfo"),
         Slot::Missing("IMediaControl::GetIDsOfNames"),
         Slot::Missing("IMediaControl::Invoke"),
-        Slot::Api(api!(Quartz, "IMediaControl::Run", run)),
-        Slot::Api(api!(Quartz, "IMediaControl::Pause", pause)),
-        Slot::Api(api!(Quartz, "IMediaControl::Stop", stop)),
-        Slot::Api(api!(Quartz, "IMediaControl::GetState", get_state)),
+        Slot::Api(api!(Quartz, "IMediaControl::Run", typed run)),
+        Slot::Api(api!(Quartz, "IMediaControl::Pause", typed pause)),
+        Slot::Api(api!(Quartz, "IMediaControl::Stop", typed stop)),
+        Slot::Api(api!(Quartz, "IMediaControl::GetState", typed get_state)),
         Slot::Missing("IMediaControl::RenderFile"),
         Slot::Missing("IMediaControl::AddSourceFilter"),
         Slot::Missing("IMediaControl::get_FilterCollection"),
@@ -252,16 +253,16 @@ pub static IMEDIAEVENT: Interface = Interface {
     module: crate::win::api::Dll::Quartz,
     name: "IMediaEvent",
     slots: &[
-        Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", query_interface)),
-        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", add_ref)),
-        Slot::Api(api!(Quartz, "IFilterGraph::Release", release)),
+        Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", typed add_ref)),
+        Slot::Api(api!(Quartz, "IFilterGraph::Release", typed release)),
         Slot::Missing("IMediaEvent::GetTypeInfoCount"),
         Slot::Missing("IMediaEvent::GetTypeInfo"),
         Slot::Missing("IMediaEvent::GetIDsOfNames"),
         Slot::Missing("IMediaEvent::Invoke"),
         Slot::Missing("IMediaEvent::GetEventHandle"),
         Slot::Missing("IMediaEvent::GetEvent"),
-        Slot::Api(api!(Quartz, "IMediaEvent::WaitForCompletion", wait_for_completion)),
+        Slot::Api(api!(Quartz, "IMediaEvent::WaitForCompletion", typed wait_for_completion)),
         Slot::Missing("IMediaEvent::CancelDefaultHandling"),
         Slot::Missing("IMediaEvent::RestoreDefaultHandling"),
         Slot::Missing("IMediaEvent::FreeEventParams"),
@@ -276,17 +277,17 @@ pub static IBASICAUDIO: Interface = Interface {
     module: crate::win::api::Dll::Quartz,
     name: "IBasicAudio",
     slots: &[
-        Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", query_interface)),
-        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", add_ref)),
-        Slot::Api(api!(Quartz, "IFilterGraph::Release", release)),
+        Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", typed add_ref)),
+        Slot::Api(api!(Quartz, "IFilterGraph::Release", typed release)),
         Slot::Missing("IBasicAudio::GetTypeInfoCount"),
         Slot::Missing("IBasicAudio::GetTypeInfo"),
         Slot::Missing("IBasicAudio::GetIDsOfNames"),
         Slot::Missing("IBasicAudio::Invoke"),
-        Slot::Api(api!(Quartz, "IBasicAudio::put_Volume", put_volume)),
-        Slot::Api(api!(Quartz, "IBasicAudio::get_Volume", get_volume)),
-        Slot::Api(api!(Quartz, "IBasicAudio::put_Balance", put_balance)),
-        Slot::Api(api!(Quartz, "IBasicAudio::get_Balance", get_balance)),
+        Slot::Api(api!(Quartz, "IBasicAudio::put_Volume", typed put_volume)),
+        Slot::Api(api!(Quartz, "IBasicAudio::get_Volume", typed get_volume)),
+        Slot::Api(api!(Quartz, "IBasicAudio::put_Balance", typed put_balance)),
+        Slot::Api(api!(Quartz, "IBasicAudio::get_Balance", typed get_balance)),
     ],
 };
 
@@ -295,8 +296,8 @@ pub static FILTERGRAPH_UNKNOWN: Interface = Interface {
     module: crate::win::api::Dll::Quartz,
     name: "FilterGraphUnknown",
     slots: &[
-        Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", query_interface)),
-        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", add_ref)),
-        Slot::Api(api!(Quartz, "IFilterGraph::Release", release)),
+        Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", typed add_ref)),
+        Slot::Api(api!(Quartz, "IFilterGraph::Release", typed release)),
     ],
 };

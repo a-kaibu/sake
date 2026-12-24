@@ -9,6 +9,7 @@
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{Color, DataLength, Extent, Flags, Hbitmap, ImageList, Index};
 use crate::win::cases::Comctl32Case;
 use crate::win::comctl32::{Comctl32, needs};
 use crate::win::ctx::Ctx;
@@ -21,11 +22,11 @@ use super::{COLUMNS, List, cell, list_of};
 
 /// 画像の並びを作って変える関数。
 pub static APIS: [Api; 5] = [
-    api!(Comctl32, "ImageList_Add", image_list_add),
-    api!(Comctl32, "ImageList_Create", image_list_create),
-    api!(Comctl32, "ImageList_Remove", image_list_remove),
-    api!(Comctl32, "ImageList_SetBkColor", image_list_set_bk_color),
-    api!(Comctl32, "ImageList_SetIconSize", image_list_set_icon_size),
+    api!(Comctl32, "ImageList_Add", typed image_list_add),
+    api!(Comctl32, "ImageList_Create", typed image_list_create),
+    api!(Comctl32, "ImageList_Remove", typed image_list_remove),
+    api!(Comctl32, "ImageList_SetBkColor", typed image_list_set_bk_color),
+    api!(Comctl32, "ImageList_SetIconSize", typed image_list_set_icon_size),
 ];
 
 /// 背景の色が無い印。
@@ -200,15 +201,15 @@ pub(super) const fn room(capacity: u32, count: u32, more: u32, grow: u32) -> u32
 /// - 失敗: 変えうる ctx — 帯を作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn image_list_create(ctx: &mut Ctx<'_, '_, Comctl32>, (width, height, flags, initial, grow): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Extent, Extent, Flags, DataLength, DataLength)) -> Result<Reply, End>)]
+fn image_list_create(ctx: &mut Ctx<'_, '_, Comctl32>, (width, height, flags, initial, grow): (Extent, Extent, Flags, DataLength, DataLength)) -> Result<Reply, End> {
     const API: &str = "ImageList_Create";
-    if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
+    if width.0.cast_signed() <= 0 || height.0.cast_signed() <= 0 {
         return Ok(Reply::Return(0));
     }
-    let Some((grain, masked)) = shape_of(flags).map_err(|case| unsupported(API, case))? else { return Ok(Reply::Return(0)) };
-    let size = [width, height];
-    let (capacity, grow) = capacities(initial, grow);
+    let Some((grain, masked)) = shape_of(flags.0).map_err(|case| unsupported(API, case))? else { return Ok(Reply::Return(0)) };
+    let size = [width.0, height.0];
+    let (capacity, grow) = capacities(initial.0, grow.0);
     let (image, mask) = strips(ctx, API, grain, masked, size, capacity.saturating_add(SPARE))?;
     let list = List { size, count: 0, capacity, grow: Some(grow), grain, background: CLR_NONE, image, mask, untouched: grain != Grain::Screen, blend: None };
     Ok(Reply::Return(ctx.dll_mut().insert_list(list).ok_or(End::Limit(kome::Resource::Objects))?))
@@ -235,14 +236,14 @@ pub(super) const fn capacities(initial: u32, grow: u32) -> (u32, u32) {
 /// - 失敗: 変えうる ctx — 帯を替えた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn image_list_add(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, image, mask): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Hbitmap, Hbitmap)) -> Result<Reply, End>)]
+fn image_list_add(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, image, mask): (ImageList, Hbitmap, Hbitmap)) -> Result<Reply, End> {
     const API: &str = "ImageList_Add";
-    let Some(mut list) = list_of(ctx, API, handle)? else { return Ok(Reply::Return(NOT_ADDED)) };
-    if image == 0 {
+    let Some(mut list) = list_of(ctx, API, handle.0)? else { return Ok(Reply::Return(NOT_ADDED)) };
+    if image.0 == 0 {
         return Ok(Reply::Return(NOT_ADDED));
     }
-    let (width, _) = needs::strip_size(ctx, API, Hgdi(image))?;
+    let (width, _) = needs::strip_size(ctx, API, Hgdi(image.0))?;
     let more = solid_width(API, &list).map(|each| width.checked_div(each).unwrap_or(0))?;
     if more == 0 {
         return Ok(Reply::Return(NOT_ADDED));
@@ -254,9 +255,9 @@ fn image_list_add(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, image, mask): (u32, 
         let (from, _) = frame(0, list.size);
         let from = (size.0.saturating_mul(step.min(i32::MAX.cast_unsigned()).cast_signed()), from.1);
         let place = Place { to, size, from };
-        needs::stamp_strip(ctx, API, Side::Bitmap(list.image), Side::Bitmap(Hgdi(image)), place, Stamp::Copy)?;
-        if let (Some(strip), true) = (list.mask, mask != 0) {
-            needs::stamp_strip(ctx, API, Side::Bitmap(strip), Side::Bitmap(Hgdi(mask)), place, Stamp::Copy)?;
+        needs::stamp_strip(ctx, API, Side::Bitmap(list.image), Side::Bitmap(Hgdi(image.0)), place, Stamp::Copy)?;
+        if let (Some(strip), true) = (list.mask, mask.0 != 0) {
+            needs::stamp_strip(ctx, API, Side::Bitmap(strip), Side::Bitmap(Hgdi(mask.0)), place, Stamp::Copy)?;
             needs::stamp_strip(ctx, API, Side::Bitmap(list.image), Side::Bitmap(strip), Place { to, size, from: to }, Stamp::Without)?;
             if list.background != CLR_NONE {
                 tint(ctx, API, &list, first.saturating_add(step), under(list.background))?;
@@ -265,7 +266,7 @@ fn image_list_add(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, image, mask): (u32, 
     }
     list.count = first.saturating_add(more);
     let first_touch = std::mem::replace(&mut list.untouched, false);
-    ctx.dll_mut().lists.insert(handle, list);
+    ctx.dll_mut().lists.insert(handle.0, list);
     if first_touch {
         ctx.set_last_error(WinError::INVALID_HANDLE)?;
     }
@@ -308,20 +309,20 @@ fn make_room(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list: &mut List
 /// - 失敗: 変えうる ctx — 詰める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32, u32)) -> Result<Reply, End>)]
-fn image_list_remove(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Index)) -> Result<Reply, End>)]
+fn image_list_remove(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index): (ImageList, Index)) -> Result<Reply, End> {
     const API: &str = "ImageList_Remove";
-    let Some(mut list) = list_of(ctx, API, handle)? else { return Ok(Reply::Return(FALSE)) };
-    if index == u32::MAX {
+    let Some(mut list) = list_of(ctx, API, handle.0)? else { return Ok(Reply::Return(FALSE)) };
+    if index.0 == u32::MAX {
         for bitmap in [Some(list.image), list.mask].into_iter().flatten() {
             needs::edit_strip(ctx, API, bitmap, [0, 0, i32::MAX, i32::MAX], |_, _, _| 0)?;
         }
         list.count = 0;
         list.untouched = list.grain != Grain::Screen;
-    } else if index < list.count {
+    } else if index.0 < list.count {
         list.count = list.count.saturating_sub(1);
         for bitmap in [Some(list.image), list.mask].into_iter().flatten() {
-            for at in index..list.count {
+            for at in index.0..list.count {
                 let (to, size) = frame(at, list.size);
                 let (from, _) = frame(at.saturating_add(1), list.size);
                 needs::stamp_strip(ctx, API, Side::Bitmap(bitmap), Side::Bitmap(bitmap), Place { to, size, from }, Stamp::Copy)?;
@@ -332,7 +333,7 @@ fn image_list_remove(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index): (u32, u32
     } else {
         return Ok(Reply::Return(FALSE));
     }
-    ctx.dll_mut().lists.insert(handle, list);
+    ctx.dll_mut().lists.insert(handle.0, list);
     Ok(Reply::Return(TRUE))
 }
 
@@ -345,21 +346,21 @@ fn image_list_remove(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index): (u32, u32
 /// - 失敗: 変えうる ctx — 帯を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32, u32)) -> Result<Reply, End>)]
-fn image_list_set_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, color): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Color)) -> Result<Reply, End>)]
+fn image_list_set_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, color): (ImageList, Color)) -> Result<Reply, End> {
     const API: &str = "ImageList_SetBkColor";
-    let Some(mut list) = list_of(ctx, API, handle)? else { return Ok(Reply::Return(0)) };
+    let Some(mut list) = list_of(ctx, API, handle.0)? else { return Ok(Reply::Return(0)) };
     let previous = list.background;
-    list.background = color;
-    if previous != color {
-        if color != CLR_NONE {
+    list.background = color.0;
+    if previous != color.0 {
+        if color.0 != CLR_NONE {
             touch_corner(ctx, API, &list)?;
         }
         for index in 0..list.count {
-            tint(ctx, API, &list, index, under(color))?;
+            tint(ctx, API, &list, index, under(color.0))?;
         }
     }
-    ctx.dll_mut().lists.insert(handle, list);
+    ctx.dll_mut().lists.insert(handle.0, list);
     Ok(Reply::Return(previous))
 }
 
@@ -372,11 +373,11 @@ fn image_list_set_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, color): (u3
 /// - 失敗: 変えうる ctx — 帯を替えた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn image_list_set_icon_size(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, width, height): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Extent, Extent)) -> Result<Reply, End>)]
+fn image_list_set_icon_size(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, width, height): (ImageList, Extent, Extent)) -> Result<Reply, End> {
     const API: &str = "ImageList_SetIconSize";
-    let Some(mut list) = list_of(ctx, API, handle)? else { return Ok(Reply::Return(FALSE)) };
-    let size = [width, height];
+    let Some(mut list) = list_of(ctx, API, handle.0)? else { return Ok(Reply::Return(FALSE)) };
+    let size = [width.0, height.0];
     if list.size == size {
         return Ok(Reply::Return(FALSE));
     }
@@ -388,7 +389,7 @@ fn image_list_set_icon_size(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, width, hei
         }
         (list.image, list.mask) = strips(ctx, API, list.grain, list.mask.is_some(), size, list.capacity.saturating_add(SPARE))?;
     }
-    ctx.dll_mut().lists.insert(handle, list);
+    ctx.dll_mut().lists.insert(handle.0, list);
     if size.iter().any(|side| side.cast_signed() < 0) {
         ctx.set_last_error(WinError::INVALID_PARAMETER)?;
     }

@@ -8,6 +8,7 @@
 //! - Commit と Revert は何もしないで S_OK、LockRegion と UnlockRegion は STG_E_INVALIDFUNCTION。
 //! - Stat は種類 (STGTY_STREAM) と大きさの他は全て 0 で、旗は見ない (名前は NULL)。
 
+use crate::win::args::{Bool32, ComObject, DataLength, Flags, Hglobal, Offset, SeekOrigin};
 use crate::win::cases::Ole32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
@@ -23,8 +24,8 @@ use super::{flow, needs};
 
 /// 流れの関数。
 pub static APIS: [Api; 2] = [
-    api!(Ole32, "CreateStreamOnHGlobal", create_stream_on_hglobal),
-    api!(Ole32, "GetHGlobalFromStream", get_hglobal_from_stream),
+    api!(Ole32, "CreateStreamOnHGlobal", typed create_stream_on_hglobal),
+    api!(Ole32, "GetHGlobalFromStream", typed get_hglobal_from_stream),
 ];
 
 /// IStream (objidl.h の宣言の順)。
@@ -32,20 +33,20 @@ pub static ISTREAM: Interface = Interface {
     module: crate::win::api::Dll::Ole32,
     name: "IStream",
     slots: &[
-        Slot::Api(api!(Ole32, "IStream::QueryInterface", query_interface)),
-        Slot::Api(api!(Ole32, "IStream::AddRef", add_ref)),
-        Slot::Api(api!(Ole32, "IStream::Release", stream_release)),
-        Slot::Api(api!(Ole32, "IStream::Read", read)),
-        Slot::Api(api!(Ole32, "IStream::Write", write)),
-        Slot::Api(api!(Ole32, "IStream::Seek", seek)),
-        Slot::Api(api!(Ole32, "IStream::SetSize", set_size)),
-        Slot::Api(api!(Ole32, "IStream::CopyTo", copy_to)),
-        Slot::Api(api!(Ole32, "IStream::Commit", commit)),
-        Slot::Api(api!(Ole32, "IStream::Revert", revert)),
-        Slot::Api(api!(Ole32, "IStream::LockRegion", lock_region)),
-        Slot::Api(api!(Ole32, "IStream::UnlockRegion", unlock_region)),
-        Slot::Api(api!(Ole32, "IStream::Stat", stat)),
-        Slot::Api(api!(Ole32, "IStream::Clone", stream_clone)),
+        Slot::Api(api!(Ole32, "IStream::QueryInterface", typed query_interface)),
+        Slot::Api(api!(Ole32, "IStream::AddRef", typed add_ref)),
+        Slot::Api(api!(Ole32, "IStream::Release", typed stream_release)),
+        Slot::Api(api!(Ole32, "IStream::Read", typed read)),
+        Slot::Api(api!(Ole32, "IStream::Write", typed write)),
+        Slot::Api(api!(Ole32, "IStream::Seek", typed seek)),
+        Slot::Api(api!(Ole32, "IStream::SetSize", typed set_size)),
+        Slot::Api(api!(Ole32, "IStream::CopyTo", typed copy_to)),
+        Slot::Api(api!(Ole32, "IStream::Commit", typed commit)),
+        Slot::Api(api!(Ole32, "IStream::Revert", typed revert)),
+        Slot::Api(api!(Ole32, "IStream::LockRegion", typed lock_region)),
+        Slot::Api(api!(Ole32, "IStream::UnlockRegion", typed unlock_region)),
+        Slot::Api(api!(Ole32, "IStream::Stat", typed stat)),
+        Slot::Api(api!(Ole32, "IStream::Clone", typed stream_clone)),
     ],
 };
 
@@ -161,17 +162,17 @@ fn tell(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, out: u32, bytes: &[u8])
 /// - 失敗: 変えうる ctx — 流れを作った後で書けずに止まる (流れは残る)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn create_stream_on_hglobal(ctx: &mut Ctx<'_, '_, Ole32>, (memory, delete, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Hglobal, Bool32, Va)) -> Result<Reply, End>)]
+fn create_stream_on_hglobal(ctx: &mut Ctx<'_, '_, Ole32>, (memory, delete, out): (Hglobal, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "CreateStreamOnHGlobal";
-    if let Some(answer) = refused(out) {
+    if let Some(answer) = refused(out.get()) {
         return Ok(Reply::Return(answer));
     }
-    let memory = if memory == 0 { needs::empty_block(ctx, API)? } else { memory };
+    let memory = if memory.0 == 0 { needs::empty_block(ctx, API)? } else { memory.0 };
     needs::contents(ctx, API, memory)?;
     let stream = ctx.com_object(&ISTREAM)?;
-    flow::open(ctx, API, stream, memory, delete != 0)?;
-    com_out(ctx.process(), ctx.env(), API, out, &stream.to_le_bytes())?;
+    flow::open(ctx, API, stream, memory, delete.0 != 0)?;
+    com_out(ctx.process(), ctx.env(), API, out.get(), &stream.to_le_bytes())?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(S_OK))
 }
@@ -183,14 +184,14 @@ fn create_stream_on_hglobal(ctx: &mut Ctx<'_, '_, Ole32>, (memory, delete, out):
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_hglobal_from_stream(ctx: &mut Ctx<'_, '_, Ole32>, (stream, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
+fn get_hglobal_from_stream(ctx: &mut Ctx<'_, '_, Ole32>, (stream, out): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetHGlobalFromStream";
-    if let Some(answer) = refused(stream).or(refused(out)) {
+    if let Some(answer) = refused(stream.get()).or(refused(out.get())) {
         return Ok(Reply::Return(answer));
     }
-    let memory = flow::memory(ctx.dll(), API, stream)?;
-    com_out(ctx.process(), ctx.env(), API, out, &memory.to_le_bytes())?;
+    let memory = flow::memory(ctx.dll(), API, stream.get())?;
+    com_out(ctx.process(), ctx.env(), API, out.get(), &memory.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -201,23 +202,23 @@ fn get_hglobal_from_stream(ctx: &mut Ctx<'_, '_, Ole32>, (stream, out): (u32, u3
 /// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::QueryInterface";
-    flow::length(ctx.dll(), API, this)?;
-    if let Some(answer) = refused(out) {
+    flow::length(ctx.dll(), API, this.0)?;
+    if let Some(answer) = refused(out.get()) {
         return Ok(Reply::Return(answer));
     }
     let mut guid = [0u8; 16];
-    if abi::read_into(ctx.process(), ctx.env(), Va::new(iid), &mut guid).or_fault()?.is_err() {
+    if abi::read_into(ctx.process(), ctx.env(), iid, &mut guid).or_fault()?.is_err() {
         return Err(unsupported(API, Ole32Case::UnreadableGuid));
     }
     if answers(guid).map_err(|case| unsupported(API, case))? {
-        flow::retain(ctx, API, this)?;
-        com_out(ctx.process(), ctx.env(), API, out, &this.to_le_bytes())?;
+        flow::retain(ctx, API, this.0)?;
+        com_out(ctx.process(), ctx.env(), API, out.get(), &this.0.to_le_bytes())?;
         Ok(Reply::Return(S_OK))
     } else {
-        com_out(ctx.process(), ctx.env(), API, out, &0u32.to_le_bytes())?;
+        com_out(ctx.process(), ctx.env(), API, out.get(), &0u32.to_le_bytes())?;
         Ok(Reply::Return(E_NOINTERFACE))
     }
 }
@@ -229,9 +230,9 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (u32, u32, u3
 /// - 失敗: 変えうる ctx — 流れの表を借りるだけで、数は増やさずに止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
-fn add_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply, End> {
-    let refs = flow::retain(ctx, "IStream::AddRef", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
+fn add_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let refs = flow::retain(ctx, "IStream::AddRef", this.0)?;
     Ok(Reply::Return(refs))
 }
 
@@ -242,9 +243,9 @@ fn add_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply, End> 
 /// - 失敗: 変えうる ctx — 外した後で解放か最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
-fn stream_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply, End> {
-    flow::release(ctx, "IStream::Release", this).map(Reply::Return)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
+fn stream_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
+    flow::release(ctx, "IStream::Release", this.0).map(Reply::Return)
 }
 
 /// # 契約
@@ -254,15 +255,15 @@ fn stream_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply
 /// - 失敗: 変えうる ctx — 位置を進めた後で書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn read(ctx: &mut Ctx<'_, '_, Ole32>, (this, buffer, count, done): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn read(ctx: &mut Ctx<'_, '_, Ole32>, (this, buffer, count, done): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::Read";
-    let bytes = flow::read(ctx, API, this, count)?;
+    let bytes = flow::read(ctx, API, this.0, count.0)?;
     if !bytes.is_empty() {
-        com_out(ctx.process(), ctx.env(), API, buffer, &bytes)?;
+        com_out(ctx.process(), ctx.env(), API, buffer.get(), &bytes)?;
     }
     let len = len32(bytes.len()).ok_or(unsupported(API, Ole32Case::StreamOver4GiB))?;
-    tell(ctx, API, done, &len.to_le_bytes())?;
+    tell(ctx, API, done.get(), &len.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -273,16 +274,16 @@ fn read(ctx: &mut Ctx<'_, '_, Ole32>, (this, buffer, count, done): (u32, u32, u3
 /// - 失敗: 変えうる ctx — 伸ばした後で写す途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn write(ctx: &mut Ctx<'_, '_, Ole32>, (this, buffer, count, done): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn write(ctx: &mut Ctx<'_, '_, Ole32>, (this, buffer, count, done): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::Write";
-    let room = flow::room(ctx, API, this, count)?;
-    let mut bytes = vec![0; host_len(count)];
-    if count != 0 && abi::read_into(ctx.process(), ctx.env(), Va::new(buffer), &mut bytes).or_fault()?.is_err() {
+    let room = flow::room(ctx, API, this.0, count.0)?;
+    let mut bytes = vec![0; host_len(count.0)];
+    if count.0 != 0 && abi::read_into(ctx.process(), ctx.env(), buffer, &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(API, Ole32Case::UnreadableBytes));
     }
     flow::fill(ctx, room, &bytes)?;
-    tell(ctx, API, done, &count.to_le_bytes())?;
+    tell(ctx, API, done.get(), &count.0.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -293,12 +294,12 @@ fn write(ctx: &mut Ctx<'_, '_, Ole32>, (this, buffer, count, done): (u32, u32, u
 /// - 失敗: 変えうる ctx — 動かした後で書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn seek(ctx: &mut Ctx<'_, '_, Ole32>, (this, low, _high, origin, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Offset, Offset, SeekOrigin, Va)) -> Result<Reply, End>)]
+fn seek(ctx: &mut Ctx<'_, '_, Ole32>, (this, low, _high, origin, out): (ComObject, Offset, Offset, SeekOrigin, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::Seek";
-    let moved = flow::seek(ctx, API, this, low, origin)?;
-    let (at, _) = flow::place(ctx.dll(), API, this)?;
-    tell(ctx, API, out, &u64::from(at).to_le_bytes())?;
+    let moved = flow::seek(ctx, API, this.0, low.0, origin.0)?;
+    let (at, _) = flow::place(ctx.dll(), API, this.0)?;
+    tell(ctx, API, out.get(), &u64::from(at).to_le_bytes())?;
     Ok(Reply::Return(if moved.is_some() { S_OK } else { STG_E_SEEKERROR }))
 }
 
@@ -309,9 +310,9 @@ fn seek(ctx: &mut Ctx<'_, '_, Ole32>, (this, low, _high, origin, out): (u32, u32
 /// - 失敗: 変えうる ctx — ブロックを伸縮する途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn set_size(ctx: &mut Ctx<'_, '_, Ole32>, (this, low, _high): (u32, u32, u32)) -> Result<Reply, End> {
-    flow::resize(ctx, "IStream::SetSize", this, low)?;
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Offset, Offset)) -> Result<Reply, End>)]
+fn set_size(ctx: &mut Ctx<'_, '_, Ole32>, (this, low, _high): (ComObject, Offset, Offset)) -> Result<Reply, End> {
+    flow::resize(ctx, "IStream::SetSize", this.0, low.0)?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -322,15 +323,15 @@ fn set_size(ctx: &mut Ctx<'_, '_, Ole32>, (this, low, _high): (u32, u32, u32)) -
 /// - 失敗: 変えうる ctx — 写した後で数を書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn copy_to(ctx: &mut Ctx<'_, '_, Ole32>, (this, to, low, high, got, put): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, Offset, Offset, Va, Va)) -> Result<Reply, End>)]
+fn copy_to(ctx: &mut Ctx<'_, '_, Ole32>, (this, to, low, high, got, put): (ComObject, Va, Offset, Offset, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::CopyTo";
-    let count = if high == 0 { low } else { u32::MAX };
-    let copied = flow::copy(ctx, API, this, to, count)?;
+    let count = if high.0 == 0 { low.0 } else { u32::MAX };
+    let copied = flow::copy(ctx, API, this.0, to.get(), count)?;
     let len = len32(copied.unwrap_or(0)).ok_or(unsupported(API, Ole32Case::StreamOver4GiB))?;
     let done = u64::from(len).to_le_bytes();
-    tell(ctx, API, got, &done)?;
-    tell(ctx, API, put, &done)?;
+    tell(ctx, API, got.get(), &done)?;
+    tell(ctx, API, put.get(), &done)?;
     Ok(Reply::Return(if copied.is_some() { S_OK } else { STG_E_SEEKERROR }))
 }
 
@@ -341,9 +342,9 @@ fn copy_to(ctx: &mut Ctx<'_, '_, Ole32>, (this, to, low, high, got, put): (u32, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
-fn commit(ctx: &mut Ctx<'_, '_, Ole32>, (this, _flags): (u32, u32)) -> Result<Reply, End> {
-    flow::length(ctx.dll(), "IStream::Commit", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Flags)) -> Result<Reply, End>)]
+fn commit(ctx: &mut Ctx<'_, '_, Ole32>, (this, _flags): (ComObject, Flags)) -> Result<Reply, End> {
+    flow::length(ctx.dll(), "IStream::Commit", this.0)?;
     Ok(Reply::Return(still(Still::Commit)))
 }
 
@@ -354,9 +355,9 @@ fn commit(ctx: &mut Ctx<'_, '_, Ole32>, (this, _flags): (u32, u32)) -> Result<Re
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
-fn revert(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply, End> {
-    flow::length(ctx.dll(), "IStream::Revert", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
+fn revert(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
+    flow::length(ctx.dll(), "IStream::Revert", this.0)?;
     Ok(Reply::Return(still(Still::Revert)))
 }
 
@@ -367,9 +368,9 @@ fn revert(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn lock_region(ctx: &mut Ctx<'_, '_, Ole32>, (this, ..): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    flow::length(ctx.dll(), "IStream::LockRegion", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End>)]
+fn lock_region(ctx: &mut Ctx<'_, '_, Ole32>, (this, ..): (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End> {
+    flow::length(ctx.dll(), "IStream::LockRegion", this.0)?;
     Ok(Reply::Return(still(Still::LockRegion)))
 }
 
@@ -380,9 +381,9 @@ fn lock_region(ctx: &mut Ctx<'_, '_, Ole32>, (this, ..): (u32, u32, u32, u32, u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn unlock_region(ctx: &mut Ctx<'_, '_, Ole32>, (this, ..): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    flow::length(ctx.dll(), "IStream::UnlockRegion", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End>)]
+fn unlock_region(ctx: &mut Ctx<'_, '_, Ole32>, (this, ..): (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End> {
+    flow::length(ctx.dll(), "IStream::UnlockRegion", this.0)?;
     Ok(Reply::Return(still(Still::UnlockRegion)))
 }
 
@@ -409,14 +410,14 @@ pub(in crate::win) const fn status(size: u32) -> [u8; STATSTG] {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn stat(ctx: &mut Ctx<'_, '_, Ole32>, (this, out, _flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, Flags)) -> Result<Reply, End>)]
+fn stat(ctx: &mut Ctx<'_, '_, Ole32>, (this, out, _flags): (ComObject, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IStream::Stat";
-    let size = flow::length(ctx.dll(), API, this)?;
-    if let Some(answer) = refused(out) {
+    let size = flow::length(ctx.dll(), API, this.0)?;
+    if let Some(answer) = refused(out.get()) {
         return Ok(Reply::Return(answer));
     }
-    com_out(ctx.process(), ctx.env(), API, out, &status(size))?;
+    com_out(ctx.process(), ctx.env(), API, out.get(), &status(size))?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -427,15 +428,15 @@ fn stat(ctx: &mut Ctx<'_, '_, Ole32>, (this, out, _flags): (u32, u32, u32)) -> R
 /// - 失敗: 変えうる ctx — 流れを作った後で書けずに止まる (流れは残る)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
-fn stream_clone(ctx: &mut Ctx<'_, '_, Ole32>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va)) -> Result<Reply, End>)]
+fn stream_clone(ctx: &mut Ctx<'_, '_, Ole32>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::Clone";
-    flow::place(ctx.dll(), API, this)?;
-    if let Some(answer) = refused(out) {
+    flow::place(ctx.dll(), API, this.0)?;
+    if let Some(answer) = refused(out.get()) {
         return Ok(Reply::Return(answer));
     }
     let twin = ctx.com_object(&ISTREAM)?;
-    flow::split(ctx, API, this, twin)?;
-    com_out(ctx.process(), ctx.env(), API, out, &twin.to_le_bytes())?;
+    flow::split(ctx, API, this.0, twin)?;
+    com_out(ctx.process(), ctx.env(), API, out.get(), &twin.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }

@@ -207,12 +207,30 @@ word_args! {
     ComObject,
     /// SHAllocShared のブロックのハンドル。
     SharedBlock,
+    /// グローバルメモリのハンドル (HGLOBAL)。
+    Hglobal,
+    /// 画像の並びのハンドル (HIMAGELIST)。
+    ImageList,
+    /// ビットマップのハンドル (HBITMAP)。
+    Hbitmap,
+    /// 色の値 (COLORREF)。
+    Color,
+    /// スクロールバーの種類 (SB_HORZ など)。
+    ScrollBar,
+    /// プロパティシートのページのハンドル (HPROPSHEETPAGE)。
+    PropertyPage,
+    /// ACM のドライバーかストリームのハンドルか番号 (HACMOBJ・HACMDRIVERID)。
+    AcmHandle,
+    /// 呼び返す関数へそのまま渡す値。
+    Param,
     /// プロセスの番号 (ID)。
     ProcessNumber,
     /// ストリームの位置か、64 ビットの値の片方の語。
     Offset,
     /// 位置をどこから数えるか (STREAM_SEEK・FILE_BEGIN など)。
     SeekOrigin,
+    /// 待つ時間 (ミリ秒)。
+    Millis,
     /// 数えるか比べるだけの数。
     Number,
     /// ゲストの渡した長さ (バイトか字の数)。

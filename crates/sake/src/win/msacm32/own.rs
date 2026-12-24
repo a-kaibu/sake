@@ -11,6 +11,7 @@ mod manage;
 pub mod run;
 mod script;
 
+use crate::win::args::{AcmHandle, Flags, Param};
 use std::collections::BTreeMap;
 
 use super::Msacm32;
@@ -40,9 +41,9 @@ mod proofs;
 
 /// 駆動部を足す関数と外す関数。
 pub static APIS: [Api; 3] = [
-    api!(Msacm32, "acmDriverAddA", acm_driver_add_a, loads Unmeasured),
-    api!(Msacm32, "acmDriverAddW", acm_driver_add_w, loads Unmeasured),
-    api!(Msacm32, "acmDriverRemove", acm_driver_remove),
+    api!(Msacm32, "acmDriverAddA", typed acm_driver_add_a, loads Unmeasured),
+    api!(Msacm32, "acmDriverAddW", typed acm_driver_add_w, loads Unmeasured),
+    api!(Msacm32, "acmDriverRemove", typed acm_driver_remove),
 ];
 
 /// ACMDRIVERDETAILS_SUPPORTF_LOCAL。
@@ -423,27 +424,27 @@ impl Msacm32 {
 /// - 失敗: 変えうる ctx — 出力先を書いた後で止まることがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn add(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (out, instance, param, priority, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if out == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, (Va, Param, Va, Va, Flags)) -> Result<Reply, End>)]
+fn add(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (out, instance, param, priority, flags): (Va, Param, Va, Va, Flags)) -> Result<Reply, End> {
+    if out.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    if flags & !(ADD_KIND | ADD_GLOBAL) != 0 {
+    if flags.0 & !(ADD_KIND | ADD_GLOBAL) != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
-    put(ctx, api, out, 0, 0)?;
+    put(ctx, api, out.get(), 0, 0)?;
     load(ctx)?;
     ctx.set_last_error(WinError::SUCCESS)?;
-    match (flags & ADD_KIND, param) {
-        (ADD_FUNCTION, 1..) if instance != 0 && priority == 0 => {}
+    match (flags.0 & ADD_KIND, param.get()) {
+        (ADD_FUNCTION, 1..) if instance.0 != 0 && priority.get() == 0 => {}
         (ADD_NAME, 0) => return Ok(Reply::Return(NODRIVER)),
         (ADD_NOTIFY, 0) => return Ok(Reply::Return(INVALHANDLE)),
         (ADD_NAME | ADD_NOTIFY | ADD_UNKNOWN, _) => return Err(unsupported(api, Msacm32Case::UnmeasuredAdd)),
         _ => return Ok(Reply::Return(INVALPARAM)),
     }
-    let global = flags & ADD_GLOBAL != 0;
+    let global = flags.0 & ADD_GLOBAL != 0;
     let state = ctx.dll();
-    if state.added.values().any(|added| added.whom.procedure == param && added.global == global) {
+    if state.added.values().any(|added| added.whom.procedure == param.get() && added.global == global) {
         return Ok(Reply::Return(ERROR));
     }
     if global && state.globals.len() >= MOST_GLOBALS {
@@ -453,8 +454,8 @@ fn add(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (out, instance, param,
     let others = state.everyone();
     let module = Object::Module.handle(serial).ok_or(unsupported(api, Msacm32Case::DriversRunOut))?;
     ctx.dll_mut().adds = serial.saturating_add(1);
-    let whom = Whom { procedure: param, module, owner: instance, instance: 0 };
-    start(ctx, api, Operation::Add { serial, whom, global, others, out })
+    let whom = Whom { procedure: param.get(), module, owner: instance.0, instance: 0 };
+    start(ctx, api, Operation::Add { serial, whom, global, others, out: out.get() })
 }
 
 impl Msacm32 {
@@ -511,8 +512,8 @@ pub(in crate::win) fn leave(ctx: &mut Ctx<'_, '_, Msacm32>, next: u32, code: u32
 /// - 失敗: 変えうる ctx — [`add`] の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_driver_add_a(ctx: &mut Ctx<'_, '_, Msacm32>, args: (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (Va, Param, Va, Va, Flags)) -> Result<Reply, End>)]
+fn acm_driver_add_a(ctx: &mut Ctx<'_, '_, Msacm32>, args: (Va, Param, Va, Va, Flags)) -> Result<Reply, End> {
     add(ctx, "acmDriverAddA", args)
 }
 
@@ -525,8 +526,8 @@ fn acm_driver_add_a(ctx: &mut Ctx<'_, '_, Msacm32>, args: (u32, u32, u32, u32, u
 /// - 失敗: 変えうる ctx — [`add`] の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_driver_add_w(ctx: &mut Ctx<'_, '_, Msacm32>, args: (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (Va, Param, Va, Va, Flags)) -> Result<Reply, End>)]
+fn acm_driver_add_w(ctx: &mut Ctx<'_, '_, Msacm32>, args: (Va, Param, Va, Va, Flags)) -> Result<Reply, End> {
     add(ctx, "acmDriverAddW", args)
 }
 
@@ -539,16 +540,16 @@ fn acm_driver_add_w(ctx: &mut Ctx<'_, '_, Msacm32>, args: (u32, u32, u32, u32, u
 /// - 失敗: 変えうる ctx — 最後のエラーを書いた後で止まることがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32)) -> Result<Reply, End>)]
-fn acm_driver_remove(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Flags)) -> Result<Reply, End>)]
+fn acm_driver_remove(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle, Flags)) -> Result<Reply, End> {
     const API: &str = "acmDriverRemove";
-    if Place::listed(handle).is_some() {
+    if Place::listed(handle.0).is_some() {
         return Err(unsupported(API, Msacm32Case::RemovedBuiltIn));
     }
     let state = ctx.dll();
-    let found = state.own_listed(handle).and_then(|serial| state.added.get(&serial).map(|added| (serial, added.whom, added.global)));
+    let found = state.own_listed(handle.0).and_then(|serial| state.added.get(&serial).map(|added| (serial, added.whom, added.global)));
     let Some((serial, whom, global)) = found else { return Ok(Reply::Return(INVALHANDLE)) };
-    if flags > 1 {
+    if flags.0 > 1 {
         return Err(unsupported(API, Msacm32Case::UnmeasuredRemove));
     }
     let used = state.opened_own.values().any(|open| open.serial == serial) || state.flows.values().any(|flow| flow.begun.serial == serial);

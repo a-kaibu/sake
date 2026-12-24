@@ -19,9 +19,9 @@ use super::{Array, DISP_E_ARRAYISLOCKED, E_INVALIDARG, HIDDEN, S_OK, Stop, bound
 
 /// 配列を放す関数。
 pub static APIS: [Api; 3] = [
-    api!(Oleaut32, "SafeArrayDestroy", safe_array_destroy),
-    api!(Oleaut32, "SafeArrayDestroyData", safe_array_destroy_data),
-    api!(Oleaut32, "SafeArrayDestroyDescriptor", safe_array_destroy_descriptor),
+    api!(Oleaut32, "SafeArrayDestroy", typed safe_array_destroy),
+    api!(Oleaut32, "SafeArrayDestroyData", typed safe_array_destroy_data),
+    api!(Oleaut32, "SafeArrayDestroyDescriptor", typed safe_array_destroy_descriptor),
 ];
 
 /// 番地 `array` の、錠のかかっていない配列。
@@ -148,10 +148,10 @@ fn forget(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<u32, Stop> {
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn safe_array_destroy(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
+fn safe_array_destroy(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (Va,)) -> Result<Reply, End> {
     let mut work = Errand::new("SafeArrayDestroy");
-    let first = destroy(ctx, &mut work, array, true);
+    let first = destroy(ctx, &mut work, array.get(), true);
     start(ctx, work, first)
 }
 
@@ -164,10 +164,10 @@ fn safe_array_destroy(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Resu
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn safe_array_destroy_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
+fn safe_array_destroy_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (Va,)) -> Result<Reply, End> {
     let mut work = Errand::new("SafeArrayDestroyData");
-    let first = destroy(ctx, &mut work, array, false);
+    let first = destroy(ctx, &mut work, array.get(), false);
     start(ctx, work, first)
 }
 
@@ -180,7 +180,7 @@ fn safe_array_destroy_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) ->
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn safe_array_destroy_descriptor(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Result<Reply, End> {
-    settled(forget(ctx, array))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
+fn safe_array_destroy_descriptor(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (Va,)) -> Result<Reply, End> {
+    settled(forget(ctx, array.get()))
 }

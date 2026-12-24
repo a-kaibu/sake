@@ -14,6 +14,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::DataLength;
 use crate::win::cases::Ole32Case;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::Ole32;
@@ -25,11 +26,11 @@ mod proofs;
 
 /// GUID と文字列の関数。
 pub static APIS: [Api; 5] = [
-    api!(Ole32, "IIDFromString", iid_from_string),
-    api!(Ole32, "IsEqualGUID", is_equal_guid),
-    api!(Ole32, "StringFromCLSID", string_from_clsid),
-    api!(Ole32, "StringFromGUID2", string_from_guid2),
-    api!(Ole32, "StringFromIID", string_from_iid),
+    api!(Ole32, "IIDFromString", typed iid_from_string),
+    api!(Ole32, "IsEqualGUID", typed is_equal_guid),
+    api!(Ole32, "StringFromCLSID", typed string_from_clsid),
+    api!(Ole32, "StringFromGUID2", typed string_from_guid2),
+    api!(Ole32, "StringFromIID", typed string_from_iid),
 ];
 
 /// E_INVALIDARG。
@@ -163,14 +164,14 @@ fn read_guid(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, at: u32) -> Result
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, i32)) -> Result<Reply, End>)]
-fn string_from_guid2(ctx: &mut Ctx<'_, '_, Ole32>, (id, out, capacity): (u32, u32, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
+fn string_from_guid2(ctx: &mut Ctx<'_, '_, Ole32>, (id, out, capacity): (Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "StringFromGUID2";
-    if !holds_text(capacity) {
+    if !holds_text(capacity.0.cast_signed()) {
         return Ok(Reply::Return(0));
     }
-    let id = read_guid(ctx, API, id)?;
-    write(ctx, API, out, &text_bytes(&id), TEXT_COUNT)
+    let id = read_guid(ctx, API, id.get())?;
+    write(ctx, API, out.get(), &text_bytes(&id), TEXT_COUNT)
 }
 
 /// `StringFromCLSID(GUID, 文字列の出力先)`。
@@ -182,9 +183,9 @@ fn string_from_guid2(ctx: &mut Ctx<'_, '_, Ole32>, (id, out, capacity): (u32, u3
 /// - 失敗: 変えうる ctx — [`allocated_text`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
-fn string_from_clsid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (u32, u32)) -> Result<Reply, End> {
-    allocated_text(ctx, "StringFromCLSID", id, out)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
+fn string_from_clsid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (Va, Va)) -> Result<Reply, End> {
+    allocated_text(ctx, "StringFromCLSID", id.get(), out.get())
 }
 
 /// `StringFromIID(GUID, 文字列の出力先)`。
@@ -196,9 +197,9 @@ fn string_from_clsid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (u32, u32)) -> Res
 /// - 失敗: 変えうる ctx — [`allocated_text`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
-fn string_from_iid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (u32, u32)) -> Result<Reply, End> {
-    allocated_text(ctx, "StringFromIID", id, out)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
+fn string_from_iid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (Va, Va)) -> Result<Reply, End> {
+    allocated_text(ctx, "StringFromIID", id.get(), out.get())
 }
 
 /// 番地 `id` の GUID の文字列を作業の割り当て器のブロックに置き、その番地を `out` へ書く。
@@ -229,14 +230,14 @@ fn allocated_text(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, id: u32, out:
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
-fn iid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
+fn iid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "IIDFromString";
-    if text == 0 {
-        return write(ctx, API, out, &[0; 16], S_OK);
+    if text.get() == 0 {
+        return write(ctx, API, out.get(), &[0; 16], S_OK);
     }
     // 39 単位までに終わりの 0 が無ければ、38 単位より長い。
-    let text = abi::read_wide(ctx.process(), ctx.env(), Va::new(text), TEXT_UNITS).or_unsupported(API, Ole32Case::UnreadableText)?;
+    let text = abi::read_wide(ctx.process(), ctx.env(), text, TEXT_UNITS).or_unsupported(API, Ole32Case::UnreadableText)?;
     let Some(text) = text.filter(|text| text.units().len() == BRACED_LEN) else {
         return Ok(Reply::Return(E_INVALIDARG));
     };
@@ -245,7 +246,7 @@ fn iid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (u32, u32)) -> Res
     }
     let read = braced(text.units());
     let answer = if read.whole { S_OK } else { CO_E_IIDSTRING };
-    write(ctx, API, out, read.id.get(..read.written).unwrap_or(&read.id), answer)
+    write(ctx, API, out.get(), read.id.get(..read.written).unwrap_or(&read.id), answer)
 }
 
 /// `IsEqualGUID(GUID, GUID)`。
@@ -257,11 +258,11 @@ fn iid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (u32, u32)) -> Res
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
-fn is_equal_guid(ctx: &mut Ctx<'_, '_, Ole32>, (left, right): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
+fn is_equal_guid(ctx: &mut Ctx<'_, '_, Ole32>, (left, right): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "IsEqualGUID";
-    let left = read_guid(ctx, API, left)?;
-    let right = read_guid(ctx, API, right)?;
+    let left = read_guid(ctx, API, left.get())?;
+    let right = read_guid(ctx, API, right.get())?;
     Ok(Reply::Return(equality(&left, &right)))
 }
 

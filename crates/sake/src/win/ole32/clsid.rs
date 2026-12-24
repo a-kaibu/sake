@@ -21,7 +21,7 @@ use crate::win::ole32::com::S_OK;
 
 /// 文字列からクラスを引く関数。
 pub static APIS: [Api; 1] = [
-    api!(Ole32, "CLSIDFromString", clsid_from_string),
+    api!(Ole32, "CLSIDFromString", typed clsid_from_string),
 ];
 
 /// CO_E_CLASSSTRING。
@@ -182,13 +182,13 @@ fn prog_id(text: &Wide) -> Option<Clsid> {
 /// - 失敗: 変えうる ctx — GUID を書いた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
-fn clsid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
+fn clsid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "CLSIDFromString";
-    if text == 0 {
-        return write(ctx, API, out, &[0; 16], S_OK);
+    if text.get() == 0 {
+        return write(ctx, API, out.get(), &[0; 16], S_OK);
     }
-    let text = match abi::read_wide(ctx.process(), ctx.env(), Va::new(text), TEXT_LIMIT).or_fault()? {
+    let text = match abi::read_wide(ctx.process(), ctx.env(), text, TEXT_LIMIT).or_fault()? {
         Ok(Some(text)) => text,
         Ok(None) => return Err(unsupported(API, Ole32Case::LongClassText)),
         Err(_) => return Err(unsupported(API, Ole32Case::UnreadableText)),
@@ -198,11 +198,11 @@ fn clsid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (u32, u32)) -> R
         Some(&OPEN) => {
             let read = braced(text.units());
             let answer = if read.whole { S_OK } else { CO_E_CLASSSTRING };
-            write(ctx, API, out, read.id.get(..read.written).unwrap_or(&read.id), answer)
+            write(ctx, API, out.get(), read.id.get(..read.written).unwrap_or(&read.id), answer)
         }
         Some(_) => {
             let id = prog_id(&text).ok_or(unsupported(API, Ole32Case::UnmeasuredProgId))?;
-            let reply = write(ctx, API, out, &id, S_OK)?;
+            let reply = write(ctx, API, out.get(), &id, S_OK)?;
             if !core::mem::replace(&mut ctx.dll_mut().classes_opened, true) {
                 ctx.set_last_error(WinError::NO_TOKEN)?;
             }

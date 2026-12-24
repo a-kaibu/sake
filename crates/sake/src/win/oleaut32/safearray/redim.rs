@@ -19,7 +19,7 @@ use super::{Array, DISP_E_ARRAYISLOCKED, E_INVALIDARG, E_OUTOFMEMORY, Stop, bloc
 
 /// 作り直す関数。
 pub static APIS: [Api; 1] = [
-    api!(Oleaut32, "SafeArrayRedim", safe_array_redim),
+    api!(Oleaut32, "SafeArrayRedim", typed safe_array_redim),
 ];
 
 /// 決まった作り直し。
@@ -126,9 +126,9 @@ fn moved(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: Array, old: 
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn safe_array_redim(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, bound): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
+fn safe_array_redim(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, bound): (Va, Va)) -> Result<Reply, End> {
     let mut work = Errand::new("SafeArrayRedim");
-    let first = change(ctx, &mut work, array, bound);
+    let first = change(ctx, &mut work, array.get(), bound.get());
     start(ctx, work, first)
 }

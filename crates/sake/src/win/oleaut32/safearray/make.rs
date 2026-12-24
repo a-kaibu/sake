@@ -10,6 +10,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{DataLength, Number, Offset, ValueType};
 use crate::win::cases::Oleaut32Case;
 use crate::win::ctx::Ctx;
 use crate::win::oleaut32::Oleaut32;
@@ -19,12 +20,12 @@ use super::{Array, BOUND, E_INVALIDARG, E_OUTOFMEMORY, E_POINTER, HEAD, HIDDEN, 
 
 /// 配列を作る関数。
 pub static APIS: [Api; 6] = [
-    api!(Oleaut32, "SafeArrayAllocData", safe_array_alloc_data),
-    api!(Oleaut32, "SafeArrayAllocDescriptor", safe_array_alloc_descriptor),
-    api!(Oleaut32, "SafeArrayAllocDescriptorEx", safe_array_alloc_descriptor_ex),
-    api!(Oleaut32, "SafeArrayCreate", safe_array_create),
-    api!(Oleaut32, "SafeArrayCreateEx", safe_array_create_ex),
-    api!(Oleaut32, "SafeArrayCreateVector", safe_array_create_vector),
+    api!(Oleaut32, "SafeArrayAllocData", typed safe_array_alloc_data),
+    api!(Oleaut32, "SafeArrayAllocDescriptor", typed safe_array_alloc_descriptor),
+    api!(Oleaut32, "SafeArrayAllocDescriptorEx", typed safe_array_alloc_descriptor_ex),
+    api!(Oleaut32, "SafeArrayCreate", typed safe_array_create),
+    api!(Oleaut32, "SafeArrayCreateEx", typed safe_array_create_ex),
+    api!(Oleaut32, "SafeArrayCreateVector", typed safe_array_create_vector),
 ];
 
 /// IID の、IDispatch と IUnknown で違う最初の語と、残り。
@@ -211,9 +212,9 @@ fn allocate(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<u32, Stop> {
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn safe_array_alloc_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Result<Reply, End> {
-    settled(allocate(ctx, array))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
+fn safe_array_alloc_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (Va,)) -> Result<Reply, End> {
+    settled(allocate(ctx, array.get()))
 }
 
 /// `SafeArrayAllocDescriptor(次元の数, 出力)`。
@@ -225,9 +226,9 @@ fn safe_array_alloc_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> R
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn safe_array_alloc_descriptor(ctx: &mut Ctx<'_, '_, Oleaut32>, (dims, out): (u32, u32)) -> Result<Reply, End> {
-    settled(describe(ctx, None, dims, out))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Number, Va)) -> Result<Reply, End>)]
+fn safe_array_alloc_descriptor(ctx: &mut Ctx<'_, '_, Oleaut32>, (dims, out): (Number, Va)) -> Result<Reply, End> {
+    settled(describe(ctx, None, dims.0, out.get()))
 }
 
 /// `SafeArrayAllocDescriptorEx(型, 次元の数, 出力)`。
@@ -239,9 +240,9 @@ fn safe_array_alloc_descriptor(ctx: &mut Ctx<'_, '_, Oleaut32>, (dims, out): (u3
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn safe_array_alloc_descriptor_ex(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, dims, out): (u32, u32, u32)) -> Result<Reply, End> {
-    settled(describe(ctx, Some(kind(vartype)), dims, out))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ValueType, Number, Va)) -> Result<Reply, End>)]
+fn safe_array_alloc_descriptor_ex(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, dims, out): (ValueType, Number, Va)) -> Result<Reply, End> {
+    settled(describe(ctx, Some(kind(vartype.0)), dims.0, out.get()))
 }
 
 /// `SafeArrayCreate(型, 次元の数, 範囲)`。
@@ -253,9 +254,9 @@ fn safe_array_alloc_descriptor_ex(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, dim
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn safe_array_create(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, dims, bounds): (u32, u32, u32)) -> Result<Reply, End> {
-    settled(create(ctx, "SafeArrayCreate", kind(vartype), dims, bounds, 0))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ValueType, Number, Va)) -> Result<Reply, End>)]
+fn safe_array_create(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, dims, bounds): (ValueType, Number, Va)) -> Result<Reply, End> {
+    settled(create(ctx, "SafeArrayCreate", kind(vartype.0), dims.0, bounds.get(), 0))
 }
 
 /// `SafeArrayCreateEx(型, 次元の数, 範囲, IID か IRecordInfo)`。
@@ -267,12 +268,12 @@ fn safe_array_create(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, dims, bounds): (
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn safe_array_create_ex(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, dims, bounds, extra): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    if kind(vartype) == VT_RECORD && extra != 0 {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ValueType, Number, Va, Va)) -> Result<Reply, End>)]
+fn safe_array_create_ex(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, dims, bounds, extra): (ValueType, Number, Va, Va)) -> Result<Reply, End> {
+    if kind(vartype.0) == VT_RECORD && extra.get() != 0 {
         return Err(unsupported("SafeArrayCreateEx", Oleaut32Case::RecordArray));
     }
-    settled(create(ctx, "SafeArrayCreateEx", kind(vartype), dims, bounds, extra))
+    settled(create(ctx, "SafeArrayCreateEx", kind(vartype.0), dims.0, bounds.get(), extra.get()))
 }
 
 /// `SafeArrayCreateVector(型, 下限, 数)`。
@@ -284,7 +285,7 @@ fn safe_array_create_ex(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, dims, bounds,
 /// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, i32, u32)) -> Result<Reply, End>)]
-fn safe_array_create_vector(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, low, count): (u32, i32, u32)) -> Result<Reply, End> {
-    settled(vector(ctx, kind(vartype), Bound { count, low }))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ValueType, Offset, DataLength)) -> Result<Reply, End>)]
+fn safe_array_create_vector(ctx: &mut Ctx<'_, '_, Oleaut32>, (vartype, low, count): (ValueType, Offset, DataLength)) -> Result<Reply, End> {
+    settled(vector(ctx, kind(vartype.0), Bound { count: count.0, low: low.0.cast_signed() }))
 }

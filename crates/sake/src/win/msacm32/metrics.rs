@@ -1,5 +1,7 @@
 //! 管理の数 (acmMetrics)。決まりは Windows 実機 (guest/acmstream.golden・guest/acmadmin.golden・guest/acmedge.golden) で測った。
 
+use crate::guest::Va;
+use crate::win::args::{AcmHandle, InfoClass};
 use super::{Msacm32, own};
 use super::driver::{AcmDriver, SUPPORT_CODEC, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Place, every, load, put};
 use crate::end::End;
@@ -12,7 +14,7 @@ use crate::win::error::WinError;
 mod proofs;
 
 /// 数の関数。
-pub static APIS: [Api; 1] = [api!(Msacm32, "acmMetrics", acm_metrics)];
+pub static APIS: [Api; 1] = [api!(Msacm32, "acmMetrics", typed acm_metrics)];
 
 /// ACM_METRIC_DRIVER_PRIORITY。
 const PRIORITY: u32 = 101;
@@ -171,19 +173,19 @@ pub(super) fn priority(ctx: &mut Ctx<'_, '_, Msacm32>, object: u32, out: u32) ->
 /// - 失敗: 変えうる ctx — 最後のエラーを書いた後で数を書けないことがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_metrics(ctx: &mut Ctx<'_, '_, Msacm32>, (object, metric, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, InfoClass, Va)) -> Result<Reply, End>)]
+fn acm_metrics(ctx: &mut Ctx<'_, '_, Msacm32>, (object, metric, out): (AcmHandle, InfoClass, Va)) -> Result<Reply, End> {
     let state = ctx.dll();
-    let own = state.own_facts(object);
-    let subject = if own.is_some() { state.own_subject(object).map(|subject| (subject, None)) } else { state.subject(object) };
+    let own = state.own_facts(object.0);
+    let subject = if own.is_some() { state.own_subject(object.0).map(|subject| (subject, None)) } else { state.subject(object.0) };
     let Some((subject, place)) = subject else { return Ok(Reply::Return(INVALHANDLE)) };
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
     load(ctx)?;
-    if metric == PRIORITY
+    if metric.0 == PRIORITY
         && matches!(subject, Subject::Listed)
-        && let Some(reply) = own::refresh(ctx, "acmMetrics", own::Refreshed::Priority { object, out })?
+        && let Some(reply) = own::refresh(ctx, "acmMetrics", own::Refreshed::Priority { object: object.0, out: out.get() })?
     {
         return Ok(reply);
     }
@@ -214,12 +216,12 @@ fn acm_metrics(ctx: &mut Ctx<'_, '_, Msacm32>, (object, metric, out): (u32, u32,
         support: own.map_or(built_in.map_or(0, AcmDriver::support), |own| own.support),
         priority: own.map_or(place.map_or(0, Place::priority), |own| own.priority),
     };
-    let measure = measure(metric, subject, facts);
+    let measure = measure(metric.0, subject, facts);
     if measure.clears {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     if let Some(value) = measure.value {
-        put(ctx, "acmMetrics", out, 0, value)?;
+        put(ctx, "acmMetrics", out.get(), 0, value)?;
     }
     Ok(Reply::Return(measure.answer))
 }

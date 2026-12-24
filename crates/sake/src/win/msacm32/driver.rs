@@ -4,6 +4,7 @@
 //! 実機の最後のエラー: msacm32.dll の中にある PCM の変換は変えない。別のファイルにある他の五つは、説明を聞く・開く・形式を聞く・
 //! 閉じる度に 0 にする。列挙が終わると 0 になる。
 
+use crate::win::args::{AcmHandle, Flags, Param};
 use super::{Msacm32, own};
 use crate::end::End;
 use crate::guest::Va;
@@ -20,11 +21,11 @@ mod proofs;
 
 /// 駆動部を答える関数。
 pub static APIS: [Api; 5] = [
-    api!(Msacm32, "acmDriverClose", acm_driver_close),
-    api!(Msacm32, "acmDriverEnum", acm_driver_enum),
-    api!(Msacm32, "acmDriverID", acm_driver_id),
-    api!(Msacm32, "acmDriverOpen", acm_driver_open, loads Unmeasured),
-    api!(Msacm32, "acmGetVersion", acm_get_version),
+    api!(Msacm32, "acmDriverClose", typed acm_driver_close),
+    api!(Msacm32, "acmDriverEnum", typed acm_driver_enum),
+    api!(Msacm32, "acmDriverID", typed acm_driver_id),
+    api!(Msacm32, "acmDriverOpen", typed acm_driver_open, loads Unmeasured),
+    api!(Msacm32, "acmGetVersion", typed acm_get_version),
 ];
 
 /// MMSYSERR_NOERROR。
@@ -358,19 +359,19 @@ const fn acm_get_version(_ctx: &mut Ctx<'_, '_, Msacm32>, (): ()) -> Result<Repl
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_driver_enum(ctx: &mut Ctx<'_, '_, Msacm32>, (target, instance, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    if target == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (Va, Param, Flags)) -> Result<Reply, End>)]
+fn acm_driver_enum(ctx: &mut Ctx<'_, '_, Msacm32>, (target, instance, flags): (Va, Param, Flags)) -> Result<Reply, End> {
+    if target.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    if flags & !(ENUM_NO_LOCAL | ENUM_DISABLED) != 0 {
+    if flags.0 & !(ENUM_NO_LOCAL | ENUM_DISABLED) != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
     load(ctx)?;
-    if let Some(reply) = own::refresh(ctx, "acmDriverEnum", own::Refreshed::Enum { target, instance, flags })? {
+    if let Some(reply) = own::refresh(ctx, "acmDriverEnum", own::Refreshed::Enum { target: target.get(), instance: instance.0, flags: flags.0 })? {
         return Ok(reply);
     }
-    listed(ctx, target, instance, flags)
+    listed(ctx, target.get(), instance.0, flags.0)
 }
 
 /// 今の並びの全ての駆動部で、呼び返し `target` を呼び始める。
@@ -436,17 +437,17 @@ pub fn returned(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, rest
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_driver_id(ctx: &mut Ctx<'_, '_, Msacm32>, (object, out, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Flags)) -> Result<Reply, End>)]
+fn acm_driver_id(ctx: &mut Ctx<'_, '_, Msacm32>, (object, out, flags): (AcmHandle, Va, Flags)) -> Result<Reply, End> {
     let state = ctx.dll();
-    let Some(id) = state.own_id(object).or_else(|| state.behind(object).and_then(|place| Object::Driver.handle(place.0))) else { return Ok(Reply::Return(INVALHANDLE)) };
-    if out == 0 {
+    let Some(id) = state.own_id(object.0).or_else(|| state.behind(object.0).and_then(|place| Object::Driver.handle(place.0))) else { return Ok(Reply::Return(INVALHANDLE)) };
+    if out.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    if flags != 0 {
+    if flags.0 != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
-    put(ctx, "acmDriverID", out, 0, id)?;
+    put(ctx, "acmDriverID", out.get(), 0, id)?;
     Ok(Reply::Return(NOERROR))
 }
 
@@ -459,24 +460,24 @@ fn acm_driver_id(ctx: &mut Ctx<'_, '_, Msacm32>, (object, out, flags): (u32, u32
 /// - 失敗: 変えうる ctx — 出力先か最後のエラーを書いた後で止まることがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_driver_open(ctx: &mut Ctx<'_, '_, Msacm32>, (out, id, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (Va, AcmHandle, Flags)) -> Result<Reply, End>)]
+fn acm_driver_open(ctx: &mut Ctx<'_, '_, Msacm32>, (out, id, flags): (Va, AcmHandle, Flags)) -> Result<Reply, End> {
     const API: &str = "acmDriverOpen";
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    put(ctx, API, out, 0, 0)?;
-    if flags != 0 {
+    put(ctx, API, out.get(), 0, 0)?;
+    if flags.0 != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
-    if let Some(reply) = own::open(ctx, API, id, out)? {
+    if let Some(reply) = own::open(ctx, API, id.0, out.get())? {
         return Ok(reply);
     }
-    let Some((place, driver)) = Place::listed(id).and_then(|place| place.driver().map(|driver| (place, driver))) else {
+    let Some((place, driver)) = Place::listed(id.0).and_then(|place| place.driver().map(|driver| (place, driver))) else {
         return Ok(Reply::Return(INVALHANDLE));
     };
     let handle = ctx.dll_mut().issue_open().ok_or(unsupported(API, Msacm32Case::DriversRunOut))?;
-    put(ctx, API, out, 0, handle)?;
+    put(ctx, API, out.get(), 0, handle)?;
     ctx.dll_mut().open.insert(handle, place);
     touch(ctx, driver)?;
     Ok(Reply::Return(NOERROR))
@@ -491,16 +492,16 @@ fn acm_driver_open(ctx: &mut Ctx<'_, '_, Msacm32>, (out, id, flags): (u32, u32, 
 /// - 失敗: 変えうる ctx — 閉じた後で最後のエラーを書けないことがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32)) -> Result<Reply, End>)]
-fn acm_driver_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (u32, u32)) -> Result<Reply, End> {
-    if let Some(reply) = own::close(ctx, "acmDriverClose", handle, flags)? {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Flags)) -> Result<Reply, End>)]
+fn acm_driver_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle, Flags)) -> Result<Reply, End> {
+    if let Some(reply) = own::close(ctx, "acmDriverClose", handle.0, flags.0)? {
         return Ok(reply);
     }
-    let Some(driver) = ctx.dll().opened(handle) else { return Ok(Reply::Return(INVALHANDLE)) };
-    if flags != 0 {
+    let Some(driver) = ctx.dll().opened(handle.0) else { return Ok(Reply::Return(INVALHANDLE)) };
+    if flags.0 != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
-    ctx.dll_mut().open.remove(&handle);
+    ctx.dll_mut().open.remove(&handle.0);
     touch(ctx, driver)?;
     Ok(Reply::Return(NOERROR))
 }

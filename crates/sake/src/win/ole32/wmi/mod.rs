@@ -12,6 +12,7 @@ mod machine;
 mod proofs;
 pub mod vtables;
 
+use crate::win::args::{ComObject, Flags, Millis, Number};
 use self::machine::Class;
 use crate::end::End;
 use crate::guest::Va;
@@ -212,20 +213,20 @@ fn name(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, text: u32) -> Result<Wi
 /// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWbemLocator::QueryInterface";
-    let thing = thing(ctx, API, this)?;
-    let wanted = super::activate::read_guid(ctx, API, iid)?;
+    let thing = thing(ctx, API, this.0)?;
+    let wanted = super::activate::read_guid(ctx, API, iid.get())?;
     let (found, answer) = match thing.face(wanted) {
         Face::Itself => {
-            ctx.dll_mut().wmi.things.counted_add(this)?;
-            (this, S_OK)
+            ctx.dll_mut().wmi.things.counted_add(this.0)?;
+            (this.0, S_OK)
         }
         Face::Refused => (0, E_NOINTERFACE),
         Face::Unmeasured => return Err(unsupported(API, Ole32Case::WmiInterface)),
     };
-    com_out(ctx.process(), ctx.env(), API, out, &found.to_le_bytes())?;
+    com_out(ctx.process(), ctx.env(), API, out.get(), &found.to_le_bytes())?;
     Ok(Reply::Return(answer))
 }
 
@@ -238,10 +239,10 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (u32, u32, u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
-fn add_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply, End> {
-    thing(ctx, "IWbemLocator::AddRef", this)?;
-    Ok(Reply::Return(ctx.dll_mut().wmi.things.counted_add(this)?))
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
+fn add_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
+    thing(ctx, "IWbemLocator::AddRef", this.0)?;
+    Ok(Reply::Return(ctx.dll_mut().wmi.things.counted_add(this.0)?))
 }
 
 /// IUnknown::Release。
@@ -253,12 +254,12 @@ fn add_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply, End> 
 /// - 失敗: 変えうる ctx — 忘れた後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
-fn release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply, End> {
-    thing(ctx, "IWbemLocator::Release", this)?;
-    let (refs, removed) = ctx.dll_mut().wmi.things.counted_release(this)?;
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
+fn release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
+    thing(ctx, "IWbemLocator::Release", this.0)?;
+    let (refs, removed) = ctx.dll_mut().wmi.things.counted_release(this.0)?;
     if removed.is_some() {
-        ctx.free_com_object(this)?;
+        ctx.free_com_object(this.0)?;
     }
     Ok(Reply::Return(refs))
 }
@@ -272,21 +273,32 @@ fn release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply, End> 
 /// - 失敗: 変えうる ctx — 接続を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, [u32; 9]) -> Result<Reply, End>)]
-fn connect_server(ctx: &mut Ctx<'_, '_, Ole32>, [this, path, user, password, locale, flags, authority, context, out]: [u32; 9]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, Va, Va, Va, Flags, Va, Va, Va)) -> Result<Reply, End>)]
+fn connect_server(ctx: &mut Ctx<'_, '_, Ole32>, (this, path, user, password, locale, flags, authority, context, out): (ComObject, Va, Va, Va, Va, Flags, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWbemLocator::ConnectServer";
-    if thing(ctx, API, this)? != Thing::Locator {
+    if thing(ctx, API, this.0)? != Thing::Locator {
         return Err(unsupported(API, Ole32Case::WmiNotObject));
     }
-    if [user, password, locale, flags, authority, context] != [0; 6] {
+    if [user.get(), password.get(), locale.get(), flags.0, authority.get(), context.get()] != [0; 6] {
         return Err(unsupported(API, Ole32Case::WmiCredentials));
     }
-    if !machine::is_namespace(&name(ctx, API, path)?) {
+    if !machine::is_namespace(&name(ctx, API, path.get())?) {
         return Err(unsupported(API, Ole32Case::WmiNamespace));
     }
     ctx.parts().1.deeds.mark(Deed::Antimalware);
-    let made = make(ctx, Thing::Services)?;
-    com_out(ctx.process(), ctx.env(), API, out, &made.to_le_bytes())?;
+    hand_out(ctx, API, Thing::Services, out)
+}
+
+/// `thing` を新しく作って `out` に書き、最後のエラーを 0 にして S_OK を返す。
+///
+/// # 契約
+/// - 拒む: 書けない出力先なら `End`
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 作った後で書く途中で止まる
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, Thing, Va) -> Result<Reply, End>)]
+fn hand_out(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, thing: Thing, out: Va) -> Result<Reply, End> {
+    let made = make(ctx, thing)?;
+    com_out(ctx.process(), ctx.env(), api, out.get(), &made.to_le_bytes())?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(S_OK))
 }
@@ -310,20 +322,17 @@ pub(super) fn is_connection(ctx: &Ctx<'_, '_, Ole32>, proxy: u32) -> bool {
 /// - 失敗: 変えうる ctx — 列挙を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_instance_enum(ctx: &mut Ctx<'_, '_, Ole32>, (this, class, flags, context, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, Flags, Va, Va)) -> Result<Reply, End>)]
+fn create_instance_enum(ctx: &mut Ctx<'_, '_, Ole32>, (this, class, flags, context, out): (ComObject, Va, Flags, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWbemServices::CreateInstanceEnum";
-    if thing(ctx, API, this)? != Thing::Services {
+    if thing(ctx, API, this.0)? != Thing::Services {
         return Err(unsupported(API, Ole32Case::WmiNotObject));
     }
-    if !matches!(flags, 0 | FORWARD) || context != 0 {
+    if !matches!(flags.0, 0 | FORWARD) || context.get() != 0 {
         return Err(unsupported(API, Ole32Case::WmiEnumerationForm));
     }
-    let class = Class::named(&name(ctx, API, class)?).ok_or(unsupported(API, Ole32Case::WmiClass))?;
-    let made = make(ctx, Thing::Rows { class, passed: false })?;
-    com_out(ctx.process(), ctx.env(), API, out, &made.to_le_bytes())?;
-    ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(S_OK))
+    let class = Class::named(&name(ctx, API, class.get())?).ok_or(unsupported(API, Ole32Case::WmiClass))?;
+    hand_out(ctx, API, Thing::Rows { class, passed: false }, out)
 }
 
 /// IEnumWbemClassObject::Next。
@@ -336,22 +345,22 @@ fn create_instance_enum(ctx: &mut Ctx<'_, '_, Ole32>, (this, class, flags, conte
 /// - 失敗: 変えうる ctx — インスタンスを作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn next(ctx: &mut Ctx<'_, '_, Ole32>, (this, timeout, many, out, returned): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Millis, Number, Va, Va)) -> Result<Reply, End>)]
+fn next(ctx: &mut Ctx<'_, '_, Ole32>, (this, timeout, many, out, returned): (ComObject, Millis, Number, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IEnumWbemClassObject::Next";
-    let Thing::Rows { class, passed } = thing(ctx, API, this)? else { return Err(unsupported(API, Ole32Case::WmiNotObject)) };
-    if timeout != FOREVER || many != 1 {
+    let Thing::Rows { class, passed } = thing(ctx, API, this.0)? else { return Err(unsupported(API, Ole32Case::WmiNotObject)) };
+    if timeout.0 != FOREVER || many.0 != 1 {
         return Err(unsupported(API, Ole32Case::WmiNextForm));
     }
     if passed {
-        com_out(ctx.process(), ctx.env(), API, returned, &0u32.to_le_bytes())?;
+        com_out(ctx.process(), ctx.env(), API, returned.get(), &0u32.to_le_bytes())?;
         return Ok(Reply::Return(WBEM_S_FALSE));
     }
     let made = make(ctx, Thing::Row(class))?;
-    com_out(ctx.process(), ctx.env(), API, out, &made.to_le_bytes())?;
-    com_out(ctx.process(), ctx.env(), API, returned, &1u32.to_le_bytes())?;
+    com_out(ctx.process(), ctx.env(), API, out.get(), &made.to_le_bytes())?;
+    com_out(ctx.process(), ctx.env(), API, returned.get(), &1u32.to_le_bytes())?;
     let wmi = &mut ctx.dll_mut().wmi;
-    wmi.things.counted_put(this, Thing::Rows { class, passed: true })?;
+    wmi.things.counted_put(this.0, Thing::Rows { class, passed: true })?;
     if !core::mem::replace(&mut wmi.passed_any, true) {
         ctx.set_last_error(WinError::SXS_KEY_NOT_FOUND)?;
     }
@@ -370,20 +379,20 @@ const VT_BSTR: u16 = 8;
 /// - 失敗: 変えうる ctx — 文字列を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get(ctx: &mut Ctx<'_, '_, Ole32>, (this, property, flags, value, kind, flavor): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, Flags, Va, Va, Va)) -> Result<Reply, End>)]
+fn get(ctx: &mut Ctx<'_, '_, Ole32>, (this, property, flags, value, kind, flavor): (ComObject, Va, Flags, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWbemClassObject::Get";
-    let Thing::Row(class) = thing(ctx, API, this)? else { return Err(unsupported(API, Ole32Case::WmiNotObject)) };
-    if flags != 0 || value == 0 || kind != 0 || flavor != 0 {
+    let Thing::Row(class) = thing(ctx, API, this.0)? else { return Err(unsupported(API, Ole32Case::WmiNotObject)) };
+    if flags.0 != 0 || value.get() == 0 || kind.get() != 0 || flavor.get() != 0 {
         return Err(unsupported(API, Ole32Case::WmiGetForm));
     }
-    let text = class.property(&name(ctx, API, property)?).ok_or(unsupported(API, Ole32Case::WmiProperty))?;
+    let text = class.property(&name(ctx, API, property.get())?).ok_or(unsupported(API, Ole32Case::WmiProperty))?;
     let string = super::needs::string(ctx, API, text)?;
     let mut variant = [0; 16];
     let [kind0, kind1, _, _, _, _, _, _, text0, text1, text2, text3, ..] = &mut variant;
     [*kind0, *kind1] = VT_BSTR.to_le_bytes();
     [*text0, *text1, *text2, *text3] = string.to_le_bytes();
-    com_out(ctx.process(), ctx.env(), API, value, &variant)?;
+    com_out(ctx.process(), ctx.env(), API, value.get(), &variant)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(S_OK))
 }
