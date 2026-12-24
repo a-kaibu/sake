@@ -6,6 +6,7 @@
 
 use super::D2d1;
 use super::bitmap::Bitmap;
+use super::device::Device;
 use super::factory::{DPI, E_INVALIDARG, PLAIN_STATE, reals, refuse};
 use super::form::{self, Extent, Format, LARGEST, TOO_LARGE, Wish};
 use super::image::Image;
@@ -170,7 +171,7 @@ pub(super) fn create_hwnd_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, prop
         return refuse(ctx, API, out, TOO_LARGE);
     }
     let image = Image::new(pixels, format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
-    let device = create(ctx, API, Object::Device(this.0))?;
+    let device = create(ctx, API, Object::Device(Device::new(this.0, None)))?;
     let target = Target::new(this.0, Place::Window { kind, hwnd, lost: false, image }, (pixels, format), dots);
     let addr = create(ctx, API, Object::Owned(device, Thing::Target(Box::new(target))))?;
     release(ctx, (ComObject(device),))?;

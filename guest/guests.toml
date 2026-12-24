@@ -6021,6 +6021,11 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d2ddevice"
+about = "Direct2D の装置の作り方、照会、参照の数、テクスチャのメモリの上限のゲスト (`guest/d2ddevice.c`)。"
+golden = true
+
+[[guest]]
 name = "d2ddash"
 about = "Direct2D の線の書式と旗の端の場合 (点線のずれと長さ、つぶれた長方形、引かない線と丸い角) の画素のゲスト (`guest/d2ddash.c`)。"
 golden = true

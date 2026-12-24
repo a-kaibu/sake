@@ -264,6 +264,10 @@ word_args! {
     Offset,
     /// 位置をどこから数えるか (STREAM_SEEK・FILE_BEGIN など)。
     SeekOrigin,
+    /// 値で渡した 64 ビットの数の下の語。
+    LowHalf,
+    /// 値で渡した 64 ビットの数の上の語。
+    HighHalf,
     /// 待つ時間 (ミリ秒)。
     Millis,
     /// 音の出口のハンドルか番号 (HWAVEOUT)。

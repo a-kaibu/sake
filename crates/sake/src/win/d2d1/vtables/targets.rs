@@ -2,6 +2,7 @@
 
 use crate::win::d2d1::bitmap::{copy_from_bitmap, copy_from_memory, copy_from_render_target, create_bitmap, get_dpi as bitmap_get_dpi, get_pixel_format as bitmap_get_pixel_format, get_pixel_size as bitmap_get_pixel_size, get_size as bitmap_get_size};
 use crate::win::d2d1::brush::{create_gradient_stop_collection, create_linear_gradient_brush, create_solid_color_brush, get_color, get_color_interpolation_gamma, get_end_point, get_extend_mode, get_gradient_stop_collection, get_gradient_stop_count, get_gradient_stops, get_opacity, get_start_point, get_transform as brush_get_transform, set_color, set_end_point, set_opacity, set_start_point, set_transform as brush_set_transform};
+use crate::win::d2d1::device::{clear_resources, get_maximum_texture_memory, set_maximum_texture_memory};
 use crate::win::d2d1::draw::{clear, draw_bitmap, fill_ellipse, fill_geometry, fill_rectangle, pop_axis_aligned_clip, push_axis_aligned_clip};
 use crate::win::d2d1::drawn::{draw_ellipse, draw_geometry, draw_rectangle};
 use crate::win::d2d1::factory::get_factory;
@@ -337,7 +338,7 @@ pub static ID2D1GDIINTEROPRENDERTARGET: Interface = Interface {
     ],
 };
 
-/// 装置。
+/// 装置 (ID2D1Device の 9 個の方法の後に ID2D1Device1 の方法が並ぶ)。
 pub static ID2D1DEVICE: Interface = Interface {
     module: crate::win::api::Dll::D2d1,
     name: "ID2D1Device",
@@ -348,8 +349,11 @@ pub static ID2D1DEVICE: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1Device::GetFactory", get_factory)),
         Slot::Missing("ID2D1Device::CreateDeviceContext"),
         Slot::Missing("ID2D1Device::CreatePrintControl"),
-        Slot::Missing("ID2D1Device::SetMaximumTextureMemory"),
-        Slot::Missing("ID2D1Device::GetMaximumTextureMemory"),
-        Slot::Missing("ID2D1Device::ClearResources"),
+        Slot::Api(api!(D2d1, "ID2D1Device::SetMaximumTextureMemory", set_maximum_texture_memory)),
+        Slot::Api(api!(D2d1, "ID2D1Device::GetMaximumTextureMemory", get_maximum_texture_memory)),
+        Slot::Api(api!(D2d1, "ID2D1Device::ClearResources", clear_resources)),
+        Slot::Missing("ID2D1Device::GetRenderingPriority"),
+        Slot::Missing("ID2D1Device::SetRenderingPriority"),
+        Slot::Missing("ID2D1Device::CreateDeviceContext1"),
     ],
 };
