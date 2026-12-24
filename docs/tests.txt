@@ -53,7 +53,6 @@ sake win::dwrite::layout::tests::classes_come_from_the_table
 sake win::dwrite::layout::tests::every_character_has_its_measured_stretch
 sake win::dwrite::layout::tests::grains_join_marks_to_their_base
 sake win::dwrite::layout::tests::leftovers_are_split_by_the_measured_rules
-sake win::dwrite::layout::tests::letters_are_joined_and_split
 sake win::dwrite::layout::tests::lines_are_aligned_in_the_box
 sake win::dwrite::layout::tests::lines_follow_the_measured_rules
 sake win::dwrite::layout::tests::marks_are_composed_in_order
@@ -1216,6 +1215,8 @@ sake-shader validate::tests::the_operand_counts_follow_the_version
 sake-shader validate::tests::the_register_word_is_split
 sake-shader validate::tests::the_swizzle_picks_the_read_components
 sake-shader validate::tests::the_table_of_operations_matches_the_measured_shaders
+sake-shape tests::characters_are_counted_by_cluster
+sake-shape tests::letters_are_joined_and_split
 sake-ssa dedupe::tests::every_small_removal_mask_has_the_same_ranks_as_a_prefix_scan
 sake-ssa dedupe::tests::preflight_only_skips_impossible_repeats
 sake-ssa simplify::tests::cached_reach_matches_recursive_walk

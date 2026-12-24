@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-isa", "crates/sake-arm64", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake-mem", "crates/sake-core", "crates/sake-raster", "crates/sake-pe", "crates/sake-shader", "crates/sake-font", "crates/sake-vector", "crates/sake-variant", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-rawread-ci", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-image", "crates/sake-files", "crates/sake-gl", "crates/sake-mac", "crates/sake-process", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-win64", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux", "crates/sake-unit", "crates/sake-unit-macros"]
+members = ["crates/sake-isa", "crates/sake-arm64", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake-mem", "crates/sake-core", "crates/sake-raster", "crates/sake-pe", "crates/sake-shader", "crates/sake-font", "crates/sake-vector", "crates/sake-variant", "crates/sake-shape", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-rawread-ci", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-image", "crates/sake-files", "crates/sake-gl", "crates/sake-mac", "crates/sake-process", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-win64", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux", "crates/sake-unit", "crates/sake-unit-macros"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -23,6 +23,9 @@ sake-raster = { path = "crates/sake-raster" }
 sake-pe = { path = "crates/sake-pe" }
 sake-shader = { path = "crates/sake-shader" }
 sake-font = { path = "crates/sake-font" }
+sake-shape = { path = "crates/sake-shape" }
+# 書体の GSUB の表で文字を組み立てる (HarfBuzz の Rust への移植)。版を固定する。更新は Windows 実機の golden (guest/dwlines・dwcluster) を通す。
+harfrust = { version = "=0.16.2", default-features = false, features = ["std"] }
 sake-vector = { path = "crates/sake-vector" }
 sake-variant = { path = "crates/sake-variant" }
 sake-isa = { path = "crates/sake-isa" }
