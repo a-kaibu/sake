@@ -8,6 +8,7 @@
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::Flags;
 use crate::win::cases::CombaseCase;
 use crate::win::combase::{Combase, needs};
 use crate::win::ctx::Ctx;
@@ -16,8 +17,8 @@ use crate::win::ole32::coinit::{Apartment, E_INVALIDARG};
 
 /// Windows Runtime の初期化の関数。
 pub static APIS: [Api; 2] = [
-    api!(Combase, "RoInitialize", ro_initialize),
-    api!(Combase, "RoUninitialize", ro_uninitialize),
+    api!(Combase, "RoInitialize", typed ro_initialize),
+    api!(Combase, "RoUninitialize", typed ro_uninitialize),
 ];
 
 /// RO_INIT_TYPE の `kind` の、アパートメントの種類。
@@ -42,10 +43,10 @@ const fn apartment_of(kind: u32) -> Option<Apartment> {
 /// - 失敗: 変えうる ctx — 回数を足した後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 種類はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(&mut Ctx<Combase>, (u32,)) -> Result<Reply, End>)]
-fn ro_initialize(ctx: &mut Ctx<'_, '_, Combase>, (kind,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Combase>, (Flags,)) -> Result<Reply, End>)]
+fn ro_initialize(ctx: &mut Ctx<'_, '_, Combase>, (kind,): (Flags,)) -> Result<Reply, End> {
     const API: &str = "RoInitialize";
-    let Some(wanted) = apartment_of(kind) else {
+    let Some(wanted) = apartment_of(kind.0) else {
         if needs::initialized(ctx) {
             return Err(unsupported(API, CombaseCase::BadKindOnInitializedThread));
         }

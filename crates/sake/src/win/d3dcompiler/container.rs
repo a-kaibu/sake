@@ -7,7 +7,6 @@
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
-use crate::win::abi::{self, Guest as _};
 use crate::win::api::unsupported;
 use crate::win::cases::D3dcompilerCase;
 use crate::win::ctx::Ctx;
@@ -97,7 +96,7 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dcompiler>, data: Va, size: u32) -> R
         chunks.push(Chunk { tag: tag.to_le_bytes(), body: at.wrapping_add(8), size: length });
         next = end;
     }
-    let bytes = match abi::read_vec(ctx.process(), ctx.env(), data, host_len(size)).or_raise(ctx.at())? {
+    let bytes = match ctx.read_vec_or_raise(data, host_len(size))? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(Err(reply)),
     };
@@ -121,5 +120,5 @@ pub(super) fn content(container: &Container, ctx: &mut Ctx<'_, '_, D3dcompiler>,
     if chunk.size > container.total {
         return Err(unsupported(api, D3dcompilerCase::WrappedChunk));
     }
-    abi::read_vec(ctx.process(), ctx.env(), container.data.wrapping_add(chunk.body), host_len(chunk.size)).or_raise(ctx.at())
+    ctx.read_vec_or_raise(container.data.wrapping_add(chunk.body), host_len(chunk.size))
 }

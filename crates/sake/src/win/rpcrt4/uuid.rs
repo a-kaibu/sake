@@ -27,17 +27,17 @@ mod proofs;
 
 /// UUID と文字列の関数。
 pub static APIS: [Api; 11] = [
-    api!(Rpcrt4, "RpcStringFreeA", rpc_string_free),
-    api!(Rpcrt4, "RpcStringFreeW", rpc_string_free),
-    api!(Rpcrt4, "UuidCreate", uuid_create),
-    api!(Rpcrt4, "UuidCreateNil", uuid_create_nil),
-    api!(Rpcrt4, "UuidCreateSequential", uuid_create_sequential),
-    api!(Rpcrt4, "UuidEqual", uuid_equal),
-    api!(Rpcrt4, "UuidFromStringA", uuid_from_string_a),
-    api!(Rpcrt4, "UuidFromStringW", uuid_from_string_w),
-    api!(Rpcrt4, "UuidIsNil", uuid_is_nil),
-    api!(Rpcrt4, "UuidToStringA", uuid_to_string_a),
-    api!(Rpcrt4, "UuidToStringW", uuid_to_string_w),
+    api!(Rpcrt4, "RpcStringFreeA", typed rpc_string_free),
+    api!(Rpcrt4, "RpcStringFreeW", typed rpc_string_free),
+    api!(Rpcrt4, "UuidCreate", typed uuid_create),
+    api!(Rpcrt4, "UuidCreateNil", typed uuid_create_nil),
+    api!(Rpcrt4, "UuidCreateSequential", typed uuid_create_sequential),
+    api!(Rpcrt4, "UuidEqual", typed uuid_equal),
+    api!(Rpcrt4, "UuidFromStringA", typed uuid_from_string_a),
+    api!(Rpcrt4, "UuidFromStringW", typed uuid_from_string_w),
+    api!(Rpcrt4, "UuidIsNil", typed uuid_is_nil),
+    api!(Rpcrt4, "UuidToStringA", typed uuid_to_string_a),
+    api!(Rpcrt4, "UuidToStringW", typed uuid_to_string_w),
 ];
 
 /// RPC_S_OK。
@@ -202,9 +202,9 @@ fn from_units(ctx: &mut Ctx<'_, '_, Rpcrt4>, text: Option<&[u16]>, out: u32) -> 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (u32, u32)) -> Result<Reply, End>)]
-fn uuid_to_string_a(ctx: &mut Ctx<'_, '_, Rpcrt4>, (id, out): (u32, u32)) -> Result<Reply, End> {
-    to_string(ctx, "UuidToStringA", id, out, Encoding::Ansi)
+#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va, Va)) -> Result<Reply, End>)]
+fn uuid_to_string_a(ctx: &mut Ctx<'_, '_, Rpcrt4>, (id, out): (Va, Va)) -> Result<Reply, End> {
+    to_string(ctx, "UuidToStringA", id.get(), out.get(), Encoding::Ansi)
 }
 
 /// `UuidToStringW(UUID, 文字列の出力先)`。
@@ -216,9 +216,9 @@ fn uuid_to_string_a(ctx: &mut Ctx<'_, '_, Rpcrt4>, (id, out): (u32, u32)) -> Res
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (u32, u32)) -> Result<Reply, End>)]
-fn uuid_to_string_w(ctx: &mut Ctx<'_, '_, Rpcrt4>, (id, out): (u32, u32)) -> Result<Reply, End> {
-    to_string(ctx, "UuidToStringW", id, out, Encoding::Wide)
+#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va, Va)) -> Result<Reply, End>)]
+fn uuid_to_string_w(ctx: &mut Ctx<'_, '_, Rpcrt4>, (id, out): (Va, Va)) -> Result<Reply, End> {
+    to_string(ctx, "UuidToStringW", id.get(), out.get(), Encoding::Wide)
 }
 
 /// `UuidFromStringA(文字列, UUID の出力先)`。
@@ -230,17 +230,17 @@ fn uuid_to_string_w(ctx: &mut Ctx<'_, '_, Rpcrt4>, (id, out): (u32, u32)) -> Res
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (u32, u32)) -> Result<Reply, End>)]
-fn uuid_from_string_a(ctx: &mut Ctx<'_, '_, Rpcrt4>, (text, out): (u32, u32)) -> Result<Reply, End> {
-    if text == 0 {
-        return answer(ctx, out, &NIL, RPC_S_OK);
+#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va, Va)) -> Result<Reply, End>)]
+fn uuid_from_string_a(ctx: &mut Ctx<'_, '_, Rpcrt4>, (text, out): (Va, Va)) -> Result<Reply, End> {
+    if text.get() == 0 {
+        return answer(ctx, out.get(), &NIL, RPC_S_OK);
     }
     start(ctx)?;
     let at = ctx.at();
-    match abi::read_c_string(ctx.process(), ctx.env(), Va::new(text), needs::PLAIN_LEN + 1).or_raise(at)? {
+    match abi::read_c_string(ctx.process(), ctx.env(), text, needs::PLAIN_LEN + 1).or_raise(at)? {
         Ok(bytes) => {
             let units = bytes.and_then(|bytes| needs::widened(ctx, &bytes));
-            from_units(ctx, units.as_deref(), out)
+            from_units(ctx, units.as_deref(), out.get())
         }
         Err(raised) => Ok(raised),
     }
@@ -255,14 +255,14 @@ fn uuid_from_string_a(ctx: &mut Ctx<'_, '_, Rpcrt4>, (text, out): (u32, u32)) ->
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (u32, u32)) -> Result<Reply, End>)]
-fn uuid_from_string_w(ctx: &mut Ctx<'_, '_, Rpcrt4>, (text, out): (u32, u32)) -> Result<Reply, End> {
-    if text == 0 {
-        return answer(ctx, out, &NIL, RPC_S_OK);
+#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va, Va)) -> Result<Reply, End>)]
+fn uuid_from_string_w(ctx: &mut Ctx<'_, '_, Rpcrt4>, (text, out): (Va, Va)) -> Result<Reply, End> {
+    if text.get() == 0 {
+        return answer(ctx, out.get(), &NIL, RPC_S_OK);
     }
     let at = ctx.at();
-    match abi::read_wide(ctx.process(), ctx.env(), Va::new(text), needs::PLAIN_LEN + 1).or_raise(at)? {
-        Ok(units) => from_units(ctx, units.as_ref().map(crate::text::Wide::units), out),
+    match abi::read_wide(ctx.process(), ctx.env(), text, needs::PLAIN_LEN + 1).or_raise(at)? {
+        Ok(units) => from_units(ctx, units.as_ref().map(crate::text::Wide::units), out.get()),
         Err(raised) => Ok(raised),
     }
 }
@@ -276,16 +276,16 @@ fn uuid_from_string_w(ctx: &mut Ctx<'_, '_, Rpcrt4>, (text, out): (u32, u32)) ->
 /// - 失敗: 変えうる ctx — ブロックを放した後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (u32,)) -> Result<Reply, End>)]
-fn rpc_string_free(ctx: &mut Ctx<'_, '_, Rpcrt4>, (slot,): (u32,)) -> Result<Reply, End> {
-    let text = match ctx.read_or_raise::<u32>(Va::new(slot))? {
+#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va,)) -> Result<Reply, End>)]
+fn rpc_string_free(ctx: &mut Ctx<'_, '_, Rpcrt4>, (slot,): (Va,)) -> Result<Reply, End> {
+    let text = match ctx.read_or_raise::<u32>(slot)? {
         Ok(text) => text,
         Err(raised) => return Ok(raised),
     };
     if text != 0 && !needs::heap_free(ctx, text) {
         return Err(unsupported("RpcStringFree", Rpcrt4Case::TextNotAllocated));
     }
-    answer(ctx, slot, &[0; 4], RPC_S_OK)
+    answer(ctx, slot.get(), &[0; 4], RPC_S_OK)
 }
 
 /// `UuidCreate(UUID の出力先)`。
@@ -297,10 +297,10 @@ fn rpc_string_free(ctx: &mut Ctx<'_, '_, Rpcrt4>, (slot,): (u32,)) -> Result<Rep
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (u32,)) -> Result<Reply, End>)]
-fn uuid_create(ctx: &mut Ctx<'_, '_, Rpcrt4>, (out,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va,)) -> Result<Reply, End>)]
+fn uuid_create(ctx: &mut Ctx<'_, '_, Rpcrt4>, (out,): (Va,)) -> Result<Reply, End> {
     let id = needs::next_guid(ctx);
-    answer(ctx, out, &id, RPC_S_OK)
+    answer(ctx, out.get(), &id, RPC_S_OK)
 }
 
 /// `UuidCreateNil(UUID の出力先)`。
@@ -312,9 +312,9 @@ fn uuid_create(ctx: &mut Ctx<'_, '_, Rpcrt4>, (out,): (u32,)) -> Result<Reply, E
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (u32,)) -> Result<Reply, End>)]
-fn uuid_create_nil(ctx: &mut Ctx<'_, '_, Rpcrt4>, (out,): (u32,)) -> Result<Reply, End> {
-    answer(ctx, out, &NIL, RPC_S_OK)
+#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va,)) -> Result<Reply, End>)]
+fn uuid_create_nil(ctx: &mut Ctx<'_, '_, Rpcrt4>, (out,): (Va,)) -> Result<Reply, End> {
+    answer(ctx, out.get(), &NIL, RPC_S_OK)
 }
 
 /// `UuidCreateSequential(UUID の出力先)`。
@@ -326,8 +326,8 @@ fn uuid_create_nil(ctx: &mut Ctx<'_, '_, Rpcrt4>, (out,): (u32,)) -> Result<Repl
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (u32,)) -> Result<Reply, End>)]
-fn uuid_create_sequential(ctx: &mut Ctx<'_, '_, Rpcrt4>, (out,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va,)) -> Result<Reply, End>)]
+fn uuid_create_sequential(ctx: &mut Ctx<'_, '_, Rpcrt4>, (out,): (Va,)) -> Result<Reply, End> {
     start(ctx)?;
     let now = ctx.env().host.wall().utc;
     let node = if let Some(node) = ctx.dll().node {
@@ -338,7 +338,7 @@ fn uuid_create_sequential(ctx: &mut Ctx<'_, '_, Rpcrt4>, (out,): (u32,)) -> Resu
         node
     };
     let ticks = ctx.dll_mut().ticks.take(now);
-    answer(ctx, out, &sequential(ticks, node), RPC_S_UUID_LOCAL_ONLY)
+    answer(ctx, out.get(), &sequential(ticks, node), RPC_S_UUID_LOCAL_ONLY)
 }
 
 /// 番地 `left` と `right` の UUID が同じか。番地 `status` へ RPC_S_OK を書く。
@@ -372,9 +372,9 @@ fn same(ctx: &mut Ctx<'_, '_, Rpcrt4>, left: u32, right: u32, status: u32) -> Re
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn uuid_equal(ctx: &mut Ctx<'_, '_, Rpcrt4>, (left, right, status): (u32, u32, u32)) -> Result<Reply, End> {
-    same(ctx, left, right, status)
+#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn uuid_equal(ctx: &mut Ctx<'_, '_, Rpcrt4>, (left, right, status): (Va, Va, Va)) -> Result<Reply, End> {
+    same(ctx, left.get(), right.get(), status.get())
 }
 
 /// `UuidIsNil(UUID, 状態の出力先)`。
@@ -386,7 +386,7 @@ fn uuid_equal(ctx: &mut Ctx<'_, '_, Rpcrt4>, (left, right, status): (u32, u32, u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (u32, u32)) -> Result<Reply, End>)]
-fn uuid_is_nil(ctx: &mut Ctx<'_, '_, Rpcrt4>, (id, status): (u32, u32)) -> Result<Reply, End> {
-    same(ctx, id, 0, status)
+#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va, Va)) -> Result<Reply, End>)]
+fn uuid_is_nil(ctx: &mut Ctx<'_, '_, Rpcrt4>, (id, status): (Va, Va)) -> Result<Reply, End> {
+    same(ctx, id.get(), 0, status.get())
 }

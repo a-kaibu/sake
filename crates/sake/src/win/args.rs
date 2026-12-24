@@ -203,6 +203,16 @@ word_args! {
     Index,
     /// 値の種類の番号。
     ValueType,
+    /// ゲストの渡した長さ (バイトか字の数)。
+    DataLength,
+    /// 画面か画像の上の、一つの向きの位置 (符号つき)。
+    Coord,
+    /// 一つの向きの大きさ (符号つき)。
+    Extent,
+    /// 表示装置のハンドル (HMONITOR)。
+    Hmonitor,
+    /// DrawDib のハンドル (HDRAWDIB)。
+    DrawDib,
 }
 
 impl TypedArg for Va {}

@@ -78,8 +78,7 @@ fn read_sid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Result<Vec<u8>, 
         Ok(count) => count,
         Err(reply) => return Ok(Err(reply)),
     };
-    let at = ctx.at();
-    abi::read_vec(ctx.process(), ctx.env(), sid, sid_len(count)).or_raise(at)
+    ctx.read_vec_or_raise(sid, sid_len(count))
 }
 
 /// # 契約

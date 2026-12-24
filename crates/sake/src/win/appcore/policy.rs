@@ -15,11 +15,12 @@ use crate::win::api::{Api, api, unsupported};
 use crate::win::appcore::Appcore;
 use crate::win::cases::AppcoreCase;
 use crate::win::ctx::Ctx;
+use crate::win::handles::Handle as KernelHandle;
 
 /// 方針の関数。
 pub static APIS: [Api; 2] = [
-    api!(Appcore, "AppPolicyGetThreadInitializationType", app_policy_get_thread_initialization_type),
-    api!(Appcore, "AppPolicyGetProcessTerminationMethod", app_policy_get_process_termination_method),
+    api!(Appcore, "AppPolicyGetThreadInitializationType", typed app_policy_get_thread_initialization_type),
+    api!(Appcore, "AppPolicyGetProcessTerminationMethod", typed app_policy_get_process_termination_method),
 ];
 
 /// ERROR_SUCCESS。
@@ -104,9 +105,9 @@ fn get_policy(ctx: &mut Ctx<'_, '_, Appcore>, api: &'static str, handle: u32, po
 /// - 失敗: 変えうる ctx — 出力先へ書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Appcore>, (u32, Va)) -> Result<Reply, End>)]
-fn app_policy_get_thread_initialization_type(ctx: &mut Ctx<'_, '_, Appcore>, (handle, policy): (u32, Va)) -> Result<Reply, End> {
-    get_policy(ctx, "AppPolicyGetThreadInitializationType", handle, policy)
+#[flux_rs::spec(fn(&mut Ctx<Appcore>, (KernelHandle, Va)) -> Result<Reply, End>)]
+fn app_policy_get_thread_initialization_type(ctx: &mut Ctx<'_, '_, Appcore>, (handle, policy): (KernelHandle, Va)) -> Result<Reply, End> {
+    get_policy(ctx, "AppPolicyGetThreadInitializationType", handle.0, policy)
 }
 
 /// UCRT の終了の処理が、プロセスを ExitProcess で終えるかを聞く。
@@ -118,7 +119,7 @@ fn app_policy_get_thread_initialization_type(ctx: &mut Ctx<'_, '_, Appcore>, (ha
 /// - 失敗: 変えうる ctx — 出力先へ書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Appcore>, (u32, Va)) -> Result<Reply, End>)]
-fn app_policy_get_process_termination_method(ctx: &mut Ctx<'_, '_, Appcore>, (handle, policy): (u32, Va)) -> Result<Reply, End> {
-    get_policy(ctx, "AppPolicyGetProcessTerminationMethod", handle, policy)
+#[flux_rs::spec(fn(&mut Ctx<Appcore>, (KernelHandle, Va)) -> Result<Reply, End>)]
+fn app_policy_get_process_termination_method(ctx: &mut Ctx<'_, '_, Appcore>, (handle, policy): (KernelHandle, Va)) -> Result<Reply, End> {
+    get_policy(ctx, "AppPolicyGetProcessTerminationMethod", handle.0, policy)
 }

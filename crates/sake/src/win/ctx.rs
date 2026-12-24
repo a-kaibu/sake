@@ -160,6 +160,12 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         super::abi::Guest::or_raise(super::abi::read_value::<T>(self.win.core.process, self.env, addr), self.at)
     }
 
+    /// ゲストの `addr` から `len` バイトを読む。触れられなければ、呼んだ位置の access violation の答え。
+    #[flux_rs::spec(fn(&mut Self, Va, usize) -> Result<Result<Vec<u8>, Reply>, End>)]
+    pub(crate) fn read_vec_or_raise(&mut self, addr: Va, len: usize) -> Result<Result<Vec<u8>, Reply>, End> {
+        super::abi::Guest::or_raise(super::abi::read_vec(self.win.core.process, self.env, addr, len), self.at)
+    }
+
     /// ゲストの `addr` へ `bytes` を書く。触れられなければ、呼んだ位置の access violation の答え。
     #[flux_rs::spec(fn(&mut Self, Va, &[u8]) -> Result<Result<(), Reply>, End>)]
     pub(crate) fn write_or_raise(&mut self, addr: Va, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
@@ -528,7 +534,7 @@ macro_rules! typed_tuples {
 
 impl TypedArgs for () {}
 
-typed_tuples!(A; A, B; A, B, C; A, B, C, D; A, B, C, D, E; A, B, C, D, E, F; A, B, C, D, E, F, G; A, B, C, D, E, F, G, H; A, B, C, D, E, F, G, H, I; A, B, C, D, E, F, G, H, I, J; A, B, C, D, E, F, G, H, I, J, K; A, B, C, D, E, F, G, H, I, J, K, L);
+typed_tuples!(A; A, B; A, B, C; A, B, C, D; A, B, C, D, E; A, B, C, D, E, F; A, B, C, D, E, F, G; A, B, C, D, E, F, G, H; A, B, C, D, E, F, G, H, I; A, B, C, D, E, F, G, H, I, J; A, B, C, D, E, F, G, H, I, J, K; A, B, C, D, E, F, G, H, I, J, K, L; A, B, C, D, E, F, G, H, I, J, K, L, M);
 
 /// `api!(.., typed f)` の行で、`f` の引数が全て型つきだとコンパイルで確かめる。
 pub(crate) const fn typed_args<D: DllState, A: TypedArgs, F: Fn(&mut Ctx<'_, '_, D>, A) -> Result<Reply, End>>(_: &F) {}

@@ -10,8 +10,8 @@
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::DataLength;
 use crate::win::cases::MsdmoCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -22,12 +22,12 @@ mod proofs;
 
 /// メディアの型の関数。
 pub static APIS: [Api; 6] = [
-    api!(Msdmo, "MoCopyMediaType", mo_copy_media_type),
-    api!(Msdmo, "MoCreateMediaType", mo_create_media_type),
-    api!(Msdmo, "MoDeleteMediaType", mo_delete_media_type),
-    api!(Msdmo, "MoDuplicateMediaType", mo_duplicate_media_type),
-    api!(Msdmo, "MoFreeMediaType", mo_free_media_type),
-    api!(Msdmo, "MoInitMediaType", mo_init_media_type),
+    api!(Msdmo, "MoCopyMediaType", typed mo_copy_media_type),
+    api!(Msdmo, "MoCreateMediaType", typed mo_create_media_type),
+    api!(Msdmo, "MoDeleteMediaType", typed mo_delete_media_type),
+    api!(Msdmo, "MoDuplicateMediaType", typed mo_duplicate_media_type),
+    api!(Msdmo, "MoFreeMediaType", typed mo_free_media_type),
+    api!(Msdmo, "MoInitMediaType", typed mo_init_media_type),
 ];
 
 /// S_OK。
@@ -177,8 +177,7 @@ fn copy(ctx: &mut Ctx<'_, '_, Msdmo>, to: u32, from: u32) -> Result<(), Stop> {
     put(ctx, to, &head)?;
     if size != 0 {
         let [_, source] = format;
-        let at = ctx.at();
-        let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(source), host_len(size)).or_raise(at)?.map_err(Stop::Reply)?;
+        let bytes = ctx.read_vec_or_raise(Va::new(source), host_len(size))?.map_err(Stop::Reply)?;
         put(ctx, made, &bytes)?;
     }
     Ok(())
@@ -249,9 +248,9 @@ fn make(ctx: &mut Ctx<'_, '_, Msdmo>, api: &'static str, out: u32, from: u32, si
 /// - 失敗: 変えうる ctx — 型を途中まで書いて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msdmo>, (u32, u32)) -> Result<Reply, End>)]
-fn mo_init_media_type(ctx: &mut Ctx<'_, '_, Msdmo>, (at, size): (u32, u32)) -> Result<Reply, End> {
-    finished(refuse_null(at == 0).and_then(|()| initialize(ctx, at, size).map(|_| ())))
+#[flux_rs::spec(fn(&mut Ctx<Msdmo>, (Va, DataLength)) -> Result<Reply, End>)]
+fn mo_init_media_type(ctx: &mut Ctx<'_, '_, Msdmo>, (at, size): (Va, DataLength)) -> Result<Reply, End> {
+    finished(refuse_null(at.get() == 0).and_then(|()| initialize(ctx, at.get(), size.0).map(|_| ())))
 }
 
 /// `MoFreeMediaType(型)`。
@@ -263,9 +262,9 @@ fn mo_init_media_type(ctx: &mut Ctx<'_, '_, Msdmo>, (at, size): (u32, u32)) -> R
 /// - 失敗: 変えうる ctx — 型を途中まで書いて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msdmo>, (u32,)) -> Result<Reply, End>)]
-fn mo_free_media_type(ctx: &mut Ctx<'_, '_, Msdmo>, (at,): (u32,)) -> Result<Reply, End> {
-    finished(refuse_null(at == 0).and_then(|()| release(ctx, "MoFreeMediaType", at)))
+#[flux_rs::spec(fn(&mut Ctx<Msdmo>, (Va,)) -> Result<Reply, End>)]
+fn mo_free_media_type(ctx: &mut Ctx<'_, '_, Msdmo>, (at,): (Va,)) -> Result<Reply, End> {
+    finished(refuse_null(at.get() == 0).and_then(|()| release(ctx, "MoFreeMediaType", at.get())))
 }
 
 /// `MoCopyMediaType(写す先, 写す元)`。
@@ -277,9 +276,9 @@ fn mo_free_media_type(ctx: &mut Ctx<'_, '_, Msdmo>, (at,): (u32,)) -> Result<Rep
 /// - 失敗: 変えうる ctx — 型を途中まで書いて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msdmo>, (u32, u32)) -> Result<Reply, End>)]
-fn mo_copy_media_type(ctx: &mut Ctx<'_, '_, Msdmo>, (to, from): (u32, u32)) -> Result<Reply, End> {
-    finished(refuse_null(to == 0 || from == 0).and_then(|()| copy(ctx, to, from)))
+#[flux_rs::spec(fn(&mut Ctx<Msdmo>, (Va, Va)) -> Result<Reply, End>)]
+fn mo_copy_media_type(ctx: &mut Ctx<'_, '_, Msdmo>, (to, from): (Va, Va)) -> Result<Reply, End> {
+    finished(refuse_null(to.get() == 0 || from.get() == 0).and_then(|()| copy(ctx, to.get(), from.get())))
 }
 
 /// `MoCreateMediaType(型の番地の出力先, 書式の大きさ)`。
@@ -291,9 +290,9 @@ fn mo_copy_media_type(ctx: &mut Ctx<'_, '_, Msdmo>, (to, from): (u32, u32)) -> R
 /// - 失敗: 変えうる ctx — 型を途中まで書いて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msdmo>, (u32, u32)) -> Result<Reply, End>)]
-fn mo_create_media_type(ctx: &mut Ctx<'_, '_, Msdmo>, (out, size): (u32, u32)) -> Result<Reply, End> {
-    finished(refuse_null(out == 0).and_then(|()| make(ctx, "MoCreateMediaType", out, 0, size)))
+#[flux_rs::spec(fn(&mut Ctx<Msdmo>, (Va, DataLength)) -> Result<Reply, End>)]
+fn mo_create_media_type(ctx: &mut Ctx<'_, '_, Msdmo>, (out, size): (Va, DataLength)) -> Result<Reply, End> {
+    finished(refuse_null(out.get() == 0).and_then(|()| make(ctx, "MoCreateMediaType", out.get(), 0, size.0)))
 }
 
 /// `MoDeleteMediaType(型)`。
@@ -305,12 +304,12 @@ fn mo_create_media_type(ctx: &mut Ctx<'_, '_, Msdmo>, (out, size): (u32, u32)) -
 /// - 失敗: 変えうる ctx — 型を途中まで書いて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msdmo>, (u32,)) -> Result<Reply, End>)]
-fn mo_delete_media_type(ctx: &mut Ctx<'_, '_, Msdmo>, (at,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msdmo>, (Va,)) -> Result<Reply, End>)]
+fn mo_delete_media_type(ctx: &mut Ctx<'_, '_, Msdmo>, (at,): (Va,)) -> Result<Reply, End> {
     const API: &str = "MoDeleteMediaType";
-    finished(refuse_null(at == 0).and_then(|()| {
-        release(ctx, API, at)?;
-        Ok(give_back(ctx, API, at)?)
+    finished(refuse_null(at.get() == 0).and_then(|()| {
+        release(ctx, API, at.get())?;
+        Ok(give_back(ctx, API, at.get())?)
     }))
 }
 
@@ -323,7 +322,7 @@ fn mo_delete_media_type(ctx: &mut Ctx<'_, '_, Msdmo>, (at,): (u32,)) -> Result<R
 /// - 失敗: 変えうる ctx — 型を途中まで書いて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msdmo>, (u32, u32)) -> Result<Reply, End>)]
-fn mo_duplicate_media_type(ctx: &mut Ctx<'_, '_, Msdmo>, (out, from): (u32, u32)) -> Result<Reply, End> {
-    finished(refuse_null(out == 0 || from == 0).and_then(|()| make(ctx, "MoDuplicateMediaType", out, from, 0)))
+#[flux_rs::spec(fn(&mut Ctx<Msdmo>, (Va, Va)) -> Result<Reply, End>)]
+fn mo_duplicate_media_type(ctx: &mut Ctx<'_, '_, Msdmo>, (out, from): (Va, Va)) -> Result<Reply, End> {
+    finished(refuse_null(out.get() == 0 || from.get() == 0).and_then(|()| make(ctx, "MoDuplicateMediaType", out.get(), from.get(), 0)))
 }

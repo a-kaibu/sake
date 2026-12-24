@@ -29,7 +29,7 @@ use crate::win::Reply;
 
 /// 実行ファイルを起こす関数。
 pub static APIS: [Api; 1] = [
-    api!(Shell32, "ShellExecuteExA", shell_execute_ex_a, loads Unmeasured),
+    api!(Shell32, "ShellExecuteExA", typed shell_execute_ex_a, loads Unmeasured),
 ];
 
 /// SHELLEXECUTEINFOA の大きさ (cbSize の値)。
@@ -182,11 +182,11 @@ pub(in crate::win) fn write_answer(process: ProcessId, env: &mut Env<'_>, info: 
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (u32,)) -> Result<Reply, End>)]
-fn shell_execute_ex_a(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va,)) -> Result<Reply, End>)]
+fn shell_execute_ex_a(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (Va,)) -> Result<Reply, End> {
     const API: &str = "ShellExecuteExA";
     let mut bytes = [0u8; 60];
-    abi::read_into(ctx.process(), ctx.env(), Va::new(info), &mut bytes).or_unsupported(API, Shell32Case::UnreadableExecuteInfo)?;
+    abi::read_into(ctx.process(), ctx.env(), info, &mut bytes).or_unsupported(API, Shell32Case::UnreadableExecuteInfo)?;
     let mut fields = [0u32; FIELDS];
     let (words, _) = bytes.as_chunks::<4>();
     for (field, &word) in fields.iter_mut().zip(words) {
@@ -207,14 +207,14 @@ fn shell_execute_ex_a(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (u32,)) -> Result
     }
     // 引数の無い呼び出しは、無いファイル (guest/runas.golden の missing) だけを測った。
     let command = if parameters_at == 0 { None } else { Some(command_line(&file, &read_text(ctx, parameters_at)?)) };
-    if let Some(reply) = super::needs::launch(ctx, &file, command.as_deref(), Va::new(info), verb == Verb::RunAs)? {
+    if let Some(reply) = super::needs::launch(ctx, &file, command.as_deref(), info, verb == Verb::RunAs)? {
         return Ok(reply);
     }
     if verb == Verb::Default {
         return Err(unsupported(API, Shell32Case::MissingWithoutVerb));
     }
     let process = ctx.process();
-    write_answer(process, ctx.env(), Va::new(info), Answer::Missing)?;
+    write_answer(process, ctx.env(), info, Answer::Missing)?;
     ctx.fail(WinError::FILE_NOT_FOUND, FALSE)
 }
 

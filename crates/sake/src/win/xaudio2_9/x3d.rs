@@ -10,8 +10,8 @@ use crate::win::x3daudio1_7::calculate;
 
 /// 実装している xaudio2_9 の X3DAudio の関数。
 pub static APIS: [Api; 2] = [
-    api!(Xaudio2_9, "X3DAudioInitialize", initialize),
-    api!(Xaudio2_9, "X3DAudioCalculate", calculate),
+    api!(Xaudio2_9, "X3DAudioInitialize", typed initialize),
+    api!(Xaudio2_9, "X3DAudioCalculate", typed calculate),
 ];
 
 /// X3DAudioInitialize (cdecl) — 話者の配置と音の速さをハンドルに書く。
