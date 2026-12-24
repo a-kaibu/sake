@@ -91,7 +91,7 @@ pub(super) fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32
 /// - 後: `high` を上の 32 ビット、`low` を下の 32 ビットにした値 @test(sake::guests seek::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-fn join(low: u32, high: u32) -> u64 {
+pub(super) fn join(low: u32, high: u32) -> u64 {
     u64::from(high) << 32 | u64::from(low)
 }
 
