@@ -16,22 +16,10 @@ mod proofs;
 mod scene;
 mod work;
 
-use crate::win::ctx::DllState;
-use crate::win::{Core, Windows};
 
 /// X3DAudio の状態。計算の素は全てアプリのハンドルと構造体にあり、DLL は何も覚えない。
 #[derive(Debug, Default)]
 pub struct X3daudio;
-
-impl DllState for X3daudio {
-    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
-        (&mut win.x3daudio1_7, &mut win.core)
-    }
-
-    fn of(win: &Windows) -> &Self {
-        &win.x3daudio1_7
-    }
-}
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::X3daudio1_7`] の [`crate::win::api::Dll::tables`])。win/x3daudio1_7/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [

@@ -317,8 +317,8 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32) -> Result<Result<u32, Resource>, End>)]
     fn com_bytes(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<u32, Resource>, End> {
         let len = len.div_ceil(OBJECT).checked_mul(OBJECT).ok_or(state("COM の区画の大きさ"))?;
-        if let Some((next, after, end)) = fits_in(self.ole32.com.cursor, len) {
-            self.ole32.com.cursor = Some((after, end));
+        if let Some((next, after, end)) = fits_in(self.own.ole32.com.cursor, len) {
+            self.own.ole32.com.cursor = Some((after, end));
             return Ok(Ok(next));
         }
         if len > GRANULE {
@@ -329,14 +329,14 @@ impl Windows {
             Err(resource) => return Ok(Err(resource)),
         };
         let end = base.get().checked_add(GRANULE).ok_or(state("COM の領域の終わり"))?;
-        self.ole32.com.cursor = Some((base.get().checked_add(len).ok_or(state("COM の区画"))?, end));
+        self.own.ole32.com.cursor = Some((base.get().checked_add(len).ok_or(state("COM の区画"))?, end));
         Ok(Ok(base.get()))
     }
 
     /// インターフェイスの仮想関数の表を (無ければ置いて) 返す。
     #[flux_rs::spec(fn(&mut Self, &mut Env, usize) -> Result<Result<u32, Resource>, End>)]
     fn vtable(&mut self, env: &mut Env<'_>, interface: usize) -> Result<Result<u32, Resource>, End> {
-        if let Some(addr) = self.ole32.com.vtables.get(&interface) {
+        if let Some(addr) = self.own.ole32.com.vtables.get(&interface) {
             return Ok(Ok(*addr));
         }
         let spec = INTERFACES.get(interface).ok_or(state("無いインターフェイス"))?;
@@ -357,7 +357,7 @@ impl Windows {
         if abi::write_bytes(self.core.process, env, Va::new(addr), &words).or_fault()?.is_err() {
             return Err(state("仮想関数の表を書けない"));
         }
-        self.ole32.com.vtables.insert(interface, addr);
+        self.own.ole32.com.vtables.insert(interface, addr);
         Ok(Ok(addr))
     }
 
@@ -369,7 +369,7 @@ impl Windows {
             Ok(vtable) => vtable,
             Err(resource) => return Ok(Err(resource)),
         };
-        let addr = match self.ole32.com.free.pop() {
+        let addr = match self.own.ole32.com.free.pop() {
             Some(addr) => addr,
             None => match self.com_bytes(env, OBJECT)? {
                 Ok(addr) => addr,
@@ -390,7 +390,7 @@ impl Windows {
         if abi::write_bytes(self.core.process, env, Va::new(addr), &[0u8; 16]).or_fault()?.is_err() {
             return Err(state("COM のオブジェクトを消せない"));
         }
-        self.ole32.com.free.push(addr);
+        self.own.ole32.com.free.push(addr);
         Ok(())
     }
 }

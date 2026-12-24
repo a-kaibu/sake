@@ -153,7 +153,7 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord, Option<u32>) -> Result<(), End>)]
     pub(super) fn vectored_after(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, after: Option<u32>) -> Result<(), End> {
-        if let Some(entry) = self.kernel32.vectored.following(List::Exceptions, after) {
+        if let Some(entry) = self.own.kernel32.vectored.following(List::Exceptions, after) {
             return self.call_vectored(env, thread, at, block, Stage::Vectored, entry);
         }
         if block.kind == Kind::Fatal {
@@ -232,7 +232,7 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, Option<u32>) -> Result<(), End>)]
     fn continuing_after(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, after: Option<u32>) -> Result<(), End> {
-        if let Some(entry) = self.kernel32.vectored.following(List::Continues, after) {
+        if let Some(entry) = self.own.kernel32.vectored.following(List::Continues, after) {
             return self.call_vectored(env, thread, at, block, Stage::Continuing, entry);
         }
         self.text_finished(env, block)?;

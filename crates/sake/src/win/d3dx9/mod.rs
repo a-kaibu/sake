@@ -9,24 +9,12 @@ pub mod cases;
 mod math;
 mod needs;
 
-use crate::win::ctx::DllState;
-use crate::win::{Core, Windows};
 
 /// d3dx9_35.dll の状態。
 #[derive(Debug, Default)]
 pub struct D3dx9 {
     /// 組み立てを呼んだことがあるか (初めての呼び出しだけが最後のエラーを 0 にする)。
     assembled: bool,
-}
-
-impl DllState for D3dx9 {
-    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
-        (&mut win.d3dx9, &mut win.core)
-    }
-
-    fn of(win: &Windows) -> &Self {
-        &win.d3dx9
-    }
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::D3dx9`] の [`crate::win::api::Dll::tables`])。win/d3dx9/ の下の `static APIS` を全て並べる。

@@ -35,9 +35,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 use kome::{ObjectId, ThreadId};
 
-use crate::win::ctx::DllState;
 use crate::win::user32::Hwnd;
-use crate::win::{Core, Windows};
 use self::device::Device;
 
 /// 通知の仕方。
@@ -123,6 +121,12 @@ const fn first_count(counted: &mut bool, next: u32) -> bool {
     !core::mem::replace(counted, true) && next == 0
 }
 
+impl Default for Winmm {
+    fn default() -> Self {
+        Winmm::new(crate::run::Speakers::default())
+    }
+}
+
 impl Winmm {
     /// 開いた装置の無い状態。
     ///
@@ -165,16 +169,6 @@ impl Winmm {
         let handle = if self.next == 0 { FIRST_WAVE } else { self.next };
         self.next = handle.checked_add(2)?;
         Some(handle)
-    }
-}
-
-impl DllState for Winmm {
-    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
-        (&mut win.winmm, &mut win.core)
-    }
-
-    fn of(win: &Windows) -> &Self {
-        &win.winmm
     }
 }
 

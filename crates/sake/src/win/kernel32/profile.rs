@@ -85,7 +85,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
     pub(crate) fn sound_starved(&self) -> Vec<(u32, u64)> {
-        self.winmm.waves.iter().map(|(handle, wave)| (*handle, wave.device.starved())).collect()
+        self.own.winmm.waves.iter().map(|(handle, wave)| (*handle, wave.device.starved())).collect()
     }
 
     /// スレッド `thread` の最後のエラーコード。

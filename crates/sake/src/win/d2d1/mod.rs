@@ -28,9 +28,7 @@ mod style;
 mod target;
 pub mod vtables;
 
-use crate::win::ctx::DllState;
 use crate::win::ole32::shared::SharedObjects;
-use crate::win::{Core, Windows};
 use self::ids::Face;
 use self::object::Object;
 
@@ -41,16 +39,6 @@ pub struct D2d1 {
     objects: SharedObjects<Face, Object>,
     /// D2D1CreateFactory が一度でも失敗したか (最初の失敗の後だけ最後のエラーが違う)。
     refused: bool,
-}
-
-impl DllState for D2d1 {
-    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
-        (&mut win.d2d1, &mut win.core)
-    }
-
-    fn of(win: &Windows) -> &Self {
-        &win.d2d1
-    }
 }
 
 impl crate::win::ctx::SetsLastError for D2d1 {}

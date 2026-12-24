@@ -44,9 +44,7 @@ mod textlayout;
 mod typeset;
 pub mod vtables;
 
-use crate::win::ctx::DllState;
 use crate::win::ole32::shared::SharedObjects;
-use crate::win::{Core, Windows};
 
 /// dwrite.dll の状態。
 #[derive(Debug, Default)]
@@ -61,16 +59,6 @@ pub struct Dwrite {
     first: first::First,
     /// 前に受けた地域の名前。
     names: locale::Names,
-}
-
-impl DllState for Dwrite {
-    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
-        (&mut win.dwrite, &mut win.core)
-    }
-
-    fn of(win: &Windows) -> &Self {
-        &win.dwrite
-    }
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Dwrite`] の [`crate::win::api::Dll::tables`])。win/dwrite/ の下の `static APIS` を全て並べる。

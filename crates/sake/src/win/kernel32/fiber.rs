@@ -497,10 +497,10 @@ impl Windows {
         const API: &str = "SwitchToFiber";
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         let words = self.stack_words(env, teb)?;
-        let Some(from) = self.kernel32.fibers.current(thread) else {
+        let Some(from) = self.own.kernel32.fibers.current(thread) else {
             return self.raise(env, thread, violation(frame.ret, words.fiber.wrapping_add(SAVED_FIRST), Touch::Write));
         };
-        let place = &self.kernel32.fibers.known.get(&target).ok_or(unsupported(API, Kernel32Case::FiberUnknown))?.place;
+        let place = &self.own.kernel32.fibers.known.get(&target).ok_or(unsupported(API, Kernel32Case::FiberUnknown))?.place;
         match switching(place.standing(thread)) {
             Act::Myself => return self.resume(env, thread, frame, 0),
             Act::Refuse => return Err(unsupported(API, Kernel32Case::FiberElsewhere)),
@@ -513,7 +513,7 @@ impl Windows {
         let stack = Stack { allocation: entry.stack, top: words.top, limit: words.limit };
         let asleep = Asleep { cpu, chain: words.chain, stack, callbacks: std::mem::take(&mut entry.callbacks) };
         let floats = floats_of(&entry.cpu);
-        let fibers = &mut self.kernel32.fibers;
+        let fibers = &mut self.own.kernel32.fibers;
         let left = fibers.known.get_mut(&from).ok_or(state("今のファイバーが無い"))?;
         left.place = Place::Asleep(Box::new(asleep));
         left.floats = left_floats(left.floats, floats);
@@ -525,7 +525,7 @@ impl Windows {
             Place::Asleep(asleep) => *asleep,
             Place::Running(_) | Place::Ended => return Err(state("次のファイバーが眠っていない")),
         };
-        self.kernel32.fls.switch(thread, from, target);
+        self.own.kernel32.fls.switch(thread, from, target);
         self.show_stack(env, teb, target, &next)?;
         let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
         let (fs_base, gs_base) = (entry.cpu.fs_base, entry.cpu.gs_base);

@@ -43,5 +43,5 @@ pub(super) fn exe_file_name(ctx: &Ctx<'_, '_, Version>) -> String {
 #[flux_rs::spec(fn(&mut Ctx<Version>))]
 pub(super) const fn names_compared(ctx: &mut Ctx<'_, '_, Version>) {
     let (win, _) = ctx.whole();
-    win.shell32.lookups.names_compared();
+    win.own.shell32.lookups.names_compared();
 }

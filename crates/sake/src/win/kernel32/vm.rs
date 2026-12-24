@@ -588,12 +588,12 @@ impl Windows {
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub(in crate::win) fn allocated_bytes(&self) -> u32 {
-        self.kernel32.allocations.values().fold(0u32, |sum, allocation| sum.saturating_add(allocation.len))
+        self.own.kernel32.allocations.values().fold(0u32, |sum, allocation| sum.saturating_add(allocation.len))
     }
 
     /// `addr` を含む確保の先頭と確保。
     fn allocation_of(&self, addr: u32) -> Option<(u32, Allocation)> {
-        let (&base, &allocation) = self.kernel32.allocations.range(..=addr).next_back()?;
+        let (&base, &allocation) = self.own.kernel32.allocations.range(..=addr).next_back()?;
         (addr.wrapping_sub(base) < allocation.len).then_some((base, allocation))
     }
 
@@ -663,7 +663,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
     /// - 後: 利用者の範囲の最も低い空きに読み書きできる確保を置き、記録してその先頭を返す @test(sake::guests vquery::the_default_host_matches_windows)
-    /// - 変える: env, self.kernel32
+    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env — 確定の途中で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
@@ -680,7 +680,7 @@ impl Windows {
         if let Err(resource) = env.commit(&RECORDING, self.core.process, base, len, protect.prot())? {
             return Ok(Err(resource));
         }
-        self.kernel32.allocations.insert(base.get(), Allocation { len, protect: protect.value(), origin });
+        self.own.kernel32.allocations.insert(base.get(), Allocation { len, protect: protect.value(), origin });
         Ok(Ok(base))
     }
 
@@ -689,7 +689,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
     /// - 後: 利用者の範囲の最も低い空きに置いた頭のページの先頭 (VirtualQuery はイメージの頭と答える) @test(sake::guests vwalk::the_default_host_matches_windows)
-    /// - 変える: env, self.kernel32
+    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env — 確定の途中で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
@@ -699,7 +699,7 @@ impl Windows {
         if let Err(resource) = env.commit(&RECORDING, self.core.process, base, PAGE, Prot::READ)? {
             return Ok(Err(resource));
         }
-        self.kernel32.allocations.insert(base.get(), Allocation { len: PAGE, protect: PAGE_EXECUTE_WRITECOPY, origin: Origin::Image });
+        self.own.kernel32.allocations.insert(base.get(), Allocation { len: PAGE, protect: PAGE_EXECUTE_WRITECOPY, origin: Origin::Image });
         Ok(Ok(base))
     }
 
@@ -710,8 +710,8 @@ impl Windows {
     /// - 前: `len` と `commit` はページの倍数で、`commit` は `len` 以下 @caller
     /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
     /// - 後: 利用者の範囲の最も低い空きを予約し、先頭の `commit` バイトを確定し、記録してその先頭を返す @test(sake::guests heapcommit::the_default_host_matches_windows)
-    /// - 変える: env, self.kernel32
-    /// - 失敗: 変えうる env, self.kernel32 — 予約した後で止まる
+    /// - 変える: env, self.own.kernel32
+    /// - 失敗: 変えうる env, self.own.kernel32 — 予約した後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, Origin) -> Result<Result<Va, Resource>, End>)]
@@ -720,7 +720,7 @@ impl Windows {
         if let Err(resource) = env.reserve(&RECORDING, self.core.process, base, u64::from(len))? {
             return Ok(Err(resource));
         }
-        self.kernel32.allocations.insert(base.get(), Allocation { len, protect: PageProtect::ReadWrite.value(), origin });
+        self.own.kernel32.allocations.insert(base.get(), Allocation { len, protect: PageProtect::ReadWrite.value(), origin });
         if commit == 0 {
             return Ok(Ok(base));
         }
@@ -751,8 +751,8 @@ impl Windows {
 
     /// [`Windows::allocate`] で取った確保を外し、記録を消す。
     pub(in crate::win) fn release(&mut self, env: &mut Env<'_>, base: Va) -> Result<(), End> {
-        let allocation = self.kernel32.allocations.remove(&base.get()).ok_or(state("記録の無い確保を外す"))?;
-        self.kernel32.page_marks.forget(Pages { first: base.get(), end: base.get().saturating_add(allocation.len) });
+        let allocation = self.own.kernel32.allocations.remove(&base.get()).ok_or(state("記録の無い確保を外す"))?;
+        self.own.kernel32.page_marks.forget(Pages { first: base.get(), end: base.get().saturating_add(allocation.len) });
         self.unmap(env, base, allocation.len)
     }
 
@@ -824,14 +824,14 @@ impl Windows {
     /// - 前: `placed` は `load::place` が `len` バイトのイメージを置いた結果 @caller
     /// - 拒む: 長さ 0 なら `End`
     /// - 後: イメージを確保として記録し、書き換えたページを覚える @test(sake::guests vquery::the_default_host_matches_windows)
-    /// - 変える: self.kernel32, self.core
+    /// - 変える: self.own.kernel32, self.core
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &Placed, u32) -> Result<(), End>)]
     fn record_image(&mut self, placed: &Placed, len: u32) -> Result<(), End> {
         let len = align_up(len, PAGE).filter(|len| *len != 0).ok_or(state("長さ 0 のイメージ"))?;
-        self.kernel32.allocations.insert(placed.base.get(), Allocation { len, protect: PAGE_EXECUTE_WRITECOPY, origin: Origin::Image });
+        self.own.kernel32.allocations.insert(placed.base.get(), Allocation { len, protect: PAGE_EXECUTE_WRITECOPY, origin: Origin::Image });
         self.core.patched_pages.extend(placed.patched.iter().copied());
         Ok(())
     }
@@ -931,7 +931,7 @@ impl Windows {
             (Some(prot), until) => {
                 let (copy, split) = env.copies().unwritten_run(self.core.process, at, until);
                 let shown = shown_protect(Shown { prot, copy })?;
-                let (execute, marked) = self.kernel32.page_marks.execute_run(at, split);
+                let (execute, marked) = self.own.kernel32.page_marks.execute_run(at, split);
                 let guard = shown & PAGE_GUARD;
                 Ok((Some(if execute { PageProtect::Execute.value() | guard } else { shown }), marked))
             }
@@ -1008,8 +1008,8 @@ impl Windows {
     /// # 契約
     /// - 拒む: 扱わない種類か権限か範囲なら `End`
     /// - 後: 無効な種類・権限・大きさは INVALID_PARAMETER。新しい領域なら予約して (求めれば確定して) その先頭 (場所を任され MEM_TOP_DOWN なら最も高い空き)。予約した領域の中の確定ならそのページを確定してその先頭。範囲が違えば INVALID_ADDRESS、資源が足りなければ NOT_ENOUGH_MEMORY @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: env, self.kernel32
-    /// - 失敗: 変えうる env, self.kernel32 — 予約した後や確定を戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
+    /// - 変える: env, self.own.kernel32
+    /// - 失敗: 変えうる env, self.own.kernel32 — 予約した後や確定を戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
@@ -1052,7 +1052,7 @@ impl Windows {
                 if self.commit_pages(env, pages, page_protect.prot())?.is_err() {
                     return Ok(Err(WinError::NOT_ENOUGH_MEMORY));
                 }
-                self.kernel32.page_marks.changed(pages, page_protect.prot(), page_protect.page == PageProtect::Execute);
+                self.own.kernel32.page_marks.changed(pages, page_protect.prot(), page_protect.page == PageProtect::Execute);
                 Ok(Ok(pages.first))
             }
         }
@@ -1064,7 +1064,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 扱わない権限か確保 (イメージでない確保への書くまでの写しの指定を含む) なら `End`
     /// - 後: 無効な権限か大きさ 0 は INVALID_PARAMETER。範囲の全てのページが VirtualAlloc の領域かイメージの中で確定していれば権限を変えて、先頭のページの前の見え方 (イメージのまだ書いていないページで書ける権限なら PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY)。イメージへの PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY は書いた後の権限で置き、まだ書いていないページは写しのまま。違えば INVALID_ADDRESS。写像の見え方の中は [`Windows::protect_view`] の答え。失敗には受け取り先へ書く値 (無効な指定は 0、確定していないページは PAGE_NOACCESS) を添える @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vprotimg::the_default_host_matches_windows) @test(sake::guests filemap::the_default_host_matches_windows)
-    /// - 変える: env, self.kernel32
+    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
@@ -1082,7 +1082,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 扱わない権限か確保 (イメージでない確保への書くまでの写しの指定を含む) なら `End`
     /// - 後: [`Windows::virtual_protect`] の、見え方でない確保の答え @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vprotimg::the_default_host_matches_windows)
-    /// - 変える: env, self.kernel32
+    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
@@ -1121,7 +1121,7 @@ impl Windows {
                 or_limit(env.protect(self.core.process, range, page_protect.prot()))?.map_err(End::Limit).map(|_| ())?;
             }
         }
-        self.kernel32.page_marks.changed(pages, page_protect.prot(), page_protect.page == PageProtect::Execute);
+        self.own.kernel32.page_marks.changed(pages, page_protect.prot(), page_protect.page == PageProtect::Execute);
         Ok(Ok(old))
     }
 
@@ -1160,14 +1160,14 @@ impl Windows {
         if env.reserve(&RECORDING, self.core.process, Va::new(base), u64::from(len))?.is_err() {
             return Ok(Err(WinError::NOT_ENOUGH_MEMORY));
         }
-        self.kernel32.allocations.insert(base, Allocation { len, protect: page_protect.value(), origin: Origin::Virtual });
+        self.own.kernel32.allocations.insert(base, Allocation { len, protect: page_protect.value(), origin: Origin::Virtual });
         if commit {
             let pages = Pages { first: base, end: base.wrapping_add(len) };
             if self.commit_pages(env, pages, page_protect.prot())?.is_err() {
                 self.release(env, Va::new(base))?;
                 return Ok(Err(WinError::NOT_ENOUGH_MEMORY));
             }
-            self.kernel32.page_marks.changed(pages, page_protect.prot(), page_protect.page == PageProtect::Execute);
+            self.own.kernel32.page_marks.changed(pages, page_protect.prot(), page_protect.page == PageProtect::Execute);
         }
         Ok(Ok(base))
     }
@@ -1177,8 +1177,8 @@ impl Windows {
     /// # 契約
     /// - 拒む: 領域の途中からの長さ 0 の MEM_DECOMMIT、または外せなければ `End`
     /// - 後: MEM_RELEASE は領域の先頭で長さ 0 なら領域を全て外す。MEM_DECOMMIT は領域の中の確定したページを予約へ戻す。違えば INVALID_PARAMETER か INVALID_ADDRESS @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: env, self.kernel32
-    /// - 失敗: 変えうる env, self.kernel32 — 覚えを消した後や戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
+    /// - 変える: env, self.own.kernel32
+    /// - 失敗: 変えうる env, self.own.kernel32 — 覚えを消した後や戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, u32) -> Result<Result<(), WinError>, End>)]
@@ -1188,7 +1188,7 @@ impl Windows {
                 if size != 0 {
                     return Ok(Err(WinError::INVALID_PARAMETER));
                 }
-                match self.kernel32.allocations.get(&addr) {
+                match self.own.kernel32.allocations.get(&addr) {
                     None => Ok(Err(WinError::INVALID_ADDRESS)),
                     Some(Allocation { origin: Origin::Virtual, .. }) => {
                         self.release(env, Va::new(addr))?;
@@ -1224,7 +1224,7 @@ impl Windows {
                         self.decommit_run(env, run)?;
                     }
                 }
-                self.kernel32.page_marks.forget(pages);
+                self.own.kernel32.page_marks.forget(pages);
                 Ok(Ok(()))
             }
             _ => Ok(Err(WinError::INVALID_PARAMETER)),

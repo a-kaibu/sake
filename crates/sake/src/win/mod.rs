@@ -8,7 +8,7 @@ pub mod api;
 pub mod args;
 #[macro_use]
 pub mod cases;
-pub mod leaf;
+mod dlls;
 pub mod callback;
 mod calls;
 mod crt;
@@ -228,107 +228,10 @@ pub enum Reply {
 pub struct Windows {
     /// プロセスの核 (スレッド・ハンドル・記録・モジュール・イメージ)。
     core: Core,
-    /// ウィンドウとメッセージ。
-    user32: user32::User,
-    /// GDI のオブジェクト。
-    gdi32: gdi32::Gdi,
-    /// 開いた音の出力装置。
-    winmm: winmm::Winmm,
-    /// DirectDraw のオブジェクト。
-    ddraw: ddraw::Ddraw,
-    /// 作った ID3DBlob。
-    d3dcompiler: d3dcompiler::D3dcompiler,
-    /// Direct2D のオブジェクト。
-    d2d1: d2d1::D2d1,
-    /// D3DX 9 の状態。
-    d3dx9: d3dx9::D3dx9,
-    /// Direct3D 12 の装置と根の署名の読み手。
-    d3d12: d3d12::D3d12,
-    /// DirectInput のオブジェクト。
-    dinput8: dinput8::Dinput8,
-    /// opengl32 の状態 (描画の文脈と、スレッドごとの今の文脈)。
-    opengl32: opengl32::Opengl32,
-    /// DirectShow のフィルタグラフ。
-    quartz: quartz::Quartz,
-    /// windowscodecs.dll。
-    windowscodecs: windowscodecs::Windowscodecs,
-    dsound: dsound::Dsound,
-    /// dxgi と d3d11 の状態 (オブジェクトの表)。
-    dxgi: dxgi::Dxgi,
-    /// DirectWrite のオブジェクト。
-    dwrite: dwrite::Dwrite,
-    /// kernel32 の状態。
-    kernel32: kernel32::Kernel32,
-    /// ole32 の状態。
-    ole32: ole32::Ole32,
-    /// oleaut32 の状態。
-    oleaut32: oleaut32::Oleaut32,
-    /// advapi32 の状態。
-    advapi32: advapi32::Advapi32,
-    /// hid の状態 (無い)。
-    hid: hid::Hid,
-    /// psapi の状態 (無い)。
-    psapi: psapi::Psapi,
-    /// winhttp の状態 (無い)。
-    winhttp: winhttp::Winhttp,
-    /// combase の状態 (無い)。
-    combase: combase::Combase,
-    /// shcore の状態 (無い)。
-    shcore: shcore::Shcore,
-    /// kernel.appcore の状態 (無い)。
-    appcore: appcore::Appcore,
-    /// gdiplus の状態 (起動の印)。
-    gdiplus: gdiplus::Gdiplus,
-    /// comdlg32 の状態 (初めの呼び出しを済ませたか)。
-    comdlg32: comdlg32::Comdlg32,
-    /// mpr の状態 (無い)。
-    mpr: mpr::Mpr,
-    /// msimg32 の状態 (自分の物は無い)。
-    msimg32: msimg32::Msimg32,
-    /// msvfw32 の状態 (開いている HDRAWDIB)。
-    msvfw32: msvfw32::Msvfw32,
-    /// ws2_32 の状態 (始めた数)。
-    ws2_32: ws2_32::Ws2_32,
-    /// imm32 の状態 (スレッドの既定の入力文脈とウィンドウの付け替え)。
-    imm32: imm32::Imm32,
-    /// Direct3D 9 のオブジェクト。
-    d3d9: d3d9::D3d9,
-    /// d3d8.dll の状態 (win/d3d8/)。
-    d3d8: d3d8::D3d8,
-    /// msacm32 の状態 (開いている HACMDRIVER)。
-    msacm32: msacm32::Msacm32,
-    /// usp10 の状態 (文字の種類の表と SCRIPT_CACHE)。
-    usp10: usp10::Usp10,
-    /// avrt の状態 (仕事の組)。
-    avrt: avrt::Avrt,
-    /// wtsapi32 の状態 (セッションの通知の登録)。
-    wtsapi32: wtsapi32::Wtsapi32,
-    /// XInput の三つの版の状態 (知らせを止めているか)。
-    xinput1_4: xinput1_4::Xinput,
-    /// X3DAudio の状態 (何も覚えない)。
-    x3daudio1_7: x3daudio1_7::X3daudio,
-    /// uxtheme の状態 (プロセスで IsAppThemed を呼んだか)。
-    uxtheme: uxtheme::Uxtheme,
-    /// shlwapi の状態 (持たない)。
-    shlwapi: shlwapi::Shlwapi,
-    /// shell32 の状態 (尋ねたフォルダー)。
-    shell32: shell32::Shell32,
-    /// version の状態 (無い)。
-    version: version::Version,
-    /// comctl32 の状態。
-    comctl32: comctl32::Comctl32,
-    /// crypt32 の状態。
-    crypt32: crypt32::Crypt32,
-    /// dnsapi の状態。
-    dnsapi: dnsapi::Dnsapi,
-    /// imagehlp の状態。
-    imagehlp: imagehlp::Imagehlp,
-    /// msdmo の状態。
-    msdmo: msdmo::Msdmo,
-    /// rpcrt4 の状態。
-    rpcrt4: rpcrt4::Rpcrt4,
-    /// sake の C のランタイムの口の状態 (無い)。
-    crt: crt::Crt,
+    /// プロセスごとに持つ DLL の状態。
+    own: dlls::Own,
+    /// 全てのプロセスで一つの DLL の状態。
+    shared: dlls::Shared,
     /// 16 ビットのプログラムの状態。
     win16: win16::Win16,
     /// x64 のプログラムの状態。
@@ -395,8 +298,6 @@ pub struct Core {
     pub(in crate::win) start: Rights,
     /// した、DLL を読み込む動作。
     pub(in crate::win) deeds: companions::Deeds,
-    /// 組み込んだ葉の DLL。
-    pub(in crate::win) leaves: leaf::Leaves,
 }
 
 /// プロセスが起こされ方で持つ権利。
@@ -433,65 +334,16 @@ impl Windows {
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack().ok_or(End::Limit(kome::Resource::BackingBytes))?, options.code_page, libraries, Rights::default(), options.leaves),
-            user32: user32::User::new(options.screen),
-            gdi32: gdi32::Gdi::default(),
-            winmm: winmm::Winmm::new(options.speakers),
-            ddraw: ddraw::Ddraw::default(),
-            d3dcompiler: d3dcompiler::D3dcompiler::default(),
-            d2d1: d2d1::D2d1::default(),
-            d3dx9: d3dx9::D3dx9::default(),
-            d3d12: d3d12::D3d12::default(),
-            dinput8: dinput8::Dinput8::default(),
-            opengl32: opengl32::Opengl32::default(),
-            quartz: quartz::Quartz::default(),
-            windowscodecs: windowscodecs::Windowscodecs::default(),
-            dsound: dsound::Dsound::default(),
-            dxgi: dxgi::Dxgi::default(),
-            dwrite: dwrite::Dwrite::default(),
-            kernel32: kernel32::Kernel32::new(),
-            ole32: ole32::Ole32::default(),
-            oleaut32: oleaut32::Oleaut32::default(),
-            advapi32: advapi32::Advapi32::default(),
-            hid: hid::Hid,
-            psapi: psapi::Psapi,
-            winhttp: winhttp::Winhttp,
-            combase: combase::Combase,
-            shcore: shcore::Shcore,
-            gdiplus: gdiplus::Gdiplus::default(),
-            comdlg32: comdlg32::Comdlg32::default(),
-            mpr: mpr::Mpr,
-            appcore: appcore::Appcore,
-            msimg32: msimg32::Msimg32,
-            msvfw32: msvfw32::Msvfw32::default(),
-            ws2_32: ws2_32::Ws2_32::default(),
-            imm32: imm32::Imm32::default(),
-            d3d9: d3d9::D3d9::default(),
-            d3d8: d3d8::D3d8::default(),
-            msacm32: msacm32::Msacm32::default(),
-            usp10: usp10::Usp10::default(),
-            wtsapi32: wtsapi32::Wtsapi32::default(),
-            avrt: avrt::Avrt::default(),
-            xinput1_4: xinput1_4::Xinput::default(),
-            x3daudio1_7: x3daudio1_7::X3daudio,
-            uxtheme: uxtheme::Uxtheme::default(),
-            shlwapi: shlwapi::Shlwapi::default(),
-            shell32: shell32::Shell32::default(),
-            version: version::Version::default(),
-            comctl32: comctl32::Comctl32::default(),
-            crypt32: crypt32::Crypt32,
-            dnsapi: dnsapi::Dnsapi,
-            imagehlp: imagehlp::Imagehlp,
-            msdmo: msdmo::Msdmo,
-            rpcrt4: rpcrt4::Rpcrt4::default(),
-            crt: crt::Crt,
+            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack().ok_or(End::Limit(kome::Resource::BackingBytes))?, options.code_page, libraries, Rights::default()),
+            own: dlls::Own { winmm: winmm::Winmm::new(options.speakers), ..dlls::Own::default() },
+            shared: dlls::Shared { user32: user32::User::new(options.screen), ..dlls::Shared::default() },
             win16: win16::Win16::default(),
             win64: win64::Win64::default(),
             procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), options.speakers),
         };
-        win.gdi32.system = gdi32::text::system::load(program.fonts)?;
-        win.gdi32.rasters = gdi32::text::raster::Rasters::load(program.fonts, options.code_page)?;
-        win.gdi32.font_list = program.font_list;
+        win.shared.gdi32.system = gdi32::text::system::load(program.fonts)?;
+        win.shared.gdi32.rasters = gdi32::text::raster::Rasters::load(program.fonts, options.code_page)?;
+        win.shared.gdi32.font_list = program.font_list;
         kernel32::folders::system_directories(env)?;
         let command: Vec<u16> = program.command_line().encode_utf16().collect();
         let input = win.standard_input(program.stdin);

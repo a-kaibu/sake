@@ -11,16 +11,6 @@ mod needs;
 #[derive(Debug, Default)]
 pub struct Crypt32;
 
-impl crate::win::ctx::DllState for Crypt32 {
-    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
-        (&mut win.crypt32, &mut win.core)
-    }
-
-    fn of(win: &crate::win::Windows) -> &Self {
-        &win.crypt32
-    }
-}
-
 /// CRYPT_STRING_STRICT。
 const STRICT: u32 = 0x2000_0000;
 /// CRYPT_STRING_PERCENTESCAPE。

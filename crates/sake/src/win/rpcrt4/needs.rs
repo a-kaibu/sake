@@ -16,7 +16,7 @@ use super::Rpcrt4;
 #[flux_rs::spec(fn(&mut Ctx<Rpcrt4>) -> [u8; 16])]
 pub(super) fn next_guid(ctx: &mut Ctx<'_, '_, Rpcrt4>) -> [u8; 16] {
     let (win, _) = ctx.whole();
-    win.ole32.co_init.next_guid()
+    win.own.ole32.co_init.next_guid()
 }
 
 /// 既定のコードページのバイト `bytes` の、W の文字列。

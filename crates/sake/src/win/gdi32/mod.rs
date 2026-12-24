@@ -831,16 +831,6 @@ mod proofs;
 #[cfg(test)]
 mod state_tests;
 
-impl crate::win::ctx::DllState for Gdi {
-    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
-        (&mut win.gdi32, &mut win.core)
-    }
-
-    fn of(win: &crate::win::Windows) -> &Self {
-        &win.gdi32
-    }
-}
-
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 27] = [
     &api::APIS,

@@ -202,8 +202,8 @@ pub enum Whole {
     Section,
     /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
     FontFile,
-    /// 葉の DLL の読み込み (続きは [`crate::win::leaf::Leaf::settled`])。
-    Leaf(crate::win::api::Dll),
+    /// 書体の集まりに加えるファイル (GdipPrivateAddFontFile、gdiplus の font_reads)。
+    CollectionFont,
     /// ファイルのカーソル (LoadCursorFromFileA)。
     CursorFile,
     /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。

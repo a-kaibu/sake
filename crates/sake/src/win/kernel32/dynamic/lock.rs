@@ -46,20 +46,20 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 合図を作った後で止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, LoaderResume) -> Result<Option<Reply>, End>)]
     pub(in crate::win) fn loader_enter(&mut self, env: &mut Env<'_>, thread: ThreadId, resume: LoaderResume) -> Result<Option<Reply>, End> {
-        let held = self.kernel32.loader.lock.owner;
+        let held = self.own.kernel32.loader.lock.owner;
         let (depth, mine) = held.map_or((0, false), |owner| (owner.depth, owner.thread == thread));
         if depth == 0 || mine {
             let depth = entered(depth, mine).ok_or(state("ローダの錠の深さがあふれた"))?;
-            self.kernel32.loader.lock.owner = Some(Owner { thread, depth });
+            self.own.kernel32.loader.lock.owner = Some(Owner { thread, depth });
             return Ok(None);
         }
-        let waiting = self.kernel32.loader.lock.waiting.checked_add(1).ok_or(state("ローダの錠を待つスレッドの数があふれた"))?;
+        let waiting = self.own.kernel32.loader.lock.waiting.checked_add(1).ok_or(state("ローダの錠を待つスレッドの数があふれた"))?;
         let wake = self.loader_wake(env)?;
         // 残った合図 (起こしたスレッドが待たずに終わった) は受け取ってから待ち直す。
         for _ in 0..2 {
             match or_limit(env.kernel.wait(thread, &[wake], WaitMode::Any, Deadline::Never, Interruptible::No))?.map_err(End::Limit)? {
                 WaitStart::Blocked => {
-                    self.kernel32.loader.lock.waiting = waiting;
+                    self.own.kernel32.loader.lock.waiting = waiting;
                     return Ok(Some(Reply::Block(Pending::Loader { resume })));
                 }
                 WaitStart::Done(_) => {}
@@ -77,12 +77,12 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 合図を作れないと分かった所で止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env) -> Result<ObjectId, End>)]
     fn loader_wake(&mut self, env: &mut Env<'_>) -> Result<ObjectId, End> {
-        let known = self.kernel32.loader.lock.wake;
+        let known = self.own.kernel32.loader.lock.wake;
         if let Some(wake) = known {
             return Ok(wake);
         }
         let wake = or_limit(env.kernel.create_object(self.core.process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
-        self.kernel32.loader.lock.wake = Some(wake);
+        self.own.kernel32.loader.lock.wake = Some(wake);
         Ok(wake)
     }
 
@@ -95,7 +95,7 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 空けた後で合図を送れずに止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<(), End>)]
     pub(in crate::win) fn loader_leave(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
-        let lock = &mut self.kernel32.loader.lock;
+        let lock = &mut self.own.kernel32.loader.lock;
         let owner = lock.owner.filter(|owner| owner.thread == thread).ok_or(state("持っていないローダの錠から出た"))?;
         lock.owner = match owner.depth.checked_sub(1) {
             Some(0) | None => None,
@@ -107,7 +107,7 @@ impl Windows {
     /// 空いた錠を待つスレッドがあれば、一つを起こす。
     #[flux_rs::spec(fn(&Self, &mut Env) -> Result<(), End>)]
     fn loader_pass(&self, env: &mut Env<'_>) -> Result<(), End> {
-        let lock = &self.kernel32.loader.lock;
+        let lock = &self.own.kernel32.loader.lock;
         if lock.owner.is_none()
             && lock.waiting != 0
             && let Some(wake) = lock.wake
@@ -120,7 +120,7 @@ impl Windows {
     /// 錠を待っていたスレッドが、起こされたか終わったので、待つ数から外す。
     #[flux_rs::spec(fn(&mut Self) -> Result<(), End>)]
     pub(in crate::win) fn loader_waited(&mut self) -> Result<(), End> {
-        let lock = &mut self.kernel32.loader.lock;
+        let lock = &mut self.own.kernel32.loader.lock;
         lock.waiting = lock.waiting.checked_sub(1).ok_or(state("ローダの錠を待つスレッドが無い"))?;
         Ok(())
     }
@@ -132,7 +132,7 @@ impl Windows {
         if !alive {
             return Ok(());
         }
-        if self.kernel32.loader.lock.owner.is_some_and(|owner| owner.thread == thread) {
+        if self.own.kernel32.loader.lock.owner.is_some_and(|owner| owner.thread == thread) {
             return Err(crate::win::api::unsupported("ExitThread", crate::win::cases::Kernel32Case::ThreadEndedInDllMain));
         }
         self.loader_pass(env)

@@ -23,9 +23,7 @@ mod reflect;
 pub(in crate::win) mod task;
 pub mod vtables;
 
-use crate::win::ctx::DllState;
 use crate::win::ole32::com::Counted;
-use crate::win::{Core, Windows};
 
 use self::blob::Blob;
 
@@ -36,16 +34,6 @@ pub struct D3dcompiler {
     blobs: Counted<Blob>,
     /// 作った反映。
     reflections: reflect::Reflections,
-}
-
-impl DllState for D3dcompiler {
-    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
-        (&mut win.d3dcompiler, &mut win.core)
-    }
-
-    fn of(win: &Windows) -> &Self {
-        &win.d3dcompiler
-    }
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::D3dcompiler`] の [`crate::win::api::Dll::tables`])。win/d3dcompiler/ の下の `static APIS` を全て並べる。

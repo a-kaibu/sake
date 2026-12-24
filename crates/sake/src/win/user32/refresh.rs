@@ -71,7 +71,7 @@ impl Windows {
     /// - 後: 前に呼んでから書き換えの時刻が来ていれば、DC を返していないウィンドウの面も、描いたものは全てホストへの出力に足した。来ていなければ何もしない @test(a_window_drawn_through_a_kept_dc_reaches_the_host)
     /// - 変える: self, env
     pub(crate) fn refresh(&mut self, env: &mut Env<'_>) -> Refreshed {
-        let user = &mut self.user32;
+        let user = &mut self.shared.user32;
         if !user.refresh.pass(env.kernel.now().nanos()) {
             return Refreshed(());
         }
@@ -88,7 +88,7 @@ impl Windows {
     /// - 拒む: 前に見せてから描いた面が無ければ `None`
     /// - 後: 次の画面の書き換えの時刻 @test(a_window_drawn_through_a_kept_dc_reaches_the_host)
     pub(crate) fn next_refresh(&self, Refreshed(()): Refreshed) -> Option<Instant> {
-        self.user32.unshown().next().map(|_| Instant::from_nanos(self.user32.refresh.next()))
+        self.shared.user32.unshown().next().map(|_| Instant::from_nanos(self.shared.user32.refresh.next()))
     }
 }
 

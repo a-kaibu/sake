@@ -62,5 +62,5 @@ pub(super) fn close_buffer(ctx: &mut Ctx<'_, '_, Uxtheme>, closed: Buffer) -> Re
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn is_dc(ctx: &Ctx<'_, '_, Uxtheme>, dc: u32) -> bool {
-    ctx.view().gdi32.dc_ref(crate::win::gdi32::Hgdi(dc)).is_some()
+    ctx.view().shared.gdi32.dc_ref(crate::win::gdi32::Hgdi(dc)).is_some()
 }

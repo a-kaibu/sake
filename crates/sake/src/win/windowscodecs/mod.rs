@@ -33,10 +33,8 @@ use std::collections::BTreeMap;
 
 use kome::IoId;
 
-use crate::win::ctx::DllState;
 use crate::win::ole32::com::Counted;
 use crate::win::ole32::shared::SharedObjects;
-use crate::win::{Core, Windows};
 
 /// windowscodecs.dll の状態。
 #[derive(Debug, Default)]
@@ -81,16 +79,6 @@ enum Listed {
     Converters,
     /// 知らない形式を探して、全てを読んだ。
     Everything,
-}
-
-impl DllState for Windowscodecs {
-    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
-        (&mut win.windowscodecs, &mut win.core)
-    }
-
-    fn of(win: &Windows) -> &Self {
-        &win.windowscodecs
-    }
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Windowscodecs`] の [`crate::win::api::Dll::tables`])。win/windowscodecs/ の下の `static APIS` を全て並べる。

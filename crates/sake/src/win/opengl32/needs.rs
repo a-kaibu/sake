@@ -35,18 +35,18 @@ pub(super) fn aim(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi) -> Aim {
 /// # 契約
 /// - 後: gdi32 の DC の表と user32 のウィンドウの表から、使える DC か、消した DC か、DC でないか @test(sake::guests pixopen::the_default_host_matches_windows)
 pub(in crate::win) fn aim_of(win: &Windows, dc: Hgdi) -> Aim {
-    let Some(held) = win.gdi32.dc_ref(dc) else {
-        return if win.gdi32.is_dead_dc(dc) { Aim::Ended } else { Aim::NotDc };
+    let Some(held) = win.shared.gdi32.dc_ref(dc) else {
+        return if win.shared.gdi32.is_dead_dc(dc) { Aim::Ended } else { Aim::NotDc };
     };
     match held.surface() {
-        Surface::Window(hwnd) => match win.user32.window(hwnd.0) {
+        Surface::Window(hwnd) => match win.shared.user32.window(hwnd.0) {
             Some(window) => Aim::Live { target: Target::Window(hwnd), depth: 32, size: window.client.size() },
             None => Aim::Ended,
         },
         Surface::Screen => Aim::Live { target: Target::Screen, depth: 32, size: screen_size(win) },
         Surface::Bitmap(bitmap) => {
-            let depth = win.gdi32.dib_of(held).map_or(1, |dib| u32::from(dib.layout.depth().bits()));
-            Aim::Live { target: Target::Memory(dc), depth, size: win.gdi32.bitmap(bitmap).map_or((1, 1), crate::win::gdi32::Bitmap::size) }
+            let depth = win.shared.gdi32.dib_of(held).map_or(1, |dib| u32::from(dib.layout.depth().bits()));
+            Aim::Live { target: Target::Memory(dc), depth, size: win.shared.gdi32.bitmap(bitmap).map_or((1, 1), crate::win::gdi32::Bitmap::size) }
         }
     }
 }
@@ -56,7 +56,7 @@ pub(in crate::win) fn aim_of(win: &Windows, dc: Hgdi) -> Aim {
 /// # 契約
 /// - 後: 5-6-5 の DIB はその成分、番号の形式は DC の選ぶ論理パレットの色 @test(sake::guests gldib::the_default_host_matches_windows)
 pub(super) fn cells(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi, format: Format) -> Cells {
-    let gdi = &ctx.view().gdi32;
+    let gdi = &ctx.view().shared.gdi32;
     let held = gdi.dc_ref(dc);
     let six = held.and_then(|held| gdi.dib_of(held)).is_some_and(|dib| dib.layout.depth() == Depth::Rgb565);
     let entries = held.filter(|_| indexed(format)).and_then(|held| gdi.palette(held.palette)).unwrap_or(&[]);
@@ -106,7 +106,7 @@ pub(super) fn put_target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str
 ///
 /// 篩型で絞らない: どの値でも (受け取って写すだけ)
 const fn screen_size(win: &Windows) -> (u32, u32) {
-    let (width, height) = win.user32.desktop.screen.size();
+    let (width, height) = win.shared.user32.desktop.screen.size();
     (width.unsigned_abs(), height.unsigned_abs())
 }
 
@@ -126,7 +126,7 @@ pub(super) fn text_address(ctx: &mut Ctx<'_, '_, Opengl32>, text: GlString) -> R
         for text in GlString::ALL {
             let bytes = [text.text().as_bytes(), &[0]].concat();
             write_bytes(process, env, at, &bytes).or_none()?.ok_or(state("確保したばかりの領域に書けない"))?;
-            win.opengl32.texts.push((*text, at));
+            win.own.opengl32.texts.push((*text, at));
             at = u32::try_from(bytes.len()).ok().and_then(|len| at.checked_add(len)).ok_or(state("文字列の番地が 32 ビットを超える"))?;
         }
     }

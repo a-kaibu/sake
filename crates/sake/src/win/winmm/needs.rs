@@ -61,17 +61,17 @@ pub(super) fn spawn_service(ctx: &mut Ctx<'_, '_, Winmm>, service: Service, para
 
 /// ウィンドウ `hwnd` があるか。
 pub(super) fn window_exists(ctx: &Ctx<'_, '_, Winmm>, hwnd: Hwnd) -> bool {
-    ctx.view().user32.window(hwnd.0).is_some()
+    ctx.view().shared.user32.window(hwnd.0).is_some()
 }
 
 /// ウィンドウ `hwnd` の持ち主のスレッドへ、今の時刻とカーソルの位置でメッセージを積む。無いウィンドウなら何もしない。
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Hwnd, u32, u32, u32) -> Result<(), End>)]
 pub(super) fn post_to_window(ctx: &mut Ctx<'_, '_, Winmm>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<(), End> {
     let (win, env) = ctx.whole();
-    let Some(owner) = win.user32.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
+    let Some(owner) = win.shared.user32.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
     let time = TickCount::at(env.kernel.now());
-    let pt = win.user32.desktop.cursor;
-    crate::win::user32::msg::post(&mut win.user32, env, owner, Message { hwnd: hwnd.0, message, wparam, lparam, time, pt })
+    let pt = win.shared.user32.desktop.cursor;
+    crate::win::user32::msg::post(&mut win.shared.user32, env, owner, Message { hwnd: hwnd.0, message, wparam, lparam, time, pt })
 }
 
 /// 動画のファイルの関数 `api` の名前の引数 `name` を読み、kernel32 の今のディレクトリから記憶域の道筋にする。
@@ -129,7 +129,7 @@ pub(super) fn command_text(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, text
 ///
 /// 篩型で絞らない: 名前はどの長さでも (kernel32 へ渡すだけ)
 pub(super) fn wave_file(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, name: &str) -> Result<(HostPath, String), End> {
-    let current = &ctx.view().kernel32.current_dir;
+    let current = &ctx.view().own.kernel32.current_dir;
     let units: Vec<u16> = name.encode_utf16().collect();
     let refused = |error: PathError| match error {
         PathError::Guest(_) => unsupported(api, WinmmCase::BrokenWaveFile),
@@ -206,7 +206,7 @@ pub(super) fn read_movie(ctx: &mut Ctx<'_, '_, Winmm>, path: &HostPath) -> Resul
 ///
 /// 篩型で絞らない: 大きさはどの値でも (読むだけ)
 pub(super) fn client_size(ctx: &Ctx<'_, '_, Winmm>, target: Hwnd) -> Option<(u32, u32)> {
-    screen::client_size(&ctx.view().user32, target)
+    screen::client_size(&ctx.view().shared.user32, target)
 }
 
 /// `target` の子に、スレッド `owner` の映すウィンドウを作る (user32 の [`screen::open`])。

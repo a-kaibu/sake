@@ -477,7 +477,7 @@ fn on_screen(screen: Screen, x: i32, y: i32) -> Point {
 /// - 失敗: 変えうる env, win — [`inject_event`] の失敗 @test(the_input_scenario_matches_windows)
 pub fn inject(win: &mut crate::win::Windows, env: &mut Env<'_>, event: InputEvent) -> Result<(), End> {
     win.quiet_ended(env)?;
-    inject_event(&mut win.user32, env, event, Origin::Device)
+    inject_event(&mut win.shared.user32, env, event, Origin::Device)
 }
 
 /// 入力の機器の出来事一つを処理する。

@@ -167,7 +167,7 @@ impl Windows {
         let tail: Vec<u8> = kernel::arguments(&encoded(command)?);
         psp.get_mut(0x80..).ok_or(state("PSP"))?.iter_mut().zip(core::iter::once(u8::try_from(tail.len()).map_err(|_| state("引数の長さ"))?).chain(tail).chain([0x0D])).for_each(|(to, from)| *to = from);
         // 環境: 変数の並びの後ろに、個数 1 と実行ファイルのパス。PSP の 0x2C にそのセレクター。
-        let mut environment = self.kernel32.environment.block();
+        let mut environment = self.own.kernel32.environment.block();
         environment.extend([1, 0]);
         environment.extend(encoded(&exe_path.encode_utf16().collect::<Vec<u16>>())?);
         environment.push(0);

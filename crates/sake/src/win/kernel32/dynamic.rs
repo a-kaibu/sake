@@ -111,18 +111,18 @@ impl Windows {
     pub(in crate::win) fn imported_table(&mut self, module: &str) {
         let stem = module_stem(&compared(module)).to_owned();
         if let Some(&(_, companion, companion_path)) = KEPT.iter().find(|(kept, _, _)| *kept == stem) {
-            let other = self.kernel32.table_modules.entry(companion.to_owned()).or_default();
+            let other = self.own.kernel32.table_modules.entry(companion.to_owned()).or_default();
             if !other.imported && other.loads == 0 {
                 other.path = Some(companion_path.to_owned());
             }
             other.imported = true;
         }
         if brings_user32(&stem) {
-            keep_user32(&mut self.kernel32.table_modules);
+            keep_user32(&mut self.own.kernel32.table_modules);
         }
-        together::keep_stays(&mut self.kernel32.table_modules, &stem);
-        forwarding::keep(&mut self.kernel32.table_modules, &stem);
-        let module = self.kernel32.table_modules.entry(stem).or_default();
+        together::keep_stays(&mut self.own.kernel32.table_modules, &stem);
+        forwarding::keep(&mut self.own.kernel32.table_modules, &stem);
+        let module = self.own.kernel32.table_modules.entry(stem).or_default();
         module.imported = true;
         module.resolved = true;
     }
@@ -134,7 +134,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
     pub(in crate::win) fn table_loaded(&self, stem: &str) -> bool {
-        self.kernel32.loaded(stem)
+        self.own.kernel32.loaded(stem)
     }
 
     /// 読み込んだ表の DLL のハンドル (初めてならページを置く)。読み込んでいなければ `None`。
@@ -167,11 +167,11 @@ impl Windows {
     /// 篩型で絞らない: 返す番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str) -> Result<u32, End>)]
     pub(in crate::win) fn table_page(&mut self, env: &mut Env<'_>, stem: &str) -> Result<u32, End> {
-        if let Some(base) = self.kernel32.table_modules.get(stem).and_then(|module| module.base) {
+        if let Some(base) = self.own.kernel32.table_modules.get(stem).and_then(|module| module.base) {
             return Ok(base);
         }
         let page = self.place_table_header(env)?.map_err(End::Limit)?.get();
-        self.kernel32.table_modules.entry(stem.to_owned()).or_default().base = Some(page);
+        self.own.kernel32.table_modules.entry(stem.to_owned()).or_default().base = Some(page);
         Ok(page)
     }
 
@@ -183,7 +183,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(in crate::win) fn table_named(&self, base: u32) -> Option<String> {
-        self.kernel32.table_modules.iter().find(|(_, module)| module.base == Some(base)).map(|(stem, _)| stem.clone())
+        self.own.kernel32.table_modules.iter().find(|(_, module)| module.base == Some(base)).map(|(stem, _)| stem.clone())
     }
 
     /// ハンドル `base` の読み込んだ表の DLL の、Windows が覚えているパス。
@@ -194,9 +194,9 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(in crate::win) fn table_path(&self, base: u32) -> TablePath<'_> {
-        match self.kernel32.table_modules.iter().find(|(_, module)| module.base == Some(base)) {
+        match self.own.kernel32.table_modules.iter().find(|(_, module)| module.base == Some(base)) {
             Some((_, TableModule { path: Some(path), imported, loads, .. })) if *imported || *loads != 0 => TablePath::Known(path),
-            Some((stem, _)) if !self.table_loaded(stem) && self.companion(stem) => match together::brought(&self.kernel32.table_modules, stem) {
+            Some((stem, _)) if !self.table_loaded(stem) && self.companion(stem) => match together::brought(&self.own.kernel32.table_modules, stem) {
                 Some(path) => TablePath::Known(path),
                 None => TablePath::Unmeasured,
             },
@@ -630,8 +630,8 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hinstance,
     }
     let symbol = named_ordinal(&stem, symbol);
     let (found, text, unmeasured) = match &symbol {
-        Symbol::Name(text) => (table_symbol(ctx.core().leaves, &stem, text), text.clone(), unsupported(API, Kernel32Case::ExportsUnmeasured)),
-        Symbol::Ordinal(ordinal) => (nameless_symbol(ctx.core().leaves, &stem, *ordinal), format!("#{ordinal}"), unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),
+        Symbol::Name(text) => (table_symbol(&stem, text), text.clone(), unsupported(API, Kernel32Case::ExportsUnmeasured)),
+        Symbol::Ordinal(ordinal) => (nameless_symbol(&stem, *ordinal), format!("#{ordinal}"), unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),
     };
     let target = match found {
         Lookup::Api(spec) => GateTarget::Api(spec),
@@ -666,11 +666,11 @@ enum Lookup<S> {
 /// # 契約
 /// - 後: Windows が export し互換層の表に在れば `Api`、互換層に無ければ `Missing`、Windows が export しなければ `Absent`、
 ///   export を測っていない DLL は `Unmeasured` @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
-fn table_symbol(leaves: crate::win::leaf::Leaves, stem: &str, name: &str) -> Lookup<&'static Api> {
+fn table_symbol(stem: &str, name: &str) -> Lookup<&'static Api> {
     let symbol = Symbol::Name(name.to_owned());
     let own = crate::win::api::Dll::named(stem);
     let served = if stem == "kernelbase" { Some(crate::win::api::Dll::Kernel32) } else { own };
-    let spec = served.and_then(|dll| leaves.find_symbol(dll, &symbol));
+    let spec = served.and_then(|dll| dll.find_symbol(&symbol));
     // sake の DLL は Windows に無く、互換層の表がそのまま export。
     let exported = match own {
         Some(crate::win::api::Dll::Sake) => Some(spec.is_some()),

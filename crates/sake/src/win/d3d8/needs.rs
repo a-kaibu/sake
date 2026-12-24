@@ -20,7 +20,7 @@ use super::D3d8;
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 pub(super) fn client_area(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<(u32, u32)> {
-    ctx.view().user32.window(hwnd).map(|window| window.client.size())
+    ctx.view().shared.user32.window(hwnd).map(|window| window.client.size())
 }
 
 /// ウィンドウ `hwnd` が見えているか。
@@ -32,7 +32,7 @@ pub(super) fn client_area(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<(u32, u3
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 pub(super) fn shown(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<bool> {
-    ctx.view().user32.window(hwnd).map(|window| window.visible)
+    ctx.view().shared.user32.window(hwnd).map(|window| window.visible)
 }
 
 /// ウィンドウ `hwnd` のクライアント領域の画素を `pixels` にして、ホストへ見せる (user32 の描画)。
@@ -43,8 +43,8 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, D3d8>, hwnd: u32, pixels: Vec<u8>) -> R
         *surface = pixels;
         Ok::<(), End>(())
     };
-    win.user32.draw(Hwnd(hwnd), replace).ok_or(state("表へ出すウィンドウが無い"))??;
-    crate::win::user32::paint::present(&mut win.user32, env, Hwnd(hwnd));
+    win.shared.user32.draw(Hwnd(hwnd), replace).ok_or(state("表へ出すウィンドウが無い"))??;
+    crate::win::user32::paint::present(&mut win.shared.user32, env, Hwnd(hwnd));
     Ok(())
 }
 
@@ -75,7 +75,7 @@ pub(super) fn use_single_precision(ctx: &mut Ctx<'_, '_, D3d8>) -> Result<(), En
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, Cursor) -> Result<Hcursor, End>)]
 pub(super) fn insert_cursor(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, cursor: Cursor) -> Result<Hcursor, End> {
     let (win, _) = ctx.whole();
-    win.user32.cursors.insert(cursor).ok_or(unsupported(api, User32Case::CursorHandlesExhausted))
+    win.shared.user32.cursors.insert(cursor).ok_or(unsupported(api, User32Case::CursorHandlesExhausted))
 }
 
 /// カーソル `cursor` を DestroyCursor と同じに消す。
@@ -86,7 +86,7 @@ pub(super) fn insert_cursor(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, curs
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, Hcursor))]
 pub(super) fn destroy_cursor(ctx: &mut Ctx<'_, '_, D3d8>, cursor: Hcursor) {
     let (win, _) = ctx.whole();
-    win.user32.cursors.destroy(cursor);
+    win.shared.user32.cursors.destroy(cursor);
 }
 
 /// 呼び出したスレッドの今のカーソル。
@@ -95,7 +95,7 @@ pub(super) fn destroy_cursor(ctx: &mut Ctx<'_, '_, D3d8>, cursor: Hcursor) {
 /// - 拒む: 今のカーソルが NULL なら `None`
 /// - 後: GetCursor の答え @test(sake::guests d3d8cursor::the_default_host_matches_windows)
 pub(super) fn current_cursor(ctx: &Ctx<'_, '_, D3d8>) -> Option<Hcursor> {
-    ctx.view().user32.cursors.of(ctx.thread())
+    ctx.view().shared.user32.cursors.of(ctx.thread())
 }
 
 /// 呼び出したスレッドの今のカーソルを `cursor` (`None` なら NULL) にする。
@@ -107,7 +107,7 @@ pub(super) fn current_cursor(ctx: &Ctx<'_, '_, D3d8>) -> Option<Hcursor> {
 pub(super) fn select_cursor(ctx: &mut Ctx<'_, '_, D3d8>, cursor: Option<Hcursor>) {
     let thread = ctx.thread();
     let (win, _) = ctx.whole();
-    win.user32.cursors.select(thread, cursor);
+    win.shared.user32.cursors.select(thread, cursor);
 }
 
 /// ポインタを画面の `at` へ動かす。
@@ -122,7 +122,7 @@ pub(super) fn select_cursor(ctx: &mut Ctx<'_, '_, D3d8>, cursor: Option<Hcursor>
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (i32, i32)) -> Result<(), End>)]
 pub(super) fn point_at(ctx: &mut Ctx<'_, '_, D3d8>, (x, y): (i32, i32)) -> Result<(), End> {
     let (win, env) = ctx.whole();
-    crate::win::user32::input::place(&mut win.user32, env, x, y)
+    crate::win::user32::input::place(&mut win.shared.user32, env, x, y)
 }
 
 /// 大きさ `size` の画面の画素 (青・緑・赤・0 の並び、上の行から)。
@@ -134,5 +134,5 @@ pub(super) fn point_at(ctx: &mut Ctx<'_, '_, D3d8>, (x, y): (i32, i32)) -> Resul
 /// 篩型で絞らない: 大きさはどの値でも (画素を並べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Vec<u8>)]
 pub(super) fn screen(ctx: &mut Ctx<'_, '_, D3d8>, size: (u32, u32)) -> Vec<u8> {
-    ctx.whole().0.user32.screen_pixels(size)
+    ctx.whole().0.shared.user32.screen_pixels(size)
 }

@@ -150,7 +150,7 @@ pub(super) fn bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> {
 pub(in crate::win) fn apartments_ended(win: &mut Windows) {
     let named = win.table_loaded("windowscodecs");
     let leaves = win.core.deeds.unload_codecs(named);
-    let codecs = &mut win.windowscodecs;
+    let codecs = &mut win.own.windowscodecs;
     codecs.readers = Readers::default();
     if leaves {
         *codecs = Windowscodecs { stirred: codecs.stirred, ..Windowscodecs::default() };

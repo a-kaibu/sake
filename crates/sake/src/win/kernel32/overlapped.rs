@@ -605,7 +605,7 @@ fn finish(ctx: &mut Ctx<'_, '_, Kernel32>, overlap: &Overlap, status: Status, do
 /// - 失敗: 変えうる win, env — 覚えを消した後で放せずに止まる
 pub(in crate::win) fn abandon(win: &mut crate::win::Windows, env: &mut crate::win::Env<'_>, io: IoId, alive: bool) -> Result<(), End> {
     win.core.transfers.remove(&io);
-    let Some(overlap) = win.kernel32.overlaps.remove(&io) else { return Ok(()) };
+    let Some(overlap) = win.own.kernel32.overlaps.remove(&io) else { return Ok(()) };
     if overlap.settled.is_none() {
         win.core.files.end_at(overlap.file, overlap.start, 0, None, false, env.host);
     }

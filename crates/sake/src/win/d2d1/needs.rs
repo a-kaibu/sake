@@ -15,7 +15,7 @@ use crate::win::user32::Hwnd;
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn client_size(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> Option<[u32; 2]> {
-    let (width, height) = ctx.view().user32.window(hwnd)?.client.size();
+    let (width, height) = ctx.view().shared.user32.window(hwnd)?.client.size();
     Some([width, height])
 }
 
@@ -26,7 +26,7 @@ pub(super) fn client_size(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> Option<[u32; 2]
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn window_shown(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> bool {
-    ctx.view().user32.window(hwnd).is_some_and(|window| window.visible)
+    ctx.view().shared.user32.window(hwnd).is_some_and(|window| window.visible)
 }
 
 /// ウィンドウ `hwnd` のクライアント領域の画素を `pixels` にしてホストへ見せる。
@@ -41,11 +41,11 @@ pub(super) fn window_shown(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> bool {
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, Vec<u8>) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D2d1>, hwnd: u32, pixels: Vec<u8>) -> Result<(), End> {
-    if !ctx.view().user32.window(hwnd).ok_or(state("画素を見せるウィンドウが無い"))?.visible {
+    if !ctx.view().shared.user32.window(hwnd).ok_or(state("画素を見せるウィンドウが無い"))?.visible {
         return Ok(());
     }
     let (win, env) = ctx.whole();
-    crate::win::user32::paint::draw_over(&mut win.user32, env, Hwnd(hwnd), |surface| {
+    crate::win::user32::paint::draw_over(&mut win.shared.user32, env, Hwnd(hwnd), |surface| {
         *surface = pixels;
         Ok(())
     })

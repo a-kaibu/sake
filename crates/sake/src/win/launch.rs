@@ -26,9 +26,8 @@ impl Core {
     ///   モジュールも無い核 (起こされ方の権利は `start`)。スレッドのスタックの大きさはイメージの `stack` で決まる @test(sake::guests childproc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と大きさはどの値でも (覚えるだけ)
-    pub(super) fn fresh(process: ProcessId, [pid, parent_pid]: [u32; 2], stack: crate::pe::StackSizes, code_page: crate::run::CodePage, libraries: modules::Libraries, start: super::Rights, leaves: super::leaf::Leaves) -> Core {
+    pub(super) fn fresh(process: ProcessId, [pid, parent_pid]: [u32; 2], stack: crate::pe::StackSizes, code_page: crate::run::CodePage, libraries: modules::Libraries, start: super::Rights) -> Core {
         Core {
-            leaves,
             process,
             pid,
             parent_pid,
@@ -96,7 +95,7 @@ impl Windows {
     pub(super) fn standard_input(&mut self, stdin: crate::run::Stdin<'_>) -> Object {
         match stdin {
             crate::run::Stdin::Nul => Object::Null,
-            crate::run::Stdin::Pipe(bytes) => Object::Pipe(self.kernel32.pipes.finished_input(bytes)),
+            crate::run::Stdin::Pipe(bytes) => Object::Pipe(self.own.kernel32.pipes.finished_input(bytes)),
         }
     }
 
@@ -135,10 +134,10 @@ impl Windows {
         self.place_process_text(env, exe_path, command)?.map_err(End::Limit)?;
 
         let streams = [input, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
-        for (slot, object) in self.kernel32.std_handles.iter_mut().zip(streams) {
+        for (slot, object) in self.own.kernel32.std_handles.iter_mut().zip(streams) {
             *slot = self.core.handles.insert(object).ok_or(state("ハンドルの数値"))?;
         }
-        peb::fill(self.core.process, env, peb::NARROW, environment, base, self.kernel32.std_handles)?;
+        peb::fill(self.core.process, env, peb::NARROW, environment, base, self.own.kernel32.std_handles)?;
         Ok(environment)
     }
 
@@ -157,7 +156,7 @@ impl Windows {
         let (preferred, tls) = (image.preferred_base.wide(), image.tls);
         self.core.image_resources = user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         self.core.image_size = image.size();
-        self.kernel32.console.begin(image.subsystem, &mut self.kernel32.consoles, self.core.code_page);
+        self.own.kernel32.console.begin(image.subsystem, &mut self.own.kernel32.consoles, self.core.code_page);
         self.core.image_exports = core::mem::take(&mut image.exports);
         // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
         self.core.modules.reserve_exact(needed.len().saturating_add(1));
@@ -244,7 +243,7 @@ impl Windows {
     /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, kome::IoId, crate::svc::files::FileKey, kome::IoOutcome, &[u8]) -> Result<super::Answered, End>)]
     pub(super) fn launch_settled(&mut self, env: &mut Env<'_>, io: kome::IoId, file: crate::svc::files::FileKey, outcome: kome::IoOutcome, data: &[u8]) -> Result<super::Answered, End> {
-        let launch = super::kernel32::child::take_launch(&mut self.kernel32, io)?;
+        let launch = super::kernel32::child::take_launch(&mut self.own.kernel32, io)?;
         let api = launch.answer.api();
         let expected = self.core.files.length(file).ok_or(state("読んでいる実行ファイルが表に無い"))?;
         let bytes = super::kernel32::file::whole_bytes(outcome, expected, data)?.ok_or(unsupported(api, Kernel32Case::UnopenableExecutable))?;
@@ -257,14 +256,14 @@ impl Windows {
         super::kernel32::vm::block_unusable(env, process)?;
         let pid = self.procs.next_pid;
         self.procs.next_pid = pid.checked_add(super::PROCESS_ID_STRIDE).ok_or(End::Limit(kome::Resource::HostMemory))?;
-        let core = Core::fresh(process, [pid, self.core.pid], image.stack, self.core.code_page, modules::libraries(&[]), super::Rights { elevated: launch.elevated }, self.core.leaves);
-        let (current_dir, environment, console) = (self.kernel32.current_dir.clone(), self.kernel32.environment.inherited(), self.kernel32.console.inherited());
+        let core = Core::fresh(process, [pid, self.core.pid], image.stack, self.core.code_page, modules::libraries(&[]), super::Rights { elevated: launch.elevated });
+        let (current_dir, environment, console) = (self.own.kernel32.current_dir.clone(), self.own.kernel32.environment.inherited(), self.own.kernel32.console.inherited());
 
         let mut parked = super::procs::Parked::fresh(core, self.procs.speakers);
         self.exchange(&mut parked);
-        self.kernel32.current_dir = current_dir;
-        self.kernel32.environment = environment;
-        self.kernel32.console = console;
+        self.own.kernel32.current_dir = current_dir;
+        self.own.kernel32.environment = environment;
+        self.own.kernel32.console = console;
         let loaded = self.load_process(env, image, launch.exe_path, &launch.command, Object::Null);
         let thread_id = super::main_thread_id(pid);
         let thread_exit = self.core.records.exit(thread_id);

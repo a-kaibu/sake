@@ -142,7 +142,7 @@ pub(super) fn table_named(ctx: &Ctx<'_, '_, Kernel32>, base: u32) -> Option<Stri
 /// - 変える: ctx
 pub(super) fn unload_table(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str) {
     if stem == crate::win::api::Dll::Opengl32.name() {
-        ctx.whole().0.opengl32.unload();
+        ctx.whole().0.own.opengl32.unload();
     }
 }
 
