@@ -4,6 +4,7 @@
 //! 切り替えで替わるのは、レジスタ、スタックの範囲と例外の登録 (スレッド環境の欄)、FLS の欄と、互換層がゲストの関数を呼んで
 //! いる途中の続き。最後のエラーと TLS はスレッドに残る。測った決まりは docs/measured/kernel32.md のファイバーの章。
 
+use crate::win::args::{DataLength, Flags};
 use std::collections::BTreeMap;
 
 use kome::ThreadId;
@@ -26,14 +27,14 @@ use crate::win::{Env, Frame, GATE_FIRST, NO_HANDLER, Reply, TEB_EXCEPTION_LIST, 
 
 /// ファイバーの関数。
 pub static APIS: [Api; 8] = [
-    api!(Kernel32, "ConvertThreadToFiber", convert_thread_to_fiber),
-    api!(Kernel32, "ConvertThreadToFiberEx", convert_thread_to_fiber_ex),
-    api!(Kernel32, "ConvertFiberToThread", convert_fiber_to_thread),
-    api!(Kernel32, "CreateFiber", create_fiber),
-    api!(Kernel32, "CreateFiberEx", create_fiber_ex),
-    api!(Kernel32, "DeleteFiber", delete_fiber),
-    api!(Kernel32, "SwitchToFiber", switch_to_fiber),
-    api!(Kernel32, "IsThreadAFiber", is_thread_a_fiber),
+    api!(Kernel32, "ConvertThreadToFiber", typed convert_thread_to_fiber),
+    api!(Kernel32, "ConvertThreadToFiberEx", typed convert_thread_to_fiber_ex),
+    api!(Kernel32, "ConvertFiberToThread", typed convert_fiber_to_thread),
+    api!(Kernel32, "CreateFiber", typed create_fiber),
+    api!(Kernel32, "CreateFiberEx", typed create_fiber_ex),
+    api!(Kernel32, "DeleteFiber", typed delete_fiber),
+    api!(Kernel32, "SwitchToFiber", typed switch_to_fiber),
+    api!(Kernel32, "IsThreadAFiber", typed is_thread_a_fiber),
 ];
 
 /// スレッド環境の、今のファイバー (NT_TIB の FiberData) の場所。
@@ -318,9 +319,9 @@ fn show_current(ctx: &mut Ctx<'_, '_, Kernel32>, value: u32) -> Result<(), End> 
 /// - 失敗: 変えうる ctx — 記録を取った後で止まる
 ///
 /// 篩型で絞らない: 引数はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn convert_thread_to_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, (parameter,): (u32,)) -> Result<Reply, End> {
-    convert_thread_to_fiber_ex(ctx, (parameter, 0))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn convert_thread_to_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, (parameter,): (Va,)) -> Result<Reply, End> {
+    convert_thread_to_fiber_ex(ctx, (parameter, Flags(0)))
 }
 
 /// # 契約
@@ -330,14 +331,14 @@ fn convert_thread_to_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, (parameter,): (u32,)
 /// - 失敗: 変えうる ctx — 記録を取った後で止まる
 ///
 /// 篩型で絞らない: 引数はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn convert_thread_to_fiber_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (parameter, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
+fn convert_thread_to_fiber_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (parameter, flags): (Va, Flags)) -> Result<Reply, End> {
     let thread = ctx.thread();
-    let keeps = match converts(ctx.dll().fibers.current(thread), flags) {
+    let keeps = match converts(ctx.dll().fibers.current(thread), flags.0) {
         Ok(keeps) => keeps,
         Err(error) => return ctx.fail(error, 0),
     };
-    let Some(made) = record(ctx, parameter)? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
+    let Some(made) = record(ctx, parameter.get())? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
     show_current(ctx, made)?;
     let fibers = &mut ctx.dll_mut().fibers;
     fibers.known.insert(made, Fiber { floats: keeps.then_some(FRESH_FLOATS), place: Place::Running(thread) });
@@ -371,9 +372,9 @@ fn convert_fiber_to_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Re
 /// - 失敗: 変えうる ctx — スタックを取った後で止まる
 ///
 /// 篩型で絞らない: 引数はどの値でも (大きさは中で確かめる)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn create_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, (stack, start, parameter): (u32, u32, u32)) -> Result<Reply, End> {
-    create_fiber_ex(ctx, [stack, 0, 0, start, parameter])
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength, Va, Va)) -> Result<Reply, End>)]
+fn create_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, (stack, start, parameter): (DataLength, Va, Va)) -> Result<Reply, End> {
+    create_fiber_ex(ctx, (stack, DataLength(0), Flags(0), start, parameter))
 }
 
 /// # 契約
@@ -383,20 +384,20 @@ fn create_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, (stack, start, parameter): (u32
 /// - 失敗: 変えうる ctx — スタックを取った後で止まる
 ///
 /// 篩型で絞らない: 引数はどの値でも (大きさは中で確かめる)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, [u32; 5]) -> Result<Reply, End>)]
-fn create_fiber_ex(ctx: &mut Ctx<'_, '_, Kernel32>, [commit, reserve, flags, start, parameter]: [u32; 5]) -> Result<Reply, End> {
-    let Some(keeps) = keeps_floats(flags) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-    let len = match reservation(sizes(ctx.core().stack, commit, reserve), Asked::Commit(0)) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength, DataLength, Flags, Va, Va)) -> Result<Reply, End>)]
+fn create_fiber_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (commit, reserve, flags, start, parameter): (DataLength, DataLength, Flags, Va, Va)) -> Result<Reply, End> {
+    let Some(keeps) = keeps_floats(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
+    let len = match reservation(sizes(ctx.core().stack, commit.0, reserve.0), Asked::Commit(0)) {
         Ok(len) => len,
         Err(error) => return ctx.fail(error, 0),
     };
     let Ok(allocation) = needs::allocate(ctx, len, Origin::Stack)? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
-    let Some(made) = record(ctx, parameter)? else {
+    let Some(made) = record(ctx, parameter.get())? else {
         needs::release(ctx, allocation)?;
         return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0);
     };
     let stack = Stack { allocation, top: allocation.wrapping_add(len.get()).get(), limit: allocation.get() };
-    ctx.dll_mut().fibers.known.insert(made, Fiber { floats: keeps.then_some(FRESH_FLOATS), place: Place::Fresh { start, parameter, stack } });
+    ctx.dll_mut().fibers.known.insert(made, Fiber { floats: keeps.then_some(FRESH_FLOATS), place: Place::Fresh { start: start.get(), parameter: parameter.get(), stack } });
     Ok(Reply::Return(made))
 }
 
@@ -407,20 +408,20 @@ fn create_fiber_ex(ctx: &mut Ctx<'_, '_, Kernel32>, [commit, reserve, flags, sta
 /// - 失敗: 変えうる ctx — 放す途中で止まる
 ///
 /// 篩型で絞らない: 番地はゲストの値で、表に無ければ止める
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn delete_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, (record,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn delete_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, (record,): (Va,)) -> Result<Reply, End> {
     const API: &str = "DeleteFiber";
     let thread = ctx.thread();
-    let place = &ctx.dll().fibers.known.get(&record).ok_or(unsupported(API, Kernel32Case::FiberUnknown))?.place;
+    let place = &ctx.dll().fibers.known.get(&record.get()).ok_or(unsupported(API, Kernel32Case::FiberUnknown))?.place;
     match deleting(place.standing(thread)) {
         Act::Myself => return needs::end_thread(ctx, thread, 1),
         Act::Refuse => return Err(unsupported(API, Kernel32Case::FiberElsewhere)),
         Act::Go => {}
     }
-    let pending = ctx.dll_mut().fls.fiber_ends(record);
-    match fls::cleanups(pending, FlsDone::Fiber(record)) {
+    let pending = ctx.dll_mut().fls.fiber_ends(record.get());
+    match fls::cleanups(pending, FlsDone::Fiber(record.get())) {
         Some(reply) => Ok(reply),
-        None => release(ctx, record),
+        None => release(ctx, record.get()),
     }
 }
 
@@ -448,9 +449,9 @@ pub(in crate::win) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, record: u32) -> R
 }
 
 /// 切り替えの頼み ([`Windows::switch_fiber`] が扱う)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-const fn switch_to_fiber(_: &mut Ctx<'_, '_, Kernel32>, (record,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Fiber(record))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+const fn switch_to_fiber(_: &mut Ctx<'_, '_, Kernel32>, (record,): (Va,)) -> Result<Reply, End> {
+    Ok(Reply::Fiber(record.get()))
 }
 
 /// # 契約

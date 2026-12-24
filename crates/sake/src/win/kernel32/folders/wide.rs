@@ -7,6 +7,7 @@
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::DataLength;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
@@ -20,8 +21,8 @@ mod proofs;
 
 /// 名前を UTF-16 で書く関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetCurrentDirectoryW", get_current_directory_w),
-    api!(Kernel32, "GetTempPathW", get_temp_path_w),
+    api!(Kernel32, "GetCurrentDirectoryW", typed get_current_directory_w),
+    api!(Kernel32, "GetTempPathW", typed get_temp_path_w),
 ];
 
 /// 現在のディレクトリの名前を読む。
@@ -33,10 +34,10 @@ pub static APIS: [Api; 2] = [
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength, Va)) -> Result<Reply, End>)]
+fn get_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (DataLength, Va)) -> Result<Reply, End> {
     let name = current_units(&ctx.dll().current_dir);
-    write_name(ctx, "GetCurrentDirectoryW", Out { buffer, size }, name.len(), &terminated(&name))
+    write_name(ctx, "GetCurrentDirectoryW", Out { buffer: buffer.get(), size: size.0 }, name.len(), &terminated(&name))
 }
 
 /// 名前の長さと、`\\` で終わるか。
@@ -111,23 +112,23 @@ const fn temp_answer(raw: Shape, full: Shape, size: u32) -> Option<(TempText, u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_temp_path_w(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength, Va)) -> Result<Reply, End>)]
+fn get_temp_path_w(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetTempPathW";
-    if buffer == 0 && size != 0 {
+    if buffer.get() == 0 && size.0 != 0 {
         return Err(unsupported(API, Kernel32Case::NullBufferNonzeroSize));
     }
     let TempName { raw, mut full } = temp_name(ctx, API)?;
-    let (text, returned) = temp_answer(Shape::of(&raw)?, Shape::of(&full)?, size).ok_or(unsupported(API, Kernel32Case::TempPathGrows))?;
+    let (text, returned) = temp_answer(Shape::of(&raw)?, Shape::of(&full)?, size.0).ok_or(unsupported(API, Kernel32Case::TempPathGrows))?;
     match text {
         TempText::Zeros => full.clear(),
         TempText::Ended if full.last() != Some(&BACKSLASH) => full.push(BACKSLASH),
         TempText::Ended | TempText::Bare => {}
     }
-    if size != 0 {
+    if size.0 != 0 {
         let mut bytes: Vec<u8> = full.iter().flat_map(|unit| unit.to_le_bytes()).collect();
-        bytes.resize(crate::guest::host_len(size).saturating_mul(2), 0);
-        if let Err(reply) = ctx.write_or_raise(Va::new(buffer), &bytes)? {
+        bytes.resize(crate::guest::host_len(size.0).saturating_mul(2), 0);
+        if let Err(reply) = ctx.write_or_raise(buffer, &bytes)? {
             return Ok(reply);
         }
     }

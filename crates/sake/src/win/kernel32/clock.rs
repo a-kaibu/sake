@@ -22,17 +22,17 @@ pub(in crate::win) use sake_variant::calendar::{DAY_SECONDS, civil, month_length
 
 /// 時計の関数。
 pub static APIS: [Api; 11] = [
-    api!(Kernel32, "GetSystemTimeAsFileTime", get_system_time_as_file_time),
-    api!(Kernel32, "GetSystemTime", get_system_time),
-    api!(Kernel32, "GetLocalTime", get_local_time),
-    api!(Kernel32, "GetTimeZoneInformation", get_time_zone_information),
-    api!(Kernel32, "FileTimeToLocalFileTime", file_time_to_local_file_time),
-    api!(Kernel32, "FileTimeToSystemTime", file_time_to_system_time),
-    api!(Kernel32, "LocalFileTimeToFileTime", local_file_time_to_file_time),
-    api!(Kernel32, "CompareFileTime", compare_file_time),
-    api!(Kernel32, "GetTickCount64", get_tick_count64),
-    api!(Kernel32, "QueryPerformanceFrequency", query_performance_frequency),
-    api!(Kernel32, "QueryPerformanceCounter", query_performance_counter),
+    api!(Kernel32, "GetSystemTimeAsFileTime", typed get_system_time_as_file_time),
+    api!(Kernel32, "GetSystemTime", typed get_system_time),
+    api!(Kernel32, "GetLocalTime", typed get_local_time),
+    api!(Kernel32, "GetTimeZoneInformation", typed get_time_zone_information),
+    api!(Kernel32, "FileTimeToLocalFileTime", typed file_time_to_local_file_time),
+    api!(Kernel32, "FileTimeToSystemTime", typed file_time_to_system_time),
+    api!(Kernel32, "LocalFileTimeToFileTime", typed local_file_time_to_file_time),
+    api!(Kernel32, "CompareFileTime", typed compare_file_time),
+    api!(Kernel32, "GetTickCount64", typed get_tick_count64),
+    api!(Kernel32, "QueryPerformanceFrequency", typed query_performance_frequency),
+    api!(Kernel32, "QueryPerformanceCounter", typed query_performance_counter),
 ];
 
 /// FILETIME の 1 秒。
@@ -68,10 +68,10 @@ fn read_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+pub(super) fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
     let now = ctx.env().host.wall().utc;
-    Ok(ctx.write_or_raise(Va::new(out), &file_time(now))?.err().unwrap_or(Reply::Return(0)))
+    Ok(ctx.write_or_raise(out, &file_time(now))?.err().unwrap_or(Reply::Return(0)))
 }
 
 /// 1601 年からの 100 ナノ秒 `ticks` の FILETIME。
@@ -93,13 +93,13 @@ pub(super) const fn file_time(ticks: u64) -> [u8; 8] {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn get_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
     let mut info = [0u8; ZONE_INFO_LEN];
     let [b0, b1, b2, b3] = ctx.env().host.wall().bias.to_le_bytes();
     let [i0, i1, i2, i3, ..] = &mut info;
     (*i0, *i1, *i2, *i3) = (b0, b1, b2, b3);
-    if let Err(reply) = ctx.write_or_raise(Va::new(out), &info)? {
+    if let Err(reply) = ctx.write_or_raise(out, &info)? {
         return Ok(reply);
     }
     // 成功は最後のエラーを 0 にする (guest/clock.golden の zone.id)。
@@ -116,14 +116,14 @@ fn get_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) ->
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn file_time_to_local_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (u32, u32)) -> Result<Reply, End> {
-    let utc = match read_file_time(ctx, input)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
+fn file_time_to_local_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, Va)) -> Result<Reply, End> {
+    let utc = match read_file_time(ctx, input.get())? {
         Ok(utc) => utc,
         Err(reply) => return Ok(reply),
     };
     let local = to_local(utc, ctx.env().host.wall().bias);
-    Ok(ctx.write_or_raise(Va::new(out), &local.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(ctx.write_or_raise(out, &local.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// 地方時の FILETIME を UTC へ変える。
@@ -135,14 +135,14 @@ fn file_time_to_local_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn local_file_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (u32, u32)) -> Result<Reply, End> {
-    let local = match read_file_time(ctx, input)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
+fn local_file_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, Va)) -> Result<Reply, End> {
+    let local = match read_file_time(ctx, input.get())? {
         Ok(local) => local,
         Err(reply) => return Ok(reply),
     };
     let utc = to_utc(local, ctx.env().host.wall().bias);
-    Ok(ctx.write_or_raise(Va::new(out), &utc.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(ctx.write_or_raise(out, &utc.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// 二つの FILETIME を比べる。
@@ -154,13 +154,13 @@ fn local_file_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn compare_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (first, second): (u32, u32)) -> Result<Reply, End> {
-    let first = match read_file_time(ctx, first)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
+fn compare_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (first, second): (Va, Va)) -> Result<Reply, End> {
+    let first = match read_file_time(ctx, first.get())? {
         Ok(time) => time,
         Err(reply) => return Ok(reply),
     };
-    let second = match read_file_time(ctx, second)? {
+    let second = match read_file_time(ctx, second.get())? {
         Ok(time) => time,
         Err(reply) => return Ok(reply),
     };
@@ -210,10 +210,10 @@ fn to_local(utc: u64, bias: i32) -> u64 {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn get_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
     let now = ctx.env().host.wall().utc;
-    Ok(ctx.write_or_raise(Va::new(out), &calendar(now))?.err().unwrap_or(Reply::Return(0)))
+    Ok(ctx.write_or_raise(out, &calendar(now))?.err().unwrap_or(Reply::Return(0)))
 }
 
 /// 壁時計の今を地方時の暦の時刻で書く。
@@ -225,11 +225,11 @@ fn get_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Re
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_local_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn get_local_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
     let at = ctx.at();
     let now = local_now(ctx);
-    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &now).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+    Ok(abi::write_bytes(ctx.process(), ctx.env(), out, &now).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
 }
 
 /// 壁時計の今の地方時の SYSTEMTIME。
@@ -277,16 +277,16 @@ fn field(value: u64) -> [u8; 2] {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn file_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (u32, u32)) -> Result<Reply, End> {
-    let ticks = match read_file_time(ctx, input)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
+fn file_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, Va)) -> Result<Reply, End> {
+    let ticks = match read_file_time(ctx, input.get())? {
         Ok(ticks) => ticks,
         Err(reply) => return Ok(reply),
     };
     if ticks > LARGEST {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    Ok(ctx.write_or_raise(Va::new(out), &calendar(ticks))?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(ctx.write_or_raise(out, &calendar(ticks))?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// FILETIME の SYSTEMTIME の 16 バイト。

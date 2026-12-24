@@ -4,6 +4,7 @@
 //! 成功しても最後のエラーは変えない。書けないハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドルは ERROR_INVALID_HANDLE で
 //! FALSE。
 
+use crate::win::args::{DataLength, Number};
 use crate::win::cases::Kernel32Case;
 use kome::{
     Deadline, Interruptible, IoId, IoLinks, IoOutcome, WaitMode, WaitStart,
@@ -29,11 +30,11 @@ use crate::win::kernel32::mapping::{Cut, USER_MAPPED_FILE, cut, held, written};
 
 /// 関数の表。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "GetStdHandle", get_std_handle),
-    api!(Kernel32, "SetStdHandle", set_std_handle),
-    api!(Kernel32, "ReadFile", read_file),
-    api!(Kernel32, "WriteFile", write_file),
-    api!(Kernel32, "SetEndOfFile", set_end_of_file),
+    api!(Kernel32, "GetStdHandle", typed get_std_handle),
+    api!(Kernel32, "SetStdHandle", typed set_std_handle),
+    api!(Kernel32, "ReadFile", typed read_file),
+    api!(Kernel32, "WriteFile", typed write_file),
+    api!(Kernel32, "SetEndOfFile", typed set_end_of_file),
 ];
 
 const STD_INPUT_HANDLE: u32 = 0xFFFF_FFF6;
@@ -41,9 +42,9 @@ const STD_OUTPUT_HANDLE: u32 = 0xFFFF_FFF5;
 const STD_ERROR_HANDLE: u32 = 0xFFFF_FFF4;
 
 /// 標準の入力・出力・エラーのハンドル。他の番号なら ERROR_INVALID_HANDLE で INVALID_HANDLE_VALUE。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_std_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (which,): (u32,)) -> Result<Reply, End> {
-    match std_slot(which).and_then(|slot| ctx.dll().std_handles.get(slot)) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number,)) -> Result<Reply, End>)]
+fn get_std_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (which,): (Number,)) -> Result<Reply, End> {
+    match std_slot(which.0).and_then(|slot| ctx.dll().std_handles.get(slot)) {
         Some(handle) => Ok(Reply::Return(handle.0)),
         None => ctx.fail(WinError::INVALID_HANDLE, INVALID_HANDLE_VALUE),
     }
@@ -56,11 +57,11 @@ fn get_std_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (which,): (u32,)) -> Result<R
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_std_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (which, handle): (u32, u32)) -> Result<Reply, End> {
-    match std_slot(which).and_then(|slot| ctx.dll_mut().std_handles.get_mut(slot)) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Handle)) -> Result<Reply, End>)]
+fn set_std_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (which, handle): (Number, Handle)) -> Result<Reply, End> {
+    match std_slot(which.0).and_then(|slot| ctx.dll_mut().std_handles.get_mut(slot)) {
         Some(slot) => {
-            *slot = Handle(handle);
+            *slot = handle;
             Ok(Reply::Return(TRUE))
         }
         None => ctx.fail(WinError::INVALID_HANDLE, FALSE),
@@ -89,9 +90,9 @@ const fn std_slot(which: u32) -> Option<usize> {
 /// - 失敗: 変えうる ctx — 待機を登録した後で要求を出す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn set_end_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    resize(ctx, "SetEndOfFile", handle, Report::Flag)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn set_end_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    resize(ctx, "SetEndOfFile", handle.0, Report::Flag)
 }
 
 /// ファイルの長さを今の位置にする (SetEndOfFile と、長さ 0 の `_lwrite`)。結果は `report` の形で返す。
@@ -218,15 +219,15 @@ enum Request {
 }
 
 /// 読み出しの要求を出してスレッドを待たせる答え (他は `transfer` の答え)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn read_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, overlapped): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    overlapped_transfer(ctx, "ReadFile", [handle, buffer, len, count, overlapped], Access::Write)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn read_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, overlapped): (Handle, Va, DataLength, Va, Va)) -> Result<Reply, End> {
+    overlapped_transfer(ctx, "ReadFile", [handle.0, buffer.get(), len.0, count.get(), overlapped.get()], Access::Write)
 }
 
 /// 書き込みの要求を出してスレッドを待たせる答え (他は `transfer` の答え)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn write_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, overlapped): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    overlapped_transfer(ctx, "WriteFile", [handle, buffer, len, count, overlapped], Access::Read)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn write_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, overlapped): (Handle, Va, DataLength, Va, Va)) -> Result<Reply, End> {
+    overlapped_transfer(ctx, "WriteFile", [handle.0, buffer.get(), len.0, count.get(), overlapped.get()], Access::Read)
 }
 
 /// 読み書きできるハンドルの指すもの。

@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Bool32, DataLength};
 use std::cmp::Ordering;
 
 use crate::end::End;
@@ -23,7 +24,7 @@ use super::compare::cstr;
 use super::ctype::upper;
 
 /// 番号の順に比べる関数。
-pub static APIS: [Api; 1] = [api!(Kernel32, "CompareStringOrdinal", compare_string_ordinal)];
+pub static APIS: [Api; 1] = [api!(Kernel32, "CompareStringOrdinal", typed compare_string_ordinal)];
 
 /// 終わりの 0 まで読む文字列の長さの上限 (Windows の UNICODE_STRING に収まる単位の数)。
 const MAX_TEXT: usize = 0x7FFF;
@@ -87,16 +88,16 @@ const CHUNK: u32 = 64;
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn compare_string_ordinal(ctx: &mut Ctx<'_, '_, Kernel32>, (one, one_length, two, two_length, fold): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if fold > 1 || two == 0 || two_length.cast_signed() < -1 {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Va, DataLength, Bool32)) -> Result<Reply, End>)]
+fn compare_string_ordinal(ctx: &mut Ctx<'_, '_, Kernel32>, (one, one_length, two, two_length, fold): (Va, DataLength, Va, DataLength, Bool32)) -> Result<Reply, End> {
+    if fold.0 > 1 || two.get() == 0 || two_length.0.cast_signed() < -1 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let one = match measured(ctx, one, one_length)? {
+    let one = match measured(ctx, one.get(), one_length.0)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
-    let two = match measured(ctx, two, two_length)? {
+    let two = match measured(ctx, two.get(), two_length.0)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
@@ -115,7 +116,7 @@ fn compare_string_ordinal(ctx: &mut Ctx<'_, '_, Kernel32>, (one, one_length, two
             }
             Err(reply) => return Ok(reply),
         };
-        match order(&pair.0, &pair.1, fold == 1) {
+        match order(&pair.0, &pair.1, fold.0 == 1) {
             Ordering::Equal => done = done.saturating_add(count),
             other @ (Ordering::Less | Ordering::Greater) => return Ok(Reply::Return(cstr(other))),
         }

@@ -4,6 +4,8 @@
 //! GetFileAttributesA・FindFirstFileA が答え、CreateFileA・DeleteFileA・RemoveDirectoryA・CopyFileA・MoveFileExA が
 //! 読み取り専用・隠し・システムの印で拒む。どの立つ所が残るかは CI の Windows で測った (guest/fileattr.golden の attr.*・bit.*)。
 
+use crate::guest::Va;
+use crate::win::args::Flags;
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -18,8 +20,8 @@ use crate::svc::watches::Kinds;
 
 /// 属性を変える関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "SetFileAttributesA", set_file_attributes_a),
-    api!(Kernel32, "SetFileAttributesW", set_file_attributes_w),
+    api!(Kernel32, "SetFileAttributesA", typed set_file_attributes_a),
+    api!(Kernel32, "SetFileAttributesW", typed set_file_attributes_w),
 ];
 
 /// 名前 `name` の属性を `bits` にする。
@@ -31,9 +33,9 @@ pub static APIS: [Api; 2] = [
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (u32, u32)) -> Result<Reply, End>)]
-fn set(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, bits): (u32, u32)) -> Result<Reply, End> {
-    let (path, ending) = match read_path_ending(ctx, api, name, chars)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Flags)) -> Result<Reply, End>)]
+fn set(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, bits): (Va, Flags)) -> Result<Reply, End> {
+    let (path, ending) = match read_path_ending(ctx, api, name.get(), chars)? {
         (Named::Path(path), ending) => (path, ending),
         (Named::Fail(error), _) => return ctx.fail(error, FALSE),
         (Named::Raise(reply), _) => return Ok(reply),
@@ -45,7 +47,7 @@ fn set(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, 
         Ok(kind) => kind,
         Err(error) => return ctx.fail(error, FALSE),
     };
-    match marks_of(kind, bits) {
+    match marks_of(kind, bits.0) {
         Some(marks) => {
             let folded = path.folded();
             let before = ctx.core().files.marks(&folded).unwrap_or(fresh(kind));
@@ -67,8 +69,8 @@ fn set(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, 
 /// - 失敗: 変えうる ctx — [`set`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
+fn set_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags)) -> Result<Reply, End> {
     set(ctx, "SetFileAttributesA", Chars::Ansi, args)
 }
 
@@ -81,8 +83,8 @@ fn set_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32)) -> R
 /// - 失敗: 変えうる ctx — [`set`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
+fn set_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags)) -> Result<Reply, End> {
     set(ctx, "SetFileAttributesW", Chars::Wide, args)
 }
 

@@ -12,7 +12,7 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 
 pub static APIS: [Api; 1] = [
-    api!(Kernel32, "CloseHandle", close_handle),
+    api!(Kernel32, "CloseHandle", typed close_handle),
 ];
 
 /// 現在のプロセスか現在のスレッドの疑似ハンドル (CloseHandle は何もせずに TRUE)。
@@ -26,13 +26,13 @@ const fn current_pseudo(handle: u32) -> bool {
 }
 
 /// 現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE で、最後のエラーは変えない (guest/sysmisc.golden の close.current_process・close.current_thread)。他はハンドルを消し、ファイルは閉じて外れた錠を待つスレッドに掛け、イベントとセマフォは放し、待機可能タイマはタイマと合図を放し、写像は名前空間の数を減らして使われなくなれば実体を放し、ミューテックスは閉じ、スレッドはハンドルの数を減らして記録を片付けて TRUE。無いハンドルなら ERROR_INVALID_HANDLE で FALSE。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    if current_pseudo(handle) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+pub(super) fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    if current_pseudo(handle.0) {
         return Ok(Reply::Return(TRUE));
     }
-    let Some(object) = ctx.core().handles.get(Handle(handle)) else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
-    close(ctx, Handle(handle), object)?;
+    let Some(object) = ctx.core().handles.get(handle) else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+    close(ctx, handle, object)?;
     Ok(Reply::Return(TRUE))
 }
 

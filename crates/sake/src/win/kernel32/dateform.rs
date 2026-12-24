@@ -19,6 +19,7 @@ use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{DataLength, Flags, LocaleNumber};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -33,10 +34,10 @@ use super::path::terminated;
 
 /// 日付と時刻の文字列の関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "GetDateFormatA", get_date_format_a),
-    api!(Kernel32, "GetDateFormatW", get_date_format_w),
-    api!(Kernel32, "GetTimeFormatA", get_time_format_a),
-    api!(Kernel32, "GetTimeFormatW", get_time_format_w),
+    api!(Kernel32, "GetDateFormatA", typed get_date_format_a),
+    api!(Kernel32, "GetDateFormatW", typed get_date_format_w),
+    api!(Kernel32, "GetTimeFormatA", typed get_time_format_a),
+    api!(Kernel32, "GetTimeFormatW", typed get_time_format_w),
 ];
 
 /// LOCALE_USE_CP_ACP (地域のコードページの代わりに既定の ANSI コードページを使う)。
@@ -354,9 +355,9 @@ fn moment(ctx: &mut Ctx<'_, '_, Kernel32>, what: What, moment: u32) -> Result<Re
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_date_format_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, format, text, size): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    self::format(ctx, "GetDateFormatA", What::Date, Chars::Ansi, &Request { locale, flags, moment, format, text, size })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_date_format_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, format, text, size): (LocaleNumber, Flags, Va, Va, Va, DataLength)) -> Result<Reply, End> {
+    self::format(ctx, "GetDateFormatA", What::Date, Chars::Ansi, &Request { locale: locale.0, flags: flags.0, moment: moment.get(), format: format.get(), text: text.get(), size: size.0 })
 }
 
 /// `GetDateFormatW(地域, 旗, 日付, 書式, 入れ物, 大きさ)`。
@@ -368,9 +369,9 @@ fn get_date_format_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, fo
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_date_format_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, format, text, size): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    self::format(ctx, "GetDateFormatW", What::Date, Chars::Wide, &Request { locale, flags, moment, format, text, size })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_date_format_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, format, text, size): (LocaleNumber, Flags, Va, Va, Va, DataLength)) -> Result<Reply, End> {
+    self::format(ctx, "GetDateFormatW", What::Date, Chars::Wide, &Request { locale: locale.0, flags: flags.0, moment: moment.get(), format: format.get(), text: text.get(), size: size.0 })
 }
 
 /// `GetTimeFormatA(地域, 旗, 時刻, 書式, 入れ物, 大きさ)`。
@@ -382,9 +383,9 @@ fn get_date_format_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, fo
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_time_format_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, format, text, size): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    self::format(ctx, "GetTimeFormatA", What::Time, Chars::Ansi, &Request { locale, flags, moment, format, text, size })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_time_format_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, format, text, size): (LocaleNumber, Flags, Va, Va, Va, DataLength)) -> Result<Reply, End> {
+    self::format(ctx, "GetTimeFormatA", What::Time, Chars::Ansi, &Request { locale: locale.0, flags: flags.0, moment: moment.get(), format: format.get(), text: text.get(), size: size.0 })
 }
 
 /// `GetTimeFormatW(地域, 旗, 時刻, 書式, 入れ物, 大きさ)`。
@@ -396,7 +397,7 @@ fn get_time_format_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, fo
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_time_format_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, format, text, size): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    self::format(ctx, "GetTimeFormatW", What::Time, Chars::Wide, &Request { locale, flags, moment, format, text, size })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_time_format_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, format, text, size): (LocaleNumber, Flags, Va, Va, Va, DataLength)) -> Result<Reply, End> {
+    self::format(ctx, "GetTimeFormatW", What::Time, Chars::Wide, &Request { locale: locale.0, flags: flags.0, moment: moment.get(), format: format.get(), text: text.get(), size: size.0 })
 }

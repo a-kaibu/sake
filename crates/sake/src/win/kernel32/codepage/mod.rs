@@ -20,6 +20,7 @@ mod oem437;
 mod western;
 pub mod valid;
 
+use crate::win::args::{CharByte, CodePageNumber, DataLength, Flags};
 use crate::win::cases::Kernel32Case;
 use kome::ProcessId;
 use crate::win::abi::{self, Guest};
@@ -37,12 +38,12 @@ use crate::win::kernel32::Kernel32;
 
 /// コードページの関数。
 pub static APIS: [Api; 6] = [
-    api!(Kernel32, "GetACP", get_acp),
-    api!(Kernel32, "IsDBCSLeadByte", is_dbcs_lead_byte),
-    api!(Kernel32, "MultiByteToWideChar", multi_byte_to_wide_char),
-    api!(Kernel32, "WideCharToMultiByte", wide_char_to_multi_byte),
-    api!(Kernel32, "IsDBCSLeadByteEx", is_dbcs_lead_byte_ex),
-    api!(Kernel32, "GetCPInfo", get_cp_info),
+    api!(Kernel32, "GetACP", typed get_acp),
+    api!(Kernel32, "IsDBCSLeadByte", typed is_dbcs_lead_byte),
+    api!(Kernel32, "MultiByteToWideChar", typed multi_byte_to_wide_char),
+    api!(Kernel32, "WideCharToMultiByte", typed wide_char_to_multi_byte),
+    api!(Kernel32, "IsDBCSLeadByteEx", typed is_dbcs_lead_byte_ex),
+    api!(Kernel32, "GetCPInfo", typed get_cp_info),
 ];
 
 /// 変換するコードページ。
@@ -135,9 +136,9 @@ enum Conversion {
 /// - 後: 変換できるならその変換、ERROR_INVALID_PARAMETER なら `None` @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-fn usable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, code_page: u32, [source, source_len, out, out_len]: [u32; 4]) -> Result<Option<Conversion>, End> {
-    let room = out_len.cast_signed();
-    let invalid_parameter = source == 0 || source_len == 0 || room < 0 || (out == 0 && room > 0);
+fn usable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, code_page: u32, (source, source_len, out, out_len): (Va, DataLength, Va, DataLength)) -> Result<Option<Conversion>, End> {
+    let room = out_len.0.cast_signed();
+    let invalid_parameter = source.get() == 0 || source_len.0 == 0 || room < 0 || (out.get() == 0 && room > 0);
     let conversion = conversion(api, code_page, ctx.core().code_page.number())?;
     Ok((conversion != Conversion::Missing && !invalid_parameter).then_some(conversion))
 }
@@ -354,20 +355,20 @@ fn count(api: &'static str, written: usize) -> Result<u32, End> {
 /// - 失敗: 変えうる ctx — 出力先へ書いた後に書けないメモリに出会えば、書いた分を残して止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, [u32; 6]) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber, Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
 fn multi_byte_to_wide_char(
     ctx: &mut Ctx<'_, '_, Kernel32>,
-    [code_page, flags, text, text_len, wide, wide_len]: [u32; 6],
+    (code_page, flags, text, text_len, wide, wide_len): (CodePageNumber, Flags, Va, DataLength, Va, DataLength),
 ) -> Result<Reply, End> {
     const API: &str = "MultiByteToWideChar";
-    let Some(conversion) = usable(ctx, API, code_page, [text, text_len, wide, wide_len])? else {
+    let Some(conversion) = usable(ctx, API, code_page.0, (text, text_len, wide, wide_len))? else {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     };
     let Conversion::Table(page) = conversion else {
-        return utf8_to_wide(ctx, [flags, text, text_len, wide, wide_len]);
+        return utf8_to_wide(ctx, (flags, text, text_len, wide, wide_len));
     };
     // MB_PRECOMPOSED (0x1) と MB_USEGLYPHCHARS (0x4) は、実機で 932 と 1252 のどの列も変えなかった。
-    let how = match flags {
+    let how = match flags.0 {
         0 | MB_PRECOMPOSED | MB_USEGLYPHCHARS => Decoding { invalid: Invalid::Replace, composite: false },
         MB_COMPOSITE => Decoding { invalid: Invalid::Replace, composite: true },
         0x8 | 0x9 | 0xC => Decoding { invalid: Invalid::Fail, composite: false },
@@ -375,7 +376,7 @@ fn multi_byte_to_wide_char(
         0x10 | 0x20 | 0x40 | 0x80 | 0x100 | 0x8000_0000 => return ctx.fail(WinError::INVALID_FLAGS, 0),
         _ => return Err(unsupported(API, Kernel32Case::UnmeasuredFlagOnWindows)),
     };
-    let (bytes, capacity) = multi_byte_input(ctx, API, [text, text_len, wide_len])?;
+    let (bytes, capacity) = multi_byte_input(ctx, API, (text, text_len, wide_len))?;
     let Some(written) = decode_into(&bytes, page, how, capacity) else {
         return Err(unsupported(API, Kernel32Case::CompositeAcrossBuffer));
     };
@@ -385,7 +386,7 @@ fn multi_byte_to_wide_char(
         Written::Short(units) => (units, Some(WinError::INSUFFICIENT_BUFFER)),
     };
     if capacity.is_some() {
-        write_text(ctx, API, (text, bytes.len()), wide, &crate::guest::le_bytes(&units))?;
+        write_text(ctx, API, (text.get(), bytes.len()), wide.get(), &crate::guest::le_bytes(&units))?;
     }
     match error {
         Some(error) => ctx.fail(error, 0),
@@ -400,31 +401,31 @@ fn multi_byte_to_wide_char(
 /// - 失敗: 変えうる ctx — 出力先へ書いた後に used を書けなければ、書いた分を残して止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, [u32; 8]) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber, Flags, Va, DataLength, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn wide_char_to_multi_byte(
     ctx: &mut Ctx<'_, '_, Kernel32>,
-    [code_page, flags, wide, wide_len, text, text_len, default_char, used_default]: [u32; 8],
+    (code_page, flags, wide, wide_len, text, text_len, default_char, used_default): (CodePageNumber, Flags, Va, DataLength, Va, DataLength, Va, Va),
 ) -> Result<Reply, End> {
     const API: &str = "WideCharToMultiByte";
-    let Some(conversion) = usable(ctx, API, code_page, [wide, wide_len, text, text_len])? else {
+    let Some(conversion) = usable(ctx, API, code_page.0, (wide, wide_len, text, text_len))? else {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     };
     let Conversion::Table(page) = conversion else {
-        return wide_to_utf8(ctx, [flags, wide, wide_len, text, text_len, used_default]);
+        return wide_to_utf8(ctx, (flags, wide, wide_len, text, text_len, used_default));
     };
-    let Some(flags) = flags::read(API, flags)? else {
+    let Some(flags) = flags::read(API, flags.0)? else {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     };
-    let (units, capacity) = wide_input(ctx, API, [wide, wide_len, text_len])?;
+    let (units, capacity) = wide_input(ctx, API, (wide, wide_len, text_len))?;
     let best_fit = flags.best_fit(API, &units)?;
-    let default = default_byte(API, ctx, page, default_char)?;
+    let default = default_byte(API, ctx, page, default_char.get())?;
     let Filled { bytes, short, used } = encode_into(&units, page, best_fit, default, capacity);
     let error = short.then_some(WinError::INSUFFICIENT_BUFFER);
     if capacity.is_some() {
-        write_text(ctx, API, (wide, units.len().saturating_mul(2)), text, &bytes)?;
+        write_text(ctx, API, (wide.get(), units.len().saturating_mul(2)), text.get(), &bytes)?;
     }
-    if used_default != 0 {
-        write_out(ctx, API, used_default, &(if used { TRUE } else { FALSE }).to_le_bytes())?;
+    if used_default.get() != 0 {
+        write_out(ctx, API, used_default.get(), &(if used { TRUE } else { FALSE }).to_le_bytes())?;
     }
     match error {
         Some(error) => ctx.fail(error, 0),
@@ -441,19 +442,19 @@ fn wide_char_to_multi_byte(
 /// - 失敗: 変えうる ctx — 出力先を書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, [u32; 5]) -> Result<Reply, End>)]
-fn utf8_to_wide(ctx: &mut Ctx<'_, '_, Kernel32>, [flags, text, text_len, wide, wide_room]: [u32; 5]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
+fn utf8_to_wide(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, text, text_len, wide, wide_room): (Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "MultiByteToWideChar";
-    if flags & !UTF8_MB_FLAGS != 0 {
+    if flags.0 & !UTF8_MB_FLAGS != 0 {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     }
-    let (bytes, capacity) = multi_byte_input(ctx, API, [text, text_len, wide_room])?;
+    let (bytes, capacity) = multi_byte_input(ctx, API, (text, text_len, wide_room))?;
     let decoded = utf8::decode(&bytes, capacity);
-    if decoded.invalid && flags & MB_ERR_INVALID_CHARS != 0 {
+    if decoded.invalid && flags.0 & MB_ERR_INVALID_CHARS != 0 {
         return ctx.fail(WinError::NO_UNICODE_TRANSLATION, 0);
     }
     if capacity.is_some() {
-        write_text(ctx, API, (text, bytes.len()), wide, &crate::guest::le_bytes(&decoded.units))?;
+        write_text(ctx, API, (text.get(), bytes.len()), wide.get(), &crate::guest::le_bytes(&decoded.units))?;
     }
     if decoded.short {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
@@ -471,22 +472,22 @@ fn utf8_to_wide(ctx: &mut Ctx<'_, '_, Kernel32>, [flags, text, text_len, wide, w
 /// - 失敗: 変えうる ctx — 出力先か `used` を書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, [u32; 6]) -> Result<Reply, End>)]
-fn wide_to_utf8(ctx: &mut Ctx<'_, '_, Kernel32>, [flags, wide, wide_len, text, text_room, used]: [u32; 6]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, DataLength, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn wide_to_utf8(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, wide, wide_len, text, text_room, used): (Flags, Va, DataLength, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "WideCharToMultiByte";
-    if flags & !UTF8_WC_FLAGS != 0 {
+    if flags.0 & !UTF8_WC_FLAGS != 0 {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     }
-    let (units, capacity) = wide_input(ctx, API, [wide, wide_len, text_room])?;
+    let (units, capacity) = wide_input(ctx, API, (wide, wide_len, text_room))?;
     let filled = utf8::encode(&units, capacity);
-    if used != 0 {
-        write_out(ctx, API, used, &(if filled.invalid { TRUE } else { FALSE }).to_le_bytes())?;
+    if used.get() != 0 {
+        write_out(ctx, API, used.get(), &(if filled.invalid { TRUE } else { FALSE }).to_le_bytes())?;
     }
-    if filled.invalid && flags & WC_ERR_INVALID_CHARS != 0 {
+    if filled.invalid && flags.0 & WC_ERR_INVALID_CHARS != 0 {
         return ctx.fail(WinError::NO_UNICODE_TRANSLATION, 0);
     }
     if capacity.is_some() {
-        write_text(ctx, API, (wide, units.len().saturating_mul(2)), text, &filled.bytes)?;
+        write_text(ctx, API, (wide.get(), units.len().saturating_mul(2)), text.get(), &filled.bytes)?;
     }
     if filled.short {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
@@ -517,10 +518,10 @@ fn room(api: &'static str, value: u32) -> Result<Option<usize>, End> {
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, [u32; 3]) -> Result<(Vec<u8>, Option<usize>), End>)]
-fn multi_byte_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [text, text_len, wide_len]: [u32; 3]) -> Result<(Vec<u8>, Option<usize>), End> {
-    let Some(bytes) = read_bytes(ctx.process(), ctx.env(), text, length(api, text_len)?)? else { return Err(unsupported(api, Kernel32Case::UnreadableWritableMemory)) };
-    Ok((bytes, room(api, wide_len)?))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Va, DataLength, DataLength)) -> Result<(Vec<u8>, Option<usize>), End>)]
+fn multi_byte_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (text, text_len, wide_len): (Va, DataLength, DataLength)) -> Result<(Vec<u8>, Option<usize>), End> {
+    let Some(bytes) = read_bytes(ctx.process(), ctx.env(), text.get(), length(api, text_len.0)?)? else { return Err(unsupported(api, Kernel32Case::UnreadableWritableMemory)) };
+    Ok((bytes, room(api, wide_len.0)?))
 }
 
 /// WideCharToMultiByte の入力の UTF-16 の単位と、出力の入れ物のバイトの数 (0 で大きさを問うなら `None`)。
@@ -532,10 +533,10 @@ fn multi_byte_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [text, t
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, [u32; 3]) -> Result<(Vec<u16>, Option<usize>), End>)]
-fn wide_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [wide, wide_len, text_len]: [u32; 3]) -> Result<(Vec<u16>, Option<usize>), End> {
-    let Some(units) = read_units(ctx.process(), ctx.env(), wide, length(api, wide_len)?)? else { return Err(unsupported(api, Kernel32Case::UnreadableWritableMemory)) };
-    Ok((units, room(api, text_len)?))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Va, DataLength, DataLength)) -> Result<(Vec<u16>, Option<usize>), End>)]
+fn wide_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (wide, wide_len, text_len): (Va, DataLength, DataLength)) -> Result<(Vec<u16>, Option<usize>), End> {
+    let Some(units) = read_units(ctx.process(), ctx.env(), wide.get(), length(api, wide_len.0)?)? else { return Err(unsupported(api, Kernel32Case::UnreadableWritableMemory)) };
+    Ok((units, room(api, text_len.0)?))
 }
 
 /// 変換した文字を、読んだ入力 `input` (番地とバイトの数) と重ならない入れ物へ書く。
@@ -658,9 +659,9 @@ fn in_lead_ranges(ranges: &[u8; 12], byte: u8) -> bool {
 /// - 失敗: 変えうる ctx — IsDBCSLeadByteEx と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn is_dbcs_lead_byte(ctx: &mut Ctx<'_, '_, Kernel32>, (byte,): (u32,)) -> Result<Reply, End> {
-    is_dbcs_lead_byte_ex(ctx, (ANSI_PAGES[0], byte))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CharByte,)) -> Result<Reply, End>)]
+fn is_dbcs_lead_byte(ctx: &mut Ctx<'_, '_, Kernel32>, (byte,): (CharByte,)) -> Result<Reply, End> {
+    is_dbcs_lead_byte_ex(ctx, (CodePageNumber(ANSI_PAGES[0]), byte))
 }
 
 /// # 契約
@@ -670,12 +671,12 @@ fn is_dbcs_lead_byte(ctx: &mut Ctx<'_, '_, Kernel32>, (byte,): (u32,)) -> Result
 /// - 失敗: 変えうる ctx — 最後のエラーコードを書いた後の kome の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn is_dbcs_lead_byte_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, byte): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber, CharByte)) -> Result<Reply, End>)]
+fn is_dbcs_lead_byte_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, byte): (CodePageNumber, CharByte)) -> Result<Reply, End> {
     const API: &str = "IsDBCSLeadByteEx";
     // 引数は BYTE で、上位のバイトは呼ぶ側の残りなので読まない。
-    let [byte, ..] = byte.to_le_bytes();
-    let lead = match page(API, code_page, ctx.core().code_page.number())? {
+    let [byte, ..] = byte.0.to_le_bytes();
+    let lead = match page(API, code_page.0, ctx.core().code_page.number())? {
         Page::Cp932 => cp932::is_lead(byte),
         // 測った CPINFO の LeadByte の範囲 (0 と 0 の組で終わる)。
         Page::Measured(info) => in_lead_ranges(&info.lead_byte, byte),
@@ -691,10 +692,10 @@ fn is_dbcs_lead_byte_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, byte): (u32
 /// - 失敗: 変えうる ctx — CPINFO を書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_cp_info(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, info): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber, Va)) -> Result<Reply, End>)]
+fn get_cp_info(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, info): (CodePageNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GetCPInfo";
-    let found = match page(API, code_page, ctx.core().code_page.number())? {
+    let found = match page(API, code_page.0, ctx.core().code_page.number())? {
         Page::Cp932 => &CP932_INFO,
         Page::Measured(info) => info,
         Page::Missing => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
@@ -703,7 +704,7 @@ fn get_cp_info(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, info): (u32, u32)) -
     data.extend(found.max_char_size.to_le_bytes());
     data.extend(found.default_char);
     data.extend(found.lead_byte);
-    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(info), &data).or_fault()?.is_err() {
+    if abi::write_bytes(ctx.process(), ctx.env(), info, &data).or_fault()?.is_err() {
         return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory));
     }
     Ok(Reply::Return(TRUE))

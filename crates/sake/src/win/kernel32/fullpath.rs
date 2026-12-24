@@ -15,6 +15,7 @@ use crate::guest::Va;
 use crate::host::HostPath;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::DataLength;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -25,8 +26,8 @@ use crate::win::{Reply, access_violation, state};
 
 /// 完全な名前の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetFullPathNameA", get_full_path_name_a),
-    api!(Kernel32, "GetFullPathNameW", get_full_path_name_w),
+    api!(Kernel32, "GetFullPathNameA", typed get_full_path_name_a),
+    api!(Kernel32, "GetFullPathNameW", typed get_full_path_name_w),
 ];
 
 /// W 版の名前の単位の数の上限 (UNICODE_STRING に入る長さ)。
@@ -281,14 +282,14 @@ fn part_address(buffer: u32, part: Option<usize>, width: u32) -> Result<u32, End
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, file_part): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, file_part): (Va, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetFullPathNameA";
     let at = ctx.at();
-    if name == 0 {
+    if name.get() == 0 {
         return ctx.fail(WinError::INVALID_NAME, 0);
     }
-    let text = match abi::read_c_string(ctx.process(), ctx.env(), Va::new(name), MOST_UNITS.saturating_add(1)).or_raise(at)? {
+    let text = match abi::read_c_string(ctx.process(), ctx.env(), name, MOST_UNITS.saturating_add(1)).or_raise(at)? {
         Ok(Some(text)) => text,
         Ok(None) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
         Err(reply) => return Ok(reply),
@@ -300,17 +301,17 @@ fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, fi
         return ctx.fail(WinError::FILENAME_EXCED_RANGE, 0);
     }
     let length = u32::try_from(full.bytes.len()).map_err(|_| state("完全な名前の長さ"))?;
-    if length >= size {
+    if length >= size.0 {
         return Ok(Reply::Return(length.saturating_add(1)));
     }
-    if buffer == 0 {
+    if buffer.get() == 0 {
         return Err(unsupported(API, Kernel32Case::NullBuffer));
     }
-    if let Err(reply) = abi::write_c_string(ctx.process(), ctx.env(), Va::new(buffer), &full.bytes).or_raise(at)? {
+    if let Err(reply) = abi::write_c_string(ctx.process(), ctx.env(), buffer, &full.bytes).or_raise(at)? {
         return Ok(reply);
     }
-    if file_part != 0
-        && let Err(reply) = ctx.write_or_raise(Va::new(file_part), &part_address(buffer, full.part, 1)?.to_le_bytes())?
+    if file_part.get() != 0
+        && let Err(reply) = ctx.write_or_raise(file_part, &part_address(buffer.get(), full.part, 1)?.to_le_bytes())?
     {
         return Ok(reply);
     }
@@ -324,14 +325,14 @@ fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, fi
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_full_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, file_part): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn get_full_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, file_part): (Va, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetFullPathNameW";
     let at = ctx.at();
-    if name == 0 {
+    if name.get() == 0 {
         return ctx.fail(WinError::INVALID_NAME, 0);
     }
-    let text = match abi::read_wide(ctx.process(), ctx.env(), Va::new(name), MOST_UNITS.saturating_add(1)).or_fault()? {
+    let text = match abi::read_wide(ctx.process(), ctx.env(), name, MOST_UNITS.saturating_add(1)).or_fault()? {
         Ok(Some(text)) => text.into_units(),
         Ok(None) => return Err(unsupported(API, Kernel32Case::NameOverMaxPath)),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
@@ -340,16 +341,16 @@ fn get_full_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, fi
         return ctx.fail(WinError::INVALID_NAME, 0);
     };
     let length = u32::try_from(full.bytes.len()).map_err(|_| state("完全な名前の長さ"))?;
-    let fits = length < size;
-    if size != 0 {
+    let fits = length < size.0;
+    if size.0 != 0 {
         let shown = if fits { full.bytes.as_slice() } else { &[] };
-        if let Err(reply) = ctx.write_or_raise(Va::new(buffer), &terminated(shown))? {
+        if let Err(reply) = ctx.write_or_raise(buffer, &terminated(shown))? {
             return Ok(reply);
         }
     }
-    if file_part != 0 {
-        let part = if fits { part_address(buffer, full.part, 2)? } else { 0 };
-        if let Err(reply) = ctx.write_or_raise(Va::new(file_part), &part.to_le_bytes())? {
+    if file_part.get() != 0 {
+        let part = if fits { part_address(buffer.get(), full.part, 2)? } else { 0 };
+        if let Err(reply) = ctx.write_or_raise(file_part, &part.to_le_bytes())? {
             return Ok(reply);
         }
     }

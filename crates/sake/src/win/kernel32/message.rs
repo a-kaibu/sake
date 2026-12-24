@@ -19,6 +19,7 @@
 //!   言語は ERROR_MUI_FILE_NOT_FOUND、二度目からは ERROR_MUI_FILE_NOT_LOADED で 0 (A 版・W 版を問わず、
 //!   guest/formatlang.golden)。入れ物は変えない。
 
+use crate::win::args::{DataLength, Flags, Number};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
@@ -35,8 +36,8 @@ use std::collections::BTreeSet;
 
 /// システムのメッセージの関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "FormatMessageA", format_message_a),
-    api!(Kernel32, "FormatMessageW", format_message_w),
+    api!(Kernel32, "FormatMessageA", typed format_message_a),
+    api!(Kernel32, "FormatMessageW", typed format_message_w),
 ];
 
 /// FORMAT_MESSAGE_FROM_SYSTEM。
@@ -308,9 +309,9 @@ fn ended(text: &str, ending: Ending) -> String {
 /// - 失敗: 変えうる ctx — [`message`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End>)]
-fn format_message_a(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _source, id, language, buffer, size, _arguments): (u32, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End> {
-    message(ctx, Width::Narrow, flags, id, language, buffer, size)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn format_message_a(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _source, id, language, buffer, size, _arguments): (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End> {
+    message(ctx, Width::Narrow, flags.0, id.0, language.0, buffer, size.0)
 }
 
 /// `FormatMessageW`。
@@ -322,9 +323,9 @@ fn format_message_a(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _source, id, langua
 /// - 失敗: 変えうる ctx — [`message`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End>)]
-fn format_message_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _source, id, language, buffer, size, _arguments): (u32, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End> {
-    message(ctx, Width::Wide, flags, id, language, buffer, size)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn format_message_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _source, id, language, buffer, size, _arguments): (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End> {
+    message(ctx, Width::Wide, flags.0, id.0, language.0, buffer, size.0)
 }
 
 /// 文の要素の幅。

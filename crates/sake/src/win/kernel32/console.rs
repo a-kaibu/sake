@@ -11,6 +11,7 @@
 
 use crate::run::CodePage;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{Bool32, CodePageNumber};
 use crate::win::cases::Kernel32Case;
 use crate::win::error::WinError;
 use crate::win::Reply;
@@ -22,12 +23,12 @@ use crate::win::kernel32::codepage::valid::measured_validity;
 
 /// コンソールの制御の関数。
 pub static APIS: [Api; 6] = [
-    api!(Kernel32, "SetConsoleCtrlHandler", set_console_ctrl_handler),
-    api!(Kernel32, "GetConsoleCP", get_console_cp),
-    api!(Kernel32, "GetConsoleOutputCP", get_console_output_cp),
-    api!(Kernel32, "SetConsoleCP", set_console_cp),
-    api!(Kernel32, "SetConsoleOutputCP", set_console_output_cp),
-    api!(Kernel32, "GetOEMCP", get_oem_cp),
+    api!(Kernel32, "SetConsoleCtrlHandler", typed set_console_ctrl_handler),
+    api!(Kernel32, "GetConsoleCP", typed get_console_cp),
+    api!(Kernel32, "GetConsoleOutputCP", typed get_console_output_cp),
+    api!(Kernel32, "SetConsoleCP", typed set_console_cp),
+    api!(Kernel32, "SetConsoleOutputCP", typed set_console_output_cp),
+    api!(Kernel32, "GetOEMCP", typed get_oem_cp),
 ];
 
 /// プロセスのコンソールの制御の知らせの状態。
@@ -179,14 +180,14 @@ impl Console {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_console_ctrl_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (handler, add): (u32, u32)) -> Result<Reply, End> {
-    let add = add != 0;
-    if handler == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32)) -> Result<Reply, End>)]
+fn set_console_ctrl_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (handler, add): (Va, Bool32)) -> Result<Reply, End> {
+    let add = add.0 != 0;
+    if handler.get() == 0 {
         ctx.dll_mut().console.ignore_ctrl_c = add;
         return Ok(Reply::Return(TRUE));
     }
-    if ctx.dll_mut().console.set(Va::new(handler), add) {
+    if ctx.dll_mut().console.set(handler, add) {
         return Ok(Reply::Return(TRUE));
     }
     ctx.fail(WinError::INVALID_PARAMETER, FALSE)
@@ -252,9 +253,9 @@ fn set_page(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, side: Side, page
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn set_console_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (page,): (u32,)) -> Result<Reply, End> {
-    set_page(ctx, "SetConsoleCP", Side::Input, page)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber,)) -> Result<Reply, End>)]
+fn set_console_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (page,): (CodePageNumber,)) -> Result<Reply, End> {
+    set_page(ctx, "SetConsoleCP", Side::Input, page.0)
 }
 
 /// コンソールの出力のコードページを変える。
@@ -266,9 +267,9 @@ fn set_console_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (page,): (u32,)) -> Result<Re
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn set_console_output_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (page,): (u32,)) -> Result<Reply, End> {
-    set_page(ctx, "SetConsoleOutputCP", Side::Output, page)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber,)) -> Result<Reply, End>)]
+fn set_console_output_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (page,): (CodePageNumber,)) -> Result<Reply, End> {
+    set_page(ctx, "SetConsoleOutputCP", Side::Output, page.0)
 }
 
 /// コンソールの入力のコードページ。

@@ -8,6 +8,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::ctx::Ctx;
+use crate::win::handles::Handle;
 use crate::win::records::Lifespan;
 use crate::win::{Reply, state};
 
@@ -18,9 +19,9 @@ use super::{Kernel32, needs, priority, settings};
 
 /// 時間の関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "GetProcessTimes", get_process_times),
-    api!(Kernel32, "GetSystemTimes", get_system_times),
-    api!(Kernel32, "GetThreadTimes", get_thread_times),
+    api!(Kernel32, "GetProcessTimes", typed get_process_times),
+    api!(Kernel32, "GetSystemTimes", typed get_system_times),
+    api!(Kernel32, "GetThreadTimes", typed get_thread_times),
 ];
 
 /// 時計の割り込みの間隔 (100 ナノ秒の数、15.625 ミリ秒)。
@@ -86,9 +87,9 @@ fn write_life(ctx: &mut Ctx<'_, '_, Kernel32>, [created, exited, kernel, user]: 
 /// - 失敗: 変えうる ctx — 途中の出力先に書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, Va, Va, Va, Va)) -> Result<Reply, End>)]
-fn get_process_times(ctx: &mut Ctx<'_, '_, Kernel32>, (process, created, exited, kernel, user): (u32, Va, Va, Va, Va)) -> Result<Reply, End> {
-    if let Err(error) = own_process(ctx, "GetProcessTimes", process, settings::QUERY_ANY)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn get_process_times(ctx: &mut Ctx<'_, '_, Kernel32>, (process, created, exited, kernel, user): (Handle, Va, Va, Va, Va)) -> Result<Reply, End> {
+    if let Err(error) = own_process(ctx, "GetProcessTimes", process.0, settings::QUERY_ANY)? {
         return ctx.fail(error, FALSE);
     }
     let life = ctx.core().records.process_life();
@@ -104,9 +105,9 @@ fn get_process_times(ctx: &mut Ctx<'_, '_, Kernel32>, (process, created, exited,
 /// - 失敗: 変えうる ctx — 途中の出力先に書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, Va, Va, Va, Va)) -> Result<Reply, End>)]
-fn get_thread_times(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, created, exited, kernel, user): (u32, Va, Va, Va, Va)) -> Result<Reply, End> {
-    let id = match priority::thread_id(ctx, "GetThreadTimes", thread, priority::QUERY_ANY)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn get_thread_times(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, created, exited, kernel, user): (Handle, Va, Va, Va, Va)) -> Result<Reply, End> {
+    let id = match priority::thread_id(ctx, "GetThreadTimes", thread.0, priority::QUERY_ANY)? {
         Ok(id) => id,
         Err(error) => return ctx.fail(error, FALSE),
     };

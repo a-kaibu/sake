@@ -10,6 +10,7 @@
 //! "WinSta0\Default"、題は実行ファイルのパス、標準のハンドルは `GetStdHandle` と同じ、他は 0
 //! (guest/modules.golden)。
 
+use crate::win::args::{DataLength, ExitNumber, Hinstance};
 use crate::win::cases::Kernel32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -28,15 +29,15 @@ use crate::win::kernel32::dynamic::{PathSource, TablePath, path_source};
 
 /// プロセスの名前とコマンド行の関数。
 pub static APIS: [Api; 9] = [
-    api!(Kernel32, "GetCommandLineA", get_command_line_a),
-    api!(Kernel32, "GetCommandLineW", get_command_line_w),
-    api!(Kernel32, "GetModuleFileNameA", get_module_file_name_a),
-    api!(Kernel32, "GetModuleFileNameW", get_module_file_name_w),
-    api!(Kernel32, "GetStartupInfoA", get_startup_info_a),
-    api!(Kernel32, "GetStartupInfoW", get_startup_info_w),
-    api!(Kernel32, "SetHandleCount", set_handle_count),
-    api!(Kernel32, "GetCurrentProcess", get_current_process),
-    api!(Kernel32, "ExitProcess", exit_process),
+    api!(Kernel32, "GetCommandLineA", typed get_command_line_a),
+    api!(Kernel32, "GetCommandLineW", typed get_command_line_w),
+    api!(Kernel32, "GetModuleFileNameA", typed get_module_file_name_a),
+    api!(Kernel32, "GetModuleFileNameW", typed get_module_file_name_w),
+    api!(Kernel32, "GetStartupInfoA", typed get_startup_info_a),
+    api!(Kernel32, "GetStartupInfoW", typed get_startup_info_w),
+    api!(Kernel32, "SetHandleCount", typed set_handle_count),
+    api!(Kernel32, "GetCurrentProcess", typed get_current_process),
+    api!(Kernel32, "ExitProcess", typed exit_process),
 ];
 
 /// `STARTUPINFOA` の大きさ。
@@ -279,9 +280,9 @@ fn written_path(units: &mut Vec<u16>, width: Width, fits: bool, keep: usize) -> 
 /// - 失敗: 変えうる ctx — バッファへ書いた後、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_module_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
-    module_file_name(ctx, "GetModuleFileNameA", Width::Ansi, module, buffer, size)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, DataLength)) -> Result<Reply, End>)]
+fn get_module_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size): (Hinstance, Va, DataLength)) -> Result<Reply, End> {
+    module_file_name(ctx, "GetModuleFileNameA", Width::Ansi, module.0, buffer.get(), size.0)
 }
 
 /// # 契約
@@ -291,9 +292,9 @@ fn get_module_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size
 /// - 失敗: 変えうる ctx — バッファへ書いた後、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_module_file_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
-    module_file_name(ctx, "GetModuleFileNameW", Width::Wide, module, buffer, size)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, DataLength)) -> Result<Reply, End>)]
+fn get_module_file_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size): (Hinstance, Va, DataLength)) -> Result<Reply, End> {
+    module_file_name(ctx, "GetModuleFileNameW", Width::Wide, module.0, buffer.get(), size.0)
 }
 
 /// UTF-16 の列を終わりの 0 と共にバイトの列の後ろへ足し、足した位置を返す。
@@ -324,10 +325,10 @@ fn append_wide<U: Iterator<Item = u16>>(text: &mut Vec<u8>, units: U) -> Result<
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_startup_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn get_startup_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
     let names = (Va::new(ctx.dll().process_text.desktop), Va::new(ctx.dll().process_text.title));
-    write_startup_info(ctx, Va::new(info), names)
+    write_startup_info(ctx, info, names)
 }
 
 /// 起動の情報を UTF-16 の名前で書く。
@@ -401,9 +402,9 @@ pub(super) fn write_record(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, bytes: &[u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-const fn set_handle_count(_: &mut Ctx<'_, '_, Kernel32>, (count,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(count))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength,)) -> Result<Reply, End>)]
+const fn set_handle_count(_: &mut Ctx<'_, '_, Kernel32>, (count,): (DataLength,)) -> Result<Reply, End> {
+    Ok(Reply::Return(count.0))
 }
 
 /// # 契約
@@ -415,9 +416,9 @@ const fn get_current_process(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Re
 }
 
 /// プロセスを `code` で終わらせる答え。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, (code,): (u32,)) -> Result<Reply, End> {
-    needs::exit_process(ctx, ctx.thread(), code)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (ExitNumber,)) -> Result<Reply, End>)]
+fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, (code,): (ExitNumber,)) -> Result<Reply, End> {
+    needs::exit_process(ctx, ctx.thread(), code.0)
 }
 
 #[cfg(kani)]

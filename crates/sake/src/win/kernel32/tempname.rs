@@ -11,6 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::Number;
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
@@ -31,8 +32,8 @@ use crate::win::kernel32::stat::file_time;
 
 /// 一時ファイルの名前の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetTempFileNameA", get_temp_file_name_a),
-    api!(Kernel32, "GetTempFileNameW", get_temp_file_name_w),
+    api!(Kernel32, "GetTempFileNameA", typed get_temp_file_name_a),
+    api!(Kernel32, "GetTempFileNameW", typed get_temp_file_name_w),
 ];
 
 /// 名前の拡張子。
@@ -103,17 +104,17 @@ fn temp_path(api: &'static str, name: &[u16], current: &crate::host::HostPath) -
 /// - 失敗: 変えうる ctx — ファイルを作った後で名前を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn temp_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (dir, prefix, unique, buffer): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let dir = match read_text(ctx, api, dir, chars)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Va, Number, Va)) -> Result<Reply, End>)]
+fn temp_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (dir, prefix, unique, buffer): (Va, Va, Number, Va)) -> Result<Reply, End> {
+    let dir = match read_text(ctx, api, dir.get(), chars)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
     // W 版は接頭辞を読む前に、渡したディレクトリを入れ物へ写す (guest/rawptrk.golden の GetTempFileNameW.prefix)。
-    if chars == Chars::Wide && let Err(reply) = ctx.write_or_raise(Va::new(buffer), &terminated(dir.units()))? {
+    if chars == Chars::Wide && let Err(reply) = ctx.write_or_raise(buffer, &terminated(dir.units()))? {
         return Ok(reply);
     }
-    let prefix = match read_text(ctx, api, prefix, chars)? {
+    let prefix = match read_text(ctx, api, prefix.get(), chars)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
@@ -136,7 +137,7 @@ fn temp_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Cha
         }
         Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => return Err(End::Host(error)),
     }
-    let [low, high, ..] = unique.to_le_bytes();
+    let [low, high, ..] = unique.0.to_le_bytes();
     let number = u16::from_le_bytes([low, high]);
     let search = number == 0;
     let (number, name) = if search {
@@ -169,7 +170,7 @@ fn temp_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Cha
         Chars::Ansi => ansi(ctx, api, &name)?,
         Chars::Wide => terminated(&name),
     };
-    if let Err(reply) = ctx.write_or_raise(Va::new(buffer), &bytes)? {
+    if let Err(reply) = ctx.write_or_raise(buffer, &bytes)? {
         return Ok(reply);
     }
     if search {
@@ -189,8 +190,8 @@ fn temp_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Cha
 /// - 失敗: 変えうる ctx — ファイルを作った後で名前を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_temp_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Number, Va)) -> Result<Reply, End>)]
+fn get_temp_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Number, Va)) -> Result<Reply, End> {
     temp_file_name(ctx, "GetTempFileNameA", Chars::Ansi, args)
 }
 
@@ -203,8 +204,8 @@ fn get_temp_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32, u
 /// - 失敗: 変えうる ctx — ファイルを作った後で名前を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_temp_file_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Number, Va)) -> Result<Reply, End>)]
+fn get_temp_file_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Number, Va)) -> Result<Reply, End> {
     temp_file_name(ctx, "GetTempFileNameW", Chars::Wide, args)
 }
 

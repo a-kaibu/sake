@@ -7,6 +7,7 @@
 //! パイプの表はシステム全体に一つで、別のプロセスの端ともつながる ([`crate::win::Windows::exchange`])。名前の読み方は [`names`]、作って
 //! 開くのは [`named`]、端への問い合わせと頼みは [`control`] にある。
 
+use crate::win::args::DataLength;
 use std::collections::BTreeMap;
 
 use kome::{Deadline, Interruptible, ObjectId, ProcessId, ProcessPhase, SignalOp, ThreadId, WaitMode, WaitOutcome, WaitStart};
@@ -36,8 +37,8 @@ use self::link::{Done, Link, Mode, Side, Stage, Ticket, Work};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "CreatePipe", create_pipe),
-    api!(Kernel32, "PeekNamedPipe", peek_named_pipe),
+    api!(Kernel32, "CreatePipe", typed create_pipe),
+    api!(Kernel32, "PeekNamedPipe", typed peek_named_pipe),
 ];
 
 /// 大きさに 0 を渡した名前の無いパイプに置ける量。
@@ -701,12 +702,12 @@ fn end_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, other: Wi
 /// - 失敗: 変えうる ctx — 端を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    if attributes != 0 {
-        crate::win::security::attributes(ctx.process(), ctx.env(), "CreatePipe", attributes)?;
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, size): (Va, Va, Va, DataLength)) -> Result<Reply, End> {
+    if attributes.get() != 0 {
+        crate::win::security::attributes(ctx.process(), ctx.env(), "CreatePipe", attributes.get())?;
     }
-    let size = room(size);
+    let size = room(size.0);
     let pipes = &mut ctx.dll_mut().pipes;
     let family = pipes.nameless();
     // 書く端は、作った時からつながっているクライアントの端になる。
@@ -714,7 +715,7 @@ fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, 
     let write = pipes.joined(read).map(|(key, ..)| key).and_then(|key| pipes.join(key, WRITE_END)).ok_or(state("作ったパイプが無い"))?;
     for (at, end) in [(read_at, read), (write_at, write)] {
         let handle = ctx.parts().1.handles.insert(Object::Pipe(end)).ok_or(End::Limit(kome::Resource::HostMemory))?;
-        if let Err(reply) = ctx.write_or_raise(Va::new(at), &handle.0.to_le_bytes())? {
+        if let Err(reply) = ctx.write_or_raise(at, &handle.0.to_le_bytes())? {
             return Ok(reply);
         }
     }
@@ -730,17 +731,17 @@ fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, 
 /// - 失敗: 変えうる ctx — [`start`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn peek_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, available, left): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
+fn peek_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, available, left): (Handle, Va, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "PeekNamedPipe";
-    let end = match end_of(ctx, API, handle, WinError::INVALID_FUNCTION)? {
+    let end = match end_of(ctx, API, handle.0, WinError::INVALID_FUNCTION)? {
         Ok(end) => end,
         Err(error) => return ctx.fail(error, FALSE),
     };
     if !ctx.dll().pipes.rights(end)?.has(Rights::READ) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
-    start(ctx, end, Work::Peek(host_len(len)), Outs::Peek([buffer, count, available, left]), None)
+    start(ctx, end, Work::Peek(host_len(len.0)), Outs::Peek([buffer.get(), count.get(), available.get(), left.get()]), None)
 }
 
 /// パイプの端 `end` の ReadFile (`reading`) か WriteFile。転送量は呼び出し元が 0 に、`area` の Internal は STATUS_PENDING にしてある。

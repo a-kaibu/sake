@@ -8,6 +8,7 @@
 //! 日本語の設定では扱わない。他の地域は、Visual C++ の C のランタイムの setlocale が列挙の呼び返しで読む 7 つの種類
 //! だけを測った表 ([`installed`]、guest/locales.golden) で答える。
 
+use crate::win::args::{DataLength, Flags, LocaleNumber, Number};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
@@ -27,15 +28,15 @@ mod installed;
 
 /// 地域の情報の関数。
 pub static APIS: [Api; 9] = [
-    api!(Kernel32, "GetLocaleInfoA", get_locale_info_a),
-    api!(Kernel32, "EnumSystemLocalesA", enum_system_locales_a),
-    api!(Kernel32, "GetThreadLocale", default_lcid),
-    api!(Kernel32, "GetUserDefaultLCID", default_lcid),
-    api!(Kernel32, "GetSystemDefaultLCID", default_lcid),
-    api!(Kernel32, "GetSystemDefaultLangID", get_system_default_lang_id),
-    api!(Kernel32, "GetUserDefaultLangID", get_system_default_lang_id),
-    api!(Kernel32, "GetUserDefaultUILanguage", get_system_default_lang_id),
-    api!(Kernel32, "GetSystemDefaultUILanguage", get_system_default_lang_id),
+    api!(Kernel32, "GetLocaleInfoA", typed get_locale_info_a),
+    api!(Kernel32, "EnumSystemLocalesA", typed enum_system_locales_a),
+    api!(Kernel32, "GetThreadLocale", typed default_lcid),
+    api!(Kernel32, "GetUserDefaultLCID", typed default_lcid),
+    api!(Kernel32, "GetSystemDefaultLCID", typed default_lcid),
+    api!(Kernel32, "GetSystemDefaultLangID", typed get_system_default_lang_id),
+    api!(Kernel32, "GetUserDefaultLangID", typed get_system_default_lang_id),
+    api!(Kernel32, "GetUserDefaultUILanguage", typed get_system_default_lang_id),
+    api!(Kernel32, "GetSystemDefaultUILanguage", typed get_system_default_lang_id),
 ];
 
 /// LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT。
@@ -122,30 +123,30 @@ pub(in crate::win) fn locale_entry(kind: u32, japanese: bool, code_page: CodePag
 /// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Number, Va, DataLength)) -> Result<Reply, End>)]
+fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): (LocaleNumber, Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetLocaleInfoA";
-    let number = kind & LOCALE_RETURN_NUMBER != 0;
-    let base = kind & !(LOCALE_RETURN_NUMBER | LOCALE_NOUSEROVERRIDE);
+    let number = kind.0 & LOCALE_RETURN_NUMBER != 0;
+    let base = kind.0 & !(LOCALE_RETURN_NUMBER | LOCALE_NOUSEROVERRIDE);
     let code_page = ctx.core().code_page;
-    let japanese = match locale {
+    let japanese = match locale.0 {
         EN_US => false,
         JA_JP => true,
         default if DEFAULTS.contains(&default) => code_page == CodePage::Japanese,
         other => {
             let region = INSTALLED.iter().find(|region| region.lcid == other).ok_or(unsupported(API, Kernel32Case::OtherRegion))?;
             let text = installed_value(region, base, code_page)?;
-            return answer(ctx, base, number, &text, false, out, len);
+            return answer(ctx, base, number, &text, false, out.get(), len.0);
         }
     };
     let entry = locale_entry(base, japanese, code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredKind))?;
     let (text, clears) = match entry {
         Entry::Value(text) => (text, false),
         Entry::ClearsError(text) => (text, true),
-        Entry::InvalidFlags if len == 0 || number => return Err(unsupported(API, Kernel32Case::MissingKindQuery)),
+        Entry::InvalidFlags if len.0 == 0 || number => return Err(unsupported(API, Kernel32Case::MissingKindQuery)),
         Entry::InvalidFlags => return ctx.fail(WinError::INVALID_FLAGS, 0),
     };
-    answer(ctx, base, number, text, clears, out, len)
+    answer(ctx, base, number, text, clears, out.get(), len.0)
 }
 
 /// 種類 `base` の値 `text` (0 で終わるバイト) を書く。
@@ -272,20 +273,20 @@ const fn listing(flags: u32) -> Listing {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn enum_system_locales_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
+fn enum_system_locales_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags): (Va, Flags)) -> Result<Reply, End> {
     const API: &str = "EnumSystemLocalesA";
-    if proc == 0 {
+    if proc.get() == 0 {
         return Err(unsupported(API, Kernel32Case::NullLocaleCallback));
     }
-    let lcids: Vec<u32> = match listing(flags) {
+    let lcids: Vec<u32> = match listing(flags.0) {
         Listing::Installed => INSTALLED.iter().map(|entry| entry.lcid).collect(),
         Listing::AlternateSorts => ALTERNATE_SORTS.to_vec(),
         Listing::Refused => return ctx.fail(WinError::INVALID_FLAGS, FALSE),
         Listing::Unmeasured => return Err(unsupported(API, Kernel32Case::UnmeasuredLocaleFlags)),
     };
     let texts = lcids.iter().map(|lcid| format!("{lcid:08x}\0").into_bytes()).collect();
-    Ok(text_calls::next_call(proc, text_calls::texts_only(texts)).unwrap_or(Reply::Return(TRUE)))
+    Ok(text_calls::next_call(proc.get(), text_calls::texts_only(texts)).unwrap_or(Reply::Return(TRUE)))
 }
 
 /// 日本語の設定の地域の値の性質: 画面の言語で変わる種類は [`JAPANESE_SCREEN`] の値、他は [`TABLE`] と同じ。書く値は

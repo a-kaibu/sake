@@ -5,6 +5,7 @@
 //! 列と、スレッドごとの一つの起こす合図だけ。列に加わる (`ParkEnter`) のと眠る (`ParkWait`) のを分けるのは、条件変数が
 //! 列に加わってから錠を手放し、その後で眠るため。間に起こされれば、合図が残っていて眠らずに戻る。
 
+use crate::win::args::{Bool32, DataLength, Millis, Number};
 use std::collections::{BTreeMap, VecDeque};
 
 use kome::{Interruptible, ObjectId, ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
@@ -223,16 +224,16 @@ fn clear_mark(ctx: &mut Ctx<'_, '_, Kernel32>, address: u32, mark: u32) -> Resul
 /// - 順序: 合図を作り、語を変えてから列に加える
 ///
 /// 篩型で絞らない: 番地と語はゲストが決める
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn park_enter(ctx: &mut Ctx<'_, '_, Kernel32>, (address, expected, desired, exclusive): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Number, Bool32)) -> Result<Reply, End>)]
+pub(in crate::win) fn park_enter(ctx: &mut Ctx<'_, '_, Kernel32>, (address, expected, desired, exclusive): (Va, Number, Number, Bool32)) -> Result<Reply, End> {
     let thread = ctx.thread();
     signal_of(ctx, thread)?;
-    match exchange_word(ctx, address, expected, desired)? {
+    match exchange_word(ctx, address.get(), expected.0, desired.0)? {
         Ok(true) => {}
         Ok(false) => return Ok(Reply::Return(FALSE)),
         Err(reply) => return Ok(reply),
     }
-    ctx.dll_mut().parking.queues.entry(address).or_default().push_back(Parked { thread, exclusive: exclusive != 0 });
+    ctx.dll_mut().parking.queues.entry(address.get()).or_default().push_back(Parked { thread, exclusive: exclusive.0 != 0 });
     Ok(Reply::Return(TRUE))
 }
 
@@ -245,27 +246,27 @@ pub(in crate::win) fn park_enter(ctx: &mut Ctx<'_, '_, Kernel32>, (address, expe
 /// - 失敗: 変えうる ctx — 合図を作った後で値に触れられずに止まる
 ///
 /// 篩型で絞らない: 番地はゲストが決め、大きさは中で確かめる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn park_matching(ctx: &mut Ctx<'_, '_, Kernel32>, (address, compare, size): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
+pub(in crate::win) fn park_matching(ctx: &mut Ctx<'_, '_, Kernel32>, (address, compare, size): (Va, Va, DataLength)) -> Result<Reply, End> {
     let thread = ctx.thread();
     signal_of(ctx, thread)?;
     let at = ctx.at();
     let process = ctx.process();
     let mut seen = [0; 8];
     let mut expected = [0; 8];
-    let size = crate::guest::host_len(size);
+    let size = crate::guest::host_len(size.0);
     let (Some(seen), Some(expected)) = (seen.get_mut(..size), expected.get_mut(..size)) else {
         return Err(state("番地の値の大きさ"));
     };
     // Windows は 8 バイトの値を LOCK CMPXCHG8B で読むので、書けない番地では書く例外になる (guest/waitaddr.golden の fixed.size8)。
     if size == 8
-        && let Err(reply) = abi::probe(process, ctx.env(), Va::new(address), size, Access::Write).or_raise(at)?
+        && let Err(reply) = abi::probe(process, ctx.env(), address, size, Access::Write).or_raise(at)?
     {
         return Ok(reply);
     }
     let read = abi::batch(process, ctx.env(), |memory| {
-        memory.read(Va::new(address), seen)?;
-        memory.read(Va::new(compare), expected)
+        memory.read(address, seen)?;
+        memory.read(compare, expected)
     })?;
     if let Err(fault) = read {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
@@ -273,7 +274,7 @@ pub(in crate::win) fn park_matching(ctx: &mut Ctx<'_, '_, Kernel32>, (address, c
     if seen != expected {
         return Ok(Reply::Return(FALSE));
     }
-    ctx.dll_mut().parking.queues.entry(address).or_default().push_back(Parked { thread, exclusive: false });
+    ctx.dll_mut().parking.queues.entry(address.get()).or_default().push_back(Parked { thread, exclusive: false });
     Ok(Reply::Return(TRUE))
 }
 
@@ -286,14 +287,14 @@ pub(in crate::win) fn park_matching(ctx: &mut Ctx<'_, '_, Kernel32>, (address, c
 /// - 失敗: 変えうる ctx — 待ちを始めた後で資源が足りないと分かる
 ///
 /// 篩型で絞らない: 番地と時間はゲストが決める
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn park_wait(ctx: &mut Ctx<'_, '_, Kernel32>, (address, millis, mark): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Millis, Number)) -> Result<Reply, End>)]
+pub(in crate::win) fn park_wait(ctx: &mut Ctx<'_, '_, Kernel32>, (address, millis, mark): (Va, Millis, Number)) -> Result<Reply, End> {
     let thread = ctx.thread();
-    let deadline = deadline_after(&ctx.core().periods, ctx.now(), millis);
+    let deadline = deadline_after(&ctx.core().periods, ctx.now(), millis.0);
     let signal = signal_of(ctx, thread)?;
     match or_limit(ctx.env().kernel.wait(thread, &[signal], WaitMode::Any, deadline, Interruptible::No))? {
-        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Park { address, mark })),
-        Ok(WaitStart::Done(outcome)) => woken(ctx, thread, address, mark, outcome),
+        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Park { address: address.get(), mark: mark.0 })),
+        Ok(WaitStart::Done(outcome)) => woken(ctx, thread, address.get(), mark.0, outcome),
         Err(resource) => Err(End::Limit(resource)),
     }
 }
@@ -334,10 +335,10 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, a
 /// - 順序: 列から外し、語の印を消してから合図を送る
 ///
 /// 篩型で絞らない: 番地と印はゲストが決める
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn park_wake(ctx: &mut Ctx<'_, '_, Kernel32>, (address, how, mark): (u32, u32, u32)) -> Result<Reply, End> {
-    let taken = ctx.dll_mut().parking.take(address, how)?;
-    if let Err(reply) = clear_mark(ctx, address, mark)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Number)) -> Result<Reply, End>)]
+pub(in crate::win) fn park_wake(ctx: &mut Ctx<'_, '_, Kernel32>, (address, how, mark): (Va, Number, Number)) -> Result<Reply, End> {
+    let taken = ctx.dll_mut().parking.take(address.get(), how.0)?;
+    if let Err(reply) = clear_mark(ctx, address.get(), mark.0)? {
         return Ok(reply);
     }
     let process = ctx.process();

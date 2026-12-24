@@ -6,6 +6,7 @@
 //! 呼び出しは変えない。lstrcmpiA は NORM_IGNORECASE の順で -1・0・1 を返し、NULL の列は空の列より前 (両方 NULL は 0) で
 //! 最後のエラーを ERROR_INVALID_PARAMETER にする。W 版は同じ文字の A 版と同じ答え (guest/cmpw.golden)。
 
+use crate::win::args::{DataLength, Flags, LocaleNumber};
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
@@ -23,12 +24,12 @@ use crate::win::kernel32::Kernel32;
 
 /// 文字列を比べる関数。
 pub static APIS: [Api; 6] = [
-    api!(Kernel32, "CompareStringA", compare_string_a),
-    api!(Kernel32, "LCMapStringA", lc_map_string_a),
-    api!(Kernel32, "lstrcmpA", lstrcmp_a),
-    api!(Kernel32, "lstrcmpiA", lstrcmpi_a),
-    api!(Kernel32, "lstrcmpW", lstrcmp_w),
-    api!(Kernel32, "lstrcmpiW", lstrcmpi_w),
+    api!(Kernel32, "CompareStringA", typed compare_string_a),
+    api!(Kernel32, "LCMapStringA", typed lc_map_string_a),
+    api!(Kernel32, "lstrcmpA", typed lstrcmp_a),
+    api!(Kernel32, "lstrcmpiA", typed lstrcmpi_a),
+    api!(Kernel32, "lstrcmpW", typed lstrcmp_w),
+    api!(Kernel32, "lstrcmpiW", typed lstrcmpi_w),
 ];
 
 /// LOCALE_USER_DEFAULT。
@@ -146,15 +147,15 @@ fn text_for(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32, len: u3
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn compare_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, first, first_len, second, second_len): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
+fn compare_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, first, first_len, second, second_len): (LocaleNumber, Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "CompareStringA";
-    if locale != LOCALE_USER_DEFAULT {
+    if locale.0 != LOCALE_USER_DEFAULT {
         return Err(unsupported(API, Kernel32Case::OtherLocale));
     }
-    let rules = Rules::of(flags, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::OtherCompareFlags))?;
-    let first = text(ctx, first, first_len)?;
-    let second = text(ctx, second, second_len)?;
+    let rules = Rules::of(flags.0, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::OtherCompareFlags))?;
+    let first = text(ctx, first.get(), first_len.0)?;
+    let second = text(ctx, second.get(), second_len.0)?;
     let order = order_of(&first, &second, rules).ok_or(unsupported(API, Kernel32Case::UnmeasuredSortBytes))?;
     first_compare(ctx)?;
     Ok(Reply::Return(cstr(order)))
@@ -169,8 +170,8 @@ fn compare_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, first, firs
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn lstrcmpi_a(ctx: &mut Ctx<'_, '_, Kernel32>, (first, second): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
+fn lstrcmpi_a(ctx: &mut Ctx<'_, '_, Kernel32>, (first, second): (Va, Va)) -> Result<Reply, End> {
     lstrcmp_with(ctx, "lstrcmpiA", Encoding::Ansi, (first, second), true)
 }
 
@@ -184,8 +185,8 @@ fn lstrcmpi_a(ctx: &mut Ctx<'_, '_, Kernel32>, (first, second): (u32, u32)) -> R
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn lstrcmp_a(ctx: &mut Ctx<'_, '_, Kernel32>, (first, second): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
+fn lstrcmp_a(ctx: &mut Ctx<'_, '_, Kernel32>, (first, second): (Va, Va)) -> Result<Reply, End> {
     lstrcmp_with(ctx, "lstrcmpA", Encoding::Ansi, (first, second), false)
 }
 
@@ -196,8 +197,8 @@ fn lstrcmp_a(ctx: &mut Ctx<'_, '_, Kernel32>, (first, second): (u32, u32)) -> Re
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn lstrcmp_w(ctx: &mut Ctx<'_, '_, Kernel32>, texts: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
+fn lstrcmp_w(ctx: &mut Ctx<'_, '_, Kernel32>, texts: (Va, Va)) -> Result<Reply, End> {
     lstrcmp_with(ctx, "lstrcmpW", Encoding::Wide, texts, false)
 }
 
@@ -208,8 +209,8 @@ fn lstrcmp_w(ctx: &mut Ctx<'_, '_, Kernel32>, texts: (u32, u32)) -> Result<Reply
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn lstrcmpi_w(ctx: &mut Ctx<'_, '_, Kernel32>, texts: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
+fn lstrcmpi_w(ctx: &mut Ctx<'_, '_, Kernel32>, texts: (Va, Va)) -> Result<Reply, End> {
     lstrcmp_with(ctx, "lstrcmpiW", Encoding::Wide, texts, true)
 }
 
@@ -274,22 +275,22 @@ fn units_for(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32) -> Res
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(&mut Ctx<Kernel32>, &str, Encoding, (u32, u32), bool) -> Result<Reply, End>)]
-fn lstrcmp_with(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, encoding: Encoding, (first, second): (u32, u32), ignore_case: bool) -> Result<Reply, End> {
-    if first == 0 || second == 0 {
-        let order = (first != 0).cmp(&(second != 0));
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, &str, Encoding, (Va, Va), bool) -> Result<Reply, End>)]
+fn lstrcmp_with(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, encoding: Encoding, (first, second): (Va, Va), ignore_case: bool) -> Result<Reply, End> {
+    if first.get() == 0 || second.get() == 0 {
+        let order = (first.get() != 0).cmp(&(second.get() != 0));
         return ctx.fail(WinError::INVALID_PARAMETER, signed(order));
     }
     let rules = Rules { ignore_case, string_sort: false, code_page: ctx.core().code_page };
     let ordered = match encoding {
         Encoding::Ansi => {
-            let first = text_for(ctx, api, first, u32::MAX)?;
-            let second = text_for(ctx, api, second, u32::MAX)?;
+            let first = text_for(ctx, api, first.get(), u32::MAX)?;
+            let second = text_for(ctx, api, second.get(), u32::MAX)?;
             order_of(&first, &second, rules)
         }
         Encoding::Wide => {
-            let first = units_for(ctx, api, first)?;
-            let second = units_for(ctx, api, second)?;
+            let first = units_for(ctx, api, first.get())?;
+            let second = units_for(ctx, api, second.get())?;
             wide_order(&first, &second, rules)
         }
     };
@@ -308,20 +309,20 @@ fn lstrcmp_with(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, encoding: En
 /// - 失敗: 変えうる ctx — 先へ書く途中で止まる
 ///
 /// 篩型で絞らない: 地域・旗・長さはゲストの値で、u32 の全ての値をとる (測っていない値は Unsupported)
-#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, Va, u32)) -> Result<Reply, End>)]
-fn lc_map_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, source, source_len, target, target_len): (u32, u32, u32, u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
+fn lc_map_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, source, source_len, target, target_len): (LocaleNumber, Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "LCMapStringA";
-    if flags & LCMAP_SORTKEY == 0 {
-        return map_bytes(ctx, API, Mapping { locale, flags, text: source, len: source_len, dest: target.get(), room: target_len });
+    if flags.0 & LCMAP_SORTKEY == 0 {
+        return map_bytes(ctx, API, Mapping { locale: locale.0, flags: flags.0, text: source.get(), len: source_len.0, dest: target.get(), room: target_len.0 });
     }
-    if locale != LOCALE_USER_DEFAULT {
+    if locale.0 != LOCALE_USER_DEFAULT {
         return Err(unsupported(API, Kernel32Case::OtherLocale));
     }
-    let rules = Rules::of(flags & !LCMAP_SORTKEY, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::OtherMapFlags))?;
-    let bytes = text_for(ctx, API, source, source_len)?;
+    let rules = Rules::of(flags.0 & !LCMAP_SORTKEY, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::OtherMapFlags))?;
+    let bytes = text_for(ctx, API, source.get(), source_len.0)?;
     let key = sort_key(&bytes, rules).ok_or(unsupported(API, Kernel32Case::UnmeasuredSortBytes))?;
     let length = u32::try_from(key.len()).map_err(|_| state("キーの長さ"))?;
-    if target_len.cast_signed() <= 0 || length > target_len {
+    if target_len.0.cast_signed() <= 0 || length > target_len.0 {
         return Err(unsupported(API, Kernel32Case::SortKeyTargetTooSmall));
     }
     match ctx.write_or_raise(target, &key)? {

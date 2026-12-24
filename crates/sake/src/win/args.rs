@@ -152,7 +152,7 @@ word_args! {
     /// 透明度の値 (BYTE の引数)。
     Alpha,
     /// ロケールの番号 (LCID)。
-    Locale,
+    LocaleNumber,
     /// ウィンソックのエラーの番号。
     ErrorCode,
     /// ソケットのアドレスの族。
@@ -280,13 +280,13 @@ word_args! {
     /// ページの保護の番号 (PAGE_)。
     Protection,
     /// 終わりの番号 (終了コード)。
-    ExitCode,
+    ExitNumber,
     /// 例外の番号。
     ExceptionCode,
     /// 文字コードのバイト (BYTE の引数)。
     CharByte,
     /// 頼む優先度の番号。
-    Priority,
+    PriorityNumber,
     /// Direct3D の状態の塊の番号。
     StateBlockNumber,
     /// 仮想キーの番号。

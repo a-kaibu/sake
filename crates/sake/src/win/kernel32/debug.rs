@@ -28,8 +28,8 @@ const WIDE: &str = "OutputDebugStringW";
 
 /// デバッガへの文字列の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "OutputDebugStringA", output_debug_string_a),
-    api!(Kernel32, "OutputDebugStringW", output_debug_string_w),
+    api!(Kernel32, "OutputDebugStringA", typed output_debug_string_a),
+    api!(Kernel32, "OutputDebugStringW", typed output_debug_string_w),
 ];
 
 /// UTF-16 の文字列 `text` (終わりの 0 を除く。NULL なら `None`) の例外を求める。ANSI の文字列 (NULL なら空の UTF-16 の文字列も) をプロセスのヒープに置く。
@@ -119,9 +119,9 @@ fn output(ctx: &mut Ctx<'_, '_, Kernel32>, text: u32, encoding: Encoding) -> Res
 /// - 失敗: 変えうる ctx — 文字列をヒープに置く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn output_debug_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (u32,)) -> Result<Reply, End> {
-    output(ctx, text, Encoding::Ansi)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn output_debug_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (Va,)) -> Result<Reply, End> {
+    output(ctx, text.get(), Encoding::Ansi)
 }
 
 /// # 契約
@@ -131,7 +131,7 @@ fn output_debug_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (u32,)) -> Re
 /// - 失敗: 変えうる ctx — 文字列をヒープに置く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn output_debug_string_w(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (u32,)) -> Result<Reply, End> {
-    output(ctx, text, Encoding::Wide)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn output_debug_string_w(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (Va,)) -> Result<Reply, End> {
+    output(ctx, text.get(), Encoding::Wide)
 }

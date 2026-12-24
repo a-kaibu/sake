@@ -22,8 +22,8 @@ use crate::win::kernel32::needs;
 
 /// メモリの状態の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GlobalMemoryStatus", global_memory_status),
-    api!(Kernel32, "GlobalMemoryStatusEx", global_memory_status_ex),
+    api!(Kernel32, "GlobalMemoryStatus", typed global_memory_status),
+    api!(Kernel32, "GlobalMemoryStatusEx", typed global_memory_status_ex),
 ];
 
 /// 物理のメモリの全体と空き (sake の機械は 8 GiB)。
@@ -60,8 +60,8 @@ fn clamped(bytes: u64, limit: u32) -> u32 {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn global_memory_status(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn global_memory_status(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (Va,)) -> Result<Reply, End> {
     let avail_virtual = TOTAL_VIRTUAL.saturating_sub(needs::allocated_bytes(ctx));
     let physical = clamped(PHYSICAL, PHYSICAL_LIMIT);
     let page_file = clamped(PAGE_FILE, PAGE_FILE_LIMIT);
@@ -70,7 +70,7 @@ fn global_memory_status(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (u32,)) -> R
     for (slot, value) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(fields) {
         *slot = value.to_le_bytes();
     }
-    Ok(ctx.write_or_raise(Va::new(status), &bytes)?.err().unwrap_or(Reply::Return(0)))
+    Ok(ctx.write_or_raise(status, &bytes)?.err().unwrap_or(Reply::Return(0)))
 }
 
 /// `GlobalMemoryStatusEx`。

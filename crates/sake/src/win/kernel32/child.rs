@@ -19,6 +19,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Bool32, Flags};
 use kome::{IoId, ObjectId, ProcessId};
 
 use crate::end::End;
@@ -39,8 +40,8 @@ use crate::win::{Pending, Reply, Whole, state};
 
 /// 子のプロセスの関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "CreateProcessA", create_process_a),
-    api!(Kernel32, "GetExitCodeProcess", get_exit_code_process),
+    api!(Kernel32, "CreateProcessA", typed create_process_a),
+    api!(Kernel32, "GetExitCodeProcess", typed get_exit_code_process),
 ];
 
 /// 作った子のプロセスのハンドルが指すもの。
@@ -249,22 +250,22 @@ pub(super) fn standard_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> R
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, Va, Bool32, Flags, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn create_process_a(
     ctx: &mut Ctx<'_, '_, Kernel32>,
-    (application, command, process_security, thread_security, inherit, flags, environment, directory, startup, information): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32),
+    (application, command, process_security, thread_security, inherit, flags, environment, directory, startup, information): (Va, Va, Va, Va, Bool32, Flags, Va, Va, Va, Va),
 ) -> Result<Reply, End> {
     const API: &str = "CreateProcessA";
-    if !measured_arguments(application, process_security, thread_security, inherit, flags, environment, directory) {
+    if !measured_arguments(application.get(), process_security.get(), thread_security.get(), inherit.0, flags.0, environment.get(), directory.get()) {
         return Err(unsupported(API, Kernel32Case::UnmeasuredCreateProcess));
     }
-    if command == 0 {
+    if command.get() == 0 {
         return Err(unsupported(API, Kernel32Case::NullName));
     }
     let too_long = unsupported(API, Kernel32Case::CommandLineTooLong);
-    let line = abi::read_name(ctx.process(), ctx.env(), Va::new(command), MAX_COMMAND, too_long).or_unsupported(API, Kernel32Case::UnreadableCommandLine)?;
+    let line = abi::read_name(ctx.process(), ctx.env(), command, MAX_COMMAND, too_long).or_unsupported(API, Kernel32Case::UnreadableCommandLine)?;
     let mut fields = [0u8; 68];
-    abi::read_into(ctx.process(), ctx.env(), Va::new(startup), &mut fields).or_unsupported(API, Kernel32Case::UnreadableStartupInfo)?;
+    abi::read_into(ctx.process(), ctx.env(), startup, &mut fields).or_unsupported(API, Kernel32Case::UnreadableStartupInfo)?;
     let (cb, rest) = fields.split_at(4);
     if cb != STARTUP_INFO_SIZE.to_le_bytes() || rest.iter().any(|&byte| byte != 0) {
         return Err(unsupported(API, Kernel32Case::UnmeasuredStartupInfo));
@@ -279,7 +280,7 @@ fn create_process_a(
                 Err(PathError::Guest(_)) => continue,
                 Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
             };
-            if let Some(reply) = start_launch(ctx, API, &path, Some(&units), Answer::Process(Va::new(information)), false)? {
+            if let Some(reply) = start_launch(ctx, API, &path, Some(&units), Answer::Process(information), false)? {
                 return Ok(reply);
             }
         }
@@ -338,13 +339,13 @@ pub(in crate::win) fn take_launch(kernel32: &mut Kernel32, io: IoId) -> Result<L
 }
 
 /// `GetExitCodeProcess(プロセスのハンドル, 終了コードの出力先)`。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
+fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (Handle, Va)) -> Result<Reply, End> {
     const API: &str = "GetExitCodeProcess";
-    if handle == CURRENT_PROCESS {
+    if handle.0 == CURRENT_PROCESS {
         return Err(unsupported(API, Kernel32Case::OwnProcessExitCode));
     }
-    let child = match ctx.core().handles.get(Handle(handle)) {
+    let child = match ctx.core().handles.get(handle) {
         Some(Object::ChildProcess(child)) => child,
         Some(Object::Process(_)) => return Err(unsupported(API, Kernel32Case::OwnProcessExitCode)),
         Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
@@ -368,7 +369,7 @@ fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u
         | None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
     let code = reported_exit_code(ctx.process_exit_code(child.process)?);
-    super::thread::write_exit_code(ctx, code_out, code)
+    super::thread::write_exit_code(ctx, code_out.get(), code)
 }
 
 /// GetExitCodeProcess・GetExitCodeThread が書く終了コード: 終えていればその終了コード、動いていれば STILL_ACTIVE (0x103。

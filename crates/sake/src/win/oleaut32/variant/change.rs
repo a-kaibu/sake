@@ -12,7 +12,7 @@
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
-use crate::win::args::{Flags, Locale as LocaleId, ValueType};
+use crate::win::args::{Flags, LocaleNumber as LocaleId, ValueType};
 use crate::win::cases::Oleaut32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;

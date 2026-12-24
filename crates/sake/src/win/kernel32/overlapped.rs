@@ -5,6 +5,7 @@
 //! ファイルの読み込みだけが ERROR_IO_PENDING で答える。ここでも記憶域の転送が済むまで呼んだスレッドを待たせ、済んだ結果
 //! (OVERLAPPED の欄・イベント・ファイルの合図・完了ポートの通知) を書いてから、実機と同じ答えで戻す。
 
+use crate::win::args::Flags;
 use kome::{IoId, IoOutcome, ObjectId, SignalMode, SignalOp, SignalSpec};
 use sake_cpu::exec::Access;
 
@@ -25,7 +26,7 @@ use crate::win::{Outgoing, Pending, Reply, state};
 
 /// 関数の表。
 pub static APIS: [Api; 1] = [
-    api!(Kernel32, "SetFileCompletionNotificationModes", set_file_completion_notification_modes),
+    api!(Kernel32, "SetFileCompletionNotificationModes", typed set_file_completion_notification_modes),
 ];
 
 /// 済んでいない読み書きの OVERLAPPED の Internal (STATUS_PENDING)。
@@ -660,11 +661,11 @@ const fn quieter(before: Option<Quiet>, flags: u32) -> Option<Quiet> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_file_completion_notification_modes(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags): (u32, u32)) -> Result<Reply, End> {
-    let Some(key) = file_of(ctx, "SetFileCompletionNotificationModes", handle)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Flags)) -> Result<Reply, End>)]
+fn set_file_completion_notification_modes(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags): (Handle, Flags)) -> Result<Reply, End> {
+    let Some(key) = file_of(ctx, "SetFileCompletionNotificationModes", handle.0)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
     let known = ctx.core().asyncs.get(&key).map(|file| file.quiet);
-    let Some(quiet) = quieter(known, flags & 0xFF) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let Some(quiet) = quieter(known, flags.0 & 0xFF) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     if let Some(file) = ctx.parts().1.asyncs.get_mut(&key) {
         file.quiet = quiet;
     }

@@ -19,6 +19,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{DataLength, TypedArg};
 use crate::win::cases::Kernel32Case;
 use kome::ProcessId;
 use crate::win::abi::{self, Guest};
@@ -28,7 +29,7 @@ use crate::win::{Env, Reply, access_violation};
 use sake_cpu::exec::MemFault;
 use crate::end::End;
 use crate::guest::{Va, len32};
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Ctx, FromArg};
 use crate::win::kernel32::Kernel32;
 use crate::run::CodePage;
 use crate::win::kernel32::codepage;
@@ -37,21 +38,21 @@ use crate::win::kernel32::needs::module_named;
 
 /// アトムの関数。
 pub static APIS: [Api; 15] = [
-    api!(Kernel32, "AddAtomA", add_atom_a),
-    api!(Kernel32, "AddAtomW", add_atom_w),
-    api!(Kernel32, "DeleteAtom", delete_atom),
-    api!(Kernel32, "FindAtomA", find_atom_a),
-    api!(Kernel32, "FindAtomW", find_atom_w),
-    api!(Kernel32, "GetAtomNameA", get_atom_name_a),
-    api!(Kernel32, "GetAtomNameW", get_atom_name_w),
-    api!(Kernel32, "GlobalAddAtomA", global_add_atom_a),
-    api!(Kernel32, "GlobalAddAtomW", global_add_atom_w),
-    api!(Kernel32, "GlobalDeleteAtom", global_delete_atom),
-    api!(Kernel32, "GlobalFindAtomA", global_find_atom_a),
-    api!(Kernel32, "GlobalFindAtomW", global_find_atom_w),
-    api!(Kernel32, "GlobalGetAtomNameA", global_get_atom_name_a),
-    api!(Kernel32, "GlobalGetAtomNameW", global_get_atom_name_w),
-    api!(Kernel32, "InitAtomTable", init_atom_table),
+    api!(Kernel32, "AddAtomA", typed add_atom_a),
+    api!(Kernel32, "AddAtomW", typed add_atom_w),
+    api!(Kernel32, "DeleteAtom", typed delete_atom),
+    api!(Kernel32, "FindAtomA", typed find_atom_a),
+    api!(Kernel32, "FindAtomW", typed find_atom_w),
+    api!(Kernel32, "GetAtomNameA", typed get_atom_name_a),
+    api!(Kernel32, "GetAtomNameW", typed get_atom_name_w),
+    api!(Kernel32, "GlobalAddAtomA", typed global_add_atom_a),
+    api!(Kernel32, "GlobalAddAtomW", typed global_add_atom_w),
+    api!(Kernel32, "GlobalDeleteAtom", typed global_delete_atom),
+    api!(Kernel32, "GlobalFindAtomA", typed global_find_atom_a),
+    api!(Kernel32, "GlobalFindAtomW", typed global_find_atom_w),
+    api!(Kernel32, "GlobalGetAtomNameA", typed global_get_atom_name_a),
+    api!(Kernel32, "GlobalGetAtomNameW", typed global_get_atom_name_w),
+    api!(Kernel32, "InitAtomTable", typed init_atom_table),
 ];
 
 /// 最初の名前のアトム (MAXINTATOM)。
@@ -75,6 +76,19 @@ struct Entry {
     name: Vec<u16>,
     /// 参照の数 (1 以上)。
     refs: u32,
+}
+
+/// 引数のアトム。語の下の 16 ビットだけを使う。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Atom(u16);
+
+impl TypedArg for Atom {}
+
+impl FromArg for Atom {
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    fn from_arg(raw: u32) -> Self {
+        Self(u16::from_arg(raw))
+    }
 }
 
 /// 名前のアトムの表。番号 `FIRST_STRING_ATOM + i` が `entries[i]`。
@@ -467,17 +481,17 @@ fn copy_plan(scope: Scope, chars: Chars, len: usize, size: u32) -> Copy {
 /// - 失敗: 変えうる ctx — 名前か最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Scope, Chars, (u16, Va, u32)) -> Result<Reply, End>)]
-fn name_of(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, scope: Scope, chars: Chars, (atom, buffer, size): (u16, Va, u32)) -> Result<Reply, End> {
-    if size == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Scope, Chars, (Atom, Va, DataLength)) -> Result<Reply, End>)]
+fn name_of(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, scope: Scope, chars: Chars, (atom, buffer, size): (Atom, Va, DataLength)) -> Result<Reply, End> {
+    if size.0 == 0 {
         return ctx.fail(WinError::MORE_DATA, 0);
     }
     if !connected(ctx, api, scope)? {
         return ctx.fail(WinError::ACCESS_DENIED, 0);
     }
-    let name = match atom {
+    let name = match atom.0 {
         0 => return ctx.fail(WinError::INVALID_PARAMETER, 0),
-        FIRST_STRING_ATOM.. => match table(ctx, scope).name(atom) {
+        FIRST_STRING_ATOM.. => match table(ctx, scope).name(atom.0) {
             Some(name) => name.to_vec(),
             None => return ctx.fail(WinError::INVALID_HANDLE, 0),
         },
@@ -491,7 +505,7 @@ fn name_of(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, scope: Scope, cha
         }
         Chars::Wide => name,
     };
-    let (kept, ended, whole) = match copy_plan(scope, chars, letters.len(), size) {
+    let (kept, ended, whole) = match copy_plan(scope, chars, letters.len(), size.0) {
         Copy::Refused(error) => return ctx.fail(error, 0),
         Copy::Written { kept, ended, whole } => (kept, ended, whole),
     };
@@ -543,9 +557,9 @@ fn delete(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, scope: Scope, atom
 /// - 失敗: 変えうる ctx — [`add`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn add_atom_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    add(ctx, "AddAtomA", Scope::Local, Chars::Ansi, name)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn add_atom_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    add(ctx, "AddAtomA", Scope::Local, Chars::Ansi, name.get())
 }
 
 /// # 契約
@@ -555,9 +569,9 @@ fn add_atom_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply,
 /// - 失敗: 変えうる ctx — [`find`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn find_atom_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    find(ctx, "FindAtomA", Scope::Local, Chars::Ansi, name)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn find_atom_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    find(ctx, "FindAtomA", Scope::Local, Chars::Ansi, name.get())
 }
 
 /// # 契約
@@ -567,8 +581,8 @@ fn find_atom_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply
 /// - 失敗: 変えうる ctx — [`name_of`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u16, Va, u32)) -> Result<Reply, End>)]
-fn get_atom_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u16, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Atom, Va, DataLength)) -> Result<Reply, End>)]
+fn get_atom_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Atom, Va, DataLength)) -> Result<Reply, End> {
     name_of(ctx, "GetAtomNameA", Scope::Local, Chars::Ansi, args)
 }
 
@@ -579,9 +593,9 @@ fn get_atom_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u16, Va, u32)) -> Res
 /// - 失敗: 変えうる ctx — [`add`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn add_atom_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    add(ctx, "AddAtomW", Scope::Local, Chars::Wide, name)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn add_atom_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    add(ctx, "AddAtomW", Scope::Local, Chars::Wide, name.get())
 }
 
 /// # 契約
@@ -591,9 +605,9 @@ fn add_atom_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply,
 /// - 失敗: 変えうる ctx — [`find`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn find_atom_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    find(ctx, "FindAtomW", Scope::Local, Chars::Wide, name)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn find_atom_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    find(ctx, "FindAtomW", Scope::Local, Chars::Wide, name.get())
 }
 
 /// # 契約
@@ -603,8 +617,8 @@ fn find_atom_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply
 /// - 失敗: 変えうる ctx — [`name_of`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u16, Va, u32)) -> Result<Reply, End>)]
-fn get_atom_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u16, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Atom, Va, DataLength)) -> Result<Reply, End>)]
+fn get_atom_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Atom, Va, DataLength)) -> Result<Reply, End> {
     name_of(ctx, "GetAtomNameW", Scope::Local, Chars::Wide, args)
 }
 
@@ -615,9 +629,9 @@ fn get_atom_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u16, Va, u32)) -> Res
 /// - 失敗: 変えうる ctx — [`delete`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u16,)) -> Result<Reply, End>)]
-fn delete_atom(ctx: &mut Ctx<'_, '_, Kernel32>, (atom,): (u16,)) -> Result<Reply, End> {
-    delete(ctx, "DeleteAtom", Scope::Local, atom)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Atom,)) -> Result<Reply, End>)]
+fn delete_atom(ctx: &mut Ctx<'_, '_, Kernel32>, (atom,): (Atom,)) -> Result<Reply, End> {
+    delete(ctx, "DeleteAtom", Scope::Local, atom.0)
 }
 
 /// # 契約
@@ -627,9 +641,9 @@ fn delete_atom(ctx: &mut Ctx<'_, '_, Kernel32>, (atom,): (u16,)) -> Result<Reply
 /// - 失敗: 変えうる ctx — [`add`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn global_add_atom_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    add(ctx, "GlobalAddAtomA", Scope::Global, Chars::Ansi, name)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn global_add_atom_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    add(ctx, "GlobalAddAtomA", Scope::Global, Chars::Ansi, name.get())
 }
 
 /// # 契約
@@ -639,9 +653,9 @@ fn global_add_atom_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result
 /// - 失敗: 変えうる ctx — [`find`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn global_find_atom_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    find(ctx, "GlobalFindAtomA", Scope::Global, Chars::Ansi, name)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn global_find_atom_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    find(ctx, "GlobalFindAtomA", Scope::Global, Chars::Ansi, name.get())
 }
 
 /// # 契約
@@ -651,8 +665,8 @@ fn global_find_atom_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resul
 /// - 失敗: 変えうる ctx — [`name_of`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u16, Va, u32)) -> Result<Reply, End>)]
-fn global_get_atom_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u16, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Atom, Va, DataLength)) -> Result<Reply, End>)]
+fn global_get_atom_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Atom, Va, DataLength)) -> Result<Reply, End> {
     name_of(ctx, "GlobalGetAtomNameA", Scope::Global, Chars::Ansi, args)
 }
 
@@ -663,9 +677,9 @@ fn global_get_atom_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u16, Va, u32))
 /// - 失敗: 変えうる ctx — [`add`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn global_add_atom_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    add(ctx, "GlobalAddAtomW", Scope::Global, Chars::Wide, name)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn global_add_atom_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    add(ctx, "GlobalAddAtomW", Scope::Global, Chars::Wide, name.get())
 }
 
 /// # 契約
@@ -675,9 +689,9 @@ fn global_add_atom_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result
 /// - 失敗: 変えうる ctx — [`find`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn global_find_atom_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    find(ctx, "GlobalFindAtomW", Scope::Global, Chars::Wide, name)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn global_find_atom_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    find(ctx, "GlobalFindAtomW", Scope::Global, Chars::Wide, name.get())
 }
 
 /// # 契約
@@ -687,8 +701,8 @@ fn global_find_atom_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resul
 /// - 失敗: 変えうる ctx — [`name_of`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u16, Va, u32)) -> Result<Reply, End>)]
-fn global_get_atom_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u16, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Atom, Va, DataLength)) -> Result<Reply, End>)]
+fn global_get_atom_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Atom, Va, DataLength)) -> Result<Reply, End> {
     name_of(ctx, "GlobalGetAtomNameW", Scope::Global, Chars::Wide, args)
 }
 
@@ -699,9 +713,9 @@ fn global_get_atom_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u16, Va, u32))
 /// - 失敗: 変えうる ctx — [`delete`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u16,)) -> Result<Reply, End>)]
-fn global_delete_atom(ctx: &mut Ctx<'_, '_, Kernel32>, (atom,): (u16,)) -> Result<Reply, End> {
-    delete(ctx, "GlobalDeleteAtom", Scope::Global, atom)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Atom,)) -> Result<Reply, End>)]
+fn global_delete_atom(ctx: &mut Ctx<'_, '_, Kernel32>, (atom,): (Atom,)) -> Result<Reply, End> {
+    delete(ctx, "GlobalDeleteAtom", Scope::Global, atom.0)
 }
 
 /// # 契約
@@ -710,7 +724,7 @@ fn global_delete_atom(ctx: &mut Ctx<'_, '_, Kernel32>, (atom,): (u16,)) -> Resul
 /// - 後: 大きさによらず、表を変えずに TRUE (最後のエラーは変えない) @test(sake::guests atomsw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (見ない)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-const fn init_atom_table(_ctx: &mut Ctx<'_, '_, Kernel32>, (_size,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength,)) -> Result<Reply, End>)]
+const fn init_atom_table(_ctx: &mut Ctx<'_, '_, Kernel32>, (_size,): (DataLength,)) -> Result<Reply, End> {
     Ok(Reply::Return(TRUE))
 }

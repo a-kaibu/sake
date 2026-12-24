@@ -2,6 +2,7 @@
 //! shlwapi の PathIsDirectory・PathFileExists の元)。名前の読み方と属性の決め方は [`super::folders`] が持つ。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::host::{Create, HostPath, OpenHow, StorageError};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Kernel32Case;
@@ -14,8 +15,8 @@ use crate::win::kernel32::path::{Ending, PathError};
 
 /// 名前を調べる関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetFileAttributesA", get_file_attributes_a),
-    api!(Kernel32, "GetFileAttributesW", get_file_attributes_w),
+    api!(Kernel32, "GetFileAttributesA", typed get_file_attributes_a),
+    api!(Kernel32, "GetFileAttributesW", typed get_file_attributes_w),
 ];
 
 /// # 契約
@@ -25,9 +26,9 @@ pub static APIS: [Api; 2] = [
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    file_attributes(ctx, "GetFileAttributesA", name, Chars::Ansi)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn get_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    file_attributes(ctx, "GetFileAttributesA", name.get(), Chars::Ansi)
 }
 
 /// # 契約
@@ -37,9 +38,9 @@ fn get_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Re
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    file_attributes(ctx, "GetFileAttributesW", name, Chars::Wide)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn get_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    file_attributes(ctx, "GetFileAttributesW", name.get(), Chars::Wide)
 }
 
 /// 名前の引数を調べた結果。

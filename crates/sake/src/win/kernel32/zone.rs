@@ -13,6 +13,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::Number;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -24,11 +25,11 @@ use super::path::ascii_eq;
 
 /// 時差の決まりの関数。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "GetDynamicTimeZoneInformation", get_dynamic_time_zone_information),
-    api!(Kernel32, "GetSystemTimePreciseAsFileTime", get_system_time_as_file_time),
-    api!(Kernel32, "GetTimeZoneInformationForYear", get_time_zone_information_for_year),
-    api!(Kernel32, "SystemTimeToTzSpecificLocalTime", system_time_to_tz_specific_local_time),
-    api!(Kernel32, "TzSpecificLocalTimeToSystemTime", tz_specific_local_time_to_system_time),
+    api!(Kernel32, "GetDynamicTimeZoneInformation", typed get_dynamic_time_zone_information),
+    api!(Kernel32, "GetSystemTimePreciseAsFileTime", typed get_system_time_as_file_time),
+    api!(Kernel32, "GetTimeZoneInformationForYear", typed get_time_zone_information_for_year),
+    api!(Kernel32, "SystemTimeToTzSpecificLocalTime", typed system_time_to_tz_specific_local_time),
+    api!(Kernel32, "TzSpecificLocalTimeToSystemTime", typed tz_specific_local_time_to_system_time),
 ];
 
 /// 夏時間の無い時差 (UTC から地方時を引いた分) と、その地域のレジストリの鍵の名前 (guest/zones.golden の `keyed`)。
@@ -234,16 +235,16 @@ const fn cut_day(weekday: u64, week: u64, first: u64, length: u64) -> Option<u64
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Way, (u32, u32, u32)) -> Result<Reply, End>)]
-fn convert(ctx: &mut Ctx<'_, '_, Kernel32>, way: Way, (zone, from, to): (u32, u32, u32)) -> Result<Reply, End> {
-    let fields = match ctx.read_or_raise::<[u8; 16]>(Va::new(from))? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Way, (Va, Va, Va)) -> Result<Reply, End>)]
+fn convert(ctx: &mut Ctx<'_, '_, Kernel32>, way: Way, (zone, from, to): (Va, Va, Va)) -> Result<Reply, End> {
+    let fields = match ctx.read_or_raise::<[u8; 16]>(from)? {
         Ok(bytes) => cut_at(bytes.as_chunks::<4>().0, 0),
         Err(reply) => return Ok(reply),
     };
-    let zone = if zone == 0 {
+    let zone = if zone.get() == 0 {
         Zone { bias: ctx.env().host.wall().bias, standard: ([0; 8], 0), daylight: ([0; 8], 0) }
     } else {
-        match ctx.read_or_raise::<[u8; ZONE_INFO_LEN]>(Va::new(zone))? {
+        match ctx.read_or_raise::<[u8; ZONE_INFO_LEN]>(zone)? {
             Ok(bytes) => Zone::of(&bytes),
             Err(reply) => return Ok(reply),
         }
@@ -252,7 +253,7 @@ fn convert(ctx: &mut Ctx<'_, '_, Kernel32>, way: Way, (zone, from, to): (u32, u3
     let Some(ticks) = answer else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    if let Err(reply) = ctx.write_or_raise(Va::new(to), &calendar(ticks))? {
+    if let Err(reply) = ctx.write_or_raise(to, &calendar(ticks))? {
         return Ok(reply);
     }
     if !ctx.dll().zones_used {
@@ -271,8 +272,8 @@ fn convert(ctx: &mut Ctx<'_, '_, Kernel32>, way: Way, (zone, from, to): (u32, u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn system_time_to_tz_specific_local_time(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn system_time_to_tz_specific_local_time(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Va)) -> Result<Reply, End> {
     convert(ctx, Way::ToLocal, args)
 }
 
@@ -285,8 +286,8 @@ fn system_time_to_tz_specific_local_time(ctx: &mut Ctx<'_, '_, Kernel32>, args: 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn tz_specific_local_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn tz_specific_local_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Va)) -> Result<Reply, End> {
     convert(ctx, Way::ToUtc, args)
 }
 
@@ -313,8 +314,8 @@ fn plain_info(bias: i32) -> [u8; ZONE_INFO_LEN] {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_dynamic_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn get_dynamic_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
     let bias = ctx.env().host.wall().bias;
     let mut key = "";
     for (zone, name) in FIXED_ZONES {
@@ -326,7 +327,7 @@ fn get_dynamic_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u
     info.extend(key.encode_utf16().flat_map(u16::to_le_bytes));
     info.resize(DYNAMIC_LEN.saturating_sub(4), 0);
     info.extend(u32::from(key.is_empty()).to_le_bytes());
-    Ok(ctx.write_or_raise(Va::new(out), &info)?.err().unwrap_or(Reply::Return(TIME_ZONE_ID_UNKNOWN)))
+    Ok(ctx.write_or_raise(out, &info)?.err().unwrap_or(Reply::Return(TIME_ZONE_ID_UNKNOWN)))
 }
 
 /// `GetTimeZoneInformationForYear(年, 地域, 出力)`。
@@ -338,12 +339,12 @@ fn get_dynamic_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_time_zone_information_for_year(ctx: &mut Ctx<'_, '_, Kernel32>, (_year, zone, out): (u32, u32, u32)) -> Result<Reply, End> {
-    let bias = if zone == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Va, Va)) -> Result<Reply, End>)]
+fn get_time_zone_information_for_year(ctx: &mut Ctx<'_, '_, Kernel32>, (_year, zone, out): (Number, Va, Va)) -> Result<Reply, End> {
+    let bias = if zone.get() == 0 {
         ctx.env().host.wall().bias
     } else {
-        let bytes = match ctx.read_or_raise::<[u8; DYNAMIC_LEN]>(Va::new(zone))? {
+        let bytes = match ctx.read_or_raise::<[u8; DYNAMIC_LEN]>(zone)? {
             Ok(bytes) => bytes,
             Err(reply) => return Ok(reply),
         };
@@ -359,7 +360,7 @@ fn get_time_zone_information_for_year(ctx: &mut Ctx<'_, '_, Kernel32>, (_year, z
         }
         bias
     };
-    Ok(ctx.write_or_raise(Va::new(out), &plain_info(bias))?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(ctx.write_or_raise(out, &plain_info(bias))?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// 鍵の名前 `key` (大文字と小文字を区別しない) の地域の時差。

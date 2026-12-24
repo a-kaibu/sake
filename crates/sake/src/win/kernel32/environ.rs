@@ -7,6 +7,7 @@
 //! (guest/environ.golden)。`GetEnvironmentStringsW` は同じ並びを既定の ANSI コードページから UTF-16 にした写しを
 //! 置く (guest/envw.golden)。
 
+use crate::win::args::DataLength;
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
@@ -25,14 +26,14 @@ pub(super) mod wide;
 
 /// 環境変数の関数。
 pub static APIS: [Api; 7] = [
-    api!(Kernel32, "GetEnvironmentVariableA", get_environment_variable_a),
-    api!(Kernel32, "SetEnvironmentVariableA", set_environment_variable_a),
-    api!(Kernel32, "GetEnvironmentStringsA", get_environment_strings_a),
+    api!(Kernel32, "GetEnvironmentVariableA", typed get_environment_variable_a),
+    api!(Kernel32, "SetEnvironmentVariableA", typed set_environment_variable_a),
+    api!(Kernel32, "GetEnvironmentStringsA", typed get_environment_strings_a),
     // kernel32 は接尾辞の無い名前も ANSI の写しとして出す (guest/environ.golden の plain.*)。
-    api!(Kernel32, "GetEnvironmentStrings", get_environment_strings_a),
-    api!(Kernel32, "FreeEnvironmentStringsA", free_environment_strings_a),
-    api!(Kernel32, "GetEnvironmentStringsW", get_environment_strings_w),
-    api!(Kernel32, "FreeEnvironmentStringsW", free_environment_strings_w),
+    api!(Kernel32, "GetEnvironmentStrings", typed get_environment_strings_a),
+    api!(Kernel32, "FreeEnvironmentStringsA", typed free_environment_strings_a),
+    api!(Kernel32, "GetEnvironmentStringsW", typed get_environment_strings_w),
+    api!(Kernel32, "FreeEnvironmentStringsW", typed free_environment_strings_w),
 ];
 
 /// 名前と値の長さの上限 (Windows の環境変数の上限、0 を含まない)。
@@ -113,12 +114,12 @@ fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<Option
 }
 
 /// 無い変数は ENVVAR_NOT_FOUND で 0。収まらなければ何も書かず 0 を含めた要る大きさ。収まれば 0 で終えて書き長さを返す。読み書きできなければ例外。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (Va, Va, DataLength)) -> Result<Reply, End> {
     let process = ctx.process();
     let at = ctx.at();
     const API: &str = "GetEnvironmentVariableA";
-    let name = match read_text(ctx, name)? {
+    let name = match read_text(ctx, name.get())? {
         Ok(Some(name)) => name,
         Ok(None) => return Err(unsupported(API, Kernel32Case::NameOver32767Chars)),
         Err(reply) => return Ok(reply),
@@ -131,21 +132,21 @@ fn get_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, si
         return Err(state("確かめた環境変数が無い"));
     };
     let length = u32::try_from(value.len()).map_err(|_| state("値の長さ"))?;
-    if length >= size {
+    if length >= size.0 {
         // 収まらなければ、0 を含めた要る大きさを返し、何も書かない。
         return Ok(Reply::Return(length.saturating_add(1)));
     }
-    if let Err(reply) = abi::write_c_string(process, env, Va::new(buffer), value).or_raise(at)? {
+    if let Err(reply) = abi::write_c_string(process, env, buffer, value).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(length))
 }
 
 /// 空の名前か先頭の後に = のある名前は INVALID_PARAMETER。値の指し先が 0 なら消す。そうでなければ値を入れる (既にある変数は元の綴りを保つ)。読めなければ例外。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
+fn set_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "SetEnvironmentVariableA";
-    let name = match read_text(ctx, name)? {
+    let name = match read_text(ctx, name.get())? {
         Ok(Some(name)) => name,
         Ok(None) => return Err(unsupported(API, Kernel32Case::NameOrValueOver32767Chars)),
         Err(reply) => return Ok(reply),
@@ -154,11 +155,11 @@ fn set_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (u
     if name.is_empty() || name.iter().skip(1).any(|&byte| byte == b'=') {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    if value == 0 {
+    if value.get() == 0 {
         ctx.dll_mut().environment.vars.remove(&key(&name));
         return Ok(Reply::Return(TRUE));
     }
-    let value = match read_text(ctx, value)? {
+    let value = match read_text(ctx, value.get())? {
         Ok(Some(value)) => value,
         Ok(None) => return Err(unsupported(API, Kernel32Case::NameOrValueOver32767Chars)),
         Err(reply) => return Ok(reply),
@@ -250,12 +251,12 @@ fn free_block(ctx: &mut Ctx<'_, '_, Kernel32>, block: u32, width: Width) -> Resu
 }
 
 /// 写しの区画を外して TRUE。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn free_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (block,): (u32,)) -> Result<Reply, End> {
-    if !ctx.dll().environment.blocks.contains_key(&block) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn free_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (block,): (Va,)) -> Result<Reply, End> {
+    if !ctx.dll().environment.blocks.contains_key(&block.get()) {
         return Err(unsupported("FreeEnvironmentStringsA", Kernel32Case::NotEnvironmentStringsA));
     }
-    free_block(ctx, block, Width::Narrow)
+    free_block(ctx, block.get(), Width::Narrow)
 }
 
 /// # 契約
@@ -265,10 +266,10 @@ fn free_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (block,): (u32,))
 /// - 失敗: 変えうる ctx — 覚えを消した後で外せずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn free_environment_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (block,): (u32,)) -> Result<Reply, End> {
-    if !ctx.dll().environment.wide_blocks.contains_key(&block) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn free_environment_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (block,): (Va,)) -> Result<Reply, End> {
+    if !ctx.dll().environment.wide_blocks.contains_key(&block.get()) {
         return Err(unsupported("FreeEnvironmentStringsW", Kernel32Case::NotEnvironmentStringsW));
     }
-    free_block(ctx, block, Width::Wide)
+    free_block(ctx, block.get(), Width::Wide)
 }

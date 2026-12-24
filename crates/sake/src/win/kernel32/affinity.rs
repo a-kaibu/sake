@@ -7,6 +7,7 @@
 //! ([`Placement`]) は覚えて返すだけ。
 //! 開けるプロセスは自分だけ。
 
+use crate::win::args::{AccessMask, Bool32, Number, ProcessNumber};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
@@ -24,11 +25,11 @@ use crate::win::kernel32::Kernel32;
 
 /// CPU の割り当ての関数。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "OpenProcess", open_process),
-    api!(Kernel32, "GetProcessAffinityMask", get_process_affinity_mask),
-    api!(Kernel32, "SetProcessAffinityMask", set_process_affinity_mask),
-    api!(Kernel32, "SetThreadAffinityMask", set_thread_affinity_mask),
-    api!(Kernel32, "SetThreadIdealProcessor", set_thread_ideal_processor),
+    api!(Kernel32, "OpenProcess", typed open_process),
+    api!(Kernel32, "GetProcessAffinityMask", typed get_process_affinity_mask),
+    api!(Kernel32, "SetProcessAffinityMask", typed set_process_affinity_mask),
+    api!(Kernel32, "SetThreadAffinityMask", typed set_thread_affinity_mask),
+    api!(Kernel32, "SetThreadIdealProcessor", typed set_thread_ideal_processor),
 ];
 
 /// プロセスとシステムの CPU のマスク (Windows 実機の 4 つの CPU。guest/affinity.golden の `ask.pseudo` の process と system)。
@@ -185,24 +186,24 @@ pub(super) const ALL_ACCESS: u32 = 0x001F_FFFF;
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, id): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, ProcessNumber)) -> Result<Reply, End>)]
+fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, id): (AccessMask, Bool32, ProcessNumber)) -> Result<Reply, End> {
     const API: &str = "OpenProcess";
-    if access & !ALL_ACCESS != 0 {
+    if access.0 & !ALL_ACCESS != 0 {
         return Err(unsupported(API, Kernel32Case::RightsBeyondAllAccess));
     }
-    if access == 0 {
+    if access.0 == 0 {
         return ctx.fail(WinError::ACCESS_DENIED, 0);
     }
-    let id = super::identity::numbered(id);
+    let id = super::identity::numbered(id.0);
     if ctx.core().threads.values().any(|thread| thread.id == id) {
         return Err(unsupported(API, Kernel32Case::ThreadId));
     }
     if id != ctx.core().pid {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let handle = ctx.parts().1.handles.insert(Object::Process(access)).ok_or(End::Limit(Resource::HostMemory))?;
-    ctx.parts().1.handles.set_inherited(handle, inherit != 0);
+    let handle = ctx.parts().1.handles.insert(Object::Process(access.0)).ok_or(End::Limit(Resource::HostMemory))?;
+    ctx.parts().1.handles.set_inherited(handle, inherit.0 != 0);
     Ok(Reply::Return(handle.0))
 }
 
@@ -213,16 +214,16 @@ fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, id): (u32, u3
 /// - 失敗: 変えうる ctx — 一つ目のマスクを書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, process_out, system_out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va)) -> Result<Reply, End>)]
+fn get_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, process_out, system_out): (Handle, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetProcessAffinityMask";
-    let process = match target_of(ctx, API, handle, Right::Query)? {
+    let process = match target_of(ctx, API, handle.0, Right::Query)? {
         Ok(target) => target.process(ctx),
         Err(error) => return ctx.fail(error, FALSE),
     };
     let mask = ctx.process_affinity(process)?.value();
-    abi::write_u32(ctx.process(), ctx.env(), Va::new(process_out), mask)
-        .and_then(|()| abi::write_u32(ctx.process(), ctx.env(), Va::new(system_out), PROCESSORS))
+    abi::write_u32(ctx.process(), ctx.env(), process_out, mask)
+        .and_then(|()| abi::write_u32(ctx.process(), ctx.env(), system_out, PROCESSORS))
         .or_unsupported(API, Kernel32Case::UnwritableOut)?;
     Ok(Reply::Return(TRUE))
 }
@@ -237,16 +238,16 @@ const SET_INFORMATION_THREAD: u32 = 0x20;
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (u32, u32)) -> Result<Reply, End> {
-    if mask == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Number)) -> Result<Reply, End>)]
+fn set_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (Handle, Number)) -> Result<Reply, End> {
+    if mask.0 == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let process = match target_of(ctx, "SetProcessAffinityMask", handle, Right::Set)? {
+    let process = match target_of(ctx, "SetProcessAffinityMask", handle.0, Right::Set)? {
         Ok(target) => target.process(ctx),
         Err(error) => return ctx.fail(error, FALSE),
     };
-    let Some(mask) = Mask::of(mask) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let Some(mask) = Mask::of(mask.0) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     if process != ctx.process() && ctx.process_exit_code(process)?.is_some() {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
@@ -274,11 +275,11 @@ fn access_of(ctx: &Ctx<'_, '_, Kernel32>, handle: u32) -> u32 {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Number)) -> Result<Reply, End>)]
+fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (Handle, Number)) -> Result<Reply, End> {
     const API: &str = "SetThreadAffinityMask";
-    let access = access_of(ctx, handle);
-    match aimed(ctx, API, handle, 0)? {
+    let access = access_of(ctx, handle.0);
+    match aimed(ctx, API, handle.0, 0)? {
         Aimed::Live(thread) => {
             // 前のマスクを問う権利、マスク、置く権利の順に調べる。
             if let Err(error) = granted(access, QUERY_ANY) {
@@ -286,7 +287,7 @@ fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (u3
             }
             let id = ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.id;
             let whole = ctx.core().records.fresh().mask();
-            let Some(mask) = Mask::of(mask).and_then(|mask| mask.shared(whole)) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
+            let Some(mask) = Mask::of(mask.0).and_then(|mask| mask.shared(whole)) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
             if let Err(error) = granted(access, SET_ANY) {
                 return ctx.fail(error, 0);
             }
@@ -306,17 +307,17 @@ fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (u3
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_thread_ideal_processor(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, processor): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Number)) -> Result<Reply, End>)]
+fn set_thread_ideal_processor(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, processor): (Handle, Number)) -> Result<Reply, End> {
     const API: &str = "SetThreadIdealProcessor";
-    if processor > MAXIMUM_PROCESSORS {
+    if processor.0 > MAXIMUM_PROCESSORS {
         return ctx.fail(WinError::INVALID_PARAMETER, u32::MAX);
     }
-    let id = if handle == CURRENT_THREAD {
+    let id = if handle.0 == CURRENT_THREAD {
         let thread = ctx.thread();
         ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.id
     } else {
-        match ctx.core().handles.get(Handle(handle)) {
+        match ctx.core().handles.get(handle) {
             Some(Object::Thread(thread)) => match granted(thread.access, SET_INFORMATION_THREAD) {
                 Ok(()) => thread.id,
                 Err(error) => return ctx.fail(error, u32::MAX),
@@ -329,7 +330,7 @@ fn set_thread_ideal_processor(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, processo
         }
     };
     let placement = ctx.parts().1.records.placement(id).ok_or(state("スレッドのハンドルに記録が無い"))?;
-    match placement.prefer(processor) {
+    match placement.prefer(processor.0) {
         Some(previous) => Ok(Reply::Return(previous)),
         None => ctx.fail(WinError::INVALID_PARAMETER, u32::MAX),
     }

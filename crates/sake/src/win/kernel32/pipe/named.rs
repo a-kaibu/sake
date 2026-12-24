@@ -2,6 +2,7 @@
 //!
 //! 引数・名前・同じ名前の二つ目以降の答えは Windows 実機 guest/npname.golden、つながりは guest/npstate.golden。
 
+use crate::win::args::{DataLength, Flags, Millis, Number};
 use super::link::{Link, Mode, Stage};
 use super::names::{Place, place};
 use super::{EndKey, Family, LinkKey, Pipes, Rights};
@@ -20,7 +21,7 @@ use crate::win::kernel32::path::{MAX_PATH_CHARS, PathError, decode};
 use crate::win::{Reply, state};
 
 /// 関数の表。
-pub static APIS: [Api; 1] = [api!(Kernel32, "CreateNamedPipeA", create_named_pipe_a)];
+pub static APIS: [Api; 1] = [api!(Kernel32, "CreateNamedPipeA", typed create_named_pipe_a)];
 
 /// ERROR_PRIVILEGE_NOT_HELD: 監査の記録を変える権利が無い。
 const PRIVILEGE_NOT_HELD: WinError = WinError::code::<1314>();
@@ -173,18 +174,18 @@ impl Pipes {
 /// - 順序: 引数 → 名前 → 数 → 向き
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, [u32; 8]) -> Result<Reply, End>)]
-fn create_named_pipe_a(ctx: &mut Ctx<'_, '_, Kernel32>, [name, open, mode, most, out_size, in_size, _timeout, security]: [u32; 8]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags, Flags, Number, DataLength, DataLength, Millis, Va)) -> Result<Reply, End>)]
+fn create_named_pipe_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, open, mode, most, out_size, in_size, _timeout, security): (Va, Flags, Flags, Number, DataLength, DataLength, Millis, Va)) -> Result<Reply, End> {
     const API: &str = "CreateNamedPipeA";
-    if let Some(error) = refused(open, mode, most) {
+    if let Some(error) = refused(open.0, mode.0, most.0) {
         return ctx.fail(error, INVALID_HANDLE_VALUE);
     }
-    let inherit = security != 0 && crate::win::security::attributes(ctx.process(), ctx.env(), API, security)?;
-    if name == 0 {
+    let inherit = security.get() != 0 && crate::win::security::attributes(ctx.process(), ctx.env(), API, security.get())?;
+    if name.get() == 0 {
         return ctx.fail(WinError::PATH_NOT_FOUND, INVALID_HANDLE_VALUE);
     }
     let at = ctx.at();
-    let bytes = match abi::read_name(ctx.process(), ctx.env(), Va::new(name), LONGEST_MEASURED, unsupported(API, Kernel32Case::NameOverMaxPath)).or_raise(at)? {
+    let bytes = match abi::read_name(ctx.process(), ctx.env(), name, LONGEST_MEASURED, unsupported(API, Kernel32Case::NameOverMaxPath)).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
@@ -197,25 +198,25 @@ fn create_named_pipe_a(ctx: &mut Ctx<'_, '_, Kernel32>, [name, open, mode, most,
         Place::Device(true) => return ctx.fail(WinError::PATH_NOT_FOUND, INVALID_HANDLE_VALUE),
         Place::Device(false) => return ctx.fail(WinError::FILE_NOT_FOUND, INVALID_HANDLE_VALUE),
     };
-    let ways = (open & 1 != 0, open & 2 != 0);
-    let before = match ctx.dll().pipes.room_for(&name, open & FIRST != 0, ways)? {
+    let ways = (open.0 & 1 != 0, open.0 & 2 != 0);
+    let before = match ctx.dll().pipes.room_for(&name, open.0 & FIRST != 0, ways)? {
         Ok(before) => before,
         Err(error) => return ctx.fail(error, INVALID_HANDLE_VALUE),
     };
-    if open & OVERLAPPED != 0 {
+    if open.0 & OVERLAPPED != 0 {
         return Err(unsupported(API, Kernel32Case::OverlappedPipe));
     }
-    let message = mode & MESSAGE != 0;
+    let message = mode.0 & MESSAGE != 0;
     let pipes = &mut ctx.dll_mut().pipes;
     let family = match before {
         // 測ったのは、メッセージのパイプの名前にバイトのパイプを足すこと。
         Some(family) if message && !family.message => return Err(unsupported(API, Kernel32Case::MessagePipeAfterBytes)),
         Some(family) => family,
-        None => Family { number: pipes.fresh(), message, local: mode & LOCAL != 0, inward: ways.0, outward: ways.1, most },
+        None => Family { number: pipes.fresh(), message, local: mode.0 & LOCAL != 0, inward: ways.0, outward: ways.1, most: most.0 },
     };
-    let way = Mode { message: mode & READ_MESSAGE != 0, nowait: mode & NOWAIT != 0 };
-    let link = Link::new(family.message, [host_len(in_size), host_len(out_size)], way, true);
-    let end = pipes.serve(link, family, Some(name), [out_size, in_size], served(ways.0, ways.1));
+    let way = Mode { message: mode.0 & READ_MESSAGE != 0, nowait: mode.0 & NOWAIT != 0 };
+    let link = Link::new(family.message, [host_len(in_size.0), host_len(out_size.0)], way, true);
+    let end = pipes.serve(link, family, Some(name), [out_size.0, in_size.0], served(ways.0, ways.1));
     let error = if before.is_some() { WinError::ALREADY_EXISTS } else { WinError::SUCCESS };
     given(ctx, end, inherit, error)
 }

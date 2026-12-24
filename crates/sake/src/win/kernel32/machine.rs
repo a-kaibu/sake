@@ -18,8 +18,8 @@ mod proofs;
 
 /// 機械の名前の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetComputerNameA", get_computer_name_a),
-    api!(Kernel32, "GetComputerNameW", get_computer_name_w),
+    api!(Kernel32, "GetComputerNameA", typed get_computer_name_a),
+    api!(Kernel32, "GetComputerNameW", typed get_computer_name_w),
 ];
 
 /// sake の機械の名前。

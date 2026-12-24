@@ -8,6 +8,7 @@
 //! ERROR_MORE_DATA。ラベル、通し番号、ファイルシステムの順に進み、入れ物が足りなければそこで ERROR_BAD_LENGTH で止まる。A 版は
 //! 文字を終わりにまとめて書くので、途中で止まればラベルも書かない。
 
+use crate::win::args::DataLength;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api};
@@ -22,8 +23,8 @@ use super::put;
 
 /// ボリュームの情報の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetVolumeInformationA", get_volume_information_a),
-    api!(Kernel32, "GetVolumeInformationW", get_volume_information_w),
+    api!(Kernel32, "GetVolumeInformationA", typed get_volume_information_a),
+    api!(Kernel32, "GetVolumeInformationW", typed get_volume_information_w),
 ];
 
 /// C: のラベル。
@@ -141,12 +142,12 @@ pub(super) const fn room(given: bool, size: u32, least: u32, length: u32) -> Roo
 /// - 失敗: 変えうる ctx — 名前を読むか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Va, u32, Va, Va, Va, Va, u32)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_volume_information(
     ctx: &mut Ctx<'_, '_, Kernel32>,
     api: &'static str,
     chars: Chars,
-    (root, label, label_size, serial, longest, flags, system, system_size): (Va, Va, u32, Va, Va, Va, Va, u32),
+    (root, label, label_size, serial, longest, flags, system, system_size): (Va, Va, DataLength, Va, Va, Va, Va, DataLength),
 ) -> Result<Reply, End> {
     match look(ctx, api, root, chars)? {
         Ok(place) => {
@@ -157,7 +158,7 @@ fn get_volume_information(
         Err(reply) => return Ok(reply),
     }
     let length = |text: &[u8]| u32::try_from(text.len()).map_err(|_| state("ボリュームの文字の長さ"));
-    let written = writes(chars, room(label.get() != 0, label_size, LEAST_LABEL, length(LABEL)?), room(system.get() != 0, system_size, LEAST_SYSTEM, length(SYSTEM)?));
+    let written = writes(chars, room(label.get() != 0, label_size.0, LEAST_LABEL, length(LABEL)?), room(system.get() != 0, system_size.0, LEAST_SYSTEM, length(SYSTEM)?));
     let outputs = [
         (written.label, label, spelled(LABEL, chars)),
         (written.serial, serial, SERIAL.to_le_bytes().to_vec()),
@@ -183,8 +184,8 @@ fn get_volume_information(
 /// - 失敗: 変えうる ctx — `get_volume_information` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, u32, Va, Va, Va, Va, u32)) -> Result<Reply, End>)]
-fn get_volume_information_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, u32, Va, Va, Va, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_volume_information_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End> {
     get_volume_information(ctx, "GetVolumeInformationA", Chars::Ansi, args)
 }
 
@@ -195,7 +196,7 @@ fn get_volume_information_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, u32,
 /// - 失敗: 変えうる ctx — `get_volume_information` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, u32, Va, Va, Va, Va, u32)) -> Result<Reply, End>)]
-fn get_volume_information_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, u32, Va, Va, Va, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_volume_information_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End> {
     get_volume_information(ctx, "GetVolumeInformationW", Chars::Wide, args)
 }

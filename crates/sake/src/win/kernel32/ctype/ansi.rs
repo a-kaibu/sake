@@ -5,6 +5,7 @@
 //! (二バイトの文字も一つ)。写しは同じコードページの WideCharToMultiByte と同じにバイトへ戻し、入れ物が足りなければ、
 //! 入る文字まで書いて 0 を返す。
 
+use crate::win::args::{DataLength, LocaleNumber, Number};
 use super::{Case, Kind, LCMAP_LOWERCASE, LCMAP_UPPERCASE, look, map, one_error, write_units};
 use crate::end::End;
 use crate::guest::{Va, overlaps};
@@ -126,21 +127,21 @@ pub(super) fn narrowed(units: &[u16], code_page: CodePage, room: Option<usize>) 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_string_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, text, len, types): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Number, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn get_string_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, text, len, types): (LocaleNumber, Number, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetStringTypeA";
-    let known = match kind {
+    let known = match kind.0 {
         1 => Some(Kind::Ctype1),
         2 => Some(Kind::Ctype2),
         4 => Some(Kind::Ctype3),
         0 | 3 => None,
         _ => return Err(unsupported(API, Kernel32Case::UnmeasuredKind)),
     };
-    let region = region(locale, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredLocale))?;
+    let region = region(locale.0, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredLocale))?;
     let invalid = [
-        (text == 0, WinError::INVALID_PARAMETER),
-        (types == 0, WinError::INVALID_PARAMETER),
-        (len == 0, WinError::INVALID_PARAMETER),
+        (text.get() == 0, WinError::INVALID_PARAMETER),
+        (types.get() == 0, WinError::INVALID_PARAMETER),
+        (len.0 == 0, WinError::INVALID_PARAMETER),
         (region == Region::Bad, WinError::INVALID_PARAMETER),
         (known.is_none(), WinError::INVALID_FLAGS),
     ];
@@ -148,12 +149,12 @@ pub(super) fn get_string_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, 
         return ctx.fail(error, 0);
     }
     let (Some(kind), Region::Known(code_page)) = (known, region) else { return Err(crate::win::state("確かめた種類と地域")) };
-    let bytes = read_bytes(ctx.process(), ctx.env(), text, super::super::codepage::length(API, len)?)?.ok_or(unsupported(API, Kernel32Case::UnreadableWritableMemory))?;
+    let bytes = read_bytes(ctx.process(), ctx.env(), text.get(), super::super::codepage::length(API, len.0)?)?.ok_or(unsupported(API, Kernel32Case::UnreadableWritableMemory))?;
     let values: Vec<u16> = widened(&bytes, code_page)?.into_iter().map(|unit| look(kind.table(), unit)).collect();
-    if overlaps(text, bytes.len(), types, values.len().saturating_mul(2)) {
+    if overlaps(text.get(), bytes.len(), types.get(), values.len().saturating_mul(2)) {
         return Err(unsupported(API, Kernel32Case::PartlyOverlappingBuffers));
     }
-    if !write_units(ctx, types, &values)? {
+    if !write_units(ctx, types.get(), &values)? {
         return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory));
     }
     Ok(Reply::Return(TRUE))

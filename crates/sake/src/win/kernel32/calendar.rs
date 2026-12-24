@@ -21,6 +21,8 @@ mod table;
 #[cfg(kani)]
 mod proofs;
 
+use crate::guest::Va;
+use crate::win::args::{LocaleNumber, Number};
 use crate::win::kernel32::text_calls;
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, TRUE, api, unsupported};
@@ -34,7 +36,7 @@ use crate::win::kernel32::Kernel32;
 
 /// 暦の情報の関数。
 pub static APIS: [Api; 1] = [
-    api!(Kernel32, "EnumCalendarInfoA", enum_calendar_info_a),
+    api!(Kernel32, "EnumCalendarInfoA", typed enum_calendar_info_a),
 ];
 
 /// 表の地域。
@@ -298,9 +300,9 @@ fn texts_of(query: &Query) -> Result<Vec<Vec<u8>>, End> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn enum_calendar_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, locale, calendar, kind): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let query = match request_of(proc, locale, calendar, kind, ctx.core().code_page) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, LocaleNumber, Number, Number)) -> Result<Reply, End>)]
+fn enum_calendar_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, locale, calendar, kind): (Va, LocaleNumber, Number, Number)) -> Result<Reply, End> {
+    let query = match request_of(proc.get(), locale.0, calendar.0, kind.0, ctx.core().code_page) {
         Request::Refused(error) => return ctx.fail(error, 0),
         Request::Unmeasured(case) => return Err(unsupported("EnumCalendarInfoA", case)),
         Request::Enumerate(query) => query,
@@ -310,5 +312,5 @@ fn enum_calendar_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, locale, calendar
         ctx.dll_mut().eras_read = true;
         ctx.set_last_error(WinError::SUCCESS)?;
     }
-    Ok(text_calls::next_call(proc, text_calls::texts_only(texts)).unwrap_or(Reply::Return(TRUE)))
+    Ok(text_calls::next_call(proc.get(), text_calls::texts_only(texts)).unwrap_or(Reply::Return(TRUE)))
 }
