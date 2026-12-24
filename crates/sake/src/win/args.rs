@@ -256,7 +256,39 @@ word_args! {
     /// 時計の番号。
     TimerNumber,
     /// 送る知らせの番号。
-    Message,
+    MessageNumber,
+    /// 知らせの一つ目の値 (WPARAM)。
+    Wparam,
+    /// 知らせの二つ目の値 (LPARAM)。
+    Lparam,
+    /// 知らせの答え (LRESULT)。
+    Lresult,
+    /// ウィンドウかクラスの LONG・WORD の置き場へ書く値。
+    WindowWord,
+    /// メニューのハンドル (HMENU)。
+    Hmenu,
+    /// メニューの項目の番号か位置 (子のメニューのハンドルのこともある)。
+    MenuItem,
+    /// アクセラレーターの表のハンドル (HACCEL)。
+    Haccel,
+    /// アイコンかカーソルのハンドル (HICON・HCURSOR)。
+    Hicon,
+    /// 仮想キーの番号。
+    VirtualKey,
+    /// キーの走査の番号。
+    ScanCode,
+    /// キーボードの配列のハンドル (HKL)。
+    Hkl,
+    /// クリップボードの形式の番号。
+    ClipboardFormat,
+    /// スレッドの番号 (ID)。
+    ThreadNumber,
+    /// 文字コードのページの番号。
+    CodePageNumber,
+    /// 機器の知らせの登録のハンドル (HDEVNOTIFY)。
+    DeviceNotify,
+    /// ウィンドウの見せ方の番号 (SW_)。
+    ShowCommand,
     /// 単精度の浮動小数点の数のビット列。
     SingleBits,
     /// 画素の形式 (DXGI_FORMAT)。

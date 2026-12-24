@@ -6,6 +6,8 @@
 //! - 位置で消したメニューを付けたウィンドウは並べた長方形を忘れ、次の GetMenuItemRect が手続きへ WM_UAHINITMENU を一度
 //!   送ってから並べ直す (UAHMENU の旗は並べた印 0x800 だけ。WM_UAHMEASUREMENUITEM は送らない。並べ直した長方形は、続く DrawMenuBar の後と同じ)。
 
+use crate::guest::Va;
+use crate::win::args::{Hmenu, MenuItem};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -20,7 +22,7 @@ use crate::win::Reply;
 
 /// メニューの行の長方形の関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "GetMenuItemRect", get_menu_item_rect),
+    api!(User32, "GetMenuItemRect", typed get_menu_item_rect),
 ];
 
 /// # 契約
@@ -30,31 +32,31 @@ pub static APIS: [Api; 1] = [
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hmenu, MenuItem, Va)) -> Result<Reply, End>)]
+fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (Hwnd, Hmenu, MenuItem, Va)) -> Result<Reply, End> {
     const API: &str = "GetMenuItemRect";
     let at = ctx.at();
-    let Some(window) = ctx.dll().window(hwnd) else {
+    let Some(window) = ctx.dll().window(hwnd.0) else {
         return Err(unsupported(API, User32Case::MissingWindow));
     };
-    let Some(placed) = window.menu.as_ref().filter(|placed| placed.handle == menu) else {
+    let Some(placed) = window.menu.as_ref().filter(|placed| placed.handle == menu.0) else {
         return Err(unsupported(API, User32Case::NotWindowMenuBar));
     };
     if !placed.items.is_empty() {
-        return item_rect(ctx, Relaying { hwnd: Hwnd(hwnd), item, rect, dc: None, at });
+        return item_rect(ctx, Relaying { hwnd, item: item.0, rect: rect.get(), dc: None, at });
     }
-    let Some(flags) = ctx.dll().menus.bar(menu).and_then(super::Menu::relaid_flags) else {
+    let Some(flags) = ctx.dll().menus.bar(menu.0).and_then(super::Menu::relaid_flags) else {
         return Err(unsupported(API, User32Case::MenuBarNotRelaid));
     };
-    let dc = super::super::needs::window_dc(ctx, Hwnd(hwnd), None)?;
+    let dc = super::super::needs::window_dc(ctx, hwnd, None)?;
     let steps = vec![Step::Send(Send {
-        hwnd: Hwnd(hwnd),
+        hwnd,
         message: WM_UAHINITMENU,
         wparam: Param::Value(0),
-        lparam: Param::Measure(Measure::Init { menu, dc, flags }),
-        check: Check::MenuInit(Hwnd(hwnd)),
+        lparam: Param::Measure(Measure::Init { menu: menu.0, dc, flags }),
+        check: Check::MenuInit(hwnd),
     })];
-    seq::run(ctx, at.thread, steps, Done::MenuRect(Relaying { hwnd: Hwnd(hwnd), item, rect, dc: Some(dc), at }))
+    seq::run(ctx, at.thread, steps, Done::MenuRect(Relaying { hwnd, item: item.0, rect: rect.get(), dc: Some(dc), at }))
 }
 
 /// GetMenuItemRect の続き (並べ直すときは WM_UAHINITMENU を送り終えた後)。

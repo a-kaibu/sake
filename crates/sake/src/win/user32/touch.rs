@@ -9,6 +9,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::Flags;
 use crate::win::cases::{InputCase, User32Case};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -16,9 +17,9 @@ use crate::win::user32::{Hwnd, User};
 
 /// 関数の表。
 pub static APIS: [Api; 3] = [
-    api!(User32, "RegisterTouchWindow", register_touch_window, loads Unmeasured),
-    api!(User32, "UnregisterTouchWindow", unregister_touch_window),
-    api!(User32, "IsTouchWindow", is_touch_window),
+    api!(User32, "RegisterTouchWindow", typed register_touch_window, loads Unmeasured),
+    api!(User32, "UnregisterTouchWindow", typed unregister_touch_window),
+    api!(User32, "IsTouchWindow", typed is_touch_window),
 ];
 
 /// 掌を待たずに知らせる (TWF_WANTPALM)。
@@ -50,16 +51,16 @@ const fn accepted(flags: u32) -> Result<bool, InputCase> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn register_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (u32, u32)) -> Result<Reply, End> {
-    let fits = accepted(flags).map_err(|case| unsupported("RegisterTouchWindow", case))?;
-    if ctx.dll().window(hwnd).is_none() {
-        return super::imewnd::missing(ctx, hwnd, FALSE);
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Flags)) -> Result<Reply, End>)]
+fn register_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (Hwnd, Flags)) -> Result<Reply, End> {
+    let fits = accepted(flags.0).map_err(|case| unsupported("RegisterTouchWindow", case))?;
+    if ctx.dll().window(hwnd.0).is_none() {
+        return super::imewnd::missing(ctx, hwnd.0, FALSE);
     }
     if !fits {
         return ctx.fail(WinError::INVALID_FLAGS, FALSE);
     }
-    ctx.dll_mut().touches.insert(Hwnd(hwnd), flags);
+    ctx.dll_mut().touches.insert(hwnd, flags.0);
     Ok(Reply::Return(TRUE))
 }
 
@@ -70,10 +71,10 @@ fn register_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (u32, u32))
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn unregister_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().window(hwnd).ok_or(unsupported("UnregisterTouchWindow", User32Case::MissingWindow))?;
-    ctx.dll_mut().touches.remove(&Hwnd(hwnd));
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn unregister_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    ctx.dll().window(hwnd.0).ok_or(unsupported("UnregisterTouchWindow", User32Case::MissingWindow))?;
+    ctx.dll_mut().touches.remove(&hwnd);
     Ok(Reply::Return(TRUE))
 }
 
@@ -84,14 +85,14 @@ fn unregister_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Resu
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn is_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn is_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "IsTouchWindow";
-    ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let Some(flags) = ctx.dll().touches.get(&Hwnd(hwnd)).copied() else {
+    ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let Some(flags) = ctx.dll().touches.get(&hwnd).copied() else {
         return Ok(Reply::Return(FALSE));
     };
-    abi::write_u32(ctx.process(), ctx.env(), Va::new(out), flags).or_unsupported(API, InputCase::UnwritableTouchFlags)?;
+    abi::write_u32(ctx.process(), ctx.env(), out, flags).or_unsupported(API, InputCase::UnwritableTouchFlags)?;
     Ok(Reply::Return(TRUE))
 }
 

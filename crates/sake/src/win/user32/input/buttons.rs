@@ -9,6 +9,7 @@ mod proofs;
 
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::Bool32;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -16,7 +17,7 @@ use crate::win::Reply;
 
 /// マウスのボタンの関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "SwapMouseButton", swap_mouse_button, crate::win::api::FirstUse::CALLED),
+    api!(User32, "SwapMouseButton", typed swap_mouse_button, crate::win::api::FirstUse::CALLED),
 ];
 
 /// SwapMouseButton の引数 `swap` の答え (前に入れ替えていたか)。
@@ -38,7 +39,7 @@ pub const fn swapped_before(swap: u32) -> Option<u32> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn swap_mouse_button(_ctx: &mut Ctx<'_, '_, User>, (swap,): (u32,)) -> Result<Reply, End> {
-    swapped_before(swap).map(Reply::Return).ok_or(unsupported("SwapMouseButton", User32Case::SwapButtons))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Bool32,)) -> Result<Reply, End>)]
+fn swap_mouse_button(_ctx: &mut Ctx<'_, '_, User>, (swap,): (Bool32,)) -> Result<Reply, End> {
+    swapped_before(swap.0).map(Reply::Return).ok_or(unsupported("SwapMouseButton", User32Case::SwapButtons))
 }

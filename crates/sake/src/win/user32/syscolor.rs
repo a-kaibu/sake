@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::Index;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::end::End;
@@ -27,8 +28,8 @@ pub(in crate::win) fn system_color(index: u8) -> Rgb {
 
 /// システムの色の関数。
 pub static APIS: [Api; 2] = [
-    api!(User32, "GetSysColor", get_sys_color),
-    api!(User32, "GetSysColorBrush", get_sys_color_brush),
+    api!(User32, "GetSysColor", typed get_sys_color),
+    api!(User32, "GetSysColorBrush", typed get_sys_color_brush),
 ];
 
 /// # 契約
@@ -38,9 +39,9 @@ pub static APIS: [Api; 2] = [
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_sys_color_brush(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(known(index).map_or(0, |index| super::needs::system_brush(ctx, index))))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Index,)) -> Result<Reply, End>)]
+fn get_sys_color_brush(ctx: &mut Ctx<'_, '_, User>, (index,): (Index,)) -> Result<Reply, End> {
+    Ok(Reply::Return(known(index.0).map_or(0, |index| super::needs::system_brush(ctx, index))))
 }
 
 /// ゲストの色の番号 `index` のうち、表にあるもの。
@@ -64,9 +65,9 @@ fn known(index: u32) -> Option<u8> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_sys_color(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<Reply, End> {
-    match usize::try_from(index).ok().and_then(|index| SYSTEM_COLORS.get(index)) {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Index,)) -> Result<Reply, End>)]
+fn get_sys_color(ctx: &mut Ctx<'_, '_, User>, (index,): (Index,)) -> Result<Reply, End> {
+    match usize::try_from(index.0).ok().and_then(|index| SYSTEM_COLORS.get(index)) {
         Some(&color) => Ok(Reply::Return(color)),
         None => ctx.fail(WinError::INVALID_PARAMETER, 0),
     }

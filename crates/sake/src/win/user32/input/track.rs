@@ -10,18 +10,17 @@ mod proofs;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
-use crate::win::abi::{self, Guest};
 use crate::win::user32::Hwnd;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, access_violation};
+use crate::win::{Env, Reply};
 use super::{Kind, queue_input};
 
 /// 離れの追跡の関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "TrackMouseEvent", track_mouse_event),
+    api!(User32, "TrackMouseEvent", typed track_mouse_event),
 ];
 
 /// TRACKMOUSEEVENT の大きさ。
@@ -135,20 +134,19 @@ const fn told(tracked: Option<Hwnd>) -> [u32; 4] {
 }
 
 /// `TrackMouseEvent(event)`。comctl32 の `_TrackMouseEvent` も同じ (guest/trackcc.golden)。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win) fn track_mouse_event(ctx: &mut Ctx<'_, '_, User>, (event,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+pub(in crate::win) fn track_mouse_event(ctx: &mut Ctx<'_, '_, User>, (event,): (Va,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "TrackMouseEvent";
-    let base = Va::new(event);
-    let mut bytes = [0u8; 16];
-    if let Err(fault) = abi::read_into(ctx.core().process, ctx.env(), base, &mut bytes).or_fault()? {
-        return Ok(Reply::Raise(access_violation(at.eip, fault)));
-    }
-    match Asked::of(bytes) {
+    let asked = match ctx.read_or_raise::<[u8; 16]>(event)? {
+        Ok(bytes) => Asked::of(bytes),
+        Err(reply) => return Ok(reply),
+    };
+    match asked {
         Asked::BadSize => ctx.fail(WinError::INVALID_PARAMETER, FALSE),
         Asked::Query => {
             let bytes: Vec<u8> = crate::guest::le_bytes(&told(ctx.dll().desktop.tracking));
-            if let Err(reply) = ctx.write_or_raise(base, &bytes)? {
+            if let Err(reply) = ctx.write_or_raise(event, &bytes)? {
                 return Ok(reply);
             }
             Ok(Reply::Return(TRUE))

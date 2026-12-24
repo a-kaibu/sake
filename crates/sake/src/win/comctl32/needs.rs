@@ -29,7 +29,7 @@ use super::Comctl32;
 pub(super) fn set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (hwnd, bar, info, redraw): (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    crate::win::user32::scroll::set_scroll_info(&mut Ctx::new(win, env, at), api, (hwnd.0, bar.0, info.get(), redraw.0))
+    crate::win::user32::scroll::set_scroll_info(&mut Ctx::new(win, env, at), api, (hwnd, bar, info, redraw))
 }
 
 /// user32 にウィンドウの標準のスクロールバーの位置を尋ねる (GetScrollPos の処理。`api` は呼ばれた関数の名前)。
@@ -41,8 +41,8 @@ pub(super) fn set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (user32 に渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn scroll_pos(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, args: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, (Hwnd, ScrollBar)) -> Result<Reply, End>)]
+pub(super) fn scroll_pos(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, args: (Hwnd, ScrollBar)) -> Result<Reply, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
     crate::win::user32::scroll::scroll_pos(&mut Ctx::new(win, env, at), api, args)
@@ -122,7 +122,7 @@ pub(super) fn delete_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, bitmap: Hgdi) -> Re
 pub(super) fn track_mouse(ctx: &mut Ctx<'_, '_, Comctl32>, event: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    crate::win::user32::input::track::track_mouse_event(&mut Ctx::new(win, env, at), (event,))
+    crate::win::user32::input::track::track_mouse_event(&mut Ctx::new(win, env, at), (Va::new(event),))
 }
 
 /// プロセスのヒープから `size` バイトのブロックを取る。

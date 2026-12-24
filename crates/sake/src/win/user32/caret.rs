@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Coord, Extent, Hbitmap};
 use std::collections::BTreeMap;
 
 use kome::ThreadId;
@@ -23,10 +24,10 @@ use super::{Hwnd, Point};
 
 /// 挿入点の関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "CreateCaret", create_caret),
-    api!(User32, "SetCaretPos", set_caret_pos),
-    api!(User32, "GetCaretPos", get_caret_pos),
-    api!(User32, "DestroyCaret", destroy_caret),
+    api!(User32, "CreateCaret", typed create_caret),
+    api!(User32, "SetCaretPos", typed set_caret_pos),
+    api!(User32, "GetCaretPos", typed get_caret_pos),
+    api!(User32, "DestroyCaret", typed destroy_caret),
 ];
 
 /// 灰色の挿入点を選ぶ hBitmap。
@@ -160,20 +161,20 @@ pub type Carets = BTreeMap<ThreadId, Caret>;
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd, bitmap, cx, cy): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hbitmap, Extent, Extent)) -> Result<Reply, End>)]
+fn create_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd, bitmap, cx, cy): (Hwnd, Hbitmap, Extent, Extent)) -> Result<Reply, End> {
     const API: &str = "CreateCaret";
-    if hwnd == 0 {
-        return super::imewnd::missing(ctx, hwnd, FALSE);
+    if hwnd.0 == 0 {
+        return super::imewnd::missing(ctx, hwnd.0, FALSE);
     }
-    super::paint::own(ctx, API, hwnd)?;
+    super::paint::own(ctx, API, hwnd.0)?;
     let thread = ctx.thread();
-    let size = match bitmap {
-        0 | GRAY => (cx, cy),
+    let size = match bitmap.0 {
+        0 | GRAY => (cx.0, cy.0),
         bitmap => super::needs::bitmap_size(ctx, Hgdi(bitmap)).ok_or(unsupported(API, User32Case::CaretWithoutBitmap))?,
     };
     let mut caret = own(ctx.dll(), thread, API)?;
-    caret.create(Hwnd(hwnd), size);
+    caret.create(hwnd, size);
     ctx.dll_mut().carets.insert(thread, caret);
     Ok(Reply::Return(TRUE))
 }
@@ -185,9 +186,9 @@ fn create_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd, bitmap, cx, cy): (u32, u32, 
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 位置はどの値でも (覚えるだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn set_caret_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (u32, u32)) -> Result<Reply, End> {
-    let at = Point { x: x.cast_signed(), y: y.cast_signed() };
+#[flux_rs::spec(fn(&mut Ctx<User>, (Coord, Coord)) -> Result<Reply, End>)]
+fn set_caret_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (Coord, Coord)) -> Result<Reply, End> {
+    let at = Point { x: x.0.cast_signed(), y: y.0.cast_signed() };
     let thread = ctx.thread();
     let mut caret = own(ctx.dll(), ctx.thread(), "SetCaretPos")?;
     if !caret.place(at) {
@@ -204,11 +205,11 @@ fn set_caret_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (u32, u32)) -> Result<Repl
 /// - 失敗: 変えうる ctx — 位置を書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_caret_pos(ctx: &mut Ctx<'_, '_, User>, (out,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn get_caret_pos(ctx: &mut Ctx<'_, '_, User>, (out,): (Va,)) -> Result<Reply, End> {
     const API: &str = "GetCaretPos";
     let at = own(ctx.dll(), ctx.thread(), API)?.at.ok_or(unsupported(API, User32Case::ControlCaret))?;
-    match ctx.write_or_raise(Va::new(out), &crate::guest::le_bytes(&[at.x.cast_unsigned(), at.y.cast_unsigned()]))? {
+    match ctx.write_or_raise(out, &crate::guest::le_bytes(&[at.x.cast_unsigned(), at.y.cast_unsigned()]))? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(reply) => Ok(reply),
     }

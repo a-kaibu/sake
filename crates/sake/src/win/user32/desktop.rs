@@ -23,7 +23,7 @@ use crate::win::user32::Rect;
 
 /// 関数の表。
 pub static APIS: [Api; 1] = [
-    api!(User32, "GetDesktopWindow", get_desktop_window, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetDesktopWindow", typed get_desktop_window, crate::win::api::FirstUse::CALLED),
 ];
 
 /// デスクトップのウィンドウのハンドル (CI の Windows 実機の値)。

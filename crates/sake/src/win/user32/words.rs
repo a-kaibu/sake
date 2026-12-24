@@ -8,6 +8,7 @@
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{Index, Number};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -22,8 +23,8 @@ mod proofs;
 
 /// 語の関数。
 pub static APIS: [Api; 2] = [
-    api!(User32, "GetWindowWord", get_window_word),
-    api!(User32, "SetWindowWord", set_window_word),
+    api!(User32, "GetWindowWord", typed get_window_word),
+    api!(User32, "SetWindowWord", typed set_window_word),
 ];
 
 /// 32 ビットの値 `word` の下の語と、`value` があればそれに下の語を替えた値。
@@ -79,26 +80,26 @@ pub(super) fn exchanged(extra: &mut [u8], offset: u32, value: Option<u16>) -> Op
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, u32), Option<u16>) -> Result<Reply, End>)]
-fn exchange(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (u32, u32), value: Option<u16>) -> Result<Reply, End> {
-    if hwnd == desktop::DESKTOP {
-        return match (index.cast_signed() < 0, value) {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hwnd, Index), Option<u16>) -> Result<Reply, End>)]
+fn exchange(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (Hwnd, Index), value: Option<u16>) -> Result<Reply, End> {
+    if hwnd.0 == desktop::DESKTOP {
+        return match (index.0.cast_signed() < 0, value) {
             (true, _) => Err(unsupported(api, User32Case::UnmeasuredDesktopLong)),
             (false, None) => Ok(Reply::Return(0)),
             (false, Some(_)) => ctx.fail(WinError::ACCESS_DENIED, 0),
         };
     }
-    if let Err(reply) = super::api::window_or_fail(ctx, hwnd, 0)? {
+    if let Err(reply) = super::api::window_or_fail(ctx, hwnd.0, 0)? {
         return Ok(reply);
     }
-    let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(state("ウィンドウが無い"))?;
-    if index == GWL_USERDATA {
+    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("ウィンドウが無い"))?;
+    if index.0 == GWL_USERDATA {
         let (old, new) = low_exchanged(window.user_data, value);
         window.user_data = new;
         return Ok(Reply::Return(old));
     }
     let control = matches!(window.role, Role::Control(_));
-    if index == GWL_STYLE && value.is_some() {
+    if index.0 == GWL_STYLE && value.is_some() {
         if control {
             return Err(unsupported(api, User32Case::ControlStyleWord));
         }
@@ -109,7 +110,7 @@ fn exchange(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (u32,
     if control {
         return Err(unsupported(api, User32Case::ControlExtraBytes));
     }
-    match exchanged(&mut window.extra, index, value) {
+    match exchanged(&mut window.extra, index.0, value) {
         Some(old) => Ok(Reply::Return(old)),
         None => ctx.fail(WinError::INVALID_INDEX, 0),
     }
@@ -122,8 +123,8 @@ fn exchange(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (u32,
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_window_word(ctx: &mut Ctx<'_, '_, User>, at: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index)) -> Result<Reply, End>)]
+fn get_window_word(ctx: &mut Ctx<'_, '_, User>, at: (Hwnd, Index)) -> Result<Reply, End> {
     exchange(ctx, "GetWindowWord", at, None)
 }
 
@@ -134,8 +135,8 @@ fn get_window_word(ctx: &mut Ctx<'_, '_, User>, at: (u32, u32)) -> Result<Reply,
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn set_window_word(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32, u32)) -> Result<Reply, End> {
-    let [low, high, ..] = value.to_le_bytes();
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index, Number)) -> Result<Reply, End>)]
+fn set_window_word(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (Hwnd, Index, Number)) -> Result<Reply, End> {
+    let [low, high, ..] = value.0.to_le_bytes();
     exchange(ctx, "SetWindowWord", (hwnd, index), Some(u16::from_le_bytes([low, high])))
 }

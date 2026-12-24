@@ -12,6 +12,7 @@
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{Lparam, MessageNumber, Wparam};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -92,13 +93,13 @@ fn count(combo: &Combo) -> Result<u32, End> {
 /// - 失敗: 変えうる ctx — ゲストのメモリを読むか列を始める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    if ctx.dll().window(hwnd).is_some_and(|window| matches!(window.role, Role::Control(_))) {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(in crate::win) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+    if ctx.dll().window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Control(_))) {
         return control_proc(ctx, (hwnd, message, wparam, lparam));
     }
-    let holder = holder(ctx.dll(), API, hwnd)?;
-    match message {
+    let holder = holder(ctx.dll(), API, hwnd.0)?;
+    match message.0 {
         WM_NCCREATE => {
             if let Some(window) = ctx.dll_mut().windows.get_mut(&holder.hwnd) {
                 window.style &= !WS_VSCROLL;
@@ -109,8 +110,8 @@ pub(in crate::win) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wp
         WM_CREATE => create(ctx, holder),
         WM_SIZE => Ok(Reply::Return(0)),
         WM_SETFONT => {
-            state_of(ctx.dll_mut(), holder)?.font = wparam;
-            let height = super::super::needs::font_height(ctx, API, wparam)?;
+            state_of(ctx.dll_mut(), holder)?.font = wparam.0;
+            let height = super::super::needs::font_height(ctx, API, wparam.0)?;
             let steps = shift::heighten(ctx, holder.hwnd, height.saturating_add(COMBO_EXTRA_HEIGHT))?;
             let thread = ctx.thread();
             seq::run(ctx, thread, steps, Done::Value(1))
@@ -128,13 +129,13 @@ pub(in crate::win) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wp
         }
         WM_SETREDRAW => {
             state_of(ctx.dll_mut(), holder)?;
-            if wparam != 0 {
+            if wparam.0 != 0 {
                 ctx.set_last_error(WinError::SUCCESS)?;
             }
             Ok(Reply::Return(0))
         }
         CB_ADDSTRING => {
-            let text = match text_at(ctx, API, lparam)? {
+            let text = match text_at(ctx, API, lparam.0)? {
                 Ok(text) => text,
                 Err(reply) => return Ok(reply),
             };
@@ -145,9 +146,9 @@ pub(in crate::win) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wp
         }
         CB_GETCOUNT => Ok(Reply::Return(count(state_of(ctx.dll_mut(), holder)?)?)),
         CB_GETCURSEL => Ok(Reply::Return(state_of(ctx.dll_mut(), holder)?.selected.unwrap_or(CB_ERR))),
-        CB_SETCURSEL if wparam != CB_ERR => {
+        CB_SETCURSEL if wparam.0 != CB_ERR => {
             let combo = state_of(ctx.dll_mut(), holder)?;
-            let (answer, selected) = choose(count(combo)?, combo.selected, wparam);
+            let (answer, selected) = choose(count(combo)?, combo.selected, wparam.0);
             combo.selected = selected;
             Ok(Reply::Return(answer))
         }
@@ -157,7 +158,7 @@ pub(in crate::win) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wp
             combo.selected = None;
             Ok(Reply::Return(1))
         }
-        _ if application(message) => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
+        _ if application(message.0) => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     }
 }

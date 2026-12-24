@@ -5,6 +5,7 @@ use crate::guest::Va;
 use crate::host::{Button, InputEvent, Scan, Vk};
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::DataLength;
 use crate::win::cases::InputCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -144,19 +145,19 @@ fn input_event(words: [u32; 7], screen: Screen) -> Result<Sent, End> {
 
 /// 全ての INPUT を出来事にしてから、順に注入し、呼んだプロセスを最後の入力を受けたもの ([`crate::win::user32::input::Desktop::sender`]) にして
 /// 個数を返す。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, inputs, size): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (DataLength, Va, DataLength)) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, inputs, size): (DataLength, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "SendInput";
-    if size != INPUT_LEN || count == 0 {
+    if size.0 != INPUT_LEN || count.0 == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    if count > INPUT_LIMIT {
+    if count.0 > INPUT_LIMIT {
         return Err(unsupported(API, InputCase::InputsOver1024));
     }
     let mut events = Vec::new();
-    for index in 0..count {
+    for index in 0..count.0 {
         let addr = inputs.wrapping_add(index.wrapping_mul(INPUT_LEN));
-        let words = match ctx.read_or_raise::<[u32; 7]>(Va::new(addr))? {
+        let words = match ctx.read_or_raise::<[u32; 7]>(addr)? {
             Ok(words) => words,
             Err(reply) => return Ok(reply),
         };
@@ -182,5 +183,5 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
     }
     let process = ctx.core().process;
     ctx.dll_mut().desktop.sender = Some(process);
-    Ok(Reply::Return(count))
+    Ok(Reply::Return(count.0))
 }

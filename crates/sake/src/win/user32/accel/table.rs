@@ -8,6 +8,7 @@
 //! - 作った表は作るたびに別のハンドルで、一度の DestroyAcceleratorTable で消える。資源の表は (モジュール, 名前) ごとに一つのハンドルで、
 //!   読んだ回数だけ消して初めて消え (それまでは FALSE で、最後のエラーは変わらない)、その後に読むと新しいハンドルになる。
 
+use crate::win::args::{DataLength, Haccel, Hinstance};
 use std::collections::BTreeMap;
 
 use super::FVIRTKEY;
@@ -326,17 +327,17 @@ fn create(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, bytes: &[u
 /// - 失敗: 変えうる ctx — 行を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, (rows, count): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn create_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, (rows, count): (Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "CreateAcceleratorTableA";
-    if count.cast_signed() < 0 {
+    if count.0.cast_signed() < 0 {
         return Err(unsupported(API, User32Case::NegativeAcceleratorCount));
     }
-    let Some(count) = row_count(count) else {
+    let Some(count) = row_count(count.0) else {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     };
     let text = Text::narrow(ctx);
-    match ctx.read_vec_or_raise(Va::new(rows), count.saturating_mul(ACCEL_ROW))? {
+    match ctx.read_vec_or_raise(rows, count.saturating_mul(ACCEL_ROW))? {
         Ok(bytes) => create(ctx, API, text, &bytes),
         Err(reply) => Ok(reply),
     }
@@ -351,13 +352,13 @@ pub(super) fn create_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, (rows, cou
 /// - 失敗: 変えうる ctx — 行を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_accelerator_table_w(ctx: &mut Ctx<'_, '_, User>, (rows, count): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn create_accelerator_table_w(ctx: &mut Ctx<'_, '_, User>, (rows, count): (Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "CreateAcceleratorTableW";
-    let Some(count) = row_count(count) else {
+    let Some(count) = row_count(count.0) else {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     };
-    match abi::read_vec(ctx.process(), ctx.env(), Va::new(rows), count.saturating_mul(ACCEL_ROW)).or_none()? {
+    match abi::read_vec(ctx.process(), ctx.env(), rows, count.saturating_mul(ACCEL_ROW)).or_none()? {
         Some(bytes) => create(ctx, API, Text::Wide, &bytes),
         None => Ok(Reply::Return(0)),
     }
@@ -397,8 +398,8 @@ fn load(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: (u32, Key)) -> Res
 /// - 失敗: 変えうる ctx — 名前と内容を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 2]) -> Result<Reply, End>)]
-pub(super) fn load_accelerators_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
+pub(super) fn load_accelerators_a(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance, Va)) -> Result<Reply, End> {
     const API: &str = "LoadAcceleratorsA";
     match resource_key(ctx, API, args)? {
         Ok(name) => load(ctx, API, name),
@@ -415,8 +416,8 @@ pub(super) fn load_accelerators_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -
 /// - 失敗: 変えうる ctx — 名前と内容を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 2]) -> Result<Reply, End>)]
-pub(super) fn load_accelerators_w(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
+pub(super) fn load_accelerators_w(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance, Va)) -> Result<Reply, End> {
     const API: &str = "LoadAcceleratorsW";
     match wide_resource_key(ctx, API, args)? {
         Ok(name) => load(ctx, API, name),
@@ -433,23 +434,23 @@ pub(super) fn load_accelerators_w(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -
 /// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Text, [u32; 3]) -> Result<Reply, End>)]
-fn copy(ctx: &mut Ctx<'_, '_, User>, text: Text, [table, entries, count]: [u32; 3]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Text, (Haccel, Va, DataLength)) -> Result<Reply, End>)]
+fn copy(ctx: &mut Ctx<'_, '_, User>, text: Text, (table, entries, count): (Haccel, Va, DataLength)) -> Result<Reply, End> {
     let (user, core, env) = ctx.parts();
-    let Some(rows) = user.accels.rows(table) else {
+    let Some(rows) = user.accels.rows(table.0) else {
         return ctx.fail(WinError::INVALID_ACCEL_HANDLE, 0);
     };
     let total = crate::guest::len32(rows.len()).ok_or(state("32 ビットを超えるアクセラレータの行の数"))?;
-    if entries == 0 {
+    if entries.get() == 0 {
         return Ok(Reply::Return(total));
     }
-    if count.cast_signed() < 0 {
+    if count.0.cast_signed() < 0 {
         return ctx.fail(WinError::NEGATIVE_ACCEL_COUNT, 0);
     }
-    let rows = rows.get(..crate::guest::host_len(count)).unwrap_or(rows);
+    let rows = rows.get(..crate::guest::host_len(count.0)).unwrap_or(rows);
     let bytes: Vec<u8> = rows.iter().flat_map(|row| written_row(text, *row)).collect();
-    match abi::write_bytes(core.process, env, Va::new(entries), &bytes).or_fault()? {
-        Ok(()) => Ok(Reply::Return(total.min(count))),
+    match abi::write_bytes(core.process, env, entries, &bytes).or_fault()? {
+        Ok(()) => Ok(Reply::Return(total.min(count.0))),
         Err(fault) => ctx.fail(WinError::of_buffer(fault, Side::Out), 0),
     }
 }
@@ -463,8 +464,8 @@ fn copy(ctx: &mut Ctx<'_, '_, User>, text: Text, [table, entries, count]: [u32; 
 /// - 失敗: 変えうる ctx — [`copy`] の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
-pub(super) fn copy_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Haccel, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn copy_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, args: (Haccel, Va, DataLength)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
     copy(ctx, text, args)
 }
@@ -478,8 +479,8 @@ pub(super) fn copy_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 
 /// - 失敗: 変えうる ctx — [`copy`] の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
-pub(super) fn copy_accelerator_table_w(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Haccel, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn copy_accelerator_table_w(ctx: &mut Ctx<'_, '_, User>, args: (Haccel, Va, DataLength)) -> Result<Reply, End> {
     copy(ctx, Text::Wide, args)
 }
 
@@ -492,9 +493,9 @@ pub(super) fn copy_accelerator_table_w(ctx: &mut Ctx<'_, '_, User>, args: [u32; 
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn destroy_accelerator_table(ctx: &mut Ctx<'_, '_, User>, (table,): (u32,)) -> Result<Reply, End> {
-    match ctx.dll_mut().accels.drop_once(table) {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Haccel,)) -> Result<Reply, End>)]
+pub(super) fn destroy_accelerator_table(ctx: &mut Ctx<'_, '_, User>, (table,): (Haccel,)) -> Result<Reply, End> {
+    match ctx.dll_mut().accels.drop_once(table.0) {
         Dropped::Gone => Ok(Reply::Return(TRUE)),
         Dropped::Shared => Ok(Reply::Return(FALSE)),
         Dropped::Missing => ctx.fail(WinError::INVALID_ACCEL_HANDLE, FALSE),

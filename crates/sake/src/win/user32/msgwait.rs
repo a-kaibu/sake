@@ -20,6 +20,7 @@
 //! `WaitMessage` は、対象も期限も無く QS_ALLINPUT を待つのと同じ時に解け、いつも TRUE を返す。最後のエラーは変えない
 //! (Windows 実機 guest/waitmsg.golden。動画を再生する体験版 7766 が、PeekMessageA で列を空にしては呼ぶ)。
 
+use crate::win::args::{Bool32, DataLength, Flags, Millis};
 use kome::{Deadline, Instant, Interruptible, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
 use super::changes::{QS_ALLINPUT, QS_TIMER};
@@ -37,8 +38,8 @@ use crate::win::{Pending, Reply, state};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(User32, "MsgWaitForMultipleObjects", msg_wait_for_multiple_objects),
-    api!(User32, "WaitMessage", wait_message),
+    api!(User32, "MsgWaitForMultipleObjects", typed msg_wait_for_multiple_objects),
+    api!(User32, "WaitMessage", typed wait_message),
 ];
 
 /// 名前 (拒むとき)。
@@ -112,13 +113,13 @@ impl MsgWait {
 /// - 失敗: 変えうる ctx — 待ちを始める途中か、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn msg_wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, User>, (count, handles, all, millis, mask): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if count > MOST_OBJECTS {
+#[flux_rs::spec(fn(&mut Ctx<User>, (DataLength, Va, Bool32, Millis, Flags)) -> Result<Reply, End>)]
+fn msg_wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, User>, (count, handles, all, millis, mask): (DataLength, Va, Bool32, Millis, Flags)) -> Result<Reply, End> {
+    if count.0 > MOST_OBJECTS {
         return Err(unsupported(API, User32Case::TooManyWaitObjects));
     }
-    let len = usize::try_from(count).map_err(|_| state("対象の数"))?.saturating_mul(4);
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(handles), len).or_unsupported(API, User32Case::UnreadableWaitHandles)?;
+    let len = usize::try_from(count.0).map_err(|_| state("対象の数"))?.saturating_mul(4);
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), handles, len).or_unsupported(API, User32Case::UnreadableWaitHandles)?;
     let mut objects = Vec::new();
     for word in bytes.as_chunks::<4>().0 {
         let handle = u32::from_le_bytes(*word);
@@ -134,9 +135,9 @@ fn msg_wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, User>, (count, handles, a
         }
         objects.push(object);
     }
-    let deadline = deadline_after(&ctx.core().periods, ctx.now(), millis);
+    let deadline = deadline_after(&ctx.core().periods, ctx.now(), millis.0);
     let thread = ctx.thread();
-    evaluate(ctx, thread, MsgWait { objects, all: all != 0, deadline, mask, caller: Caller::MsgWait })
+    evaluate(ctx, thread, MsgWait { objects, all: all.0 != 0, deadline, mask: mask.0, caller: Caller::MsgWait })
 }
 
 /// `WaitMessage()`。

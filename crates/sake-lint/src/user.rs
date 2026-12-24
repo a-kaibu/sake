@@ -163,7 +163,7 @@ pub(crate) fn unhandled_destroy(repo: &mut Repo) {
 
 /// 自己試験: 活性化で送る WM_NCACTIVATE を DefWindowProcA が扱わなくなる。
 pub(crate) fn unhandled_activation(repo: &mut Repo) {
-    repo.edit(DEFPROC_RS, |text| text.replace("        WM_NCACTIVATE => nc_activate(ctx, handle, wparam),\n", ""));
+    repo.edit(DEFPROC_RS, |text| text.replace("        WM_NCACTIVATE => nc_activate(ctx, handle, wparam.0),\n", ""));
 }
 
 /// スレッドのメッセージの列を作る所 (msg::queue)。
@@ -295,5 +295,5 @@ fn live_window_dcs(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: GetDC がその時の長方形を写す。
 fn snapshot_dc(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user32/paint.rs", |text| text.replacen("kept_dc(ctx, API, Hwnd(hwnd), None)?", "kept_dc(ctx, API, Hwnd(hwnd), Some(Region::rect(bounds)))?", 1));
+    repo.edit("crates/sake/src/win/user32/paint.rs", |text| text.replacen("kept_dc(ctx, API, hwnd, None)?", "kept_dc(ctx, API, hwnd, Some(Region::rect(bounds)))?", 1));
 }

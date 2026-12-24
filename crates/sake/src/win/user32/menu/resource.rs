@@ -9,6 +9,7 @@
 //! - 種類の 0x0004 は右寄せ (MFT_RIGHTJUSTIFY) と読む (guest/menuflag.golden)。持ち主が描く項目のデータは名前の番地で、古い形では名前が付かない。
 //! - 名前の空の項目は名前の無い項目 (区切り) になる。
 
+use crate::win::args::Hinstance;
 use super::item::{Fields, KINDS, Kind, Label, MFS_CHECKED, MFS_DISABLED, MFS_GRAYED, MFT_BITMAP, MFT_OWNERDRAW, MFT_RIGHTJUSTIFY, MFT_RIGHTORDER, ItemState};
 use super::{Item, Menu, Menus};
 use crate::end::End;
@@ -25,10 +26,10 @@ use crate::win::user32::rescursor::{MenuName, resource_key, table_bytes, wide_re
 
 /// 雛形からメニューを作る関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "LoadMenuA", load_menu_a, FirstUse::CALLED),
-    api!(User32, "LoadMenuW", load_menu_w, FirstUse::CALLED),
-    api!(User32, "LoadMenuIndirectA", load_menu_indirect_a, FirstUse::CALLED),
-    api!(User32, "LoadMenuIndirectW", load_menu_indirect_w, FirstUse::CALLED),
+    api!(User32, "LoadMenuA", typed load_menu_a, FirstUse::CALLED),
+    api!(User32, "LoadMenuW", typed load_menu_w, FirstUse::CALLED),
+    api!(User32, "LoadMenuIndirectA", typed load_menu_indirect_a, FirstUse::CALLED),
+    api!(User32, "LoadMenuIndirectW", typed load_menu_indirect_w, FirstUse::CALLED),
 ];
 
 /// メニューの資源の種類 (RT_MENU)。
@@ -319,8 +320,8 @@ fn build(menus: &mut Menus, api: &'static str, base: u32, bytes: &[u8]) -> Resul
 /// - 失敗: 変えうる ctx — 名前を読む途中か、[`load`] の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 2]) -> Result<Reply, End>)]
-fn load_menu_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
+fn load_menu_a(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance, Va)) -> Result<Reply, End> {
     const API: &str = "LoadMenuA";
     match resource_key(ctx, API, args)? {
         Ok((module, key)) => load(ctx, API, module, &key),
@@ -335,8 +336,8 @@ fn load_menu_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End
 /// - 失敗: 変えうる ctx — 名前を読む途中か、[`load`] の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 2]) -> Result<Reply, End>)]
-fn load_menu_w(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
+fn load_menu_w(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance, Va)) -> Result<Reply, End> {
     const API: &str = "LoadMenuW";
     match wide_resource_key(ctx, API, args)? {
         Ok((module, key)) => load(ctx, API, module, &key),
@@ -368,9 +369,9 @@ fn load(ctx: &mut Ctx<'_, '_, User>, api: &'static str, module: u32, key: &Key) 
 /// - 失敗: 変えうる ctx — [`indirect`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn load_menu_indirect_a(ctx: &mut Ctx<'_, '_, User>, (template,): (u32,)) -> Result<Reply, End> {
-    indirect(ctx, "LoadMenuIndirectA", template)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn load_menu_indirect_a(ctx: &mut Ctx<'_, '_, User>, (template,): (Va,)) -> Result<Reply, End> {
+    indirect(ctx, "LoadMenuIndirectA", template.get())
 }
 
 /// # 契約
@@ -380,9 +381,9 @@ fn load_menu_indirect_a(ctx: &mut Ctx<'_, '_, User>, (template,): (u32,)) -> Res
 /// - 失敗: 変えうる ctx — [`indirect`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn load_menu_indirect_w(ctx: &mut Ctx<'_, '_, User>, (template,): (u32,)) -> Result<Reply, End> {
-    indirect(ctx, "LoadMenuIndirectW", template)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn load_menu_indirect_w(ctx: &mut Ctx<'_, '_, User>, (template,): (Va,)) -> Result<Reply, End> {
+    indirect(ctx, "LoadMenuIndirectW", template.get())
 }
 
 /// メモリの雛形 `template` からメニューを作る。

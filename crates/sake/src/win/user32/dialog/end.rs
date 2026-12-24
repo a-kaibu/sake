@@ -3,6 +3,7 @@
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{FALSE, TRUE, unsupported};
+use crate::win::args::Lresult;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::{Hwnd, User};
@@ -17,21 +18,21 @@ use super::{modal, modal_mut, owner};
 /// - 失敗: 変えうる ctx — 値を覚えた後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Lresult)) -> Result<Reply, End>)]
+pub(super) fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (Hwnd, Lresult)) -> Result<Reply, End> {
     const API: &str = "EndDialog";
     let at = ctx.at();
-    if let Err(reply) = crate::win::user32::api::window_or_fail(ctx, hwnd, FALSE)? {
+    if let Err(reply) = crate::win::user32::api::window_or_fail(ctx, hwnd.0, FALSE)? {
         return Ok(reply);
     }
-    let handle = Hwnd(hwnd);
+    let handle = hwnd;
     if modal(ctx.dll(), handle).is_none() {
         return Err(unsupported(API, User32Case::EndNonDialog));
     }
     let shown = crate::win::user32::family::shown(ctx.dll(), handle);
     let held = shown || crate::win::user32::family::holds_focus(ctx.dll(), handle);
     let modal = modal_mut(ctx.dll_mut(), handle)?;
-    *modal = modal.ended_with(result);
+    *modal = modal.ended_with(result.0);
     let owner = modal.owner.take();
     if held && owner.is_some() {
         return Err(unsupported(API, User32Case::EndOwnedDialogHoldingFocus));

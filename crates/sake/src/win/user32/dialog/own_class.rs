@@ -7,6 +7,7 @@
 
 use crate::end::End;
 use crate::win::api::{TRUE, unsupported};
+use crate::win::args::{Lparam, MessageNumber, Wparam};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
@@ -128,7 +129,7 @@ pub(super) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
         }
         WM_GETFONT | WM_GETDLGCODE | WM_PARENTNOTIFY | DM_GETDEFID => Ok(Reply::Return(0)),
         WM_ERASEBKGND => erase(ctx, hwnd, wparam),
-        _ if same_as_window(message) => super::super::defproc::def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam)),
+        _ if same_as_window(message) => super::super::defproc::def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam))),
         _ => Err(unsupported(API, User32Case::OwnClassDialogMessage)),
     }
 }

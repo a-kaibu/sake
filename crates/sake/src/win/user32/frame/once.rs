@@ -2,6 +2,7 @@
 //!
 //! 番号ごとの値と最後のエラーは [`MEASURED_METRICS`]、最初の呼び出しの番号ごとの準備は guest/oncemetricall.golden の表を引く。
 
+use crate::win::args::Index;
 use super::{FIRST_LEAVES, FIRST_PREPARES, MEASURED_METRICS, ONCE_CLEAN, ONCE_TRIGGERS, VARYING_METRICS, on_screen};
 use crate::end::End;
 use crate::win::Reply;
@@ -226,10 +227,10 @@ impl MetricsOnce {
 /// - 失敗: 変えうる ctx — 準備を済ませた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Index,)) -> Result<Reply, End>)]
+pub(super) fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (Index,)) -> Result<Reply, End> {
     const API: &str = "GetSystemMetrics";
-    let index = index.cast_signed();
+    let index = index.0.cast_signed();
     let found = MEASURED_METRICS.partition_point(|metric| metric.last < index);
     if VARYING_METRICS.contains(&index) {
         return Err(unsupported(API, User32Case::VaryingIndex));

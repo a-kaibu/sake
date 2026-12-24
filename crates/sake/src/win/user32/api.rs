@@ -1,5 +1,6 @@
 //! user32 の関数の表と、クラス・ウィンドウの関数。メッセージとタイマの関数は [`super::msg`]。
 
+use crate::win::args::Hinstance;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -27,54 +28,54 @@ use kome::{ProcessId, ThreadId};
 
 /// 実装している user32 の関数。
 pub static APIS: [Api; 48] = [
-    api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::BOTH),
-    api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "UnregisterClassA", unregister_class_a),
-    api!(User32, "GetClassInfoA", get_class_info_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CreateWindowExA", create_window_ex_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CreateWindowExW", create_window_ex_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "DestroyWindow", destroy_window),
-    api!(User32, "DefWindowProcA", def_window_proc_a),
-    api!(User32, "DefWindowProcW", def_window_proc_w),
-    api!(User32, "SendMessageA", send_message_a),
-    api!(User32, "SendNotifyMessageA", send_notify_message_a),
-    api!(User32, "CallWindowProcA", call_window_proc_a),
-    api!(User32, "PostMessageA", post_message_a),
-    api!(User32, "PostThreadMessageA", post_thread_message_a),
-    api!(User32, "GetMessageA", get_message_a),
-    api!(User32, "DispatchMessageA", dispatch_message_a),
-    api!(User32, "PostQuitMessage", post_quit_message),
-    api!(User32, "SetTimer", set_timer),
-    api!(User32, "KillTimer", kill_timer),
-    api!(User32, "FillRect", fill_rect, crate::win::api::FirstUse::CALLED),
-    api!(User32, "FrameRect", frame_rect),
-    api!(User32, "InvertRect", invert_rect),
-    api!(User32, "ShowWindow", show_window),
-    api!(User32, "SetForegroundWindow", set_foreground_window),
-    api!(User32, "GetForegroundWindow", get_foreground_window),
-    api!(User32, "SetFocus", set_focus),
-    api!(User32, "GetFocus", get_focus),
-    api!(User32, "GetActiveWindow", get_active_window),
-    api!(User32, "SetCursorPos", set_cursor_pos, crate::win::api::FirstUse::CALLED),
-    api!(User32, "ClipCursor", clip_cursor),
-    api!(User32, "GetCursorPos", get_cursor_pos),
-    api!(User32, "GetCursorInfo", get_cursor_info),
-    api!(User32, "SendInput", send_input, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetKeyState", get_key_state),
-    api!(User32, "GetAsyncKeyState", get_async_key_state),
-    api!(User32, "TranslateMessage", translate_message),
-    api!(User32, "WindowFromDC", window_from_dc),
-    api!(User32, "GetDC", get_dc, crate::win::api::FirstUse::BOTH),
-    api!(User32, "ReleaseDC", release_dc, crate::win::api::FirstUse::BOTH),
-    api!(User32, "BeginPaint", begin_paint),
-    api!(User32, "EndPaint", end_paint),
-    api!(User32, "InvalidateRect", invalidate_rect),
-    api!(User32, "RedrawWindow", redraw_window),
-    api!(User32, "GetUpdateRect", get_update_rect),
-    api!(User32, "UpdateWindow", update_window),
-    api!(User32, "RegisterClassExW", register_class_ex_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetClassInfoExA", get_class_info_ex_a),
-    api!(User32, "GetClassInfoExW", get_class_info_ex_w),
+    api!(User32, "RegisterClassA", typed register_class_a, crate::win::api::FirstUse::BOTH),
+    api!(User32, "RegisterClassExA", typed register_class_ex_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "UnregisterClassA", typed unregister_class_a),
+    api!(User32, "GetClassInfoA", typed get_class_info_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CreateWindowExA", typed create_window_ex_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CreateWindowExW", typed create_window_ex_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "DestroyWindow", typed destroy_window),
+    api!(User32, "DefWindowProcA", typed def_window_proc_a),
+    api!(User32, "DefWindowProcW", typed def_window_proc_w),
+    api!(User32, "SendMessageA", typed send_message_a),
+    api!(User32, "SendNotifyMessageA", typed send_notify_message_a),
+    api!(User32, "CallWindowProcA", typed call_window_proc_a),
+    api!(User32, "PostMessageA", typed post_message_a),
+    api!(User32, "PostThreadMessageA", typed post_thread_message_a),
+    api!(User32, "GetMessageA", typed get_message_a),
+    api!(User32, "DispatchMessageA", typed dispatch_message_a),
+    api!(User32, "PostQuitMessage", typed post_quit_message),
+    api!(User32, "SetTimer", typed set_timer),
+    api!(User32, "KillTimer", typed kill_timer),
+    api!(User32, "FillRect", typed fill_rect, crate::win::api::FirstUse::CALLED),
+    api!(User32, "FrameRect", typed frame_rect),
+    api!(User32, "InvertRect", typed invert_rect),
+    api!(User32, "ShowWindow", typed show_window),
+    api!(User32, "SetForegroundWindow", typed set_foreground_window),
+    api!(User32, "GetForegroundWindow", typed get_foreground_window),
+    api!(User32, "SetFocus", typed set_focus),
+    api!(User32, "GetFocus", typed get_focus),
+    api!(User32, "GetActiveWindow", typed get_active_window),
+    api!(User32, "SetCursorPos", typed set_cursor_pos, crate::win::api::FirstUse::CALLED),
+    api!(User32, "ClipCursor", typed clip_cursor),
+    api!(User32, "GetCursorPos", typed get_cursor_pos),
+    api!(User32, "GetCursorInfo", typed get_cursor_info),
+    api!(User32, "SendInput", typed send_input, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetKeyState", typed get_key_state),
+    api!(User32, "GetAsyncKeyState", typed get_async_key_state),
+    api!(User32, "TranslateMessage", typed translate_message),
+    api!(User32, "WindowFromDC", typed window_from_dc),
+    api!(User32, "GetDC", typed get_dc, crate::win::api::FirstUse::BOTH),
+    api!(User32, "ReleaseDC", typed release_dc, crate::win::api::FirstUse::BOTH),
+    api!(User32, "BeginPaint", typed begin_paint),
+    api!(User32, "EndPaint", typed end_paint),
+    api!(User32, "InvalidateRect", typed invalidate_rect),
+    api!(User32, "RedrawWindow", typed redraw_window),
+    api!(User32, "GetUpdateRect", typed get_update_rect),
+    api!(User32, "UpdateWindow", typed update_window),
+    api!(User32, "RegisterClassExW", typed register_class_ex_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetClassInfoExA", typed get_class_info_ex_a),
+    api!(User32, "GetClassInfoExW", typed get_class_info_ex_w),
 ];
 
 /// WM_NULL。
@@ -155,11 +156,11 @@ pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Ar
 }
 
 /// 無ければ ERROR_CLASS_DOES_NOT_EXIST、ウィンドウが残っていれば ERROR_CLASS_HAS_WINDOWS で FALSE。他はクラスを消して TRUE。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32, u32)) -> Result<Reply, End> {
-    let found = match name(ctx, "UnregisterClassA", class_name)? {
-        Ok(Ok(text)) => ctx.dll().find_class(&class_key(text), instance),
-        Ok(Err(atom)) => ctx.dll().local.classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hinstance)) -> Result<Reply, End>)]
+fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (Va, Hinstance)) -> Result<Reply, End> {
+    let found = match name(ctx, "UnregisterClassA", class_name.get())? {
+        Ok(Ok(text)) => ctx.dll().find_class(&class_key(text), instance.0),
+        Ok(Err(atom)) => ctx.dll().local.classes.get(&atom).filter(|class| class.instance == instance.0).map(|class| class.atom),
         Err(reply) => return Ok(reply),
     };
     let Some(atom) = found else { return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, FALSE) };
@@ -199,20 +200,20 @@ pub(super) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。クラスは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
+fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hinstance, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetClassInfoA";
-    let found = match name(ctx, API, class_name)? {
+    let found = match name(ctx, API, class_name.get())? {
         Ok(Ok(text)) => {
             let key = class_key(text);
-            let own = module_class(ctx, API, &key, instance)?;
-            if own.is_none() && let Some((atom, fields)) = super::sysclass::fields(ctx, API, &key, instance, class_name)? {
-                return write_class_info(ctx, wc, atom, fields);
+            let own = module_class(ctx, API, &key, instance.0)?;
+            if own.is_none() && let Some((atom, fields)) = super::sysclass::fields(ctx, API, &key, instance.0, class_name.get())? {
+                return write_class_info(ctx, wc.get(), atom, fields);
             }
             own
         }
-        Ok(Err(_)) if instance == 0 => return Err(unsupported(API, User32Case::NullModuleSystemClass)),
-        Ok(Err(atom)) => ctx.dll().local.classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
+        Ok(Err(_)) if instance.0 == 0 => return Err(unsupported(API, User32Case::NullModuleSystemClass)),
+        Ok(Err(atom)) => ctx.dll().local.classes.get(&atom).filter(|class| class.instance == instance.0).map(|class| class.atom),
         Err(reply) => return Ok(reply),
     };
     let Some(class) = found.and_then(|atom| ctx.dll().local.classes.get(&atom)) else {
@@ -225,9 +226,9 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
     if class.menu_name.is_some() {
         return Err(unsupported(API, User32Case::ClassMenuNameInfo));
     }
-    let fields = [class.style, class.proc_addr, ctx.dll().local.class_extra(class.atom), class.window_extra, class.instance, class.icon, class.cursor, class.background, 0, class_name];
+    let fields = [class.style, class.proc_addr, ctx.dll().local.class_extra(class.atom), class.window_extra, class.instance, class.icon, class.cursor, class.background, 0, class_name.get()];
     let atom = class.atom;
-    write_class_info(ctx, wc, atom, fields)
+    write_class_info(ctx, wc.get(), atom, fields)
 }
 
 /// GetClassInfoA の見つけた答え: WNDCLASSA の 10 語 `fields` を `wc` に書いてアトムを返す。
@@ -298,8 +299,8 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
 }
 
 /// 壊し始め、壊し終えたら TRUE を返す。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn destroy_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    super::destroy::begin_destroy(ctx, hwnd, TRUE)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn destroy_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    super::destroy::begin_destroy(ctx, hwnd.0, TRUE)
 }
 

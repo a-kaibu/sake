@@ -221,7 +221,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("|| self.build(bus, eip, gate, remembered, meter)", "|| lift(bus, eip, gate, self.heads.get_or_insert_with(|| Heads::new(limit)), shape, &mut self.stats, meter)", 1)),
         |repo| repo.edit("crates/sake-wasm/src/float.rs", |text| text.replacen("rounded.raised_under(control)", "rounded.raised", 1)),
         |repo| repo.edit("crates/sake/src/host/fake.rs", |_| "pub struct FakeHost;\nimpl Clock for FakeHost {\n}\n".to_owned()),
-        |repo| repo.edit("crates/sake/src/win/user32/msg.rs", |text| text.replacen("return super::imewnd::missing(ctx, hwnd, FALSE)", "return ctx.fail(crate::win::error::WinError::INVALID_WINDOW_HANDLE, FALSE)", 1)),
+        |repo| repo.edit("crates/sake/src/win/user32/msg.rs", |text| text.replacen("return super::imewnd::missing(ctx, hwnd.0, FALSE)", "return ctx.fail(crate::win::error::WinError::INVALID_WINDOW_HANDLE, FALSE)", 1)),
         // 見えるかだけを替える。
         |repo| repo.append("crates/sake/src/win/user32/place/style.rs", "const fn hide(window: &mut Window) { window.visible = false; }"),
         // WS_VISIBLE だけを下ろす。

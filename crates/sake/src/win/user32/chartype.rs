@@ -8,6 +8,7 @@
 //! - 答えは 0 か 1 で、最後のエラーは変えない。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api};
@@ -18,11 +19,11 @@ use crate::win::user32::bytemap::ansi_unit;
 
 /// 文字の種類の関数。
 pub static APIS: [Api; 5] = [
-    api!(User32, "IsCharAlphaA", is_char_alpha_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "IsCharAlphaW", is_char_alpha_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "IsCharAlphaNumericA", is_char_alpha_numeric_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "IsCharUpperA", is_char_upper_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "IsCharLowerA", is_char_lower_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "IsCharAlphaA", typed is_char_alpha_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "IsCharAlphaW", typed is_char_alpha_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "IsCharAlphaNumericA", typed is_char_alpha_numeric_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "IsCharUpperA", typed is_char_upper_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "IsCharLowerA", typed is_char_lower_a, crate::win::api::FirstUse::CALLED),
 ];
 
 /// CT_CTYPE1 の C1_UPPER。
@@ -79,9 +80,9 @@ fn byte_kind(pages: CodePage, text: u32, wanted: u16) -> Reply {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_char_alpha_w(_: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    let [low, high, ..] = text.to_le_bytes();
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn is_char_alpha_w(_: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    let [low, high, ..] = text.get().to_le_bytes();
     Ok(answer(is_kind(u16::from_le_bytes([low, high]), C1_ALPHA)))
 }
 
@@ -92,9 +93,9 @@ fn is_char_alpha_w(_: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_char_alpha_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    Ok(byte_kind(ctx.core().code_page, text, C1_ALPHA))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn is_char_alpha_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    Ok(byte_kind(ctx.core().code_page, text.get(), C1_ALPHA))
 }
 
 /// # 契約
@@ -104,9 +105,9 @@ fn is_char_alpha_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_char_alpha_numeric_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    Ok(byte_kind(ctx.core().code_page, text, C1_ALPHA | C1_DIGIT))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn is_char_alpha_numeric_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    Ok(byte_kind(ctx.core().code_page, text.get(), C1_ALPHA | C1_DIGIT))
 }
 
 /// # 契約
@@ -116,9 +117,9 @@ fn is_char_alpha_numeric_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Resu
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_char_upper_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    Ok(byte_kind(ctx.core().code_page, text, C1_UPPER))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn is_char_upper_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    Ok(byte_kind(ctx.core().code_page, text.get(), C1_UPPER))
 }
 
 /// # 契約
@@ -128,7 +129,7 @@ fn is_char_upper_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_char_lower_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    Ok(byte_kind(ctx.core().code_page, text, C1_LOWER))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn is_char_lower_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    Ok(byte_kind(ctx.core().code_page, text.get(), C1_LOWER))
 }

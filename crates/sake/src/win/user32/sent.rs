@@ -18,6 +18,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Lresult, Reserved};
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalSpec, ThreadId, WaitMode, WaitStart};
 
 use super::api::WM_USER;
@@ -31,9 +32,9 @@ use crate::win::{Env, Pending, Reply, state};
 
 /// 送ったメッセージの関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "InSendMessage", in_send_message),
-    api!(User32, "InSendMessageEx", in_send_message_ex),
-    api!(User32, "ReplyMessage", reply_message),
+    api!(User32, "InSendMessage", typed in_send_message),
+    api!(User32, "InSendMessageEx", typed in_send_message_ex),
+    api!(User32, "ReplyMessage", typed reply_message),
 ];
 
 /// ISMEX_SEND (SendMessageA で送られた)。
@@ -305,10 +306,10 @@ pub(crate) const fn in_send_ex(innermost: Option<(SenderKind, bool)>) -> u32 {
 /// - 失敗: 変えうる ctx — 読むだけで、何も書かずに抜ける
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn in_send_message_ex(ctx: &mut Ctx<'_, '_, User>, (reserved,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Reserved,)) -> Result<Reply, End>)]
+fn in_send_message_ex(ctx: &mut Ctx<'_, '_, User>, (reserved,): (Reserved,)) -> Result<Reply, End> {
     const API: &str = "InSendMessageEx";
-    if reserved != 0 {
+    if reserved.0 != 0 {
         return Err(unsupported(API, User32Case::InSendMessageExReserved));
     }
     let thread = ctx.thread();
@@ -325,15 +326,15 @@ fn in_send_message_ex(ctx: &mut Ctx<'_, '_, User>, (reserved,): (u32,)) -> Resul
 /// - 失敗: 変えうる ctx — 答えたと覚えた後で起こせずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn reply_message(ctx: &mut Ctx<'_, '_, User>, (result,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Lresult,)) -> Result<Reply, End>)]
+fn reply_message(ctx: &mut Ctx<'_, '_, User>, (result,): (Lresult,)) -> Result<Reply, End> {
     let thread = ctx.thread();
     match ctx.dll_mut().queues.get_mut(&thread).and_then(|queue| queue.replying.reply()) {
         None => Ok(Reply::Return(FALSE)),
         Some(Sender::Notify) => Err(unsupported("ReplyMessage", User32Case::ReplyToNotify)),
         Some(Sender::Waiting(sender)) => {
             let (user, _, env) = ctx.parts();
-            answer(user, env, sender, result)?;
+            answer(user, env, sender, result.0)?;
             Ok(Reply::Return(TRUE))
         }
     }

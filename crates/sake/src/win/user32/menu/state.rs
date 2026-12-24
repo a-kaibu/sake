@@ -10,6 +10,7 @@
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, FirstUse, api, unsupported};
+use crate::win::args::{Flags, Hmenu, MenuItem};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -19,9 +20,9 @@ use crate::win::user32::menu::{Menus, is_bar};
 
 /// メニューの項目の状態の関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "GetMenuState", get_menu_state, FirstUse::CALLED),
-    api!(User32, "CheckMenuItem", check_menu_item),
-    api!(User32, "EnableMenuItem", enable_menu_item),
+    api!(User32, "GetMenuState", typed get_menu_state, FirstUse::CALLED),
+    api!(User32, "CheckMenuItem", typed check_menu_item),
+    api!(User32, "EnableMenuItem", typed enable_menu_item),
 ];
 
 /// 位置で項目を探す旗 (MF_BYPOSITION)。
@@ -53,17 +54,17 @@ pub(super) fn find(menus: &Menus, menu: u32, item: u32, by_position: bool) -> Op
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_menu_state(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags)) -> Result<Reply, End>)]
+fn get_menu_state(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (Hmenu, MenuItem, Flags)) -> Result<Reply, End> {
     const API: &str = "GetMenuState";
     let menus = &ctx.dll().menus;
-    if menus.get(menu).is_none() {
+    if menus.get(menu.0).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, MISSING);
     }
-    if flags & HIGH_FLAGS != 0 {
+    if flags.0 & HIGH_FLAGS != 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, MISSING);
     }
-    let Some(entry) = find(menus, menu, item, flags & MF_BYPOSITION != 0).and_then(|(owner, index)| menus.item(owner, index)) else {
+    let Some(entry) = find(menus, menu.0, item.0, flags.0 & MF_BYPOSITION != 0).and_then(|(owner, index)| menus.item(owner, index)) else {
         return Ok(Reply::Return(MISSING));
     };
     let count = entry.sub.and_then(|sub| menus.get(sub)).map_or(0, |found| found.items.len());
@@ -89,12 +90,12 @@ enum BarItem {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, u32, u32), BarItem, u32) -> Result<Reply, End>)]
-fn change_state(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flags): (u32, u32, u32), bar: BarItem, mask: u32) -> Result<Reply, End> {
-    if ctx.dll().menus.get(menu).is_none() {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hmenu, MenuItem, Flags), BarItem, u32) -> Result<Reply, End>)]
+fn change_state(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flags): (Hmenu, MenuItem, Flags), bar: BarItem, mask: u32) -> Result<Reply, End> {
+    if ctx.dll().menus.get(menu.0).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, MISSING);
     }
-    let Some((owner, index)) = find(&ctx.dll().menus, menu, item, flags & MF_BYPOSITION != 0) else {
+    let Some((owner, index)) = find(&ctx.dll().menus, menu.0, item.0, flags.0 & MF_BYPOSITION != 0) else {
         return Ok(Reply::Return(MISSING));
     };
     let fixed = match bar {
@@ -105,8 +106,8 @@ fn change_state(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, fla
         return Err(unsupported(api, User32Case::MarkMenuBarItem));
     }
     let entry = ctx.dll_mut().menus.item_mut(owner, index).ok_or(unsupported(api, User32Case::DestroyedMenu))?;
-    let (before, after) = (entry.state.bits() & mask, entry.state.replaced(mask, flags));
-    if after != entry.state && flags & HIGH_FLAGS != 0 {
+    let (before, after) = (entry.state.bits() & mask, entry.state.replaced(mask, flags.0));
+    if after != entry.state && flags.0 & HIGH_FLAGS != 0 {
         return ctx.fail(WinError::INVALID_FLAGS, MISSING);
     }
     entry.state = after;
@@ -120,8 +121,8 @@ fn change_state(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, fla
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn check_menu_item(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags)) -> Result<Reply, End>)]
+fn check_menu_item(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Flags)) -> Result<Reply, End> {
     change_state(ctx, "CheckMenuItem", args, BarItem::Fixed, MFS_CHECKED)
 }
 
@@ -132,7 +133,7 @@ fn check_menu_item(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn enable_menu_item(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags)) -> Result<Reply, End>)]
+fn enable_menu_item(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Flags)) -> Result<Reply, End> {
     change_state(ctx, "EnableMenuItem", args, BarItem::Free, MFS_GRAYED | MFS_DISABLED)
 }

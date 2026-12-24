@@ -22,6 +22,7 @@
 
 use crate::end::End;
 use crate::win::api::{TRUE, unsupported};
+use crate::win::args::{Bool32, Coord, Extent};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::{Reply, state};
@@ -168,24 +169,24 @@ fn target(user: &User, api: &'static str, window: &Window, given: [i32; 4]) -> R
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repaint): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Coord, Coord, Extent, Extent, Bool32)) -> Result<Reply, End>)]
+pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repaint): (Hwnd, Coord, Coord, Extent, Extent, Bool32)) -> Result<Reply, End> {
     const API: &str = "MoveWindow";
-    let handle = Hwnd(hwnd);
-    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let handle = hwnd;
+    let window = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
     if window.thread != ctx.thread() {
         return Err(unsupported(API, User32Case::OtherThreadsWindow));
     }
-    let given = [x.cast_signed(), y.cast_signed(), cx.cast_signed().max(0), cy.cast_signed().max(0)];
+    let given = [x.0.cast_signed(), y.0.cast_signed(), cx.0.cast_signed().max(0), cy.0.cast_signed().max(0)];
     if !super::family::shown(ctx.dll(), handle) {
-        return move_hidden(ctx, API, handle, given, repaint != 0);
+        return move_hidden(ctx, API, handle, given, repaint.0 != 0);
     }
     match window.family {
-        Family::Child { parent, .. } => resize_shown(ctx, API, handle, parent, given, repaint != 0),
-        Family::Top | Family::Owned { .. } if window.style & super::frame::WS_POPUP != 0 => super::place::visible::move_visible(ctx, hwnd, given, repaint != 0),
+        Family::Child { parent, .. } => resize_shown(ctx, API, handle, parent, given, repaint.0 != 0),
+        Family::Top | Family::Owned { .. } if window.style & super::frame::WS_POPUP != 0 => super::place::visible::move_visible(ctx, hwnd.0, given, repaint.0 != 0),
         Family::Top | Family::Owned { .. } => {
             stay_case(window.menu.is_some(), ctx.dll().desktop.activation.active() == Some(handle)).map_err(|case| unsupported(API, case))?;
-            move_hidden(ctx, API, handle, given, repaint != 0)
+            move_hidden(ctx, API, handle, given, repaint.0 != 0)
         }
     }
 }

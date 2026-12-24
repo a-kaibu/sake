@@ -20,6 +20,7 @@
 //! 測っていない使い方 (無いウィンドウ、別のスレッドのウィンドウ、[`super::super::reshape::reframe_case`] の拒む見えるウィンドウ、枠を測っていない様式 (子の
 //! ウィンドウなど)) は `Unsupported`。
 
+use crate::win::args::Hmenu;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -38,8 +39,8 @@ use crate::win::user32::frame::WS_POPUP;
 
 /// ウィンドウのメニューを替える関数。
 pub static APIS: [Api; 2] = [
-    api!(User32, "SetMenu", set_menu),
-    api!(User32, "DrawMenuBar", draw_menu_bar),
+    api!(User32, "SetMenu", typed set_menu),
+    api!(User32, "DrawMenuBar", typed draw_menu_bar),
 ];
 
 /// WM_NCCALCSIZE。
@@ -272,20 +273,20 @@ pub(in crate::win::user32) const fn child_menu_error(style: u32, menu_valid: boo
 /// - 順序: メニューを替えてから列を始める (WM_NCCALCSIZE は新しいメニューで並べる)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hmenu)) -> Result<Reply, End>)]
+fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (Hwnd, Hmenu)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SetMenu";
-    let child = ctx.dll().window(hwnd).filter(|window| window.thread == at.thread).and_then(|window| child_menu_error(window.style, menu == 0 || ctx.dll().menus.get(menu).is_some()));
+    let child = ctx.dll().window(hwnd.0).filter(|window| window.thread == at.thread).and_then(|window| child_menu_error(window.style, menu.0 == 0 || ctx.dll().menus.get(menu.0).is_some()));
     if let Some(error) = child {
         return ctx.fail(error, FALSE);
     }
-    framable(ctx, API, at, hwnd)?;
-    if menu != 0 && ctx.dll().menus.get(menu).is_none() {
+    framable(ctx, API, at, hwnd.0)?;
+    if menu.0 != 0 && ctx.dll().menus.get(menu.0).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
-    let handle = Hwnd(hwnd);
-    let placed = (menu != 0).then(|| WindowMenu { handle: menu, items: Box::default() });
+    let handle = hwnd;
+    let placed = (menu.0 != 0).then(|| WindowMenu { handle: menu.0, items: Box::default() });
     let before = ctx.dll_mut().windows.get_mut(&handle).and_then(|window| core::mem::replace(&mut window.menu, placed));
     if let Some(before) = before {
         ctx.dll_mut().menus.release(before.handle);
@@ -300,9 +301,9 @@ fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (u32, u32)) -> Result<Rep
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn draw_menu_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn draw_menu_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     const API: &str = "DrawMenuBar";
-    reframable_in_place(ctx, API, hwnd)?;
-    frame_changed(ctx, Hwnd(hwnd), MENU_REFRAME, Done::Value(TRUE))
+    reframable_in_place(ctx, API, hwnd.0)?;
+    frame_changed(ctx, hwnd, MENU_REFRAME, Done::Value(TRUE))
 }

@@ -48,15 +48,15 @@ fn way(current: Option<Hwnd>, active: Option<Hwnd>, target: Hwnd, top: Hwnd) -> 
 /// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SetFocus";
-    if hwnd == 0 {
+    if hwnd.0 == 0 {
         return Err(unsupported(API, User32Case::NullFocus));
     }
-    own_window(ctx, API, hwnd)?;
-    let handle = Hwnd(hwnd);
+    own_window(ctx, API, hwnd.0)?;
+    let handle = hwnd;
     crate::win::user32::msg::ensure_queue_in(ctx, at.thread)?;
     let current = crate::win::user32::msg::queue(ctx.dll_mut(), at.thread)?.focus.hwnd();
     let (top, disabled) = crate::win::user32::family::ascend(ctx.dll(), handle, |_, window| window.style & crate::win::user32::family::WS_DISABLED != 0);
@@ -65,7 +65,7 @@ pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u
         return Err(unsupported(API, User32Case::FocusDisabled));
     }
     match way {
-        Way::Kept => Ok(Reply::Return(hwnd)),
+        Way::Kept => Ok(Reply::Return(hwnd.0)),
         Way::Within => seq::refocus(ctx, at.thread, handle),
         Way::Activate => activate_hidden(ctx, top, handle),
     }

@@ -15,6 +15,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Lparam, MessageNumber, Wparam};
 use std::collections::{BTreeMap, BTreeSet};
 
 use kome::ThreadId;
@@ -166,9 +167,9 @@ pub(super) fn long(index: u32) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番号と引数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn sent(ctx: &mut Ctx<'_, '_, User>, (message, wparam, lparam): (u32, u32, u32)) -> Result<Reply, End> {
-    let act = control(message, wparam, lparam).ok_or(unsupported(API, User32Case::ImeWindowOtherUse))?;
+#[flux_rs::spec(fn(&mut Ctx<User>, (MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(super) fn sent(ctx: &mut Ctx<'_, '_, User>, (message, wparam, lparam): (MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+    let act = control(message.0, wparam.0, lparam.0).ok_or(unsupported(API, User32Case::ImeWindowOtherUse))?;
     let thread = ctx.thread();
     let closed = &mut ctx.dll_mut().ime_windows.closed;
     match act {

@@ -9,6 +9,7 @@
 //! - GetInputState は、キーかボタンの新しい印があれば 1 で、その二つを降ろす。GetQueueStatus で降ろした後は 0。
 //! - 時刻・位置・追加の語は、取り出す (取り除かなくても) たびに替わる。まだ取り出していなければ 0。SetMessageExtraInfo は前の値を返す。
 
+use crate::win::args::{Flags, Number};
 use kome::{Instant, ThreadId};
 
 use super::{Hwnd, User};
@@ -27,13 +28,13 @@ mod proofs;
 
 /// 関数の表。
 pub static APIS: [Api; 7] = [
-    api!(User32, "GetDoubleClickTime", get_double_click_time),
-    api!(User32, "GetInputState", get_input_state),
-    api!(User32, "GetMessageExtraInfo", get_message_extra_info),
-    api!(User32, "GetMessagePos", get_message_pos),
-    api!(User32, "GetMessageTime", get_message_time),
-    api!(User32, "GetQueueStatus", get_queue_status),
-    api!(User32, "SetMessageExtraInfo", set_message_extra_info),
+    api!(User32, "GetDoubleClickTime", typed get_double_click_time),
+    api!(User32, "GetInputState", typed get_input_state),
+    api!(User32, "GetMessageExtraInfo", typed get_message_extra_info),
+    api!(User32, "GetMessagePos", typed get_message_pos),
+    api!(User32, "GetMessageTime", typed get_message_time),
+    api!(User32, "GetQueueStatus", typed get_queue_status),
+    api!(User32, "SetMessageExtraInfo", typed set_message_extra_info),
 ];
 
 /// GetQueueStatus の知っている種類。
@@ -119,21 +120,21 @@ fn freshly_painted(user: &User, thread: ThreadId) -> Option<Hwnd> {
 /// - 失敗: 変えうる ctx — 列を作った後か、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_queue_status(ctx: &mut Ctx<'_, '_, User>, (flags,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Flags,)) -> Result<Reply, End>)]
+fn get_queue_status(ctx: &mut Ctx<'_, '_, User>, (flags,): (Flags,)) -> Result<Reply, End> {
     let thread = ctx.thread();
     super::msg::ensure_queue_in(ctx, thread)?;
     let now = ctx.now();
     let (user, _, env) = ctx.parts();
     late::overdue(user, env)?;
-    if flags & QS_MOUSEMOVE != 0 && late::awaited(user, thread) {
+    if flags.0 & QS_MOUSEMOVE != 0 && late::awaited(user, thread) {
         return Err(unsupported("GetQueueStatus", User32Case::UnmeasuredQueueStatus));
     }
-    let Some(answer) = status(flags, waiting(user, thread, now)?, fresh(user, thread, now)?) else {
+    let Some(answer) = status(flags.0, waiting(user, thread, now)?, fresh(user, thread, now)?) else {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     };
-    super::msg::queue(user, thread)?.asked(flags, now);
-    if flags & QS_PAINT != 0 {
+    super::msg::queue(user, thread)?.asked(flags.0, now);
+    if flags.0 & QS_PAINT != 0 {
         painted_noticed(user, thread);
     }
     Ok(Reply::Return(answer))
@@ -195,12 +196,12 @@ fn get_message_extra_info(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, 
 /// - 失敗: 変えうる ctx — 列を作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (覚えるだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn set_message_extra_info(ctx: &mut Ctx<'_, '_, User>, (value,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Number,)) -> Result<Reply, End>)]
+fn set_message_extra_info(ctx: &mut Ctx<'_, '_, User>, (value,): (Number,)) -> Result<Reply, End> {
     let thread = ctx.thread();
     super::msg::ensure_queue_in(ctx, thread)?;
     let queue = super::msg::queue(ctx.dll_mut(), thread)?;
-    Ok(Reply::Return(queue.last.put_extra(value)))
+    Ok(Reply::Return(queue.last.put_extra(value.0)))
 }
 
 /// # 契約

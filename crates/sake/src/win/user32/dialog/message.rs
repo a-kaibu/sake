@@ -4,6 +4,7 @@
 //! キーと左のボタンは [`navigate`] が扱う。hwnd が NULL のメッセージ (WM_QUIT) は、ダイアログを壊した後でも 0 で、最後のエラーを変えない。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::callback::{Arg, Then};
 use crate::win::cases::User32Case;
@@ -16,7 +17,7 @@ use super::navigate;
 
 /// ダイアログのメッセージの関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "IsDialogMessageA", is_dialog_message_a),
+    api!(User32, "IsDialogMessageA", typed is_dialog_message_a),
 ];
 
 /// IsDialogMessageA の、メッセージの番号ごとの扱い。
@@ -58,21 +59,21 @@ pub(super) const fn route(message: u32) -> Route {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn is_dialog_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, msg): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn is_dialog_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, msg): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "IsDialogMessageA";
-    let message = match super::super::msg::read_msg(ctx, msg)? {
+    let message = match super::super::msg::read_msg(ctx, msg.get())? {
         Ok(message) => message,
         Err(reply) => return Ok(reply),
     };
     if message.hwnd == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    if let Err(reply) = window_or_fail(ctx, hwnd, FALSE)? {
+    if let Err(reply) = window_or_fail(ctx, hwnd.0, FALSE)? {
         return Ok(reply);
     }
     let target = Hwnd(message.hwnd);
-    if message.hwnd != hwnd && !super::super::family::descendants(ctx.dll(), Hwnd(hwnd)).contains(&target) {
+    if message.hwnd != hwnd.0 && !super::super::family::descendants(ctx.dll(), hwnd).contains(&target) {
         return Ok(Reply::Return(FALSE));
     }
     if message.message == WM_TIMER && message.lparam != 0 {
@@ -83,9 +84,9 @@ fn is_dialog_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, msg): (u32, u32)) -> 
     }
     match route(message.message) {
         Route::Unmeasured => return Err(unsupported(API, User32Case::DialogInputMessage)),
-        Route::Key => return navigate::pressed(ctx, Hwnd(hwnd), message, msg),
-        Route::Char => return navigate::typed(ctx, message, msg),
-        Route::Click if message.hwnd != hwnd => return navigate::clicked(ctx, Hwnd(hwnd), message),
+        Route::Key => return navigate::pressed(ctx, hwnd, message, msg.get()),
+        Route::Char => return navigate::typed(ctx, message, msg.get()),
+        Route::Click if message.hwnd != hwnd.0 => return navigate::clicked(ctx, hwnd, message),
         Route::Click | Route::Dispatch => {}
     }
     send(ctx, target, message.message, Arg::Value(message.wparam), Arg::Value(message.lparam), Then::Value(TRUE))

@@ -7,6 +7,8 @@
 //!
 //! sake の機械の装置は起動の後に変わらないので、登録への WM_DEVICECHANGE は出ない。
 
+use crate::win::args::{DeviceNotify, Flags};
+use crate::win::user32::Hwnd;
 use std::collections::BTreeSet;
 
 use crate::end::End;
@@ -21,8 +23,8 @@ use crate::win::user32::User;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(User32, "RegisterDeviceNotificationW", register_device_notification_w, loads Notice),
-    api!(User32, "UnregisterDeviceNotification", unregister_device_notification),
+    api!(User32, "RegisterDeviceNotificationW", typed register_device_notification_w, loads Notice),
+    api!(User32, "UnregisterDeviceNotification", typed unregister_device_notification),
 ];
 
 /// 最初の登録のハンドル。
@@ -78,14 +80,14 @@ const fn refusal(flags: u32, kind: u32) -> Result<Option<WinError>, InputCase> {
 /// - 失敗: 変えうる ctx — 登録した後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn register_device_notification_w(ctx: &mut Ctx<'_, '_, User>, (_recipient, filter, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, Flags)) -> Result<Reply, End>)]
+fn register_device_notification_w(ctx: &mut Ctx<'_, '_, User>, (_recipient, filter, flags): (Hwnd, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "RegisterDeviceNotificationW";
-    if filter == 0 {
+    if filter.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let [_size, kind] = abi::read_value::<[u32; 2]>(ctx.process(), ctx.env(), Va::new(filter)).or_unsupported(API, InputCase::UnreadableNoticeFilter)?;
-    if let Some(error) = refusal(flags, kind).map_err(|case| unsupported(API, case))? {
+    let [_size, kind] = abi::read_value::<[u32; 2]>(ctx.process(), ctx.env(), filter).or_unsupported(API, InputCase::UnreadableNoticeFilter)?;
+    if let Some(error) = refusal(flags.0, kind).map_err(|case| unsupported(API, case))? {
         return ctx.fail(error, 0);
     }
     let notices = &mut ctx.dll_mut().local.notices;
@@ -103,12 +105,12 @@ fn register_device_notification_w(ctx: &mut Ctx<'_, '_, User>, (_recipient, filt
 /// - 失敗: 変えうる ctx — 除いた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn unregister_device_notification(ctx: &mut Ctx<'_, '_, User>, (handle,): (u32,)) -> Result<Reply, End> {
-    if handle == 0 {
+#[flux_rs::spec(fn(&mut Ctx<User>, (DeviceNotify,)) -> Result<Reply, End>)]
+fn unregister_device_notification(ctx: &mut Ctx<'_, '_, User>, (handle,): (DeviceNotify,)) -> Result<Reply, End> {
+    if handle.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    if !ctx.dll_mut().local.notices.given.remove(&handle) {
+    if !ctx.dll_mut().local.notices.given.remove(&handle.0) {
         return Err(unsupported("UnregisterDeviceNotification", InputCase::ForeignNotice));
     }
     ctx.set_last_error(WinError::SUCCESS)?;

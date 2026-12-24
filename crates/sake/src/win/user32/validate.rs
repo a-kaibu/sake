@@ -16,6 +16,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{Bool32, Hrgn};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -33,10 +34,10 @@ mod proofs;
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [
-    api!(User32, "GetUpdateRgn", get_update_rgn),
-    api!(User32, "InvalidateRgn", invalidate_rgn),
-    api!(User32, "ValidateRect", validate_rect),
-    api!(User32, "ValidateRgn", validate_rgn),
+    api!(User32, "GetUpdateRgn", typed get_update_rgn),
+    api!(User32, "InvalidateRgn", typed invalidate_rgn),
+    api!(User32, "ValidateRect", typed validate_rect),
+    api!(User32, "ValidateRgn", typed validate_rgn),
 ];
 
 /// 更新の領域の変え方。
@@ -179,18 +180,18 @@ fn shape(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, region: u32) -> Result<Option<Vec<
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn invalidate_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region, erase): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hrgn, Bool32)) -> Result<Reply, End>)]
+fn invalidate_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region, erase): (Hwnd, Hrgn, Bool32)) -> Result<Reply, End> {
     const API: &str = "InvalidateRgn";
-    let hwnd = match target(ctx, API, hwnd)? {
+    let hwnd = match target(ctx, API, hwnd.0)? {
         Ok(hwnd) => hwnd,
         Err(reply) => return Ok(reply),
     };
     if ctx.dll().window(hwnd.0).is_some_and(|window| window.role == Role::Screen) {
         return Ok(Reply::Return(TRUE));
     }
-    if let Some(areas) = shape(ctx, hwnd, region)? {
-        change(ctx, hwnd, &areas, Change::Add { erase: erase != 0 })?;
+    if let Some(areas) = shape(ctx, hwnd, region.0)? {
+        change(ctx, hwnd, &areas, Change::Add { erase: erase.0 != 0 })?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -202,22 +203,22 @@ fn invalidate_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region, erase): (u32, u32,
 /// - 失敗: 変えうる ctx — 矩形を読むために借りた後か、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn validate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn validate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "ValidateRect";
     let mut bytes = [0u8; 16];
     let eip = ctx.at().eip;
-    if rect != 0 && let Err(fault) = abi::read_into(ctx.core().process, ctx.env(), Va::new(rect), &mut bytes).or_fault()? {
+    if rect.get() != 0 && let Err(fault) = abi::read_into(ctx.core().process, ctx.env(), rect, &mut bytes).or_fault()? {
         return Ok(Reply::Raise(access_violation(eip, fault)));
     }
-    if hwnd == 0 {
+    if hwnd.0 == 0 {
         return Err(unsupported(API, User32Case::ValidateEveryWindow));
     }
-    let hwnd = match target(ctx, API, hwnd)? {
+    let hwnd = match target(ctx, API, hwnd.0)? {
         Ok(hwnd) => hwnd,
         Err(reply) => return Ok(reply),
     };
-    let area = if rect == 0 { seq::window_bounds(ctx, hwnd)? } else { upright(Rect::from_bytes(bytes)) };
+    let area = if rect.get() == 0 { seq::window_bounds(ctx, hwnd)? } else { upright(Rect::from_bytes(bytes)) };
     change(ctx, hwnd, &[area], Change::Cut)?;
     Ok(Reply::Return(TRUE))
 }
@@ -229,14 +230,14 @@ fn validate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Resul
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn validate_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hrgn)) -> Result<Reply, End>)]
+fn validate_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region): (Hwnd, Hrgn)) -> Result<Reply, End> {
     const API: &str = "ValidateRgn";
-    let hwnd = match target(ctx, API, hwnd)? {
+    let hwnd = match target(ctx, API, hwnd.0)? {
         Ok(hwnd) => hwnd,
         Err(reply) => return Ok(reply),
     };
-    let Some(areas) = shape(ctx, hwnd, region)? else {
+    let Some(areas) = shape(ctx, hwnd, region.0)? else {
         return ctx.fail(WinError::INVALID_HANDLE, TRUE);
     };
     change(ctx, hwnd, &areas, Change::Cut)?;
@@ -250,14 +251,14 @@ fn validate_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region): (u32, u32)) -> Resu
 /// - 失敗: 変えうる ctx — 領域を書いた後で、消去を送れずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_update_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region, erase): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hrgn, Bool32)) -> Result<Reply, End>)]
+fn get_update_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region, erase): (Hwnd, Hrgn, Bool32)) -> Result<Reply, End> {
     const API: &str = "GetUpdateRgn";
-    let hwnd = match target(ctx, API, hwnd)? {
+    let hwnd = match target(ctx, API, hwnd.0)? {
         Ok(hwnd) => hwnd,
         Err(reply) => return Ok(reply),
     };
-    if region == 0 {
+    if region.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     let update = if family::shown(ctx.dll(), hwnd) {
@@ -266,13 +267,13 @@ fn get_update_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region, erase): (u32, u32,
     } else {
         Region::default()
     };
-    if !needs::is_region(ctx, region) {
+    if !needs::is_region(ctx, region.0) {
         return Ok(Reply::Return(complexity(&Region::default())));
     }
     let (kind, empty) = (complexity(&update), update.is_empty());
-    needs::set_region(ctx, Hgdi(region), update);
+    needs::set_region(ctx, Hgdi(region.0), update);
     let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-    if erase == 0 || empty || !window.erase {
+    if erase.0 == 0 || empty || !window.erase {
         return Ok(Reply::Return(kind));
     }
     if window.border == Border::Unpainted {

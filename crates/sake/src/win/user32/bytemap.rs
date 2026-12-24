@@ -25,6 +25,7 @@
 //!   0 を含む) で切る。`a` 82 0 は `A` 81 45 (終わりの 0 を上書きする)、1 バイトの文字列の先頭のバイトは 81 45 の前半の
 //!   0x81 になる (guest/charlower.ja-golden・charupper.ja-golden の str.lead_end と as)。
 
+use crate::win::args::DataLength;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -42,18 +43,18 @@ use crate::win::user32::charstep::{is_lead, next_width, page_leads};
 
 /// バイトごとの写しの関数。
 pub static APIS: [Api; 12] = [
-    api!(User32, "OemToCharA", oem_to_char_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CharToOemA", char_to_oem_a),
-    api!(User32, "OemToCharBuffA", oem_to_char_buff_a),
-    api!(User32, "CharToOemBuffA", char_to_oem_buff_a),
-    api!(User32, "CharLowerA", char_lower_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CharLowerBuffA", char_lower_buff_a),
-    api!(User32, "CharLowerBuffW", char_lower_buff_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CharLowerW", char_lower_w),
-    api!(User32, "CharUpperA", char_upper_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CharUpperBuffA", char_upper_buff_a),
-    api!(User32, "CharUpperBuffW", char_upper_buff_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CharUpperW", char_upper_w),
+    api!(User32, "OemToCharA", typed oem_to_char_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CharToOemA", typed char_to_oem_a),
+    api!(User32, "OemToCharBuffA", typed oem_to_char_buff_a),
+    api!(User32, "CharToOemBuffA", typed char_to_oem_buff_a),
+    api!(User32, "CharLowerA", typed char_lower_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CharLowerBuffA", typed char_lower_buff_a),
+    api!(User32, "CharLowerBuffW", typed char_lower_buff_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CharLowerW", typed char_lower_w),
+    api!(User32, "CharUpperA", typed char_upper_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CharUpperBuffA", typed char_upper_buff_a),
+    api!(User32, "CharUpperBuffW", typed char_upper_buff_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CharUpperW", typed char_upper_w),
 ];
 
 include!(concat!(env!("OUT_DIR"), "/oem_table.rs"));
@@ -188,12 +189,12 @@ fn reads_back(from: u32, len: usize, to: u32) -> bool {
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&str, Mapping, Length, &mut Ctx<User>, [u32; 2]) -> Result<(), End>)]
-fn rewrite(api: &'static str, mapping: Mapping, span: Length, ctx: &mut Ctx<'_, '_, User>, [from, to]: [u32; 2]) -> Result<(), End> {
-    let Some(bytes) = read_bytes(ctx.process(), ctx.env(), from, span)? else {
+#[flux_rs::spec(fn(&str, Mapping, Length, &mut Ctx<User>, (Va, Va)) -> Result<(), End>)]
+fn rewrite(api: &'static str, mapping: Mapping, span: Length, ctx: &mut Ctx<'_, '_, User>, (from, to): (Va, Va)) -> Result<(), End> {
+    let Some(bytes) = read_bytes(ctx.process(), ctx.env(), from.get(), span)? else {
         return Err(unsupported(api, User32Case::UnreadableWritableMemory));
     };
-    if reads_back(from, bytes.len(), to) {
+    if reads_back(from.get(), bytes.len(), to.get()) {
         return Err(unsupported(api, User32Case::DestInsideSourceTail));
     }
     let mapped = if let (Mapping::Letter(letter), CodePage::Japanese) = (mapping, ctx.core().code_page) {
@@ -208,7 +209,7 @@ fn rewrite(api: &'static str, mapping: Mapping, span: Length, ctx: &mut Ctx<'_, 
         }
         mapped
     };
-    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(to), &mapped).or_fault()?.is_err() {
+    if abi::write_bytes(ctx.core().process, ctx.env(), to, &mapped).or_fault()?.is_err() {
         return Err(unsupported(api, User32Case::UnreadableWritableMemory));
     }
     Ok(())
@@ -237,12 +238,12 @@ fn japanese_letters(bytes: &[u8], letter: Letter) -> Vec<u8> {
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&str, Mapping, &mut Ctx<User>, [u32; 2]) -> Result<Reply, End>)]
-fn convert(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>, [from, to]: [u32; 2]) -> Result<Reply, End> {
-    if from == 0 || to == 0 {
+#[flux_rs::spec(fn(&str, Mapping, &mut Ctx<User>, (Va, Va)) -> Result<Reply, End>)]
+fn convert(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>, (from, to): (Va, Va)) -> Result<Reply, End> {
+    if from.get() == 0 || to.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    rewrite(api, mapping, Length::Terminated, ctx, [from, to])?;
+    rewrite(api, mapping, Length::Terminated, ctx, (from, to))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -255,12 +256,12 @@ fn convert(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>, [fr
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&str, Mapping, &mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
-fn convert_buff(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>, [from, to, length]: [u32; 3]) -> Result<Reply, End> {
-    if from == 0 || to == 0 {
+#[flux_rs::spec(fn(&str, Mapping, &mut Ctx<User>, (Va, Va, DataLength)) -> Result<Reply, End>)]
+fn convert_buff(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>, (from, to, length): (Va, Va, DataLength)) -> Result<Reply, End> {
+    if from.get() == 0 || to.get() == 0 {
         return Err(unsupported(api, User32Case::UnmeasuredNullSourceOrDest));
     }
-    rewrite(api, mapping, Length::Counted(length), ctx, [from, to])?;
+    rewrite(api, mapping, Length::Counted(length.0), ctx, (from, to))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -271,8 +272,8 @@ fn convert_buff(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 2]) -> Result<Reply, End>)]
-fn oem_to_char_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va)) -> Result<Reply, End>)]
+fn oem_to_char_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va)) -> Result<Reply, End> {
     convert("OemToCharA", Mapping::ToChar, ctx, args)
 }
 
@@ -283,8 +284,8 @@ fn oem_to_char_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, E
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 2]) -> Result<Reply, End>)]
-fn char_to_oem_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va)) -> Result<Reply, End>)]
+fn char_to_oem_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va)) -> Result<Reply, End> {
     convert("CharToOemA", Mapping::ToOem, ctx, args)
 }
 
@@ -295,8 +296,8 @@ fn char_to_oem_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, E
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
-fn oem_to_char_buff_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va, DataLength)) -> Result<Reply, End>)]
+fn oem_to_char_buff_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va, DataLength)) -> Result<Reply, End> {
     convert_buff("OemToCharBuffA", Mapping::ToChar, ctx, args)
 }
 
@@ -307,8 +308,8 @@ fn oem_to_char_buff_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Rep
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
-fn char_to_oem_buff_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va, DataLength)) -> Result<Reply, End>)]
+fn char_to_oem_buff_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va, DataLength)) -> Result<Reply, End> {
     convert_buff("CharToOemBuffA", Mapping::ToOem, ctx, args)
 }
 
@@ -337,7 +338,7 @@ fn letters_a(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>, tex
         };
         return Ok(Reply::Return(u32::from(mapped)));
     }
-    rewrite(api, Mapping::Letter(letter), Length::Terminated, ctx, [text, text])?;
+    rewrite(api, Mapping::Letter(letter), Length::Terminated, ctx, (Va::new(text), Va::new(text)))?;
     Ok(Reply::Return(text))
 }
 
@@ -350,16 +351,16 @@ fn letters_a(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>, tex
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&str, Letter, &mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn letters_buff_a(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>, (text, length): (u32, u32)) -> Result<Reply, End> {
-    if length == 0 {
+#[flux_rs::spec(fn(&str, Letter, &mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
+fn letters_buff_a(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>, (text, length): (Va, DataLength)) -> Result<Reply, End> {
+    if length.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    if text == 0 {
+    if text.get() == 0 {
         return Err(unsupported(api, User32Case::UnmeasuredNullNonzeroLength));
     }
-    rewrite(api, Mapping::Letter(letter), Length::Counted(length), ctx, [text, text])?;
-    Ok(Reply::Return(length))
+    rewrite(api, Mapping::Letter(letter), Length::Counted(length.0), ctx, (text, text))?;
+    Ok(Reply::Return(length.0))
 }
 
 /// CharLowerW と CharUpperW。
@@ -410,16 +411,16 @@ fn rewrite_units(api: &'static str, letter: Letter, span: Length, ctx: &mut Ctx<
 /// - 失敗: 変えうる ctx — 写した単位を書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&str, Letter, &mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn letters_buff_w(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>, (text, length): (u32, u32)) -> Result<Reply, End> {
-    if length == 0 {
+#[flux_rs::spec(fn(&str, Letter, &mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
+fn letters_buff_w(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>, (text, length): (Va, DataLength)) -> Result<Reply, End> {
+    if length.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    if text == 0 {
+    if text.get() == 0 {
         return Err(unsupported(api, User32Case::UnmeasuredNullNonzeroLength));
     }
-    rewrite_units(api, letter, Length::Counted(length), ctx, text)?;
-    Ok(Reply::Return(length))
+    rewrite_units(api, letter, Length::Counted(length.0), ctx, text.get())?;
+    Ok(Reply::Return(length.0))
 }
 
 /// # 契約
@@ -429,9 +430,9 @@ fn letters_buff_w(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>
 /// - 失敗: 変えうる ctx — 写したものを書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn char_lower_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    letters_a("CharLowerA", Letter::Lower, ctx, text)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn char_lower_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    letters_a("CharLowerA", Letter::Lower, ctx, text.get())
 }
 
 /// # 契約
@@ -441,8 +442,8 @@ fn char_lower_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, E
 /// - 失敗: 変えうる ctx — 写したものを書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn char_lower_buff_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
+fn char_lower_buff_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, DataLength)) -> Result<Reply, End> {
     letters_buff_a("CharLowerBuffA", Letter::Lower, ctx, args)
 }
 
@@ -453,9 +454,9 @@ fn char_lower_buff_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Re
 /// - 失敗: 変えうる ctx — 写したものを書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn char_lower_w(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    letters_w("CharLowerW", Letter::Lower, ctx, text)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn char_lower_w(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    letters_w("CharLowerW", Letter::Lower, ctx, text.get())
 }
 
 /// # 契約
@@ -465,9 +466,9 @@ fn char_lower_w(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, E
 /// - 失敗: 変えうる ctx — 写したものを書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn char_upper_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    letters_a("CharUpperA", Letter::Upper, ctx, text)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn char_upper_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    letters_a("CharUpperA", Letter::Upper, ctx, text.get())
 }
 
 /// # 契約
@@ -477,8 +478,8 @@ fn char_upper_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, E
 /// - 失敗: 変えうる ctx — 写したものを書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn char_upper_buff_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
+fn char_upper_buff_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, DataLength)) -> Result<Reply, End> {
     letters_buff_a("CharUpperBuffA", Letter::Upper, ctx, args)
 }
 
@@ -489,9 +490,9 @@ fn char_upper_buff_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Re
 /// - 失敗: 変えうる ctx — 写したものを書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn char_upper_w(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    letters_w("CharUpperW", Letter::Upper, ctx, text)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn char_upper_w(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    letters_w("CharUpperW", Letter::Upper, ctx, text.get())
 }
 
 /// # 契約
@@ -501,8 +502,8 @@ fn char_upper_w(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, E
 /// - 失敗: 変えうる ctx — 写したものを書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn char_lower_buff_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
+fn char_lower_buff_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, DataLength)) -> Result<Reply, End> {
     letters_buff_w("CharLowerBuffW", Letter::Lower, ctx, args)
 }
 
@@ -513,8 +514,8 @@ fn char_lower_buff_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Re
 /// - 失敗: 変えうる ctx — 写したものを書けなければ止める
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn char_upper_buff_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
+fn char_upper_buff_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, DataLength)) -> Result<Reply, End> {
     letters_buff_w("CharUpperBuffW", Letter::Upper, ctx, args)
 }
 

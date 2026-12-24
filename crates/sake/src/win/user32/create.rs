@@ -1,6 +1,8 @@
 //! CreateWindowExA・CreateWindowExW: クラスを引き、親の無いウィンドウを作り始め ([`create_top`])、作成のメッセージの戻りごとに続ける ([`create_step`])。
 //! 子のウィンドウは [`super::child`]、システムのクラスの親の無いウィンドウは [`super::control`] が作る。
 
+use crate::guest::Va;
+use crate::win::args::{Coord, Flags, Hinstance, Hmenu, Param};
 use super::api::{SIZE_RESTORED, SYSTEM_CLASSES, WM_CREATE, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_SIZE, module_class, send};
 use super::class::{self, require_encoding};
 use super::{Encoding, Hwnd, Life, Rect, Window, class_key};
@@ -13,6 +15,9 @@ use crate::win::error::WinError;
 use crate::win::user32::User;
 use crate::win::{Reply, state};
 use kome::ThreadId;
+
+/// CreateWindowExA・CreateWindowExW の引数 (拡張の様式・クラス・題名・様式・x・y・幅・高さ・親・メニュー・モジュール・渡す値)。
+type Creation = (Flags, Va, Va, Flags, Coord, Coord, Coord, Coord, Hwnd, Hmenu, Hinstance, Param);
 
 /// CREATESTRUCTA に入れる作成の引数: `args` の位置を決めた長方形 `rect` の左上に、拡張の様式を
 /// 決めた `ex_style` にしたもの (Windows 実機: 様式と大きさは渡したまま)。
@@ -39,8 +44,8 @@ pub(super) fn create_struct(args: &[u32; 12]) -> Vec<u8> {
 /// - 失敗: 変えうる ctx — [`create_window_ex`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
-pub(super) fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Creation) -> Result<Reply, End>)]
+pub(super) fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: Creation) -> Result<Reply, End> {
     create_window_ex(ctx, Encoding::Ansi, args)
 }
 
@@ -51,8 +56,8 @@ pub(super) fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -
 /// - 失敗: 変えうる ctx — [`create_window_ex`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
-pub(super) fn create_window_ex_w(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Creation) -> Result<Reply, End>)]
+pub(super) fn create_window_ex_w(ctx: &mut Ctx<'_, '_, User>, args: Creation) -> Result<Reply, End> {
     create_window_ex(ctx, Encoding::Wide, args)
 }
 
@@ -63,11 +68,12 @@ pub(super) fn create_window_ex_w(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -
 /// - 失敗: 変えうる ctx — 名前を読んだ後か、[`create_top`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, [u32; 12]) -> Result<Reply, End>)]
-fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Creation) -> Result<Reply, End>)]
+fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, class, title, style, x, y, cx, cy, parent, menu, instance, param): Creation) -> Result<Reply, End> {
     let at = ctx.at();
     let api = encoding.create_window();
     super::msg::ensure_queue_in(ctx, at.thread)?;
+    let args = [ex_style.0, class.get(), title.get(), style.0, x.0, y.0, cx.0, cy.0, parent.0, menu.0, instance.0, param.0];
     let [_, class_name, _, style, _, _, _, _, parent, _, instance, _] = args;
     if parent != 0 && !(parent == super::desktop::DESKTOP && style & (super::frame::WS_POPUP | super::family::WS_CHILD) == 0) {
         if encoding == Encoding::Wide {

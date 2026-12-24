@@ -2,6 +2,7 @@
 //!
 //! 矩形はゲストのメモリの 4 つの i32 (左・上・右・下)。幅か高さが 0 か負なら空。
 
+use crate::win::args::Coord;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -13,16 +14,16 @@ use super::Rect;
 
 /// RECT の関数。
 pub static APIS: [Api; 10] = [
-    api!(User32, "SetRect", set_rect, crate::win::api::FirstUse::CALLED),
-    api!(User32, "SetRectEmpty", set_rect_empty),
-    api!(User32, "CopyRect", copy_rect),
-    api!(User32, "InflateRect", inflate_rect),
-    api!(User32, "OffsetRect", offset_rect),
-    api!(User32, "IsRectEmpty", is_rect_empty),
-    api!(User32, "UnionRect", union_rect),
-    api!(User32, "IntersectRect", intersect_rect),
-    api!(User32, "SubtractRect", subtract_rect),
-    api!(User32, "EqualRect", equal_rect),
+    api!(User32, "SetRect", typed set_rect, crate::win::api::FirstUse::CALLED),
+    api!(User32, "SetRectEmpty", typed set_rect_empty),
+    api!(User32, "CopyRect", typed copy_rect),
+    api!(User32, "InflateRect", typed inflate_rect),
+    api!(User32, "OffsetRect", typed offset_rect),
+    api!(User32, "IsRectEmpty", typed is_rect_empty),
+    api!(User32, "UnionRect", typed union_rect),
+    api!(User32, "IntersectRect", typed intersect_rect),
+    api!(User32, "SubtractRect", typed subtract_rect),
+    api!(User32, "EqualRect", typed equal_rect),
 ];
 
 /// 矩形を読む。
@@ -51,45 +52,45 @@ pub(super) const fn empty([l, t, r, b]: [i32; 4]) -> bool {
 }
 
 /// 矩形を立てて TRUE。NULL なら FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_rect(ctx: &mut Ctx<'_, '_, User>, (rect, l, t, r, b): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if rect == 0 {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
+fn set_rect(ctx: &mut Ctx<'_, '_, User>, (rect, l, t, r, b): (Va, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
+    if rect.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    write_rect_at(ctx, "SetRect", rect, [l.cast_signed(), t.cast_signed(), r.cast_signed(), b.cast_signed()])?;
+    write_rect_at(ctx, "SetRect", rect.get(), [l.0.cast_signed(), t.0.cast_signed(), r.0.cast_signed(), b.0.cast_signed()])?;
     Ok(Reply::Return(TRUE))
 }
 
 /// 矩形を 0 にして TRUE。NULL なら FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn set_rect_empty(ctx: &mut Ctx<'_, '_, User>, (rect,): (u32,)) -> Result<Reply, End> {
-    if rect == 0 {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn set_rect_empty(ctx: &mut Ctx<'_, '_, User>, (rect,): (Va,)) -> Result<Reply, End> {
+    if rect.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    write_rect_at(ctx, "SetRectEmpty", rect, [0, 0, 0, 0])?;
+    write_rect_at(ctx, "SetRectEmpty", rect.get(), [0, 0, 0, 0])?;
     Ok(Reply::Return(TRUE))
 }
 
 /// 矩形を複写して TRUE。NULL なら FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn copy_rect(ctx: &mut Ctx<'_, '_, User>, (dst, src): (u32, u32)) -> Result<Reply, End> {
-    if dst == 0 || src == 0 {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va)) -> Result<Reply, End>)]
+fn copy_rect(ctx: &mut Ctx<'_, '_, User>, (dst, src): (Va, Va)) -> Result<Reply, End> {
+    if dst.get() == 0 || src.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let rect = read_rect_at(ctx, "CopyRect", src)?;
-    write_rect_at(ctx, "CopyRect", dst, rect)?;
+    let rect = read_rect_at(ctx, "CopyRect", src.get())?;
+    write_rect_at(ctx, "CopyRect", dst.get(), rect)?;
     Ok(Reply::Return(TRUE))
 }
 
 /// 4 辺を変換して書き戻し TRUE。NULL なら FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, [u32; 3], fn([i32; 4], i32, i32) -> [i32; 4]) -> Result<Reply, End>)]
-fn transform(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [rect, dx, dy]: [u32; 3], op: fn([i32; 4], i32, i32) -> [i32; 4]) -> Result<Reply, End> {
-    if rect == 0 {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Va, Coord, Coord), fn([i32; 4], i32, i32) -> [i32; 4]) -> Result<Reply, End>)]
+fn transform(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (rect, dx, dy): (Va, Coord, Coord), op: fn([i32; 4], i32, i32) -> [i32; 4]) -> Result<Reply, End> {
+    if rect.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let original = read_rect_at(ctx, api, rect)?;
-    let out = op(original, dx.cast_signed(), dy.cast_signed());
-    write_rect_at(ctx, api, rect, out)?;
+    let original = read_rect_at(ctx, api, rect.get())?;
+    let out = op(original, dx.0.cast_signed(), dy.0.cast_signed());
+    write_rect_at(ctx, api, rect.get(), out)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -110,36 +111,36 @@ pub(super) const fn offset([l, t, r, b]: [i32; 4], dx: i32, dy: i32) -> [i32; 4]
 }
 
 /// 左右に dx・上下に dy だけ膨らませて TRUE。NULL なら FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
-fn inflate_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Coord, Coord)) -> Result<Reply, End>)]
+fn inflate_rect(ctx: &mut Ctx<'_, '_, User>, args: (Va, Coord, Coord)) -> Result<Reply, End> {
     transform(ctx, "InflateRect", args, inflate)
 }
 
 /// dx・dy だけずらして TRUE。NULL なら FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
-fn offset_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Coord, Coord)) -> Result<Reply, End>)]
+fn offset_rect(ctx: &mut Ctx<'_, '_, User>, args: (Va, Coord, Coord)) -> Result<Reply, End> {
     transform(ctx, "OffsetRect", args, offset)
 }
 
 /// 幅か高さが 0 か負なら TRUE。NULL なら TRUE (実機で測った)。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_rect_empty(ctx: &mut Ctx<'_, '_, User>, (rect,): (u32,)) -> Result<Reply, End> {
-    if rect == 0 {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn is_rect_empty(ctx: &mut Ctx<'_, '_, User>, (rect,): (Va,)) -> Result<Reply, End> {
+    if rect.get() == 0 {
         return Ok(Reply::Return(TRUE));
     }
-    Ok(Reply::Return(if empty(read_rect_at(ctx, "IsRectEmpty", rect)?) { TRUE } else { FALSE }))
+    Ok(Reply::Return(if empty(read_rect_at(ctx, "IsRectEmpty", rect.get())?) { TRUE } else { FALSE }))
 }
 
 /// 二つの矩形を両方とも読み終えてから結果を書き戻す。出力先と入力の番地が同じでもよい。
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, [u32; 3], fn([i32; 4], [i32; 4]) -> [i32; 4]) -> Result<Reply, End>)]
-fn combine(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [dst, a, b]: [u32; 3], op: fn([i32; 4], [i32; 4]) -> [i32; 4]) -> Result<Reply, End> {
-    if dst == 0 || a == 0 || b == 0 {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Va, Va, Va), fn([i32; 4], [i32; 4]) -> [i32; 4]) -> Result<Reply, End>)]
+fn combine(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (dst, a, b): (Va, Va, Va), op: fn([i32; 4], [i32; 4]) -> [i32; 4]) -> Result<Reply, End> {
+    if dst.get() == 0 || a.get() == 0 || b.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let first = read_rect_at(ctx, api, a)?;
-    let second = read_rect_at(ctx, api, b)?;
+    let first = read_rect_at(ctx, api, a.get())?;
+    let second = read_rect_at(ctx, api, b.get())?;
     let out = op(first, second);
-    write_rect_at(ctx, api, dst, out)?;
+    write_rect_at(ctx, api, dst.get(), out)?;
     Ok(Reply::Return(u32::from(!empty(out))))
 }
 
@@ -202,31 +203,31 @@ pub(super) fn difference(a: [i32; 4], b: [i32; 4]) -> [i32; 4] {
 }
 
 /// 空でない入力を囲む矩形を書いて TRUE。両方空なら 0 を書いて FALSE。NULL なら FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
-fn union_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn union_rect(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va, Va)) -> Result<Reply, End> {
     combine(ctx, "UnionRect", args, union)
 }
 
 /// 重なりを書く。重なりが空 (接するだけも) なら 0 を書いて FALSE。NULL なら FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
-fn intersect_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn intersect_rect(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va, Va)) -> Result<Reply, End> {
     combine(ctx, "IntersectRect", args, intersection)
 }
 
 /// a から b を引いた残りを囲む矩形を書く。初めから a が空ならそのまま FALSE。全部引かれるなら 0 を書いて FALSE。NULL なら FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
-fn subtract_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn subtract_rect(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va, Va)) -> Result<Reply, End> {
     combine(ctx, "SubtractRect", args, difference)
 }
 
 /// 4 つの欄が全て同じなら TRUE。NULL なら FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn equal_rect(ctx: &mut Ctx<'_, '_, User>, (a, b): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va)) -> Result<Reply, End>)]
+fn equal_rect(ctx: &mut Ctx<'_, '_, User>, (a, b): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "EqualRect";
-    if a == 0 || b == 0 {
+    if a.get() == 0 || b.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let ra = read_rect_at(ctx, API, a)?;
-    let rb = read_rect_at(ctx, API, b)?;
+    let ra = read_rect_at(ctx, API, a.get())?;
+    let rb = read_rect_at(ctx, API, b.get())?;
     Ok(Reply::Return(if ra == rb { TRUE } else { FALSE }))
 }

@@ -17,6 +17,7 @@ use crate::end::End;
 use crate::guest::{Va, host_len, le_bytes, len32};
 use crate::run::CodePage;
 use crate::win::api::{Api, TRUE, api, unsupported};
+use crate::win::args::DataLength;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -30,9 +31,9 @@ use super::{desktop, Encoding, Family, Hwnd, Rect};
 
 /// 欄の関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "GetWindowInfo", get_window_info),
-    api!(User32, "RealGetWindowClassA", real_get_window_class_a),
-    api!(User32, "RealGetWindowClassW", real_get_window_class_w),
+    api!(User32, "GetWindowInfo", typed get_window_info),
+    api!(User32, "RealGetWindowClassA", typed real_get_window_class_a),
+    api!(User32, "RealGetWindowClassW", typed real_get_window_class_w),
 ];
 
 /// WINDOWINFO の cbSize。
@@ -93,14 +94,14 @@ fn fields((window, client): (Rect, Rect), (style, ex_style): (u32, u32), (status
 /// - 失敗: 変えうる ctx — 欄を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_window_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, info): (u32, u32)) -> Result<Reply, End> {
-    let fields = if hwnd == desktop::DESKTOP {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn get_window_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, info): (Hwnd, Va)) -> Result<Reply, End> {
+    let fields = if hwnd.0 == desktop::DESKTOP {
         let screen = desktop::desktop_rect(ctx.dll().desktop.screen);
         fields((screen, screen), (desktop::DESKTOP_STYLE, desktop::DESKTOP_INFO_EX_STYLE), (0, 0), desktop::DESKTOP_ATOM)
     } else {
         let era = super::frame::era("GetWindowInfo", ctx.core())?;
-        let window = match super::api::window_or_fail(ctx, hwnd, 0)? {
+        let window = match super::api::window_or_fail(ctx, hwnd.0, 0)? {
             Ok(window) => window,
             Err(reply) => return Ok(reply),
         };
@@ -111,14 +112,14 @@ fn get_window_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, info): (u32, u32)) -> Res
         };
         let (rects, atom) = ((window.window, window.client), u32::from(window.atom));
         let (styles, border) = ((window.style, window.ex_style | shown), borders(era, window.style, window.ex_style));
-        let status = if ctx.dll().desktop.activation.active() == Some(Hwnd(hwnd)) { ACTIVE_CAPTION } else { 0 };
+        let status = if ctx.dll().desktop.activation.active() == Some(hwnd) { ACTIVE_CAPTION } else { 0 };
         fields(rects, styles, (status, border), atom)
     };
-    let size = match ctx.read_or_raise::<u32>(Va::new(info))? {
+    let size = match ctx.read_or_raise::<u32>(info)? {
         Ok(size) => size,
         Err(reply) => return Ok(reply),
     };
-    if let Err(reply) = ctx.write_or_raise(Va::new(info).wrapping_add(4), &fields)? {
+    if let Err(reply) = ctx.write_or_raise(info.wrapping_add(4), &fields)? {
         return Ok(reply);
     }
     if size == INFO_SIZE { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::INVALID_PARAMETER, TRUE) }
@@ -171,18 +172,18 @@ fn fitted<T>(name: &[T], size: u32) -> Option<&[T]> {
 /// - 失敗: 変えうる ctx — 名前か最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn real_get_window_class_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
-    let name = match class_name(ctx, "RealGetWindowClassA", hwnd)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, DataLength)) -> Result<Reply, End>)]
+fn real_get_window_class_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (Hwnd, Va, DataLength)) -> Result<Reply, End> {
+    let name = match class_name(ctx, "RealGetWindowClassA", hwnd.0)? {
         Ok(name) => name,
         Err(reply) => return Ok(reply),
     };
-    let fit = fitted(&name, size);
+    let fit = fitted(&name, size.0);
     let mut bytes = fit.unwrap_or_default().to_vec();
     let count = len32(bytes.len()).ok_or(state("写す長さ"))?;
     bytes.push(0);
-    if size != 0
-        && let Err(reply) = ctx.write_or_raise(Va::new(buffer), &bytes)?
+    if size.0 != 0
+        && let Err(reply) = ctx.write_or_raise(buffer, &bytes)?
     {
         return Ok(reply);
     }
@@ -196,21 +197,21 @@ fn real_get_window_class_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u
 /// - 失敗: 変えうる ctx — 名前か最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn real_get_window_class_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
-    let name = match class_name(ctx, "RealGetWindowClassW", hwnd)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, DataLength)) -> Result<Reply, End>)]
+fn real_get_window_class_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (Hwnd, Va, DataLength)) -> Result<Reply, End> {
+    let name = match class_name(ctx, "RealGetWindowClassW", hwnd.0)? {
         Ok(name) => name,
         Err(reply) => return Ok(reply),
     };
     let code_page: CodePage = ctx.core().code_page;
     let name = crate::win::kernel32::codepage::wide(&name, code_page).ok_or(state("クラスの名前"))?;
-    let Some(fit) = fitted(&name, size) else {
+    let Some(fit) = fitted(&name, size.0) else {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
     };
     let count = len32(fit.len()).ok_or(state("写す長さ"))?;
     let mut units = fit.to_vec();
     units.push(0);
-    match ctx.write_or_raise(Va::new(buffer), &le_bytes(&units))? {
+    match ctx.write_or_raise(buffer, &le_bytes(&units))? {
         Ok(()) => Ok(Reply::Return(count)),
         Err(reply) => Ok(reply),
     }

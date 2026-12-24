@@ -9,8 +9,10 @@
 //!   最後のエラーが ERROR_INVALID_MENU_HANDLE。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, FirstUse, TRUE, api, unsupported};
+use crate::win::args::{Flags, Hmenu, MenuItem};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -23,15 +25,15 @@ use crate::win::user32::text::Text;
 
 /// メニューを作る・項目を足し替える関数。
 pub static APIS: [Api; 9] = [
-    api!(User32, "DestroyMenu", destroy_menu),
-    api!(User32, "CreateMenu", create_menu, FirstUse::CALLED),
-    api!(User32, "CreatePopupMenu", create_popup_menu, FirstUse::CALLED),
-    api!(User32, "AppendMenuA", append_menu_a, FirstUse::CALLED),
-    api!(User32, "AppendMenuW", append_menu_w, FirstUse::CALLED),
-    api!(User32, "InsertMenuA", insert_menu_a, FirstUse::CALLED),
-    api!(User32, "InsertMenuW", insert_menu_w, FirstUse::CALLED),
-    api!(User32, "ModifyMenuA", modify_menu_a, FirstUse::CALLED),
-    api!(User32, "ModifyMenuW", modify_menu_w, FirstUse::CALLED),
+    api!(User32, "DestroyMenu", typed destroy_menu),
+    api!(User32, "CreateMenu", typed create_menu, FirstUse::CALLED),
+    api!(User32, "CreatePopupMenu", typed create_popup_menu, FirstUse::CALLED),
+    api!(User32, "AppendMenuA", typed append_menu_a, FirstUse::CALLED),
+    api!(User32, "AppendMenuW", typed append_menu_w, FirstUse::CALLED),
+    api!(User32, "InsertMenuA", typed insert_menu_a, FirstUse::CALLED),
+    api!(User32, "InsertMenuW", typed insert_menu_w, FirstUse::CALLED),
+    api!(User32, "ModifyMenuA", typed modify_menu_a, FirstUse::CALLED),
+    api!(User32, "ModifyMenuW", typed modify_menu_w, FirstUse::CALLED),
 ];
 
 /// サブメニューの項目を足す旗 (MF_POPUP)。
@@ -124,14 +126,14 @@ pub(super) fn ending_of(user: &User, menu: u32) -> Result<Ending, User32Case> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。メニューは変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn destroy_menu(ctx: &mut Ctx<'_, '_, User>, (menu,): (u32,)) -> Result<Reply, End> {
-    if ctx.dll().menus.get(menu).is_none() {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu,)) -> Result<Reply, End>)]
+fn destroy_menu(ctx: &mut Ctx<'_, '_, User>, (menu,): (Hmenu,)) -> Result<Reply, End> {
+    if ctx.dll().menus.get(menu.0).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
-    match ending_of(ctx.dll(), menu).map_err(|case| unsupported("DestroyMenu", case))? {
-        Ending::KeepsRow => ctx.dll_mut().menus.destroy_attached(menu),
-        Ending::Gone => ctx.dll_mut().menus.destroy(menu),
+    match ending_of(ctx.dll(), menu.0).map_err(|case| unsupported("DestroyMenu", case))? {
+        Ending::KeepsRow => ctx.dll_mut().menus.destroy_attached(menu.0),
+        Ending::Gone => ctx.dll_mut().menus.destroy(menu.0),
     }
     Ok(Reply::Return(TRUE))
 }
@@ -154,15 +156,15 @@ struct Flagged {
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (u32, u32, u32)) -> Result<Flagged, End>)]
-fn flagged(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (flags, id, name): (u32, u32, u32)) -> Result<Flagged, End> {
-    let kind = Kind::of(flags & KINDS).ok_or(crate::win::state("種類のビットだけの種類"))?;
-    let popup = flags & MF_POPUP != 0;
-    let sub = (popup && ctx.dll().menus.get(id).is_some()).then_some(id);
-    let typed = typed_fields(ctx, api, text, kind, name)?;
-    let data = kind.has(MFT_OWNERDRAW).then_some(name);
-    let fields = Fields { id: Some(id), sub: popup.then_some(sub.unwrap_or(0)), state: Some(ItemState::flagged(flags)), data, ..typed };
-    Ok(Flagged { fields, missing: popup && id != 0 && sub.is_none() })
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (Flags, MenuItem, Va)) -> Result<Flagged, End>)]
+fn flagged(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (flags, id, name): (Flags, MenuItem, Va)) -> Result<Flagged, End> {
+    let kind = Kind::of(flags.0 & KINDS).ok_or(crate::win::state("種類のビットだけの種類"))?;
+    let popup = flags.0 & MF_POPUP != 0;
+    let sub = (popup && ctx.dll().menus.get(id.0).is_some()).then_some(id.0);
+    let typed = typed_fields(ctx, api, text, kind, name.get())?;
+    let data = kind.has(MFT_OWNERDRAW).then_some(name.get());
+    let fields = Fields { id: Some(id.0), sub: popup.then_some(sub.unwrap_or(0)), state: Some(ItemState::flagged(flags.0)), data, ..typed };
+    Ok(Flagged { fields, missing: popup && id.0 != 0 && sub.is_none() })
 }
 
 /// 項目を替え終えた答え。
@@ -186,16 +188,39 @@ fn finished(ctx: &mut Ctx<'_, '_, User>, missing: bool) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, u32, Option<u32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn insert(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, menu: u32, before: Option<u32>, item: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, u32, Option<u32>, (Flags, MenuItem, Va)) -> Result<Reply, End>)]
+fn insert(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, menu: u32, before: Option<u32>, (flags, id, name): (Flags, MenuItem, Va)) -> Result<Reply, End> {
     if ctx.dll().menus.get(menu).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
-    let found = before.and_then(|before| find(&ctx.dll().menus, menu, before, item.0 & MF_BYPOSITION != 0));
+    let found = before.and_then(|before| find(&ctx.dll().menus, menu, before, flags.0 & MF_BYPOSITION != 0));
     let (owner, index) = found.unwrap_or((menu, usize::MAX));
-    let Flagged { fields, missing } = flagged(ctx, api, text, item)?;
+    let Flagged { fields, missing } = flagged(ctx, api, text, (flags, id, name))?;
     ctx.dll_mut().menus.insert_item(owner, index, Item::new(fields)).map_err(|case| unsupported(api, case))?;
     finished(ctx, missing)
+}
+
+/// 項目を替える前の確かめ: メニュー `menu` の、番号か位置 (旗 `flags` の MF_BYPOSITION) `item` の項目を、`bar` を拒む理由にして探す。
+///
+/// # 契約
+/// - 拒む: ウィンドウのメニューの行の項目は `api` の `bar`。kome の失敗なら `End`
+/// - 後: 項目を持つメニューと位置。メニューでなければ ERROR_INVALID_MENU_HANDLE、項目が無ければ ERROR_MENU_ITEM_NOT_FOUND で FALSE の答え @test(sake::guests menuchange::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って探すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hmenu, MenuItem, Flags), User32Case) -> Result<Result<(u32, usize), Reply>, End>)]
+pub(super) fn changeable(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flags): (Hmenu, MenuItem, Flags), bar: User32Case) -> Result<Result<(u32, usize), Reply>, End> {
+    if ctx.dll().menus.get(menu.0).is_none() {
+        return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE).map(Err);
+    }
+    let Some((owner, index)) = find(&ctx.dll().menus, menu.0, item.0, flags.0 & MF_BYPOSITION != 0) else {
+        return ctx.fail(WinError::MENU_ITEM_NOT_FOUND, FALSE).map(Err);
+    };
+    if is_bar(ctx, owner) {
+        return Err(unsupported(api, bar));
+    }
+    Ok(Ok((owner, index)))
 }
 
 /// 項目を替える。
@@ -207,18 +232,13 @@ fn insert(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, menu: u32,
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (u32, u32), (u32, u32, u32)) -> Result<Reply, End>)]
-fn modify(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, at): (u32, u32), item: (u32, u32, u32)) -> Result<Reply, End> {
-    if ctx.dll().menus.get(menu).is_none() {
-        return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
-    }
-    let Some((owner, index)) = find(&ctx.dll().menus, menu, at, item.0 & MF_BYPOSITION != 0) else {
-        return ctx.fail(WinError::MENU_ITEM_NOT_FOUND, FALSE);
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (Hmenu, MenuItem), (Flags, MenuItem, Va)) -> Result<Reply, End>)]
+fn modify(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, at): (Hmenu, MenuItem), (flags, id, name): (Flags, MenuItem, Va)) -> Result<Reply, End> {
+    let (owner, index) = match changeable(ctx, api, (menu, at, flags), User32Case::ModifyMenuBarItem)? {
+        Ok(found) => found,
+        Err(reply) => return Ok(reply),
     };
-    if is_bar(ctx, owner) {
-        return Err(unsupported(api, User32Case::ModifyMenuBarItem));
-    }
-    let Flagged { fields, missing } = flagged(ctx, api, text, item)?;
+    let Flagged { fields, missing } = flagged(ctx, api, text, (flags, id, name))?;
     ctx.dll_mut().menus.change_item(owner, index, fields).map_err(|case| unsupported(api, case))?;
     finished(ctx, missing)
 }
@@ -230,10 +250,10 @@ fn modify(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, at)
 /// - 失敗: 変えうる ctx — [`insert`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn append_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, Flags, MenuItem, Va)) -> Result<Reply, End>)]
+fn append_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (Hmenu, Flags, MenuItem, Va)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
-    insert(ctx, "AppendMenuA", text, menu, None, (flags, id, name))
+    insert(ctx, "AppendMenuA", text, menu.0, None, (flags, id, name))
 }
 
 /// # 契約
@@ -243,9 +263,9 @@ fn append_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (u32, u32
 /// - 失敗: 変えうる ctx — [`insert`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn append_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    insert(ctx, "AppendMenuW", Text::Wide, menu, None, (flags, id, name))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, Flags, MenuItem, Va)) -> Result<Reply, End>)]
+fn append_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (Hmenu, Flags, MenuItem, Va)) -> Result<Reply, End> {
+    insert(ctx, "AppendMenuW", Text::Wide, menu.0, None, (flags, id, name))
 }
 
 /// # 契約
@@ -255,10 +275,10 @@ fn append_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (u32, u32
 /// - 失敗: 変えうる ctx — [`insert`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn insert_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End>)]
+fn insert_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
-    insert(ctx, "InsertMenuA", text, menu, Some(at), (flags, id, name))
+    insert(ctx, "InsertMenuA", text, menu.0, Some(at.0), (flags, id, name))
 }
 
 /// # 契約
@@ -268,9 +288,9 @@ fn insert_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (u32,
 /// - 失敗: 変えうる ctx — [`insert`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn insert_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    insert(ctx, "InsertMenuW", Text::Wide, menu, Some(at), (flags, id, name))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End>)]
+fn insert_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End> {
+    insert(ctx, "InsertMenuW", Text::Wide, menu.0, Some(at.0), (flags, id, name))
 }
 
 /// # 契約
@@ -280,8 +300,8 @@ fn insert_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (u32,
 /// - 失敗: 変えうる ctx — [`modify`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn modify_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End>)]
+fn modify_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
     modify(ctx, "ModifyMenuA", text, (menu, at), (flags, id, name))
 }
@@ -293,7 +313,7 @@ fn modify_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (u32,
 /// - 失敗: 変えうる ctx — [`modify`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn modify_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End>)]
+fn modify_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End> {
     modify(ctx, "ModifyMenuW", Text::Wide, (menu, at), (flags, id, name))
 }

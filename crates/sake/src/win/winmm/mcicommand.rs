@@ -3,7 +3,7 @@
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, api, unsupported};
-use crate::win::args::{DeviceNumber, Flags, Message};
+use crate::win::args::{DeviceNumber, Flags, MessageNumber};
 use crate::win::cases::WinmmCase;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::folders::Chars;
@@ -88,8 +88,8 @@ const OPEN_TYPE: u32 = 0x2000;
 /// - 失敗: 変えうる ctx — 命令の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (DeviceNumber, Message, Flags, Va)) -> Result<Reply, End>)]
-fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (id, command, flags, param): (DeviceNumber, Message, Flags, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End>)]
+fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (id, command, flags, param): (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End> {
     if command.0 == MCI_OPEN {
         return open_command(ctx, api, chars, (id.0, flags.0, param.get()));
     }
@@ -323,8 +323,8 @@ fn query(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (command, fla
 /// - 失敗: 変えうる ctx — [`send_command`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, Message, Flags, Va)) -> Result<Reply, End>)]
-fn mci_send_command_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, Message, Flags, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End>)]
+fn mci_send_command_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End> {
     send_command(ctx, "mciSendCommandA", Chars::Ansi, args)
 }
 
@@ -337,7 +337,7 @@ fn mci_send_command_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, Message
 /// - 失敗: 変えうる ctx — [`send_command`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, Message, Flags, Va)) -> Result<Reply, End>)]
-fn mci_send_command_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, Message, Flags, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End>)]
+fn mci_send_command_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, MessageNumber, Flags, Va)) -> Result<Reply, End> {
     send_command(ctx, "mciSendCommandW", Chars::Wide, args)
 }

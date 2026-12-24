@@ -22,6 +22,7 @@ mod proofs;
 mod table;
 
 pub use self::table::{Accels, Row};
+use crate::win::args::Haccel;
 use self::table::{copy_accelerator_table_a, copy_accelerator_table_w, create_accelerator_table_a, create_accelerator_table_w, destroy_accelerator_table, load_accelerators_a, load_accelerators_w};
 
 use crate::win::cases::User32Case;
@@ -50,15 +51,15 @@ use crate::win::{Reply, state};
 
 /// アクセラレータの表の関数。
 pub static APIS: [Api; 9] = [
-    api!(User32, "CreateAcceleratorTableA", create_accelerator_table_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CreateAcceleratorTableW", create_accelerator_table_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "LoadAcceleratorsA", load_accelerators_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "LoadAcceleratorsW", load_accelerators_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CopyAcceleratorTableA", copy_accelerator_table_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CopyAcceleratorTableW", copy_accelerator_table_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "DestroyAcceleratorTable", destroy_accelerator_table, crate::win::api::FirstUse::CALLED),
-    api!(User32, "TranslateAcceleratorA", translate_accelerator_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "TranslateAcceleratorW", translate_accelerator_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CreateAcceleratorTableA", typed create_accelerator_table_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CreateAcceleratorTableW", typed create_accelerator_table_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "LoadAcceleratorsA", typed load_accelerators_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "LoadAcceleratorsW", typed load_accelerators_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CopyAcceleratorTableA", typed copy_accelerator_table_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CopyAcceleratorTableW", typed copy_accelerator_table_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "DestroyAcceleratorTable", typed destroy_accelerator_table, crate::win::api::FirstUse::CALLED),
+    api!(User32, "TranslateAcceleratorA", typed translate_accelerator_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "TranslateAcceleratorW", typed translate_accelerator_w, crate::win::api::FirstUse::CALLED),
 ];
 
 /// 行の印: 仮想キー (FVIRTKEY)。
@@ -308,8 +309,8 @@ pub fn stage_steps(user: &User, route: Route, stage: Stage) -> Result<Vec<Step>,
 /// - 失敗: 変えうる ctx — メッセージを送る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn translate_accelerator_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Haccel, Va)) -> Result<Reply, End>)]
+fn translate_accelerator_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Haccel, Va)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
     translate(ctx, "TranslateAcceleratorA", args, text)
 }
@@ -323,8 +324,8 @@ fn translate_accelerator_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -
 /// - 失敗: 変えうる ctx — メッセージを送る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn translate_accelerator_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Haccel, Va)) -> Result<Reply, End>)]
+fn translate_accelerator_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Haccel, Va)) -> Result<Reply, End> {
     translate(ctx, "TranslateAcceleratorW", args, Text::Wide)
 }
 
@@ -339,19 +340,19 @@ fn translate_accelerator_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -
 /// - 順序: WM_INITMENU → WM_INITMENUPOPUP → WM_COMMAND か WM_SYSCOMMAND → WM_UNINITMENUPOPUP @test(sake::guests translateaccel::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, u32, u32), Text) -> Result<Reply, End>)]
-fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, table, msg): (u32, u32, u32), text: Text) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hwnd, Haccel, Va), Text) -> Result<Reply, End>)]
+fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, table, msg): (Hwnd, Haccel, Va), text: Text) -> Result<Reply, End> {
     let at = ctx.at();
-    let Ok([_, message, wparam]) = abi::read_value::<[u32; 3]>(ctx.core().process, ctx.env(), Va::new(msg)).or_fault()? else {
+    let Ok([_, message, wparam]) = abi::read_value::<[u32; 3]>(ctx.core().process, ctx.env(), msg).or_fault()? else {
         return Err(unsupported(api, User32Case::UnreadableMsg));
     };
-    if !matches!(message, WM_KEYDOWN | WM_SYSKEYDOWN | WM_CHAR | WM_SYSCHAR) || hwnd == 0 {
+    if !matches!(message, WM_KEYDOWN | WM_SYSKEYDOWN | WM_CHAR | WM_SYSCHAR) || hwnd.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    let Some(window) = ctx.dll().window(hwnd) else {
-        return super::imewnd::missing(ctx, hwnd, 0);
+    let Some(window) = ctx.dll().window(hwnd.0) else {
+        return super::imewnd::missing(ctx, hwnd.0, 0);
     };
-    let Some(rows) = ctx.dll().accels.rows(table) else {
+    let Some(rows) = ctx.dll().accels.rows(table.0) else {
         return ctx.fail(WinError::INVALID_ACCEL_HANDLE, 0);
     };
     let input = match (message, text) {
@@ -368,7 +369,7 @@ fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, table, msg):
         return Err(unsupported(api, User32Case::OtherThreadsWindow));
     }
     let minimized = window.style & WS_MINIMIZE != 0;
-    let target = Hwnd(hwnd);
+    let target = hwnd;
     let steps = match route(ctx, api, target, cmd)? {
         None => vec![Step::Send(Send::values(target, WM_COMMAND, FROM_ACCELERATOR | u32::from(cmd), 0))],
         Some(_) if minimized => return Err(unsupported(api, User32Case::MinimizedWindow)),

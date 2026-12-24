@@ -16,6 +16,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::Hinstance;
 use crate::win::cases::User32Case;
 use crate::win::abi::{self, Guest};
 use super::cursor::{Cursor, Hcursor, Xor};
@@ -293,10 +294,10 @@ pub(crate) fn one_language(api: &'static str, languages: &[Data]) -> Result<Opti
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, [u32; 2]) -> Result<Result<(u32, Key), Reply>, End>)]
-pub(super) fn resource_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [module, name]: [u32; 2]) -> Result<Result<(u32, Key), Reply>, End> {
-    let module = if module == 0 { ctx.core().image_base } else { module };
-    Ok(name_key(ctx, Encoding::Ansi, api, name)?.map(|key| (module, key)))
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hinstance, Va)) -> Result<Result<(u32, Key), Reply>, End>)]
+pub(super) fn resource_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (module, name): (Hinstance, Va)) -> Result<Result<(u32, Key), Reply>, End> {
+    let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
+    Ok(name_key(ctx, Encoding::Ansi, api, name.get())?.map(|key| (module, key)))
 }
 
 /// [`resource_key`] の、UTF-16 の名前のもの ("#" と十進の数は番号)。
@@ -308,11 +309,11 @@ pub(super) fn resource_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [modu
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, [u32; 2]) -> Result<Result<(u32, Key), Reply>, End>)]
-pub(super) fn wide_resource_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [module, name]: [u32; 2]) -> Result<Result<(u32, Key), Reply>, End> {
-    let module = if module == 0 { ctx.core().image_base } else { module };
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hinstance, Va)) -> Result<Result<(u32, Key), Reply>, End>)]
+pub(super) fn wide_resource_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (module, name): (Hinstance, Va)) -> Result<Result<(u32, Key), Reply>, End> {
+    let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
     let at = ctx.at();
-    Ok(wide_key_of(ctx.process(), ctx.env(), at, api, name, Hash::Number)?.map(|key| (module, key)))
+    Ok(wide_key_of(ctx.process(), ctx.env(), at, api, name.get(), Hash::Number)?.map(|key| (module, key)))
 }
 
 /// 表の資源 (アクセラレータの表・メニュー) の読む最も大きいバイト数。
@@ -551,18 +552,18 @@ pub fn is_loaded(user: &User, handle: Hcursor) -> bool {
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, &str, (u32, u32), super::cursor::IconSize) -> Result<Reply, End>)]
-pub(super) fn load_icon(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, api: &'static str, (module, name): (u32, u32), size: super::cursor::IconSize) -> Result<Reply, End> {
-    let key = match name_key(ctx, encoding, api, name)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, &str, (Hinstance, Va), super::cursor::IconSize) -> Result<Reply, End>)]
+pub(super) fn load_icon(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, api: &'static str, (module, name): (Hinstance, Va), size: super::cursor::IconSize) -> Result<Reply, End> {
+    let key = match name_key(ctx, encoding, api, name.get())? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
-    if let Some(handle) = ctx.dll().cursors.shared_icon(module, &key, size) {
+    if let Some(handle) = ctx.dll().cursors.shared_icon(module.0, &key, size) {
         return ctx.fail(WinError::SUCCESS, handle.0);
     }
-    if single(ctx.core(), api, module, RT_GROUP_ICON, &key)?.is_none() {
+    if single(ctx.core(), api, module.0, RT_GROUP_ICON, &key)?.is_none() {
         return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, 0);
     }
-    let handle = ctx.dll_mut().cursors.insert_icon(module, key, size).ok_or(unsupported(api, User32Case::IconHandlesExhausted))?;
+    let handle = ctx.dll_mut().cursors.insert_icon(module.0, key, size).ok_or(unsupported(api, User32Case::IconHandlesExhausted))?;
     ctx.fail(WinError::SUCCESS, handle.0)
 }

@@ -6,6 +6,7 @@
 //! 呼ぶたびに別のビットマップで、消すのは呼び出し側。矢印 (IDC_ARROW) の色の面は Windows の絵なので大きさだけを持ち、
 //! 画素に触れる関数は gdi32 が止める ([`crate::win::gdi32::Bitmap::Artwork`])。
 
+use crate::win::args::Hicon;
 use super::User;
 use super::cursor::{ARROW, Cursor, Hcursor, Xor};
 use crate::end::End;
@@ -21,7 +22,7 @@ use crate::win::gdi32::surface::Rgb;
 
 /// カーソルの面を読む関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "GetIconInfo", get_icon_info),
+    api!(User32, "GetIconInfo", typed get_icon_info),
 ];
 
 /// IDC_ARROW。
@@ -173,10 +174,10 @@ fn copied(user: &User, handle: Hcursor) -> Result<Option<Planes>, User32Case> {
 }
 
 /// ICONINFO にカーソルの印 (0)、熱点、新しい hbmMask と hbmColor (白黒のカーソルは NULL) を書いて TRUE。最後のエラーは変えない。無いハンドルは何も書かずに ERROR_INVALID_CURSOR_HANDLE で FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_icon_info(ctx: &mut Ctx<'_, '_, User>, (icon, info): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hicon, Va)) -> Result<Reply, End>)]
+fn get_icon_info(ctx: &mut Ctx<'_, '_, User>, (icon, info): (Hicon, Va)) -> Result<Reply, End> {
     const API: &str = "GetIconInfo";
-    let Some(planes) = copied(ctx.dll(), Hcursor(icon)).map_err(|case| unsupported(API, case))? else {
+    let Some(planes) = copied(ctx.dll(), Hcursor(icon.0)).map_err(|case| unsupported(API, case))? else {
         return ctx.fail(WinError::INVALID_CURSOR_HANDLE, FALSE);
     };
     let (width, height) = planes.size;
@@ -189,7 +190,7 @@ fn get_icon_info(ctx: &mut Ctx<'_, '_, User>, (icon, info): (u32, u32)) -> Resul
     };
     let words = [0, planes.hot.0.cast_unsigned(), planes.hot.1.cast_unsigned(), mask, color];
     let bytes: Vec<u8> = le_bytes(&words);
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(info), &bytes).or_unsupported(API, User32Case::UnwritableOut)?;
+    abi::write_bytes(ctx.core().process, ctx.env(), info, &bytes).or_unsupported(API, User32Case::UnwritableOut)?;
     Ok(Reply::Return(TRUE))
 }
 

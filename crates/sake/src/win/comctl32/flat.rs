@@ -299,7 +299,7 @@ fn flat_set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, args: (Hwnd, ScrollBar,
 fn flat_get_scroll_pos(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, bar): (Hwnd, ScrollBar)) -> Result<Reply, End> {
     const API: &str = "FlatSB_GetScrollPos";
     if is_version6(ctx)? {
-        return super::needs::scroll_pos(ctx, API, (hwnd.0, bar.0));
+        return super::needs::scroll_pos(ctx, API, (Hwnd(hwnd.0), ScrollBar(bar.0)));
     }
     if bar.0 > 1 || super::needs::absent(ctx, Hwnd(hwnd.0))?.is_some() {
         return Err(unsupported(API, Comctl32Case::FlatPositionBar));

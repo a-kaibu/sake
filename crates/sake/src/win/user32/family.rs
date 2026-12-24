@@ -9,6 +9,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{Bool32, DataLength, Number};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -54,13 +55,13 @@ const _: () = assert!(core::mem::size_of::<Role>() <= 48);
 
 /// 家族の関数。
 pub static APIS: [Api; 7] = [
-    api!(User32, "GetWindow", get_window),
-    api!(User32, "GetDlgCtrlID", get_dlg_ctrl_id),
-    api!(User32, "GetClassNameA", get_class_name_a),
-    api!(User32, "GetClassNameW", get_class_name_w),
-    api!(User32, "MapWindowPoints", map_window_points),
-    api!(User32, "IsWindowEnabled", is_window_enabled),
-    api!(User32, "EnableWindow", enable_window),
+    api!(User32, "GetWindow", typed get_window),
+    api!(User32, "GetDlgCtrlID", typed get_dlg_ctrl_id),
+    api!(User32, "GetClassNameA", typed get_class_name_a),
+    api!(User32, "GetClassNameW", typed get_class_name_w),
+    api!(User32, "MapWindowPoints", typed map_window_points),
+    api!(User32, "IsWindowEnabled", typed is_window_enabled),
+    api!(User32, "EnableWindow", typed enable_window),
 ];
 
 /// WS_DISABLED。
@@ -460,19 +461,19 @@ fn client_corner(user: &User, hwnd: u32) -> Option<(i32, i32)> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, cmd): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number)) -> Result<Reply, End>)]
+fn get_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, cmd): (Hwnd, Number)) -> Result<Reply, End> {
     const API: &str = "GetWindow";
-    let window = match super::api::window_or_fail(ctx, hwnd, 0)? {
+    let window = match super::api::window_or_fail(ctx, hwnd.0, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
-    let found = match (cmd, window.family) {
+    let found = match (cmd.0, window.family) {
         (GW_CHILD, _) => window.children.first().copied(),
         (GW_OWNER, family) => owner(family),
         (GW_HWNDFIRST | GW_HWNDLAST | GW_HWNDNEXT | GW_HWNDPREV, Family::Child { parent, .. }) => {
             let parent = ctx.dll().windows.get(&parent).ok_or(state("子の親が無い"))?;
-            sibling(&parent.children, Hwnd(hwnd), cmd).map_err(|NotSibling| state("親の子の並びに子が無い"))?
+            sibling(&parent.children, hwnd, cmd.0).map_err(|NotSibling| state("親の子の並びに子が無い"))?
         }
         (GW_HWNDFIRST | GW_HWNDLAST | GW_HWNDNEXT | GW_HWNDPREV, Family::Top | Family::Owned { .. }) => return Err(unsupported(API, User32Case::TopLevelSibling)),
         _ => return Err(unsupported(API, User32Case::OtherGetWindowCommand)),
@@ -487,9 +488,9 @@ fn get_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, cmd): (u32, u32)) -> Result<Re
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_dlg_ctrl_id(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    let window = match super::api::window_or_fail(ctx, hwnd, 0)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn get_dlg_ctrl_id(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    let window = match super::api::window_or_fail(ctx, hwnd.0, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
@@ -506,8 +507,8 @@ fn get_dlg_ctrl_id(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply
 /// - 失敗: 変えうる ctx — [`get_class_name`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_class_name_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, DataLength)) -> Result<Reply, End>)]
+fn get_class_name_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va, DataLength)) -> Result<Reply, End> {
     get_class_name(ctx, "GetClassNameA", Encoding::Ansi, args)
 }
 
@@ -518,8 +519,8 @@ fn get_class_name_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Resul
 /// - 失敗: 変えうる ctx — [`get_class_name`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_class_name_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, DataLength)) -> Result<Reply, End>)]
+fn get_class_name_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va, DataLength)) -> Result<Reply, End> {
     get_class_name(ctx, "GetClassNameW", Encoding::Wide, args)
 }
 
@@ -530,12 +531,12 @@ fn get_class_name_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Resul
 /// - 失敗: 変えうる ctx — 最後のエラーか名前を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
-    let full = if ctx.dll().ime_windows.owner(hwnd).is_some() {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Hwnd, Va, DataLength)) -> Result<Reply, End>)]
+fn get_class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, buffer, size): (Hwnd, Va, DataLength)) -> Result<Reply, End> {
+    let full = if ctx.dll().ime_windows.owner(hwnd.0).is_some() {
         super::imewnd::CLASS
     } else {
-        let window = match super::api::window_or_fail(ctx, hwnd, 0)? {
+        let window = match super::api::window_or_fail(ctx, hwnd.0, 0)? {
             Ok(window) => window,
             Err(reply) => return Ok(reply),
         };
@@ -546,7 +547,7 @@ fn get_class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
         }
         &class.name
     };
-    let room = size.checked_sub(1).ok_or(unsupported(api, User32Case::ZeroSizeBuffer))?;
+    let room = size.0.checked_sub(1).ok_or(unsupported(api, User32Case::ZeroSizeBuffer))?;
     let name = clipped_name(full, usize::try_from(room).map_err(|_| state("u32 が usize に収まらない"))?);
     let count = u32::try_from(name.len().saturating_sub(1)).map_err(|_| state("写した長さが 32 ビットを超えた"))?;
     let bytes = match encoding {
@@ -554,7 +555,7 @@ fn get_class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
         // W のクラスの名前は ASCII だけを登録するので、バイトがそのまま単位の値になる。
         Encoding::Wide => name.iter().flat_map(|&byte| u16::from(byte).to_le_bytes()).collect(),
     };
-    if let Err(reply) = ctx.write_or_raise(Va::new(buffer), &bytes)? {
+    if let Err(reply) = ctx.write_or_raise(buffer, &bytes)? {
         return Ok(reply);
     }
     Ok(Reply::Return(count))
@@ -587,22 +588,22 @@ const POINTS_LIMIT: u32 = 0x1000;
 /// - 失敗: 変えうる ctx — 最後のエラーか点を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn map_window_points(ctx: &mut Ctx<'_, '_, User>, (from, to, points, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hwnd, Va, DataLength)) -> Result<Reply, End>)]
+fn map_window_points(ctx: &mut Ctx<'_, '_, User>, (from, to, points, count): (Hwnd, Hwnd, Va, DataLength)) -> Result<Reply, End> {
     let at = ctx.at();
-    if count > POINTS_LIMIT {
+    if count.0 > POINTS_LIMIT {
         return Err(unsupported("MapWindowPoints", User32Case::TooManyPoints));
     }
-    let Some(start) = client_corner(ctx.dll(), from) else { return super::imewnd::missing(ctx, from, 0) };
-    let Some(end) = client_corner(ctx.dll(), to) else { return super::imewnd::missing(ctx, to, 0) };
+    let Some(start) = client_corner(ctx.dll(), from.0) else { return super::imewnd::missing(ctx, from.0, 0) };
+    let Some(end) = client_corner(ctx.dll(), to.0) else { return super::imewnd::missing(ctx, to.0, 0) };
     let dx = start.0.wrapping_sub(end.0);
     let dy = start.1.wrapping_sub(end.1);
-    let mut bytes = vec![0u8; crate::guest::host_len(count.saturating_mul(8))];
-    if let Err(reply) = abi::read_into(ctx.core().process, ctx.env(), Va::new(points), &mut bytes).or_raise(at)? {
+    let mut bytes = vec![0u8; crate::guest::host_len(count.0.saturating_mul(8))];
+    if let Err(reply) = abi::read_into(ctx.core().process, ctx.env(), points, &mut bytes).or_raise(at)? {
         return Ok(reply);
     }
     let moved = moved_points(&bytes, dx, dy);
-    if let Err(reply) = ctx.write_or_raise(Va::new(points), &moved)? {
+    if let Err(reply) = ctx.write_or_raise(points, &moved)? {
         return Ok(reply);
     }
     let low = |value: i32| value.cast_unsigned() & 0xFFFF;
@@ -616,9 +617,9 @@ fn map_window_points(ctx: &mut Ctx<'_, '_, User>, (from, to, points, count): (u3
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_window_enabled(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    match super::api::window_or_fail(ctx, hwnd, FALSE)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn is_window_enabled(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    match super::api::window_or_fail(ctx, hwnd.0, FALSE)? {
         Ok(window) => Ok(Reply::Return(enabled_answer(window.style))),
         Err(reply) => Ok(reply),
     }
@@ -632,19 +633,19 @@ fn is_window_enabled(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Rep
 /// - 順序: (止めるなら WM_CANCELMODE →) 様式を替える → WM_ENABLE
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Bool32)) -> Result<Reply, End>)]
+fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)) -> Result<Reply, End> {
     const API: &str = "EnableWindow";
     let at = ctx.at();
-    let window = match super::api::window_or_fail(ctx, hwnd, FALSE)? {
+    let window = match super::api::window_or_fail(ctx, hwnd.0, FALSE)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
     let was_disabled = window.style & WS_DISABLED != 0;
-    let handle = Hwnd(hwnd);
+    let handle = hwnd;
     // コントロールにも他のウィンドウにも、今の手続きへ送る (sake-lint は、この形の番号を ControlProc と DefWindowProcA の両方が扱うかを見る)。
     let send_either = |message: u32, wparam: u32| Step::Send(Send::values(handle, message, wparam, 0));
-    let steps = if enable != 0 {
+    let steps = if enable.0 != 0 {
         if !was_disabled {
             return Ok(Reply::Return(FALSE));
         }
