@@ -8423,3 +8423,9 @@ golden = true
 name = "oemmore"
 about = "OEM のコードページの名前を受け取る、残りのファイルの関数のゲスト (`guest/oemmore.c`)。"
 golden = true
+
+[[guest]]
+name = "overscr"
+about = "画面からはみ出したウィンドウへ描くゲスト (`guest/overscr.c`、体験版 7766・113f)。"
+golden = true
+codepage = 1252
