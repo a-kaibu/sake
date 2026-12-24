@@ -63,6 +63,18 @@ pub fn changed(change: &Change, repo: &Repo) -> Result<Changed, String> {
     Ok(Changed { own, through })
 }
 
+/// 変えたら、Windows で全てのゲストを動かすもの。ゲストの源を変えずに結果を変えるので、標本では気づけない。
+const EVERY: [&str; 5] = [
+    "rust-toolchain.toml",
+    // 取り出したファイルのバイトを Windows でだけ変えうる。
+    ".gitattributes",
+    // 前の run の実行ファイルを使い回すかを決める。
+    "crates/sake-ci/src/build.rs",
+    "crates/sake-ci/src/times.rs",
+    // 動かすゲストを選ぶ。
+    "crates/sake-ci/src/guests.rs",
+];
+
 /// 記録と比べるゲストの、比べる所ごとの名前。
 #[derive(Debug, PartialEq, Eq)]
 pub struct Compared {
@@ -78,8 +90,7 @@ pub struct Compared {
 ///
 /// 一覧を読めない。
 pub fn compared(change: &Change, repo: &Repo) -> Result<Compared, String> {
-    // .gitattributes は、取り出したファイルのバイトを Windows でだけ変えうる。
-    if change.touches(&["rust-toolchain.toml", ".gitattributes"]) {
+    if change.touches(&EVERY) {
         return Ok(Compared { native: Choice::All, hosted: Choice::All });
     }
     let changed = changed(change, repo)?;
@@ -138,6 +149,8 @@ mod tests {
             ("crates/sake-guestbuild/src/lib.rs", Some("alpha beta"), Some("")),
             ("rust-toolchain.toml", None, None),
             (".gitattributes", None, None),
+            ("crates/sake-ci/src/times.rs", None, None),
+            ("crates/sake-ci/src/guests.rs", None, None),
         ] {
             let found = compared(&change(path), &sources()).map(|found| (names(&found.native), names(&found.hosted)));
             assert_eq!(found, Ok((native.map(str::to_owned), hosted.map(str::to_owned))), "{path}");
