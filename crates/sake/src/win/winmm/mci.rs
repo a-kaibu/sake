@@ -21,8 +21,8 @@ use super::{mciwave, needs};
 
 /// 装置の番号の関数。
 pub static APIS: [Api; 2] = [
-    api!(Winmm, "mciGetDeviceIDA", mci_get_device_id_a, loads Unmeasured),
-    api!(Winmm, "mciGetDeviceIDW", mci_get_device_id_w, loads Unmeasured),
+    api!(Winmm, "mciGetDeviceIDA", typed mci_get_device_id_a, loads Unmeasured),
+    api!(Winmm, "mciGetDeviceIDW", typed mci_get_device_id_w, loads Unmeasured),
 ];
 
 /// WAVE の装置の種類の名前。
@@ -231,9 +231,9 @@ fn device_id(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, name
 /// - 失敗: 変えうる ctx — [`device_id`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn mci_get_device_id_a(ctx: &mut Ctx<'_, '_, Winmm>, (name,): (u32,)) -> Result<Reply, End> {
-    device_id(ctx, "mciGetDeviceIDA", Chars::Ansi, name)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va,)) -> Result<Reply, End>)]
+fn mci_get_device_id_a(ctx: &mut Ctx<'_, '_, Winmm>, (name,): (Va,)) -> Result<Reply, End> {
+    device_id(ctx, "mciGetDeviceIDA", Chars::Ansi, name.get())
 }
 
 /// `mciGetDeviceIDW`。
@@ -245,9 +245,9 @@ fn mci_get_device_id_a(ctx: &mut Ctx<'_, '_, Winmm>, (name,): (u32,)) -> Result<
 /// - 失敗: 変えうる ctx — [`device_id`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn mci_get_device_id_w(ctx: &mut Ctx<'_, '_, Winmm>, (name,): (u32,)) -> Result<Reply, End> {
-    device_id(ctx, "mciGetDeviceIDW", Chars::Wide, name)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va,)) -> Result<Reply, End>)]
+fn mci_get_device_id_w(ctx: &mut Ctx<'_, '_, Winmm>, (name,): (Va,)) -> Result<Reply, End> {
+    device_id(ctx, "mciGetDeviceIDW", Chars::Wide, name.get())
 }
 
 #[cfg(test)]

@@ -231,6 +231,22 @@ word_args! {
     SeekOrigin,
     /// 待つ時間 (ミリ秒)。
     Millis,
+    /// 音の出口のハンドルか番号 (HWAVEOUT)。
+    WaveOut,
+    /// ミキサーのハンドルか番号 (HMIXEROBJ)。
+    Mixer,
+    /// マルチメディアファイルのハンドル (HMMIO)。
+    MmioHandle,
+    /// 四文字の符号 (FOURCC)。
+    Fourcc,
+    /// 装置の番号。
+    DeviceNumber,
+    /// 時計の番号。
+    TimerNumber,
+    /// 送る知らせの番号。
+    Message,
+    /// 単精度の浮動小数点の数のビット列。
+    SingleBits,
     /// 画素の形式 (DXGI_FORMAT)。
     DxgiFormat,
     /// 装置に求める機能の段階 (D3D_FEATURE_LEVEL)。

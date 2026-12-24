@@ -16,6 +16,7 @@ mod proofs;
 mod stream;
 pub mod vtables;
 
+use crate::win::args::ComObject;
 use std::collections::BTreeMap;
 
 use self::stream::Stream;
@@ -391,18 +392,18 @@ pub(in crate::win) fn activate(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, 
 /// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn query_interface(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+fn query_interface(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDeviceEnumerator::QueryInterface";
-    let (main, thing) = thing(ctx, API, this)?;
-    let wanted = wanted(ctx, API, iid)?;
+    let (main, thing) = thing(ctx, API, this.0)?;
+    let wanted = wanted(ctx, API, iid.get())?;
     let found = match thing.face(wanted) {
         Face::Main => main,
         Face::Second => second(ctx, main, thing)?,
-        Face::Refused => return refuse(ctx, API, out, E_NOINTERFACE),
+        Face::Refused => return refuse(ctx, API, out.get(), E_NOINTERFACE),
     };
     ctx.dll_mut().audio.things.counted_add(main)?;
-    put(ctx, API, out, &found.to_le_bytes())?;
+    put(ctx, API, out.get(), &found.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -415,9 +416,9 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, out): (u32, u32, u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn add_ref(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (u32,)) -> Result<Reply, End> {
-    let (main, _) = thing(ctx, "IMMDeviceEnumerator::AddRef", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject,)) -> Result<Reply, End>)]
+fn add_ref(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let (main, _) = thing(ctx, "IMMDeviceEnumerator::AddRef", this.0)?;
     Ok(Reply::Return(ctx.dll_mut().audio.things.counted_add(main)?))
 }
 
@@ -430,9 +431,9 @@ fn add_ref(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (u32,)) -> Result<Reply, End> 
 /// - 失敗: 変えうる ctx — 忘れた後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn release(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (u32,)) -> Result<Reply, End> {
-    let (main, _) = thing(ctx, "IMMDeviceEnumerator::Release", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject,)) -> Result<Reply, End>)]
+fn release(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let (main, _) = thing(ctx, "IMMDeviceEnumerator::Release", this.0)?;
     let (refs, removed) = ctx.dll_mut().audio.things.counted_release(main)?;
     let mut gone: Vec<(u32, Thing)> = removed.map(|thing| (main, thing)).into_iter().collect();
     while let Some((addr, thing)) = gone.pop() {

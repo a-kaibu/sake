@@ -23,6 +23,7 @@ use self::vectors::{
 
 use crate::end::End;
 use crate::guest::Va;
+use crate::win::args::DataLength;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::D3dx9Case;
@@ -36,65 +37,65 @@ use super::target::{Target, laid_apart};
 
 /// 実装している計算の関数。
 pub static APIS: [Api; 59] = [
-    api!(D3dx9, "D3DXColorAdjustContrast", color_contrast),
-    api!(D3dx9, "D3DXColorAdjustSaturation", color_saturation),
-    api!(D3dx9, "D3DXMatrixAffineTransformation2D", matrix_affine2d),
-    api!(D3dx9, "D3DXMatrixDeterminant", matrix_determinant),
-    api!(D3dx9, "D3DXMatrixInverse", matrix_inverse),
-    api!(D3dx9, "D3DXMatrixLookAtLH", look_at_left),
-    api!(D3dx9, "D3DXMatrixLookAtRH", look_at_right),
-    api!(D3dx9, "D3DXMatrixMultiply", matrix_multiply),
-    api!(D3dx9, "D3DXMatrixMultiplyTranspose", matrix_multiply_transpose),
-    api!(D3dx9, "D3DXMatrixOrthoLH", parallel_left),
-    api!(D3dx9, "D3DXMatrixOrthoOffCenterLH", parallel_off_center_left),
-    api!(D3dx9, "D3DXMatrixOrthoOffCenterRH", parallel_off_center_right),
-    api!(D3dx9, "D3DXMatrixOrthoRH", parallel_right),
-    api!(D3dx9, "D3DXMatrixPerspectiveFovLH", perspective_fov_left),
-    api!(D3dx9, "D3DXMatrixPerspectiveFovRH", perspective_fov_right),
-    api!(D3dx9, "D3DXMatrixPerspectiveLH", perspective_left),
-    api!(D3dx9, "D3DXMatrixPerspectiveOffCenterLH", perspective_off_center_left),
-    api!(D3dx9, "D3DXMatrixPerspectiveOffCenterRH", perspective_off_center_right),
-    api!(D3dx9, "D3DXMatrixPerspectiveRH", perspective_right),
-    api!(D3dx9, "D3DXMatrixRotationAxis", matrix_rotation_axis),
-    api!(D3dx9, "D3DXMatrixRotationQuaternion", matrix_rotation_quaternion),
-    api!(D3dx9, "D3DXMatrixRotationX", matrix_rotation_x),
-    api!(D3dx9, "D3DXMatrixRotationY", matrix_rotation_y),
-    api!(D3dx9, "D3DXMatrixRotationYawPitchRoll", matrix_yaw_pitch_roll),
-    api!(D3dx9, "D3DXMatrixRotationZ", matrix_rotation_z),
-    api!(D3dx9, "D3DXMatrixScaling", matrix_scaling),
-    api!(D3dx9, "D3DXMatrixTransformation2D", matrix_transformation2d),
-    api!(D3dx9, "D3DXMatrixTranslation", matrix_translation),
-    api!(D3dx9, "D3DXMatrixTranspose", matrix_transpose),
-    api!(D3dx9, "D3DXPlaneFromPointNormal", plane_from_point_normal),
-    api!(D3dx9, "D3DXPlaneFromPoints", plane_from_points),
-    api!(D3dx9, "D3DXPlaneIntersectLine", plane_intersect_line),
-    api!(D3dx9, "D3DXPlaneNormalize", plane_normalize),
-    api!(D3dx9, "D3DXPlaneTransform", plane_transform),
-    api!(D3dx9, "D3DXPlaneTransformArray", plane_transform_array),
-    api!(D3dx9, "D3DXQuaternionInverse", quaternion_inverse),
-    api!(D3dx9, "D3DXQuaternionMultiply", quaternion_multiply),
-    api!(D3dx9, "D3DXQuaternionNormalize", quaternion_normalize),
-    api!(D3dx9, "D3DXQuaternionRotationAxis", quaternion_rotation_axis),
-    api!(D3dx9, "D3DXQuaternionRotationYawPitchRoll", quaternion_yaw_pitch_roll),
-    api!(D3dx9, "D3DXVec2Normalize", vec2_normalize),
-    api!(D3dx9, "D3DXVec2Transform", vec2_transform),
-    api!(D3dx9, "D3DXVec2TransformArray", vec2_transform_array),
-    api!(D3dx9, "D3DXVec2TransformCoord", vec2_transform_coord),
-    api!(D3dx9, "D3DXVec2TransformCoordArray", vec2_transform_coord_array),
-    api!(D3dx9, "D3DXVec2TransformNormal", vec2_transform_normal),
-    api!(D3dx9, "D3DXVec2TransformNormalArray", vec2_transform_normal_array),
-    api!(D3dx9, "D3DXVec3Normalize", vec3_normalize),
-    api!(D3dx9, "D3DXVec3Project", vec3_project),
-    api!(D3dx9, "D3DXVec3Transform", vec3_transform),
-    api!(D3dx9, "D3DXVec3TransformArray", vec3_transform_array),
-    api!(D3dx9, "D3DXVec3TransformCoord", vec3_transform_coord),
-    api!(D3dx9, "D3DXVec3TransformCoordArray", vec3_transform_coord_array),
-    api!(D3dx9, "D3DXVec3TransformNormal", vec3_transform_normal),
-    api!(D3dx9, "D3DXVec3TransformNormalArray", vec3_transform_normal_array),
-    api!(D3dx9, "D3DXVec3Unproject", vec3_unproject),
-    api!(D3dx9, "D3DXVec4Normalize", vec4_normalize),
-    api!(D3dx9, "D3DXVec4Transform", vec4_transform),
-    api!(D3dx9, "D3DXVec4TransformArray", vec4_transform_array),
+    api!(D3dx9, "D3DXColorAdjustContrast", typed color_contrast),
+    api!(D3dx9, "D3DXColorAdjustSaturation", typed color_saturation),
+    api!(D3dx9, "D3DXMatrixAffineTransformation2D", typed matrix_affine2d),
+    api!(D3dx9, "D3DXMatrixDeterminant", typed matrix_determinant),
+    api!(D3dx9, "D3DXMatrixInverse", typed matrix_inverse),
+    api!(D3dx9, "D3DXMatrixLookAtLH", typed look_at_left),
+    api!(D3dx9, "D3DXMatrixLookAtRH", typed look_at_right),
+    api!(D3dx9, "D3DXMatrixMultiply", typed matrix_multiply),
+    api!(D3dx9, "D3DXMatrixMultiplyTranspose", typed matrix_multiply_transpose),
+    api!(D3dx9, "D3DXMatrixOrthoLH", typed parallel_left),
+    api!(D3dx9, "D3DXMatrixOrthoOffCenterLH", typed parallel_off_center_left),
+    api!(D3dx9, "D3DXMatrixOrthoOffCenterRH", typed parallel_off_center_right),
+    api!(D3dx9, "D3DXMatrixOrthoRH", typed parallel_right),
+    api!(D3dx9, "D3DXMatrixPerspectiveFovLH", typed perspective_fov_left),
+    api!(D3dx9, "D3DXMatrixPerspectiveFovRH", typed perspective_fov_right),
+    api!(D3dx9, "D3DXMatrixPerspectiveLH", typed perspective_left),
+    api!(D3dx9, "D3DXMatrixPerspectiveOffCenterLH", typed perspective_off_center_left),
+    api!(D3dx9, "D3DXMatrixPerspectiveOffCenterRH", typed perspective_off_center_right),
+    api!(D3dx9, "D3DXMatrixPerspectiveRH", typed perspective_right),
+    api!(D3dx9, "D3DXMatrixRotationAxis", typed matrix_rotation_axis),
+    api!(D3dx9, "D3DXMatrixRotationQuaternion", typed matrix_rotation_quaternion),
+    api!(D3dx9, "D3DXMatrixRotationX", typed matrix_rotation_x),
+    api!(D3dx9, "D3DXMatrixRotationY", typed matrix_rotation_y),
+    api!(D3dx9, "D3DXMatrixRotationYawPitchRoll", typed matrix_yaw_pitch_roll),
+    api!(D3dx9, "D3DXMatrixRotationZ", typed matrix_rotation_z),
+    api!(D3dx9, "D3DXMatrixScaling", typed matrix_scaling),
+    api!(D3dx9, "D3DXMatrixTransformation2D", typed matrix_transformation2d),
+    api!(D3dx9, "D3DXMatrixTranslation", typed matrix_translation),
+    api!(D3dx9, "D3DXMatrixTranspose", typed matrix_transpose),
+    api!(D3dx9, "D3DXPlaneFromPointNormal", typed plane_from_point_normal),
+    api!(D3dx9, "D3DXPlaneFromPoints", typed plane_from_points),
+    api!(D3dx9, "D3DXPlaneIntersectLine", typed plane_intersect_line),
+    api!(D3dx9, "D3DXPlaneNormalize", typed plane_normalize),
+    api!(D3dx9, "D3DXPlaneTransform", typed plane_transform),
+    api!(D3dx9, "D3DXPlaneTransformArray", typed plane_transform_array),
+    api!(D3dx9, "D3DXQuaternionInverse", typed quaternion_inverse),
+    api!(D3dx9, "D3DXQuaternionMultiply", typed quaternion_multiply),
+    api!(D3dx9, "D3DXQuaternionNormalize", typed quaternion_normalize),
+    api!(D3dx9, "D3DXQuaternionRotationAxis", typed quaternion_rotation_axis),
+    api!(D3dx9, "D3DXQuaternionRotationYawPitchRoll", typed quaternion_yaw_pitch_roll),
+    api!(D3dx9, "D3DXVec2Normalize", typed vec2_normalize),
+    api!(D3dx9, "D3DXVec2Transform", typed vec2_transform),
+    api!(D3dx9, "D3DXVec2TransformArray", typed vec2_transform_array),
+    api!(D3dx9, "D3DXVec2TransformCoord", typed vec2_transform_coord),
+    api!(D3dx9, "D3DXVec2TransformCoordArray", typed vec2_transform_coord_array),
+    api!(D3dx9, "D3DXVec2TransformNormal", typed vec2_transform_normal),
+    api!(D3dx9, "D3DXVec2TransformNormalArray", typed vec2_transform_normal_array),
+    api!(D3dx9, "D3DXVec3Normalize", typed vec3_normalize),
+    api!(D3dx9, "D3DXVec3Project", typed vec3_project),
+    api!(D3dx9, "D3DXVec3Transform", typed vec3_transform),
+    api!(D3dx9, "D3DXVec3TransformArray", typed vec3_transform_array),
+    api!(D3dx9, "D3DXVec3TransformCoord", typed vec3_transform_coord),
+    api!(D3dx9, "D3DXVec3TransformCoordArray", typed vec3_transform_coord_array),
+    api!(D3dx9, "D3DXVec3TransformNormal", typed vec3_transform_normal),
+    api!(D3dx9, "D3DXVec3TransformNormalArray", typed vec3_transform_normal_array),
+    api!(D3dx9, "D3DXVec3Unproject", typed vec3_unproject),
+    api!(D3dx9, "D3DXVec4Normalize", typed vec4_normalize),
+    api!(D3dx9, "D3DXVec4Transform", typed vec4_transform),
+    api!(D3dx9, "D3DXVec4TransformArray", typed vec4_transform_array),
 ];
 
 /// 読めた語の並び。触れられなければ、その access violation を答えにして処理の関数から戻る。
@@ -162,24 +163,24 @@ fn compute<F: FnOnce(Floats) -> [Single; N], const N: usize>(ctx: &mut Ctx<'_, '
 /// - 失敗: 変えうる ctx — 前の要素の答えを書いた後で止まる
 ///
 /// 篩型で絞らない: 番地・幅・個数はどの値でも (番地は 32 ビットで回り、触れられなければ access violation)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, &str, (Va, u32, Va, u32, Va, u32), fn([Single; I], &Matrix, Route) -> [Single; O],) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, &str, (Va, DataLength, Va, DataLength, Va, DataLength), fn([Single; I], &Matrix, Route) -> [Single; O],) -> Result<Reply, End>)]
 fn transform_each<const I: usize, const O: usize>(
     ctx: &mut Ctx<'_, '_, D3dx9>,
     api: &'static str,
-    (out, out_step, input, in_step, matrix, count): (Va, u32, Va, u32, Va, u32),
+    (out, out_step, input, in_step, matrix, count): (Va, DataLength, Va, DataLength, Va, DataLength),
     rule: fn([Single; I], &Matrix, Route) -> [Single; O],
 ) -> Result<Reply, End> {
     let alone = Route::of(matrix);
     let words = guest!(ctx.read_or_raise(matrix));
-    if !laid_apart::<I, O>((out, out_step, input, in_step), count) {
+    if !laid_apart::<I, O>((out, out_step.0, input, in_step.0), count.0) {
         return Err(unsupported(api, D3dx9Case::OverlappedOut));
     }
     let floats = needs::floats(ctx, api)?;
     let matrix = matrix::read(floats, words);
-    let bulk = vector::bulk(count);
-    for index in 0..count {
-        let from = Va::new(input.get().wrapping_add(index.wrapping_mul(in_step)));
-        let to = Va::new(out.get().wrapping_add(index.wrapping_mul(out_step)));
+    let bulk = vector::bulk(count.0);
+    for index in 0..count.0 {
+        let from = Va::new(input.get().wrapping_add(index.wrapping_mul(in_step.0)));
+        let to = Va::new(out.get().wrapping_add(index.wrapping_mul(out_step.0)));
         let element: [u32; I] = guest!(ctx.read_or_raise(from));
         let moved = rule(floats.singles(element), &matrix, if index < bulk { Route::Bulk } else { alone });
         if let Err(reply) = store(ctx, to, moved)? {

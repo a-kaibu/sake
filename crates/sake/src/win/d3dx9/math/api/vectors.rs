@@ -4,6 +4,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{DataLength, SingleBits};
 use crate::win::cases::D3dx9Case;
 use crate::win::ctx::Ctx;
 use crate::win::d3dx9::{D3dx9, needs};
@@ -26,11 +27,11 @@ use super::{answer, compute, guest, transform_each};
 /// - 失敗: 変えうる ctx — 答えを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn color_contrast(ctx: &mut Ctx<'_, '_, D3dx9>, (out, color, contrast): (Va, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, SingleBits)) -> Result<Reply, End>)]
+pub(super) fn color_contrast(ctx: &mut Ctx<'_, '_, D3dx9>, (out, color, contrast): (Va, Va, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXColorAdjustContrast", out);
     let color = guest!(out.read(ctx, color));
-    compute(ctx, out, |floats| plane::contrast(floats.singles(color), floats.single(contrast)))
+    compute(ctx, out, |floats| plane::contrast(floats.singles(color), floats.single(contrast.0)))
 }
 
 /// D3DXColorAdjustSaturation。
@@ -42,11 +43,11 @@ pub(super) fn color_contrast(ctx: &mut Ctx<'_, '_, D3dx9>, (out, color, contrast
 /// - 失敗: 変えうる ctx — 答えを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn color_saturation(ctx: &mut Ctx<'_, '_, D3dx9>, (out, color, saturation): (Va, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, SingleBits)) -> Result<Reply, End>)]
+pub(super) fn color_saturation(ctx: &mut Ctx<'_, '_, D3dx9>, (out, color, saturation): (Va, Va, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXColorAdjustSaturation", out);
     let color = guest!(out.read(ctx, color));
-    compute(ctx, out, |floats| plane::saturate(floats.singles(color), floats.single(saturation)))
+    compute(ctx, out, |floats| plane::saturate(floats.singles(color), floats.single(saturation.0)))
 }
 
 /// D3DXPlaneFromPointNormal。
@@ -152,8 +153,8 @@ pub(super) fn plane_transform(ctx: &mut Ctx<'_, '_, D3dx9>, (out, plane, matrix)
 /// - 失敗: 変えうる ctx — 前の要素を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, Va, u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn plane_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, u32, Va, u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn plane_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     transform_each::<4, 4>(ctx, "D3DXPlaneTransformArray", args, vector::transform4)
 }
 
@@ -215,11 +216,11 @@ pub(super) fn quaternion_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, quaternio
 /// - 失敗: 変えうる ctx — 答えを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn quaternion_rotation_axis(ctx: &mut Ctx<'_, '_, D3dx9>, (out, axis, angle): (Va, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, SingleBits)) -> Result<Reply, End>)]
+pub(super) fn quaternion_rotation_axis(ctx: &mut Ctx<'_, '_, D3dx9>, (out, axis, angle): (Va, Va, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXQuaternionRotationAxis", out);
     let axis = guest!(out.read(ctx, axis));
-    compute(ctx, out, |floats| rotation::quaternion_axis(floats, floats.singles(axis), floats.single(angle)))
+    compute(ctx, out, |floats| rotation::quaternion_axis(floats, floats.singles(axis), floats.single(angle.0)))
 }
 
 /// D3DXQuaternionRotationYawPitchRoll。
@@ -231,10 +232,10 @@ pub(super) fn quaternion_rotation_axis(ctx: &mut Ctx<'_, '_, D3dx9>, (out, axis,
 /// - 失敗: 変えうる ctx — 答えを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn quaternion_yaw_pitch_roll(ctx: &mut Ctx<'_, '_, D3dx9>, (out, yaw, pitch, roll): (Va, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
+pub(super) fn quaternion_yaw_pitch_roll(ctx: &mut Ctx<'_, '_, D3dx9>, (out, yaw, pitch, roll): (Va, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXQuaternionRotationYawPitchRoll", out);
-    compute(ctx, out, |floats| rotation::quaternion_yaw_pitch_roll(floats.single(yaw), floats.single(pitch), floats.single(roll)))
+    compute(ctx, out, |floats| rotation::quaternion_yaw_pitch_roll(floats.single(yaw.0), floats.single(pitch.0), floats.single(roll.0)))
 }
 
 /// D3DXVec2Normalize。
@@ -280,8 +281,8 @@ pub(super) fn vec2_transform(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix)
 /// - 失敗: 変えうる ctx — 前の要素を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, Va, u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn vec2_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, u32, Va, u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn vec2_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     transform_each::<2, 4>(ctx, "D3DXVec2TransformArray", args, vector::transform2)
 }
 
@@ -312,8 +313,8 @@ pub(super) fn vec2_transform_coord(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, m
 /// - 失敗: 変えうる ctx — 前の要素を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, Va, u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn vec2_transform_coord_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, u32, Va, u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn vec2_transform_coord_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     transform_each::<2, 2>(ctx, "D3DXVec2TransformCoordArray", args, vector::coord2)
 }
 
@@ -344,8 +345,8 @@ pub(super) fn vec2_transform_normal(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, 
 /// - 失敗: 変えうる ctx — 前の要素を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, Va, u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn vec2_transform_normal_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, u32, Va, u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn vec2_transform_normal_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     transform_each::<2, 2>(ctx, "D3DXVec2TransformNormalArray", args, vector::normal2)
 }
 
@@ -439,8 +440,8 @@ pub(super) fn vec3_transform(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix)
 /// - 失敗: 変えうる ctx — 前の要素を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, Va, u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn vec3_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, u32, Va, u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn vec3_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     transform_each::<3, 4>(ctx, "D3DXVec3TransformArray", args, vector::transform3)
 }
 
@@ -471,8 +472,8 @@ pub(super) fn vec3_transform_coord(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, m
 /// - 失敗: 変えうる ctx — 前の要素を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, Va, u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn vec3_transform_coord_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, u32, Va, u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn vec3_transform_coord_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     transform_each::<3, 3>(ctx, "D3DXVec3TransformCoordArray", args, vector::coord3)
 }
 
@@ -503,8 +504,8 @@ pub(super) fn vec3_transform_normal(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, 
 /// - 失敗: 変えうる ctx — 前の要素を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, Va, u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn vec3_transform_normal_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, u32, Va, u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn vec3_transform_normal_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     transform_each::<3, 3>(ctx, "D3DXVec3TransformNormalArray", args, vector::normal3)
 }
 
@@ -565,7 +566,7 @@ pub(super) fn vec4_transform(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix)
 /// - 失敗: 変えうる ctx — 前の要素を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, Va, u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn vec4_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, u32, Va, u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn vec4_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     transform_each::<4, 4>(ctx, "D3DXVec4TransformArray", args, vector::transform4)
 }

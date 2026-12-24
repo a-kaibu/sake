@@ -1,5 +1,6 @@
 //! 終端の列挙 (IMMDeviceEnumerator)・集まり (IMMDeviceCollection)・終端 (IMMDevice・IMMEndpoint)・名前の項目 (IPropertyStore)。
 
+use crate::win::args::{AccessMask, ComObject, Flags, Index, ValueType};
 use super::{E_INVALIDARG, E_NOINTERFACE, E_POINTER, Thing, Wanted, make, put, refuse, thing, wanted};
 use crate::end::End;
 use crate::guest::Va;
@@ -147,22 +148,20 @@ fn named(id: &[u16], present: bool) -> Result<u32, WinmmCase> {
 /// - 失敗: 変えうる ctx — 集まりを作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn enum_audio_endpoints(ctx: &mut Ctx<'_, '_, Winmm>, (this, flow, states, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, ValueType, ValueType, Va)) -> Result<Reply, End>)]
+pub(super) fn enum_audio_endpoints(ctx: &mut Ctx<'_, '_, Winmm>, (this, flow, states, out): (ComObject, ValueType, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDeviceEnumerator::EnumAudioEndpoints";
-    enumerator(ctx, API, this)?;
-    if out == 0 {
+    enumerator(ctx, API, this.0)?;
+    if out.get() == 0 {
         return Ok(Reply::Return(E_POINTER));
     }
-    let speakers = match listed(flow, states).map_err(|case| unsupported(API, case))? {
-        Asked::Refused => return refuse(ctx, API, out, E_INVALIDARG),
+    let speakers = match listed(flow.0, states.0).map_err(|case| unsupported(API, case))? {
+        Asked::Refused => return refuse(ctx, API, out.get(), E_INVALIDARG),
         Asked::Microphones => false,
         Asked::Speakers => ctx.dll().speakers == Speakers::Virtual,
     };
     let device = if speakers { Some(make(ctx, Thing::Device([None; 3]))?) } else { None };
-    let made = make(ctx, Thing::Collection(device))?;
-    put(ctx, API, out, &made.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
+    hand_out(ctx, API, Thing::Collection(device), out)
 }
 
 /// `this` が終端を列挙する物かを確かめる。
@@ -188,24 +187,35 @@ fn enumerator(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<
 /// - 失敗: 変えうる ctx — 終端を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_default_audio_endpoint(ctx: &mut Ctx<'_, '_, Winmm>, (this, flow, role, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, ValueType, ValueType, Va)) -> Result<Reply, End>)]
+pub(super) fn get_default_audio_endpoint(ctx: &mut Ctx<'_, '_, Winmm>, (this, flow, role, out): (ComObject, ValueType, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDeviceEnumerator::GetDefaultAudioEndpoint";
-    enumerator(ctx, API, this)?;
-    if out == 0 {
+    enumerator(ctx, API, this.0)?;
+    if out.get() == 0 {
         return Ok(Reply::Return(E_POINTER));
     }
-    if role >= 3 {
+    if role.0 >= 3 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if flow >= BOTH {
-        return refuse(ctx, API, out, E_INVALIDARG);
+    if flow.0 >= BOTH {
+        return refuse(ctx, API, out.get(), E_INVALIDARG);
     }
-    if flow != RENDER || ctx.dll().speakers != Speakers::Virtual {
-        return refuse(ctx, API, out, E_NOTFOUND);
+    if flow.0 != RENDER || ctx.dll().speakers != Speakers::Virtual {
+        return refuse(ctx, API, out.get(), E_NOTFOUND);
     }
-    let made = make(ctx, Thing::Device([None; 3]))?;
-    put(ctx, API, out, &made.to_le_bytes())?;
+    hand_out(ctx, API, Thing::Device([None; 3]), out)
+}
+
+/// `thing` を新しく作って `out` に書き、S_OK を返す。
+///
+/// # 契約
+/// - 拒む: 書けない出力先なら `End`
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 作った後で書く途中で止まる
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Thing, Va) -> Result<Reply, End>)]
+fn hand_out(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, thing: Thing, out: Va) -> Result<Reply, End> {
+    let made = make(ctx, thing)?;
+    put(ctx, api, out.get(), &made.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -218,23 +228,21 @@ pub(super) fn get_default_audio_endpoint(ctx: &mut Ctx<'_, '_, Winmm>, (this, fl
 /// - 失敗: 変えうる ctx — 終端を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_device(ctx: &mut Ctx<'_, '_, Winmm>, (this, id, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_device(ctx: &mut Ctx<'_, '_, Winmm>, (this, id, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDeviceEnumerator::GetDevice";
-    enumerator(ctx, API, this)?;
-    if id == 0 {
-        return refuse(ctx, API, out, E_POINTER);
+    enumerator(ctx, API, this.0)?;
+    if id.get() == 0 {
+        return refuse(ctx, API, out.get(), E_POINTER);
     }
-    let Ok(Some(id)) = abi::read_wide(ctx.process(), ctx.env(), Va::new(id), NAME_LIMIT).or_fault()? else {
+    let Ok(Some(id)) = abi::read_wide(ctx.process(), ctx.env(), id, NAME_LIMIT).or_fault()? else {
         return Err(unsupported(API, WinmmCase::UnreadableAudioArgument));
     };
     match named(id.units(), ctx.dll().speakers == Speakers::Virtual).map_err(|case| unsupported(API, case))? {
         S_OK => {
-            let made = make(ctx, Thing::Device([None; 3]))?;
-            put(ctx, API, out, &made.to_le_bytes())?;
-            Ok(Reply::Return(S_OK))
+            hand_out(ctx, API, Thing::Device([None; 3]), out)
         }
-        refused => refuse(ctx, API, out, refused),
+        refused => refuse(ctx, API, out.get(), refused),
     }
 }
 
@@ -261,14 +269,14 @@ fn collection(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_count(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_count(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDeviceCollection::GetCount";
-    let count = u32::from(collection(ctx, API, this)?.is_some());
-    if out == 0 {
+    let count = u32::from(collection(ctx, API, this.0)?.is_some());
+    if out.get() == 0 {
         return Ok(Reply::Return(E_POINTER));
     }
-    put(ctx, API, out, &count.to_le_bytes())?;
+    put(ctx, API, out.get(), &count.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -281,20 +289,20 @@ pub(super) fn get_count(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (u32, u32)) -
 /// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn item(ctx: &mut Ctx<'_, '_, Winmm>, (this, number, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn item(ctx: &mut Ctx<'_, '_, Winmm>, (this, number, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDeviceCollection::Item";
-    let held = collection(ctx, API, this)?;
-    if out == 0 {
+    let held = collection(ctx, API, this.0)?;
+    if out.get() == 0 {
         return Ok(Reply::Return(E_POINTER));
     }
     match held {
-        Some(device) if number == 0 => {
+        Some(device) if number.0 == 0 => {
             ctx.dll_mut().audio.things.counted_add(device)?;
-            put(ctx, API, out, &device.to_le_bytes())?;
+            put(ctx, API, out.get(), &device.to_le_bytes())?;
             Ok(Reply::Return(S_OK))
         }
-        _ => refuse(ctx, API, out, E_INVALIDARG),
+        _ => refuse(ctx, API, out.get(), E_INVALIDARG),
     }
 }
 
@@ -321,25 +329,25 @@ fn device(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<(u32
 /// - 失敗: 変えうる ctx — クライアントを作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn activate(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, context, parameters, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va, Flags, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn activate(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, context, parameters, out): (ComObject, Va, Flags, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDevice::Activate";
-    device(ctx, API, this)?;
-    if !matches!(context, 1 | 4 | 0x17) || parameters != 0 {
+    device(ctx, API, this.0)?;
+    if !matches!(context.0, 1 | 4 | 0x17) || parameters.get() != 0 {
         return Err(unsupported(API, WinmmCase::AudioActivation));
     }
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(E_POINTER));
     }
-    match wanted(ctx, API, iid)? {
+    match wanted(ctx, API, iid.get())? {
         Wanted::Client => {}
-        Wanted::Unknown | Wanted::Render => return refuse(ctx, API, out, E_NOINTERFACE),
+        Wanted::Unknown | Wanted::Render => return refuse(ctx, API, out.get(), E_NOINTERFACE),
         Wanted::Enumerator | Wanted::Collection | Wanted::Device | Wanted::Endpoint | Wanted::Store | Wanted::Capture => {
             return Err(unsupported(API, WinmmCase::AudioInterface));
         }
     }
     let made = make(ctx, Thing::Client)?;
-    put(ctx, API, out, &made.to_le_bytes())?;
+    put(ctx, API, out.get(), &made.to_le_bytes())?;
     ctx.set_last_error(WinError::SXS_KEY_NOT_FOUND)?;
     Ok(Reply::Return(S_OK))
 }
@@ -353,15 +361,15 @@ pub(super) fn activate(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, context, parame
 /// - 失敗: 変えうる ctx — 項目を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn open_property_store(ctx: &mut Ctx<'_, '_, Winmm>, (this, access, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, AccessMask, Va)) -> Result<Reply, End>)]
+pub(super) fn open_property_store(ctx: &mut Ctx<'_, '_, Winmm>, (this, access, out): (ComObject, AccessMask, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDevice::OpenPropertyStore";
-    let (main, mut held) = device(ctx, API, this)?;
-    if out == 0 {
+    let (main, mut held) = device(ctx, API, this.0)?;
+    if out.get() == 0 {
         return Ok(Reply::Return(E_POINTER));
     }
-    let Some(kept) = usize::try_from(access).ok().and_then(|access| held.get_mut(access)) else {
-        return refuse(ctx, API, out, E_INVALIDARG);
+    let Some(kept) = usize::try_from(access.0).ok().and_then(|access| held.get_mut(access)) else {
+        return refuse(ctx, API, out.get(), E_INVALIDARG);
     };
     let known = *kept;
     let store = if let Some(store) = known { store } else { make(ctx, Thing::Store)? };
@@ -370,7 +378,7 @@ pub(super) fn open_property_store(ctx: &mut Ctx<'_, '_, Winmm>, (this, access, o
         ctx.dll_mut().audio.things.counted_put(main, Thing::Device(held))?;
     }
     ctx.dll_mut().audio.things.counted_add(store)?;
-    put(ctx, API, out, &store.to_le_bytes())?;
+    put(ctx, API, out.get(), &store.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -398,15 +406,15 @@ fn string(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, text: &str) -> Result
 /// - 失敗: 変えうる ctx — 文字列を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_id(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_id(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDevice::GetId";
-    device(ctx, API, this)?;
-    if out == 0 {
+    device(ctx, API, this.0)?;
+    if out.get() == 0 {
         return Ok(Reply::Return(E_POINTER));
     }
     let text = string(ctx, API, ID)?;
-    put(ctx, API, out, &text.to_le_bytes())?;
+    put(ctx, API, out.get(), &text.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -419,8 +427,8 @@ pub(super) fn get_id(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (u32, u32)) -> R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_state(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_state(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     told(ctx, "IMMDevice::GetState", (this, out), ACTIVE)
 }
 
@@ -433,8 +441,8 @@ pub(super) fn get_state(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (u32, u32)) -
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_data_flow(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_data_flow(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     told(ctx, "IMMEndpoint::GetDataFlow", (this, out), RENDER)
 }
 
@@ -447,13 +455,13 @@ pub(super) fn get_data_flow(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (u32, u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, (u32, u32), u32) -> Result<Reply, End>)]
-fn told(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, (this, out): (u32, u32), word: u32) -> Result<Reply, End> {
-    device(ctx, api, this)?;
-    if out == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, (ComObject, Va), u32) -> Result<Reply, End>)]
+fn told(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, (this, out): (ComObject, Va), word: u32) -> Result<Reply, End> {
+    device(ctx, api, this.0)?;
+    if out.get() == 0 {
         return Ok(Reply::Return(E_POINTER));
     }
-    put(ctx, api, out, &word.to_le_bytes())?;
+    put(ctx, api, out.get(), &word.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -466,21 +474,21 @@ fn told(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, (this, out): (u32, u32)
 /// - 失敗: 変えうる ctx — 文字列を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_value(ctx: &mut Ctx<'_, '_, Winmm>, (this, key, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_value(ctx: &mut Ctx<'_, '_, Winmm>, (this, key, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IPropertyStore::GetValue";
-    if !matches!(thing(ctx, API, this)?, (_, Thing::Store)) {
+    if !matches!(thing(ctx, API, this.0)?, (_, Thing::Store)) {
         return Err(unsupported(API, WinmmCase::AudioNotObject));
     }
     let mut set = [0u8; 16];
     let mut number = [0u8; 4];
     for (at, bytes) in [(key, &mut set[..]), (key.wrapping_add(16), &mut number[..])] {
-        abi::read_into(ctx.process(), ctx.env(), Va::new(at), bytes).or_unsupported(API, WinmmCase::UnreadableAudioArgument)?;
+        abi::read_into(ctx.process(), ctx.env(), at, bytes).or_unsupported(API, WinmmCase::UnreadableAudioArgument)?;
     }
     let property = Property::of(&set, u32::from_le_bytes(number)).ok_or(unsupported(API, WinmmCase::AudioProperty))?;
     let text = string(ctx, API, property.text())?;
     let value: Vec<u8> = [VT_LPWSTR, 0, text, 0].into_iter().flat_map(u32::to_le_bytes).collect();
-    put(ctx, API, out, &value)?;
+    put(ctx, API, out.get(), &value)?;
     if let Some(error) = property.error() {
         ctx.set_last_error(error)?;
     }

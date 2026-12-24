@@ -7,6 +7,7 @@
 //! 時計は前の期限に周期を足した時刻を次の期限にする (手続きが遅れても期限は前へずれない)。手続きの
 //! 呼び出しは一つずつで、手続きの中で作った・消した時計は次の期限から効く (guest/mmtimer.golden)。
 
+use crate::win::args::{DataLength, Flags, Millis, Param, TimerNumber};
 use crate::win::cases::WinmmCase;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
@@ -27,11 +28,11 @@ use super::Winmm;
 
 /// マルチメディアの時計の関数。
 pub static APIS: [Api; 5] = [
-    api!(Winmm, "timeBeginPeriod", time_begin_period),
-    api!(Winmm, "timeEndPeriod", time_end_period),
-    api!(Winmm, "timeSetEvent", time_set_event, loads Unmeasured),
-    api!(Winmm, "timeKillEvent", time_kill_event),
-    api!(Winmm, "timeGetDevCaps", time_get_dev_caps),
+    api!(Winmm, "timeBeginPeriod", typed time_begin_period),
+    api!(Winmm, "timeEndPeriod", typed time_end_period),
+    api!(Winmm, "timeSetEvent", typed time_set_event, loads Unmeasured),
+    api!(Winmm, "timeKillEvent", typed time_kill_event),
+    api!(Winmm, "timeGetDevCaps", typed time_get_dev_caps),
 ];
 
 /// 成功 (TIMERR_NOERROR)。
@@ -207,9 +208,9 @@ const TIMECAPS_LEN: u32 = 8;
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, u32)) -> Result<Reply, End>)]
-fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, u32)) -> Result<Reply, End> {
-    if caps.get() == 0 || size < TIMECAPS_LEN {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, DataLength)) -> Result<Reply, End>)]
+fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, DataLength)) -> Result<Reply, End> {
+    if caps.get() == 0 || size.0 < TIMECAPS_LEN {
         return Ok(Reply::Return(TIMERR_NOCANDO));
     }
     let bytes: Vec<u8> = crate::guest::le_bytes(&[PERIOD_MIN, PERIOD_MAX]);
@@ -264,9 +265,9 @@ fn regrid(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
 /// - 失敗: 変えうる ctx — 要求を数えた後で、周期のタイマを予約し直す途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Reply, End> {
-    let Some(period) = requested_period(period) else {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Millis,)) -> Result<Reply, End>)]
+fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (Millis,)) -> Result<Reply, End> {
+    let Some(period) = requested_period(period.0) else {
         return Ok(Reply::Return(TIMERR_NOCANDO));
     };
     let count = requested_count(&ctx.core().periods, period).ok_or(unsupported("timeBeginPeriod", WinmmCase::ResolutionOverflow))?;
@@ -284,9 +285,9 @@ fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<
 /// - 失敗: 変えうる ctx — 要求を減らした後で、周期のタイマを予約し直す途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Reply, End> {
-    let Some(period) = requested_period(period) else {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Millis,)) -> Result<Reply, End>)]
+fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (Millis,)) -> Result<Reply, End> {
+    let Some(period) = requested_period(period.0) else {
         return Ok(Reply::Return(TIMERR_NOCANDO));
     };
     let periods = &mut ctx.parts().1.periods.0;
@@ -310,18 +311,18 @@ fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Re
 /// - 失敗: 変えうる ctx — 時計のスレッドを作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn time_set_event(ctx: &mut Ctx<'_, '_, Winmm>, (delay, _resolution, callback, user, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Millis, Millis, Va, Param, Flags)) -> Result<Reply, End>)]
+fn time_set_event(ctx: &mut Ctx<'_, '_, Winmm>, (delay, _resolution, callback, user, flags): (Millis, Millis, Va, Param, Flags)) -> Result<Reply, End> {
     const API: &str = "timeSetEvent";
-    if flags & !TIME_PERIODIC != 0 {
+    if flags.0 & !TIME_PERIODIC != 0 {
         return Err(unsupported(API, WinmmCase::TimeEventCallback));
     }
-    if !(PERIOD_MIN..=PERIOD_MAX).contains(&delay) {
+    if !(PERIOD_MIN..=PERIOD_MAX).contains(&delay.0) {
         return Ok(Reply::Return(0));
     }
-    let span = Duration::from_nanos(u64::from(delay).saturating_mul(1_000_000));
+    let span = Duration::from_nanos(u64::from(delay.0).saturating_mul(1_000_000));
     let due = ctx.now().checked_add(span).ok_or(state("時計の期限"))?;
-    let period = (flags & TIME_PERIODIC != 0).then_some(span);
+    let period = (flags.0 & TIME_PERIODIC != 0).then_some(span);
     let id = ctx.dll().timers.last.checked_add(1).ok_or(unsupported(API, WinmmCase::ClockOverflow))?;
     let wake = match ctx.dll().timers.service {
         Some((_, wake)) => wake,
@@ -329,7 +330,7 @@ fn time_set_event(ctx: &mut Ctx<'_, '_, Winmm>, (delay, _resolution, callback, u
     };
     let (winmm, core, env) = ctx.parts();
     winmm.timers.last = id;
-    winmm.timers.events.insert(id, Event { due, period, callback, user });
+    winmm.timers.events.insert(id, Event { due, period, callback: callback.get(), user: user.0 });
     env.kernel.signal(core.process, wake, SignalOp::Set(1))?;
     Ok(Reply::Return(id))
 }
@@ -357,12 +358,12 @@ fn start_service(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<ObjectId, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn time_kill_event(ctx: &mut Ctx<'_, '_, Winmm>, (id,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (TimerNumber,)) -> Result<Reply, End>)]
+fn time_kill_event(ctx: &mut Ctx<'_, '_, Winmm>, (id,): (TimerNumber,)) -> Result<Reply, End> {
     let timers = &mut ctx.dll_mut().timers;
     // Windows 実機は、時計のスレッドを作った後の番号 0 に TIMERR_NOERROR を返す。
-    let zero = id == 0 && timers.service.is_some();
-    Ok(Reply::Return(if timers.events.remove(&id).is_some() || zero { TIMERR_NOERROR } else { TIMERR_NOCANDO }))
+    let zero = id.0 == 0 && timers.service.is_some();
+    Ok(Reply::Return(if timers.events.remove(&id.0).is_some() || zero { TIMERR_NOERROR } else { TIMERR_NOCANDO }))
 }
 
 /// 時計のスレッドの一回分: 期限の来た最も早い時計の手続きを呼び (周期なら次の期限を決め、一度だけなら
