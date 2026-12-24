@@ -182,7 +182,7 @@ fn block(base: u32, arguments: &[Vec<u16>]) -> Option<Vec<u8>> {
 /// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::sig(fn(&mut Ctx<Shell32>, (u32, u32)) -> Result<Reply, End>)]
+#[flux_rs::sig(fn(&mut Ctx<Shell32>, (Va, Va)) -> Result<Reply, End>)]
 fn command_line_to_argv_w(ctx: &mut Ctx<'_, '_, Shell32>, (line, count): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "CommandLineToArgvW";
     if count.get() == 0 {
