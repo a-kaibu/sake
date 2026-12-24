@@ -37,6 +37,12 @@ pub struct Difference {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Part(Vec<bool>);
 
+/// 長さ `size` を `count` に分けた升ごとに、全体が `from` 以上 `to` 未満にあるか。
+fn within(count: u32, size: u32, (from, to): (i64, i64)) -> Vec<bool> {
+    let edge = |at: u32| i64::from(at).saturating_mul(i64::from(size)).checked_div(i64::from(count)).unwrap_or_default();
+    (0..count).map(|at| from <= edge(at) && edge(at.saturating_add(1)) <= to).collect()
+}
+
 impl Part {
     /// 全ての升。
     #[must_use]
@@ -47,14 +53,8 @@ impl Part {
     /// `width` x `height` の画面の升のうち、全ての画素が `visible` (画面の左上から数える) の中にあるもの。
     #[must_use]
     pub fn inside(width: u32, height: u32, visible: Rect<i64>) -> Self {
-        let edge = |at: u32, count: u32, size: u32| i64::from(at).saturating_mul(i64::from(size)).checked_div(i64::from(count)).unwrap_or_default();
-        let cell = |cx: u32, cy: u32| Rect {
-            left: edge(cx, CELLS_X, width),
-            top: edge(cy, CELLS_Y, height),
-            right: edge(cx.saturating_add(1), CELLS_X, width),
-            bottom: edge(cy.saturating_add(1), CELLS_Y, height),
-        };
-        Self((0..CELLS_Y).flat_map(|cy| (0..CELLS_X).map(move |cx| cell(cx, cy))).map(|cell| cell.intersect(visible) == cell).collect())
+        let (columns, rows) = (within(CELLS_X, width, (visible.left, visible.right)), within(CELLS_Y, height, (visible.top, visible.bottom)));
+        Self(rows.iter().flat_map(|row| columns.iter().map(move |column| *row && *column)).collect())
     }
 
     /// 升の数。
@@ -134,8 +134,8 @@ impl Grid {
     pub fn is(&self, other: &Self, part: &Part, same: Same) -> bool {
         let (found, count) = (self.difference(other, part, same.gap), part.count());
         let whole = Part::whole().count();
-        let within = |found: u32, limit: u32| u64::from(found).saturating_mul(whole) <= u64::from(limit).saturating_mul(count);
-        count > 0 && within(found.cells, same.cells) && within(found.total, same.total)
+        let allowed = |found: u32, limit: u32| u64::from(found).saturating_mul(whole) <= u64::from(limit).saturating_mul(count);
+        count > 0 && allowed(found.cells, same.cells) && allowed(found.total, same.total)
     }
 
     /// 一色の画面 (場面と場面の間の暗転) か。どの升も、最初の升との差が `slack` 以下。
