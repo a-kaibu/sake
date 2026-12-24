@@ -852,7 +852,7 @@ def rewritten(change, job):
 
 
 # Chrome で動かす製品 (sake-node の wasm32) に入るソース。入らない crate の名前を除くので、新しい crate は確かめる側に入る。
-WASM = (r"^(?:crates/(?!sake-(?:bench|census|cli|harness|host-fake|host-native|lint|prof|runner|testkit|wasmi|win16)/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)"
+WASM = (r"^(?:crates/(?!sake-(?:bench|census|cli|harness|host-fake|host-native|lint|prof|runner|testkit|trials|wasmi|win16)/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)"
         r"|Cargo\.(?:toml|lock)$|\.cargo/config\.toml$|rust-toolchain\.toml$|clippy\.toml$)")
 
 
@@ -879,7 +879,7 @@ def trials(change):
     for path in ("docs/trials.tsv", "docs/trial-installs.tsv"):
         if path in change.files:
             found |= {row.split("\t")[0] for row in change.added(path) if row and not row.startswith("#")} or {"SAMPLE"}
-    if rewritten(change, "trials") or matches(change, r"^scripts/ci/(?:trials\.sh|(?:test_)?trial\w*\.py)$"):
+    if rewritten(change, "trials") or matches(change, r"^crates/sake-trials/"):
         found.add("SAMPLE")
     return found
 
@@ -890,7 +890,7 @@ def stages(change):
     for path in ("docs/trials.tsv", "docs/trial-installs.tsv", "docs/trial-stages.tsv"):
         if path in change.files:
             found |= {row.split("\t")[0] for row in change.added(path) if row and not row.startswith("#")} or {"SAMPLE"}
-    if rewritten(change, "trials") or matches(change, r"^scripts/ci/(?:trials\.sh|(?:test_)?trial_(?:scenes|stages)\.py)$|^node/(?:sake|stage)\.mjs$"):
+    if rewritten(change, "trials") or matches(change, r"^crates/sake-trials/|^node/(?:sake|stage)\.mjs$"):
         found.add("SAMPLE")
     return found
 
@@ -911,7 +911,7 @@ def jobs(change, tests, proofs):
         "sake-windows": hosted != set(),
         "trials": trials(change) != set(),
         "kikizake": matches(change, KIKIZAKE) or rewritten(change, "trials"),
-        "cross": matches(change, r"^(?:docs/(?:trials\.tsv$|trial-input/)|scripts/ci/trials\.sh$)"),
+        "cross": matches(change, r"^(?:docs/(?:trials\.tsv$|trial-input/)|crates/sake-trials/src/runs\.rs$)"),
         "stages": stages(change) != set(),
         "oracle": any(matches(change, wanted) for wanted in ORACLES.values()),
         "bench": matches(change, r"^(?:Cargo\.toml$|\.cargo/config\.toml$|rust-toolchain\.toml$|node/bench|crates/sake-(?:bench|census|wasmi)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
@@ -1027,7 +1027,7 @@ def main(argv):
             proofs = select_proofs(change, read_map(ROOT / KANI_MAP), every) if change else None
             for name, wanted in jobs(change, tests, proofs).items():
                 print(f"{name}={'true' if wanted else 'false'}")
-            # 継続ベンチで動かす体験版 (scripts/ci/trial_bench.py chosen の <選ぶ体験版>)。
+            # 継続ベンチで動かす体験版 (crates/sake-trials の引数)。
             print(f"chosen-trials={'ALL' if change is None else ' '.join(sorted(trials(change)))}")
             print(f"chosen-stages={'ALL' if change is None else ' '.join(sorted(stages(change)))}")
             print(f"kani-shares={json.dumps(kani.shares(len(every if proofs is None else proofs)))}")

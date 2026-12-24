@@ -1,13 +1,12 @@
 name: trials-store
 
-# 固定した体験版 (docs/trials.tsv) を GitHub Packages (ghcr.io/<owner>/sake-trials) に置く (scripts/ci/trials-store.sh)。
+# 固定した体験版 (docs/trials.tsv) を GitHub Packages (ghcr.io/<owner>/sake-trials) に置く (crates/sake-trials の store)。
 # CI の trials は外 (VN Mirror Archive) を読まず、ここで置いた層を docs/trials.tsv のダイジェストで取る。
 on:
   push:
     paths:
       - docs/trials.tsv
-      - scripts/ci/trials-store.sh
-      - scripts/ci/trial_store.py
+      - crates/sake-trials/src/store.rs
       - .github/workflows/trials-store.yml
   workflow_dispatch:
 
@@ -46,4 +45,4 @@ jobs:
       - name: store
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: scripts/ci/trials-store.sh
+        run: cargo build --release --locked -p sake-cli -p sake-trials && target/release/sake-trials store

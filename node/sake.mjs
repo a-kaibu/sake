@@ -667,7 +667,7 @@ export class Sake {
     return this.command(this.exports.sake_run_linux, exe, args, options);
   }
 
-  // 実行ファイル `exe` (名前 `name`) を、体験版の場面の台本 `program` (scripts/ci/trial_scenes.py の書くテキスト) に従って、仮想の
+  // 実行ファイル `exe` (名前 `name`) を、体験版の場面の台本 `program` (crates/sake-trials の書くテキスト) に従って、仮想の
   // 時計で動かし、台本の報告を結果の `report` に返す。`libraries` と `fonts` は、同じディレクトリの DLL と機械のフォントの [名前, 中身] の並び。
   // 台本か指定が使えなければ、その理由を投げる。画面の絵は返さない。
   runScenes(exe, { name, codepage, screen, program, libraries, fonts, stepLimit = (1n << 63n) - 1n }) {

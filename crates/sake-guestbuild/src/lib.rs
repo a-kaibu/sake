@@ -6,6 +6,7 @@
 pub mod guests;
 pub mod native;
 pub mod record;
+pub mod tool;
 
 use std::env;
 use std::fs;

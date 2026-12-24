@@ -313,7 +313,7 @@ jobs:
     # sake (release) を一度だけ作り、Windows の記録 (kikizake) との照合と体験版の両方に使う。
     # 実ゲームの体験版 (docs/trials.tsv) の継続ベンチ (仮想の時計で動かした数を docs/trial-bench と照らす) と
     # プロファイル (成果物 trials)、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。体験版は
-    # GitHub Packages からだけ取る (scripts/ci/trials.sh)。PR は、基準か台本を変えた体験版だけを動かし、照合は固定した版か照らし方を変えたときだけ
+    # GitHub Packages からだけ取る (crates/sake-trials)。PR は、基準か台本を変えた体験版だけを動かし、照合は固定した版か照らし方を変えたときだけ
     # 動かす (scripts/ci/affected.py。全ては毎朝の run)。
     name: trials
     needs: scope
@@ -357,31 +357,36 @@ jobs:
         with:
           has: /usr/i686-w64-mingw32/include/windows.h
           packages: clang lld mingw-w64-i686-dev
-      - run: cargo build --release --locked -p sake-cli
+      - run: cargo build --release --locked -p sake-cli -p sake-trials
+      - name: 機械のフォント
+        run: scripts/ci/fonts.sh
       - name: Windows の記録と sake の照合
         if: needs.scope.outputs.kikizake == 'true'
         run: python3 scripts/ci/kikizake.py target/kikizake-src
-      - name: trials
+      - name: 継続ベンチ
         if: "!cancelled() && needs.scope.outputs.chosen-trials != ''"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TRIALS_ONLY: ${{ needs.scope.outputs.chosen-trials }}
-          # 実行器どうしの比較は、命令の実行を変えたときと毎朝だけ。
-          TRIALS_CROSS: ${{ needs.scope.outputs.cross }}
-          # PR と main の push は頭の 4 分の 1、毎朝と手で起動した run は全て。
-          TRIALS_CROSS_SHARE: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 4 || 1 }}
-        run: scripts/ci/trials.sh
-      - name: 題名の画面を動かす Node の道具
+          CHOSEN: ${{ needs.scope.outputs.chosen-trials }}
+        run: read -ra chosen <<< "$CHOSEN" && target/release/sake-trials bench "${chosen[@]}"
+      - name: 実行器どうしの比較
+        # 命令の実行を変えたときと毎朝だけ。PR と main の push は頭の 4 分の 1、毎朝と手で起動した run は全て。
+        if: "!cancelled() && needs.scope.outputs.chosen-trials != '' && needs.scope.outputs.cross == 'true'"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHOSEN: ${{ needs.scope.outputs.chosen-trials }}
+          HEAD: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 4 || 1 }}
+        run: read -ra chosen <<< "$CHOSEN" && target/release/sake-trials cross --head "$HEAD" "${chosen[@]}"
+      - name: 題名の画面を動かす sake
         if: "!cancelled() && needs.scope.outputs.chosen-stages != ''"
-        run: node --version && rustup target add wasm32-unknown-unknown
+        run: rustup target add wasm32-unknown-unknown && cargo build --release --locked -p sake-node --target wasm32-unknown-unknown
       - name: 題名の画面
         # 体験版ごとに Windows の記録と同じ題名の画面が出るかを、台帳 docs/trial-stages.tsv と照らす (毎朝と、台本か台帳を変えたとき)。
         if: "!cancelled() && needs.scope.outputs.chosen-stages != ''"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TRIALS_ONLY: ${{ needs.scope.outputs.chosen-stages }}
-          TRIALS_STAGES: "true"
-        run: scripts/ci/trials.sh
+          CHOSEN: ${{ needs.scope.outputs.chosen-stages }}
+        run: read -ra chosen <<< "$CHOSEN" && target/release/sake-trials stages "${chosen[@]}"
       - name: 体験版のプロファイルと数
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
