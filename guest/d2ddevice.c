@@ -73,6 +73,7 @@ void entry(void) {
     device_end();
     device_start(BGRA_SUPPORT);
     devices();
-    measure_end("d2ddevice");
+    device_end();
+    target_end("d2ddevice");
     ExitProcess(42);
 }
