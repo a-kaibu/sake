@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9init.golden): 大きさ 0・16384 より大きい一辺・段の多すぎる数・使えない形式・MANAGED の動的なテクスチャ・DEFAULT で
 //! ないか動的な描く先のテクスチャは D3DERR_INVALIDCALL で出力先に NULL を書く。段の数 0 は 1x1 までの全ての段。画素は 0 で始まる。
 
+use crate::win::args::{ComObject, D3dFormat, D3dPool, Flags, Index, Number};
 use std::rc::Rc;
 
 use super::bits::{A8R8G8B8, X8R8G8B8, full_chain, level_size};
@@ -178,20 +179,20 @@ fn build_levels(ctx: &mut Ctx<'_, '_, D3d9>, shapes: &[Shape]) -> Result<(Option
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, [u32; 9]) -> Result<Reply, End>)]
-pub(super) fn create_texture(ctx: &mut Ctx<'_, '_, D3d9>, [this, width, height, levels, usage, format, pool, out, shared]: [u32; 9]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number, Number, Number, Flags, D3dFormat, D3dPool, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, width, height, levels, usage, format, pool, out, shared): (ComObject, Number, Number, Number, Flags, D3dFormat, D3dPool, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateTexture";
-    ctx.dll().device(API, this)?;
-    if shared != 0 {
+    ctx.dll().device(API, this.0)?;
+    if shared.get() != 0 {
         return Err(unsupported(API, D3d9Case::SharedHandle));
     }
-    let shape = Shape { format, usage, pool, width, height };
-    let Some(shapes) = planned(API, Request { shape, levels })? else {
-        put_words(ctx, API, out, &[0])?;
+    let shape = Shape { format: format.0, usage: usage.0, pool: pool.0, width: width.0, height: height.0 };
+    let Some(shapes) = planned(API, Request { shape, levels: levels.0 })? else {
+        put_words(ctx, API, out.get(), &[0])?;
         return Ok(Reply::Return(INVALIDCALL));
     };
     let (memory, levels) = build_levels(ctx, &shapes)?;
-    give_child(ctx, API, this, Kind::Texture(Texture { device: this, memory, levels, dirty: Dirty::all(shape.bounds()), lod: 0, filter: LINEAR, shown: Rc::default() }), out)
+    give_child(ctx, API, this.0, Kind::Texture(Texture { device: this.0, memory, levels, dirty: Dirty::all(shape.bounds()), lod: 0, filter: LINEAR, shown: Rc::default() }), out.get())
 }
 
 /// IDirect3DTexture9::GetType — D3DRTYPE_TEXTURE。
@@ -203,9 +204,9 @@ pub(super) fn create_texture(ctx: &mut Ctx<'_, '_, D3d9>, [this, width, height, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn texture_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().texture("IDirect3DTexture9::GetType", this)?;
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn texture_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    ctx.dll().texture("IDirect3DTexture9::GetType", this.0)?;
     Ok(Reply::Return(TYPE_TEXTURE))
 }
 
@@ -218,9 +219,9 @@ pub(super) fn texture_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Resu
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_level_count(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    let levels = ctx.dll().texture("IDirect3DTexture9::GetLevelCount", this)?.levels.len();
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_level_count(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let levels = ctx.dll().texture("IDirect3DTexture9::GetLevelCount", this.0)?.levels.len();
     Ok(Reply::Return(u32::try_from(levels).map_err(|_| state("テクスチャの段の数"))?))
 }
 
@@ -233,13 +234,13 @@ pub(super) fn get_level_count(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_level_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_level_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DTexture9::GetLevelDesc";
-    let Some(desc) = ctx.dll().texture(API, this)?.image(crate::guest::host_len(level)).map(Image::desc) else {
+    let Some(desc) = ctx.dll().texture(API, this.0)?.image(crate::guest::host_len(level.0)).map(Image::desc) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
-    put_words(ctx, API, out, &desc)?;
+    put_words(ctx, API, out.get(), &desc)?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -252,25 +253,25 @@ pub(super) fn get_level_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out): (u
 /// - 失敗: 変えうる ctx — 面を作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_surface_level(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_surface_level(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DTexture9::GetSurfaceLevel";
-    let level = crate::guest::host_len(level);
-    let Some(known) = ctx.dll().texture(API, this)?.levels.get(level).map(|level| level.surface) else {
-        put_words(ctx, API, out, &[0])?;
+    let level = crate::guest::host_len(level.0);
+    let Some(known) = ctx.dll().texture(API, this.0)?.levels.get(level).map(|level| level.surface) else {
+        put_words(ctx, API, out.get(), &[0])?;
         return Ok(Reply::Return(INVALIDCALL));
     };
     let surface = if let Some(surface) = known {
         surface
     } else {
-        let made = new_object(ctx, 0, Kind::Surface(Surface::Level { texture: this, level }))?;
-        if let Some(level) = ctx.dll_mut().texture_mut(API, this)?.levels.get_mut(level) {
+        let made = new_object(ctx, 0, Kind::Surface(Surface::Level { texture: this.0, level }))?;
+        if let Some(level) = ctx.dll_mut().texture_mut(API, this.0)?.levels.get_mut(level) {
             level.surface = Some(made);
         }
         made
     };
     retain(ctx.dll_mut(), API, surface)?;
-    put_words(ctx, API, out, &[surface])?;
+    put_words(ctx, API, out.get(), &[surface])?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -296,11 +297,11 @@ fn level_spot(d3d: &D3d9, api: &'static str, this: u32, level: u32) -> Result<Op
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn lock_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out, rect, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, Va, Flags)) -> Result<Reply, End>)]
+pub(super) fn lock_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out, rect, flags): (ComObject, Index, Va, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DTexture9::LockRect";
-    match level_spot(ctx.dll(), API, this, level)? {
-        Some(spot) => Ok(Reply::Return(lock_image(ctx, API, spot, out, rect, flags)?)),
+    match level_spot(ctx.dll(), API, this.0, level.0)? {
+        Some(spot) => Ok(Reply::Return(lock_image(ctx, API, spot, out.get(), rect.get(), flags.0)?)),
         None => Ok(Reply::Return(INVALIDCALL)),
     }
 }
@@ -314,10 +315,10 @@ pub(super) fn lock_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out, rect,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn unlock_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, level): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index)) -> Result<Reply, End>)]
+pub(super) fn unlock_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, level): (ComObject, Index)) -> Result<Reply, End> {
     const API: &str = "IDirect3DTexture9::UnlockRect";
-    match level_spot(ctx.dll(), API, this, level)? {
+    match level_spot(ctx.dll(), API, this.0, level.0)? {
         Some(spot) => Ok(Reply::Return(unlock_image(ctx.dll_mut(), API, spot)?)),
         None => Ok(Reply::Return(INVALIDCALL)),
     }

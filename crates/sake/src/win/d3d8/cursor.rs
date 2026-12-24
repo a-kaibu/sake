@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8cursor.golden): 印は 32x32 の user32 のカーソルで、見せることは SetCursor で据えること、隠すことは SetCursor(NULL)。
 //! 絵は一番近いテクセルで 32x32 に写し、アルファが 0xFF の画素だけが見える。
 
+use crate::win::args::{Bool32, ComObject, Coord, Flags};
 use super::adapter::DISPLAY_MODE;
 use super::image::{POOL_SYSTEMMEM, Shape, Spot, load, store};
 use super::needs::{current_cursor, destroy_cursor, insert_cursor, point_at, screen, select_cursor};
@@ -80,17 +81,17 @@ fn named(ctx: &Ctx<'_, '_, D3d8>, api: &'static str, this: u32, surface: u32) ->
 /// - 失敗: 変えうる ctx — 絵を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, surface): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Coord, Coord, ComObject)) -> Result<Reply, End>)]
+pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, surface): (ComObject, Coord, Coord, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetCursorProperties";
-    let Some(shape) = named(ctx, API, this, surface)? else { return Ok(Reply::Return(INVALIDCALL)) };
+    let Some(shape) = named(ctx, API, this.0, surface.0)? else { return Ok(Reply::Return(INVALIDCALL)) };
     let made = if shape.format == A8R8G8B8 {
-        let texels: Vec<u32> = load(ctx, API, Spot::Object(surface))?.as_chunks::<4>().0.iter().map(|texel| u32::from_le_bytes(*texel)).collect();
-        picture(&texels, (shape.width, shape.height), (x, y))
+        let texels: Vec<u32> = load(ctx, API, Spot::Object(surface.0))?.as_chunks::<4>().0.iter().map(|texel| u32::from_le_bytes(*texel)).collect();
+        picture(&texels, (shape.width, shape.height), (x.0, y.0))
     } else {
         None
     };
-    let before = ctx.dll().device(API, this)?.cursor;
+    let before = ctx.dll().device(API, this.0)?.cursor;
     let after = made.map(|cursor| insert_cursor(ctx, API, cursor)).transpose()?;
     if after.is_some() && before.is_some() && current_cursor(ctx) == before {
         select_cursor(ctx, after);
@@ -98,7 +99,7 @@ pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, su
     if let Some(before) = before {
         destroy_cursor(ctx, before);
     }
-    ctx.dll_mut().device_mut(API, this)?.cursor = after;
+    ctx.dll_mut().device_mut(API, this.0)?.cursor = after;
     Ok(Reply::Return(if after.is_some() { D3D_OK } else { INVALIDCALL }))
 }
 
@@ -111,11 +112,11 @@ pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, su
 /// - 失敗: 変えうる ctx — カーソルを動かす途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_cursor_position(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, _flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Coord, Coord, Flags)) -> Result<Reply, End>)]
+pub(super) fn set_cursor_position(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, _flags): (ComObject, Coord, Coord, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetCursorPosition";
-    if ctx.dll().device(API, this)?.cursor.is_some() {
-        point_at(ctx, (x.cast_signed(), y.cast_signed()))?;
+    if ctx.dll().device(API, this.0)?.cursor.is_some() {
+        point_at(ctx, (x.0.cast_signed(), y.0.cast_signed()))?;
     }
     Ok(Reply::Return(0))
 }
@@ -129,15 +130,15 @@ pub(super) fn set_cursor_position(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, _fla
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d8>, (this, show): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Bool32)) -> Result<Reply, End>)]
+pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d8>, (this, show): (ComObject, Bool32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::ShowCursor";
-    let cursor = ctx.dll().device(API, this)?.cursor;
+    let cursor = ctx.dll().device(API, this.0)?.cursor;
     if cursor.is_none() {
         return Ok(Reply::Return(0));
     }
     let was = current_cursor(ctx) == cursor;
-    select_cursor(ctx, cursor.filter(|_| show != 0));
+    select_cursor(ctx, cursor.filter(|_| show.0 != 0));
     Ok(Reply::Return(u32::from(was)))
 }
 
@@ -150,16 +151,16 @@ pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d8>, (this, show): (u32, u32))
 /// - 失敗: 変えうる ctx — 画素を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_front_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, surface): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ComObject)) -> Result<Reply, End>)]
+pub(super) fn get_front_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, surface): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetFrontBuffer";
-    let Some(shape) = named(ctx, API, this, surface)? else { return Ok(Reply::Return(INVALIDCALL)) };
+    let Some(shape) = named(ctx, API, this.0, surface.0)? else { return Ok(Reply::Return(INVALIDCALL)) };
     let [width, height, ..] = DISPLAY_MODE;
     if shape.pool < POOL_SYSTEMMEM || shape.format != A8R8G8B8 || shape.width < width || shape.height < height {
         return Ok(Reply::Return(INVALIDCALL));
     }
     let shown = screen(ctx, (width, height));
-    let mut pixels = load(ctx, API, Spot::Object(surface))?;
+    let mut pixels = load(ctx, API, Spot::Object(surface.0))?;
     let (pitch, _) = shape.rows()?;
     let rows = pixels.chunks_exact_mut(host_len(pitch).max(1)).zip(shown.chunks_exact(host_len(width.saturating_mul(4)).max(1)));
     for (to, from) in rows {
@@ -167,6 +168,6 @@ pub(super) fn get_front_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, surface): (u3
             (*blue, *green, *red, *alpha) = (*b, *g, *r, 0xFF);
         }
     }
-    store(ctx, API, Spot::Object(surface), pixels)?;
+    store(ctx, API, Spot::Object(surface.0), pixels)?;
     Ok(Reply::Return(D3D_OK))
 }

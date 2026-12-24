@@ -3,6 +3,9 @@
 //! 実機 (guest/d3d8init.golden): 窓の装置は大きさ 0 を描く窓のクライアント領域にするが、書き戻すのは裏の面の数だけ。D3DCAPS8 は振る舞いの
 //! 旗で変わる ([`super::adapter::device_caps`])。x87 の精度は D3DCREATE_FPU_PRESERVE が無ければ単精度になり、装置を消しても戻らない。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, Flags, Index, ValueType};
+use crate::win::user32::Hwnd;
 use std::collections::BTreeMap;
 
 use super::adapter::{DISPLAY_MODE, device_caps};
@@ -114,42 +117,42 @@ pub(super) fn equip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, f
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d8>, (this, adapter, kind, focus, flags, present, out): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, ValueType, Hwnd, Flags, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d8>, (this, adapter, kind, focus, flags, present, out): (ComObject, Index, ValueType, Hwnd, Flags, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3D8::CreateDevice";
-    ctx.dll().factory(API, this)?;
-    if adapter != 0 || !matches!(kind, 1 | 2) {
-        return refuse(ctx, API, None, present, out);
+    ctx.dll().factory(API, this.0)?;
+    if adapter.0 != 0 || !matches!(kind.0, 1 | 2) {
+        return refuse(ctx, API, None, present.get(), out.get());
     }
-    match behavior(flags) {
+    match behavior(flags.0) {
         Behavior::Accepted => {}
-        Behavior::Refused => return refuse(ctx, API, None, present, out),
+        Behavior::Refused => return refuse(ctx, API, None, present.get(), out.get()),
         Behavior::Impure => {
             ctx.set_last_error(WinError::SUCCESS)?;
-            return refuse(ctx, API, None, present, out);
+            return refuse(ctx, API, None, present.get(), out.get());
         }
     }
-    if flags & !BEHAVIORS != 0 {
+    if flags.0 & !BEHAVIORS != 0 {
         return Err(unsupported(API, D3d8Case::DeviceBehavior));
     }
-    let words: [u32; PRESENT] = get_words(ctx, API, present)?;
+    let words: [u32; PRESENT] = get_words(ctx, API, present.get())?;
     let frame = match settle(words, Purpose::Device).map_err(|case| unsupported(API, case))? {
         Verdict::Accepted(frame) => frame,
-        Verdict::Refused => return refuse(ctx, API, None, present, out),
+        Verdict::Refused => return refuse(ctx, API, None, present.get(), out.get()),
         Verdict::Corrected(count) => {
             ctx.set_last_error(WinError::ACCESS_DENIED)?;
-            return refuse(ctx, API, Some(count), present, out);
+            return refuse(ctx, API, Some(count), present.get(), out.get());
         }
     };
-    let device = Device { factory: this, creation: [adapter, kind, focus, flags], ..Device::default() };
-    let made = new_object(ctx, 1, Some(this), Kind::Device(Box::new(device)))?;
+    let device = Device { factory: this.0, creation: [adapter.0, kind.0, focus.0, flags.0], ..Device::default() };
+    let made = new_object(ctx, 1, Some(this.0), Kind::Device(Box::new(device)))?;
     equip(ctx, API, made, frame, Values::new())?;
-    if flags & FPU_PRESERVE == 0 {
+    if flags.0 & FPU_PRESERVE == 0 {
         super::needs::use_single_precision(ctx)?;
     }
     ctx.set_last_error(WinError::ACCESS_DENIED)?;
-    put_count(ctx, API, present, frame.count)?;
-    put_words(ctx, API, out, &[made])?;
+    put_count(ctx, API, present.get(), frame.count)?;
+    put_words(ctx, API, out.get(), &[made])?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -162,14 +165,14 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d8>, (this, adapter, kind, f
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_direct3d(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_direct3d(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetDirect3D";
-    let factory = ctx.dll().device(API, this)?.factory;
-    if out == 0 {
+    let factory = ctx.dll().device(API, this.0)?.factory;
+    if out.get() == 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    give(ctx, API, factory, out)
+    give(ctx, API, factory, out.get())
 }
 
 /// IDirect3DDevice8::GetDeviceCaps。
@@ -181,12 +184,12 @@ pub(super) fn get_direct3d(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32))
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_device_caps(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_device_caps(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetDeviceCaps";
-    let [_, kind, _, flags] = ctx.dll().device(API, this)?.creation;
+    let [_, kind, _, flags] = ctx.dll().device(API, this.0)?.creation;
     let caps = device_caps(kind, flags).ok_or(unsupported(API, D3d8Case::DeviceBehavior))?;
-    put_words(ctx, API, out, &caps)?;
+    put_words(ctx, API, out.get(), &caps)?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -199,11 +202,11 @@ pub(super) fn get_device_caps(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetDisplayMode";
-    ctx.dll().device(API, this)?;
-    put_words(ctx, API, out, &DISPLAY_MODE)?;
+    ctx.dll().device(API, this.0)?;
+    put_words(ctx, API, out.get(), &DISPLAY_MODE)?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -216,10 +219,10 @@ pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_creation_parameters(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_creation_parameters(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetCreationParameters";
-    let creation = ctx.dll().device(API, this)?.creation;
-    put_words(ctx, API, out, &creation)?;
+    let creation = ctx.dll().device(API, this.0)?.creation;
+    put_words(ctx, API, out.get(), &creation)?;
     Ok(Reply::Return(D3D_OK))
 }

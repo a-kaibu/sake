@@ -4,6 +4,7 @@
 //! 収まるときだけ写す。ColorFill は描く先にできる面と CreateOffscreenPlainSurface の DEFAULT の面だけを、視野に関わらず塗る。他の組は
 //! D3DERR_INVALIDCALL で何も変えない。
 
+use crate::win::args::{Color, ComObject};
 use std::rc::Rc;
 
 use kome::ProcessId;
@@ -223,19 +224,18 @@ pub(super) fn placed(corner: [i32; 2], size: [u32; 2], shape: Shape) -> Option<[
 /// - 失敗: 変えうる ctx — 画素を写す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn update_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, rect, to, point): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ComObject, Va, ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn update_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, rect, to, point): (ComObject, ComObject, Va, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::UpdateSurface";
-    ctx.dll().device(API, this)?;
-    let (source, target) = (ctx.dll().image(API, from)?, ctx.dll().image(API, to)?);
+    let (source, target) = ctx.dll().copied_images(API, this.0, (from, to))?;
     let (shape, into, idle, base) = (source.shape, target.shape, source.idle() && target.idle(), source.memory());
     if (shape.pool, into.pool) != (POOL_SYSTEMMEM, POOL_DEFAULT) || shape.format != into.format {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let Some(part) = part_of(ctx, API, rect, shape)? else {
+    let Some(part) = part_of(ctx, API, rect.get(), shape)? else {
         return Ok(Reply::Return(INVALIDCALL));
     };
-    let corner = if point == 0 { [0, 0] } else { get_words::<2>(ctx, API, point)?.map(u32::cast_signed) };
+    let corner = if point.get() == 0 { [0, 0] } else { get_words::<2>(ctx, API, point.get())?.map(u32::cast_signed) };
     let Some(corner) = placed(corner, extent(part), into) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
@@ -243,7 +243,7 @@ pub(super) fn update_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, rect, to,
         return Err(unsupported(API, D3d9Case::CopyHeld));
     }
     let base = base.ok_or(state("SYSTEMMEM の面の画素がゲストのメモリに無い"))?;
-    copy_part(ctx, API, Source { shape, base, part }, Spot::Surface(to), corner)?;
+    copy_part(ctx, API, Source { shape, base, part }, Spot::Surface(to.0), corner)?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -256,33 +256,33 @@ pub(super) fn update_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, rect, to,
 /// - 失敗: 変えうる ctx — 画素を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn color_fill(ctx: &mut Ctx<'_, '_, D3d9>, (this, surface, rect, color): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ComObject, Va, Color)) -> Result<Reply, End>)]
+pub(super) fn color_fill(ctx: &mut Ctx<'_, '_, D3d9>, (this, surface, rect, color): (ComObject, ComObject, Va, Color)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::ColorFill";
-    ctx.dll().device(API, this)?;
-    match ctx.dll().class(API, surface)? {
+    ctx.dll().device(API, this.0)?;
+    match ctx.dll().class(API, surface.0)? {
         Class::Target | Class::Plain => {}
         Class::Depth => return Err(unsupported(API, D3d9Case::FillShape)),
         Class::Texture | Class::Memory => return Ok(Reply::Return(INVALIDCALL)),
     }
-    let image = ctx.dll().image(API, surface)?;
+    let image = ctx.dll().image(API, surface.0)?;
     let (shape, idle) = (image.shape, image.idle());
-    let Some(part) = part_of(ctx, API, rect, shape)? else {
+    let Some(part) = part_of(ctx, API, rect.get(), shape)? else {
         return Ok(Reply::Return(INVALIDCALL));
     };
     if !idle {
         return Err(unsupported(API, D3d9Case::CopyHeld));
     }
-    match &mut ctx.dll_mut().image_mut(API, surface)?.pixels {
+    match &mut ctx.dll_mut().image_mut(API, surface.0)?.pixels {
         Pixels::Host(drawing) => {
-            drawing.fill(part, color);
+            drawing.fill(part, color.0);
             return Ok(Reply::Return(D3D_OK));
         }
         Pixels::Guest(_) => {}
         Pixels::Depth(_) => return Err(state("塗る面が深度の面")),
     }
     let filled = Shape { width: extent(part)[0], ..shape };
-    let rows = color.to_le_bytes().repeat(host_len(filled.bytes()?) / 4);
-    paste(ctx, API, surface, part, &rows, filled.pitch()?)?;
+    let rows = color.0.to_le_bytes().repeat(host_len(filled.bytes()?) / 4);
+    paste(ctx, API, surface.0, part, &rows, filled.pitch()?)?;
     Ok(Reply::Return(D3D_OK))
 }

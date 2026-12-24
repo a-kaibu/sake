@@ -6,6 +6,7 @@
 //! - テクスチャの段の面と立体の段の参照は、テクスチャの参照そのもの。
 //! - 装置が消えると、装置を持ち主とする物が全て消える。
 
+use crate::win::args::ComObject;
 use std::collections::BTreeMap;
 
 use kome::Resource;
@@ -563,9 +564,9 @@ fn destroy(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Result<
 /// - 失敗: 変えうる ctx — オブジェクトを引けずに止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(retain(ctx.dll_mut(), "IUnknown::AddRef", this)?))
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(Reply::Return(retain(ctx.dll_mut(), "IUnknown::AddRef", this.0)?))
 }
 
 /// IUnknown::Release。
@@ -577,7 +578,7 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) -> Result<Re
 /// - 失敗: 変えうる ctx — 0 になった物を消す途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn release(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(drop_reference(ctx, "IUnknown::Release", this)?))
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn release(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(Reply::Return(drop_reference(ctx, "IUnknown::Release", this.0)?))
 }

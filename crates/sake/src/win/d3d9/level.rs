@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9own.golden): SetLOD は、段を自動で作らない MANAGED のテクスチャだけが覚える。SetAutoGenFilterType は、段を自動で
 //! 作らないテクスチャでも点・線形・異方の三つを覚える。
 
+use crate::win::args::{ComObject, Flags, Number};
 use super::image::POOL_MANAGED;
 use super::texture::USAGE_AUTOGEN;
 use super::{D3D_OK, D3d9, INVALIDCALL};
@@ -21,14 +22,14 @@ use crate::win::state;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_lod(ctx: &mut Ctx<'_, '_, D3d9>, (this, lod): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number)) -> Result<Reply, End>)]
+pub(super) fn set_lod(ctx: &mut Ctx<'_, '_, D3d9>, (this, lod): (ComObject, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DTexture9::SetLOD";
-    let images = ctx.dll().texture(API, this)?.images();
+    let images = ctx.dll().texture(API, this.0)?.images();
     let shape = images.first().ok_or(state("段の無いテクスチャ"))?.shape;
     let last = len32(images.len()).ok_or(state("テクスチャの段の数"))?.saturating_sub(1);
-    let next = if shape.pool == POOL_MANAGED && shape.usage & USAGE_AUTOGEN == 0 { lod.min(last) } else { 0 };
-    let kept = &mut ctx.dll_mut().texture_mut(API, this)?.lod;
+    let next = if shape.pool == POOL_MANAGED && shape.usage & USAGE_AUTOGEN == 0 { lod.0.min(last) } else { 0 };
+    let kept = &mut ctx.dll_mut().texture_mut(API, this.0)?.lod;
     Ok(Reply::Return(std::mem::replace(kept, next)))
 }
 
@@ -41,9 +42,9 @@ pub(super) fn set_lod(ctx: &mut Ctx<'_, '_, D3d9>, (this, lod): (u32, u32)) -> R
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_lod(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().texture("IDirect3DTexture9::GetLOD", this)?.lod))
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_lod(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(Reply::Return(ctx.dll().texture("IDirect3DTexture9::GetLOD", this.0)?.lod))
 }
 
 /// IDirect3DBaseTexture9::SetAutoGenFilterType。
@@ -55,13 +56,13 @@ pub(super) fn get_lod(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Re
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_auto_gen_filter_type(ctx: &mut Ctx<'_, '_, D3d9>, (this, filter): (u32, u32)) -> Result<Reply, End> {
-    let texture = ctx.dll_mut().texture_mut("IDirect3DTexture9::SetAutoGenFilterType", this)?;
-    if !matches!(filter, 1..=3) {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Flags)) -> Result<Reply, End>)]
+pub(super) fn set_auto_gen_filter_type(ctx: &mut Ctx<'_, '_, D3d9>, (this, filter): (ComObject, Flags)) -> Result<Reply, End> {
+    let texture = ctx.dll_mut().texture_mut("IDirect3DTexture9::SetAutoGenFilterType", this.0)?;
+    if !matches!(filter.0, 1..=3) {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    texture.filter = filter;
+    texture.filter = filter.0;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -74,9 +75,9 @@ pub(super) fn set_auto_gen_filter_type(ctx: &mut Ctx<'_, '_, D3d9>, (this, filte
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_auto_gen_filter_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().texture("IDirect3DTexture9::GetAutoGenFilterType", this)?.filter))
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_auto_gen_filter_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(Reply::Return(ctx.dll().texture("IDirect3DTexture9::GetAutoGenFilterType", this.0)?.filter))
 }
 
 /// IDirect3DBaseTexture9::GenerateMipSubLevels — 自動で作る段は見えず、描くときは一番大きい段だけを使う。
@@ -88,8 +89,8 @@ pub(super) fn get_auto_gen_filter_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn generate_mip_sub_levels(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().texture("IDirect3DTexture9::GenerateMipSubLevels", this)?;
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn generate_mip_sub_levels(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    ctx.dll().texture("IDirect3DTexture9::GenerateMipSubLevels", this.0)?;
     Ok(Reply::Return(0))
 }

@@ -17,6 +17,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::ComObject;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
 use crate::win::d3d::Guid;
@@ -388,6 +389,13 @@ impl D3d9 {
         Ok(texture)
     }
 
+    /// 装置 `device` の写しの元と先のテクスチャ。
+    #[flux_rs::spec(fn(&Self, &str, u32, (ComObject, ComObject)) -> Result<(&Texture, &Texture), End>)]
+    pub(super) fn copied_textures(&self, api: &'static str, device: u32, (from, to): (ComObject, ComObject)) -> Result<(&Texture, &Texture), End> {
+        self.device(api, device)?;
+        Ok((self.texture(api, from.0)?, self.texture(api, to.0)?))
+    }
+
     /// [`D3d9::texture`] の書き換えられる形。
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Texture, End>)]
     pub(super) fn texture_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Texture, End> {
@@ -510,6 +518,13 @@ impl D3d9 {
             Kind::Surface(Surface::Level { .. } | Surface::Back { .. } | Surface::Own { .. }) => Ok(None),
             Kind::Factory | Kind::Device(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) => Err(unsupported(api, D3d9Case::NotSurface)),
         }
+    }
+
+    /// 装置 `device` の写しの元と先の面の中身。
+    #[flux_rs::spec(fn(&Self, &str, u32, (ComObject, ComObject)) -> Result<(&Image, &Image), End>)]
+    pub(super) fn copied_images(&self, api: &'static str, device: u32, (from, to): (ComObject, ComObject)) -> Result<(&Image, &Image), End> {
+        self.device(api, device)?;
+        Ok((self.image(api, from.0)?, self.image(api, to.0)?))
     }
 
     /// 面 `this` の中身。テクスチャの段の面はテクスチャの段の中身。

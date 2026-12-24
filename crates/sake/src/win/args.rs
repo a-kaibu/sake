@@ -287,6 +287,12 @@ word_args! {
     CharByte,
     /// 頼む優先度の番号。
     PriorityNumber,
+    /// Direct3D の形式の番号 (D3DFORMAT)。
+    D3dFormat,
+    /// Direct3D の置き場所の番号 (D3DPOOL)。
+    D3dPool,
+    /// Direct3D 8 のシェーダの番号。
+    ShaderNumber,
     /// Direct3D の状態の塊の番号。
     StateBlockNumber,
     /// 仮想キーの番号。

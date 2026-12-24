@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8state.golden): 頂点シェーダーの番号は 3 からの奇数、画素シェーダーは 1 からの数で、どちらも空いている最も小さい物。
 //! SetVertexShader の偶数は頂点の形 (D3DFVF_*) で、どの値も受ける。据えているシェーダーを消すと 0 に戻る。
 
+use crate::win::args::{ComObject, DataLength, Flags, Index, ShaderNumber};
 use super::block::lowest_free;
 use super::device::Device;
 use super::image::{get_words, put_words};
@@ -106,25 +107,25 @@ fn accepted<T>(api: &'static str, checked: Result<T, Fault>) -> Result<Option<T>
 /// - 失敗: 変えうる ctx — シェーダーを足した後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_vertex_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, declaration, function, out, usage): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va, Va, Flags)) -> Result<Reply, End>)]
+pub(super) fn create_vertex_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, declaration, function, out, usage): (ComObject, Va, Va, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CreateVertexShader";
-    ctx.dll().device(API, this)?;
-    if !USAGES.contains(&usage) {
+    ctx.dll().device(API, this.0)?;
+    if !USAGES.contains(&usage.0) {
         return Err(unsupported(API, D3d8Case::ShaderToken));
     }
-    let declaration = read_tokens(ctx, API, declaration, DECLARATION_END, declaration_tail)?;
-    let function = if function == 0 { Vec::new() } else { read_tokens(ctx, API, function, CODE_END, code_tail)? };
+    let declaration = read_tokens(ctx, API, declaration.get(), DECLARATION_END, declaration_tail)?;
+    let function = if function.get() == 0 { Vec::new() } else { read_tokens(ctx, API, function.get(), CODE_END, code_tail)? };
     let Some(declared) = accepted(API, parse_declaration(&declaration))? else {
         return Ok(Reply::Return(INVALIDCALL));
     };
     if !function.is_empty() && accepted(API, check_vertex_code(&function, declared.inputs))?.is_none() {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let shaders = &mut ctx.dll_mut().device_mut(API, this)?.vertex_shaders;
+    let shaders = &mut ctx.dll_mut().device_mut(API, this.0)?.vertex_shaders;
     let handle = lowest_free(shaders, 3, 2).ok_or(End::Limit(kome::Resource::Objects))?;
     shaders.insert(handle, VertexShader { declaration, function, constants: declared.constants });
-    put_words(ctx, API, out, &[handle])?;
+    put_words(ctx, API, out.get(), &[handle])?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -137,17 +138,17 @@ pub(super) fn create_vertex_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, declarati
 /// - 失敗: 変えうる ctx — 番号を据えた後で定数を置く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_vertex_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ShaderNumber)) -> Result<Reply, End>)]
+pub(super) fn set_vertex_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle): (ComObject, ShaderNumber)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetVertexShader";
-    let device = ctx.dll().device(API, this)?;
-    if !device.shader_exists(Key::VertexShader, handle) {
+    let device = ctx.dll().device(API, this.0)?;
+    if !device.shader_exists(Key::VertexShader, handle.0) {
         return Err(unsupported(API, D3d8Case::ShaderHandle));
     }
-    let constants = device.vertex_shaders.get(&handle).map_or_else(Vec::new, |shader| shader.constants.clone());
-    set_value(ctx, API, this, Key::VertexShader, vec![handle])?;
+    let constants = device.vertex_shaders.get(&handle.0).map_or_else(Vec::new, |shader| shader.constants.clone());
+    set_value(ctx, API, this.0, Key::VertexShader, vec![handle.0])?;
     for (register, value) in constants {
-        set_value(ctx, API, this, Key::VertexConstant(register), value.to_vec())?;
+        set_value(ctx, API, this.0, Key::VertexConstant(register), value.to_vec())?;
     }
     Ok(Reply::Return(D3D_OK))
 }
@@ -177,10 +178,10 @@ fn give_word(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, key: Key
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_vertex_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_vertex_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetVertexShader";
-    give_word(ctx, API, this, Key::VertexShader, out)
+    give_word(ctx, API, this.0, Key::VertexShader, out.get())
 }
 
 /// 装置 `this` の据えている番号 `key` が `handle` なら 0 に戻す。
@@ -210,13 +211,13 @@ fn unset(d3d: &mut D3d8, api: &'static str, this: u32, key: Key, handle: u32) ->
 /// - 失敗: 変えうる ctx — 番号を空けた後で装置を引けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn delete_vertex_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ShaderNumber)) -> Result<Reply, End>)]
+pub(super) fn delete_vertex_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle): (ComObject, ShaderNumber)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::DeleteVertexShader";
-    if ctx.dll_mut().device_mut(API, this)?.vertex_shaders.remove(&handle).is_none() {
+    if ctx.dll_mut().device_mut(API, this.0)?.vertex_shaders.remove(&handle.0).is_none() {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    unset(ctx.dll_mut(), API, this, Key::VertexShader, handle)?;
+    unset(ctx.dll_mut(), API, this.0, Key::VertexShader, handle.0)?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -264,11 +265,11 @@ fn vertex_shader<'a>(d3d: &'a D3d8, api: &'static str, this: u32, handle: u32) -
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_vertex_shader_declaration(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle, data, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ShaderNumber, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_vertex_shader_declaration(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle, data, size): (ComObject, ShaderNumber, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetVertexShaderDeclaration";
-    let words = vertex_shader(ctx.dll(), API, this, handle)?.declaration.clone();
-    give_tokens(ctx, API, &words, data, size)
+    let words = vertex_shader(ctx.dll(), API, this.0, handle.0)?.declaration.clone();
+    give_tokens(ctx, API, &words, data.get(), size.0)
 }
 
 /// IDirect3DDevice8::GetVertexShaderFunction。
@@ -280,11 +281,11 @@ pub(super) fn get_vertex_shader_declaration(ctx: &mut Ctx<'_, '_, D3d8>, (this, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_vertex_shader_function(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle, data, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ShaderNumber, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_vertex_shader_function(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle, data, size): (ComObject, ShaderNumber, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetVertexShaderFunction";
-    let words = vertex_shader(ctx.dll(), API, this, handle)?.function.clone();
-    give_tokens(ctx, API, &words, data, size)
+    let words = vertex_shader(ctx.dll(), API, this.0, handle.0)?.function.clone();
+    give_tokens(ctx, API, &words, data.get(), size.0)
 }
 
 /// シェーダーの定数の並び。
@@ -348,10 +349,10 @@ fn give_constants(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, ban
 /// - 失敗: 変えうる ctx — 途中まで据えて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_vertex_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, first, data, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_vertex_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, first, data, count): (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetVertexShaderConstant";
-    set_constants(ctx, API, this, &VERTEX_BANK, (first, data, count))
+    set_constants(ctx, API, this.0, &VERTEX_BANK, (first.0, data.get(), count.0))
 }
 
 /// IDirect3DDevice8::GetVertexShaderConstant。
@@ -363,10 +364,10 @@ pub(super) fn set_vertex_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, fir
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_vertex_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, first, out, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_vertex_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, first, out, count): (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetVertexShaderConstant";
-    give_constants(ctx, API, this, &VERTEX_BANK, (first, out, count))
+    give_constants(ctx, API, this.0, &VERTEX_BANK, (first.0, out.get(), count.0))
 }
 
 /// IDirect3DDevice8::CreatePixelShader。
@@ -378,18 +379,18 @@ pub(super) fn get_vertex_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, fir
 /// - 失敗: 変えうる ctx — シェーダーを足した後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, function, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, function, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CreatePixelShader";
-    ctx.dll().device(API, this)?;
-    let function = read_tokens(ctx, API, function, CODE_END, code_tail)?;
+    ctx.dll().device(API, this.0)?;
+    let function = read_tokens(ctx, API, function.get(), CODE_END, code_tail)?;
     if accepted(API, check_pixel_code(&function))?.is_none() {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let shaders = &mut ctx.dll_mut().device_mut(API, this)?.pixel_shaders;
+    let shaders = &mut ctx.dll_mut().device_mut(API, this.0)?.pixel_shaders;
     let handle = lowest_free(shaders, 1, 1).ok_or(End::Limit(kome::Resource::Objects))?;
     shaders.insert(handle, function);
-    put_words(ctx, API, out, &[handle])?;
+    put_words(ctx, API, out.get(), &[handle])?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -402,13 +403,13 @@ pub(super) fn create_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, function, 
 /// - 失敗: 変えうる ctx — 状態を据える途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ShaderNumber)) -> Result<Reply, End>)]
+pub(super) fn set_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle): (ComObject, ShaderNumber)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetPixelShader";
-    if !ctx.dll().device(API, this)?.shader_exists(Key::PixelShader, handle) {
+    if !ctx.dll().device(API, this.0)?.shader_exists(Key::PixelShader, handle.0) {
         return Err(unsupported(API, D3d8Case::ShaderHandle));
     }
-    set_value(ctx, API, this, Key::PixelShader, vec![handle])?;
+    set_value(ctx, API, this.0, Key::PixelShader, vec![handle.0])?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -421,10 +422,10 @@ pub(super) fn set_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle): (u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetPixelShader";
-    give_word(ctx, API, this, Key::PixelShader, out)
+    give_word(ctx, API, this.0, Key::PixelShader, out.get())
 }
 
 /// IDirect3DDevice8::DeletePixelShader。
@@ -436,13 +437,13 @@ pub(super) fn get_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u
 /// - 失敗: 変えうる ctx — 番号を空けた後で装置を引けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn delete_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ShaderNumber)) -> Result<Reply, End>)]
+pub(super) fn delete_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle): (ComObject, ShaderNumber)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::DeletePixelShader";
-    if ctx.dll_mut().device_mut(API, this)?.pixel_shaders.remove(&handle).is_none() {
+    if ctx.dll_mut().device_mut(API, this.0)?.pixel_shaders.remove(&handle.0).is_none() {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    unset(ctx.dll_mut(), API, this, Key::PixelShader, handle)?;
+    unset(ctx.dll_mut(), API, this.0, Key::PixelShader, handle.0)?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -455,11 +456,11 @@ pub(super) fn delete_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle): (
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_shader_function(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle, data, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ShaderNumber, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_pixel_shader_function(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle, data, size): (ComObject, ShaderNumber, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetPixelShaderFunction";
-    let words = ctx.dll().device(API, this)?.pixel_shaders.get(&handle).cloned().ok_or(unsupported(API, D3d8Case::ShaderHandle))?;
-    give_tokens(ctx, API, &words, data, size)
+    let words = ctx.dll().device(API, this.0)?.pixel_shaders.get(&handle.0).cloned().ok_or(unsupported(API, D3d8Case::ShaderHandle))?;
+    give_tokens(ctx, API, &words, data.get(), size.0)
 }
 
 /// IDirect3DDevice8::SetPixelShaderConstant。
@@ -471,10 +472,10 @@ pub(super) fn get_pixel_shader_function(ctx: &mut Ctx<'_, '_, D3d8>, (this, hand
 /// - 失敗: 変えうる ctx — 途中まで据えて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_pixel_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, first, data, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_pixel_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, first, data, count): (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetPixelShaderConstant";
-    set_constants(ctx, API, this, &PIXEL_BANK, (first, data, count))
+    set_constants(ctx, API, this.0, &PIXEL_BANK, (first.0, data.get(), count.0))
 }
 
 /// IDirect3DDevice8::GetPixelShaderConstant。
@@ -486,8 +487,8 @@ pub(super) fn set_pixel_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, firs
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, first, out, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_pixel_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, first, out, count): (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetPixelShaderConstant";
-    give_constants(ctx, API, this, &PIXEL_BANK, (first, out, count))
+    give_constants(ctx, API, this.0, &PIXEL_BANK, (first.0, out.get(), count.0))
 }

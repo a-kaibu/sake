@@ -3,6 +3,8 @@
 //! 実機 (guest/d3d8state.golden): 256 までのどの番号のどの値も受けて、そのまま返す。読めない番号は据えても D3D_OK で、読むと
 //! D3DERR_INVALIDCALL。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, Index, Number};
 use super::image::put_words;
 use super::state::{Key, RENDER_STATES, STAGE_COUNT, STAGE_STATES, set_value};
 use super::{D3D_OK, D3d8, INVALIDCALL};
@@ -21,15 +23,15 @@ use crate::win::ctx::Ctx;
 /// - 失敗: 変えうる ctx — 状態を据える途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_render_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, state, value): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Number, Number)) -> Result<Reply, End>)]
+pub(super) fn set_render_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, state, value): (ComObject, Number, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetRenderState";
-    ctx.dll().device(API, this)?;
-    if state >= RENDER_STATES {
+    ctx.dll().device(API, this.0)?;
+    if state.0 >= RENDER_STATES {
         return Err(unsupported(API, D3d8Case::StateNumber));
     }
-    if Key::Render(state).initial().is_some() {
-        set_value(ctx, API, this, Key::Render(state), vec![value])?;
+    if Key::Render(state.0).initial().is_some() {
+        set_value(ctx, API, this.0, Key::Render(state.0), vec![value.0])?;
     }
     Ok(Reply::Return(D3D_OK))
 }
@@ -43,17 +45,17 @@ pub(super) fn set_render_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, state, value)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_render_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, state, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Number, Va)) -> Result<Reply, End>)]
+pub(super) fn get_render_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, state, out): (ComObject, Number, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetRenderState";
-    let device = ctx.dll().device(API, this)?;
-    if state >= RENDER_STATES {
+    let device = ctx.dll().device(API, this.0)?;
+    if state.0 >= RENDER_STATES {
         return Err(unsupported(API, D3d8Case::StateNumber));
     }
-    let Some(words) = device.state.value(Key::Render(state)).map(<[u32]>::to_vec) else {
+    let Some(words) = device.state.value(Key::Render(state.0)).map(<[u32]>::to_vec) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
-    put_words(ctx, API, out, &words)?;
+    put_words(ctx, API, out.get(), &words)?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -78,11 +80,11 @@ pub(super) fn stage_key(api: &'static str, stage: u32, state: u32) -> Result<Key
 /// - 失敗: 変えうる ctx — 状態を据える途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, stage, state, value): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Number, Number)) -> Result<Reply, End>)]
+pub(super) fn set_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, stage, state, value): (ComObject, Index, Number, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetTextureStageState";
-    ctx.dll().device(API, this)?;
-    set_value(ctx, API, this, stage_key(API, stage, state)?, vec![value])?;
+    ctx.dll().device(API, this.0)?;
+    set_value(ctx, API, this.0, stage_key(API, stage.0, state.0)?, vec![value.0])?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -95,11 +97,11 @@ pub(super) fn set_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, stage,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, stage, state, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Number, Va)) -> Result<Reply, End>)]
+pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, stage, state, out): (ComObject, Index, Number, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetTextureStageState";
-    let device = ctx.dll().device(API, this)?;
-    let word = device.state.word(stage_key(API, stage, state)?, 0);
-    put_words(ctx, API, out, &[word])?;
+    let device = ctx.dll().device(API, this.0)?;
+    let word = device.state.word(stage_key(API, stage.0, state.0)?, 0);
+    put_words(ctx, API, out.get(), &[word])?;
     Ok(Reply::Return(D3D_OK))
 }

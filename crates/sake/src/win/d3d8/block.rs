@@ -3,6 +3,8 @@
 //! 実機 (guest/d3d8state.golden): 塊の番号は 1 からの空いている最も小さい数。記録中は据えた値が装置に効かず、記録・適用・取り直し・作成は
 //! D3DERR_INVALIDCALL。記録した塊は触った状態だけを、種類で作った塊は種類の覆う状態だけを戻す。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, StateBlockNumber, ValueType};
 use std::collections::BTreeMap;
 
 use super::image::put_words;
@@ -153,10 +155,10 @@ fn put_block(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, block: B
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn begin_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn begin_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::BeginStateBlock";
-    let state = &mut ctx.dll_mut().device_mut(API, this)?.state;
+    let state = &mut ctx.dll_mut().device_mut(API, this.0)?.state;
     if state.recording.is_some() {
         return Ok(Reply::Return(INVALIDCALL));
     }
@@ -173,13 +175,13 @@ pub(super) fn begin_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) ->
 /// - 失敗: 変えうる ctx — 記録を終えた後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn end_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn end_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::EndStateBlock";
-    let Some(values) = ctx.dll_mut().device_mut(API, this)?.state.recording.take() else {
+    let Some(values) = ctx.dll_mut().device_mut(API, this.0)?.state.recording.take() else {
         return Ok(Reply::Return(INVALIDCALL));
     };
-    put_block(ctx, API, this, Block { scope: Scope::Recorded, values }, out)
+    put_block(ctx, API, this.0, Block { scope: Scope::Recorded, values }, out.get())
 }
 
 /// IDirect3DDevice8::CreateStateBlock。
@@ -191,19 +193,19 @@ pub(super) fn end_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u3
 /// - 失敗: 変えうる ctx — 塊を足した後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ValueType, Va)) -> Result<Reply, End>)]
+pub(super) fn create_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, out): (ComObject, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CreateStateBlock";
-    let state = &ctx.dll().device(API, this)?.state;
+    let state = &ctx.dll().device(API, this.0)?.state;
     if state.recording.is_some() {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    if kind > 3 {
+    if kind.0 > 3 {
         return Err(unsupported(API, D3d8Case::BlockType));
     }
-    let mut block = Block { scope: Scope::Kind(kind), values: Values::new() };
+    let mut block = Block { scope: Scope::Kind(kind.0), values: Values::new() };
     block.values = block.captured(state);
-    keep(ctx, API, this, block, out)
+    keep(ctx, API, this.0, block, out.get())
 }
 
 /// 装置 `this` の、記録していないときの塊 `token` への問い `ask` の答え。
@@ -235,18 +237,18 @@ fn with_block<T, F: FnOnce(&Block, &State) -> T>(d3d: &D3d8, api: &'static str, 
 /// - 失敗: 変えうる ctx — 途中まで戻して止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn apply_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, token): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, StateBlockNumber)) -> Result<Reply, End>)]
+pub(super) fn apply_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, token): (ComObject, StateBlockNumber)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::ApplyStateBlock";
-    let Some(values) = with_block(ctx.dll(), API, this, token, |block, state| block.applied(&state.values))? else {
+    let Some(values) = with_block(ctx.dll(), API, this.0, token.0, |block, state| block.applied(&state.values))? else {
         return Ok(Reply::Return(INVALIDCALL));
     };
     for (key, words) in values {
-        let device = ctx.dll().device(API, this)?;
+        let device = ctx.dll().device(API, this.0)?;
         if words.first().is_some_and(|handle| !device.shader_exists(key, *handle)) {
             return Err(unsupported(API, D3d8Case::ShaderHandle));
         }
-        set_value(ctx, API, this, key, words)?;
+        set_value(ctx, API, this.0, key, words)?;
     }
     Ok(Reply::Return(D3D_OK))
 }
@@ -260,10 +262,10 @@ pub(super) fn apply_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, token): (u32
 /// - 失敗: 変えうる ctx — 前の値を返す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn capture_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, token): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, StateBlockNumber)) -> Result<Reply, End>)]
+pub(super) fn capture_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, token): (ComObject, StateBlockNumber)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CaptureStateBlock";
-    let Some(values) = with_block(ctx.dll(), API, this, token, Block::captured)? else {
+    let Some(values) = with_block(ctx.dll(), API, this.0, token.0, Block::captured)? else {
         return Ok(Reply::Return(INVALIDCALL));
     };
     for (key, words) in &values {
@@ -271,7 +273,7 @@ pub(super) fn capture_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, token): (u
             pin(ctx.dll_mut(), API, object)?;
         }
     }
-    let block = ctx.dll_mut().device_mut(API, this)?.blocks.get_mut(&token).ok_or(unsupported(API, D3d8Case::BlockToken))?;
+    let block = ctx.dll_mut().device_mut(API, this.0)?.blocks.get_mut(&token.0).ok_or(unsupported(API, D3d8Case::BlockToken))?;
     let old = std::mem::replace(&mut block.values, values);
     release_values(ctx, API, old)?;
     Ok(Reply::Return(D3D_OK))
@@ -286,10 +288,10 @@ pub(super) fn capture_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, token): (u
 /// - 失敗: 変えうる ctx — 値を返す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn delete_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, token): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, StateBlockNumber)) -> Result<Reply, End>)]
+pub(super) fn delete_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, token): (ComObject, StateBlockNumber)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::DeleteStateBlock";
-    let block = ctx.dll_mut().device_mut(API, this)?.blocks.remove(&token).ok_or(unsupported(API, D3d8Case::BlockToken))?;
+    let block = ctx.dll_mut().device_mut(API, this.0)?.blocks.remove(&token.0).ok_or(unsupported(API, D3d8Case::BlockToken))?;
     release_values(ctx, API, block.values)?;
     Ok(Reply::Return(D3D_OK))
 }

@@ -4,6 +4,8 @@
 //! D3DPERF_QueryRepeatFrame と D3DPERF_GetStatus は D3DPERF_SetOptions の後でも 0。プロセスで最初の D3DPERF_EndEvent は
 //! 計測の道具を探して最後のエラーを ERROR_MOD_NOT_FOUND にし、その後のどの関数も最後のエラーを変えない。
 
+use crate::guest::Va;
+use crate::win::args::{Color, Flags};
 use super::D3d9;
 use crate::end::End;
 use crate::win::Reply;
@@ -17,14 +19,14 @@ mod proofs;
 
 /// 計測の印の関数。
 pub static APIS: [Api; 8] = [
-    api!(D3d9, "D3DPERF_BeginEvent", begin_event),
-    api!(D3d9, "D3DPERF_EndEvent", end_event),
-    api!(D3d9, "D3DPERF_GetStatus", get_status),
-    api!(D3d9, "D3DPERF_QueryRepeatFrame", query_repeat_frame),
-    api!(D3d9, "D3DPERF_SetMarker", set_marker),
-    api!(D3d9, "D3DPERF_SetOptions", set_options),
-    api!(D3d9, "D3DPERF_SetRegion", set_region),
-    api!(D3d9, "DebugSetMute", debug_set_mute),
+    api!(D3d9, "D3DPERF_BeginEvent", typed begin_event),
+    api!(D3d9, "D3DPERF_EndEvent", typed end_event),
+    api!(D3d9, "D3DPERF_GetStatus", typed get_status),
+    api!(D3d9, "D3DPERF_QueryRepeatFrame", typed query_repeat_frame),
+    api!(D3d9, "D3DPERF_SetMarker", typed set_marker),
+    api!(D3d9, "D3DPERF_SetOptions", typed set_options),
+    api!(D3d9, "D3DPERF_SetRegion", typed set_region),
+    api!(D3d9, "DebugSetMute", typed debug_set_mute),
 ];
 
 /// 印の段の無いことを表す答え。
@@ -100,8 +102,8 @@ fn end_event(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — [`marked`] が途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (使わない)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-fn begin_event(ctx: &mut Ctx<'_, '_, D3d9>, (_color, _name): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (Color, Va)) -> Result<Reply, End>)]
+fn begin_event(ctx: &mut Ctx<'_, '_, D3d9>, (_color, _name): (Color, Va)) -> Result<Reply, End> {
     marked(ctx, "D3DPERF_BeginEvent", Mark::Begin)
 }
 
@@ -138,8 +140,8 @@ fn query_repeat_frame(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End>
 /// - 失敗: 変えうる ctx — [`marked`] が途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (使わない)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-fn set_marker(ctx: &mut Ctx<'_, '_, D3d9>, (_color, _name): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (Color, Va)) -> Result<Reply, End>)]
+fn set_marker(ctx: &mut Ctx<'_, '_, D3d9>, (_color, _name): (Color, Va)) -> Result<Reply, End> {
     marked(ctx, "D3DPERF_SetMarker", Mark::Other)
 }
 
@@ -152,8 +154,8 @@ fn set_marker(ctx: &mut Ctx<'_, '_, D3d9>, (_color, _name): (u32, u32)) -> Resul
 /// - 失敗: 変えうる ctx — [`marked`] が途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (使わない)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-fn set_options(ctx: &mut Ctx<'_, '_, D3d9>, (_options,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (Flags,)) -> Result<Reply, End>)]
+fn set_options(ctx: &mut Ctx<'_, '_, D3d9>, (_options,): (Flags,)) -> Result<Reply, End> {
     marked(ctx, "D3DPERF_SetOptions", Mark::Other)
 }
 
@@ -166,8 +168,8 @@ fn set_options(ctx: &mut Ctx<'_, '_, D3d9>, (_options,): (u32,)) -> Result<Reply
 /// - 失敗: 変えうる ctx — [`marked`] が途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (使わない)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-fn set_region(ctx: &mut Ctx<'_, '_, D3d9>, (_color, _name): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (Color, Va)) -> Result<Reply, End>)]
+fn set_region(ctx: &mut Ctx<'_, '_, D3d9>, (_color, _name): (Color, Va)) -> Result<Reply, End> {
     marked(ctx, "D3DPERF_SetRegion", Mark::Other)
 }
 

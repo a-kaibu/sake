@@ -4,6 +4,13 @@
 
 pub(in crate::win) mod beam;
 
+use crate::end::End;
+use crate::guest::Va;
+use crate::win::Reply;
+use crate::win::abi::{self, Guest};
+use crate::win::cases::Case;
+use crate::win::ctx::{Ctx, DllState};
+
 /// S_OK。
 pub(in crate::win) const D3D_OK: u32 = 0;
 /// D3DERR_INVALIDCALL。
@@ -57,7 +64,7 @@ pub(in crate::win) const fn is_transform(state: u32) -> bool {
 /// - 後: 出力先が NULL なら D3D_OK、足りない大きさなら D3DERR_MOREDATA @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地と大きさはどの値でも (比べるだけ)
-pub(in crate::win) const fn early_answer(data: u32, room: u32, len: u32) -> Option<u32> {
+const fn early_answer(data: u32, room: u32, len: u32) -> Option<u32> {
     if data == 0 {
         Some(D3D_OK)
     } else if room < len {
@@ -65,6 +72,22 @@ pub(in crate::win) const fn early_answer(data: u32, room: u32, len: u32) -> Opti
     } else {
         None
     }
+}
+
+/// 私有のデータの要る大きさ `len` を `size` へ書き、データを書く前に答えが決まればその答え。
+///
+/// # 契約
+/// - 拒む: 渡された大きさを読めないか、要る大きさを書けなければ、`cases` の読めない場合か書けない場合の `End`
+/// - 後: `size` の語は `len`。答えは [`early_answer`] @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地と大きさはどの値でも (ゲストのメモリを読み書きして比べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<D>, &str, (C, C), (Va, Va), u32) -> Result<Option<Reply>, End>)]
+pub(in crate::win) fn sized_answer<D: DllState, C: Into<Case>>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, (unreadable, unwritable): (C, C), (data, size): (Va, Va), len: u32) -> Result<Option<Reply>, End> {
+    let room = abi::read_value::<u32>(ctx.process(), ctx.env(), size).or_unsupported(api, unreadable)?;
+    abi::write_bytes(ctx.process(), ctx.env(), size, &len.to_le_bytes()).or_unsupported(api, unwritable)?;
+    Ok(early_answer(data.get(), room, len).map(Reply::Return))
 }
 
 /// 検査の答え。
