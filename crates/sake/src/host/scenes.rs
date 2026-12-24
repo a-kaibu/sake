@@ -6,6 +6,7 @@
 //!
 //! ```text
 //! same <違う升の色の差> <違う升の数> <差の和>       同じ画面とみなす境 (この値を超えなければ同じ)
+//! desktop <幅>x<高さ>                               ウィンドウのうち比べる所 (画面の外にはみ出した升は比べない。無ければ全ての升)
 //! wait <ミリ秒>
 //! do <操作>                                         操作は click <x> <y> か key <仮想キー> <走査コード>
 //! arrive <名前> <幅>x<高さ> <動かない間> <期限> <升の色の 16 進>
@@ -18,7 +19,8 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use kome::{Duration, Instant};
-use sake_raster::grid::{Difference, Grid, Same};
+use sake_raster::geom::Rect;
+use sake_raster::grid::{Difference, Grid, Part, Same};
 
 use super::{Frame, InputEvent, Pending, Scan, Vk};
 use crate::end::End;
@@ -92,6 +94,8 @@ pub enum Stand {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Scenes {
     same: Same,
+    /// 画面の大きさ。
+    desktop: Option<(u32, u32)>,
     steps: VecDeque<Step>,
     begun: Option<Begun>,
     late: bool,
@@ -141,6 +145,19 @@ fn act<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<Act, String> {
     }
 }
 
+/// 大きさ `<幅>x<高さ>` を読む。
+///
+/// # 契約
+/// - 拒む: 大きさの形でなければ理由 @test(a_program_that_is_not_one_is_refused)
+/// - 後: 幅と高さ @test(a_program_plays_to_its_end)
+/// - 変える: words
+/// - 失敗: 変えうる words — 読めない語も取る
+fn size<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<(u32, u32), String> {
+    let size: String = word(words)?;
+    let (width, height) = size.split_once('x').ok_or("大きさでない")?;
+    Ok((word(&mut std::iter::once(width))?, word(&mut std::iter::once(height))?))
+}
+
 /// 着く画面を読む (繰り返す操作は除く)。
 ///
 /// # 契約
@@ -150,10 +167,7 @@ fn act<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<Act, String> {
 /// - 失敗: 変えうる words — 読めない語も取る
 fn goal<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<Goal, String> {
     let name = word(words)?;
-    let size: String = word(words)?;
-    let (width, height) = size.split_once('x').ok_or("大きさでない")?;
-    let (mut width, mut height) = (std::iter::once(width), std::iter::once(height));
-    let (width, height) = (word(&mut width)?, word(&mut height)?);
+    let (width, height) = size(words)?;
     let (still, within) = (millis(word(words)?), millis(word(words)?));
     let hex: String = word(words)?;
     let cells = Grid::read(&hex)?;
@@ -187,14 +201,15 @@ impl Scenes {
     ///
     /// # 契約
     /// - 拒む: 台本の形でなければ理由 @test(a_program_that_is_not_one_is_refused)
-    /// - 後: 同じとみなす境を決めるか、一手を終わりに足す @test(a_program_plays_to_its_end)
-    /// - 変える: self.same, self.steps
-    /// - 失敗: 変えうる self.same, self.steps — 余分な語は足した後で見つける
+    /// - 後: 同じとみなす境か画面の大きさを決めるか、一手を終わりに足す @test(a_program_plays_to_its_end)
+    /// - 変える: self.same, self.desktop, self.steps
+    /// - 失敗: 変えうる self.same, self.desktop, self.steps — 余分な語は足した後で見つける
     fn line(&mut self, text: &str) -> Result<(), String> {
         let mut words = text.split(' ');
         let words = &mut words;
         match words.next().unwrap_or_default() {
             "same" => self.same = Same { gap: word(words)?, cells: word(words)?, total: word(words)? },
+            "desktop" => self.desktop = Some(size(words)?),
             "wait" => self.steps.push_back(Step::Wait(millis(word(words)?))),
             "do" => self.steps.push_back(Step::Act(act(words)?)),
             "arrive" => self.steps.push_back(Step::Arrive(goal(words)?)),
@@ -208,13 +223,24 @@ impl Scenes {
         words.next().map_or(Ok(()), |extra| Err(format!("余分な語: {extra}")))
     }
 
+    /// 画面 `frame` のうち比べる升: `desktop` の大きさの画面に全体が入るもの (大きさが無ければ全て)。
+    ///
+    /// # 契約
+    /// - 後: ウィンドウの位置から、画面に全体が入る升 @test(the_part_outside_the_desktop_is_not_compared)
+    fn seen(desktop: Option<(u32, u32)>, frame: &Frame) -> Part {
+        desktop.map_or_else(Part::whole, |(width, height)| {
+            let visible = Rect::<i64>::at(0, 0, i64::from(width), i64::from(height)).shift(i64::from(frame.left).saturating_neg(), i64::from(frame.top).saturating_neg());
+            Part::inside(frame.width, frame.height, visible)
+        })
+    }
+
     /// 画面 `frame` が `goal` の記録と同じか。
     ///
     /// # 契約
-    /// - 後: 大きさが同じで、違う升の数と差の和が境を超えないか @test(a_screen_is_the_same_within_the_limits)
-    fn matches(same: Same, goal: &Goal, frame: &Frame) -> bool {
+    /// - 後: 大きさが同じで、画面の中の升の違う数と差の和が境を超えないか @test(a_screen_is_the_same_within_the_limits) @test(the_part_outside_the_desktop_is_not_compared)
+    fn matches(same: Same, desktop: Option<(u32, u32)>, goal: &Goal, frame: &Frame) -> bool {
         (frame.width, frame.height) == (goal.width, goal.height)
-            && cells(frame).is_some_and(|colors| colors.is(&goal.cells, same))
+            && cells(frame).is_some_and(|colors| colors.is(&goal.cells, &Scenes::seen(desktop, frame), same))
     }
 
     /// 見せた画面を受け取る。
@@ -227,7 +253,7 @@ impl Scenes {
             && let Some(begun) = self.begun.as_mut()
         {
             let holds = begun.held.is_some_and(|(window, _)| window == frame.window);
-            match (Scenes::matches(self.same, goal, &frame), begun.held) {
+            match (Scenes::matches(self.same, self.desktop, goal, &frame), begun.held) {
                 (true, None) => begun.held = Some((frame.window, frame.at)),
                 (false, Some(_)) if holds => begun.held = None,
                 (true, Some(_)) | (false, _) => {}
@@ -269,7 +295,7 @@ impl Scenes {
                 begun.press = goal.every.map(|_| now);
                 // 閉じたウィンドウの画面も残るので、最後に見せたウィンドウだけを見る。
                 let shown = self.latest.and_then(|window| self.shown.get(&window));
-                begun.held = shown.filter(|frame| Scenes::matches(self.same, goal, frame)).map(|frame| (frame.window, now));
+                begun.held = shown.filter(|frame| Scenes::matches(self.same, self.desktop, goal, frame)).map(|frame| (frame.window, now));
             }
             Some(Step::Wait(_)) | None => {}
         }
@@ -400,7 +426,7 @@ impl Scenes {
             Some(Step::Arrive(goal)) => {
                 let last = self.last().map_or_else(|| "画面が出ていない".to_owned(), |frame| match cells(frame) {
                     Some(colors) if (frame.width, frame.height) == (goal.width, goal.height) => {
-                        let Difference { cells, total } = colors.difference(&goal.cells, self.same.gap);
+                        let Difference { cells, total } = colors.difference(&goal.cells, &Scenes::seen(self.desktop, frame), self.same.gap);
                         format!("違う升 {cells} 差の和 {total}")
                     }
                     Some(_) | None => format!("大きさが違う {}x{}", frame.width, frame.height),

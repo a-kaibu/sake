@@ -1,6 +1,6 @@
 //! Windows 実機で、台本の画面に着いたかの決め方。
 
-use sake_raster::grid::Grid;
+use sake_raster::grid::{Grid, Part};
 
 use crate::plan::{BLANK, SAME};
 
@@ -34,7 +34,7 @@ impl Arrival {
             self.held = None;
             return false;
         };
-        self.moved = self.moved || !self.before.as_ref().is_some_and(|before| before.is(grid, SAME));
+        self.moved = self.moved || !self.before.as_ref().is_some_and(|before| before.is(grid, &Part::whole(), SAME));
         if grid.is_blank(BLANK) {
             self.held = None;
             return false;
@@ -43,7 +43,7 @@ impl Arrival {
             return false;
         }
         match &self.held {
-            Some((since, held)) if held.is(grid, SAME) => now.saturating_sub(*since) >= self.still,
+            Some((since, held)) if held.is(grid, &Part::whole(), SAME) => now.saturating_sub(*since) >= self.still,
             _ => {
                 self.held = Some((now, grid.clone()));
                 self.still == 0

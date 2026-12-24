@@ -9,10 +9,11 @@
  *   の 1 回が進めた数)。
  * - timeBeginPeriod(1) の間は 1 ミリ秒の格子で解ける (高分解能の時計で測ったミリ秒の四捨五入を書く)。
  *
- * 実機は実行ごとに揺れるので、5 回 (sleep1.run と period1.sleep*.millis は 101 回) 測った中央の値を書く。待ち始めは割り込みの直後でも少し遅れるので、
+ * 実機は実行ごとに揺れるので、25 回 (sleep1.run と period1.sleep*.millis は 101 回) 測った中央の値を書く。待ち始めは割り込みの直後でも少し遅れるので、
  * 格子の境目 (15.625 ミリ秒の倍数) の直前 1 ミリ秒以内の長さは測らない (実ホストでは遅れが境目を越える)。
  * 1 ミリ秒の格子では、揃える Sleep から起きるのが半ミリ秒遅れただけで値が一つ小さくなる。windows-2025 で 101 回ずつ
  * 測ると 0〜17% がそうなり、5 回の中央の値は 20 組に 0〜3 組が外れた (101 回の中央の値は一度も外れない)。
+ * 既定の格子も、混んだ windows-2025 で 5 回の中央の値が一つ大きくなった (wait1、2026-12-24 の毎朝の検査) ので 25 回測る。
  * timeBeginPeriod(1) の間の続けた Sleep の 1 回あたりは Windows の実行ごとに 2 と 3 に揺れるので書かない
  * (1 回の待ちのミリ秒は period1.sleep*.millis が書く)。
  * 行: <場合>=<値>。
@@ -41,7 +42,7 @@ IMPORT UINT WINAPI timeEndPeriod(UINT period);
 
 #define CREATE_SUSPENDED 0x4u
 #define INFINITE 0xFFFFFFFFu
-#define REPEATS 5u
+#define REPEATS 25u
 #define RUN 101u
 #define SPINS_MOST 1000u
 
@@ -79,7 +80,7 @@ typedef struct {
     DWORD value;
 } Sample;
 
-/* 1 ミリ秒の格子の一回の測りの値。揺れが値の一つ分に近いので、`middle` (5 回) には渡せない (型が違い、コンパイルできない)。 */
+/* 1 ミリ秒の格子の一回の測りの値。揺れが値の一つ分に近いので、`middle` (25 回) には渡せない (型が違い、コンパイルできない)。 */
 typedef struct {
     DWORD millis;
 } FineSample;
@@ -110,7 +111,7 @@ static DWORD middle_of(Sample (*measure)(DWORD), DWORD millis, DWORD count) {
     return middle_value(values, count);
 }
 
-/* `measure(millis)` を 5 回測った中央の値。 */
+/* `measure(millis)` を 25 回測った中央の値。 */
 static DWORD middle(Sample (*measure)(DWORD), DWORD millis) {
     return middle_of(measure, millis, REPEATS);
 }

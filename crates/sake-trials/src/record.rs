@@ -11,7 +11,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use sake_guestbuild::guests;
-use sake_raster::grid::Grid;
+use sake_raster::grid::{Grid, Part};
 use sake_trials::arrival::Arrival;
 use sake_trials::plan::{self, Act, Goal, Record, SAME, Screen, Step};
 use sake_trials::table::{self, Trial};
@@ -151,7 +151,7 @@ impl Player {
     fn look(&mut self) -> Result<Option<Grid>, String> {
         (self.games, self.last) = self.desktop.look()?;
         let Some(Seen { size, cells, .. }) = &self.last else { return Ok(None) };
-        if self.filmed.len() < FILMED && self.filmed.last().is_none_or(|before| before.difference(cells, SAME.gap).cells > FILM_CELLS) {
+        if self.filmed.len() < FILMED && self.filmed.last().is_none_or(|before| before.difference(cells, &Part::whole(), SAME.gap).cells > FILM_CELLS) {
             writeln!(self.film, "{} {size} {}", self.start.elapsed().as_millis(), cells.hex()).map_err(|error| format!("film.txt: {error}"))?;
             self.filmed.push(cells.clone());
         }

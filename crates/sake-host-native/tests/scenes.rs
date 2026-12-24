@@ -125,6 +125,27 @@ mod scenes {
         }
     }
 
+    #[test]
+    fn the_part_outside_the_desktop_is_not_compared() {
+        // 64x48 のウィンドウの左の 32 画素と上の 24 画素に絵が無い。画面の外にある間だけ記録と同じとみなす。
+        let pixels = (0..48).flat_map(|y| (0..64).flat_map(move |x| [if x < 32 || y < 24 { 0 } else { 9 }; 4])).collect();
+        let lost = Frame { shown: Shown::Pixels(pixels), ..plain(1, (0, 0), 9, 0) };
+        for (desktop, (left, top), arrived) in [
+            ("desktop 200x100\n", (-32, -24), true),
+            ("desktop 200x100\n", (-32, -22), false),
+            ("desktop 200x100\n", (-30, -24), false),
+            ("desktop 200x100\n", (0, 0), false),
+            ("desktop 200x100\n", (-64, 0), false),
+            ("", (-32, -24), false),
+        ] {
+            let mut scenes = Scenes::read(&format!("same 0 0 0\n{desktop}arrive {}\n", arrive("title", 9, 5, 500))).unwrap();
+            let _ = scenes.input(at(0));
+            scenes.frame(Frame { left, top, ..lost.clone() });
+            let _ = scenes.input(at(5));
+            assert_eq!(scenes.ended(), arrived, "{desktop:?} {left},{top}");
+        }
+    }
+
     /// 式で決めた画面 (大きさが升で割り切れない)。program.txt は、同じ画面の升の色を書いた台本。
     fn pattern() -> Frame {
         let pixels = (0_u32..50).flat_map(|y| (0_u32..70).flat_map(move |x| [x.saturating_mul(3).saturating_add(y), x.saturating_mul(y), y.saturating_mul(5).saturating_add(7), 0].map(|value| u8::try_from(value % 256).unwrap_or_default()))).collect();

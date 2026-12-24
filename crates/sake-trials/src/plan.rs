@@ -21,7 +21,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 
-use sake_raster::grid::{Grid, Same};
+use sake_raster::grid::{Grid, Part, Same};
 use sha2::{Digest as _, Sha256};
 
 /// 最後に着く、題名の画面の名前。
@@ -245,7 +245,7 @@ pub fn program(plan: &str, record: &str, desktop: &str) -> Result<String, String
     if order(&steps).collect::<BTreeSet<_>>() != record.screens.keys().map(String::as_str).collect() {
         return Err("記録の画面が台本と違う".to_owned());
     }
-    let mut text = format!("same {} {} {}\n", SAME.gap, SAME.cells, SAME.total);
+    let mut text = format!("same {} {} {}\ndesktop {desktop}\n", SAME.gap, SAME.cells, SAME.total);
     let mut before: Option<&Screen> = None;
     for step in &steps {
         match step {
@@ -256,7 +256,7 @@ pub fn program(plan: &str, record: &str, desktop: &str) -> Result<String, String
                 if screen.cells.is_blank(BLANK) {
                     return Err(format!("一色の画面は場面を見分けられない: {name}"));
                 }
-                if before.replace(screen).is_some_and(|before| before.size == screen.size && before.cells.is(&screen.cells, SAME)) {
+                if before.replace(screen).is_some_and(|before| before.size == screen.size && before.cells.is(&screen.cells, &Part::whole(), SAME)) {
                     return Err(format!("画面 {name} が前の画面と同じとみなされ、進んだかを見分けられない"));
                 }
                 let (kind, tail) = every.map_or_else(|| ("arrive", String::new()), |(every, act)| ("until", format!(" {every} {act}")));
@@ -363,10 +363,10 @@ until title 700 click 1 2
     fn the_program_is_what_sake_reads() {
         let text = program(PLAN, &record(PLAN, DESKTOP, &screens()), DESKTOP).unwrap();
         let lines: Vec<&str> = text.lines().collect();
-        assert_eq!(lines[..3], ["same 24 30 13824", "wait 5", "do key 13 28"]);
-        assert_eq!(lines[3], format!("arrive logo 640x480 2000 60000 {}", half(0, 90).hex()));
-        assert_eq!(lines[6], format!("until title 640x480 2000 60000 {} 700 click 1 2", half(0, 200).hex()));
-        assert_eq!(lines.len(), 7);
+        assert_eq!(lines[..4], ["same 24 30 13824", "desktop 1024x768", "wait 5", "do key 13 28"]);
+        assert_eq!(lines[4], format!("arrive logo 640x480 2000 60000 {}", half(0, 90).hex()));
+        assert_eq!(lines[7], format!("until title 640x480 2000 60000 {} 700 click 1 2", half(0, 200).hex()));
+        assert_eq!(lines.len(), 8);
         // sake の試験 (crates/sake-host-native/tests/scenes.rs) が読む台本の境は、ここと同じ。
         assert_eq!(include_str!("../../sake-host-native/tests/scenes/program.txt").lines().next(), Some(lines[0]));
         assert_eq!(SAME.total, 6 * 32 * 24 * 3);
