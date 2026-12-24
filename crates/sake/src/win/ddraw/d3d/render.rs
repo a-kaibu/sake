@@ -1,5 +1,6 @@
 //! 画面の固定小数点の頂点を、線分・三角形として描画先の帯へ走査する。
 
+use sake_num::Clamped;
 use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, surface};
 use super::super::Surface;
@@ -38,7 +39,7 @@ pub(super) fn remap_by_indices<T: Copy>(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'sta
 /// 頂点のバイト列を count 個の TLVERTEX として読む。
 pub(super) fn parse_vertices(bytes: &[u8], count: u32) -> Result<Vec<Vertex>, End> {
     let mut verts = Vec::new();
-    for index in 0..usize::try_from(count).unwrap_or(usize::MAX) {
+    for index in 0..usize::clamped(count) {
         let at = index.checked_mul(32).ok_or(state("頂点の番号"))?;
         let slice = bytes.get(at..at.checked_add(32).ok_or(state("頂点の大きさ"))?).ok_or(state("頂点の読み"))?;
         verts.push(vertex(slice).ok_or(state("頂点の読み"))?);

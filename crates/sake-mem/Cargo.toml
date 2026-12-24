@@ -14,6 +14,7 @@ kome.workspace = true
 sake-cpu.workspace = true
 sake-guestmem.workspace = true
 sake-isa.workspace = true
+sake-num.workspace = true
 sake-x64.workspace = true
 
 [lints]

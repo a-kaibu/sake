@@ -1,5 +1,6 @@
 //! IDirect3DDevice7 の Clear と、メモリの頂点の列からの DrawPrimitive 系。
 
+use sake_num::Clamped;
 use crate::guest::Va;
 use crate::win::args::{Color, ComObject, DataLength, Flags, Number, SingleBits, ValueType};
 use crate::win::cases::DdrawCase;
@@ -73,7 +74,7 @@ pub(in crate::win::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, r
     } else if zf > 0.0 {
         let scaled = (zf * 65536.0).to_bits();
         let fixed = raster::fixed(scaled).unwrap_or(0).checked_shr(32).unwrap_or(0);
-        u32::try_from(fixed).unwrap_or(0xffff).min(0xffff)
+        u32::clamped(fixed).min(0xffff)
     } else {
         0
     };
@@ -83,7 +84,7 @@ pub(in crate::win::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, r
         areas.push(bounds);
     } else {
         let bytes = read_in(ctx, API, rects.get(), count.0.checked_mul(16).ok_or(crate::win::state("矩形の大きさ"))?)?;
-        for index in 0..usize::try_from(count.0).unwrap_or(usize::MAX) {
+        for index in 0..usize::clamped(count.0) {
             let at = index.checked_mul(16).ok_or(crate::win::state("矩形の番号"))?;
             let mut sixteen = [0u8; 16];
             sixteen.copy_from_slice(bytes.get(at..at.checked_add(16).ok_or(crate::win::state("矩形の大きさ"))?).ok_or(crate::win::state("矩形の読み"))?);

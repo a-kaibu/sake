@@ -5,6 +5,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+use sake_num::Clamped;
 use std::collections::{BTreeMap, VecDeque};
 use std::fs::{self, OpenOptions};
 use std::ffi::OsString;
@@ -118,7 +119,7 @@ impl NativeHost {
     /// - 後: 実時間なら作ってからの実時間 (u64 のナノ秒の上限で止まる)、仮想なら仮想の時刻 @test(the_virtual_clock_moves_only_with_steps_and_sleeps)
     fn elapsed(&self) -> Instant {
         match self.time {
-            Time::Real(start) => Instant::from_nanos(u64::try_from(start.elapsed().as_nanos()).unwrap_or(u64::MAX)),
+            Time::Real(start) => Instant::from_nanos(u64::clamped(start.elapsed().as_nanos())),
             Time::Virtual(time) => time.now(),
         }
     }
@@ -425,7 +426,7 @@ impl Clock for NativeHost {
         }
         // 1970 年より前の時計と、2^64 * 100 ナノ秒を超える時計は、表せる端に寄せる。
         let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_nanos() / 100);
-        let utc = u64::try_from(since).unwrap_or(u64::MAX).saturating_add(WallClock::EPOCH_1970);
+        let utc = u64::clamped(since).saturating_add(WallClock::EPOCH_1970);
         // jiff の秒のずれは地方時 - UTC。Bias は UTC - 地方時の分。
         let offset = jiff::tz::TimeZone::system().to_offset(jiff::Timestamp::now()).seconds();
         WallClock { utc, bias: offset.saturating_neg() / 60 }
@@ -586,7 +587,7 @@ impl sake_meter::recorder::Clock for MeterClock {
     /// 篩型で絞らない: 時刻はどの値でも (ホストの時計を写すだけ)
     #[flux_rs::spec(fn(&mut Self) -> u64)]
     fn now_ns(&mut self) -> u64 {
-        u64::try_from(self.0.elapsed().as_nanos()).unwrap_or(u64::MAX)
+        u64::clamped(self.0.elapsed().as_nanos())
     }
 }
 

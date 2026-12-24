@@ -1,4 +1,5 @@
 //! 線: ペンの画素・ROP2・破線・太いペン・LineTo・Polyline・PolylineTo。
+use sake_num::Clamped;
 use crate::guest::Va;
 use crate::win::args::{Coord, DataLength, Hdc, Number};
 use crate::win::division::ceil_div;
@@ -309,14 +310,14 @@ pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, dc: 
     // 塗るのは CreatePen で作った破線の 1..=4 だけ (kikizake lines-32 の style-7/8 群で測定)。
     let gaps_have_background = pen.style != 8 && !pen.ext;
     for (index, (x, y)) in spots.iter().enumerate() {
-        let phase = start.saturating_add(u32::try_from(index).unwrap_or(u32::MAX));
+        let phase = start.saturating_add(u32::clamped(index));
         if dash_lit(pattern, phase) {
             paint_pixel(ctx, target, *x, *y, pen.color)?;
         } else if mode == 2 && gaps_have_background {
             paint_pixel(ctx, target, *x, *y, back)?;
         }
     }
-    let steps = u32::try_from(spots.len()).unwrap_or(u32::MAX);
+    let steps = u32::clamped(spots.len());
     if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
         current.attributes.dash = start.saturating_add(steps);
     }

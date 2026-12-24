@@ -5,6 +5,7 @@
 //! waveOut の音は、出し終えた区画ごとに ReleaseSemaphore し、音のスレッドがそれを待つ
 //! (guest/semaphore.golden)。
 
+use sake_num::Clamped;
 use crate::win::args::{AccessMask, Bool32, Number};
 use crate::win::cases::Kernel32Case;
 use kome::{SignalMode, SignalOp, SignalSpec};
@@ -133,7 +134,7 @@ fn release_semaphore(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, count, previous):
         Err(error) => return Err(End::from(error)),
     };
     if previous.get() != 0 {
-        let before = u32::try_from(before).unwrap_or(u32::MAX);
+        let before = u32::clamped(before);
         if let Err(reply) = ctx.write_or_raise(previous, &before.to_le_bytes())? {
             return Ok(reply);
         }

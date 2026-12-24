@@ -4,6 +4,7 @@
 //! 既定のフォント (SYSTEM_FONT) の規則は Windows 実機 (guest/gditext.golden)、メモリの
 //! フォントの規則は Windows 実機 (guest/gdifont.golden) で測った。
 
+use sake_num::Clamped;
 use super::encoding::{self, Unit};
 use crate::win::kernel32::codepage::cp932::is_lead;
 
@@ -117,7 +118,7 @@ pub(super) fn measure_system(bytes: &[u8], cumulative: bool) -> Option<SystemMea
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) fn charcode_width(code: u32) -> Option<u32> {
     if code < 0x100 {
-        return byte_width(u8::try_from(code).unwrap_or_default());
+        return byte_width(u8::clamped(code));
     }
     if code > 0xffff {
         return None;

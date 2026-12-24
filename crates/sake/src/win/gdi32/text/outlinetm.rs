@@ -181,7 +181,7 @@ fn whole(gdi: &Gdi, face: SystemFace, logical: &Font, code_page: CodePage) -> Re
     let strings = strings(found, code_page)?;
     let [first, last, default, brk] = metrics.chars.ansi(code_page).ok_or(SystemError::Unmeasured)?;
     let mut bytes = vec![0; 4];
-    bytes.extend(wire::textmetrica_bytes(super::system_longs(&metrics), [first, last, default, brk, 0, 0, 0, metrics.pitch_and_family, metrics.charset]));
+    bytes.extend(wire::textmetrica_bytes(wire::longs(super::system_longs(&metrics)).ok_or(SystemError::Unmeasured)?, [first, last, default, brk, 0, 0, 0, metrics.pitch_and_family, metrics.charset]));
     // tmCharSet の後ろの詰め物の 3 バイトと otmFiller。
     bytes.extend([0; 4]);
     bytes.extend(found.outline.panose);

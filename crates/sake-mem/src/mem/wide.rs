@@ -3,6 +3,7 @@
 
 use sake_cpu::exec::{Access, Bus, MemFault};
 use sake_isa::Addr64;
+use sake_num::Clamped;
 
 use super::{Memory, Transfer};
 
@@ -16,7 +17,7 @@ pub(super) fn wide(addr: u32) -> Addr64 {
 /// # 契約
 /// - 後: 番地だけを 32 ビットにした同じ失敗 @test(accesses_are_whole_or_change_nothing)
 pub(super) fn narrow(fault: MemFault<Addr64>) -> MemFault {
-    MemFault { addr: u32::try_from(fault.addr.get()).unwrap_or(u32::MAX), access: fault.access, cause: fault.cause }
+    MemFault { addr: u32::clamped(fault.addr.get()), access: fault.access, cause: fault.cause }
 }
 
 impl Bus<Addr64> for Memory<'_> {

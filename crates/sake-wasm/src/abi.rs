@@ -22,6 +22,7 @@
 use sake_cpu::alu::{Cond, DivideError, Shift};
 use sake_cpu::inst::MulDiv;
 use sake_cpu::Width;
+use sake_num::Clamped;
 
 use sake_guestmem::backing::Backing;
 use sake_guestmem::backing::{Generation, MapId};
@@ -566,7 +567,7 @@ impl Import {
     /// 篩型で絞らない: 並びの位置は繰り返しの探索で、Flux は繰り返しの中身を追えない
     pub fn index(self) -> u32 {
         let at = Import::ALL.iter().position(|import| *import == self).unwrap_or(0);
-        u32::try_from(at).unwrap_or(0)
+        u32::clamped(at)
     }
 }
 
@@ -745,7 +746,7 @@ pub const fn divide_from(code: i32) -> Option<Result<(), DivideError>> {
 pub fn encode(cpu: &sake_cpu::Cpu, bases: Bases) -> [u8; INTEGER_LEN] {
     let mut bytes = [0u8; INTEGER_LEN];
     let mut put = |offset: u32, value: u32| {
-        let start = usize::try_from(offset).unwrap_or(usize::MAX);
+        let start = usize::clamped(offset);
         if let Some(target) = bytes.get_mut(start..start.saturating_add(4)) {
             target.copy_from_slice(&value.to_le_bytes());
         }

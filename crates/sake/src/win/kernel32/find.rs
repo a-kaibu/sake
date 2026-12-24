@@ -52,6 +52,7 @@ fn marked_path(dir: &HostPath, entry: &Wtf8) -> FoldedPath {
 
 #[cfg(kani)]
 mod proofs;
+use sake_num::Clamped;
 use crate::win::args::{Flags, Number};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
@@ -178,7 +179,7 @@ fn name_fields(name: &Wtf8, chars: Chars, code_page: CodePage) -> Result<(Vec<u8
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, u32, &Found) -> Result<(), End>)]
 fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, out: u32, found: &Found) -> Result<(), End> {
     let (name, alternate) = name_fields(&found.name, chars, ctx.core().code_page).map_err(|case| unsupported(api, case))?;
-    let [low, high] = [found.len & 0xFFFF_FFFF, found.len >> 32].map(|half| u32::try_from(half).unwrap_or(u32::MAX));
+    let [low, high] = [found.len & 0xFFFF_FFFF, found.len >> 32].map(u32::clamped);
     let mut bytes = Vec::with_capacity(name.len().saturating_add(4 + 24 + 16));
     bytes.extend_from_slice(&found.attributes.to_le_bytes());
     for time in [found.stamp.created, found.stamp.accessed(), found.stamp.written] {

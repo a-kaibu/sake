@@ -16,6 +16,7 @@
 
 use core::cell::{Cell, RefCell};
 use core::marker::PhantomData;
+use sake_num::Clamped;
 use std::collections::BTreeMap;
 use std::thread::LocalKey;
 
@@ -98,7 +99,7 @@ fn access<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: *mut (), load: bool, 
         if fills && done.is_ok() {
             bus.missed(addr, true);
         }
-        let wide = u32::try_from(data.len()).unwrap_or(u32::MAX);
+        let wide = u32::clamped(data.len());
         let number = Stored::of(&done, addr, wide, code, bus).number();
         (done, number)
     }

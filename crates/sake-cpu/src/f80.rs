@@ -12,6 +12,7 @@
 //! x87 (checks/x86-oracle)。
 
 use core::cmp::Ordering;
+use sake_num::Clamped;
 
 mod bcd;
 mod convert;
@@ -641,7 +642,7 @@ fn add_sub(a: F80, b: F80, subtract: bool, precision: Precision, rounding: Round
     let (eb, mb) = b.unpack();
     // x は絶対値の大きい方。
     let ((sx, ex, mx), (sy, ey, my)) = if (ea, ma) >= (eb, mb) { ((a.negative(), ea, ma), (b.negative(), eb, mb)) } else { ((b.negative(), eb, mb), (a.negative(), ea, ma)) };
-    let distance = u32::try_from(ex - ey).unwrap_or(u32::MAX);
+    let distance = u32::clamped(ex - ey);
     let x = u128::from(mx) << 63;
     let y_full = u128::from(my) << 63;
     let y = if distance >= 127 {

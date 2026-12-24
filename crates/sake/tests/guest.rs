@@ -6,7 +6,7 @@
 mod guest {
     use kome::GuestAddr;
     use proptest::prelude::*;
-    use sake::guest::{GRANULE, PAGE, PageLen, Va, align_down, align_up, host_len, le_bytes, len32, len64};
+    use sake::guest::{GRANULE, PAGE, PageLen, Va, align_down, align_up, le_bytes};
 
     proptest! {
         #[test]
@@ -47,14 +47,6 @@ mod guest {
                 prop_assert_eq!(len.map(PageLen::get), align_up(bytes.max(1), unit));
                 prop_assert!(len.is_none_or(|len| len.get() != 0 && len.get().is_multiple_of(PAGE)));
             }
-        }
-
-        #[test]
-        fn lengths_convert_without_loss(len in any::<u32>(), big in any::<usize>()) {
-            prop_assert_eq!(host_len(len), usize::try_from(len).unwrap_or(usize::MAX));
-            prop_assert_eq!(len32(host_len(len)), Some(len));
-            prop_assert_eq!(len64(big), u64::try_from(big).unwrap_or(u64::MAX));
-            prop_assert_eq!(len32(big), u32::try_from(big).ok());
         }
 
         #[test]

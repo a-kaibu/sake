@@ -1,5 +1,6 @@
 //! 参照実行器: 命令を一つずつ、明示的なメモリアクセス ([`Bus`]) を通して実行する。
 
+use sake_num::Clamped;
 use crate::alu::Update;
 use crate::decode::{DecodeError, MAX_LEN, decode};
 use crate::inst::{Count, MemRef, Place, Seg, Target, Trap, Value};
@@ -139,7 +140,7 @@ impl Store {
             while at < data.len() && selected(at) {
                 at += 1;
             }
-            let addr = self.addr.wrapping_add(u32::try_from(start).unwrap_or(0));
+            let addr = self.addr.wrapping_add(u32::clamped(start));
             bus.store(addr, data.get(start..at).unwrap_or(&[])).map_err(Exit::Fault)?;
         }
         Ok(())
@@ -168,7 +169,7 @@ impl Store {
         if let (Some(to), Some(from)) = (bytes.get_mut(..len), data.get(..len)) {
             to.copy_from_slice(from);
         }
-        Store { addr, bytes, len: u8::try_from(len).unwrap_or(0), mask: u32::MAX }
+        Store { addr, bytes, len: u8::clamped(len), mask: u32::MAX }
     }
 }
 

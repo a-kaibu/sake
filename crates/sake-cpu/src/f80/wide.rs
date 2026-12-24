@@ -5,6 +5,7 @@
 //! 一つ分 (2^-127 の相対誤差) より小さい。結果の 64 ビットの仮数へ丸めるまでに数十回の演算を重ねても、
 //! 誤差は丸めに使う下の 64 ビットの中に収まる。
 
+use sake_num::Clamped;
 use super::{BIAS, F80, Precision, Rounded, Rounding, low, round_pack};
 
 /// 級数を打ち切る項の大きさ (指数の差)。基準より 2^-140 小さい項は 128 ビットの仮数の外。
@@ -127,7 +128,7 @@ impl Wide {
             return self;
         }
         let (big, small) = if (self.exponent, self.mantissa) >= (other.exponent, other.mantissa) { (self, other) } else { (other, self) };
-        let shift = u32::try_from(big.exponent.wrapping_sub(small.exponent)).unwrap_or(u32::MAX);
+        let shift = u32::clamped(big.exponent.wrapping_sub(small.exponent));
         if big.negative == small.negative {
             // 一つ右へずらした仮数で足し、桁上がりの場所を空ける。
             let s = small.mantissa.checked_shr(shift.saturating_add(1)).unwrap_or(0);

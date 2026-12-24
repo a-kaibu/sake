@@ -5,6 +5,7 @@
 
 use alloc::vec::Vec;
 use core::ops::Range;
+use sake_num::Clamped;
 
 use sake_cpu::inst::{Atomicity, Trap};
 use sake_cpu::{Reg, RegBits, Width};
@@ -88,7 +89,7 @@ impl EffectId {
 ///
 /// 篩型で絞らない: 番号は任意の 32 ビット
 pub(crate) fn position(number: u32) -> usize {
-    usize::try_from(number).unwrap_or(usize::MAX)
+    usize::clamped(number)
 }
 
 /// 32 ビットの x86 のブロックの入口の状態。

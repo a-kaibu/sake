@@ -10,6 +10,7 @@
 //! ここから消す。kome の権限は変えないので、書いた後の速い経路の書き込みは遅くならない。
 
 use kome::{Access, BackingId, ProcessId, Prot};
+use sake_num::Clamped;
 
 use sake_guestmem::{PAGE, PAGE_BITS};
 
@@ -87,7 +88,7 @@ impl Copies {
     pub fn wrote(&mut self, backing: BackingId, offset: u64, len: usize) {
         let Some(image) = self.images.iter_mut().find(|image| image.backing == backing) else { return };
         let first = offset >> PAGE_BITS;
-        let last = offset.saturating_add(u64::try_from(len.saturating_sub(1)).unwrap_or(u64::MAX)) >> PAGE_BITS;
+        let last = offset.saturating_add(u64::clamped(len.saturating_sub(1))) >> PAGE_BITS;
         for page in first..=last {
             let Ok(index) = usize::try_from(page) else { return };
             if let Some(bits) = image.unwritten.get_mut(index / 64) {
@@ -108,10 +109,10 @@ impl Copies {
         let Some(image) = self.images.iter().find(|image| image.process == process && at >= image.base && at.wrapping_sub(image.base) / PAGE < pages(image)) else {
             return (false, end);
         };
-        let index = |addr: u32| usize::try_from(addr.wrapping_sub(image.base) / PAGE).unwrap_or(usize::MAX);
+        let index = |addr: u32| usize::clamped(addr.wrapping_sub(image.base) / PAGE);
         let head = image.has(index(at));
         let mut next = at;
-        while next < end && image.has(index(next)) == head && index(next) < usize::try_from(pages(image)).unwrap_or(usize::MAX) {
+        while next < end && image.has(index(next)) == head && index(next) < usize::clamped(pages(image)) {
             next = next.saturating_add(PAGE);
         }
         (head, next.min(end))
@@ -129,5 +130,5 @@ impl Copies {
 
 /// イメージの表が覚えられるページの数 (ビットの数)。
 fn pages(image: &Image) -> u32 {
-    u32::try_from(image.unwritten.len().saturating_mul(64)).unwrap_or(u32::MAX)
+    u32::clamped(image.unwritten.len().saturating_mul(64))
 }

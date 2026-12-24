@@ -1,5 +1,6 @@
 //! IDirect3DVertexBuffer7 の生成・ロックと、頂点バッファからの描画。
 
+use sake_num::Clamped;
 use crate::guest::Va;
 use crate::win::args::{ComObject, DataLength, Flags, Index, ValueType};
 use crate::win::cases::DdrawCase;
@@ -193,8 +194,8 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
     }
     let (src_diffuse, src_specular, src_uv) = vertex_slots(src_fvf);
     let src_words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
-    let src_stride_words = usize::try_from(src_stride.checked_div(4).unwrap_or(1)).unwrap_or(1);
-    let dst_stride_words = usize::try_from(dst_stride.checked_div(4).unwrap_or(1)).unwrap_or(1);
+    let src_stride_words = usize::clamped(src_stride.checked_div(4).unwrap_or(1));
+    let dst_stride_words = usize::clamped(dst_stride.checked_div(4).unwrap_or(1));
     let (dst_diffuse, dst_specular, dst_uv) = vertex_slots(dst_fvf);
     let tex_pairs = crate::guest::host_len(dst_fvf.checked_shr(8).unwrap_or(0) & 0x0f);
     for (index, vertex) in processed.iter().enumerate() {

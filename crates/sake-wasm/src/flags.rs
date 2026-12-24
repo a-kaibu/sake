@@ -4,6 +4,7 @@
 //! 簡約する仕事はどのエンジンでも同じなので、build.rs が `#[path]` でこのファイルを使い、ビルドのときに本体の
 //! バイト列を作る。実行の中では作らない (試験が、組み込んだバイト列とこのファイルの作る本体が同じことを確かめる)。
 
+use sake_num::Clamped;
 use sake_ssa::ir::{Block, Node, Value};
 use wasm_encoder::{BlockType, Function, Instruction, ValType};
 
@@ -96,7 +97,7 @@ pub fn function() -> Function {
         body.instruction(&Instruction::Block(BlockType::Empty));
     }
     body.instruction(&Instruction::LocalGet(FLAGS_OP));
-    let targets: Vec<u32> = (0..=u32::try_from(ops.len()).unwrap_or(0)).collect();
+    let targets: Vec<u32> = (0..=u32::clamped(ops.len())).collect();
     body.instruction(&Instruction::BrTable(targets.into(), 0));
     body.instruction(&Instruction::End);
     // case 0 (と知らない番号): 遅延していない。

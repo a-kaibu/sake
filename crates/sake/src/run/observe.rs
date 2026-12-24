@@ -4,6 +4,7 @@
 //! どの関数も [`Executor::METERED`] が偽の実行器では何もしない (定数なので、計測しない実行では
 //! 呼び出しごと消える)。出来事を組み立てるのは、計測するときだけである。
 
+use sake_num::Clamped;
 use std::collections::BTreeMap;
 
 use kome::ThreadId;
@@ -89,7 +90,7 @@ fn output_event(output: &Output, now_ns: u64) -> Option<(u64, Event)> {
             let bytes_per_second = format.rate.saturating_mul(u32::from(format.channels)).saturating_mul(u32::from(format.sample.bytes()));
             Some((now_ns, Event::SoundOpen { stream: stream.0, rate: format.rate, bytes_per_second }))
         }
-        Output::Sound(Sound::Play { stream, at, bytes }) => Some((at.nanos(), Event::Sound { stream: stream.0, bytes: u32::try_from(bytes.len()).unwrap_or(u32::MAX) })),
+        Output::Sound(Sound::Play { stream, at, bytes }) => Some((at.nanos(), Event::Sound { stream: stream.0, bytes: u32::clamped(bytes.len()) })),
         Output::Sound(Sound::Music { .. } | Sound::Speed { .. } | Sound::Close { .. } | Sound::Volume { .. }) | Output::Page(_) => None,
     }
 }
@@ -165,7 +166,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         self.observed.next_gauge_ns = now_ns.saturating_add(GAUGE_EVERY_NS);
         let census = self.kernel.census();
         let counts = self.executor.counts().unwrap_or_default();
-        let wide = |count: usize| u64::try_from(count).unwrap_or(u64::MAX);
+        let wide = |count: usize| u64::clamped(count);
         let gauges = Gauges::default()
             .with(Gauge::Handles, wide(win.open_handles()))
             .with(Gauge::Threads, u64::from(census.threads()))

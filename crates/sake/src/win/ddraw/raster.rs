@@ -3,6 +3,7 @@
 //! 画素の中心で標本を取り、中心が三角形の中か境界の上なら灯す (実機: d3d7tri.golden)。
 //! 色の内挿は辺の関数の比を WEIGHT_BITS の固定小数点へ量子化した重みで混ぜる
 //! (実機の固定小数点の振る舞い — 全画素で一致)。
+use sake_num::Clamped;
 use crate::win::division::{ceil_div, floor_div};
 
 use super::plane::{Format, Plane};
@@ -451,7 +452,7 @@ pub(super) fn trunc_u32(value: f32) -> u32 {
         return 0;
     }
     let bits = value.to_bits();
-    let exponent = i32::try_from((bits.checked_shr(23).unwrap_or(0)) & 0xff).unwrap_or(0).saturating_sub(127);
+    let exponent = i32::clamped((bits.checked_shr(23).unwrap_or(0)) & 0xff).saturating_sub(127);
     if exponent < 0 {
         return 0;
     }
@@ -460,17 +461,17 @@ pub(super) fn trunc_u32(value: f32) -> u32 {
     }
     let mantissa = (bits & 0x7f_ffff) | 0x80_0000;
     if exponent >= 23 {
-        let shift = u32::try_from(exponent.saturating_sub(23)).unwrap_or(31);
+        let shift = u32::clamped(exponent.saturating_sub(23));
         mantissa.checked_shl(shift).unwrap_or(u32::MAX)
     } else {
-        let shift = u32::try_from(23i32.saturating_sub(exponent)).unwrap_or(31);
+        let shift = u32::clamped(23i32.saturating_sub(exponent));
         mantissa.checked_shr(shift).unwrap_or(0)
     }
 }
 
 /// 0 から 255 の小さい整数を単精度に。キャストを避ける。
 fn small_f32(value: u32) -> f32 {
-    f32::from(u16::try_from(value).unwrap_or(0))
+    f32::from(u16::clamped(value))
 }
 
 /// 画素の頂点フォグか表フォグの係数。1 が元の色のまま、0 がフォグの色。
@@ -482,7 +483,7 @@ fn fog_factor(fog: Fog, v: &[Vertex; 3], edges: [i128; 3], area: i128) -> Option
             sum = sum.checked_add(weight.checked_mul(i128::from(vert.fog))?)?;
         }
         let numerator = sum.checked_shr(WEIGHT_BITS)?;
-        let value = u32::try_from(numerator.clamp(0, 255)).unwrap_or(0);
+        let value = u32::clamped(numerator.clamp(0, 255));
         return Some(small_f32(value) / 255.0);
     }
     // 表フォグの係数は画素の z に関数を被せるのではなく、頂点ごとに計算して三角形の中で
@@ -504,7 +505,7 @@ fn fog_factor(fog: Fog, v: &[Vertex; 3], edges: [i128; 3], area: i128) -> Option
     };
     let mut factor = 0.0f32;
     for (vert, weight) in v.iter().zip(weights.iter()) {
-        factor += table(vert) * small_f32(u32::try_from(*weight).unwrap_or(0)) / 32_768.0;
+        factor += table(vert) * small_f32(u32::clamped(*weight)) / 32_768.0;
     }
     Some(factor.clamp(0.0, 1.0))
 }
@@ -625,7 +626,7 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
                         0u32
                     } else {
                         let scaled = zfixed.checked_mul(0x1_0000).and_then(|n| n.checked_div(unit)).unwrap_or(i128::from(0x1_0000));
-                        u32::try_from(scaled).unwrap_or(0xffff).min(0xffff)
+                        u32::clamped(scaled).min(0xffff)
                     };
                     let buf = d.plane.get(d.bytes, x, y).unwrap_or(0);
                     let pass = match d.zfunc {

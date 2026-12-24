@@ -7,6 +7,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+use sake_num::Clamped;
 use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
@@ -373,7 +374,7 @@ impl FakeHost {
             Transfer::Read { file, offset, len } => {
                 let Some(contents) = self.open.get(file).and_then(|path| self.files.get(path)) else { return failed };
                 let len = self.behavior.chunk.map_or(*len, |chunk| chunk.min(*len));
-                let start = usize::try_from(*offset).unwrap_or(usize::MAX).min(contents.len());
+                let start = usize::clamped(*offset).min(contents.len());
                 let end = start.saturating_add(host_len(len)).min(contents.len());
                 let data = contents.get(start..end).map_or_default(<[u8]>::to_vec);
                 (IoOutcome::Done { transferred: len64(data.len()) }, data)
@@ -386,7 +387,7 @@ impl FakeHost {
                 let data = data.bytes();
                 let end = self.behavior.chunk.map_or(data.len(), |chunk| host_len(chunk).min(data.len()));
                 let data = data.get(..end).unwrap_or(data);
-                let start = usize::try_from(*offset).unwrap_or(usize::MAX);
+                let start = usize::clamped(*offset);
                 let end = start.saturating_add(data.len());
                 if contents.len() < end {
                     contents.resize(end, 0);

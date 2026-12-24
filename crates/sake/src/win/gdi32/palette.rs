@@ -4,6 +4,7 @@
 //! 持ち、peFlags (PC_RESERVED・PC_EXPLICIT・PC_NOCOLLAPSE と他の値) も変えない。32 ビットの画面では
 //! RealizePalette は何も対応づけずに 0 を返す。
 
+use sake_num::Clamped;
 use crate::win::args::{Bool32, DataLength, Hdc, Hpalette, Number};
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
@@ -200,7 +201,7 @@ fn set_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entri
     }
     let Some(Object::Palette(target)) = ctx.dll_mut().get_mut(Hgdi(palette.0)) else { return Err(unsupported(API, Gdi32Case::NonPaletteGdiObject)) };
     for (word, index) in bytes.iter().zip(0u32..) {
-        let slot = usize::try_from(start.0.wrapping_add(index)).unwrap_or(usize::MAX);
+        let slot = usize::clamped(start.0.wrapping_add(index));
         if let Some(cell) = target.get_mut(slot) {
             *cell = *word;
         }

@@ -3,6 +3,7 @@
 //! ここでは画素を書かず、開いた折れ線を塗るべき閉じた輪郭へ変える。走査と ROP2 の適用は
 //! `draw` が行う。幾何は WidenPath/GetPath の実機測定と、直接描いた画素への照合で決めた。
 //! 零長さの線では、整数画素の中心に置くペン頂点を 1/16 画素だけ中心へ寄せる。
+use sake_num::Clamped;
 use crate::win::division::floor_div;
 
 use core::cmp::Ordering;
@@ -76,7 +77,7 @@ fn hobby_pen(width: i128) -> Option<&'static [(i32, i32)]> {
         return None;
     }
     let n = floor_div(add(width, 8), 16).clamp(1, 6);
-    let index = usize::try_from(n.saturating_sub(1)).unwrap_or(0);
+    let index = usize::clamped(n.saturating_sub(1));
     HOBBY.get(index).copied()
 }
 
@@ -291,7 +292,7 @@ fn miter_point(sa: Pt, da: Pt, sb: Pt, db: Pt, width: i128, limit: i128) -> Opti
 /// 小さい固定小数点のベクトルを角度の順序付けのためだけに倍精度へ写す。
 /// Hobby pen の範囲では値は小さく、倍精度では正確。
 fn small_float(value: i128) -> f64 {
-    f64::from(i32::try_from(value).unwrap_or(0))
+    f64::from(i32::clamped(value))
 }
 
 /// 開いた折れ線の輪郭を組み立てる器。
@@ -615,7 +616,7 @@ pub(crate) fn widen_open_fixed(points: &[(i64, i64)], width: i64, cap: Cap, join
     for figure in outliner.out {
         let mut converted = Vec::new();
         for (x, y) in figure {
-            converted.push((i64::try_from(x).unwrap_or(i64::MAX), i64::try_from(y).unwrap_or(i64::MAX)));
+            converted.push((i64::clamped(x), i64::clamped(y)));
         }
         figures.push(converted);
     }

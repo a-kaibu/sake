@@ -3,6 +3,8 @@
 //! 指し先を渡す関数は、渡した範囲だけを JavaScript が読み書きする約束である。包みは範囲を
 //! Rust の slice から作るので、範囲の外を指すことは無い。
 
+use sake_num::Clamped;
+
 #[link(wasm_import_module = "sake")]
 unsafe extern "C" {
     fn host_open(path: *const u8, len: usize, how: u32, out: *mut u8) -> i32;
@@ -92,7 +94,7 @@ pub fn list(path: &[u8]) -> Result<Vec<u8>, i32> {
         // SAFETY: JavaScript は `path` の `path.len()` バイトを読み、`out` の高々 `out.len()` バイトを書くだけである。
         let status = unsafe { host_list(path.as_ptr(), path.len(), out.as_mut_ptr(), out.len()) };
         let Ok(len) = usize::try_from(status) else {
-            return Err(i32::try_from(status.unsigned_abs()).unwrap_or(i32::MAX));
+            return Err(i32::clamped(status.unsigned_abs()));
         };
         if len <= out.len() {
             out.truncate(len);
@@ -122,7 +124,7 @@ pub fn close(token: u64) {
 /// 篩型で絞らない: 切れ端はどの長さでも (読んで埋めるだけ)
 #[flux_rs::spec(fn(u64, u64, &mut [u8]) -> i64)]
 pub fn read(token: u64, offset: u64, out: &mut [u8]) -> i64 {
-    let len = u32::try_from(out.len()).unwrap_or(u32::MAX);
+    let len = u32::clamped(out.len());
     // SAFETY: JavaScript は `out` の高々 `len` バイトを書くだけである (`len` は `out.len()` 以下)。
     unsafe { host_read(token, offset, len, out.as_mut_ptr()) }
 }
@@ -134,7 +136,7 @@ pub fn read(token: u64, offset: u64, out: &mut [u8]) -> i64 {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
 pub fn write(token: u64, offset: u64, data: &[u8]) -> i64 {
-    let len = u32::try_from(data.len()).unwrap_or(u32::MAX);
+    let len = u32::clamped(data.len());
     // SAFETY: JavaScript は `data` の高々 `len` バイトを読むだけである。
     unsafe { host_write(token, offset, data.as_ptr(), len) }
 }

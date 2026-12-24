@@ -305,8 +305,10 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
             2 => x,
             _ => i64::from(attributes.position[0]),
         };
+        let long = |place: i64| i32::try_from(place).map_err(|_| unsupported(api, Gdi32Case::PositionOutOfRange));
+        let position = [long(nx)?, long(line.wrapping_add(end.1))?];
         if let Some(state) = ctx.dll_mut().dc_state_mut(Hgdi(dc_handle)) {
-            state.attributes.position = [i32::try_from(nx).unwrap_or(0), i32::try_from(line.wrapping_add(end.1)).unwrap_or(0)];
+            state.attributes.position = position;
         }
     }
     Ok(())

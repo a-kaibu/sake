@@ -21,6 +21,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::Clamped;
 use crate::win::args::{Flags, Number};
 use std::borrow::Cow;
 
@@ -145,7 +146,7 @@ fn read_size(ctx: &mut Ctx<'_, '_, User>, out: u32) -> Result<u32, End> {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, &[u32]) -> Result<Answer, End>)]
 fn fixed(ctx: &mut Ctx<'_, '_, User>, param: u32, out: u32, words: &'static [u32]) -> Result<Answer, End> {
-    let size = u32::try_from(words.len().saturating_mul(4)).unwrap_or(0);
+    let size = u32::clamped(words.len().saturating_mul(4));
     if param != size || read_size(ctx, out)? != size {
         return Err(unsupported("SystemParametersInfoA", User32Case::UnmeasuredStructParam));
     }

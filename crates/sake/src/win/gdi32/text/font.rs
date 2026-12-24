@@ -296,8 +296,9 @@ impl Font {
 fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
     let want: Vec<u8> = font.face.split(|&b| b == 0).next().unwrap_or_default().iter().map(u8::to_ascii_lowercase).collect();
     for registered in &gdi.memfonts {
-        let have: Vec<u8> = registered.ttf.family.iter().map(|&u| u8::try_from(u).unwrap_or(0).to_ascii_lowercase()).take_while(|&b| b != 0).collect();
-        if !have.is_empty() && have == want {
+        // 1 バイトに収まらない文字を持つ名前は、ここの名前 (バイト) と同じになりえない。
+        let have: Option<Vec<u8>> = registered.ttf.family.iter().take_while(|&&unit| unit != 0).map(|&unit| Some(u8::try_from(unit).ok()?.to_ascii_lowercase())).collect();
+        if !want.is_empty() && have.as_ref() == Some(&want) {
             return Bound::Memory(registered.id);
         }
     }

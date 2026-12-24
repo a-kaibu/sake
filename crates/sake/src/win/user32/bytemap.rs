@@ -25,6 +25,7 @@
 //!   0 を含む) で切る。`a` 82 0 は `A` 81 45 (終わりの 0 を上書きする)、1 バイトの文字列の先頭のバイトは 81 45 の前半の
 //!   0x81 になる (guest/charlower.ja-golden・charupper.ja-golden の str.lead_end と as)。
 
+use sake_num::Clamped;
 use crate::win::args::DataLength;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -175,7 +176,7 @@ pub(super) fn map(pages: CodePage, mapping: Mapping, byte: u8) -> Option<u8> {
 
 /// 先が元の中 (元より後ろ) を指すか (Windows は 1 バイトずつ写すので、写した文字を元として読み直す)。
 fn reads_back(from: u32, len: usize, to: u32) -> bool {
-    let end = u64::from(from).saturating_add(u64::try_from(len).unwrap_or(u64::MAX));
+    let end = u64::from(from).saturating_add(u64::clamped(len));
     from < to && u64::from(to) < end
 }
 

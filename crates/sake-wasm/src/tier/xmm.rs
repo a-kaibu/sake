@@ -10,6 +10,7 @@
 //! ([`Plan::silent`])。
 
 use sake_cpu::ieee::Size;
+use sake_num::Clamped;
 use sake_ssa::ir::{Block, Effect, Float, Node, Span, Unit, Value};
 use sake_ssa::isa::Statepoint;
 
@@ -305,7 +306,7 @@ pub(crate) fn plan(block: &Block, loaded: &[Option<usize>]) -> Plan {
     let mut vectors = [None; 8];
     let mut vector_count = 0u32;
     for (xmm, slot) in vectors.iter_mut().enumerate() {
-        if packed & 1u8.checked_shl(u32::try_from(xmm).unwrap_or(8)).unwrap_or(0) != 0 {
+        if packed & 1u8.checked_shl(u32::clamped(xmm)).unwrap_or(0) != 0 {
             *slot = Some(vector_count);
             vector_count = vector_count.saturating_add(1);
         }
@@ -412,14 +413,14 @@ impl super::Tier<'_> {
     /// 半分 `half` の XMM の v128 の写しが半分の局所変数より新しければ、写しの局所変数。
     fn stale_vector(&self, half: usize) -> Option<u32> {
         let xmm = half >> 1;
-        let stale = self.vec_stale & 1u8.checked_shl(u32::try_from(xmm).unwrap_or(8)).unwrap_or(0) != 0;
+        let stale = self.vec_stale & 1u8.checked_shl(u32::clamped(xmm)).unwrap_or(0) != 0;
         if stale { self.xmm.vectors.get(xmm).copied().flatten() } else { None }
     }
 
     /// 作用 `k` (パックの計算でない) が読むか書く半分のビット: XMM の欄の読み書き・スカラーの計算の書く半分と直に読む
     /// 半分・半分から書く広い書き込みの半分・丸ごと写す半分。パックの計算は v128 の写しを使うので 0、量を読むシフトは量の半分だけ。
     fn halves_used(&self, k: u32, effect: Effect) -> u16 {
-        let at = usize::try_from(k).unwrap_or(usize::MAX);
+        let at = usize::clamped(k);
         let listed = |list: &[Option<usize>]| list.get(at).copied().flatten().map_or(0, bit);
         let stored = self.xmm.store_halves.get(at).copied().flatten().map_or(0, |[low, high]| bit(low) | bit(high));
         match effect {
@@ -467,7 +468,7 @@ impl super::Tier<'_> {
     #[flux_rs::spec(fn(&mut Self, u32, u8, u8) -> ())]
     pub(super) fn xmm_load(&mut self, k: u32, xmm: u8, lane: u8) {
         use wasm_encoder::Instruction;
-        if self.xmm.silent.get(usize::try_from(k).unwrap_or(usize::MAX)).copied().unwrap_or(false) {
+        if self.xmm.silent.get(usize::clamped(k)).copied().unwrap_or(false) {
             return;
         }
         self.op(Instruction::LocalGet(self.half_local(half(xmm, lane))));
@@ -484,7 +485,7 @@ impl super::Tier<'_> {
     #[flux_rs::spec(fn(&mut Self, u32, u8, u8, Value) -> ())]
     pub(super) fn xmm_store(&mut self, k: u32, xmm: u8, lane: u8, value: Value) {
         use wasm_encoder::Instruction;
-        let at = usize::try_from(k).unwrap_or(usize::MAX);
+        let at = usize::clamped(k);
         let paired = |at: usize| self.xmm.paired.get(at).copied().unwrap_or(false);
         let half = half(xmm, lane);
         // 組の二つ目なら一つ目の値 (下位の欄)。
@@ -587,7 +588,7 @@ impl super::Tier<'_> {
         self.set_xmm_fact(half, known);
         // XMM の v128 の写しは古くなり、全ての欄の種類も分からなくなる (パックの計算は書いた後で記し直す)。
         let xmm = half >> 1;
-        self.vec_valid &= !1u8.checked_shl(u32::try_from(xmm).unwrap_or(8)).unwrap_or(0);
+        self.vec_valid &= !1u8.checked_shl(u32::clamped(xmm)).unwrap_or(0);
         if let Some(slot) = self.vec_known.get_mut(xmm) {
             *slot = None;
         }
@@ -600,7 +601,7 @@ pub(crate) const HIGH_LANE: u64 = !LOW_LANE;
 
 /// 半分 `half` の状態の記憶の位置。
 fn half_offset(half: usize) -> u32 {
-    let xmm = u8::try_from(half >> 1).unwrap_or(0);
+    let xmm = u8::clamped(half >> 1);
     let lane = if half & 1 == 0 { 0 } else { 2 };
     crate::abi::xmm_lane(xmm, lane)
 }

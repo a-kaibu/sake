@@ -1,6 +1,7 @@
 //! 記憶域とコンソールへの要求: ホストへ出し、終端を受け取り、kome とゲストへ伝える。
 
 use kome::{Completion, CompletionKind, Error, IoId, IoOutcome, IoSettled, Refusal};
+use sake_num::Clamped;
 
 use super::flight::InFlight;
 use super::{Executor, Runtime};
@@ -45,7 +46,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let Some(entry) = self.in_flight.get_mut(&ticket.io).filter(|entry| entry.part == ticket.part) else { return Ok(()) };
         let total = match outcome {
             IoOutcome::Done { transferred } => {
-                let bytes = data.get(..usize::try_from(transferred).unwrap_or(usize::MAX)).unwrap_or(&data);
+                let bytes = data.get(..usize::clamped(transferred)).unwrap_or(&data);
                 entry.data.extend_from_slice(bytes);
                 entry.done = entry.done.saturating_add(transferred).min(entry.total());
                 if transferred > 0 && entry.done < entry.total() && !entry.cancel {

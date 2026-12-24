@@ -6,6 +6,7 @@
 //! - 周波数は 100 から 200000、0 は元に戻す (freq-after=44100)
 //! - 再生は状態のビット 1、ループは 4。止めても位置は戻らない (pos-after-stop-zero=0)
 
+use sake_num::Clamped;
 use crate::guest::Va;
 use crate::win::args::{ComObject, DataLength, Flags, Number, Offset, Reserved};
 use crate::win::cases::DsoundCase;
@@ -153,7 +154,7 @@ pub(super) fn get_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, play, w
     let now = ctx.now();
     let buffer = buffer(ctx, API, this.0)?;
     let pos = buffer.seen_position(now);
-    let spare = u32::try_from(buffer.bytes_per_second() / 100).unwrap_or(u32::MAX);
+    let spare = u32::clamped(buffer.bytes_per_second() / 100);
     let write_pos = if buffer.is_playing(now) {
         pos.saturating_add(spare).checked_rem(buffer.bytes.get().max(1)).unwrap_or(0)
     } else {

@@ -30,6 +30,7 @@ pub(crate) mod rect;
 pub(crate) mod resource;
 pub(crate) mod whole;
 
+use sake_num::Clamped;
 use crate::win::args::{Hmenu, MenuItem};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -452,7 +453,7 @@ fn get_menu_item_count(ctx: &mut Ctx<'_, '_, User>, (menu,): (Hmenu,)) -> Result
     let Some(found) = ctx.dll().menus.get(menu.0) else {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, u32::MAX);
     };
-    Ok(Reply::Return(u32::try_from(found.items.len()).unwrap_or(u32::MAX)))
+    Ok(Reply::Return(u32::clamped(found.items.len())))
 }
 
 /// # 契約

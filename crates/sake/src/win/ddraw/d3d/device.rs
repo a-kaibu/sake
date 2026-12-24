@@ -1,5 +1,6 @@
 //! IDirect3DDevice7 の生成と、レンダーステート・ビューポート・変換・描画先の管理。
 
+use sake_num::Clamped;
 use crate::guest::Va;
 use crate::win::args::{ComObject, DataLength, Flags, Index, Number, ValueType};
 use crate::win::cases::DdrawCase;
@@ -104,7 +105,7 @@ pub(in crate::win::ddraw) fn create_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Number)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn set_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, st, value): (ComObject, ValueType, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetRenderState";
-    let index = usize::try_from(st.0).unwrap_or(usize::MAX);
+    let index = usize::clamped(st.0);
     if index >= 256 {
         // 実機: 表より大きいステートへの書き込みは無視して DD_OK (d3d7dev.golden の set999)。
         measured7(ctx.dll(), API, this.0)?;
@@ -139,7 +140,7 @@ pub(in crate::win::ddraw) fn set_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Va)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn get_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, st, out): (ComObject, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetRenderState";
-    let index = usize::try_from(st.0).unwrap_or(usize::MAX);
+    let index = usize::clamped(st.0);
     let dev = measured7(ctx.dll(), API, this.0)?;
     if state_default(dev.rasterizer, index).is_none() {
         return Ok(Reply::Return(E_INVALIDARG));
@@ -320,7 +321,7 @@ pub(in crate::win::ddraw) fn set_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
     let _ = device7(ctx.dll(), API, this.0)?;
     let values: [u32; 16] = read_words(ctx, API, matrix.get())?;
     if (1..=6).contains(&st.0)
-        && let Some(slot) = device7_mut(ctx.dll_mut(), API, this.0)?.transforms.get_mut(usize::try_from(st.0).unwrap_or(usize::MAX))
+        && let Some(slot) = device7_mut(ctx.dll_mut(), API, this.0)?.transforms.get_mut(usize::clamped(st.0))
     {
         *slot = values;
     }
@@ -342,7 +343,7 @@ pub(in crate::win::ddraw) fn get_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
     if !(1..=6).contains(&st.0) {
         return Ok(Reply::Return(E_INVALIDARG_VP));
     }
-    let values = *device7(ctx.dll(), API, this.0)?.transforms.get(usize::try_from(st.0).unwrap_or(usize::MAX)).ok_or(state("変換の種類の番号"))?;
+    let values = *device7(ctx.dll(), API, this.0)?.transforms.get(usize::clamped(st.0)).ok_or(state("変換の種類の番号"))?;
     write_words(ctx, API, matrix.get(), &values)?;
     Ok(Reply::Return(DD_OK))
 }
@@ -361,7 +362,7 @@ pub(in crate::win::ddraw) fn multiply_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (t
     }
     let arg: [u32; 16] = read_words(ctx, API, matrix.get())?;
     let dev = device7_mut(ctx.dll_mut(), API, this.0)?;
-    let Some(cur) = dev.transforms.get_mut(usize::try_from(st.0).unwrap_or(usize::MAX)) else {
+    let Some(cur) = dev.transforms.get_mut(usize::clamped(st.0)) else {
         return Ok(Reply::Return(E_INVALIDARG));
     };
     // 積は 引数×現在 — 各演算を単精度で丸めながら左から順に足す (実機: d3d7xform.golden。

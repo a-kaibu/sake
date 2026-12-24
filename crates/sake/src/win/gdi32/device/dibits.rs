@@ -1,6 +1,7 @@
 //! DIB セクションか装置のビットマップと、ゲストのバッファの間で走査線を写す。
 //! 走査線の番号は下から、メモリの行は高さの符号に従う。部分転送のバッファは写す行だけを詰める。
 
+use sake_num::Clamped;
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -132,7 +133,7 @@ fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, image: &Imag
         return Err(unsupported(api, Gdi32Case::ZeroHeightForm));
     }
     let table = info.checked_add(40).ok_or(unsupported(api, Gdi32Case::UnreadableBitmapInfo))?;
-    let depth = match (compression, u16::try_from(format >> 16).unwrap_or(0)) {
+    let depth = match (compression, u16::clamped(format >> 16)) {
         (BI_RGB, bits) => Depth::from_bits(bits),
         (BI_BITFIELDS, 16) if direction == Direction::Read => {
             Some(if image.layout.depth() == Depth::Rgb565 { Depth::Rgb565 } else { Depth::Rgb555 })

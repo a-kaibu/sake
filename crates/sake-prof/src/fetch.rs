@@ -13,6 +13,7 @@
 //! 他の書庫は 7z (7zz・7za) で展開する。展開した名前は全て UTF-8 にする (ホストの記憶域は UTF-8 の名前で
 //! ゲストの名前と照らす。UTF-8 でない名前は CP932 として読み直す)。
 
+use sake_num::Clamped;
 use std::fs::File;
 use std::io::{BufReader, Read as _};
 use std::path::{Path, PathBuf};
@@ -76,7 +77,7 @@ fn digest(path: &Path) -> Result<(String, u64), String> {
         let read = file.read(&mut buffer).map_err(|error| format!("{}: {error}", path.display()))?;
         let Some(chunk) = buffer.get(..read).filter(|chunk| !chunk.is_empty()) else { break };
         hasher.update(chunk);
-        size = size.saturating_add(u64::try_from(read).unwrap_or(u64::MAX));
+        size = size.saturating_add(u64::clamped(read));
     }
     let hex: String = hasher.finalize().iter().fold(String::new(), |mut text, byte| { text.push_str(&format!("{byte:02x}")); text });
     Ok((hex, size))

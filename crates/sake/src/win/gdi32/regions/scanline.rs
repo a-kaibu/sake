@@ -2,6 +2,7 @@
 //!
 //! `regions.rs` の API の本体から分け、矩形の帯と多角形の active edge の計算量を
 //! ここで閉じる。
+use sake_num::Clamped;
 use crate::win::division::{ceil_div, floor_div};
 use crate::win::gdi32::surface::{Area, Region};
 
@@ -300,7 +301,7 @@ impl PolyEdge {
 
 /// i128 を i64 の両端に潰す。
 fn clamp64(v: i128) -> i64 {
-    i64::try_from(v.clamp(i128::from(i64::MIN), i128::from(i64::MAX))).unwrap_or(0)
+    i64::clamped(v)
 }
 
 /// 多角形の領域の走査線の矩形。整数の x で両端を含まない (guest/gdirgn2.golden。

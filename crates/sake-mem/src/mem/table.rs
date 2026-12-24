@@ -5,6 +5,7 @@
 
 use kome::{Access, BackingPage, CodePages, GuestAddr, Kernel, LinearLayout, MapChange, MapGen, NotFast, ProcessId, SoftTlb, SpaceObserver, Synced, TlbEntry, TlbWord, Translator};
 use sake_guestmem::backing::Filled;
+use sake_num::Clamped;
 
 use super::tlbs::Tlbs;
 
@@ -197,7 +198,7 @@ impl<W: Word> sake_guestmem::backing::FastTable for Table<W> {
     /// 表の項目の数 ([`sake_guestmem::tlb::TLB_SLOTS`] を超えるなら 0。速い経路はその数より多い項目を読まない)。
     #[flux_rs::sig(fn(&Self) -> u32{v: v <= 4096})]
     fn slots(&self) -> u32 {
-        let count = u32::try_from(self.tlb.entries().len()).unwrap_or(0);
+        let count = u32::clamped(self.tlb.entries().len());
         if count <= sake_guestmem::tlb::TLB_SLOTS { count } else { 0 }
     }
 

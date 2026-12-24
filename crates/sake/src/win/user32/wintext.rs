@@ -4,6 +4,7 @@
 //! 自分のスレッドのウィンドウへは WM_GETTEXT・WM_GETTEXTLENGTH を送り、手続きの答えを返す。既定の処理は
 //! 覚えている題名を写す。
 
+use sake_num::Clamped;
 use crate::win::args::{DataLength, Lparam, Wparam};
 use kome::ThreadId;
 
@@ -362,7 +363,7 @@ impl Held {
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn default_get_text(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd, size: u32, buffer: u32) -> Result<Reply, End> {
     let held = held(ctx, encoding, handle)?;
-    let Some(count) = title_count(encoding, u32::try_from(held.len()).unwrap_or(u32::MAX), size) else {
+    let Some(count) = title_count(encoding, u32::clamped(held.len()), size) else {
         return Ok(Reply::Return(0));
     };
     let copied = held.copied(crate::guest::host_len(count)).map_err(|case| unsupported(encoding.def_proc(), case))?;
@@ -400,7 +401,7 @@ pub(in crate::win::user32) const fn title_count(encoding: Encoding, len: u32, si
 ///
 /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
 pub(super) fn default_text_length(ctx: &Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd) -> Result<u32, End> {
-    Ok(u32::try_from(held(ctx, encoding, handle)?.len()).unwrap_or(u32::MAX))
+    Ok(u32::clamped(held(ctx, encoding, handle)?.len()))
 }
 
 #[cfg(test)]
