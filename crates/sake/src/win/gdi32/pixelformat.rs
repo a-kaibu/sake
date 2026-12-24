@@ -18,11 +18,11 @@ use super::{DcState, Gdi, Hgdi, Surface, needs};
 
 /// 画素の形式の関数。
 pub static APIS: [Api; 5] = [
-    api!(Gdi32, "ChoosePixelFormat", typed choose_pixel_format),
-    api!(Gdi32, "DescribePixelFormat", typed describe_pixel_format),
-    api!(Gdi32, "GetPixelFormat", typed get_pixel_format),
-    api!(Gdi32, "SetPixelFormat", typed set_pixel_format),
-    api!(Gdi32, "SwapBuffers", typed swap_buffers),
+    api!(Gdi32, "ChoosePixelFormat", choose_pixel_format),
+    api!(Gdi32, "DescribePixelFormat", describe_pixel_format),
+    api!(Gdi32, "GetPixelFormat", get_pixel_format),
+    api!(Gdi32, "SetPixelFormat", set_pixel_format),
+    api!(Gdi32, "SwapBuffers", swap_buffers),
 ];
 
 impl DcState {

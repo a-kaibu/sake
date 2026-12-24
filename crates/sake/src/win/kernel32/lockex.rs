@@ -28,8 +28,8 @@ use crate::win::{Core, Pending, Reply, state};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "LockFileEx", typed lock_file_ex),
-    api!(Kernel32, "UnlockFileEx", typed unlock_file_ex),
+    api!(Kernel32, "LockFileEx", lock_file_ex),
+    api!(Kernel32, "UnlockFileEx", unlock_file_ex),
 ];
 
 /// 掛けられなければ待たずに失敗する。

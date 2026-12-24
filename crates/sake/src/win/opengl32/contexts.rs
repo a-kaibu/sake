@@ -9,7 +9,7 @@ use sake_gl::frame::Frame;
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
-use crate::win::args::{GlBits, TypedArg};
+use crate::win::args::{GlBits};
 use crate::win::cases::Opengl32Case;
 use crate::win::ctx::{Ctx, FromArg};
 use crate::win::error::WinError;
@@ -20,13 +20,13 @@ use super::{INVALID_PIXEL_FORMAT, Opengl32, needs};
 
 /// 文脈の関数。
 pub static APIS: [Api; 7] = [
-    api!(Opengl32, "wglCopyContext", typed wgl_copy_context),
-    api!(Opengl32, "wglCreateContext", typed wgl_create_context),
-    api!(Opengl32, "wglDeleteContext", typed wgl_delete_context),
-    api!(Opengl32, "wglGetCurrentContext", typed wgl_get_current_context),
-    api!(Opengl32, "wglGetCurrentDC", typed wgl_get_current_dc),
-    api!(Opengl32, "wglMakeCurrent", typed wgl_make_current),
-    api!(Opengl32, "wglShareLists", typed wgl_share_lists),
+    api!(Opengl32, "wglCopyContext", wgl_copy_context),
+    api!(Opengl32, "wglCreateContext", wgl_create_context),
+    api!(Opengl32, "wglDeleteContext", wgl_delete_context),
+    api!(Opengl32, "wglGetCurrentContext", wgl_get_current_context),
+    api!(Opengl32, "wglGetCurrentDC", wgl_get_current_dc),
+    api!(Opengl32, "wglMakeCurrent", wgl_make_current),
+    api!(Opengl32, "wglShareLists", wgl_share_lists),
 ];
 
 /// 別のスレッドが使っている (ERROR_BUSY)。
@@ -40,7 +40,6 @@ pub(super) const FIRST_CONTEXT: u32 = 0x0001_0000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(in crate::win) struct Hglrc(pub(in crate::win) u32);
 
-impl TypedArg for Hglrc {}
 
 impl FromArg for Hglrc {
     ///

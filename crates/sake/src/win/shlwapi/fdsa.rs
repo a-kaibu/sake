@@ -28,10 +28,10 @@ use super::{Shlwapi, needs};
 
 /// 動く配列の関数。
 pub static APIS: [Api; 4] = [
-    api!(Shlwapi, "FDSA_DeleteItem", typed fdsa_delete_item),
-    api!(Shlwapi, "FDSA_Destroy", typed fdsa_destroy),
-    api!(Shlwapi, "FDSA_Initialize", typed fdsa_initialize),
-    api!(Shlwapi, "FDSA_InsertItem", typed fdsa_insert_item),
+    api!(Shlwapi, "FDSA_DeleteItem", fdsa_delete_item),
+    api!(Shlwapi, "FDSA_Destroy", fdsa_destroy),
+    api!(Shlwapi, "FDSA_Initialize", fdsa_initialize),
+    api!(Shlwapi, "FDSA_InsertItem", fdsa_insert_item),
 ];
 
 /// 無い番号 (-1)。

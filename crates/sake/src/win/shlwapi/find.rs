@@ -33,12 +33,12 @@ use super::{Shlwapi, needs};
 
 /// 部分文字列を探す関数。
 pub static APIS: [Api; 6] = [
-    api!(Shlwapi, "StrRStrIA", typed str_rstr_i_a),
-    api!(Shlwapi, "StrRStrIW", typed str_rstr_i_w),
-    api!(Shlwapi, "StrStrA", typed str_str_a),
-    api!(Shlwapi, "StrStrIA", typed str_str_i_a),
-    api!(Shlwapi, "StrStrIW", typed str_str_i_w),
-    api!(Shlwapi, "StrStrW", typed str_str_w),
+    api!(Shlwapi, "StrRStrIA", str_rstr_i_a),
+    api!(Shlwapi, "StrRStrIW", str_rstr_i_w),
+    api!(Shlwapi, "StrStrA", str_str_a),
+    api!(Shlwapi, "StrStrIA", str_str_i_a),
+    api!(Shlwapi, "StrStrIW", str_str_i_w),
+    api!(Shlwapi, "StrStrW", str_str_w),
 ];
 
 /// 字の働きの表の値。

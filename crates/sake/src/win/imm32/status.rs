@@ -32,12 +32,12 @@ use super::needs;
 
 /// 入力文脈の状態の関数。
 pub static APIS: [Api; 6] = [
-    api!(Imm32, "ImmGetOpenStatus", typed imm_get_open_status),
-    api!(Imm32, "ImmSetOpenStatus", typed imm_set_open_status),
-    api!(Imm32, "ImmGetConversionStatus", typed imm_get_conversion_status),
-    api!(Imm32, "ImmSetConversionStatus", typed imm_set_conversion_status),
-    api!(Imm32, "ImmSetCompositionFontA", typed imm_set_composition_font_a),
-    api!(Imm32, "ImmGetDefaultIMEWnd", typed imm_get_default_ime_wnd),
+    api!(Imm32, "ImmGetOpenStatus", imm_get_open_status),
+    api!(Imm32, "ImmSetOpenStatus", imm_set_open_status),
+    api!(Imm32, "ImmGetConversionStatus", imm_get_conversion_status),
+    api!(Imm32, "ImmSetConversionStatus", imm_set_conversion_status),
+    api!(Imm32, "ImmSetCompositionFontA", imm_set_composition_font_a),
+    api!(Imm32, "ImmGetDefaultIMEWnd", imm_get_default_ime_wnd),
 ];
 
 /// IMN_SETCONVERSIONMODE。

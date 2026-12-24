@@ -18,9 +18,9 @@ use crate::win::gdi32::api::dc_ref_of;
 
 /// 文字列の寸法の W の関数。
 pub static APIS: [Api; 3] = [
-    api!(Gdi32, "GetTextExtentPointW", typed get_text_extent_point_w),
-    api!(Gdi32, "GetTextExtentPoint32W", typed get_text_extent_point32_w),
-    api!(Gdi32, "GetTextExtentExPointW", typed get_text_extent_ex_point_w),
+    api!(Gdi32, "GetTextExtentPointW", get_text_extent_point_w),
+    api!(Gdi32, "GetTextExtentPoint32W", get_text_extent_point32_w),
+    api!(Gdi32, "GetTextExtentExPointW", get_text_extent_ex_point_w),
 ];
 
 /// 測った文字列。
@@ -204,7 +204,7 @@ fn get_text_extent_ex_point_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, most, 
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     let found = measured(ctx, API, dc.0, &units)?;
-    let most = most.0.cast_signed();
+    let most = most.0;
     if fit.get() != 0 && most < 0 {
         return ctx.fail(WinError::SUCCESS, 0);
     }

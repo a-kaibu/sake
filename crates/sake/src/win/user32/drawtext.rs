@@ -18,7 +18,7 @@ use super::rects::{read_rect_at, write_rect_at};
 
 /// 文字の大きさを測る関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "DrawTextA", typed draw_text_a),
+    api!(User32, "DrawTextA", draw_text_a),
 ];
 
 /// 測った形: DT_CALCRECT | DT_EXPANDTABS。

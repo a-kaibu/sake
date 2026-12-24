@@ -31,9 +31,9 @@ use super::{desktop, Encoding, Family, Hwnd, Rect};
 
 /// 欄の関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "GetWindowInfo", typed get_window_info),
-    api!(User32, "RealGetWindowClassA", typed real_get_window_class_a),
-    api!(User32, "RealGetWindowClassW", typed real_get_window_class_w),
+    api!(User32, "GetWindowInfo", get_window_info),
+    api!(User32, "RealGetWindowClassA", real_get_window_class_a),
+    api!(User32, "RealGetWindowClassW", real_get_window_class_w),
 ];
 
 /// WINDOWINFO の cbSize。

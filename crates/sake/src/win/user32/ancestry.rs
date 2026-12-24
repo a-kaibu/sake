@@ -29,10 +29,10 @@ use super::{Hwnd, desktop};
 
 /// 木を辿る関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "GetAncestor", typed get_ancestor),
-    api!(User32, "IsChild", typed is_child),
-    api!(User32, "GetTopWindow", typed get_top_window),
-    api!(User32, "EnumChildWindows", typed enum_child_windows),
+    api!(User32, "GetAncestor", get_ancestor),
+    api!(User32, "IsChild", is_child),
+    api!(User32, "GetTopWindow", get_top_window),
+    api!(User32, "EnumChildWindows", enum_child_windows),
 ];
 
 /// GetAncestor の番号の指す先祖。

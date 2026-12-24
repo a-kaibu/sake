@@ -32,8 +32,8 @@ use crate::win::kernel32::stat::file_time;
 
 /// 一時ファイルの名前の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetTempFileNameA", typed get_temp_file_name_a),
-    api!(Kernel32, "GetTempFileNameW", typed get_temp_file_name_w),
+    api!(Kernel32, "GetTempFileNameA", get_temp_file_name_a),
+    api!(Kernel32, "GetTempFileNameW", get_temp_file_name_w),
 ];
 
 /// 名前の拡張子。

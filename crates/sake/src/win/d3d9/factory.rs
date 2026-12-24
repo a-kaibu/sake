@@ -18,7 +18,7 @@ use crate::win::user32::monitors::PRIMARY;
 
 /// 実装している d3d9 の関数。
 pub static APIS: [Api; 1] = [
-    api!(D3d9, "Direct3DCreate9", typed direct3d_create9),
+    api!(D3d9, "Direct3DCreate9", direct3d_create9),
 ];
 
 /// Direct3DCreate9 が受ける版か。

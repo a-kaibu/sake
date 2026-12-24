@@ -32,8 +32,8 @@ mod proofs;
 
 /// エラーの情報の関数。
 pub static APIS: [Api; 2] = [
-    api!(Oleaut32, "GetErrorInfo", typed get_error_info),
-    api!(Oleaut32, "SetErrorInfo", typed set_error_info),
+    api!(Oleaut32, "GetErrorInfo", get_error_info),
+    api!(Oleaut32, "SetErrorInfo", set_error_info),
 ];
 
 /// S_OK。

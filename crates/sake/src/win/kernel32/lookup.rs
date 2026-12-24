@@ -35,10 +35,10 @@ use super::path::{BACKSLASH, COLON, DOT, Ending, PathError, SPACE, current_units
 
 /// 名前を探す関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "NeedCurrentDirectoryForExePathA", typed need_current_directory_a),
-    api!(Kernel32, "NeedCurrentDirectoryForExePathW", typed need_current_directory_w),
-    api!(Kernel32, "SearchPathA", typed search_path_a),
-    api!(Kernel32, "SearchPathW", typed search_path_w),
+    api!(Kernel32, "NeedCurrentDirectoryForExePathA", need_current_directory_a),
+    api!(Kernel32, "NeedCurrentDirectoryForExePathW", need_current_directory_w),
+    api!(Kernel32, "SearchPathA", search_path_a),
+    api!(Kernel32, "SearchPathW", search_path_w),
 ];
 
 /// 読む文字列の長さの上限 (Windows の UNICODE_STRING に収まる単位の数)。

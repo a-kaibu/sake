@@ -60,12 +60,12 @@ mod proofs;
 
 /// ウィンドウを置く関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "SetWindowPos", typed set_window_pos),
-    api!(User32, "MoveWindow", typed move_window),
-    api!(User32, "IsWindowVisible", typed is_window_visible),
-    api!(User32, "IsZoomed", typed is_zoomed),
-    api!(User32, "IsIconic", typed is_iconic),
-    api!(User32, "GetParent", typed get_parent),
+    api!(User32, "SetWindowPos", set_window_pos),
+    api!(User32, "MoveWindow", move_window),
+    api!(User32, "IsWindowVisible", is_window_visible),
+    api!(User32, "IsZoomed", is_zoomed),
+    api!(User32, "IsIconic", is_iconic),
+    api!(User32, "GetParent", get_parent),
 ];
 
 /// WS_EX_TOPMOST。
@@ -148,9 +148,9 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         // 子を同じ親の中で並べ替えるだけなら、メッセージの行き先の他は自分のスレッドの子と同じ (Windows 実機 guest/childback.golden)。
         if let (super::Family::Child { parent, .. }, Some(_)) = (ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.family, super::child::reorder_edge(after.0, flags.0)) {
             super::across::same_process(ctx, API, thread)?;
-            return super::child::shift::set_pos(ctx, hwnd, parent, [after.0, x.0, y.0, cx.0, cy.0, flags.0]);
+            return super::child::shift::set_pos(ctx, hwnd, parent, (after.0, [x.0, y.0, cx.0, cy.0], flags.0));
         }
-        return super::across::set_window_pos(ctx, thread, hwnd, after.0, [x.0, y.0, cx.0, cy.0].map(u32::cast_signed), flags.0);
+        return super::across::set_window_pos(ctx, thread, hwnd, after.0, [x.0, y.0, cx.0, cy.0], flags.0);
     }
     // 見えないダイアログの中のコントロールの重ね順だけを替える (Windows 実機 guest/richedit.golden の order)。
     if flags.0 == super::control::order::REORDER_FLAGS
@@ -161,7 +161,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         return Ok(Reply::Return(TRUE));
     }
     if let super::Family::Child { parent, .. } = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.family {
-        return super::child::shift::set_pos(ctx, hwnd, parent, [after.0, x.0, y.0, cx.0, cy.0, flags.0]);
+        return super::child::shift::set_pos(ctx, hwnd, parent, (after.0, [x.0, y.0, cx.0, cy.0], flags.0));
     }
     if let Some(request) = frame_request(after.0, flags.0, ctx.dll().standing(hwnd)) {
         if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible) {
@@ -177,12 +177,12 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         return super::menu::set::reframe(ctx, API, hwnd.0, request);
     }
     if let Some(shape) = offscreen::shape(after.0, flags.0) {
-        return offscreen::place(ctx, hwnd, shape, [x.0, y.0, cx.0, cy.0].map(u32::cast_signed));
+        return offscreen::place(ctx, hwnd, shape, [x.0, y.0, cx.0, cy.0]);
     }
     if flags.0 == PLACE_FRAMED {
-        return place_framed(ctx, hwnd, [x.0, y.0, cx.0, cy.0].map(u32::cast_signed));
+        return place_framed(ctx, hwnd, [x.0, y.0, cx.0, cy.0]);
     }
-    let given = [x.0, y.0, cx.0, cy.0].map(u32::cast_signed);
+    let given = [x.0, y.0, cx.0, cy.0];
     if (flags.0 == SWP_NOZORDER | SWP_NOSIZE || after.0 == HWND_TOP && flags.0 == SWP_NOSIZE) && matches!(ctx.dll().window(hwnd.0).map(|window| &window.role), Some(super::Role::Dialog(_))) {
         return move_dialog(ctx, hwnd, given, flags.0);
     }
@@ -228,7 +228,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     }
     let handle = hwnd;
     let origin = window.window;
-    let target = Rect { left: origin.left, top: origin.top, right: origin.left.saturating_add(cx.0.cast_signed()), bottom: origin.top.saturating_add(cy.0.cast_signed()) };
+    let target = Rect { left: origin.left, top: origin.top, right: origin.left.saturating_add(cx.0), bottom: origin.top.saturating_add(cy.0) };
     ctx.dll_mut().placing.insert(handle, target);
     let send = |message, wparam, lparam, check| sending(handle, message, wparam, lparam, check);
     let mut steps = vec![

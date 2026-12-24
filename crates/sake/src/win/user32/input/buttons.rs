@@ -17,7 +17,7 @@ use crate::win::Reply;
 
 /// マウスのボタンの関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "SwapMouseButton", typed swap_mouse_button, crate::win::api::FirstUse::CALLED),
+    api!(User32, "SwapMouseButton", swap_mouse_button, crate::win::api::FirstUse::CALLED),
 ];
 
 /// SwapMouseButton の引数 `swap` の答え (前に入れ替えていたか)。

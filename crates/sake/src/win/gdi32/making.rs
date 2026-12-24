@@ -25,11 +25,11 @@ use crate::win::{Reply, state};
 
 /// 装置のビットマップを作る関数。
 pub static APIS: [Api; 5] = [
-    api!(Gdi32, "CreateBitmap", typed create_bitmap),
-    api!(Gdi32, "CreateBitmapIndirect", typed create_bitmap_indirect),
-    api!(Gdi32, "CreateCompatibleBitmap", typed create_compatible_bitmap),
-    api!(Gdi32, "CreateDiscardableBitmap", typed create_discardable_bitmap),
-    api!(Gdi32, "CreateDIBitmap", typed create_di_bitmap),
+    api!(Gdi32, "CreateBitmap", create_bitmap),
+    api!(Gdi32, "CreateBitmapIndirect", create_bitmap_indirect),
+    api!(Gdi32, "CreateCompatibleBitmap", create_compatible_bitmap),
+    api!(Gdi32, "CreateDiscardableBitmap", create_discardable_bitmap),
+    api!(Gdi32, "CreateDIBitmap", create_di_bitmap),
 ];
 
 /// 装置のビットマップの画素の数の上限 (4096 × 4096)。
@@ -154,7 +154,7 @@ fn from_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (format, width, heig
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Extent, Extent, Number, Number, Va)) -> Result<Reply, End>)]
 fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (width, height, planes, bits, data): (Extent, Extent, Number, Number, Va)) -> Result<Reply, End> {
     const API: &str = "CreateBitmap";
-    let (width, height) = match extent(width.0, height.0) {
+    let (width, height) = match extent(width.0.cast_unsigned(), height.0.cast_unsigned()) {
         Size::Stock => return Ok(Reply::Return(ctx.dll().default_bitmap().0)),
         Size::Negative => return ctx.fail(WinError::INVALID_PARAMETER, 0),
         Size::Made(width, height) => (width, height),
@@ -244,7 +244,7 @@ fn compatible(gdi: &Gdi, api: &'static str, dc: Hgdi) -> Result<Option<Format>, 
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Extent, Extent)) -> Result<Reply, End>)]
 fn compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, width, height): (Hdc, Extent, Extent)) -> Result<Reply, End> {
     let Some(format) = compatible(ctx.dll(), api, Hgdi(dc.0))? else { return Ok(Reply::Return(0)) };
-    match extent(width.0, height.0) {
+    match extent(width.0.cast_unsigned(), height.0.cast_unsigned()) {
         Size::Stock => Ok(Reply::Return(ctx.dll().default_bitmap().0)),
         Size::Negative => Ok(Reply::Return(0)),
         Size::Made(width, height) => {

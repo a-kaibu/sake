@@ -19,12 +19,12 @@ pub(super) mod slist;
 
 /// 不可分の操作の関数。
 pub static APIS: [Api; 6] = [
-    api!(Kernel32, "InitializeSListHead", typed initialize_slist_head),
-    api!(Kernel32, "InterlockedIncrement", typed interlocked_increment),
-    api!(Kernel32, "InterlockedDecrement", typed interlocked_decrement),
-    api!(Kernel32, "InterlockedExchange", typed interlocked_exchange),
-    api!(Kernel32, "InterlockedExchangeAdd", typed interlocked_exchange_add),
-    api!(Kernel32, "InterlockedCompareExchange", typed interlocked_compare_exchange),
+    api!(Kernel32, "InitializeSListHead", initialize_slist_head),
+    api!(Kernel32, "InterlockedIncrement", interlocked_increment),
+    api!(Kernel32, "InterlockedDecrement", interlocked_decrement),
+    api!(Kernel32, "InterlockedExchange", interlocked_exchange),
+    api!(Kernel32, "InterlockedExchangeAdd", interlocked_exchange_add),
+    api!(Kernel32, "InterlockedCompareExchange", interlocked_compare_exchange),
 ];
 
 /// 32 ビットの値の書き換え方。

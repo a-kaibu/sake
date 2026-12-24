@@ -23,12 +23,12 @@ use crate::win::kernel32::codepage::valid::measured_validity;
 
 /// コンソールの制御の関数。
 pub static APIS: [Api; 6] = [
-    api!(Kernel32, "SetConsoleCtrlHandler", typed set_console_ctrl_handler),
-    api!(Kernel32, "GetConsoleCP", typed get_console_cp),
-    api!(Kernel32, "GetConsoleOutputCP", typed get_console_output_cp),
-    api!(Kernel32, "SetConsoleCP", typed set_console_cp),
-    api!(Kernel32, "SetConsoleOutputCP", typed set_console_output_cp),
-    api!(Kernel32, "GetOEMCP", typed get_oem_cp),
+    api!(Kernel32, "SetConsoleCtrlHandler", set_console_ctrl_handler),
+    api!(Kernel32, "GetConsoleCP", get_console_cp),
+    api!(Kernel32, "GetConsoleOutputCP", get_console_output_cp),
+    api!(Kernel32, "SetConsoleCP", set_console_cp),
+    api!(Kernel32, "SetConsoleOutputCP", set_console_output_cp),
+    api!(Kernel32, "GetOEMCP", get_oem_cp),
 ];
 
 /// プロセスのコンソールの制御の知らせの状態。

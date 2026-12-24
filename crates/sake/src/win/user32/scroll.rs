@@ -29,7 +29,7 @@ use super::seq::{self, Done, Step};
 
 /// スクロールバーの範囲の関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "GetScrollInfo", typed get_scroll_info),
+    api!(User32, "GetScrollInfo", get_scroll_info),
 ];
 
 /// SCROLLINFO の大きさ。

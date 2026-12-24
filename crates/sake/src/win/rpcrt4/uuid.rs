@@ -27,17 +27,17 @@ mod proofs;
 
 /// UUID と文字列の関数。
 pub static APIS: [Api; 11] = [
-    api!(Rpcrt4, "RpcStringFreeA", typed rpc_string_free),
-    api!(Rpcrt4, "RpcStringFreeW", typed rpc_string_free),
-    api!(Rpcrt4, "UuidCreate", typed uuid_create),
-    api!(Rpcrt4, "UuidCreateNil", typed uuid_create_nil),
-    api!(Rpcrt4, "UuidCreateSequential", typed uuid_create_sequential),
-    api!(Rpcrt4, "UuidEqual", typed uuid_equal),
-    api!(Rpcrt4, "UuidFromStringA", typed uuid_from_string_a),
-    api!(Rpcrt4, "UuidFromStringW", typed uuid_from_string_w),
-    api!(Rpcrt4, "UuidIsNil", typed uuid_is_nil),
-    api!(Rpcrt4, "UuidToStringA", typed uuid_to_string_a),
-    api!(Rpcrt4, "UuidToStringW", typed uuid_to_string_w),
+    api!(Rpcrt4, "RpcStringFreeA", rpc_string_free),
+    api!(Rpcrt4, "RpcStringFreeW", rpc_string_free),
+    api!(Rpcrt4, "UuidCreate", uuid_create),
+    api!(Rpcrt4, "UuidCreateNil", uuid_create_nil),
+    api!(Rpcrt4, "UuidCreateSequential", uuid_create_sequential),
+    api!(Rpcrt4, "UuidEqual", uuid_equal),
+    api!(Rpcrt4, "UuidFromStringA", uuid_from_string_a),
+    api!(Rpcrt4, "UuidFromStringW", uuid_from_string_w),
+    api!(Rpcrt4, "UuidIsNil", uuid_is_nil),
+    api!(Rpcrt4, "UuidToStringA", uuid_to_string_a),
+    api!(Rpcrt4, "UuidToStringW", uuid_to_string_w),
 ];
 
 /// RPC_S_OK。

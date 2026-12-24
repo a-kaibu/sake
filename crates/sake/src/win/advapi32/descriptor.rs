@@ -20,17 +20,17 @@ use crate::win::error::WinError;
 
 /// セキュリティ記述子の関数。
 pub static APIS: [Api; 11] = [
-    api!(Advapi32, "GetSecurityDescriptorControl", typed get_security_descriptor_control),
-    api!(Advapi32, "GetSecurityDescriptorDacl", typed get_security_descriptor_dacl),
-    api!(Advapi32, "GetSecurityDescriptorGroup", typed get_security_descriptor_group),
-    api!(Advapi32, "GetSecurityDescriptorLength", typed get_security_descriptor_length),
-    api!(Advapi32, "GetSecurityDescriptorOwner", typed get_security_descriptor_owner),
-    api!(Advapi32, "InitializeSecurityDescriptor", typed initialize_security_descriptor),
-    api!(Advapi32, "IsValidSecurityDescriptor", typed is_valid_security_descriptor),
-    api!(Advapi32, "SetSecurityDescriptorDacl", typed set_security_descriptor_dacl),
-    api!(Advapi32, "SetSecurityDescriptorGroup", typed set_security_descriptor_group),
-    api!(Advapi32, "SetSecurityDescriptorOwner", typed set_security_descriptor_owner),
-    api!(Advapi32, "SetSecurityDescriptorSacl", typed set_security_descriptor_sacl),
+    api!(Advapi32, "GetSecurityDescriptorControl", get_security_descriptor_control),
+    api!(Advapi32, "GetSecurityDescriptorDacl", get_security_descriptor_dacl),
+    api!(Advapi32, "GetSecurityDescriptorGroup", get_security_descriptor_group),
+    api!(Advapi32, "GetSecurityDescriptorLength", get_security_descriptor_length),
+    api!(Advapi32, "GetSecurityDescriptorOwner", get_security_descriptor_owner),
+    api!(Advapi32, "InitializeSecurityDescriptor", initialize_security_descriptor),
+    api!(Advapi32, "IsValidSecurityDescriptor", is_valid_security_descriptor),
+    api!(Advapi32, "SetSecurityDescriptorDacl", set_security_descriptor_dacl),
+    api!(Advapi32, "SetSecurityDescriptorGroup", set_security_descriptor_group),
+    api!(Advapi32, "SetSecurityDescriptorOwner", set_security_descriptor_owner),
+    api!(Advapi32, "SetSecurityDescriptorSacl", set_security_descriptor_sacl),
 ];
 
 /// 記述子の版 (SECURITY_DESCRIPTOR_REVISION)。

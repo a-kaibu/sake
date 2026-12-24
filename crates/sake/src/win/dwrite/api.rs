@@ -20,7 +20,7 @@ use crate::win::ole32::com::{S_OK, wanted_iid};
 
 /// 実装している dwrite の関数。
 pub static APIS: [Api; 1] = [
-    api!(Dwrite, "DWriteCreateFactory", typed dwrite_create_factory, loads Unmeasured),
+    api!(Dwrite, "DWriteCreateFactory", dwrite_create_factory, loads Unmeasured),
 ];
 
 /// E_INVALIDARG。

@@ -15,8 +15,8 @@ use crate::win::kernel32::path::{Ending, PathError};
 
 /// 名前を調べる関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetFileAttributesA", typed get_file_attributes_a),
-    api!(Kernel32, "GetFileAttributesW", typed get_file_attributes_w),
+    api!(Kernel32, "GetFileAttributesA", get_file_attributes_a),
+    api!(Kernel32, "GetFileAttributesW", get_file_attributes_w),
 ];
 
 /// # 契約

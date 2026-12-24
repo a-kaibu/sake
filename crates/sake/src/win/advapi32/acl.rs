@@ -22,15 +22,15 @@ use crate::win::error::WinError;
 
 /// アクセス制御の一覧の関数。
 pub static APIS: [Api; 9] = [
-    api!(Advapi32, "AddAccessAllowedAce", typed add_access_allowed_ace),
-    api!(Advapi32, "AddAccessAllowedAceEx", typed add_access_allowed_ace_ex),
-    api!(Advapi32, "AddAccessDeniedAce", typed add_access_denied_ace),
-    api!(Advapi32, "AddAccessDeniedAceEx", typed add_access_denied_ace_ex),
-    api!(Advapi32, "AddAce", typed add_ace),
-    api!(Advapi32, "GetAce", typed get_ace),
-    api!(Advapi32, "GetAclInformation", typed get_acl_information),
-    api!(Advapi32, "InitializeAcl", typed initialize_acl),
-    api!(Advapi32, "IsValidAcl", typed is_valid_acl),
+    api!(Advapi32, "AddAccessAllowedAce", add_access_allowed_ace),
+    api!(Advapi32, "AddAccessAllowedAceEx", add_access_allowed_ace_ex),
+    api!(Advapi32, "AddAccessDeniedAce", add_access_denied_ace),
+    api!(Advapi32, "AddAccessDeniedAceEx", add_access_denied_ace_ex),
+    api!(Advapi32, "AddAce", add_ace),
+    api!(Advapi32, "GetAce", get_ace),
+    api!(Advapi32, "GetAclInformation", get_acl_information),
+    api!(Advapi32, "InitializeAcl", initialize_acl),
+    api!(Advapi32, "IsValidAcl", is_valid_acl),
 ];
 
 /// 一覧の頭の大きさ。

@@ -18,8 +18,8 @@ use crate::win::stack::{Asked, reservation};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "CreateThread", typed create_thread),
-    api!(Kernel32, "GetExitCodeThread", typed get_exit_code_thread),
+    api!(Kernel32, "CreateThread", create_thread),
+    api!(Kernel32, "GetExitCodeThread", get_exit_code_thread),
 ];
 
 /// # 契約

@@ -26,10 +26,10 @@ mod proofs;
 
 /// 画面の設定の関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "ChangeDisplaySettingsA", typed change_display_settings_a),
-    api!(User32, "EnumDisplayDevicesA", typed enum_display_devices_a),
-    api!(User32, "EnumDisplayDevicesW", typed enum_display_devices_w),
-    api!(User32, "EnumDisplaySettingsA", typed enum_display_settings_a),
+    api!(User32, "ChangeDisplaySettingsA", change_display_settings_a),
+    api!(User32, "EnumDisplayDevicesA", enum_display_devices_a),
+    api!(User32, "EnumDisplayDevicesW", enum_display_devices_w),
+    api!(User32, "EnumDisplaySettingsA", enum_display_settings_a),
 ];
 
 /// ENUM_CURRENT_SETTINGS。

@@ -19,7 +19,7 @@ use super::{Array, DISP_E_ARRAYISLOCKED, E_INVALIDARG, E_OUTOFMEMORY, Stop, bloc
 
 /// 作り直す関数。
 pub static APIS: [Api; 1] = [
-    api!(Oleaut32, "SafeArrayRedim", typed safe_array_redim),
+    api!(Oleaut32, "SafeArrayRedim", safe_array_redim),
 ];
 
 /// 決まった作り直し。

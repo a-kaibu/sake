@@ -20,8 +20,8 @@ use super::settings::{QUERY_ANY, SET_INFORMATION, Settings, own_process};
 
 /// 優先度の種類の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetPriorityClass", typed get_priority_class),
-    api!(Kernel32, "SetPriorityClass", typed set_priority_class),
+    api!(Kernel32, "GetPriorityClass", get_priority_class),
+    api!(Kernel32, "SetPriorityClass", set_priority_class),
 ];
 
 /// PROCESS_MODE_BACKGROUND_BEGIN。

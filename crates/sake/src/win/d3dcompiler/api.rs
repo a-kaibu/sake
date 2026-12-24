@@ -21,14 +21,14 @@ use super::{D3dcompiler, blob};
 
 /// 実装している d3dcompiler_47 の関数。
 pub static APIS: [Api; 8] = [
-    api!(D3dcompiler, "D3DCreateBlob", typed create_blob),
-    api!(D3dcompiler, "D3DGetBlobPart", typed get_blob_part),
-    api!(D3dcompiler, "D3DGetDebugInfo", typed get_debug_info),
-    api!(D3dcompiler, "D3DGetInputAndOutputSignatureBlob", typed get_input_and_output_signature_blob),
-    api!(D3dcompiler, "D3DGetInputSignatureBlob", typed get_input_signature_blob),
-    api!(D3dcompiler, "D3DGetOutputSignatureBlob", typed get_output_signature_blob),
-    api!(D3dcompiler, "D3DSetBlobPart", typed set_blob_part),
-    api!(D3dcompiler, "D3DStripShader", typed strip_shader),
+    api!(D3dcompiler, "D3DCreateBlob", create_blob),
+    api!(D3dcompiler, "D3DGetBlobPart", get_blob_part),
+    api!(D3dcompiler, "D3DGetDebugInfo", get_debug_info),
+    api!(D3dcompiler, "D3DGetInputAndOutputSignatureBlob", get_input_and_output_signature_blob),
+    api!(D3dcompiler, "D3DGetInputSignatureBlob", get_input_signature_blob),
+    api!(D3dcompiler, "D3DGetOutputSignatureBlob", get_output_signature_blob),
+    api!(D3dcompiler, "D3DSetBlobPart", set_blob_part),
+    api!(D3dcompiler, "D3DStripShader", strip_shader),
 ];
 
 /// D3DERR_INVALIDCALL。

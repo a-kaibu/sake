@@ -37,8 +37,8 @@ use self::link::{Done, Link, Mode, Side, Stage, Ticket, Work};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "CreatePipe", typed create_pipe),
-    api!(Kernel32, "PeekNamedPipe", typed peek_named_pipe),
+    api!(Kernel32, "CreatePipe", create_pipe),
+    api!(Kernel32, "PeekNamedPipe", peek_named_pipe),
 ];
 
 /// 大きさに 0 を渡した名前の無いパイプに置ける量。

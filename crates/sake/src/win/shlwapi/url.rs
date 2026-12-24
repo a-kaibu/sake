@@ -33,10 +33,10 @@ use super::blocks::converted;
 
 /// URL の関数。
 pub static APIS: [Api; 4] = [
-    api!(Shlwapi, "UrlApplySchemeA", typed url_apply_scheme_a),
-    api!(Shlwapi, "UrlApplySchemeW", typed url_apply_scheme_w),
-    api!(Shlwapi, "UrlGetPartA", typed url_get_part_a),
-    api!(Shlwapi, "UrlGetPartW", typed url_get_part_w),
+    api!(Shlwapi, "UrlApplySchemeA", url_apply_scheme_a),
+    api!(Shlwapi, "UrlApplySchemeW", url_apply_scheme_w),
+    api!(Shlwapi, "UrlGetPartA", url_get_part_a),
+    api!(Shlwapi, "UrlGetPartW", url_get_part_w),
 ];
 
 /// S_OK。

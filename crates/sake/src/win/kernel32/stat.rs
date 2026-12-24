@@ -20,9 +20,9 @@ use crate::win::{Core, Env, Reply, state};
 
 /// ファイルの情報の関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "GetFileAttributesExW", typed get_file_attributes_ex_w),
-    api!(Kernel32, "GetFileInformationByHandle", typed get_file_information_by_handle),
-    api!(Kernel32, "GetFileTime", typed get_file_time),
+    api!(Kernel32, "GetFileAttributesExW", get_file_attributes_ex_w),
+    api!(Kernel32, "GetFileInformationByHandle", get_file_information_by_handle),
+    api!(Kernel32, "GetFileTime", get_file_time),
 ];
 
 /// GetFileExInfoStandard。

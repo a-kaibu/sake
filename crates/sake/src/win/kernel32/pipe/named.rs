@@ -21,7 +21,7 @@ use crate::win::kernel32::path::{MAX_PATH_CHARS, PathError, decode};
 use crate::win::{Reply, state};
 
 /// 関数の表。
-pub static APIS: [Api; 1] = [api!(Kernel32, "CreateNamedPipeA", typed create_named_pipe_a)];
+pub static APIS: [Api; 1] = [api!(Kernel32, "CreateNamedPipeA", create_named_pipe_a)];
 
 /// ERROR_PRIVILEGE_NOT_HELD: 監査の記録を変える権利が無い。
 const PRIVILEGE_NOT_HELD: WinError = WinError::code::<1314>();

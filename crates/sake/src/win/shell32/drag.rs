@@ -15,7 +15,7 @@ use crate::win::Reply;
 
 /// ファイルを落とす関数。
 pub static APIS: [Api; 1] = [
-    api!(Shell32, "DragAcceptFiles", typed drag_accept_files, loads ShellMalloc),
+    api!(Shell32, "DragAcceptFiles", drag_accept_files, loads ShellMalloc),
 ];
 
 /// # 契約

@@ -15,17 +15,17 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
-use crate::win::args::{AccessMask, ComObject, DataLength, Extent, Offset, Revision};
+use crate::win::args::{AccessMask, ComObject, DataLength, Offset, Revision, Span};
 use crate::win::handles::Handle;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [
-    api!(Windowscodecs, "WICConvertBitmapSource", typed convert_bitmap_source),
-    api!(Windowscodecs, "WICCreateBitmapFromSection", typed create_bitmap_from_section),
-    api!(Windowscodecs, "WICCreateBitmapFromSectionEx", typed create_bitmap_from_section_ex),
-    api!(Windowscodecs, "WICCreateImagingFactory_Proxy", typed create_imaging_factory),
+    api!(Windowscodecs, "WICConvertBitmapSource", convert_bitmap_source),
+    api!(Windowscodecs, "WICCreateBitmapFromSection", create_bitmap_from_section),
+    api!(Windowscodecs, "WICCreateBitmapFromSectionEx", create_bitmap_from_section_ex),
+    api!(Windowscodecs, "WICCreateImagingFactory_Proxy", create_imaging_factory),
 ];
 
 /// 工場の版 (WINCODEC_SDK_VERSION1・WINCODEC_SDK_VERSION2)。
@@ -92,8 +92,8 @@ fn create_imaging_factory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (version, out): 
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Extent, Extent, Va, Handle, DataLength, Offset, Va)) -> Result<Reply, End>)]
-fn create_bitmap_from_section(ctx: &mut Ctx<'_, '_, Windowscodecs>, (width, height, format, section, stride, offset, out): (Extent, Extent, Va, Handle, DataLength, Offset, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Span, Span, Va, Handle, DataLength, Offset, Va)) -> Result<Reply, End>)]
+fn create_bitmap_from_section(ctx: &mut Ctx<'_, '_, Windowscodecs>, (width, height, format, section, stride, offset, out): (Span, Span, Va, Handle, DataLength, Offset, Va)) -> Result<Reply, End> {
     settled(sectioned(ctx, "WICCreateBitmapFromSection", (width.0, height.0, format), (section.0, stride.0, offset.0), SECTION_READ, out))
 }
 
@@ -106,8 +106,8 @@ fn create_bitmap_from_section(ctx: &mut Ctx<'_, '_, Windowscodecs>, (width, heig
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Extent, Extent, Va, Handle, DataLength, Offset, AccessMask, Va)) -> Result<Reply, End>)]
-fn create_bitmap_from_section_ex(ctx: &mut Ctx<'_, '_, Windowscodecs>, (width, height, format, section, stride, offset, access, out): (Extent, Extent, Va, Handle, DataLength, Offset, AccessMask, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Span, Span, Va, Handle, DataLength, Offset, AccessMask, Va)) -> Result<Reply, End>)]
+fn create_bitmap_from_section_ex(ctx: &mut Ctx<'_, '_, Windowscodecs>, (width, height, format, section, stride, offset, access, out): (Span, Span, Va, Handle, DataLength, Offset, AccessMask, Va)) -> Result<Reply, End> {
     settled(sectioned(ctx, "WICCreateBitmapFromSectionEx", (width.0, height.0, format), (section.0, stride.0, offset.0), access.0, out))
 }
 

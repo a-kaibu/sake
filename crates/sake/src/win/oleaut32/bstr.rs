@@ -28,14 +28,14 @@ use super::needs;
 
 /// BSTR の関数。
 pub static APIS: [Api; 8] = [
-    api!(Oleaut32, "SysAllocString", typed sys_alloc_string),
-    api!(Oleaut32, "SysAllocStringByteLen", typed sys_alloc_string_byte_len),
-    api!(Oleaut32, "SysAllocStringLen", typed sys_alloc_string_len),
-    api!(Oleaut32, "SysFreeString", typed sys_free_string),
-    api!(Oleaut32, "SysReAllocString", typed sys_re_alloc_string),
-    api!(Oleaut32, "SysReAllocStringLen", typed sys_re_alloc_string_len),
-    api!(Oleaut32, "SysStringByteLen", typed sys_string_byte_len),
-    api!(Oleaut32, "SysStringLen", typed sys_string_len),
+    api!(Oleaut32, "SysAllocString", sys_alloc_string),
+    api!(Oleaut32, "SysAllocStringByteLen", sys_alloc_string_byte_len),
+    api!(Oleaut32, "SysAllocStringLen", sys_alloc_string_len),
+    api!(Oleaut32, "SysFreeString", sys_free_string),
+    api!(Oleaut32, "SysReAllocString", sys_re_alloc_string),
+    api!(Oleaut32, "SysReAllocStringLen", sys_re_alloc_string_len),
+    api!(Oleaut32, "SysStringByteLen", sys_string_byte_len),
+    api!(Oleaut32, "SysStringLen", sys_string_len),
 ];
 
 /// 前の、バイトの数の語の大きさ。

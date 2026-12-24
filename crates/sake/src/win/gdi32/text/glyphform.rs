@@ -31,7 +31,7 @@ use std::collections::BTreeMap;
 use system::SystemError;
 
 /// 字の形の関数。
-pub static APIS: [Api; 1] = [api!(Gdi32, "GetGlyphOutlineW", typed get_glyph_outline_w)];
+pub static APIS: [Api; 1] = [api!(Gdi32, "GetGlyphOutlineW", get_glyph_outline_w)];
 
 /// GetGlyphOutline の失敗の答え。
 const GDI_ERROR: u32 = u32::MAX;

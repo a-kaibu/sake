@@ -22,9 +22,9 @@ use crate::win::gdi32::Gdi;
 
 /// ペンの関数。
 pub static APIS: [Api; 3] = [
-    api!(Gdi32, "CreatePen", typed create_pen),
-    api!(Gdi32, "CreatePenIndirect", typed create_pen_indirect),
-    api!(Gdi32, "ExtCreatePen", typed ext_create_pen),
+    api!(Gdi32, "CreatePen", create_pen),
+    api!(Gdi32, "CreatePenIndirect", create_pen_indirect),
+    api!(Gdi32, "ExtCreatePen", ext_create_pen),
 ];
 
 /// PS_NULL (何も描かないペン)。
@@ -139,7 +139,7 @@ fn insert_pen(ctx: &mut Ctx<'_, '_, Gdi>, pen: Pen) -> Result<Reply, End> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Flags, Extent, Color)) -> Result<Reply, End>)]
 fn create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, color): (Flags, Extent, Color)) -> Result<Reply, End> {
-    make(ctx, "CreatePen", style.0, width.0.cast_signed(), color.0)
+    make(ctx, "CreatePen", style.0, width.0, color.0)
 }
 
 /// # 契約
@@ -193,7 +193,7 @@ fn ext_create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, brush, style_count,
         }
     }
     let color = if kind == PS_NULL { ColorRef(0) } else { ColorRef(color) };
-    insert_pen(ctx, Pen { style: style.0, width: width.0, color, ext: kind != PS_NULL })
+    insert_pen(ctx, Pen { style: style.0, width: width.0.cast_unsigned(), color, ext: kind != PS_NULL })
 }
 
 /// GetObjectA のペン: LOGPEN を書く。

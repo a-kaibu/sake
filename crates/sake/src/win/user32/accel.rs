@@ -51,15 +51,15 @@ use crate::win::{Reply, state};
 
 /// アクセラレータの表の関数。
 pub static APIS: [Api; 9] = [
-    api!(User32, "CreateAcceleratorTableA", typed create_accelerator_table_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CreateAcceleratorTableW", typed create_accelerator_table_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "LoadAcceleratorsA", typed load_accelerators_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "LoadAcceleratorsW", typed load_accelerators_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CopyAcceleratorTableA", typed copy_accelerator_table_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CopyAcceleratorTableW", typed copy_accelerator_table_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "DestroyAcceleratorTable", typed destroy_accelerator_table, crate::win::api::FirstUse::CALLED),
-    api!(User32, "TranslateAcceleratorA", typed translate_accelerator_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "TranslateAcceleratorW", typed translate_accelerator_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CreateAcceleratorTableA", create_accelerator_table_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CreateAcceleratorTableW", create_accelerator_table_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "LoadAcceleratorsA", load_accelerators_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "LoadAcceleratorsW", load_accelerators_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CopyAcceleratorTableA", copy_accelerator_table_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CopyAcceleratorTableW", copy_accelerator_table_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "DestroyAcceleratorTable", destroy_accelerator_table, crate::win::api::FirstUse::CALLED),
+    api!(User32, "TranslateAcceleratorA", translate_accelerator_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "TranslateAcceleratorW", translate_accelerator_w, crate::win::api::FirstUse::CALLED),
 ];
 
 /// 行の印: 仮想キー (FVIRTKEY)。

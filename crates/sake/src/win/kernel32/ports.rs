@@ -25,10 +25,10 @@ use crate::win::{Env, Pending, Reply, state};
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "CreateIoCompletionPort", typed create_io_completion_port),
-    api!(Kernel32, "GetQueuedCompletionStatus", typed get_queued_completion_status),
-    api!(Kernel32, "GetQueuedCompletionStatusEx", typed get_queued_completion_status_ex),
-    api!(Kernel32, "PostQueuedCompletionStatus", typed post_queued_completion_status),
+    api!(Kernel32, "CreateIoCompletionPort", create_io_completion_port),
+    api!(Kernel32, "GetQueuedCompletionStatus", get_queued_completion_status),
+    api!(Kernel32, "GetQueuedCompletionStatusEx", get_queued_completion_status_ex),
+    api!(Kernel32, "PostQueuedCompletionStatus", post_queued_completion_status),
 ];
 
 /// 完了ポートの識別と、そのハンドルを待つ合図。

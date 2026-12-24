@@ -16,11 +16,11 @@ use sake_cpu::exec::Access;
 
 /// 関数の表。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "VirtualAlloc", typed virtual_alloc),
-    api!(Kernel32, "VirtualFree", typed virtual_free),
-    api!(Kernel32, "VirtualQuery", typed virtual_query),
-    api!(Kernel32, "VirtualProtect", typed virtual_protect),
-    api!(Kernel32, "FlushInstructionCache", typed flush_instruction_cache),
+    api!(Kernel32, "VirtualAlloc", virtual_alloc),
+    api!(Kernel32, "VirtualFree", virtual_free),
+    api!(Kernel32, "VirtualQuery", virtual_query),
+    api!(Kernel32, "VirtualProtect", virtual_protect),
+    api!(Kernel32, "FlushInstructionCache", flush_instruction_cache),
 ];
 
 #[cfg(kani)]

@@ -45,13 +45,13 @@ mod proofs;
 
 /// 最上位のウィンドウの列挙の関数。
 pub static APIS: [Api; 7] = [
-    api!(User32, "EnumWindows", typed enum_windows),
-    api!(User32, "EnumThreadWindows", typed enum_thread_windows),
-    api!(User32, "FindWindowA", typed find_window_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "FindWindowW", typed find_window_w),
-    api!(User32, "FindWindowExA", typed find_window_ex_a),
-    api!(User32, "GetWindowThreadProcessId", typed get_window_thread_process_id),
-    api!(User32, "IsWindow", typed is_window),
+    api!(User32, "EnumWindows", enum_windows),
+    api!(User32, "EnumThreadWindows", enum_thread_windows),
+    api!(User32, "FindWindowA", find_window_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "FindWindowW", find_window_w),
+    api!(User32, "FindWindowExA", find_window_ex_a),
+    api!(User32, "GetWindowThreadProcessId", get_window_thread_process_id),
+    api!(User32, "IsWindow", is_window),
 ];
 
 /// 途中の列挙: 呼び返し、データ、まだ呼んでいないウィンドウ (次に呼ぶものが最後)。

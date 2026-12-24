@@ -20,7 +20,7 @@ use crate::win::gdi32::api::dc_ref_of;
 
 /// 輪郭の書体の寸法の W の関数。
 pub static APIS: [Api; 1] = [
-    api!(Gdi32, "GetOutlineTextMetricsW", typed get_outline_text_metrics_w),
+    api!(Gdi32, "GetOutlineTextMetricsW", get_outline_text_metrics_w),
 ];
 
 /// 大きさの足りない出力先の、測った大きさ。

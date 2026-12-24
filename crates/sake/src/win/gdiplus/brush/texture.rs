@@ -22,21 +22,21 @@ use crate::win::gdiplus::status::Status;
 
 /// 絵の筆の関数。
 pub static APIS: [Api; 15] = [
-    api!(Gdiplus, "GdipCreateTexture", typed create_texture),
-    api!(Gdiplus, "GdipCreateTexture2", typed create_texture_part),
-    api!(Gdiplus, "GdipCreateTexture2I", typed create_texture_part_i),
-    api!(Gdiplus, "GdipCreateTextureIA", typed create_texture_ia),
-    api!(Gdiplus, "GdipCreateTextureIAI", typed create_texture_ia_i),
-    api!(Gdiplus, "GdipGetTextureImage", typed get_texture_image),
-    api!(Gdiplus, "GdipGetTextureTransform", typed get_texture_transform),
-    api!(Gdiplus, "GdipGetTextureWrapMode", typed get_texture_wrap_mode),
-    api!(Gdiplus, "GdipMultiplyTextureTransform", typed multiply_texture_transform),
-    api!(Gdiplus, "GdipResetTextureTransform", typed reset_texture_transform),
-    api!(Gdiplus, "GdipRotateTextureTransform", typed rotate_texture_transform),
-    api!(Gdiplus, "GdipScaleTextureTransform", typed scale_texture_transform),
-    api!(Gdiplus, "GdipSetTextureTransform", typed set_texture_transform),
-    api!(Gdiplus, "GdipSetTextureWrapMode", typed set_texture_wrap_mode),
-    api!(Gdiplus, "GdipTranslateTextureTransform", typed translate_texture_transform),
+    api!(Gdiplus, "GdipCreateTexture", create_texture),
+    api!(Gdiplus, "GdipCreateTexture2", create_texture_part),
+    api!(Gdiplus, "GdipCreateTexture2I", create_texture_part_i),
+    api!(Gdiplus, "GdipCreateTextureIA", create_texture_ia),
+    api!(Gdiplus, "GdipCreateTextureIAI", create_texture_ia_i),
+    api!(Gdiplus, "GdipGetTextureImage", get_texture_image),
+    api!(Gdiplus, "GdipGetTextureTransform", get_texture_transform),
+    api!(Gdiplus, "GdipGetTextureWrapMode", get_texture_wrap_mode),
+    api!(Gdiplus, "GdipMultiplyTextureTransform", multiply_texture_transform),
+    api!(Gdiplus, "GdipResetTextureTransform", reset_texture_transform),
+    api!(Gdiplus, "GdipRotateTextureTransform", rotate_texture_transform),
+    api!(Gdiplus, "GdipScaleTextureTransform", scale_texture_transform),
+    api!(Gdiplus, "GdipSetTextureTransform", set_texture_transform),
+    api!(Gdiplus, "GdipSetTextureWrapMode", set_texture_wrap_mode),
+    api!(Gdiplus, "GdipTranslateTextureTransform", translate_texture_transform),
 ];
 
 /// 塗り方の番号の最小 (WrapModeTile)。
@@ -144,7 +144,7 @@ fn create_texture_part(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, wrap, x, y, width
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, EnumNumber, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End>)]
 fn create_texture_part_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, wrap, x, y, width, height, out): (GpImage, EnumNumber, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End> {
-    give_texture(ctx, "GdipCreateTexture2I", (image.0, Some([x.0, y.0, width.0, height.0])), (wrap.0, out))
+    give_texture(ctx, "GdipCreateTexture2I", (image.0, Some([x.0, y.0, width.0, height.0].map(i32::cast_unsigned))), (wrap.0, out))
 }
 
 /// `GdipCreateTextureIA(絵, 絵の属性, 左, 上, 幅, 高さ, 出力先)`。
@@ -172,7 +172,7 @@ fn create_texture_ia(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, attributes, x, y, w
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, GpAttributes, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End>)]
 fn create_texture_ia_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, attributes, x, y, width, height, out): (GpImage, GpAttributes, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End> {
-    give_plain(ctx, "GdipCreateTextureIAI", (image.0, attributes.0), ([x.0, y.0, width.0, height.0], out))
+    give_plain(ctx, "GdipCreateTextureIAI", (image.0, attributes.0), ([x.0, y.0, width.0, height.0].map(i32::cast_unsigned), out))
 }
 
 /// `GdipGetTextureImage(筆, 出力先)`。

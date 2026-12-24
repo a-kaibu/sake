@@ -27,14 +27,14 @@ use crate::win::{Env, Frame, GATE_FIRST, NO_HANDLER, Reply, TEB_EXCEPTION_LIST, 
 
 /// ファイバーの関数。
 pub static APIS: [Api; 8] = [
-    api!(Kernel32, "ConvertThreadToFiber", typed convert_thread_to_fiber),
-    api!(Kernel32, "ConvertThreadToFiberEx", typed convert_thread_to_fiber_ex),
-    api!(Kernel32, "ConvertFiberToThread", typed convert_fiber_to_thread),
-    api!(Kernel32, "CreateFiber", typed create_fiber),
-    api!(Kernel32, "CreateFiberEx", typed create_fiber_ex),
-    api!(Kernel32, "DeleteFiber", typed delete_fiber),
-    api!(Kernel32, "SwitchToFiber", typed switch_to_fiber),
-    api!(Kernel32, "IsThreadAFiber", typed is_thread_a_fiber),
+    api!(Kernel32, "ConvertThreadToFiber", convert_thread_to_fiber),
+    api!(Kernel32, "ConvertThreadToFiberEx", convert_thread_to_fiber_ex),
+    api!(Kernel32, "ConvertFiberToThread", convert_fiber_to_thread),
+    api!(Kernel32, "CreateFiber", create_fiber),
+    api!(Kernel32, "CreateFiberEx", create_fiber_ex),
+    api!(Kernel32, "DeleteFiber", delete_fiber),
+    api!(Kernel32, "SwitchToFiber", switch_to_fiber),
+    api!(Kernel32, "IsThreadAFiber", is_thread_a_fiber),
 ];
 
 /// スレッド環境の、今のファイバー (NT_TIB の FiberData) の場所。

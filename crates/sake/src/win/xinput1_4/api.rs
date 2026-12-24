@@ -11,14 +11,14 @@ use super::pads::{self, Reports, Strokes, Version};
 
 /// 実装している xinput1_4 の関数。
 pub static APIS: [Api; 8] = [
-    api!(Xinput1_4, "XInputGetState", typed about_pad),
-    api!(Xinput1_4, "XInputSetState", typed about_pad),
-    api!(Xinput1_4, "XInputGetCapabilities", typed get_capabilities),
-    api!(Xinput1_4, "XInputEnable", typed enable),
-    api!(Xinput1_4, "XInputGetBatteryInformation", typed get_battery_information),
-    api!(Xinput1_4, "XInputGetKeystroke", typed get_keystroke),
-    api!(Xinput1_4, "XInputGetStateEx", typed about_pad),
-    api!(Xinput1_4, "XInputGetAudioDeviceIds", typed get_audio_device_ids),
+    api!(Xinput1_4, "XInputGetState", about_pad),
+    api!(Xinput1_4, "XInputSetState", about_pad),
+    api!(Xinput1_4, "XInputGetCapabilities", get_capabilities),
+    api!(Xinput1_4, "XInputEnable", enable),
+    api!(Xinput1_4, "XInputGetBatteryInformation", get_battery_information),
+    api!(Xinput1_4, "XInputGetKeystroke", get_keystroke),
+    api!(Xinput1_4, "XInputGetStateEx", about_pad),
+    api!(Xinput1_4, "XInputGetAudioDeviceIds", get_audio_device_ids),
 ];
 
 /// XInputGetState・XInputSetState、序数 100 (案内のボタンも含む状態。Windows の export に名前は無い) — コントローラ `user` の状態を尋ねるか振動させる。`given` は状態か振動の強さの番地。

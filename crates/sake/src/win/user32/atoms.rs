@@ -27,13 +27,13 @@ use crate::win::{Reply, access_violation};
 
 /// プロパティと登録したメッセージ。
 pub static APIS: [Api; 7] = [
-    api!(User32, "SetPropA", typed set_prop_a),
-    api!(User32, "GetPropA", typed get_prop_a),
-    api!(User32, "RemovePropA", typed remove_prop_a),
-    api!(User32, "RegisterWindowMessageA", typed register_window_message_a, crate::win::api::FirstUse::BOTH),
-    api!(User32, "RegisterWindowMessageW", typed register_window_message_w),
-    api!(User32, "RegisterClipboardFormatA", typed register_clipboard_format_a),
-    api!(User32, "RegisterClipboardFormatW", typed register_clipboard_format_w),
+    api!(User32, "SetPropA", set_prop_a),
+    api!(User32, "GetPropA", get_prop_a),
+    api!(User32, "RemovePropA", remove_prop_a),
+    api!(User32, "RegisterWindowMessageA", register_window_message_a, crate::win::api::FirstUse::BOTH),
+    api!(User32, "RegisterWindowMessageW", register_window_message_w),
+    api!(User32, "RegisterClipboardFormatA", register_clipboard_format_a),
+    api!(User32, "RegisterClipboardFormatW", register_clipboard_format_w),
 ];
 
 /// 測った最も長い登録したメッセージの名前。

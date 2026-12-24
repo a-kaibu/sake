@@ -19,14 +19,14 @@ mod proofs;
 
 /// 計測の印の関数。
 pub static APIS: [Api; 8] = [
-    api!(D3d9, "D3DPERF_BeginEvent", typed begin_event),
-    api!(D3d9, "D3DPERF_EndEvent", typed end_event),
-    api!(D3d9, "D3DPERF_GetStatus", typed get_status),
-    api!(D3d9, "D3DPERF_QueryRepeatFrame", typed query_repeat_frame),
-    api!(D3d9, "D3DPERF_SetMarker", typed set_marker),
-    api!(D3d9, "D3DPERF_SetOptions", typed set_options),
-    api!(D3d9, "D3DPERF_SetRegion", typed set_region),
-    api!(D3d9, "DebugSetMute", typed debug_set_mute),
+    api!(D3d9, "D3DPERF_BeginEvent", begin_event),
+    api!(D3d9, "D3DPERF_EndEvent", end_event),
+    api!(D3d9, "D3DPERF_GetStatus", get_status),
+    api!(D3d9, "D3DPERF_QueryRepeatFrame", query_repeat_frame),
+    api!(D3d9, "D3DPERF_SetMarker", set_marker),
+    api!(D3d9, "D3DPERF_SetOptions", set_options),
+    api!(D3d9, "D3DPERF_SetRegion", set_region),
+    api!(D3d9, "DebugSetMute", debug_set_mute),
 ];
 
 /// 印の段の無いことを表す答え。

@@ -76,13 +76,13 @@ use crate::win::kernel32::stat::file_time;
 
 /// ファイルの検索の関数。
 pub static APIS: [Api; 7] = [
-    api!(Kernel32, "FindFirstFileA", typed find_first_file_a),
-    api!(Kernel32, "FindFirstFileW", typed find_first_file_w),
-    api!(Kernel32, "FindFirstFileExA", typed find_first_file_ex_a),
-    api!(Kernel32, "FindFirstFileExW", typed find_first_file_ex_w),
-    api!(Kernel32, "FindNextFileA", typed find_next_file_a),
-    api!(Kernel32, "FindNextFileW", typed find_next_file_w),
-    api!(Kernel32, "FindClose", typed find_close),
+    api!(Kernel32, "FindFirstFileA", find_first_file_a),
+    api!(Kernel32, "FindFirstFileW", find_first_file_w),
+    api!(Kernel32, "FindFirstFileExA", find_first_file_ex_a),
+    api!(Kernel32, "FindFirstFileExW", find_first_file_ex_w),
+    api!(Kernel32, "FindNextFileA", find_next_file_a),
+    api!(Kernel32, "FindNextFileW", find_next_file_w),
+    api!(Kernel32, "FindClose", find_close),
 ];
 
 /// WIN32_FIND_DATA の名前の位置 (属性・三つの時刻・長さ・予約の後)。

@@ -22,10 +22,10 @@ use crate::win::user32::menu::{Menus, is_bar};
 
 /// 印とメニューの判定の関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "CheckMenuRadioItem", typed check_menu_radio_item, FirstUse::CALLED),
-    api!(User32, "GetMenuCheckMarkDimensions", typed get_menu_check_mark_dimensions, FirstUse::CALLED),
-    api!(User32, "IsMenu", typed is_menu, FirstUse::CALLED),
-    api!(User32, "SetMenuItemBitmaps", typed set_menu_item_bitmaps, FirstUse::CALLED),
+    api!(User32, "CheckMenuRadioItem", check_menu_radio_item, FirstUse::CALLED),
+    api!(User32, "GetMenuCheckMarkDimensions", get_menu_check_mark_dimensions, FirstUse::CALLED),
+    api!(User32, "IsMenu", is_menu, FirstUse::CALLED),
+    api!(User32, "SetMenuItemBitmaps", set_menu_item_bitmaps, FirstUse::CALLED),
 ];
 
 /// 印の絵の幅 (下位) と高さ (上位)。96 dpi の Windows の SM_CXMENUCHECK と SM_CYMENUCHECK は、どちらも 15。

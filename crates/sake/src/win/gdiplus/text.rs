@@ -37,7 +37,7 @@ use self::layout::{Asked, Dots, Letter, Role, Shown, Tabs, Trimming, Untold};
 use self::measure::{Advance, Place, Room, Rows, Ruler, Size};
 
 /// 文章の関数。
-pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipMeasureString", typed measure_string)];
+pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipMeasureString", measure_string)];
 
 /// 右から左 (DirectionRightToLeft) と縦 (DirectionVertical) の旗。
 const TURNED: u32 = 3;

@@ -25,11 +25,11 @@ use crate::win::kernel32::Kernel32;
 
 /// CPU の割り当ての関数。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "OpenProcess", typed open_process),
-    api!(Kernel32, "GetProcessAffinityMask", typed get_process_affinity_mask),
-    api!(Kernel32, "SetProcessAffinityMask", typed set_process_affinity_mask),
-    api!(Kernel32, "SetThreadAffinityMask", typed set_thread_affinity_mask),
-    api!(Kernel32, "SetThreadIdealProcessor", typed set_thread_ideal_processor),
+    api!(Kernel32, "OpenProcess", open_process),
+    api!(Kernel32, "GetProcessAffinityMask", get_process_affinity_mask),
+    api!(Kernel32, "SetProcessAffinityMask", set_process_affinity_mask),
+    api!(Kernel32, "SetThreadAffinityMask", set_thread_affinity_mask),
+    api!(Kernel32, "SetThreadIdealProcessor", set_thread_ideal_processor),
 ];
 
 /// プロセスとシステムの CPU のマスク (Windows 実機の 4 つの CPU。guest/affinity.golden の `ask.pseudo` の process と system)。

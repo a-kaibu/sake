@@ -33,13 +33,13 @@ mod tests;
 
 /// バイト順と住所の文字列の関数。
 pub static APIS: [Api; 7] = [
-    api!(Ws2_32, "WSASetLastError", typed wsa_set_last_error),
-    api!(Ws2_32, "htonl", typed swap_long),
-    api!(Ws2_32, "htons", typed swap_short),
-    api!(Ws2_32, "inet_addr", typed inet_addr),
-    api!(Ws2_32, "inet_ntoa", typed inet_ntoa),
-    api!(Ws2_32, "ntohl", typed swap_long),
-    api!(Ws2_32, "ntohs", typed swap_short),
+    api!(Ws2_32, "WSASetLastError", wsa_set_last_error),
+    api!(Ws2_32, "htonl", swap_long),
+    api!(Ws2_32, "htons", swap_short),
+    api!(Ws2_32, "inet_addr", inet_addr),
+    api!(Ws2_32, "inet_ntoa", inet_ntoa),
+    api!(Ws2_32, "ntohl", swap_long),
+    api!(Ws2_32, "ntohs", swap_short),
 ];
 
 /// INADDR_NONE。

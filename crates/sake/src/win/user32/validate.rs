@@ -34,10 +34,10 @@ mod proofs;
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [
-    api!(User32, "GetUpdateRgn", typed get_update_rgn),
-    api!(User32, "InvalidateRgn", typed invalidate_rgn),
-    api!(User32, "ValidateRect", typed validate_rect),
-    api!(User32, "ValidateRgn", typed validate_rgn),
+    api!(User32, "GetUpdateRgn", get_update_rgn),
+    api!(User32, "InvalidateRgn", invalidate_rgn),
+    api!(User32, "ValidateRect", validate_rect),
+    api!(User32, "ValidateRgn", validate_rgn),
 ];
 
 /// 更新の領域の変え方。

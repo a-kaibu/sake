@@ -30,12 +30,12 @@ use crate::win::Reply;
 
 /// 画面の関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "EnumDisplayMonitors", typed enum_display_monitors, crate::win::api::FirstUse::BOTH),
-    api!(User32, "GetMonitorInfoA", typed get_monitor_info_a),
-    api!(User32, "GetMonitorInfoW", typed get_monitor_info_w),
-    api!(User32, "MonitorFromPoint", typed monitor_from_point),
-    api!(User32, "MonitorFromRect", typed monitor_from_rect),
-    api!(User32, "MonitorFromWindow", typed monitor_from_window),
+    api!(User32, "EnumDisplayMonitors", enum_display_monitors, crate::win::api::FirstUse::BOTH),
+    api!(User32, "GetMonitorInfoA", get_monitor_info_a),
+    api!(User32, "GetMonitorInfoW", get_monitor_info_w),
+    api!(User32, "MonitorFromPoint", monitor_from_point),
+    api!(User32, "MonitorFromRect", monitor_from_rect),
+    api!(User32, "MonitorFromWindow", monitor_from_window),
 ];
 
 /// 唯一の画面の値 (Windows 実機の HMONITOR)。
@@ -250,7 +250,7 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, found: bool, flags: u32) -> Result<Reply,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Coord, Coord, Flags)) -> Result<Reply, End>)]
 fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (Coord, Coord, Flags)) -> Result<Reply, End> {
-    let found = desktop_rect(ctx.dll().desktop.screen).contains(x.0.cast_signed(), y.0.cast_signed());
+    let found = desktop_rect(ctx.dll().desktop.screen).contains(x.0, y.0);
     answer(ctx, found, flags.0)
 }
 

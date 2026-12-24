@@ -15,7 +15,7 @@ use crate::win::winhttp::Winhttp;
 
 /// プロキシの設定の関数。
 pub static APIS: [Api; 1] = [
-    api!(Winhttp, "WinHttpGetIEProxyConfigForCurrentUser", typed win_http_get_ie_proxy_config_for_current_user, loads Proxy),
+    api!(Winhttp, "WinHttpGetIEProxyConfigForCurrentUser", win_http_get_ie_proxy_config_for_current_user, loads Proxy),
 ];
 
 /// WINHTTP_CURRENT_USER_IE_PROXY_CONFIG の語: 自動検出、自動設定の URL、プロキシ、例外の一覧。

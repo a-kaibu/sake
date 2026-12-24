@@ -18,7 +18,7 @@ use crate::win::error::WinError;
 
 /// モジュールの一覧の関数。
 pub static APIS: [Api; 1] = [
-    api!(Psapi, "EnumProcessModules", typed enum_process_modules),
+    api!(Psapi, "EnumProcessModules", enum_process_modules),
 ];
 
 /// GetCurrentProcess の疑似ハンドル。

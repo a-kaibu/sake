@@ -48,8 +48,8 @@ use sake_cpu::exec::Access;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetPrivateProfileStringA", typed get_private_profile_string_a),
-    api!(Kernel32, "GetPrivateProfileIntA", typed get_private_profile_int_a),
+    api!(Kernel32, "GetPrivateProfileStringA", get_private_profile_string_a),
+    api!(Kernel32, "GetPrivateProfileIntA", get_private_profile_int_a),
 ];
 
 /// 引数の名前と既定の値の長さの上限 (これより長い文字列は測っていない)。

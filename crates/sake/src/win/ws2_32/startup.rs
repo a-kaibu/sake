@@ -24,9 +24,9 @@ use crate::win::ws2_32::Ws2_32;
 
 /// 始まりと終わりの関数。
 pub static APIS: [Api; 3] = [
-    api!(Ws2_32, "WSAStartup", typed wsa_startup),
-    api!(Ws2_32, "WSACleanup", typed wsa_cleanup),
-    api!(Ws2_32, "WSAGetLastError", typed wsa_get_last_error),
+    api!(Ws2_32, "WSAStartup", wsa_startup),
+    api!(Ws2_32, "WSACleanup", wsa_cleanup),
+    api!(Ws2_32, "WSAGetLastError", wsa_get_last_error),
 ];
 
 /// WSAVERNOTSUPPORTED。

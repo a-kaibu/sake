@@ -19,9 +19,9 @@ use crate::win::Reply;
 
 /// マウスの捕まえの関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "SetCapture", typed set_capture),
-    api!(User32, "ReleaseCapture", typed release_capture),
-    api!(User32, "GetCapture", typed get_capture),
+    api!(User32, "SetCapture", set_capture),
+    api!(User32, "ReleaseCapture", release_capture),
+    api!(User32, "GetCapture", get_capture),
 ];
 
 /// WM_CAPTURECHANGED。

@@ -21,7 +21,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::pe::Key;
 use crate::win::api::{Api, TRUE, api, unsupported};
-use crate::win::args::{Bool32, Index, ScrollBar};
+use crate::win::args::{Bool32, Index, Lparam, MessageNumber, ScrollBar, Wparam};
 use crate::win::cases::Comctl32Case;
 use crate::win::comctl32::Comctl32;
 use crate::win::ctx::Ctx;
@@ -31,10 +31,10 @@ use crate::win::{Reply, abi::{self, Guest}};
 
 /// 平らなスクロールバーの関数。
 pub static APIS: [Api; 4] = [
-    api!(Comctl32, "FlatSB_GetScrollPos", typed flat_get_scroll_pos),
-    api!(Comctl32, "FlatSB_SetScrollInfo", typed flat_set_scroll_info),
-    api!(Comctl32, "FlatSB_SetScrollProp", typed flat_set_scroll_prop),
-    api!(Comctl32, "InitializeFlatSB", typed initialize_flat_sb),
+    api!(Comctl32, "FlatSB_GetScrollPos", flat_get_scroll_pos),
+    api!(Comctl32, "FlatSB_SetScrollInfo", flat_set_scroll_info),
+    api!(Comctl32, "FlatSB_SetScrollProp", flat_set_scroll_prop),
+    api!(Comctl32, "InitializeFlatSB", initialize_flat_sb),
 ];
 
 #[cfg(kani)]
@@ -216,13 +216,13 @@ pub(super) const fn forward(message: u32, wparam: u32, adjusted: bool) -> Option
 /// - 失敗: 変えうる ctx — 長方形を読む途中で止まる
 ///
 /// 篩型で絞らない: メッセージと引数はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn flat_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam): (Hwnd, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(in crate::win) fn flat_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let Flat { old, adjusted } = ctx.dll().flat.get(&hwnd).copied().ok_or(crate::win::state("平らなスクロールバーの元の手続きが無い"))?;
-    let args = vec![Arg::Value(hwnd.0), Arg::Value(message), Arg::Value(wparam), Arg::Value(lparam)];
-    let then = match forward(message, wparam, adjusted).ok_or(unsupported("FlatProc", Comctl32Case::FlatMessage))? {
-        Forward::Twice => match ctx.read_or_raise::<[u32; 4]>(Va::new(lparam))? {
-            Ok(proposed) => Then::FlatSize(Sizing { hwnd, old, params: lparam, proposed: Some(proposed) }),
+    let args = vec![Arg::Value(hwnd.0), Arg::Value(message.0), Arg::Value(wparam.0), Arg::Value(lparam.0)];
+    let then = match forward(message.0, wparam.0, adjusted).ok_or(unsupported("FlatProc", Comctl32Case::FlatMessage))? {
+        Forward::Twice => match ctx.read_or_raise::<[u32; 4]>(Va::new(lparam.0))? {
+            Ok(proposed) => Then::FlatSize(Sizing { hwnd, old, params: lparam.0, proposed: Some(proposed) }),
             Err(raise) => return Ok(raise),
         },
         Forward::Last => {

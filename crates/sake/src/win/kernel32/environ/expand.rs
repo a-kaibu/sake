@@ -32,7 +32,7 @@ mod proofs;
 
 /// 環境変数の展開の関数。
 pub static APIS: [Api; 1] = [
-    api!(Kernel32, "ExpandEnvironmentStringsA", typed expand_environment_strings_a),
+    api!(Kernel32, "ExpandEnvironmentStringsA", expand_environment_strings_a),
 ];
 
 const API: &str = "ExpandEnvironmentStringsA";

@@ -20,7 +20,7 @@ use crate::win::Reply;
 
 /// メッセージの濾過の関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "ChangeWindowMessageFilter", typed change_window_message_filter),
+    api!(User32, "ChangeWindowMessageFilter", change_window_message_filter),
 ];
 
 /// MSGFLT_ADD。

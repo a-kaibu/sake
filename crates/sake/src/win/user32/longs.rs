@@ -21,10 +21,10 @@ pub(super) const GWL_USERDATA: u32 = (-21i32).cast_unsigned();
 
 /// 実装している関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "GetWindowLongA", typed get_window_long_a),
-    api!(User32, "GetWindowLongW", typed get_window_long_w),
-    api!(User32, "SetWindowLongA", typed set_window_long_a),
-    api!(User32, "SetWindowLongW", typed set_window_long_w),
+    api!(User32, "GetWindowLongA", get_window_long_a),
+    api!(User32, "GetWindowLongW", get_window_long_w),
+    api!(User32, "SetWindowLongA", set_window_long_a),
+    api!(User32, "SetWindowLongW", set_window_long_w),
 ];
 
 /// GetWindowLongA・SetWindowLongA の番号 `index` が、システムのコントロール (`control`) の追加のバイト (測っていない

@@ -21,7 +21,7 @@ use crate::win::Reply;
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Coord, Coord)) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (Coord, Coord)) -> Result<Reply, End> {
-    let (x, y) = (x.0.cast_signed(), y.0.cast_signed());
+    let (x, y) = (x.0, y.0);
     let (user, _, env) = ctx.parts();
     super::late::place(user, env, x, y)?;
     Ok(Reply::Return(TRUE))

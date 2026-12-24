@@ -33,7 +33,7 @@ fn gdi_font_header() {
     let [height, width, escapement, orientation, weight] = longs;
     let [italic, underline, strike_out, char_set] = marks;
     let [out_precision, clip_precision, quality, pitch_and_family] = shape;
-    let place = (Extent(height), Extent(width), Number(escapement), Number(orientation), Number(weight));
+    let place = (Extent(height.cast_signed()), Extent(width.cast_signed()), Number(escapement), Number(orientation), Number(weight));
     let style = (Bool32(italic), Bool32(underline), Bool32(strike_out), Number(char_set));
     let quality = (Number(out_precision), Number(clip_precision), Number(quality), Number(pitch_and_family));
     let header = header_of((place.0, place.1, place.2, place.3, place.4, style.0, style.1, style.2, style.3, quality.0, quality.1, quality.2, quality.3, Va::new(kani::any())));

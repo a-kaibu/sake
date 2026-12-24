@@ -27,7 +27,7 @@ use crate::win::gdi32::Gdi;
 use crate::win::gdi32::text::font::Font;
 
 /// アウトラインの寸法の関数。
-pub static APIS: [Api; 1] = [api!(Gdi32, "GetOutlineTextMetricsA", typed get_outline_text_metrics_a)];
+pub static APIS: [Api; 1] = [api!(Gdi32, "GetOutlineTextMetricsA", get_outline_text_metrics_a)];
 
 /// OUTLINETEXTMETRICA の、文字列の前の大きさ。
 const FIXED_LEN: usize = 212;

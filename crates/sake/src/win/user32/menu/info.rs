@@ -26,12 +26,12 @@ use crate::win::user32::text::{Copied, Text};
 
 /// MENUITEMINFO の関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "InsertMenuItemA", typed insert_menu_item_a, FirstUse::CALLED),
-    api!(User32, "InsertMenuItemW", typed insert_menu_item_w, FirstUse::CALLED),
-    api!(User32, "SetMenuItemInfoA", typed set_menu_item_info_a, FirstUse::CALLED),
-    api!(User32, "SetMenuItemInfoW", typed set_menu_item_info_w, FirstUse::CALLED),
-    api!(User32, "GetMenuItemInfoA", typed get_menu_item_info_a, FirstUse::CALLED),
-    api!(User32, "GetMenuItemInfoW", typed get_menu_item_info_w, FirstUse::CALLED),
+    api!(User32, "InsertMenuItemA", insert_menu_item_a, FirstUse::CALLED),
+    api!(User32, "InsertMenuItemW", insert_menu_item_w, FirstUse::CALLED),
+    api!(User32, "SetMenuItemInfoA", set_menu_item_info_a, FirstUse::CALLED),
+    api!(User32, "SetMenuItemInfoW", set_menu_item_info_w, FirstUse::CALLED),
+    api!(User32, "GetMenuItemInfoA", get_menu_item_info_a, FirstUse::CALLED),
+    api!(User32, "GetMenuItemInfoW", get_menu_item_info_w, FirstUse::CALLED),
 ];
 
 /// fMask の欄の旗。

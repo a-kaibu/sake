@@ -29,8 +29,8 @@ use super::{Family, Hwnd};
 
 /// スレッドの欄の関数。
 pub static APIS: [Api; 2] = [
-    api!(User32, "GetGUIThreadInfo", typed get_gui_thread_info),
-    api!(User32, "GetLastActivePopup", typed get_last_active_popup),
+    api!(User32, "GetGUIThreadInfo", get_gui_thread_info),
+    api!(User32, "GetLastActivePopup", get_last_active_popup),
 ];
 
 /// 拒む使い方を伝えるときの名前。

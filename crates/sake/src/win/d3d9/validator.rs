@@ -25,7 +25,7 @@ use crate::win::ctx::Ctx;
 
 /// 検査の関数。
 pub static APIS: [Api; 1] = [
-    api!(D3d9, "Direct3DShaderValidatorCreate9", typed create_validator),
+    api!(D3d9, "Direct3DShaderValidatorCreate9", create_validator),
 ];
 
 /// E_FAIL。

@@ -30,12 +30,12 @@ mod proofs;
 
 /// 実装している関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "GetClassLongA", typed get_class_long_a),
-    api!(User32, "GetClassLongW", typed get_class_long_w),
-    api!(User32, "SetClassLongA", typed set_class_long_a),
-    api!(User32, "SetClassLongW", typed set_class_long_w),
-    api!(User32, "GetClassWord", typed get_class_word),
-    api!(User32, "SetClassWord", typed set_class_word),
+    api!(User32, "GetClassLongA", get_class_long_a),
+    api!(User32, "GetClassLongW", get_class_long_w),
+    api!(User32, "SetClassLongA", set_class_long_a),
+    api!(User32, "SetClassLongW", set_class_long_w),
+    api!(User32, "GetClassWord", get_class_word),
+    api!(User32, "SetClassWord", set_class_word),
 ];
 
 /// 番号の指すクラスの値。

@@ -26,8 +26,8 @@ use crate::win::{Reply, access_violation, state};
 
 /// 完全な名前の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetFullPathNameA", typed get_full_path_name_a),
-    api!(Kernel32, "GetFullPathNameW", typed get_full_path_name_w),
+    api!(Kernel32, "GetFullPathNameA", get_full_path_name_a),
+    api!(Kernel32, "GetFullPathNameW", get_full_path_name_w),
 ];
 
 /// W 版の名前の単位の数の上限 (UNICODE_STRING に入る長さ)。

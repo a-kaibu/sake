@@ -26,8 +26,8 @@ use crate::win::gdiplus::status::Status;
 
 /// 貸し出しの関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdiplus, "GdipBitmapLockBits", typed lock_bits),
-    api!(Gdiplus, "GdipBitmapUnlockBits", typed unlock_bits),
+    api!(Gdiplus, "GdipBitmapLockBits", lock_bits),
+    api!(Gdiplus, "GdipBitmapUnlockBits", unlock_bits),
 ];
 
 /// 読むための貸し出し (ImageLockModeRead)。

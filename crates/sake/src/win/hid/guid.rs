@@ -10,7 +10,7 @@ use crate::win::hid::Hid;
 
 /// HID の GUID の関数。
 pub static APIS: [Api; 1] = [
-    api!(Hid, "HidD_GetHidGuid", typed hid_d_get_hid_guid, loads Unmeasured),
+    api!(Hid, "HidD_GetHidGuid", hid_d_get_hid_guid, loads Unmeasured),
 ];
 
 /// GUID_DEVINTERFACE_HID ({4D1E55B2-F16F-11CF-88CB-001111000030}) のメモリの並び。

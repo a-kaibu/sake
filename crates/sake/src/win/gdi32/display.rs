@@ -28,10 +28,10 @@ use kome::Resource;
 
 /// 表示の装置の DC の関数。
 pub static APIS: [Api; 4] = [
-    api!(Gdi32, "CreateDCA", typed create_dc_a),
-    api!(Gdi32, "CreateDCW", typed create_dc_w),
-    api!(Gdi32, "CreateICA", typed create_ic_a),
-    api!(Gdi32, "CreateICW", typed create_ic_w),
+    api!(Gdi32, "CreateDCA", create_dc_a),
+    api!(Gdi32, "CreateDCW", create_dc_w),
+    api!(Gdi32, "CreateICA", create_ic_a),
+    api!(Gdi32, "CreateICW", create_ic_w),
 ];
 
 /// 装置の名前の長さの上限 (読む名前は "DISPLAY" と比べるだけなので、それより長ければ別の名前)。

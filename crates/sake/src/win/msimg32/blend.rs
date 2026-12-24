@@ -11,9 +11,9 @@ use super::needs::{self, Mesh, Transfer};
 
 /// msimg32 の関数。
 pub static APIS: [Api; 3] = [
-    api!(Msimg32, "AlphaBlend", typed alpha_blend),
-    api!(Msimg32, "GradientFill", typed gradient_fill),
-    api!(Msimg32, "TransparentBlt", typed transparent_blt),
+    api!(Msimg32, "AlphaBlend", alpha_blend),
+    api!(Msimg32, "GradientFill", gradient_fill),
+    api!(Msimg32, "TransparentBlt", transparent_blt),
 ];
 
 /// # 契約

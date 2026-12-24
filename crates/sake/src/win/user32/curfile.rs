@@ -22,7 +22,7 @@ use crate::win::kernel32::file::{Started, Unstarted};
 use crate::win::{Answered, Pending, Reply, Whole, state};
 
 /// ファイルのカーソルの関数。
-pub static APIS: [Api; 1] = [api!(User32, "LoadCursorFromFileA", typed load_cursor_from_file_a)];
+pub static APIS: [Api; 1] = [api!(User32, "LoadCursorFromFileA", load_cursor_from_file_a)];
 
 /// 関数の名前。
 const API: &str = "LoadCursorFromFileA";

@@ -16,11 +16,11 @@ use super::{Chars, Out, SYSTEM, SYSTEM_WOW64, WINDOWS, write_system_name};
 
 /// システムのディレクトリの名前の関数。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "GetSystemDirectoryW", typed get_system_directory_w),
-    api!(Kernel32, "GetSystemWindowsDirectoryA", typed get_system_windows_directory_a),
-    api!(Kernel32, "GetSystemWindowsDirectoryW", typed get_system_windows_directory_w),
-    api!(Kernel32, "GetSystemWow64DirectoryW", typed get_system_wow64_directory_w),
-    api!(Kernel32, "GetWindowsDirectoryW", typed get_windows_directory_w),
+    api!(Kernel32, "GetSystemDirectoryW", get_system_directory_w),
+    api!(Kernel32, "GetSystemWindowsDirectoryA", get_system_windows_directory_a),
+    api!(Kernel32, "GetSystemWindowsDirectoryW", get_system_windows_directory_w),
+    api!(Kernel32, "GetSystemWow64DirectoryW", get_system_wow64_directory_w),
+    api!(Kernel32, "GetWindowsDirectoryW", get_windows_directory_w),
 ];
 
 /// GetSystemDirectoryA の W 版。

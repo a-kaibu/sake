@@ -338,14 +338,14 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hd
     let target = draw_target(ctx, API, dc.0)?;
     let pen = pen_draw(ctx, API, &target)?;
     let (x0, y0) = target.dc.device(target.dc.attributes.position[0], target.dc.attributes.position[1]);
-    let (x1, y1) = target.dc.device(x.0.cast_signed(), y.0.cast_signed());
+    let (x1, y1) = target.dc.device(x.0, y.0);
     let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &[(x0, y0), (x1, y1)], &pen)?;
     if !wide {
         draw_styled_line(ctx, &target, dc.0, (x0, y0), (x1, y1), &pen)?;
     }
     // 位置を終点に (装置の座標ではなく論理のまま)。
     if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)) {
-        current.attributes.position = [x.0.cast_signed(), y.0.cast_signed()];
+        current.attributes.position = [x.0, y.0];
     }
     Ok(Reply::Return(TRUE))
 }

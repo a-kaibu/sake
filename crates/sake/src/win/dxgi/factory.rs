@@ -10,8 +10,8 @@ use crate::win::ctx::Ctx;
 
 /// 実装している dxgi の関数。
 pub static APIS: [Api; 2] = [
-    api!(Dxgi, "CreateDXGIFactory", typed create_dxgi_factory),
-    api!(Dxgi, "CreateDXGIFactory1", typed create_dxgi_factory1),
+    api!(Dxgi, "CreateDXGIFactory", create_dxgi_factory),
+    api!(Dxgi, "CreateDXGIFactory1", create_dxgi_factory1),
 ];
 
 /// 新しい工場の、`iid` に答える面を `out` へ書く。

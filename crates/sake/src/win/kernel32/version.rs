@@ -15,9 +15,9 @@ use crate::win::kernel32::Kernel32;
 
 /// OS の版の関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "GetVersionExA", typed get_version_ex_a),
-    api!(Kernel32, "GetVersionExW", typed get_version_ex_w),
-    api!(Kernel32, "GetVersion", typed get_version),
+    api!(Kernel32, "GetVersionExA", get_version_ex_a),
+    api!(Kernel32, "GetVersionExW", get_version_ex_w),
+    api!(Kernel32, "GetVersion", get_version),
 ];
 
 /// OSVERSIONINFO の文字の幅ごとの大きさ。

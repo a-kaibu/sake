@@ -30,12 +30,12 @@ use super::{Shlwapi, needs};
 
 /// 写しとブロックの関数。
 pub static APIS: [Api; 6] = [
-    api!(Shlwapi, "SHAllocShared", typed sh_alloc_shared),
-    api!(Shlwapi, "SHFreeShared", typed sh_free_shared),
-    api!(Shlwapi, "SHLockShared", typed sh_lock_shared),
-    api!(Shlwapi, "SHStrDupA", typed sh_str_dup_a),
-    api!(Shlwapi, "SHStrDupW", typed sh_str_dup_w),
-    api!(Shlwapi, "SHUnlockShared", typed sh_unlock_shared),
+    api!(Shlwapi, "SHAllocShared", sh_alloc_shared),
+    api!(Shlwapi, "SHFreeShared", sh_free_shared),
+    api!(Shlwapi, "SHLockShared", sh_lock_shared),
+    api!(Shlwapi, "SHStrDupA", sh_str_dup_a),
+    api!(Shlwapi, "SHStrDupW", sh_str_dup_w),
+    api!(Shlwapi, "SHUnlockShared", sh_unlock_shared),
 ];
 
 /// S_OK。

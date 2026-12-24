@@ -12,7 +12,7 @@ use crate::win::Reply;
 
 /// 幽霊の窓の関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "DisableProcessWindowsGhosting", typed disable_process_windows_ghosting),
+    api!(User32, "DisableProcessWindowsGhosting", disable_process_windows_ghosting),
 ];
 
 /// # 契約

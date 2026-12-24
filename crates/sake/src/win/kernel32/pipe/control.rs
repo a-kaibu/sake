@@ -22,12 +22,12 @@ use crate::win::kernel32::Kernel32;
 
 /// 関数の表。
 pub static APIS: [Api; 6] = [
-    api!(Kernel32, "ConnectNamedPipe", typed connect_named_pipe),
-    api!(Kernel32, "DisconnectNamedPipe", typed disconnect_named_pipe),
-    api!(Kernel32, "GetNamedPipeHandleStateA", typed get_named_pipe_handle_state_a),
-    api!(Kernel32, "GetNamedPipeInfo", typed get_named_pipe_info),
-    api!(Kernel32, "SetNamedPipeHandleState", typed set_named_pipe_handle_state),
-    api!(Kernel32, "TransactNamedPipe", typed transact_named_pipe),
+    api!(Kernel32, "ConnectNamedPipe", connect_named_pipe),
+    api!(Kernel32, "DisconnectNamedPipe", disconnect_named_pipe),
+    api!(Kernel32, "GetNamedPipeHandleStateA", get_named_pipe_handle_state_a),
+    api!(Kernel32, "GetNamedPipeInfo", get_named_pipe_info),
+    api!(Kernel32, "SetNamedPipeHandleState", set_named_pipe_handle_state),
+    api!(Kernel32, "TransactNamedPipe", transact_named_pipe),
 ];
 
 /// PIPE_NOWAIT。

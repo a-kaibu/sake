@@ -24,14 +24,14 @@ use sake_cpu::exec::Access;
 
 /// 関数の表。
 pub static APIS: [Api; 8] = [
-    api!(Kernel32, "_hread", typed hread),
-    api!(Kernel32, "_hwrite", typed hwrite),
-    api!(Kernel32, "_lclose", typed lclose),
-    api!(Kernel32, "_lcreat", typed lcreat),
-    api!(Kernel32, "_llseek", typed llseek),
-    api!(Kernel32, "_lopen", typed lopen),
-    api!(Kernel32, "_lread", typed lread),
-    api!(Kernel32, "_lwrite", typed lwrite),
+    api!(Kernel32, "_hread", hread),
+    api!(Kernel32, "_hwrite", hwrite),
+    api!(Kernel32, "_lclose", lclose),
+    api!(Kernel32, "_lcreat", lcreat),
+    api!(Kernel32, "_llseek", llseek),
+    api!(Kernel32, "_lopen", lopen),
+    api!(Kernel32, "_lread", lread),
+    api!(Kernel32, "_lwrite", lwrite),
 ];
 
 /// FILE_ATTRIBUTE_NORMAL。

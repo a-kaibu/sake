@@ -14,12 +14,12 @@ use super::{SYSTEM_BASE_UNITS, child_by_id, modal, to_pixels};
 
 /// ダイアログの項目と単位の関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "GetDlgItem", typed get_dlg_item),
-    api!(User32, "SetDlgItemTextA", typed set_dlg_item_text_a),
-    api!(User32, "GetDlgItemTextA", typed get_dlg_item_text_a),
-    api!(User32, "SendDlgItemMessageA", typed send_dlg_item_message_a),
-    api!(User32, "MapDialogRect", typed map_dialog_rect),
-    api!(User32, "GetDialogBaseUnits", typed get_dialog_base_units),
+    api!(User32, "GetDlgItem", get_dlg_item),
+    api!(User32, "SetDlgItemTextA", set_dlg_item_text_a),
+    api!(User32, "GetDlgItemTextA", get_dlg_item_text_a),
+    api!(User32, "SendDlgItemMessageA", send_dlg_item_message_a),
+    api!(User32, "MapDialogRect", map_dialog_rect),
+    api!(User32, "GetDialogBaseUnits", get_dialog_base_units),
 ];
 
 /// # 契約

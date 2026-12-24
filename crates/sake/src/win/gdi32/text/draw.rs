@@ -38,10 +38,10 @@ use crate::win::gdi32::Gdi;
 
 /// GDI のテキスト描画の API。
 pub static APIS: [Api; 4] = [
-    api!(Gdi32, "TextOutA", typed text_out_a),
-    api!(Gdi32, "TextOutW", typed text_out_w),
-    api!(Gdi32, "ExtTextOutA", typed ext_text_out_a),
-    api!(Gdi32, "ExtTextOutW", typed ext_text_out_w),
+    api!(Gdi32, "TextOutA", text_out_a),
+    api!(Gdi32, "TextOutW", text_out_w),
+    api!(Gdi32, "ExtTextOutA", ext_text_out_a),
+    api!(Gdi32, "ExtTextOutW", ext_text_out_w),
 ];
 
 mod ext;
@@ -411,7 +411,7 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (Hdc, Coord, Co
     }
     let bytes = drawn_bytes(ctx, API, dc.0, text.get(), len.0)?;
     let empty = bytes.is_empty();
-    draw_text(ctx, API, dc.0, (i64::from(x.0.cast_signed()), i64::from(y.0.cast_signed())), &Text::Ansi(bytes), &Opts::PLAIN)?;
+    draw_text(ctx, API, dc.0, (i64::from(x.0), i64::from(y.0)), &Text::Ansi(bytes), &Opts::PLAIN)?;
     // 文字を描くと最後のエラーが 0 になる (guest/textsys.golden・guest/textpace.golden。空の文字列では変わらない)。
     if !empty {
         ctx.set_last_error(WinError::SUCCESS)?;
@@ -438,7 +438,7 @@ fn text_out_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (Hdc, Coord, Co
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     let units = read_units(ctx, API, text.get(), len.0)?;
-    draw_text(ctx, API, dc.0, (i64::from(x.0.cast_signed()), i64::from(y.0.cast_signed())), &Text::Wide(units), &Opts::PLAIN)?;
+    draw_text(ctx, API, dc.0, (i64::from(x.0), i64::from(y.0)), &Text::Wide(units), &Opts::PLAIN)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(1))
 }

@@ -62,9 +62,9 @@ use crate::win::gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "DialogBoxParamA", typed dialog_box_param_a, crate::win::api::FirstUse::BOTH, loads Unmeasured),
-    api!(User32, "EndDialog", typed end_dialog, crate::win::api::FirstUse::BOTH),
-    api!(User32, "DefDlgProcA", typed def_dlg_proc_a, crate::win::api::FirstUse::BOTH),
+    api!(User32, "DialogBoxParamA", dialog_box_param_a, crate::win::api::FirstUse::BOTH, loads Unmeasured),
+    api!(User32, "EndDialog", end_dialog, crate::win::api::FirstUse::BOTH),
+    api!(User32, "DefDlgProcA", def_dlg_proc_a, crate::win::api::FirstUse::BOTH),
 ];
 
 /// RT_DIALOG。

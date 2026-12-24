@@ -19,8 +19,8 @@ use crate::win::kernel32::Kernel32;
 
 /// 入出力を取り消す関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "CancelIo", typed cancel_io),
-    api!(Kernel32, "CancelIoEx", typed cancel_io_ex),
+    api!(Kernel32, "CancelIo", cancel_io),
+    api!(Kernel32, "CancelIoEx", cancel_io_ex),
 ];
 
 /// ハンドルの指すもの `object` が、要求を取り消せるファイルか。

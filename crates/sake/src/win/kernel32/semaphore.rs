@@ -23,10 +23,10 @@ use crate::win::kernel32::objects::{self, Shared};
 
 /// セマフォの関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "CreateSemaphoreA", typed create_semaphore_a),
-    api!(Kernel32, "CreateSemaphoreW", typed create_semaphore_w),
-    api!(Kernel32, "OpenSemaphoreA", typed open_semaphore_a),
-    api!(Kernel32, "ReleaseSemaphore", typed release_semaphore),
+    api!(Kernel32, "CreateSemaphoreA", create_semaphore_a),
+    api!(Kernel32, "CreateSemaphoreW", create_semaphore_w),
+    api!(Kernel32, "OpenSemaphoreA", open_semaphore_a),
+    api!(Kernel32, "ReleaseSemaphore", release_semaphore),
 ];
 
 /// # 契約

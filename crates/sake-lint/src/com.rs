@@ -204,8 +204,8 @@ fn pair(repo: &Repo, report: &mut Report, files: &[&'static str], path: &str, he
 pub(crate) fn swapped(repo: &mut Repo) {
     repo.edit(VTABLES_RS, |text| {
         text.replacen(
-            "        Slot::Api(api!(Ddraw, \"IDirectDrawSurface7::Lock\", typed lock)),\n        Slot::Api(api!(Ddraw, \"IDirectDrawSurface7::ReleaseDC\", typed release_dc)),\n",
-            "        Slot::Api(api!(Ddraw, \"IDirectDrawSurface7::ReleaseDC\", typed release_dc)),\n        Slot::Api(api!(Ddraw, \"IDirectDrawSurface7::Lock\", typed lock)),\n",
+            "        Slot::Api(api!(Ddraw, \"IDirectDrawSurface7::Lock\", lock)),\n        Slot::Api(api!(Ddraw, \"IDirectDrawSurface7::ReleaseDC\", release_dc)),\n",
+            "        Slot::Api(api!(Ddraw, \"IDirectDrawSurface7::ReleaseDC\", release_dc)),\n        Slot::Api(api!(Ddraw, \"IDirectDrawSurface7::Lock\", lock)),\n",
             1,
         )
     });
@@ -270,7 +270,7 @@ pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
         |repo| repo.edit(COM_RS, |text| text.replacen("INTERFACES: &[&Interface] = &[", "INTERFACES: [&Interface; 1] = [", 1)),
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,\n", "", 1)),
         |repo| repo.edit(DDRAW_H, |text| text.replacen("METHOD(get_caps, DD *self", "METHOD(get_kaps, DD *self", 1)),
-        |repo| repo.edit(VTABLES_RS, |text| text.replacen("        Slot::Api(api!(Ddraw, \"IDirectDrawClipper::SetClipList\", typed set_clip_list)),\n", "", 1)),
+        |repo| repo.edit(VTABLES_RS, |text| text.replacen("        Slot::Api(api!(Ddraw, \"IDirectDrawClipper::SetClipList\", set_clip_list)),\n", "", 1)),
         |repo| repo.edit(DXGI_VTABLES_RS, |text| {
             text.replacen("        Slot::Missing(\"IDXGIFactory2::CreateSwapChain\"),\n        Slot::Missing(\"IDXGIFactory2::CreateSoftwareAdapter\"),\n", "        Slot::Missing(\"IDXGIFactory2::CreateSoftwareAdapter\"),\n        Slot::Missing(\"IDXGIFactory2::CreateSwapChain\"),\n", 1)
         }),
@@ -290,7 +290,7 @@ pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d3d9::vtables::IDIRECT3DSTATEBLOCK9,\n", "", 1)),
         |repo| repo.edit(D3D9_H, |text| text.replacen("    TEXTURE9_LOCK_RECT,\n", "", 1)),
         |repo| repo.edit(D2D1_VTABLES_RS, |text| {
-            text.replacen("        Slot::Api(api!(D2d1, \"ID2D1StrokeStyle1::GetMiterLimit\", typed get_miter_limit)),\n        Slot::Api(api!(D2d1, \"ID2D1StrokeStyle1::GetLineJoin\", typed get_line_join)),\n", "        Slot::Api(api!(D2d1, \"ID2D1StrokeStyle1::GetLineJoin\", typed get_line_join)),\n        Slot::Api(api!(D2d1, \"ID2D1StrokeStyle1::GetMiterLimit\", typed get_miter_limit)),\n", 1)
+            text.replacen("        Slot::Api(api!(D2d1, \"ID2D1StrokeStyle1::GetMiterLimit\", get_miter_limit)),\n        Slot::Api(api!(D2d1, \"ID2D1StrokeStyle1::GetLineJoin\", get_line_join)),\n", "        Slot::Api(api!(D2d1, \"ID2D1StrokeStyle1::GetLineJoin\", get_line_join)),\n        Slot::Api(api!(D2d1, \"ID2D1StrokeStyle1::GetMiterLimit\", get_miter_limit)),\n", 1)
         }),
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d2d1::vtables::ID2D1GEOMETRYSINK,\n", "", 1)),
         |repo| repo.edit(D2D_H, |text| text.replacen("    SINK_END_FIGURE,\n", "", 1)),

@@ -18,14 +18,14 @@ use crate::win::real::Real;
 
 /// オブジェクトを作らない関数。
 pub static APIS: [Api; 8] = [
-    api!(D2d1, "D2D1ConvertColorSpace", typed convert_color_space),
-    api!(D2d1, "D2D1InvertMatrix", typed invert_matrix),
-    api!(D2d1, "D2D1IsMatrixInvertible", typed is_matrix_invertible),
-    api!(D2d1, "D2D1MakeRotateMatrix", typed make_rotate_matrix),
-    api!(D2d1, "D2D1MakeSkewMatrix", typed make_skew_matrix),
-    api!(D2d1, "D2D1SinCos", typed sin_cos),
-    api!(D2d1, "D2D1Tan", typed tan),
-    api!(D2d1, "D2D1Vec3Length", typed vec3_length),
+    api!(D2d1, "D2D1ConvertColorSpace", convert_color_space),
+    api!(D2d1, "D2D1InvertMatrix", invert_matrix),
+    api!(D2d1, "D2D1IsMatrixInvertible", is_matrix_invertible),
+    api!(D2d1, "D2D1MakeRotateMatrix", make_rotate_matrix),
+    api!(D2d1, "D2D1MakeSkewMatrix", make_skew_matrix),
+    api!(D2d1, "D2D1SinCos", sin_cos),
+    api!(D2d1, "D2D1Tan", tan),
+    api!(D2d1, "D2D1Vec3Length", vec3_length),
 ];
 
 /// float を返さない関数の戻り値の無い (void) 戻り。

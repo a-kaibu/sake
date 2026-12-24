@@ -22,12 +22,12 @@ use super::{INVALID_PIXEL_FORMAT, Opengl32, needs};
 
 /// 画素の形式の関数。
 pub static APIS: [Api; 6] = [
-    api!(Opengl32, "wglChoosePixelFormat", typed wgl_choose_pixel_format),
-    api!(Opengl32, "wglDescribePixelFormat", typed wgl_describe_pixel_format),
-    api!(Opengl32, "wglGetPixelFormat", typed wgl_get_pixel_format),
-    api!(Opengl32, "wglSetPixelFormat", typed wgl_set_pixel_format),
-    api!(Opengl32, "wglSwapBuffers", typed wgl_swap_buffers),
-    api!(Opengl32, "wglSwapMultipleBuffers", typed wgl_swap_multiple_buffers),
+    api!(Opengl32, "wglChoosePixelFormat", wgl_choose_pixel_format),
+    api!(Opengl32, "wglDescribePixelFormat", wgl_describe_pixel_format),
+    api!(Opengl32, "wglGetPixelFormat", wgl_get_pixel_format),
+    api!(Opengl32, "wglSetPixelFormat", wgl_set_pixel_format),
+    api!(Opengl32, "wglSwapBuffers", wgl_swap_buffers),
+    api!(Opengl32, "wglSwapMultipleBuffers", wgl_swap_multiple_buffers),
 ];
 
 /// 消した DC の形式を調べた (ERROR_NOT_SUPPORTED)。

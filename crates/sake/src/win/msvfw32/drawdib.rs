@@ -17,9 +17,9 @@ use super::Msvfw32;
 
 /// DrawDib の関数。
 pub static APIS: [Api; 3] = [
-    api!(Msvfw32, "DrawDibOpen", typed draw_dib_open, loads Unmeasured),
-    api!(Msvfw32, "DrawDibDraw", typed draw_dib_draw),
-    api!(Msvfw32, "DrawDibClose", typed draw_dib_close),
+    api!(Msvfw32, "DrawDibOpen", draw_dib_open, loads Unmeasured),
+    api!(Msvfw32, "DrawDibDraw", draw_dib_draw),
+    api!(Msvfw32, "DrawDibClose", draw_dib_close),
 ];
 
 #[cfg(kani)]
@@ -200,8 +200,7 @@ fn draw_dib_draw(ctx: &mut Ctx<'_, '_, Msvfw32>, (handle, dc, x, y, width, heigh
         return Err(unsupported(API, Msvfw32Case::OtherDrawForm));
     }
     let draws = draws(flags.0).ok_or(unsupported(API, Msvfw32Case::OtherDrawFlags))?;
-    let signed = |a: u32, b: u32| (a.cast_signed(), b.cast_signed());
-    let asked = Place { to: signed(x.0, y.0), size: signed(width.0, height.0), from: signed(xs.0, ys.0), source: signed(swidth.0, sheight.0) };
+    let asked = Place { to: (x.0, y.0), size: (width.0, height.0), from: (xs.0, ys.0), source: (swidth.0, sheight.0) };
     let place = placed(asked, whole).ok_or(unsupported(API, Msvfw32Case::OtherDrawForm))?;
     if flags.0 & DDF_SAME_HDC == 0 {
         super::needs::set_stretch_mode(ctx, dc, Number(COLORONCOLOR))?;
@@ -215,9 +214,7 @@ fn draw_dib_draw(ctx: &mut Ctx<'_, '_, Msvfw32>, (handle, dc, x, y, width, heigh
     let bits = if bits.get() == 0 { header.wrapping_add(HEADER) } else { bits };
     // StretchDIBits の元の y は画像の下から数える。
     let below = image.1.saturating_sub(place.from.1).saturating_sub(place.source.1);
-    let at = |word: i32| Coord(word.cast_unsigned());
-    let extent = |word: i32| Extent(word.cast_unsigned());
-    let args = (dc, at(place.to.0), at(place.to.1), extent(place.size.0), extent(place.size.1), at(place.from.0), at(below), extent(place.source.0), extent(place.source.1), bits, header, Number(DIB_RGB_COLORS), RasterOp(SRCCOPY));
+    let args = (dc, Coord(place.to.0), Coord(place.to.1), Extent(place.size.0), Extent(place.size.1), Coord(place.from.0), Coord(below), Extent(place.source.0), Extent(place.source.1), bits, header, Number(DIB_RGB_COLORS), RasterOp(SRCCOPY));
     super::needs::stretch(ctx, args)?;
     Ok(Reply::Return(TRUE))
 }

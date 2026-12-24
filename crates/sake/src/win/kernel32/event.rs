@@ -18,12 +18,12 @@ use crate::win::kernel32::Kernel32;
 
 /// 関数の表。
 pub static APIS: [Api; 6] = [
-    api!(Kernel32, "CreateEventA", typed create_event_a),
-    api!(Kernel32, "CreateEventW", typed create_event_w),
-    api!(Kernel32, "OpenEventA", typed open_event_a),
-    api!(Kernel32, "OpenEventW", typed open_event_w),
-    api!(Kernel32, "SetEvent", typed set_event),
-    api!(Kernel32, "ResetEvent", typed reset_event),
+    api!(Kernel32, "CreateEventA", create_event_a),
+    api!(Kernel32, "CreateEventW", create_event_w),
+    api!(Kernel32, "OpenEventA", open_event_a),
+    api!(Kernel32, "OpenEventW", open_event_w),
+    api!(Kernel32, "SetEvent", set_event),
+    api!(Kernel32, "ResetEvent", reset_event),
 ];
 
 /// 名前 `name` の、手動か (`manual`)・初めに立つか (`initial`) のイベントを作るか開く (CreateEventA・CreateEventW)。

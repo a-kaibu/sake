@@ -28,9 +28,9 @@ use kome::ProcessId;
 
 /// 書式で文字を書く関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "wsprintfA", typed wsprintf_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "wsprintfW", typed wsprintf_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "wvsprintfA", typed wvsprintf_a),
+    api!(User32, "wsprintfA", wsprintf_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "wsprintfW", wsprintf_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "wvsprintfA", wvsprintf_a),
 ];
 
 /// 出力の文字の数の上限 (終わりの 0 を含めない)。

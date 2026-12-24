@@ -14,7 +14,7 @@ use crate::win::kernel32::Kernel32;
 
 /// MulDiv。
 pub static APIS: [Api; 1] = [
-    api!(Kernel32, "MulDiv", typed mul_div_api),
+    api!(Kernel32, "MulDiv", mul_div_api),
 ];
 
 /// 割れないとき・あふれたときの答え。

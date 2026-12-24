@@ -24,20 +24,20 @@ use crate::win::Reply;
 
 /// キーボードの配列の関数。
 pub static APIS: [Api; 14] = [
-    api!(User32, "GetKeyboardLayout", typed get_keyboard_layout, crate::win::api::FirstUse::BOTH),
-    api!(User32, "GetKeyboardLayoutNameA", typed get_keyboard_layout_name_a),
-    api!(User32, "LoadKeyboardLayoutA", typed load_keyboard_layout_a, loads Unmeasured),
-    api!(User32, "GetKeyboardState", typed get_keyboard_state),
-    api!(User32, "SetKeyboardState", typed set_keyboard_state),
-    api!(User32, "MapVirtualKeyExA", typed map_virtual_key_ex_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "MapVirtualKeyA", typed map_virtual_key_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "MapVirtualKeyW", typed map_virtual_key_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "MapVirtualKeyExW", typed map_virtual_key_ex_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "ToAscii", typed to_ascii, crate::win::api::FirstUse::CALLED),
-    api!(User32, "ToAsciiEx", typed to_ascii_ex, crate::win::api::FirstUse::CALLED),
-    api!(User32, "ToUnicode", typed to_unicode, crate::win::api::FirstUse::CALLED),
-    api!(User32, "ToUnicodeEx", typed to_unicode_ex, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetKeyboardType", typed get_keyboard_type, crate::win::api::FirstUse::BOTH),
+    api!(User32, "GetKeyboardLayout", get_keyboard_layout, crate::win::api::FirstUse::BOTH),
+    api!(User32, "GetKeyboardLayoutNameA", get_keyboard_layout_name_a),
+    api!(User32, "LoadKeyboardLayoutA", load_keyboard_layout_a, loads Unmeasured),
+    api!(User32, "GetKeyboardState", get_keyboard_state),
+    api!(User32, "SetKeyboardState", set_keyboard_state),
+    api!(User32, "MapVirtualKeyExA", map_virtual_key_ex_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "MapVirtualKeyA", map_virtual_key_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "MapVirtualKeyW", map_virtual_key_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "MapVirtualKeyExW", map_virtual_key_ex_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "ToAscii", to_ascii, crate::win::api::FirstUse::CALLED),
+    api!(User32, "ToAsciiEx", to_ascii_ex, crate::win::api::FirstUse::CALLED),
+    api!(User32, "ToUnicode", to_unicode, crate::win::api::FirstUse::CALLED),
+    api!(User32, "ToUnicodeEx", to_unicode_ex, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetKeyboardType", get_keyboard_type, crate::win::api::FirstUse::BOTH),
 ];
 
 /// 米国の配列の HKL。

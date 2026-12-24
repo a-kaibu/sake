@@ -15,13 +15,13 @@ use crate::win::gdiplus::status::Status;
 
 /// 領域の関数。
 pub static APIS: [Api; 7] = [
-    api!(Gdiplus, "GdipCreateRegion", typed create_region),
-    api!(Gdiplus, "GdipCreateRegionRect", typed create_region_rect),
-    api!(Gdiplus, "GdipCreateRegionRectI", typed create_region_rect_i),
-    api!(Gdiplus, "GdipDeleteRegion", typed delete_region),
-    api!(Gdiplus, "GdipGetRegionBounds", typed get_region_bounds),
-    api!(Gdiplus, "GdipGetRegionBoundsI", typed get_region_bounds_i),
-    api!(Gdiplus, "GdipIsEmptyRegion", typed is_empty_region),
+    api!(Gdiplus, "GdipCreateRegion", create_region),
+    api!(Gdiplus, "GdipCreateRegionRect", create_region_rect),
+    api!(Gdiplus, "GdipCreateRegionRectI", create_region_rect_i),
+    api!(Gdiplus, "GdipDeleteRegion", delete_region),
+    api!(Gdiplus, "GdipGetRegionBounds", get_region_bounds),
+    api!(Gdiplus, "GdipGetRegionBoundsI", get_region_bounds_i),
+    api!(Gdiplus, "GdipIsEmptyRegion", is_empty_region),
 ];
 
 /// 限りの無い領域の境の長方形 (-2^22 から 2^22)。

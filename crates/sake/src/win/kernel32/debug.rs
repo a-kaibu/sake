@@ -28,8 +28,8 @@ const WIDE: &str = "OutputDebugStringW";
 
 /// デバッガへの文字列の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "OutputDebugStringA", typed output_debug_string_a),
-    api!(Kernel32, "OutputDebugStringW", typed output_debug_string_w),
+    api!(Kernel32, "OutputDebugStringA", output_debug_string_a),
+    api!(Kernel32, "OutputDebugStringW", output_debug_string_w),
 ];
 
 /// UTF-16 の文字列 `text` (終わりの 0 を除く。NULL なら `None`) の例外を求める。ANSI の文字列 (NULL なら空の UTF-16 の文字列も) をプロセスのヒープに置く。

@@ -35,19 +35,19 @@ use crate::svc::attributes::{self, Attributes, Marks};
 
 /// ディレクトリとファイルを作る・消す関数。
 pub static APIS: [Api; 13] = [
-    api!(Kernel32, "CreateDirectoryA", typed create_directory_a),
-    api!(Kernel32, "CreateDirectoryW", typed create_directory_w),
-    api!(Kernel32, "RemoveDirectoryA", typed remove_directory_a),
-    api!(Kernel32, "RemoveDirectoryW", typed remove_directory_w),
-    api!(Kernel32, "DeleteFileA", typed delete_file_a),
-    api!(Kernel32, "DeleteFileW", typed delete_file_w),
-    api!(Kernel32, "GetCurrentDirectoryA", typed get_current_directory_a),
-    api!(Kernel32, "SetCurrentDirectoryA", typed set_current_directory_a),
-    api!(Kernel32, "SetCurrentDirectoryW", typed set_current_directory_w),
-    api!(Kernel32, "GetWindowsDirectoryA", typed get_windows_directory_a),
-    api!(Kernel32, "GetSystemDirectoryA", typed get_system_directory_a),
-    api!(Kernel32, "GetSystemWow64DirectoryA", typed get_system_wow64_directory_a),
-    api!(Kernel32, "GetTempPathA", typed get_temp_path_a),
+    api!(Kernel32, "CreateDirectoryA", create_directory_a),
+    api!(Kernel32, "CreateDirectoryW", create_directory_w),
+    api!(Kernel32, "RemoveDirectoryA", remove_directory_a),
+    api!(Kernel32, "RemoveDirectoryW", remove_directory_w),
+    api!(Kernel32, "DeleteFileA", delete_file_a),
+    api!(Kernel32, "DeleteFileW", delete_file_w),
+    api!(Kernel32, "GetCurrentDirectoryA", get_current_directory_a),
+    api!(Kernel32, "SetCurrentDirectoryA", set_current_directory_a),
+    api!(Kernel32, "SetCurrentDirectoryW", set_current_directory_w),
+    api!(Kernel32, "GetWindowsDirectoryA", get_windows_directory_a),
+    api!(Kernel32, "GetSystemDirectoryA", get_system_directory_a),
+    api!(Kernel32, "GetSystemWow64DirectoryA", get_system_wow64_directory_a),
+    api!(Kernel32, "GetTempPathA", get_temp_path_a),
 ];
 
 /// Windows のディレクトリの名前 (`C:\\Windows`、CI の Windows 実機と同じ、guest/windir.golden)。

@@ -25,9 +25,9 @@ use crate::win::{Core, Env, Reply, state};
 
 /// 変化の通知の関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "FindFirstChangeNotificationA", typed find_first_change_notification_a),
-    api!(Kernel32, "FindNextChangeNotification", typed find_next_change_notification),
-    api!(Kernel32, "FindCloseChangeNotification", typed find_close_change_notification),
+    api!(Kernel32, "FindFirstChangeNotificationA", find_first_change_notification_a),
+    api!(Kernel32, "FindNextChangeNotification", find_next_change_notification),
+    api!(Kernel32, "FindCloseChangeNotification", find_close_change_notification),
 ];
 
 /// 変化の通知のハンドルが指すもの。名前を持てないので、ハンドルはいつも一つ。

@@ -27,9 +27,9 @@ mod proofs;
 
 /// 資源の関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "LoadImageA", typed load_image_a, loads Unmeasured),
-    api!(User32, "LoadStringA", typed load_string_a, crate::win::api::FirstUse::BOTH),
-    api!(User32, "LoadStringW", typed load_string_w, crate::win::api::FirstUse::WideString),
+    api!(User32, "LoadImageA", load_image_a, loads Unmeasured),
+    api!(User32, "LoadStringA", load_string_a, crate::win::api::FirstUse::BOTH),
+    api!(User32, "LoadStringW", load_string_w, crate::win::api::FirstUse::WideString),
 ];
 
 /// IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR の最大 (IMAGE_CURSOR)。
@@ -112,7 +112,7 @@ fn load_image_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name, kind, cx, cy, flags):
         return Err(unsupported(API, User32Case::NotImageHandle));
     };
     if resources.is_some() {
-        if is_shared_small_icon(kind.0, [cx.0, cy.0], flags.0) {
+        if is_shared_small_icon(kind.0, [cx.0, cy.0].map(i32::cast_unsigned), flags.0) {
             return super::rescursor::load_icon(ctx, super::Encoding::Ansi, API, (hinst, name), super::cursor::IconSize::Small);
         }
         return Err(unsupported(API, User32Case::ModuleImageWithResources));

@@ -34,7 +34,7 @@ use crate::guest::Va;
 
 /// OLE の絵の関数。
 pub static APIS: [Api; 1] = [
-    api!(Oleaut32, "OleLoadPicture", typed ole_load_picture, loads Unmeasured),
+    api!(Oleaut32, "OleLoadPicture", ole_load_picture, loads Unmeasured),
 ];
 
 /// IPicture (ocidl.h の宣言の順)。
@@ -44,13 +44,13 @@ pub static IPICTURE: Interface = Interface {
     slots: &[
         Slot::Missing("IPicture::QueryInterface"),
         Slot::Missing("IPicture::AddRef"),
-        Slot::Api(api!(Oleaut32, "IPicture::Release", typed picture_release)),
-        Slot::Api(api!(Oleaut32, "IPicture::get_Handle", typed get_handle)),
+        Slot::Api(api!(Oleaut32, "IPicture::Release", picture_release)),
+        Slot::Api(api!(Oleaut32, "IPicture::get_Handle", get_handle)),
         Slot::Missing("IPicture::get_hPal"),
-        Slot::Api(api!(Oleaut32, "IPicture::get_Type", typed get_type)),
-        Slot::Api(api!(Oleaut32, "IPicture::get_Width", typed get_width)),
-        Slot::Api(api!(Oleaut32, "IPicture::get_Height", typed get_height)),
-        Slot::Api(api!(Oleaut32, "IPicture::Render", typed render)),
+        Slot::Api(api!(Oleaut32, "IPicture::get_Type", get_type)),
+        Slot::Api(api!(Oleaut32, "IPicture::get_Width", get_width)),
+        Slot::Api(api!(Oleaut32, "IPicture::get_Height", get_height)),
+        Slot::Api(api!(Oleaut32, "IPicture::Render", render)),
         Slot::Missing("IPicture::set_hPal"),
         Slot::Missing("IPicture::get_CurDC"),
         Slot::Missing("IPicture::SelectPicture"),
@@ -322,7 +322,7 @@ fn render(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, dc, x, y, cx, cy, src_x, src_y
     if bounds.get() != 0 {
         return Err(unsupported(API, Oleaut32Case::MetafileBounds));
     }
-    let args = [x.0, y.0, cx.0, cy.0, src_x.0, src_y.0, src_cx.0, src_cy.0].map(u32::cast_signed);
+    let args = [x.0, y.0, cx.0, cy.0, src_x.0, src_y.0, src_cx.0, src_cy.0];
     let origin = placement(&picture, args).ok_or(unsupported(API, Oleaut32Case::RenderPartOrFlipped))?;
     crate::win::oleaut32::needs::draw_bitmap(ctx, API, dc.0, origin, picture.bitmap)?;
     Ok(Reply::Return(S_OK))

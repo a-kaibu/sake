@@ -595,7 +595,7 @@ const fn bottom_asked(hwnd: Hwnd, given: [i32; 4]) -> Step {
     Step::Send(Send { hwnd, message: WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd, after: 1, rect: given, flags: 0x0003 }), check: Check::Nothing })
 }
 
-/// SetWindowPos で、親 `parent` の子 `hwnd` を兄弟の並びの端へ動かす。`request` は後ろの窓・x・y・cx・cy・旗。
+/// SetWindowPos で、親 `parent` の子 `hwnd` を兄弟の並びの端へ動かす。値は後ろの窓・x・y・cx・cy の組・旗。
 ///
 /// # 契約
 /// - 拒む: コントロール、[`reorder_edge`] の拒む形、見える子なら `End`。親か並びの中の子が無ければ内部の不変条件の違反
@@ -605,10 +605,9 @@ const fn bottom_asked(hwnd: Hwnd, given: [i32; 4]) -> Step {
 /// - 順序: 並びを替えてから WM_WINDOWPOSCHANGED を送る
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, [u32; 6]) -> Result<Reply, End>)]
-fn reorder(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, request: [u32; 6]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, (u32, [i32; 4], u32)) -> Result<Reply, End>)]
+fn reorder(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, (after, given, flags): (u32, [i32; 4], u32)) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
-    let [after, x, y, cx, cy, flags] = request;
     let user = ctx.dll();
     let window = user.window(hwnd.0).ok_or(state("並べ替える子が無い"))?;
     let end = match reorder_edge(after, flags) {
@@ -622,7 +621,7 @@ fn reorder(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, request: [u32;
     let stays = end_of(siblings, end) == Some(hwnd);
     let Spot { place, .. } = spot(user, hwnd)?;
     let pos = |message, rect, flags| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd, after, rect, flags }), check: Check::Nothing });
-    let mut steps = vec![pos(WM_WINDOWPOSCHANGING, [x, y, cx, cy].map(u32::cast_signed), flags)];
+    let mut steps = vec![pos(WM_WINDOWPOSCHANGING, given, flags)];
     if !stays {
         steps.push(Step::Effect(Effect::Reorder { hwnd, end }));
         steps.push(pos(WM_WINDOWPOSCHANGED, place, REORDERED_FLAGS));

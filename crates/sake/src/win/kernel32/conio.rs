@@ -17,17 +17,17 @@ use crate::win::kernel32::Kernel32;
 
 /// 関数の表。
 pub static APIS: [Api; 11] = [
-    api!(Kernel32, "GetConsoleMode", typed get_console_mode),
-    api!(Kernel32, "SetConsoleMode", typed set_console_mode),
-    api!(Kernel32, "GetConsoleScreenBufferInfo", typed get_console_screen_buffer_info),
-    api!(Kernel32, "SetConsoleTextAttribute", typed set_console_text_attribute),
-    api!(Kernel32, "SetConsoleCursorPosition", typed set_console_cursor_position),
-    api!(Kernel32, "GetNumberOfConsoleInputEvents", typed get_number_of_console_input_events),
-    api!(Kernel32, "FlushConsoleInputBuffer", typed flush_console_input_buffer),
-    api!(Kernel32, "WriteConsoleA", typed write_console_a),
-    api!(Kernel32, "WriteConsoleW", typed write_console_w),
-    api!(Kernel32, "ReadConsoleA", typed read_console_a),
-    api!(Kernel32, "ReadConsoleW", typed read_console_w),
+    api!(Kernel32, "GetConsoleMode", get_console_mode),
+    api!(Kernel32, "SetConsoleMode", set_console_mode),
+    api!(Kernel32, "GetConsoleScreenBufferInfo", get_console_screen_buffer_info),
+    api!(Kernel32, "SetConsoleTextAttribute", set_console_text_attribute),
+    api!(Kernel32, "SetConsoleCursorPosition", set_console_cursor_position),
+    api!(Kernel32, "GetNumberOfConsoleInputEvents", get_number_of_console_input_events),
+    api!(Kernel32, "FlushConsoleInputBuffer", flush_console_input_buffer),
+    api!(Kernel32, "WriteConsoleA", write_console_a),
+    api!(Kernel32, "WriteConsoleW", write_console_w),
+    api!(Kernel32, "ReadConsoleA", read_console_a),
+    api!(Kernel32, "ReadConsoleW", read_console_w),
 ];
 
 /// コンソールへの求め方。答えはハンドルの種類との組で決まる。

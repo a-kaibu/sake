@@ -20,7 +20,7 @@ pub(in crate::win::gdi32) fn pat_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, widt
         return Err(unsupported(API, Gdi32Case::RopWithSource));
     }
     let target = draw_target(ctx, API, dc.0)?;
-    let area = area(API, &target.dc, x.0, y.0, width.0, height.0)?;
+    let area = area(API, &target.dc, x.0.cast_unsigned(), y.0.cast_unsigned(), width.0.cast_unsigned(), height.0.cast_unsigned())?;
     fill(ctx, API, &target, area, selected_brush(ctx, &target.dc)?, code)?;
     Ok(Reply::Return(TRUE))
 }
@@ -77,7 +77,7 @@ pub(in crate::win::gdi32) fn bit_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, widt
         draw_target(ctx, API, dc.0)?;
         return Ok(Reply::Return(TRUE));
     }
-    let Some((code, input)) = blit_entry(ctx, API, rop.0, [dc.0, x.0, y.0, width.0, height.0, source_dc.0, source_x.0, source_y.0])? else {
+    let Some((code, input)) = blit_entry(ctx, API, rop.0, [dc.0, x.0.cast_unsigned(), y.0.cast_unsigned(), width.0.cast_unsigned(), height.0.cast_unsigned(), source_dc.0, source_x.0.cast_unsigned(), source_y.0.cast_unsigned()])? else {
         return Ok(Reply::Return(TRUE));
     };
     // 中空のブラシでパターンを使う ROP は何も描かずに成功する (Windows 実機 guest/hollowfill.golden)。
@@ -143,14 +143,14 @@ pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Hbitmap, Coord, Coord, RasterOp)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, source_dc, source_x, source_y, mask, mx, my, rop): (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Hbitmap, Coord, Coord, RasterOp)) -> Result<Reply, End> {
     const API: &str = "MaskBlt";
-    if width.0.cast_signed() <= 0 || height.0.cast_signed() <= 0 {
+    if width.0 <= 0 || height.0 <= 0 {
         return Ok(Reply::Return(TRUE));
     }
     if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
     let [_, _, fore, back] = rop.0.to_le_bytes();
-    let input = blit_input(ctx, API, [dc.0, x.0, y.0, width.0, height.0, source_dc.0, source_x.0, source_y.0], uses_pattern(fore) || uses_pattern(back))?;
+    let input = blit_input(ctx, API, [dc.0, x.0.cast_unsigned(), y.0.cast_unsigned(), width.0.cast_unsigned(), height.0.cast_unsigned(), source_dc.0, source_x.0.cast_unsigned(), source_y.0.cast_unsigned()], uses_pattern(fore) || uses_pattern(back))?;
     let target = input.target;
     let area = input.area;
     let source = input.source;
@@ -169,7 +169,7 @@ pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     // 転送の矩形の並びごとに、転送元を全部読んでから書く。マスクの位置は転送先の矩形の原点からのずれ。
     let parts = read_blit_parts(ctx, API, &target, area, (&source.pixels, input.mix, shift))?;
     let (origin_x, origin_y) = (area.left, area.top);
-    let (mx, my) = (i64::from(mx.0.cast_signed()), i64::from(my.0.cast_signed()));
+    let (mx, my) = (i64::from(mx.0), i64::from(my.0));
     for (part, pixels) in parts {
         let mut next = pixels.into_iter();
         // マスクが無ければ、前景の ROP だけの転送と同じ読み方。
@@ -221,7 +221,7 @@ pub(super) fn nothing_to_stretch(dc: u32, width: u32, height: u32) -> Option<Rep
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Hdc, Coord, Coord, Extent, Extent, Hbitmap, Coord, Coord)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, source_dc, sx, sy, swidth, sheight, mask, _mx, _my): (Hdc, Va, Hdc, Coord, Coord, Extent, Extent, Hbitmap, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "PlgBlt";
-    if let Some(reply) = nothing_to_stretch(dc.0, swidth.0, sheight.0) {
+    if let Some(reply) = nothing_to_stretch(dc.0, swidth.0.cast_unsigned(), sheight.0.cast_unsigned()) {
         return Ok(reply);
     }
     if mask.0 != 0 {
@@ -243,9 +243,9 @@ pub(in crate::win::gdi32) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, so
         return Err(unsupported(API, Gdi32Case::MixedMonoAndColorBlt));
     }
     // 転送元の矩形全体を読む。
-    let sw = i64::from(swidth.0.cast_signed());
-    let sh = i64::from(sheight.0.cast_signed());
-    let source_area = Area { left: i64::from(sx.0.cast_signed()), top: i64::from(sy.0.cast_signed()), right: i64::from(sx.0.cast_signed()).checked_add(sw).ok_or(state("転送元の矩形"))?, bottom: i64::from(sy.0.cast_signed()).checked_add(sh).ok_or(state("転送元の矩形"))? };
+    let sw = i64::from(swidth.0);
+    let sh = i64::from(sheight.0);
+    let source_area = Area { left: i64::from(sx.0), top: i64::from(sy.0), right: i64::from(sx.0).checked_add(sw).ok_or(state("転送元の矩形"))?, bottom: i64::from(sy.0).checked_add(sh).ok_or(state("転送元の矩形"))? };
     if source_area.intersect(source.pixels.layout().bounds()) != source_area {
         return Err(unsupported(API, Gdi32Case::BltOutsideSourceBitmap));
     }
@@ -438,10 +438,10 @@ const COLORONCOLOR: u32 = 3;
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, RasterOp)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, source_dc, source_x, source_y, swidth, sheight, rop): (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, RasterOp)) -> Result<Reply, End> {
     const API: &str = "StretchBlt";
-    if let Some(reply) = nothing_to_stretch(dc.0, width.0, height.0) {
+    if let Some(reply) = nothing_to_stretch(dc.0, width.0.cast_unsigned(), height.0.cast_unsigned()) {
         return Ok(reply);
     }
-    let Some((code, input)) = blit_entry(ctx, API, rop.0, [dc.0, x.0, y.0, width.0, height.0, source_dc.0, source_x.0, source_y.0])? else {
+    let Some((code, input)) = blit_entry(ctx, API, rop.0, [dc.0, x.0.cast_unsigned(), y.0.cast_unsigned(), width.0.cast_unsigned(), height.0.cast_unsigned(), source_dc.0, source_x.0.cast_unsigned(), source_y.0.cast_unsigned()])? else {
         return Ok(Reply::Return(TRUE));
     };
     // 転送元の矩形を全部読む。形式の変換は転送先の形式で。
@@ -452,16 +452,16 @@ pub(in crate::win::gdi32) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, 
     if input.mix != Mix::Same && mode != COLORONCOLOR {
         return Err(unsupported(API, Gdi32Case::MonoColorBlt));
     }
-    let (sx, sy) = input.source.dc.device(source_x.0.cast_signed(), source_y.0.cast_signed());
-    let srect = Area { left: sx, top: sy, right: sx.checked_add(i64::from(swidth.0.cast_signed())).ok_or(state("転送元の矩形"))?, bottom: sy.checked_add(i64::from(sheight.0.cast_signed())).ok_or(state("転送元の矩形"))? };
+    let (sx, sy) = input.source.dc.device(source_x.0, source_y.0);
+    let srect = Area { left: sx, top: sy, right: sx.checked_add(i64::from(swidth.0)).ok_or(state("転送元の矩形"))?, bottom: sy.checked_add(i64::from(sheight.0)).ok_or(state("転送元の矩形"))? };
     if swidth.0 != 0 && sheight.0 != 0 && width.0 != 0 && height.0 != 0 && srect.intersect(input.source.pixels.layout().bounds()) != srect {
         return Err(unsupported(API, Gdi32Case::BltOutsideSourceBitmap));
     }
-    let placing = Placing::between((width.0, height.0), (swidth.0, sheight.0));
+    let placing = Placing::between((width.0.cast_unsigned(), height.0.cast_unsigned()), (swidth.0.cast_unsigned(), sheight.0.cast_unsigned()));
     let pixels = if width.0 != 0 && height.0 != 0 && swidth.0 != 0 && sheight.0 != 0 { source_pixels(ctx, API, &input.source.pixels, srect, (&input.target.pixels, input.mix, placing))? } else { Vec::new() };
     // 転送先の画素ごとに転送元を選ぶ。縮む方向ではモードに従って畳む。
-    let (sw, sh) = (i64::from(swidth.0.cast_signed()), i64::from(sheight.0.cast_signed()));
-    let (dw, dh) = (i64::from(width.0.cast_signed()), i64::from(height.0.cast_signed()));
+    let (sw, sh) = (i64::from(swidth.0), i64::from(sheight.0));
+    let (dw, dh) = (i64::from(width.0), i64::from(height.0));
     let job = ScaledBlit { target: &input.target, area: input.area, pat: input.pat.as_ref().ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?, pixels: &pixels, sw, sh, dw, dh, mode, code };
     paint_scaled(ctx, &job)?;
     Ok(Reply::Return(TRUE))

@@ -28,8 +28,8 @@ pub(in crate::win) fn system_color(index: u8) -> Rgb {
 
 /// システムの色の関数。
 pub static APIS: [Api; 2] = [
-    api!(User32, "GetSysColor", typed get_sys_color),
-    api!(User32, "GetSysColorBrush", typed get_sys_color_brush),
+    api!(User32, "GetSysColor", get_sys_color),
+    api!(User32, "GetSysColorBrush", get_sys_color_brush),
 ];
 
 /// # 契約

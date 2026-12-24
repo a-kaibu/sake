@@ -17,8 +17,8 @@ use crate::win::gdiplus::status::Status;
 
 /// ペンの関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdiplus, "GdipCreatePen1", typed create_pen),
-    api!(Gdiplus, "GdipDeletePen", typed delete_pen),
+    api!(Gdiplus, "GdipCreatePen1", create_pen),
+    api!(Gdiplus, "GdipDeletePen", delete_pen),
 ];
 
 /// 線を引くペン。

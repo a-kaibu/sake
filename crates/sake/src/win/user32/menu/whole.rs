@@ -27,10 +27,10 @@ mod proofs;
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [
-    api!(User32, "SetMenuDefaultItem", typed set_menu_default_item),
-    api!(User32, "GetMenuDefaultItem", typed get_menu_default_item),
-    api!(User32, "GetMenuInfo", typed get_menu_info),
-    api!(User32, "SetMenuInfo", typed set_menu_info),
+    api!(User32, "SetMenuDefaultItem", set_menu_default_item),
+    api!(User32, "GetMenuDefaultItem", get_menu_default_item),
+    api!(User32, "GetMenuInfo", get_menu_info),
+    api!(User32, "SetMenuInfo", set_menu_info),
 ];
 
 /// 項目が無いか、外すことを表す番号。

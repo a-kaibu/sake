@@ -26,9 +26,9 @@ use super::{desktop, Hwnd, Point, Role};
 
 /// 点の下の子の関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "ChildWindowFromPoint", typed child_window_from_point),
-    api!(User32, "ChildWindowFromPointEx", typed child_window_from_point_ex),
-    api!(User32, "RealChildWindowFromPoint", typed real_child_window_from_point),
+    api!(User32, "ChildWindowFromPoint", child_window_from_point),
+    api!(User32, "ChildWindowFromPointEx", child_window_from_point_ex),
+    api!(User32, "RealChildWindowFromPoint", real_child_window_from_point),
 ];
 
 /// CWP_SKIPINVISIBLE。
@@ -128,7 +128,7 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (parent, (x, y)): (u32
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Coord, Coord)) -> Result<Reply, End>)]
 fn child_window_from_point(ctx: &mut Ctx<'_, '_, User>, (parent, x, y): (Hwnd, Coord, Coord)) -> Result<Reply, End> {
-    answer(ctx, "ChildWindowFromPoint", (parent.0, (x.0, y.0)), (0, Boxes::Counted))
+    answer(ctx, "ChildWindowFromPoint", (parent.0, (x.0.cast_unsigned(), y.0.cast_unsigned())), (0, Boxes::Counted))
 }
 
 /// # 契約
@@ -140,7 +140,7 @@ fn child_window_from_point(ctx: &mut Ctx<'_, '_, User>, (parent, x, y): (Hwnd, C
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Coord, Coord, Flags)) -> Result<Reply, End>)]
 fn child_window_from_point_ex(ctx: &mut Ctx<'_, '_, User>, (parent, x, y, flags): (Hwnd, Coord, Coord, Flags)) -> Result<Reply, End> {
-    answer(ctx, "ChildWindowFromPointEx", (parent.0, (x.0, y.0)), (flags.0, Boxes::Counted))
+    answer(ctx, "ChildWindowFromPointEx", (parent.0, (x.0.cast_unsigned(), y.0.cast_unsigned())), (flags.0, Boxes::Counted))
 }
 
 /// # 契約
@@ -152,5 +152,5 @@ fn child_window_from_point_ex(ctx: &mut Ctx<'_, '_, User>, (parent, x, y, flags)
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Coord, Coord)) -> Result<Reply, End>)]
 fn real_child_window_from_point(ctx: &mut Ctx<'_, '_, User>, (parent, x, y): (Hwnd, Coord, Coord)) -> Result<Reply, End> {
-    answer(ctx, "RealChildWindowFromPoint", (parent.0, (x.0, y.0)), (SKIP_INVISIBLE, Boxes::Last))
+    answer(ctx, "RealChildWindowFromPoint", (parent.0, (x.0.cast_unsigned(), y.0.cast_unsigned())), (SKIP_INVISIBLE, Boxes::Last))
 }

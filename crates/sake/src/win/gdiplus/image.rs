@@ -27,18 +27,18 @@ use crate::win::gdiplus::status::Status;
 
 /// 絵の関数。
 pub static APIS: [Api; 12] = [
-    api!(Gdiplus, "GdipCloneImage", typed clone_image),
-    api!(Gdiplus, "GdipCreateBitmapFromScan0", typed create_bitmap),
-    api!(Gdiplus, "GdipDisposeImage", typed dispose_image),
-    api!(Gdiplus, "GdipGetImageDimension", typed get_dimension),
-    api!(Gdiplus, "GdipGetImageFlags", typed get_flags),
-    api!(Gdiplus, "GdipGetImageHeight", typed get_height),
-    api!(Gdiplus, "GdipGetImagePalette", typed get_palette),
-    api!(Gdiplus, "GdipGetImagePaletteSize", typed get_palette_size),
-    api!(Gdiplus, "GdipGetImagePixelFormat", typed get_format),
-    api!(Gdiplus, "GdipGetImageType", typed get_type),
-    api!(Gdiplus, "GdipGetImageWidth", typed get_width),
-    api!(Gdiplus, "GdipSetImagePalette", typed set_palette),
+    api!(Gdiplus, "GdipCloneImage", clone_image),
+    api!(Gdiplus, "GdipCreateBitmapFromScan0", create_bitmap),
+    api!(Gdiplus, "GdipDisposeImage", dispose_image),
+    api!(Gdiplus, "GdipGetImageDimension", get_dimension),
+    api!(Gdiplus, "GdipGetImageFlags", get_flags),
+    api!(Gdiplus, "GdipGetImageHeight", get_height),
+    api!(Gdiplus, "GdipGetImagePalette", get_palette),
+    api!(Gdiplus, "GdipGetImagePaletteSize", get_palette_size),
+    api!(Gdiplus, "GdipGetImagePixelFormat", get_format),
+    api!(Gdiplus, "GdipGetImageType", get_type),
+    api!(Gdiplus, "GdipGetImageWidth", get_width),
+    api!(Gdiplus, "GdipSetImagePalette", set_palette),
 ];
 
 /// 絵の種類 (ImageTypeBitmap)。
@@ -161,13 +161,13 @@ fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdiplus>, (width, height, stride, code, s
     }
     let Some(format) = PixelFormat::of(code.0) else { return objects::give_nothing(ctx, Status::InvalidParameter, out) };
     let plane = if owned {
-        sheet::fresh_plane(ctx, format, (width.0, height.0))?
+        sheet::fresh_plane(ctx, format, (width.0.cast_unsigned(), height.0.cast_unsigned()))?
     } else if width.0 == 0 || height.0 == 0 || stride.0 % 4 != 0 {
         None
-    } else if width.0.cast_signed() < 0 || height.0.cast_signed() < 0 {
+    } else if width.0 < 0 || height.0 < 0 {
         return Err(unsupported(API, GdiplusCase::NegativeSize));
     } else {
-        Some(Plane { format, width: width.0, height: height.0, stride: stride.0, scan0: scan0.get() })
+        Some(Plane { format, width: width.0.cast_unsigned(), height: height.0.cast_unsigned(), stride: stride.0, scan0: scan0.get() })
     };
     let Some(plane) = plane else { return objects::give_nothing(ctx, Status::InvalidParameter, out) };
     let sheet = sheet::add_sheet(ctx, API, (plane, Palette::of(format), owned))?;

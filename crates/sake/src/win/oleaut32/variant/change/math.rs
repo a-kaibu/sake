@@ -33,13 +33,13 @@ use self::made::Made;
 
 /// VARIANT の計算の関数。
 pub static APIS: [Api; 7] = [
-    api!(Oleaut32, "VarAdd", typed var_add),
-    api!(Oleaut32, "VarDiv", typed var_div),
-    api!(Oleaut32, "VarIdiv", typed var_idiv),
-    api!(Oleaut32, "VarMod", typed var_mod),
-    api!(Oleaut32, "VarMul", typed var_mul),
-    api!(Oleaut32, "VarNeg", typed var_neg),
-    api!(Oleaut32, "VarSub", typed var_sub),
+    api!(Oleaut32, "VarAdd", var_add),
+    api!(Oleaut32, "VarDiv", var_div),
+    api!(Oleaut32, "VarIdiv", var_idiv),
+    api!(Oleaut32, "VarMod", var_mod),
+    api!(Oleaut32, "VarMul", var_mul),
+    api!(Oleaut32, "VarNeg", var_neg),
+    api!(Oleaut32, "VarSub", var_sub),
 ];
 
 /// VT_RECORD。

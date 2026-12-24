@@ -36,8 +36,8 @@ use std::collections::BTreeSet;
 
 /// システムのメッセージの関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "FormatMessageA", typed format_message_a),
-    api!(Kernel32, "FormatMessageW", typed format_message_w),
+    api!(Kernel32, "FormatMessageA", format_message_a),
+    api!(Kernel32, "FormatMessageW", format_message_w),
 ];
 
 /// FORMAT_MESSAGE_FROM_SYSTEM。

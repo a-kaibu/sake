@@ -11,16 +11,15 @@
 //! 引数の組の長さ ([`Args::COUNT`]) から決まる。表に置けるのはこの形の関数だけ ([`Handle`])。
 //! `Windows` 全体を取る処理の関数は書けない。
 
-use crate::win::args::{Scalar, TypedArg};
+use crate::win::args::Scalar;
+pub(crate) use crate::win::args::{Capacity, FromArg};
 use core::marker::PhantomData;
 
 use kome::ThreadId;
 
 use super::api::{At, Call, MAX_ARGS};
 use super::error::WinError;
-use super::handles::Handle as KernelHandle;
 use super::ole32::com::Interface;
-use super::user32::Hwnd;
 use super::{Core, Env, Reply, Windows};
 use crate::end::{Broken, End};
 use super::kernel32::affinity::Mask;
@@ -289,12 +288,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 }
 
-/// スタックの一つの語から作る引数の型。
-pub(crate) trait FromArg: Sized {
-    /// 語 `raw` を型にする。
-    fn from_arg(raw: u32) -> Self;
-}
-
 /// 最後のエラー (TEB の LastErrorValue) を書く DLL。レジストリ (advapi32) は Windows 実機で最後のエラーを変えず
 /// (guest/registry.golden)、エラーの番号を関数の値で返すので、[`Advapi32`](crate::win::advapi32::Advapi32) には実装しない:
 /// レジストリの処理から最後のエラーを書く道は型の上で無い (振る舞いは registry の縦断シナリオが守る)。
@@ -312,97 +305,6 @@ impl<D: SetsLastError> Ctx<'_, '_, D> {
     pub(crate) fn fail(&mut self, error: WinError, value: u32) -> Result<Reply, End> {
         self.set_last_error(error)?;
         Ok(Reply::Return(value))
-    }
-}
-
-impl FromArg for u32 {
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    fn from_arg(raw: u32) -> Self {
-        raw
-    }
-}
-
-impl FromArg for i32 {
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    fn from_arg(raw: u32) -> Self {
-        raw.cast_signed()
-    }
-}
-
-impl FromArg for sake_vector::real::Real {
-    ///
-    /// 篩型で絞らない: 数のビット列はどの値でも
-    fn from_arg(raw: u32) -> Self {
-        Self::from_bits(raw)
-    }
-}
-
-impl FromArg for f32 {
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    fn from_arg(raw: u32) -> Self {
-        f32::from_bits(raw)
-    }
-}
-
-/// 1 バイトと 2 バイトの整数の引数。語の下の方だけを使い、上のビットは呼び出し側のごみ (stdcall)。
-macro_rules! narrow_args {
-    ($($number:ident [$($low:ident),+]),+) => {$(
-        impl FromArg for $number {
-            ///
-            /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-            fn from_arg(raw: u32) -> Self {
-                let [$($low,)+ ..] = raw.to_le_bytes();
-                $number::from_le_bytes([$($low),+])
-            }
-        }
-    )+};
-}
-
-narrow_args!(u8 [low], i8 [low], u16 [low, high], i16 [low, high]);
-
-impl FromArg for Va {
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    fn from_arg(raw: u32) -> Self {
-        Va::new(raw)
-    }
-}
-
-/// ゲストが渡した入れ物の大きさ (バイトか要素の数)。数としての意味は処理の関数が決める。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Capacity(pub(crate) u32);
-
-impl FromArg for Capacity {
-    /// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
-    fn from_arg(raw: u32) -> Self {
-        Capacity(raw)
-    }
-}
-
-impl FromArg for Hwnd {
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    fn from_arg(raw: u32) -> Self {
-        Hwnd(raw)
-    }
-}
-
-impl FromArg for crate::win::gdi32::Hgdi {
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    fn from_arg(raw: u32) -> Self {
-        Self(raw)
-    }
-}
-
-impl FromArg for KernelHandle {
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    fn from_arg(raw: u32) -> Self {
-        KernelHandle(raw)
     }
 }
 
@@ -426,14 +328,14 @@ impl Args for () {
 }
 
 /// 同じ種類の引数を並べた配列。
-impl<T: FromArg, const N: usize> Args for [T; N] {
+impl<T: Scalar, const N: usize> Args for [T; N] {
     const COUNT: usize = N;
 
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     fn from_words(words: &[u32]) -> Option<Self> {
         let words: [u32; N] = words.try_into().ok()?;
-        Some(words.map(T::from_arg))
+        Some(words.map(T::from_scalar))
     }
 }
 
@@ -531,26 +433,3 @@ pub(crate) const fn args_of<M, H: Handle<M>>(_: &H) -> u8 {
 pub(crate) fn dispatch<M, H: Handle<M>>(handler: H, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End> {
     handler.handle(win, env, call)
 }
-
-/// 引数が全て型つきの組。
-pub(crate) trait TypedArgs: Args {}
-
-macro_rules! typed_tuples {
-    ($($($name:ident),+);+) => {$(
-        impl<$($name: TypedArg + FromArg),+> TypedArgs for ($($name,)+) {}
-    )+};
-}
-
-impl TypedArgs for () {}
-
-impl<T: Scalar, const N: usize> TypedArgs for [T; N] where [T; N]: Args {}
-
-typed_tuples!(A; A, B; A, B, C; A, B, C, D; A, B, C, D, E; A, B, C, D, E, F; A, B, C, D, E, F, G; A, B, C, D, E, F, G, H; A, B, C, D, E, F, G, H, I; A, B, C, D, E, F, G, H, I, J; A, B, C, D, E, F, G, H, I, J, K; A, B, C, D, E, F, G, H, I, J, K, L; A, B, C, D, E, F, G, H, I, J, K, L, M; A, B, C, D, E, F, G, H, I, J, K, L, M, N);
-
-/// 引数が全て型つきの処理の関数の印。
-pub(crate) trait TypedShape {}
-
-impl<D: DllState, A: TypedArgs> TypedShape for Typed<D, A> {}
-
-/// `api!(.., typed f)` の行で、`f` の引数が全て型つきだとコンパイルで確かめる。
-pub(crate) const fn typed_args<M: TypedShape, H: Handle<M>>(_: &H) {}

@@ -22,12 +22,12 @@ use super::volume::{self, Volume};
 
 /// 実装している関数。
 pub static APIS: [Api; 6] = [
-    api!(Winmm, "waveOutGetDevCapsA", typed wave_out_get_dev_caps_a, loads Unmeasured),
-    api!(Winmm, "waveOutGetDevCapsW", typed wave_out_get_dev_caps_w, loads Unmeasured),
-    api!(Winmm, "waveOutGetID", typed wave_out_get_id),
-    api!(Winmm, "waveOutGetVolume", typed wave_out_get_volume, loads Unmeasured),
-    api!(Winmm, "waveOutMessage", typed wave_out_message, loads Unmeasured),
-    api!(Winmm, "waveOutSetVolume", typed wave_out_set_volume, loads Unmeasured),
+    api!(Winmm, "waveOutGetDevCapsA", wave_out_get_dev_caps_a, loads Unmeasured),
+    api!(Winmm, "waveOutGetDevCapsW", wave_out_get_dev_caps_w, loads Unmeasured),
+    api!(Winmm, "waveOutGetID", wave_out_get_id),
+    api!(Winmm, "waveOutGetVolume", wave_out_get_volume, loads Unmeasured),
+    api!(Winmm, "waveOutMessage", wave_out_message, loads Unmeasured),
+    api!(Winmm, "waveOutSetVolume", wave_out_set_volume, loads Unmeasured),
 ];
 
 /// MMSYSERR_*。

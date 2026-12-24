@@ -17,9 +17,9 @@ use crate::win::kernel32::Kernel32;
 
 /// DOS の日時の関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "FileTimeToDosDateTime", typed file_time_to_dos_date_time),
-    api!(Kernel32, "DosDateTimeToFileTime", typed dos_date_time_to_file_time),
-    api!(Kernel32, "SystemTimeToFileTime", typed system_time_to_file_time),
+    api!(Kernel32, "FileTimeToDosDateTime", file_time_to_dos_date_time),
+    api!(Kernel32, "DosDateTimeToFileTime", dos_date_time_to_file_time),
+    api!(Kernel32, "SystemTimeToFileTime", system_time_to_file_time),
 ];
 
 /// SYSTEMTIME の最初の年と最後の年。

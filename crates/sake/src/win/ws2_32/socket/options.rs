@@ -26,11 +26,11 @@ mod proofs;
 
 /// 設定と名前の関数。
 pub static APIS: [Api; 5] = [
-    api!(Ws2_32, "getpeername", typed getpeername),
-    api!(Ws2_32, "getsockname", typed getsockname),
-    api!(Ws2_32, "getsockopt", typed getsockopt),
-    api!(Ws2_32, "ioctlsocket", typed ioctlsocket),
-    api!(Ws2_32, "setsockopt", typed setsockopt),
+    api!(Ws2_32, "getpeername", getpeername),
+    api!(Ws2_32, "getsockname", getsockname),
+    api!(Ws2_32, "getsockopt", getsockopt),
+    api!(Ws2_32, "ioctlsocket", ioctlsocket),
+    api!(Ws2_32, "setsockopt", setsockopt),
 ];
 
 /// SOL_SOCKET。

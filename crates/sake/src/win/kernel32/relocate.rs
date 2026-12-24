@@ -26,12 +26,12 @@ use crate::win::kernel32::stat::file_time;
 
 /// 関数の表。
 pub static APIS: [Api; 6] = [
-    api!(Kernel32, "MoveFileA", typed move_file_a),
-    api!(Kernel32, "MoveFileW", typed move_file_w),
-    api!(Kernel32, "MoveFileExA", typed move_file_ex_a),
-    api!(Kernel32, "MoveFileExW", typed move_file_ex_w),
-    api!(Kernel32, "CopyFileA", typed copy_file_a),
-    api!(Kernel32, "CopyFileW", typed copy_file_w),
+    api!(Kernel32, "MoveFileA", move_file_a),
+    api!(Kernel32, "MoveFileW", move_file_w),
+    api!(Kernel32, "MoveFileExA", move_file_ex_a),
+    api!(Kernel32, "MoveFileExW", move_file_ex_w),
+    api!(Kernel32, "CopyFileA", copy_file_a),
+    api!(Kernel32, "CopyFileW", copy_file_w),
 ];
 
 /// MOVEFILE_REPLACE_EXISTING。

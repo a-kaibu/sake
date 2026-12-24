@@ -30,16 +30,16 @@ use self::texture::Texture;
 
 /// 筆の関数。
 pub static APIS: [Api; 10] = [
-    api!(Gdiplus, "GdipCloneBrush", typed clone_brush),
-    api!(Gdiplus, "GdipCreateHatchBrush", typed create_hatch_brush),
-    api!(Gdiplus, "GdipCreateSolidFill", typed create_solid_fill),
-    api!(Gdiplus, "GdipDeleteBrush", typed delete_brush),
-    api!(Gdiplus, "GdipGetBrushType", typed get_brush_type),
-    api!(Gdiplus, "GdipGetHatchBackgroundColor", typed get_hatch_background_color),
-    api!(Gdiplus, "GdipGetHatchForegroundColor", typed get_hatch_foreground_color),
-    api!(Gdiplus, "GdipGetHatchStyle", typed get_hatch_style),
-    api!(Gdiplus, "GdipGetSolidFillColor", typed get_solid_fill_color),
-    api!(Gdiplus, "GdipSetSolidFillColor", typed set_solid_fill_color),
+    api!(Gdiplus, "GdipCloneBrush", clone_brush),
+    api!(Gdiplus, "GdipCreateHatchBrush", create_hatch_brush),
+    api!(Gdiplus, "GdipCreateSolidFill", create_solid_fill),
+    api!(Gdiplus, "GdipDeleteBrush", delete_brush),
+    api!(Gdiplus, "GdipGetBrushType", get_brush_type),
+    api!(Gdiplus, "GdipGetHatchBackgroundColor", get_hatch_background_color),
+    api!(Gdiplus, "GdipGetHatchForegroundColor", get_hatch_foreground_color),
+    api!(Gdiplus, "GdipGetHatchStyle", get_hatch_style),
+    api!(Gdiplus, "GdipGetSolidFillColor", get_solid_fill_color),
+    api!(Gdiplus, "GdipSetSolidFillColor", set_solid_fill_color),
 ];
 
 /// 網かけの形の番号の最大 (HatchStyleMax)。

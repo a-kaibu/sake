@@ -26,7 +26,7 @@ const ACTIVATING_FLAGS: u32 = 0x0003;
 /// HWND_BOTTOM。
 const HWND_BOTTOM: u32 = 1;
 
-/// SetWindowPos で、親 `parent` の子 `hwnd` を動かすか並べ替える。`request` は後ろの窓・x・y・cx・cy・旗。
+/// SetWindowPos で、親 `parent` の子 `hwnd` を動かすか並べ替える。値は後ろの窓・x・y・cx・cy の組・旗。
 ///
 /// # 契約
 /// - 拒む: コントロール、活性化つきの HWND_BOTTOM の見える子、位置か大きさが CW_USEDEFAULT か負、並びの変わる活性化つきの HWND_BOTTOM、[`super::reorder`] の拒む形なら `End`
@@ -35,16 +35,14 @@ const HWND_BOTTOM: u32 = 1;
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, [u32; 6]) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn set_pos(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, request: [u32; 6]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, (u32, [i32; 4], u32)) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn set_pos(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, (after, given, flags): (u32, [i32; 4], u32)) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
-    let [after, x, y, cx, cy, flags] = request;
-    let given = [x, y, cx, cy].map(u32::cast_signed);
     if (after, flags) == (HWND_TOP, SHOW_QUIET) {
         return show_quiet(ctx, hwnd, parent, given);
     }
     if !matches!((after, flags), (_, MOVE_FLAGS) | (HWND_BOTTOM, ACTIVATING_FLAGS)) {
-        return super::reorder(ctx, hwnd, parent, request);
+        return super::reorder(ctx, hwnd, parent, (after, given, flags));
     }
     let user = ctx.dll();
     if user.window(hwnd.0).ok_or(state("動かす子が無い"))?.role != Role::Guest {
@@ -60,7 +58,7 @@ pub(in crate::win::user32) fn set_pos(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, p
         }
         vec![super::bottom_asked(hwnd, given), Step::Send(Send::values(hwnd, WM_CHILDACTIVATE, 0, 0))]
     } else {
-        let target = placed((above.client.left, above.client.top), [x, y, cx, cy]).map_err(|case| unsupported(API, case))?;
+        let target = placed((above.client.left, above.client.top), given.map(i32::cast_unsigned)).map_err(|case| unsupported(API, case))?;
         moving(ctx, hwnd, given, flags, target)
     };
     let thread = ctx.thread();

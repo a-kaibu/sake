@@ -22,17 +22,17 @@ pub(in crate::win) use sake_variant::calendar::{DAY_SECONDS, civil, month_length
 
 /// 時計の関数。
 pub static APIS: [Api; 11] = [
-    api!(Kernel32, "GetSystemTimeAsFileTime", typed get_system_time_as_file_time),
-    api!(Kernel32, "GetSystemTime", typed get_system_time),
-    api!(Kernel32, "GetLocalTime", typed get_local_time),
-    api!(Kernel32, "GetTimeZoneInformation", typed get_time_zone_information),
-    api!(Kernel32, "FileTimeToLocalFileTime", typed file_time_to_local_file_time),
-    api!(Kernel32, "FileTimeToSystemTime", typed file_time_to_system_time),
-    api!(Kernel32, "LocalFileTimeToFileTime", typed local_file_time_to_file_time),
-    api!(Kernel32, "CompareFileTime", typed compare_file_time),
-    api!(Kernel32, "GetTickCount64", typed get_tick_count64),
-    api!(Kernel32, "QueryPerformanceFrequency", typed query_performance_frequency),
-    api!(Kernel32, "QueryPerformanceCounter", typed query_performance_counter),
+    api!(Kernel32, "GetSystemTimeAsFileTime", get_system_time_as_file_time),
+    api!(Kernel32, "GetSystemTime", get_system_time),
+    api!(Kernel32, "GetLocalTime", get_local_time),
+    api!(Kernel32, "GetTimeZoneInformation", get_time_zone_information),
+    api!(Kernel32, "FileTimeToLocalFileTime", file_time_to_local_file_time),
+    api!(Kernel32, "FileTimeToSystemTime", file_time_to_system_time),
+    api!(Kernel32, "LocalFileTimeToFileTime", local_file_time_to_file_time),
+    api!(Kernel32, "CompareFileTime", compare_file_time),
+    api!(Kernel32, "GetTickCount64", get_tick_count64),
+    api!(Kernel32, "QueryPerformanceFrequency", query_performance_frequency),
+    api!(Kernel32, "QueryPerformanceCounter", query_performance_counter),
 ];
 
 /// FILETIME の 1 秒。

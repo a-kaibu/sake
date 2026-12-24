@@ -22,13 +22,13 @@ use crate::win::error::WinError;
 
 /// 装置のパレットと近い色の関数。
 pub static APIS: [Api; 7] = [
-    api!(Gdi32, "GetSystemPaletteEntries", typed get_system_palette_entries),
-    api!(Gdi32, "GetSystemPaletteUse", typed get_system_palette_use),
-    api!(Gdi32, "SetSystemPaletteUse", typed set_system_palette_use),
-    api!(Gdi32, "GetNearestColor", typed get_nearest_color),
-    api!(Gdi32, "GetNearestPaletteIndex", typed get_nearest_palette_index),
-    api!(Gdi32, "AnimatePalette", typed animate_palette),
-    api!(Gdi32, "ResizePalette", typed resize_palette),
+    api!(Gdi32, "GetSystemPaletteEntries", get_system_palette_entries),
+    api!(Gdi32, "GetSystemPaletteUse", get_system_palette_use),
+    api!(Gdi32, "SetSystemPaletteUse", set_system_palette_use),
+    api!(Gdi32, "GetNearestColor", get_nearest_color),
+    api!(Gdi32, "GetNearestPaletteIndex", get_nearest_palette_index),
+    api!(Gdi32, "AnimatePalette", animate_palette),
+    api!(Gdi32, "ResizePalette", resize_palette),
 ];
 
 /// CLR_INVALID。

@@ -19,8 +19,8 @@ use super::{Array, BOUND, E_INVALIDARG, E_OUTOFMEMORY, HEAD, HIDDEN, Stop, after
 
 /// 写す関数。
 pub static APIS: [Api; 2] = [
-    api!(Oleaut32, "SafeArrayCopy", typed safe_array_copy),
-    api!(Oleaut32, "SafeArrayCopyData", typed safe_array_copy_data),
+    api!(Oleaut32, "SafeArrayCopy", safe_array_copy),
+    api!(Oleaut32, "SafeArrayCopyData", safe_array_copy_data),
 ];
 
 /// 番地 `array` の配列の写しを作り、その番地を `out` へ書く手順を積む。

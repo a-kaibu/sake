@@ -23,19 +23,19 @@ use self::scanline::polygon_rows;
 
 /// 領域の関数。
 pub static APIS: [Api; 13] = [
-    api!(Gdi32, "CreateEllipticRgn", typed create_elliptic_rgn),
-    api!(Gdi32, "CreateRectRgn", typed create_rect_rgn),
-    api!(Gdi32, "CreateRoundRectRgn", typed create_round_rect_rgn),
-    api!(Gdi32, "CreateRectRgnIndirect", typed create_rect_rgn_indirect),
-    api!(Gdi32, "CombineRgn", typed combine_rgn),
-    api!(Gdi32, "PtInRegion", typed pt_in_region),
-    api!(Gdi32, "RectInRegion", typed rect_in_region),
-    api!(Gdi32, "OffsetRgn", typed offset_rgn),
-    api!(Gdi32, "EqualRgn", typed equal_rgn),
-    api!(Gdi32, "GetRegionData", typed get_region_data),
-    api!(Gdi32, "GetRgnBox", typed get_rgn_box),
-    api!(Gdi32, "CreatePolygonRgn", typed create_polygon_rgn),
-    api!(Gdi32, "ExtCreateRegion", typed ext_create_region),
+    api!(Gdi32, "CreateEllipticRgn", create_elliptic_rgn),
+    api!(Gdi32, "CreateRectRgn", create_rect_rgn),
+    api!(Gdi32, "CreateRoundRectRgn", create_round_rect_rgn),
+    api!(Gdi32, "CreateRectRgnIndirect", create_rect_rgn_indirect),
+    api!(Gdi32, "CombineRgn", combine_rgn),
+    api!(Gdi32, "PtInRegion", pt_in_region),
+    api!(Gdi32, "RectInRegion", rect_in_region),
+    api!(Gdi32, "OffsetRgn", offset_rgn),
+    api!(Gdi32, "EqualRgn", equal_rgn),
+    api!(Gdi32, "GetRegionData", get_region_data),
+    api!(Gdi32, "GetRgnBox", get_rgn_box),
+    api!(Gdi32, "CreatePolygonRgn", create_polygon_rgn),
+    api!(Gdi32, "ExtCreateRegion", ext_create_region),
 ];
 
 /// 領域の複雑さ: 空なら 1、1 つの矩形なら 2、他は 3。
@@ -93,7 +93,7 @@ fn region_of_rows(rows: &[(i64, Vec<(i64, i64)>)], dx: i64, dy: i64) -> Region {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
 fn create_elliptic_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "CreateEllipticRgn";
-    let Area { left, top, right, bottom } = ordered_box([l.0, t.0, r.0, b.0].map(u32::cast_signed));
+    let Area { left, top, right, bottom } = ordered_box([l.0, t.0, r.0, b.0]);
     let rows = elliptic::rows(API, right.saturating_sub(left), bottom.saturating_sub(top))?;
     let handle = insert_region(ctx, API, region_of_rows(&rows, left, top))?;
     Ok(Reply::Return(handle))
@@ -111,8 +111,8 @@ fn create_elliptic_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (Coord, Coord, 
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Coord, Coord, Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
 fn create_round_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b, width, height): (Coord, Coord, Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
     const API: &str = "CreateRoundRectRgn";
-    let Area { left, top, right, bottom } = ordered_box([l.0, t.0, r.0, b.0].map(u32::cast_signed));
-    let rows = rounded_rows(API, [left, top, right, bottom], (width.0.cast_signed(), height.0.cast_signed()))?;
+    let Area { left, top, right, bottom } = ordered_box([l.0, t.0, r.0, b.0]);
+    let rows = rounded_rows(API, [left, top, right, bottom], (width.0, height.0))?;
     let handle = insert_region(ctx, API, region_of_rows(&rows, 0, 0))?;
     Ok(Reply::Return(handle))
 }
@@ -126,7 +126,7 @@ pub(super) fn ordered_box(points: [i32; 4]) -> Area {
 /// 矩形の領域を作ってハンドルを返す。対角の二点の順は任意。幅か高さが 0 なら空の領域 (ハンドルはできる)。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
 fn create_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
-    let area = ordered_box([l.0, t.0, r.0, b.0].map(u32::cast_signed));
+    let area = ordered_box([l.0, t.0, r.0, b.0]);
     let handle = insert_region(ctx, "CreateRectRgn", Region::rect(area))?;
     Ok(Reply::Return(handle))
 }
@@ -175,7 +175,7 @@ fn pt_in_region(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, x, y): (Hrgn, Coord, Coord)) -
         return Ok(Reply::Return(0));
     }
     let region = ctx.dll().region(Hgdi(rgn.0)).ok_or(unsupported("PtInRegion", Gdi32Case::NotRegion))?;
-    let inside = region.contains(i64::from(x.0.cast_signed()), i64::from(y.0.cast_signed()));
+    let inside = region.contains(i64::from(x.0), i64::from(y.0));
     Ok(Reply::Return(u32::from(inside)))
 }
 
@@ -203,7 +203,7 @@ fn offset_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, dx, dy): (Hrgn, Coord, Coord)) -
     if rgn.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    let (dx, dy) = (i64::from(dx.0.cast_signed()), i64::from(dy.0.cast_signed()));
+    let (dx, dy) = (i64::from(dx.0), i64::from(dy.0));
     match ctx.dll_mut().get_mut(Hgdi(rgn.0)) {
         Some(Object::Region(region)) => {
             *region = region.offset(dx, dy);

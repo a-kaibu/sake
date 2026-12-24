@@ -38,12 +38,12 @@ const MEASURED_SMALL: u32 = 64;
 
 /// ファイルの版の情報の関数。
 pub static APIS: [Api; 6] = [
-    api!(Version, "GetFileVersionInfoSizeA", typed get_file_version_info_size_a),
-    api!(Version, "GetFileVersionInfoSizeW", typed get_file_version_info_size_w),
-    api!(Version, "GetFileVersionInfoA", typed get_file_version_info_a),
-    api!(Version, "GetFileVersionInfoW", typed get_file_version_info_w),
-    api!(Version, "VerQueryValueA", typed ver_query_value_a),
-    api!(Version, "VerQueryValueW", typed ver_query_value_w),
+    api!(Version, "GetFileVersionInfoSizeA", get_file_version_info_size_a),
+    api!(Version, "GetFileVersionInfoSizeW", get_file_version_info_size_w),
+    api!(Version, "GetFileVersionInfoA", get_file_version_info_a),
+    api!(Version, "GetFileVersionInfoW", get_file_version_info_w),
+    api!(Version, "VerQueryValueA", ver_query_value_a),
+    api!(Version, "VerQueryValueW", ver_query_value_w),
 ];
 
 /// 版の情報の資源の種類 (RT_VERSION)。

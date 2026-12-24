@@ -24,10 +24,10 @@ use super::{Hwnd, Point};
 
 /// 挿入点の関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "CreateCaret", typed create_caret),
-    api!(User32, "SetCaretPos", typed set_caret_pos),
-    api!(User32, "GetCaretPos", typed get_caret_pos),
-    api!(User32, "DestroyCaret", typed destroy_caret),
+    api!(User32, "CreateCaret", create_caret),
+    api!(User32, "SetCaretPos", set_caret_pos),
+    api!(User32, "GetCaretPos", get_caret_pos),
+    api!(User32, "DestroyCaret", destroy_caret),
 ];
 
 /// 灰色の挿入点を選ぶ hBitmap。
@@ -170,7 +170,7 @@ fn create_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd, bitmap, cx, cy): (Hwnd, Hbit
     super::paint::own(ctx, API, hwnd.0)?;
     let thread = ctx.thread();
     let size = match bitmap.0 {
-        0 | GRAY => (cx.0, cy.0),
+        0 | GRAY => (cx.0.cast_unsigned(), cy.0.cast_unsigned()),
         bitmap => super::needs::bitmap_size(ctx, Hgdi(bitmap)).ok_or(unsupported(API, User32Case::CaretWithoutBitmap))?,
     };
     let mut caret = own(ctx.dll(), thread, API)?;
@@ -188,7 +188,7 @@ fn create_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd, bitmap, cx, cy): (Hwnd, Hbit
 /// 篩型で絞らない: 位置はどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Coord, Coord)) -> Result<Reply, End>)]
 fn set_caret_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (Coord, Coord)) -> Result<Reply, End> {
-    let at = Point { x: x.0.cast_signed(), y: y.0.cast_signed() };
+    let at = Point { x: x.0, y: y.0 };
     let thread = ctx.thread();
     let mut caret = own(ctx.dll(), ctx.thread(), "SetCaretPos")?;
     if !caret.place(at) {

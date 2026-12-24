@@ -7,7 +7,6 @@
 
 pub(super) mod topology;
 
-use crate::win::args::TypedArg;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -21,10 +20,10 @@ use sake_cpu::exec::cpuid::leaf;
 
 /// 処理器の機能の関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "IsProcessorFeaturePresent", typed is_processor_feature_present),
-    api!(Kernel32, "GetSystemInfo", typed get_system_info),
-    api!(Kernel32, "GetNativeSystemInfo", typed get_native_system_info),
-    api!(Kernel32, "IsWow64Process", typed is_wow64_process),
+    api!(Kernel32, "IsProcessorFeaturePresent", is_processor_feature_present),
+    api!(Kernel32, "GetSystemInfo", get_system_info),
+    api!(Kernel32, "GetNativeSystemInfo", get_native_system_info),
+    api!(Kernel32, "IsWow64Process", is_wow64_process),
 ];
 
 /// CPUID の表のどこのビットか。
@@ -117,7 +116,6 @@ const fn bit(value: u32, at: u32) -> bool {
 #[derive(Clone, Copy)]
 pub(super) struct Feature(u32);
 
-impl TypedArg for Feature {}
 
 impl FromArg for Feature {
     /// 篩型で絞らない: 番号はゲストの値で、u32 の全ての値をとる (64 以上は偽)

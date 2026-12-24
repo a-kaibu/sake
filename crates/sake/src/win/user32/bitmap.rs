@@ -21,7 +21,7 @@ use crate::pe::Key;
 
 /// 資源のビットマップの関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "LoadBitmapA", typed load_bitmap_a),
+    api!(User32, "LoadBitmapA", load_bitmap_a),
 ];
 
 /// RT_BITMAP。

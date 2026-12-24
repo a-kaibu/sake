@@ -28,11 +28,11 @@ use crate::win::kernel32::Kernel32;
 
 /// mutex の関数。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "CreateMutexA", typed create_mutex_a),
-    api!(Kernel32, "CreateMutexW", typed create_mutex_w),
-    api!(Kernel32, "OpenMutexA", typed open_mutex_a),
-    api!(Kernel32, "OpenMutexW", typed open_mutex_w),
-    api!(Kernel32, "ReleaseMutex", typed release_mutex),
+    api!(Kernel32, "CreateMutexA", create_mutex_a),
+    api!(Kernel32, "CreateMutexW", create_mutex_w),
+    api!(Kernel32, "OpenMutexA", open_mutex_a),
+    api!(Kernel32, "OpenMutexW", open_mutex_w),
+    api!(Kernel32, "ReleaseMutex", release_mutex),
 ];
 
 /// mutex を引く鍵 (作った順の番号)。

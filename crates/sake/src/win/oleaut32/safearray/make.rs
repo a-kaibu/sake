@@ -20,12 +20,12 @@ use super::{Array, BOUND, E_INVALIDARG, E_OUTOFMEMORY, E_POINTER, HEAD, HIDDEN, 
 
 /// 配列を作る関数。
 pub static APIS: [Api; 6] = [
-    api!(Oleaut32, "SafeArrayAllocData", typed safe_array_alloc_data),
-    api!(Oleaut32, "SafeArrayAllocDescriptor", typed safe_array_alloc_descriptor),
-    api!(Oleaut32, "SafeArrayAllocDescriptorEx", typed safe_array_alloc_descriptor_ex),
-    api!(Oleaut32, "SafeArrayCreate", typed safe_array_create),
-    api!(Oleaut32, "SafeArrayCreateEx", typed safe_array_create_ex),
-    api!(Oleaut32, "SafeArrayCreateVector", typed safe_array_create_vector),
+    api!(Oleaut32, "SafeArrayAllocData", safe_array_alloc_data),
+    api!(Oleaut32, "SafeArrayAllocDescriptor", safe_array_alloc_descriptor),
+    api!(Oleaut32, "SafeArrayAllocDescriptorEx", safe_array_alloc_descriptor_ex),
+    api!(Oleaut32, "SafeArrayCreate", safe_array_create),
+    api!(Oleaut32, "SafeArrayCreateEx", safe_array_create_ex),
+    api!(Oleaut32, "SafeArrayCreateVector", safe_array_create_vector),
 ];
 
 /// IID の、IDispatch と IUnknown で違う最初の語と、残り。

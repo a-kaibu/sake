@@ -17,7 +17,7 @@ use crate::win::kernel32::whom::{Right, Target, target_of};
 
 /// 関数の表。
 pub static APIS: [Api; 1] = [
-    api!(Kernel32, "TerminateProcess", typed terminate_process),
+    api!(Kernel32, "TerminateProcess", terminate_process),
 ];
 
 /// # 契約

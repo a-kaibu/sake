@@ -1,6 +1,6 @@
 //! 転送: Blt・BltFast と塗りつぶし、主面への転送。旗と DDBLTFX から仕事を決める [`plan`] は純粋で、面とメモリは [`blt`] が扱う。
 
-use crate::win::args::{ComObject, Coord, Flags};
+use crate::win::args::{ComObject, Flags, Pixel};
 use kome::ProcessId;
 
 use super::api::*;
@@ -658,8 +658,8 @@ pub(super) fn fast_key(flags: u32, source: Option<u32>) -> Result<Option<u32>, u
 /// - 失敗: 変えうる ctx — 引数か帯を読むために借りるか、書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Coord, Coord, ComObject, Va, Flags)) -> Result<Reply, End>)]
-pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, flags): (ComObject, Coord, Coord, ComObject, Va, Flags)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Pixel, Pixel, ComObject, Va, Flags)) -> Result<Reply, End>)]
+pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, flags): (ComObject, Pixel, Pixel, ComObject, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::BltFast";
     if flags.0 & !(DDBLTFAST_WAIT | DDBLTFAST_DONOTWAIT | DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY) != 0 {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));

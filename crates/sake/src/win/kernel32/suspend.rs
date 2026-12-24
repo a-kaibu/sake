@@ -24,8 +24,8 @@ use crate::win::{Reply, state};
 
 /// 他のスレッドを止める関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetThreadContext", typed get_thread_context),
-    api!(Kernel32, "SuspendThread", typed suspend_thread),
+    api!(Kernel32, "GetThreadContext", get_thread_context),
+    api!(Kernel32, "SuspendThread", suspend_thread),
 ];
 
 /// 停止の数の上限 (MAXIMUM_SUSPEND_COUNT)。

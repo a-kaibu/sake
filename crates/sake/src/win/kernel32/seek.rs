@@ -20,11 +20,11 @@ use crate::win::kernel32::pipe::EndKey;
 
 /// ファイルの位置と長さの関数。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "SetFilePointer", typed set_file_pointer),
-    api!(Kernel32, "SetFilePointerEx", typed set_file_pointer_ex),
-    api!(Kernel32, "GetFileSize", typed get_file_size),
-    api!(Kernel32, "GetFileSizeEx", typed get_file_size_ex),
-    api!(Kernel32, "GetFileType", typed get_file_type),
+    api!(Kernel32, "SetFilePointer", set_file_pointer),
+    api!(Kernel32, "SetFilePointerEx", set_file_pointer_ex),
+    api!(Kernel32, "GetFileSize", get_file_size),
+    api!(Kernel32, "GetFileSizeEx", get_file_size_ex),
+    api!(Kernel32, "GetFileType", get_file_type),
 ];
 
 /// `SetFilePointer` と `GetFileSize` の失敗の値 (INVALID_SET_FILE_POINTER・INVALID_FILE_SIZE)。

@@ -23,8 +23,8 @@ use crate::win::gdiplus::status::Status;
 
 /// 起動と終わりの関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdiplus, "GdiplusStartup", typed gdiplus_startup),
-    api!(Gdiplus, "GdiplusShutdown", typed gdiplus_shutdown),
+    api!(Gdiplus, "GdiplusStartup", gdiplus_startup),
+    api!(Gdiplus, "GdiplusShutdown", gdiplus_shutdown),
 ];
 
 /// 初めの起動に渡す印。

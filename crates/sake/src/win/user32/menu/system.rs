@@ -31,9 +31,9 @@ use crate::win::Reply;
 
 /// システムメニューの関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "GetSystemMenu", typed get_system_menu),
-    api!(User32, "DeleteMenu", typed delete_menu),
-    api!(User32, "RemoveMenu", typed remove_menu),
+    api!(User32, "GetSystemMenu", get_system_menu),
+    api!(User32, "DeleteMenu", delete_menu),
+    api!(User32, "RemoveMenu", remove_menu),
 ];
 
 /// ウィンドウのシステムメニュー。

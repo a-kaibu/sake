@@ -18,10 +18,10 @@ use sake_cpu::exec::Access;
 
 /// 番地に触れられるかを試す関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "IsBadCodePtr", typed is_bad_code_ptr),
-    api!(Kernel32, "IsBadReadPtr", typed is_bad_read_ptr),
-    api!(Kernel32, "IsBadStringPtrA", typed is_bad_string_ptr_a),
-    api!(Kernel32, "IsBadStringPtrW", typed is_bad_string_ptr_w),
+    api!(Kernel32, "IsBadCodePtr", is_bad_code_ptr),
+    api!(Kernel32, "IsBadReadPtr", is_bad_read_ptr),
+    api!(Kernel32, "IsBadStringPtrA", is_bad_string_ptr_a),
+    api!(Kernel32, "IsBadStringPtrW", is_bad_string_ptr_w),
 ];
 
 /// 試す範囲。

@@ -26,18 +26,18 @@ use crate::win::Reply;
 
 /// DC の残りの属性の関数。
 pub static APIS: [Api; 12] = [
-    api!(Gdi32, "SetDCBrushColor", typed set_dc_brush_color),
-    api!(Gdi32, "GetDCBrushColor", typed get_dc_brush_color),
-    api!(Gdi32, "SetDCPenColor", typed set_dc_pen_color),
-    api!(Gdi32, "GetDCPenColor", typed get_dc_pen_color),
-    api!(Gdi32, "SetLayout", typed set_layout),
-    api!(Gdi32, "GetLayout", typed get_layout),
-    api!(Gdi32, "SetICMMode", typed set_icm_mode),
-    api!(Gdi32, "GetDCOrgEx", typed get_dc_org_ex),
-    api!(Gdi32, "GdiSetBatchLimit", typed gdi_set_batch_limit),
-    api!(Gdi32, "GdiGetBatchLimit", typed gdi_get_batch_limit),
-    api!(Gdi32, "SetBitmapDimensionEx", typed set_bitmap_dimension_ex),
-    api!(Gdi32, "GetBitmapDimensionEx", typed get_bitmap_dimension_ex),
+    api!(Gdi32, "SetDCBrushColor", set_dc_brush_color),
+    api!(Gdi32, "GetDCBrushColor", get_dc_brush_color),
+    api!(Gdi32, "SetDCPenColor", set_dc_pen_color),
+    api!(Gdi32, "GetDCPenColor", get_dc_pen_color),
+    api!(Gdi32, "SetLayout", set_layout),
+    api!(Gdi32, "GetLayout", get_layout),
+    api!(Gdi32, "SetICMMode", set_icm_mode),
+    api!(Gdi32, "GetDCOrgEx", get_dc_org_ex),
+    api!(Gdi32, "GdiSetBatchLimit", gdi_set_batch_limit),
+    api!(Gdi32, "GdiGetBatchLimit", gdi_get_batch_limit),
+    api!(Gdi32, "SetBitmapDimensionEx", set_bitmap_dimension_ex),
+    api!(Gdi32, "GetBitmapDimensionEx", get_bitmap_dimension_ex),
 ];
 
 /// 失敗の値 (CLR_INVALID と GDI_ERROR)。
@@ -513,7 +513,7 @@ fn set_bitmap_dimension_ex(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, width, height, o
     let Some(previous) = dimension(ctx.dll(), bitmap.0) else {
         return Ok(Reply::Return(FALSE));
     };
-    ctx.dll_mut().dimensions.insert(Hgdi(bitmap.0), [width.0.cast_signed(), height.0.cast_signed()]);
+    ctx.dll_mut().dimensions.insert(Hgdi(bitmap.0), [width.0, height.0]);
     if old.get() == 0 {
         return Ok(Reply::Return(TRUE));
     }

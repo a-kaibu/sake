@@ -30,7 +30,7 @@ use crate::win::gdiplus::text::{Hint, Laid, NO_CLIP, Order, SPACE, Setting, Sign
 use crate::win::real::Real;
 
 /// 文章を描く関数。
-pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipDrawString", typed draw_string)];
+pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipDrawString", draw_string)];
 
 /// 描いて測った em の画素の数の最大。
 const LARGEST: u32 = 64;

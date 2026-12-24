@@ -14,8 +14,8 @@ use super::place::{Place, Target, look};
 
 /// ドライブの種類の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetDriveTypeA", typed get_drive_type_a),
-    api!(Kernel32, "GetDriveTypeW", typed get_drive_type_w),
+    api!(Kernel32, "GetDriveTypeA", get_drive_type_a),
+    api!(Kernel32, "GetDriveTypeW", get_drive_type_w),
 ];
 
 /// DRIVE_NO_ROOT_DIR (根でない、または無いドライブ)。

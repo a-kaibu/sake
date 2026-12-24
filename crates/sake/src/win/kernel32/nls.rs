@@ -28,15 +28,15 @@ mod installed;
 
 /// 地域の情報の関数。
 pub static APIS: [Api; 9] = [
-    api!(Kernel32, "GetLocaleInfoA", typed get_locale_info_a),
-    api!(Kernel32, "EnumSystemLocalesA", typed enum_system_locales_a),
-    api!(Kernel32, "GetThreadLocale", typed default_lcid),
-    api!(Kernel32, "GetUserDefaultLCID", typed default_lcid),
-    api!(Kernel32, "GetSystemDefaultLCID", typed default_lcid),
-    api!(Kernel32, "GetSystemDefaultLangID", typed get_system_default_lang_id),
-    api!(Kernel32, "GetUserDefaultLangID", typed get_system_default_lang_id),
-    api!(Kernel32, "GetUserDefaultUILanguage", typed get_system_default_lang_id),
-    api!(Kernel32, "GetSystemDefaultUILanguage", typed get_system_default_lang_id),
+    api!(Kernel32, "GetLocaleInfoA", get_locale_info_a),
+    api!(Kernel32, "EnumSystemLocalesA", enum_system_locales_a),
+    api!(Kernel32, "GetThreadLocale", default_lcid),
+    api!(Kernel32, "GetUserDefaultLCID", default_lcid),
+    api!(Kernel32, "GetSystemDefaultLCID", default_lcid),
+    api!(Kernel32, "GetSystemDefaultLangID", get_system_default_lang_id),
+    api!(Kernel32, "GetUserDefaultLangID", get_system_default_lang_id),
+    api!(Kernel32, "GetUserDefaultUILanguage", get_system_default_lang_id),
+    api!(Kernel32, "GetSystemDefaultUILanguage", get_system_default_lang_id),
 ];
 
 /// LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT。

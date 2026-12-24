@@ -13,7 +13,6 @@
 
 use std::collections::BTreeMap;
 
-use crate::win::args::TypedArg;
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::guest::Va;
@@ -27,10 +26,10 @@ use kome::ThreadId;
 
 /// ファイバーごとの記憶域の関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "FlsAlloc", typed fls_alloc),
-    api!(Kernel32, "FlsGetValue", typed fls_get_value),
-    api!(Kernel32, "FlsSetValue", typed fls_set_value),
-    api!(Kernel32, "FlsFree", typed fls_free),
+    api!(Kernel32, "FlsAlloc", fls_alloc),
+    api!(Kernel32, "FlsGetValue", fls_get_value),
+    api!(Kernel32, "FlsSetValue", fls_set_value),
+    api!(Kernel32, "FlsFree", fls_free),
 ];
 
 /// 番号の上限 (FLS_MAXIMUM_AVAILABLE、これより小さい番号を使う)。
@@ -62,7 +61,6 @@ impl Index {
 /// ゲストが渡した番号 (確かめる前)。
 pub(in crate::win) struct Raw(u32);
 
-impl TypedArg for Raw {}
 
 impl FromArg for Raw {
     /// 篩型で絞らない: 番号はゲストの値で、u32 の全ての値をとる

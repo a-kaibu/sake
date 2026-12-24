@@ -26,13 +26,13 @@ mod proofs;
 
 /// 流れの関数。
 pub static APIS: [Api; 7] = [
-    api!(Msacm32, "acmStreamClose", typed acm_stream_close),
-    api!(Msacm32, "acmStreamConvert", typed acm_stream_convert),
-    api!(Msacm32, "acmStreamOpen", typed acm_stream_open, loads Unmeasured),
-    api!(Msacm32, "acmStreamPrepareHeader", typed acm_stream_prepare_header),
-    api!(Msacm32, "acmStreamReset", typed acm_stream_reset),
-    api!(Msacm32, "acmStreamSize", typed acm_stream_size),
-    api!(Msacm32, "acmStreamUnprepareHeader", typed acm_stream_unprepare_header),
+    api!(Msacm32, "acmStreamClose", acm_stream_close),
+    api!(Msacm32, "acmStreamConvert", acm_stream_convert),
+    api!(Msacm32, "acmStreamOpen", acm_stream_open, loads Unmeasured),
+    api!(Msacm32, "acmStreamPrepareHeader", acm_stream_prepare_header),
+    api!(Msacm32, "acmStreamReset", acm_stream_reset),
+    api!(Msacm32, "acmStreamSize", acm_stream_size),
+    api!(Msacm32, "acmStreamUnprepareHeader", acm_stream_unprepare_header),
 ];
 
 /// ACMERR_UNPREPARED。

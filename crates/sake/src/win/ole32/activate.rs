@@ -32,8 +32,8 @@ mod proofs;
 
 /// クラスのオブジェクトの作成の関数。
 pub static APIS: [Api; 2] = [
-    api!(Ole32, "CoCreateInstance", typed co_create_instance),
-    api!(Ole32, "CoSetProxyBlanket", typed co_set_proxy_blanket),
+    api!(Ole32, "CoCreateInstance", co_create_instance),
+    api!(Ole32, "CoSetProxyBlanket", co_set_proxy_blanket),
 ];
 
 /// CO_E_NOTINITIALIZED。

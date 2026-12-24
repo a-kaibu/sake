@@ -22,8 +22,8 @@ use crate::win::{Answered, Pending, Reply, Whole, state};
 
 /// 書体を加える関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdiplus, "GdipPrivateAddFontFile", typed private_add_font_file),
-    api!(Gdiplus, "GdipPrivateAddMemoryFont", typed private_add_memory_font),
+    api!(Gdiplus, "GdipPrivateAddFontFile", private_add_font_file),
+    api!(Gdiplus, "GdipPrivateAddMemoryFont", private_add_memory_font),
 ];
 
 /// 加えるファイルの読み込みが終端した。中身の族を集まりに加え、ファイルを閉じて答えを返す。

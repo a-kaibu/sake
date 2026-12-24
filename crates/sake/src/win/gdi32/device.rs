@@ -31,12 +31,12 @@ use crate::run::Screen;
 
 /// 画面と同じ形式の関数。
 pub static APIS: [Api; 6] = [
-    api!(Gdi32, "GetDIBits", typed get_di_bits),
-    api!(Gdi32, "SetDIBits", typed set_di_bits),
-    api!(Gdi32, "GetBitmapBits", typed get_bitmap_bits),
-    api!(Gdi32, "SetBitmapBits", typed set_bitmap_bits),
-    api!(Gdi32, "GetDeviceGammaRamp", typed get_device_gamma_ramp),
-    api!(Gdi32, "GetDeviceCaps", typed get_device_caps),
+    api!(Gdi32, "GetDIBits", get_di_bits),
+    api!(Gdi32, "SetDIBits", set_di_bits),
+    api!(Gdi32, "GetBitmapBits", get_bitmap_bits),
+    api!(Gdi32, "SetBitmapBits", set_bitmap_bits),
+    api!(Gdi32, "GetDeviceGammaRamp", get_device_gamma_ramp),
+    api!(Gdi32, "GetDeviceCaps", get_device_caps),
 ];
 
 include!(concat!(env!("OUT_DIR"), "/devcaps_table.rs"));

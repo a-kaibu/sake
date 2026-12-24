@@ -23,7 +23,7 @@ use super::{Shell32, needs};
 
 /// 引数に分ける関数。
 pub static APIS: [Api; 1] = [
-    api!(Shell32, "CommandLineToArgvW", typed command_line_to_argv_w, loads CommandLine),
+    api!(Shell32, "CommandLineToArgvW", command_line_to_argv_w, loads CommandLine),
 ];
 
 /// `"` の単位。

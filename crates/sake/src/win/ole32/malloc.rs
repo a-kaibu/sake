@@ -28,10 +28,10 @@ mod proofs;
 
 /// 割り当て器の関数。
 pub static APIS: [Api; 4] = [
-    api!(Ole32, "CoGetMalloc", typed co_get_malloc),
-    api!(Ole32, "CoTaskMemAlloc", typed co_task_mem_alloc),
-    api!(Ole32, "CoTaskMemFree", typed co_task_mem_free),
-    api!(Ole32, "CoTaskMemRealloc", typed co_task_mem_realloc),
+    api!(Ole32, "CoGetMalloc", co_get_malloc),
+    api!(Ole32, "CoTaskMemAlloc", co_task_mem_alloc),
+    api!(Ole32, "CoTaskMemFree", co_task_mem_free),
+    api!(Ole32, "CoTaskMemRealloc", co_task_mem_realloc),
 ];
 
 /// IMalloc (objidl.h の宣言の順)。
@@ -40,14 +40,14 @@ pub static IMALLOC: Interface = Interface {
     name: "IMalloc",
     slots: &[
         Slot::Missing("IMalloc::QueryInterface"),
-        Slot::Api(api!(Ole32, "IMalloc::AddRef", typed malloc_ref)),
-        Slot::Api(api!(Ole32, "IMalloc::Release", typed malloc_release)),
-        Slot::Api(api!(Ole32, "IMalloc::Alloc", typed malloc_alloc)),
-        Slot::Api(api!(Ole32, "IMalloc::Realloc", typed malloc_realloc)),
-        Slot::Api(api!(Ole32, "IMalloc::Free", typed malloc_free)),
-        Slot::Api(api!(Ole32, "IMalloc::GetSize", typed malloc_get_size)),
-        Slot::Api(api!(Ole32, "IMalloc::DidAlloc", typed malloc_did_alloc)),
-        Slot::Api(api!(Ole32, "IMalloc::HeapMinimize", typed malloc_heap_minimize)),
+        Slot::Api(api!(Ole32, "IMalloc::AddRef", malloc_ref)),
+        Slot::Api(api!(Ole32, "IMalloc::Release", malloc_release)),
+        Slot::Api(api!(Ole32, "IMalloc::Alloc", malloc_alloc)),
+        Slot::Api(api!(Ole32, "IMalloc::Realloc", malloc_realloc)),
+        Slot::Api(api!(Ole32, "IMalloc::Free", malloc_free)),
+        Slot::Api(api!(Ole32, "IMalloc::GetSize", malloc_get_size)),
+        Slot::Api(api!(Ole32, "IMalloc::DidAlloc", malloc_did_alloc)),
+        Slot::Api(api!(Ole32, "IMalloc::HeapMinimize", malloc_heap_minimize)),
     ],
 };
 

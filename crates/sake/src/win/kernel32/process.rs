@@ -29,15 +29,15 @@ use crate::win::kernel32::dynamic::{PathSource, TablePath, path_source};
 
 /// プロセスの名前とコマンド行の関数。
 pub static APIS: [Api; 9] = [
-    api!(Kernel32, "GetCommandLineA", typed get_command_line_a),
-    api!(Kernel32, "GetCommandLineW", typed get_command_line_w),
-    api!(Kernel32, "GetModuleFileNameA", typed get_module_file_name_a),
-    api!(Kernel32, "GetModuleFileNameW", typed get_module_file_name_w),
-    api!(Kernel32, "GetStartupInfoA", typed get_startup_info_a),
-    api!(Kernel32, "GetStartupInfoW", typed get_startup_info_w),
-    api!(Kernel32, "SetHandleCount", typed set_handle_count),
-    api!(Kernel32, "GetCurrentProcess", typed get_current_process),
-    api!(Kernel32, "ExitProcess", typed exit_process),
+    api!(Kernel32, "GetCommandLineA", get_command_line_a),
+    api!(Kernel32, "GetCommandLineW", get_command_line_w),
+    api!(Kernel32, "GetModuleFileNameA", get_module_file_name_a),
+    api!(Kernel32, "GetModuleFileNameW", get_module_file_name_w),
+    api!(Kernel32, "GetStartupInfoA", get_startup_info_a),
+    api!(Kernel32, "GetStartupInfoW", get_startup_info_w),
+    api!(Kernel32, "SetHandleCount", set_handle_count),
+    api!(Kernel32, "GetCurrentProcess", get_current_process),
+    api!(Kernel32, "ExitProcess", exit_process),
 ];
 
 /// `STARTUPINFOA` の大きさ。

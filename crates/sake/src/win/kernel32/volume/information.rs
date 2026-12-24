@@ -23,8 +23,8 @@ use super::put;
 
 /// ボリュームの情報の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetVolumeInformationA", typed get_volume_information_a),
-    api!(Kernel32, "GetVolumeInformationW", typed get_volume_information_w),
+    api!(Kernel32, "GetVolumeInformationA", get_volume_information_a),
+    api!(Kernel32, "GetVolumeInformationW", get_volume_information_w),
 ];
 
 /// C: のラベル。

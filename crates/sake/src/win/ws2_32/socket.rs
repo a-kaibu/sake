@@ -26,8 +26,8 @@ pub(super) mod options;
 
 /// ソケットを作る・閉じる関数。
 pub static APIS: [Api; 2] = [
-    api!(Ws2_32, "socket", typed socket),
-    api!(Ws2_32, "closesocket", typed closesocket),
+    api!(Ws2_32, "socket", socket),
+    api!(Ws2_32, "closesocket", closesocket),
 ];
 
 /// INVALID_SOCKET と SOCKET_ERROR。

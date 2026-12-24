@@ -284,7 +284,7 @@ pub(in crate::win) fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str,
         return Ok(Reply::Return(FALSE));
     }
     let [operation, _, constant, format] = blend.0.to_le_bytes();
-    let sizes = sizes([width.0, height.0], [swidth.0, sheight.0]);
+    let sizes = sizes([width.0, height.0].map(i32::cast_unsigned), [swidth.0, sheight.0].map(i32::cast_unsigned));
     if operation != 0 || format > 1 || sizes == Sizes::Negative {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
@@ -301,7 +301,7 @@ pub(in crate::win) fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str,
     }
     let place = [x.0, y.0, width.0, height.0, sx.0, sy.0, swidth.0, sheight.0];
     let formula = if per_pixel { Formula::Covered(constant) } else { Formula::Faded(constant) };
-    transfer(ctx, api, (target, &source), place, formula)
+    transfer(ctx, api, (target, &source), place.map(i32::cast_unsigned), formula)
 }
 
 /// TransparentBlt と GdiTransparentBlt: キーの色 `key` でない画素だけを写す。
@@ -319,13 +319,13 @@ pub(in crate::win) fn transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static 
     if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    if source_dc.0 == 0 || sizes([width.0, height.0], [swidth.0, sheight.0]) != Sizes::Full {
+    if source_dc.0 == 0 || sizes([width.0, height.0].map(i32::cast_unsigned), [swidth.0, sheight.0].map(i32::cast_unsigned)) != Sizes::Full {
         return Ok(Reply::Return(FALSE));
     }
     let (target, source, _) = surfaces(ctx, api, dc.0, source_dc.0)?;
     let entries = ctx.dll().palette(source.dc.palette).unwrap_or(&[]);
     let Rgb { red, green, blue } = ColorRef(key.0).color(entries, &[]).map_err(|case| unsupported(api, case))?;
-    transfer(ctx, api, (target, &source), [x.0, y.0, width.0, height.0, sx.0, sy.0, swidth.0, sheight.0], Formula::Except([blue, green, red]))
+    transfer(ctx, api, (target, &source), [x.0, y.0, width.0, height.0, sx.0, sy.0, swidth.0, sheight.0].map(i32::cast_unsigned), Formula::Except([blue, green, red]))
 }
 
 /// # 契約

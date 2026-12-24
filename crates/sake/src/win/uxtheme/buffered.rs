@@ -28,16 +28,16 @@ use self::rules::{Change, Form};
 
 /// 描画のバッファの関数。
 pub static APIS: [Api; 10] = [
-    api!(Uxtheme, "BeginBufferedPaint", typed begin_buffered_paint),
-    api!(Uxtheme, "EndBufferedPaint", typed end_buffered_paint),
-    api!(Uxtheme, "GetBufferedPaintDC", typed get_buffered_paint_dc),
-    api!(Uxtheme, "GetBufferedPaintTargetDC", typed get_buffered_paint_target_dc),
-    api!(Uxtheme, "GetBufferedPaintTargetRect", typed get_buffered_paint_target_rect),
-    api!(Uxtheme, "GetBufferedPaintBits", typed get_buffered_paint_bits),
-    api!(Uxtheme, "BufferedPaintClear", typed buffered_paint_clear),
-    api!(Uxtheme, "BufferedPaintSetAlpha", typed buffered_paint_set_alpha),
-    api!(Uxtheme, "BufferedPaintInit", typed buffered_paint_init),
-    api!(Uxtheme, "BufferedPaintUnInit", typed buffered_paint_un_init),
+    api!(Uxtheme, "BeginBufferedPaint", begin_buffered_paint),
+    api!(Uxtheme, "EndBufferedPaint", end_buffered_paint),
+    api!(Uxtheme, "GetBufferedPaintDC", get_buffered_paint_dc),
+    api!(Uxtheme, "GetBufferedPaintTargetDC", get_buffered_paint_target_dc),
+    api!(Uxtheme, "GetBufferedPaintTargetRect", get_buffered_paint_target_rect),
+    api!(Uxtheme, "GetBufferedPaintBits", get_buffered_paint_bits),
+    api!(Uxtheme, "BufferedPaintClear", buffered_paint_clear),
+    api!(Uxtheme, "BufferedPaintSetAlpha", buffered_paint_set_alpha),
+    api!(Uxtheme, "BufferedPaintInit", buffered_paint_init),
+    api!(Uxtheme, "BufferedPaintUnInit", buffered_paint_un_init),
 ];
 
 /// S_OK。

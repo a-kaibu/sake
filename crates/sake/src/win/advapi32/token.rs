@@ -38,8 +38,8 @@ use crate::win::handles::{Handle, Object};
 
 /// トークンの関数。
 pub static APIS: [Api; 2] = [
-    api!(Advapi32, "OpenProcessToken", typed open_process_token),
-    api!(Advapi32, "GetTokenInformation", typed get_token_information),
+    api!(Advapi32, "OpenProcessToken", open_process_token),
+    api!(Advapi32, "GetTokenInformation", get_token_information),
 ];
 
 /// TOKEN_QUERY。

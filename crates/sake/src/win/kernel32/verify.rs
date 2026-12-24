@@ -25,8 +25,8 @@ use crate::win::kernel32::Kernel32;
 
 /// OS の版の比べの関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "VerSetConditionMask", typed ver_set_condition_mask),
-    api!(Kernel32, "VerifyVersionInfoW", typed verify_version_info_w),
+    api!(Kernel32, "VerSetConditionMask", ver_set_condition_mask),
+    api!(Kernel32, "VerifyVersionInfoW", verify_version_info_w),
 ];
 
 /// VER_MINORVERSION。

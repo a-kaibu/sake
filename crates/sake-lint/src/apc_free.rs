@@ -45,7 +45,7 @@ pub(crate) const RULE: Rule = Rule {
     about: "スレッドへ APC を積む API (QueueUserAPC・ReadFileEx・SetWaitableTimer の完了の手続きなど) を作らない (警告可能な待ちは APC を配らない)",
     check: apc_free,
     breaks: &[
-        |repo| repo.edit("crates/sake/src/win/kernel32/event.rs", |text| text.replacen("    api!(Kernel32, \"SetEvent\", typed set_event),\n", "    api!(Kernel32, \"SetEvent\", typed set_event),\n    api!(Kernel32, \"QueueUserAPC\", typed set_event),\n", 1)),
+        |repo| repo.edit("crates/sake/src/win/kernel32/event.rs", |text| text.replacen("    api!(Kernel32, \"SetEvent\", set_event),\n", "    api!(Kernel32, \"SetEvent\", set_event),\n    api!(Kernel32, \"QueueUserAPC\", set_event),\n", 1)),
         |repo| repo.edit(WAITABLE_RS, |text| text.replacen(ROUTINE_REFUSAL, "", 1)),
     ],
 };

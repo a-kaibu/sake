@@ -14,8 +14,8 @@ use crate::win::kernel32::needs;
 
 /// スレッドを終える関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "ExitThread", typed exit_thread),
-    api!(Kernel32, "FreeLibraryAndExitThread", typed free_library_and_exit_thread),
+    api!(Kernel32, "ExitThread", exit_thread),
+    api!(Kernel32, "FreeLibraryAndExitThread", free_library_and_exit_thread),
 ];
 
 /// 呼んだスレッドを `code` で終える。

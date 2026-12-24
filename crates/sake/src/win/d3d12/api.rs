@@ -23,14 +23,14 @@ use super::{D3d12, needs};
 
 /// 実装している d3d12 の関数。
 pub static APIS: [Api; 8] = [
-    api!(D3d12, "D3D12CreateDevice", typed create_device),
-    api!(D3d12, "D3D12CreateRootSignatureDeserializer", typed create_root_signature_deserializer),
-    api!(D3d12, "D3D12CreateVersionedRootSignatureDeserializer", typed create_versioned_root_signature_deserializer),
-    api!(D3d12, "D3D12EnableExperimentalFeatures", typed enable_experimental_features),
-    api!(D3d12, "D3D12GetDebugInterface", typed get_debug_interface),
-    api!(D3d12, "D3D12GetInterface", typed get_interface),
-    api!(D3d12, "D3D12SerializeRootSignature", typed serialize_root_signature),
-    api!(D3d12, "D3D12SerializeVersionedRootSignature", typed serialize_versioned_root_signature),
+    api!(D3d12, "D3D12CreateDevice", create_device),
+    api!(D3d12, "D3D12CreateRootSignatureDeserializer", create_root_signature_deserializer),
+    api!(D3d12, "D3D12CreateVersionedRootSignatureDeserializer", create_versioned_root_signature_deserializer),
+    api!(D3d12, "D3D12EnableExperimentalFeatures", enable_experimental_features),
+    api!(D3d12, "D3D12GetDebugInterface", get_debug_interface),
+    api!(D3d12, "D3D12GetInterface", get_interface),
+    api!(D3d12, "D3D12SerializeRootSignature", serialize_root_signature),
+    api!(D3d12, "D3D12SerializeVersionedRootSignature", serialize_versioned_root_signature),
 ];
 
 /// E_INVALIDARG。

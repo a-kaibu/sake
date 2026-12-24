@@ -19,11 +19,11 @@ use crate::win::user32::bytemap::ansi_unit;
 
 /// 文字の種類の関数。
 pub static APIS: [Api; 5] = [
-    api!(User32, "IsCharAlphaA", typed is_char_alpha_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "IsCharAlphaW", typed is_char_alpha_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "IsCharAlphaNumericA", typed is_char_alpha_numeric_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "IsCharUpperA", typed is_char_upper_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "IsCharLowerA", typed is_char_lower_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "IsCharAlphaA", is_char_alpha_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "IsCharAlphaW", is_char_alpha_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "IsCharAlphaNumericA", is_char_alpha_numeric_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "IsCharUpperA", is_char_upper_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "IsCharLowerA", is_char_lower_a, crate::win::api::FirstUse::CALLED),
 ];
 
 /// CT_CTYPE1 の C1_UPPER。

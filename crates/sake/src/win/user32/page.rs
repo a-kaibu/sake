@@ -12,6 +12,7 @@ use kome::ProcessId;
 use crate::end::End;
 use crate::host::Output;
 use crate::host::page::{Page, PagePlace, PageView};
+use crate::win::args::ComObject;
 use crate::win::api::{FALSE, TRUE};
 use crate::win::ctx::Ctx;
 use crate::win::env::Env;
@@ -98,12 +99,12 @@ fn placed(user: &User, hwnd: Hwnd) -> Option<PagePlace> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win) fn page_open(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    let place = placed(ctx.dll(), Hwnd(hwnd)).ok_or(state("開く部品のウィンドウが無い"))?;
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+pub(in crate::win) fn page_open(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    let place = placed(ctx.dll(), hwnd).ok_or(state("開く部品のウィンドウが無い"))?;
     let process = ctx.process();
-    ctx.dll_mut().pages.open(Hwnd(hwnd), Opened { process, told: place });
-    ctx.env().outputs.push(Output::Page(Page::Open { view: PageView(hwnd), place }));
+    ctx.dll_mut().pages.open(hwnd, Opened { process, told: place });
+    ctx.env().outputs.push(Output::Page(Page::Open { view: PageView(hwnd.0), place }));
     Ok(Reply::Return(TRUE))
 }
 
@@ -117,16 +118,16 @@ pub(in crate::win) fn page_open(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) ->
 /// - 失敗: 変えうる ctx — 流れを読む途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn page_load(ctx: &mut Ctx<'_, '_, User>, (hwnd, stream): (u32, u32)) -> Result<Reply, End> {
-    if !ctx.dll().pages.is_open(Hwnd(hwnd)) {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ComObject)) -> Result<Reply, End>)]
+pub(in crate::win) fn page_load(ctx: &mut Ctx<'_, '_, User>, (hwnd, stream): (Hwnd, ComObject)) -> Result<Reply, End> {
+    if !ctx.dll().pages.is_open(hwnd) {
         return Err(state("開いていない部品の文書"));
     }
-    let Some(html) = super::needs::rest_of_stream(ctx, "Shell.Explorer", stream)? else {
+    let Some(html) = super::needs::rest_of_stream(ctx, "Shell.Explorer", stream.0)? else {
         return Ok(Reply::Return(FALSE));
     };
     let at = ctx.now();
-    ctx.env().outputs.push(Output::Page(Page::Load { view: PageView(hwnd), at, html }));
+    ctx.env().outputs.push(Output::Page(Page::Load { view: PageView(hwnd.0), at, html }));
     Ok(Reply::Return(TRUE))
 }
 
@@ -139,12 +140,12 @@ pub(in crate::win) fn page_load(ctx: &mut Ctx<'_, '_, User>, (hwnd, stream): (u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win) fn page_close(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    if !ctx.dll_mut().pages.close(Hwnd(hwnd)) {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+pub(in crate::win) fn page_close(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    if !ctx.dll_mut().pages.close(hwnd) {
         return Ok(Reply::Return(FALSE));
     }
-    ctx.env().outputs.push(Output::Page(Page::Close { view: PageView(hwnd) }));
+    ctx.env().outputs.push(Output::Page(Page::Close { view: PageView(hwnd.0) }));
     Ok(Reply::Return(TRUE))
 }
 

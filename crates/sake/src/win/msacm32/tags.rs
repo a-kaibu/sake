@@ -19,8 +19,8 @@ mod proofs;
 
 /// 形式の種類の関数。
 pub static APIS: [Api; 2] = [
-    api!(Msacm32, "acmFormatTagDetailsA", typed acm_format_tag_details_a, loads Unmeasured),
-    api!(Msacm32, "acmFormatTagDetailsW", typed acm_format_tag_details_w, loads Unmeasured),
+    api!(Msacm32, "acmFormatTagDetailsA", acm_format_tag_details_a, loads Unmeasured),
+    api!(Msacm32, "acmFormatTagDetailsW", acm_format_tag_details_w, loads Unmeasured),
 ];
 
 /// szFormatTag の文字の数。

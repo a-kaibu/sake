@@ -55,7 +55,7 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
 
 /// 外接の矩形と始点・終点 (論理の座標) の弧を、DC の弧の向きに合わせて作る。時計回り (2) なら
 /// 終点から始点へ作って、平坦化した点を逆に並べる。
-fn directed_arc(api: &'static str, dc: &crate::win::gdi32::DcState, [left, top, right, bottom, sx, sy, ex, ey]: [u32; 8]) -> Result<Option<arc::ArcGeometry>, End> {
+fn directed_arc(api: &'static str, dc: &crate::win::gdi32::DcState, [left, top, right, bottom, sx, sy, ex, ey]: [i32; 8]) -> Result<Option<arc::ArcGeometry>, End> {
     let [(l, t), (r, b), start, end] = dc.devices([(left, top), (right, bottom), (sx, sy), (ex, ey)]);
     if r <= l || b <= t {
         return Ok(None);
@@ -77,14 +77,13 @@ fn directed_arc(api: &'static str, dc: &crate::win::gdi32::DcState, [left, top, 
 /// - 失敗: 変えうる ctx
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 9], u32) -> Result<Reply, End>)]
-pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 9], kind: u32) -> Result<Reply, End> {
-    let [dc, left, top, right, bottom, sx, sy, ex, ey] = args;
-    if dc == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hdc, [i32; 8], u32) -> Result<Reply, End>)]
+pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: [i32; 8], kind: u32) -> Result<Reply, End> {
+    if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(ctx, api, dc)?;
-    let Some(geometry) = directed_arc(api, &target.dc, [left, top, right, bottom, sx, sy, ex, ey])? else {
+    let target = draw_target(ctx, api, dc.0)?;
+    let Some(geometry) = directed_arc(api, &target.dc, corners)? else {
         return Ok(Reply::Return(TRUE));
     };
     let frame = pen_frame(ctx, api, &target)?;
@@ -111,7 +110,7 @@ pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, args
 /// GDI の Arc: 楕円の弧をペンで引く。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn arc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
-    draw_arc_shape(ctx, "Arc", [dc.0, left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0], 0)
+    draw_arc_shape(ctx, "Arc", dc, [left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0], 0)
 }
 
 /// GDI の ArcTo: 楕円の弧をペンで引き、現在の位置から弧の始点へ線を引いて、位置を弧の終点にする。
@@ -151,13 +150,13 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
 /// GDI の Chord: 楕円の弧と弦で囲んだ中を塗り、輪郭をペンで引く。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn chord(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
-    draw_arc_shape(ctx, "Chord", [dc.0, left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0], 1)
+    draw_arc_shape(ctx, "Chord", dc, [left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0], 1)
 }
 
 /// GDI の Pie: 楕円の弧と中心への線で囲んだ中を塗り、輪郭をペンで引く。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn pie(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
-    draw_arc_shape(ctx, "Pie", [dc.0, left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0], 2)
+    draw_arc_shape(ctx, "Pie", dc, [left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0], 2)
 }
 
 /// 楕円のベジェの制御点が辺から入る距離 `value × (7 − 4√2) / divisor` の床。
@@ -404,7 +403,7 @@ pub(in crate::win::gdi32) fn round_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, t
     };
     let frame = pen_frame(ctx, API, &target)?;
     let brush = selected_brush(ctx, &target.dc)?;
-    let corner = (corner_w.0.cast_signed(), corner_h.0.cast_signed());
+    let corner = (corner_w.0, corner_h.0);
     if frame.is_none() {
         if !matches!(brush, Brush::Hollow) {
             fill_fixed_rows(ctx, API, &target, &rounded_rows(API, area, corner)?, brush)?;

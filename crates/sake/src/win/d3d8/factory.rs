@@ -18,7 +18,7 @@ use crate::win::user32::monitors::PRIMARY;
 
 /// 実装している d3d8 の関数。
 pub static APIS: [Api; 1] = [
-    api!(D3d8, "Direct3DCreate8", typed direct3d_create8),
+    api!(D3d8, "Direct3DCreate8", direct3d_create8),
 ];
 
 /// Direct3DCreate8 が受ける版か。

@@ -86,7 +86,7 @@ pub(crate) const RULE: Rule = Rule {
     about: "関数の表の行 api!(<DLL>, …) は win/<DLL>/ の下に置き (共有のモジュールに別の DLL の関数を混ぜない)、その表は win/<DLL>/mod.rs の TABLES に並べる",
     check: dll_layout,
     breaks: &[
-        |repo| repo.edit("crates/sake/src/win/kernel32/clock.rs", |text| text.replacen("    api!(Kernel32, \"GetTickCount64\", typed get_tick_count64),\n", "    api!(Kernel32, \"GetTickCount64\", typed get_tick_count64),\n    api!(Winmm, \"timeGetTime\", typed get_tick_count64),\n", 1)),
+        |repo| repo.edit("crates/sake/src/win/kernel32/clock.rs", |text| text.replacen("    api!(Kernel32, \"GetTickCount64\", get_tick_count64),\n", "    api!(Kernel32, \"GetTickCount64\", get_tick_count64),\n    api!(Winmm, \"timeGetTime\", get_tick_count64),\n", 1)),
         |repo| repo.append("crates/sake/src/win/kernel32/codepage/mod.rs", "\n// 戻す\npub static CHARS: [Api; 1] = [api!(User32, \"CharNextA\", get_acp)];\n"),
         |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("    &menu::system::APIS,\n", "", 1)),
         |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("    &menu::system::APIS,\n", "    &menu::system::APIS,\n    &menu::system::APIS,\n", 1)),
