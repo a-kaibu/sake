@@ -3,6 +3,8 @@
 //! 実機 (guest/d3d9frame.golden・guest/d3d9view.golden): 描く先を据えると、同じ面でも視野と切り取りの矩形はその面の全体になる。据えた面の見せる参照は
 //! 増えず、参照が 0 になっても外すまで残る ([`super::object`])。描く先にできない面と NULL は D3DERR_INVALIDCALL で何も変えない。
 
+use crate::guest::Va;
+use crate::win::args::{Bool32, ComObject, D3dFormat, Index, Number, ValueType};
 use super::bits::{A8R8G8B8, X8R8G8B8};
 use super::object::counts::{pin, unpin};
 use super::device::{TARGETS, USAGE_RENDERTARGET};
@@ -116,25 +118,25 @@ impl Viewport {
 /// - 順序: 据え替えてから前の描く先を消す
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_render_target(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, surface): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, ComObject)) -> Result<Reply, End>)]
+pub(super) fn set_render_target(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, surface): (ComObject, Index, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetRenderTarget";
-    ctx.dll().device(API, this)?;
-    match index {
+    ctx.dll().device(API, this.0)?;
+    match index.0 {
         0 => {}
         1..=TARGETS => return Err(unsupported(API, D3d9Case::TargetIndex)),
         _ => return Ok(Reply::Return(INVALIDCALL)),
     }
-    if surface == 0 {
+    if surface.0 == 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let shape = ctx.dll().image(API, surface)?.shape;
+    let shape = ctx.dll().image(API, surface.0)?.shape;
     if shape.usage & USAGE_RENDERTARGET == 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    pin(ctx.dll_mut(), API, surface)?;
-    let device = ctx.dll_mut().device_mut(API, this)?;
-    let before = std::mem::replace(&mut device.target, surface);
+    pin(ctx.dll_mut(), API, surface.0)?;
+    let device = ctx.dll_mut().device_mut(API, this.0)?;
+    let before = std::mem::replace(&mut device.target, surface.0);
     device.state.fit(shape.width, shape.height);
     unpin(ctx, API, before)?;
     Ok(Reply::Return(D3D_OK))
@@ -149,23 +151,23 @@ pub(super) fn set_render_target(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, surfa
 /// - 失敗: 変えうる ctx — 面を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, [u32; 9]) -> Result<Reply, End>)]
-pub(super) fn create_render_target(ctx: &mut Ctx<'_, '_, D3d9>, [this, width, height, format, samples, quality, lockable, out, shared]: [u32; 9]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number, Number, D3dFormat, ValueType, Number, Bool32, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_render_target(ctx: &mut Ctx<'_, '_, D3d9>, (this, width, height, format, samples, quality, lockable, out, shared): (ComObject, Number, Number, D3dFormat, ValueType, Number, Bool32, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateRenderTarget";
-    ctx.dll().device(API, this)?;
-    if shared != 0 {
+    ctx.dll().device(API, this.0)?;
+    if shared.get() != 0 {
         return Err(unsupported(API, D3d9Case::SharedHandle));
     }
-    if !matches!((format, samples, quality), (X8R8G8B8 | A8R8G8B8, 0, 0)) || width > LARGEST || height > LARGEST {
+    if !matches!((format.0, samples.0, quality.0), (X8R8G8B8 | A8R8G8B8, 0, 0)) || width.0 > LARGEST || height.0 > LARGEST {
         return Err(unsupported(API, D3d9Case::TargetShape));
     }
-    if width == 0 || height == 0 {
-        put_words(ctx, API, out, &[0])?;
+    if width.0 == 0 || height.0 == 0 {
+        put_words(ctx, API, out.get(), &[0])?;
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let mut image = Image::hosted(Shape { format, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, width, height })?;
-    image.lockable = lockable != 0;
-    give_child(ctx, API, this, Kind::Surface(Surface::Own { device: this, image }), out)
+    let mut image = Image::hosted(Shape { format: format.0, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, width: width.0, height: height.0 })?;
+    image.lockable = lockable.0 != 0;
+    give_child(ctx, API, this.0, Kind::Surface(Surface::Own { device: this.0, image }), out.get())
 }
 
 /// 装置の持つテクスチャのメモリの量 (バイト)。実機の答えは装置ごとに違い、CI の Windows の値。
@@ -197,10 +199,10 @@ fn texture_memory_left(used: u64) -> u32 {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_available_texture_mem(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().device("IDirect3DDevice9::GetAvailableTextureMem", this)?;
-    Ok(Reply::Return(texture_memory_left(ctx.dll().video_bytes(this)?)))
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_available_texture_mem(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    ctx.dll().device("IDirect3DDevice9::GetAvailableTextureMem", this.0)?;
+    Ok(Reply::Return(texture_memory_left(ctx.dll().video_bytes(this.0)?)))
 }
 
 #[cfg(kani)]

@@ -3,6 +3,8 @@
 //! 実機 (guest/d3d9chain.golden): 装置は 0 番のスワップチェーンを見せる参照 0 で持ち、読めばいつも同じオブジェクトを返す。足した
 //! スワップチェーンは装置の番号に現れず、裏の面は自分の参照を増やさない。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, Index, ValueType};
 use super::adapter::DISPLAY_MODE;
 use super::object::counts::{give, pin, retain};
 use super::device::USAGE_RENDERTARGET;
@@ -111,11 +113,11 @@ pub(super) fn build_chain(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device
 /// - 失敗: 変えうる ctx — 書いた後で参照の数があふれて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_swap_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_swap_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetSwapChain";
-    let chain = ctx.dll().device(API, this)?.chain;
-    if index == 0 { lend(ctx, API, chain, out) } else { Ok(put_or_raise(ctx, out, &[0])?.map_or_else(|raised| raised, |()| Reply::Return(INVALIDCALL))) }
+    let chain = ctx.dll().device(API, this.0)?.chain;
+    if index.0 == 0 { lend(ctx, API, chain, out.get()) } else { Ok(put_or_raise(ctx, out.get(), &[0])?.map_or_else(|raised| raised, |()| Reply::Return(INVALIDCALL))) }
 }
 
 /// オブジェクト `object` を `out` に書き、参照を一つ増やす。
@@ -161,25 +163,39 @@ pub(super) fn settle(ctx: &Ctx<'_, '_, D3d9>, api: &'static str, asked: Present,
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_additional_swap_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, present, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_additional_swap_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, present, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateAdditionalSwapChain";
-    let device = ctx.dll().device(API, this)?.chain;
+    let device = ctx.dll().device(API, this.0)?.chain;
     let own = ctx.dll().chain(API, device)?.settled.window;
-    let words = match get_or_raise(ctx, present)? {
+    let words = match get_or_raise(ctx, present.get())? {
         Ok(words) => words,
         Err(raised) => return Ok(raised),
     };
     if refused(&words) {
-        put_words(ctx, API, out, &[0])?;
+        put_words(ctx, API, out.get(), &[0])?;
         return Ok(Reply::Return(INVALIDCALL));
     }
     let asked = Present::from_words(words).ok_or(unsupported(API, D3d9Case::PresentParameters))?;
     let (window, settled) = settle(ctx, API, asked, own)?;
-    let made = build_chain(ctx, API, this, settled.onto(window))?;
+    let made = build_chain(ctx, API, this.0, settled.onto(window))?;
     retain(ctx.dll_mut(), API, made)?;
-    put_words(ctx, API, present, &settled.words())?;
-    put_words(ctx, API, out, &[made])?;
+    hand_made(ctx, API, (present, &settled), (out, made))
+}
+
+/// 決めた設定 `settled` を `present` へ書き戻し、作ったオブジェクト `made` を `out` へ書く。
+///
+/// # 契約
+/// - 拒む: 書けない出力先なら `api` の `End`
+/// - 後: 二つを書いて D3D_OK @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9chain::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 設定を書いた後で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, (Va, &Present), (Va, u32)) -> Result<Reply, End>)]
+pub(super) fn hand_made(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, (present, settled): (Va, &Present), (out, made): (Va, u32)) -> Result<Reply, End> {
+    put_words(ctx, api, present.get(), &settled.words())?;
+    put_words(ctx, api, out.get(), &[made])?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -192,11 +208,11 @@ pub(super) fn create_additional_swap_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, p
 /// - 失敗: 変えうる ctx — 書いた後で参照の数があふれて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_chain_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_chain_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSwapChain9::GetDevice";
-    let device = ctx.dll().chain(API, this)?.device;
-    lend(ctx, API, device, out)
+    let device = ctx.dll().chain(API, this.0)?.device;
+    lend(ctx, API, device, out.get())
 }
 
 /// IDirect3DSwapChain9::GetPresentParameters。
@@ -208,10 +224,10 @@ pub(super) fn get_chain_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_present_parameters(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
-    let words = ctx.dll().chain("IDirect3DSwapChain9::GetPresentParameters", this)?.settled.words();
-    Ok(put_or_raise(ctx, out, &words)?.map_or_else(|raised| raised, |()| Reply::Return(D3D_OK)))
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_present_parameters(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    let words = ctx.dll().chain("IDirect3DSwapChain9::GetPresentParameters", this.0)?.settled.words();
+    Ok(put_or_raise(ctx, out.get(), &words)?.map_or_else(|raised| raised, |()| Reply::Return(D3D_OK)))
 }
 
 /// IDirect3DSwapChain9::GetDisplayMode。
@@ -223,11 +239,11 @@ pub(super) fn get_present_parameters(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_chain_display_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_chain_display_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSwapChain9::GetDisplayMode";
-    ctx.dll().chain(API, this)?;
-    put_words(ctx, API, out, &DISPLAY_MODE)?;
+    ctx.dll().chain(API, this.0)?;
+    put_words(ctx, API, out.get(), &DISPLAY_MODE)?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -256,11 +272,11 @@ fn chosen_back(d3d: &D3d9, api: &'static str, chain: u32, index: u32, kind: u32)
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_chain_back_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, kind, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, ValueType, Va)) -> Result<Reply, End>)]
+pub(super) fn get_chain_back_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, kind, out): (ComObject, Index, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSwapChain9::GetBackBuffer";
-    match chosen_back(ctx.dll(), API, this, index, kind)? {
-        Some(back) if out != 0 => give(ctx, API, back, out),
+    match chosen_back(ctx.dll(), API, this.0, index.0, kind.0)? {
+        Some(back) if out.get() != 0 => give(ctx, API, back, out.get()),
         Some(_) | None => Ok(Reply::Return(INVALIDCALL)),
     }
 }
@@ -274,13 +290,13 @@ pub(super) fn get_chain_back_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, k
 /// - 失敗: 変えうる ctx — 書いた後で参照の数があふれて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_back_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, index, kind, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Index, ValueType, Va)) -> Result<Reply, End>)]
+pub(super) fn get_back_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, index, kind, out): (ComObject, Index, Index, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetBackBuffer";
-    let own = ctx.dll().device(API, this)?.chain;
-    let back = chosen_back(ctx.dll(), API, own, index, kind)?;
+    let own = ctx.dll().device(API, this.0)?.chain;
+    let back = chosen_back(ctx.dll(), API, own, index.0, kind.0)?;
     match back {
-        Some(back) if chain == 0 => lend(ctx, API, back, out),
-        Some(_) | None => Ok(put_or_raise(ctx, out, &[0])?.map_or_else(|raised| raised, |()| Reply::Return(INVALIDCALL))),
+        Some(back) if chain.0 == 0 => lend(ctx, API, back, out.get()),
+        Some(_) | None => Ok(put_or_raise(ctx, out.get(), &[0])?.map_or_else(|raised| raised, |()| Reply::Return(INVALIDCALL))),
     }
 }

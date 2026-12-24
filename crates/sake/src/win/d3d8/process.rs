@@ -1,5 +1,6 @@
 //! IDirect3DDevice8::ProcessVertices: 流れ 0 の頂点を変換して、頂点バッファへ書く。
 
+use crate::win::args::{ComObject, DataLength, Flags};
 use super::draw::{read, stream};
 use super::pipeline::process;
 use super::state::Key;
@@ -39,16 +40,16 @@ fn words(bytes: &[u8]) -> Vec<u32> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn process_vertices(ctx: &mut Ctx<'_, '_, D3d8>, (this, from, to, count, into, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va, DataLength, ComObject, Flags)) -> Result<Reply, End>)]
+pub(super) fn process_vertices(ctx: &mut Ctx<'_, '_, D3d8>, (this, from, to, count, into, flags): (ComObject, Va, Va, DataLength, ComObject, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::ProcessVertices";
     let outside = || unsupported(API, D3d8Case::DrawVertex);
-    let device = ctx.dll().device(API, this)?;
+    let device = ctx.dll().device(API, this.0)?;
     let shader = device.state.word(Key::VertexShader, 0);
     if shader & 1 != 0 {
         return Err(unsupported(API, D3d8Case::DrawShader));
     }
-    let buffer = ctx.dll().buffer(API, into)?;
+    let buffer = ctx.dll().buffer(API, into.0)?;
     let (base, length) = (buffer.base.get(), buffer.length);
     let (Some(layout), Some(wanted)) = (Layout::of(shader), Layout::of(buffer.form)) else {
         return Err(outside());
@@ -57,27 +58,27 @@ pub(super) fn process_vertices(ctx: &mut Ctx<'_, '_, D3d8>, (this, from, to, cou
     if !made.fits(wanted) {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let source = stream(ctx.dll(), API, this)?;
+    let source = stream(ctx.dll(), API, this.0)?;
     // 並びの中の `count` 個の頂点の、先頭からのバイトの位置と長さ。
     let span = |first: u32, stride: u32, size: u32, length: u32| {
         let skip = first.checked_mul(stride)?;
-        let len = count.checked_sub(1).map_or(Some(0), |more| more.checked_mul(stride)?.checked_add(size))?;
+        let len = count.0.checked_sub(1).map_or(Some(0), |more| more.checked_mul(stride)?.checked_add(size))?;
         (skip.checked_add(len)? <= length).then_some((skip, len))
     };
     let given = source.length.unwrap_or(u32::MAX);
-    let (skip, len) = span(from, source.stride, layout.bytes(), given).ok_or_else(outside)?;
+    let (skip, len) = span(from.get(), source.stride, layout.bytes(), given).ok_or_else(outside)?;
     // 頂点に無い組を読む段は、最後の頂点の後ろの語も読む。
     let more = if source.length.is_some() { given.saturating_sub(skip.saturating_add(len)).min(STRAY) } else { 0 };
     let bytes = read(ctx, API, source.base.wrapping_add(skip), len.saturating_add(more))?;
-    let (skip, len) = span(to, wanted.bytes(), wanted.bytes(), length).ok_or_else(outside)?;
+    let (skip, len) = span(to.get(), wanted.bytes(), wanted.bytes(), length).ok_or_else(outside)?;
     let place = base.wrapping_add(skip);
     // 行き先の組に収まらない座標は、最後の頂点の後ろへもはみ出す。
     let more = length.saturating_sub(skip.saturating_add(len)).min(SPILL);
     let mut out = words(&read(ctx, API, place, len.saturating_add(more))?);
     let one = host_len(layout.bytes().saturating_add(STRAY));
-    let starts = (0..host_len(count)).map(|index: usize| index.saturating_mul(host_len(source.stride)));
+    let starts = (0..host_len(count.0)).map(|index: usize| index.saturating_mul(host_len(source.stride)));
     let vertices = starts.map(|start| bytes.get(start..).map(|rest| words(rest.get(..one).unwrap_or(rest)))).collect::<Option<Vec<_>>>().ok_or_else(outside)?;
-    made.write(&vertices, wanted, flags & BARE != 0, &mut out).ok_or_else(outside)?;
+    made.write(&vertices, wanted, flags.0 & BARE != 0, &mut out).ok_or_else(outside)?;
     let bytes: Vec<u8> = out.into_iter().flat_map(u32::to_le_bytes).collect();
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(place), &bytes).or_unsupported(API, D3d8Case::UnwritableOut)?;
     Ok(Reply::Return(D3D_OK))

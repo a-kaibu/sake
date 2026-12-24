@@ -1,5 +1,7 @@
 //! 深度の面: CreateDepthStencilSurface・SetDepthStencilSurface・GetDepthStencilSurface と、装置と共に作る自動の深度の面。
 
+use crate::guest::Va;
+use crate::win::args::{Bool32, ComObject, D3dFormat, Number, ValueType};
 use super::bits::DepthFormat;
 use super::object::counts::{give, pin, unpin};
 use super::image::{Image, POOL_DEFAULT, Pixels, Shape, put_words};
@@ -56,21 +58,21 @@ pub(super) fn automatic_depth(ctx: &mut Ctx<'_, '_, D3d9>, device: u32, settled:
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, [u32; 9]) -> Result<Reply, End>)]
-pub(super) fn create_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, [this, width, height, format, samples, quality, _discard, out, shared]: [u32; 9]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number, Number, D3dFormat, ValueType, Number, Bool32, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, width, height, format, samples, quality, _discard, out, shared): (ComObject, Number, Number, D3dFormat, ValueType, Number, Bool32, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateDepthStencilSurface";
-    ctx.dll().device(API, this)?;
-    if shared != 0 {
+    ctx.dll().device(API, this.0)?;
+    if shared.get() != 0 {
         return Err(unsupported(API, D3d9Case::SharedHandle));
     }
-    if !matches!((samples, quality), (0, 0 | 1) | (1 | 2, 0)) || width > LONGEST || height > LONGEST {
+    if !matches!((samples.0, quality.0), (0, 0 | 1) | (1 | 2, 0)) || width.0 > LONGEST || height.0 > LONGEST {
         return Err(unsupported(API, D3d9Case::DepthShape));
     }
-    let Some(format) = DepthFormat::from_word(format).filter(|_| width != 0 && height != 0) else {
-        put_words(ctx, API, out, &[0])?;
+    let Some(format) = DepthFormat::from_word(format.0).filter(|_| width.0 != 0 && height.0 != 0) else {
+        put_words(ctx, API, out.get(), &[0])?;
         return Ok(Reply::Return(INVALIDCALL));
     };
-    give_child(ctx, API, this, Kind::Surface(Surface::Own { device: this, image: depth_image(format, width, height, [samples, quality]) }), out)
+    give_child(ctx, API, this.0, Kind::Surface(Surface::Own { device: this.0, image: depth_image(format, width.0, height.0, [samples.0, quality.0]) }), out.get())
 }
 
 /// IDirect3DDevice9::SetDepthStencilSurface。
@@ -82,18 +84,18 @@ pub(super) fn create_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, [this, w
 /// - 失敗: 変えうる ctx — 据えた後で前の面を消せずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, surface): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ComObject)) -> Result<Reply, End>)]
+pub(super) fn set_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, surface): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetDepthStencilSurface";
-    ctx.dll().device(API, this)?;
-    let next = if surface == 0 { None } else { Some(surface) };
+    ctx.dll().device(API, this.0)?;
+    let next = if surface.0 == 0 { None } else { Some(surface.0) };
     if let Some(surface) = next {
         if ctx.dll().class(API, surface)? != Class::Depth {
             return Ok(Reply::Return(INVALIDCALL));
         }
         pin(ctx.dll_mut(), API, surface)?;
     }
-    if let Some(before) = std::mem::replace(&mut ctx.dll_mut().device_mut(API, this)?.depth, next) {
+    if let Some(before) = std::mem::replace(&mut ctx.dll_mut().device_mut(API, this.0)?.depth, next) {
         unpin(ctx, API, before)?;
     }
     Ok(Reply::Return(D3D_OK))
@@ -108,12 +110,12 @@ pub(super) fn set_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, surf
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetDepthStencilSurface";
-    if let Some(depth) = ctx.dll().device(API, this)?.depth {
-        return give(ctx, API, depth, out);
+    if let Some(depth) = ctx.dll().device(API, this.0)?.depth {
+        return give(ctx, API, depth, out.get());
     }
-    put_words(ctx, API, out, &[0])?;
+    put_words(ctx, API, out.get(), &[0])?;
     Ok(Reply::Return(NOTFOUND))
 }

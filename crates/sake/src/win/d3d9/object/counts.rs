@@ -10,6 +10,7 @@
 //! どのオブジェクトも、見せる参照が 0 でない間だけ持ち主の参照を一つ持つ ([`retain`] と [`drop_reference`])。装置の持つ面・据えた資源・
 //! ブロックの覚える資源は、参照の数に現れない留め ([`pin`]) で残る。参照も留めも無くなると消える。
 
+use crate::win::args::ComObject;
 use kome::Resource;
 
 use super::super::D3d9;
@@ -223,9 +224,9 @@ pub(in crate::win::d3d9) fn release_private(ctx: &mut Ctx<'_, '_, D3d9>, api: &'
 /// - 失敗: 変えうる ctx — 装置の参照を増やした後で面の参照があふれる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::d3d9) fn add_ref(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(retain(ctx.dll_mut(), "IUnknown::AddRef", this)?))
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(in crate::win::d3d9) fn add_ref(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(Reply::Return(retain(ctx.dll_mut(), "IUnknown::AddRef", this.0)?))
 }
 
 /// どのインターフェイスでも同じ Release — 手放した後の参照の数を返す。
@@ -237,7 +238,7 @@ pub(in crate::win::d3d9) fn add_ref(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)
 /// - 失敗: 変えうる ctx — オブジェクトを消す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::d3d9) fn release(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(drop_reference(ctx, "IUnknown::Release", this)?))
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(in crate::win::d3d9) fn release(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(Reply::Return(drop_reference(ctx, "IUnknown::Release", this.0)?))
 }

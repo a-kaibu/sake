@@ -1,5 +1,6 @@
 //! 頂点と番号の並びからの描画: DrawPrimitive・DrawIndexedPrimitive と、それぞれの UP。
 
+use crate::win::args::{ComObject, D3dFormat, DataLength, Index, ValueType};
 use super::device::SOFTWARE_VERTICES;
 use super::image::{Image, Place, Shape as Form, Spot, load, store};
 use super::pipeline::{colors, pipeline, stages_on};
@@ -314,16 +315,16 @@ pub(super) fn stream(d3d: &D3d8, api: &'static str, this: u32) -> Result<Stream,
 /// - 失敗: 変えうる ctx — 描いた画素を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn draw_primitive(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, start, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ValueType, Index, DataLength)) -> Result<Reply, End>)]
+pub(super) fn draw_primitive(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, start, count): (ComObject, ValueType, Index, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::DrawPrimitive";
-    let Some(plan) = planned(ctx.dll(), API, this, (kind, count))? else {
+    let Some(plan) = planned(ctx.dll(), API, this.0, (kind.0, count.0))? else {
         return Ok(Reply::Return(D3D_OK));
     };
-    let stream = stream(ctx.dll(), API, this)?;
-    let end = start.checked_add(plan.vertices).ok_or(unsupported(API, D3d8Case::DrawVertex))?;
-    let order: Vec<u32> = (start..end).collect();
-    Ok(Reply::Return(draw_stream(ctx, API, this, plan, stream, &order)?))
+    let stream = stream(ctx.dll(), API, this.0)?;
+    let end = start.0.checked_add(plan.vertices).ok_or(unsupported(API, D3d8Case::DrawVertex))?;
+    let order: Vec<u32> = (start.0..end).collect();
+    Ok(Reply::Return(draw_stream(ctx, API, this.0, plan, stream, &order)?))
 }
 
 /// IDirect3DDevice8::DrawIndexedPrimitive。
@@ -335,14 +336,14 @@ pub(super) fn draw_primitive(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, start, co
 /// - 失敗: 変えうる ctx — 描いた画素を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, _least, used, start, count): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ValueType, Index, DataLength, Index, DataLength)) -> Result<Reply, End>)]
+pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, _least, used, start, count): (ComObject, ValueType, Index, DataLength, Index, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::DrawIndexedPrimitive";
-    let Some(plan) = planned(ctx.dll(), API, this, (kind, count))? else {
+    let Some(plan) = planned(ctx.dll(), API, this.0, (kind.0, count.0))? else {
         return Ok(Reply::Return(D3D_OK));
     };
-    let state = &ctx.dll().device(API, this)?.state;
-    if used == 0 && state.word(Key::Render(SOFTWARE_VERTICES), 0) != 0 {
+    let state = &ctx.dll().device(API, this.0)?.state;
+    if used.0 == 0 && state.word(Key::Render(SOFTWARE_VERTICES), 0) != 0 {
         return Ok(Reply::Return(D3D_OK));
     }
     let (indices, base) = (state.word(Key::Indices, 0), state.word(Key::Indices, 1));
@@ -350,11 +351,11 @@ pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, _
     if indices == 0 {
         return Err(outside());
     }
-    let stream = stream(ctx.dll(), API, this)?;
+    let stream = stream(ctx.dll(), API, this.0)?;
     let buffer = ctx.dll().buffer(API, indices)?;
     let (from, length, format) = (buffer.base.get(), buffer.length, buffer.form);
     let bytes = if format == INDEX16 { 2 } else { 4 };
-    let skip = start.checked_mul(bytes).ok_or_else(outside)?;
+    let skip = start.0.checked_mul(bytes).ok_or_else(outside)?;
     if plan.vertices.checked_mul(bytes).and_then(|len| len.checked_add(skip)).is_none_or(|end| end > length) {
         return Err(outside());
     }
@@ -362,7 +363,7 @@ pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, _
     for index in &mut order {
         *index = index.wrapping_add(base);
     }
-    Ok(Reply::Return(draw_stream(ctx, API, this, plan, stream, &order)?))
+    Ok(Reply::Return(draw_stream(ctx, API, this.0, plan, stream, &order)?))
 }
 
 /// IDirect3DDevice8::DrawPrimitiveUP。
@@ -374,18 +375,18 @@ pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, _
 /// - 失敗: 変えうる ctx — 描いた画素を書くか、流れを外す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn draw_primitive_up(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, count, from, stride): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ValueType, DataLength, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn draw_primitive_up(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, count, from, stride): (ComObject, ValueType, DataLength, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::DrawPrimitiveUP";
-    let answer = match planned(ctx.dll(), API, this, (kind, count))? {
-        Some(_) if from == 0 => return Err(unsupported(API, D3d8Case::DrawVertex)),
+    let answer = match planned(ctx.dll(), API, this.0, (kind.0, count.0))? {
+        Some(_) if from.get() == 0 => return Err(unsupported(API, D3d8Case::DrawVertex)),
         Some(plan) => {
             let order: Vec<u32> = (0..plan.vertices).collect();
-            draw_stream(ctx, API, this, plan, Stream { base: from, stride, length: None }, &order)?
+            draw_stream(ctx, API, this.0, plan, Stream { base: from.get(), stride: stride.0, length: None }, &order)?
         }
         None => D3D_OK,
     };
-    set_value(ctx, API, this, Key::Stream(0), vec![0, 0])?;
+    set_value(ctx, API, this.0, Key::Stream(0), vec![0, 0])?;
     Ok(Reply::Return(answer))
 }
 
@@ -398,19 +399,19 @@ pub(super) fn draw_primitive_up(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, count,
 /// - 失敗: 変えうる ctx — 描いた画素を書くか、流れを外す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn draw_indexed_primitive_up(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, _least, used, count, indices, format, from, stride): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ValueType, Index, DataLength, DataLength, Va, D3dFormat, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn draw_indexed_primitive_up(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, _least, used, count, indices, format, from, stride): (ComObject, ValueType, Index, DataLength, DataLength, Va, D3dFormat, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::DrawIndexedPrimitiveUP";
-    let skipped = used == 0 && ctx.dll().device(API, this)?.state.word(Key::Render(SOFTWARE_VERTICES), 0) != 0;
-    let answer = match planned(ctx.dll(), API, this, (kind, count))?.filter(|_| !skipped) {
-        Some(_) if from == 0 || indices == 0 => return Err(unsupported(API, D3d8Case::DrawVertex)),
+    let skipped = used.0 == 0 && ctx.dll().device(API, this.0)?.state.word(Key::Render(SOFTWARE_VERTICES), 0) != 0;
+    let answer = match planned(ctx.dll(), API, this.0, (kind.0, count.0))?.filter(|_| !skipped) {
+        Some(_) if from.get() == 0 || indices.get() == 0 => return Err(unsupported(API, D3d8Case::DrawVertex)),
         Some(plan) => {
-            let order = read_indices(ctx, API, indices, plan.vertices, format)?;
-            draw_stream(ctx, API, this, plan, Stream { base: from, stride, length: None }, &order)?
+            let order = read_indices(ctx, API, indices.get(), plan.vertices, format.0)?;
+            draw_stream(ctx, API, this.0, plan, Stream { base: from.get(), stride: stride.0, length: None }, &order)?
         }
         None => D3D_OK,
     };
-    set_value(ctx, API, this, Key::Stream(0), vec![0, 0])?;
-    set_value(ctx, API, this, Key::Indices, vec![0, 0])?;
+    set_value(ctx, API, this.0, Key::Stream(0), vec![0, 0])?;
+    set_value(ctx, API, this.0, Key::Indices, vec![0, 0])?;
     Ok(Reply::Return(answer))
 }

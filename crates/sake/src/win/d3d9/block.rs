@@ -3,6 +3,8 @@
 //! 実機 (guest/d3d9block.golden): 記録中は据えた値が装置に効かず、作ること・取り直し・適用・重ねた記録は D3DERR_INVALIDCALL。記録したブロックは
 //! 触った状態だけを、種類で作ったブロックは種類の覆う状態だけを戻す。種類 0 は作れて何も覆わない。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, ValueType};
 use super::image::put_words;
 use super::object::{Kind, give_child};
 use super::state::{Key, State, Values, Words, clear_value, keep_values, release_values, set_value};
@@ -152,24 +154,24 @@ fn replace(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, block: u32, now: Valu
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_state_block(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ValueType, Va)) -> Result<Reply, End>)]
+pub(super) fn create_state_block(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, out): (ComObject, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateStateBlock";
-    let state = &ctx.dll().device(API, this)?.state;
+    let state = &ctx.dll().device(API, this.0)?.state;
     if state.recording.is_some() {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    match kind {
+    match kind.0 {
         ..INVALID_KIND => {}
         INVALID_KIND => {
-            put_words(ctx, API, out, &[0])?;
+            put_words(ctx, API, out.get(), &[0])?;
             return Ok(Reply::Return(INVALIDCALL));
         }
         _ => return Err(unsupported(API, D3d9Case::BlockType)),
     }
-    let values = first_values(kind, state);
+    let values = first_values(kind.0, state);
     keep_values(ctx.dll_mut(), API, &values)?;
-    give_child(ctx, API, this, Kind::StateBlock(Block { device: this, scope: Scope::Kind(kind), values }), out)
+    give_child(ctx, API, this.0, Kind::StateBlock(Block { device: this.0, scope: Scope::Kind(kind.0), values }), out.get())
 }
 
 /// IDirect3DDevice9::BeginStateBlock。
@@ -181,9 +183,9 @@ pub(super) fn create_state_block(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, out):
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn begin_state_block(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    let recording = &mut ctx.dll_mut().device_mut("IDirect3DDevice9::BeginStateBlock", this)?.state.recording;
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn begin_state_block(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let recording = &mut ctx.dll_mut().device_mut("IDirect3DDevice9::BeginStateBlock", this.0)?.state.recording;
     if recording.is_some() {
         return Ok(Reply::Return(INVALIDCALL));
     }
@@ -200,13 +202,13 @@ pub(super) fn begin_state_block(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) ->
 /// - 失敗: 変えうる ctx — 記録を取り出した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn end_state_block(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn end_state_block(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::EndStateBlock";
-    let Some(values) = ctx.dll_mut().device_mut(API, this)?.state.recording.take() else {
+    let Some(values) = ctx.dll_mut().device_mut(API, this.0)?.state.recording.take() else {
         return Ok(Reply::Return(INVALIDCALL));
     };
-    give_child(ctx, API, this, Kind::StateBlock(Block { device: this, scope: Scope::Recorded, values }), out)
+    give_child(ctx, API, this.0, Kind::StateBlock(Block { device: this.0, scope: Scope::Recorded, values }), out.get())
 }
 
 /// IDirect3DStateBlock9::Capture。
@@ -218,16 +220,16 @@ pub(super) fn end_state_block(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u3
 /// - 失敗: 変えうる ctx — 前のオブジェクトを消す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn capture(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn capture(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DStateBlock9::Capture";
-    let block = ctx.dll().block(API, this)?;
+    let block = ctx.dll().block(API, this.0)?;
     let state = &ctx.dll().device(API, block.device)?.state;
     if state.recording.is_some() {
         return Ok(Reply::Return(INVALIDCALL));
     }
     let now = block.captured(state);
-    replace(ctx, API, this, now)?;
+    replace(ctx, API, this.0, now)?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -240,10 +242,10 @@ pub(super) fn capture(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Re
 /// - 失敗: 変えうる ctx — 途中まで据えて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn apply(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn apply(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DStateBlock9::Apply";
-    let block = ctx.dll().block(API, this)?;
+    let block = ctx.dll().block(API, this.0)?;
     let device = block.device;
     let state = &ctx.dll().device(API, device)?.state;
     if state.recording.is_some() {

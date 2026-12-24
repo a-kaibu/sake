@@ -1,5 +1,8 @@
 //! IDirect3DDevice9::Present と GetRasterStatus。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, Flags, Index};
+use crate::win::user32::Hwnd;
 use super::adapter::DISPLAY_MODE;
 use super::image::{Pixels, put_words};
 use super::settle::FLIP;
@@ -25,14 +28,14 @@ pub(super) type Showing = [u32; 4];
 /// - 失敗: 変えうる ctx — 窓へ写す途中か、写した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn present(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to, over, region): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va, Hwnd, Va)) -> Result<Reply, End>)]
+pub(super) fn present(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to, over, region): (ComObject, Va, Va, Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::Present";
-    let device = ctx.dll().device(API, this)?;
+    let device = ctx.dll().device(API, this.0)?;
     if device.state.scene {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    show(ctx, API, device.chain, [from, to, over, region])
+    show(ctx, API, device.chain, [from.get(), to.get(), over.0, region.get()])
 }
 
 /// D3DPRESENT_DONOTWAIT。
@@ -48,14 +51,14 @@ const DO_NOT_WAIT: u32 = 1;
 /// - 失敗: 変えうる ctx — 窓へ写す途中か、写した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn present_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to, over, region, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va, Hwnd, Va, Flags)) -> Result<Reply, End>)]
+pub(super) fn present_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to, over, region, flags): (ComObject, Va, Va, Hwnd, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSwapChain9::Present";
-    ctx.dll().chain(API, this)?;
-    if flags & !DO_NOT_WAIT != 0 {
+    ctx.dll().chain(API, this.0)?;
+    if flags.0 & !DO_NOT_WAIT != 0 {
         return Err(unsupported(API, D3d9Case::PresentPart));
     }
-    show(ctx, API, this, [from, to, over, region])
+    show(ctx, API, this.0, [from.get(), to.get(), over.0, region.get()])
 }
 
 /// スワップチェーン `this` の 0 番の裏の面を、窓のクライアント領域へ写す。
@@ -147,11 +150,11 @@ fn put_beam(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, out: u32) -> Result<
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_raster_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_raster_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetRasterStatus";
-    ctx.dll().device(API, this)?;
-    if chain == 0 { put_beam(ctx, API, out) } else { Ok(Reply::Return(INVALIDCALL)) }
+    ctx.dll().device(API, this.0)?;
+    if chain.0 == 0 { put_beam(ctx, API, out.get()) } else { Ok(Reply::Return(INVALIDCALL)) }
 }
 
 /// IDirect3DSwapChain9::GetRasterStatus。
@@ -163,9 +166,9 @@ pub(super) fn get_raster_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, out):
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_chain_raster_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_chain_raster_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSwapChain9::GetRasterStatus";
-    ctx.dll().chain(API, this)?;
-    put_beam(ctx, API, out)
+    ctx.dll().chain(API, this.0)?;
+    put_beam(ctx, API, out.get())
 }

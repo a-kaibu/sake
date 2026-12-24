@@ -2,6 +2,8 @@
 //!
 //! 実機 (guest/d3d9state.golden): 設定は値を確かめずに覚える。読めない番号への設定も D3D_OK で、読むと D3DERR_INVALIDCALL で何も書かない。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, Index, Number};
 use super::image::put_words;
 use super::state::{Key, set_value};
 use super::{D3D_OK, D3d9, INVALIDCALL};
@@ -61,9 +63,9 @@ fn get(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, key: Key, out:
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_render_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, state, value): (u32, u32, u32)) -> Result<Reply, End> {
-    set(ctx, "IDirect3DDevice9::SetRenderState", this, Key::Render(state), value)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number, Number)) -> Result<Reply, End>)]
+pub(super) fn set_render_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, state, value): (ComObject, Number, Number)) -> Result<Reply, End> {
+    set(ctx, "IDirect3DDevice9::SetRenderState", this.0, Key::Render(state.0), value.0)
 }
 
 /// IDirect3DDevice9::GetRenderState。
@@ -75,9 +77,9 @@ pub(super) fn set_render_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, state, value)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_render_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, state, out): (u32, u32, u32)) -> Result<Reply, End> {
-    get(ctx, "IDirect3DDevice9::GetRenderState", this, Key::Render(state), out)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number, Va)) -> Result<Reply, End>)]
+pub(super) fn get_render_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, state, out): (ComObject, Number, Va)) -> Result<Reply, End> {
+    get(ctx, "IDirect3DDevice9::GetRenderState", this.0, Key::Render(state.0), out.get())
 }
 
 /// IDirect3DDevice9::SetTextureStageState。
@@ -89,9 +91,9 @@ pub(super) fn get_render_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, state, out): 
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, stage, state, value): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    set(ctx, "IDirect3DDevice9::SetTextureStageState", this, Key::Stage(stage, state), value)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Number, Number)) -> Result<Reply, End>)]
+pub(super) fn set_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, stage, state, value): (ComObject, Index, Number, Number)) -> Result<Reply, End> {
+    set(ctx, "IDirect3DDevice9::SetTextureStageState", this.0, Key::Stage(stage.0, state.0), value.0)
 }
 
 /// IDirect3DDevice9::GetTextureStageState。
@@ -103,9 +105,9 @@ pub(super) fn set_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, stage,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, stage, state, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    get(ctx, "IDirect3DDevice9::GetTextureStageState", this, Key::Stage(stage, state), out)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Number, Va)) -> Result<Reply, End>)]
+pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, stage, state, out): (ComObject, Index, Number, Va)) -> Result<Reply, End> {
+    get(ctx, "IDirect3DDevice9::GetTextureStageState", this.0, Key::Stage(stage.0, state.0), out.get())
 }
 
 /// IDirect3DDevice9::SetSamplerState。
@@ -117,9 +119,9 @@ pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, stage,
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_sampler_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, sampler, state, value): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    set(ctx, "IDirect3DDevice9::SetSamplerState", this, Key::Sampler(sampler, state), value)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Number, Number)) -> Result<Reply, End>)]
+pub(super) fn set_sampler_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, sampler, state, value): (ComObject, Index, Number, Number)) -> Result<Reply, End> {
+    set(ctx, "IDirect3DDevice9::SetSamplerState", this.0, Key::Sampler(sampler.0, state.0), value.0)
 }
 
 /// IDirect3DDevice9::GetSamplerState。
@@ -131,7 +133,7 @@ pub(super) fn set_sampler_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, sampler, sta
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_sampler_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, sampler, state, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    get(ctx, "IDirect3DDevice9::GetSamplerState", this, Key::Sampler(sampler, state), out)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Number, Va)) -> Result<Reply, End>)]
+pub(super) fn get_sampler_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, sampler, state, out): (ComObject, Index, Number, Va)) -> Result<Reply, End> {
+    get(ctx, "IDirect3DDevice9::GetSamplerState", this.0, Key::Sampler(sampler.0, state.0), out.get())
 }

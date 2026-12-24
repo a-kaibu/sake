@@ -2,6 +2,7 @@
 //!
 //! 実機 (guest/d3d9state.golden): 二つは組で、入れ子にも、始めずに終えることもできない (D3DERR_INVALIDCALL)。
 
+use crate::win::args::ComObject;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
 use crate::win::Reply;
@@ -32,9 +33,9 @@ fn turn_scene(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, inside:
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn begin_scene(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    turn_scene(ctx, "IDirect3DDevice9::BeginScene", this, true)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn begin_scene(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    turn_scene(ctx, "IDirect3DDevice9::BeginScene", this.0, true)
 }
 
 /// IDirect3DDevice9::EndScene。
@@ -46,7 +47,7 @@ pub(super) fn begin_scene(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Resul
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn end_scene(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    turn_scene(ctx, "IDirect3DDevice9::EndScene", this, false)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn end_scene(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
+    turn_scene(ctx, "IDirect3DDevice9::EndScene", this.0, false)
 }

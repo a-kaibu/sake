@@ -3,6 +3,8 @@
 //! 実機 (guest/d3d8lock.golden): CreateImageSurface は並びの分かる形式をどれも SYSTEMMEM に作る。描く先は標本の数と Lock できることを
 //! 一緒に頼めない。Lock できる深度の面は D3DFMT_D16_LOCKABLE だけ。
 
+use crate::guest::Va;
+use crate::win::args::{Bool32, ComObject, D3dFormat, Flags, Number, ValueType};
 use super::adapter::{creatable, samples};
 use super::image::{Image, Lock, POOL_DEFAULT, POOL_SYSTEMMEM, Place, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, lock_spot, packing, put_words, shown_size, unlock_spot};
 use super::object::{Kind, new_object};
@@ -74,16 +76,16 @@ fn guest_image(ctx: &mut Ctx<'_, '_, D3d8>, shape: Shape) -> Result<Image, End> 
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_image_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, width, height, format, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Number, Number, D3dFormat, Va)) -> Result<Reply, End>)]
+pub(super) fn create_image_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, width, height, format, out): (ComObject, Number, Number, D3dFormat, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CreateImageSurface";
-    ctx.dll().device(API, this)?;
-    let fits = packing(format).is_some_and(|packing| width.is_multiple_of(packing.side) && height.is_multiple_of(packing.side));
-    if !fits || width == 0 || height == 0 {
-        return refuse(ctx, API, out);
+    ctx.dll().device(API, this.0)?;
+    let fits = packing(format.0).is_some_and(|packing| width.0.is_multiple_of(packing.side) && height.0.is_multiple_of(packing.side));
+    if !fits || width.0 == 0 || height.0 == 0 {
+        return refuse(ctx, API, out.get());
     }
-    let image = guest_image(ctx, Shape { format, usage: 0, pool: POOL_SYSTEMMEM, samples: 0, width, height, depth: 1 })?;
-    give_surface(ctx, API, this, image, out)
+    let image = guest_image(ctx, Shape { format: format.0, usage: 0, pool: POOL_SYSTEMMEM, samples: 0, width: width.0, height: height.0, depth: 1 })?;
+    give_surface(ctx, API, this.0, image, out.get())
 }
 
 /// 使い道が `shape.usage` の面を、標本の数 `shape.samples` で作れるか。
@@ -115,19 +117,19 @@ fn plain_creatable(api: &'static str, shape: Shape) -> Result<bool, End> {
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_render_target(ctx: &mut Ctx<'_, '_, D3d8>, (this, width, height, format, count, lockable, out): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Number, Number, D3dFormat, ValueType, Bool32, Va)) -> Result<Reply, End>)]
+pub(super) fn create_render_target(ctx: &mut Ctx<'_, '_, D3d8>, (this, width, height, format, count, lockable, out): (ComObject, Number, Number, D3dFormat, ValueType, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CreateRenderTarget";
-    ctx.dll().device(API, this)?;
-    if format == 0 {
+    ctx.dll().device(API, this.0)?;
+    if format.0 == 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let shape = Shape { format, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, samples: count, width, height, depth: 1 };
-    if !plain_creatable(API, shape)? || (count != 0 && lockable != 0) {
-        return refuse(ctx, API, out);
+    let shape = Shape { format: format.0, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, samples: count.0, width: width.0, height: height.0, depth: 1 };
+    if !plain_creatable(API, shape)? || (count.0 != 0 && lockable.0 != 0) {
+        return refuse(ctx, API, out.get());
     }
-    let image = if lockable == 0 { Image::hosted(shape)? } else { guest_image(ctx, shape)? };
-    give_surface(ctx, API, this, image, out)
+    let image = if lockable.0 == 0 { Image::hosted(shape)? } else { guest_image(ctx, shape)? };
+    give_surface(ctx, API, this.0, image, out.get())
 }
 
 /// IDirect3DDevice8::CreateDepthStencilSurface。
@@ -139,19 +141,19 @@ pub(super) fn create_render_target(ctx: &mut Ctx<'_, '_, D3d8>, (this, width, he
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, width, height, format, count, out): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Number, Number, D3dFormat, ValueType, Va)) -> Result<Reply, End>)]
+pub(super) fn create_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, width, height, format, count, out): (ComObject, Number, Number, D3dFormat, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CreateDepthStencilSurface";
-    ctx.dll().device(API, this)?;
-    if format == 0 {
+    ctx.dll().device(API, this.0)?;
+    if format.0 == 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let shape = Shape { format, usage: USAGE_DEPTHSTENCIL, pool: POOL_DEFAULT, samples: count, width, height, depth: 1 };
+    let shape = Shape { format: format.0, usage: USAGE_DEPTHSTENCIL, pool: POOL_DEFAULT, samples: count.0, width: width.0, height: height.0, depth: 1 };
     if !plain_creatable(API, shape)? {
-        return refuse(ctx, API, out);
+        return refuse(ctx, API, out.get());
     }
-    let image = if format == D16_LOCKABLE { guest_image(ctx, shape)? } else { Image::buried(shape)? };
-    give_surface(ctx, API, this, image, out)
+    let image = if format.0 == D16_LOCKABLE { guest_image(ctx, shape)? } else { Image::buried(shape)? };
+    give_surface(ctx, API, this.0, image, out.get())
 }
 
 /// IDirect3DSurface8::GetDesc。
@@ -163,12 +165,12 @@ pub(super) fn create_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, w
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSurface8::GetDesc";
-    let shape = ctx.dll().image(API, this)?.shape;
-    let size = shown_size(&ctx.dll().object(API, this)?.kind, shape)?;
-    put_words(ctx, API, out, &shape.surface_desc(size))?;
+    let shape = ctx.dll().image(API, this.0)?.shape;
+    let size = shown_size(&ctx.dll().object(API, this.0)?.kind, shape)?;
+    put_words(ctx, API, out.get(), &shape.surface_desc(size))?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -181,11 +183,11 @@ pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_volume_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_volume_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVolume8::GetDesc";
-    let words = ctx.dll().image(API, this)?.shape.volume_desc()?;
-    put_words(ctx, API, out, &words)?;
+    let words = ctx.dll().image(API, this.0)?.shape.volume_desc()?;
+    put_words(ctx, API, out.get(), &words)?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -198,10 +200,10 @@ pub(super) fn get_volume_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn lock_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, out, part, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va, Flags)) -> Result<Reply, End>)]
+pub(super) fn lock_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, out, part, flags): (ComObject, Va, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSurface8::LockRect";
-    Ok(Reply::Return(lock_spot(ctx, API, Lock { spot: Spot::Object(this), out, part, flags })?))
+    Ok(Reply::Return(lock_spot(ctx, API, Lock { spot: Spot::Object(this.0), out: out.get(), part: part.get(), flags: flags.0 })?))
 }
 
 /// IDirect3DSurface8::UnlockRect — 立体の段の UnlockBox も同じ。
@@ -213,8 +215,8 @@ pub(super) fn lock_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, out, part, flags)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn unlock_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn unlock_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSurface8::UnlockRect";
-    Ok(Reply::Return(unlock_spot(ctx.dll_mut(), API, Spot::Object(this))?))
+    Ok(Reply::Return(unlock_spot(ctx.dll_mut(), API, Spot::Object(this.0))?))
 }

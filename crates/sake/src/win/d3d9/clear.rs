@@ -3,6 +3,8 @@
 //! 実機 (guest/d3d9init.golden、kikizake の golden/probes/d3d9clear-32): 矩形の列が無ければ視野の全て、在れば
 //! それぞれの矩形と視野の重なりを塗る (数 0 と矩形の列の組は何も塗らない)。色はアルファも含めた語をそのまま書く。
 
+use crate::guest::Va;
+use crate::win::args::{Color, ComObject, DataLength, Flags, Number, SingleBits};
 use super::bits::{DepthFormat, clear_flags};
 use super::image::get_words;
 use super::rendertarget::Viewport;
@@ -52,10 +54,10 @@ pub(super) fn clipped(rect: Rect<i32>, within: Rect<u32>) -> Option<Rect<u32>> {
 /// - 失敗: 変えうる ctx — 矩形を塗った後で次の矩形を読めずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d9>, (this, count, rects, flags, color, _depth, _stencil): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, DataLength, Va, Flags, Color, SingleBits, Number)) -> Result<Reply, End>)]
+pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d9>, (this, count, rects, flags, color, _depth, _stencil): (ComObject, DataLength, Va, Flags, Color, SingleBits, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::Clear";
-    let device = ctx.dll().device(API, this)?;
+    let device = ctx.dll().device(API, this.0)?;
     let (target, viewport, depth) = (device.target, Viewport::of(&device.state)?, device.depth);
     let shape = ctx.dll().image(API, target)?.shape;
     let (format, covered) = match depth {
@@ -65,7 +67,7 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d9>, (this, count, rects, flags, col
         }
         None => (None, true),
     };
-    let Some(read) = clear_flags(flags, format) else {
+    let Some(read) = clear_flags(flags.0, format) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
     if !read.target {
@@ -75,15 +77,15 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d9>, (this, count, rects, flags, col
         return Err(unsupported(API, D3d9Case::DepthFit));
     }
     let all = viewport.area(shape);
-    if rects == 0 {
-        fill(ctx.dll_mut(), API, target, all, color)?;
+    if rects.get() == 0 {
+        fill(ctx.dll_mut(), API, target, all, color.0)?;
         return Ok(Reply::Return(D3D_OK));
     }
-    for index in 0..count {
+    for index in 0..count.0 {
         let at = index.checked_mul(16).and_then(|skip| rects.checked_add(skip)).ok_or(unsupported(API, D3d9Case::UnreadableArgs))?;
-        let [left, top, right, bottom] = get_words::<4>(ctx, API, at)?.map(u32::cast_signed);
+        let [left, top, right, bottom] = get_words::<4>(ctx, API, at.get())?.map(u32::cast_signed);
         if let Some(part) = clipped(Rect { left, top, right, bottom }, all) {
-            fill(ctx.dll_mut(), API, target, part, color)?;
+            fill(ctx.dll_mut(), API, target, part, color.0)?;
         }
     }
     Ok(Reply::Return(D3D_OK))
