@@ -846,7 +846,7 @@ def job_bodies(text):
 def edited_jobs(change):
     """本文か、本文が直に呼ぶ台本を変えたジョブ。中身の選び方によらず一度走らせ、変えた段が動くことをその PR で確かめる。"""
     old, new = job_bodies(change.old(CI)), job_bodies(change.new(CI))
-    return {name for name, body in new.items() if body != old.get(name) or any(path in change.files for path in re.findall(r"scripts/ci/[\w.-]+", body))}
+    return {name for name, body in new.items() if body != old.get(name) or any(path in change.files or f"{path}/action.yml" in change.files for path in re.findall(r"scripts/ci/[\w.-]+|\.github/actions/[\w-]+", body))}
 
 
 def rewritten(change, job):
@@ -866,7 +866,7 @@ SHIPPED = r"^(?:Cargo\.toml$|\.cargo/config\.toml$|rust-toolchain\.toml$)"
 # oracle の二つの組: この CPU・TestFloat・80386 の記録との比較 (checks/ の三つが使う crate) と、Win32 の型の表。片方だけを変えた PR が、もう片方の
 # ヘッダの取り寄せ (20 秒) や命令の試験 (50 秒) を待っていた。
 ORACLES = {
-    "oracle-cpu": r"^(?:crates/sake-(?:cpu|x64|isa|num|harness)/|checks/(?:x86-oracle|testfloat|sst)/|scripts/ci/oracle\.sh$|rust-toolchain\.toml$)",
+    "oracle-cpu": r"^(?:crates/sake-(?:cpu|x64|isa|num|harness)/|checks/(?:x86-oracle|testfloat|sst)/|rust-toolchain\.toml$)",
     "oracle-types": r"^(?:crates/sake-win64/src/types/|checks/win32-types/|rust-toolchain\.toml$)",
 }
 
@@ -882,7 +882,7 @@ def trials(change):
     for path in ("docs/trials.tsv", "docs/trial-installs.tsv"):
         if path in change.files:
             found |= {row.split("\t")[0] for row in change.added(path) if row and not row.startswith("#")} or {"SAMPLE"}
-    if rewritten(change, "trials") or matches(change, r"^scripts/ci/(?:trials\.sh|(?:test_)?(?:trial|sokoban)\w*\.py)$"):
+    if rewritten(change, "trials") or matches(change, r"^scripts/ci/(?:trials\.sh|(?:test_)?trial\w*\.py)$"):
         found.add("SAMPLE")
     return found
 

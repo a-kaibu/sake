@@ -32,10 +32,12 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
-      - name: 展開の道具 (LZH・RAR・7z) と LLVM の道具
-        run: |
-          scripts/ci/apt.sh 7z p7zip-full
-          scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
+      - uses: ./.github/actions/apt
+      - name: 展開の道具 (LZH・RAR・7z)
+        uses: ./.github/actions/apt
+        with:
+          has: 7z
+          packages: p7zip-full
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: sake-release

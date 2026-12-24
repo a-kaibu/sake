@@ -55,11 +55,9 @@ jobs:
       - name: 道具
         run: |
           rustup component add llvm-tools
-          scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
-          scripts/ci/nextest.sh
           rustup target add i686-unknown-linux-musl
-          scripts/ci/z3.sh
           scripts/ci/fonts.sh
+      - uses: ./.github/actions/test-tools
       - name: 試験ごとに通った関数
         env:
           PART: ${{ matrix.part }}
@@ -117,55 +115,21 @@ jobs:
           path: target/maps
           key: maps-${{ github.run_id }}
 
-  plan:
-    name: mutants plan
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      base: ${{ steps.base.outputs.base }}
-      count: ${{ steps.plan.outputs.count }}
-      shards: ${{ steps.plan.outputs.shards }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-      - id: base
-        name: 前回成功した夜間の run の commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/nightly.yml/runs?status=success&branch=main&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
-          # 初回 (成功した run が無い) は一日前の main から。
-          if [ -z "$base" ]; then
-            base=$(git rev-list -1 --before='25 hours ago' HEAD)
-          fi
-          echo "base=$base" >> "$GITHUB_OUTPUT"
-          echo "差分の起点 $base"
-      - run: rustup show active-toolchain || rustup toolchain install
-      - run: scripts/ci/cargo-mutants.sh
-      - id: plan
-        env:
-          BASE: ${{ steps.base.outputs.base }}
-        run: python3 -B scripts/ci/mutants.py plan "$BASE" >> "$GITHUB_OUTPUT"
-
-  mutants_diff:
-    # 差分の行の変異だけを当て、台帳 docs/mutants-missed.txt に無い生き残りと、台帳にあるのに捕まった変異を拒む
-    # (scripts/ci/mutants.py diff)。shard の数は plan が変異の数から決める。
-    name: mutants diff ${{ matrix.shard }}/${{ needs.plan.outputs.count }}
+  mutants:
+    # この一日の変更の行に変異を当て (cargo-mutants)、試験が捕まえない変異があれば赤にする。変異の無い木の試験は checks が確かめる。
+    # 一つの shard が 80 件を超える日は、残りを週次の回転 (weekly.yml) に任せる。
+    name: mutants ${{ matrix.shard }}
     # 表と全件の検査の後に、四つずつ走らせる: 同時に全てを出すと、20 個の枠を何十分も塞ぎ、PR の検査と
     # 表を待たせる。
-    needs: [plan, checks, maps]
-    if: "!cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'"
+    needs: [checks, maps]
+    if: "!cancelled()"
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
       max-parallel: 4
       matrix:
-        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -173,20 +137,21 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: mutants-diff
+          key: mutants
           cache-on-failure: true
-      - name: 変異試験の道具
+      - uses: ./.github/actions/test-tools
+      - uses: taiki-e/install-action@682ce6c3c696a4cd5168a05f98e51aa02b877941 # v2.89.1
+        with:
+          tool: cargo-mutants@27.1.0
+          fallback: none
+      - run: rustup target add i686-unknown-linux-musl
+      - name: 一日の変更の変異
+        # rust-cache は CARGO_INCREMENTAL=0 を環境に書くので、ここで上書きする (増分ビルドでないと変異ごとに sake を一から作る)。
         run: |
-          scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
-          scripts/ci/z3.sh
-          scripts/ci/nextest.sh
-          rustup target add i686-unknown-linux-musl
-          scripts/ci/cargo-mutants.sh
-      - name: 差分の変異
-        env:
-          BASE: ${{ needs.plan.outputs.base }}
-          COUNT: ${{ needs.plan.outputs.count }}
-        run: python3 scripts/ci/mutants.py diff "$BASE" ${{ matrix.shard }} "$COUNT"
+          git diff "$(git rev-list -1 --before='25 hours ago' HEAD)" HEAD -- crates > "$RUNNER_TEMP/day.diff"
+          found=$(cargo mutants --list --in-diff "$RUNNER_TEMP/day.diff" | wc -l)
+          shards=$((found > 640 ? (found + 79) / 80 : 8))
+          CARGO_INCREMENTAL=1 CARGO_PROFILE_TEST_DEBUG=0 NEXTEST_PROFILE=mutants cargo mutants --no-shuffle --in-diff "$RUNNER_TEMP/day.diff" --shard "${{ matrix.shard }}/$shards" --baseline skip --timeout 480
 
   records:
     # 80386 の実モードの記録 (SingleStepTests、580 MB) の全てと、sake-cpu のセグメントのある実行の比較。
@@ -218,7 +183,10 @@ jobs:
           workspaces: checks/x86-oracle
           cache-on-failure: true
       - name: GMP
-        run: scripts/ci/apt.sh /usr/include/x86_64-linux-gnu/gmp.h libgmp-dev
+        uses: ./.github/actions/apt
+        with:
+          has: /usr/include/x86_64-linux-gnu/gmp.h
+          packages: libgmp-dev
       - name: 形式意味論の模型
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -237,14 +205,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
-      - name: LLVM の道具
-        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
+      - uses: ./.github/actions/apt
       - name: 配る wasm
         run: scripts/ci/ship.sh
 
   report:
     name: report
-    needs: [checks, map, maps, plan, mutants_diff, records, sail, ship]
+    needs: [checks, map, maps, mutants, records, sail, ship]
     if: "!cancelled()"
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -254,8 +221,7 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: 落ちたら Issue にし、直ったら閉じる
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FAILED: ${{ contains(needs.*.result, 'failure') }}
-        run: scripts/ci/nightly-report.sh
+      - uses: ./.github/actions/report
+        with:
+          label: nightly
+          failed: ${{ contains(needs.*.result, 'failure') }}

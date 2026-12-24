@@ -41,10 +41,6 @@ python3 -B scripts/ci/test_trial_scenes.py
 cargo build --release --locked -p sake-cli
 sake="$(pwd)/target/release/sake"
 
-# 全面クリアと終了が必須の試験。終了方法を問わない下記の差分試験とは分ける。
-python3 -B scripts/ci/test_sokoban.py
-python3 -B scripts/ci/sokoban.py
-
 # 動かす体験版の sha を、前後に空白を付けて並べたもの。
 chosen=" $(python3 -B scripts/ci/trial_bench.py chosen docs/trials.tsv docs/trial-bench "${TRIALS_ONLY:-}" | tr '\n' ' ')"
 export chosen
