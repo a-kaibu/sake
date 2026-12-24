@@ -32,7 +32,7 @@ impl F80 {
             return Rounded { value: F80::zero(self.negative()), raised, up, wrapped: None };
         }
         let zeros = integer.leading_zeros();
-        let exponent = u16::clamped(BIAS + 63 - i32::clamped(zeros));
+        let exponent = u16::clamped(BIAS + 63 - crate::count_to_i32(zeros));
         Rounded { value: F80::pack(self.negative(), exponent, integer << zeros), raised, up, wrapped: None }
     }
 
@@ -152,7 +152,7 @@ impl F80 {
         }
         let magnitude = value.unsigned_abs();
         let zeros = magnitude.leading_zeros();
-        let exponent = u16::clamped(BIAS + 63 - i32::clamped(zeros));
+        let exponent = u16::clamped(BIAS + 63 - crate::count_to_i32(zeros));
         F80::pack(value < 0, exponent, magnitude << zeros)
     }
 

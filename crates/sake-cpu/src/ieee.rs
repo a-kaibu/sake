@@ -218,7 +218,7 @@ pub(crate) fn round_to(format: &Format, negative: bool, field: i32, significand:
         // 繰り上がって最小の正規化数になれば、指数の欄が 1 になる (足すだけで表せる)。
         return Packed { bits: sign | rounded, raised, up, tiny };
     }
-    let last = i32::clamped(format.top) - 1;
+    let last = i32::clamped(format.top).saturating_sub(1);
     if field >= last && (field > last || sig.checked_add(increment).is_none_or(|sum| sum >= (1u64 << 63))) {
         raised = raised.with(Exceptions::OVERFLOW).with(Exceptions::PRECISION);
         return if nearest || rounding.away(negative) {

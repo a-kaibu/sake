@@ -281,6 +281,7 @@ dependencies = [
  "sake-mem",
  "sake-meter",
  "sake-mpeg1",
+ "sake-num",
  "sake-pe",
  "sake-raster",
  "sake-shader",
@@ -314,6 +315,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-isa",
+ "sake-num",
 ]
 
 [[package]]
@@ -365,6 +367,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-isa",
+ "sake-num",
 ]
 
 [[package]]
@@ -374,6 +377,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-num",
 ]
 
 [[package]]
@@ -402,6 +406,7 @@ dependencies = [
  "sake-cpu",
  "sake-guestmem",
  "sake-isa",
+ "sake-num",
  "sake-x64",
 ]
 
@@ -410,6 +415,7 @@ name = "sake-meter"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
 ]
 
 [[package]]
@@ -420,12 +426,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-num"
+version = "0.1.0"
+
+[[package]]
 name = "sake-pe"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
  "sake-mem",
+ "sake-num",
  "sake-win64",
 ]
 
@@ -437,6 +448,7 @@ dependencies = [
  "libm",
  "sake-cpu",
  "sake-mem",
+ "sake-num",
 ]
 
 [[package]]
@@ -461,6 +473,7 @@ name = "sake-testkit"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
+ "sake-num",
  "sha2",
 ]
 
