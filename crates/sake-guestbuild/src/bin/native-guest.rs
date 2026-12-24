@@ -4,13 +4,14 @@
 //! - `native-guest windows [windows-2025] ALL|<名前>...`: この Windows で動かす。`windows-2025` は CI の仮想機で、測った違い
 //!   (guest/windows-2025) を当てた記録と比べる。
 //! - `native-guest sake ALL|<名前>...`: sake の実ホスト (target/release/sake) で動かす。いつも元の記録と比べる。
+//! - `native-guest guest <ディレクトリ> <名前>`: 作ってあるゲストを一つ動かし、出力をファイルに残す。[`Starter`] が起こす。
 //!
 //! sake-testkit の `sake-guest` は全てのゲストを作ってから自分に埋め込むので、一つを確かめるだけで 30〜50 秒かかった。
 
 use std::fs::{self, File};
-use std::io::Write as _;
+use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode, Stdio};
+use std::process::{ChildStdin, ChildStdout, Command, ExitCode, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
@@ -42,7 +43,7 @@ const DEFAULT_TIMER: u32 = 156_250;
 const STEADY: usize = 10;
 const TIMER_POLLS: usize = 900;
 
-const USAGE: &str = "使い方: native-guest windows [windows-2025] ALL|<名前>... | native-guest sake ALL|<名前>...";
+const USAGE: &str = "使い方: native-guest windows [windows-2025] ALL|<名前>... | native-guest sake ALL|<名前>... | native-guest guest <ディレクトリ> <名前>";
 
 fn at(path: &Path) -> impl Fn(std::io::Error) -> String + '_ {
     move |error| format!("{}: {error}", path.display())
@@ -231,6 +232,59 @@ fn check(machine: Machine, guest: &Guest, ran: &Ran) -> Result<bool, String> {
     Ok(wrong.is_empty())
 }
 
+/// 終了コードを残すファイル。
+fn code_file(name: &str) -> PathBuf {
+    Path::new(OUTPUTS).join(format!("windows-{name}.code"))
+}
+
+/// `guest`。動かしたゲストの終了コード (時間切れなら空) を [`code_file`] に書く。出力は [`run`] が残す。
+fn guest(dir: &str, name: &str) -> Result<bool, String> {
+    let guests = guests::read(Path::new(SOURCES))?;
+    let guest = guests.iter().find(|guest| guest.name == name).ok_or_else(|| format!("{SOURCES}/guests.toml にゲスト {name} が無い"))?;
+    let ran = native(Path::new(dir), guest)?;
+    let file = code_file(name);
+    fs::write(&file, ran.code.map_or_else(String::new, |code| code.to_string())).map_err(at(&file))?;
+    Ok(true)
+}
+
+/// ゲストの起こし手 (guest/native/starter.c)。この道具の子孫でないプロセスで、一行ごとに `native-guest guest` を起こし、終わると一行を返す。
+struct Starter {
+    lines: ChildStdin,
+    ends: BufReader<ChildStdout>,
+    tool: PathBuf,
+}
+
+impl Starter {
+    fn new(libs: &Libraries) -> Result<Self, String> {
+        let exe = guests::helper(Path::new(SOURCES), Path::new(BUILT), libs, "starter")?;
+        let tool = std::env::current_exe().map_err(|error| format!("自分の道筋が分からない: {error}"))?;
+        let mut child = Command::new(&exe).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().map_err(at(&exe))?;
+        let (Some(lines), Some(ends)) = (child.stdin.take(), child.stdout.take()) else {
+            return Err("起こし手との管が無い".to_owned());
+        };
+        child.wait().map_err(at(&exe))?;
+        Ok(Self { lines, ends: BufReader::new(ends), tool })
+    }
+
+    /// `dir` のゲストを動かす。
+    fn run(&mut self, dir: &str, guest: &Guest) -> Result<Ran, String> {
+        let (name, file) = (&guest.name, code_file(&guest.name));
+        if file.exists() {
+            fs::remove_file(&file).map_err(at(&file))?;
+        }
+        let failed = |error: std::io::Error| format!("{name}: 起こし手と話せない: {error}");
+        writeln!(self.lines, "\"{}\" guest {dir} {name}", self.tool.display()).map_err(failed)?;
+        if self.ends.read_line(&mut String::new()).map_err(failed)? == 0 {
+            return Err(format!("{name}: 起こし手が終わった"));
+        }
+        let code = fs::read_to_string(&file).map_err(at(&file))?;
+        let code = if code.is_empty() { None } else { Some(code.parse().map_err(|error| format!("{}: {error}", file.display()))?) };
+        let output = |kind| Path::new(OUTPUTS).join(format!("windows-{name}.{kind}"));
+        let (stdout, stderr) = (output("txt"), output("err"));
+        Ok(Ran { code, stdout: fs::read(&stdout).map_err(at(&stdout))?, stderr: fs::read(&stderr).map_err(at(&stderr))? })
+    }
+}
+
 /// 実機の設定を読み書きする実行ファイル。
 struct Settings {
     timer: PathBuf,
@@ -282,25 +336,26 @@ struct Native<'a> {
     machine: Machine,
     workshop: &'a Workshop,
     settings: Settings,
+    starter: Starter,
     ime: Option<Ime>,
 }
 
 impl Native<'_> {
     /// 既定の分解能を測るゲスト。測った直後の間隔が既定でなければ、他のプロセスが時計を細かくしていた無効な測りなので、待ち直して測り直す
     /// (三度まで)。間隔が既定のままで記録と違えば、測り直さずに失敗にする。
-    fn timed(&self, guest: &Guest) -> Result<Ran, String> {
+    fn timed(&mut self, guest: &Guest) -> Result<Ran, String> {
         let golden = Path::new(SOURCES).join(format!("{}.golden", guest.name));
         let golden = fs::read(&golden).map_err(at(&golden))?;
         for _ in 0..2 {
             self.settings.settle_timer()?;
-            let ran = native(Path::new(PLACE), guest)?;
+            let ran = self.starter.run(PLACE, guest)?;
             if stdout_matches(self.machine, guest, &golden, &ran.stdout)? || self.settings.default_timer()? {
                 return Ok(ran);
             }
             eprintln!("{} の測りは無効 (測る間に他のプロセスが時計を細かくした)", guest.name);
         }
         self.settings.settle_timer()?;
-        native(Path::new(PLACE), guest)
+        self.starter.run(PLACE, guest)
     }
 
     /// `run` を順に動かし、`chosen` のうち記録と違ったゲストの名前を返す。`chosen` に無いものは、確かめるゲストの前の状態を作るために動かすだけで、
@@ -314,7 +369,7 @@ impl Native<'_> {
                 wanted.map_or(Ok(()), |ime| self.settings.set_ime(ime))?;
             }
             let compared = chosen.contains(&guest.name.as_str());
-            let ran = if compared && guest.timed { self.timed(guest)? } else { native(Path::new(PLACE), guest)? };
+            let ran = if compared && guest.timed { self.timed(guest)? } else { self.starter.run(PLACE, guest)? };
             if compared && !check(self.machine, guest, &ran)? {
                 differed.push(guest.name.as_str());
             }
@@ -331,9 +386,10 @@ impl Native<'_> {
         let workshop = self.workshop;
         let early = !chosen.iter().any(|name| FIRST_INPUTS.contains(name));
         let first = if early { workshop.build(Path::new(FIRST_PLACE), &FIRST_INPUTS, Before::Nothing)? } else { Vec::new() };
+        let starter = &mut self.starter;
         // 二つは、選んだゲストを作る間に動かし終える (作るのも動かすのも 10 秒ほどかかる)。
         let mut run = thread::scope(|scope| {
-            let running = scope.spawn(|| first.iter().try_for_each(|guest| native(Path::new(FIRST_PLACE), guest).map(drop)));
+            let running = scope.spawn(|| first.iter().try_for_each(|guest| starter.run(FIRST_PLACE, guest).map(drop)));
             let run = workshop.build(place, chosen, Before::Input);
             running.join().map_err(|_| "初めの入力のスレッドが止まった".to_owned())??;
             run
@@ -359,7 +415,7 @@ impl Native<'_> {
 fn windows(machine: Machine, names: &[&str]) -> Result<bool, String> {
     let workshop = Workshop::open()?;
     let chosen = workshop.chosen(names)?;
-    let mut native = Native { machine, workshop: &workshop, settings: Settings::build(&workshop.libs)?, ime: None };
+    let mut native = Native { machine, workshop: &workshop, settings: Settings::build(&workshop.libs)?, starter: Starter::new(&workshop.libs)?, ime: None };
     if chosen.len() == workshop.guests.len() {
         let run = workshop.build(Path::new(PLACE), &chosen, Before::All)?;
         return Ok(native.compare(&run, &chosen)?.is_empty());
@@ -410,6 +466,7 @@ fn answer(args: &[&str]) -> Result<bool, String> {
         ["windows", "windows-2025", names @ ..] => windows(Machine::Windows2025, names),
         ["windows", names @ ..] => windows(Machine::Windows, names),
         ["sake", names @ ..] => sake(names),
+        ["guest", dir, name] => guest(dir, name),
         _ => Err(USAGE.to_owned()),
     }
 }
