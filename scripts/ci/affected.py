@@ -809,6 +809,19 @@ def flux_flags(change, files):
     return [f"-Finclude=glob:{path}" for path in [*files, *tables] or ["target/none"]] + [f"-Finclude-trusted=glob:{path}" for path in trusted]
 
 
+# 旗を渡す環境変数 FLUXFLAGS に置けるバイト数。Linux は一つの環境変数を 128 KiB (MAX_ARG_STRLEN) までしか渡せない。残りは flux.sh の旗の分。
+FLAG_BYTES = 120 * 1024
+
+
+def flux_choice(change):
+    """flux.sh の読む答え。一行目が検査する crate、二行目が旗。旗が環境変数に収まらないほど多くを変えたら、全てを検査する。"""
+    files = flux_files(change)
+    if files is None:
+        return "ALL"
+    flags = " ".join(flux_flags(change, files))
+    return "ALL" if len(flags.encode()) > FLAG_BYTES else "\n".join([" ".join(flux_packages(change, files)), flags])
+
+
 def select_proofs(change, table, proofs):
     """解く証明の名前。None は全て。`proofs` は今のソースの全ての証明 (`crate 証明の完全な名前`)。"""
     if table is None or matches(change, TOOLCHAIN):
@@ -1039,9 +1052,7 @@ def main(argv):
             named = ["ALL" if guests is None else " ".join(sorted(guests)) for guests in native_guests(Change(base))]
             Path(out).write_text(f"native {named[0]}\nsake {named[1]}\n", encoding="utf-8", newline="\n")
         case ["flux", base]:
-            change = Change(base)
-            files = flux_files(change)
-            print("ALL" if files is None else "\n".join([" ".join(flux_packages(change, files)), " ".join(flux_flags(change, files))]))
+            print(flux_choice(Change(base)))
         case ["jobs", base]:
             import kani
             change = Change(base) if base else None

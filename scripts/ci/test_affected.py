@@ -360,6 +360,12 @@ class Others(Case):
         self.assertEqual(flags, [f"-Finclude=glob:{MENU}", "-Finclude-trusted=glob:crates/sake/src/lib.rs", "-Finclude-trusted=glob:crates/sake/tests/**",
                                  "-Finclude-trusted=glob:crates/sake-bench/**", "-Finclude-trusted=glob:crates/sake-cpu/**", "-Finclude-trusted=glob:crates/sake-guestmem/**"])
 
+    def test_flux_checks_everything_when_the_flags_do_not_fit(self):
+        self.commit({"crates/sake/Cargo.toml": "[package]\nname = \"x\"\n[package.metadata.flux]\nenabled = true\n"})
+        few = self.change({MENU: "x"})
+        self.assertEqual(affected.flux_choice(few), "\n".join(["sake", " ".join(affected.flux_flags(few, [MENU]))]))
+        self.assertEqual(affected.flux_choice(self.change({f"crates/sake/src/{'long' * 20}{n}.rs": "x" for n in range(1300)})), "ALL")
+
     def test_flux_checks_only_the_tables_whose_generator_changed(self):
         script, fold, emit = "crates/sake/build.rs", "crates/sake/build/fold.rs", "crates/sake/build/emit.rs"
         source = """#[path = "build/fold.rs"]
