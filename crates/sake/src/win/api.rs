@@ -1,7 +1,7 @@
 //! 実装している Win32 の関数の表と、表の行の型。
 //!
 //! 一つの関数は、DLL のモジュール (`kernel32/`・`user32/`…) の表 `APIS` の一行と、引数を固定長の配列で
-//! 受け取る処理の関数からなる。表は DLL ごとに `win/<DLL>/mod.rs` の `TABLES` に並べ、[`Dll::tables`] で引く。
+//! 受け取る処理の関数からなる。表は DLL ごとに `win/<DLL>/mod.rs` の `TABLES` に並べ、[`crate::win::leaf::Leaves::tables`] で引く。
 //! 引数の数は処理の関数の型 (crate::win::ctx の Handle) から決まるので、表の数と処理が食い違うことはない。各関数の契約
 //! (扱う使い方、返す値とエラー、扱わない使い方) は `docs/apis.toml` の台帳が持ち、sake-lint が
 //! 表と台帳の一致を確かめる。
@@ -293,7 +293,7 @@ impl Dll {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない (決まった表を返すだけ)
     #[flux_rs::spec(fn(Self) -> &[&[Api]])]
-    pub fn tables(self) -> &'static [&'static [Api]] {
+    pub(crate) fn builtin_tables(self) -> &'static [&'static [Api]] {
         match self {
             Dll::Advapi32 => &super::advapi32::TABLES,
             Dll::Avrt => &super::avrt::TABLES,
@@ -317,7 +317,7 @@ impl Dll {
             Dll::Dwrite => &super::dwrite::TABLES,
             Dll::Gdi32 => &super::gdi32::TABLES,
             Dll::Hid => &super::hid::TABLES,
-            Dll::Gdiplus => &super::gdiplus::TABLES,
+            Dll::Gdiplus => &[],
             Dll::Kernel32 => &super::kernel32::TABLES,
             Dll::Mpr => &super::mpr::TABLES,
             Dll::Msimg32 => &super::msimg32::TABLES,
@@ -505,7 +505,7 @@ pub(crate) use first_use;
 /// - 後: `module` の表にある、その名前の関数 @test(every_api_is_found_where_the_tables_put_it)
 #[must_use]
 pub fn find(module: Dll, name: &str) -> Option<&'static Api> {
-    module.tables().iter().find_map(|apis| apis.iter().find(|spec| spec.name == name))
+    module.builtin_tables().iter().find_map(|apis| apis.iter().find(|spec| spec.name == name))
 }
 
 /// Windows の export に名前の無い序数の関数 (モジュール、序数、互換層での名前)。名前のある序数は、測った表
@@ -520,21 +520,21 @@ pub static ORDINALS: &[(Dll, u16, &str)] = &[
     (Dll::Xinput1_4, 100, "XInputGetStateEx"),
 ];
 
-/// import の記号 (名前か序数) の関数。
+/// `module` の表 `tables` の、import の記号 (名前か序数) の関数 ([`crate::win::leaf::Leaves::find_symbol`] の中身)。
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: 名前なら [`find`]、序数なら Windows の export のその序数の名前 (名前の無い序数は [`ORDINALS`] の名前) の [`find`]。無ければ `None` @test(every_ordinal_names_an_api) @test(sake::guests olepicture::the_default_host_matches_windows)
-#[must_use]
-pub fn find_symbol(module: Dll, symbol: &crate::pe::Symbol) -> Option<&'static Api> {
+/// - 後: 名前なら表のその名前の関数、序数なら Windows の export のその序数の名前 (名前の無い序数は [`ORDINALS`] の名前) の関数。無ければ `None` @test(every_ordinal_names_an_api) @test(sake::guests olepicture::the_default_host_matches_windows)
+pub(crate) fn find_symbol_in(tables: &'static [&'static [Api]], module: Dll, symbol: &crate::pe::Symbol) -> Option<&'static Api> {
+    let find = |name: &str| tables.iter().find_map(|apis| apis.iter().find(|spec| spec.name == name));
     match symbol {
-        crate::pe::Symbol::Name(name) => find(module, name),
+        crate::pe::Symbol::Name(name) => find(name),
         crate::pe::Symbol::Ordinal(ordinal) => {
             if let Some(crate::win::exports::Exported::Named(name)) = crate::win::exports::by_ordinal(module.name(), *ordinal) {
-                return find(module, name);
+                return find(name);
             }
             let (_, _, name) = ORDINALS.iter().find(|(owner, number, _)| *owner == module && number == ordinal)?;
-            find(module, name)
+            find(name)
         }
     }
 }
@@ -546,7 +546,7 @@ pub fn find_symbol(module: Dll, symbol: &crate::pe::Symbol) -> Option<&'static A
 #[must_use]
 pub fn module(module: Dll) -> Vec<&'static Api> {
     let mut found: Vec<&'static Api> = Vec::new();
-    for apis in module.tables() {
+    for apis in module.builtin_tables() {
         found.extend(apis.iter());
     }
     found
@@ -608,11 +608,12 @@ pub(super) fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::win::leaf::Leaves;
 
     #[test]
     fn names_are_unique_within_a_module() {
         for &dll in Dll::ALL {
-            let all = module(dll);
+            let all: Vec<&Api> = Leaves::BUILTIN.tables(dll).iter().flat_map(|apis| apis.iter()).collect();
             for (index, api) in all.iter().enumerate() {
                 assert_eq!(api.module, dll, "{} は {dll:?} の表にある", api.name);
                 assert!(all.iter().skip(index.saturating_add(1)).all(|other| other.name != api.name), "{}", api.name);
@@ -625,10 +626,11 @@ mod tests {
     fn every_api_is_found_where_the_tables_put_it() {
         for &dll in Dll::ALL {
             let listed: Vec<*const Api> = module(dll).into_iter().map(core::ptr::from_ref).collect();
-            let expected: Vec<*const Api> = dll.tables().iter().flat_map(|apis| apis.iter()).map(core::ptr::from_ref).collect();
+            let expected: Vec<*const Api> = dll.builtin_tables().iter().flat_map(|apis| apis.iter()).map(core::ptr::from_ref).collect();
             assert_eq!(listed, expected, "{dll:?}");
-            for api in dll.tables().iter().flat_map(|apis| apis.iter()) {
-                assert!(find(dll, api.name).is_some_and(|got| core::ptr::eq(got, api)), "{}", api.name);
+            for api in Leaves::BUILTIN.tables(dll).iter().flat_map(|apis| apis.iter()) {
+                let symbol = crate::pe::Symbol::Name(api.name.to_owned());
+                assert!(Leaves::BUILTIN.find_symbol(dll, &symbol).is_some_and(|got| core::ptr::eq(got, api)), "{}", api.name);
             }
         }
         assert!(find(Dll::Kernel32, "NoSuchFunction").is_none());
@@ -639,16 +641,16 @@ mod tests {
     fn every_ordinal_names_an_api() {
         use crate::win::exports::{Exported, by_ordinal};
         for &(module, ordinal, name) in ORDINALS {
-            assert_eq!(find_symbol(module, &crate::pe::Symbol::Ordinal(ordinal)), find(module, name), "{module:?} #{ordinal}");
+            assert_eq!(Leaves::BUILTIN.find_symbol(module, &crate::pe::Symbol::Ordinal(ordinal)), find(module, name), "{module:?} #{ordinal}");
             assert!(find(module, name).is_some(), "{module:?}!{name}");
             // 測った DLL の名前のある序数と無い序数は、手で書く表に置かない。
             assert!(matches!(by_ordinal(module.name(), ordinal), None | Some(Exported::Nameless)), "{module:?} #{ordinal}");
         }
         for (module, ordinal, name) in [(Dll::Comctl32, 17, "InitCommonControls"), (Dll::Dsound, 11, "DirectSoundCreate8"), (Dll::Oleaut32, 418, "OleLoadPicture"), (Dll::Ws2_32, 115, "WSAStartup")] {
             assert!(find(module, name).is_some(), "{module:?}!{name}");
-            assert_eq!(find_symbol(module, &crate::pe::Symbol::Ordinal(ordinal)), find(module, name), "{module:?} #{ordinal}");
+            assert_eq!(Leaves::BUILTIN.find_symbol(module, &crate::pe::Symbol::Ordinal(ordinal)), find(module, name), "{module:?} #{ordinal}");
         }
-        assert!(find_symbol(Dll::Oleaut32, &crate::pe::Symbol::Ordinal(1)).is_none());
+        assert!(Leaves::BUILTIN.find_symbol(Dll::Oleaut32, &crate::pe::Symbol::Ordinal(1)).is_none());
     }
 
     #[test]
@@ -660,7 +662,7 @@ mod tests {
                 assert_eq!(Dll::named(&spelled), Some(dll), "{spelled}");
             }
             let interfaces = crate::win::ole32::com::INTERFACES.iter().any(|interface| interface.module == dll);
-            assert!(!module(dll).is_empty() || interfaces, "{name} の関数もインターフェイスも表に無い");
+            assert!(!Leaves::BUILTIN.tables(dll).is_empty() || interfaces, "{name} の関数もインターフェイスも表に無い");
         }
         for other in ["", ".dll", "msvcrt", "kernel32.ocx", "kernel32.dl", "kernel32.dll.dll"] {
             assert_eq!(Dll::named(other), None, "{other}");

@@ -17,6 +17,8 @@ pub struct Options {
     pub code_page: CodePage,
     /// 画面の大きさ (ゲストの GetSystemMetrics・EnumDisplaySettingsA とデスクトップの長方形が見る)。
     pub screen: Screen,
+    /// 組み込む葉の DLL。
+    pub leaves: crate::win::leaf::Leaves,
 }
 
 /// ゲストから見える画面の、始めの大きさ。Windows 実機で測った大きさだけがある (guest/screenhd.golden・screen800.golden)。
@@ -182,7 +184,7 @@ impl Speakers {
 
 impl Default for Options {
     fn default() -> Options {
-        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT, speakers: Speakers::Virtual, code_page: CodePage::Japanese, screen: Screen::Xga }
+        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT, speakers: Speakers::Virtual, code_page: CodePage::Japanese, screen: Screen::Xga, leaves: crate::win::leaf::Leaves::BUILTIN }
     }
 }
 
