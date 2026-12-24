@@ -17,4 +17,4 @@
 - 🟡 Linux i386（静的リンクの、標準入出力だけを使うコマンド。`sake linux`）
 - 🔴 Windows x64 / ARM のゲスト実行
 
-[Windows 実機比較](scripts/ci/windows.sh)
+[Windows 実機比較](crates/sake-guestbuild/src/bin/native-guest.rs)

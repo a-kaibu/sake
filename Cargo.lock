@@ -939,15 +939,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sake-rawread-ci"
-version = "0.1.0"
-dependencies = [
- "sake",
- "sake-host-native",
- "sake-testkit",
-]
-
-[[package]]
 name = "sake-runner"
 version = "0.1.0"
 dependencies = [

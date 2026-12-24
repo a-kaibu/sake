@@ -82,7 +82,7 @@ pub(super) enum Answer {
 /// # 契約
 /// - 拒む: TOKEN_QUERY の無い権利、昇格の種類と昇格したかと整合性の水準の他の種類は (測っていない) `None`
 /// - 後: 要る大きさに足りなければ [`Answer::Short`]、他は上げていなければ昇格の種類 3・昇格したか 0 (guest/token.golden)・水準 0x2000
-///   (guest/tokenlevel.golden)、上げていれば 2・1 (guest/runas.golden の child)・0x3000 (scripts/ci/windows-2025/tokenlevel.diff) @kani(advapi_token_answer) @test(sake::guests token::the_default_host_matches_windows) @test(sake::guests runas::the_default_host_matches_windows)
+///   (guest/tokenlevel.golden)、上げていれば 2・1 (guest/runas.golden の child)・0x3000 (guest/windows-2025/tokenlevel.diff) @kani(advapi_token_answer) @test(sake::guests token::the_default_host_matches_windows) @test(sake::guests runas::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (比べるだけ)
 pub(super) const fn token_answer(access: u32, class: u32, length: u32, elevated: bool) -> Option<Answer> {
