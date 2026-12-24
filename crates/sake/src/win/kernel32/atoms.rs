@@ -19,7 +19,7 @@
 #[cfg(kani)]
 mod proofs;
 
-use crate::win::args::{DataLength, TypedArg};
+use crate::win::args::{DataLength, Scalar};
 use crate::win::cases::Kernel32Case;
 use kome::ProcessId;
 use crate::win::abi::{self, Guest};
@@ -38,21 +38,21 @@ use crate::win::kernel32::needs::module_named;
 
 /// アトムの関数。
 pub static APIS: [Api; 15] = [
-    api!(Kernel32, "AddAtomA", typed add_atom_a),
-    api!(Kernel32, "AddAtomW", typed add_atom_w),
-    api!(Kernel32, "DeleteAtom", typed delete_atom),
-    api!(Kernel32, "FindAtomA", typed find_atom_a),
-    api!(Kernel32, "FindAtomW", typed find_atom_w),
-    api!(Kernel32, "GetAtomNameA", typed get_atom_name_a),
-    api!(Kernel32, "GetAtomNameW", typed get_atom_name_w),
-    api!(Kernel32, "GlobalAddAtomA", typed global_add_atom_a),
-    api!(Kernel32, "GlobalAddAtomW", typed global_add_atom_w),
-    api!(Kernel32, "GlobalDeleteAtom", typed global_delete_atom),
-    api!(Kernel32, "GlobalFindAtomA", typed global_find_atom_a),
-    api!(Kernel32, "GlobalFindAtomW", typed global_find_atom_w),
-    api!(Kernel32, "GlobalGetAtomNameA", typed global_get_atom_name_a),
-    api!(Kernel32, "GlobalGetAtomNameW", typed global_get_atom_name_w),
-    api!(Kernel32, "InitAtomTable", typed init_atom_table),
+    api!(Kernel32, "AddAtomA", add_atom_a),
+    api!(Kernel32, "AddAtomW", add_atom_w),
+    api!(Kernel32, "DeleteAtom", delete_atom),
+    api!(Kernel32, "FindAtomA", find_atom_a),
+    api!(Kernel32, "FindAtomW", find_atom_w),
+    api!(Kernel32, "GetAtomNameA", get_atom_name_a),
+    api!(Kernel32, "GetAtomNameW", get_atom_name_w),
+    api!(Kernel32, "GlobalAddAtomA", global_add_atom_a),
+    api!(Kernel32, "GlobalAddAtomW", global_add_atom_w),
+    api!(Kernel32, "GlobalDeleteAtom", global_delete_atom),
+    api!(Kernel32, "GlobalFindAtomA", global_find_atom_a),
+    api!(Kernel32, "GlobalFindAtomW", global_find_atom_w),
+    api!(Kernel32, "GlobalGetAtomNameA", global_get_atom_name_a),
+    api!(Kernel32, "GlobalGetAtomNameW", global_get_atom_name_w),
+    api!(Kernel32, "InitAtomTable", init_atom_table),
 ];
 
 /// 最初の名前のアトム (MAXINTATOM)。
@@ -82,12 +82,11 @@ struct Entry {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Atom(u16);
 
-impl TypedArg for Atom {}
 
 impl FromArg for Atom {
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     fn from_arg(raw: u32) -> Self {
-        Self(u16::from_arg(raw))
+        Self(u16::from_scalar(raw))
     }
 }
 

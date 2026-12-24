@@ -86,7 +86,7 @@ pub(in crate::win::gdi32) fn frame_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn, bru
     if matches!(brush, Brush::Hollow) {
         return Err(unsupported(API, Gdi32Case::RopWithHollowBrush));
     }
-    for area in region_device_areas(&target.dc, &frame_of(region, i64::from(w.0.cast_signed()), i64::from(h.0.cast_signed())))? {
+    for area in region_device_areas(&target.dc, &frame_of(region, i64::from(w.0), i64::from(h.0)))? {
         fill(ctx, API, &target, area, brush, PATCOPY)?;
     }
     Ok(Reply::Return(1))

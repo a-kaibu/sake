@@ -22,8 +22,8 @@ use crate::win::kernel32::Kernel32;
 
 /// コードページが使えるかの関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "IsValidCodePage", typed is_valid_code_page),
-    api!(Kernel32, "IsValidLocale", typed is_valid_locale),
+    api!(Kernel32, "IsValidCodePage", is_valid_code_page),
+    api!(Kernel32, "IsValidLocale", is_valid_locale),
 ];
 
 /// 測ったコードページの番号と、IsValidCodePage の答え (番号の小さい順)。

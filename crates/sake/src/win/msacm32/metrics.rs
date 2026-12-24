@@ -14,7 +14,7 @@ use crate::win::error::WinError;
 mod proofs;
 
 /// 数の関数。
-pub static APIS: [Api; 1] = [api!(Msacm32, "acmMetrics", typed acm_metrics)];
+pub static APIS: [Api; 1] = [api!(Msacm32, "acmMetrics", acm_metrics)];
 
 /// ACM_METRIC_DRIVER_PRIORITY。
 const PRIORITY: u32 = 101;

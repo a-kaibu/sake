@@ -23,8 +23,8 @@ use super::names::NamePage;
 
 /// 8.3 の名前を調べる関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "CheckNameLegalDOS8Dot3A", typed check_name_legal_a),
-    api!(Kernel32, "CheckNameLegalDOS8Dot3W", typed check_name_legal_w),
+    api!(Kernel32, "CheckNameLegalDOS8Dot3A", check_name_legal_a),
+    api!(Kernel32, "CheckNameLegalDOS8Dot3W", check_name_legal_w),
 ];
 
 include!(concat!(env!("OUT_DIR"), "/oem_upper_table.rs"));

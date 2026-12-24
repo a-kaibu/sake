@@ -41,9 +41,9 @@ mod proofs;
 
 /// 駆動部を足す関数と外す関数。
 pub static APIS: [Api; 3] = [
-    api!(Msacm32, "acmDriverAddA", typed acm_driver_add_a, loads Unmeasured),
-    api!(Msacm32, "acmDriverAddW", typed acm_driver_add_w, loads Unmeasured),
-    api!(Msacm32, "acmDriverRemove", typed acm_driver_remove),
+    api!(Msacm32, "acmDriverAddA", acm_driver_add_a, loads Unmeasured),
+    api!(Msacm32, "acmDriverAddW", acm_driver_add_w, loads Unmeasured),
+    api!(Msacm32, "acmDriverRemove", acm_driver_remove),
 ];
 
 /// ACMDRIVERDETAILS_SUPPORTF_LOCAL。

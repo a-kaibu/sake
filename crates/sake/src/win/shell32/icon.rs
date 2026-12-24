@@ -21,7 +21,7 @@ mod proofs;
 
 /// アイコンを取り出す関数。
 pub static APIS: [Api; 1] = [
-    api!(Shell32, "ExtractIconA", typed extract_icon_a),
+    api!(Shell32, "ExtractIconA", extract_icon_a),
 ];
 
 /// MAX_PATH。

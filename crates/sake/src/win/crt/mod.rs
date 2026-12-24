@@ -354,10 +354,10 @@ static CASES: [Case; 79] = [
 const LIMIT: usize = 256;
 
 /// C のランタイムが渡した関数と使い方の組を読み、[`CASES`] の同じ組の文字で止める。
-#[flux_rs::spec(fn(&mut Ctx<Crt>, (u32, u32)) -> Result<Reply, End>)]
-fn crt_unsupported(ctx: &mut Ctx<'_, '_, Crt>, (api, case): (u32, u32)) -> Result<Reply, End> {
-    let mut read = |addr: u32| -> Result<Vec<u8>, End> {
-        abi::read_c_string(ctx.process(), ctx.env(), Va::new(addr), LIMIT).or_fault()?
+#[flux_rs::spec(fn(&mut Ctx<Crt>, (Va, Va)) -> Result<Reply, End>)]
+fn crt_unsupported(ctx: &mut Ctx<'_, '_, Crt>, (api, case): (Va, Va)) -> Result<Reply, End> {
+    let mut read = |addr: Va| -> Result<Vec<u8>, End> {
+        abi::read_c_string(ctx.process(), ctx.env(), addr, LIMIT).or_fault()?
             .ok()
             .flatten()
             .ok_or(state("C のランタイムの扱わない使い方を読めない"))

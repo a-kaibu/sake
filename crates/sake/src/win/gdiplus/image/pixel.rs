@@ -16,8 +16,8 @@ use crate::win::gdiplus::status::Status;
 
 /// 画素の関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdiplus, "GdipBitmapGetPixel", typed get_pixel),
-    api!(Gdiplus, "GdipBitmapSetPixel", typed put_pixel),
+    api!(Gdiplus, "GdipBitmapGetPixel", get_pixel),
+    api!(Gdiplus, "GdipBitmapSetPixel", put_pixel),
 ];
 
 /// 画素 (`x`, `y`) を含むバイトを読む。
@@ -59,7 +59,7 @@ fn get_pixel(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, x, y, out): (GpImage, Coor
         Ok(sheet) => (sheet.plane, if sheet.plane.format.indexed() { sheet.palette.clone() } else { Palette::default() }),
         Err(status) => return Ok(status.reply()),
     };
-    let (_, index, bytes) = match pixel_bytes(ctx, &plane, (x.0, y.0))? {
+    let (_, index, bytes) = match pixel_bytes(ctx, &plane, (x.0.cast_unsigned(), y.0.cast_unsigned()))? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
@@ -90,7 +90,7 @@ fn put_pixel(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, x, y, color): (GpImage, Co
     }
     let plane = sheet.plane;
     let Some(value) = convert::value_of(plane.format, color.0.to_le_bytes(), |color| sheet.palette.nearest(plane.format, color)) else { return Ok(Status::InvalidParameter.reply()) };
-    let (at, index, mut bytes) = match pixel_bytes(ctx, &plane, (x.0, y.0))? {
+    let (at, index, mut bytes) = match pixel_bytes(ctx, &plane, (x.0.cast_unsigned(), y.0.cast_unsigned()))? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };

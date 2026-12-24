@@ -24,8 +24,8 @@ use crate::win::{Reply, state};
 
 /// ハンドルを写す関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "DuplicateHandle", typed duplicate_handle),
-    api!(Kernel32, "GetHandleInformation", typed get_handle_information),
+    api!(Kernel32, "DuplicateHandle", duplicate_handle),
+    api!(Kernel32, "GetHandleInformation", get_handle_information),
 ];
 
 /// DUPLICATE_CLOSE_SOURCE。

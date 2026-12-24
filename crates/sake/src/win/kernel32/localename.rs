@@ -32,10 +32,10 @@ use crate::win::kernel32::Kernel32;
 
 /// 地域の名前の関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "GetUserDefaultLocaleName", typed get_user_default_locale_name),
-    api!(Kernel32, "EnumSystemLocalesEx", typed enum_system_locales_ex),
-    api!(Kernel32, "GetLocaleInfoEx", typed get_locale_info_ex),
-    api!(Kernel32, "GetLocaleInfoW", typed get_locale_info_w),
+    api!(Kernel32, "GetUserDefaultLocaleName", get_user_default_locale_name),
+    api!(Kernel32, "EnumSystemLocalesEx", enum_system_locales_ex),
+    api!(Kernel32, "GetLocaleInfoEx", get_locale_info_ex),
+    api!(Kernel32, "GetLocaleInfoW", get_locale_info_w),
 ];
 
 mod table;

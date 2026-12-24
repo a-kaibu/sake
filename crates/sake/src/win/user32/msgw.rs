@@ -17,12 +17,12 @@ use super::{Encoding, User};
 
 /// W 版のメッセージの関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "SendMessageW", typed send_message_w),
-    api!(User32, "PostMessageW", typed post_message_w),
-    api!(User32, "PostThreadMessageW", typed post_thread_message_w),
-    api!(User32, "PeekMessageW", typed peek_message_w),
-    api!(User32, "GetMessageW", typed get_message_w),
-    api!(User32, "DispatchMessageW", typed dispatch_message_w),
+    api!(User32, "SendMessageW", send_message_w),
+    api!(User32, "PostMessageW", post_message_w),
+    api!(User32, "PostThreadMessageW", post_thread_message_w),
+    api!(User32, "PeekMessageW", peek_message_w),
+    api!(User32, "GetMessageW", get_message_w),
+    api!(User32, "DispatchMessageW", dispatch_message_w),
 ];
 
 /// # 契約

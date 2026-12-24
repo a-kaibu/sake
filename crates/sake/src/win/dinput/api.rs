@@ -16,8 +16,8 @@ use crate::win::dinput8::ids::wanted_face;
 
 /// 実装している dinput の関数。
 pub static APIS: [Api; 2] = [
-    api!(Dinput, "DirectInputCreateA", typed direct_input_create_a),
-    api!(Dinput, "DirectInputCreateEx", typed direct_input_create_ex),
+    api!(Dinput, "DirectInputCreateA", direct_input_create_a),
+    api!(Dinput, "DirectInputCreateEx", direct_input_create_ex),
 ];
 
 /// DirectInputCreateA — IDirectInputA を作る。

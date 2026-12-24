@@ -18,8 +18,8 @@ use super::Shlwapi;
 
 /// 種類を答える関数。
 pub static APIS: [Api; 2] = [
-    api!(Shlwapi, "DllGetVersion", typed dll_get_version),
-    api!(Shlwapi, "IsOS", typed is_os),
+    api!(Shlwapi, "DllGetVersion", dll_get_version),
+    api!(Shlwapi, "IsOS", is_os),
 ];
 
 /// shlwapi.dll の版 (808 の Windows 11)。

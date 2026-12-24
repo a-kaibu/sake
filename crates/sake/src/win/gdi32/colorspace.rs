@@ -26,13 +26,13 @@ use kome::Resource;
 
 /// 色空間の関数。
 pub static APIS: [Api; 7] = [
-    api!(Gdi32, "CreateColorSpaceA", typed create_color_space_a),
-    api!(Gdi32, "CreateColorSpaceW", typed create_color_space_w),
-    api!(Gdi32, "GetColorSpace", typed get_color_space),
-    api!(Gdi32, "SetColorSpace", typed set_color_space),
-    api!(Gdi32, "GetLogColorSpaceA", typed get_log_color_space_a),
-    api!(Gdi32, "GetLogColorSpaceW", typed get_log_color_space_w),
-    api!(Gdi32, "DeleteColorSpace", typed delete_color_space),
+    api!(Gdi32, "CreateColorSpaceA", create_color_space_a),
+    api!(Gdi32, "CreateColorSpaceW", create_color_space_w),
+    api!(Gdi32, "GetColorSpace", get_color_space),
+    api!(Gdi32, "SetColorSpace", set_color_space),
+    api!(Gdi32, "GetLogColorSpaceA", get_log_color_space_a),
+    api!(Gdi32, "GetLogColorSpaceW", get_log_color_space_w),
+    api!(Gdi32, "DeleteColorSpace", delete_color_space),
 ];
 
 /// LCS_SIGNATURE ("PSOC") と版。

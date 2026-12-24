@@ -28,8 +28,8 @@ use super::{Blend, List, list_of};
 
 /// 画像を描く関数。
 pub static APIS: [Api; 2] = [
-    api!(Comctl32, "ImageList_Draw", typed image_list_draw),
-    api!(Comctl32, "ImageList_DrawEx", typed image_list_draw_ex),
+    api!(Comctl32, "ImageList_Draw", image_list_draw),
+    api!(Comctl32, "ImageList_DrawEx", image_list_draw_ex),
 ];
 
 /// 並びの背景の色・選んだ項目の色を使う印。
@@ -484,7 +484,7 @@ fn canvas_of(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, picture: Pictur
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Index, Hdc, Coord, Coord, Flags)) -> Result<Reply, End>)]
 fn image_list_draw(ctx: &mut Ctx<'_, '_, Comctl32>, (list, index, dc, x, y, style): (ImageList, Index, Hdc, Coord, Coord, Flags)) -> Result<Reply, End> {
-    draw(ctx, "ImageList_Draw", list.0, Job { index: index.0, dc: dc.0, at: (x.0.cast_signed(), y.0.cast_signed()), size: (0, 0), back: CLR_DEFAULT, fore: CLR_DEFAULT, style: style.0 })
+    draw(ctx, "ImageList_Draw", list.0, Job { index: index.0, dc: dc.0, at: (x.0, y.0), size: (0, 0), back: CLR_DEFAULT, fore: CLR_DEFAULT, style: style.0 })
 }
 
 /// `ImageList_DrawEx(並び, 番号, DC, x, y, 幅, 高さ, 背景の色, 前の色, 印)`。
@@ -498,5 +498,5 @@ fn image_list_draw(ctx: &mut Ctx<'_, '_, Comctl32>, (list, index, dc, x, y, styl
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Index, Hdc, Coord, Coord, Extent, Extent, Color, Color, Flags)) -> Result<Reply, End>)]
 fn image_list_draw_ex(ctx: &mut Ctx<'_, '_, Comctl32>, (list, index, dc, x, y, width, height, back, fore, style): (ImageList, Index, Hdc, Coord, Coord, Extent, Extent, Color, Color, Flags)) -> Result<Reply, End> {
-    draw(ctx, "ImageList_DrawEx", list.0, Job { index: index.0, dc: dc.0, at: (x.0.cast_signed(), y.0.cast_signed()), size: (width.0, height.0), back: back.0, fore: fore.0, style: style.0 })
+    draw(ctx, "ImageList_DrawEx", list.0, Job { index: index.0, dc: dc.0, at: (x.0, y.0), size: (width.0.cast_unsigned(), height.0.cast_unsigned()), back: back.0, fore: fore.0, style: style.0 })
 }

@@ -23,17 +23,17 @@ use crate::win::{Env, Pending, Reply, Windows, state};
 
 /// 実装している winmm の関数。
 pub static APIS: [Api; 11] = [
-    api!(Winmm, "waveInGetNumDevs", typed wave_in_get_num_devs, loads WaveDevices),
-    api!(Winmm, "waveOutGetNumDevs", typed wave_out_get_num_devs, loads WaveDevices),
-    api!(Winmm, "waveOutOpen", typed wave_out_open, loads Unmeasured),
-    api!(Winmm, "waveOutClose", typed wave_out_close),
-    api!(Winmm, "waveOutPrepareHeader", typed wave_out_prepare_header),
-    api!(Winmm, "waveOutUnprepareHeader", typed wave_out_unprepare_header),
-    api!(Winmm, "waveOutWrite", typed wave_out_write),
-    api!(Winmm, "waveOutPause", typed wave_out_pause),
-    api!(Winmm, "waveOutRestart", typed wave_out_restart),
-    api!(Winmm, "waveOutReset", typed wave_out_reset),
-    api!(Winmm, "waveOutGetPosition", typed wave_out_get_position),
+    api!(Winmm, "waveInGetNumDevs", wave_in_get_num_devs, loads WaveDevices),
+    api!(Winmm, "waveOutGetNumDevs", wave_out_get_num_devs, loads WaveDevices),
+    api!(Winmm, "waveOutOpen", wave_out_open, loads Unmeasured),
+    api!(Winmm, "waveOutClose", wave_out_close),
+    api!(Winmm, "waveOutPrepareHeader", wave_out_prepare_header),
+    api!(Winmm, "waveOutUnprepareHeader", wave_out_unprepare_header),
+    api!(Winmm, "waveOutWrite", wave_out_write),
+    api!(Winmm, "waveOutPause", wave_out_pause),
+    api!(Winmm, "waveOutRestart", wave_out_restart),
+    api!(Winmm, "waveOutReset", wave_out_reset),
+    api!(Winmm, "waveOutGetPosition", wave_out_get_position),
 ];
 
 /// MMSYSERR_* と WAVERR_*。

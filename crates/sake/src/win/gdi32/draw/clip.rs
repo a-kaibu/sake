@@ -40,13 +40,13 @@ pub(super) fn set_origin(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, which: O
 /// ビューポートの原点を変える (`set_origin`)。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn set_viewport_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
-    set_origin(ctx, "SetViewportOrgEx", Origin::Viewport, [dc.0, x.0, y.0, old.get()])
+    set_origin(ctx, "SetViewportOrgEx", Origin::Viewport, [dc.0, x.0.cast_unsigned(), y.0.cast_unsigned(), old.get()])
 }
 
 /// ウィンドウの原点を変える (`set_origin`)。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn set_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
-    set_origin(ctx, "SetWindowOrgEx", Origin::Window, [dc.0, x.0, y.0, old.get()])
+    set_origin(ctx, "SetWindowOrgEx", Origin::Window, [dc.0, x.0.cast_unsigned(), y.0.cast_unsigned(), old.get()])
 }
 
 /// 原点の POINT のバイト列。
@@ -89,7 +89,7 @@ pub(super) fn clip_rect(dc: &DcState, [x0, y0, x1, y1]: [i32; 4]) -> Area {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn intersect_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     let current = dc_ref_of(ctx.dll(), "IntersectClipRect", dc.0)?;
-    let rect = clip_rect(current, [left.0, top.0, right.0, bottom.0].map(u32::cast_signed));
+    let rect = clip_rect(current, [left.0, top.0, right.0, bottom.0]);
     // kikizake GDI.CLIP.AGAIN — 戻り値には更新前の clip の形も効く。
     let (clip, code) = if let Some(old) = &current.clip {
         let clip = clip_to_rect(old, rect);
@@ -120,7 +120,7 @@ pub(in crate::win::gdi32) fn pt_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): 
         return Ok(Reply::Return(0xffff_ffff));
     }
     let (current, _, region) = visible(ctx, API, dc.0)?;
-    let (px, py) = current.device(x.0.cast_signed(), y.0.cast_signed());
+    let (px, py) = current.device(x.0, y.0);
     let inside = region.contains(px, py);
     Ok(Reply::Return(u32::from(inside)))
 }
@@ -154,7 +154,7 @@ pub(in crate::win::gdi32) fn offset_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x,
         return Ok(Reply::Return(0));
     }
     let Some(clip) = &dc_ref_of(ctx.dll(), API, dc.0)?.clip else { return Ok(Reply::Return(SIMPLEREGION)) };
-    let moved = clip.offset(i64::from(x.0.cast_signed()), i64::from(y.0.cast_signed()));
+    let moved = clip.offset(i64::from(x.0), i64::from(y.0));
     let code = complexity(&moved);
     ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.clip = Some(moved);
     Ok(Reply::Return(code))
@@ -170,7 +170,7 @@ pub(in crate::win::gdi32) fn exclude_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, 
         return Ok(Reply::Return(0));
     }
     let current = dc_ref_of(ctx.dll(), API, dc.0)?;
-    let rect = clip_rect(current, [left.0, top.0, right.0, bottom.0].map(u32::cast_signed));
+    let rect = clip_rect(current, [left.0, top.0, right.0, bottom.0]);
     // 抜くのは clip そのもの。面で切るのは表示や照会のときだけ。
     let region = match &current.clip {
         Some(clip) => combine_scanline(clip.areas(), &[rect], Mode::Diff),

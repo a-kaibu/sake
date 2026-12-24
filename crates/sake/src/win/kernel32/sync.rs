@@ -7,7 +7,7 @@
 //! セクションごとの自動で戻る合図 (待つスレッドを起こす) だけ。抜けるスレッドは待つスレッドがあれば一つを
 //! 起こし、起きたスレッドは入り直す (Windows と同じく、起こしたスレッドへ所有を渡さない)。
 
-use crate::win::args::{Flags, Number, TypedArg};
+use crate::win::args::{Flags, Number};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalOp, SignalSpec, WaitMode, WaitOutcome, WaitStart};
@@ -29,10 +29,10 @@ use self::shape::Shape;
 
 /// クリティカルセクションの関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "InitializeCriticalSection", typed initialize_critical_section),
-    api!(Kernel32, "InitializeCriticalSectionAndSpinCount", typed initialize_critical_section_and_spin_count),
-    api!(Kernel32, "InitializeCriticalSectionEx", typed initialize_critical_section_ex),
-    api!(Kernel32, "DeleteCriticalSection", typed delete_critical_section),
+    api!(Kernel32, "InitializeCriticalSection", initialize_critical_section),
+    api!(Kernel32, "InitializeCriticalSectionAndSpinCount", initialize_critical_section_and_spin_count),
+    api!(Kernel32, "InitializeCriticalSectionEx", initialize_critical_section_ex),
+    api!(Kernel32, "DeleteCriticalSection", delete_critical_section),
 ];
 
 /// 回る回数の欄 (既定の初期化が置く、回る回数を動的に決める印と回数)。
@@ -48,7 +48,6 @@ const SPIN_FLOOR: u32 = 100;
 #[derive(Clone, Copy)]
 pub(super) struct Spin(u32);
 
-impl TypedArg for Spin {}
 
 impl FromArg for Spin {
     /// 篩型で絞らない: 渡す回数はゲストの値で、u32 の全ての値をとる

@@ -62,17 +62,17 @@ include!(concat!(env!("OUT_DIR"), "/wic_table.rs"));
 macro_rules! info_slots {
     ($($more:expr),*) => {
         &[
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetComponentType", typed get_component_type)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetCLSID", typed get_component_clsid)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetSigningStatus", typed get_signing_status)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetAuthor", typed get_author)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetVendorGUID", typed get_vendor_guid)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetVersion", typed get_component_version)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetSpecVersion", typed get_spec_version)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetFriendlyName", typed get_friendly_name)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetComponentType", get_component_type)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetCLSID", get_component_clsid)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetSigningStatus", get_signing_status)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetAuthor", get_author)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetVendorGUID", get_vendor_guid)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetVersion", get_component_version)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetSpecVersion", get_spec_version)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetFriendlyName", get_friendly_name)),
             $($more,)*
         ]
     };
@@ -86,13 +86,13 @@ pub static IWICPIXELFORMATINFO2: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICPixelFormatInfo2",
     slots: info_slots!(
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetFormatGUID", typed get_format_guid)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetColorContext", typed get_color_context)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetBitsPerPixel", typed get_bits_per_pixel)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetChannelCount", typed get_channel_count)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetChannelMask", typed get_channel_mask)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo2::SupportsTransparency", typed supports_transparency)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo2::GetNumericRepresentation", typed get_numeric_representation))
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetFormatGUID", get_format_guid)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetColorContext", get_color_context)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetBitsPerPixel", get_bits_per_pixel)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetChannelCount", get_channel_count)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetChannelMask", get_channel_mask)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo2::SupportsTransparency", supports_transparency)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo2::GetNumericRepresentation", get_numeric_representation))
     ),
 };
 

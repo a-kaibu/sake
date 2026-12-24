@@ -47,17 +47,17 @@ use crate::guest::Va;
 
 /// レジストリのキーの関数。
 pub static APIS: [Api; 11] = [
-    api!(Advapi32, "RegOpenKeyA", typed reg_open_key_a),
-    api!(Advapi32, "RegOpenKeyExA", typed reg_open_key_ex_a),
-    api!(Advapi32, "RegOpenKeyExW", typed reg_open_key_ex_w),
-    api!(Advapi32, "RegCreateKeyExA", typed reg_create_key_ex_a),
-    api!(Advapi32, "RegCreateKeyExW", typed reg_create_key_ex_w),
-    api!(Advapi32, "RegCreateKeyW", typed reg_create_key_w),
-    api!(Advapi32, "RegCloseKey", typed reg_close_key),
-    api!(Advapi32, "RegFlushKey", typed reg_flush_key),
-    api!(Advapi32, "RegEnumKeyExA", typed reg_enum_key_ex_a),
-    api!(Advapi32, "RegDeleteKeyA", typed reg_delete_key_a),
-    api!(Advapi32, "RegDeleteKeyW", typed reg_delete_key_w),
+    api!(Advapi32, "RegOpenKeyA", reg_open_key_a),
+    api!(Advapi32, "RegOpenKeyExA", reg_open_key_ex_a),
+    api!(Advapi32, "RegOpenKeyExW", reg_open_key_ex_w),
+    api!(Advapi32, "RegCreateKeyExA", reg_create_key_ex_a),
+    api!(Advapi32, "RegCreateKeyExW", reg_create_key_ex_w),
+    api!(Advapi32, "RegCreateKeyW", reg_create_key_w),
+    api!(Advapi32, "RegCloseKey", reg_close_key),
+    api!(Advapi32, "RegFlushKey", reg_flush_key),
+    api!(Advapi32, "RegEnumKeyExA", reg_enum_key_ex_a),
+    api!(Advapi32, "RegDeleteKeyA", reg_delete_key_a),
+    api!(Advapi32, "RegDeleteKeyW", reg_delete_key_w),
 ];
 
 /// HKEY_CURRENT_USER

@@ -40,7 +40,7 @@ struct Request {
 impl Request {
     /// ExtTextOut の、文字列の他の引数から作る。
     fn new((dc, x, y): (Hdc, Coord, Coord), options: Flags, rect: Va, len: DataLength, steps: Va) -> Request {
-        Request { dc: dc.0, at: (i64::from(x.0.cast_signed()), i64::from(y.0.cast_signed())), options: options.0, rect: rect.get(), len: len.0, steps: steps.get() }
+        Request { dc: dc.0, at: (i64::from(x.0), i64::from(y.0)), options: options.0, rect: rect.get(), len: len.0, steps: steps.get() }
     }
 
     /// 選択肢の矩形と進みの列を読む。

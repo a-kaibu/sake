@@ -34,10 +34,10 @@ use super::path::terminated;
 
 /// 日付と時刻の文字列の関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "GetDateFormatA", typed get_date_format_a),
-    api!(Kernel32, "GetDateFormatW", typed get_date_format_w),
-    api!(Kernel32, "GetTimeFormatA", typed get_time_format_a),
-    api!(Kernel32, "GetTimeFormatW", typed get_time_format_w),
+    api!(Kernel32, "GetDateFormatA", get_date_format_a),
+    api!(Kernel32, "GetDateFormatW", get_date_format_w),
+    api!(Kernel32, "GetTimeFormatA", get_time_format_a),
+    api!(Kernel32, "GetTimeFormatW", get_time_format_w),
 ];
 
 /// LOCALE_USE_CP_ACP (地域のコードページの代わりに既定の ANSI コードページを使う)。

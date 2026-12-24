@@ -21,7 +21,7 @@ use crate::win::ole32::com::S_OK;
 
 /// 文字列からクラスを引く関数。
 pub static APIS: [Api; 1] = [
-    api!(Ole32, "CLSIDFromString", typed clsid_from_string),
+    api!(Ole32, "CLSIDFromString", clsid_from_string),
 ];
 
 /// CO_E_CLASSSTRING。

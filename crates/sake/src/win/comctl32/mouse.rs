@@ -11,7 +11,7 @@ use crate::win::ctx::Ctx;
 
 /// マウスの離れの追跡の関数。
 pub static APIS: [Api; 1] = [
-    api!(Comctl32, "_TrackMouseEvent", typed track_mouse_event),
+    api!(Comctl32, "_TrackMouseEvent", track_mouse_event),
 ];
 
 /// `_TrackMouseEvent(event)`。

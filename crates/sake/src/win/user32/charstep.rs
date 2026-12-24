@@ -34,12 +34,12 @@ include!(concat!(env!("OUT_DIR"), "/charpages_table.rs"));
 
 /// 文字を進む・戻る関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "CharNextA", typed char_next_a),
-    api!(User32, "CharNextExA", typed char_next_ex_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CharNextW", typed char_next_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CharPrevA", typed char_prev_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CharPrevExA", typed char_prev_ex_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CharPrevW", typed char_prev_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CharNextA", char_next_a),
+    api!(User32, "CharNextExA", char_next_ex_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CharNextW", char_next_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CharPrevA", char_prev_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CharPrevExA", char_prev_ex_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CharPrevW", char_prev_w, crate::win::api::FirstUse::CALLED),
 ];
 
 /// CP_ACP。

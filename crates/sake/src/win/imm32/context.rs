@@ -27,9 +27,9 @@ use crate::win::Reply;
 
 /// 入力文脈の関数。
 pub static APIS: [Api; 3] = [
-    api!(Imm32, "ImmGetContext", typed imm_get_context),
-    api!(Imm32, "ImmReleaseContext", typed imm_release_context),
-    api!(Imm32, "ImmAssociateContext", typed imm_associate_context),
+    api!(Imm32, "ImmGetContext", imm_get_context),
+    api!(Imm32, "ImmReleaseContext", imm_release_context),
+    api!(Imm32, "ImmAssociateContext", imm_associate_context),
 ];
 
 /// 最初に作るスレッドの既定の入力文脈の番号。

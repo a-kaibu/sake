@@ -27,7 +27,7 @@ use super::{D3dcompiler, needs, vtables};
 
 /// 反映の関数。
 pub static APIS: [Api; 1] = [
-    api!(D3dcompiler, "D3DReflect", typed d3d_reflect),
+    api!(D3dcompiler, "D3DReflect", d3d_reflect),
 ];
 
 /// E_INVALIDARG。

@@ -16,7 +16,7 @@ use crate::win::user32::monitors::PRIMARY;
 use super::api::{DD_OK, DDERR_INVALIDPARAMS, PRIMARY_NAME, primary_description};
 
 /// 表示の装置の列挙の関数。
-pub static APIS: [Api; 1] = [api!(Ddraw, "DirectDrawEnumerateExA", typed direct_draw_enumerate_ex_a)];
+pub static APIS: [Api; 1] = [api!(Ddraw, "DirectDrawEnumerateExA", direct_draw_enumerate_ex_a)];
 
 /// DDENUM_ATTACHEDSECONDARYDEVICES。
 const ATTACHED: u32 = 1;

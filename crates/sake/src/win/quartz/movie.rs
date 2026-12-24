@@ -11,6 +11,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::unsupported;
 use crate::win::cases::QuartzCase;
+use crate::win::args::{Capacity, DataLength, MovieNumber, Number};
 use crate::win::ctx::Ctx;
 use crate::win::{Reply, state};
 
@@ -36,9 +37,9 @@ const AT_CUT: u32 = 3;
 const HEADER_ROOM: usize = 140;
 
 /// 番号 `id` の動画。
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, u32) -> Result<&mut Stream, End>)]
-fn stream<'a>(ctx: &'a mut Ctx<'_, '_, Quartz>, id: u32) -> Result<&'a mut Stream, End> {
-    ctx.dll_mut().movies.streams.get_mut(&id).ok_or(state("開いていない動画の番号"))
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, MovieNumber) -> Result<&mut Stream, End>)]
+fn stream<'a>(ctx: &'a mut Ctx<'_, '_, Quartz>, id: MovieNumber) -> Result<&'a mut Stream, End> {
+    ctx.dll_mut().movies.streams.get_mut(&id.0).ok_or(state("開いていない動画の番号"))
 }
 
 /// 流せない動画で止まる。
@@ -88,9 +89,9 @@ const fn following(last: u32) -> Option<u32> {
 /// - 失敗: 変えうる ctx — 読む途中の kome の失敗
 ///
 /// 篩型で絞らない: 番地と大きさはゲストの quartz.dll が決める
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, Va, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
-fn chunk(ctx: &mut Ctx<'_, '_, Quartz>, data: Va, size: u32) -> Result<Result<Vec<u8>, Reply>, End> {
-    let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| state("動画の塊の大きさ"))?];
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, Va, DataLength) -> Result<Result<Vec<u8>, Reply>, End>)]
+fn chunk(ctx: &mut Ctx<'_, '_, Quartz>, data: Va, size: DataLength) -> Result<Result<Vec<u8>, Reply>, End> {
+    let mut bytes = vec![0u8; usize::try_from(size.0).map_err(|_| state("動画の塊の大きさ"))?];
     let read = crate::win::abi::read_into(ctx.process(), ctx.env(), data, &mut bytes);
     Ok(crate::win::abi::Guest::or_raise(read, ctx.at())?.map(|()| bytes))
 }
@@ -132,9 +133,9 @@ pub(in crate::win) fn mpeg_open(ctx: &mut Ctx<'_, '_, Quartz>, (): ()) -> Result
 /// - 失敗: 変えうる ctx — 何も変えない
 ///
 /// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win) fn mpeg_close(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (u32,)) -> Result<Reply, End> {
-    ctx.dll_mut().movies.streams.remove(&id).ok_or(state("開いていない動画の番号"))?;
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber,)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_close(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (MovieNumber,)) -> Result<Reply, End> {
+    ctx.dll_mut().movies.streams.remove(&id.0).ok_or(state("開いていない動画の番号"))?;
     Ok(Reply::Return(0))
 }
 
@@ -147,8 +148,8 @@ pub(in crate::win) fn mpeg_close(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (u32,)) -
 /// - 失敗: 変えうる ctx — 渡す途中で壊れた組に当たる
 ///
 /// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, Va, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn mpeg_feed(ctx: &mut Ctx<'_, '_, Quartz>, (id, data, size): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber, Va, DataLength)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_feed(ctx: &mut Ctx<'_, '_, Quartz>, (id, data, size): (MovieNumber, Va, DataLength)) -> Result<Reply, End> {
     let bytes = match chunk(ctx, data, size)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
@@ -166,8 +167,8 @@ pub(in crate::win) fn mpeg_feed(ctx: &mut Ctx<'_, '_, Quartz>, (id, data, size):
 /// - 失敗: 変えうる ctx — 最後の組が壊れている
 ///
 /// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win) fn mpeg_end(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber,)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_end(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (MovieNumber,)) -> Result<Reply, End> {
     stream(ctx, id)?.end().map_err(refused)?;
     Ok(Reply::Return(0))
 }
@@ -181,8 +182,8 @@ pub(in crate::win) fn mpeg_end(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (u32,)) -> 
 /// - 失敗: 変えうる ctx — 壊れた組に当たる
 ///
 /// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, Va, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn mpeg_tail(ctx: &mut Ctx<'_, '_, Quartz>, (id, data, size): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber, Va, DataLength)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_tail(ctx: &mut Ctx<'_, '_, Quartz>, (id, data, size): (MovieNumber, Va, DataLength)) -> Result<Reply, End> {
     let bytes = match chunk(ctx, data, size)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
@@ -200,8 +201,8 @@ pub(in crate::win) fn mpeg_tail(ctx: &mut Ctx<'_, '_, Quartz>, (id, data, size):
 /// - 失敗: 変えうる ctx — 何も変えない
 ///
 /// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win) fn mpeg_rewind(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber,)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_rewind(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (MovieNumber,)) -> Result<Reply, End> {
     stream(ctx, id)?.rewind().map_err(refused)?;
     Ok(Reply::Return(0))
 }
@@ -215,8 +216,8 @@ pub(in crate::win) fn mpeg_rewind(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (u32,)) 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, Va)) -> Result<Reply, End>)]
-pub(in crate::win) fn mpeg_facts(ctx: &mut Ctx<'_, '_, Quartz>, (id, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber, Va)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_facts(ctx: &mut Ctx<'_, '_, Quartz>, (id, out): (MovieNumber, Va)) -> Result<Reply, End> {
     let facts = stream(ctx, id)?.facts().map_err(refused)?;
     let (pictures, sounds) = (facts.as_ref().and_then(|facts| facts.pictures.as_ref()), facts.as_ref().and_then(|facts| facts.sounds));
     let words = [
@@ -252,8 +253,8 @@ pub(in crate::win) fn mpeg_facts(ctx: &mut Ctx<'_, '_, Quartz>, (id, out): (u32,
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win) fn mpeg_full(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber,)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_full(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (MovieNumber,)) -> Result<Reply, End> {
     Ok(Reply::Return(u32::from(stream(ctx, id)?.full())))
 }
 
@@ -266,8 +267,8 @@ pub(in crate::win) fn mpeg_full(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (u32,)) ->
 /// - 失敗: 変えうる ctx — 復号した後で書けない
 ///
 /// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, Va)) -> Result<Reply, End>)]
-pub(in crate::win) fn mpeg_decode(ctx: &mut Ctx<'_, '_, Quartz>, (id, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber, Va)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_decode(ctx: &mut Ctx<'_, '_, Quartz>, (id, out): (MovieNumber, Va)) -> Result<Reply, End> {
     let from = match made(stream(ctx, id)?.picture().map_err(refused)?) {
         Ok(from) => from,
         Err(answer) => return Ok(Reply::Return(answer)),
@@ -287,10 +288,10 @@ pub(in crate::win) fn mpeg_decode(ctx: &mut Ctx<'_, '_, Quartz>, (id, out): (u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, u32, Va)) -> Result<Reply, End>)]
-pub(in crate::win) fn mpeg_draw(ctx: &mut Ctx<'_, '_, Quartz>, (id, bits, out): (u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber, Number, Va)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_draw(ctx: &mut Ctx<'_, '_, Quartz>, (id, bits, out): (MovieNumber, Number, Va)) -> Result<Reply, End> {
     let frame = stream(ctx, id)?.frame().ok_or(state("復号した絵の無い動画"))?;
-    let pixels = pixels(frame, bits).ok_or(state("描けない画素の形"))?;
+    let pixels = pixels(frame, bits.0).ok_or(state("描けない画素の形"))?;
     Ok(match ctx.write_or_raise(out, &pixels)? {
         Ok(()) => Reply::Return(0),
         Err(reply) => reply,
@@ -306,9 +307,9 @@ pub(in crate::win) fn mpeg_draw(ctx: &mut Ctx<'_, '_, Quartz>, (id, bits, out): 
 /// - 失敗: 変えうる ctx — 復号した後で書けない
 ///
 /// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, Va, u32, Va)) -> Result<Reply, End>)]
-pub(in crate::win) fn mpeg_sound(ctx: &mut Ctx<'_, '_, Quartz>, (id, out, size, written): (u32, Va, u32, Va)) -> Result<Reply, End> {
-    let most = usize::try_from(size).map_err(|_| state("音の塊の大きさ"))?;
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber, Va, Capacity, Va)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_sound(ctx: &mut Ctx<'_, '_, Quartz>, (id, out, size, written): (MovieNumber, Va, Capacity, Va)) -> Result<Reply, End> {
+    let most = usize::try_from(size.0).map_err(|_| state("音の塊の大きさ"))?;
     let bytes = match made(stream(ctx, id)?.sound(most).map_err(refused)?) {
         Ok(bytes) => bytes,
         Err(answer) => return Ok(Reply::Return(answer)),
@@ -331,9 +332,9 @@ pub(in crate::win) fn mpeg_sound(ctx: &mut Ctx<'_, '_, Quartz>, (id, out, size, 
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 大きさと時間はゲストの quartz.dll が決める
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn mpeg_bit_rate(_: &mut Ctx<'_, '_, Quartz>, (bytes, period): (u32, u32)) -> Result<Reply, End> {
-    super::stream::bit_rate(bytes, Moment(i64::from(period))).map(Reply::Return).ok_or(state("絵の一秒のビット数"))
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (DataLength, Number)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_bit_rate(_: &mut Ctx<'_, '_, Quartz>, (bytes, period): (DataLength, Number)) -> Result<Reply, End> {
+    super::stream::bit_rate(bytes.0, Moment(i64::from(period.0))).map(Reply::Return).ok_or(state("絵の一秒のビット数"))
 }
 
 /// 絵の、一画素 `bits` ビットの形の画素。

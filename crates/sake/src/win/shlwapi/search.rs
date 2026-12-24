@@ -17,7 +17,7 @@ use super::Shlwapi;
 
 /// 対応表を引く関数。
 pub static APIS: [Api; 1] = [
-    api!(Shlwapi, "SHSearchMapInt", typed sh_search_map_int),
+    api!(Shlwapi, "SHSearchMapInt", sh_search_map_int),
 ];
 
 /// 無い鍵の答え (-1)。

@@ -37,13 +37,13 @@ use crate::win::kernel32::needs;
 
 /// 後からの読み込みの関数。
 pub static APIS: [Api; 7] = [
-    api!(Kernel32, "DisableThreadLibraryCalls", typed disable_thread_library_calls),
-    api!(Kernel32, "LoadLibraryA", typed load_library_a),
-    api!(Kernel32, "LoadLibraryW", typed load_library_w),
-    api!(Kernel32, "LoadLibraryExA", typed load_library_ex_a),
-    api!(Kernel32, "LoadLibraryExW", typed load_library_ex_w),
-    api!(Kernel32, "FreeLibrary", typed free_library),
-    api!(Kernel32, "GetProcAddress", typed get_proc_address),
+    api!(Kernel32, "DisableThreadLibraryCalls", disable_thread_library_calls),
+    api!(Kernel32, "LoadLibraryA", load_library_a),
+    api!(Kernel32, "LoadLibraryW", load_library_w),
+    api!(Kernel32, "LoadLibraryExA", load_library_ex_a),
+    api!(Kernel32, "LoadLibraryExW", load_library_ex_w),
+    api!(Kernel32, "FreeLibrary", free_library),
+    api!(Kernel32, "GetProcAddress", get_proc_address),
 ];
 
 /// 名前の長さの上限 (MAX_PATH、0 を含まない)。

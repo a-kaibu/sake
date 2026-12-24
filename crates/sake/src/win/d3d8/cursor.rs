@@ -3,7 +3,7 @@
 //! 実機 (guest/d3d8cursor.golden): 印は 32x32 の user32 のカーソルで、見せることは SetCursor で据えること、隠すことは SetCursor(NULL)。
 //! 絵は一番近いテクセルで 32x32 に写し、アルファが 0xFF の画素だけが見える。
 
-use crate::win::args::{Bool32, ComObject, Coord, Flags};
+use crate::win::args::{Pixel, Bool32, ComObject, Coord, Flags};
 use super::adapter::DISPLAY_MODE;
 use super::image::{POOL_SYSTEMMEM, Shape, Spot, load, store};
 use super::needs::{current_cursor, destroy_cursor, insert_cursor, point_at, screen, select_cursor};
@@ -81,8 +81,8 @@ fn named(ctx: &Ctx<'_, '_, D3d8>, api: &'static str, this: u32, surface: u32) ->
 /// - 失敗: 変えうる ctx — 絵を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Coord, Coord, ComObject)) -> Result<Reply, End>)]
-pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, surface): (ComObject, Coord, Coord, ComObject)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Pixel, Pixel, ComObject)) -> Result<Reply, End>)]
+pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, surface): (ComObject, Pixel, Pixel, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetCursorProperties";
     let Some(shape) = named(ctx, API, this.0, surface.0)? else { return Ok(Reply::Return(INVALIDCALL)) };
     let made = if shape.format == A8R8G8B8 {
@@ -116,7 +116,7 @@ pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, su
 pub(super) fn set_cursor_position(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, _flags): (ComObject, Coord, Coord, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetCursorPosition";
     if ctx.dll().device(API, this.0)?.cursor.is_some() {
-        point_at(ctx, (x.0.cast_signed(), y.0.cast_signed()))?;
+        point_at(ctx, (x.0, y.0))?;
     }
     Ok(Reply::Return(0))
 }

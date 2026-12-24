@@ -36,10 +36,10 @@ use super::font::{Source, face_count};
 
 /// ファイルのフォントの関数。
 pub static APIS: [Api; 4] = [
-    api!(Gdi32, "AddFontResourceExA", typed add_font_resource_ex_a),
-    api!(Gdi32, "AddFontResourceExW", typed add_font_resource_ex_w),
-    api!(Gdi32, "RemoveFontResourceExA", typed remove_font_resource_ex_a),
-    api!(Gdi32, "RemoveFontResourceExW", typed remove_font_resource_ex_w),
+    api!(Gdi32, "AddFontResourceExA", add_font_resource_ex_a),
+    api!(Gdi32, "AddFontResourceExW", add_font_resource_ex_w),
+    api!(Gdi32, "RemoveFontResourceExA", remove_font_resource_ex_a),
+    api!(Gdi32, "RemoveFontResourceExW", remove_font_resource_ex_w),
 ];
 
 /// プロセスだけの登録 (FR_PRIVATE)。

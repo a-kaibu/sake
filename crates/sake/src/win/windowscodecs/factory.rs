@@ -27,7 +27,7 @@ use crate::win::error::WinError;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, Dll, api, unsupported};
-use crate::win::args::{AccessMask, ComObject, Coord, DataLength, EnumNumber, Extent};
+use crate::win::args::{AccessMask, ComObject, DataLength, EnumNumber, Pixel, Span};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::{Interface, Slot};
 
@@ -35,27 +35,27 @@ use crate::win::ole32::com::{Interface, Slot};
 macro_rules! factory_slots {
     ($($more:literal),*) => {
         &[
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromFilename", typed create_decoder_from_filename)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromStream", typed create_decoder_from_stream)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromFilename", create_decoder_from_filename)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromStream", create_decoder_from_stream)),
             Slot::Missing("IWICImagingFactory::CreateDecoderFromFileHandle"),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateComponentInfo", typed create_component_info)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateComponentInfo", create_component_info)),
             Slot::Missing("IWICImagingFactory::CreateDecoder"),
             Slot::Missing("IWICImagingFactory::CreateEncoder"),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreatePalette", typed create_palette)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateFormatConverter", typed create_format_converter)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapScaler", typed create_bitmap_scaler)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapClipper", typed create_bitmap_clipper)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFlipRotator", typed create_bitmap_flip_rotator)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateStream", typed create_stream)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreatePalette", create_palette)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateFormatConverter", create_format_converter)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapScaler", create_bitmap_scaler)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapClipper", create_bitmap_clipper)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFlipRotator", create_bitmap_flip_rotator)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateStream", create_stream)),
             Slot::Missing("IWICImagingFactory::CreateColorContext"),
             Slot::Missing("IWICImagingFactory::CreateColorTransformer"),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmap", typed create_bitmap)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromSource", typed create_bitmap_from_source)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromSourceRect", typed create_bitmap_from_source_rect)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromMemory", typed create_bitmap_from_memory)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmap", create_bitmap)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromSource", create_bitmap_from_source)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromSourceRect", create_bitmap_from_source_rect)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromMemory", create_bitmap_from_memory)),
             Slot::Missing("IWICImagingFactory::CreateBitmapFromHBITMAP"),
             Slot::Missing("IWICImagingFactory::CreateBitmapFromHICON"),
             Slot::Missing("IWICImagingFactory::CreateComponentEnumerator"),
@@ -83,9 +83,9 @@ pub static WIC_UNKNOWN: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICUnknown",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
     ],
 };
 
@@ -285,8 +285,8 @@ fn create_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, 
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Extent, Extent, Va, EnumNumber, Va)) -> Result<Reply, End>)]
-fn create_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, format, option, out): (ComObject, Extent, Extent, Va, EnumNumber, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Span, Span, Va, EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, format, option, out): (ComObject, Span, Span, Va, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateBitmap";
     settled(factory(ctx, API, this.0).and(given(out)).and_then(|()| {
         let now = rules::cached(option.0)?;
@@ -321,8 +321,8 @@ const fn sized(width: u32, height: u32) -> Result<Size, Refusal> {
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Extent, Extent, Va, DataLength, DataLength, Va, Va)) -> Result<Reply, End>)]
-fn create_bitmap_from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, format, stride, size, data, out): (ComObject, Extent, Extent, Va, DataLength, DataLength, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Span, Span, Va, DataLength, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn create_bitmap_from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, format, stride, size, data, out): (ComObject, Span, Span, Va, DataLength, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateBitmapFromMemory";
     settled(factory(ctx, API, this.0).and(given(out)).and_then(|()| {
         write(ctx, out, &[0; 4])?;
@@ -395,8 +395,8 @@ fn from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, opti
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End>)]
-fn create_bitmap_from_source_rect(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, x, y, width, height, out): (ComObject, ComObject, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Pixel, Pixel, Span, Span, Va)) -> Result<Reply, End>)]
+fn create_bitmap_from_source_rect(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, x, y, width, height, out): (ComObject, ComObject, Pixel, Pixel, Span, Span, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateBitmapFromSourceRect";
     settled(factory(ctx, API, this.0).and(given(out)).and(given(Va::new(under.0))).and_then(|()| {
         let whole = source::outside(ctx, API, under.0)?.size;

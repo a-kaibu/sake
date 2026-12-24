@@ -26,14 +26,14 @@ mod provider;
 
 /// 暗号のサービスの関数。
 pub static APIS: [Api; 8] = [
-    api!(Advapi32, "CryptAcquireContextA", typed crypt_acquire_context_a, loads CryptProvider),
-    api!(Advapi32, "CryptAcquireContextW", typed crypt_acquire_context_w, loads CryptProvider),
-    api!(Advapi32, "CryptGenRandom", typed crypt_gen_random),
-    api!(Advapi32, "CryptReleaseContext", typed crypt_release_context),
-    api!(Advapi32, "CryptCreateHash", typed crypt_create_hash),
-    api!(Advapi32, "CryptHashData", typed crypt_hash_data),
-    api!(Advapi32, "CryptGetHashParam", typed crypt_get_hash_param),
-    api!(Advapi32, "CryptDestroyHash", typed crypt_destroy_hash),
+    api!(Advapi32, "CryptAcquireContextA", crypt_acquire_context_a, loads CryptProvider),
+    api!(Advapi32, "CryptAcquireContextW", crypt_acquire_context_w, loads CryptProvider),
+    api!(Advapi32, "CryptGenRandom", crypt_gen_random),
+    api!(Advapi32, "CryptReleaseContext", crypt_release_context),
+    api!(Advapi32, "CryptCreateHash", crypt_create_hash),
+    api!(Advapi32, "CryptHashData", crypt_hash_data),
+    api!(Advapi32, "CryptGetHashParam", crypt_get_hash_param),
+    api!(Advapi32, "CryptDestroyHash", crypt_destroy_hash),
 ];
 
 /// CryptReleaseContext の、測った 0 でない旗。

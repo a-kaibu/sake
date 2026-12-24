@@ -22,9 +22,9 @@ use crate::win::state;
 
 /// 関数の表。
 pub static APIS: [Api; 3] = [
-    api!(Windowscodecs, "WICMapGuidToShortName", typed map_guid_to_short_name),
-    api!(Windowscodecs, "WICMapSchemaToName", typed map_schema_to_name),
-    api!(Windowscodecs, "WICMapShortNameToGuid", typed map_short_name_to_guid),
+    api!(Windowscodecs, "WICMapGuidToShortName", map_guid_to_short_name),
+    api!(Windowscodecs, "WICMapSchemaToName", map_schema_to_name),
+    api!(Windowscodecs, "WICMapShortNameToGuid", map_short_name_to_guid),
 ];
 
 /// XMP の名前空間を知るメタデータの形式。

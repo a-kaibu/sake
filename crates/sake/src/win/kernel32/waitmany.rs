@@ -28,7 +28,7 @@ use crate::win::{Pending, Reply, state};
 
 /// 関数の表。
 pub static APIS: [Api; 1] = [
-    api!(Kernel32, "WaitForMultipleObjects", typed wait_for_multiple_objects),
+    api!(Kernel32, "WaitForMultipleObjects", wait_for_multiple_objects),
 ];
 
 /// 名前 (拒むとき)。

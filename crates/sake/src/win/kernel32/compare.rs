@@ -24,12 +24,12 @@ use crate::win::kernel32::Kernel32;
 
 /// 文字列を比べる関数。
 pub static APIS: [Api; 6] = [
-    api!(Kernel32, "CompareStringA", typed compare_string_a),
-    api!(Kernel32, "LCMapStringA", typed lc_map_string_a),
-    api!(Kernel32, "lstrcmpA", typed lstrcmp_a),
-    api!(Kernel32, "lstrcmpiA", typed lstrcmpi_a),
-    api!(Kernel32, "lstrcmpW", typed lstrcmp_w),
-    api!(Kernel32, "lstrcmpiW", typed lstrcmpi_w),
+    api!(Kernel32, "CompareStringA", compare_string_a),
+    api!(Kernel32, "LCMapStringA", lc_map_string_a),
+    api!(Kernel32, "lstrcmpA", lstrcmp_a),
+    api!(Kernel32, "lstrcmpiA", lstrcmpi_a),
+    api!(Kernel32, "lstrcmpW", lstrcmp_w),
+    api!(Kernel32, "lstrcmpiW", lstrcmpi_w),
 ];
 
 /// LOCALE_USER_DEFAULT。

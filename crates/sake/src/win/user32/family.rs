@@ -55,13 +55,13 @@ const _: () = assert!(core::mem::size_of::<Role>() <= 48);
 
 /// 家族の関数。
 pub static APIS: [Api; 7] = [
-    api!(User32, "GetWindow", typed get_window),
-    api!(User32, "GetDlgCtrlID", typed get_dlg_ctrl_id),
-    api!(User32, "GetClassNameA", typed get_class_name_a),
-    api!(User32, "GetClassNameW", typed get_class_name_w),
-    api!(User32, "MapWindowPoints", typed map_window_points),
-    api!(User32, "IsWindowEnabled", typed is_window_enabled),
-    api!(User32, "EnableWindow", typed enable_window),
+    api!(User32, "GetWindow", get_window),
+    api!(User32, "GetDlgCtrlID", get_dlg_ctrl_id),
+    api!(User32, "GetClassNameA", get_class_name_a),
+    api!(User32, "GetClassNameW", get_class_name_w),
+    api!(User32, "MapWindowPoints", map_window_points),
+    api!(User32, "IsWindowEnabled", is_window_enabled),
+    api!(User32, "EnableWindow", enable_window),
 ];
 
 /// WS_DISABLED。

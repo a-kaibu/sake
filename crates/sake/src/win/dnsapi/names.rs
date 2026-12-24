@@ -24,9 +24,9 @@ mod tests;
 
 /// 名前の関数。
 pub static APIS: [Api; 3] = [
-    api!(Dnsapi, "DnsNameCompare_A", typed dns_name_compare_a),
-    api!(Dnsapi, "DnsNameCompare_W", typed dns_name_compare_w),
-    api!(Dnsapi, "DnsValidateName_W", typed dns_validate_name_w),
+    api!(Dnsapi, "DnsNameCompare_A", dns_name_compare_a),
+    api!(Dnsapi, "DnsNameCompare_W", dns_name_compare_w),
+    api!(Dnsapi, "DnsValidateName_W", dns_validate_name_w),
 ];
 
 /// 読む名前の長さの上限 (終わりの 0 を含む)。

@@ -26,10 +26,10 @@ use crate::win::Reply;
 
 /// SID とトークンの関数。
 pub static APIS: [Api; 4] = [
-    api!(Advapi32, "AllocateAndInitializeSid", typed allocate_and_initialize_sid),
-    api!(Advapi32, "CheckTokenMembership", typed check_token_membership),
-    api!(Advapi32, "FreeSid", typed free_sid),
-    api!(Advapi32, "GetSidSubAuthority", typed get_sid_sub_authority),
+    api!(Advapi32, "AllocateAndInitializeSid", allocate_and_initialize_sid),
+    api!(Advapi32, "CheckTokenMembership", check_token_membership),
+    api!(Advapi32, "FreeSid", free_sid),
+    api!(Advapi32, "GetSidSubAuthority", get_sid_sub_authority),
 ];
 
 /// SID の版 (SID_REVISION)。

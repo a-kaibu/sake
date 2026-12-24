@@ -23,8 +23,8 @@ use crate::win::user32::User;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(User32, "RegisterDeviceNotificationW", typed register_device_notification_w, loads Notice),
-    api!(User32, "UnregisterDeviceNotification", typed unregister_device_notification),
+    api!(User32, "RegisterDeviceNotificationW", register_device_notification_w, loads Notice),
+    api!(User32, "UnregisterDeviceNotification", unregister_device_notification),
 ];
 
 /// 最初の登録のハンドル。

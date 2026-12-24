@@ -11,14 +11,14 @@ use crate::win::xinput1_4::pads::{self, Reports, Strokes, Version};
 
 /// 実装している xinput1_3 の関数。
 pub static APIS: [Api; 8] = [
-    api!(Xinput1_3, "XInputGetState", typed about_pad),
-    api!(Xinput1_3, "XInputSetState", typed about_pad),
-    api!(Xinput1_3, "XInputGetCapabilities", typed get_capabilities),
-    api!(Xinput1_3, "XInputEnable", typed enable),
-    api!(Xinput1_3, "XInputGetBatteryInformation", typed get_battery_information),
-    api!(Xinput1_3, "XInputGetKeystroke", typed get_keystroke),
-    api!(Xinput1_3, "XInputGetStateEx", typed about_pad),
-    api!(Xinput1_3, "XInputGetDSoundAudioDeviceGuids", typed get_dsound_audio_device_guids),
+    api!(Xinput1_3, "XInputGetState", about_pad),
+    api!(Xinput1_3, "XInputSetState", about_pad),
+    api!(Xinput1_3, "XInputGetCapabilities", get_capabilities),
+    api!(Xinput1_3, "XInputEnable", enable),
+    api!(Xinput1_3, "XInputGetBatteryInformation", get_battery_information),
+    api!(Xinput1_3, "XInputGetKeystroke", get_keystroke),
+    api!(Xinput1_3, "XInputGetStateEx", about_pad),
+    api!(Xinput1_3, "XInputGetDSoundAudioDeviceGuids", get_dsound_audio_device_guids),
 ];
 
 /// XInputGetState・XInputSetState、序数 100 (案内のボタンも含む状態。Windows の export に名前は無い) — コントローラ `user` の状態を尋ねるか振動させる。`given` は状態か振動の強さの番地。

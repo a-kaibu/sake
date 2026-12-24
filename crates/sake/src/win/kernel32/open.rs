@@ -30,8 +30,8 @@ use crate::win::kernel32::stat::file_time;
 
 /// ファイルを開く関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "CreateFileA", typed create_file_a),
-    api!(Kernel32, "CreateFileW", typed create_file_w),
+    api!(Kernel32, "CreateFileA", create_file_a),
+    api!(Kernel32, "CreateFileW", create_file_w),
 ];
 
 pub(super) const GENERIC_READ: u32 = 0x8000_0000;

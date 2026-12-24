@@ -22,14 +22,14 @@ use sake_cpu::exec::Access;
 
 /// 関数の表。
 pub static APIS: [Api; 8] = [
-    api!(Kernel32, "VirtualAllocEx", typed virtual_alloc_ex),
-    api!(Kernel32, "VirtualFreeEx", typed virtual_free_ex),
-    api!(Kernel32, "VirtualProtectEx", typed virtual_protect_ex),
-    api!(Kernel32, "VirtualQueryEx", typed virtual_query_ex),
-    api!(Kernel32, "ReadProcessMemory", typed read_process_memory),
-    api!(Kernel32, "WriteProcessMemory", typed write_process_memory),
-    api!(Kernel32, "VirtualLock", typed virtual_lock),
-    api!(Kernel32, "VirtualUnlock", typed virtual_unlock),
+    api!(Kernel32, "VirtualAllocEx", virtual_alloc_ex),
+    api!(Kernel32, "VirtualFreeEx", virtual_free_ex),
+    api!(Kernel32, "VirtualProtectEx", virtual_protect_ex),
+    api!(Kernel32, "VirtualQueryEx", virtual_query_ex),
+    api!(Kernel32, "ReadProcessMemory", read_process_memory),
+    api!(Kernel32, "WriteProcessMemory", write_process_memory),
+    api!(Kernel32, "VirtualLock", virtual_lock),
+    api!(Kernel32, "VirtualUnlock", virtual_unlock),
 ];
 
 /// PROCESS_VM_OPERATION

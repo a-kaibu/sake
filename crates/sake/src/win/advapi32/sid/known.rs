@@ -21,8 +21,8 @@ use super::memory::{MOST_SUB_AUTHORITIES, place_sid, read_valid};
 
 /// 決まった SID の関数。
 pub static APIS: [Api; 2] = [
-    api!(Advapi32, "CreateWellKnownSid", typed create_well_known_sid),
-    api!(Advapi32, "IsWellKnownSid", typed is_well_known_sid),
+    api!(Advapi32, "CreateWellKnownSid", create_well_known_sid),
+    api!(Advapi32, "IsWellKnownSid", is_well_known_sid),
 ];
 
 /// 種類の SID の決まり方。

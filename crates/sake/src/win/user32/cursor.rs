@@ -21,12 +21,12 @@ use crate::win::Reply;
 
 /// カーソルの関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "CreateCursor", typed create_cursor),
-    api!(User32, "ShowCursor", typed show_cursor),
-    api!(User32, "DestroyCursor", typed destroy_cursor),
-    api!(User32, "GetCursor", typed get_cursor),
-    api!(User32, "SetCursor", typed set_cursor, crate::win::api::FirstUse::CALLED),
-    api!(User32, "PtInRect", typed pt_in_rect),
+    api!(User32, "CreateCursor", create_cursor),
+    api!(User32, "ShowCursor", show_cursor),
+    api!(User32, "DestroyCursor", destroy_cursor),
+    api!(User32, "GetCursor", get_cursor),
+    api!(User32, "SetCursor", set_cursor, crate::win::api::FirstUse::CALLED),
+    api!(User32, "PtInRect", pt_in_rect),
 ];
 
 /// カーソルのハンドル。
@@ -314,16 +314,16 @@ const fn plane_len(width: u32, height: u32) -> u32 {
 fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, and, xor): (Hinstance, Coord, Coord, Extent, Extent, Va, Va)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "CreateCursor";
-    if width.0.cast_signed() <= 0 || height.0.cast_signed() <= 0 {
+    if width.0 <= 0 || height.0 <= 0 {
         return Err(unsupported(API, User32Case::NonPositiveSize));
     }
-    let len = crate::guest::host_len(plane_len(width.0, height.0));
+    let len = crate::guest::host_len(plane_len(width.0.cast_unsigned(), height.0.cast_unsigned()));
     let (mut and_plane, mut xor_plane) = (vec![0u8; len], vec![0u8; len]);
     let read = abi::read_into(ctx.core().process, ctx.env(), and, &mut and_plane).and_then(|()| abi::read_into(ctx.core().process, ctx.env(), xor, &mut xor_plane));
     if let Err(reply) = read.or_raise(at)? {
         return Ok(reply);
     }
-    let cursor = Cursor { hot: (x.0.cast_signed(), y.0.cast_signed()), size: (width.0, height.0), and: and_plane, xor: Xor::Mono(xor_plane) };
+    let cursor = Cursor { hot: (x.0, y.0), size: (width.0.cast_unsigned(), height.0.cast_unsigned()), and: and_plane, xor: Xor::Mono(xor_plane) };
     let handle = ctx.dll_mut().cursors.insert(cursor).ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
     Ok(Reply::Return(handle.0))
 }
@@ -406,6 +406,6 @@ fn pt_in_rect(ctx: &mut Ctx<'_, '_, User>, (rect, x, y): (Va, Coord, Coord)) -> 
         Ok(rect) => rect,
         Err(reply) => return Ok(reply),
     };
-    let point = super::Point { x: x.0.cast_signed(), y: y.0.cast_signed() };
+    let point = super::Point { x: x.0, y: y.0 };
     Ok(Reply::Return(u32::from(area.contains(point.x, point.y))))
 }

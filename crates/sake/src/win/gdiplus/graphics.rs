@@ -22,27 +22,27 @@ use crate::win::user32::Hwnd;
 
 /// 描く先の関数。
 pub static APIS: [Api; 21] = [
-    api!(Gdiplus, "GdipCreateFromHDC", typed create_from_dc),
-    api!(Gdiplus, "GdipCreateFromHWND", typed create_from_window),
-    api!(Gdiplus, "GdipDeleteGraphics", typed delete_graphics),
-    api!(Gdiplus, "GdipFlush", typed flush),
-    api!(Gdiplus, "GdipGetCompositingQuality", typed get_compositing_quality),
-    api!(Gdiplus, "GdipGetImageGraphicsContext", typed get_image_graphics_context),
-    api!(Gdiplus, "GdipGetInterpolationMode", typed get_interpolation_mode),
-    api!(Gdiplus, "GdipGetPageScale", typed get_page_scale),
-    api!(Gdiplus, "GdipGetPageUnit", typed get_page_unit),
-    api!(Gdiplus, "GdipGetRenderingOrigin", typed get_rendering_origin),
-    api!(Gdiplus, "GdipGetSmoothingMode", typed get_smoothing_mode),
-    api!(Gdiplus, "GdipGetTextContrast", typed get_text_contrast),
-    api!(Gdiplus, "GdipGetTextRenderingHint", typed get_text_rendering_hint),
-    api!(Gdiplus, "GdipSetCompositingQuality", typed set_compositing_quality),
-    api!(Gdiplus, "GdipSetInterpolationMode", typed set_interpolation_mode),
-    api!(Gdiplus, "GdipSetPageScale", typed set_page_scale),
-    api!(Gdiplus, "GdipSetPageUnit", typed set_page_unit),
-    api!(Gdiplus, "GdipSetRenderingOrigin", typed set_rendering_origin),
-    api!(Gdiplus, "GdipSetSmoothingMode", typed set_smoothing_mode),
-    api!(Gdiplus, "GdipSetTextContrast", typed set_text_contrast),
-    api!(Gdiplus, "GdipSetTextRenderingHint", typed set_text_rendering_hint),
+    api!(Gdiplus, "GdipCreateFromHDC", create_from_dc),
+    api!(Gdiplus, "GdipCreateFromHWND", create_from_window),
+    api!(Gdiplus, "GdipDeleteGraphics", delete_graphics),
+    api!(Gdiplus, "GdipFlush", flush),
+    api!(Gdiplus, "GdipGetCompositingQuality", get_compositing_quality),
+    api!(Gdiplus, "GdipGetImageGraphicsContext", get_image_graphics_context),
+    api!(Gdiplus, "GdipGetInterpolationMode", get_interpolation_mode),
+    api!(Gdiplus, "GdipGetPageScale", get_page_scale),
+    api!(Gdiplus, "GdipGetPageUnit", get_page_unit),
+    api!(Gdiplus, "GdipGetRenderingOrigin", get_rendering_origin),
+    api!(Gdiplus, "GdipGetSmoothingMode", get_smoothing_mode),
+    api!(Gdiplus, "GdipGetTextContrast", get_text_contrast),
+    api!(Gdiplus, "GdipGetTextRenderingHint", get_text_rendering_hint),
+    api!(Gdiplus, "GdipSetCompositingQuality", set_compositing_quality),
+    api!(Gdiplus, "GdipSetInterpolationMode", set_interpolation_mode),
+    api!(Gdiplus, "GdipSetPageScale", set_page_scale),
+    api!(Gdiplus, "GdipSetPageUnit", set_page_unit),
+    api!(Gdiplus, "GdipSetRenderingOrigin", set_rendering_origin),
+    api!(Gdiplus, "GdipSetSmoothingMode", set_smoothing_mode),
+    api!(Gdiplus, "GdipSetTextContrast", set_text_contrast),
+    api!(Gdiplus, "GdipSetTextRenderingHint", set_text_rendering_hint),
 ];
 
 /// 描いた画素の行き先。
@@ -518,7 +518,7 @@ fn set_page_unit(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics,
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Coord, Coord)) -> Result<Reply, End>)]
 fn set_rendering_origin(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y): (GpGraphics, Coord, Coord)) -> Result<Reply, End> {
     adjust(ctx, "GdipSetRenderingOrigin", graphics.0, |held| {
-        held.origin = [x.0, y.0];
+        held.origin = [x.0, y.0].map(i32::cast_unsigned);
         Ok(())
     })
 }

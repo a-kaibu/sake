@@ -38,15 +38,15 @@ pub(super) mod information;
 
 /// ヒープの関数。
 pub static APIS: [Api; 9] = [
-    api!(Kernel32, "GetProcessHeap", typed get_process_heap),
-    api!(Kernel32, "HeapAlloc", typed heap_alloc),
-    api!(Kernel32, "HeapReAlloc", typed heap_re_alloc),
-    api!(Kernel32, "HeapSize", typed heap_size),
-    api!(Kernel32, "HeapFree", typed heap_free),
-    api!(Kernel32, "HeapCreate", typed heap_create),
-    api!(Kernel32, "HeapDestroy", typed heap_destroy),
-    api!(Kernel32, "HeapCompact", typed heap_compact),
-    api!(Kernel32, "HeapValidate", typed heap_validate),
+    api!(Kernel32, "GetProcessHeap", get_process_heap),
+    api!(Kernel32, "HeapAlloc", heap_alloc),
+    api!(Kernel32, "HeapReAlloc", heap_re_alloc),
+    api!(Kernel32, "HeapSize", heap_size),
+    api!(Kernel32, "HeapFree", heap_free),
+    api!(Kernel32, "HeapCreate", heap_create),
+    api!(Kernel32, "HeapDestroy", heap_destroy),
+    api!(Kernel32, "HeapCompact", heap_compact),
+    api!(Kernel32, "HeapValidate", heap_validate),
 ];
 
 /// プロセスのヒープのハンドル (Windows 実機と同じく、ゲストが値を比べる以外に使わない数)。

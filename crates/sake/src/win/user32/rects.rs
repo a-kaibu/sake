@@ -14,16 +14,16 @@ use super::Rect;
 
 /// RECT の関数。
 pub static APIS: [Api; 10] = [
-    api!(User32, "SetRect", typed set_rect, crate::win::api::FirstUse::CALLED),
-    api!(User32, "SetRectEmpty", typed set_rect_empty),
-    api!(User32, "CopyRect", typed copy_rect),
-    api!(User32, "InflateRect", typed inflate_rect),
-    api!(User32, "OffsetRect", typed offset_rect),
-    api!(User32, "IsRectEmpty", typed is_rect_empty),
-    api!(User32, "UnionRect", typed union_rect),
-    api!(User32, "IntersectRect", typed intersect_rect),
-    api!(User32, "SubtractRect", typed subtract_rect),
-    api!(User32, "EqualRect", typed equal_rect),
+    api!(User32, "SetRect", set_rect, crate::win::api::FirstUse::CALLED),
+    api!(User32, "SetRectEmpty", set_rect_empty),
+    api!(User32, "CopyRect", copy_rect),
+    api!(User32, "InflateRect", inflate_rect),
+    api!(User32, "OffsetRect", offset_rect),
+    api!(User32, "IsRectEmpty", is_rect_empty),
+    api!(User32, "UnionRect", union_rect),
+    api!(User32, "IntersectRect", intersect_rect),
+    api!(User32, "SubtractRect", subtract_rect),
+    api!(User32, "EqualRect", equal_rect),
 ];
 
 /// 矩形を読む。
@@ -57,7 +57,7 @@ fn set_rect(ctx: &mut Ctx<'_, '_, User>, (rect, l, t, r, b): (Va, Coord, Coord, 
     if rect.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    write_rect_at(ctx, "SetRect", rect.get(), [l.0.cast_signed(), t.0.cast_signed(), r.0.cast_signed(), b.0.cast_signed()])?;
+    write_rect_at(ctx, "SetRect", rect.get(), [l.0, t.0, r.0, b.0])?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -89,7 +89,7 @@ fn transform(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (rect, dx, dy): (Va
         return Ok(Reply::Return(FALSE));
     }
     let original = read_rect_at(ctx, api, rect.get())?;
-    let out = op(original, dx.0.cast_signed(), dy.0.cast_signed());
+    let out = op(original, dx.0, dy.0);
     write_rect_at(ctx, api, rect.get(), out)?;
     Ok(Reply::Return(TRUE))
 }

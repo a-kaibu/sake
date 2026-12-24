@@ -31,14 +31,14 @@ use crate::win::state;
 
 /// 関数の表。
 pub static APIS: [Api; 8] = [
-    api!(Kernel32, "CreateFileMappingA", typed create_file_mapping_a),
-    api!(Kernel32, "CreateFileMappingW", typed create_file_mapping_w),
-    api!(Kernel32, "OpenFileMappingA", typed open_file_mapping_a),
-    api!(Kernel32, "OpenFileMappingW", typed open_file_mapping_w),
-    api!(Kernel32, "MapViewOfFile", typed map_view_of_file),
-    api!(Kernel32, "MapViewOfFileEx", typed map_view_of_file_ex),
-    api!(Kernel32, "UnmapViewOfFile", typed unmap_view_of_file),
-    api!(Kernel32, "FlushViewOfFile", typed flush_view_of_file),
+    api!(Kernel32, "CreateFileMappingA", create_file_mapping_a),
+    api!(Kernel32, "CreateFileMappingW", create_file_mapping_w),
+    api!(Kernel32, "OpenFileMappingA", open_file_mapping_a),
+    api!(Kernel32, "OpenFileMappingW", open_file_mapping_w),
+    api!(Kernel32, "MapViewOfFile", map_view_of_file),
+    api!(Kernel32, "MapViewOfFileEx", map_view_of_file_ex),
+    api!(Kernel32, "UnmapViewOfFile", unmap_view_of_file),
+    api!(Kernel32, "FlushViewOfFile", flush_view_of_file),
 ];
 
 /// INVALID_HANDLE_VALUE (ページファイルの写像)。

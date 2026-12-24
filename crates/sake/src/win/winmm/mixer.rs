@@ -34,14 +34,14 @@ mod proofs;
 
 /// 実装しているミキサーの関数。
 pub static APIS: [Api; 8] = [
-    api!(Winmm, "mixerGetNumDevs", typed mixer_get_num_devs, loads WaveDevices),
-    api!(Winmm, "mixerOpen", typed mixer_open, loads Unmeasured),
-    api!(Winmm, "mixerClose", typed mixer_close),
-    api!(Winmm, "mixerGetDevCapsA", typed mixer_get_dev_caps_a),
-    api!(Winmm, "mixerGetLineInfoA", typed mixer_get_line_info_a),
-    api!(Winmm, "mixerGetLineControlsA", typed mixer_get_line_controls_a),
-    api!(Winmm, "mixerGetControlDetailsA", typed mixer_get_control_details_a),
-    api!(Winmm, "mixerSetControlDetails", typed mixer_set_control_details),
+    api!(Winmm, "mixerGetNumDevs", mixer_get_num_devs, loads WaveDevices),
+    api!(Winmm, "mixerOpen", mixer_open, loads Unmeasured),
+    api!(Winmm, "mixerClose", mixer_close),
+    api!(Winmm, "mixerGetDevCapsA", mixer_get_dev_caps_a),
+    api!(Winmm, "mixerGetLineInfoA", mixer_get_line_info_a),
+    api!(Winmm, "mixerGetLineControlsA", mixer_get_line_controls_a),
+    api!(Winmm, "mixerGetControlDetailsA", mixer_get_control_details_a),
+    api!(Winmm, "mixerSetControlDetails", mixer_set_control_details),
 ];
 
 /// MMSYSERR_* と MIXERR_*。

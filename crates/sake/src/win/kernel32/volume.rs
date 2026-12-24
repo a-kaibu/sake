@@ -25,13 +25,13 @@ use self::place::{Place, Target, look};
 
 /// ディスクの空きとドライブの並びの関数。
 pub static APIS: [Api; 7] = [
-    api!(Kernel32, "GetDiskFreeSpaceA", typed get_disk_free_space_a),
-    api!(Kernel32, "GetDiskFreeSpaceExA", typed get_disk_free_space_ex_a),
-    api!(Kernel32, "GetDiskFreeSpaceExW", typed get_disk_free_space_ex_w),
-    api!(Kernel32, "GetDiskFreeSpaceW", typed get_disk_free_space_w),
-    api!(Kernel32, "GetLogicalDrives", typed get_logical_drives),
-    api!(Kernel32, "GetLogicalDriveStringsA", typed get_logical_drive_strings_a),
-    api!(Kernel32, "GetLogicalDriveStringsW", typed get_logical_drive_strings_w),
+    api!(Kernel32, "GetDiskFreeSpaceA", get_disk_free_space_a),
+    api!(Kernel32, "GetDiskFreeSpaceExA", get_disk_free_space_ex_a),
+    api!(Kernel32, "GetDiskFreeSpaceExW", get_disk_free_space_ex_w),
+    api!(Kernel32, "GetDiskFreeSpaceW", get_disk_free_space_w),
+    api!(Kernel32, "GetLogicalDrives", get_logical_drives),
+    api!(Kernel32, "GetLogicalDriveStringsA", get_logical_drive_strings_a),
+    api!(Kernel32, "GetLogicalDriveStringsW", get_logical_drive_strings_w),
 ];
 
 /// sake の機械の C: の形。

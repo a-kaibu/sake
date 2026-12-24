@@ -15,8 +15,8 @@ use super::{D3dcompiler, blob, needs};
 
 /// 実装している関数。
 pub static APIS: [Api; 2] = [
-    api!(D3dcompiler, "D3DReadFileToBlob", typed read_file_to_blob),
-    api!(D3dcompiler, "D3DWriteBlobToFile", typed write_blob_to_file),
+    api!(D3dcompiler, "D3DReadFileToBlob", read_file_to_blob),
+    api!(D3dcompiler, "D3DWriteBlobToFile", write_blob_to_file),
 ];
 
 /// 開けなかったハンドル。

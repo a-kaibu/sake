@@ -20,8 +20,8 @@ use crate::svc::watches::Kinds;
 
 /// 属性を変える関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "SetFileAttributesA", typed set_file_attributes_a),
-    api!(Kernel32, "SetFileAttributesW", typed set_file_attributes_w),
+    api!(Kernel32, "SetFileAttributesA", set_file_attributes_a),
+    api!(Kernel32, "SetFileAttributesW", set_file_attributes_w),
 ];
 
 /// 名前 `name` の属性を `bits` にする。

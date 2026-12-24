@@ -24,10 +24,10 @@ use crate::win::kernel32::codepage::{Length, read_bytes, read_units};
 
 /// プロパティシートのページの関数。
 pub static APIS: [Api; 4] = [
-    api!(Comctl32, "CreatePropertySheetPage", typed create_property_sheet_page),
-    api!(Comctl32, "CreatePropertySheetPageA", typed create_property_sheet_page_a),
-    api!(Comctl32, "CreatePropertySheetPageW", typed create_property_sheet_page_w),
-    api!(Comctl32, "DestroyPropertySheetPage", typed destroy_property_sheet_page),
+    api!(Comctl32, "CreatePropertySheetPage", create_property_sheet_page),
+    api!(Comctl32, "CreatePropertySheetPageA", create_property_sheet_page_a),
+    api!(Comctl32, "CreatePropertySheetPageW", create_property_sheet_page_w),
+    api!(Comctl32, "DestroyPropertySheetPage", destroy_property_sheet_page),
 ];
 
 /// 写しの前の、ページの見出しの長さ (ハンドルは見出しの番地)。

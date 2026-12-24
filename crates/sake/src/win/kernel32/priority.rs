@@ -23,13 +23,13 @@ use crate::win::kernel32::wait::alerts;
 
 /// スレッドの疑似ハンドルと優先度の関数。
 pub static APIS: [Api; 7] = [
-    api!(Kernel32, "ResumeThread", typed resume_thread),
-    api!(Kernel32, "GetCurrentThread", typed get_current_thread),
-    api!(Kernel32, "SetThreadPriority", typed set_thread_priority),
-    api!(Kernel32, "GetThreadPriority", typed get_thread_priority),
-    api!(Kernel32, "Sleep", typed sleep),
-    api!(Kernel32, "SwitchToThread", typed switch_to_thread),
-    api!(Kernel32, "SleepEx", typed sleep_ex),
+    api!(Kernel32, "ResumeThread", resume_thread),
+    api!(Kernel32, "GetCurrentThread", get_current_thread),
+    api!(Kernel32, "SetThreadPriority", set_thread_priority),
+    api!(Kernel32, "GetThreadPriority", get_thread_priority),
+    api!(Kernel32, "Sleep", sleep),
+    api!(Kernel32, "SwitchToThread", switch_to_thread),
+    api!(Kernel32, "SleepEx", sleep_ex),
 ];
 
 /// スレッドを問う権利のどちらか (THREAD_QUERY_INFORMATION・THREAD_QUERY_LIMITED_INFORMATION)。

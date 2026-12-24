@@ -18,7 +18,7 @@ use super::{D3dx9, needs};
 
 /// 実装している d3dx9 の関数。
 pub static APIS: [Api; 1] = [
-    api!(D3dx9, "D3DXAssembleShader", typed assemble_shader),
+    api!(D3dx9, "D3DXAssembleShader", assemble_shader),
 ];
 
 /// D3DXSHADER_SKIPVALIDATION。

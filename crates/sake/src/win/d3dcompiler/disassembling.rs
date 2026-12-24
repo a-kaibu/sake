@@ -16,7 +16,7 @@ use super::needs::c_text;
 
 /// 実装している関数。
 pub static APIS: [Api; 1] = [
-    api!(D3dcompiler, "D3DDisassemble", typed d3d_disassemble),
+    api!(D3dcompiler, "D3DDisassemble", d3d_disassemble),
 ];
 
 /// E_INVALIDARG。

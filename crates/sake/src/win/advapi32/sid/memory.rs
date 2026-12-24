@@ -21,14 +21,14 @@ use super::{REVISION, sid_len};
 
 /// メモリの中の SID の関数。
 pub static APIS: [Api; 8] = [
-    api!(Advapi32, "CopySid", typed copy_sid),
-    api!(Advapi32, "EqualSid", typed equal_sid),
-    api!(Advapi32, "GetLengthSid", typed get_length_sid),
-    api!(Advapi32, "GetSidIdentifierAuthority", typed get_sid_identifier_authority),
-    api!(Advapi32, "GetSidLengthRequired", typed get_sid_length_required),
-    api!(Advapi32, "GetSidSubAuthorityCount", typed get_sid_sub_authority_count),
-    api!(Advapi32, "InitializeSid", typed initialize_sid),
-    api!(Advapi32, "IsValidSid", typed is_valid_sid),
+    api!(Advapi32, "CopySid", copy_sid),
+    api!(Advapi32, "EqualSid", equal_sid),
+    api!(Advapi32, "GetLengthSid", get_length_sid),
+    api!(Advapi32, "GetSidIdentifierAuthority", get_sid_identifier_authority),
+    api!(Advapi32, "GetSidLengthRequired", get_sid_length_required),
+    api!(Advapi32, "GetSidSubAuthorityCount", get_sid_sub_authority_count),
+    api!(Advapi32, "InitializeSid", initialize_sid),
+    api!(Advapi32, "IsValidSid", is_valid_sid),
 ];
 
 /// 部分の数の上限 (SID_MAX_SUB_AUTHORITIES)。

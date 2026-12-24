@@ -23,9 +23,9 @@ use crate::win::kernel32::cycles::{Cycle, Pace};
 
 /// 待機可能タイマの関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "CreateWaitableTimerA", typed create_waitable_timer_a),
-    api!(Kernel32, "SetWaitableTimer", typed set_waitable_timer),
-    api!(Kernel32, "CancelWaitableTimer", typed cancel_waitable_timer),
+    api!(Kernel32, "CreateWaitableTimerA", create_waitable_timer_a),
+    api!(Kernel32, "SetWaitableTimer", set_waitable_timer),
+    api!(Kernel32, "CancelWaitableTimer", cancel_waitable_timer),
 ];
 
 /// 待機可能タイマ: 待つ合図と、それへ通知する kome のタイマ。名前の無いタイマだけを作るので、ハンドルは

@@ -22,7 +22,7 @@ use crate::win::state;
 use crate::win::user32::User;
 
 /// 応えないウィンドウの関数。
-pub static APIS: [Api; 1] = [api!(User32, "IsHungAppWindow", typed is_hung_app_window)];
+pub static APIS: [Api; 1] = [api!(User32, "IsHungAppWindow", is_hung_app_window)];
 
 /// 列を読まないスレッドが応えないとされるまでのナノ秒。
 const PATIENCE: u64 = 5_000_000_000;

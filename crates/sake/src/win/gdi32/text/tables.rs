@@ -22,14 +22,14 @@ use crate::win::kernel32::codepage::wide;
 
 /// フォントの表の関数。
 pub static APIS: [Api; 8] = [
-    api!(Gdi32, "GetFontData", typed get_font_data),
-    api!(Gdi32, "GetFontUnicodeRanges", typed get_font_unicode_ranges),
-    api!(Gdi32, "GetGlyphIndicesW", typed get_glyph_indices_w),
-    api!(Gdi32, "GetKerningPairsA", typed get_kerning_pairs_a),
-    api!(Gdi32, "GetKerningPairsW", typed get_kerning_pairs_w),
-    api!(Gdi32, "GetTextCharset", typed get_text_charset),
-    api!(Gdi32, "GetTextCharsetInfo", typed get_text_charset_info),
-    api!(Gdi32, "GetTextFaceW", typed get_text_face_w),
+    api!(Gdi32, "GetFontData", get_font_data),
+    api!(Gdi32, "GetFontUnicodeRanges", get_font_unicode_ranges),
+    api!(Gdi32, "GetGlyphIndicesW", get_glyph_indices_w),
+    api!(Gdi32, "GetKerningPairsA", get_kerning_pairs_a),
+    api!(Gdi32, "GetKerningPairsW", get_kerning_pairs_w),
+    api!(Gdi32, "GetTextCharset", get_text_charset),
+    api!(Gdi32, "GetTextCharsetInfo", get_text_charset_info),
+    api!(Gdi32, "GetTextFaceW", get_text_face_w),
 ];
 
 /// GetFontData と GetGlyphIndicesW の失敗の答え (GDI_ERROR)。

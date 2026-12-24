@@ -27,18 +27,18 @@ use crate::win::kernel32::codepage::{drawn_japanese, wide};
 
 /// 文字の幅の関数。
 pub static APIS: [Api; 12] = [
-    api!(Gdi32, "GetCharWidthA", typed get_char_width_a),
-    api!(Gdi32, "GetCharWidthW", typed get_char_width_w),
-    api!(Gdi32, "GetCharWidth32A", typed get_char_width32_a),
-    api!(Gdi32, "GetCharWidth32W", typed get_char_width32_w),
-    api!(Gdi32, "GetCharWidthFloatA", typed get_char_width_float_a),
-    api!(Gdi32, "GetCharWidthFloatW", typed get_char_width_float_w),
-    api!(Gdi32, "GetCharWidthI", typed get_char_width_i),
-    api!(Gdi32, "GetCharABCWidthsA", typed get_char_abc_widths_a),
-    api!(Gdi32, "GetCharABCWidthsW", typed get_char_abc_widths_w),
-    api!(Gdi32, "GetCharABCWidthsFloatA", typed get_char_abc_widths_float_a),
-    api!(Gdi32, "GetCharABCWidthsFloatW", typed get_char_abc_widths_float_w),
-    api!(Gdi32, "GetCharABCWidthsI", typed get_char_abc_widths_i),
+    api!(Gdi32, "GetCharWidthA", get_char_width_a),
+    api!(Gdi32, "GetCharWidthW", get_char_width_w),
+    api!(Gdi32, "GetCharWidth32A", get_char_width32_a),
+    api!(Gdi32, "GetCharWidth32W", get_char_width32_w),
+    api!(Gdi32, "GetCharWidthFloatA", get_char_width_float_a),
+    api!(Gdi32, "GetCharWidthFloatW", get_char_width_float_w),
+    api!(Gdi32, "GetCharWidthI", get_char_width_i),
+    api!(Gdi32, "GetCharABCWidthsA", get_char_abc_widths_a),
+    api!(Gdi32, "GetCharABCWidthsW", get_char_abc_widths_w),
+    api!(Gdi32, "GetCharABCWidthsFloatA", get_char_abc_widths_float_a),
+    api!(Gdi32, "GetCharABCWidthsFloatW", get_char_abc_widths_float_w),
+    api!(Gdi32, "GetCharABCWidthsI", get_char_abc_widths_i),
 ];
 
 /// 関数の書く値の形。

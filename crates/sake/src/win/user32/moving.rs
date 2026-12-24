@@ -177,7 +177,7 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
     if window.thread != ctx.thread() {
         return Err(unsupported(API, User32Case::OtherThreadsWindow));
     }
-    let given = [x.0.cast_signed(), y.0.cast_signed(), cx.0.cast_signed().max(0), cy.0.cast_signed().max(0)];
+    let given = [x.0, y.0, cx.0.max(0), cy.0.max(0)];
     if !super::family::shown(ctx.dll(), handle) {
         return move_hidden(ctx, API, handle, given, repaint.0 != 0);
     }

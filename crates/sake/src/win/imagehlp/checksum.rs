@@ -21,7 +21,7 @@ mod proofs;
 
 /// 検査和の関数。
 pub static APIS: [Api; 1] = [
-    api!(Imagehlp, "CheckSumMappedFile", typed check_sum_mapped_file),
+    api!(Imagehlp, "CheckSumMappedFile", check_sum_mapped_file),
 ];
 
 /// DOS の見出しのバイト数。

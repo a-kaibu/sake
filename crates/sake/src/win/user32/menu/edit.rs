@@ -25,15 +25,15 @@ use crate::win::user32::text::Text;
 
 /// メニューを作る・項目を足し替える関数。
 pub static APIS: [Api; 9] = [
-    api!(User32, "DestroyMenu", typed destroy_menu),
-    api!(User32, "CreateMenu", typed create_menu, FirstUse::CALLED),
-    api!(User32, "CreatePopupMenu", typed create_popup_menu, FirstUse::CALLED),
-    api!(User32, "AppendMenuA", typed append_menu_a, FirstUse::CALLED),
-    api!(User32, "AppendMenuW", typed append_menu_w, FirstUse::CALLED),
-    api!(User32, "InsertMenuA", typed insert_menu_a, FirstUse::CALLED),
-    api!(User32, "InsertMenuW", typed insert_menu_w, FirstUse::CALLED),
-    api!(User32, "ModifyMenuA", typed modify_menu_a, FirstUse::CALLED),
-    api!(User32, "ModifyMenuW", typed modify_menu_w, FirstUse::CALLED),
+    api!(User32, "DestroyMenu", destroy_menu),
+    api!(User32, "CreateMenu", create_menu, FirstUse::CALLED),
+    api!(User32, "CreatePopupMenu", create_popup_menu, FirstUse::CALLED),
+    api!(User32, "AppendMenuA", append_menu_a, FirstUse::CALLED),
+    api!(User32, "AppendMenuW", append_menu_w, FirstUse::CALLED),
+    api!(User32, "InsertMenuA", insert_menu_a, FirstUse::CALLED),
+    api!(User32, "InsertMenuW", insert_menu_w, FirstUse::CALLED),
+    api!(User32, "ModifyMenuA", modify_menu_a, FirstUse::CALLED),
+    api!(User32, "ModifyMenuW", modify_menu_w, FirstUse::CALLED),
 ];
 
 /// サブメニューの項目を足す旗 (MF_POPUP)。

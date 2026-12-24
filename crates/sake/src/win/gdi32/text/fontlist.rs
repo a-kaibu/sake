@@ -53,12 +53,12 @@ use self::wide::{WideFamily, WideListed, enum_font_families_ex_w, enum_font_fami
 
 /// 書体の列挙の関数。
 pub static APIS: [Api; 6] = [
-    api!(Gdi32, "EnumFontFamiliesA", typed enum_font_families_a),
-    api!(Gdi32, "EnumFontFamiliesExA", typed enum_font_families_ex_a),
-    api!(Gdi32, "EnumFontFamiliesExW", typed enum_font_families_ex_w),
-    api!(Gdi32, "EnumFontFamiliesW", typed enum_font_families_w),
-    api!(Gdi32, "EnumFontsA", typed enum_fonts_a),
-    api!(Gdi32, "EnumFontsW", typed enum_fonts_w),
+    api!(Gdi32, "EnumFontFamiliesA", enum_font_families_a),
+    api!(Gdi32, "EnumFontFamiliesExA", enum_font_families_ex_a),
+    api!(Gdi32, "EnumFontFamiliesExW", enum_font_families_ex_w),
+    api!(Gdi32, "EnumFontFamiliesW", enum_font_families_w),
+    api!(Gdi32, "EnumFontsA", enum_fonts_a),
+    api!(Gdi32, "EnumFontsW", enum_fonts_w),
 ];
 
 const API: &str = "EnumFontFamiliesExA";

@@ -1,10 +1,10 @@
 //! 型つきの API の引数。ゲストの語を、使い方が型で決まる値にする。
 //!
-//! 生の `u32` は [`TypedArg`] でないので、`api!(.., typed f)` の表の行の引数にできない。
+//! 生の `u32` は [`FromArg`] でないので、`api!` の表の行の処理の引数にできない。
 //!
 //! ```compile_fail,E0277
-//! fn typed<T: sake::win::args::TypedArg>() {}
-//! typed::<u32>();
+//! fn argument<T: sake::win::args::FromArg>() {}
+//! argument::<u32>();
 //! ```
 //!
 //! A 版と W 版の文字列は別の型で、取り違えると通らない。
@@ -30,10 +30,16 @@
 use std::marker::PhantomData;
 
 use crate::guest::Va;
-use crate::win::ctx::{Capacity, FromArg};
 
-/// 表の行の引数にできる型。整数そのもの (`u32` など) には実装しない。
-pub trait TypedArg {}
+/// 表の行の処理が引数に取れる型。スタックの 4 バイトの語一つから作る。整数そのもの (`u32` など) には実装しない。
+pub trait FromArg: Sized {
+    /// 語 `raw` を型にする。
+    fn from_arg(raw: u32) -> Self;
+}
+
+/// ゲストが渡した入れ物の大きさ (バイトか要素の数)。数としての意味は処理の関数が決める。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Capacity(pub(crate) u32);
 
 /// ANSI のコードページのバイトの文字列。
 #[derive(Clone, Copy, Debug)]
@@ -111,26 +117,39 @@ impl TaskHandle {
     }
 }
 
-/// 意味の違う語を、別の型にする。取り違えた引数はコンパイルが通らない。
+/// 意味の違う語を、別の型にする。取り違えた引数はコンパイルが通らない。符号つきの値は `i32` で持ち、負の値を大きな正の数と読み違えない。
 macro_rules! word_args {
-    ($($(#[$doc:meta])+ $name:ident),+ $(,)?) => {$(
+    ($word:ident, $make:expr; $($(#[$doc:meta])+ $name:ident),+ $(,)?) => {$(
         $(#[$doc])+
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-        pub struct $name(pub(crate) u32);
-
-        impl TypedArg for $name {}
+        pub struct $name(pub(crate) $word);
 
         impl FromArg for $name {
             ///
             /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
             fn from_arg(raw: u32) -> Self {
-                $name(raw)
+                $name($make(raw))
             }
         }
     )+};
 }
 
 word_args! {
+    i32, u32::cast_signed;
+    /// 画面か画像の上の、一つの向きの位置 (符号つき)。
+    Coord,
+    /// 一つの向きの大きさ (符号つき)。
+    Extent,
+    /// OpenGL の名前に渡す整数の値 (GLint)。
+    GlInt,
+}
+
+word_args! {
+    u32, std::convert::identity;
+    /// 一つの向きの大きさ (符号なし)。
+    Span,
+    /// 画像の中の、一つの向きの位置 (符号なし)。
+    Pixel,
     /// バイトの並びを替える 32 ビットの値 (htonl・ntohl)。
     HostLong,
     /// バイトの並びを替える 16 ビットの値 (htons・ntohs)。
@@ -321,10 +340,6 @@ word_args! {
     Number,
     /// ゲストの渡した長さ (バイトか字の数)。
     DataLength,
-    /// 画面か画像の上の、一つの向きの位置 (符号つき)。
-    Coord,
-    /// 一つの向きの大きさ (符号つき)。
-    Extent,
     /// 表示装置のハンドル (HMONITOR)。
     Hmonitor,
     /// DrawDib のハンドル (HDRAWDIB)。
@@ -333,8 +348,6 @@ word_args! {
     GlEnum,
     /// OpenGL のビットの組 (GLbitfield とマスク)。
     GlBits,
-    /// OpenGL の名前に渡す整数の値 (GLint)。
-    GlInt,
     /// OpenGL の色の成分 (GLuint)。
     Shade,
     /// 列挙から選んだ一つの番号。
@@ -367,32 +380,57 @@ word_args! {
     GpPath,
     /// GDI+ の画像の描き方。
     GpAttributes,
+    /// sake の quartz.dll が開いた動画の番号。
+    MovieNumber,
 }
 
-/// 並べても取り違えにならない値 (番地にも番号にもハンドルにもならない数か、中を見ずに渡す語)。同じ種類の値の配列は、そのまま表の行の引数にできる。
-pub trait Scalar {}
+/// 並べても取り違えにならない値 (番地にも番号にもハンドルにもならない数か、中を見ずに渡す語)。同じ種類の値の配列は、そのまま処理の関数の引数にできる。
+pub trait Scalar: Sized {
+    /// 語 `raw` の値。1 バイトと 2 バイトの整数は語の下の方だけを使い、上のビットは呼び出し側のごみ (stdcall)。
+    fn from_scalar(raw: u32) -> Self;
+}
 
-impl Scalar for i8 {}
-impl Scalar for u8 {}
-impl Scalar for i16 {}
-impl Scalar for u16 {}
-impl Scalar for i32 {}
-impl Scalar for f32 {}
-impl Scalar for f64 {}
-impl Scalar for Shade {}
-impl Scalar for Passed {}
+/// 整数の [`Scalar`]。
+macro_rules! whole_scalars {
+    ($($number:ident [$($low:ident),+]),+) => {$(
+        impl Scalar for $number {
+            ///
+            /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+            fn from_scalar(raw: u32) -> Self {
+                let [$($low,)+ ..] = raw.to_le_bytes();
+                $number::from_le_bytes([$($low),+])
+            }
+        }
+    )+};
+}
 
-impl TypedArg for f32 {}
-impl TypedArg for sake_vector::real::Real {}
-impl TypedArg for Va {}
-impl TypedArg for crate::win::user32::Hwnd {}
-impl TypedArg for crate::win::gdi32::Hgdi {}
-impl TypedArg for crate::win::handles::Handle {}
-impl<E> TypedArg for TextIn<E> {}
-impl<E> TypedArg for TextOut<E> {}
-impl TypedArg for WordInOut {}
-impl TypedArg for TaskHandle {}
-impl TypedArg for Capacity {}
+whole_scalars!(i8 [b0], u8 [b0], i16 [b0, b1], u16 [b0, b1], i32 [b0, b1, b2, b3]);
+
+/// 語をそのまま移す型の [`Scalar`] と [`FromArg`]。
+macro_rules! moved_words {
+    ($trait:ident :: $from:ident; $($name:ty = $make:expr),+ $(,)?) => {$(
+        impl $trait for $name {
+            ///
+            /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+            fn $from(raw: u32) -> Self {
+                $make(raw)
+            }
+        }
+    )+};
+}
+
+moved_words!(Scalar::from_scalar; f32 = f32::from_bits, Shade = Shade, Passed = Passed);
+
+moved_words! {
+    FromArg::from_arg;
+    f32 = f32::from_bits,
+    sake_vector::real::Real = sake_vector::real::Real::from_bits,
+    Va = Va::new,
+    Capacity = Capacity,
+    crate::win::user32::Hwnd = crate::win::user32::Hwnd,
+    crate::win::gdi32::Hgdi = crate::win::gdi32::Hgdi,
+    crate::win::handles::Handle = crate::win::handles::Handle,
+}
 
 impl<E> FromArg for TextIn<E> {
     ///

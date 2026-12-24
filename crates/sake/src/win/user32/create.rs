@@ -73,7 +73,7 @@ fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, 
     let at = ctx.at();
     let api = encoding.create_window();
     super::msg::ensure_queue_in(ctx, at.thread)?;
-    let args = [ex_style.0, class.get(), title.get(), style.0, x.0, y.0, cx.0, cy.0, parent.0, menu.0, instance.0, param.0];
+    let args = [ex_style.0, class.get(), title.get(), style.0, x.0.cast_unsigned(), y.0.cast_unsigned(), cx.0.cast_unsigned(), cy.0.cast_unsigned(), parent.0, menu.0, instance.0, param.0];
     let [_, class_name, _, style, _, _, _, _, parent, _, instance, _] = args;
     if parent != 0 && !(parent == super::desktop::DESKTOP && style & (super::frame::WS_POPUP | super::family::WS_CHILD) == 0) {
         if encoding == Encoding::Wide {

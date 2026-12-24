@@ -26,14 +26,14 @@ use crate::win::user32::layout::{key_name, typed_by};
 
 /// 字を打つキーとキーの名前の関数。
 pub static APIS: [Api; 8] = [
-    api!(User32, "VkKeyScanA", typed vk_key_scan_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "VkKeyScanW", typed vk_key_scan_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "VkKeyScanExA", typed vk_key_scan_ex_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "VkKeyScanExW", typed vk_key_scan_ex_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetKeyNameTextA", typed get_key_name_text_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetKeyNameTextW", typed get_key_name_text_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetKeyboardLayoutList", typed get_keyboard_layout_list, crate::win::api::FirstUse::CALLED),
-    api!(User32, "ActivateKeyboardLayout", typed activate_keyboard_layout, crate::win::api::FirstUse::CALLED),
+    api!(User32, "VkKeyScanA", vk_key_scan_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "VkKeyScanW", vk_key_scan_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "VkKeyScanExA", vk_key_scan_ex_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "VkKeyScanExW", vk_key_scan_ex_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetKeyNameTextA", get_key_name_text_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetKeyNameTextW", get_key_name_text_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetKeyboardLayoutList", get_keyboard_layout_list, crate::win::api::FirstUse::CALLED),
+    api!(User32, "ActivateKeyboardLayout", activate_keyboard_layout, crate::win::api::FirstUse::CALLED),
 ];
 
 /// 打てない字の VkKeyScan の答え (SHORT の -1 を符号拡張した 32 ビット)。

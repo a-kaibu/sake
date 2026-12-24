@@ -22,10 +22,10 @@ include!(concat!(env!("OUT_DIR"), "/scripts_table.rs"));
 
 /// 実装している関数。
 pub static APIS: [Api; 4] = [
-    api!(Usp10, "ScriptFreeCache", typed script_free_cache),
-    api!(Usp10, "ScriptGetFontProperties", typed script_get_font_properties),
-    api!(Usp10, "ScriptGetProperties", typed script_get_properties),
-    api!(Usp10, "ScriptRecordDigitSubstitution", typed script_record_digit_substitution),
+    api!(Usp10, "ScriptFreeCache", script_free_cache),
+    api!(Usp10, "ScriptGetFontProperties", script_get_font_properties),
+    api!(Usp10, "ScriptGetProperties", script_get_properties),
+    api!(Usp10, "ScriptRecordDigitSubstitution", script_record_digit_substitution),
 ];
 
 /// S_OK。

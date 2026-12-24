@@ -17,34 +17,34 @@ use crate::win::gdi32::Gdi;
 
 /// DC の属性とブラシの関数。
 pub static APIS: [Api; 28] = [
-    api!(Gdi32, "SetBkColor", typed set_bk_color),
-    api!(Gdi32, "GetBkColor", typed get_bk_color),
-    api!(Gdi32, "GetTextColor", typed get_text_color),
-    api!(Gdi32, "GetBkMode", typed get_bk_mode),
-    api!(Gdi32, "GetROP2", typed get_rop2),
-    api!(Gdi32, "GetStretchBltMode", typed get_stretch_blt_mode),
-    api!(Gdi32, "GetPolyFillMode", typed get_poly_fill_mode),
-    api!(Gdi32, "SetBkMode", typed set_bk_mode),
-    api!(Gdi32, "SetStretchBltMode", typed set_stretch_blt_mode),
-    api!(Gdi32, "SetPolyFillMode", typed set_poly_fill_mode),
-    api!(Gdi32, "SetROP2", typed set_rop2),
-    api!(Gdi32, "SetTextColor", typed set_text_color),
-    api!(Gdi32, "SetBrushOrgEx", typed set_brush_org_ex),
-    api!(Gdi32, "GetBrushOrgEx", typed get_brush_org_ex),
-    api!(Gdi32, "MoveToEx", typed move_to_ex),
-    api!(Gdi32, "GetCurrentPositionEx", typed get_current_position_ex),
-    api!(Gdi32, "CreateBrushIndirect", typed create_brush_indirect),
-    api!(Gdi32, "UnrealizeObject", typed unrealize_object),
-    api!(Gdi32, "SetTextAlign", typed set_text_align),
-    api!(Gdi32, "GetTextAlign", typed get_text_align),
-    api!(Gdi32, "SetTextCharacterExtra", typed set_text_character_extra),
-    api!(Gdi32, "GetTextCharacterExtra", typed get_text_character_extra),
-    api!(Gdi32, "SetArcDirection", typed set_arc_direction),
-    api!(Gdi32, "SaveDC", typed save_dc),
-    api!(Gdi32, "RestoreDC", typed restore_dc),
-    api!(Gdi32, "GetArcDirection", typed get_arc_direction),
-    api!(Gdi32, "SetMapMode", typed set_map_mode),
-    api!(Gdi32, "GetMapMode", typed get_map_mode),
+    api!(Gdi32, "SetBkColor", set_bk_color),
+    api!(Gdi32, "GetBkColor", get_bk_color),
+    api!(Gdi32, "GetTextColor", get_text_color),
+    api!(Gdi32, "GetBkMode", get_bk_mode),
+    api!(Gdi32, "GetROP2", get_rop2),
+    api!(Gdi32, "GetStretchBltMode", get_stretch_blt_mode),
+    api!(Gdi32, "GetPolyFillMode", get_poly_fill_mode),
+    api!(Gdi32, "SetBkMode", set_bk_mode),
+    api!(Gdi32, "SetStretchBltMode", set_stretch_blt_mode),
+    api!(Gdi32, "SetPolyFillMode", set_poly_fill_mode),
+    api!(Gdi32, "SetROP2", set_rop2),
+    api!(Gdi32, "SetTextColor", set_text_color),
+    api!(Gdi32, "SetBrushOrgEx", set_brush_org_ex),
+    api!(Gdi32, "GetBrushOrgEx", get_brush_org_ex),
+    api!(Gdi32, "MoveToEx", move_to_ex),
+    api!(Gdi32, "GetCurrentPositionEx", get_current_position_ex),
+    api!(Gdi32, "CreateBrushIndirect", create_brush_indirect),
+    api!(Gdi32, "UnrealizeObject", unrealize_object),
+    api!(Gdi32, "SetTextAlign", set_text_align),
+    api!(Gdi32, "GetTextAlign", get_text_align),
+    api!(Gdi32, "SetTextCharacterExtra", set_text_character_extra),
+    api!(Gdi32, "GetTextCharacterExtra", get_text_character_extra),
+    api!(Gdi32, "SetArcDirection", set_arc_direction),
+    api!(Gdi32, "SaveDC", save_dc),
+    api!(Gdi32, "RestoreDC", restore_dc),
+    api!(Gdi32, "GetArcDirection", get_arc_direction),
+    api!(Gdi32, "SetMapMode", set_map_mode),
+    api!(Gdi32, "GetMapMode", get_map_mode),
 ];
 
 /// CLR_INVALID。
@@ -320,7 +320,7 @@ pub(super) const fn point_bytes([x, y]: [i32; 2]) -> [u8; 8] {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va)) -> Result<Reply, End>)]
 fn set_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
-    set_point(ctx, "SetBrushOrgEx", [dc.0, x.0, y.0, old.get()], Point::BrushOrigin)
+    set_point(ctx, "SetBrushOrgEx", [dc.0, x.0.cast_unsigned(), y.0.cast_unsigned(), old.get()], Point::BrushOrigin)
 }
 
 /// # 契約
@@ -344,7 +344,7 @@ fn get_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va)) -> Result<Reply, End>)]
 fn move_to_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
-    set_point(ctx, "MoveToEx", [dc.0, x.0, y.0, old.get()], Point::Position)
+    set_point(ctx, "MoveToEx", [dc.0, x.0.cast_unsigned(), y.0.cast_unsigned(), old.get()], Point::Position)
 }
 
 /// # 契約

@@ -30,8 +30,8 @@ mod tests;
 
 /// バイトの列を文字列にする関数。
 pub static APIS: [Api; 2] = [
-    api!(Crypt32, "CryptBinaryToStringA", typed binary_to_string_a),
-    api!(Crypt32, "CryptBinaryToStringW", typed binary_to_string_w),
+    api!(Crypt32, "CryptBinaryToStringA", binary_to_string_a),
+    api!(Crypt32, "CryptBinaryToStringW", binary_to_string_w),
 ];
 
 /// CRYPT_STRING_NOCRLF。

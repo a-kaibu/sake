@@ -22,7 +22,7 @@ use crate::win::Reply;
 
 /// メニューの行の長方形の関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "GetMenuItemRect", typed get_menu_item_rect),
+    api!(User32, "GetMenuItemRect", get_menu_item_rect),
 ];
 
 /// # 契約

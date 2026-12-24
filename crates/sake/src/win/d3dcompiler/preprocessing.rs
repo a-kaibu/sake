@@ -22,7 +22,7 @@ use super::{D3dcompiler, blob};
 
 /// 実装している関数。
 pub static APIS: [Api; 1] = [
-    api!(D3dcompiler, "D3DPreprocess", typed d3d_preprocess),
+    api!(D3dcompiler, "D3DPreprocess", d3d_preprocess),
 ];
 
 /// 関数の名前。

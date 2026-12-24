@@ -24,8 +24,8 @@ const SYNCHRONIZE: u32 = 0x0010_0000;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "WaitForSingleObject", typed wait_for_single_object),
-    api!(Kernel32, "WaitForSingleObjectEx", typed wait_for_single_object_ex),
+    api!(Kernel32, "WaitForSingleObject", wait_for_single_object),
+    api!(Kernel32, "WaitForSingleObjectEx", wait_for_single_object_ex),
 ];
 
 /// 今から `millis` ミリ秒の待ちの期限 (INFINITE なら無し)。0 は今 (待たずに確かめるだけ)、他は時計の割り込みで

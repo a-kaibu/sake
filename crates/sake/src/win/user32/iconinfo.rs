@@ -22,7 +22,7 @@ use crate::win::gdi32::surface::Rgb;
 
 /// カーソルの面を読む関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "GetIconInfo", typed get_icon_info),
+    api!(User32, "GetIconInfo", get_icon_info),
 ];
 
 /// IDC_ARROW。

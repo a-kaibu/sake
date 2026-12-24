@@ -21,7 +21,7 @@ use super::{MAX_TEXT, widen};
 
 /// UTF-16 で環境を読む関数。
 pub static APIS: [Api; 1] = [
-    api!(Kernel32, "GetEnvironmentVariableW", typed get_environment_variable_w),
+    api!(Kernel32, "GetEnvironmentVariableW", get_environment_variable_w),
 ];
 
 /// UTF-16 の名前 `name` の、環境を引くための ANSI のバイト。

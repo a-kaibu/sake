@@ -22,7 +22,7 @@ include!(concat!(env!("OUT_DIR"), "/charset_table.rs"));
 
 /// 文字セットの組の関数。
 pub static APIS: [Api; 1] = [
-    api!(Gdi32, "TranslateCharsetInfo", typed translate_charset_info),
+    api!(Gdi32, "TranslateCharsetInfo", translate_charset_info),
 ];
 
 /// TCI_SRCCHARSET・TCI_SRCCODEPAGE・TCI_SRCFONTSIG・TCI_SRCLOCALE。

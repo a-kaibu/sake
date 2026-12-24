@@ -27,10 +27,10 @@ use super::path::{COLON, DOT, PathError, ending_of, resolve_wide, separator, ter
 
 /// 名前の長い形と短い形の関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "GetLongPathNameA", typed get_long_path_name_a),
-    api!(Kernel32, "GetLongPathNameW", typed get_long_path_name_w),
-    api!(Kernel32, "GetShortPathNameA", typed get_short_path_name_a),
-    api!(Kernel32, "GetShortPathNameW", typed get_short_path_name_w),
+    api!(Kernel32, "GetLongPathNameA", get_long_path_name_a),
+    api!(Kernel32, "GetLongPathNameW", get_long_path_name_w),
+    api!(Kernel32, "GetShortPathNameA", get_short_path_name_a),
+    api!(Kernel32, "GetShortPathNameW", get_short_path_name_w),
 ];
 
 /// 答える名前の形。

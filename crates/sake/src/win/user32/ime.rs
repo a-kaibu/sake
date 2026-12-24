@@ -29,7 +29,7 @@ use crate::win::user32::{Hwnd, User};
 
 /// IME の入り切りの関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "WINNLSEnableIME", typed winnls_enable_ime),
+    api!(User32, "WINNLSEnableIME", winnls_enable_ime),
 ];
 
 /// スレッドごとの IME の状態。

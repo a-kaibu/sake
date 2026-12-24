@@ -40,9 +40,9 @@ use crate::win::gdiplus::status::Status;
 
 /// 塗りと線の関数。
 pub static APIS: [Api; 3] = [
-    api!(Gdiplus, "GdipDrawLineI", typed draw_line_i),
-    api!(Gdiplus, "GdipFillRectangle", typed fill_rectangle),
-    api!(Gdiplus, "GdipFillRectangleI", typed fill_rectangle_i),
+    api!(Gdiplus, "GdipDrawLineI", draw_line_i),
+    api!(Gdiplus, "GdipFillRectangle", fill_rectangle),
+    api!(Gdiplus, "GdipFillRectangleI", fill_rectangle_i),
 ];
 
 /// 絵への一つの塗り。
@@ -238,7 +238,7 @@ fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): 
         Ok(canvas) => canvas,
         Err(status) => return Ok(status.reply()),
     };
-    let ends = [(x1, y1), (x2, y2)].map(|(x, y)| Point { x: Real::from_int(x.0.cast_signed()), y: Real::from_int(y.0.cast_signed()) });
+    let ends = [(x1, y1), (x2, y2)].map(|(x, y)| Point { x: Real::from_int(x.0), y: Real::from_int(y.0) });
     let place = stroke(ends, &pen, (held.page.dots(), held.smoothing), canvas.size);
     paint(ctx, API, &canvas, &Brush::Solid { color: pen.color() }, place)
 }
@@ -268,5 +268,5 @@ fn fill_rectangle(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, brush, x, y, width,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpBrush, Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
 fn fill_rectangle_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, brush, x, y, width, height): (GpGraphics, GpBrush, Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
-    fill(ctx, "GdipFillRectangleI", (graphics.0, brush.0), [x.0, y.0, width.0, height.0].map(|side| Real::from_int(side.cast_signed())))
+    fill(ctx, "GdipFillRectangleI", (graphics.0, brush.0), [x.0, y.0, width.0, height.0].map(Real::from_int))
 }

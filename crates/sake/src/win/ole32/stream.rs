@@ -24,8 +24,8 @@ use super::{flow, needs};
 
 /// 流れの関数。
 pub static APIS: [Api; 2] = [
-    api!(Ole32, "CreateStreamOnHGlobal", typed create_stream_on_hglobal),
-    api!(Ole32, "GetHGlobalFromStream", typed get_hglobal_from_stream),
+    api!(Ole32, "CreateStreamOnHGlobal", create_stream_on_hglobal),
+    api!(Ole32, "GetHGlobalFromStream", get_hglobal_from_stream),
 ];
 
 /// IStream (objidl.h の宣言の順)。
@@ -33,20 +33,20 @@ pub static ISTREAM: Interface = Interface {
     module: crate::win::api::Dll::Ole32,
     name: "IStream",
     slots: &[
-        Slot::Api(api!(Ole32, "IStream::QueryInterface", typed query_interface)),
-        Slot::Api(api!(Ole32, "IStream::AddRef", typed add_ref)),
-        Slot::Api(api!(Ole32, "IStream::Release", typed stream_release)),
-        Slot::Api(api!(Ole32, "IStream::Read", typed read)),
-        Slot::Api(api!(Ole32, "IStream::Write", typed write)),
-        Slot::Api(api!(Ole32, "IStream::Seek", typed seek)),
-        Slot::Api(api!(Ole32, "IStream::SetSize", typed set_size)),
-        Slot::Api(api!(Ole32, "IStream::CopyTo", typed copy_to)),
-        Slot::Api(api!(Ole32, "IStream::Commit", typed commit)),
-        Slot::Api(api!(Ole32, "IStream::Revert", typed revert)),
-        Slot::Api(api!(Ole32, "IStream::LockRegion", typed lock_region)),
-        Slot::Api(api!(Ole32, "IStream::UnlockRegion", typed unlock_region)),
-        Slot::Api(api!(Ole32, "IStream::Stat", typed stat)),
-        Slot::Api(api!(Ole32, "IStream::Clone", typed stream_clone)),
+        Slot::Api(api!(Ole32, "IStream::QueryInterface", query_interface)),
+        Slot::Api(api!(Ole32, "IStream::AddRef", add_ref)),
+        Slot::Api(api!(Ole32, "IStream::Release", stream_release)),
+        Slot::Api(api!(Ole32, "IStream::Read", read)),
+        Slot::Api(api!(Ole32, "IStream::Write", write)),
+        Slot::Api(api!(Ole32, "IStream::Seek", seek)),
+        Slot::Api(api!(Ole32, "IStream::SetSize", set_size)),
+        Slot::Api(api!(Ole32, "IStream::CopyTo", copy_to)),
+        Slot::Api(api!(Ole32, "IStream::Commit", commit)),
+        Slot::Api(api!(Ole32, "IStream::Revert", revert)),
+        Slot::Api(api!(Ole32, "IStream::LockRegion", lock_region)),
+        Slot::Api(api!(Ole32, "IStream::UnlockRegion", unlock_region)),
+        Slot::Api(api!(Ole32, "IStream::Stat", stat)),
+        Slot::Api(api!(Ole32, "IStream::Clone", stream_clone)),
     ],
 };
 

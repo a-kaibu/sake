@@ -37,13 +37,13 @@ use crate::win::division::floor_div;
 
 /// 論理フォントを作る関数。
 pub static APIS: [Api; 7] = [
-    api!(Gdi32, "CreateFontIndirectA", typed create_font_indirect_a),
-    api!(Gdi32, "CreateFontIndirectExW", typed create_font_indirect_ex_w),
-    api!(Gdi32, "CreateFontIndirectW", typed create_font_indirect_w),
-    api!(Gdi32, "CreateFontA", typed create_font_a),
-    api!(Gdi32, "CreateFontW", typed create_font_w),
-    api!(Gdi32, "AddFontMemResourceEx", typed add_font_mem_resource_ex),
-    api!(Gdi32, "RemoveFontMemResourceEx", typed remove_font_mem_resource_ex),
+    api!(Gdi32, "CreateFontIndirectA", create_font_indirect_a),
+    api!(Gdi32, "CreateFontIndirectExW", create_font_indirect_ex_w),
+    api!(Gdi32, "CreateFontIndirectW", create_font_indirect_w),
+    api!(Gdi32, "CreateFontA", create_font_a),
+    api!(Gdi32, "CreateFontW", create_font_w),
+    api!(Gdi32, "AddFontMemResourceEx", add_font_mem_resource_ex),
+    api!(Gdi32, "RemoveFontMemResourceEx", remove_font_mem_resource_ex),
 ];
 
 /// LOGFONTA の大きさ。
@@ -484,7 +484,7 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Rep
 /// 篩型で絞らない: 引数はどの値でも (並べるだけ)
 fn header_of((height, width, escapement, orientation, weight, italic, underline, strike_out, char_set, out_precision, clip_precision, quality, pitch_and_family, _): Arguments) -> [u32; 7] {
     let bytes = |values: [u32; 4]| u32::from_le_bytes(values.map(|value| value.to_le_bytes()[0]));
-    [height.0, width.0, escapement.0, orientation.0, weight.0, bytes([italic.0, underline.0, strike_out.0, char_set.0]), bytes([out_precision.0, clip_precision.0, quality.0, pitch_and_family.0])]
+    [height.0.cast_unsigned(), width.0.cast_unsigned(), escapement.0, orientation.0, weight.0, bytes([italic.0, underline.0, strike_out.0, char_set.0]), bytes([out_precision.0, clip_precision.0, quality.0, pitch_and_family.0])]
 }
 
 /// CreateFontW: 引数から作る論理フォント (W の名前)。

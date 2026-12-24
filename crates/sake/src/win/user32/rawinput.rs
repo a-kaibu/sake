@@ -22,10 +22,10 @@ use crate::win::user32::{Hwnd, User};
 
 /// 生の入力の関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "GetRawInputDeviceList", typed get_raw_input_device_list),
-    api!(User32, "RegisterRawInputDevices", typed register_raw_input_devices),
-    api!(User32, "GetRegisteredRawInputDevices", typed get_registered_raw_input_devices),
-    api!(User32, "GetRawInputData", typed get_raw_input_data),
+    api!(User32, "GetRawInputDeviceList", get_raw_input_device_list),
+    api!(User32, "RegisterRawInputDevices", register_raw_input_devices),
+    api!(User32, "GetRegisteredRawInputDevices", get_registered_raw_input_devices),
+    api!(User32, "GetRawInputData", get_raw_input_data),
 ];
 
 /// 失敗の答え ((UINT)-1)。

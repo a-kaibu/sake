@@ -17,7 +17,7 @@ use super::navigate;
 
 /// ダイアログのメッセージの関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "IsDialogMessageA", typed is_dialog_message_a),
+    api!(User32, "IsDialogMessageA", is_dialog_message_a),
 ];
 
 /// IsDialogMessageA の、メッセージの番号ごとの扱い。

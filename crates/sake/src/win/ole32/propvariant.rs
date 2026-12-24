@@ -16,7 +16,7 @@ use crate::win::ole32::com::S_OK;
 mod proofs;
 
 /// PROPVARIANT の関数。
-pub static APIS: [Api; 1] = [api!(Ole32, "PropVariantClear", typed prop_variant_clear)];
+pub static APIS: [Api; 1] = [api!(Ole32, "PropVariantClear", prop_variant_clear)];
 
 /// 型 `kind` の、値の二語が `low`・`high` の PROPVARIANT が持つ CoTaskMemAlloc のブロックの番地。
 ///

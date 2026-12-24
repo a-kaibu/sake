@@ -20,16 +20,16 @@ use crate::win::shlwapi::{Shlwapi, needs};
 
 /// 道筋をつなぐ関数と、道筋の先を調べる関数。
 pub static APIS: [Api; 10] = [
-    api!(Shlwapi, "PathCanonicalizeA", typed path_canonicalize_a),
-    api!(Shlwapi, "PathCanonicalizeW", typed path_canonicalize_w),
-    api!(Shlwapi, "PathCombineA", typed path_combine_a),
-    api!(Shlwapi, "PathCombineW", typed path_combine_w),
-    api!(Shlwapi, "PathAppendA", typed path_append_a),
-    api!(Shlwapi, "PathAppendW", typed path_append_w),
-    api!(Shlwapi, "PathIsDirectoryA", typed path_is_directory_a),
-    api!(Shlwapi, "PathIsDirectoryW", typed path_is_directory_w),
-    api!(Shlwapi, "PathFileExistsA", typed path_file_exists_a),
-    api!(Shlwapi, "PathFileExistsW", typed path_file_exists_w),
+    api!(Shlwapi, "PathCanonicalizeA", path_canonicalize_a),
+    api!(Shlwapi, "PathCanonicalizeW", path_canonicalize_w),
+    api!(Shlwapi, "PathCombineA", path_combine_a),
+    api!(Shlwapi, "PathCombineW", path_combine_w),
+    api!(Shlwapi, "PathAppendA", path_append_a),
+    api!(Shlwapi, "PathAppendW", path_append_w),
+    api!(Shlwapi, "PathIsDirectoryA", path_is_directory_a),
+    api!(Shlwapi, "PathIsDirectoryW", path_is_directory_w),
+    api!(Shlwapi, "PathFileExistsA", path_file_exists_a),
+    api!(Shlwapi, "PathFileExistsW", path_file_exists_w),
 ];
 
 /// FILE_ATTRIBUTE_DIRECTORY。

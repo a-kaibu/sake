@@ -36,7 +36,7 @@ use crate::win::kernel32::Kernel32;
 
 /// 暦の情報の関数。
 pub static APIS: [Api; 1] = [
-    api!(Kernel32, "EnumCalendarInfoA", typed enum_calendar_info_a),
+    api!(Kernel32, "EnumCalendarInfoA", enum_calendar_info_a),
 ];
 
 /// 表の地域。

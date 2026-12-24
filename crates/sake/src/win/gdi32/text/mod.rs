@@ -47,13 +47,13 @@ use crate::win::Reply;
 
 /// テキストの計測の関数。
 pub static APIS: [Api; 7] = [
-    api!(Gdi32, "GetTextMetricsA", typed get_text_metrics_a),
-    api!(Gdi32, "GetTextMetricsW", typed get_text_metrics_w),
-    api!(Gdi32, "GetTextExtentPoint32A", typed get_text_extent_point32_a),
-    api!(Gdi32, "GetTextExtentExPointA", typed get_text_extent_ex_point_a),
-    api!(Gdi32, "GetTextFaceA", typed get_text_face_a),
-    api!(Gdi32, "GetGlyphOutlineA", typed get_glyph_outline_a),
-    api!(Gdi32, "GetFontLanguageInfo", typed get_font_language_info),
+    api!(Gdi32, "GetTextMetricsA", get_text_metrics_a),
+    api!(Gdi32, "GetTextMetricsW", get_text_metrics_w),
+    api!(Gdi32, "GetTextExtentPoint32A", get_text_extent_point32_a),
+    api!(Gdi32, "GetTextExtentExPointA", get_text_extent_ex_point_a),
+    api!(Gdi32, "GetTextFaceA", get_text_face_a),
+    api!(Gdi32, "GetGlyphOutlineA", get_glyph_outline_a),
+    api!(Gdi32, "GetFontLanguageInfo", get_font_language_info),
 ];
 
 /// SYSTEM_FONT の番号。
@@ -471,7 +471,7 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
     let fitted = if fit.get() == 0 {
         len.0
     } else {
-        u32::try_from(extents::fitting(&widths, maxwidth.0.cast_signed())).map_err(|_| unsupported(API, Gdi32Case::TooWide))?
+        u32::try_from(extents::fitting(&widths, maxwidth.0)).map_err(|_| unsupported(API, Gdi32Case::TooWide))?
     };
     if fit.get() != 0 && abi::write_bytes(ctx.core().process, ctx.env(), fit, &fitted.to_le_bytes()).or_none()?.is_none() {
         return Err(unsupported(API, Gdi32Case::UnwritableOut));

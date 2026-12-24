@@ -27,23 +27,23 @@ use self::rules::Node;
 
 /// 道の関数。
 pub static APIS: [Api; 17] = [
-    api!(Gdiplus, "GdipAddPathEllipse", typed add_path_ellipse),
-    api!(Gdiplus, "GdipAddPathEllipseI", typed add_path_ellipse_i),
-    api!(Gdiplus, "GdipAddPathPolygon", typed add_path_polygon),
-    api!(Gdiplus, "GdipAddPathPolygonI", typed add_path_polygon_i),
-    api!(Gdiplus, "GdipAddPathRectangle", typed add_path_rectangle),
-    api!(Gdiplus, "GdipAddPathRectangleI", typed add_path_rectangle_i),
-    api!(Gdiplus, "GdipClonePath", typed clone_path),
-    api!(Gdiplus, "GdipCreatePath", typed create_path),
-    api!(Gdiplus, "GdipCreatePath2", typed create_path2),
-    api!(Gdiplus, "GdipCreatePath2I", typed create_path2i),
-    api!(Gdiplus, "GdipDeletePath", typed delete_path),
-    api!(Gdiplus, "GdipGetPathFillMode", typed get_path_fill_mode),
-    api!(Gdiplus, "GdipGetPathPoints", typed get_path_points),
-    api!(Gdiplus, "GdipGetPathTypes", typed get_path_types),
-    api!(Gdiplus, "GdipGetPointCount", typed get_point_count),
-    api!(Gdiplus, "GdipResetPath", typed reset_path),
-    api!(Gdiplus, "GdipSetPathFillMode", typed set_path_fill_mode),
+    api!(Gdiplus, "GdipAddPathEllipse", add_path_ellipse),
+    api!(Gdiplus, "GdipAddPathEllipseI", add_path_ellipse_i),
+    api!(Gdiplus, "GdipAddPathPolygon", add_path_polygon),
+    api!(Gdiplus, "GdipAddPathPolygonI", add_path_polygon_i),
+    api!(Gdiplus, "GdipAddPathRectangle", add_path_rectangle),
+    api!(Gdiplus, "GdipAddPathRectangleI", add_path_rectangle_i),
+    api!(Gdiplus, "GdipClonePath", clone_path),
+    api!(Gdiplus, "GdipCreatePath", create_path),
+    api!(Gdiplus, "GdipCreatePath2", create_path2),
+    api!(Gdiplus, "GdipCreatePath2I", create_path2i),
+    api!(Gdiplus, "GdipDeletePath", delete_path),
+    api!(Gdiplus, "GdipGetPathFillMode", get_path_fill_mode),
+    api!(Gdiplus, "GdipGetPathPoints", get_path_points),
+    api!(Gdiplus, "GdipGetPathTypes", get_path_types),
+    api!(Gdiplus, "GdipGetPointCount", get_point_count),
+    api!(Gdiplus, "GdipResetPath", reset_path),
+    api!(Gdiplus, "GdipSetPathFillMode", set_path_fill_mode),
 ];
 
 /// 点と種類の並び から道を作る関数の始めの確かめ。
@@ -350,7 +350,7 @@ fn add_path_ellipse(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height):
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
 fn add_path_ellipse_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height): (GpPath, Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
-    add_shape(ctx, "GdipAddPathEllipseI", path.0, [x.0, y.0, width.0, height.0].map(|side| Real::from_int(side.cast_signed())), Path::add_ellipse)
+    add_shape(ctx, "GdipAddPathEllipseI", path.0, [x.0, y.0, width.0, height.0].map(Real::from_int), Path::add_ellipse)
 }
 
 /// `GdipAddPathRectangle(道, x, y, 幅, 高さ)`。
@@ -378,7 +378,7 @@ fn add_path_rectangle(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
 fn add_path_rectangle_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height): (GpPath, Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
-    add_shape(ctx, "GdipAddPathRectangleI", path.0, [x.0, y.0, width.0, height.0].map(|side| Real::from_int(side.cast_signed())), Path::add_rectangle)
+    add_shape(ctx, "GdipAddPathRectangleI", path.0, [x.0, y.0, width.0, height.0].map(Real::from_int), Path::add_rectangle)
 }
 
 /// `GdipAddPathPolygon(道, REAL の点, 数)`。

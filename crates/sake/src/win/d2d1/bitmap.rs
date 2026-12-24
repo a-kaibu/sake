@@ -12,7 +12,7 @@ use crate::guest::{Va, host_len};
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
-use crate::win::args::{ComObject, DataLength, Extent};
+use crate::win::args::{ComObject, DataLength, Span};
 use crate::win::cases::D2d1Case;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
@@ -58,8 +58,8 @@ pub(super) fn change<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Extent, Extent, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, from, pitch, properties, out): (ComObject, Extent, Extent, Va, DataLength, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Span, Span, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, from, pitch, properties, out): (ComObject, Span, Span, Va, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::CreateBitmap";
     let default = target(ctx.dll(), API, this.0)?.dots;
     given(API, &[properties, out])?;

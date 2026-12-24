@@ -29,8 +29,8 @@ use crate::win::kernel32::codepage::{Length, ansi, read_bytes, read_units, widen
 
 /// 道筋の見せる名前の関数。
 pub static APIS: [Api; 2] = [
-    api!(Comdlg32, "GetFileTitleA", typed get_file_title_a),
-    api!(Comdlg32, "GetFileTitleW", typed get_file_title_w),
+    api!(Comdlg32, "GetFileTitleA", get_file_title_a),
+    api!(Comdlg32, "GetFileTitleW", get_file_title_w),
 ];
 
 /// NULL か空の道筋の答え (負の値を 32 ビットにした -10)。

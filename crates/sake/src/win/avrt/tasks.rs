@@ -21,8 +21,8 @@ use super::Avrt;
 
 /// 仕事の関数。
 pub static APIS: [Api; 2] = [
-    api!(Avrt, "AvSetMmThreadCharacteristicsA", typed av_set_mm_thread_characteristics_a),
-    api!(Avrt, "AvRevertMmThreadCharacteristics", typed av_revert_mm_thread_characteristics),
+    api!(Avrt, "AvSetMmThreadCharacteristicsA", av_set_mm_thread_characteristics_a),
+    api!(Avrt, "AvRevertMmThreadCharacteristics", av_revert_mm_thread_characteristics),
 ];
 
 /// Windows に登録のある仕事 (HKLM の Multimedia\SystemProfile\Tasks) のうち、答えを測ったもの。

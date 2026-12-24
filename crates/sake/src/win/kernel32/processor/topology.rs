@@ -21,7 +21,7 @@ use crate::win::kernel32::Kernel32;
 
 /// CPU の並びの関数。
 pub static APIS: [Api; 1] = [
-    api!(Kernel32, "GetLogicalProcessorInformation", typed get_logical_processor_information),
+    api!(Kernel32, "GetLogicalProcessorInformation", get_logical_processor_information),
 ];
 
 /// CPU の数。

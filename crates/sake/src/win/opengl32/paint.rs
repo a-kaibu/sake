@@ -24,9 +24,9 @@ use super::{Opengl32, needs};
 
 /// 面を消す関数と、面の中で写す関数。
 pub static APIS: [Api; 3] = [
-    api!(Opengl32, "glAccum", typed gl_accum),
-    api!(Opengl32, "glClear", typed gl_clear),
-    api!(Opengl32, "glCopyPixels", typed gl_copy_pixels),
+    api!(Opengl32, "glAccum", gl_accum),
+    api!(Opengl32, "glClear", gl_clear),
+    api!(Opengl32, "glCopyPixels", gl_copy_pixels),
 ];
 
 /// 面への触れ方。前の面の画素を描く先から読むか、描く先へ書くかが決まる。
@@ -192,7 +192,7 @@ fn gl_accum(ctx: &mut Ctx<'_, '_, Opengl32>, (operation, value): (GlEnum, f32)) 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Coord, Coord, Extent, Extent, GlEnum)) -> Result<Reply, End>)]
 fn gl_copy_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, source): (Coord, Coord, Extent, Extent, GlEnum)) -> Result<Reply, End> {
-    if let Some(copy) = checked(ctx, |_| Copy::new([x.0.cast_signed(), y.0.cast_signed(), width.0.cast_signed(), height.0.cast_signed()], source.0)) {
+    if let Some(copy) = checked(ctx, |_| Copy::new([x.0, y.0, width.0, height.0], source.0)) {
         on_surface(ctx, "glCopyPixels", Touch::Both, |context, frame| copy.run(frame, &context.groups, &context.maps))?;
     }
     Ok(Reply::Return(0))

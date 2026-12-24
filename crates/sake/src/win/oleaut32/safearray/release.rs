@@ -19,9 +19,9 @@ use super::{Array, DISP_E_ARRAYISLOCKED, E_INVALIDARG, HIDDEN, S_OK, Stop, bound
 
 /// 配列を放す関数。
 pub static APIS: [Api; 3] = [
-    api!(Oleaut32, "SafeArrayDestroy", typed safe_array_destroy),
-    api!(Oleaut32, "SafeArrayDestroyData", typed safe_array_destroy_data),
-    api!(Oleaut32, "SafeArrayDestroyDescriptor", typed safe_array_destroy_descriptor),
+    api!(Oleaut32, "SafeArrayDestroy", safe_array_destroy),
+    api!(Oleaut32, "SafeArrayDestroyData", safe_array_destroy_data),
+    api!(Oleaut32, "SafeArrayDestroyDescriptor", safe_array_destroy_descriptor),
 ];
 
 /// 番地 `array` の、錠のかかっていない配列。

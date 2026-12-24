@@ -40,8 +40,8 @@ use crate::win::{Pending, Reply, Whole, state};
 
 /// 子のプロセスの関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "CreateProcessA", typed create_process_a),
-    api!(Kernel32, "GetExitCodeProcess", typed get_exit_code_process),
+    api!(Kernel32, "CreateProcessA", create_process_a),
+    api!(Kernel32, "GetExitCodeProcess", get_exit_code_process),
 ];
 
 /// 作った子のプロセスのハンドルが指すもの。

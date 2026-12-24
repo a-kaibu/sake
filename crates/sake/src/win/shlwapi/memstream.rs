@@ -28,7 +28,7 @@ use super::{Shlwapi, needs};
 
 /// メモリの上の流れを作る関数。
 pub static APIS: [Api; 1] = [
-    api!(Shlwapi, "SHCreateMemStream", typed sh_create_mem_stream),
+    api!(Shlwapi, "SHCreateMemStream", sh_create_mem_stream),
 ];
 
 /// SHCreateMemStream の流れの IStream (objidl.h の宣言の順)。
@@ -36,20 +36,20 @@ pub static MEMORY_STREAM: Interface = Interface {
     module: crate::win::api::Dll::Shlwapi,
     name: "IStream",
     slots: &[
-        Slot::Api(api!(Shlwapi, "IStream::QueryInterface", typed query_interface)),
-        Slot::Api(api!(Shlwapi, "IStream::AddRef", typed add_ref)),
-        Slot::Api(api!(Shlwapi, "IStream::Release", typed release)),
-        Slot::Api(api!(Shlwapi, "IStream::Read", typed read)),
-        Slot::Api(api!(Shlwapi, "IStream::Write", typed write)),
-        Slot::Api(api!(Shlwapi, "IStream::Seek", typed seek)),
-        Slot::Api(api!(Shlwapi, "IStream::SetSize", typed set_size)),
-        Slot::Api(api!(Shlwapi, "IStream::CopyTo", typed copy_to)),
-        Slot::Api(api!(Shlwapi, "IStream::Commit", typed commit)),
-        Slot::Api(api!(Shlwapi, "IStream::Revert", typed revert)),
-        Slot::Api(api!(Shlwapi, "IStream::LockRegion", typed lock_region)),
-        Slot::Api(api!(Shlwapi, "IStream::UnlockRegion", typed unlock_region)),
-        Slot::Api(api!(Shlwapi, "IStream::Stat", typed stat)),
-        Slot::Api(api!(Shlwapi, "IStream::Clone", typed twin)),
+        Slot::Api(api!(Shlwapi, "IStream::QueryInterface", query_interface)),
+        Slot::Api(api!(Shlwapi, "IStream::AddRef", add_ref)),
+        Slot::Api(api!(Shlwapi, "IStream::Release", release)),
+        Slot::Api(api!(Shlwapi, "IStream::Read", read)),
+        Slot::Api(api!(Shlwapi, "IStream::Write", write)),
+        Slot::Api(api!(Shlwapi, "IStream::Seek", seek)),
+        Slot::Api(api!(Shlwapi, "IStream::SetSize", set_size)),
+        Slot::Api(api!(Shlwapi, "IStream::CopyTo", copy_to)),
+        Slot::Api(api!(Shlwapi, "IStream::Commit", commit)),
+        Slot::Api(api!(Shlwapi, "IStream::Revert", revert)),
+        Slot::Api(api!(Shlwapi, "IStream::LockRegion", lock_region)),
+        Slot::Api(api!(Shlwapi, "IStream::UnlockRegion", unlock_region)),
+        Slot::Api(api!(Shlwapi, "IStream::Stat", stat)),
+        Slot::Api(api!(Shlwapi, "IStream::Clone", twin)),
     ],
 };
 

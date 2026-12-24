@@ -32,9 +32,9 @@ use crate::win::{Env, Pending, Reply, state};
 
 /// 送ったメッセージの関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "InSendMessage", typed in_send_message),
-    api!(User32, "InSendMessageEx", typed in_send_message_ex),
-    api!(User32, "ReplyMessage", typed reply_message),
+    api!(User32, "InSendMessage", in_send_message),
+    api!(User32, "InSendMessageEx", in_send_message_ex),
+    api!(User32, "ReplyMessage", reply_message),
 ];
 
 /// ISMEX_SEND (SendMessageA で送られた)。

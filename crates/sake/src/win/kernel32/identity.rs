@@ -20,9 +20,9 @@ use super::{Kernel32, needs, priority, settings};
 
 /// 番号の関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "GetProcessId", typed get_process_id),
-    api!(Kernel32, "GetThreadId", typed get_thread_id),
-    api!(Kernel32, "OpenThread", typed open_thread),
+    api!(Kernel32, "GetProcessId", get_process_id),
+    api!(Kernel32, "GetThreadId", get_thread_id),
+    api!(Kernel32, "OpenThread", open_thread),
 ];
 
 /// `GetProcessId(プロセス)`。

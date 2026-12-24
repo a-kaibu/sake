@@ -14,8 +14,8 @@ use crate::win::gdi32::Gdi;
 
 /// 描画の形の関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdi32, "SetGraphicsMode", typed set_graphics_mode),
-    api!(Gdi32, "GetGraphicsMode", typed get_graphics_mode),
+    api!(Gdi32, "SetGraphicsMode", set_graphics_mode),
+    api!(Gdi32, "GetGraphicsMode", get_graphics_mode),
 ];
 
 /// GM_COMPATIBLE: 世界の変換の無い描画の形。DC の描画の形はいつもこれ ([`graphics_step`] が GM_ADVANCED を拒む)。

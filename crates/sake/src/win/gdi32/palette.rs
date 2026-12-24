@@ -20,12 +20,12 @@ use crate::win::gdi32::Gdi;
 
 /// 論理パレットの関数。
 pub static APIS: [Api; 6] = [
-    api!(Gdi32, "CreatePalette", typed create_palette),
-    api!(Gdi32, "GetPaletteEntries", typed get_palette_entries),
-    api!(Gdi32, "SelectPalette", typed select_palette),
-    api!(Gdi32, "RealizePalette", typed realize_palette),
-    api!(Gdi32, "SetPaletteEntries", typed set_palette_entries),
-    api!(Gdi32, "CreateHalftonePalette", typed create_halftone_palette),
+    api!(Gdi32, "CreatePalette", create_palette),
+    api!(Gdi32, "GetPaletteEntries", get_palette_entries),
+    api!(Gdi32, "SelectPalette", select_palette),
+    api!(Gdi32, "RealizePalette", realize_palette),
+    api!(Gdi32, "SetPaletteEntries", set_palette_entries),
+    api!(Gdi32, "CreateHalftonePalette", create_halftone_palette),
 ];
 
 impl Gdi {

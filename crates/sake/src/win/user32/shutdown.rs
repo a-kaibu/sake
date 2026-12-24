@@ -20,8 +20,8 @@ use crate::win::Reply;
 
 /// 終了を止める理由の関数。
 pub static APIS: [Api; 2] = [
-    api!(User32, "ShutdownBlockReasonCreate", typed shutdown_block_reason_create),
-    api!(User32, "ShutdownBlockReasonDestroy", typed shutdown_block_reason_destroy),
+    api!(User32, "ShutdownBlockReasonCreate", shutdown_block_reason_create),
+    api!(User32, "ShutdownBlockReasonDestroy", shutdown_block_reason_destroy),
 ];
 
 /// 理由の文字列の長さの上限 (終わりの 0 を含む、MAX_STR_BLOCKREASON)。

@@ -91,8 +91,9 @@ pub(in crate::win) fn open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, origin
 /// 篩型で絞らない: 座標はどの値でも (描く側が切る)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Buffer, u32, Rect<i32>, Option<u32>) -> Result<(), End>)]
 pub(in crate::win) fn show(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, buffer: &Buffer, target: u32, area: Rect<i32>, blend: Option<u32>) -> Result<(), End> {
-    let (x, y) = (area.left.cast_unsigned(), area.top.cast_unsigned());
+    let (x, y) = (area.left, area.top);
     let (width, height) = area.size();
+    let (width, height) = (width.cast_signed(), height.cast_signed());
     let source = buffer.dc();
     let reply = match blend {
         Some(blend) => super::draw::alpha_blend(ctx, api, (Hdc(target), Coord(x), Coord(y), Extent(width), Extent(height), Hdc(source), Coord(x), Coord(y), Extent(width), Extent(height), Blend(blend)))?,

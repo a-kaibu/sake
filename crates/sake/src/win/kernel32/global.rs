@@ -26,22 +26,22 @@ use crate::win::kernel32::Kernel32;
 
 /// Global と Local のメモリの関数。
 pub static APIS: [Api; 16] = [
-    api!(Kernel32, "GlobalAlloc", typed global_alloc),
-    api!(Kernel32, "GlobalReAlloc", typed global_re_alloc),
-    api!(Kernel32, "GlobalLock", typed global_lock),
-    api!(Kernel32, "GlobalUnlock", typed global_unlock),
-    api!(Kernel32, "GlobalHandle", typed global_handle),
-    api!(Kernel32, "GlobalSize", typed global_size),
-    api!(Kernel32, "GlobalFlags", typed global_flags),
-    api!(Kernel32, "GlobalFree", typed global_free),
-    api!(Kernel32, "LocalAlloc", typed local_alloc),
-    api!(Kernel32, "LocalReAlloc", typed local_re_alloc),
-    api!(Kernel32, "LocalLock", typed local_lock),
-    api!(Kernel32, "LocalUnlock", typed local_unlock),
-    api!(Kernel32, "LocalHandle", typed local_handle),
-    api!(Kernel32, "LocalSize", typed local_size),
-    api!(Kernel32, "LocalFlags", typed local_flags),
-    api!(Kernel32, "LocalFree", typed local_free),
+    api!(Kernel32, "GlobalAlloc", global_alloc),
+    api!(Kernel32, "GlobalReAlloc", global_re_alloc),
+    api!(Kernel32, "GlobalLock", global_lock),
+    api!(Kernel32, "GlobalUnlock", global_unlock),
+    api!(Kernel32, "GlobalHandle", global_handle),
+    api!(Kernel32, "GlobalSize", global_size),
+    api!(Kernel32, "GlobalFlags", global_flags),
+    api!(Kernel32, "GlobalFree", global_free),
+    api!(Kernel32, "LocalAlloc", local_alloc),
+    api!(Kernel32, "LocalReAlloc", local_re_alloc),
+    api!(Kernel32, "LocalLock", local_lock),
+    api!(Kernel32, "LocalUnlock", local_unlock),
+    api!(Kernel32, "LocalHandle", local_handle),
+    api!(Kernel32, "LocalSize", local_size),
+    api!(Kernel32, "LocalFlags", local_flags),
+    api!(Kernel32, "LocalFree", local_free),
 ];
 
 /// GMEM_MOVEABLE・LMEM_MOVEABLE

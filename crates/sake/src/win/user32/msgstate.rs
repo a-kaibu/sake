@@ -28,13 +28,13 @@ mod proofs;
 
 /// 関数の表。
 pub static APIS: [Api; 7] = [
-    api!(User32, "GetDoubleClickTime", typed get_double_click_time),
-    api!(User32, "GetInputState", typed get_input_state),
-    api!(User32, "GetMessageExtraInfo", typed get_message_extra_info),
-    api!(User32, "GetMessagePos", typed get_message_pos),
-    api!(User32, "GetMessageTime", typed get_message_time),
-    api!(User32, "GetQueueStatus", typed get_queue_status),
-    api!(User32, "SetMessageExtraInfo", typed set_message_extra_info),
+    api!(User32, "GetDoubleClickTime", get_double_click_time),
+    api!(User32, "GetInputState", get_input_state),
+    api!(User32, "GetMessageExtraInfo", get_message_extra_info),
+    api!(User32, "GetMessagePos", get_message_pos),
+    api!(User32, "GetMessageTime", get_message_time),
+    api!(User32, "GetQueueStatus", get_queue_status),
+    api!(User32, "SetMessageExtraInfo", set_message_extra_info),
 ];
 
 /// GetQueueStatus の知っている種類。

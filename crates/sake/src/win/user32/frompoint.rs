@@ -30,7 +30,7 @@ use crate::win::user32::{Family, Hwnd, Point, User, Window, desktop, family, fra
 
 /// 点のウィンドウの関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "WindowFromPoint", typed window_from_point),
+    api!(User32, "WindowFromPoint", window_from_point),
 ];
 
 /// 関数の名前 (扱わない使い方の報告に使う)。
@@ -232,7 +232,7 @@ fn ask(ctx: &Ctx<'_, '_, User>, pt: Point, passed: Option<Hwnd>) -> Result<Reply
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Coord, Coord)) -> Result<Reply, End>)]
 fn window_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y): (Coord, Coord)) -> Result<Reply, End> {
-    ask(ctx, Point { x: x.0.cast_signed(), y: y.0.cast_signed() }, None)
+    ask(ctx, Point { x: x.0, y: y.0 }, None)
 }
 
 /// ウィンドウ `hwnd` の手続きが、点 `pt` の WM_NCHITTEST に `result` と答えた。

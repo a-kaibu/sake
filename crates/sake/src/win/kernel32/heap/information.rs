@@ -1,6 +1,5 @@
 //! ヒープの情報を置く kernel32 の `HeapSetInformation`。
 
-use crate::win::args::{TypedArg};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -13,7 +12,7 @@ use crate::win::kernel32::Kernel32;
 use super::check;
 
 /// ヒープの情報の関数。
-pub static APIS: [Api; 1] = [api!(Kernel32, "HeapSetInformation", typed heap_set_information)];
+pub static APIS: [Api; 1] = [api!(Kernel32, "HeapSetInformation", heap_set_information)];
 
 /// HeapSetInformation の情報の種類 (HEAP_INFORMATION_CLASS)。
 #[derive(Clone, Copy)]
@@ -28,7 +27,6 @@ enum HeapClass {
     Other,
 }
 
-impl TypedArg for HeapClass {}
 
 impl FromArg for HeapClass {
     /// 篩型で絞らない: 種類の番号はゲストの値で、u32 の全ての値をとる
@@ -46,7 +44,6 @@ impl FromArg for HeapClass {
 #[derive(Clone, Copy)]
 struct InfoLength(u32);
 
-impl TypedArg for InfoLength {}
 
 impl FromArg for InfoLength {
     /// 篩型で絞らない: 長さはゲストの値で、u32 の全ての値をとる

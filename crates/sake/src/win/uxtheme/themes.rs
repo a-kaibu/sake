@@ -19,9 +19,9 @@ use crate::win::uxtheme::Uxtheme;
 
 /// テーマの有無を問う関数。
 pub static APIS: [Api; 3] = [
-    api!(Uxtheme, "IsAppThemed", typed is_app_themed),
-    api!(Uxtheme, "IsThemeActive", typed is_theme_active),
-    api!(Uxtheme, "GetThemeAppProperties", typed get_theme_app_properties),
+    api!(Uxtheme, "IsAppThemed", is_app_themed),
+    api!(Uxtheme, "IsThemeActive", is_theme_active),
+    api!(Uxtheme, "GetThemeAppProperties", get_theme_app_properties),
 ];
 
 /// STAP_ALLOW_NONCLIENT | STAP_ALLOW_CONTROLS。

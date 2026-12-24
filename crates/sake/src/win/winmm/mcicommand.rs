@@ -21,8 +21,8 @@ use super::{mcimovie, needs};
 
 /// 実装している MCI の構造体の関数。
 pub static APIS: [Api; 2] = [
-    api!(Winmm, "mciSendCommandA", typed mci_send_command_a, loads Unmeasured),
-    api!(Winmm, "mciSendCommandW", typed mci_send_command_w, loads Unmeasured),
+    api!(Winmm, "mciSendCommandA", mci_send_command_a, loads Unmeasured),
+    api!(Winmm, "mciSendCommandW", mci_send_command_w, loads Unmeasured),
 ];
 
 /// MCI_OPEN。

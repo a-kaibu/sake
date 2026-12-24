@@ -21,12 +21,12 @@ use crate::win::kernel32::seh::vectored::{List, Place};
 
 /// 未処理の例外の関数とベクタ化されたハンドラ。
 pub static APIS: [Api; 6] = [
-    api!(Kernel32, "SetUnhandledExceptionFilter", typed set_unhandled_exception_filter),
-    api!(Kernel32, "UnhandledExceptionFilter", typed unhandled_exception_filter),
-    api!(Kernel32, "AddVectoredExceptionHandler", typed add_vectored_exception_handler),
-    api!(Kernel32, "RemoveVectoredExceptionHandler", typed remove_vectored_exception_handler),
-    api!(Kernel32, "AddVectoredContinueHandler", typed add_vectored_continue_handler),
-    api!(Kernel32, "RemoveVectoredContinueHandler", typed remove_vectored_continue_handler),
+    api!(Kernel32, "SetUnhandledExceptionFilter", set_unhandled_exception_filter),
+    api!(Kernel32, "UnhandledExceptionFilter", unhandled_exception_filter),
+    api!(Kernel32, "AddVectoredExceptionHandler", add_vectored_exception_handler),
+    api!(Kernel32, "RemoveVectoredExceptionHandler", remove_vectored_exception_handler),
+    api!(Kernel32, "AddVectoredContinueHandler", add_vectored_continue_handler),
+    api!(Kernel32, "RemoveVectoredContinueHandler", remove_vectored_continue_handler),
 ];
 
 /// EXCEPTION_EXECUTE_HANDLER。

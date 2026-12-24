@@ -28,12 +28,12 @@ mod proofs;
 
 /// 題名を読み書きする関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "GetWindowTextA", typed get_window_text_a),
-    api!(User32, "GetWindowTextW", typed get_window_text_w),
-    api!(User32, "GetWindowTextLengthA", typed get_window_text_length_a),
-    api!(User32, "SetWindowTextA", typed set_window_text_a),
-    api!(User32, "SetWindowTextW", typed set_window_text_w),
-    api!(User32, "IsWindowUnicode", typed is_window_unicode),
+    api!(User32, "GetWindowTextA", get_window_text_a),
+    api!(User32, "GetWindowTextW", get_window_text_w),
+    api!(User32, "GetWindowTextLengthA", get_window_text_length_a),
+    api!(User32, "SetWindowTextA", set_window_text_a),
+    api!(User32, "SetWindowTextW", set_window_text_w),
+    api!(User32, "IsWindowUnicode", is_window_unicode),
 ];
 
 /// WM_GETTEXT。

@@ -22,18 +22,18 @@ use super::{Array, BOUND, DISP_E_BADINDEX, DISP_E_OVERFLOW, E_INVALIDARG, E_UNEX
 
 /// 範囲・錠・要素の関数。
 pub static APIS: [Api; 12] = [
-    api!(Oleaut32, "SafeArrayAccessData", typed safe_array_access_data),
-    api!(Oleaut32, "SafeArrayGetDim", typed safe_array_get_dim),
-    api!(Oleaut32, "SafeArrayGetElement", typed safe_array_get_element),
-    api!(Oleaut32, "SafeArrayGetElemsize", typed safe_array_get_elemsize),
-    api!(Oleaut32, "SafeArrayGetLBound", typed safe_array_get_lbound),
-    api!(Oleaut32, "SafeArrayGetUBound", typed safe_array_get_ubound),
-    api!(Oleaut32, "SafeArrayGetVartype", typed safe_array_get_vartype),
-    api!(Oleaut32, "SafeArrayLock", typed safe_array_lock),
-    api!(Oleaut32, "SafeArrayPtrOfIndex", typed safe_array_ptr_of_index),
-    api!(Oleaut32, "SafeArrayPutElement", typed safe_array_put_element),
-    api!(Oleaut32, "SafeArrayUnaccessData", typed safe_array_unlock),
-    api!(Oleaut32, "SafeArrayUnlock", typed safe_array_unlock),
+    api!(Oleaut32, "SafeArrayAccessData", safe_array_access_data),
+    api!(Oleaut32, "SafeArrayGetDim", safe_array_get_dim),
+    api!(Oleaut32, "SafeArrayGetElement", safe_array_get_element),
+    api!(Oleaut32, "SafeArrayGetElemsize", safe_array_get_elemsize),
+    api!(Oleaut32, "SafeArrayGetLBound", safe_array_get_lbound),
+    api!(Oleaut32, "SafeArrayGetUBound", safe_array_get_ubound),
+    api!(Oleaut32, "SafeArrayGetVartype", safe_array_get_vartype),
+    api!(Oleaut32, "SafeArrayLock", safe_array_lock),
+    api!(Oleaut32, "SafeArrayPtrOfIndex", safe_array_ptr_of_index),
+    api!(Oleaut32, "SafeArrayPutElement", safe_array_put_element),
+    api!(Oleaut32, "SafeArrayUnaccessData", safe_array_unlock),
+    api!(Oleaut32, "SafeArrayUnlock", safe_array_unlock),
 ];
 
 /// 錠の数の上限。

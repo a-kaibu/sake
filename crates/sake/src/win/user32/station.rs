@@ -25,10 +25,10 @@ use crate::win::user32::User;
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [
-    api!(User32, "GetProcessWindowStation", typed get_process_window_station),
-    api!(User32, "GetThreadDesktop", typed get_thread_desktop),
-    api!(User32, "GetUserObjectInformationA", typed get_user_object_information_a),
-    api!(User32, "GetUserObjectInformationW", typed get_user_object_information_w),
+    api!(User32, "GetProcessWindowStation", get_process_window_station),
+    api!(User32, "GetThreadDesktop", get_thread_desktop),
+    api!(User32, "GetUserObjectInformationA", get_user_object_information_a),
+    api!(User32, "GetUserObjectInformationW", get_user_object_information_w),
 ];
 
 /// UOI_NAME。

@@ -15,12 +15,12 @@ use super::{Opengl32, needs};
 
 /// 重ねの面の関数。
 pub static APIS: [Api; 6] = [
-    api!(Opengl32, "wglCreateLayerContext", typed wgl_create_layer_context),
-    api!(Opengl32, "wglDescribeLayerPlane", typed wgl_describe_layer_plane),
-    api!(Opengl32, "wglGetLayerPaletteEntries", typed wgl_layer_palette_entries),
-    api!(Opengl32, "wglRealizeLayerPalette", typed wgl_realize_layer_palette),
-    api!(Opengl32, "wglSetLayerPaletteEntries", typed wgl_layer_palette_entries),
-    api!(Opengl32, "wglSwapLayerBuffers", typed wgl_swap_layer_buffers),
+    api!(Opengl32, "wglCreateLayerContext", wgl_create_layer_context),
+    api!(Opengl32, "wglDescribeLayerPlane", wgl_describe_layer_plane),
+    api!(Opengl32, "wglGetLayerPaletteEntries", wgl_layer_palette_entries),
+    api!(Opengl32, "wglRealizeLayerPalette", wgl_realize_layer_palette),
+    api!(Opengl32, "wglSetLayerPaletteEntries", wgl_layer_palette_entries),
+    api!(Opengl32, "wglSwapLayerBuffers", wgl_swap_layer_buffers),
 ];
 
 /// # 契約
@@ -33,7 +33,7 @@ pub static APIS: [Api; 6] = [
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, GlInt)) -> Result<Reply, End>)]
 fn wgl_create_layer_context(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane): (Hgdi, GlInt)) -> Result<Reply, End> {
     let aim = needs::aim(ctx, dc);
-    match ctx.dll().seen(aim).layer(plane.0.cast_signed()) {
+    match ctx.dll().seen(aim).layer(plane.0) {
         Some(answer) => answer.reply(ctx),
         None => ctx.dll_mut().create(aim)?.reply(ctx),
     }
@@ -48,7 +48,7 @@ fn wgl_create_layer_context(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane): (Hgdi,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Index, GlInt, DataLength, Va)) -> Result<Reply, End>)]
 fn wgl_describe_layer_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, plane, _size, _out): (Hgdi, Index, GlInt, DataLength, Va)) -> Result<Reply, End> {
-    ctx.dll().seen(needs::aim(ctx, dc)).described(index.0, plane.0.cast_signed()).reply(ctx)
+    ctx.dll().seen(needs::aim(ctx, dc)).described(index.0, plane.0).reply(ctx)
 }
 
 /// 重ねの面の色表の関数の答え。
@@ -62,7 +62,7 @@ fn wgl_describe_layer_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, plane, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Hgdi, GlInt) -> Result<Reply, End>)]
 fn no_palette(ctx: &mut Ctx<'_, '_, Opengl32>, dc: Hgdi, plane: GlInt) -> Result<Reply, End> {
-    ctx.dll().seen(needs::aim(ctx, dc)).palette(plane.0.cast_signed()).reply(ctx)
+    ctx.dll().seen(needs::aim(ctx, dc)).palette(plane.0).reply(ctx)
 }
 
 /// # 契約

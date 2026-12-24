@@ -32,19 +32,19 @@ use crate::win::gdiplus::status::Status;
 
 /// フォントの関数。
 pub static APIS: [Api; 13] = [
-    api!(Gdiplus, "GdipCloneFont", typed clone_font),
-    api!(Gdiplus, "GdipCreateFont", typed create_font),
-    api!(Gdiplus, "GdipCreateFontFromLogfontA", typed create_font_from_logfont_a),
-    api!(Gdiplus, "GdipCreateFontFromLogfontW", typed create_font_from_logfont_w),
-    api!(Gdiplus, "GdipDeleteFont", typed delete_font),
-    api!(Gdiplus, "GdipGetFamily", typed get_family),
-    api!(Gdiplus, "GdipGetFontHeight", typed get_font_height),
-    api!(Gdiplus, "GdipGetFontHeightGivenDPI", typed get_font_height_given_dpi),
-    api!(Gdiplus, "GdipGetFontSize", typed get_font_size),
-    api!(Gdiplus, "GdipGetFontStyle", typed get_font_style),
-    api!(Gdiplus, "GdipGetFontUnit", typed get_font_unit),
-    api!(Gdiplus, "GdipGetLogFontA", typed get_log_font_a),
-    api!(Gdiplus, "GdipGetLogFontW", typed get_log_font_w),
+    api!(Gdiplus, "GdipCloneFont", clone_font),
+    api!(Gdiplus, "GdipCreateFont", create_font),
+    api!(Gdiplus, "GdipCreateFontFromLogfontA", create_font_from_logfont_a),
+    api!(Gdiplus, "GdipCreateFontFromLogfontW", create_font_from_logfont_w),
+    api!(Gdiplus, "GdipDeleteFont", delete_font),
+    api!(Gdiplus, "GdipGetFamily", get_family),
+    api!(Gdiplus, "GdipGetFontHeight", get_font_height),
+    api!(Gdiplus, "GdipGetFontHeightGivenDPI", get_font_height_given_dpi),
+    api!(Gdiplus, "GdipGetFontSize", get_font_size),
+    api!(Gdiplus, "GdipGetFontStyle", get_font_style),
+    api!(Gdiplus, "GdipGetFontUnit", get_font_unit),
+    api!(Gdiplus, "GdipGetLogFontA", get_log_font_a),
+    api!(Gdiplus, "GdipGetLogFontW", get_log_font_w),
 ];
 
 /// 画面の点 (UnitDisplay)。フォントの大きさには使えない。

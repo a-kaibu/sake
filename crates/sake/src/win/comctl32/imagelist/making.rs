@@ -22,11 +22,11 @@ use super::{COLUMNS, List, cell, list_of};
 
 /// 画像の並びを作って変える関数。
 pub static APIS: [Api; 5] = [
-    api!(Comctl32, "ImageList_Add", typed image_list_add),
-    api!(Comctl32, "ImageList_Create", typed image_list_create),
-    api!(Comctl32, "ImageList_Remove", typed image_list_remove),
-    api!(Comctl32, "ImageList_SetBkColor", typed image_list_set_bk_color),
-    api!(Comctl32, "ImageList_SetIconSize", typed image_list_set_icon_size),
+    api!(Comctl32, "ImageList_Add", image_list_add),
+    api!(Comctl32, "ImageList_Create", image_list_create),
+    api!(Comctl32, "ImageList_Remove", image_list_remove),
+    api!(Comctl32, "ImageList_SetBkColor", image_list_set_bk_color),
+    api!(Comctl32, "ImageList_SetIconSize", image_list_set_icon_size),
 ];
 
 /// 背景の色が無い印。
@@ -204,11 +204,11 @@ pub(super) const fn room(capacity: u32, count: u32, more: u32, grow: u32) -> u32
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Extent, Extent, Flags, DataLength, DataLength)) -> Result<Reply, End>)]
 fn image_list_create(ctx: &mut Ctx<'_, '_, Comctl32>, (width, height, flags, initial, grow): (Extent, Extent, Flags, DataLength, DataLength)) -> Result<Reply, End> {
     const API: &str = "ImageList_Create";
-    if width.0.cast_signed() <= 0 || height.0.cast_signed() <= 0 {
+    if width.0 <= 0 || height.0 <= 0 {
         return Ok(Reply::Return(0));
     }
     let Some((grain, masked)) = shape_of(flags.0).map_err(|case| unsupported(API, case))? else { return Ok(Reply::Return(0)) };
-    let size = [width.0, height.0];
+    let size = [width.0, height.0].map(i32::cast_unsigned);
     let (capacity, grow) = capacities(initial.0, grow.0);
     let (image, mask) = strips(ctx, API, grain, masked, size, capacity.saturating_add(SPARE))?;
     let list = List { size, count: 0, capacity, grow: Some(grow), grain, background: CLR_NONE, image, mask, untouched: grain != Grain::Screen, blend: None };
@@ -377,7 +377,7 @@ fn image_list_set_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, color): (Im
 fn image_list_set_icon_size(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, width, height): (ImageList, Extent, Extent)) -> Result<Reply, End> {
     const API: &str = "ImageList_SetIconSize";
     let Some(mut list) = list_of(ctx, API, handle.0)? else { return Ok(Reply::Return(FALSE)) };
-    let size = [width.0, height.0];
+    let size = [width.0, height.0].map(i32::cast_unsigned);
     if list.size == size {
         return Ok(Reply::Return(FALSE));
     }
@@ -390,7 +390,7 @@ fn image_list_set_icon_size(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, width, hei
         (list.image, list.mask) = strips(ctx, API, list.grain, list.mask.is_some(), size, list.capacity.saturating_add(SPARE))?;
     }
     ctx.dll_mut().lists.insert(handle.0, list);
-    if size.iter().any(|side| side.cast_signed() < 0) {
+    if width.0 < 0 || height.0 < 0 {
         ctx.set_last_error(WinError::INVALID_PARAMETER)?;
     }
     Ok(Reply::Return(TRUE))

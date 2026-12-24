@@ -37,8 +37,8 @@ use self::locale::Locale;
 
 /// 種類を変える関数。
 pub static APIS: [Api; 2] = [
-    api!(Oleaut32, "VariantChangeType", typed variant_change_type),
-    api!(Oleaut32, "VariantChangeTypeEx", typed variant_change_type_ex),
+    api!(Oleaut32, "VariantChangeType", variant_change_type),
+    api!(Oleaut32, "VariantChangeTypeEx", variant_change_type_ex),
 ];
 
 /// VT_EMPTY。

@@ -22,12 +22,12 @@ mod proofs;
 
 /// メディアの型の関数。
 pub static APIS: [Api; 6] = [
-    api!(Msdmo, "MoCopyMediaType", typed mo_copy_media_type),
-    api!(Msdmo, "MoCreateMediaType", typed mo_create_media_type),
-    api!(Msdmo, "MoDeleteMediaType", typed mo_delete_media_type),
-    api!(Msdmo, "MoDuplicateMediaType", typed mo_duplicate_media_type),
-    api!(Msdmo, "MoFreeMediaType", typed mo_free_media_type),
-    api!(Msdmo, "MoInitMediaType", typed mo_init_media_type),
+    api!(Msdmo, "MoCopyMediaType", mo_copy_media_type),
+    api!(Msdmo, "MoCreateMediaType", mo_create_media_type),
+    api!(Msdmo, "MoDeleteMediaType", mo_delete_media_type),
+    api!(Msdmo, "MoDuplicateMediaType", mo_duplicate_media_type),
+    api!(Msdmo, "MoFreeMediaType", mo_free_media_type),
+    api!(Msdmo, "MoInitMediaType", mo_init_media_type),
 ];
 
 /// S_OK。

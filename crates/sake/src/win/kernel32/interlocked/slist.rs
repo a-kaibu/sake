@@ -18,10 +18,10 @@ mod proofs;
 
 /// リストの関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "InterlockedPushEntrySList", typed interlocked_push_entry_slist),
-    api!(Kernel32, "InterlockedPopEntrySList", typed interlocked_pop_entry_slist),
-    api!(Kernel32, "InterlockedFlushSList", typed interlocked_flush_slist),
-    api!(Kernel32, "QueryDepthSList", typed query_depth_slist),
+    api!(Kernel32, "InterlockedPushEntrySList", interlocked_push_entry_slist),
+    api!(Kernel32, "InterlockedPopEntrySList", interlocked_pop_entry_slist),
+    api!(Kernel32, "InterlockedFlushSList", interlocked_flush_slist),
+    api!(Kernel32, "QueryDepthSList", query_depth_slist),
 ];
 
 /// リストの頭。

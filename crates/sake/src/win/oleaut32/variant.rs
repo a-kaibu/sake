@@ -27,10 +27,10 @@ use self::kind::{BYREF, Held, Target, class_id, held, target};
 
 /// VARIANT の関数。
 pub static APIS: [Api; 4] = [
-    api!(Oleaut32, "VariantClear", typed variant_clear),
-    api!(Oleaut32, "VariantCopy", typed variant_copy),
-    api!(Oleaut32, "VariantCopyInd", typed variant_copy_ind),
-    api!(Oleaut32, "VariantInit", typed variant_init),
+    api!(Oleaut32, "VariantClear", variant_clear),
+    api!(Oleaut32, "VariantCopy", variant_copy),
+    api!(Oleaut32, "VariantCopyInd", variant_copy_ind),
+    api!(Oleaut32, "VariantInit", variant_init),
 ];
 
 /// VARIANT の大きさ。

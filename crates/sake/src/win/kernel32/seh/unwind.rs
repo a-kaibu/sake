@@ -18,8 +18,8 @@ use crate::win::kernel32::Kernel32;
 
 /// 例外の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "RaiseException", typed raise_exception),
-    api!(Kernel32, "RtlUnwind", typed rtl_unwind),
+    api!(Kernel32, "RaiseException", raise_exception),
+    api!(Kernel32, "RtlUnwind", rtl_unwind),
 ];
 
 /// RaiseException の例外のアドレスの、関数の入口からの位置。Windows では関数の本体の中 (RtlRaiseException

@@ -104,7 +104,7 @@ fn prefixes_measured(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 測っていない関数を前置きに足す。
 fn guessed_prefix(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user32/api.rs", |text| text.replacen("api!(User32, \"GetCursorPos\", typed get_cursor_pos),", "api!(User32, \"GetCursorPos\", typed get_cursor_pos, crate::win::api::FirstUse::CALLED),", 1));
+    repo.edit("crates/sake/src/win/user32/api.rs", |text| text.replacen("api!(User32, \"GetCursorPos\", get_cursor_pos),", "api!(User32, \"GetCursorPos\", get_cursor_pos, crate::win::api::FirstUse::CALLED),", 1));
 }
 
 /// 自己試験: 手で書いた GetSystemMetrics の表を戻す。

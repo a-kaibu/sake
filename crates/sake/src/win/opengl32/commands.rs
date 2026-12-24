@@ -9,7 +9,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::Layout;
 use crate::win::api::Call;
-use crate::win::ctx::{Args, Ctx, Handle, Typed, TypedArgs, TypedShape, arg_byte};
+use crate::win::ctx::{Args, Ctx, Handle, Typed, arg_byte};
 use crate::win::{Env, Reply, Windows};
 
 use super::Opengl32;
@@ -43,12 +43,8 @@ pub(super) struct Behind<F>(pub(super) F);
 /// [`Do`] の印。
 pub(crate) struct Made<A>(PhantomData<fn() -> A>);
 
-impl<A: TypedArgs> TypedShape for Made<A> {}
-
 /// [`Behind`] の印。引数は番地の一つだけ。
 pub(crate) struct Read<T>(PhantomData<fn() -> T>);
-
-impl<T> TypedShape for Read<T> {}
 
 impl<F, A: Args, R: Run> Handle<Made<A>> for Do<F>
 where

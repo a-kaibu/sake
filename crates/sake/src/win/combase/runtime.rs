@@ -17,8 +17,8 @@ use crate::win::ole32::coinit::{Apartment, E_INVALIDARG};
 
 /// Windows Runtime の初期化の関数。
 pub static APIS: [Api; 2] = [
-    api!(Combase, "RoInitialize", typed ro_initialize),
-    api!(Combase, "RoUninitialize", typed ro_uninitialize),
+    api!(Combase, "RoInitialize", ro_initialize),
+    api!(Combase, "RoUninitialize", ro_uninitialize),
 ];
 
 /// RO_INIT_TYPE の `kind` の、アパートメントの種類。

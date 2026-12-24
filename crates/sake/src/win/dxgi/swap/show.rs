@@ -3,7 +3,7 @@
 //! 実機 (guest/d3d11swap.golden・guest/d3d11output.golden): 裏の面か、それを見る見え方をゲストが持っていれば大きさは
 //! 変わらない。文脈に結び付いただけの見え方は外れる。
 
-use crate::win::args::{Bool32, ComObject, DxgiFormat, Extent, Flags, Number};
+use crate::win::args::{Bool32, ComObject, DxgiFormat, Flags, Number, Span};
 use super::{DISPLAY, Order, answer, back, order};
 use crate::end::End;
 use crate::guest::Va;
@@ -114,8 +114,8 @@ impl Dxgi {
 /// - 順序: 新しい裏の面を持たせてから前の面を手放す
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Number, Extent, Extent, DxgiFormat, Flags)) -> Result<Reply, End>)]
-pub(in crate::win::dxgi) fn resize_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, width, height, format, flags): (ComObject, Number, Extent, Extent, DxgiFormat, Flags)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Number, Span, Span, DxgiFormat, Flags)) -> Result<Reply, End>)]
+pub(in crate::win::dxgi) fn resize_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, width, height, format, flags): (ComObject, Number, Span, Span, DxgiFormat, Flags)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::ResizeBuffers";
     let (id, chain) = ctx.dll().chain(API, this.0)?;
     let (window, mut desc) = (chain.window, chain.desc);

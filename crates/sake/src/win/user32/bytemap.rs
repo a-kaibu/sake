@@ -43,18 +43,18 @@ use crate::win::user32::charstep::{is_lead, next_width, page_leads};
 
 /// バイトごとの写しの関数。
 pub static APIS: [Api; 12] = [
-    api!(User32, "OemToCharA", typed oem_to_char_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CharToOemA", typed char_to_oem_a),
-    api!(User32, "OemToCharBuffA", typed oem_to_char_buff_a),
-    api!(User32, "CharToOemBuffA", typed char_to_oem_buff_a),
-    api!(User32, "CharLowerA", typed char_lower_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CharLowerBuffA", typed char_lower_buff_a),
-    api!(User32, "CharLowerBuffW", typed char_lower_buff_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CharLowerW", typed char_lower_w),
-    api!(User32, "CharUpperA", typed char_upper_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CharUpperBuffA", typed char_upper_buff_a),
-    api!(User32, "CharUpperBuffW", typed char_upper_buff_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CharUpperW", typed char_upper_w),
+    api!(User32, "OemToCharA", oem_to_char_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CharToOemA", char_to_oem_a),
+    api!(User32, "OemToCharBuffA", oem_to_char_buff_a),
+    api!(User32, "CharToOemBuffA", char_to_oem_buff_a),
+    api!(User32, "CharLowerA", char_lower_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CharLowerBuffA", char_lower_buff_a),
+    api!(User32, "CharLowerBuffW", char_lower_buff_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CharLowerW", char_lower_w),
+    api!(User32, "CharUpperA", char_upper_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CharUpperBuffA", char_upper_buff_a),
+    api!(User32, "CharUpperBuffW", char_upper_buff_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CharUpperW", char_upper_w),
 ];
 
 include!(concat!(env!("OUT_DIR"), "/oem_table.rs"));

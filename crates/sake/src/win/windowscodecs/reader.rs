@@ -39,13 +39,13 @@ pub static IWICMETADATAQUERYREADER: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICMetadataQueryReader",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
-        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetContainerFormat", typed get_metadata_format)),
-        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetLocation", typed get_location)),
-        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetMetadataByName", typed get_metadata_by_name)),
-        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetEnumerator", typed get_enumerator)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetContainerFormat", get_metadata_format)),
+        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetLocation", get_location)),
+        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetMetadataByName", get_metadata_by_name)),
+        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetEnumerator", get_enumerator)),
     ],
 };
 

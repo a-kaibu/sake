@@ -16,18 +16,18 @@ use super::{Opengl32, needs};
 
 /// 状態を読む関数。
 pub static APIS: [Api; 12] = [
-    api!(Opengl32, "glGetBooleanv", typed get_booleans),
-    api!(Opengl32, "glGetClipPlane", typed get_clip_plane),
-    api!(Opengl32, "glGetDoublev", typed get_doubles),
-    api!(Opengl32, "glGetError", typed get_error),
-    api!(Opengl32, "glGetFloatv", typed get_floats),
-    api!(Opengl32, "glGetIntegerv", typed get_integers),
-    api!(Opengl32, "glGetLightfv", typed light_floats),
-    api!(Opengl32, "glGetLightiv", typed light_integers),
-    api!(Opengl32, "glGetMaterialfv", typed material_floats),
-    api!(Opengl32, "glGetMaterialiv", typed material_integers),
-    api!(Opengl32, "glGetString", typed get_string),
-    api!(Opengl32, "glIsEnabled", typed is_enabled),
+    api!(Opengl32, "glGetBooleanv", get_booleans),
+    api!(Opengl32, "glGetClipPlane", get_clip_plane),
+    api!(Opengl32, "glGetDoublev", get_doubles),
+    api!(Opengl32, "glGetError", get_error),
+    api!(Opengl32, "glGetFloatv", get_floats),
+    api!(Opengl32, "glGetIntegerv", get_integers),
+    api!(Opengl32, "glGetLightfv", light_floats),
+    api!(Opengl32, "glGetLightiv", light_integers),
+    api!(Opengl32, "glGetMaterialfv", material_floats),
+    api!(Opengl32, "glGetMaterialiv", material_integers),
+    api!(Opengl32, "glGetString", get_string),
+    api!(Opengl32, "glIsEnabled", is_enabled),
 ];
 
 /// 今の文脈で `ask` に答えさせる。

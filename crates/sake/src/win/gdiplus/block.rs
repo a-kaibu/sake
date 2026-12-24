@@ -18,8 +18,8 @@ use crate::win::gdiplus::status::Status;
 
 /// メモリの確保の関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdiplus, "GdipAlloc", typed gdip_alloc),
-    api!(Gdiplus, "GdipFree", typed gdip_free),
+    api!(Gdiplus, "GdipAlloc", gdip_alloc),
+    api!(Gdiplus, "GdipFree", gdip_free),
 ];
 
 /// 渡して返されていないブロックと、絵の画素のブロックを全て返す (GDI+ が終わるとき)。

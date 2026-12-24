@@ -26,11 +26,11 @@ mod proofs;
 
 /// GUID と文字列の関数。
 pub static APIS: [Api; 5] = [
-    api!(Ole32, "IIDFromString", typed iid_from_string),
-    api!(Ole32, "IsEqualGUID", typed is_equal_guid),
-    api!(Ole32, "StringFromCLSID", typed string_from_clsid),
-    api!(Ole32, "StringFromGUID2", typed string_from_guid2),
-    api!(Ole32, "StringFromIID", typed string_from_iid),
+    api!(Ole32, "IIDFromString", iid_from_string),
+    api!(Ole32, "IsEqualGUID", is_equal_guid),
+    api!(Ole32, "StringFromCLSID", string_from_clsid),
+    api!(Ole32, "StringFromGUID2", string_from_guid2),
+    api!(Ole32, "StringFromIID", string_from_iid),
 ];
 
 /// E_INVALIDARG。

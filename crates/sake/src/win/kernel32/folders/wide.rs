@@ -21,8 +21,8 @@ mod proofs;
 
 /// 名前を UTF-16 で書く関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetCurrentDirectoryW", typed get_current_directory_w),
-    api!(Kernel32, "GetTempPathW", typed get_temp_path_w),
+    api!(Kernel32, "GetCurrentDirectoryW", get_current_directory_w),
+    api!(Kernel32, "GetTempPathW", get_temp_path_w),
 ];
 
 /// 現在のディレクトリの名前を読む。

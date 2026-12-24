@@ -25,11 +25,11 @@ use super::path::ascii_eq;
 
 /// 時差の決まりの関数。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "GetDynamicTimeZoneInformation", typed get_dynamic_time_zone_information),
-    api!(Kernel32, "GetSystemTimePreciseAsFileTime", typed get_system_time_as_file_time),
-    api!(Kernel32, "GetTimeZoneInformationForYear", typed get_time_zone_information_for_year),
-    api!(Kernel32, "SystemTimeToTzSpecificLocalTime", typed system_time_to_tz_specific_local_time),
-    api!(Kernel32, "TzSpecificLocalTimeToSystemTime", typed tz_specific_local_time_to_system_time),
+    api!(Kernel32, "GetDynamicTimeZoneInformation", get_dynamic_time_zone_information),
+    api!(Kernel32, "GetSystemTimePreciseAsFileTime", get_system_time_as_file_time),
+    api!(Kernel32, "GetTimeZoneInformationForYear", get_time_zone_information_for_year),
+    api!(Kernel32, "SystemTimeToTzSpecificLocalTime", system_time_to_tz_specific_local_time),
+    api!(Kernel32, "TzSpecificLocalTimeToSystemTime", tz_specific_local_time_to_system_time),
 ];
 
 /// 夏時間の無い時差 (UTC から地方時を引いた分) と、その地域のレジストリの鍵の名前 (guest/zones.golden の `keyed`)。

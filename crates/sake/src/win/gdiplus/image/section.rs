@@ -26,8 +26,8 @@ use crate::win::gdiplus::status::Status;
 
 /// 絵とビットマップの関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdiplus, "GdipCreateBitmapFromGraphics", typed create_bitmap_from_graphics),
-    api!(Gdiplus, "GdipCreateHBITMAPFromBitmap", typed create_bitmap_handle),
+    api!(Gdiplus, "GdipCreateBitmapFromGraphics", create_bitmap_from_graphics),
+    api!(Gdiplus, "GdipCreateHBITMAPFromBitmap", create_bitmap_handle),
 ];
 
 /// 不透明度を掛けた画素 `pixel` (青・緑・赤・不透明度) を、背景の色 `background` に重ねた画素。
@@ -82,7 +82,7 @@ fn create_bitmap_from_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (width, height, g
     if let Err(status) = objects::held_for_output::<Graphics>(ctx, API, graphics.0, out)? {
         return Ok(status.reply());
     }
-    let Some(plane) = sheet::fresh_plane(ctx, PixelFormat::Pargb32, (width.0, height.0))? else {
+    let Some(plane) = sheet::fresh_plane(ctx, PixelFormat::Pargb32, (width.0.cast_unsigned(), height.0.cast_unsigned()))? else {
         return objects::give_nothing(ctx, Status::InvalidParameter, out);
     };
     let sheet = sheet::add_sheet(ctx, API, (plane, Palette::default(), true))?;

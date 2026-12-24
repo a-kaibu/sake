@@ -39,8 +39,8 @@ use crate::win::user32::frame::WS_POPUP;
 
 /// ウィンドウのメニューを替える関数。
 pub static APIS: [Api; 2] = [
-    api!(User32, "SetMenu", typed set_menu),
-    api!(User32, "DrawMenuBar", typed draw_menu_bar),
+    api!(User32, "SetMenu", set_menu),
+    api!(User32, "DrawMenuBar", draw_menu_bar),
 ];
 
 /// WM_NCCALCSIZE。

@@ -23,8 +23,8 @@ use crate::win::wtsapi32::Wtsapi32;
 
 /// セッションの通知の登録の関数。
 pub static APIS: [Api; 2] = [
-    api!(Wtsapi32, "WTSRegisterSessionNotification", typed wts_register_session_notification),
-    api!(Wtsapi32, "WTSUnRegisterSessionNotification", typed wts_un_register_session_notification),
+    api!(Wtsapi32, "WTSRegisterSessionNotification", wts_register_session_notification),
+    api!(Wtsapi32, "WTSUnRegisterSessionNotification", wts_un_register_session_notification),
 ];
 
 /// 通知を受けるセッションの範囲。

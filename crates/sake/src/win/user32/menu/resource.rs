@@ -26,10 +26,10 @@ use crate::win::user32::rescursor::{MenuName, resource_key, table_bytes, wide_re
 
 /// 雛形からメニューを作る関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "LoadMenuA", typed load_menu_a, FirstUse::CALLED),
-    api!(User32, "LoadMenuW", typed load_menu_w, FirstUse::CALLED),
-    api!(User32, "LoadMenuIndirectA", typed load_menu_indirect_a, FirstUse::CALLED),
-    api!(User32, "LoadMenuIndirectW", typed load_menu_indirect_w, FirstUse::CALLED),
+    api!(User32, "LoadMenuA", load_menu_a, FirstUse::CALLED),
+    api!(User32, "LoadMenuW", load_menu_w, FirstUse::CALLED),
+    api!(User32, "LoadMenuIndirectA", load_menu_indirect_a, FirstUse::CALLED),
+    api!(User32, "LoadMenuIndirectW", load_menu_indirect_w, FirstUse::CALLED),
 ];
 
 /// メニューの資源の種類 (RT_MENU)。

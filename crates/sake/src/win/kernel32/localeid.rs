@@ -31,10 +31,10 @@ use super::path::terminated;
 
 /// 地域の番号の関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "ConvertDefaultLocale", typed convert_default_locale),
-    api!(Kernel32, "GetSystemDefaultLocaleName", typed get_system_default_locale_name),
-    api!(Kernel32, "LCIDToLocaleName", typed lcid_to_locale_name),
-    api!(Kernel32, "LocaleNameToLCID", typed locale_name_to_lcid),
+    api!(Kernel32, "ConvertDefaultLocale", convert_default_locale),
+    api!(Kernel32, "GetSystemDefaultLocaleName", get_system_default_locale_name),
+    api!(Kernel32, "LCIDToLocaleName", lcid_to_locale_name),
+    api!(Kernel32, "LocaleNameToLCID", locale_name_to_lcid),
 ];
 
 /// 番号のある地域。

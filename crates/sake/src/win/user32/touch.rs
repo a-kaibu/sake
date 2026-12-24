@@ -17,9 +17,9 @@ use crate::win::user32::{Hwnd, User};
 
 /// 関数の表。
 pub static APIS: [Api; 3] = [
-    api!(User32, "RegisterTouchWindow", typed register_touch_window, loads Unmeasured),
-    api!(User32, "UnregisterTouchWindow", typed unregister_touch_window),
-    api!(User32, "IsTouchWindow", typed is_touch_window),
+    api!(User32, "RegisterTouchWindow", register_touch_window, loads Unmeasured),
+    api!(User32, "UnregisterTouchWindow", unregister_touch_window),
+    api!(User32, "IsTouchWindow", is_touch_window),
 ];
 
 /// 掌を待たずに知らせる (TWF_WANTPALM)。

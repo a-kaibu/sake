@@ -1,7 +1,7 @@
 //! メモリの DIB からの転送: StretchDIBits・SetDIBitsToDevice。
 
 use crate::guest::Va;
-use crate::win::args::{Coord, Extent, Hdc, Number, RasterOp};
+use crate::win::args::{Span, Coord, Extent, Hdc, Number, RasterOp};
 use super::blit::{ScaledBlit, paint_scaled};
 use super::pixel::{Conversion, Mix, Placing};
 use super::rows::{Rows, replace};
@@ -53,10 +53,10 @@ pub(in crate::win) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     let image_height = src_height.unsigned_abs();
     let success = image_height;
     // 幅か高さが 0 か負なら何もせず成功 (実機で測った — zero.dw・neg.dw)。
-    if width.0.cast_signed() <= 0 || height.0.cast_signed() <= 0 {
+    if width.0 <= 0 || height.0 <= 0 {
         return Ok(Reply::Return(success));
     }
-    let (sw, sh) = (i64::from(swidth.0.cast_signed()), i64::from(sheight.0.cast_signed()));
+    let (sw, sh) = (i64::from(swidth.0), i64::from(sheight.0));
     if sw <= 0 || sh <= 0 {
         return Ok(Reply::Return(success));
     }
@@ -66,15 +66,15 @@ pub(in crate::win) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     }
     // 転送元の画素を上の行から並べて読む (走査線はメモリの先頭の行から数える)。
     let row_bytes = src_width.checked_mul(4).ok_or(state("行の長さ"))?;
-    let first = i64::from(ys.0.cast_signed());
+    let first = i64::from(ys.0);
     // 上から並ぶ DIB は、ys も上から数える (guest/ddbtops.golden の dibits)。
     let top_down = src_height < 0;
     let place = |value: i64| u32::try_from(value).map_err(|_| state("画素の場所"));
     let bytes = dib_rows(ctx, API, bits.get(), place(first)?, (place(sh)?, row_bytes))?;
     let column = |value: Option<i64>| value.and_then(|value| usize::try_from(value).ok()).ok_or(state("画素の位置"));
-    let left = i64::from(xs.0.cast_signed());
+    let left = i64::from(xs.0);
     let columns = column(Some(left))?..column(left.checked_add(sw))?;
-    let placing = Placing::between((width.0, height.0), (swidth.0, sheight.0));
+    let placing = Placing::between((width.0.cast_unsigned(), height.0.cast_unsigned()), (swidth.0.cast_unsigned(), sheight.0.cast_unsigned()));
     let mut conversion = Conversion::of_memory(API, (Depth::Rgb32, &[]), (target.pixels.layout().depth(), target.pixels.palette()), placing);
     let mut row = Vec::with_capacity(columns.len());
     let mut pixels = Vec::with_capacity(columns.len().saturating_mul(column(Some(sh))?));
@@ -93,8 +93,8 @@ pub(in crate::win) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     if top_down { lines.into_iter().try_for_each(&mut add)? } else { lines.rev().try_for_each(&mut add)? }
     // 転送先の矩形とパターン。
     let code = rop_code(rop.0);
-    let (dx, dy) = target.dc.device(x.0.cast_signed(), y.0.cast_signed());
-    let (dw, dh) = (i64::from(width.0.cast_signed()), i64::from(height.0.cast_signed()));
+    let (dx, dy) = target.dc.device(x.0, y.0);
+    let (dw, dh) = (i64::from(width.0), i64::from(height.0));
     let area = Area { left: dx, top: dy, right: dx.checked_add(dw).ok_or(state("矩形"))?, bottom: dy.checked_add(dh).ok_or(state("矩形"))? };
     let brush = selected_brush(ctx, &target.dc)?;
     let pat = pattern(ctx.dll(), API, brush, &target)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
@@ -121,22 +121,22 @@ pub(in crate::win) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
 /// - 失敗: 変えうる ctx — 画素か見出しを読むために借りるか、帯を借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Number, Number, Va, Va, Number)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn set_di_bits_to_device(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs, ys, start, lines, bits, info, usage): (Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Number, Number, Va, Va, Number)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Span, Span, Coord, Coord, Number, Number, Va, Va, Number)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn set_di_bits_to_device(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs, ys, start, lines, bits, info, usage): (Hdc, Coord, Coord, Span, Span, Coord, Coord, Number, Number, Va, Va, Number)) -> Result<Reply, End> {
     const API: &str = "SetDIBitsToDevice";
     if dc.0 == 0 {
         return Ok(Reply::Return(0));
     }
     let target = draw_target(ctx, API, dc.0)?;
     let source = read_source(ctx, API, info.get(), usage.0)?;
-    let scan = scan_lines((ys.0, height.0), (start.0, lines.0));
+    let scan = scan_lines((ys.0.cast_unsigned(), height.0), (start.0, lines.0));
     if width.0 == 0 || height.0 == 0 {
         return Ok(Reply::Return(scan.answer));
     }
     let span = source.layout.span(0, 0, source.layout.width()).ok_or(state("転送元の行"))?;
     let mut conversion = Conversion::of_memory(API, (source.layout.depth(), &source.palette), (target.pixels.layout().depth(), target.pixels.palette()), Placing::Copied);
     let (mut raws, mut values) = (Vec::new(), Vec::new());
-    let (dx, dy) = target.dc.device(x.0.cast_signed(), y.0.cast_signed());
+    let (dx, dy) = target.dc.device(x.0, y.0);
     let flipped = source.layout.top_down();
     if flipped && (start.0 != 0 || lines.0 != source.layout.height()) {
         return Err(unsupported(API, Gdi32Case::TopDownScanLines));
@@ -144,11 +144,11 @@ pub(in crate::win::gdi32) fn set_di_bits_to_device(ctx: &mut Ctx<'_, '_, Gdi>, (
     let mut scanline = scan.first;
     while scanline < scan.end {
         // 走査線 s の行は転送先の上から (ys+高さ-1-s) 番目。
-        let from_top = ys.0.checked_add(height.0).and_then(|v| v.checked_sub(1)).and_then(|v| v.checked_sub(scanline)).ok_or(state("走査線"))?;
+        let from_top = ys.0.cast_unsigned().checked_add(height.0).and_then(|v| v.checked_sub(1)).and_then(|v| v.checked_sub(scanline)).ok_or(state("走査線"))?;
         let row_y = dy.checked_add(i64::from(from_top)).ok_or(state("行の位置"))?;
         let memory = buffer_row(scanline, (start.0, lines.0), flipped).ok_or(state("走査線"))?;
         let bytes = dib_rows(ctx, API, bits.get(), memory, (1, source.layout.stride()))?;
-        let xoff = i64::from(xs.0.cast_signed());
+        let xoff = i64::from(xs.0);
         let w = i64::from(width.0);
         let area = Area { left: dx, top: row_y, right: dx.checked_add(w).ok_or(state("矩形"))?, bottom: row_y.checked_add(1).ok_or(state("矩形"))? };
         for part in target.clip.intersect(area).areas() {

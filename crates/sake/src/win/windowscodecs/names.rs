@@ -29,13 +29,13 @@ pub static IENUMSTRING: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IEnumString",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", typed query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", typed add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", typed release)),
-        Slot::Api(api!(Windowscodecs, "IEnumString::Next", typed next)),
-        Slot::Api(api!(Windowscodecs, "IEnumString::Skip", typed skip_names)),
-        Slot::Api(api!(Windowscodecs, "IEnumString::Reset", typed reset)),
-        Slot::Api(api!(Windowscodecs, "IEnumString::Clone", typed clone_names)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+        Slot::Api(api!(Windowscodecs, "IEnumString::Next", next)),
+        Slot::Api(api!(Windowscodecs, "IEnumString::Skip", skip_names)),
+        Slot::Api(api!(Windowscodecs, "IEnumString::Reset", reset)),
+        Slot::Api(api!(Windowscodecs, "IEnumString::Clone", clone_names)),
     ],
 };
 

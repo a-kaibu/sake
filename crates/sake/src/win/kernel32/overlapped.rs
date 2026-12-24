@@ -26,7 +26,7 @@ use crate::win::{Outgoing, Pending, Reply, state};
 
 /// 関数の表。
 pub static APIS: [Api; 1] = [
-    api!(Kernel32, "SetFileCompletionNotificationModes", typed set_file_completion_notification_modes),
+    api!(Kernel32, "SetFileCompletionNotificationModes", set_file_completion_notification_modes),
 ];
 
 /// 済んでいない読み書きの OVERLAPPED の Internal (STATUS_PENDING)。

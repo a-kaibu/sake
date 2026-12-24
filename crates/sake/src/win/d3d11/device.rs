@@ -16,7 +16,7 @@ use crate::win::ole32::com::S_OK;
 
 /// 実装している d3d11 の関数。
 pub static APIS: [Api; 1] = [
-    api!(D3d11, "D3D11CreateDevice", typed create_device),
+    api!(D3d11, "D3D11CreateDevice", create_device),
 ];
 
 /// D3D11_SDK_VERSION。
