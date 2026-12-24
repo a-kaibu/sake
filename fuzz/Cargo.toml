@@ -1,5 +1,5 @@
 # sake の fuzz (cargo fuzz、夜間版のコンパイラが要る)。ワークスペースの外に置く。
-# 週次の CI (.github/workflows/weekly.yml) が scripts/ci/fuzz.sh で各対象を決まった時間だけ動かす。
+# 週次の CI (.github/workflows/weekly.yml) が各対象を決まった時間だけ動かす。
 [package]
 name = "sake-fuzz"
 version = "0.0.0"

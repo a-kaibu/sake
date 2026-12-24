@@ -1,4 +1,4 @@
-# cargo-mutants の設定 (週次の CI、scripts/ci/mutants.sh)。
+# cargo-mutants の設定 (毎朝と週次の CI)。
 # 変異させるのは製品のコード。試験基盤・lint・Kani の証明 (cfg(kani) で
 # 通常のビルドに入らない) は変異させない。wasm32 でだけ作る sake-node も変異させない (ネイティブのビルドに中身が
 # 入らず、試験は前もって作った sake_node.wasm を動かすので、変異が試験に届かない)。

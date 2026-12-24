@@ -4,7 +4,6 @@
 
 - 構成と責務: [docs/architecture.md](docs/architecture.md)
 - 実装している API: `crates/sake/src/win/<DLL>/` の `api!` の表
-- [倉庫番の全 3 面を Windows の結果と比較する](docs/sokoban.md)
 - プロファイラー: [docs/profiler.md](docs/profiler.md)
 
 ```sh

@@ -222,7 +222,7 @@ lint link-table-owner は、ブロックの module・wasmi・JavaScript のど�
 8 回にした (`COLD_RUNS`)。16 回では compute の実行が戻り始める。headless の演算の import の呼び出しは
 1,252 から 0 に、compute のブロックの呼び出しは 1,618 から 1,041 になった (最適化の段のブロックは初めから
 つながる)。製品の形が冷たい入口を数えない・baseline を経る形に戻る・持ち上げない命令で始まるブロックを区切らない、の
-どれでも docs/guards.toml の cold-entries に挙げた試験が落ちる。
+どれでも sake-wasm の試験 (differential の cold と tier) が落ちる。
 
 この後の compute のプロファイル (30 回の実行) では、翻訳 (最適化の段の書き出し 9.0%・簡約 7.4%・
 持ち上げ 0.8%) が約 1.8 割、V8 の `Module`・`Instance`・`compile`・`Table.set` が合わせて約 7.6% になった。
@@ -346,7 +346,7 @@ profiler なしの経過時間 (9 プロセス × 2〜4 回目、27 観測の中
 
 **初回は 1 割に届かない**: 新しいプロセスの初回 run では、V8 の compile・instantiate・lazy compile が主スレッドの約 41% を占める (V8 trace、3 標本の中央値、compute 40.56%、headless 41.79%)。`CompileLazy` には module の識別が無く、sake_node.wasm 本体・adapter・生成ブロックへの内訳はまだ取れていない。次はこの内訳を取り、本体が大半なら compileStreaming やコンパイル済みモジュールのキャッシュ、ブロックが大半ならブロックをまとめて module 数を減らす方向を見る。
 
-再現: `node node/profile-load.mjs` (経過時間)、`node node/profile-cpu.mjs` (割合)、`node node/profile-trace.mjs` (初回の V8 trace)。どれも比較元の host を `--host` で渡せる。測定環境は Node v24.22.3 / V8 13.6、AMD EPYC 9V74、Rust 1.100.0。
+測定環境は Node v24.22.3 / V8 13.6、AMD EPYC 9V74、Rust 1.100.0。
 
 ## V8 の初回呼び出しと同じバイト列の使い回し (2026-11-29)
 
@@ -360,8 +360,8 @@ unkernel (pithings/unkernel `df6d726`) の Node ホストは、生成した modu
 書き戻し、Interpret 以外で返ったら読み込みを失敗にする。以前はこの費用が最初の `jit_call` やつなぎの呼び出しの中に
 紛れ、「V8 読み込み」の割合 (上の節の compute 7.2%・8.79%) に入っていなかった。
 
-**同じバイト列の使い回し**: V8 は同じプロセスの中で同じバイト列の module の機械語を使い回す。node/bench.mjs や
-profile-cpu.mjs のように同じゲストを一つのプロセスで繰り返すと、二回目からはブロックの Liftoff のコンパイルも遅延
+**同じバイト列の使い回し**: V8 は同じプロセスの中で同じバイト列の module の機械語を使い回す。node/bench.mjs の
+ように同じゲストを一つのプロセスで繰り返すと、二回目からはブロックの Liftoff のコンパイルも遅延
 コンパイルも起きず、背景で最適化した (TurboFan の) 機械語がすぐ走る。新しいゲームで初めて訳したブロックはそうならない。
 node/sake.mjs は、ブロックの module の末尾にプロセスで通しの番号の custom section を足してバイト列をいつも違える
 (以前は `freshBlocks` で選べたが、選べると測り方を間違えうるので選べなくした)。下の表の「同じバイト列」は選べた頃の測定。

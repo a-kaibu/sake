@@ -21,7 +21,7 @@ final-status-level = "all"
 [profile.ci.junit]
 path = "junit.xml"
 
-# 変異試験 (scripts/ci/mutants.py が NEXTEST_PROFILE で選ぶ)。一つの試験が落ちれば変異は捕まったので、残りを走らせない。
+# 変異試験 (毎朝と週次の CI が NEXTEST_PROFILE で選ぶ)。一つの試験が落ちれば変異は捕まったので、残りを走らせない。
 # 生き残る変異は全ての試験を走らせる (捕まえる試験が無いことを確かめる) ので、判定は変わらない。
 [profile.mutants]
 slow-timeout = { period = "10s", terminate-after = 3 }

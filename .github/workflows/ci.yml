@@ -112,11 +112,8 @@ jobs:
         run: scripts/ci/check-base.sh
       - name: 検査の選び方と、途中結果の引き継ぎの自己試験
         run: python3 -B scripts/ci/test_affected.py && python3 -B scripts/ci/test_build_cache.py && python3 -B scripts/ci/test_cache_store.py
-      - name: 変異試験の台帳と守る関数の書き方
-        run: python3 -B scripts/ci/mutants.py check
       - uses: ./.github/actions/rust
-      - name: LLVM の道具
-        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
+      - uses: ./.github/actions/apt
       # 最後の main の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
       - name: ビルドの途中結果
         if: env.CHECK_BASE != ''
@@ -166,8 +163,7 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
         run: scripts/ci/check-base.sh
       - uses: ./.github/actions/rust
-      - name: LLVM の道具
-        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
+      - uses: ./.github/actions/apt
       # 最後の main の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
       - name: ビルドの途中結果
         if: env.CHECK_BASE != ''
@@ -184,7 +180,13 @@ jobs:
       - name: clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: clippy (ワークスペースの外の検査と fuzz。clippy.toml の禁止を全ての Rust に当てる)
-        run: scripts/ci/clippy-outside.sh
+        # CHECK_BASE があれば変えたものだけ。
+        run: |
+          for dir in checks/arm64-oracle checks/x86-oracle checks/testfloat checks/sst checks/win32-types fuzz; do
+            if [ -z "$CHECK_BASE" ] || ! git diff --quiet "$CHECK_BASE" HEAD -- rust-toolchain.toml clippy.toml "$dir/*.rs" "$dir/*.toml"; then
+              (cd "$dir" && cargo clippy --all-targets --locked -- -D warnings)
+            fi
+          done
       - name: 残さない試験の実行ファイルを消す
         if: "!cancelled() && github.ref == 'refs/heads/main'"
         run: python3 -B scripts/ci/build_cache.py trim host
@@ -223,8 +225,7 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
         run: scripts/ci/check-base.sh
       - uses: ./.github/actions/rust
-      - name: LLVM の道具
-        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
+      - uses: ./.github/actions/test-tools
       # 最後の main の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
       - name: ビルドの途中結果
         if: env.CHECK_BASE != ''
@@ -244,8 +245,6 @@ jobs:
           path: target/maps
           key: maps-${{ github.run_id }}
           restore-keys: maps-
-      - name: nextest と SMT のソルバ (Guest SSA の翻訳の検証)
-        run: scripts/ci/nextest.sh && scripts/ci/z3.sh
       - name: Node と wasm32
         run: node --version && rustup target add wasm32-unknown-unknown
       - name: ビルドと試験
@@ -290,8 +289,7 @@ jobs:
           # 変更前 (main との分かれ目) を作業木に出して、同じ機械で交互に測る。
           fetch-depth: 0
       - run: rustup show active-toolchain || rustup toolchain install
-      - name: LLVM の道具
-        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
+      - uses: ./.github/actions/apt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: bench-${{ matrix.part }}
@@ -300,7 +298,10 @@ jobs:
       - name: Node と wasm32
         run: node --version && rustup target add wasm32-unknown-unknown
       - name: Cachegrind (数のゲートのホストの CPU の命令の数)
-        run: scripts/ci/apt.sh valgrind valgrind
+        uses: ./.github/actions/apt
+        with:
+          has: valgrind
+          packages: valgrind
       - name: bench
         env:
           GH_TOKEN: ${{ github.token }}
@@ -330,8 +331,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: ./.github/actions/rust
-      - name: LLVM の道具
-        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
+      - uses: ./.github/actions/apt
       # 鍵が部分一致のとき、rust-cache は target/ の知らない中身を消す。target/ の下へ置く前に戻す。
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
@@ -353,7 +353,10 @@ jobs:
         run: python3 -B scripts/ci/test_kikizake.py
       - name: x86 の Windows ゲスト用ツール
         # 先頭のヘッダーは実行ファイルでないので、いつも三つとも揃っていることを apt が確かめる。
-        run: scripts/ci/apt.sh /usr/i686-w64-mingw32/include/windows.h clang lld mingw-w64-i686-dev
+        uses: ./.github/actions/apt
+        with:
+          has: /usr/i686-w64-mingw32/include/windows.h
+          packages: clang lld mingw-w64-i686-dev
       - run: cargo build --release --locked -p sake-cli
       - name: Windows の記録と sake の照合
         if: needs.scope.outputs.kikizake == 'true'
@@ -415,7 +418,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: oracle
         if: needs.scope.outputs.oracle-cpu == 'true'
-        run: scripts/ci/oracle.sh
+        run: cargo test --release --locked --manifest-path checks/x86-oracle/Cargo.toml
       - name: testfloat_gen (毎回作ると 11 秒かかる)
         id: testfloat
         if: needs.scope.outputs.oracle-cpu == 'true'
@@ -441,7 +444,10 @@ jobs:
         run: sh checks/sst/build.sh && cargo test --release --locked --manifest-path checks/sst/Cargo.toml
       - name: mingw-w64 のヘッダ
         if: needs.scope.outputs.oracle-types == 'true'
-        run: scripts/ci/apt.sh /usr/x86_64-w64-mingw32/include/windows.h clang mingw-w64-i686-dev mingw-w64-x86-64-dev
+        uses: ./.github/actions/apt
+        with:
+          has: /usr/x86_64-w64-mingw32/include/windows.h
+          packages: clang mingw-w64-i686-dev mingw-w64-x86-64-dev
       - name: Win32 の型の表 (型情報から作り直して比べ、並びをヘッダと照らす)
         if: needs.scope.outputs.oracle-types == 'true'
         run: sh checks/win32-types/build.sh check
@@ -467,8 +473,7 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
         run: scripts/ci/check-base.sh
       - uses: ./.github/actions/rust
-      - name: LLVM の道具
-        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
+      - uses: ./.github/actions/apt
       # 最後の毎朝の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
       - name: ビルドの途中結果
         if: env.CHECK_BASE != ''
@@ -777,8 +782,7 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
         run: scripts/ci/check-base.sh
       - uses: ./.github/actions/rust
-      - name: LLVM の道具
-        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
+      - uses: ./.github/actions/apt
       # 最後の main の run の途中結果から、変えた crate だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
       - name: ビルドの途中結果
         if: env.CHECK_BASE != ''

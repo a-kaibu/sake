@@ -507,10 +507,10 @@ fn main() {
                 self.assertEqual(affected.jobs(self.change(files), set(), set())["shipped"], wanted)
 
     def test_a_job_whose_steps_or_scripts_changed_runs(self):
-        steps = "jobs:\n  bench:\n    steps:\n      - run: scripts/ci/apt.sh valgrind\n\n  oracle:\n    steps:\n      - run: scripts/ci/oracle.sh\n\n  flux:\n    steps:\n      - run: scripts/ci/flux.sh\n"
+        steps = "jobs:\n  bench:\n    steps:\n      - uses: ./.github/actions/apt\n        with: valgrind\n\n  oracle:\n    steps:\n      - run: oracle.sh\n\n  flux:\n    steps:\n      - run: scripts/ci/flux.sh\n"
         ci = "on: push\n\n" + steps
-        self.commit({affected.CI: ci, "scripts/ci/apt.sh": "a"})
-        for files, wanted in (({affected.CI: ci.replace("push", "pull")}, set()), ({affected.CI: ci.replace("valgrind", "z3")}, {"bench"}), ({affected.CI: ci.replace("valgrind", "z3").replace("oracle.sh", "oracle.sh new")}, {"oracle", *affected.ORACLES}), ({"scripts/ci/apt.sh": "b"}, {"bench"})):
+        self.commit({affected.CI: ci, ".github/actions/apt/action.yml": "a"})
+        for files, wanted in (({affected.CI: ci.replace("push", "pull")}, set()), ({affected.CI: ci.replace("valgrind", "z3")}, {"bench"}), ({affected.CI: ci.replace("valgrind", "z3").replace("oracle.sh", "oracle.sh new")}, {"oracle", *affected.ORACLES}), ({".github/actions/apt/action.yml": "b"}, {"bench"})):
             with self.subTest(files):
                 change = self.change(files)
                 self.assertEqual({name for name, on in affected.jobs(change, set(), set()).items() if on}, wanted)
