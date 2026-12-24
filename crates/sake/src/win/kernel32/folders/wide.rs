@@ -19,6 +19,9 @@ use super::{Out, TempName, temp_name, write_name};
 #[cfg(kani)]
 mod proofs;
 
+/// GetTempPathW が一度に書くバイト数 (環境変数の名前の上限 32767 単位より長い)。
+const ZEROED: usize = 0x1_0000;
+
 /// 名前を UTF-16 で書く関数。
 pub static APIS: [Api; 2] = [
     api!(Kernel32, "GetCurrentDirectoryW", get_current_directory_w),
@@ -127,9 +130,17 @@ fn get_temp_path_w(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (DataLength,
     }
     if size.0 != 0 {
         let mut bytes: Vec<u8> = full.iter().flat_map(|unit| unit.to_le_bytes()).collect();
-        bytes.resize(crate::guest::host_len(size.0).saturating_mul(2), 0);
-        if let Err(reply) = ctx.write_or_raise(buffer, &bytes)? {
-            return Ok(reply);
+        // 名前の後の 0 は区切って書く: 大きさはゲストの渡す値で、メモリの終わりより先まで求められても、書けない所で止まる。
+        let whole = crate::guest::host_len(size.0).saturating_mul(2);
+        bytes.resize(whole.min(ZEROED), 0);
+        let mut written = 0_usize;
+        while written < whole {
+            let at = u32::try_from(written).ok().and_then(|written| buffer.get().checked_add(written)).ok_or(state("書ける所の終わり"))?;
+            if let Err(reply) = ctx.write_or_raise(Va::new(at), &bytes)? {
+                return Ok(reply);
+            }
+            written = written.saturating_add(bytes.len());
+            bytes = vec![0; whole.saturating_sub(written).min(ZEROED)];
         }
     }
     Ok(Reply::Return(returned))

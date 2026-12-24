@@ -14,7 +14,7 @@ use crate::win::gdi32::api::{BI_RGB, header_word};
 /// DIB のメモリ `bits` の `row` 行目から `count` 行 (一行は `row_bytes` バイト) を一度に読む。
 ///
 /// # 契約
-/// - 拒む: 行の場所が 32 ビットを越えれば `State`。読めなければ `api` の扱わない使い方。kome の失敗は `End`
+/// - 拒む: 読めないか、行の場所が 32 ビットを越えれば `api` の扱わない使い方。kome の失敗は `End`
 /// - 後: `bits + row * row_bytes` からの `count * row_bytes` バイト @test(sake::guests gdistretch::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
@@ -22,8 +22,8 @@ use crate::win::gdi32::api::{BI_RGB, header_word};
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32, (u32, u32)) -> Result<Vec<u8>, End>)]
 pub(super) fn dib_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bits: u32, row: u32, (count, row_bytes): (u32, u32)) -> Result<Vec<u8>, End> {
-    let at = row.checked_mul(row_bytes).and_then(|offset| bits.checked_add(offset)).ok_or(state("画素の場所"))?;
-    let len = count.checked_mul(row_bytes).and_then(|len| usize::try_from(len).ok()).ok_or(state("行の長さ"))?;
+    let at = row.checked_mul(row_bytes).and_then(|offset| bits.checked_add(offset)).ok_or(unsupported(api, Gdi32Case::UnreadablePixels))?;
+    let len = count.checked_mul(row_bytes).and_then(|len| usize::try_from(len).ok()).ok_or(unsupported(api, Gdi32Case::UnreadablePixels))?;
     abi::read_vec(ctx.core().process, ctx.env(), Va::new(at), len).or_unsupported(api, Gdi32Case::UnreadablePixels)
 }
 
@@ -65,21 +65,26 @@ pub(in crate::win) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
         return Err(unsupported(API, Gdi32Case::StretchModeAbove4));
     }
     // 転送元の画素を上の行から並べて読む (走査線はメモリの先頭の行から数える)。
-    let row_bytes = src_width.checked_mul(4).ok_or(state("行の長さ"))?;
+    // 大きさも位置もゲストの渡す値なので、32 ビットのメモリに収まらない組は読めない画素になる。
+    let unreadable = || unsupported(API, Gdi32Case::UnreadablePixels);
+    let row_bytes = src_width.checked_mul(4).ok_or_else(unreadable)?;
     let first = i64::from(ys.0);
     // 上から並ぶ DIB は、ys も上から数える (guest/ddbtops.golden の dibits)。
     let top_down = src_height < 0;
-    let place = |value: i64| u32::try_from(value).map_err(|_| state("画素の場所"));
+    let place = |value: i64| u32::try_from(value).map_err(|_| unreadable());
     let bytes = dib_rows(ctx, API, bits.get(), place(first)?, (place(sh)?, row_bytes))?;
-    let column = |value: Option<i64>| value.and_then(|value| usize::try_from(value).ok()).ok_or(state("画素の位置"));
+    let column = |value: Option<i64>| value.and_then(|value| usize::try_from(value).ok()).ok_or_else(unreadable);
     let left = i64::from(xs.0);
     let columns = column(Some(left))?..column(left.checked_add(sw))?;
+    if columns.end > crate::guest::host_len(src_width) {
+        return Err(unreadable());
+    }
     let placing = Placing::between((width.0.cast_unsigned(), height.0.cast_unsigned()), (swidth.0.cast_unsigned(), sheight.0.cast_unsigned()));
     let mut conversion = Conversion::of_memory(API, (Depth::Rgb32, &[]), (target.pixels.layout().depth(), target.pixels.palette()), placing);
     let mut row = Vec::with_capacity(columns.len());
     let mut pixels = Vec::with_capacity(columns.len().saturating_mul(column(Some(sh))?));
     let mut add = |line: &[u8]| -> Result<(), End> {
-        let quads = line.as_chunks::<4>().0.get(columns.clone()).ok_or(unsupported(API, Gdi32Case::UnreadablePixels))?;
+        let quads = line.as_chunks::<4>().0.get(columns.clone()).ok_or_else(unreadable)?;
         let raws = quads.iter().map(|quad| u32::from_le_bytes(*quad));
         if conversion.keeps(Mix::Same) {
             pixels.extend(raws);
