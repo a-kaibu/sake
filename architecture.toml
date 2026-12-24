@@ -124,7 +124,7 @@ process_globals = []
 
 [component.sake-image]
 about = "絵の画素: 形式・形式の間の変換・パレット・切り抜きと向きの変換。Windows の WIC と同じ画素を出す純粋な計算"
-dependencies = ["flux-rs", "zune-jpeg"]
+dependencies = ["flux-rs", "zlib-rs", "zune-jpeg"]
 unsafe = false
 host_io = []
 io_paths = []

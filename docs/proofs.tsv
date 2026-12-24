@@ -72,7 +72,6 @@ bit_fields_repeat_to_eight_bits	9	全ての値と、続いたビットの全て�
 bit_scan_finds_a_set_bit	1	全ての幅、全ての値、両方の向き
 bitfields_agree_with_the_model_of_arm	5	BFM・SBFM・UBFM・EXTR の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 bitmap_sizes_are_bounded	1	全ての 32 ビットの幅と高さ、32 までのビット数。受けた大きさは見出しと同じで行も絵も 2^31 に届かず、4096 までの辺は断らない。画素の足りないファイルを除く
-bits_are_read_from_the_lowest	5	4 バイトまでの全てのデータと、16 までの二つの数。それより長いデータは同じ読み込みの繰り返し
 buffered_paint_change_keeps_the_colour	1	uxtheme::buffered の Change::raw: 任意の画素と上の 8 ビット
 buffered_paint_counts	1	uxtheme::buffered の entered と left: 任意の数
 buffered_paint_form_and_size	1	uxtheme::buffered の form と dib_size: 任意の番号と四角

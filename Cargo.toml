@@ -12,6 +12,9 @@ repository = "https://github.com/a-kaibu/sake"
 [workspace.dependencies]
 # JPEG の解読 (sake-image)。unsafe の速い経路 (x86・neon) は入れない。libjpeg-turbo との一致は版ごとに試験で確かめるので固定する。
 zune-jpeg = { version = "=0.5.17", default-features = false, features = ["std", "arith"] }
+# PNG の zlib の流れの解読 (sake-image)。zlib と同じ順に読むので、壊れた流れも同じ所で止まる。std を入れず、CPU ごとの
+# 実行時の切り替えはしない。
+zlib-rs = { version = "=0.6.10", default-features = false, features = ["rust-allocator"] }
 # 超越関数 (exp・cos・powf・atan2 など) をホストの libm に任せず、どの目標 (native・wasm) でも同じビットを返す
 # ソフトウェアの実装で計算する (clippy.toml の disallowed-methods が標準の f32/f64 の超越関数を禁じる)。
 libm = "0.2.16"
