@@ -7,6 +7,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::ComObject;
 use crate::win::cases::D3d12Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -331,10 +332,10 @@ pub(super) fn drop_one(ctx: &mut Ctx<'_, '_, D3d12>, first: u32) -> Result<u32, 
 /// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d12>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3d12>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3d12>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D12Object::QueryInterface";
-    let (first, object) = owner(ctx, API, this)?;
+    let (first, object) = owner(ctx, API, this.0)?;
     if out.get() == 0 {
         return if object.kind == Kind::Device { Ok(Reply::Return(E_POINTER)) } else { Err(unsupported(API, D3d12Case::NullInterfaceOut)) };
     }
@@ -353,9 +354,9 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3d12>, (this, iid, out): (u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d12>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (u32,)) -> Result<Reply, End> {
-    let (first, _) = owner(ctx, "ID3D12Object::AddRef", this)?;
+#[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let (first, _) = owner(ctx, "ID3D12Object::AddRef", this.0)?;
     Ok(Reply::Return(ctx.dll_mut().objects.counted_add(first)?))
 }
 
@@ -368,8 +369,8 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (u32,)) -> Result<R
 /// - 失敗: 変えうる ctx — 表から外した後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d12>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn release(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (u32,)) -> Result<Reply, End> {
-    let (first, _) = owner(ctx, "ID3D12Object::Release", this)?;
+#[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn release(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let (first, _) = owner(ctx, "ID3D12Object::Release", this.0)?;
     Ok(Reply::Return(drop_one(ctx, first)?))
 }

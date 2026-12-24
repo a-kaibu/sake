@@ -7,6 +7,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest as _};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{ComObject, DataLength, Revision};
 use crate::win::cases::D3d12Case;
 use crate::win::ctx::Ctx;
 use crate::win::dxbc::assemble;
@@ -22,14 +23,14 @@ use super::{D3d12, needs};
 
 /// 実装している d3d12 の関数。
 pub static APIS: [Api; 8] = [
-    api!(D3d12, "D3D12CreateDevice", create_device),
-    api!(D3d12, "D3D12CreateRootSignatureDeserializer", create_root_signature_deserializer),
-    api!(D3d12, "D3D12CreateVersionedRootSignatureDeserializer", create_versioned_root_signature_deserializer),
-    api!(D3d12, "D3D12EnableExperimentalFeatures", enable_experimental_features),
-    api!(D3d12, "D3D12GetDebugInterface", get_debug_interface),
-    api!(D3d12, "D3D12GetInterface", get_interface),
-    api!(D3d12, "D3D12SerializeRootSignature", serialize_root_signature),
-    api!(D3d12, "D3D12SerializeVersionedRootSignature", serialize_versioned_root_signature),
+    api!(D3d12, "D3D12CreateDevice", typed create_device),
+    api!(D3d12, "D3D12CreateRootSignatureDeserializer", typed create_root_signature_deserializer),
+    api!(D3d12, "D3D12CreateVersionedRootSignatureDeserializer", typed create_versioned_root_signature_deserializer),
+    api!(D3d12, "D3D12EnableExperimentalFeatures", typed enable_experimental_features),
+    api!(D3d12, "D3D12GetDebugInterface", typed get_debug_interface),
+    api!(D3d12, "D3D12GetInterface", typed get_interface),
+    api!(D3d12, "D3D12SerializeRootSignature", typed serialize_root_signature),
+    api!(D3d12, "D3D12SerializeVersionedRootSignature", typed serialize_versioned_root_signature),
 ];
 
 /// E_INVALIDARG。
@@ -179,16 +180,16 @@ fn cleared(ctx: &mut Ctx<'_, '_, D3d12>, clears: bool, out: Va) -> Result<Result
 /// - 失敗: 変えうる ctx — 作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d12>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn serialize_root_signature(ctx: &mut Ctx<'_, '_, D3d12>, (desc, number, out, errors): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    if desc == 0 || out.get() == 0 {
+#[flux_rs::spec(fn(&mut Ctx<D3d12>, (Va, Revision, Va, Va)) -> Result<Reply, End>)]
+fn serialize_root_signature(ctx: &mut Ctx<'_, '_, D3d12>, (desc, number, out, errors): (Va, Revision, Va, Va)) -> Result<Reply, End> {
+    if desc.get() == 0 || out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let made = if number == Version::V10.number() {
-        let root = read_root(ctx, "D3D12SerializeRootSignature", desc, Version::V10)?;
+    let made = if number.0 == Version::V10.number() {
+        let root = read_root(ctx, "D3D12SerializeRootSignature", desc.get(), Version::V10)?;
         serialized(root, Version::V10)?
     } else {
-        Serialized::Refused(format!("D3DSerializeRootSignature: unsupported root signature version ({number})\n"))
+        Serialized::Refused(format!("D3DSerializeRootSignature: unsupported root signature version ({})\n", number.0))
     };
     answer(ctx, made, false, out, errors)
 }
@@ -202,16 +203,16 @@ fn serialize_root_signature(ctx: &mut Ctx<'_, '_, D3d12>, (desc, number, out, er
 /// - 失敗: 変えうる ctx — 作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d12>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn serialize_versioned_root_signature(ctx: &mut Ctx<'_, '_, D3d12>, (desc, out, errors): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d12>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn serialize_versioned_root_signature(ctx: &mut Ctx<'_, '_, D3d12>, (desc, out, errors): (Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "D3D12SerializeVersionedRootSignature";
-    if desc == 0 || out.get() == 0 {
+    if desc.get() == 0 || out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let [number] = desc::words(&array(ctx, API, desc, 1, VERSION_LEN)?);
+    let [number] = desc::words(&array(ctx, API, desc.get(), 1, VERSION_LEN)?);
     let made = match Version::of(number) {
         Some(version) => {
-            let root = read_root(ctx, API, desc.wrapping_add(VERSION_LEN), version)?;
+            let root = read_root(ctx, API, desc.wrapping_add(VERSION_LEN).get(), version)?;
             serialized(root, version)?
         }
         None => Serialized::Unconverted,
@@ -257,17 +258,17 @@ fn describe(ctx: &mut Ctx<'_, '_, D3d12>, api: &'static str, own: Version, root:
 /// - 失敗: 変えうる ctx — 作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d12>, &str, Kind, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn read_back(ctx: &mut Ctx<'_, '_, D3d12>, api: &'static str, kind: Kind, (data, size, iid, out): (u32, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d12>, &str, Kind, (Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn read_back(ctx: &mut Ctx<'_, '_, D3d12>, api: &'static str, kind: Kind, (data, size, iid, out): (Va, DataLength, Va, Va)) -> Result<Reply, End> {
     if out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let container = if data == 0 {
+    let container = if data.get() == 0 {
         Vec::new()
     } else {
-        abi::read_vec(ctx.process(), ctx.env(), Va::new(data), crate::guest::host_len(size)).or_unsupported(api, D3d12Case::UnreadableContainer)?
+        abi::read_vec(ctx.process(), ctx.env(), data, crate::guest::host_len(size.0)).or_unsupported(api, D3d12Case::UnreadableContainer)?
     };
-    let refused = match rts0::decode(&container, data) {
+    let refused = match rts0::decode(&container, data.get()) {
         Ok((own, root)) => match ctx.read_or_raise::<[u8; 16]>(iid)? {
             Ok(wanted) if kind.answering(&wanted).is_some() => {
                 let described = describe(ctx, api, own, &root)?;
@@ -312,8 +313,8 @@ pub(super) fn fresh(ctx: &mut Ctx<'_, '_, D3d12>, kind: Kind, described: Option<
 /// - 失敗: 変えうる ctx — 作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d12>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn create_root_signature_deserializer(ctx: &mut Ctx<'_, '_, D3d12>, args: (u32, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d12>, (Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn create_root_signature_deserializer(ctx: &mut Ctx<'_, '_, D3d12>, args: (Va, DataLength, Va, Va)) -> Result<Reply, End> {
     read_back(ctx, "D3D12CreateRootSignatureDeserializer", Kind::Reader, args)
 }
 
@@ -326,8 +327,8 @@ fn create_root_signature_deserializer(ctx: &mut Ctx<'_, '_, D3d12>, args: (u32, 
 /// - 失敗: 変えうる ctx — 作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d12>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn create_versioned_root_signature_deserializer(ctx: &mut Ctx<'_, '_, D3d12>, args: (u32, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d12>, (Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn create_versioned_root_signature_deserializer(ctx: &mut Ctx<'_, '_, D3d12>, args: (Va, DataLength, Va, Va)) -> Result<Reply, End> {
     read_back(ctx, "D3D12CreateVersionedRootSignatureDeserializer", Kind::VersionedReader, args)
 }
 
@@ -368,9 +369,9 @@ pub(super) const fn place(described: &Described, version: Version) -> u32 {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d12>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_root_signature_desc(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (u32,)) -> Result<Reply, End> {
-    let described = described(ctx, "ID3D12RootSignatureDeserializer::GetRootSignatureDesc", this)?;
+#[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_root_signature_desc(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let described = described(ctx, "ID3D12RootSignatureDeserializer::GetRootSignatureDesc", this.0)?;
     Ok(Reply::Return(place(&described, Version::V10).wrapping_add(VERSION_LEN)))
 }
 
@@ -383,10 +384,10 @@ pub(super) fn get_root_signature_desc(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d12>, (u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_root_signature_desc_at_version(ctx: &mut Ctx<'_, '_, D3d12>, (this, number, out): (u32, u32, Va)) -> Result<Reply, End> {
-    let described = described(ctx, "ID3D12VersionedRootSignatureDeserializer::GetRootSignatureDescAtVersion", this)?;
-    let Some(version) = Version::of(number) else { return Ok(Reply::Return(E_FAIL)) };
+#[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject, Revision, Va)) -> Result<Reply, End>)]
+pub(super) fn get_root_signature_desc_at_version(ctx: &mut Ctx<'_, '_, D3d12>, (this, number, out): (ComObject, Revision, Va)) -> Result<Reply, End> {
+    let described = described(ctx, "ID3D12VersionedRootSignatureDeserializer::GetRootSignatureDescAtVersion", this.0)?;
+    let Some(version) = Version::of(number.0) else { return Ok(Reply::Return(E_FAIL)) };
     Ok(match ctx.write_or_raise(out, &place(&described, version).to_le_bytes())? {
         Ok(()) => Reply::Return(S_OK),
         Err(reply) => reply,
@@ -402,8 +403,8 @@ pub(super) fn get_root_signature_desc_at_version(ctx: &mut Ctx<'_, '_, D3d12>, (
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d12>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_unconverted_root_signature_desc(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (u32,)) -> Result<Reply, End> {
-    let described = described(ctx, "ID3D12VersionedRootSignatureDeserializer::GetUnconvertedRootSignatureDesc", this)?;
+#[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_unconverted_root_signature_desc(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let described = described(ctx, "ID3D12VersionedRootSignatureDeserializer::GetUnconvertedRootSignatureDesc", this.0)?;
     Ok(Reply::Return(place(&described, described.own)))
 }

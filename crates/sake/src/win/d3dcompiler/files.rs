@@ -4,6 +4,7 @@ use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::abi::{self, Guest as _};
 use crate::win::api::{Api, api};
+use crate::win::args::{Bool32, ComObject};
 use crate::win::callback::Arg;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
@@ -14,8 +15,8 @@ use super::{D3dcompiler, blob, needs};
 
 /// 実装している関数。
 pub static APIS: [Api; 2] = [
-    api!(D3dcompiler, "D3DReadFileToBlob", read_file_to_blob),
-    api!(D3dcompiler, "D3DWriteBlobToFile", write_blob_to_file),
+    api!(D3dcompiler, "D3DReadFileToBlob", typed read_file_to_blob),
+    api!(D3dcompiler, "D3DWriteBlobToFile", typed write_blob_to_file),
 ];
 
 /// 開けなかったハンドル。
@@ -212,9 +213,9 @@ fn load(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, step: Step) -> Result<Reply
 /// - 失敗: 変えうる ctx — 途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va)) -> Result<Reply, End>)]
-fn read_file_to_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (name, out): (u32, Va)) -> Result<Reply, End> {
-    load(ctx, out, Reading::start(Name::Wide(name)))
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, Va)) -> Result<Reply, End>)]
+fn read_file_to_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (name, out): (Va, Va)) -> Result<Reply, End> {
+    load(ctx, out, Reading::start(Name::Wide(name.get())))
 }
 
 /// D3DWriteBlobToFile の待っていること。
@@ -295,9 +296,9 @@ impl Saving {
 /// - 失敗: 変えうる ctx — 途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn write_blob_to_file(ctx: &mut Ctx<'_, '_, D3dcompiler>, (blob, name, overwrite): (u32, u32, u32)) -> Result<Reply, End> {
-    let disposition = if overwrite == 0 { CREATE_NEW } else { CREATE_ALWAYS };
-    let (target, args) = opening(Name::Wide(name), WRITE, disposition);
-    call(ctx, target, args, Task::Save(Saving { blob, file: INVALID_HANDLE, writing: Writing::Open }))
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va, Bool32)) -> Result<Reply, End>)]
+fn write_blob_to_file(ctx: &mut Ctx<'_, '_, D3dcompiler>, (blob, name, overwrite): (ComObject, Va, Bool32)) -> Result<Reply, End> {
+    let disposition = if overwrite.0 == 0 { CREATE_NEW } else { CREATE_ALWAYS };
+    let (target, args) = opening(Name::Wide(name.get()), WRITE, disposition);
+    call(ctx, target, args, Task::Save(Saving { blob: blob.0, file: INVALID_HANDLE, writing: Writing::Open }))
 }
