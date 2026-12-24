@@ -8,6 +8,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::GlEnum;
 use crate::win::ctx::Ctx;
 
 use super::paint::fitted;
@@ -15,18 +16,18 @@ use super::{Opengl32, needs};
 
 /// 状態を読む関数。
 pub static APIS: [Api; 12] = [
-    api!(Opengl32, "glGetBooleanv", get_booleans),
-    api!(Opengl32, "glGetClipPlane", get_clip_plane),
-    api!(Opengl32, "glGetDoublev", get_doubles),
-    api!(Opengl32, "glGetError", get_error),
-    api!(Opengl32, "glGetFloatv", get_floats),
-    api!(Opengl32, "glGetIntegerv", get_integers),
-    api!(Opengl32, "glGetLightfv", light_floats),
-    api!(Opengl32, "glGetLightiv", light_integers),
-    api!(Opengl32, "glGetMaterialfv", material_floats),
-    api!(Opengl32, "glGetMaterialiv", material_integers),
-    api!(Opengl32, "glGetString", get_string),
-    api!(Opengl32, "glIsEnabled", is_enabled),
+    api!(Opengl32, "glGetBooleanv", typed get_booleans),
+    api!(Opengl32, "glGetClipPlane", typed get_clip_plane),
+    api!(Opengl32, "glGetDoublev", typed get_doubles),
+    api!(Opengl32, "glGetError", typed get_error),
+    api!(Opengl32, "glGetFloatv", typed get_floats),
+    api!(Opengl32, "glGetIntegerv", typed get_integers),
+    api!(Opengl32, "glGetLightfv", typed light_floats),
+    api!(Opengl32, "glGetLightiv", typed light_integers),
+    api!(Opengl32, "glGetMaterialfv", typed material_floats),
+    api!(Opengl32, "glGetMaterialiv", typed material_integers),
+    api!(Opengl32, "glGetString", typed get_string),
+    api!(Opengl32, "glIsEnabled", typed is_enabled),
 ];
 
 /// 今の文脈で `ask` に答えさせる。
@@ -89,9 +90,9 @@ fn store<const N: usize>(ctx: &mut Ctx<'_, '_, Opengl32>, at: Va, values: Option
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
-fn get_booleans(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result<Reply, End> {
-    let values = read(ctx, name);
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
+fn get_booleans(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (GlEnum, Va)) -> Result<Reply, End> {
+    let values = read(ctx, name.0);
     store(ctx, at, values, |value| [u8::from(value.boolean())])
 }
 
@@ -102,9 +103,9 @@ fn get_booleans(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Resul
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
-fn get_integers(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result<Reply, End> {
-    let values = read(ctx, name);
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
+fn get_integers(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (GlEnum, Va)) -> Result<Reply, End> {
+    let values = read(ctx, name.0);
     store(ctx, at, values, |value| value.integer().to_le_bytes())
 }
 
@@ -115,9 +116,9 @@ fn get_integers(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Resul
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
-fn get_floats(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result<Reply, End> {
-    let values = read(ctx, name);
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
+fn get_floats(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (GlEnum, Va)) -> Result<Reply, End> {
+    let values = read(ctx, name.0);
     store(ctx, at, values, |value| value.float().to_le_bytes())
 }
 
@@ -128,9 +129,9 @@ fn get_floats(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result<
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
-fn get_doubles(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result<Reply, End> {
-    let values = read(ctx, name);
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
+fn get_doubles(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (GlEnum, Va)) -> Result<Reply, End> {
+    let values = read(ctx, name.0);
     store(ctx, at, values, |value| value.double().to_le_bytes())
 }
 
@@ -141,9 +142,9 @@ fn get_doubles(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn light_floats(ctx: &mut Ctx<'_, '_, Opengl32>, (light, name, at): (u32, u32, Va)) -> Result<Reply, End> {
-    let values = ask(ctx, |state| state.light(light, name));
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
+fn light_floats(ctx: &mut Ctx<'_, '_, Opengl32>, (light, name, at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
+    let values = ask(ctx, |state| state.light(light.0, name.0));
     store(ctx, at, values, |value| value.float().to_le_bytes())
 }
 
@@ -154,9 +155,9 @@ fn light_floats(ctx: &mut Ctx<'_, '_, Opengl32>, (light, name, at): (u32, u32, V
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn light_integers(ctx: &mut Ctx<'_, '_, Opengl32>, (light, name, at): (u32, u32, Va)) -> Result<Reply, End> {
-    let values = ask(ctx, |state| state.light(light, name));
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
+fn light_integers(ctx: &mut Ctx<'_, '_, Opengl32>, (light, name, at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
+    let values = ask(ctx, |state| state.light(light.0, name.0));
     store(ctx, at, values, |value| value.integer().to_le_bytes())
 }
 
@@ -167,9 +168,9 @@ fn light_integers(ctx: &mut Ctx<'_, '_, Opengl32>, (light, name, at): (u32, u32,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn material_floats(ctx: &mut Ctx<'_, '_, Opengl32>, (face, name, at): (u32, u32, Va)) -> Result<Reply, End> {
-    let values = ask(ctx, |state| state.material(face, name));
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
+fn material_floats(ctx: &mut Ctx<'_, '_, Opengl32>, (face, name, at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
+    let values = ask(ctx, |state| state.material(face.0, name.0));
     store(ctx, at, values, |value| value.float().to_le_bytes())
 }
 
@@ -180,9 +181,9 @@ fn material_floats(ctx: &mut Ctx<'_, '_, Opengl32>, (face, name, at): (u32, u32,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn material_integers(ctx: &mut Ctx<'_, '_, Opengl32>, (face, name, at): (u32, u32, Va)) -> Result<Reply, End> {
-    let values = ask(ctx, |state| state.material(face, name));
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
+fn material_integers(ctx: &mut Ctx<'_, '_, Opengl32>, (face, name, at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
+    let values = ask(ctx, |state| state.material(face.0, name.0));
     store(ctx, at, values, |value| value.integer().to_le_bytes())
 }
 
@@ -193,9 +194,9 @@ fn material_integers(ctx: &mut Ctx<'_, '_, Opengl32>, (face, name, at): (u32, u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
-fn get_clip_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (plane, at): (u32, Va)) -> Result<Reply, End> {
-    let values = ask(ctx, |state| state.plane(plane));
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
+fn get_clip_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (plane, at): (GlEnum, Va)) -> Result<Reply, End> {
+    let values = ask(ctx, |state| state.plane(plane.0));
     store(ctx, at, values, |value| value.double().to_le_bytes())
 }
 
@@ -223,9 +224,9 @@ fn get_error(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32,)) -> Result<Reply, End>)]
-fn is_enabled(ctx: &mut Ctx<'_, '_, Opengl32>, (cap,): (u32,)) -> Result<Reply, End> {
-    let on = ask(ctx, |state| state.enabled(cap)).unwrap_or(false);
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum,)) -> Result<Reply, End>)]
+fn is_enabled(ctx: &mut Ctx<'_, '_, Opengl32>, (cap,): (GlEnum,)) -> Result<Reply, End> {
+    let on = ask(ctx, |state| state.enabled(cap.0)).unwrap_or(false);
     Ok(Reply::Return(u32::from(on)))
 }
 
@@ -236,8 +237,8 @@ fn is_enabled(ctx: &mut Ctx<'_, '_, Opengl32>, (cap,): (u32,)) -> Result<Reply, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32,)) -> Result<Reply, End>)]
-fn get_string(ctx: &mut Ctx<'_, '_, Opengl32>, (name,): (u32,)) -> Result<Reply, End> {
-    let Some(text) = ask(ctx, |_| Context::text(name)) else { return Ok(Reply::Return(0)) };
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum,)) -> Result<Reply, End>)]
+fn get_string(ctx: &mut Ctx<'_, '_, Opengl32>, (name,): (GlEnum,)) -> Result<Reply, End> {
+    let Some(text) = ask(ctx, |_| Context::text(name.0)) else { return Ok(Reply::Return(0)) };
     Ok(Reply::Return(needs::text_address(ctx, text)?.get()))
 }

@@ -2,6 +2,7 @@
 //!
 //! 受ける組と拒む組は実機 (guest/d3d11make.golden) の答え。
 
+use crate::win::args::ComObject;
 use super::Kind as Child;
 use super::resource::{BIND_CONSTANT, BIND_DEPTH, BIND_INDEX, BIND_SHADER, BIND_STREAM, BIND_TARGET, BIND_UNORDERED, BIND_VERTEX, CPU_READ, CPU_WRITE, MISC_CLAMP, MISC_CUBE, MISC_INDIRECT, MISC_MIPS, MISC_RAW, MISC_STRUCTURED, NORMAL, Resource, Shape, Usage};
 use super::store::{Memory, layout};
@@ -371,22 +372,22 @@ fn initial(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, resource: &Resource, 
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, Result<Resource, Refused>, (u32, u32)) -> Result<Reply, End>)]
-fn finish(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, checked: Result<Resource, Refused>, (data, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, Result<Resource, Refused>, (Va, Va)) -> Result<Reply, End>)]
+fn finish(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, checked: Result<Resource, Refused>, (data, out): (Va, Va)) -> Result<Reply, End> {
     let device = ctx.dll().device(api, this)?.0;
     let resource = match checked {
         Ok(resource) => resource,
-        Err(refused) => return failed(ctx, api, out, refused),
+        Err(refused) => return failed(ctx, api, out.get(), refused),
     };
-    let contents = if data == 0 { None } else { Some(initial(ctx, api, &resource, data)?) };
+    let contents = if data.get() == 0 { None } else { Some(initial(ctx, api, &resource, data.get())?) };
     if contents == Some(None) || (contents.is_none() && resource.usage == Usage::Immutable) || (contents.is_some() && resource.samples > 1) {
-        return failed(ctx, api, out, BAD);
+        return failed(ctx, api, out.get(), BAD);
     }
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(S_FALSE));
     }
     let Some(made) = settle(ctx, device, resource)? else {
-        return failed(ctx, api, out, Refused::Answer(E_OUTOFMEMORY));
+        return failed(ctx, api, out.get(), Refused::Answer(E_OUTOFMEMORY));
     };
     let id = ctx.dll().id(api, made)?;
     for (sub, rows) in contents.flatten().unwrap_or_default().into_iter().enumerate() {
@@ -394,7 +395,7 @@ fn finish(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, checked: Re
         let part = part.ok_or(unsupported(api, D3d11Case::BadPointer))?;
         super::copy::scatter(ctx, id, part, ([0; 3], part.level.size), &rows)?;
     }
-    put(ctx, api, out, &made.to_le_bytes())?;
+    put(ctx, api, out.get(), &made.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -434,11 +435,11 @@ pub(super) fn words<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static s
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateBuffer";
-    let checked = words(ctx, API, desc)?.ok_or(BAD).and_then(buffer);
-    finish(ctx, API, this, checked, (data, out))
+    let checked = words(ctx, API, desc.get())?.ok_or(BAD).and_then(buffer);
+    finish(ctx, API, this.0, checked, (data, out))
 }
 
 /// ID3D11Device::CreateTexture1D。
@@ -450,11 +451,11 @@ pub(super) fn create_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out)
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_texture1d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_texture1d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateTexture1D";
-    let checked = words(ctx, API, desc)?.ok_or(BAD).and_then(linear);
-    finish(ctx, API, this, checked, (data, out))
+    let checked = words(ctx, API, desc.get())?.ok_or(BAD).and_then(linear);
+    finish(ctx, API, this.0, checked, (data, out))
 }
 
 /// ID3D11Device::CreateTexture2D。
@@ -466,11 +467,11 @@ pub(super) fn create_texture1d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, o
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_texture2d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_texture2d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateTexture2D";
-    let checked = words(ctx, API, desc)?.ok_or(BAD).and_then(plane);
-    finish(ctx, API, this, checked, (data, out))
+    let checked = words(ctx, API, desc.get())?.ok_or(BAD).and_then(plane);
+    finish(ctx, API, this.0, checked, (data, out))
 }
 
 /// ID3D11Device::CreateTexture3D。
@@ -482,9 +483,9 @@ pub(super) fn create_texture2d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, o
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_texture3d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_texture3d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateTexture3D";
-    let checked = words(ctx, API, desc)?.ok_or(BAD).and_then(volume);
-    finish(ctx, API, this, checked, (data, out))
+    let checked = words(ctx, API, desc.get())?.ok_or(BAD).and_then(volume);
+    finish(ctx, API, this.0, checked, (data, out))
 }

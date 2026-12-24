@@ -6,6 +6,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, DataLength, DxgiFormat};
 use crate::win::cases::D3d11Case;
 use crate::win::ctx::Ctx;
 use crate::win::dxgi::object::put;
@@ -138,10 +139,10 @@ pub(super) const fn quality(samples: Samples, count: u32) -> Result<u32, NoLevel
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn check_format_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, out): (u32, u32, Va)) -> Result<Reply, End> {
-    ctx.dll().device("ID3D11Device::CheckFormatSupport", this)?;
-    let support = support(format);
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DxgiFormat, Va)) -> Result<Reply, End>)]
+pub(super) fn check_format_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, out): (ComObject, DxgiFormat, Va)) -> Result<Reply, End> {
+    ctx.dll().device("ID3D11Device::CheckFormatSupport", this.0)?;
+    let support = support(format.0);
     let answer = if support == 0 { E_FAIL } else { S_OK };
     Ok(ctx.write_or_raise(out, &support.to_le_bytes())?.err().unwrap_or(Reply::Return(answer)))
 }
@@ -155,16 +156,16 @@ pub(super) fn check_format_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, o
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn check_multisample_quality_levels(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, count, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DxgiFormat, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn check_multisample_quality_levels(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, count, out): (ComObject, DxgiFormat, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CheckMultisampleQualityLevels";
-    ctx.dll().device(API, this)?;
-    let (levels, answer) = match quality(samples(format), count) {
-        _ if out == 0 => return Ok(Reply::Return(E_INVALIDARG)),
+    ctx.dll().device(API, this.0)?;
+    let (levels, answer) = match quality(samples(format.0), count.0) {
+        _ if out.get() == 0 => return Ok(Reply::Return(E_INVALIDARG)),
         Err(NoLevels::Format) => return Ok(Reply::Return(E_INVALIDARG)),
         Err(NoLevels::Count) => (0, E_FAIL),
         Ok(levels) => (levels, S_OK),
     };
-    put(ctx, API, out, &levels.to_le_bytes())?;
+    put(ctx, API, out.get(), &levels.to_le_bytes())?;
     Ok(Reply::Return(answer))
 }

@@ -605,9 +605,9 @@ pub(in crate::win) fn read_iid(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, i
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn hand_out(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, id: Id, (iid, out): (u32, u32)) -> Result<Reply, End> {
-    let name = read_iid(ctx, api, iid)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, (Va, Va)) -> Result<Reply, End>)]
+pub(in crate::win) fn hand_out(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, id: Id, (iid, out): (Va, Va)) -> Result<Reply, End> {
+    let name = read_iid(ctx, api, iid.get())?;
     let answered = name.and_then(|name| ctx.dll().object(id).map(|object| object.kind.shape().answer(name)).transpose()).transpose()?;
     let addr = match answered {
         Some(answered) => {
@@ -616,7 +616,7 @@ pub(in crate::win) fn hand_out(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, i
         }
         None => 0,
     };
-    put(ctx, api, out, &addr.to_le_bytes())?;
+    put(ctx, api, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(if addr == 0 { E_NOINTERFACE } else { S_OK }))
 }
 
@@ -625,6 +625,21 @@ pub(in crate::win) fn hand_out(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, i
 pub(in crate::win) fn put(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
     use crate::win::abi::{self, Guest};
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr), bytes).or_unsupported(api, DxgiCase::BadPointer)
+}
+
+/// ゲストの `out` から語 `words` を並べて書く。
+///
+/// # 契約
+/// - 拒む: 書けない番地なら `End`
+/// - 後: 小さい端が先の 4 バイトずつの並び @test(sake::guests d3d11make::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (書くだけ)
+#[flux_rs::spec(fn<I>(&mut Ctx<Dxgi>, &str, Va, I) -> Result<(), End>)]
+pub(in crate::win) fn put_words<I: IntoIterator<Item = u32>>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, out: Va, words: I) -> Result<(), End> {
+    let bytes: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
+    put(ctx, api, out.get(), &bytes)
 }
 
 /// どの面でも同じ QueryInterface。
@@ -640,7 +655,7 @@ pub(in crate::win) fn put(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, addr: 
 pub(in crate::win) fn query_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IUnknown::QueryInterface";
     let id = ctx.dll().id(API, this.0)?;
-    hand_out(ctx, API, id, (iid.get(), out.get()))
+    hand_out(ctx, API, id, (iid, out))
 }
 
 /// どの面でも同じ AddRef — 増やした後の参照の数を返す。
@@ -696,7 +711,7 @@ pub(super) fn get_parent(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (ComObje
     if matches!(ctx.dll().object(parent)?.kind, Kind::SwapChain(_)) {
         return Err(unsupported(API, DxgiCase::BufferParent));
     }
-    hand_out(ctx, API, parent, (iid.get(), out.get()))
+    hand_out(ctx, API, parent, (iid, out))
 }
 
 /// IDXGIDeviceSubObject::GetDevice — 鎖・資源・見え方の装置の、`iid` に答える面を書く。
@@ -713,5 +728,5 @@ pub(super) fn get_owner(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (ComObjec
     const API: &str = "IDXGIDeviceSubObject::GetDevice";
     let id = ctx.dll().id(API, this.0)?;
     let device = ctx.dll().device_of(id)?;
-    hand_out(ctx, API, device, (iid.get(), out.get()))
+    hand_out(ctx, API, device, (iid, out))
 }

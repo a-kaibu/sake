@@ -1,13 +1,15 @@
 //! 状態を変える関数を表の一行で書くための形。行には、引数から呼び出し ([`Command`]) を作る式だけを書く: 引数の数は式の型から
 //! 決まり、今の文脈を引いて呼び出しを行うのは、ここの一つの道だけ。
 
+use std::marker::PhantomData;
+
 use sake_gl::command::Command;
 
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::Layout;
 use crate::win::api::Call;
-use crate::win::ctx::{Args, Ctx, Handle, Typed, arg_byte};
+use crate::win::ctx::{Args, Ctx, Handle, Typed, TypedArgs, TypedShape, arg_byte};
 use crate::win::{Env, Reply, Windows};
 
 use super::Opengl32;
@@ -38,7 +40,17 @@ pub(super) struct Do<F>(pub(super) F);
 #[derive(Clone, Copy)]
 pub(super) struct Behind<F>(pub(super) F);
 
-impl<F, A: Args, R: Run> Handle<(Opengl32, A)> for Do<F>
+/// [`Do`] の印。
+pub(crate) struct Made<A>(PhantomData<fn() -> A>);
+
+impl<A: TypedArgs> TypedShape for Made<A> {}
+
+/// [`Behind`] の印。引数は番地の一つだけ。
+pub(crate) struct Read<T>(PhantomData<fn() -> T>);
+
+impl<T> TypedShape for Read<T> {}
+
+impl<F, A: Args, R: Run> Handle<Made<A>> for Do<F>
 where
     F: Copy + Fn(A) -> R,
 {
@@ -51,7 +63,7 @@ where
     }
 }
 
-impl<F, T: Layout, R: Run> Handle<(Opengl32, T)> for Behind<F>
+impl<F, T: Layout, R: Run> Handle<Read<T>> for Behind<F>
 where
     F: Copy + Fn(T) -> R,
 {

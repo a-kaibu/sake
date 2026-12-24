@@ -3,6 +3,8 @@
 //! 実機 (guest/d3d11slots.golden): 口の見せる範囲は、範囲を渡さなければ 4096 個の全体。範囲は 16 の倍数で 4096 個までで、一つでも
 //! 外れる組があれば呼び出しの全体を無視する。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, DataLength, Index};
 use super::bind::{Slot, attach, pointers, spread, within};
 use super::dxbc::Stage;
 use super::resource::Shape;
@@ -15,6 +17,8 @@ use crate::win::ctx::Ctx;
 use crate::win::dxgi::Dxgi;
 use crate::win::dxgi::object::{Id, put};
 
+/// 範囲を渡さない呼び出し (版 1 の前の関数) の、始まりと長さの並び。
+const NO_RANGES: (Va, Va) = (Va::new(0), Va::new(0));
 /// 段ごとの定数のバッファの口の数 (D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT)。
 const BUFFERS: u32 = 14;
 /// 段ごとの標本の取り方の口の数 (D3D11_COMMONSHADER_SAMPLER_SLOT_COUNT)。
@@ -55,24 +59,24 @@ pub(super) fn buffer(dxgi: &Dxgi, api: &'static str, this: u32, bind: u32) -> Re
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (u32, u32, u32, u32), (u32, u32)) -> Result<Reply, End>)]
-fn set_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, list): (u32, u32, u32, u32), (firsts, counts): (u32, u32)) -> Result<Reply, End> {
-    let context = ctx.dll().context(api, this)?;
-    within(api, BUFFERS, (start, count))?;
-    let whole = firsts == 0 && counts == 0;
-    if !whole && (firsts == 0 || counts == 0) {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (ComObject, Index, DataLength, Va), (Va, Va)) -> Result<Reply, End>)]
+fn set_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, list): (ComObject, Index, DataLength, Va), (firsts, counts): (Va, Va)) -> Result<Reply, End> {
+    let context = ctx.dll().context(api, this.0)?;
+    within(api, BUFFERS, (start.0, count.0))?;
+    let whole = firsts.get() == 0 && counts.get() == 0;
+    if !whole && (firsts.get() == 0 || counts.get() == 0) {
         return Err(unsupported(api, D3d11Case::HalfRange));
     }
-    let list = pointers(ctx, api, list, count)?;
-    let given = if whole { 0 } else { count };
-    let firsts = pointers(ctx, api, firsts, given)?;
-    let counts = pointers(ctx, api, counts, given)?;
+    let list = pointers(ctx, api, list.get(), count.0)?;
+    let given = if whole { 0 } else { count.0 };
+    let firsts = pointers(ctx, api, firsts.get(), given)?;
+    let counts = pointers(ctx, api, counts.get(), given)?;
     let ranges: Vec<[u32; 2]> = firsts.into_iter().zip(counts).map(|(first, count)| [first, count]).collect();
     if !ranges.iter().all(|range| fits(*range)) {
         return Ok(Reply::Return(0));
     }
     let mut ranges = ranges.into_iter();
-    for (slot, this) in (start..BUFFERS).zip(list) {
+    for (slot, this) in (start.0..BUFFERS).zip(list) {
         let new = buffer(ctx.dll(), api, this, CONSTANT)?;
         let known = &mut ctx.dll_mut().pipeline_mut(context)?.ranges;
         known.remove(&(stage, slot));
@@ -95,22 +99,22 @@ fn set_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (th
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (u32, u32, u32, u32), (u32, u32)) -> Result<Reply, End>)]
-fn get_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, out): (u32, u32, u32, u32), (firsts, counts): (u32, u32)) -> Result<Reply, End> {
-    let context = ctx.dll().context(api, this)?;
-    within(api, BUFFERS, (start, count))?;
-    spread(ctx, api, context, (out, count), |at| Slot::Constants(stage, start.saturating_add(at)))?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (ComObject, Index, DataLength, Va), (Va, Va)) -> Result<Reply, End>)]
+fn get_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, out): (ComObject, Index, DataLength, Va), (firsts, counts): (Va, Va)) -> Result<Reply, End> {
+    let context = ctx.dll().context(api, this.0)?;
+    within(api, BUFFERS, (start.0, count.0))?;
+    spread(ctx, api, context, (out.get(), count.0), |at| Slot::Constants(stage, start.0.saturating_add(at)))?;
     let known = &ctx.dll().pipeline(context)?.ranges;
     let mut lists = [Vec::new(), Vec::new()];
-    for (slot, _) in (start..BUFFERS).zip(0..count) {
+    for (slot, _) in (start.0..BUFFERS).zip(0..count.0) {
         let range = known.get(&(stage, slot)).copied().unwrap_or([0, WHOLE]);
         for (list, word) in lists.iter_mut().zip(range) {
             list.extend(word.to_le_bytes());
         }
     }
     for (out, list) in [firsts, counts].into_iter().zip(lists) {
-        if out != 0 {
-            put(ctx, api, out, &list)?;
+        if out.get() != 0 {
+            put(ctx, api, out.get(), &list)?;
         }
     }
     Ok(Reply::Return(0))
@@ -125,11 +129,11 @@ fn get_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (th
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, list): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let context = ctx.dll().context(api, this)?;
-    within(api, SAMPLERS, (start, count))?;
-    for (slot, this) in (start..SAMPLERS).zip(pointers(ctx, api, list, count)?) {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+fn set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, list): (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
+    let context = ctx.dll().context(api, this.0)?;
+    within(api, SAMPLERS, (start.0, count.0))?;
+    for (slot, this) in (start.0..SAMPLERS).zip(pointers(ctx, api, list.get(), count.0)?) {
         let new = super::raster::chosen(ctx.dll(), api, this, Class::Sampler)?;
         attach(ctx, context, Slot::Sampler(stage, slot), new)?;
     }
@@ -145,11 +149,11 @@ fn set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (t
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let context = ctx.dll().context(api, this)?;
-    within(api, SAMPLERS, (start, count))?;
-    spread(ctx, api, context, (out, count), |at| Slot::Sampler(stage, start.saturating_add(at)))?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+fn get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, out): (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
+    let context = ctx.dll().context(api, this.0)?;
+    within(api, SAMPLERS, (start.0, count.0))?;
+    spread(ctx, api, context, (out.get(), count.0), |at| Slot::Sampler(stage, start.0.saturating_add(at)))?;
     Ok(Reply::Return(0))
 }
 
@@ -162,9 +166,9 @@ fn get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (t
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn vs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    set_buffers(ctx, "ID3D11DeviceContext::VSSetConstantBuffers", Stage::Vertex, args, (0, 0))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn vs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
+    set_buffers(ctx, "ID3D11DeviceContext::VSSetConstantBuffers", Stage::Vertex, args, NO_RANGES)
 }
 
 /// ID3D11DeviceContext1::VSSetConstantBuffers1。
@@ -176,8 +180,8 @@ pub(super) fn vs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn vs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn vs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext1::VSSetConstantBuffers1", Stage::Vertex, (this, start, count, list), (firsts, counts))
 }
 
@@ -190,8 +194,8 @@ pub(super) fn vs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn vs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn vs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_samplers(ctx, "ID3D11DeviceContext::VSSetSamplers", Stage::Vertex, args)
 }
 
@@ -204,9 +208,9 @@ pub(super) fn vs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32,
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn vs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    get_buffers(ctx, "ID3D11DeviceContext::VSGetConstantBuffers", Stage::Vertex, args, (0, 0))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn vs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
+    get_buffers(ctx, "ID3D11DeviceContext::VSGetConstantBuffers", Stage::Vertex, args, NO_RANGES)
 }
 
 /// ID3D11DeviceContext1::VSGetConstantBuffers1。
@@ -218,8 +222,8 @@ pub(super) fn vs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn vs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn vs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext1::VSGetConstantBuffers1", Stage::Vertex, (this, start, count, list), (firsts, counts))
 }
 
@@ -232,8 +236,8 @@ pub(super) fn vs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn vs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn vs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_samplers(ctx, "ID3D11DeviceContext::VSGetSamplers", Stage::Vertex, args)
 }
 
@@ -246,9 +250,9 @@ pub(super) fn vs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32,
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn hs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    set_buffers(ctx, "ID3D11DeviceContext::HSSetConstantBuffers", Stage::Hull, args, (0, 0))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn hs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
+    set_buffers(ctx, "ID3D11DeviceContext::HSSetConstantBuffers", Stage::Hull, args, NO_RANGES)
 }
 
 /// ID3D11DeviceContext1::HSSetConstantBuffers1。
@@ -260,8 +264,8 @@ pub(super) fn hs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn hs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn hs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext1::HSSetConstantBuffers1", Stage::Hull, (this, start, count, list), (firsts, counts))
 }
 
@@ -274,8 +278,8 @@ pub(super) fn hs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn hs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn hs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_samplers(ctx, "ID3D11DeviceContext::HSSetSamplers", Stage::Hull, args)
 }
 
@@ -288,9 +292,9 @@ pub(super) fn hs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32,
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn hs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    get_buffers(ctx, "ID3D11DeviceContext::HSGetConstantBuffers", Stage::Hull, args, (0, 0))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn hs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
+    get_buffers(ctx, "ID3D11DeviceContext::HSGetConstantBuffers", Stage::Hull, args, NO_RANGES)
 }
 
 /// ID3D11DeviceContext1::HSGetConstantBuffers1。
@@ -302,8 +306,8 @@ pub(super) fn hs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn hs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn hs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext1::HSGetConstantBuffers1", Stage::Hull, (this, start, count, list), (firsts, counts))
 }
 
@@ -316,8 +320,8 @@ pub(super) fn hs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn hs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn hs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_samplers(ctx, "ID3D11DeviceContext::HSGetSamplers", Stage::Hull, args)
 }
 
@@ -330,9 +334,9 @@ pub(super) fn hs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32,
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ds_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    set_buffers(ctx, "ID3D11DeviceContext::DSSetConstantBuffers", Stage::Domain, args, (0, 0))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn ds_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
+    set_buffers(ctx, "ID3D11DeviceContext::DSSetConstantBuffers", Stage::Domain, args, NO_RANGES)
 }
 
 /// ID3D11DeviceContext1::DSSetConstantBuffers1。
@@ -344,8 +348,8 @@ pub(super) fn ds_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ds_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn ds_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext1::DSSetConstantBuffers1", Stage::Domain, (this, start, count, list), (firsts, counts))
 }
 
@@ -358,8 +362,8 @@ pub(super) fn ds_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ds_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn ds_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_samplers(ctx, "ID3D11DeviceContext::DSSetSamplers", Stage::Domain, args)
 }
 
@@ -372,9 +376,9 @@ pub(super) fn ds_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32,
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ds_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    get_buffers(ctx, "ID3D11DeviceContext::DSGetConstantBuffers", Stage::Domain, args, (0, 0))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn ds_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
+    get_buffers(ctx, "ID3D11DeviceContext::DSGetConstantBuffers", Stage::Domain, args, NO_RANGES)
 }
 
 /// ID3D11DeviceContext1::DSGetConstantBuffers1。
@@ -386,8 +390,8 @@ pub(super) fn ds_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ds_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn ds_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext1::DSGetConstantBuffers1", Stage::Domain, (this, start, count, list), (firsts, counts))
 }
 
@@ -400,8 +404,8 @@ pub(super) fn ds_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ds_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn ds_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_samplers(ctx, "ID3D11DeviceContext::DSGetSamplers", Stage::Domain, args)
 }
 
@@ -414,9 +418,9 @@ pub(super) fn ds_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32,
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn gs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    set_buffers(ctx, "ID3D11DeviceContext::GSSetConstantBuffers", Stage::Geometry, args, (0, 0))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn gs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
+    set_buffers(ctx, "ID3D11DeviceContext::GSSetConstantBuffers", Stage::Geometry, args, NO_RANGES)
 }
 
 /// ID3D11DeviceContext1::GSSetConstantBuffers1。
@@ -428,8 +432,8 @@ pub(super) fn gs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn gs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn gs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext1::GSSetConstantBuffers1", Stage::Geometry, (this, start, count, list), (firsts, counts))
 }
 
@@ -442,8 +446,8 @@ pub(super) fn gs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn gs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn gs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_samplers(ctx, "ID3D11DeviceContext::GSSetSamplers", Stage::Geometry, args)
 }
 
@@ -456,9 +460,9 @@ pub(super) fn gs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32,
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn gs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    get_buffers(ctx, "ID3D11DeviceContext::GSGetConstantBuffers", Stage::Geometry, args, (0, 0))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn gs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
+    get_buffers(ctx, "ID3D11DeviceContext::GSGetConstantBuffers", Stage::Geometry, args, NO_RANGES)
 }
 
 /// ID3D11DeviceContext1::GSGetConstantBuffers1。
@@ -470,8 +474,8 @@ pub(super) fn gs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn gs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn gs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext1::GSGetConstantBuffers1", Stage::Geometry, (this, start, count, list), (firsts, counts))
 }
 
@@ -484,8 +488,8 @@ pub(super) fn gs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn gs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn gs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_samplers(ctx, "ID3D11DeviceContext::GSGetSamplers", Stage::Geometry, args)
 }
 
@@ -498,9 +502,9 @@ pub(super) fn gs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32,
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ps_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    set_buffers(ctx, "ID3D11DeviceContext::PSSetConstantBuffers", Stage::Pixel, args, (0, 0))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn ps_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
+    set_buffers(ctx, "ID3D11DeviceContext::PSSetConstantBuffers", Stage::Pixel, args, NO_RANGES)
 }
 
 /// ID3D11DeviceContext1::PSSetConstantBuffers1。
@@ -512,8 +516,8 @@ pub(super) fn ps_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ps_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn ps_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext1::PSSetConstantBuffers1", Stage::Pixel, (this, start, count, list), (firsts, counts))
 }
 
@@ -526,8 +530,8 @@ pub(super) fn ps_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ps_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn ps_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_samplers(ctx, "ID3D11DeviceContext::PSSetSamplers", Stage::Pixel, args)
 }
 
@@ -540,9 +544,9 @@ pub(super) fn ps_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32,
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ps_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    get_buffers(ctx, "ID3D11DeviceContext::PSGetConstantBuffers", Stage::Pixel, args, (0, 0))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn ps_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
+    get_buffers(ctx, "ID3D11DeviceContext::PSGetConstantBuffers", Stage::Pixel, args, NO_RANGES)
 }
 
 /// ID3D11DeviceContext1::PSGetConstantBuffers1。
@@ -554,8 +558,8 @@ pub(super) fn ps_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ps_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn ps_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext1::PSGetConstantBuffers1", Stage::Pixel, (this, start, count, list), (firsts, counts))
 }
 
@@ -568,8 +572,8 @@ pub(super) fn ps_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ps_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn ps_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_samplers(ctx, "ID3D11DeviceContext::PSGetSamplers", Stage::Pixel, args)
 }
 
@@ -582,9 +586,9 @@ pub(super) fn ps_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32,
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn cs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    set_buffers(ctx, "ID3D11DeviceContext::CSSetConstantBuffers", Stage::Compute, args, (0, 0))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn cs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
+    set_buffers(ctx, "ID3D11DeviceContext::CSSetConstantBuffers", Stage::Compute, args, NO_RANGES)
 }
 
 /// ID3D11DeviceContext1::CSSetConstantBuffers1。
@@ -596,8 +600,8 @@ pub(super) fn cs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn cs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn cs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext1::CSSetConstantBuffers1", Stage::Compute, (this, start, count, list), (firsts, counts))
 }
 
@@ -610,8 +614,8 @@ pub(super) fn cs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn cs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn cs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_samplers(ctx, "ID3D11DeviceContext::CSSetSamplers", Stage::Compute, args)
 }
 
@@ -624,9 +628,9 @@ pub(super) fn cs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32,
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn cs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    get_buffers(ctx, "ID3D11DeviceContext::CSGetConstantBuffers", Stage::Compute, args, (0, 0))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn cs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
+    get_buffers(ctx, "ID3D11DeviceContext::CSGetConstantBuffers", Stage::Compute, args, NO_RANGES)
 }
 
 /// ID3D11DeviceContext1::CSGetConstantBuffers1。
@@ -638,8 +642,8 @@ pub(super) fn cs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn cs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn cs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext1::CSGetConstantBuffers1", Stage::Compute, (this, start, count, list), (firsts, counts))
 }
 
@@ -652,7 +656,7 @@ pub(super) fn cs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn cs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn cs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_samplers(ctx, "ID3D11DeviceContext::CSGetSamplers", Stage::Compute, args)
 }

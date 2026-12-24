@@ -26,8 +26,8 @@ use super::formats::{Aim, Target};
 /// - 後: gdi32 の DC の表と user32 のウィンドウの表から、使える DC か、消した DC か、DC でないか @test(sake::guests wglctx::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (探すだけ)
-pub(super) fn aim(ctx: &Ctx<'_, '_, Opengl32>, dc: u32) -> Aim {
-    aim_of(ctx.view(), Hgdi(dc))
+pub(super) fn aim(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi) -> Aim {
+    aim_of(ctx.view(), dc)
 }
 
 /// [`aim`] の中身。gdi32 の画素の形式の関数も使う。

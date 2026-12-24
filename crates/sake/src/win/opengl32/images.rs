@@ -16,6 +16,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{Guest, read_vec, write_bytes};
 use crate::win::api::{Api, api};
+use crate::win::args::{Coord, Extent, GlEnum};
 use crate::win::ctx::Ctx;
 
 use super::Opengl32;
@@ -23,9 +24,9 @@ use super::paint::{Touch, checked, fitted, on_surface};
 
 /// 画像を出し入れする関数。
 pub static APIS: [Api; 3] = [
-    api!(Opengl32, "glBitmap", gl_bitmap),
-    api!(Opengl32, "glDrawPixels", gl_draw_pixels),
-    api!(Opengl32, "glReadPixels", gl_read_pixels),
+    api!(Opengl32, "glBitmap", typed gl_bitmap),
+    api!(Opengl32, "glDrawPixels", typed gl_draw_pixels),
+    api!(Opengl32, "glReadPixels", typed gl_read_pixels),
 ];
 
 /// 画像の先頭 `base` からの、一行の一部 `piece` の番地。
@@ -133,13 +134,13 @@ pub(super) fn write_bits<I: IntoIterator<Item = Bits>>(ctx: &mut Ctx<'_, '_, Ope
 /// - 失敗: 変えうる ctx — 画像を読み書きする途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (i32, i32, i32, i32, u32, u32, Va)) -> Result<Reply, End>)]
-fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format, kind, out): (i32, i32, i32, i32, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Coord, Coord, Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
+fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format, kind, out): (Coord, Coord, Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
-    let Some((image, store)) = checked(ctx, |context| Ok((Image::new([width, height], format, kind, Direction::Read, context.format.kind)?, context.pack))) else { return done };
+    let Some((image, store)) = checked(ctx, |context| Ok((Image::new([width.0.cast_signed(), height.0.cast_signed()], format.0, kind.0, Direction::Read, context.format.kind)?, context.pack))) else { return done };
     let made = on_surface(ctx, "glReadPixels", Touch::Read, |context, frame| {
         let (wide, high) = frame.size();
-        let (columns, rows) = (Overlap::new(x, image.width, wide), Overlap::new(y, image.height, high));
+        let (columns, rows) = (Overlap::new(x.0.cast_signed(), image.width, wide), Overlap::new(y.0.cast_signed(), image.height, high));
         let reader = Reader { frame, side: context.groups.read, change: Change { transfer: &context.groups.transfer, maps: &context.maps } };
         let window = columns.window..columns.window.saturating_add(columns.count);
         (0..if columns.count == 0 { 0 } else { rows.count })
@@ -237,10 +238,10 @@ fn image_rows(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, store: &Store, sta
 /// - 失敗: 変えうる ctx — 画像を読むか、描く先を読み書きする途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (i32, i32, u32, u32, Va)) -> Result<Reply, End>)]
-fn gl_draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (width, height, format, kind, from): (i32, i32, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
+fn gl_draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (width, height, format, kind, from): (Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
-    let Some((image, store)) = checked(ctx, |context| Ok((Image::new([width, height], format, kind, Direction::Draw, context.format.kind)?, context.unpack))) else { return done };
+    let Some((image, store)) = checked(ctx, |context| Ok((Image::new([width.0.cast_signed(), height.0.cast_signed()], format.0, kind.0, Direction::Draw, context.format.kind)?, context.unpack))) else { return done };
     let Some(Spot { window: [x, y, _], zoom, bounds, .. }) = brushed(ctx) else { return done };
     let stamp = Stamp::new([x, y], zoom, image.format == PixelFormat::DepthComponent, bounds);
     let (rows, stopped) = image_rows(ctx, &image, &store, &stamp, from)?;
@@ -263,11 +264,11 @@ fn gl_draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (width, height, format, kind,
 /// - 失敗: 変えうる ctx — 画像を読むか、描く先を読み書きする途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (i32, i32, f32, f32, f32, f32, Va)) -> Result<Reply, End>)]
-fn gl_bitmap(ctx: &mut Ctx<'_, '_, Opengl32>, (width, height, left, bottom, right, up, from): (i32, i32, f32, f32, f32, f32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Extent, Extent, f32, f32, f32, f32, Va)) -> Result<Reply, End>)]
+fn gl_bitmap(ctx: &mut Ctx<'_, '_, Opengl32>, (width, height, left, bottom, right, up, from): (Extent, Extent, f32, f32, f32, f32, Va)) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
     let size = |side: i32| u32::try_from(side).map_err(|_| GlError::InvalidValue);
-    let Some((image, store)) = checked(ctx, |context| Ok((Image { width: size(width)?, height: size(height)?, format: PixelFormat::ColorIndex, packing: Packing::Bits }, context.unpack))) else { return done };
+    let Some((image, store)) = checked(ctx, |context| Ok((Image { width: size(width.0.cast_signed())?, height: size(height.0.cast_signed())?, format: PixelFormat::ColorIndex, packing: Packing::Bits }, context.unpack))) else { return done };
     let Some(Spot { shown: [x, y, ..], bounds, .. }) = brushed(ctx) else { return done };
     let stamp = Stamp::plain([(x - left).floor(), (y - bottom).floor()].map(truncated), bounds);
     let (rows, stopped) = image_rows(ctx, &image, &store, &stamp, from)?;

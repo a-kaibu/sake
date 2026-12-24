@@ -1,5 +1,7 @@
 //! 資源 (ID3D11Buffer・ID3D11Texture1D・ID3D11Texture2D・ID3D11Texture3D) の状態と、説明を尋ねる方法。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, Number, SingleBits};
 use super::Kind as Child;
 use super::store::{Level, Memory};
 use super::unit::Unit;
@@ -216,16 +218,16 @@ impl Dxgi {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn resource_type(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn resource_type(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Resource::GetType";
-    let kind = match ctx.dll().resource(API, this)?.1.shape {
+    let kind = match ctx.dll().resource(API, this.0)?.1.shape {
         Shape::Buffer => 1u32,
         Shape::Line => 2,
         Shape::Plane => 3,
         Shape::Volume => 4,
     };
-    put(ctx, API, out, &kind.to_le_bytes())?;
+    put(ctx, API, out.get(), &kind.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -238,11 +240,11 @@ pub(super) fn resource_type(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn resource_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn resource_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Resource::GetDesc";
-    let bytes: Vec<u8> = ctx.dll().resource(API, this)?.1.desc.iter().flat_map(|word| word.to_le_bytes()).collect();
-    put(ctx, API, out, &bytes)?;
+    let bytes: Vec<u8> = ctx.dll().resource(API, this.0)?.1.desc.iter().flat_map(|word| word.to_le_bytes()).collect();
+    put(ctx, API, out.get(), &bytes)?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -255,9 +257,9 @@ pub(super) fn resource_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().resource("ID3D11Resource::GetEvictionPriority", this)?.1.priority))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    Ok(Reply::Return(ctx.dll().resource("ID3D11Resource::GetEvictionPriority", this.0)?.1.priority))
 }
 
 /// ID3D11Resource::SetEvictionPriority。
@@ -269,10 +271,10 @@ pub(super) fn get_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this, priority): (u32, u32)) -> Result<Reply, End> {
-    let id = ctx.dll().resource("ID3D11Resource::SetEvictionPriority", this)?.0;
-    ctx.dll_mut().resource_mut(id)?.priority = priority;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Number)) -> Result<Reply, End>)]
+pub(super) fn set_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this, priority): (ComObject, Number)) -> Result<Reply, End> {
+    let id = ctx.dll().resource("ID3D11Resource::SetEvictionPriority", this.0)?.0;
+    ctx.dll_mut().resource_mut(id)?.priority = priority.0;
     Ok(Reply::Return(0))
 }
 
@@ -285,14 +287,14 @@ pub(super) fn set_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this, priority
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_resource_min_lod(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, floor): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, SingleBits)) -> Result<Reply, End>)]
+pub(super) fn set_resource_min_lod(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, floor): (ComObject, ComObject, SingleBits)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::SetResourceMinLOD";
-    ctx.dll().context(API, this)?;
-    let id = ctx.dll().resource(API, resource)?.0;
+    ctx.dll().context(API, this.0)?;
+    let id = ctx.dll().resource(API, resource.0)?.0;
     let resource = ctx.dll_mut().resource_mut(id)?;
     if resource.misc & MISC_CLAMP != 0
-        && let Some(floor) = level_floor(floor)
+        && let Some(floor) = level_floor(floor.0)
     {
         resource.floor = floor;
     }
@@ -308,9 +310,9 @@ pub(super) fn set_resource_min_lod(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_resource_min_lod(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
+pub(super) fn get_resource_min_lod(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::GetResourceMinLOD";
-    ctx.dll().context(API, this)?;
-    Ok(Reply::ReturnSingle(ctx.dll().resource(API, resource)?.1.floor))
+    ctx.dll().context(API, this.0)?;
+    Ok(Reply::ReturnSingle(ctx.dll().resource(API, resource.0)?.1.floor))
 }

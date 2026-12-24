@@ -8,6 +8,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{DataLength, Index};
 use crate::win::cases::Opengl32Case;
 use crate::win::ctx::{Ctx, SetsLastError};
 use crate::win::error::WinError;
@@ -21,12 +22,12 @@ use super::{INVALID_PIXEL_FORMAT, Opengl32, needs};
 
 /// 画素の形式の関数。
 pub static APIS: [Api; 6] = [
-    api!(Opengl32, "wglChoosePixelFormat", wgl_choose_pixel_format),
-    api!(Opengl32, "wglDescribePixelFormat", wgl_describe_pixel_format),
-    api!(Opengl32, "wglGetPixelFormat", wgl_get_pixel_format),
-    api!(Opengl32, "wglSetPixelFormat", wgl_set_pixel_format),
-    api!(Opengl32, "wglSwapBuffers", wgl_swap_buffers),
-    api!(Opengl32, "wglSwapMultipleBuffers", wgl_swap_multiple_buffers),
+    api!(Opengl32, "wglChoosePixelFormat", typed wgl_choose_pixel_format),
+    api!(Opengl32, "wglDescribePixelFormat", typed wgl_describe_pixel_format),
+    api!(Opengl32, "wglGetPixelFormat", typed wgl_get_pixel_format),
+    api!(Opengl32, "wglSetPixelFormat", typed wgl_set_pixel_format),
+    api!(Opengl32, "wglSwapBuffers", typed wgl_swap_buffers),
+    api!(Opengl32, "wglSwapMultipleBuffers", typed wgl_swap_multiple_buffers),
 ];
 
 /// 消した DC の形式を調べた (ERROR_NOT_SUPPORTED)。
@@ -213,8 +214,8 @@ const MOST_SWAPS: u32 = 16;
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
-fn wgl_choose_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, wanted): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Va)) -> Result<Reply, End>)]
+fn wgl_choose_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, wanted): (Hgdi, Va)) -> Result<Reply, End> {
     let aim = needs::aim(ctx, dc);
     if aim == Aim::NotDc {
         return Answer::fail(WinError::INVALID_HANDLE).reply(ctx);
@@ -233,10 +234,10 @@ fn wgl_choose_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, wanted): (u32, 
 /// - 失敗: 変えうる ctx — 入れ物か最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn wgl_describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, size, out): (u32, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Index, DataLength, Va)) -> Result<Reply, End>)]
+fn wgl_describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, size, out): (Hgdi, Index, DataLength, Va)) -> Result<Reply, End> {
     let aim = needs::aim(ctx, dc);
-    let (answer, bytes) = ctx.dll_mut().describe(aim, index, size, out.get() != 0);
+    let (answer, bytes) = ctx.dll_mut().describe(aim, index.0, size.0, out.get() != 0);
     if let Some(bytes) = bytes
         && let Err(reply) = ctx.write_or_raise(out, &bytes)?
     {
@@ -252,8 +253,8 @@ fn wgl_describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, size, 
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32,)) -> Result<Reply, End>)]
-fn wgl_get_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi,)) -> Result<Reply, End>)]
+fn wgl_get_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<Reply, End> {
     match needs::aim(ctx, dc) {
         Aim::Live { target, .. } if let Some(number) = ctx.dll().chosen(target) => Ok(Reply::Return(number.get())),
         Aim::Live { .. } | Aim::Ended | Aim::NotDc => ctx.fail(INVALID_PIXEL_FORMAT, 0),
@@ -267,10 +268,10 @@ fn wgl_get_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (u32,)) -> Resul
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn wgl_set_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, _wanted): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Index, Va)) -> Result<Reply, End>)]
+fn wgl_set_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, _wanted): (Hgdi, Index, Va)) -> Result<Reply, End> {
     let aim = needs::aim(ctx, dc);
-    ctx.dll_mut().set("wglSetPixelFormat", aim, index)?.reply(ctx)
+    ctx.dll_mut().set("wglSetPixelFormat", aim, index.0)?.reply(ctx)
 }
 
 /// # 契約
@@ -280,8 +281,8 @@ fn wgl_set_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, _wanted): (
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32,)) -> Result<Reply, End>)]
-fn wgl_swap_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi,)) -> Result<Reply, End>)]
+fn wgl_swap_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<Reply, End> {
     flip(ctx, "wglSwapBuffers", (dc, MAIN_PLANE), |seen, _| seen.swap())?.reply(ctx)
 }
 
@@ -292,20 +293,20 @@ fn wgl_swap_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (u32,)) -> Result<Re
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
-fn wgl_swap_multiple_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (count, swaps): (u32, Va)) -> Result<Reply, End> {
-    if count > MOST_SWAPS {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (DataLength, Va)) -> Result<Reply, End>)]
+fn wgl_swap_multiple_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (count, swaps): (DataLength, Va)) -> Result<Reply, End> {
+    if count.0 > MOST_SWAPS {
         return ctx.fail(WinError::INVALID_FUNCTION, 0);
     }
     let mut done = 0u32;
     let at = ctx.at();
-    for index in 0..count {
+    for index in 0..count.0 {
         let from = index.checked_mul(8).and_then(|offset| swaps.checked_add(offset)).ok_or(state("入れ替えの並びの番地"))?;
         let [dc, planes] = match abi::read_value::<[u32; 2]>(ctx.process(), ctx.env(), from).or_raise(at)? {
             Ok(pair) => pair,
             Err(reply) => return Ok(reply),
         };
-        let answer = flip(ctx, "wglSwapMultipleBuffers", (dc, planes), Seen::swap_one)?;
+        let answer = flip(ctx, "wglSwapMultipleBuffers", (Hgdi(dc), planes), Seen::swap_one)?;
         if let Some(error) = answer.error {
             ctx.set_last_error(error)?;
         }

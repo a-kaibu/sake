@@ -1,5 +1,7 @@
 //! 資源をゲストのメモリに写す方法 (Map・Unmap)。中身は初めからゲストのメモリにあるので、番地と歩幅を答える。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, Flags, Index, ValueType};
 use super::resource::{CPU_READ, CPU_WRITE, Usage};
 use super::store::Memory;
 use crate::end::End;
@@ -7,7 +9,7 @@ use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d11Case;
 use crate::win::ctx::Ctx;
-use crate::win::dxgi::object::put;
+use crate::win::dxgi::object::{put, put_words};
 use crate::win::dxgi::{Dxgi, E_INVALIDARG};
 use crate::win::ole32::com::S_OK;
 
@@ -36,25 +38,24 @@ pub(super) const fn allowed(usage: Usage, cpu: u32, kind: u32) -> bool {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn map(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub, kind, flags, out): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index, ValueType, Flags, Va)) -> Result<Reply, End>)]
+pub(super) fn map(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub, kind, flags, out): (ComObject, ComObject, Index, ValueType, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::Map";
-    ctx.dll().context(API, this)?;
-    let (_, found) = ctx.dll().resource(API, resource)?;
-    if flags != 0 && found.usage == Usage::Staging {
+    ctx.dll().context(API, this.0)?;
+    let (_, found) = ctx.dll().resource(API, resource.0)?;
+    if flags.0 != 0 && found.usage == Usage::Staging {
         return Err(unsupported(API, D3d11Case::MapFlags));
     }
-    let part = found.part(sub).filter(|_| flags == 0 && allowed(found.usage, found.cpu, kind));
+    let part = found.part(sub.0).filter(|_| flags.0 == 0 && allowed(found.usage, found.cpu, kind.0));
     let mapped = match (&found.memory, part) {
         (Memory::Guest(base), Some(part)) => base.get().checked_add(part.offset).map(|data| [data, part.level.row, part.level.slice]),
         _ => None,
     };
     let Some(words) = mapped else {
-        put(ctx, API, out, &0u32.to_le_bytes())?;
+        put(ctx, API, out.get(), &0u32.to_le_bytes())?;
         return Ok(Reply::Return(E_INVALIDARG));
     };
-    let bytes: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
-    put(ctx, API, out, &bytes)?;
+    put_words(ctx, API, out, words)?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -67,10 +68,10 @@ pub(super) fn map(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub, kind, flags
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn unmap(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, _): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index)) -> Result<Reply, End>)]
+pub(super) fn unmap(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, _sub): (ComObject, ComObject, Index)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::Unmap";
-    ctx.dll().context(API, this)?;
-    ctx.dll().resource(API, resource)?;
+    ctx.dll().context(API, this.0)?;
+    ctx.dll().resource(API, resource.0)?;
     Ok(Reply::Return(0))
 }
