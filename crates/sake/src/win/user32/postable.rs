@@ -56,7 +56,6 @@ pub(super) enum Posting {
 /// - 後: [`LAST_MESSAGE`] を超えれば `Failed(INVALID_PARAMETER)`。積むのは wParam のまま、文字のメッセージは下位の 1 バイトか下位の語、CB_DIR と LB_DIR は DDL_POSTMSGS を付けた値。積めないメッセージはモジュールの説明の値 @test(sake::guests postsys::the_default_host_matches_windows) @kani(user_posting)
 ///
 /// 篩型で絞らない: ゲストの引数はどの値でも (番号で分けるだけ)
-#[flux_rs::spec(fn((Encoding, CodePage), PostTo, u32, u32, u32) -> Result<Posting, User32Case>)]
 pub(super) const fn posting(text: (Encoding, CodePage), to: PostTo, message: u32, wparam: u32, lparam: u32) -> Result<Posting, User32Case> {
     Ok(match message {
         0x0000 | 0x0002..=0x000B | 0x000F..=0x0013 | 0x0015..=0x0019 | 0x001C..=0x0023 | 0x0025..=0x0026 | 0x0028..=0x002A | 0x002E
@@ -119,7 +118,6 @@ pub(super) const fn posting(text: (Encoding, CodePage), to: PostTo, message: u32
 /// - 後: `wparam` の `kept` のビットだけ @test(sake::guests postsys::the_default_host_matches_windows) @test(sake::guests msgwide::the_default_host_matches_windows) @kani(user_posting)
 ///
 /// 篩型で絞らない: ゲストの引数はどの値でも (ビットを落とすだけ)
-#[flux_rs::spec(fn((Encoding, CodePage), u32, u32) -> Result<u32, User32Case>)]
 const fn posted_text(text: (Encoding, CodePage), wparam: u32, kept: u32) -> Result<u32, User32Case> {
     match text {
         (Encoding::Wide, _) if wparam >= 0x80 => Err(User32Case::PostedWideWord),

@@ -18,7 +18,7 @@ use crate::win::kernel32::mutex::MutexKey;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::codepage::wide;
-use crate::win::kernel32::folders::Chars;
+use crate::win::args::{Ansi, TextIn, Wide};
 use crate::win::error::WinError;
 use crate::win::state;
 use crate::end::End;
@@ -64,6 +64,17 @@ pub(in crate::win) enum Name {
 }
 
 impl Name {
+    /// 名前を渡したか (作れない名前も含む。NULL と空の名前は渡していない)。
+    ///
+    /// # 契約
+    /// - 後: NULL と空の名前だけが偽 @test(sake::guests syncex::the_default_host_matches_windows)
+    pub(super) const fn given(&self) -> bool {
+        match self {
+            Name::Null | Name::Empty => false,
+            Name::Text(_) | Name::Refused(_) => true,
+        }
+    }
+
     /// 作るオブジェクトの名前 (NULL と空の名前は、名前の無いもの)。
     ///
     /// # 契約
@@ -92,7 +103,28 @@ impl Name {
     }
 }
 
-/// `chars` の文字の名前の引数 `name` を読む。
+/// 名前の引数の番地と、その文字の種類。A 版の番地を W 版の文字として読むことはできない。
+#[derive(Clone, Copy, Debug)]
+pub(super) enum NameIn {
+    /// 既定の ANSI コードページの文字列。
+    Ansi(TextIn<Ansi>),
+    /// UTF-16 の文字列。
+    Wide(TextIn<Wide>),
+}
+
+impl From<TextIn<Ansi>> for NameIn {
+    fn from(name: TextIn<Ansi>) -> Self {
+        NameIn::Ansi(name)
+    }
+}
+
+impl From<TextIn<Wide>> for NameIn {
+    fn from(name: TextIn<Wide>) -> Self {
+        NameIn::Wide(name)
+    }
+}
+
+/// 名前の引数 `name` を読む。
 ///
 /// # 契約
 /// - 拒む: [`read_name`] と [`read_name_wide`] の拒むもの
@@ -101,11 +133,11 @@ impl Name {
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, Chars)) -> Result<Name, End>)]
-pub(super) fn read(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (name, chars): (u32, Chars)) -> Result<Name, End> {
-    match chars {
-        Chars::Ansi => read_name(ctx, api, name),
-        Chars::Wide => read_name_wide(ctx, api, name),
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, NameIn) -> Result<Name, End>)]
+pub(super) fn read(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: NameIn) -> Result<Name, End> {
+    match name {
+        NameIn::Ansi(name) => read_name(ctx, api, name.va().get()),
+        NameIn::Wide(name) => read_name_wide(ctx, api, name.va().get()),
     }
 }
 
@@ -156,7 +188,6 @@ const WIDE_MOST: usize = 32766;
 /// - 後: 空なら `Empty`、[`place`] の拒む名前は `Refused`、他は印を外した名前と、全体の名前空間かどうかの `Text` (`Local\` の名前は印の無い名前と同じオブジェクトを指し、`Global\` の名前は別のものを指す) @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests syncex::the_default_host_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::sig(fn(Vec<u16>) -> Name)]
 fn named(mut units: Vec<u16>) -> Name {
     if units.is_empty() {
         return Name::Empty;
@@ -184,7 +215,6 @@ const BACKSLASH: u16 = 0x5C;
 /// - 後: `Local\` か `Global\` で始まれば、それを外した残り @kani(object_name_namespaces) @kani(object_name_marks_nest)
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、u16 の全ての値をとる
-#[flux_rs::sig(fn(&[u16]) -> Option<&[u16]>)]
 fn below(text: &[u16]) -> Option<&[u16]> {
     // 並びの長さの決まった比べ方にして、証明が比べる繰り返しを広げずに済むようにする。
     if text.first_chunk() == Some(&LOCAL) {
@@ -202,7 +232,6 @@ fn below(text: &[u16]) -> Option<&[u16]> {
 /// - 後: 残りは印で始まらず、外した印に `Global\` があれば真 @kani(object_name_marks_nest) @kani(object_name_namespaces)
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、u16 の全ての値をとる
-#[flux_rs::sig(fn(&[u16]) -> (bool, &[u16]))]
 fn follow(text: &[u16]) -> (bool, &[u16]) {
     let mut global = false;
     let mut rest = text;
@@ -231,7 +260,6 @@ struct Place {
 /// - 後: 先頭に並ぶ印を外した名前の始まりと、印に `Global\` があるか @kani(object_name_namespaces) @kani(object_name_directories) @kani(object_name_marks_nest) @test(sake::guests syncex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、u16 の全ての値をとる
-#[flux_rs::sig(fn(&[u16]) -> Result<Place, WinError>)]
 fn place(text: &[u16]) -> Result<Place, WinError> {
     if text.first() == Some(&BACKSLASH) {
         return Err(WinError::BAD_PATHNAME);

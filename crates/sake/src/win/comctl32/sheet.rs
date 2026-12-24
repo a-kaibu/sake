@@ -10,6 +10,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::PropertyPage;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -78,7 +79,6 @@ impl Duties {
     /// - 後: その番地 @kani(sheet_page_calls) @test(sake::guests proppagew::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの値はどれでも
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     const fn call(&self) -> Option<u32> {
         if self.flags & PSP_USECALLBACK != 0 && self.callback != 0 { Some(self.callback) } else { None }
     }
@@ -90,7 +90,6 @@ impl Duties {
     /// - 後: その番地 @kani(sheet_page_calls) @test(sake::guests proppagew::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの値はどれでも
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     const fn counted(&self) -> Option<u32> {
         if self.flags & PSP_USEREFPARENT != 0 && self.references != 0 { Some(self.references) } else { None }
     }
@@ -111,7 +110,6 @@ pub(in crate::win) struct SheetPage {
 /// - 後: 大きさが 40 から 4096 で、旗が下の 19 ビットに収まれば真 @kani(sheet_page_shape) @test(sake::guests proppage::the_default_host_matches_windows) @test(sake::guests proppagew::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの値はどれでも
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 const fn acceptable(size: u32, flags: u32) -> bool {
     SMALLEST <= size && size <= LARGEST && flags & !FLAGS_KNOWN == 0
 }
@@ -122,7 +120,6 @@ const fn acceptable(size: u32, flags: u32) -> bool {
 /// - 後: ひな型は PSP_DLGINDIRECT が無ければ、アイコン・題名・見出し・小見出しは旗があれば。欄は大きさ 48 までに収まる @kani(sheet_page_shape) @test(sake::guests proppage::the_default_host_matches_windows) @test(sake::guests proppagew::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの値はどれでも
-#[flux_rs::spec(fn(u32) -> [Option<u32>; 5])]
 const fn text_fields(flags: u32) -> [Option<u32>; 5] {
     [
         if flags & PSP_DLGINDIRECT == 0 { Some(AT_TEMPLATE) } else { None },
@@ -237,12 +234,12 @@ fn create(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, source: Va, wide: 
 /// - 失敗: 変えうる ctx — [`released`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32,)) -> Result<Reply, End>)]
-fn destroy_property_sheet_page(ctx: &mut Ctx<'_, '_, Comctl32>, (page,): (u32,)) -> Result<Reply, End> {
-    let duties = duties_of(ctx, page)?;
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (PropertyPage,)) -> Result<Reply, End>)]
+fn destroy_property_sheet_page(ctx: &mut Ctx<'_, '_, Comctl32>, (page,): (PropertyPage,)) -> Result<Reply, End> {
+    let duties = duties_of(ctx, page.0)?;
     match duties.call() {
-        Some(target) => Ok(call(target, PSPCB_RELEASE, page, Then::SheetPage(page))),
-        None => released(ctx, page),
+        Some(target) => Ok(call(target, PSPCB_RELEASE, page.0, Then::SheetPage(page.0))),
+        None => released(ctx, page.0),
     }
 }
 
@@ -302,7 +299,6 @@ fn duties_of(ctx: &mut Ctx<'_, '_, Comctl32>, page: u32) -> Result<Duties, End> 
 /// - 後: 引数はウィンドウ 0・知らせ・写しの番地 @test(sake::guests proppage::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの番地はどの値でも
-#[flux_rs::spec(fn(u32, u32, u32, Then) -> Reply)]
 fn call(target: u32, message: u32, page: u32, then: Then) -> Reply {
     let args = vec![Arg::Value(0), Arg::Value(message), Arg::Value(page.wrapping_add(PAGE_HEAD))];
     Reply::Call(Callback { target, args, then })
@@ -326,13 +322,6 @@ fn add(ctx: &mut Ctx<'_, '_, Comctl32>, count: u32, by: u32) -> Result<Result<()
 }
 
 /// 写し `copy` の `at` バイト目の語。
-///
-/// # 契約
-/// - 拒む: 写しの外なら `None`
-/// - 後: 4 バイトの欄
-/// - 変える: copy
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら拒む)
 #[flux_rs::spec(fn(&mut [u8], u32) -> Option<&mut [u8; 4]>)]
 fn word_at(copy: &mut [u8], at: u32) -> Option<&mut [u8; 4]> {
     copy.get_mut(crate::guest::host_len(at)..)?.first_chunk_mut()

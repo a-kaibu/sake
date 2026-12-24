@@ -16,9 +16,6 @@ use crate::ir::{Arith, Bin, Chunk, Effect, Float, Span, Value, Vector};
 mod lanes;
 
 /// 欄の大きさ `size` の 32 ビットの欄の数。
-///
-/// # 契約
-/// - 後: 単精度は 1、倍精度は 2 @flux
 #[flux_rs::spec(fn(Size) -> usize{v: v == 1 || v == 2})]
 const fn lanes_of(size: Size) -> usize {
     match size {
@@ -28,10 +25,6 @@ const fn lanes_of(size: Size) -> usize {
 }
 
 /// 持ち上げる浮動小数点の演算 (スカラーとパック)。
-///
-/// # 契約
-/// - 拒む: RCP・RSQRT (持ち上げない: 近似の値は CPU ごとに違う) なら `None`
-/// - 後: ADD・SUB・MUL・DIV・SQRT・MIN・MAX・CMP ならその演算
 const fn arith(op: FloatOp) -> Option<Arith> {
     match op {
         FloatOp::Add => Some(Arith::Add),
@@ -294,10 +287,6 @@ impl Exec<'_> {
     }
 
     /// 128 ビットのビットの演算の一つの欄。
-    ///
-    /// # 契約
-    /// - 後: AND・ANDN (`!a & b`)・OR・XOR の値
-    /// - 変える: self.b
     fn bitwise(&mut self, op: Bits, a: Value, b: Value) -> Value {
         match op {
             Bits::And => self.b.bin(Bin::And, a, b),
@@ -311,38 +300,18 @@ impl Exec<'_> {
     }
 
     /// XMM `xmm` の命令の前の欄 `lane`。
-    ///
-    /// # 契約
-    /// - 後: XMM の欄の読み出しの作用を足し、その値を返す
-    /// - 変える: self.b
-    ///
-    /// 篩型で絞らない: 欄は任意の値 (作用の欄として残り、実行は下位 2 ビットを読む)
     #[flux_rs::spec(fn(&mut Self, xmm: RegBits, u8) -> Value)]
     fn xmm_load(&mut self, xmm: RegBits, lane: u8) -> Value {
         self.b.yielding(Effect::XmmLoad { xmm, lane })
     }
 
     /// XMM `xmm` の下の欄から順に `lanes` を書く (残りの欄はそのまま)。
-    ///
-    /// # 契約
-    /// - 前: `lanes` は 4 つまで @caller
-    /// - 後: 欄ごとの XMM の書き込みの作用を足す
-    /// - 変える: self.b
-    ///
-    /// 篩型で絞らない: 欄の並びはどの長さも受け付ける (zip が短い方に合わせる)
     #[flux_rs::spec(fn(&mut Self, xmm: RegBits, &[Value]))]
     fn xmm_write(&mut self, xmm: RegBits, lanes: &[Value]) {
         self.xmm_write_from(xmm, 0, lanes);
     }
 
     /// XMM `xmm` の欄 `first` から順に `lanes` を書く (残りの欄はそのまま。欄 3 の先は書かない)。
-    ///
-    /// # 契約
-    /// - 前: `first` と `lanes` の数の和は 4 まで @caller
-    /// - 後: 欄ごとの XMM の書き込みの作用を足す
-    /// - 変える: self.b
-    ///
-    /// 篩型で絞らない: 欄の並びはどの長さも受け付ける (zip が短い方に合わせる)
     #[flux_rs::spec(fn(&mut Self, xmm: RegBits, u8, &[Value]))]
     fn xmm_write_from(&mut self, xmm: RegBits, first: u8, lanes: &[Value]) {
         for (lane, value) in (first..4).zip(lanes) {
@@ -351,10 +320,6 @@ impl Exec<'_> {
     }
 
     /// 大きさ `span` のメモリのオペランドの 32 ビットの欄。`aligned` なら番地が 16 の倍数でなければ #GP。
-    ///
-    /// # 契約
-    /// - 後: (`aligned` なら 16 の倍数でないとき #GP の作用、) 広い読み出しと欄ごとの読み出しの作用を足し、欄の値を返す
-    /// - 変える: self.b
     fn mem_lanes(&mut self, mem: MemRef, span: Span, aligned: bool) -> alloc::vec::Vec<Value> {
         let addr = self.address(self.old, mem);
         self.misaligned(addr, aligned);
@@ -363,10 +328,6 @@ impl Exec<'_> {
     }
 
     /// `aligned` なら、番地 `addr` が 16 の倍数でなければ #GP の作用を足す。
-    ///
-    /// # 契約
-    /// - 後: `aligned` なら `addr & 15` が 0 でなければ Protection の例外の作用を足す
-    /// - 変える: self.b
     fn misaligned(&mut self, addr: Value, aligned: bool) {
         if aligned {
             let low = self.b.bin_c(Bin::And, addr, 15);
@@ -375,10 +336,6 @@ impl Exec<'_> {
     }
 
     /// XMM かメモリの、大きさ `span` のオペランドの欄 (レジスタなら全ての欄の値を読み、`span` の欄の数だけ返す)。
-    ///
-    /// # 契約
-    /// - 後: レジスタなら下から `span` の欄の数の XMM の欄の読み出し、メモリなら mem_lanes の値
-    /// - 変える: self.b
     fn xmm_lanes(&mut self, src: Xmm, span: Span, aligned: bool) -> alloc::vec::Vec<Value> {
         match src {
             Xmm::Reg(reg) => (0..span.lanes()).map(|lane| self.xmm_load(reg, lane)).collect(),
@@ -387,12 +344,6 @@ impl Exec<'_> {
     }
 
     /// スカラーの演算・変換の二つ目のオペランド (下位と上位の 32 ビット。単精度の上位は 0)。メモリなら大きさの分だけ読む。
-    ///
-    /// # 契約
-    /// - 後: レジスタなら下の欄、メモリなら単精度は 4 バイトの読み出し、倍精度は 8 バイトの広い読み出しの値
-    /// - 変える: self.b
-    ///
-    /// 篩型で絞らない: 値の番号はブロックごとの関係で、一つの値の篩型には書けない
     #[flux_rs::spec(fn(&mut Self, Size, Xmm) -> [Value; 2])]
     fn scalar_operand(&mut self, size: Size, src: Xmm) -> [Value; 2] {
         match (size, src) {
@@ -408,13 +359,6 @@ impl Exec<'_> {
     }
 
     /// XMM かメモリへ書く: レジスタなら `lanes` の欄 (4 つ)、メモリなら `lanes` の欄の数 (2 か 4) の広い書き込み。
-    ///
-    /// # 契約
-    /// - 前: レジスタなら `lanes` は 4 つ、メモリなら 2 つか 4 つ @caller
-    /// - 後: レジスタなら XMM の書き込みの作用、メモリなら命令の書き込みを控える
-    /// - 変える: self.b, self.store
-    ///
-    /// 篩型で絞らない: 欄の数の約束は呼ぶ側の文書 (並びはどの長さも受け付ける)
     #[flux_rs::spec(fn(&mut Self, Xmm, &[Value], bool))]
     fn put(&mut self, dst: Xmm, lanes: &[Value], aligned: bool) {
         match dst {
@@ -425,13 +369,6 @@ impl Exec<'_> {
 
     /// メモリへ `lanes` を書く: 一つなら 32 ビットの書き込み、二つか四つなら広い書き込み。`aligned` なら番地が
     /// 16 の倍数でなければ #GP。
-    ///
-    /// # 契約
-    /// - 前: `lanes` は 1・2・4 つ @caller
-    /// - 後: (`aligned` なら #GP の作用を足し、) 命令の書き込みを控える
-    /// - 変える: self.b, self.store
-    ///
-    /// 篩型で絞らない: 欄の数の約束は呼ぶ側の文書。並びはどの長さも受け付け、長さで書き方を選ぶ
     #[flux_rs::spec(fn(&mut Self, MemRef, &[Value], bool))]
     fn put_mem(&mut self, mem: MemRef, lanes: &[Value], aligned: bool) {
         let addr = self.address(self.old, mem);

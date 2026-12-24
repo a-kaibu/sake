@@ -8,7 +8,7 @@ use super::mode;
 #[kani::proof]
 #[kani::unwind(1)]
 fn waitable_signal_mode() {
-    let manual: u32 = kani::any();
-    assert_eq!(matches!(mode(manual), SignalMode::Keep), manual != 0);
-    assert_eq!(matches!(mode(manual), SignalMode::Consume), manual == 0);
+    let manual: bool = kani::any();
+    assert_eq!(matches!(mode(manual), SignalMode::Keep), manual);
+    assert_eq!(matches!(mode(manual), SignalMode::Consume), !manual);
 }

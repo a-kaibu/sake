@@ -8,6 +8,7 @@
 use super::{PERFORMANCE_FREQUENCY, PERFORMANCE_TICK_NANOS, file_time, order_of, performance_count, to_local, to_utc};
 use kome::Instant;
 
+/// 範囲: 任意の順序のある二つの u64 ナノ秒。高分解能の時計の値の単調性と 0 にならないこと (10000 以上)。
 #[kani::proof]
 #[kani::unwind(1)]
 fn performance_count_is_monotonic_and_never_zero() {
@@ -20,6 +21,7 @@ fn performance_count_is_monotonic_and_never_zero() {
     assert!(before >= 10_000);
 }
 
+/// 範囲: 飽和しない全ての u64 ナノ秒。値 × 100 ns が時刻 + 1 ms を 100 ns に切り捨てた値であること。
 #[kani::proof]
 #[kani::unwind(1)]
 fn performance_count_tracks_the_clock() {
@@ -33,6 +35,7 @@ fn performance_count_tracks_the_clock() {
     assert!(shifted - scaled < u128::from(PERFORMANCE_TICK_NANOS));
 }
 
+/// 範囲: 定数。周波数 × 1 刻みのナノ秒が 1 秒で、書くバイト列が 10000000 であること。
 #[kani::proof]
 #[kani::unwind(1)]
 fn performance_frequency_is_one_second_of_ticks() {

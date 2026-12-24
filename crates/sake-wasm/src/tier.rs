@@ -19,6 +19,7 @@
 
 use sake_cpu::exec::{BlockLimit, Bus, Gate};
 use sake_meter::{Frame, Meter, Phase};
+use sake_num::Clamped;
 use sake_ssa::demand::{FlagsWrite, state_uses};
 use sake_ssa::ir::{Block, Effect, Input, Node, Step, Un, Unit, Value, X87Step};
 use sake_ssa::isa::{Isa, X86};
@@ -29,7 +30,7 @@ use crate::body::Body;
 use crate::compiler::Passes;
 use crate::head::Head;
 use crate::emit::at;
-use crate::plan::{DONE, reach};
+use crate::plan::DONE;
 use self::layout::Room;
 use self::sketch::{Drawn, Sketch, Style};
 
@@ -68,8 +69,12 @@ struct Tier<'a> {
     /// 出口の命令列を詰めるか。翻訳時だけ用い、実行器には渡さない。
     compact_exits: bool,
     code: Body,
+    /// 同じ整数命令内の失敗が共通に抜ける block の深さ。
+    fault_exit: Option<u32>,
     /// 本筋で計算した値。
     done: Vec<bool>,
+    /// 作用ごとの読み出しの値。
+    loaded: Vec<Option<usize>>,
     /// 本筋で計算する値 (作用と最後の statepoint から辿れる値) の番号を、決まる時の順に (同じ時なら番号の順) 並べたもの。使う値は使う値より
     /// 前に来る (値の時は使う値の時の最大)。
     order: Vec<usize>,
@@ -77,6 +82,8 @@ struct Tier<'a> {
     next: usize,
     /// 抜け道で要る値 (抜け道ごとに使い直す)。
     need: Vec<bool>,
+    /// 抜け道で計算する値の順 (再利用する作業表)。
+    pending: Vec<usize>,
     /// 局所変数に置かず、使う所で式のまま書く値 ([`inlined`])。
     inline: Vec<bool>,
     /// 作業用の局所変数。
@@ -85,7 +92,8 @@ struct Tier<'a> {
     chain: u32,
     /// 速い経路の表の項目の番地の局所変数 ([`crate::fast`])。
     entry: u32,
-    /// レジスタ 8 つ (番号の順) のうち、最後の statepoint が入口の値のまま残すもの。どの周の入口でも
+    /// レジスタ 8 つ (番号の順) のうち、最後の statepoint が入口の値のまま残すもの (領域では、どの命令の後も残すもの:
+    /// [`entry::Untouched`])。どの周の入口でも
     /// 記憶の値と同じなので、その値で抜けるときは記憶へ書き戻さない (EFLAGS は書き方 [`flags_write`] が決める)。
     kept: [bool; 8],
     /// `env.flags` の関数の番号 ([`Head::flags`])。
@@ -134,12 +142,6 @@ struct Tier<'a> {
 }
 
 /// 値の局所変数。周の入口のレジスタ・EFLAGS の値は、周の入口の局所変数そのもの (写さない)。
-///
-/// # 契約
-/// - 後: 値 `value` の局所変数 (入口のレジスタ・EFLAGS は周の入口の局所変数、他は FIRST_VALUE + 番号)
-///
-/// 篩型で絞らない: 局所変数の番号は割り当てで決まる (並びの位置を探すので絞らない)
-#[flux_rs::spec(fn(&Block, Value) -> u32)]
 fn local(block: &Block, value: Value) -> u32 {
     match block.nodes.get(value.index()) {
         Some(Node::Input(Input::Reg(reg))) => ENTRY.saturating_add(reg.number()),
@@ -151,11 +153,7 @@ fn local(block: &Block, value: Value) -> u32 {
     }
 }
 
-/// # 契約
-/// - 後: 入口の状態 `input` の状態の記憶の中の位置
-///
-/// 篩型で絞らない: 記憶の位置は入力ごとの定数 (abi の配置を辿るので絞らない)
-#[flux_rs::spec(fn(Input) -> u32)]
+/// 入口の状態 `input` の状態の記憶の中の位置。
 const fn input_offset(input: Input) -> u32 {
     match input {
         Input::Reg(reg) => abi::REGS.saturating_add(reg.number().saturating_mul(4)),
@@ -166,7 +164,7 @@ const fn input_offset(input: Input) -> u32 {
 }
 
 /// 入口で読み、抜けるときに書くレジスタの欄 (番号の順)。EFLAGS の欄は [`Tier::store_flags`] だけが
-/// 遅延したフラグの欄と一緒に書く (lint flags-slot-owners)。
+/// 遅延したフラグの欄と一緒に書く。
 const REG_SLOTS: [(u32, u32); 8] = [
     (0, abi::REGS),
     (1, abi::REGS.saturating_add(4)),
@@ -180,28 +178,16 @@ const REG_SLOTS: [(u32, u32); 8] = [
 
 impl Tier<'_> {
     /// レジスタの欄 `index` を最後の statepoint が入口の値のまま残すか。
-    ///
-    /// # 契約
-    /// - 後: レジスタの欄 `index` を最後の statepoint が入口の値のまま残すか
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (調べるだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     fn kept(&self, index: u32) -> bool {
         usize::try_from(index).ok().and_then(|at| self.kept.get(at)).copied().unwrap_or(false)
     }
 
-    /// # 契約
-    /// - 後: 命令 `instruction` を末尾へ足す
-    /// - 変える: self.code
+    /// 命令 `instruction` を末尾へ足す。
     fn op(&mut self, instruction: Instruction<'static>) {
         self.code.push(instruction);
     }
 
-    /// # 契約
-    /// - 後: 定数 `value` を積む命令を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 値はどの値でも (定数の命令を書くだけ)
+    /// 定数 `value` を積む命令を足す。
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     fn konst(&mut self, value: u32) {
         self.op(Instruction::I32Const(value.cast_signed()));
@@ -209,11 +195,6 @@ impl Tier<'_> {
 
     /// 値 `value` をスタックに積む: 局所変数に置く値はその局所変数を読み、式のまま書く値
     /// ([`inlined`]) はその式を書く。
-    ///
-    /// # 契約
-    /// - 前: 値 `value` が式のまま書く値でなければ計算してある @caller
-    /// - 後: 値 `value` を積む命令を足す (局所変数に置く値はその局所変数、式のまま書く値はその式)
-    /// - 変える: self
     fn value(&mut self, value: Value) {
         if self.inline.get(value.index()).copied().unwrap_or(false) {
             self.expression(value.index());
@@ -223,13 +204,6 @@ impl Tier<'_> {
     }
 
     /// 値 `at` の式をスタックに積む (使う値は計算してある)。読み出しの値は作用が書いた局所変数。
-    ///
-    /// # 契約
-    /// - 前: 値 `at` が使う値は計算してある @caller
-    /// - 後: 値 `at` の式を積む命令を足す (読み出しの値は作用が書いた局所変数)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, usize) -> ())]
     fn expression(&mut self, at: usize) {
         let Some(node) = self.block.node_at(at) else { return };
@@ -243,7 +217,7 @@ impl Tier<'_> {
                     self.op(Instruction::I32Load(at_state(input_offset(input))));
                 }
             },
-            Node::Load(_) => self.op(Instruction::LocalGet(FIRST_VALUE.saturating_add(u32::try_from(at).unwrap_or(u32::MAX)))),
+            Node::Load(_) => self.op(Instruction::LocalGet(FIRST_VALUE.saturating_add(u32::clamped(at)))),
             Node::Bin(op, a, b) => {
                 for value in [a, b] {
                     self.value(value);
@@ -274,13 +248,6 @@ impl Tier<'_> {
 
     /// 値 `at` を局所変数へ計算する (使う値は計算してある)。読み出しの値は作用が書き、式のまま書く値は
     /// 局所変数に置かない。
-    ///
-    /// # 契約
-    /// - 前: 値 `at` が使う値は計算してある @caller
-    /// - 後: 値 `at` を局所変数へ計算する命令を足す (読み出しの値と式のまま書く値は置かない)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, usize) -> ())]
     fn compute(&mut self, at: usize) {
         let Some(node) = self.block.node_at(at) else { return };
@@ -288,17 +255,11 @@ impl Tier<'_> {
             return;
         }
         self.expression(at);
-        self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(u32::try_from(at).unwrap_or(u32::MAX))));
+        self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(u32::clamped(at))));
     }
 
     /// 本筋の値のうち、時 `time` までに決まるものを計算する。
     /// 本筋の値は決まる時の順 ([`Tier::order`]) に一度ずつ見る。
-    ///
-    /// # 契約
-    /// - 後: 本筋の値のうち、時 `time` までに決まるものを決まる時の順に一度ずつ計算する
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (並べるだけ)
     #[flux_rs::spec(fn(&mut Self, &[u32], u32) -> ())]
     fn advance(&mut self, times: &[u32], time: u32) {
         while let Some(at) = self.order.get(self.next).copied() {
@@ -318,12 +279,6 @@ impl Tier<'_> {
     /// 命令 `step` の後の状態 (周の入口なら `None`) を記憶へ書き、命令の数 (前の周まで + `steps`) と理由
     /// `code` で返る。本筋で計算していない値は、ここで計算する。周の入口の EFLAGS は、周を繰り返した後なら
     /// 局所変数から書く ([`Tier::store_loop_flags`])。
-    ///
-    /// # 契約
-    /// - 後: 命令 `step` の後の状態 (周の入口なら None: 入口の値のまま残らないレジスタだけ) を記憶へ書き、命令の数 (前の周まで + `steps`) と理由 `code` で返る命令を足す。本筋で計算していない値はここで計算する
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Option<Step>, u32, Code) -> ())]
     fn exit(&mut self, step: Option<Step>, steps: u32, code: Code) {
         self.flush_halves();
@@ -357,9 +312,7 @@ impl Tier<'_> {
         }
     }
 
-    /// # 契約
-    /// - 後: Code を積んで関数から返る命令を足す
-    /// - 変える: self.code
+    /// Code を積んで関数から返る命令を足す。
     fn return_code(&mut self, code: Code) {
         self.op(Instruction::I32Const(code.number()));
         self.op(Instruction::Return);
@@ -385,14 +338,14 @@ impl Tier<'_> {
     }
 
     /// スタックの上の i32 が 0 でなければ抜ける。
-    ///
-    /// # 契約
-    /// - 後: スタックの上の i32 が 0 でなければ exit で抜ける命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Option<Step>, u32, Code) -> ())]
     fn exit_if(&mut self, step: Option<Step>, steps: u32, code: Code) {
+        if code == Code::Fault
+            && let Some(depth) = self.fault_exit
+        {
+            self.op(Instruction::BrIf(self.code.depth().saturating_sub(depth)));
+            return;
+        }
         self.op(Instruction::If(wasm_encoder::BlockType::Empty));
         self.exit(step, steps, code);
         self.op(Instruction::End);
@@ -400,20 +353,12 @@ impl Tier<'_> {
 
     /// スタックの上の i32 が 0 でなければ、周の入口へ戻して返る ([`Code::Short`]、関数の一番外の
     /// ブロック `$short` へ移る)。
-    ///
-    /// # 契約
-    /// - 後: スタックの上の i32 が 0 でなければ関数の一番外の `$short` へ移る (周の入口で Short で返る) 命令を足す
-    /// - 変える: self.code
     fn short_if(&mut self) {
         self.op(Instruction::BrIf(self.code.depth().saturating_sub(1)));
     }
 }
 
-/// # 契約
-/// - 後: 状態の記憶の `offset` への 4 バイトの揃えの即値
-///
-/// 篩型で絞らない: 位置はどの値でも (即値へ写すだけ)
-#[flux_rs::spec(fn(u32) -> wasm_encoder::MemArg)]
+/// 状態の記憶の `offset` への 4 バイトの揃えの即値。
 fn at_state(offset: u32) -> wasm_encoder::MemArg {
     at(offset, 2)
 }
@@ -448,11 +393,7 @@ pub fn prepare<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Ga
     prepare_with(bus, eip, gate, Passes::default(), limit, meter)
 }
 
-/// # 契約
-/// - 後: 実行時の命令読み出しで持ち上げ、選んだ最適化を順に行う。各段で計測器の枠に入る
-/// - 変える: bus, meter
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+/// 実行時の命令読み出しで持ち上げ、選んだ最適化を順に行う。各段で計測器の枠に入る。
 #[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, Passes, BlockLimit, &mut R) -> Prepared)]
 pub(crate) fn prepare_with<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, passes: Passes, limit: BlockLimit, meter: &mut R) -> Prepared {
     let open = meter.enter(Frame::Phase(Phase::Lift));
@@ -461,17 +402,14 @@ pub(crate) fn prepare_with<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gat
     optimize(lifted, passes, meter)
 }
 
-/// # 契約
-/// - 前: lifted は持ち上げたブロック
-/// - 後: 選んだ簡約と重複ロードの除去を順に行う。除いたときだけ deduped を立て、簡約が有効なら再び簡約する
-/// - 変える: meter
+/// 選んだ簡約と重複ロードの除去を順に行う。除いたときだけ deduped を立て、簡約が有効なら再び簡約する。
 pub(crate) fn optimize<M: Isa, R: Meter + ?Sized>(lifted: Block<M>, passes: Passes, meter: &mut R) -> Prepared<M> {
     let simplify = |block: Block<M>, meter: &mut R| {
         if !passes.simplify {
             return block;
         }
         let open = meter.enter(Frame::Phase(Phase::Simplify));
-        let simple = sake_ssa::simplify::simplify(&block);
+        let simple = sake_ssa::simplify::simplify_owned(block);
         meter.leave(open);
         simple
     };
@@ -497,7 +435,6 @@ pub(crate) fn optimize<M: Isa, R: Meter + ?Sized>(lifted: Block<M>, passes: Pass
 #[must_use]
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
-#[flux_rs::spec(fn(&Head, &Block) -> Option<Vec<u8>>)]
 pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     module_with_exits(head, block, true, sake_cpu::ieee::Size::Double)
 }
@@ -509,7 +446,6 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
 /// - 後: 一つなら [`module_with_exits`]、二つ以上なら [`region::module`] @test(joined_programs_match_the_reference)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
-#[flux_rs::spec(fn(&Head, &[Block], bool, sake_cpu::ieee::Size) -> Option<Vec<u8>>)]
 pub(crate) fn module_of(head: &Head, blocks: &[Block], compact_exits: bool, native: sake_cpu::ieee::Size) -> Option<Vec<u8>> {
     match blocks {
         [block] => module_with_exits(head, block, compact_exits, native),
@@ -531,7 +467,6 @@ fn placed(effect: &sake_ssa::ir::Effect) -> impl Iterator<Item = Value> {
 /// - 後: module と同じ境界の Wasm を作る。compact_exits は出口の命令の書き方だけを、native は `env.float` の無い頭のブロックが x87 を計算する精度を選ぶ @test(compact_exits_are_enabled_by_default_and_change_only_the_emission)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
-#[flux_rs::spec(fn(&Head, &Block, bool, sake_cpu::ieee::Size) -> Option<Vec<u8>>)]
 pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool, native: sake_cpu::ieee::Size) -> Option<Vec<u8>> {
     let sketch = Sketch::alone(block, x87::Form::of(head, native))?;
     let Sketch { last, count, need, loops, .. } = sketch;
@@ -558,16 +493,20 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool,
     }
     // $short: 周の入口へ戻して返る (Code::Short)。関数の一番外のブロック。
     tier.op(Instruction::Block(wasm_encoder::BlockType::Empty));
-    tier.op(Instruction::Loop(wasm_encoder::BlockType::Empty));
+    if loops {
+        tier.op(Instruction::Loop(wasm_encoder::BlockType::Empty));
+    }
     // 周の全ての命令を実行するだけの実行量が無ければ、何もせずに周の入口で返る。
-    crate::plan::short_of(&mut tier, count);
+    crate::plan::short_of(&mut tier, count, loops);
     tier.short_if();
     tier.steps(&times)?;
     if loops {
         tier.again(last, count);
     }
     tier.exit(Some(last), count, Code::Next);
-    tier.op(Instruction::End);
+    if loops {
+        tier.op(Instruction::End);
+    }
     tier.op(Instruction::End);
     tier.exit(None, 0, Code::Short);
     tier.op(Instruction::End);

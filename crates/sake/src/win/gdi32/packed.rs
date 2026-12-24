@@ -74,7 +74,6 @@ impl Layout {
     /// - 後: 項目の数 × 項目のバイト数 (あふれは飽和) @test(sake::guests imagelist::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさは `header_of` が作ったもの (掛けるだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(in crate::win) const fn palette_bytes(&self) -> u32 {
         self.palette_len.saturating_mul(self.entry)
     }
@@ -92,25 +91,11 @@ pub(in crate::win) enum Header {
 }
 
 /// 中身の `at` からの 16 ビット。
-///
-/// # 契約
-/// - 拒む: 届かなければ `None`
-/// - 後: リトルエンディアンの値
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ None)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
 fn half(bytes: &[u8], at: usize) -> Option<u32> {
     read_le(bytes, at, 2)
 }
 
 /// 中身の `at` からの 32 ビット。
-///
-/// # 契約
-/// - 拒む: 届かなければ `None`
-/// - 後: リトルエンディアンの値
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ None)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
 fn word(bytes: &[u8], at: usize) -> Option<u32> {
     read_le(bytes, at, 4)
 }
@@ -122,7 +107,6 @@ fn word(bytes: &[u8], at: usize) -> Option<u32> {
 /// - 後: 見出しの大きさ 40 と 12 だけを読み、planes 1、ビット数と圧縮の組 (1・4・8 の BI_RGB、8 の RLE8、4 の RLE4、16・24・32 の BI_RGB、16・32 の BI_BITFIELDS)、色表の項目の数が 2^ビット数以下、8 ビットより広い形で biClrUsed 0、正の幅と 0 でない高さ、16M 画素以下、RLE は 0 でない biSizeImage のものを `Layout` にする。負の高さは絶対値の高さで同じ規則の `TopDown` @kani(packed_header_rules)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8]) -> Header)]
 pub(in crate::win) fn header_of(head: &[u8]) -> Header {
     let Some(size) = word(head, 0) else { return Header::Unmeasured(Gdi32Case::PackedHeaderShort) };
     let fields = match size {
@@ -198,13 +182,6 @@ struct Fields {
 }
 
 /// BITMAPINFOHEADER の値。
-///
-/// # 契約
-/// - 拒む: 40 バイトに足りなければ `None`
-/// - 後: 幅・高さ・planes・ビット数・圧縮・biClrUsed・biSizeImage
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<Fields>)]
 fn info_fields(head: &[u8]) -> Option<Fields> {
     Some(Fields {
         width: word(head, 4)?.cast_signed(),
@@ -218,13 +195,6 @@ fn info_fields(head: &[u8]) -> Option<Fields> {
 }
 
 /// BITMAPCOREHEADER の値 (幅と高さは符号の無い 16 ビット、圧縮は無い)。
-///
-/// # 契約
-/// - 拒む: 12 バイトに足りなければ `None`
-/// - 後: 幅・高さ・planes・ビット数、圧縮 0・色の数 0・画像の大きさ 0
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<Fields>)]
 fn core_fields(head: &[u8]) -> Option<Fields> {
     Some(Fields {
         width: i32::try_from(half(head, 4)?).ok()?,
@@ -254,7 +224,6 @@ impl Pixels {
     /// - 変える: なし
     ///
     /// 篩型で絞らない: 幅はどの値でも (0 は 1 と同じ)
-    #[flux_rs::spec(fn(Self, usize) -> Self)]
     pub(in crate::win) fn flipped(self, width: usize) -> Pixels {
         let mut colors = Vec::with_capacity(self.colors.len());
         for row in self.colors.chunks(width.max(1)).rev() {
@@ -272,13 +241,6 @@ impl Pixels {
 }
 
 /// 色表の `index` 番目の色。
-///
-/// # 契約
-/// - 拒む: 色表の外か中身に届かなければ `None`
-/// - 後: 項目の青・緑・赤
-///
-/// 篩型で絞らない: 番号はどの値でも (届かなければ None)
-#[flux_rs::spec(fn(&Layout, &[u8], u32) -> Option<Rgb>)]
 fn color(layout: &Layout, bytes: &[u8], index: u32) -> Option<Rgb> {
     if index >= layout.palette_len {
         return None;
@@ -296,7 +258,6 @@ fn color(layout: &Layout, bytes: &[u8], index: u32) -> Option<Rgb> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&Layout, &[u8]) -> Option<(&[u8], usize, usize)>)]
 fn pixel_bytes<'a>(layout: &Layout, bytes: &'a [u8]) -> Option<(&'a [u8], usize, usize)> {
     let start = usize::try_from(layout.bits_at).ok()?;
     let len = usize::try_from(layout.bits_len).ok()?;
@@ -311,7 +272,6 @@ fn pixel_bytes<'a>(layout: &Layout, bytes: &'a [u8]) -> Option<(&'a [u8], usize,
 /// - 後: 上の行からの幅 × 高さの色。番号は色表の色、マスクは `Widen::Repeat` で広げ (8 ビットより広いチャンネルは上の 8 ビット)、RLE は符号の通りに書き、書かれない画素は黒。32 ビットの BI_RGB だけ残すバイトを返す @test(sake::guests loadbitmap::the_default_host_matches_windows) @kani(packed_rle_rules)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&Layout, &[u8]) -> Option<Pixels>)]
 pub(in crate::win) fn decode(layout: &Layout, bytes: &[u8]) -> Option<Pixels> {
     let (bits, width, height) = pixel_bytes(layout, bytes)?;
     let count = width.checked_mul(height)?;
@@ -357,7 +317,6 @@ pub(in crate::win) fn decode(layout: &Layout, bytes: &[u8]) -> Option<Pixels> {
 /// - 後: 幅 × 高さの、16 ビットと 32 ビットの画素の値にマスクの外のビットがあるか。他の形は全て偽 @test(sake::guests dibmono::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&Layout, &[u8]) -> Option<Vec<bool>>)]
 pub(in crate::win) fn unused_bits(layout: &Layout, bytes: &[u8]) -> Option<Vec<bool>> {
     let (masks, size) = match layout.coding {
         Coding::Fields16(masks) => (masks, 2usize),
@@ -381,13 +340,6 @@ pub(in crate::win) fn unused_bits(layout: &Layout, bytes: &[u8]) -> Option<Vec<b
 }
 
 /// 行 `row` の `x` 番目の画素の色と、残すバイト (32 ビットの BI_RGB の上の 8 ビット、他は 0)。
-///
-/// # 契約
-/// - 拒む: 行に届かないか色表の外の番号は `None`
-/// - 後: `decode` の画素の規則の色
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ None)
-#[flux_rs::spec(fn(&Layout, &[u8], &[u8], usize) -> Option<(Rgb, u8)>)]
 fn packed_pixel(layout: &Layout, bytes: &[u8], row: &[u8], x: usize) -> Option<(Rgb, u8)> {
     let channels = |masks: Masks, raw: u32| {
         let [red, green, blue] = masks.unpack(raw, Widen::Repeat);
@@ -464,12 +416,6 @@ pub(in crate::win) fn expand_rle(code: &[u8], nibbles: bool, width: usize, heigh
 }
 
 /// 画像の中なら (`x`, `y`) に番号 `index` を書く。
-///
-/// # 契約
-/// - 後: `x` < `width` で並びの中なら書き、外なら何もしない
-/// - 変える: indexes
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら書かない)
 #[flux_rs::spec(fn(&mut [Option<u8>], usize, usize, usize, u8))]
 fn put_index(indexes: &mut [Option<u8>], width: usize, x: usize, y: usize, index: u8) {
     if x >= width {

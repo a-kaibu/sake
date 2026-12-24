@@ -4,7 +4,7 @@
 use kome::Resource;
 
 use crate::host::StorageError;
-use crate::mem::MemoryBroken;
+pub use sake_core::end::Broken;
 use crate::pe;
 
 /// ゲストの中で起きた、処理されなかった例外。
@@ -140,25 +140,9 @@ impl Unsupported {
     /// - 後: `bytes` の初めの `len` バイト (`len` が長さを超えれば全体) を持つ [`Unsupported::Instruction`] @test(sake::win64 an_unknown_instruction_is_named)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(u32, &[u8], u8) -> Self)]
     pub(crate) fn instruction(eip: u32, bytes: &[u8], len: u8) -> Self {
         Self::Instruction { eip, bytes: bytes.iter().copied().take(usize::from(len)).collect() }
     }
-}
-
-/// ランタイム内部の障害。ゲストの結果にしてはならない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Broken {
-    /// kome が、互換層の誤りを示す失敗を返した。
-    Kernel(kome::Error),
-    /// メモリの経路の障害。
-    Memory(MemoryBroken),
-    /// 互換層の状態が食い違っている。
-    State(&'static str),
-    /// プロセスが終わったのに資源が残っている。
-    Leak,
-    /// 実行器そのものの障害 (生成したコードや Wasm の実行器の誤り)。
-    Executor(&'static str),
 }
 
 /// 実行の終わり方。

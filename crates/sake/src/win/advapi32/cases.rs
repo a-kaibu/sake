@@ -1,8 +1,8 @@
-//! advapi32 の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! advapi32 の関数が止める、扱わない使い方。
 
 cases! {
     /// advapi32 の、扱わない使い方。
-    Advapi32Case, Advapi32 {
+    Advapi32Case {
         AceWithData = "SID の後に 0 でない条件か属性のある項目",
         AclRevisionOver255 = "255 を超える一覧の版",
         ClassName = "クラスの名前",

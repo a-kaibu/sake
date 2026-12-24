@@ -1,6 +1,8 @@
 //! CreateWindowExA・CreateWindowExW: クラスを引き、親の無いウィンドウを作り始め ([`create_top`])、作成のメッセージの戻りごとに続ける ([`create_step`])。
 //! 子のウィンドウは [`super::child`]、システムのクラスの親の無いウィンドウは [`super::control`] が作る。
 
+use crate::guest::Va;
+use crate::win::args::{Coord, Flags, Hinstance, Hmenu, Param};
 use super::api::{SIZE_RESTORED, SYSTEM_CLASSES, WM_CREATE, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_SIZE, module_class, send};
 use super::class::{self, require_encoding};
 use super::{Encoding, Hwnd, Life, Rect, Window, class_key};
@@ -14,6 +16,9 @@ use crate::win::user32::User;
 use crate::win::{Reply, state};
 use kome::ThreadId;
 
+/// CreateWindowExA・CreateWindowExW の引数 (拡張の様式・クラス・題名・様式・x・y・幅・高さ・親・メニュー・モジュール・渡す値)。
+type Creation = (Flags, Va, Va, Flags, Coord, Coord, Coord, Coord, Hwnd, Hmenu, Hinstance, Param);
+
 /// CREATESTRUCTA に入れる作成の引数: `args` の位置を決めた長方形 `rect` の左上に、拡張の様式を
 /// 決めた `ex_style` にしたもの (Windows 実機: 様式と大きさは渡したまま)。
 ///
@@ -21,19 +26,12 @@ use kome::ThreadId;
 /// - 後: x・y を `rect` の左上、拡張の様式を `ex_style` にし、他はそのままの引数 @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn([u32; 12], Rect, u32) -> [u32; 12])]
 const fn created(args: [u32; 12], rect: Rect, ex_style: u32) -> [u32; 12] {
     let [_, class, name, style, _, _, cx, cy, parent, menu, instance, param] = args;
     [ex_style, class, name, style, rect.left.cast_unsigned(), rect.top.cast_unsigned(), cx, cy, parent, menu, instance, param]
 }
 
 /// CREATESTRUCTA の 48 バイト。
-///
-/// # 契約
-/// - 後: CreateWindowExA の引数を CREATESTRUCTA の欄の順 (lpCreateParams から dwExStyle へ) に並べた 48 バイト
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u32; 12]) -> Vec<u8>)]
 pub(super) fn create_struct(args: &[u32; 12]) -> Vec<u8> {
     let [ex_style, class, name, style, x, y, cx, cy, parent, menu, instance, param] = *args;
     crate::guest::le_bytes(&[param, instance, menu, parent, cy, cx, y, x, style, name, class, ex_style])
@@ -46,8 +44,8 @@ pub(super) fn create_struct(args: &[u32; 12]) -> Vec<u8> {
 /// - 失敗: 変えうる ctx — [`create_window_ex`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
-pub(super) fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Creation) -> Result<Reply, End>)]
+pub(super) fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: Creation) -> Result<Reply, End> {
     create_window_ex(ctx, Encoding::Ansi, args)
 }
 
@@ -58,8 +56,8 @@ pub(super) fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -
 /// - 失敗: 変えうる ctx — [`create_window_ex`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
-pub(super) fn create_window_ex_w(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Creation) -> Result<Reply, End>)]
+pub(super) fn create_window_ex_w(ctx: &mut Ctx<'_, '_, User>, args: Creation) -> Result<Reply, End> {
     create_window_ex(ctx, Encoding::Wide, args)
 }
 
@@ -70,11 +68,12 @@ pub(super) fn create_window_ex_w(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -
 /// - 失敗: 変えうる ctx — 名前を読んだ後か、[`create_top`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, [u32; 12]) -> Result<Reply, End>)]
-fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Creation) -> Result<Reply, End>)]
+fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, class, title, style, x, y, cx, cy, parent, menu, instance, param): Creation) -> Result<Reply, End> {
     let at = ctx.at();
     let api = encoding.create_window();
     super::msg::ensure_queue_in(ctx, at.thread)?;
+    let args = [ex_style.0, class.get(), title.get(), style.0, x.0.cast_unsigned(), y.0.cast_unsigned(), cx.0.cast_unsigned(), cy.0.cast_unsigned(), parent.0, menu.0, instance.0, param.0];
     let [_, class_name, _, style, _, _, _, _, parent, _, instance, _] = args;
     if parent != 0 && !(parent == super::desktop::DESKTOP && style & (super::frame::WS_POPUP | super::family::WS_CHILD) == 0) {
         if encoding == Encoding::Wide {
@@ -171,7 +170,6 @@ pub(super) fn enlist(user: &mut User, atom: u16) -> Result<(Hwnd, u32, u32), End
 /// - 後: 呼んだスレッドの生きた親の無いウィンドウ @test(sake::guests ownedpop::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, ThreadId, u32) -> Result<Hwnd, User32Case>)]
 fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Case> {
     let window = user.window(parent).ok_or(User32Case::MissingOwner)?;
     if window.thread != thread {
@@ -267,9 +265,9 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         deactivations: 0,
         shutdown_reason: false,
         props: Vec::new(),
-        menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Vec::new() }),
+        menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Box::default() }),
         scroll: None,
-        icons: super::winicon::WindowIcons::NONE,
+        title_icons: super::title_icons::TitleIcons::default(),
         system_menu: None,
         family,
         children: Vec::new(),
@@ -379,13 +377,24 @@ pub(super) fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     if rendered {
-        let time = super::TickCount::at(ctx.now());
-        let pt = ctx.dll().desktop.cursor;
-        let (user, _, env) = ctx.parts();
-        super::msg::post(user, env, thread, super::Message { hwnd: hwnd.0, message: super::defproc::WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time, pt })?;
+        post_rendering(ctx, thread, hwnd, true)?;
     }
     if visible {
         return super::seq::run(ctx, thread, super::input::api::empty_popup_steps(hwnd), super::seq::Done::Value(hwnd.0));
     }
     Ok(Reply::Return(hwnd.0))
+}
+
+/// DWM がウィンドウ `hwnd` の枠を描くか (`drawn`) の変わった知らせ WM_DWMNCRENDERINGCHANGED をスレッド `thread` へ投函する。
+///
+/// # 契約
+/// - 拒む: 投函の kome の失敗なら `End`
+/// - 後: wParam が描けば 1、描かなければ 0 のメッセージを一つ投函する @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 投函の途中で止まる
+pub(super) fn post_rendering(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, drawn: bool) -> Result<(), End> {
+    let time = super::TickCount::at(ctx.now());
+    let pt = ctx.dll().desktop.cursor;
+    let (user, _, env) = ctx.parts();
+    super::msg::post(user, env, thread, super::Message { hwnd: hwnd.0, message: super::defproc::WM_DWMNCRENDERINGCHANGED, wparam: u32::from(drawn), lparam: 0, time, pt })
 }

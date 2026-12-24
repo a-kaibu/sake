@@ -1,8 +1,8 @@
-//! dsound の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! dsound の関数が止める、扱わない使い方。
 
 cases! {
     /// dsound の、扱わない使い方。
-    DsoundCase, Dsound {
+    DsoundCase {
         BufferDescSize = "0x14 でも 0x24 でもない DSBUFFERDESC の大きさ",
         CapsTooSmall = "DSCAPS より小さい大きさ",
         DuplicateNonBuffer = "バッファでないオブジェクトの複写",

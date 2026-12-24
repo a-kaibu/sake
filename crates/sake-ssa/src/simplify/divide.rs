@@ -31,7 +31,6 @@ pub struct UnsignedMagic<W = u32> {
 #[must_use]
 ///
 /// 篩型で絞らない: 除数はどの値でも (2 の冪か小さい値は拒み、他は掛ける数を作る)
-#[flux_rs::spec(fn(W) -> Option<UnsignedMagic<W>>)]
 pub fn unsigned_magic<W: Word>(divisor: W) -> Option<UnsignedMagic<W>> {
     let d: u128 = divisor.into();
     if d < 3 || d.is_power_of_two() {
@@ -66,7 +65,6 @@ pub fn unsigned_magic<W: Word>(divisor: W) -> Option<UnsignedMagic<W>> {
 #[must_use]
 ///
 /// 篩型で絞らない: 除数はどの値でも (絶対値が 2 の冪か小さい値は拒み、他は掛ける数を作る)
-#[flux_rs::spec(fn(W) -> Option<(W, u32)>)]
 pub fn signed_magic<W: Word>(divisor: W) -> Option<(W, u32)> {
     let ad = divisor.signed().unsigned_abs();
     if ad < 3 || ad.is_power_of_two() {
@@ -104,9 +102,6 @@ pub fn signed_magic<W: Word>(divisor: W) -> Option<(W, u32)> {
 
 impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     /// 被除数が一語に収まる割り算 (`signed` なら `hi` が `lo` の符号だけを残す算術シフト、そうでなければ `hi` が 0) か。
-    ///
-    /// # 契約
-    /// - 後: 符号なしなら `hi` が定数 0、符号つきなら `hi` が `lo` を一語のビットの数 - 1 だけ算術シフトした値
     fn narrow(&self, signed: bool, hi: Value, lo: Value) -> bool {
         if !signed {
             return self.constant(hi) == Some(W::from(0));

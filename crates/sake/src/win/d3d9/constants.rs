@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9param.golden): 値は語のまま覚え、読むと同じ語が返る。番号の範囲が一つでも外なら何も変えず、何も書かず
 //! D3DERR_INVALIDCALL。
 
+use crate::win::args::{ComObject, DataLength, Index};
 use super::image::put_words;
 use super::state::{Key, set_value};
 use super::{D3D_OK, D3d9, INVALIDCALL};
@@ -45,7 +46,6 @@ impl Bank {
     /// - 後: 終わりの番号 (含まない) @test(sake::guests d3d9param::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, u32, u32) -> Option<u32>)]
     fn end(self, first: u32, count: u32) -> Option<u32> {
         first.checked_add(count).filter(|end| *end <= self.count)
     }
@@ -60,16 +60,16 @@ impl Bank {
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Bank, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, bank: Bank, (this, first, from, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    ctx.dll().device(api, this)?;
-    let Some(end) = bank.end(first, count) else {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Bank, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+fn set(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, bank: Bank, (this, first, from, count): (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
+    ctx.dll().device(api, this.0)?;
+    let Some(end) = bank.end(first.0, count.0) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(from), host_len(count.saturating_mul(bank.width).saturating_mul(4))).or_unsupported(api, D3d9Case::UnreadableArgs)?;
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), from, host_len(count.0.saturating_mul(bank.width).saturating_mul(4))).or_unsupported(api, D3d9Case::UnreadableArgs)?;
     let words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
-    for (index, value) in (first..end).zip(words.chunks_exact(host_len(bank.width))) {
-        set_value(ctx, api, this, (bank.key)(index), value.into())?;
+    for (index, value) in (first.0..end).zip(words.chunks_exact(host_len(bank.width))) {
+        set_value(ctx, api, this.0, (bank.key)(index), value.into())?;
     }
     Ok(Reply::Return(D3D_OK))
 }
@@ -83,17 +83,17 @@ fn set(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, bank: Bank, (this, first,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Bank, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, bank: Bank, (this, first, out, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let state = &ctx.dll().device(api, this)?.state;
-    let Some(end) = bank.end(first, count) else {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Bank, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+fn get(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, bank: Bank, (this, first, out, count): (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
+    let state = &ctx.dll().device(api, this.0)?.state;
+    let Some(end) = bank.end(first.0, count.0) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
-    let mut words = Vec::with_capacity(host_len(count.saturating_mul(bank.width)));
-    for index in first..end {
+    let mut words = Vec::with_capacity(host_len(count.0.saturating_mul(bank.width)));
+    for index in first.0..end {
         words.extend_from_slice(state.value((bank.key)(index)).unwrap_or(&[]));
     }
-    put_words(ctx, api, out, &words)?;
+    put_words(ctx, api, out.get(), &words)?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -106,8 +106,8 @@ fn get(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, bank: Bank, (this, first,
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_vertex_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_vertex_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "IDirect3DDevice9::SetVertexShaderConstantF", VERTEX_FLOATS, args)
 }
 
@@ -120,8 +120,8 @@ pub(super) fn set_vertex_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_vertex_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_vertex_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     get(ctx, "IDirect3DDevice9::GetVertexShaderConstantF", VERTEX_FLOATS, args)
 }
 
@@ -134,8 +134,8 @@ pub(super) fn get_vertex_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (u
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_vertex_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_vertex_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "IDirect3DDevice9::SetVertexShaderConstantI", VERTEX_INTS, args)
 }
 
@@ -148,8 +148,8 @@ pub(super) fn set_vertex_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_vertex_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_vertex_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     get(ctx, "IDirect3DDevice9::GetVertexShaderConstantI", VERTEX_INTS, args)
 }
 
@@ -162,8 +162,8 @@ pub(super) fn get_vertex_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (u
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_vertex_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_vertex_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "IDirect3DDevice9::SetVertexShaderConstantB", VERTEX_BOOLS, args)
 }
 
@@ -176,8 +176,8 @@ pub(super) fn set_vertex_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_vertex_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_vertex_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     get(ctx, "IDirect3DDevice9::GetVertexShaderConstantB", VERTEX_BOOLS, args)
 }
 
@@ -190,8 +190,8 @@ pub(super) fn get_vertex_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (u
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_pixel_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_pixel_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "IDirect3DDevice9::SetPixelShaderConstantF", PIXEL_FLOATS, args)
 }
 
@@ -204,8 +204,8 @@ pub(super) fn set_pixel_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_pixel_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     get(ctx, "IDirect3DDevice9::GetPixelShaderConstantF", PIXEL_FLOATS, args)
 }
 
@@ -218,8 +218,8 @@ pub(super) fn get_pixel_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (u3
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_pixel_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_pixel_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "IDirect3DDevice9::SetPixelShaderConstantI", PIXEL_INTS, args)
 }
 
@@ -232,8 +232,8 @@ pub(super) fn set_pixel_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_pixel_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     get(ctx, "IDirect3DDevice9::GetPixelShaderConstantI", PIXEL_INTS, args)
 }
 
@@ -246,8 +246,8 @@ pub(super) fn get_pixel_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (u3
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_pixel_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_pixel_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "IDirect3DDevice9::SetPixelShaderConstantB", PIXEL_BOOLS, args)
 }
 
@@ -260,7 +260,7 @@ pub(super) fn set_pixel_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_pixel_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     get(ctx, "IDirect3DDevice9::GetPixelShaderConstantB", PIXEL_BOOLS, args)
 }

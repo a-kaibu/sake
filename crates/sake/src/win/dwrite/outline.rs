@@ -20,6 +20,7 @@ use crate::end::End;
 use crate::guest::{Va, host_len, le_bytes};
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{Bool32, ComObject, DataLength, SingleBits};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::text::design::Extent;
@@ -71,7 +72,6 @@ impl Spot {
     /// - 後: 倍率を掛け、原点を足した点 @test(sake::guests dwoutline::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(Self, [f32; 2]) -> [f32; 2])]
     fn place(self, [x, y]: [f32; 2]) -> [f32; 2] {
         let [across, down] = match self.turned {
             Some([origin, half]) => [(origin - y) * self.scale, (half - x) * self.scale],
@@ -88,7 +88,6 @@ impl Spot {
 /// - 後: 成分ごとの 端 * ⅓ + 制御点 * ⅔ (⅔ は最も近い単精度より一つ小さい) @test(sake::guests dwoutline::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn([f32; 2], [f32; 2]) -> [f32; 2])]
 fn raised([a, b]: [f32; 2], [c, d]: [f32; 2]) -> [f32; 2] {
     /// ⅓ (最も近い単精度)。
     const THIRD: f32 = f32::from_bits(0x3EAA_AAAB);
@@ -240,30 +239,30 @@ pub(in crate::win) fn next_stroke(ctx: &mut Ctx<'_, '_, Dwrite>, mut sink: Box<S
 /// - 失敗: 変えうる ctx — 読むか、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va, Va, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_glyph_run_outline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, em, glyphs, advances, offsets, count, sideways, leftward, sink): (u32, u32, Va, Va, Va, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, Va, Va, Va, DataLength, Bool32, Bool32, ComObject)) -> Result<Reply, End>)]
+pub(super) fn get_glyph_run_outline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, em, glyphs, advances, offsets, count, sideways, leftward, sink): (ComObject, SingleBits, Va, Va, Va, DataLength, Bool32, Bool32, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFace::GetGlyphRunOutline";
-    let look = face_at(ctx, API, this)?.look;
-    if sink == 0 || !positive(em) || (count != 0 && glyphs.get() == 0) {
+    let look = face_at(ctx, API, this.0)?.look;
+    if sink.0 == 0 || !positive(em.0) || (count.0 != 0 && glyphs.get() == 0) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if count == 0 {
+    if count.0 == 0 {
         return Ok(Reply::Return(S_OK));
     }
-    let glyphs = match read_glyphs(ctx, (glyphs, count), look.row.glyphs)? {
+    let glyphs = match read_glyphs(ctx, (glyphs, count.0), look.row.glyphs)? {
         Ok(glyphs) => glyphs,
         Err(reply) => return Ok(reply),
     };
-    let advances = match read_reals::<1>(ctx, advances, count)? {
+    let advances = match read_reals::<1>(ctx, advances, count.0)? {
         Ok(advances) => advances,
         Err(reply) => return Ok(reply),
     };
-    let offsets = match read_reals::<2>(ctx, offsets, count)? {
+    let offsets = match read_reals::<2>(ctx, offsets, count.0)? {
         Ok(offsets) => offsets,
         Err(reply) => return Ok(reply),
     };
     let [unit, ..] = look.row.metrics;
-    let mut pen = Pen { scale: f32::from_bits(em) / f32::from(unit), at: 0.0, sideways: sideways != 0, leftward: leftward != 0 };
+    let mut pen = Pen { scale: f32::from_bits(em.0) / f32::from(unit), at: 0.0, sideways: sideways.0 != 0, leftward: leftward.0 != 0 };
     let mut strokes = vec![Stroke::Fill];
     let (file, face) = needs::font_file(ctx, API, look)?;
     for ((glyph, advance), offset) in glyphs.into_iter().zip(advances).zip(offsets) {
@@ -275,7 +274,7 @@ pub(super) fn get_glyph_run_outline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, em, gl
     }
     strokes.reverse();
     works(ctx, Work::Table)?;
-    next_stroke(ctx, Box::new(Sink { sink, rest: strokes }))
+    next_stroke(ctx, Box::new(Sink { sink: sink.0, rest: strokes }))
 }
 
 #[cfg(test)]

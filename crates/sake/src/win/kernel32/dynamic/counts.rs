@@ -70,6 +70,7 @@ pub(super) fn release_table(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, 
     let gone = loads == 0 && !module.imported;
     if gone {
         module.resolved = false;
+        needs::unload_table(ctx, &stem);
     }
     let own = RELEASED.iter().find(|(dll, _)| *dll == stem).map(|(_, error)| *error);
     if gone && let Some(error) = named_dll(&stem).and_then(|dll| dll.released).or(own) {
@@ -90,7 +91,6 @@ pub(super) fn release_table(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, 
 /// - 後: 数を一つ減らす。import に書かれた DLL の数は 0 より下がらない @kani(release_counts_down) @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests crtthread::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (一つ減らすだけ)
-#[flux_rs::spec(fn(u32, bool) -> Option<u32>)]
 pub(super) const fn after_release(loads: u32, imported: bool) -> Option<u32> {
     if loads == 0 && !imported { None } else { Some(loads.saturating_sub(1)) }
 }

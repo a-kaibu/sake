@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d11use.golden): 結び付けは見せる参照の数を変えず (内の参照で生かす)、Get は見せる参照を一つ増やす。
 //! 同じ番を描く先とシェーダの資源の両方には結び付けない: 描く先にするとシェーダの口から外し、描く先を見る見え方は口に入らない。
 
+use crate::win::args::{ComObject, DataLength, Index};
 use std::collections::BTreeMap;
 
 use super::Kind as Child;
@@ -76,7 +77,6 @@ impl Slot {
     /// - 後: その番号 @test(sake::guests d3d11views::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self) -> Option<u32>)]
     const fn shared_place(self) -> Option<u32> {
         match self {
             Slot::Target(at) | Slot::OutputView(at) => Some(at),
@@ -132,9 +132,6 @@ impl Default for Pipeline {
 
 impl Pipeline {
     /// 結び付けた全ての物。
-    ///
-    /// # 契約
-    /// - 後: 口ごとに一つずつの番号 (同じ物を二つの口に結び付ければ二度)
     pub(in crate::win) fn all(&self) -> Vec<Id> {
         self.bound.values().copied().collect()
     }
@@ -170,11 +167,6 @@ impl Pipeline {
 
 impl Dxgi {
     /// 番号 `id` の文脈の状態。
-    ///
-    /// # 契約
-    /// - 拒む: 文脈でなければ内部の不変条件の違反
-    /// - 後: 文脈の状態
-    /// - 失敗: 何も変えない
     pub(super) fn pipeline(&self, id: Id) -> Result<&Pipeline, End> {
         let Kind::Child(Child::Context(pipeline)) = &self.object(id)?.kind else {
             return Err(state("文脈でないオブジェクト"));
@@ -183,12 +175,6 @@ impl Dxgi {
     }
 
     /// [`Dxgi::pipeline`] の書き換えられる形。
-    ///
-    /// # 契約
-    /// - 拒む: 文脈でなければ内部の不変条件の違反
-    /// - 後: 文脈の状態 (自らは変えない)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(super) fn pipeline_mut(&mut self, id: Id) -> Result<&mut Pipeline, End> {
         let Kind::Child(Child::Context(pipeline)) = &mut self.object_mut(id)?.kind else {
             return Err(state("文脈でないオブジェクト"));
@@ -299,14 +285,6 @@ pub(super) fn pointers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, list: u32
 }
 
 /// ポインタ `this` の、種類 `role` の見え方 (NULL は空)。
-///
-/// # 契約
-/// - 拒む: NULL でも見え方でもなければ `End`
-/// - 後: 見え方の番号
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Dxgi, &str, u32, Role) -> Result<Option<Id>, End>)]
 fn chosen(dxgi: &Dxgi, api: &'static str, this: u32, role: Role) -> Result<Option<Id>, End> {
     if this == 0 { Ok(None) } else { dxgi.view(api, this, role).map(|(id, _)| Some(id)) }
 }
@@ -319,7 +297,6 @@ fn chosen(dxgi: &Dxgi, api: &'static str, this: u32, role: Role) -> Result<Optio
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 見え方の並びはどれでも (表を引くだけ)
-#[flux_rs::spec(fn(&Dxgi, &str, &[Id]) -> Result<bool, End>)]
 fn matched(dxgi: &Dxgi, api: &'static str, views: &[Id]) -> Result<bool, End> {
     let mut sizes = Vec::new();
     for id in views {
@@ -344,7 +321,6 @@ fn matched(dxgi: &Dxgi, api: &'static str, views: &[Id]) -> Result<bool, End> {
 ///
 /// # 契約
 /// - 後: 描く先・深さ・順番の無い見え方の口なら真 @test(sake::guests d3d11views::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Slot) -> bool)]
 const fn written(slot: Slot) -> bool {
     matches!(slot, Slot::Target(_) | Slot::Depth | Slot::ComputeView(_) | Slot::OutputView(_))
 }
@@ -355,7 +331,6 @@ const fn written(slot: Slot) -> bool {
 /// - 拒む: 見え方でない番号があれば内部の不変条件の違反
 /// - 後: 二つがあれば真 @test(sake::guests d3d11views::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&Dxgi, &[Id]) -> Result<bool, End>)]
 fn doubled(dxgi: &Dxgi, views: &[Id]) -> Result<bool, End> {
     for (at, id) in views.iter().enumerate() {
         let view = dxgi.view_of(*id).ok_or(state("結び付ける見え方が無い"))?;
@@ -406,18 +381,18 @@ type Targets = (Vec<(Slot, Option<Id>)>, u32);
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (u32, u32, u32)) -> Result<Option<Targets>, End>)]
-fn targets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (count, list, depth): (u32, u32, u32)) -> Result<Option<Targets>, End> {
-    if count > TARGETS {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (DataLength, Va, ComObject)) -> Result<Option<Targets>, End>)]
+fn targets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (count, list, depth): (DataLength, Va, ComObject)) -> Result<Option<Targets>, End> {
+    if count.0 > TARGETS {
         return Err(unsupported(api, D3d11Case::TargetCount));
     }
-    let list = pointers(ctx, api, list, count)?;
+    let list = pointers(ctx, api, list.get(), count.0)?;
     let dxgi = ctx.dll();
     let mut slots = Vec::new();
     for (slot, target) in (0..TARGETS).zip(list.into_iter().chain(core::iter::repeat(0))) {
         slots.push((Slot::Target(slot), chosen(dxgi, api, target, Role::Target)?));
     }
-    slots.push((Slot::Depth, chosen(dxgi, api, depth, Role::Depth)?));
+    slots.push((Slot::Depth, chosen(dxgi, api, depth.0, Role::Depth)?));
     let views: Vec<Id> = slots.iter().filter_map(|(_, id)| *id).collect();
     if !matched(dxgi, api, &views)? {
         return Ok(None);
@@ -428,7 +403,7 @@ fn targets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (count, list, depth):
     if doubled(dxgi, &views)? {
         return Err(unsupported(api, D3d11Case::TargetTwice));
     }
-    Ok(Some((slots, count)))
+    Ok(Some((slots, count.0)))
 }
 
 /// 渡された順番の無い見え方 `list` の、口 `start` から `count` 個。
@@ -440,13 +415,13 @@ fn targets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (count, list, depth):
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (u32, u32, u32)) -> Result<Vec<(u32, Option<Id>)>, End>)]
-fn unordered(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (start, count, list): (u32, u32, u32)) -> Result<Vec<(u32, Option<Id>)>, End> {
-    within(api, VIEWS, (start, count))?;
-    let list = pointers(ctx, api, list, count)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (Index, DataLength, Va)) -> Result<Vec<(u32, Option<Id>)>, End>)]
+fn unordered(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (start, count, list): (Index, DataLength, Va)) -> Result<Vec<(u32, Option<Id>)>, End> {
+    within(api, VIEWS, (start.0, count.0))?;
+    let list = pointers(ctx, api, list.get(), count.0)?;
     let dxgi = ctx.dll();
     let mut slots = Vec::new();
-    for (slot, this) in (start..VIEWS).zip(list) {
+    for (slot, this) in (start.0..VIEWS).zip(list) {
         slots.push((slot, chosen(dxgi, api, this, Role::Unordered)?));
     }
     Ok(slots)
@@ -516,10 +491,10 @@ fn output(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, drawn: Op
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn om_set_render_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, depth): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va, ComObject)) -> Result<Reply, End>)]
+pub(super) fn om_set_render_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, depth): (ComObject, DataLength, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::OMSetRenderTargets";
-    let context = ctx.dll().context(API, this)?;
+    let context = ctx.dll().context(API, this.0)?;
     let Some(drawn) = targets(ctx, API, (count, list, depth))? else {
         return Ok(Reply::Return(0));
     };
@@ -535,11 +510,11 @@ pub(super) fn om_set_render_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, l
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn om_set_both(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, depth, start, many, views, counts): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va, ComObject, Index, DataLength, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn om_set_both(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, depth, start, many, views, counts): (ComObject, DataLength, Va, ComObject, Index, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::OMSetRenderTargetsAndUnorderedAccessViews";
-    let context = ctx.dll().context(API, this)?;
-    let drawn = if count == KEEP {
+    let context = ctx.dll().context(API, this.0)?;
+    let drawn = if count.0 == KEEP {
         None
     } else {
         let Some(drawn) = targets(ctx, API, (count, list, depth))? else {
@@ -547,11 +522,11 @@ pub(super) fn om_set_both(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, depth
         };
         Some(drawn)
     };
-    let unordered = if many == KEEP {
+    let unordered = if many.0 == KEEP {
         None
     } else {
-        if counts != 0 {
-            pointers(ctx, API, counts, many)?;
+        if counts.get() != 0 {
+            pointers(ctx, API, counts.get(), many.0)?;
         }
         Some(unordered(ctx, API, (start, many, views))?)
     };
@@ -567,20 +542,13 @@ pub(super) fn om_set_both(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, depth
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn om_get_both(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, targets, depth, start, many, views): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va, Va, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn om_get_both(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, targets, depth, start, many, views): (ComObject, DataLength, Va, Va, Index, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::OMGetRenderTargetsAndUnorderedAccessViews";
-    let context = ctx.dll().context(API, this)?;
-    if count > TARGETS {
-        return Err(unsupported(API, D3d11Case::TargetCount));
-    }
-    within(API, VIEWS, (start, many))?;
-    if targets != 0 {
-        spread(ctx, API, context, (targets, count), Slot::Target)?;
-    }
-    hand(ctx, API, context, Slot::Depth, depth)?;
-    if views != 0 {
-        spread(ctx, API, context, (views, many), |at| Slot::OutputView(start.saturating_add(at)))?;
+    within(API, VIEWS, (start.0, many.0))?;
+    let context = targets_and_depth(ctx, API, (this, count, targets, depth))?;
+    if views.get() != 0 {
+        spread(ctx, API, context, (views.get(), many.0), |at| Slot::OutputView(start.0.saturating_add(at)))?;
     }
     Ok(Reply::Return(0))
 }
@@ -594,13 +562,13 @@ pub(super) fn om_get_both(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, targets, de
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn cs_set_unordered_access_views(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, counts): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn cs_set_unordered_access_views(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, counts): (ComObject, Index, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::CSSetUnorderedAccessViews";
-    let context = ctx.dll().context(API, this)?;
+    let context = ctx.dll().context(API, this.0)?;
     let slots = unordered(ctx, API, (start, count, list))?;
-    if counts != 0 {
-        pointers(ctx, API, counts, count)?;
+    if counts.get() != 0 {
+        pointers(ctx, API, counts.get(), count.0)?;
     }
     let slots: Vec<(Slot, Option<Id>)> = slots.into_iter().map(|(slot, id)| (Slot::ComputeView(slot), id)).collect();
     place(ctx, context, &slots, |slot| matches!(slot, Slot::Resource(..)) || written(slot))?;
@@ -616,13 +584,35 @@ pub(super) fn cs_set_unordered_access_views(ctx: &mut Ctx<'_, '_, Dxgi>, (this, 
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn cs_get_unordered_access_views(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn cs_get_unordered_access_views(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, out): (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::CSGetUnorderedAccessViews";
-    let context = ctx.dll().context(API, this)?;
-    within(API, VIEWS, (start, count))?;
-    spread(ctx, API, context, (out, count), |at| Slot::ComputeView(start.saturating_add(at)))?;
+    let context = ctx.dll().context(API, this.0)?;
+    within(API, VIEWS, (start.0, count.0))?;
+    spread(ctx, API, context, (out.get(), count.0), |at| Slot::ComputeView(start.0.saturating_add(at)))?;
     Ok(Reply::Return(0))
+}
+
+/// 描く先と深さの見え方を書く。文脈の番号を返す。
+///
+/// # 契約
+/// - 拒む: 文脈でない、8 より多い描く先、書けない出力先なら `End`
+/// - 後: NULL でない出力先に、描く先と深さの見え方 (参照を一つずつ増やす) か NULL を書く @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (ComObject, DataLength, Va, Va)) -> Result<Id, End>)]
+fn targets_and_depth(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, count, targets, depth): (ComObject, DataLength, Va, Va)) -> Result<Id, End> {
+    let context = ctx.dll().context(api, this.0)?;
+    if count.0 > TARGETS {
+        return Err(unsupported(api, D3d11Case::TargetCount));
+    }
+    if targets.get() != 0 {
+        spread(ctx, api, context, (targets.get(), count.0), Slot::Target)?;
+    }
+    hand(ctx, api, context, Slot::Depth, depth.get())?;
+    Ok(context)
 }
 
 /// ID3D11DeviceContext::OMGetRenderTargets。
@@ -634,17 +624,10 @@ pub(super) fn cs_get_unordered_access_views(ctx: &mut Ctx<'_, '_, Dxgi>, (this, 
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn om_get_render_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, targets, depth): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn om_get_render_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, targets, depth): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::OMGetRenderTargets";
-    let context = ctx.dll().context(API, this)?;
-    if count > TARGETS {
-        return Err(unsupported(API, D3d11Case::TargetCount));
-    }
-    if targets != 0 {
-        spread(ctx, API, context, (targets, count), Slot::Target)?;
-    }
-    hand(ctx, API, context, Slot::Depth, depth)?;
+    targets_and_depth(ctx, API, (this, count, targets, depth))?;
     Ok(Reply::Return(0))
 }
 
@@ -667,14 +650,6 @@ pub(super) fn spread<F: Fn(u32) -> Slot>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'sta
 }
 
 /// 口の範囲を確かめる。
-///
-/// # 契約
-/// - 拒む: `limit` 個の口の外へ出れば `End`
-/// - 後: `start` から `count` 個の口がある
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号と数はどの値でも (外は拒む)
-#[flux_rs::spec(fn(&str, u32, (u32, u32)) -> Result<(), End>)]
 pub(super) fn within(api: &'static str, limit: u32, (start, count): (u32, u32)) -> Result<(), End> {
     if start.checked_add(count).is_some_and(|end| end <= limit) { Ok(()) } else { Err(unsupported(api, D3d11Case::OutsideSlots)) }
 }
@@ -688,11 +663,11 @@ pub(super) fn within(api: &'static str, limit: u32, (start, count): (u32, u32)) 
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, list): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let context = ctx.dll().context(api, this)?;
-    within(api, RESOURCES, (start, count))?;
-    for (slot, this) in (start..RESOURCES).zip(pointers(ctx, api, list, count)?) {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+fn set_resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, list): (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
+    let context = ctx.dll().context(api, this.0)?;
+    within(api, RESOURCES, (start.0, count.0))?;
+    for (slot, this) in (start.0..RESOURCES).zip(pointers(ctx, api, list.get(), count.0)?) {
         let dxgi = ctx.dll();
         let mut new = chosen(dxgi, api, this, Role::Shader)?;
         if let Some(view) = new.and_then(|id| dxgi.view_of(id))
@@ -714,11 +689,11 @@ fn set_resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let context = ctx.dll().context(api, this)?;
-    within(api, RESOURCES, (start, count))?;
-    spread(ctx, api, context, (out, count), |at| Slot::Resource(stage, start.saturating_add(at)))?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+fn get_resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, out): (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
+    let context = ctx.dll().context(api, this.0)?;
+    within(api, RESOURCES, (start.0, count.0))?;
+    spread(ctx, api, context, (out.get(), count.0), |at| Slot::Resource(stage, start.0.saturating_add(at)))?;
     Ok(Reply::Return(0))
 }
 
@@ -731,8 +706,8 @@ fn get_resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn vs_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn vs_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_resources(ctx, "ID3D11DeviceContext::VSSetShaderResources", Stage::Vertex, args)
 }
 
@@ -745,8 +720,8 @@ pub(super) fn vs_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn hs_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn hs_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_resources(ctx, "ID3D11DeviceContext::HSSetShaderResources", Stage::Hull, args)
 }
 
@@ -759,8 +734,8 @@ pub(super) fn hs_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ds_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn ds_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_resources(ctx, "ID3D11DeviceContext::DSSetShaderResources", Stage::Domain, args)
 }
 
@@ -773,8 +748,8 @@ pub(super) fn ds_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn gs_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn gs_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_resources(ctx, "ID3D11DeviceContext::GSSetShaderResources", Stage::Geometry, args)
 }
 
@@ -787,8 +762,8 @@ pub(super) fn gs_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ps_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn ps_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_resources(ctx, "ID3D11DeviceContext::PSSetShaderResources", Stage::Pixel, args)
 }
 
@@ -801,8 +776,8 @@ pub(super) fn ps_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn vs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn vs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_resources(ctx, "ID3D11DeviceContext::VSGetShaderResources", Stage::Vertex, args)
 }
 
@@ -815,8 +790,8 @@ pub(super) fn vs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn hs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn hs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_resources(ctx, "ID3D11DeviceContext::HSGetShaderResources", Stage::Hull, args)
 }
 
@@ -829,8 +804,8 @@ pub(super) fn hs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ds_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn ds_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_resources(ctx, "ID3D11DeviceContext::DSGetShaderResources", Stage::Domain, args)
 }
 
@@ -843,8 +818,8 @@ pub(super) fn ds_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn gs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn gs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_resources(ctx, "ID3D11DeviceContext::GSGetShaderResources", Stage::Geometry, args)
 }
 
@@ -857,8 +832,8 @@ pub(super) fn gs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ps_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn ps_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_resources(ctx, "ID3D11DeviceContext::PSGetShaderResources", Stage::Pixel, args)
 }
 
@@ -871,8 +846,8 @@ pub(super) fn ps_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn cs_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn cs_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_resources(ctx, "ID3D11DeviceContext::CSSetShaderResources", Stage::Compute, args)
 }
 
@@ -885,8 +860,8 @@ pub(super) fn cs_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn cs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn cs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_resources(ctx, "ID3D11DeviceContext::CSGetShaderResources", Stage::Compute, args)
 }
 
@@ -899,9 +874,9 @@ pub(super) fn cs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 /// - 失敗: 変えうる ctx — 物を手放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn clear_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    let context = ctx.dll().context("ID3D11DeviceContext::ClearState", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn clear_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let context = ctx.dll().context("ID3D11DeviceContext::ClearState", this.0)?;
     let old = core::mem::take(ctx.dll_mut().pipeline_mut(context)?);
     for id in old.all() {
         let_go(ctx, id)?;
@@ -918,8 +893,8 @@ pub(super) fn clear_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Resul
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn flush(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().context("ID3D11DeviceContext::Flush", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn flush(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    ctx.dll().context("ID3D11DeviceContext::Flush", this.0)?;
     Ok(Reply::Return(0))
 }

@@ -11,6 +11,7 @@ mod proofs;
 
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{Flags, MessageNumber};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -44,27 +45,11 @@ pub struct MessageFilter {
 
 impl MessageFilter {
     /// `message` の状態。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 表に載っていればその状態、無ければ `None`
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&MessageFilter, u16) -> Option<Entry>)]
     fn entry(&self, message: u16) -> Option<Entry> {
         self.entries.binary_search_by_key(&message, |&(key, _)| key).ok().and_then(|at| self.entries.get(at)).map(|&(_, entry)| entry)
     }
 
     /// `message` の状態を `entry` にする。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: `message` の状態が `entry` (表は番号の順のまま)
-    /// - 変える: self.entries
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号と状態はどの値でも (表に書くだけ)
     #[flux_rs::spec(fn(&mut MessageFilter, u16, Entry))]
     fn set(&mut self, message: u16, entry: Entry) {
         match self.entries.binary_search_by_key(&message, |&(key, _)| key) {
@@ -95,7 +80,6 @@ pub enum Outcome {
 ///   あれば [`Entry::Removed`] になり、除いた後なら [`Outcome::Invalid`] (guest/msgfilter.golden) @kani(user_message_filter_outcome) @test(sake::guests msgfilter::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, Option<Entry>) -> Result<Outcome, User32Case>)]
 pub fn outcome(message: u32, flag: u32, entry: Option<Entry>) -> Result<Outcome, User32Case> {
     if flag > 3 {
         return Err(User32Case::MessageFilterFlagUnmeasured);
@@ -120,11 +104,11 @@ pub fn outcome(message: u32, flag: u32, entry: Option<Entry>) -> Result<Outcome,
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn change_window_message_filter(ctx: &mut Ctx<'_, '_, User>, (message, flag): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (MessageNumber, Flags)) -> Result<Reply, End>)]
+fn change_window_message_filter(ctx: &mut Ctx<'_, '_, User>, (message, flag): (MessageNumber, Flags)) -> Result<Reply, End> {
     const API: &str = "ChangeWindowMessageFilter";
-    let entry = u16::try_from(message).ok().and_then(|narrow| ctx.core().message_filter.entry(narrow));
-    match outcome(message, flag, entry).map_err(|case| unsupported(API, case))? {
+    let entry = u16::try_from(message.0).ok().and_then(|narrow| ctx.core().message_filter.entry(narrow));
+    match outcome(message.0, flag.0, entry).map_err(|case| unsupported(API, case))? {
         Outcome::Becomes(narrow, entry) => {
             ctx.parts().1.message_filter.set(narrow, entry);
             Ok(Reply::Return(TRUE))

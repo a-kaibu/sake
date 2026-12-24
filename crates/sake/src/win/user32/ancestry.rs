@@ -14,7 +14,9 @@
 mod proofs;
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{Flags, Param};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -51,7 +53,6 @@ enum Ancestor {
 /// - 後: 1 は GA_PARENT、2 は GA_ROOT、3 は GA_ROOTOWNER @kani(user_ancestor_step)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<Ancestor>)]
 const fn ancestor(flags: u32) -> Option<Ancestor> {
     match flags {
         1 => Some(Ancestor::Parent),
@@ -68,7 +69,6 @@ const fn ancestor(flags: u32) -> Option<Ancestor> {
 /// - 後: 子は親。GA_ROOTOWNER なら WS_POPUP の持ち主へも上がる @kani(user_ancestor_step)
 ///
 /// 篩型で絞らない: 番号と様式はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Ancestor, Family, u32) -> Option<Hwnd>)]
 const fn above(wanted: Ancestor, family: Family, style: u32) -> Option<Hwnd> {
     match family {
         Family::Child { parent, .. } => Some(parent),
@@ -85,7 +85,6 @@ const fn above(wanted: Ancestor, family: Family, style: u32) -> Option<Hwnd> {
 /// - 後: 上がる先の無い最初のウィンドウ @test(sake::guests wintree::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd, Ancestor) -> Hwnd)]
 fn climbed(user: &User, hwnd: Hwnd, wanted: Ancestor) -> Hwnd {
     let mut at = hwnd;
     while let Some(up) = user.windows.get(&at).and_then(|window| above(wanted, window.family, window.style)) {
@@ -101,24 +100,24 @@ fn climbed(user: &User, hwnd: Hwnd, wanted: Ancestor) -> Hwnd {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_ancestor(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (u32, u32)) -> Result<Reply, End> {
-    let family = if hwnd == desktop::DESKTOP {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Flags)) -> Result<Reply, End>)]
+fn get_ancestor(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (Hwnd, Flags)) -> Result<Reply, End> {
+    let family = if hwnd.0 == desktop::DESKTOP {
         None
     } else {
-        match super::api::window_or_fail(ctx, hwnd, 0)? {
+        match super::api::window_or_fail(ctx, hwnd.0, 0)? {
             Ok(window) => Some(window.family),
             Err(reply) => return Ok(reply),
         }
     };
-    let Some(wanted) = ancestor(flags) else {
+    let Some(wanted) = ancestor(flags.0) else {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     };
     Ok(Reply::Return(match (family, wanted) {
         (None, _) => 0,
         (Some(Family::Child { parent, .. }), Ancestor::Parent) => parent.0,
         (Some(Family::Owned { .. } | Family::Top), Ancestor::Parent) => desktop::DESKTOP,
-        (Some(_), Ancestor::Root | Ancestor::RootOwner) => climbed(ctx.dll(), Hwnd(hwnd), wanted).0,
+        (Some(_), Ancestor::Root | Ancestor::RootOwner) => climbed(ctx.dll(), hwnd, wanted).0,
     }))
 }
 
@@ -139,7 +138,6 @@ enum Climb {
 /// - 後: 子なら、その親が `parent` かどうか。子でなければ [`Climb::Ended`] @kani(user_child_climb)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Family, u32) -> Climb)]
 const fn climb(family: Family, parent: u32) -> Climb {
     match family {
         Family::Child { parent: up, .. } => {
@@ -159,7 +157,6 @@ const fn climb(family: Family, parent: u32) -> Climb {
 /// - 後: 一番上の子、無ければ 0 @kani(user_top_child)
 ///
 /// 篩型で絞らない: 並びはどの長さでも (最初を読むだけ)
-#[flux_rs::spec(fn(&[Hwnd]) -> u32)]
 fn top_child(children: &[Hwnd]) -> u32 {
     children.first().map_or(0, |child| child.0)
 }
@@ -171,7 +168,6 @@ fn top_child(children: &[Hwnd]) -> u32 {
 /// - 後: NULL は最上位のウィンドウだけ、デスクトップはその子孫も @kani(user_child_enum_reach)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<Reach>)]
 const fn top_reach(parent: u32) -> Option<Reach> {
     match parent {
         0 => Some(Reach::Tops),
@@ -187,19 +183,19 @@ const fn top_reach(parent: u32) -> Option<Reach> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn is_child(ctx: &mut Ctx<'_, '_, User>, (parent, hwnd): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hwnd)) -> Result<Reply, End>)]
+fn is_child(ctx: &mut Ctx<'_, '_, User>, (parent, hwnd): (Hwnd, Hwnd)) -> Result<Reply, End> {
     for asked in [parent, hwnd] {
-        if asked != desktop::DESKTOP
-            && let Err(reply) = super::api::window_or_fail(ctx, asked, FALSE)?
+        if asked.0 != desktop::DESKTOP
+            && let Err(reply) = super::api::window_or_fail(ctx, asked.0, FALSE)?
         {
             return Ok(reply);
         }
     }
     let user = ctx.dll();
-    let mut at = Hwnd(hwnd);
+    let mut at = hwnd;
     while let Some(window) = user.windows.get(&at) {
-        match climb(window.family, parent) {
+        match climb(window.family, parent.0) {
             Climb::Arrived => return Ok(Reply::Return(TRUE)),
             Climb::Up(up) => at = up,
             Climb::Ended => break,
@@ -215,12 +211,12 @@ fn is_child(ctx: &mut Ctx<'_, '_, User>, (parent, hwnd): (u32, u32)) -> Result<R
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_top_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    if hwnd == 0 || hwnd == desktop::DESKTOP {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn get_top_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    if hwnd.0 == 0 || hwnd.0 == desktop::DESKTOP {
         return Err(unsupported("GetTopWindow", User32Case::TopLevelSibling));
     }
-    match super::api::window_or_fail(ctx, hwnd, 0)? {
+    match super::api::window_or_fail(ctx, hwnd.0, 0)? {
         Ok(window) => Ok(Reply::Return(top_child(&window.children))),
         Err(reply) => Ok(reply),
     }
@@ -233,15 +229,15 @@ fn get_top_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply,
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn enum_child_windows(ctx: &mut Ctx<'_, '_, User>, (parent, proc_addr, data): (u32, u32, u32)) -> Result<Reply, End> {
-    if let Some(reach) = top_reach(parent) {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, Param)) -> Result<Reply, End>)]
+fn enum_child_windows(ctx: &mut Ctx<'_, '_, User>, (parent, proc_addr, data): (Hwnd, Va, Param)) -> Result<Reply, End> {
+    if let Some(reach) = top_reach(parent.0) {
         return super::enumerate::every(ctx, "EnumChildWindows", (proc_addr, data), reach);
     }
-    if let Err(reply) = super::api::window_or_fail(ctx, parent, FALSE)? {
+    if let Err(reply) = super::api::window_or_fail(ctx, parent.0, FALSE)? {
         return Ok(reply);
     }
-    let mut rest = family::descendants(ctx.dll(), Hwnd(parent));
+    let mut rest = family::descendants(ctx.dll(), parent);
     rest.reverse();
     Ok(super::enumerate::begin(ctx, (proc_addr, data), rest, FALSE))
 }

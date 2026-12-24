@@ -6,6 +6,7 @@
 //! (guest/slots.golden)。
 
 use crate::win::abi::{self, Guest};
+use crate::win::args::Index;
 use std::collections::BTreeSet;
 
 use crate::win::api::{Api, FALSE, TRUE, api};
@@ -65,13 +66,6 @@ pub(in crate::win) struct SlotArea {
 }
 
 /// 番号 `index` の値の置き場。
-///
-/// # 契約
-/// - 拒む: 番号が TLS の範囲 (ALL) の外なら `None`
-/// - 後: 直接の欄 (スレッド環境の中の番地) か、追加の欄の中の位置
-///
-/// 篩型で絞らない: 添字はどの値でも (届かなければ None)
-#[flux_rs::spec(fn(Word, Va, u32) -> Option<Cell>)]
 const fn cell(word: Word, teb: Va, index: u32) -> Option<Cell> {
     let slots = match word {
         Word::Narrow => TEB_TLS_SLOTS,
@@ -150,13 +144,7 @@ impl Windows {
     }
 }
 
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 使っていない一番小さい番号を使うことにして返す。無ければ NOT_ENOUGH_MEMORY で OUT_OF_INDEXES
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 使っていない一番小さい番号を使うことにして返す。無ければ NOT_ENOUGH_MEMORY で OUT_OF_INDEXES。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn tls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     let Some(index) = (0..ALL).find(|index| !ctx.dll().slots.used.contains(index)) else {
@@ -167,21 +155,15 @@ fn tls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(index))
 }
 
-/// # 契約
-/// - 拒む: 欄を読み書きできなければ `End`
-/// - 後: 使っていない番号なら INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を 0 にして TRUE (追加の欄の無いスレッドには欄を取らない)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 番号を放して一部のスレッドの値を 0 にした後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn tls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (index,): (u32,)) -> Result<Reply, End> {
-    if !ctx.dll_mut().slots.used.remove(&index) {
+/// 使っていない番号なら INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を 0 にして TRUE (追加の欄の無いスレッドには欄を取らない)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Index,)) -> Result<Reply, End>)]
+fn tls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (index,): (Index,)) -> Result<Reply, End> {
+    if !ctx.dll_mut().slots.used.remove(&index.0) {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let threads: Vec<ThreadId> = ctx.core().threads.keys().copied().collect();
     for thread in threads {
-        needs::clear_slot(ctx, thread, index)?;
+        needs::clear_slot(ctx, thread, index.0)?;
     }
     Ok(Reply::Return(TRUE))
 }

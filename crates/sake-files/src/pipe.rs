@@ -48,7 +48,6 @@ impl Room {
     /// - 後: `reached` か `total` までに写し終えるページの長さの合計 @test(pipes_match_linux)
     ///
     /// 篩型で絞らない: 長さはどの値でも
-    #[flux_rs::spec(fn(Self, usize) -> usize)]
     #[must_use]
     pub const fn whole(self, reached: usize) -> usize {
         let Some(past) = reached.checked_sub(self.merged) else { return 0 };
@@ -74,32 +73,16 @@ pub(crate) struct Pipe {
 
 impl Pipe {
     /// 両側が開いた、空のパイプ。
-    ///
-    /// # 契約
-    /// - 後: 空で、両側が開いている
     pub(crate) const fn new(now: Time) -> Pipe {
         Pipe { waiting: VecDeque::new(), pages: VecDeque::new(), times: Times::new(now), mode: NEW_MODE, read: true, write: true }
     }
 
     /// 入っているバイト数。
-    ///
-    /// # 契約
-    /// - 後: 書いてまだ読んでいない長さ
-    ///
-    /// 篩型で絞らない: 数を受け取らない
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub(crate) fn waiting(&self) -> usize {
         self.waiting.len()
     }
 
     /// 空いているページの数。
-    ///
-    /// # 契約
-    /// - 拒む: 入る量を確かめていないパイプが一杯なら、確かめていない使い方として止める
-    /// - 後: 新しいページをこの数だけ足せる
-    ///
-    /// 篩型で絞らない: 上限はどの値でも
-    #[flux_rs::spec(fn(&Self, Capacity) -> Result<usize, Failure>)]
     pub(crate) fn free(&self, capacity: Capacity) -> Answer<usize> {
         match capacity {
             Capacity::Known(limit) if self.waiting.len() < limit => Ok(1),
@@ -115,7 +98,6 @@ impl Pipe {
     /// - 後: 端数 (ページの大きさで割った余り) は最後のページに収まればその続きに、残りは空いているページに入る @test(pipes_match_linux)
     ///
     /// 篩型で絞らない: 長さと上限はどの値でも
-    #[flux_rs::spec(fn(&Self, usize, Capacity) -> Result<Room, Failure>)]
     pub(crate) fn vacancy(&self, len: usize, capacity: Capacity) -> Answer<Room> {
         let odd = len % PAGE_LEN;
         let merged = match self.pages.back() {
@@ -134,12 +116,6 @@ impl Pipe {
     }
 
     /// `room` の分かれ方で、後ろへ書く。
-    ///
-    /// # 契約
-    /// - 後: `data` の全てが後ろに入る
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 内容はどの長さでも
     #[flux_rs::spec(fn(&mut Self, &[u8], Room))]
     pub(crate) fn push(&mut self, data: &[u8], room: Room) {
         self.waiting.extend(data);
@@ -192,12 +168,6 @@ impl Pipe {
     }
 
     /// 前から読む。
-    ///
-    /// # 契約
-    /// - 後: 読んだ長さ。`out` に入るだけの前の部分
-    /// - 変える: self, out
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut [u8]) -> usize)]
     pub(crate) fn take(&mut self, out: &mut [u8]) -> usize {
         let count = self.waiting.len().min(out.len());
@@ -218,9 +188,6 @@ impl Pipe {
     }
 
     /// ページの長さの合計が、入っているバイト数と合うか。
-    ///
-    /// # 契約
-    /// - 後: 合い、空のページが無ければ真
     pub(crate) fn is_whole(&self) -> bool {
         self.pages.iter().map(|page| page.len).sum::<usize>() == self.waiting.len() && self.pages.iter().all(|page| page.len > 0)
     }

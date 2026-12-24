@@ -81,7 +81,6 @@ impl Language {
     /// - 後: 文字は必ずどれかの組に入る @test(every_character_has_a_group)
     ///
     /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<(usize, Group)>)]
     pub(super) fn group(&self, point: u32) -> Option<(usize, Group)> {
         let number = group_at(self.runs.as_chunks().0, point)?;
         Some((number, *self.groups.get(number)?))
@@ -93,7 +92,6 @@ impl Language {
     /// - 後: 結合しない文字なら自分の組、結合する文字なら後に続く組 @kani(dwrite_fallback_links) @test(sake::guests dwfalljoin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Opening)]
     pub(super) fn opening(&self, point: u32) -> Opening {
         let Some((number, group)) = self.group(point) else { return Opening { key: None, stand: None } };
         let key = match group.bond {
@@ -109,7 +107,6 @@ impl Language {
     /// - 後: 異体字の選択は [`Link::Kept`]、他の結合する文字と、つなぐ文字の後の文字は [`Link::Held`]、他は [`Link::Free`] @kani(dwrite_fallback_links) @test(sake::guests dwfalljoin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> Link)]
     pub(super) fn link(&self, before: u32, now: u32) -> Link {
         match (self.group(before).map(|(_, group)| group.bond), self.group(now).map(|(_, group)| group.bond)) {
             (_, Some(Bond::Always { .. })) => Link::Kept,
@@ -124,7 +121,6 @@ impl Language {
     /// - 後: つながらない文字は組が同じなら真。つながる文字は組に家族が在れば真、無ければ組が同じか、異体字の選択で `apart` の組でなければ真 @kani(dwrite_fallback_links) @test(sake::guests dwfalljoin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Opening, u32, u32) -> bool)]
     pub(super) fn follows(&self, opening: Opening, before: u32, now: u32) -> bool {
         let same = opening.key.is_some() && self.opening(now).key == opening.key;
         match self.link(before, now) {
@@ -187,7 +183,6 @@ impl Fallbacks {
     ///
     /// # 契約
     /// - 後: 並びの、その言語の所 @test(sake::guests dwfall::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, Tongue) -> &Language)]
     pub(super) const fn language(&self, tongue: Tongue) -> &Language {
         let [other, japanese, simplified, traditional, korean, hong_kong] = &self.languages;
         match tongue {
@@ -207,7 +202,6 @@ impl Fallbacks {
 /// - 後: 言語か、中国語なら言語と字か地域までが、名前の終わりか `-` か `_` で終わるもの。`zh-hk_` は繁体字 @test(locale_names_choose_the_measured_tables)
 ///
 /// 篩型で絞らない: 名前はどの並びでも (比べるだけ)
-#[flux_rs::spec(fn(&[u16]) -> Tongue)]
 pub(super) fn tongue(name: &[u16]) -> Tongue {
     const NAMES: [(&str, Tongue); 8] = [
         ("ja", Tongue::Japanese),
@@ -248,7 +242,6 @@ pub(super) fn tongue(name: &[u16]) -> Tongue {
 /// - 後: `point` を含む範囲の組 @kani(dwrite_fallback_groups)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[[u8; 4]], u32) -> Option<usize>)]
 pub(super) fn group_at(runs: &[[u8; 4]], point: u32) -> Option<usize> {
     let after = runs.partition_point(|word| u32::from_le_bytes(*word) >> GROUP_BITS <= point);
     let word = u32::from_le_bytes(*runs.get(after.checked_sub(1)?)?);
@@ -261,7 +254,6 @@ pub(super) fn group_at(runs: &[[u8; 4]], point: u32) -> Option<usize> {
 /// - 後: `point` 以下の端の数が奇数なら真 @kani(dwrite_fallback_lacks)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[[u8; 4]], u32) -> bool)]
 pub(super) fn within(edges: &[[u8; 4]], point: u32) -> bool {
     edges.partition_point(|word| u32::from_le_bytes(*word) <= point) & 1 == 1
 }
@@ -273,7 +265,6 @@ pub(super) fn within(edges: &[[u8; 4]], point: u32) -> bool {
 /// - 後: 対になった代用対なら合わせた文字と 2、他は単位そのものと 1 @kani(dwrite_fallback_characters) @test(sake::guests dwfall::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はどの並びでも (場合を分けるだけ)
-#[flux_rs::spec(fn(&[u16]) -> Option<(u32, usize)>)]
 pub(super) fn character(units: &[u16]) -> Option<(u32, usize)> {
     let (high, rest) = units.split_first()?;
     let (high, low) = (u32::from(*high), rest.first().copied().map_or(0, u32::from));
@@ -297,10 +288,6 @@ pub(super) enum Halt {
 
 impl From<End> for Halt {
     /// 続けられない理由を包む。
-    ///
-    /// # 契約
-    /// - 後: 理由を包んだもの
-    #[flux_rs::spec(fn(End) -> Self)]
     fn from(end: End) -> Self {
         Self::End(end)
     }
@@ -331,7 +318,6 @@ impl<'a> Walk<'a> {
     /// - 後: 初めの答えが範囲を全て持てばそれだけを使う。他は初めから尋ね直す @test(a_source_is_asked_as_windows_asks)
     ///
     /// 篩型で絞らない: 答えはどの並びでも (辿るだけ)
-    #[flux_rs::spec(fn(&[Vec<u16>], usize) -> Result<Self, Halt>)]
     pub(super) fn new(answers: &'a [Vec<u16>], length: usize) -> Result<Self, Halt> {
         let (first, rest) = answers.split_first().ok_or(Halt::Text(0))?;
         let whole = first.len() >= length;

@@ -7,7 +7,7 @@ use std::borrow::Cow;
 use std::process::Command;
 
 use proptest::prelude::*;
-use sake::run::{Executor, Reference};
+use sake_core::exec::{Executor, Reference};
 use sake_harness::Scratch;
 use sake_linux::machine::I386;
 use sake_linux::stack::Identity;
@@ -164,12 +164,12 @@ fn transfers_fail_and_stop_where_linux_does() {
 
 /// `base` から `count` ページ上。
 const fn page_after(base: u32, count: u32) -> u32 {
-    base.saturating_add(count.saturating_mul(sake::guest::PAGE))
+    base.saturating_add(count.saturating_mul(sake_mem::guest::PAGE))
 }
 
 /// `base` から `count` ページ下。
 const fn page_before(base: u32, count: u32) -> u32 {
-    base.saturating_sub(count.saturating_mul(sake::guest::PAGE))
+    base.saturating_sub(count.saturating_mul(sake_mem::guest::PAGE))
 }
 
 /// ゲストの実行ファイルが置かれる番地 (guest/linux のリンクの既定) と、memory.c の実行ファイルの終わり。
@@ -233,7 +233,7 @@ fn memory_calls_match_linux() {
 
 #[test]
 fn a_guest_that_maps_zeros_over_itself_ends_like_linux() {
-    let whole = [0, IMAGE, IMAGE_END - IMAGE + sake::guest::PAGE, 7, 0x32, u32::MAX];
+    let whole = [0, IMAGE, IMAGE_END - IMAGE + sake_mem::guest::PAGE, 7, 0x32, u32::MAX];
     let input: Vec<u8> = whole.iter().flat_map(|word| word.to_le_bytes()).collect();
     for exe in [linux::MEMORY, linux::MEMORY_UNMARKED] {
         assert_eq!(place(exe).unwrap().compare(&[], &input).unwrap().end, Finish::Signaled(11));

@@ -4,6 +4,7 @@ use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::abi::{self, Guest as _};
 use crate::win::api::{Api, api};
+use crate::win::args::{Bool32, ComObject};
 use crate::win::callback::Arg;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
@@ -43,7 +44,6 @@ const GET_BUFFER_SIZE: u32 = 4;
 /// - 後: 失敗の印と、Win32 の部類と、下の 16 ビット @kani(d3dcompiler_error_results)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn failure(error: u32) -> u32 {
     0x8007_0000 | (error & 0xFFFF)
 }
@@ -63,7 +63,6 @@ pub(super) enum Name {
 /// - 後: 読む者を許して開く @test(sake::guests d3dfiles::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの値でも
-#[flux_rs::spec(fn(Name, u32, u32) -> (Target, Vec<Arg>))]
 fn opening(name: Name, access: u32, disposition: u32) -> (Target, Vec<Arg>) {
     const SHARE_READ: u32 = 1;
     const ATTRIBUTE_NORMAL: u32 = 0x80;
@@ -112,19 +111,12 @@ impl Reading {
     /// - 後: 開く呼び出し @test(sake::guests d3dfiles::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 名前はどの値でも
-    #[flux_rs::spec(fn(Name) -> Step)]
     pub(super) fn start(name: Name) -> Step {
         let (target, args) = opening(name, READ, OPEN_EXISTING);
         Step::Call(target, args, Self::Open)
     }
 
     /// ファイル `file` を閉じる。読んだ答えは `outcome`。
-    ///
-    /// # 契約
-    /// - 後: 閉じる呼び出し
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも
-    #[flux_rs::spec(fn(u32, Result<Vec<u8>, u32>) -> Step)]
     fn close(file: u32, outcome: Result<Vec<u8>, u32>) -> Step {
         Step::Call(Target::Kernel("CloseHandle"), vec![Arg::Value(file)], Self::Close(outcome))
     }
@@ -221,9 +213,9 @@ fn load(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, step: Step) -> Result<Reply
 /// - 失敗: 変えうる ctx — 途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va)) -> Result<Reply, End>)]
-fn read_file_to_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (name, out): (u32, Va)) -> Result<Reply, End> {
-    load(ctx, out, Reading::start(Name::Wide(name)))
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, Va)) -> Result<Reply, End>)]
+fn read_file_to_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (name, out): (Va, Va)) -> Result<Reply, End> {
+    load(ctx, out, Reading::start(Name::Wide(name.get())))
 }
 
 /// D3DWriteBlobToFile の待っていること。
@@ -304,9 +296,9 @@ impl Saving {
 /// - 失敗: 変えうる ctx — 途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn write_blob_to_file(ctx: &mut Ctx<'_, '_, D3dcompiler>, (blob, name, overwrite): (u32, u32, u32)) -> Result<Reply, End> {
-    let disposition = if overwrite == 0 { CREATE_NEW } else { CREATE_ALWAYS };
-    let (target, args) = opening(Name::Wide(name), WRITE, disposition);
-    call(ctx, target, args, Task::Save(Saving { blob, file: INVALID_HANDLE, writing: Writing::Open }))
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va, Bool32)) -> Result<Reply, End>)]
+fn write_blob_to_file(ctx: &mut Ctx<'_, '_, D3dcompiler>, (blob, name, overwrite): (ComObject, Va, Bool32)) -> Result<Reply, End> {
+    let disposition = if overwrite.0 == 0 { CREATE_NEW } else { CREATE_ALWAYS };
+    let (target, args) = opening(Name::Wide(name.get()), WRITE, disposition);
+    call(ctx, target, args, Task::Save(Saving { blob: blob.0, file: INVALID_HANDLE, writing: Writing::Open }))
 }

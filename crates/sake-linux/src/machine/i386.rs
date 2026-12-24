@@ -1,8 +1,9 @@
 //! i386: `int 0x80` の EAX の番号と、EBX・ECX・EDX・ESI・EDI・EBP の引数。答えは EAX に戻る。
 
-use sake::end::Broken;
-use sake::host::Clock;
-use sake::run::Executor;
+use sake_core::end::Broken;
+use sake_core::host::{Clock, Work};
+use sake_mem::mem::wanted;
+use sake_core::exec::Executor;
 use sake_cpu::alu::low32;
 use sake_cpu::exec::{Exit, cpuid};
 use sake_cpu::inst::Trap;
@@ -49,18 +50,6 @@ impl<X: Executor> I386<'_, X> {
     }
 }
 
-/// CPU のアクセスの種類の、kome での種類。
-///
-/// # 契約
-/// - 後: 同じ種類
-const fn access(access: sake_cpu::exec::Access) -> kome::Access {
-    match access {
-        sake_cpu::exec::Access::Read => kome::Access::Read,
-        sake_cpu::exec::Access::Write => kome::Access::Write,
-        sake_cpu::exec::Access::Execute => kome::Access::Execute,
-    }
-}
-
 /// CPU の例外の意味。
 ///
 /// # 契約
@@ -75,13 +64,6 @@ const fn signal(trap: Trap) -> Signal {
 }
 
 /// i386 の番地。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ内部の状態の誤り (i386 の実行ファイルの番地は全て収まる)
-/// - 後: 同じ番地
-///
-/// 篩型で絞らない: 番地はどの値でも (収まるかを確かめる)
-#[flux_rs::spec(fn(u64) -> Result<u32, End>)]
 fn narrow(at: u64) -> Result<u32, End> {
     u32::try_from(at).map_err(|_| state("32 ビットに収まらない番地"))
 }
@@ -96,7 +78,6 @@ impl<X: Executor> Machine for I386<'_, X> {
 
     ///
     /// 篩型で絞らない: 旗の組だけを返す
-    #[flux_rs::spec(fn(&Self) -> u64)]
     fn features(&self) -> u64 {
         let [.., features] = cpuid::leaf(FEATURE_LEAF);
         features.into()
@@ -116,7 +97,6 @@ impl<X: Executor> Machine for I386<'_, X> {
 
     ///
     /// 篩型で絞らない: 番地はどの値でも
-    #[flux_rs::spec(fn(&Self) -> u64)]
     fn pc(&self) -> u64 {
         self.cpu.eip.into()
     }
@@ -126,7 +106,7 @@ impl<X: Executor> Machine for I386<'_, X> {
     #[flux_rs::spec(fn<H>(&mut Self, &mut ProcessMemory<X::Region>, &mut H, u64) -> Result<(Stop, u64), End>)]
     fn turn<H: Clock>(&mut self, memory: &mut ProcessMemory<X::Region>, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
         let I386 { executor, cpu, segments } = self;
-        let (ran, _) = memory.space.turn(left, X::blocks, |memory, budget| {
+        let ran = memory.space.turn(left, X::blocks, |memory, budget| {
             let ran = executor.run(cpu, memory, None, budget).map_err(Broken::Executor)?;
             let why = match ran.exit {
                 Exit::Budget => Why::Budget,
@@ -135,7 +115,7 @@ impl<X: Executor> Machine for I386<'_, X> {
             };
             Ok(Ran { exit: ran.exit, why, steps: ran.steps })
         })?;
-        host.ran(ran.steps);
+        host.ran(Work::steps(ran.steps));
         let stop = match ran.exit {
             Exit::Budget => Stop::Budget,
             Exit::Trap(Trap::Interrupt(VECTOR)) => Stop::Call(Request {
@@ -143,7 +123,7 @@ impl<X: Executor> Machine for I386<'_, X> {
                 arguments: [Reg::Ebx, Reg::Ecx, Reg::Edx, Reg::Esi, Reg::Edi, Reg::Ebp].map(|reg| cpu.reg(reg).into()),
                 pointer: cpu.reg(Reg::Esp).into(),
             }),
-            Exit::Fault(at) => Stop::Fault { at: at.addr.into(), access: access(at.access) },
+            Exit::Fault(at) => Stop::Fault { at: at.addr.into(), access: wanted(at.access) },
             Exit::TimeStamp => {
                 let [b0, b1, b2, b3, b4, b5, b6, b7] = host.now().nanos().to_le_bytes();
                 cpu.set_reg(Reg::Eax, u32::from_le_bytes([b0, b1, b2, b3]));

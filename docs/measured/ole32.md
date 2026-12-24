@@ -12,7 +12,8 @@
 - 初期化したスレッドの答えの後の最後のエラーは成功でも 0x36B7 (ERROR_SXS_KEY_NOT_FOUND)。初期化の後の最初の成功だけは実行ごとに
   0 と 0x36B7 のどちらにもなる (探りでは書かない)。sake は 0x36B7
 - 登録の無いクラスは REGDB_E_CLASSNOTREG。どのクラスが登録されているかは機械で違うので、sake の表に無いクラスは止まる
-- サーバの DLL を載せた後の最後の CoUninitialize は最後のエラーを 0 にする (載せていなければ 0x7E、coinit.golden)
+- 最後の CoUninitialize は、クラスのサーバを降ろした後に oleaut32 が読み込まれていれば最後のエラーを 0 に、無ければ 0x7E にする
+  (coinit・comdsound・wicloaded・wicturns.golden)
 - CoTaskMemAlloc・CoTaskMemFree (NULL も) は最後のエラーを変えない
 
 ## CoCreateInstance のフィルタグラフ (comgraph.golden、808、体験版 0b71)
@@ -30,6 +31,21 @@
 - ここまでのどれも最後のエラーを変えない (COM を初期化していなくても働く)
 - CoTaskMemRealloc と IMalloc::Realloc は同じ: ブロックを 0 バイトにすると解放して NULL (最後のエラーは変えない)、NULL の 0 バイトは大きさ 0 のブロック。
   大きすぎれば NULL と ERROR_NOT_ENOUGH_MEMORY で、前のブロックは残る。CoTaskMemAlloc・IMalloc::Alloc も取れなければ NULL と ERROR_NOT_ENOUGH_MEMORY
+
+## HGLOBAL の上の流れ (olestream・olepicpos.golden、windows-2025、2026-12-22)
+
+- 流れは作ったときの GlobalSize を大きさとして覚える。ゲストが後で HGLOBAL を大きくしても流れの大きさは変わらない。小さくすると Windows は
+  ブロックの外を読むので、sake は止まる
+- NULL の HGLOBAL は GlobalAlloc(GMEM_MOVEABLE | GMEM_DDESHARE, 0) と同じ (GlobalFlags 0x6000)。固定のブロックも使え、伸びると手が変わる
+- 終わりを越える書き込みは HGLOBAL を書いた後の終わりにちょうど合わせる (1 バイトずつ書けば毎回 GlobalReAlloc)。間は 0。0 バイトの書き込みも、
+  位置が終わりより先なら位置まで伸ばす。SetSize(0) のブロックは 1 バイト
+- 中身に触れる関数は GlobalLock と GlobalUnlock で挟む: 鍵の無い動かせるブロックなら最後のエラーが 0 になる。0 バイトの読み書き・固定の
+  ブロック・ゲストが鍵を掛けているブロックでは変わらない
+- Seek は移動量の上の語を見ない。先頭からは 0x7FFFFFFF まで、位置と終わりからは符号付きで、2^32 を越えるか 0 を下回れば STG_E_SEEKERROR
+  (今の位置は書く)
+- 同じ流れへの CopyTo は、先に書いて位置が進み、その後でさらに読んだ分だけ進む。位置が終わりより先の CopyTo は STG_E_SEEKERROR
+- Clone は中身と fDeleteOnRelease を分け合い、位置だけが別。最後の一つが消えたときに解放し、解放しなくても最後のエラーを 0 にする
+- OleLoadPicture は流れの位置から終わりまでを読み、JPEG の後ろの余りも含めて位置を終わりへ進める
 
 ## OLE の初期化 (oleinit.golden、808)
 

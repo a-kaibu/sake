@@ -10,11 +10,12 @@
 //!
 //! ゲストの作ったウィンドウの表 ([`User::windows`]) には入れない: Z 順・列挙・活性化・「スレッドの最初のウィンドウ」のどれにも
 //! 数えない。表に無いハンドルの答え (ERROR_INVALID_WINDOW_HANDLE) は [`absent`] だけが作り、このウィンドウを無いウィンドウと
-//! 取り違える前に止める (規則 owners)。
+//! 取り違える前に止める。
 
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Lparam, MessageNumber, Wparam};
 use std::collections::{BTreeMap, BTreeSet};
 
 use kome::ThreadId;
@@ -57,7 +58,6 @@ impl ImeWindows {
     /// - 後: 持ち主のスレッド @test(sake::guests immwnd::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<ThreadId>)]
     pub(super) fn owner(&self, hwnd: u32) -> Option<ThreadId> {
         self.of.iter().find(|(_, own)| own.0 == hwnd).map(|(&thread, _)| thread)
     }
@@ -69,7 +69,6 @@ impl ImeWindows {
     ///
     /// 篩型で絞らない: スレッドはどれでも (表を引くだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, ThreadId) -> bool)]
     pub(super) fn status_closed(&self, thread: ThreadId) -> bool {
         self.closed.contains(&thread)
     }
@@ -104,7 +103,6 @@ pub(super) enum StatusWindow {
 /// - 後: 番号の指す操作 @kani(user_ime_window) @test(sake::guests immwnd::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号と引数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<StatusWindow>)]
 pub(super) const fn control(message: u32, command: u32, lparam: u32) -> Option<StatusWindow> {
     match (message, command, lparam) {
         (WM_IME_CONTROL, IMC_CLOSESTATUSWINDOW, 0) => Some(StatusWindow::Close),
@@ -140,7 +138,6 @@ pub(in crate::win) fn default_window(user: &mut User, thread: ThreadId) -> Resul
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, u32) -> Result<bool, End>)]
 pub(super) fn is_own(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Result<bool, End> {
     let Some(owner) = ctx.dll().ime_windows.owner(hwnd) else { return Ok(false) };
     if owner != ctx.thread() {
@@ -157,7 +154,6 @@ pub(super) fn is_own(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Result<bool, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Result<Reply, End>)]
 pub(super) fn long(index: u32) -> Result<Reply, End> {
     if index == super::longs::GWL_STYLE { Ok(Reply::Return(STYLE)) } else { Err(unsupported(API, User32Case::ImeWindowOtherUse)) }
 }
@@ -171,9 +167,9 @@ pub(super) fn long(index: u32) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番号と引数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn sent(ctx: &mut Ctx<'_, '_, User>, (message, wparam, lparam): (u32, u32, u32)) -> Result<Reply, End> {
-    let act = control(message, wparam, lparam).ok_or(unsupported(API, User32Case::ImeWindowOtherUse))?;
+#[flux_rs::spec(fn(&mut Ctx<User>, (MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(super) fn sent(ctx: &mut Ctx<'_, '_, User>, (message, wparam, lparam): (MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+    let act = control(message.0, wparam.0, lparam.0).ok_or(unsupported(API, User32Case::ImeWindowOtherUse))?;
     let thread = ctx.thread();
     let closed = &mut ctx.dll_mut().ime_windows.closed;
     match act {
@@ -190,7 +186,6 @@ pub(super) fn sent(ctx: &mut Ctx<'_, '_, User>, (message, wparam, lparam): (u32,
 /// - 後: ERROR_INVALID_WINDOW_HANDLE @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests gdipgfx::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, u32) -> Result<WinError, End>)]
 pub(in crate::win) fn absent(user: &User, hwnd: u32) -> Result<WinError, End> {
     super::derived::refuse_list(user, Hwnd(hwnd))?;
     if user.ime_windows.owner(hwnd).is_some() { Err(unsupported(API, User32Case::ImeWindowOtherUse)) } else { Ok(WinError::INVALID_WINDOW_HANDLE) }

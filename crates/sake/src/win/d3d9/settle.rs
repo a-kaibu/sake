@@ -31,7 +31,6 @@ impl AutoDepth {
     /// - 後: [`AutoDepth::words`] の逆 @kani(d3d9_present_round_trip)
     ///
     /// 篩型で絞らない: 語はどの値でも (分けるだけ)
-    #[flux_rs::spec(fn(u32, u32) -> Option<Self>)]
     const fn from_words(enabled: u32, word: u32) -> Option<AutoDepth> {
         match (enabled, DepthFormat::from_word(word)) {
             (0, _) => Some(AutoDepth::Absent { word }),
@@ -44,7 +43,6 @@ impl AutoDepth {
     ///
     /// # 契約
     /// - 後: [`AutoDepth::from_words`] の逆 @kani(d3d9_present_round_trip)
-    #[flux_rs::spec(fn(Self) -> [u32; 2])]
     const fn words(self) -> [u32; 2] {
         match self {
             AutoDepth::Absent { word } => [0, word],
@@ -84,7 +82,6 @@ impl Present {
     /// - 後: 語の並びの順の欄 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_present_round_trip)
     ///
     /// 篩型で絞らない: 語はどの値でも (測っていない値は拒む)
-    #[flux_rs::spec(fn([u32; 14]) -> Option<Self>)]
     pub(super) fn from_words(words: [u32; 14]) -> Option<Self> {
         let [width, height, format, count, samples, quality, swap, window, windowed, depth, depth_format, flags, refresh, interval] = words;
         let known = matches!(format, 0 | X8R8G8B8 | A8R8G8B8) && matches!((swap, count), (DISCARD | FLIP, 0..=3) | (COPY, 0 | 1)) && windowed == 1;
@@ -99,7 +96,6 @@ impl Present {
     /// - 後: [`Present::from_words`] の逆 @kani(d3d9_present_round_trip)
     ///
     /// 篩型で絞らない: 語はどの値でも (並べるだけ)
-    #[flux_rs::spec(fn(Self) -> [u32; 14])]
     pub(super) const fn words(self) -> [u32; 14] {
         let [depth, depth_format] = self.depth.words();
         [self.width, self.height, self.format, self.count, 0, 0, self.swap, self.window, 1, depth, depth_format, self.flags, 0, self.interval]
@@ -111,7 +107,6 @@ impl Present {
     /// - 後: 窓は `window` で、他の欄は変わらない @test(sake::guests d3d9chain::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(Self, u32) -> Self)]
     pub(super) const fn onto(self, window: u32) -> Self {
         Present { window, ..self }
     }
@@ -122,7 +117,6 @@ impl Present {
     /// - 後: 幅と高さが 0 なら `client` の、形式が 0 なら `display`、数が 0 なら 1。他の欄は変わらない @test(sake::guests d3d9init::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (選ぶだけ)
-    #[flux_rs::spec(fn(Self, (u32, u32), u32) -> Self)]
     pub(super) fn settled(self, client: (u32, u32), display: u32) -> Self {
         let or = |given: u32, else_: u32| if given == 0 { else_ } else { given };
         Present { width: or(self.width, client.0), height: or(self.height, client.1), format: or(self.format, display), count: self.count.max(1), ..self }
@@ -137,7 +131,6 @@ impl Present {
 /// - 後: 上の四つのどれかなら真 @test(sake::guests d3d9chain::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (分けるだけ)
-#[flux_rs::spec(fn(&[u32; 14]) -> bool)]
 pub(super) const fn refused(words: &[u32; 14]) -> bool {
     let [_, _, _, count, _, _, swap, _, windowed, ..] = *words;
     windowed == 0 || swap == 0 || count > MOST || (swap == COPY && count > 1)

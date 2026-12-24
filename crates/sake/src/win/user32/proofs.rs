@@ -5,8 +5,7 @@ use crate::host::Vk;
 use crate::run::Screen;
 use crate::win::cases::User32Case;
 
-/// # 契約
-/// - 後: a と b の正確な差の下位 32 ビットを非負の値で返す
+/// a と b の正確な差の下位 32 ビットを非負の値で返す。
 fn displacement(a: i32, b: i32) -> i64 {
     (i64::from(a) - i64::from(b)) & 0xffff_ffff
 }
@@ -44,11 +43,11 @@ fn user_rect_geometry() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_window_edges() {
-    let [left, top, right, bottom, border, upper]: [i32; 6] = kani::any();
-    let window = Insets { border, top: upper }.window(Rect { left, top, right, bottom });
-    let edge = i64::from(border.cast_unsigned());
+    let [left, top, right, bottom, border, upper, inner]: [i32; 7] = kani::any();
+    let window = Insets { border, top: upper, edge: inner }.window(Rect { left, top, right, bottom });
+    let edge = i64::from(border.wrapping_add(inner).cast_unsigned());
     assert_eq!(displacement(left, window.left), edge);
-    assert_eq!(displacement(top, window.top), i64::from(upper.cast_unsigned()));
+    assert_eq!(displacement(top, window.top), i64::from(upper.wrapping_add(inner).cast_unsigned()));
     assert_eq!(displacement(window.right, right), edge);
     assert_eq!(displacement(window.bottom, bottom), edge);
 }
@@ -87,12 +86,28 @@ fn user_rect_displacements() {
 fn user_client_edges() {
     let [left, top, right, bottom, border, upper]: [i32; 6] = kani::any();
     let rect = Rect { left, top, right, bottom };
-    let insets = Insets { border, top: upper };
+    let insets = Insets { border, top: upper, edge: 0 };
     let client = insets.client(insets.window(rect));
     assert_eq!(client.left, left);
     assert_eq!(client.top, top);
     assert_eq!(client.right, right.max(left));
     assert_eq!(client.bottom, bottom.max(top));
+}
+
+/// WS_EX_CLIENTEDGE の幅は、幅と高さがどちらもその二倍に足りるときだけ、四辺を同じだけ縮める。任意の左上と大きさ (端で回らないもの)。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_client_edge_room() {
+    let [left, top, width, height]: [i32; 4] = kani::any();
+    kani::assume(width >= 0 && height >= 0);
+    let (Some(right), Some(bottom)) = (left.checked_add(width), top.checked_add(height)) else { return };
+    let rect = Rect { left, top, right, bottom };
+    let client = Insets { border: 0, top: 0, edge: 2 }.client(rect);
+    if width >= 4 && height >= 4 {
+        assert_eq!(client, Rect { left: left + 2, top: top + 2, right: right - 2, bottom: bottom - 2 });
+    } else {
+        assert_eq!(client, rect);
+    }
 }
 
 /// 四辺を独立に画面の端に丸める。空を左上の点に読み替えるのは検索だけ。
@@ -278,22 +293,6 @@ fn user_frame_request() {
     }
 }
 
-/// 題名の欄のある様式: WS_BORDER と WS_DLGFRAME が共に立つ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_captioned_style() {
-    let style: u32 = kani::any();
-    assert_eq!(super::frame::captioned(style), style & 0x0080_0000 != 0 && style & 0x0040_0000 != 0);
-}
-
-/// IsIconic: 様式の WS_MINIMIZE だけで決まる。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_iconic_style() {
-    let style: u32 = kani::any();
-    assert_eq!(super::place::iconic_answer(style), (style >> 29) & 1);
-}
-
 /// 日本語の設定の一バイトの写し (OEM と ANSI・CharLowerA の一つの文字) は、日本語版 Windows 実機の規則と同じ。任意の写し方と
 /// バイト。
 #[kani::proof]
@@ -369,26 +368,7 @@ fn user_get_menu_field() {
     assert_eq!(super::family::menu_field(owned, menu), menu.unwrap_or(0));
 }
 
-/// WM_STYLECHANGED の既定の処理が送るもの: 様式と拡張様式では、題名の欄とメニューがあるウィンドウはアイコンを尋ねた後ならいつもメニューの行の
-/// 知らせ (尋ねる前は拒む)、題名の欄だけのウィンドウはまだ尋ねていなければアイコンを尋ね、題名の欄の無いウィンドウと他の番号は値が変わらなければ
-/// 何も送らない。任意の番号・様式・ウィンドウの形。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_style_change_asks() {
-    use crate::win::cases::User32Case;
-    use crate::win::user32::caption::{GWL_EXSTYLE, GWL_STYLE, StyleAnswer, style_change_answer};
-    let (index, old, new): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    let (captioned, menu, asked): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
-    let measured = index == GWL_EXSTYLE || index == GWL_STYLE;
-    match style_change_answer(index, [old, new], captioned, menu, asked) {
-        Ok(StyleAnswer::InitMenu) => assert!(measured && captioned && menu && asked),
-        Ok(StyleAnswer::AskIcons) => assert!(measured && captioned && !menu && !asked),
-        Ok(StyleAnswer::Nothing) => assert!((measured && captioned && !menu && asked) || (old == new && !(measured && captioned))),
-        Err(User32Case::StyleChangedOtherIndex) => assert!(!measured && old != new),
-        Err(User32Case::StyleChangedOtherWindow) => assert!(measured && ((captioned && menu && !asked) || (!captioned && old != new))),
-        Err(_) => panic!("他の拒む形は無い"),
-    }
-}
+
 
 /// DragAcceptFiles の拡張様式は、WS_EX_ACCEPTFILES だけを求めた値にし、他のビットを変えない。任意の様式と指定。
 #[kani::proof]
@@ -420,7 +400,7 @@ fn user_cursor_shown_after() {
     assert_eq!(crate::win::user32::cursor::shown_after(after, !show), count);
 }
 
-/// WM_WINDOWPOSCHANGING の既定の処理: SWP_NOSIZE なら送らず、無ければ重なるウィンドウにだけ送り、他は拒む。任意の旗と様式。
+/// WM_WINDOWPOSCHANGING の既定の処理: SWP_NOSIZE なら送らず、無ければ重なるウィンドウにだけ送り、ポップアップと子には送らず、両方のものは拒む。任意の旗と様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_changing_sizes() {
@@ -436,24 +416,6 @@ fn user_changing_sizes() {
         Err(User32Case::WindowPosSizeOtherStyle)
     };
     assert_eq!(crate::win::user32::defproc::changing_sizes(flags, style), expected);
-}
-
-/// MoveWindow の測った様式: 題名の欄があり WS_POPUP も WS_CHILD も無いものだけを通す。任意の様式。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_move_window_case() {
-    let style: u32 = kani::any();
-    let result = crate::win::user32::place::moving::move_window_case(style);
-    let measured = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0;
-    assert_eq!(result.is_ok(), measured);
-}
-
-/// MoveWindow の WM_WINDOWPOSCHANGING の旗: 描き直しを求めないときだけ SWP_NOREDRAW が付く。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_move_flags() {
-    let repaint: bool = kani::any();
-    assert_eq!(crate::win::user32::place::moving::move_flags(repaint), if repaint { 0x14 } else { 0x1C });
 }
 
 /// RedrawWindow は隠れたウィンドウの全体への三つの旗だけを通す。任意の旗。
@@ -523,18 +485,17 @@ fn user_tool_window() {
     assert_eq!(crate::win::user32::frame::tool_window(style, ex_style), form && tool);
 }
 
-
 /// 既定の画面の長方形。
 const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);
 
-/// 最後のエラーを 0 にするのは、取り除いた WM_CHAR だけ。任意の番号。
+/// 最後のエラーを 0 にするのは、取り除いた WM_CHAR か登録したメッセージだけ。任意の番号。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_removed_char() {
     let message: u32 = kani::any();
     let removed: bool = kani::any();
     let got = crate::win::user32::retrieve::clears_error(message, removed);
-    assert_eq!(got, removed && message == 0x102);
+    assert_eq!(got, removed && (message == 0x102 || message >> 14 == 3));
 }
 
 /// 登録したメッセージとクラスの番号: 0xC000 から始まり、覚えた値から続けて取れば必ず大きくなる (同じ番号を二度返さない)。

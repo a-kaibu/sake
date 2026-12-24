@@ -18,11 +18,11 @@ pub struct Account;
 
 impl DllState for Account {
     fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
-        (&mut win.advapi32.account, &mut win.core)
+        (&mut win.shared.advapi32.account, &mut win.core)
     }
 
     fn of(win: &Windows) -> &Self {
-        &win.advapi32.account
+        &win.shared.advapi32.account
     }
 }
 
@@ -48,7 +48,6 @@ const SHORT_SIZE: u32 = NAME_SIZE * 2;
 /// - 後: 終わりの 0 までの長さより小さくなければ真 (Windows 実機 guest/username.golden の exact・short) @test(sake::guests username::the_default_host_matches_windows) @kani(account_name_room)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn fits(room: u32) -> bool {
     room >= NAME_SIZE
 }

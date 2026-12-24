@@ -5,7 +5,7 @@
 
 use std::ffi::CStr;
 
-use sake::guest::len64;
+use sake_mem::guest::len64;
 
 use crate::abi::Abi;
 use crate::elf::{Image, program_header_len};
@@ -86,8 +86,7 @@ enum Aux {
 }
 
 impl Aux {
-    /// # 契約
-    /// - 後: Linux の AT_* の数値
+    /// Linux の AT_* の数値。
     #[flux_rs::spec(fn(Self) -> u32{v: v <= 51})]
     const fn number(self) -> u32 {
         match self {
@@ -127,7 +126,6 @@ impl Room {
     /// - 後: 上限から、番地の分を引いたバイト数。引数は、無くても一つに数える @test(running_programs_match_linux)
     ///
     /// 篩型で絞らない: 個数はどの値でも
-    #[flux_rs::spec(fn(usize, usize) -> Option<Room>)]
     pub(crate) fn new(arguments: usize, environment: usize) -> Option<Room> {
         let pointers = len64(arguments.max(1)).saturating_add(len64(environment)).saturating_mul(POINTER_COST);
         TOTAL_LIMIT.checked_sub(pointers).filter(|left| *left > 0).map(Room)
@@ -175,26 +173,11 @@ struct Down {
 
 impl Down {
     /// 次に積む所の番地。
-    ///
-    /// # 契約
-    /// - 拒む: 番地 0 より下なら `None`
-    /// - 後: 積んだものの最も低い番地
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (スタックの終わりから引くだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<u64>)]
     fn at(&self) -> Option<u64> {
         self.top.checked_sub(len64(self.reversed.len()))
     }
 
     /// `bytes` を積み、その番地を返す。
-    ///
-    /// # 契約
-    /// - 拒む: 番地 0 より下へ出れば `None`
-    /// - 後: `bytes` を積んだ番地
-    /// - 変える: self.reversed
-    /// - 失敗: 変えうる self.reversed — 積んだ後で番地が足りない
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Option<u64>)]
     fn push(&mut self, bytes: &[u8]) -> Option<u64> {
         self.reversed.extend(bytes.iter().rev());
@@ -202,13 +185,6 @@ impl Down {
     }
 
     /// `at` まで 0 を積む。
-    ///
-    /// # 契約
-    /// - 前: `at` は今の番地以下 @caller
-    /// - 後: 次に積む所は `at`
-    /// - 変える: self.reversed
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (差だけ積む)
     #[flux_rs::spec(fn(&mut Self, u64))]
     fn fill_to(&mut self, at: u64) {
         while self.at().is_some_and(|now| now > at) {
@@ -226,7 +202,6 @@ impl Down {
 ///
 /// 篩型で絞らない: 番地はどの値でも (スタックの終わりから引くだけ)
 #[must_use]
-#[flux_rs::spec(fn(Abi, &Image, Contents, u64, [u8; 16]) -> Option<Stack>)]
 pub fn initial(abi: Abi, image: &Image, contents: Contents<'_>, features: u64, random: [u8; 16]) -> Option<Stack> {
     let Contents { path, arguments, environment, identity } = contents;
     let mut down = Down { top: abi.task_end(), reversed: Vec::new() };
@@ -246,7 +221,7 @@ pub fn initial(abi: Abi, image: &Image, contents: Contents<'_>, features: u64, r
     };
     let common = [
         (Aux::Hwcap, features),
-        (Aux::Pagesz, u64::from(sake::guest::PAGE)),
+        (Aux::Pagesz, u64::from(sake_mem::guest::PAGE)),
         (Aux::Clktck, CLOCK_TICKS),
         (Aux::Phdr, image.headers),
         (Aux::Phent, u64::from(program_header_len(abi.width()))),

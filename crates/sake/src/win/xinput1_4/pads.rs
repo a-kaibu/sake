@@ -48,7 +48,6 @@ impl Reports {
     /// - 後: 0 は止め、他は知らせる (guest/xinputoff.golden の on.two) @kani(xinput_absent_answers) @test(sake::guests xinputoff::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: BOOL はどの値でも (0 と比べるだけ)
-    #[flux_rs::spec(fn(u32) -> Reports)]
     pub(in crate::win) const fn of(enable: u32) -> Reports {
         if enable == 0 { Reports::Off } else { Reports::On }
     }
@@ -69,7 +68,6 @@ struct Answer {
 /// - 後: 他の引数が正しく番号が 4 より小さければ ERROR_DEVICE_NOT_CONNECTED で、知らせているときだけ最後のエラーを 0 にする。他は ERROR_BAD_ARGUMENTS で変えない @kani(xinput_absent_answers) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, bool, Reports) -> Answer)]
 const fn absent(user: u32, valid: bool, reports: Reports) -> Answer {
     if valid && user < PADS { Answer { value: NOT_CONNECTED, clears: matches!(reports, Reports::On) } } else { Answer { value: BAD_ARGUMENTS, clears: false } }
 }
@@ -98,7 +96,6 @@ struct Stroke {
 /// - 後: 入れ物が NULL なら ERROR_BAD_ARGUMENTS。0xFF は ERROR_EMPTY。1.3 の 0 から 3 は 0 と番号。他は [`absent`]。最後のエラーを 0 にするのは知らせているときだけ @kani(xinput_absent_strokes) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Strokes, u32, bool, Reports) -> Stroke)]
 const fn stroke(version: Strokes, user: u32, valid: bool, reports: Reports) -> Stroke {
     let plain = absent(user, valid, reports);
     let clears = matches!(reports, Reports::On);

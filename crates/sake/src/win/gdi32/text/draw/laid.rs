@@ -46,7 +46,6 @@ pub(super) struct Pens {
 /// - 後: 和が正なら和、正でなければ (溢れても) 間隔を足さない幅 @kani(gdi_spaced_advance) @test(sake::guests textpace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 幅と間隔はどの値でも (足すだけ)
-#[flux_rs::spec(fn(i64, i64) -> i64)]
 pub(in crate::win::gdi32::text) const fn spaced(width: i64, extra: i64) -> i64 {
     match width.checked_add(extra) {
         Some(sum) if sum > 0 => sum,
@@ -62,7 +61,6 @@ impl Pace {
     /// - 後: 列が無ければ [`spaced`] の進み、あれば列の進みに間隔を足した進みで動くペン @test(sake::guests textpace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-    #[flux_rs::spec(fn(&Self, &[i64], i64) -> Option<Pens>)]
     fn pens(&self, widths: &[i64], extra: i64) -> Option<Pens> {
         let mut at = Vec::with_capacity(widths.len());
         let (mut x, mut y) = (0i64, 0i64);
@@ -90,7 +88,6 @@ impl Pens {
     /// - 後: 横は起点から終わりのペンまで (組の列なら右へ 1 画素広い)、縦は文字のペンの一番上から、一番下の行の終わりまで @test(sake::guests textpace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 高さはどの値でも (足すだけ)
-    #[flux_rs::spec(fn(&Self, i64) -> Area)]
     fn span(&self, height: i64) -> Area {
         let top = self.at.iter().map(|(_, y)| *y).min().unwrap_or(0);
         let bottom = self.at.iter().map(|(_, y)| *y).max().unwrap_or(0);
@@ -128,7 +125,6 @@ pub(super) struct Laid {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&str, &Ttf, &Font, &[u16], i64, &Pace, Smoothing) -> Result<Laid, End>)]
 pub(super) fn memory_line(api: &'static str, ttf: &Ttf, logical: &Font, glyphs: &[u16], extra: i64, pace: &Pace, smoothing: Smoothing) -> Result<Laid, End> {
     let unsized_font = || unsupported(api, Gdi32Case::FontSizeUndetermined);
     let widths = glyphs.iter().map(|&glyph| truetype::glyph_width(ttf, logical, glyph)).collect::<Option<Vec<i64>>>().ok_or_else(unsized_font)?;
@@ -160,7 +156,6 @@ pub(super) fn memory_line(api: &'static str, ttf: &Ttf, logical: &Font, glyphs: 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&str, &[FontFile], &Raster, &[u8], i64, &Pace) -> Result<Laid, End>)]
 pub(super) fn raster_line(api: &'static str, files: &[FontFile], font: &Raster, text: &[u8], extra: i64, pace: &Pace) -> Result<Laid, End> {
     let (mut widths, mut glyphs) = (Vec::new(), Vec::new());
     let [height, ascent, ..] = font.longs;
@@ -184,7 +179,6 @@ pub(super) fn raster_line(api: &'static str, files: &[FontFile], font: &Raster, 
 /// - 後: [`dotted_line`]・[`blended_line`]・[`lit_line`] の並び @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows) @test(sake::guests widefont_matches_japanese_windows) @test(sake::guests textoutg::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&system::Line, i64, &Pace) -> Option<Laid>)]
 pub(super) fn arranged(line: &system::Line, extra: i64, pace: &Pace) -> Option<Laid> {
     let (ascent, height) = (i64::from(line.ascent), i64::from(line.height));
     let widths: Vec<i64> = line.steps.iter().copied().map(i64::from).collect();
@@ -202,7 +196,6 @@ pub(super) fn arranged(line: &system::Line, extra: i64, pace: &Pace) -> Option<L
 /// - 後: ペンの位置に並べたビットマップの点 (行の高さの外は除く) と、文字の範囲の背景 @test(sake::guests textstrike::the_default_host_matches_windows) @test(sake::guests textpace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&[Dots], &Pens, i64, i64) -> Laid)]
 fn dotted_line(glyphs: &[Dots], pens: &Pens, ascent: i64, height: i64) -> Laid {
     let mut set = BTreeSet::new();
     let (mut left, mut right) = (0i64, pens.end.0);
@@ -233,7 +226,6 @@ fn dotted_line(glyphs: &[Dots], pens: &Pens, ascent: i64, height: i64) -> Laid {
 /// - 後: ペンの位置に並べたグリフの濃さ (行の高さの外は除く、重なる画素は文字の順に、色ごとの濃さの最大までの和を [`cleartype::folded`] にしたもの) と、文字の範囲の左右 1 画素とグリフの像の列を合わせた背景 (空の文字列は背景も無い) @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textpace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&[cleartype::Image], &Pens, i64, i64) -> Laid)]
 fn blended_line(glyphs: &[cleartype::Image], pens: &Pens, ascent: i64, height: i64) -> Laid {
     let mut blended: BTreeMap<(i64, i64), Levels> = BTreeMap::new();
     let span = pens.span(height);
@@ -263,7 +255,6 @@ fn blended_line(glyphs: &[cleartype::Image], pens: &Pens, ascent: i64, height: i
 /// - 後: ペンの位置に並べた画素 (行の高さの外は除く) と、文字の範囲の背景 @test(sake::guests widefont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&[Vec<(i64, i64)>], &Pens, i64, i64) -> Laid)]
 fn lit_line(glyphs: &[Vec<(i64, i64)>], pens: &Pens, ascent: i64, height: i64) -> Laid {
     let mut set = BTreeSet::new();
     for (lit, &(x, y)) in glyphs.iter().zip(&pens.at) {

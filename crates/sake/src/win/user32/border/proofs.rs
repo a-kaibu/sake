@@ -20,4 +20,10 @@ fn user_border_stages() {
     assert_eq!(painted.painted(), before == Border::Unpainted);
     assert_eq!(painted, if before == Border::Raw { before } else { Border::Ready });
     assert!(!painted.painted());
+    let mut shown = before;
+    shown.shown(true);
+    assert_eq!(shown, Border::Unpainted);
+    shown = before;
+    shown.shown(false);
+    assert_eq!(shown, painted);
 }

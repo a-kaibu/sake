@@ -1,7 +1,7 @@
 //! 時刻を読むシステムコール。時刻はホストの時計のもの。
 
-use sake::guest::le_bytes;
-use sake::host::{Clock, Console, Control, WallClock};
+use sake_mem::guest::le_bytes;
+use sake_core::host::{Clock, Console, Control, WallClock};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
@@ -48,7 +48,6 @@ impl Shape {
     /// - 後: 符号つきの秒と、残り。32 ビットのプロセスの残りの、上の半分は見ない。足りない欄は 0 @test(sake-linux calls::time::tests::pairs_are_read_at_the_width_of_the_process)
     ///
     /// 篩型で絞らない: 並びはどれでも (ゲストが決める)
-    #[flux_rs::spec(fn(Self, Abi, &[u8]) -> Pair)]
     pub(super) fn pair(self, abi: Abi, bytes: &[u8]) -> Pair {
         let words = match self {
             Shape::Long => abi.decode(bytes),
@@ -76,7 +75,6 @@ pub(super) struct Moment {
 /// - 後: 秒と、1 秒に満たないナノ秒 @test(sake-linux calls::time::tests::moments_split_at_the_second)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (割るだけ)
-#[flux_rs::spec(fn(u64) -> Moment)]
 const fn moment(nanos: u64) -> Moment {
     Moment { seconds: nanos / SECOND, nanos: nanos % SECOND }
 }

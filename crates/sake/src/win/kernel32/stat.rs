@@ -8,8 +8,10 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::svc::stamps::Stamp;
 use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::args::Number;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
+use crate::win::handles::Handle;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::folders::{Chars, file_bits};
 use crate::win::kernel32::look::{Kind, Looked, length_of, look};
@@ -65,7 +67,6 @@ pub(super) fn file_time(ctx: &mut Ctx<'_, '_, Kernel32>) -> u64 {
 /// - 後: 作った時刻、触れた時刻、書いた時刻の順の、下と上の半分 @kani(stat_fields)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (分けるだけ)
-#[flux_rs::spec(fn(Stamp) -> [u32; 6])]
 fn times(stamp: Stamp) -> [u32; 6] {
     let [(a, b), (c, d), (e, f)] = [stamp.created, stamp.accessed(), stamp.written].map(split);
     [a, b, c, d, e, f]
@@ -77,7 +78,6 @@ fn times(stamp: Stamp) -> [u32; 6] {
 /// - 後: 属性、三つの時刻、長さの上と下の半分 @kani(stat_fields)
 ///
 /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(u32, Stamp, u64) -> [u32; 9])]
 fn attribute_data(attributes: u32, stamp: Stamp, len: u64) -> [u32; 9] {
     let [a, b, c, d, e, f] = times(stamp);
     let (low, high) = split(len);
@@ -90,7 +90,6 @@ fn attribute_data(attributes: u32, stamp: Stamp, len: u64) -> [u32; 9] {
 /// - 後: 属性、三つの時刻、ボリュームの番号、長さの上と下の半分、名前の数 1、ファイルの番号の上と下の半分 @kani(stat_fields)
 ///
 /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(u32, Stamp, u64) -> [u32; 13])]
 fn handle_information(attributes: u32, stamp: Stamp, len: u64) -> [u32; 13] {
     let [attributes, a, b, c, d, e, f, high, low] = attribute_data(attributes, stamp, len);
     let (number_low, number_high) = split(stamp.number);
@@ -103,7 +102,6 @@ fn handle_information(attributes: u32, stamp: Stamp, len: u64) -> [u32; 13] {
 /// - 後: 属性は FILE_ATTRIBUTE_NORMAL、三つの時刻とボリュームの番号は 0、長さの上と下の半分、名前の数 1、番号の上と下の半分 @kani(stat_fields) @test(sake::guests pipedup::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(u64, u64) -> [u32; 13])]
 fn pipe_information(len: u64, number: u64) -> [u32; 13] {
     let ((low, high), (number_low, number_high)) = (split(len), split(number));
     [NORMAL, 0, 0, 0, 0, 0, 0, 0, high, low, LINKS, number_high, number_low]
@@ -115,7 +113,6 @@ fn pipe_information(len: u64, number: u64) -> [u32; 13] {
 /// - 後: 各々のリトルエンディアンの 4 バイトを並べたもの @test(sake::guests attrex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(&[u32]) -> Vec<u8>)]
 fn bytes_of(fields: &[u32]) -> Vec<u8> {
     fields.iter().flat_map(|field| field.to_le_bytes()).collect()
 }
@@ -127,15 +124,15 @@ fn bytes_of(fields: &[u32]) -> Vec<u8> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, level, out): (u32, u32, u32)) -> Result<Reply, End> {
-    if level != STANDARD {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Va)) -> Result<Reply, End>)]
+fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, level, out): (Va, Number, Va)) -> Result<Reply, End> {
+    if level.0 != STANDARD {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    if name == 0 {
+    if name.get() == 0 {
         return ctx.fail(WinError::PATH_NOT_FOUND, FALSE);
     }
-    let seen = match look(ctx, "GetFileAttributesExW", name, Chars::Wide)? {
+    let seen = match look(ctx, "GetFileAttributesExW", name.get(), Chars::Wide)? {
         Looked::There(seen) => seen,
         Looked::Fail(error) => return ctx.fail(error, FALSE),
         Looked::Raise(reply) => return Ok(reply),
@@ -146,7 +143,7 @@ fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, level, out):
     };
     let now = file_time(ctx);
     let stamp = ctx.parts().1.files.stamps().of(&seen.path.folded(), now);
-    if let Err(reply) = ctx.write_or_raise(Va::new(out), &bytes_of(&attribute_data(seen.attributes, stamp, len)))? {
+    if let Err(reply) = ctx.write_or_raise(out, &bytes_of(&attribute_data(seen.attributes, stamp, len)))? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
@@ -198,13 +195,13 @@ fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, no_de
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_file_information_by_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (u32, u32)) -> Result<Reply, End> {
-    let fields = match opened(ctx, "GetFileInformationByHandle", handle, WinError::INVALID_FUNCTION)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
+fn get_file_information_by_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handle, Va)) -> Result<Reply, End> {
+    let fields = match opened(ctx, "GetFileInformationByHandle", handle.0, WinError::INVALID_FUNCTION)? {
         Ok(opened) => opened.fields,
         Err(error) => return ctx.fail(error, FALSE),
     };
-    if let Err(reply) = ctx.write_or_raise(Va::new(out), &bytes_of(&fields))? {
+    if let Err(reply) = ctx.write_or_raise(out, &bytes_of(&fields))? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
@@ -217,15 +214,15 @@ fn get_file_information_by_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out)
 /// - 失敗: 変えうる ctx — 前の時刻を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, written): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let times = match opened(ctx, "GetFileTime", handle, WinError::INVALID_PARAMETER)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va)) -> Result<Reply, End>)]
+fn get_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, written): (Handle, Va, Va, Va)) -> Result<Reply, End> {
+    let times = match opened(ctx, "GetFileTime", handle.0, WinError::INVALID_PARAMETER)? {
         Ok(opened) => opened.times,
         Err(error) => return ctx.fail(error, FALSE),
     };
     for (at, time) in [created, accessed, written].into_iter().zip(times) {
-        if at != 0
-            && let Err(reply) = ctx.write_or_raise(Va::new(at), &time.to_le_bytes())?
+        if at.get() != 0
+            && let Err(reply) = ctx.write_or_raise(at, &time.to_le_bytes())?
         {
             return Ok(reply);
         }

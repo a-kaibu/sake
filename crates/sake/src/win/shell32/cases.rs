@@ -1,8 +1,8 @@
-//! shell32 の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! shell32 の関数が止める、扱わない使い方。
 
 cases! {
     /// shell32 の、扱わない使い方。
-    Shell32Case, Shell32 {
+    Shell32Case {
         CreateFlag = "作る指定",
         ForeignItemList = "sake が作っていない ITEMIDLIST",
         DragNoWindow = "ウィンドウでないハンドルへの DragAcceptFiles (Windows で測っていない)",

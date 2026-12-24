@@ -1,6 +1,7 @@
 //! Arm64 の Linux との照合。同じ実行ファイル・引数・入力の、本物の Arm の Linux での出力と終わり方を記録
 //! (tests/arm64/native.txt) に持ち、どの機械でも sake の結果と比べる。Arm の Linux の上では、その機械で動かした結果
-//! とも比べ、無作為な操作の並びも確かめる (scripts/ci/arm64-linux.sh)。
+//! とも比べ、無作為な操作の並びも確かめる (CI のジョブ arm64)。記録を取り直すには、Arm の Linux で試験
+//! this_machine_answers_like_sake を走らせ、できた target/tmp/arm64-native.txt を tests/arm64/native.txt に写す。
 
 #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
 #[path = "real/program.rs"]
@@ -16,12 +17,12 @@ mod arm64 {
     use proptest::prelude::*;
     use proptest::strategy::ValueTree as _;
     use proptest::test_runner::TestRunner;
-    use sake::host::Clock as _;
+    use sake_core::host::Clock as _;
     use sake_host_fake::{Behavior, FakeHost};
     use sake_linux::disk::{Executable, home};
     use sake_linux::end::{End, Unsupported};
     use sake_linux::input::Whole;
-    use sake::run::{Reference, WideExecutor};
+    use sake_core::exec::{Reference, WideExecutor};
     use sake_arm64::Cpu;
     use sake_arm64::exec::Exit;
     use sake_jit::WideJit;
@@ -255,7 +256,7 @@ mod arm64 {
     fn programs_end_like_linux() {
         let (cases, records) = (cases(), recorded());
         let names: Vec<&str> = cases.iter().map(|case| case.name.as_str()).collect();
-        assert_eq!(names, records.iter().map(|(name, _, _)| *name).collect::<Vec<_>>(), "記録を取り直す (scripts/ci/arm64-linux.sh)");
+        assert_eq!(names, records.iter().map(|(name, _, _)| *name).collect::<Vec<_>>(), "記録を取り直す (このファイルの頭)");
         let mut wrong = String::new();
         let mut handled = 0usize;
         for (case, (_, identity, wanted)) in cases.iter().zip(records) {

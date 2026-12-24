@@ -40,10 +40,6 @@ pub(super) struct Now {
 
 impl Now {
     /// レジスタ `reg` の値。
-    ///
-    /// # 契約
-    /// - 拒む: いつも 0 のレジスタなら `None`
-    /// - 後: `reg` の 64 ビットの値
     fn register(&self, reg: Gpr) -> Option<Value> {
         match reg {
             Gpr::X(index) => self.x.get(index.get()).copied(),
@@ -66,9 +62,7 @@ pub(super) struct ArmExec<'a> {
 }
 
 impl ArmExec<'_> {
-    /// # 契約
-    /// - 後: レジスタ `reg` の 64 ビットの値
-    /// - 変える: self.b
+    /// レジスタ `reg` の 64 ビットの値。
     pub(super) fn reg(&mut self, reg: Gpr) -> Value {
         match self.now.register(reg) {
             Some(value) => value,
@@ -76,9 +70,7 @@ impl ArmExec<'_> {
         }
     }
 
-    /// # 契約
-    /// - 後: 幅 `size` に切った `value`
-    /// - 変える: self.b
+    /// 幅 `size` に切った `value`。
     pub(super) fn cut(&mut self, size: Size, value: Value) -> Value {
         match size {
             Size::W => self.b.bin_c(Bin::And, value, size.cover()),
@@ -86,19 +78,13 @@ impl ArmExec<'_> {
         }
     }
 
-    /// # 契約
-    /// - 後: レジスタ `reg` の幅 `size` に切った値
-    /// - 変える: self.b
+    /// レジスタ `reg` の幅 `size` に切った値。
     pub(super) fn part(&mut self, size: Size, reg: Gpr) -> Value {
         let value = self.reg(reg);
         self.cut(size, value)
     }
 
     /// レジスタを書く。SP が 16 の倍数かは分からなくなる。
-    ///
-    /// # 契約
-    /// - 後: Cpu::set と同じ (`value` を幅 `size` に切って `reg` に書く)
-    /// - 変える: self.b, self.now
     pub(super) fn set(&mut self, reg: Gpr, size: Size, value: Value) {
         let value = self.cut(size, value);
         match reg {
@@ -113,34 +99,17 @@ impl ArmExec<'_> {
     }
 
     /// SP から `offset` 離れた番地を SP に書いた後、16 の倍数だと分かっていたことが保たれるか。
-    ///
-    /// # 契約
-    /// - 後: `offset` が 16 の倍数で、`rn` が 16 の倍数だと分かっている SP か
-    ///
-    /// 篩型で絞らない: 離れた量はどの値でも
-    #[flux_rs::spec(fn(&Self, Gpr, u64) -> bool)]
     pub(super) fn stays_aligned(&self, rn: Gpr, offset: u64) -> bool {
         rn == Gpr::Sp && self.now.sp_aligned && offset.is_multiple_of(16)
     }
 
     /// 定数だけずらした値 (幅の外のビットは呼ぶ側が切る)。
-    ///
-    /// # 契約
-    /// - 後: `value op amount` (0 なら `value` のまま)
-    /// - 変える: self.b
-    ///
-    /// 篩型で絞らない: 量はどの値でも (シフトは巡回する)
     #[flux_rs::spec(fn(&mut Self, Bin, Value, u32) -> Value)]
     fn by(&mut self, op: Bin, value: Value, amount: u32) -> Value {
         if amount == 0 { value } else { self.b.bin_n(op, value, amount) }
     }
 
     /// 量 `amount` (幅のビットの数より小さい) だけずらした値。幅の外のビットは意味を持たない。
-    ///
-    /// # 契約
-    /// - 前: `amount` は幅のビットの数より小さい @caller
-    /// - 後: 幅の中のビットが `alu::shift` と同じ値
-    /// - 変える: self.b
     fn shift(&mut self, kind: Shift, size: Size, value: Value, amount: Value) -> Value {
         match kind {
             Shift::Lsl => self.b.bin(Bin::Shl, value, amount),
@@ -163,9 +132,7 @@ impl ArmExec<'_> {
         }
     }
 
-    /// # 契約
-    /// - 後: 幅 `size` の値を 64 ビットへ符号で広げた値
-    /// - 変える: self.b
+    /// 幅 `size` の値を 64 ビットへ符号で広げた値。
     pub(super) fn signed(&mut self, size: Size, value: Value) -> Value {
         match size {
             Size::W => self.b.sign_extend(size, value),
@@ -173,11 +140,7 @@ impl ArmExec<'_> {
         }
     }
 
-    /// # 契約
-    /// - 後: `alu::extend` と同じ値
-    /// - 変える: self.b
-    ///
-    /// 篩型で絞らない: 左へずらす量はどの値でも (シフトは巡回する)
+    /// `alu::extend` と同じ値。
     #[flux_rs::spec(fn(&mut Self, Extend, Value, u32) -> Value)]
     pub(super) fn extend(&mut self, kind: Extend, value: Value, amount: u32) -> Value {
         let value = match kind {
@@ -193,10 +156,6 @@ impl ArmExec<'_> {
     }
 
     /// 二つ目のオペランドの値。幅の外のビットは意味を持たない。
-    ///
-    /// # 契約
-    /// - 後: 幅の中のビットが参照実行器の operand と同じ値
-    /// - 変える: self.b
     fn operand(&mut self, size: Size, operand: Operand) -> Value {
         match operand {
             Operand::Imm(value) => self.b.c(value),
@@ -235,11 +194,6 @@ impl ArmExec<'_> {
     }
 
     /// 値を計算する命令。
-    ///
-    /// # 契約
-    /// - 拒む: 持ち上げない命令 (CRC-32) なら `None`
-    /// - 後: 参照実行器の data::execute と同じ
-    /// - 変える: self
     fn data(&mut self, inst: Data) -> Option<()> {
         match inst {
             Data::Address { rd, page, offset } => {
@@ -346,10 +300,6 @@ impl ArmExec<'_> {
     }
 
     /// 足し算・引き算。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の Data::AddSub と同じ
-    /// - 変える: self
     fn add_sub(&mut self, op: AddSub, size: Size, flags: SetFlags, rd: Gpr, rn: Gpr, rhs: Operand) {
         let aligned = match rhs {
             Operand::Imm(offset) => size == Size::X && self.stays_aligned(rn, offset),
@@ -380,10 +330,6 @@ impl ArmExec<'_> {
     }
 
     /// ビットごとの演算。
-    ///
-    /// # 契約
-    /// - 後: `rd` を `x op y` にし、`flags` が書くならその結果のフラグにする
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Self, Logic, Size, SetFlags, Gpr, [Value; _]) -> ())]
     fn logic(&mut self, op: Logic, size: Size, flags: SetFlags, rd: Gpr, [x, y]: [Value; 2]) {
         let value = self.b.bin(
@@ -404,12 +350,6 @@ impl ArmExec<'_> {
     }
 
     /// ビット欄の移動: 欄を下へ下ろすか、欄を上へ置く。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の Data::Bitfield と同じ
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置は幅より小さい (解読が確かめる) が、幅ごとの上限は一つの篩型に書けない
     #[flux_rs::spec(fn(&mut Self, FieldFill, Size, Gpr, Gpr, u32, u32))]
     fn bitfield(&mut self, fill: FieldFill, size: Size, rd: Gpr, rn: Gpr, immr: u32, imms: u32) {
         let source = self.reg(rn);
@@ -445,12 +385,6 @@ impl ArmExec<'_> {
     }
 
     /// 二つのレジスタをつないだ値の途中。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の Data::Extract と同じ
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置は幅より小さい (解読が確かめる) が、幅ごとの上限は一つの篩型に書けない
     #[flux_rs::spec(fn(&mut Self, Size, Gpr, Gpr, Gpr, u32))]
     fn extract(&mut self, size: Size, rd: Gpr, rn: Gpr, rm: Gpr, lsb: u32) {
         let low = self.part(size, rm);
@@ -466,10 +400,6 @@ impl ArmExec<'_> {
     }
 
     /// 割り算。0 で割れば 0、符号つきの最小の値を -1 で割れば最小の値。商の無い入力の答えは、[`Wide`] の値に頼らずここで選ぶ。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の Data::Divide と同じ
-    /// - 変える: self
     fn divide(&mut self, signed: bool, size: Size, rd: Gpr, rn: Gpr, rm: Gpr) {
         let (divisor, value) = if signed {
             let (x, y) = (self.reg(rn), self.reg(rm));
@@ -496,10 +426,6 @@ impl ArmExec<'_> {
     }
 
     /// 並べ替えと数え上げ。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の Data::Unary と同じ
-    /// - 変える: self
     fn unary(&mut self, op: Unary, size: Size, rd: Gpr, rn: Gpr) {
         const BITS: [(u64, u32); 3] = [(0x5555_5555_5555_5555, 1), (0x3333_3333_3333_3333, 2), (0x0F0F_0F0F_0F0F_0F0F, 4)];
         const BYTES: (u64, u32) = (0x00FF_00FF_00FF_00FF, 8);
@@ -532,12 +458,6 @@ impl ArmExec<'_> {
     }
 
     /// 隣り合う組を入れ替える段を順に施す。段は、組の下の側のビットと、組の幅。
-    ///
-    /// # 契約
-    /// - 後: 段ごとに、組の下の側と上の側を入れ替えた値
-    /// - 変える: self.b
-    ///
-    /// 篩型で絞らない: 段の表の値
     #[flux_rs::spec(fn<I>(&mut Self, Value, I) -> Value)]
     fn swaps<I: IntoIterator<Item = (u64, u32)>>(&mut self, value: Value, stages: I) -> Value {
         stages.into_iter().fold(value, |value, (mask, by)| {
@@ -550,10 +470,6 @@ impl ArmExec<'_> {
     }
 
     /// 積和。
-    ///
-    /// # 契約
-    /// - 後: `rd` を `ra ± x * y` (幅 `size` に切った値) にする
-    /// - 変える: self
     fn multiply_add(&mut self, op: AddSub, size: Size, rd: Gpr, ra: Gpr, x: Value, y: Value) {
         let product = self.b.bin(Bin::Mul, x, y);
         let base = self.reg(ra);
@@ -569,10 +485,6 @@ impl ArmExec<'_> {
     }
 
     /// 分岐を持ち上げ、次の命令の番地を返す。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の data::branch と同じ状態にし、次の命令の番地
-    /// - 変える: self
     fn branch(&mut self, inst: Branch) -> Value {
         let next = self.pc.wrapping_add(4);
         // 条件の値 (0 でなければ飛ぶか、0 なら飛ぶか) と飛び先。
@@ -599,10 +511,6 @@ impl ArmExec<'_> {
     }
 
     /// 戻り先を X30 に書く。
-    ///
-    /// # 契約
-    /// - 後: `link` なら X30 を次の命令の番地にする
-    /// - 変える: self
     fn link(&mut self, link: bool) {
         if link {
             let back = self.b.c(self.pc.wrapping_add(4));
@@ -611,11 +519,6 @@ impl ArmExec<'_> {
     }
 
     /// システムの命令。
-    ///
-    /// # 契約
-    /// - 拒む: 持ち上げない命令なら `None`
-    /// - 後: 参照実行器の system と同じ
-    /// - 変える: self
     fn system(&mut self, inst: System) -> Option<()> {
         match inst {
             System::Hint(_) | System::Barrier(_) => {}
@@ -660,10 +563,6 @@ impl ArmExec<'_> {
     }
 
     /// 排他の印を消す。
-    ///
-    /// # 契約
-    /// - 後: 印が無い状態にする
-    /// - 変える: self
     pub(super) fn release(&mut self) {
         let none = self.b.c(0);
         self.now.held = [none, none];

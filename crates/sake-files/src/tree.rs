@@ -40,12 +40,6 @@ pub(crate) struct NodeId(u64);
 
 impl NodeId {
     /// 内容の置き場所での番号。
-    ///
-    /// # 契約
-    /// - 後: 番号の値
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
-    #[flux_rs::spec(fn(Self) -> u64)]
     pub(crate) const fn get(self) -> u64 {
         self.0
     }
@@ -140,12 +134,6 @@ impl Tree {
     pub(crate) const ROOT: NodeId = NodeId(0);
 
     /// 空の根のディレクトリだけの木。
-    ///
-    /// # 契約
-    /// - 後: 根は空で、`..` は根そのもの
-    ///
-    /// 篩型で絞らない: 権限はどの値でも
-    #[flux_rs::spec(fn(Identity, u16, Time) -> Self)]
     pub(crate) fn new(owner: Identity, mode: u16, now: Time) -> Tree {
         let body = Body::Directory(Directory::new(Tree::ROOT));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, system: false };
@@ -153,49 +141,31 @@ impl Tree {
     }
 
     /// 番号のもの。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の食い違い
-    /// - 後: 番号のもの
     pub(crate) fn node(&self, id: NodeId) -> Answer<&Node> {
         self.nodes.get(&id).ok_or(Failure::Broken("番号のものが木に無い"))
     }
 
+    /// 番号のものがまだ在るか。
+    pub(crate) fn has(&self, id: NodeId) -> bool {
+        self.nodes.contains_key(&id)
+    }
+
     /// 番号のものを変えるために借りる。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の食い違い
-    /// - 後: 番号のもの
-    /// - 変える: self.nodes
-    /// - 失敗: 何も変えない
     fn node_mut(&mut self, id: NodeId) -> Answer<&mut Node> {
         self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))
     }
 
     /// この後の操作の時刻を決める。
-    ///
-    /// # 契約
-    /// - 後: 今の時刻は `now`
-    /// - 変える: self.now
     pub(crate) const fn set_now(&mut self, now: Time) {
         self.now = now;
     }
 
     /// 今の時刻。
-    ///
-    /// # 契約
-    /// - 後: 最後に決めた時刻
     pub(crate) const fn now(&self) -> Time {
         self.now
     }
 
     /// 読んだことを残す。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の食い違い
-    /// - 後: 読んだ時刻は [`Times::read`] の通り
-    /// - 変える: self.nodes
-    /// - 失敗: 何も変えない
     pub(crate) fn accessed(&mut self, id: NodeId, reading: Reading) -> Answer<()> {
         let now = self.now;
         let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
@@ -204,12 +174,6 @@ impl Tree {
     }
 
     /// 内容を変えたことを残す。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の食い違い
-    /// - 後: 変えた時刻の二つが今の時刻
-    /// - 変える: self.nodes
-    /// - 失敗: 何も変えない
     pub(crate) fn written(&mut self, id: NodeId) -> Answer<()> {
         let now = self.now;
         let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
@@ -218,12 +182,6 @@ impl Tree {
     }
 
     /// 状態を変えたことを残す。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の食い違い
-    /// - 後: 状態を変えた時刻が今の時刻
-    /// - 変える: self.nodes
-    /// - 失敗: 何も変えない
     fn altered(&mut self, id: NodeId) -> Answer<()> {
         let now = self.now;
         self.node_mut(id)?.times.changed = now;
@@ -231,12 +189,6 @@ impl Tree {
     }
 
     /// 時刻を頼まれた値にする。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の食い違い
-    /// - 後: 時刻は [`Times::touch`] の通り
-    /// - 変える: self.nodes
-    /// - 失敗: 何も変えない
     pub(crate) fn touch(&mut self, id: NodeId, touch: Touch) -> Answer<()> {
         let now = self.now;
         let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
@@ -245,10 +197,6 @@ impl Tree {
     }
 
     /// 番号のディレクトリの中身。
-    ///
-    /// # 契約
-    /// - 拒む: ディレクトリでなければ `Refusal::NotDirectory`
-    /// - 後: ディレクトリの中身
     pub(crate) fn directory(&self, id: NodeId) -> Answer<&Directory> {
         match &self.node(id)?.body {
             Body::Directory(directory) => Ok(directory),
@@ -257,12 +205,6 @@ impl Tree {
     }
 
     /// 番号のディレクトリの中身を変えるために借りる。
-    ///
-    /// # 契約
-    /// - 拒む: ディレクトリでなければ `Refusal::NotDirectory`
-    /// - 後: ディレクトリの中身
-    /// - 変える: self.nodes
-    /// - 失敗: 何も変えない
     fn directory_mut(&mut self, id: NodeId) -> Answer<&mut Directory> {
         match &mut self.node_mut(id)?.body {
             Body::Directory(directory) => Ok(directory),
@@ -271,19 +213,11 @@ impl Tree {
     }
 
     /// ディレクトリか。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の食い違い
-    /// - 後: ディレクトリなら真
     pub(crate) fn is_directory(&self, id: NodeId) -> Answer<bool> {
         Ok(matches!(self.node(id)?.body, Body::Directory(_)))
     }
 
     /// ものの種類。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の食い違い
-    /// - 後: 中身の種類
     pub(crate) fn kind(&self, id: NodeId) -> Answer<Kind> {
         Ok(match self.node(id)?.body {
             Body::File => Kind::File,
@@ -293,22 +227,11 @@ impl Tree {
     }
 
     /// 名前を失ったか (使われているので残っているもの)。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の食い違い
-    /// - 後: 指す名前が無ければ真
     pub(crate) fn is_nameless(&self, id: NodeId) -> Answer<bool> {
         Ok(self.node(id)?.names == 0)
     }
 
     /// `who` が `want` の全てをしてよいか。
-    ///
-    /// # 契約
-    /// - 拒む: してよくなければ `Refusal::Denied`、特権の利用者なら `Failure::Unmeasured`
-    /// - 後: 持ち主なら持ち主の、グループが同じならグループの、他なら残りの権限が `want` を含む
-    ///
-    /// 篩型で絞らない: 権限はどの値でも
-    #[flux_rs::spec(fn(&Self, NodeId, Identity, u16) -> Result<(), Failure>)]
     pub(crate) fn permit(&self, id: NodeId, who: Identity, want: u16) -> Answer<()> {
         if who.user == 0 {
             return Err(Failure::Unmeasured(Case::Superuser));
@@ -318,12 +241,6 @@ impl Tree {
     }
 
     /// `start` から名前をたどる。最後の区切りは `end` の通りに扱う。
-    ///
-    /// # 契約
-    /// - 拒む: 途中が無いかディレクトリでない、たどる権限が無い、リンクが多すぎるか、作る名前が `/` で終われば `Refusal`、確かめていない名前なら `Failure::Unmeasured`
-    /// - 後: 最後の区切りと、それを探したディレクトリと、指すもの (無ければ `None`)。Linux なら、たどったリンクは読んだことになる
-    /// - 変える: self
-    /// - 失敗: 変えうる self — Linux で、たどったリンクの読んだ時刻だけ
     #[flux_rs::spec(fn(&mut Self, &Rules, Identity, NodeId, &[u8], End) -> Result<Found, Failure>)]
     pub(crate) fn find(&mut self, rules: &Rules, who: Identity, start: NodeId, path: &[u8], end: End) -> Answer<Found> {
         let mut rest = parts(rules, path)?;
@@ -403,15 +320,6 @@ impl Tree {
     }
 
     /// 名前の導いた、何も無い所に新しいものを置く。
-    ///
-    /// # 契約
-    /// - 前: `at.node` は `None` @caller
-    /// - 拒む: 消されたディレクトリなら `Refusal::NoEntry`、書く権限が無ければ `Refusal::Denied`、名前でなければ `Failure`
-    /// - 後: 新しいものの番号。名前は一つで、ディレクトリなら `..` は入れた所
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 内部の食い違いのときだけ
-    ///
-    /// 篩型で絞らない: 権限はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Rules, Identity, Found, NewBody, u16) -> Result<NodeId, Failure>)]
     pub(crate) fn create(&mut self, rules: &Rules, who: Identity, at: Found, body: NewBody, mode: u16) -> Answer<NodeId> {
         let name = named(at.last, Refusal::Exists)?;
@@ -433,15 +341,6 @@ impl Tree {
     }
 
     /// ディレクトリの空いている名前に、新しいものを置く。
-    ///
-    /// # 契約
-    /// - 前: 名前は空いている @caller
-    /// - 拒む: ディレクトリでなければ `Refusal::NotDirectory`、番号を使い切れば内部の食い違い
-    /// - 後: 新しいものの番号。名前は一つで、ディレクトリなら `..` は入れた所
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 内部の食い違いのときだけ
-    ///
-    /// 篩型で絞らない: 権限はどの値でも
     #[flux_rs::spec(fn(&mut Self, (NodeId, Name), NewBody, Identity, u16) -> Result<NodeId, Failure>)]
     fn add(&mut self, at: (NodeId, Name), body: NewBody, owner: Identity, mode: u16) -> Answer<NodeId> {
         let (at, name) = at;
@@ -466,14 +365,6 @@ impl Tree {
     }
 
     /// 権限を確かめずに、根からの名前 `path` のものを置く。途中に無いディレクトリは、`above` の持つ、誰でもたどれるものを作る。
-    ///
-    /// # 契約
-    /// - 拒む: 途中がディレクトリでないか、名前が長すぎるか、もう在れば `Refusal`
-    /// - 後: 入れたディレクトリと名前と、新しいものの番号
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 途中のディレクトリを作った後で断る
-    ///
-    /// 篩型で絞らない: 権限はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Rules, &[u8], NewBody, Identity, Identity, u16) -> Result<Program, Failure>)]
     pub(crate) fn plant(&mut self, rules: &Rules, path: &[u8], body: NewBody, above: Identity, owner: Identity, mode: u16) -> Answer<Program> {
         let mut rest = parts(rules, path)?;
@@ -503,43 +394,22 @@ impl Tree {
     }
 
     /// カーネルがプロセスを見せるために作ったものにする。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の食い違い
-    /// - 後: [`Tree::plain`] が断る
-    /// - 変える: self.nodes
-    /// - 失敗: 何も変えない
     pub(crate) fn belong_to_system(&mut self, id: NodeId) -> Answer<()> {
         self.node_mut(id)?.system = true;
         Ok(())
     }
 
     /// カーネルがプロセスを見せるために作ったものでないことを確かめる。
-    ///
-    /// # 契約
-    /// - 拒む: `/proc` の下のものなら、確かめていない使い方として止める
-    /// - 後: 普通に作ったもの
     pub(crate) fn plain(&self, id: NodeId) -> Answer<()> {
         if self.node(id)?.system { Err(Failure::Unmeasured(Case::Processes)) } else { Ok(()) }
     }
 
     /// 動いているプログラム。
-    ///
-    /// # 契約
-    /// - 拒む: まだ始めていなければ `None`
-    /// - 後: 最後に [`Tree::run`] したもの
     pub(crate) const fn program(&self) -> Option<&Program> {
         self.program.as_ref()
     }
 
     /// 動いているプログラムを替え、前のプログラムを使い終える。
-    ///
-    /// # 契約
-    /// - 前: `program` のファイルとディレクトリは木にある @caller
-    /// - 拒む: 内部の食い違い
-    /// - 後: `program` のファイルとディレクトリを使っている。放したファイルの番号を返す (内容は呼ぶ側が捨てる)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 内部の食い違いのときだけ
     pub(crate) fn run(&mut self, program: Program) -> Answer<Option<NodeId>> {
         self.hold(program.node);
         self.hold(program.parent);
@@ -555,7 +425,6 @@ impl Tree {
     /// - 後: 根からの名前 @test(running_programs_match_linux)
     ///
     /// 篩型で絞らない: 数を受け取らない
-    #[flux_rs::spec(fn(&Self) -> Result<Vec<u8>, Failure>)]
     pub(crate) fn program_path(&self) -> Answer<Vec<u8>> {
         let program = self.program.as_ref().ok_or(Failure::Broken("動いているプログラムが無い"))?;
         let mut path = self.way(program.parent, true)?;
@@ -570,20 +439,12 @@ impl Tree {
     }
 
     /// もう一つの名前を付けられるか。
-    ///
-    /// # 契約
-    /// - 拒む: ディレクトリなら `Refusal::NotPermitted`
-    /// - 後: ディレクトリでない
     pub(crate) fn linkable(&self, id: NodeId) -> Answer<()> {
         self.plain(id)?;
         if self.is_directory(id)? { Err(Refusal::NotPermitted.into()) } else { Ok(()) }
     }
 
     /// `parent` に新しい名前を入れてよいか (Linux の順)。
-    ///
-    /// # 契約
-    /// - 拒む: 消されたディレクトリなら `Refusal::NoEntry`、書く権限が無ければ `Refusal::Denied`
-    /// - 後: 入れてよい
     pub(crate) fn enterable(&self, parent: NodeId, who: Identity) -> Answer<()> {
         if self.node(parent)?.names == 0 {
             return Err(Refusal::NoEntry.into());
@@ -592,10 +453,6 @@ impl Tree {
     }
 
     /// `parent` の中の `id` の名前を外してよいか (Linux の順)。
-    ///
-    /// # 契約
-    /// - 拒む: 書く権限が無ければ `Refusal::Denied`、sticky のディレクトリの、どちらの持ち主でもないものなら `Refusal::NotPermitted`
-    /// - 後: 外してよい
     pub(crate) fn removable(&self, parent: NodeId, id: NodeId, who: Identity) -> Answer<()> {
         self.permit(parent, who, WRITE)?;
         let parent = self.node(parent)?;
@@ -604,11 +461,6 @@ impl Tree {
     }
 
     /// 使っている数を増やす。
-    ///
-    /// # 契約
-    /// - 前: `id` は木にある @caller
-    /// - 後: 使っている数が一つ多い
-    /// - 変える: self.nodes
     pub(crate) fn hold(&mut self, id: NodeId) {
         if let Some(node) = self.nodes.get_mut(&id) {
             node.holds = node.holds.saturating_add(1);
@@ -616,12 +468,6 @@ impl Tree {
     }
 
     /// 使い終える。名前も使っているものも無くなれば放し、ディレクトリなら `..` を使い終える。
-    ///
-    /// # 契約
-    /// - 拒む: 使っていないものなら内部の食い違い
-    /// - 後: 使っている数が一つ少ない。放したファイルの番号を返す (内容は呼ぶ側が捨てる)
-    /// - 変える: self.nodes
-    /// - 失敗: 変えうる self.nodes — 内部の食い違いのときだけ
     pub(crate) fn release(&mut self, id: NodeId) -> Answer<Option<NodeId>> {
         let mut at = id;
         loop {
@@ -636,12 +482,6 @@ impl Tree {
     }
 
     /// 名前も使っているものも無ければ放す。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の食い違い
-    /// - 後: 放したものの種類。ディレクトリなら、呼ぶ側が `parent` を使い終える
-    /// - 変える: self.nodes
-    /// - 失敗: 何も変えない
     fn collect(&mut self, id: NodeId) -> Answer<Collected> {
         let node = self.node(id)?;
         if node.names != 0 || node.holds != 0 {
@@ -657,14 +497,6 @@ impl Tree {
     }
 
     /// 権限を変える。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の食い違い
-    /// - 後: 権限は `mode`
-    /// - 変える: self.nodes
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 権限はどの値でも
     #[flux_rs::spec(fn(&mut Self, NodeId, u16) -> Result<(), Failure>)]
     pub(crate) fn set_mode(&mut self, id: NodeId, mode: u16) -> Answer<()> {
         self.node_mut(id)?.mode = mode;
@@ -687,13 +519,6 @@ impl Tree {
     }
 
     /// `stat` の示すもの。`content` は、ファイルならその内容の長さ、`held` はそれを置いている所の大きさ。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の食い違い
-    /// - 後: 種類・権限・リンク数・持ち主・大きさ
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
-    #[flux_rs::spec(fn(&Self, &Rules, NodeId, u64, u64) -> Result<Stat, Failure>)]
     pub(crate) fn stat(&self, rules: &Rules, id: NodeId, content: u64, held: u64) -> Answer<Stat> {
         self.plain(id)?;
         let node = self.node(id)?;
@@ -721,13 +546,6 @@ impl Tree {
     }
 
     /// 木が、名前・使っているもの・`..` について合っているかを確かめる。`users` は木の外で使っているものの全て。
-    ///
-    /// # 契約
-    /// - 拒む: 合わない所があれば `Failure::Broken`
-    /// - 後: どのものも、名前の数と使っている数が合い、名前か使っているものがある。名前のあるディレクトリは根の下にある
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (無ければ食い違い)
-    #[flux_rs::spec(fn(&Self, &[NodeId]) -> Result<(), Failure>)]
     pub(crate) fn audit(&self, users: &[NodeId]) -> Answer<()> {
         let mut names = BTreeMap::from([(Tree::ROOT, 1_u64)]);
         let mut holds: BTreeMap<NodeId, u64> = BTreeMap::new();
@@ -796,12 +614,6 @@ enum Collected {
 }
 
 /// 数えを一つ増やす。
-///
-/// # 契約
-/// - 後: `id` の数が一つ多い
-/// - 変える: counts
-///
-/// 篩型で絞らない: 番号はどの値でも
 #[flux_rs::spec(fn(&mut BTreeMap<NodeId, u64>, NodeId))]
 fn count(counts: &mut BTreeMap<NodeId, u64>, id: NodeId) {
     let count = counts.entry(id).or_default();
@@ -809,22 +621,11 @@ fn count(counts: &mut BTreeMap<NodeId, u64>, id: NodeId) {
 }
 
 /// 長さを 64 ビットの数にする。
-///
-/// # 契約
-/// - 拒む: 64 ビットに収まらなければ内部の食い違い
-/// - 後: 同じ長さ
-///
-/// 篩型で絞らない: 長さはどの値でも
-#[flux_rs::spec(fn(usize) -> Result<u64, Failure>)]
 pub(crate) fn length(len: usize) -> Answer<u64> {
     u64::try_from(len).map_err(|_| Failure::Broken("長さが 64 ビットに収まらない"))
 }
 
 /// 最後の区切りの名前。`.` と `..` なら `dots` で断る。
-///
-/// # 契約
-/// - 拒む: `.` か `..` なら `dots`、根そのものなら `Failure::Unmeasured`
-/// - 後: 名前
 pub(crate) fn named(last: Last, dots: Refusal) -> Answer<Name> {
     match last {
         Last::Named(name) => Ok(name),
@@ -841,7 +642,6 @@ pub(crate) fn named(last: Last, dots: Refusal) -> Answer<Name> {
 /// - 後: 持ち主、グループ、残りのうち、初めに当てはまる三ビット @kani(the_first_class_that_fits_decides)
 ///
 /// 篩型で絞らない: 権限はどの値でも
-#[flux_rs::spec(fn(u16, Identity, Identity) -> u16)]
 pub(crate) const fn granted(mode: u16, owner: Identity, who: Identity) -> u16 {
     let class = if owner.user == who.user {
         mode >> 6

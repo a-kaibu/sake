@@ -4,6 +4,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::{Color, Coord, GpImage};
 use crate::win::ctx::Ctx;
 use crate::win::env::abi;
 use crate::win::gdiplus::Gdiplus;
@@ -48,17 +49,17 @@ fn pixel_bytes(ctx: &mut Ctx<'_, '_, Gdiplus>, plane: &Plane, (x, y): (u32, u32)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn get_pixel(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, x, y, out): (u32, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Coord, Coord, Va)) -> Result<Reply, End>)]
+fn get_pixel(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, x, y, out): (GpImage, Coord, Coord, Va)) -> Result<Reply, End> {
     if out.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let (plane, palette) = match sheet::held_sheet(ctx, "GdipBitmapGetPixel", bitmap)? {
+    let (plane, palette) = match sheet::held_sheet(ctx, "GdipBitmapGetPixel", bitmap.0)? {
         Ok(sheet) if sheet.loan.is_some() => return Ok(sheet.busy.reply()),
         Ok(sheet) => (sheet.plane, if sheet.plane.format.indexed() { sheet.palette.clone() } else { Palette::default() }),
         Err(status) => return Ok(status.reply()),
     };
-    let (_, index, bytes) = match pixel_bytes(ctx, &plane, (x, y))? {
+    let (_, index, bytes) = match pixel_bytes(ctx, &plane, (x.0.cast_unsigned(), y.0.cast_unsigned()))? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
@@ -77,9 +78,9 @@ fn get_pixel(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, x, y, out): (u32, u32, u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn put_pixel(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, x, y, color): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let key = match sheet::sole_sheet(ctx, "GdipBitmapSetPixel", bitmap)? {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Coord, Coord, Color)) -> Result<Reply, End>)]
+fn put_pixel(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, x, y, color): (GpImage, Coord, Coord, Color)) -> Result<Reply, End> {
+    let key = match sheet::sole_sheet(ctx, "GdipBitmapSetPixel", bitmap.0)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
@@ -88,8 +89,8 @@ fn put_pixel(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, x, y, color): (u32, u32, u
         return Ok(sheet.busy.reply());
     }
     let plane = sheet.plane;
-    let Some(value) = convert::value_of(plane.format, color.to_le_bytes(), |color| sheet.palette.nearest(plane.format, color)) else { return Ok(Status::InvalidParameter.reply()) };
-    let (at, index, mut bytes) = match pixel_bytes(ctx, &plane, (x, y))? {
+    let Some(value) = convert::value_of(plane.format, color.0.to_le_bytes(), |color| sheet.palette.nearest(plane.format, color)) else { return Ok(Status::InvalidParameter.reply()) };
+    let (at, index, mut bytes) = match pixel_bytes(ctx, &plane, (x.0.cast_unsigned(), y.0.cast_unsigned()))? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };

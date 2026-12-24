@@ -47,7 +47,6 @@ impl Stop {
     /// - 後: 触れられない番地の例外の答え @test(sake::guests x3dscene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(Stop, &str) -> Result<Reply, End>)]
     pub(super) fn reply(self, api: &'static str) -> Result<Reply, End> {
         match self {
             Stop::End(end) => Err(end),
@@ -71,27 +70,16 @@ pub(super) struct Work<'c, 'w, 'e, D: DllState> {
 
 impl<'c, 'w, 'e, D: DllState> Work<'c, 'w, 'e, D> {
     /// 作り `build` の DLL の、環境 `floats` での計算。
-    ///
-    /// # 契約
-    /// - 後: 旗の無い計算
-    /// - 変える: ctx
     pub(super) fn new(ctx: &'c mut Ctx<'w, 'e, D>, build: Build, floats: Floats) -> Self {
         Work { ctx, build, floats, seen: Raised::default() }
     }
 
     /// 集めた旗。
-    ///
-    /// # 契約
-    /// - 後: [`Work::note`] と [`Work::write`] に渡った旗を全て合わせたもの
     pub(super) const fn seen(&self) -> Raised {
         self.seen
     }
 
     /// 旗 `raised` を集める。
-    ///
-    /// # 契約
-    /// - 後: 集めた旗に `raised` を足した
-    /// - 変える: self.seen
     pub(super) const fn note(&mut self, raised: Raised) {
         self.seen = self.seen.with(raised);
     }

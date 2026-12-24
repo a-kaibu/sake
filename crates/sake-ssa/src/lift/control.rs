@@ -168,9 +168,7 @@ impl Exec<'_> {
         self.set_part(high, product_high);
     }
 
-    /// # 契約
-    /// - 後: 分岐の行き先 `target` の値 (間接なら命令の前の状態から読む)
-    /// - 変える: self.b
+    /// 分岐の行き先 `target` の値 (間接なら命令の前の状態から読む)。
     fn target(&mut self, target: Target) -> Value {
         match target {
             Target::Direct(addr) => self.b.c(addr),
@@ -260,9 +258,7 @@ impl Exec<'_> {
         })
     }
 
-    /// # 契約
-    /// - 後: LOOP の形 `kind` の分岐が成り立つか (0 か 1)。JECXZ 以外は ECX (16 ビットの番地なら CX) を一つ減らす
-    /// - 変える: self.b, self.next
+    /// LOOP の形 `kind` の分岐が成り立つか (0 か 1)。JECXZ 以外は ECX (16 ビットの番地なら CX) を一つ減らす。
     fn loop_taken(&mut self, kind: LoopKind, addr: AddrSize) -> Value {
         let counter = addr.reg(Reg::Ecx);
         let ecx = self.old_part(counter);

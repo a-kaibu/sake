@@ -2,9 +2,11 @@
 //!
 //! 規則は全て Windows 実機 (guest/iconinfo.golden) で測った。白黒のカーソルは AND の面の下に XOR の面を続けた高さ二倍の
 //! hbmMask だけで、hbmColor は NULL。色のカーソルは AND の面の hbmMask と、上の 8 ビットが 0 の 32 ビットの hbmColor。
+//! アルファを持つカーソル (guest/d3d8cursor.golden) の hbmColor は、画素のアルファも持つ。
 //! 呼ぶたびに別のビットマップで、消すのは呼び出し側。矢印 (IDC_ARROW) の色の面は Windows の絵なので大きさだけを持ち、
 //! 画素に触れる関数は gdi32 が止める ([`crate::win::gdi32::Bitmap::Artwork`])。
 
+use crate::win::args::Hicon;
 use super::User;
 use super::cursor::{ARROW, Cursor, Hcursor, Xor};
 use crate::end::End;
@@ -55,8 +57,8 @@ const ARROW_MASK: [[u8; 4]; 19] = [
 enum Colors {
     /// 白黒のカーソル: hbmColor は NULL。
     None,
-    /// 色の面の画素。
-    Drawn(Vec<Rgb>),
+    /// 色の面の画素と、アルファを持つカーソルなら各画素の上の 8 ビット。
+    Drawn(Pixels),
     /// Windows の絵。
     Artwork,
 }
@@ -80,7 +82,6 @@ struct Planes {
 /// - 後: 行の中では上のビットから左の画素。面の中の別の画素は別のビット @kani(user_icon_plane_bit)
 ///
 /// 篩型で絞らない: 位置はどの値でも (あふれは飽和)
-#[flux_rs::spec(fn(u32, u32, u32) -> (u32, u32))]
 const fn plane_bit(width: u32, x: u32, y: u32) -> (u32, u32) {
     let row = (width.saturating_add(15) / 16).saturating_mul(2);
     (y.saturating_mul(row).saturating_add(x / 8), 7u32.saturating_sub(x % 8))
@@ -92,7 +93,6 @@ const fn plane_bit(width: u32, x: u32, y: u32) -> (u32, u32) {
 /// - 後: 上の行から並べた幅 × 高さの色 (面に無いバイトは 0) @test(planes_expand_from_the_top_bit)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], (u32, u32)) -> Vec<Rgb>)]
 fn expanded(plane: &[u8], (width, height): (u32, u32)) -> Vec<Rgb> {
     let mut colors = Vec::new();
     for y in 0..height {
@@ -106,13 +106,25 @@ fn expanded(plane: &[u8], (width, height): (u32, u32)) -> Vec<Rgb> {
     colors
 }
 
+/// 画素 `texels` (上の 8 ビットの下に赤・緑・青) の色。
+///
+/// # 契約
+/// - 後: 画素の順の色 @test(a_mono_cursor_stacks_its_planes)
+///
+/// 篩型で絞らない: 画素はどの値でも
+fn tinted(texels: &[u32]) -> Vec<Rgb> {
+    texels.iter().map(|texel| {
+        let [blue, green, red, _] = texel.to_le_bytes();
+        Rgb { red, green, blue }
+    }).collect()
+}
+
 /// 作ったカーソル `cursor` の写し。
 ///
 /// # 契約
-/// - 後: 白黒は AND の画素の後に XOR の画素、色のカーソルは AND の画素と色 @test(sake::guests iconinfo::the_default_host_matches_windows) @test(a_mono_cursor_stacks_its_planes)
+/// - 後: 白黒は AND の画素の後に XOR の画素、色のカーソルは AND の画素と色。アルファを持つカーソルの色は上の 8 ビットも持つ @test(sake::guests d3d8cursor::the_default_host_matches_windows) @test(sake::guests iconinfo::the_default_host_matches_windows) @test(a_mono_cursor_stacks_its_planes)
 ///
 /// 篩型で絞らない: 面の長さは作ったときに確かめてある (写すだけ)
-#[flux_rs::spec(fn(&Cursor) -> Planes)]
 fn planes_of(cursor: &Cursor) -> Planes {
     let mut mask = expanded(&cursor.and, cursor.size);
     let colors = match &cursor.xor {
@@ -120,10 +132,8 @@ fn planes_of(cursor: &Cursor) -> Planes {
             mask.extend(expanded(xor, cursor.size));
             Colors::None
         }
-        Xor::Color(xor) => Colors::Drawn(xor.iter().map(|color| {
-            let [blue, green, red, _] = color.to_le_bytes();
-            Rgb { red, green, blue }
-        }).collect()),
+        Xor::Color(texels) => Colors::Drawn(Pixels { colors: tinted(texels), spare: None }),
+        Xor::Solid(texels) => Colors::Drawn(Pixels { colors: tinted(texels), spare: Some(texels.iter().map(|texel| texel.to_be_bytes()[0]).collect()) }),
     };
     Planes { hot: cursor.hot, size: cursor.size, mask, colors }
 }
@@ -134,7 +144,6 @@ fn planes_of(cursor: &Cursor) -> Planes {
 /// - 後: 熱点 (0, 0)、32x32 の AND の画素、Windows の絵の色の面 @test(sake::guests iconinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数は無い
-#[flux_rs::spec(fn() -> Planes)]
 fn arrow() -> Planes {
     let mut plane = ARROW_MASK.concat();
     plane.resize(host_len(ARROW_SIDE * ARROW_SIDE / 8), 0xFF);
@@ -148,7 +157,6 @@ fn arrow() -> Planes {
 /// - 後: 作ったカーソルか資源のカーソルか矢印ならその写し、無いハンドルなら `None` @test(sake::guests iconinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hcursor) -> Result<Option<Planes>, User32Case>)]
 fn copied(user: &User, handle: Hcursor) -> Result<Option<Planes>, User32Case> {
     if user.cursors.doomed.contains(&handle) {
         return Err(User32Case::UncreatedOrDyingCursor);
@@ -159,24 +167,17 @@ fn copied(user: &User, handle: Hcursor) -> Result<Option<Planes>, User32Case> {
     if handle.0 == super::icons::system_cursor(IDC_ARROW) {
         return Ok(Some(arrow()));
     }
-    if handle == ARROW || super::icons::is_shared(handle) || user.cursors.undrawn(handle) {
+    if handle == ARROW || super::icons::is_shared(handle) || user.cursors.undrawn(handle) || super::title_icons::made(user, handle) {
         return Err(User32Case::SystemCursorPlanes);
     }
     Ok(None)
 }
 
-/// # 契約
-/// - 拒む: [`copied`] の拒むハンドル、書けない ICONINFO、尽きたオブジェクトなら `End`
-/// - 後: ICONINFO にカーソルの印 (0)、熱点、新しい hbmMask と hbmColor (白黒のカーソルは NULL) を書いて TRUE。最後のエラーは変えない。無いハンドルは何も書かずに ERROR_INVALID_CURSOR_HANDLE で FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ビットマップを作った後で ICONINFO に書けずに止まる
-/// - 順序: ビットマップを作ってから ICONINFO を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_icon_info(ctx: &mut Ctx<'_, '_, User>, (icon, info): (u32, u32)) -> Result<Reply, End> {
+/// ICONINFO にカーソルの印 (0)、熱点、新しい hbmMask と hbmColor (白黒のカーソルは NULL) を書いて TRUE。最後のエラーは変えない。無いハンドルは何も書かずに ERROR_INVALID_CURSOR_HANDLE で FALSE。
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hicon, Va)) -> Result<Reply, End>)]
+fn get_icon_info(ctx: &mut Ctx<'_, '_, User>, (icon, info): (Hicon, Va)) -> Result<Reply, End> {
     const API: &str = "GetIconInfo";
-    let Some(planes) = copied(ctx.dll(), Hcursor(icon)).map_err(|case| unsupported(API, case))? else {
+    let Some(planes) = copied(ctx.dll(), Hcursor(icon.0)).map_err(|case| unsupported(API, case))? else {
         return ctx.fail(WinError::INVALID_CURSOR_HANDLE, FALSE);
     };
     let (width, height) = planes.size;
@@ -184,12 +185,12 @@ fn get_icon_info(ctx: &mut Ctx<'_, '_, User>, (icon, info): (u32, u32)) -> Resul
     let mask = super::needs::mono_bitmap(ctx, width, tall, planes.mask)?;
     let color = match planes.colors {
         Colors::None => 0,
-        Colors::Drawn(colors) => super::needs::packed_bitmap(ctx, width, height, Pixels { colors, spare: None })?,
+        Colors::Drawn(pixels) => super::needs::packed_bitmap(ctx, width, height, pixels)?,
         Colors::Artwork => super::needs::artwork_bitmap(ctx, width, height)?,
     };
     let words = [0, planes.hot.0.cast_unsigned(), planes.hot.1.cast_unsigned(), mask, color];
     let bytes: Vec<u8> = le_bytes(&words);
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(info), &bytes).or_unsupported(API, User32Case::UnwritableOut)?;
+    abi::write_bytes(ctx.core().process, ctx.env(), info, &bytes).or_unsupported(API, User32Case::UnwritableOut)?;
     Ok(Reply::Return(TRUE))
 }
 

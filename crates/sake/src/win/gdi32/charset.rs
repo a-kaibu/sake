@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Flags, Param};
 use super::Gdi;
 use crate::end::End;
 use crate::guest::Va;
@@ -62,7 +63,6 @@ pub(super) enum Key {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 鍵はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Key) -> Option<Set>)]
 pub(super) fn set_of(key: Key) -> Option<Set> {
     for (charset, page, bits) in CHARSETS {
         let same = match key {
@@ -84,7 +84,6 @@ pub(super) fn set_of(key: Key) -> Option<Set> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 語はどの値でも
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn oem_bits(bits: u32) -> u32 {
     if bits >= 0x1_0000 { bits } else { OEM_BITS }
 }
@@ -107,7 +106,6 @@ pub(super) enum Place {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号はどの値でも (測っていない番号は `Unmeasured`)
-#[flux_rs::spec(fn(u32, CodePage) -> Place)]
 pub(super) fn place(locale: u32, pages: CodePage) -> Place {
     let [low, high, sort, top] = locale.to_le_bytes();
     let primary = u16::from_le_bytes([low, high]) & 0x3FF;
@@ -134,25 +132,25 @@ pub(super) fn place(locale: u32, pages: CodePage) -> Place {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn translate_charset_info(ctx: &mut Ctx<'_, '_, Gdi>, (source, info, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Param, Va, Flags)) -> Result<Reply, End>)]
+fn translate_charset_info(ctx: &mut Ctx<'_, '_, Gdi>, (source, info, flags): (Param, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "TranslateCharsetInfo";
-    let found = match flags {
-        SOURCE_CHARSET => set_of(Key::Charset(source & 0xFFFF)),
-        SOURCE_CODEPAGE => set_of(Key::Page(source)),
-        SOURCE_SIGNATURE if source == 0 => None,
+    let found = match flags.0 {
+        SOURCE_CHARSET => set_of(Key::Charset(source.0 & 0xFFFF)),
+        SOURCE_CODEPAGE => set_of(Key::Page(source.0)),
+        SOURCE_SIGNATURE if source.0 == 0 => None,
         SOURCE_SIGNATURE => {
-            let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(source), 4).or_unsupported(API, Gdi32Case::UnreadableSignature)?;
+            let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(source.0), 4).or_unsupported(API, Gdi32Case::UnreadableSignature)?;
             bytes.first_chunk::<4>().and_then(|word| set_of(Key::Bits(u32::from_le_bytes(*word))))
         }
-        SOURCE_LOCALE => match place(source, ctx.core().code_page) {
+        SOURCE_LOCALE => match place(source.0, ctx.core().code_page) {
             Place::Page(page) => set_of(Key::Page(page)).map(|set| Set { bits: [set.bits[0], oem_bits(set.bits[0])], ..set }),
             Place::Unknown => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
             Place::Unmeasured => return Err(unsupported(API, Gdi32Case::UnmeasuredLocale)),
         },
         _ => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     };
-    let Some(set) = found.filter(|_| info != 0) else {
+    let Some(set) = found.filter(|_| info.get() != 0) else {
         return Ok(Reply::Return(FALSE));
     };
     let words = [set.charset, set.page, 0, 0, 0, 0, set.bits[0], set.bits[1]];
@@ -160,6 +158,6 @@ fn translate_charset_info(ctx: &mut Ctx<'_, '_, Gdi>, (source, info, flags): (u3
     for word in words {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(info), &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
+    abi::write_bytes(ctx.core().process, ctx.env(), info, &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(TRUE))
 }

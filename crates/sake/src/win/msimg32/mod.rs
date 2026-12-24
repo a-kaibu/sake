@@ -10,17 +10,7 @@ mod needs;
 #[derive(Debug, Default)]
 pub struct Msimg32;
 
-impl crate::win::ctx::DllState for Msimg32 {
-    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
-        (&mut win.msimg32, &mut win.core)
-    }
-
-    fn of(win: &crate::win::Windows) -> &Self {
-        &win.msimg32
-    }
-}
-
-/// この DLL の関数の表 ([`crate::win::api::Dll::Msimg32`] の [`crate::win::api::Dll::tables`])。win/msimg32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+/// この DLL の関数の表 ([`crate::win::api::Dll::Msimg32`] の [`crate::win::api::Dll::tables`])。win/msimg32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &blend::APIS,
 ];

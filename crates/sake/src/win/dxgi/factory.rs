@@ -1,5 +1,6 @@
 //! dxgi.dll の関数 (CreateDXGIFactory・CreateDXGIFactory1)。
 
+use crate::guest::Va;
 use super::object::{Kind, hand_out, place, release};
 use super::Dxgi;
 use crate::end::End;
@@ -22,8 +23,8 @@ pub static APIS: [Api; 2] = [
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, bool, (u32, u32)) -> Result<Reply, End>)]
-fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, first: bool, (iid, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, bool, (Va, Va)) -> Result<Reply, End>)]
+fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, first: bool, (iid, out): (Va, Va)) -> Result<Reply, End> {
     let id = place(ctx.dll_mut(), Kind::Factory { first }, Vec::new(), Vec::new())?;
     ctx.dll_mut().retain(id)?;
     ctx.parts().1.deeds.mark(crate::win::companions::Deed::Factory);
@@ -41,8 +42,8 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, first: bool, (iid, out
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-fn create_dxgi_factory(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (Va, Va)) -> Result<Reply, End>)]
+fn create_dxgi_factory(ctx: &mut Ctx<'_, '_, Dxgi>, args: (Va, Va)) -> Result<Reply, End> {
     create(ctx, "CreateDXGIFactory", false, args)
 }
 
@@ -55,7 +56,7 @@ fn create_dxgi_factory(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32)) -> Result<
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
-fn create_dxgi_factory1(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (Va, Va)) -> Result<Reply, End>)]
+fn create_dxgi_factory1(ctx: &mut Ctx<'_, '_, Dxgi>, args: (Va, Va)) -> Result<Reply, End> {
     create(ctx, "CreateDXGIFactory1", true, args)
 }

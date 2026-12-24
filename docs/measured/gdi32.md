@@ -137,6 +137,8 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 
 - MS Shell Dlg 2 は Tahoma に置き換わる (8 ポイントは高さ 13・上 11、ダイアログの基準の単位 6x13)。機械に無い書体は、文字集合 0 なら
   Arial になる。Tahoma に無い文字の繋ぎの先の最初は MS UI Gothic
+- 日本語版 (932、guest/dlgpitch.ja-golden、808、2026-12-22、体験版 2061): 論理フォントの lfPitchAndFamily は、DIALOGEX で面の名前を
+  書けば等幅 0x31・可変 0x32、古い DIALOG は 0。DS_SHELLFONT は関わらない。名前は書いた綴り (英語か日本語) のまま
 - 無い書体を名指すダイアログは System の書体で作る (ダイアログの基準の単位は 8x18)
 
 ## テキスト計測 (gditext.golden で確定)
@@ -185,7 +187,6 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - TextOutA/ExtTextOutA のメモリフォント描画、高さ 0 の既定の大きさ、cmap の形式 12 の抜け、合成斜体のドロップアウト、GetGlyphOutlineA (GGO_BITMAP) は実装済みで三者一致。
 - 高さ 0 は em の高さ 18。どの upm でも ppem は 18 で、tmHeight は上がりと下がりをそれぞれ丸めて足す (セルを丸めるのではない)。
 - GetGlyphOutlineA: MAT2 が NULL だと実機は GDI_ERROR。FIXED (16.16) の単位行列 {0x10000, 0, 0, 0x10000} が要る。黒い箱は上がりと下がりの範囲の行、ビットマップは上から下で行は DWORD 揃え、原点は (x0, 範囲の最後の行+1)。
-- 罠: apis.toml の挿入は最初の `[[api]]` の前に書くと散文ヘッダを壊す — エントリは名前順で最初の実エントリの前に。
 - 罠: LOGFONT の負の高さは u32 のビット列 — `i32::from_le_bytes(v.to_le_bytes())` でビットキャストする (try_from は失敗する)。
 - 罠: sake-testkit のビルドのハッシュのディレクトリはソースが変わると変わる。決め打ちのパスで exe を写すと古いバイナリで測定してしまう。mtime で最新を選ぶこと。
 - memfont の文字は ASCII (0x20-0x7E) と SHIFTJIS_CHARSET の cp932 に対応。cp932 は cmap の advance を使い、不正な単位は置き換え文字の幅、GetCharWidth32A の 16 bit 番号は lead byte が上位バイト。ExtentEx の累積幅はバイト番号で 2 バイト文字の両方に同じ幅が入る。cp932 のカバレッジを持つフォントの AddFontMemResourceEx の数は 2。
@@ -198,6 +199,7 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 
 ## 中空のブラシで塗る (guest/hollowfill.golden、808、2026-12-21、体験版 9ecf)
 
+- BitBlt の転送元の DIB の外に当たる転送先の画素は、ROP (SRCCOPY・SRCINVERT)・DIB の向きによらず変わらない。全部が外でも TRUE で、最後のエラーは変えない (bltedge.golden)。
 - FillRect は 1、PatBlt と BitBlt は、パターンを使う ROP なら何も描かずに TRUE。最後のエラーは変えない。パターンを使わない ROP は普段どおり描く。
 - 三項の ROP の 256 の番号の全てを BitBlt で、転送元を使わない番号を PatBlt で確かめた。
 
@@ -208,6 +210,7 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 
 ## 写像の形・中間調のパレット・DIB_PAL_COLORS の DIB セクション (guest/mapmode.golden・halftone.golden・dibpal.golden、808、2026-12-20)
 
+- SetGraphicsMode(GM_COMPATIBLE) は前の形 1 を返し、最後のエラーを変えない。0・3・0xFFFFFFFF は 0 と ERROR_INVALID_PARAMETER (87) で形を変えない。NULL の DC は SetGraphicsMode が 0 と 87、GetGraphicsMode が 0 で最後のエラーを変えない。画面の DC とメモリの DC で同じ (gfxmode.golden)。
 - SetMapMode(MM_TEXT) は前の形 1 を返す。形 0 と 9 は 0 で、形も最後のエラーも変えない (画面の DC と互換のメモリの DC で同じ)。NULL の DC は SetMapMode・GetMapMode とも 0 と ERROR_INVALID_PARAMETER (87。他の属性の関数の 6 と違う)。形 2 から 8 は測っていない。
 - CreateHalftonePalette は画面の DC と NULL で同じ 256 項目 (GetObjectA は 2 を返して数 0x100)。0 から 9 と 246 から 255 は旗 0 の既定の 20 色、他は旗 PC_NOCOLLAPSE (4)。最後のエラーは変えない。
 - CreateDIBSection の DIB_PAL_COLORS は 16・24・32 ビット (色表は無い) なら DIB_RGB_COLORS と同じに作る。使い方 2 は *ppvBits へ NULL を書き、ERROR_INVALID_PARAMETER で NULL。
@@ -218,7 +221,7 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - 「メイリオ」の EnumFontFamiliesExW は「ＭＳ ゴシック」と同じ文字集合の並びで呼び戻す (0x80・0x88・0x86・0 は一回ずつ、DEFAULT_CHARSET は七回)。
 - OS/2 の usLastCharIndex が 0xFFFF の「メイリオ」の tmLastChar は、文字の対応 (cmap) にある BMP の最後の文字 (0xFFEE)。0xFFFF のままにはならない。
 - 高さ 120 と 140 の「ＭＳ ゴシック」も、8 ビットの DIB では命令で升目へ合わせた輪郭を平滑化せずに描く。半角の文字列の GetTextExtentPoint32W の後の最後のエラーは走るたびに 0 か元の値のどちらかになるので、golden に入れない。
-- 808 の meiryo.ttc は 6.52 で、scripts/ci/fonts.sh の取り寄せる 6.51 と、寸法・輪郭・命令の表は同じ (違うのは head・name・cmap・DSIG)。
+- 808 の meiryo.ttc は 6.52 で、`sake-ci fonts` の取り寄せる 6.51 と、寸法・輪郭・命令の表は同じ (違うのは head・name・cmap・DSIG)。
 
 ## 大きさと幅を変えた字の形 (guest/glyphsizes.golden・glyphlarge.golden・glyphwidths.golden・glyphwhole.golden・glyphdense.golden・guest/glyphbold.ja-golden、808、2026-12-21、体験版 e155)
 

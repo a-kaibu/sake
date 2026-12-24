@@ -43,7 +43,6 @@ impl File {
     /// - 後: 欄の順の語の状態 (wErrorRet・予約・hmmio は捨てる) @kani(winmm_mmio_info_words)
     ///
     /// 篩型で絞らない: 語はどの値でも (写すだけ)
-    #[flux_rs::spec(fn([u32; _]) -> File)]
     pub(super) const fn from_words(words: [u32; INFO_WORDS]) -> File {
         let [flags, code, procedure, _, task, size, buffer, next, end_read, end_write, buffer_at, disk_at, first, second, third, _, _, _] = words;
         File { flags, code, procedure, task, size, buffer, next, end_read, end_write, buffer_at, disk_at, info: [first, second, third] }
@@ -55,7 +54,6 @@ impl File {
     /// - 後: 欄の順の語 @kani(winmm_mmio_info_words) @test(sake::guests mmiowrite::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> [u32; _])]
     pub(super) const fn words(&self, handle: u32) -> [u32; INFO_WORDS] {
         let [first, second, third] = self.info;
         [
@@ -84,7 +82,6 @@ impl File {
     /// - 後: 入れ物の先頭の位置に、入れ物の中の位置を足したもの (32 ビットで回る) @kani(winmm_mmio_seek_inside)
     ///
     /// 篩型で絞らない: 欄はどの値でも (回る足し算だけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn position(&self) -> u32 {
         self.buffer_at.wrapping_add(self.next.wrapping_sub(self.buffer))
     }
@@ -142,7 +139,6 @@ impl File {
 /// - 後: `to` が後ろなら差、他は 0 @kani(winmm_mmio_spans)
 ///
 /// 篩型で絞らない: 番地はどの値でも (前なら 0)
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 pub(super) const fn span(from: u32, to: u32) -> u32 {
     to.saturating_sub(from)
 }

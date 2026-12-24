@@ -8,6 +8,7 @@
 //! ERROR_MORE_DATA。ラベル、通し番号、ファイルシステムの順に進み、入れ物が足りなければそこで ERROR_BAD_LENGTH で止まる。A 版は
 //! 文字を終わりにまとめて書くので、途中で止まればラベルも書かない。
 
+use crate::win::args::DataLength;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api};
@@ -69,7 +70,6 @@ pub(super) struct Written {
 ///
 /// # 契約
 /// - 後: 使えない大きさがあれば何も書かずに ERROR_MORE_DATA。ラベルが足りなければ何も書かずに ERROR_BAD_LENGTH。ファイルシステムの名前が足りなければ、通し番号と (W 版だけ) ラベルを書いて ERROR_BAD_LENGTH。他は全て書く @kani(volume_information_writes) @test(sake::guests volinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Chars, Room, Room) -> Written)]
 pub(super) const fn writes(chars: Chars, label: Room, system: Room) -> Written {
     const NOTHING: Written = Written { label: false, serial: false, system: false, error: None };
     match (label, system) {
@@ -85,7 +85,6 @@ pub(super) const fn writes(chars: Chars, label: Room, system: Room) -> Written {
 /// # 契約
 /// - 拒む: なし
 /// - 後: 根の形か区切りで終わる名前で C: の根を指せば `None`。空の名前・C: でないドライブ・途中の無い名前は ERROR_PATH_NOT_FOUND、区切りで終わらない名前と使えない名前は ERROR_INVALID_NAME、根でないディレクトリは ERROR_DIR_NOT_ROOT、ファイルは ERROR_DIRECTORY、無い名前は ERROR_FILE_NOT_FOUND @kani(drive_root_forms) @test(sake::guests volinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Place) -> Option<WinError>)]
 pub(super) const fn refusal(place: Place) -> Option<WinError> {
     match (place.closed, place.target) {
         (_, Target::Empty) | (true, Target::OtherDrive | Target::NoPath) => Some(WinError::PATH_NOT_FOUND),
@@ -103,7 +102,6 @@ pub(super) const fn refusal(place: Place) -> Option<WinError> {
 /// - 後: A 版は文字ごとに 1 バイト、W 版は 2 バイト @test(sake::guests volinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&[u8], Chars) -> Vec<u8>)]
 fn spelled(text: &[u8], chars: Chars) -> Vec<u8> {
     let mut bytes = Vec::new();
     for byte in text.iter().chain(&[0]) {
@@ -123,7 +121,6 @@ fn spelled(text: &[u8], chars: Chars) -> Vec<u8> {
 /// - 後: 入れ物が無ければ大きさを見ずに `Enough`。`least` より小さければ `Unusable`、終わりの 0 まで入らなければ `Short` @kani(volume_information_rooms) @test(sake::guests volinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(bool, u32, u32, u32) -> Room)]
 pub(super) const fn room(given: bool, size: u32, least: u32, length: u32) -> Room {
     if !given {
         Room::Enough
@@ -145,12 +142,12 @@ pub(super) const fn room(given: bool, size: u32, least: u32, length: u32) -> Roo
 /// - 失敗: 変えうる ctx — 名前を読むか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Va, u32, Va, Va, Va, Va, u32)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_volume_information(
     ctx: &mut Ctx<'_, '_, Kernel32>,
     api: &'static str,
     chars: Chars,
-    (root, label, label_size, serial, longest, flags, system, system_size): (Va, Va, u32, Va, Va, Va, Va, u32),
+    (root, label, label_size, serial, longest, flags, system, system_size): (Va, Va, DataLength, Va, Va, Va, Va, DataLength),
 ) -> Result<Reply, End> {
     match look(ctx, api, root, chars)? {
         Ok(place) => {
@@ -161,7 +158,7 @@ fn get_volume_information(
         Err(reply) => return Ok(reply),
     }
     let length = |text: &[u8]| u32::try_from(text.len()).map_err(|_| state("ボリュームの文字の長さ"));
-    let written = writes(chars, room(label.get() != 0, label_size, LEAST_LABEL, length(LABEL)?), room(system.get() != 0, system_size, LEAST_SYSTEM, length(SYSTEM)?));
+    let written = writes(chars, room(label.get() != 0, label_size.0, LEAST_LABEL, length(LABEL)?), room(system.get() != 0, system_size.0, LEAST_SYSTEM, length(SYSTEM)?));
     let outputs = [
         (written.label, label, spelled(LABEL, chars)),
         (written.serial, serial, SERIAL.to_le_bytes().to_vec()),
@@ -187,8 +184,8 @@ fn get_volume_information(
 /// - 失敗: 変えうる ctx — `get_volume_information` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, u32, Va, Va, Va, Va, u32)) -> Result<Reply, End>)]
-fn get_volume_information_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, u32, Va, Va, Va, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_volume_information_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End> {
     get_volume_information(ctx, "GetVolumeInformationA", Chars::Ansi, args)
 }
 
@@ -199,7 +196,7 @@ fn get_volume_information_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, u32,
 /// - 失敗: 変えうる ctx — `get_volume_information` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, u32, Va, Va, Va, Va, u32)) -> Result<Reply, End>)]
-fn get_volume_information_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, u32, Va, Va, Va, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_volume_information_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, DataLength, Va, Va, Va, Va, DataLength)) -> Result<Reply, End> {
     get_volume_information(ctx, "GetVolumeInformationW", Chars::Wide, args)
 }

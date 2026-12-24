@@ -18,6 +18,7 @@ mod proofs;
 mod tests;
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
@@ -106,7 +107,6 @@ struct Piece {
 /// - 後: 単位を含む続きの仲間 @test(sake win::shlwapi::find::tests::the_tables_hold_the_measured_classes)
 ///
 /// 篩型で絞らない: 単位はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[ClassRun], u16) -> Option<u16>)]
 fn listed(runs: &[ClassRun], unit: u16) -> Option<u16> {
     let run = runs.get(runs.partition_point(|run| run.to < unit))?;
     let step = unit.checked_sub(run.from)?;
@@ -119,7 +119,6 @@ fn listed(runs: &[ClassRun], unit: u16) -> Option<u16> {
 /// - 後: 日本語の設定は guest/strfoldja.txt と strsameja.txt、英語の設定は guest/strfold0.golden から strfold7.golden と strsame.golden の表の値 (無ければ自分) @test(sake win::shlwapi::find::tests::the_tables_hold_the_measured_classes)
 ///
 /// 篩型で絞らない: 単位はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(CodePage, First, u16) -> u16)]
 fn class(locale: CodePage, first: First, unit: u16) -> u16 {
     let japanese = locale == CodePage::Japanese;
     let same = match first {
@@ -136,7 +135,6 @@ fn class(locale: CodePage, first: First, unit: u16) -> u16 {
 /// - 後: 日本語の設定は guest/strkindja.txt、英語の設定は guest/strkind.golden の表の働き (印は [`mark_group`] の組)、無ければ平ら @test(sake win::shlwapi::find::tests::the_tables_hold_the_measured_classes)
 ///
 /// 篩型で絞らない: 単位はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(CodePage, u16) -> Weight)]
 fn weight(locale: CodePage, unit: u16) -> Weight {
     let kinds: &[KindRun] = match locale {
         CodePage::Japanese => &KINDS_JAPANESE,
@@ -157,7 +155,6 @@ fn weight(locale: CodePage, unit: u16) -> Weight {
 /// - 後: 書いた字 `code` の、単位 `unit` の [`class`]・[`weight`] と、印の前にあるときの種類 [`before`] (日本語の設定だけが漢字を受け継ぐ。値は仲間に直す) @test(sake win::shlwapi::find::tests::marks_follow_the_measured_previous_letters)
 ///
 /// 篩型で絞らない: 単位はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(CodePage, First, u16, u16) -> Letter)]
 fn letter(locale: CodePage, first: First, code: u16, unit: u16) -> Letter {
     let before = match before(unit, locale == CodePage::Japanese) {
         Before::Base(written) => Before::Base(class(locale, first, written)),
@@ -173,7 +170,6 @@ fn letter(locale: CodePage, first: First, code: u16, unit: u16) -> Letter {
 /// - 後: 932 は先頭のバイトと次のバイトで一つの字 (終わりの先頭のバイトは一つで)、他は一バイトずつ。単位は変換できない列を U+30FB に置き換える MultiByteToWideChar の答え @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
 ///
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8], CodePage) -> Option<Vec<Piece>>)]
 fn pieces_of_bytes(bytes: &[u8], code_page: CodePage) -> Option<Vec<Piece>> {
     let mut pieces = Vec::with_capacity(bytes.len());
     let mut at = 0usize;
@@ -204,7 +200,6 @@ fn pieces_of_bytes(bytes: &[u8], code_page: CodePage) -> Option<Vec<Piece>> {
 /// - 後: 一単位が一つの字 @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
 ///
 /// 篩型で絞らない: 列はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&[u16]) -> Vec<Piece>)]
 fn pieces_of_units(units: &[u16]) -> Vec<Piece> {
     units.iter().enumerate().map(|(at, &unit)| Piece { at, code: unit, unit, head: unit, pair: false }).collect()
 }
@@ -226,7 +221,6 @@ enum Found {
 /// - 後: 一字ずつの [`letter`] @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
 ///
 /// 篩型で絞らない: 列はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&[Piece], CodePage, First) -> Vec<Letter>)]
 fn letters(pieces: &[Piece], locale: CodePage, first: First) -> Vec<Letter> {
     pieces.iter().map(|piece| letter(locale, first, piece.code, piece.unit)).collect()
 }
@@ -237,7 +231,6 @@ fn letters(pieces: &[Piece], locale: CodePage, first: First) -> Vec<Letter> {
 /// - 後: 終わりの字の初めの位置と幅の和 (2 バイトの字は 2) @kani(find_window_lengths)
 ///
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[Piece]) -> usize)]
 fn units_of(pieces: &[Piece]) -> usize {
     pieces.last().map_or(0, |piece| piece.at.saturating_add(piece.width()))
 }
@@ -249,7 +242,6 @@ impl Piece {
     /// - 後: 先頭のバイトを上に置いた 2 バイトの字は 2、他は 1 @kani(find_window_lengths)
     ///
     /// 篩型で絞らない: 字はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self) -> usize)]
     const fn width(self) -> usize {
         if self.pair { 2 } else { 1 }
     }
@@ -265,7 +257,6 @@ impl Piece {
 /// - 後: 初めの字が違えば偽。他は、切った列 (途中で切れた字は先頭のバイトだけの字) の [`begins`] @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
 ///
 /// 篩型で絞らない: 列と位置はどの値でも (列の外なら空の列)
-#[flux_rs::spec(fn(&[Piece], usize, &[Letter], usize, First, CodePage) -> Option<bool>)]
 fn begins_at(text: &[Piece], index: usize, sought: &[Letter], len: usize, first: First, locale: CodePage) -> Option<bool> {
     let rest = text.get(index..).unwrap_or_default();
     let (Some(head), Some(wanted)) = (rest.first(), sought.first()) else { return Some(sought.is_empty()) };
@@ -290,7 +281,6 @@ fn begins_at(text: &[Piece], index: usize, sought: &[Letter], len: usize, first:
 /// - 後: 空の `wanted` は、StrStrI なら初めの無視される字の位置 (無ければ無い)、StrStr なら無い。他は [`begins`] が真の最も前の位置で、それより前に決まらない所があれば `Unmeasured` @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
 ///
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[Piece], &[Piece], First, CodePage) -> Found)]
 fn find_first(text: &[Piece], wanted: &[Piece], first: First, locale: CodePage) -> Found {
     if wanted.is_empty() && first == First::Unit {
         return Found::Missing;
@@ -318,7 +308,6 @@ fn find_first(text: &[Piece], wanted: &[Piece], first: First, locale: CodePage) 
 /// - 後: 空の `wanted` は無い。他は [`begins_alone`] が真の最も前の位置。そこまでに並べ方で比べた組があれば二つ目が真 @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids) @test(sake::guests strfirstt_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[Piece], &[Piece], CodePage) -> (Found, bool))]
 fn find_alone(text: &[Piece], wanted: &[Piece], locale: CodePage) -> (Found, bool) {
     if wanted.is_empty() {
         return (Found::Missing, false);
@@ -343,7 +332,6 @@ fn find_alone(text: &[Piece], wanted: &[Piece], locale: CodePage) -> (Found, boo
 /// - 後: 空の `wanted` は無い。他は [`begins`] が真の最も後ろの位置で、それより後ろに決まらない所があれば `Unmeasured` @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
 ///
 /// 篩型で絞らない: 列と位置はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[Piece], Option<usize>, &[Piece], CodePage) -> Found)]
 fn find_last(text: &[Piece], last: Option<usize>, wanted: &[Piece], locale: CodePage) -> Found {
     if wanted.is_empty() {
         return Found::Missing;
@@ -370,7 +358,6 @@ fn find_last(text: &[Piece], last: Option<usize>, wanted: &[Piece], locale: Code
 /// - 後: 単位の数の位置 @kani(find_last_offsets)
 ///
 /// 篩型で絞らない: 番地はどの値でも (範囲を確かめるだけ)
-#[flux_rs::spec(fn(u32, u32, usize, bool) -> Option<usize>)]
 fn offset(text: u32, last: u32, len: usize, wide: bool) -> Option<usize> {
     let bytes = usize::try_from(last.checked_sub(text)?).ok()?;
     let units = if wide {
@@ -429,7 +416,6 @@ enum Op {
 /// - 後: 両方なら、932 の StrStrA (`sorts_last`) は並べ方の準備が後で 0、他は A の準備が後で `converted` の値 @kani(find_first_errors) @test(sake::guests strfirsts_matches_japanese_windows) @test(sake::guests strfirsti_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 真偽を写すだけ
-#[flux_rs::spec(fn(Option<WinError>, bool, bool) -> Option<WinError>)]
 const fn prepared(converted: Option<WinError>, sorted: bool, sorts_last: bool) -> Option<WinError> {
     match converted {
         Some(_) if sorted && sorts_last => Some(WinError::SUCCESS),
@@ -504,9 +490,9 @@ fn run(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, op: Op
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn str_str_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Result<Reply, End> {
-    run(ctx, "StrStrA", Family::Ansi, Op::Alone, text, wanted)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn str_str_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (Va, Va)) -> Result<Reply, End> {
+    run(ctx, "StrStrA", Family::Ansi, Op::Alone, text.get(), wanted.get())
 }
 
 /// StrStrW (初めの部分文字列)。
@@ -518,9 +504,9 @@ fn str_str_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Resu
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn str_str_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Result<Reply, End> {
-    run(ctx, "StrStrW", Family::Wide, Op::First(First::Unit), text, wanted)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn str_str_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (Va, Va)) -> Result<Reply, End> {
+    run(ctx, "StrStrW", Family::Wide, Op::First(First::Unit), text.get(), wanted.get())
 }
 
 /// StrStrIA (大小を区別しない初めの部分文字列)。
@@ -532,9 +518,9 @@ fn str_str_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Resu
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn str_str_i_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Result<Reply, End> {
-    run(ctx, "StrStrIA", Family::Ansi, Op::First(First::Class), text, wanted)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn str_str_i_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (Va, Va)) -> Result<Reply, End> {
+    run(ctx, "StrStrIA", Family::Ansi, Op::First(First::Class), text.get(), wanted.get())
 }
 
 /// StrStrIW (大小を区別しない初めの部分文字列)。
@@ -546,9 +532,9 @@ fn str_str_i_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Re
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn str_str_i_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Result<Reply, End> {
-    run(ctx, "StrStrIW", Family::Wide, Op::First(First::Class), text, wanted)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn str_str_i_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (Va, Va)) -> Result<Reply, End> {
+    run(ctx, "StrStrIW", Family::Wide, Op::First(First::Class), text.get(), wanted.get())
 }
 
 /// StrRStrIA (大小を区別しない最後の部分文字列)。
@@ -560,9 +546,9 @@ fn str_str_i_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Re
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn str_rstr_i_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, last, wanted): (u32, u32, u32)) -> Result<Reply, End> {
-    run(ctx, "StrRStrIA", Family::Ansi, Op::Last(last), text, wanted)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn str_rstr_i_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, last, wanted): (Va, Va, Va)) -> Result<Reply, End> {
+    run(ctx, "StrRStrIA", Family::Ansi, Op::Last(last.get()), text.get(), wanted.get())
 }
 
 /// StrRStrIW (大小を区別しない最後の部分文字列)。
@@ -574,7 +560,7 @@ fn str_rstr_i_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, last, wanted): (u32, u32,
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn str_rstr_i_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, last, wanted): (u32, u32, u32)) -> Result<Reply, End> {
-    run(ctx, "StrRStrIW", Family::Wide, Op::Last(last), text, wanted)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn str_rstr_i_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, last, wanted): (Va, Va, Va)) -> Result<Reply, End> {
+    run(ctx, "StrRStrIW", Family::Wide, Op::Last(last.get()), text.get(), wanted.get())
 }

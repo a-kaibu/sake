@@ -4,6 +4,8 @@
 //! 自分のスレッドのウィンドウへは WM_GETTEXT・WM_GETTEXTLENGTH を送り、手続きの答えを返す。既定の処理は
 //! 覚えている題名を写す。
 
+use sake_num::Clamped;
+use crate::win::args::{DataLength, Lparam, Wparam};
 use kome::ThreadId;
 
 use crate::win::cases::User32Case;
@@ -52,7 +54,6 @@ const WIDE_TITLE_LIMIT: usize = 0x8000;
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(in crate::win::user32) const fn carries_text(message: u32) -> bool {
     matches!(
         message,
@@ -69,7 +70,6 @@ pub(in crate::win::user32) const fn carries_text(message: u32) -> bool {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: メッセージの番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &str, Encoding, Hwnd, u32) -> Result<(), End>)]
 pub(super) fn same_encoding(ctx: &Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, handle: Hwnd, message: u32) -> Result<(), End> {
     match ctx.dll().encoding(handle) {
         Some(own) if own != encoding && carries_text(message) => Err(unsupported(api, User32Case::OtherEncodingText)),
@@ -105,12 +105,12 @@ fn text_window_or_fail(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding:
 /// - 失敗: 変えうる ctx — 持ち主へ積む途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Hwnd, u32, (u32, u32)) -> Result<Reply, End>)]
-fn send_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, owner: ThreadId, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Hwnd, u32, (Wparam, Lparam)) -> Result<Reply, End>)]
+fn send_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, owner: ThreadId, hwnd: Hwnd, message: u32, (wparam, lparam): (Wparam, Lparam)) -> Result<Reply, End> {
     if owner != ctx.thread() {
-        return super::sent::send_to_other_thread(ctx, api, owner, hwnd, message, wparam, lparam);
+        return super::sent::send_to_other_thread(ctx, api, owner, hwnd, message, wparam.0, lparam.0);
     }
-    send(ctx, hwnd, message, Arg::Value(wparam), Arg::Value(lparam), Then::Result)
+    send(ctx, hwnd, message, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Result)
 }
 
 /// # 契約
@@ -120,8 +120,8 @@ fn send_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, owner: ThreadId, hw
 /// - 失敗: 変えうる ctx — [`get_window_text`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_window_text_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_window_text_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va, DataLength)) -> Result<Reply, End> {
     get_window_text(ctx, "GetWindowTextA", Encoding::Ansi, args)
 }
 
@@ -132,8 +132,8 @@ pub(super) fn get_window_text_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u3
 /// - 失敗: 変えうる ctx — [`get_window_text`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_window_text_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, DataLength)) -> Result<Reply, End>)]
+fn get_window_text_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va, DataLength)) -> Result<Reply, End> {
     get_window_text(ctx, "GetWindowTextW", Encoding::Wide, args)
 }
 
@@ -144,30 +144,30 @@ fn get_window_text_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Resu
 /// - 失敗: 変えうる ctx — 入れ物の先頭か最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_window_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Hwnd, Va, DataLength)) -> Result<Reply, End>)]
+fn get_window_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, buffer, size): (Hwnd, Va, DataLength)) -> Result<Reply, End> {
     // 大きさが 0 でなければ、ウィンドウを確かめる前に入れ物の先頭を 0 にする (guest/wintext.golden の silent・gone)。
-    if size != 0 {
-        if buffer == 0 {
+    if size.0 != 0 {
+        if buffer.get() == 0 {
             return Err(unsupported(api, User32Case::NullBuffer));
         }
-        if let Err(reply) = ctx.write_or_raise(Va::new(buffer), encoding.terminator())? {
+        if let Err(reply) = ctx.write_or_raise(buffer, encoding.terminator())? {
             return Ok(reply);
         }
     }
-    let owner = match text_window_or_fail(ctx, api, encoding, hwnd)? {
+    let owner = match text_window_or_fail(ctx, api, encoding, hwnd.0)? {
         Ok(owner) => owner,
         Err(reply) => return Ok(reply),
     };
     // 大きさ 0 は送らずに 0 (guest/wintext.golden の own.zero)。
-    if size == 0 {
+    if size.0 == 0 {
         return Ok(Reply::Return(0));
     }
     if owner == ctx.thread() {
-        return send(ctx, Hwnd(hwnd), WM_GETTEXT, Arg::Value(size), Arg::Value(buffer), Then::Result);
+        return send(ctx, hwnd, WM_GETTEXT, Arg::Value(size.0), Arg::Value(buffer.get()), Then::Result);
     }
     match encoding {
-        Encoding::Ansi => other::read(ctx, owner, Hwnd(hwnd), Va::new(buffer), size),
+        Encoding::Ansi => other::read(ctx, owner, hwnd, buffer, size.0),
         Encoding::Wide => Err(unsupported(api, User32Case::OtherThreadsWindow)),
     }
 }
@@ -179,11 +179,11 @@ fn get_window_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enc
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_window_text_length_a(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn get_window_text_length_a(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     const API: &str = "GetWindowTextLengthA";
-    match text_window_or_fail(ctx, API, Encoding::Ansi, hwnd)? {
-        Ok(owner) => send_text(ctx, API, owner, Hwnd(hwnd), WM_GETTEXTLENGTH, (0, 0)),
+    match text_window_or_fail(ctx, API, Encoding::Ansi, hwnd.0)? {
+        Ok(owner) => send_text(ctx, API, owner, hwnd, WM_GETTEXTLENGTH, (Wparam(0), Lparam(0))),
         Err(reply) => Ok(reply),
     }
 }
@@ -195,8 +195,8 @@ fn get_window_text_length_a(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Res
 /// - 失敗: 変えうる ctx — [`set_window_text`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_window_text_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+pub(super) fn set_window_text_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va)) -> Result<Reply, End> {
     set_window_text(ctx, "SetWindowTextA", Encoding::Ansi, args)
 }
 
@@ -207,8 +207,8 @@ pub(super) fn set_window_text_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -
 /// - 失敗: 変えうる ctx — [`set_window_text`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn set_window_text_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn set_window_text_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va)) -> Result<Reply, End> {
     set_window_text(ctx, "SetWindowTextW", Encoding::Wide, args)
 }
 
@@ -219,10 +219,10 @@ fn set_window_text_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Re
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (u32, u32)) -> Result<Reply, End>)]
-fn set_window_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, text): (u32, u32)) -> Result<Reply, End> {
-    match text_window_or_fail(ctx, api, encoding, hwnd)? {
-        Ok(owner) => send_text(ctx, api, owner, Hwnd(hwnd), WM_SETTEXT, (0, text)),
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Hwnd, Va)) -> Result<Reply, End>)]
+fn set_window_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, text): (Hwnd, Va)) -> Result<Reply, End> {
+    match text_window_or_fail(ctx, api, encoding, hwnd.0)? {
+        Ok(owner) => send_text(ctx, api, owner, hwnd, WM_SETTEXT, (Wparam(0), Lparam(text.get()))),
         Err(reply) => Ok(reply),
     }
 }
@@ -234,9 +234,9 @@ fn set_window_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enc
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_window_unicode(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    let encoding = ctx.dll().encoding(Hwnd(hwnd)).ok_or(unsupported("IsWindowUnicode", User32Case::MissingWindow))?;
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn is_window_unicode(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    let encoding = ctx.dll().encoding(hwnd).ok_or(unsupported("IsWindowUnicode", User32Case::MissingWindow))?;
     Ok(Reply::Return(encoding.unicode()))
 }
 
@@ -283,7 +283,6 @@ pub(super) fn read_title(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, addr: 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &[u8]) -> Result<Wide, End>)]
 pub(super) fn title(ctx: &Ctx<'_, '_, User>, bytes: &[u8]) -> Result<Wide, End> {
     codepage::widen(bytes, ctx.core().code_page, Invalid::Replace).map(Wide::new).ok_or(state("置き換える変換の失敗"))
 }
@@ -318,7 +317,6 @@ impl Held {
     /// - 後: 並びの長さ @test(titles_copy_a_prefix_and_a_terminator)
     ///
     /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     const fn len(&self) -> usize {
         match self {
             Held::Ansi(bytes) => bytes.len(),
@@ -333,7 +331,6 @@ impl Held {
     /// - 後: min(長さ, `count`) 単位と 0 一単位の小さい端のバイト @test(titles_copy_a_prefix_and_a_terminator)
     ///
     /// 篩型で絞らない: 数はどの値でも (長さで止める)
-    #[flux_rs::spec(fn(&Self, usize) -> Result<Vec<u8>, User32Case>)]
     pub(super) fn copied(&self, count: usize) -> Result<Vec<u8>, User32Case> {
         match self {
             Held::Ansi(bytes) => {
@@ -366,7 +363,7 @@ impl Held {
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn default_get_text(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd, size: u32, buffer: u32) -> Result<Reply, End> {
     let held = held(ctx, encoding, handle)?;
-    let Some(count) = title_count(encoding, u32::try_from(held.len()).unwrap_or(u32::MAX), size) else {
+    let Some(count) = title_count(encoding, u32::clamped(held.len()), size) else {
         return Ok(Reply::Return(0));
     };
     let copied = held.copied(crate::guest::host_len(count)).map_err(|case| unsupported(encoding.def_proc(), case))?;
@@ -384,7 +381,6 @@ pub(super) fn default_get_text(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, 
 ///
 /// 篩型で絞らない: 長さと大きさはどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(Encoding, u32, u32) -> Option<u32>)]
 pub(in crate::win::user32) const fn title_count(encoding: Encoding, len: u32, size: u32) -> Option<u32> {
     if size == 0 {
         return None;
@@ -404,9 +400,8 @@ pub(in crate::win::user32) const fn title_count(encoding: Encoding, len: u32, si
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Encoding, Hwnd) -> Result<u32, End>)]
 pub(super) fn default_text_length(ctx: &Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd) -> Result<u32, End> {
-    Ok(u32::try_from(held(ctx, encoding, handle)?.len()).unwrap_or(u32::MAX))
+    Ok(u32::clamped(held(ctx, encoding, handle)?.len()))
 }
 
 #[cfg(test)]

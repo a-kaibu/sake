@@ -1,5 +1,6 @@
-//! GDI の描画先の Kani ハーネス。対象関数と入力範囲は docs/proofs.tsv。
+//! GDI の描画先の Kani ハーネス。
 
+use crate::win::Reply;
 use crate::win::gdi32::{Device, Format, Hgdi, Spare};
 
 /// 装置のビットマップの描画先: 上の 8 ビットを覚えていてもいなくても、32 ビットの上から下への並びと形式をそのまま返す。
@@ -43,6 +44,24 @@ fn gdi_scan_lines() {
             assert_eq!(if flipped { row.checked_sub(next) } else { next.checked_sub(row) }, Some(other - one));
         }
     }
+}
+
+/// BitBlt が描く矩形は、転送先の矩形の点のうち、ずらした先が転送元の範囲にある点だけを全て含む。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_blit_within_source() {
+    use crate::win::geom::Rect;
+    let value = || {
+        let value: i64 = kani::any();
+        kani::assume(value > -(1 << 34) && value < 1 << 34);
+        value
+    };
+    let area = Rect { left: value(), top: value(), right: value(), bottom: value() };
+    let bounds = Rect { left: value(), top: value(), right: value(), bottom: value() };
+    let (dx, dy, x, y) = (value(), value(), value(), value());
+    let inside = |rect: Rect<i64>, x: i64, y: i64| rect.left <= x && x < rect.right && rect.top <= y && y < rect.bottom;
+    let drawn = super::blit::within_source(area, bounds, (dx, dy));
+    assert_eq!(inside(drawn, x, y), inside(area, x, y) && inside(bounds, x + dx, y + dy));
 }
 
 /// 原点の POINT: 任意の座標が x・y の順の二つの語に戻る。
@@ -96,5 +115,19 @@ fn gdi_point_counts() {
             assert!(found.len() == 3 && found[at] == counts[at] && counts[at] >= 2);
         }
         None => assert!(counts[0] < 2 || counts[1] < 2 || counts[2] < 2),
+    }
+}
+
+/// 伸縮する転送 (StretchBlt・PlgBlt) の始めの答え: 任意の DC と大きさで、NULL の DC は FALSE、0 か負の大きさは TRUE、他は転送する。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_nothing_to_stretch() {
+    let (dc, width, height): (u32, i32, i32) = kani::any();
+    let answer = super::blit::nothing_to_stretch(dc, width.cast_unsigned(), height.cast_unsigned());
+    let transferring = dc != 0 && width > 0 && height > 0;
+    match answer {
+        Some(Reply::Return(value)) => assert!(!transferring && value == u32::from(dc != 0)),
+        None => assert!(transferring),
+        Some(_) => unreachable!(),
     }
 }

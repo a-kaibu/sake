@@ -19,7 +19,6 @@ impl Name {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 名前はどの長さでも (空なら Err で返す)
-    #[flux_rs::spec(fn(&[u8]) -> Result<Name, NeError>)]
     pub(crate) fn new(bytes: &[u8]) -> Result<Name, NeError> {
         if bytes.is_empty() {
             return Err(NeError::Malformed(Defect::Name));
@@ -33,7 +32,6 @@ impl Name {
     /// - 後: 空でないバイト列 @test(a_written_file_reads_back)
     ///
     /// 篩型で絞らない: 中身は作るときに確かめた値のまま
-    #[flux_rs::spec(fn(&Self) -> &[u8])]
     #[must_use]
     pub fn bytes(&self) -> &[u8] {
         &self.0
@@ -45,7 +43,6 @@ impl Name {
     /// - 後: ASCII の大文字と小文字だけを同じとみなして等しいか @test(names_match_without_case)
     ///
     /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, &[u8]) -> bool)]
     #[must_use]
     pub fn matches(&self, other: &[u8]) -> bool {
         self.0.eq_ignore_ascii_case(other)
@@ -66,7 +63,6 @@ impl Names {
     /// - 後: 名前が (大文字と小文字を分けずに) 同じ最初の行の序数 @test(names_match_without_case)
     ///
     /// 篩型で絞らない: 名前はどの長さでも (無ければ None で返す)
-    #[flux_rs::spec(fn(&Self, &[u8]) -> Option<u16>)]
     #[must_use]
     pub fn ordinal(&self, name: &[u8]) -> Option<u16> {
         for (known, ordinal) in &self.rows {
@@ -83,7 +79,6 @@ impl Names {
     /// - 後: 残る名前、残らない名前の順の行 @test(a_written_file_reads_back)
     ///
     /// 篩型で絞らない: 行はファイルのまま
-    #[flux_rs::spec(fn(&Self) -> &[(Name, u16)])]
     #[must_use]
     pub fn rows(&self) -> &[(Name, u16)] {
         &self.rows
@@ -98,7 +93,6 @@ impl Names {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 位置はどの値でも (届かなければ Err で返す)
-#[flux_rs::spec(fn(&[u8], usize, u16) -> Result<Name, NeError>)]
 pub(super) fn imported(file: &[u8], table: usize, offset: u16) -> Result<Name, NeError> {
     let short = NeError::Truncated(Part::Modules);
     let Some(mut at) = Cursor::at(file, table.saturating_add(usize::from(offset))) else { return Err(short) };
@@ -114,7 +108,6 @@ pub(super) fn imported(file: &[u8], table: usize, offset: u16) -> Result<Name, N
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 位置と数はどの値でも (届かなければ Err で返す)
-#[flux_rs::spec(fn(&[u8], usize, u16, usize) -> Result<Vec<Name>, NeError>)]
 pub(super) fn modules(file: &[u8], table: usize, count: u16, import_table: usize) -> Result<Vec<Name>, NeError> {
     let short = NeError::Truncated(Part::Modules);
     let Some(mut at) = Cursor::at(file, table) else { return Err(short) };
@@ -156,7 +149,6 @@ fn listed<'a>(at: &mut Cursor<'a>, rows: &mut Vec<(Name, u16)>) -> Option<&'a [u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 位置と長さはどの値でも (届かなければ Err で返す)
-#[flux_rs::spec(fn(&[u8], usize, u32, u16) -> Result<(Name, Names), NeError>)]
 pub(super) fn exported(file: &[u8], resident: usize, nonresident_at: u32, nonresident_len: u16) -> Result<(Name, Names), NeError> {
     let short = NeError::Truncated(Part::Names);
     let mut rows = Vec::new();

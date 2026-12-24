@@ -1,5 +1,5 @@
 //! imm32 が他の DLL とプロセス全体に頼むこと。imm32 の処理の関数が自分の状態 ([`super::Imm32`]) と
-//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
+//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use kome::ThreadId;
 
@@ -18,9 +18,8 @@ use super::Imm32;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Imm32>, Hwnd) -> Option<ThreadId>)]
 pub(super) fn window_thread(ctx: &Ctx<'_, '_, Imm32>, hwnd: Hwnd) -> Option<ThreadId> {
-    ctx.view().user32.window(hwnd.0).map(|window| window.thread)
+    ctx.view().shared.user32.window(hwnd.0).map(|window| window.thread)
 }
 
 /// 呼んだスレッドのフォーカスのあるウィンドウ (user32 の待ち行列)。
@@ -30,7 +29,7 @@ pub(super) fn window_thread(ctx: &Ctx<'_, '_, Imm32>, hwnd: Hwnd) -> Option<Thre
 /// - 後: フォーカスのあるウィンドウ @test(sake::guests imewnd_matches_japanese_windows)
 /// - 失敗: 何も変えない
 pub(super) fn focus(ctx: &Ctx<'_, '_, Imm32>) -> Option<Hwnd> {
-    ctx.view().user32.queues.get(&ctx.thread()).and_then(|queue| queue.focus)
+    ctx.view().shared.user32.queues.get(&ctx.thread()).and_then(|queue| queue.focus.hwnd())
 }
 
 /// 入力文脈の変化 `notices` を、user32 の [`user32::ime::notify`] で `target` へ知らせる。
@@ -59,7 +58,7 @@ pub(super) fn notify(ctx: &mut Ctx<'_, '_, Imm32>, target: Hwnd, notices: [Optio
 pub(super) fn default_window(ctx: &mut Ctx<'_, '_, Imm32>) -> Result<Option<Hwnd>, End> {
     let thread = ctx.thread();
     let (win, _) = ctx.whole();
-    user32::imewnd::default_window(&mut win.user32, thread)
+    user32::imewnd::default_window(&mut win.shared.user32, thread)
 }
 
 /// 無いウィンドウ `hwnd` の答え (user32 の [`user32::imewnd::missing`]): 0 と ERROR_INVALID_WINDOW_HANDLE。

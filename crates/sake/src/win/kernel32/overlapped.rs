@@ -5,6 +5,7 @@
 //! ファイルの読み込みだけが ERROR_IO_PENDING で答える。ここでも記憶域の転送が済むまで呼んだスレッドを待たせ、済んだ結果
 //! (OVERLAPPED の欄・イベント・ファイルの合図・完了ポートの通知) を書いてから、実機と同じ答えで戻す。
 
+use crate::win::args::Flags;
 use kome::{IoId, IoOutcome, ObjectId, SignalMode, SignalOp, SignalSpec};
 use sake_cpu::exec::Access;
 
@@ -91,7 +92,6 @@ impl Status {
     /// - 後: STATUS_SUCCESS・STATUS_END_OF_FILE・STATUS_FILE_LOCK_CONFLICT・STATUS_ACCESS_DENIED・STATUS_CANCELLED・STATUS_ACCESS_VIOLATION・STATUS_INVALID_PARAMETER・STATUS_LOCK_NOT_GRANTED・STATUS_RANGE_NOT_LOCKED・STATUS_PIPE_BROKEN・STATUS_INVALID_LOCK_RANGE・STATUS_INVALID_DEVICE_REQUEST・STATUS_PIPE_DISCONNECTED・STATUS_PIPE_CONNECTED・STATUS_PIPE_CLOSING・STATUS_PIPE_LISTENING・STATUS_PIPE_EMPTY・STATUS_PIPE_BUSY・STATUS_INVALID_PIPE_STATE・STATUS_BUFFER_OVERFLOW @kani(overlapped_statuses) @test(sake::guests asyncio::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号は変種ごとの定数で、範囲に意味が無い
-    #[flux_rs::spec(fn(Status) -> u32)]
     pub(in crate::win) const fn code(self) -> u32 {
         match self {
             Status::Success => 0,
@@ -197,7 +197,6 @@ pub(in crate::win) struct Overlap {
 /// - 後: END_OF_FILE は `length`、CURRENT_POSITION は `position`、他は `offset` のまま @kani(overlapped_offsets)
 ///
 /// 篩型で絞らない: 位置はゲストの値で、u64 の全ての値をとる
-#[flux_rs::spec(fn(u64, bool, bool, u64, u64) -> Option<u64>)]
 pub(super) const fn start_of(offset: u64, reading: bool, asynchronous: bool, position: u64, length: u64) -> Option<u64> {
     match offset {
         END_OF_FILE if !reading => Some(length),
@@ -213,7 +212,6 @@ pub(super) const fn start_of(offset: u64, reading: bool, asynchronous: bool, pos
 /// - 後: 終わりが符号つきの 64 ビットに収まるか @kani(overlapped_ranges_fit)
 ///
 /// 篩型で絞らない: 収まりは符号つきと符号なしの混ざった和の性質で、Kani で確かめる
-#[flux_rs::spec(fn(u64, u32) -> bool)]
 fn fits(at: u64, len: u32) -> bool {
     match at.checked_add(u64::from(len)) {
         Some(end) => end <= i64::MAX.cast_unsigned(),
@@ -245,7 +243,6 @@ const fn reports(quiet: bool, answered: Option<WinError>) -> bool {
 /// - 後: 転送したバイト数と、取り消したなら `Cancelled`、拒まれたなら `Denied`、成功なら `Success` @test(short_transfers_are_continued_until_the_request_is_whole)
 ///
 /// 篩型で絞らない: 転送量はどの値でも (32 ビットに収まるかを見るだけ)
-#[flux_rs::spec(fn(IoOutcome) -> Result<(u32, Status), End>)]
 pub(in crate::win) fn ended(outcome: IoOutcome) -> Result<(u32, Status), End> {
     let (transferred, status) = match outcome {
         IoOutcome::Done { transferred } => (transferred, Status::Success),
@@ -334,12 +331,6 @@ pub(super) fn bind(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey, binding: Bindi
 }
 
 /// 合図 `signal` を立てる (`up`) か下ろす。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 合図の数は、立てれば 1、下ろせば 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 合図の途中で止まる
 fn set(ctx: &mut Ctx<'_, '_, Kernel32>, signal: ObjectId, up: bool) -> Result<(), End> {
     let process = ctx.process();
     ctx.env().kernel.signal(process, signal, SignalOp::Set(u64::from(up)))?;
@@ -353,7 +344,6 @@ fn set(ctx: &mut Ctx<'_, '_, Kernel32>, signal: ObjectId, up: bool) -> Result<()
 /// - 後: 0 は `None`、イベントならその合図 @test(sake::guests asyncio::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> Result<Option<ObjectId>, WinError>)]
 pub(super) fn event_of(ctx: &Ctx<'_, '_, Kernel32>, handle: u32) -> Result<Option<ObjectId>, WinError> {
     if handle == 0 {
         return Ok(None);
@@ -371,7 +361,6 @@ pub(super) fn event_of(ctx: &Ctx<'_, '_, Kernel32>, handle: u32) -> Result<Optio
 /// - 後: ファイルでないものと無いハンドルは ERROR_INVALID_HANDLE、許されない向きは ERROR_ACCESS_DENIED の `Err`、他はそのファイル @test(sake::guests asyncio::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32, bool) -> Result<Result<FileKey, WinError>, End>)]
 fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, reading: bool) -> Result<Result<FileKey, WinError>, End> {
     let Some(key) = file_of(ctx, api, handle)? else { return Ok(Err(WinError::INVALID_HANDLE)) };
     let open = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
@@ -558,7 +547,6 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, io: IoId) -> Result
 /// - 後: 下の 4 バイトが `status`、上の 4 バイトが `count` @test(sake::guests asyncio::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ビットの組み立ては Flux で追えない (docs/flux.md)
-#[flux_rs::spec(fn(u32, u32) -> [u8; 8])]
 pub(super) const fn words(status: u32, count: u32) -> [u8; 8] {
     let [a, b, c, d] = status.to_le_bytes();
     let [e, f, g, h] = count.to_le_bytes();
@@ -617,7 +605,7 @@ fn finish(ctx: &mut Ctx<'_, '_, Kernel32>, overlap: &Overlap, status: Status, do
 /// - 失敗: 変えうる win, env — 覚えを消した後で放せずに止まる
 pub(in crate::win) fn abandon(win: &mut crate::win::Windows, env: &mut crate::win::Env<'_>, io: IoId, alive: bool) -> Result<(), End> {
     win.core.transfers.remove(&io);
-    let Some(overlap) = win.kernel32.overlaps.remove(&io) else { return Ok(()) };
+    let Some(overlap) = win.own.kernel32.overlaps.remove(&io) else { return Ok(()) };
     if overlap.settled.is_none() {
         win.core.files.end_at(overlap.file, overlap.start, 0, None, false, env.host);
     }
@@ -636,7 +624,6 @@ pub(in crate::win) fn abandon(win: &mut crate::win::Windows, env: &mut crate::wi
 /// - 後: ファイルならその鍵、他と無いハンドルは `None` @test(sake::guests asyncio::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Option<FileKey>, End>)]
 pub(super) fn file_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Option<FileKey>, End> {
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::File(key)) => Ok(Some(key)),
@@ -654,7 +641,6 @@ pub(super) fn file_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u3
 /// - 後: 前に消したものは残し、旗の消すものを足す @kani(overlapped_notification_modes) @test(sake::guests asyncio::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(Option<Quiet>, u32) -> Option<Quiet>)]
 const fn quieter(before: Option<Quiet>, flags: u32) -> Option<Quiet> {
     if flags & !(SKIP_PORT | SKIP_HANDLE) != 0 {
         return None;
@@ -675,11 +661,11 @@ const fn quieter(before: Option<Quiet>, flags: u32) -> Option<Quiet> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_file_completion_notification_modes(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags): (u32, u32)) -> Result<Reply, End> {
-    let Some(key) = file_of(ctx, "SetFileCompletionNotificationModes", handle)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Flags)) -> Result<Reply, End>)]
+fn set_file_completion_notification_modes(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags): (Handle, Flags)) -> Result<Reply, End> {
+    let Some(key) = file_of(ctx, "SetFileCompletionNotificationModes", handle.0)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
     let known = ctx.core().asyncs.get(&key).map(|file| file.quiet);
-    let Some(quiet) = quieter(known, flags & 0xFF) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let Some(quiet) = quieter(known, flags.0 & 0xFF) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     if let Some(file) = ctx.parts().1.asyncs.get_mut(&key) {
         file.quiet = quiet;
     }

@@ -16,7 +16,6 @@ const TOOL_STYLES: u32 = WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS | WS_CLIPCHIL
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 pub const fn tool_window(style: u32, ex_style: u32) -> bool {
     ex_style & !WS_EX_WINDOWEDGE == WS_EX_TOOLWINDOW && style & !(TOOL_STYLES | WS_VISIBLE) == 0 && style & WS_CAPTION == WS_CAPTION && style & WS_SYSMENU != 0
 }

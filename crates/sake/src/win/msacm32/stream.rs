@@ -3,6 +3,7 @@
 //! 決まりは Windows 実機 (guest/acmstream.golden) で測った。流れの関数は最後のエラーを変えない。駆動部を探す acmStreamOpen と
 //! acmFormatSuggest は、引数を確かめた後で最後のエラーを 0 にする。
 
+use crate::win::args::{AcmHandle, DataLength, Flags, Param};
 use std::collections::BTreeMap;
 
 use super::Msacm32;
@@ -75,7 +76,6 @@ impl Buffers {
     ///
     /// # 契約
     /// - 後: 番地が同じで、大きさが用意したとき以下で、先を後から空にしたのでなければ真 @kani(acm_prepared_buffers) @test(sake::guests acmstream::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &Buffers) -> bool)]
     const fn hold(&self, now: &Buffers) -> bool {
         self.source == now.source && self.target == now.target && now.given <= self.given && now.room <= self.room && (now.room != 0 || self.room == 0)
     }
@@ -103,7 +103,6 @@ impl Msacm32 {
     /// - 後: Windows の駆動部か足した駆動部の流れなら真 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     fn streaming(&self, handle: u32) -> bool {
         self.streams.contains_key(&handle) || self.flows.contains_key(&handle)
     }
@@ -114,7 +113,6 @@ impl Msacm32 {
     /// - 後: 一つでも残っていれば真 @test(sake::guests acmmode::the_default_host_matches_windows) @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     fn holds_header(&self, handle: u32) -> bool {
         self.streams.get(&handle).is_some_and(|stream| !stream.prepared.is_empty()) || self.flows.get(&handle).is_some_and(OwnFlow::holds)
     }
@@ -126,7 +124,6 @@ impl Msacm32 {
     /// - 後: 用意したときの値 @test(sake::guests acmstream::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルと番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> Option<Buffers>)]
     fn prepared(&self, handle: u32, addr: u32) -> Option<Buffers> {
         let built_in = self.streams.get(&handle).and_then(|stream| stream.prepared.get(&addr).copied());
         built_in.or_else(|| self.flows.get(&handle).and_then(|flow| flow.head(addr)))
@@ -154,7 +151,6 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 開いたときの駆動部 @test(sake::guests acmadmin::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> Place)]
     pub(super) const fn place(&self) -> Place {
         self.place
     }
@@ -211,7 +207,6 @@ fn touch(ctx: &mut Ctx<'_, '_, Msacm32>, conversion: &Conversion) -> Result<(), 
 /// - 後: 元と先の形式を扱い、PCM どうしなら PCM の変換、他は別のファイルの駆動部 @test(sake::guests acmadmin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 組はどれでも (合わなければ拒む)
-#[flux_rs::spec(fn(&Conversion, &Format, &Format, Option<Place>) -> Option<Place>)]
 fn converter(conversion: &Conversion, from: &Format, to: &Format, asked: Option<Place>) -> Option<Place> {
     let fits = |driver: &AcmDriver| driver.is_codec() == conversion.by_codec() && driver.handles(from.tag()) && driver.handles(to.tag());
     searched().into_iter().find(|(place, driver)| asked.is_none_or(|asked| asked == *place) && fits(driver)).map(|(place, _)| place)
@@ -244,7 +239,6 @@ fn filtered(ctx: &mut Ctx<'_, '_, Msacm32>, filter: u32, same: bool) -> Result<u
 /// - 後: ACM_STREAMOPENF_NONREALTIME があれば [`Care::Best`]、無ければ [`Care::Quick`] @test(sake::guests acmpack::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (一つの桁を見るだけ)
-#[flux_rs::spec(fn(u32) -> Care)]
 const fn care(flags: u32) -> Care {
     if flags & OPEN_NONREALTIME == 0 { Care::Quick } else { Care::Best }
 }
@@ -276,7 +270,6 @@ pub(super) fn converts(ctx: &mut Ctx<'_, '_, Msacm32>, args: OpenArgs) -> Result
 /// - 後: ウィンドウと関数の受け手は番地が要り、同期の流れは番地も値も受け取らない @kani(acm_stream_listeners) @test(sake::guests acmedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> bool)]
 const fn listens(callback: u32, instance: u32, flags: u32) -> bool {
     let needs = matches!(flags & CALLBACKS, CALLBACK_WINDOW | CALLBACK_FUNCTION);
     if needs && callback == 0 {
@@ -294,26 +287,26 @@ const fn listens(callback: u32, instance: u32, flags: u32) -> bool {
 /// - 失敗: 変えうる ctx — 出力先か最後のエラーを書いた後で止まることがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (Va, AcmHandle, Va, Va, Va, Va, Param, Flags)) -> Result<Reply, End>)]
 fn acm_stream_open(
     ctx: &mut Ctx<'_, '_, Msacm32>,
-    (out, driver, from, to, filter, callback, instance, flags): (u32, u32, u32, u32, u32, u32, u32, u32),
+    (out, driver, from, to, filter, callback, instance, flags): (Va, AcmHandle, Va, Va, Va, Va, Param, Flags),
 ) -> Result<Reply, End> {
     const API: &str = "acmStreamOpen";
-    if out != 0 {
-        put(ctx, API, out, 0, 0)?;
+    if out.get() != 0 {
+        put(ctx, API, out.get(), 0, 0)?;
     }
-    if flags & !(OPEN_QUERY | OPEN_ASYNC | OPEN_NONREALTIME | CALLBACKS) != 0 {
+    if flags.0 & !(OPEN_QUERY | OPEN_ASYNC | OPEN_NONREALTIME | CALLBACKS) != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
-    if from == 0 || to == 0 || (out == 0 && flags & OPEN_QUERY == 0) || !listens(callback, instance, flags) {
+    if from.get() == 0 || to.get() == 0 || (out.get() == 0 && flags.0 & OPEN_QUERY == 0) || !listens(callback.get(), instance.0, flags.0) {
         return Ok(Reply::Return(INVALPARAM));
     }
     let state = ctx.dll();
-    if driver != 0 && !state.open.contains_key(&driver) && !state.opened_own.contains_key(&driver) {
+    if driver.0 != 0 && !state.open.contains_key(&driver.0) && !state.opened_own.contains_key(&driver.0) {
         return Ok(Reply::Return(INVALHANDLE));
     }
-    let args = OpenArgs { out, driver, from, to, filter, callback, instance, flags };
+    let args = OpenArgs { out: out.get(), driver: driver.0, from: from.get(), to: to.get(), filter: filter.get(), callback: callback.get(), instance: instance.0, flags: flags.0 };
     if let Some(reply) = own::begin(ctx, API, args)? {
         return Ok(reply);
     }
@@ -386,19 +379,19 @@ pub(super) fn open_built_in(ctx: &mut Ctx<'_, '_, Msacm32>, args: OpenArgs) -> R
 /// - 失敗: 変えうる ctx — 閉じた後で最後のエラーを書けないことがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32)) -> Result<Reply, End>)]
-fn acm_stream_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (u32, u32)) -> Result<Reply, End> {
-    let answer = plain(ctx.dll().streaming(handle), flags);
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Flags)) -> Result<Reply, End>)]
+fn acm_stream_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle, Flags)) -> Result<Reply, End> {
+    let answer = plain(ctx.dll().streaming(handle.0), flags.0);
     if answer != NOERROR {
         return Ok(Reply::Return(answer));
     }
-    if ctx.dll().holds_header(handle) {
+    if ctx.dll().holds_header(handle.0) {
         return Ok(Reply::Return(INVALPARAM));
     }
-    if let Some(reply) = own::end(ctx, "acmStreamClose", handle)? {
+    if let Some(reply) = own::end(ctx, "acmStreamClose", handle.0)? {
         return Ok(reply);
     }
-    if let Some(stream) = ctx.dll_mut().streams.remove(&handle) {
+    if let Some(stream) = ctx.dll_mut().streams.remove(&handle.0) {
         touch(ctx, &stream.conversion)?;
     }
     Ok(Reply::Return(NOERROR))
@@ -410,7 +403,6 @@ fn acm_stream_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (u32, u32))
 /// - 後: 開いていなければ旗によらず MMSYSERR_INVALHANDLE、0 でない旗は MMSYSERR_INVALFLAG、他は MMSYSERR_NOERROR @kani(acm_stream_flags) @test(sake::guests acmedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(bool, u32) -> u32)]
 const fn plain(standing: bool, flags: u32) -> u32 {
     if !standing {
         INVALHANDLE
@@ -430,9 +422,9 @@ const fn plain(standing: bool, flags: u32) -> u32 {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32)) -> Result<Reply, End>)]
-fn acm_stream_reset(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (u32, u32)) -> Result<Reply, End> {
-    Ok(Reply::Return(plain(ctx.dll().streaming(handle), flags)))
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Flags)) -> Result<Reply, End>)]
+fn acm_stream_reset(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle, Flags)) -> Result<Reply, End> {
+    Ok(Reply::Return(plain(ctx.dll().streaming(handle.0), flags.0)))
 }
 
 /// acmStreamSize。
@@ -444,30 +436,30 @@ fn acm_stream_reset(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (u32, u32))
 /// - 失敗: 変えうる ctx — 出力先を 0 にした後で止まることがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_stream_size(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, bytes, out, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, DataLength, Va, Flags)) -> Result<Reply, End>)]
+fn acm_stream_size(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, bytes, out, flags): (AcmHandle, DataLength, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "acmStreamSize";
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    put(ctx, API, out, 0, 0)?;
-    if !ctx.dll().streaming(handle) {
+    put(ctx, API, out.get(), 0, 0)?;
+    if !ctx.dll().streaming(handle.0) {
         return Ok(Reply::Return(INVALHANDLE));
     }
-    if flags > 1 {
+    if flags.0 > 1 {
         return Ok(Reply::Return(NOTSUPPORTED));
     }
-    if bytes == 0 {
+    if bytes.0 == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    if let Some(reply) = own::size(ctx, API, handle, bytes, flags == 1, out)? {
+    if let Some(reply) = own::size(ctx, API, handle.0, bytes.0, flags.0 == 1, out.get())? {
         return Ok(reply);
     }
-    let Some(conversion) = ctx.dll().streams.get(&handle).map(|stream| stream.conversion) else { return Ok(Reply::Return(INVALHANDLE)) };
-    let size = if flags == 0 { conversion.forward(bytes) } else { conversion.backward(bytes) };
+    let Some(conversion) = ctx.dll().streams.get(&handle.0).map(|stream| stream.conversion) else { return Ok(Reply::Return(INVALHANDLE)) };
+    let size = if flags.0 == 0 { conversion.forward(bytes.0) } else { conversion.backward(bytes.0) };
     touch(ctx, &conversion)?;
     let Some(size) = size else { return Ok(Reply::Return(NOTPOSSIBLE)) };
-    put(ctx, API, out, 0, size)?;
+    put(ctx, API, out.get(), 0, size)?;
     Ok(Reply::Return(NOERROR))
 }
 
@@ -480,16 +472,16 @@ fn acm_stream_size(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, bytes, out, flags): 
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, (u32, u32, u32)) -> Result<Result<Header, u32>, End>)]
-fn handed(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (handle, addr, flags): (u32, u32, u32)) -> Result<Result<Header, u32>, End> {
-    let answer = plain(ctx.dll().streaming(handle), flags);
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, (AcmHandle, Va, Flags)) -> Result<Result<Header, u32>, End>)]
+fn handed(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (handle, addr, flags): (AcmHandle, Va, Flags)) -> Result<Result<Header, u32>, End> {
+    let answer = plain(ctx.dll().streaming(handle.0), flags.0);
     if answer != NOERROR {
         return Ok(Err(answer));
     }
-    if addr == 0 {
+    if addr.get() == 0 {
         return Ok(Err(INVALPARAM));
     }
-    Header::read(ctx, api, addr).map(Ok)
+    Header::read(ctx, api, addr.get()).map(Ok)
 }
 
 /// 頭に、用意した流れと元と先を覚える欄 (dwReservedDriver の後ろ) を書く。
@@ -517,8 +509,8 @@ fn keep(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, addr: u32, kept: Opti
 /// - 失敗: 変えうる ctx — 頭の印を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_stream_prepare_header(ctx: &mut Ctx<'_, '_, Msacm32>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Flags)) -> Result<Reply, End>)]
+fn acm_stream_prepare_header(ctx: &mut Ctx<'_, '_, Msacm32>, args: (AcmHandle, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "acmStreamPrepareHeader";
     let header = match handed(ctx, API, args)? {
         Ok(header) => header,
@@ -532,18 +524,18 @@ fn acm_stream_prepare_header(ctx: &mut Ctx<'_, '_, Msacm32>, args: (u32, u32, u3
     if header.status & PREPARED != 0 {
         return Ok(Reply::Return(NOERROR));
     }
-    if let Some(reply) = own::prepare(ctx, API, handle, addr, (header.status, buffers))? {
+    if let Some(reply) = own::prepare(ctx, API, handle.0, addr.get(), (header.status, buffers))? {
         return Ok(reply);
     }
-    let Some(conversion) = ctx.dll().streams.get(&handle).map(|stream| stream.conversion) else { return Ok(Reply::Return(INVALHANDLE)) };
+    let Some(conversion) = ctx.dll().streams.get(&handle.0).map(|stream| stream.conversion) else { return Ok(Reply::Return(INVALHANDLE)) };
     touch(ctx, &conversion)?;
     if conversion.forward(buffers.given).is_none() {
         return Ok(Reply::Return(NOTPOSSIBLE));
     }
-    keep(ctx, API, addr, Some((handle, buffers)))?;
-    put(ctx, API, addr, 4, header.status | PREPARED)?;
-    if let Some(stream) = ctx.dll_mut().streams.get_mut(&handle) {
-        stream.prepared.insert(addr, buffers);
+    keep(ctx, API, addr.get(), Some((handle.0, buffers)))?;
+    put(ctx, API, addr.get(), 4, header.status | PREPARED)?;
+    if let Some(stream) = ctx.dll_mut().streams.get_mut(&handle.0) {
+        stream.prepared.insert(addr.get(), buffers);
     }
     Ok(Reply::Return(NOERROR))
 }
@@ -557,8 +549,8 @@ fn acm_stream_prepare_header(ctx: &mut Ctx<'_, '_, Msacm32>, args: (u32, u32, u3
 /// - 失敗: 変えうる ctx — 頭の印を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_stream_unprepare_header(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, addr, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Flags)) -> Result<Reply, End>)]
+fn acm_stream_unprepare_header(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, addr, flags): (AcmHandle, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "acmStreamUnprepareHeader";
     let header = match handed(ctx, API, (handle, addr, flags))? {
         Ok(header) => header,
@@ -567,21 +559,21 @@ fn acm_stream_unprepare_header(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, addr, fl
     if header.status & PREPARED == 0 {
         return Ok(Reply::Return(UNPREPARED));
     }
-    let Some(before) = ctx.dll().prepared(handle, addr) else { return Ok(Reply::Return(INVALHANDLE)) };
-    if let Some(reply) = own::unprepare(ctx, API, handle, addr, (header.status, header.buffers), before)? {
+    let Some(before) = ctx.dll().prepared(handle.0, addr.get()) else { return Ok(Reply::Return(INVALHANDLE)) };
+    if let Some(reply) = own::unprepare(ctx, API, handle.0, addr.get(), (header.status, header.buffers), before)? {
         return Ok(reply);
     }
-    let conversion = ctx.dll_mut().streams.get_mut(&handle).map(|stream| {
-        stream.prepared.remove(&addr);
+    let conversion = ctx.dll_mut().streams.get_mut(&handle.0).map(|stream| {
+        stream.prepared.remove(&addr.get());
         stream.conversion
     });
     let Some(conversion) = conversion else { return Ok(Reply::Return(INVALHANDLE)) };
     touch(ctx, &conversion)?;
-    put(ctx, API, addr, FLAGS, 0)?;
-    keep(ctx, API, addr, None)?;
-    put(ctx, API, addr, own::GIVEN, before.given)?;
-    put(ctx, API, addr, own::ROOM, before.room)?;
-    put(ctx, API, addr, 4, header.status & !PREPARED)?;
+    put(ctx, API, addr.get(), FLAGS, 0)?;
+    keep(ctx, API, addr.get(), None)?;
+    put(ctx, API, addr.get(), own::GIVEN, before.given)?;
+    put(ctx, API, addr.get(), own::ROOM, before.room)?;
+    put(ctx, API, addr.get(), 4, header.status & !PREPARED)?;
     Ok(Reply::Return(if before == header.buffers { NOERROR } else { INVALPARAM }))
 }
 
@@ -594,45 +586,45 @@ fn acm_stream_unprepare_header(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, addr, fl
 /// - 失敗: 変えうる ctx — 先と頭を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_stream_convert(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, addr, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Flags)) -> Result<Reply, End>)]
+fn acm_stream_convert(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, addr, flags): (AcmHandle, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "acmStreamConvert";
-    if !ctx.dll().streaming(handle) {
+    if !ctx.dll().streaming(handle.0) {
         return Ok(Reply::Return(INVALHANDLE));
     }
-    if addr == 0 {
+    if addr.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    let header = Header::read(ctx, API, addr)?;
+    let header = Header::read(ctx, API, addr.get())?;
     if header.status & PREPARED == 0 {
         return Ok(Reply::Return(UNPREPARED));
     }
-    put(ctx, API, addr, 20, 0)?;
-    put(ctx, API, addr, 36, 0)?;
-    let Some(before) = ctx.dll().prepared(handle, addr) else { return Ok(Reply::Return(INVALHANDLE)) };
-    if flags & !CONVERT_FLAGS != 0 {
+    put(ctx, API, addr.get(), 20, 0)?;
+    put(ctx, API, addr.get(), 36, 0)?;
+    let Some(before) = ctx.dll().prepared(handle.0, addr.get()) else { return Ok(Reply::Return(INVALHANDLE)) };
+    if flags.0 & !CONVERT_FLAGS != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
     let now = header.buffers;
     if !before.hold(&now) {
         return Ok(Reply::Return(INVALPARAM));
     }
-    if let Some(reply) = own::convert(ctx, API, handle, addr, (header.status, now), flags)? {
+    if let Some(reply) = own::convert(ctx, API, handle.0, addr.get(), (header.status, now), flags.0)? {
         return Ok(reply);
     }
-    let Some(open) = ctx.dll().streams.get(&handle) else { return Ok(Reply::Return(INVALHANDLE)) };
+    let Some(open) = ctx.dll().streams.get(&handle.0) else { return Ok(Reply::Return(INVALHANDLE)) };
     let (conversion, care, kept) = (open.conversion, open.care, open.strides);
-    put(ctx, API, addr, FLAGS, flags)?;
+    put(ctx, API, addr.get(), FLAGS, flags.0)?;
     let source = abi::read_vec(ctx.process(), ctx.env(), Va::new(now.source), host_len(now.given)).or_unsupported(API, Msacm32Case::UnreadableArgs)?;
     touch(ctx, &conversion)?;
-    let mut strides = if flags & CONVERT_START == 0 { kept } else { Strides::default() };
-    let converted = conversion.convert(&source, now.room, Manner { whole: flags & CONVERT_BLOCKALIGN != 0, care }, &mut strides).ok_or(state("変換の大きさ"))?;
-    if let Some(open) = ctx.dll_mut().streams.get_mut(&handle) {
+    let mut strides = if flags.0 & CONVERT_START == 0 { kept } else { Strides::default() };
+    let converted = conversion.convert(&source, now.room, Manner { whole: flags.0 & CONVERT_BLOCKALIGN != 0, care }, &mut strides).ok_or(state("変換の大きさ"))?;
+    if let Some(open) = ctx.dll_mut().streams.get_mut(&handle.0) {
         open.strides = strides;
     }
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(now.target), &converted.bytes).or_unsupported(API, Msacm32Case::UnwritableOut)?;
-    put(ctx, API, addr, 4, header.status | DONE)?;
-    put(ctx, API, addr, 20, converted.used)?;
-    put(ctx, API, addr, 36, converted.wrote)?;
+    put(ctx, API, addr.get(), 4, header.status | DONE)?;
+    put(ctx, API, addr.get(), 20, converted.used)?;
+    put(ctx, API, addr.get(), 36, converted.wrote)?;
     Ok(Reply::Return(NOERROR))
 }

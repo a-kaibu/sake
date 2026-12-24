@@ -1,8 +1,8 @@
-//! d3d11 の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! d3d11 の関数が止める、扱わない使い方。
 
 cases! {
     /// d3d11 の、扱わない使い方。
-    D3d11Case, D3d11 {
+    D3d11Case {
         BadPointer = "読み書きできない番地",
         BufferBind = "口の種類の旗の無いバッファ",
         BufferFlags = "測っていないバッファの旗",

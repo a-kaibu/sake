@@ -1,8 +1,8 @@
-//! d3d12 の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! d3d12 の関数が止める、扱わない使い方。
 
 cases! {
     /// d3d12 の、扱わない使い方。
-    D3d12Case, D3d12 {
+    D3d12Case {
         ExperimentalConfiguration = "実験の機能の設定の値",
         FeaturesWithDevice = "装置がある間の実験の機能の切り替え",
         GivenAdapter = "NULL でないアダプター",

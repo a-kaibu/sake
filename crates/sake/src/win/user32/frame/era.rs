@@ -6,7 +6,7 @@
 //! SM_CXPADDEDBORDER と iPaddedBorderWidth は 0 になる。太い枠と、WS_BORDER・WS_DLGFRAME だけの枠は同じ。4.0・4.10・5.0・5.01・5.02・5.10 は
 //! どれも同じ、6.0・6.1・6.2 もどれも同じで、コンソールと GUI のサブシステムの違いも無い。
 //!
-//! 枠の太さの値はここだけが読み、他は [`FrameEra`] を渡さないと枠の幅を得られない (sake-lint の `frame-era`)。
+//! 枠の太さの値はここだけが読み、他は [`FrameEra`] を渡さないと枠の幅を得られない。
 
 use super::{SM_CXFIXEDFRAME, SM_CXFRAME, SM_CXPADDEDBORDER};
 use crate::pe::SubsystemVersion;
@@ -34,7 +34,6 @@ impl FrameEra {
     /// - 後: 6.0 より古ければ `Thin`、6.0 からは `Padded` @test(sake::guests framever400::the_default_host_matches_windows) @kani(user_frame_era_versions)
     ///
     /// 篩型で絞らない: 版はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(SubsystemVersion) -> Result<FrameEra, User32Case>)]
     pub const fn of(version: SubsystemVersion) -> Result<Self, User32Case> {
         match version.major {
             0..=3 => Err(User32Case::SubsystemBeforeFour),
@@ -49,7 +48,6 @@ impl FrameEra {
     /// - 後: SM_CXFRAME と SM_CXPADDEDBORDER の和 @test(sake::guests framever400::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも (足すだけ)
-    #[flux_rs::spec(fn() -> i32)]
     #[must_use]
     pub const fn sizing() -> i32 {
         SM_CXFRAME.saturating_add(SM_CXPADDEDBORDER)
@@ -61,7 +59,6 @@ impl FrameEra {
     /// - 後: `Thin` は [`Self::dialog`]、`Padded` は [`Self::sizing`] @test(sake::guests framever400::the_default_host_matches_windows) @test(the_frame_scenario_translated_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも (選ぶだけ)
-    #[flux_rs::spec(fn(FrameEra) -> i32)]
     #[must_use]
     pub const fn captioned(self) -> i32 {
         match self {
@@ -76,7 +73,6 @@ impl FrameEra {
     /// - 後: SM_CXFIXEDFRAME @test(sake::guests framever400::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも (写すだけ)
-    #[flux_rs::spec(fn() -> i32)]
     #[must_use]
     pub const fn dialog() -> i32 {
         SM_CXFIXEDFRAME
@@ -88,7 +84,6 @@ impl FrameEra {
     /// - 後: `Thin` では SM_CXFRAME・SM_CYFRAME に SM_CXPADDEDBORDER を足し、SM_CXPADDEDBORDER は 0。他の番号と `Padded` は `value` のまま @test(sake::guests framever400::the_default_host_matches_windows) @kani(user_frame_era_metrics)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (足すだけ)
-    #[flux_rs::spec(fn(FrameEra, i32, i32) -> i32)]
     #[must_use]
     pub const fn metric(self, index: i32, value: i32) -> i32 {
         match (self, index) {
@@ -104,7 +99,6 @@ impl FrameEra {
     /// - 後: `Thin` は iBorderWidth に iPaddedBorderWidth を足して iPaddedBorderWidth を 0 にし、`Padded` は変えない @test(sake::guests spi400::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (足すだけ)
-    #[flux_rs::spec(fn(FrameEra, [u32; 2]) -> [u32; 2])]
     #[must_use]
     pub const fn nonclient(self, [border, padded]: [u32; 2]) -> [u32; 2] {
         match self {

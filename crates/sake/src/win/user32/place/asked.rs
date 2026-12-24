@@ -20,7 +20,6 @@ use crate::win::user32::{Hwnd, User};
 /// - 後: 左上を保つか、大きさを保つか @kani(user_kept_by_procedure)
 ///
 /// 篩型で絞らない: 旗はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<Kept>)]
 pub(in crate::win::user32) const fn kept_by_procedure(sent: u32, asked: u32) -> Option<Kept> {
     if asked & !(SWP_NOMOVE | SWP_NOSIZE) != sent & !(SWP_NOMOVE | SWP_NOSIZE) || asked & sent != sent {
         return None;
@@ -43,7 +42,6 @@ pub(in crate::win::user32) struct Kept {
 /// - 後: WM_WINDOWPOSCHANGING を送り、戻ったら [`requested`] の列へ続く段 @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長方形と旗はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, [i32; 4], u32) -> Step)]
 pub(in crate::win::user32) const fn asking(hwnd: Hwnd, given: [i32; 4], flags: u32) -> Step {
     sending(hwnd, WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: HWND_TOP, rect: given, flags }), Check::Requested(hwnd))
 }
@@ -52,7 +50,7 @@ pub(in crate::win::user32) const fn asking(hwnd: Hwnd, given: [i32; 4], flags: u
 ///
 /// # 契約
 /// - 拒む: 移す先を覚えていないウィンドウ、長方形の変わる見える最上位のウィンドウ、見える子の [`crate::win::user32::child::shift::covers_old`] の拒む移す先、[`kept_by_procedure`] の拒む書き換え、旗の他を書き換えた WINDOWPOS なら `End`
-/// - 後: 手続きがウィンドウを壊していれば移す先を忘れて空。他は、WM_GETMINMAXINFO の答えに収めた移す先と、保つものに従って移す先の長方形を決めて覚え、[`relocation`] の決める列 (変わらなければ移す先を忘れる、位置だけなら運ぶ、大きさが変われば WM_NCCALCSIZE) と、見える子なら描き直しと、WM_WINDOWPOSCHANGED、変わったときはメニューの行の WM_UAHINITMENU と、最上位のウィンドウならまだのアイコンを尋ねる段を返す @test(sake::guests movequiet::the_default_host_matches_windows) @test(sake::guests flatform::the_default_host_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
+/// - 後: 手続きがウィンドウを壊していれば移す先を忘れて空。他は、WM_GETMINMAXINFO の答えに収めた移す先と、保つものに従って移す先の長方形を決めて覚え、[`relocation`] の決める列 (変わらなければ移す先を忘れる、位置だけなら運ぶ、大きさが変われば WM_NCCALCSIZE) と、見える子なら描き直しと、WM_WINDOWPOSCHANGED、変わったときはメニューの行の WM_UAHINITMENU と、最上位のウィンドウならまだのアイコンを尋ねる段と、フォーカスのあるウィンドウなら最後のエラーを 0 にする段 (guest/childnest.golden の child.moved) を返す @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests movequiet::the_default_host_matches_windows) @test(sake::guests flatform::the_default_host_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で止まる
 ///
@@ -86,7 +84,7 @@ pub(in crate::win::user32) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd,
     let base = if shown { MOVE_FLAGS } else { MOVED_HIDDEN };
     let mut steps = match relocation(base, (now.left, now.top) != (left, top), now.size() != target.size()) {
         Relocation::Same => return Ok(vec![Step::Effect(Effect::Unplace(hwnd))]),
-        Relocation::Moved { placed: flags } => vec![Step::Effect(Effect::Move(hwnd)), placed(hwnd, flags)],
+        Relocation::Moved { placed: flags } => vec![Step::Effect(Effect::Slide(hwnd)), placed(hwnd, flags)],
         Relocation::Sized { calc, placed: flags } => {
             let check = if shown { Check::Resize(hwnd) } else { Check::CalcSize(hwnd) };
             let mut steps = vec![sending(hwnd, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: HWND_TOP, flags: calc }, check)];
@@ -94,7 +92,7 @@ pub(in crate::win::user32) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd,
                 steps.extend(crate::win::user32::reshape::repaint(hwnd, row));
             }
             // メニューの行の数が変われば、左上が同じでもクライアントの原点は動く (Windows 実機 guest/formbar.golden)。
-            steps.push(sending(hwnd, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Framed { hwnd, client, after: HWND_TOP, flags }, Check::Nothing));
+            steps.push(sending(hwnd, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd, after: HWND_TOP, flags, since: client }, Check::Nothing));
             steps
         }
     };
@@ -104,6 +102,9 @@ pub(in crate::win::user32) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd,
     }
     if !child {
         steps.push(Step::AskIcons(hwnd));
+    }
+    if crate::win::user32::family::holds_focus(ctx.dll(), hwnd) {
+        steps.push(Step::Succeed);
     }
     Ok(steps)
 }

@@ -14,6 +14,7 @@ use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{Bool32, ComObject, EnumNumber, Index};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::ole32::com::S_OK;
@@ -29,7 +30,6 @@ pub(super) const E_FAIL: u32 = 0x8000_4005;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&[FamilyRow], End>)]
 pub(super) fn families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'static [FamilyRow], End> {
     let Kind::Collection { model, renewed, .. } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(rows(ctx.core().code_page, *model, *renewed))
@@ -43,7 +43,6 @@ pub(super) fn families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&[FamilyRow], End>)]
 pub(super) fn usual_families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, factory: u32) -> Result<&'static [FamilyRow], End> {
     let Kind::Factory(body) = kind_at(ctx, api, factory)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(rows(ctx.core().code_page, Asked::USUAL.model, body.checked))
@@ -53,7 +52,6 @@ pub(super) fn usual_families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, facto
 ///
 /// # 契約
 /// - 後: 機械の ANSI コードページと、分け方と、更新を確かめた後かで決まる並び @test(sake::guests dwfonts::the_default_host_matches_windows)
-#[flux_rs::spec(fn(CodePage, Model, bool) -> &[FamilyRow])]
 const fn rows(page: CodePage, model: Model, renewed: bool) -> &'static [FamilyRow] {
     let machine = match page {
         CodePage::Western => &WESTERN,
@@ -97,7 +95,6 @@ pub(super) fn system_collection(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str
 /// - 後: 工場で初めてなら 0。二度目からは、CI の Windows Server は変えず、808 の Windows 11 は 3 (登録された置き場所の一つが無い) @test(sake::guests dwfirstchecked::the_default_host_matches_windows) @test(sake::guests dwcollect_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 場合を分けるだけ
-#[flux_rs::spec(fn(bool, CodePage) -> Option<WinError>)]
 const fn left_by_check(first: bool, machine: CodePage) -> Option<WinError> {
     match (first, machine) {
         (true, CodePage::Western | CodePage::Japanese) => Some(WinError::SUCCESS),
@@ -142,7 +139,6 @@ fn gathered(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, out, check)
 /// - 後: 0 は活字の家族、他は太さ・幅・傾き @kani(dwrite_family_models) @test(sake::guests dwcollect::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (場合を分けるだけ)
-#[flux_rs::spec(fn(u32) -> Model)]
 pub(super) const fn model_of(number: u32) -> Model {
     if number == 0 { Model::Typographic } else { Model::Shapes }
 }
@@ -156,9 +152,9 @@ pub(super) const fn model_of(number: u32) -> Model {
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn get_system_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, check): (u32, Va, u32)) -> Result<Reply, End> {
-    gathered(ctx, "IDWriteFactory::GetSystemFontCollection", (this, out, check), Asked::USUAL)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Bool32)) -> Result<Reply, End>)]
+pub(super) fn get_system_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, check): (ComObject, Va, Bool32)) -> Result<Reply, End> {
+    gathered(ctx, "IDWriteFactory::GetSystemFontCollection", (this.0, out, check.0), Asked::USUAL)
 }
 
 /// IDWriteFactory3::GetSystemFontCollection。
@@ -170,9 +166,9 @@ pub(super) fn get_system_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, o
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn get_system_font_collection_3(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, out, check): (u32, u32, Va, u32)) -> Result<Reply, End> {
-    gathered(ctx, "IDWriteFactory3::GetSystemFontCollection", (this, out, check), Asked { remote: remote != 0, model: Model::Shapes })
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32, Va, Bool32)) -> Result<Reply, End>)]
+pub(super) fn get_system_font_collection_3(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, out, check): (ComObject, Bool32, Va, Bool32)) -> Result<Reply, End> {
+    gathered(ctx, "IDWriteFactory3::GetSystemFontCollection", (this.0, out, check.0), Asked { remote: remote.0 != 0, model: Model::Shapes })
 }
 
 /// IDWriteFactory6::GetSystemFontCollection。
@@ -184,9 +180,9 @@ pub(super) fn get_system_font_collection_3(ctx: &mut Ctx<'_, '_, Dwrite>, (this,
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_system_font_collection_6(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, model, out): (u32, u32, u32, Va)) -> Result<Reply, End> {
-    gathered(ctx, "IDWriteFactory6::GetSystemFontCollection", (this, out, 0), Asked { remote: remote != 0, model: model_of(model) })
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32, EnumNumber, Va)) -> Result<Reply, End>)]
+pub(super) fn get_system_font_collection_6(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, model, out): (ComObject, Bool32, EnumNumber, Va)) -> Result<Reply, End> {
+    gathered(ctx, "IDWriteFactory6::GetSystemFontCollection", (this.0, out, 0), Asked { remote: remote.0 != 0, model: model_of(model.0) })
 }
 
 /// IDWriteFactory7::GetSystemFontCollection。
@@ -198,9 +194,9 @@ pub(super) fn get_system_font_collection_6(ctx: &mut Ctx<'_, '_, Dwrite>, (this,
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_system_font_collection_7(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, model, out): (u32, u32, u32, Va)) -> Result<Reply, End> {
-    gathered(ctx, "IDWriteFactory7::GetSystemFontCollection", (this, out, 0), Asked { remote: remote != 0, model: model_of(model) })
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Bool32, EnumNumber, Va)) -> Result<Reply, End>)]
+pub(super) fn get_system_font_collection_7(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, model, out): (ComObject, Bool32, EnumNumber, Va)) -> Result<Reply, End> {
+    gathered(ctx, "IDWriteFactory7::GetSystemFontCollection", (this.0, out, 0), Asked { remote: remote.0 != 0, model: model_of(model.0) })
 }
 
 /// IDWriteFontCollection2::GetFontFamilyModel。
@@ -212,10 +208,10 @@ pub(super) fn get_system_font_collection_7(ctx: &mut Ctx<'_, '_, Dwrite>, (this,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_font_family_model(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_font_family_model(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontCollection2::GetFontFamilyModel";
-    let Kind::Collection { model, .. } = kind_at(ctx, API, this)? else { return Err(unsupported(API, DwriteCase::NotObject)) };
+    let Kind::Collection { model, .. } = kind_at(ctx, API, this.0)? else { return Err(unsupported(API, DwriteCase::NotObject)) };
     Ok(Reply::Return(match model {
         Model::Typographic => 0,
         Model::Shapes => 1,
@@ -231,10 +227,10 @@ pub(super) fn get_font_family_model(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_font_family_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_font_family_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontCollection::GetFontFamilyCount";
-    measured(families(ctx, API, this)?.len()).map(Reply::Return)
+    measured(families(ctx, API, this.0)?.len()).map(Reply::Return)
 }
 
 /// 集まり `this` の家族 `row` を新しく作る。
@@ -261,15 +257,15 @@ pub(super) fn family_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this
 /// - 失敗: 変えうる ctx — 家族を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_font_family(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out): (u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_font_family(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontCollection::GetFontFamily";
-    let rows = families(ctx, API, this)?;
+    let rows = families(ctx, API, this.0)?;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
-    let Some(row) = at(rows, index) else { return Ok(Reply::Return(E_FAIL)) };
-    let family = family_made(ctx, API, this, row)?;
+    let Some(row) = at(rows, index.0) else { return Ok(Reply::Return(E_FAIL)) };
+    let family = family_made(ctx, API, this.0, row)?;
     answered(ctx, out, family)
 }
 
@@ -280,7 +276,6 @@ pub(super) fn get_font_family(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out):
 /// - 後: その番号の要素 @kani(dwrite_row_index) @test(sake::guests dwobj::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (範囲を確かめる)
-#[flux_rs::spec(fn(&[T], u32) -> Option<&T>)]
 pub(super) fn at<T>(rows: &[T], index: u32) -> Option<&T> {
     rows.get(usize::try_from(index).ok()?)
 }
@@ -312,10 +307,10 @@ pub(super) fn found(ctx: &mut Ctx<'_, '_, Dwrite>, (index, exists): (Va, Va), po
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn find_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, index, exists): (u32, Va, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn find_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, index, exists): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontCollection::FindFamilyName";
-    let rows = families(ctx, API, this)?;
+    let rows = families(ctx, API, this.0)?;
     if let Err(reply) = found(ctx, (index, exists), None)? {
         return Ok(reply);
     }
@@ -352,10 +347,10 @@ pub(super) fn font_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, out: V
 /// - 失敗: 変えうる ctx — 家族を作った後で、書体を作るか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_font_from_font_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this, face, out): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_font_from_font_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this, face, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontCollection::GetFontFromFontFace";
-    let rows = families(ctx, API, this)?;
+    let rows = families(ctx, API, this.0)?;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
@@ -364,8 +359,8 @@ pub(super) fn get_font_from_font_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this, face
     }
     let key = face_at(ctx, API, face.get())?.look.key();
     let (row, look) = fonts::font_of(rows, key).ok_or(unsupported(API, DwriteCase::StrangeFace))?;
-    let family = family_made(ctx, API, this, row)?;
-    let reply = font_made(ctx, API, out, (Home { collection: this, family }, look))?;
+    let family = family_made(ctx, API, this.0, row)?;
+    let reply = font_made(ctx, API, out, (Home { collection: this.0, family }, look))?;
     dropped(ctx, API, family)?;
     Ok(reply)
 }

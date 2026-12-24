@@ -1,6 +1,7 @@
 //! ゲストのクラスの登録と W の照会。A と W は同じ名前とアトムの表を使う。
 //! 手続きは登録した文字種でだけ返す。文字種をまたぐ手続きや CREATESTRUCT は作らない。
 
+use crate::win::args::Hinstance;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::abi::{self, Guest};
@@ -20,7 +21,6 @@ use crate::win::error::WinError;
 #[must_use]
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(Vec<u8>) -> Vec<u8>)]
 pub fn class_key(mut name: Vec<u8>) -> Vec<u8> {
     name.make_ascii_uppercase();
     name
@@ -56,10 +56,10 @@ const CLASS_EXTRA_LIMIT: u32 = 0x1_0000;
 /// - 失敗: 変えうる ctx — WNDCLASSA と名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn register_class_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+pub(super) fn register_class_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> Result<Reply, End> {
     const API: &str = "RegisterClassA";
-    let fields = match ctx.read_or_raise::<[u32; WNDCLASSA_LEN / 4]>(Va::new(wc))? {
+    let fields = match ctx.read_or_raise::<[u32; WNDCLASSA_LEN / 4]>(wc)? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
@@ -73,10 +73,10 @@ pub(super) fn register_class_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (u32,)) -> Re
 /// - 失敗: 変えうる ctx — WNDCLASSEXA と名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn register_class_ex_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+pub(super) fn register_class_ex_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> Result<Reply, End> {
     const API: &str = "RegisterClassExA";
-    let fields = match read_class_ex(ctx, wc)? {
+    let fields = match read_class_ex(ctx, wc.get())? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
@@ -124,7 +124,6 @@ fn register_class_ex(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: E
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Encoding, [u32; 12]) -> Result<Option<([u32; 10], u32)>, User32Case>)]
 const fn class_ex_fields(encoding: Encoding, fields: [u32; 12]) -> Result<Option<([u32; 10], u32)>, User32Case> {
     let [size, style, proc_addr, class_extra, window_extra, instance, icon, cursor, background, menu_name, class_name, small] = fields;
     match (encoding, size) {
@@ -225,10 +224,10 @@ pub(super) fn class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encodin
 /// - 失敗: 変えうる ctx — 入力の読み取りか最後のエラーの書き込み。アトムや登録済みのクラスは変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn register_class_ex_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+pub(super) fn register_class_ex_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> Result<Reply, End> {
     const API: &str = "RegisterClassExW";
-    let fields = match read_class_ex(ctx, wc)? {
+    let fields = match read_class_ex(ctx, wc.get())? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
@@ -240,7 +239,6 @@ pub(super) fn register_class_ex_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (u32,)) ->
 /// - 後: i386 の WNDCLASSEXW の 12 語。元の W の手続きと所有者、クラスの追加のバイト数 `extra`、照会した名前を返し、メニュー・小アイコンは 0 @test(sake::classexw measured_registration_rows_match_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Class, u32, u32) -> [u32; 12])]
 const fn wide_info(class: &Class, extra: u32, name: u32) -> [u32; 12] {
     [
         WNDCLASSEX_LEN, class.style, class.proc_addr, extra, class.window_extra, class.instance,
@@ -264,13 +262,13 @@ const fn wide_info_measured(class: &Class) -> bool {
 /// - 順序: 所有者・名前・文字種・出力先のサイズを確かめてからまとめて書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hinstance, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetClassInfoExW";
-    if instance == 0 || instance != ctx.core().image_base || class_name >> 16 == 0 {
+    if instance.0 == 0 || instance.0 != ctx.core().image_base || class_name.get() >> 16 == 0 {
         return Err(unsupported(API, User32Case::OtherClassQuery));
     }
-    let key = match self::class_name(ctx, API, Encoding::Wide, class_name)? {
+    let key = match self::class_name(ctx, API, Encoding::Wide, class_name.get())? {
         Ok(Ok(text)) => class_key(text),
         Ok(Err(_)) => return Err(unsupported(API, User32Case::OtherClassQuery)),
         Err(reply) => return Ok(reply),
@@ -278,11 +276,11 @@ pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_
     if key.is_empty() || SYSTEM_CLASSES.contains(&key.as_slice()) {
         return Err(unsupported(API, User32Case::EmptyNameOrSystemClass));
     }
-    let atom = ctx.dll().find_class(&key, instance).ok_or(unsupported(API, User32Case::OtherClassForm))?;
+    let atom = ctx.dll().find_class(&key, instance.0).ok_or(unsupported(API, User32Case::OtherClassForm))?;
     let class = ctx.dll().local.classes.get(&atom).filter(|class| wide_info_measured(class))
         .ok_or(unsupported(API, User32Case::OtherClassForm))?;
-    let fields = wide_info(class, ctx.dll().local.class_extra(atom), class_name);
-    if !matches!(abi::read_value::<[u32; 1]>(ctx.core().process, ctx.env(), Va::new(wc)).or_fault()?, Ok([WNDCLASSEX_LEN])) {
+    let fields = wide_info(class, ctx.dll().local.class_extra(atom), class_name.get());
+    if !matches!(abi::read_value::<[u32; 1]>(ctx.core().process, ctx.env(), wc).or_fault()?, Ok([WNDCLASSEX_LEN])) {
         return Err(unsupported(API, User32Case::UnreadableOrWrongCbSize));
     }
     let body = wc.checked_add(4).ok_or(unsupported(API, User32Case::UnwritableWndClassExW))?;
@@ -291,7 +289,7 @@ pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_
     for (field, slot) in fields.into_iter().skip(1).zip(slots) {
         *slot = field.to_le_bytes();
     }
-    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(body), &bytes).or_fault()?.is_err() {
+    if abi::write_bytes(ctx.core().process, ctx.env(), body, &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableWndClassExW));
     }
     Ok(Reply::Return(u32::from(atom)))
@@ -369,7 +367,6 @@ impl ClassExtra {
     /// - 後: 長さが `length` で、中身は 0 @test(sake::guests classlong::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 長さは登録が確かめる (確保するだけ)
-    #[flux_rs::spec(fn(u32) -> ClassExtra)]
     fn zeroed(length: u32) -> ClassExtra {
         ClassExtra { length, bytes: vec![0; crate::guest::host_len(length)].into() }
     }
@@ -380,7 +377,6 @@ impl ClassExtra {
     /// - 後: 登録した数 @test(sake::guests classlong::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 長さはどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn length(&self) -> u32 {
         self.length
     }
@@ -419,7 +415,6 @@ impl ClassExtra {
     /// - 後: その 4 バイト @test(sake::guests classlong::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲の外は `None`)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<[u8; 4]>)]
     pub(super) fn long(&self, offset: u32) -> Option<[u8; 4]> {
         self.bytes.get(usize::try_from(offset).ok()?..)?.first_chunk().copied()
     }
@@ -432,7 +427,6 @@ impl super::Local {
     /// - 後: 登録した追加のバイト数 (無ければ 0) @test(sake::guests classlong::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: アトムはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> u32)]
     pub(super) fn class_extra(&self, atom: u16) -> u32 {
         self.class_bytes.get(&atom).map_or(0, ClassExtra::length)
     }
@@ -460,7 +454,6 @@ impl User {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self, &[u8], u32) -> Option<u16>)]
     pub fn find_class(&self, key: &[u8], instance: u32) -> Option<u16> {
         self.local.classes.values().find(|class| *class.key == *key && class.instance == instance).map(|class| class.atom)
     }

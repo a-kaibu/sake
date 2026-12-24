@@ -70,7 +70,7 @@ fn every_octet_reads_back() {
 fn an_ended_thread_gives_its_text_back() {
     let [ended, freed, other] = some_threads();
     let mut ws2 = Ws2_32::default();
-    let mut kernel32 = Kernel32::new();
+    let mut kernel32 = Kernel32::default();
     heap::one_process_block(&mut kernel32, 0x1000, 16);
     heap::one_process_block(&mut kernel32, 0x3000, 16);
     ws2.texts.extend([(ended, 0x1000), (freed, 0x2000), (other, 0x3000)]);

@@ -188,13 +188,13 @@ fn copy_data(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, from: u32, to: 
 /// - 失敗: 変えうる ctx — 手順の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn safe_array_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, out): (u32, u32)) -> Result<Reply, End> {
-    if out == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
+fn safe_array_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, out): (Va, Va)) -> Result<Reply, End> {
+    if out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let mut work = Errand::new("SafeArrayCopy");
-    let first = duplicate(ctx, &mut work, array, out);
+    let first = duplicate(ctx, &mut work, array.get(), out.get());
     start(ctx, work, first)
 }
 
@@ -207,9 +207,9 @@ fn safe_array_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, out): (u32, u32)) ->
 /// - 失敗: 変えうる ctx — 手順の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn safe_array_copy_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (from, to): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
+fn safe_array_copy_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (from, to): (Va, Va)) -> Result<Reply, End> {
     let mut work = Errand::new("SafeArrayCopyData");
-    let first = copy_data(ctx, &mut work, from, to);
+    let first = copy_data(ctx, &mut work, from.get(), to.get());
     start(ctx, work, first)
 }

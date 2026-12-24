@@ -42,7 +42,6 @@ impl Block {
     /// - 後: 渡した範囲と使い道を持つ @kani(tiles_cover_the_block)
     ///
     /// 篩型で絞らない: 範囲はどの値でも (越えるなら None で返す)
-    #[flux_rs::spec(fn(u32, NonZeroU32, Usage) -> Option<Block>)]
     #[must_use]
     pub const fn new(base: u32, length: NonZeroU32, usage: Usage) -> Option<Block> {
         match base.checked_add(length.get().saturating_sub(1)) {
@@ -58,7 +57,6 @@ impl Block {
     /// - 後: 頭から 64 KiB × `index` の番地から、塊の終わりまで @kani(tiles_cover_the_block)
     ///
     /// 篩型で絞らない: 位置はどの値でも (届かなければ None で返す)
-    #[flux_rs::spec(fn(Self, u32) -> Option<Descriptor>)]
     const fn tile(self, index: u32) -> Option<Descriptor> {
         let Some(offset) = index.checked_mul(TILE) else { return None };
         let last = self.length.get().saturating_sub(1);
@@ -92,7 +90,6 @@ impl Selector {
     /// - 後: [`place_of`] が `index` に戻す @kani(selectors_name_their_place)
     ///
     /// 篩型で絞らない: 位置はどの値でも (越えるなら None で返す)
-    #[flux_rs::spec(fn(usize) -> Option<Selector>)]
     fn of(index: usize) -> Option<Selector> {
         if index >= CAPACITY {
             return None;
@@ -107,7 +104,6 @@ impl Selector {
     /// - 後: LDT を指し、特権の要求は 3 @kani(selectors_name_their_place)
     ///
     /// 篩型で絞らない: 値は作るときに決めたまま
-    #[flux_rs::spec(fn(Self) -> u16)]
     #[must_use]
     pub const fn get(self) -> u16 {
         self.0
@@ -121,7 +117,6 @@ impl Selector {
 /// - 後: 特権の要求によらない位置で、表の大きさより小さい @kani(selectors_name_their_place)
 ///
 /// 篩型で絞らない: 値はプログラムが作ったまま (どの値でもありうる)
-#[flux_rs::spec(fn(u16) -> Option<usize>)]
 fn place_of(value: u16) -> Option<usize> {
     if value & LDT == 0 { None } else { Some(usize::from(value >> 3)) }
 }
@@ -191,7 +186,6 @@ impl Selectors {
     /// - 後: [`FIRST`] からの位置 @test(blocks_take_the_first_run_that_fits)
     ///
     /// 篩型で絞らない: 数はどの値でも (無ければ None で返す)
-    #[flux_rs::spec(fn(&Self, usize) -> Option<usize>)]
     fn run(&self, count: usize) -> Option<usize> {
         let mut free = 0_usize;
         for (index, slot) in self.slots.iter().enumerate().skip(FIRST) {
@@ -210,7 +204,6 @@ impl Selectors {
     /// - 後: 塊の、そのセレクターから終わりまで。特権の要求の 2 ビットは見ない @test(blocks_take_the_first_run_that_fits)
     ///
     /// 篩型で絞らない: 値はプログラムが作ったまま (どの値でもありうる)
-    #[flux_rs::spec(fn(&Self, u16) -> Option<Descriptor>)]
     #[must_use]
     pub fn find(&self, value: u16) -> Option<Descriptor> {
         match self.slots.get(place_of(value)?)? {

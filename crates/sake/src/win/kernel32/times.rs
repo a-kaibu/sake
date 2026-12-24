@@ -8,6 +8,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::ctx::Ctx;
+use crate::win::handles::Handle;
 use crate::win::records::Lifespan;
 use crate::win::{Reply, state};
 
@@ -32,7 +33,6 @@ const TICK: u64 = 156_250;
 /// - 後: `ticks` から [`TICK`] で割った余りを引いた数 (`ticks` を超えず、[`TICK`] より離れない) @kani(charged_time)
 ///
 /// 篩型で絞らない: 時間はどの値でも
-#[flux_rs::spec(fn(u64) -> u64)]
 const fn whole_ticks(ticks: u64) -> u64 {
     ticks.saturating_sub(ticks % TICK)
 }
@@ -43,7 +43,6 @@ const fn whole_ticks(ticks: u64) -> u64 {
 /// - 後: 100 ナノ秒の数の [`whole_ticks`] @test(sake::guests procthr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時間はどの値でも
-#[flux_rs::spec(fn(u64) -> u64)]
 const fn charged(nanos: u64) -> u64 {
     whole_ticks(nanos / 100)
 }
@@ -54,7 +53,6 @@ const fn charged(nanos: u64) -> u64 {
 /// - 後: 空きは全ての CPU の時間から使った時間を引いた [`TICK`] の倍数、核は空きと同じ (空きを含むので)、利用者は `user` @kani(charged_time)
 ///
 /// 篩型で絞らない: 時間はどの値でも (引き算と掛け算は端で止まる)
-#[flux_rs::spec(fn(u64, u64) -> [u64; 3])]
 fn system(uptime: u64, user: u64) -> [u64; 3] {
     let whole = whole_ticks(uptime).saturating_mul(u64::from(PROCESSORS.count_ones()));
     let idle = whole.saturating_sub(user);
@@ -89,9 +87,9 @@ fn write_life(ctx: &mut Ctx<'_, '_, Kernel32>, [created, exited, kernel, user]: 
 /// - 失敗: 変えうる ctx — 途中の出力先に書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, Va, Va, Va, Va)) -> Result<Reply, End>)]
-fn get_process_times(ctx: &mut Ctx<'_, '_, Kernel32>, (process, created, exited, kernel, user): (u32, Va, Va, Va, Va)) -> Result<Reply, End> {
-    if let Err(error) = own_process(ctx, "GetProcessTimes", process, settings::QUERY_ANY)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn get_process_times(ctx: &mut Ctx<'_, '_, Kernel32>, (process, created, exited, kernel, user): (Handle, Va, Va, Va, Va)) -> Result<Reply, End> {
+    if let Err(error) = own_process(ctx, "GetProcessTimes", process.0, settings::QUERY_ANY)? {
         return ctx.fail(error, FALSE);
     }
     let life = ctx.core().records.process_life();
@@ -107,9 +105,9 @@ fn get_process_times(ctx: &mut Ctx<'_, '_, Kernel32>, (process, created, exited,
 /// - 失敗: 変えうる ctx — 途中の出力先に書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, Va, Va, Va, Va)) -> Result<Reply, End>)]
-fn get_thread_times(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, created, exited, kernel, user): (u32, Va, Va, Va, Va)) -> Result<Reply, End> {
-    let id = match priority::thread_id(ctx, "GetThreadTimes", thread, priority::QUERY_ANY)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn get_thread_times(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, created, exited, kernel, user): (Handle, Va, Va, Va, Va)) -> Result<Reply, End> {
+    let id = match priority::thread_id(ctx, "GetThreadTimes", thread.0, priority::QUERY_ANY)? {
         Ok(id) => id,
         Err(error) => return ctx.fail(error, FALSE),
     };

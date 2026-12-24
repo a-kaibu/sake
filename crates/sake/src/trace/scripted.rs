@@ -12,7 +12,7 @@ use kome::{Instant, InstanceId, IoId, IoOutcome};
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
 use crate::guest::host_len;
-use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,7 +72,6 @@ impl Scripted {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(&[Event], Shape) -> Scripted)]
     pub fn new(events: &[Event], shape: Shape) -> Scripted {
         let mut opens = Vec::new();
         let mut changes = Vec::new();
@@ -91,7 +90,7 @@ impl Scripted {
                 Event::Halted => {
                     halt_after.get_or_insert(ran);
                 }
-                Event::Ran { steps } => ran = ran.saturating_add(*steps),
+                Event::Ran { work } => ran = ran.saturating_add(work.steps),
                 Event::Open { path, how, result } => opens.push((path.clone(), *how, *result)),
                 Event::Change { path, change, result } => changes.push((path.clone(), *change, *result)),
                 Event::Relocate { from, to, how, result } => relocations.push((from.clone(), to.clone(), *how, *result)),
@@ -119,7 +118,8 @@ impl Scripted {
                 | Event::Now { .. }
                 | Event::Sleep { .. }
                 | Event::Frame(_)
-                | Event::Sound(_) => {}
+                | Event::Sound(_)
+                | Event::Page(_) => {}
                 Event::Wall { at } => walls.push_back(*at),
             }
         }
@@ -136,9 +136,7 @@ impl Scripted {
         self.missing.as_deref()
     }
 
-    /// # 契約
-    /// - 後: まだ無ければ、記録に無かった最初の要求として覚える。二つ目からは覚えない
-    /// - 変える: self.missing
+    /// まだ無ければ、記録に無かった最初の要求として覚える。二つ目からは覚えない。
     fn miss(&mut self, request: String) {
         if self.missing.is_none() {
             self.missing = Some(request);
@@ -150,13 +148,6 @@ impl Scripted {
     /// 続きは、それまでに運んだバイト数の後の続き ([`Transfer::after`]) でなければならない
     /// (でなければまとめない)。読んだ内容は読み出しの続きだけが運び、書き込みの終端は内容を
     /// 持たない。
-    ///
-    /// # 契約
-    /// - 拒む: 記録に無い転送、終端していない転送、まとめるときに続きの位置が合わないか書き込みの終端が内容を持てば `None`
-    /// - 後: 記録した終端。まとめるなら、要求の最初の転送に続きの終端を足し合わせた答え (読み出しは読んだ内容を繋ぎ、失敗か取消の最初で止める)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返すバイト列はどの長さでも (台本を引くだけ)
-    #[flux_rs::spec(fn(&Self, Ticket, &Transfer) -> Option<(IoOutcome, Vec<u8>)>)]
     fn answer(&self, ticket: Ticket, transfer: &Transfer) -> Option<(IoOutcome, Vec<u8>)> {
         let key = ticket_key(ticket);
         let parts = self.parts.get(&key.io)?;
@@ -350,11 +341,8 @@ impl Clock for Scripted {
     /// # 契約
     /// - 後: 実行した命令の数を足す (u64 の上限で止まる) @test(a_halting_host_is_recorded_and_replayed)
     /// - 変える: self.ran
-    ///
-    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
-    #[flux_rs::spec(fn(&mut Self, u64))]
-    fn ran(&mut self, steps: u64) {
-        self.ran = self.ran.saturating_add(steps);
+    fn ran(&mut self, work: Work) {
+        self.ran = self.ran.saturating_add(work.steps);
     }
 }
 
@@ -393,6 +381,14 @@ impl Speaker for Scripted {
     /// - 後: 何もしない (音は再生の入力ではない) @test(any_recorded_run_replays_the_same)
     /// - 変える: なし
     fn sound(&mut self, _sound: Sound) {}
+}
+
+impl Browser for Scripted {
+    // HTML の部品はゲストへ何も返さないので、縮小の台本では捨てる。
+    /// # 契約
+    /// - 後: 何もしない (HTML の部品は再生の入力ではない) @test(any_recorded_run_replays_the_same)
+    /// - 変える: なし
+    fn page(&mut self, _page: Page) {}
 }
 
 impl Console for Scripted {

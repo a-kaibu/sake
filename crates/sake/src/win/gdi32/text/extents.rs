@@ -2,6 +2,7 @@
 //!
 //! 規則は CI の Windows で、メモリのフォントと MS ゴシックの三つの面を測った (guest/textspan.golden、docs/measured/gdi32.md)。
 
+use crate::win::args::{DataLength, Extent, Hdc};
 use super::widths::{Fonted, fonted, is_no_dc};
 use super::{metrics, system_error, truetype, wire, written_true};
 use crate::end::End;
@@ -37,7 +38,6 @@ struct Measured {
 /// - 後: 間隔が負でも、幅のある字は 1 画素は進む @kani(gdi_text_steps) @test(sake::guests textspan::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 幅はどの値でも (溢れは断る)
-#[flux_rs::spec(fn(i32, i32, i32) -> Option<i32>)]
 fn stepped(end: i32, width: i32, extra: i32) -> Option<i32> {
     let step = metrics::memfont_extra(i64::from(width), i64::from(extra));
     i32::try_from(i64::from(end).checked_add(step)?).ok()
@@ -49,7 +49,6 @@ fn stepped(end: i32, width: i32, extra: i32) -> Option<i32> {
 /// - 後: 頭から続けて `most` を超えない字の数 @kani(gdi_text_fit) @test(sake::guests textspan::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 幅はどの値でも (比べるだけ)
-#[flux_rs::spec(fn<T>(&[T], i32) -> usize)]
 pub(super) fn fitting<T: Copy + Into<i64>>(ends: &[T], most: i32) -> usize {
     let mut count = 0usize;
     for end in ends {
@@ -68,7 +67,6 @@ pub(super) fn fitting<T: Copy + Into<i64>>(ends: &[T], most: i32) -> usize {
 /// - 後: 字ごとの終わりの幅と行の高さ @test(sake::guests textspan::the_default_host_matches_windows) @test(sake::guests fonttrial::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32, &[u16]) -> Result<Measured, End>)]
 fn measured(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: &[u16]) -> Result<Measured, End> {
     let extra = dc_ref_of(ctx.dll(), api, dc)?.attributes.extra;
     let font = fonted(ctx, api, dc)?;
@@ -159,9 +157,9 @@ fn spanned(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, text, len, out]: 
 /// - 失敗: 変えうる ctx — [`spanned`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_text_extent_point_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    spanned(ctx, "GetTextExtentPointW", [dc, text, len, out])
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn get_text_extent_point_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (Hdc, Va, DataLength, Va)) -> Result<Reply, End> {
+    spanned(ctx, "GetTextExtentPointW", [dc.0, text.get(), len.0, out.get()])
 }
 
 /// GetTextExtentPoint32W: UTF-16 の文字列の幅と高さ。
@@ -173,9 +171,9 @@ fn get_text_extent_point_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (u3
 /// - 失敗: 変えうる ctx — [`spanned`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_text_extent_point32_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    spanned(ctx, "GetTextExtentPoint32W", [dc, text, len, out])
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn get_text_extent_point32_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (Hdc, Va, DataLength, Va)) -> Result<Reply, End> {
+    spanned(ctx, "GetTextExtentPoint32W", [dc.0, text.get(), len.0, out.get()])
 }
 
 /// GetTextExtentExPointW: UTF-16 の文字列の幅と高さと、最大の幅に収まる字の数と、そこまでの字ごとの幅。
@@ -189,41 +187,41 @@ fn get_text_extent_point32_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_text_extent_ex_point_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, most, fit, steps, out): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength, Extent, Va, Va, Va)) -> Result<Reply, End>)]
+fn get_text_extent_ex_point_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, most, fit, steps, out): (Hdc, Va, DataLength, Extent, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetTextExtentExPointW";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    let units = read_units(ctx, API, text, len)?;
+    let units = read_units(ctx, API, text.get(), len.0)?;
     if units.is_empty() {
-        if fit != 0 {
-            written_true(ctx, API, fit, &[0; 4])?;
+        if fit.get() != 0 {
+            written_true(ctx, API, fit.get(), &[0; 4])?;
         }
-        return written_true(ctx, API, out, &wire::size_bytes(0, 0));
+        return written_true(ctx, API, out.get(), &wire::size_bytes(0, 0));
     }
-    if is_no_dc(ctx.dll(), dc) {
+    if is_no_dc(ctx.dll(), dc.0) {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    let found = measured(ctx, API, dc, &units)?;
-    let most = most.cast_signed();
-    if fit != 0 && most < 0 {
+    let found = measured(ctx, API, dc.0, &units)?;
+    let most = most.0;
+    if fit.get() != 0 && most < 0 {
         return ctx.fail(WinError::SUCCESS, 0);
     }
-    let count = if fit == 0 { found.ends.len() } else { fitting(&found.ends, most) };
-    if fit != 0 {
+    let count = if fit.get() == 0 { found.ends.len() } else { fitting(&found.ends, most) };
+    if fit.get() != 0 {
         let count = u32::try_from(count).map_err(|_| unsupported(API, Gdi32Case::TooWide))?;
-        written_true(ctx, API, fit, &count.to_le_bytes())?;
+        written_true(ctx, API, fit.get(), &count.to_le_bytes())?;
     }
-    if steps != 0 && count != 0 {
+    if steps.get() != 0 && count != 0 {
         let mut bytes = Vec::new();
         for end in found.ends.iter().take(count) {
             bytes.extend_from_slice(&end.to_le_bytes());
         }
-        written_true(ctx, API, steps, &bytes)?;
+        written_true(ctx, API, steps.get(), &bytes)?;
     }
     let width = found.ends.last().copied().unwrap_or(0);
-    let reply = written_true(ctx, API, out, &wire::size_bytes(width, found.height))?;
+    let reply = written_true(ctx, API, out.get(), &wire::size_bytes(width, found.height))?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(reply)
 }

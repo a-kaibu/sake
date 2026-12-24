@@ -30,10 +30,6 @@ fn commas(text: &str) -> Result<Vec<u32>, String> {
 }
 
 /// guest/dxsound.golden (`golden`) から表を作る。
-///
-/// # 契約
-/// - 拒む: 欠けた行、数の違う語か形式、書き方の違う行なら `Err`
-/// - 後: `VERSION` と `DRIVERS` の Rust のソース
 pub fn generate(golden: &str) -> Result<String, String> {
     let version = golden.lines().find_map(|line| line.strip_prefix("version=")).and_then(|rest| rest.split(' ').next()).ok_or("version の行が無い")?;
     let mut lines = golden.lines();

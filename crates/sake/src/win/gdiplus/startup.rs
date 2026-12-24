@@ -13,6 +13,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::Number;
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -47,7 +48,6 @@ struct Input {
 /// - 後: 版 1・2・3 は起動してよく、他の版は UnsupportedGdiplusVersion。版 1 で裏のスレッドを作らせず出力の構造も無ければ InvalidParameter @kani(gdiplus_admission)
 ///
 /// 篩型で絞らない: ゲストの構造の欄はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Input, bool) -> Result<Status, GdiplusCase>)]
 const fn admit(input: Input, output: bool) -> Result<Status, GdiplusCase> {
     match (input.version, input.callback, input.suppress_thread, output) {
         (1..=3, 0, false, _) => Ok(Status::Ok),
@@ -66,7 +66,6 @@ const fn admit(input: Input, output: bool) -> Result<Status, GdiplusCase> {
 /// - 後: [`FIRST_TOKEN`] に `made` を足した番号で、0 にならず、`made` ごとに違う @kani(gdiplus_tokens_differ)
 ///
 /// 篩型で絞らない: 数はどの値でも (足すだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 const fn next_token(made: u32) -> Option<u32> {
     FIRST_TOKEN.checked_add(made)
 }
@@ -120,27 +119,28 @@ fn gdiplus_startup(ctx: &mut Ctx<'_, '_, Gdiplus>, (token, input, output): (Va, 
 ///
 /// # 契約
 /// - 拒む: 起動していないか、起動で渡していない (もう終えた) 0 でない印なら `End`、[`block::free_all`] の拒むもの
-/// - 後: 起動の数を一つ減らし (印が 0 でも)、0 になれば渡した物とブロックを全て消す。最後のエラーは変えない @test(sake::guests gdipstart::the_default_host_matches_windows)
+/// - 後: 起動の数を一つ減らし (印が 0 でも)、0 になれば渡した物とブロックを全て消し、滑らかさの既定を忘れる。最後のエラーは変えない @test(sake::guests gdipstart::the_default_host_matches_windows) @test(sake::guests gdipauto::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを返す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn gdiplus_shutdown(ctx: &mut Ctx<'_, '_, Gdiplus>, (token,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Number,)) -> Result<Reply, End>)]
+fn gdiplus_shutdown(ctx: &mut Ctx<'_, '_, Gdiplus>, (token,): (Number,)) -> Result<Reply, End> {
     const API: &str = "GdiplusShutdown";
     let Some(fewer) = ctx.dll().running.checked_sub(1) else { return Err(unsupported(API, GdiplusCase::NotRunning)) };
-    if token != 0 && !ctx.dll().tokens.contains(&token) {
+    if token.0 != 0 && !ctx.dll().tokens.contains(&token.0) {
         return Err(unsupported(API, GdiplusCase::UnknownToken));
     }
     if fewer == 0 {
         block::free_all(ctx)?;
     }
     let state = ctx.dll_mut();
-    state.tokens.remove(&token);
+    state.tokens.remove(&token.0);
     state.running = fewer;
     if fewer == 0 {
         state.objects.clear();
         state.sheets.clear();
+        state.system_hint = None;
     }
     Ok(Status::Ok.reply())
 }

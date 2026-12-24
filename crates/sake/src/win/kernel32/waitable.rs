@@ -13,6 +13,7 @@ use kome::{Instant, Kernel, ObjectId, ProcessId, Resource, SignalMode, SignalOp,
 
 use crate::end::{End, or_limit};
 use crate::guest::Va;
+use crate::win::args::{AccessMask, Ansi, Bool32, Flags, Millis, TextIn, Wide};
 use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
@@ -20,7 +21,6 @@ use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object, ThreadRef};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::cycles::{Cycle, Cycles, Grid, Pace};
-use crate::win::kernel32::folders::Chars;
 use crate::win::kernel32::mapping::SectionRights;
 use crate::win::kernel32::named::{self, Recipe, mode};
 use crate::win::kernel32::pipe;
@@ -76,7 +76,6 @@ struct Negative;
 /// - 後: 負なら `now` に `-due` × 100 ナノ秒を足した時刻、0 以上なら `due - wall` (負なら 0) × 100 ナノ秒を足した時刻 (どちらも溢れれば最大の時刻) @test(sake::guests waittimer::the_default_host_matches_windows) @kani(waitable_due_nanos)
 ///
 /// 篩型で絞らない: 期限と時刻はどの値でも (足して飽和するだけ)
-#[flux_rs::spec(fn(Instant, u64, i64) -> Instant)]
 const fn due_instant(now: Instant, wall: u64, due: i64) -> Instant {
     Instant::from_nanos(now.nanos().saturating_add(due_nanos(wall, due)))
 }
@@ -87,7 +86,6 @@ const fn due_instant(now: Instant, wall: u64, due: i64) -> Instant {
 /// - 後: 負なら `-due` × 100、0 以上なら `due - wall` (負なら 0) × 100 (溢れれば u64 の最大) @kani(waitable_due_nanos)
 ///
 /// 篩型で絞らない: 期限と壁時計はどの値でも (引いて掛けて飽和するだけ)
-#[flux_rs::sig(fn(u64, i64) -> u64)]
 pub(super) const fn due_nanos(wall: u64, due: i64) -> u64 {
     let units = if due < 0 { due.unsigned_abs() } else { due.cast_unsigned().saturating_sub(wall) };
     units.saturating_mul(UNIT_NANOS)
@@ -100,7 +98,6 @@ pub(super) const fn due_nanos(wall: u64, due: i64) -> u64 {
 /// - 後: 0 なら `None`、正ならそのミリ秒のナノ秒 @kani(waitable_periods)
 ///
 /// 篩型で絞らない: 周期はどの値でも (符号を確かめて掛けるだけ)
-#[flux_rs::sig(fn(u32) -> Result<Option<NonZeroU64>, Negative>)]
 fn cycle_period(period: u32) -> Result<Option<NonZeroU64>, Negative> {
     if period.cast_signed() < 0 {
         return Err(Negative);
@@ -115,7 +112,6 @@ fn cycle_period(period: u32) -> Result<Option<NonZeroU64>, Negative> {
 /// - 後: いつも TRUE @test(sake::guests waittimer::the_default_host_matches_windows) @kani(waitable_cancel_reply)
 ///
 /// 篩型で絞らない: 真偽はどちらでも (答えは同じ)
-#[flux_rs::sig(fn(bool) -> u32)]
 const fn cancel_reply(armed: bool) -> u32 {
     match armed {
         true | false => TRUE,
@@ -215,9 +211,9 @@ impl Waitables {
 /// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn create_waitable_timer_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, name): (u32, u32, u32)) -> Result<Reply, End> {
-    named::create_whole(ctx, "CreateWaitableTimerA", (security, (name, Chars::Ansi)), Recipe::Timer { mode: mode(manual), grid: Grid::Interrupts })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
+fn create_waitable_timer_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, name): (Va, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
+    named::create_whole(ctx, "CreateWaitableTimerA", (security, name.into()), Recipe::Timer { mode: mode(manual.0 != 0), grid: Grid::Interrupts })
 }
 
 /// `CreateWaitableTimerW`。
@@ -229,9 +225,9 @@ fn create_waitable_timer_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, n
 /// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn create_waitable_timer_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, name): (u32, u32, u32)) -> Result<Reply, End> {
-    named::create_whole(ctx, "CreateWaitableTimerW", (security, (name, Chars::Wide)), Recipe::Timer { mode: mode(manual), grid: Grid::Interrupts })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
+fn create_waitable_timer_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, name): (Va, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
+    named::create_whole(ctx, "CreateWaitableTimerW", (security, name.into()), Recipe::Timer { mode: mode(manual.0 != 0), grid: Grid::Interrupts })
 }
 
 /// CreateWaitableTimerEx の旗 `flags` の、初めの状態。
@@ -241,9 +237,8 @@ fn create_waitable_timer_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, n
 /// - 後: 1 があれば手動のタイマ、2 があれば期限そのものに合わせるタイマ @kani(waitable_flags) @test(sake::guests syncex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32) -> Option<Recipe>)]
 const fn flagged(flags: u32) -> Option<Recipe> {
-    if flags & !3 != 0 { None } else { Some(Recipe::Timer { mode: mode(flags & 1), grid: if flags & 2 != 0 { Grid::Fine } else { Grid::Interrupts } }) }
+    if flags & !3 != 0 { None } else { Some(Recipe::Timer { mode: mode(flags & 1 != 0), grid: if flags & 2 != 0 { Grid::Fine } else { Grid::Interrupts } }) }
 }
 
 /// `CreateWaitableTimerExA`。
@@ -255,10 +250,10 @@ const fn flagged(flags: u32) -> Option<Recipe> {
 /// - 失敗: 変えうる ctx — [`named::create`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_waitable_timer_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let Some(recipe) = flagged(flags) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-    named::create(ctx, "CreateWaitableTimerExA", (security, (name, Chars::Ansi)), recipe, access)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End>)]
+fn create_waitable_timer_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (Va, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End> {
+    let Some(recipe) = flagged(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
+    named::create(ctx, "CreateWaitableTimerExA", (security, name.into()), recipe, access)
 }
 
 /// `CreateWaitableTimerExW`。
@@ -270,10 +265,10 @@ fn create_waitable_timer_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, 
 /// - 失敗: 変えうる ctx — [`named::create`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_waitable_timer_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let Some(recipe) = flagged(flags) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-    named::create(ctx, "CreateWaitableTimerExW", (security, (name, Chars::Wide)), recipe, access)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End>)]
+fn create_waitable_timer_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (Va, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End> {
+    let Some(recipe) = flagged(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
+    named::create(ctx, "CreateWaitableTimerExW", (security, name.into()), recipe, access)
 }
 
 /// `OpenWaitableTimerA`。
@@ -285,9 +280,9 @@ fn create_waitable_timer_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, 
 /// - 失敗: 変えうる ctx — [`named::open`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_waitable_timer_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
-    named::open(ctx, "OpenWaitableTimerA", Kind::Timer, (access, inherit, name), Chars::Ansi)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
+fn open_waitable_timer_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
+    named::open(ctx, "OpenWaitableTimerA", Kind::Timer, (access, inherit, name.into()))
 }
 
 /// `OpenWaitableTimerW`。
@@ -299,9 +294,9 @@ fn open_waitable_timer_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name
 /// - 失敗: 変えうる ctx — [`named::open`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_waitable_timer_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
-    named::open(ctx, "OpenWaitableTimerW", Kind::Timer, (access, inherit, name), Chars::Wide)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
+fn open_waitable_timer_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
+    named::open(ctx, "OpenWaitableTimerW", Kind::Timer, (access, inherit, name.into()))
 }
 
 /// タイマの状態を変える権利のビット (TIMER_MODIFY_STATE。他の種類のハンドルでも、同じビットの権利を見る)。
@@ -313,7 +308,6 @@ const MODIFY_STATE: u32 = 0x2;
 /// - 後: 権利が無ければ (種類より先に) ERROR_ACCESS_DENIED、あれば ERROR_INVALID_HANDLE @kani(waitable_other_kinds) @test(sake::guests syncex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 真偽はどちらでも
-#[flux_rs::sig(fn(bool) -> WinError)]
 const fn other_kind(changes: bool) -> WinError {
     if changes { WinError::INVALID_HANDLE } else { WinError::ACCESS_DENIED }
 }
@@ -325,7 +319,6 @@ const fn other_kind(changes: bool) -> WinError {
 /// - 後: タイマの合図 @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests syncex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Result<ObjectId, WinError>, End>)]
 fn timer_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Result<ObjectId, WinError>, End> {
     pseudo(api, handle)?;
     Ok(match ctx.core().handles.get(Handle(handle)) {
@@ -352,17 +345,17 @@ fn timer_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resu
 /// - 失敗: 変えうる ctx — タイマを合わせた後で合図を戻す途中か、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, Va, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, routine, _argument, resume): (u32, Va, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Millis, Va, Va, Bool32)) -> Result<Reply, End>)]
+fn set_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, routine, _argument, resume): (Handle, Va, Millis, Va, Va, Bool32)) -> Result<Reply, End> {
     const API: &str = "SetWaitableTimer";
-    if routine != 0 {
+    if routine.get() != 0 {
         return Err(unsupported(API, Kernel32Case::WaitableTimerRoutine));
     }
-    if resume != 0 {
+    if resume.0 != 0 {
         return Err(unsupported(API, Kernel32Case::WaitableTimerResume));
     }
-    let Ok(period) = cycle_period(period) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    let object = match timer_of(ctx, API, handle)? {
+    let Ok(period) = cycle_period(period.0) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let object = match timer_of(ctx, API, handle.0)? {
         Ok(object) => object,
         Err(error) => return ctx.fail(error, FALSE),
     };
@@ -395,9 +388,9 @@ fn set_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, rou
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn cancel_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    let object = match timer_of(ctx, "CancelWaitableTimer", handle)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn cancel_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    let object = match timer_of(ctx, "CancelWaitableTimer", handle.0)? {
         Ok(object) => object,
         Err(error) => return ctx.fail(error, FALSE),
     };

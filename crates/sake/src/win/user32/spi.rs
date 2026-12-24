@@ -21,6 +21,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::Clamped;
+use crate::win::args::{Flags, Number};
 use std::borrow::Cow;
 
 use crate::run::Screen;
@@ -63,6 +65,8 @@ const WORK_AREA: u32 = 0x30;
 
 /// 1280x720 の画面の作業の領域 (guest/screenhd.golden の work)。
 const HD_WORK_AREA: [u32; 4] = [0, 0, 1280, 672];
+/// 800x600 の画面の作業の領域 (guest/screen800.golden の work)。
+const SVGA_WORK_AREA: [u32; 4] = [0, 0, 800, 552];
 
 /// 画面 `screen` の作業の領域の語 (SPI_GETWORKAREA の測った RECT)。
 ///
@@ -71,10 +75,10 @@ const HD_WORK_AREA: [u32; 4] = [0, 0, 1280, 672];
 /// - 後: 測った 4 語 @test(the_spi_scenario_translated_matches_windows) @test(sake::guests screenhd::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 画面の種類ごとに決まった値を返すだけ
-#[flux_rs::spec(fn(Screen) -> Option<&[u32]>)]
 fn work_words(screen: Screen) -> Option<&'static [u32]> {
     match screen {
         Screen::Xga => Some(SPI_SIMPLE.iter().find(|simple| simple.action == WORK_AREA)?.words),
+        Screen::Svga => Some(&SVGA_WORK_AREA),
         Screen::Hd => Some(&HD_WORK_AREA),
     }
 }
@@ -118,24 +122,11 @@ pub(super) struct Answer {
 const REFUSED: Answer = Answer { offset: 0, words: Cow::Borrowed(&[]), ok: false, error: None };
 
 /// cbSize で始まる構造を書く答え (cbSize の後ろから)。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: `words` の 2 語目からを 4 バイト目から書いて TRUE
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&[u32]) -> Answer)]
 fn sized(words: &'static [u32]) -> Answer {
     Answer { offset: 4, words: Cow::Borrowed(words.get(1..).unwrap_or(&[])), ok: true, error: None }
 }
 
-/// # 契約
-/// - 拒む: 読めない出力先なら `End`
-/// - 後: 出力先の最初の 4 バイト (cbSize)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 出力先の最初の 4 バイト (cbSize)。
 #[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<u32, End>)]
 fn read_size(ctx: &mut Ctx<'_, '_, User>, out: u32) -> Result<u32, End> {
     match ctx.read_or_raise::<[u8; 4]>(Va::new(out))? {
@@ -155,7 +146,7 @@ fn read_size(ctx: &mut Ctx<'_, '_, User>, out: u32) -> Result<u32, End> {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, &[u32]) -> Result<Answer, End>)]
 fn fixed(ctx: &mut Ctx<'_, '_, User>, param: u32, out: u32, words: &'static [u32]) -> Result<Answer, End> {
-    let size = u32::try_from(words.len().saturating_mul(4)).unwrap_or(0);
+    let size = u32::clamped(words.len().saturating_mul(4));
     if param != size || read_size(ctx, out)? != size {
         return Err(unsupported("SystemParametersInfoA", User32Case::UnmeasuredStructParam));
     }
@@ -227,7 +218,6 @@ pub(in crate::win::user32) enum Saver {
 /// - 後: 他の操作なら `None`。読む操作は [`Saver::Read`] か (NULL なら) [`Saver::NoPlace`]、変える操作は uiParam が 0 か 1 なら [`Saver::Accepted`]、5 なら [`Saver::Refused`] (出力先は見ない) @test(sake::guests spisaver::the_default_host_matches_windows) @kani(user_saver)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, bool, u32) -> Result<Option<Saver>, User32Case>)]
 pub(in crate::win::user32) const fn saver(action: u32, param: u32, null: bool, flags: u32) -> Result<Option<Saver>, User32Case> {
     match action {
         SAVER_GET if param != 0 => Err(User32Case::UnmeasuredUiParam),
@@ -309,7 +299,6 @@ pub(crate) enum AnimationShape {
 /// - 後: cbSize が 8 でなければ Refused、8 で uiParam も 8 なら Filled、8 で uiParam が他なら Zeroed @test(sake::guests spianim::the_default_host_matches_windows) @kani(user_animation_shape)
 ///
 /// 篩型で絞らない: uiParam と cbSize はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> AnimationShape)]
 #[must_use]
 pub(crate) const fn animation_shape(param: u32, size: u32) -> AnimationShape {
     const ANIMATION_INFO_LEN: u32 = 8;
@@ -383,28 +372,28 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
 /// - 失敗: 変えうる ctx — 語か最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Flags, Number, Va, Flags)) -> Result<Reply, End>)]
+fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags): (Flags, Number, Va, Flags)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SystemParametersInfoA";
-    let answer = match saver(action, param, out == 0, flags).map_err(|case| unsupported(API, case))? {
+    let answer = match saver(action.0, param.0, out.get() == 0, flags.0).map_err(|case| unsupported(API, case))? {
         Some(saver) => saver_answer(ctx, saver)?,
-        None => flagged(ctx, action, param, out, flags)?,
+        None => flagged(ctx, action.0, param.0, out.get(), flags.0)?,
     };
     let once = ctx.dll().local.metrics;
     let called = match once.called() {
-        Once::Pending if (SPI_FIRST.contains(&action) || accesskeys::FIRST.contains(&action) || action == SAVER_GET) && answer.ok && answer.error.is_none() => true,
+        Once::Pending if (SPI_FIRST.contains(&action.0) || accesskeys::FIRST.contains(&action.0) || action.0 == SAVER_GET) && answer.ok && answer.error.is_none() => true,
         Once::Pending => return Err(unsupported(API, User32Case::FirstCallUnmeasuredAction)),
         Once::Unknown => return Err(unsupported(API, User32Case::FirstCallAfterUnmeasured)),
         Once::Done => false,
     };
-    let nonclient = match (once.sized(), action == NONCLIENT && answer.ok) {
+    let nonclient = match (once.sized(), action.0 == NONCLIENT && answer.ok) {
         (Once::Pending, true) => true,
         (Once::Unknown, true) => return Err(unsupported(API, User32Case::FirstNonClientMetricsAfterUnmeasured)),
         (Once::Pending | Once::Unknown | Once::Done, false) | (Once::Done, true) => false,
     };
     let bytes: Vec<u8> = crate::guest::le_bytes(&answer.words);
-    if !bytes.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out.wrapping_add(answer.offset)), &bytes).or_raise(at)?.is_err() {
+    if !bytes.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), out.wrapping_add(answer.offset), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableOut));
     }
     ctx.dll_mut().local.metrics.done(nonclient);

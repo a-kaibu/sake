@@ -15,7 +15,6 @@ const LIGHTER: [&str; 3] = ["Light", "ExtraLight", "Medium"];
 /// - 後: [`PLAIN`] の語を除き、太字なら [`LIGHTER`] の語も除いて Bold を、斜体なら Oblique を終わりに足した語の並び @test(the_table_names_follow_the_rule) @test(sake::guests dwsim::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 印はどの並びでも (場合を分けるだけ)
-#[flux_rs::spec(fn(&str, u32) -> String)]
 pub(super) fn simulated(name: &str, simulations: u32) -> String {
     let bold = simulations & BOLD != 0;
     let mut words: Vec<&str> = Vec::new();

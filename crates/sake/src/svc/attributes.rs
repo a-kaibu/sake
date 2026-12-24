@@ -50,7 +50,6 @@ impl Attributes {
     /// - 後: `bits` の `SETTABLE` の立つ所だけ (NORMAL・DIRECTORY・COMPRESSED・知らない立つ所は捨てる) @test(sake::guests fileattr::the_default_host_matches_windows) @kani(attributes_keep_only_settable_bits)
     ///
     /// 篩型で絞らない: 立つ所はどの値でも (捨てるだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
     #[must_use]
     pub const fn set(bits: u32) -> Self {
         Self(bits & SETTABLE)
@@ -62,7 +61,6 @@ impl Attributes {
     /// - 後: `bits` の READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE と ARCHIVE @test(sake::guests fileattr::the_default_host_matches_windows) @kani(attributes_keep_only_settable_bits)
     ///
     /// 篩型で絞らない: 立つ所はどの値でも (捨てるだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
     #[must_use]
     pub const fn created(bits: u32) -> Self {
         Self((bits & CREATABLE) | ARCHIVE)
@@ -74,7 +72,6 @@ impl Attributes {
     /// - 後: `self` と [`Attributes::created`] の和 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(attributes_keep_only_settable_bits)
     ///
     /// 篩型で絞らない: 立つ所はどの値でも (足すだけ)
-    #[flux_rs::spec(fn(Self, u32) -> Self)]
     #[must_use]
     pub const fn recreated(self, bits: u32) -> Self {
         Self(self.0 | Self::created(bits).0)
@@ -104,7 +101,6 @@ impl Attributes {
     /// - 後: `bits` のどれかを持つか @test(sake::guests fileattr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 立つ所はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, u32) -> bool)]
     #[must_use]
     pub const fn any(self, bits: u32) -> bool {
         self.0 & bits != 0
@@ -116,7 +112,6 @@ impl Attributes {
     /// - 後: 印が無ければ NORMAL、あれば印 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(attributes_show_normal_only_alone)
     ///
     /// 篩型で絞らない: 印はどの立つ所の組でも (そのまま答える)
-    #[flux_rs::spec(fn(Self) -> u32)]
     #[must_use]
     pub const fn file_bits(self) -> u32 {
         if self.0 == 0 { NORMAL } else { self.0 }
@@ -128,7 +123,6 @@ impl Attributes {
     /// - 後: DIRECTORY と印 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(attributes_show_normal_only_alone)
     ///
     /// 篩型で絞らない: 印はどの立つ所の組でも (そのまま答える)
-    #[flux_rs::spec(fn(Self) -> u32)]
     #[must_use]
     pub const fn directory_bits(self) -> u32 {
         DIRECTORY | self.0

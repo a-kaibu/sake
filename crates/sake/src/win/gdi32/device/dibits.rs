@@ -1,6 +1,7 @@
 //! DIB セクションか装置のビットマップと、ゲストのバッファの間で走査線を写す。
 //! 走査線の番号は下から、メモリの行は高さの符号に従う。部分転送のバッファは写す行だけを詰める。
 
+use sake_num::Clamped;
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -53,7 +54,6 @@ impl<'a> From<&'a Dib> for Image<'a> {
 /// - 後: 実際に写す行数とバッファ内の行数。上から下の SetDIBits は、指定行数が残りの高さを超えてもバッファの最後の行から数える @test(all_scanline_orders_and_offsets) @kani(gdi_dibits_rows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Direction, Layout, u32, u32, u32) -> (u32, u32))]
 pub(super) fn transfer_rows(direction: Direction, buffer: Layout, height: u32, start: u32, lines: u32) -> (u32, u32) {
     let count = lines.min(height.saturating_sub(start));
     let rows = if direction == Direction::Write && buffer.top_down() { lines } else { count };
@@ -67,7 +67,6 @@ pub(super) fn transfer_rows(direction: Direction, buffer: Layout, height: u32, s
 /// - 後: 上向きの並びなら j 行目、上から下の並びなら rows-1-j 行目の先頭 @test(all_scanline_orders_and_offsets)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Layout, u32, u32) -> Option<u32>)]
 fn row_offset(layout: Layout, rows: u32, j: u32) -> Option<u32> {
     let reversed = rows.checked_sub(j.checked_add(1)?)?;
     let index = if layout.top_down() { reversed } else { j };
@@ -76,12 +75,6 @@ fn row_offset(layout: Layout, rows: u32, j: u32) -> Option<u32> {
 
 /// GetDIBits の色表。元が同じビット数なら元の表、異なる場合は Windows の標準色
 /// (kikizake pixel-32)。8 ビットの中央 236 色は赤 3、緑 3、青 2 ビットの格子。
-///
-/// # 契約
-/// - 後: 色数 2・16・256 のときの既定の色表、その他は空
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(usize) -> Vec<Quad>)]
 fn default_table(count: usize) -> Vec<Quad> {
     let entry = |word: &u32| {
         let [red, green, blue, _] = word.to_le_bytes();
@@ -100,25 +93,13 @@ fn default_table(count: usize) -> Vec<Quad> {
     }
 }
 
-/// # 契約
-/// - 後: 色マスクを見出しに続く 3 DWORD にする
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(Depth) -> Vec<u8>)]
+/// 色マスクを見出しに続く 3 DWORD にする。
 fn masks(depth: Depth) -> Vec<u8> {
     let masks = if depth == Depth::Rgb565 { Masks::RGB565 } else { Masks::RGB555 };
     masks.bitfields().to_vec()
 }
 
 /// GetDIBits の画素取得時には画像全体のバイト数を返し、色数の二欄を 0 にする。
-///
-/// # 契約
-/// - 拒む: 見出しの末尾と色表を書けないときは End
-/// - 後: 解像度の二欄は保ち、BI_BITFIELDS ならマスク、色表形式ならパレットも返す
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(ProcessId, &mut Env, u32, &[u8], Layout, &[Quad]) -> Result<(), End>)]
 fn write_info(process: ProcessId, env: &mut Env<'_>, info: u32, header: &[u8], layout: Layout, palette: &[Quad]) -> Result<(), End> {
     let fields = [layout.bytes(), header_word(header, 24), header_word(header, 28), 0, 0];
@@ -134,14 +115,6 @@ fn write_info(process: ProcessId, env: &mut Env<'_>, info: u32, header: &[u8], l
 }
 
 /// BITMAPINFOHEADER と後続のマスク・色表を解釈する。GetDIBits はマスクと色表を返す側。
-///
-/// # 契約
-/// - 拒む: 読めない見出し、幅の不一致、無効な高さ・形式・色表は End
-/// - 後: バッファの行の並びと色表。16 ビットの BI_BITFIELDS で読むときは元の 565 を保ち、他は 555
-/// - 変える: env
-/// - 失敗: 変えうる env — メモリを借りる。見出しを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(ProcessId, &mut Env, &str, &Image, Direction, u32) -> Result<(Layout, Vec<Quad>), End>)]
 fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, image: &Image<'_>, direction: Direction, info: u32) -> Result<(Layout, Vec<Quad>), End> {
     let header = abi::read_vec(process, env, Va::new(info), HEADER_LEN).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
@@ -160,7 +133,7 @@ fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, image: &Imag
         return Err(unsupported(api, Gdi32Case::ZeroHeightForm));
     }
     let table = info.checked_add(40).ok_or(unsupported(api, Gdi32Case::UnreadableBitmapInfo))?;
-    let depth = match (compression, u16::try_from(format >> 16).unwrap_or(0)) {
+    let depth = match (compression, u16::clamped(format >> 16)) {
         (BI_RGB, bits) => Depth::from_bits(bits),
         (BI_BITFIELDS, 16) if direction == Direction::Read => {
             Some(if image.layout.depth() == Depth::Rgb565 { Depth::Rgb565 } else { Depth::Rgb555 })
@@ -223,12 +196,7 @@ struct Plane {
 }
 
 impl Plane {
-    /// # 契約
-    /// - 拒む: 番地が収まらないときは End
-    /// - 後: 転送中の j 行目の番地
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Result<u32, End>)]
+    /// 転送中の j 行目の番地。
     fn address(&self, j: u32) -> Result<u32, End> {
         self.start.checked_add(j).and_then(|line| row_offset(self.layout, self.rows, line))
             .and_then(|offset| self.bits.checked_add(offset)).ok_or(state("画素の場所"))

@@ -1,6 +1,6 @@
 //! ioctl(2) と fcntl(2)。
 
-use sake::host::{Clock, Console, Control};
+use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Access, Kind, Shown, Status};
 use sake_guestmem::region::Region;
@@ -18,12 +18,6 @@ use crate::mman::Failure;
 const PIPE_SIZE: u32 = 65536;
 
 /// 命令 `command` が、`abi` の fcntl にあるか。64 ビットの位置の鍵 (F_GETLK64 から F_SETLKW64 まで) は、32 ビットのプロセスだけにある。
-///
-/// # 契約
-/// - 後: ファイルの鍵・持ち主・知らせ・封・書き方の見込みなどの、ある命令なら真
-///
-/// 篩型で絞らない: 命令はどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(Abi, u32) -> bool)]
 const fn known(abi: Abi, command: u32) -> bool {
     matches!(abi, Abi::I386) && matches!(command, 12..=14) || matches!(command, 5..=11 | 15..=17 | 36..=38 | 1024..=1027 | 1031..=1038)
 }

@@ -4,14 +4,15 @@
 use kome::SignalOp;
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::Reply;
+use crate::win::args::{AccessMask, Ansi, Bool32, Flags, TextIn, Wide};
 use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::folders::Chars;
 use crate::win::kernel32::named::{self, Recipe, mode};
 use crate::win::kernel32::rights::Kind;
 
@@ -37,9 +38,9 @@ pub static APIS: [Api; 9] = [
 /// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    named::create_whole(ctx, "CreateEventA", (security, (name, Chars::Ansi)), Recipe::Event { mode: mode(manual), set: initial != 0 })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
+fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (Va, Bool32, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
+    named::create_whole(ctx, "CreateEventA", (security, name.into()), Recipe::Event { mode: mode(manual.0 != 0), set: initial.0 != 0 })
 }
 
 /// `CreateEventW`。
@@ -51,9 +52,9 @@ fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, n
 /// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    named::create_whole(ctx, "CreateEventW", (security, (name, Chars::Wide)), Recipe::Event { mode: mode(manual), set: initial != 0 })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
+fn create_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (Va, Bool32, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
+    named::create_whole(ctx, "CreateEventW", (security, name.into()), Recipe::Event { mode: mode(manual.0 != 0), set: initial.0 != 0 })
 }
 
 /// CreateEventEx の旗 `flags` の、初めの状態。
@@ -63,9 +64,8 @@ fn create_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, n
 /// - 後: 1 があれば手動、2 があれば初めから立つイベント @kani(event_flags) @test(sake::guests syncex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32) -> Option<Recipe>)]
 const fn flagged(flags: u32) -> Option<Recipe> {
-    if flags & !3 != 0 { None } else { Some(Recipe::Event { mode: mode(flags & 1), set: flags & 2 != 0 }) }
+    if flags & !3 != 0 { None } else { Some(Recipe::Event { mode: mode(flags & 1 != 0), set: flags & 2 != 0 }) }
 }
 
 /// `CreateEventExA`。
@@ -77,10 +77,10 @@ const fn flagged(flags: u32) -> Option<Recipe> {
 /// - 失敗: 変えうる ctx — [`named::create`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_event_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let Some(recipe) = flagged(flags) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-    named::create(ctx, "CreateEventExA", (security, (name, Chars::Ansi)), recipe, access)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End>)]
+fn create_event_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (Va, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End> {
+    let Some(recipe) = flagged(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
+    named::create(ctx, "CreateEventExA", (security, name.into()), recipe, access)
 }
 
 /// `CreateEventExW`。
@@ -92,10 +92,10 @@ fn create_event_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, ac
 /// - 失敗: 変えうる ctx — [`named::create`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_event_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let Some(recipe) = flagged(flags) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-    named::create(ctx, "CreateEventExW", (security, (name, Chars::Wide)), recipe, access)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End>)]
+fn create_event_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (Va, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End> {
+    let Some(recipe) = flagged(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
+    named::create(ctx, "CreateEventExW", (security, name.into()), recipe, access)
 }
 
 /// `OpenEventA`。
@@ -107,9 +107,9 @@ fn create_event_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, ac
 /// - 失敗: 変えうる ctx — [`named::open`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
-    named::open(ctx, "OpenEventA", Kind::Event, (access, inherit, name), Chars::Ansi)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
+fn open_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
+    named::open(ctx, "OpenEventA", Kind::Event, (access, inherit, name.into()))
 }
 
 /// `OpenEventW`。
@@ -121,9 +121,9 @@ fn open_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, 
 /// - 失敗: 変えうる ctx — [`named::open`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
-    named::open(ctx, "OpenEventW", Kind::Event, (access, inherit, name), Chars::Wide)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
+fn open_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
+    named::open(ctx, "OpenEventW", Kind::Event, (access, inherit, name.into()))
 }
 
 /// `SetEvent`。
@@ -135,9 +135,9 @@ fn open_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, 
 /// - 失敗: 変えうる ctx — [`mark`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn set_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    mark(ctx, "SetEvent", handle, Mark::Set)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn set_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    mark(ctx, "SetEvent", handle.0, Mark::Set)
 }
 
 /// `ResetEvent`。
@@ -149,9 +149,9 @@ fn set_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply
 /// - 失敗: 変えうる ctx — [`mark`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn reset_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    mark(ctx, "ResetEvent", handle, Mark::Reset)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn reset_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    mark(ctx, "ResetEvent", handle.0, Mark::Reset)
 }
 
 /// `PulseEvent`。
@@ -163,9 +163,9 @@ fn reset_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Rep
 /// - 失敗: 変えうる ctx — [`mark`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn pulse_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    mark(ctx, "PulseEvent", handle, Mark::Pulse)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn pulse_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    mark(ctx, "PulseEvent", handle.0, Mark::Pulse)
 }
 
 /// イベントの印の変え方。
@@ -186,7 +186,6 @@ impl Mark {
     /// - 後: 立てるなら 1、下ろすなら 0、起こすなら 1 の後に 0 @kani(event_mark_counts) @test(sake::guests syncex::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数の列は表のとおりで、kome はどの数の印も受け取る
-    #[flux_rs::sig(fn(Self) -> &[u64])]
     const fn counts(self) -> &'static [u64] {
         match self {
             Mark::Set => &[1],

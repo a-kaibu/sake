@@ -22,14 +22,6 @@ pub struct Listed {
 
 impl<S: Store> Files<S> {
     /// 列挙する、開いたディレクトリ。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、ディレクトリでなければ `Refusal::NotDirectory`、消されていれば `Refusal::NoEntry`、macOS なら `Failure::Unmeasured`
-    /// - 後: 木の中の番号と、今の位置
-    /// - 順序: 種類を、消されたかより先に確かめる
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
-    #[flux_rs::spec(fn(&Self, i32) -> Result<(NodeId, i64), Failure>)]
     fn listing(&self, fd: i32) -> Answer<(NodeId, i64)> {
         match self.rules.manner {
             Manner::Xnu => return Err(Failure::Unmeasured(Case::Listing)),
@@ -82,7 +74,6 @@ impl<S: Store> Files<S> {
     /// - 後: 次の名前の位置。残りが無ければ終わりの位置 @test(listing_matches_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
-    #[flux_rs::spec(fn(&Self, i32) -> Result<i64, Failure>)]
     pub fn after(&self, fd: i32) -> Answer<i64> {
         let (id, at) = self.listing(fd)?;
         Ok(match at {

@@ -6,6 +6,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{Coord, EnumNumber, Extent, GpAttributes, GpBrush, GpImage, GpMatrix};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::gdiplus::Gdiplus;
@@ -113,9 +114,9 @@ fn give_plain(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (image, attribu
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn create_texture(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, wrap, out): (u32, u32, Va)) -> Result<Reply, End> {
-    give_texture(ctx, "GdipCreateTexture", (image, None), (wrap, out))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, EnumNumber, Va)) -> Result<Reply, End>)]
+fn create_texture(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, wrap, out): (GpImage, EnumNumber, Va)) -> Result<Reply, End> {
+    give_texture(ctx, "GdipCreateTexture", (image.0, None), (wrap.0, out))
 }
 
 /// `GdipCreateTexture2(絵, 塗り方, 左, 上, 幅, 高さ, 出力先)`。
@@ -127,9 +128,9 @@ fn create_texture(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, wrap, out): (u32, u32,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Real, Real, Real, Real, Va)) -> Result<Reply, End>)]
-fn create_texture_part(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, wrap, x, y, width, height, out): (u32, u32, Real, Real, Real, Real, Va)) -> Result<Reply, End> {
-    give_texture(ctx, "GdipCreateTexture2", (image, Some([x, y, width, height].map(Real::to_int))), (wrap, out))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, EnumNumber, Real, Real, Real, Real, Va)) -> Result<Reply, End>)]
+fn create_texture_part(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, wrap, x, y, width, height, out): (GpImage, EnumNumber, Real, Real, Real, Real, Va)) -> Result<Reply, End> {
+    give_texture(ctx, "GdipCreateTexture2", (image.0, Some([x, y, width, height].map(Real::to_int))), (wrap.0, out))
 }
 
 /// `GdipCreateTexture2I(絵, 塗り方, 左, 上, 幅, 高さ, 出力先)`。
@@ -141,9 +142,9 @@ fn create_texture_part(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, wrap, x, y, width
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, u32, u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn create_texture_part_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, wrap, x, y, width, height, out): (u32, u32, u32, u32, u32, u32, Va)) -> Result<Reply, End> {
-    give_texture(ctx, "GdipCreateTexture2I", (image, Some([x, y, width, height])), (wrap, out))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, EnumNumber, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End>)]
+fn create_texture_part_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, wrap, x, y, width, height, out): (GpImage, EnumNumber, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End> {
+    give_texture(ctx, "GdipCreateTexture2I", (image.0, Some([x.0, y.0, width.0, height.0].map(i32::cast_unsigned))), (wrap.0, out))
 }
 
 /// `GdipCreateTextureIA(絵, 絵の属性, 左, 上, 幅, 高さ, 出力先)`。
@@ -155,9 +156,9 @@ fn create_texture_part_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, wrap, x, y, wid
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Real, Real, Real, Real, Va)) -> Result<Reply, End>)]
-fn create_texture_ia(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, attributes, x, y, width, height, out): (u32, u32, Real, Real, Real, Real, Va)) -> Result<Reply, End> {
-    give_plain(ctx, "GdipCreateTextureIA", (image, attributes), ([x, y, width, height].map(Real::to_int), out))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, GpAttributes, Real, Real, Real, Real, Va)) -> Result<Reply, End>)]
+fn create_texture_ia(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, attributes, x, y, width, height, out): (GpImage, GpAttributes, Real, Real, Real, Real, Va)) -> Result<Reply, End> {
+    give_plain(ctx, "GdipCreateTextureIA", (image.0, attributes.0), ([x, y, width, height].map(Real::to_int), out))
 }
 
 /// `GdipCreateTextureIAI(絵, 絵の属性, 左, 上, 幅, 高さ, 出力先)`。
@@ -169,9 +170,9 @@ fn create_texture_ia(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, attributes, x, y, w
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, u32, u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn create_texture_ia_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, attributes, x, y, width, height, out): (u32, u32, u32, u32, u32, u32, Va)) -> Result<Reply, End> {
-    give_plain(ctx, "GdipCreateTextureIAI", (image, attributes), ([x, y, width, height], out))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, GpAttributes, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End>)]
+fn create_texture_ia_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, attributes, x, y, width, height, out): (GpImage, GpAttributes, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End> {
+    give_plain(ctx, "GdipCreateTextureIAI", (image.0, attributes.0), ([x.0, y.0, width.0, height.0].map(i32::cast_unsigned), out))
 }
 
 /// `GdipGetTextureImage(筆, 出力先)`。
@@ -183,13 +184,13 @@ fn create_texture_ia_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, attributes, x, y,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_texture_image(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn get_texture_image(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetTextureImage";
     if out.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    match held_kind::<Texture>(ctx, API, brush)? {
+    match held_kind::<Texture>(ctx, API, brush.0)? {
         Ok(texture) => {
             share_image(ctx, texture.image)?;
             objects::give_object(ctx, API, texture.image, out)
@@ -207,8 +208,8 @@ fn get_texture_image(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) ->
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn get_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix)) -> Result<Reply, End>)]
+fn get_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMatrix)) -> Result<Reply, End> {
     give_turn::<Texture>(ctx, "GdipGetTextureTransform", handles)
 }
 
@@ -221,9 +222,9 @@ fn get_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (u32, u32)) ->
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_texture_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)) -> Result<Reply, End> {
-    tell_kind(ctx, "GdipGetTextureWrapMode", brush, out, |texture: &Texture| [texture.wrap])
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
+fn get_texture_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
+    tell_kind(ctx, "GdipGetTextureWrapMode", brush.0, out, |texture: &Texture| [texture.wrap])
 }
 
 /// `GdipMultiplyTextureTransform(筆, 行列, 順)`。
@@ -235,8 +236,8 @@ fn get_texture_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (u32, Va)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn multiply_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix, EnumNumber)) -> Result<Reply, End>)]
+fn multiply_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (GpBrush, GpMatrix, EnumNumber)) -> Result<Reply, End> {
     multiply_turn::<Texture>(ctx, "GdipMultiplyTextureTransform", args)
 }
 
@@ -249,9 +250,9 @@ fn multiply_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (u32, u32, u
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn reset_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): (u32,)) -> Result<Reply, End> {
-    straighten_brush::<Texture>(ctx, "GdipResetTextureTransform", brush)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush,)) -> Result<Reply, End>)]
+fn reset_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): (GpBrush,)) -> Result<Reply, End> {
+    straighten_brush::<Texture>(ctx, "GdipResetTextureTransform", brush.0)
 }
 
 /// `GdipRotateTextureTransform(筆, 角, 順)`。
@@ -263,9 +264,9 @@ fn reset_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): (u32,)) -> 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, u32)) -> Result<Reply, End>)]
-fn rotate_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, angle, order): (u32, Real, u32)) -> Result<Reply, End> {
-    turn_brush::<Texture, _>(ctx, "GdipRotateTextureTransform", (brush, order), |matrix, order| matrix.rotated(angle, order))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, EnumNumber)) -> Result<Reply, End>)]
+fn rotate_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, angle, order): (GpBrush, Real, EnumNumber)) -> Result<Reply, End> {
+    turn_brush::<Texture, _>(ctx, "GdipRotateTextureTransform", (brush.0, order.0), |matrix, order| matrix.rotated(angle, order))
 }
 
 /// `GdipScaleTextureTransform(筆, x, y, 順)`。
@@ -277,9 +278,9 @@ fn rotate_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, angle, order
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Real, u32)) -> Result<Reply, End>)]
-fn scale_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (u32, Real, Real, u32)) -> Result<Reply, End> {
-    turn_brush::<Texture, _>(ctx, "GdipScaleTextureTransform", (brush, order), |matrix, order| matrix.scaled(x, y, order))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End>)]
+fn scale_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End> {
+    turn_brush::<Texture, _>(ctx, "GdipScaleTextureTransform", (brush.0, order.0), |matrix, order| matrix.scaled(x, y, order))
 }
 
 /// `GdipSetTextureTransform(筆, 行列)`。
@@ -291,8 +292,8 @@ fn scale_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order):
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix)) -> Result<Reply, End>)]
+fn set_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMatrix)) -> Result<Reply, End> {
     set_turn::<Texture, _>(ctx, "GdipSetTextureTransform", handles, |_, by| *by)
 }
 
@@ -305,11 +306,11 @@ fn set_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (u32, u32)) ->
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
-fn set_texture_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, wrap): (u32, u32)) -> Result<Reply, End> {
-    change_kind(ctx, "GdipSetTextureWrapMode", brush, |texture: &mut Texture| {
-        if wrap <= CLAMP {
-            texture.wrap = wrap;
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, EnumNumber)) -> Result<Reply, End>)]
+fn set_texture_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, wrap): (GpBrush, EnumNumber)) -> Result<Reply, End> {
+    change_kind(ctx, "GdipSetTextureWrapMode", brush.0, |texture: &mut Texture| {
+        if wrap.0 <= CLAMP {
+            texture.wrap = wrap.0;
         }
         Ok(())
     })
@@ -324,7 +325,7 @@ fn set_texture_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, wrap): (u32, u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Real, Real, u32)) -> Result<Reply, End>)]
-fn translate_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (u32, Real, Real, u32)) -> Result<Reply, End> {
-    turn_brush::<Texture, _>(ctx, "GdipTranslateTextureTransform", (brush, order), |matrix, order| matrix.translated(x, y, order))
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End>)]
+fn translate_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End> {
+    turn_brush::<Texture, _>(ctx, "GdipTranslateTextureTransform", (brush.0, order.0), |matrix, order| matrix.translated(x, y, order))
 }

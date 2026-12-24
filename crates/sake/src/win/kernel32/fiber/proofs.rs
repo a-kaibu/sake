@@ -5,6 +5,7 @@ use crate::pe::StackSizes;
 use crate::win::api::{FALSE, TRUE};
 use crate::win::error::WinError;
 
+/// 範囲: ファイバーを作るフラグの全ての u32。作ること・切り替えを除く。
 #[kani::proof]
 #[kani::unwind(1)]
 fn fiber_flags() {
@@ -16,6 +17,7 @@ fn fiber_flags() {
     }
 }
 
+/// 範囲: ファイバーのスタックの確定と予約の大きさ、実行ファイルのヘッダの値の全ての u32。予約の丸めと取ることを除く。
 #[kani::proof]
 #[kani::unwind(1)]
 fn fiber_stack_sizes() {
@@ -26,6 +28,7 @@ fn fiber_stack_sizes() {
     assert_eq!(made.commit, if commit == 0 { image.commit } else { commit });
 }
 
+/// 範囲: ファイバーにする・戻す・確かめる答え。今のファイバーの有無と番地、フラグの全ての値。記録を取ることとスレッド環境に書くことを除く。
 #[kani::proof]
 #[kani::unwind(1)]
 fn fiber_conversion() {
@@ -43,6 +46,7 @@ fn fiber_conversion() {
     }
 }
 
+/// 範囲: 切り替えと消去のすること。ファイバーの様子の全ての場合。様子の求め方とスタックの入れ替えを除く。
 #[kani::proof]
 #[kani::unwind(1)]
 fn fiber_acts() {
@@ -60,6 +64,7 @@ fn fiber_acts() {
     assert!(switch != Act::Go || delete == Act::Go);
 }
 
+/// 範囲: 離れるファイバーの持つ制御の値。持つかと x87・SSE の全ての値。続けるときの読み込みを除く。
 #[kani::proof]
 #[kani::unwind(1)]
 fn fiber_floats() {

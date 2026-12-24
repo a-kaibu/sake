@@ -5,15 +5,19 @@
 //! guest/gdiplay.golden (割り付け) と guest/gdipbrk.golden (字の種類)。
 
 mod kinds;
+pub(super) mod draw;
 mod layout;
 mod measure;
 #[cfg(kani)]
 mod proofs;
+mod scripts;
+mod spread;
 
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{DataLength, GpFont, GpFormat, GpGraphics};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::env::abi::{self, Guest};
@@ -29,7 +33,7 @@ use crate::win::gdiplus::status::Status;
 use crate::win::real::Real;
 
 use self::kinds::{Kind, traits_of};
-use self::layout::{Asked, Dots, Letter, Role, Tabs, Trimming, Untold};
+use self::layout::{Asked, Dots, Letter, Role, Shown, Tabs, Trimming, Untold};
 use self::measure::{Advance, Place, Room, Rows, Ruler, Size};
 
 /// 文章の関数。
@@ -85,7 +89,6 @@ enum Sign {
 /// - 後: 印の後ろの `&` は字、空白は行の終わりでも幅に数える空白 @test(sake::guests gdiplay::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文章はどの単位の並びでも
-#[flux_rs::spec(fn(&[u16], bool) -> Vec<Sign>)]
 fn signs(units: &[u16], hotkeys: bool) -> Vec<Sign> {
     let mut marked = false;
     let mut found = Vec::new();
@@ -101,8 +104,71 @@ fn signs(units: &[u16], hotkeys: bool) -> Vec<Sign> {
     found
 }
 
+/// 行に割り付けた文章。
+#[derive(Debug, Default)]
+struct Laid {
+    /// 字。
+    letters: Vec<Letter>,
+    /// タブの位置。
+    tabs: Tabs,
+    /// 入った行。
+    lines: Vec<Shown>,
+}
+
+/// 意味の決まった文字の滑らかさ (`TextRenderingHint` の 1 から 5)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Hint {
+    /// SingleBitPerPixelGridFit。
+    Solid,
+    /// SingleBitPerPixel。
+    Bare,
+    /// AntiAliasGridFit。
+    Fitted,
+    /// AntiAlias。
+    Fine,
+    /// ClearTypeGridFit。
+    Color,
+}
+
+impl Hint {
+    /// 番号 `value` の滑らかさ。
+    ///
+    /// # 契約
+    /// - 拒む: 既定 (0) と、無い番号は `None`
+    /// - 後: 1 から 5 の順の滑らかさ @kani(gdiplus_text_hints)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (場合を分けるだけ)
+    const fn given(value: u32) -> Option<Hint> {
+        match value {
+            1 => Some(Hint::Solid),
+            2 => Some(Hint::Bare),
+            3 => Some(Hint::Fitted),
+            4 => Some(Hint::Fine),
+            5 => Some(Hint::Color),
+            _ => None,
+        }
+    }
+
+    /// 起動してから初めて置く文章の滑らかさが `first` のときの、既定 (0) の意味。
+    ///
+    /// Windows は、初めの文章が既定のときだけ画面の設定 (SPI_GETFONTSMOOTHING と SPI_GETFONTSMOOTHINGTYPE) を読む。
+    ///
+    /// # 契約
+    /// - 後: 初めの文章が既定なら、画面の設定 (guest/spi.golden の 1 と 2) の ClearType。他は、設定によらず白黒 @kani(gdiplus_text_hints) @test(sake::guests gdipauto::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 滑らかさはどの値でも (場合を分けるだけ)
+    const fn system(first: Option<Hint>) -> Hint {
+        match first {
+            None => Hint::Color,
+            Some(_) => Hint::Solid,
+        }
+    }
+}
+
 /// 測る文章。
 struct Text<'a> {
+    /// 文字の滑らかさ。
+    hint: Hint,
     /// 字。
     signs: &'a [Sign],
     /// 書体のファイルと面。
@@ -119,12 +185,6 @@ struct Text<'a> {
 
 impl Text<'_> {
     /// 並べ方の旗 `flag` があるか。
-    ///
-    /// # 契約
-    /// - 後: ビットが立っていれば真
-    ///
-    /// 篩型で絞らない: 旗はどの値でも
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     const fn has(&self, flag: u32) -> bool {
         self.format.flags & flag != 0
     }
@@ -136,10 +196,19 @@ impl Text<'_> {
     /// - 後: [`Text::glyph`] の幅 @test(sake::guests gdipmeas::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 字はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&Self, u16) -> Result<Advance, GdiplusCase>)]
     fn advance(&self, unit: u16) -> Result<Advance, GdiplusCase> {
-        let glyph = glyph_of(self.font.1, u32::from(unit)).filter(|glyph| *glyph != 0);
-        glyph.and_then(|glyph| self.glyph(glyph)).ok_or(GdiplusCase::AbsentGlyph)
+        self.glyph(self.found(unit)?).ok_or(GdiplusCase::AbsentGlyph)
+    }
+
+    /// 字 `unit` のグリフ。
+    ///
+    /// # 契約
+    /// - 拒む: 面に無い字なら `AbsentGlyph`
+    /// - 後: 0 でない番号 @test(sake::guests gdipmeas::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 字はゲストの値でどの値でも
+    fn found(&self, unit: u16) -> Result<u16, GdiplusCase> {
+        glyph_of(self.font.1, u32::from(unit)).filter(|glyph| *glyph != 0).ok_or(GdiplusCase::AbsentGlyph)
     }
 
     /// グリフ `glyph` の送り幅。
@@ -149,7 +218,6 @@ impl Text<'_> {
     /// - 後: hmtx の送り幅 (表より後ろのグリフは最後の幅)。太らせるのは輪郭のあるグリフだけ @test(sake::guests gdipmeas::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも
-    #[flux_rs::spec(fn(&Self, u16) -> Option<Advance>)]
     fn glyph(&self, glyph: u16) -> Option<Advance> {
         let (file, face) = self.font;
         let units = face.advances.get(usize::from(glyph)).or(face.advances.last()).copied()?;
@@ -161,9 +229,10 @@ impl Text<'_> {
     ///
     /// # 契約
     /// - 拒む: 面に無い字があれば `AbsentGlyph`、印の他に字が無ければ `MarkedLine`。行に割り付ける文章なら `Ok(None)`
-    /// - 後: [`Ruler::sum`] の答え @test(sake::guests gdipsize::the_default_host_matches_windows) @test(sake::guests gdiplay::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> Result<Option<Size>, GdiplusCase>)]
-    fn summed(&self) -> Result<Option<Size>, GdiplusCase> {
+    /// - 後: [`Ruler::sum`] の答えと、字ごとの [`Ruler::summed`] の幅 @test(sake::guests gdipsize::the_default_host_matches_windows) @test(sake::guests gdiplay::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 幅は書体の値でどの値でも
+    fn summed(&self) -> Result<Option<(Size, Vec<i32>)>, GdiplusCase> {
         let simple = |sign: &Sign| match sign {
             Sign::Plain(unit) => traits_of(*unit).is_some_and(|traits| traits.simple),
             Sign::Held | Sign::Mark => true,
@@ -185,7 +254,7 @@ impl Text<'_> {
         let blanks = self.signs.iter().rev().take_while(|sign| matches!(sign, Sign::Plain(SPACE) | Sign::Held)).count();
         let blanks = if self.has(TRAILING) { 0 } else { blanks };
         let fitting = !self.has(NO_WRAP) || self.format.trimming != 0;
-        Ok(self.ruler.sum(&widths, blanks, self.place, fitting))
+        Ok(self.ruler.sum(&widths, blanks, self.place, fitting).map(|size| (size, widths)))
     }
 
     /// 行に割り付ける一字。
@@ -193,7 +262,6 @@ impl Text<'_> {
     /// # 契約
     /// - 拒む: 面に無い字なら `AbsentGlyph`、測っていない字なら `UnmeasuredLetter`、幅が 32 ビットに入らなければ `OversizedText`
     /// - 後: 改行しない空白の幅は、空白の幅 @test(sake::guests gdiplay::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, Sign) -> Result<Letter, GdiplusCase>)]
     fn letter(&self, sign: Sign) -> Result<Letter, GdiplusCase> {
         let (role, drawn) = match sign {
             Sign::Mark => (Role::Mark, None),
@@ -208,11 +276,12 @@ impl Text<'_> {
         };
         let advance = match drawn {
             // 空白は、輪郭の無いグリフでも太字の分だけ広がる。
-            Some(SPACE) => self.laid(Advance { bold: self.bold, ..self.advance(SPACE)? }, true)?,
-            Some(unit) => self.laid(self.advance(unit)?, true)?,
-            None => 0,
+            Some(SPACE) => Some(Advance { bold: self.bold, ..self.advance(SPACE)? }),
+            Some(unit) => Some(self.advance(unit)?),
+            None => None,
         };
-        Ok(Letter { role, advance, separator: sign == Sign::Plain(SEPARATOR) })
+        let of = |tracked| advance.map_or(Ok(0), |advance| self.laid(advance, tracked));
+        Ok(Letter { role, advance: of(true)?, untracked: of(false)?, separator: sign == Sign::Plain(SEPARATOR) })
     }
 
     /// 送り幅 `width` の、行に割り付ける測り方の幅。
@@ -222,7 +291,6 @@ impl Text<'_> {
     /// - 後: [`Ruler::laid`] の幅 @test(sake::guests gdipsize::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも
-    #[flux_rs::spec(fn(&Self, Advance, bool) -> Result<i64, GdiplusCase>)]
     fn laid(&self, width: Advance, tracked: bool) -> Result<i64, GdiplusCase> {
         let laid = self.ruler.laid(width, tracked);
         if laid < 0 { Err(GdiplusCase::OversizedText) } else { Ok(laid) }
@@ -265,14 +333,13 @@ impl Text<'_> {
     ///
     /// # 契約
     /// - 拒む: 測っていない字・書体に無い字・測っていない削り方・大き過ぎる長さなら、その場合
-    /// - 後: [`layout::arrange`] の割り付けの、[`Ruler::boxed`] の答え @test(sake::guests gdiplay::the_default_host_matches_windows) @test(sake::guests gdipmeas::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> Result<Size, GdiplusCase>)]
-    fn arranged(&self) -> Result<Size, GdiplusCase> {
+    /// - 後: [`layout::arrange`] の割り付けの [`Ruler::boxed`] の答えと、入った行 @test(sake::guests gdiplay::the_default_host_matches_windows) @test(sake::guests gdipmeas::the_default_host_matches_windows)
+    fn arranged(&self) -> Result<(Size, Laid), GdiplusCase> {
         let [_, _, width, height] = self.place.rect;
         let limit = match self.ruler.room(width) {
             Room::Free => None,
             Room::Of(limit) => Some(limit),
-            Room::Nothing => return self.ruler.boxed(None, self.place).ok_or(GdiplusCase::OversizedText),
+            Room::Nothing => return self.ruler.boxed(None, self.place).map(|size| (size, Laid::default())).ok_or(GdiplusCase::OversizedText),
         };
         let mut letters = Vec::new();
         for sign in self.signs {
@@ -302,13 +369,14 @@ impl Text<'_> {
             dots: self.dots()?,
             tabs: self.tabs()?,
         };
-        let fit = layout::arrange(&letters, &asked).map_err(|untold| match untold {
+        let (fit, lines) = layout::arrange(&letters, &asked).map_err(|untold| match untold {
             Untold::Marked => GdiplusCase::MarkedLine,
             Untold::Trailing => GdiplusCase::TrailingTrim,
             Untold::Narrow => GdiplusCase::NarrowTrim,
             Untold::Path => GdiplusCase::PathTrim,
         })?;
-        self.ruler.boxed(Some(fit), self.place).ok_or(GdiplusCase::OversizedText)
+        let size = self.ruler.boxed(Some(fit), self.place).ok_or(GdiplusCase::OversizedText)?;
+        Ok((size, Laid { letters, tabs: asked.tabs, lines }))
     }
 }
 
@@ -336,22 +404,50 @@ fn read_text(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, text: Va, length
     Ok(ctx.or_raise(read).map(|bytes| bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).collect()))
 }
 
-/// 文章 `units` を、フォント `font` と並べ方 `format` で長方形 `rect` に置いた大きさ。
+/// 文章の置き方。
+enum Setting {
+    /// 字を足すだけの一行。字ごとの、書体の細かさの幅。
+    Summed(Vec<i32>),
+    /// 行に割り付けた文章。
+    Laid(Laid),
+}
+
+/// 置く文章の頼み。
+struct Order {
+    /// 文章。
+    units: Vec<u16>,
+    /// 描く先の文字の滑らかさ (`TextRenderingHint`)。
+    hint: u32,
+    /// フォント。
+    font: Font,
+    /// 並べ方。
+    format: Format,
+    /// 描く先の長さ 1 の画素の数。
+    dots: Real,
+    /// 長方形。
+    rect: [Real; 4],
+}
+
+/// 文章を置いた答えを `take` に渡す。空の文章では呼ばない。
 ///
 /// # 契約
-/// - 拒む: [`use_cells`] と [`face_in`] の拒むもの、測っていない文章と並べ方なら、その場合の `End`
-/// - 後: 文章が空なら全て 0。他は [`Text::summed`]、それが決めなければ [`Text::arranged`] の答え @test(sake::guests gdipsize::the_default_host_matches_windows) @test(sake::guests gdipmeas::the_default_host_matches_windows)
+/// - 拒む: [`use_cells`] と [`face_in`] の拒むもの、測っていない文章と並べ方と、`take` の拒むものなら、その場合の `End`
+/// - 後: 文章が空なら `None`。他は [`Text::summed`]、それが決めなければ [`Text::arranged`] の答えを渡した `take` の答え @test(sake::guests gdipsize::the_default_host_matches_windows) @test(sake::guests gdipmeas::the_default_host_matches_windows)。
+///   起動してから初めて空でない文章を置くとき、[`Hint::system`] で滑らかさの既定の意味を決める @test(sake::guests gdipauto::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, &[u16], (Font, &Format), (Real, [Real; 4])) -> Result<Result<Size, Status>, End>)]
-fn size_text(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, units: &[u16], (font, format): (Font, &Format), (dots, rect): (Real, [Real; 4])) -> Result<Result<Size, Status>, End> {
+/// - 失敗: 変えうる ctx — 滑らかさの既定を決めた後で断るか、最後のエラーを書く途中で止まる
+#[flux_rs::spec(fn<T, F>(&mut Ctx<Gdiplus>, &str, &Order, F) -> Result<Result<Option<T>, Status>, End>)]
+fn set_text<T, F: FnOnce(&Text<'_>, Size, Setting) -> Result<T, GdiplusCase>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, order: &Order, take: F) -> Result<Result<Option<T>, Status>, End> {
+    let Order { ref units, hint, font, ref format, dots, rect } = *order;
     let cells = match use_cells(ctx, api, font.owner())? {
         Ok(cells) => cells,
         Err(status) => return Ok(Err(status)),
     };
     if units.is_empty() {
-        return Ok(Ok(Size::NONE));
+        return Ok(Ok(None));
     }
+    let given = Hint::given(hint);
+    let system = *ctx.dll_mut().system_hint.get_or_insert(Hint::system(given));
     if format.flags & TURNED != 0 {
         return Err(unsupported(api, GdiplusCase::TurnedText));
     }
@@ -362,49 +458,73 @@ fn size_text(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, units: &[u16], (
     let ruler = Ruler { size: font.sized(dots), cells, typographic: format.typographic };
     let place = Place { rect, align: format.align, line_align: format.line_align, clips: format.flags & NO_CLIP == 0 };
     let signs = signs(units, format.hotkey != 0);
-    let text = Text { signs: &signs, font: (file, face), ruler, bold: font.emboldens(face), format, place };
+    let text = Text { hint: given.unwrap_or(system), signs: &signs, font: (file, face), ruler, bold: font.emboldens(face), format, place };
     let summed = if ruler.sums(dots) { text.summed().map_err(|case| unsupported(api, case))? } else { None };
-    let size = match summed {
-        Some(size) => size,
-        None if file.reshapes(face) => return Err(unsupported(api, GdiplusCase::ReshapingFace)),
-        None if !ruler.is_measurable() => return Err(unsupported(api, GdiplusCase::OversizedText)),
-        None => text.arranged().map_err(|case| unsupported(api, case))?,
+    let (size, setting) = if let Some((size, widths)) = summed {
+        (size, Setting::Summed(widths))
+    } else {
+        if file.reshapes(face) {
+            return Err(unsupported(api, GdiplusCase::ReshapingFace));
+        }
+        if !ruler.is_measurable() {
+            return Err(unsupported(api, GdiplusCase::OversizedText));
+        }
+        let (size, laid) = text.arranged().map_err(|case| unsupported(api, case))?;
+        (size, Setting::Laid(laid))
     };
-    Ok(Ok(size))
+    take(&text, size, setting).map(|taken| Ok(Some(taken))).map_err(|case| unsupported(api, case))
+}
+
+/// ゲストの引数 (描く先, 文章, 長さ, フォント, 長方形, 並べ方) の、描く先と文章の頼み。
+///
+/// # 契約
+/// - 拒む: [`objects::held_object`] と [`objects::read_rows`] と [`read_text`] の拒むもの
+/// - 後: 描く先かフォントが NULL なら InvalidParameter、長さが -1 より小さければ OutOfMemory の答え。並べ方が NULL なら既定の並べ方 @test(sake::guests gdipmeas::the_default_host_matches_windows) @test(sake::guests gdipstr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, Va, i32, u32, Va, u32)) -> Result<Result<(Graphics, Order), Reply>, End>)]
+fn order_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, text, length, font, rect, format): (u32, Va, i32, u32, Va, u32)) -> Result<Result<(Graphics, Order), Reply>, End> {
+    let Ok(graphics) = objects::held_object::<Graphics>(ctx, api, graphics)? else { return Ok(Err(Status::InvalidParameter.reply())) };
+    let Ok(font) = objects::held_object::<Font>(ctx, api, font)? else { return Ok(Err(Status::InvalidParameter.reply())) };
+    let format = objects::held_object::<Format>(ctx, api, format)?.unwrap_or_else(|_| Format::shared(Generic::Default));
+    if length < TO_THE_END {
+        return Ok(Err(Status::OutOfMemory.reply()));
+    }
+    let rect = match objects::read_rows::<4>(ctx, api, (rect, 1))? {
+        Ok(rows) => rows.first().copied().unwrap_or([0; 4]).map(Real::from_bits),
+        Err(reply) => return Ok(Err(reply)),
+    };
+    let units = match read_text(ctx, api, text, length)? {
+        Ok(units) => units,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    Ok(Ok((graphics, Order { units, hint: graphics.hint, font, format, dots: graphics.page.dots(), rect })))
 }
 
 /// `GdipMeasureString(描く先, 文章, 長さ, フォント, 長方形, 並べ方, 大きさの出力先, 字の数の出力先, 行の数の出力先)`。
 ///
 /// # 契約
-/// - 拒む: [`objects::held_object`] と [`size_text`] の拒むもの
+/// - 拒む: [`objects::held_object`] と [`set_text`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、描く先・文章・フォント・長方形・大きさの出力先のどれかが NULL なら InvalidParameter、長さが -1 より小さければ
 ///   OutOfMemory で、どれも何も書かない。並べ方が NULL なら既定の並べ方。他は大きさと、NULL でない出力先へ入った字と行の数を書いて Ok @test(sake::guests gdipmeas::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, i32, u32, Va, u32, Va, Va, Va)) -> Result<Reply, End>)]
-fn measure_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, rect, format, out, fitted, lines): (u32, Va, i32, u32, Va, u32, Va, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va, DataLength, GpFont, Va, GpFormat, Va, Va, Va)) -> Result<Reply, End>)]
+fn measure_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, rect, format, out, fitted, lines): (GpGraphics, Va, DataLength, GpFont, Va, GpFormat, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GdipMeasureString";
     if let Some(status) = objects::refused_pointers(ctx, &[out, text, rect]) {
         return Ok(status.reply());
     }
-    let Ok(graphics) = objects::held_object::<Graphics>(ctx, API, graphics)? else { return Ok(Status::InvalidParameter.reply()) };
-    let Ok(font) = objects::held_object::<Font>(ctx, API, font)? else { return Ok(Status::InvalidParameter.reply()) };
-    let format = objects::held_object::<Format>(ctx, API, format)?.unwrap_or_else(|_| Format::shared(Generic::Default));
-    if length < TO_THE_END {
-        return Ok(Status::OutOfMemory.reply());
-    }
-    let place = match objects::read_rows::<4>(ctx, API, (rect, 1))? {
-        Ok(rows) => rows.first().copied().unwrap_or([0; 4]).map(Real::from_bits),
+    let (_, order) = match order_of(ctx, API, (graphics.0, text, length.0.cast_signed(), font.0, rect, format.0))? {
+        Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
-    let units = match read_text(ctx, API, text, length)? {
-        Ok(units) => units,
-        Err(reply) => return Ok(reply),
-    };
-    let size = match size_text(ctx, API, &units, (font, &format), (graphics.page.dots(), place))? {
-        Ok(size) => size,
+    let size = match set_text(ctx, API, &order, |_, size, _| Ok(size))? {
+        Ok(size) => size.unwrap_or(Size::NONE),
         Err(status) => return Ok(status.reply()),
     };
     let counts = [(fitted, size.letters), (lines, size.lines)];

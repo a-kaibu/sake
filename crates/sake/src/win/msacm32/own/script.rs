@@ -116,7 +116,6 @@ impl<'a> Script<'a> {
     ///
     /// # 契約
     /// - 後: 答えを一つも使っていない @kani(acm_script_replay)
-    #[flux_rs::spec(fn(&[Answer]) -> Script)]
     pub(super) const fn new(past: &'a [Answer]) -> Script<'a> {
         Script { past, at: 0 }
     }
@@ -187,7 +186,6 @@ impl Script<'_> {
 /// - 後: 小さい端の順の語。中身の外は 0 @kani(acm_script_words)
 ///
 /// 篩型で絞らない: 番号はどの値でも (外なら 0)
-#[flux_rs::spec(fn(&[u8], usize) -> u32)]
 pub(super) fn word(block: &[u8], at: usize) -> u32 {
     block.as_chunks::<4>().0.get(at).map_or(0, |bytes| u32::from_le_bytes(*bytes))
 }
@@ -198,7 +196,6 @@ pub(super) fn word(block: &[u8], at: usize) -> u32 {
 /// - 後: 他の語はそのまま。中身の外なら何も変えない @kani(acm_script_words)
 ///
 /// 篩型で絞らない: 番号はどの値でも (外なら同じ中身)
-#[flux_rs::spec(fn(Vec<u8>, usize, u32) -> Vec<u8>)]
 pub(super) fn with_word(mut block: Vec<u8>, at: usize, value: u32) -> Vec<u8> {
     if let Some(bytes) = block.as_chunks_mut::<4>().0.get_mut(at) {
         *bytes = value.to_le_bytes();
@@ -212,7 +209,6 @@ pub(super) fn with_word(mut block: Vec<u8>, at: usize, value: u32) -> Vec<u8> {
 /// - 後: 初めは語の並びで、長さは `size` 以上 @test(sake::guests acmuser::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (埋めるだけ)
-#[flux_rs::spec(fn(&[u32], usize) -> Vec<u8>)]
 pub(super) fn block(words: &[u32], size: usize) -> Vec<u8> {
     let mut bytes = le_bytes(words);
     bytes.resize(bytes.len().max(size), 0);

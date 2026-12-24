@@ -1,0 +1,159 @@
+//! 頂点を、呼ばれたときの状態で目の座標と切り取りの座標にし、光を当てる。
+
+use crate::context::Context;
+use crate::enable::Cap;
+use crate::frame::indexed;
+use crate::light::Scales;
+use crate::matrix::Matrix;
+use crate::names::Primitive;
+use crate::shape::corner::{Corner, inner};
+use crate::shine::{Spot, unit};
+
+/// 頂点。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Vertex {
+    /// 表の色の角。
+    pub corner: Corner,
+    /// 裏の色 (両面を照らすときだけ)。
+    pub back: Option<[f32; 4]>,
+}
+
+/// 頂点を動かす行列。glBegin と glEnd の間は変わらない。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Camera {
+    /// 物の座標から目の座標へ。
+    modelview: Matrix,
+    /// 物の座標から切り取りの座標へ。
+    through: Matrix,
+    /// 法線を目の座標へ (光を計算するときだけ使う)。
+    normals: Matrix,
+}
+
+impl Camera {
+    /// 動かさないもの。
+    pub const START: Camera = Camera { modelview: Matrix::IDENTITY, through: Matrix::IDENTITY, normals: Matrix::IDENTITY };
+}
+
+impl Context {
+    /// 今の行列で頂点を動かすもの。
+    ///
+    /// # 契約
+    /// - 後: 投影と物の座標の行列の積と、光を計算するときだけ作る法線の行列 @test(vertices_take_the_current_values)
+    /// - 変える: self
+    #[must_use]
+    pub fn camera(&mut self) -> Camera {
+        let modelview = self.matrices.modelview.top();
+        let normals = if self.groups.enables.has(Cap::Lighting) { self.matrices.modelview.inverse_transposed() } else { Matrix::IDENTITY };
+        Camera { modelview, through: self.matrices.projection.top().times(&modelview), normals }
+    }
+
+    /// 頂点の色 (番号の形式では初めの値が番号)。
+    ///
+    /// # 契約
+    /// - 後: 今の色か番号 @test(vertices_take_the_current_values)
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[must_use]
+    pub const fn color(&self) -> [f32; 4] {
+        if indexed(self.format) { [self.groups.current.index, 0.0, 0.0, 0.0] } else { self.groups.current.color }
+    }
+
+    /// 目の座標 `eye` の点の、材質の面 `side` (0 が表、1 が裏) の色。
+    ///
+    /// # 契約
+    /// - 後: 光の計算が切れていれば今の色。入っていれば、裏は法線を逆にした光の色 @test(vertices_take_the_current_values)
+    ///
+    /// 篩型で絞らない: どの座標でも
+    fn lit(&self, camera: &Camera, eye: [f32; 4], back: bool) -> [f32; 4] {
+        let groups = &self.groups;
+        if !groups.enables.has(Cap::Lighting) {
+            return self.color();
+        }
+        let [x, y, z] = groups.current.normal;
+        let [x, y, z, _] = camera.normals.apply([x, y, z, 0.0]);
+        let normal = if groups.enables.has(Cap::Normalize) { unit([x, y, z]).0 } else { [x, y, z] };
+        let spot = Spot { eye, normal: if back { normal.map(|part| -part) } else { normal } };
+        let [front, rear] = &groups.lighting.materials;
+        let material = if back { rear } else { front };
+        if indexed(self.format) { [groups.lighting.shade_index(groups.enables, material, &spot), 0.0, 0.0, 0.0] } else { groups.lighting.shade(groups.enables, material, &spot, Scales::new(self.format)) }
+    }
+
+    /// 物の座標 `place` の頂点。`drawing` はつなぎ方。
+    ///
+    /// # 契約
+    /// - 後: 今の色・法線・辺の印・光の頂点。辺の印は、離れた三角形・四角形と多角形だけが見る @test(vertices_take_the_current_values)
+    ///
+    /// 篩型で絞らない: どの座標でも
+    #[must_use]
+    pub fn vertex(&self, camera: &Camera, place: [f32; 4], drawing: Primitive) -> Vertex {
+        let groups = &self.groups;
+        let eye = camera.modelview.apply(place);
+        let [_, _, depth, _] = eye;
+        let both = groups.lighting.two_sided && groups.enables.has(Cap::Lighting);
+        let edge = groups.current.edge != 0 || !matches!(drawing, Primitive::Triangles | Primitive::Quads | Primitive::Polygon);
+        let corner = Corner { clip: camera.through.project(place), color: self.lit(camera, eye, false), eye: depth, inner: inner(groups.enables, &groups.planes, eye), edge };
+        Vertex { corner, back: both.then(|| self.lit(camera, eye, true)) }
+    }
+
+    /// 描いた後の今の色にする。
+    ///
+    /// # 契約
+    /// - 後: 色の形式では、成分の倍率を往復させた色。番号の形式では変わらない @test(drawing_rounds_the_current_color)
+    /// - 変える: self
+    pub fn settle_color(&mut self) {
+        if !indexed(self.format) {
+            self.groups.current.color = Scales::drawn(self.format).round_trip(self.groups.current.color);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::command::Command;
+    use crate::context::Context;
+    use crate::enable::Cap;
+    use crate::format::Number;
+    use crate::names::Primitive;
+
+    fn context(number: u32) -> Context {
+        Context::new(Number::new(number).unwrap().format(), 4, 4)
+    }
+
+    #[test]
+    fn vertices_take_the_current_values() {
+        let mut context = context(1);
+        for command in [Command::Scale([2.0; 3]), Command::Color([0.5; 4]), Command::Edge(0), Command::ClipPlane(0x3000, [1.0, 0.0, 0.0, 0.0]), Command::Enable(Cap::ClipPlane0.word(), true)] {
+            context.apply(&command).unwrap();
+        }
+        let camera = context.camera();
+        let vertex = context.vertex(&camera, [1.0, 2.0, 3.0, 1.0], Primitive::Triangles);
+        assert_eq!((vertex.corner.clip, vertex.corner.color, vertex.corner.eye, vertex.corner.inner, vertex.corner.edge, vertex.back), ([2.0, 4.0, 6.0, 1.0], [0.5; 4], 6.0, [1.0, 0.0, 0.0, 0.0, 0.0, 0.0], false, None));
+        assert!(context.vertex(&camera, [0.0; 4], Primitive::TriangleStrip).corner.edge);
+        // 光: 倍率 2 の行列では法線は半分になり、GL_NORMALIZE で戻る。裏には拡散光が届かない。
+        for cap in [Cap::Lighting, Cap::Light0] {
+            context.groups.enables.switch(cap, true);
+        }
+        context.groups.lighting.two_sided = true;
+        let camera = context.camera();
+        let red = |context: &Context| {
+            let vertex = context.vertex(&camera, [0.0, 0.0, 0.0, 1.0], Primitive::Points);
+            [vertex.corner.color[0], vertex.back.unwrap()[0]].map(|red| (red * 100.0).round())
+        };
+        assert_eq!(red(&context), [44.0, 4.0]);
+        context.groups.enables.switch(Cap::Normalize, true);
+        assert_eq!(red(&context), [84.0, 4.0]);
+    }
+
+    #[test]
+    fn drawing_rounds_the_current_color() {
+        let mut context = context(1);
+        context.groups.current.color = [200.0 / 255.0; 4];
+        context.settle_color();
+        let red = 200.0f32 / 255.0;
+        assert_eq!(context.groups.current.color, [(red * 255.0) * (1.0 / 255.0); 4]);
+        let mut indexes = self::context(29);
+        indexes.groups.current.index = 3.0;
+        indexes.settle_color();
+        assert_eq!((indexes.color(), indexes.groups.current.color), ([3.0, 0.0, 0.0, 0.0], [1.0; 4]));
+    }
+}

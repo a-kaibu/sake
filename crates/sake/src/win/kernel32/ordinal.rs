@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Bool32, DataLength};
 use std::cmp::Ordering;
 
 use crate::end::End;
@@ -34,7 +35,6 @@ const MAX_TEXT: usize = 0x7FFF;
 /// - 後: 初めに違う単位の番号の順 (`fold` なら [`upper`] にした番号)。違う単位が無ければ長さの順 @kani(ordinal_order) @test(sake::guests localeids::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[u16], &[u16], bool) -> Ordering)]
 fn order(one: &[u16], two: &[u16], fold: bool) -> Ordering {
     if fold { one.iter().map(|unit| upper(*unit)).cmp(two.iter().map(|unit| upper(*unit))) } else { one.cmp(two) }
 }
@@ -88,16 +88,16 @@ const CHUNK: u32 = 64;
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn compare_string_ordinal(ctx: &mut Ctx<'_, '_, Kernel32>, (one, one_length, two, two_length, fold): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if fold > 1 || two == 0 || two_length.cast_signed() < -1 {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Va, DataLength, Bool32)) -> Result<Reply, End>)]
+fn compare_string_ordinal(ctx: &mut Ctx<'_, '_, Kernel32>, (one, one_length, two, two_length, fold): (Va, DataLength, Va, DataLength, Bool32)) -> Result<Reply, End> {
+    if fold.0 > 1 || two.get() == 0 || two_length.0.cast_signed() < -1 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let one = match measured(ctx, one, one_length)? {
+    let one = match measured(ctx, one.get(), one_length.0)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
-    let two = match measured(ctx, two, two_length)? {
+    let two = match measured(ctx, two.get(), two_length.0)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
@@ -116,7 +116,7 @@ fn compare_string_ordinal(ctx: &mut Ctx<'_, '_, Kernel32>, (one, one_length, two
             }
             Err(reply) => return Ok(reply),
         };
-        match order(&pair.0, &pair.1, fold == 1) {
+        match order(&pair.0, &pair.1, fold.0 == 1) {
             Ordering::Equal => done = done.saturating_add(count),
             other @ (Ordering::Less | Ordering::Greater) => return Ok(Reply::Return(cstr(other))),
         }
@@ -135,13 +135,12 @@ fn compare_string_ordinal(ctx: &mut Ctx<'_, '_, Kernel32>, (one, one_length, two
 /// 篩型で絞らない: ゲストの番地と長さはどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, Va, u32) -> Result<Result<(Vec<u16>, Vec<u16>), Reply>, End>)]
 fn read_pair(ctx: &mut Ctx<'_, '_, Kernel32>, one: Va, two: Va, count: u32) -> Result<Result<(Vec<u16>, Vec<u16>), Reply>, End> {
-    let caller = ctx.at();
     let bytes = crate::guest::host_len(count.saturating_mul(2));
-    let one = match abi::read_vec(ctx.process(), ctx.env(), one, bytes).or_raise(caller)? {
+    let one = match ctx.read_vec_or_raise(one, bytes)? {
         Ok(one) => one,
         Err(reply) => return Ok(Err(reply)),
     };
-    let two = match abi::read_vec(ctx.process(), ctx.env(), two, bytes).or_raise(caller)? {
+    let two = match ctx.read_vec_or_raise(two, bytes)? {
         Ok(two) => two,
         Err(reply) => return Ok(Err(reply)),
     };
@@ -154,7 +153,6 @@ fn read_pair(ctx: &mut Ctx<'_, '_, Kernel32>, one: Va, two: Va, count: u32) -> R
 /// - 後: 2 バイトずつの単位 (余りの 1 バイトは捨てる) @test(sake::guests localeids::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&[u8]) -> Vec<u16>)]
 fn units(bytes: &[u8]) -> Vec<u16> {
     bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).collect()
 }

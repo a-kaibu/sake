@@ -81,7 +81,6 @@ impl Mappings {
     /// - 後: 最も大きい写像の大きさ @test(sake::guests filemapro::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (選ぶだけ)
-    #[flux_rs::spec(fn(&Self, &FoldedPath) -> Option<u32>)]
     pub(in crate::win) fn largest_on(&self, path: &FoldedPath) -> Option<u32> {
         let mut largest = None;
         for section in self.sections.values() {

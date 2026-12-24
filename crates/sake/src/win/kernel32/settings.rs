@@ -13,6 +13,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, CURRENT_PROCESS, FALSE, TRUE, api, unsupported};
+use crate::win::args::{Bool32, Flags};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -92,7 +93,6 @@ impl Settings {
     /// - 後: [`Habits::START`] の、優先度の上げ方だけをプロセスのものにした設定 @kani(thread_settings)
     ///
     /// 篩型で絞らない: 整数を受け取らず、設定を写すだけ
-    #[flux_rs::spec(fn(Self) -> Habits)]
     pub(in crate::win) const fn habits(self) -> Habits {
         Habits { boost_disabled: self.boost_disabled, ..Habits::START }
     }
@@ -103,12 +103,6 @@ impl Habits {
     pub(in crate::win) const START: Habits = Habits { boost_disabled: false, error_mode: 0, execution: CONTINUOUS, guarantee: 0 };
 
     /// 優先度を上げないかどうかを `disabled` にする。
-    ///
-    /// # 契約
-    /// - 後: 優先度の上げ方は `disabled`、他は変えない
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self, bool))]
     pub(in crate::win) const fn set_boost_disabled(&mut self, disabled: bool) {
         self.boost_disabled = disabled;
@@ -161,7 +155,6 @@ impl Habits {
 /// - 後: `asked` に、`before` の [`NO_ALIGNMENT_FAULT`] を残したもの @kani(process_error_modes)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 const fn combined(before: u32, asked: u32) -> u32 {
     asked | (before & NO_ALIGNMENT_FAULT)
 }
@@ -186,7 +179,6 @@ fn own<R>(ctx: &mut Ctx<'_, '_, Kernel32>, act: impl FnOnce(&mut Habits) -> R) -
 /// - 後: 一つでも持てば `Ok` @kani(handle_rights) @test(sake::guests procthr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32, u32) -> Result<(), WinError>)]
 pub(super) const fn granted(access: u32, right: u32) -> Result<(), WinError> {
     if access & right != 0 { Ok(()) } else { Err(WinError::ACCESS_DENIED) }
 }
@@ -198,7 +190,6 @@ pub(super) const fn granted(access: u32, right: u32) -> Result<(), WinError> {
 /// - 後: 疑似ハンドルなら全ての権利、自分のプロセスのハンドルならそれを開いた権利、プロセスでなければ ERROR_INVALID_HANDLE @test(sake::guests procthr::the_default_host_matches_windows) @test(sake::guests othermem::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Result<u32, WinError>, End>)]
 pub(super) fn own_access(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Result<u32, WinError>, End> {
     if handle == CURRENT_PROCESS {
         return Ok(Ok(u32::MAX));
@@ -220,7 +211,6 @@ pub(super) fn own_access(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle:
 /// - 後: 疑似ハンドルか、`right` のどれかを持つ自分のプロセスのハンドルなら `Ok`、権利が無ければ ERROR_ACCESS_DENIED、プロセスでなければ ERROR_INVALID_HANDLE @test(sake::guests procthr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32, u32) -> Result<Result<(), WinError>, End>)]
 pub(super) fn own_process(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, right: u32) -> Result<Result<(), WinError>, End> {
     Ok(own_access(ctx, api, handle)?.and_then(|access| granted(access, right)))
 }
@@ -234,10 +224,10 @@ pub(super) fn own_process(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn set_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (mode,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags,)) -> Result<Reply, End>)]
+fn set_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (mode,): (Flags,)) -> Result<Reply, End> {
     let before = ctx.dll().settings.error_mode;
-    ctx.dll_mut().settings.error_mode = combined(before, mode);
+    ctx.dll_mut().settings.error_mode = combined(before, mode.0);
     Ok(Reply::Return(before))
 }
 
@@ -261,12 +251,12 @@ fn get_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End>
 /// - 失敗: 変えうる ctx — 旗を変えた後で書けない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, Va)) -> Result<Reply, End>)]
-fn set_thread_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (mode, old): (u32, Va)) -> Result<Reply, End> {
-    if mode & !THREAD_MODES != 0 {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va)) -> Result<Reply, End>)]
+fn set_thread_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (mode, old): (Flags, Va)) -> Result<Reply, End> {
+    if mode.0 & !THREAD_MODES != 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let before = own(ctx, |habits| core::mem::replace(&mut habits.error_mode, mode))?;
+    let before = own(ctx, |habits| core::mem::replace(&mut habits.error_mode, mode.0))?;
     if old.get() != 0
         && let Err(reply) = ctx.write_or_raise(old, &before.to_le_bytes())?
     {
@@ -295,14 +285,14 @@ fn get_thread_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Repl
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_process_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (process, disabled): (u32, u32)) -> Result<Reply, End> {
-    if let Err(error) = own_process(ctx, "SetProcessPriorityBoost", process, SET_INFORMATION)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Bool32)) -> Result<Reply, End>)]
+fn set_process_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (process, disabled): (Handle, Bool32)) -> Result<Reply, End> {
+    if let Err(error) = own_process(ctx, "SetProcessPriorityBoost", process.0, SET_INFORMATION)? {
         return ctx.fail(error, FALSE);
     }
     let (kernel32, core, _) = ctx.parts();
-    kernel32.settings.boost_disabled = disabled != 0;
-    core.records.set_boosts_disabled(disabled != 0);
+    kernel32.settings.boost_disabled = disabled.0 != 0;
+    core.records.set_boosts_disabled(disabled.0 != 0);
     Ok(Reply::Return(TRUE))
 }
 
@@ -315,9 +305,9 @@ fn set_process_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (process, disable
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, Va)) -> Result<Reply, End>)]
-fn get_process_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (process, out): (u32, Va)) -> Result<Reply, End> {
-    if let Err(error) = own_process(ctx, "GetProcessPriorityBoost", process, QUERY_ANY)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
+fn get_process_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (process, out): (Handle, Va)) -> Result<Reply, End> {
+    if let Err(error) = own_process(ctx, "GetProcessPriorityBoost", process.0, QUERY_ANY)? {
         return ctx.fail(error, FALSE);
     }
     let disabled = u32::from(ctx.dll().settings.boost_disabled);
@@ -333,13 +323,13 @@ fn get_process_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (process, out): (
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, disabled): (u32, u32)) -> Result<Reply, End> {
-    let id = match priority::thread_id(ctx, "SetThreadPriorityBoost", thread, priority::SET_ANY)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Bool32)) -> Result<Reply, End>)]
+fn set_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, disabled): (Handle, Bool32)) -> Result<Reply, End> {
+    let id = match priority::thread_id(ctx, "SetThreadPriorityBoost", thread.0, priority::SET_ANY)? {
         Ok(id) => id,
         Err(error) => return ctx.fail(error, FALSE),
     };
-    ctx.parts().1.records.habits(id).ok_or(state("優先度の上げ方を置くスレッドの記録が無い"))?.boost_disabled = disabled != 0;
+    ctx.parts().1.records.habits(id).ok_or(state("優先度の上げ方を置くスレッドの記録が無い"))?.boost_disabled = disabled.0 != 0;
     Ok(Reply::Return(TRUE))
 }
 
@@ -352,9 +342,9 @@ fn set_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, disabled)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, Va)) -> Result<Reply, End>)]
-fn get_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, out): (u32, Va)) -> Result<Reply, End> {
-    let id = match priority::thread_id(ctx, "GetThreadPriorityBoost", thread, priority::QUERY_ANY)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
+fn get_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, out): (Handle, Va)) -> Result<Reply, End> {
+    let id = match priority::thread_id(ctx, "GetThreadPriorityBoost", thread.0, priority::QUERY_ANY)? {
         Ok(id) => id,
         Err(error) => return ctx.fail(error, FALSE),
     };
@@ -371,9 +361,9 @@ fn get_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, out): (u3
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn set_thread_execution_state(ctx: &mut Ctx<'_, '_, Kernel32>, (asked,): (u32,)) -> Result<Reply, End> {
-    match own(ctx, |habits| habits.request(asked))? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags,)) -> Result<Reply, End>)]
+fn set_thread_execution_state(ctx: &mut Ctx<'_, '_, Kernel32>, (asked,): (Flags,)) -> Result<Reply, End> {
+    match own(ctx, |habits| habits.request(asked.0))? {
         Some(before) => Ok(Reply::Return(before)),
         None => ctx.fail(WinError::INVALID_PARAMETER, 0),
     }

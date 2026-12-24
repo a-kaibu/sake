@@ -9,10 +9,12 @@
 mod proofs;
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::host::HostPath;
 use crate::text::{Wide, Wtf8};
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::DataLength;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -46,7 +48,6 @@ enum Form {
 /// - 後: 8 単位までの空でない名前だけか、それに点と 3 単位までの空でない拡張子が続けば真 (点は一つまで。文字の種類は見ない) @kani(short_name_shapes) @test(sake::guests searchpath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u16]) -> bool)]
 fn short_shaped(name: &[u16]) -> bool {
     let mut base = 0_usize;
     let mut extension = None;
@@ -168,9 +169,9 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, form
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_long_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
-    answer(ctx, "GetLongPathNameA", Chars::Ansi, Form::Long, name, Out { buffer, size })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_long_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (Va, Va, DataLength)) -> Result<Reply, End> {
+    answer(ctx, "GetLongPathNameA", Chars::Ansi, Form::Long, name.get(), Out { buffer: buffer.get(), size: size.0 })
 }
 
 /// `GetLongPathNameW(名前, 入れ物, 大きさ)`。
@@ -182,9 +183,9 @@ fn get_long_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_long_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
-    answer(ctx, "GetLongPathNameW", Chars::Wide, Form::Long, name, Out { buffer, size })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_long_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (Va, Va, DataLength)) -> Result<Reply, End> {
+    answer(ctx, "GetLongPathNameW", Chars::Wide, Form::Long, name.get(), Out { buffer: buffer.get(), size: size.0 })
 }
 
 /// `GetShortPathNameA(名前, 入れ物, 大きさ)`。
@@ -196,9 +197,9 @@ fn get_long_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_short_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
-    answer(ctx, "GetShortPathNameA", Chars::Ansi, Form::Short, name, Out { buffer, size })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_short_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (Va, Va, DataLength)) -> Result<Reply, End> {
+    answer(ctx, "GetShortPathNameA", Chars::Ansi, Form::Short, name.get(), Out { buffer: buffer.get(), size: size.0 })
 }
 
 /// `GetShortPathNameW(名前, 入れ物, 大きさ)`。
@@ -210,7 +211,7 @@ fn get_short_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_short_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
-    answer(ctx, "GetShortPathNameW", Chars::Wide, Form::Short, name, Out { buffer, size })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_short_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (Va, Va, DataLength)) -> Result<Reply, End> {
+    answer(ctx, "GetShortPathNameW", Chars::Wide, Form::Short, name.get(), Out { buffer: buffer.get(), size: size.0 })
 }

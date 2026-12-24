@@ -68,7 +68,6 @@ pub fn writes_prior<M: Isa>(block: &Block<M>, lazy: Lazy<M::LazyOp>) -> bool {
 #[must_use]
 ///
 /// 篩型で絞らない: 決めるビットはどの並びでも (外のビットとの比較は全ての値で意味を持つ)
-#[flux_rs::spec(fn<M>(&Block<M>, Value, u32) -> bool)]
 pub fn is_entry_outside<M: Isa>(block: &Block<M>, value: Value, defines: u32) -> bool {
     let masked = |x: Value, c: Value| is_entry_flags(block, x) && matches!(block.node(c), Some(Node::Const(k)) if k.low() | defines == u32::MAX);
     is_entry_flags(block, value) || match block.node(value) {
@@ -87,7 +86,6 @@ pub fn is_entry_outside<M: Isa>(block: &Block<M>, value: Value, defines: u32) ->
 /// `into_iter().flatten()` で読む (最適化の段は命令ごとに呼ぶので、ヒープに割り当てない)。
 ///
 /// 篩型で絞らない: 値はグラフのノードの番号で、ビットの需要は演算ごとの規則で決まる見積もり
-#[flux_rs::spec(fn(&Block, &Step) -> [Option<(Value, u32)>; _])]
 #[must_use]
 pub fn state_uses(block: &Block, step: &Step) -> [Option<(Value, u32)>; STATE_USES] {
     let after = step.after();
@@ -105,12 +103,6 @@ pub const STATE_USES: usize = 12;
 
 /// 最上位の要るビットから下の全てのビット (足し算・引き算・掛け算の結果の下位のビットは、引数の同じ桁から
 /// 下だけで決まる)。
-///
-/// # 契約
-/// - 後: `bits` の最上位の 1 のビットから下を全て 1 にした値 (0 なら 0)
-///
-/// 篩型で絞らない: ビットの並びはどの値でも (最上位から下へ広げる写像は全ての値で定義できる)
-#[flux_rs::spec(fn(W) -> W)]
 fn below<W: Word>(bits: W) -> W {
     if bits == W::from(0) { bits } else { W::MAX.wrapping_shr(bits.leading_zeros()) }
 }
@@ -123,7 +115,6 @@ fn below<W: Word>(bits: W) -> W {
 #[must_use]
 ///
 /// 篩型で絞らない: ビットの需要は演算ごとの規則で広げる上からの見積もりで、一つの値の篩型には書けない
-#[flux_rs::spec(fn<M, R>(&Block<M>, R) -> Vec<_>)]
 pub fn demand<M: Isa, R: Iterator<Item = (Value, M::Word)>>(block: &Block<M>, roots: R) -> Vec<M::Word> {
     let (zero, all) = (M::Word::from(0), M::Word::MAX);
     let mut need = alloc::vec![zero; block.nodes.len()];
@@ -136,13 +127,13 @@ pub fn demand<M: Isa, R: Iterator<Item = (Value, M::Word)>>(block: &Block<M>, ro
         add(&mut need, value, bits);
     }
     let constant = |value: Value| block.constant(value);
-    for at in (0..block.nodes.len()).rev() {
+    for (at, node) in block.nodes.iter().copied().enumerate().rev() {
         let bits = need.get(at).copied().unwrap_or(zero);
         if bits == zero {
             continue;
         }
-        match block.nodes.get(at).copied() {
-            Some(Node::Bin(op, a, b)) => {
+        match node {
+            Node::Bin(op, a, b) => {
                 let (to_a, to_b) = match op {
                     Bin::And => (bits & constant(b).unwrap_or(all), bits & constant(a).unwrap_or(all)),
                     Bin::Or | Bin::Xor => (bits, bits),
@@ -160,24 +151,24 @@ pub fn demand<M: Isa, R: Iterator<Item = (Value, M::Word)>>(block: &Block<M>, ro
                 add(&mut need, a, to_a);
                 add(&mut need, b, to_b);
             }
-            Some(Node::Un(Un::Ctz | Un::Clz, a)) => add(&mut need, a, all),
+            Node::Un(Un::Ctz | Un::Clz, a) => add(&mut need, a, all),
             // 割り算はどの桁も被除数と除数の全てのビットで決まる。
-            Some(Node::Wide(_, hi, lo, divisor)) => {
-                for operand in [hi, lo, divisor] {
-                    add(&mut need, operand, all);
-                }
+            Node::Wide(_, hi, lo, divisor) => {
+                add(&mut need, hi, all);
+                add(&mut need, lo, all);
+                add(&mut need, divisor, all);
             }
-            Some(Node::Select(c, a, b)) => {
+            Node::Select(c, a, b) => {
                 add(&mut need, c, all);
                 add(&mut need, a, bits);
                 add(&mut need, b, bits);
             }
-            Some(Node::Packed(op)) => {
+            Node::Packed(op) => {
                 for operand in op.operands().into_iter().flatten() {
                     add(&mut need, operand, all);
                 }
             }
-            Some(Node::Const(_) | Node::Input(_) | Node::Load(_)) | None => {}
+            Node::Const(_) | Node::Input(_) | Node::Load(_) => {}
         }
     }
     need

@@ -1,5 +1,5 @@
 //! shell32 が他の DLL とプロセス全体に頼むこと。shell32 の処理の関数が自分の状態 ([`super::Shell32`]) と
-//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
+//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use crate::end::End;
 use crate::pe::Key;
@@ -49,7 +49,6 @@ pub(super) fn heap_block(ctx: &mut Ctx<'_, '_, Shell32>, size: u32) -> Result<Op
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: パスはどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&Ctx<Shell32>) -> Vec<u16>)]
 pub(super) fn exe_path_wide(ctx: &Ctx<'_, '_, Shell32>) -> Vec<u16> {
     ctx.view().exe_path_wide()
 }
@@ -101,7 +100,7 @@ pub(super) fn first_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, Shell32C
         first = first.or(Some(name));
     }
     let first = first.ok_or(Shell32Case::ExtractIconNone)?.clone();
-    win.user32.cursors.extract_icon(module, first).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
+    win.shared.user32.cursors.extract_icon(module, first).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
 }
 
 /// 実行ファイルのパスの ANSI のバイト。
@@ -111,7 +110,6 @@ pub(super) fn first_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, Shell32C
 /// - 後: GetModuleFileNameA(NULL) と同じパス @test(sake::guests dxutwin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&Ctx<Shell32>) -> Option<&[u8]>)]
 pub(super) fn exe_path<'a>(ctx: &'a Ctx<'_, '_, Shell32>) -> Option<&'a [u8]> {
     ctx.view().module_path(0)
 }

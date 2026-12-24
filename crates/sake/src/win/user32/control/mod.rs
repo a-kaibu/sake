@@ -21,6 +21,7 @@
 
 use crate::end::End;
 use crate::win::api::{TRUE, unsupported};
+use crate::win::args::{Lparam, MessageNumber, Wparam};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -156,6 +157,8 @@ pub enum Kind {
         multiline: bool,
         /// コンボボックスの中の Edit か。
         in_combo: bool,
+        /// 選んだ文字の範囲。
+        selection: edit::Selection,
     },
     /// CBS_DROPDOWN の ComboBox。
     ComboBox {
@@ -177,6 +180,8 @@ pub enum Kind {
     RichEdit {
         /// 文字の数の上限 (EM_GETLIMITTEXT の答え)。
         limit: u32,
+        /// 空の文字の全体を選んでいるか (他の選択は、いつも文字の終わりの空の選択)。
+        whole: bool,
     },
 }
 
@@ -201,7 +206,6 @@ impl Control {
     ///
     /// 篩型で絞らない: フォントはどの値でも (覚えるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Kind, u32) -> Self)]
     pub const fn new(kind: Kind, font: u32) -> Self {
         Control { kind, font, pressed: false, hold: None }
     }
@@ -214,22 +218,24 @@ pub(in crate::win::user32) enum Mouse {
     Takes,
     /// 下のウィンドウへ通す (WM_NCHITTEST に HTTRANSPARENT)。
     Through,
+    /// 止めてある: 当たりを尋ねられずに飛ばされ、下のウィンドウが受ける。
+    Stopped,
     /// 測っていない。
     Unmeasured,
 }
 
 impl Kind {
-    /// 様式 `style` の、見えるコントロールのマウスのメッセージの受け方 (Windows 実機 guest/ctlinput.golden の over.text・over.check)。
+    /// 様式 `style` の、見えるコントロールのマウスのメッセージの受け方 (Windows 実機 guest/ctlinput.golden の over.text・over.check、
+    /// 止めたものは stopping.up・over.stopped)。
     ///
     /// # 契約
-    /// - 後: 使えるボタンは受け、SS_NOTIFY の無い使える文字の Static と組の枠は通し、他は測っていない @kani(user_control_mouse) @test(sake::guests ctlinput::the_default_host_matches_windows)
+    /// - 後: 止めたものは飛ばされ、使えるボタンは受け、SS_NOTIFY の無い使える文字の Static と組の枠は通し、他は測っていない @kani(user_control_mouse) @test(sake::guests ctlinput::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32) -> Mouse)]
     pub(in crate::win::user32) const fn mouse(&self, style: u32) -> Mouse {
         if style & super::family::WS_DISABLED != 0 {
-            return Mouse::Unmeasured;
+            return Mouse::Stopped;
         }
         match self {
             Self::PushButton { .. } | Self::CheckBox { .. } => Mouse::Takes,
@@ -249,6 +255,15 @@ impl Kind {
         !matches!(self, Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::RichEdit { .. })
     }
 
+    /// 押せるボタン (押しボタンとチェックボックス) か。
+    ///
+    /// # 契約
+    /// - 後: 押しボタンとチェックボックスは真、他は偽 @test(sake::guests dxclick::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn presses(&self) -> bool {
+        matches!(self, Self::PushButton { .. } | Self::CheckBox { .. })
+    }
+
     /// WM_GETDLGCODE の答え (lParam が NULL のとき)。
     ///
     /// # 契約
@@ -257,7 +272,6 @@ impl Kind {
     ///
     /// 篩型で絞らない: 表の定数を返すだけ (証明 user_control_dialog_codes)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     pub const fn dialog_code(&self) -> Option<u32> {
         const DLGC_WANTARROWS: u32 = 0x0001;
         const DLGC_WANTALLKEYS: u32 = 0x0004;
@@ -302,7 +316,6 @@ pub struct Plan {
 /// - 後: Windows 実機 (guest/dialog.golden) の様式の変わり方と種類 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_plan_keeps_the_child_bits)
 ///
 /// 篩型で絞らない: 様式はゲストの値で u32 の全ての値をとる
-#[flux_rs::spec(fn(&ItemClass, u32, u32, bool, bool) -> Result<Plan, User32Case>)]
 pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32: bool) -> Result<Plan, User32Case> {
     /// 子のウィンドウの様式で測った上位の旗 (WS_CHILD・WS_VISIBLE・WS_DISABLED・WS_BORDER・WS_GROUP・WS_TABSTOP)。
     const COMMON: u32 = 0x4000_0000 | 0x1000_0000 | 0x0800_0000 | WS_BORDER | 0x0002_0000 | 0x0001_0000;
@@ -354,7 +367,7 @@ pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32:
             if upper & !COMMON != 0 || body & !EDIT_STYLES != 0 {
                 return Err(User32Case::UnmeasuredControlStyle);
             }
-            Ok(Plan { class: SystemClass::Edit, style, ex_style, kind: Kind::Edit { multiline: body & ES_MULTILINE != 0, in_combo: false } })
+            Ok(Plan { class: SystemClass::Edit, style, ex_style, kind: Kind::Edit { multiline: body & ES_MULTILINE != 0, in_combo: false, selection: edit::Selection::default() } })
         }
         ItemClass::ComboBox => {
             if upper & !(COMMON | WS_VSCROLL) != 0 || ex_style != 0 || body & !(CBS_DROPDOWN | CBS_AUTOHSCROLL | CBS_SORT) != 0 || body & 0x3 != CBS_DROPDOWN {
@@ -383,7 +396,6 @@ pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32:
 /// - 後: 横の刻んだ線は (`cx` - 2, 2)、縦の刻んだ線は (2, `cy` - 2)、他はそのまま (Windows 実機 guest/dialog.golden の edge) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_etched_size)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (飽和して減らす)
-#[flux_rs::spec(fn(&Kind, i32, i32) -> (i32, i32))]
 #[must_use]
 pub const fn created_size(kind: &Kind, cx: i32, cy: i32) -> (i32, i32) {
     match kind {
@@ -402,7 +414,6 @@ const PROGRESS_CLASS: &str = "msctls_progress32";
 /// - 後: Button・Edit・Static・ListBox・ScrollBar・ComboBox の名前は番号のクラス、他は ASCII を小文字にした名前 @test(sake::guests dialog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&[u16]) -> ItemClass)]
 fn named(name: &[u16]) -> ItemClass {
     let lower: Vec<u16> = name.iter().map(|unit| if (u16::from(b'A')..=u16::from(b'Z')).contains(unit) { unit.saturating_add(0x20) } else { *unit }).collect();
     let is = |text: &str| lower.iter().copied().eq(text.encode_utf16());
@@ -430,7 +441,6 @@ fn named(name: &[u16]) -> ItemClass {
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを選ぶだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> u32)]
 pub const fn combo_edit_style(combo_style: u32) -> u32 {
     if combo_style & CBS_AUTOHSCROLL != 0 { COMBO_EDIT_STYLE | ES_AUTOHSCROLL } else { COMBO_EDIT_STYLE }
 }
@@ -478,7 +488,6 @@ const TEXT_LIMIT: usize = 0x7FFF;
 /// - 後: `low` 以上 `high` 以下に収めた `pos` (`high` < `low` なら `low`) @kani(user_progress_clamp_in_range)
 ///
 /// 篩型で絞らない: 位置はどの値でも (収めるだけ)
-#[flux_rs::spec(fn(i32, i32, i32) -> i32)]
 #[must_use]
 pub const fn clamp(pos: i32, low: i32, high: i32) -> i32 {
     if pos > high {
@@ -494,7 +503,7 @@ pub const fn clamp(pos: i32, low: i32, high: i32) -> i32 {
 ///
 /// # 契約
 /// - 拒む: コントロールでないウィンドウ、測っていないメッセージ、ボタンと文字の Static の他への NULL でない lParam の WM_GETDLGCODE、見えるコントロールの描き直し、
-///   コンボボックスの外の Edit の WM_SETTEXT、長すぎる文字なら `End`
+///   複数行の Edit の WM_SETTEXT、長すぎる文字なら `End`
 /// - 後: 文字を替えて TRUE・文字を写して長さ・長さ・フォントを覚えて 0・覚えたフォント・ダイアログの符号・CB_ADDSTRING の位置と
 ///   CB_GETCOUNT の数・PBM_SETPOS の前の位置と PBM_GETPOS の位置・像の Static の STM_SETIMAGE の前の像と STM_GETIMAGE の像、WM_ENABLE・WM_CANCELMODE・WM_DESTROY・WM_NCDESTROY は 0、Edit への EM_EXLIMITTEXT・EM_SETBKGNDCOLOR は 0 @test(sake::guests dlgowner::the_default_host_matches_windows)
 ///   (コンボボックスの文字は中の Edit のもの) @test(sake::guests dialog::the_default_host_matches_windows)。文字の Static の WM_UAHDESTROYWINDOW・WM_DWMNCRENDERINGCHANGED は 0 @test(sake::guests ovlstatic::the_default_host_matches_windows)
@@ -502,86 +511,96 @@ pub const fn clamp(pos: i32, low: i32, high: i32) -> i32 {
 /// - 失敗: 変えうる ctx — 文字を読み書きする途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     const API: &str = "ControlProc";
-    let handle = Hwnd(hwnd);
-    let Some(Role::Control(control)) = ctx.dll().window(hwnd).map(|window| &window.role) else {
+    let handle = hwnd;
+    let Some(Role::Control(control)) = ctx.dll().window(hwnd.0).map(|window| &window.role) else {
         return Err(unsupported(API, User32Case::ControlProcOnOtherWindow));
     };
     let kind = control.kind.clone();
     let font = control.font;
     // 見えない親の子だけが受ける ([`hide::change`])。既定の処理は何もしない。
-    if message == hide::WM_SHOWWINDOW {
+    if message.0 == hide::WM_SHOWWINDOW {
         return Ok(Reply::Return(0));
     }
-    let is_button = matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. });
-    let style = ctx.dll().window(hwnd).map_or(0, |window| window.style);
+    let is_button = kind.presses();
+    let style = ctx.dll().window(hwnd.0).map_or(0, |window| window.style);
     if let Kind::RichEdit { .. } = kind {
-        return super::richedit::message(ctx, handle, message, wparam, lparam);
+        return super::richedit::message(ctx, handle, message.0, wparam.0, lparam.0);
     }
     // コンボボックスの文字は中の Edit の文字 (Windows 実機 guest/dialog.golden の settext・gettext)。
     let text_owner = match kind {
         Kind::ComboBox { .. } => {
-            if matches!(message, WM_SETTEXT | WM_GETTEXT | WM_GETTEXTLENGTH | WM_SETFONT) {
-                ctx.dll().window(hwnd).and_then(|window| window.children.first().copied()).ok_or(state("コンボボックスの中の Edit が無い"))?
+            if matches!(message.0, WM_SETTEXT | WM_GETTEXT | WM_GETTEXTLENGTH | WM_SETFONT) {
+                ctx.dll().window(hwnd.0).and_then(|window| window.children.first().copied()).ok_or(state("コンボボックスの中の Edit が無い"))?
             } else {
                 handle
             }
         }
         Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => handle,
     };
-    match message {
+    match message.0 {
         WM_SETTEXT => {
-            if super::family::shown(ctx.dll(), handle) {
+            if matches!(kind, Kind::Edit { multiline: true, .. }) {
+                return Err(unsupported(API, User32Case::EditSetText));
+            }
+            let shown = super::family::shown(ctx.dll(), handle);
+            if shown && !matches!(kind, Kind::ComboBox { .. } | Kind::Edit { in_combo: true, .. } | Kind::PushButton { .. }) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
-            let text = match messages::control_text(ctx, API, lparam)? {
+            // コンボボックスは中の Edit へそのまま送る (Windows 実機 guest/dlgfocus.golden)。
+            if matches!(kind, Kind::ComboBox { .. }) {
+                return super::api::send(ctx, text_owner, WM_SETTEXT, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Result);
+            }
+            let text = match messages::control_text(ctx, API, lparam.0)? {
                 Ok(text) => text,
                 Err(reply) => return Ok(reply),
             };
             let title = super::wintext::title(ctx, &text)?;
-            if let Kind::Edit { multiline, in_combo: false } = kind {
-                return edit::set_text(ctx, handle, multiline, title);
+            if let Kind::Edit { in_combo, .. } = kind {
+                return edit::set_text(ctx, handle, title, in_combo);
             }
             ctx.dll_mut().windows.get_mut(&text_owner).ok_or(state("文字を持つウィンドウが無い"))?.text = title;
-            Ok(Reply::Return(TRUE))
+            // 見える押しボタンは、すぐに二度描く (Windows 実機 guest/dlgstart.golden)。
+            let mut steps = paint::repaint_steps(ctx.dll(), handle)?;
+            steps.extend(steps.clone());
+            let thread = ctx.at().thread;
+            super::seq::run(ctx, thread, steps, super::seq::Done::Value(TRUE))
         }
-        WM_GETTEXT => super::wintext::default_get_text(ctx, Encoding::Ansi, text_owner, wparam, lparam),
+        WM_GETTEXT => super::wintext::default_get_text(ctx, Encoding::Ansi, text_owner, wparam.0, lparam.0),
         WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, Encoding::Ansi, text_owner).map(Reply::Return),
         WM_SETFONT => {
-            if lparam != 0 && super::family::shown(ctx.dll(), handle) {
+            if lparam.0 != 0 && super::family::shown(ctx.dll(), handle) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
             if kind.takes_font() {
-                set_font(ctx, handle, wparam)?;
+                set_font(ctx, handle, wparam.0)?;
             }
             if let Kind::ComboBox { .. } = kind {
-                set_font(ctx, text_owner, wparam)?;
+                set_font(ctx, text_owner, wparam.0)?;
             }
             Ok(Reply::Return(u32::from(matches!(kind, Kind::Edit { .. }))))
         }
-        edit::EM_GETSEL | edit::EM_GETLIMITTEXT if matches!(kind, Kind::Edit { in_combo: false, .. }) => edit::query(ctx, handle, message),
         WM_GETFONT => Ok(Reply::Return(if kind.takes_font() { font } else { 0 })),
         WM_GETDLGCODE => {
             // ボタンと文字の Static は MSG を見ずに答える (guest/dlgspy.golden の down.last と down.wrap)。
-            if lparam != 0 && !is_button && !matches!(kind, Kind::TextStatic) {
+            if lparam.0 != 0 && !is_button && !matches!(kind, Kind::TextStatic) {
                 return Err(unsupported(API, User32Case::DialogCodeWithMessage));
             }
             kind.dialog_code().map(Reply::Return).ok_or(unsupported(API, User32Case::UnmeasuredControlMessage))
         }
         WM_ENABLE | WM_CANCELMODE => {
-            if super::family::shown(ctx.dll(), handle) {
-                return Err(unsupported(API, User32Case::VisibleControlRepaint));
+            if message.0 == WM_CANCELMODE {
+                if ctx.dll().desktop.capture == Some(handle) {
+                    return Err(unsupported(API, User32Case::CancelModeWithCapture));
+                }
+                return Ok(Reply::Return(0));
             }
-            // コンボボックスは中の Edit も一緒に止める (Windows 実機 guest/dxmenu.golden: 止めたコンボボックスの Edit は WM_CTLCOLORSTATIC を送る)。
-            if message == WM_ENABLE && matches!(kind, Kind::ComboBox { .. }) {
-                let edit = ctx.dll().window(hwnd).and_then(|window| window.children.first().copied()).ok_or(state("コンボボックスの中の Edit が無い"))?;
-                let edit = ctx.dll_mut().windows.get_mut(&edit).ok_or(state("コンボボックスの中の Edit が無い"))?;
-                edit.style = super::family::disabled_style(edit.style, wparam == 0);
-            }
-            Ok(Reply::Return(0))
+            enable::changed(ctx, handle, &kind, wparam.0 != 0)
         }
+        super::seq::WM_IME_SETCONTEXT if matches!(kind, Kind::Edit { .. }) => focus::context(ctx, handle, wparam.0 != 0),
+        focus::EM_SETSEL | edit::EM_GETSEL | edit::EM_GETLIMITTEXT | focus::EM_GETPASSWORDCHAR if matches!(kind, Kind::Edit { .. }) => edit::message(ctx, handle, message.0, wparam.0, lparam.0),
         WM_DESTROY | WM_NCDESTROY | super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),
         super::retrieve::WM_PAINT => paint::paint_message(ctx, handle),
         // ボタンはマウスを受け、文字と組の枠は下のウィンドウへ通す (Windows 実機 guest/dxclick.golden)。
@@ -596,7 +615,7 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
         | WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP | button::WM_LBUTTONDBLCLK | super::input::WM_KEYDOWN | super::input::WM_KEYUP
             if is_button =>
         {
-            button::message(ctx, handle, message, (wparam, lparam))
+            button::message(ctx, handle, message.0, (wparam.0, lparam.0))
         }
         // 親の無い Static だけが受ける (Windows 実機 guest/ovlstatic.golden: どちらも 0 を返し、最後のエラーを変えない)。
         super::api::WM_UAHDESTROYWINDOW | super::defproc::WM_DWMNCRENDERINGCHANGED if matches!(kind, Kind::TextStatic) => Ok(Reply::Return(0)),
@@ -605,24 +624,31 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
         // 壊す子 (Windows 実機 guest/editchild.golden の destroy.edit・guest/bootdlg.golden の click: 最後のエラーを変えない)。
         super::api::WM_UAHDESTROYWINDOW if matches!(kind, Kind::Edit { .. } | Kind::PushButton { .. } | Kind::CheckBox { .. }) => Ok(Reply::Return(0)),
         combo::CB_ADDSTRING | combo::CB_GETCOUNT | combo::CB_GETCURSEL | combo::CB_GETLBTEXT | combo::CB_GETLBTEXTLEN | combo::CB_SETCURSEL if matches!(kind, Kind::ComboBox { .. }) => {
-            combo::message(ctx, handle, message, wparam, lparam)
+            combo::message(ctx, handle, message.0, wparam.0, lparam.0)
         }
         // 中の Edit の色の問いは、コンボボックスが親へ渡す (Windows 実機 guest/dxmenu.golden: ダイアログに中の Edit のハンドルで届く)。
         super::defproc::WM_CTLCOLOREDIT | super::defproc::WM_CTLCOLORSTATIC if matches!(kind, Kind::ComboBox { .. }) => {
             let parent = ctx.dll().parent_of(handle).ok_or(state("コンボボックスの親が無い"))?;
-            super::api::send(ctx, parent, message, Arg::Value(wparam), Arg::Value(lparam), Then::Result)
+            super::api::send(ctx, parent, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Result)
         }
-        PBM_SETPOS | PBM_GETPOS if matches!(kind, Kind::Progress { .. }) => messages::progress_message(ctx, handle, message, wparam),
-        STM_SETIMAGE | STM_GETIMAGE if matches!(kind, Kind::ImageStatic { .. }) => messages::static_image(ctx, handle, message, wparam, lparam),
+        super::seq::WM_SETFOCUS | super::seq::WM_KILLFOCUS if matches!(kind, Kind::Edit { multiline: false, .. }) => focus::edit(ctx, handle, message.0),
+        super::seq::WM_SETFOCUS | super::seq::WM_KILLFOCUS | super::accel::WM_COMMAND | super::input::WM_LBUTTONUP | focus::CB_KILLCOMBOFOCUS if matches!(kind, Kind::ComboBox { .. }) => {
+            focus::combo(ctx, handle, message.0, wparam.0, lparam.0)
+        }
+        PBM_SETPOS | PBM_GETPOS if matches!(kind, Kind::Progress { .. }) => messages::progress_message(ctx, handle, message.0, wparam.0),
+        STM_SETIMAGE | STM_GETIMAGE if matches!(kind, Kind::ImageStatic { .. }) => messages::static_image(ctx, handle, message.0, wparam.0, lparam.0),
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     }
 }
 
 mod created;
+pub(super) mod caret;
 pub(super) mod button;
 pub(super) mod edit;
 pub(super) mod child;
 pub(super) mod combo;
+mod enable;
+pub(super) mod focus;
 pub(super) mod hide;
 mod look;
 mod messages;
@@ -634,7 +660,7 @@ pub(super) use self::own::{own_control, own_dialog, send_dialog};
 pub(super) mod remove;
 mod owned;
 pub(super) use self::owned::edits_text;
-use self::owned::set_font;
+pub(super) use self::owned::set_font;
 
 mod system;
 pub use self::system::SystemClass;

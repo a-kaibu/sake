@@ -6,9 +6,6 @@ use crate::win::user32::Hwnd;
 use crate::win::gdi32::surface::{Region, Rgb};
 
 /// 黒い 1 画素の白黒のビットマップ。
-///
-/// # 契約
-/// - 後: 大きさ 1 × 1 の白黒の形式で、画素は黒
 fn dot() -> Device {
     Device { width: 1, height: 1, format: Format::Mono, pixels: vec![Rgb { red: 0, green: 0, blue: 0 }], spare: super::Spare::Zero }
 }

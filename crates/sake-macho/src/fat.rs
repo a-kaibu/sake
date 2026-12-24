@@ -27,10 +27,6 @@ struct Row {
 
 impl Row {
     /// 二行が両立しないか。
-    ///
-    /// # 契約
-    /// - 後: 同じ CPU か、範囲が重なれば真
-    #[flux_rs::spec(fn(&Self, &Self) -> bool)]
     fn clashes(&self, other: &Self) -> bool {
         let apart = if self.at <= other.at { self.end <= other.at } else { other.end <= self.at };
         self.cpu == other.cpu || !apart
@@ -38,12 +34,6 @@ impl Row {
 }
 
 /// 表は最初の頁だけにある。ファイルが短ければ残りは 0 (ビッグエンディアン)。
-///
-/// # 契約
-/// - 後: 最初の頁の位置 `at` の 32 ビット。ファイルに無いバイトは 0
-///
-/// 篩型で絞らない: 位置はどの値でも (ファイルに無ければ 0)
-#[flux_rs::spec(fn(&[u8], u64) -> u32)]
 fn cell(file: &[u8], at: u64) -> u32 {
     let mut value = [0; 4];
     let tail = usize::try_from(at).ok().and_then(|at| file.get(at..)).unwrap_or_default();
@@ -54,13 +44,6 @@ fn cell(file: &[u8], at: u64) -> u32 {
 }
 
 /// `number` 番目の行。
-///
-/// # 契約
-/// - 拒む: 位置が 64 ビットを越えれば `None`
-/// - 後: `number` 番目の行の CPU と範囲
-///
-/// 篩型で絞らない: 番号はどの値でも (越えれば None)
-#[flux_rs::spec(fn(&[u8], u64) -> Option<Row>)]
 fn row(file: &[u8], number: u64) -> Option<Row> {
     let start = number.checked_mul(ROW)?.checked_add(HEAD)?;
     let at = u64::from(cell(file, start.checked_add(8)?));
@@ -74,7 +57,6 @@ fn row(file: &[u8], number: u64) -> Option<Row> {
 /// - 拒む: 表が最初の頁に収まらない、行の範囲が表に重なるかファイルの外、同じ CPU の行が二つある、または行どうしが重なれば `BadTable`。動かせる CPU の行が無ければ `OtherProcessor`
 /// - 後: 動かせる行のうち点の最も高いもの。同じ点なら先のもの @test(every_file_starts_as_on_macos)
 /// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&[u8]) -> Result<Slice, Refusal>)]
 pub(crate) fn choose(file: &[u8]) -> Result<Slice, Refusal> {
     let size = length(file).ok_or(Refusal::NotExecutable)?;
     if word(file, 0).map(u32::swap_bytes) != Some(0xCAFE_BABE) {

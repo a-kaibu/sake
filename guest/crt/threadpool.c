@@ -3,7 +3,7 @@
  * (CreateThreadpoolTimer)、待ち (CreateThreadpoolWait)、一度きりの仕事 (TrySubmitThreadpoolCallback)、自分の置き場
  * (CreateThreadpool)、まとめて片付ける組 (CreateThreadpoolCleanupGroup)、動いている関数の中から使う関数
  * (CallbackMayRunLong など)。スレッドと期限と待ちは lane.c。測った決まりは docs/measured/kernel32.md の新しい形のスレッドの
- * 置き場の章、確かめた行は docs/crt.toml。
+ * 置き場の章。
  *
  * 物 (Object) は、始まっていない回数 (pending) と動いている関数の数 (running) を持つ。道には物ごとに一つだけ並び、一回
  * 動かすたびに残りがあれば列の終わりへ並び直す。

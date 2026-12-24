@@ -50,7 +50,6 @@ impl Choices {
     /// - 後: 最後に据えた値 @kani(dwrite_choice_steps) @test(sake::guests dwformat::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値の範囲は [`stored`] が据えるときに確かめる
-    #[flux_rs::spec(fn(&Self, Choice) -> u32)]
     pub(super) const fn get(&self, choice: Choice) -> u32 {
         match choice {
             Choice::Text => self.text,
@@ -99,7 +98,6 @@ impl Choices {
 /// - 後: 番号はそのまま、最後の行の折り返しは 0 か 1、軸はどの値でもそのまま @kani(dwrite_choice_steps) @test(sake::guests dwformat::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの値はどの値でも (範囲を確かめる)
-#[flux_rs::spec(fn(Choice, u32) -> Option<u32>)]
 const fn stored(choice: Choice, given: u32) -> Option<u32> {
     let last = match choice {
         Choice::Text | Choice::Reading | Choice::Flow => 3,
@@ -134,7 +132,6 @@ impl Spacing {
     /// - 後: 決め方・高さ・基線・前に置く割合・フォントの間隔の順 @kani(dwrite_format_words) @test(sake::guests dwformat::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語の範囲は [`Spacing::accepted`] が確かめる
-    #[flux_rs::spec(fn([u32; 5]) -> Self)]
     pub(super) const fn of([method, height, baseline, leading, gap]: [u32; 5]) -> Spacing {
         Spacing { method, height, baseline, leading, gap }
     }
@@ -145,7 +142,6 @@ impl Spacing {
     /// - 後: [`Spacing::of`] に渡した語 @kani(dwrite_format_words) @test(sake::guests dwformat::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (並べるだけ)
-    #[flux_rs::spec(fn(Self) -> [u32; 5])]
     pub(super) const fn words(self) -> [u32; 5] {
         [self.method, self.height, self.baseline, self.leading, self.gap]
     }
@@ -154,7 +150,6 @@ impl Spacing {
     ///
     /// # 契約
     /// - 後: 決め方が 2 以下、高さが 0 以上、基線が数、前に置く割合が 0 以上 1 以下のときだけ真 (フォントの間隔の番号は確かめない) @kani(dwrite_spacing_ranges) @test(sake::guests dwformat::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn accepted(self) -> bool {
         self.method <= 2 && real::not_negative(self.height) && real::number(self.baseline) && real::portion(self.leading)
     }
@@ -178,7 +173,6 @@ impl Trimming {
     /// - 後: 単位・始まりの文字・数の順 @kani(dwrite_format_words) @test(sake::guests dwformat::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語の範囲は [`Trimming::accepted`] が確かめる
-    #[flux_rs::spec(fn([u32; 3]) -> Self)]
     pub(super) const fn of([granularity, delimiter, count]: [u32; 3]) -> Trimming {
         Trimming { granularity, delimiter, count }
     }
@@ -189,7 +183,6 @@ impl Trimming {
     /// - 後: [`Trimming::of`] に渡した語 @kani(dwrite_format_words) @test(sake::guests dwformat::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (並べるだけ)
-    #[flux_rs::spec(fn(Self) -> [u32; 3])]
     pub(super) const fn words(self) -> [u32; 3] {
         [self.granularity, self.delimiter, self.count]
     }
@@ -198,7 +191,6 @@ impl Trimming {
     ///
     /// # 契約
     /// - 後: 単位が 2 以下で、文字が 0x10FFFF 以下のときだけ真 (数は確かめない) @kani(dwrite_trimming_ranges) @test(sake::guests dwformat::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn accepted(self) -> bool {
         self.granularity <= 2 && self.delimiter <= 0x10_FFFF
     }
@@ -222,7 +214,6 @@ impl Design {
     ///
     /// # 契約
     /// - 後: 太さが 1 から 999、傾きが 2 以下、幅が 1 から 9、大きさが 0 より大きいときだけ真 @kani(dwrite_design_ranges) @test(sake::guests dwformat::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn accepted(self) -> bool {
         self.weight >= 1 && self.weight <= 999 && self.style <= 2 && self.stretch >= 1 && self.stretch <= 9 && real::positive(self.size)
     }
@@ -272,7 +263,6 @@ impl Format {
     /// - 後: タブの幅は大きさの 4 倍、他の性質は既定の値 @test(sake::guests dwformat::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 性質はどの値でも (持つだけ)
-    #[flux_rs::spec(fn(u32, Vec<u16>, Vec<u16>, Design) -> Self)]
     pub(super) const fn new(collection: u32, family: Vec<u16>, locale: Vec<u16>, design: Design) -> Format {
         Format {
             collection,
@@ -292,7 +282,6 @@ impl Format {
     /// - 後: 大きさとタブの幅は今の語を ST(0) で、他は作ったときの番号を EAX で返す @kani(dwrite_format_answers) @test(sake::guests dwformat::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値の範囲は [`Design::accepted`] が作るときに確かめる
-    #[flux_rs::spec(fn(&Self, Shown) -> Reply)]
     pub(super) const fn shown(&self, shown: Shown) -> Reply {
         match shown {
             Shown::Weight => Reply::Return(self.design.weight),
@@ -323,7 +312,6 @@ pub(super) enum Copy {
 /// - 後: 書く単位は終わりの 0 を含めて `size` を超えず、入るならちょうど `length` + 1 @kani(dwrite_name_copy) @test(sake::guests dwformat::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (場合を分けるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Copy)]
 pub(super) const fn copy(length: u32, size: u32) -> Copy {
     match size {
         0 => Copy::Nothing,

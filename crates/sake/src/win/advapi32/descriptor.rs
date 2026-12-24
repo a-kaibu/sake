@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Bool32, Revision};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -59,7 +60,6 @@ impl List {
     /// - 後: 欄ごとの旗 @kani(descriptor_heads)
     ///
     /// 篩型で絞らない: 旗は 4 通りの定数で、ビットごとの演算だけに使う
-    #[flux_rs::spec(fn(Self) -> u16)]
     const fn present(self) -> u16 {
         match self {
             List::Dacl => 0x0004,
@@ -73,7 +73,6 @@ impl List {
     /// - 後: 欄ごとの旗 @kani(descriptor_heads)
     ///
     /// 篩型で絞らない: 旗は 4 通りの定数で、ビットごとの演算だけに使う
-    #[flux_rs::spec(fn(Self) -> u16)]
     const fn defaulted(self) -> u16 {
         match self {
             List::Dacl => 0x0008,
@@ -108,7 +107,6 @@ impl Head {
     /// - 後: 欄ごとの値 @kani(descriptor_heads) @test(sake::guests acls::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 欄はゲストの値で、どの値もとる
-    #[flux_rs::spec(fn([u8; 20]) -> Self)]
     const fn read(bytes: [u8; 20]) -> Head {
         let [revision, extra, c0, c1, o0, o1, o2, o3, g0, g1, g2, g3, s0, s1, s2, s3, d0, d1, d2, d3] = bytes;
         Head {
@@ -126,7 +124,6 @@ impl Head {
     ///
     /// # 契約
     /// - 後: [`Head::read`] で元に戻るバイト @kani(descriptor_heads) @test(sake::guests acls::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> [u8; 20])]
     const fn bytes(self) -> [u8; 20] {
         let [c0, c1] = self.control.to_le_bytes();
         let [o0, o1, o2, o3] = self.owner.to_le_bytes();
@@ -142,7 +139,6 @@ impl Head {
     /// - 後: 0 は 0。自分に続く形なら `at` からの距離、他は番地そのもの @kani(descriptor_fields) @test(sake::guests acls::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> u32)]
     const fn target(&self, at: u32, field: u32) -> u32 {
         if field == 0 || self.control & SELF_RELATIVE == 0 { field } else { at.wrapping_add(field) }
     }
@@ -154,7 +150,6 @@ impl Head {
     /// - 後: 欄の [`Head::target`] @kani(descriptor_fields) @test(sake::guests acls::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, u32, List) -> Option<u32>)]
     const fn list(&self, at: u32, list: List) -> Option<u32> {
         if self.control & list.present() == 0 {
             return None;
@@ -174,7 +169,6 @@ impl Head {
     /// - 後: 無いなら一覧があるの旗だけを消し、欄と既定の旗は残す。あれば旗を立てて欄を書き、既定の旗を `defaulted` にする @kani(descriptor_fields) @test(sake::guests acls::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(Self, List, Option<u32>, bool) -> Self)]
     const fn with_list(self, list: List, acl: Option<u32>, defaulted: bool) -> Head {
         let Some(acl) = acl else { return Head { control: self.control & !list.present(), ..self } };
         let head = Head { control: marked(self.control | list.present(), list.defaulted(), defaulted), ..self };
@@ -191,7 +185,6 @@ impl Head {
 /// - 後: `bit` だけを立てるか消した値 @kani(descriptor_fields)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットごとの演算だけ)
-#[flux_rs::spec(fn(u16, u16, bool) -> u16)]
 const fn marked(control: u16, bit: u16, on: bool) -> u16 {
     if on { control | bit } else { control & !bit }
 }
@@ -202,7 +195,6 @@ const fn marked(control: u16, bit: u16, on: bool) -> u16 {
 /// - 後: 4 の倍数に切り上げた大きさとの和 @kani(descriptor_fields) @test(sake::guests acls::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (SID と一覧の大きさは 64 KiB までで、和は溢れない)
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 const fn padded(length: u32, size: u32) -> u32 {
     length.saturating_add(size.saturating_add(3) & !3)
 }
@@ -288,9 +280,9 @@ fn put_head(ctx: &mut Ctx<'_, '_, Advapi32>, at: Va, head: Head) -> Result<Reply
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32)) -> Result<Reply, End>)]
-fn initialize_security_descriptor(ctx: &mut Ctx<'_, '_, Advapi32>, (at, revision): (Va, u32)) -> Result<Reply, End> {
-    if revision != u32::from(REVISION) {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision)) -> Result<Reply, End>)]
+fn initialize_security_descriptor(ctx: &mut Ctx<'_, '_, Advapi32>, (at, revision): (Va, Revision)) -> Result<Reply, End> {
+    if revision.0 != u32::from(REVISION) {
         return ctx.fail(WinError::UNKNOWN_REVISION, FALSE);
     }
     put_head(ctx, at, Head { revision: REVISION, extra: 0, control: 0, owner: 0, group: 0, sacl: 0, dacl: 0 })
@@ -303,10 +295,10 @@ fn initialize_security_descriptor(ctx: &mut Ctx<'_, '_, Advapi32>, (at, revision
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32, u32)) -> Result<Reply, End>)]
-fn set_security_descriptor_owner(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defaulted): (Va, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, Bool32)) -> Result<Reply, End>)]
+fn set_security_descriptor_owner(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defaulted): (Va, Va, Bool32)) -> Result<Reply, End> {
     match settable_head(ctx, at)? {
-        Ok(head) => put_head(ctx, at, Head { owner: sid, control: marked(head.control, OWNER_DEFAULTED, defaulted != 0), ..head }),
+        Ok(head) => put_head(ctx, at, Head { owner: sid.get(), control: marked(head.control, OWNER_DEFAULTED, defaulted.0 != 0), ..head }),
         Err(reply) => Ok(reply),
     }
 }
@@ -333,10 +325,10 @@ fn get_security_descriptor_owner(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defa
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32, u32)) -> Result<Reply, End>)]
-fn set_security_descriptor_group(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defaulted): (Va, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, Bool32)) -> Result<Reply, End>)]
+fn set_security_descriptor_group(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defaulted): (Va, Va, Bool32)) -> Result<Reply, End> {
     match settable_head(ctx, at)? {
-        Ok(head) => put_head(ctx, at, Head { group: sid, control: marked(head.control, GROUP_DEFAULTED, defaulted != 0), ..head }),
+        Ok(head) => put_head(ctx, at, Head { group: sid.get(), control: marked(head.control, GROUP_DEFAULTED, defaulted.0 != 0), ..head }),
         Err(reply) => Ok(reply),
     }
 }
@@ -363,10 +355,10 @@ fn get_security_descriptor_group(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defa
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_security_descriptor_dacl(ctx: &mut Ctx<'_, '_, Advapi32>, (at, present, acl, defaulted): (Va, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Bool32, Va, Bool32)) -> Result<Reply, End>)]
+fn set_security_descriptor_dacl(ctx: &mut Ctx<'_, '_, Advapi32>, (at, present, acl, defaulted): (Va, Bool32, Va, Bool32)) -> Result<Reply, End> {
     match settable_head(ctx, at)? {
-        Ok(head) => put_head(ctx, at, head.with_list(List::Dacl, (present != 0).then_some(acl), defaulted != 0)),
+        Ok(head) => put_head(ctx, at, head.with_list(List::Dacl, (present.0 != 0).then_some(acl.get()), defaulted.0 != 0)),
         Err(reply) => Ok(reply),
     }
 }
@@ -378,10 +370,10 @@ fn set_security_descriptor_dacl(ctx: &mut Ctx<'_, '_, Advapi32>, (at, present, a
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_security_descriptor_sacl(ctx: &mut Ctx<'_, '_, Advapi32>, (at, present, acl, defaulted): (Va, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Bool32, Va, Bool32)) -> Result<Reply, End>)]
+fn set_security_descriptor_sacl(ctx: &mut Ctx<'_, '_, Advapi32>, (at, present, acl, defaulted): (Va, Bool32, Va, Bool32)) -> Result<Reply, End> {
     match settable_head(ctx, at)? {
-        Ok(head) => put_head(ctx, at, head.with_list(List::Sacl, (present != 0).then_some(acl), defaulted != 0)),
+        Ok(head) => put_head(ctx, at, head.with_list(List::Sacl, (present.0 != 0).then_some(acl.get()), defaulted.0 != 0)),
         Err(reply) => Ok(reply),
     }
 }

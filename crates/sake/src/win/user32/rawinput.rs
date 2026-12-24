@@ -12,9 +12,11 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{DataLength, Number};
 use crate::win::cases::{InputCase, User32Case};
 use crate::win::ctx::Ctx;
 use crate::win::error::{Side, WinError};
+use crate::win::handles::Handle as KernelHandle;
 use crate::win::user32::input::raw::{HEADER_LEN, KEYBOARD_DEVICE, MOUSE_DEVICE, Raw, Registering, TYPE_KEYBOARD, TYPE_MOUSE, registering};
 use crate::win::user32::{Hwnd, User};
 
@@ -49,7 +51,6 @@ const WIDER_HEADER: u32 = 8;
 /// - 後: 各語のリトルエンディアンの並び @test(sake::guests rawmsg::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(&[u32]) -> Vec<u8>)]
 fn bytes_of(words: &[u32]) -> Vec<u8> {
     words.iter().flat_map(|word| word.to_le_bytes()).collect()
 }
@@ -61,23 +62,23 @@ fn bytes_of(words: &[u32]) -> Vec<u8> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_raw_input_device_list(ctx: &mut Ctx<'_, '_, User>, (list, count, size): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_raw_input_device_list(ctx: &mut Ctx<'_, '_, User>, (list, count, size): (Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetRawInputDeviceList";
     const HELD: u32 = 2;
     const { assert!(DEVICES.len() == 2) };
-    if size != LISTED_LEN {
+    if size.0 != LISTED_LEN {
         return ctx.fail(WinError::INVALID_PARAMETER, FAILED);
     }
-    let room = match abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(count)).or_fault()? {
+    let room = match abi::read_value::<u32>(ctx.process(), ctx.env(), count).or_fault()? {
         Ok(room) => room,
         Err(fault) => return ctx.fail(WinError::of_buffer(fault, Side::Caught), FAILED),
     };
-    if list == 0 || room < HELD {
-        abi::write_u32(ctx.process(), ctx.env(), Va::new(count), HELD).or_unsupported(API, User32Case::UnwritableOut)?;
-        return if list == 0 { Ok(Reply::Return(0)) } else { ctx.fail(WinError::INSUFFICIENT_BUFFER, FAILED) };
+    if list.get() == 0 || room < HELD {
+        abi::write_u32(ctx.process(), ctx.env(), count, HELD).or_unsupported(API, User32Case::UnwritableOut)?;
+        return if list.get() == 0 { Ok(Reply::Return(0)) } else { ctx.fail(WinError::INSUFFICIENT_BUFFER, FAILED) };
     }
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(list), &bytes_of(DEVICES.as_flattened())).or_unsupported(API, User32Case::UnwritableOut)?;
+    abi::write_bytes(ctx.process(), ctx.env(), list, &bytes_of(DEVICES.as_flattened())).or_unsupported(API, User32Case::UnwritableOut)?;
     Ok(Reply::Return(HELD))
 }
 
@@ -88,19 +89,19 @@ fn get_raw_input_device_list(ctx: &mut Ctx<'_, '_, User>, (list, count, size): (
 /// - 失敗: 変えうる ctx — 並びを読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn register_raw_input_devices(ctx: &mut Ctx<'_, '_, User>, (devices, count, size): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, DataLength, DataLength)) -> Result<Reply, End>)]
+fn register_raw_input_devices(ctx: &mut Ctx<'_, '_, User>, (devices, count, size): (Va, DataLength, DataLength)) -> Result<Reply, End> {
     const API: &str = "RegisterRawInputDevices";
-    if devices == 0 || count == 0 || size != DEVICE_LEN {
+    if devices.get() == 0 || count.0 == 0 || size.0 != DEVICE_LEN {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    if count > MOST {
+    if count.0 > MOST {
         return Err(unsupported(API, InputCase::ManyRawDevices));
     }
     let process = ctx.process();
     let mut registrations = ctx.dll().raw_inputs.get(&process).cloned().unwrap_or_default();
-    for index in 0..count {
-        let at = Va::new(devices.wrapping_add(index.wrapping_mul(DEVICE_LEN)));
+    for index in 0..count.0 {
+        let at = devices.wrapping_add(index.wrapping_mul(DEVICE_LEN));
         let [device, flags, target] = abi::read_value::<[u32; 3]>(process, ctx.env(), at).or_unsupported(API, InputCase::UnreadableRawDevices)?;
         let [page0, page1, usage0, usage1] = device.to_le_bytes();
         let (page, usage) = (u16::from_le_bytes([page0, page1]), u16::from_le_bytes([usage0, usage1]));
@@ -126,10 +127,10 @@ fn register_raw_input_devices(ctx: &mut Ctx<'_, '_, User>, (devices, count, size
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_registered_raw_input_devices(ctx: &mut Ctx<'_, '_, User>, (list, count, size): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_registered_raw_input_devices(ctx: &mut Ctx<'_, '_, User>, (list, count, size): (Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetRegisteredRawInputDevices";
-    if size != DEVICE_LEN {
+    if size.0 != DEVICE_LEN {
         return Err(unsupported(API, InputCase::RawDeviceSize));
     }
     let process = ctx.process();
@@ -141,15 +142,15 @@ fn get_registered_raw_input_devices(ctx: &mut Ctx<'_, '_, User>, (list, count, s
             held = held.saturating_add(1);
         }
     }
-    let room = abi::read_value::<u32>(process, ctx.env(), Va::new(count)).or_unsupported(API, User32Case::UnwritableOut)?;
-    if list == 0 {
-        abi::write_u32(process, ctx.env(), Va::new(count), held).or_unsupported(API, User32Case::UnwritableOut)?;
+    let room = abi::read_value::<u32>(process, ctx.env(), count).or_unsupported(API, User32Case::UnwritableOut)?;
+    if list.get() == 0 {
+        abi::write_u32(process, ctx.env(), count, held).or_unsupported(API, User32Case::UnwritableOut)?;
         return Ok(Reply::Return(0));
     }
     if room < held {
         return Err(unsupported(API, InputCase::RawDeviceSize));
     }
-    abi::write_bytes(process, ctx.env(), Va::new(list), &bytes_of(&words)).or_unsupported(API, User32Case::UnwritableOut)?;
+    abi::write_bytes(process, ctx.env(), list, &bytes_of(&words)).or_unsupported(API, User32Case::UnwritableOut)?;
     Ok(Reply::Return(held))
 }
 
@@ -172,7 +173,6 @@ enum Answer {
 /// - 後: 使えないハンドルは入れ物があれば大きさに 8 を足し、足りない大きさは要る大きさに 8 を足して失敗する。入れ物が無ければ要る大きさ @kani(raw_data_answers) @test(sake::guests rawmsg::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (溢れは 2^32 で回る)
-#[flux_rs::spec(fn(Option<u32>, bool, u32) -> Answer)]
 const fn data_answer(needed: Option<u32>, buffer: bool, room: u32) -> Answer {
     match (needed, buffer) {
         (None, true) => Answer::Invalid(Some(room.wrapping_add(WIDER_HEADER))),
@@ -190,38 +190,38 @@ const fn data_answer(needed: Option<u32>, buffer: bool, room: u32) -> Answer {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_raw_input_data(ctx: &mut Ctx<'_, '_, User>, (handle, command, data, size, header): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (KernelHandle, Number, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_raw_input_data(ctx: &mut Ctx<'_, '_, User>, (handle, command, data, size, header): (KernelHandle, Number, Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetRawInputData";
-    if header != HEADER_LEN {
+    if header.0 != HEADER_LEN {
         return ctx.fail(WinError::INVALID_PARAMETER, FAILED);
     }
     let thread = ctx.thread();
     let mut found: Option<Raw> = None;
-    for (owner, queue) in ctx.dll().queues.slots() {
-        if let Some((_, raw)) = queue.raw.filter(|(given, _)| *given == handle) {
+    for (owner, (given, raw)) in &ctx.dll().raws {
+        if *given == handle.0 {
             if *owner != thread {
                 return Err(unsupported(API, InputCase::OtherThreadsRawInput));
             }
-            found = Some(raw);
+            found = Some(*raw);
         }
     }
-    let room = abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(size)).or_unsupported(API, User32Case::UnwritableOut)?;
-    let needed = match (found, command) {
+    let room = abi::read_value::<u32>(ctx.process(), ctx.env(), size).or_unsupported(API, User32Case::UnwritableOut)?;
+    let needed = match (found, command.0) {
         (None, _) => None,
         (Some(raw), RID_INPUT) => Some(raw.len()),
         (Some(_), RID_HEADER) => Some(HEADER_LEN),
         (Some(_), _) => return Err(unsupported(API, InputCase::RawDataCommand)),
     };
-    let resize = match data_answer(needed, data != 0, room) {
+    let resize = match data_answer(needed, data.get() != 0, room) {
         Answer::Size(needed) => {
-            abi::write_u32(ctx.process(), ctx.env(), Va::new(size), needed).or_unsupported(API, User32Case::UnwritableOut)?;
+            abi::write_u32(ctx.process(), ctx.env(), size, needed).or_unsupported(API, User32Case::UnwritableOut)?;
             return Ok(Reply::Return(0));
         }
         Answer::Write(needed) => {
             let mut bytes = found.map_or_else(Vec::new, |raw| bytes_of(&raw.words()));
             bytes.truncate(crate::guest::host_len(needed));
-            abi::write_bytes(ctx.process(), ctx.env(), Va::new(data), &bytes).or_unsupported(API, User32Case::UnwritableOut)?;
+            abi::write_bytes(ctx.process(), ctx.env(), data, &bytes).or_unsupported(API, User32Case::UnwritableOut)?;
             return Ok(Reply::Return(needed));
         }
         Answer::Short(size) => (Some(size), WinError::INSUFFICIENT_BUFFER),
@@ -229,7 +229,7 @@ fn get_raw_input_data(ctx: &mut Ctx<'_, '_, User>, (handle, command, data, size,
     };
     let (value, error) = resize;
     if let Some(value) = value {
-        abi::write_u32(ctx.process(), ctx.env(), Va::new(size), value).or_unsupported(API, User32Case::UnwritableOut)?;
+        abi::write_u32(ctx.process(), ctx.env(), size, value).or_unsupported(API, User32Case::UnwritableOut)?;
     }
     ctx.fail(error, FAILED)
 }

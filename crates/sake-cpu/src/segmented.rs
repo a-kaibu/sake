@@ -49,7 +49,6 @@ impl SegReg {
     ///
     /// 篩型で絞らない: 命令の生の番号なので、どのバイトも受け取って下位 3 ビットを読む
     #[must_use]
-    #[flux_rs::spec(fn(u8) -> Option<SegReg>)]
     pub const fn from_bits(bits: u8) -> Option<SegReg> {
         match bits % 8 {
             0 => Some(SegReg::Es),
@@ -116,7 +115,6 @@ impl Segment {
     ///
     /// 篩型で絞らない: セレクターは 16 ビットの全ての値
     #[must_use]
-    #[flux_rs::spec(fn(selector: u16) -> Segment)]
     pub fn real(selector: u16) -> Segment {
         Segment {
             selector,
@@ -135,7 +133,6 @@ impl Segment {
     ///
     /// 篩型で絞らない: 番地は基底を足して 2^32 で回る値で、添字には使わない
     #[must_use]
-    #[flux_rs::spec(fn(&Self, offset: u32, len: u32, touch: Touch) -> Option<u32>)]
     pub const fn linear(&self, offset: u32, len: u32, touch: Touch) -> Option<u32> {
         let down = match (self.rights, touch) {
             (Rights::Data { down, .. }, Touch::Read | Touch::Execute) | (Rights::Data { writable: true, down }, Touch::Write) => down,
@@ -231,7 +228,6 @@ impl SegCpu {
     ///
     /// 篩型で絞らない: どの番地からでも始めうる
     #[must_use]
-    #[flux_rs::spec(fn(selector: u16, ip: u16) -> SegCpu)]
     pub fn real(selector: u16, ip: u16) -> SegCpu {
         SegCpu { cpu: Cpu::new(crate::u16_to_u32(ip)), segments: Segments::all(Segment::real(selector)), holds_interrupts: false }
     }
@@ -275,7 +271,6 @@ impl Exception {
     ///
     /// 篩型で絞らない: 番号は腕ごとの定数で、割り込みの表の 256 の番号のどれか
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u8)]
     pub const fn vector(self) -> u8 {
         match self {
             Exception::Divide(_) => 0,
@@ -293,40 +288,17 @@ impl Exception {
 /// CPU の外: 線形番地のメモリ ([`Bus`])、セレクターの指すもの、入出力の口。
 pub trait World: Bus {
     /// CPU の動く形。
-    ///
-    /// # 契約
-    /// - 後: 今の形。一つの命令の間は同じ値を返す
     fn mode(&self) -> Mode;
 
     /// セレクターをセグメントのレジスタへ読み込んだときの中身。`now` は今の中身 (実モードは基底だけを変える)。
-    ///
-    /// # 契約
-    /// - 拒む: 読み込めないセレクターなら、CPU の起こす例外
-    /// - 後: `reg` へ `selector` を読み込んだ後の中身
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 実装は失敗の理由を控えてよい。CPU とゲストのメモリは変えない
-    ///
-    /// 篩型で絞らない: セレクターは 16 ビットの全ての値を受け付ける
     #[flux_rs::spec(fn(&mut Self, SegReg, u16, Segment) -> Result<Segment, Exception>)]
     fn select(&mut self, reg: SegReg, selector: u16, now: Segment) -> Result<Segment, Exception>;
 
     /// 口 `port` から幅 `width` の値を読む。[`Mode::Real`] のときだけ呼ばれる。
-    ///
-    /// # 契約
-    /// - 後: 口の値 (幅を超える上位のビットは捨てられる)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 口の番号と値は全ての値
     #[flux_rs::spec(fn(&mut Self, u16, Width) -> u32)]
     fn input(&mut self, port: u16, width: Width) -> u32;
 
     /// 口 `port` へ幅 `width` の値を書く。[`Mode::Real`] のときだけ呼ばれる。
-    ///
-    /// # 契約
-    /// - 後: 口へ `value` (幅の外のビットは 0) を渡した
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 口の番号と値は全ての値
     #[flux_rs::spec(fn(&mut Self, u16, Width, u32))]
     fn output(&mut self, port: u16, width: Width, value: u32);
 }
@@ -339,7 +311,6 @@ pub trait World: Bus {
 ///
 /// 篩型で絞らない: セレクターは 16 ビットの全ての値
 #[must_use]
-#[flux_rs::spec(fn(selector: u16, now: Segment) -> Segment)]
 pub fn select_real(selector: u16, now: Segment) -> Segment {
     Segment { selector, base: crate::u16_to_u32(selector) * 16, ..now }
 }

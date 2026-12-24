@@ -2,7 +2,7 @@
 //! そのまま書くため)。その代わり、演算と解読が全ての入力で止まらない (panic しない) こと、
 //! 結果が幅に収まることを、ここで全ての入力について確かめる。
 //!
-//! 各証明の展開の上限と範囲は `docs/proofs.tsv` に書き、`scripts/ci/kani.py` が照合する。
+//! `sake-ci kani` が解く。
 
 use crate::alu::{self, Bcd, DivideError, Shift};
 use crate::decode::parts;
@@ -22,6 +22,7 @@ fn any_shift() -> Shift {
     Shift::from_bits(kani::any())
 }
 
+/// 範囲: 全ての幅、全ての 32 ビットの値、全てのキャリー。
 #[kani::proof]
 #[kani::unwind(1)]
 fn add_and_sub_stay_in_width() {
@@ -37,6 +38,7 @@ fn add_and_sub_stay_in_width() {
     assert_eq!(alu::add(width, difference, b, carry).0, a & width.mask());
 }
 
+/// 範囲: 全ての幅、全ての 32 ビットの値 (INC・DEC・NEG・論理演算)。
 #[kani::proof]
 #[kani::unwind(5)]
 fn unary_operations_stay_in_width() {
@@ -48,6 +50,7 @@ fn unary_operations_stay_in_width() {
     }
 }
 
+/// 範囲: 全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn shifts_never_panic_and_stay_in_width() {
@@ -78,6 +81,7 @@ fn shifts_write_carry_and_overflow_when_the_count_is_not_zero() {
     }
 }
 
+/// 範囲: 全ての幅、全ての 32 ビットの値。
 #[kani::proof]
 #[kani::unwind(3)]
 fn multiplications_never_panic_and_stay_in_width() {
@@ -113,6 +117,7 @@ fn unsigned_division_is_exact_in_8_bits() {
     }
 }
 
+/// 範囲: 全ての幅、全ての被除数と除数。
 #[kani::proof]
 #[kani::unwind(1)]
 fn signed_division_never_panics() {
@@ -128,6 +133,7 @@ fn signed_division_never_panics() {
     }
 }
 
+/// 範囲: 全ての幅、全ての値、両方の向き。
 #[kani::proof]
 #[kani::unwind(1)]
 fn bit_scan_finds_a_set_bit() {
@@ -166,6 +172,7 @@ fn any_rounding() -> crate::f80::Rounding {
     crate::f80::Rounding::from_control(kani::any())
 }
 
+/// 範囲: 全ての 80 ビットの値の組、全ての精度と丸めの方向。
 #[kani::proof]
 #[kani::unwind(1)]
 fn f80_add_never_panics() {
@@ -173,6 +180,7 @@ fn f80_add_never_panics() {
     let _ = any_f80().add(any_f80(), precision, any_rounding());
 }
 
+/// 範囲: 全ての 80 ビットの値の組、全ての精度と丸めの方向。
 #[kani::proof]
 #[kani::unwind(1)]
 fn f80_mul_never_panics() {
@@ -190,6 +198,7 @@ fn any_root(_n: u128) -> u128 {
     kani::any()
 }
 
+/// 範囲: 全ての 80 ビットの値の組、全ての精度と丸めの方向。128 ビットの割り算は任意の (商、余り) に置き換える (値は TestFloat の比較)。
 #[kani::proof]
 #[kani::unwind(1)]
 #[kani::stub(crate::f80::wide_divide, any_division)]
@@ -198,6 +207,7 @@ fn f80_div_never_panics() {
     let _ = any_f80().div(any_f80(), precision, any_rounding());
 }
 
+/// 範囲: 全ての 80 ビットの値、全ての精度と丸めの方向。整数の平方根は任意の値に置き換える (値は TestFloat の比較と isqrt_is_the_floor_root)。
 #[kani::proof]
 #[kani::unwind(1)]
 #[kani::stub(crate::f80::isqrt, any_root)]
@@ -206,6 +216,7 @@ fn f80_sqrt_never_panics() {
     let _ = any_f80().sqrt(precision, any_rounding());
 }
 
+/// 範囲: 全ての 80 ビットの値と方向での整数への丸め・比較・単精度と倍精度への丸め・全ての幅の整数への丸め、全ての f32・f64・i64 から。
 #[kani::proof]
 #[kani::unwind(4)]
 fn f80_conversions_never_panic() {

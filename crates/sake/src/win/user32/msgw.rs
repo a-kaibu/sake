@@ -8,8 +8,10 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::{Flags, Lparam, MessageNumber, ThreadNumber, Wparam};
 use crate::win::ctx::Ctx;
 
+use crate::win::user32::Hwnd;
 use super::msg::{dispatch_message, get_message_a, peek_message_of, post_message, post_thread_message, send_message};
 use super::{Encoding, User};
 
@@ -30,8 +32,8 @@ pub static APIS: [Api; 6] = [
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn send_message_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+fn send_message_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     send_message(ctx, Encoding::Wide, args)
 }
 
@@ -42,8 +44,8 @@ fn send_message_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Re
 /// - 失敗: 変えうる ctx — 積んだ後で合図を送れずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn post_message_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+fn post_message_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     post_message(ctx, (Encoding::Wide, "PostMessageW"), args)
 }
 
@@ -56,8 +58,8 @@ fn post_message_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Re
 /// - 失敗: 変えうる ctx — 積んだ後で合図を送れずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn post_thread_message_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (ThreadNumber, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+fn post_thread_message_w(ctx: &mut Ctx<'_, '_, User>, args: (ThreadNumber, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     post_thread_message(ctx, (Encoding::Wide, "PostThreadMessageW"), args)
 }
 
@@ -68,8 +70,8 @@ fn post_thread_message_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)
 /// - 失敗: 変えうる ctx — 取り出す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn peek_message_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End>)]
+fn peek_message_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End> {
     peek_message_of(ctx, "PeekMessageW", args)
 }
 
@@ -80,9 +82,9 @@ fn peek_message_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32, u32)) 
 /// - 失敗: 変えうる ctx — 取り出す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_message_w(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last): (Va, u32, u32, u32)) -> Result<Reply, End> {
-    get_message_a(ctx, (msg.get(), hwnd, first, last))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hwnd, MessageNumber, MessageNumber)) -> Result<Reply, End>)]
+fn get_message_w(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last): (Va, Hwnd, MessageNumber, MessageNumber)) -> Result<Reply, End> {
+    get_message_a(ctx, (msg, hwnd, first, last))
 }
 
 /// # 契約
@@ -92,7 +94,7 @@ fn get_message_w(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last): (Va, u32
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn dispatch_message_w(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) -> Result<Reply, End> {
-    dispatch_message(ctx, Encoding::Wide, msg)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn dispatch_message_w(ctx: &mut Ctx<'_, '_, User>, (msg,): (Va,)) -> Result<Reply, End> {
+    dispatch_message(ctx, Encoding::Wide, msg.get())
 }

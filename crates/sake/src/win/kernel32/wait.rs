@@ -1,9 +1,10 @@
 //! 待機 (kernel32 の WaitForSingleObject・WaitForSingleObjectEx)。
 //!
 //! sake にはスレッドへ APC (非同期の手続きの呼び出し) を積む API が無い (QueueUserAPC・ReadFileEx・WriteFileEx を
-//! 持たず、SetWaitableTimer は完了の手続きを拒む。sake-lint apc-free)。積まれた APC が無い警告可能な待ちは、
+//! 持たず、SetWaitableTimer は完了の手続きを拒む)。積まれた APC が無い警告可能な待ちは、
 //! 警告可能でない待ちと同じ答えになる (Windows 実機: guest/waittimer.golden の ex_*)。
 
+use crate::win::args::{Bool32, Millis};
 use crate::win::cases::Kernel32Case;
 use kome::{Deadline, Instant, Interruptible, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
@@ -34,7 +35,6 @@ pub static APIS: [Api; 2] = [
 /// - 後: INFINITE なら `Deadline::Never`、0 なら今、他は今から `millis` ミリ秒の後の最初の時計の割り込み @test(sake::guests sleepgrid::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ミリ秒はどの値でも (期限を計算するだけ)
-#[flux_rs::spec(fn(&Periods, Instant, u32) -> Deadline)]
 pub(in crate::win) fn deadline_after(periods: &Periods, now: Instant, millis: u32) -> Deadline {
     match millis {
         INFINITE => Deadline::Never,
@@ -50,19 +50,18 @@ pub(in crate::win) fn deadline_after(periods: &Periods, now: Instant, millis: u3
 /// - 失敗: 変えうる ctx — [`wait_one`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn wait_for_single_object(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis): (u32, u32)) -> Result<Reply, End> {
-    wait_one(ctx, "WaitForSingleObject", handle, millis, Interruptible::No)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Millis)) -> Result<Reply, End>)]
+fn wait_for_single_object(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis): (Handle, Millis)) -> Result<Reply, End> {
+    wait_one(ctx, "WaitForSingleObject", handle.0, millis.0, Interruptible::No)
 }
 
 /// 警告可能な待ち (`alertable` が 0 でない) が kome の待ちで割り込みを受けるか。sake にはスレッドへ APC を積む
-/// API が無く (sake-lint apc-free)、待ちを解く APC は来ないので、どの値でも割り込みを受けない。
+/// API が無く、待ちを解く APC は来ないので、どの値でも割り込みを受けない。
 ///
 /// # 契約
 /// - 後: いつも `Interruptible::No` @test(sake::guests waittimer::the_default_host_matches_windows) @kani(wait_alertable_without_apcs)
 ///
 /// 篩型で絞らない: BOOL はどの値でも (APC が無いので答えは同じ)
-#[flux_rs::sig(fn(u32) -> Interruptible)]
 pub(super) const fn alerts(alertable: u32) -> Interruptible {
     match alertable {
         0 | 1..=u32::MAX => Interruptible::No,
@@ -76,9 +75,9 @@ pub(super) const fn alerts(alertable: u32) -> Interruptible {
 /// - 失敗: 変えうる ctx — [`wait_one`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn wait_for_single_object_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis, alertable): (u32, u32, u32)) -> Result<Reply, End> {
-    wait_one(ctx, "WaitForSingleObjectEx", handle, millis, alerts(alertable))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Millis, Bool32)) -> Result<Reply, End>)]
+fn wait_for_single_object_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis, alertable): (Handle, Millis, Bool32)) -> Result<Reply, End> {
+    wait_one(ctx, "WaitForSingleObjectEx", handle.0, millis.0, alerts(alertable.0))
 }
 
 /// 一つのハンドルを `millis` ミリ秒まで、割り込みの受け方 `interruptible` で待つ (`api` は拒むときの名前)。
@@ -156,7 +155,6 @@ pub(in crate::win) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId,
 /// - 後: ファイルとコンソールは WaitFileOrConsole、レジストリのキーは RegistryKeyHandle、自分のプロセスは WaitProcess、トークンは WaitToken、他は `None` @kani(wait_refused_handles) @test(sake::guests waittimer::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 中身はどの値でも (種類を見るだけ)
-#[flux_rs::spec(fn(&Object) -> Option<Kernel32Case>)]
 pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
     match object {
         Object::File(_) | Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) => Some(Kernel32Case::WaitFileOrConsole),
@@ -175,7 +173,6 @@ pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
 /// - 後: イベント・セマフォ・待機可能タイマ・ディレクトリの変化の通知・スレッド (終わりの合図)・子のプロセスとそのスレッドは合図、mutex はその鍵、ファイルとコンソールとレジストリのキーと自分のプロセスとトークンは扱わない場合、写像と、待つ権利の無いスレッドのハンドルと、無いハンドルは待てないもの @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Core, u32) -> Result<Waitable, End>)]
 pub(in crate::win) fn waitable(core: &Core, handle: u32) -> Result<Waitable, End> {
     Ok(match core.handles.get(Handle(handle)) {
         Some(Object::Event(Signal { rights, .. }) | Object::Semaphore(Signal { rights, .. }) | Object::Timer(Signal { rights, .. }) | Object::Mutex(MutexRef { rights, .. })) if rights.waits().is_err() => Waitable::Failed(Unwaitable::Forbidden),
@@ -214,7 +211,6 @@ pub(in crate::win) enum Unwaitable {
 ///
 /// # 契約
 /// - 後: 無いハンドルは ERROR_INVALID_HANDLE、写像と、待つ権利の無いハンドルは ERROR_ACCESS_DENIED (guest/filemap2.golden の wait.*、guest/procthr.golden の ids open_thread) @kani(unwaitable_handles_fail_apart) @test(sake::guests filemap2::the_default_host_matches_windows)
-#[flux_rs::sig(fn(Unwaitable) -> WinError)]
 pub(in crate::win) const fn unwaitable(handle: Unwaitable) -> WinError {
     match handle {
         Unwaitable::Missing => WinError::INVALID_HANDLE,
@@ -238,7 +234,6 @@ const STATUS_MUTANT_REFUSED: u32 = 0xC000_00F1;
 /// - 後: 合図は 0、mutex は 0xC00000F1、無いハンドルは STATUS_INVALID_HANDLE、写像と、待つ権利の無いスレッドのハンドルは STATUS_ACCESS_DENIED @kani(pool_wait_refusals) @test(sake::guests tptimer::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 識別はどの値でも (種類を見るだけ)
-#[flux_rs::spec(fn(&Waitable) -> Result<u32, Kernel32Case>)]
 const fn refusal(target: &Waitable) -> Result<u32, Kernel32Case> {
     match target {
         Waitable::Object(_) => Ok(0),
@@ -258,11 +253,11 @@ const fn refusal(target: &Waitable) -> Result<u32, Kernel32Case> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win) fn wait_refusal(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+pub(in crate::win) fn wait_refusal(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
     const API: &str = "SetThreadpoolWait";
-    pseudo(API, handle)?;
-    let target = waitable(ctx.core(), handle)?;
+    pseudo(API, handle.0)?;
+    let target = waitable(ctx.core(), handle.0)?;
     refusal(&target).map(Reply::Return).map_err(|case| unsupported(API, case))
 }
 
@@ -270,13 +265,6 @@ pub(in crate::win) fn wait_refusal(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (
 mod proofs;
 
 /// 待機の結果を、`WaitForSingleObject` の返す値にする。
-///
-/// # 契約
-/// - 拒む: 中断を受け付けない待機が中断されたか、位置が 32 ビットを超えれば内部の不変条件の違反
-/// - 後: WAIT_OBJECT_0 に位置を足した値、全て揃えば WAIT_OBJECT_0、時間切れなら WAIT_TIMEOUT
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(WaitOutcome) -> Result<u32, End>)]
 pub(in crate::win) fn wait_value(outcome: WaitOutcome) -> Result<u32, End> {
     match outcome {
         WaitOutcome::Signaled { index } => WAIT_OBJECT_0.checked_add(index).ok_or(state("待機の対象の位置")),

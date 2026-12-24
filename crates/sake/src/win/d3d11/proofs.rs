@@ -1,4 +1,4 @@
-//! Direct3D 11 の数と番号の計算の検査。呼び出しとメモリの転送は除く (docs/proofs.tsv の範囲)。
+//! Direct3D 11 の数と番号の計算の検査。呼び出しとメモリの転送は除く。
 
 use super::constants::fits;
 use super::create::{Access, mips};

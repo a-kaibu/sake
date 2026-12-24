@@ -1,8 +1,8 @@
-//! クリップボードの関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! クリップボードの関数が止める、扱わない使い方。
 
 cases! {
     /// クリップボードの、扱わない使い方。
-    ClipboardCase, Clipboard {
+    ClipboardCase {
         DelayedWithoutOwner = "持ち主のいないクリップボードの遅い描画",
         Locale = "1252 と 932 の他の地域か、読めない CF_LOCALE の文字の変換",
         OtherProcess = "別のプロセスの置いたクリップボードの中身",

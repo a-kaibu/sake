@@ -50,48 +50,24 @@ const LEAST: [u16; 256] = [
 ];
 
 /// 語の一番下のバイト。
-///
-/// # 契約
-/// - 後: 下の 8 ビット
-///
-/// 篩型で絞らない: 上のビットを捨てるだけ
-#[flux_rs::spec(fn(u32) -> u8)]
 const fn low_byte(value: u32) -> u8 {
     let [low, ..] = value.to_le_bytes();
     low
 }
 
 /// 画素の値の、`shift` ビット目からのバイト。
-///
-/// # 契約
-/// - 後: `shift` だけ右へ動かした値の下の 8 ビット
-///
-/// 篩型で絞らない: 上のビットを捨てるだけ
-#[flux_rs::spec(fn(u64, u32) -> u8)]
 const fn byte_at(value: u64, shift: u32) -> u8 {
     let [low, ..] = value.wrapping_shr(shift).to_le_bytes();
     low
 }
 
 /// 画素の値を 16 ビットずつに分けた値 (青・緑・赤・不透明度)。
-///
-/// # 契約
-/// - 後: 下から 16 ビットずつ
-///
-/// 篩型で絞らない: ビットを分けるだけ
-#[flux_rs::spec(fn(u64) -> [u16; 4])]
 pub(in crate::win::gdiplus) const fn words(value: u64) -> [u16; 4] {
     let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
     [u16::from_le_bytes([a, b]), u16::from_le_bytes([c, d]), u16::from_le_bytes([e, f]), u16::from_le_bytes([g, h])]
 }
 
 /// [`words`] の逆。
-///
-/// # 契約
-/// - 後: 下から 16 ビットずつ並べた値
-///
-/// 篩型で絞らない: ビットを並べるだけ
-#[flux_rs::spec(fn([u16; 4]) -> u64)]
 pub(in crate::win::gdiplus) const fn joined([blue, green, red, alpha]: [u16; 4]) -> u64 {
     let ([a, b], [c, d], [e, f], [g, h]) = (blue.to_le_bytes(), green.to_le_bytes(), red.to_le_bytes(), alpha.to_le_bytes());
     u64::from_le_bytes([a, b, c, d, e, f, g, h])
@@ -103,7 +79,6 @@ pub(in crate::win::gdiplus) const fn joined([blue, green, red, alpha]: [u16; 4])
 /// - 後: 下の 5 ビットの値 v の (v << 3) | (v >> 2) @test(sake::guests gdipconv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 上のビットを捨てるだけ
-#[flux_rs::spec(fn(u8) -> u8)]
 const fn from_five(value: u8) -> u8 {
     let five = value & 31;
     five << 3 | five >> 2
@@ -115,7 +90,6 @@ const fn from_five(value: u8) -> u8 {
 /// - 後: 下の 6 ビットの値 v の (v << 2) | (v >> 4) @test(sake::guests gdipconv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 上のビットを捨てるだけ
-#[flux_rs::spec(fn(u8) -> u8)]
 const fn from_six(value: u8) -> u8 {
     let six = value & 63;
     six << 2 | six >> 4
@@ -127,7 +101,6 @@ const fn from_six(value: u8) -> u8 {
 /// - 後: (value × alpha + 127) / 255 の整数の部分で、`value` と `alpha` のどちらも超えない @kani(gdiplus_premultiplied)
 ///
 /// 篩型で絞らない: 掛けて割るだけ
-#[flux_rs::spec(fn(u8, u8) -> u8)]
 pub(in crate::win::gdiplus) fn premultiplied(value: u8, alpha: u8) -> u8 {
     low_byte(u32::from(value).wrapping_mul(u32::from(alpha)).wrapping_add(127) / 255)
 }
@@ -138,7 +111,6 @@ pub(in crate::win::gdiplus) fn premultiplied(value: u8, alpha: u8) -> u8 {
 /// - 後: 不透明度の 16 ビットの逆数を切り捨て、積も切り捨てて 255 で止めた値。不透明度が 0 なら `value` のまま @kani(gdiplus_premultiplied)
 ///
 /// 篩型で絞らない: 掛けて割るだけ
-#[flux_rs::spec(fn(u8, u8) -> u8)]
 fn unmultiplied(value: u8, alpha: u8) -> u8 {
     match (255u32 << 16).checked_div(u32::from(alpha)) {
         Some(inverse) => low_byte((u32::from(value).wrapping_mul(inverse) >> 16).min(255)),
@@ -152,7 +124,6 @@ fn unmultiplied(value: u8, alpha: u8) -> u8 {
 /// - 後: [`WIDE`] の値 @kani(gdiplus_wide_channels)
 ///
 /// 篩型で絞らない: 表を引くだけ
-#[flux_rs::spec(fn(u8) -> u16)]
 pub(in crate::win::gdiplus) fn widened(value: u8) -> u16 {
     WIDE.get(usize::from(value)).map_or(0, |wide| *wide)
 }
@@ -163,7 +134,6 @@ pub(in crate::win::gdiplus) fn widened(value: u8) -> u16 {
 /// - 後: 0x8000 からの値は 0、8192 より大きければ 8192 @kani(gdiplus_wide_channels)
 ///
 /// 篩型で絞らない: 範囲は Kani が全ての値で確かめる
-#[flux_rs::spec(fn(u16) -> u16)]
 fn level(word: u16) -> u16 {
     word.cast_signed().clamp(0, FULL).cast_unsigned()
 }
@@ -174,7 +144,6 @@ fn level(word: u16) -> u16 {
 /// - 後: [`level`] の値以下の [`LEAST`] を持つ最大の値 @kani(gdiplus_wide_channels)
 ///
 /// 篩型で絞らない: 表を引くだけ
-#[flux_rs::spec(fn(u16) -> u8)]
 pub(in crate::win::gdiplus) fn narrowed(word: u16) -> u8 {
     let level = level(word);
     let mut value = 0u8;
@@ -192,7 +161,6 @@ pub(in crate::win::gdiplus) fn narrowed(word: u16) -> u8 {
 /// - 後: alpha × 8192 / 255 の整数の部分で、8192 以下 @kani(gdiplus_wide_channels)
 ///
 /// 篩型で絞らない: 掛けて割るだけ
-#[flux_rs::spec(fn(u8) -> u16)]
 pub(in crate::win::gdiplus) fn widened_alpha(alpha: u8) -> u16 {
     crate::guest::low_half(u32::from(alpha).wrapping_mul(8192) / 255)
 }
@@ -203,7 +171,6 @@ pub(in crate::win::gdiplus) fn widened_alpha(alpha: u8) -> u16 {
 /// - 後: [`level`] の値 × 255 / 8192 の整数の部分 @kani(gdiplus_wide_channels)
 ///
 /// 篩型で絞らない: 掛けて割るだけ
-#[flux_rs::spec(fn(u16) -> u8)]
 pub(in crate::win::gdiplus) fn narrowed_alpha(word: u16) -> u8 {
     low_byte(u32::from(level(word)).wrapping_mul(255) / 8192)
 }
@@ -214,7 +181,6 @@ pub(in crate::win::gdiplus) fn narrowed_alpha(word: u16) -> u8 {
 /// - 後: 符号つきの不透明度が 1 から 8193 なら、符号つきの word × 8192 / alpha を 0 の方へ切り捨てた下の 16 ビット。0 以下か 8193 を超えれば `word` のまま (8192 を一つだけ超える不透明度は割る) @test(sake::guests gdipconv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 掛けて割るだけ
-#[flux_rs::spec(fn(u16, u16) -> u16)]
 fn unmultiplied_wide(word: u16, alpha: u16) -> u16 {
     match alpha {
         1..=8193 => {
@@ -231,7 +197,6 @@ fn unmultiplied_wide(word: u16, alpha: u16) -> u16 {
 /// - 後: 符号つきの積を 13 ビット右へ (負の無限大の方向へ) 動かした下の 16 ビット @test(sake::guests gdipconv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 掛けてずらすだけ
-#[flux_rs::spec(fn(u16, u16) -> u16)]
 fn premultiplied_wide(word: u16, alpha: u16) -> u16 {
     let product = i32::from(word.cast_signed()).wrapping_mul(i32::from(alpha.cast_signed()));
     crate::guest::low_half((product >> 13).cast_unsigned())
@@ -244,7 +209,6 @@ fn premultiplied_wide(word: u16, alpha: u16) -> u16 {
 /// - 後: 色の値は 8 ビットを経ずにそのまま。不透明度の無い並びでは 8192 @test(sake::guests gdipconv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 画素の値はどの値でも
-#[flux_rs::spec(fn(PixelFormat, u64) -> Option<[u16; 4]>)]
 fn wide_color(format: PixelFormat, value: u64) -> Option<[u16; 4]> {
     let [blue, green, red, alpha] = words(value);
     match format {
@@ -274,7 +238,6 @@ fn wide_color(format: PixelFormat, value: u64) -> Option<[u16; 4]> {
 /// - 後: [`wide_color`] の逆の向き @test(sake::guests gdipconv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 色の値はどの値でも
-#[flux_rs::spec(fn(PixelFormat, [u16; 4]) -> Option<u64>)]
 fn from_wide_color(format: PixelFormat, [blue, green, red, alpha]: [u16; 4]) -> Option<u64> {
     match format {
         PixelFormat::Rgb48 => Some(joined([blue, green, red, 0])),
@@ -303,7 +266,6 @@ fn from_wide_color(format: PixelFormat, [blue, green, red, alpha]: [u16; 4]) -> 
 /// - 後: パレットの番号なら `palette` の色 (無い番号は不透明な黒)、不透明度の無い並びでは 255 @test(sake::guests gdipconv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 画素の値はどの値でも
-#[flux_rs::spec(fn(PixelFormat, u64, &Palette) -> Option<Color>)]
 pub(super) fn color_of(format: PixelFormat, value: u64, palette: &Palette) -> Option<Color> {
     let [blue, green, red, alpha, ..] = value.to_le_bytes();
     match format {
@@ -329,7 +291,6 @@ pub(super) fn color_of(format: PixelFormat, value: u64, palette: &Palette) -> Op
 /// - 後: 5・6 ビットの並びと 1 ビットの不透明度は上のビットを残す。[`PixelFormat::Rgb32`] は不透明度も残す @test(sake::guests gdipconv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 色の値はどの値でも
-#[flux_rs::spec(fn<F>(PixelFormat, Color, F) -> Option<u64>)]
 pub(super) fn value_of<F: FnOnce(Color) -> Option<u8>>(format: PixelFormat, color: Color, nearest: F) -> Option<u64> {
     let [blue, green, red, alpha] = color;
     let packed = |blue: u8, green: u8, red: u8, alpha: u8| u64::from(u32::from_le_bytes([blue, green, red, alpha]));
@@ -363,7 +324,6 @@ pub(in crate::win::gdiplus) enum Way {
 /// - 後: 同じ並びなら `value` のままで、書くときだけ、番号は色から選び直し、[`PixelFormat::Rgb32`] の使わないバイトは 255 にする。[`PixelFormat::Pargb32`] から不透明度の無い 16・24・32 ビットの並びへは、掛けた色をそのまま渡す @kani(gdiplus_same_format_keeps_pixels) @test(sake::guests gdipconv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 画素の値はどの値でも
-#[flux_rs::spec(fn<F>(Way, (PixelFormat, &Palette), PixelFormat, u64, F) -> Option<u64>)]
 pub(in crate::win::gdiplus) fn turned<F: FnOnce(Color) -> Option<u8>>(way: Way, (from, palette): (PixelFormat, &Palette), to: PixelFormat, value: u64, nearest: F) -> Option<u64> {
     let kept = !from.indexed() && !matches!(from, PixelFormat::Rgb32 | PixelFormat::Undefined | PixelFormat::Gray16 | PixelFormat::Cmyk32);
     if from == to && (way == Way::Read || kept) {

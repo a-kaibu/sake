@@ -4,6 +4,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::{Bool32, Flags, Index, Reserved, ValueType};
 use crate::win::ctx::Ctx;
 use crate::win::xinput1_4::Xinput;
 use crate::win::xinput1_4::pads::{self, Reports, Strokes, Version};
@@ -29,9 +30,9 @@ pub static APIS: [Api; 8] = [
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Xinput>, (u32, Va)) -> Result<Reply, End>)]
-fn about_pad(ctx: &mut Ctx<'_, '_, Xinput>, (user, given): (u32, Va)) -> Result<Reply, End> {
-    pads::ask(ctx, Version::V1_3, user, given.get() != 0)
+#[flux_rs::spec(fn(&mut Ctx<Xinput>, (Index, Va)) -> Result<Reply, End>)]
+fn about_pad(ctx: &mut Ctx<'_, '_, Xinput>, (user, given): (Index, Va)) -> Result<Reply, End> {
+    pads::ask(ctx, Version::V1_3, user.0, given.get() != 0)
 }
 
 /// XInputGetCapabilities — コントローラ `user` の持つものを尋ねる。
@@ -43,9 +44,9 @@ fn about_pad(ctx: &mut Ctx<'_, '_, Xinput>, (user, given): (u32, Va)) -> Result<
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Xinput>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn get_capabilities(ctx: &mut Ctx<'_, '_, Xinput>, (user, flags, out): (u32, u32, Va)) -> Result<Reply, End> {
-    pads::capabilities(ctx, Version::V1_3, user, flags, out)
+#[flux_rs::spec(fn(&mut Ctx<Xinput>, (Index, Flags, Va)) -> Result<Reply, End>)]
+fn get_capabilities(ctx: &mut Ctx<'_, '_, Xinput>, (user, flags, out): (Index, Flags, Va)) -> Result<Reply, End> {
+    pads::capabilities(ctx, Version::V1_3, user.0, flags.0, out)
 }
 
 /// XInputEnable — この版の知らせを止めるか戻す。
@@ -57,9 +58,9 @@ fn get_capabilities(ctx: &mut Ctx<'_, '_, Xinput>, (user, flags, out): (u32, u32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Xinput>, (u32,)) -> Result<Reply, End>)]
-fn enable(ctx: &mut Ctx<'_, '_, Xinput>, (enable,): (u32,)) -> Result<Reply, End> {
-    ctx.dll_mut().v1_3 = Reports::of(enable);
+#[flux_rs::spec(fn(&mut Ctx<Xinput>, (Bool32,)) -> Result<Reply, End>)]
+fn enable(ctx: &mut Ctx<'_, '_, Xinput>, (enable,): (Bool32,)) -> Result<Reply, End> {
+    ctx.dll_mut().v1_3 = Reports::of(enable.0);
     Ok(Reply::Return(0))
 }
 
@@ -72,9 +73,9 @@ fn enable(ctx: &mut Ctx<'_, '_, Xinput>, (enable,): (u32,)) -> Result<Reply, End
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Xinput>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn get_battery_information(ctx: &mut Ctx<'_, '_, Xinput>, (user, _device, out): (u32, u32, Va)) -> Result<Reply, End> {
-    pads::battery(ctx, Version::V1_3, user, out)
+#[flux_rs::spec(fn(&mut Ctx<Xinput>, (Index, ValueType, Va)) -> Result<Reply, End>)]
+fn get_battery_information(ctx: &mut Ctx<'_, '_, Xinput>, (user, _device, out): (Index, ValueType, Va)) -> Result<Reply, End> {
+    pads::battery(ctx, Version::V1_3, user.0, out)
 }
 
 /// XInputGetKeystroke — コントローラ `user` のキーの列から一つ取る。
@@ -86,9 +87,9 @@ fn get_battery_information(ctx: &mut Ctx<'_, '_, Xinput>, (user, _device, out): 
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Xinput>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn get_keystroke(ctx: &mut Ctx<'_, '_, Xinput>, (user, _reserved, out): (u32, u32, Va)) -> Result<Reply, End> {
-    pads::keystroke(ctx, Version::V1_3, Strokes::Numbered, user, out)
+#[flux_rs::spec(fn(&mut Ctx<Xinput>, (Index, Reserved, Va)) -> Result<Reply, End>)]
+fn get_keystroke(ctx: &mut Ctx<'_, '_, Xinput>, (user, _reserved, out): (Index, Reserved, Va)) -> Result<Reply, End> {
+    pads::keystroke(ctx, Version::V1_3, Strokes::Numbered, user.0, out)
 }
 
 /// XInputGetDSoundAudioDeviceGuids — コントローラ `user` のヘッドセットの DirectSound の装置を尋ねる。
@@ -100,7 +101,7 @@ fn get_keystroke(ctx: &mut Ctx<'_, '_, Xinput>, (user, _reserved, out): (u32, u3
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Xinput>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn get_dsound_audio_device_guids(ctx: &mut Ctx<'_, '_, Xinput>, (user, render, capture): (u32, Va, Va)) -> Result<Reply, End> {
-    pads::sound_devices(ctx, Version::V1_3, user, render, capture)
+#[flux_rs::spec(fn(&mut Ctx<Xinput>, (Index, Va, Va)) -> Result<Reply, End>)]
+fn get_dsound_audio_device_guids(ctx: &mut Ctx<'_, '_, Xinput>, (user, render, capture): (Index, Va, Va)) -> Result<Reply, End> {
+    pads::sound_devices(ctx, Version::V1_3, user.0, render, capture)
 }

@@ -10,18 +10,18 @@
 //! 387 が受け付けない形 (整数ビットの無い unnormal、pseudo-NaN、pseudo-infinity) のオペランドは
 //! SoftFloat が計算し、x87 は無効な演算にするので外す (f80 の試験が別に確かめる)。
 //!
-//! testfloat_gen が無ければ失敗する (checks/testfloat/build.sh で作る。TF_GEN で場所を変えられる)。
 //! TF_LEVEL=2 で TestFloat の level 2 (ずっと長い)。
 use sake_cpu::f80::{Class, Exceptions, F80, Integer, Precision, Rounding};
 use std::cmp::Ordering;
 use std::io::{BufRead, BufReader};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::LazyLock;
 
-fn generator() -> PathBuf {
-    let path = std::env::var("TF_GEN").map_or_else(|_| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/testfloat/testfloat_gen")), PathBuf::from);
-    assert!(path.exists(), "testfloat_gen が無い: checks/testfloat/build.sh で作る ({})", path.display());
-    path
+/// 試験は並んで走るので、作るのは初めの一つだけにする。
+fn generator() -> &'static Path {
+    static GENERATOR: LazyLock<PathBuf> = LazyLock::new(|| testfloat::generator().unwrap_or_else(|why| panic!("{why}")));
+    &GENERATOR
 }
 
 const ROUNDINGS: [(Rounding, &str); 4] =

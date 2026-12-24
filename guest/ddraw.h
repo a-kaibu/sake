@@ -1,6 +1,6 @@
 /* ddraw のゲストが使う DirectDraw 7 の宣言。SDK のヘッダには依存しない。
  * 仮想関数の表の並びは ddraw.h (DirectX 7 SDK) の宣言の順と同じ。表の後の注記がインターフェイスの
- * 名前で、sake-lint の com-vtables が crates/sake/src/win/ddraw/api.rs の表と並びを比べる。 */
+ * 名前で、試験 com_vtables が crates/sake/src/win/ddraw/api.rs の表と並びを比べる。 */
 #ifndef SAKE_GUEST_DDRAW_H
 #define SAKE_GUEST_DDRAW_H
 
@@ -197,6 +197,61 @@ typedef struct {
     METHOD(set_clip_list, CLIPPER *self, void *list, DWORD flags);
     METHOD(set_hwnd, CLIPPER *self, DWORD flags, HWND hwnd);
 } CLIPPER_VTBL; /* IDirectDrawClipper */
+
+typedef struct {
+    UNKNOWN(void);
+    METHOD(initialize, void *self, void *);
+    METHOD(enum_devices, void *self, void *, void *);
+    METHOD(create_light, void *self, void *, void *);
+    METHOD(create_material, void *self, void *, void *);
+    METHOD(create_viewport, void *self, void *, void *);
+    METHOD(find_device, void *self, void *, void *);
+} DIRECT3DVTBL; /* IDirect3D */
+
+typedef struct {
+    UNKNOWN(void);
+    METHOD(enum_devices, void *self, void *, void *);
+    METHOD(create_light, void *self, void *, void *);
+    METHOD(create_material, void *self, void *, void *);
+    METHOD(create_viewport, void *self, void *, void *);
+    METHOD(find_device, void *self, void *, void *);
+    METHOD(create_device, void *self, const void *, void *, void *);
+} DIRECT3D2VTBL; /* IDirect3D2 */
+
+typedef struct {
+    UNKNOWN(void);
+    METHOD(enum_devices, void *self, void *, void *);
+    METHOD(create_light, void *self, void *, void *);
+    METHOD(create_material, void *self, void *, void *);
+    METHOD(create_viewport, void *self, void *, void *);
+    METHOD(find_device, void *self, void *, void *);
+    METHOD(create_device, void *self, const void *, void *, void *, void *);
+    METHOD(create_vertex_buffer, void *self, void *, void *, DWORD, void *);
+    METHOD(enum_zbuffer_formats, void *self, void *, void *, void *);
+    METHOD(evict_managed_textures, void *self);
+} DIRECT3D3VTBL; /* IDirect3D3 */
+
+typedef struct {
+    UNKNOWN(void);
+    METHOD(initialize, void *self, void *, void *);
+    METHOD(get_handle, void *self, void *, void *);
+    METHOD(palette_changed, void *self, DWORD, DWORD);
+    METHOD(load, void *self, void *);
+    METHOD(unload, void *self);
+} DIRECT3DTEXTUREVTBL; /* IDirect3DTexture */
+
+typedef struct {
+    UNKNOWN(void);
+    METHOD(get_handle, void *self, void *, void *);
+    METHOD(palette_changed, void *self, DWORD, DWORD);
+    METHOD(load, void *self, void *);
+} DIRECT3DTEXTURE2VTBL; /* IDirect3DTexture2 */
+
+typedef struct {
+    UNKNOWN(void);
+    METHOD(get_gamma_ramp, void *self, DWORD, void *);
+    METHOD(set_gamma_ramp, void *self, DWORD, void *);
+} DIRECTDRAWGAMMACONTROLVTBL; /* IDirectDrawGammaControl */
 
 struct DD {
     const DD_VTBL *vtbl;

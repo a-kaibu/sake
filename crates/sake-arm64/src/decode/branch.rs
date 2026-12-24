@@ -5,13 +5,6 @@ use crate::bits::{field, flag, signed_field};
 use crate::inst::{Branch, Inst, JumpKind};
 
 /// 分岐・例外・システムの命令。
-///
-/// # 契約
-/// - 拒む: この CPU に無いか、EL0 で使えない命令なら `None`
-/// - 後: 語が表す命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> Option<Inst>)]
 pub(super) const fn decode(word: u32) -> Option<Inst> {
     let branch = match field(word, 24, 8) {
         0x14..=0x17 | 0x94..=0x97 => Branch::Always { link: flag(word, 31), offset: words(word, 0, 26) },
@@ -40,25 +33,12 @@ pub(super) const fn decode(word: u32) -> Option<Inst> {
 }
 
 /// ビット `low` から `count` ビットの、命令の数で書いた距離をバイトで返す。
-///
-/// # 契約
-/// - 前: `count` は 1 から 64 @flux
-/// - 後: 欄の符号つきの値の 4 倍 (2 の補数)
-///
-/// 篩型で絞らない: 距離は 2 の補数のビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(word: u32, low: u32, count: u32{1 <= count && count <= 64}) -> u64)]
 const fn words(word: u32, low: u32, count: u32) -> u64 {
     signed_field(word, low, count).wrapping_shl(2)
 }
 
 /// SVC と BRK。HLT・HVC・SMC・DCPS は EL0 では未定義である。
-///
-/// # 契約
-/// - 拒む: SVC でも BRK でもなければ `None`
-/// - 後: 番号つきの命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> Option<Inst>)]
 const fn exception(word: u32) -> Option<Inst> {
     let [low, high, _, _] = field(word, 5, 16).to_le_bytes();
     let number = u16::from_le_bytes([low, high]);
@@ -70,13 +50,6 @@ const fn exception(word: u32) -> Option<Inst> {
 }
 
 /// BR・BLR・RET。ERET と DRPS は EL0 では未定義である。
-///
-/// # 契約
-/// - 拒む: 三つのどれでもなければ `None`
-/// - 後: 語が表す命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> Option<Branch>)]
 const fn register(word: u32) -> Option<Branch> {
     if field(word, 10, 11) != 0b111_1100_0000 || field(word, 0, 5) != 0 {
         return None;

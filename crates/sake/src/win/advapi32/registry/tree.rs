@@ -48,12 +48,6 @@ pub(super) enum TextKind {
 
 impl TextKind {
     /// 種類の番号。
-    ///
-    /// # 契約
-    /// - 後: REG_SZ か REG_EXPAND_SZ
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番号は決まった二つだけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn code(self) -> u32 {
         match self {
             TextKind::Plain => REG_SZ,
@@ -100,18 +94,11 @@ pub(super) struct Node {
 /// - 後: 各単位を測った大文字の表 ([`crate::host::fold_unit`]) で写した名前 @test(sake::guests regw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::spec(fn(&[u16]) -> Vec<u16>)]
 pub(super) fn folded(name: &[u16]) -> Vec<u16> {
     name.iter().map(|unit| crate::host::fold_unit(*unit)).collect()
 }
 
 /// ASCII の決まった名前の UTF-16 の単位。
-///
-/// # 契約
-/// - 後: `name` の UTF-16 の単位
-///
-/// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&str) -> Vec<u16>)]
 pub(super) fn units(name: &str) -> Vec<u16> {
     name.encode_utf16().collect()
 }
@@ -168,11 +155,6 @@ impl Registry {
     }
 
     /// 予め決まったキー `id` と、その下の `software` だけを知っている Software を足す。
-    ///
-    /// # 契約
-    /// - 前: `id` のキーは無い @caller
-    /// - 後: Software のキーの番号
-    /// - 変える: self.nodes, self.next
     fn add_root(&mut self, id: KeyId, name: &str, software: Known) -> KeyId {
         self.nodes.insert(id, Node { name: units(name), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new(), absent: &[] });
         self.add(id, &units("Software"), software)
@@ -192,33 +174,16 @@ impl Registry {
     }
 
     /// 番号のキー。
-    ///
-    /// # 契約
-    /// - 拒む: 無い (消した) 番号なら `None`
-    /// - 後: 番号のキー
     pub(super) fn node(&self, id: KeyId) -> Option<&Node> {
         self.nodes.get(&id)
     }
 
     /// 番号のキー (書き換えられる形)。
-    ///
-    /// # 契約
-    /// - 拒む: 無い (消した) 番号なら `None`
-    /// - 後: 番号のキーを書き換えられる形で返す (自らは変えない)
-    /// - 変える: self.nodes
-    /// - 失敗: 何も変えない
     pub(super) fn node_mut(&mut self, id: KeyId) -> Option<&mut Node> {
         self.nodes.get_mut(&id)
     }
 
     /// 子のキーを足す (親が無ければ根のように親の無いキーになる)。
-    ///
-    /// # 契約
-    /// - 前: `parent` に `name` の子は無い @caller
-    /// - 後: 新しい番号の、何も持たない子のキーの番号
-    /// - 変える: self.nodes, self.next
-    ///
-    /// 篩型で絞らない: 名前はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, KeyId, &[u16], Known) -> KeyId)]
     pub(super) fn add(&mut self, parent: KeyId, name: &[u16], known: Known) -> KeyId {
         self.next = self.next.saturating_add(1);
@@ -231,11 +196,6 @@ impl Registry {
     }
 
     /// 子の無いキーを消す。
-    ///
-    /// # 契約
-    /// - 前: `id` は子の無い、根でないキー @caller
-    /// - 後: キーと親からの繋がりを消す
-    /// - 変える: self.nodes
     pub(super) fn remove(&mut self, id: KeyId) {
         let Some(node) = self.nodes.remove(&id) else { return };
         let Some(parent) = node.parent else { return };
@@ -247,26 +207,12 @@ impl Registry {
 
 impl Node {
     /// 名前の値の添字 (大文字と小文字を区別しない)。
-    ///
-    /// # 契約
-    /// - 拒む: 一致する値が無ければ `None`
-    /// - 後: 一致する値の添字
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, &[u16]) -> Option<usize>)]
     pub(super) fn value_index(&self, name: &[u16]) -> Option<usize> {
         let wanted = folded(name);
         self.values.iter().position(|value| folded(&value.name) == wanted)
     }
 
     /// 名前の値 (大文字と小文字を区別しない)。
-    ///
-    /// # 契約
-    /// - 拒む: 一致する値が無ければ `None`
-    /// - 後: 一致する値
-    ///
-    /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, &[u16]) -> Option<&Value>)]
     pub(super) fn named(&self, name: &[u16]) -> Option<&Value> {
         self.value_index(name).and_then(|index| self.values.get(index))
     }
@@ -277,7 +223,6 @@ impl Node {
     /// - 後: 値の全てを知っているキーか、[`Node::absent`] に (大文字と小文字を区別せずに) ある名前なら `true` @test(sake::guests wincurver::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, &[u16]) -> bool)]
     pub(super) fn known_absent(&self, name: &[u16]) -> bool {
         match self.known {
             Known::All | Known::Values => true,

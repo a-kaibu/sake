@@ -1,7 +1,7 @@
 //! 本物の Linux と比べる代わりに、決まった答えで確かめる試験 (どの機械でも走る)。
 
-use sake::host::{StorageError, WallClock};
-use sake::run::Reference;
+use sake_core::host::{StorageError, WallClock};
+use sake_core::exec::Reference;
 use sake_host_fake::{Behavior, FakeHost};
 use sake_linux::disk::{Executable, home};
 use sake_process::abort::Abort;
@@ -176,7 +176,7 @@ fn unknown_calls_stop_with_their_number() {
 
 /// 命令 `code` だけの実行ファイル (ヘッダの後ろが、ちょうど一ページの終わりまで命令の並びに見える)。
 fn image(code: &[u8]) -> Vec<u8> {
-    const PAGE: u32 = sake::guest::PAGE;
+    const PAGE: u32 = sake_mem::guest::PAGE;
     let mut exe = b"\x7fELF\x01\x01\x01".to_vec();
     exe.resize(16, 0);
     exe.extend([2u16, 3].iter().flat_map(|half| half.to_le_bytes()));
@@ -184,6 +184,6 @@ fn image(code: &[u8]) -> Vec<u8> {
     exe.extend([52u16, 32, 1, 0, 0, 0].iter().flat_map(|half| half.to_le_bytes()));
     exe.extend([1u32, 0, 0x0804_8000, 0x0804_8000, PAGE, PAGE, 5, PAGE].iter().flat_map(|word| word.to_le_bytes()));
     exe.extend(code);
-    exe.resize(sake::guest::host_len(PAGE), 0);
+    exe.resize(sake_mem::guest::host_len(PAGE), 0);
     exe
 }

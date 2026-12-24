@@ -17,6 +17,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, DataLength, Index};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
@@ -52,7 +53,6 @@ pub struct Turns {
 ///
 /// # 契約
 /// - 後: 書式をまだ変えていなければ空。他は範囲ごとの、NULL でない集まり・効果・行の中のオブジェクト @test(sake::guests dwlayheld::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Layout) -> Vec<Grip>)]
 pub(super) fn gripped(layout: &Layout) -> Vec<Grip> {
     let mut grips = Vec::new();
     if !layout.parted {
@@ -73,7 +73,6 @@ pub(super) fn gripped(layout: &Layout) -> Vec<Grip> {
 ///
 /// # 契約
 /// - 後: 並び `after` の順の、`before` の同じものと一つずつ組になった後の残り @kani(dwrite_layout_grips)
-#[flux_rs::spec(fn(&[Grip], &[Grip]) -> Vec<Grip>)]
 pub(super) fn gained(before: &[Grip], after: &[Grip]) -> Vec<Grip> {
     let mut paired = before.to_vec();
     let mut left = Vec::new();
@@ -169,13 +168,13 @@ pub(super) fn guests_released(ctx: &mut Ctx<'_, '_, Dwrite>, objects: &[Grip]) -
 /// - 失敗: 変えうる ctx — 参照を数え直す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_range_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject, Index, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_range_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, ComObject, Index, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextLayout::SetFontCollection";
-    if value != 0 {
-        families(ctx, API, value)?;
+    if value.0 != 0 {
+        families(ctx, API, value.0)?;
     }
-    styled(ctx, API, this, [first, length], true, |style| style.collection = value)
+    styled(ctx, API, this.0, [first.0, length.0], true, |style| style.collection = value.0)
 }
 
 /// IDWriteTextLayout::GetFontCollection。
@@ -187,11 +186,11 @@ pub(super) fn set_range_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, va
 /// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_range_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (u32, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_range_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextLayout::GetFontCollection";
-    let layout = layout_at(ctx, API, this)?;
-    let span = layout.styles.at(position);
+    let layout = layout_at(ctx, API, this.0)?;
+    let span = layout.styles.at(position.0);
     let (collection, extent) = (span.value.collection, [span.first, span.end.wrapping_sub(span.first)]);
     if collection != 0 {
         referenced(ctx, API, collection)?;
@@ -209,9 +208,9 @@ pub(super) fn get_range_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, po
 /// - 失敗: 変えうる ctx — 参照を数え直す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_drawing_effect(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    styled(ctx, "IDWriteTextLayout::SetDrawingEffect", this, [first, length], true, |style| style.effect = value)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject, Index, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_drawing_effect(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, ComObject, Index, DataLength)) -> Result<Reply, End> {
+    styled(ctx, "IDWriteTextLayout::SetDrawingEffect", this.0, [first.0, length.0], true, |style| style.effect = value.0)
 }
 
 /// IDWriteTextLayout::SetInlineObject。
@@ -223,9 +222,9 @@ pub(super) fn set_drawing_effect(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, fi
 /// - 失敗: 変えうる ctx — 参照を数え直す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_inline_object(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    styled(ctx, "IDWriteTextLayout::SetInlineObject", this, [first, length], true, |style| style.inline = value)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject, Index, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_inline_object(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, ComObject, Index, DataLength)) -> Result<Reply, End> {
+    styled(ctx, "IDWriteTextLayout::SetInlineObject", this.0, [first.0, length.0], true, |style| style.inline = value.0)
 }
 
 /// IDWriteTextLayout::SetTypography。
@@ -237,13 +236,13 @@ pub(super) fn set_inline_object(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, fir
 /// - 失敗: 変えうる ctx — 参照を数え直す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_typography(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject, Index, DataLength)) -> Result<Reply, End>)]
+pub(super) fn set_typography(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, ComObject, Index, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextLayout::SetTypography";
-    if value != 0 {
+    if value.0 != 0 {
         return Err(unsupported(API, DwriteCase::GuestTypography));
     }
-    styled(ctx, API, this, [first, length], true, |_| ())
+    styled(ctx, API, this.0, [first.0, length.0], true, |_| ())
 }
 
 /// 位置 `position` のゲストのオブジェクトと範囲を書き、参照を増やす。
@@ -278,9 +277,9 @@ fn object_given(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, positio
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_drawing_effect(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    object_given(ctx, "IDWriteTextLayout::GetDrawingEffect", (this, position), (out, range), |style| style.effect)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_drawing_effect(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
+    object_given(ctx, "IDWriteTextLayout::GetDrawingEffect", (this.0, position.0), (out, range), |style| style.effect)
 }
 
 /// IDWriteTextLayout::GetInlineObject。
@@ -292,9 +291,9 @@ pub(super) fn get_drawing_effect(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_inline_object(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    object_given(ctx, "IDWriteTextLayout::GetInlineObject", (this, position), (out, range), |style| style.inline)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_inline_object(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
+    object_given(ctx, "IDWriteTextLayout::GetInlineObject", (this.0, position.0), (out, range), |style| style.inline)
 }
 
 /// IDWriteTextLayout::GetTypography。
@@ -306,7 +305,7 @@ pub(super) fn get_inline_object(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_typography(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    object_given(ctx, "IDWriteTextLayout::GetTypography", (this, position), (out, range), |_| 0)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_typography(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
+    object_given(ctx, "IDWriteTextLayout::GetTypography", (this.0, position.0), (out, range), |_| 0)
 }

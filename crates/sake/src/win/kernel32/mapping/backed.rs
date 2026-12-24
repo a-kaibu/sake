@@ -64,7 +64,6 @@ enum Extent {
 /// - 後: 空のファイルの全体は ERROR_FILE_INVALID、ファイルより大きければ ERROR_NOT_ENOUGH_MEMORY、4 GiB 以上は扱わない、他は指定の大きさ (0 はファイルの大きさ) @test(sake::guests filemapro::the_default_host_matches_windows) @kani(backed_extents_stay_inside_the_file)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u64, u64) -> Extent)]
 const fn extent(file: u64, asked: u64) -> Extent {
     if file == 0 && asked == 0 {
         return Extent::Refused(FILE_INVALID);
@@ -181,7 +180,6 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: IoId, file: F
 /// - 後: 実体の終わりまでの `data` の先頭 @test(only_the_bytes_inside_the_section_are_written)
 ///
 /// 篩型で絞らない: 位置と切れ端はどの値でも (切り出すだけ)
-#[flux_rs::spec(fn(u64, u64, &[u8]) -> Option<&[u8]>)]
 fn inside(whole: u64, offset: u64, data: &[u8]) -> Option<&[u8]> {
     let room = whole.checked_sub(offset).filter(|room| *room != 0)?;
     let fits = u32::try_from(len64(data.len()).min(room)).map(host_len).ok()?;
@@ -228,7 +226,6 @@ pub(in crate::win) fn written(ctx: &mut Ctx<'_, '_, Kernel32>, file: FileKey, of
 /// - 後: 最も大きい写像の大きさ @test(sake::guests filemapro::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (選ぶだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &FoldedPath) -> Option<u32>)]
 pub(in crate::win::kernel32) fn held(ctx: &Ctx<'_, '_, Kernel32>, path: &FoldedPath) -> Option<u32> {
     let dll = ctx.dll();
     let mut largest = dll.mappings.largest_on(path);
@@ -297,7 +294,6 @@ pub(in crate::win::kernel32) enum Cut {
 /// - 後: 写像が無いか、縮めないなら Free。写像の大きさより短くするなら Refused、写像を残して縮めるなら Unmeasured (guest/filemapro.golden の shrink・same_size・extend・zero) @test(sake::guests filemapro::the_default_host_matches_windows) @kani(mapped_files_are_not_cut)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<u32>, u64, u64) -> Cut)]
 pub(in crate::win::kernel32) const fn cut(held: Option<u32>, file: u64, len: u64) -> Cut {
     let Some(held) = held else { return Cut::Free };
     let [a, b, c, d] = held.to_le_bytes();

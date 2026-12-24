@@ -1,5 +1,5 @@
 //! combase が他の DLL とプロセス全体に頼むこと。combase の処理の関数がプロセスの核の外へ手を伸ばすのは、ここの関数を
-//! 通すときだけ (規則 ctx-needs)。
+//! 通すときだけ。
 
 use crate::end::End;
 use crate::win::Reply;
@@ -14,7 +14,7 @@ use super::Combase;
 /// - 後: 回数が 0 でなければ真 @test(sake::guests winrtinit::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 pub(super) fn initialized(ctx: &Ctx<'_, '_, Combase>) -> bool {
-    ctx.view().ole32.co_init.initialized(ctx.thread())
+    ctx.view().own.ole32.co_init.initialized(ctx.thread())
 }
 
 /// 呼んだスレッドを種類 `wanted` のアパートメントで初期化する (ole32 の CoInitializeEx と同じ回数と種類)。

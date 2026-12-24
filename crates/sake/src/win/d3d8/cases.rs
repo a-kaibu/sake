@@ -1,15 +1,14 @@
-//! d3d8 の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! d3d8 の関数が止める、扱わない使い方。
 
 cases! {
     /// d3d8 の、扱わない使い方。
-    D3d8Case, D3d8 {
+    D3d8Case {
         BlockToken = "作っていない番号の状態の塊",
         BlockType = "中身を測っていない種類 0 の状態の塊の適用か取り直し、または 3 を超える種類",
         ClearFormat = "X8R8G8B8 か A8R8G8B8 でない描く先の色の Clear",
         ConstantIndex = "定数の数を超えるシェーダーの定数",
         CopyHeld = "Lock している面の写し",
         CopyShape = "写し先より大きい元、または圧縮の塊か深度の面の一部の写し",
-        CursorImage = "マウスの印の絵",
         DeviceBehavior = "測っていない装置の振る舞いの旗",
         DrawShader = "頂点シェーダーか画素シェーダーの描画",
         DrawState = "画素を測っていない状態の描画",

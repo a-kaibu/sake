@@ -33,7 +33,6 @@ pub(super) enum Deep {
 /// - 後: 1 画素が 8 ビット以下なら番号、15 と 16 ビットなら粗い色、48 ビット以上なら 16 ビットずつ @kani(gdiplus_mixing_depths)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(PixelFormat) -> Deep)]
 pub(super) const fn deep(format: PixelFormat) -> Deep {
     match format.bits() {
         1 | 4 | 8 => Deep::Indexed,
@@ -49,30 +48,17 @@ pub(super) const fn deep(format: PixelFormat) -> Deep {
 /// - 後: [`convert::turned`] が読む値。変換の無い並びなら `value` のまま @test(sake::guests gdipfill::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 画素の値はどの値でも
-#[flux_rs::spec(fn(PixelFormat, PixelFormat, u64) -> u64)]
 pub(super) fn recast(from: PixelFormat, to: PixelFormat, value: u64) -> u64 {
     convert::turned(Way::Read, (from, &Palette::default()), to, value, |_| None).unwrap_or(value)
 }
 
 /// 32 ビットの色の値。
-///
-/// # 契約
-/// - 後: 下の 32 ビット
-///
-/// 篩型で絞らない: 上のビットを捨てるだけ
-#[flux_rs::spec(fn(u64) -> u32)]
 pub(super) const fn low_word(value: u64) -> u32 {
     let [a, b, c, d, ..] = value.to_le_bytes();
     u32::from_le_bytes([a, b, c, d])
 }
 
 /// 不透明度を掛けた色 `source` の下に残る `under`。
-///
-/// # 契約
-/// - 後: 四つの値それぞれに、残りの不透明度を [`premultiplied`] で掛けた値
-///
-/// 篩型で絞らない: 色はどの値でも
-#[flux_rs::spec(fn(u32, u32) -> [u8; 4])]
 fn dimmed(source: u32, under: u32) -> [u8; 4] {
     let [.., alpha] = source.to_le_bytes();
     under.to_le_bytes().map(|value| premultiplied(value, u8::MAX.wrapping_sub(alpha)))
@@ -84,7 +70,6 @@ fn dimmed(source: u32, under: u32) -> [u8; 4] {
 /// - 後: 四つの値それぞれの [`dimmed`] との和を 255 で止めた値 @kani(gdiplus_laid_colors)
 ///
 /// 篩型で絞らない: 色はどの値でも
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 fn laid_over(source: u32, under: u32) -> u32 {
     let ([b, g, r, a], [blue, green, red, alpha]) = (source.to_le_bytes(), dimmed(source, under));
     u32::from_le_bytes([b.saturating_add(blue), g.saturating_add(green), r.saturating_add(red), a.saturating_add(alpha)])
@@ -96,7 +81,6 @@ fn laid_over(source: u32, under: u32) -> u32 {
 /// - 後: [`dimmed`] との 32 ビットの和。色の値が不透明度を超えなければ [`laid_over`] と同じで、超えればあふれが次の値へ移る @kani(gdiplus_laid_colors) @test(sake::guests gdiptile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 色はどの値でも
-#[flux_rs::spec(fn(u32, u32) -> u32)]
 fn laid_carrying(source: u32, under: u32) -> u32 {
     source.wrapping_add(u32::from_le_bytes(dimmed(source, under)))
 }
@@ -107,7 +91,6 @@ fn laid_carrying(source: u32, under: u32) -> u32 {
 /// - 後: 積の上の 16 ビットを 3 ビット上げた値と、下の 16 ビットに 4096 を足して上へ伝えずに 13 ビット下げた値の和 (x86 の 16 ビットごとの掛け算) @kani(gdiplus_deep_products)
 ///
 /// 篩型で絞らない: 積はどの値でも 32 ビットに収まる
-#[flux_rs::spec(fn(u16, u16) -> u16)]
 fn scaled(value: u16, part: u16) -> u16 {
     let [a, b, c, d] = u32::from(value).wrapping_mul(u32::from(part)).to_le_bytes();
     let (low, high) = (u16::from_le_bytes([a, b]), u16::from_le_bytes([c, d]));
@@ -120,7 +103,6 @@ fn scaled(value: u16, part: u16) -> u16 {
 /// - 後: 四つの値それぞれの、残りの不透明度を [`scaled`] で掛けた `under` との 16 ビットの和 @test(sake::guests gdipfill::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 色はどの値でも
-#[flux_rs::spec(fn([u16; 4], [u16; 4]) -> [u16; 4])]
 fn laid_deep([b, g, r, a]: [u16; 4], [blue, green, red, alpha]: [u16; 4]) -> [u16; 4] {
     let left = FULL.wrapping_sub(a);
     let over = |value: u16, under: u16| value.wrapping_add(scaled(under, left));
@@ -133,7 +115,6 @@ fn laid_deep([b, g, r, a]: [u16; 4], [blue, green, red, alpha]: [u16; 4]) -> [u1
 /// - 後: 16 ビットずつに直して重ね、直し戻した画素。使わないバイトのある 32 ビットの色では、透明な色なら `value` のまま、他はそのバイトを不透明度とみなして重ねる @test(sake::guests gdipfill::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 色と画素の値はどの値でも
-#[flux_rs::spec(fn(PixelFormat, u32, u64) -> u64)]
 pub(super) fn deep_over(format: PixelFormat, source: u32, value: u64) -> u64 {
     let color = words(recast(PixelFormat::Pargb32, PixelFormat::Pargb64, u64::from(source)));
     let [.., alpha] = color;
@@ -168,9 +149,6 @@ pub(super) struct Mixer<'a> {
 
 impl<'a> Mixer<'a> {
     /// 並び `format` でパレットが `palette` の絵への重ね方。
-    ///
-    /// # 契約
-    /// - 後: まだ何も混ぜていない
     pub(super) fn new(format: PixelFormat, gamma: bool, palette: &'a Palette) -> Mixer<'a> {
         Mixer { format, gamma, palette, chooser: Chooser::new(palette, format), last: None }
     }
@@ -237,7 +215,6 @@ impl<'a> Mixer<'a> {
     /// - 後: 光の強さで混ぜるなら [`deep_over`]。他は、不透明度を掛けた色に直して重ね、直し戻した画素。使わないバイトのある 32 ビットの色は、そのまま不透明度を掛けた色とみなす @test(sake::guests gdipfill::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 色と画素の値はどの値でも
-    #[flux_rs::spec(fn(&Self, PixelFormat, u32, u64) -> u64)]
     fn over_color(&self, format: PixelFormat, source: u32, value: u64) -> u64 {
         if self.gamma {
             return deep_over(format, source, value);

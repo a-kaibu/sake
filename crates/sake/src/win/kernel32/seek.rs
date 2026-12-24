@@ -4,6 +4,8 @@
 //! ([`crate::svc::files::Files`])。終わりより先へ動かしてもよく、書けばそこまで長さが伸びる
 //! (guest/seek.golden)。
 
+use sake_num::Clamped;
+use crate::win::args::{Offset, SeekOrigin};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -57,7 +59,6 @@ pub(super) enum Target {
 /// - 後: ファイルなら `Target::File`、パイプの端なら `Target::Pipe`、NUL なら `Target::Null`、イベント・スレッド・mutex・無効なハンドルなら `Target::Fail(ERROR_INVALID_HANDLE)` @test(sake::guests seek::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Target, End>)]
 pub(super) fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Target, End> {
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::File(key)) => {
@@ -90,7 +91,6 @@ pub(super) fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32
 /// - 後: `high` を上の 32 ビット、`low` を下の 32 ビットにした値 @test(sake::guests seek::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-#[flux_rs::spec(fn(u32, u32) -> u64)]
 fn join(low: u32, high: u32) -> u64 {
     u64::from(high) << 32 | u64::from(low)
 }
@@ -101,10 +101,9 @@ fn join(low: u32, high: u32) -> u64 {
 /// - 後: 下と上の 32 ビット。`join(split(v)) == v` @test(sake::guests seek::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-#[flux_rs::spec(fn(u64) -> (u32, u32))]
 pub(super) fn split(value: u64) -> (u32, u32) {
-    let low = u32::try_from(value & 0xFFFF_FFFF).unwrap_or(u32::MAX);
-    let high = u32::try_from(value >> 32).unwrap_or(u32::MAX);
+    let low = u32::clamped(value & 0xFFFF_FFFF);
+    let high = u32::clamped(value >> 32);
     (low, high)
 }
 
@@ -117,8 +116,8 @@ pub(super) fn split(value: u64) -> (u32, u32) {
 /// - 失敗: 変えうる ctx — [`move_pointer`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_file_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Offset, Va, SeekOrigin)) -> Result<Reply, End>)]
+fn set_file_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Handle, Offset, Va, SeekOrigin)) -> Result<Reply, End> {
     move_pointer(ctx, "SetFilePointer", args)
 }
 
@@ -131,34 +130,34 @@ fn set_file_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32, u32))
 /// - 失敗: 変えうる ctx — 位置を動かした後で、上の半分か最後のエラーをゲストのメモリへ書けずに例外か止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn move_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (handle, low, high_at, method): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Handle, Offset, Va, SeekOrigin)) -> Result<Reply, End>)]
+pub(super) fn move_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (handle, low, high_at, method): (Handle, Offset, Va, SeekOrigin)) -> Result<Reply, End> {
     let at = ctx.at();
-    let target = target(ctx, api, handle)?;
+    let target = target(ctx, api, handle.0)?;
     if let Target::Fail(error) = target {
         return ctx.fail(error, INVALID);
     }
     // 上の半分の指し先が無ければ、下の半分を符号つきの 32 ビットとして読む。
-    let distance = if high_at == 0 {
-        i64::from(i32::from_ne_bytes(low.to_ne_bytes()))
+    let distance = if high_at.get() == 0 {
+        i64::from(i32::from_ne_bytes(low.0.to_ne_bytes()))
     } else {
-        match abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(high_at)).or_fault()? {
-            Ok(high) => i64::from_ne_bytes(join(low, high).to_ne_bytes()),
+        match abi::read_value::<u32>(ctx.process(), ctx.env(), high_at).or_fault()? {
+            Ok(high) => i64::from_ne_bytes(join(low.0, high).to_ne_bytes()),
             Err(fault) => return Ok(Reply::Raise(crate::win::access_violation(at.eip, fault))),
         }
     };
-    let position = match reach(ctx, target, distance, method)? {
+    let position = match reach(ctx, target, distance, method.0)? {
         Ok(position) => position,
         Err(error) => return ctx.fail(error, INVALID),
     };
     let (new_low, new_high) = split(position);
-    if high_at == 0 && new_high != 0 {
+    if high_at.get() == 0 && new_high != 0 {
         // 上の半分を返せないので失敗にし、位置を動かさない。
         return ctx.fail(WinError::INVALID_PARAMETER, INVALID);
     }
     go(ctx, target, position);
-    if high_at != 0
-        && let Err(reply) = ctx.write_or_raise(Va::new(high_at), &new_high.to_le_bytes())?
+    if high_at.get() != 0
+        && let Err(reply) = ctx.write_or_raise(high_at, &new_high.to_le_bytes())?
     {
         return Ok(reply);
     }
@@ -177,7 +176,6 @@ pub(super) fn move_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (
 /// - 後: `origin` に `distance` を足した位置 @kani(seek_moves_within_signed_positions)
 ///
 /// 篩型で絞らない: 収まりは符号つきと符号なしの混ざった和の性質で、Kani で 64 ビットの全域を確かめる
-#[flux_rs::spec(fn(u64, i64) -> Option<u64>)]
 const fn moved(origin: u64, distance: i64) -> Option<u64> {
     match origin.checked_add_signed(distance) {
         Some(position) if position.cast_signed() >= 0 => Some(position),
@@ -192,7 +190,6 @@ const fn moved(origin: u64, distance: i64) -> Option<u64> {
 /// - 後: ファイルは位置と全てのハンドルで共有する長さ、パイプの端は [`Pipes::extent`]、NUL は位置と 0。扱えないハンドルはその最後のエラー @test(sake::guests seek::the_default_host_matches_windows) @test(sake::guests nuldevice::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置と長さはどの値でも (移すだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, Target) -> Result<Result<(u64, u64), WinError>, End>)]
 fn extent(ctx: &Ctx<'_, '_, Kernel32>, target: Target) -> Result<Result<(u64, u64), WinError>, End> {
     Ok(Ok(match target {
         Target::File(key) => {
@@ -229,7 +226,6 @@ fn go(ctx: &mut Ctx<'_, '_, Kernel32>, target: Target, position: u64) {
 /// - 後: FILE_BEGIN・FILE_CURRENT・FILE_END の始まりに `distance` を足した位置。扱えないハンドルはその最後のエラー、他の始まりは ERROR_INVALID_PARAMETER、[`moved`] の拒む位置 (0 より前、符号つきの 64 ビットの外) は ERROR_NEGATIVE_SEEK @test(sake::guests seek::the_default_host_matches_windows) @test(sake::guests seekex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, Target, i64, u32) -> Result<Result<u64, WinError>, End>)]
 fn reach(ctx: &Ctx<'_, '_, Kernel32>, target: Target, distance: i64, method: u32) -> Result<Result<u64, WinError>, End> {
     let (position, length) = match extent(ctx, target)? {
         Ok(extent) => extent,
@@ -253,16 +249,16 @@ fn reach(ctx: &Ctx<'_, '_, Kernel32>, target: Target, distance: i64, method: u32
 /// - 失敗: 変えうる ctx — 位置を動かした後で、指し先に書けずに例外か止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_file_pointer_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, out, method): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let target = target(ctx, "SetFilePointerEx", handle)?;
-    let position = match reach(ctx, target, i64::from_ne_bytes(join(low, high).to_ne_bytes()), method)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Offset, Offset, Va, SeekOrigin)) -> Result<Reply, End>)]
+fn set_file_pointer_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, out, method): (Handle, Offset, Offset, Va, SeekOrigin)) -> Result<Reply, End> {
+    let target = target(ctx, "SetFilePointerEx", handle.0)?;
+    let position = match reach(ctx, target, i64::from_ne_bytes(join(low.0, high.0).to_ne_bytes()), method.0)? {
         Ok(position) => position,
         Err(error) => return ctx.fail(error, FALSE),
     };
     go(ctx, target, position);
-    if out != 0
-        && let Err(reply) = ctx.write_or_raise(Va::new(out), &position.to_le_bytes())?
+    if out.get() != 0
+        && let Err(reply) = ctx.write_or_raise(out, &position.to_le_bytes())?
     {
         return Ok(reply);
     }
@@ -276,7 +272,6 @@ fn set_file_pointer_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, out,
 /// - 後: ファイルの、全てのハンドルで共有する長さ。ファイルでないハンドルは `Err(ERROR_INVALID_HANDLE)` @test(sake::guests seek::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Result<u64, WinError>, End>)]
 fn length(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Result<u64, WinError>, End> {
     Ok(extent(ctx, target(ctx, api, handle)?)?.map(|(_, length)| length))
 }
@@ -290,15 +285,15 @@ fn length(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result
 /// - 失敗: 変えうる ctx — 上の半分を書きかけて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_file_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, high_at): (u32, u32)) -> Result<Reply, End> {
-    let len = match length(ctx, "GetFileSize", handle)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
+fn get_file_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, high_at): (Handle, Va)) -> Result<Reply, End> {
+    let len = match length(ctx, "GetFileSize", handle.0)? {
         Ok(len) => len,
         Err(error) => return ctx.fail(error, INVALID),
     };
     let (low, high) = split(len);
-    if high_at != 0
-        && let Err(reply) = ctx.write_or_raise(Va::new(high_at), &high.to_le_bytes())?
+    if high_at.get() != 0
+        && let Err(reply) = ctx.write_or_raise(high_at, &high.to_le_bytes())?
     {
         return Ok(reply);
     }
@@ -315,13 +310,13 @@ fn get_file_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, high_at): (u32, u32))
 /// - 失敗: 変えうる ctx — 長さを書きかけて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_file_size_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, size_at): (u32, u32)) -> Result<Reply, End> {
-    let len = match length(ctx, "GetFileSizeEx", handle)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
+fn get_file_size_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, size_at): (Handle, Va)) -> Result<Reply, End> {
+    let len = match length(ctx, "GetFileSizeEx", handle.0)? {
         Ok(len) => len,
         Err(error) => return ctx.fail(error, FALSE),
     };
-    if let Err(reply) = ctx.write_or_raise(Va::new(size_at), &len.to_le_bytes())? {
+    if let Err(reply) = ctx.write_or_raise(size_at, &len.to_le_bytes())? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
@@ -336,9 +331,9 @@ fn get_file_size_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, size_at): (u32, u3
 /// - 失敗: 変えうる ctx — 最後のエラーをゲストのメモリへ書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_file_type(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    match file_type(ctx.core().handles.get(Handle(handle))).map_err(|case| unsupported("GetFileType", case))? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn get_file_type(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    match file_type(ctx.core().handles.get(handle)).map_err(|case| unsupported("GetFileType", case))? {
         Some(kind) => Ok(Reply::Return(kind)),
         None => ctx.fail(WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN),
     }

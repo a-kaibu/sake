@@ -13,6 +13,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, DataLength, Index};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
 
@@ -33,7 +34,6 @@ enum Part {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&Texts, End>)]
 fn strings<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Texts, End> {
     let Kind::Strings(texts) = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(texts)
@@ -47,7 +47,6 @@ fn strings<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Re
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (範囲を確かめる)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, (u32, u32), Part) -> Result<Option<Vec<u16>>, End>)]
 fn part(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (this, index): (u32, u32), part: Part) -> Result<Option<Vec<u16>>, End> {
     Ok(at(strings(ctx, api, this)?, index).map(|(locale, text)| match part {
         Part::Locale => locale.encode_utf16().collect(),
@@ -102,9 +101,9 @@ fn copied(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, index, out, s
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    measured(strings(ctx, "IDWriteLocalizedStrings::GetCount", this)?.len()).map(Reply::Return)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    measured(strings(ctx, "IDWriteLocalizedStrings::GetCount", this.0)?.len()).map(Reply::Return)
 }
 
 /// IDWriteLocalizedStrings::FindLocaleName。
@@ -116,10 +115,10 @@ pub(super) fn get_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Resul
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn find_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, index, exists): (u32, Va, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn find_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, index, exists): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteLocalizedStrings::FindLocaleName";
-    strings(ctx, API, this)?;
+    strings(ctx, API, this.0)?;
     if let Err(reply) = found(ctx, (index, exists), None)? {
         return Ok(reply);
     }
@@ -130,7 +129,7 @@ pub(super) fn find_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, index
         Ok(name) => name,
         Err(reply) => return Ok(reply),
     };
-    let position = strings(ctx, API, this)?.iter().position(|(locale, _)| alike(locale, &name));
+    let position = strings(ctx, API, this.0)?.iter().position(|(locale, _)| alike(locale, &name));
     Ok(found(ctx, (index, exists), position)?.err().unwrap_or(Reply::Return(S_OK)))
 }
 
@@ -143,9 +142,9 @@ pub(super) fn find_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, index
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_locale_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out): (u32, u32, Va)) -> Result<Reply, End> {
-    length(ctx, "IDWriteLocalizedStrings::GetLocaleNameLength", (this, index, out), Part::Locale)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_locale_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
+    length(ctx, "IDWriteLocalizedStrings::GetLocaleNameLength", (this.0, index.0, out), Part::Locale)
 }
 
 /// IDWriteLocalizedStrings::GetStringLength。
@@ -157,9 +156,9 @@ pub(super) fn get_locale_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_string_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out): (u32, u32, Va)) -> Result<Reply, End> {
-    length(ctx, "IDWriteLocalizedStrings::GetStringLength", (this, index, out), Part::Text)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn get_string_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
+    length(ctx, "IDWriteLocalizedStrings::GetStringLength", (this.0, index.0, out), Part::Text)
 }
 
 /// IDWriteLocalizedStrings::GetLocaleName。
@@ -171,9 +170,9 @@ pub(super) fn get_string_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn get_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out, size): (u32, u32, Va, u32)) -> Result<Reply, End> {
-    copied(ctx, "IDWriteLocalizedStrings::GetLocaleName", (this, index, out, size), Part::Locale)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out, size): (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
+    copied(ctx, "IDWriteLocalizedStrings::GetLocaleName", (this.0, index.0, out, size.0), Part::Locale)
 }
 
 /// IDWriteLocalizedStrings::GetString。
@@ -185,7 +184,7 @@ pub(super) fn get_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn get_string(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out, size): (u32, u32, Va, u32)) -> Result<Reply, End> {
-    copied(ctx, "IDWriteLocalizedStrings::GetString", (this, index, out, size), Part::Text)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_string(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out, size): (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
+    copied(ctx, "IDWriteLocalizedStrings::GetString", (this.0, index.0, out, size.0), Part::Text)
 }

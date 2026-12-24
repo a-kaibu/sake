@@ -21,7 +21,6 @@ impl Chars {
     /// - 後: 範囲なら [`chars`]、測ったものはそのまま @kani(gdi_chars_of_a_measured_face)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self, CodePage) -> Option<[u8; 4]>)]
     pub(in crate::win::gdi32) const fn ansi(self, code_page: CodePage) -> Option<[u8; 4]> {
         match self {
             Chars::Range(range) => chars(range, code_page),
@@ -36,7 +35,6 @@ impl Chars {
     /// - 後: 範囲なら [`wide_chars`] @kani(gdi_chars_of_a_measured_face)
     ///
     /// 篩型で絞らない: 整数は比べるだけ
-    #[flux_rs::spec(fn(Self, u8, CodePage) -> Option<[u16; 4]>)]
     pub(in crate::win::gdi32) const fn wide(self, charset: u8, code_page: CodePage) -> Option<[u16; 4]> {
         match self {
             Chars::Range(range) => wide_chars(range, charset, code_page),
@@ -52,7 +50,6 @@ impl Chars {
 /// - 後: 0・0xFF・既定の文字・2。既定の文字は 1252 なら 1 (Windows 実機 guest/sysfont.golden)、932 なら 0xA5 (U+FF65。guest/fontsubst.ja-golden) @kani(gdi_system_chars) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontsubst_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 整数は比べるだけ
-#[flux_rs::spec(fn(CharRange, CodePage) -> Option<[u8; 4]>)]
 pub(super) const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 4]> {
     if range.first != 0 || range.last < 0xFF {
         return None;
@@ -74,7 +71,6 @@ pub(super) const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 
 /// - 後: (最初, 最後, 既定, 区切り) @kani(gdi_system_wide_chars) @test(sake::guests fontfilew_matches_japanese_windows) @test(sake::guests outlinetm_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 整数は比べるだけ
-#[flux_rs::spec(fn(CharRange, u8, CodePage) -> Option<[u16; 4]>)]
 pub(in crate::win::gdi32) const fn wide_chars(range: CharRange, charset: u8, code_page: CodePage) -> Option<[u16; 4]> {
     if !matches!(charset, ANSI_CHARSET | SHIFTJIS_CHARSET) {
         return None;

@@ -8,6 +8,7 @@
 //! - 答えは 0 か 1 で、最後のエラーは変えない。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api};
@@ -40,7 +41,6 @@ const C1_ALPHA: u16 = 0x100;
 /// - 後: どれかがあれば真。仮名の C1_ALPHA は無いものとする @kani(user_char_kinds)
 ///
 /// 篩型で絞らない: 印はどの値でも (ビットを比べるだけ)
-#[flux_rs::spec(fn(u16, u16, u16) -> bool)]
 pub(super) const fn counts(kind: u16, script: u16, wanted: u16) -> bool {
     let kana = script & (C3_KATAKANA | C3_HIRAGANA) != 0;
     let kind = if kana { kind & !C1_ALPHA } else { kind };
@@ -53,18 +53,11 @@ pub(super) const fn counts(kind: u16, script: u16, wanted: u16) -> bool {
 /// - 後: CT_CTYPE1 の印のどれかがあれば真。仮名の C1_ALPHA は印と数えない @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests chartype_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16, u16) -> bool)]
 fn is_kind(unit: u16, wanted: u16) -> bool {
     counts(ctype1(unit), ctype3(unit), wanted)
 }
 
 /// 真偽の答え。
-///
-/// # 契約
-/// - 後: 真なら TRUE、偽なら FALSE
-///
-/// 篩型で絞らない: 真偽はどちらでも (写すだけ)
-#[flux_rs::spec(fn(bool) -> Reply)]
 const fn answer(yes: bool) -> Reply {
     Reply::Return(if yes { TRUE } else { FALSE })
 }
@@ -75,7 +68,6 @@ const fn answer(yes: bool) -> Reply {
 /// - 後: 下位のバイトを `pages` の一バイトの文字に読んで [`is_kind`]。先頭のバイトか文字の無いバイトなら FALSE @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests chartype_matches_japanese_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(CodePage, u32, u16) -> Reply)]
 fn byte_kind(pages: CodePage, text: u32, wanted: u16) -> Reply {
     let [byte, ..] = text.to_le_bytes();
     answer(ansi_unit(pages, byte).is_some_and(|unit| is_kind(unit, wanted)))
@@ -88,9 +80,9 @@ fn byte_kind(pages: CodePage, text: u32, wanted: u16) -> Reply {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_char_alpha_w(_: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    let [low, high, ..] = text.to_le_bytes();
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn is_char_alpha_w(_: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    let [low, high, ..] = text.get().to_le_bytes();
     Ok(answer(is_kind(u16::from_le_bytes([low, high]), C1_ALPHA)))
 }
 
@@ -101,9 +93,9 @@ fn is_char_alpha_w(_: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_char_alpha_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    Ok(byte_kind(ctx.core().code_page, text, C1_ALPHA))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn is_char_alpha_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    Ok(byte_kind(ctx.core().code_page, text.get(), C1_ALPHA))
 }
 
 /// # 契約
@@ -113,9 +105,9 @@ fn is_char_alpha_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_char_alpha_numeric_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    Ok(byte_kind(ctx.core().code_page, text, C1_ALPHA | C1_DIGIT))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn is_char_alpha_numeric_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    Ok(byte_kind(ctx.core().code_page, text.get(), C1_ALPHA | C1_DIGIT))
 }
 
 /// # 契約
@@ -125,9 +117,9 @@ fn is_char_alpha_numeric_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Resu
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_char_upper_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    Ok(byte_kind(ctx.core().code_page, text, C1_UPPER))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn is_char_upper_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    Ok(byte_kind(ctx.core().code_page, text.get(), C1_UPPER))
 }
 
 /// # 契約
@@ -137,7 +129,7 @@ fn is_char_upper_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn is_char_lower_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
-    Ok(byte_kind(ctx.core().code_page, text, C1_LOWER))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn is_char_lower_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    Ok(byte_kind(ctx.core().code_page, text.get(), C1_LOWER))
 }

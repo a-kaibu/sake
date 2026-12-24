@@ -1,6 +1,6 @@
 //! Direct3D 11 のインターフェイスの仮想関数の表。
 //!
-//! 並びは SDK の d3d11.h から d3d11_3.h までの宣言の順で、guest/d3d11.h と同じ (sake-lint の com-vtables が確かめる)。
+//! 並びは SDK の d3d11.h から d3d11_3.h までの宣言の順で、guest/d3d11.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 mod context;

@@ -37,7 +37,6 @@ const BACKSLASH: u16 = 0x5C;
 /// - 後: 空白かタブなら真 @test(sake::guests cmdargv::the_default_host_matches_windows) @kani(argv_separators)
 ///
 /// 篩型で絞らない: 単位は u16 の全ての値をとる
-#[flux_rs::sig(fn(u16) -> bool)]
 const fn blank(unit: u16) -> bool {
     matches!(unit, 0x20 | 0x09)
 }
@@ -48,7 +47,6 @@ const fn blank(unit: u16) -> bool {
 /// - 後: 空白と、それより小さい単位 (制御の字) なら真 @test(sake::guests cmdargv::the_default_host_matches_windows) @kani(argv_separators)
 ///
 /// 篩型で絞らない: 単位は u16 の全ての値をとる
-#[flux_rs::sig(fn(u16) -> bool)]
 const fn ends_program(unit: u16) -> bool {
     unit <= 0x20
 }
@@ -59,7 +57,6 @@ const fn ends_program(unit: u16) -> bool {
 /// - 後: 上の規則で分けた引数 (一つ以上) @test(sake::guests cmdargv::the_default_host_matches_windows) @kani(argv_split_never_grows)
 ///
 /// 篩型で絞らない: 行はどの長さでも (分けるだけ)
-#[flux_rs::sig(fn(&[u16]) -> Vec<Vec<u16>>)]
 fn split(line: &[u16]) -> Vec<Vec<u16>> {
     let (program, rest) = match line.strip_prefix(&[QUOTE]) {
         Some(quoted) => cut(quoted, |unit| unit == QUOTE),
@@ -81,7 +78,6 @@ fn split(line: &[u16]) -> Vec<Vec<u16>> {
 /// - 後: 無ければ全てと空 @test(sake::guests cmdargv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 行はどの長さでも (分けるだけ)
-#[flux_rs::sig(fn(&[u16], fn(u16) -> bool) -> (&[u16], &[u16]))]
 fn cut(line: &[u16], ends: fn(u16) -> bool) -> (&[u16], &[u16]) {
     match line.iter().position(|&unit| ends(unit)) {
         Some(at) => (line.get(..at).unwrap_or_default(), line.get(at.saturating_add(1)..).unwrap_or_default()),
@@ -95,7 +91,6 @@ fn cut(line: &[u16], ends: fn(u16) -> bool) -> (&[u16], &[u16]) {
 /// - 後: 空か、空きでない単位で始まる残り @test(sake::guests cmdargv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 行はどの長さでも (除くだけ)
-#[flux_rs::sig(fn(&[u16]) -> &[u16])]
 fn after_blanks(line: &[u16]) -> &[u16] {
     let start = line.iter().position(|&unit| !blank(unit)).unwrap_or(line.len());
     line.get(start..).unwrap_or_default()
@@ -107,7 +102,6 @@ fn after_blanks(line: &[u16]) -> &[u16] {
 /// - 後: 引用の外の空きか終わりまでの引数。`\` と `"` は上の規則で畳む @test(sake::guests cmdargv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 行はどの長さでも (分けるだけ)
-#[flux_rs::sig(fn(&[u16]) -> (Vec<u16>, &[u16]))]
 fn argument(line: &[u16]) -> (Vec<u16>, &[u16]) {
     let mut out: Vec<u16> = Vec::new();
     let mut backslashes: usize = 0;
@@ -156,7 +150,6 @@ fn argument(line: &[u16]) -> (Vec<u16>, &[u16]) {
 /// - 後: `base` に置く、番地の表 (引数ごとの番地と終わりの NULL) と、0 で終わる引数の並び @test(sake::guests cmdargv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (足すだけ)
-#[flux_rs::sig(fn(u32, &[Vec<u16>]) -> Option<Vec<u8>>)]
 fn block(base: u32, arguments: &[Vec<u16>]) -> Option<Vec<u8>> {
     let table = u32::try_from(arguments.len()).ok()?.checked_add(1)?.checked_mul(4)?;
     let mut bytes = Vec::new();
@@ -182,16 +175,16 @@ fn block(base: u32, arguments: &[Vec<u16>]) -> Option<Vec<u8>> {
 /// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::sig(fn(&mut Ctx<Shell32>, (u32, u32)) -> Result<Reply, End>)]
-fn command_line_to_argv_w(ctx: &mut Ctx<'_, '_, Shell32>, (line, count): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Shell32>, (Va, Va)) -> Result<Reply, End>)]
+fn command_line_to_argv_w(ctx: &mut Ctx<'_, '_, Shell32>, (line, count): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "CommandLineToArgvW";
-    if count == 0 {
+    if count.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    if line == 0 {
+    if line.get() == 0 {
         return Err(unsupported(API, Shell32Case::UnreadableCommandLine));
     }
-    let mut units = read_units(ctx.process(), ctx.env(), line, Length::Terminated)?.ok_or(unsupported(API, Shell32Case::UnreadableCommandLine))?;
+    let mut units = read_units(ctx.process(), ctx.env(), line.get(), Length::Terminated)?.ok_or(unsupported(API, Shell32Case::UnreadableCommandLine))?;
     units.pop();
     let arguments = if units.is_empty() { vec![needs::exe_path_wide(ctx)] } else { split(&units) };
     // 番地の表の大きさは置く所に依らないので、大きさを先に決めてから置く。
@@ -200,7 +193,7 @@ fn command_line_to_argv_w(ctx: &mut Ctx<'_, '_, Shell32>, (line, count): (u32, u
     let bytes = block(base, &arguments).ok_or(state("引数のブロックの番地"))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(base), &bytes).or_unsupported(API, Shell32Case::UnwritableOut)?;
     let number = u32::try_from(arguments.len()).map_err(|_| state("引数の数"))?;
-    abi::write_u32(ctx.process(), ctx.env(), Va::new(count), number).or_unsupported(API, Shell32Case::UnwritableOut)?;
+    abi::write_u32(ctx.process(), ctx.env(), count, number).or_unsupported(API, Shell32Case::UnwritableOut)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(base))
 }

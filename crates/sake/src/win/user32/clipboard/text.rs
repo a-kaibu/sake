@@ -63,12 +63,6 @@ impl TextFormat {
     }
 
     /// 一字のバイト数。
-    ///
-    /// # 契約
-    /// - 後: CF_UNICODETEXT は 2、他は 1
-    ///
-    /// 篩型で絞らない: 値は二つだけ (呼ぶ側は数えに使うだけ)
-    #[flux_rs::spec(fn(Self) -> usize)]
     pub(super) const fn unit(self) -> usize {
         match self {
             Self::Ansi | Self::Oem => 1,
@@ -84,7 +78,6 @@ impl TextFormat {
 /// - 後: 元は `wanted` でない置いた形式。CF_TEXT と CF_OEMTEXT は CF_UNICODETEXT を先に、CF_UNICODETEXT は CF_TEXT を先に選ぶ @kani(clipboard_sources_are_placed)
 ///
 /// 篩型で絞らない: 真偽はどの組でも (選ぶだけ)
-#[flux_rs::spec(fn(TextFormat, bool, bool, bool) -> Option<Source>)]
 pub(super) const fn source(wanted: TextFormat, ansi: bool, oem: bool, wide: bool) -> Option<Source> {
     let from = match wanted {
         TextFormat::Ansi | TextFormat::Oem if wide => TextFormat::Wide,
@@ -102,7 +95,6 @@ pub(super) const fn source(wanted: TextFormat, ansi: bool, oem: bool, wide: bool
 /// - 後: 米国の英語 (0x409) は 1252、日本語 (0x411) は 932 @test(sake::guests clipboard2::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<CodePage>)]
 pub(super) const fn locale_page(locale: u32) -> Option<CodePage> {
     match locale {
         0x0409 => Some(CodePage::Western),
@@ -118,7 +110,6 @@ pub(super) const fn locale_page(locale: u32) -> Option<CodePage> {
 /// - 後: 長さは同じで、最初の 0 までは [`map`]、後は 0 @test(sake::guests clipboard2::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], Mapping, CodePage) -> Option<Vec<u8>>)]
 fn copied(bytes: &[u8], mapping: Mapping, machine: CodePage) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(bytes.len());
     let mut ended = false;
@@ -136,7 +127,6 @@ fn copied(bytes: &[u8], mapping: Mapping, machine: CodePage) -> Option<Vec<u8>> 
 /// - 後: MultiByteToWideChar(page, 0) と同じ単位の、小さい端のバイト @test(sake::guests clipboard2::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], CodePage) -> Option<Vec<u8>>)]
 fn widened(bytes: &[u8], page: CodePage) -> Option<Vec<u8>> {
     let units: Vec<u16> = match page {
         CodePage::Western => bytes.iter().map(|byte| western_unit(*byte)).collect(),
@@ -152,7 +142,6 @@ fn widened(bytes: &[u8], page: CodePage) -> Option<Vec<u8>> {
 /// - 後: 932 は似た字への置き換えのある WideCharToMultiByte(932, 0) と同じバイト (OEM も 932)、他は表のそのままのバイト @test(sake::guests clipboard2::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], CodePage, bool) -> Option<Vec<u8>>)]
 fn narrowed(bytes: &[u8], page: CodePage, oem: bool) -> Option<Vec<u8>> {
     let (pairs, _) = bytes.as_chunks::<2>();
     let units: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
@@ -183,7 +172,6 @@ fn narrowed(bytes: &[u8], page: CodePage, oem: bool) -> Option<Vec<u8>> {
 /// - 後: 上の規則で変換し、最後の字を 0 にした中身 @test(sake::guests clipboard2::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], Source, CodePage, CodePage) -> Option<Vec<u8>>)]
 pub(super) fn converted(bytes: &[u8], source: Source, page: CodePage, machine: CodePage) -> Option<Vec<u8>> {
     let mut out = match (source.from, source.to) {
         (TextFormat::Ansi, TextFormat::Oem) => copied(bytes, Mapping::ToOem, machine)?,

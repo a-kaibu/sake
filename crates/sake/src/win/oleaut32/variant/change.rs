@@ -12,6 +12,7 @@
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{Flags, LocaleNumber as LocaleId, ValueType};
 use crate::win::cases::Oleaut32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -26,14 +27,9 @@ use crate::guest::Va;
 use super::kind::{ARRAY, BYREF, DECIMAL, Target, held, target};
 use super::{DATA, Reference, Stored};
 
-mod amount;
-mod date;
-mod decimal;
-mod digits;
-mod locale;
 pub(in crate::win::oleaut32) mod math;
-mod number;
-mod show;
+use sake_variant::{DATE, Refused, amount, date, locale, number, show};
+use sake_variant::{Unmeasured, decimal};
 
 use self::amount::{Amount, Kind, Whole};
 use self::decimal::{Decimal, Precise};
@@ -49,8 +45,6 @@ pub static APIS: [Api; 2] = [
 const EMPTY: u16 = 0;
 /// VT_NULL。
 const NULL: u16 = 1;
-/// VT_DATE。
-const DATE: u16 = 7;
 /// VT_BSTR。
 const TEXT: u16 = 8;
 /// VT_DISPATCH。
@@ -68,36 +62,21 @@ const SPELLED: u16 = 0x12;
 /// 測った旗。
 const MEASURED: u16 = 0x77;
 
-/// 変えられない理由。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Refused {
-    /// 変えられない組か、読めない文字列 (DISP_E_TYPEMISMATCH)。
-    Mismatch,
-    /// 範囲の外 (DISP_E_OVERFLOW)。
-    Overflow,
-    /// 0 で割った (DISP_E_DIVBYZERO)。
-    DivideByZero,
-    /// 正しくない値 (E_INVALIDARG)。
-    Invalid,
-    /// 測っていない使い方。
-    Case(Oleaut32Case),
+/// 変えられない理由を、API の途中の答えにする。
+trait Stops {
+    /// API `api` の途中の答え。
+    fn stop(self, api: &'static str) -> Stop;
 }
 
-impl Refused {
-    /// API `api` の途中の答え。
-    ///
-    /// # 契約
-    /// - 後: 失敗の HRESULT か、測っていない使い方の `End`
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self, &str) -> Stop)]
+impl Stops for Refused {
     fn stop(self, api: &'static str) -> Stop {
         match self {
             Refused::Mismatch => failed(DISP_E_TYPEMISMATCH),
             Refused::Overflow => failed(DISP_E_OVERFLOW),
             Refused::DivideByZero => failed(DISP_E_DIVBYZERO),
             Refused::Invalid => failed(E_INVALIDARG),
-            Refused::Case(case) => unsupported(api, case).into(),
+            Refused::Unmeasured(Unmeasured::DateNotNumber) => unsupported(api, Oleaut32Case::DateNotNumber).into(),
+            Refused::Unmeasured(Unmeasured::DateMarkBeforeName) => unsupported(api, Oleaut32Case::DateMarkBeforeName).into(),
         }
     }
 }
@@ -172,12 +151,6 @@ fn content(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, from: Reference, 
 }
 
 /// 番地 `at` の VARIANT `value` の中身を指す参照。元から参照なら、その参照。
-///
-/// # 契約
-/// - 後: DECIMAL は VARIANT の先頭から、他は中身の位置を指す
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る和)
-#[flux_rs::spec(fn(Stored, u32) -> Reference)]
 const fn own(value: Stored, at: u32) -> Reference {
     if value.kind & BYREF != 0 {
         return value.reference();
@@ -199,12 +172,6 @@ fn deliver(work: &mut Errand, to: u32, words: [u32; 4]) {
 }
 
 /// 種類 `kind` と中身の 8 バイト `bits` の、VARIANT の四語。
-///
-/// # 契約
-/// - 後: 予約の語は 0
-///
-/// 篩型で絞らない: 値はどの値でも (語に分けるだけ)
-#[flux_rs::spec(fn(u16, u64) -> [u32; 4])]
 fn words(kind: u16, bits: u64) -> [u32; 4] {
     [u32::from(kind), 0, sake_cpu::alu::low32(bits), sake_cpu::alu::low32(bits >> 32)]
 }
@@ -309,12 +276,6 @@ fn plain(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, content: Content, k
 }
 
 /// 種類 `kind` が、オブジェクトの既定の値を要るか。
-///
-/// # 契約
-/// - 後: 数か文字列なら真
-///
-/// 篩型で絞らない: 種類はどの値でも (決まった表を引くだけ)
-#[flux_rs::spec(fn(u16) -> bool)]
 const fn wants_value(kind: u16) -> bool {
     Kind::of(kind).is_some() || kind == TEXT
 }
@@ -370,7 +331,6 @@ fn value(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, content: Content, k
 /// - 後: [`Amount::to`] @test(sake::guests varnumber::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (決まった表を引くだけ)
-#[flux_rs::spec(fn(&Amount, u16) -> Result<[u32; 4], Refused>)]
 fn number_words(amount: &Amount, kind: u16) -> Result<[u32; 4], Refused> {
     Ok(match amount.to(Kind::of(kind).ok_or(Refused::Mismatch)?)? {
         amount::Stored::Bits(bits) => words(kind, bits),
@@ -384,7 +344,6 @@ fn number_words(amount: &Amount, kind: u16) -> Result<[u32; 4], Refused> {
 /// - 後: 種類の幅の外のビットは見ない @test(sake::guests varnumber::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ビットはどの値でも (種類の幅で切るだけ)
-#[flux_rs::spec(fn(Kind, u64) -> Amount)]
 fn amount(kind: Kind, bits: u64) -> Amount {
     let [a, b, ..] = bits.to_le_bytes();
     match kind {
@@ -424,7 +383,6 @@ fn from_text(ctx: &mut Ctx<'_, '_, Oleaut32>, units: &[u16], kind: u16, locale: 
 /// - 後: 真偽の値は、旗が在るか日本語なら True か False、他は -1 か 0 @test(sake::guests varflag::the_default_host_matches_windows) @test(sake::guests varjapan::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類と旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Amount, u16, u16, Locale) -> Result<String, Refused>)]
 fn spelled(amount: &Amount, kind: u16, flags: u16, locale: Locale) -> Result<String, Refused> {
     Ok(match amount {
         Amount::Truth(value) if flags & SPELLED != 0 => (if *value == 0 { "False" } else { "True" }).to_owned(),
@@ -443,7 +401,6 @@ fn spelled(amount: &Amount, kind: u16, flags: u16, locale: Locale) -> Result<Str
 /// - 後: 既定は、コードページが日本語なら日本語、西欧なら英語 @test(sake::guests varflag::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&Ctx<Oleaut32>, &str, Asked) -> Result<Locale, End>)]
 fn locale(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, asked: Asked) -> Result<Locale, End> {
     let default = match ctx.core().code_page {
         CodePage::Japanese => Locale::Japanese,
@@ -483,7 +440,6 @@ pub(in crate::win::oleaut32) fn given(work: &mut Errand, to: u32, kind: u16, obj
 /// - 後: VT_DISPATCH は IID_IDispatch、他は IID_IUnknown @test(sake::guests varflag::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u16) -> [u8; 16])]
 pub(in crate::win::oleaut32) const fn interface(kind: u16) -> [u8; 16] {
     let first = if kind == DISPATCH { [0x00, 0x04, 0x02, 0x00] } else { [0; 4] };
     let [a, b, c, d] = first;
@@ -499,9 +455,9 @@ pub(in crate::win::oleaut32) const fn interface(kind: u16) -> [u8; 16] {
 /// - 失敗: 変えうる ctx — 手順の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn variant_change_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from, flags, kind): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    changed(ctx, "VariantChangeType", (to, from), (0, flags, kind))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Flags, ValueType)) -> Result<Reply, End>)]
+fn variant_change_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from, flags, kind): (Va, Va, Flags, ValueType)) -> Result<Reply, End> {
+    changed(ctx, "VariantChangeType", (to.get(), from.get()), (0, flags.0, kind.0))
 }
 
 /// `VariantChangeTypeEx(行き先, 元, ロケール, 旗, 種類)`。
@@ -513,9 +469,9 @@ fn variant_change_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from, flags, kind):
 /// - 失敗: 変えうる ctx — 手順の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn variant_change_type_ex(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from, locale, flags, kind): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    changed(ctx, "VariantChangeTypeEx", (to, from), (locale, flags, kind))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, LocaleId, Flags, ValueType)) -> Result<Reply, End>)]
+fn variant_change_type_ex(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from, locale, flags, kind): (Va, Va, LocaleId, Flags, ValueType)) -> Result<Reply, End> {
+    changed(ctx, "VariantChangeTypeEx", (to.get(), from.get()), (locale.0, flags.0, kind.0))
 }
 
 /// 種類を変える二つの関数の本体。

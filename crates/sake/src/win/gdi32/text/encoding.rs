@@ -22,7 +22,6 @@ impl Unit {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> usize)]
     pub const fn byte_len(self) -> usize {
         if self.trail.is_some() { 2 } else { 1 }
     }
@@ -45,7 +44,6 @@ impl Unit {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u8)]
     pub const fn first(self) -> u8 {
         self.first
     }
@@ -59,7 +57,6 @@ impl Unit {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> Option<u8>)]
     pub const fn trail(self) -> Option<u8> {
         self.trail
     }
@@ -72,7 +69,6 @@ impl Unit {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8]) -> Units)]
 pub fn units(bytes: &[u8]) -> Units<'_> {
     Units { bytes: bytes.iter() }
 }
@@ -109,7 +105,6 @@ impl Units<'_> {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u8) -> bool)]
 pub const fn is_trail(byte: u8) -> bool {
     matches!(byte, 0x40..=0x7E | 0x80..=0xFC)
 }

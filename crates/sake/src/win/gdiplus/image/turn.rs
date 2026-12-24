@@ -45,7 +45,6 @@ struct Spot {
 /// - 後: 8 ビットより小さい画素はバイトの上のビットから並び、他はバイトの境から始まる @kani(gdiplus_pixels_stay_apart)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn(PixelFormat, u32) -> Option<Spot>)]
 fn spot(format: PixelFormat, index: u32) -> Option<Spot> {
     match format.bits() {
         0 => None,
@@ -65,7 +64,6 @@ fn spot(format: PixelFormat, index: u32) -> Option<Spot> {
 /// - 後: 小さい端のバイトから並べた値 @kani(gdiplus_pixels_stay_apart)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn(PixelFormat, &[u8], u32) -> Option<u64>)]
 pub(in crate::win::gdiplus) fn pixel(format: PixelFormat, row: &[u8], index: u32) -> Option<u64> {
     let Spot { at, bytes, shift, mask } = spot(format, index)?;
     let mut value = [0; 8];
@@ -99,7 +97,6 @@ pub(in crate::win::gdiplus) fn set_pixel(format: PixelFormat, row: &mut [u8], in
 /// - 後: [`convert::turned`] が読む変換を持てば真 @test(sake::guests gdiphbm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(PixelFormat, (PixelFormat, &Palette)) -> bool)]
 pub(super) fn reads_as(to: PixelFormat, from: (PixelFormat, &Palette)) -> bool {
     convert::turned(Way::Read, from, to, 0, |_| None).is_some()
 }

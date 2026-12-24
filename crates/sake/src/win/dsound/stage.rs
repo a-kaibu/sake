@@ -2,6 +2,8 @@
 //! (Windows 実機 guest/comdsound.golden)。段を見ずに装置を引く道はこのモジュールの中だけにあり、他の方法は
 //! [`ready_device`] でしか装置を引けない。
 
+use crate::guest::Va;
+use crate::win::args::ComObject;
 use super::api::{DS_OK, DSERR_ALREADYINITIALIZED, DSERR_NODRIVER, DSERR_UNINITIALIZED, dobject, dobject_mut, names_device};
 use super::{Dsound, Kind};
 use crate::end::End;
@@ -21,14 +23,6 @@ pub(crate) enum Stage {
 }
 
 /// 装置のオブジェクトの番地 — IUnknown の facade なら本体に辿る (集約の内側)。
-///
-/// # 契約
-/// - 拒む: DirectSound のオブジェクトでなければ `End`
-/// - 後: DeviceUnknown なら本体の番地、他はそのままの番地
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Dsound>, &str, u32) -> Result<u32, End>)]
 fn resolve_device(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<u32, End> {
     match dobject(ctx, api, this)? {
         Kind::DeviceUnknown { device, .. } => Ok(*device),
@@ -45,7 +39,6 @@ fn resolve_device(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Re
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Dsound>, &str, u32) -> Result<Result<u32, u32>, End>)]
 pub(super) fn ready_device(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<Result<u32, u32>, End> {
     let target = resolve_device(ctx, api, this)?;
     let Kind::Device(device) = dobject(ctx, api, target)? else { return Err(unsupported(api, DsoundCase::NotDevice)) };
@@ -59,7 +52,6 @@ pub(super) fn ready_device(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u
 /// - 後: 作ったままなら DSERR_UNINITIALIZED、済ませていれば `None` @kani(dsound_stage)
 ///
 /// 篩型で絞らない: 段はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Stage) -> Option<u32>)]
 const fn before_initialize(stage: Stage) -> Option<u32> {
     match stage {
         Stage::Fresh => Some(DSERR_UNINITIALIZED),
@@ -73,7 +65,6 @@ const fn before_initialize(stage: Stage) -> Option<u32> {
 /// - 後: 作ったままなら済ませて DS_OK、済ませていればそのままで DSERR_ALREADYINITIALIZED @kani(dsound_stage)
 ///
 /// 篩型で絞らない: 段はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Stage) -> (Stage, u32))]
 const fn initialized(stage: Stage) -> (Stage, u32) {
     match stage {
         Stage::Fresh => (Stage::Ready, DS_OK),
@@ -90,12 +81,12 @@ const fn initialized(stage: Stage) -> (Stage, u32) {
 /// - 失敗: 変えうる ctx — 済ませた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Dsound>, (this, guid): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Dsound>, (this, guid): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectSound::Initialize";
-    let target = resolve_device(ctx, API, this)?;
+    let target = resolve_device(ctx, API, this.0)?;
     let Kind::Device(device) = dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotDevice)) };
-    if device.stage == Stage::Fresh && !names_device(ctx, API, guid)? {
+    if device.stage == Stage::Fresh && !names_device(ctx, API, guid.get())? {
         ctx.set_last_error(WinError::SUCCESS)?;
         return Ok(Reply::Return(DSERR_NODRIVER));
     }

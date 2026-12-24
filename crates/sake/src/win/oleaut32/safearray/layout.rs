@@ -50,7 +50,6 @@ impl Bound {
     /// - 後: 数、下限の順の範囲 @kani(safearray_bounds_read_back)
     ///
     /// 篩型で絞らない: バイトはどの値でも (写すだけ)
-    #[flux_rs::spec(fn([u8; 8]) -> Self)]
     pub(super) const fn from_bytes(bytes: [u8; 8]) -> Self {
         let [a, b, c, d, e, f, g, h] = bytes;
         Bound { count: u32::from_le_bytes([a, b, c, d]), low: i32::from_le_bytes([e, f, g, h]) }
@@ -62,7 +61,6 @@ impl Bound {
     /// - 後: [`Bound::from_bytes`] の逆 @kani(safearray_bounds_read_back)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self) -> [u8; 8])]
     pub(super) const fn to_bytes(self) -> [u8; 8] {
         let ([a, b, c, d], [e, f, g, h]) = (self.count.to_le_bytes(), self.low.to_le_bytes());
         [a, b, c, d, e, f, g, h]
@@ -75,7 +73,6 @@ impl Bound {
     /// - 後: 最後の要素の添字 (0 個なら下限の一つ前) @kani(safearray_upper_bound) @test(sake::guests sause::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self) -> Option<i32>)]
     pub(super) fn upper(self) -> Option<i32> {
         i32::try_from(i64::from(self.low).saturating_add(i64::from(self.count)).saturating_sub(1)).ok()
     }
@@ -87,7 +84,6 @@ impl Bound {
     /// - 後: 0 から数の前まで @kani(safearray_steps_stay_inside)
     ///
     /// 篩型で絞らない: 添字はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, i32) -> Option<u32>)]
     fn step(self, index: i32) -> Option<u32> {
         let step = u32::try_from(i64::from(index).saturating_sub(i64::from(self.low))).ok()?;
         (step < self.count).then_some(step)
@@ -101,7 +97,6 @@ impl Bound {
 /// - 後: 1・2・4・8・16 バイトのどれかと、BSTR・IUnknown・IDispatch・VARIANT の旗 @kani(safearray_types) @test(sake::guests samake::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 型はどの値でも (決まった表を引くだけ)
-#[flux_rs::spec(fn(u16) -> Option<(u32, u16)>)]
 pub(super) const fn element(vartype: u16) -> Option<(u32, u16)> {
     Some(match vartype {
         0x10 | 0x11 => (1, 0),
@@ -135,7 +130,6 @@ pub(in crate::win::oleaut32) enum Owned {
 /// - 後: 旗のとおり @kani(safearray_owned) @test(sake::guests saown::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u16) -> Option<Owned>)]
 pub(super) const fn owned(features: u16) -> Option<Owned> {
     if features & BSTR != 0 {
         Some(Owned::Text)
@@ -154,7 +148,6 @@ pub(super) const fn owned(features: u16) -> Option<Owned> {
 /// - 後: 型・IID の旗と要素の旗だけが残り、置き場所の旗と作り直しの旗は消える @kani(safearray_owned) @test(sake::guests saown::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u16) -> u16)]
 pub(super) const fn copied(features: u16) -> u16 {
     features & COPIED
 }
@@ -165,7 +158,6 @@ pub(super) const fn copied(features: u16) -> u16 {
 /// - 後: IDispatch と IUnknown は IID、VT_RECORD は IRecordInfo、他は型 @kani(safearray_types) @test(sake::guests samake::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 型はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u16) -> u16)]
 pub(super) const fn hidden(vartype: u16) -> u16 {
     match vartype {
         VT_DISPATCH | VT_UNKNOWN => HAVE_IID,
@@ -181,7 +173,6 @@ pub(super) const fn hidden(vartype: u16) -> u16 {
 /// - 後: IRecordInfo、IID (IDispatch の要素か IUnknown)、型の順に選ぶ @kani(safearray_types) @test(sake::guests sause::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗と語はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u16, u32) -> Option<u16>)]
 pub(super) const fn vartype(features: u16, stored: u32) -> Option<u16> {
     if features & RECORD != 0 {
         Some(VT_RECORD)
@@ -202,7 +193,6 @@ pub(super) const fn vartype(features: u16, stored: u32) -> Option<u16> {
 /// - 後: 全ての数の積 @kani(safearray_sizes) @test(sake::guests samake::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (あふれを確かめて掛ける)
-#[flux_rs::spec(fn(u32, &[Bound]) -> Option<u32>)]
 pub(super) fn size(element: u32, bounds: &[Bound]) -> Option<u32> {
     let mut bytes = element;
     for bound in bounds {
@@ -218,7 +208,6 @@ pub(super) fn size(element: u32, bounds: &[Bound]) -> Option<u32> {
 /// - 後: 左の次元ほど細かく進む位置に `element` を掛けたもの (32 ビットで回る) @kani(safearray_places) @test(sake::guests sause::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 添字と大きさはどの値でも (範囲を確かめる)
-#[flux_rs::spec(fn(u32, &[Bound], &[i32]) -> Option<u32>)]
 pub(super) fn place(element: u32, bounds: &[Bound], indices: &[i32]) -> Option<u32> {
     let mut offset = 0u32;
     let mut stride = element;
@@ -246,7 +235,6 @@ pub(super) enum Redim {
 /// - 後: データが無ければ、元が 0 バイトのときだけ進み、`new` も 0 なら範囲だけ。記述と同じブロックのデータは、増えなければそのまま。他は移す @kani(safearray_redim_plans) @test(sake::guests sause::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(bool, bool, u32, u32) -> Redim)]
 pub(super) const fn redim(vector: bool, data: bool, old: u32, new: u32) -> Redim {
     if !data {
         return if old != 0 {

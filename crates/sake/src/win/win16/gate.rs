@@ -34,7 +34,6 @@ impl Call16 {
     /// - 後: その引数 @test(sake::win16 the_local_heap_keeps_its_bytes)
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Result<u32, End>)]
     pub(super) fn only(&self) -> Result<u32, End> {
         let [value] = self.args[..] else { return Err(state("引数の数")) };
         Ok(value)
@@ -152,14 +151,6 @@ pub(in crate::win) enum Entry {
 
 impl Windows {
     /// タスクの状態。
-    ///
-    /// # 契約
-    /// - 拒む: 16 ビットのタスクが無ければ `End`
-    /// - 後: そのスレッドのタスク
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
     #[flux_rs::spec(fn(&mut Self, ThreadId) -> Result<&mut Task, End>)]
     pub(super) fn task(&mut self, thread: ThreadId) -> Result<&mut Task, End> {
         self.win16.system.as_mut().and_then(|system| system.tasks.get_mut(&thread)).ok_or(state("16 ビットのタスクの状態が無い"))
@@ -172,7 +163,6 @@ impl Windows {
     /// - 後: セグメントの基底に位置を足した番地 @test(sake::win16 what_is_not_listed_is_named)
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Va>)]
     pub(super) fn linear(&self, far: u32) -> Option<Va> {
         let [low, high, selector_low, selector_high] = far.to_le_bytes();
         let descriptor = self.descriptor(u16::from_le_bytes([selector_low, selector_high]))?;

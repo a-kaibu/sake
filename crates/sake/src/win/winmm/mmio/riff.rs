@@ -133,7 +133,6 @@ impl Machine<'_> {
 /// - 後: 中身の始まりからの数 @kani(winmm_mmio_spans) @test(sake::guests mmiowrite::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (符号つきで比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
 pub(super) const fn written_size(position: u32, offset: u32) -> Option<u32> {
     if position.cast_signed() < offset.cast_signed() { None } else { Some(position.wrapping_sub(offset)) }
 }

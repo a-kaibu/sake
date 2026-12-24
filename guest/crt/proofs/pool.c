@@ -1,5 +1,5 @@
 /*
- * guest/crt/pool.c の関数の証明 (CBMC。scripts/ci/kani.py が動かし、docs/proofs.tsv が展開の上限と範囲を持つ)。ビルドする
+ * guest/crt/pool.c の関数の証明 (CBMC。`sake-ci kani` が動かす)。ビルドする
  * DLL と同じ本体を取り込む。
  */
 #include "lane.h"
@@ -59,7 +59,8 @@ static DWORD WINAPI job_function(LPVOID parameter) {
     return 0;
 }
 
-/* cbmc::proof */
+/* 範囲: lane.c の時計の伸ばし方・眠る長さ・次の期限 (CBMC)。2^62 未満の全ての時刻と全ての時計・間隔。 */
+/* cbmc::proof unwind(1) */
 void pool_clock(void) {
     MILLIS before = nondet_millis();
     DWORD later = nondet_dword();
@@ -76,7 +77,8 @@ void pool_clock(void) {
     __CPROVER_assert(made > at && (due + period <= at || made == due + period), "次の期限は先で、遅れていなければ間隔どおり");
 }
 
-/* cbmc::proof */
+/* 範囲: lane.c の期限の列 (CBMC)。任意の期限の三つを並べて任意の一つを外した後の順。 */
+/* cbmc::proof unwind(5) */
 void pool_timer_order(void) {
     static Alarm entries[3];
     MILLIS due[3];
@@ -96,7 +98,8 @@ void pool_timer_order(void) {
     __CPROVER_assert(seen->due < seen->later->due || (seen->due == seen->later->due && seen < seen->later), "期限の順で、同じなら先に待った順");
 }
 
-/* cbmc::proof */
+/* 範囲: QueueUserWorkItem (CBMC)。任意のフラグ・引数・最後のエラー、記憶とスレッドが取れない全ての場合。並行に動く他のスレッドを除く。 */
+/* cbmc::proof unwind(4) */
 void pool_queue_work(void) {
     DWORD before = begin();
     DWORD flags = nondet_dword();
@@ -114,7 +117,8 @@ void pool_queue_work(void) {
     }
 }
 
-/* cbmc::proof */
+/* 範囲: 既定の列のタイマー一つを作る・変える・消す (CBMC)。任意の期限・間隔・フラグ・completion、関数が動いているかの全ての場合。並行に動く他のスレッドを除く。 */
+/* cbmc::proof unwind(4) */
 void pool_timer_life(void) {
     DWORD before = begin();
     DWORD due = nondet_dword();
@@ -159,7 +163,8 @@ void pool_timer_life(void) {
     }
 }
 
-/* cbmc::proof */
+/* 範囲: タイマー一つの列を消す (CBMC)。任意の completion と、関数が動いているかの全ての場合。並行に動く他のスレッドを除く。 */
+/* cbmc::proof unwind(4) */
 void pool_queue_delete(void) {
     DWORD before = begin();
     HANDLE completion = (HANDLE)nondet_dword();
@@ -192,7 +197,8 @@ void pool_queue_delete(void) {
     __CPROVER_assert(signalled == (completion == INVALID_HANDLE_VALUE ? 0 : completion), "消し終えたら合図する");
 }
 
-/* cbmc::proof */
+/* 範囲: 待ちの登録一つを作って外す (CBMC)。任意の対象・時間・フラグ・completion、関数が動いているかの全ての場合。並行に動く他のスレッドを除く。 */
+/* cbmc::proof unwind(4) */
 void pool_wait_life(void) {
     DWORD before = begin();
     HANDLE object = (HANDLE)nondet_dword();

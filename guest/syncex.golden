@@ -477,7 +477,7 @@ ansi long=0x00000120 1:0 0:2 1:0
 order semaphore= 0:87 0:87
 order flags= 0:87 0:87 0:87
 order existing= 0:87 0:87 0:1314 0:6
-order audit= 0:1314 0:2 0:3 0:123 0:87
+order audit= 0:6 0:2 0:1314 0:1314 0:87
 nested [Local\Local\SakeSyncNest] 1:0 1:-
 nested [Local\Global\SakeSyncNest] 1:0 1:-
 nested [Global\Local\SakeSyncNest] 1:0 1:-

@@ -6,6 +6,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, DataLength, DxgiFormat};
 use crate::win::cases::D3d11Case;
 use crate::win::ctx::Ctx;
 use crate::win::dxgi::object::put;
@@ -78,7 +79,6 @@ static FORMATS: [(u32, Samples); 0x86] = [
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&str, u32) -> Result<(u32, Samples), End>)]
 pub(super) fn of(api: &'static str, format: u32) -> Result<(u32, Samples), End> {
     let entry = usize::try_from(format).ok().and_then(|format| FORMATS.get(format));
     entry.copied().ok_or(unsupported(api, D3d11Case::Format))
@@ -90,7 +90,6 @@ pub(super) fn of(api: &'static str, format: u32) -> Result<(u32, Samples), End> 
 /// - 後: 表の値、表の外は 0 @test(sake::guests d3d11device::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(in crate::win) fn support(format: u32) -> u32 {
     usize::try_from(format).ok().and_then(|format| FORMATS.get(format)).map_or(0, |(support, _)| *support)
 }
@@ -101,7 +100,6 @@ pub(in crate::win) fn support(format: u32) -> u32 {
 /// - 後: 表の値、表の外は `Unknown` @test(sake::guests d3d11formats::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Samples)]
 pub(super) fn samples(format: u32) -> Samples {
     usize::try_from(format).ok().and_then(|format| FORMATS.get(format)).map_or(Samples::Unknown, |(_, samples)| *samples)
 }
@@ -122,7 +120,6 @@ pub(super) enum NoLevels {
 /// - 後: 受ける数 (16 までの 2 の冪、標本が 1 つだけの形なら 1) は 1、他は 0 @test(sake::guests d3d11formats::the_default_host_matches_windows) @kani(d3d11_sample_counts)
 ///
 /// 篩型で絞らない: 数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(Samples, u32) -> Result<u32, NoLevels>)]
 pub(super) const fn quality(samples: Samples, count: u32) -> Result<u32, NoLevels> {
     match (samples, count) {
         (Samples::Unknown, _) => Err(NoLevels::Format),
@@ -142,10 +139,10 @@ pub(super) const fn quality(samples: Samples, count: u32) -> Result<u32, NoLevel
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn check_format_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, out): (u32, u32, Va)) -> Result<Reply, End> {
-    ctx.dll().device("ID3D11Device::CheckFormatSupport", this)?;
-    let support = support(format);
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DxgiFormat, Va)) -> Result<Reply, End>)]
+pub(super) fn check_format_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, out): (ComObject, DxgiFormat, Va)) -> Result<Reply, End> {
+    ctx.dll().device("ID3D11Device::CheckFormatSupport", this.0)?;
+    let support = support(format.0);
     let answer = if support == 0 { E_FAIL } else { S_OK };
     Ok(ctx.write_or_raise(out, &support.to_le_bytes())?.err().unwrap_or(Reply::Return(answer)))
 }
@@ -159,16 +156,16 @@ pub(super) fn check_format_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, o
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn check_multisample_quality_levels(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, count, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DxgiFormat, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn check_multisample_quality_levels(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, count, out): (ComObject, DxgiFormat, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CheckMultisampleQualityLevels";
-    ctx.dll().device(API, this)?;
-    let (levels, answer) = match quality(samples(format), count) {
-        _ if out == 0 => return Ok(Reply::Return(E_INVALIDARG)),
+    ctx.dll().device(API, this.0)?;
+    let (levels, answer) = match quality(samples(format.0), count.0) {
+        _ if out.get() == 0 => return Ok(Reply::Return(E_INVALIDARG)),
         Err(NoLevels::Format) => return Ok(Reply::Return(E_INVALIDARG)),
         Err(NoLevels::Count) => (0, E_FAIL),
         Ok(levels) => (levels, S_OK),
     };
-    put(ctx, API, out, &levels.to_le_bytes())?;
+    put(ctx, API, out.get(), &levels.to_le_bytes())?;
     Ok(Reply::Return(answer))
 }

@@ -11,7 +11,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::api::{WM_MOVE, WM_SIZE, WS_VISIBLE};
 use crate::win::user32::defproc::SIZE_RESTORED;
-use crate::win::user32::menu::WM_UAHINITMENU;
+use crate::win::user32::menu::init::init_step;
 use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::win::user32::{Hwnd, Point, User, Window};
 use crate::win::{Reply, state};
@@ -22,34 +22,33 @@ const SWP_NOZORDER: u32 = 0x0004;
 /// ウィンドウ (前面でなくても。guest/restyle.golden の reshow) なら更に足す旗。
 const SWP_SHOWN_FOREGROUND: u32 = 0x4000_0000;
 
-/// もう活性のウィンドウを見せ終えたときの WM_WINDOWPOSCHANGED の旗。活性にしたときに Z 順の先頭へ動いて (`raised`) いれば
-/// (SetFocus、旗 0 の SetWindowPos) Z 順はもう変わらず、SWP_NOZORDER の SetWindowPos が活性にしたなら見せるときに動く。
+/// もう活性のウィンドウを見せ終えたときの WM_WINDOWPOSCHANGED の旗。IME のウィンドウをもう並べてあれば (`sorted`) Z 順は変わらず、
+/// SetWindowPos で活性にしてから初めて Z 順を渡すなら ([`crate::win::user32::Local::unsorted`]) 並べ直すので変わる。
 /// `restyled` は一度見せてから様式の書き換えで隠したか。
 ///
 /// # 契約
-/// - 拒む: Z 順の先頭へ動いていないまま前面 (`behind` が偽) なら測っていないので、その場合 @kani(user_shown_flags)
-/// - 後: 上の旗 @kani(user_shown_flags) @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
+/// - 拒む: 並べ直すのに前面 (`behind` が偽) なら測っていないので、その場合 @kani(user_shown_flags)
+/// - 後: 上の旗 @kani(user_shown_flags) @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests drawbar::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 真偽の組だけ
-#[flux_rs::spec(fn(bool, bool, bool) -> Result<u32, User32Case>)]
-const fn shown_flags(raised: bool, behind: bool, restyled: bool) -> Result<u32, User32Case> {
+const fn shown_flags(sorted: bool, behind: bool, restyled: bool) -> Result<u32, User32Case> {
     let shown = if restyled || !behind { SWP_SHOWN | SWP_SHOWN_FOREGROUND } else { SWP_SHOWN };
-    match (raised, behind) {
+    match (sorted, behind) {
         (true, _) => Ok(shown | SWP_NOZORDER),
         (false, true) => Ok(shown),
         (false, false) => Err(User32Case::ShowActiveOtherForm),
     }
 }
 
-/// もう活性の、隠れた枠つきのウィンドウを SW_SHOW で見せる (体験版 4025 は隠れたままの SetWindowPos が、2037 は子への SetFocus が
+/// もう活性の、隠れたウィンドウを SW_SHOW で見せる (体験版 4025 は隠れたままの SetWindowPos が、2037 は子への SetFocus が
 /// 活性にした)。Windows 実機 (guest/swpmenu.golden・bootdlg.golden・widewin.golden・showsized.golden) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、
 /// WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED、メニューの行があれば
-/// WM_UAHINITMENU、無ければまだ送っていない WM_SIZE と WM_MOVE (送った後なら何も続かない。guest/restyle.golden)。活性化は済んでいるので送らず、前面も変えない。
+/// WM_UAHINITMENU、無ければまだ送っていない WM_SIZE と WM_MOVE (送ってあれば無い。体験版 4025 の全画面のポップアップ。guest/fullpop.golden・restyle.golden)。活性化は済んでいるので送らず、前面も変えない。
 ///
 /// # 契約
-/// - 前: `handle` は呼んだスレッドの、隠れた活性の枠つきのウィンドウ @caller
-/// - 拒む: メニューの行があって WM_SIZE と WM_MOVE をまだ送っていないウィンドウ、[`shown_flags`] の拒む組なら `End`
-/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests showsized::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
+/// - 前: `handle` は呼んだスレッドの、隠れた活性のウィンドウ @caller
+/// - 拒む: メニューの行があって WM_SIZE と WM_MOVE をまだ送っていないウィンドウと、[`shown_flags`] の拒む組なら `End`
+/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す。IME のウィンドウを並べ直す前 ([`crate::win::user32::Local::unsorted`]) なら、並べ直したことにする @test(sake::guests drawbar::the_default_host_matches_windows) @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests showsized::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
 ///
@@ -60,7 +59,7 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
     let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("見せるウィンドウが無い"))?;
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
     let last = match (window.menu.is_some(), window.size_pending) {
-        (true, false) => vec![send(WM_UAHINITMENU, Param::Value(0), Param::MenuInit(handle), Check::MenuInit(handle)), Step::Effect(Effect::Arranged)],
+        (true, false) => vec![init_step(handle), Step::Effect(Effect::Arranged)],
         (false, true) => {
             let client = window.client;
             let (width, height) = client.size();
@@ -70,11 +69,13 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
                 Step::Send(Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))),
             ]
         }
-        (false, false) => vec![],
+        // 隠れたまま動かして WM_SIZE と WM_MOVE を送ってあれば、何も続けない (guest/fullpop.golden の show)。
+        (false, false) => vec![Step::Effect(Effect::Arranged)],
         (true, true) => return Err(unsupported("ShowWindow", User32Case::ShowActiveOtherForm)),
     };
     let restyled = ctx.dll().style_hidden.hidden(handle);
-    let shown = shown_flags(ctx.dll().desktop.lifted.contains(&handle), ctx.dll().desktop.activation.behind(), restyled).map_err(|case| unsupported("ShowWindow", case))?;
+    let sorts = ctx.dll_mut().local.unsorted.take_if(|unsorted| *unsorted == handle).is_some();
+    let shown = shown_flags(!sorts, ctx.dll().desktop.activation.behind(), restyled).map_err(|case| unsupported("ShowWindow", case))?;
     let mut steps = vec![
         send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Succeed),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_SHOW }), Check::Nothing),
@@ -88,7 +89,7 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
 }
 
 /// ウィンドウ `window` の、見えるかと様式の WS_VISIBLE を一緒に替える。二つがずれないように、見えるかを書くのはここだけ
-/// (規則 owners)。
+///。
 ///
 /// # 契約
 /// - 後: 見えるかと WS_VISIBLE が `visible` で、他の様式は変わらない @test(sake::guests restyle::the_default_host_matches_windows)
@@ -122,7 +123,7 @@ pub(super) fn reveal_unpainted(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
 /// 最上位のウィンドウ `hwnd` を見えるものにする (メッセージは送らない)。
 ///
 /// # 契約
-/// - 拒む: WS_VISIBLE のゲストのクラスの子があるか、WS_CLIPCHILDREN で WS_VISIBLE の子があれば `End`。ウィンドウが無ければ内部の不変条件の違反
+/// - 拒む: WS_VISIBLE のゲストのクラスの子があるか、WS_CLIPCHILDREN で WS_VISIBLE の子があれば `End`。[`reveal_family`] の拒むもの
 /// - 後: [`reveal_family`] @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests editchild::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 変えうる user — WS_VISIBLE を立てた後で、更新の領域を作る先祖が無いと分かって止まる
@@ -141,11 +142,11 @@ pub(super) fn reveal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     reveal_family(user, hwnd)
 }
 
-/// 最上位のウィンドウ `hwnd` を、WS_VISIBLE の子も一緒に見えるものにする (メッセージは送らない)。
+/// 最上位のウィンドウ `hwnd` を、子孫のクラスを問わず、WS_VISIBLE の子も一緒に見えるものにする (メッセージは送らない)。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WS_VISIBLE を立て、見える子孫と共に全体を更新の領域にして消去を求める (重なりの順は呼ぶ側が決める) @test(sake::guests formshow::the_default_host_matches_windows)
+/// - 後: WS_VISIBLE を立て、見える子孫と共に全体を更新の領域にして消去を求める (重なりの順は呼ぶ側が決める) @test(sake::guests formshow::the_default_host_matches_windows) @test(the_gui_scenario_matches_windows)
 /// - 変える: user
 /// - 失敗: 変えうる user — WS_VISIBLE を立てた後で、更新の領域を作る先祖が無いと分かって止まる
 ///
@@ -160,6 +161,18 @@ pub(super) fn reveal_family(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     Ok(())
 }
 
+/// ウィンドウ `window` を見えないものにし、描き直しを待つものを忘れる。
+///
+/// # 契約
+/// - 後: WS_VISIBLE を下ろし、更新の領域・消去の求め・枠の描き直しの求めを空にする @test(sake::guests swphide::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows)
+/// - 変える: window
+pub(super) fn put_out(window: &mut Window) {
+    set_visible(window, false);
+    window.update.take();
+    window.erase = false;
+    window.border.painted();
+}
+
 /// 最上位のウィンドウ `hwnd` を見えないものにする (メッセージは送らない)。
 ///
 /// # 契約
@@ -171,12 +184,8 @@ pub(super) fn reveal_family(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, Hwnd) -> Result<(), End>)]
 pub(super) fn conceal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
-    let window = user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
-    set_visible(window, false);
-    window.update.take();
-    window.erase = false;
+    put_out(user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?);
     user.style_hidden.forget(hwnd);
-    user.desktop.lifted.remove(&hwnd);
     Ok(())
 }
 

@@ -1,6 +1,9 @@
 //! IDirectSound の、オブジェクトを作らない方法 (協調レベル・能力・Compact・スピーカーの構成・証明)。どれも Initialize を
 //! 済ませた装置だけが受ける ([`super::stage::ready_device`])。
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, Number};
+use crate::win::user32::Hwnd;
 use super::api::{DS_OK, E_INVALIDARG, SPEAKER_CONFIG, dobject_mut, dread, dwrite, u32_at};
 use super::stage::ready_device;
 use super::{Dsound, Kind};
@@ -21,22 +24,22 @@ use crate::win::error::WinError;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dsound>, (this, hwnd, level): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, Hwnd, Number)) -> Result<Reply, End>)]
+pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dsound>, (this, hwnd, level): (ComObject, Hwnd, Number)) -> Result<Reply, End> {
     const API: &str = "IDirectSound::SetCooperativeLevel";
-    let target = match ready_device(ctx, API, this)? {
+    let target = match ready_device(ctx, API, this.0)? {
         Ok(target) => target,
         Err(answer) => return Ok(Reply::Return(answer)),
     };
-    if hwnd == 0 {
+    if hwnd.0 == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if !(1..=4).contains(&level) {
+    if !(1..=4).contains(&level.0) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let Kind::Device(device) = dobject_mut(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotDevice)) };
-    device.coop_level = level;
-    device.coop_hwnd = hwnd;
+    device.coop_level = level.0;
+    device.coop_hwnd = hwnd.0;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -49,13 +52,13 @@ pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dsound>, (this, hwnd, 
 /// - 失敗: 変えうる ctx — 読むか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectSound::GetCaps";
-    if let Err(answer) = ready_device(ctx, API, this)? {
+    if let Err(answer) = ready_device(ctx, API, this.0)? {
         return Ok(Reply::Return(answer));
     }
-    let size_bytes = dread(ctx, API, caps, 4)?;
+    let size_bytes = dread(ctx, API, caps.get(), 4)?;
     let size = u32_at(&size_bytes, 0);
     if usize::try_from(size).map_or(true, |s| s < 0x60) {
         return Err(unsupported(API, DsoundCase::CapsTooSmall));
@@ -65,7 +68,7 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (u32, u32)) 
         bytes.extend_from_slice(&value.to_le_bytes());
     }
     bytes.resize(0x60, 0);
-    dwrite(ctx, API, caps, &bytes)?;
+    dwrite(ctx, API, caps.get(), &bytes)?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -78,17 +81,17 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (u32, u32)) 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn verify_certification(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn verify_certification(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectSound8::VerifyCertification";
     const DS_UNCERTIFIED: u32 = 1;
-    if let Err(answer) = ready_device(ctx, API, this)? {
+    if let Err(answer) = ready_device(ctx, API, this.0)? {
         return Ok(Reply::Return(answer));
     }
-    if out == 0 {
+    if out.get() == 0 {
         return Err(unsupported(API, DsoundCase::NullCertificationOut));
     }
-    dwrite(ctx, API, out, &DS_UNCERTIFIED.to_le_bytes())?;
+    dwrite(ctx, API, out.get(), &DS_UNCERTIFIED.to_le_bytes())?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -101,9 +104,9 @@ pub(super) fn verify_certification(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn compact(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<Reply, End> {
-    if let Err(answer) = ready_device(ctx, "IDirectSound::Compact", this)? {
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn compact(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (ComObject,)) -> Result<Reply, End> {
+    if let Err(answer) = ready_device(ctx, "IDirectSound::Compact", this.0)? {
         return Ok(Reply::Return(answer));
     }
     Ok(Reply::Return(DS_OK))
@@ -118,16 +121,16 @@ pub(super) fn compact(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_speaker_config(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_speaker_config(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectSound::GetSpeakerConfig";
-    if let Err(answer) = ready_device(ctx, API, this)? {
+    if let Err(answer) = ready_device(ctx, API, this.0)? {
         return Ok(Reply::Return(answer));
     }
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    dwrite(ctx, API, out, &SPEAKER_CONFIG.to_le_bytes())?;
+    dwrite(ctx, API, out.get(), &SPEAKER_CONFIG.to_le_bytes())?;
     ctx.set_last_error(WinError::SXS_KEY_NOT_FOUND)?;
     Ok(Reply::Return(DS_OK))
 }
@@ -141,10 +144,10 @@ pub(super) fn get_speaker_config(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_speaker_config(ctx: &mut Ctx<'_, '_, Dsound>, (this, value): (u32, u32)) -> Result<Reply, End> {
-    if let Err(answer) = ready_device(ctx, "IDirectSound::SetSpeakerConfig", this)? {
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, Number)) -> Result<Reply, End>)]
+pub(super) fn set_speaker_config(ctx: &mut Ctx<'_, '_, Dsound>, (this, value): (ComObject, Number)) -> Result<Reply, End> {
+    if let Err(answer) = ready_device(ctx, "IDirectSound::SetSpeakerConfig", this.0)? {
         return Ok(Reply::Return(answer));
     }
-    Ok(Reply::Return(if value == 0 { DS_OK } else { E_INVALIDARG }))
+    Ok(Reply::Return(if value.0 == 0 { DS_OK } else { E_INVALIDARG }))
 }

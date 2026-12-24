@@ -79,7 +79,6 @@ pub(super) enum Verdict {
 /// - 後: 1 チャンネル以上で、器が 8 ビットの倍数で、フレームがチャンネルごとの器の和、平均が周波数とフレームの積、周波数が 100 から 200000 なら真 @kani(dsound_wave_verdicts) @test(sake::guests dsformat::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ偽)
-#[flux_rs::spec(fn(Head) -> bool)]
 pub(super) fn consistent(head: Head) -> bool {
     head.channels != 0
         && head.bits.is_multiple_of(8)
@@ -94,7 +93,6 @@ pub(super) fn consistent(head: Head) -> bool {
 /// - 後: 知らない形式は、WAVEFORMATEXTENSIBLE でなければいつも [`Verdict::Foreign`]。WAVEFORMATEXTENSIBLE の続きが 22 バイトより短いか有効なビットが器より多いもの、[`consistent`] でない整数と浮動小数は [`Verdict::Invalid`]。整数の 8・16・24・32 ビットと浮動小数の 32 ビットは、有効なビットが 0 か器と同じ (32 ビットの器なら 24 も) なら [`Verdict::Direct`] @kani(dsound_wave_verdicts) @test(sake::guests dsformat::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも (全ての組に扱いがある)
-#[flux_rs::spec(fn(Head) -> Verdict)]
 pub(super) fn verdict(head: Head) -> Verdict {
     let (extra, valid) = match head.extended {
         Some(extension) => extension,
@@ -179,7 +177,6 @@ impl Wave {
     /// # 契約
     /// - 後: 欄の値と、WAVEFORMATEXTENSIBLE なら続きのバイト数・有効なビット・GUID の示す値の意味。有効なビットは渡したまま @test(waves_are_judged_by_their_guid)
     #[must_use]
-    #[flux_rs::spec(fn(&Wave) -> Head)]
     pub(super) fn head(&self) -> Head {
         let extended = (self.tag == EXTENSIBLE).then(|| (self.extra, u16_at(&self.extension, 0)));
         let kind = if self.tag != EXTENSIBLE {
@@ -205,7 +202,6 @@ impl Wave {
     /// - 後: 周波数・チャンネル・ビットの数の PCM の 18 バイト @test(waves_are_judged_by_their_guid)
     ///
     /// 篩型で絞らない: 値はどれでも (フレームと平均は飽和で計算する)
-    #[flux_rs::spec(fn(u32, u16, u16) -> Wave)]
     pub(super) fn pcm(rate: u32, channels: u16, bits: u16) -> Wave {
         let align = channels.saturating_mul(bits >> 3);
         Wave { tag: PCM, channels, rate, average: rate.saturating_mul(u32::from(align)), align, bits, extra: 0, extension: Box::default() }
@@ -218,7 +214,6 @@ impl Wave {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
-    #[flux_rs::spec(fn(Wave) -> Wave)]
     pub(super) fn kept(mut self) -> Wave {
         let head = self.head();
         if verdict(head) == Verdict::Narrowed {
@@ -240,7 +235,6 @@ impl Wave {
     ///
     /// 篩型で絞らない: 欄の値はどれでも (そのまま並べる)
     #[must_use]
-    #[flux_rs::spec(fn(&Wave) -> Vec<u8>)]
     pub(super) fn bytes(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(crate::guest::host_len(HEAD).saturating_add(self.extension.len()));
         bytes.extend_from_slice(&self.tag.to_le_bytes());

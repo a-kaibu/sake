@@ -11,8 +11,7 @@ pub(super) const BYREF: u16 = 0x4000;
 const NEVER: u16 = 0x9000;
 /// 旗を除いた種類のビット。
 const BASE: u16 = 0x0FFF;
-/// VT_DECIMAL。
-pub(super) const DECIMAL: u16 = 0xE;
+pub(super) use sake_variant::DECIMAL;
 /// VT_CLSID。
 const CLASS_ID: u16 = 0x48;
 
@@ -38,7 +37,6 @@ pub(super) enum Held {
 /// - 後: 参照は何でも `Plain`、参照でない配列は `Array`、他は旗の無い種類の持ち方 @kani(oleaut_variant_clearing) @test(sake::guests varhold::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (決まった表を引くだけ)
-#[flux_rs::spec(fn(u16) -> Option<Held>)]
 pub(super) const fn held(kind: u16) -> Option<Held> {
     if kind & NEVER != 0 {
         return None;
@@ -66,7 +64,6 @@ pub(super) const fn held(kind: u16) -> Option<Held> {
 /// - 後: 旗を除いて VT_CLSID なら真 @kani(oleaut_variant_clearing)
 ///
 /// 篩型で絞らない: 種類はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u16) -> bool)]
 pub(super) const fn class_id(kind: u16) -> bool {
     kind & BASE == CLASS_ID
 }
@@ -97,7 +94,6 @@ pub(super) enum Target {
 /// - 後: 値のバイトの数は 1・2・4・8 のどれか @kani(variant_targets) @test(sake::guests varhold::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (決まった表を引くだけ)
-#[flux_rs::spec(fn(u16) -> Option<Target>)]
 pub(super) const fn target(kind: u16) -> Option<Target> {
     if kind & ARRAY != 0 {
         return Some(Target::Array);

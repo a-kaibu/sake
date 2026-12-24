@@ -97,7 +97,6 @@ const THRESHOLDS: [[u8; 16]; 16] = [
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 色はどの値でも (証明 gdi_halftone_level が全ての色を確かめる)
-#[flux_rs::spec(fn(Rgb) -> u8)]
 fn level(color: Rgb) -> u8 {
     let share = |table: &[u16; 256], value: u8| table.get(usize::from(value)).copied().unwrap_or(0);
     let sum = share(&RED, color.red).wrapping_add(share(&GREEN, color.green)).wrapping_add(share(&BLUE, color.blue));
@@ -112,7 +111,6 @@ fn level(color: Rgb) -> u8 {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 色はどの値でも (下の桁を落とすだけ)
-#[flux_rs::spec(fn(Rgb, Depth) -> Rgb)]
 const fn kept(color: Rgb, from: Depth) -> Rgb {
     let green = match from {
         Depth::Rgb555 => 0xF8,
@@ -129,7 +127,6 @@ const fn kept(color: Rgb, from: Depth) -> Rgb {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(Rgb, Depth) -> u8)]
 pub(super) fn tone(color: Rgb, from: Depth) -> u8 {
     level(kept(color, from))
 }
@@ -141,7 +138,6 @@ pub(super) fn tone(color: Rgb, from: Depth) -> u8 {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 位置はどの値でも (16 で折り返す)
-#[flux_rs::spec(fn(u8, u32, u32) -> bool)]
 pub(super) fn white(level: u8, x: u32, y: u32) -> bool {
     let [column, ..] = x.to_le_bytes();
     let [row, ..] = y.to_le_bytes();

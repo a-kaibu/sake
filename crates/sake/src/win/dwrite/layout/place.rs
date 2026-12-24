@@ -23,7 +23,6 @@ impl Rise {
     ///
     /// # 契約
     /// - 後: それぞれの大きい方 @test(rows_follow_the_measured_spacing) @test(sake::guests dwheight::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self, Self) -> Self)]
     pub(in crate::win::dwrite) const fn with(self, other: Self) -> Self {
         Self { ascent: self.ascent.max(other.ascent), descent: self.descent.max(other.descent) }
     }
@@ -50,7 +49,6 @@ pub(in crate::win::dwrite) struct Row {
 /// - 後: 方法 0 は書体のまま、1 は与えた高さと基線、2 は高さと基線に掛けて、余りの `leading` の割合を基線の前に置く @test(rows_follow_the_measured_spacing) @test(sake::guests dwspacing::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(Rise, Spacing) -> Row)]
 pub(in crate::win::dwrite) fn spaced(rise: Rise, spacing: Spacing) -> Row {
     let (height, baseline, leading) = (f32::from_bits(spacing.height), f32::from_bits(spacing.baseline), f32::from_bits(spacing.leading));
     let (tall, base) = (rise.ascent + rise.descent, rise.ascent);
@@ -72,7 +70,6 @@ pub(in crate::win::dwrite) fn spaced(rise: Rise, spacing: Spacing) -> Row {
 /// - 後: [`spaced`] の寸法。`limit` があれば、二つ目からの行のうち下の端が超えた行とその後ろは、全て 0 で見えない @test(rows_follow_the_measured_spacing) @test(sake::guests dwspacing::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&[Rise], Spacing, Option<f32>) -> Vec<Row>)]
 pub(in crate::win::dwrite) fn rows(rises: &[Rise], spacing: Spacing, limit: Option<f32>) -> Vec<Row> {
     let mut rows: Vec<Row> = Vec::with_capacity(rises.len());
     let mut bottom = 0.0;
@@ -92,7 +89,6 @@ pub(in crate::win::dwrite) fn rows(rises: &[Rise], spacing: Spacing, limit: Opti
 /// - 後: 揃え `alignment` (DWRITE_TEXT_ALIGNMENT) が末なら余りの分、中央なら半分だけ進み、読む向きが右から (`backward`) なら初めと末が入れ替わり、後ろの空白の幅だけ左に寄る @test(lines_are_aligned_in_the_box) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn((f32, f32), f32, u32, bool) -> f32)]
 pub(in crate::win::dwrite) fn left_of((width, whole): (f32, f32), side: f32, alignment: u32, backward: bool) -> f32 {
     let slack = side - width;
     let start = match (alignment, backward) {
@@ -109,7 +105,6 @@ pub(in crate::win::dwrite) fn left_of((width, whole): (f32, f32), side: f32, ali
 /// - 後: 揃え `alignment` (DWRITE_PARAGRAPH_ALIGNMENT) が末なら余りの分、中央なら半分だけ下がる @test(lines_are_aligned_in_the_box) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(f32, f32, u32) -> f32)]
 pub(in crate::win::dwrite) fn top_of(height: f32, side: f32, alignment: u32) -> f32 {
     match alignment {
         1 => side - height,
@@ -135,7 +130,6 @@ pub(in crate::win::dwrite) struct Across {
 /// - 後: 左の端の最も小さいもの (0 なら -0) と、それぞれの幅の最も大きいもの @test(lines_are_aligned_in_the_box) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[Across]) -> Across)]
 pub(in crate::win::dwrite) fn bounds(lines: &[Across]) -> Across {
     let mut most = Across { left: f32::INFINITY, width: 0.0, whole: 0.0 };
     for line in lines {

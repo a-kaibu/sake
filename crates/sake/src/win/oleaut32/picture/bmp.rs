@@ -25,7 +25,6 @@ const FILE_HEADER: usize = 14;
 /// - 後: 下から上の、同じビットの数の画素 @test(sake::guests olebmp::the_default_host_matches_windows) @test(only_the_measured_shape_is_read)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (届かなければ拒む)
-#[flux_rs::spec(fn(&[u8]) -> Result<Dib, Oleaut32Case>)]
 pub(super) fn decode(file: &[u8]) -> Result<Dib, Oleaut32Case> {
     read(file).ok_or(Oleaut32Case::BmpShape)
 }
@@ -37,7 +36,6 @@ pub(super) fn decode(file: &[u8]) -> Result<Dib, Oleaut32Case> {
 /// - 後: [`decode`] の絵 @test(only_the_measured_shape_is_read)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (届かなければ拒む)
-#[flux_rs::spec(fn(&[u8]) -> Option<Dib>)]
 fn read(file: &[u8]) -> Option<Dib> {
     let packed = file.strip_prefix(&MAGIC).and_then(|_| file.get(FILE_HEADER..))?;
     let (top_down, found) = match header_of(packed) {

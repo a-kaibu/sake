@@ -13,6 +13,7 @@
 //!
 //! 測っていない使い方 (他の様式のウィンドウのシステムメニュー、GetSystemMenu(TRUE)、区切りの ID、MF_BYCOMMAND の無いメニュー、無いメニュー) は `Unsupported`。
 
+use crate::win::args::{Bool32, Flags, Hmenu, MenuItem};
 use std::num::NonZeroU32;
 
 use crate::win::cases::User32Case;
@@ -52,7 +53,6 @@ pub enum SystemMenu {
 /// - 後: WS_SYSMENU があれば `Standard`、無ければ `Absent` @test(sake::guests sysmenustyle::the_default_host_matches_windows) @test(sake::guests sysmenuvis::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests formsys::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<SystemMenu>)]
 #[must_use]
 pub const fn system_menu(style: u32) -> Option<SystemMenu> {
     const BOXES: u32 = WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
@@ -73,7 +73,6 @@ const PICTURED: [u32; 4] = [0xF120, 0xF020, 0xF030, 0xF060];
 /// - 後: 0 は灰色で選べない区切り (GetMenuState 0x803)。SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE は Windows の絵のついた項目 (0x20000000)、他は印の無い項目 (guest/sysmenuthick.golden) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @kani(user_system_menu_items)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Item)]
 pub(in crate::win::user32) fn system_item(id: u32) -> Item {
     if id == 0 {
         return Item::new(Fields { kind: Some(Kind::SEPARATOR), ..Fields::default() });
@@ -88,16 +87,16 @@ pub(in crate::win::user32) fn system_item(id: u32) -> Item {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中か、ハンドルが尽きた途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Bool32)) -> Result<Reply, End>)]
+fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (Hwnd, Bool32)) -> Result<Reply, End> {
     const API: &str = "GetSystemMenu";
-    if revert != FALSE {
+    if revert.0 != FALSE {
         return Err(unsupported(API, User32Case::RevertSystemMenu));
     }
-    if hwnd == 0 {
-        return super::super::imewnd::missing(ctx, hwnd, 0);
+    if hwnd.0 == 0 {
+        return super::super::imewnd::missing(ctx, hwnd.0, 0);
     }
-    let Some(window) = ctx.dll().windows.get(&Hwnd(hwnd)) else {
+    let Some(window) = ctx.dll().windows.get(&hwnd) else {
         return Err(unsupported(API, User32Case::UnmeasuredMissingWindow));
     };
     match system_menu(window.style).ok_or(unsupported(API, User32Case::SystemMenuUnmeasuredStyle))? {
@@ -108,7 +107,7 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> R
         return Ok(Reply::Return(menu.get()));
     }
     let made = insert_system_menu(&mut ctx.dll_mut().menus).ok_or(End::Limit(kome::Resource::HostMemory))?;
-    if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
+    if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
         window.system_menu = Some(made.menu);
     }
     Ok(Reply::Return(made.menu.get()))
@@ -131,7 +130,6 @@ impl Menus {
     /// - 後: それを位置 0 に持つメニュー @test(sake::guests accelkeys::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, NonZeroU32) -> Option<NonZeroU32>)]
     fn system_bar_of(&self, menu: NonZeroU32) -> Option<NonZeroU32> {
         self.systems.iter().find(|made| made.menu == menu).map(|made| made.bar)
     }
@@ -216,7 +214,6 @@ enum Submenu {
 /// - 後: MF_BYPOSITION があれば真 (他の旗は見ない) @kani(user_removed_menu_index) @test(sake::guests menuodd::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Option<bool>)]
 const fn placed(flags: u32) -> Option<bool> {
     if flags & HIGH_FLAGS != 0 { None } else { Some(flags & MF_BYPOSITION != 0) }
 }
@@ -230,15 +227,15 @@ const fn placed(flags: u32) -> Option<bool> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。メニューは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, u32, u32), Submenu) -> Result<Reply, End>)]
-fn take_out(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flags): (u32, u32, u32), submenu: Submenu) -> Result<Reply, End> {
-    let Some(by_position) = placed(flags) else {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hmenu, MenuItem, Flags), Submenu) -> Result<Reply, End>)]
+fn take_out(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flags): (Hmenu, MenuItem, Flags), submenu: Submenu) -> Result<Reply, End> {
+    let Some(by_position) = placed(flags.0) else {
         return ctx.fail(WinError::INVALID_FLAGS, FALSE);
     };
-    if ctx.dll().menus.get(menu).is_none() {
+    if ctx.dll().menus.get(menu.0).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
-    let Some((owner, index)) = find(&ctx.dll().menus, menu, item, by_position) else {
+    let Some((owner, index)) = find(&ctx.dll().menus, menu.0, item.0, by_position) else {
         return Ok(Reply::Return(FALSE));
     };
     let menus = &mut ctx.dll_mut().menus;
@@ -257,8 +254,8 @@ fn take_out(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flags):
 /// - 失敗: 変えうる ctx — [`take_out`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn delete_menu(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags)) -> Result<Reply, End>)]
+fn delete_menu(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Flags)) -> Result<Reply, End> {
     take_out(ctx, "DeleteMenu", args, Submenu::Destroyed)
 }
 
@@ -269,8 +266,8 @@ fn delete_menu(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Rep
 /// - 失敗: 変えうる ctx — [`take_out`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn remove_menu(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags)) -> Result<Reply, End>)]
+fn remove_menu(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Flags)) -> Result<Reply, End> {
     take_out(ctx, "RemoveMenu", args, Submenu::Kept)
 }
 
@@ -285,7 +282,7 @@ fn remove_menu(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Rep
 fn forget_layout(ctx: &mut Ctx<'_, '_, User>, menu: u32) {
     for window in ctx.dll_mut().windows.values_mut() {
         if let Some(placed) = window.menu.as_mut().filter(|placed| placed.handle == menu) {
-            placed.items.clear();
+            placed.items = Box::default();
         }
     }
 }

@@ -47,7 +47,6 @@ const DOUBLED_ABOVE: u32 = 6;
 /// - 後: 大きさが 6 までの動きはそのまま、越えれば半分 (0 へ切り捨てる) @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_pointer_unaccelerated)
 ///
 /// 篩型で絞らない: 動きはどの値でも (比べて割るだけ)
-#[flux_rs::spec(fn(i32) -> i32)]
 #[must_use]
 pub const fn unaccelerated(moved: i32) -> i32 {
     if moved.unsigned_abs() > DOUBLED_ABOVE { moved / 2 } else { moved }
@@ -141,7 +140,6 @@ impl Pointer {
     /// - 後: 押しているボタンが 0x80、他は 0 @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_pointer_buttons)
     ///
     /// 篩型で絞らない: どのボタンの組でも (並べるだけ)
-    #[flux_rs::spec(fn(&Self) -> [u8; 3])]
     #[must_use]
     pub fn buttons(&self) -> [u8; 3] {
         self.buttons.map(|held| if held { 0x80 } else { 0 })
@@ -155,7 +153,6 @@ impl Pointer {
 /// - 後: 画面を 65536 に分けた座標のある画素 @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_absolute_pixel)
 ///
 /// 篩型で絞らない: 座標と長さはどの値でも (座標の範囲を確かめる)
-#[flux_rs::spec(fn(i32, i32) -> Option<i32>)]
 #[must_use]
 pub fn absolute_pixel(at: i32, extent: i32) -> Option<i32> {
     match at {

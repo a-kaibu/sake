@@ -17,7 +17,6 @@ use crate::win::user32::seq::{self, Done, Effect, Step};
 /// - 後: 見えれば [`Hiding::Shown`]、隠れていれば [`Hiding::Hidden`] @test(sake::guests swphide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 真偽はどの組でも (比べるだけ)
-#[flux_rs::spec(fn(bool, bool, bool) -> Result<Hiding, User32Case>)]
 pub(in crate::win::user32) const fn hide_case(lone_top: bool, visible: bool, active_behind: bool) -> Result<Hiding, User32Case> {
     match (lone_top, visible, active_behind) {
         (false, _, _) | (true, true, false) => Err(User32Case::HideUnmeasured),

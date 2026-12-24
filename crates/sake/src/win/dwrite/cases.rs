@@ -1,8 +1,8 @@
-//! dwrite の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! dwrite の関数が止める、扱わない使い方。
 
 cases! {
     /// dwrite の、扱わない使い方。
-    DwriteCase, Dwrite {
+    DwriteCase {
         AbsentLayoutFamily = "集まりに無い家族のレイアウトの寸法",
         AbsentFontFile = "機械に無い書体のファイルの中身 (文字の対応・表・輪郭・情報の文字列)",
         BackwardText = "右から書く文字か向きの印のあるレイアウトの寸法と、右から読むレイアウトの、字の並びの中の記号と字より前の数字",

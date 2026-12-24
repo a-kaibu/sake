@@ -7,6 +7,7 @@
 //! パイプの表はシステム全体に一つで、別のプロセスの端ともつながる ([`crate::win::Windows::exchange`])。名前の読み方は [`names`]、作って
 //! 開くのは [`named`]、端への問い合わせと頼みは [`control`] にある。
 
+use crate::win::args::DataLength;
 use std::collections::BTreeMap;
 
 use kome::{Deadline, Interruptible, ObjectId, ProcessId, ProcessPhase, SignalOp, ThreadId, WaitMode, WaitOutcome, WaitStart};
@@ -75,7 +76,6 @@ impl LinkKey {
     /// - 後: 識別より 1 大きい値 @kani(pipe_file_numbers)
     ///
     /// 篩型で絞らない: 識別はどの値でも (1 を足すだけ)
-    #[flux_rs::spec(fn(Self) -> u64)]
     fn number(self) -> u64 {
         u64::from(self.0).saturating_add(1)
     }
@@ -101,7 +101,6 @@ impl Rights {
     /// - 後: どちらかにある権利 @kani(pipe_rights)
     ///
     /// 篩型で絞らない: ビットの和は Flux の篩型に無い
-    #[flux_rs::spec(fn(Rights, Rights) -> Rights)]
     pub(super) const fn with(self, other: Rights) -> Rights {
         Rights(self.0 | other.0)
     }
@@ -112,7 +111,6 @@ impl Rights {
     /// - 後: `other` の全てのビットがあるか @kani(pipe_rights)
     ///
     /// 篩型で絞らない: ビットの積は Flux の篩型に無い
-    #[flux_rs::spec(fn(Rights, Rights) -> bool)]
     pub(super) const fn has(self, other: Rights) -> bool {
         self.0 & other.0 == other.0
     }
@@ -358,7 +356,6 @@ impl Pipes {
     /// - 後: 端の位置と、その端が読めるバイトの数 @test(sake::guests nuldevice::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はゲストが決める
-    #[flux_rs::spec(fn(&Pipes, EndKey) -> Option<(u64, u64)>)]
     pub(super) fn extent(&self, end: EndKey) -> Option<(u64, u64)> {
         let (_, side, pipe) = self.joined(end)?;
         Some((self.ends.get(&end)?.at, u64::try_from(pipe.link.held(side)).ok()?))
@@ -371,7 +368,6 @@ impl Pipes {
     /// - 後: 両方の端で同じ番号 @test(sake::guests pipedup::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (区別するだけ)
-    #[flux_rs::spec(fn(&Pipes, EndKey) -> Option<u64>)]
     pub(super) fn number(&self, end: EndKey) -> Option<u64> {
         Some(self.ends.get(&end)?.link.number())
     }
@@ -438,7 +434,6 @@ impl Pipes {
     /// - 後: 作り・大きさ・数か、読み方と待ち方 `mode` と開いているサーバーの端の数 @test(sake::guests npname::the_default_host_matches_windows) @test(sake::guests npmessage::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (比べて渡すだけ)
-    #[flux_rs::spec(fn(&Pipes, EndKey, Mode, Asked) -> Result<[(u32, u32); 4], End>)]
     fn told(&self, end: EndKey, mode: Mode, asked: Asked) -> Result<[(u32, u32); 4], End> {
         let (_, side, pipe) = self.joined(end).ok_or(state("問い合わせた端のつながりが無い"))?;
         Ok(match asked {
@@ -457,7 +452,6 @@ impl Pipes {
     /// - 後: 同じ名前で作ったパイプのうち、サーバーの端の開いているものの数 @test(sake::guests npname::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数は表を数えるだけ
-    #[flux_rs::spec(fn(&Pipes, Family) -> Result<u32, End>)]
     fn instances(&self, family: Family) -> Result<u32, End> {
         short(self.links.values().filter(|pipe| pipe.served && pipe.family.number == family.number).count())
     }
@@ -658,7 +652,6 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, done: Done, outs: Outs, notice: Optio
 /// - 後: 同じ数 @test(sake::guests pipe::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 量はどの値でも (収まりを確かめるだけ)
-#[flux_rs::spec(fn(usize) -> Result<u32, End>)]
 fn short(len: usize) -> Result<u32, End> {
     u32::try_from(len).map_err(|_| state("32 ビットに収まらないパイプの量"))
 }
@@ -669,7 +662,6 @@ fn short(len: usize) -> Result<u32, End> {
 /// - 後: `seen` を足すと 0 に戻る値 @kani(pipe_numbers) @test(sake::guests pipe::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 32 ビットの剰余の引き算は Flux の篩型に無い
-#[flux_rs::spec(fn(u32) -> u32)]
 const fn message_left(seen: u32) -> u32 {
     seen.wrapping_neg()
 }
@@ -690,7 +682,6 @@ const fn room(size: u32) -> u32 {
 /// - 後: パイプの端。ファイルと NUL は `other`、他のハンドルと無いハンドルは ERROR_INVALID_HANDLE @test(sake::guests npmessage::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32, WinError) -> Result<Result<EndKey, WinError>, End>)]
 fn end_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, other: WinError) -> Result<Result<EndKey, WinError>, End> {
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Pipe(end)) => Ok(Ok(end)),
@@ -711,12 +702,12 @@ fn end_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, other: Wi
 /// - 失敗: 変えうる ctx — 端を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    if attributes != 0 {
-        crate::win::security::attributes(ctx.process(), ctx.env(), "CreatePipe", attributes)?;
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, size): (Va, Va, Va, DataLength)) -> Result<Reply, End> {
+    if attributes.get() != 0 {
+        crate::win::security::attributes(ctx.process(), ctx.env(), "CreatePipe", attributes.get())?;
     }
-    let size = room(size);
+    let size = room(size.0);
     let pipes = &mut ctx.dll_mut().pipes;
     let family = pipes.nameless();
     // 書く端は、作った時からつながっているクライアントの端になる。
@@ -724,7 +715,7 @@ fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, 
     let write = pipes.joined(read).map(|(key, ..)| key).and_then(|key| pipes.join(key, WRITE_END)).ok_or(state("作ったパイプが無い"))?;
     for (at, end) in [(read_at, read), (write_at, write)] {
         let handle = ctx.parts().1.handles.insert(Object::Pipe(end)).ok_or(End::Limit(kome::Resource::HostMemory))?;
-        if let Err(reply) = ctx.write_or_raise(Va::new(at), &handle.0.to_le_bytes())? {
+        if let Err(reply) = ctx.write_or_raise(at, &handle.0.to_le_bytes())? {
             return Ok(reply);
         }
     }
@@ -740,17 +731,17 @@ fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, 
 /// - 失敗: 変えうる ctx — [`start`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn peek_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, available, left): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
+fn peek_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, available, left): (Handle, Va, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "PeekNamedPipe";
-    let end = match end_of(ctx, API, handle, WinError::INVALID_FUNCTION)? {
+    let end = match end_of(ctx, API, handle.0, WinError::INVALID_FUNCTION)? {
         Ok(end) => end,
         Err(error) => return ctx.fail(error, FALSE),
     };
     if !ctx.dll().pipes.rights(end)?.has(Rights::READ) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
-    start(ctx, end, Work::Peek(host_len(len)), Outs::Peek([buffer, count, available, left]), None)
+    start(ctx, end, Work::Peek(host_len(len.0)), Outs::Peek([buffer.get(), count.get(), available.get(), left.get()]), None)
 }
 
 /// パイプの端 `end` の ReadFile (`reading`) か WriteFile。転送量は呼び出し元が 0 に、`area` の Internal は STATUS_PENDING にしてある。

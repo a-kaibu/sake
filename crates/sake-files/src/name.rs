@@ -17,12 +17,6 @@ pub(crate) struct Name(Box<[u8]>);
 
 impl Name {
     /// 比べるための形のバイト列。
-    ///
-    /// # 契約
-    /// - 後: 比べ方が `Names::Exact` なら、付けたときの名前
-    ///
-    /// 篩型で絞らない: 数を受け取らない
-    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub(crate) const fn bytes(&self) -> &[u8] {
         &self.0
     }
@@ -49,11 +43,6 @@ pub(crate) struct Step {
 }
 
 /// 一区切りの指すもの。
-///
-/// # 契約
-/// - 拒む: 長すぎる名前の断り方か、比べ方を確かめていなければ `Failure::Unmeasured`
-/// - 後: `.` と `..` はその意味、長すぎれば `Part::Long`、他は比べるための形
-#[flux_rs::spec(fn(&Rules, &[u8]) -> Result<Part, Failure>)]
 fn part(rules: &Rules, bytes: &[u8]) -> Answer<Part> {
     match bytes {
         b"." => return Ok(Part::Here),
@@ -75,11 +64,6 @@ fn part(rules: &Rules, bytes: &[u8]) -> Answer<Part> {
 }
 
 /// 名前の全体の長さを確かめる。
-///
-/// # 契約
-/// - 拒む: 空なら `Refusal::NoEntry`、長すぎれば `Refusal::TooLong`、断り方を確かめていなければ `Failure::Unmeasured`
-/// - 後: 長さは 1 から上限まで
-#[flux_rs::spec(fn(&Rules, &[u8]) -> Result<(), Failure>)]
 pub(crate) const fn whole(rules: &Rules, path: &[u8]) -> Answer<()> {
     if path.is_empty() {
         return Err(Failure::Refused(Refusal::NoEntry));
@@ -94,11 +78,6 @@ pub(crate) const fn whole(rules: &Rules, path: &[u8]) -> Answer<()> {
 }
 
 /// 名前を区切り、後ろから順に並べる (次にたどる区切りが最後)。
-///
-/// # 契約
-/// - 拒む: 空なら `Refusal::NoEntry`、全体が長すぎれば `Refusal::TooLong`、断り方か比べ方を確かめていなければ `Failure::Unmeasured`
-/// - 後: 空でない区切りの全て。`/` だけなら空
-#[flux_rs::spec(fn(&Rules, &[u8]) -> Result<Vec<Step>, Failure>)]
 pub(crate) fn parts(rules: &Rules, path: &[u8]) -> Answer<Vec<Step>> {
     whole(rules, path)?;
     let (mut steps, mut piece) = (Vec::new(), Vec::new());

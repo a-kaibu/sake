@@ -50,7 +50,6 @@ static JAPANESE_STRETCHES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dws
 /// - 後: 測った表の、文字の入る範囲の広がり方 @test(every_character_has_its_measured_stretch)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表に無ければ `None`)
-#[flux_rs::spec(fn(CodePage, u32) -> Option<Stretch>)]
 pub(in crate::win::dwrite) fn stretch_of(page: CodePage, point: u32) -> Option<Stretch> {
     let stretches = match page {
         CodePage::Western => WESTERN_STRETCHES,
@@ -70,7 +69,6 @@ impl Stretch {
     /// - 後: 1 から 5 の番号の広がり方、他は `None` @test(every_character_has_its_measured_stretch)
     ///
     /// 篩型で絞らない: 番号はどの値でも (知らなければ `None`)
-    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     const fn numbered(number: u32) -> Option<Self> {
         match number {
             1 => Some(Self::Space),
@@ -87,7 +85,6 @@ impl Stretch {
     /// # 契約
     /// - 拒む: その段で分けない広がり方なら `None`
     /// - 後: 広げる限りは空白 1/2・詰めて書く字 1/4 (初めの段)、他の字 1/8 (後の段)。縮める限りは空白 1/4、他 1/32。動かない字は無し @test(leftovers_are_split_by_the_measured_rules) @test(sake::guests dwjustcl::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self, Stage) -> Option<f32>)]
     const fn limit(self, stage: Stage) -> Option<f32> {
         match (stage, self) {
             (Stage::First, Self::Space) => Some(0.5),
@@ -103,7 +100,6 @@ impl Stretch {
     ///
     /// # 契約
     /// - 後: 空白でも動かない字でもなければ真 @test(leftovers_are_split_by_the_measured_rules)
-    #[flux_rs::spec(fn(Self) -> bool)]
     const fn leads(self) -> bool {
         matches!(self, Self::Block | Self::Discrete)
     }
@@ -140,7 +136,6 @@ impl Open {
     ///
     /// # 契約
     /// - 後: 使える縁の、大きさを掛けた [`Stretch::limit`] @test(leftovers_are_split_by_the_measured_rules)
-    #[flux_rs::spec(fn(&Self, Stage) -> Edges)]
     fn limits(&self, stage: Stage) -> Edges {
         let limit = self.seat.stretch.limit(stage).unwrap_or(0.0) * self.seat.size;
         Edges { before: if self.before { limit } else { 0.0 }, after: if self.after { limit } else { 0.0 } }
@@ -189,7 +184,6 @@ fn spread(open: &mut [Open], stage: Stage, slack: f32) -> f32 {
 ///
 /// # 契約
 /// - 後: 行のまとまりと同じ数。行の両端の縁は 0 @test(leftovers_are_split_by_the_measured_rules) @test(sake::guests dwjustcl::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[Seat], f32) -> Vec<Edges>)]
 pub(in crate::win::dwrite) fn justified(seats: &[Seat], slack: f32) -> Vec<Edges> {
     let last = seats.len().saturating_sub(1);
     let mut open: Vec<Open> = Vec::with_capacity(seats.len());

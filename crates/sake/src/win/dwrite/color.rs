@@ -11,6 +11,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, EnumNumber, Flags, Index, SingleBits};
 use crate::win::ctx::Ctx;
 
 /// DWRITE_E_NOCOLOR: 色の字が無い。
@@ -47,7 +48,6 @@ fn layered(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, factory: u32, run: 
 /// # 契約
 /// - 拒む: 色の表を一つでも持てば `None`
 /// - 後: 一つも無ければ DWRITE_E_NOCOLOR @kani(dwrite_color_tables)
-#[flux_rs::spec(fn([bool; _]) -> Option<u32>)]
 pub(super) const fn uncolored(held: [bool; 4]) -> Option<u32> {
     match held {
         [false, false, false, false] => Some(E_NOCOLOR),
@@ -64,9 +64,9 @@ pub(super) const fn uncolored(held: [bool; 4]) -> Option<u32> {
 /// - 失敗: 変えうる ctx — [`layered`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, Va, Va, u32, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn translate_color_glyph_run(ctx: &mut Ctx<'_, '_, Dwrite>, (this, _, _, run, _, _, _, _, out): (u32, u32, u32, Va, Va, u32, Va, u32, Va)) -> Result<Reply, End> {
-    layered(ctx, "IDWriteFactory::TranslateColorGlyphRun", this, run, out)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, SingleBits, Va, Va, EnumNumber, Va, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn translate_color_glyph_run(ctx: &mut Ctx<'_, '_, Dwrite>, (this, _, _, run, _, _, _, _, out): (ComObject, SingleBits, SingleBits, Va, Va, EnumNumber, Va, Index, Va)) -> Result<Reply, End> {
+    layered(ctx, "IDWriteFactory::TranslateColorGlyphRun", this.0, run, out)
 }
 
 /// IDWriteFactory4::TranslateColorGlyphRun。
@@ -78,7 +78,7 @@ pub(super) fn translate_color_glyph_run(ctx: &mut Ctx<'_, '_, Dwrite>, (this, _,
 /// - 失敗: 変えうる ctx — [`layered`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, Va, Va, u32, u32, Va, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn translate_color_glyph_run_4(ctx: &mut Ctx<'_, '_, Dwrite>, (this, _, _, run, _, _, _, _, _, out): (u32, u32, u32, Va, Va, u32, u32, Va, u32, Va)) -> Result<Reply, End> {
-    layered(ctx, "IDWriteFactory4::TranslateColorGlyphRun", this, run, out)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, SingleBits, Va, Va, Flags, EnumNumber, Va, Index, Va)) -> Result<Reply, End>)]
+pub(super) fn translate_color_glyph_run_4(ctx: &mut Ctx<'_, '_, Dwrite>, (this, _, _, run, _, _, _, _, _, out): (ComObject, SingleBits, SingleBits, Va, Va, Flags, EnumNumber, Va, Index, Va)) -> Result<Reply, End> {
+    layered(ctx, "IDWriteFactory4::TranslateColorGlyphRun", this.0, run, out)
 }

@@ -1,4 +1,4 @@
-//! コードページと地域が使えるか (kernel32 の `IsValidCodePage`・`IsValidLocale`) と、ファイルの関数が名前を読むコードページ (`AreFileApisANSI`)。
+//! コードページと地域が使えるか (kernel32 の `IsValidCodePage`・`IsValidLocale`)。
 //!
 //! Windows 実機 (guest/sysmisc.golden の codepage.*) で測った番号の答えを表にする。既定の名前 (CP_ACP 0・CP_OEMCP 1・
 //! CP_MACCP 2・CP_THREAD_ACP 3) は FALSE、入れてあるコードページは TRUE、入れていない番号 (1200・1201・51932・
@@ -12,6 +12,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{CodePageNumber, Flags, LocaleNumber};
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::Reply;
@@ -20,8 +21,7 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// コードページが使えるかの関数。
-pub static APIS: [Api; 3] = [
-    api!(Kernel32, "AreFileApisANSI", are_file_apis_ansi),
+pub static APIS: [Api; 2] = [
     api!(Kernel32, "IsValidCodePage", is_valid_code_page),
     api!(Kernel32, "IsValidLocale", is_valid_locale),
 ];
@@ -73,7 +73,6 @@ const MEASURED: [(u32, bool); 35] = [
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<bool>)]
 #[must_use]
 pub fn measured_validity(page: u32) -> Option<bool> {
     MEASURED.iter().find(|(measured, _)| *measured == page).map(|(_, valid)| *valid)
@@ -86,9 +85,9 @@ pub fn measured_validity(page: u32) -> Option<bool> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn is_valid_code_page(_ctx: &mut Ctx<'_, '_, Kernel32>, (page,): (u32,)) -> Result<Reply, End> {
-    match measured_validity(page) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber,)) -> Result<Reply, End>)]
+fn is_valid_code_page(_ctx: &mut Ctx<'_, '_, Kernel32>, (page,): (CodePageNumber,)) -> Result<Reply, End> {
+    match measured_validity(page.0) {
         Some(true) => Ok(Reply::Return(TRUE)),
         Some(false) => Ok(Reply::Return(FALSE)),
         None => Err(unsupported("IsValidCodePage", Kernel32Case::UnmeasuredCodePage)),
@@ -124,7 +123,6 @@ const BOTH_FLAGS: u32 = 3;
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<bool>)]
 #[must_use]
 pub fn measured_locale_validity(locale: u32, flags: u32) -> Option<bool> {
     let valid = MEASURED_LOCALES.iter().find(|(measured, _)| *measured == locale).map(|(_, valid)| *valid)?;
@@ -142,33 +140,11 @@ pub fn measured_locale_validity(locale: u32, flags: u32) -> Option<bool> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn is_valid_locale(_ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags): (u32, u32)) -> Result<Reply, End> {
-    match measured_locale_validity(locale, flags) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags)) -> Result<Reply, End>)]
+fn is_valid_locale(_ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags): (LocaleNumber, Flags)) -> Result<Reply, End> {
+    match measured_locale_validity(locale.0, flags.0) {
         Some(true) => Ok(Reply::Return(TRUE)),
         Some(false) => Ok(Reply::Return(FALSE)),
         None => Err(unsupported("IsValidLocale", Kernel32Case::UnmeasuredLocaleValidity)),
     }
-}
-
-/// `AreFileApisANSI()`: ファイルの関数の A 版が ANSI コードページで名前を読むか。sake は SetFileApisToOEM を持たないので
-/// いつも ANSI。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: TRUE。最後のエラーは変えない (guest/sysmisc.golden の fileapis.ansi) @test(sake::guests sysmisc::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-const fn are_file_apis_ansi(_ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(file_names_are_ansi()))
-}
-
-/// AreFileApisANSI の答え。
-///
-/// # 契約
-/// - 後: いつも TRUE @kani(file_names_stay_ansi) @test(sake::guests sysmisc::the_default_host_matches_windows)
-#[flux_rs::sig(fn() -> u32{v: v == 1})]
-const fn file_names_are_ansi() -> u32 {
-    TRUE
 }

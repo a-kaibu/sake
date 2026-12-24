@@ -39,7 +39,6 @@ impl SystemClass {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> &[u8])]
     pub const fn name(self) -> &'static [u8] {
         match self {
             Self::Dialog => b"#32770",
@@ -63,7 +62,6 @@ impl SystemClass {
     ///
     /// 篩型で絞らない: アトムは表の定数 (証明 user_system_class_atoms_differ が範囲を確かめる)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> Option<u16>)]
     pub const fn atom(self) -> Option<u16> {
         match self {
             Self::Dialog => Some(0x8002),
@@ -83,7 +81,6 @@ impl SystemClass {
     ///
     /// 篩型で絞らない: 表の定数を返すだけ
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn window_extra(self) -> u32 {
         match self {
             Self::Dialog => 30,

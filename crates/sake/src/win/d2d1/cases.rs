@@ -1,8 +1,8 @@
-//! d2d1 の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! d2d1 の関数が止める、扱わない使い方。
 
 cases! {
     /// d2d1 の、扱わない使い方。
-    D2d1Case, D2d1 {
+    D2d1Case {
         NotObject = "その方法を持つ Direct2D のオブジェクトでないポインタ",
         GradientPosition = "NaN の位置の色で塗るグラデーション",
         HiddenWindow = "見えないウィンドウの CheckWindowState",

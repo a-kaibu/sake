@@ -12,6 +12,7 @@ use crate::end::End;
 use crate::guest::{Va, le_bytes};
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::args::EnumNumber;
 use crate::win::ctx::Ctx;
 use crate::win::real::Real;
 
@@ -195,9 +196,9 @@ fn invert_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (at,): (Va,)) -> Result<Reply, End
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地と番号はどの値でも (読み書きして比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (Va, u32, u32, Va)) -> Result<Reply, End>)]
-fn convert_color_space(ctx: &mut Ctx<'_, '_, D2d1>, (result, from, to, color): (Va, u32, u32, Va)) -> Result<Reply, End> {
-    let Some(route) = Route::between(from, to) else {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (Va, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
+fn convert_color_space(ctx: &mut Ctx<'_, '_, D2d1>, (result, from, to, color): (Va, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
+    let Some(route) = Route::between(from.0, to.0) else {
         return Ok(write(ctx, result, [Real::ZERO; 4])?.err().unwrap_or(Reply::Return(result.get())));
     };
     match route {

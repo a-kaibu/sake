@@ -1,9 +1,10 @@
-//! kernel32 の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! kernel32 の関数が止める、扱わない使い方。
 
 cases! {
     /// kernel32 の、扱わない使い方。
-    Kernel32Case, Kernel32 {
+    Kernel32Case {
         AddressInForeignAllocation = "VirtualAlloc で取っていない確保の中のアドレス",
+        AddressInGlTexts = "glGetString の文字列の中のアドレス",
         AddressInScriptTables = "usp10 の文字の種類の表の中のアドレス",
         AddressInSurfacePixels = "DirectDraw の面の画素の中のアドレス",
         AddressOutsideUserRange = "利用者の範囲の外のアドレス",
@@ -28,7 +29,6 @@ cases! {
         ChildThreadPriority = "SetThreadPriority・GetThreadPriority に渡した子のプロセスのスレッドのハンドル",
         ClassDllCompanionLookup = "クラスだけを作る DLL (riched32) を読み込んだ後の、一緒に読み込まれたかを測っていないシステムの DLL の名前",
         ClassDllRelease = "クラスだけを作る DLL (riched32) の最後の FreeLibrary か、それが一緒に読み込んだ DLL (riched20) の FreeLibrary",
-        ClassDllUnmeasuredImports = "測った組と違う DLL を import (や読み込み) したプロセスでの、クラスだけを作る DLL (riched32) の読み込み",
         CloseWaitedLock = "スレッドが錠を待っているファイルを閉じる",
         CloseWaitedPipe = "スレッドが読み書きを待っているパイプの端を閉じる",
         CloseWaitedMutex = "スレッドが待っている mutex を閉じる",
@@ -67,7 +67,6 @@ cases! {
         ExistingFileAsDatafile = "在るファイルをデータファイルとして読み込む",
         ExportsUnmeasured = "export の名前を Windows で測っていない DLL の GetProcAddress",
         FindExOptions = "FindFirstFileEx の絞り込みと測っていない探し方と旗",
-        FixedBlock = "固定のブロック",
         FixedBlockDiscardableOrDdeShare = "固定のブロックの捨てられる印か DDE の共有の印",
         FixedHeapUnderOnePage = "1 ページ以下の伸びないヒープ",
         UnmeasuredModuleFlags = "GetModuleHandleExW の 8 より大きい旗",
@@ -148,7 +147,7 @@ cases! {
         OtherAccess = "GENERIC_READ と GENERIC_WRITE 以外のアクセス",
         OtherAllocFlags = "動かせる・0 で埋める・捨てられる・DDE の共有の印 以外の旗",
         OtherAllocationType = "MEM_RESET、MEM_WRITE_WATCH、MEM_PHYSICAL、MEM_LARGE_PAGES",
-        OtherCompareFlags = "0・NORM_IGNORECASE の他の比べ方",
+        OtherCompareFlags = "NORM_IGNORECASE・SORT_STRINGSORT の他の比べ方",
         HfileDevice = "Windows で測っていない、パイプか NUL への _lread・_lwrite",
         OtherFileAttributes = "Windows で作って測っていない属性 (ENCRYPTED など) と旗",
         OtherHandleAsChange = "変化の通知でないハンドル",
@@ -156,7 +155,7 @@ cases! {
         OtherHeapOption = "HEAP_NO_SERIALIZE 以外の選択",
         OtherLoadFlags = "0・LOAD_LIBRARY_AS_DATAFILE・LOAD_WITH_ALTERED_SEARCH_PATH 以外の旗",
         OtherLocale = "LOCALE_USER_DEFAULT の他の地域",
-        OtherMapFlags = "LCMAP_SORTKEY (と NORM_IGNORECASE) の他の LCMapStringA の旗",
+        OtherMapFlags = "LCMAP_SORTKEY (と NORM_IGNORECASE・SORT_STRINGSORT) の他の LCMapStringA の旗",
         OtherReallocFlags = "動かせる・0 で埋める・変えるだけ・捨てられる・DDE の共有の印 以外の旗",
         OtherRegion = "英語 (米国)・日本語 (日本)・既定・LCID_INSTALLED の表のどれでもない地域",
         OtherShareMode = "FILE_SHARE_* 以外の共有の指定",
@@ -265,6 +264,7 @@ cases! {
         SnapshotFlags = "CreateToolhelp32Snapshot の TH32CS_SNAPPROCESS・TH32CS_INHERIT の他の旗",
         SnapshotSizeAndHandle = "小さい dwSize と、写しでないハンドルが重なった Process32First・Process32Next",
         SortKeyTargetTooSmall = "キーが収まらないか 0 以下の LCMapStringA の先の大きさ",
+        StreamBlockUnavailable = "流れのブロックを伸ばすメモリが無い",
         SurrogateIn932Table = "932 の表のサロゲート",
         ThreadEndedInDllMain = "DllMain の途中で終わったスレッド (ローダの錠が空かない)",
         TempPathEmptyValue = "GetTempPathA が読む空の環境変数",

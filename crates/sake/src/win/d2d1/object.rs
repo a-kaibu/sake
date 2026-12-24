@@ -16,6 +16,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::ComObject;
 use crate::win::cases::D2d1Case;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::{Interface, S_OK};
@@ -109,7 +110,6 @@ impl Thing {
     /// - 後: 描画先は工場を二つと、合わせた描画先ならビットマップを二つ。線形グラデーションは色の並び @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dtarget::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     fn holds(&self) -> Vec<u32> {
         match self {
             Thing::Target(target) => match target.place {
@@ -130,7 +130,6 @@ impl Group {
     /// - 後: 並びの図形のポインタ @kani(d2d_group_sources)
     ///
     /// 篩型で絞らない: 番号はどの値でも (並びの後は `None`)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<u32>)]
     pub(super) fn source(&self, at: u32) -> Option<u32> {
         usize::try_from(at).ok().and_then(|at| self.sources.get(at)).copied()
     }
@@ -187,7 +186,6 @@ impl Object {
     /// - 後: 工場の作った物は工場、続けて元の図形を並びの順に。口は道、装置は工場、装置の物は装置と [`Thing::holds`] @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dfact::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn holds(&self) -> Vec<u32> {
         match self {
             Object::Factory => Vec::new(),
@@ -204,7 +202,6 @@ impl Object {
 ///
 /// # 契約
 /// - 後: 種類の表。工場と描画先の別のポインタは、その面の表 @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Class, Face) -> &Interface)]
 const fn interface(class: Class, face: Face) -> &'static Interface {
     match (face, class) {
         (Face::Multithread, _) => &vtables::ID2D1MULTITHREAD,
@@ -231,31 +228,16 @@ const fn interface(class: Class, face: Face) -> &'static Interface {
 }
 
 /// 方法 `api` を、その方法を持つオブジェクトでないポインタで呼んだ終わり。
-///
-/// # 契約
-/// - 後: `NotObject` の終わり
 pub(super) fn stranger(api: &'static str) -> End {
     unsupported(api, D2d1Case::NotObject)
 }
 
 /// 方法 `api` のポインタの引数 `pointers` に NULL が無いことを確かめる。
-///
-/// # 契約
-/// - 拒む: 一つでも NULL なら `NullPointer` (実機では測っていない)
-/// - 後: どれも NULL でない
-#[flux_rs::spec(fn(&str, &[Va]) -> Result<(), End>)]
 pub(super) fn given(api: &'static str, pointers: &[Va]) -> Result<(), End> {
     if pointers.iter().any(|pointer| pointer.get() == 0) { Err(unsupported(api, D2d1Case::NullPointer)) } else { Ok(()) }
 }
 
 /// 方法 `api` を呼んだ `this` の、工場の作った物の状態。
-///
-/// # 契約
-/// - 拒む: 工場の作った物のポインタでなければ `NotObject`
-/// - 後: 作った工場のポインタと状態
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<(u32, &Body), End>)]
 pub(super) fn made<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u32, &'c Body), End> {
     match dll.objects.kind_ref(this) {
         Some(Object::Made(factory, body)) => Ok((*factory, body)),
@@ -264,13 +246,6 @@ pub(super) fn made<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u
 }
 
 /// 方法 `api` を呼んだ `this` の、属する装置と、装置の物の状態。
-///
-/// # 契約
-/// - 拒む: 装置の物のポインタでなければ `NotObject`
-/// - 後: 装置のポインタと状態
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<(u32, &Thing), End>)]
 pub(super) fn thing<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u32, &'c Thing), End> {
     match dll.objects.kind_ref(this) {
         Some(Object::Owned(device, thing)) => Ok((*device, thing)),
@@ -285,7 +260,6 @@ pub(super) fn thing<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(
 /// - 後: 工場のポインタ。装置の物は装置の工場 @test(sake::guests d2dbrush::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<u32, End>)]
 pub(super) fn maker(dll: &D2d1, api: &'static str, this: u32) -> Result<u32, End> {
     let owner = match dll.objects.kind_ref(this) {
         Some(Object::Owned(device, _)) => dll.objects.kind_ref(*device),
@@ -364,15 +338,15 @@ pub(super) fn answering(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u3
 /// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D2d1>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D2d1>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Resource::QueryInterface";
     given(API, &[iid, out])?;
     let iid = match ctx.read_or_raise::<[u8; 16]>(iid)? {
         Ok(iid) => iid,
         Err(raised) => return Ok(raised),
     };
-    match answering(ctx, API, this, iid)? {
+    match answering(ctx, API, this.0, iid)? {
         Some(addr) => hand_over(ctx, API, addr, out, Reply::Return(S_OK)),
         None => Ok(Reply::Return(E_NOINTERFACE)),
     }
@@ -387,9 +361,9 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D2d1>, (this, iid, out): (u3
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
-    ctx.dll_mut().objects.add_ref(this, stranger("ID2D1Resource::AddRef")).map(Reply::Return)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
+    ctx.dll_mut().objects.add_ref(this.0, stranger("ID2D1Resource::AddRef")).map(Reply::Return)
 }
 
 /// IUnknown::Release。
@@ -401,10 +375,10 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Re
 /// - 失敗: 変えうる ctx — オブジェクトを忘れた後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn release(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn release(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1Resource::Release";
-    let left = match drop_one(ctx, API, this)? {
+    let left = match drop_one(ctx, API, this.0)? {
         Ok(left) => return Ok(Reply::Return(left)),
         Err(held) => held,
     };

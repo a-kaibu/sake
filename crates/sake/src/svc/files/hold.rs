@@ -26,7 +26,6 @@ impl Hold {
     ///
     /// # 契約
     /// - 後: 共有の錠は誰の書き込みも、排他の錠は他のハンドルの読み書きを拒む @kani(file_holds_refuse) @test(sake::guests overlap::the_default_host_matches_windows)
-    #[flux_rs::sig(fn(Hold, bool, Usage) -> bool)]
     #[must_use]
     pub const fn refuses_use(self, own: bool, usage: Usage) -> bool {
         match (self, usage) {
@@ -40,7 +39,6 @@ impl Hold {
     ///
     /// # 契約
     /// - 後: 排他は誰の錠の上にも掛からず、共有は他のハンドルの排他の錠の上にだけ掛からない @kani(file_holds_refuse) @test(sake::guests overlap::the_default_host_matches_windows)
-    #[flux_rs::sig(fn(Hold, bool, Hold) -> bool)]
     #[must_use]
     pub const fn refuses_lock(self, own: bool, wanted: Hold) -> bool {
         match (self, wanted) {

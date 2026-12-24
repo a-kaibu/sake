@@ -50,7 +50,6 @@ impl Canvas {
     /// - 後: 塗った画素が一つでもあるか、見せた面を持っていれば真 @test(a_moved_form_is_shown_again) @test(a_hung_drawing_is_painted_when_read)
     ///
     /// 篩型で絞らない: 面はどの値でも (種類と長さを見るだけ)
-    #[flux_rs::spec(fn(&Self) -> bool)]
     const fn is_drawn(&self) -> bool {
         match self {
             Canvas::Painted(pixels) => !pixels.is_empty(),
@@ -86,7 +85,6 @@ impl Drawn {
     /// - 後: 描いて、まだ見せていなければ真 @test(a_child_draws_on_the_surface_the_host_sees)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn unshown(self) -> bool {
         self.0
     }
@@ -134,6 +132,38 @@ impl User {
             None => window.canvas = Canvas::Hung(Box::new(drawing)),
         }
         Some(())
+    }
+
+    /// 大きさ `width` × `height` の画面の画素 (青・緑・赤・0 の並び、上の行から)。
+    ///
+    /// # 契約
+    /// - 後: 見えるウィンドウのクライアントを Z 順の奥から重ねた画素。他は 0 @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+    /// - 変える: self.windows
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (画素を並べるだけ)
+    #[flux_rs::spec(fn(&mut Self, (u32, u32)) -> Vec<u8>)]
+    pub(in crate::win) fn screen_pixels(&mut self, (width, height): (u32, u32)) -> Vec<u8> {
+        let mut screen = vec![0; Shared::len((width, height))];
+        let whole = super::Rect { left: 0, top: 0, right: width.cast_signed(), bottom: height.cast_signed() };
+        for hwnd in self.desktop.stack.front_first().iter().rev() {
+            let Some(window) = self.windows.get_mut(hwnd) else { continue };
+            let client = window.client;
+            let Some(seen) = window.visible.then(|| super::monitors::clipped(whole, client)).flatten() else { continue };
+            let row = |across: i32, y: i32, x: i32| crate::guest::host_len(y.unsigned_abs().saturating_mul(across.unsigned_abs()).saturating_add(x.unsigned_abs()).saturating_mul(4));
+            let len = row(0, 0, seen.right.saturating_sub(seen.left));
+            let across = client.right.saturating_sub(client.left);
+            let canvas = &mut window.canvas;
+            canvas.lend(|pixels| {
+                for y in seen.top..seen.bottom {
+                    let from = row(across, y.saturating_sub(client.top), seen.left.saturating_sub(client.left));
+                    let to = row(whole.right, y, seen.left);
+                    if let (Some(to), Some(line)) = (screen.get_mut(to..to.saturating_add(len)), pixels.get(from..from.saturating_add(len))) {
+                        to.copy_from_slice(line);
+                    }
+                }
+            });
+        }
+        screen
     }
 
     /// ウィンドウ `hwnd` の面をクライアントの大きさにして `draw` で書き、書けたら描いた印を付ける。

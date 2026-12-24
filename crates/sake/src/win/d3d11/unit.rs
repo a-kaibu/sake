@@ -23,7 +23,6 @@ impl Block {
     /// - 後: 1 以上の幅と高さ @kani(d3d11_units_cover)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> [u32; _])]
     pub(in crate::win) const fn edges(self) -> [u32; 2] {
         match self {
             Block::Texel => [1, 1],
@@ -50,7 +49,6 @@ impl Unit {
     /// - 後: 切り上げた数 @kani(d3d11_units_cover)
     ///
     /// 篩型で絞らない: 画素の数はどの値でも (割るだけ)
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
     pub(in crate::win) const fn across(self, texels: u32) -> u32 {
         match self.block {
             Block::Texel => texels,
@@ -65,7 +63,6 @@ impl Unit {
     /// - 後: 切り上げた数 @kani(d3d11_units_cover)
     ///
     /// 篩型で絞らない: 画素の数はどの値でも (割るだけ)
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
     pub(in crate::win) const fn down(self, texels: u32) -> u32 {
         match self.block {
             Block::Texel | Block::Pair => texels,
@@ -81,7 +78,6 @@ impl Unit {
 /// - 後: 単位のバイト数と覆う画素 @test(sake::guests d3d11use::the_default_host_matches_windows) @kani(d3d11_family_units)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<Unit>)]
 pub(in crate::win) const fn unit(format: u32) -> Option<Unit> {
     let (bytes, block) = match format {
         1..=4 => (16, Block::Texel),
@@ -104,7 +100,6 @@ pub(in crate::win) const fn unit(format: u32) -> Option<Unit> {
 /// - 後: 型の無い形の番号 @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_family_units)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub(in crate::win) const fn family(format: u32) -> u32 {
     match format {
         1..=4 => 1,
@@ -139,7 +134,6 @@ pub(in crate::win) const fn family(format: u32) -> u32 {
 /// - 後: 型の無い形なら真 @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
 pub(in crate::win) const fn typeless(format: u32) -> bool {
     matches!(format, 1 | 5 | 9 | 15 | 19 | 23 | 27 | 33 | 39 | 44 | 48 | 53 | 60 | 70 | 73 | 76 | 79 | 82 | 90 | 92 | 94 | 97)
 }
@@ -150,7 +144,6 @@ pub(in crate::win) const fn typeless(format: u32) -> bool {
 /// - 後: 型のある形は自分の旗、型の無い形は仲間の旗を合わせた旗が `bits` と重なるか @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号と旗はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 pub(in crate::win) fn serves(format: u32, bits: u32) -> bool {
     if typeless(format) {
         (0..0x86).any(|member| family(member) == format && support(member) & bits != 0)

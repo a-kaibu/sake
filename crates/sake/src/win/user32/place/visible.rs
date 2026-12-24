@@ -42,7 +42,6 @@ pub(in crate::win::user32) enum Target {
 /// - 後: 測った形
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(u32, bool, bool, Presence, Target) -> Result<VisibleMove, User32Case>)]
 pub(in crate::win::user32) const fn visible_move_case(style: u32, menu: bool, repaint: bool, presence: Presence, target: Target) -> Result<VisibleMove, User32Case> {
     if style & crate::win::user32::frame::WS_CAPTION != crate::win::user32::frame::WS_CAPTION || style & (crate::win::user32::frame::WS_POPUP | WS_CHILD) != crate::win::user32::frame::WS_POPUP || !menu {
         return Err(User32Case::MoveVisibleOtherWindow);
@@ -64,7 +63,6 @@ pub(in crate::win::user32) const fn visible_move_case(style: u32, menu: bool, re
 /// - 後: 左上が違い、幅と高さがどちらも前以上で、大きさが違えば真 @kani(user_client_grows)
 ///
 /// 篩型で絞らない: 長方形はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Rect, Rect) -> bool)]
 pub(in crate::win::user32) fn client_grows(old: Rect, new: Rect) -> bool {
     let ((width, height), (wide, tall)) = (old.size(), new.size());
     (old.left, old.top) != (new.left, new.top) && wide >= width && tall >= height && (wide, tall) != (width, height)
@@ -87,7 +85,7 @@ pub(in crate::win::user32) fn client_grows(old: Rect, new: Rect) -> bool {
 ///
 /// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, [i32; 4], bool) -> Result<Reply, End>)]
-pub(super) fn move_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4], repaint: bool) -> Result<Reply, End> {
+pub(in crate::win::user32) fn move_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4], repaint: bool) -> Result<Reply, End> {
     const API: &str = "MoveWindow";
     let at = ctx.at();
     let handle = Hwnd(hwnd);

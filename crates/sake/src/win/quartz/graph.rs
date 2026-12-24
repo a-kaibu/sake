@@ -11,6 +11,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::ComObject;
 use crate::win::cases::QuartzCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -76,7 +77,6 @@ enum Wanted {
 /// - 後: IGraphBuilder と IFilterGraph は `Builder`、IMediaControl は `Control`、IMediaEvent と IMediaEventEx は `Event`、IBasicAudio は `Audio`、IUnknown は `Unknown` の面。IDirectSound と IDispatch は `Refused` @test(sake::guests comgraph::the_default_host_matches_windows) @test(sake::guests graphmidi::the_default_host_matches_windows) @kani(quartz_wanted)
 ///
 /// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
-#[flux_rs::spec(fn([u8; 16]) -> Result<Wanted, QuartzCase>)]
 const fn wanted(iid: [u8; 16]) -> Result<Wanted, QuartzCase> {
     match iid {
         IID_IGRAPHBUILDER | IID_IFILTERGRAPH => Ok(Wanted::Face(Face::Builder)),
@@ -90,9 +90,6 @@ const fn wanted(iid: [u8; 16]) -> Result<Wanted, QuartzCase> {
 }
 
 /// `face` の仮想関数の表。
-///
-/// # 契約
-/// - 後: 面ごとの表
 const fn interface(face: Face) -> &'static Interface {
     match face {
         Face::Builder => &IGRAPHBUILDER,
@@ -103,25 +100,20 @@ const fn interface(face: Face) -> &'static Interface {
     }
 }
 
-/// CoCreateInstance の作り手: 新しいフィルタグラフの `iid` のポインタ。
+/// 新しいフィルタグラフの IGraphBuilder (ゲストの quartz.dll が音楽のために作る)。
 ///
 /// # 契約
-/// - 拒む: フィルタグラフが答えない IID なら `None` で、何も作らない。測っていない IID と、作れない COM の区画なら `End`
-/// - 後: 参照 1 の新しいフィルタグラフの、`iid` の面のポインタ @test(sake::guests comgraph::the_default_host_matches_windows)
+/// - 拒む: 作れない COM の区画なら `End`
+/// - 後: 参照 1 の新しいフィルタグラフの IGraphBuilder @test(sake::guests graphmidi::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作る途中で止まる
 ///
-/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, &str, [u8; 16]) -> Result<Option<u32>, End>)]
-pub(in crate::win) fn activate(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
-    match wanted(iid).map_err(|case| unsupported(api, case))? {
-        Wanted::Refused => Ok(None),
-        Wanted::Face(face) => {
-            let addr = ctx.com_object(interface(face))?;
-            ctx.dll_mut().graphs.insert(face, addr, Graph::default());
-            Ok(Some(addr))
-        }
-    }
+/// 篩型で絞らない: 引数が無い
+#[flux_rs::spec(fn(&mut Ctx<Quartz>) -> Result<u32, End>)]
+pub(super) fn music_builder(ctx: &mut Ctx<'_, '_, Quartz>) -> Result<u32, End> {
+    let addr = ctx.com_object(interface(Face::Builder))?;
+    ctx.dll_mut().graphs.insert(Face::Builder, addr, Graph::default());
+    Ok(addr)
 }
 
 /// IUnknown::QueryInterface。
@@ -133,10 +125,10 @@ pub(in crate::win) fn activate(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str,
 /// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn query_interface(ctx: &mut Ctx<'_, '_, Quartz>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+fn query_interface(ctx: &mut Ctx<'_, '_, Quartz>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IFilterGraph::QueryInterface";
-    ctx.dll().graphs.kind(this).ok_or(unsupported(API, QuartzCase::NotGraph))?;
+    ctx.dll().graphs.kind(this.0).ok_or(unsupported(API, QuartzCase::NotGraph))?;
     if iid.get() == 0 || out.get() == 0 {
         return Err(unsupported(API, QuartzCase::NullInterfaceOut));
     }
@@ -147,14 +139,14 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Quartz>, (this, iid, out): (u32, Va, Va
     let (addr, answer) = match wanted(iid).map_err(|case| unsupported(API, case))? {
         Wanted::Refused => (0, E_NOINTERFACE),
         Wanted::Face(face) => {
-            let addr = if let Some(addr) = ctx.dll().graphs.face(this, face) {
+            let addr = if let Some(addr) = ctx.dll().graphs.face(this.0, face) {
                 addr
             } else {
                 let addr = ctx.com_object(interface(face))?;
-                ctx.dll_mut().graphs.add_face(this, face, addr)?;
+                ctx.dll_mut().graphs.add_face(this.0, face, addr)?;
                 addr
             };
-            ctx.dll_mut().graphs.add_ref(this, unsupported(API, QuartzCase::NotGraph))?;
+            ctx.dll_mut().graphs.add_ref(this.0, unsupported(API, QuartzCase::NotGraph))?;
             (addr, S_OK)
         }
     };
@@ -173,9 +165,9 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Quartz>, (this, iid, out): (u32, Va, Va
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32,)) -> Result<Reply, End>)]
-fn add_ref(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (u32,)) -> Result<Reply, End> {
-    let refs = ctx.dll_mut().graphs.add_ref(this, unsupported("IFilterGraph::AddRef", QuartzCase::NotGraph))?;
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
+fn add_ref(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let refs = ctx.dll_mut().graphs.add_ref(this.0, unsupported("IFilterGraph::AddRef", QuartzCase::NotGraph))?;
     Ok(Reply::Return(refs))
 }
 
@@ -188,10 +180,10 @@ fn add_ref(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (u32,)) -> Result<Reply, End>
 /// - 失敗: 変えうる ctx — フィルタグラフを忘れた後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32,)) -> Result<Reply, End>)]
-fn release(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (u32,)) -> Result<Reply, End> {
-    let graph = ctx.dll().graphs.kind(this);
-    match ctx.dll_mut().graphs.release(this).ok_or(unsupported("IFilterGraph::Release", QuartzCase::NotGraph))? {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
+fn release(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let graph = ctx.dll().graphs.kind(this.0);
+    match ctx.dll_mut().graphs.release(this.0).ok_or(unsupported("IFilterGraph::Release", QuartzCase::NotGraph))? {
         Dropped::Left(left) => Ok(Reply::Return(left)),
         Dropped::Last(faces) => {
             if let Some(graph) = graph {

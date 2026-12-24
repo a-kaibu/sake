@@ -1,7 +1,7 @@
 //! 実行の終わり方。ゲストの結果、対応範囲の外、資源の上限、ホストの失敗、ランタイム内部の障害を一つの値へ潰さない。
 
-use sake::end::Broken;
-use sake::host::StorageError;
+use sake_core::end::Broken;
+use sake_core::host::StorageError;
 use sake_process::abort::Abort;
 
 use crate::elf;
@@ -132,8 +132,7 @@ impl From<Abort> for End {
     }
 }
 
-/// # 契約
-/// - 後: 内部の状態の誤り `what` で実行を止める `End`
+/// 内部の状態の誤り `what` で実行を止める `End`。
 pub(crate) const fn state(what: &'static str) -> End {
     End::Aborted(Abort::Broken(Broken::State(what)))
 }

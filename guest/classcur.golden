@@ -1,0 +1,10 @@
+classcur: start
+own hit=0x00000001 message=0x00000200 result=0x00000000 error=0x000004d2 cursor=class
+own hit=0x00000001 message=0x00000201 result=0x00000000 error=0x000004d2 cursor=class
+own hit=0x00000001 message=0x00000000 result=0x00000000 error=0x000004d2 cursor=arrow
+own hit=0x00000000 message=0x00000200 result=0x00000000 error=0x000004d2 cursor=arrow
+none hit=0x00000001 message=0x00000200 result=0x00000000 error=0x000004d2 cursor=same
+none hit=0x00000001 message=0x00000201 result=0x00000000 error=0x000004d2 cursor=same
+none hit=0x00000001 message=0x00000000 result=0x00000000 error=0x000004d2 cursor=arrow
+none hit=0x00000000 message=0x00000200 result=0x00000000 error=0x000004d2 cursor=arrow
+classcur: end

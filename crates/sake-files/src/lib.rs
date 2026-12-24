@@ -6,6 +6,7 @@
 //! | `tree` | ディレクトリの木: 名前をたどる、つなぐ、外す、使われなくなったものを放す |
 //! | `table` | 開いたファイルとパイプと記述子の表 |
 //! | `open` | 開いたものへの操作 (open・read・write・lseek・dup など) |
+//! | `contents` | 記述子に依らずに内容を見る口 (メモリへの対応づけ) |
 //! | `path` | 名前への操作 (stat・mkdir・link・unlink・rename など) |
 //! | `program` | プログラムを実行するためにファイルを引く、動いているプログラム、`/proc` |
 //! | `linux` | 名前への操作のうち、Linux が確かめる順 |
@@ -17,10 +18,11 @@
 //! macOS の規則は、本物の macOS 26 が 14,509 件の操作の列に出した答え (komodaru/kikizake の mac/、tests/macos) と
 //! 全て一致する。Linux の規則は、その場で本物の Linux の tmpfs と比べる (crates/sake-linux/tests)。
 
-// Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (sake-lint の flux-scope)。
+// Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む。
 #[cfg(flux)]
 extern crate flux_core;
 
+mod contents;
 mod directory;
 mod linux;
 mod listing;
@@ -38,6 +40,7 @@ mod times;
 mod touch;
 mod tree;
 
+pub use crate::contents::FileId;
 pub use crate::listing::Listed;
 pub use crate::name::Names;
 pub use crate::open::{Create, LastLink, Open, Whence};

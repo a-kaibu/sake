@@ -2,6 +2,7 @@
 //!
 //! 受ける組と拒む組は実機 (guest/d3d11make.golden) の答え。
 
+use crate::win::args::ComObject;
 use super::Kind as Child;
 use super::resource::{BIND_CONSTANT, BIND_DEPTH, BIND_INDEX, BIND_SHADER, BIND_STREAM, BIND_TARGET, BIND_UNORDERED, BIND_VERTEX, CPU_READ, CPU_WRITE, MISC_CLAMP, MISC_CUBE, MISC_INDIRECT, MISC_MIPS, MISC_RAW, MISC_STRUCTURED, NORMAL, Resource, Shape, Usage};
 use super::store::{Memory, layout};
@@ -65,14 +66,6 @@ pub(super) const BAD: Refused = Refused::Answer(E_INVALIDARG);
 
 impl Refused {
     /// 方法 `api` の答え。
-    ///
-    /// # 契約
-    /// - 拒む: 測っていない組は `End`
-    /// - 後: 拒む答え
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, &str) -> Result<u32, End>)]
     pub(in crate::win) fn code(self, api: &'static str) -> Result<u32, End> {
         match self {
             Refused::Answer(code) => Ok(code),
@@ -101,7 +94,6 @@ impl Access {
     /// - 後: DYNAMIC は書くだけで結び先が要り、描く先にはならない。STAGING は結び先が無く CPU が触る。IMMUTABLE は CPU が触らない。DEFAULT の CPU の触り方は資源の種類が決める @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_usage_pairs)
     ///
     /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-    #[flux_rs::spec(fn(Self) -> Option<Usage>)]
     pub(super) const fn usage(self) -> Option<Usage> {
         let Access { usage, bind, cpu } = self;
         match usage {
@@ -121,7 +113,6 @@ impl Access {
 /// - 後: 定数のバッファは 16 の倍数だけの大きさで他の結び先と組まない。構造の歩幅は STRUCTURED のときだけ残る @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn([u32; _]) -> Result<Resource, Refused>)]
 fn buffer(desc: [u32; 6]) -> Result<Resource, Refused> {
     let [size, usage, bind, cpu, misc, stride] = desc;
     let usage = Access { usage, bind, cpu }.usage().ok_or(BAD)?;
@@ -155,7 +146,6 @@ fn buffer(desc: [u32; 6]) -> Result<Resource, Refused> {
 /// - 後: 0 なら一番長い辺を 1 になるまで半分にした数、他は渡した数 @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_mip_counts)
 ///
 /// 篩型で絞らない: 寸法と数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn([u32; _], u32) -> Option<u32>)]
 pub(super) const fn mips(size: [u32; 3], asked: u32) -> Option<u32> {
     let [width, height, depth] = size;
     let whole = 32u32.saturating_sub((width | height | depth).leading_zeros());
@@ -191,7 +181,6 @@ struct Texels {
 /// - 後: どの結び先にも、形の使い道の旗がある。旗が無くても、B8G8R8X8_TYPELESS と 2D の sRGB の二つの形は順番の無い見え方の、2D の R10G10B10_XR_BIAS_A2 は深さの他の全ての結び先を受ける @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11lines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗と番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Shape, u32, u32) -> bool)]
 fn bound(shape: Shape, format: u32, bind: u32) -> bool {
     let spare = match (shape, format) {
         (_, BGRX_TYPELESS) | (Shape::Plane, RGBA_SRGB | BGRA_SRGB) => BIND_UNORDERED,
@@ -210,7 +199,6 @@ fn bound(shape: Shape, format: u32, bind: u32) -> bool {
 /// - 後: 段の数を数え直した資源 (中身は空) @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn(Shape, Texels, u32) -> Result<Resource, Refused>)]
 fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resource, Refused> {
     let Texels { size, mips: asked, array, format, samples, access, misc } = texels;
     if support(format) & room == 0 {
@@ -252,7 +240,6 @@ fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resource, Refused>
 /// - 後: 幅は 16384、枚は 2048 まで。立方体にはならない @test(sake::guests d3d11lines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn([u32; _]) -> Result<Resource, Refused>)]
 fn linear(desc: [u32; 8]) -> Result<Resource, Refused> {
     let [width, asked, array, format, usage, bind, cpu, misc] = desc;
     if width >= LONGEST || array > MOST_SLICES || misc & MISC_CUBE != 0 {
@@ -270,7 +257,6 @@ fn linear(desc: [u32; 8]) -> Result<Resource, Refused> {
 /// - 後: 立方体は正方形で枚が 6 の倍数、標本の数は形が受けて質が 0 @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn([u32; _]) -> Result<Resource, Refused>)]
 fn plane(desc: [u32; 11]) -> Result<Resource, Refused> {
     let [width, height, asked, array, format, samples, grade, usage, bind, cpu, misc] = desc;
     if width > LONGEST || height > LONGEST {
@@ -293,7 +279,6 @@ fn plane(desc: [u32; 11]) -> Result<Resource, Refused> {
 /// - 後: 1 段・1 枚・標本 1 つの、描く先とシェーダの資源になる DEFAULT のテクスチャ @test(sake::guests d3d11swap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 寸法と番号はどの値でも ([`plane`] が確かめる)
-#[flux_rs::spec(fn([u32; _], u32) -> Result<Resource, Refused>)]
 pub(in crate::win) fn back_buffer([width, height]: [u32; 2], format: u32) -> Result<Resource, Refused> {
     let resource = plane([width, height, 1, 1, format, 1, 0, 0, BIND_SHADER | BIND_TARGET, 0, 0])?;
     let len = total(&resource).filter(|len| *len <= i32::MAX.unsigned_abs()).and_then(|len| usize::try_from(len).ok());
@@ -308,7 +293,6 @@ pub(in crate::win) fn back_buffer([width, height]: [u32; 2], format: u32) -> Res
 /// - 後: 深さの面にはならず、一辺は 2048 まで @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn([u32; _]) -> Result<Resource, Refused>)]
 fn volume(desc: [u32; 9]) -> Result<Resource, Refused> {
     let [width, height, depth, asked, format, usage, bind, cpu, misc] = desc;
     if [width, height, depth].iter().any(|edge| *edge > DEEPEST) || bind & BIND_DEPTH != 0 || misc & MISC_CUBE != 0 {
@@ -320,13 +304,6 @@ fn volume(desc: [u32; 9]) -> Result<Resource, Refused> {
 }
 
 /// 資源の中身のバイト数。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ `None`
-/// - 後: 全ての段と枚を並べたバイト数
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Resource) -> Option<u32>)]
 fn total(resource: &Resource) -> Option<u32> {
     if resource.shape == Shape::Buffer {
         return resource.levels.first().map(|level| level.slice);
@@ -395,22 +372,22 @@ fn initial(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, resource: &Resource, 
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, Result<Resource, Refused>, (u32, u32)) -> Result<Reply, End>)]
-fn finish(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, checked: Result<Resource, Refused>, (data, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, Result<Resource, Refused>, (Va, Va)) -> Result<Reply, End>)]
+fn finish(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, checked: Result<Resource, Refused>, (data, out): (Va, Va)) -> Result<Reply, End> {
     let device = ctx.dll().device(api, this)?.0;
     let resource = match checked {
         Ok(resource) => resource,
-        Err(refused) => return failed(ctx, api, out, refused),
+        Err(refused) => return failed(ctx, api, out.get(), refused),
     };
-    let contents = if data == 0 { None } else { Some(initial(ctx, api, &resource, data)?) };
+    let contents = if data.get() == 0 { None } else { Some(initial(ctx, api, &resource, data.get())?) };
     if contents == Some(None) || (contents.is_none() && resource.usage == Usage::Immutable) || (contents.is_some() && resource.samples > 1) {
-        return failed(ctx, api, out, BAD);
+        return failed(ctx, api, out.get(), BAD);
     }
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(S_FALSE));
     }
     let Some(made) = settle(ctx, device, resource)? else {
-        return failed(ctx, api, out, Refused::Answer(E_OUTOFMEMORY));
+        return failed(ctx, api, out.get(), Refused::Answer(E_OUTOFMEMORY));
     };
     let id = ctx.dll().id(api, made)?;
     for (sub, rows) in contents.flatten().unwrap_or_default().into_iter().enumerate() {
@@ -418,7 +395,7 @@ fn finish(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, checked: Re
         let part = part.ok_or(unsupported(api, D3d11Case::BadPointer))?;
         super::copy::scatter(ctx, id, part, ([0; 3], part.level.size), &rows)?;
     }
-    put(ctx, api, out, &made.to_le_bytes())?;
+    put(ctx, api, out.get(), &made.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -441,14 +418,6 @@ pub(super) fn failed(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, out: u32, r
 }
 
 /// ゲストの説明の語を読む。
-///
-/// # 契約
-/// - 拒む: 読めない番地なら `End`
-/// - 後: NULL は `Ok(None)`、他は `N` 語
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32) -> Result<Option<[u32; N]>, End>)]
 pub(super) fn words<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, desc: u32) -> Result<Option<[u32; N]>, End> {
     if desc == 0 {
@@ -466,11 +435,11 @@ pub(super) fn words<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static s
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateBuffer";
-    let checked = words(ctx, API, desc)?.ok_or(BAD).and_then(buffer);
-    finish(ctx, API, this, checked, (data, out))
+    let checked = words(ctx, API, desc.get())?.ok_or(BAD).and_then(buffer);
+    finish(ctx, API, this.0, checked, (data, out))
 }
 
 /// ID3D11Device::CreateTexture1D。
@@ -482,11 +451,11 @@ pub(super) fn create_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out)
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_texture1d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_texture1d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateTexture1D";
-    let checked = words(ctx, API, desc)?.ok_or(BAD).and_then(linear);
-    finish(ctx, API, this, checked, (data, out))
+    let checked = words(ctx, API, desc.get())?.ok_or(BAD).and_then(linear);
+    finish(ctx, API, this.0, checked, (data, out))
 }
 
 /// ID3D11Device::CreateTexture2D。
@@ -498,11 +467,11 @@ pub(super) fn create_texture1d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, o
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_texture2d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_texture2d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateTexture2D";
-    let checked = words(ctx, API, desc)?.ok_or(BAD).and_then(plane);
-    finish(ctx, API, this, checked, (data, out))
+    let checked = words(ctx, API, desc.get())?.ok_or(BAD).and_then(plane);
+    finish(ctx, API, this.0, checked, (data, out))
 }
 
 /// ID3D11Device::CreateTexture3D。
@@ -514,9 +483,9 @@ pub(super) fn create_texture2d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, o
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_texture3d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_texture3d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateTexture3D";
-    let checked = words(ctx, API, desc)?.ok_or(BAD).and_then(volume);
-    finish(ctx, API, this, checked, (data, out))
+    let checked = words(ctx, API, desc.get())?.ok_or(BAD).and_then(volume);
+    finish(ctx, API, this.0, checked, (data, out))
 }

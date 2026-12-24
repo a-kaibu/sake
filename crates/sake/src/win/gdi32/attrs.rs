@@ -3,6 +3,7 @@
 //!
 //! 属性は値を確かめずに覚え、前の値を返す。NULL の DC は ERROR_INVALID_HANDLE で失敗の値を返す。
 
+use crate::win::args::{Color, Coord, Hdc, Number};
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use super::api::{dc_ref_of, solid_brush};
@@ -72,12 +73,7 @@ enum Point {
     Position,
 }
 
-/// # 契約
-/// - 後: 属性の中の `which` の欄
-/// - 変える: attributes
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+/// 属性の中の `which` の欄。
 #[flux_rs::spec(fn(&mut Attributes, Value) -> &mut u32)]
 const fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
     match which {
@@ -95,7 +91,6 @@ const fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
 /// - 後: `which` の API の答える点 @test(sake::guests dcstate::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄を写すだけ
-#[flux_rs::spec(fn(Attributes, Point) -> [i32; 2])]
 const fn point_of(attributes: Attributes, which: Point) -> [i32; 2] {
     match which {
         Point::BrushOrigin => attributes.brush_origin.told(),
@@ -132,20 +127,12 @@ fn set_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, value]: [u32; 2
 /// - 失敗: 変えうる ctx — `set_value` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn set_bk_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply, End> {
-    set_value(ctx, "SetBkColor", [dc, value], Value::Background, CLR_INVALID)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Color)) -> Result<Reply, End>)]
+fn set_bk_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Color)) -> Result<Reply, End> {
+    set_value(ctx, "SetBkColor", [dc.0, value.0], Value::Background, CLR_INVALID)
 }
 
 /// 値の属性を読んで返す。
-///
-/// # 契約
-/// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で `fail`。他は属性の値。最後のエラーは変えない
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 1], Value, u32) -> Result<Reply, End>)]
 fn get_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc]: [u32; 1], which: Value, fail: u32) -> Result<Reply, End> {
     if dc == 0 {
@@ -155,11 +142,7 @@ fn get_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc]: [u32; 1], whic
     Ok(Reply::Return(*value_of_readonly(&current.attributes, which)))
 }
 
-/// # 契約
-/// - 後: 属性の `which` の値 (読むだけ)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Attributes, Value) -> &u32)]
+/// 属性の `which` の値 (読むだけ)。
 const fn value_of_readonly(attributes: &Attributes, which: Value) -> &u32 {
     match which {
         Value::Background => &attributes.background.0,
@@ -172,76 +155,40 @@ const fn value_of_readonly(attributes: &Attributes, which: Value) -> &u32 {
     }
 }
 
-/// # 契約
-/// - 拒む: `get_value` の拒むもの
-/// - 後: 背景の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `get_value` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_bk_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
-    get_value(ctx, "GetBkColor", [dc], Value::Background, CLR_INVALID)
+/// 背景の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn get_bk_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
+    get_value(ctx, "GetBkColor", [dc.0], Value::Background, CLR_INVALID)
 }
 
-/// # 契約
-/// - 拒む: `get_value` の拒むもの
-/// - 後: 文字の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `get_value` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_text_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
-    get_value(ctx, "GetTextColor", [dc], Value::Text, CLR_INVALID)
+/// 文字の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn get_text_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
+    get_value(ctx, "GetTextColor", [dc.0], Value::Text, CLR_INVALID)
 }
 
-/// # 契約
-/// - 拒む: `get_value` の拒むもの
-/// - 後: 背景の形。NULL の DC は ERROR_INVALID_HANDLE で 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `get_value` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_bk_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
-    get_value(ctx, "GetBkMode", [dc], Value::Mode, 0)
+/// 背景の形。NULL の DC は ERROR_INVALID_HANDLE で 0。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn get_bk_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
+    get_value(ctx, "GetBkMode", [dc.0], Value::Mode, 0)
 }
 
-/// # 契約
-/// - 拒む: `get_value` の拒むもの
-/// - 後: ペンの混ぜ方。NULL の DC は ERROR_INVALID_HANDLE で 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `get_value` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_rop2(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
-    get_value(ctx, "GetROP2", [dc], Value::Rop2, 0)
+/// ペンの混ぜ方。NULL の DC は ERROR_INVALID_HANDLE で 0。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn get_rop2(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
+    get_value(ctx, "GetROP2", [dc.0], Value::Rop2, 0)
 }
 
-/// # 契約
-/// - 拒む: `get_value` の拒むもの
-/// - 後: 伸縮のモード。NULL の DC は ERROR_INVALID_HANDLE で 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `get_value` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_stretch_blt_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
-    get_value(ctx, "GetStretchBltMode", [dc], Value::Stretch, 0)
+/// 伸縮のモード。NULL の DC は ERROR_INVALID_HANDLE で 0。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn get_stretch_blt_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
+    get_value(ctx, "GetStretchBltMode", [dc.0], Value::Stretch, 0)
 }
 
-/// # 契約
-/// - 拒む: `get_value` の拒むもの
-/// - 後: 多角形の塗りの形。NULL の DC は ERROR_INVALID_HANDLE で 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `get_value` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_poly_fill_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
-    get_value(ctx, "GetPolyFillMode", [dc], Value::Polyfill, 0)
+/// 多角形の塗りの形。NULL の DC は ERROR_INVALID_HANDLE で 0。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn get_poly_fill_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
+    get_value(ctx, "GetPolyFillMode", [dc.0], Value::Polyfill, 0)
 }
 
 /// # 契約
@@ -251,9 +198,9 @@ fn get_poly_fill_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply
 /// - 失敗: 変えうる ctx — `set_value` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn set_bk_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply, End> {
-    set_value(ctx, "SetBkMode", [dc, value], Value::Mode, 0)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
+fn set_bk_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Result<Reply, End> {
+    set_value(ctx, "SetBkMode", [dc.0, value.0], Value::Mode, 0)
 }
 
 /// # 契約
@@ -263,9 +210,9 @@ fn set_bk_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Re
 /// - 失敗: 変えうる ctx — `set_value` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn set_stretch_blt_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply, End> {
-    set_value(ctx, "SetStretchBltMode", [dc, value], Value::Stretch, 0)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
+pub(in crate::win) fn set_stretch_blt_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Result<Reply, End> {
+    set_value(ctx, "SetStretchBltMode", [dc.0, value.0], Value::Stretch, 0)
 }
 
 /// # 契約
@@ -275,9 +222,9 @@ pub(in crate::win) fn set_stretch_blt_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, valu
 /// - 失敗: 変えうる ctx — `set_value` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn set_poly_fill_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply, End> {
-    set_value(ctx, "SetPolyFillMode", [dc, value], Value::Polyfill, 0)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
+fn set_poly_fill_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Result<Reply, End> {
+    set_value(ctx, "SetPolyFillMode", [dc.0, value.0], Value::Polyfill, 0)
 }
 
 /// # 契約
@@ -287,9 +234,9 @@ fn set_poly_fill_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Re
 /// - 失敗: 変えうる ctx — `set_value` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn set_rop2(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply, End> {
-    set_value(ctx, "SetROP2", [dc, value], Value::Rop2, 0)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
+fn set_rop2(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Result<Reply, End> {
+    set_value(ctx, "SetROP2", [dc.0, value.0], Value::Rop2, 0)
 }
 
 /// # 契約
@@ -299,9 +246,9 @@ fn set_rop2(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply
 /// - 失敗: 変えうる ctx — `set_value` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn set_text_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply, End> {
-    set_value(ctx, "SetTextColor", [dc, value], Value::Text, CLR_INVALID)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Color)) -> Result<Reply, End>)]
+fn set_text_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Color)) -> Result<Reply, End> {
+    set_value(ctx, "SetTextColor", [dc.0, value.0], Value::Text, CLR_INVALID)
 }
 
 /// 点の属性を (`x`, `y`) にし、`old` が NULL でなければ前の点を書く。
@@ -357,11 +304,7 @@ fn get_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, out]: [u32; 2],
     Ok(ctx.write_or_raise(Va::new(out), &point_bytes(point))?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
-/// # 契約
-/// - 後: POINT の 8 バイト
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn([i32; 2]) -> [u8; 8])]
+/// POINT の 8 バイト。
 pub(super) const fn point_bytes([x, y]: [i32; 2]) -> [u8; 8] {
     let [x0, x1, x2, x3] = x.to_le_bytes();
     let [y0, y1, y2, y3] = y.to_le_bytes();
@@ -375,9 +318,9 @@ pub(super) const fn point_bytes([x, y]: [i32; 2]) -> [u8; 8] {
 /// - 失敗: 変えうる ctx — `set_point` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    set_point(ctx, "SetBrushOrgEx", [dc, x, y, old], Point::BrushOrigin)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va)) -> Result<Reply, End>)]
+fn set_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
+    set_point(ctx, "SetBrushOrgEx", [dc.0, x.0.cast_unsigned(), y.0.cast_unsigned(), old.get()], Point::BrushOrigin)
 }
 
 /// # 契約
@@ -387,9 +330,9 @@ fn set_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (u32, u32, u32,
 /// - 失敗: 変えうる ctx — `get_point` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn get_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Result<Reply, End> {
-    get_point(ctx, "GetBrushOrgEx", [dc, out], Point::BrushOrigin)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
+fn get_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<Reply, End> {
+    get_point(ctx, "GetBrushOrgEx", [dc.0, out.get()], Point::BrushOrigin)
 }
 
 /// # 契約
@@ -399,9 +342,9 @@ fn get_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Result
 /// - 失敗: 変えうる ctx — `set_point` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn move_to_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    set_point(ctx, "MoveToEx", [dc, x, y, old], Point::Position)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va)) -> Result<Reply, End>)]
+fn move_to_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
+    set_point(ctx, "MoveToEx", [dc.0, x.0.cast_unsigned(), y.0.cast_unsigned(), old.get()], Point::Position)
 }
 
 /// # 契約
@@ -411,9 +354,9 @@ fn move_to_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (u32, u32, u32, u32))
 /// - 失敗: 変えうる ctx — `get_point` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn get_current_position_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Result<Reply, End> {
-    get_point(ctx, "GetCurrentPositionEx", [dc, out], Point::Position)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
+fn get_current_position_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<Reply, End> {
+    get_point(ctx, "GetCurrentPositionEx", [dc.0, out.get()], Point::Position)
 }
 
 /// # 契約
@@ -423,10 +366,10 @@ fn get_current_position_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) ->
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn create_brush_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (brush,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
+fn create_brush_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (brush,): (Va,)) -> Result<Reply, End> {
     const API: &str = "CreateBrushIndirect";
-    let [style, color, _] = match ctx.read_or_raise::<[u32; 3]>(Va::new(brush))? {
+    let [style, color, _] = match ctx.read_or_raise::<[u32; 3]>(brush)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
@@ -444,9 +387,9 @@ fn create_brush_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (brush,): (u32,)) -> Result
 /// - 失敗: 変えうる ctx — `set_value` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn set_text_align(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply, End> {
-    set_value(ctx, "SetTextAlign", [dc, value], Value::Align, 0xFFFF_FFFF)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
+fn set_text_align(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Result<Reply, End> {
+    set_value(ctx, "SetTextAlign", [dc.0, value.0], Value::Align, 0xFFFF_FFFF)
 }
 
 /// # 契約
@@ -456,9 +399,9 @@ fn set_text_align(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result
 /// - 失敗: 変えうる ctx — `get_value` に従う
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_text_align(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
-    get_value(ctx, "GetTextAlign", [dc], Value::Align, 0xFFFF_FFFF)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn get_text_align(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
+    get_value(ctx, "GetTextAlign", [dc.0], Value::Align, 0xFFFF_FFFF)
 }
 
 /// # 契約
@@ -468,16 +411,16 @@ fn get_text_align(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, En
 /// - 失敗: 変えうる ctx — `set_value` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn set_text_character_extra(ctx: &mut Ctx<'_, '_, Gdi>, (dc, extra): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
+fn set_text_character_extra(ctx: &mut Ctx<'_, '_, Gdi>, (dc, extra): (Hdc, Number)) -> Result<Reply, End> {
     const API: &str = "SetTextCharacterExtra";
-    if dc == 0 {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0x8000_0000);
     }
-    dc_ref_of(ctx.dll(), API, dc)?;
-    let current = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    dc_ref_of(ctx.dll(), API, dc.0)?;
+    let current = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?;
     let previous = current.attributes.extra;
-    current.attributes.extra = i32::from_le_bytes(extra.to_le_bytes());
+    current.attributes.extra = i32::from_le_bytes(extra.0.to_le_bytes());
     Ok(Reply::Return(u32::from_le_bytes(previous.to_le_bytes())))
 }
 
@@ -488,13 +431,13 @@ fn set_text_character_extra(ctx: &mut Ctx<'_, '_, Gdi>, (dc, extra): (u32, u32))
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_text_character_extra(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn get_text_character_extra(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "GetTextCharacterExtra";
-    if dc == 0 {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0x8000_0000);
     }
-    let current = dc_ref_of(ctx.dll(), API, dc)?;
+    let current = dc_ref_of(ctx.dll(), API, dc.0)?;
     Ok(Reply::Return(u32::from_le_bytes(current.attributes.extra.to_le_bytes())))
 }
 
@@ -505,19 +448,19 @@ fn get_text_character_extra(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn set_arc_direction(ctx: &mut Ctx<'_, '_, Gdi>, (dc, dir): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
+fn set_arc_direction(ctx: &mut Ctx<'_, '_, Gdi>, (dc, dir): (Hdc, Number)) -> Result<Reply, End> {
     const API: &str = "SetArcDirection";
-    if dc == 0 {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    dc_ref_of(ctx.dll(), API, dc)?;
-    if dir != 1 && dir != 2 {
+    dc_ref_of(ctx.dll(), API, dc.0)?;
+    if dir.0 != 1 && dir.0 != 2 {
         return Ok(Reply::Return(0));
     }
-    let current = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let current = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?;
     let previous = current.attributes.arc_direction;
-    current.attributes.arc_direction = dir;
+    current.attributes.arc_direction = dir.0;
     Ok(Reply::Return(previous))
 }
 
@@ -528,13 +471,13 @@ fn set_arc_direction(ctx: &mut Ctx<'_, '_, Gdi>, (dc, dir): (u32, u32)) -> Resul
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_arc_direction(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn get_arc_direction(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "GetArcDirection";
-    if dc == 0 {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    let current = dc_ref_of(ctx.dll(), API, dc)?;
+    let current = dc_ref_of(ctx.dll(), API, dc.0)?;
     Ok(Reply::Return(current.attributes.arc_direction))
 }
 
@@ -545,12 +488,12 @@ fn get_arc_direction(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply,
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn unrealize_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Reply, End> {
-    if object == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hgdi,)) -> Result<Reply, End>)]
+fn unrealize_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Reply, End> {
+    if object.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    match ctx.dll().get(Hgdi(object)) {
+    match ctx.dll().get(Hgdi(object.0)) {
         Some(Object::Brush(_)) => Ok(Reply::Return(TRUE)),
         Some(Object::Pen(..)) => Ok(Reply::Return(FALSE)),
         Some(Object::Bitmap(..) | Object::Palette(_) | Object::Font(..) | Object::ColorSpace(..) | Object::Dc(_) | Object::Region(_)) | None => Err(unsupported("UnrealizeObject", Gdi32Case::NotBrushOrPen)),
@@ -568,13 +511,13 @@ fn unrealize_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Rep
 /// - 失敗: 変えうる ctx — なし (unsupported は変えない)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn save_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn save_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "SaveDC";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    let depth = ctx.dll_mut().save_dc(Hgdi(dc)).ok_or(unsupported(API, Gdi32Case::NotDc))?;
+    let depth = ctx.dll_mut().save_dc(Hgdi(dc.0)).ok_or(unsupported(API, Gdi32Case::NotDc))?;
     Ok(Reply::Return(depth))
 }
 
@@ -591,14 +534,14 @@ fn save_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — なし (unsupported は変えない)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn restore_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, level): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
+fn restore_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, level): (Hdc, Number)) -> Result<Reply, End> {
     const API: &str = "RestoreDC";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let level = i32::from_le_bytes(level.to_le_bytes());
-    let restored = ctx.dll_mut().restore_dc(Hgdi(dc), level).ok_or(unsupported(API, Gdi32Case::NotDc))?;
+    let level = i32::from_le_bytes(level.0.to_le_bytes());
+    let restored = ctx.dll_mut().restore_dc(Hgdi(dc.0), level).ok_or(unsupported(API, Gdi32Case::NotDc))?;
     Ok(Reply::Return(if restored { TRUE } else { FALSE }))
 }
 
@@ -623,7 +566,6 @@ pub enum MapStep {
 /// - 後: 1 は `Text`、0 と 9 以上は `OutOfRange` @kani(gdi_map_mode_step)
 ///
 /// 篩型で絞らない: 形はどの値でも (範囲で分けるだけ)
-#[flux_rs::spec(fn(u32) -> Result<MapStep, Gdi32Case>)]
 pub const fn map_mode_step(mode: u32) -> Result<MapStep, Gdi32Case> {
     if mode == MM_TEXT {
         Ok(MapStep::Text)
@@ -641,14 +583,14 @@ pub const fn map_mode_step(mode: u32) -> Result<MapStep, Gdi32Case> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn set_map_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
+fn set_map_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (Hdc, Number)) -> Result<Reply, End> {
     const API: &str = "SetMapMode";
-    if dc == 0 {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    dc_ref_of(ctx.dll(), API, dc)?;
-    match map_mode_step(mode).map_err(|case| unsupported(API, case))? {
+    dc_ref_of(ctx.dll(), API, dc.0)?;
+    match map_mode_step(mode.0).map_err(|case| unsupported(API, case))? {
         MapStep::Text => Ok(Reply::Return(MM_TEXT)),
         MapStep::OutOfRange => Ok(Reply::Return(0)),
     }
@@ -661,12 +603,12 @@ fn set_map_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (u32, u32)) -> Result<Re
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn get_map_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn get_map_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "GetMapMode";
-    if dc == 0 {
+    if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    dc_ref_of(ctx.dll(), API, dc)?;
+    dc_ref_of(ctx.dll(), API, dc.0)?;
     Ok(Reply::Return(MM_TEXT))
 }

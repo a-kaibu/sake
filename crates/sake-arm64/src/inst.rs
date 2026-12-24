@@ -100,7 +100,6 @@ impl MemSize {
     ///
     /// # 契約
     /// - 後: 同じバイト数の [`Span`] @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
-    #[flux_rs::spec(fn(Self) -> Span)]
     #[must_use]
     pub const fn span(self) -> Span {
         match self {

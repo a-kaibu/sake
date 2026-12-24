@@ -2,13 +2,13 @@
 //!
 //! 引数・名前・同じ名前の二つ目以降の答えは Windows 実機 guest/npname.golden、つながりは guest/npstate.golden。
 
+use crate::win::args::{DataLength, Flags, Millis, Number};
 use super::link::{Link, Mode, Stage};
 use super::names::{Place, place};
 use super::{EndKey, Family, LinkKey, Pipes, Rights};
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::host::FoldedPath;
-use crate::run::CodePage;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Kernel32Case;
@@ -16,6 +16,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
 use crate::win::handles::Object;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::names::{NamePage, name_page};
 use crate::win::kernel32::path::{MAX_PATH_CHARS, PathError, decode};
 use crate::win::{Reply, state};
 
@@ -56,7 +57,6 @@ const LOCAL: u32 = 8;
 /// - 後: 向きが無いか、知らないビットか、バイトのパイプのメッセージの読み方か、1 から 255 の外の数なら ERROR_INVALID_PARAMETER、ACCESS_SYSTEM_SECURITY なら ERROR_PRIVILEGE_NOT_HELD @kani(named_pipe_arguments) @test(sake::guests npname::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<WinError>)]
 const fn refused(open: u32, mode: u32, most: u32) -> Option<WinError> {
     let unknown = open & !(DUPLEX | FIRST | WRITE_DAC | SYSTEM_SECURITY | OVERLAPPED | WRITE_THROUGH) != 0 || mode & !(NOWAIT | READ_MESSAGE | MESSAGE | LOCAL) != 0;
     if unknown || open & DUPLEX == 0 || mode & (MESSAGE | READ_MESSAGE) == READ_MESSAGE || most == 0 || most > 255 {
@@ -72,7 +72,6 @@ const fn refused(open: u32, mode: u32, most: u32) -> Option<WinError> {
 ///
 /// # 契約
 /// - 後: `inward` なら READ と READ_ATTRIBUTES、`outward` なら WRITE と WRITE_ATTRIBUTES @kani(named_pipe_rights) @test(sake::guests npstate::the_default_host_matches_windows)
-#[flux_rs::sig(fn(bool, bool) -> Rights)]
 const fn served(inward: bool, outward: bool) -> Rights {
     let read = if inward { Rights::READ.with(Rights::READ_ATTRIBUTES) } else { Rights(0) };
     let write = if outward { Rights::WRITE.with(Rights::WRITE_ATTRIBUTES) } else { Rights(0) };
@@ -95,7 +94,6 @@ const MEASURED_ACCESS: u32 = 0xF200_0000 | 0x001F_01FF;
 /// - 後: GENERIC_* を開いた権利。READ_ATTRIBUTES はいつも得る @kani(named_pipe_rights) @test(sake::guests npstate::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Option<Rights>)]
 const fn asked(access: u32) -> Option<Rights> {
     if access & !MEASURED_ACCESS != 0 {
         return None;
@@ -117,7 +115,6 @@ const fn asked(access: u32) -> Option<Rights> {
 /// - 後: OPEN_ALWAYS なら ERROR_ALREADY_EXISTS、他は 0 @kani(named_pipe_rights) @test(sake::guests npstate::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 開き方はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<WinError>)]
 const fn opened(how: u32) -> Option<WinError> {
     match how {
         1..=3 => Some(WinError::SUCCESS),
@@ -177,63 +174,62 @@ impl Pipes {
 /// - 順序: 引数 → 名前 → 数 → 向き
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, [u32; 8]) -> Result<Reply, End>)]
-fn create_named_pipe_a(ctx: &mut Ctx<'_, '_, Kernel32>, [name, open, mode, most, out_size, in_size, _timeout, security]: [u32; 8]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags, Flags, Number, DataLength, DataLength, Millis, Va)) -> Result<Reply, End>)]
+fn create_named_pipe_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, open, mode, most, out_size, in_size, _timeout, security): (Va, Flags, Flags, Number, DataLength, DataLength, Millis, Va)) -> Result<Reply, End> {
     const API: &str = "CreateNamedPipeA";
-    if let Some(error) = refused(open, mode, most) {
+    if let Some(error) = refused(open.0, mode.0, most.0) {
         return ctx.fail(error, INVALID_HANDLE_VALUE);
     }
-    let inherit = security != 0 && crate::win::security::attributes(ctx.process(), ctx.env(), API, security)?;
-    if name == 0 {
+    let inherit = security.get() != 0 && crate::win::security::attributes(ctx.process(), ctx.env(), API, security.get())?;
+    if name.get() == 0 {
         return ctx.fail(WinError::PATH_NOT_FOUND, INVALID_HANDLE_VALUE);
     }
     let at = ctx.at();
-    let bytes = match abi::read_name(ctx.process(), ctx.env(), Va::new(name), LONGEST_MEASURED, unsupported(API, Kernel32Case::NameOverMaxPath)).or_raise(at)? {
+    let bytes = match abi::read_name(ctx.process(), ctx.env(), name, LONGEST_MEASURED, unsupported(API, Kernel32Case::NameOverMaxPath)).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
     if bytes.is_empty() || bytes.len() > MAX_PATH_CHARS {
         return ctx.fail(WinError::PATH_NOT_FOUND, INVALID_HANDLE_VALUE);
     }
-    let name = match placed(&bytes, ctx.core().code_page).map_err(|case| unsupported(API, case))? {
+    let name = match placed(&bytes, name_page(ctx)).map_err(|case| unsupported(API, case))? {
         Place::Pipe(name) => name,
         Place::Host(_) | Place::Root | Place::Elsewhere => return ctx.fail(WinError::INVALID_NAME, INVALID_HANDLE_VALUE),
         Place::Device(true) => return ctx.fail(WinError::PATH_NOT_FOUND, INVALID_HANDLE_VALUE),
         Place::Device(false) => return ctx.fail(WinError::FILE_NOT_FOUND, INVALID_HANDLE_VALUE),
     };
-    let ways = (open & 1 != 0, open & 2 != 0);
-    let before = match ctx.dll().pipes.room_for(&name, open & FIRST != 0, ways)? {
+    let ways = (open.0 & 1 != 0, open.0 & 2 != 0);
+    let before = match ctx.dll().pipes.room_for(&name, open.0 & FIRST != 0, ways)? {
         Ok(before) => before,
         Err(error) => return ctx.fail(error, INVALID_HANDLE_VALUE),
     };
-    if open & OVERLAPPED != 0 {
+    if open.0 & OVERLAPPED != 0 {
         return Err(unsupported(API, Kernel32Case::OverlappedPipe));
     }
-    let message = mode & MESSAGE != 0;
+    let message = mode.0 & MESSAGE != 0;
     let pipes = &mut ctx.dll_mut().pipes;
     let family = match before {
         // 測ったのは、メッセージのパイプの名前にバイトのパイプを足すこと。
         Some(family) if message && !family.message => return Err(unsupported(API, Kernel32Case::MessagePipeAfterBytes)),
         Some(family) => family,
-        None => Family { number: pipes.fresh(), message, local: mode & LOCAL != 0, inward: ways.0, outward: ways.1, most },
+        None => Family { number: pipes.fresh(), message, local: mode.0 & LOCAL != 0, inward: ways.0, outward: ways.1, most: most.0 },
     };
-    let way = Mode { message: mode & READ_MESSAGE != 0, nowait: mode & NOWAIT != 0 };
-    let link = Link::new(family.message, [host_len(in_size), host_len(out_size)], way, true);
-    let end = pipes.serve(link, family, Some(name), [out_size, in_size], served(ways.0, ways.1));
+    let way = Mode { message: mode.0 & READ_MESSAGE != 0, nowait: mode.0 & NOWAIT != 0 };
+    let link = Link::new(family.message, [host_len(in_size.0), host_len(out_size.0)], way, true);
+    let end = pipes.serve(link, family, Some(name), [out_size.0, in_size.0], served(ways.0, ways.1));
     let error = if before.is_some() { WinError::ALREADY_EXISTS } else { WinError::SUCCESS };
     given(ctx, end, inherit, error)
 }
 
-/// ANSI の名前 `bytes` の指す所。
+/// 受け取る名前のコードページ `page` の名前 `bytes` の指す所。
 ///
 /// # 契約
 /// - 拒む: 文字にできない名前と [`place`] の拒む名前
 /// - 後: [`place`] の答え @test(sake::guests npname::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどのバイト列でも (読み取るだけ)
-#[flux_rs::spec(fn(&[u8], CodePage) -> Result<Place, Kernel32Case>)]
-fn placed(bytes: &[u8], code_page: CodePage) -> Result<Place, Kernel32Case> {
-    match decode(bytes, code_page).and_then(|units| place(&units)) {
+fn placed(bytes: &[u8], page: NamePage) -> Result<Place, Kernel32Case> {
+    match decode(bytes, page).and_then(|units| place(&units)) {
         Ok(place) => Ok(place),
         Err(PathError::Unsupported(case)) => Err(case),
         Err(PathError::Guest(_)) => Ok(Place::Elsewhere),
@@ -278,7 +274,7 @@ pub(in crate::win::kernel32) fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'sta
         Ok(bytes) => bytes,
         Err(reply) => return Ok(Some(reply)),
     };
-    let name = match placed(&bytes, ctx.core().code_page) {
+    let name = match placed(&bytes, name_page(ctx)) {
         Ok(Place::Pipe(name) | Place::Host(name)) => name,
         Ok(Place::Root | Place::Device(_) | Place::Elsewhere) | Err(_) => return Ok(None),
     };

@@ -2,10 +2,12 @@
 //!
 //! Windows 実機 (guest/syncex.golden) で測った規則:
 //! - 新しく作るときは、どの権利を求めても作れ、ハンドルは種類の全ての権利との共通部分だけを持つ。
-//! - 在るものを開くか作り直すときは、監査の権利 (ACCESS_SYSTEM_SECURITY) は ERROR_PRIVILEGE_NOT_HELD、写した権利が空か種類の外なら
-//!   ERROR_ACCESS_DENIED。
+//! - 在るものを開くか作り直すときは、写した権利が空か種類の外なら ERROR_ACCESS_DENIED。
+//! - 監査の権利 (ACCESS_SYSTEM_SECURITY) は ERROR_PRIVILEGE_NOT_HELD。名前を渡して作るときは名前の誤りと種類の違いより先に、開くときは種類の
+//!   違いより後に断る。
 //! - まとめた権利 (GENERIC_*) は種類ごとの権利に写し、MAXIMUM_ALLOWED は全ての権利になる。
 
+use crate::win::args::AccessMask;
 use crate::win::error::WinError;
 
 /// 待ち合わせのオブジェクトの種類。
@@ -60,7 +62,6 @@ impl Kind {
     /// - 後: まとめた権利のビットは消え、GENERIC_READ は問う、GENERIC_WRITE は変える、GENERIC_EXECUTE は待つ権利、GENERIC_ALL と MAXIMUM_ALLOWED は全ての権利になる。他のビットは残る @kani(sync_rights_created) @test(sake::guests syncex::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 権利はゲストの値で、u32 の全ての値をとる
-    #[flux_rs::sig(fn(Self, u32) -> u32)]
     const fn mapped(self, asked: u32) -> u32 {
         let mut rights = asked & !MAPPED;
         if asked & (GENERIC_ALL | MAXIMUM_ALLOWED) != 0 {
@@ -87,34 +88,42 @@ impl Kind {
 pub struct Rights(u32);
 
 impl Rights {
-    /// 権利 `asked` を求めて種類 `kind` のものを新しく作ったハンドルの権利。`named` は名前のあるもの。
+    /// 作る関数で、名前を渡したか (`given`) に応じて監査の権利を求めてよいか。
     ///
     /// # 契約
-    /// - 拒む: 名前のあるものへの監査の権利は ERROR_PRIVILEGE_NOT_HELD (名前の無いものは断らず、その権利を持たないハンドルになる)
+    /// - 拒む: 名前を渡して監査の権利を求めれば ERROR_PRIVILEGE_NOT_HELD
+    /// - 後: 他は `()` (名前を渡さなければ断らず、その権利を持たないハンドルになる) @kani(sync_rights_created) @test(sake::guests syncex::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 権利はゲストの値で、u32 の全ての値をとる
+    pub(super) const fn auditable(asked: AccessMask, given: bool) -> Result<(), WinError> {
+        if given && asked.0 & SYSTEM_SECURITY != 0 { Err(WinError::PRIVILEGE_NOT_HELD) } else { Ok(()) }
+    }
+
+    /// 権利 `asked` を求めて種類 `kind` のものを新しく作ったハンドルの権利。
+    ///
+    /// # 契約
     /// - 後: 写した権利と種類の全ての権利の共通部分 (空でもよい) @kani(sync_rights_created) @test(sake::guests syncex::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 権利はゲストの値で、u32 の全ての値をとる
-    #[flux_rs::sig(fn(Kind, u32, bool) -> Result<Rights, WinError>)]
-    pub(super) const fn created(kind: Kind, asked: u32, named: bool) -> Result<Rights, WinError> {
-        if named && asked & SYSTEM_SECURITY != 0 { Err(WinError::PRIVILEGE_NOT_HELD) } else { Ok(Rights(kind.mapped(asked) & kind.all())) }
+    pub(super) const fn created(kind: Kind, asked: AccessMask) -> Rights {
+        Rights(kind.mapped(asked.0) & kind.all())
     }
 
     /// 権利 `asked` を求めて、種類 `kind` のものとして在る種類 `found` (写像なら None) のものを開いたハンドルの権利。
     ///
     /// # 契約
-    /// - 拒む: 監査の権利は (種類の違いより先に) ERROR_PRIVILEGE_NOT_HELD、別の種類は ERROR_INVALID_HANDLE、写した権利が空か種類の外のビットがあれば ERROR_ACCESS_DENIED
+    /// - 拒む: 別の種類は ERROR_INVALID_HANDLE、監査の権利は (種類の違いより後に) ERROR_PRIVILEGE_NOT_HELD、写した権利が空か種類の外のビットがあれば ERROR_ACCESS_DENIED
     /// - 後: 写した権利 (空でなく、種類の全ての権利の中) @kani(sync_rights_opened) @test(sake::guests syncex::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 権利はゲストの値で、u32 の全ての値をとる
-    #[flux_rs::sig(fn(Kind, Option<Kind>, u32) -> Result<Rights, WinError>)]
-    pub(super) fn opened(kind: Kind, found: Option<Kind>, asked: u32) -> Result<Rights, WinError> {
-        if asked & SYSTEM_SECURITY != 0 {
-            return Err(WinError::PRIVILEGE_NOT_HELD);
-        }
+    pub(super) fn opened(kind: Kind, found: Option<Kind>, asked: AccessMask) -> Result<Rights, WinError> {
         if found != Some(kind) {
             return Err(WinError::INVALID_HANDLE);
         }
-        let rights = kind.mapped(asked);
+        if asked.0 & SYSTEM_SECURITY != 0 {
+            return Err(WinError::PRIVILEGE_NOT_HELD);
+        }
+        let rights = kind.mapped(asked.0);
         if rights == 0 || rights & !kind.all() != 0 { Err(WinError::ACCESS_DENIED) } else { Ok(Rights(rights)) }
     }
 

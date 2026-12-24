@@ -2,19 +2,20 @@
 //!
 //! 入れ物の確かめ方は [`super::container`]、部品の選び方は [`super::part`] にあり、ここは引数の確かめの順と結果の ID3DBlob を扱う。
 
+use crate::win::args::{DataLength, Flags, Number};
 use kome::Resource;
 
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
-use crate::win::abi::{self, Guest as _};
 use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 use crate::win::dxbc::assemble;
 use crate::win::error::WinError;
 use crate::win::ole32::com::S_OK;
 
-use super::container::{Chunk, Container, open};
+use sake_shader::container::{Chunk, Container};
+use super::container::{content, open};
 use super::part::{Part, Tag, part, settable, stripped};
 use super::{D3dcompiler, blob};
 
@@ -69,7 +70,7 @@ pub(super) fn give(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, bytes: &[u8]) ->
 fn give_container(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, from: &Container, chunks: &[Chunk], added: Option<(Tag, Vec<u8>)>, out: Va) -> Result<Reply, End> {
     let mut contents = Vec::new();
     for chunk in chunks {
-        match from.content(ctx, api, *chunk)? {
+        match content(from, ctx, api, *chunk)? {
             Ok(content) => contents.push((chunk.tag, content)),
             Err(reply) => return Ok(reply),
         }
@@ -89,20 +90,20 @@ fn give_container(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, from: &
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, &str, (Va, u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn take_part(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, (data, size, number, flags, out): (Va, u32, u32, u32, Va)) -> Result<Reply, End> {
-    if out.get() == 0 || flags != 0 {
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, &str, (Va, DataLength, Number, Flags, Va)) -> Result<Reply, End>)]
+fn take_part(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, (data, size, number, flags, out): (Va, DataLength, Number, Flags, Va)) -> Result<Reply, End> {
+    if out.get() == 0 || flags.0 != 0 {
         return Ok(Reply::Return(INVALID_CALL));
     }
-    let container = match open(ctx, data, size)? {
+    let container = match open(ctx, data, size.0)? {
         Ok(container) => container,
         Err(reply) => return Ok(reply),
     };
-    match part(number) {
+    match part(number.0) {
         None => Ok(Reply::Return(INVALID_CALL)),
         Some(Part::Raw(tag)) => {
             let Some(chunk) = container.find(&[tag]) else { return Ok(Reply::Return(E_FAIL)) };
-            match container.content(ctx, api, chunk)? {
+            match content(&container, ctx, api, chunk)? {
                 Ok(content) => give(ctx, out, &content),
                 Err(reply) => Ok(reply),
             }
@@ -122,7 +123,6 @@ fn take_part(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, (data, size,
 /// - 後: NULL の出力先は D3DERR_INVALIDCALL、オブジェクトの頭を足して 32 ビットをあふれる大きさは E_OUTOFMEMORY、他は `None` @test(sake::guests d3dparts::the_default_host_matches_windows) @kani(d3dcompiler_blob_refusals)
 ///
 /// 篩型で絞らない: 大きさも出力先もどの値でも
-#[flux_rs::spec(fn(u32, Va) -> Option<u32>)]
 pub(super) const fn blob_refused(size: u32, out: Va) -> Option<u32> {
     if out.get() == 0 {
         return Some(INVALID_CALL);
@@ -142,12 +142,12 @@ pub(super) const fn blob_refused(size: u32, out: Va) -> Option<u32> {
 /// - 失敗: 変えうる ctx — 区画を作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va)) -> Result<Reply, End>)]
-fn create_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (size, out): (u32, Va)) -> Result<Reply, End> {
-    if let Some(refused) = blob_refused(size, out) {
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (DataLength, Va)) -> Result<Reply, End>)]
+fn create_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (size, out): (DataLength, Va)) -> Result<Reply, End> {
+    if let Some(refused) = blob_refused(size.0, out) {
         return Ok(Reply::Return(refused));
     }
-    let Some((addr, _)) = blob::create(ctx, size)? else {
+    let Some((addr, _)) = blob::create(ctx, size.0)? else {
         return ctx.fail(WinError::NOT_ENOUGH_MEMORY, E_OUTOFMEMORY);
     };
     Ok(match ctx.write_or_raise(out, &addr.to_le_bytes())? {
@@ -165,8 +165,8 @@ fn create_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (size, out): (u32, Va)) -> Re
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn get_blob_part(ctx: &mut Ctx<'_, '_, D3dcompiler>, args: (Va, u32, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, DataLength, Number, Flags, Va)) -> Result<Reply, End>)]
+fn get_blob_part(ctx: &mut Ctx<'_, '_, D3dcompiler>, args: (Va, DataLength, Number, Flags, Va)) -> Result<Reply, End> {
     take_part(ctx, "D3DGetBlobPart", args)
 }
 
@@ -179,9 +179,9 @@ fn get_blob_part(ctx: &mut Ctx<'_, '_, D3dcompiler>, args: (Va, u32, u32, u32, V
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, u32, Va)) -> Result<Reply, End>)]
-fn get_debug_info(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, out): (Va, u32, Va)) -> Result<Reply, End> {
-    take_part(ctx, "D3DGetDebugInfo", (data, size, 5, 0, out))
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, DataLength, Va)) -> Result<Reply, End>)]
+fn get_debug_info(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, out): (Va, DataLength, Va)) -> Result<Reply, End> {
+    take_part(ctx, "D3DGetDebugInfo", (data, size, Number(5), Flags(0), out))
 }
 
 /// D3DGetInputAndOutputSignatureBlob — 入力と出力の並びの入れ物。
@@ -193,9 +193,9 @@ fn get_debug_info(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, out): (Va, u3
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, u32, Va)) -> Result<Reply, End>)]
-fn get_input_and_output_signature_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, out): (Va, u32, Va)) -> Result<Reply, End> {
-    take_part(ctx, "D3DGetInputAndOutputSignatureBlob", (data, size, 2, 0, out))
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, DataLength, Va)) -> Result<Reply, End>)]
+fn get_input_and_output_signature_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, out): (Va, DataLength, Va)) -> Result<Reply, End> {
+    take_part(ctx, "D3DGetInputAndOutputSignatureBlob", (data, size, Number(2), Flags(0), out))
 }
 
 /// D3DGetInputSignatureBlob — 入力の並びの入れ物。
@@ -207,9 +207,9 @@ fn get_input_and_output_signature_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, u32, Va)) -> Result<Reply, End>)]
-fn get_input_signature_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, out): (Va, u32, Va)) -> Result<Reply, End> {
-    take_part(ctx, "D3DGetInputSignatureBlob", (data, size, 0, 0, out))
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, DataLength, Va)) -> Result<Reply, End>)]
+fn get_input_signature_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, out): (Va, DataLength, Va)) -> Result<Reply, End> {
+    take_part(ctx, "D3DGetInputSignatureBlob", (data, size, Number(0), Flags(0), out))
 }
 
 /// D3DGetOutputSignatureBlob — 出力の並びの入れ物。
@@ -221,9 +221,9 @@ fn get_input_signature_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, out
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, u32, Va)) -> Result<Reply, End>)]
-fn get_output_signature_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, out): (Va, u32, Va)) -> Result<Reply, End> {
-    take_part(ctx, "D3DGetOutputSignatureBlob", (data, size, 1, 0, out))
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, DataLength, Va)) -> Result<Reply, End>)]
+fn get_output_signature_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, out): (Va, DataLength, Va)) -> Result<Reply, End> {
+    take_part(ctx, "D3DGetOutputSignatureBlob", (data, size, Number(1), Flags(0), out))
 }
 
 /// D3DSetBlobPart — 自分の情報 (PRIV) かデバッグの名前 (ILDN) を置いた入れ物を作る。
@@ -235,17 +235,17 @@ fn get_output_signature_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, ou
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, u32, u32, u32, Va, u32, Va)) -> Result<Reply, End>)]
-fn set_blob_part(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, number, flags, content, length, out): (Va, u32, u32, u32, Va, u32, Va)) -> Result<Reply, End> {
-    let Some(tag) = settable(number) else { return Ok(Reply::Return(INVALID_CALL)) };
-    if out.get() == 0 || flags != 0 || content.get() == 0 || length == 0 {
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, DataLength, Number, Flags, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn set_blob_part(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, number, flags, content, length, out): (Va, DataLength, Number, Flags, Va, DataLength, Va)) -> Result<Reply, End> {
+    let Some(tag) = settable(number.0) else { return Ok(Reply::Return(INVALID_CALL)) };
+    if out.get() == 0 || flags.0 != 0 || content.get() == 0 || length.0 == 0 {
         return Ok(Reply::Return(INVALID_CALL));
     }
-    let container = match open(ctx, data, size)? {
+    let container = match open(ctx, data, size.0)? {
         Ok(container) => container,
         Err(reply) => return Ok(reply),
     };
-    let added = match abi::read_vec(ctx.process(), ctx.env(), content, host_len(length)).or_raise(ctx.at())? {
+    let added = match ctx.read_vec_or_raise(content, host_len(length.0))? {
         Ok(added) => added,
         Err(reply) => return Ok(reply),
     };
@@ -268,18 +268,18 @@ fn set_blob_part(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, number, flags,
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, u32, u32, Va)) -> Result<Reply, End>)]
-fn strip_shader(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, flags, out): (Va, u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, DataLength, Flags, Va)) -> Result<Reply, End>)]
+fn strip_shader(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, flags, out): (Va, DataLength, Flags, Va)) -> Result<Reply, End> {
     if out.get() == 0 {
         return Ok(Reply::Return(E_FAIL));
     }
-    let container = match open(ctx, data, size)? {
+    let container = match open(ctx, data, size.0)? {
         Ok(container) => container,
         Err(reply) => return Ok(reply),
     };
     let mut kept: Vec<Chunk> = Vec::new();
     for chunk in &container.chunks {
-        if !stripped(flags, chunk.tag) {
+        if !stripped(flags.0, chunk.tag) {
             kept.push(*chunk);
         }
     }

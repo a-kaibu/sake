@@ -28,3 +28,17 @@ fn companion_deeds() {
     deeds.join(others);
     assert_eq!(deeds.done(asked), marked.done(asked) || others.done(asked));
 }
+
+/// 降ろすのは、工場を作っていて、名前で読み込んでも、windowscodecs に頼る DLL を読み込んでもいないときだけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn companion_codecs() {
+    let before = Deeds(kani::any());
+    let mut deeds = before;
+    let (named, asked): (bool, Deed) = (kani::any(), kani::any());
+    let leaves = deeds.unload_codecs(named);
+    let pinned = before.done(Deed::ImagingExtension) || before.done(Deed::ImagingPhoto) || before.done(Deed::ImagingInk);
+    assert_eq!(leaves, before.done(Deed::ImagingClass) && !named && !pinned);
+    let gone = leaves && matches!(asked, Deed::ImagingClass | Deed::ImagingGif);
+    assert_eq!(deeds.done(asked), before.done(asked) && !gone);
+}

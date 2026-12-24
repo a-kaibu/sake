@@ -2,7 +2,7 @@
 
 use std::ffi::CStr;
 
-use sake::host::{Stream, WallClock};
+use sake_core::host::{Stream, WallClock};
 use sake_cpu::alu::low32;
 use sake_files::store::{InMemory, Store};
 use sake_files::{Access, Answer, Files, Reading, Rules, Start, Time};
@@ -88,7 +88,6 @@ const SYSTEM: sake_files::Identity = sake_files::Identity { user: 0, group: 0 };
 /// - 後: 標準の入出力だけが開いている @test(sake-linux disk::tests::a_program_starts_in_an_empty_directory)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(Identity, WallClock, Executable) -> Result<Disk<InMemory>, sake_files::Failure>)]
 pub fn home(identity: Identity, wall: WallClock, program: Executable<'_>) -> Answer<Disk<InMemory>> {
     Disk::new(identity, HOME_MODE, Reading::Relative, InMemory::new(FILES_MAX), wall, program)
 }
@@ -102,7 +101,6 @@ impl<S: Store> Disk<S> {
     /// - 後: 記述子 0 は読む端、1 と 2 は書く端。動いているプログラムは、根からの名前なら `program` の名前に、他は `/bin` にある @test(files_match_linux)
     ///
     /// 篩型で絞らない: 権限はどの値でも
-    #[flux_rs::spec(fn(Identity, u16, Reading, S, WallClock, Executable) -> Result<Self, sake_files::Failure>)]
     pub fn new(identity: Identity, mode: u16, reading: Reading, store: S, wall: WallClock, program: Executable<'_>) -> Answer<Disk<S>> {
         let now = stamp(wall);
         let own = sake_files::Identity { user: identity.user, group: identity.group };
@@ -127,7 +125,6 @@ impl<S: Store> Disk<S> {
     /// - 後: 標準の入出力か、その写しなら口、他は `None` @test(files_match_linux)
     ///
     /// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&Self, u32) -> Result<Option<Port>, sake_files::Failure>)]
     pub(crate) fn port(&self, fd: u32) -> Answer<Option<Port>> {
         Ok(self.files.beyond(fd.cast_signed())?.map(|outside| match outside {
             INPUT => Port::Input,

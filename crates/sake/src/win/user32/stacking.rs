@@ -33,7 +33,6 @@ pub(in crate::win::user32) struct Standing {
 /// - 後: 組が無いか、組を残して動かしたなら真 @kani(user_raised_front) @test(sake::guests reframeshown::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(Standing, bool) -> bool)]
 pub(in crate::win::user32) const fn raised_front(standing: Standing, alone: bool) -> bool {
     alone || !standing.grouped
 }
@@ -42,7 +41,6 @@ pub(in crate::win::user32) const fn raised_front(standing: Standing, alone: bool
 ///
 /// # 契約
 /// - 後: 子でなければ真 @test(sake::guests reframeshown::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Window) -> bool)]
 const fn top_level(window: &Window) -> bool {
     !matches!(window.family, Family::Child { .. })
 }
@@ -99,7 +97,6 @@ impl Stack {
     /// # 契約
     /// - 後: 重なりの順の全てのウィンドウ @test(topmost_windows_stay_in_front)
     #[must_use]
-    #[flux_rs::spec(fn(&Stack) -> &[Hwnd])]
     pub(in crate::win::user32) fn front_first(&self) -> &[Hwnd] {
         &self.0
     }
@@ -140,7 +137,6 @@ impl User {
     /// - 後: 辿った先と、`through` が `hwnd` か途中か辿った先なら真 @test(a_lifted_window_brings_its_owner_and_siblings)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&User, Hwnd, Hwnd) -> (Hwnd, bool))]
     fn eldest_owner(&self, hwnd: Hwnd, through: Hwnd) -> (Hwnd, bool) {
         let mut at = hwnd;
         let mut passed = at == through;
@@ -157,7 +153,6 @@ impl User {
     /// - 後: 組ごと動かすなら、持ち主を辿って `hwnd` に着けば [`Kin::Moved`]、辿った先が同じなら [`Kin::Relative`]。他の動かし方では `hwnd` だけが [`Kin::Moved`] @test(a_lifted_window_brings_its_owner_and_siblings)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&User, Hwnd, Hwnd, Lift) -> Kin)]
     fn kin(&self, other: Hwnd, hwnd: Hwnd, lift: Lift) -> Kin {
         match lift {
             Lift::Created | Lift::Alone => if other == hwnd { Kin::Moved } else { Kin::Stranger },
@@ -181,13 +176,12 @@ impl User {
     /// ウィンドウ `hwnd` を組ごと重なりの先頭へ動かす。
     ///
     /// # 契約
-    /// - 後: [`User::fronted`] の [`Lift::Group`] で、動かしたことを覚える @test(sake::guests enumthread::the_default_host_matches_windows)
+    /// - 後: [`User::fronted`] の [`Lift::Group`] @test(sake::guests enumthread::the_default_host_matches_windows)
     /// - 変える: self.desktop
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut User, Hwnd))]
     pub(in crate::win::user32) fn raise(&mut self, hwnd: Hwnd) {
-        self.desktop.lifted.insert(hwnd);
         self.fronted(hwnd, Lift::Group);
     }
 
@@ -197,7 +191,6 @@ impl User {
     /// - 後: スレッドの最上位のウィンドウで最初に作られた (番号の最も小さい) ものか、持ち主が `hwnd` のウィンドウがあれば組があり、覚えた先頭が `hwnd` なら先頭 @test(sake::guests reframeshown::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&User, Hwnd) -> Standing)]
     pub(in crate::win::user32) fn standing(&self, hwnd: Hwnd) -> Standing {
         let thread = self.windows.get(&hwnd).map(|window| window.thread);
         let eldest = self.windows.iter().find(|(_, window)| Some(window.thread) == thread && top_level(window)).map(|(first, _)| *first);

@@ -66,7 +66,6 @@ impl Text {
     /// - 後: W は単位の little endian。A の 1252 は最も近い文字のバイト (無ければ `?`)、932 は WideCharToMultiByte(932, 0) と同じバイト @test(sake::guests menuwide::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-    #[flux_rs::spec(fn(Self, &[u16]) -> Vec<u8>)]
     fn encoded(self, units: &[u16]) -> Vec<u8> {
         match self {
             Text::Wide => units.iter().flat_map(|unit| unit.to_le_bytes()).collect(),
@@ -93,7 +92,6 @@ impl Text {
     /// - 後: `length` は文字列の単位の数。`written` は [`fitting`] の数 (932 で 2 バイトの文字の途中になるなら [`whole`] の数) で、`bytes` はその単位と終わりの 0。入れ物が 0 個なら何も書かない @test(sake::guests menuwide::the_default_host_matches_windows) @test(sake::guests menuquery::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, &[u16], Option<usize>) -> Copied)]
     pub fn copy(self, units: &[u16], capacity: Option<usize>) -> Copied {
         let mut bytes = self.encoded(units);
         let width = self.width();
@@ -119,7 +117,6 @@ impl Text {
 /// - 後: 他は長さと、入れ物より一つ少ない数の小さい方 @kani(user_text_copies) @test(sake::guests menuwide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(usize, Option<usize>) -> Option<usize>)]
 const fn fitting(length: usize, capacity: Option<usize>) -> Option<usize> {
     match capacity {
         None => Some(length),
@@ -134,7 +131,6 @@ const fn fitting(length: usize, capacity: Option<usize>) -> Option<usize> {
 /// - 後: `room` か、`room` が 2 バイトの文字の途中なら一つ少ない数 @kani(user_text_whole_characters) @test(sake::guests menusplit_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (在るバイトだけを見る)
-#[flux_rs::spec(fn(&[u8], usize) -> usize)]
 fn whole(bytes: &[u8], room: usize) -> usize {
     let mut at = 0_usize;
     while at < room {

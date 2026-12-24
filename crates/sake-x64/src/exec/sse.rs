@@ -15,33 +15,17 @@ use super::narrow::Window;
 use super::{Ctx, Done, Exit, Segment, Store, address_of, linear, reach, segment_of, touch};
 
 /// 隠していない SSE の例外 `raised` の #XM。
-///
-/// # 契約
-/// - 後: 例外 `raised` の SimdError で止まる理由
 const fn simd_error(raised: Exceptions) -> Exit {
     Exit::Trap(Trap::SimdError(raised))
 }
 
 /// 128 ビットの値の下の 64 ビット。
-///
-/// # 契約
-/// - 後: `value` のビット 0 から 63
-///
-/// 篩型で絞らない: XMM の値は全てのビットの並び
-#[flux_rs::spec(fn(u128) -> u64)]
 fn low(value: u128) -> u64 {
     lane(value, Lane::Q, 0)
 }
 
 impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// XMM のメモリのオペランドの番地。
-    ///
-    /// # 契約
-    /// - 拒む: `aligned` で 16 の倍数でなければ `Trap(Protection)`、正準でなければ [`address_of`] の例外
-    /// - 後: 命令の前の状態での番地
-    ///
-    /// 篩型で絞らない: 番地は全てのビットの並び
-    #[flux_rs::spec(fn(&Self, MemRef, u8, bool) -> Result<Addr64, Exit>)]
     pub(super) fn simd_address(&self, mem: MemRef, bytes: u8, aligned: bool) -> Result<Addr64, Exit> {
         // 揃っていない番地の例外は、正準でない番地の例外 (スタックなら #SS) より先。揃った番地の 16 バイトは正準の範囲の境を跨がない。
         if aligned && !linear(self.old, self.next.rip, mem).is_multiple_of(16) {
@@ -51,13 +35,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     }
 
     /// オペランドを読む: レジスタなら 128 ビット全て、メモリなら `bytes` バイト (上は 0)。
-    ///
-    /// # 契約
-    /// - 前: `bytes` は 16 以下 @flux
-    /// - 拒む: 番地が [`Ctx::simd_address`] の例外なら同じもの、メモリを読めなければ `Fault`
-    /// - 後: 命令の前の状態での値
-    /// - 変える: self.bus
-    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
     #[flux_rs::spec(fn(&mut Self, Xmm, bytes: u8{bytes <= 16}, bool) -> Result<u128, Exit>)]
     fn xmm(&mut self, src: Xmm, bytes: u8, aligned: bool) -> Result<u128, Exit> {
         match src {
@@ -72,14 +49,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     }
 
     /// レジスタなら 128 ビットの `value` を、メモリなら下の `bytes` バイトを書く。
-    ///
-    /// # 契約
-    /// - 拒む: 番地が [`Ctx::simd_address`] の例外なら同じもの
-    /// - 後: レジスタへ書いた完了か、命令の前の状態で求めた番地への書き込み
-    /// - 変える: self.next
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: XMM の値は全てのビットの並び
     #[flux_rs::spec(fn(&mut Self, Xmm, u128, u8, bool) -> Result<Done, Exit>)]
     fn put_xmm(&mut self, dst: Xmm, value: u128, bytes: u8, aligned: bool) -> Result<Done, Exit> {
         match dst {
@@ -91,11 +60,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         }
     }
 
-    /// # 契約
-    /// - 後: XMM `dst` へ `value` を書いた、書き込みの無い完了
-    /// - 変える: self.next
-    ///
-    /// 篩型で絞らない: XMM の値は全てのビットの並び
+    /// XMM `dst` へ `value` を書いた、書き込みの無い完了。
     #[flux_rs::spec(fn(&mut Self, XmmReg, u128) -> Done)]
     fn set_xmm(&mut self, dst: XmmReg, value: u128) -> Done {
         self.next.set_xmm(dst, value);
@@ -103,14 +68,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     }
 
     /// 演算 `op` を `dst` の値と `b` に当てて `dst` へ書く。
-    ///
-    /// # 契約
-    /// - 拒む: 隠していない例外は `Trap(SimdError)`
-    /// - 後: 起きた例外を MXCSR のフラグへ足し、結果を `dst` へ書いた
-    /// - 変える: self.next
-    /// - 失敗: 変えうる self.next — MXCSR のフラグは立つ
-    ///
-    /// 篩型で絞らない: XMM の値は全てのビットの並び
     #[flux_rs::spec(fn(&mut Self, Binary, XmmReg, u128) -> Result<Done, Exit>)]
     fn binary(&mut self, op: Binary, dst: XmmReg, b: u128) -> Result<Done, Exit> {
         let value = self.next.mxcsr.binary(op, self.old.xmm(dst), b).map_err(simd_error)?;
@@ -118,12 +75,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     }
 
     /// 汎用レジスタ `dst` へ、上を 0 にして書く。
-    ///
-    /// # 契約
-    /// - 後: `dst` が `value` の、書き込みの無い完了
-    /// - 変える: self.next
-    ///
-    /// 篩型で絞らない: レジスタの値は全てのビットの並び
     #[flux_rs::spec(fn(&mut Self, Reg, u64) -> Done)]
     const fn set_whole(&mut self, dst: Reg, value: u64) -> Done {
         self.next.set_reg(dst, value);
@@ -273,12 +224,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     }
 
     /// MOVSS・MOVSD。
-    ///
-    /// # 契約
-    /// - 拒む: 番地が [`Ctx::simd_address`] の例外なら同じもの、読めなければ `Fault`
-    /// - 後: レジスタの間は最下位の欄だけを移し、メモリから読めば上を 0 にし、メモリへは最下位の欄だけを書く
-    /// - 変える: self.next, self.bus
-    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
     fn move_scalar(&mut self, size: Size, way: Way, xmm: XmmReg, other: Xmm) -> Result<Done, Exit> {
         let (bytes, bits) = scalar(size);
         let merged = |old: u128, new: u128| with_lane(old, bits, 0, lane(new, bits, 0));
@@ -294,13 +239,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     }
 
     /// 64 ビットの半分を動かす。
-    ///
-    /// # 契約
-    /// - 前: 書く形の `other` はメモリ (解読が確かめる) @caller
-    /// - 拒む: 番地が [`Ctx::simd_address`] の例外なら同じもの、読めなければ `Fault`
-    /// - 後: 読む形は `xmm` の下か上の半分を、メモリの 64 ビット (MOVHLPS は `other` の上、MOVLHPS は下) にし、書く形は `xmm` の下か上の半分を書く
-    /// - 変える: self.next, self.bus
-    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
     fn move_half(&mut self, half: Half, xmm: XmmReg, other: Xmm) -> Result<Done, Exit> {
         let old = self.old.xmm(xmm);
         match half {
@@ -317,12 +255,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     }
 
     /// COMISS・UCOMISS・COMISD・UCOMISD。
-    ///
-    /// # 契約
-    /// - 拒む: 番地が [`Ctx::simd_address`] の例外なら同じもの、読めなければ `Fault`、隠していない例外は `Trap(SimdError)`
-    /// - 後: 順序が無ければ ZF・PF・CF、小さければ CF、等しければ ZF、大きければどれも立てない。OF・SF・AF は 0
-    /// - 変える: self.next, self.undefined, self.bus
-    /// - 失敗: 変えうる self.next, self.bus — MXCSR のフラグは立つ。Bus の実装は失敗の理由を控えてよい
     fn compare_flags(&mut self, size: Size, signaling: bool, a: XmmReg, b: Xmm) -> Result<Done, Exit> {
         let b = self.xmm(b, scalar(size).0, false)?;
         let update = self.next.mxcsr.compare_flags(size, signaling, self.old.xmm(a), b).map_err(simd_error)?;

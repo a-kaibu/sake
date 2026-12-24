@@ -482,6 +482,23 @@ fn an_sse_loop_over_data_takes_the_fast_path() {
     let (reference, slow) = program(&SSE_COPY, 4000, 2, eager);
     assert_eq!(reference, 512);
     assert!(slow <= 4, "参照実行器の読み書き {reference} 回のうち、遅い経路へ {slow} 回");
+
+    // 128 iterations of a 16-byte MOVUPS copy. Source and destination
+    // cover distinct halves of the same page, so the fast path
+    // must transfer exactly the same bytes as the reference.
+    let vector_copy = [
+        0xBE, 0x00, 0x30, 0x00, 0x00, // mov esi, DATA
+        0xB9, 0x80, 0x00, 0x00, 0x00, // mov ecx, 128
+        0x0F, 0x10, 0x06, // movups xmm0, [esi]
+        0x0F, 0x11, 0x86, 0x00, 0x08, 0x00, 0x00, // movups [esi+2048], xmm0
+        0x83, 0xC6, 0x10, // add esi, 16
+        0x49, // dec ecx
+        0x75, 0xF0, // jnz
+        0xF4,
+    ];
+    let (reference, slow) = program(&vector_copy, 4000, 2, eager);
+    assert_eq!(reference, 256);
+    assert!(slow <= 4, "参照実行器の読み書き {reference} 回のうち、遅い経路へ {slow} 回");
 }
 
 /// 1・2 バイトの読み書きも当たり、頁を跨ぐ 2 バイトのアクセスは遅い経路で正しく答える。
@@ -491,6 +508,29 @@ fn byte_and_word_accesses_take_the_fast_path_except_across_pages() {
         let (reference, slow) = program(&STRADDLE, 2000, rounds, make);
         assert_eq!(reference, 128);
         assert!((2..=12).contains(&slow), "参照実行器の読み書き {reference} 回のうち、遅い経路へ {slow} 回");
+    }
+}
+
+/// 定数番地でも表の印を毎回確かめる。頁内なら速い経路が当たり、
+/// 頁を跨ぐアクセスや番地空間の端の失敗は遅い経路で参照実行器と一致する。
+#[test]
+fn constant_page_addresses_keep_fast_path_hit_and_fault_semantics() {
+    for (addr, crosses) in [(DATA + 0x10, false), (DATA + 0xFFF, true), (u32::MAX - 1, true)] {
+        // mov ecx,32; add dword [addr],1; dec ecx; jnz add; hlt
+        let mut code = vec![0xB9, 32, 0, 0, 0, 0x83, 0x05];
+        code.extend(addr.to_le_bytes());
+        code.extend([1, 0x49, 0x75, 0xF6, 0xF4]);
+        let (reference, slow) = program(&code, 200, 2, eager);
+        if addr == u32::MAX - 1 {
+            assert!(reference > 0 && slow > 0);
+        } else {
+            assert_eq!(reference, 64);
+            if crosses {
+                assert_eq!(slow, reference);
+            } else {
+                assert!(slow <= 2);
+            }
+        }
     }
 }
 

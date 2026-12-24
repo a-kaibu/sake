@@ -57,26 +57,12 @@ pub(super) struct Program {
 }
 
 /// `bytes` の `at` からの 4 バイトの語。
-///
-/// # 契約
-/// - 拒む: 外なら `None`
-/// - 後: リトルエンディアンの語
-///
-/// 篩型で絞らない: 位置はどの値でも (外は拒む)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
 fn word(bytes: &[u8], at: usize) -> Option<u32> {
     let found = bytes.get(at..at.checked_add(4)?)?;
     Some(u32::from_le_bytes(found.try_into().ok()?))
 }
 
 /// [`word`] の、位置として使う値。
-///
-/// # 契約
-/// - 拒む: 外なら `None`
-/// - 後: 語の値
-///
-/// 篩型で絞らない: 位置はどの値でも (外は拒む)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<usize>)]
 fn place(bytes: &[u8], at: usize) -> Option<usize> {
     usize::try_from(word(bytes, at)?).ok()
 }
@@ -88,7 +74,6 @@ fn place(bytes: &[u8], at: usize) -> Option<usize> {
 /// - 後: 番号の段 @test(sake::guests d3d11shader::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> Option<Stage>)]
 const fn stage(kind: u32) -> Option<Stage> {
     match kind {
         0 => Some(Stage::Pixel),
@@ -108,7 +93,6 @@ const fn stage(kind: u32) -> Option<Stage> {
 /// - 後: 並びの順の入力 @test(sake::guests d3d11shader::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<Vec<Input>>)]
 fn inputs(chunk: &[u8]) -> Option<Vec<Input>> {
     let many = place(chunk, 0)?;
     let mut found = Vec::new();
@@ -127,7 +111,6 @@ fn inputs(chunk: &[u8]) -> Option<Vec<Input>> {
 /// - 後: 位置の表の `at` 番目の指す区画 @test(sake::guests d3d11shader::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (外は拒む)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<(u32, &[u8])>)]
 fn chunk(bytes: &[u8], at: usize) -> Option<(u32, &[u8])> {
     let start = place(bytes, at.checked_mul(4)?.checked_add(32)?)?;
     let head = start.checked_add(8)?;
@@ -142,7 +125,6 @@ fn chunk(bytes: &[u8], at: usize) -> Option<(u32, &[u8])> {
 /// - 後: 位置の表の順の区画 @test(sake::guests d3d11shader::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<Vec<(u32, &[u8])>>)]
 fn chunks(bytes: &[u8]) -> Option<Vec<(u32, &[u8])>> {
     let mut found = Vec::new();
     for at in 0..place(bytes, 28)? {
@@ -158,7 +140,6 @@ fn chunks(bytes: &[u8]) -> Option<Vec<(u32, &[u8])>> {
 /// - 後: 並びの順で最後の区画 @test(sake::guests d3d11shader::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 印はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[(u32, &[u8])], (u32, u32)) -> Option<&[u8]>)]
 fn section<'a>(chunks: &[(u32, &'a [u8])], wanted: (u32, u32)) -> Option<&'a [u8]> {
     for &(tag, found) in chunks.iter().rev() {
         if tag == wanted.0 || tag == wanted.1 {
@@ -175,7 +156,6 @@ fn section<'a>(chunks: &[(u32, &'a [u8])], wanted: (u32, u32)) -> Option<&'a [u8
 /// - 後: 三つとも正しければ真 @test(sake::guests d3d11shader::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<bool>)]
 fn sealed(bytes: &[u8]) -> Option<bool> {
     Some(word(bytes, 0)? == CONTAINER && place(bytes, 24)? == bytes.len() && intact(bytes))
 }
@@ -187,7 +167,6 @@ fn sealed(bytes: &[u8]) -> Option<bool> {
 /// - 後: 段と版と入力の並び (同じ印の区画が並べば最後のもの) @test(sake::guests d3d11shader::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<Program>)]
 pub(super) fn parse(bytes: &[u8]) -> Option<Program> {
     if !sealed(bytes)? {
         return None;

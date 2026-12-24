@@ -75,7 +75,6 @@ pub(in crate::win) struct Cycles {
 /// - 後: `due` に周期の倍数を足した、`after` より後で `after` から周期より遠くない時刻 (溢れれば u64 の最大) @kani(cycle_next_due)
 ///
 /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
-#[flux_rs::sig(fn(u64, NonZeroU64, u64) -> u64)]
 fn next_due(due: u64, period: NonZeroU64, after: u64) -> u64 {
     let periods = (after.saturating_sub(due) / period).saturating_add(1);
     due.saturating_add(periods.saturating_mul(period.get()))
@@ -97,7 +96,6 @@ impl Pace {
     /// - 後: 名目の期限以後の最初の割り込み @kani(waitable_expiry_on_the_grid)
     ///
     /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
-    #[flux_rs::spec(fn(&Pace) -> u64)]
     pub(super) const fn expiry(&self) -> u64 {
         expiry_nanos(self.due, self.interval)
     }
@@ -109,7 +107,6 @@ impl Pace {
     /// - 後: 次の期限は、今までに過ぎた最後の割り込みより後の最初の名目の期限。予約した割り込みの後から今までの割り込みにも名目の期限があれば `late` @kani(cycle_renewal)
     ///
     /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
-    #[flux_rs::spec(fn(&Pace, u64) -> Option<Renewal>)]
     fn renewal(&self, now: u64) -> Option<Renewal> {
         let expiry = self.expiry();
         if expiry > now {

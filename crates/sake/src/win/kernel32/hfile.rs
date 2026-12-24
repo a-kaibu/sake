@@ -6,10 +6,13 @@
 //! 何も書かずにファイルの長さを今の位置にする (guest/lfile.golden)。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, api, unsupported};
+use crate::win::args::{AccessMask, DataLength, Flags, Hfile, Number, Offset, SeekOrigin};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
+use crate::win::handles::Handle;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::close::close_handle;
 use crate::win::kernel32::file::{resize, transfer};
@@ -48,7 +51,6 @@ const LAST_ORIGIN: u32 = 2;
 /// - 後: 権利は、ビット 1 があれば読み書き、無くてビット 0 があれば書くだけ、他は読むだけ。共有は、OF_SHARE_EXCLUSIVE (0x10) なら無し、OF_SHARE_DENY_WRITE (0x20) なら読み、OF_SHARE_DENY_READ (0x30) なら書き、他 (0 と 0x40 以上) は読み書き。どちらも消す共有は許さず、他のビットは見ない @kani(hfile_open_modes) @test(sake::guests lfile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 開き方はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> (u32, u32))]
 const fn open_mode(mode: u32) -> (u32, u32) {
     let access = match (mode & 2 != 0, mode & 1 != 0) {
         (true, _) => GENERIC_READ | GENERIC_WRITE,
@@ -71,7 +73,6 @@ const fn open_mode(mode: u32) -> (u32, u32) {
 /// - 後: MS-DOS のラベルのビットだけを落とした値 @kani(hfile_created_attributes) @test(sake::guests lfile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 属性はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 const fn created_attributes(attributes: u32) -> Option<u32> {
     if attributes & !CREATE_ATTRIBUTES == 0 { Some(attributes & !VOLUME_LABEL) } else { None }
 }
@@ -95,10 +96,10 @@ const fn closed(closed: u32) -> u32 {
 /// - 失敗: 変えうる ctx — `create_file` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn lopen(ctx: &mut Ctx<'_, '_, Kernel32>, (name, mode): (u32, u32)) -> Result<Reply, End> {
-    let (access, share) = open_mode(mode);
-    create_file(ctx, "_lopen", Chars::Ansi, [name, access, share, 0, OPEN_EXISTING, NORMAL, 0])
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
+fn lopen(ctx: &mut Ctx<'_, '_, Kernel32>, (name, mode): (Va, Flags)) -> Result<Reply, End> {
+    let (access, share) = open_mode(mode.0);
+    create_file(ctx, "_lopen", Chars::Ansi, (name, AccessMask(access), Flags(share), Va::new(0), Number(OPEN_EXISTING), Flags(NORMAL), Handle(0)))
 }
 
 /// ファイルを作るか空にして、読み書きに開く。
@@ -110,11 +111,11 @@ fn lopen(ctx: &mut Ctx<'_, '_, Kernel32>, (name, mode): (u32, u32)) -> Result<Re
 /// - 失敗: 変えうる ctx — `create_file` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn lcreat(ctx: &mut Ctx<'_, '_, Kernel32>, (name, attributes): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
+fn lcreat(ctx: &mut Ctx<'_, '_, Kernel32>, (name, attributes): (Va, Flags)) -> Result<Reply, End> {
     const API: &str = "_lcreat";
-    let attributes = created_attributes(attributes).ok_or(unsupported(API, Kernel32Case::OtherFileAttributes))?;
-    create_file(ctx, API, Chars::Ansi, [name, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, CREATE_ALWAYS, attributes, 0])
+    let attributes = created_attributes(attributes.0).ok_or(unsupported(API, Kernel32Case::OtherFileAttributes))?;
+    create_file(ctx, API, Chars::Ansi, (name, AccessMask(GENERIC_READ | GENERIC_WRITE), Flags(FILE_SHARE_READ | FILE_SHARE_WRITE), Va::new(0), Number(CREATE_ALWAYS), Flags(attributes), Handle(0)))
 }
 
 /// 開いたファイルを閉じる。
@@ -126,9 +127,9 @@ fn lcreat(ctx: &mut Ctx<'_, '_, Kernel32>, (name, attributes): (u32, u32)) -> Re
 /// - 失敗: 変えうる ctx — `close_handle` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn lclose(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32,)) -> Result<Reply, End> {
-    Ok(match close_handle(ctx, args)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hfile,)) -> Result<Reply, End>)]
+fn lclose(ctx: &mut Ctx<'_, '_, Kernel32>, (file,): (Hfile,)) -> Result<Reply, End> {
+    Ok(match close_handle(ctx, (Handle(file.0),))? {
         Reply::Return(value) => Reply::Return(closed(value)),
         reply @ (Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Fiber(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_)) => reply,
     })
@@ -143,12 +144,12 @@ fn lclose(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32,)) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — `move_pointer` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn llseek(ctx: &mut Ctx<'_, '_, Kernel32>, (file, offset, origin): (u32, u32, u32)) -> Result<Reply, End> {
-    if origin > LAST_ORIGIN {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hfile, Offset, SeekOrigin)) -> Result<Reply, End>)]
+fn llseek(ctx: &mut Ctx<'_, '_, Kernel32>, (file, offset, origin): (Hfile, Offset, SeekOrigin)) -> Result<Reply, End> {
+    if origin.0 > LAST_ORIGIN {
         return Ok(Reply::Return(HFILE_ERROR));
     }
-    move_pointer(ctx, "_llseek", (file, offset, 0, origin))
+    move_pointer(ctx, "_llseek", (Handle(file.0), offset, Va::new(0), origin))
 }
 
 /// 今の位置へ書く (`_lwrite` と `_hwrite`)。
@@ -160,12 +161,12 @@ fn llseek(ctx: &mut Ctx<'_, '_, Kernel32>, (file, offset, origin): (u32, u32, u3
 /// - 失敗: 変えうる ctx — `resize` か `transfer` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, u32, u32)) -> Result<Reply, End>)]
-fn write(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (file, buffer, bytes): (u32, u32, u32)) -> Result<Reply, End> {
-    if bytes == 0 {
-        return resize(ctx, api, file, Report::Returned);
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Hfile, Va, DataLength)) -> Result<Reply, End>)]
+fn write(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (file, buffer, bytes): (Hfile, Va, DataLength)) -> Result<Reply, End> {
+    if bytes.0 == 0 {
+        return resize(ctx, api, file.0, Report::Returned);
     }
-    transfer(ctx, api, [file, buffer, bytes], Access::Read, Report::Returned)
+    transfer(ctx, api, [file.0, buffer.get(), bytes.0], Access::Read, Report::Returned)
 }
 
 /// 今の位置から読む。
@@ -177,9 +178,9 @@ fn write(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (file, buffer, byte
 /// - 失敗: 変えうる ctx — `transfer` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn lread(ctx: &mut Ctx<'_, '_, Kernel32>, (file, buffer, bytes): (u32, u32, u32)) -> Result<Reply, End> {
-    transfer(ctx, "_lread", [file, buffer, bytes], Access::Write, Report::Returned)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hfile, Va, DataLength)) -> Result<Reply, End>)]
+fn lread(ctx: &mut Ctx<'_, '_, Kernel32>, (file, buffer, bytes): (Hfile, Va, DataLength)) -> Result<Reply, End> {
+    transfer(ctx, "_lread", [file.0, buffer.get(), bytes.0], Access::Write, Report::Returned)
 }
 
 /// 今の位置から読む (`_lread` と同じ)。
@@ -191,9 +192,9 @@ fn lread(ctx: &mut Ctx<'_, '_, Kernel32>, (file, buffer, bytes): (u32, u32, u32)
 /// - 失敗: 変えうる ctx — `transfer` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn hread(ctx: &mut Ctx<'_, '_, Kernel32>, (file, buffer, bytes): (u32, u32, u32)) -> Result<Reply, End> {
-    transfer(ctx, "_hread", [file, buffer, bytes], Access::Write, Report::Returned)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hfile, Va, DataLength)) -> Result<Reply, End>)]
+fn hread(ctx: &mut Ctx<'_, '_, Kernel32>, (file, buffer, bytes): (Hfile, Va, DataLength)) -> Result<Reply, End> {
+    transfer(ctx, "_hread", [file.0, buffer.get(), bytes.0], Access::Write, Report::Returned)
 }
 
 /// 今の位置へ書く。
@@ -205,8 +206,8 @@ fn hread(ctx: &mut Ctx<'_, '_, Kernel32>, (file, buffer, bytes): (u32, u32, u32)
 /// - 失敗: 変えうる ctx — [`write`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn lwrite(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hfile, Va, DataLength)) -> Result<Reply, End>)]
+fn lwrite(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Hfile, Va, DataLength)) -> Result<Reply, End> {
     write(ctx, "_lwrite", args)
 }
 
@@ -219,8 +220,8 @@ fn lwrite(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32)) -> Result<Repl
 /// - 失敗: 変えうる ctx — [`write`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn hwrite(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hfile, Va, DataLength)) -> Result<Reply, End>)]
+fn hwrite(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Hfile, Va, DataLength)) -> Result<Reply, End> {
     write(ctx, "_hwrite", args)
 }
 

@@ -89,7 +89,6 @@ impl LazyC1 {
     /// - 拒む: 1 から 15 でなければ `None`
     /// - 後: code の逆 @test(lazy_c1_codes_round_trip)
     #[must_use]
-    #[flux_rs::sig(fn(u32) -> Option<LazyC1>)]
     pub const fn from_code(code: u32) -> Option<LazyC1> {
         match code {
             1 => Some(LazyC1::Calc(Calc::Add, Size::Double)),
@@ -119,7 +118,6 @@ impl LazyC1 {
     ///
     /// 篩型で絞らない: `a`・`b` は倍精度のどのビットでもよい (丸めの方向は `b` の下位 2 ビットだけを読む)
     #[must_use]
-    #[flux_rs::sig(fn(LazyC1, u64, u64) -> bool)]
     pub fn up(self, a: u64, b: u64) -> bool {
         let (x, y) = (F80::from_f64_bits(a).value, F80::from_f64_bits(b).value);
         let nearest = Rounding::Nearest;

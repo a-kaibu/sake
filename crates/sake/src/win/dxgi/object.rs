@@ -7,6 +7,7 @@
 //!   工場、鎖の裏の面は鎖を持つ。
 //! - 文脈に結び付けた物は、見せる参照が 0 でも残る (内の参照)。
 
+use crate::win::args::ComObject;
 use std::collections::BTreeMap;
 
 use kome::Resource;
@@ -299,7 +300,6 @@ pub(super) enum Lowered {
 /// - 後: 残る数、0 になれば内の参照があるかどうか (0 は 0 のまま) @kani(dxgi_released_references)
 ///
 /// 篩型で絞らない: 数はどの値でも (引くだけ)
-#[flux_rs::spec(fn(u32, u32) -> Lowered)]
 pub(super) const fn lower(refs: u32, holds: u32) -> Lowered {
     match (refs.saturating_sub(1), holds) {
         (0, 0) => Lowered::Gone,
@@ -310,57 +310,26 @@ pub(super) const fn lower(refs: u32, holds: u32) -> Lowered {
 
 impl Dxgi {
     /// 面 `this` のオブジェクトの番号。
-    ///
-    /// # 契約
-    /// - 拒む: どの面でもなければ `End`
-    /// - 後: 面を持つオブジェクト
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<Id, End>)]
     pub(in crate::win) fn id(&self, api: &'static str, this: u32) -> Result<Id, End> {
         self.objects.faces.get(&this).copied().ok_or(unsupported(api, DxgiCase::NotObject))
     }
 
     /// 番号 `id` のオブジェクト。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の不変条件の違反
-    /// - 後: そのオブジェクト
-    /// - 失敗: 何も変えない
     pub(in crate::win) fn object(&self, id: Id) -> Result<&Object, End> {
         self.objects.all.get(&id).ok_or(state("DXGI のオブジェクトが無い"))
     }
 
     /// [`Dxgi::object`] の書き換えられる形。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の不変条件の違反
-    /// - 後: そのオブジェクト (自らは変えない)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(in crate::win) fn object_mut(&mut self, id: Id) -> Result<&mut Object, End> {
         self.objects.all.get_mut(&id).ok_or(state("DXGI のオブジェクトが無い"))
     }
 
     /// 全てのオブジェクトの番号。
-    ///
-    /// # 契約
-    /// - 後: 作った順の番号
-    /// - 失敗: 何も変えない
     pub(in crate::win) fn ids(&self) -> impl Iterator<Item = Id> + '_ {
         self.objects.all.keys().copied()
     }
 
     /// 面 `this` の装置の番号と状態。
-    ///
-    /// # 契約
-    /// - 拒む: 装置の面でなければ `End`
-    /// - 後: 装置
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<(Id, &Device), End>)]
     pub(in crate::win) fn device(&self, api: &'static str, this: u32) -> Result<(Id, &Device), End> {
         let id = self.id(api, this)?;
         let Kind::Device(device) = &self.object(id)?.kind else {
@@ -370,14 +339,6 @@ impl Dxgi {
     }
 
     /// 面 `this` のアダプタの番号と、列挙の番号。
-    ///
-    /// # 契約
-    /// - 拒む: アダプタの面でなければ `End`
-    /// - 後: アダプタ
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<(Id, usize), End>)]
     pub(in crate::win) fn adapter(&self, api: &'static str, this: u32) -> Result<(Id, usize), End> {
         let id = self.id(api, this)?;
         let Kind::Adapter { index } = self.object(id)?.kind else {
@@ -387,22 +348,11 @@ impl Dxgi {
     }
 
     /// 装置が生きている間ずっと持つ、最初の相手 (直ちの文脈)。
-    ///
-    /// # 契約
-    /// - 拒む: 相手が無いか、オブジェクトが無ければ内部の不変条件の違反
-    /// - 後: 装置の直ちの文脈
-    /// - 失敗: 何も変えない
     pub(in crate::win) fn kept(&self, id: Id) -> Result<Id, End> {
         self.object(id)?.held.first().copied().ok_or(state("装置の直ちの文脈が無い"))
     }
 
     /// オブジェクト `id` に、生きている間 `other` の内の参照を一つ持たせる。
-    ///
-    /// # 契約
-    /// - 拒む: どちらかのオブジェクトが無いか、数があふれれば `End`
-    /// - 後: `other` の内の参照が一つ増え、`id` が消えるときに返る
-    /// - 変える: self
-    /// - 失敗: 変えうる self — `other` の内の参照を増やした後で止まる
     pub(in crate::win) fn keep(&mut self, id: Id, other: Id) -> Result<(), End> {
         self.hold(other)?;
         self.object_mut(id)?.held.push(other);
@@ -410,11 +360,6 @@ impl Dxgi {
     }
 
     /// 見せる参照を持つ最初の相手。
-    ///
-    /// # 契約
-    /// - 拒む: 相手が無いか、オブジェクトが無ければ内部の不変条件の違反
-    /// - 後: アダプタの工場、装置のアダプタ、装置の子の装置
-    /// - 失敗: 何も変えない
     pub(in crate::win) fn parent(&self, id: Id) -> Result<Id, End> {
         self.object(id)?.parents.first().copied().ok_or(state("DXGI のオブジェクトの持ち主が無い"))
     }
@@ -447,12 +392,6 @@ impl Dxgi {
     }
 
     /// 見せる参照の無いオブジェクトを表に置く。
-    ///
-    /// # 契約
-    /// - 拒む: 番号が尽きれば `Limit(Objects)`
-    /// - 後: 新しい番号。参照はどちらも 0
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     fn adopt(&mut self, kind: Kind, parents: Vec<Id>, held: Vec<Id>) -> Result<Id, End> {
         let id = Id(self.objects.next);
         self.objects.next = self.objects.next.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
@@ -484,12 +423,6 @@ impl Dxgi {
     }
 
     /// 内の参照を一つ増やす。
-    ///
-    /// # 契約
-    /// - 拒む: オブジェクトが無いか、数があふれれば `End`
-    /// - 後: 内の参照が一つ増える
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(in crate::win) fn hold(&mut self, id: Id) -> Result<(), End> {
         let object = self.object_mut(id)?;
         object.holds = object.holds.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
@@ -514,12 +447,6 @@ pub(in crate::win) fn make(ctx: &mut Ctx<'_, '_, Dxgi>, kind: Kind, parents: Vec
 }
 
 /// `kind` のオブジェクトを、見せる参照 0 で作る (内の参照だけで生きる物)。
-///
-/// # 契約
-/// - 拒む: 相手が無い、番号・参照の数が尽きれば `End`
-/// - 後: `held` の内の参照を一つずつ持つ、参照 0 のオブジェクト
-/// - 変える: dxgi
-/// - 失敗: 変えうる dxgi — 相手の参照を増やした後で止まる
 pub(in crate::win) fn place(dxgi: &mut Dxgi, kind: Kind, parents: Vec<Id>, held: Vec<Id>) -> Result<Id, End> {
     for other in &held {
         dxgi.hold(*other)?;
@@ -591,13 +518,6 @@ pub(in crate::win) fn let_go(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id) -> Result<(), 
 }
 
 /// どちらの参照も無いオブジェクトを表から外し、面と、持っていた内の参照と、ゲストのメモリの中身を返す。
-///
-/// # 契約
-/// - 前: 見せる参照も内の参照も無い @caller
-/// - 拒む: オブジェクトが無いか、面を返せなければ `End`
-/// - 後: オブジェクトも面も無い。持っていた物の内の参照が一つずつ減る
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを外した後で区画を返す途中で止まる
 fn destroy(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id) -> Result<(), End> {
     let objects = &mut ctx.dll_mut().objects;
     let object = objects.all.remove(&id).ok_or(state("消す DXGI のオブジェクトが無い"))?;
@@ -685,9 +605,9 @@ pub(in crate::win) fn read_iid(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, i
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn hand_out(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, id: Id, (iid, out): (u32, u32)) -> Result<Reply, End> {
-    let name = read_iid(ctx, api, iid)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, (Va, Va)) -> Result<Reply, End>)]
+pub(in crate::win) fn hand_out(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, id: Id, (iid, out): (Va, Va)) -> Result<Reply, End> {
+    let name = read_iid(ctx, api, iid.get())?;
     let answered = name.and_then(|name| ctx.dll().object(id).map(|object| object.kind.shape().answer(name)).transpose()).transpose()?;
     let addr = match answered {
         Some(answered) => {
@@ -696,23 +616,30 @@ pub(in crate::win) fn hand_out(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, i
         }
         None => 0,
     };
-    put(ctx, api, out, &addr.to_le_bytes())?;
+    put(ctx, api, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(if addr == 0 { E_NOINTERFACE } else { S_OK }))
 }
 
 /// ゲストの `addr` へ `bytes` を書く。
-///
-/// # 契約
-/// - 拒む: 書けない番地 (NULL を含む) は `End`
-/// - 後: `bytes` を書く
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地とバイト列はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, &[u8]) -> Result<(), End>)]
 pub(in crate::win) fn put(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
     use crate::win::abi::{self, Guest};
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr), bytes).or_unsupported(api, DxgiCase::BadPointer)
+}
+
+/// ゲストの `out` から語 `words` を並べて書く。
+///
+/// # 契約
+/// - 拒む: 書けない番地なら `End`
+/// - 後: 小さい端が先の 4 バイトずつの並び @test(sake::guests d3d11make::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (書くだけ)
+#[flux_rs::spec(fn<I>(&mut Ctx<Dxgi>, &str, Va, I) -> Result<(), End>)]
+pub(in crate::win) fn put_words<I: IntoIterator<Item = u32>>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, out: Va, words: I) -> Result<(), End> {
+    let bytes: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
+    put(ctx, api, out.get(), &bytes)
 }
 
 /// どの面でも同じ QueryInterface。
@@ -724,10 +651,10 @@ pub(in crate::win) fn put(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, addr: 
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn query_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(in crate::win) fn query_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IUnknown::QueryInterface";
-    let id = ctx.dll().id(API, this)?;
+    let id = ctx.dll().id(API, this.0)?;
     hand_out(ctx, API, id, (iid, out))
 }
 
@@ -740,9 +667,9 @@ pub(in crate::win) fn query_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, o
 /// - 失敗: 変えうる ctx — 持ち主の数を増やした後であふれる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win) fn add_ref(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    let id = ctx.dll().id("IUnknown::AddRef", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(in crate::win) fn add_ref(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let id = ctx.dll().id("IUnknown::AddRef", this.0)?;
     Ok(Reply::Return(ctx.dll_mut().retain(id)?))
 }
 
@@ -755,9 +682,9 @@ pub(in crate::win) fn add_ref(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> R
 /// - 失敗: 変えうる ctx — オブジェクトを消す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win) fn drop_reference(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    let id = ctx.dll().id("IUnknown::Release", this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(in crate::win) fn drop_reference(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let id = ctx.dll().id("IUnknown::Release", this.0)?;
     Ok(Reply::Return(release(ctx, id)?))
 }
 
@@ -770,10 +697,10 @@ pub(in crate::win) fn drop_reference(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_parent(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_parent(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIObject::GetParent";
-    let id = ctx.dll().id(API, this)?;
+    let id = ctx.dll().id(API, this.0)?;
     let object = ctx.dll().object(id)?;
     let parent = match (&object.kind, object.parents.as_slice()) {
         // 鎖は装置と工場の参照を持つ。
@@ -796,10 +723,10 @@ pub(super) fn get_parent(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (u32, u3
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_owner(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_owner(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIDeviceSubObject::GetDevice";
-    let id = ctx.dll().id(API, this)?;
+    let id = ctx.dll().id(API, this.0)?;
     let device = ctx.dll().device_of(id)?;
     hand_out(ctx, API, device, (iid, out))
 }

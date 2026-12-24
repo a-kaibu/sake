@@ -11,12 +11,6 @@ use crate::win::env::abi::{self, Guest};
 use crate::win::{Env, Windows, state};
 
 /// 引数の幅だけを変えて gdi32 の `to` を呼ぶ行。
-///
-/// # 契約
-/// - 後: 引数の幅だけを変えて gdi32 の `to` を呼ぶ行
-///
-/// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(&str, &[Param], &str, Outcome) -> Api16)]
 const fn thunk(name: &'static str, params: &'static [Param], to: &'static str, answer: Outcome) -> Api16 {
     Api16 { module: "GDI", name, params, call: Call::Thunk { dll: Gdi32, name: to, answer } }
 }
@@ -47,7 +41,6 @@ pub(super) static GDI: &[Api16] = &[
 /// - 後: 4 バイトごとの値 (余りは落とす) @test(sake::win16gui drawing_objects_are_described)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(&[u8]) -> Vec<u32>)]
 fn words(bytes: &[u8]) -> Vec<u32> {
     bytes.as_chunks::<4>().0.iter().copied().map(u32::from_le_bytes).collect()
 }
@@ -75,7 +68,6 @@ fn scratch(win: &Windows, env: &mut Env<'_>, returned: &super::gate::Returned, l
 /// - 後: 下位 2 バイト @test(sake::win16gui drawing_objects_are_described)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(u32) -> [u8; 2])]
 const fn low(value: u32) -> [u8; 2] { let [a, b, _, _] = value.to_le_bytes(); [a, b] }
 
 /// `far` から `bytes` が並ぶ。

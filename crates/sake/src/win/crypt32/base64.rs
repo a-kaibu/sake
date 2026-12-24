@@ -38,7 +38,6 @@ impl Alphabet {
     /// - 後: `A`-`Z`・`a`-`z`・`0`-`9` と、自分の 62 番目と 63 番目の字 @kani(crypt_base64_units)
     ///
     /// 篩型で絞らない: 上位のビットは見ない
-    #[flux_rs::spec(fn(Self, u32) -> u8)]
     const fn unit(self, value: u32) -> u8 {
         let [low, ..] = (value & 0x3F).to_le_bytes();
         match (low, self) {
@@ -59,7 +58,6 @@ impl Alphabet {
     /// - 後: [`Alphabet::unit`] の逆 @kani(crypt_base64_units)
     ///
     /// 篩型で絞らない: 字はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, u8) -> Option<u32>)]
     const fn value(self, unit: u8) -> Option<u32> {
         let value = match (unit, self) {
             (b'A'..=b'Z', _) => unit.saturating_sub(b'A'),
@@ -79,7 +77,6 @@ impl Alphabet {
 /// - 後: タブ・LF・CR・空白だけが真 @test(sake::guests cryptdec::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u8) -> bool)]
 pub(super) const fn blank(unit: u8) -> bool {
     matches!(unit, b'\t' | b'\n' | b'\r' | b' ')
 }
@@ -90,7 +87,6 @@ pub(super) const fn blank(unit: u8) -> bool {
 /// - 後: 上位のビットから 6 ビットずつの字。1 バイトは 2 字、2 バイトは 3 字、3 バイトは 4 字 @kani(crypt_base64_groups)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (4 つ目からは見ない)
-#[flux_rs::spec(fn(&[u8], Alphabet) -> [Option<u8>; 4])]
 fn group(bytes: &[u8], alphabet: Alphabet) -> [Option<u8>; 4] {
     let at = |index: usize| bytes.get(index).copied();
     let whole = u32::from_be_bytes([0, at(0).unwrap_or(0), at(1).unwrap_or(0), at(2).unwrap_or(0)]);
@@ -108,7 +104,6 @@ fn group(bytes: &[u8], alphabet: Alphabet) -> [Option<u8>; 4] {
 /// - 後: `Alphabet::Standard` は 4 の倍数の字に `=` で揃え、`Alphabet::Url` は揃えない。[`read`] が元の `data` に読み戻す @test(every_length_reads_back) @test(sake::guests cryptenc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8], Alphabet, &[u8]) -> Vec<u8>)]
 pub(super) fn written(data: &[u8], alphabet: Alphabet, eol: &[u8]) -> Vec<u8> {
     let mut text = Vec::with_capacity(data.len().saturating_mul(3) / 2);
     for line in data.chunks(LINE / 4 * 3) {
@@ -185,7 +180,6 @@ impl Pending {
 /// - 後: 4 字ずつ 3 バイトの列 @test(every_length_reads_back) @test(sake::guests cryptgrid::the_default_host_matches_windows) @test(sake::guests cryptline::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8], Alphabet, bool) -> Option<Vec<u8>>)]
 pub(super) fn read(text: &[u8], alphabet: Alphabet, strict: bool) -> Option<Vec<u8>> {
     let mut bytes = Vec::with_capacity(text.len());
     let mut pending = Pending::default();
@@ -211,7 +205,6 @@ pub(super) fn read(text: &[u8], alphabet: Alphabet, strict: bool) -> Option<Vec<
 /// - 後: 半端な組は `=` で 4 字に揃っていれば真、組の境では済んだ組が在れば真。`strict` は組の境の後ろの [`SPARE`] 個までの `=` の他の余りと、1 字の組を断る @test(sake::guests cryptgrid::the_default_host_matches_windows) @test(sake::guests cryptline::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (4 から引くだけ)
-#[flux_rs::spec(fn(&[u8], u8, bool, bool) -> bool)]
 fn ends(rest: &[u8], count: u8, some: bool, strict: bool) -> bool {
     if count == 0 {
         let pads = rest.iter().filter(|unit| **unit == PADDING).count();

@@ -29,10 +29,9 @@ enum Under {
 ///
 /// # 契約
 /// - 拒む: 点を含むウィンドウが並びに無いか、降りた先で動画を映すウィンドウが最も前なら `None`
-/// - 後: 並びの最も前の点を含むウィンドウから、点を含む最も前の子へ、無くなるまで降りた先。マウスを通す Static ([`super::super::control::Mouse::Through`]) と止めたゲストのクラスの子は無いものとし、受け方を測っていない子の上ならその親 @test(the_pointer_reaches_the_deepest_shown_child)
+/// - 後: 並びの最も前の点を含むウィンドウから、点を含む最も前の子へ、無くなるまで降りた先。マウスを通す Static ([`super::super::control::Mouse::Through`]) と、止めたゲストのクラスの子とコントロールは無いものとし、受け方を測っていない子の上ならその親 @test(the_pointer_reaches_the_deepest_shown_child)
 ///
 /// 篩型で絞らない: 並びはどの長さでも (空なら `None`)
-#[flux_rs::spec(fn<F>(&[Hwnd], F) -> Option<Hwnd>)]
 fn deepest<'w, F: Fn(Hwnd) -> Option<Pane<'w>>>(order: &[Hwnd], pane: F) -> Option<Hwnd> {
     let mut at = order.iter().copied().find(|hwnd| pane(*hwnd).is_some())?;
     loop {
@@ -44,7 +43,7 @@ fn deepest<'w, F: Fn(Hwnd) -> Option<Pane<'w>>>(order: &[Hwnd], pane: F) -> Opti
             Role::Dialog(_) => Some(Under::Unmeasured),
             Role::Control(control) => match control.kind.mouse(pane(child)?.style) {
                 Mouse::Takes => Some(Under::Takes(child)),
-                Mouse::Through => None,
+                Mouse::Through | Mouse::Stopped => None,
                 Mouse::Unmeasured => Some(Under::Unmeasured),
             },
         });
@@ -96,6 +95,7 @@ impl User {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::win::user32::control::{Control, Kind};
 
     const TOP: Hwnd = Hwnd(1);
     const BACK: Hwnd = Hwnd(2);
@@ -127,6 +127,19 @@ mod tests {
         assert_eq!(find(&[TOP, BACK_CHILD, GRANDCHILD]), Some(GRANDCHILD));
         // 見えないか点を含まない子の中の子へは降りない。
         assert_eq!(find(&[TOP, GRANDCHILD]), Some(TOP));
+        // 止めたコントロールは飛ばす (Windows 実機 guest/ctlinput.golden の over.stopped)。受け方を測っていない子の上なら、その親で止まる。
+        let over = |style| {
+            let role = Role::Control(Control::new(Kind::FrameStatic, 0));
+            deepest(&[TOP], |hwnd| {
+                Some(match hwnd {
+                    TOP => Pane { role: &Role::Guest, style: 0, children: &[FRONT_CHILD, BACK_CHILD] },
+                    FRONT_CHILD => Pane { role: &role, style, children: &[] },
+                    _ => Pane { role: &Role::Guest, style: 0, children: &[] },
+                })
+            })
+        };
+        assert_eq!(over(WS_DISABLED), Some(BACK_CHILD));
+        assert_eq!(over(0), Some(TOP));
         // 動画を映すウィンドウの上のメッセージは、ゲストのどのウィンドウも受けない。
         assert_eq!(find(&[TOP, FRONT_CHILD, SCREEN]), None);
     }

@@ -1,10 +1,11 @@
 //! OS の機能を使うホスト: ディレクトリ一つを記憶域の根にし、実時間で待ち、標準出力へ書く。
 
 // Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
-// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。sake-lint の flux-scope。
+// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。
 #[cfg(flux)]
 extern crate flux_core;
 
+use sake_num::Clamped;
 use std::collections::{BTreeMap, VecDeque};
 use std::fs::{self, OpenOptions};
 use std::ffi::OsString;
@@ -13,15 +14,16 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{fold_name, await_settled, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::guest::len64;
+use sake::host::virtual_time::VirtualTime;
 use sake::text::Wtf8;
 
 mod disk;
 mod device;
 mod errors;
+mod sinks;
 mod program;
-pub mod scenes;
 
 use self::device::Device;
 use self::errors::storage_error;
@@ -46,15 +48,9 @@ pub struct NativeHost {
 enum Time {
     /// 実時間: この時からの経過。
     Real(std::time::Instant),
-    /// 仮想の時刻 (今の値): 命令一つで [`VIRTUAL_STEP`] 進み、眠ればその時刻へ飛ぶ。壁時計は
-    /// [`WallClock::FIXED`] に仮想の時刻を足したもの。同じファイルからは毎回同じ実行になる (継続ベンチ)。
-    Virtual(Instant),
+    /// 仮想の時刻。同じファイルからは毎回同じ実行になる (継続ベンチ)。
+    Virtual(VirtualTime),
 }
-
-/// 仮想の時刻で、ゲストの命令一つにつき進める時間。sake の翻訳した実行が実ホストで一秒に進める命令の数
-/// (NScripter の体験版で約 1 億) に合わせ、時刻で待つ繰り返し (フェード・ウェイト) の命令の数を実時間の実行と
-/// 同じ程度にする。
-pub const VIRTUAL_STEP: Duration = Duration::from_nanos(10);
 
 /// 記憶域の名前 (WTF-8) の OS の名前。バイトの名前の OS (Unix) は WTF-8 のバイトそのまま、Windows は UTF-16 の
 /// 単位の並び (対になっていないサロゲートも損なわない)。
@@ -100,11 +96,6 @@ fn wtf8_name(name: &std::ffi::OsStr) -> Option<Wtf8> {
 }
 
 /// `dir` の中で、大文字と小文字の違いを除いて `name` に一致する名前を探す。
-///
-/// # 契約
-/// - 拒む: ディレクトリを読めなければその失敗
-/// - 後: そのままの名前があればその道筋、無ければ `fold_name` で畳んで一致する最初の項目の道筋、それも無ければ `None`
-/// - 失敗: 何も変えない
 fn find(dir: &Path, name: &Wtf8) -> Result<Option<PathBuf>, StorageError> {
     let exact = dir.join(os_name(name));
     if exact.symlink_metadata().is_ok() {
@@ -128,8 +119,8 @@ impl NativeHost {
     /// - 後: 実時間なら作ってからの実時間 (u64 のナノ秒の上限で止まる)、仮想なら仮想の時刻 @test(the_virtual_clock_moves_only_with_steps_and_sleeps)
     fn elapsed(&self) -> Instant {
         match self.time {
-            Time::Real(start) => Instant::from_nanos(u64::try_from(start.elapsed().as_nanos()).unwrap_or(u64::MAX)),
-            Time::Virtual(now) => now,
+            Time::Real(start) => Instant::from_nanos(u64::clamped(start.elapsed().as_nanos())),
+            Time::Virtual(time) => time.now(),
         }
     }
 
@@ -150,15 +141,15 @@ impl NativeHost {
         }
     }
 
-    /// 時計を仮想の時刻にする: 時刻 0 から始まり、命令一つで [`VIRTUAL_STEP`] 進み、眠ればその時刻へ飛び、
-    /// 壁時計は [`WallClock::FIXED`] に仮想の時刻を足したもの。入力が無ければ同じファイルから毎回同じ実行になる。
+    /// 時計を仮想の時刻にする: 時刻 0 から始まり、した仕事と眠りでだけ進む ([`VirtualTime`])。
+    /// 入力が無ければ同じファイルから毎回同じ実行になる。
     ///
     /// # 契約
     /// - 後: 時刻を仮想の 0 にしたホスト @test(the_virtual_clock_moves_only_with_steps_and_sleeps)
     /// - 変える: なし
     #[must_use]
     pub const fn with_virtual_clock(mut self) -> NativeHost {
-        self.time = Time::Virtual(Instant::ZERO);
+        self.time = Time::Virtual(VirtualTime::ZERO);
         self
     }
 
@@ -170,7 +161,6 @@ impl NativeHost {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 名前の数は道筋の長さまで (数えるだけ)
-    #[flux_rs::spec(fn(&Self, &HostPath) -> Result<(PathBuf, usize), StorageError>)]
     fn walk(&self, path: &HostPath) -> Result<(PathBuf, usize), StorageError> {
         let count = path.parts().len();
         if count == 0 {
@@ -192,23 +182,12 @@ impl NativeHost {
     }
 
     /// 道筋をたどる。最後の名前が無ければ、置かれるはずの場所と `false` を返す。
-    ///
-    /// # 契約
-    /// - 拒む: [`NativeHost::walk`] の拒むもの、途中のディレクトリが無ければ `PathNotFound`
-    /// - 後: 最後の名前があればその道筋と `true`、無ければ置かれるはずの道筋と `false`
-    /// - 失敗: 何も変えない
     fn resolve(&self, path: &HostPath) -> Result<(PathBuf, bool), StorageError> {
         let (target, missing) = self.walk(path)?;
         if missing > 1 { Err(StorageError::PathNotFound) } else { Ok((target, missing == 0)) }
     }
 
-    /// # 契約
-    /// - 拒む: 開いていない識別なら `NotFound`。位置を移せないか読み書きできなければその失敗
-    /// - 後: 読み出しなら位置から最大の長さまで読んだ内容とその長さ、書き込みなら位置へ全て書いた長さ、長さを変える要求なら長さを変えて 0
-    /// - 変える: self.open
-    /// - 失敗: 変えうる self.open — 位置を移した後か、書く途中で止まる
-    ///
-    /// 篩型で絞らない: 転送の大きさはどの値でも (ホストへ渡すだけ)
+    /// 読み出しなら位置から最大の長さまで読んだ内容とその長さ、書き込みなら位置へ全て書いた長さ、長さを変える要求なら長さを変えて 0。
     #[flux_rs::spec(fn(&mut Self, &Transfer) -> io::Result<(u64, Vec<u8>)>)]
     fn transfer(&mut self, transfer: &Transfer) -> io::Result<(u64, Vec<u8>)> {
         let missing = || io::Error::from(io::ErrorKind::NotFound);
@@ -425,11 +404,8 @@ impl Transfers for NativeHost {
     /// - 後: 終端があればすぐ戻る。無ければ `until` まで眠る (要求は受けた時点で終端するので、他に待つ要求は無い) @test(a_native_wait_without_requests_sleeps_until_the_limit)
     /// - 変える: self
     fn await_ready(&mut self, until: Option<Instant>) {
-        if self.finished.is_empty()
-            && let Some(until) = until
-        {
-            self.sleep_until(until);
-        }
+        let ready = self.next_ready();
+        await_settled(self, ready, until);
     }
 }
 
@@ -445,12 +421,12 @@ impl Clock for NativeHost {
     /// - 後: 仮想の時刻なら [`WallClock::FIXED`] に仮想の時刻を 100 ナノ秒の単位で足した壁時計。実時間なら今の UTC の FILETIME (1970 年より前と表せないほど先は端に寄せる) と、ホストの時間帯の Bias (UTC - 地方時の分) @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: なし
     fn wall(&mut self) -> WallClock {
-        if let Time::Virtual(now) = self.time {
-            return WallClock { utc: WallClock::FIXED.utc.saturating_add(now.nanos() / 100), bias: WallClock::FIXED.bias };
+        if let Time::Virtual(time) = self.time {
+            return time.wall();
         }
         // 1970 年より前の時計と、2^64 * 100 ナノ秒を超える時計は、表せる端に寄せる。
         let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_nanos() / 100);
-        let utc = u64::try_from(since).unwrap_or(u64::MAX).saturating_add(WallClock::EPOCH_1970);
+        let utc = u64::clamped(since).saturating_add(WallClock::EPOCH_1970);
         // jiff の秒のずれは地方時 - UTC。Bias は UTC - 地方時の分。
         let offset = jiff::tz::TimeZone::system().to_offset(jiff::Timestamp::now()).seconds();
         WallClock { utc, bias: offset.saturating_neg() / 60 }
@@ -460,8 +436,8 @@ impl Clock for NativeHost {
     /// - 後: 仮想の時刻なら、時刻を `at` と今の遅くない方にする (待たない)。実時間なら、`at` が今より先ならその時刻まで実時間で眠る @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
     /// - 変える: self.time
     fn sleep_until(&mut self, at: Instant) {
-        if let Time::Virtual(now) = self.time {
-            self.time = Time::Virtual(now.max(at));
+        if let Time::Virtual(time) = self.time {
+            self.time = Time::Virtual(time.slept(at));
             return;
         }
         let now = self.elapsed();
@@ -471,14 +447,11 @@ impl Clock for NativeHost {
     }
 
     /// # 契約
-    /// - 後: 仮想の時刻なら [`VIRTUAL_STEP`] の `steps` 倍だけ進める (あふれれば進めない)。実時間なら何もしない (実ホストは命令の数で止めない) @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 後: 仮想の時刻なら [`VirtualTime::worked`] だけ進める。実時間なら何もしない (実ホストは命令の数で止めない) @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: self.time
-    ///
-    /// 篩型で絞らない: 歩数はどの値でも (あふれる時刻は進めない)
-    #[flux_rs::spec(fn(&mut Self, u64) -> ())]
-    fn ran(&mut self, steps: u64) {
-        if let Time::Virtual(now) = self.time {
-            self.time = Time::Virtual(now.checked_add(Duration::from_nanos(VIRTUAL_STEP.nanos().saturating_mul(steps))).unwrap_or(now));
+    fn ran(&mut self, work: Work) {
+        if let Time::Virtual(time) = self.time {
+            self.time = Time::Virtual(time.worked(work));
         }
     }
 }
@@ -496,15 +469,6 @@ impl Screen for NativeHost {
             Device::Absent | Device::Script(_) => {}
         }
     }
-}
-
-impl Speaker for NativeHost {
-    // コマンドの実ホストは音の装置を持たない。鳴らした音はゲストへ何も返さないので、捨てても
-    // ゲストの振る舞いは変わらない (音を受け取るのは公開の接続 sake::session::Session の出力)。
-    /// # 契約
-    /// - 後: 何もしない (端末の実ホストには音の出力が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: なし
-    fn sound(&mut self, _sound: Sound) {}
 }
 
 impl Input for NativeHost {
@@ -593,7 +557,6 @@ impl Control for NativeHost {
 #[must_use]
 ///
 /// 篩型で絞らない: ミリ秒はどの値でも (Duration へ写すだけ)
-#[flux_rs::spec(fn(u64) -> Duration)]
 pub const fn millis(count: u64) -> Duration {
     Duration::from_nanos(count.saturating_mul(1_000_000))
 }
@@ -624,7 +587,7 @@ impl sake_meter::recorder::Clock for MeterClock {
     /// 篩型で絞らない: 時刻はどの値でも (ホストの時計を写すだけ)
     #[flux_rs::spec(fn(&mut Self) -> u64)]
     fn now_ns(&mut self) -> u64 {
-        u64::try_from(self.0.elapsed().as_nanos()).unwrap_or(u64::MAX)
+        u64::clamped(self.0.elapsed().as_nanos())
     }
 }
 
@@ -668,7 +631,6 @@ pub fn read_program(exe: &Path) -> Result<ProgramFiles, String> {
 /// - 失敗: 何も変えない @test(machine_fonts_are_read_from_their_directory)
 ///
 /// 篩型で絞らない: ファイルの中身はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&Path) -> Result<Vec<(String, Vec<u8>)>, String>)]
 pub fn read_fonts(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
     let entries = fs::read_dir(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
     let mut fonts = Vec::new();

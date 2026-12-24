@@ -7,6 +7,7 @@ use crate::end::End;
 use crate::guest::{Va, le_bytes};
 use crate::win::Reply;
 use crate::win::api::{Api, TRUE, api, unsupported};
+use crate::win::args::{DataLength, Flags, GpCollection, GpFamily, LocaleNumber};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::env::abi::{self, Guest};
@@ -105,14 +106,14 @@ fn shared_family(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, which: fn([u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn clone_font_family(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily, Va)) -> Result<Reply, End>)]
+fn clone_font_family(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, out): (GpFamily, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCloneFontFamily";
     if out.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    match borrow_family(ctx, API, family)? {
-        Ok(()) => give_handle(ctx, family, out),
+    match borrow_family(ctx, API, family.0)? {
+        Ok(()) => give_handle(ctx, family.0, out),
         Err(status) => Ok(status.reply()),
     }
 }
@@ -126,8 +127,8 @@ fn clone_font_family(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, out): (u32, Va)) -
 /// - 失敗: 変えうる ctx — 族のポインタを作った後か、書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, u32, Va)) -> Result<Reply, End>)]
-fn create_font_family_from_name(ctx: &mut Ctx<'_, '_, Gdiplus>, (name, collection, out): (Va, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, GpCollection, Va)) -> Result<Reply, End>)]
+fn create_font_family_from_name(ctx: &mut Ctx<'_, '_, Gdiplus>, (name, collection, out): (Va, GpCollection, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateFontFamilyFromName";
     if let Some(status) = objects::refused_pointers(ctx, &[out, name]) {
         return Ok(status.reply());
@@ -137,7 +138,7 @@ fn create_font_family_from_name(ctx: &mut Ctx<'_, '_, Gdiplus>, (name, collectio
         Ok(name) => name.ok_or(unsupported(API, GdiplusCase::UnlistedFont))?,
         Err(reply) => return Ok(reply),
     };
-    let collection = if collection == 0 { installed_collection(ctx, API)? } else { collection };
+    let collection = if collection.0 == 0 { installed_collection(ctx, API)? } else { collection.0 };
     let Ok(held) = objects::held_object::<Collection>(ctx, API, collection)? else { return Ok(Status::InvalidParameter.reply()) };
     match find_family(ctx, API, &held, name.units())? {
         Some(family) => give_handle(ctx, family, out),
@@ -154,9 +155,9 @@ fn create_font_family_from_name(ctx: &mut Ctx<'_, '_, Gdiplus>, (name, collectio
 /// - 失敗: 変えうる ctx — [`return_family`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
-fn delete_font_family(ctx: &mut Ctx<'_, '_, Gdiplus>, (family,): (u32,)) -> Result<Reply, End> {
-    Ok(return_family(ctx, "GdipDeleteFontFamily", family)?.err().unwrap_or(Status::Ok).reply())
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily,)) -> Result<Reply, End>)]
+fn delete_font_family(ctx: &mut Ctx<'_, '_, Gdiplus>, (family,): (GpFamily,)) -> Result<Reply, End> {
+    Ok(return_family(ctx, "GdipDeleteFontFamily", family.0)?.err().unwrap_or(Status::Ok).reply())
 }
 
 /// `GdipDeletePrivateFontCollection(集まりのポインタの番地)`。
@@ -190,9 +191,9 @@ fn delete_private_font_collection(ctx: &mut Ctx<'_, '_, Gdiplus>, (held,): (Va,)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn get_cell_ascent(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (u32, u32, Va)) -> Result<Reply, End> {
-    tell_cells(ctx, "GdipGetCellAscent", (family, out), |cells| cells.ascent.to_le_bytes())
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily, Flags, Va)) -> Result<Reply, End>)]
+fn get_cell_ascent(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (GpFamily, Flags, Va)) -> Result<Reply, End> {
+    tell_cells(ctx, "GdipGetCellAscent", (family.0, out), |cells| cells.ascent.to_le_bytes())
 }
 
 /// `GdipGetCellDescent(族, 書式, 出力先)`。
@@ -204,9 +205,9 @@ fn get_cell_ascent(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn get_cell_descent(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (u32, u32, Va)) -> Result<Reply, End> {
-    tell_cells(ctx, "GdipGetCellDescent", (family, out), |cells| cells.descent.to_le_bytes())
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily, Flags, Va)) -> Result<Reply, End>)]
+fn get_cell_descent(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (GpFamily, Flags, Va)) -> Result<Reply, End> {
+    tell_cells(ctx, "GdipGetCellDescent", (family.0, out), |cells| cells.descent.to_le_bytes())
 }
 
 /// `GdipGetEmHeight(族, 書式, 出力先)`。
@@ -218,9 +219,9 @@ fn get_cell_descent(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (u32,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn get_em_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (u32, u32, Va)) -> Result<Reply, End> {
-    tell_cells(ctx, "GdipGetEmHeight", (family, out), |cells| cells.em.to_le_bytes())
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily, Flags, Va)) -> Result<Reply, End>)]
+fn get_em_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (GpFamily, Flags, Va)) -> Result<Reply, End> {
+    tell_cells(ctx, "GdipGetEmHeight", (family.0, out), |cells| cells.em.to_le_bytes())
 }
 
 /// `GdipGetFamilyName(族, 出力先, 言語)`。
@@ -232,17 +233,17 @@ fn get_em_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (u32, u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va, u32)) -> Result<Reply, End>)]
-fn get_family_name(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, out, language): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily, Va, LocaleNumber)) -> Result<Reply, End>)]
+fn get_family_name(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, out, language): (GpFamily, Va, LocaleNumber)) -> Result<Reply, End> {
     const API: &str = "GdipGetFamilyName";
-    let family = match objects::held_object::<Family>(ctx, API, family)? {
+    let family = match objects::held_object::<Family>(ctx, API, family.0)? {
         Ok(family) => family,
         Err(status) => return Ok(status.reply()),
     };
     if out.get() == 0 {
         return Ok(Status::Ok.reply());
     }
-    let [first, second, _, _] = language.to_le_bytes();
+    let [first, second, _, _] = language.0.to_le_bytes();
     let name = family.called(u16::from_le_bytes([first, second])).ok_or(unsupported(API, GdiplusCase::UnmeasuredNameLanguage))?;
     let mut units: Vec<u16> = name.iter().take(LONGEST_NAME).copied().collect();
     units.push(0);
@@ -258,10 +259,10 @@ fn get_family_name(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, out, language): (u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
-fn get_font_collection_family_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCollection, Va)) -> Result<Reply, End>)]
+fn get_font_collection_family_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, out): (GpCollection, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetFontCollectionFamilyCount";
-    let collection = match objects::held_for_output::<Collection>(ctx, API, collection, out)? {
+    let collection = match objects::held_for_output::<Collection>(ctx, API, collection.0, out)? {
         Ok(collection) => collection,
         Err(status) => return Ok(status.reply()),
     };
@@ -278,18 +279,18 @@ fn get_font_collection_family_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection,
 /// - 失敗: 変えうる ctx — 並びを書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, i32, Va, Va)) -> Result<Reply, End>)]
-fn get_font_collection_family_list(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, sought, list, found): (u32, i32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCollection, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn get_font_collection_family_list(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, sought, list, found): (GpCollection, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetFontCollectionFamilyList";
     if list.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let collection = match objects::held_for_output::<Collection>(ctx, API, collection, found)? {
+    let collection = match objects::held_for_output::<Collection>(ctx, API, collection.0, found)? {
         Ok(collection) => collection,
         Err(status) => return Ok(status.reply()),
     };
     let mut families = listed_families(ctx, API, &collection)?;
-    families.truncate(usize::try_from(sought.max(0)).map_err(|_| unsupported(API, GdiplusCase::ObjectsRunOut))?);
+    families.truncate(usize::try_from(sought.0.cast_signed().max(0)).map_err(|_| unsupported(API, GdiplusCase::ObjectsRunOut))?);
     if let Err(reply) = ctx.write_or_raise(list, &le_bytes(&families))? {
         return Ok(reply);
     }
@@ -348,9 +349,9 @@ fn get_generic_font_family_serif(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (Va,)) 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn get_line_spacing(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (u32, u32, Va)) -> Result<Reply, End> {
-    tell_cells(ctx, "GdipGetLineSpacing", (family, out), |cells| cells.line.to_le_bytes())
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily, Flags, Va)) -> Result<Reply, End>)]
+fn get_line_spacing(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (GpFamily, Flags, Va)) -> Result<Reply, End> {
+    tell_cells(ctx, "GdipGetLineSpacing", (family.0, out), |cells| cells.line.to_le_bytes())
 }
 
 /// `GdipIsStyleAvailable(族, 書式, 出力先)`。
@@ -362,9 +363,9 @@ fn get_line_spacing(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (u32,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn is_style_available(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (u32, u32, Va)) -> Result<Reply, End> {
-    tell_cells(ctx, "GdipIsStyleAvailable", (family, out), |_| TRUE.to_le_bytes())
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily, Flags, Va)) -> Result<Reply, End>)]
+fn is_style_available(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (GpFamily, Flags, Va)) -> Result<Reply, End> {
+    tell_cells(ctx, "GdipIsStyleAvailable", (family.0, out), |_| TRUE.to_le_bytes())
 }
 
 /// `GdipNewInstalledFontCollection(出力先)`。

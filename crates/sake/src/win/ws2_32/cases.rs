@@ -1,8 +1,8 @@
-//! ws2_32 の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! ws2_32 の関数が止める、扱わない使い方。
 
 cases! {
     /// ws2_32 の、扱わない使い方。
-    Ws2_32Case, Ws2_32 {
+    Ws2_32Case {
         HeapExhausted = "inet_ntoa の入れ物を取れないヒープ",
         LongAddressText = "4096 バイトを超える住所の文字列",
         NullWsaData = "NULL の WSADATA",

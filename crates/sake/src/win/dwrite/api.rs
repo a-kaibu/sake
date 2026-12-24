@@ -13,6 +13,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::{ComObject, ValueType};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::ole32::com::{S_OK, wanted_iid};
@@ -116,13 +117,13 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, addr: u32) -> Res
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn dwrite_create_factory(ctx: &mut Ctx<'_, '_, Dwrite>, (kind, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ValueType, Va, Va)) -> Result<Reply, End>)]
+fn dwrite_create_factory(ctx: &mut Ctx<'_, '_, Dwrite>, (kind, iid, out): (ValueType, Va, Va)) -> Result<Reply, End> {
     const API: &str = "DWriteCreateFactory";
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
-    if kind != SHARED && kind != ISOLATED {
+    if kind.0 != SHARED && kind.0 != ISOLATED {
         return thrown(ctx);
     }
     let wanted = match ctx.read_or_raise::<[u8; 16]>(iid)? {
@@ -130,7 +131,7 @@ fn dwrite_create_factory(ctx: &mut Ctx<'_, '_, Dwrite>, (kind, iid, out): (u32, 
         Err(reply) => return Ok(reply),
     };
     let Some(face) = factory_face(wanted) else { return Ok(Reply::Return(E_NOINTERFACE)) };
-    if kind == ISOLATED {
+    if kind.0 == ISOLATED {
         let addr = created(ctx, face, Kind::Factory(Factory::default()))?;
         return answered(ctx, out, addr);
     }
@@ -177,22 +178,22 @@ pub(super) fn asked(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32,
 /// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dwrite>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dwrite>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFactory::QueryInterface";
-    let read = if matches!(kind_at(ctx, API, this)?, Kind::Layout(_)) { ctx.read_or_raise::<[u8; 16]>(iid)? } else { wanted_iid(ctx, iid, out)? };
+    let read = if matches!(kind_at(ctx, API, this.0)?, Kind::Layout(_)) { ctx.read_or_raise::<[u8; 16]>(iid)? } else { wanted_iid(ctx, iid, out)? };
     let wanted = match read {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
-    let face = match face_of(kind_at(ctx, API, this)?, wanted) {
+    let face = match face_of(kind_at(ctx, API, this.0)?, wanted) {
         Ok(face) => face,
         Err(refused) => {
             let reply = answered(ctx, out, 0)?;
             return Ok(if matches!(reply, Reply::Return(_)) { Reply::Return(refused) } else { reply });
         }
     };
-    let addr = asked(ctx, API, this, face)?;
+    let addr = asked(ctx, API, this.0, face)?;
     answered(ctx, out, addr)
 }
 
@@ -205,9 +206,9 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dwrite>, (this, iid, out): (
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    referenced(ctx, "IDWriteFactory::AddRef", this).map(Reply::Return)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
+    referenced(ctx, "IDWriteFactory::AddRef", this.0).map(Reply::Return)
 }
 
 /// IUnknown::Release。
@@ -219,11 +220,11 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<
 /// - 失敗: 変えうる ctx — オブジェクトを忘れた後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn release(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn release(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDWriteFactory::Release";
-    let grips = if let Kind::Layout(layout) = kind_at(ctx, API, this)? { gripped(layout) } else { Vec::new() };
-    match dropped(ctx, API, this)? {
+    let grips = if let Kind::Layout(layout) = kind_at(ctx, API, this.0)? { gripped(layout) } else { Vec::new() };
+    match dropped(ctx, API, this.0)? {
         0 => guests_released(ctx, &grips),
         left => Ok(Reply::Return(left)),
     }

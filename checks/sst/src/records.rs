@@ -4,6 +4,29 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use sake_guestbuild::tool::{Pinned, made};
+
+/// 本物の 80386EX の実モードの記録 (公有。580 MB あるので、このリポジトリには入れない)。
+const RECORDED: Pinned = Pinned { url: "https://github.com/SingleStepTests/80386", revision: "459d49fbe6280e9ed46fee887b58dacd9cb880ab", paths: "/v1_ex_real_mode/" };
+/// 標本は、この数ごとに一つの記録。
+const EVERY: usize = 25;
+
+/// 記録のうち比べるのに要る塊だけを写したディレクトリ (`full` なら全ての記録、でなければ標本)。無ければ取り寄せて target/sst に作る。
+///
+/// # Errors
+/// 取り寄せか、読み書きの失敗。
+pub fn place(full: bool) -> Result<PathBuf, String> {
+    let sst = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/sst");
+    let (name, every) = if full { ("full", 1) } else { ("sample", EVERY) };
+    let place = sst.join(name);
+    made(&place, &format!("{} {every}", RECORDED.revision), || {
+        let source = sst.join("src");
+        RECORDED.fetch(&source)?;
+        slim(&source.join("v1_ex_real_mode"), &place, every).map(drop)
+    })?;
+    Ok(place)
+}
+
 /// ファイルの名前の終わり。
 const SUFFIX: &str = ".MOO.gz";
 
@@ -67,7 +90,7 @@ pub fn each<S>(files: &[(String, PathBuf)], start: impl Fn() -> S + Sync, work: 
 ///
 /// # Errors
 /// 読み書きの失敗か、形式に合わないファイル。
-pub fn slim(from: &Path, to: &Path, every: usize) -> Result<usize, String> {
+fn slim(from: &Path, to: &Path, every: usize) -> Result<usize, String> {
     let files = files(from)?;
     std::fs::create_dir_all(to).map_err(|why| format!("{}: {why}", to.display()))?;
     each(&files, || (), |(), name, path| {

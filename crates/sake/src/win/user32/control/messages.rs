@@ -12,14 +12,6 @@ use super::super::{Hwnd, Role};
 use super::{Control, IMAGE_BITMAP, Kind, PBM_SETPOS, SS_CENTERIMAGE, STM_GETIMAGE, TEXT_LIMIT, clamp};
 
 /// コントロールの文字 (WM_SETTEXT の lParam、作るときの題名) をゲストの `addr` から読む。NULL は空の文字。
-///
-/// # 契約
-/// - 拒む: TEXT_LIMIT より長い文字なら `End`
-/// - 後: 終わりの 0 の前までのバイト。NULL なら空。読めなければ呼んだ位置の access violation の答え
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
 pub(super) fn control_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     if addr == 0 {
@@ -32,25 +24,25 @@ pub(super) fn control_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr:
 /// 進み具合の棒のメッセージ (PBM_SETPOS・PBM_GETPOS)。
 ///
 /// # 契約
-/// - 拒む: 進み具合の棒でなければ内部の不変条件の違反、見える棒の位置を変えるなら `End`
-/// - 後: PBM_SETPOS は範囲に収めた位置に替えて前の位置、PBM_GETPOS は今の位置 @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 拒む: 進み具合の棒でなければ内部の不変条件の違反、見える棒を描けなければ `End`
+/// - 後: PBM_SETPOS は範囲に収めた位置に替え、見えればすぐに描き直して前の位置、PBM_GETPOS は今の位置 @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 位置を替えた後の描き直しの途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn progress_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32) -> Result<Reply, End> {
-    if message == PBM_SETPOS && super::super::family::shown(ctx.dll(), hwnd) {
-        return Err(unsupported("ControlProc", User32Case::VisibleControlRepaint));
-    }
     let Some(Role::Control(Control { kind: Kind::Progress { low, high, pos: old }, .. })) = ctx.dll().window(hwnd.0).map(|window| &window.role) else {
         return Err(state("進み具合の棒が無い"));
     };
     let (old, new) = (*old, clamp(wparam.cast_signed(), *low, *high));
+    // 見える棒は、位置を替えるとすぐに描き直す (Windows 実機 guest/dlgstart.golden)。
+    let steps = if message == PBM_SETPOS { super::paint::repaint_steps(ctx.dll(), hwnd)? } else { Vec::new() };
     if message == PBM_SETPOS && let Some(Role::Control(Control { kind: Kind::Progress { pos, .. }, .. })) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) {
         *pos = new;
     }
-    Ok(Reply::Return(old.cast_unsigned()))
+    let thread = ctx.at().thread;
+    super::super::seq::run(ctx, thread, steps, super::super::seq::Done::Value(old.cast_unsigned()))
 }
 
 /// 像の Static のメッセージ (STM_SETIMAGE・STM_GETIMAGE の IMAGE_BITMAP)。

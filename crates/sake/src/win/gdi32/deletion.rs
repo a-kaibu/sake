@@ -25,7 +25,6 @@ pub(super) enum Deletion {
 ///
 /// # 契約
 /// - 後: 標準なら `Untouched`、無いか消したもの・選んである色空間なら `Missing`、DC と、選んであるビットマップ・ブラシ・パレットなら `Refuse`、フォント・色空間・選んであるペンなら `Keep`、他は `Remove` @kani(gdi_deletion) @test(sake::guests fontselect::the_default_host_matches_windows) @test(sake::guests colorsp::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Option<&Object>, bool, bool) -> Deletion)]
 const fn deletion(object: Option<&Object>, stock: bool, in_use: bool) -> Deletion {
     if stock {
         return Deletion::Untouched;

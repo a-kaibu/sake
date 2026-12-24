@@ -17,6 +17,7 @@ mod proofs;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{Bool32, ScrollBar};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -85,7 +86,6 @@ pub(super) enum Emptied {
 /// - 後: その側 @test(sake::guests flatsb::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<Side>)]
 const fn side(bar: u32) -> Option<Side> {
     match bar {
         0 => Some(Side::Horizontal),
@@ -101,7 +101,6 @@ const fn side(bar: u32) -> Option<Side> {
 /// - 後: `side` に空の範囲を置いた入れ物 (大きさは 1 までに収める。もう片方は前のまま、入れ物が無かったか、両方が空になって `emptied` が戻すなら 0 から 100) @test(sake::guests flatform::the_default_host_matches_windows) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows) @kani(user_scroll_set_empty)
 ///
 /// 篩型で絞らない: 入れ物と大きさはどの値でも (比べて写すだけ)
-#[flux_rs::spec(fn(Option<Bars>, Side, u32, Emptied) -> Option<Bars>)]
 pub(super) const fn set_empty(scroll: Option<Bars>, side: Side, page: u32, emptied: Emptied) -> Option<Bars> {
     let old = match scroll {
         Some(old) => old,
@@ -129,7 +128,6 @@ pub(super) const fn set_empty(scroll: Option<Bars>, side: Side, page: u32, empti
 /// - 後: 大きさ、fMask、`side` の最小・最大・大きさ・位置と、引いている位置。空の範囲を置いた側は 0・0・1 までの大きさ、まだ置いていない側は 0・100・0。位置はどれも 0 @test(sake::guests flatsb::the_default_host_matches_windows) @kani(user_scroll_info_words)
 ///
 /// 篩型で絞らない: 入れ物はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Bars, Side) -> [u32; 7])]
 const fn info_words(scroll: Bars, side: Side) -> [u32; 7] {
     let range = match side {
         Side::Horizontal => scroll.horizontal,
@@ -169,15 +167,15 @@ fn read_info(ctx: &mut Ctx<'_, '_, User>, api: &'static str, info: u32) -> Resul
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ScrollBar, Va)) -> Result<Reply, End>)]
+fn get_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info): (Hwnd, ScrollBar, Va)) -> Result<Reply, End> {
     const API: &str = "GetScrollInfo";
-    let scroll = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.scroll.as_deref().copied();
-    let side = side(bar).ok_or(unsupported(API, User32Case::ScrollBarOther))?;
-    read_info(ctx, API, info)?;
+    let scroll = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.scroll.as_deref().copied();
+    let side = side(bar.0).ok_or(unsupported(API, User32Case::ScrollBarOther))?;
+    read_info(ctx, API, info.get())?;
     let Some(scroll) = scroll else { return ctx.fail(WinError::NO_SCROLLBARS, FALSE) };
     let bytes: Vec<u8> = crate::guest::le_bytes(&info_words(scroll, side));
-    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(info), &bytes).or_fault()?.is_err() {
+    if abi::write_bytes(ctx.core().process, ctx.env(), info, &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, User32Case::ScrollInfoForm));
     }
     Ok(Reply::Return(TRUE))
@@ -192,21 +190,21 @@ fn get_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info): (u32, u32, u3
 /// - 失敗: 変えうる ctx — 範囲を替えた後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn set_scroll_info(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar, info, redraw): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End>)]
+pub(in crate::win) fn set_scroll_info(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar, info, redraw): (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End> {
     let at = ctx.at();
-    super::paint::own(ctx, api, hwnd)?;
-    let side = side(bar).ok_or(unsupported(api, User32Case::ScrollBarOther))?;
-    let [_, _, min, max, page, pos, _] = read_info(ctx, api, info)?;
+    super::paint::own(ctx, api, hwnd.0)?;
+    let side = side(bar.0).ok_or(unsupported(api, User32Case::ScrollBarOther))?;
+    let [_, _, min, max, page, pos, _] = read_info(ctx, api, info.get())?;
     if (min, max, pos) != (0, 0, 0) {
         return Err(unsupported(api, User32Case::ScrollRange));
     }
-    let handle = Hwnd(hwnd);
-    let row = ctx.dll().window(hwnd).is_some_and(|window| super::menu::init::has_row(ctx.dll(), window));
+    let handle = hwnd;
+    let row = ctx.dll().window(hwnd.0).is_some_and(|window| super::menu::init::has_row(ctx.dll(), window));
     let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
     let captioned = window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION;
     let child = window.style & (super::frame::WS_CAPTION | super::frame::WS_POPUP | super::family::WS_CHILD) == super::family::WS_CHILD;
-    let unasked = !window.caption_icons_asked && (redraw == 0 || window.visible || row);
+    let unasked = !window.caption_icons_asked && (redraw.0 == 0 || window.visible || row);
     let measured = if captioned { !unasked } else { child && !window.visible };
     if !measured || window.style & WS_SCROLLS != 0 {
         return Err(unsupported(api, User32Case::ScrollWindowForm));
@@ -237,9 +235,9 @@ pub(in crate::win) fn set_scroll_info(ctx: &mut Ctx<'_, '_, User>, api: &'static
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn scroll_pos(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar): (u32, u32)) -> Result<Reply, End> {
-    let held = ctx.dll().window(hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?.scroll.is_some();
-    side(bar).ok_or(unsupported(api, User32Case::ScrollBarOther))?;
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hwnd, ScrollBar)) -> Result<Reply, End>)]
+pub(in crate::win) fn scroll_pos(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar): (Hwnd, ScrollBar)) -> Result<Reply, End> {
+    let held = ctx.dll().window(hwnd.0).ok_or(unsupported(api, User32Case::MissingWindow))?.scroll.is_some();
+    side(bar.0).ok_or(unsupported(api, User32Case::ScrollBarOther))?;
     if held { Ok(Reply::Return(0)) } else { ctx.fail(WinError::NO_SCROLLBARS, 0) }
 }

@@ -16,7 +16,6 @@ mod proofs;
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(Rgb, &[Quad]) -> Option<u32>)]
 fn cell_index(color: Rgb, palette: &[Quad]) -> Option<u32> {
     let cell = |rgb: Rgb| [rgb.red & 0xF8, rgb.green & 0xF8, rgb.blue & 0xF8];
     let wanted = cell(color);
@@ -41,7 +40,6 @@ fn cell_index(color: Rgb, palette: &[Quad]) -> Option<u32> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Rgb, Depth, Depth, &[Quad]) -> Result<u32, Gdi32Case>)]
 pub(super) fn transferred(color: Rgb, from: Depth, depth: Depth, palette: &[Quad]) -> Result<u32, Gdi32Case> {
     if palette.is_empty() && depth.masks().is_none() {
         return Err(Gdi32Case::DibEmptyColorTable);
@@ -63,7 +61,6 @@ pub(super) fn transferred(color: Rgb, from: Depth, depth: Depth, palette: &[Quad
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Rgb, Depth, &[Quad]) -> Option<u32>)]
 pub(super) fn solid_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
     if depth != Depth::Indexed1 {
         return to_raw(color, depth, palette);
@@ -86,7 +83,6 @@ pub(super) fn solid_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u3
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Rgb, Rgb, Depth, &[Quad]) -> Option<[u32; 2]>)]
 pub(super) fn hatch_raw(fore: Rgb, back: Rgb, depth: Depth, palette: &[Quad]) -> Option<[u32; 2]> {
     let ground = to_raw(back, depth, palette)?;
     if depth != Depth::Indexed1 {

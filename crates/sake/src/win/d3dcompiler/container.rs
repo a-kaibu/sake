@@ -7,7 +7,6 @@
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
-use crate::win::abi::{self, Guest as _};
 use crate::win::api::unsupported;
 use crate::win::cases::D3dcompilerCase;
 use crate::win::ctx::Ctx;
@@ -15,35 +14,10 @@ use crate::win::dxbc::intact;
 
 use super::D3dcompiler;
 use super::api::{E_FAIL, INVALID_CALL};
-use super::body::Body;
-use super::part::Tag;
+use sake_shader::container::{Chunk, Container};
 
 /// 頭のバイト数。
 const HEAD: u32 = 32;
-
-/// 入れ物の中の区画。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Chunk {
-    /// 印。
-    pub(super) tag: Tag,
-    /// 中身の始まり (入れ物の先頭から)。
-    body: u32,
-    /// 中身のバイト数。
-    size: u32,
-}
-
-/// 確かめた入れ物。
-#[derive(Debug)]
-pub(super) struct Container {
-    /// ゲストのメモリの中の先頭。
-    data: Va,
-    /// 全体のバイト数。
-    total: u32,
-    /// 位置の表の順の区画。
-    pub(super) chunks: Vec<Chunk>,
-    /// 全体のバイト列。
-    pub(super) bytes: Vec<u8>,
-}
 
 /// 頭の 8 語 `head` を持つ、`size` バイトと言われた入れ物の区画の数と、位置の表の終わり (32 ビットの計算のまま)。
 ///
@@ -52,7 +26,6 @@ pub(super) struct Container {
 /// - 後: 区画の数と、最初の区画があるはずの位置 @test(sake::guests d3dbox::the_default_host_matches_windows) @kani(d3dcompiler_heads)
 ///
 /// 篩型で絞らない: 頭の語はどの値でも (壊れた入れ物を拒むのが仕事)
-#[flux_rs::spec(fn(&[u32; _], u32) -> Option<(u32, u32)>)]
 pub(super) const fn head(head: &[u32; 8], size: u32) -> Option<(u32, u32)> {
     let &[magic, _, _, _, _, version, total, count] = head;
     let first = HEAD.wrapping_add(count.wrapping_mul(4));
@@ -65,7 +38,6 @@ pub(super) const fn head(head: &[u32; 8], size: u32) -> Option<(u32, u32)> {
 /// - 後: 頭の終わりが全体の大きさを超えないときだけ真 @test(sake::guests d3dbox::the_default_host_matches_windows) @kani(d3dcompiler_chunk_ends)
 ///
 /// 篩型で絞らない: 位置はどの値でも (外を拒むのが仕事)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
 pub(super) const fn head_fits(at: u32, total: u32) -> bool {
     match at.checked_add(8) {
         Some(end) => end <= total,
@@ -80,7 +52,6 @@ pub(super) const fn head_fits(at: u32, total: u32) -> bool {
 /// - 後: 32 ビットで足した終わり @test(sake::guests d3dbox::the_default_host_matches_windows) @kani(d3dcompiler_chunk_ends)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (外を拒むのが仕事)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
 pub(super) const fn chunk_end(at: u32, size: u32, total: u32) -> Option<u32> {
     let end = at.wrapping_add(8).wrapping_add(size);
     if end >= at && end.saturating_sub(1) <= total { Some(end) } else { None }
@@ -125,7 +96,7 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dcompiler>, data: Va, size: u32) -> R
         chunks.push(Chunk { tag: tag.to_le_bytes(), body: at.wrapping_add(8), size: length });
         next = end;
     }
-    let bytes = match abi::read_vec(ctx.process(), ctx.env(), data, host_len(size)).or_raise(ctx.at())? {
+    let bytes = match ctx.read_vec_or_raise(data, host_len(size))? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(Err(reply)),
     };
@@ -135,56 +106,19 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dcompiler>, data: Va, size: u32) -> R
     Ok(Ok(Container { data, total: size, chunks, bytes }))
 }
 
-impl Container {
-    /// 印が `wanted` のどれかの区画。前の印ほど優先し、同じ印は位置の表の順で最初のもの。
-    ///
-    /// # 契約
-    /// - 拒む: どの印の区画も無ければ `None`
-    /// - 後: 優先の高い印の、最初の区画 @test(sake::guests d3dparts::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 印はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, &[[u8; _]]) -> Option<Chunk>)]
-    pub(super) fn find(&self, wanted: &[Tag]) -> Option<Chunk> {
-        wanted.iter().find_map(|tag| self.chunks.iter().find(|chunk| chunk.tag == *tag)).copied()
+/// 区画 `chunk` の中身を、ゲストのメモリから読む。
+///
+/// # 契約
+/// - 拒む: 大きさのあふれる区画なら [`D3dcompilerCase::WrappedChunk`] の `End`
+/// - 後: 中身のバイト列。読めなければ (入れ物を 1 バイト超える中身がページの外にあるとき) access violation の答え @test(sake::guests d3dbox::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 区画は確かめた入れ物のもの (大きさのあふれるものだけを拒む)
+#[flux_rs::spec(fn(&Container, &mut Ctx<D3dcompiler>, &str, Chunk) -> Result<Result<Vec<u8>, Reply>, End>)]
+pub(super) fn content(container: &Container, ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, chunk: Chunk) -> Result<Result<Vec<u8>, Reply>, End> {
+    if chunk.size > container.total {
+        return Err(unsupported(api, D3dcompilerCase::WrappedChunk));
     }
-
-    /// 区画 `chunk` の中身のうち、入れ物に収まる所。
-    ///
-    /// # 契約
-    /// - 後: 入れ物の終わりで切った中身 @test(sake::guests d3dreflect::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 区画は確かめた入れ物のもの (はみ出す所は切る)
-    #[flux_rs::spec(fn(&Self, Chunk) -> Body)]
-    pub(super) fn body(&self, chunk: Chunk) -> Body<'_> {
-        let rest = self.bytes.get(host_len(chunk.body)..).unwrap_or_default();
-        Body::new(rest.get(..host_len(chunk.size)).unwrap_or(rest), chunk.body)
-    }
-
-    /// 区画 `chunk` の中身の先頭から、入れ物の終わりまで。
-    ///
-    /// # 契約
-    /// - 後: 後ろの区画も含む残り @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 区画は確かめた入れ物のもの (はみ出す所は切る)
-    #[flux_rs::spec(fn(&Self, Chunk) -> Body)]
-    pub(super) fn onward(&self, chunk: Chunk) -> Body<'_> {
-        Body::new(self.bytes.get(host_len(chunk.body)..).unwrap_or_default(), chunk.body)
-    }
-
-    /// 区画 `chunk` の中身を、ゲストのメモリから読む。
-    ///
-    /// # 契約
-    /// - 拒む: 大きさのあふれる区画なら [`D3dcompilerCase::WrappedChunk`] の `End`
-    /// - 後: 中身のバイト列。読めなければ (入れ物を 1 バイト超える中身がページの外にあるとき) access violation の答え @test(sake::guests d3dbox::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 区画は確かめた入れ物のもの (大きさのあふれるものだけを拒む)
-    #[flux_rs::spec(fn(&Self, &mut Ctx<D3dcompiler>, &str, Chunk) -> Result<Result<Vec<u8>, Reply>, End>)]
-    pub(super) fn content(&self, ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, chunk: Chunk) -> Result<Result<Vec<u8>, Reply>, End> {
-        if chunk.size > self.total {
-            return Err(unsupported(api, D3dcompilerCase::WrappedChunk));
-        }
-        abi::read_vec(ctx.process(), ctx.env(), self.data.wrapping_add(chunk.body), host_len(chunk.size)).or_raise(ctx.at())
-    }
+    ctx.read_vec_or_raise(container.data.wrapping_add(chunk.body), host_len(chunk.size))
 }

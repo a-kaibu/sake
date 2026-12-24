@@ -6,6 +6,7 @@ use super::object::{Body, Object, given, made, stranger};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
+use crate::win::args::{ComObject, DataLength};
 use crate::win::ctx::Ctx;
 
 /// ID2D1StrokeStyle1::GetStartCap。
@@ -17,10 +18,10 @@ use crate::win::ctx::Ctx;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_start_cap(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_start_cap(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1StrokeStyle1::GetStartCap";
-    match made(ctx.dll(), API, this)? {
+    match made(ctx.dll(), API, this.0)? {
         (_, Body::Stroke(stroke)) => Ok(Reply::Return(stroke.start)),
         _ => Err(stranger(API)),
     }
@@ -35,10 +36,10 @@ pub(super) fn get_start_cap(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Res
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_end_cap(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_end_cap(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1StrokeStyle1::GetEndCap";
-    match made(ctx.dll(), API, this)? {
+    match made(ctx.dll(), API, this.0)? {
         (_, Body::Stroke(stroke)) => Ok(Reply::Return(stroke.end)),
         _ => Err(stranger(API)),
     }
@@ -53,10 +54,10 @@ pub(super) fn get_end_cap(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Resul
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_dash_cap(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_dash_cap(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1StrokeStyle1::GetDashCap";
-    match made(ctx.dll(), API, this)? {
+    match made(ctx.dll(), API, this.0)? {
         (_, Body::Stroke(stroke)) => Ok(Reply::Return(stroke.dash)),
         _ => Err(stranger(API)),
     }
@@ -71,10 +72,10 @@ pub(super) fn get_dash_cap(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Resu
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_miter_limit(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_miter_limit(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1StrokeStyle1::GetMiterLimit";
-    match made(ctx.dll(), API, this)? {
+    match made(ctx.dll(), API, this.0)? {
         (_, Body::Stroke(stroke)) => Ok(Reply::ReturnSingle(stroke.miter.bits())),
         _ => Err(stranger(API)),
     }
@@ -89,10 +90,10 @@ pub(super) fn get_miter_limit(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> R
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_line_join(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_line_join(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1StrokeStyle1::GetLineJoin";
-    match made(ctx.dll(), API, this)? {
+    match made(ctx.dll(), API, this.0)? {
         (_, Body::Stroke(stroke)) => Ok(Reply::Return(stroke.join)),
         _ => Err(stranger(API)),
     }
@@ -107,10 +108,10 @@ pub(super) fn get_line_join(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Res
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_dash_offset(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_dash_offset(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1StrokeStyle1::GetDashOffset";
-    match made(ctx.dll(), API, this)? {
+    match made(ctx.dll(), API, this.0)? {
         (_, Body::Stroke(stroke)) => Ok(Reply::ReturnSingle(stroke.offset.bits())),
         _ => Err(stranger(API)),
     }
@@ -125,10 +126,10 @@ pub(super) fn get_dash_offset(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> R
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_dash_style(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_dash_style(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1StrokeStyle1::GetDashStyle";
-    match made(ctx.dll(), API, this)? {
+    match made(ctx.dll(), API, this.0)? {
         (_, Body::Stroke(stroke)) => Ok(Reply::Return(stroke.style)),
         _ => Err(stranger(API)),
     }
@@ -143,10 +144,10 @@ pub(super) fn get_dash_style(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Re
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_dashes_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_dashes_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1StrokeStyle1::GetDashesCount";
-    match made(ctx.dll(), API, this)? {
+    match made(ctx.dll(), API, this.0)? {
         (_, Body::Stroke(stroke)) => Ok(Reply::Return(length(stroke.dashes.len())?)),
         _ => Err(stranger(API)),
     }
@@ -161,12 +162,12 @@ pub(super) fn get_dashes_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32)) -> Result<Reply, End>)]
-pub(super) fn get_dashes(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
+pub(super) fn get_dashes(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (ComObject, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "ID2D1StrokeStyle1::GetDashes";
-    let (_, Body::Stroke(stroke)) = made(ctx.dll(), API, this)? else { return Err(stranger(API)) };
+    let (_, Body::Stroke(stroke)) = made(ctx.dll(), API, this.0)? else { return Err(stranger(API)) };
     let dashes = stroke.dashes.clone();
-    for at in 0..count {
+    for at in 0..count.0 {
         let place = Va::new(out.get().wrapping_add(at.wrapping_mul(4)));
         let dash = usize::try_from(at).ok().and_then(|at| dashes.get(at)).copied().unwrap_or(0);
         let reply = answer(ctx, API, place, &[dash])?;
@@ -186,10 +187,10 @@ pub(super) fn get_dashes(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_description(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_description(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1DrawingStateBlock1::GetDescription";
-    let (_, Body::Block(state)) = made(ctx.dll(), API, this)? else { return Err(stranger(API)) };
+    let (_, Body::Block(state)) = made(ctx.dll(), API, this.0)? else { return Err(stranger(API)) };
     let values = *state;
     answer(ctx, API, out, &values)
 }
@@ -203,15 +204,15 @@ pub(super) fn get_description(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn set_description(ctx: &mut Ctx<'_, '_, D2d1>, (this, from): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn set_description(ctx: &mut Ctx<'_, '_, D2d1>, (this, from): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1DrawingStateBlock1::SetDescription";
     given(API, &[from])?;
     let state = match ctx.read_or_raise::<[u32; 12]>(from)? {
         Ok(state) => state,
         Err(raised) => return Ok(raised),
     };
-    hold_state(ctx, API, this, state)
+    hold_state(ctx, API, this.0, state)
 }
 
 /// 方法 `api` の受けた描画の状態 `block` の記述を `state` にする。
@@ -243,10 +244,10 @@ pub(super) fn hold_state(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, block: 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_text_rendering_params(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_text_rendering_params(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1DrawingStateBlock1::GetTextRenderingParams";
-    let (_, Body::Block(_)) = made(ctx.dll(), API, this)? else { return Err(stranger(API)) };
+    let (_, Body::Block(_)) = made(ctx.dll(), API, this.0)? else { return Err(stranger(API)) };
     let values = [0];
     answer(ctx, API, out, &values)
 }

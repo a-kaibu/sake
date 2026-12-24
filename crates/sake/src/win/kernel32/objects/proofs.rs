@@ -20,6 +20,7 @@ fn any_name() -> ([u16; 9], usize) {
     (kani::any(), length)
 }
 
+/// 範囲: dropped_prefix の長さ 0..9 の全ての UTF-16 の単位の列。Local\\ を外し Global\\ を残す鍵と他のバックスラッシュの拒否。
 #[kani::proof]
 #[kani::unwind(16)]
 #[kani::stub(super::follow, follow_once)]

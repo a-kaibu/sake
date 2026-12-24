@@ -1,11 +1,10 @@
 //! DC の保存、復元とビットマップの予約。
 
+use sake_num::Clamped;
 use super::{Dc, DcState, Gdi, Hgdi, Object, Surface};
 
 impl Dc {
-    /// # 契約
-    /// - 後: 現在の状態と、SaveDC で保存した全状態を一度ずつ返す
-    /// - 変える: なし
+    /// 現在の状態と、SaveDC で保存した全状態を一度ずつ返す。
     pub(super) fn states(&self) -> impl Iterator<Item = &DcState> {
         std::iter::once(&self.state).chain(&self.saved)
     }
@@ -17,7 +16,6 @@ impl Dc {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(usize, i32) -> Option<usize>)]
 pub(super) fn restore_index(depth: usize, level: i32) -> Option<usize> {
     let n = usize::try_from(level.unsigned_abs()).ok()?;
     if n == 0 || n > depth {
@@ -27,9 +25,7 @@ pub(super) fn restore_index(depth: usize, level: i32) -> Option<usize> {
 }
 
 impl Gdi {
-    /// # 契約
-    /// - 後: いずれかの DC の現在または保存中の指定欄に handle があれば真
-    /// - 変える: なし
+    /// いずれかの DC の現在または保存中の指定欄に handle があれば真。
     pub(super) fn selected(&self, handle: Hgdi, field: fn(&DcState) -> Hgdi) -> bool {
         self.objects.values().any(|object| matches!(object, Object::Dc(dc) if dc.states().any(|s| field(s) == handle)))
     }
@@ -49,7 +45,7 @@ impl Gdi {
     pub fn save_dc(&mut self, handle: Hgdi) -> Option<u32> {
         let dc = self.dc_object_mut(handle)?;
         dc.saved.push(dc.state.clone());
-        Some(u32::try_from(dc.saved.len()).unwrap_or(u32::MAX))
+        Some(u32::clamped(dc.saved.len()))
     }
 
     /// DC を保存していた状態に戻し、ビットマップの持ち主も DC の描く先と一致させる。
@@ -87,17 +83,12 @@ impl Gdi {
         Some(true)
     }
 
-    /// # 契約
-    /// - 後: ビットマップが存在し、別の DC に予約されていなければ真
-    /// - 変える: なし
+    /// ビットマップが存在し、別の DC に予約されていなければ真。
     pub(super) fn available_bitmap(&self, bitmap: Hgdi, dc: Hgdi) -> bool {
         matches!(self.get(bitmap), Some(Object::Bitmap(_, owner)) if owner.is_none_or(|h| h == dc))
     }
 
-    /// # 契約
-    /// - 前: dc は生きている
-    /// - 後: 現在も保存中も使っていないビットマップを放す
-    /// - 変える: self.objects
+    /// 現在も保存中も使っていないビットマップを放す。
     fn release_unused(&mut self, dc: Hgdi, bitmap: Hgdi) {
         if let Some(Object::Dc(obj)) = self.get(dc)
             && !obj.states().any(|s| s.bitmap() == Some(bitmap))

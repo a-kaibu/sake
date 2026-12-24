@@ -22,6 +22,7 @@ use crate::guest::{Va, host_len, le_bytes};
 use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, DataLength, EnumNumber, Index};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -111,7 +112,6 @@ const fn machine(page: CodePage) -> &'static Fallbacks {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, Look, u32) -> Result<bool, End>)]
 fn holds(ctx: &Ctx<'_, '_, Dwrite>, look: Look, point: u32) -> Result<bool, End> {
     let (file, face) = needs::font_file(ctx, API, look)?;
     Ok(file.glyph(face, point).ok_or(unsupported(API, DwriteCase::BrokenFontFile))? != 0)
@@ -125,7 +125,6 @@ fn holds(ctx: &Ctx<'_, '_, Dwrite>, look: Look, point: u32) -> Result<bool, End>
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &FamilyRow, Shape, u32) -> Result<Option<Look>, End>)]
 fn look_with(ctx: &Ctx<'_, '_, Dwrite>, row: &'static FamilyRow, wanted: Shape, point: u32) -> Result<Option<Look>, End> {
     let mut fonts = Vec::new();
     for font in row.real {
@@ -142,7 +141,6 @@ fn look_with(ctx: &Ctx<'_, '_, Dwrite>, row: &'static FamilyRow, wanted: Shape, 
 /// - 後: 測った、無い文字の範囲の外なら真 @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwfallrun::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Stand, &FamilyRow, &FontRow, u32) -> bool)]
 fn stands(stand: &Stand, row: &FamilyRow, font: &FontRow, point: u32) -> bool {
     for lack in stand.lacks {
         if row.fonts.get(host_len(lack.font)).is_some_and(|known| **known == *font) {
@@ -159,7 +157,6 @@ fn stands(stand: &Stand, row: &FamilyRow, font: &FontRow, point: u32) -> bool {
 /// - 後: 持つ書体が無ければ `None` @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwfalljoin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Stand, &FamilyRow, Shape, u32) -> Option<Look>)]
 fn stand_with(stand: &Stand, row: &'static FamilyRow, wanted: Shape, point: u32) -> Option<Look> {
     let mut fonts = Vec::new();
     for font in row.real {
@@ -206,7 +203,6 @@ pub(super) enum Cover {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 文字列はどの並びでも (辿るだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, Wish) -> Result<Option<(usize, Cover)>, Halt>)]
 pub(super) fn covering(ctx: &Ctx<'_, '_, Dwrite>, wish: Wish<'_>) -> Result<Option<(usize, Cover)>, Halt> {
     let mut walk = Walk::new(wish.answers, wish.length)?;
     let tables = machine(ctx.core().code_page);
@@ -251,7 +247,6 @@ pub(super) fn covering(ctx: &Ctx<'_, '_, Dwrite>, wish: Wish<'_>) -> Result<Opti
 /// - 後: 英字を小文字にした名前の [`tongue`] @test(sake::guests dwfall::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの並びでも (比べるだけ)
-#[flux_rs::spec(fn(CodePage, Vec<u16>) -> Option<Tongue>)]
 pub(super) fn tongue_of(page: CodePage, mut name: Vec<u16>) -> Option<Tongue> {
     if name.is_empty() {
         return Some(match page {
@@ -303,7 +298,6 @@ impl Mapping {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲を確かめる)
-    #[flux_rs::spec(fn(&Self, usize) -> Result<u32, End>)]
     fn position(&self, at: usize) -> Result<u32, End> {
         Ok(self.start.wrapping_add(measured(at)?))
     }
@@ -416,25 +410,25 @@ pub(in crate::win) fn source_answered(ctx: &mut Ctx<'_, '_, Dwrite>, mut mapping
 /// - 失敗: 変えうる ctx — 出力先を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32, u32, Va, u32, u32, u32, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn map_characters(ctx: &mut Ctx<'_, '_, Dwrite>, (this, source, start, length, collection, family, weight, style, stretch, covered, font, scale): (u32, u32, u32, u32, u32, Va, u32, u32, u32, Va, Va, Va)) -> Result<Reply, End> {
-    let Kind::Fallback { factory } = kind_at(ctx, API, this)? else { return Err(unsupported(API, DwriteCase::NotObject)) };
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject, Index, DataLength, ComObject, Va, EnumNumber, EnumNumber, EnumNumber, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn map_characters(ctx: &mut Ctx<'_, '_, Dwrite>, (this, source, start, length, collection, family, weight, style, stretch, covered, font, scale): (ComObject, ComObject, Index, DataLength, ComObject, Va, EnumNumber, EnumNumber, EnumNumber, Va, Va, Va)) -> Result<Reply, End> {
+    let Kind::Fallback { factory } = kind_at(ctx, API, this.0)? else { return Err(unsupported(API, DwriteCase::NotObject)) };
     let factory = *factory;
     for (out, word) in [(covered, 0), (font, 0), (scale, 1f32.to_bits())] {
         if let Err(reply) = ctx.write_or_raise(out, &word.to_le_bytes())? {
             return Ok(reply);
         }
     }
-    if source == 0 || !(Design { weight, style, stretch, size: 1f32.to_bits() }).accepted() {
+    if source.0 == 0 || !(Design { weight: weight.0, style: style.0, stretch: stretch.0, size: 1f32.to_bits() }).accepted() {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if length == 0 {
+    if length.0 == 0 {
         return Ok(Reply::Return(S_OK));
     }
-    let rows: &'static [FamilyRow] = if collection == 0 {
+    let rows: &'static [FamilyRow] = if collection.0 == 0 {
         &[]
-    } else if matches!(ctx.dll().objects.kind_ref(collection), Some(Kind::Collection { .. })) {
-        families(ctx, API, collection)?
+    } else if matches!(ctx.dll().objects.kind_ref(collection.0), Some(Kind::Collection { .. })) {
+        families(ctx, API, collection.0)?
     } else {
         return Err(unsupported(API, DwriteCase::GuestCollection));
     };
@@ -444,10 +438,10 @@ pub(super) fn map_characters(ctx: &mut Ctx<'_, '_, Dwrite>, (this, source, start
             Ok(name) => name,
             Err(reply) => return Ok(reply),
         };
-        base = family_named(rows, &name).and_then(|index| rows.get(index)).map(|row| Base { collection, row });
+        base = family_named(rows, &name).and_then(|index| rows.get(index)).map(|row| Base { collection: collection.0, row });
     }
-    let wanted = Shape { weight: weight.cast_signed(), stretch: stretch.cast_signed(), style: style.cast_signed() };
-    let mapping = Mapping { factory, source, start, length: host_len(length), base, wanted, covered, font, answers: Vec::new(), queried: false, tongue: None, asking: Asking::Query };
+    let wanted = Shape { weight: weight.0.cast_signed(), stretch: stretch.0.cast_signed(), style: style.0.cast_signed() };
+    let mapping = Mapping { factory, source: source.0, start: start.0, length: host_len(length.0), base, wanted, covered, font, answers: Vec::new(), queried: false, tongue: None, asking: Asking::Query };
     advance(ctx, Box::new(mapping))
 }
 
@@ -460,13 +454,13 @@ pub(super) fn map_characters(ctx: &mut Ctx<'_, '_, Dwrite>, (this, source, start
 /// - 失敗: 変えうる ctx — 工場の参照を増やした後で、区画を作るか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_system_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_system_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const FALLBACK: &str = "IDWriteFactory::GetSystemFontFallback";
-    if let Err(reply) = begun(ctx, FALLBACK, this, out)? {
+    if let Err(reply) = begun(ctx, FALLBACK, this.0, out)? {
         return Ok(reply);
     }
     works(ctx, Work::Fallback)?;
-    referenced(ctx, FALLBACK, this)?;
-    made(ctx, out, Kind::Fallback { factory: this })
+    referenced(ctx, FALLBACK, this.0)?;
+    made(ctx, out, Kind::Fallback { factory: this.0 })
 }

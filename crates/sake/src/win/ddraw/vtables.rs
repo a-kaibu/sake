@@ -1,15 +1,21 @@
 //! インターフェイスの仮想関数の表。
 //!
-//! 並びは DirectX 7 SDK の ddraw.h の宣言の順で、guest/ddraw.h と同じ (sake-lint の com-vtables が
+//! 並びは DirectX 7 SDK の ddraw.h の宣言の順で、guest/ddraw.h と同じ (試験 com_vtables が
 //! 確かめる)。実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::api::{query_interface, add_ref, release, create_clipper, create_palette, create_surface, set_cooperative_level, restore_all_surfaces, test_cooperative_level};
+use super::gamma::{get_gamma_ramp, set_gamma_ramp};
+use super::ask::{query_interface, query_interface_child, query_interface_surface};
+use super::refs::{add_ref, release};
+use super::make::create_surface;
+use super::api::{create_clipper, create_palette, set_cooperative_level, restore_all_surfaces, test_cooperative_level};
+use super::search::enum_surfaces;
 use super::modes::enum_display_modes;
-use super::query::{compact, duplicate_surface, enum_surfaces, evaluate_mode, flip_to_gdi_surface, get_available_vid_mem, get_caps as get_dd_caps, get_device_identifier, get_display_mode, get_four_cc_codes, get_gdi_surface, get_monitor_frequency, get_scan_line, get_surface_from_dc, get_vertical_blank_status, initialize_dd, restore_display_mode, set_display_mode, start_mode_test};
+use super::query::{compact, duplicate_surface, evaluate_mode, flip_to_gdi_surface, get_available_vid_mem, get_caps as get_dd_caps, get_device_identifier, get_display_mode, get_four_cc_codes, get_gdi_surface, get_monitor_frequency, get_scan_line, get_surface_from_dc, get_vertical_blank_status, initialize_dd, restore_display_mode, set_display_mode, set_display_mode_first, start_mode_test};
 use super::d3d::{begin_scene, clear, compute_sphere_visibility, apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block, create_device, create_vertex_buffer, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, end_scene, enum_devices, enum_texture_formats, enum_zbuffer_formats, evict_managed_textures, get_device_caps, get_direct3d, get_render_state, get_render_target, get_transform, get_viewport, optimize, pre_load, set_render_state, set_render_target, set_transform, set_viewport, validate_device, get_info, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided, multiply_transform, vb_lock, vb_unlock, vb_get_desc, process_vertices, process_vertices_strided, set_material, get_material, set_light, get_light, light_enable, get_light_enable, set_clip_status, get_clip_status, set_clip_plane, get_clip_plane};
-use super::legacy::{query_interface_versioned, create_surface4, create_surface2, get_display_mode4, set_display_mode4, compact_legacy, create_surface_legacy, duplicate_surface_legacy, enum_display_modes4, enum_display_modes_legacy, enum_surfaces_legacy, flip_to_gdi_surface_legacy, get_caps_legacy, get_display_mode_legacy, get_four_cc_codes_legacy, get_gdi_surface_legacy, get_monitor_frequency_legacy, get_scan_line_legacy, get_vertical_blank_status_legacy, initialize_legacy, query_interface_legacy, restore_display_mode_legacy, set_cooperative_level_legacy, set_display_mode_legacy, wait_for_vertical_blank_legacy, query_interface_surface1, get_surface_desc1, lock1, blt1};
 use super::tex::{get_texture, get_texture_stage_state, set_texture, set_texture_stage_state};
-use super::surface::{add_overlay_dirty_rect, blt_batch, enum_overlay_z_orders, get_overlay_position, initialize_surface, set_overlay_position, set_surface_desc, update_overlay, update_overlay_display, update_overlay_z_order, add_attached_surface, blt, blt_fast, change_uniqueness_value, delete_attached_surface, enum_attached_surfaces, flip, free_private_data, get_attached_surface, get_blt_status, get_caps, get_clip_list, get_clipper, get_color_key, get_dc, get_dd_interface, get_entries, get_flip_status, get_hwnd, get_lod, get_palette, get_pixel_format, get_priority, get_private_data, get_surface_desc, get_uniqueness_value, is_lost, lock, page_lock, page_unlock, query_interface_surface, query_interface_clipper, query_interface_palette, initialize_clipper, initialize_palette, is_clip_list_changed, release_dc, restore, set_clip_list, set_clipper, set_color_key, set_entries, set_hwnd, set_lod, set_palette, set_priority, set_private_data, surface_get_caps, unlock, wait_for_vertical_blank};
+use super::attach::{add_attached_surface, delete_attached_surface, enum_attached_surfaces, get_attached_surface};
+use super::surface::{add_overlay_dirty_rect, blt_batch, enum_overlay_z_orders, get_overlay_position, initialize_surface, set_overlay_position, set_surface_desc, update_overlay, update_overlay_display, update_overlay_z_order, change_uniqueness_value, flip, free_private_data, get_blt_status, get_caps, get_clip_list, get_clipper, get_color_key, get_dc, get_dd_interface, get_entries, get_flip_status, get_hwnd, get_lod, get_palette, get_pixel_format, get_priority, get_private_data, get_surface_desc, get_uniqueness_value, is_lost, lock, page_lock, page_unlock, query_interface_clipper, query_interface_palette, initialize_clipper, initialize_palette, is_clip_list_changed, release_dc, restore, set_clip_list, set_clipper, set_color_key, set_entries, set_hwnd, set_lod, set_palette, set_priority, set_private_data, surface_get_caps, unlock, wait_for_vertical_blank};
+use super::transfer::{blt, blt_fast};
 use crate::win::api::{Api, api};
 use crate::win::ole32::com::{Interface, Slot};
 
@@ -72,7 +78,7 @@ pub static IDIRECT3DDEVICE7: Interface = Interface {
     module: crate::win::api::Dll::Ddraw,
     name: "IDirect3DDevice7",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirect3DDevice7::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice7::QueryInterface", query_interface_child)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetCaps", get_device_caps)),
@@ -129,7 +135,7 @@ pub static IDIRECT3DVERTEXBUFFER7: Interface = Interface {
     module: crate::win::api::Dll::Ddraw,
     name: "IDirect3DVertexBuffer7",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::QueryInterface", query_interface_child)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::Lock", vb_lock)),
@@ -141,111 +147,116 @@ pub static IDIRECT3DVERTEXBUFFER7: Interface = Interface {
     ],
 };
 
-/// IDirectDraw (DirectX 1 のインターフェイス。QueryInterface で得る)。
+/// IDirectDraw。
 pub static IDIRECTDRAW: Interface = Interface {
     module: crate::win::api::Dll::Ddraw,
     name: "IDirectDraw",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirectDraw::QueryInterface", query_interface_legacy)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::QueryInterface", query_interface)),
         Slot::Api(api!(Ddraw, "IDirectDraw::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDraw::Release", release)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::Compact", compact_legacy)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::Compact", compact)),
         Slot::Api(api!(Ddraw, "IDirectDraw::CreateClipper", create_clipper)),
         Slot::Api(api!(Ddraw, "IDirectDraw::CreatePalette", create_palette)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::CreateSurface", create_surface_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::DuplicateSurface", duplicate_surface_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::EnumDisplayModes", enum_display_modes_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::EnumSurfaces", enum_surfaces_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::FlipToGDISurface", flip_to_gdi_surface_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::GetCaps", get_caps_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::GetDisplayMode", get_display_mode_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::GetFourCCCodes", get_four_cc_codes_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::GetGDISurface", get_gdi_surface_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::GetMonitorFrequency", get_monitor_frequency_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::GetScanLine", get_scan_line_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::GetVerticalBlankStatus", get_vertical_blank_status_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::Initialize", initialize_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::RestoreDisplayMode", restore_display_mode_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::SetCooperativeLevel", set_cooperative_level_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::SetDisplayMode", set_display_mode_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::WaitForVerticalBlank", wait_for_vertical_blank_legacy)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::CreateSurface", create_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::DuplicateSurface", duplicate_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::EnumDisplayModes", enum_display_modes)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::EnumSurfaces", enum_surfaces)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::FlipToGDISurface", flip_to_gdi_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::GetCaps", get_dd_caps)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::GetDisplayMode", get_display_mode)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::GetFourCCCodes", get_four_cc_codes)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::GetGDISurface", get_gdi_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::GetMonitorFrequency", get_monitor_frequency)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::GetScanLine", get_scan_line)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::GetVerticalBlankStatus", get_vertical_blank_status)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::Initialize", initialize_dd)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::RestoreDisplayMode", restore_display_mode)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::SetCooperativeLevel", set_cooperative_level)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::SetDisplayMode", set_display_mode_first)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::WaitForVerticalBlank", wait_for_vertical_blank)),
     ],
 };
 
-/// IDirectDrawSurface (v1) — 並びは v7 の最初の 36 スロットと同じで、v4 以降の追加が無い。
-/// IDirectDraw4 — 本体のスロットは v7 と同じ規則で委譲し、記述は 0x7c。
-pub static IDIRECTDRAW4: Interface = Interface {
-    module: crate::win::api::Dll::Ddraw,
-    name: "IDirectDraw4",
-    slots: &[
-        Slot::Api(api!(Ddraw, "IDirectDraw4::QueryInterface", query_interface_versioned)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::AddRef", add_ref)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::Release", release)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::Compact", compact_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::CreateClipper", create_clipper)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::CreatePalette", create_palette)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::CreateSurface", create_surface4)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::DuplicateSurface", duplicate_surface_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::EnumDisplayModes", enum_display_modes4)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::EnumSurfaces", enum_surfaces_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::FlipToGDISurface", flip_to_gdi_surface_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::GetCaps", get_caps_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::GetDisplayMode", get_display_mode4)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::GetFourCCCodes", get_four_cc_codes_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::GetGDISurface", get_gdi_surface_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::GetMonitorFrequency", get_monitor_frequency_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::GetScanLine", get_scan_line_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::GetVerticalBlankStatus", get_vertical_blank_status_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::Initialize", initialize_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::RestoreDisplayMode", restore_display_mode_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::SetCooperativeLevel", set_cooperative_level_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::SetDisplayMode", set_display_mode4)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::WaitForVerticalBlank", wait_for_vertical_blank_legacy)),
-    ],
-};
-
-/// IDirectDraw2 — 記述は 0x6c、それ以外は v1・v7 と同じ規則で委譲。
+/// IDirectDraw2。IDirectDraw に GetAvailableVidMem を足し、SetDisplayMode がリフレッシュレートと旗を受け取る。
 pub static IDIRECTDRAW2: Interface = Interface {
     module: crate::win::api::Dll::Ddraw,
     name: "IDirectDraw2",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirectDraw2::QueryInterface", query_interface_versioned)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::QueryInterface", query_interface)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::Release", release)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::Compact", compact_legacy)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::Compact", compact)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::CreateClipper", create_clipper)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::CreatePalette", create_palette)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::CreateSurface", create_surface2)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::DuplicateSurface", duplicate_surface_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::EnumDisplayModes", enum_display_modes_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::EnumSurfaces", enum_surfaces_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::FlipToGDISurface", flip_to_gdi_surface_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::GetCaps", get_caps_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::GetDisplayMode", get_display_mode_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::GetFourCCCodes", get_four_cc_codes_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::GetGDISurface", get_gdi_surface_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::GetMonitorFrequency", get_monitor_frequency_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::GetScanLine", get_scan_line_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::GetVerticalBlankStatus", get_vertical_blank_status_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::Initialize", initialize_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::RestoreDisplayMode", restore_display_mode_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::SetCooperativeLevel", set_cooperative_level_legacy)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::SetDisplayMode", set_display_mode4)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::WaitForVerticalBlank", wait_for_vertical_blank_legacy)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::CreateSurface", create_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::DuplicateSurface", duplicate_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::EnumDisplayModes", enum_display_modes)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::EnumSurfaces", enum_surfaces)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::FlipToGDISurface", flip_to_gdi_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::GetCaps", get_dd_caps)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::GetDisplayMode", get_display_mode)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::GetFourCCCodes", get_four_cc_codes)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::GetGDISurface", get_gdi_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::GetMonitorFrequency", get_monitor_frequency)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::GetScanLine", get_scan_line)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::GetVerticalBlankStatus", get_vertical_blank_status)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::Initialize", initialize_dd)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::RestoreDisplayMode", restore_display_mode)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::SetCooperativeLevel", set_cooperative_level)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::SetDisplayMode", set_display_mode)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::WaitForVerticalBlank", wait_for_vertical_blank)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::GetAvailableVidMem", get_available_vid_mem)),
     ],
 };
 
-/// IDirectDrawSurface (v1)。
+/// IDirectDraw4。IDirectDraw7 の StartModeTest と EvaluateMode だけが無い。
+pub static IDIRECTDRAW4: Interface = Interface {
+    module: crate::win::api::Dll::Ddraw,
+    name: "IDirectDraw4",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirectDraw4::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::Compact", compact)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::CreateClipper", create_clipper)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::CreatePalette", create_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::CreateSurface", create_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::DuplicateSurface", duplicate_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::EnumDisplayModes", enum_display_modes)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::EnumSurfaces", enum_surfaces)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::FlipToGDISurface", flip_to_gdi_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::GetCaps", get_dd_caps)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::GetDisplayMode", get_display_mode)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::GetFourCCCodes", get_four_cc_codes)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::GetGDISurface", get_gdi_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::GetMonitorFrequency", get_monitor_frequency)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::GetScanLine", get_scan_line)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::GetVerticalBlankStatus", get_vertical_blank_status)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::Initialize", initialize_dd)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::RestoreDisplayMode", restore_display_mode)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::SetCooperativeLevel", set_cooperative_level)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::SetDisplayMode", set_display_mode)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::WaitForVerticalBlank", wait_for_vertical_blank)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::GetAvailableVidMem", get_available_vid_mem)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::GetSurfaceFromDC", get_surface_from_dc)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::RestoreAllSurfaces", restore_all_surfaces)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::TestCooperativeLevel", test_cooperative_level)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::GetDeviceIdentifier", get_device_identifier)),
+    ],
+};
+
+/// IDirectDrawSurface。
 pub static IDIRECTDRAWSURFACE1: Interface = Interface {
     module: crate::win::api::Dll::Ddraw,
     name: "IDirectDrawSurface",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface::QueryInterface", query_interface_surface1)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface::QueryInterface", query_interface_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::Release", release)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::AddAttachedSurface", add_attached_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::AddOverlayDirtyRect", add_overlay_dirty_rect)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface::Blt", blt1)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface::Blt", blt)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::BltBatch", blt_batch)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::BltFast", blt_fast)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::DeleteAttachedSurface", delete_attached_surface)),
@@ -262,10 +273,10 @@ pub static IDIRECTDRAWSURFACE1: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetOverlayPosition", get_overlay_position)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetPalette", get_palette)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetPixelFormat", get_pixel_format)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetSurfaceDesc", get_surface_desc1)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface::GetSurfaceDesc", get_surface_desc)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::Initialize", initialize_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::IsLost", is_lost)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface::Lock", lock1)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface::Lock", lock)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::ReleaseDC", release_dc)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::Restore", restore)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::SetClipper", set_clipper)),
@@ -276,6 +287,154 @@ pub static IDIRECTDRAWSURFACE1: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::UpdateOverlay", update_overlay)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::UpdateOverlayDisplay", update_overlay_display)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::UpdateOverlayZOrder", update_overlay_z_order)),
+    ],
+};
+
+/// IDirectDrawSurface2。IDirectDrawSurface に GetDDInterface・PageLock・PageUnlock を足した表。
+pub static IDIRECTDRAWSURFACE2: Interface = Interface {
+    module: crate::win::api::Dll::Ddraw,
+    name: "IDirectDrawSurface2",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::AddAttachedSurface", add_attached_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::AddOverlayDirtyRect", add_overlay_dirty_rect)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::Blt", blt)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::BltBatch", blt_batch)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::BltFast", blt_fast)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::DeleteAttachedSurface", delete_attached_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::EnumAttachedSurfaces", enum_attached_surfaces)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::EnumOverlayZOrders", enum_overlay_z_orders)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::Flip", flip)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetAttachedSurface", get_attached_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetBltStatus", get_blt_status)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetCaps", surface_get_caps)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetClipper", get_clipper)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetColorKey", get_color_key)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetDC", get_dc)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetFlipStatus", get_flip_status)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetOverlayPosition", get_overlay_position)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetPalette", get_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetPixelFormat", get_pixel_format)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetSurfaceDesc", get_surface_desc)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::Initialize", initialize_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::IsLost", is_lost)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::Lock", lock)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::ReleaseDC", release_dc)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::Restore", restore)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::SetClipper", set_clipper)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::SetColorKey", set_color_key)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::SetOverlayPosition", set_overlay_position)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::SetPalette", set_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::Unlock", unlock)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::UpdateOverlay", update_overlay)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::UpdateOverlayDisplay", update_overlay_display)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::UpdateOverlayZOrder", update_overlay_z_order)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::GetDDInterface", get_dd_interface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::PageLock", page_lock)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::PageUnlock", page_unlock)),
+    ],
+};
+
+/// IDirectDrawSurface3。IDirectDrawSurface2 に SetSurfaceDesc を足した表。
+pub static IDIRECTDRAWSURFACE3: Interface = Interface {
+    module: crate::win::api::Dll::Ddraw,
+    name: "IDirectDrawSurface3",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::AddAttachedSurface", add_attached_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::AddOverlayDirtyRect", add_overlay_dirty_rect)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::Blt", blt)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::BltBatch", blt_batch)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::BltFast", blt_fast)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::DeleteAttachedSurface", delete_attached_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::EnumAttachedSurfaces", enum_attached_surfaces)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::EnumOverlayZOrders", enum_overlay_z_orders)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::Flip", flip)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetAttachedSurface", get_attached_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetBltStatus", get_blt_status)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetCaps", surface_get_caps)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetClipper", get_clipper)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetColorKey", get_color_key)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetDC", get_dc)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetFlipStatus", get_flip_status)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetOverlayPosition", get_overlay_position)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetPalette", get_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetPixelFormat", get_pixel_format)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetSurfaceDesc", get_surface_desc)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::Initialize", initialize_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::IsLost", is_lost)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::Lock", lock)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::ReleaseDC", release_dc)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::Restore", restore)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::SetClipper", set_clipper)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::SetColorKey", set_color_key)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::SetOverlayPosition", set_overlay_position)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::SetPalette", set_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::Unlock", unlock)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::UpdateOverlay", update_overlay)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::UpdateOverlayDisplay", update_overlay_display)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::UpdateOverlayZOrder", update_overlay_z_order)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::GetDDInterface", get_dd_interface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::PageLock", page_lock)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::PageUnlock", page_unlock)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::SetSurfaceDesc", set_surface_desc)),
+    ],
+};
+
+/// IDirectDrawSurface4。IDirectDrawSurface7 の優先度と LOD の方法だけが無い。
+pub static IDIRECTDRAWSURFACE4: Interface = Interface {
+    module: crate::win::api::Dll::Ddraw,
+    name: "IDirectDrawSurface4",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::AddAttachedSurface", add_attached_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::AddOverlayDirtyRect", add_overlay_dirty_rect)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::Blt", blt)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::BltBatch", blt_batch)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::BltFast", blt_fast)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::DeleteAttachedSurface", delete_attached_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::EnumAttachedSurfaces", enum_attached_surfaces)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::EnumOverlayZOrders", enum_overlay_z_orders)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::Flip", flip)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetAttachedSurface", get_attached_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetBltStatus", get_blt_status)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetCaps", surface_get_caps)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetClipper", get_clipper)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetColorKey", get_color_key)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetDC", get_dc)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetFlipStatus", get_flip_status)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetOverlayPosition", get_overlay_position)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetPalette", get_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetPixelFormat", get_pixel_format)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetSurfaceDesc", get_surface_desc)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::Initialize", initialize_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::IsLost", is_lost)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::Lock", lock)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::ReleaseDC", release_dc)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::Restore", restore)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::SetClipper", set_clipper)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::SetColorKey", set_color_key)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::SetOverlayPosition", set_overlay_position)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::SetPalette", set_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::Unlock", unlock)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::UpdateOverlay", update_overlay)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::UpdateOverlayDisplay", update_overlay_display)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::UpdateOverlayZOrder", update_overlay_z_order)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetDDInterface", get_dd_interface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::PageLock", page_lock)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::PageUnlock", page_unlock)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::SetSurfaceDesc", set_surface_desc)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::SetPrivateData", set_private_data)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetPrivateData", get_private_data)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::FreePrivateData", free_private_data)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::GetUniquenessValue", get_uniqueness_value)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::ChangeUniquenessValue", change_uniqueness_value)),
     ],
 };
 
@@ -365,5 +524,102 @@ pub static IDIRECTDRAWCLIPPER: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::IsClipListChanged", is_clip_list_changed)),
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::SetClipList", set_clip_list)),
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::SetHWnd", set_hwnd)),
+    ],
+};
+
+/// IDirect3D。DirectDrawCreate の DirectDraw から得る、Direct3D 1〜3 の入口。
+pub static IDIRECT3D: Interface = Interface {
+    module: crate::win::api::Dll::Ddraw,
+    name: "IDirect3D",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3D::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirect3D::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3D::Release", release)),
+        Slot::Missing("IDirect3D::Initialize"),
+        Slot::Missing("IDirect3D::EnumDevices"),
+        Slot::Missing("IDirect3D::CreateLight"),
+        Slot::Missing("IDirect3D::CreateMaterial"),
+        Slot::Missing("IDirect3D::CreateViewport"),
+        Slot::Missing("IDirect3D::FindDevice"),
+    ],
+};
+
+/// IDirect3D2。Direct3D 5 の入口。
+pub static IDIRECT3D2: Interface = Interface {
+    module: crate::win::api::Dll::Ddraw,
+    name: "IDirect3D2",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3D2::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::Release", release)),
+        Slot::Missing("IDirect3D2::EnumDevices"),
+        Slot::Missing("IDirect3D2::CreateLight"),
+        Slot::Missing("IDirect3D2::CreateMaterial"),
+        Slot::Missing("IDirect3D2::CreateViewport"),
+        Slot::Missing("IDirect3D2::FindDevice"),
+        Slot::Missing("IDirect3D2::CreateDevice"),
+    ],
+};
+
+/// IDirect3D3。Direct3D 6 の入口。
+pub static IDIRECT3D3: Interface = Interface {
+    module: crate::win::api::Dll::Ddraw,
+    name: "IDirect3D3",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3D3::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::Release", release)),
+        Slot::Missing("IDirect3D3::EnumDevices"),
+        Slot::Missing("IDirect3D3::CreateLight"),
+        Slot::Missing("IDirect3D3::CreateMaterial"),
+        Slot::Missing("IDirect3D3::CreateViewport"),
+        Slot::Missing("IDirect3D3::FindDevice"),
+        Slot::Missing("IDirect3D3::CreateDevice"),
+        Slot::Missing("IDirect3D3::CreateVertexBuffer"),
+        Slot::Missing("IDirect3D3::EnumZBufferFormats"),
+        Slot::Missing("IDirect3D3::EvictManagedTextures"),
+    ],
+};
+
+/// IDirect3DTexture。面から得る、Direct3D 1〜3 のテクスチャ。
+pub static IDIRECT3DTEXTURE: Interface = Interface {
+    module: crate::win::api::Dll::Ddraw,
+    name: "IDirect3DTexture",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3DTexture::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture::Release", release)),
+        Slot::Missing("IDirect3DTexture::Initialize"),
+        Slot::Missing("IDirect3DTexture::GetHandle"),
+        Slot::Missing("IDirect3DTexture::PaletteChanged"),
+        Slot::Missing("IDirect3DTexture::Load"),
+        Slot::Missing("IDirect3DTexture::Unload"),
+    ],
+};
+
+/// IDirect3DTexture2。Direct3D 5 と 6 のテクスチャ。
+pub static IDIRECT3DTEXTURE2: Interface = Interface {
+    module: crate::win::api::Dll::Ddraw,
+    name: "IDirect3DTexture2",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3DTexture2::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture2::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture2::Release", release)),
+        Slot::Missing("IDirect3DTexture2::GetHandle"),
+        Slot::Missing("IDirect3DTexture2::PaletteChanged"),
+        Slot::Missing("IDirect3DTexture2::Load"),
+    ],
+};
+
+/// IDirectDrawGammaControl。面から得る、画面の明るさの表。
+pub static IDIRECTDRAWGAMMACONTROL: Interface = Interface {
+    module: crate::win::api::Dll::Ddraw,
+    name: "IDirectDrawGammaControl",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::GetGammaRamp", get_gamma_ramp)),
+        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::SetGammaRamp", set_gamma_ramp)),
     ],
 };

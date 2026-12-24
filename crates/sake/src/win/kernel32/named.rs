@@ -1,19 +1,21 @@
 //! 待ち合わせのオブジェクト (イベント・セマフォ・mutex・待機可能タイマ) を、名前と権利で作る・開く・閉じる。
 //!
 //! 種類ごとの関数 (A 版・W 版・Ex 版) は引数を [`Recipe`] と権利にするだけで、名前空間・権利・ハンドルの数の規則はここに一度だけ書く
-//! (guest/syncex.golden)。確かめる順は、セマフォの数、名前の誤り、無い名前、監査の権利、種類の違い、他の権利である。
+//! (guest/syncex.golden)。確かめる順は、作るときは、セマフォの数、監査の権利、
+//! 名前の誤り、種類の違い、他の権利で、開くときは、名前の誤り、無い名前、種類の違い、監査の権利、他の権利である。
 
 use kome::{ObjectId, Resource, SignalMode, SignalSpec};
 
 use crate::end::{End, or_limit};
+use crate::guest::Va;
 use crate::win::Reply;
+use crate::win::args::{AccessMask, Bool32};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, MutexRef, Object, Signal};
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::folders::Chars;
 use crate::win::kernel32::cycles::Grid;
-use crate::win::kernel32::objects::{self, Closed, Shared};
+use crate::win::kernel32::objects::{self, Closed, NameIn, Shared};
 use crate::win::kernel32::rights::{Kind, Rights};
 use crate::win::kernel32::{mutex, semaphore, waitable};
 
@@ -77,15 +79,14 @@ impl Recipe {
     }
 }
 
-/// 手動の指定 `manual` (0 でなければ手動) の合図の種類。
+/// 手動 (`manual`) か自動の合図の種類。
 ///
 /// # 契約
-/// - 後: `manual` が 0 でなければ `Keep` (待ちで減らない)、0 なら `Consume` @kani(waitable_signal_mode) @test(sake::guests waittimer::the_default_host_matches_windows)
+/// - 後: 手動なら `Keep` (待ちで減らない)、自動なら `Consume` @kani(waitable_signal_mode) @test(sake::guests waittimer::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: BOOL はどの値でも (0 か、そうでないかだけを見る)
-#[flux_rs::sig(fn(u32) -> SignalMode)]
-pub(super) const fn mode(manual: u32) -> SignalMode {
-    if manual != 0 { SignalMode::Keep } else { SignalMode::Consume }
+/// 篩型で絞らない: 真偽はどちらでも
+pub(super) const fn mode(manual: bool) -> SignalMode {
+    if manual { SignalMode::Keep } else { SignalMode::Consume }
 }
 
 /// 名前空間の項目 `shared` の、待ち合わせの種類。
@@ -189,17 +190,17 @@ fn made(ctx: &mut Ctx<'_, '_, Kernel32>, recipe: Recipe) -> Result<Option<Shared
 ///
 /// # 契約
 /// - 拒む: 読めない名前と属性、NULL でない記述子は `api` の `Unsupported`。ハンドルが尽きれば `Limit`
-/// - 後: 作れない数のセマフォは ERROR_INVALID_PARAMETER、作れない名前はその最後のエラーで NULL。同じ名前のものがあれば、種類と権利 ([`Rights::opened`]) を確かめた新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (初めの状態は見ない)、確かめて断ればその最後のエラーで NULL。無ければ、名前のあるものへの監査の権利 ([`Rights::created`]) を断り、`recipe` のものを作って最後のエラーは 0。NULL と空の名前は名前の無いもの。属性の継承の印をハンドルに付ける @test(sake::guests syncex::the_default_host_matches_windows) @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests semname::the_default_host_matches_windows)
+/// - 後: 作れない数のセマフォは ERROR_INVALID_PARAMETER、名前を渡して監査の権利を求めれば ([`Rights::auditable`]) その最後のエラー、作れない名前はその最後のエラーで NULL。同じ名前のものがあれば、種類と権利 ([`Rights::opened`]) を確かめた新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (初めの状態は見ない)、確かめて断ればその最後のエラーで NULL。無ければ、`recipe` のものを作って最後のエラーは 0。NULL と空の名前は名前の無いもの。属性の継承の印をハンドルに付ける @test(sake::guests syncex::the_default_host_matches_windows) @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests semname::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES と NULL
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, (u32, Chars)), Recipe, u32) -> Result<Reply, End>)]
-pub(super) fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (security, name): (u32, (u32, Chars)), recipe: Recipe, asked: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Va, NameIn), Recipe, AccessMask) -> Result<Reply, End>)]
+pub(super) fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (security, name): (Va, NameIn), recipe: Recipe, asked: AccessMask) -> Result<Reply, End> {
     let process = ctx.process();
-    let inherited = security != 0 && crate::win::security::attributes(process, ctx.env(), api, security)?;
+    let inherited = security.get() != 0 && crate::win::security::attributes(process, ctx.env(), api, security.get())?;
     let name = objects::read(ctx, api, name)?;
-    let name = match recipe.makeable().and_then(|()| name.into_creation()) {
+    let name = match recipe.makeable().and_then(|()| Rights::auditable(asked, name.given())).and_then(|()| name.into_creation()) {
         Ok(name) => name,
         Err(error) => return ctx.fail(error, 0),
     };
@@ -211,10 +212,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (securi
         };
         (another(ctx, shared, rights)?, WinError::ALREADY_EXISTS)
     } else {
-        let rights = match Rights::created(recipe.kind(), asked, name.is_some()) {
-            Ok(rights) => rights,
-            Err(error) => return ctx.fail(error, 0),
-        };
+        let rights = Rights::created(recipe.kind(), asked);
         let handle = match made(ctx, recipe)? {
             Some(shared) => {
                 let handle = held(ctx, shared, rights)?;
@@ -240,9 +238,9 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (securi
 /// - 失敗: 変えうる ctx — [`create`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, (u32, Chars)), Recipe) -> Result<Reply, End>)]
-pub(super) fn create_whole(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, place: (u32, (u32, Chars)), recipe: Recipe) -> Result<Reply, End> {
-    create(ctx, api, place, recipe, recipe.kind().all())
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Va, NameIn), Recipe) -> Result<Reply, End>)]
+pub(super) fn create_whole(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, place: (Va, NameIn), recipe: Recipe) -> Result<Reply, End> {
+    create(ctx, api, place, recipe, AccessMask(recipe.kind().all()))
 }
 
 /// 名前 `name` の種類 `kind` のオブジェクトを、権利 `asked` で開く (`Open*` の関数)。
@@ -254,9 +252,9 @@ pub(super) fn create_whole(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, p
 /// - 失敗: 変えうる ctx — kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES と NULL
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Kind, (u32, u32, u32), Chars) -> Result<Reply, End>)]
-pub(super) fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, kind: Kind, (asked, inherit, name): (u32, u32, u32), chars: Chars) -> Result<Reply, End> {
-    let name = match objects::read(ctx, api, (name, chars))?.into_opening() {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Kind, (AccessMask, Bool32, NameIn)) -> Result<Reply, End>)]
+pub(super) fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, kind: Kind, (asked, inherit, name): (AccessMask, Bool32, NameIn)) -> Result<Reply, End> {
+    let name = match objects::read(ctx, api, name)?.into_opening() {
         Ok(name) => name,
         Err(error) => return ctx.fail(error, 0),
     };
@@ -266,7 +264,7 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, kind: Kin
         Err(error) => return ctx.fail(error, 0),
     };
     let Some(handle) = another(ctx, shared, rights)? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, 0) };
-    ctx.parts().1.handles.set_inherited(handle, inherit != 0);
+    ctx.parts().1.handles.set_inherited(handle, inherit.0 != 0);
     Ok(Reply::Return(handle.0))
 }
 

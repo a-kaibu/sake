@@ -1,16 +1,12 @@
 //! FillRgn・PaintRgn・InvertRgn・FrameRgn の描画先と領域の扱い。
 
+use crate::win::args::{Extent, Hbrush, Hdc, Hrgn};
 use crate::win::cases::Gdi32Case;
 use super::{Area, Brush, DcState, End, Hgdi, Mode, PATCOPY, Region, Reply, Target, combine_scanline, fill, paint, selected_brush, state, draw_target, unsupported};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
-/// # 契約
-/// - 拒む: DC か領域でないハンドル、描画先を用意できなければ `End`
-/// - 後: どちらかが NULL なら None。それ以外は描画先と論理座標の領域を返す
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32, u32) -> Result<Option<(Target, &Region)>, End>)]
+/// どちらかが NULL なら None。それ以外は描画先と論理座標の領域を返す。
 fn region_target<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rgn: u32) -> Result<Option<(Target, &'a Region)>, End> {
     if dc == 0 || rgn == 0 {
         return Ok(None);
@@ -20,21 +16,12 @@ fn region_target<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rgn:
     Ok(Some((target, region)))
 }
 
-/// # 契約
-/// - 拒む: i32 の範囲に丸めた座標を変換できなければ `End`
-/// - 後: DC が受け取る i32 の範囲に収めた論理座標
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i64) -> Result<i32, End>)]
+/// DC が受け取る i32 の範囲に収めた論理座標。
 fn logical_coord(value: i64) -> Result<i32, End> {
     i32::try_from(value.clamp(i64::from(i32::MIN), i64::from(i32::MAX))).map_err(|_| state("領域の座標"))
 }
 
 /// 描き始める前に領域の全矩形を装置座標に変換する。
-///
-/// # 契約
-/// - 拒む: 論理座標を変換できなければ `End`
-/// - 後: 各矩形の両端を装置座標に直した列
 fn region_device_areas(dc: &DcState, region: &Region) -> Result<Vec<Area>, End> {
     let mut out = Vec::with_capacity(region.areas().len());
     for area in region.areas() {
@@ -45,13 +32,7 @@ fn region_device_areas(dc: &DcState, region: &Region) -> Result<Vec<Area>, End> 
     Ok(out)
 }
 
-/// # 契約
-/// - 拒む: 無効な DC・領域・ブラシ、`fill` の拒むものは `End`
-/// - 後: 指定したブラシ、指定がなければ選択中のブラシで領域を PATCOPY して 1。DC か領域が NULL なら 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `fill` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 指定したブラシ、指定がなければ選択中のブラシで領域を PATCOPY して 1。DC か領域が NULL なら 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32, Option<Hgdi>) -> Result<Reply, End>)]
 fn fill_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rgn: u32, brush: Option<Hgdi>) -> Result<Reply, End> {
     let Some((target, region)) = region_target(ctx, api, dc, rgn)? else {
@@ -67,41 +48,23 @@ fn fill_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rgn: u32,
     Ok(Reply::Return(1))
 }
 
-/// # 契約
-/// - 拒む: DC でない、領域でないかブラシでないハンドル、`fill` の拒むものは `End`
-/// - 後: 領域の矩形を論理の座標から装置の座標にし、ブラシで PATCOPY して 1。NULL なら 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `fill` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn fill_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn, brush): (u32, u32, u32)) -> Result<Reply, End> {
-    fill_region(ctx, "FillRgn", dc, rgn, Some(Hgdi(brush)))
+/// 領域の矩形を論理の座標から装置の座標にし、ブラシで PATCOPY して 1。NULL なら 0。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Hrgn, Hbrush)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn fill_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn, brush): (Hdc, Hrgn, Hbrush)) -> Result<Reply, End> {
+    fill_region(ctx, "FillRgn", dc.0, rgn.0, Some(Hgdi(brush.0)))
 }
 
-/// # 契約
-/// - 拒む: DC でない、領域でないハンドル、`fill` の拒むものは `End`
-/// - 後: 領域を DC の選んであるブラシで PATCOPY して 1。NULL なら 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `fill` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn paint_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn): (u32, u32)) -> Result<Reply, End> {
-    fill_region(ctx, "PaintRgn", dc, rgn, None)
+/// 領域を DC の選んであるブラシで PATCOPY して 1。NULL なら 0。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Hrgn)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn paint_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn): (Hdc, Hrgn)) -> Result<Reply, End> {
+    fill_region(ctx, "PaintRgn", dc.0, rgn.0, None)
 }
 
-/// # 契約
-/// - 拒む: DC でない、領域でないハンドル、帯を読み書きできなければ `End`
-/// - 後: 領域の画素を反転して 1。NULL なら 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn invert_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn): (u32, u32)) -> Result<Reply, End> {
+/// 領域の画素を反転して 1。NULL なら 0。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Hrgn)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn invert_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn): (Hdc, Hrgn)) -> Result<Reply, End> {
     const API: &str = "InvertRgn";
-    let Some((target, region)) = region_target(ctx, API, dc, rgn)? else {
+    let Some((target, region)) = region_target(ctx, API, dc.0, rgn.0)? else {
         return Ok(Reply::Return(0));
     };
     for device_area in region_device_areas(&target.dc, region)? {
@@ -112,24 +75,18 @@ pub(in crate::win::gdi32) fn invert_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn): (
     Ok(Reply::Return(1))
 }
 
-/// # 契約
-/// - 拒む: DC でない、領域でないかブラシでないハンドル、帯を読み書きできなければ `End`
-/// - 後: 領域の縁をブラシで塗って 1。縁は領域の画素で、左右 w・上下 h 以内の近傍に領域の外があるもの (guest/gdirgn2.golden)。NULL なら 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn frame_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn, brush, w, h): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+/// 領域の縁をブラシで塗って 1。縁は領域の画素で、左右 w・上下 h 以内の近傍に領域の外があるもの (guest/gdirgn2.golden)。NULL なら 0。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Hrgn, Hbrush, Extent, Extent)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn frame_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn, brush, w, h): (Hdc, Hrgn, Hbrush, Extent, Extent)) -> Result<Reply, End> {
     const API: &str = "FrameRgn";
-    let Some((target, region)) = region_target(ctx, API, dc, rgn)? else {
+    let Some((target, region)) = region_target(ctx, API, dc.0, rgn.0)? else {
         return Ok(Reply::Return(0));
     };
-    let brush = ctx.dll().brush_on(&target.dc, Hgdi(brush)).ok_or(unsupported(API, Gdi32Case::NotBrush))?;
+    let brush = ctx.dll().brush_on(&target.dc, Hgdi(brush.0)).ok_or(unsupported(API, Gdi32Case::NotBrush))?;
     if matches!(brush, Brush::Hollow) {
         return Err(unsupported(API, Gdi32Case::RopWithHollowBrush));
     }
-    for area in region_device_areas(&target.dc, &frame_of(region, i64::from(w.cast_signed()), i64::from(h.cast_signed())))? {
+    for area in region_device_areas(&target.dc, &frame_of(region, i64::from(w.0), i64::from(h.0)))? {
         fill(ctx, API, &target, area, brush, PATCOPY)?;
     }
     Ok(Reply::Return(1))
@@ -142,7 +99,6 @@ pub(in crate::win::gdi32) fn frame_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn, bru
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 太さはどの値でも (負なら縁が無い)
-#[flux_rs::spec(fn(&Region, i64, i64) -> Region)]
 fn frame_of(region: &Region, w: i64, h: i64) -> Region {
     let Some(bounds) = region.bounds() else { return Region::default() };
     if w < 0 || h < 0 {

@@ -10,6 +10,7 @@
 
 pub(super) mod ansi;
 
+use crate::win::args::{DataLength, Flags, LocaleNumber, Number, Reserved};
 use self::ansi::get_string_type_a;
 
 use crate::win::cases::Kernel32Case;
@@ -73,12 +74,6 @@ enum Kind {
 
 impl Kind {
     /// 種類の表 (始め, 終わり, 値)。
-    ///
-    /// # 契約
-    /// - 後: 0000 から FFFF まで隙間の無い値の続き
-    ///
-    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(Self) -> &[(u16, u16, u16)])]
     fn table(self) -> &'static [(u16, u16, u16)] {
         match self {
             Kind::Ctype1 => &CTYPE1,
@@ -104,7 +99,6 @@ enum Case {
 /// - 後: `unit` を含む続きの値 (続きが無ければ 0) @test(sake::guests ctype::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[(u16, u16, u16)], u16) -> u16)]
 fn look(table: &[(u16, u16, u16)], unit: u16) -> u16 {
     let index = table.partition_point(|&(_, end, _)| end < unit);
     table.get(index).map_or(0, |&(_, _, value)| value)
@@ -116,7 +110,6 @@ fn look(table: &[(u16, u16, u16)], unit: u16) -> u16 {
 /// - 後: 実機で測った CT_CTYPE1 の値 @test(sake::guests ctype::the_default_host_matches_windows) @test(sake::guests chartype::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16) -> u16)]
 pub(in crate::win) fn ctype1(unit: u16) -> u16 {
     look(&CTYPE1, unit)
 }
@@ -127,7 +120,6 @@ pub(in crate::win) fn ctype1(unit: u16) -> u16 {
 /// - 後: 実機で測った CT_CTYPE3 の値 @test(sake::guests ctype::the_default_host_matches_windows) @test(sake::guests compcheck::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16) -> u16)]
 pub(in crate::win) fn ctype3(unit: u16) -> u16 {
     look(&CTYPE3, unit)
 }
@@ -138,7 +130,6 @@ pub(in crate::win) fn ctype3(unit: u16) -> u16 {
 /// - 後: 実機で測った写し (変わらない単位はそのまま) @test(sake::guests casemap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Case, u16) -> u16)]
 fn map(case: Case, unit: u16) -> u16 {
     // ASCII の写しは英字だけ (guest/casemap.golden)。文字列のほとんどなので表を引かない。
     if let Ok(byte) = u8::try_from(unit)
@@ -162,7 +153,6 @@ fn map(case: Case, unit: u16) -> u16 {
 /// - 後: 実機で測った LCMAP_LOWERCASE の写し @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests charlower::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16) -> u16)]
 pub(in crate::win) fn lower(unit: u16) -> u16 {
     map(Case::Lower, unit)
 }
@@ -174,7 +164,6 @@ pub(in crate::win) fn lower(unit: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: 実機で測った LCMAP_UPPERCASE の写し @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests namecase::the_default_host_matches_windows)
-#[flux_rs::sig(fn(u16) -> u16)]
 pub(crate) fn upper(unit: u16) -> u16 {
     map(Case::Upper, unit)
 }
@@ -187,7 +176,6 @@ pub(crate) fn upper(unit: u16) -> u16 {
 /// - 後: -1 と -2 は終わりの 0 まで (実機で同じと測った)、正の数はその数 @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests ctype::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(&str, u32) -> Result<Length, End>)]
 fn length(api: &'static str, value: u32) -> Result<Length, End> {
     match value.cast_signed() {
         -2 | -1 => Ok(Length::Terminated),
@@ -218,7 +206,6 @@ fn write_units(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32, units: &[u16]) -> Resul
 /// - 後: 誤りが無ければ `None`、一つならその最後のエラー @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests ctype::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, &[(bool, WinError)]) -> Result<Option<WinError>, End>)]
 fn one_error(api: &'static str, errors: &[(bool, WinError)]) -> Result<Option<WinError>, End> {
     let mut first = None;
     for &(holds, error) in errors {
@@ -240,34 +227,34 @@ fn one_error(api: &'static str, errors: &[(bool, WinError)]) -> Result<Option<Wi
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_string_type_w(ctx: &mut Ctx<'_, '_, Kernel32>, (kind, text, len, types): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn get_string_type_w(ctx: &mut Ctx<'_, '_, Kernel32>, (kind, text, len, types): (Number, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetStringTypeW";
-    let known = match kind {
+    let known = match kind.0 {
         1 => Some(Kind::Ctype1),
         2 => Some(Kind::Ctype2),
         4 => Some(Kind::Ctype3),
-        _ if BAD_TYPES.contains(&kind) => None,
+        _ if BAD_TYPES.contains(&kind.0) => None,
         _ => return Err(unsupported(API, Kernel32Case::UnmeasuredKind)),
     };
     let invalid = [
-        (text == 0, WinError::INVALID_PARAMETER),
-        (types == 0, WinError::INVALID_PARAMETER),
-        (len == 0, WinError::INVALID_PARAMETER),
-        (text != 0 && text == types, WinError::INVALID_PARAMETER),
+        (text.get() == 0, WinError::INVALID_PARAMETER),
+        (types.get() == 0, WinError::INVALID_PARAMETER),
+        (len.0 == 0, WinError::INVALID_PARAMETER),
+        (text.get() != 0 && text == types, WinError::INVALID_PARAMETER),
         (known.is_none(), WinError::INVALID_FLAGS),
     ];
     if let Some(error) = one_error(API, &invalid)? {
         return ctx.fail(error, 0);
     }
     let kind = known.ok_or(crate::win::state("確かめた種類"))?;
-    let units = read_units(ctx.process(), ctx.env(), text, length(API, len)?)?.ok_or(unsupported(API, Kernel32Case::UnreadableWritableMemory))?;
+    let units = read_units(ctx.process(), ctx.env(), text.get(), length(API, len.0)?)?.ok_or(unsupported(API, Kernel32Case::UnreadableWritableMemory))?;
     let bytes = units.len().saturating_mul(2);
-    if overlaps(text, bytes, types, bytes) {
+    if overlaps(text.get(), bytes, types.get(), bytes) {
         return Err(unsupported(API, Kernel32Case::PartlyOverlappingBuffers));
     }
     let values: Vec<u16> = units.iter().map(|&unit| look(kind.table(), unit)).collect();
-    if !write_units(ctx, types, &values)? {
+    if !write_units(ctx, types.get(), &values)? {
         return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory));
     }
     Ok(Reply::Return(TRUE))
@@ -280,9 +267,9 @@ fn get_string_type_w(ctx: &mut Ctx<'_, '_, Kernel32>, (kind, text, len, types): 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn lc_map_string_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, text, len, dest, room): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    map_case(ctx, "LCMapStringW", locale, flags, Strings { text, len, dest, room })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
+fn lc_map_string_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, text, len, dest, room): (LocaleNumber, Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
+    map_case(ctx, "LCMapStringW", locale.0, flags.0, Strings { text: text.get(), len: len.0, dest: dest.get(), room: room.0 })
 }
 
 /// LCMapStringW・LCMapStringEx の元と先の列。
@@ -361,7 +348,6 @@ fn map_case(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, locale: u32, fla
 /// - 後: [`LOCALE_NAMES`] のどれかと ASCII の大文字と小文字を除いて同じなら真 @test(sake::guests lcmapex::the_default_host_matches_windows) @kani(lcmapex_measured_names)
 ///
 /// 篩型で絞らない: 名前はどの文字列でも (表と比べるだけ)
-#[flux_rs::sig(fn(&[u8]) -> bool)]
 fn measured_locale_name(name: &[u8]) -> bool {
     LOCALE_NAMES.iter().any(|known| known.as_bytes().eq_ignore_ascii_case(name))
 }
@@ -375,11 +361,11 @@ fn measured_locale_name(name: &[u8]) -> bool {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn lc_map_string_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, flags, text, len, dest, room, version, _reserved, sort): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags, Va, DataLength, Va, DataLength, Number, Reserved, Number)) -> Result<Reply, End>)]
+fn lc_map_string_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, flags, text, len, dest, room, version, _reserved, sort): (Va, Flags, Va, DataLength, Va, DataLength, Number, Reserved, Number)) -> Result<Reply, End> {
     const API: &str = "LCMapStringEx";
-    if name != 0 {
-        let named = match super::library::read_wide_name(ctx, API, Va::new(name))? {
+    if name.get() != 0 {
+        let named = match super::library::read_wide_name(ctx, API, name)? {
             Ok(named) => named,
             Err(reply) => return Ok(reply),
         };
@@ -387,8 +373,8 @@ fn lc_map_string_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, flags, text, len, de
             return Err(unsupported(API, Kernel32Case::UnmeasuredLocaleName));
         }
     }
-    if version != 0 {
-        let size = match ctx.read_or_raise::<[u8; 4]>(Va::new(version))? {
+    if version.0 != 0 {
+        let size = match ctx.read_or_raise::<[u8; 4]>(Va::new(version.0))? {
             Ok(bytes) => u32::from_le_bytes(bytes),
             Err(reply) => return Ok(reply),
         };
@@ -397,12 +383,12 @@ fn lc_map_string_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, flags, text, len, de
         }
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
     }
-    match sort {
+    match sort.0 {
         0 => {}
         BAD_SORT_HANDLE => return ctx.fail(WinError::INVALID_PARAMETER, 0),
         _ => return Err(unsupported(API, Kernel32Case::UnmeasuredSortHandle)),
     }
-    map_case(ctx, API, 0x411, flags, Strings { text, len, dest, room })
+    map_case(ctx, API, 0x411, flags.0, Strings { text: text.get(), len: len.0, dest: dest.get(), room: room.0 })
 }
 
 #[cfg(kani)]

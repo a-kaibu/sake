@@ -6,6 +6,8 @@
 //! - SO_TYPE と SO_ERROR は 4 バイトの値で、足りない長さは WSAEFAULT で変えず、長すぎる長さは 4 にする。
 //! - 名前の付いていないソケットの getsockname は WSAEINVAL、繋がっていないソケットの getpeername は WSAENOTCONN。
 
+use crate::win::ctx::Capacity;
+use crate::win::args::{IoctlCode, SockOptLevel, SockOptName, SocketHandle};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -62,7 +64,6 @@ enum SocketOption {
 /// - 後: 段と番号の組の設定 @kani(ws2_option_answers)
 ///
 /// 篩型で絞らない: 段と番号はゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(u32, u32) -> Option<SocketOption>)]
 const fn option_of(level: u32, name: u32) -> Option<SocketOption> {
     match (level, name) {
         (LEVEL_TCP, TCP_NODELAY) => Some(SocketOption::NoDelay),
@@ -89,7 +90,6 @@ enum Got {
 /// - 後: モジュールの説明の規則。SO_ERROR は、sake のソケットに遅れて届く失敗が無いので 0 @kani(ws2_option_answers) @test(sake::guests sockopen::the_default_host_matches_windows) @test(sake::guests sockend::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(Kind, SocketOption, u32) -> Got)]
 const fn got(kind: Kind, option: SocketOption, length: u32) -> Got {
     match (option, kind) {
         (SocketOption::NoDelay, Kind::Datagram) => Got::Refused(WinError::WSA_INVALID, Some(0)),
@@ -103,12 +103,6 @@ const fn got(kind: Kind, option: SocketOption, length: u32) -> Got {
 }
 
 /// 通し番号 `key` のソケットの覚え。
-///
-/// # 契約
-/// - 拒む: 無ければ `state` の失敗 ([`find`] が確かめてある)
-/// - 後: その覚え
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 fn entry<'c>(ctx: &'c mut Ctx<'_, '_, Ws2_32>, key: SocketKey) -> Result<&'c mut Socket, End> {
     ctx.dll_mut().sockets.entries.get_mut(&key).ok_or(state("確かめたソケットの覚えが無い"))
 }
@@ -134,14 +128,14 @@ fn done(ctx: &mut Ctx<'_, '_, Ws2_32>) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 値を書いた後で長さか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32, u32, u32, Va, Va)) -> Result<Reply, End>)]
-fn getsockopt(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, level, name, value, length): (u32, u32, u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, SockOptLevel, SockOptName, Va, Va)) -> Result<Reply, End>)]
+fn getsockopt(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, level, name, value, length): (SocketHandle, SockOptLevel, SockOptName, Va, Va)) -> Result<Reply, End> {
     const API: &str = "getsockopt";
-    let key = match find(ctx, API, socket)? {
+    let key = match find(ctx, API, socket.0)? {
         Ok(key) => key,
         Err(error) => return ctx.fail(error, SOCKET_ERROR),
     };
-    let option = option_of(level, name).ok_or(unsupported(API, Ws2_32Case::UnmeasuredSocketOption))?;
+    let option = option_of(level.0, name.0).ok_or(unsupported(API, Ws2_32Case::UnmeasuredSocketOption))?;
     let kind = entry(ctx, key)?.kind;
     let process = ctx.core().process;
     let room = abi::read_value::<u32>(process, ctx.env(), length).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
@@ -173,21 +167,21 @@ fn getsockopt(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, level, name, value, length
 /// - 失敗: 変えうる ctx — 設定を変えた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32, u32, u32, Va, u32)) -> Result<Reply, End>)]
-fn setsockopt(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, level, name, value, length): (u32, u32, u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, SockOptLevel, SockOptName, Va, Capacity)) -> Result<Reply, End>)]
+fn setsockopt(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, level, name, value, length): (SocketHandle, SockOptLevel, SockOptName, Va, Capacity)) -> Result<Reply, End> {
     const API: &str = "setsockopt";
-    let key = match find(ctx, API, socket)? {
+    let key = match find(ctx, API, socket.0)? {
         Ok(key) => key,
         Err(error) => return ctx.fail(error, SOCKET_ERROR),
     };
-    match option_of(level, name) {
-        Some(SocketOption::NoDelay) if length <= i32::MAX.unsigned_abs() => {}
+    match option_of(level.0, name.0) {
+        Some(SocketOption::NoDelay) if length.0 <= i32::MAX.unsigned_abs() => {}
         Some(_) | None => return Err(unsupported(API, Ws2_32Case::UnmeasuredSocketOption)),
     }
     if entry(ctx, key)?.kind == Kind::Datagram {
         return ctx.fail(WinError::WSA_INVALID, SOCKET_ERROR);
     }
-    if value.get() == 0 || length == 0 {
+    if value.get() == 0 || length.0 == 0 {
         return ctx.fail(WinError::WSA_FAULT, SOCKET_ERROR);
     }
     let [first] = abi::read_value::<[u8; 1]>(ctx.core().process, ctx.env(), value).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
@@ -204,14 +198,14 @@ fn setsockopt(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, level, name, value, length
 /// - 失敗: 変えうる ctx — 設定を変えた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn ioctlsocket(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, command, argument): (u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, IoctlCode, Va)) -> Result<Reply, End>)]
+fn ioctlsocket(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, command, argument): (SocketHandle, IoctlCode, Va)) -> Result<Reply, End> {
     const API: &str = "ioctlsocket";
-    let key = match find(ctx, API, socket)? {
+    let key = match find(ctx, API, socket.0)? {
         Ok(key) => key,
         Err(error) => return ctx.fail(error, SOCKET_ERROR),
     };
-    if command != FIONBIO {
+    if command.0 != FIONBIO {
         return Err(unsupported(API, Ws2_32Case::UnmeasuredSocketCommand));
     }
     let on = abi::read_value::<u32>(ctx.core().process, ctx.env(), argument).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
@@ -228,9 +222,9 @@ fn ioctlsocket(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, command, argument): (u32,
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn getsockname(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, _, _): (u32, Va, Va)) -> Result<Reply, End> {
-    let error = find(ctx, "getsockname", socket)?.err().unwrap_or(WinError::WSA_INVALID);
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Va, Va)) -> Result<Reply, End>)]
+fn getsockname(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, _, _): (SocketHandle, Va, Va)) -> Result<Reply, End> {
+    let error = find(ctx, "getsockname", socket.0)?.err().unwrap_or(WinError::WSA_INVALID);
     ctx.fail(error, SOCKET_ERROR)
 }
 
@@ -243,8 +237,8 @@ fn getsockname(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, _, _): (u32, Va, Va)) -> 
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn getpeername(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, _, _): (u32, Va, Va)) -> Result<Reply, End> {
-    let error = find(ctx, "getpeername", socket)?.err().unwrap_or(WinError::WSA_NOT_CONNECTED);
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Va, Va)) -> Result<Reply, End>)]
+fn getpeername(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, _, _): (SocketHandle, Va, Va)) -> Result<Reply, End> {
+    let error = find(ctx, "getpeername", socket.0)?.err().unwrap_or(WinError::WSA_NOT_CONNECTED);
     ctx.fail(error, SOCKET_ERROR)
 }

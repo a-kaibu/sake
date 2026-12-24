@@ -5,9 +5,6 @@
 
 /// `code` の中の、文字列・文字・註釈の外にある 5 桁以上の整数の字句に区切りを入れた写し。
 /// 16 進 (`0x`) は下から 4 桁ごと、10 進は下から 3 桁ごと。型の接尾辞 (`u32` など) はそのまま残す。
-///
-/// # 契約
-/// - 後: 字句の値と型は変わらず、5 桁以上の整数の字句だけが区切られる
 pub fn readable(code: &str) -> String {
     let bytes = code.as_bytes();
     let mut out = String::with_capacity(code.len());

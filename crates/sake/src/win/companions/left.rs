@@ -3,8 +3,8 @@
 //! 一緒に読み込まれる DLL の初期化が残す値なので、先に読み込まれている DLL で変わる。808 で、35 個の DLL の全ての二つの組を、新しい
 //! プロセスで順に読み込んで測った (guest/loadpairs.golden)。後から足した七つも、その 35 個との組を同じに測った
 //! (guest/loaddx.golden)。d2d1 と dwrite も同じ (guest/loadd2d.golden)。d3dcompiler_47 (guest/loadd3dc.golden)、d3d12 (guest/loadd12set.golden)、x3daudio1_7・xaudio2_8・
-//! xaudio2_9 (guest/loadaudio.golden)、msimg32 (guest/loadimg.golden)、crypt32・imagehlp・rpcrt4 (guest/loadnet.golden)、dnsapi
-//! (guest/loaddns.golden)、comdlg32 (guest/loadcdlg.golden) は CI の Windows で同じに測った。
+//! xaudio2_9 (guest/loadaudio.golden)、msimg32 (guest/loadimg.golden)、windowscodecs (guest/loadwic.golden)、crypt32・imagehlp・rpcrt4 (guest/loadnet.golden)、dnsapi
+//! (guest/loaddns.golden)、comdlg32 (guest/loadcdlg.golden)、opengl32 (guest/loadgl.golden) は CI の Windows で同じに測った。
 //!
 //! 遅れて読み込む関数の「初めての呼び出しだけが変える最後のエラー」も、この値で決まる (guest/delaymods.golden): 要る DLL が先に
 //! 読み込まれていれば変わらない ([`Windows::load_late`])。
@@ -31,6 +31,8 @@ enum Left {
     Gdiplus,
     /// olepro32 の三通り: oleaut32 が先に無ければ oleaut32 の初期化の値、有って ole32 が無ければ 0、どちらも有れば変えない。
     Olepro,
+    /// opengl32 の三通り: combase も shell32 も先に無ければ combase の初期化の値、どちらか有って user32 が無ければ user32 の初期化の値、他は変えない。
+    Opengl,
     /// comdlg32 の三通り: comctl32 が先に無ければその初期化の値、有って combase が無ければ combase の初期化の値、どちらも有れば変えない。
     Dialog,
     /// 測っていない。
@@ -57,6 +59,8 @@ enum Witness {
     Ole32,
     /// OLE の自動化。
     Oleaut32,
+    /// シェル。
+    Shell32,
     /// C の実行時の土台 (初期化が最後のエラーを 0 にする)。
     Ucrtbase,
     /// ウィンドウ。
@@ -80,6 +84,7 @@ impl Witness {
             Witness::Dxgi => "dxgi",
             Witness::Ole32 => "ole32",
             Witness::Oleaut32 => "oleaut32",
+            Witness::Shell32 => "shell32",
             Witness::Ucrtbase => "ucrtbase",
             Witness::User32 => "user32",
             Witness::Winmm => "winmm",
@@ -90,7 +95,7 @@ impl Witness {
 /// `dll` を読み込んだ後の最後のエラーの決まり方。
 ///
 /// # 契約
-/// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadd2d::the_default_host_matches_windows) @test(sake::guests loadcdlg::the_default_host_matches_windows) @test(sake::guests loadd3dc::the_default_host_matches_windows) @test(sake::guests loadd12set::the_default_host_matches_windows) @test(sake::guests loadimg::the_default_host_matches_windows) @test(sake::guests loadaudio::the_default_host_matches_windows) @test(sake::guests loadnet::the_default_host_matches_windows) @test(sake::guests loaddns::the_default_host_matches_windows) @test(sake::guests smallload::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows)
+/// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadd2d::the_default_host_matches_windows) @test(sake::guests loadcdlg::the_default_host_matches_windows) @test(sake::guests loadwic::the_default_host_matches_windows) @test(sake::guests loadd3dc::the_default_host_matches_windows) @test(sake::guests loadd12set::the_default_host_matches_windows) @test(sake::guests loadimg::the_default_host_matches_windows) @test(sake::guests loadaudio::the_default_host_matches_windows) @test(sake::guests loadnet::the_default_host_matches_windows) @test(sake::guests loaddns::the_default_host_matches_windows) @test(sake::guests smallload::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows) @test(sake::guests loadgl::the_default_host_matches_windows)
 const fn rule(dll: Dll) -> Left {
     match dll {
         Dll::Advapi32
@@ -121,6 +126,7 @@ const fn rule(dll: Dll) -> Left {
         | Dll::Msacm32
         | Dll::Quartz
         | Dll::Uxtheme
+        | Dll::Windowscodecs
         | Dll::Winmm
         | Dll::Xaudio2_9
         | Dll::Xinput1_3 => Left::Always(WinError::SUCCESS),
@@ -144,6 +150,7 @@ const fn rule(dll: Dll) -> Left {
         | Dll::Ws2_32 => Left::Without(Witness::Ucrtbase, WinError::SUCCESS, None),
         Dll::Shell32 => Left::Shell,
         Dll::Gdiplus => Left::Gdiplus,
+        Dll::Opengl32 => Left::Opengl,
         Dll::Msdmo
         | Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
         Dll::Comdlg32 => Left::Dialog,
@@ -193,6 +200,11 @@ fn answer(left: Left, loaded: impl Fn(Witness) -> Option<bool>) -> Result<Option
             (true, false) => Some(WinError::SUCCESS),
             (true, true) => None,
         }),
+        Left::Opengl => Ok(match (known(Witness::Combase)? || known(Witness::Shell32)?, known(Witness::User32)?) {
+            (false, _) => Some(WinError::FILE_NOT_FOUND),
+            (true, false) => Some(WinError::SXS_KEY_NOT_FOUND),
+            (true, true) => None,
+        }),
         Left::Dialog => Ok(match (known(Witness::Comctl32)?, known(Witness::Combase)?) {
             (false, _) => Some(WinError::MOD_NOT_FOUND),
             (true, false) => Some(WinError::FILE_NOT_FOUND),
@@ -208,9 +220,8 @@ impl Windows {
     /// # 契約
     /// - 拒む: 値を測っていない DLL と、値を分ける DLL が読み込まれているか分からないプロセスは `api` の `Unsupported`
     /// - 後: 書く値、変えないなら `None`。もう読み込まれている DLL は変えない @test(sake::guests loadpairs::the_default_host_matches_windows)。表の無いクラスだけの DLL は 0 @test(sake::guests richedit::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &str, &str) -> Result<Option<WinError>, End>)]
     pub(in crate::win) fn left_by_load(&self, api: &'static str, stem: &str) -> Result<Option<WinError>, End> {
-        let present = |stem: &str| self.companion(stem) || self.kernel32.loaded_stems().contains(&stem);
+        let present = |stem: &str| self.companion(stem) || self.own.kernel32.loaded_stems().contains(&stem);
         if present(stem) {
             return Ok(None);
         }

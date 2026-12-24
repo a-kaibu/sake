@@ -11,6 +11,7 @@ use crate::guest::{Va, host_len};
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::args::DataLength;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use sake_cpu::exec::Access;
@@ -40,7 +41,6 @@ enum Asked {
 /// - 後: 0 バイトなら `Nothing`、最後のバイトの番地が 32 ビットを超えれば `Wraps`、他は `Bytes` @kani(bad_pointer_spans) @test(sake::guests badptr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地と長さはゲストの値で、どの値もとる
-#[flux_rs::spec(fn(u32, u32) -> Asked)]
 const fn asked(at: u32, bytes: u32) -> Asked {
     let Some(rest) = bytes.checked_sub(1) else { return Asked::Nothing };
     match at.checked_add(rest) {
@@ -75,9 +75,9 @@ fn unreadable(ctx: &mut Ctx<'_, '_, Kernel32>, at: Va, bytes: u32) -> Result<Rep
 /// - 失敗: 変えうる ctx — [`unreadable`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, u32)) -> Result<Reply, End>)]
-fn is_bad_read_ptr(ctx: &mut Ctx<'_, '_, Kernel32>, (at, bytes): (Va, u32)) -> Result<Reply, End> {
-    unreadable(ctx, at, bytes)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
+fn is_bad_read_ptr(ctx: &mut Ctx<'_, '_, Kernel32>, (at, bytes): (Va, DataLength)) -> Result<Reply, End> {
+    unreadable(ctx, at, bytes.0)
 }
 
 /// # 契約
@@ -99,9 +99,9 @@ fn is_bad_code_ptr(ctx: &mut Ctx<'_, '_, Kernel32>, (at,): (Va,)) -> Result<Repl
 /// - 失敗: 変えうる ctx — 触れる途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, u32)) -> Result<Reply, End>)]
-fn is_bad_string_ptr_a(ctx: &mut Ctx<'_, '_, Kernel32>, (at, most): (Va, u32)) -> Result<Reply, End> {
-    let bad = most != 0 && abi::read_c_string(ctx.process(), ctx.env(), at, host_len(most)).or_fault()?.is_err();
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
+fn is_bad_string_ptr_a(ctx: &mut Ctx<'_, '_, Kernel32>, (at, most): (Va, DataLength)) -> Result<Reply, End> {
+    let bad = most.0 != 0 && abi::read_c_string(ctx.process(), ctx.env(), at, host_len(most.0)).or_fault()?.is_err();
     Ok(Reply::Return(if bad { TRUE } else { FALSE }))
 }
 
@@ -112,8 +112,8 @@ fn is_bad_string_ptr_a(ctx: &mut Ctx<'_, '_, Kernel32>, (at, most): (Va, u32)) -
 /// - 失敗: 変えうる ctx — 触れる途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, u32)) -> Result<Reply, End>)]
-fn is_bad_string_ptr_w(ctx: &mut Ctx<'_, '_, Kernel32>, (at, most): (Va, u32)) -> Result<Reply, End> {
-    let bad = most != 0 && abi::read_wide(ctx.process(), ctx.env(), at, host_len(most)).or_fault()?.is_err();
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
+fn is_bad_string_ptr_w(ctx: &mut Ctx<'_, '_, Kernel32>, (at, most): (Va, DataLength)) -> Result<Reply, End> {
+    let bad = most.0 != 0 && abi::read_wide(ctx.process(), ctx.env(), at, host_len(most.0)).or_fault()?.is_err();
     Ok(Reply::Return(if bad { TRUE } else { FALSE }))
 }

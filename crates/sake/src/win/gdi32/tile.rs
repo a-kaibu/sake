@@ -7,6 +7,7 @@
 //!   8 ビットまで写す。
 //! - `CreateDIBPatternBrush` は GlobalLock して読み、GlobalUnlock する (最後のエラーの変わり方は GlobalUnlock のもの)。
 
+use crate::win::args::{Hbitmap, Hglobal, Number};
 use kome::Resource;
 
 use super::family::Family;
@@ -77,10 +78,7 @@ impl Tile {
         let (depth, cells) = match device.format {
             Format::Mono => (Depth::Indexed1, Cells::Mono(device.pixels.iter().map(|pixel| *pixel == device::WHITE).collect())),
             Format::Screen => {
-                let mut words = Vec::with_capacity(device.pixels.len());
-                for (index, color) in device.pixels.iter().enumerate() {
-                    words.push(u32::from_le_bytes([color.blue, color.green, color.red, device.spare_of(index)]));
-                }
+                let words = device.every_raw();
                 let white = white_of(Depth::Rgb32, &[]);
                 let whites = words.iter().map(|word| Some(*word) == white).collect();
                 (Depth::Rgb32, Cells::Color(Painting { words, whites }))
@@ -98,7 +96,6 @@ impl Tile {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(Depth, &[Quad]) -> Option<u32>)]
 fn white_of(depth: Depth, palette: &[Quad]) -> Option<u32> {
     if depth.masks().is_some() {
         return to_raw(device::WHITE, depth, &[]);
@@ -118,7 +115,6 @@ fn white_of(depth: Depth, palette: &[Quad]) -> Option<u32> {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (足りなければ断る)
-#[flux_rs::spec(fn(&[u8], Layout, &[Quad]) -> Option<Painting>)]
 fn cells_of(bytes: &[u8], layout: Layout, palette: &[Quad]) -> Option<Painting> {
     let band = layout.band(0, layout.height())?;
     let white = white_of(layout.depth(), palette);
@@ -163,14 +159,6 @@ impl Gdi {
 }
 
 /// DIB セクション `dib` の画素の値を読む。
-///
-/// # 契約
-/// - 拒む: 画素を読めないか、色表の外の番号の画素があれば `End`
-/// - 後: [`cells_of`] の値
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 画素の値はどれでも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Dib) -> Result<Painting, End>)]
 fn section_cells(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dib: &Dib) -> Result<Painting, End> {
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), dib.bits, host_len(dib.layout.bytes())).or_none()?.ok_or(state("DIB のメモリを読めない"))?;
@@ -184,10 +172,10 @@ fn section_cells(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dib: &Dib) -> Re
 /// - 失敗: 変えうる ctx — 画素を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn create_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hbitmap,)) -> Result<Reply, End>)]
+fn create_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap,): (Hbitmap,)) -> Result<Reply, End> {
     const API: &str = "CreatePatternBrush";
-    let found = ctx.dll().bitmap(Hgdi(bitmap)).cloned();
+    let found = ctx.dll().bitmap(Hgdi(bitmap.0)).cloned();
     let tile = match found {
         None => return Ok(Reply::Return(0)),
         Some(Bitmap::Artwork(_)) => return Err(unsupported(API, Gdi32Case::ArtworkPixels)),
@@ -257,9 +245,9 @@ fn packed_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, packed: u32, usag
 /// - 失敗: 変えうる ctx — 見出しと画素を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn create_dib_pattern_brush_pt(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (u32, u32)) -> Result<Reply, End> {
-    packed_brush(ctx, "CreateDIBPatternBrushPt", packed, usage)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Number)) -> Result<Reply, End>)]
+fn create_dib_pattern_brush_pt(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (Va, Number)) -> Result<Reply, End> {
+    packed_brush(ctx, "CreateDIBPatternBrushPt", packed.get(), usage.0)
 }
 
 /// # 契約
@@ -270,15 +258,15 @@ fn create_dib_pattern_brush_pt(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (u32
 /// - 順序: 鍵を足し、読んで作り、鍵を外す
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn create_dib_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hglobal, Number)) -> Result<Reply, End>)]
+fn create_dib_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (Hglobal, Number)) -> Result<Reply, End> {
     const API: &str = "CreateDIBPatternBrush";
-    if packed == 0 {
+    if packed.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    let at = super::needs::lock_global(ctx, packed)?;
-    let made = packed_brush(ctx, API, at, usage)?;
-    super::needs::unlock_global(ctx, packed)?;
+    let at = super::needs::lock_global(ctx, packed.0)?;
+    let made = packed_brush(ctx, API, at, usage.0)?;
+    super::needs::unlock_global(ctx, packed.0)?;
     Ok(made)
 }
 
@@ -305,7 +293,6 @@ pub(super) fn color_table(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, table: 
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 位置と原点はどの値でも (証明 gdi_tile_wrap が全ての値を確かめる)
-#[flux_rs::spec(fn(u32, i32, u32) -> u32)]
 pub(super) fn wrap(at: u32, origin: i32, size: u32) -> u32 {
     let inside = i64::from(at).saturating_sub(i64::from(origin)).checked_rem_euclid(i64::from(size)).unwrap_or(0);
     let [a, b, c, d, ..] = inside.to_le_bytes();
@@ -319,7 +306,6 @@ pub(super) fn wrap(at: u32, origin: i32, size: u32) -> u32 {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&[bool], Rgb, Rgb) -> Vec<u32>)]
 pub(super) fn painted(cells: &[bool], text: Rgb, back: Rgb) -> Vec<u32> {
     let word = |color: Rgb| u32::from_le_bytes([color.blue, color.green, color.red, 0]);
     cells.iter().map(|white| word(if *white { back } else { text })).collect()
@@ -348,7 +334,6 @@ impl Reading {
     /// - 変える: なし
     ///
     /// 篩型で絞らない: 番号はどの値でも (証明 gdi_tile_readings が全ての値を確かめる)
-    #[flux_rs::spec(fn(u8) -> Reading)]
     pub(super) const fn of_rop3(code: u8) -> Reading {
         match code {
             0xF0 | 0x0F | 0x5A => Reading::Plain,
@@ -363,7 +348,6 @@ impl Reading {
     /// - 変える: なし
     ///
     /// 篩型で絞らない: 形はどの値でも (証明 gdi_tile_readings が全ての値を確かめる)
-    #[flux_rs::spec(fn(u32) -> Reading)]
     pub(super) const fn of_rop2(mode: u32) -> Reading {
         match mode {
             4 | 7 | 13 => Reading::Plain,
@@ -383,7 +367,6 @@ impl Reading {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 位置と原点はどの値でも (余りをとるだけ)
-#[flux_rs::spec(fn(u32, i32, u32, u32, Reading) -> u32)]
 pub(super) fn lead(left: u32, origin: i32, size: u32, step: u32, reading: Reading) -> u32 {
     if reading == Reading::Plain && size > NARROW {
         return wrap(left, origin, size).wrapping_mul(step);
@@ -400,7 +383,6 @@ pub(super) fn lead(left: u32, origin: i32, size: u32, step: u32, reading: Readin
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 位置はどの値でも (行のバイト数で折り返す)
-#[flux_rs::spec(fn(&[u32], u32, u32, u32) -> u32)]
 pub(super) fn pixel(row: &[u32], at: u32, size: u32, step: u32) -> u32 {
     let whole = size.wrapping_mul(step);
     let at = at.checked_rem(whole).unwrap_or(0);

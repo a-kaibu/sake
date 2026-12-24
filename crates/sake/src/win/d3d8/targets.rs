@@ -3,6 +3,8 @@
 //! 実機 (guest/d3d8init.golden): SetRenderTarget は描く先が NULL なら前のままにし、深度の面が NULL なら外す。成功するといつもビューポートを
 //! 描く先の全体にする。描く先より小さい深度の面は拒む。
 
+use crate::guest::Va;
+use crate::win::args::ComObject;
 use super::image::{USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, put_words};
 use super::object::{pin, unpin};
 use super::resource::give;
@@ -22,7 +24,6 @@ use crate::win::ctx::Ctx;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d8, &str, u32, Option<u32>) -> Result<bool, End>)]
 fn matched(d3d: &D3d8, api: &'static str, target: u32, depth: Option<u32>) -> Result<bool, End> {
     let target = d3d.image(api, target)?.shape;
     let Some(depth) = depth else {
@@ -69,16 +70,16 @@ pub(super) fn aim(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, tar
 /// - 失敗: 変えうる ctx — 前の面を消す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_render_target(ctx: &mut Ctx<'_, '_, D3d8>, (this, target, depth): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ComObject, ComObject)) -> Result<Reply, End>)]
+pub(super) fn set_render_target(ctx: &mut Ctx<'_, '_, D3d8>, (this, target, depth): (ComObject, ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetRenderTarget";
-    let device = ctx.dll().device(API, this)?;
-    let target = if target == 0 { device.target } else { target };
-    let depth = (depth != 0).then_some(depth);
+    let device = ctx.dll().device(API, this.0)?;
+    let target = if target.0 == 0 { device.target } else { target.0 };
+    let depth = (depth.0 != 0).then_some(depth.0);
     if !matched(ctx.dll(), API, target, depth)? {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    aim(ctx, API, this, target, depth)?;
+    aim(ctx, API, this.0, target, depth)?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -91,11 +92,11 @@ pub(super) fn set_render_target(ctx: &mut Ctx<'_, '_, D3d8>, (this, target, dept
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_render_target(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_render_target(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetRenderTarget";
-    let target = ctx.dll().device(API, this)?.target;
-    give(ctx, API, target, out)
+    let target = ctx.dll().device(API, this.0)?.target;
+    give(ctx, API, target, out.get())
 }
 
 /// IDirect3DDevice8::GetDepthStencilSurface。
@@ -107,13 +108,13 @@ pub(super) fn get_render_target(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, 
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetDepthStencilSurface";
-    if let Some(depth) = ctx.dll().device(API, this)?.depth {
-        return give(ctx, API, depth, out);
+    if let Some(depth) = ctx.dll().device(API, this.0)?.depth {
+        return give(ctx, API, depth, out.get());
     }
-    put_words(ctx, API, out, &[0])?;
+    put_words(ctx, API, out.get(), &[0])?;
     Ok(Reply::Return(NOTFOUND))
 }
 
@@ -142,10 +143,10 @@ fn turn(d3d: &mut D3d8, api: &'static str, this: u32, drawing: bool) -> Result<R
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn begin_scene(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn begin_scene(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::BeginScene";
-    turn(ctx.dll_mut(), API, this, true)
+    turn(ctx.dll_mut(), API, this.0, true)
 }
 
 /// IDirect3DDevice8::EndScene。
@@ -157,8 +158,8 @@ pub(super) fn begin_scene(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) -> Resul
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn end_scene(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn end_scene(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::EndScene";
-    turn(ctx.dll_mut(), API, this, false)
+    turn(ctx.dll_mut(), API, this.0, false)
 }

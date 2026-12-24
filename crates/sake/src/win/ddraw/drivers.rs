@@ -4,8 +4,10 @@
 //! DDENUM_ATTACHEDSECONDARYDEVICES があって続ける答えなら、デスクトップに付いたモニターごとの装置を GUID とモニターつきで渡す。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{Flags, Param};
 use crate::win::cases::DdrawCase;
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::ctx::Ctx;
@@ -35,12 +37,23 @@ const ATTACHED_NAME: &[u8] = b"\\\\.\\DISPLAY1\0";
 /// - 後: DDENUM_ATTACHEDSECONDARYDEVICES があれば真。切り離した装置と表示でない装置は参照機に無い @kani(ddraw_enumerate_flags) @test(sake::guests ddenumex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Option<bool>)]
 pub(super) const fn lists_attached(flags: u32) -> Option<bool> {
     if flags & !KNOWN != 0 {
         return None;
     }
     Some(flags & ATTACHED != 0)
+}
+
+/// 装置の GUID `guid` が、参照機の一つの装置を指すか。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 全て 0 (最初の装置) か、列挙がモニターに付いた装置に渡す GUID なら真 @kani(ddraw_two_guids_name_the_display)
+///
+/// 篩型で絞らない: GUID はどの値でも (比べるだけ)
+pub(super) const fn names_display(guid: &[u8; 16]) -> bool {
+    let guid = u128::from_le_bytes(*guid);
+    guid == 0 || guid == u128::from_le_bytes(ATTACHED_GUID)
 }
 
 /// 作る DirectDraw 本体の装置の GUID の番地 `driver` が、参照機の一つの装置を指すか。
@@ -58,8 +71,8 @@ pub(super) fn is_display(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, driver
         0 => Ok(true),
         1 | 2 => Err(unsupported(api, DdrawCase::OtherDisplayDevice)),
         _ => {
-            let guid = super::api::read_in(ctx, api, driver, 16)?;
-            Ok(guid == ATTACHED_GUID || guid == [0; 16])
+            let bytes = super::api::read_in(ctx, api, driver, 16)?;
+            Ok(names_display(bytes.first_chunk().ok_or(crate::win::state("装置の GUID の長さ"))?))
         }
     }
 }
@@ -71,15 +84,15 @@ pub(super) fn is_display(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, driver
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn direct_draw_enumerate_ex_a(ctx: &mut Ctx<'_, '_, Ddraw>, (callback, context, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    let (Some(attached), true) = (lists_attached(flags), callback != 0) else {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (Va, Param, Flags)) -> Result<Reply, End>)]
+fn direct_draw_enumerate_ex_a(ctx: &mut Ctx<'_, '_, Ddraw>, (callback, context, flags): (Va, Param, Flags)) -> Result<Reply, End> {
+    let (Some(attached), true) = (lists_attached(flags.0), callback.get() != 0) else {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     };
     let description = primary_description(ctx.core().code_page);
-    let args = vec![Arg::Value(0), Arg::Block(description.to_vec()), Arg::Block(PRIMARY_NAME.to_vec()), Arg::Value(context), Arg::Value(0)];
-    let then = if attached { Then::DDrawAttached { target: callback, context } } else { Then::Value(DD_OK) };
-    Ok(Reply::Call(Callback { target: callback, args, then }))
+    let args = vec![Arg::Value(0), Arg::Block(description.to_vec()), Arg::Block(PRIMARY_NAME.to_vec()), Arg::Value(context.0), Arg::Value(0)];
+    let then = if attached { Then::DDrawAttached { target: callback.get(), context: context.0 } } else { Then::Value(DD_OK) };
+    Ok(Reply::Call(Callback { target: callback.get(), args, then }))
 }
 
 /// 最初の装置の呼び返しが `result` で戻った後。
@@ -88,7 +101,6 @@ fn direct_draw_enumerate_ex_a(ctx: &mut Ctx<'_, '_, Ddraw>, (callback, context, 
 /// - 後: 続ける答え (0 でない) ならモニターに付いた装置を渡して、その答えに関わらず DD_OK。止める答えなら DD_OK @test(sake::guests ddenumex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Reply)]
 pub(in crate::win) fn primary_returned(target: u32, context: u32, result: u32) -> Reply {
     if result == 0 {
         return Reply::Return(DD_OK);

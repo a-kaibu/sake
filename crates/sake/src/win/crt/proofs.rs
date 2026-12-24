@@ -4,8 +4,9 @@ use crate::win::cases::CrtCase;
 use super::unsupported_pair;
 use crate::end::{Broken, End, Unsupported};
 
+/// 範囲: CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 #[kani::proof]
-#[kani::unwind(64)]
+#[kani::unwind(96)]
 fn crt_read_unsupported_matches_the_exact_pair() {
     let (api, chosen) = if kani::any() { ("_read", CrtCase::NonRegularFile) } else { ("fopen", CrtCase::OpenModeCoding) };
     let reason = chosen.text();
@@ -38,7 +39,7 @@ fn crt_read_unsupported_matches_the_exact_pair() {
 
 /// _setmbcp の扱わない使い方 (_MB_CP_OEM・_MB_CP_LOCALE) の記録の理由は、その組のときだけ Unsupported になる。
 #[kani::proof]
-#[kani::unwind(64)]
+#[kani::unwind(96)]
 fn crt_setmbcp_unsupported_matches_the_pair() {
     let reason = CrtCase::MbCpOemOrLocale.text();
     match unsupported_pair(b"_setmbcp", reason.as_bytes()) {

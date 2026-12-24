@@ -4,6 +4,7 @@
 //! 段階ごとの答えは [`super::link`] が決める
 //! (Windows 実機 guest/npstate.golden・guest/npmessage.golden)。
 
+use crate::win::args::{DataLength, Flags};
 use sake_cpu::exec::Access;
 
 use super::link::{Mode, Side, Work};
@@ -40,7 +41,6 @@ const READ_MESSAGE: u32 = 2;
 /// - 後: PIPE_SERVER_END (1)・PIPE_TYPE_MESSAGE (4)・PIPE_REJECT_REMOTE_CLIENTS (8) @kani(named_pipe_modes) @test(sake::guests npname::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ビットの和は Flux の篩型に無い
-#[flux_rs::spec(fn(Side, Family) -> u32)]
 pub(super) const fn kind(side: Side, family: Family) -> u32 {
     let server = if matches!(side, Side::Server) { 1 } else { 0 };
     server | if family.message { 4 } else { 0 } | if family.local { 8 } else { 0 }
@@ -52,7 +52,6 @@ pub(super) const fn kind(side: Side, family: Family) -> u32 {
 /// - 後: PIPE_NOWAIT (1)・PIPE_READMODE_MESSAGE (2) @kani(named_pipe_modes) @test(sake::guests npmessage::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ビットの和は Flux の篩型に無い
-#[flux_rs::spec(fn(Mode) -> u32)]
 pub(super) const fn way(mode: Mode) -> u32 {
     (if mode.nowait { NOWAIT } else { 0 }) | if mode.message { READ_MESSAGE } else { 0 }
 }
@@ -64,7 +63,6 @@ pub(super) const fn way(mode: Mode) -> u32 {
 /// - 後: [`way`] で `value` に戻る設定 @kani(named_pipe_modes) @test(sake::guests npmessage::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32) -> Option<Mode>)]
 const fn mode_of(value: u32) -> Option<Mode> {
     if value & !(NOWAIT | READ_MESSAGE) != 0 { None } else { Some(Mode { message: value & READ_MESSAGE != 0, nowait: value & NOWAIT != 0 }) }
 }
@@ -78,13 +76,13 @@ const fn mode_of(value: u32) -> Option<Mode> {
 /// - 失敗: 変えうる ctx — [`start`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn connect_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, overlapped): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
+fn connect_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, overlapped): (Handle, Va)) -> Result<Reply, End> {
     const API: &str = "ConnectNamedPipe";
-    if overlapped != 0 {
+    if overlapped.get() != 0 {
         return Err(unsupported(API, Kernel32Case::OverlappedPipe));
     }
-    match end_of(ctx, API, handle, WinError::INVALID_FUNCTION)? {
+    match end_of(ctx, API, handle.0, WinError::INVALID_FUNCTION)? {
         Ok(end) => start(ctx, end, Work::Connect, Outs::Nothing, None),
         Err(error) => ctx.fail(error, FALSE),
     }
@@ -99,9 +97,9 @@ fn connect_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, overlapped): (u3
 /// - 失敗: 変えうる ctx — [`start`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn disconnect_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    match end_of(ctx, "DisconnectNamedPipe", handle, WinError::INVALID_FUNCTION)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn disconnect_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    match end_of(ctx, "DisconnectNamedPipe", handle.0, WinError::INVALID_FUNCTION)? {
         Ok(end) => start(ctx, end, Work::Disconnect, Outs::Nothing, None),
         Err(error) => ctx.fail(error, FALSE),
     }
@@ -116,9 +114,9 @@ fn disconnect_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> 
 /// - 失敗: 変えうる ctx — [`start`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_named_pipe_info(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags, out, input, most): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    look(ctx, "GetNamedPipeInfo", handle, Asked::Info([flags, out, input, most]))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Flags, Va, Va, Va)) -> Result<Reply, End>)]
+fn get_named_pipe_info(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags, out, input, most): (Handle, Flags, Va, Va, Va)) -> Result<Reply, End> {
+    look(ctx, "GetNamedPipeInfo", handle.0, Asked::Info([flags.0, out.get(), input.get(), most.get()]))
 }
 
 /// `GetNamedPipeHandleStateA(端, 読み方と待ち方, 開いている数, 集める数, 集める時間, 利用者の名前, その大きさ)`。
@@ -130,16 +128,16 @@ fn get_named_pipe_info(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags, out, inp
 /// - 失敗: 変えうる ctx — [`start`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_named_pipe_handle_state_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mode, instances, collect, timeout, user, _size): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_named_pipe_handle_state_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mode, instances, collect, timeout, user, _size): (Handle, Va, Va, Va, Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetNamedPipeHandleStateA";
-    if user != 0 {
+    if user.get() != 0 {
         return Err(unsupported(API, Kernel32Case::PipeUserName));
     }
-    if collect != 0 || timeout != 0 {
-        return collected(ctx, API, handle, Rights::READ_ATTRIBUTES);
+    if collect.get() != 0 || timeout.get() != 0 {
+        return collected(ctx, API, handle.0, Rights::READ_ATTRIBUTES);
     }
-    look(ctx, API, handle, Asked::State([mode, instances]))
+    look(ctx, API, handle.0, Asked::State([mode.get(), instances.get()]))
 }
 
 /// 同じ計算機の端に、集める数か時間を求めた答え。
@@ -192,25 +190,25 @@ fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, at: Ask
 /// - 順序: 知らないビット → ハンドル → 権利 → つながり → 読み方
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_named_pipe_handle_state(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mode, collect, timeout): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va)) -> Result<Reply, End>)]
+fn set_named_pipe_handle_state(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mode, collect, timeout): (Handle, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "SetNamedPipeHandleState";
-    if collect != 0 || timeout != 0 {
-        if mode != 0 {
+    if collect.get() != 0 || timeout.get() != 0 {
+        if mode.get() != 0 {
             return Err(unsupported(API, Kernel32Case::CollectOnLimitedPipe));
         }
-        return collected(ctx, API, handle, Rights::WRITE_ATTRIBUTES);
+        return collected(ctx, API, handle.0, Rights::WRITE_ATTRIBUTES);
     }
-    if mode == 0 {
+    if mode.get() == 0 {
         return Ok(Reply::Return(TRUE));
     }
-    let mode = match ctx.read_or_raise::<u32>(Va::new(mode))? {
+    let mode = match ctx.read_or_raise::<u32>(mode)? {
         Ok(value) => mode_of(value),
         Err(reply) => return Ok(reply),
     };
     let Some(mode) = mode else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    let other = if matches!(ctx.core().handles.get(Handle(handle)), Some(Object::Null)) { WinError::INVALID_FUNCTION } else { WinError::INVALID_PARAMETER };
-    let end = match end_of(ctx, API, handle, other)? {
+    let other = if matches!(ctx.core().handles.get(handle), Some(Object::Null)) { WinError::INVALID_FUNCTION } else { WinError::INVALID_PARAMETER };
+    let end = match end_of(ctx, API, handle.0, other)? {
         Ok(end) => end,
         Err(error) => return ctx.fail(error, FALSE),
     };
@@ -232,27 +230,26 @@ fn set_named_pipe_handle_state(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mode, c
 /// - 失敗: 変えうる ctx — [`start`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn transact_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, send, send_len, buffer, len, count, overlapped): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn transact_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, send, send_len, buffer, len, count, overlapped): (Handle, Va, DataLength, Va, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "TransactNamedPipe";
-    if overlapped != 0 {
+    if overlapped.get() != 0 {
         return Err(unsupported(API, Kernel32Case::OverlappedPipe));
     }
-    let end = match end_of(ctx, API, handle, WinError::INVALID_FUNCTION)? {
+    let end = match end_of(ctx, API, handle.0, WinError::INVALID_FUNCTION)? {
         Ok(end) => end,
         Err(error) => return ctx.fail(error, FALSE),
     };
     if !ctx.dll().pipes.rights(end)?.has(Rights::READ.with(Rights::WRITE)) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
-    let buffer = Va::new(buffer);
-    let mut bytes = vec![0; host_len(send_len)];
-    let touched = match abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()? {
-        Ok(()) => abi::read_into(ctx.process(), ctx.env(), Va::new(send), &mut bytes).or_fault()?.map_err(|fault| WinError::of_buffer(fault, Touch::In)),
+    let mut bytes = vec![0; host_len(send_len.0)];
+    let touched = match abi::probe(ctx.process(), ctx.env(), buffer, host_len(len.0), Access::Write).or_fault()? {
+        Ok(()) => abi::read_into(ctx.process(), ctx.env(), send, &mut bytes).or_fault()?.map_err(|fault| WinError::of_buffer(fault, Touch::In)),
         Err(fault) => Err(WinError::of_buffer(fault, Touch::Out)),
     };
     match touched {
-        Ok(()) => start(ctx, end, Work::Trade(bytes, host_len(len)), Outs::Read { buffer, count: Va::new(count) }, None),
+        Ok(()) => start(ctx, end, Work::Trade(bytes, host_len(len.0)), Outs::Read { buffer, count }, None),
         Err(error) => ctx.fail(error, FALSE),
     }
 }
