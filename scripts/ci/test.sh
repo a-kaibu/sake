@@ -34,7 +34,8 @@ esac
 listed="docs/tests.txt"
 groups=(whole)
 filters=()
-profile=()
+# Cargo.toml の表は sake を最適化しない (作り直しを速くする)。全ての試験を走らせるときは最適化する。
+profile=(--config 'profile.test.package.sake.opt-level=2')
 documented=("${packages[@]}")
 if [[ -n "${CHECK_BASE:-}" && "$part" == product ]]; then
     chosen="target/chosen"

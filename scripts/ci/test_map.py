@@ -62,7 +62,8 @@ def run(part, where):
         "SAKE_MAP_PROFDATA": profdata(),
         "SAKE_MAP_OUT": str(where),
     }
-    chosen = ["--workspace", "--exclude", "sake-lint", "--locked", "--config-file", str(config), "-E", OUTSIDE]
+    chosen = ["--workspace", "--exclude", "sake-lint", "--locked", "--config-file", str(config), "-E", OUTSIDE,
+              "--config", "profile.test.package.sake.opt-level=2"]
     listed = json.loads(subprocess.run(["cargo", "nextest", "list", *chosen, "--message-format", "json"], cwd=ROOT, env=env, check=True, stdout=subprocess.PIPE).stdout)
     binaries = {Path(suite["binary-path"]).name: name for name, suite in listed["rust-suites"].items()}
     (where / BINARIES).write_text(json.dumps(binaries), encoding="utf-8")
