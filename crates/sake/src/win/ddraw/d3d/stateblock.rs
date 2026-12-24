@@ -8,6 +8,8 @@
 //! - 消したトークンの apply は何もせず DD_OK、もう一度消すと 0x88760834
 //! - 割り当てたことのないトークンの apply は実機でクラッシュする — ここでは契約違反として終わる
 
+use crate::guest::Va;
+use crate::win::args::{ComObject, StateBlockNumber, ValueType};
 use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, write_out};
 use super::super::Rasterizer;
@@ -75,10 +77,10 @@ fn block_index(api: &'static str, token: u32) -> Result<usize, End> {
 }
 
 /// IDirect3DDevice7::BeginStateBlock。レンダーステートの録画を始める。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn begin_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn begin_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::BeginStateBlock";
-    let dev = device7_mut(ctx.dll_mut(), API, this)?;
+    let dev = device7_mut(ctx.dll_mut(), API, this.0)?;
     if dev.recording.is_some() {
         return Ok(Reply::Return(D3DERR_INBEGINSTATEBLOCK));
     }
@@ -86,47 +88,51 @@ pub(in crate::win::ddraw) fn begin_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (th
     Ok(Reply::Return(DD_OK))
 }
 
+/// 装置 `this` に状態の塊 `block` を足し、その番号を `out` に書いて DD_OK。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, ComObject, StateBlock, Va) -> Result<Reply, End>)]
+fn keep(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: ComObject, block: StateBlock, out: Va) -> Result<Reply, End> {
+    let blocks = &mut device7_mut(ctx.dll_mut(), api, this.0)?.state_blocks;
+    blocks.push(Some(block));
+    let token = u32::try_from(blocks.len()).unwrap_or(0);
+    write_out(ctx, api, out.get(), &token.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
 /// IDirect3DDevice7::EndStateBlock。録画を終えてトークンを出す。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn end_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn end_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::EndStateBlock";
-    let dev = device7_mut(ctx.dll_mut(), API, this)?;
+    let dev = device7_mut(ctx.dll_mut(), API, this.0)?;
     let Some(recorded) = dev.recording.take() else {
         return Ok(Reply::Return(D3DERR_NOTINBEGINSTATEBLOCK));
     };
-    dev.state_blocks.push(Some(super::super::StateBlock(0, recorded)));
-    let token = u32::try_from(dev.state_blocks.len()).unwrap_or(0);
-    write_out(ctx, API, out, &token.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
+    keep(ctx, API, this, StateBlock(0, recorded), out)
 }
 
 /// IDirect3DDevice7::CreateStateBlock。今の状態を種類で選んで撮り、トークンを出す。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn create_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this, kind, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Va)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn create_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this, kind, out): (ComObject, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::CreateStateBlock";
-    let dev = device7_mut(ctx.dll_mut(), API, this)?;
-    if kind >= 4 {
+    let dev = device7_mut(ctx.dll_mut(), API, this.0)?;
+    if kind.0 >= 4 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let captured = capture_states(&dev.states, kind);
-    dev.state_blocks.push(Some(super::super::StateBlock(kind, captured)));
-    let token = u32::try_from(dev.state_blocks.len()).unwrap_or(0);
-    write_out(ctx, API, out, &token.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
+    let captured = capture_states(&dev.states, kind.0);
+    keep(ctx, API, this, StateBlock(kind.0, captured), out)
 }
 
 /// IDirect3DDevice7::ApplyStateBlock。ブロックの状態を装置に戻す。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn apply_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this, token): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, StateBlockNumber)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn apply_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this, token): (ComObject, StateBlockNumber)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::ApplyStateBlock";
-    let index = block_index(API, token)?;
+    let index = block_index(API, token.0)?;
     // 先に確かめて写すものを撮ってから書く — 失敗は書き込みより前に閉じる
-    let pairs = match device7(ctx.dll(), API, this)?.state_blocks.get(index) {
+    let pairs = match device7(ctx.dll(), API, this.0)?.state_blocks.get(index) {
         None => return Err(unsupported(API, DdrawCase::UnallocatedStateBlock)),
         Some(None) => return Ok(Reply::Return(DD_OK)),
-        Some(Some(super::super::StateBlock(_, pairs))) => pairs.clone(),
+        Some(Some(StateBlock(_, pairs))) => pairs.clone(),
     };
-    let dev = device7_mut(ctx.dll_mut(), API, this)?;
+    let dev = device7_mut(ctx.dll_mut(), API, this.0)?;
     for (st, value) in pairs.iter().copied() {
         let at = usize::try_from(st).unwrap_or(usize::MAX);
         if let Some(slot) = dev.states.get_mut(at) {
@@ -140,10 +146,10 @@ pub(in crate::win::ddraw) fn apply_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (th
 ///
 /// 種類のあるブロック (create で作った) は種類で選んで撮り直す。begin/end のブロックは
 /// 録られているステートの集合を保って今の値に更新する。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn capture_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this, token): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, StateBlockNumber)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn capture_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this, token): (ComObject, StateBlockNumber)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::CaptureStateBlock";
-    let (slot, states) = block_slot(ctx.dll_mut(), API, this, token)?;
+    let (slot, states) = block_slot(ctx.dll_mut(), API, this.0, token.0)?;
     let Some(block) = slot.as_mut() else {
         return Ok(Reply::Return(DD_OK));
     };
@@ -160,9 +166,9 @@ pub(in crate::win::ddraw) fn capture_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (
 }
 
 /// IDirect3DDevice7::DeleteStateBlock。ブロックを消す。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn delete_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this, token): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, StateBlockNumber)) -> Result<Reply, End>)]
+pub(in crate::win::ddraw) fn delete_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this, token): (ComObject, StateBlockNumber)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DeleteStateBlock";
-    let (slot, _) = block_slot(ctx.dll_mut(), API, this, token)?;
+    let (slot, _) = block_slot(ctx.dll_mut(), API, this.0, token.0)?;
     Ok(Reply::Return(if slot.take().is_some() { DD_OK } else { D3DERR_INVALIDSTATEBLOCK }))
 }

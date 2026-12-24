@@ -59,7 +59,7 @@ crates/sake/src/win/ddraw/d3d/clip.rs	6
 crates/sake/src/win/ddraw/d3d/device.rs	5
 crates/sake/src/win/ddraw/d3d/draw.rs	2
 crates/sake/src/win/ddraw/d3d/render.rs	1
-crates/sake/src/win/ddraw/d3d/stateblock.rs	6
+crates/sake/src/win/ddraw/d3d/stateblock.rs	5
 crates/sake/src/win/ddraw/d3d/strided.rs	2
 crates/sake/src/win/ddraw/d3d/vb.rs	2
 crates/sake/src/win/ddraw/d3d/xyz.rs	5

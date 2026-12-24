@@ -4,8 +4,10 @@
 //! DDENUM_ATTACHEDSECONDARYDEVICES があって続ける答えなら、デスクトップに付いたモニターごとの装置を GUID とモニターつきで渡す。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{Flags, Param};
 use crate::win::cases::DdrawCase;
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::ctx::Ctx;
@@ -14,7 +16,7 @@ use crate::win::user32::monitors::PRIMARY;
 use super::api::{DD_OK, DDERR_INVALIDPARAMS, PRIMARY_NAME, primary_description};
 
 /// 表示の装置の列挙の関数。
-pub static APIS: [Api; 1] = [api!(Ddraw, "DirectDrawEnumerateExA", direct_draw_enumerate_ex_a)];
+pub static APIS: [Api; 1] = [api!(Ddraw, "DirectDrawEnumerateExA", typed direct_draw_enumerate_ex_a)];
 
 /// DDENUM_ATTACHEDSECONDARYDEVICES。
 const ATTACHED: u32 = 1;
@@ -82,15 +84,15 @@ pub(super) fn is_display(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, driver
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn direct_draw_enumerate_ex_a(ctx: &mut Ctx<'_, '_, Ddraw>, (callback, context, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    let (Some(attached), true) = (lists_attached(flags), callback != 0) else {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (Va, Param, Flags)) -> Result<Reply, End>)]
+fn direct_draw_enumerate_ex_a(ctx: &mut Ctx<'_, '_, Ddraw>, (callback, context, flags): (Va, Param, Flags)) -> Result<Reply, End> {
+    let (Some(attached), true) = (lists_attached(flags.0), callback.get() != 0) else {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     };
     let description = primary_description(ctx.core().code_page);
-    let args = vec![Arg::Value(0), Arg::Block(description.to_vec()), Arg::Block(PRIMARY_NAME.to_vec()), Arg::Value(context), Arg::Value(0)];
-    let then = if attached { Then::DDrawAttached { target: callback, context } } else { Then::Value(DD_OK) };
-    Ok(Reply::Call(Callback { target: callback, args, then }))
+    let args = vec![Arg::Value(0), Arg::Block(description.to_vec()), Arg::Block(PRIMARY_NAME.to_vec()), Arg::Value(context.0), Arg::Value(0)];
+    let then = if attached { Then::DDrawAttached { target: callback.get(), context: context.0 } } else { Then::Value(DD_OK) };
+    Ok(Reply::Call(Callback { target: callback.get(), args, then }))
 }
 
 /// 最初の装置の呼び返しが `result` で戻った後。

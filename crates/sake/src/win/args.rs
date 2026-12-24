@@ -273,6 +273,22 @@ word_args! {
     Haccel,
     /// アイコンかカーソルのハンドル (HICON・HCURSOR)。
     Hicon,
+    /// ヒープのハンドル。
+    HeapHandle,
+    /// 開いたファイルの番号 (HFILE)。
+    Hfile,
+    /// ページの保護の番号 (PAGE_)。
+    Protection,
+    /// 終わりの番号 (終了コード)。
+    ExitCode,
+    /// 例外の番号。
+    ExceptionCode,
+    /// 文字コードのバイト (BYTE の引数)。
+    CharByte,
+    /// 頼む優先度の番号。
+    Priority,
+    /// Direct3D の状態の塊の番号。
+    StateBlockNumber,
     /// 仮想キーの番号。
     VirtualKey,
     /// キーの走査の番号。

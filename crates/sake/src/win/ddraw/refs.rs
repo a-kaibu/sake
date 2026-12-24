@@ -3,6 +3,7 @@
 //! 実機は、版ごとのインターフェイスの参照を別々に数え、どの版の参照も尽きたときに本体を消す (guest/ddrefs.golden・guest/ddfaces.golden)。
 //! 作ったものは、作った DirectDraw のインターフェイスの参照を持つ。持つ数は版と物で違う ([`super::faces::DrawVersion::held`]・guest/ddshare.golden)。
 
+use crate::win::args::ComObject;
 use super::attach::{Link, unhook};
 use super::faces::{Direct3dVersion, DrawVersion, SurfaceVersion, TextureVersion};
 use super::{Backing, Chain, Clipper, Device, Kind, Object, Owner, Palette, Surface};
@@ -194,10 +195,10 @@ const ANY_ADD_REF: &str = "IDirectDraw7::AddRef";
 const ANY_RELEASE: &str = "IDirectDraw7::Release";
 
 /// 参照を一つ増やし、増やした後の数を返す。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
-    let api = ctx.dll().objects.get(&this).map_or(ANY_ADD_REF, |object| method_name(&object.kind, true));
-    Ok(Reply::Return(retain(ctx, api, this)?))
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let api = ctx.dll().objects.get(&this.0).map_or(ANY_ADD_REF, |object| method_name(&object.kind, true));
+    Ok(Reply::Return(retain(ctx, api, this.0)?))
 }
 
 /// 参照を一つ増やす。増やした後の数を返す。
@@ -264,12 +265,12 @@ fn set_refs(ddraw: &mut Ddraw, this: u32, refs: u32) {
 }
 
 /// 参照を一つ減らし、残りの数を返す。どの版の参照も尽きれば壊す。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn release(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
-    if !ctx.dll().objects.contains_key(&this) {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn release(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
+    if !ctx.dll().objects.contains_key(&this.0) {
         return Err(unsupported(ANY_RELEASE, DdrawCase::NotDirectDrawObject));
     }
-    Ok(Reply::Return(drop_ref(ctx, this)?))
+    Ok(Reply::Return(drop_ref(ctx, this.0)?))
 }
 
 /// 参照を一つ減らす。残りの数を返す。

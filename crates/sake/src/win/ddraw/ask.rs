@@ -1,5 +1,7 @@
 //! DirectDraw を作る関数と、DirectDraw・IDirect3D7・面・Direct3D の物の QueryInterface。
 
+use crate::guest::Va;
+use crate::win::args::ComObject;
 use super::api::{DD_OK, DDERR_INVALIDDIRECTDRAWGUID, E_INVALIDARG, device, read_in, surface, write_out};
 use super::drivers::is_display;
 use super::faces::{Direct3dVersion, DrawVersion, Maker, SurfaceVersion, TextureVersion};
@@ -30,24 +32,24 @@ const IID_IDIRECTDRAWCOLORCONTROL: [u8; 16] = guid(0x4B9F_0EE0, 0x0D7E, 0x11D0, 
 /// - 順序: 作ってから番地を書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, (u32, u32, u32), DrawVersion, Maker) -> Result<Reply, End>)]
-fn create(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (driver, out, outer): (u32, u32, u32), version: DrawVersion, maker: Maker) -> Result<Reply, End> {
-    if outer != 0 {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, (Va, Va, ComObject), DrawVersion, Maker) -> Result<Reply, End>)]
+fn create(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (driver, out, outer): (Va, Va, ComObject), version: DrawVersion, maker: Maker) -> Result<Reply, End> {
+    if outer.0 != 0 {
         return Err(unsupported(api, DdrawCase::Aggregation));
     }
-    if !is_display(ctx, api, driver)? {
-        return refuse(ctx, api, out, DDERR_INVALIDDIRECTDRAWGUID);
+    if !is_display(ctx, api, driver.get())? {
+        return refuse(ctx, api, out.get(), DDERR_INVALIDDIRECTDRAWGUID);
     }
     let addr = new_object(ctx, version.interface(), Kind::Device(Box::new(Device::new(version, maker))))?;
-    write_out(ctx, api, out, &addr.to_le_bytes())?;
+    write_out(ctx, api, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 
 /// 新しい IDirectDraw7 の番地を書いて DD_OK。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn direct_draw_create_ex(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, iid, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (Va, Va, Va, ComObject)) -> Result<Reply, End>)]
+pub(super) fn direct_draw_create_ex(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, iid, outer): (Va, Va, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "DirectDrawCreateEx";
-    if outer == 0 && is_display(ctx, API, driver)? && DrawVersion::of_iid(&read_iid(ctx, API, iid)?) != Some(DrawVersion::Seventh) {
+    if outer.0 == 0 && is_display(ctx, API, driver.get())? && DrawVersion::of_iid(&read_iid(ctx, API, iid.get())?) != Some(DrawVersion::Seventh) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     create(ctx, API, (driver, out, outer), DrawVersion::Seventh, Maker::Ex)
@@ -60,8 +62,8 @@ pub(super) fn direct_draw_create_ex(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, 
 /// - 失敗: 変えうる ctx — [`create`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn direct_draw_create(ctx: &mut Ctx<'_, '_, Ddraw>, args: (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (Va, Va, ComObject)) -> Result<Reply, End>)]
+pub(super) fn direct_draw_create(ctx: &mut Ctx<'_, '_, Ddraw>, args: (Va, Va, ComObject)) -> Result<Reply, End> {
     create(ctx, "DirectDrawCreate", args, DrawVersion::First, Maker::Old)
 }
 
@@ -99,24 +101,24 @@ fn refuse(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, out: u32, result: u32
 /// - 順序: 参照を増やすか作ってから番地を書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::QueryInterface";
-    let draw = match super::api::kind(ctx.dll(), API, this)? {
+    let draw = match super::api::kind(ctx.dll(), API, this.0)? {
         Kind::Direct3d { owner, version: _ } => *owner,
-        Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Device(_) | Kind::DrawFace { .. } | Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Device7(_) | Kind::VertexBuffer7(_) => this,
+        Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Device(_) | Kind::DrawFace { .. } | Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Device7(_) | Kind::VertexBuffer7(_) => this.0,
     };
     let maker = device(ctx.dll(), API, draw)?.maker;
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let wanted = read_iid(ctx, API, iid)?;
+    let wanted = read_iid(ctx, API, iid.get())?;
     let face = match (DrawVersion::of_iid(&wanted), Direct3dVersion::of_iid(&wanted, maker)) {
         (Some(version), _) => draw_face(ctx, API, draw, version)?,
         (None, Some(version)) => d3d_face(ctx, API, draw, version)?,
-        (None, None) => return refuse(ctx, API, out, E_NOINTERFACE),
+        (None, None) => return refuse(ctx, API, out.get(), E_NOINTERFACE),
     };
-    lend(ctx, API, out, face)?;
+    lend(ctx, API, out.get(), face)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -142,14 +144,14 @@ pub(super) const fn own_iid(kind: &Kind) -> Option<[u8; 16]> {
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn query_interface_child(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn query_interface_child(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::QueryInterface";
-    let own = own_iid(super::api::kind(ctx.dll(), API, this)?).ok_or(unsupported(API, DdrawCase::OtherDirectDrawKind))?;
-    if read_iid(ctx, API, iid)? != own {
+    let own = own_iid(super::api::kind(ctx.dll(), API, this.0)?).ok_or(unsupported(API, DdrawCase::OtherDirectDrawKind))?;
+    if read_iid(ctx, API, iid.get())? != own {
         return Ok(Reply::Return(E_NOINTERFACE));
     }
-    lend(ctx, API, out, this)?;
+    lend(ctx, API, out.get(), this.0)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -163,23 +165,23 @@ pub(super) fn query_interface_child(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, ou
 /// - 順序: 参照を増やすか作ってから番地を書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn query_interface_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn query_interface_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::QueryInterface";
-    let owner = surface(ctx.dll(), API, this)?.owner.face;
+    let owner = surface(ctx.dll(), API, this.0)?.owner.face;
     let maker = device(ctx.dll(), API, owner)?.maker;
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let wanted = read_iid(ctx, API, iid)?;
+    let wanted = read_iid(ctx, API, iid.get())?;
     let face = match (SurfaceVersion::of_iid(&wanted), TextureVersion::of_iid(&wanted, maker), wanted) {
-        (Some(version), _, _) => surface_face(ctx, API, this, version)?,
-        (None, Some(version), _) => texture_face(ctx, API, this, version)?,
-        (None, None, IID_IDIRECTDRAWGAMMACONTROL) => gamma_face(ctx, API, this)?,
-        (None, None, IID_IDIRECTDRAWCOLORCONTROL) => return refuse(ctx, API, out, E_NOINTERFACE),
-        (None, None, _) => return refuse(ctx, API, out, maker.no_surface_interface()),
+        (Some(version), _, _) => surface_face(ctx, API, this.0, version)?,
+        (None, Some(version), _) => texture_face(ctx, API, this.0, version)?,
+        (None, None, IID_IDIRECTDRAWGAMMACONTROL) => gamma_face(ctx, API, this.0)?,
+        (None, None, IID_IDIRECTDRAWCOLORCONTROL) => return refuse(ctx, API, out.get(), E_NOINTERFACE),
+        (None, None, _) => return refuse(ctx, API, out.get(), maker.no_surface_interface()),
     };
-    lend(ctx, API, out, face)?;
+    lend(ctx, API, out.get(), face)?;
     Ok(Reply::Return(DD_OK))
 }
 

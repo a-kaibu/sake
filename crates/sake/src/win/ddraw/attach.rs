@@ -4,8 +4,10 @@
 //! 輪の最後のつなぎ ([`Link::counted`] が偽) だけは参照を持たない。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
+use crate::win::args::{ComObject, Flags, Param};
 use crate::win::cases::DdrawCase;
 use crate::win::ctx::Ctx;
 use super::api::*;
@@ -201,27 +203,27 @@ fn joining(ddraw: &Ddraw, api: &'static str, this: u32, held: u32) -> Result<Res
 /// - 順序: 付けられることを確かめてから参照を増やす
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn add_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, attached): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject)) -> Result<Reply, End>)]
+pub(super) fn add_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, attached): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::AddAttachedSurface";
-    surface(ctx.dll(), API, this)?;
-    if attached == 0 {
+    surface(ctx.dll(), API, this.0)?;
+    if attached.0 == 0 {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
-    let role = match joining(ctx.dll(), API, this, attached)? {
+    let role = match joining(ctx.dll(), API, this.0, attached.0)? {
         Ok(role) => role,
         Err(error) => return Ok(Reply::Return(error)),
     };
-    retain(ctx, API, attached)?;
-    let onto = &mut surface_mut(ctx.dll_mut(), API, this)?.links;
+    retain(ctx, API, attached.0)?;
+    let onto = &mut surface_mut(ctx.dll_mut(), API, this.0)?.links;
     let before = onto.latest(Role::Ring);
     if role == Role::Ring && let Some(next) = before {
         onto.part(next.to);
     }
-    onto.join(Link { to: attached, counted: true, role });
+    onto.join(Link { to: attached.0, counted: true, role });
     if role == Role::Ring {
-        let next = before.unwrap_or(Link { to: this, counted: false, role });
-        surface_mut(ctx.dll_mut(), API, attached)?.links.join(next);
+        let next = before.unwrap_or(Link { to: this.0, counted: false, role });
+        surface_mut(ctx.dll_mut(), API, attached.0)?.links.join(next);
     }
     Ok(Reply::Return(DD_OK))
 }
@@ -269,28 +271,28 @@ pub(super) fn unhook(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
 /// - 順序: 外してから参照を手放す
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn delete_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, attached): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, ComObject)) -> Result<Reply, End>)]
+pub(super) fn delete_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, attached): (ComObject, Flags, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::DeleteAttachedSurface";
     const DDERR_CANNOTDETACHSURFACE: u32 = 0x8876_0014;
     const DDERR_SURFACENOTATTACHED: u32 = 0x8876_01CC;
-    let links = surface(ctx.dll(), API, this)?.links.all().to_vec();
-    if flags != 0 {
+    let links = surface(ctx.dll(), API, this.0)?.links.all().to_vec();
+    if flags.0 != 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let lent = links.iter().any(|link| !link.counted && (attached == 0 || link.to == attached));
+    let lent = links.iter().any(|link| !link.counted && (attached.0 == 0 || link.to == attached.0));
     if lent {
-        if attached == 0 && links.len() == 1 {
+        if attached.0 == 0 && links.len() == 1 {
             return Ok(Reply::Return(DDERR_CANNOTDETACHSURFACE));
         }
         return Err(unsupported(API, DdrawCase::OtherAttachment));
     }
-    if attached != 0 && links.iter().all(|link| link.to != attached) {
+    if attached.0 != 0 && links.iter().all(|link| link.to != attached.0) {
         return Ok(Reply::Return(DDERR_SURFACENOTATTACHED));
     }
     for link in links {
-        if attached == 0 || link.to == attached {
-            unhook(ctx, API, this, link)?;
+        if attached.0 == 0 || link.to == attached.0 {
+            unhook(ctx, API, this.0, link)?;
         }
     }
     Ok(Reply::Return(DD_OK))
@@ -320,21 +322,21 @@ fn answering(ddraw: &Ddraw, api: &'static str, this: u32, asked: Caps2) -> Resul
 /// - 失敗: 変えうる ctx — 参照を増やした後や書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetAttachedSurface";
-    let version = surface_version(ctx.dll(), API, this)?.attached();
+    let version = surface_version(ctx.dll(), API, this.0)?.attached();
     // 実機: 三つ目までの版は DDSCAPS を渡し、IDirectDrawSurface4 は DDSCAPS2 を渡すが最初の語だけを比べる。
-    let asked = match surface_version(ctx.dll(), API, this)? {
-        SurfaceVersion::Seventh => Caps2::read(&read_in(ctx, API, caps, Caps2::LEN)?)?,
-        SurfaceVersion::First | SurfaceVersion::Second | SurfaceVersion::Third | SurfaceVersion::Fourth => Caps2 { caps: read_word(ctx, API, caps)?, ..Caps2::default() },
+    let asked = match surface_version(ctx.dll(), API, this.0)? {
+        SurfaceVersion::Seventh => Caps2::read(&read_in(ctx, API, caps.get(), Caps2::LEN)?)?,
+        SurfaceVersion::First | SurfaceVersion::Second | SurfaceVersion::Third | SurfaceVersion::Fourth => Caps2 { caps: read_word(ctx, API, caps.get())?, ..Caps2::default() },
     };
-    let Some(found) = answering(ctx.dll(), API, this, asked)? else {
-        write_out(ctx, API, out, &0u32.to_le_bytes())?;
+    let Some(found) = answering(ctx.dll(), API, this.0, asked)? else {
+        write_out(ctx, API, out.get(), &0u32.to_le_bytes())?;
         return Ok(Reply::Return(DDERR_NOTFOUND));
     };
     let face = surface_face(ctx, API, found, version)?;
-    lend(ctx, API, out, face)?;
+    lend(ctx, API, out.get(), face)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -345,14 +347,14 @@ pub(super) fn get_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps, ou
 /// - 失敗: 変えうる ctx — 参照を増やす途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn enum_attached_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, context, target): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Param, Va)) -> Result<Reply, End>)]
+pub(super) fn enum_attached_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, context, target): (ComObject, Param, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::EnumAttachedSurfaces";
-    let version = surface_version(ctx.dll(), API, this)?.attached();
-    if target == 0 {
+    let version = surface_version(ctx.dll(), API, this.0)?.attached();
+    if target.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let attached = attachments(ctx.dll(), API, this)?;
-    let walk = Box::new(Walk::new(ctx.dll(), target, context, version, &attached)?);
+    let attached = attachments(ctx.dll(), API, this.0)?;
+    let walk = Box::new(Walk::new(ctx.dll(), target.get(), context.0, version, &attached)?);
     call_surface(ctx, walk)
 }
