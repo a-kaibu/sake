@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 use kome::Resource;
 
+use crate::win::args::{Alpha, Bool32, BufferFormat, Hdc, PaintBuffer};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -27,16 +28,16 @@ use self::rules::{Change, Form};
 
 /// 描画のバッファの関数。
 pub static APIS: [Api; 10] = [
-    api!(Uxtheme, "BeginBufferedPaint", begin_buffered_paint),
-    api!(Uxtheme, "EndBufferedPaint", end_buffered_paint),
-    api!(Uxtheme, "GetBufferedPaintDC", get_buffered_paint_dc),
-    api!(Uxtheme, "GetBufferedPaintTargetDC", get_buffered_paint_target_dc),
-    api!(Uxtheme, "GetBufferedPaintTargetRect", get_buffered_paint_target_rect),
-    api!(Uxtheme, "GetBufferedPaintBits", get_buffered_paint_bits),
-    api!(Uxtheme, "BufferedPaintClear", buffered_paint_clear),
-    api!(Uxtheme, "BufferedPaintSetAlpha", buffered_paint_set_alpha),
-    api!(Uxtheme, "BufferedPaintInit", buffered_paint_init),
-    api!(Uxtheme, "BufferedPaintUnInit", buffered_paint_un_init),
+    api!(Uxtheme, "BeginBufferedPaint", typed begin_buffered_paint),
+    api!(Uxtheme, "EndBufferedPaint", typed end_buffered_paint),
+    api!(Uxtheme, "GetBufferedPaintDC", typed get_buffered_paint_dc),
+    api!(Uxtheme, "GetBufferedPaintTargetDC", typed get_buffered_paint_target_dc),
+    api!(Uxtheme, "GetBufferedPaintTargetRect", typed get_buffered_paint_target_rect),
+    api!(Uxtheme, "GetBufferedPaintBits", typed get_buffered_paint_bits),
+    api!(Uxtheme, "BufferedPaintClear", typed buffered_paint_clear),
+    api!(Uxtheme, "BufferedPaintSetAlpha", typed buffered_paint_set_alpha),
+    api!(Uxtheme, "BufferedPaintInit", typed buffered_paint_init),
+    api!(Uxtheme, "BufferedPaintUnInit", typed buffered_paint_un_init),
 ];
 
 /// S_OK。
@@ -161,27 +162,27 @@ fn paint<'c>(ctx: &'c Ctx<'_, '_, Uxtheme>, api: &'static str, handle: u32) -> R
 /// - 失敗: 変えうる ctx — バッファを作った後で `dc` を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn begin_buffered_paint(ctx: &mut Ctx<'_, '_, Uxtheme>, (target, rect, format, params, dc): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (Hdc, Va, BufferFormat, Va, Va)) -> Result<Reply, End>)]
+fn begin_buffered_paint(ctx: &mut Ctx<'_, '_, Uxtheme>, (target, rect, format, params, dc): (Hdc, Va, BufferFormat, Va, Va)) -> Result<Reply, End> {
     const API: &str = "BeginBufferedPaint";
     called(ctx);
-    if dc == 0 {
+    if dc.get() == 0 {
         return Ok(Reply::Return(0));
     }
-    let area = rect_at(ctx, API, rect)?.filter(|area| !area.is_empty());
-    let params = read_at::<[u32; 4]>(ctx, API, params)?;
+    let area = rect_at(ctx, API, rect.get())?.filter(|area| !area.is_empty());
+    let params = read_at::<[u32; 4]>(ctx, API, params.get())?;
     let [size, _, exclude, blend] = params.unwrap_or([rules::PARAMS_SIZE, 0, 0, 0]);
-    let (Some(area), Some(form), true, true) = (area, rules::form(format), target != 0, size == rules::PARAMS_SIZE) else {
-        answer_at(ctx, API, dc, &0u32.to_le_bytes())?;
+    let (Some(area), Some(form), true, true) = (area, rules::form(format.0), target.0 != 0, size == rules::PARAMS_SIZE) else {
+        answer_at(ctx, API, dc.get(), &0u32.to_le_bytes())?;
         return cleared(ctx, 0);
     };
     let exclude = rect_at(ctx, API, exclude)?;
     let blend = read_at::<u32>(ctx, API, blend)?;
     if exclude.is_some_and(Rect::is_empty) {
-        answer_at(ctx, API, dc, &0u32.to_le_bytes())?;
+        answer_at(ctx, API, dc.get(), &0u32.to_le_bytes())?;
         return cleared(ctx, 0);
     }
-    if !needs::is_dc(ctx, target) {
+    if !needs::is_dc(ctx, target.0) {
         return Err(unsupported(API, UxthemeCase::UnknownPaintTarget));
     }
     let size = rules::dib_size(form, area).ok_or(unsupported(API, UxthemeCase::PaintAreaTooLarge))?;
@@ -190,8 +191,8 @@ fn begin_buffered_paint(ctx: &mut Ctx<'_, '_, Uxtheme>, (target, rect, format, p
     let buffered = &mut ctx.dll_mut().buffered;
     let handle = rules::handle(buffered.begun).ok_or(End::Limit(Resource::Objects))?;
     buffered.begun = buffered.begun.saturating_add(1);
-    buffered.paints.insert(handle, Paint { target, area, exclude, blend, form, buffer });
-    answer_at(ctx, API, dc, &shown.to_le_bytes())?;
+    buffered.paints.insert(handle, Paint { target: target.0, area, exclude, blend, form, buffer });
+    answer_at(ctx, API, dc.get(), &shown.to_le_bytes())?;
     cleared(ctx, handle)
 }
 
@@ -204,15 +205,15 @@ fn begin_buffered_paint(ctx: &mut Ctx<'_, '_, Uxtheme>, (target, rect, format, p
 /// - 失敗: 変えうる ctx — 写す途中か、消す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (u32, u32)) -> Result<Reply, End>)]
-fn end_buffered_paint(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, update): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer, Bool32)) -> Result<Reply, End>)]
+fn end_buffered_paint(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, update): (PaintBuffer, Bool32)) -> Result<Reply, End> {
     const API: &str = "EndBufferedPaint";
     called(ctx);
-    if handle == 0 {
+    if handle.0 == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let ended = ctx.dll_mut().buffered.paints.remove(&handle).ok_or(unsupported(API, UxthemeCase::UnknownPaintBuffer))?;
-    if update != 0 {
+    let ended = ctx.dll_mut().buffered.paints.remove(&handle.0).ok_or(unsupported(API, UxthemeCase::UnknownPaintBuffer))?;
+    if update.0 != 0 {
         for piece in rules::pieces(ended.area, ended.exclude) {
             needs::show_buffer(ctx, API, &ended.buffer, ended.target, piece, ended.blend)?;
         }
@@ -230,10 +231,10 @@ fn end_buffered_paint(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, update): (u32, u3
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (u32,)) -> Result<Reply, End>)]
-fn get_buffered_paint_dc(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer,)) -> Result<Reply, End>)]
+fn get_buffered_paint_dc(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle,): (PaintBuffer,)) -> Result<Reply, End> {
     called(ctx);
-    let dc = paint(ctx, "GetBufferedPaintDC", handle)?.map_or(0, |paint| paint.buffer.dc());
+    let dc = paint(ctx, "GetBufferedPaintDC", handle.0)?.map_or(0, |paint| paint.buffer.dc());
     cleared(ctx, dc)
 }
 
@@ -246,10 +247,10 @@ fn get_buffered_paint_dc(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle,): (u32,)) -> R
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (u32,)) -> Result<Reply, End>)]
-fn get_buffered_paint_target_dc(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer,)) -> Result<Reply, End>)]
+fn get_buffered_paint_target_dc(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle,): (PaintBuffer,)) -> Result<Reply, End> {
     called(ctx);
-    let dc = paint(ctx, "GetBufferedPaintTargetDC", handle)?.map_or(0, |paint| paint.target);
+    let dc = paint(ctx, "GetBufferedPaintTargetDC", handle.0)?.map_or(0, |paint| paint.target);
     cleared(ctx, dc)
 }
 
@@ -262,17 +263,17 @@ fn get_buffered_paint_target_dc(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle,): (u32,
 /// - 失敗: 変えうる ctx — `rect` を書いた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (u32, u32)) -> Result<Reply, End>)]
-fn get_buffered_paint_target_rect(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, rect): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer, Va)) -> Result<Reply, End>)]
+fn get_buffered_paint_target_rect(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, rect): (PaintBuffer, Va)) -> Result<Reply, End> {
     const API: &str = "GetBufferedPaintTargetRect";
     called(ctx);
-    if rect == 0 {
+    if rect.get() == 0 {
         return Ok(Reply::Return(E_POINTER));
     }
-    let Some(area) = paint(ctx, API, handle)?.map(|paint| paint.area) else {
+    let Some(area) = paint(ctx, API, handle.0)?.map(|paint| paint.area) else {
         return cleared(ctx, E_FAIL);
     };
-    answer_at(ctx, API, rect, &area.bytes())?;
+    answer_at(ctx, API, rect.get(), &area.bytes())?;
     cleared(ctx, S_OK)
 }
 
@@ -285,19 +286,19 @@ fn get_buffered_paint_target_rect(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, rect)
 /// - 失敗: 変えうる ctx — 番地を書いた後で行の数を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_buffered_paint_bits(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, bits, row): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer, Va, Va)) -> Result<Reply, End>)]
+fn get_buffered_paint_bits(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, bits, row): (PaintBuffer, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetBufferedPaintBits";
     called(ctx);
-    if bits == 0 || row == 0 {
+    if bits.get() == 0 || row.get() == 0 {
         return Ok(Reply::Return(E_POINTER));
     }
-    let Some(paint) = paint(ctx, API, handle)? else {
+    let Some(paint) = paint(ctx, API, handle.0)? else {
         return cleared(ctx, E_FAIL);
     };
     let (start, width, result) = if paint.form.lends_bits() { (paint.buffer.bits().get(), paint.buffer.layout().width(), S_OK) } else { (0, 0, E_FAIL) };
-    answer_at(ctx, API, bits, &start.to_le_bytes())?;
-    answer_at(ctx, API, row, &width.to_le_bytes())?;
+    answer_at(ctx, API, bits.get(), &start.to_le_bytes())?;
+    answer_at(ctx, API, row.get(), &width.to_le_bytes())?;
     cleared(ctx, result)
 }
 
@@ -310,9 +311,9 @@ fn get_buffered_paint_bits(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, bits, row): 
 /// - 失敗: 変えうる ctx — 行の途中まで書いて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (u32, u32)) -> Result<Reply, End>)]
-fn buffered_paint_clear(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, rect): (u32, u32)) -> Result<Reply, End> {
-    repaint(ctx, "BufferedPaintClear", handle, rect, Change::Erase)
+#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer, Va)) -> Result<Reply, End>)]
+fn buffered_paint_clear(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, rect): (PaintBuffer, Va)) -> Result<Reply, End> {
+    repaint(ctx, "BufferedPaintClear", handle.0, rect.get(), Change::Erase)
 }
 
 /// `BufferedPaintSetAlpha(paint, rect, alpha)`。
@@ -324,10 +325,10 @@ fn buffered_paint_clear(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, rect): (u32, u3
 /// - 失敗: 変えうる ctx — 行の途中まで書いて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn buffered_paint_set_alpha(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, rect, alpha): (u32, u32, u32)) -> Result<Reply, End> {
-    let [alpha, _, _, _] = alpha.to_le_bytes();
-    repaint(ctx, "BufferedPaintSetAlpha", handle, rect, Change::Alpha(alpha))
+#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer, Va, Alpha)) -> Result<Reply, End>)]
+fn buffered_paint_set_alpha(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, rect, alpha): (PaintBuffer, Va, Alpha)) -> Result<Reply, End> {
+    let [alpha, _, _, _] = alpha.0.to_le_bytes();
+    repaint(ctx, "BufferedPaintSetAlpha", handle.0, rect.get(), Change::Alpha(alpha))
 }
 
 /// 画素の一部を変える ([`buffered_paint_clear`] と [`buffered_paint_set_alpha`])。

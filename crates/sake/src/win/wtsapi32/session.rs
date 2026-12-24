@@ -11,6 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Flags};
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -22,8 +23,8 @@ use crate::win::wtsapi32::Wtsapi32;
 
 /// セッションの通知の登録の関数。
 pub static APIS: [Api; 2] = [
-    api!(Wtsapi32, "WTSRegisterSessionNotification", wts_register_session_notification),
-    api!(Wtsapi32, "WTSUnRegisterSessionNotification", wts_un_register_session_notification),
+    api!(Wtsapi32, "WTSRegisterSessionNotification", typed wts_register_session_notification),
+    api!(Wtsapi32, "WTSUnRegisterSessionNotification", typed wts_un_register_session_notification),
 ];
 
 /// 通知を受けるセッションの範囲。
@@ -155,10 +156,10 @@ fn own_window(ctx: &Ctx<'_, '_, Wtsapi32>, api: &'static str, hwnd: Hwnd) -> Res
 /// - 失敗: 変えうる ctx — 登録した後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Wtsapi32>, (Hwnd, u32)) -> Result<Reply, End>)]
-fn wts_register_session_notification(ctx: &mut Ctx<'_, '_, Wtsapi32>, (hwnd, flags): (Hwnd, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Wtsapi32>, (Hwnd, Flags)) -> Result<Reply, End>)]
+fn wts_register_session_notification(ctx: &mut Ctx<'_, '_, Wtsapi32>, (hwnd, flags): (Hwnd, Flags)) -> Result<Reply, End> {
     const API: &str = "WTSRegisterSessionNotification";
-    let Some(scope) = Scope::of(flags) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let Some(scope) = Scope::of(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     if !own_window(ctx, API, hwnd)? {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }

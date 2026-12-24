@@ -4,6 +4,7 @@
 //! 答えは Windows 実機 (guest/dxfont.golden、日本語版は guest/dxfont.ja-golden) で測った。文字の種類の表とフォントごとの値は
 //! build.rs がその出力から作る (build/dxfont.rs)。
 
+use crate::win::args::{Hdc, Locale};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
@@ -21,10 +22,10 @@ include!(concat!(env!("OUT_DIR"), "/scripts_table.rs"));
 
 /// 実装している関数。
 pub static APIS: [Api; 4] = [
-    api!(Usp10, "ScriptFreeCache", script_free_cache),
-    api!(Usp10, "ScriptGetFontProperties", script_get_font_properties),
-    api!(Usp10, "ScriptGetProperties", script_get_properties),
-    api!(Usp10, "ScriptRecordDigitSubstitution", script_record_digit_substitution),
+    api!(Usp10, "ScriptFreeCache", typed script_free_cache),
+    api!(Usp10, "ScriptGetFontProperties", typed script_get_font_properties),
+    api!(Usp10, "ScriptGetProperties", typed script_get_properties),
+    api!(Usp10, "ScriptRecordDigitSubstitution", typed script_record_digit_substitution),
 ];
 
 /// S_OK。
@@ -108,18 +109,18 @@ fn word(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, addr: u32) -> Result<u3
 /// - 失敗: 変えうる ctx — 表を置くか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Usp10>, (u32, u32)) -> Result<Reply, End>)]
-fn script_get_properties(ctx: &mut Ctx<'_, '_, Usp10>, (out, count): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, (Va, Va)) -> Result<Reply, End>)]
+fn script_get_properties(ctx: &mut Ctx<'_, '_, Usp10>, (out, count): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptGetProperties";
-    if out == 0 && count == 0 {
+    if out.get() == 0 && count.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if out != 0 {
+    if out.get() != 0 {
         let base = tables(ctx)?;
-        put(ctx, API, out, &[base])?;
+        put(ctx, API, out.get(), &[base])?;
     }
-    if count != 0 {
-        put(ctx, API, count, &[SCRIPT_COUNT])?;
+    if count.get() != 0 {
+        put(ctx, API, count.get(), &[SCRIPT_COUNT])?;
     }
     Ok(Reply::Return(S_OK))
 }
@@ -154,14 +155,14 @@ pub(super) const fn digit_substitution(locale: u32, code_page: CodePage) -> Opti
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Usp10>, (u32, u32)) -> Result<Reply, End>)]
-fn script_record_digit_substitution(ctx: &mut Ctx<'_, '_, Usp10>, (locale, out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, (Locale, Va)) -> Result<Reply, End>)]
+fn script_record_digit_substitution(ctx: &mut Ctx<'_, '_, Usp10>, (locale, out): (Locale, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptRecordDigitSubstitution";
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let words = digit_substitution(locale, ctx.core().code_page).ok_or(unsupported(API, Usp10Case::OtherLocale))?;
-    put(ctx, API, out, &words)?;
+    let words = digit_substitution(locale.0, ctx.core().code_page).ok_or(unsupported(API, Usp10Case::OtherLocale))?;
+    put(ctx, API, out.get(), &words)?;
     ctx.fail(WinError::SUCCESS, S_OK)
 }
 
@@ -194,20 +195,20 @@ fn free_cell(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str) -> Result<u32, End
 /// - 失敗: 変えうる ctx — 読むか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Usp10>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn script_get_font_properties(ctx: &mut Ctx<'_, '_, Usp10>, (dc, cache, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, (Hdc, Va, Va)) -> Result<Reply, End>)]
+fn script_get_font_properties(ctx: &mut Ctx<'_, '_, Usp10>, (dc, cache, out): (Hdc, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptGetFontProperties";
-    let known = word(ctx, API, cache)?;
-    let size = word(ctx, API, out)?;
+    let known = word(ctx, API, cache.get())?;
+    let size = word(ctx, API, out.get())?;
     let font = if known != 0 {
         *ctx.dll().caches.get(&known).ok_or(unsupported(API, Usp10Case::UnknownCache))?
     } else {
-        if dc == 0 {
+        if dc.0 == 0 {
             return Err(unsupported(API, Usp10Case::MissingDcWithoutCache));
         }
-        let font = needs::measured_font(ctx, dc).ok_or(unsupported(API, Usp10Case::UnmeasuredFont))?;
+        let font = needs::measured_font(ctx, dc.0).ok_or(unsupported(API, Usp10Case::UnmeasuredFont))?;
         let cell = free_cell(ctx, API)?;
-        put(ctx, API, cache, &[cell])?;
+        put(ctx, API, cache.get(), &[cell])?;
         ctx.dll_mut().caches.insert(cell, font);
         font
     };
@@ -215,7 +216,7 @@ fn script_get_font_properties(ctx: &mut Ctx<'_, '_, Usp10>, (dc, cache, out): (u
         return ctx.fail(WinError::SUCCESS, E_INVALIDARG);
     }
     let words = out.checked_add(4).ok_or(unsupported(API, Usp10Case::UnwritableOut))?;
-    put(ctx, API, words, &font.properties)?;
+    put(ctx, API, words.get(), &font.properties)?;
     ctx.fail(WinError::SUCCESS, S_OK)
 }
 
@@ -228,15 +229,15 @@ fn script_get_font_properties(ctx: &mut Ctx<'_, '_, Usp10>, (dc, cache, out): (u
 /// - 失敗: 変えうる ctx — 手放した後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Usp10>, (u32,)) -> Result<Reply, End>)]
-fn script_free_cache(ctx: &mut Ctx<'_, '_, Usp10>, (cache,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, (Va,)) -> Result<Reply, End>)]
+fn script_free_cache(ctx: &mut Ctx<'_, '_, Usp10>, (cache,): (Va,)) -> Result<Reply, End> {
     const API: &str = "ScriptFreeCache";
-    let known = word(ctx, API, cache)?;
+    let known = word(ctx, API, cache.get())?;
     if known != 0 {
         if ctx.dll_mut().caches.remove(&known).is_none() {
             return Err(unsupported(API, Usp10Case::UnknownCache));
         }
-        put(ctx, API, cache, &[0])?;
+        put(ctx, API, cache.get(), &[0])?;
     }
     ctx.fail(WinError::SUCCESS, S_OK)
 }

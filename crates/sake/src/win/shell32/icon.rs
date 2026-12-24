@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/dxutwin.golden の icon): 実行ファイル自身のパスと番号 0 では、最初のアイコンの組から共有でないアイコンを作って
 //! 返し、最後のエラーは ERROR_RESOURCE_ENUM_USER_STOP (資源の列挙を番号の所で止める)。
 
+use crate::win::args::{Hinstance, Index};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -20,7 +21,7 @@ mod proofs;
 
 /// アイコンを取り出す関数。
 pub static APIS: [Api; 1] = [
-    api!(Shell32, "ExtractIconA", extract_icon_a),
+    api!(Shell32, "ExtractIconA", typed extract_icon_a),
 ];
 
 /// MAX_PATH。
@@ -51,13 +52,13 @@ const fn extractable(index: u32, own: bool) -> Result<(), Shell32Case> {
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn extract_icon_a(ctx: &mut Ctx<'_, '_, Shell32>, (_instance, file, index): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hinstance, Va, Index)) -> Result<Reply, End>)]
+fn extract_icon_a(ctx: &mut Ctx<'_, '_, Shell32>, (_instance, file, index): (Hinstance, Va, Index)) -> Result<Reply, End> {
     const API: &str = "ExtractIconA";
     let unreadable = unsupported(API, Shell32Case::UnreadableIconFile);
-    let name = abi::read_name(ctx.process(), ctx.env(), Va::new(file), MAX_PATH, unreadable).or_fault()?.map_err(|_| unsupported(API, Shell32Case::UnreadableIconFile))?;
+    let name = abi::read_name(ctx.process(), ctx.env(), file, MAX_PATH, unreadable).or_fault()?.map_err(|_| unsupported(API, Shell32Case::UnreadableIconFile))?;
     let own = needs::exe_path(ctx).is_some_and(|path| path.eq_ignore_ascii_case(&name));
-    extractable(index, own).map_err(|case| unsupported(API, case))?;
+    extractable(index.0, own).map_err(|case| unsupported(API, case))?;
     let icon = needs::first_icon(ctx).map_err(|case| unsupported(API, case))?;
     ctx.fail(WinError::RESOURCE_ENUM_USER_STOP, icon)
 }

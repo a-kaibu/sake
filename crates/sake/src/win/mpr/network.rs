@@ -3,6 +3,8 @@
 //! Windows 実機 (guest/krkrpaths.golden) で測った: UNIVERSAL_NAME_INFO_LEVEL で手元のドライブの道筋は、在っても
 //! 無くても ERROR_NOT_CONNECTED を返して最後のエラーにも書き、大きさの出力は変えない。
 
+use crate::guest::Va;
+use crate::win::args::{InfoClass};
 use crate::win::cases::MprCase;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
@@ -14,7 +16,7 @@ use crate::end::End;
 
 /// 網の名前の関数。
 pub static APIS: [Api; 1] = [
-    api!(Mpr, "WNetGetUniversalNameA", w_net_get_universal_name_a),
+    api!(Mpr, "WNetGetUniversalNameA", typed w_net_get_universal_name_a),
 ];
 
 /// UNC の名前だけを求める段 (UNIVERSAL_NAME_INFO_LEVEL)。
@@ -27,14 +29,14 @@ const UNIVERSAL_NAME_INFO_LEVEL: u32 = 1;
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Mpr>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn w_net_get_universal_name_a(ctx: &mut Ctx<'_, '_, Mpr>, (local, level, _buffer, _size): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Mpr>, (Va, InfoClass, Va, Va)) -> Result<Reply, End>)]
+fn w_net_get_universal_name_a(ctx: &mut Ctx<'_, '_, Mpr>, (local, level, _buffer, _size): (Va, InfoClass, Va, Va)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "WNetGetUniversalNameA";
-    if level != UNIVERSAL_NAME_INFO_LEVEL {
+    if level.0 != UNIVERSAL_NAME_INFO_LEVEL {
         return Err(unsupported(API, MprCase::OtherNameInfoLevel));
     }
-    let Ok(text) = read_name(ctx.process(), ctx.env(), at, API, local)? else {
+    let Ok(text) = read_name(ctx.process(), ctx.env(), at, API, local.get())? else {
         return Err(unsupported(API, MprCase::UnreadablePath));
     };
     let drive = text.get(..3).is_some_and(|head| head.eq_ignore_ascii_case(b"C:\\"));

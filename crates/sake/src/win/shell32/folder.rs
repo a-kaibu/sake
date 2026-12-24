@@ -7,6 +7,9 @@
 //! - 知らない GUID は ERROR_FILE_NOT_FOUND の HRESULT で、道筋に NULL を書いて最後のエラーを 0 にする。知らない CSIDL は
 //!   E_INVALIDARG で、入れ物にも最後のエラーにも触れない。
 
+use crate::win::handles::Handle as KernelHandle;
+use crate::win::user32::Hwnd;
+use crate::win::args::{Csidl, Flags};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -250,26 +253,26 @@ fn wide(folder: Folder) -> Vec<u8> {
 /// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn sh_get_known_folder_path(ctx: &mut Ctx<'_, '_, Shell32>, (id, flags, token, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va, Flags, KernelHandle, Va)) -> Result<Reply, End>)]
+fn sh_get_known_folder_path(ctx: &mut Ctx<'_, '_, Shell32>, (id, flags, token, out): (Va, Flags, KernelHandle, Va)) -> Result<Reply, End> {
     const API: &str = "SHGetKnownFolderPath";
-    if token != 0 {
+    if token.0 != 0 {
         return Err(unsupported(API, Shell32Case::FolderToken));
     }
-    if flags & !CREATE != 0 {
+    if flags.0 & !CREATE != 0 {
         return Err(unsupported(API, Shell32Case::FolderFlags));
     }
-    let id = abi::read_value::<[u32; 4]>(ctx.process(), ctx.env(), Va::new(id)).or_unsupported(API, Shell32Case::UnreadableFolderId)?;
+    let id = abi::read_value::<[u32; 4]>(ctx.process(), ctx.env(), id).or_unsupported(API, Shell32Case::UnreadableFolderId)?;
     let Some(folder) = Folder::of_id(id) else {
         if id != UNKNOWN_ID {
             return Err(unsupported(API, Shell32Case::UnmeasuredFolder));
         }
-        abi::write_u32(ctx.process(), ctx.env(), Va::new(out), 0).or_unsupported(API, Shell32Case::UnwritableOut)?;
+        abi::write_u32(ctx.process(), ctx.env(), out, 0).or_unsupported(API, Shell32Case::UnwritableOut)?;
         ctx.set_last_error(WinError::SUCCESS)?;
         return Ok(Reply::Return(NOT_FOUND));
     };
-    super::itemlist::give(ctx, API, &wide(folder), Va::new(out))?;
-    found(ctx, folder, if flags == CREATE { Asked::Create } else { Asked::Current })?;
+    super::itemlist::give(ctx, API, &wide(folder), out)?;
+    found(ctx, folder, if flags.0 == CREATE { Asked::Create } else { Asked::Current })?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -282,21 +285,21 @@ fn sh_get_known_folder_path(ctx: &mut Ctx<'_, '_, Shell32>, (id, flags, token, o
 /// - 失敗: 変えうる ctx — 道筋を書いた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn sh_get_folder_path_w(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, csidl, token, kind, path): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Csidl, KernelHandle, Flags, Va)) -> Result<Reply, End>)]
+fn sh_get_folder_path_w(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, csidl, token, kind, path): (Hwnd, Csidl, KernelHandle, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "SHGetFolderPathW";
-    if token != 0 {
+    if token.0 != 0 {
         return Err(unsupported(API, Shell32Case::FolderToken));
     }
-    let flags = csidl & !NUMBER;
-    if flags & !CREATE != 0 || kind > TYPE_MOST {
+    let flags = csidl.0 & !NUMBER;
+    if flags & !CREATE != 0 || kind.0 > TYPE_MOST {
         return Err(unsupported(API, Shell32Case::FolderFlags));
     }
-    let Some(folder) = Folder::of_csidl(csidl & NUMBER) else {
-        return if csidl & NUMBER == UNKNOWN_NUMBER { Ok(Reply::Return(E_INVALIDARG)) } else { Err(unsupported(API, Shell32Case::UnmeasuredFolder)) };
+    let Some(folder) = Folder::of_csidl(csidl.0 & NUMBER) else {
+        return if csidl.0 & NUMBER == UNKNOWN_NUMBER { Ok(Reply::Return(E_INVALIDARG)) } else { Err(unsupported(API, Shell32Case::UnmeasuredFolder)) };
     };
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(path), &wide(folder)).or_unsupported(API, Shell32Case::UnwritableBuffer)?;
-    let asked = if flags == CREATE { Asked::Create } else if kind == TYPE_DEFAULT { Asked::Default } else { Asked::Current };
+    abi::write_bytes(ctx.process(), ctx.env(), path, &wide(folder)).or_unsupported(API, Shell32Case::UnwritableBuffer)?;
+    let asked = if flags == CREATE { Asked::Create } else if kind.0 == TYPE_DEFAULT { Asked::Default } else { Asked::Current };
     found(ctx, folder, asked)?;
     Ok(Reply::Return(S_OK))
 }

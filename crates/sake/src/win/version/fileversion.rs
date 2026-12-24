@@ -16,6 +16,8 @@ mod proofs;
 
 use kome::IoId;
 
+use crate::win::ctx::Capacity;
+use crate::win::args::{Reserved};
 use crate::win::cases::VersionCase;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -36,12 +38,12 @@ const MEASURED_SMALL: u32 = 64;
 
 /// ファイルの版の情報の関数。
 pub static APIS: [Api; 6] = [
-    api!(Version, "GetFileVersionInfoSizeA", get_file_version_info_size_a),
-    api!(Version, "GetFileVersionInfoSizeW", get_file_version_info_size_w),
-    api!(Version, "GetFileVersionInfoA", get_file_version_info_a),
-    api!(Version, "GetFileVersionInfoW", get_file_version_info_w),
-    api!(Version, "VerQueryValueA", ver_query_value_a),
-    api!(Version, "VerQueryValueW", ver_query_value_w),
+    api!(Version, "GetFileVersionInfoSizeA", typed get_file_version_info_size_a),
+    api!(Version, "GetFileVersionInfoSizeW", typed get_file_version_info_size_w),
+    api!(Version, "GetFileVersionInfoA", typed get_file_version_info_a),
+    api!(Version, "GetFileVersionInfoW", typed get_file_version_info_w),
+    api!(Version, "VerQueryValueA", typed ver_query_value_a),
+    api!(Version, "VerQueryValueW", typed ver_query_value_w),
 ];
 
 /// 版の情報の資源の種類 (RT_VERSION)。
@@ -234,9 +236,9 @@ fn version_size(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars,
 /// - 失敗: 変えうる ctx — [`version_size`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32)) -> Result<Reply, End>)]
-fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): (u32, u32)) -> Result<Reply, End> {
-    version_size(ctx, "GetFileVersionInfoSizeA", Chars::Ansi, name, handle)
+#[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Va)) -> Result<Reply, End>)]
+fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): (Va, Va)) -> Result<Reply, End> {
+    version_size(ctx, "GetFileVersionInfoSizeA", Chars::Ansi, name.get(), handle.get())
 }
 
 /// # 契約
@@ -246,9 +248,9 @@ fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): 
 /// - 失敗: 変えうる ctx — [`version_size`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32)) -> Result<Reply, End>)]
-fn get_file_version_info_size_w(ctx: &mut Ctx<'_, '_, Version>, (name, handle): (u32, u32)) -> Result<Reply, End> {
-    version_size(ctx, "GetFileVersionInfoSizeW", Chars::Wide, name, handle)
+#[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Va)) -> Result<Reply, End>)]
+fn get_file_version_info_size_w(ctx: &mut Ctx<'_, '_, Version>, (name, handle): (Va, Va)) -> Result<Reply, End> {
+    version_size(ctx, "GetFileVersionInfoSizeW", Chars::Wide, name.get(), handle.get())
 }
 
 /// GetFileVersionInfoA・W (`chars` の名前) の答え。
@@ -273,9 +275,9 @@ fn version_info(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars,
 /// - 失敗: 変えうる ctx — [`version_info`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_file_version_info_a(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    version_info(ctx, "GetFileVersionInfoA", Chars::Ansi, name, size, data)
+#[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Reserved, Capacity, Va)) -> Result<Reply, End>)]
+fn get_file_version_info_a(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size, data): (Va, Reserved, Capacity, Va)) -> Result<Reply, End> {
+    version_info(ctx, "GetFileVersionInfoA", Chars::Ansi, name.get(), size.0, data.get())
 }
 
 /// # 契約
@@ -285,9 +287,9 @@ fn get_file_version_info_a(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size,
 /// - 失敗: 変えうる ctx — [`version_info`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_file_version_info_w(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    version_info(ctx, "GetFileVersionInfoW", Chars::Wide, name, size, data)
+#[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Reserved, Capacity, Va)) -> Result<Reply, End>)]
+fn get_file_version_info_w(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size, data): (Va, Reserved, Capacity, Va)) -> Result<Reply, End> {
+    version_info(ctx, "GetFileVersionInfoW", Chars::Wide, name.get(), size.0, data.get())
 }
 
 /// 版の情報の木の中で見つけた値。
@@ -555,9 +557,9 @@ fn query_value(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars, 
 /// - 失敗: 変えうる ctx — [`query_value`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn ver_query_value_a(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    query_value(ctx, "VerQueryValueA", Chars::Ansi, (block, sub), (value, len))
+#[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn ver_query_value_a(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (Va, Va, Va, Va)) -> Result<Reply, End> {
+    query_value(ctx, "VerQueryValueA", Chars::Ansi, (block.get(), sub.get()), (value.get(), len.get()))
 }
 
 /// # 契約
@@ -567,9 +569,9 @@ fn ver_query_value_a(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (
 /// - 失敗: 変えうる ctx — [`query_value`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Version>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn ver_query_value_w(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    query_value(ctx, "VerQueryValueW", Chars::Wide, (block, sub), (value, len))
+#[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn ver_query_value_w(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (Va, Va, Va, Va)) -> Result<Reply, End> {
+    query_value(ctx, "VerQueryValueW", Chars::Wide, (block.get(), sub.get()), (value.get(), len.get()))
 }
 
 /// 文字の値 `found` の ANSI の写し (ASCII だけの値はどのコードページでも同じバイト)。

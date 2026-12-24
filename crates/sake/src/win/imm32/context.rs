@@ -15,6 +15,7 @@ mod proofs;
 
 use kome::ThreadId;
 
+use crate::win::args::{Himc};
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Imm32Case;
@@ -26,9 +27,9 @@ use crate::win::Reply;
 
 /// 入力文脈の関数。
 pub static APIS: [Api; 3] = [
-    api!(Imm32, "ImmGetContext", imm_get_context),
-    api!(Imm32, "ImmReleaseContext", imm_release_context),
-    api!(Imm32, "ImmAssociateContext", imm_associate_context),
+    api!(Imm32, "ImmGetContext", typed imm_get_context),
+    api!(Imm32, "ImmReleaseContext", typed imm_release_context),
+    api!(Imm32, "ImmAssociateContext", typed imm_associate_context),
 ];
 
 /// 最初に作るスレッドの既定の入力文脈の番号。
@@ -152,11 +153,11 @@ fn imm_get_context(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd,): (Hwnd,)) -> Result<Rep
 /// - 失敗: 変えうる ctx — 既定の入力文脈を作った後で入力文脈を確かめて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Imm32>, (Hwnd, u32)) -> Result<Reply, End>)]
-fn imm_release_context(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd, context): (Hwnd, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Imm32>, (Hwnd, Himc)) -> Result<Reply, End>)]
+fn imm_release_context(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd, context): (Hwnd, Himc)) -> Result<Reply, End> {
     const API: &str = "ImmReleaseContext";
     let (_, default) = window_context(ctx, API, hwnd)?;
-    if context != default {
+    if context.0 != default {
         return Err(unsupported(API, Imm32Case::UnknownContext));
     }
     Ok(Reply::Return(1))
@@ -171,28 +172,28 @@ fn imm_release_context(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd, context): (Hwnd, u32
 /// - 失敗: 変えうる ctx — 付け替えた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Imm32>, (Hwnd, u32)) -> Result<Reply, End>)]
-fn imm_associate_context(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd, context): (Hwnd, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Imm32>, (Hwnd, Himc)) -> Result<Reply, End>)]
+fn imm_associate_context(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd, context): (Hwnd, Himc)) -> Result<Reply, End> {
     const API: &str = "ImmAssociateContext";
     if hwnd.0 == 0 {
-        if context != 0 {
+        if context.0 != 0 {
             return Err(unsupported(API, Imm32Case::UnmeasuredNullWindow));
         }
         return Ok(Reply::Return(0));
     }
     let (current, default) = window_context(ctx, API, hwnd)?;
-    if context != 0 && context != default {
+    if context.0 != 0 && context.0 != default {
         return Err(unsupported(API, Imm32Case::UnknownContext));
     }
-    let change = association(current, context);
+    let change = association(current, context.0);
     if !change.changes {
         return Ok(Reply::Return(change.answer));
     }
     let associations = &mut ctx.dll_mut().associations;
-    if context == default {
+    if context.0 == default {
         associations.remove(&hwnd);
     } else {
-        associations.insert(hwnd, context);
+        associations.insert(hwnd, context.0);
     }
     ctx.fail(WinError::SUCCESS, change.answer)
 }
