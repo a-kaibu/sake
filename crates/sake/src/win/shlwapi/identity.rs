@@ -9,6 +9,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::args::ValueType;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::version::dllversion::{self, DllVersion};
@@ -17,8 +18,8 @@ use super::Shlwapi;
 
 /// 種類を答える関数。
 pub static APIS: [Api; 2] = [
-    api!(Shlwapi, "DllGetVersion", dll_get_version),
-    api!(Shlwapi, "IsOS", is_os),
+    api!(Shlwapi, "DllGetVersion", typed dll_get_version),
+    api!(Shlwapi, "IsOS", typed is_os),
 ];
 
 /// shlwapi.dll の版 (808 の Windows 11)。
@@ -60,12 +61,12 @@ const fn os_answer(kind: u32, asked: Asked) -> (bool, Option<WinError>) {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn is_os(ctx: &mut Ctx<'_, '_, Shlwapi>, (kind,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ValueType,)) -> Result<Reply, End>)]
+fn is_os(ctx: &mut Ctx<'_, '_, Shlwapi>, (kind,): (ValueType,)) -> Result<Reply, End> {
     let asked = &mut ctx.dll_mut().asked;
-    let (holds, error) = os_answer(kind, *asked);
-    asked.switching |= kind == 0x0E;
-    asked.domain |= kind == 0x1C;
+    let (holds, error) = os_answer(kind.0, *asked);
+    asked.switching |= kind.0 == 0x0E;
+    asked.domain |= kind.0 == 0x1C;
     let value = if holds { TRUE } else { FALSE };
     match error {
         Some(error) => ctx.fail(error, value),

@@ -18,6 +18,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{DataLength, Index};
 use crate::win::cases::ShlwapiCase;
 use crate::win::ctx::Ctx;
 use crate::win::env::abi::{self, Guest};
@@ -27,10 +28,10 @@ use super::{Shlwapi, needs};
 
 /// 動く配列の関数。
 pub static APIS: [Api; 4] = [
-    api!(Shlwapi, "FDSA_DeleteItem", fdsa_delete_item),
-    api!(Shlwapi, "FDSA_Destroy", fdsa_destroy),
-    api!(Shlwapi, "FDSA_Initialize", fdsa_initialize),
-    api!(Shlwapi, "FDSA_InsertItem", fdsa_insert_item),
+    api!(Shlwapi, "FDSA_DeleteItem", typed fdsa_delete_item),
+    api!(Shlwapi, "FDSA_Destroy", typed fdsa_destroy),
+    api!(Shlwapi, "FDSA_Initialize", typed fdsa_initialize),
+    api!(Shlwapi, "FDSA_InsertItem", typed fdsa_insert_item),
 ];
 
 /// 無い番号 (-1)。
@@ -207,12 +208,12 @@ fn moved(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, from: u32, to: u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (i32, i32, Va, u32, i32)) -> Result<Reply, End>)]
-fn fdsa_initialize(ctx: &mut Ctx<'_, '_, Shlwapi>, (size, grow, at, items, count): (i32, i32, Va, u32, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (DataLength, DataLength, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn fdsa_initialize(ctx: &mut Ctx<'_, '_, Shlwapi>, (size, grow, at, items, count): (DataLength, DataLength, Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "FDSA_Initialize";
-    let Some((array, zeroed)) = started(size, grow, items, count) else { return Ok(Reply::Return(FALSE)) };
+    let Some((array, zeroed)) = started(size.0.cast_signed(), grow.0.cast_signed(), items.get(), count.0.cast_signed()) else { return Ok(Reply::Return(FALSE)) };
     let zeroed = zeroed.ok_or(unsupported(API, ShlwapiCase::FdsaShape))?;
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(items), &vec![0; crate::guest::host_len(zeroed)]).or_unsupported(API, ShlwapiCase::FdsaShape)?;
+    abi::write_bytes(ctx.process(), ctx.env(), items, &vec![0; crate::guest::host_len(zeroed)]).or_unsupported(API, ShlwapiCase::FdsaShape)?;
     Ok(match ctx.write_or_raise(at, &array.bytes())? {
         Ok(()) => Reply::Return(TRUE),
         Err(raise) => raise,
@@ -255,15 +256,15 @@ fn fdsa_destroy(ctx: &mut Ctx<'_, '_, Shlwapi>, (at,): (Va,)) -> Result<Reply, E
 /// - 失敗: 変えうる ctx — 配列を移した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, i32, u32)) -> Result<Reply, End>)]
-fn fdsa_insert_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index, item): (Va, i32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Index, Va)) -> Result<Reply, End>)]
+fn fdsa_insert_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index, item): (Va, Index, Va)) -> Result<Reply, End> {
     const API: &str = "FDSA_InsertItem";
     let shape = unsupported(API, ShlwapiCase::FdsaShape);
     let mut array = match read(ctx, at)? {
         Ok(array) => array,
         Err(raise) => return Ok(raise),
     };
-    let (index, capacity) = match array.insert(index).ok_or(shape.clone())? {
+    let (index, capacity) = match array.insert(index.0.cast_signed()).ok_or(shape.clone())? {
         Insert::Refused => return Ok(Reply::Return(NOWHERE)),
         Insert::At { index, capacity } => (index, capacity),
     };
@@ -283,7 +284,7 @@ fn fdsa_insert_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index, item): (Va, i32,
     let from = array.items.wrapping_add(place);
     let size = u32::from(array.size);
     moved(ctx, API, from, from.wrapping_add(size), used.saturating_sub(place))?;
-    moved(ctx, API, item, from, size)?;
+    moved(ctx, API, item.get(), from, size)?;
     array.count = array.count.checked_add(1).ok_or(shape)?;
     Ok(match ctx.write_or_raise(at, &array.bytes())? {
         Ok(()) => Reply::Return(index.cast_unsigned()),
@@ -300,19 +301,19 @@ fn fdsa_insert_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index, item): (Va, i32,
 /// - 失敗: 変えうる ctx — 詰めた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, i32)) -> Result<Reply, End>)]
-fn fdsa_delete_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index): (Va, i32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Index)) -> Result<Reply, End>)]
+fn fdsa_delete_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index): (Va, Index)) -> Result<Reply, End> {
     const API: &str = "FDSA_DeleteItem";
     let shape = unsupported(API, ShlwapiCase::FdsaShape);
     let mut array = match read(ctx, at)? {
         Ok(array) => array,
         Err(raise) => return Ok(raise),
     };
-    if !array.holds(index) {
+    if !array.holds(index.0.cast_signed()) {
         return Ok(Reply::Return(FALSE));
     }
     let last = array.offset(array.count.saturating_sub(1)).ok_or(shape.clone())?;
-    let place = array.offset(index).ok_or(shape)?;
+    let place = array.offset(index.0.cast_signed()).ok_or(shape)?;
     let to = array.items.wrapping_add(place);
     moved(ctx, API, to.wrapping_add(u32::from(array.size)), to, last.saturating_sub(place))?;
     array.count = array.count.saturating_sub(1);

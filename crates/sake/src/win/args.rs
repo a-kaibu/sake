@@ -203,6 +203,18 @@ word_args! {
     Index,
     /// 値の種類の番号。
     ValueType,
+    /// COM のオブジェクトの番地 (方法の最初の引数)。
+    ComObject,
+    /// SHAllocShared のブロックのハンドル。
+    SharedBlock,
+    /// プロセスの番号 (ID)。
+    ProcessNumber,
+    /// ストリームの位置か、64 ビットの値の片方の語。
+    Offset,
+    /// 位置をどこから数えるか (STREAM_SEEK・FILE_BEGIN など)。
+    SeekOrigin,
+    /// 数えるか比べるだけの数。
+    Number,
     /// ゲストの渡した長さ (バイトか字の数)。
     DataLength,
     /// 画面か画像の上の、一つの向きの位置 (符号つき)。
