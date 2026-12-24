@@ -2,8 +2,8 @@
 //!
 //! 一つの関数は、DLL のモジュール (`kernel32/`・`user32/`…) の表 `APIS` の一行と、引数を固定長の配列で
 //! 受け取る処理の関数からなる。表は DLL ごとに `win/<DLL>/mod.rs` の `TABLES` に並べ、[`crate::win::leaf::Leaves::tables`] で引く。
-//! 引数の数は処理の関数の型 (crate::win::ctx の Handle) から決まるので、表の数と処理が食い違うことはない。各関数の契約
-//! (扱う使い方、返す値とエラー、扱わない使い方) は `docs/apis.toml` の台帳が持つ。
+//! 引数の数は処理の関数の型 (crate::win::ctx の Handle) から決まるので、表の数と処理が食い違うことはない。扱わない使い方は、処理の
+//! 関数が DLL ごとの `cases.rs` の列挙で返し、返す値とエラーは Windows の記録 (guest/*.golden) と比べる試験が確かめる。
 
 use crate::win::companions::Deeds;
 use crate::win::cases::CoreCase;
