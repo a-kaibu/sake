@@ -96,7 +96,8 @@ jobs:
           key: maps-${{ github.run_id }}
 
   mutants:
-    # この一日の変更の行に変異を当て (cargo-mutants)、試験が捕まえない変異があれば赤にする。変異の無い木の試験は checks が確かめる。
+    # この一日の変更の行に変異を当て (cargo-mutants)、試験が捕まえない変異があれば赤にする。初めに変異の無い木の試験が
+    # 同じ環境で通ることも確かめる: 通らなければ、どの変異も捕まえたように見える。
     # 一つの shard が 80 件を超える日は、残りを週次の回転 (weekly.yml) に任せる。
     name: mutants ${{ matrix.shard }}
     # 表と全件の検査の後に、四つずつ走らせる: 同時に全てを出すと、20 個の枠を何十分も塞ぎ、PR の検査と
@@ -125,13 +126,16 @@ jobs:
           tool: cargo-mutants@27.1.0
           fallback: none
       - run: rustup target add i686-unknown-linux-musl
+      - name: 機械のフォント
+        run: cargo run -q --locked -p sake-ci -- fonts
       - name: 一日の変更の変異
         # rust-cache は CARGO_INCREMENTAL=0 を環境に書くので、ここで上書きする (増分ビルドでないと変異ごとに sake を一から作る)。
+        # 変異はこの木に直に当てる: 写した木には target のフォントが無く、変異と関係なく試験が落ちる。
         run: |
           git diff "$(git rev-list -1 --before='25 hours ago' HEAD)" HEAD -- crates > "$RUNNER_TEMP/day.diff"
           found=$(cargo mutants --list --in-diff "$RUNNER_TEMP/day.diff" | wc -l)
           shards=$((found > 640 ? (found + 79) / 80 : 8))
-          CARGO_INCREMENTAL=1 CARGO_PROFILE_TEST_DEBUG=0 NEXTEST_PROFILE=mutants cargo mutants --no-shuffle --in-diff "$RUNNER_TEMP/day.diff" --shard "${{ matrix.shard }}/$shards" --baseline skip --timeout 480
+          CARGO_INCREMENTAL=1 CARGO_PROFILE_TEST_DEBUG=0 NEXTEST_PROFILE=mutants cargo mutants --in-place --no-shuffle --in-diff "$RUNNER_TEMP/day.diff" --shard "${{ matrix.shard }}/$shards" --timeout 480
 
   records:
     # 80386 の実モードの記録 (SingleStepTests、580 MB) の全てと、sake-cpu のセグメントのある実行の比較。
