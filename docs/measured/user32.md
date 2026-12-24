@@ -997,6 +997,7 @@ golden には入れていない (他のプロセスに最後のエラーを書�
 - 題名の欄を除いたウィンドウには WM_DWMNCRENDERINGCHANGED (0) が溜まる。DispatchMessageA はそれを手続きへ渡す前に、枠を変える列 (WM_WINDOWPOSCHANGING 0x37・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED) を送る。
 - 見える、枠もメニューも無いウィンドウの DrawMenuBar は WM_WINDOWPOSCHANGED の旗が 0x1837 (SWP_NOREDRAW が付かない) の同じ列だけを送り、TRUE。最後のエラーは変えない。
 - 画面 (800x600) からはみ出す 806x606 のウィンドウの GetDC の描ける所と、BeginPaint の rcPaint は画面の中だけ。外の画素の GetPixel は CLR_INVALID。
+- 題名の欄のあるウィンドウも枠の無いポップアップも、右・左・上のどちらへはみ出しても同じ (guest/overscr.golden、2026-12-24、体験版 7766・113f)。写した絵の外の部分は、ウィンドウを画面の中へ動かしても出てこない。PrintWindow (PW_CLIENTONLY | PW_RENDERFULLCONTENT) は WM_PAINT を送って描き直させるので、Windows の体験版の記録には画面の外の部分も写る。
 
 ## 隠れた子の MoveWindow と、子を見せる ShowWindow の指定 (guest/clipmove.golden、CI の windows-2025、2026-12-22、16 ビットの SkiFree)
 

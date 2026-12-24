@@ -2,7 +2,7 @@
  * Arm の公式の擬似コードから作られた Sail のモデル (rems-project/sail-arm の armv9.c) を、一命令ずつ動かす台。
  *
  * 標準入力から struct Input、標準出力へ struct Output を、入力が尽きるまで繰り返す (どちらも小さい順の生の並び)。
- * モデルの型の宣言 (model_types.h) は build.sh が armv9.c から抜き出す。
+ * モデルの型の宣言 (model_types.h) は src/model.rs が armv9.c から抜き出す。
  */
 #include <stdio.h>
 #include <string.h>

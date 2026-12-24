@@ -1,4 +1,4 @@
-# 数	値 (scripts/ci/trial_bench.py check --update が書く。仮想の時計で動かした sake prof summary)
+# 数	値 (sake-trials bench --update が書く。仮想の時計で動かした sake prof summary)
 blocks.count	2438
 calls.captured	0
 end	StepLimit

@@ -14,6 +14,8 @@ runs:
     - if: steps.kept.outputs.cache-hit != 'true'
       shell: bash
       env:
+        # この道具の作った RUSTC_WRAPPER は、まだ無い。
+        RUSTC_WRAPPER: ""
         EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
       run: |
         rustup show active-toolchain || rustup toolchain install

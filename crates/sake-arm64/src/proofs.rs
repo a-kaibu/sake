@@ -1,7 +1,7 @@
 //! Kani の証明。
 //!
 //! - `*_agree_with_the_model_of_arm`: 整数の計算の命令の実行が、公式の Sail のモデルから Isla が導いた式 (`spec`) と、
-//!   全てのレジスタの値・全てのフラグで同じ答えになる。式は `checks/arm64-oracle/isla.sh` が書き出す。
+//!   全てのレジスタの値・全てのフラグで同じ答えになる。式は `arm64-oracle spec` (checks/arm64-oracle) が書き出す。
 //! - 残りは、Isla の式で示さない命令 (割り算、数え上げ) と、演算の定義そのものを、全ての入力で確かめる。
 //!
 //! `sake-ci kani` が解く。

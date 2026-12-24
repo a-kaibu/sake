@@ -56,11 +56,12 @@ jobs:
         run: |
           rustup component add llvm-tools
           rustup target add i686-unknown-linux-musl
-          scripts/ci/fonts.sh
       - uses: ./.github/actions/test-tools
       - uses: ./.github/actions/tools
       - name: 試験ごとに通った関数
-        run: sake-ci map ${{ matrix.part }}/${{ strategy.job-total }} target/reached
+        run: |
+          sake-ci fonts
+          sake-ci map ${{ matrix.part }}/${{ strategy.job-total }} target/reached
       # 落ちた試験があっても (このジョブは赤になる)、通った試験の記録は表にする。小さいファイルが数千あるので、一つにまとめて渡す。
       - name: 記録をまとめる
         if: "!cancelled()"
@@ -141,15 +142,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
-      - name: 全ての記録
-        run: sh checks/sst/build.sh full
       - name: 比較
         env:
-          SST_RECORDS: ${{ github.workspace }}/target/sst/full
+          SST_FULL: "1"
         run: cargo test --release --locked --manifest-path checks/sst/Cargo.toml
 
   sail:
-    # sake-x64 を x86 の形式意味論 sail-x86 の模型と比べる (scripts/ci/sail-x86.sh)。模型を作るのに約 10 分かかるので残しておく。
+    # sake-x64 を x86 の形式意味論 sail-x86 の模型 (checks/sail-x86) と比べる。模型を作るのに約 10 分かかるので残しておく。
     name: sail x86
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -170,12 +169,18 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: checks/sail-x86/target
-          key: sail-x86-${{ hashFiles('scripts/ci/sail-x86.sh', 'checks/sail-x86/**') }}
+          key: sail-x86-${{ hashFiles('checks/sail-x86/**') }}
       - name: 模型との比較
-        run: scripts/ci/sail-x86.sh
+        env:
+          SAIL_STEP: ${{ github.workspace }}/checks/sail-x86/target/sail-step
+        run: |
+          cmake -S checks/sail-x86 -B checks/sail-x86/target -DCMAKE_BUILD_TYPE=Release
+          cmake --build checks/sail-x86/target --target sail-step --parallel
+          cargo clippy --release --locked --manifest-path checks/x86-oracle/Cargo.toml --features sail --all-targets -- -D warnings
+          cargo test --release --locked --manifest-path checks/x86-oracle/Cargo.toml --features sail --test sail
 
   ship:
-    # 配る sake_node.wasm を作り、大きさと、release と同じに動くことを確かめる (scripts/ci/ship.sh)。
+    # 配る sake_node.wasm を作り、大きさと、release と同じに動くことを確かめる。
     name: ship
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -185,8 +190,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: ./.github/actions/apt
+      - uses: ./.github/actions/tools
       - name: 配る wasm
-        run: scripts/ci/ship.sh
+        run: sake-ci ship
 
   report:
     name: report

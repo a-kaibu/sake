@@ -1,5 +1,7 @@
 //! 画面を 32x24 の升に分けた平均の色。違う機械で動かした同じ場面を、絵を持たずに見比べるために使う。
 
+use crate::geom::Rect;
+
 /// 横と縦の升の数。
 const CELLS_X: u32 = 32;
 const CELLS_Y: u32 = 24;
@@ -28,6 +30,37 @@ pub struct Difference {
     pub cells: u32,
     /// 全ての色の差の和。
     pub total: u32,
+}
+
+/// 比べる升。ウィンドウの画面からはみ出した所は人に見えず、記録とも比べられない: Windows では PrintWindow がウィンドウに描き直させるので
+/// 記録には写るが、ウィンドウの DC に描いた画素は画面の外に残らない (Windows 実機 guest/overscr.golden)。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Part(Vec<bool>);
+
+/// 長さ `size` を `count` に分けた升ごとに、全体が `from` 以上 `to` 未満にあるか。
+fn within(count: u32, size: u32, (from, to): (i64, i64)) -> Vec<bool> {
+    let edge = |at: u32| i64::from(at).saturating_mul(i64::from(size)).checked_div(i64::from(count)).unwrap_or_default();
+    (0..count).map(|at| from <= edge(at) && edge(at.saturating_add(1)) <= to).collect()
+}
+
+impl Part {
+    /// 全ての升。
+    #[must_use]
+    pub fn whole() -> Self {
+        Self(vec![true; COLORS / 3])
+    }
+
+    /// `width` x `height` の画面の升のうち、全ての画素が `visible` (画面の左上から数える) の中にあるもの。
+    #[must_use]
+    pub fn inside(width: u32, height: u32, visible: Rect<i64>) -> Self {
+        let (columns, rows) = (within(CELLS_X, width, (visible.left, visible.right)), within(CELLS_Y, height, (visible.top, visible.bottom)));
+        Self(rows.iter().flat_map(|row| columns.iter().map(move |column| *row && *column)).collect())
+    }
+
+    /// 升の数。
+    fn count(&self) -> u64 {
+        self.0.iter().map(|shown| u64::from(*shown)).sum()
+    }
 }
 
 impl Grid {
@@ -80,11 +113,11 @@ impl Grid {
         self.0.iter().flat_map(|value| [digit(value >> 4), digit(value & 15)]).flatten().collect()
     }
 
-    /// `other` との違い。
+    /// 升 `part` での `other` との違い。
     #[must_use]
-    pub fn difference(&self, other: &Self, gap: u8) -> Difference {
+    pub fn difference(&self, other: &Self, part: &Part, gap: u8) -> Difference {
         let mut found = Difference { cells: 0, total: 0 };
-        for (a, b) in self.0.chunks(3).zip(other.0.chunks(3)) {
+        for ((a, b), _) in self.0.chunks(3).zip(other.0.chunks(3)).zip(&part.0).filter(|(_, shown)| **shown) {
             let gaps = || a.iter().zip(b).map(|(a, b)| a.abs_diff(*b));
             if gaps().any(|found| found > gap) {
                 found.cells = found.cells.saturating_add(1);
@@ -96,11 +129,13 @@ impl Grid {
         found
     }
 
-    /// `other` と、境 `same` の中で同じか。
+    /// 升 `part` が `other` と、境 `same` の中で同じか。境は全ての升に対する数なので、比べる升の割合だけに縮める。比べる升が無ければ同じとはみなさない。
     #[must_use]
-    pub fn is(&self, other: &Self, same: Same) -> bool {
-        let found = self.difference(other, same.gap);
-        found.cells <= same.cells && found.total <= same.total
+    pub fn is(&self, other: &Self, part: &Part, same: Same) -> bool {
+        let (found, count) = (self.difference(other, part, same.gap), part.count());
+        let whole = Part::whole().count();
+        let allowed = |found: u32, limit: u32| u64::from(found).saturating_mul(whole) <= u64::from(limit).saturating_mul(count);
+        count > 0 && allowed(found.cells, same.cells) && allowed(found.total, same.total)
     }
 
     /// 一色の画面 (場面と場面の間の暗転) か。どの升も、最初の升との差が `slack` 以下。
@@ -113,7 +148,8 @@ impl Grid {
 
 #[cfg(test)]
 mod tests {
-    use super::{Difference, Grid, Same};
+    use super::{Difference, Grid, Part, Same};
+    use crate::geom::Rect;
 
     fn plain(value: u8) -> Vec<u8> {
         vec![value; 64 * 48 * 4]
@@ -152,11 +188,35 @@ mod tests {
         }
         let (base, other) = (Grid::of(64, 48, &base).unwrap(), Grid::of(64, 48, &other).unwrap());
         // 升は 2x2 画素なので、一つの画素の差 80 は升の差 20。
-        assert_eq!(base.difference(&other, 19), Difference { cells: 1, total: 60 });
-        assert_eq!(base.difference(&other, 20), Difference { cells: 0, total: 60 });
+        assert_eq!(base.difference(&other, &Part::whole(), 19), Difference { cells: 1, total: 60 });
+        assert_eq!(base.difference(&other, &Part::whole(), 20), Difference { cells: 0, total: 60 });
         for (same, wanted) in [((19, 1, 60), true), ((19, 0, 60), false), ((20, 0, 60), true), ((20, 0, 59), false)] {
-            assert_eq!(base.is(&other, Same { gap: same.0, cells: same.1, total: same.2 }), wanted, "{same:?}");
+            assert_eq!(base.is(&other, &Part::whole(), Same { gap: same.0, cells: same.1, total: same.2 }), wanted, "{same:?}");
         }
         assert!(base.is_blank(0) && other.is_blank(20) && !other.is_blank(19));
+    }
+
+    #[test]
+    fn only_the_visible_cells_are_compared() {
+        // 64x48 の画面の右の 3 画素が見えない: 升は 2 画素なので、右の 2 列 (31 列目と、一部だけ見える 30 列目) を比べない。
+        let part = Part::inside(64, 48, Rect { left: -5, top: 0, right: 61, bottom: 48 });
+        assert_eq!(part.count(), 30 * 24);
+        let recorded = Grid::of(64, 48, &plain(10)).unwrap();
+        let drawn = |from: usize| {
+            let row: Vec<u8> = (0..64).flat_map(|x| [if x < from { 10 } else { 90 }; 4]).collect();
+            Grid::of(64, 48, &row.repeat(48)).unwrap()
+        };
+        let same = Same { gap: 0, cells: 0, total: 0 };
+        for (from, all, visible) in [(64, true, true), (60, false, true), (58, false, false)] {
+            assert_eq!((drawn(from).is(&recorded, &Part::whole(), same), drawn(from).is(&recorded, &part, same)), (all, visible), "{from}");
+        }
+        // 境も比べる升の割合に縮む: 半分の升なら半分の数まで。
+        let half = Part::inside(64, 48, Rect { left: 32, top: 0, right: 64, bottom: 48 });
+        for (cells, wanted) in [(48, true), (47, false)] {
+            assert_eq!(drawn(62).is(&recorded, &half, Same { gap: 0, cells, total: 100_000 }), wanted, "{cells}");
+        }
+        // 何も見えていなければ、何とも同じでない。
+        let hidden = Part::inside(64, 48, Rect { left: 64, top: 0, right: 90, bottom: 48 });
+        assert!(!recorded.is(&recorded, &hidden, same));
     }
 }

@@ -5,6 +5,7 @@ use std::path::Path;
 use std::process::Command;
 
 use sake_ci::map::{Map, Sources, Test};
+use sake_ci::rustc::Sake;
 use sake_ci::suite::NODE;
 use sake_guestbuild::run;
 use sake_guestbuild::tool::{at, output, read, remove, walk, write};
@@ -59,7 +60,7 @@ pub fn record(part: &str, place: &Path) -> Result<bool, String> {
     let nextest = |command: &str| {
         let mut nextest = Command::new("cargo");
         nextest.args(["nextest", command, "--workspace", "--exclude=sake-lint", "--locked", "--config=profile.test.package.sake.opt-level=2", "-E", &outside, "--config-file"]).arg(&config);
-        nextest.env("RUSTC_WORKSPACE_WRAPPER", &me).env("LLVM_PROFILE_FILE", "/dev/null").env("CARGO_PROFILE_TEST_DEBUG", "0").env("CARGO_TARGET_DIR", "target/map");
+        nextest.env("RUSTC_WRAPPER", "").env("RUSTC_WORKSPACE_WRAPPER", &me).env("LLVM_PROFILE_FILE", "/dev/null").env("CARGO_PROFILE_TEST_DEBUG", "0").env("CARGO_TARGET_DIR", "target/map");
         nextest.env("CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER", format!("{} traced", me.display())).env(TOOL, &tool).env(PLACE, &place);
         nextest
     };
@@ -133,9 +134,19 @@ pub fn join(places: &[&str]) -> Result<bool, String> {
     Ok(true)
 }
 
-/// cargo が、このリポジトリの crate の rustc の代わりに起こす。表に要るのはその関数だけで、依存の wasmi にも計測を入れると、sake-linux の照合の試験が
-/// 10 秒から 10 分を超えた。
+/// cargo が rustc の代わりに起こす (`RUSTC_WRAPPER`)。crate sake には [`Sake`] の旗を足す。
+///
+/// 表を作るとき ([`record`]) は、このリポジトリの crate だけに計測を入れる: 依存の wasmi にも入れると、sake-linux の照合の試験が 10 秒から 10 分を超えた。
 pub fn compiled(command: &[&str]) -> Result<bool, String> {
-    let [rustc, args @ ..] = command else { return Err("rustc が無い".to_owned()) };
-    Ok(Command::new(rustc).args(args).args(["-C", "instrument-coverage"]).status().map_err(at(Path::new(rustc)))?.success())
+    let sake = Sake::of(command);
+    let [compiler, args @ ..] = sake.map_or(command, |sake| sake.compiler(command)) else { return Err("rustc が無い".to_owned()) };
+    let mut rustc = Command::new(compiler);
+    rustc.args(args);
+    if let Some(sake) = sake {
+        rustc.args(sake.flags()).env("RUSTC_BOOTSTRAP", "sake");
+    }
+    if std::env::var_os(PLACE).is_some() {
+        rustc.args(["-C", "instrument-coverage"]);
+    }
+    Ok(rustc.status().map_err(at(Path::new(compiler)))?.success())
 }

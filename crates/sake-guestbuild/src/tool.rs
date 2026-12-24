@@ -97,3 +97,50 @@ pub fn tell(variable: &str, text: &str) -> Result<(), String> {
     let path = Path::new(&path);
     fs::OpenOptions::new().append(true).create(true).open(path).and_then(|mut file| file.write_all(text.as_bytes())).map_err(at(path))
 }
+
+/// このリポジトリに入れない、版を固定した外の git の置き場。
+pub struct Pinned {
+    /// 取り寄せる URL。
+    pub url: &'static str,
+    /// コミット。
+    pub revision: &'static str,
+    /// 取り出す道筋 (sparse-checkout の書き方。`/*` なら全て)。
+    pub paths: &'static str,
+}
+
+impl Pinned {
+    /// `dir` に取り出す。同じ版があれば何もしない。
+    ///
+    /// # Errors
+    ///
+    /// 取り寄せられない。
+    pub fn fetch(&self, dir: &Path) -> Result<(), String> {
+        let git = |args: &[&str]| output(Command::new("git").arg("-C").arg(dir).args(["-c", "gc.auto=0"]).args(args));
+        if dir.join(".git").is_dir() && git(&["rev-parse", "HEAD"]).is_ok_and(|head| head.trim_ascii() == self.revision.as_bytes()) {
+            return Ok(());
+        }
+        fresh(dir)?;
+        git(&["init", "-q"])?;
+        git(&["sparse-checkout", "set", "--no-cone", self.paths])?;
+        git(&["fetch", "-q", "--depth", "1", "--filter=blob:none", self.url, self.revision])?;
+        // 取り寄せていない中身を、checkout が同じ URL から取り寄せる。
+        git(&["remote", "add", "origin", self.url])?;
+        git(&["config", "remote.origin.promisor", "true"])?;
+        git(&["checkout", "-q", "FETCH_HEAD"]).map(drop)
+    }
+}
+
+/// `place` の中身が `about` から作ったものでなければ、空にして `make` で作り、`about` を印に残す。
+///
+/// # Errors
+///
+/// `make` の失敗か、印を書けない。
+pub fn made(place: &Path, about: &str, make: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+    let stamp = place.join("stamp");
+    if stamp.is_file() && read(&stamp)? == about {
+        return Ok(());
+    }
+    fresh(place)?;
+    make()?;
+    write(&stamp, about)
+}

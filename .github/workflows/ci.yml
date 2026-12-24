@@ -210,7 +210,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      # 数のゲートが PR のラベル perf-increase を読む (scripts/ci/bench.sh)。
+      # 数のゲートが PR のラベル perf-increase を読む。
       issues: read
       pull-requests: read
     steps:
@@ -225,6 +225,7 @@ jobs:
           key: bench-${{ matrix.part }}
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: ./.github/actions/tools
       - name: Node と wasm32
         run: node --version && rustup target add wasm32-unknown-unknown
       - name: Cachegrind (数のゲートのホストの CPU の命令の数)
@@ -236,8 +237,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          BENCH_PART: ${{ matrix.part }}
-        run: scripts/ci/bench.sh
+        run: |
+          node node/bench.mjs --test
+          sake-ci bench ${{ matrix.part }}
 
   trials:
     # sake (release) を一度だけ作り、Windows の記録 (kikizake) との照合と体験版の両方に使う。
@@ -255,8 +257,7 @@ jobs:
       contents: read
       packages: read
     env:
-      # crate sake の型の検査を並べ、crate の中の LTO をしない (手元の一からのビルドが 146 秒から 124 秒)。照らす数はどちらでも同じ。
-      RUSTC_WRAPPER: ${{ github.workspace }}/scripts/ci/rustc-parallel.sh
+      # crate の中の LTO をしない (crate sake の型の検査を並べるのと合わせて、手元の一からのビルドが 146 秒から 124 秒)。照らす数はどちらでも同じ。
       CARGO_PROFILE_RELEASE_LTO: "off"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -278,21 +279,19 @@ jobs:
           ref: ${{ steps.pin.outputs.rev }}
           path: target/kikizake-src
           persist-credentials: false
-      - name: 照合の自己試験
-        if: needs.scope.outputs.kikizake == 'true'
-        run: python3 -B scripts/ci/test_kikizake.py
+      - uses: ./.github/actions/tools
       - name: x86 の Windows ゲスト用ツール
         # 先頭のヘッダーは実行ファイルでないので、いつも三つとも揃っていることを apt が確かめる。
         uses: ./.github/actions/apt
         with:
           has: /usr/i686-w64-mingw32/include/windows.h
           packages: clang lld mingw-w64-i686-dev
-      - run: cargo build --release --locked -p sake-cli -p sake-trials
+      - run: RUSTC_WRAPPER=sake-ci cargo build --release --locked -p sake-cli -p sake-trials
       - name: 機械のフォント
-        run: scripts/ci/fonts.sh
+        run: sake-ci fonts
       - name: Windows の記録と sake の照合
         if: needs.scope.outputs.kikizake == 'true'
-        run: python3 scripts/ci/kikizake.py target/kikizake-src
+        run: sake-ci kikizake target/kikizake-src
       - name: 継続ベンチ
         if: "!cancelled() && needs.scope.outputs.chosen-trials != ''"
         env:
@@ -354,29 +353,26 @@ jobs:
       - name: oracle
         if: needs.scope.outputs.oracle-cpu == 'true'
         run: cargo test --release --locked --manifest-path checks/x86-oracle/Cargo.toml
-      - name: testfloat_gen (毎回作ると 11 秒かかる)
-        id: testfloat
+      - name: testfloat_gen (無ければ試験が作る。11 秒かかる)
         if: needs.scope.outputs.oracle-cpu == 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             target/testfloat/testfloat_gen
             target/testfloat/stamp
-          key: testfloat-${{ hashFiles('checks/testfloat/build.sh') }}
-      - if: needs.scope.outputs.oracle-cpu == 'true' && steps.testfloat.outputs.cache-hit != 'true'
-        run: sh checks/testfloat/build.sh
+          key: testfloat-${{ hashFiles('checks/testfloat/src/lib.rs') }}
       - name: testfloat
         if: needs.scope.outputs.oracle-cpu == 'true'
         run: cargo test --release --locked --manifest-path checks/testfloat/Cargo.toml
-      - name: 80386 の記録 (SingleStepTests) の標本。無ければ build.sh が全て (580 MB) を取って間引く
+      - name: 80386 の記録 (SingleStepTests) の標本。無ければ試験が全て (580 MB) を取って間引く
         if: needs.scope.outputs.oracle-cpu == 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: target/sst/sample
-          key: sst-sample-${{ hashFiles('checks/sst/build.sh', 'checks/sst/src/moo.rs', 'checks/sst/src/records.rs') }}
+          key: sst-sample-${{ hashFiles('checks/sst/src/moo.rs', 'checks/sst/src/records.rs') }}
       - name: 80386 の実モードの記録とセグメントのある実行の比較 (標本。全ての記録は夜間)
         if: needs.scope.outputs.oracle-cpu == 'true'
-        run: sh checks/sst/build.sh && cargo test --release --locked --manifest-path checks/sst/Cargo.toml
+        run: cargo test --release --locked --manifest-path checks/sst/Cargo.toml
       - name: mingw-w64 のヘッダ
         if: needs.scope.outputs.oracle-types == 'true'
         uses: ./.github/actions/apt
@@ -385,7 +381,7 @@ jobs:
           packages: clang mingw-w64-i686-dev mingw-w64-x86-64-dev
       - name: Win32 の型の表 (型情報から作り直して比べ、並びをヘッダと照らす)
         if: needs.scope.outputs.oracle-types == 'true'
-        run: sh checks/win32-types/build.sh check
+        run: cargo run -q --release --locked --manifest-path checks/win32-types/Cargo.toml -- check
 
   arm64:
     # Arm64 の Linux のプログラムを、本物の Arm の Linux と sake の両方で動かして比べる (crates/sake-linux/tests/arm64.rs)。途中結果は毎朝の
@@ -654,7 +650,7 @@ jobs:
           CARGO_PROFILE_RELEASE_LTO: "off"
           CHOSEN: ${{ needs.scope.outputs.hosted-guests }}
         run: |
-          scripts/ci/fonts.sh
+          sake-ci fonts
           cargo build -q --locked --release -p sake-cli
           read -ra chosen <<< "$CHOSEN"
           native-guest sake "${chosen[@]}"

@@ -12,7 +12,7 @@ target/release/sake bench --no-instructions --only <シナリオ>   # Cachegrind
 target/release/sake bench --contracts out.jsonl # 全ての契約の診断を JSON の行で書く
 ```
 
-CI の bench (scripts/ci/bench.sh) が動かし、表をわざと壊した写しで落ちることも確かめる。
+CI の bench (`sake-ci bench counts`) が動かす。増えた数を拒むことは crates/sake-bench の試験が確かめる。
 
 ## 数のゲート (変更前と数え比べる)
 

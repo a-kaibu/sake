@@ -1,4 +1,4 @@
-//! 点の文字のフォントのファイルの読み方を、scripts/ci/fonts.sh の置く .fon で確かめる。
+//! 点の文字のフォントのファイルの読み方を、`sake-ci fonts` の置く .fon で確かめる。
 
 use super::{Cell, Raster, Rasters, StockRaster, is_raster};
 use crate::end::{End, Unsupported};

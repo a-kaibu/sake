@@ -1,4 +1,4 @@
-# headers.py の見つける、mingw-w64 のヘッダとの違い。一行に「種類 名前」と、違うものはその理由。
+# src/headers.rs の見つける、mingw-w64 のヘッダとの違い。一行に「種類 名前」と、違うものはその理由。
 # absent は mingw-w64 のヘッダに無い名前 (比べる相手が無い)。
 differs SLIST_ENTRY  64 ビットでは 16 の境界に置く印 (DECLSPEC_ALIGN) を win32metadata が持たない
 differs PROPSHEETPAGEW  同じ

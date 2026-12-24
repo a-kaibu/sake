@@ -1,5 +1,5 @@
 # sake-cpu のセグメントのある実行 (crates/sake-cpu/src/segmented) を、実 CPU の記録 SingleStepTests
-# (80386EX の実モード、一命令ずつの前後の状態) と比べる。記録は 579 MB あり build.sh が取るので、
+# (80386EX の実モード、一命令ずつの前後の状態) と比べる。記録は 579 MB あり、試験が取り寄せるので、
 # 作業場の試験 (時間の予算の中) の外に置く。
 [package]
 name = "sst"
@@ -13,6 +13,7 @@ publish = false
 
 [dependencies]
 flate2 = "1"
+sake-guestbuild = { path = "../../crates/sake-guestbuild" }
 sake-cpu = { path = "../../crates/sake-cpu" }
 
 [lints.clippy]

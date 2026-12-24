@@ -12,7 +12,7 @@ publish = false
 [workspace]
 
 [features]
-# x86 の形式意味論の模型と比べる試験 (scripts/ci/sail-x86.sh が作る実行ファイルが要る)。
+# x86 の形式意味論の模型と比べる試験 (checks/sail-x86 の作る実行ファイルが要る)。
 sail = []
 
 [[test]]

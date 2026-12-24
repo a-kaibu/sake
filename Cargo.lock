@@ -614,6 +614,7 @@ dependencies = [
  "sake-guestbuild",
  "serde",
  "serde_json",
+ "sha2",
  "toml",
 ]
 

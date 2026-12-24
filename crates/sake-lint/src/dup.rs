@@ -40,7 +40,7 @@ pub(crate) const FRAGMENT_TOKENS: usize = 50;
 pub(crate) const TABLE_ELEMENTS: usize = 8;
 /// 局所の名前と字句の値だけが違う、続いた文の並びの字句の数の下限。
 pub(crate) const SHAPED_TOKENS: usize = 60;
-/// 道具 (checks/arm64-oracle/isla.sh) が書き出すファイル。
+/// 道具 (checks/arm64-oracle) が書き出すファイル。
 const GENERATED: &str = "crates/sake-arm64/src/proofs/spec.rs";
 
 /// 重複の種類。

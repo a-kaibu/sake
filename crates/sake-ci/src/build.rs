@@ -75,10 +75,8 @@ pub fn fresh(shipped: bool, keeps: bool) -> Result<bool, String> {
     fs::create_dir_all(TARGET).map_err(at(Path::new(TARGET)))?;
     write(list, &times::written(&seen))?;
     println!("{}", if before.is_empty() { "引き継ぐ途中結果が無いので、全てを作る".to_owned() } else { format!("途中結果から変わったファイル {} 個", changed.len()) });
-    let folder = std::env::current_dir().map_err(|error| error.to_string())?;
-    // bash の台本なので、Windows では包まない。
-    let wrapper = if cfg!(unix) { format!("RUSTC_WRAPPER={}/scripts/ci/rustc-parallel.sh\n", folder.display()) } else { String::new() };
-    tell("GITHUB_ENV", &format!("{}{wrapper}", if shipped { "" } else { SETTINGS }))?;
+    let me = std::env::current_exe().map_err(|error| error.to_string())?;
+    tell("GITHUB_ENV", &format!("{}RUSTC_WRAPPER={}\n", if shipped { "" } else { SETTINGS }, me.display()))?;
     Ok(true)
 }
 

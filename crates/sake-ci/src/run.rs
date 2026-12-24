@@ -64,7 +64,7 @@ fn picks(chosen: &Choice<Picked>, binary: impl Fn(&str) -> bool) -> bool {
 
 /// リンターを除く試験を走らせる。`base` があれば、そこからの変更に関わるものだけ。
 ///
-/// 時間で落とすのは一つの試験の上限 (.config/nextest.toml。止まった試験を見つける) だけ。速さの退行は scripts/ci/bench.sh が条件を揃えて測る。
+/// 時間で落とすのは一つの試験の上限 (.config/nextest.toml。止まった試験を見つける) だけ。速さの退行は `sake-ci bench` が条件を揃えて測る。
 pub fn tests(base: Option<&str>, share: Share) -> Result<bool, String> {
     let (chosen, documents) = match base {
         None => (Choice::All, vec!["--workspace".to_owned(), "--exclude=sake-lint".to_owned()]),
@@ -82,7 +82,7 @@ pub fn tests(base: Option<&str>, share: Share) -> Result<bool, String> {
         Choice::Some(picked) => picked.batches(),
     };
     if picks(&chosen, |_| true) {
-        run(&mut Command::new("scripts/ci/fonts.sh"))?;
+        crate::fonts::placed(false)?;
     }
     // 本物の Linux と比べる試験は、musl を結合したゲストを rustc で作る。
     if picks(&chosen, |binary| binary == "sake-linux::native") {
@@ -101,7 +101,7 @@ pub fn tests(base: Option<&str>, share: Share) -> Result<bool, String> {
         command.env("CARGO_PROFILE_TEST_BUILD_OVERRIDE_CODEGEN_UNITS", "255");
         if chosen != Choice::All {
             // sake の単体試験は、ライブラリの中に作って一度にコンパイルする (crates/sake-unit)。
-            command.env("RUSTC_WRAPPER", fs::canonicalize("scripts/ci/rustc-parallel.sh").map_err(|error| error.to_string())?);
+            command.env("RUSTC_WRAPPER", std::env::current_exe().map_err(|error| error.to_string())?);
         }
         Ok::<_, String>(command)
     };

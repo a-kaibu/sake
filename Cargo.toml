@@ -192,7 +192,7 @@ codegen-units = 1
 [profile.release.package.wasmi_ir]
 codegen-units = 1
 
-# 配る sake_node.wasm の作り方 (scripts/ci/ship.sh)。全ての crate を一つに最適化し、関数の名前と標準ライブラリのデバッグ情報を
+# 配る sake_node.wasm の作り方 (`sake-ci ship`)。全ての crate を一つに最適化し、関数の名前と標準ライブラリのデバッグ情報を
 # 外す。release は名前を残す (node/prof.mjs と --cpu-prof が関数の名前を引く)。速さは同じ (docs/measurements.md「配る wasm の大きさ」)。
 [profile.ship]
 inherits = "release"
@@ -232,6 +232,11 @@ opt-level = 2
 [profile.test.package.read-fonts]
 opt-level = 2
 [profile.test.package.font-types]
+opt-level = 2
+# 画素とフォントの計算の試験は、色と字形の組を何百万も回す (sake-raster を最適化しないと、一つの試験が CI で 86 秒から 90 秒を超えた)。
+[profile.test.package.sake-raster]
+opt-level = 2
+[profile.test.package.sake-font]
 opt-level = 2
 # 絵のファイルの読み方の試験は、何千ものファイルを読む。
 [profile.test.package.sake-image]
