@@ -6,6 +6,7 @@
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{DataLength, ErrorCode};
 use crate::win::cases::WinmmCase;
 use crate::win::ctx::Ctx;
 use crate::win::Reply;
@@ -17,10 +18,10 @@ use super::mcitext::MCI_TEXTS;
 
 /// エラーの文の関数。
 pub static APIS: [Api; 4] = [
-    api!(Winmm, "mciGetErrorStringA", mci_get_error_string_a, loads Unmeasured),
-    api!(Winmm, "mciGetErrorStringW", mci_get_error_string_w, loads Unmeasured),
-    api!(Winmm, "waveOutGetErrorTextA", wave_out_get_error_text_a, loads Unmeasured),
-    api!(Winmm, "waveOutGetErrorTextW", wave_out_get_error_text_w, loads Unmeasured),
+    api!(Winmm, "mciGetErrorStringA", typed mci_get_error_string_a, loads Unmeasured),
+    api!(Winmm, "mciGetErrorStringW", typed mci_get_error_string_w, loads Unmeasured),
+    api!(Winmm, "waveOutGetErrorTextA", typed wave_out_get_error_text_a, loads Unmeasured),
+    api!(Winmm, "waveOutGetErrorTextW", typed wave_out_get_error_text_w, loads Unmeasured),
 ];
 
 /// MMSYSERR_NOERROR・MMSYSERR_BADERRNUM・MMSYSERR_INVALPARAM。
@@ -103,19 +104,19 @@ fn clipped(message: &str, room: u32, chars: Chars) -> Vec<u8> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32), Chars) -> Result<Reply, End>)]
-fn wave_error_text(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (u32, Va, u32), chars: Chars) -> Result<Reply, End> {
-    if size == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ErrorCode, Va, DataLength), Chars) -> Result<Reply, End>)]
+fn wave_error_text(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (ErrorCode, Va, DataLength), chars: Chars) -> Result<Reply, End> {
+    if size.0 == 0 {
         return Ok(Reply::Return(MMSYSERR_NOERROR));
     }
     if text.get() == 0 {
         return Ok(Reply::Return(MMSYSERR_INVALPARAM));
     }
-    let (message, result) = match text_of(error) {
+    let (message, result) = match text_of(error.0) {
         Some(message) => (message, MMSYSERR_NOERROR),
         None => ("", MMSYSERR_BADERRNUM),
     };
-    if let Err(reply) = ctx.write_or_raise(text, &clipped(message, size, chars))? {
+    if let Err(reply) = ctx.write_or_raise(text, &clipped(message, size.0, chars))? {
         return Ok(reply);
     }
     Ok(Reply::Return(result))
@@ -128,8 +129,8 @@ fn wave_error_text(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (u32, Va, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32)) -> Result<Reply, End>)]
-fn wave_out_get_error_text_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ErrorCode, Va, DataLength)) -> Result<Reply, End>)]
+fn wave_out_get_error_text_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (ErrorCode, Va, DataLength)) -> Result<Reply, End> {
     wave_error_text(ctx, args, Chars::Ansi)
 }
 
@@ -140,8 +141,8 @@ fn wave_out_get_error_text_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (u32, Va, u32))
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32)) -> Result<Reply, End>)]
-fn wave_out_get_error_text_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ErrorCode, Va, DataLength)) -> Result<Reply, End>)]
+fn wave_out_get_error_text_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (ErrorCode, Va, DataLength)) -> Result<Reply, End> {
     wave_error_text(ctx, args, Chars::Wide)
 }
 
@@ -200,19 +201,19 @@ fn mci_bytes(message: &str, size: u32) -> Vec<u8> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32)) -> Result<Reply, End>)]
-fn mci_get_error_string_a(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ErrorCode, Va, DataLength)) -> Result<Reply, End>)]
+fn mci_get_error_string_a(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (ErrorCode, Va, DataLength)) -> Result<Reply, End> {
     if text.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let found = mci_text_of(error);
-    let bytes = found.map_or_else(|| vec![0], |message| mci_bytes(message, size));
+    let found = mci_text_of(error.0);
+    let bytes = found.map_or_else(|| vec![0], |message| mci_bytes(message, size.0));
     if let Err(reply) = ctx.write_or_raise(text, &bytes)? {
         return Ok(reply);
     }
     match found {
-        Some(_) => Ok(Reply::Return(if size == 1 { FALSE } else { TRUE })),
-        None => match missing_error(error) {
+        Some(_) => Ok(Reply::Return(if size.0 == 1 { FALSE } else { TRUE })),
+        None => match missing_error(error.0) {
             Some(missing) => ctx.fail(missing, FALSE),
             None => Ok(Reply::Return(FALSE)),
         },
@@ -226,10 +227,10 @@ fn mci_get_error_string_a(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32)) -> Result<Reply, End>)]
-fn mci_get_error_string_w(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (u32, Va, u32)) -> Result<Reply, End> {
-    let message = mci_text_of(error).filter(|_| text.get() != 0 && size >= 2).ok_or(unsupported("mciGetErrorStringW", WinmmCase::UnmeasuredMciText))?;
-    match ctx.write_or_raise(text, &clipped(message, size, Chars::Wide))? {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ErrorCode, Va, DataLength)) -> Result<Reply, End>)]
+fn mci_get_error_string_w(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (ErrorCode, Va, DataLength)) -> Result<Reply, End> {
+    let message = mci_text_of(error.0).filter(|_| text.get() != 0 && size.0 >= 2).ok_or(unsupported("mciGetErrorStringW", WinmmCase::UnmeasuredMciText))?;
+    match ctx.write_or_raise(text, &clipped(message, size.0, Chars::Wide))? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(reply) => Ok(reply),
     }

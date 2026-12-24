@@ -7,6 +7,7 @@ use crate::win::abi::{self, Guest};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, api};
+use crate::win::args::{DataLength, DeviceNumber};
 use crate::win::ctx::Ctx;
 use crate::win::{Reply, access_violation};
 
@@ -14,9 +15,9 @@ use super::Winmm;
 
 /// ジョイスティックの関数。
 pub static APIS: [Api; 3] = [
-    api!(Winmm, "joyGetNumDevs", joy_get_num_devs),
-    api!(Winmm, "joyGetPosEx", joy_get_pos_ex, loads Joystick),
-    api!(Winmm, "joyGetDevCapsA", joy_get_dev_caps_a, loads Unmeasured),
+    api!(Winmm, "joyGetNumDevs", typed joy_get_num_devs),
+    api!(Winmm, "joyGetPosEx", typed joy_get_pos_ex, loads Joystick),
+    api!(Winmm, "joyGetDevCapsA", typed joy_get_dev_caps_a, loads Unmeasured),
 ];
 
 /// ドライバの扱える番号の数。
@@ -33,18 +34,18 @@ const fn joy_get_num_devs(_: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, E
 }
 
 /// 何も書かず JOYERR_PARMS。
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va)) -> Result<Reply, End>)]
-const fn joy_get_pos_ex(_: &mut Ctx<'_, '_, Winmm>, (_id, _info): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, Va)) -> Result<Reply, End>)]
+const fn joy_get_pos_ex(_: &mut Ctx<'_, '_, Winmm>, (_id, _info): (DeviceNumber, Va)) -> Result<Reply, End> {
     Ok(Reply::Return(JOYERR_PARMS))
 }
 
 /// 16 より小さい番号は、大きさが JOYCAPSA (404) なら JOYCAPSA を 0 で埋め、JOYERR_PARMS。他の番号は何も書かず MMSYSERR_NODRIVER。埋められなければ access violation。
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32)) -> Result<Reply, End>)]
-fn joy_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, (id, caps, size): (u32, Va, u32)) -> Result<Reply, End> {
-    if id >= DEVICES {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, Va, DataLength)) -> Result<Reply, End>)]
+fn joy_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, (id, caps, size): (DeviceNumber, Va, DataLength)) -> Result<Reply, End> {
+    if id.0 >= DEVICES {
         return Ok(Reply::Return(MMSYSERR_NODRIVER));
     }
-    if size == JOYCAPS_SIZE {
+    if size.0 == JOYCAPS_SIZE {
         let eip = ctx.at().eip;
         let (_, core, env) = ctx.parts();
         let zeros = vec![0u8; crate::guest::host_len(JOYCAPS_SIZE)];

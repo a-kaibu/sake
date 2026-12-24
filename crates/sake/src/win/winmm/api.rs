@@ -1,5 +1,6 @@
 //! winmm の waveOut の関数の表と処理、通知のスレッドの一回分の処理 ([`service`])。
 
+use crate::win::args::{DataLength, DeviceNumber, Flags, Param, WaveOut};
 use crate::win::cases::WinmmCase;
 use crate::win::abi::{self, Guest};
 use kome::{Deadline, Interruptible, ProcessId, Resource, SignalOp, ThreadId, WaitMode, WaitStart};
@@ -22,17 +23,17 @@ use crate::win::{Env, Pending, Reply, Windows, state};
 
 /// 実装している winmm の関数。
 pub static APIS: [Api; 11] = [
-    api!(Winmm, "waveInGetNumDevs", wave_in_get_num_devs, loads WaveDevices),
-    api!(Winmm, "waveOutGetNumDevs", wave_out_get_num_devs, loads WaveDevices),
-    api!(Winmm, "waveOutOpen", wave_out_open, loads Unmeasured),
-    api!(Winmm, "waveOutClose", wave_out_close),
-    api!(Winmm, "waveOutPrepareHeader", wave_out_prepare_header),
-    api!(Winmm, "waveOutUnprepareHeader", wave_out_unprepare_header),
-    api!(Winmm, "waveOutWrite", wave_out_write),
-    api!(Winmm, "waveOutPause", wave_out_pause),
-    api!(Winmm, "waveOutRestart", wave_out_restart),
-    api!(Winmm, "waveOutReset", wave_out_reset),
-    api!(Winmm, "waveOutGetPosition", wave_out_get_position),
+    api!(Winmm, "waveInGetNumDevs", typed wave_in_get_num_devs, loads WaveDevices),
+    api!(Winmm, "waveOutGetNumDevs", typed wave_out_get_num_devs, loads WaveDevices),
+    api!(Winmm, "waveOutOpen", typed wave_out_open, loads Unmeasured),
+    api!(Winmm, "waveOutClose", typed wave_out_close),
+    api!(Winmm, "waveOutPrepareHeader", typed wave_out_prepare_header),
+    api!(Winmm, "waveOutUnprepareHeader", typed wave_out_unprepare_header),
+    api!(Winmm, "waveOutWrite", typed wave_out_write),
+    api!(Winmm, "waveOutPause", typed wave_out_pause),
+    api!(Winmm, "waveOutRestart", typed wave_out_restart),
+    api!(Winmm, "waveOutReset", typed wave_out_reset),
+    api!(Winmm, "waveOutGetPosition", typed wave_out_get_position),
 ];
 
 /// MMSYSERR_* と WAVERR_*。
@@ -182,36 +183,36 @@ fn notify(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, kind: u32, callback: u32,
 /// - 順序: 出力先・装置の番号・形式の順に確かめ、HWAVEOUT を書いてから装置を登録し、その後で WOM_OPEN を届ける
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn wave_out_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, device, format_addr, callback, instance, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, DeviceNumber, Va, Param, Param, Flags)) -> Result<Reply, End>)]
+fn wave_out_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, device, format_addr, callback, instance, flags): (Va, DeviceNumber, Va, Param, Param, Flags)) -> Result<Reply, End> {
     const API: &str = "waveOutOpen";
-    let query = flags & WAVE_FORMAT_QUERY != 0;
-    if flags & !(WAVE_FORMAT_QUERY | CALLBACK_TYPE) != 0 {
+    let query = flags.0 & WAVE_FORMAT_QUERY != 0;
+    if flags.0 & !(WAVE_FORMAT_QUERY | CALLBACK_TYPE) != 0 {
         return Err(unsupported(API, WinmmCase::WaveOpenFlags));
     }
     // 調べる順は Windows 実機と同じ: 出力先の NULL、装置の番号、形式。
-    if !query && out == 0 {
+    if !query && out.get() == 0 {
         return Ok(Reply::Return(MMSYSERR_INVALPARAM));
     }
     // 装置が無ければ、どの番号も WAVE_MAPPER も無い装置 (Windows 実機: 音の装置の無い CI)。
     let route = match ctx.dll().speakers {
         Speakers::None => None,
-        Speakers::Virtual => Route::of(device),
+        Speakers::Virtual => Route::of(device.0),
     };
     let Some(route) = route else { return Ok(Reply::Return(MMSYSERR_BADDEVICEID)) };
     let (_, core, env) = ctx.parts();
-    let pcm = match format(core.process, env, API, format_addr)? {
+    let pcm = match format(core.process, env, API, format_addr.get())? {
         Ok(pcm) => pcm,
         Err(code) => return Ok(Reply::Return(code)),
     };
     if query {
         return Ok(Reply::Return(MMSYSERR_NOERROR));
     }
-    let notify = notify(ctx, API, flags & CALLBACK_TYPE, callback, instance)?;
+    let notify = notify(ctx, API, flags.0 & CALLBACK_TYPE, callback.0, instance.0)?;
     let handle = ctx.dll_mut().take_handle().ok_or(End::Limit(Resource::Objects))?;
     let (service, wake) = needs::spawn_service(ctx, Service::Wave, handle)?;
     let (winmm, core, env) = ctx.parts();
-    if !write_word(core.process, env, out, handle)? {
+    if !write_word(core.process, env, out.get(), handle)? {
         return Err(unsupported(API, WinmmCase::UnwritableWaveOutOut));
     }
     winmm.services.insert(service, handle);
@@ -311,14 +312,14 @@ fn wake(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32) -> Result<(), End> {
 }
 
 /// 無い装置なら MMSYSERR_INVALHANDLE、列にバッファが残れば WAVERR_STILLPLAYING。他は閉じた印を付けてホストへ知らせ、通知のスレッドを起こして WOM_CLOSE を届ける。
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn wave_out_close(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (u32,)) -> Result<Reply, End> {
-    if let Err(reply) = wave_of(ctx.dll(), handle) {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut,)) -> Result<Reply, End>)]
+fn wave_out_close(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (WaveOut,)) -> Result<Reply, End> {
+    if let Err(reply) = wave_of(ctx.dll(), handle.0) {
         return Ok(reply);
     }
-    settle(ctx, handle)?;
+    settle(ctx, handle.0)?;
     let (winmm, _, env) = ctx.parts();
-    let wave = winmm.waves.get_mut(&handle).ok_or(state("装置が無い"))?;
+    let wave = winmm.waves.get_mut(&handle.0).ok_or(state("装置が無い"))?;
     if wave.device.busy() {
         return Ok(Reply::Return(WAVERR_STILLPLAYING));
     }
@@ -326,9 +327,9 @@ fn wave_out_close(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (u32,)) -> Result<Rep
     if !winmm.any_open() {
         winmm.loudness.all_closed();
     }
-    env.outputs.push(Output::Sound(Sound::Close { stream: SoundStream(handle) }));
-    wake(ctx, handle)?;
-    announce(ctx, handle, WOM_CLOSE)
+    env.outputs.push(Output::Sound(Sound::Close { stream: SoundStream(handle.0) }));
+    wake(ctx, handle.0)?;
+    announce(ctx, handle.0, WOM_CLOSE)
 }
 
 /// WAVEHDR の (lpData, dwBufferLength, dwFlags, dwLoops)。
@@ -349,64 +350,64 @@ fn set_flags(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32
 }
 
 /// 無い装置なら MMSYSERR_INVALHANDLE。他は WHDR_PREPARED を立てて MMSYSERR_NOERROR。
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn wave_out_prepare_header(ctx: &mut Ctx<'_, '_, Winmm>, (handle, addr, size): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Va, DataLength)) -> Result<Reply, End>)]
+fn wave_out_prepare_header(ctx: &mut Ctx<'_, '_, Winmm>, (handle, addr, size): (WaveOut, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "waveOutPrepareHeader";
     let (winmm, core, env) = ctx.parts();
-    if let Err(reply) = wave_of(winmm, handle) {
+    if let Err(reply) = wave_of(winmm, handle.0) {
         return Ok(reply);
     }
-    let [_, _, flags, _] = header(core.process, env, API, addr, size)?;
-    set_flags(core.process, env, API, addr, flags | WHDR_PREPARED)?;
+    let [_, _, flags, _] = header(core.process, env, API, addr.get(), size.0)?;
+    set_flags(core.process, env, API, addr.get(), flags | WHDR_PREPARED)?;
     Ok(Reply::Return(MMSYSERR_NOERROR))
 }
 
 /// 無い装置なら MMSYSERR_INVALHANDLE、列にあれば WAVERR_STILLPLAYING。他は WHDR_PREPARED を下ろして MMSYSERR_NOERROR。
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn wave_out_unprepare_header(ctx: &mut Ctx<'_, '_, Winmm>, (handle, addr, size): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Va, DataLength)) -> Result<Reply, End>)]
+fn wave_out_unprepare_header(ctx: &mut Ctx<'_, '_, Winmm>, (handle, addr, size): (WaveOut, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "waveOutUnprepareHeader";
-    if let Err(reply) = wave_of(ctx.dll(), handle) {
+    if let Err(reply) = wave_of(ctx.dll(), handle.0) {
         return Ok(reply);
     }
-    settle(ctx, handle)?;
+    settle(ctx, handle.0)?;
     let (winmm, core, env) = ctx.parts();
-    let [_, _, flags, _] = header(core.process, env, API, addr, size)?;
-    let queued = winmm.waves.get(&handle).is_some_and(|wave| wave.device.queued(addr));
+    let [_, _, flags, _] = header(core.process, env, API, addr.get(), size.0)?;
+    let queued = winmm.waves.get(&handle.0).is_some_and(|wave| wave.device.queued(addr.get()));
     if queued {
         return Ok(Reply::Return(WAVERR_STILLPLAYING));
     }
-    set_flags(core.process, env, API, addr, flags & !WHDR_PREPARED)?;
+    set_flags(core.process, env, API, addr.get(), flags & !WHDR_PREPARED)?;
     Ok(Reply::Return(MMSYSERR_NOERROR))
 }
 
 /// 無い装置なら MMSYSERR_INVALHANDLE、準備していなければ WAVERR_UNPREPARED。他は WHDR_INQUEUE を立てて装置の列の終わりへ足し、通知のスレッドを起こして MMSYSERR_NOERROR。
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn wave_out_write(ctx: &mut Ctx<'_, '_, Winmm>, (handle, addr, size): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Va, DataLength)) -> Result<Reply, End>)]
+fn wave_out_write(ctx: &mut Ctx<'_, '_, Winmm>, (handle, addr, size): (WaveOut, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "waveOutWrite";
     let (winmm, core, env) = ctx.parts();
-    if let Err(reply) = wave_of(winmm, handle) {
+    if let Err(reply) = wave_of(winmm, handle.0) {
         return Ok(reply);
     }
-    let [data, len, flags, _] = header(core.process, env, API, addr, size)?;
+    let [data, len, flags, _] = header(core.process, env, API, addr.get(), size.0)?;
     if flags & WHDR_PREPARED == 0 {
         return Ok(Reply::Return(WAVERR_UNPREPARED));
     }
     if flags & (WHDR_BEGINLOOP | WHDR_ENDLOOP) != 0 {
         return Err(unsupported(API, WinmmCase::WaveLoop));
     }
-    let settled = settle(ctx, handle)?;
+    let settled = settle(ctx, handle.0)?;
     let (winmm, core, env) = ctx.parts();
-    let wave = winmm.waves.get_mut(&handle).ok_or(state("装置が無い"))?;
-    if wave.device.queued(addr) {
+    let wave = winmm.waves.get_mut(&handle.0).ok_or(state("装置が無い"))?;
+    if wave.device.queued(addr.get()) {
         return Err(unsupported(API, WinmmCase::ResendQueuedBuffer));
     }
     let block = u32::from(wave.device.pcm().block());
     if !len.is_multiple_of(block) {
         return Err(unsupported(API, WinmmCase::LengthNotFrameMultiple));
     }
-    set_flags(core.process, env, API, addr, (flags | WHDR_INQUEUE) & !WHDR_DONE)?;
-    winmm.waves.get_mut(&handle).ok_or(state("装置が無い"))?.device.write(addr, data, len, settled);
-    wake(ctx, handle)?;
+    set_flags(core.process, env, API, addr.get(), (flags | WHDR_INQUEUE) & !WHDR_DONE)?;
+    winmm.waves.get_mut(&handle.0).ok_or(state("装置が無い"))?.device.write(addr.get(), data, len, settled);
+    wake(ctx, handle.0)?;
     Ok(Reply::Return(MMSYSERR_NOERROR))
 }
 
@@ -434,43 +435,43 @@ fn control(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32, change: fn(&mut Device, Se
 }
 
 /// 今の位置で一時停止して MMSYSERR_NOERROR。
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn wave_out_pause(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (u32,)) -> Result<Reply, End> {
-    control(ctx, handle, |device, settled| {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut,)) -> Result<Reply, End>)]
+fn wave_out_pause(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (WaveOut,)) -> Result<Reply, End> {
+    control(ctx, handle.0, |device, settled| {
         device.pause(settled);
         Vec::new()
     })
 }
 
 /// 一時停止を解いて MMSYSERR_NOERROR。
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn wave_out_restart(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (u32,)) -> Result<Reply, End> {
-    control(ctx, handle, |device, settled| {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut,)) -> Result<Reply, End>)]
+fn wave_out_restart(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (WaveOut,)) -> Result<Reply, End> {
+    control(ctx, handle.0, |device, settled| {
         device.restart(settled.at());
         Vec::new()
     })
 }
 
 /// 列の全てのバッファを返して位置を 0 にし、MMSYSERR_NOERROR。
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
-fn wave_out_reset(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (u32,)) -> Result<Reply, End> {
-    control(ctx, handle, |device, _| device.reset())
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut,)) -> Result<Reply, End>)]
+fn wave_out_reset(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (WaveOut,)) -> Result<Reply, End> {
+    control(ctx, handle.0, |device, _| device.reset())
 }
 
 /// 無い装置なら MMSYSERR_INVALHANDLE。他は今の位置をバイト (TIME_MS も Windows と同じくバイト) かサンプルで、下の 32 ビットを書いて MMSYSERR_NOERROR。
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn wave_out_get_position(ctx: &mut Ctx<'_, '_, Winmm>, (handle, time, size): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Va, DataLength)) -> Result<Reply, End>)]
+fn wave_out_get_position(ctx: &mut Ctx<'_, '_, Winmm>, (handle, time, size): (WaveOut, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "waveOutGetPosition";
     let (winmm, core, env) = ctx.parts();
-    if let Err(reply) = wave_of(winmm, handle) {
+    if let Err(reply) = wave_of(winmm, handle.0) {
         return Ok(reply);
     }
-    if size < MMTIME_LEN {
+    if size.0 < MMTIME_LEN {
         return Err(unsupported(API, WinmmCase::MmTimeTooSmall));
     }
-    let [kind] = read_words::<1>(core.process, env, time)?.ok_or(unsupported(API, WinmmCase::UnreadableMmTime))?;
+    let [kind] = read_words::<1>(core.process, env, time.get())?.ok_or(unsupported(API, WinmmCase::UnreadableMmTime))?;
     let now = env.kernel.now();
-    let wave = winmm.waves.get(&handle).ok_or(state("装置が無い"))?;
+    let wave = winmm.waves.get(&handle.0).ok_or(state("装置が無い"))?;
     let bytes = wave.device.position(now);
     // TIME_MS は、Windows 実機では wType を TIME_BYTES に書き換えてバイト数で答える
     // (guest/audio.golden の position.ms)。
@@ -479,12 +480,12 @@ fn wave_out_get_position(ctx: &mut Ctx<'_, '_, Winmm>, (handle, time, size): (u3
         TIME_SAMPLES => (TIME_SAMPLES, bytes.checked_div(u64::from(wave.device.pcm().block())).ok_or(state("フレームの大きさが 0"))?),
         _ => return Err(unsupported(API, WinmmCase::OtherTimeUnit)),
     };
-    if !write_word(core.process, env, time, kind)? {
+    if !write_word(core.process, env, time.get(), kind)? {
         return Err(unsupported(API, WinmmCase::UnwritableMmTime));
     }
     // DWORD に収まらない位置は 2^32 で回る。
     let low = u32::try_from(value & 0xFFFF_FFFF).map_err(|_| state("下の 32 ビット"))?;
-    if !write_word(core.process, env, time.wrapping_add(4), low)? {
+    if !write_word(core.process, env, time.wrapping_add(4).get(), low)? {
         return Err(unsupported(API, WinmmCase::UnwritableMmTime));
     }
     Ok(Reply::Return(MMSYSERR_NOERROR))
