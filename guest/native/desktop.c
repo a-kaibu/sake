@@ -33,7 +33,7 @@ IMPORT HANDLE WINAPI LoadResource(HANDLE module, HANDLE found);
 IMPORT LPVOID WINAPI LockResource(HANDLE data);
 IMPORT DWORD WINAPI SizeofResource(HANDLE module, HANDLE found);
 IMPORT int WINAPI WideCharToMultiByte(unsigned page, DWORD flags, const WCHAR *wide, int count, char *bytes, int size, LPCSTR fallback, BOOL *used);
-IMPORT int WINAPI CompareStringW(DWORD locale, DWORD flags, const WCHAR *a, int a_count, const WCHAR *b, int b_count);
+IMPORT DWORD WINAPI CharUpperBuffW(WCHAR *text, DWORD count);
 IMPORT BOOL WINAPI EnumWindows(WINDOW_VISITOR visit, LPVOID context);
 IMPORT BOOL WINAPI EnumChildWindows(HANDLE parent, WINDOW_VISITOR visit, LPVOID context);
 IMPORT DWORD WINAPI GetWindowThreadProcessId(HANDLE window, DWORD *process);
@@ -68,8 +68,8 @@ static LONG(WINAPI *change_display)(DEVICE_MODE *mode, DWORD flags);
 #define LONGEST 1024
 #define LEAST_WIDTH 32
 #define LEAST_HEIGHT 24
-#define ORDINAL_EQUAL 2
 
+/* 体験版のフォルダ (大文字にしたもの)。 */
 static WCHAR folder[LONGEST];
 static DWORD folder_length;
 static DWORD games[LISTED], game_count;
@@ -112,9 +112,12 @@ static void find_games(void) {
         HANDLE process = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, FALSE, ids[at]);
         if (process == NULL) continue;
         DWORD length = LONGEST;
-        if (image_name(process, 0, name, &length) && length > folder_length &&
-            CompareStringW(0x7F, 1 /* NORM_IGNORECASE */, name, (int)folder_length, folder, (int)folder_length) == ORDINAL_EQUAL)
-            games[game_count++] = ids[at];
+        if (image_name(process, 0, name, &length) && length > folder_length) {
+            CharUpperBuffW(name, folder_length);
+            DWORD same = 0;
+            while (same < folder_length && name[same] == folder[same]) same++;
+            if (same == folder_length) games[game_count++] = ids[at];
+        }
         CloseHandle(process);
     }
 }
@@ -300,6 +303,7 @@ void entry(void) {
     if (GetEnvironmentVariableW((const WCHAR *)L"SAKE_TRIAL_EXE", path, LONGEST) != 0) manifest(path);
     folder_length = GetEnvironmentVariableW((const WCHAR *)L"SAKE_TRIAL_DIR", folder, LONGEST);
     if (folder_length == 0 || folder_length >= LONGEST || !aware()) ExitProcess(2);
+    CharUpperBuffW(folder, folder_length);
     while (command(&verb, numbers)) {
         INPUT_RECORD mouse = {.type = 0};
         switch (verb) {

@@ -780,6 +780,7 @@ sake-guestbuild record::tests::a_two_way_guest_answers_wholly_one_way_or_the_oth
 sake-guestbuild record::tests::a_value_a_place_or_a_count_that_differs_is_refused
 sake-guestbuild record::tests::only_the_named_row_may_end_otherwise
 sake-guestbuild::compile_fail an_option_longer_than_its_buffer_does_not_compile
+sake-guestbuild::helpers every_native_helper_links
 sake-guestbuild::kept a_function_is_never_cast_to_a_type_that_does_not_fit
 sake-guestbuild::kept an_object_is_made_again_only_when_a_file_it_takes_in_changes
 sake-guestbuild::listed an_own_guest_needs_its_test_in_any_crate

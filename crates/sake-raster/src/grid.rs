@@ -119,12 +119,18 @@ mod tests {
         vec![value; 64 * 48 * 4]
     }
 
+    /// 下位の 8 ビット。
+    fn low(value: u32) -> u8 {
+        let [low, ..] = value.to_le_bytes();
+        low
+    }
+
     #[test]
     fn cells_are_floored_means() {
-        let pixels: Vec<u8> = (0..50_u32).flat_map(|y| (0..70_u32).flat_map(move |x| [x * 3 + y, x * y, y * 5 + 7, 0].map(|value| (value % 256) as u8))).collect();
+        let pixels: Vec<u8> = (0..50_u32).flat_map(|y| (0..70_u32).flat_map(move |x| [x * 3 + y, x * y, y * 5 + 7, 0].map(low))).collect();
         let grid = Grid::of(70, 50, &pixels).unwrap();
         // 升 (1, 1) は x 2..4・y 2..4。
-        let mean = |color: fn(u32, u32) -> u32| ((2..4).flat_map(|y| (2..4).map(move |x| color(x, y))).sum::<u32>() / 4) as u8;
+        let mean = |color: fn(u32, u32) -> u32| low((2..4).flat_map(|y| (2..4).map(move |x| color(x, y))).sum::<u32>() / 4);
         assert_eq!(grid.0[33 * 3..34 * 3], [mean(|x, y| x * 3 + y), mean(|x, y| x * y), mean(|_, y| y * 5 + 7)]);
         assert_eq!(Grid::of(20, 50, &[0; 20 * 50 * 4]), None);
         assert_eq!(Grid::of(70, 50, &pixels[1..]), None);
