@@ -7,6 +7,7 @@ use super::{
 };
 use crate::win::word::Word;
 
+/// 範囲: Capacity::of の全 u32 の要求と accepted_flags の全 u32 の旗、32 ビットと x64 の両方の幅。番地の幅の 2 倍の倍数への切り上げと 32 ビットを超える要求、受け付ける旗。
 #[kani::proof]
 #[kani::unwind(1)]
 fn heap_block_rules() {

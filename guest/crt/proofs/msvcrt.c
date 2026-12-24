@@ -1,8 +1,7 @@
 /*
- * guest/crt/msvcrt/ の文字列・文字の種類・数・二分探索の証明 (CBMC。scripts/ci/kani.py が Kani に同梱の cbmc で一つずつ動かし、
- * docs/proofs.tsv が展開の上限と範囲を持つ)。ビルドする DLL と同じ本体を取り込み、スレッドごとのデータ、確保、kernel32 の関数だけをここで置く。
+ * guest/crt/msvcrt/ の文字列・文字の種類・数・二分探索の証明 (CBMC。`sake-ci kani` が Kani に同梱の cbmc で一つずつ動かす)。ビルドする DLL と同じ本体を取り込み、スレッドごとのデータ、確保、kernel32 の関数だけをここで置く。
  *
- * 証明の印: `/\* cbmc::proof *\/` の次の行が `void 名前(void) {`。
+ * 証明の印: `/\* cbmc::proof unwind(回る回数の上限) *\/` の次の行が `void 名前(void) {`。
  */
 #define SAKE_PROOF 1
 #include "../msvcrt/internal.h"
@@ -91,117 +90,140 @@ BOOL WINAPI GetStringTypeW(DWORD kind, const WCHAR *text, int count, WCHAR *type
 #include "../msvcrt/unnamed.h"
 #undef PROVES
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列と長さ 2 までの任意の集合、任意の数。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_bytes_spans(void) {
     bytes_spans();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列、長さ 2 までの探す列、任意の単位。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_bytes_finds(void) {
     bytes_finds();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列の組と 4 までの数。 */
+/* cbmc::proof unwind(6) */
 void msvcrt_bytes_compares(void) {
     bytes_compares();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 2 までの元の列、長さ 3 までの足す列、4 までの数、任意の前の中身。確保 (allocate) の中を除く。 */
+/* cbmc::proof unwind(9) */
 void msvcrt_bytes_copies(void) {
     bytes_copies();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列と 1 つまでの区切りの、続けた三回の呼び出し。スレッドごとのデータの置き方を除く。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_bytes_tokens(void) {
     bytes_tokens();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_bytes_folds(void) {
     bytes_folds();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。NULL の列と、0 と 2 から 36 の外の任意の基数。知らせる文 (OutputDebugStringA) を除く。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_bytes_refuses(void) {
     bytes_refuses();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列。基数はバイトで 0 と 2 から 36 の全て、16 ビットの単位で 0・2・8・10・16・36。OS の文字の種類の表は任意。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_bytes_reads(void) {
     bytes_reads();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列。基数は reads と同じ。OS の文字の種類の表は任意。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_bytes_reads_far(void) {
     bytes_reads_far();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列。OS の文字の種類の表は任意。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_bytes_reads_ten(void) {
     bytes_reads_ten();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。大きさ 63 までの値 (基数 10 は負も) と 2 から 37 の任意の基数。割り算の命令は C の割り算に置き換える。 */
+/* cbmc::proof unwind(8) */
 void msvcrt_bytes_writes(void) {
     bytes_writes();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列と長さ 2 までの任意の集合、任意の数。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_units_spans(void) {
     units_spans();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列、長さ 2 までの探す列、任意の単位。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_units_finds(void) {
     units_finds();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列の組と 4 までの数。 */
+/* cbmc::proof unwind(6) */
 void msvcrt_units_compares(void) {
     units_compares();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 2 までの元の列、長さ 3 までの足す列、4 までの数、任意の前の中身。確保 (allocate) の中を除く。 */
+/* cbmc::proof unwind(9) */
 void msvcrt_units_copies(void) {
     units_copies();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列と 1 つまでの区切りの、続けた三回の呼び出し。スレッドごとのデータの置き方を除く。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_units_tokens(void) {
     units_tokens();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_units_folds(void) {
     units_folds();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。NULL の列と、0 と 2 から 36 の外の任意の基数。知らせる文 (OutputDebugStringA) を除く。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_units_refuses(void) {
     units_refuses();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列。基数はバイトで 0 と 2 から 36 の全て、16 ビットの単位で 0・2・8・10・16・36。OS の文字の種類の表は任意。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_units_reads(void) {
     units_reads();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列。基数は reads と同じ。OS の文字の種類の表は任意。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_units_reads_far(void) {
     units_reads_far();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列。OS の文字の種類の表は任意。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_units_reads_ten(void) {
     units_reads_ten();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。大きさ 63 までの値 (基数 10 は負も) と 2 から 37 の任意の基数。割り算の命令は C の割り算に置き換える。 */
+/* cbmc::proof unwind(8) */
 void msvcrt_units_writes(void) {
     units_writes();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列と 3 バイトの任意の組、任意の数。 */
+/* cbmc::proof unwind(6) */
 void msvcrt_bytes_only(void) {
     char text[4];
     char kept[4];
@@ -244,7 +266,8 @@ static int within(int c, int first, int last) {
     return c >= first && c <= last;
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。-128 から 255 の全ての値と任意の印。 */
+/* cbmc::proof unwind(4) */
 void msvcrt_kinds(void) {
     int c = nondet_int();
     int mask = nondet_int();
@@ -265,7 +288,8 @@ void msvcrt_kinds(void) {
     __CPROVER_assert(isgraph(c) == (upper | lower | digit | punct) && isprint(c) == (upper | lower | digit | punct | blank), "見える字");
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。-128 から 255 の外の全ての値。 */
+/* cbmc::proof unwind(4) */
 void msvcrt_kinds_stop(void) {
     int c = nondet_int();
     __CPROVER_assume(!within(c, -128, 255));
@@ -274,7 +298,8 @@ void msvcrt_kinds_stop(void) {
     __CPROVER_assert(0, "表の外の値は必ず止まる");
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。全ての値 (確かめずに写す _tolower・_toupper は大きさ 0x10000 まで)。 */
+/* cbmc::proof unwind(4) */
 void msvcrt_folds(void) {
     int c = nondet_int();
     WCHAR unit = (WCHAR)nondet_dword();
@@ -285,7 +310,8 @@ void msvcrt_folds(void) {
     __CPROVER_assert(_tolower(c) == c + 0x20 && _toupper(c) == c - 0x20, "確かめずに足し引きする");
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。全ての単位と任意の印、OS の表の任意の答え。 */
+/* cbmc::proof unwind(4) */
 void msvcrt_unit_kinds(void) {
     WCHAR unit = (WCHAR)nondet_dword();
     WCHAR mask = (WCHAR)nondet_dword();
@@ -309,7 +335,8 @@ void msvcrt_unit_kinds(void) {
 static const WCHAR zeros[17] = {0x0660, 0x06F0, 0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66, 0x0C66, 0x0CE6,
                                 0x0D66, 0x0E50, 0x0ED0, 0x0F20, 0x1040, 0x17E0, 0x1810, 0xFF10};
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。全ての単位の数字の値。 */
+/* cbmc::proof unwind(18) */
 void msvcrt_unit_digits(void) {
     int c = (WCHAR)nondet_dword();
     unsigned int got = unit_digit(c);
@@ -328,7 +355,8 @@ void msvcrt_unit_digits(void) {
     __CPROVER_assert(found || got == NO_DIGIT, "他は数字でない");
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。基数 16 の、任意の 64 ビットの値と 32・64 ビットの二つの上限。 */
+/* cbmc::proof unwind(4) */
 void msvcrt_append_digit(void) {
     u64 number = ((u64)nondet_dword() << 32) | nondet_dword();
     u64 most = nondet_int() ? WIDTH32.unsigned_max : WIDTH64.unsigned_max;
@@ -342,7 +370,8 @@ void msvcrt_append_digit(void) {
     }
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。任意の 64 ビットの値を 16 で割る。割り算の命令は C の割り算に置き換える。 */
+/* cbmc::proof unwind(4) */
 void msvcrt_divide(void) {
     u64 value = ((u64)nondet_dword() << 32) | nondet_dword();
     u64 before = value;
@@ -350,7 +379,8 @@ void msvcrt_divide(void) {
     __CPROVER_assert(value == before >> 4 && rest == (before & 15), "上の語の余りを下の語へ渡す");
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。絶対値は全ての値、商と余りは -32 から 31 の組。 */
+/* cbmc::proof unwind(4) */
 void msvcrt_quotients(void) {
     int value = nondet_int();
     int by = nondet_int();
@@ -373,7 +403,8 @@ static int __cdecl by_byte(const void *key, const void *item) {
     return (int)*(const unsigned char *)key - (int)*(const unsigned char *)item;
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。6 個までの任意の並んだバイトと任意の鍵。 */
+/* cbmc::proof unwind(8) */
 void msvcrt_bsearch(void) {
     unsigned char items[6];
     unsigned char key = (unsigned char)nondet_dword();
@@ -397,57 +428,68 @@ void msvcrt_bsearch(void) {
     REFUSED(bsearch(&key, items, count, 1, NULL) == NULL);
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。4 までの大きさ、長さ 3 までの任意の列、4 までの数と WHOLE・_TRUNCATE、任意の前の中身。 */
+/* cbmc::proof unwind(6) */
 void msvcrt_bytes_safe_copies(void) {
     bytes_safe_copies();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。4 までの大きさ、任意の前の中身、長さ 3 までの任意の列、4 までの数と WHOLE・_TRUNCATE。 */
+/* cbmc::proof unwind(6) */
 void msvcrt_bytes_safe_appends(void) {
     bytes_safe_appends();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列と 1 つまでの区切りの続けた二回の呼び出しを、strtok と比べる。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_bytes_safe_tokens(void) {
     bytes_safe_tokens();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。NULL と 0 の大きさ、2 から 36 の外の任意の基数。知らせる文 (OutputDebugStringA) を除く。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_bytes_safe_refuses(void) {
     bytes_safe_refuses();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。大きさ 63 までの値 (基数 10 は負も)、2 から 36 の任意の基数、8 までの大きさを、_i64toa と比べる。割り算の命令は C の割り算に置き換える。 */
+/* cbmc::proof unwind(9) */
 void msvcrt_bytes_safe_writes(void) {
     bytes_safe_writes();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。4 までの大きさ、長さ 3 までの任意の列、4 までの数と WHOLE・_TRUNCATE、任意の前の中身。 */
+/* cbmc::proof unwind(6) */
 void msvcrt_units_safe_copies(void) {
     units_safe_copies();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。4 までの大きさ、任意の前の中身、長さ 3 までの任意の列、4 までの数と WHOLE・_TRUNCATE。 */
+/* cbmc::proof unwind(6) */
 void msvcrt_units_safe_appends(void) {
     units_safe_appends();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 3 までの任意の列と 1 つまでの区切りの続けた二回の呼び出しを、wcstok と比べる。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_units_safe_tokens(void) {
     units_safe_tokens();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。NULL と 0 の大きさ、2 から 36 の外の任意の基数。知らせる文 (OutputDebugStringA) を除く。 */
+/* cbmc::proof unwind(5) */
 void msvcrt_units_safe_refuses(void) {
     units_safe_refuses();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。大きさ 63 までの値 (基数 10 は負も)、2 から 36 の任意の基数、8 までの大きさを、_i64tow と比べる。割り算の命令は C の割り算に置き換える。 */
+/* cbmc::proof unwind(9) */
 void msvcrt_units_safe_writes(void) {
     units_safe_writes();
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。4 バイトまでの大きさと 5 バイトまでの数の任意の中身。重なりは 1 バイト先へ 3 バイトまで。 */
+/* cbmc::proof unwind(6) */
 void msvcrt_safe_memory(void) {
     unsigned char to[4];
     unsigned char before[4];

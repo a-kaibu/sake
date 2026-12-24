@@ -1,4 +1,4 @@
-//! 画像の並びの純な関数の証明。対象関数と入力範囲は docs/proofs.tsv。
+//! 画像の並びの純な関数の証明。
 
 use super::{Blend, FIRST_LIST, Kind, LIST_STEP, Opening, Part, Strip, after, cell, chunk, next_list, opening};
 use super::drawing::{Way, bench_grown, blend_kept, inside, share_of, speckled, way_of};

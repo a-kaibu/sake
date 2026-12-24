@@ -1,6 +1,7 @@
 //! 本物の Arm の Linux の答えの記録 (tests/files/arm64.txt)。どの機械でも、同じ行への sake の答えと比べる。
 //!
-//! 記録は、続く 20 の場面ごとに、機械ごとに違う欄を除いた答えの FNV-1a の値を持つ。取り直すのは scripts/ci/arm64-linux.sh の `record`。
+//! 記録は、続く 20 の場面ごとに、機械ごとに違う欄を除いた答えの FNV-1a の値を持つ。取り直すには、Arm の Linux で試験
+//! this_arm_machine_is_recorded を走らせ、できた target/tmp/arm64-files.txt を tests/files/arm64.txt に写す。
 
 use proptest::prelude::*;
 use proptest::strategy::ValueTree as _;
@@ -69,7 +70,7 @@ fn arm64_files_answer_as_recorded() {
         }
     }
     assert!(wrong.is_empty(), "{} 組 (場面を実機で動かした答えは、arm64 のジョブの this_arm_machine_is_recorded が見せる):\n{}", wrong.len(), wrong[..wrong.len().min(3)].join("\n"));
-    assert_eq!(record.next(), None, "記録を取り直す (scripts/ci/arm64-linux.sh record)");
+    assert_eq!(record.next(), None, "記録を取り直す (このファイルの頭)");
 }
 
 /// この機械の Arm の Linux で動かす。

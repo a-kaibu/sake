@@ -83,13 +83,20 @@ pub fn matches(golden: &[u8], measured: Option<Measured<'_>>, got: &[u8]) -> Res
     Ok(rows(got).is_some_and(|got| got.iter().flat_map(|row| [replaced(row, measured.same).as_slice(), b"\r\n"].concat()).eq(expected)))
 }
 
+/// 二つの並びの初めと終わりの、同じ物の数。
+#[must_use]
+pub fn unchanged<T: PartialEq>(old: &[T], new: &[T]) -> (usize, usize) {
+    let front = old.iter().zip(new).take_while(|(a, b)| a == b).count();
+    let back = old.iter().skip(front).rev().zip(new.iter().skip(front).rev()).take_while(|(a, b)| a == b).count();
+    (front, back)
+}
+
 /// 二つの出力の違う所: 初めと終わりの同じ行を除いた残り。
 #[must_use]
 pub fn difference(golden: &[u8], got: &[u8]) -> String {
     let split = |bytes: &'_ [u8]| -> Vec<String> { String::from_utf8_lossy(bytes).lines().map(str::to_owned).collect() };
     let (golden, got) = (split(golden), split(got));
-    let front = golden.iter().zip(&got).take_while(|(a, b)| a == b).count();
-    let back = golden.iter().skip(front).rev().zip(got.iter().skip(front).rev()).take_while(|(a, b)| a == b).count();
+    let (front, back) = unchanged(&golden, &got);
     let middle = |sign: char, rows: &[String]| -> String {
         let until = rows.len().saturating_sub(back);
         rows.iter().enumerate().take(until).skip(front).flat_map(|(at, row)| [format!("{sign}{}: {row}", at.saturating_add(1)), "\n".to_owned()]).collect()

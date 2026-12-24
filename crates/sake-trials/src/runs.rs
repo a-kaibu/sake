@@ -15,7 +15,7 @@ use sake_trials::plan;
 use sake_trials::stage::{self, Reached};
 use sake_trials::table::{self, Trial};
 
-use crate::host::{at, fresh, read, remove, run, summarize, walk, write};
+use sake_guestbuild::tool::{at, fresh, output, read, remove, tell, walk, write};
 use crate::store::Store;
 use crate::{BENCH, SCENES, TRIALS, baseline};
 
@@ -73,7 +73,7 @@ impl Library {
     fn copy(&self, trial: &Trial, kind: &str) -> Result<PathBuf, String> {
         let work = Path::new(COPIES).join(format!("{}.{kind}", trial.sha));
         fresh(&work)?;
-        run(Command::new("cp").arg("-a").arg(Path::new(GAMES).join(&trial.sha).join(".")).arg(&work))?;
+        output(Command::new("cp").arg("-a").arg(Path::new(GAMES).join(&trial.sha).join(".")).arg(&work))?;
         if let Some(kept) = self.installs.get(&trial.sha) {
             install(&work, kept)?;
         }
@@ -167,7 +167,7 @@ fn logged(command: &mut Command, log: &Path) -> Result<std::process::ExitStatus,
 
 /// `sake prof <command> <record>` の出力を `out` に置き、返す。
 fn told(command: &str, record: &Path, out: &Path) -> Result<String, String> {
-    let bytes = run(Command::new(SAKE).args(["prof", command]).arg(record))?;
+    let bytes = output(Command::new(SAKE).args(["prof", command]).arg(record))?;
     let text = String::from_utf8(bytes).map_err(|_| format!("sake prof {command} の出力が UTF-8 でない"))?;
     write(out, &text)?;
     Ok(text)
@@ -211,7 +211,7 @@ pub fn bench(trials: &[&Trial], update: bool) -> Result<bool, String> {
             eprintln!("FAIL      {told} の数が基準と違う (互換や速さが変わったなら --update で書き直す):\n            {}", problems.join("\n            "));
         }
     }
-    summarize(&format!("## 体験版の継続ベンチ\n\n| 体験版 | エンジン | 年 | 終わり方 | 命令 | 画面 | まだ無い関数 | 秒 |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n{rows}"))?;
+    tell("GITHUB_STEP_SUMMARY", &format!("## 体験版の継続ベンチ\n\n| 体験版 | エンジン | 年 | 終わり方 | 命令 | 画面 | まだ無い関数 | 秒 |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n{rows}"))?;
     Ok(fine)
 }
 
@@ -316,7 +316,7 @@ pub fn stages(all: &[Trial], trials: &[&Trial], update: bool) -> Result<bool, St
         fine &= verdict.is_ok();
         rows.push_str(&format!("| {} | {} | {} |\n", trial.engine, stage.name(), told.replace('|', "\\|")));
     }
-    summarize(&format!("| エンジン | 段 | 台帳との比べ |\n| --- | --- | --- |\n{rows}"))?;
+    tell("GITHUB_STEP_SUMMARY", &format!("| エンジン | 段 | 台帳との比べ |\n| --- | --- | --- |\n{rows}"))?;
     Ok(fine)
 }
 
@@ -332,7 +332,7 @@ pub fn store(trials: &[Trial]) -> Result<bool, String> {
             println!("ok        {} は置き場にある", trial.sha);
             continue;
         }
-        let fetched = run(Command::new(SAKE).args(["prof", "fetch", &trial.sha, "--cache", "target/mirror"]))?;
+        let fetched = output(Command::new(SAKE).args(["prof", "fetch", &trial.sha, "--cache", "target/mirror"]))?;
         let fetched = String::from_utf8(fetched).map_err(|_| "展開した所の名前が UTF-8 でない")?;
         // 一行目が展開したディレクトリ。続く行は実行ファイルの一覧。
         let dir = Path::new(fetched.lines().next().ok_or("展開した所が分からない")?);
@@ -349,7 +349,7 @@ pub fn store(trials: &[Trial]) -> Result<bool, String> {
         return Ok(true);
     }
     eprintln!("FAIL      {TRIALS} の layer の欄に書いてコミットする:\n{pushed}");
-    summarize(&format!("## {TRIALS} に書く層のダイジェスト\n\n```\n{pushed}```\n"))?;
+    tell("GITHUB_STEP_SUMMARY", &format!("## {TRIALS} に書く層のダイジェスト\n\n```\n{pushed}```\n"))?;
     Ok(false)
 }
 
@@ -359,7 +359,7 @@ mod tests {
     use std::fs;
 
     use super::{install, is_untouched};
-    use crate::host::walk;
+    use sake_guestbuild::tool::walk;
 
     #[test]
     fn only_the_installed_files_remain() {

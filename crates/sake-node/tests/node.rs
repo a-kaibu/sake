@@ -4,7 +4,7 @@
 //! 確かめる。
 //!
 //! sake_node.wasm は試験が今のソースから作り直す (`cargo build -p sake-node --target wasm32-unknown-unknown --release`。
-//! scripts/ci/test.sh が先に作っていれば何もしない)。変異試験 (cargo-mutants) は変えたソースの写しで試験を走らせるので、
+//! `sake-ci test` が先に作っていれば何もしない)。変異試験 (cargo-mutants) は変えたソースの写しで試験を走らせるので、
 //! 試験が作らないと変異を入れる前の wasm を動かしてしまい、sake-node の変異を捕まえられない。
 
 #[cfg(test)]

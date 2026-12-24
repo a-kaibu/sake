@@ -71,7 +71,8 @@ static int group_of(char c) {
     }
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の C (CBMC)。長さ 4 までの任意の開き方を、測った字の組の決まりと比べる。文字の符号化の名前 (ccs=) を除く。 */
+/* cbmc::proof unwind(7) */
 void msvcrt_open_mode(void) {
     char mode[5];
     size_t length = nondet_size();

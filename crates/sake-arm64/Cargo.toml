@@ -12,7 +12,7 @@ description = "Arm64 (AArch64、EL0) の命令の意味定義と参照実行器�
 flux-rs.workspace = true
 sake-isa.workspace = true
 
-# cargo flux で検査する (scripts/ci/flux.sh)。整数の型の範囲を知り、全ての算術の桁あふれを確かめる。
+# cargo flux で検査する (`sake-ci flux`)。整数の型の範囲を知り、全ての算術の桁あふれを確かめる。
 [package.metadata.flux]
 enabled = true
 check-overflow = "strict"

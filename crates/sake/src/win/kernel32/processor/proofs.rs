@@ -4,6 +4,7 @@
 
 use super::{Feature, View, Wow64Target, bit, level_and_revision, present, view_fields, wow64_answer};
 
+/// 範囲: present の全 u32 の番号と bit の全ての語と位置。CPU に依らない番号 9・11・12・23 と 64 以上の答え。
 #[kani::proof]
 #[kani::unwind(2)]
 fn processor_feature_rules() {
@@ -20,6 +21,7 @@ fn processor_feature_rules() {
     assert_eq!(bit(value, at), at < 32 && (value >> (at & 31)) & 1 == 1);
 }
 
+/// 範囲: level_and_revision の全 u32 の CPUID 署名。系列とモデル・ステッピングの組み立て。
 #[kani::proof]
 #[kani::unwind(1)]
 fn processor_level_revision() {

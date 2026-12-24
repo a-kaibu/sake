@@ -1,4 +1,4 @@
-//! GDI の描画先の Kani ハーネス。対象関数と入力範囲は docs/proofs.tsv。
+//! GDI の描画先の Kani ハーネス。
 
 use crate::win::Reply;
 use crate::win::gdi32::{Device, Format, Hgdi, Spare};

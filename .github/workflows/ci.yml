@@ -34,7 +34,7 @@ env:
 
 jobs:
   scope:
-    # この変更で要るジョブ (scripts/ci/affected.py)。lint と clippy は、下書きの PR のほかはいつも始め、中で変えた所だけを選ぶ。
+    # この変更で要るジョブ (`sake-ci scope`)。lint と clippy は、下書きの PR のほかはいつも始め、中で変えた所だけを選ぶ。
     name: scope
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
@@ -44,8 +44,9 @@ jobs:
       actions: read
       pull-requests: read
     outputs:
-      ready: ${{ steps.ready.outputs.ready }}
-      checked: ${{ steps.ready.outputs.checked }}
+      base: ${{ steps.jobs.outputs.base }}
+      ready: ${{ steps.jobs.outputs.ready }}
+      checked: ${{ steps.jobs.outputs.checked }}
       test: ${{ steps.jobs.outputs.test }}
       windows: ${{ steps.jobs.outputs.windows }}
       sake-windows: ${{ steps.jobs.outputs.sake-windows }}
@@ -66,31 +67,25 @@ jobs:
       wasm: ${{ steps.jobs.outputs.wasm }}
       shipped: ${{ steps.jobs.outputs.shipped }}
       arm64: ${{ steps.jobs.outputs.arm64 }}
+      native-guests: ${{ steps.jobs.outputs.native-guests }}
+      hosted-guests: ${{ steps.jobs.outputs.hosted-guests }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
-      - name: 変更の起点
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: scripts/ci/check-base.sh
-      - name: どの試験と証明がどの関数を通るかの表 (毎朝の run が作る)
+      - name: どの試験がどの関数を通るかの表 (毎朝の run が作る)
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: target/maps
           key: maps-${{ github.run_id }}
           restore-keys: maps-
-      - id: ready
+      - uses: ./.github/actions/tools
+      - id: jobs
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: scripts/ci/ready.sh
-      - id: jobs
-        run: |
-          python3 -B scripts/ci/affected.py jobs "$CHECK_BASE" > jobs.txt
-          cat jobs.txt >> "$GITHUB_OUTPUT"
-          cat jobs.txt
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: sake-ci scope
 
   lint:
     name: lint
@@ -105,43 +100,19 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
-      - name: 変更の起点
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: scripts/ci/check-base.sh
-      - name: 検査の選び方と、途中結果の引き継ぎの自己試験
-        run: python3 -B scripts/ci/test_affected.py && python3 -B scripts/ci/test_build_cache.py && python3 -B scripts/ci/test_cache_store.py
       - uses: ./.github/actions/rust
       - uses: ./.github/actions/apt
-      # 最後の main の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
-      - name: ビルドの途中結果
-        if: env.CHECK_BASE != ''
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: ./.github/actions/tools
+      - uses: ./.github/actions/restore
         with:
-          path: |
-            target
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: target-lint-${{ github.run_id }}
-          restore-keys: target-lint-
-      - run: python3 -B scripts/ci/build_cache.py fresh
+          name: lint
+          base: ${{ needs.scope.outputs.base }}
       - name: sake-lint (リポジトリに違反が無いことと、規則の自己試験)
         run: cargo test --locked -p sake-lint
-      - name: 残さない試験の実行ファイルを消す
+      - uses: ./.github/actions/keep
         if: "!cancelled() && github.ref == 'refs/heads/main'"
-        run: python3 -B scripts/ci/build_cache.py trim
-      - name: ビルドの途中結果を残す (main の run だけ。PR はこれを引き継ぐ)
-        if: "!cancelled() && github.ref == 'refs/heads/main'"
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: |
-            target
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: target-lint-${{ github.run_id }}
+          name: lint
 
   clippy:
     # リンターとは作るものが重ならない (検査だけの .rmeta) ので、並べて走らせる。
@@ -157,53 +128,34 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
-      - name: 変更の起点
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: scripts/ci/check-base.sh
       - uses: ./.github/actions/rust
       - uses: ./.github/actions/apt
-      # 最後の main の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
-      - name: ビルドの途中結果
-        if: env.CHECK_BASE != ''
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: ./.github/actions/tools
+      - uses: ./.github/actions/restore
         with:
-          path: |
-            target
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: target-clippy-${{ github.run_id }}
-          restore-keys: target-clippy-
-      - run: python3 -B scripts/ci/build_cache.py fresh
+          name: clippy
+          base: ${{ needs.scope.outputs.base }}
       - name: clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: clippy (ワークスペースの外の検査と fuzz。clippy.toml の禁止を全ての Rust に当てる)
-        # CHECK_BASE があれば変えたものだけ。
+        # 変更の起点があれば、変えたものだけ。
+        env:
+          BASE: ${{ needs.scope.outputs.base }}
         run: |
           for dir in checks/arm64-oracle checks/x86-oracle checks/testfloat checks/sst checks/win32-types fuzz; do
-            if [ -z "$CHECK_BASE" ] || ! git diff --quiet "$CHECK_BASE" HEAD -- rust-toolchain.toml clippy.toml "$dir/*.rs" "$dir/*.toml"; then
+            if [ -z "$BASE" ] || ! git diff --quiet "$BASE" HEAD -- rust-toolchain.toml clippy.toml "$dir/*.rs" "$dir/*.toml"; then
               (cd "$dir" && cargo clippy --all-targets --locked -- -D warnings)
             fi
           done
-      - name: 残さない試験の実行ファイルを消す
+      - uses: ./.github/actions/keep
         if: "!cancelled() && github.ref == 'refs/heads/main'"
-        run: python3 -B scripts/ci/build_cache.py trim host
-      - name: ビルドの途中結果を残す (main の run だけ。PR はこれを引き継ぐ)
-        if: "!cancelled() && github.ref == 'refs/heads/main'"
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: |
-            target
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: target-clippy-${{ github.run_id }}
+          name: clippy
+          host: true
 
   test:
     # リンター以外の試験。どの組も同じ crate を作るので、多くの PR は一つのジョブで一度だけビルドする。選んだ試験が多いときだけ、いくつかの
-    # runner に分ける (scripts/ci/affected.py の TESTS_PER_JOB)。組の付いた名前 (`test (0/1)`) は GitHub が付ける。
+    # runner に分ける (crates/sake-ci/src/jobs.rs の TESTS_PER_JOB)。組の付いた名前 (`test (1)`) は GitHub が付ける。
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true' && needs.scope.outputs.test == 'true'
     runs-on: ubuntu-24.04
@@ -219,27 +171,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
-      - name: 変更の起点
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: scripts/ci/check-base.sh
       - uses: ./.github/actions/rust
       - uses: ./.github/actions/test-tools
-      # 最後の main の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
-      - name: ビルドの途中結果
-        if: env.CHECK_BASE != ''
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: ./.github/actions/tools
+      - uses: ./.github/actions/restore
         with:
-          path: |
-            target
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: target-test-${{ github.run_id }}
-          restore-keys: target-test-
-      - run: python3 -B scripts/ci/build_cache.py fresh
-      - name: どの試験と証明がどの関数を通るかの表 (毎朝の run が作る)
+          name: test
+          base: ${{ needs.scope.outputs.base }}
+      - name: どの試験がどの関数を通るかの表 (毎朝の run が作る)
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: target/maps
@@ -249,22 +188,13 @@ jobs:
         run: node --version && rustup target add wasm32-unknown-unknown
       - name: ビルドと試験
         env:
-          TEST_SHARE: ${{ matrix.share }}
-        run: scripts/ci/test.sh
-      # どの組も同じものを作るので、初めの組だけが残す。
-      - name: 残さない試験の実行ファイルを消す
-        if: "!cancelled() && github.ref == 'refs/heads/main' && startsWith(matrix.share, '0/')"
-        run: python3 -B scripts/ci/build_cache.py trim host
-      - name: ビルドの途中結果を残す (main の run だけ。PR はこれを引き継ぐ)
-        if: "!cancelled() && github.ref == 'refs/heads/main' && startsWith(matrix.share, '0/')"
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+          BASE: ${{ needs.scope.outputs.base }}
+        run: sake-ci test "$BASE" ${{ matrix.share }}/${{ strategy.job-total }}
+      - uses: ./.github/actions/keep
+        if: "!cancelled() && github.ref == 'refs/heads/main' && matrix.share == 1"
         with:
-          path: |
-            target
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: target-test-${{ github.run_id }}
+          name: test
+          host: true
 
   bench:
     # 性能のゲート (docs/bench.json の基準と docs/memory-budget.json の記憶の予算)。
@@ -314,7 +244,7 @@ jobs:
     # 実ゲームの体験版 (docs/trials.tsv) の継続ベンチ (仮想の時計で動かした数を docs/trial-bench と照らす) と
     # プロファイル (成果物 trials)、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。体験版は
     # GitHub Packages からだけ取る (crates/sake-trials)。PR は、基準か台本を変えた体験版だけを動かし、照合は固定した版か照らし方を変えたときだけ
-    # 動かす (scripts/ci/affected.py。全ては毎朝の run)。
+    # 動かす (`sake-ci scope`。全ては毎朝の run)。
     name: trials
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && (needs.scope.outputs.trials == 'true' || needs.scope.outputs.kikizake == 'true' || needs.scope.outputs.stages == 'true')
@@ -472,45 +402,24 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
-      - name: 変更の起点
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: scripts/ci/check-base.sh
       - uses: ./.github/actions/rust
       - uses: ./.github/actions/apt
-      # 最後の毎朝の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
-      - name: ビルドの途中結果
-        if: env.CHECK_BASE != ''
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: ./.github/actions/tools
+      - uses: ./.github/actions/restore
         with:
-          path: |
-            target
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: target-arm64-${{ github.run_id }}
-          restore-keys: target-arm64-
-      - run: python3 -B scripts/ci/build_cache.py fresh
+          name: arm64
+          base: ${{ needs.scope.outputs.base }}
       - name: 本物の Arm の Linux との照合
-        run: scripts/ci/arm64-linux.sh
-      - name: 残さない試験の実行ファイルを消す
-        if: "!cancelled() && github.ref == 'refs/heads/main' && env.CHECK_BASE == ''"
-        run: python3 -B scripts/ci/build_cache.py trim
-      - name: ビルドの途中結果を残す (毎朝の run だけ。他の run はこれを引き継ぐ)
-        if: "!cancelled() && github.ref == 'refs/heads/main' && env.CHECK_BASE == ''"
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        run: rustup target add aarch64-unknown-linux-musl && cargo test --locked -p sake-linux --test arm64 --test files
+      - uses: ./.github/actions/keep
+        if: "!cancelled() && github.ref == 'refs/heads/main' && needs.scope.outputs.base == ''"
         with:
-          path: |
-            target
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: target-arm64-${{ github.run_id }}
+          name: arm64
 
   kani-main:
     # main の run が、PR の引き継ぐ Kani の道具と、証明の前のコンパイルの途中結果を残す。証明は PR と毎朝の run が解く。
     name: kani-main
+    needs: scope
     if: github.event.action != 'closed' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -521,68 +430,22 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
-      - name: 変更の起点
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: scripts/ci/check-base.sh
-      - id: tool
-        run: scripts/ci/kani-install.sh key >> "$GITHUB_OUTPUT"
-      - id: kept
-        name: Kani
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: ./.github/actions/tools
+      - uses: ./.github/actions/kani
+      - uses: ./.github/actions/restore
         with:
-          path: |
-            ~/.kani
-            ~/.rustup/toolchains/nightly-*
-            ~/.cargo/bin/kani
-            ~/.cargo/bin/cargo-kani
-          key: ${{ steps.tool.outputs.key }}
-      - if: steps.kept.outputs.cache-hit != 'true'
-        uses: ./.github/actions/rust
-      - name: Kani を入れる
-        run: scripts/ci/kani-install.sh
-      - if: steps.kept.outputs.cache-hit != 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            ~/.kani
-            ~/.rustup/toolchains/nightly-*
-            ~/.cargo/bin/kani
-            ~/.cargo/bin/cargo-kani
-          key: ${{ steps.tool.outputs.key }}
-      # 最後の main の run の途中結果から、変えた crate だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
-      - name: ビルドの途中結果
-        if: env.CHECK_BASE != ''
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            target
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: target-kani-${{ github.run_id }}
-          restore-keys: target-kani-
-      - run: python3 -B scripts/ci/build_cache.py fresh
+          name: kani
+          base: ${{ needs.scope.outputs.base }}
       - name: 証明の前のコンパイル
-        run: python3 -B scripts/ci/kani.py build
-      - name: 残さない試験の実行ファイルを消す
+        run: sake-ci kani-build
+      - uses: ./.github/actions/keep
         if: "!cancelled() && github.ref == 'refs/heads/main'"
-        run: python3 -B scripts/ci/build_cache.py trim
-      - name: ビルドの途中結果を残す (main の run だけ。PR の kani はこれを引き継ぐ)
-        if: "!cancelled() && github.ref == 'refs/heads/main'"
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: |
-            target
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: target-kani-${{ github.run_id }}
+          name: kani
 
   kani:
-    # 選んだ証明 (docs/proofs.tsv) を crate ごとに一度のコンパイルで、並べて解く (scripts/ci/kani.py)。毎朝の全ての証明は、いくつかの
-    # runner に分ける。組の付いた名前 (`kani (0/3)`) は GitHub が付ける。
+    # 選んだ証明を crate ごとに一度のコンパイルで、並べて解く (`sake-ci kani`)。毎朝の全ての証明は、いくつかの
+    # runner に分ける。組の付いた名前 (`kani (1)`) は GitHub が付ける。
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.kani == 'true'
     runs-on: ubuntu-24.04
@@ -598,129 +461,22 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
-      - name: 変更の起点
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: scripts/ci/check-base.sh
-      - name: 照合の自己試験
-        run: python3 -B scripts/ci/test_kani.py
-      - id: tool
-        run: scripts/ci/kani-install.sh key >> "$GITHUB_OUTPUT"
-      - id: kept
-        name: Kani (main の run の kani-main が残す)
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: ./.github/actions/tools
+      - uses: ./.github/actions/kani
+      - uses: ./.github/actions/restore
         with:
-          path: |
-            ~/.kani
-            ~/.rustup/toolchains/nightly-*
-            ~/.cargo/bin/kani
-            ~/.cargo/bin/cargo-kani
-          key: ${{ steps.tool.outputs.key }}
-      - if: steps.kept.outputs.cache-hit != 'true'
-        uses: ./.github/actions/rust
-      - name: Kani を入れる
-        run: scripts/ci/kani-install.sh
-      # 最後の main の run の途中結果から、変えた crate だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
-      - name: ビルドの途中結果
-        if: env.CHECK_BASE != ''
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            target
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: target-kani-${{ github.run_id }}
-          restore-keys: target-kani-
-      - run: python3 -B scripts/ci/build_cache.py fresh
-      - name: どの試験と証明がどの関数を通るかの表 (毎朝の run が作る)
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: target/maps
-          key: maps-${{ github.run_id }}
-          restore-keys: maps-
+          name: kani
+          base: ${{ needs.scope.outputs.base }}
       - name: kani
         env:
-          KANI_SHARE: ${{ matrix.share }}
-        run: python3 -B scripts/ci/kani.py "$CHECK_BASE"
-
-  flux-main:
-    # main の run の篩型の検査。PR の引き継ぐ途中結果と、キャッシュに無ければ Flux の道具 (ソースから作ると約 3 分半) を残す。PR の run の
-    # 残すものは他の PR から見えない。
-    name: flux-main
-    if: github.event.action != 'closed' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
-      - name: 変更の起点
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: scripts/ci/check-base.sh
-      - id: tool
-        run: scripts/ci/flux-tool.sh key >> "$GITHUB_OUTPUT"
-      - id: kept
-        name: Flux
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            ~/.flux
-            ~/.rustup/toolchains/nightly-*
-          key: ${{ steps.tool.outputs.key }}
-      - uses: ./.github/actions/rust
-      - if: steps.kept.outputs.cache-hit != 'true'
-        run: scripts/ci/flux-tool.sh
-      - if: steps.kept.outputs.cache-hit != 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            ~/.flux
-            ~/.rustup/toolchains/nightly-*
-          key: ${{ steps.tool.outputs.key }}
-      # 最後の main の run の途中結果から、変えた crate だけを検査し直す (scripts/ci/build_cache.py)。毎朝の run は一から検査する。
-      - name: 検査の途中結果
-        if: env.CHECK_BASE != ''
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            target
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: target-flux-${{ github.run_id }}
-          restore-keys: target-flux-
-      - run: python3 -B scripts/ci/build_cache.py fresh
-      - name: flux
-        # 検査器自身が停止したときにも、検査中の関数名をログに残す。遅い関数も crate ごとに 5 つ残る。
-        env:
-          FLUXFLAGS: -Fcatch-bugs=yes -Ftimings=yes
-        run: scripts/ci/flux.sh
-      - name: 残さない試験の実行ファイルを消す
-        if: "!cancelled() && github.ref == 'refs/heads/main'"
-        run: python3 -B scripts/ci/build_cache.py trim
-      - name: 検査の途中結果を残す (main の run だけ。PR の flux はこれを引き継ぐ)
-        if: "!cancelled() && github.ref == 'refs/heads/main'"
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            target
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: target-flux-${{ github.run_id }}
+          BASE: ${{ needs.scope.outputs.base }}
+        run: sake-ci kani "$BASE" ${{ matrix.share }}/${{ strategy.job-total }}
 
   flux:
-    # main では flux-main が同じ検査をする。
+    # 篩型の検査。main の run はいつも走らせ、PR の引き継ぐ検査の途中結果と、Flux の道具を残す (PR の run の残すものは他の PR から見えない)。
     name: flux
     needs: scope
-    if: github.event.action != 'closed' && github.ref != 'refs/heads/main' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.flux == 'true'
+    if: github.event.action != 'closed' && (github.ref == 'refs/heads/main' || (needs.scope.outputs.ready == 'true' && needs.scope.outputs.flux == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -730,44 +486,28 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
-      - name: 変更の起点
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: scripts/ci/check-base.sh
-      - id: tool
-        run: scripts/ci/flux-tool.sh key >> "$GITHUB_OUTPUT"
-      - name: Flux (main の run の flux-main が残す)
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            ~/.flux
-            ~/.rustup/toolchains/nightly-*
-          key: ${{ steps.tool.outputs.key }}
       - uses: ./.github/actions/rust
-      # 最後の main の run の途中結果から、変えた crate だけを検査し直す (scripts/ci/build_cache.py)。毎朝の run は一から検査する。
-      - name: 検査の途中結果
-        if: env.CHECK_BASE != ''
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: ./.github/actions/flux
+      - uses: ./.github/actions/tools
+      - uses: ./.github/actions/restore
         with:
-          path: |
-            target
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: target-flux-${{ github.run_id }}
-          restore-keys: target-flux-
-      - run: python3 -B scripts/ci/build_cache.py fresh
+          name: flux
+          base: ${{ needs.scope.outputs.base }}
       - name: flux
         # 検査器自身が停止したときにも、検査中の関数名をログに残す。遅い関数も crate ごとに 5 つ残る。
         env:
           FLUXFLAGS: -Fcatch-bugs=yes -Ftimings=yes
-        run: scripts/ci/flux.sh
+          BASE: ${{ needs.scope.outputs.base }}
+        run: sake-ci flux "$BASE"
+      - uses: ./.github/actions/keep
+        if: "!cancelled() && github.ref == 'refs/heads/main'"
+        with:
+          name: flux
 
   wasm:
     # Chrome で動かす製品 (sake-node の wasm32) を検査し、main の push では配る設定のまま作る。他のジョブはこの機械の sake だけを作るので、wasm32
     # だけの源と、wasm32 のコンパイラだけが止まる計算 (PR 222 のアルファの試験の表) を見つけられない。最適化の設定が違うと止まる形が変わるので、
-    # 配るビルドは途中結果を crate ごとに使い、増分ビルドの設定は渡さない (build_cache.py fresh shipped)。その 70 秒は PR では待たず、作り方
+    # 配るビルドは途中結果を crate ごとに使い、増分ビルドの設定は渡さない (restore の shipped)。その 70 秒は PR では待たず、作り方
     # (ツールチェーンか最適化の設定か、このジョブ) を変えた PR だけが作る。途中結果を残すのは main の run だけ。
     name: wasm
     needs: scope
@@ -781,45 +521,24 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
-      - name: 変更の起点
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: scripts/ci/check-base.sh
       - uses: ./.github/actions/rust
       - uses: ./.github/actions/apt
-      # 最後の main の run の途中結果から、変えた crate だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
-      - name: ビルドの途中結果
-        if: env.CHECK_BASE != ''
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: ./.github/actions/tools
+      - uses: ./.github/actions/restore
         with:
-          path: |
-            target
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: target-wasm-${{ github.run_id }}
-          restore-keys: target-wasm-
-      - run: python3 -B scripts/ci/build_cache.py fresh shipped
+          name: wasm
+          base: ${{ needs.scope.outputs.base }}
+          shipped: true
       - run: rustup target add wasm32-unknown-unknown
       - name: sake-node の wasm32 の検査と clippy (ワークスペースの clippy はこの機械の部分だけを見る)
         run: CARGO_INCREMENTAL=1 CARGO_PROFILE_DEV_DEBUG=0 cargo clippy -p sake-node --target wasm32-unknown-unknown --locked -- -D warnings
       - name: sake-node の wasm32 の release
         if: github.event_name != 'pull_request' || needs.scope.outputs.shipped == 'true'
         run: cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
-      - name: 古い写しを消す
+      - uses: ./.github/actions/keep
         if: "!cancelled() && github.ref == 'refs/heads/main'"
-        run: python3 -B scripts/ci/build_cache.py trim
-      - name: ビルドの途中結果を残す (main の run だけ。PR はこれを引き継ぐ)
-        if: "!cancelled() && github.ref == 'refs/heads/main'"
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: |
-            target
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: target-wasm-${{ github.run_id }}
+          name: wasm
 
   windows:
     # Windows 実機で guest/*.golden を確かめる。ゲストを作って動かす道具 (native-guest) は main の run の残したものを使い、変えた
@@ -834,8 +553,6 @@ jobs:
     timeout-minutes: 30
     env:
       SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
-      # 既定の Windows の Python は標準出力を 1252 で書き、日本語の行で落ちる。
-      PYTHONUTF8: "1"
     defaults:
       run:
         shell: bash
@@ -843,11 +560,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
-      - name: 変更の起点
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: scripts/ci/check-base.sh
       # Windows の C: はネットワーク越しの遅いディスク、D: は VM 直結の速いディスク (作業領域と RUNNER_TEMP は D:)。
       # ツールチェーンと cargo のキャッシュと一時ファイルの既定は C: なので D: に移す。CARGO_HOME\bin に rustup が無いので、
       # rustup の自己更新は切る。target も先に作る: cargo は自分で作った target に NOT_CONTENT_INDEXED の属性を
@@ -867,15 +579,11 @@ jobs:
             echo "TMP=$root\\tmp"
           } >> "$GITHUB_ENV"
           RUSTUP_HOME="$root\\rustup" rustup set auto-self-update disable
-      # 最後の main の run の作ったゲストと道具から、変えたゲストだけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
-      - name: ビルドの途中結果
-        if: env.CHECK_BASE != ''
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: ./.github/actions/tools
+      - uses: ./.github/actions/restore
         with:
-          path: target
-          key: target-windows-${{ github.run_id }}
-          restore-keys: target-windows-
-      - run: python -B scripts/ci/build_cache.py fresh
+          name: windows
+          base: ${{ needs.scope.outputs.base }}
       - uses: ./.github/actions/windows-machine
       - name: 実機比較の環境を記録
         shell: pwsh
@@ -885,33 +593,14 @@ jobs:
           Get-CimInstance Win32_OperatingSystem | Select-Object Caption, BuildNumber
           Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate
           Get-CimInstance Win32_SoundDevice | Select-Object Name, Status
-      # 道具は源のハッシュの名前で target/ に置き、main の run が残す。源を変えない PR は、Rust のツールチェーンも途中結果も要らない (取り寄せと戻しに
-      # 40 秒かかっていた)。前の源の道具は二度と使わない。
-      - name: ゲストを作って動かす道具 (native-guest)
-        run: |
-          key=$(git rev-parse HEAD:crates/sake-guestbuild HEAD:rust-toolchain.toml | git hash-object --stdin)
-          tool="target/native-guest/$key.exe"
-          if [ ! -x "$tool" ]; then
-            rustup show active-toolchain || rustup toolchain install
-            cargo build --locked -p sake-guestbuild --bin native-guest --target-dir "$RUNNER_TEMP/native-guest-build"
-            rm -rf target/native-guest
-            mkdir -p target/native-guest
-            cp "$RUNNER_TEMP/native-guest-build/debug/native-guest.exe" "$tool"
-          fi
-          echo "NATIVE_GUEST=$tool" >> "$GITHUB_ENV"
       - name: 実機の比較 (guest/*.golden)
-        run: |
-          read -ra chosen <<< "$(python -B scripts/ci/affected.py windows native "$CHECK_BASE")"
-          "$NATIVE_GUEST" windows windows-2025 "${chosen[@]}"
-      - name: 残さない試験の実行ファイルを消す
+        env:
+          CHOSEN: ${{ needs.scope.outputs.native-guests }}
+        run: read -ra chosen <<< "$CHOSEN" && native-guest windows windows-2025 "${chosen[@]}"
+      - uses: ./.github/actions/keep
         if: "!cancelled() && github.ref == 'refs/heads/main'"
-        run: python -B scripts/ci/build_cache.py trim
-      - name: ビルドの途中結果を残す (main の run だけ。PR はこれを引き継ぐ)
-        if: "!cancelled() && github.ref == 'refs/heads/main'"
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: target
-          key: target-windows-${{ github.run_id }}
+          name: windows
 
   sake-windows:
     # sake の実ホストを Windows で動かし、実機の記録と比べる。実ホストを変えた変更と毎朝だけが動かす。途中結果は毎朝の run が残す:
@@ -926,8 +615,6 @@ jobs:
     timeout-minutes: 30
     env:
       SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
-      # 既定の Windows の Python は標準出力を 1252 で書き、日本語の行で落ちる。
-      PYTHONUTF8: "1"
     defaults:
       run:
         shell: bash
@@ -935,11 +622,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
-      - name: 変更の起点
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: scripts/ci/check-base.sh
       # Windows の C: はネットワーク越しの遅いディスク、D: は VM 直結の速いディスク (作業領域と RUNNER_TEMP は D:)。
       # ツールチェーンと cargo のキャッシュと一時ファイルの既定は C: なので D: に移す。CARGO_HOME\bin に rustup が無いので、
       # rustup の自己更新は切る。target も先に作る: cargo は自分で作った target に NOT_CONTENT_INDEXED の属性を
@@ -960,38 +642,24 @@ jobs:
           } >> "$GITHUB_ENV"
           RUSTUP_HOME="$root\\rustup" rustup set auto-self-update disable
       - run: rustup show active-toolchain || rustup toolchain install
-      # 最後の毎朝の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
-      - name: ビルドの途中結果
-        if: env.CHECK_BASE != ''
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: ./.github/actions/tools
+      - uses: ./.github/actions/restore
         with:
-          path: |
-            target
-            ${{ runner.temp }}/cargo/registry/index
-            ${{ runner.temp }}/cargo/registry/cache
-            ${{ runner.temp }}/cargo/git/db
-          key: target-sake-windows-${{ github.run_id }}
-          restore-keys: target-sake-windows-
-      - run: python -B scripts/ci/build_cache.py fresh
+          name: sake-windows
+          base: ${{ needs.scope.outputs.base }}
+          cargo: ${{ runner.temp }}/cargo
       - name: sake の実ホストの比較 (guest/*.golden)
         # crate の中の LTO は、変えていない所の機械語まで作り直すので使わない。
         env:
           CARGO_PROFILE_RELEASE_LTO: "off"
+          CHOSEN: ${{ needs.scope.outputs.hosted-guests }}
         run: |
           scripts/ci/fonts.sh
           cargo build -q --locked --release -p sake-cli
-          read -ra chosen <<< "$(python -B scripts/ci/affected.py windows sake "$CHECK_BASE")"
-          cargo run -q --locked -p sake-guestbuild --bin native-guest -- sake "${chosen[@]}"
-      - name: 残さない試験の実行ファイルを消す
-        if: "!cancelled() && github.ref == 'refs/heads/main' && env.CHECK_BASE == ''"
-        run: python -B scripts/ci/build_cache.py trim
-      - name: ビルドの途中結果を残す (毎朝の run だけ。他の run はこれを引き継ぐ)
-        if: "!cancelled() && github.ref == 'refs/heads/main' && env.CHECK_BASE == ''"
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+          read -ra chosen <<< "$CHOSEN"
+          native-guest sake "${chosen[@]}"
+      - uses: ./.github/actions/keep
+        if: "!cancelled() && github.ref == 'refs/heads/main' && needs.scope.outputs.base == ''"
         with:
-          path: |
-            target
-            ${{ runner.temp }}/cargo/registry/index
-            ${{ runner.temp }}/cargo/registry/cache
-            ${{ runner.temp }}/cargo/git/db
-          key: target-sake-windows-${{ github.run_id }}
+          name: sake-windows
+          cargo: ${{ runner.temp }}/cargo

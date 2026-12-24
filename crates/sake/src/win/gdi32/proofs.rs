@@ -1,4 +1,4 @@
-//! GDI 実装の Kani ハーネス。API 全体でなく、対象関数と入力範囲は docs/proofs.tsv。
+//! GDI 実装の Kani ハーネス。API 全体でなく、対象の関数だけを確かめる。
 
 /// kikizake GDI.ROP3.TRUTH。任意のビット位置に他のビットが影響しないことも調べる。
 #[kani::proof]

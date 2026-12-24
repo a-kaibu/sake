@@ -4,6 +4,7 @@ use crate::win::cases::CrtCase;
 use super::unsupported_pair;
 use crate::end::{Broken, End, Unsupported};
 
+/// 範囲: CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 #[kani::proof]
 #[kani::unwind(96)]
 fn crt_read_unsupported_matches_the_exact_pair() {

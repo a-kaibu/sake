@@ -1,6 +1,6 @@
 //! クリティカルセクションの Kani ハーネス: 待つ・起こす口 (sake の SectionWait・SectionWake) と、
-//! InitializeCriticalSectionAndSpinCount が SpinCount に置く値 (`given_spin`)。対象関数と入力範囲は
-//! docs/proofs.tsv。構造体の他の欄と Windows 実機との照合は guest/spincount.c の縦断試験。
+//! InitializeCriticalSectionAndSpinCount が SpinCount に置く値 (`given_spin`)。
+//! 構造体の他の欄と Windows 実機との照合は guest/spincount.c の縦断試験。
 
 use super::shape::{RECORDS, Shape};
 use super::{DEFAULT_SPIN, ExInit, SPIN_MASK, contended_spin, ex_request, given_spin, handed, unwaited, waiters};

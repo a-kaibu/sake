@@ -1,9 +1,8 @@
 /*
- * guest/crt/kernelbase.c の関数の証明 (CBMC。scripts/ci/kani.py が Kani に同梱の cbmc で一つずつ動かし、
- * docs/proofs.tsv が展開の上限と範囲を持つ)。ビルドする DLL と同じ本体を取り込み、スレッド環境 (TEB) と
+ * guest/crt/kernelbase.c の関数の証明 (CBMC。`sake-ci kani` が Kani に同梱の cbmc で一つずつ動かす)。ビルドする DLL と同じ本体を取り込み、スレッド環境 (TEB) と
  * 互換層の口 (SectionWait・SectionWake・TlsExpand・PeekMessageHost・CrtUnsupported) だけをここで置く。
  *
- * 証明の印: `/\* cbmc::proof *\/` の次の行が `void 名前(void) {`。
+ * 証明の印: `/\* cbmc::proof unwind(回る回数の上限) *\/` の次の行が `void 名前(void) {`。
  */
 #define SAKE_PROOF 1
 #include "../kernelbase.c"
@@ -145,7 +144,8 @@ static DWORD caller(void) {
     return me;
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の SetLastError・GetLastError (CBMC)。任意の 32 ビットのエラーコードと TEB の他の欄。TEB は 6 KiB の配列で置き、fs の読み書き (インラインアセンブリ) を除く。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_last_error(void) {
     DWORD code = nondet_dword();
     DWORD thread = nondet_dword();
@@ -158,7 +158,8 @@ void kernelbase_last_error(void) {
     __CPROVER_assert(GetCurrentThreadId() == thread && GetCurrentProcessId() == process, "他の欄を変えない");
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の GetCurrentThreadId・GetCurrentProcessId (CBMC)。任意の 32 ビットの ID と最後のエラー。fs の読み書きを除く。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_thread_ids(void) {
     DWORD thread = nondet_dword();
     DWORD process = nondet_dword();
@@ -172,7 +173,8 @@ void kernelbase_thread_ids(void) {
 }
 
 #ifndef _WIN64
-/* cbmc::proof */
+/* 範囲: kernelbase.c の GetTickCount・timeGetTime (CBMC)。スレッド環境に置いた任意の 32 ビットの値と最後のエラー。値を置く互換層 (show_clock) と fs の読み書きを除く。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_clock(void) {
     DWORD tick = nondet_dword();
     DWORD millis = nondet_dword();
@@ -190,7 +192,8 @@ void kernelbase_clock(void) {
 /* プロセス環境 (PEB) の初めの 16 バイト。 */
 static unsigned char process_env[16];
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の IsDebuggerPresent (CBMC)。PEB の BeingDebugged の任意の 1 バイトと任意の最後のエラー。fs の読み書きを除く。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_debugger_present(void) {
     unsigned char being_debugged = (unsigned char)nondet_dword();
     DWORD error = nondet_dword();
@@ -201,7 +204,8 @@ void kernelbase_debugger_present(void) {
     __CPROVER_assert(thread_env[FIELD(LAST_ERROR) / 4u] == error, "最後のエラーを変えない");
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の DebugBreak (CBMC)。任意の最後のエラー。int3 (インラインアセンブリ) の起こす例外は guest/kernmisc.c の縦断試験。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_debug_break(void) {
     DWORD error = nondet_dword();
     thread_env[TEB_LAST_ERROR / 4u] = error;
@@ -218,7 +222,8 @@ static BOOL choose_expansion(void) {
     return present;
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の TlsGetValue (CBMC)。任意の 32 ビットの番号、任意の値、追加の欄の有無、任意の最後のエラー。fs の読み書きを除く。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_tls_get_value(void) {
     DWORD index = nondet_dword();
     BOOL present = choose_expansion();
@@ -240,7 +245,8 @@ void kernelbase_tls_get_value(void) {
     }
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の TlsSetValue (CBMC)。任意の 32 ビットの番号と値、追加の欄の有無、TlsExpand の任意の答え。TlsExpand の中身 (Rust 側) と fs の読み書きを除く。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_tls_set_value(void) {
     DWORD index = nondet_dword();
     LPVOID value = (LPVOID)nondet_word();
@@ -265,7 +271,8 @@ void kernelbase_tls_set_value(void) {
     }
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の EnterCriticalSection (CBMC)。一貫した任意の RTL_CRITICAL_SECTION (待つ数 2^20 未満) と任意の呼ぶスレッド。他のスレッドが持つときは一度待ち、その間に持ち主が抜けて起こす。並行に動く他のスレッドの割り込みと fs の読み書きを除く。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_critsec_enter(void) {
     DWORD me = caller();
     CRITICAL_SECTION section = consistent_section();
@@ -292,7 +299,8 @@ void kernelbase_critsec_enter(void) {
     }
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の TryEnterCriticalSection (CBMC)。一貫した任意の RTL_CRITICAL_SECTION と任意の呼ぶスレッド。並行に動く他のスレッドと fs の読み書きを除く。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_critsec_try_enter(void) {
     DWORD me = caller();
     CRITICAL_SECTION section = consistent_section();
@@ -309,7 +317,8 @@ void kernelbase_critsec_try_enter(void) {
     }
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の LeaveCriticalSection (CBMC)。一貫した任意の RTL_CRITICAL_SECTION と任意の呼ぶスレッド (持っていないスレッドを含む)。並行に動く他のスレッドと fs の読み書きを除く。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_critsec_leave(void) {
     DWORD me = caller();
     CRITICAL_SECTION section = consistent_section();
@@ -334,7 +343,8 @@ void kernelbase_critsec_leave(void) {
 }
 
 #ifndef _WIN64
-/* cbmc::proof */
+/* 範囲: kernelbase.c の PeekMessageA (CBMC)。任意の hwnd・番号の範囲・旗・印・最後のエラー・MSG と PeekMessageHost の任意の答え。互換層の PeekMessageHost の中身 (Rust 側、ゲスト peekquiet と user_message_filter) と fs の読み書きを除く。 */
+/* cbmc::proof unwind(8) */
 void kernelbase_peek_message(void) {
     DWORD message[7];
     DWORD i;
@@ -477,7 +487,8 @@ static UINT_PTR held(UINT_PTR word, BOOL exclusive) {
     return exclusive ? word | RW_LOCKED : (word + RW_SHARE) | RW_LOCKED;
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の TryAcquireSRWLockExclusive・Shared (CBMC)。一貫した任意の語 (共有 2^20 未満) と任意の最後のエラー。並行に動く他のスレッドと fs の読み書きを除く。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_srw_try(void) {
     volatile UINT_PTR lock = consistent_lock();
     UINT_PTR before = lock;
@@ -492,7 +503,8 @@ void kernelbase_srw_try(void) {
     __CPROVER_assert(teb(FIELD(LAST_ERROR)) == error, "最後のエラーを変えない");
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の AcquireSRWLockExclusive・Shared (CBMC)。一貫した任意の語。入れなければ一度待ち、その間に持ち主が手放す。並行に動く他のスレッドの割り込みを除く。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_srw_acquire(void) {
     volatile UINT_PTR lock = consistent_lock();
     UINT_PTR before = lock;
@@ -515,7 +527,8 @@ void kernelbase_srw_acquire(void) {
     __CPROVER_assert(park_wakes == 0 && raise_calls == 0, "取るときは起こさない");
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の ReleaseSRWLockExclusive・Shared (CBMC)。取り方と合う一貫した任意の語と、誰も持っていない語。取り方の違う手放しは guest/srwlock.c の縦断試験、並行に動く他のスレッドを除く。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_srw_release(void) {
     volatile UINT_PTR lock = consistent_lock();
     UINT_PTR before = lock;
@@ -539,7 +552,8 @@ void kernelbase_srw_release(void) {
     __CPROVER_assert(park_wakes == 0 || (woken_address == &lock && woken_how == PARK_LOCK && woken_mark == RW_WAITED), "錠の起こし方で起こす");
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の SleepConditionVariableCS・SRW (CBMC)。任意の時間・旗・起こされたか・最後のエラー、一度入った待つスレッドの無いセクションか錠。並行に動く他のスレッドを除く。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_condition_sleep(void) {
     volatile UINT_PTR variable = nondet_int() ? CONDITION_WAITED : 0u;
     volatile UINT_PTR lock;
@@ -577,7 +591,8 @@ void kernelbase_condition_sleep(void) {
     __CPROVER_assert(teb(FIELD(LAST_ERROR)) == (got ? ERROR_SUCCESS : ERROR_TIMEOUT), "最後のエラーは、起こされれば 0、時間切れなら ERROR_TIMEOUT");
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の InitializeConditionVariable・InitializeSRWLock・InitOnceInitialize (CBMC)。任意の前の語と最後のエラー。 */
+/* cbmc::proof unwind(4) */
 void condition_variable_init(void) {
     DWORD error = nondet_dword();
     volatile UINT_PTR words[3] = {0x11111111u, nondet_word(), 0x22222222u};
@@ -594,7 +609,8 @@ void condition_variable_init(void) {
     __CPROVER_assert(teb(FIELD(LAST_ERROR)) == error, "最後のエラーを変えない");
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の WakeConditionVariable・WakeAllConditionVariable (CBMC)。任意の語。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_condition_wake(void) {
     volatile UINT_PTR variable = nondet_word();
     BOOL all = nondet_int() ? TRUE : FALSE;
@@ -608,7 +624,8 @@ void kernelbase_condition_wake(void) {
     __CPROVER_assert(before == 0 || (woken_address == &variable && woken_how == (all ? PARK_ALL : PARK_ONE) && woken_mark == CONDITION_WAITED), "一つか全てを起こす");
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の WaitOnAddress (CBMC)。任意の値・比べる値・大きさ・時間・最後のエラー・互換層の答え。8 バイトの値の比べ方は park.rs と guest/waitaddr.c、並行に動く他のスレッドを除く。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_address_wait(void) {
     volatile DWORD seen[2] = {nondet_dword(), nondet_dword()};
     DWORD compare[2] = {nondet_dword(), nondet_dword()};
@@ -638,7 +655,8 @@ void kernelbase_address_wait(void) {
     __CPROVER_assert(teb(FIELD(LAST_ERROR)) == (got ? error : ERROR_TIMEOUT), "時間切れだけが最後のエラーを変える");
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の WakeByAddressSingle・WakeByAddressAll (CBMC)。任意の番地と最後のエラー。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_address_wake(void) {
     UINT_PTR address = nondet_word();
     DWORD error = nondet_dword();
@@ -661,7 +679,8 @@ static UINT_PTR consistent_once(void) {
     return word;
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の InitOnceBeginInitialize (CBMC)。一貫した任意の語・任意の旗・最後のエラー。待つ間に始めたスレッドが終えるか失敗する。並行に動く他のスレッドの割り込みを除く。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_once_begin(void) {
     volatile UINT_PTR once = consistent_once();
     UINT_PTR before = once;
@@ -703,7 +722,8 @@ void kernelbase_once_begin(void) {
     __CPROVER_assert(got || pending == 0x55, "失敗なら答えを書かない");
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の InitOnceComplete (CBMC)。一貫した任意の語・任意の旗と文脈。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_once_complete(void) {
     volatile UINT_PTR once = consistent_once();
     UINT_PTR before = once;
@@ -748,7 +768,8 @@ static BOOL WINAPI initialize_once(volatile UINT_PTR *once, LPVOID parameter, LP
     return once_answer;
 }
 
-/* cbmc::proof */
+/* 範囲: kernelbase.c の InitOnceExecuteOnce (CBMC)。他のスレッドの途中でない一貫した任意の語、関数の任意の答えと任意の文脈、文脈を受け取るか、関数が語を他の一貫した語へ変えるか。 */
+/* cbmc::proof unwind(4) */
 void kernelbase_once_execute(void) {
     volatile UINT_PTR once = consistent_once();
     UINT_PTR before = once;

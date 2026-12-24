@@ -112,7 +112,7 @@ void enter_body(void *body, void *ebp) {
 }
 
 /* 段の表の任意の入れ子で、式を内側から順に聞き、答えのとおりに続けるか、探し続けるか、入る。巻き戻しでは __finally を全て呼ぶ。 */
-/* cbmc::proof */
+/* cbmc::proof unwind(5) */
 void crt_except_handler_scopes(void) {
     struct {
         void *space;
@@ -222,7 +222,7 @@ static int filter_action(DWORD code) {
 }
 
 /* 全ての例外の番号と、関数の三つの置き方 (既定・無視・関数)。 */
-/* cbmc::proof */
+/* cbmc::proof unwind(11) */
 void crt_xcpt_filter_signals(void) {
     static const int numbers[ACTION_COUNT] = {SIGFPE, SIGILL, SIGILL, SIGSEGV};
     const Handler placed[ACTION_COUNT] = {(Handler)(void *)on_float, on_signal, on_signal, on_signal};
@@ -267,7 +267,7 @@ void RaiseException(DWORD code, DWORD flags, DWORD count, const DWORD *arguments
 }
 
 /* 投げる記録は、番号・続けられない印・印の番号・物・型の情報。 */
-/* cbmc::proof */
+/* cbmc::proof unwind(5) */
 void crt_cxx_throw_raises(void) {
     ThrowInfo info;
     const ThrowInfo *given = nondet_flag() ? NULL : &info;
@@ -279,13 +279,15 @@ void crt_cxx_throw_raises(void) {
     __CPROVER_assert(raised_words[1] == object && raised_words[2] == (DWORD)given, "投げた物と型の情報");
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の _purecall (CBMC)。引数は無い。 */
+/* cbmc::proof unwind(5) */
 void crt_purecall_raises(void) {
     _purecall();
     __CPROVER_assert(raised_calls == 1 && raised_code == 0xC0000002u && raised_flags == 1 && raised_count == 0, "引数の無い、続けられない例外を一度起こす");
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の terminate (CBMC)。引数は無い。 */
+/* cbmc::proof unwind(5) */
 void crt_terminate_never_returns(void) {
     may_abort = 1;
     terminate();
@@ -300,7 +302,8 @@ void free(void *p) {
     free_calls++;
 }
 
-/* cbmc::proof */
+/* 範囲: msvcrt の type_info のデストラクタ (CBMC)。任意の名前の番地。 */
+/* cbmc::proof unwind(5) */
 void crt_type_info_frees_its_name(void) {
     TypeInfo type;
     void *name = (void *)nondet_dword();
@@ -322,7 +325,7 @@ static void destroy_object(void *self) {
 }
 
 /* 投げた物の片付けは、C++ の例外の記録の、片付ける関数のある物だけを一度片付ける。 */
-/* cbmc::proof */
+/* cbmc::proof unwind(5) */
 void crt_cxx_destroys_thrown(void) {
     ThrowInfo thrown = {0};
     ExceptionRecord record = {0};
@@ -344,7 +347,7 @@ void crt_cxx_destroys_thrown(void) {
 static Unwind unwinds[TABLE];
 
 /* 任意の後始末の表で、任意の状態からの巻き戻しは、外側へ順に全ての後始末を一度ずつ呼び、-1 にする。 */
-/* cbmc::proof */
+/* cbmc::proof unwind(5) */
 void crt_cxx_unwinds_states(void) {
     CxxFrame frame;
     FunctionInfo info = {0};
@@ -412,7 +415,7 @@ static int named_same(const char *a, const char *b) {
 
 /* 二文字までの名前の型の、任意の修飾の投げ方と受け方。C++ の例外は、状態を囲む try の、名前が同じで修飾を落とさない (参照だけの型は
  * 参照で受ける) 初めの catch が受ける。C++ の外の例外は、C++ だけの印の無い catch (...) だけが受ける。 */
-/* cbmc::proof */
+/* cbmc::proof unwind(5) */
 void crt_cxx_selects_the_first_catch(void) {
     struct {
         void *esp;

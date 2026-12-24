@@ -2,6 +2,7 @@
 
 use super::{index_word, narrow, truncated, wide};
 
+/// 範囲: 倍精度の全てのビット列。処理系の単精度への変換と同じ (NaN どうしは同じとみなす)。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gl_narrow() {
@@ -10,6 +11,7 @@ fn gl_narrow() {
     assert!(made.to_bits() == host.to_bits() || (made.is_nan() && host.is_nan()));
 }
 
+/// 範囲: 単精度の全てのビット列。範囲の中は処理系の変換と同じ、外と NaN は 0x80000000。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gl_truncated() {
@@ -18,6 +20,7 @@ fn gl_truncated() {
     assert!(truncated(value) == if inside { value as i32 } else { i32::MIN });
 }
 
+/// 範囲: 倍精度の全てのビット列。処理系の符号の無い 64 ビットへの変換と同じ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gl_wide() {
@@ -25,6 +28,7 @@ fn gl_wide() {
     assert!(wide(value) == value as u64);
 }
 
+/// 範囲: 倍精度の全てのビット列。範囲の中は処理系の変換と同じ、外と NaN は 0x80000000。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gl_index_word() {

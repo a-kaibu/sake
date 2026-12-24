@@ -3,7 +3,6 @@
 //! 体験版は外 (VN Mirror Archive) から取らず、固定したものを置き場 (GitHub Packages) から docs/trials.tsv の層のダイジェストで取って
 //! target/trials へ展開する。ゲームは自分のディレクトリへ書くので、取ったものはそのまま残し、毎回まっさらな写し (target/trials-run) で動かす。
 
-mod host;
 mod record;
 mod runs;
 mod store;
@@ -11,7 +10,7 @@ mod store;
 use std::path::Path;
 use std::process::ExitCode;
 
-use host::read;
+use sake_guestbuild::tool::read;
 use sake_trials::bench::Numbers;
 use sake_trials::table::{self, Trial};
 

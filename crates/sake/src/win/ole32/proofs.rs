@@ -1,4 +1,4 @@
-//! ole32 の実装の Kani ハーネス。対象の関数と入力の範囲は docs/proofs.tsv。
+//! ole32 の実装の Kani ハーネス。
 
 use super::com::{Released, added, released};
 use super::flow::{block_bytes, readable, sought};

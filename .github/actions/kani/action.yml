@@ -1,0 +1,33 @@
+# 固定した版の Kani を入れ、後の段の cargo を Kani のツールチェーンにする。main の run が残したものがあれば戻す。
+name: kani
+description: Kani を入れる
+runs:
+  using: composite
+  steps:
+    - id: kept
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: |
+          ~/.kani
+          ~/.rustup/toolchains/nightly-*
+          ~/.cargo/bin/kani
+          ~/.cargo/bin/cargo-kani
+        key: kani-tool-${{ hashFiles('.github/actions/kani/action.yml') }}
+    - if: steps.kept.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        rustup show active-toolchain || rustup toolchain install
+        cargo install --locked kani-verifier --version 0.68.0
+        cargo-kani kani setup
+    - if: steps.kept.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: |
+          ~/.kani
+          ~/.rustup/toolchains/nightly-*
+          ~/.cargo/bin/kani
+          ~/.cargo/bin/cargo-kani
+        key: kani-tool-${{ hashFiles('.github/actions/kani/action.yml') }}
+    # リポジトリの rust-toolchain.toml の版は証明に使わないので、取り寄せない (10 秒)。
+    - shell: bash
+      run: echo "RUSTUP_TOOLCHAIN=$(cat ~/.kani/kani-*/rust-toolchain-version)" >> "$GITHUB_ENV"

@@ -608,6 +608,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-ci"
+version = "0.1.0"
+dependencies = [
+ "sake-guestbuild",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "sake-cli"
 version = "0.1.0"
 dependencies = [

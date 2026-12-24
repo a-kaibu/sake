@@ -17,7 +17,7 @@ use sake_trials::plan::{self, Act, Goal, Record, SAME, Screen, Step};
 use sake_trials::table::{self, Trial};
 use sake_trials::manifest;
 
-use crate::host::{at, fresh, read, remove, run, write};
+use sake_guestbuild::tool::{at, fresh, output, read, remove, write};
 use crate::runs::install;
 use crate::store::Store;
 use crate::SCENES;
@@ -63,8 +63,8 @@ pub fn stale(trials: &[Trial]) -> Result<bool, String> {
 
 /// 日本の時間帯にし、実行ファイルの隣の manifest を読ませる。
 pub fn machine() -> Result<bool, String> {
-    run(Command::new("tzutil").args(["/s", "Tokyo Standard Time"]))?;
-    run(Command::new("reg").args(["add", r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\SideBySide", "/v", "PreferExternalManifest", "/t", "REG_DWORD", "/d", "1", "/f", "/reg:64"]))?;
+    output(Command::new("tzutil").args(["/s", "Tokyo Standard Time"]))?;
+    output(Command::new("reg").args(["add", r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\SideBySide", "/v", "PreferExternalManifest", "/t", "REG_DWORD", "/d", "1", "/f", "/reg:64"]))?;
     Ok(true)
 }
 

@@ -1,4 +1,4 @@
-//! 位置を渡す読み書きの Kani ハーネス。対象関数と入力範囲は docs/proofs.tsv。
+//! 位置を渡す読み書きの Kani ハーネス。
 
 use super::{Quiet, Status, answer, fits, quieter, reports, start_of};
 use crate::win::error::WinError;

@@ -1,4 +1,4 @@
-//! 錠の旗の Kani ハーネス。対象関数と入力範囲は docs/proofs.tsv。
+//! 錠の旗の Kani ハーネス。
 
 use super::asked;
 use crate::svc::files::Hold;

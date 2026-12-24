@@ -5,6 +5,7 @@ use crate::host::StorageError;
 use crate::svc::attributes::{Attributes, Marks};
 use crate::win::error::WinError;
 
+/// 範囲: directory_answer の全 u32 の名前の長さと大きさ。終端まで入るときだけ書き、返す値は長さか終端込みの要る大きさ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn directory_name_answer() {
