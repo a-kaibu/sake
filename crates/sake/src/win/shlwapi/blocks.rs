@@ -17,6 +17,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, TRUE, api, unsupported};
+use crate::win::args::{DataLength, ProcessNumber, SharedBlock};
 use crate::win::cases::ShlwapiCase;
 use crate::win::ctx::Ctx;
 use crate::win::env::abi::{self, Guest};
@@ -29,12 +30,12 @@ use super::{Shlwapi, needs};
 
 /// 写しとブロックの関数。
 pub static APIS: [Api; 6] = [
-    api!(Shlwapi, "SHAllocShared", sh_alloc_shared),
-    api!(Shlwapi, "SHFreeShared", sh_free_shared),
-    api!(Shlwapi, "SHLockShared", sh_lock_shared),
-    api!(Shlwapi, "SHStrDupA", sh_str_dup_a),
-    api!(Shlwapi, "SHStrDupW", sh_str_dup_w),
-    api!(Shlwapi, "SHUnlockShared", sh_unlock_shared),
+    api!(Shlwapi, "SHAllocShared", typed sh_alloc_shared),
+    api!(Shlwapi, "SHFreeShared", typed sh_free_shared),
+    api!(Shlwapi, "SHLockShared", typed sh_lock_shared),
+    api!(Shlwapi, "SHStrDupA", typed sh_str_dup_a),
+    api!(Shlwapi, "SHStrDupW", typed sh_str_dup_w),
+    api!(Shlwapi, "SHUnlockShared", typed sh_unlock_shared),
 ];
 
 /// S_OK。
@@ -171,13 +172,13 @@ pub(super) fn converted(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
 /// - 失敗: 変えうる ctx — [`duplicate`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, Va)) -> Result<Reply, End>)]
-fn sh_str_dup_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn sh_str_dup_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, out): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "SHStrDupA";
-    if text == 0 {
+    if text.get() == 0 {
         return written(ctx, out, 0, E_INVALIDARG);
     }
-    let mut bytes = read_bytes(ctx.process(), ctx.env(), text, Length::Terminated)?.ok_or(unsupported(API, ShlwapiCase::UnreadableText))?;
+    let mut bytes = read_bytes(ctx.process(), ctx.env(), text.get(), Length::Terminated)?.ok_or(unsupported(API, ShlwapiCase::UnreadableText))?;
     bytes.pop();
     let units = converted(&bytes, ctx.core().code_page).ok_or(unsupported(API, ShlwapiCase::UnreadableText))?;
     duplicate(ctx, API, &units, out)
@@ -192,13 +193,13 @@ fn sh_str_dup_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, out): (u32, Va)) -> Resul
 /// - 失敗: 変えうる ctx — [`duplicate`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, Va)) -> Result<Reply, End>)]
-fn sh_str_dup_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, out): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn sh_str_dup_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, out): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "SHStrDupW";
-    if text == 0 {
+    if text.get() == 0 {
         return written(ctx, out, 0, E_INVALIDARG);
     }
-    let mut units = read_units(ctx.process(), ctx.env(), text, Length::Terminated)?.ok_or(unsupported(API, ShlwapiCase::UnreadableText))?;
+    let mut units = read_units(ctx.process(), ctx.env(), text.get(), Length::Terminated)?.ok_or(unsupported(API, ShlwapiCase::UnreadableText))?;
     units.pop();
     duplicate(ctx, API, &units, out)
 }
@@ -212,15 +213,15 @@ fn sh_str_dup_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, out): (u32, Va)) -> Resul
 /// - 失敗: 変えうる ctx — ブロックを取った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn sh_alloc_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (data, size, process): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, DataLength, ProcessNumber)) -> Result<Reply, End>)]
+fn sh_alloc_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (data, size, process): (Va, DataLength, ProcessNumber)) -> Result<Reply, End> {
     const API: &str = "SHAllocShared";
-    let owner = owner_of(process, ctx.core().pid).ok_or(unsupported(API, ShlwapiCase::SharedWithOtherProcess))?;
-    let whole = size.checked_add(HEAD).ok_or(unsupported(API, ShlwapiCase::OutOfHeap))?;
-    let contents = if data == 0 {
+    let owner = owner_of(process.0, ctx.core().pid).ok_or(unsupported(API, ShlwapiCase::SharedWithOtherProcess))?;
+    let whole = size.0.checked_add(HEAD).ok_or(unsupported(API, ShlwapiCase::OutOfHeap))?;
+    let contents = if data.get() == 0 {
         Vec::new()
     } else {
-        abi::read_vec(ctx.process(), ctx.env(), Va::new(data), crate::guest::host_len(size)).or_unsupported(API, ShlwapiCase::UnreadableText)?
+        abi::read_vec(ctx.process(), ctx.env(), data, crate::guest::host_len(size.0)).or_unsupported(API, ShlwapiCase::UnreadableText)?
     };
     let shared = needs::heap_alloc(ctx, whole, true)?.ok_or(unsupported(API, ShlwapiCase::OutOfHeap))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(shared.wrapping_add(HEAD)), &contents).or_unsupported(API, ShlwapiCase::OutOfHeap)?;
@@ -229,6 +230,20 @@ fn sh_alloc_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (data, size, process): (u32, 
         Owner::Here => Ok(Reply::Return(shared)),
         Owner::Nowhere => ctx.fail(WinError::SUCCESS, shared),
     }
+}
+
+/// 引数のプロセスの持ち主と、ブロック `shared` を作ったときの持ち主 (知らないハンドルなら `None`)。
+///
+/// # 契約
+/// - 拒む: 自分と 0 の他のプロセスは `api` の `Unsupported`
+/// - 後: [`owner_of`] の持ち主と、覚えている持ち主 @test(sake::guests shlmisc::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (引くだけ)
+fn owners(ctx: &Ctx<'_, '_, Shlwapi>, api: &'static str, shared: SharedBlock, process: ProcessNumber) -> Result<(Owner, Option<Owner>), End> {
+    let asked = owner_of(process.0, ctx.core().pid).ok_or(unsupported(api, ShlwapiCase::SharedWithOtherProcess))?;
+    Ok((asked, ctx.dll().shared.get(&shared.0).copied()))
 }
 
 /// SHLockShared (ブロックの番地)。
@@ -240,12 +255,11 @@ fn sh_alloc_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (data, size, process): (u32, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn sh_lock_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (shared, process): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (SharedBlock, ProcessNumber)) -> Result<Reply, End>)]
+fn sh_lock_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (shared, process): (SharedBlock, ProcessNumber)) -> Result<Reply, End> {
     const API: &str = "SHLockShared";
-    let asked = owner_of(process, ctx.core().pid).ok_or(unsupported(API, ShlwapiCase::SharedWithOtherProcess))?;
-    let kept = ctx.dll().shared.get(&shared).copied();
-    let place = locked(shared, kept, asked).ok_or(unsupported(API, ShlwapiCase::UnknownShared))?;
+    let (asked, kept) = owners(ctx, API, shared, process)?;
+    let place = locked(shared.0, kept, asked).ok_or(unsupported(API, ShlwapiCase::UnknownShared))?;
     Ok(Reply::Return(place))
 }
 
@@ -258,11 +272,11 @@ fn sh_lock_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (shared, process): (u32, u32))
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn sh_unlock_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (place,): (u32,)) -> Result<Reply, End> {
-    let shared = place.wrapping_sub(HEAD);
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn sh_unlock_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (place,): (Va,)) -> Result<Reply, End> {
+    let shared = place.get().wrapping_sub(HEAD);
     let kept = ctx.dll().shared.get(&shared).copied();
-    if place == 0 || locked(shared, kept, Owner::Here) != Some(place) {
+    if place.get() == 0 || locked(shared, kept, Owner::Here) != Some(place.get()) {
         return Err(unsupported("SHUnlockShared", ShlwapiCase::UnknownShared));
     }
     Ok(Reply::Return(TRUE))
@@ -277,15 +291,14 @@ fn sh_unlock_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (place,): (u32,)) -> Result<
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn sh_free_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (shared, process): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (SharedBlock, ProcessNumber)) -> Result<Reply, End>)]
+fn sh_free_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (shared, process): (SharedBlock, ProcessNumber)) -> Result<Reply, End> {
     const API: &str = "SHFreeShared";
-    let asked = owner_of(process, ctx.core().pid).ok_or(unsupported(API, ShlwapiCase::SharedWithOtherProcess))?;
-    let kept = ctx.dll().shared.get(&shared).copied();
-    let gone = freed(shared, kept, asked).ok_or(unsupported(API, ShlwapiCase::UnknownShared))?;
+    let (asked, kept) = owners(ctx, API, shared, process)?;
+    let gone = freed(shared.0, kept, asked).ok_or(unsupported(API, ShlwapiCase::UnknownShared))?;
     if gone {
-        ctx.dll_mut().shared.remove(&shared);
-        needs::heap_free(ctx, shared);
+        ctx.dll_mut().shared.remove(&shared.0);
+        needs::heap_free(ctx, shared.0);
     }
     Ok(Reply::Return(TRUE))
 }

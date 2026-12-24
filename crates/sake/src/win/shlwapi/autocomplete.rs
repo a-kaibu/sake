@@ -9,6 +9,7 @@
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::Flags;
 use crate::win::cases::ShlwapiCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -19,7 +20,7 @@ use super::needs;
 
 /// Edit の自動補完の関数。
 pub static APIS: [Api; 1] = [
-    api!(Shlwapi, "SHAutoComplete", sh_auto_complete, loads Unmeasured),
+    api!(Shlwapi, "SHAutoComplete", typed sh_auto_complete, loads Unmeasured),
 ];
 
 /// SHACF_FILESYS_ONLY。
@@ -57,12 +58,12 @@ mod proofs;
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn sh_auto_complete(ctx: &mut Ctx<'_, '_, Shlwapi>, (hwnd, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Hwnd, Flags)) -> Result<Reply, End>)]
+fn sh_auto_complete(ctx: &mut Ctx<'_, '_, Shlwapi>, (hwnd, flags): (Hwnd, Flags)) -> Result<Reply, End> {
     const API: &str = "SHAutoComplete";
     let at = ctx.at();
-    let edit = needs::own_edit(ctx, Hwnd(hwnd), at.thread);
+    let edit = needs::own_edit(ctx, Hwnd(hwnd.0), at.thread);
     let com = needs::com_initialized(ctx, at.thread);
-    let answer = unattached(flags, edit, com).map_err(|case| unsupported(API, case))?;
+    let answer = unattached(flags.0, edit, com).map_err(|case| unsupported(API, case))?;
     ctx.fail(WinError::TOO_MANY_POSTS, answer)
 }

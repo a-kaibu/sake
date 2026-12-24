@@ -20,16 +20,16 @@ use crate::win::shlwapi::{Shlwapi, needs};
 
 /// 道筋をつなぐ関数と、道筋の先を調べる関数。
 pub static APIS: [Api; 10] = [
-    api!(Shlwapi, "PathCanonicalizeA", path_canonicalize_a),
-    api!(Shlwapi, "PathCanonicalizeW", path_canonicalize_w),
-    api!(Shlwapi, "PathCombineA", path_combine_a),
-    api!(Shlwapi, "PathCombineW", path_combine_w),
-    api!(Shlwapi, "PathAppendA", path_append_a),
-    api!(Shlwapi, "PathAppendW", path_append_w),
-    api!(Shlwapi, "PathIsDirectoryA", path_is_directory_a),
-    api!(Shlwapi, "PathIsDirectoryW", path_is_directory_w),
-    api!(Shlwapi, "PathFileExistsA", path_file_exists_a),
-    api!(Shlwapi, "PathFileExistsW", path_file_exists_w),
+    api!(Shlwapi, "PathCanonicalizeA", typed path_canonicalize_a),
+    api!(Shlwapi, "PathCanonicalizeW", typed path_canonicalize_w),
+    api!(Shlwapi, "PathCombineA", typed path_combine_a),
+    api!(Shlwapi, "PathCombineW", typed path_combine_w),
+    api!(Shlwapi, "PathAppendA", typed path_append_a),
+    api!(Shlwapi, "PathAppendW", typed path_append_w),
+    api!(Shlwapi, "PathIsDirectoryA", typed path_is_directory_a),
+    api!(Shlwapi, "PathIsDirectoryW", typed path_is_directory_w),
+    api!(Shlwapi, "PathFileExistsA", typed path_file_exists_a),
+    api!(Shlwapi, "PathFileExistsW", typed path_file_exists_w),
 ];
 
 /// FILE_ATTRIBUTE_DIRECTORY。
@@ -221,9 +221,9 @@ pub(super) const fn exists_answer(_bits: u32) -> u32 {
 /// - 失敗: 変えうる ctx — [`canonicalize`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn path_canonicalize_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, path): (u32, u32)) -> Result<Reply, End> {
-    canonicalize(ctx, "PathCanonicalizeA", Family::Ansi, to, path)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn path_canonicalize_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, path): (Va, Va)) -> Result<Reply, End> {
+    canonicalize(ctx, "PathCanonicalizeA", Family::Ansi, to.get(), path.get())
 }
 
 /// PathCanonicalizeW (`.` と `..` を畳んだ道筋)。
@@ -235,9 +235,9 @@ fn path_canonicalize_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, path): (u32, u32)) -
 /// - 失敗: 変えうる ctx — [`canonicalize`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn path_canonicalize_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, path): (u32, u32)) -> Result<Reply, End> {
-    canonicalize(ctx, "PathCanonicalizeW", Family::Wide, to, path)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn path_canonicalize_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, path): (Va, Va)) -> Result<Reply, End> {
+    canonicalize(ctx, "PathCanonicalizeW", Family::Wide, to.get(), path.get())
 }
 
 /// PathCombineA (二つの道筋をつないで畳む)。
@@ -249,9 +249,9 @@ fn path_canonicalize_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, path): (u32, u32)) -
 /// - 失敗: 変えうる ctx — [`combine`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn path_combine_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, left, right): (u32, u32, u32)) -> Result<Reply, End> {
-    combine(ctx, "PathCombineA", Family::Ansi, to, left, right)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn path_combine_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, left, right): (Va, Va, Va)) -> Result<Reply, End> {
+    combine(ctx, "PathCombineA", Family::Ansi, to.get(), left.get(), right.get())
 }
 
 /// PathCombineW (二つの道筋をつないで畳む)。
@@ -263,9 +263,9 @@ fn path_combine_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, left, right): (u32, u32, 
 /// - 失敗: 変えうる ctx — [`combine`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn path_combine_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, left, right): (u32, u32, u32)) -> Result<Reply, End> {
-    combine(ctx, "PathCombineW", Family::Wide, to, left, right)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn path_combine_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, left, right): (Va, Va, Va)) -> Result<Reply, End> {
+    combine(ctx, "PathCombineW", Family::Wide, to.get(), left.get(), right.get())
 }
 
 /// PathAppendA (その場で道筋を足して畳む)。
@@ -277,9 +277,9 @@ fn path_combine_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, left, right): (u32, u32, 
 /// - 失敗: 変えうる ctx — [`append`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn path_append_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, more): (u32, u32)) -> Result<Reply, End> {
-    append(ctx, "PathAppendA", Family::Ansi, path, more)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn path_append_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, more): (Va, Va)) -> Result<Reply, End> {
+    append(ctx, "PathAppendA", Family::Ansi, path.get(), more.get())
 }
 
 /// PathAppendW (その場で道筋を足して畳む)。
@@ -291,9 +291,9 @@ fn path_append_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, more): (u32, u32)) -> Re
 /// - 失敗: 変えうる ctx — [`append`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn path_append_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, more): (u32, u32)) -> Result<Reply, End> {
-    append(ctx, "PathAppendW", Family::Wide, path, more)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn path_append_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, more): (Va, Va)) -> Result<Reply, End> {
+    append(ctx, "PathAppendW", Family::Wide, path.get(), more.get())
 }
 
 /// PathIsDirectoryA (ディレクトリがあるか)。
@@ -305,9 +305,9 @@ fn path_append_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, more): (u32, u32)) -> Re
 /// - 失敗: 変えうる ctx — [`look`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_is_directory_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    look(ctx, "PathIsDirectoryA", Family::Ansi, path, directory_answer)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_is_directory_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    look(ctx, "PathIsDirectoryA", Family::Ansi, path.get(), directory_answer)
 }
 
 /// PathIsDirectoryW (ディレクトリがあるか)。
@@ -319,9 +319,9 @@ fn path_is_directory_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Resul
 /// - 失敗: 変えうる ctx — [`look`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_is_directory_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    look(ctx, "PathIsDirectoryW", Family::Wide, path, directory_answer)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_is_directory_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    look(ctx, "PathIsDirectoryW", Family::Wide, path.get(), directory_answer)
 }
 
 /// PathFileExistsA (ファイルかディレクトリがあるか)。
@@ -333,9 +333,9 @@ fn path_is_directory_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Resul
 /// - 失敗: 変えうる ctx — [`look`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_file_exists_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    look(ctx, "PathFileExistsA", Family::Ansi, path, exists_answer)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_file_exists_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    look(ctx, "PathFileExistsA", Family::Ansi, path.get(), exists_answer)
 }
 
 /// PathFileExistsW (ファイルかディレクトリがあるか)。
@@ -347,7 +347,7 @@ fn path_file_exists_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result
 /// - 失敗: 変えうる ctx — [`look`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32,)) -> Result<Reply, End>)]
-fn path_file_exists_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (u32,)) -> Result<Reply, End> {
-    look(ctx, "PathFileExistsW", Family::Wide, path, exists_answer)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_file_exists_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    look(ctx, "PathFileExistsW", Family::Wide, path.get(), exists_answer)
 }

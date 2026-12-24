@@ -18,6 +18,7 @@ mod proofs;
 mod tests;
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
@@ -32,12 +33,12 @@ use super::{Shlwapi, needs};
 
 /// 部分文字列を探す関数。
 pub static APIS: [Api; 6] = [
-    api!(Shlwapi, "StrRStrIA", str_rstr_i_a),
-    api!(Shlwapi, "StrRStrIW", str_rstr_i_w),
-    api!(Shlwapi, "StrStrA", str_str_a),
-    api!(Shlwapi, "StrStrIA", str_str_i_a),
-    api!(Shlwapi, "StrStrIW", str_str_i_w),
-    api!(Shlwapi, "StrStrW", str_str_w),
+    api!(Shlwapi, "StrRStrIA", typed str_rstr_i_a),
+    api!(Shlwapi, "StrRStrIW", typed str_rstr_i_w),
+    api!(Shlwapi, "StrStrA", typed str_str_a),
+    api!(Shlwapi, "StrStrIA", typed str_str_i_a),
+    api!(Shlwapi, "StrStrIW", typed str_str_i_w),
+    api!(Shlwapi, "StrStrW", typed str_str_w),
 ];
 
 /// 字の働きの表の値。
@@ -489,9 +490,9 @@ fn run(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, op: Op
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn str_str_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Result<Reply, End> {
-    run(ctx, "StrStrA", Family::Ansi, Op::Alone, text, wanted)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn str_str_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (Va, Va)) -> Result<Reply, End> {
+    run(ctx, "StrStrA", Family::Ansi, Op::Alone, text.get(), wanted.get())
 }
 
 /// StrStrW (初めの部分文字列)。
@@ -503,9 +504,9 @@ fn str_str_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Resu
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn str_str_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Result<Reply, End> {
-    run(ctx, "StrStrW", Family::Wide, Op::First(First::Unit), text, wanted)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn str_str_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (Va, Va)) -> Result<Reply, End> {
+    run(ctx, "StrStrW", Family::Wide, Op::First(First::Unit), text.get(), wanted.get())
 }
 
 /// StrStrIA (大小を区別しない初めの部分文字列)。
@@ -517,9 +518,9 @@ fn str_str_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Resu
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn str_str_i_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Result<Reply, End> {
-    run(ctx, "StrStrIA", Family::Ansi, Op::First(First::Class), text, wanted)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn str_str_i_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (Va, Va)) -> Result<Reply, End> {
+    run(ctx, "StrStrIA", Family::Ansi, Op::First(First::Class), text.get(), wanted.get())
 }
 
 /// StrStrIW (大小を区別しない初めの部分文字列)。
@@ -531,9 +532,9 @@ fn str_str_i_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Re
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
-fn str_str_i_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Result<Reply, End> {
-    run(ctx, "StrStrIW", Family::Wide, Op::First(First::Class), text, wanted)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
+fn str_str_i_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (Va, Va)) -> Result<Reply, End> {
+    run(ctx, "StrStrIW", Family::Wide, Op::First(First::Class), text.get(), wanted.get())
 }
 
 /// StrRStrIA (大小を区別しない最後の部分文字列)。
@@ -545,9 +546,9 @@ fn str_str_i_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Re
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn str_rstr_i_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, last, wanted): (u32, u32, u32)) -> Result<Reply, End> {
-    run(ctx, "StrRStrIA", Family::Ansi, Op::Last(last), text, wanted)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn str_rstr_i_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, last, wanted): (Va, Va, Va)) -> Result<Reply, End> {
+    run(ctx, "StrRStrIA", Family::Ansi, Op::Last(last.get()), text.get(), wanted.get())
 }
 
 /// StrRStrIW (大小を区別しない最後の部分文字列)。
@@ -559,7 +560,7 @@ fn str_rstr_i_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, last, wanted): (u32, u32,
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn str_rstr_i_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, last, wanted): (u32, u32, u32)) -> Result<Reply, End> {
-    run(ctx, "StrRStrIW", Family::Wide, Op::Last(last), text, wanted)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn str_rstr_i_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, last, wanted): (Va, Va, Va)) -> Result<Reply, End> {
+    run(ctx, "StrRStrIW", Family::Wide, Op::Last(last.get()), text.get(), wanted.get())
 }
