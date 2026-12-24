@@ -23,7 +23,6 @@ libm = "0.2.16"
 # 固定の配置の構造体とバイト列の読み書きを、型から作る (unsafe は zerocopy の中だけ)。
 zerocopy = { version = "0.8", features = ["derive"] }
 # kome は revision を固定して使う。更新するときは scripts/ci/test.sh (縦断シナリオを含む) を通す。
-# sake-lint の kome-pinned が、ここ以外で kome を指定していないことを確かめる。
 kome = { git = "https://github.com/komodaru/kome", rev = "0be5d06535e6d81711f72904e4c38da6f59ffe55" }
 sake-core = { path = "crates/sake-core" }
 sake-raster = { path = "crates/sake-raster" }
@@ -138,7 +137,7 @@ doc_markdown = "allow"
 missing_errors_doc = "allow"
 # 文字列への書き足しは write! だと Result を返し、let_underscore_must_use で捨てられない。push_str(&format!(..)) が失敗の無い書き方。
 format_push_string = "allow"
-# 概念ごとのファイルは親のモジュールの名前を `use super::*` で共有する (dll-layout の形)。
+# 概念ごとのファイルは親のモジュールの名前を `use super::*` で共有する。
 wildcard_imports = "allow"
 # Option::map_or_else の閉包は Flux が篩型を運べない (docs/flux.md)。match で書く。
 option_if_let_else = "allow"
@@ -148,12 +147,12 @@ or_fun_call = "allow"
 assert_is_empty = "allow"
 # pub(crate) は「crate の中だけ」という意図を書く。非公開のモジュールの中でも pub に縮めない。
 redundant_pub_crate = "allow"
-# 列挙の腕や一覧は型の名前で書く (`Phase::Run`)。sake-lint は型の名前で腕・一覧・欄を照らし合わせる。
+# 列挙の腕や一覧は型の名前で書く (`Phase::Run`)。どの型の話かが、その行だけで読める。
 use_self = "allow"
 # API のハンドラは api! の表の型 (引数は組、答えは Result<Reply, End>) に揃える。組を配列にして共通の関数へ渡すのも、失敗しないハンドラが Result を返すのもこの形のため。
 tuple_array_conversions = "allow"
 unnecessary_wraps = "allow"
-# 関数の長さは sake-lint の function-size が docs/exceptions.toml の理由つきの例外と合わせて決める。
+# 長さで切ると、続けて読む手順が名前だけの関数に分かれる。
 too_many_lines = "allow"
 # 関数の中の表や小さな関数は、使う文の隣に置く。
 items_after_statements = "allow"
@@ -275,14 +274,14 @@ opt-level = 2
 # 機械のフォント (9 MB) の SHA-256 を、書体を読む全てのゲストの試験が確かめる。
 [profile.test.package.sha2]
 opt-level = 2
-# リンターの試験は規則ごとの壊し方の数だけリポジトリ全体を読み直す (syn で全ての .rs を解く)。
+# リンターは全ての .rs を構文木として読む (syn)。
 [profile.test.package.sake-lint]
 opt-level = 2
 [profile.test.package.syn]
 opt-level = 2
 [profile.test.package.proc-macro2]
 opt-level = 2
-# 台帳と architecture.toml・Cargo.toml も壊し方ごとに読む。
+# リンターの読む architecture.toml と Cargo.toml。
 [profile.test.package.toml]
 opt-level = 2
 [profile.test.package.toml_parser]

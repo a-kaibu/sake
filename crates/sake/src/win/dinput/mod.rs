@@ -6,7 +6,7 @@
 pub mod api;
 pub mod vtables;
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Dinput`] の [`crate::win::api::Dll::tables`])。win/dinput/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+/// この DLL の関数の表 ([`crate::win::api::Dll::Dinput`] の [`crate::win::api::Dll::tables`])。win/dinput/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &api::APIS,
 ];

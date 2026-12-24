@@ -1,9 +1,10 @@
-# sake の構成表。sake-lint の ARCH の規則が、実際の依存とコードをこの表に照合する。
+# sake の構成表。sake-lint が、実際の依存とコードをこの表に照合する。
 #
 # 一つの [component.NAME] が crates/NAME に対応する。
 # - dependencies: [dependencies] と [build-dependencies] に書いてよいもの。
 # - optional: feature が選ぶ依存 (`optional = true` を付けたとき) としてだけ書いてよいもの。製品の形には入らない。省けば無し。
 # - unsafe: false なら unsafe を禁じた lint の表を使い、unsafe を書かない。
+# - omits: ワークスペースの lint のうち、この crate が使わないもの。理由を注釈に書く。省けば無し。
 # - host_io: ファイル・ネットワーク・プロセス・標準入出力・環境変数・ホストのスレッドに
 #   触れてよいファイル (crate の中の相対パス)。それ以外のファイルは触れない。
 #   Path のファイルを問うメソッド (exists・metadata など)、外の関数の宣言 (extern { .. })、
@@ -46,6 +47,9 @@ process_globals = []
 about = "x86-32 の命令の意味と参照実行器。OS・ホスト・kome を知らない"
 dependencies = ["flux-rs", "sake-isa"]
 unsafe = false
+# 整数の演算そのものを定義する crate で、x86 の演算を Rust の演算でそのまま書く。止まらないことは Kani の証明 (src/proofs.rs) が
+# 全ての入力について確かめる。
+omits = ["arithmetic_side_effects"]
 host_io = []
 io_paths = []
 real_time = []

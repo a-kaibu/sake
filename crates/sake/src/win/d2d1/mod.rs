@@ -55,7 +55,7 @@ impl DllState for D2d1 {
 
 impl crate::win::ctx::SetsLastError for D2d1 {}
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::D2d1`] の [`crate::win::api::Dll::tables`])。win/d2d1/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+/// この DLL の関数の表 ([`crate::win::api::Dll::D2d1`] の [`crate::win::api::Dll::tables`])。win/d2d1/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
     &api::APIS,
     &factory::APIS,

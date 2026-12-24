@@ -18,7 +18,7 @@
 //! macOS の規則は、本物の macOS 26 が 14,509 件の操作の列に出した答え (komodaru/kikizake の mac/、tests/macos) と
 //! 全て一致する。Linux の規則は、その場で本物の Linux の tmpfs と比べる (crates/sake-linux/tests)。
 
-// Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (sake-lint の flux-scope)。
+// Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む。
 #[cfg(flux)]
 extern crate flux_core;
 

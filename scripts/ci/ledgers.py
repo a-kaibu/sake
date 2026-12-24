@@ -89,36 +89,11 @@ class Items:
         return "\n\n".join([head, *items]) + "\n"
 
 
-class Table:
-    """Rust の表 (`mark` の行から `];` まで) の、4 文字下げの項目。表の後ろは最後の項目として持つ。並べ替えない。"""
-
-    ordered = False
-
-    def __init__(self, mark, key):
-        self.mark, self.key = mark, key
-
-    def read(self, text):
-        head, mark, rest = text.partition(self.mark)
-        table, end, tail = rest.partition("\n];\n")
-        if not end:
-            raise ValueError(f"表が無い: {self.mark.strip()}")
-        rows = [row for row in re.split(r"(?m)^(?=    [^ }])", table + "\n") if row]
-        return head + mark, [*((self.key(row), row) for row in rows), ("];", end[1:] + tail)]
-
-    def write(self, head, rows):
-        return head + "".join(rows)
-
-
 class Rows:
     """DLL の一覧のように、一行に一つの項目を並べた Rust の源。普段の行ごとの合流に加えて、両方が同じ所に行を足しただけなら、相手 (main) の行の後に
     手元の行を並べて両方を残す。元の行を書き換えた所の衝突は残す。項目が二度あるか足りなければ、コンパイラが見つける。"""
 
     ordered = False
-
-
-def rule_key(row):
-    found = re.search(r'\bid: "([^"]+)"', row)
-    return found[1] if found else row.strip()
 
 
 # 道筋の形 -> 読み方。guests.toml (Windows の実機で動かす順) と libraries.txt (link に渡す順) の並びは意味を持つので、並べ替えず、足した所に入れる。
@@ -131,7 +106,6 @@ LEDGERS = {
     "docs/tests.txt": Lines(lambda line: line.strip()),
     "docs/tests-arm64.txt": Lines(lambda line: line.strip()),
     "crates/**/proofs.rs": Items(),
-    "crates/sake-lint/src/rules.rs": Table("pub const RULES: &[Rule] = &[\n", rule_key),
     "guest/guests.toml": Blocks("[[guest]]", value("name"), ordered=False),
     "crates/sake/src/win/mod.rs": Rows(),
     "crates/sake/src/win/api.rs": Rows(),
@@ -139,7 +113,6 @@ LEDGERS = {
     "crates/sake/src/win/companions.rs": Rows(),
     "crates/sake/src/win/companions/left.rs": Rows(),
     "crates/sake/src/win/ole32/com.rs": Rows(),
-    "crates/sake-lint/src/lib.rs": Rows(),
     "guest/libraries.txt": Lines(lambda line: line.strip(), skip=1, ordered=False),
 }
 # Windows の DLL の取り込みライブラリの元。書き出す DLL を作る .def (並びが書き出しの番号になる) は入れない。

@@ -36,8 +36,7 @@ use crate::run::{CodePage, Executor, Options, Outcome, Program, Screen, Speakers
 /// 記録の形式の版。
 pub const FORMAT: &str = "sake-trace 4";
 
-/// 依存している kome の revision。sake-lint の kome-pinned が、ワークスペースの指定と同じで
-/// あることを確かめる。
+/// 依存している kome の revision。ワークスペースの指定と同じ。 @test(the_recorded_kome_is_the_one_we_build_with)
 pub const KOME_REVISION: &str = "0be5d06535e6d81711f72904e4c38da6f59ffe55";
 
 /// I/O 要求の ID の記録の形。kome の ID はここから作れないので、再生は要求を受けたときに

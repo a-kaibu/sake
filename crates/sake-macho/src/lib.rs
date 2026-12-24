@@ -7,7 +7,7 @@
 //!
 //! メモリへ実際に置くこと、引数を積むこと、動的リンカを始めることは呼ぶ側が行う。
 
-// Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (sake-lint の flux-scope)。
+// Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む。
 #[cfg(flux)]
 extern crate flux_core;
 

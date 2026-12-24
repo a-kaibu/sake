@@ -34,7 +34,7 @@
 //! 数はそれを読む。どのコマンドも同じ一つの実行ファイルなので、測る実行と測らない実行の機械語は同じ。
 
 // Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
-// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。sake-lint の flux-scope。
+// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。
 #[cfg(flux)]
 extern crate flux_core;
 

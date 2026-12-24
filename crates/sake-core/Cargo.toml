@@ -7,7 +7,7 @@ rust-version.workspace = true
 repository.workspace = true
 description = "OS の人格に依らない土台: ホストの口の契約、実行器の契約と参照実行器、障害"
 
-# 依存は architecture.toml の表だけ。sake-lint の ARCH001-dependencies が照合する。
+# 依存は architecture.toml の表だけ。
 [dependencies]
 flux-rs.workspace = true
 kome.workspace = true

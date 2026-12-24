@@ -1,6 +1,6 @@
 //! Direct3D 8 のインターフェイスの仮想関数の表。
 //!
-//! 並びは DirectX 8.1 SDK の d3d8.h の宣言の順で、guest/d3d8.h と同じ (sake-lint の com-vtables が確かめる)。
+//! 並びは DirectX 8.1 SDK の d3d8.h の宣言の順で、guest/d3d8.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::bind::{get_indices, get_stream_source, get_texture, set_indices, set_stream_source, set_texture};

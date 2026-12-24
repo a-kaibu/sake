@@ -1,14 +1,12 @@
 # 実装している Win32 の関数の台帳。
 #
-# 一つの [[api]] が crates/sake/src/win/ の関数の表 (api.rs・user32/api.rs・gdi32/api.rs・winmm/api.rs・ddraw/api.rs の APIS) か、COM の仮想関数の表 (ddraw/vtables.rs の Slot::Api) の一行に対応する。sake-lint の
-# api-ledger が、名前の一致と、実装が「扱わない使い方」として止める全ての場合が
-# unsupported に載っていることを確かめる。
+# 一つの [[api]] が crates/sake/src/win/ の関数の表 (api.rs・user32/api.rs・gdi32/api.rs・winmm/api.rs・ddraw/api.rs の APIS) か、COM の仮想関数の表 (ddraw/vtables.rs の Slot::Api) の一行に対応する。
 #
 # - contract: 扱う使い方と、返す値・最後のエラーコード。
 # - unsupported: 実装が End::Unsupported で止める使い方。ゲストへ推測した値を返さない。DLL ごとの列挙子
 #   (crates/sake/src/win/<DLL>/cases.rs の `<DLL>Case::<名前>`) で書き、説明の文は列挙子の側にある。
 # - verified: Windows 実機の出力のどの行がこの契約を確かめるか。「<名前>.golden: <行の名前>, ...」か、
-#   出力の全体や終了コードなら「<名前>.golden: (<説明>)」。sake-lint の verified-lines が行の実在を確かめる。
+#   出力の全体や終了コードなら「<名前>.golden: (<説明>)」。
 
 [[api]]
 module = "advapi32"

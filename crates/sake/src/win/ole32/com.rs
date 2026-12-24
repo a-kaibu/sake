@@ -541,7 +541,7 @@ pub(in crate::win) fn com_out(process: kome::ProcessId, env: &mut Env<'_>, api: 
 
 #[cfg(test)]
 mod tests {
-    use super::fits_in;
+    use super::{INTERFACES, Slot, fits_in};
 
     /// 収まるのは、区画があり、次の位置に足しても表せて、終わりを超えないときだけ (ちょうど終わりまでは収まる)。
     #[test]
@@ -551,5 +551,63 @@ mod tests {
         assert_eq!(fits_in(Some((0x100, 0x200)), 0x10), Some((0x100, 0x110, 0x200)));
         assert_eq!(fits_in(Some((0x100, 0x200)), 0x101), None);
         assert_eq!(fits_in(Some((u32::MAX - 1, u32::MAX)), 16), None);
+    }
+
+    /// インターフェイスと方法の宣言を SDK の順に写したゲストのヘッダ。
+    const HEADERS: [&str; 8] = [
+        include_str!("../../../../../guest/ddraw.h"),
+        include_str!("../../../../../guest/d3d8.h"),
+        include_str!("../../../../../guest/d3d9.h"),
+        include_str!("../../../../../guest/dxgi.h"),
+        include_str!("../../../../../guest/d3d11.h"),
+        include_str!("../../../../../guest/wmi.h"),
+        include_str!("../../../../../guest/wasapi.h"),
+        include_str!("../../../../../guest/d2d.h"),
+    ];
+
+    /// 比べるための名前 (小文字、下線なし)。
+    fn normal(name: &str) -> String {
+        name.replace('_', "").to_ascii_lowercase()
+    }
+
+    /// 行 `line` が関数の表 (`UNKNOWN(..)`・`METHOD(名前, ..)`) か番号の列挙 (`頭_名前,`) に足す方法。列挙の頭は最初の名前が決める。
+    fn declared<'h>(line: &'h str, head: &mut Option<&'h str>) -> Vec<String> {
+        if line.starts_with("UNKNOWN(") {
+            return ["queryinterface", "addref", "release"].map(str::to_owned).to_vec();
+        }
+        if let Some(method) = line.strip_prefix("METHOD(") {
+            return vec![normal(method.split(',').next().unwrap())];
+        }
+        let Some(name) = line.strip_suffix(',') else { return Vec::new() };
+        *head = head.or_else(|| name.strip_suffix("QUERY_INTERFACE"));
+        head.map_or_else(Vec::new, |head| vec![normal(name.strip_prefix(head).unwrap_or(name))])
+    }
+
+    /// 仮想関数の表の並びは SDK の宣言の順と同じ。ずれると、ゲストの呼んだ方法と違う方法が動く。
+    #[test]
+    fn com_vtables() {
+        let slots = |interface: &super::Interface| -> Vec<String> {
+            interface.slots.iter().map(|slot| match slot { Slot::Api(api) => api.name, Slot::Missing(name) => name }).map(|name| normal(name.split_once("::").unwrap().1)).collect()
+        };
+        let tables: Vec<(&str, Vec<String>)> = INTERFACES.iter().map(|interface| (interface.name, slots(interface))).collect();
+        for header in HEADERS {
+            let (mut methods, mut head, mut compared) = (Vec::new(), None, 0_u32);
+            for line in header.lines().map(str::trim) {
+                if line == "typedef struct {" || line == "enum {" {
+                    (methods, head) = (Vec::new(), None);
+                } else if line.starts_with('}') && let Some((_, name)) = line.split_once("/* ") {
+                    let name = name.trim_end_matches(" */");
+                    let mut same = tables.iter().filter(|(table, _)| *table == name).peekable();
+                    assert!(same.peek().is_some() || methods.is_empty(), "{name} の表が無い");
+                    for (_, table) in same {
+                        assert_eq!(table.get(..methods.len()), Some(methods.as_slice()), "{name}");
+                        compared += 1;
+                    }
+                } else {
+                    methods.extend(declared(line, &mut head));
+                }
+            }
+            assert_ne!(compared, 0);
+        }
     }
 }

@@ -223,7 +223,7 @@ const fn seen(at: Addr64) -> Addr64 {
     Addr64::new(untagged(at.get()))
 }
 
-/// 札を除いた番地 `at` から `out` へ読む。命令がデータを読むのは全てここを通る (sake-lint の owners)。
+/// 札を除いた番地 `at` から `out` へ読む。命令がデータを読むのは全てここを通る。
 ///
 /// # 契約
 /// - 拒む: 読めなければ `Fault`
@@ -237,7 +237,7 @@ fn load_data<B: Bus<Addr64>>(bus: &mut B, at: Addr64, out: &mut [u8]) -> Result<
     bus.load(seen(at), out)
 }
 
-/// 札を除いた番地 `at` へ `data` を書く。命令がデータを書くのは全てここを通る (sake-lint の owners)。
+/// 札を除いた番地 `at` へ `data` を書く。命令がデータを書くのは全てここを通る。
 ///
 /// # 契約
 /// - 拒む: 書けなければ `Fault`

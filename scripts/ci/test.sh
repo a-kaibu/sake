@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 全ての試験を動かし、時間の予算と試験の数を確かめる。
+# 全ての試験 (リンターの sake-lint を除く。CI の lint のジョブが動かす) を動かし、時間の予算と試験の数を確かめる。
 #
 # - cargo nextest で一度だけビルドし、並べて動かす。一つの試験の上限は .config/nextest.toml。
 # - 試験を外す属性は sake-lint の no-skipped-tests が拒否し、ここでは飛ばした試験が 0 である
@@ -20,15 +20,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-# 引数なしは全ての試験。CI は、リンターの試験 (lint) をリンターを作るジョブで、残り (product) を試験のジョブで動かす。
-part="${1:-all}"
-packages=(--workspace)
-case "$part" in
-    all) ;;
-    lint) packages=(-p sake-lint) ;;
-    product) packages=(--workspace --exclude sake-lint) ;;
-    *) echo 'usage: scripts/ci/test.sh [lint|product]' >&2; exit 2 ;;
-esac
+packages=(--workspace --exclude sake-lint)
 # 走らせる試験の行、絞り込みの引数、作り方の引数 (どの cargo にも同じものを渡す。違うと sake をもう一度作る)、走らせる doctest の crate。作る crate と試験の binary は packages に入れる。変えた所だけのときは、
 # 単体試験 (lib) と名前のある binary (test) の二組を順に作って走らせる。
 listed="docs/tests.txt"
@@ -37,7 +29,7 @@ filters=()
 # Cargo.toml の表は sake を最適化しない (作り直しを速くする)。全ての試験を走らせるときは最適化する。
 profile=(--config 'profile.test.package.sake.opt-level=2')
 documented=("${packages[@]}")
-if [[ -n "${CHECK_BASE:-}" && "$part" == product ]]; then
+if [[ -n "${CHECK_BASE:-}" ]]; then
     chosen="target/chosen"
     python3 -B scripts/ci/affected.py tests "$CHECK_BASE" "$chosen" "${TEST_SHARE:-0/1}"
     listed="$chosen/tests.txt"
@@ -57,28 +49,20 @@ if [[ -n "${CHECK_BASE:-}" && "$part" == product ]]; then
         exit 0
     fi
 fi
-# リンターの自己試験は、変えたファイルに触れる壊し方だけを確かめる (crates/sake-lint/src/tests.rs)。
-if [[ -n "${CHECK_BASE:-}" && "$part" == lint ]]; then
-    python3 -B scripts/ci/affected.py lint "$CHECK_BASE" target/lint-changed.txt
-    SAKE_LINT_CHANGED="$PWD/target/lint-changed.txt"
-    export SAKE_LINT_CHANGED
-fi
 # build.rs の依存 (sake-guestbuild・toml など) は、試験も使う同じ crate と別のものとして作る。分けないと、cargo は両方が使う run でだけ作り方
 # (LTO の渡し方と行番号の情報) を変え、選んだ試験の crate に sake-guestbuild があるか、doctest かで、ゲストを作る build.rs から sake の全てまで
 # もう一度作っていた (2026-12-22、PR ごとに 48〜77 秒)。コードの分け方の数は、分けるためだけに既定 (256) と違う値にする。
 export CARGO_PROFILE_TEST_BUILD_OVERRIDE_CODEGEN_UNITS=255
 
-if [[ "$part" != lint ]]; then
-    # 機械のフォント (リポジトリに入れない msgothic.ttc と meiryo.ttc) を target/fonts に置く (システムのフォントの層が読む)。
-    scripts/ci/fonts.sh
-    # 本物の Linux と比べる試験 (crates/sake-linux/tests/native.rs) は、musl を結合したゲストを rustc で作る。
-    if grep -q '^sake-linux::native ' "$listed"; then
-        rustup target add i686-unknown-linux-musl
-    fi
-    # Node のホストの試験 (crates/sake-node/tests/node.rs) が動かす sake_node.wasm。
-    if grep -q '^sake-node::' "$listed"; then
-        cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
-    fi
+# 機械のフォント (リポジトリに入れない msgothic.ttc と meiryo.ttc) を target/fonts に置く (システムのフォントの層が読む)。
+scripts/ci/fonts.sh
+# 本物の Linux と比べる試験 (crates/sake-linux/tests/native.rs) は、musl を結合したゲストを rustc で作る。
+if grep -q '^sake-linux::native ' "$listed"; then
+    rustup target add i686-unknown-linux-musl
+fi
+# Node のホストの試験 (crates/sake-node/tests/node.rs) が動かす sake_node.wasm。
+if grep -q '^sake-node::' "$listed"; then
+    cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
 fi
 # 組 $1 の、作る crate と絞り込みの引数を入れる。
 take() {
@@ -135,17 +119,14 @@ if [ "$skipped" -ne 0 ]; then
     echo "走らなかった試験がある" >&2
     exit 1
 fi
-python3 -I - "$listed" "$part" "${results[@]}" <<'PY'
+python3 -I - "$listed" "${results[@]}" <<'PY'
 import sys, xml.etree.ElementTree as ET
 # 一覧では、sake の単体試験は、どちらの実行ファイルで走っても crate の名前で書く。
 binaries = {"sake-unit::unit": "sake"}
-cases = [case for path in sys.argv[3:] for case in ET.parse(path).getroot().iter("testcase")]
+cases = [case for path in sys.argv[2:] for case in ET.parse(path).getroot().iter("testcase")]
 ran = {f"{binaries.get(case.get('classname'), case.get('classname'))} {case.get('name')}" for case in cases}
 with open(sys.argv[1], encoding="utf-8") as listed_file:
     listed = {line.strip() for line in listed_file if line.strip()}
-# 分けて動かすときは、受け持つ crate の行とだけ照合する (どの行も lint か product のちょうど一方が受け持つ)。
-if sys.argv[2] != "all":
-    listed = {name for name in listed if name.startswith(("sake-lint ", "sake-lint::")) == (sys.argv[2] == "lint")}
 gone = sorted(listed - ran)
 new = sorted(ran - listed)
 for name in gone:

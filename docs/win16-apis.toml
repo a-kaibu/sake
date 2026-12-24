@@ -1,7 +1,6 @@
 # 16 ビットのプログラムの、KERNEL・USER・GDI の関数の台帳。
 #
-# 一つの [[api]] が crates/sake/src/win/win16/ の表 (KERNEL・USER・GDI) の一行に対応する。sake-lint の win16-ledger が、名前の一致、
-# flat の関数が実機で測った台帳 (docs/apis.toml・docs/crt.toml) に在ること、試験 (crates/sake/tests/win16*.rs) が呼ぶことを確かめる。
+# 一つの [[api]] が crates/sake/src/win/win16/ の表 (KERNEL・USER・GDI) の一行に対応する。crates/sake/tests/win16*.rs が試す。
 #
 # どの関数も 16 ビットの Windows の実機では確かめていない (実機未確認)。32 ビットの関数を呼ぶ行は、その関数の契約を実機で測ってあり、
 # 引数の形は SDK の文書の定義から作る。16 ビットにだけある動作は source の文書に従う。

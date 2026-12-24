@@ -8,14 +8,12 @@ use crate::win::user32::{Hwnd, Role, User};
 use crate::win::Reply;
 
 /// 手続きがクラスの登録のままのコントロール。作れるのは [`own_control`] だけなので、これへ送るメッセージは
-/// 必ず [`control_proc`](super::control_proc) が受ける (sake-lint user-default が、`send_control(`・`Send::control(` で送る番号を
-/// [`control_proc`](super::control_proc) の腕と照らす)。
+/// 必ず [`control_proc`](super::control_proc) が受ける。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OwnControl(Hwnd);
 
 /// 手続きが DefDlgProcA の入口のままのダイアログ。作れるのは [`own_dialog`] だけなので、これへ送るメッセージは
-/// ダイアログの手続きの後に必ず DefDlgProcA の既定の処理 (`dialog::default`) が受ける (sake-lint user-default が、
-/// `send_dialog(` で送る番号を `dialog::default` の腕と照らす)。
+/// ダイアログの手続きの後に必ず DefDlgProcA の既定の処理 (`dialog::default`) が受ける。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OwnDialog(Hwnd);
 

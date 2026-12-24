@@ -643,7 +643,7 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)) ->
     };
     let was_disabled = window.style & WS_DISABLED != 0;
     let handle = hwnd;
-    // コントロールにも他のウィンドウにも、今の手続きへ送る (sake-lint は、この形の番号を ControlProc と DefWindowProcA の両方が扱うかを見る)。
+    // コントロールにも他のウィンドウにも、今の手続きへ送る。送る番号は ControlProc と DefWindowProcA の両方が扱うものだけ。
     let send_either = |message: u32, wparam: u32| Step::Send(Send::values(handle, message, wparam, 0));
     let steps = if enable.0 != 0 {
         if !was_disabled {

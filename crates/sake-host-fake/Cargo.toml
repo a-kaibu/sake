@@ -7,7 +7,7 @@ rust-version.workspace = true
 repository.workspace = true
 description = "制御できる sake のホスト: 時刻は仮想で、完了の遅れ・部分結果・失敗・取消の扱い・重複通知を指定できる。試験と数のゲートが実行統括へ渡す"
 
-# 依存は architecture.toml の表 (sake、kome) だけ。sake-lint の ARCH001-dependencies が照合する。
+# 依存は architecture.toml の表 (sake、kome) だけ。
 [dependencies]
 flux-rs.workspace = true
 sake.workspace = true

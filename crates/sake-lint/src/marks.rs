@@ -2,26 +2,23 @@
 
 use std::collections::BTreeSet;
 
-use crate::scope::{TESTS_TXT, product};
 use crate::{Repo, Report};
+
+/// 試験の一覧。マクロが作る試験の名前はソースに無いので、ここで引く。
+const TESTS: &str = "docs/tests.txt";
 
 /// `@test(名前)` の名前は関数の名前、`@test(crate::binary module::name)` は試験の一覧の行。
 pub(crate) fn evidence(repo: &Repo, report: &mut Report) {
-    let listed: BTreeSet<&str> = repo.text(TESTS_TXT).lines().collect();
+    let listed: BTreeSet<&str> = repo.text(TESTS).lines().collect();
     let mut names: BTreeSet<&str> = listed.iter().filter_map(|line| line.rsplit([' ', ':']).next()).collect();
-    for (_, text) in repo.under("", ".rs") {
-        names.extend(text.split("fn ").skip(1).map(|rest| rest.split(['(', '<']).next().unwrap_or("")));
+    for (_, text) in repo.rust() {
+        names.extend(text.split("fn ").skip(1).filter_map(|rest| rest.split(['(', '<']).next()));
     }
-    for (path, text) in product(repo) {
-        for (line, doc) in text.lines().enumerate().map(|(at, line)| (at.saturating_add(1), line.trim_start())) {
-            if !doc.starts_with("//") {
-                continue;
-            }
+    for (path, text) in repo.product() {
+        for (line, doc) in crate::numbered(text).filter(|(_, line)| line.trim_start().starts_with("//")) {
             for mark in ["@test(", "@kani("] {
-                for rest in doc.split(mark).skip(1) {
-                    let Some((name, _)) = rest.split_once(')') else { continue };
-                    let found = if name.contains(' ') { listed.contains(name) } else { names.contains(name) };
-                    if !found {
+                for (name, _) in doc.split(mark).skip(1).filter_map(|rest| rest.split_once(')')) {
+                    if !if name.contains(' ') { listed.contains(name) } else { names.contains(name) } {
                         report.add(path, line, format!("{mark}{name}): そういう試験・証明は無い"));
                     }
                 }
@@ -30,12 +27,14 @@ pub(crate) fn evidence(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// 自己試験で印を足すファイル。
-const ALU_RS: &str = "crates/sake-cpu/src/alu.rs";
+#[cfg(test)]
+mod tests {
+    use crate::tests::found;
 
-/// 規則 evidence-marks が検出しなければならない壊し方。
-pub const BREAKS: &[fn(&mut Repo)] = &[
-    |repo| repo.append(ALU_RS, "/// 同じ値 @test(no_such_test_anywhere)\nfn same(a: u32) -> u32 { a }"),
-    |repo| repo.append(ALU_RS, "/// 同じ値 @kani(no_such_proof_anywhere)\nfn same(a: u32) -> u32 { a }"),
-    |repo| repo.append(ALU_RS, "/// 同じ値 @test(sake::gone mutex::the_default_host_matches_windows)\nfn same(a: u32) -> u32 { a }"),
-];
+    #[test]
+    fn marks_point_at_tests_and_proofs_that_exist() {
+        let marked = "/// @test(real) @kani(gone)\n/// @test(a::b m::made) @test(a::b m::other)\n/// @test(made)\nfn f() {}\n";
+        let files = [("crates/a/src/lib.rs", marked), ("crates/a/tests/b.rs", "#[test]\nfn real() {}\n"), ("docs/tests.txt", "a::b m::made\n")];
+        assert_eq!(found("evidence-marks", &files), ["crates/a/src/lib.rs:1", "crates/a/src/lib.rs:2"]);
+    }
+}

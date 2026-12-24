@@ -745,7 +745,7 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
   `system_dlls_are_the_measured_sorted_names` が数と並びを確かめる。ファイルはバイト順に並べ直したもの)。
 - 32 ビットのプロセスの LoadLibraryA は名前だけならここを探すので、riched32.dll・riched20.dll・msftedit.dll・usp10.dll
   などは Windows では読める。sake は互換層が作らない名前のうち、この一覧にあるものを `UnservedSystemDll` で止め、
-  無いものだけ NULL と ERROR_MOD_NOT_FOUND にする (`AbsentDll` の証を通す。規則 absent-dll)。
+  無いものだけ NULL と ERROR_MOD_NOT_FOUND にする (`AbsentDll` の証を通す)。
 - 体験版 2061 (WinRAR の自己解凍) は riched32.dll を読めれば使用許諾の欄を RichEdit に替え、読めなければ Edit のまま進む。
   4907 は usp10.dll を読み込む。
 

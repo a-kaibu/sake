@@ -7,7 +7,7 @@ rust-version.workspace = true
 repository.workspace = true
 description = "ゲストのメモリの内容と、命令ごとのアクセスの経路、その上の参照実行器の実行"
 
-# 依存は architecture.toml の表 (篩型の注釈の flux-rs、kome、参照実行器の sake-cpu と sake-x64、番地の型の sake-isa、領域の約束の sake-guestmem) だけ。sake-lint の ARCH001-dependencies が照合する。
+# 依存は architecture.toml の表 (篩型の注釈の flux-rs、kome、参照実行器の sake-cpu と sake-x64、番地の型の sake-isa、領域の約束の sake-guestmem) だけ。
 [dependencies]
 flux-rs.workspace = true
 kome.workspace = true

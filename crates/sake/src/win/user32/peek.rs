@@ -18,11 +18,11 @@ use crate::win::env::abi::{self, Guest};
 use crate::win::{Env, Windows, state};
 
 /// スレッド環境の user32 の予約の欄 (User32Reserved) の最初の語。0 でなければ、互換層がそのスレッドの列を空と
-/// 確かめた後で、まだ互換層へ入っていない (guest/crt/kernelbase.c の TEB_PEEK_EMPTY と同じ位置、lint teb-offsets)。
+/// 確かめた後で、まだ互換層へ入っていない (guest/crt/kernelbase.c の TEB_PEEK_EMPTY と同じ位置)。
 pub(crate) const TEB_PEEK_EMPTY: u32 = 0xAC;
 
 /// スレッド環境の User32Reserved の二つ目の語: 空と確かめた PeekMessageA の hwnd (guest/crt/kernelbase.c の
-/// TEB_PEEK_WINDOW と同じ位置、lint teb-offsets)。
+/// TEB_PEEK_WINDOW と同じ位置)。
 pub(crate) const TEB_PEEK_WINDOW: u32 = 0xB0;
 
 /// 印を立てたスレッドと、そのときのスレッドのタイマーの最も早い期限 (無ければ `None`)。

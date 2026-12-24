@@ -178,7 +178,22 @@ fn tested(guest: &Path, tests: &str) -> bool {
     crates.into_iter().flatten().flatten().any(|part| part.path().join(format!("tests/{tests}.rs")).is_file())
 }
 
-/// 一覧を読み、欄どうしと、記録・試験のファイルの有無が合うことを確かめる。
+/// 資源の宣言の、プロセスの ANSI コードページを日本語にする項目の終わり。
+const JAPANESE_MANIFEST: &str = ">ja-JP</activeCodePage>";
+
+/// `guest` の下の C の源 (名前.def を持つ DLL を除く) のうち、一覧の名前 `seen` に無いもの。
+fn unlisted(guest: &Path, seen: &std::collections::BTreeSet<&str>) -> std::io::Result<Option<PathBuf>> {
+    for entry in std::fs::read_dir(guest)? {
+        let path = entry?.path();
+        let known = path.file_stem().and_then(|name| name.to_str()).is_some_and(|name| seen.contains(name));
+        if path.extension().is_some_and(|extension| extension == "c") && !known && !path.with_extension("def").is_file() {
+            return Ok(Some(path));
+        }
+    }
+    Ok(None)
+}
+
+/// 一覧を読み、源が全て載っていることと、欄どうしと、記録・試験のファイルの有無が合うことを確かめる。
 ///
 /// # Errors
 ///
@@ -217,6 +232,14 @@ pub fn read(guest: &Path) -> Result<Vec<Guest>, String> {
         if entry.stderr && !entry.golden {
             return Err(format!("{}: {} は stderr があるのに golden が無い", path.display(), entry.name));
         }
+        // Windows は、この宣言を持つ実行ファイルを CI でも 932 で動かす。
+        let japanese = std::fs::read_to_string(guest.join(format!("{}.rc", entry.name))).is_ok_and(|text| text.contains(JAPANESE_MANIFEST));
+        if japanese && entry.codepage != 932 {
+            return Err(format!("{}: {} の資源はコードページを日本語にするのに codepage = 932 でない", path.display(), entry.name));
+        }
+    }
+    if let Some(source) = unlisted(guest, &seen).map_err(|error| format!("{}: {error}", guest.display()))? {
+        return Err(format!("{}: {} が無い (ビルドも Windows との比較もされない)", path.display(), source.display()));
     }
     Ok(list.guest)
 }

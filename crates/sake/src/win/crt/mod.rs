@@ -3,7 +3,7 @@
 //! C のランタイムは普通の DLL としてゲストの中で動くので、扱わない使い方に出会っても自分では
 //! [`End::Unsupported`] で止められない。そのときは `CrtUnsupported(関数, 使い方)` を呼び、ここが
 //! [`CASES`] の同じ組の文字で止める (ゲストへ推測した値を返さない)。C の側が渡す組は、どれも
-//! [`CASES`] にあることを lint crt-ledger が確かめる。
+//! [`CASES`] になければならない。
 
 use crate::win::cases::CrtCase;
 use crate::win::abi::{self, Guest};
@@ -390,7 +390,7 @@ impl crate::win::ctx::DllState for Crt {
     }
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Sake`] の [`crate::win::api::Dll::tables`])。win/crt/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+/// この DLL の関数の表 ([`crate::win::api::Dll::Sake`] の [`crate::win::api::Dll::tables`])。win/crt/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
     &APIS,
     &userland::APIS,

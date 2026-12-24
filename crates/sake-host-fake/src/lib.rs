@@ -3,7 +3,7 @@
 //! 同じ内容と同じ指定からは、同じ順序で同じ結果を返す。
 
 // Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
-// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。sake-lint の flux-scope。
+// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。
 #[cfg(flux)]
 extern crate flux_core;
 
@@ -186,7 +186,7 @@ impl FakeHost {
     /// `program` をこのホストの上で、参照実行器で終わるまで実行する ([`sake::run::run_program`] と同じ)。
     ///
     /// 実行統括と互換層はホストと実行器の型ごとに作られるので、この実行の分はこの crate で一度だけ作る
-    /// (試験の実行ファイルの一つ一つが作り直さない)。sake-lint の `test-build-once` が試験をここへ通す。
+    /// (試験の実行ファイルの一つ一つが作り直さない)。
     ///
     /// # 契約
     /// - 後: sake::run::run_program と同じ結果 @test(sake::headless the_default_host_matches_windows)

@@ -5,7 +5,7 @@
 //! 違うので、ここには置かない。
 #![no_std]
 
-// Flux の標準ライブラリの篩型。全ての製品の crate が読む (sake-lint の flux-scope)。
+// Flux の標準ライブラリの篩型。全ての製品の crate が読む。
 #[cfg(flux)]
 extern crate flux_core;
 

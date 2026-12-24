@@ -1,7 +1,7 @@
 //! 待機 (kernel32 の WaitForSingleObject・WaitForSingleObjectEx)。
 //!
 //! sake にはスレッドへ APC (非同期の手続きの呼び出し) を積む API が無い (QueueUserAPC・ReadFileEx・WriteFileEx を
-//! 持たず、SetWaitableTimer は完了の手続きを拒む。sake-lint apc-free)。積まれた APC が無い警告可能な待ちは、
+//! 持たず、SetWaitableTimer は完了の手続きを拒む)。積まれた APC が無い警告可能な待ちは、
 //! 警告可能でない待ちと同じ答えになる (Windows 実機: guest/waittimer.golden の ex_*)。
 
 use crate::win::args::{Bool32, Millis};
@@ -56,7 +56,7 @@ fn wait_for_single_object(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis): (Ha
 }
 
 /// 警告可能な待ち (`alertable` が 0 でない) が kome の待ちで割り込みを受けるか。sake にはスレッドへ APC を積む
-/// API が無く (sake-lint apc-free)、待ちを解く APC は来ないので、どの値でも割り込みを受けない。
+/// API が無く、待ちを解く APC は来ないので、どの値でも割り込みを受けない。
 ///
 /// # 契約
 /// - 後: いつも `Interruptible::No` @test(sake::guests waittimer::the_default_host_matches_windows) @kani(wait_alertable_without_apcs)

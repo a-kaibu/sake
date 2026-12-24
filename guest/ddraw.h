@@ -1,6 +1,6 @@
 /* ddraw のゲストが使う DirectDraw 7 の宣言。SDK のヘッダには依存しない。
  * 仮想関数の表の並びは ddraw.h (DirectX 7 SDK) の宣言の順と同じ。表の後の注記がインターフェイスの
- * 名前で、sake-lint の com-vtables が crates/sake/src/win/ddraw/api.rs の表と並びを比べる。 */
+ * 名前で、試験 com_vtables が crates/sake/src/win/ddraw/api.rs の表と並びを比べる。 */
 #ifndef SAKE_GUEST_DDRAW_H
 #define SAKE_GUEST_DDRAW_H
 

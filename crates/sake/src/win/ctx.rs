@@ -4,8 +4,7 @@
 //! 状態 (`winmm::Winmm` など) で、文脈が貸すのはその状態 ([`Ctx::parts`])、プロセスの核 ([`Core`])、
 //! ゲストのメモリの入口 ([`Env`])、呼び出した位置 ([`At`]) だけ。他の DLL の状態には触れられない。
 //! 他の DLL に頼むこと (ウィンドウへの投函、スレッドを作るなど) は、DLL ごとのファイル
-//! `win/<DLL>/needs.rs` の関数だけが [`Ctx::whole`] で書く。その一覧がそのまま DLL の間の境界になり、
-//! sake-lint の規則 ctx-needs が `whole` をそこの外で呼ばないことを確かめる。
+//! `win/<DLL>/needs.rs` の関数だけが [`Ctx::whole`] で書く。その一覧がそのまま DLL の間の境界になる。
 //!
 //! 引数はスタックの 4 バイトの語から [`FromArg`] で型に変える。表の行の引数の数は処理の関数の
 //! 引数の組の長さ ([`Args::COUNT`]) から決まる。表に置けるのはこの形の関数だけ ([`Handle`])。
@@ -277,12 +276,12 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         self.win.release(self.env, base)
     }
 
-    /// プロセス全体とメモリの入口。DLL の間の口 (`win/<DLL>/needs.rs`) だけが使う (規則 ctx-needs)。
+    /// プロセス全体とメモリの入口。DLL の間の口 (`win/<DLL>/needs.rs`) だけが使う。
     pub(in crate::win) const fn whole(&mut self) -> (&mut Windows, &mut Env<'e>) {
         (self.win, self.env)
     }
 
-    /// プロセス全体を読む。DLL の間の口 (`win/<DLL>/needs.rs`) だけが使う (規則 ctx-needs)。
+    /// プロセス全体を読む。DLL の間の口 (`win/<DLL>/needs.rs`) だけが使う。
     pub(in crate::win) const fn view(&self) -> &Windows {
         self.win
     }

@@ -2,10 +2,10 @@
 //!
 //! 変換の失敗を 0 や最大値に読み替えると、ゲストへ書く値や表の添字が黙って変わる。型で失敗しない形
 //! (`guest::host_len` のように幅をコンパイル時に確かめる、範囲の決まった値を列挙型で持つ、`checked_*` と `?`
-//! で拒む) へ直していく (こた 2026-12-19「守ってるところ以外も積極的に」)。残りはファイルごとの数を
+//! で拒む) へ直していく。残りはファイルごとの数を
 //! docs/silent-fallbacks.tsv に載せ、増えたら落ち、減ったら台帳を同じ数へ減らさせる (減らす一方)。
 
-use crate::{Repo, Report, Rule};
+use crate::{Repo, Report};
 
 /// 台帳。
 const FALLBACKS_TSV: &str = "docs/silent-fallbacks.tsv";
@@ -50,12 +50,9 @@ fn fallbacks(line: &str) -> usize {
 ///
 /// # 契約
 /// - 後: 道筋の順の、数が 1 以上のファイルと数
-pub fn counted(repo: &Repo) -> Vec<(String, usize)> {
+fn counted(repo: &Repo) -> Vec<(String, usize)> {
     let mut rows = Vec::new();
-    for (path, text) in repo.under("crates/", ".rs") {
-        if !path.contains("/src/") || path.starts_with("crates/sake-lint/") {
-            continue;
-        }
+    for (path, text) in repo.product() {
         let count = text.lines().map(fallbacks).sum::<usize>();
         if count > 0 {
             rows.push((path.to_owned(), count));
@@ -66,7 +63,7 @@ pub fn counted(repo: &Repo) -> Vec<(String, usize)> {
 }
 
 /// 台帳と数が同じか。
-pub fn silent_fallbacks(repo: &Repo, report: &mut Report) {
+pub(crate) fn silent_fallbacks(repo: &Repo, report: &mut Report) {
     let mut listed: Vec<(String, usize, usize)> = Vec::new();
     for (at, line) in repo.text(FALLBACKS_TSV).lines().enumerate() {
         let row = at.saturating_add(1);
@@ -101,45 +98,10 @@ pub fn silent_fallbacks(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// 自己試験: 新しい読み替えを書く。
-fn new_fallback(repo: &mut Repo) {
-    repo.append("crates/sake-mem/src/guest.rs", &["fn broken(value: u64) -> u32 {\n    u32::try_", "from(value).unwrap_or(0)\n}\n"].concat());
-}
-
-/// 自己試験: 台帳の最初の行の数を一つ多くしたまま (直した後に台帳を減らさない)。
-fn stale_count(repo: &mut Repo) {
-    repo.edit(FALLBACKS_TSV, |text| {
-        let mut out = String::new();
-        let mut changed = false;
-        for line in text.lines() {
-            match line.split_once('\t') {
-                Some((path, count)) if !changed && !line.starts_with('#') => {
-                    let more = count.parse::<usize>().map_or(1, |count| count.saturating_add(1));
-                    out.push_str(&format!("{path}\t{more}\n"));
-                    changed = true;
-                }
-                _ => {
-                    out.push_str(line);
-                    out.push('\n');
-                }
-            }
-        }
-        out
-    });
-}
-
-/// 規則。
-pub(crate) const RULE: Rule = Rule {
-    id: "silent-fallbacks",
-    kind: crate::Kind::Ledger,
-    about: "整数の変換に失敗したら別の値で続ける所 (try_from(..).unwrap_or(..)) は、docs/silent-fallbacks.tsv のファイルごとの数より増やさず、減ったら台帳も減らす",
-    check: silent_fallbacks,
-    breaks: &[new_fallback, stale_count],
-};
-
 #[cfg(test)]
 mod tests {
     use super::fallbacks;
+    use crate::tests::found;
 
     #[test]
     fn fallbacks_are_counted_after_the_matching_parenthesis() {
@@ -148,5 +110,15 @@ mod tests {
         assert_eq!(fallbacks("let a = u32::try_from(x).ok()?.unwrap_or(0);"), 0);
         assert_eq!(fallbacks("let a = u32::try_from(x).map_err(|_| e)?;"), 0);
         assert_eq!(fallbacks("// u32::try_from(x).unwrap_or(0)"), 0);
+    }
+
+    #[test]
+    fn the_ledger_neither_grows_nor_stays_behind() {
+        let line = "let a = u32::try_from(x).unwrap_or(0);\n";
+        let with = |rows: &str| found("silent-fallbacks", &[("crates/a/src/lib.rs", line), ("docs/silent-fallbacks.tsv", rows)]);
+        assert_eq!(with("crates/a/src/lib.rs\t1\n"), [""; 0]);
+        assert_eq!(with(""), ["crates/a/src/lib.rs:1"]);
+        assert_eq!(with("crates/a/src/lib.rs\t2\n"), ["docs/silent-fallbacks.tsv:1"]);
+        assert_eq!(with("crates/a/src/lib.rs\t1\ncrates/b/src/lib.rs\t1\n"), ["docs/silent-fallbacks.tsv:2"]);
     }
 }

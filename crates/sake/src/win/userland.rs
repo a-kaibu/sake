@@ -26,11 +26,11 @@ use super::{Env, Windows, state};
 pub(super) const USERLAND: &str = "kernelbase.dll";
 
 /// スレッド環境の User32Reserved の三つ目の語: 今の時刻の GetTickCount の値 (guest/crt/kernelbase.c の
-/// TEB_TICK_COUNT と同じ位置、lint teb-offsets)。
+/// TEB_TICK_COUNT と同じ位置)。
 const TEB_TICK_COUNT: u32 = 0xB4;
 
 /// スレッド環境の User32Reserved の四つ目の語: 今の時刻の timeGetTime の値 (guest/crt/kernelbase.c の
-/// TEB_TIME_MILLIS と同じ位置、lint teb-offsets)。
+/// TEB_TIME_MILLIS と同じ位置)。
 const TEB_TIME_MILLIS: u32 = 0xB8;
 
 /// kernelbase.dll の同じ名前の export に結びつける関数 (DLL と名前)。

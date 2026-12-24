@@ -34,7 +34,7 @@ impl crate::win::ctx::DllState for Comdlg32 {
     }
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Comdlg32`] の [`crate::win::api::Dll::tables`])。win/comdlg32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+/// この DLL の関数の表 ([`crate::win::api::Dll::Comdlg32`] の [`crate::win::api::Dll::tables`])。win/comdlg32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &title::APIS,
 ];

@@ -2,7 +2,7 @@
 //!
 //! 16 ビットの 5-6-5・5-5-5 と 24・32 ビットの 8-8-8 の色マスク ([`Masks`])、8 ビットのチャンネルと生の画素の
 //! 値の間の変換 ([`Masks::pack`]・[`Masks::unpack`])、バイトの境に揃った画素のメモリの読み書き
-//! ([`read_le`]・[`write_le`]) をここだけに置く (sake-lint の規則 pixel-masks)。
+//! ([`read_le`]・[`write_le`]) をここだけに置く。
 
 /// 赤・緑・青の色マスク (どれも連続したビット。定数は幅 8 以下、[`Masks::from_words`] は 5 以上で重ならない)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

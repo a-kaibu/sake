@@ -23,8 +23,8 @@ const _: () = assert!(DESC_LEN == 124 && FORMAT_LEN == 32 && FX_LEN == 100 && <C
 pub(crate) use wire::{Caps2, PixelFormat};
 pub(super) use wire::{BltFx, ColorKey, SurfaceDesc, Tlvertex};
 
-/// 受け渡す構造体の宣言だけを置く。zerocopy の derive が作る本体は Flux が解析できないので、ここは信頼済みにする
-/// (docs/exceptions.toml)。
+/// 受け渡す構造体の宣言だけを置く。zerocopy の derive が作る本体は Flux が解析できないので、ここは信頼済みにする。
+/// 読み書きの論理は置かない。 @test(any_ddraw_struct_round_trips)
 #[flux_rs::trusted]
 mod wire {
     use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout};
