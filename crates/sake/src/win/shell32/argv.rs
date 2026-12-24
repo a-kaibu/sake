@@ -182,16 +182,16 @@ fn block(base: u32, arguments: &[Vec<u16>]) -> Option<Vec<u8>> {
 /// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::sig(fn(&mut Ctx<Shell32>, (u32, u32)) -> Result<Reply, End>)]
-fn command_line_to_argv_w(ctx: &mut Ctx<'_, '_, Shell32>, (line, count): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Shell32>, (Va, Va)) -> Result<Reply, End>)]
+fn command_line_to_argv_w(ctx: &mut Ctx<'_, '_, Shell32>, (line, count): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "CommandLineToArgvW";
-    if count == 0 {
+    if count.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    if line == 0 {
+    if line.get() == 0 {
         return Err(unsupported(API, Shell32Case::UnreadableCommandLine));
     }
-    let mut units = read_units(ctx.process(), ctx.env(), line, Length::Terminated)?.ok_or(unsupported(API, Shell32Case::UnreadableCommandLine))?;
+    let mut units = read_units(ctx.process(), ctx.env(), line.get(), Length::Terminated)?.ok_or(unsupported(API, Shell32Case::UnreadableCommandLine))?;
     units.pop();
     let arguments = if units.is_empty() { vec![needs::exe_path_wide(ctx)] } else { split(&units) };
     // 番地の表の大きさは置く所に依らないので、大きさを先に決めてから置く。
@@ -200,7 +200,7 @@ fn command_line_to_argv_w(ctx: &mut Ctx<'_, '_, Shell32>, (line, count): (u32, u
     let bytes = block(base, &arguments).ok_or(state("引数のブロックの番地"))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(base), &bytes).or_unsupported(API, Shell32Case::UnwritableOut)?;
     let number = u32::try_from(arguments.len()).map_err(|_| state("引数の数"))?;
-    abi::write_u32(ctx.process(), ctx.env(), Va::new(count), number).or_unsupported(API, Shell32Case::UnwritableOut)?;
+    abi::write_u32(ctx.process(), ctx.env(), count, number).or_unsupported(API, Shell32Case::UnwritableOut)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(base))
 }

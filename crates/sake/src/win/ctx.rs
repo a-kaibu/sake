@@ -546,6 +546,8 @@ macro_rules! typed_tuples {
     )+};
 }
 
+impl TypedArgs for () {}
+
 typed_tuples!(A; A, B; A, B, C; A, B, C, D; A, B, C, D, E; A, B, C, D, E, F; A, B, C, D, E, F, G; A, B, C, D, E, F, G, H; A, B, C, D, E, F, G, H, I; A, B, C, D, E, F, G, H, I, J; A, B, C, D, E, F, G, H, I, J, K; A, B, C, D, E, F, G, H, I, J, K, L);
 
 /// `api!(.., typed f)` の行で、`f` の引数が全て型つきだとコンパイルで確かめる。

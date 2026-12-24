@@ -15,6 +15,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::user32::Hwnd;
+use crate::win::args::{Csidl};
 use crate::win::cases::Shell32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -28,7 +30,7 @@ use crate::win::shell32::Shell32;
 /// ITEMIDLIST の関数。
 pub static APIS: [Api; 2] = [
     api!(Shell32, "SHGetSpecialFolderLocation", sh_get_special_folder_location, loads FolderList),
-    api!(Shell32, "SHGetPathFromIDListA", sh_get_path_from_id_list_a),
+    api!(Shell32, "SHGetPathFromIDListA", typed sh_get_path_from_id_list_a),
 ];
 
 /// 文書のフォルダー (CSIDL_PERSONAL)。
@@ -198,21 +200,21 @@ pub(super) fn give(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, bytes: &[u
 /// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn sh_get_special_folder_location(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, folder, out): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Csidl, Va)) -> Result<Reply, End>)]
+fn sh_get_special_folder_location(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, folder, out): (Hwnd, Csidl, Va)) -> Result<Reply, End> {
     const API: &str = "SHGetSpecialFolderLocation";
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let Some(items) = folder_items(folder) else {
-        if folder == UNKNOWN_FOLDER {
-            abi::write_u32(ctx.process(), ctx.env(), Va::new(out), 0).or_unsupported(API, Shell32Case::UnwritableOut)?;
+    let Some(items) = folder_items(folder.0) else {
+        if folder.0 == UNKNOWN_FOLDER {
+            abi::write_u32(ctx.process(), ctx.env(), out, 0).or_unsupported(API, Shell32Case::UnwritableOut)?;
             return Ok(Reply::Return(E_INVALIDARG));
         }
         return Err(unsupported(API, Shell32Case::UnmeasuredLocationFolder));
     };
     let bytes = encode(items).ok_or(unsupported(API, Shell32Case::HeapExhausted))?;
-    give(ctx, API, &bytes, Va::new(out))?;
+    give(ctx, API, &bytes, out)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(0))
 }
@@ -226,22 +228,22 @@ fn sh_get_special_folder_location(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, folde
 /// - 失敗: 変えうる ctx — 道筋を書いた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (u32, u32)) -> Result<Reply, End>)]
-fn sh_get_path_from_id_list_a(ctx: &mut Ctx<'_, '_, Shell32>, (list, buffer): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va, Va)) -> Result<Reply, End>)]
+fn sh_get_path_from_id_list_a(ctx: &mut Ctx<'_, '_, Shell32>, (list, buffer): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "SHGetPathFromIDListA";
-    if list == 0 {
-        abi::write_bytes(ctx.process(), ctx.env(), Va::new(buffer), &[0]).or_unsupported(API, Shell32Case::UnwritableBuffer)?;
+    if list.get() == 0 {
+        abi::write_bytes(ctx.process(), ctx.env(), buffer, &[0]).or_unsupported(API, Shell32Case::UnwritableBuffer)?;
         return Ok(Reply::Return(FALSE));
     }
     let mut path = Vec::new();
-    let mut at = Va::new(list);
+    let mut at = list;
     for _ in 0..MOST_ITEMS {
         let head = abi::read_vec(ctx.process(), ctx.env(), at, 2).or_unsupported(API, Shell32Case::UnreadableItemList)?;
         let (Some(&low), Some(&high)) = (head.first(), head.get(1)) else { return Err(unsupported(API, Shell32Case::UnreadableItemList)) };
         let size = u16::from_le_bytes([low, high]);
         if size == 0 {
             path.push(0);
-            abi::write_bytes(ctx.process(), ctx.env(), Va::new(buffer), &path).or_unsupported(API, Shell32Case::UnwritableBuffer)?;
+            abi::write_bytes(ctx.process(), ctx.env(), buffer, &path).or_unsupported(API, Shell32Case::UnwritableBuffer)?;
             ctx.set_last_error(WinError::SUCCESS)?;
             return Ok(Reply::Return(TRUE));
         }

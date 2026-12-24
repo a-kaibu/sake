@@ -136,6 +136,46 @@ macro_rules! word_args {
 }
 
 word_args! {
+    /// バイトの並びを替える 32 ビットの値 (htonl・ntohl)。
+    HostLong,
+    /// バイトの並びを替える 16 ビットの値 (htons・ntohs)。
+    HostShort,
+    /// IPv4 の住所の値 (IN_ADDR)。
+    InAddr,
+    /// 特別なフォルダの番号 (CSIDL)。
+    Csidl,
+    /// モジュールのハンドル (HINSTANCE)。
+    Hinstance,
+    /// IME の入力の文脈のハンドル (HIMC)。
+    Himc,
+    /// デバイスコンテキストのハンドル (HDC)。
+    Hdc,
+    /// バッファ描画のハンドル (HPAINTBUFFER)。
+    PaintBuffer,
+    /// バッファ描画の画素の形の番号。
+    BufferFormat,
+    /// 透明度の値 (BYTE の引数)。
+    Alpha,
+    /// ロケールの番号 (LCID)。
+    Locale,
+    /// ウィンソックのエラーの番号。
+    ErrorCode,
+    /// ソケットのアドレスの族。
+    AddressFamily,
+    /// ソケットの種類。
+    SocketKind,
+    /// ソケットのプロトコルの番号。
+    Protocol,
+    /// ソケットのハンドル (SOCKET)。
+    SocketHandle,
+    /// ソケットの指定の段。
+    SockOptLevel,
+    /// ソケットの指定の番号。
+    SockOptName,
+    /// ソケットの制御の番号。
+    IoctlCode,
+    /// 求める Winsock の版の語。
+    WsaVersion,
     /// 暗号の提供者かハッシュか鍵のハンドル (HCRYPTPROV・HCRYPTHASH・HCRYPTKEY)。
     Hcrypt,
     /// 構造の版の番号。
@@ -171,6 +211,7 @@ word_args! {
 }
 
 impl TypedArg for Va {}
+impl TypedArg for crate::win::user32::Hwnd {}
 impl TypedArg for crate::win::handles::Handle {}
 impl<E> TypedArg for TextIn<E> {}
 impl<E> TypedArg for TextOut<E> {}

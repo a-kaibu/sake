@@ -13,6 +13,8 @@
 
 use kome::ThreadId;
 
+use crate::win::args::{HostLong, HostShort, InAddr};
+use crate::win::args::{ErrorCode};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -31,13 +33,13 @@ mod tests;
 
 /// バイト順と住所の文字列の関数。
 pub static APIS: [Api; 7] = [
-    api!(Ws2_32, "WSASetLastError", wsa_set_last_error),
-    api!(Ws2_32, "htonl", swap_long),
-    api!(Ws2_32, "htons", swap_short),
-    api!(Ws2_32, "inet_addr", inet_addr),
-    api!(Ws2_32, "inet_ntoa", inet_ntoa),
-    api!(Ws2_32, "ntohl", swap_long),
-    api!(Ws2_32, "ntohs", swap_short),
+    api!(Ws2_32, "WSASetLastError", typed wsa_set_last_error),
+    api!(Ws2_32, "htonl", typed swap_long),
+    api!(Ws2_32, "htons", typed swap_short),
+    api!(Ws2_32, "inet_addr", typed inet_addr),
+    api!(Ws2_32, "inet_ntoa", typed inet_ntoa),
+    api!(Ws2_32, "ntohl", typed swap_long),
+    api!(Ws2_32, "ntohs", typed swap_short),
 ];
 
 /// INADDR_NONE。
@@ -207,9 +209,9 @@ fn dotted(address: u32) -> Vec<u8> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32,)) -> Result<Reply, End>)]
-const fn swap_long(_: &mut Ctx<'_, '_, Ws2_32>, (value,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(value.swap_bytes()))
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (HostLong,)) -> Result<Reply, End>)]
+const fn swap_long(_: &mut Ctx<'_, '_, Ws2_32>, (value,): (HostLong,)) -> Result<Reply, End> {
+    Ok(Reply::Return(value.0.swap_bytes()))
 }
 
 /// `htons(値)`・`ntohs(値)`。
@@ -221,9 +223,9 @@ const fn swap_long(_: &mut Ctx<'_, '_, Ws2_32>, (value,): (u32,)) -> Result<Repl
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32,)) -> Result<Reply, End>)]
-const fn swap_short(_: &mut Ctx<'_, '_, Ws2_32>, (value,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(swapped_short(value)))
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (HostShort,)) -> Result<Reply, End>)]
+const fn swap_short(_: &mut Ctx<'_, '_, Ws2_32>, (value,): (HostShort,)) -> Result<Reply, End> {
+    Ok(Reply::Return(swapped_short(value.0)))
 }
 
 /// `inet_addr(文字列)`。
@@ -235,13 +237,13 @@ const fn swap_short(_: &mut Ctx<'_, '_, Ws2_32>, (value,): (u32,)) -> Result<Rep
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32,)) -> Result<Reply, End>)]
-fn inet_addr(ctx: &mut Ctx<'_, '_, Ws2_32>, (text,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (Va,)) -> Result<Reply, End>)]
+fn inet_addr(ctx: &mut Ctx<'_, '_, Ws2_32>, (text,): (Va,)) -> Result<Reply, End> {
     const API: &str = "inet_addr";
-    if text == 0 {
+    if text.get() == 0 {
         return ctx.fail(WinError::WSA_FAULT, INADDR_NONE);
     }
-    let text = abi::read_c_string(ctx.process(), ctx.env(), Va::new(text), TEXT_LIMIT).or_unsupported(API, Ws2_32Case::UnreadableAddressText)?;
+    let text = abi::read_c_string(ctx.process(), ctx.env(), text, TEXT_LIMIT).or_unsupported(API, Ws2_32Case::UnreadableAddressText)?;
     let text = text.ok_or(unsupported(API, Ws2_32Case::LongAddressText))?;
     Ok(Reply::Return(parsed(&text).map_or(INADDR_NONE, u32::swap_bytes)))
 }
@@ -255,11 +257,11 @@ fn inet_addr(ctx: &mut Ctx<'_, '_, Ws2_32>, (text,): (u32,)) -> Result<Reply, En
 /// - 失敗: 変えうる ctx — 入れ物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32,)) -> Result<Reply, End>)]
-fn inet_ntoa(ctx: &mut Ctx<'_, '_, Ws2_32>, (address,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (InAddr,)) -> Result<Reply, End>)]
+fn inet_ntoa(ctx: &mut Ctx<'_, '_, Ws2_32>, (address,): (InAddr,)) -> Result<Reply, End> {
     const API: &str = "inet_ntoa";
     let place = thread_text(ctx, API)?;
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(place), &dotted(address)).or_unsupported(API, Ws2_32Case::TextBufferFreed)?;
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(place), &dotted(address.0)).or_unsupported(API, Ws2_32Case::TextBufferFreed)?;
     ctx.fail(WinError::SUCCESS, place)
 }
 
@@ -303,8 +305,8 @@ pub(in crate::win) fn thread_exited(ws2: &mut Ws2_32, kernel32: &mut Kernel32, t
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32,)) -> Result<Reply, End>)]
-fn wsa_set_last_error(ctx: &mut Ctx<'_, '_, Ws2_32>, (error,): (u32,)) -> Result<Reply, End> {
-    needs::set_error_number(ctx, error)?;
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (ErrorCode,)) -> Result<Reply, End>)]
+fn wsa_set_last_error(ctx: &mut Ctx<'_, '_, Ws2_32>, (error,): (ErrorCode,)) -> Result<Reply, End> {
+    needs::set_error_number(ctx, error.0)?;
     Ok(Reply::Return(0))
 }

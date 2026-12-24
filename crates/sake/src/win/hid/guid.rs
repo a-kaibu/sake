@@ -25,9 +25,9 @@ const INTERFACE: [u8; 16] = [0xB2, 0x55, 0x1E, 0x4D, 0x6F, 0xF1, 0xCF, 0x11, 0x8
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Hid>, (u32,)) -> Result<Reply, End>)]
-fn hid_d_get_hid_guid(ctx: &mut Ctx<'_, '_, Hid>, (out,): (u32,)) -> Result<Reply, End> {
-    Ok(match ctx.write_or_raise(Va::new(out), &INTERFACE)? {
+#[flux_rs::spec(fn(&mut Ctx<Hid>, (Va,)) -> Result<Reply, End>)]
+fn hid_d_get_hid_guid(ctx: &mut Ctx<'_, '_, Hid>, (out,): (Va,)) -> Result<Reply, End> {
+    Ok(match ctx.write_or_raise(out, &INTERFACE)? {
         Ok(()) => Reply::Return(0),
         Err(raised) => raised,
     })

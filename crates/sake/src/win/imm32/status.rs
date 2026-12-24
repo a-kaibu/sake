@@ -16,6 +16,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{Bool32, Flags, Himc};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
@@ -31,12 +32,12 @@ use super::needs;
 
 /// 入力文脈の状態の関数。
 pub static APIS: [Api; 6] = [
-    api!(Imm32, "ImmGetOpenStatus", imm_get_open_status),
-    api!(Imm32, "ImmSetOpenStatus", imm_set_open_status),
-    api!(Imm32, "ImmGetConversionStatus", imm_get_conversion_status),
-    api!(Imm32, "ImmSetConversionStatus", imm_set_conversion_status),
-    api!(Imm32, "ImmSetCompositionFontA", imm_set_composition_font_a),
-    api!(Imm32, "ImmGetDefaultIMEWnd", imm_get_default_ime_wnd),
+    api!(Imm32, "ImmGetOpenStatus", typed imm_get_open_status),
+    api!(Imm32, "ImmSetOpenStatus", typed imm_set_open_status),
+    api!(Imm32, "ImmGetConversionStatus", typed imm_get_conversion_status),
+    api!(Imm32, "ImmSetConversionStatus", typed imm_set_conversion_status),
+    api!(Imm32, "ImmSetCompositionFontA", typed imm_set_composition_font_a),
+    api!(Imm32, "ImmGetDefaultIMEWnd", typed imm_get_default_ime_wnd),
 ];
 
 /// IMN_SETCONVERSIONMODE。
@@ -189,9 +190,9 @@ fn tell(ctx: &mut Ctx<'_, '_, Imm32>, context: u32, notices: [Option<u32>; 3]) -
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Imm32>, (u32,)) -> Result<Reply, End>)]
-fn imm_get_open_status(ctx: &mut Ctx<'_, '_, Imm32>, (context,): (u32,)) -> Result<Reply, End> {
-    let Some(now) = status(ctx, "ImmGetOpenStatus", context)? else { return Ok(Reply::Return(FALSE)) };
+#[flux_rs::spec(fn(&mut Ctx<Imm32>, (Himc,)) -> Result<Reply, End>)]
+fn imm_get_open_status(ctx: &mut Ctx<'_, '_, Imm32>, (context,): (Himc,)) -> Result<Reply, End> {
+    let Some(now) = status(ctx, "ImmGetOpenStatus", context.0)? else { return Ok(Reply::Return(FALSE)) };
     ctx.fail(WinError::SUCCESS, now.open)
 }
 
@@ -204,10 +205,10 @@ fn imm_get_open_status(ctx: &mut Ctx<'_, '_, Imm32>, (context,): (u32,)) -> Resu
 /// - 失敗: 変えうる ctx — [`replace`] の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Imm32>, (u32, u32)) -> Result<Reply, End>)]
-fn imm_set_open_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, open): (u32, u32)) -> Result<Reply, End> {
-    let Some(before) = status(ctx, "ImmSetOpenStatus", context)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
-    replace(ctx, context, before, Status { open, ..before })
+#[flux_rs::spec(fn(&mut Ctx<Imm32>, (Himc, Bool32)) -> Result<Reply, End>)]
+fn imm_set_open_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, open): (Himc, Bool32)) -> Result<Reply, End> {
+    let Some(before) = status(ctx, "ImmSetOpenStatus", context.0)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+    replace(ctx, context.0, before, Status { open: open.0, ..before })
 }
 
 /// `ImmGetConversionStatus(入力文脈, 変換の方式の番地, 文の方式の番地)`。
@@ -219,15 +220,15 @@ fn imm_set_open_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, open): (u32, u32)
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Imm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn imm_get_conversion_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, conversion, sentence): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Imm32>, (Himc, Va, Va)) -> Result<Reply, End>)]
+fn imm_get_conversion_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, conversion, sentence): (Himc, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ImmGetConversionStatus";
-    let Some(now) = status(ctx, API, context)? else { return Ok(Reply::Return(FALSE)) };
-    if conversion == 0 || sentence == 0 {
+    let Some(now) = status(ctx, API, context.0)? else { return Ok(Reply::Return(FALSE)) };
+    if conversion.get() == 0 || sentence.get() == 0 {
         return Err(unsupported(API, Imm32Case::NullStatusOut));
     }
     for (addr, value) in [(conversion, now.conversion), (sentence, now.sentence)] {
-        if let Err(reply) = ctx.write_or_raise(Va::new(addr), &value.to_le_bytes())? {
+        if let Err(reply) = ctx.write_or_raise(addr, &value.to_le_bytes())? {
             return Ok(reply);
         }
     }
@@ -243,10 +244,10 @@ fn imm_get_conversion_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, conversion,
 /// - 失敗: 変えうる ctx — [`replace`] の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Imm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn imm_set_conversion_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, conversion, sentence): (u32, u32, u32)) -> Result<Reply, End> {
-    let Some(before) = status(ctx, "ImmSetConversionStatus", context)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
-    replace(ctx, context, before, Status { conversion, sentence, ..before })
+#[flux_rs::spec(fn(&mut Ctx<Imm32>, (Himc, Flags, Flags)) -> Result<Reply, End>)]
+fn imm_set_conversion_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, conversion, sentence): (Himc, Flags, Flags)) -> Result<Reply, End> {
+    let Some(before) = status(ctx, "ImmSetConversionStatus", context.0)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+    replace(ctx, context.0, before, Status { conversion: conversion.0, sentence: sentence.0, ..before })
 }
 
 /// `ImmSetCompositionFontA(入力文脈, LOGFONTA)`。フォントを読み返す関数は互換層の表に無い。
@@ -258,18 +259,18 @@ fn imm_set_conversion_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, conversion,
 /// - 失敗: 変えうる ctx — [`tell`] の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Imm32>, (u32, u32)) -> Result<Reply, End>)]
-fn imm_set_composition_font_a(ctx: &mut Ctx<'_, '_, Imm32>, (context, font): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Imm32>, (Himc, Va)) -> Result<Reply, End>)]
+fn imm_set_composition_font_a(ctx: &mut Ctx<'_, '_, Imm32>, (context, font): (Himc, Va)) -> Result<Reply, End> {
     const API: &str = "ImmSetCompositionFontA";
     match ctx.core().code_page {
         CodePage::Western => return Err(unsupported(API, Imm32Case::WesternCompositionFont)),
         CodePage::Japanese => {}
     }
-    if status(ctx, API, context)?.is_none() {
+    if status(ctx, API, context.0)?.is_none() {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    match ctx.read_or_raise::<[u8; 60]>(Va::new(font))? {
-        Ok(_) => tell(ctx, context, [Some(IMN_SETCOMPOSITIONFONT), None, None]),
+    match ctx.read_or_raise::<[u8; 60]>(font)? {
+        Ok(_) => tell(ctx, context.0, [Some(IMN_SETCOMPOSITIONFONT), None, None]),
         Err(reply) => Ok(reply),
     }
 }
