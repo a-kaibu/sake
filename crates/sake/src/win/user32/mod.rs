@@ -390,6 +390,12 @@ pub struct User {
     next_order: u64,
 }
 
+impl Default for User {
+    fn default() -> Self {
+        User::new(crate::run::Screen::default())
+    }
+}
+
 impl User {
     /// 子のウィンドウ `hwnd` の親。
     ///
@@ -568,16 +574,6 @@ impl User {
         self.raws.remove(&thread);
         self.quiet.forget(thread);
         (self.queues.remove(&thread), props)
-    }
-}
-
-impl crate::win::ctx::DllState for User {
-    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
-        (&mut win.user32, &mut win.core)
-    }
-
-    fn of(win: &crate::win::Windows) -> &Self {
-        &win.user32
     }
 }
 

@@ -18,11 +18,11 @@ pub struct Account;
 
 impl DllState for Account {
     fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
-        (&mut win.advapi32.account, &mut win.core)
+        (&mut win.shared.advapi32.account, &mut win.core)
     }
 
     fn of(win: &Windows) -> &Self {
-        &win.advapi32.account
+        &win.shared.advapi32.account
     }
 }
 

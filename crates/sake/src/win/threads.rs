@@ -164,7 +164,7 @@ impl Windows {
         cpu.fpu.set_control(THREAD_CONTROL);
         cpu.fs_base = teb.get();
         self.core.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new() });
-        self.core.records.open(id, thread, exit, self.kernel32.settings.habits(), env.host.wall().utc);
+        self.core.records.open(id, thread, exit, self.own.kernel32.settings.habits(), env.host.wall().utc);
         Ok(Ok(id))
     }
 
@@ -217,7 +217,7 @@ impl Windows {
         // msacm32 はゲストの DLL より先に初期化しているので、ゲストの DLL の後、実行ファイルの TLS の関数の前に片付ける。
         let upcoming = usize::try_from(next).ok().and_then(|at| notices.get(at));
         if let (TlsReason::ProcessDetach, After::Exit(code)) = (reason, after)
-            && self.msacm32.keeps_drivers()
+            && self.own.msacm32.keeps_drivers()
             && upcoming.is_none_or(|(_, base, _)| *base == self.core.image_base)
         {
             let at = super::api::At { thread, eip: 0 };
@@ -278,7 +278,7 @@ impl Windows {
         if self.core.threads.len() <= 1 {
             return self.exit_process(env, thread, code);
         }
-        let mut pending = self.kernel32.fls.thread_ends(thread);
+        let mut pending = self.own.kernel32.fls.thread_ends(thread);
         pending.extend(self.held_error_info(env, thread)?);
         if let Some(reply) = super::kernel32::fls::cleanups(pending, FlsDone::End(Ending::Thread(code))) {
             return Ok(reply);
@@ -298,8 +298,8 @@ impl Windows {
     /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<Option<FlsCleanup>, End>)]
     fn held_error_info(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Option<FlsCleanup>, End> {
-        let Some(object) = self.oleaut32.errors.thread_ends(thread) else { return Ok(None) };
-        if !self.ole32.co_init.initialized(thread) {
+        let Some(object) = self.own.oleaut32.errors.thread_ends(thread) else { return Ok(None) };
+        if !self.own.ole32.co_init.initialized(thread) {
             return Ok(None);
         }
         let function = super::oleaut32::errinfo::releaser(self.core.process, env, object)?;
@@ -331,7 +331,7 @@ impl Windows {
         if let Some(reply) = self.loader_enter(env, thread, LoaderResume::Entry)? {
             return Ok(reply);
         }
-        let pending = self.kernel32.fls.thread_ends(thread);
+        let pending = self.own.kernel32.fls.thread_ends(thread);
         if pending.is_empty() && self.ends_quietly(env, TlsReason::ProcessDetach)? {
             env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;
             return Ok(Reply::Ended);
@@ -354,7 +354,7 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
     fn ends_quietly(&self, env: &mut Env<'_>, reason: TlsReason) -> Result<bool, End> {
-        let kept = reason == TlsReason::ProcessDetach && self.msacm32.keeps_drivers();
+        let kept = reason == TlsReason::ProcessDetach && self.own.msacm32.keeps_drivers();
         Ok(!kept && self.notices(env, reason)?.is_empty())
     }
 

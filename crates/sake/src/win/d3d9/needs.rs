@@ -21,7 +21,7 @@ use super::D3d9;
 /// - 失敗: 変えうる ctx — [`crate::win::gdi32::Gdi::lend`] が途中で止まる
 pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, dib: Dib) -> Result<Lent, End> {
     let (win, _) = ctx.whole();
-    win.gdi32.lend(dib).ok_or(End::Limit(Resource::Objects))
+    win.shared.gdi32.lend(dib).ok_or(End::Limit(Resource::Objects))
 }
 
 /// [`surface_dc`] で借りた DC を返す。
@@ -31,7 +31,7 @@ pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, dib: Dib) -> Result<Lent, 
 /// - 変える: ctx
 pub(super) fn drop_surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, lent: &Lent) {
     let (win, _) = ctx.whole();
-    win.gdi32.take_back(lent);
+    win.shared.gdi32.take_back(lent);
 }
 
 /// ウィンドウ `hwnd` のクライアント領域の大きさ (user32 のウィンドウの表)。無ければ `None`。
@@ -43,7 +43,7 @@ pub(super) fn drop_surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, lent: &Lent) {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn client_size(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<(u32, u32)> {
-    Some(ctx.view().user32.window(hwnd)?.client.size())
+    Some(ctx.view().shared.user32.window(hwnd)?.client.size())
 }
 
 /// ウィンドウ `hwnd` が見えているか。無ければ `None`。
@@ -55,7 +55,7 @@ pub(super) fn client_size(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<(u32, u3
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn visible(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<bool> {
-    Some(ctx.view().user32.window(hwnd)?.visible)
+    Some(ctx.view().shared.user32.window(hwnd)?.visible)
 }
 
 /// 見えているウィンドウ `hwnd` のクライアント領域を `drawing` にしてホストへ見せる。
@@ -71,8 +71,8 @@ pub(super) fn visible(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<bool> {
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Drawing) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D3d9>, hwnd: u32, drawing: Drawing) -> Result<(), End> {
     let (win, env) = ctx.whole();
-    win.user32.hang(Hwnd(hwnd), drawing).ok_or(state("面を写すウィンドウが無い"))?;
-    crate::win::user32::paint::present(&mut win.user32, env, Hwnd(hwnd));
+    win.shared.user32.hang(Hwnd(hwnd), drawing).ok_or(state("面を写すウィンドウが無い"))?;
+    crate::win::user32::paint::present(&mut win.shared.user32, env, Hwnd(hwnd));
     Ok(())
 }
 

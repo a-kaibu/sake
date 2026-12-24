@@ -135,18 +135,18 @@ impl Windows {
         };
         abi::write_bytes(self.core.process, env, block, &text).or_fault()?.map_err(|_| state("コマンド行を書けない"))?;
         let at = |offset: u32| block.get().checked_add(offset).ok_or(state("コマンド行の位置"));
-        self.kernel32.process_text = Process { exe_path, exe_ansi, command_line: block.get(), command_line_wide: at(command_wide_at)?, desktop: at(desktop_at)?, title: at(title_at)?, desktop_wide: at(desktop_wide_at)?, title_wide: at(title_wide_at)? };
+        self.own.kernel32.process_text = Process { exe_path, exe_ansi, command_line: block.get(), command_line_wide: at(command_wide_at)?, desktop: at(desktop_at)?, title: at(title_at)?, desktop_wide: at(desktop_wide_at)?, title_wide: at(title_wide_at)? };
         Ok(Ok(()))
     }
 
     /// 実行ファイルの、ゲストから見えるパス。
     pub(in crate::win) fn exe_path(&self) -> &str {
-        &self.kernel32.process_text.exe_path
+        &self.own.kernel32.process_text.exe_path
     }
 
     /// 実行ファイルのファイルの名前 (パスの最後の部分)。
     pub(in crate::win) fn exe_file_name(&self) -> &str {
-        self.kernel32.process_text.exe_file_name()
+        self.own.kernel32.process_text.exe_file_name()
     }
 
     /// 終わっていないプロセスの、プロセス ID の順の一覧。
@@ -154,10 +154,10 @@ impl Windows {
     /// # 契約
     /// - 後: 動いているプロセスと、終わっていない休んでいるプロセスを一つずつ、プロセス ID の順に @test(sake::guests childsnap::the_default_host_matches_windows)
     pub(super) fn running_processes(&self) -> Vec<Member<'_>> {
-        let mut members = vec![Member::of(&self.core, &self.kernel32)];
+        let mut members = vec![Member::of(&self.core, &self.own.kernel32)];
         for parked in self.procs.parked.values() {
             if parked.core.exit.is_none() {
-                members.push(Member::of(&parked.core, &parked.kernel32));
+                members.push(Member::of(&parked.core, &parked.own.kernel32));
             }
         }
         members.sort_unstable_by_key(|member| member.pid);
@@ -171,13 +171,13 @@ impl Windows {
     ///
     /// 篩型で絞らない: パスはどの長さでも (写すだけ)
     pub(in crate::win) fn exe_path_wide(&self) -> Vec<u16> {
-        self.kernel32.process_text.exe_path.encode_utf16().collect()
+        self.own.kernel32.process_text.exe_path.encode_utf16().collect()
     }
 
     /// 基底が `module` のモジュール (0 は実行ファイル) のパス。
     pub(in crate::win) fn module_path(&self, module: u32) -> Option<&[u8]> {
         if module == 0 || module == self.core.image_base {
-            return Some(&self.kernel32.process_text.exe_ansi);
+            return Some(&self.own.kernel32.process_text.exe_ansi);
         }
         self.core.modules.iter().find(|loaded| loaded.base == module).map(|loaded| loaded.path.as_bytes())
     }

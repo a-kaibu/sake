@@ -71,7 +71,7 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Gdiplus>, start: u32) -> Result<()
 ///
 /// 篩型で絞らない: ハンドルはゲストの値でどの値でも
 pub(super) fn is_dc(ctx: &Ctx<'_, '_, Gdiplus>, dc: u32) -> Option<bool> {
-    ctx.view().gdi32.get(Hgdi(dc)).map(|object| matches!(object, Object::Dc(_)))
+    ctx.view().shared.gdi32.get(Hgdi(dc)).map(|object| matches!(object, Object::Dc(_)))
 }
 
 /// ウィンドウ `window` があるか。
@@ -82,7 +82,7 @@ pub(super) fn is_dc(ctx: &Ctx<'_, '_, Gdiplus>, dc: u32) -> Option<bool> {
 ///
 /// 篩型で絞らない: ハンドルはゲストの値でどの値でも
 pub(super) fn has_window(ctx: &Ctx<'_, '_, Gdiplus>, window: u32) -> bool {
-    ctx.view().user32.window(window).is_some()
+    ctx.view().shared.user32.window(window).is_some()
 }
 
 /// 無いウィンドウ `window` の最後のエラー (user32 の [`crate::win::user32::imewnd::absent`])。
@@ -93,7 +93,7 @@ pub(super) fn has_window(ctx: &Ctx<'_, '_, Gdiplus>, window: u32) -> bool {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (渡すだけ)
 pub(super) fn absent_window(ctx: &Ctx<'_, '_, Gdiplus>, window: u32) -> Result<WinError, End> {
-    crate::win::user32::imewnd::absent(&ctx.view().user32, window)
+    crate::win::user32::imewnd::absent(&ctx.view().shared.user32, window)
 }
 
 /// 32 ビットの DIB のビットマップを gdi32 に作る。
@@ -140,7 +140,7 @@ pub(super) fn added_path(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, name
 ///
 /// 篩型で絞らない: 名前はどの単位の並びでも
 pub(super) fn shows_family(ctx: &Ctx<'_, '_, Gdiplus>, name: &[u16]) -> bool {
-    let gdi = &ctx.view().gdi32;
+    let gdi = &ctx.view().shared.gdi32;
     gdi.font_list.shows(gdi.system.iter().any(|file| file.faces.iter().any(|face| face.english == name)))
 }
 
@@ -154,7 +154,7 @@ pub(super) fn shows_family(ctx: &Ctx<'_, '_, Gdiplus>, name: &[u16]) -> bool {
 /// 篩型で絞らない: 名前はどの単位の並びでも
 pub(super) fn system_face<'a>(ctx: &'a Ctx<'_, '_, Gdiplus>, name: &[u16]) -> Option<(&'a FontFile, &'a Face)> {
     let mut only = None;
-    for file in &ctx.view().gdi32.system {
+    for file in &ctx.view().shared.gdi32.system {
         for face in &file.faces {
             if face.english == name && only.replace((file, face)).is_some() {
                 return None;

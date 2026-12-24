@@ -93,7 +93,7 @@ impl Windows {
         }
         let narrow = self.place_environment(env, version, base, exe_path, command, input)?;
         let environment = self.system_page(env)?.map_err(End::Limit)?;
-        peb::fill(self.core.process, env, peb::WIDE, environment, base, self.kernel32.std_handles)?;
+        peb::fill(self.core.process, env, peb::WIDE, environment, base, self.own.kernel32.std_handles)?;
         self.win64.environment = Some(environment);
         self.win64.tls = tls;
 

@@ -157,12 +157,12 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 何も変えない
     pub(in crate::win) fn pages_settled(&mut self, env: &mut Env<'_>) {
-        if self.user32.pages.0.is_empty() {
+        if self.shared.user32.pages.0.is_empty() {
             return;
         }
-        let moved: Vec<(Hwnd, PagePlace)> = self.user32.pages.0.iter().filter_map(|(hwnd, opened)| placed(&self.user32, *hwnd).filter(|now| *now != opened.told).map(|now| (*hwnd, now))).collect();
+        let moved: Vec<(Hwnd, PagePlace)> = self.shared.user32.pages.0.iter().filter_map(|(hwnd, opened)| placed(&self.shared.user32, *hwnd).filter(|now| *now != opened.told).map(|now| (*hwnd, now))).collect();
         for (hwnd, place) in moved {
-            if let Some((_, opened)) = self.user32.pages.0.iter_mut().find(|entry| entry.0 == hwnd) {
+            if let Some((_, opened)) = self.shared.user32.pages.0.iter_mut().find(|entry| entry.0 == hwnd) {
                 opened.told = place;
             }
             env.outputs.push(Output::Page(Page::Place { view: PageView(hwnd.0), place }));
@@ -177,7 +177,7 @@ impl Windows {
     /// - 失敗: 何も変えない
     pub(in crate::win) fn pages_closed(&mut self, env: &mut Env<'_>) {
         let process = self.core.process;
-        self.user32.pages.0.retain(|(hwnd, opened)| {
+        self.shared.user32.pages.0.retain(|(hwnd, opened)| {
             let kept = opened.process != process;
             if !kept {
                 env.outputs.push(Output::Page(Page::Close { view: PageView(hwnd.0) }));

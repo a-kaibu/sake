@@ -381,8 +381,8 @@ impl Windows {
             Reply::Return64(value) => self.resume64(env, thread, frame, value),
             Reply::ReturnSingle(bits) => self.resume_single(env, thread, frame, bits),
             Reply::Block(pending) => {
-                if pending.leaves_port() && !self.kernel32.ports.idle() {
-                    super::kernel32::ports::blocks(&mut self.kernel32, self.core.process, env, thread)?;
+                if pending.leaves_port() && !self.own.kernel32.ports.idle() {
+                    super::kernel32::ports::blocks(&mut self.own.kernel32, self.core.process, env, thread)?;
                 }
                 self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending = Some((pending, frame));
                 Ok(())

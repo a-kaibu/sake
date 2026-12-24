@@ -21,16 +21,6 @@ pub struct Ws2_32 {
     pub(in crate::win) texts: BTreeMap<ThreadId, u32>,
 }
 
-impl crate::win::ctx::DllState for Ws2_32 {
-    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
-        (&mut win.ws2_32, &mut win.core)
-    }
-
-    fn of(win: &crate::win::Windows) -> &Self {
-        &win.ws2_32
-    }
-}
-
 /// この DLL の関数の表 ([`crate::win::api::Dll::Ws2_32`] の [`crate::win::api::Dll::tables`])。win/ws2_32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 4] = [
     &socket::APIS,

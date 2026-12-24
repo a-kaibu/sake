@@ -60,7 +60,7 @@ impl Windows {
         if let Some(loaded) = self.core.modules.iter().find(|loaded| loaded.name == wanted) {
             return Ok(Some(loaded.base));
         }
-        if self.kernel32.class_dll_runtime(module_stem(&wanted)) {
+        if self.own.kernel32.class_dll_runtime(module_stem(&wanted)) {
             return Err(unsupported(api, Kernel32Case::ClassDllCompanionLookup));
         }
         if self.exe_file_name().eq_ignore_ascii_case(&wanted) {
@@ -73,25 +73,25 @@ impl Windows {
         if system && !self.table_loaded(&stem) && self.companion(&stem) {
             return self.present_handle(env, &stem).map(Some);
         }
-        if !self.beside_exe(&wanted) && (served(&stem) || self.kernel32.table_modules.contains_key(&stem)) {
+        if !self.beside_exe(&wanted) && (served(&stem) || self.own.kernel32.table_modules.contains_key(&stem)) {
             // 読み込んだ後に全て放した表の DLL は、読み込んでいない。
-            if self.kernel32.table_modules.contains_key(&stem) {
+            if self.own.kernel32.table_modules.contains_key(&stem) {
                 return self.table_handle(env, &stem);
             }
             // 読み込んでいない DLL は、読み込んだ表の DLL が測った組だけか、読み込まれている DLL の集まりが分かれば無い
             // (guest/loadexw.golden の start.user32.dll、guest/procmods.golden の start など)。
-            return match unloaded(self.kernel32.unloaded_is_absent(&stem) || self.present_modules(api).is_ok()) {
+            return match unloaded(self.own.kernel32.unloaded_is_absent(&stem) || self.present_modules(api).is_ok()) {
                 Unloaded::Absent => Ok(None),
                 Unloaded::Refused => Err(unsupported(api, Kernel32Case::UnloadedBuiltinDll)),
             };
         }
         if !self.beside_exe(&wanted) && Self::known_dll(&wanted) {
-            return match unloaded(self.kernel32.unloaded_is_absent(&stem) || self.present_modules(api).is_ok()) {
+            return match unloaded(self.own.kernel32.unloaded_is_absent(&stem) || self.present_modules(api).is_ok()) {
                 Unloaded::Absent => Ok(None),
                 Unloaded::Refused => Err(unsupported(api, Kernel32Case::BuiltinDllName)),
             };
         }
-        if !self.beside_exe(&wanted) && Self::absent_dll(&wanted).is_none() && self.kernel32.class_dll_may_load(&stem) {
+        if !self.beside_exe(&wanted) && Self::absent_dll(&wanted).is_none() && self.own.kernel32.class_dll_may_load(&stem) {
             return Err(unsupported(api, Kernel32Case::ClassDllCompanionLookup));
         }
         Ok(None)

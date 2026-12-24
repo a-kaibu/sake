@@ -380,16 +380,6 @@ fn unsupported_pair(api: &[u8], case: &[u8]) -> End {
 #[derive(Debug, Default)]
 pub struct Crt;
 
-impl crate::win::ctx::DllState for Crt {
-    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
-        (&mut win.crt, &mut win.core)
-    }
-
-    fn of(win: &crate::win::Windows) -> &Self {
-        &win.crt
-    }
-}
-
 /// この DLL の関数の表 ([`crate::win::api::Dll::Sake`] の [`crate::win::api::Dll::tables`])。win/crt/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
     &APIS,

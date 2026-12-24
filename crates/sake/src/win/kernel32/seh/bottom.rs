@@ -41,7 +41,7 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block) -> Result<(), End>)]
     pub(super) fn bottom(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block) -> Result<(), End> {
-        if self.kernel32.top_filter == 0 {
+        if self.own.kernel32.top_filter == 0 {
             return self.final_unwind(env, thread, at, block);
         }
         let mut block = block;
@@ -49,7 +49,7 @@ impl Windows {
         let establisher = block.current;
         self.push_nested(env, thread, at, &mut block, Nested::Exception, establisher)?;
         let args = [Self::exception_return_gate(), at.wrapping_add(BLOCK_POINTERS)];
-        let filter = self.kernel32.top_filter;
+        let filter = self.own.kernel32.top_filter;
         self.enter_guest(env, thread, at, &block, filter, (&args, &[]))
     }
 

@@ -40,9 +40,9 @@ pub(super) const fn return_words_64(value: u64) -> (u32, u32) {
 impl Windows {
     /// 音のサービスのスレッドを一件進める。
     fn wave_service(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
-        if self.dsound.services.contains_key(&thread) {
+        if self.own.dsound.services.contains_key(&thread) {
             dsound::notify::service(self, env, thread)
-        } else if self.winmm.movies.serves(thread) {
+        } else if self.own.winmm.movies.serves(thread) {
             winmm::mcimovie::service(self, env, thread)
         } else {
             winmm::api::service(self, env, thread)
@@ -127,7 +127,7 @@ impl Windows {
         let ret = words.first().copied().ok_or(state("戻り先"))?;
         let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
         let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))? };
-        self.user32.local.metrics.saw(spec.first_use);
+        self.shared.user32.local.metrics.saw(spec.first_use);
         self.core.deeds.join(spec.deeds);
         let reply = (spec.call.0)(self, env, &call)?;
         self.reply(env, thread, frame, reply)
@@ -200,7 +200,7 @@ impl Windows {
         let waiting = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending.take();
         let (pending, frame) = waiting.ok_or(state("待機していないスレッドへの待機の結果"))?;
         if pending.leaves_port() {
-            self.kernel32.ports.runs(thread);
+            self.own.kernel32.ports.runs(thread);
         }
         let at = api::At { thread, eip: frame.ret };
         let entered = api::At { thread, eip: self.cpu(thread).map_or(0, |cpu| cpu.eip) };
@@ -235,16 +235,16 @@ impl Windows {
                 self.reply(env, thread, frame, reply)
             }
             Pending::Reply => {
-                let value = user32::sent::answered(&mut self.user32, env, thread)?;
+                let value = user32::sent::answered(&mut self.shared.user32, env, thread)?;
                 self.resume(env, thread, frame, value)
             }
             Pending::StepReply => {
-                let value = user32::sent::answered(&mut self.user32, env, thread)?;
+                let value = user32::sent::answered(&mut self.shared.user32, env, thread)?;
                 let reply = user32::seq::returned(&mut ctx::Ctx::new(self, env, entered), thread, value, &[])?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Text(text) => {
-                let value = user32::sent::answered(&mut self.user32, env, thread)?;
+                let value = user32::sent::answered(&mut self.shared.user32, env, thread)?;
                 let reply = user32::wintext::other::answered(&mut ctx::Ctx::new(self, env, entered), text, value)?;
                 self.reply(env, thread, frame, reply)
             }
@@ -327,7 +327,7 @@ impl Windows {
                 Whole::Section => super::kernel32::mapping::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Library => super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
-                Whole::Leaf(dll) => self.core.leaves.get(dll).ok_or(state("葉の DLL が無い"))?.settled(self, env, at, super::leaf::Finished { io: waited, file, outcome, data })?,
+                Whole::CollectionFont => super::gdiplus::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Wave => winmm::mciwave::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
@@ -348,7 +348,7 @@ impl Windows {
         };
         let (mut done, status) = super::kernel32::overlapped::ended(outcome)?;
         let failure = status.error();
-        if failure.is_some() && matches!(direction, Direction::Write) && file.and_then(|key| self.core.files.get(key)).is_some_and(|open| self.kernel32.mappings.largest_on(open.path()).is_some()) {
+        if failure.is_some() && matches!(direction, Direction::Write) && file.and_then(|key| self.core.files.get(key)).is_some_and(|open| self.own.kernel32.mappings.largest_on(open.path()).is_some()) {
             // 写像には書く要求を出すときに同じ内容を書いた (kernel32::mapping::written)。
             return Err(api::unsupported("WriteFile", crate::win::cases::Kernel32Case::MappedFileWriteFailed));
         }
@@ -408,7 +408,7 @@ impl Windows {
                 self.core.files.end(key, 0, None, env.host);
             }
         }
-        self.winmm.decks.forget(thread);
+        self.own.winmm.decks.forget(thread);
         if let Some((Pending::Whole { io, file, reader, answer }, _)) = entry.pending {
             // ファイル全体を読んだまま終わった。要求は kome が取消を求める。ファイルは、互換層が開いたものなら閉じる。
             self.core.transfers.remove(&io);
@@ -423,43 +423,43 @@ impl Windows {
             }
         }
         if let Some((Pending::Section { cs }, _)) = entry.pending {
-            super::kernel32::sync::abandon(&mut self.kernel32, cs)?;
+            super::kernel32::sync::abandon(&mut self.own.kernel32, cs)?;
         }
         if let Some((Pending::Mutex { key }, _)) = entry.pending {
-            super::kernel32::mutex::left_waiting(&mut self.kernel32, key)?;
+            super::kernel32::mutex::left_waiting(&mut self.own.kernel32, key)?;
         }
-        super::kernel32::waitmany::forget(&mut self.kernel32, thread)?;
-        let parked = self.kernel32.parking.forget(thread);
+        super::kernel32::waitmany::forget(&mut self.own.kernel32, thread)?;
+        let parked = self.own.kernel32.parking.forget(thread);
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         self.wide_exited(env, thread, alive)?;
-        super::kernel32::pipe::thread_exited(&mut self.kernel32, env, thread)?;
-        super::kernel32::lockex::thread_exited(&mut self.kernel32, &mut self.core, env, (thread, entry.pending.map(|(pending, _)| pending)), alive)?;
+        super::kernel32::pipe::thread_exited(&mut self.own.kernel32, env, thread)?;
+        super::kernel32::lockex::thread_exited(&mut self.own.kernel32, &mut self.core, env, (thread, entry.pending.map(|(pending, _)| pending)), alive)?;
         if let Some((Pending::Overlapped { io }, _)) = entry.pending {
             super::kernel32::overlapped::abandon(self, env, io, alive)?;
         }
         if alive {
-            super::kernel32::ports::thread_exited(&mut self.kernel32, self.core.process, env, thread)?;
+            super::kernel32::ports::thread_exited(&mut self.own.kernel32, self.core.process, env, thread)?;
         }
-        super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
-        self.kernel32.fls.forget(thread);
-        self.opengl32.thread_exited(thread);
-        self.kernel32.fibers.thread_exited(thread);
-        if super::user32::clipboard::thread_quits(&mut self.user32, thread) && alive {
+        super::kernel32::mutex::thread_exited(&mut self.own.kernel32, self.core.process, env, entry.id, alive)?;
+        self.own.kernel32.fls.forget(thread);
+        self.own.opengl32.thread_exited(thread);
+        self.own.kernel32.fibers.thread_exited(thread);
+        if super::user32::clipboard::thread_quits(&mut self.shared.user32, thread) && alive {
             return Err(crate::win::api::unsupported("CloseClipboard", super::cases::ClipboardCase::ThreadEnded));
         }
-        self.kernel32.loader.forget(thread);
+        self.own.kernel32.loader.forget(thread);
         if matches!(entry.pending, Some((Pending::Loader { .. }, _))) {
             self.loader_waited()?;
         }
         self.loader_thread_exited(env, thread, alive)?;
-        let (queue, props) = self.user32.thread_exited(thread);
-        super::user32::sent::thread_exited(&mut self.user32, env, thread, queue.as_ref(), alive)?;
-        super::user32::atoms::release_props(&mut self.kernel32.atoms, &props);
+        let (queue, props) = self.shared.user32.thread_exited(thread);
+        super::user32::sent::thread_exited(&mut self.shared.user32, env, thread, queue.as_ref(), alive)?;
+        super::user32::atoms::release_props(&mut self.own.kernel32.atoms, &props);
         if alive {
             if let Some(queue) = queue {
                 env.kernel.release_object(self.core.process, queue.wake)?;
             }
-            super::ws2_32::address::thread_exited(&mut self.ws2_32, &mut self.kernel32, thread);
+            super::ws2_32::address::thread_exited(&mut self.own.ws2_32, &mut self.own.kernel32, thread);
             self.release(env, entry.stack)?;
             self.release_system_page(env, entry.teb)?;
             if let Some((block, _)) = entry.tls {
@@ -483,40 +483,40 @@ impl Windows {
     fn forget_reading(&mut self, reader: Whole, io: IoId) -> bool {
         match reader {
             Whole::Profile => {
-                self.kernel32.profile_reads.remove(&io);
+                self.own.kernel32.profile_reads.remove(&io);
                 true
             }
             Whole::FontFile => {
-                self.gdi32.font_reads.remove(&io);
+                self.shared.gdi32.font_reads.remove(&io);
                 true
             }
-            Whole::Leaf(_) => {
-                self.gdiplus.font_reads.remove(&io);
+            Whole::CollectionFont => {
+                self.own.gdiplus.font_reads.remove(&io);
                 true
             }
             Whole::Section => {
-                self.kernel32.section_reads.remove(&io);
+                self.own.kernel32.section_reads.remove(&io);
                 false
             }
             Whole::CursorFile | Whole::Library | Whole::Wave => true,
             Whole::Movie => {
-                self.winmm.movies.forget_read(io);
+                self.own.winmm.movies.forget_read(io);
                 true
             }
             Whole::Song => {
-                self.quartz.forget_read(io);
+                self.own.quartz.forget_read(io);
                 true
             }
             Whole::VersionInfo => {
-                self.version.reads.remove(&io);
+                self.shared.version.reads.remove(&io);
                 true
             }
             Whole::Picture => {
-                self.windowscodecs.reads.remove(&io);
+                self.own.windowscodecs.reads.remove(&io);
                 true
             }
             Whole::Image => {
-                self.kernel32.launches.remove(&io);
+                self.own.kernel32.launches.remove(&io);
                 true
             }
         }
@@ -548,15 +548,15 @@ impl Windows {
     pub fn release_host(&mut self, env: &mut Env<'_>) {
         self.core.files.close_all(env.host);
         self.pages_closed(env);
-        for (target, object) in &mut self.dsound.objects {
+        for (target, object) in &mut self.own.dsound.objects {
             if let dsound::Kind::Buffer(buffer) = &mut object.kind {
                 dsound::playback::close(buffer, env, *target);
             }
         }
-        self.winmm.movies.release(env);
-        self.winmm.audio.close(env);
-        self.winmm.decks.release(env);
-        for (handle, wave) in &mut self.winmm.waves {
+        self.own.winmm.movies.release(env);
+        self.own.winmm.audio.close(env);
+        self.own.winmm.decks.release(env);
+        for (handle, wave) in &mut self.own.winmm.waves {
             if !wave.closed {
                 wave.closed = true;
                 env.outputs.push(crate::host::Output::Sound(crate::host::Sound::Close { stream: crate::host::SoundStream(*handle) }));
@@ -578,18 +578,18 @@ impl Windows {
         self.core.handles.clear();
         self.release_host(env);
         self.core.records.clear();
-        self.kernel32.allocations.clear();
+        self.own.kernel32.allocations.clear();
         // ファイルのフォントの登録と版の情報の問い合わせと、読み込みの途中の写像の表はシステム全体なので、このプロセスの要求の分だけを外す。
         for io in self.core.transfers.keys() {
-            self.gdi32.font_reads.remove(io);
-            self.version.reads.remove(io);
-            self.kernel32.section_reads.remove(io);
+            self.shared.gdi32.font_reads.remove(io);
+            self.shared.version.reads.remove(io);
+            self.own.kernel32.section_reads.remove(io);
         }
         self.core.transfers.clear();
-        self.gdiplus.font_reads.clear();
-        self.kernel32.profile_reads.clear();
-        self.kernel32.launches.clear();
-        self.kernel32.sections.clear();
+        self.own.gdiplus.font_reads.clear();
+        self.own.kernel32.profile_reads.clear();
+        self.own.kernel32.launches.clear();
+        self.own.kernel32.sections.clear();
         if self.core.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }
     }
 }

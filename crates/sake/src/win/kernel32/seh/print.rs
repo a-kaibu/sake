@@ -117,7 +117,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 枠を読めなければ `End`
     /// - 後: 文字列の例外の、枠のブロックはプロセスのヒープに無い (枠が 0 なら何も解放しない)。他の配送では何もしない @test(sake::guests dbgstrv::the_default_host_matches_windows)
-    /// - 変える: env, self.kernel32
+    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env — 読むために借りる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
@@ -126,7 +126,7 @@ impl Windows {
         match block.kind {
             Kind::WideText | Kind::AnsiText => {
                 let at = self.caught_block(env, block.origin)?;
-                self.kernel32.heaps.release_block(at);
+                self.own.kernel32.heaps.release_block(at);
                 Ok(())
             }
             Kind::Exception | Kind::Unwind | Kind::Final | Kind::Called | Kind::Fatal => Ok(()),

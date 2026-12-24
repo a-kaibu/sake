@@ -92,10 +92,10 @@ impl Windows {
     /// - 変える: self, env
     /// - 失敗: 変えうる self, env — 書く途中で止まる
     pub(crate) fn quiet_ended(&mut self, env: &mut Env<'_>) -> Result<(), End> {
-        if self.user32.quiet.0.is_empty() {
+        if self.shared.user32.quiet.0.is_empty() {
             return Ok(());
         }
-        let threads = std::mem::take(&mut self.user32.quiet.0);
+        let threads = std::mem::take(&mut self.shared.user32.quiet.0);
         for thread in threads.into_keys() {
             self.skimmed(env, thread)?;
             self.clear_quiet(env, thread)?;
@@ -113,13 +113,13 @@ impl Windows {
     pub(crate) fn clock_reached(&mut self, env: &mut Env<'_>) -> Result<(), End> {
         let now = env.kernel.now();
         let mut due = Vec::new();
-        for (&thread, &when) in &self.user32.quiet.0 {
+        for (&thread, &when) in &self.shared.user32.quiet.0 {
             if when.is_some_and(|when| when <= now) {
                 due.push(thread);
             }
         }
         for thread in due {
-            self.user32.quiet.0.remove(&thread);
+            self.shared.user32.quiet.0.remove(&thread);
             self.skimmed(env, thread)?;
             self.clear_quiet(env, thread)?;
         }
@@ -134,7 +134,7 @@ impl Windows {
     /// - 変える: self
     /// - 失敗: 何も変えない
     fn skimmed(&mut self, env: &Env<'_>, thread: ThreadId) -> Result<(), End> {
-        super::msg::queue(&mut self.user32, thread)?.read.skimmed_until(env.kernel.now());
+        super::msg::queue(&mut self.shared.user32, thread)?.read.skimmed_until(env.kernel.now());
         Ok(())
     }
 

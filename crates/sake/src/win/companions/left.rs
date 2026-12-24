@@ -221,7 +221,7 @@ impl Windows {
     /// - 拒む: 値を測っていない DLL と、値を分ける DLL が読み込まれているか分からないプロセスは `api` の `Unsupported`
     /// - 後: 書く値、変えないなら `None`。もう読み込まれている DLL は変えない @test(sake::guests loadpairs::the_default_host_matches_windows)。表の無いクラスだけの DLL は 0 @test(sake::guests richedit::the_default_host_matches_windows)
     pub(in crate::win) fn left_by_load(&self, api: &'static str, stem: &str) -> Result<Option<WinError>, End> {
-        let present = |stem: &str| self.companion(stem) || self.kernel32.loaded_stems().contains(&stem);
+        let present = |stem: &str| self.companion(stem) || self.own.kernel32.loaded_stems().contains(&stem);
         if present(stem) {
             return Ok(None);
         }

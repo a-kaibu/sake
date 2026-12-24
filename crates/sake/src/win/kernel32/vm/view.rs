@@ -177,7 +177,7 @@ impl Windows {
     /// - 前: `offset` と `len` は写像の中 ([`mapping::span`] の答え)、`base` は 64 KiB の倍数 @caller
     /// - 拒む: 写像が無い、利用者の範囲の外の先頭、置く途中の kome の失敗なら `End`
     /// - 後: 空きが無ければ ERROR_NOT_ENOUGH_MEMORY、`base` の範囲が空いていなければ ERROR_INVALID_ADDRESS (guest/filemap.golden の placed.busy、guest/filemap2.golden の inside_reserved)。他は写像の実体の同じ位置を見せる (SEC_RESERVE のまだ確定していないページは予約だけの) マッピングを見え方の権限で置き、確保として記録し、写像の見え方を数えて先頭を返す (guest/filemap.golden の view.*・placed.free) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
-    /// - 変える: env, self.kernel32
+    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env — 置く途中で止まる
     ///
     /// 篩型で絞らない: 番地と位置はどの値でも (32 ビットの空間全体)
@@ -200,7 +200,7 @@ impl Windows {
             }
             base
         };
-        let shown = self.kernel32.mappings.get(section).ok_or(state("見え方の写像が無い"))?;
+        let shown = self.own.kernel32.mappings.get(section).ok_or(state("見え方の写像が無い"))?;
         let (backing, reserve) = (shown.backing, shown.reserve);
         let mut at = 0;
         while at < len {
@@ -223,8 +223,8 @@ impl Windows {
             }
             at = end;
         }
-        self.kernel32.allocations.insert(base, Allocation { len, protect: kind.value(), origin: Origin::View(view) });
-        let counted = self.kernel32.mappings.get_mut(section).ok_or(state("見え方の写像が無い"))?;
+        self.own.kernel32.allocations.insert(base, Allocation { len, protect: kind.value(), origin: Origin::View(view) });
+        let counted = self.own.kernel32.mappings.get_mut(section).ok_or(state("見え方の写像が無い"))?;
         counted.views = counted.views.checked_add(1).ok_or(state("写像の見え方の数"))?;
         Ok(Ok(base))
     }
@@ -262,8 +262,8 @@ impl Windows {
     /// # 契約
     /// - 拒む: 見え方でも VirtualAlloc の領域でもない確保の中のアドレス、外す途中の失敗なら `End`
     /// - 後: 見え方の中なら (途中のアドレスでも) 見え方の全てのマッピング (写したページも) を外し、記録を消し、写像の見え方の数を減らす。ハンドルも見え方も無くなった写像は実体の参照を放す。見え方の外は ERROR_INVALID_ADDRESS (guest/filemap.golden の unmap.*) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
-    /// - 変える: env, self.kernel32
-    /// - 失敗: 変えうる env, self.kernel32 — 記録を消した後で外す途中で止まる
+    /// - 変える: env, self.own.kernel32
+    /// - 失敗: 変えうる env, self.own.kernel32 — 記録を消した後で外す途中で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32) -> Result<Result<(), WinError>, End>)]
@@ -275,10 +275,10 @@ impl Windows {
             Unmap::Unmeasured => return Err(unsupported("UnmapViewOfFile", Kernel32Case::UnmapForeignAllocation)),
         }
         let (base, allocation, view) = self.view_at(addr).ok_or(state("外す見え方が無い"))?;
-        self.kernel32.allocations.remove(&base);
-        self.kernel32.page_marks.forget(Pages { first: base, end: base.saturating_add(allocation.len) });
+        self.own.kernel32.allocations.remove(&base);
+        self.own.kernel32.page_marks.forget(Pages { first: base, end: base.saturating_add(allocation.len) });
         self.unmap(env, Va::new(base), allocation.len)?;
-        if let Some(unused) = self.kernel32.mappings.view_removed(view.section)? {
+        if let Some(unused) = self.own.kernel32.mappings.view_removed(view.section)? {
             mapping::release(env, unused)?;
         }
         Ok(Ok(()))
@@ -292,7 +292,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     fn copied_page(&self, env: &Env<'_>, view: View, page: u32) -> Result<Option<bool>, End> {
-        let section = self.kernel32.mappings.get(view.section).ok_or(state("見え方の写像が無い"))?;
+        let section = self.own.kernel32.mappings.get(view.section).ok_or(state("見え方の写像が無い"))?;
         let mapping = env.kernel.mapping_at(self.core.process, Va::new(page).kome())?.ok_or(state("見え方の中に穴がある"))?;
         Ok(match mapping.source() {
             MapSource::Reserved => None,
@@ -305,7 +305,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 大きさ 0、見え方の外にかかる範囲、予約だけのページ、ページごとに違う答え、測っていない組 ([`reprotect`]) なら `End`
     /// - 後: [`reprotect`] が INVALID_PARAMETER なら、受け取り先へ書く値 PAGE_NOACCESS とともに INVALID_PARAMETER (guest/filemap.golden の view.protect_exec、guest/filemap2.golden の copy.unwritten.protect_rw)。他は範囲の権限を変えて、先頭のページの前の見え方 @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
-    /// - 変える: env, self.kernel32
+    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env — 権限を変える途中で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
@@ -313,7 +313,7 @@ impl Windows {
     pub(super) fn protect_view(&mut self, env: &mut Env<'_>, (base, Allocation { len, .. }, view): (u32, Allocation, View), addr: u32, size: u32, value: u32) -> Result<Result<u32, (WinError, u32)>, End> {
         const API: &str = "VirtualProtect";
         let pages = Pages::covering(addr, size).filter(|pages| size != 0 && pages.within(base, len)).ok_or(unsupported(API, Kernel32Case::UnmeasuredViewProtect))?;
-        let section = self.kernel32.mappings.get(view.section).ok_or(state("見え方の写像が無い"))?.protect;
+        let section = self.own.kernel32.mappings.get(view.section).ok_or(state("見え方の写像が無い"))?.protect;
         let mut decided = None;
         let mut page = pages.first;
         while page < pages.end {
@@ -332,7 +332,7 @@ impl Windows {
         };
         let (Some(old), _) = self.mapping_run(env, pages.first, pages.end)? else { return Err(unsupported(API, Kernel32Case::UnmeasuredViewProtect)) };
         self.set_pages(env, pages, prot)?;
-        self.kernel32.page_marks.changed(pages, prot, false);
+        self.own.kernel32.page_marks.changed(pages, prot, false);
         Ok(Ok(old))
     }
 
@@ -342,14 +342,14 @@ impl Windows {
     /// # 契約
     /// - 拒む: SEC_RESERVE でない写像、大きさ 0、測っていない組 ([`commit_protect`])、書くまで共有の見え方の写したページ、置く途中の kome の失敗なら `End`
     /// - 後: 見え方の外にかかる範囲は ERROR_INVALID_ADDRESS (guest/filemap2.golden の reserve.commit_past)、[`commit_protect`] が拒めば ERROR_INVALID_PARAMETER (reserve.commit_copy_view)。他はまだ確定していないページを写像で確定して全てのプロセスの全ての見え方へ置き、範囲をこの見え方で求めた権限にして、範囲の先頭を返す (guest/filemap.golden の reserve.commit・reserve.other.*、guest/filemap2.golden の reserve.commit_*、guest/sharemap.golden の reserve.by_child・child.reserve.by_parent) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows) @test(sake::guests sharemap::the_default_host_matches_windows)
-    /// - 変える: env, self.kernel32
-    /// - 失敗: 変えうる env, self.kernel32 — 確定の途中で止まる
+    /// - 変える: env, self.own.kernel32
+    /// - 失敗: 変えうる env, self.own.kernel32 — 確定の途中で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, (u32, Allocation, View), u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
     pub(super) fn commit_view(&mut self, env: &mut Env<'_>, (base, Allocation { len, .. }, view): (u32, Allocation, View), addr: u32, size: u32, value: u32) -> Result<Result<u32, WinError>, End> {
         const API: &str = "VirtualAlloc";
-        let shown = self.kernel32.mappings.get(view.section).ok_or(state("見え方の写像が無い"))?;
+        let shown = self.own.kernel32.mappings.get(view.section).ok_or(state("見え方の写像が無い"))?;
         if !shown.reserve || size == 0 {
             return Err(unsupported(API, Kernel32Case::UnmeasuredViewCommit));
         }
@@ -360,9 +360,9 @@ impl Windows {
             Reprotect::Unmeasured => return Err(unsupported(API, Kernel32Case::UnmeasuredViewCommit)),
         };
         let backing = shown.backing;
-        let mut views = vec![(self.core.process, views_of(&self.kernel32.allocations, view.section))];
+        let mut views = vec![(self.core.process, views_of(&self.own.kernel32.allocations, view.section))];
         for (&process, parked) in &self.procs.parked {
-            views.push((process, views_of(&parked.kernel32.allocations, view.section)));
+            views.push((process, views_of(&parked.own.kernel32.allocations, view.section)));
         }
         let placed = views.iter().fold(0usize, |sum, (_, shown)| sum.saturating_add(shown.len()));
         if u32::try_from(placed).ok() != Some(shown.views) {
@@ -371,7 +371,7 @@ impl Windows {
         let mut page = pages.first;
         while page < pages.end {
             let place = view.offset.wrapping_add(page.wrapping_sub(base));
-            let committed = self.kernel32.mappings.get(view.section).ok_or(state("見え方の写像が無い"))?.committed.contains(&place);
+            let committed = self.own.kernel32.mappings.get(view.section).ok_or(state("見え方の写像が無い"))?.committed.contains(&place);
             if committed {
                 if self.copied_page(env, view, page)? == Some(true) {
                     return Err(unsupported(API, Kernel32Case::UnmeasuredViewCommit));
@@ -387,7 +387,7 @@ impl Windows {
                         or_limit(env.map(&RECORDING, *process, range, source, other.kind.prot()))?.map_err(End::Limit)?;
                     }
                 }
-                self.kernel32.mappings.get_mut(view.section).ok_or(state("見え方の写像が無い"))?.committed.insert(place);
+                self.own.kernel32.mappings.get_mut(view.section).ok_or(state("見え方の写像が無い"))?.committed.insert(place);
             }
             page = page.wrapping_add(PAGE);
         }
@@ -418,7 +418,7 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(super) fn free_view(&self, base: u32, view: View, addr: u32, release: bool) -> Result<WinError, End> {
         const API: &str = "VirtualFree";
-        let reserve = self.kernel32.mappings.get(view.section).ok_or(state("見え方の写像が無い"))?.reserve;
+        let reserve = self.own.kernel32.mappings.get(view.section).ok_or(state("見え方の写像が無い"))?.reserve;
         view_free(release, addr == base, reserve).ok_or(unsupported(API, Kernel32Case::UnmeasuredViewFree))
     }
 }

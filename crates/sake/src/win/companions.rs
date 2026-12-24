@@ -471,7 +471,7 @@ impl Windows {
     /// - 後: 核の印と、ウィンドウを見せたことの和 @test(sake::guests procmods::the_default_host_matches_windows)
     const fn done_deeds(&self) -> Deeds {
         let mut deeds = self.core.deeds;
-        if self.user32.local.ever_shown {
+        if self.shared.user32.local.ever_shown {
             deeds.mark(Deed::Show);
         }
         deeds
@@ -494,7 +494,7 @@ impl Windows {
                 present.extend(deed.loads().iter().map(|name| (*name).to_owned()));
             }
         }
-        let asked = self.kernel32.loaded_stems();
+        let asked = self.own.kernel32.loaded_stems();
         for stem in &asked {
             match closure(stem) {
                 Some(loads) => present.extend(loads.iter().map(|name| (*name).to_owned())),
@@ -521,7 +521,7 @@ impl Windows {
                 return true;
             }
         }
-        for loaded in self.kernel32.loaded_stems() {
+        for loaded in self.own.kernel32.loaded_stems() {
             if loaded == stem || closure(loaded).is_some_and(|loads| loads.contains(&stem)) {
                 return true;
             }

@@ -74,16 +74,6 @@ impl Default for Opengl32 {
     }
 }
 
-impl crate::win::ctx::DllState for Opengl32 {
-    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
-        (&mut win.opengl32, &mut win.core)
-    }
-
-    fn of(win: &crate::win::Windows) -> &Self {
-        &win.opengl32
-    }
-}
-
 /// この DLL の関数の表 ([`crate::win::api::Dll::Opengl32`] の [`crate::win::api::Dll::tables`])。win/opengl32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 12] = [
     &contexts::APIS,

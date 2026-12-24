@@ -1,6 +1,5 @@
 //! 族の集まり (GpFontCollection) に、ファイルとメモリの書体を加える関数。測った出力は guest/gdipfam.golden。
 
-use crate::win::api::Dll;
 use kome::{IoId, IoOutcome};
 
 use crate::end::End;
@@ -81,7 +80,7 @@ fn private_add_font_file(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, name): (Gp
         Ok(Started::Empty) => ctx.fail(WinError::FILE_INVALID, Status::Ok.code()),
         Ok(Started::Reading(io, file)) => {
             ctx.dll_mut().font_reads.insert(io, collection.0);
-            Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(Dll::Gdiplus), answer: None }))
+            Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::CollectionFont, answer: None }))
         }
         Err(Unstarted::Unopenable) => ctx.fail(WinError::ACCESS_DENIED, Status::GenericError.code()),
         Err(Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(API, GdiplusCase::UnopenableFontFile)),

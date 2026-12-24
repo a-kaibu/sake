@@ -29,8 +29,6 @@ use std::collections::BTreeMap;
 
 use kome::{Instant, ObjectId, ThreadId};
 
-use crate::win::ctx::DllState;
-use crate::win::{Core, Windows};
 use self::stage::Stage;
 
 /// 一つのオブジェクト。
@@ -248,16 +246,6 @@ pub struct Dsound {
     pub(crate) objects: BTreeMap<u32, Object>,
     /// 通知のスレッドからバッファのオブジェクトへ。
     pub(crate) services: BTreeMap<ThreadId, (u32, ObjectId)>,
-}
-
-impl DllState for Dsound {
-    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
-        (&mut win.dsound, &mut win.core)
-    }
-
-    fn of(win: &Windows) -> &Self {
-        &win.dsound
-    }
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Dsound`] の [`crate::win::api::Dll::tables`])。win/dsound/ の下の `static APIS` を全て並べる。

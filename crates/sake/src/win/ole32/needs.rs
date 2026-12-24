@@ -23,7 +23,7 @@ use super::Ole32;
 pub(super) fn touch_error_info(ctx: &mut Ctx<'_, '_, Ole32>) {
     let thread = ctx.thread();
     let (win, _) = ctx.whole();
-    win.oleaut32.errors.touch(thread);
+    win.own.oleaut32.errors.touch(thread);
 }
 
 /// 呼んだスレッドのエラーの情報を手放し、Release を呼んでから 0 を返す答え (最後の CoUninitialize)。
@@ -40,7 +40,7 @@ pub(super) fn abandon_error_info(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<Reply, 
     let at = ctx.at();
     let thread = ctx.thread();
     let (win, env) = ctx.whole();
-    match win.oleaut32.errors.abandon(thread) {
+    match win.own.oleaut32.errors.abandon(thread) {
         Some(object) => errinfo::release(&mut Ctx::new(win, env, at), object, 0),
         None => Ok(Reply::Return(0)),
     }

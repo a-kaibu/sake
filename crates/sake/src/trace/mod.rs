@@ -255,7 +255,7 @@ impl Header {
     /// - 後: 記録した設定 (資源の上限は既定の値) @test(any_recorded_run_replays_the_same)
     /// - 失敗: 何も変えない @test(another_image_or_setting_or_runtime_is_refused)
     pub fn options(&self) -> Result<Options, ReplayError> {
-        let options = Options { step_limit: self.step_limit, limits: Limits::DEFAULT, speakers: self.speakers, code_page: self.code_page, screen: self.screen, leaves: crate::win::leaf::Leaves::BUILTIN };
+        let options = Options { step_limit: self.step_limit, limits: Limits::DEFAULT, speakers: self.speakers, code_page: self.code_page, screen: self.screen };
         if format!("{:?}", options.limits) == self.limits { Ok(options) } else { Err(ReplayError::Options) }
     }
 }

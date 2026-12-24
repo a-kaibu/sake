@@ -34,16 +34,6 @@ pub struct Ole32 {
     classes_opened: bool,
 }
 
-impl crate::win::ctx::DllState for Ole32 {
-    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
-        (&mut win.ole32, &mut win.core)
-    }
-
-    fn of(win: &crate::win::Windows) -> &Self {
-        &win.ole32
-    }
-}
-
 /// この DLL の関数の表 ([`crate::win::api::Dll::Ole32`] の [`crate::win::api::Dll::tables`])。win/ole32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 7] = [
     &activate::APIS,

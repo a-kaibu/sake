@@ -198,9 +198,9 @@ pub struct Kernel32 {
     pub(in crate::win) launches: BTreeMap<kome::IoId, child::Launch>,
 }
 
-impl Kernel32 {
+impl Default for Kernel32 {
     /// 始めの状態。
-    pub(in crate::win) fn new() -> Self {
+    fn default() -> Self {
         Self {
             allocations: BTreeMap::new(),
             page_marks: vm::pagemarks::Marks::default(),
@@ -247,16 +247,6 @@ impl Kernel32 {
             section_reads: mapping::SectionReads::new(),
             launches: BTreeMap::new(),
         }
-    }
-}
-
-impl crate::win::ctx::DllState for Kernel32 {
-    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
-        (&mut win.kernel32, &mut win.core)
-    }
-
-    fn of(win: &crate::win::Windows) -> &Self {
-        &win.kernel32
     }
 }
 

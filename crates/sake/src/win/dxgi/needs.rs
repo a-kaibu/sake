@@ -23,7 +23,7 @@ use super::Dxgi;
 ///
 /// 篩型で絞らない: 状態の値を返すだけ
 pub(super) const fn screen(ctx: &Ctx<'_, '_, Dxgi>) -> Rect {
-    desktop_rect(ctx.view().user32.desktop.screen)
+    desktop_rect(ctx.view().shared.user32.desktop.screen)
 }
 
 /// 写像できる資源の中身を置く `len` バイトの領域 (中身は 0) をゲストのメモリに確保する (kernel32 の仮想メモリ)。
@@ -108,7 +108,7 @@ pub(super) enum WindowFace {
 /// - 後: 見えるかと、クライアントの幅と高さ @test(sake::guests d3d11swap::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 pub(super) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowFace> {
-    let window = ctx.view().user32.window(hwnd.0)?;
+    let window = ctx.view().shared.user32.window(hwnd.0)?;
     let (width, height) = window.client.size();
     Some(if window.visible { WindowFace::Shown([width, height]) } else { WindowFace::Hidden([width, height]) })
 }
@@ -126,7 +126,7 @@ pub(super) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowF
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Hwnd, Vec<u8>) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, Dxgi>, hwnd: Hwnd, pixels: Vec<u8>) -> Result<(), End> {
     let (win, env) = ctx.whole();
-    paint::draw_over(&mut win.user32, env, hwnd, |surface| {
+    paint::draw_over(&mut win.shared.user32, env, hwnd, |surface| {
         *surface = pixels;
         Ok(())
     })

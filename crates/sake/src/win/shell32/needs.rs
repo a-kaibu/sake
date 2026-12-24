@@ -100,7 +100,7 @@ pub(super) fn first_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, Shell32C
         first = first.or(Some(name));
     }
     let first = first.ok_or(Shell32Case::ExtractIconNone)?.clone();
-    win.user32.cursors.extract_icon(module, first).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
+    win.shared.user32.cursors.extract_icon(module, first).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
 }
 
 /// 実行ファイルのパスの ANSI のバイト。

@@ -128,7 +128,7 @@ pub(in crate::win) fn proceed(ctx: &mut Ctx<'_, '_, Dxgi>, mut visits: Visits) -
 /// - 後: 手放す物が無ければ `reply`。あれば付いていた順に Release を呼び、答えの値を返す @test(sake::guests d3d11tags::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 手放す物の並びを取り出した後で止まる
-pub(super) fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, reply: Reply) -> Result<Reply, End> {
+pub(in crate::win) fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, reply: Reply) -> Result<Reply, End> {
     let farewells = core::mem::take(&mut ctx.dll_mut().farewells);
     if farewells.is_empty() {
         return Ok(reply);

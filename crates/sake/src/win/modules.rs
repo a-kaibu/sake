@@ -260,7 +260,7 @@ impl Windows {
             return Err(End::Unsupported(Unsupported::ImportCycle(name)));
         }
         let library = self.core.libraries.get(&name).ok_or(state("読み込む DLL の中身が無い"))?;
-        if matches!(library.bytes, Contents::Runtime(_)) && self.kernel32.handed_out(kernel32::library::module_stem(&name)) {
+        if matches!(library.bytes, Contents::Runtime(_)) && self.own.kernel32.handed_out(kernel32::library::module_stem(&name)) {
             return Err(api::unsupported("LoadLibraryA", crate::win::cases::Kernel32Case::RuntimeAfterHandle));
         }
         let mut image = match crate::pe::parse_dll::<u32>(library.bytes.bytes()) {
@@ -282,12 +282,12 @@ impl Windows {
         let handlers = core::mem::take(&mut image.handlers);
         let resources = crate::win::user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         let (entry, size) = (image.entry, image.size());
-        let before = table_runtime(&name).then(|| self.kernel32.imported_tables());
+        let before = table_runtime(&name).then(|| self.own.kernel32.imported_tables());
         let placed = self.place_image(env, image, Self::bind)?;
         if let Some(before) = before {
             // sake の DLL が何を import するかは Windows の DLL と違う。Windows で一緒に読み込まれる DLL は、名前から決まる ([`super::companions::closure`])。
-            let own = self.kernel32.release_imports(&before);
-            self.kernel32.drop_tables(&own);
+            let own = self.own.kernel32.release_imports(&before);
+            self.own.kernel32.drop_tables(&own);
             self.imported_table(&name);
         }
         let base = placed.base;
@@ -396,14 +396,14 @@ impl Windows {
         let brought: Vec<String> = found.keys().cloned().collect();
         usable.extend(found.into_iter().map(|(name, plug)| (name, Library { path: plug.path, bytes: Contents::Beside(plug.bytes) })));
         self.core.libraries = usable;
-        let before: Vec<String> = self.kernel32.imported_tables();
+        let before: Vec<String> = self.own.kernel32.imported_tables();
         self.load_library(env, root, &mut Vec::new())?;
         self.number_placed(std::iter::once(root))?;
         for name in &brought {
             self.core.libraries.remove(name);
         }
         self.core.libraries.append(&mut aside);
-        let tables = self.kernel32.release_imports(&before);
+        let tables = self.own.kernel32.release_imports(&before);
         let mut placed = Vec::new();
         for module in self.core.modules.iter_mut().skip(first) {
             module.pinned = runtime(&module.name).is_some() && !table_runtime(&module.name);
@@ -442,7 +442,7 @@ impl Windows {
             // COM はクラスの登録にあるパスで読み込む。
             held.path = [SYSTEM_DIR, module].concat();
         }
-        self.kernel32.drop_tables(&tables);
+        self.own.kernel32.drop_tables(&tables);
         self.export(module, &Symbol::Name(symbol.to_owned()))
     }
 
@@ -456,7 +456,7 @@ impl Windows {
     pub(super) fn remove_plug(&mut self, env: &mut Env<'_>, name: &str) -> Result<(), End> {
         let index = self.core.modules.iter().position(|loaded| loaded.name == name).ok_or(state("外す DLL が無い"))?;
         let module = self.core.modules.remove(index);
-        self.kernel32.drop_tables(&module.tables);
+        self.own.kernel32.drop_tables(&module.tables);
         let end = module.base.saturating_add(module.size);
         self.core.patched_pages.retain(|page| !(module.base..end).contains(page));
         self.release(env, Va::new(module.base))
