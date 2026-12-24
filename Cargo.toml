@@ -210,8 +210,12 @@ opt-level = 2
 opt-level = 2
 [profile.test.package.kome]
 opt-level = 2
+# sake は大きく、試験の build の時間のほとんどを LLVM の最適化と ThinLTO が使う (1 行直した後の crates/sake-unit の build が
+# 最適化して 43 秒、しないで 17 秒。4 コア)。手元と PR は最適化せず、全ての試験を走らせる毎朝の run は最適化する (scripts/ci/test.sh と
+# test_map.py が opt-level = 2 を渡す)。デバッグ情報は行番号の表だけ (backtrace の場所は出る)。
 [profile.test.package.sake]
-opt-level = 2
+opt-level = 0
+debug = "line-tables-only"
 # 文字の組み立ては、レイアウトの試験が文字の並びごとに呼ぶ (最適化しないと dwtrim が 90 秒を超えた)。
 [profile.test.package.sake-shape]
 opt-level = 2
