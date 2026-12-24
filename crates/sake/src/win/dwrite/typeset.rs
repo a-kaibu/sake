@@ -9,8 +9,8 @@ use super::collection::{families, usual_families};
 use super::fallback::{Halt, character};
 use super::fonts::{BOLD, FamilyRow, Look, family_named};
 use super::layout::compositions::composed;
-use super::layout::glyphs::{Glyph, is_mark, shaped};
 use super::layout::grains::{Grain, grains};
+use super::layout::marks::is_mark;
 use super::layout::place::Rise;
 use super::layout::state::{Layout, Style};
 use super::layout::wrap::Cluster;
@@ -22,6 +22,7 @@ use crate::end::End;
 use crate::guest::host_len;
 use crate::win::api::unsupported;
 use crate::win::ctx::Ctx;
+use sake_shape::{Glyph, substituted};
 
 /// 描く一つのグリフ。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -176,7 +177,7 @@ fn strips<'a>(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &'a Layout) 
 /// 並び `strip` の文字のまとまり `grains` の、組み替えたグリフと送り幅。`usize` は元の文字の数。
 ///
 /// # 契約
-/// - 拒む: 機械に無いか読めない書体のファイル、用字系の決まる文字の無い段落の、書体が結合する記号とするグリフ、[`shaped`] の知らない組み替えなら `End`
+/// - 拒む: 機械に無いか読めない書体のファイル、用字系の決まる文字の無い段落の、書体が結合する記号とするグリフ、[`substituted`] の組み立てられない並びなら `End`
 /// - 後: 記号を全て合成できる字は合成した字のグリフ、異体字の選択は前のグリフに入る。ZWJ は幅 0 の空白のグリフ。書体が結合する記号とするグリフは幅 0。太く模倣した書体の送り幅は em の 1/50 の単位だけ広い @test(sake::guests dwlines::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str, &Strip, &[Grain]) -> Result<Vec<(Drawn, usize)>, End>)]
@@ -205,7 +206,7 @@ fn drawn(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, strip: &Strip<'_>, grains
     }
     let joiner = file.glyph(face, SPACE).ok_or_else(broken)?;
     let mut run = match file.table(face, *b"GSUB") {
-        Some(table) => shaped(table, &glyphs).ok_or_else(broken)?,
+        Some(table) => substituted(table, file.table(face, *b"GDEF"), &glyphs).ok_or_else(broken)?,
         None => glyphs.iter().map(|glyph| Glyph { glyph: *glyph, points: 1 }).collect(),
     };
     let mut seen = 0_usize;

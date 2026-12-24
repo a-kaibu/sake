@@ -3,10 +3,10 @@
 use super::super::format::Spacing;
 use super::breaks::{After, Class, breaks, class_of};
 use super::compositions::composed;
-use super::glyphs::{Glyph, is_mark, shaped};
 use super::grains::grains;
 use super::justify::{Seat, Stretch, justified, stretch_of};
 use super::levels::{depth, turned};
+use super::marks::is_mark;
 use super::place::{Across, Rise, bounds, left_of, rows, top_of};
 use super::scripts::script_of;
 use super::spans::{Extent, Span, Spans};
@@ -166,48 +166,6 @@ fn lines_are_aligned_in_the_box() {
     assert_eq!([0, 1, 2].map(|alignment| top_of(48.0, 100.0, alignment)), [0.0, 52.0, 26.0]);
     let most = bounds(&[Across { left: 0.0, width: 40.0, whole: 48.0 }, Across { left: 3.0, width: 44.0, whole: 44.0 }]);
     assert_eq!((most.left.to_bits(), most.width, most.whole), (0x8000_0000, 44.0, 48.0));
-}
-
-/// 数の並びのビッグエンディアンのバイト列。
-fn words(words: &[u16]) -> Vec<u8> {
-    words.iter().flat_map(|word| word.to_be_bytes()).collect()
-}
-
-/// 特徴 `tag` ごとの一つの置き換え `(種類, 部分の表)` を持つ GSUB の表。
-fn substitutions(lookups: &[([u8; 4], u16, &[u16])]) -> Vec<u8> {
-    let count = u16::try_from(lookups.len()).expect("少ない");
-    let (mut records, mut features) = (Vec::new(), Vec::new());
-    for (index, (tag, _, _)) in (0_u16..).zip(lookups) {
-        records.extend_from_slice(tag);
-        records.extend(words(&[count.strict_add(index).strict_mul(6).strict_add(2)]));
-        features.extend(words(&[0, 1, index]));
-    }
-    let mut list = Vec::new();
-    let mut offsets = Vec::new();
-    for (_, kind, part) in lookups {
-        offsets.push(count.strict_mul(2).strict_add(2).strict_add(u16::try_from(list.len()).expect("小さい")));
-        list.extend(words(&[*kind, 0, 1, 8]));
-        list.extend(words(part));
-    }
-    let start = count.strict_add(1).strict_mul(12);
-    [words(&[1, 0, 10, 10, start, count]), records, features, words(&[count]), words(&offsets), list].concat()
-}
-
-/// 書体の表のとおりに、続くグリフは一つに、一つのグリフは続くグリフに替わり、元の文字の数の和は変わらない。
-#[test]
-fn letters_are_joined_and_split() {
-    let shown = |table: &[u8], glyphs: &[u16]| shaped(table, glyphs).map(|run| run.iter().map(|Glyph { glyph, points }| (*glyph, *points)).collect::<Vec<_>>());
-    let ligature = [1, 8, 1, 14, 1, 1, 5, 1, 4, 9, 3, 6, 7];
-    let split = [1, 8, 1, 14, 1, 1, 9, 2, 20, 21];
-    let table = substitutions(&[(*b"liga", 2, &split), (*b"ccmp", 4, &ligature)]);
-    assert_eq!(shown(&table, &[5, 6, 7, 5, 6]), Some(vec![(20, 3), (21, 0), (5, 1), (6, 1)]));
-    let moved = substitutions(&[(*b"liga", 1, &[1, 6, 10, 2, 1, 5, 7, 0])]);
-    assert_eq!(shown(&moved, &[4, 5, 7, 8]), Some(vec![(4, 1), (15, 1), (17, 1), (8, 1)]));
-    let chosen = substitutions(&[(*b"liga", 1, &[2, 10, 2, 30, 31, 1, 2, 5, 6])]);
-    assert_eq!(shown(&chosen, &[6, 5]), Some(vec![(31, 1), (30, 1)]));
-    assert_eq!(shown(&substitutions(&[(*b"kern", 9, &[])]), &[5]), Some(vec![(5, 1)]));
-    assert_eq!(shown(&substitutions(&[(*b"liga", 9, &[1, 6, 0, 1, 1, 5])]), &[5]), None);
-    assert_eq!(shown(&table[..table.len() - 2], &[5, 6, 7]), None);
 }
 
 /// 記号は書いた順に合成し、異体字の選択は飛ばす。一つでも合成できない記号や、仮名は合成しない。
