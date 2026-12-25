@@ -25,6 +25,8 @@ use self::provider::{crypt_acquire_context_a, crypt_acquire_context_w, crypt_gen
 mod digest;
 mod provider;
 
+pub(crate) use provider::random_bytes;
+
 /// 暗号のサービスの関数。
 pub static APIS: [Api; 8] = [
     api!(Advapi32, "CryptAcquireContextA", crypt_acquire_context_a, loads CryptProvider),

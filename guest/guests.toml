@@ -574,6 +574,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipload"
+about = "流れから絵を読む関数の、画素の形式・旗・パレット・画素と、読めないファイルの状態を測るゲスト (`guest/gdipload.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdiprange"
 about = "GdipMeasureCharacterRanges の領域を、行末の空白・折り返し・改行・そろえ方・切り取りの組で測るゲスト (`guest/gdiprange.c`)。"
 golden = true
@@ -700,6 +707,18 @@ golden = true
 name = "halfstretch"
 about = "HALFTONE の伸縮を大きさの組ごとに確かめるゲスト (`guest/halfstretch.c`)。"
 golden = true
+
+[[guest]]
+name = "imageicon"
+about = "同じ大きさ・倍の大きさ・半分の幅のアイコンを ImageList_ReplaceIcon で足し、帯と最後のエラーを問うゲスト (`guest/imageicon.c`)。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "iconsize"
+about = "大きさの違うアイコンを ImageList_ReplaceIcon で足したときの色とマスクを問うゲスト (`guest/iconsize.c`)。"
+golden = true
+behaviors = "none"
 
 [[guest]]
 name = "gdiline"
@@ -6042,6 +6061,11 @@ about = "スレッドの説明 (SetThreadDescription・GetThreadDescription) の
 golden = true
 
 [[guest]]
+name = "prng"
+about = "bcryptprimitives の ProcessPrng のゲスト (`guest/prng.c`、rg.exe)。"
+golden = true
+
+[[guest]]
 name = "sleepex"
 about = "SleepEx の戻り値と最後のエラーを確かめるゲスト (`guest/sleepex.c`、体験版 35b2)。"
 golden = true
@@ -7954,6 +7978,14 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64exportsrt"
+about = "x64 の bcryptprimitives.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+golden = true
+own = true
+measured_only = true
+machine = "x64"
+
+[[guest]]
 name = "x64exports"
 about = "x64 の DLL が export する名前を全て書くゲスト (`guest/x64exports.c`)。x64 のプログラムの GetProcAddress の在る名前の表。"
 golden = true
@@ -7989,6 +8021,12 @@ machine = "x64"
 [[guest]]
 name = "x64vectored"
 about = "x64 のベクタ化された例外のハンドラの縦断シナリオのゲスト (`guest/x64vectored.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64prng"
+about = "x64 の ProcessPrng のゲスト (`guest/x64prng.c`、rg.exe)。"
 golden = true
 machine = "x64"
 
@@ -8891,6 +8929,14 @@ safeseh = false
 [[guest]]
 name = "dwfirstdraw"
 about = "レイアウトの寸法と描画の、プロセスで初めての仕事が変える最後のエラーのゲスト (`guest/dwfirstdraw.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwinline"
+about = "DirectWrite の行の中のオブジェクトと切り詰めの印のゲスト (`guest/dwinline.c`)。"
 golden = true
 exit = 42
 codepage = 1252

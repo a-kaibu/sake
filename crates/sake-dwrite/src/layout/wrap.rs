@@ -50,6 +50,8 @@ pub(crate) struct Cluster {
     pub(crate) role: Role,
     /// 後ろで折り返せるか。
     pub(crate) wraps: bool,
+    /// 後ろで必ず折り返すか (行の中のオブジェクトの MUST_BREAK)。改行の数には数えない。
+    pub(crate) forced: bool,
 }
 
 /// 一つの行。
@@ -107,7 +109,7 @@ fn taken(rest: &[Cluster], width: f32, wrapping: Wrapping, tab: f32) -> usize {
         }
         across = next;
         let count = index.saturating_add(1);
-        if cluster.role == Role::Newline {
+        if cluster.role == Role::Newline || cluster.forced {
             return count;
         }
         if cluster.wraps {
@@ -135,7 +137,7 @@ fn taken(rest: &[Cluster], width: f32, wrapping: Wrapping, tab: f32) -> usize {
             break;
         }
         count = count.saturating_add(1);
-        if cluster.role == Role::Newline {
+        if cluster.role == Role::Newline || cluster.forced {
             break;
         }
     }
@@ -186,7 +188,7 @@ fn overrun(rest: &[Cluster], width: f32, wrapping: Wrapping, tab: f32) -> usize 
             Wrapping::Character => true,
             Wrapping::Word | Wrapping::Whole => cluster.wraps,
         };
-        if cluster.role == Role::Newline || crossed && splits {
+        if cluster.role == Role::Newline || cluster.forced || crossed && splits {
             break;
         }
     }

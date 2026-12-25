@@ -9,7 +9,7 @@ use sake::end::End;
 use sake::win::state;
 use sake_save::Save;
 
-use super::compose::{Composed, JUSTIFIED, inked};
+use super::compose::{Composed, JUSTIFIED, Placed, inked};
 use super::format::Choice;
 use super::fonts::Look;
 use super::layout::scripts::{Script, script_of};
@@ -61,6 +61,12 @@ pub(super) enum Stroke {
     /// DrawStrikethrough。
     #[save(3)]
     Strike(#[save(1)] Line),
+    /// 行の中のオブジェクトの GetMetrics (描き手の呼び出しではない)。
+    #[save(4)]
+    Measure(#[save(1)] u32),
+    /// DrawInlineObject。値は行の中のオブジェクトと、その基線。
+    #[save(5)]
+    Inline(#[save(1)] u32, #[save(2)] f32),
 }
 
 /// 描く呼び出し一つ。
@@ -94,6 +100,12 @@ struct Seam {
     bare: bool,
     /// 用字系 (ずらしの無い文字列では `None`)。用字系の決まらない文字は前の文字に、文字列の初めなら後の文字に従う。
     script: Option<Script>,
+    /// 行の中のオブジェクトか切り詰めの印 (字は 0)。
+    object: u32,
+    /// 切り詰めの印か。
+    sign: bool,
+    /// 切り詰めた行の終わりの部分か (初めの部分と字の並びを分ける)。
+    after: bool,
 }
 
 /// 描く一つのまとまり。
@@ -185,28 +197,75 @@ fn settled_scripts(points: &[u32]) -> Vec<Option<Script>> {
     scripts
 }
 
-/// 置いたレイアウトの、行の順のまとまり。`shifted` はグリフごとのずらしを持つ文字列か。
+/// 行の中で描くまとまりの一つ。
+#[derive(Clone, Copy, Debug)]
+struct Shown<'a> {
+    /// まとまり。
+    piece: &'a Piece,
+    /// 右から並ぶか。
+    turned: bool,
+    /// 文字列の初めの単位の位置。
+    first: usize,
+    /// 切り詰めの印か。
+    sign: bool,
+    /// 切り詰めた行の終わりの部分か。
+    after: bool,
+}
+
+/// 行 `placed` の描くまとまり: 切り詰めた行は初めの部分、印、終わりの部分。`own` は行の全てのまとまりで、`turned` と文字の位置は全てのまとまりに渡る。
+fn shown<'a>(own: &'a [Piece], placed: &'a Placed, turned: &[bool], mut first: usize) -> (Vec<Shown<'a>>, usize) {
+    let mut listed = Vec::with_capacity(own.len().saturating_add(1));
+    let sign = placed.sign.as_ref().map(|piece| Shown { piece, turned: false, first, sign: true, after: false });
+    let mut signed = false;
+    for (index, piece) in own.iter().enumerate() {
+        if index == placed.kept.head && !signed {
+            listed.extend(sign.map(|sign| Shown { first, ..sign }));
+            signed = true;
+        }
+        if index < placed.kept.head || index >= placed.kept.tail {
+            listed.push(Shown { piece, turned: turned.get(index).copied().unwrap_or_default(), first, sign: false, after: index >= placed.kept.tail });
+        }
+        first = first.saturating_add(usize::from(piece.cluster.length));
+    }
+    if !signed {
+        listed.extend(sign.map(|sign| Shown { first, ..sign }));
+    }
+    (listed, first)
+}
+
+/// 置いたレイアウトの、行の順の描くまとまり。`shifted` はグリフごとのずらしを持つ文字列か。
 fn marks<'a>(layout: &'a Layout, composed: &'a Composed, [x, y]: [f32; 2], shifted: bool) -> Result<Vec<Mark<'a>>, End> {
     let mut marks = Vec::with_capacity(composed.pieces.len());
-    let mut turned = composed.turned.iter().copied();
     let points: Vec<u32> = composed.pieces.iter().map(|piece| piece.point).collect();
-    let mut scripts = settled_scripts(&points).into_iter();
-    let (mut rest, mut first, mut top) = (composed.pieces.as_slice(), 0_usize, composed.top);
+    let scripts = settled_scripts(&points);
+    let (mut rest, mut first, mut top, mut index) = (composed.pieces.as_slice(), 0_usize, composed.top, 0_usize);
     for (line, placed) in composed.lines.iter().enumerate() {
         let (own, after) = rest.split_at_checked(placed.line.clusters).unwrap_or((rest, &[]));
         rest = after;
-        let widths: Vec<Width> = own.iter().map(|piece| Width { width: piece.cluster.width, turned: turned.next().unwrap_or_default() }).collect();
-        let end = inked(own);
-        for (at, ((piece, Width { turned, .. }), left)) in own.iter().zip(&widths).zip(spots(&widths, placed.across.left, !composed.turned.is_empty())).enumerate() {
-            let span = layout.styles.at(measured(first)?);
-            let script = scripts.next().unwrap_or_default();
-            let seam = Seam { line, span: span.first, look: piece.look, tail: at >= end, turned: *turned, bare: shifted && is_bare(piece.point), script: script.filter(|_| shifted) };
-            marks.push(Mark { piece, style: span.value, first, at: [x + left, y + top + placed.row.baseline], seam });
-            first = first.saturating_add(usize::from(piece.cluster.length));
+        let turned = composed.turned.get(index..).unwrap_or_default();
+        let (listed, next) = shown(own, placed, turned, first);
+        if placed.row.shown {
+            let widths: Vec<Width> = listed.iter().map(|one| Width { width: one.piece.cluster.width, turned: one.turned }).collect();
+            let end = inked(own);
+            for (one, left) in listed.iter().zip(spots(&widths, placed.across.left, !composed.turned.is_empty())) {
+                let Shown { piece, turned, first: at, sign, after } = *one;
+                let span = layout.styles.at(measured(at)?);
+                let script = if sign { None } else { scripts.get(index.saturating_add(position(own, piece))).copied().flatten() };
+                let tail = !sign && position(own, piece) >= end;
+                let seam = Seam { line, span: span.first, look: piece.look, tail, turned, bare: shifted && is_bare(piece.point), script: script.filter(|_| shifted), object: piece.object, sign, after };
+                marks.push(Mark { piece, style: span.value, first: at, at: [x + left, y + top + placed.row.baseline], seam });
+            }
         }
+        first = next;
+        index = index.saturating_add(own.len());
         top += placed.row.height;
     }
     Ok(marks)
+}
+
+/// 行のまとまり `own` の中の `piece` の番号。無ければ行の終わり。
+fn position(own: &[Piece], piece: &Piece) -> usize {
+    own.iter().position(|one| core::ptr::eq(one, piece)).unwrap_or(own.len())
 }
 
 /// 描く中身: 呼び出しの並びと、引数の指す区画。
@@ -242,7 +301,7 @@ impl Ink {
 /// 字の並び `run` を描く呼び出し。`text` は区画に置いた文字列、`face` は書体の実体。
 #[flux_rs::spec(fn(&mut Ink, &[Mark], (Place, u32), (bool, bool)) -> Result<(), End>)]
 fn glyphs(ink: &mut Ink, run: &[Mark<'_>], (text, face): (Place, u32), (shifted, backward): (bool, bool)) -> Result<(), End> {
-    let Some(head) = run.first() else { return Ok(()) };
+    let Some(head) = run.first().filter(|head| head.seam.object == 0) else { return Ok(()) };
     let (mut numbers, mut advances, mut offsets, mut clusters) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for Mark { piece, .. } in run {
         let start = numbers.len();
@@ -294,7 +353,7 @@ struct Lined<'a> {
 impl<'a> Lined<'a> {
     /// 並び `run` の線。行の後ろの空白か、幅が無ければ `None`。
     fn of(run: &'a [Mark<'a>]) -> Option<Self> {
-        let head = run.first().filter(|head| !head.seam.tail)?;
+        let head = run.first().filter(|head| !head.seam.tail && !head.seam.sign)?;
         let width: f32 = run.iter().map(|mark| mark.piece.cluster.width).sum();
         let [at, _] = head.at;
         (width != 0.0).then_some(Lined { head, left: if head.seam.turned { at - width } else { at }, width })
@@ -355,6 +414,24 @@ fn is_shifted(layout: &Layout, composed: &Composed) -> bool {
     layout.format.choices.get(Choice::Text) == JUSTIFIED || !composed.turned.is_empty() || !composed.pieces.iter().all(plain) || layout.styles.all().iter().any(|span| span.value.gaps != [0.0; 3])
 }
 
+/// 行の中のオブジェクトと印の呼び出し: 初めて現れる順のオブジェクトごとに、GetMetrics と、そのオブジェクトの全ての DrawInlineObject。
+fn objects(ink: &mut Ink, marks: &[Mark<'_>]) {
+    let mut drawn: Vec<u32> = Vec::new();
+    for mark in marks {
+        let object = mark.piece.object;
+        if object == 0 || drawn.contains(&object) {
+            continue;
+        }
+        drawn.push(object);
+        ink.paints.push(Paint { stroke: Stroke::Measure(object), at: mark.at, effect: mark.style.effect });
+        for one in marks.iter().filter(|one| one.piece.object == object) {
+            let stroke = Stroke::Inline(object, one.piece.rise.ascent);
+            let [x, y] = one.at;
+            ink.paints.push(Paint { stroke, at: [x + one.piece.shift, y], effect: one.style.effect });
+        }
+    }
+}
+
 /// `items` を、隣り合う二つが `same` で真の続きごとに分けたもの。
 fn parted_runs<T>(items: &[T], same: impl Fn(&T, &T) -> bool) -> Vec<&[T]> {
     items.chunk_by(|before, after| same(before, after)).collect()
@@ -371,6 +448,7 @@ pub(super) fn strokes((layout, composed): (&Layout, &Composed), origin: [f32; 2]
         let face = run.first().and_then(|head| faces.iter().find(|(look, _)| *look == head.seam.look)).ok_or(state("描く字の書体の実体"))?.1;
         glyphs(&mut ink, run, (text, face), (shifted, !composed.turned.is_empty()))?;
     }
+    objects(&mut ink, &marks);
     let lined: Vec<Lined<'_>> = runs.iter().filter_map(|run| Lined::of(run)).collect();
     for row in parted_runs(&lined, |before, after| before.head.seam.line == after.head.seam.line) {
         let mut row = row.to_vec();

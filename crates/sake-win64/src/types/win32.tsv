@@ -631,6 +631,15 @@ fn	avrt	AvSetMmMaxThreadCharacteristicsW	H	p,p,p
 fn	avrt	AvSetMmThreadCharacteristicsA	H	p,p
 fn	avrt	AvSetMmThreadCharacteristicsW	H	p,p
 fn	avrt	AvSetMmThreadPriority	w	H,w
+fn	bcryptprimitives	GetAsymmetricEncryptionInterface	w	p,p,>p,w
+fn	bcryptprimitives	GetCipherInterface	w	p,p,>p,w
+fn	bcryptprimitives	GetHashInterface	w	p,p,>p,w
+fn	bcryptprimitives	GetKeyDerivationInterface	w	p,p,>p,w
+fn	bcryptprimitives	GetRngInterface	w	p,>p,w
+fn	bcryptprimitives	GetSecretAgreementInterface	w	p,p,>p,w
+fn	bcryptprimitives	GetSignatureInterface	w	p,p,>p,w
+fn	bcryptprimitives	ProcessPrng	w	p,Z
+fn	bcryptprimitives	SystemPrng	w	p,Z
 fn	comctl32	CreateMappedBitmap	H	H,z,w,p,w
 fn	comctl32	CreatePropertySheetPageA	H	*PROPSHEETPAGEA
 fn	comctl32	CreatePropertySheetPageW	H	*PROPSHEETPAGEW
