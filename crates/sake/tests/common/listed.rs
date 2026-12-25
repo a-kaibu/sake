@@ -1,5 +1,7 @@
 //! 一覧 (guest/guests.toml) のゲストを、実機と同じ実行ファイルの名前と機械のフォントで動かし、実機の出力と比べる。
 
+use sake_windows::Run;
+
 use super::japanese::japanese;
 
 /// 一覧の `index` 番目のゲストを `behavior` のホストで、CI の Windows 実機と同じ実行ファイルの名前と機械のフォント

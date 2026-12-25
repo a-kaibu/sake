@@ -15,8 +15,8 @@ use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 use sake::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::svc::audio::Ring;
 use sake::guest::{host_len, len64};
-use sake::run::{Options, Outcome, Program, Reference};
-use sake_windows::run_program;
+use sake::run::{Drives, Options, Outcome, Program, Reference, run_program};
+use sake::win::leaf::Leaves;
 use sake::text::Wtf8;
 
 mod namespace;
@@ -156,6 +156,13 @@ pub struct FakeHost {
     idle_awaits: u64,
 }
 
+impl Drives for FakeHost {
+    #[inline(never)]
+    fn drive(&mut self, leaves: &mut dyn Leaves, program: Program<'_>, options: Options) -> Outcome {
+        run_program(leaves, self, &mut Reference, program, options)
+    }
+}
+
 impl FakeHost {
     /// 空の記憶域を持つホスト。
     ///
@@ -183,28 +190,6 @@ impl FakeHost {
             ran: 0,
             idle_awaits: 0,
         }
-    }
-
-    /// `program` をこのホストの上で、参照実行器で終わるまで実行する ([`sake_windows::run_program`] と同じ)。
-    ///
-    /// 実行統括と互換層はホストと実行器の型ごとに作られるので、この実行の分はこの crate で一度だけ作る
-    /// (試験の実行ファイルの一つ一つが作り直さない)。
-    ///
-    /// # 契約
-    /// - 後: sake_windows::run_program と同じ結果 @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: self
-    pub fn run<'p>(&mut self, program: impl Into<Program<'p>>, options: Options) -> Outcome {
-        self.run_reference(program.into(), options)
-    }
-
-    /// [`FakeHost::run`] の、型の引数の無い (この crate だけが作る) 中身。
-    ///
-    /// # 契約
-    /// - 後: sake_windows::run_program と同じ結果 @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: self
-    #[inline(never)]
-    fn run_reference(&mut self, program: Program<'_>, options: Options) -> Outcome {
-        run_program(self, &mut Reference, program, options)
     }
 
     /// ホストから見える全て。全ての欄を分けて読むので、欄を足すと (ここで扱うまで) ビルドが通らない。

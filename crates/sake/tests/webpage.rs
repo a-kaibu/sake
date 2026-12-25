@@ -5,6 +5,7 @@ use sake::host::page::{Page, PagePlace, PageView};
 use sake::run::{Options, Program};
 use sake_host_fake::{Behavior, FakeHost};
 use sake_testkit::{WEBHOST, WEBLEFT};
+use sake_windows::Run;
 
 /// ゲスト (guest/website.h) が流れに書く文書。文字列の終わりの NUL も流れの中身に入る。
 const HTML: &str = "\u{FEFF}<style>body{font-family:\"Arial\";font-size:12;}</style><html><head><meta http-equiv=\"content-type\" \

@@ -9,6 +9,7 @@ mod mcistring {
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
     use sake_testkit::synth::{Arg, Call, Dll, program};
+    use sake_windows::Run;
 
     /// `command` を一度送る実行の終わり。
     fn send(command: &str) -> End {

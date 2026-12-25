@@ -4,8 +4,8 @@
 //! 一つ一つが sake の全体を最適化つきで作り直す (約 60 本で、試験のビルドの時間の大半だった)。ここの実装は型の引数を持たないので、
 //! この crate で一度だけ作る。
 
-use sake::run::{Options, Outcome, Program, Reference};
-use sake_windows::run_program;
+use sake::run::{Drives, Options, Outcome, Program, Reference, run_program};
+use sake::win::leaf::Leaves;
 use sake_host_fake::FakeHost;
 
 /// 翻訳したブロックを wasmi で動かす実行器。
@@ -13,19 +13,19 @@ pub type Jit = sake_jit::Jit<sake_wasmi::Wasmi>;
 
 /// 偽のホストの上でゲストを動かせる実行器。
 pub trait Runner {
-    /// `program` を `host` の上で、終わるまで実行する ([`sake_windows::run_program`] と同じ)。
-    fn run_on(&mut self, host: &mut FakeHost, program: Program<'_>, options: Options) -> Outcome;
+    /// `program` を `host` の上で、葉の DLL `leaves` を入れて終わるまで実行する ([`run_program`] と同じ)。
+    fn run_on(&mut self, host: &mut FakeHost, leaves: &mut dyn Leaves, program: Program<'_>, options: Options) -> Outcome;
 }
 
 impl Runner for Reference {
-    fn run_on(&mut self, host: &mut FakeHost, program: Program<'_>, options: Options) -> Outcome {
-        host.run(program, options)
+    fn run_on(&mut self, host: &mut FakeHost, leaves: &mut dyn Leaves, program: Program<'_>, options: Options) -> Outcome {
+        host.drive(leaves, program, options)
     }
 }
 
 impl Runner for Jit {
     #[inline(never)]
-    fn run_on(&mut self, host: &mut FakeHost, program: Program<'_>, options: Options) -> Outcome {
-        run_program(host, self, program, options)
+    fn run_on(&mut self, host: &mut FakeHost, leaves: &mut dyn Leaves, program: Program<'_>, options: Options) -> Outcome {
+        run_program(leaves, host, self, program, options)
     }
 }

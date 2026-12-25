@@ -18,6 +18,7 @@ mod gdi {
     use sake::win::leaf::Loans;
     use sake::win::gdi32::surface::{Depth, Layout, Quad, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
     use sake_testkit::{GDI, GDI_EXIT, GDI_GOLDEN};
+    use sake_windows::Run;
 
     #[test]
     fn the_gdi_scenario_matches_windows() {
@@ -93,6 +94,7 @@ use sake::win::{Env, Reply, Windows};
         use sake::run::{CodePage, Program};
         use sake::win::cases::Gdi32Case;
         use sake_testkit::{TEXTFADE, TEXTFADE_GOLDEN};
+        use sake_windows::Run;
 
         let mut host = FakeHost::new(Behavior::default());
         let options = Options { code_page: CodePage::Western, ..Options::default() };

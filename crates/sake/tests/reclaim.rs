@@ -13,7 +13,7 @@ use sake_host_fake::{Behavior, CancelPolicy, FakeHost};
 use sake::run::{Options, Reference};
 use sake::run::{Slice, Wait};
 use sake::session::{Advanced, Flow, Started};
-use sake_windows::Session;
+use sake_windows::{Run, Session};
 use sake::trace::Event;
 use sake_testkit::{HEADLESS, HEADLESS_DATA, HEADLESS_EXIT};
 

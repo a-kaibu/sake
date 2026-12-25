@@ -30,7 +30,7 @@ mod session {
     use sake::run::{CodePage, Executor, Options, Outcome, Program, Reference, Speakers};
     use sake::run::{Pause, Requests, Slice, Wait};
     use sake::session::{Advanced, Ended, Flow, Refused, Started};
-use sake_windows::Session;
+use sake_windows::{Run, Session};
     use sake_testkit::{DLL, DLL_EXIT, DLL_GOLDEN, EXIT_DURING_READ, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Limits as CacheLimits, Translator};

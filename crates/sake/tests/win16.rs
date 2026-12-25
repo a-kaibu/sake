@@ -7,6 +7,7 @@ use sake::run::{Arguments, Options};
 use sake::win::cases::Win16Case;
 use sake_host_fake::{Behavior, FakeHost};
 use sake_testkit::ne::{HEAP, Program, STACK, Word};
+use sake_windows::Run;
 
 use self::common::{hosted, kept, passes};
 

@@ -6,6 +6,7 @@ mod volume {
     use sake::run::Options;
     use sake_host_fake::{Behavior, FakeHost};
     use sake_testkit::{WAVEINFO, WAVEINFO_GOLDEN};
+    use sake_windows::Run;
 
     /// golden の行の `name=0x…` の値。
     fn field(line: &str, name: &str) -> Option<u32> {

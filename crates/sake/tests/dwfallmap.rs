@@ -15,6 +15,7 @@ mod dwfallmap {
     use sake::run::{CodePage, Options, Program};
     use sake_host_fake::{Behavior, FakeHost};
     use sake_testkit::{DWFALLMAP, DWFALLMAP_GOLDEN, DWJUSTSET, DWJUSTSET_GOLDEN, JAPANESE_GOLDENS};
+    use sake_windows::Run;
 
     /// `program` を `limit` 命令まで動かし、出力が実機の出力 `golden` の初めの部分かを確かめて、終わり方を返す。
     fn begins(program: Program<'_>, limit: u64, code_page: CodePage, golden: &[u8]) -> End {

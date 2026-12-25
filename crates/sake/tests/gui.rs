@@ -31,6 +31,7 @@ mod gui {
     use sake::trace::text;
     use sake::win::gdi32::surface::{Area, Region};
     use sake_testkit::{GUI, GUI_EXIT, GUI_GOLDEN};
+    use sake_windows::Run;
 
     fn without_speakers() -> Options {
         Options { speakers: Speakers::None, code_page: CodePage::Western, ..Options::default() }

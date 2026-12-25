@@ -151,8 +151,11 @@ impl<H: Host + 'static, X: Executor, L: Leaves> Session<H, X, L> {
     ///
     /// # 契約
     /// - 後: 起動できれば動いている対話。起動で止まれば、その終わり方とホスト @test(the_headless_scenario_through_a_session_matches_windows) @test(a_program_with_dlls_through_a_session_matches_run_program)
-    pub fn start<'p>(host: H, executor: X, program: impl Into<crate::run::Program<'p>>, options: Options, flow: Flow) -> Started<H, X, L> {
-        match Runtime::launch(host, executor, program.into(), options, Delivery::Hold(flow.outputs)) {
+    pub fn start<'p>(host: H, executor: X, program: impl Into<crate::run::Program<'p>>, options: Options, flow: Flow) -> Started<H, X, L>
+    where
+        L: Default,
+    {
+        match Runtime::launch(L::default(), host, executor, program.into(), options, Delivery::Hold(flow.outputs)) {
             Ok((runtime, win)) => Started::Running(Session { inner: Box::new(Inner { runtime, win }), flow }),
             Err(stopped) => Started::Ended(stopped.into()),
         }

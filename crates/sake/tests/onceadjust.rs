@@ -9,6 +9,7 @@ mod onceadjust {
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
     use sake_testkit::synth::{Arg, Call, Dll, program};
+    use sake_windows::Run;
 
     /// user32 の関数 `first` を呼んでから AdjustWindowRect を呼ぶ実行の終わり。
     fn adjust_after(first: &'static str, args: &[Arg]) -> End {

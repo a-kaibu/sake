@@ -9,6 +9,7 @@ use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{Options, Outcome};
 use sake_testkit::synth::{Arg, Call, Dll, Name, from_bytes, program};
 use sake_testkit::HEADLESS_DATA;
+use sake_windows::Run;
 
 #[path = "common/signatures.rs"]
 mod signatures;
