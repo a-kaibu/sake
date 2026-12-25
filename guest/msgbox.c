@@ -46,6 +46,16 @@ IMPORT HANDLE WINAPI GetDC(HWND hwnd);
 IMPORT int WINAPI ReleaseDC(HWND hwnd, HANDLE dc);
 IMPORT DWORD WINAPI GetPixel(HANDLE dc, int x, int y);
 IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
+IMPORT HANDLE WINAPI SelectObject(HANDLE dc, HANDLE object);
+/* TEXTMETRICA は 20 バイトの欄と 4 バイトの LONG 11 個。 */
+typedef struct {
+    LONG height, ascent, descent, internal, external, average, maximum, weight, overhang, x, y;
+    unsigned char first, last, fallback, brk, italic, underlined, struck, pitch, charset;
+} METRICS;
+IMPORT BOOL WINAPI GetTextMetricsA(HANDLE dc, METRICS *out);
+
+/* 子の書体の寸法は一度だけ書く。 */
+static int measured;
 
 #define GW_HWNDNEXT 2
 #define GW_CHILD 5
@@ -150,6 +160,20 @@ static void describe(HWND box) {
             put(font.face);
         }
         put("\r\n");
+        if (handle != NULL && !measured) {
+            METRICS tm;
+            HANDLE dc = GetDC(box);
+            SelectObject(dc, handle);
+            GetTextMetricsA(dc, &tm);
+            ReleaseDC(box, dc);
+            number("metrics height=", tm.height);
+            number(" ascent=", tm.ascent);
+            number(" average=", tm.average);
+            number(" charset=", tm.charset);
+            number(" pitch=", tm.pitch);
+            put("\r\n");
+            measured = 1;
+        }
     }
     {
         HANDLE dc = GetDC(box);
