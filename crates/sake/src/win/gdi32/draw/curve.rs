@@ -3,13 +3,30 @@ use crate::guest::Va;
 use crate::win::args::{DataLength, Hdc};
 use crate::win::division::floor_div;
 
-use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
 /// 28.4 固定小数点の化粧線の画素。線が画素の菱形を横切るとき灯し、終点の菱形では灯さない。
-pub(super) fn giq_line_spots(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
+/// 並びは `a` から `b` への向き。
+fn giq_line_spots(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
+    let mut spots = giq_crossed(a, b)?;
+    let (dx, dy) = (i128::from(b.0).saturating_sub(i128::from(a.0)), i128::from(b.1).saturating_sub(i128::from(a.1)));
+    spots.sort_by_key(|&(x, y)| i128::from(x).saturating_mul(dx).saturating_add(i128::from(y).saturating_mul(dy)));
+    Ok(spots)
+}
+
+/// 28.4 の折れ線を化粧ペンでなぞる画素を、引く順に並べたもの。
+pub(super) fn fixed_path_spots(points: &[(i64, i64)]) -> Result<Vec<(i64, i64)>, End> {
+    let mut spots = Vec::new();
+    for (&from, &to) in points.iter().zip(points.iter().skip(1)) {
+        spots.extend(giq_line_spots(from, to)?);
+    }
+    Ok(spots)
+}
+
+/// 28.4 の線が灯す画素を、上の行から左の順に並べたもの。
+fn giq_crossed(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
     let (ax, ay, bx, by) = (i128::from(a.0), i128::from(a.1), i128::from(b.0), i128::from(b.1));
     let (dx, dy) = (bx.saturating_sub(ax), by.saturating_sub(ay));
     if dx == 0 && dy == 0 {
@@ -68,46 +85,30 @@ pub(super) fn giq_line_spots(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i
     Ok(out)
 }
 
-/// GDI の PolyBezier・PolyBezierTo の共通部。3 点ごとに区間を進め、分けた折れ線で結ぶ。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &[(i64, i64)], bool) -> Result<(), End>)]
-pub(super) fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, spots: &[(i64, i64)], use_position: bool) -> Result<(), End> {
-    let pen = pen_draw(ctx, api, target)?;
+/// GDI の PolyBezier・PolyBezierTo の共通部。3 点ごとに区間を進め、分けた折れ線を一つの描画としてなぞる。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, &Target), &[(i64, i64)], Phase) -> Result<(), End>)]
+pub(super) fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target), spots: &[(i64, i64)], phase: Phase) -> Result<(), End> {
     let mut iter = spots.iter();
-    let mut cur = if use_position {
-        let start = target.dc.attributes.position;
-        let (sx, sy) = target.dc.shift(api)?.point(start[0], start[1]);
-        (sx, sy)
-    } else {
-        *iter.next().ok_or(state("点の列"))?
+    let mut cur = match phase {
+        Phase::Onward => {
+            let start = target.dc.attributes.position;
+            target.dc.shift(api)?.point(start[0], start[1])
+        }
+        Phase::Afresh => *iter.next().ok_or(state("点の列"))?,
     };
-    if pen.width > 1 {
-        return Err(unsupported(api, Gdi32Case::WidePen));
-    }
-    if pen.style & 0x0001_0000 != 0 {
-        return Err(unsupported(api, Gdi32Case::GeometricPen));
-    }
-    if !matches!(pen.style, 0 | 5 | 6) {
-        return Err(unsupported(api, Gdi32Case::DashedPen));
-    }
+    let Some(pen) = pen_frame(ctx, api, target)? else { return Ok(()) };
+    let mut line = Vec::new();
     while let (Some(&c1), Some(&c2), Some(&end)) = (iter.next(), iter.next(), iter.next()) {
         let mut q = [cur, c1, c2, end];
         for spot in &mut q {
             spot.0 = spot.0.checked_mul(16).ok_or(state("ベジェの座標"))?;
             spot.1 = spot.1.checked_mul(16).ok_or(state("ベジェの座標"))?;
         }
-        let flattened = bezier::flatten(q);
-        let mut prev = q[0];
-        for next in flattened {
-            for (x, y) in giq_line_spots(prev, next)? {
-                if pen.style != 5 {
-                    paint_pixel(ctx, target, x, y, pen.color)?;
-                }
-            }
-            prev = next;
-        }
+        line.push(q[0]);
+        line.extend(bezier::flatten(q));
         cur = end;
     }
-    Ok(())
+    stroke(ctx, api, (dc, target), &pen, phase, &fixed_path_spots(&line)?)
 }
 
 /// GDI の PolyBezier: 3 次のベジェ曲線をペンで引く。現在の位置は使わず動かさない。
@@ -123,7 +124,7 @@ pub(in crate::win::gdi32) fn poly_bezier(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points
     }
     let target = draw_target(ctx, API, dc.0)?;
     let spots = read_points(ctx, API, &target, points.get(), count.0)?;
-    draw_bezier(ctx, API, &target, &spots, false)?;
+    draw_bezier(ctx, API, (dc.0, &target), &spots, Phase::Afresh)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -140,7 +141,7 @@ pub(in crate::win::gdi32) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poi
     }
     let target = draw_target(ctx, API, dc.0)?;
     let spots = read_points(ctx, API, &target, points.get(), count.0)?;
-    draw_bezier(ctx, API, &target, &spots, true)?;
+    draw_bezier(ctx, API, (dc.0, &target), &spots, Phase::Onward)?;
     // 位置は最後に使った点の論理の座標 (3 の倍数に満たない端数は使わない)。
     let used = count.0.checked_div(3).unwrap_or(0).saturating_mul(3);
     let last_index = used.checked_sub(1).ok_or(state("点の列"))?;

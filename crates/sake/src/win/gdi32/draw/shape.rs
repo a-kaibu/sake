@@ -43,14 +43,13 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
     if !matches!(brush, Brush::Hollow) {
         fill_shape(ctx, API, &target, area, brush)?;
     }
-    if let Some(color) = frame {
-        // 枠は角を結ぶ閉じた折れ線: (l,t)→(r-1,t)→(r-1,b-1)→(l,b-1)→(l,t)。
-        // 線の規則 (終点を含まない) で、角は辺の始点として一度ずつ灯る (kikizake lines の実機)。
+    if let Some(pen) = frame {
+        // 枠は角を結ぶ閉じた折れ線: (r-1,t)→(l,t)→(l,b-1)→(r-1,b-1)→(r-1,t)。
+        // 線の規則 (終点を含まない) で、角は辺の始点として一度ずつ灯り、破線の位相もこの順に進む (kikizake lines の dash-rect)。
         let right_edge = r.saturating_sub(1);
         let bottom_edge = b.saturating_sub(1);
-        for ((x0, y0), (x1, y1)) in [((l, t), (right_edge, t)), ((right_edge, t), (right_edge, bottom_edge)), ((right_edge, bottom_edge), (l, bottom_edge)), ((l, bottom_edge), (l, t))] {
-            draw_line(ctx, &target, (x0, y0), (x1, y1), color)?;
-        }
+        let corners = [(right_edge, t), (l, t), (l, bottom_edge), (right_edge, bottom_edge), (right_edge, t)];
+        stroke(ctx, API, (dc.0, &target), &pen, Phase::Afresh, &path_spots(&corners)?)?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -103,8 +102,8 @@ pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: 
             fill_fixed_rows(ctx, api, &target, &rows, brush)?;
         }
     }
-    if let Some(color) = frame {
-        paint_fixed_polyline(ctx, &target, &outline, color)?;
+    if let Some(pen) = frame {
+        stroke(ctx, api, (dc.0, &target), &pen, Phase::Afresh, &fixed_path_spots(&outline)?)?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -129,12 +128,12 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
     let Some(geometry) = directed_arc(&target0.dc, target0.dc.shift(API)?, [left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0]) else {
         return Ok(Reply::Return(TRUE));
     };
-    if let Some(color) = pen_frame(ctx, API, &target0)? {
+    if let Some(pen) = pen_frame(ctx, API, &target0)? {
         let pos = target0.dc.attributes.position;
         let (px, py) = target0.dc.shift(API)?.point(pos[0], pos[1]);
         let mut line = vec![(px.saturating_mul(16), py.saturating_mul(16))];
         line.extend(geometry.flattened.iter().copied());
-        paint_fixed_polyline(ctx, &target0, &line, color)?;
+        stroke(ctx, API, (dc.0, &target0), &pen, Phase::Afresh, &fixed_path_spots(&line)?)?;
     }
     let end_fixed = if target0.dc.attributes.arc_direction == 2 { geometry.controls.first() } else { geometry.controls.last() };
     if let Some(&(xfix, yfix)) = end_fixed {
@@ -208,9 +207,13 @@ fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: 
     };
     let frame = pen_frame(ctx, api, &target)?;
     let brush = selected_brush(ctx, &target.dc)?;
-    if frame.is_some() {
+    if let Some(pen) = frame {
         if let Some(line) = line([area.left, area.top, area.right, area.bottom]) {
-            fill_and_stroke_fixed(ctx, api, &target, &line, brush, frame)?;
+            if !matches!(brush, Brush::Hollow) {
+                let rows = scan::polygon_rows(std::slice::from_ref(&line), target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
+                fill_fixed_rows(ctx, api, &target, &rows, brush)?;
+            }
+            stroke(ctx, api, (dc.0, &target), &pen, Phase::Afresh, &fixed_path_spots(&line)?)?;
         }
     } else if let Some(pat) = pattern(ctx.dll(), api, brush, &target)? {
         for &part in inside(area).points().areas() {
@@ -218,31 +221,6 @@ fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: 
         }
     }
     Ok(Reply::Return(TRUE))
-}
-
-/// 28.4 の閉じた折れ線の中をブラシで塗り、輪郭をペンでなぞる。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &[(i64, i64)], Brush, Option<u32>) -> Result<(), End>)]
-pub(super) fn fill_and_stroke_fixed(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, line: &[(i64, i64)], brush: Brush, frame: Option<u32>) -> Result<(), End> {
-    if !matches!(brush, Brush::Hollow) {
-        let rows = scan::polygon_rows(std::slice::from_ref(&line), target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
-        fill_fixed_rows(ctx, api, target, &rows, brush)?;
-    }
-    if let Some(color) = frame {
-        paint_fixed_polyline(ctx, target, line, color)?;
-    }
-    Ok(())
-}
-
-/// 28.4 の折れ線を化粧ペンでなぞる。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[(i64, i64)], u32) -> Result<(), End>)]
-pub(super) fn paint_fixed_polyline(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, points: &[(i64, i64)], color: u32) -> Result<(), End> {
-    for pair in points.windows(2) {
-        let (Some(&a), Some(&b)) = (pair.first(), pair.get(1)) else { continue };
-        for (x, y) in giq_line_spots(a, b)? {
-            paint_pixel(ctx, target, x, y, color)?;
-        }
-    }
-    Ok(())
 }
 
 /// GDI の Ellipse: 楕円の中をブラシで塗り、枠をペンで引く。

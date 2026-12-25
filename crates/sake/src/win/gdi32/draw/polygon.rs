@@ -19,34 +19,16 @@ use crate::win::gdi32::Gdi;
 /// - 失敗: 変えうる ctx — `paint` に従う
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[Vec<(i64, i64)>], bool, &Pattern, bool) -> Result<(), End>)]
-pub(super) fn scan_fill(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern, hollow: bool) -> Result<(), End> {
-    if hollow {
-        return Ok(());
-    }
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[Vec<(i64, i64)>], bool, &Pattern) -> Result<(), End>)]
+pub(super) fn scan_fill(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern) -> Result<(), End> {
     let rows = raster::rows(loops, winding, 0..i64::from(target.pixels.layout().height()));
     fill_fixed_rows_pattern(ctx, target, &rows, pat)
 }
 
-/// loop の辺をペンで引く (閉じる辺も)。
-///
-/// # 契約
-/// - 前: `verts` は装置の座標
-/// - 拒む: `draw_line` の拒むものは `End`
-/// - 後: 辺を引く @test(sake::guests gdipoly::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `draw_line` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[(i64, i64)], u32) -> Result<(), End>)]
-pub(super) fn draw_loop(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, verts: &[(i64, i64)], color: u32) -> Result<(), End> {
-    let n = verts.len();
-    for i in 0..n {
-        let next = if i.checked_add(1) == Some(n) { 0 } else { i.checked_add(1).unwrap_or(0) };
-        let (Some(&from), Some(&to)) = (verts.get(i), verts.get(next)) else { continue };
-        draw_line(ctx, target, from, to, color)?;
-    }
-    Ok(())
+/// 最初の頂点から閉じる辺まで、loop の辺の画素を順に並べたもの。
+fn loop_spots(verts: &[(i64, i64)]) -> Result<Vec<(i64, i64)>, End> {
+    let closed: Vec<(i64, i64)> = verts.iter().chain(verts.first()).copied().collect();
+    path_spots(&closed)
 }
 
 /// GDI の Polygon: 多角形の中をブラシで塗り、辺をペンで引く。
@@ -71,11 +53,11 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
     let frame = pen_frame(ctx, API, &target)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
-    let pat = pattern(ctx.dll(), API, brush, &target)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
-    let hollow = matches!(brush, Brush::Hollow);
-    scan_fill(ctx, &target, std::slice::from_ref(&verts), winding, &pat, hollow)?;
-    if let Some(color) = frame {
-        draw_loop(ctx, &target, &verts, color)?;
+    if let Some(pat) = pattern(ctx.dll(), API, brush, &target)? {
+        scan_fill(ctx, &target, std::slice::from_ref(&verts), winding, &pat)?;
+    }
+    if let Some(pen) = frame {
+        stroke(ctx, API, (dc.0, &target), &pen, Phase::Afresh, &loop_spots(&verts)?)?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -125,12 +107,12 @@ pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point
     let frame = pen_frame(ctx, API, &target)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
-    let pat = pattern(ctx.dll(), API, brush, &target)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
-    let hollow = matches!(brush, Brush::Hollow);
-    scan_fill(ctx, &target, &loops, winding, &pat, hollow)?;
-    if let Some(color) = frame {
+    if let Some(pat) = pattern(ctx.dll(), API, brush, &target)? {
+        scan_fill(ctx, &target, &loops, winding, &pat)?;
+    }
+    if let Some(pen) = frame {
         for verts in &loops {
-            draw_loop(ctx, &target, verts, color)?;
+            stroke(ctx, API, (dc.0, &target), &pen, Phase::Afresh, &loop_spots(verts)?)?;
         }
     }
     Ok(Reply::Return(TRUE))
