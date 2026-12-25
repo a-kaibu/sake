@@ -1,6 +1,6 @@
 //! 開いたディレクトリの列挙。
 
-use crate::directory::{END, FIRST};
+use crate::directory::{END, FIRST, hash};
 use crate::shown::Kind;
 use crate::store::Store;
 use crate::table::Target;
@@ -20,7 +20,103 @@ pub struct Listed {
     pub place: i64,
 }
 
+/// getdirentries64 の一件。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Dirent {
+    /// この一件の長さ (d_reclen)。
+    pub length: usize,
+    /// 指すものの番号 (inode)。
+    pub number: u64,
+    /// 指すものの種類。
+    pub kind: Kind,
+    /// 書かれた綴りの名前。
+    pub name: Box<[u8]>,
+}
+
+impl Dirent {
+    fn new(name: &[u8], number: u64, kind: Kind) -> Dirent {
+        // (名前の前に 21 バイトあり、後に 4 バイト以上空けて、次の一件を 8 の倍数に置く)
+        Dirent { length: name.len().saturating_add(25).next_multiple_of(8), number, kind, name: name.into() }
+    }
+}
+
+/// getdirentries64 の一回の答え。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Dirents {
+    /// 読み始めた位置。
+    pub position: i64,
+    /// 返した名前。
+    pub entries: Vec<Dirent>,
+    /// 長いバッファなら、残りが無いか。
+    pub end: Option<bool>,
+}
+
+/// この長さ以上のバッファは、終わりの 4 バイトに旗を置く (xnu の GETDIRENTRIES64_EXTENDED_BUFSIZE)。
+const EXTENDED: usize = 1024;
+/// これらのビットのある位置は、ディレクトリが返したものではない。
+const FAR: i64 = 1 << 62;
+/// `.` と `..` が初めの二つ。
+const DOTS: i64 = 2;
+
 impl<S: Store> Files<S> {
+    /// macOS の getdirentries64: 今の位置から、`size` バイトに入るだけの名前。名前はハッシュの順。
+    ///
+    /// # 契約
+    /// - 後: `.` と `..` に続けて名前のハッシュの順。続きの位置は、止まった名前の次から読む @test(every_listing_is_as_on_macos)
+    pub fn read_directory(&mut self, fd: i32, size: usize) -> Answer<Dirents> {
+        match self.rules.manner {
+            Manner::Xnu => {}
+            Manner::Linux => return Err(Failure::Unmeasured(Case::Listing)),
+        }
+        let description = self.table.description(fd)?;
+        let position = description.offset;
+        let id = match description.target {
+            Target::Node(id) => id,
+            Target::PipeRead(_) | Target::PipeWrite(_) => return Err(Refusal::NotSupported.into()),
+            Target::Outside(_) => return Err(Failure::Unmeasured(Case::Outside)),
+        };
+        if self.tree.kind(id)? != Kind::Directory || size == 0 {
+            return Err(Refusal::Invalid.into());
+        }
+        if position & FAR != 0 {
+            return Err(Refusal::WouldBlock.into());
+        }
+        let mut left = if size < EXTENDED { size } else { size.saturating_sub(4) };
+        let mut entries = Vec::new();
+        if position == 0 && !self.tree.is_nameless(id)? {
+            entries.push(Dirent::new(b".", id.get(), Kind::Directory));
+            entries.push(Dirent::new(b"..", self.tree.parent(id)?.get(), Kind::Directory));
+            left = left.checked_sub(entries.iter().map(|entry| entry.length).sum()).ok_or(Refusal::Invalid)?;
+        }
+        let mut count = (position & i64::from(u32::MAX)).max(DOTS);
+        let directory = self.tree.directory(id)?;
+        let all = directory.hashed();
+        // 止まった名前の次からか、その前の名前の数から
+        let start = match directory.stopped_after(position) {
+            Some(after) => all.partition_point(|(order, _)| *order <= (hash(after), after)),
+            None => usize::try_from(count.saturating_sub(DOTS)).map_or(all.len(), |skipped| skipped.min(all.len())),
+        };
+        let mut last = directory.stopped_after(position).cloned();
+        let mut end = true;
+        for ((_, name), node) in all.get(start..).into_iter().flatten() {
+            let entry = Dirent::new(name.spelled(), node.get(), self.tree.kind(*node)?);
+            let Some(rest) = left.checked_sub(entry.length) else {
+                end = false;
+                break;
+            };
+            left = rest;
+            count = count.saturating_add(1);
+            last = Some((*name).clone());
+            entries.push(entry);
+        }
+        let to = if end { END } else { self.tree.directory_mut(id)?.stop(count, last) };
+        self.table.description_mut(fd)?.offset = to;
+        if !entries.is_empty() {
+            self.tree.accessed(id, self.rules.reading)?;
+        }
+        Ok(Dirents { position, entries, end: (size >= EXTENDED).then_some(end) })
+    }
+
     /// 列挙する、開いたディレクトリ。
     fn listing(&self, fd: i32) -> Answer<(NodeId, i64)> {
         match self.rules.manner {
