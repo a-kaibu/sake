@@ -206,6 +206,8 @@ pub enum Reading {
     Relative,
     /// 読むたびに残す (strictatime)。
     Always,
+    /// 変えた時刻より古いものを読んだら、次にその時刻を見るか変えるか閉じるときに残す (macOS の APFS)。
+    Deferred,
 }
 
 /// OS と置き場所ごとに違う意味。
@@ -248,7 +250,7 @@ impl Rules {
         directory_size: DirectorySize { empty: 64, each: 32 },
         directory_links: DirectoryLinks::Entries,
         new_group: NewGroup::OfDirectory,
-        reading: Reading::Relative,
+        reading: Reading::Deferred,
     };
 
     /// Linux の tmpfs。パイプは 16 個のページ。
