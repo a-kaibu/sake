@@ -55,3 +55,19 @@ guest/crtnext.golden。
 
 - `_nextafter(x, y)` は、等しければ x (+0 と -0 も x)。NaN は x、x が数なら y を静かにして返し errno EDOM。有限の数から無限大へ出たら errno ERANGE。消えて 0 になっても errno は変えない。
 - `_time32` は `time` と同じ。
+
+## `_fsopen` と `_wfsopen`
+
+guest/crtfsopen.golden。
+
+- shflag は 0x10 (どちらも拒む)・0x20 (書きを拒む)・0x30 (読みを拒む)・0x40 (拒まない)・0x80 (読むだけで開く時は読みを許し、他は拒む)。他の値は引数の誤りの知らせと EINVAL で、ファイルに触れない。
+- 誤りを見る順は、名前の NULL (知らせ無しで EINVAL)、mode の NULL と空 (知らせ)、空の名前 (知らせ無し)、mode の字、shflag。`fopen` も同じ。
+
+## `tmpnam` と `_wtmpnam`
+
+guest/crttmpnam.golden。
+
+- 名前は `\s<プロセスの番号の 32 進>.<番号の 32 進>`。番号 0 は何も書かないので、初めの名前は `.` で終わる。
+- 番号は `tmpnam` と `_wtmpnam` で別に数える。同じ名前のファイルがあれば次の番号へ進む。errno は変えない。
+- `NULL` を渡した時の入れ物はスレッドごと。
+- 番号は 32766 まで (Windows で測った)。使い切ると、渡した入れ物には何も書かずにそれを返し、`NULL` を渡していれば `NULL` を返す。errno は変えない。ゲストの命令の上限では呼び切れないので、この境目は guest/crt/proofs/tmpnam.c が示す。

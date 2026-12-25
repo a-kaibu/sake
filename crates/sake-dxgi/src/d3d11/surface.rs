@@ -4,7 +4,8 @@
 //! (最後のエラーは ERROR_MOD_NOT_FOUND)、CPU の触り方と合わない旗は Direct3D 11 が断る (最後のエラーは変わらない)。
 
 use super::map::allowed;
-use super::resource::{Resource, Shape, Usage};
+use super::resource::Resource;
+use sake_d3d11_core::resource::{Shape, Usage};
 use super::store::Memory;
 use sake::end::End;
 use sake::guest::Va;

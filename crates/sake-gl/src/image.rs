@@ -1,6 +1,7 @@
 //! ゲストのメモリの画像の並びと、要素の型ごとの変え方 (glReadPixels・glDrawPixels・glBitmap、kikizake の opengl の
 //! read-*・draw-*・bitmap-*、Windows 実機)。
 
+use crate::component::INT_SCALE;
 use crate::error::GlError;
 use crate::format::Kind;
 use crate::names::gl_enum;
@@ -186,6 +187,15 @@ impl Element {
         }
     }
 
+    /// テクスチャの、0 から 1 の成分 `value` の要素。
+    ///
+    /// # 契約
+    /// - 後: 符号の無い 16 ビットは四捨五入、他は [`Element::from_component`] と同じ @test(elements_come_back_as_measured) @test(sake::guests gltexel::the_default_host_matches_windows)
+    #[must_use]
+    pub fn from_texel(self, value: f32) -> Word {
+        if self == Element::UnsignedShort { truncated((value * 65535.0 + 0.5).floor()).to_le_bytes() } else { self.from_component(value) }
+    }
+
     /// 番号 `word` の要素。
     ///
     /// # 契約
@@ -226,9 +236,7 @@ impl Element {
     /// 要素 `word` の、色の成分としての値。
     ///
     /// # 契約
-    /// - 後: 符号の無い整数は最も大きい値で割り、符号の付いた整数は 2 倍に 1 を足して割る。単精度は NaN なら 0、無限大なら ±1、他はそのまま @test(elements_become_the_measured_values)
-    ///
-    /// 篩型で絞らない: どの語でも
+    /// - 後: 符号の無い整数は最も大きい値で割り、符号の付いた整数は 2 倍に 1 を足して割る。32 ビットの整数は単精度にして、割る代わりに [`INT_SCALE`] を掛ける。単精度は NaN なら 0、無限大なら ±1、他はそのまま @test(elements_become_the_measured_values)
     #[must_use]
     pub fn component(self, word: Word) -> f64 {
         let number = self.number(word);
@@ -237,8 +245,8 @@ impl Element {
             Element::Byte => (2.0 * number + 1.0) / 255.0,
             Element::UnsignedShort => number / 65535.0,
             Element::Short => (2.0 * number + 1.0) / 65535.0,
-            Element::UnsignedInt => number / 4_294_967_295.0,
-            Element::Int => (2.0 * number + 1.0) / 4_294_967_295.0,
+            Element::UnsignedInt => f64::from(narrow(number) * INT_SCALE),
+            Element::Int => f64::from(narrow(2.0 * number + 1.0) * INT_SCALE),
             Element::Float if number.is_nan() => 0.0,
             Element::Float if number.is_infinite() => number.signum(),
             Element::Float => number,
@@ -463,6 +471,7 @@ mod proofs;
 #[cfg(test)]
 mod tests {
     use super::{Direction, Element, Image, Packing, Part, PixelFormat, TypeName, put_word, words};
+    use crate::number::narrow;
     use crate::error::GlError;
     use crate::format::Kind;
     use crate::pixel::{Alignment, ScaleBias, Store};
@@ -491,6 +500,8 @@ mod tests {
         assert_eq!(Element::Byte.component([0x80, 0, 0, 0]), -1.0);
         assert_eq!(Element::UnsignedShort.component([0xff, 0xff, 0, 0]), 1.0);
         assert_eq!([f32::NAN, f32::NEG_INFINITY, 2.0].map(|value| Element::Float.component(value.to_le_bytes())), [0.0, -1.0, 2.0]);
+        let wide = |kind: Element, word: u32| narrow(kind.component(word.to_le_bytes())).to_bits();
+        assert_eq!([wide(Element::UnsignedInt, 0x8c6f_5235), wide(Element::Int, 0x00e3_c6a9)], [0x3f0c_6f56, 0x3be3_c6b1]);
         assert_eq!(Element::Int.number((-5i32).to_le_bytes()), -5.0);
     }
 

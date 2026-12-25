@@ -49,6 +49,7 @@ mod machine;
 pub mod manifest;
 pub mod mapping;
 mod relocate;
+pub(in crate::win) mod copyex;
 mod marks;
 mod volume;
 pub(super) mod memory;
@@ -248,6 +249,9 @@ pub struct Kernel32 {
     /// 読み込み中の初期化ファイルの問い合わせ (kome の要求から)。
     #[save(44)]
     pub(in crate::win) profile_reads: BTreeMap<kome::IoId, inifile::Query>,
+    /// 初期化ファイルを書く続き (kome の要求から)。
+    #[save(48, absent = BTreeMap::new())]
+    pub(in crate::win) profile_writes: BTreeMap<kome::IoId, inifile::write::Stage>,
     /// 中身を読んでいるファイルの写像 (kome の要求から)。
     #[save(45)]
     pub(in crate::win) section_reads: mapping::SectionReads,
@@ -308,6 +312,7 @@ impl Default for Kernel32 {
             atoms: atoms::Atoms::default(),
             local_atoms: atoms::Atoms::default(),
             profile_reads: BTreeMap::new(),
+            profile_writes: BTreeMap::new(),
             section_reads: mapping::SectionReads::new(),
             launches: BTreeMap::new(),
         }
@@ -397,6 +402,7 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &processor::APIS,
     &processor::topology::APIS,
     &relocate::APIS,
+    &copyex::APIS,
     &marks::APIS,
     &volume::APIS,
     &volume::drivetype::APIS,

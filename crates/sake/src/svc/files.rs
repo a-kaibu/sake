@@ -743,6 +743,17 @@ impl Files {
         self.sweep(key, storage);
     }
 
+    /// ファイルの先頭から `wrote` バイトを時刻 `now` に書き終えた。長さと時刻を伸ばし、閉じる (WritePrivateProfileStringA)。
+    ///
+    /// # 契約
+    /// - 後: [`Files::end_at`] で書いた分を伝え、このファイルを閉じる @test(sake::guests profwrite::the_default_host_matches_windows)
+    /// - 変える: self, storage
+    pub fn finish_writing<N: Namespace + ?Sized>(&mut self, key: FileKey, wrote: u64, now: u64, storage: &mut N) {
+        self.end_at(key, 0, wrote, Some(now), false, storage);
+        self.release(key);
+        self.sweep(key, storage);
+    }
+
     /// プロセスが終わった: 全てのファイルを、未完了の要求があっても閉じ、消えるファイルを記憶域から消す。
     ///
     /// # 契約

@@ -2,6 +2,7 @@
 //!
 //! 声の名前 ([`VoiceId`]) はアプリの持つ番地で、ここでは区別するためだけに使う。
 
+use sake_num::Clamped as _;
 use sake_raster::single::narrow;
 use sake_save::Save;
 
@@ -10,7 +11,7 @@ use crate::filter::Memory;
 use crate::format::Format;
 use crate::levels::Matrix;
 use crate::queue::SourceQueue;
-use crate::units::{Channels, Rate, Ratio};
+use crate::units::{Channels, Frames, Rate, Ratio};
 
 /// 声の名前。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
@@ -162,13 +163,29 @@ pub struct Source {
     /// この拍で使った標本 (声のチャンネルの順)。
     #[save(8)]
     pub(crate) taken: Vec<f32>,
+    /// 前の拍までに使って、まだ出していない標本。
+    #[save(9, absent = Vec::new())]
+    held: Vec<f32>,
 }
 
 impl Source {
     /// 作ったばかりの、止まっているソース声。
     #[must_use]
     pub const fn new(format: Format, most: Ratio, listener: Option<Listener>) -> Source {
-        Source { format, most, ratio: Ratio::ONE, next_ratio: None, listener, running: false, queue: SourceQueue::new(), taken: Vec::new() }
+        Source { format, most, ratio: Ratio::ONE, next_ratio: None, listener, running: false, queue: SourceQueue::new(), taken: Vec::new(), held: Vec::new() }
+    }
+
+    /// 拍の終わりに、前の残りとこの拍で使った標本から `served` 標本を出すものにする。待ち行列の持つ数の残りを持ち越す。
+    /// 出すものに音があるか。
+    pub(crate) fn serve(&mut self, served: Frames) -> bool {
+        let channels = usize::from(self.format.channels().count());
+        let samples = |frames: u32| usize::clamped(frames).saturating_mul(channels);
+        let mut ready = std::mem::take(&mut self.held);
+        ready.append(&mut self.taken);
+        self.held = ready.split_off(samples(served.0).min(ready.len()));
+        self.held.truncate(samples(self.queue.held()));
+        self.taken = ready;
+        self.taken.iter().any(|sample| *sample != 0.0)
     }
 
     /// 形式。

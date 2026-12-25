@@ -11,6 +11,7 @@ use std::collections::VecDeque;
 
 use sake_save::Save;
 
+use crate::adpcm::Block;
 use crate::pace::{Pace, Position};
 use crate::units::{Context, Frames, SampleData};
 
@@ -47,6 +48,14 @@ pub struct Asked {
     pub loop_length: u32,
     /// LoopCount。
     pub loops: u32,
+}
+
+impl Asked {
+    /// 範囲の欄がどれも `grain` 標本の区切りの上にあるか (ADPCM のブロックの区切り)。
+    #[must_use]
+    pub fn on(self, grain: u32) -> bool {
+        [self.begin, self.length, self.loop_begin, self.loop_length].into_iter().all(|frames| frames.checked_rem(grain) == Some(0))
+    }
 }
 
 impl Region {
@@ -161,8 +170,8 @@ pub struct Span {
 pub enum Event {
     /// OnVoiceProcessingPassStart (足りない標本の数)。
     PassStart(Frames),
-    /// OnVoiceProcessingPassEnd。
-    PassEnd,
+    /// OnVoiceProcessingPassEnd (この拍で声の出す標本の数)。
+    PassEnd(Frames),
     /// OnStreamEnd。
     StreamEnd,
     /// OnBufferStart。
@@ -179,7 +188,7 @@ pub enum Event {
 
 /// 鳴っている拍の途中。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
-#[save(valid = |playing: &Playing| playing.left <= playing.need.0)]
+#[save(valid = |playing: &Playing| playing.left <= playing.need.0.saturating_add(Block::MOST))]
 struct Playing {
     /// 進み。
     #[save(1)]
@@ -253,6 +262,12 @@ pub struct SourceQueue {
     /// GetState の見せる、拍の終わりに写した標本の数。
     #[save(5)]
     played: u64,
+    /// 標本を使う単位 (ADPCM のブロックの標本の数、他は 1)。
+    #[save(7, absent = 1)]
+    grain: u32,
+    /// 使った (復号した) が、まだ出していない標本の数。
+    #[save(8, absent = 0)]
+    held: u32,
 }
 
 impl Default for SourceQueue {
@@ -265,7 +280,7 @@ impl SourceQueue {
     /// 空の待ち行列。
     #[must_use]
     pub const fn new() -> SourceQueue {
-        SourceQueue { buffers: VecDeque::new(), joined: 0, stage: Stage::Resting, position: Position::START, used: 0, played: 0 }
+        SourceQueue { buffers: VecDeque::new(), joined: 0, stage: Stage::Resting, position: Position::START, used: 0, played: 0, grain: 1, held: 0 }
     }
 
     /// 使えるバッファ。
@@ -326,10 +341,16 @@ impl SourceQueue {
         }
     }
 
-    /// バッファが無く、位置が初めにあるか (受け手が無ければ、拍を行っても何も変わらない)。
+    /// 使ったが出していない標本の数。
+    #[must_use]
+    pub const fn held(&self) -> u32 {
+        self.held
+    }
+
+    /// バッファも残りの標本も無く、位置が初めにあるか (受け手が無ければ、拍を行っても何も変わらない)。
     #[must_use]
     pub fn starved(&self) -> bool {
-        self.buffers.is_empty() && self.position == Position::START
+        self.buffers.is_empty() && self.held == 0 && self.position == Position::START
     }
 
     /// 使えるバッファの最後のものを、流れの最後にする (Discontinuity)。
@@ -354,8 +375,9 @@ impl SourceQueue {
         self.buffers.remove(at).map(|buffer| buffer.context)
     }
 
-    /// 鳴らしている声の拍を、進み `pace` で始める。
-    pub const fn begin(&mut self, pace: Pace) {
+    /// 鳴らしている声の拍を、進み `pace` で始める。標本は `grain` 個ずつ使う。
+    pub const fn begin(&mut self, pace: Pace, grain: u32) {
+        self.grain = grain;
         self.stage = Stage::Due(pace);
     }
 
@@ -374,9 +396,16 @@ impl SourceQueue {
     /// 要る標本を数えて使い始める。答えは、待っているバッファで足りない数。
     fn open(&mut self, pace: Pace) -> Event {
         let need = pace.need(self.position);
-        self.stage = Stage::Playing(Playing { pace, need, left: need.0, ends: false });
+        let want = self.want(need);
+        self.stage = Stage::Playing(Playing { pace, need, left: want, ends: false });
         let ready = self.buffers.iter().take(self.joined).map(Buffer::rest).fold(0, u32::saturating_add);
-        Event::PassStart(Frames(need.0.saturating_sub(ready)))
+        Event::PassStart(Frames(want.saturating_sub(ready)))
+    }
+
+    /// `need` 標本を出すのに、残りの他に使う標本の数 (単位の区切りに切り上げる)。
+    fn want(&self, need: Frames) -> u32 {
+        let missing = need.0.saturating_sub(self.held);
+        missing.checked_next_multiple_of(self.grain).unwrap_or(missing)
     }
 
     /// 鳴っている拍を一歩進める。
@@ -420,13 +449,19 @@ impl SourceQueue {
         Event::Take(span)
     }
 
-    /// 拍を終える: 使った標本の数を GetState に写し、位置を進める。標本が要るのに一つも使えなかった拍の後は初めの位置。
+    /// 拍を終える: 使った標本の数を GetState に写し、位置を進め、出す標本の数を答える。標本の要る拍で使うバッファが無くて一つも
+    /// 使えなければ、残りが足りる数でも捨てて何も出さず、次は初めの位置から (guest/xaudioadpcm.golden の eight と late)。
     fn close(&mut self, playing: Playing) -> Event {
-        let starved = playing.need != Frames(0) && playing.left == playing.need.0;
+        let want = self.want(playing.need);
+        let got = want.saturating_sub(playing.left);
+        let starved = playing.need != Frames(0) && got == 0 && self.joined == 0;
+        let ready = if starved { 0 } else { self.held.saturating_add(got) };
+        let served = ready.min(playing.need.0);
+        self.held = ready.saturating_sub(served);
         self.position = if starved { Position::START } else { playing.pace.after(self.position, playing.need) };
         self.played = self.used;
         self.stage = Stage::Resting;
-        Event::PassEnd
+        Event::PassEnd(Frames(served))
     }
 }
 

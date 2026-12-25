@@ -2,7 +2,7 @@
 
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Index, ValueType};
-use super::resource::{CPU_READ, CPU_WRITE, Usage};
+use sake_d3d11_core::resource::{CPU_READ, CPU_WRITE, Usage};
 use super::store::Memory;
 use sake::end::End;
 use sake::win::Reply;
