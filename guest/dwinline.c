@@ -1,0 +1,213 @@
+/*
+ * DirectWrite のレイアウトの、行の中のオブジェクト (IDWriteInlineObject) と、切り詰めの印と、切り詰めた行の描画。
+ *
+ * - 呼ばれる方法の順と引数、範囲の位置と大きさによる行と字の寸法。
+ * - 折り返せる条件 (DWRITE_BREAK_CONDITION) と、方法の失敗。
+ * - 切り詰めの印を据えた行と、印の無い切り詰めの行の描画。
+ *
+ * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
+ */
+#include "dwrender.h"
+
+typedef HRESULT(WINAPI *WRAPFN)(void *self, DWORD wrapping);
+typedef HRESULT(WINAPI *TRIMFN)(void *self, const DWORD *trimming, void *sign);
+typedef HRESULT(WINAPI *INLINEFN)(void *self, void *object, DWORD start, DWORD length);
+
+/* 据えるオブジェクトの答え。 */
+typedef struct {
+    const void *const *methods;
+    DWORD number, width, height, baseline, sideways, before, after, failing, references;
+} Object;
+
+static const WCHAR SPACE_WORDS[] = {'a', 'b', ' ', 'c', 'd', ' ', 'e', 'f', ' ', 'g', 'h'};
+
+static void said(const Object *object, const char *what) {
+    add_field("  object ", object->number);
+    add(" ");
+    add(what);
+}
+static HRESULT WINAPI object_query(Object *self, const GUID *iid, void **got) {
+    said(self, "query ");
+    add_hex(iid->a, 8);
+    flush();
+    *got = NULL;
+    return (HRESULT)0x80004002u;
+}
+static DWORD WINAPI object_add_ref(Object *self) {
+    self->references++;
+    said(self, "add ref ");
+    add_hex(self->references, 8);
+    flush();
+    return self->references;
+}
+static DWORD WINAPI object_release(Object *self) {
+    self->references--;
+    said(self, "release ");
+    add_hex(self->references, 8);
+    flush();
+    return self->references;
+}
+static HRESULT WINAPI object_draw(Object *self, void *context, void *renderer_, DWORD x, DWORD y, BOOL sideways, BOOL right_to_left, void *effect) {
+    said(self, "draw");
+    add_field(" context=", (DWORD)context);
+    add_field(" renderer=", renderer_ == (void *)&renderer);
+    add(" at=");
+    add_hex(x, 8);
+    add(",");
+    add_hex(y, 8);
+    add_field(" sideways=", (DWORD)sideways);
+    add_field(" rtl=", (DWORD)right_to_left);
+    add_field(" effect=", (DWORD)effect);
+    flush();
+    return 0;
+}
+static HRESULT WINAPI object_metrics(Object *self, DWORD *metrics) {
+    said(self, "metrics");
+    flush();
+    metrics[0] = self->width;
+    metrics[1] = self->height;
+    metrics[2] = self->baseline;
+    metrics[3] = self->sideways;
+    return self->failing == 1 ? FAILURE : 0;
+}
+static HRESULT WINAPI object_overhang(Object *self, DWORD *overhang) {
+    said(self, "overhang");
+    flush();
+    overhang[0] = overhang[1] = overhang[2] = overhang[3] = 0;
+    return self->failing == 2 ? FAILURE : 0;
+}
+static HRESULT WINAPI object_breaks(Object *self, DWORD *before, DWORD *after) {
+    said(self, "breaks");
+    flush();
+    *before = self->before;
+    *after = self->after;
+    return self->failing == 3 ? FAILURE : 0;
+}
+static const void *const OBJECT[] = {(const void *)object_query, (const void *)object_add_ref, (const void *)object_release, (const void *)object_draw, (const void *)object_metrics, (const void *)object_overhang, (const void *)object_breaks};
+
+static Object object_of(DWORD number, DWORD width, DWORD height, DWORD baseline) {
+    Object object = {OBJECT, number, width, height, baseline, 0, 0, 0, 0, 1};
+    return object;
+}
+/* 寸法と行と字のまとまりを書き、描く。 */
+static void shown(const char *name, void *layout) {
+    metrics_and_lines(name, layout);
+    clusters(name, layout);
+    draw(name, layout, 0, 0);
+}
+static void *words(DWORD width) {
+    void *format = gothic(0x41800000u);
+    void *got = NULL;
+    SLOT(factory, 18, LAYOUTFN)(factory, SPACE_WORDS, COUNT(SPACE_WORDS), format, width, 0x43480000u, &got);
+    release(format);
+    return got;
+}
+static HRESULT set_object(void *layout, Object *object, DWORD start, DWORD length) {
+    HRESULT hr = SLOT(layout, 39, INLINEFN)(layout, object, start, length);
+    result("set", hr);
+    return hr;
+}
+/* 範囲と大きさ。 */
+static void placed(void) {
+    static const DWORD RANGES[][2] = {{0, 1}, {1, 3}, {2, 1}, {3, 2}, {0, 11}, {10, 1}};
+    static const DWORD SIZES[][3] = {{0x42200000u, 0x41800000u, 0x41400000u}, {0, 0, 0}, {0x41000000u, 0x42480000u, 0x42200000u}, {0x41000000u, 0x41800000u, 0x42480000u}, {0x41000000u, 0x41800000u, 0xc1000000u}};
+    DWORD i;
+    for (i = 0; i < COUNT(RANGES); i++) {
+        Object object = object_of(1, 0x42200000u, 0x41800000u, 0x41400000u);
+        void *layout = words(0x447a0000u);
+        set_object(layout, &object, RANGES[i][0], RANGES[i][1]);
+        shown("range", layout);
+        release(layout);
+        add_field("references ", object.references);
+        flush();
+    }
+    for (i = 0; i < COUNT(SIZES); i++) {
+        Object object = object_of(2, SIZES[i][0], SIZES[i][1], SIZES[i][2]);
+        void *layout = words(0x447a0000u);
+        set_object(layout, &object, 3, 2);
+        shown("size", layout);
+        release(layout);
+    }
+}
+/* 折り返し: 幅が足りない所と、折り返せる条件。 */
+static void wrapped(void) {
+    static const DWORD CONDITIONS[][2] = {{0, 0}, {1, 1}, {2, 2}, {3, 3}, {2, 0}, {0, 2}};
+    static const DWORD WIDTHS[] = {0x42200000u, 0x42800000u, 0x42c80000u};
+    DWORD i, k;
+    for (i = 0; i < COUNT(CONDITIONS); i++) {
+        for (k = 0; k < COUNT(WIDTHS); k++) {
+            Object object = object_of(3, 0x42200000u, 0x41800000u, 0x41400000u);
+            void *layout;
+            object.before = CONDITIONS[i][0];
+            object.after = CONDITIONS[i][1];
+            layout = words(WIDTHS[k]);
+            set_object(layout, &object, 3, 2);
+            add_field("conditions ", i);
+            flush();
+            shown("wrap", layout);
+            release(layout);
+        }
+    }
+}
+/* 方法の失敗。 */
+static void failed(void) {
+    DWORD i;
+    for (i = 1; i <= 3; i++) {
+        Object object = object_of(4, 0x42200000u, 0x41800000u, 0x41400000u);
+        void *layout = words(0x447a0000u);
+        object.failing = i;
+        set_object(layout, &object, 1, 2);
+        shown("failing", layout);
+        release(layout);
+    }
+}
+/* 一つのオブジェクトを二つの範囲に据え、二つのオブジェクトを据える。外す。 */
+static void shared(void) {
+    Object first = object_of(5, 0x42200000u, 0x41800000u, 0x41400000u), second = object_of(6, 0x41200000u, 0x42000000u, 0x41c00000u);
+    void *layout = words(0x447a0000u);
+    set_object(layout, &first, 0, 1);
+    set_object(layout, &first, 4, 2);
+    set_object(layout, &second, 8, 1);
+    shown("shared", layout);
+    set_object(layout, NULL, 4, 2);
+    shown("removed", layout);
+    release(layout);
+    add_field("references ", first.references);
+    add_field("/", second.references);
+    flush();
+}
+/* 切り詰め: 印の有る行と無い行。 */
+static void trimmed(void) {
+    static const DWORD GRANULARITIES[] = {1, 2};
+    static const DWORD WIDTHS[] = {0x42200000u, 0x42800000u, 0x42c80000u, 0x447a0000u};
+    DWORD i, k, signed_;
+    for (i = 0; i < COUNT(GRANULARITIES); i++) {
+        for (signed_ = 0; signed_ < 2; signed_++) {
+            for (k = 0; k < COUNT(WIDTHS); k++) {
+                Object sign = object_of(7, 0x41a00000u, 0x41800000u, 0x41400000u);
+                void *layout = words(WIDTHS[k]);
+                DWORD trimming[3];
+                trimming[0] = GRANULARITIES[i];
+                trimming[1] = trimming[2] = 0;
+                SLOT(layout, 5, WRAPFN)(layout, 1);
+                result("trimming", SLOT(layout, 9, TRIMFN)(layout, trimming, signed_ ? &sign : NULL));
+                shown("trimmed", layout);
+                release(layout);
+                add_field("references ", sign.references);
+                flush();
+            }
+        }
+    }
+}
+
+void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    begin_fonts("dwinline");
+    placed();
+    wrapped();
+    failed();
+    shared();
+    trimmed();
+    put("dwinline: done\r\n");
+    ExitProcess(42);
+}
