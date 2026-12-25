@@ -38,10 +38,13 @@ static void shown(const char *name, const WCHAR *family, DWORD size, DWORD pixel
     }
 }
 
+/* ギリシャ文字、全角の空白、罫線、ひらがな、ラテン文字。 */
+static const WCHAR KINDS[] = {0x3b1, 0x410, 0x3000, 0x2500, 0x2460, 0x3044, 'a'};
+
 /* 画素の比 1 のまとまりの幅。 */
-static void widths(const char *name, const WCHAR *family, DWORD size, DWORD natural) {
+static void widths(const char *name, const WCHAR *family, const WCHAR *text, DWORD length, DWORD size, DWORD natural) {
     void *format = face_of(family, size), *layout = NULL;
-    HRESULT hr = SLOT(factory, 19, GDIFN)(factory, TEXT, COUNT(TEXT), format, 0x43960000u, 0x43480000u, 0x3f800000u, NULL, natural, &layout);
+    HRESULT hr = SLOT(factory, 19, GDIFN)(factory, text, length, format, 0x43960000u, 0x43480000u, 0x3f800000u, NULL, natural, &layout);
     release(format);
     add("each ");
     add(name);
@@ -58,15 +61,16 @@ static void widths(const char *name, const WCHAR *family, DWORD size, DWORD natu
 
 /* 8 から 40 画素の整数と、その間の端数の大きさ。 */
 static void each(const char *name, const WCHAR *family) {
-    static const DWORD ODD[] = {0x41280000u, 0x41580000u, 0x41840000u, 0x41a20000u};
+    static const DWORD ODD[] = {0x41080000u, 0x41280000u, 0x412c0000u, 0x41340000u, 0x414c0000u, 0x41540000u, 0x41580000u, 0x416c0000u,
+                              0x41740000u, 0x41840000u, 0x41860000u, 0x41a20000u, 0x41b40000u, 0x41c60000u, 0x420b0000u};
     DWORD natural, i;
     for (natural = 0; natural < 2; natural++) {
         for (i = 8; i <= 40; i++) {
             float size = (float)i;
-            widths(name, family, *(DWORD *)&size, natural);
+            widths(name, family, TEXT, COUNT(TEXT), *(DWORD *)&size, natural);
         }
         for (i = 0; i < COUNT(ODD); i++) {
-            widths(name, family, ODD[i], natural);
+            widths(name, family, TEXT, COUNT(TEXT), ODD[i], natural);
         }
     }
 }
@@ -100,5 +104,11 @@ void entry(void) {
     }
     each("gothic", GOTHIC);
     each("segoe", SEGOE);
+    for (natural = 0; natural < 2; natural++) {
+        for (i = 9; i <= 25; i += 2) {
+            float size = (float)i;
+            widths("gothic", GOTHIC, KINDS, COUNT(KINDS), *(DWORD *)&size, natural);
+        }
+    }
     ExitProcess(42);
 }
