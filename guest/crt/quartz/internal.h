@@ -45,7 +45,7 @@ typedef struct { LONG buffers, bytes, align, prefix; } PROPS;
 
 /* ---- 互換層 (guest/sake.def) ---- */
 IMPORT void WINAPI CrtUnsupported(const char *api, const char *what);
-/* MIDI の音楽だけを鳴らす互換層のフィルタグラフの IGraphBuilder (crates/sake/src/win/quartz/)。 */
+/* MIDI の音楽だけを鳴らす互換層のフィルタグラフの IGraphBuilder (guest/sakequartz.def、crates/sake-quartz/)。 */
 IMPORT void *WINAPI MusicGraph(void);
 
 /* ---- kernel32・user32・ole32 ---- */

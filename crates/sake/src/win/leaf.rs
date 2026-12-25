@@ -115,6 +115,15 @@ pub enum Aggregation {
 /// 裏のスレッドの一回分。自分のスレッドでなければ `None`。
 type Serve = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), ThreadId) -> Result<Option<Reply>, End>;
 
+/// [`super::Pending::Leaf`] で止めたスレッドの続き。
+#[derive(Clone, Copy, Debug)]
+pub struct Waits {
+    /// 待ちが解けた。関数の処理を続ける。
+    pub woken: fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), At) -> Result<Reply, End>,
+    /// 待っていたスレッドが終わった待ちを忘れる。
+    pub forget: fn(&mut Loans<'_>, ProcessId, ThreadId) -> Result<(), End>,
+}
+
 /// 本体の出来事を受ける、葉の DLL の関数。受けないものは `None`。
 #[derive(Debug)]
 pub struct Hooks {
@@ -124,11 +133,13 @@ pub struct Hooks {
     pub serve: Option<Serve>,
     /// 実行かプロセスが終わるので、ホストの資源を返す。
     pub release_host: Option<fn(&mut Loans<'_>, ProcessId, &mut Env<'_>)>,
+    /// 止めたスレッドの続き。
+    pub waits: Option<Waits>,
 }
 
 impl Hooks {
     /// 何も受けない。
-    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, release_host: None };
+    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, release_host: None, waits: None };
 }
 
 /// 本体の処理の関数が葉の DLL に頼む口。頼めるのは、葉の DLL が定め ([`Leaf`]) に載せたことだけで、状態には触れられない。

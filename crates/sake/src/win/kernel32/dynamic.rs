@@ -674,9 +674,9 @@ fn table_symbol(leaves: Shelf, stem: &str, name: &str) -> Lookup<&'static Api> {
     let own = crate::win::api::Dll::named(stem);
     let served = if stem == "kernelbase" { Some(crate::win::api::Dll::Kernel32) } else { own };
     let spec = served.and_then(|dll| leaves.find_symbol(dll, &symbol));
-    // sake の DLL は Windows に無く、互換層の表がそのまま export。
+    // 互換層だけの DLL は Windows に無く、互換層の表がそのまま export。
     let exported = match own {
-        Some(crate::win::api::Dll::Sake) => Some(spec.is_some()),
+        Some(dll) if dll.is_hosted() => Some(spec.is_some()),
         _ => crate::win::exports::exported(stem, name),
     };
     lookup(exported, spec)

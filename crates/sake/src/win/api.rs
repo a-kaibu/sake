@@ -52,6 +52,12 @@ impl Dll {
         };
         Dll::ALL.iter().copied().find(|dll| dll.name().eq_ignore_ascii_case(bare))
     }
+
+    /// Windows に無く、sake のゲストの DLL だけが呼ぶ DLL か。
+    #[must_use]
+    pub const fn is_hosted(self) -> bool {
+        matches!(self, Dll::Sake | Dll::Sakequartz)
+    }
 }
 
 /// 表の一行。同じ DLL の中で名前は一意 (試験 names_are_unique_within_a_module) なので、DLL と名前で同じ行とみなす。

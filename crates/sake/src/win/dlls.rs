@@ -114,8 +114,6 @@ dlls! {
         Oleaut32 = "oleaut32", oleaut32: oleaut32::Oleaut32;
         /// OpenGL 1.1 のソフトウェアの実装と描画の文脈 (wgl)。
         Opengl32 = "opengl32", opengl32: opengl32::Opengl32;
-        /// DirectShow のフィルタグラフ。
-        Quartz = "quartz", quartz: quartz::Quartz;
         /// 特別なフォルダ。
         Shell32 = "shell32", shell32: shell32::Shell32;
         /// 音・時計・ジョイスティック・MCI。
@@ -186,8 +184,12 @@ dlls! {
         Msvfw32 = "msvfw32";
         /// psapi.dll。
         Psapi = "psapi";
+        /// DirectShow のフィルタグラフ。
+        Quartz = "quartz";
         /// RPC の UUID と文字列。
         Rpcrt4 = "rpcrt4";
+        /// ゲストの quartz.dll (guest/crt/quartz.c) が呼ぶ、動画の復号と音楽の口。
+        Sakequartz = "sakequartz";
         /// システムのファイルの保護。
         Sfc = "sfc";
         /// 画面の DPI。

@@ -504,7 +504,7 @@ fn the_build_identity_names_the_sources_it_was_built_from() {
         sources(&root, &dir.join("build"), &mut wanted).unwrap();
     }
     // guest/crt の C が import する関数の表も、DLL の中身を決める。
-    for def in ["guest/kernel32.def", "guest/sake.def"] {
+    for def in ["guest/kernel32.def", "guest/sake.def", "guest/sakequartz.def"] {
         wanted.push(def.to_owned());
     }
     let missing: Vec<_> = wanted.iter().filter(|file| !listed.contains(file.as_str())).collect();

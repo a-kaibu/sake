@@ -11,16 +11,16 @@ mod proofs;
 use crate::win::args::{ComObject, Millis, Number};
 use std::collections::BTreeMap;
 
-use kome::{Deadline, Duration, Instant, Interruptible, IoId, IoOutcome, WaitMode, WaitStart};
+use kome::{Deadline, Duration, Instant, Interruptible, IoId, WaitMode, WaitStart};
 
 use crate::end::{End, or_limit};
 use crate::guest::Va;
 use crate::host::{Output, Sound, SoundStream};
-use crate::svc::files::FileKey;
-use crate::win::api::unsupported;
+use crate::win::api::{Dll, unsupported};
 use crate::win::cases::QuartzCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
+use crate::win::leaf::Finished;
 use crate::win::kernel32::file::{Started, Unstarted, whole_bytes};
 use crate::win::ole32::com::S_OK;
 use crate::win::{Answered, Pending, Reply, Whole, state};
@@ -65,7 +65,7 @@ const STREAM_AT: u32 = 4;
 
 /// 一つのフィルタグラフの、音楽の状態。
 #[derive(Clone, Copy, Debug, Default)]
-pub(in crate::win) struct Graph {
+pub struct Graph {
     /// 読み込んだ音楽の流れと再生。
     song: Option<(SoundStream, Playback)>,
     /// 最後に頼まれた音量。
@@ -119,7 +119,7 @@ impl Graph {
 pub(super) struct Songs {
     /// 音楽のファイルの中身 (流れごと)。
     files: BTreeMap<SoundStream, Vec<u8>>,
-    /// 読み込み中のファイルを頼んだフィルタグラフのポインタ (要求の番号ごと、[`Whole::Song`])。
+    /// 読み込み中のファイルを頼んだフィルタグラフのポインタ (要求の番号ごと、[`super::READS`])。
     reads: BTreeMap<IoId, u32>,
     /// 作った流れの数。
     made: u32,
@@ -145,7 +145,7 @@ impl Songs {
 
 impl Quartz {
     /// 待っていたスレッドの終わった読み込みを忘れる。
-    pub(in crate::win) fn forget_read(&mut self, io: IoId) {
+    pub(super) fn forget_read(&mut self, io: IoId) {
         self.songs.reads.remove(&io);
     }
 }
@@ -215,7 +215,7 @@ pub(super) fn render_file(ctx: &mut Ctx<'_, '_, Quartz>, (this, name, list): (Co
     match needs::read_song(ctx, &path)? {
         Ok(Started::Reading(io, file)) => {
             ctx.dll_mut().songs.reads.insert(io, this.0);
-            Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Song, answer: None }))
+            Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(Dll::Quartz), answer: None }))
         }
         Ok(Started::Missing) => ctx.fail(WinError::FILE_NOT_FOUND, VFW_E_NOT_FOUND),
         Ok(Started::Empty) => cleared(ctx, UNKNOWN_FILE),
@@ -233,8 +233,8 @@ pub(super) fn render_file(ctx: &mut Ctx<'_, '_, Quartz>, (this, name, list): (Co
 /// - 失敗: 変えうる ctx — 要求を外した後で止まる
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, IoId, FileKey, IoOutcome, &[u8]) -> Result<Answered, End>)]
-pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Quartz>, io: IoId, file: FileKey, outcome: IoOutcome, data: &[u8]) -> Result<Answered, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, Finished) -> Result<Answered, End>)]
+pub(super) fn settled(ctx: &mut Ctx<'_, '_, Quartz>, Finished { io, file, outcome, data }: Finished<'_>) -> Result<Answered, End> {
     const API: &str = "IGraphBuilder::RenderFile";
     let this = ctx.dll_mut().songs.reads.remove(&io).ok_or(state("覚えていない音楽のファイルの読み込み"))?;
     let expected = ctx.core().files.length(file).ok_or(state("読んでいる音楽のファイルが表に無い"))?;
@@ -402,11 +402,14 @@ pub(super) fn wait_for_completion(ctx: &mut Ctx<'_, '_, Quartz>, (this, millis, 
         Deadline::Never => Deadline::At(due),
         Deadline::At(limit) => Deadline::At(limit.min(due)),
     };
-    let peeks = now.checked_add(PEEK);
+    let waiting = Waiting { graph: this.0, code, peeks: now.checked_add(PEEK) };
     let thread = ctx.thread();
     match or_limit(ctx.env().kernel.wait(thread, &[], WaitMode::Any, deadline, Interruptible::No))? {
-        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Completion { graph: this.0, code, peeks })),
-        Ok(WaitStart::Done(_)) => woken(ctx, (this.0, code, peeks)),
+        Ok(WaitStart::Blocked) => {
+            ctx.dll_mut().waiting.insert(thread, waiting);
+            Ok(Reply::Block(Pending::Leaf(Dll::Quartz)))
+        }
+        Ok(WaitStart::Done(_)) => answered(ctx, waiting),
         Err(resource) => Err(End::Limit(resource)),
     }
 }
@@ -428,7 +431,31 @@ fn told(ctx: &mut Ctx<'_, '_, Quartz>, code: Va, event: u32, value: u32) -> Resu
     })
 }
 
-/// 終わりの待ちが解けた。
+/// 音楽の終わりの待ち (IMediaEvent::WaitForCompletion)。終わりの時刻か期限で解ける。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Waiting {
+    /// 待っているフィルタグラフのポインタ。
+    graph: u32,
+    /// 出来事の番号を書く先。
+    code: Va,
+    /// この時刻より後に解ければ、列に残るものの後始末をする (時計の終わりを越えるなら無し)。
+    peeks: Option<Instant>,
+}
+
+/// 止めていたスレッドの、終わりの待ちが解けた。
+///
+/// # 契約
+/// - 拒む: 待っていないスレッドは `End`。[`answered`] の拒むもの
+/// - 後: 待ちを忘れて、[`answered`] の答え @test(sake::guests graphmidi::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 待ちを忘れた後で止まる
+pub(super) fn woken(ctx: &mut Ctx<'_, '_, Quartz>) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    let waiting = ctx.dll_mut().waiting.remove(&thread).ok_or(state("音楽の終わりを待っていないスレッド"))?;
+    answered(ctx, waiting)
+}
+
+/// 終わりの待ちの答え。
 ///
 /// # 契約
 /// - 拒む: 待つ間に別のスレッドが止めるか解放したフィルタグラフは `Unsupported`。[`needs::peeked`] の拒むもの
@@ -437,8 +464,8 @@ fn told(ctx: &mut Ctx<'_, '_, Quartz>, code: Va, event: u32, value: u32) -> Resu
 /// - 失敗: 変えうる ctx — 知らせを受け取った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, Va, Option<Instant>)) -> Result<Reply, End>)]
-pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Quartz>, (this, code, peeks): (u32, Va, Option<Instant>)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, Waiting) -> Result<Reply, End>)]
+fn answered(ctx: &mut Ctx<'_, '_, Quartz>, Waiting { graph: this, code, peeks }: Waiting) -> Result<Reply, End> {
     const API: &str = "IMediaEvent::WaitForCompletion";
     let now = ctx.now();
     let changed = unsupported(API, QuartzCase::ChangedWhileWaiting);
