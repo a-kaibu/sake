@@ -20,10 +20,18 @@ typedef struct {
     DWORD index_high;
     DWORD index_low;
 } INFORMATION;
+typedef struct {
+    DWORD internal;
+    DWORD internal_high;
+    DWORD offset;
+    DWORD offset_high;
+    HANDLE event;
+} OVERLAPPED;
 
 IMPORT BOOL WINAPI CopyFileExA(LPCSTR from, LPCSTR to, PROGRESS progress, LPVOID data, BOOL *cancel, DWORD flags);
 IMPORT BOOL WINAPI CopyFileExW(const WCHAR *from, const WCHAR *to, PROGRESS progress, LPVOID data, BOOL *cancel, DWORD flags);
 IMPORT BOOL WINAPI GetFileInformationByHandle(HANDLE file, INFORMATION *information);
+IMPORT BOOL WINAPI GetOverlappedResult(HANDLE file, OVERLAPPED *overlapped, DWORD *done, BOOL wait);
 IMPORT DWORD WINAPI GetFileAttributesA(LPCSTR name);
 IMPORT BOOL WINAPI SetFileAttributesA(LPCSTR name, DWORD attributes);
 
@@ -128,12 +136,18 @@ static void handle(const char *name, HANDLE file) {
     DWORD i;
     put_value(name, GetFileSize(file, NULL));
     put_value(" at", SetFilePointer(file, 0, NULL, 1));
+    put_value(" type", GetFileType(file));
     for (i = 0; i < COUNT(PLACES); i++) {
         byte = 0;
         done = 0;
-        SetFilePointer(file, (LONG)PLACES[i], NULL, 0);
+        OVERLAPPED at = {0, 0, 0, 0, NULL};
+        at.offset = PLACES[i];
         SetLastError(0);
-        ReadFile(file, &byte, 1, &done, NULL);
+        if (!ReadFile(file, &byte, 1, NULL, &at) && GetLastError() != 997) {
+            seen[i] = '-';
+            continue;
+        }
+        GetOverlappedResult(file, &at, &done, TRUE);
         seen[i] = done == 0 ? '-' : byte == 0 ? '.' : (char)byte;
     }
     seen[COUNT(PLACES)] = 0;
