@@ -1,0 +1,60 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: fdiopen
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > fdiopen.exe
+          H4sIAGMAL2sC/+1YfXQU1RV/m2wgBPIhJBJrhElYEBCWmf3+xISQBBQkEAlSy8eanZANm904O4sBUROX1EwCp/ZQqrYqB6lVaT3iATGLQBKwiV98CBUw+EGt
+          RwfREkUpBsj2vvd2yAcL+GfP0XfOzNz3u/fd++599903M7N/XYNUCCE16t9y0fVbDVwpo3emoO1D9mc3q2btz767whNgqgX/MsFVxZS5fD6/yNzHM0LQx3h8
+          zPQ5JUyV381rNQgVFyA0S6VGOS/lT1b0nURxqqGqFITSoJMYBdOilzIrTMchNCiKKE9UrLrsRDzKrSeCaVEFab2qlNaQg9D4azmXq0LpYMcLclnop7dDIM9c
+          g68V+RoRnpkpfXwbEHwYv1QruF2iCyFPPAWITPoVa5SrpWLocTX4z17FFYRatQLv9Zch4hP2jejLvEJuGvql/aza/JIFpaGvEyt/iGR8lJOLNiM2F3Fvr7tb
+          o5aS5s6rTKu4A9DiSIYMj4rDkDSRjM8x+RKTC+RJIKX2SMY/8bNja9UbP0YikaZkLyip+zECqRu8oUGtkU/AZm5Uayijoa4a7nkS6TSGWrJzUX7w/fpzqX/Y
+          V3uWiw4bKr8AY+iAdXmqzWTgU3hgXQTPQrzTSeSS5EdAbhMRm6GiOttrsVw2d3haGCe5dP6IXN8qpkwLtalD3YnBMztxaZF+lLcPi47cltzSA/NWNE5WNDY8
+          iRXlEuONGyvBx6Jgp5yCJ+Y8joNwDoJQGjm2WQ0CFfOinUTcGRvtDINOSxqO6bm7wmcAlL5bUCqfBUOhNxO5b8KqHALNl09SKPxDNgEqVfKBKHIoigyWd0WR
+          9YBwh0HP36J6wFMWMECeior8CUztxFsdsPoo9jCI7Iyn2P1R7DiWU1NsURRDWC6BYjOj2GtYbhDFjFHsHeLO/FJZQ4H2hCxwVBX2Z0fdHNYXR+EJCv59HMGl
+          DnkVSITvwHi3fBBoGZe7jgQG5OGMQOGHGMLajll3wU2ajFnbPHvOw3qRNVIWrWZQrEV7tgAUFAY7SSJAmCQ5Zi6ckl9MAmueHGKtEE/70i3rqgYLjfLxOGVC
+          Y/CEPqJzHYMntBtY7QkaYFWFR1J8KMafJ/itxOd5FD8LkLwObuUdCQ5gqFXhLynnQ8wJ9HJQXPgWOo0WzFnYyxmCwnvpGGxAvr3PGFX4NjzGoQFmA+DcNzID
+          j9TXd01GEIByyTmNhu2/A8OWlxAzbPk5/cN2tS10/5Bo2JrSNXIKmCwIXUoKPio/BwcMF5kjOceDOsnJkrsF7uEycKEpSyN1yp+CjLwSC56TjJMwLxk70Sm3
+          Y8ZSuElOArMMgV/B8EwMG6diOJ3CT2JYR6SnEjMGzFxLmQ9iZoYKL6Eb4CS8hAHKwgbkboSXqoKk7RKKzwA8fAvQ8lGgSiIZeAuH3lRLbfLN4GD4XpikjN2v
+          nBjJOISLY4ca5yriWmfUrlap0LpcVfCc9Fklmlc8N2LE9ZRWz3v24VpbLB2VH8JOnwj1DGpuuikXpU7fJ6k1oZ6ElhG/wr0LoR71zsWEPBLqid8dJuTpUE9c
+          2HUzJt8N9aiaE7PIyPpzb8wh1CcRUZMVvRIXzJs/tximriZT10jt3Nv1rakb2uSFOE5d4M3iJfcu2tfcCunQXosjg3KD5zpILs8uyS/sSMCBNwxHqHkSeLYZ
+          h5SmWrwqDmddLpAJAE2H55k9g9FmhkhgTXK8ElK0D/yVjjbLxMrjhjy0hVipNtCXSzkIt4oawCsTSiMZiWSyw5TjpJgeNNuYlu6BSbs2LmaBfjWbFOgWbC91
+          x++wQVIC5XehNhQFv5a+Ba9PlQJSUtp405oT4iTpAFFTqCjWx1Q8qnDNieBHzUNwJHAp35yOb5lsvwNx8b37yOoejB6G7a8yb/T0n/jwhlmaePkgLEEjENRO
+          Qx87TXvJUXj4ugfXBdi0EJcLA+MiqmLG5XUaF0XtJuyD1HHkTH3kCt1t8kalIChKR6tin6/MZX3p19I3Z6C+g+h6+jKvpS8CInU99BWgn94H0PXeA7pihvNb
+          +e/A3Za8p2dgOMeimLWxktZGuolO4UQuLd7Uaw/1KQfN92MAF4Tvocj9q3RucQUW6VsVJKOX1pfFpDw0rdZkNYmazG3M7iuWd4MC9JvPM/gYLoBarcGV9W5N
+          upyID9U7yeEsX8Qlaz09RbuAhpiOCEVUwcR4I96GpwfFG/HWlUhP6iJlAU9D1KTF2nnDY05h40iaYWQKYPQxfAS1gi6yJUBXFriVDhuiO9aGwIG/yobAL0yw
+          IajebnlKXG/1otGiqmNGa1lPzGjhd6d+0erE9b6ARusA0LVOUrvEBFjA086mZByYTThG3OEJb6VO22vtSs1vbzLiUkdISKnUxqdvwKWzIWvkNOuh4LeqNokM
+          I9GcH40BQ5bWq8m8Whx2XLpqHPA7OMShcRGCqjWuQHFxzaVYLi5CBVCvToSr6KrjIy5cQBfmPwifhEr9bcbveMpZUFIaWq0ZhppvBFN7bs/GR0pX4ygwN7F/
+          iUyLaZOWSFoDr5Y7Ry/GzJ0tNHdqneQlMXhDU7II89sJLzVowjvW7wJjlfF/VMYP2OAs13o6fV1dDYwKtaeGvuhSHZCMIg0/PYGkg/0+SYbKd15UvlKUb4t2
+          8lHCNI7Gx0KRYnLMFSbp3BtHF605Ib0VPHY6Tmq7rPWHC7G1jr9uBZqIBhTJLRdi+zoB+1R/+OGl86OOUaFhG2CikUKpW9p/5KvQZ6nS+7VtCxo+qN3PhrqT
+          Und8kLrjw9RpnYry2RdiLMRd0qlQ20V4s3ggTPLhvV/az6KpUByKR2p4mxuEBuOfbrWRiCeg5auqxZXIzQdEwb8SFU6fOT1KAi/gWcVrq1w1hK7wCyIq8wd9
+          IvKXlwd4EQvPDOS77vP4oAMiAu9ya8tdHm8AlXtdywIYq/bwZTyh/D7vSm0FiPAC7pa7BOQXPMs8PlQGA0Ve6/Nr/dU8dKlGrdvr7cMK8PxyxJB7L8gL5X16
+          DwgekUcMfVAYzzGfUr1yZV5/AOTog7i5zOcSgwKPyj1eHlW4fG5vX/lygQdxcsc/NfGQZX6/u99QLe9z0xgEeGEF71aGC3x5MNDbBW04Sogh917Q5cX/7Jjo
+          w+Mr9zsRA945scWgl4eeE6tfwQsBj9/Haq3K4LLqoPny+uiNfYQ4raGPENeHZpXFZalbbJ9ROi3bTwfpkeXUIgavD4PK3R5M2JiA6BLE5KReAIKQnBT936T8
+          700b8B9qa04v/Zsx9D9qrNYFeA9cKSDDwMXClQtX8ZifxodP1BqPWCz4If8C0CvixVmugFggCH4B0T5m5rndAhXASInonkGXH9osv8s9y3Of4BJW5uF+yQAN
+          C3CiFeKUWc4LPt6r15Gc/X9tafSf8FA2jc1mx7N61sJOZQvZ+ayPFdkH2Tp2I/sC+zLbzh5kP2ARl8mN4jTcRM7CObkC7g5uHreAW8K5OS/3CPc49xy3nXuL
+          O8ad5iLcCN2tOrtutq5Ex+uW60K6DbpndVt1u3T7dUd0H+o+1Q3Tj9NP0efpi/QL9Uv0gn6lfq1+vf6v+pf1rfoO/Un9l/qzerUhyZBmuNGQb1hi4A3LDdWG
+          xwxrDc8aNhteM+w0vGc4bDhmOGX4zqA2JhlvNOYYOeNU41JjufFh41rjE8bnjC8bm417jR8b403JppGmsabbTCbTVFORabZpgcljCpjqTI2mDaanTS+awqYW
+          0z9M75o6Tcg83JxpHmWeYjaYrebp5hKzy7zKXGv+rXmtudX8vvmY+WPzv81nzRmWcZYpFqMl38JbVlgesdRb1lt2Ww5Yjlk+tqRaGes46ySrzlpknW1dbK22
+          rrCutj5q3Wjdat1h3WXda33Hetz6ubXbGmdLtOXY9Dar7XZbgW22TbA12X5ve8L2jO15237bJ7bPbV/ZumznbYPsI+zZ9nF2i32G/R77Kvt6+1P2jfbn7W32
+          Dvt+e6f9C/tZe5ojwzHGYXTYHXmOxQ6/I+h40FHnaHSsd7ziaHbscbztOOaQHRcc8c4hzhznbU7OOde50LnE2ej8s/Mvzi3OVud5Z49TPfWXv+I/n/Y/LszI
+          FQAcAAA=
+          B64
+          set +e
+          timeout 60 ./fdiopen.exe < /dev/null > fdiopen.txt
+          echo "exit=$?"
+          sha256sum fdiopen.txt
+          echo BEGIN-fdiopen
+          gzip -9c fdiopen.txt | base64 -w 4000
+          echo END-fdiopen
