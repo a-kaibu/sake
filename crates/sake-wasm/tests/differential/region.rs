@@ -393,7 +393,7 @@ proptest! {
         let mut reached = vec![CODE];
         for part in &outlines {
             prop_assert!(reached.contains(&part.start), "{:x} へたどれない", part.start);
-            for target in part.targets.into_iter().flatten().filter(|target| chosen.contains(target)) {
+            for target in part.targets().filter(|target| chosen.contains(target)) {
                 prop_assert!(target == CODE || target > part.start, "{:x} から {target:x} へ戻る", part.start);
                 reached.push(target);
             }

@@ -5,7 +5,7 @@ use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, surface};
 use super::super::Surface;
 use super::super::refs::{drop_ref, retain};
-use super::super::plane::Format;
+use sake_raster::surface::plane::Format;
 use super::super::raster::{self, Vertex, rasterize, vertex};
 use super::super::transfer::{read_band, write_band};
 use super::{device7, device7_mut};
