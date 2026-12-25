@@ -1649,14 +1649,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1? u32, },
   6 { 1? u32, },
 };
-`sake_comctl32::sheet::Duties` = {
+`sake_comctl32::sheet::SheetPage` = {
+  1 packed u32,
+  2 { 1? `sake_comctl32_core::sheet::Duties`, },
+};
+`sake_comctl32_core::sheet::Duties` = {
   1 u32,
   2 u32,
   3 u32,
-};
-`sake_comctl32::sheet::SheetPage` = {
-  1 packed u32,
-  2 { 1? `sake_comctl32::sheet::Duties`, },
 };
 `sake_comctl32_core::stream::Head` = {
   1 u32,
@@ -3681,12 +3681,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 u32,
 };
-`sake_gdiplus::font::cells::Cells` = {
-  1 u16,
-  2 u16,
-  3 u16,
-  4 u16,
-};
 `sake_gdiplus::font::family::Collection` = {
   1 packed u32,
   2 bool,
@@ -3697,7 +3691,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake_gdiplus::font::family::Given` = {
   1 list `sake_gdiplus::font::family::Title`,
-  2 `sake_gdiplus::font::cells::Cells`,
+  2 `sake_gdiplus_rules::font::cells::Cells`,
   3 u32,
   4 < 1 text, 2 packed u8, >,
   5 usize,
@@ -3843,6 +3837,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 { 1 `sake_gdiplus_rules::cap::Arrow`, },
 >;
+`sake_gdiplus_rules::font::cells::Cells` = {
+  1 u16,
+  2 u16,
+  3 u16,
+  4 u16,
+};
 `sake_gdiplus_rules::format::Digits` = {
   1 u16,
   2 u32,
@@ -4214,6 +4214,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_gl::state::Area`,
   2 array 2 list f32,
 };
+`sake_gl::surface::Target` = <
+  1 { 1 u32, },
+  2 { 1 u32, },
+  3 {},
+>;
 `sake_gl::texture::Held` = {
   1 u32,
   2 `sake_gl::texture::object::Params`,
@@ -5264,8 +5269,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
 >;
 `sake_opengl32::Opengl32` = {
-  1 list { 1 `sake_opengl32::formats::Target`, 2 u32, },
-  2 list { 1 `sake_opengl32::formats::Target`, 2 `sake_gl::frame::Frame`, },
+  1 list { 1 `sake_gl::surface::Target`, 2 u32, },
+  2 list { 1 `sake_gl::surface::Target`, 2 `sake_gl::frame::Frame`, },
   3 list { 1 u32, 2 `sake_opengl32::contexts::Held`, },
   4 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_opengl32::contexts::Current`, },
   5 u32,
@@ -5277,7 +5282,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_opengl32::contexts::Current` = {
   1 u32,
   2 u32,
-  3 `sake_opengl32::formats::Target`,
+  3 `sake_gl::surface::Target`,
 };
 `sake_opengl32::contexts::Held` = {
   1 u32,
@@ -5285,11 +5290,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 { 1? `sake_gl::context::Context`, },
 };
-`sake_opengl32::formats::Target` = <
-  1 { 1 u32, },
-  2 { 1 u32, },
-  3 {},
->;
 `sake_pe::StackSizes` = {
   1 u32,
   2 u32,

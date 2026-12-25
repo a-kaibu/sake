@@ -14,7 +14,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_gdi32::text::sysface::{Face, FontFile};
 use crate::Gdiplus;
-use crate::font::cells::{Cells, Measured};
+use sake_gdiplus_rules::font::cells::{Cells, Measured};
 use crate::font::machine::{Found, Listed, Machine, same_name};
 use crate::needs;
 use crate::objects;

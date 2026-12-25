@@ -1,0 +1,14 @@
+//! 文章の割り付けと寸法の計算。
+
+pub mod kinds;
+pub mod layout;
+pub mod measure;
+#[cfg(kani)]
+mod proofs;
+pub mod scripts;
+pub mod spread;
+
+/// 空白。
+pub const SPACE: u16 = 0x20;
+/// 改行しない空白。
+pub const GLUE: u16 = 0xa0;

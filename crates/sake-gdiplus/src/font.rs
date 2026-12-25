@@ -4,7 +4,6 @@
 //! (Windows は空けたメモリを読む)。
 
 pub(super) mod add;
-pub(super) mod cells;
 pub(super) mod collection;
 pub(super) mod family;
 mod logfont;
@@ -22,7 +21,7 @@ use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
 use sake_gdi32::text::sysface::Face;
 use crate::Gdiplus;
-use crate::font::cells::Cells;
+use sake_gdiplus_rules::font::cells::Cells;
 use crate::font::collection::give_handle;
 use crate::font::family::use_cells;
 use crate::graphics::Graphics;
