@@ -6,6 +6,7 @@
 use super::Beyond;
 use crate::division::low32;
 use super::float::{low_word, truncate};
+use super::level::{Cover, Depths, ENLARGED, Place};
 use super::near::{Near, Scale};
 
 /// 混ぜる値の数と、そのうち画素ごとに整数で足す値の数。
@@ -95,6 +96,12 @@ impl Values {
         let [_, _, _, _, low, middle, high, fog, depth, u, v, rhw] = self.0;
         Self([blue, green, red, alpha, low, middle, high, fog, depth, u, v, rhw])
     }
+
+    /// テクスチャの座標と rhw。
+    const fn place(&self) -> Place {
+        let [_, _, _, _, _, _, _, _, _, u, v, rhw] = self.0;
+        [u, v, rhw]
+    }
 }
 
 /// 帯の中の霧。元の色に掛ける係数は画素ごとの語の上のバイト、霧の色は始まりの係数の上のバイトから、変化に霧の色を掛けた量で進む。
@@ -140,6 +147,17 @@ pub struct Dot {
     pub depth: u32,
     /// テクスチャの座標 (2^36 を 1 とする)。貼らなければ 0。
     pub texture: [i64; 2],
+    /// テクスチャの段の深さ (2^11 を一段とし、負なら拡大)。
+    pub level: i64,
+}
+
+/// 三角形の帯の、下の行への変化。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Below {
+    /// 一行下への変化。
+    pub change: Values,
+    /// 三角形の幅が、段の深さを一画素の歩みで追うほど狭いか。
+    pub narrow: bool,
 }
 
 /// 横に並ぶ画素の帯。
@@ -157,6 +175,8 @@ pub struct Span {
     pub start: Values,
     /// 塗る向きの一画素ごとの変化。
     pub change: Values,
+    /// 三角形なら下の行への変化。段を選ばない図形 (線・点) なら `None`。
+    pub down: Option<Below>,
 }
 
 /// 帯の画素を、塗る向きに一つずつ返す歩み。
@@ -172,17 +192,27 @@ pub struct Dots {
     change: [i64; WORDS],
     /// テクスチャの座標。貼らなければ `None`。
     near: Option<Near>,
+    /// 段の深さ。選ばなければ `None`。
+    depths: Option<Depths>,
 }
 
 impl Dots {
-    /// 帯の初めの画素の前。テクスチャの座標は `textured` のときだけ追う。
-    pub fn new(span: Span, textured: bool) -> Result<Self, Beyond> {
+    /// 帯の初めの画素の前。テクスチャの座標と段は `cover` の求めるものだけを追う。
+    ///
+    /// # Errors
+    ///
+    /// 値が 32 ビットの整数に入らなければ [`Beyond`]。
+    pub fn new(span: Span, cover: Cover) -> Result<Self, Beyond> {
         let [blue, green, red, alpha, low, middle, high, fog, depth, u, v, rhw] = span.start.0;
         let start = [blue, green, red, alpha, low, middle, high, fog, depth];
         let [blue, green, red, alpha, low, middle, high, fog, depth, across, down, drift] = span.change.0;
         let change = [blue, green, red, alpha, low, middle, high, fog, depth];
-        let near = if textured { Some(Near::new([u, v, rhw], [across, down, drift], span.length)?) } else { None };
-        Ok(Self { x: span.x, y: span.y, length: span.length, back: span.back, at: 0, start: wholes(start)?, change: wholes(change)?, near })
+        let near = if cover == Cover::Bare { None } else { Some(Near::new([u, v, rhw], [across, down, drift], span.length)?) };
+        let depths = match (cover, span.down) {
+            (Cover::Laddered(ladder), Some(down)) => Some(Depths::new(ladder, (span.start.place(), span.change.place(), down.change.place()), (span.length, down.narrow))),
+            (Cover::Laddered(_), None) | (Cover::Bare | Cover::Flat, _) => None,
+        };
+        Ok(Self { x: span.x, y: span.y, length: span.length, back: span.back, at: 0, start: wholes(start)?, change: wholes(change)?, near, depths })
     }
 
     /// 次の画素。
@@ -198,8 +228,17 @@ impl Dots {
         let words = [word(blue, d_blue), word(green, d_green), word(red, d_red), word(alpha, d_alpha)];
         let specular = [word(low, d_low), word(middle, d_middle), word(high, d_high)];
         let texture = textured(&mut self.near)?;
+        let level = levelled(&mut self.depths, at)?;
         self.at = at.wrapping_add(1);
-        Ok(Some(Dot { x, y: self.y, words, specular, fog: Haze { start: fog, change: d_fog, at }, depth: low32(along(depth, d_depth)), texture }))
+        Ok(Some(Dot { x, y: self.y, words, specular, fog: Haze { start: fog, change: d_fog, at }, depth: low32(along(depth, d_depth)), texture, level }))
+    }
+}
+
+/// 帯の `at` 番目の画素の、テクスチャの段の深さ。
+fn levelled(depths: &mut Option<Depths>, at: i64) -> Result<i64, Beyond> {
+    match depths {
+        Some(depths) => depths.at(at),
+        None => Ok(ENLARGED),
     }
 }
 

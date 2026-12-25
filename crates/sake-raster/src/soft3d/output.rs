@@ -7,7 +7,7 @@ use crate::pixels::{Masks, Widen};
 use crate::surface::plane::{Format, Plane};
 
 use super::float::truncate;
-use super::stage::expand;
+use super::texture::expand;
 use sake_num::Clamped;
 
 /// ブレンドの因子 (D3DBLEND の 1 から 11)。
@@ -204,8 +204,8 @@ pub fn clear_raw(format: Format, color: u32) -> Option<u32> {
 /// 実機のソフトウェアラスタライザのディザの行列 (kikizake D3D7.DITHER)。
 const DITHER: [[u32; 4]; 4] = [[15, 3, 12, 0], [7, 11, 4, 8], [13, 1, 14, 2], [5, 9, 6, 10]];
 
-/// 8.8 のチャンネルを上限 `limit` の幅へ、画素の位置のディザで落とす。
-fn dithered(word: u16, limit: u32, [x, y]: [u32; 2]) -> u32 {
+/// ディザの行列の、画素 `(x, y)` の値。
+pub(super) const fn entry_of([x, y]: [u32; 2]) -> u32 {
     let [row0, row1, row2, row3] = DITHER;
     let [e0, e1, e2, e3] = match y & 3 {
         0 => row0,
@@ -213,14 +213,18 @@ fn dithered(word: u16, limit: u32, [x, y]: [u32; 2]) -> u32 {
         2 => row2,
         _ => row3,
     };
-    let entry = match x & 3 {
+    match x & 3 {
         0 => e0,
         1 => e1,
         2 => e2,
         _ => e3,
-    };
+    }
+}
+
+/// 8.8 のチャンネルを上限 `limit` の幅へ、画素の位置のディザで落とす。
+fn dithered(word: u16, limit: u32, at: [u32; 2]) -> u32 {
     let scaled = u32::from(word).saturating_mul(limit.saturating_add(1));
-    let bias = entry.saturating_mul(16).saturating_add(15).saturating_mul(256);
+    let bias = entry_of(at).saturating_mul(16).saturating_add(15).saturating_mul(256);
     (scaled.saturating_add(bias) >> 16).min(limit)
 }
 
