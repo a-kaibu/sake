@@ -180,7 +180,7 @@ impl Lower<'_> {
                     if let Some(slot) = cells.get_mut(at) {
                         *slot = Cell::new(match row.role {
                             Role::Special(kind) => Base::Special(kind),
-                            Role::Plain | Role::Named(_) | Role::Color => Base::Input(row.register.unwrap_or(0), lane),
+                            Role::Plain | Role::Named(_) | Role::Color => Base::Input(row.register.ok_or(Stuck::Refused(Refusal::LostValue))?, lane),
                         });
                     }
                 }
@@ -253,7 +253,10 @@ impl Lower<'_> {
                 self.notes.push(Note { wrong: false, ..Note::wrong(own.place, "X3578", text) });
             }
             let cells = if crate::lower::convert::sort(own.scalar) == Sort::Bool { self.logic(&cells) } else { cells };
-            let target = own.role.special().map_or_else(|| To::Output(own.register.unwrap_or(0)), To::Special);
+            let target = match own.role.special() {
+                Some(kind) => To::Special(kind),
+                None => To::Output(own.register.ok_or(Stuck::Refused(Refusal::LostValue))?),
+            };
             let mut groups: Vec<Vec<(u8, Cell)>> = Vec::new();
             for (lane, cell) in cells.into_iter().enumerate().filter(|(_, cell)| !cell.vacant()) {
                 let lane = own.first.saturating_add(small(lane));

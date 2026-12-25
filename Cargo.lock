@@ -578,6 +578,7 @@ dependencies = [
  "sake-core",
  "sake-cpu",
  "sake-crt",
+ "sake-dst",
  "sake-font",
  "sake-gdi32",
  "sake-guestmem",
@@ -589,6 +590,7 @@ dependencies = [
  "sake-mem",
  "sake-meter",
  "sake-num",
+ "sake-ole32-core",
  "sake-pe",
  "sake-raster",
  "sake-runner",
@@ -856,6 +858,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-raster",
+ "sake-save",
 ]
 
 [[package]]
@@ -878,9 +881,33 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-dsound-core",
  "sake-num",
  "sake-save",
  "sake-winmm",
+]
+
+[[package]]
+name = "sake-dsound-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "libm",
+ "proptest",
+ "sake-num",
+ "sake-save",
+]
+
+[[package]]
+name = "sake-dst"
+version = "0.1.0"
+dependencies = [
+ "kome",
+ "sake",
+ "sake-harness",
+ "sake-host-fake",
+ "sake-num",
+ "sake-save",
 ]
 
 [[package]]
@@ -891,12 +918,22 @@ dependencies = [
  "kome",
  "proptest",
  "sake",
+ "sake-dwrite-core",
  "sake-gdi32",
  "sake-raster",
  "sake-save",
  "sake-shape",
  "sake-tablegen",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-dwrite-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-tablegen",
 ]
 
 [[package]]
@@ -1308,6 +1345,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-ole32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-ordered",
+ "sake-save",
+]
+
+[[package]]
 name = "sake-oleaut32"
 version = "0.1.0"
 dependencies = [
@@ -1464,6 +1511,7 @@ dependencies = [
  "sake",
  "sake-num",
  "sake-save",
+ "sake-shell32-core",
  "sake-testkit",
  "sake-user32",
  "sha1",
@@ -1486,6 +1534,14 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "harfrust",
+]
+
+[[package]]
+name = "sake-shell32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
 ]
 
 [[package]]

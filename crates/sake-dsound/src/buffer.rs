@@ -14,7 +14,8 @@ use sake::win::ole32::com::IID_IUNKNOWN;
 use super::wave::{Verdict, Wave};
 use super::version::{Control, caps_flags, controllable};
 use super::api::{DSERR_ALLOCATED, DSERR_CONTROLUNAVAIL, DS_OK, DSERR_INVALIDCALL, DSERR_PRIOLEVELNEEDED, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDBUFFER8, IID_IDIRECTSOUNDNOTIFY, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
-use super::{Kind, Play, Version, lock, playback};
+use super::{Kind, Play, Version, playback};
+use sake_dsound_core::lock;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -631,7 +632,7 @@ pub(super) fn set_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, pos): (
     if pos.0 >= asked.bytes.get() {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let pos = super::frame::start(pos.0, asked.wave.align);
+    let pos = sake_dsound_core::frame::start(pos.0, asked.wave.align);
     sync_playback(ctx, target)?;
     let before = buffer(ctx, API, target)?.position(now);
     {

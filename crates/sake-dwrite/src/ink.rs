@@ -12,7 +12,7 @@ use sake_save::Save;
 use super::compose::{Composed, JUSTIFIED, Placed, inked};
 use super::format::Choice;
 use super::fonts::Look;
-use super::layout::scripts::{Script, script_of};
+use sake_dwrite_core::scripts::{Script, script_of};
 use super::layout::shelf::{Place, Shelf, Word};
 use super::layout::state::{Layout, Style};
 use super::text::measured;

@@ -149,7 +149,7 @@ impl Path {
     /// 口の方法の呼び出し `step`。
     ///
     /// # 契約
-    /// - 後: 開いた口は [`Drawing::take`] の後の口で、受ければ `true`。閉じた後は何も変えず `false` @kani(d2d_paths_open_once) @test(sake::guests d2dfact::the_default_host_matches_windows)
+    /// - 後: 開いた口は [`Drawing::take`] の後の口で、受ければ `true`。閉じた後は何も変えず `false` @kani(d2d_paths_open_once) @test(sake-vector path::tests) @test(sake::guests d2dfact::the_default_host_matches_windows)
     /// - 変える: self
     pub fn take(&mut self, step: Step) -> bool {
         match self {
@@ -185,3 +185,6 @@ impl Path {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

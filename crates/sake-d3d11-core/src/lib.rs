@@ -13,14 +13,17 @@ pub mod describe;
 pub mod device;
 pub mod draw;
 pub mod dxbc;
+pub mod faces;
 pub mod features;
 pub mod formats;
 #[cfg(test)]
 mod inputs;
 pub mod layout;
+pub mod lives;
 pub mod map;
 pub mod mips;
 pub mod pipeline;
+pub mod private;
 #[cfg(kani)]
 mod proofs;
 pub mod query;

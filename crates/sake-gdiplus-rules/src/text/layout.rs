@@ -487,8 +487,8 @@ impl Paragraph<'_> {
         let (kept, tail) = if let Some((at, width)) = name.filter(|(_, width)| *width <= room) {
             (head(at, room.saturating_sub(width)), at)
         } else {
-            let half = room.checked_div(2).unwrap_or(0);
-            let middle = start.saturating_add(end.saturating_sub(start).checked_div(2).unwrap_or(0));
+            let half = room / 2;
+            let middle = start.saturating_add(end.saturating_sub(start) / 2);
             let pieces = self.asked.dots.pieces;
             let mut tail = end;
             let mut x = 0_i64;

@@ -1,6 +1,7 @@
 //! 面の判定と、描画の状態の Kani の証明。
 
 use super::state::{Modes, State, supports};
+use super::wic::Source;
 use super::straight::{Described, judge as straight};
 use super::surface::{Asked, judge};
 use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
@@ -81,4 +82,18 @@ fn d2d_context_modes() {
     assert!(scale == if unit <= 1 { unit } else { 0 });
     kani::assume(late > 4 && wide > 1);
     assert!(held.blending(late).measuring(wide) == held);
+}
+
+/// 全ての源の形式と記述: 作るビットマップの形式は記述の形式が 0 か一致するときだけで、透けの扱いは頼んだものか源のもの。
+#[kani::proof]
+#[kani::unwind(9)]
+fn d2d_wic_bitmaps() {
+    let at: usize = kani::any();
+    kani::assume(at < Source::ALL.len());
+    let (format, alpha): (u32, u32) = (kani::any(), kani::any());
+    if let Ok(made) = Source::ALL[at].bitmap(format, alpha) {
+        assert!(format == 0 || format == made.code);
+        assert!(alpha == 0 || alpha == made.alpha);
+        assert!(made.alpha >= 1 && made.alpha <= 3);
+    }
 }
