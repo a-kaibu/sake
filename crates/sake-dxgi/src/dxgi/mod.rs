@@ -16,7 +16,9 @@ pub(crate) mod private;
 mod modes;
 #[cfg(kani)]
 mod proofs;
+pub(crate) mod status;
 mod swap;
+mod work;
 pub mod vtables;
 
 /// dxgi.dll と d3d11.dll の状態 (プロセスの [`sake::win::Windows`] の一部)。

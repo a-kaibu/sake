@@ -189,12 +189,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.thread.register(at, len, flags, signature)?;
         let mut section = [0; 8];
         if self.memory.copy_in(at.wrapping_add(SECTION_AT), &mut section)? < section.len() {
-            return Ok(Outcome::Killed(Signal::Segmentation));
+            return Ok(Outcome::Killed(Signal::SEGMENTATION));
         }
         if section != [0; 8] {
             return Err(Failure::Unsupported(Case::ActiveSection));
         }
-        Ok(if self.number(at, 0)? { Outcome::Answer(0) } else { Outcome::Killed(Signal::Segmentation) })
+        Ok(if self.number(at, 0)? { Outcome::Answer(0) } else { Outcome::Killed(Signal::SEGMENTATION) })
     }
 
     /// `at` の届けた並びに、CPU の番号 `cpu` とまとまりの番号 0 を書き、書けたかを返す。

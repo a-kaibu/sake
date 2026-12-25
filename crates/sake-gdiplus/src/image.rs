@@ -2,10 +2,9 @@
 //! (guest/gdipbmp.golden)。
 
 pub(crate) mod codecs;
-pub(super) mod convert;
-pub(super) mod format;
+pub(crate) mod file;
+pub(crate) mod load;
 pub(super) mod lock;
-pub(super) mod palette;
 pub(super) mod part;
 pub(super) mod pixel;
 pub(super) mod sheet;
@@ -21,8 +20,8 @@ use sake::win::args::{DataLength, Extent, GpImage, Number};
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
 use crate::Gdiplus;
-use crate::image::format::PixelFormat;
-use crate::image::palette::Palette;
+use sake_gdiplus_rules::pixel::format::PixelFormat;
+use sake_gdiplus_rules::pixel::palette::Palette;
 use crate::image::sheet::{Plane, Sheet};
 use crate::objects::{self, whole};
 use crate::status::{Answer, Status};
@@ -234,7 +233,7 @@ fn get_dimension(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, width, height): (GpImag
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va)) -> Result<Reply, End>)]
 fn get_flags(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpImage, Va)) -> Result<Reply, End> {
-    tell_sheet(ctx, "GdipGetImageFlags", (image.0, out), |sheet| sheet.plane.format.image_flags())
+    tell_sheet(ctx, "GdipGetImageFlags", (image.0, out), |sheet| sheet.source.map_or(sheet.plane.format.image_flags(), |source| source.flags))
 }
 
 /// `GdipGetImageHeight(絵, 出力先)`。

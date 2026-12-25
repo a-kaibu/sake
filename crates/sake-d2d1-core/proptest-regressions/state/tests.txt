@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 81470f743759b417e89fb80b38f6a806544cc7720c855c2e5f7e6cedcf3f8e82 # shrinks to start = State { smoothing: 0, text: 0, tags: [0, 0, 0, 0], matrix: [0, 0, 0, 0, 0, 0] }, calls = [Smooth(2)]
+cc 0be5b0eea2e140bcd90f26edead031e8f937bfed3612bd7ede8511395a45fa1a # shrinks to calls = [(true, 4)]
+cc 8fb4d122e6ab1762d90094762ea21ad07e500f2620c9293f24a2add901135e70 # shrinks to kind = 0, code = 0, alpha = 0, asked = [1, 0, 0]

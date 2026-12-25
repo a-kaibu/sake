@@ -283,6 +283,9 @@ pub(super) struct Format {
     /// 切り方。
     #[save(8)]
     pub(super) trimming: Trimming,
+    /// 切り詰めの印のゲストのオブジェクト (無ければ 0)。
+    #[save(9, absent = 0)]
+    pub(super) sign: u32,
 }
 
 impl Format {
@@ -303,6 +306,7 @@ impl Format {
             tab: real::four_times(design.size),
             spacing: Spacing { method: 0, height: 0, baseline: 0, leading: 0, gap: 0 },
             trimming: Trimming { granularity: 0, delimiter: 0, count: 0 },
+            sign: 0,
         }
     }
 

@@ -31,16 +31,19 @@ pub(crate) mod view;
 pub mod vtables;
 
 use sake_d3d11_core::resource::Shape as Dimensions;
+use sake_d3d11_core::states::Class;
+use sake_d3d11_core::view::Role;
 use sake_save::Save;
 use std::rc::Rc;
 
 use self::bind::Pipeline;
 use sake_d3d11_core::dxbc::Stage;
-use self::query::Query;
+use sake_d3d11_core::query::Query;
 use self::resource::Resource;
-use self::shader::{Place, Shader};
-use self::states::{Class, State};
-use self::view::{Role, View};
+use self::shader::Shader;
+use sake_d3d11_core::vertices::Place;
+use self::states::State;
+use self::view::View;
 
 use crate::dxgi::object::{Id, Shape};
 use sake::win::ole32::com::Interface;

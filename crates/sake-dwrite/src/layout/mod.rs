@@ -6,6 +6,7 @@ pub(super) mod grains;
 pub(super) mod justify;
 pub(super) mod levels;
 pub(super) mod marks;
+pub(super) mod measured;
 pub(super) mod place;
 pub(super) mod scripts;
 pub(super) mod shelf;

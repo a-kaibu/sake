@@ -42,3 +42,5 @@ msdmo
 uxtheme
 opengl32
 xaudio2_9
+bcryptprimitives
+ntdll

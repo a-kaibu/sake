@@ -52,6 +52,9 @@ pub struct Gdiplus {
     /// 集まりに加えるファイルの読み込み (要求の番号ごとの、集まりのポインタ)。
     #[save(7)]
     pub(crate) font_reads: BTreeMap<kome::IoId, u32>,
+    /// 絵を読むファイルの読み込み (要求の番号ごとの、呼ばれた関数と出力先)。
+    #[save(10, absent = BTreeMap::new())]
+    pub(crate) image_reads: BTreeMap<kome::IoId, image::file::Asked>,
     /// ゲストに渡した物。
     #[save(8)]
     objects: objects::Objects,
@@ -60,13 +63,20 @@ pub struct Gdiplus {
     system_hint: Option<text::Hint>,
 }
 
-/// 書体の集まりに加えるファイルの読み込みの続き。
+/// 書体の集まりに加えるファイルと、絵のファイルの読み込みの続き。
 const READS: Reads = Reads {
-    settled: |loans, process, at, read| font::add::settled(&mut enter(loans, process, at)?, read),
+    settled: |loans, process, at, read| {
+        let mut ctx: sake::win::ctx::Ctx<'_, '_, Gdiplus> = enter(loans, process, at)?;
+        match ctx.dll_mut().image_reads.remove(&read.io) {
+            Some(asked) => image::file::settled(&mut ctx, asked, read),
+            None => font::add::settled(&mut ctx, read),
+        }
+    },
     resumed: None,
     forget: |loans, win, io| {
         if let Some((gdiplus, _, _)) = <Gdiplus as sake::win::ctx::DllState>::lend(loans, win.process()) {
             gdiplus.font_reads.remove(&io);
+            gdiplus.image_reads.remove(&io);
         }
         Ok(())
     },
@@ -79,6 +89,8 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &block::APIS,
     &brush::APIS,
     &image::codecs::APIS,
+    &image::file::APIS,
+    &image::load::APIS,
     &text::ranges::APIS,
     &brush::line::APIS,
     &brush::path_gradient::APIS,

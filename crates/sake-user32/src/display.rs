@@ -7,6 +7,7 @@
 pub(crate) mod change;
 mod devices;
 pub(crate) mod switch;
+pub(crate) mod fullscreen;
 
 use sake::win::args::Index;
 use crate::cases::User32Case;

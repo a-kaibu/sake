@@ -4,11 +4,12 @@ use std::rc::Rc;
 
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Number, SingleBits};
-use sake_raster::texel::encode::{color, depth, depth_range, raw, stencil, uint};
+use sake_raster::texel::encode::{color, depth, depth_range, raw};
 use super::store::Memory;
 use sake_raster::texel::integral;
-use sake_d3d11_core::unit::unit;
-use super::view::{Dimension, Role, View};
+use sake_d3d11_core::clear::{DEPTH, STENCIL, Sheet, planes, shade, surfaces};
+use super::view::View;
+use sake_d3d11_core::view::Role;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -17,100 +18,9 @@ use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
 use crate::dxgi::object::Id;
 use sake_raster::shading::contents::Contents;
-use sake_raster::shading::paint::{Action, Fill, Slab};
+use sake_raster::shading::paint::{Action, Fill};
 use sake::guest::len64;
 use sake::win::state;
-
-/// 塗る面を選ぶ旗: 深さとステンシル (D3D11_CLEAR_DEPTH・D3D11_CLEAR_STENCIL)。
-const DEPTH: u32 = 1;
-/// [`DEPTH`] の次の旗。
-const STENCIL: u32 = 2;
-/// 面の一行の画素の上限 ([`Slab::width`] に収まる数)。
-const WIDEST: u32 = 0xFFFF;
-
-/// 見え方の見る一つの面。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) struct Sheet {
-    /// 中身の中の、最初の行の先頭。
-    pub(super) start: u32,
-    /// 行の歩幅。
-    pub(super) pitch: u32,
-    /// 行の数。
-    pub(super) height: u32,
-    /// 一行の画素の数。
-    pub(super) width: u32,
-}
-
-impl Sheet {
-    /// 一画素が `pixel` バイトの面の、四角 `rect` (左・上・右・下) の中。
-    ///
-    /// # 契約
-    /// - 拒む: 面と重ならないか、空か逆さの四角は `None`
-    /// - 後: 面の端で切った四角の画素だけの面 @test(sake::guests d3d11rects::the_default_host_matches_windows) @kani(d3d11_cut_sheets)
-    ///
-    /// 篩型で絞らない: 四角はどの値でも (面の端で切る)
-    pub(super) fn cut(self, pixel: u32, rect: [i32; 4]) -> Option<Self> {
-        let [left, top, right, bottom] = rect;
-        let clip = |low: i32, high: i32, edge: u32| {
-            let low = low.max(0).cast_unsigned();
-            let long = high.max(0).cast_unsigned().min(edge).checked_sub(low)?;
-            (long != 0).then_some((low, long))
-        };
-        let ((x, width), (y, height)) = clip(left, right, self.width).zip(clip(top, bottom, self.height))?;
-        let start = y.checked_mul(self.pitch)?.checked_add(x.checked_mul(pixel)?)?.checked_add(self.start)?;
-        Some(Self { start, height, width, ..self })
-    }
-
-    /// 一画素が `pixel` バイトの面を、[`WIDEST`] 画素までの幅の面に分ける。
-    ///
-    /// # 契約
-    /// - 拒む: 16 ビットに収まらない高さか、位置があふれれば `None`
-    /// - 後: 左から並べると元の面になる @test(sake::guests d3d11clears::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 面はどの値でも (あふれは拒む)
-    fn slabs(self, pixel: u32) -> Option<Vec<Slab>> {
-        let (row, height) = (usize::try_from(self.pitch).ok()?, u16::try_from(self.height).ok()?);
-        let mut made = Vec::new();
-        let mut at = 0u32;
-        while at < self.width {
-            let wide = self.width.saturating_sub(at).min(WIDEST);
-            let offset = usize::try_from(at.checked_mul(pixel)?.checked_add(self.start)?).ok()?;
-            made.push(Slab { offset, row, width: u16::try_from(wide).ok()?, height });
-            at = at.checked_add(wide)?;
-        }
-        Some(made)
-    }
-}
-
-/// 見え方 `view` の見る面。
-///
-/// # 契約
-/// - 拒む: 資源か番が無ければ内部の不変条件の違反
-/// - 後: 段の面を、3D のテクスチャは奥行き、他は枚の順に並べる。バッファは見える要素を一行に並べ、語の並びとして見えるものは 4 バイトを一画素と数える @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11buffers::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-fn planes(dxgi: &Dxgi, view: &View) -> Result<Vec<Sheet>, End> {
-    let gone = || state("見え方の見る番が無い");
-    let resource = dxgi.resource_of(view.resource)?;
-    let ((mip, _), (first, count)) = (view.range.mips, view.range.slices);
-    if view.dimension == Dimension::Elements {
-        let bytes = if view.format == 0 { *resource.desc.last().ok_or_else(gone)? } else { unit(view.format).ok_or_else(gone)?.bytes };
-        let (start, length) = first.checked_mul(bytes).zip(count.checked_mul(bytes)).ok_or_else(gone)?;
-        let pixel = if view.words() { 4 } else { bytes };
-        return Ok(vec![Sheet { start, pitch: length, height: 1, width: length.checked_div(pixel).ok_or_else(gone)? }]);
-    }
-    let mut found = Vec::new();
-    for at in first..first.saturating_add(count) {
-        let (slice, z) = if view.dimension == Dimension::Volume { (0, at) } else { (at, 0) };
-        let part = resource.at(mip, slice).ok_or_else(gone)?;
-        let start = part.level.slice.checked_mul(z).and_then(|z| part.offset.checked_add(z)).ok_or_else(gone)?;
-        let [width, height, _] = part.level.size;
-        found.push(Sheet { start, pitch: part.level.row, height, width });
-    }
-    Ok(found)
-}
 
 /// 面 `sheets` を一画素 `pixel` で、覆い `mask` のビットだけ塗りつぶす命令を、資源 `id` の中身へ溜める。`apart` は、面が重ならないか。
 ///
@@ -125,17 +35,20 @@ fn planes(dxgi: &Dxgi, view: &View) -> Result<Vec<Sheet>, End> {
 fn fill(dxgi: &mut Dxgi, id: Id, sheets: &[Sheet], apart: bool, (pixel, mask): (Vec<u8>, Vec<u8>)) -> Result<(), End> {
     let odd = || state("塗りつぶす面");
     let bytes = u32::try_from(pixel.len()).map_err(|_| odd())?;
-    let mut surfaces = Vec::new();
-    let mut painted = 0u64;
-    for sheet in sheets {
-        painted = painted.saturating_add(u64::from(sheet.pitch).saturating_mul(u64::from(sheet.height)));
-        surfaces.extend(sheet.slabs(bytes).ok_or_else(odd)?);
-    }
+    let (surfaces, painted) = surfaces(sheets, bytes).ok_or_else(odd)?;
     let Memory::Host(old) = &mut dxgi.resource_mut(id)?.memory else { return Err(odd()) };
     let covers = apart && painted == len64(old.size()) && mask.iter().all(|bits| *bits == 0xFF);
     let painted = Contents::painted(vec![core::mem::take(old)], &[covers], Action::Fill(0, Rc::new(Fill { surfaces, pixel, mask })));
     *old = painted.into_iter().next().ok_or_else(odd)?;
     Ok(())
+}
+
+/// 見え方 `view` の見る面。
+///
+/// # 契約
+/// - 拒む: 資源か番が無ければ内部の不変条件の違反
+fn seen(dxgi: &Dxgi, view: &View) -> Result<Vec<Sheet>, End> {
+    planes(dxgi.resource_of(view.resource)?, view).ok_or(state("見え方の見る番が無い"))
 }
 
 /// 塗りつぶす見え方。
@@ -163,7 +76,7 @@ struct Canvas {
 fn canvas(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, view, values): (ComObject, ComObject, Va)) -> Result<(Canvas, [u32; 4]), End> {
     ctx.dll().context(api, this.0)?;
     let (_, found) = ctx.dll().view(api, view.0, role)?;
-    let canvas = Canvas { resource: found.resource, format: found.format, words: found.words(), planes: planes(ctx.dll(), found)? };
+    let canvas = Canvas { resource: found.resource, format: found.format, words: found.words(), planes: seen(ctx.dll(), found)? };
     let values = super::create::words(ctx, api, values.get())?.ok_or(unsupported(api, D3d11Case::BadPointer))?;
     Ok((canvas, values))
 }
@@ -255,30 +168,13 @@ pub(super) fn clear_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view,
     if found.read_only() {
         return Err(unsupported(API, D3d11Case::ReadOnlyDepth));
     }
-    let (resource, format, planes) = (found.resource, found.format, planes(ctx.dll(), found)?);
+    let (resource, format, planes) = (found.resource, found.format, seen(ctx.dll(), found)?);
     if !depth_range(value.0) || flags.0 & (DEPTH | STENCIL) == 0 {
         return Ok(Reply::Return(0));
     }
     let fresh = depth(format, flags.0, value.0, stencil.0).ok_or(unsupported(API, D3d11Case::ClearFormat))?;
     fill(ctx.dll_mut(), resource, &planes, true, fresh)?;
     Ok(Reply::Return(0))
-}
-
-/// 種類 `role`・形 `format` の見え方を、ClearView が四つの値 `values` で塗る一画素と、書くビットの覆い。
-///
-/// # 契約
-/// - 拒む: 測っていない形は `None`
-/// - 後: 深さは最初の値 (整数の形では 0 から 1 に止める)、ステンシルは二つ目の値。語の並びとして見えるものは、最初の値の小数を捨てた符号の無い整数。他は色の値 @test(sake::guests d3d11rects::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (全ての語で定まる)
-fn shade(role: Role, format: u32, words: bool, values: [u32; 4]) -> Option<(Vec<u8>, Vec<u8>)> {
-    let [first, second, ..] = values;
-    if role == Role::Depth {
-        return depth(format, DEPTH | STENCIL, first, stencil(second));
-    }
-    let pixel = if words { uint(first, 32).to_le_bytes().to_vec() } else { color(format, values)? };
-    let mask = vec![0xFF; pixel.len()];
-    Some((pixel, mask))
 }
 
 /// ゲストの D3D11_RECT の `count` 個の並び `rects`。
@@ -320,7 +216,7 @@ pub(super) fn clear_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view, values, rects
     if role == Role::Shader {
         return Ok(Reply::Return(0));
     }
-    let whole = planes(ctx.dll(), found)?;
+    let whole = seen(ctx.dll(), found)?;
     let values = super::create::words(ctx, API, values.get())?.ok_or(unsupported(API, D3d11Case::BadPointer))?;
     let fresh = shade(role, format, words, values).ok_or(unsupported(API, D3d11Case::ClearFormat))?;
     let rects = read_rects(ctx, API, rects, count)?;

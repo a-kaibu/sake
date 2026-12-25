@@ -1,0 +1,46 @@
+device=0x00000000
+factory.parent hr=0x80004002 error=0x000004d2 unknown null=0x00000001 same=0x00000000 count=0x00000001
+factory.parent hr=0x80004002 error=0x000004d2 object null=0x00000001 same=0x00000000 count=0x00000001
+factory.parent hr=0x80004002 error=0x000004d2 factory null=0x00000001 same=0x00000000 count=0x00000001
+factory.parent hr=0x80004002 error=0x000004d2 nothing null=0x00000001 same=0x00000000 count=0x00000001
+current hr=0x00000001 error=0x000004d2
+software.null hr=0x887a0001 error=0x000004d2 null=0x00000001 untouched=0x00000000
+software.null.nullout hr=0x887a0001 error=0x000004d2
+luid.zero hr=0x887a0001 error=0x000004d2 low=0xcccccccc high=0xcccccccc
+luid.junk hr=0x88760873 error=0x000004d2 low=0xcccccccc high=0xcccccccc
+luid.nullout hr=0x887a0001 error=0x000004d2
+status.window hr=0x00000000 error=0x000004d2 kind=0x00000000 cookie=0x00000001
+status.window hr=0x887a0001 error=0x000004d2 kind=0x00000000 cookie=0xcccccccc
+status.window hr=0x887a0001 error=0x000004d2 kind=0x00000000 cookie=0xcccccccc
+status.window.nullhwnd hr=0x887a0001 error=0x000004d2 cookie=0xcccccccc
+status.window.junk hr=0x887a0001 error=0x00000578
+status.window.nullout hr=0x887a0001 error=0x000004d2
+status.unregister hr=0x00000000 error=0x000004d2
+status.unregister.junk hr=0x00000000 error=0x000004d2
+status.window hr=0x00000000 error=0x000004d2 kind=0x00000001 cookie=0x00000001
+status.window hr=0x887a0001 error=0x000004d2 kind=0x00000001 cookie=0xcccccccc
+status.window hr=0x887a0001 error=0x000004d2 kind=0x00000001 cookie=0xcccccccc
+status.window.nullhwnd hr=0x887a0001 error=0x000004d2 cookie=0xcccccccc
+status.window.junk hr=0x887a0001 error=0x00000578
+status.window.nullout hr=0x887a0001 error=0x000004d2
+status.unregister hr=0x00000000 error=0x000004d2
+status.unregister.junk hr=0x00000000 error=0x000004d2
+status.event hr=0x00000000 error=0x000004d2 kind=0x00000000 cookie=0x00000001
+status.event.null hr=0x887a0001 error=0x000004d2 cookie=0xcccccccc
+status.event.signalled wait=0x00000000
+status.event hr=0x00000000 error=0x000004d2 kind=0x00000001 cookie=0x00000001
+status.event.null hr=0x887a0001 error=0x000004d2 cookie=0xcccccccc
+status.event.signalled wait=0x00000000
+support hr=0x00000000 error=0x00000000 adapter=0x00000000 d3d10 low=0x65f48370 high=0x000a0000
+support hr=0x00000000 error=0x00000000 adapter=0x00000000 d3d101 low=0x65f48370 high=0x000a0000
+support hr=0x887a0004 error=0x000004d2 adapter=0x00000000 d3d11 low=0xcccccccc high=0xcccccccc
+support hr=0x887a0004 error=0x000004d2 adapter=0x00000000 unknown low=0xcccccccc high=0xcccccccc
+support hr=0x887a0004 error=0x000004d2 adapter=0x00000000 nothing low=0xcccccccc high=0xcccccccc
+desc2 hr=0x00000000 error=0x000004d2 adapter=0x00000000 [0x00001414 0x0000008c 0x00000000 0x00000000] [0x00000000 0x00000000] [0x00000000 0x00000000 0x00000000 0xcccccccc]
+support hr=0x00000000 error=0x00000000 adapter=0x00000001 d3d10 low=0x65f48370 high=0x000a0000
+support hr=0x00000000 error=0x00000000 adapter=0x00000001 d3d101 low=0x65f48370 high=0x000a0000
+support hr=0x887a0004 error=0x000004d2 adapter=0x00000001 d3d11 low=0xcccccccc high=0xcccccccc
+support hr=0x887a0004 error=0x000004d2 adapter=0x00000001 unknown low=0xcccccccc high=0xcccccccc
+support hr=0x887a0004 error=0x000004d2 adapter=0x00000001 nothing low=0xcccccccc high=0xcccccccc
+desc2 hr=0x00000000 error=0x000004d2 adapter=0x00000001 [0x00001414 0x0000008c 0x00000000 0x00000000] [0x00000000 0x00000000] [0x00000002 0x00000004 0x00000004 0xcccccccc]
+dxgimore: end

@@ -3,12 +3,10 @@
 //! 標本の多い面は一画素ごとに塗るだけで (三角形は描けない)、一画素の標本は全て同じ値になる。だから中身は一画素に一つだけ持ち、まとめるときに
 //! 四つの同じ値の平均を取る。
 
-use sake_d3d11_core::formats::support;
-use super::resource::Resource;
-use sake_d3d11_core::resource::{Shape, Usage};
-use super::shrink::grid;
+use sake_d3d11_core::copy::resolves;
+use sake_d3d11_core::mips::grid;
+use sake_d3d11_core::resource::Shape;
 use super::store;
-use sake_d3d11_core::unit::family;
 use crate::d3d11::cases::D3d11Case;
 use crate::dxgi::Dxgi;
 use sake::end::End;
@@ -18,20 +16,6 @@ use sake::win::args::{ComObject, DxgiFormat, Index};
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_raster::texel::shrink::{Source, settled};
-
-/// D3D11_FORMAT_SUPPORT_MULTISAMPLE_RESOLVE。
-const RESOLVES: u32 = 0x4_0000;
-
-/// 資源 `from` を `to` へ、形 `format` としてまとめられるか。
-///
-/// # 契約
-/// - 後: まとめられる形で、両方の資源と同じ仲間で、写し先が DEFAULT の一つの標本の面なら真 @test(sake::guests d3d11resolve::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-fn resolves(to: &Resource, from: &Resource, format: u32) -> bool {
-    let group = family(format);
-    support(format) & RESOLVES != 0 && family(to.format) == group && family(from.format) == group && to.usage == Usage::Default && to.samples == 1
-}
 
 /// ID3D11DeviceContext::ResolveSubresource。
 ///

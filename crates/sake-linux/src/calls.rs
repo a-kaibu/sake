@@ -16,6 +16,7 @@ use crate::abi::Abi;
 use crate::disk::Disk;
 use crate::end::{Case, End, Signal, Unsupported};
 use crate::errno::Errno;
+pub use crate::groups::Wanted;
 use crate::input::Input;
 use crate::mman::{Failure, ProcessMemory, Waits};
 use crate::signals::Signals;
@@ -114,6 +115,22 @@ pub enum Call {
     Usage,
     /// times。
     Times,
+    /// kill。
+    Kill,
+    /// getpgid。
+    GroupOf,
+    /// getpgrp。
+    OwnGroup,
+    /// setpgid。
+    JoinGroup,
+    /// getsid。
+    SessionOf,
+    /// setsid。
+    NewSession,
+    /// tkill。
+    ThreadKill,
+    /// tgkill。
+    ThreadGroupKill,
     /// setuid (16 ビット)。
     SetUser16,
     /// setgid (16 ビット)。
@@ -200,8 +217,63 @@ pub enum Outcome {
     Spawn(Spawn),
     /// 子の終わりを受け取る。
     Await(Await),
+    /// プロセスへシグナルを送る。
+    Send(Sending),
+    /// プロセスグループとセッションの呼び出し。
+    Jobs(JobCall),
     /// 他のプロセスが進んでから、同じ呼び出しを続ける。
     Block(Waits),
+}
+
+/// プロセスグループとセッションの呼び出し。番号 0 は、呼んだプロセス。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JobCall {
+    /// グループの番号を答える。
+    Group(u32),
+    /// セッションの番号を答える。
+    Session(u32),
+    /// プロセス `process` をグループ `group` に入れる。
+    Join {
+        /// 入れるプロセス。
+        process: u32,
+        /// 入れる先のグループ。
+        group: u32,
+    },
+    /// 新しいセッションを作る。
+    Lead,
+}
+
+/// シグナルを送る頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sending {
+    /// `kill` の番号 (tkill・tgkill はスレッドの番号)。
+    pub target: u32,
+    /// 宛先のスレッドの属するはずのプロセス (tgkill)。
+    pub group: Option<u32>,
+    /// シグナルの番号 (まだ確かめていない)。0 は、宛先があるかだけを調べる。
+    pub signal: u32,
+    /// スレッドを指して送るか (tkill・tgkill)。
+    pub directed: bool,
+}
+
+/// kill(2)。
+///
+/// # 契約
+/// - 後: 宛先は `target` (0 と負はプロセスグループ) @test(signals_are_sent_like_linux) @test(groups_behave_like_linux)
+const fn kill(target: u32, signal: u32) -> Outcome {
+    Outcome::Send(Sending { target, group: None, signal, directed: false })
+}
+
+/// tkill(2) と tgkill(2)。`group` は tgkill のスレッドの組。
+///
+/// # 契約
+/// - 拒む: 0 以下の番号は EINVAL
+/// - 後: 宛先のスレッドは `target` @test(signals_are_sent_like_linux)
+fn thread_kill(group: Option<u32>, target: u32, signal: u32) -> Result<Outcome, Failure> {
+    if target.cast_signed() <= 0 || group.is_some_and(|group| group.cast_signed() <= 0) {
+        return Err(Errno::Invalid.into());
+    }
+    Ok(Outcome::Send(Sending { target, group, signal, directed: true }))
 }
 
 /// 作るプロセスのメモリと、作る間の親。
@@ -233,8 +305,8 @@ pub struct Spawn {
 /// 子を待つ頼み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Await {
-    /// 待つ子の番号。`None` はどの子でも。
-    pub child: Option<u32>,
+    /// 待つ子。
+    pub child: Wanted,
     /// 終わり方を書く番地。0 なら書かない。
     pub status_at: u64,
     /// 子の使った資源を書く番地。0 なら書かない。
@@ -296,7 +368,7 @@ const ALL: u32 = 0x4000_0000;
 /// wait4(2) と waitpid(2)。
 ///
 /// # 契約
-/// - 拒む: 知らない旗なら EINVAL。プロセスの組を指す番号は扱わない使い方
+/// - 拒む: 知らない旗なら EINVAL、符号を反せないグループの番号なら ESRCH
 /// - 後: 番号と旗の頼み @test(processes_behave_like_linux)
 ///
 /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
@@ -304,10 +376,9 @@ const fn await_child(who: u32, status_at: u64, options: u32, usage_at: u64) -> R
     if options & !WAIT_FLAGS != 0 {
         return Err(Failure::Errno(Errno::Invalid));
     }
-    let child = match who.cast_signed() {
-        -1 | 0 => None,
-        number if number > 0 => Some(who),
-        _ => return Err(Failure::Unsupported(Case::Wait)),
+    let child = match Wanted::numbered(who) {
+        Ok(child) => child,
+        Err(errno) => return Err(Failure::Errno(errno)),
     };
     Ok(Await { child, status_at, usage_at, at_once: options & NO_HANG != 0, cloned_only: options & CLONED != 0 && options & ALL == 0 })
 }
@@ -515,6 +586,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::SignalPending => self.signal_pending(first, second),
             Call::Usage => self.usage(first32, second),
             Call::Times => self.times(first),
+            Call::Kill => return Ok(kill(first32, second32)),
+            Call::GroupOf => return Ok(Outcome::Jobs(JobCall::Group(first32))),
+            Call::OwnGroup => return Ok(Outcome::Jobs(JobCall::Group(0))),
+            Call::JoinGroup => return Ok(Outcome::Jobs(JobCall::Join { process: first32, group: second32 })),
+            Call::SessionOf => return Ok(Outcome::Jobs(JobCall::Session(first32))),
+            Call::NewSession => return Ok(Outcome::Jobs(JobCall::Lead)),
+            Call::ThreadKill => return thread_kill(None, first32, second32),
+            Call::ThreadGroupKill => return thread_kill(Some(first32), second32, third32),
             Call::SetUser16 => self.thread.set_user(widen(first32)).map_err(Failure::from),
             Call::SetGroup16 => self.thread.set_group(widen(first32)).map_err(Failure::from),
             Call::SetUser => self.thread.set_user(first32).map_err(Failure::from),

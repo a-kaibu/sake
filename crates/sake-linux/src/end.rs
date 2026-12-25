@@ -5,29 +5,13 @@ use sake_core::host::StorageError;
 use sake_process::abort::Abort;
 
 use crate::elf;
-
-/// プロセスを終わらせるシグナル。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Signal {
-    /// 子が終わった (SIGCHLD)。
-    Child,
-    /// 不正な命令。
-    IllegalInstruction,
-    /// ブレークポイントか単一ステップ。
-    Trap,
-    /// 揃っていない番地 (Arm64)。
-    Bus,
-    /// 計算の例外 (整数の割り算、x87、SSE)。
-    FloatingPoint,
-    /// 触れられない番地か、許されない命令。
-    Segmentation,
-    /// 読む側の無いパイプへの書き込み。
-    Pipe,
-}
+pub use sake_linux_core::signal::{DefaultAction, Signal};
 
 /// このランタイムの対応範囲に無いもの。ゲストの誤りではない。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unsupported {
+    /// プロセスを止めるシグナルの、既定の動作。
+    Stop(Signal),
     /// 参照実行器が扱わない命令。
     Instruction {
         /// 命令のアドレス。
@@ -91,15 +75,15 @@ pub enum Case {
     DescriptorControl,
     /// 扱わない形の `clone` (親を止めずにメモリを分け合う形、終わったときのシグナルが SIGCHLD でない形)。
     Clone,
-    /// プロセスの組を指す `wait4` と、使った資源を受け取る `wait4`。
-    Wait,
+    /// 子がメモリを手放すのを待っている親を終わらせるシグナル。
+    KillWaiter,
     /// 相手がこのプロセスだけのパイプを、限りなく待つ。
     EndlessPipe,
     /// 名前の無い所や、外へつながる記述子の状態を求める使い方 (`AT_EMPTY_PATH`)。
     EmptyPath,
     /// 名前の入れ替えか、消した名前を覆う印 (`renameat2`)。
     ExchangingRename,
-    /// 他のプロセスの資源の上限 (`prlimit64`)。
+    /// 他のプロセスの資源の上限 (`prlimit64`) か、実行の外のプロセスへのシグナル。
     OtherProcess,
     /// 資源の上限を替える (`prlimit64`)。
     ChangeLimit,

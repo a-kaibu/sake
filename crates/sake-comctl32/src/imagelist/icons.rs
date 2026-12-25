@@ -1,6 +1,8 @@
 //! 画像の並びへアイコンを足し、置き換える関数 (ImageList_ReplaceIcon)。
 //!
 //! 日本語版の Windows 実機 (comctl32 5.82、guest/iconlist.golden・guest/iconback.golden) で測った決まり:
+//! - 並びと大きさの違うアイコンは、色の面とマスクを伸縮してから足す (規則は sake_raster の iconfit、guest/iconsize.golden)。色の面の
+//!   無いアイコンは XOR の半分もマスクと同じに伸縮する。
 //! - 上の 8 ビットのある色の面は、全ての画素の色に上の 8 ビット / 255 を掛けて (切り捨て) から使う (0 の画素は黒)。16 色の並びへ
 //!   足すのは Windows がディザをかけるので扱わない。
 //! - 背景の色の無い並びへは、その色の面とマスクを写す (ImageList_Add と違い、透ける画素を 0 にしない)。
@@ -8,7 +10,8 @@
 //! - 背景の色のある他の並びへは、その色の上に描いたアイコンを写す: 上の 8 ビットのある色の面はその割合で重ね (マスクは使わない)、
 //!   無い面は、マスクの透ける画素に背景の色と色の面の排他的論理和、他に色の面を置く。
 //! - 足した後の ImageList_Add は、並びに初めて足すときの最後のエラーにしない。
-//! - 最後のエラーは、無いアイコンの ERROR_INVALID_CURSOR_HANDLE の他は変えない。
+//! - 最後のエラーは、無いアイコンの ERROR_INVALID_CURSOR_HANDLE と、大きさの違うアイコンを足したときの ERROR_INVALID_HANDLE の他は
+//!   変えない (guest/imageicon.golden)。
 
 use sake::end::End;
 use sake::guest::host_len;
@@ -18,7 +21,7 @@ use sake::win::args::{Hicon, ImageList, Index};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::state;
-use sake_num::Clamped;
+use sake_raster::gdi::iconfit::{fitted, masked};
 use sake_gdi32::Hgdi;
 use sake_gdi32::draw::{Grain, Place, Side, Stamp, over};
 use sake_gdi32::packed::Pixels;
@@ -27,7 +30,9 @@ use sake_user32::cursor::Hcursor;
 use sake_user32::iconinfo::{Colors, Planes};
 
 use super::list_of;
-use super::making::{CLR_NONE, NOT_ADDED, frame, make_room, under};
+use sake_comctl32_core::layout::{frame, slot};
+use sake_comctl32_core::pixels::{CLR_NONE, scaled, under};
+use super::making::{NOT_ADDED, make_room};
 use crate::cases::Comctl32Case;
 use crate::{Comctl32, needs};
 
@@ -36,35 +41,8 @@ pub static APIS: [Api; 1] = [
     api!(Comctl32, "ImageList_ReplaceIcon", image_list_replace_icon),
 ];
 
-/// 画像 `count` 枚の並びの、番号 `index` の求める枠。
-///
-/// # 契約
-/// - 拒む: -1 でなく数の外の番号なら `None`
-/// - 後: -1 なら終わりの次の枠、他は `index` @kani(imagelist_slots) @test(sake::guests iconlist::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
-pub(super) const fn slot(index: u32, count: u32) -> Option<u32> {
-    if index == u32::MAX {
-        Some(count)
-    } else if index < count {
-        Some(index)
-    } else {
-        None
-    }
-}
-
-/// 上の 8 ビットを掛けた色の画素。
-///
-/// # 契約
-/// - 後: 上の 8 ビット a に対して各色が `色 * a / 255` (切り捨て)。上の 8 ビットは変えない @kani(imagelist_icon_scaled) @test(sake::guests iconlist::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 画素の値はどれでも (掛けて割るだけ)
-pub(super) fn scaled(color: [u8; 4]) -> [u8; 4] {
-    let [blue, green, red, top] = color;
-    let part = |value: u8| u8::clamped(u32::from(value).saturating_mul(u32::from(top)) / 255);
-    [part(blue), part(green), part(red), top]
-}
+const BLACK: Rgb = Rgb { red: 0, green: 0, blue: 0 };
+const WHITE: Rgb = Rgb { red: 255, green: 255, blue: 255 };
 
 /// 背景の色 `back` の上に描いたアイコンの画素 (青・緑・赤・上の 8 ビット)。`clear` はマスクの透ける画素、`covering` は上の 8 ビットのある色の面。
 ///
@@ -121,8 +99,8 @@ fn colors_of(icon: &Planes) -> Option<Vec<[u8; 4]>> {
 /// `ImageList_ReplaceIcon(並び, 番号, アイコン)`。
 ///
 /// # 契約
-/// - 拒む: [`list_of`] と [`make_room`] の拒むもの、像を読んでいないアイコン、並びと大きさの違うアイコンは `Unsupported`、写せない帯は `End`
-/// - 後: 番号が -1 なら終わりに足し、他はその画像を置き換えて、画像の番号を返す。並びが NULL か、番号が -1 でなく数の外なら -1 (最後のエラーは変えない)。無いアイコンなら -1 と ERROR_INVALID_CURSOR_HANDLE @test(sake::guests iconlist::the_default_host_matches_windows) @test(sake::guests iconback::the_default_host_matches_windows)
+/// - 拒む: [`list_of`] と [`make_room`] の拒むもの、像を読んでいないアイコン、Windows の絵のアイコンは `Unsupported`、写せない帯は `End`
+/// - 後: 番号が -1 なら終わりに足し、他はその画像を置き換えて、画像の番号を返す。並びが NULL か、番号が -1 でなく数の外なら -1 (最後のエラーは変えない)。無いアイコンなら -1 と ERROR_INVALID_CURSOR_HANDLE @test(sake::guests iconlist::the_default_host_matches_windows) @test(sake::guests iconback::the_default_host_matches_windows) @test(sake::guests iconsize::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 帯を替えた後で止まる
 ///
@@ -136,11 +114,24 @@ fn image_list_replace_icon(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index, icon
     };
     let Some(at) = slot(index.0, list.count) else { return Ok(Reply::Return(NOT_ADDED)) };
     let [width, height] = list.size;
-    if planes.size != (width, height) {
-        return Err(unsupported(API, Comctl32Case::OtherSizedIcon));
-    }
     let mut colors = colors_of(&planes).ok_or(unsupported(API, Comctl32Case::IconArtwork))?;
-    let mask: Vec<Rgb> = planes.mask.iter().take(colors.len()).copied().collect();
+    let mut mask: Vec<Rgb> = planes.mask.iter().take(colors.len()).copied().collect();
+    if planes.size != (width, height) {
+        let from = (host_len(planes.size.0), host_len(planes.size.1));
+        let to = (host_len(width), host_len(height));
+        let fit = |plane: &[Rgb]| {
+            let clear: Vec<bool> = plane.iter().map(|color| color.red != 0).collect();
+            masked(&clear, from, to).into_iter().map(|clear| if clear { WHITE } else { BLACK }).collect::<Vec<Rgb>>()
+        };
+        mask = fit(&mask);
+        colors = if matches!(planes.colors, Colors::None) {
+            let xor: Vec<Rgb> = colors.iter().map(|&[blue, green, red, _]| Rgb { red, green, blue }).collect();
+            fit(&xor).iter().map(|color| [color.blue, color.green, color.red, 0]).collect()
+        } else {
+            fitted(&colors, from, to)
+        };
+        ctx.set_last_error(WinError::INVALID_HANDLE)?;
+    }
     let covering = colors.iter().any(|&[_, _, _, top]| top != 0);
     let paletted = matches!(list.grain, Grain::Section(Depth::Indexed1 | Depth::Indexed4));
     if covering && paletted {

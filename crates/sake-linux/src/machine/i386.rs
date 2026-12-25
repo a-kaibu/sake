@@ -97,10 +97,10 @@ impl<X: Executor> I386<'_, X> {
 /// - 後: システムコールの割り込みでなければ、Linux が利用者のプロセスに送るシグナル。他の割り込みは、許されない命令と同じ @test(faults_end_with_the_same_signal_as_linux)
 const fn signal(trap: Trap) -> Signal {
     match trap {
-        Trap::DivideError(_) | Trap::FloatError(_) | Trap::SimdError(_) => Signal::FloatingPoint,
-        Trap::InvalidOpcode => Signal::IllegalInstruction,
-        Trap::Breakpoint | Trap::SingleStep | Trap::Interrupt(3) => Signal::Trap,
-        Trap::Privileged | Trap::TooLong | Trap::Overflow | Trap::Interrupt(_) | Trap::Protection => Signal::Segmentation,
+        Trap::DivideError(_) | Trap::FloatError(_) | Trap::SimdError(_) => Signal::FLOATING_POINT,
+        Trap::InvalidOpcode => Signal::ILLEGAL_INSTRUCTION,
+        Trap::Breakpoint | Trap::SingleStep | Trap::Interrupt(3) => Signal::TRAP,
+        Trap::Privileged | Trap::TooLong | Trap::Overflow | Trap::Interrupt(_) | Trap::Protection => Signal::SEGMENTATION,
     }
 }
 
@@ -351,7 +351,7 @@ impl<X: Executor> Machine for I386<'_, X> {
                 }),
                 Err(Refused::Protection) => {
                     *exception = Exception { trap: 13, error: u32::from(load.selector() & 0xFFFC), code: FROM_KERNEL, at: 0, faulting: true, ..*exception };
-                    Stop::Failed(Signal::Segmentation)
+                    Stop::Failed(Signal::SEGMENTATION)
                 }
                 Err(Refused::Partial) => return Err(End::Unsupported(Unsupported::Segment { pc: cpu.eip.into(), selector: load.selector() })),
             },

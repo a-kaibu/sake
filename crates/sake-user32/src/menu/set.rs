@@ -187,16 +187,28 @@ fn framed_off_screen(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
     })
 }
 
+/// 画面の全体にした、題名の欄もメニューも無い、呼んだスレッドの見えるウィンドウか (全画面の装置の窓。クライアントに前の枠の幅が
+/// 残っていて、取り出した知らせで枠を計算し直す。guest/d3d8full.golden の accepted)。
+///
+/// # 契約
+/// - 後: 上の形なら真 @test(sake::guests d3d8full::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (ウィンドウを探すだけ)
+fn covers_screen(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
+    let screen = super::super::desktop::desktop_rect(ctx.dll().desktop.screen());
+    ctx.dll().window(hwnd).is_some_and(|window| window.thread == at.thread && window.visible() && window.menu.is_none() && !captioned(window.style) && window.window == screen)
+}
+
 /// ウィンドウ `hwnd` の枠を、渡した位置のまま [`MENU_REFRAME`] の形で変えられるか確かめる。
 ///
 /// # 契約
-/// - 拒む: 枠の見えない見えるウィンドウ ([`framed_off_screen`]) と枠を描き直すポップアップ ([`frame_redrawn`]) の他の、[`framable`] の拒むウィンドウなら `End`
+/// - 拒む: 枠の見えない見えるウィンドウ ([`framed_off_screen`])・枠を描き直すポップアップ ([`frame_redrawn`])・画面の全体にしたウィンドウ ([`covers_screen`]) の他の、[`framable`] の拒むウィンドウなら `End`
 /// - 後: 枠を変える列を始められる @test(sake::guests fulldraw::the_default_host_matches_windows) @test(sake::guests drawbar::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (ウィンドウを探すだけ)
 fn reframable_in_place(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End> {
     let at = ctx.at();
-    if framed_off_screen(ctx, at, hwnd) || frame_redrawn(ctx, at, hwnd) {
+    if framed_off_screen(ctx, at, hwnd) || frame_redrawn(ctx, at, hwnd) || covers_screen(ctx, at, hwnd) {
         return Ok(());
     }
     framable(ctx, api, at, hwnd)
@@ -243,7 +255,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, done
 /// ウィンドウ。隠れたままなら guest/fullpop.golden の hide の後、見えてからなら guest/fulldraw.golden の bar の後)。
 ///
 /// # 契約
-/// - 拒む: メニューの行のあるウィンドウ、まだアイコンを尋ねていないウィンドウ、[`reframable_in_place`] の拒むウィンドウなら `End` (測っていない)
+/// - 拒む: メニューの行のあるウィンドウ、画面の全体にしたのでないのにまだアイコンを尋ねていないウィンドウ、[`reframable_in_place`] の拒むウィンドウなら `End` (測っていない)
 /// - 後: 枠を変える列 ([`frame_changed`]) を始め、終えたら WM_DWMNCRENDERINGCHANGED (0) を手続きへ送ってその答えを返す @test(sake::guests fullpop::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
@@ -251,7 +263,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, done
 /// 篩型で絞らない: ハンドルはどの値でも (ウィンドウを探すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Dispatcher) -> Result<Reply, End>)]
 pub(crate) fn rendering_lost(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, caller: Dispatcher) -> Result<Reply, End> {
-    if !ctx.dll().window(hwnd.0).is_some_and(|window| window.menu.is_none() && window.icons.asked()) {
+    if !ctx.dll().window(hwnd.0).is_some_and(|window| window.menu.is_none() && (window.icons.asked() || covers_screen(ctx, ctx.at(), hwnd.0))) {
         return Err(unsupported(api, User32Case::RenderingLostOtherWindow));
     }
     reframable_in_place(ctx, api, hwnd.0)?;
