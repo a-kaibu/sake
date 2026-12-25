@@ -16,7 +16,8 @@ use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_d3d9_core::d3d9::draw::Primitive;
-use sake_d3d9_core::common::indices::Width;
+use sake_d3d9_core::common::indices;
+use sake_raster::shading::indices::Width;
 use sake_d3d9_core::d3d9::indices::Chosen;
 
 /// E_FAIL。
@@ -101,7 +102,7 @@ pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, b
     };
     let outside = || unsupported(API, D3d9Case::DrawVertex);
     let indices = ctx.dll().index_buffer(API, bound)?;
-    let width = Width::from_format(indices.form).ok_or(state("インデックスのバッファの形式"))?;
+    let width = indices::width(indices.form).ok_or(state("インデックスのバッファの形式"))?;
     let skip = start.0.checked_mul(width.bytes()).ok_or_else(outside)?;
     let end = kind.vertices(count.0).and_then(|corners| corners.checked_mul(width.bytes())).and_then(|length| length.checked_add(skip));
     if end.is_none_or(|end| end > indices.length) {
@@ -135,7 +136,7 @@ pub(super) fn draw_indexed_primitive_up(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind
     if stride.0 == 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let Some(width) = Width::from_format(format.0) else {
+    let Some(width) = indices::width(format.0) else {
         return Ok(Reply::Return(FAIL));
     };
     let admitted = admitted(ctx.dll_mut(), API, this.0)?;

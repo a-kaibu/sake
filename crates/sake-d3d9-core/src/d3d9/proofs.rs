@@ -4,7 +4,8 @@
 use super::bits::{DepthFormat, clear_flags, full_chain, level_size, lock_part, lockable, single_control};
 use super::draw::Primitive;
 use super::state::{Key, Layout};
-use crate::common::indices::Width;
+use crate::common::indices::width;
+use sake_raster::shading::indices::Width;
 use crate::common::is_transform;
 use sake_raster::geom::Rect;
 
@@ -162,7 +163,7 @@ fn d3d9_primitive_corners() {
 #[kani::unwind(1)]
 fn d3d9_index_widths() {
     let format: u32 = kani::any();
-    match Width::from_format(format) {
+    match width(format) {
         Some(width) => assert!(matches!((format, width.bytes()), (101, 2) | (102, 4))),
         None => assert!(format != 101 && format != 102),
     }
