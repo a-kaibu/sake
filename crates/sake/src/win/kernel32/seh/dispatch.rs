@@ -83,6 +83,9 @@ impl Windows {
         {
             return Err(End::Unsupported(Unsupported::SharedUserData(exception)));
         }
+        if self.wide_watched(thread) {
+            return self.dispatch_wide(env, thread, exception);
+        }
         // x64 のコードの例外も、間にある 32 ビットの関数のハンドラには 32 ビットの形で配る。
         self.leave_wide(thread);
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;

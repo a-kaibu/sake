@@ -1,5 +1,6 @@
 //! IDirect3DVertexBuffer7 の生成・ロックと、頂点バッファからの描画。
 
+use sake_raster::fixed3d::fvf_stride;
 use sake_num::Clamped;
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, Flags, Index, ValueType};
@@ -11,7 +12,7 @@ use super::figures::{Figures, Reading, Topology};
 use sake_raster::soft3d::clip::Screen;
 use super::render::{Drawing, parse_vertices, remap_by_indices, render};
 use super::xyz::{XyzDrawArgs, draw_xyz_primitive, xyz_transform};
-use super::{d3d7_owner, device7, fvf_stride, vertex_buffer};
+use super::{d3d7_owner, device7, vertex_buffer};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;

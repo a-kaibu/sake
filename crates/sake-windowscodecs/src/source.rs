@@ -244,11 +244,11 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
 
 /// CopyPixels の置き場。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Buffer {
+pub(super) struct Buffer {
     /// 行の幅。
-    stride: u32,
+    pub(super) stride: u32,
     /// バイト数。
-    size: u32,
+    pub(super) size: u32,
 }
 
 impl Buffer {
@@ -259,7 +259,7 @@ impl Buffer {
     /// - 後: 全ての行が入る @kani(wic_buffers_hold_the_rows) @test(sake::guests wicedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (拒む)
-    fn holds(self, format: Format, extent: Size) -> Result<(), Refusal> {
+    pub(super) fn holds(self, format: Format, extent: Size) -> Result<(), Refusal> {
         let row = format.row_bytes(extent.width);
         rules::wide_enough(row, self.stride)?;
         rules::long_enough(row, self.stride, extent.height, self.size)
@@ -363,6 +363,30 @@ fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: 
     }
 }
 
+/// 詰めた一行を置き場の `at` に書く。`whole` でなければ、終わりのバイトの画素の無いビットは置き場のまま。
+///
+/// # 契約
+/// - 拒む: 読めないか書けなければ access violation の答え
+/// - 後: 行を書いた @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicguestconv::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va, &[u8], (Format, u32), bool) -> Result<(), Halt>)]
+pub(super) fn pasted(ctx: &mut Ctx<'_, '_, Windowscodecs>, at: Va, line: &[u8], (format, width): (Format, u32), whole: bool) -> Result<(), Halt> {
+    let kept = !sake_image::last_mask(format, width);
+    if whole || kept == 0 {
+        return write(ctx, at, line);
+    }
+    let row = row_len(format, width)?;
+    let [old] = read::<[u8; 1]>(ctx, Va::new(at.get().wrapping_add(u32::try_from(row.saturating_sub(1)).map_err(|_| state("行の長さ"))?)))?;
+    let mut line = line.to_vec();
+    if let Some(last) = line.last_mut() {
+        *last = (*last & !kept) | (old & kept);
+    }
+    write(ctx, at, &line)
+}
+
 /// [`copy_pixels`] の中身。
 ///
 /// # 契約
@@ -385,20 +409,9 @@ fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, buffer: Buf
     }
     let rows = rows(ctx, API, this, rect)?;
     let row = row_len(format, rect.size.width)?;
-    let kept = !sake_image::last_mask(format, rect.size.width);
     let mut at = out.get();
     for line in rows.bytes.chunks(row.max(1)) {
-        if rows.whole || kept == 0 {
-            write(ctx, Va::new(at), line)?;
-        } else {
-            // 終わりのバイトの、画素の無いビットは置き場のまま。
-            let mut line = line.to_vec();
-            let [old] = read::<[u8; 1]>(ctx, Va::new(at.wrapping_add(u32::try_from(row.saturating_sub(1)).map_err(|_| state("行の長さ"))?)))?;
-            if let Some(last) = line.last_mut() {
-                *last = (*last & !kept) | (old & kept);
-            }
-            write(ctx, Va::new(at), &line)?;
-        }
+        pasted(ctx, Va::new(at), line, (format, rect.size.width), rows.whole)?;
         at = at.wrapping_add(buffer.stride);
     }
     Ok(())

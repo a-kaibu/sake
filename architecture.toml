@@ -380,8 +380,19 @@ thread_locals = []
 process_globals = []
 
 [component.sake-ddraw]
-about = "葉の DLL の ddraw (DirectDraw と Direct3D 7 まで) と、Direct3D 8・9 と共通の決まり"
+about = "葉の DLL の ddraw (DirectDraw と Direct3D 7 まで) "
 dependencies = ["flux-rs", "kome", "libm", "sake", "sake-num", "sake-raster", "sake-save", "zerocopy", "sake-user32", "sake-gdi32"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-d3d9-core]
+about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save", "sake-tablegen"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -391,7 +402,7 @@ process_globals = []
 
 [component.sake-d3d9]
 about = "葉の DLL の d3d8 と d3d9 (Direct3D 8 と 9)"
-dependencies = ["flux-rs", "kome", "sake", "sake-ddraw", "sake-raster", "sake-shader", "sake-tablegen", "sake-save", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-d3d9-core", "sake-raster", "sake-shader", "sake-tablegen", "sake-save", "sake-user32", "sake-gdi32"]
 unsafe = false
 host_io = []
 io_paths = []

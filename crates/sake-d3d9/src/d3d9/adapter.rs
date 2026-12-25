@@ -2,9 +2,9 @@
 //!
 //! 表は guest/d3d9caps.golden と guest/d3d9init.golden から build/d3d9.rs が作る。表に無い問いは測っていないので `None`。
 
-use super::bits::X8R8G8B8;
-use sake_ddraw::d3d::Identifier;
-pub(super) use sake_ddraw::d3d::Answer;
+use sake_d3d9_core::d3d9::bits::X8R8G8B8;
+use sake_d3d9_core::common::Identifier;
+pub(super) use sake_d3d9_core::common::Answer;
 
 /// D3DCAPS9 の語の数。
 const CAPS: usize = 76;

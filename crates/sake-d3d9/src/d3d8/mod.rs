@@ -42,7 +42,7 @@ use sake_user32::desk::Desk;
 use sake_save::Save;
 use std::collections::BTreeMap;
 
-use sake_ddraw::d3d::{D3D_OK, INVALIDCALL, NOTFOUND};
+use sake_d3d9_core::common::{D3D_OK, INVALIDCALL, NOTFOUND};
 
 /// d3d8.dll の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]

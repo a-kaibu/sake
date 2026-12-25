@@ -3,7 +3,7 @@
 use sake_save::Save;
 use std::rc::Rc;
 
-use super::bits::{A8R8G8B8, X8R8G8B8, lock_part};
+use sake_d3d9_core::d3d9::bits::{A8R8G8B8, X8R8G8B8, lock_part};
 use super::texture::Place;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
