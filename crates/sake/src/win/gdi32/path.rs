@@ -1,13 +1,15 @@
-//! DC のパス (gdi32 の `BeginPath`・`EndPath`・`AbortPath`・`CloseFigure`・`GetPath`・`FlattenPath`・`SetMiterLimit`・
-//! `GetMiterLimit`, guest/gdipath.golden)。塗りと輪郭の関数は [`super::draw`] にある。
+//! DC のパス (gdi32 の `BeginPath`・`EndPath`・`AbortPath`・`CloseFigure`・`GetPath`・`FlattenPath`・`WidenPath`・
+//! `SetMiterLimit`・`GetMiterLimit`, guest/gdipath.golden と guest/widenpath.golden)。塗りと輪郭の関数は [`super::draw`] にある。
 //!
 //! 記録は [`super::draw`] の線と図形の関数と MoveToEx が足す。パスの持ち方は [`sake_raster::gdi::path`]。
 
 use sake_num::Clamped;
-use sake_raster::gdi::path::Bracket;
+use sake_raster::gdi::path::{Bracket, nearest};
+use sake_raster::gdi::wide::{Cap, Join, Nib};
 
 use super::api::dc_ref_of;
-use super::draw::{fill_path, path_to_region, select_clip_path, stroke_and_fill_path, stroke_path};
+use super::draw::{fill_path, geometric_nib, path_to_region, select_clip_path, stroke_and_fill_path, stroke_path};
+use super::pen::{PS_GEOMETRIC, PS_NULL};
 use super::{Gdi, Hgdi};
 use crate::end::End;
 use crate::guest::{Va, host_len};
@@ -20,13 +22,14 @@ use crate::win::error::WinError;
 use crate::win::{Reply, state};
 
 /// パスの関数。
-pub static APIS: [Api; 13] = [
+pub static APIS: [Api; 14] = [
     api!(Gdi32, "BeginPath", begin_path),
     api!(Gdi32, "EndPath", end_path),
     api!(Gdi32, "AbortPath", abort_path),
     api!(Gdi32, "CloseFigure", close_figure),
     api!(Gdi32, "GetPath", get_path),
     api!(Gdi32, "FlattenPath", flatten_path),
+    api!(Gdi32, "WidenPath", widen_path),
     api!(Gdi32, "SetMiterLimit", set_miter_limit),
     api!(Gdi32, "GetMiterLimit", get_miter_limit),
     api!(Gdi32, "StrokePath", stroke_path),
@@ -50,6 +53,13 @@ impl MiterLimit {
     /// - 後: あれば `limit` は 1 より小さくない @test(sake::guests gdipath::the_default_host_matches_windows)
     fn of(limit: f32) -> Option<MiterLimit> {
         if limit < 1.0 { None } else { Some(MiterLimit(limit.to_bits())) }
+    }
+}
+
+impl MiterLimit {
+    /// 限りの値。
+    pub(super) const fn value(self) -> f32 {
+        f32::from_bits(self.0)
     }
 }
 
@@ -110,10 +120,42 @@ fn flatten_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End>
     alter(ctx, "FlattenPath", dc, |path| path.finished_mut().map(sake_raster::gdi::path::Path::flatten).is_some())
 }
 
+/// GDI の WidenPath: できたパスを、選んだペンでなぞった跡の輪郭にする。
+///
+/// # 契約
+/// - 拒む: DC でないハンドルか、測っていないペンか、写像で伸びる太いペンなら `End`
+/// - 後: 太さの無い化粧のペンと PS_NULL は 1 画素の実線の丸いペンとしてなぞる。ExtCreatePen の化粧のペンか、できたパスが無ければ、最後のエラーもパスも変えずに FALSE @test(sake::guests widenpath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
+fn widen_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
+    const API: &str = "WidenPath";
+    if dc.0 == 0 {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+    }
+    let current = dc_ref_of(ctx.dll(), API, dc.0)?;
+    if current.path.finished().is_none() {
+        return Ok(Reply::Return(FALSE));
+    }
+    let nib = match ctx.dll().pen_on(current) {
+        Some(pen) if pen.style & 0xF != PS_NULL && (pen.width > 1 || pen.style & PS_GEOMETRIC != 0) => {
+            if current.place.map().shift().is_none() {
+                return Err(unsupported(API, Gdi32Case::MappedDrawing));
+            }
+            geometric_nib(API, current, pen.style, pen.width)?
+        }
+        Some(pen) if pen.ext => return Ok(Reply::Return(FALSE)),
+        _ => Nib::new(1, Cap::Round, Join::Round),
+    };
+    alter(ctx, API, dc, |path| path.finished_mut().map(|path| path.widen(&nib)).is_some())
+}
+
 /// GDI の GetPath: できたパスの点 (論理の座標) と型を書き、点の数を返す。
 ///
 /// # 契約
-/// - 拒む: NULL でも DC でもないハンドル、伸縮か世界の変換のある DC なら `End`
+/// - 拒む: NULL でも DC でもないハンドルか、写像を戻せない DC なら `End`
 /// - 後: `count` が 0 なら点の数だけを返す。できたパスが無い、`count` が点の数より小さい、書けない出力先なら -1 @test(sake::guests gdipath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点を書いた後で止まる
@@ -135,11 +177,17 @@ fn get_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, types, count): (Hdc, Va, Va
     if count.0.cast_signed() < 0 || host_len(count.0) < found.len() {
         return Ok(Reply::Return(NO_PATH));
     }
-    let shift = current.shift(API)?;
+    let map = current.place.map();
     let mut spots = Vec::new();
-    for &((x, y), _) in &found {
-        let (x, y) = shift.logical(x, y);
-        spots.extend([i32::clamped(x), i32::clamped(y)].into_iter().flat_map(i32::to_le_bytes));
+    for &(at, _) in &found {
+        let (x, y) = match map.shift() {
+            Some((across, down)) => {
+                let (x, y) = nearest(at);
+                (i32::clamped(x.saturating_sub(across)), i32::clamped(y.saturating_sub(down)))
+            }
+            None => map.fixed_to_logical(at).ok_or(unsupported(API, Gdi32Case::MappedDrawing))?,
+        };
+        spots.extend([x, y].into_iter().flat_map(i32::to_le_bytes));
     }
     let kinds: Vec<u8> = found.iter().map(|&(_, kind)| kind).collect();
     // 書けない出力先が一つでもあれば、どちらも書かない。

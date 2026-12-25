@@ -7,7 +7,7 @@ use crate::win::error::WinError;
 use crate::win::gdi32::Gdi;
 use crate::win::gdi32::dash::Phase;
 use sake_raster::gdi::arc::{Reach, Turn};
-use sake_raster::gdi::figure::{Figure, Segment, Slice, Spot};
+use sake_raster::gdi::figure::{Figure, Segment, Slice};
 
 /// 図形の行き先と、対角の二点の装置の座標を囲む箱 (二点はどの順でもよい)。DC が NULL なら FALSE、幅か高さが 0 なら何もせず TRUE が図形の答え。
 fn boxed(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, top, right, bottom): (Coord, Coord, Coord, Coord), place: impl FnOnce(&mut Ctx<'_, '_, Gdi>, &Sink) -> Result<Lay, End>) -> Result<Result<(Sink, Area), Reply>, End> {
@@ -48,15 +48,15 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
     };
     let target = canvas.target();
     let pen = pen_draw(ctx, API, canvas)?;
-    if pen.style & 0xF == 6 && let Some((width, _, _)) = wide_pen_spec(API, &pen)? {
-        draw_insideframe_rectangle(ctx, API, target, area, &pen, width)?;
+    if pen.style & 0xF == 6 && nib(API, target, &pen)?.is_some() {
+        draw_insideframe_rectangle(ctx, API, target, area, &pen)?;
         return Ok(Reply::Return(TRUE));
     }
     let frame = pen_frame(ctx, API, canvas)?;
     // 中は枠の内側だけ。PS_NULL では枠が無いので [l, r-1) × [t, b-1) まで広がる
     // (kikizake lines-32 の rect-nopen と random 系列で測定)。
     let brush = selected_brush(ctx, &target.dc)?;
-    let inset = i64::from(frame.is_some());
+    let inset = i64::from(frame.as_ref().is_some_and(|frame| frame.nib.is_none()));
     let inner = Area { left: area.left.saturating_add(inset), top: area.top.saturating_add(inset), right: area.right.saturating_sub(1), bottom: area.bottom.saturating_sub(1) };
     if !matches!(brush, Brush::Hollow) {
         fill_shape(ctx, API, target, inner, brush)?;
@@ -64,7 +64,7 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
     if let Some(pen) = frame {
         // 枠は角を結ぶ閉じた折れ線。線の規則 (終点を含まない) で、角は辺の始点として一度ずつ灯り、
         // 破線の位相もこの順に進む (kikizake lines の dash-rect)。
-        stroke(ctx, API, canvas, &pen, Phase::Framed, &path_spots(&figure.outline())?)?;
+        trace(ctx, API, canvas, &pen, Phase::Framed, &[figure])?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -88,7 +88,7 @@ fn arc_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, [left, top
 /// Arc・Chord・Pie の共通部。
 ///
 /// # 契約
-/// - 拒む: DC でない、太いペン、帯を読み書きできなければ `End`
+/// - 拒む: DC でない、[`shape_frame`] の拒むペン、帯を読み書きできなければ `End`
 /// - 後: 弧・弦・扇を描いて TRUE。記録の途中ならパスへ足して TRUE。NULL の DC なら FALSE @test(sake::guests gdiarc::the_default_host_matches_windows) @test(sake::guests gdipath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
@@ -103,14 +103,13 @@ fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corner
     match &sink {
         Sink::Path(tape) => tape.record(ctx, |path| path.add(Some(figure)))?,
         Sink::Canvas(canvas) => {
-            let frame = pen_frame(ctx, api, canvas)?;
-            let outline = figure.outline();
+            let frame = shape_frame(ctx, api, canvas)?;
             if figure.closed {
                 let brush = selected_brush(ctx, sink.dc())?;
-                fill_inside(ctx, api, canvas.target(), &outline, brush)?;
+                fill_inside(ctx, api, canvas.target(), &figure.outline(), brush)?;
             }
             if let Some(pen) = frame {
-                stroke(ctx, api, canvas, &pen, Phase::Framed, &path_spots(&outline)?)?;
+                trace(ctx, api, canvas, &pen, Phase::Framed, &[figure])?;
             }
         }
     }
@@ -142,7 +141,7 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
 ///
 /// # 契約
 /// - 前: `sink` は DC `dc` の行き先
-/// - 拒む: [`Sink::position`]・[`pen_frame`]・[`stroke`] の拒むもの
+/// - 拒む: [`Sink::position`]・[`shape_frame`]・[`trace`] の拒むもの
 /// - 後: 破線の位相は前の線に続く @test(sake::guests gdiarc::the_default_host_matches_windows) @test(sake::guests anglearc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 線の途中まで書いたところで止まる
@@ -153,9 +152,9 @@ fn follow(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, sink: &Sink, f
     match sink {
         Sink::Path(tape) => tape.extend(ctx, from, std::iter::once(Segment::Line(figure.start)).chain(figure.segments))?,
         Sink::Canvas(canvas) => {
-            if let Some(pen) = pen_frame(ctx, api, canvas)? {
-                let line: Vec<Spot> = std::iter::once(from).chain(figure.outline()).collect();
-                stroke(ctx, api, canvas, &pen, Phase::Onward, &path_spots(&line)?)?;
+            if let Some(pen) = shape_frame(ctx, api, canvas)? {
+                let line = Figure { start: from, segments: std::iter::once(Segment::Line(figure.start)).chain(figure.segments).collect(), closed: false };
+                trace(ctx, api, canvas, &pen, Phase::Onward, &[line])?;
             }
         }
     }
@@ -252,13 +251,12 @@ fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: 
         Sink::Path(tape) => tape.record(ctx, |path| path.add(figure))?,
         Sink::Canvas(canvas) => {
             let target = canvas.target();
-            let frame = pen_frame(ctx, api, canvas)?;
+            let frame = shape_frame(ctx, api, canvas)?;
             let brush = selected_brush(ctx, &target.dc)?;
             if let Some(pen) = frame {
                 if let Some(figure) = figure {
-                    let line = figure.outline();
-                    fill_inside(ctx, api, target, &line, brush)?;
-                    stroke(ctx, api, canvas, &pen, Phase::Afresh, &path_spots(&line)?)?;
+                    fill_inside(ctx, api, target, &figure.outline(), brush)?;
+                    trace(ctx, api, canvas, &pen, Phase::Afresh, &[figure])?;
                 }
             } else if let Some(pat) = pattern(ctx.dll(), api, brush, target)? {
                 for &part in inside(area).points().areas() {

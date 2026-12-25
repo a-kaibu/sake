@@ -4,6 +4,7 @@ use std::ops::Range;
 
 use super::figure::{Figure, Segment, Spot, whole};
 use super::region::Held;
+use super::wide::Nib;
 use super::{Rows, polygon, scan};
 use crate::division::floor_div;
 
@@ -57,6 +58,16 @@ impl Recording {
     }
 }
 
+/// 28.4 の装置の点に最も近い画素の点 (真ん中は大きい方)。
+///
+/// # 契約
+/// - 後: 28.4 の点を画素の 1/2 で切り上げたもの @test(points_round_to_the_nearest_pixel)
+#[must_use]
+pub fn nearest((x, y): (i32, i32)) -> (i64, i64) {
+    let near = |v: i32| floor_div(i64::from(v).saturating_add(8), 16);
+    (near(x), near(y))
+}
+
 /// 記録を終えたパス。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Path {
@@ -71,14 +82,10 @@ impl Path {
         &self.figures
     }
 
-    /// GetPath の点と型の番号。点は最も近い整数 (真ん中は大きい方) の装置の点。
-    ///
-    /// # 契約
-    /// - 後: 28.4 の点を画素の 1/2 で切り上げたもの @test(points_round_to_the_nearest_pixel)
+    /// GetPath の 28.4 の装置の点と型の番号。
     #[must_use]
-    pub fn points(&self) -> Vec<((i64, i64), u8)> {
-        let near = |v: i32| floor_div(i64::from(v).saturating_add(8), 16);
-        self.figures.iter().flat_map(Figure::points).map(|((x, y), kind)| ((near(x), near(y)), kind)).collect()
+    pub fn points(&self) -> Vec<((i32, i32), u8)> {
+        self.figures.iter().flat_map(Figure::points).collect()
     }
 
     /// 塗る図形: 輪郭の曲線を折れ線にして、どれも閉じたもの。輪郭が無ければ `None`。
@@ -101,6 +108,14 @@ impl Path {
         for figure in &mut self.figures {
             *figure = figure.flattened();
         }
+    }
+
+    /// 輪郭を `nib` でなぞった跡の輪郭にする (WidenPath)。どの輪も閉じた輪郭になる。
+    ///
+    /// # 契約
+    /// - 後: [`Nib::trace`] の輪の並び @test(widening_closes_every_loop)
+    pub fn widen(&mut self, nib: &Nib) {
+        self.figures = self.figures.iter().flat_map(|figure| nib.trace(figure)).filter_map(|spots| Figure::polyline(&spots, true)).collect();
     }
 }
 

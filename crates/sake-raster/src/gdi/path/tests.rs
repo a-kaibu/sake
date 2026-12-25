@@ -6,7 +6,12 @@ fn finished(record: impl FnOnce(&mut Recording)) -> Vec<((i64, i64), u8)> {
     bracket.begin();
     record(bracket.recording().unwrap());
     assert!(bracket.end());
-    bracket.finished().unwrap().points()
+    pixels(&bracket)
+}
+
+/// 画素の点へ丸めた、パスの点と型。
+fn pixels(bracket: &Bracket) -> Vec<((i64, i64), u8)> {
+    bracket.finished().unwrap().points().into_iter().map(|(at, kind)| (nearest(at), kind)).collect()
 }
 
 fn line(x: i64, y: i64) -> [Segment; 1] {
@@ -28,7 +33,7 @@ fn a_moved_position_starts_a_figure() {
     record.extend(whole((8, 7)), line(9, 9));
     bracket.lift();
     assert!(bracket.end());
-    assert_eq!(bracket.finished().unwrap().points(), [((2, 2), 6), ((3, 2), 2), ((3, 2), 6), ((4, 2), 2), ((6, 6), 6), ((7, 6), 2), ((8, 6), 2), ((8, 7), 6), ((9, 9), 2)]);
+    assert_eq!(pixels(&bracket), [((2, 2), 6), ((3, 2), 2), ((3, 2), 6), ((4, 2), 2), ((6, 6), 6), ((7, 6), 2), ((8, 6), 2), ((8, 7), 6), ((9, 9), 2)]);
 }
 
 #[test]

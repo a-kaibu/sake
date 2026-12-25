@@ -12,17 +12,17 @@ use crate::win::error::WinError;
 use crate::win::gdi32::Gdi;
 use crate::win::gdi32::dash::Phase;
 
-/// 最初の頂点から閉じる辺まで、loop の辺の画素を順に並べたもの。
-fn loop_spots(verts: &[(i64, i64)]) -> Result<Vec<(i64, i64)>, End> {
-    let closed: Vec<Spot> = verts.iter().chain(verts.first()).map(|&at| whole(at)).collect();
-    path_spots(&closed)
+/// 装置の点の loop の閉じた輪郭。頂点が無ければ `None`。
+fn ring(verts: &[(i64, i64)]) -> Option<Figure> {
+    let verts: Vec<Spot> = verts.iter().map(|&at| whole(at)).collect();
+    Figure::polyline(&verts, true)
 }
 
 /// loop の中を選んだブラシで一度に塗り、それぞれの辺を選んだペンで引く。
 ///
 /// # 契約
 /// - 前: `loops` の頂点は装置の座標、`canvas` は描ける面
-/// - 拒む: `pen_frame`・`pattern`・`stroke` の拒むものは `End`
+/// - 拒む: `pen_frame`・`pattern`・`trace` の拒むものは `End`
 /// - 後: 中空のブラシなら塗らず、PS_NULL なら辺を引かない。辺の破線は loop ごとに位相 0 から始まる @test(sake::guests gdipoly::the_default_host_matches_windows) @test(sake::guests gdidash::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
@@ -38,9 +38,8 @@ fn draw_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, lo
         fill_fixed_rows_pattern(ctx, target, &rows, &pat)?;
     }
     if let Some(pen) = frame {
-        for verts in loops {
-            stroke(ctx, api, canvas, &pen, Phase::Afresh, &loop_spots(verts)?)?;
-        }
+        let rings: Vec<Figure> = loops.iter().filter_map(|verts| ring(verts)).collect();
+        trace(ctx, api, canvas, &pen, Phase::Afresh, &rings)?;
     }
     Ok(())
 }
@@ -50,8 +49,7 @@ fn put_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, sink: &Sink, loops: 
     match sink {
         Sink::Path(tape) => tape.record(ctx, |path| {
             for verts in loops {
-                let verts: Vec<Spot> = verts.iter().copied().map(whole).collect();
-                path.add(Figure::polyline(&verts, true));
+                path.add(ring(verts));
             }
         }),
         Sink::Canvas(canvas) => draw_loops(ctx, api, canvas, loops),
@@ -85,7 +83,7 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
 ///
 /// # 契約
 /// - 前: `points` に POINT の並びが合計の数だけ、`counts` に多角形ごとの頂点の数が `npoly` だけゲストのメモリにある
-/// - 拒む: DC でない、読めない点か数、頂点が 2 つより少ない多角形、太いペン、色表が空の DIB、帯を読み書きできなければ `End`
+/// - 拒む: DC でない、読めない点か数、頂点が 2 つより少ない多角形、色表が空の DIB、帯を読み書きできなければ `End`
 /// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、`npoly` が 1 より少なければ FALSE @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx

@@ -463,6 +463,20 @@ impl Mapping {
     ///   GDI.XFORM.WORLDINV) @test(points_follow_the_measured_rounding)
     #[must_use]
     pub fn to_logical(&self, point: (i32, i32)) -> Option<(i32, i32)> {
+        self.inverse((single(point.0), single(point.1)))
+    }
+
+    /// 28.4 の装置の点の論理の点 (GetPath)。写像が戻せなければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 画素の点なら [`Mapping::to_logical`] と同じ @test(sixteenths_return_through_the_map) @test(sake::guests widenpath::the_default_host_matches_windows)
+    #[must_use]
+    pub fn fixed_to_logical(&self, point: (i32, i32)) -> Option<(i32, i32)> {
+        self.inverse((single(point.0) / 16.0, single(point.1) / 16.0))
+    }
+
+    /// 画素を単位にした装置の点の論理の点。
+    fn inverse(&self, (px, py): (f32, f32)) -> Option<(i32, i32)> {
         if self.worldly() {
             let [a, b, c, d, x, y] = self.device_matrix()?;
             let determinant = a * d - b * c;
@@ -471,7 +485,6 @@ impl Mapping {
             }
             let [e, f, g, h] = [d / determinant, -b / determinant, -c / determinant, a / determinant];
             let (left, top) = (-(x * e + y * g), -(x * f + y * h));
-            let (px, py) = (single(point.0), single(point.1));
             let axis = |value: f32, offset: f32| whole(f64::from(value).round() + f64::from(offset).round());
             return Some((axis(px * e + py * g, left), axis(px * f + py * h, top)));
         }
@@ -482,8 +495,8 @@ impl Mapping {
         let across = single(extent.0) / single(self.window_ext.0);
         let down = single(extent.1) / single(self.window_ext.1);
         let determinant = across * down;
-        let axis = |value: i32, inverse: f32, window: i32, viewport: i32| {
-            let scaled = f64::from(single(value) * inverse).round();
+        let axis = |value: f32, inverse: f32, window: i32, viewport: i32| {
+            let scaled = f64::from(value * inverse).round();
             // MM_ISOTROPIC は原点の分を倍精度で求める (GDI.MAP.ISOPOINTS)。
             let offset = if self.mode == Mode::Isotropic {
                 (f64::from(window) - f64::from(viewport) * f64::from(inverse)).round()
@@ -493,8 +506,8 @@ impl Mapping {
             whole(scaled + offset)
         };
         Some((
-            axis(point.0, down / determinant, self.window_org.0, self.viewport_org.0),
-            axis(point.1, across / determinant, self.window_org.1, self.viewport_org.1),
+            axis(px, down / determinant, self.window_org.0, self.viewport_org.0),
+            axis(py, across / determinant, self.window_org.1, self.viewport_org.1),
         ))
     }
 

@@ -9,6 +9,7 @@ pub mod polygon;
 pub mod region;
 pub mod round;
 pub mod scan;
+pub mod wide;
 
 /// 行の番号と、その行の左から並ぶ `[左, 右)` の区間。行は上から下へ並び、区間の無い行は入れない。
 pub type Rows = Vec<(i64, Vec<(i64, i64)>)>;
