@@ -174,10 +174,10 @@ pub fn fit<I: Copy + PartialEq, M>(parts: &[(View<I>, &Resource<M>)]) -> Option<
         sizes.push(((resource.shape, width, height), (layers, resource.samples)));
     }
     let views: Vec<View<I>> = parts.iter().map(|(view, _)| *view).collect();
-    let differs = |other: &dyn Fn(usize) -> bool| (1..sizes.len()).any(other);
-    Some(if differs(&|at| sizes.get(at).map(|(size, _)| size) != sizes.first().map(|(size, _)| size)) {
+    let mut pairs = sizes.iter().zip(sizes.iter().skip(1));
+    Some(if pairs.clone().any(|(one, other)| one.0 != other.0) {
         Fit::Sizes
-    } else if differs(&|at| sizes.get(at).map(|(_, layers)| layers) != sizes.first().map(|(_, layers)| layers)) {
+    } else if pairs.any(|(one, other)| one.1 != other.1) {
         Fit::Layers
     } else if views.iter().any(View::read_only) {
         Fit::ReadOnly
@@ -336,7 +336,13 @@ impl<I: Copy + Ord> Pipeline<I> {
     /// - 後: 口の順の並び @test(sake::guests d3d11swap::the_default_host_matches_windows)
     #[must_use]
     pub fn seeing<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F, resource: I) -> Vec<Slot> where I: 'a {
-        self.bound.iter().filter(|(_, id)| seen(**id).is_some_and(|view| view.resource == resource)).map(|(slot, _)| *slot).collect()
+        let mut found = Vec::new();
+        for (slot, id) in &self.bound {
+            if let Some(view) = seen(*id) && view.resource == resource {
+                found.push(*slot);
+            }
+        }
+        found
     }
 
     /// 見え方 `view` と重なる番を見る、`pick` の選んだ口。
@@ -344,7 +350,13 @@ impl<I: Copy + Ord> Pipeline<I> {
     /// # 契約
     /// - 後: 重なる見え方の口の並び @test(sake::guests d3d11use::the_default_host_matches_windows)
     fn overlapping<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F, view: &View<I>, pick: fn(Slot) -> bool) -> Vec<Slot> where I: 'a {
-        self.bound.iter().filter(|(slot, id)| pick(**slot) && seen(**id).is_some_and(|other| other.overlaps(view))).map(|(slot, _)| *slot).collect()
+        let mut found = Vec::new();
+        for (slot, id) in &self.bound {
+            if let Some(other) = seen(*id) && pick(*slot) && other.overlaps(view) {
+                found.push(*slot);
+            }
+        }
+        found
     }
 
     /// 見え方 `view` を、シェーダの資源の口に入れられるか。
