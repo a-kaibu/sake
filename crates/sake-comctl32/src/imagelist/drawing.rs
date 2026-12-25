@@ -23,7 +23,9 @@ use sake_gdi32::Hgdi;
 use sake_gdi32::draw::{Grain, Place, Share, Side, Stamp};
 use sake_gdi32::surface::{Depth, Rgb};
 
-use super::making::{CLR_NONE, frame, solid_width, tint, touch_corner, under};
+use sake_comctl32_core::layout::{bench_grown, frame, inside};
+use sake_comctl32_core::pixels::{CLR_NONE, TOP, speckled, under};
+use super::making::{solid_width, tint, touch_corner};
 use super::{Blend, List, list_of};
 
 /// 画像を描く関数。
@@ -48,8 +50,6 @@ const MASK: u32 = 0x10;
 const IMAGE: u32 = 0x20;
 /// 混ぜる色なしで色表を混ぜる色。
 const WHITE: Rgb = Rgb { red: 0xFF, green: 0xFF, blue: 0xFF };
-/// 画素の上の 8 ビット。
-const TOP: u32 = 0xFF00_0000;
 
 /// 描き方 (マスクを使うものは、そのビットマップ)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,21 +105,6 @@ struct Job {
     style: u32,
 }
 
-/// 枠の中の位置 (`x`, `y`) の画素 `image` (帯の外は `None`) に前の色 `fore` を混ぜた値。`veiled` はマスクが白い画素。
-///
-/// # 契約
-/// - 後: 帯の外は前の色 (上の 8 ビットは 0)。マスクが黒く、横と縦の和が偶数なら、上の 8 ビットは画像のままで前の色。他は画像のまま @kani(imagelist_speckled) @test(sake::guests imageextra::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置と画素はどの値でも (ビットを替えるだけ)
-pub(super) const fn speckled((x, y): (u32, u32), image: Option<u32>, veiled: bool, fore: Rgb) -> u32 {
-    let color = u32::from_le_bytes([fore.blue, fore.green, fore.red, 0]);
-    match image {
-        None => color,
-        Some(image) if !veiled && (x ^ y) & 1 == 0 => image & TOP | color,
-        Some(image) => image,
-    }
-}
-
 /// 描く画像のある所。
 #[derive(Clone, Copy, Debug)]
 struct Picture {
@@ -152,17 +137,6 @@ enum Made {
 /// 篩型で絞らない: 印はどの値でも (ビットを見るだけ)
 pub(super) const fn share_of(style: u32) -> Share {
     if style & BLEND == BLEND50 { Share::Half } else { Share::Quarter }
-}
-
-/// 大きさ `bench` の作業用のビットマップに大きさ `size` が入らず、作り直すときの新しい大きさ。
-///
-/// # 契約
-/// - 拒む: 幅も高さも `bench` 以下なら `None` (作り直さない)
-/// - 後: 他は `size` そのもの (前の大きさは囲まない) @kani(imagelist_bench_grown) @test(sake::guests imagework::the_default_host_matches_windows) @test(sake::guests imagestale::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-pub(super) const fn bench_grown(bench: (i32, i32), size: (i32, i32)) -> Option<(i32, i32)> {
-    if size.0 > bench.0 || size.1 > bench.1 { Some(size) } else { None }
 }
 
 /// 作業用のビットマップに大きさ `size` を入れ、作り直したかを返す。
@@ -224,17 +198,6 @@ pub(super) const fn blend_kept(blend: Option<Blend>, fore: u32, share: Share) ->
         None => CLR_NONE,
     };
     if fore == known { blend } else { Some(Blend { fore, share }) }
-}
-
-/// 帯の中の位置 `at` から始まる大きさ `size` の矩形の、帯の大きさ `strip` に入る部分の大きさ。
-///
-/// # 契約
-/// - 後: 幅と高さは 0 以上、頼まれた大きさ以下で、帯の右と下を超えない (頼まれた大きさが負なら 0) @kani(imagelist_inside) @test(sake::guests imageramp::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置と大きさはどの値でも (切り詰めるだけ)
-pub(super) fn inside(at: (i32, i32), size: (i32, i32), strip: (u32, u32)) -> (i32, i32) {
-    let left = |at: i32, length: i32, limit: u32| length.min(limit.saturating_sub_signed(at).min(i32::MAX.cast_unsigned()).cast_signed()).max(0);
-    (left(at.0, size.0, strip.0), left(at.1, size.1, strip.1))
 }
 
 /// 色表のある帯の画像 `job` を、色表を混ぜて新しいビットマップに描く。

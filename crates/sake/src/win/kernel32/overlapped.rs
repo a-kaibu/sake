@@ -588,7 +588,7 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, io: IoId) -> Result
 /// - 後: 先の語が `status`、次の語が `count` @test(sake::guests asyncio::the_default_host_matches_windows) @test(sake::guests x64overlap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ビットの組み立ては Flux で追えない (docs/flux.md)
-pub(super) fn words(word: Word, status: u32, count: u32) -> Vec<u8> {
+pub(in crate::win) fn words(word: Word, status: u32, count: u32) -> Vec<u8> {
     [status, count].into_iter().flat_map(|value| u64::from(value).to_le_bytes().into_iter().take(low_len(word))).collect()
 }
 

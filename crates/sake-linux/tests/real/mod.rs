@@ -39,7 +39,12 @@ pub(crate) fn watch(mut command: Command, owner: (u32, u32), environment: &[(&st
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    let identity = Identity { user: owner.0, group: owner.1, process: child.id(), parent: std::process::id() };
+    // (子はこのプロセスのグループとセッションを引き継ぐ)
+    let stat = std::fs::read_to_string("/proc/self/stat")?;
+    // (名前の欄は空白を含みうるので、閉じ括弧の後ろから数える: 状態・親・グループ・セッション)
+    let fields: Vec<&str> = stat.rsplit(')').next().ok_or("stat の形が違う")?.split_whitespace().collect();
+    let [_, _, group, session, ..] = fields[..] else { return Err("stat の欄が足りない".into()) };
+    let identity = Identity { user: owner.0, group: owner.1, process: child.id(), parent: std::process::id(), process_group: group.parse()?, session: session.parse()? };
     let mut stdin = child.stdin.take().ok_or("標準入力が無い")?;
     let output = std::thread::scope(|scope| {
         // 読まずに終わるゲストもあるので、書けなくてもよい。

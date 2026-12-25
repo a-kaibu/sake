@@ -4,47 +4,51 @@ use sake_save::Save;
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
 /// スタックに置いた記述。
 const AUTO: u16 = 0x1;
 /// 動かない場所に置いた記述。
-pub(super) const STATIC: u16 = 0x2;
+pub const STATIC: u16 = 0x2;
 /// 構造体の中の記述。
 const EMBEDDED: u16 = 0x4;
 /// 自分のものでない記述 (データも記述も放さない)。
-pub(super) const BORROWED: u16 = AUTO | STATIC | EMBEDDED;
+pub const BORROWED: u16 = AUTO | STATIC | EMBEDDED;
 /// 作り直せない配列。
-pub(super) const FIXED_SIZE: u16 = 0x10;
+pub const FIXED_SIZE: u16 = 0x10;
 /// 記述の前に IRecordInfo がある。
-pub(super) const RECORD: u16 = 0x20;
+pub const RECORD: u16 = 0x20;
 /// 記述の前に IID がある。
-pub(super) const HAVE_IID: u16 = 0x40;
+pub const HAVE_IID: u16 = 0x40;
 /// 記述の前に型がある。
-pub(super) const HAVE_VARTYPE: u16 = 0x80;
+pub const HAVE_VARTYPE: u16 = 0x80;
 const BSTR: u16 = 0x100;
 const UNKNOWN: u16 = 0x200;
 /// 要素が IDispatch。
-pub(super) const DISPATCH: u16 = 0x400;
+pub const DISPATCH: u16 = 0x400;
 const VARIANT: u16 = 0x800;
 /// データが記述と同じブロックにある。
-pub(super) const CREATE_VECTOR: u16 = 0x2000;
+pub const CREATE_VECTOR: u16 = 0x2000;
 /// 写しに残る旗。
 const COPIED: u16 = HAVE_VARTYPE | HAVE_IID | BSTR | UNKNOWN | DISPATCH | VARIANT;
 
 /// VT_DISPATCH。
-pub(super) const VT_DISPATCH: u16 = 9;
+pub const VT_DISPATCH: u16 = 9;
 /// VT_UNKNOWN。
-pub(super) const VT_UNKNOWN: u16 = 0xD;
+pub const VT_UNKNOWN: u16 = 0xD;
 /// VT_RECORD。
-pub(super) const VT_RECORD: u16 = 0x24;
+pub const VT_RECORD: u16 = 0x24;
 
 /// 一つの次元の範囲。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
-pub(super) struct Bound {
+pub struct Bound {
+    /// 要素の数。
     #[save(1)]
-    pub(super) count: u32,
+    pub count: u32,
+    /// 一番小さい添字。
     #[save(2)]
-    pub(super) low: i32,
+    pub low: i32,
 }
 
 impl Bound {
@@ -54,7 +58,8 @@ impl Bound {
     /// - 後: 数、下限の順の範囲 @kani(safearray_bounds_read_back)
     ///
     /// 篩型で絞らない: バイトはどの値でも (写すだけ)
-    pub(super) const fn from_bytes(bytes: [u8; 8]) -> Self {
+    #[must_use]
+    pub const fn from_bytes(bytes: [u8; 8]) -> Self {
         let [a, b, c, d, e, f, g, h] = bytes;
         Bound { count: u32::from_le_bytes([a, b, c, d]), low: i32::from_le_bytes([e, f, g, h]) }
     }
@@ -65,7 +70,8 @@ impl Bound {
     /// - 後: [`Bound::from_bytes`] の逆 @kani(safearray_bounds_read_back)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    pub(super) const fn to_bytes(self) -> [u8; 8] {
+    #[must_use]
+    pub const fn to_bytes(self) -> [u8; 8] {
         let ([a, b, c, d], [e, f, g, h]) = (self.count.to_le_bytes(), self.low.to_le_bytes());
         [a, b, c, d, e, f, g, h]
     }
@@ -77,7 +83,8 @@ impl Bound {
     /// - 後: 最後の要素の添字 (0 個なら下限の一つ前) @kani(safearray_upper_bound) @test(sake::guests sause::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    pub(super) fn upper(self) -> Option<i32> {
+    #[must_use]
+    pub fn upper(self) -> Option<i32> {
         i32::try_from(i64::from(self.low).saturating_add(i64::from(self.count)).saturating_sub(1)).ok()
     }
 
@@ -101,7 +108,8 @@ impl Bound {
 /// - 後: 1・2・4・8・16 バイトのどれかと、BSTR・IUnknown・IDispatch・VARIANT の旗 @kani(safearray_types) @test(sake::guests samake::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 型はどの値でも (決まった表を引くだけ)
-pub(super) const fn element(vartype: u16) -> Option<(u32, u16)> {
+#[must_use]
+pub const fn element(vartype: u16) -> Option<(u32, u16)> {
     Some(match vartype {
         0x10 | 0x11 => (1, 0),
         2 | 0xB | 0x12 => (2, 0),
@@ -118,7 +126,7 @@ pub(super) const fn element(vartype: u16) -> Option<(u32, u16)> {
 
 /// 要素の持つ、放すもの。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
-pub(crate) enum Owned {
+pub enum Owned {
     /// BSTR。
     #[save(1)]
     Text,
@@ -137,7 +145,8 @@ pub(crate) enum Owned {
 /// - 後: 旗のとおり @kani(safearray_owned) @test(sake::guests saown::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-pub(super) const fn owned(features: u16) -> Option<Owned> {
+#[must_use]
+pub const fn owned(features: u16) -> Option<Owned> {
     if features & BSTR != 0 {
         Some(Owned::Text)
     } else if features & (UNKNOWN | DISPATCH) != 0 {
@@ -155,7 +164,8 @@ pub(super) const fn owned(features: u16) -> Option<Owned> {
 /// - 後: 型・IID の旗と要素の旗だけが残り、置き場所の旗と作り直しの旗は消える @kani(safearray_owned) @test(sake::guests saown::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-pub(super) const fn copied(features: u16) -> u16 {
+#[must_use]
+pub const fn copied(features: u16) -> u16 {
     features & COPIED
 }
 
@@ -165,7 +175,8 @@ pub(super) const fn copied(features: u16) -> u16 {
 /// - 後: IDispatch と IUnknown は IID、VT_RECORD は IRecordInfo、他は型 @kani(safearray_types) @test(sake::guests samake::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 型はどの値でも (比べるだけ)
-pub(super) const fn hidden(vartype: u16) -> u16 {
+#[must_use]
+pub const fn hidden(vartype: u16) -> u16 {
     match vartype {
         VT_DISPATCH | VT_UNKNOWN => HAVE_IID,
         VT_RECORD => RECORD,
@@ -180,7 +191,8 @@ pub(super) const fn hidden(vartype: u16) -> u16 {
 /// - 後: IRecordInfo、IID (IDispatch の要素か IUnknown)、型の順に選ぶ @kani(safearray_types) @test(sake::guests sause::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗と語はどの値でも (ビットを見るだけ)
-pub(super) const fn vartype(features: u16, stored: u32) -> Option<u16> {
+#[must_use]
+pub const fn vartype(features: u16, stored: u32) -> Option<u16> {
     if features & RECORD != 0 {
         Some(VT_RECORD)
     } else if features & HAVE_IID != 0 {
@@ -200,7 +212,8 @@ pub(super) const fn vartype(features: u16, stored: u32) -> Option<u16> {
 /// - 後: 全ての数の積 @kani(safearray_sizes) @test(sake::guests samake::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (あふれを確かめて掛ける)
-pub(super) fn size(element: u32, bounds: &[Bound]) -> Option<u32> {
+#[must_use]
+pub fn size(element: u32, bounds: &[Bound]) -> Option<u32> {
     let mut bytes = element;
     for bound in bounds {
         bytes = bytes.checked_mul(bound.count)?;
@@ -215,7 +228,8 @@ pub(super) fn size(element: u32, bounds: &[Bound]) -> Option<u32> {
 /// - 後: 左の次元ほど細かく進む位置に `element` を掛けたもの (32 ビットで回る) @kani(safearray_places) @test(sake::guests sause::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 添字と大きさはどの値でも (範囲を確かめる)
-pub(super) fn place(element: u32, bounds: &[Bound], indices: &[i32]) -> Option<u32> {
+#[must_use]
+pub fn place(element: u32, bounds: &[Bound], indices: &[i32]) -> Option<u32> {
     let mut offset = 0u32;
     let mut stride = element;
     for (bound, index) in bounds.iter().rev().zip(indices) {
@@ -227,7 +241,7 @@ pub(super) fn place(element: u32, bounds: &[Bound], indices: &[i32]) -> Option<u
 
 /// 作り直しの進め方。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Redim {
+pub enum Redim {
     /// 範囲だけを書く。
     Keep,
     /// 新しいブロックへ移す。
@@ -242,7 +256,8 @@ pub(super) enum Redim {
 /// - 後: データが無ければ、元が 0 バイトのときだけ進み、`new` も 0 なら範囲だけ。記述と同じブロックのデータは、増えなければそのまま。他は移す @kani(safearray_redim_plans) @test(sake::guests sause::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-pub(super) const fn redim(vector: bool, data: bool, old: u32, new: u32) -> Redim {
+#[must_use]
+pub const fn redim(vector: bool, data: bool, old: u32, new: u32) -> Redim {
     if !data {
         return if old != 0 {
             Redim::Missing
