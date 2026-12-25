@@ -603,7 +603,7 @@ fn handle_in(api: &'static str, reply: Reply) -> Result<u32, End> {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも ([`target`] が確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<u32, End>)]
-pub(in crate::win) fn locked(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32) -> Result<u32, End> {
+pub fn locked(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32) -> Result<u32, End> {
     let Reply::Return(at) = lock(ctx, Family::Global, handle)? else { return Err(crate::win::state("GlobalLock の答え")) };
     Ok(at)
 }
@@ -618,7 +618,7 @@ pub(in crate::win) fn locked(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32) -> Re
 ///
 /// 篩型で絞らない: ハンドルはどの値でも ([`target`] が確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<(), End>)]
-pub(in crate::win) fn unlocked(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32) -> Result<(), End> {
+pub fn unlocked(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32) -> Result<(), End> {
     unlock(ctx, Family::Global, handle).map(|_| ())
 }
 

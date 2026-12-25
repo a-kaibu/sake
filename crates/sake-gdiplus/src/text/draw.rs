@@ -15,7 +15,7 @@ use sake::win::args::{DataLength, GpBrush, GpFont, GpFormat, GpGraphics};
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
 use sake_raster::division::floor_div;
-use sake::win::gdi32::text::letter::{ACROSS, FINE, POINT, Row, Sized, Stamp, plate};
+use sake_gdi32::text::letter::{ACROSS, FINE, POINT, Row, Sized, Stamp, plate};
 use crate::Gdiplus;
 use crate::brush::Brush;
 use crate::graphics::page::first_pixel;

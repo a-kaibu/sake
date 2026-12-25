@@ -12,6 +12,7 @@ description = "葉の DLL の oleaut32 (BSTR・VARIANT・SAFEARRAY・画像)"
 flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
+sake-gdi32.workspace = true
 sake-cpu.workspace = true
 sake-image.workspace = true
 sake-save.workspace = true

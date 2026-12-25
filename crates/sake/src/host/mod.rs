@@ -764,7 +764,8 @@ impl Shown {
     /// - 後: 長さの同じ物は変わらず、他は画素を切るか 0 を足したもの @test(a_hung_drawing_is_painted_when_read)
     ///
     /// 篩型で絞らない: 長さはどの値でも (合わせるだけ)
-    pub(crate) fn sized(self, bytes: usize) -> Self {
+    #[must_use]
+    pub fn sized(self, bytes: usize) -> Self {
         if self.bytes() == bytes {
             return self;
         }

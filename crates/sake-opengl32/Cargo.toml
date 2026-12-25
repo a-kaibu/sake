@@ -12,6 +12,7 @@ description = "葉の DLL の opengl32 (OpenGL 1.1 のソフトウェアの実�
 flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
+sake-gdi32.workspace = true
 sake-user32.workspace = true
 sake-cpu.workspace = true
 sake-gl.workspace = true

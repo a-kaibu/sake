@@ -4,7 +4,7 @@
 //! hbmMask だけで、hbmColor は NULL。色のカーソルは AND の面の hbmMask と、上の 8 ビットが 0 の 32 ビットの hbmColor。
 //! アルファを持つカーソル (guest/d3d8cursor.golden) の hbmColor は、画素のアルファも持つ。
 //! 呼ぶたびに別のビットマップで、消すのは呼び出し側。矢印 (IDC_ARROW) の色の面は Windows の絵なので大きさだけを持ち、
-//! 画素に触れる関数は gdi32 が止める ([`sake::win::gdi32::Bitmap::Artwork`])。
+//! 画素に触れる関数は gdi32 が止める ([`sake_gdi32::Bitmap::Artwork`])。
 
 use sake::win::args::Hicon;
 use super::User;
@@ -17,8 +17,8 @@ use sake::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::gdi32::packed::Pixels;
-use sake::win::gdi32::surface::Rgb;
+use sake_gdi32::packed::Pixels;
+use sake_gdi32::surface::Rgb;
 
 /// カーソルの面を読む関数。
 pub static APIS: [Api; 1] = [

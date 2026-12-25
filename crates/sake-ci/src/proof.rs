@@ -15,7 +15,7 @@ use crate::repo::{Repo, ends, including};
 pub struct Proof {
     /// crate の名前。
     pub package: String,
-    /// 完全な名前 (`win::gdi32::proofs::rop2`)。
+    /// 完全な名前 (`draw::proofs::rop2`)。
     pub name: String,
 }
 

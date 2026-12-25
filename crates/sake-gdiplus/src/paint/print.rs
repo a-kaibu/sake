@@ -17,7 +17,7 @@ use sake::win::api::unsupported;
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
 use sake::win::env::abi::{self, Batch};
-use sake::win::gdi32::text::letter::{Depth, Row};
+use sake_gdi32::text::letter::{Depth, Row};
 use crate::Gdiplus;
 use crate::graphics::Graphics;
 use crate::image::convert::premultiplied;

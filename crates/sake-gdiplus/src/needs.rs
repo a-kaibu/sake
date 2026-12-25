@@ -1,7 +1,7 @@
 //! gdiplus が他の DLL とプロセス全体に頼むこと。gdiplus の処理の関数が自分の状態 ([`super::Gdiplus`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
-use sake::win::gdi32::Gdi;
+use sake_gdi32::Gdi;
 use sake::end::End;
 use sake::guest::Va;
 use sake::host::HostPath;
@@ -11,8 +11,8 @@ use sake::win::ctx::Ctx;
 use sake::win::api::unsupported;
 use crate::cases::GdiplusCase;
 use sake::win::error::WinError;
-use sake::win::gdi32::text::sysface::{Face, FontFile};
-use sake::win::gdi32::{Hgdi, Object, api};
+use sake_gdi32::text::sysface::{Face, FontFile};
+use sake_gdi32::{Hgdi, Object, api};
 use sake::win::kernel32::folders::{Chars, Named, read_path_in};
 use sake::win::kernel32::heap;
 

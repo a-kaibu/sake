@@ -6,7 +6,7 @@ use super::super::{INVALID_PIXEL_FORMAT, Opengl32};
 use super::super::formats::{Aim, Answer, Target};
 use super::Seen;
 use sake::win::error::WinError;
-use sake::win::gdi32::Hgdi;
+use sake_gdi32::Hgdi;
 use sake::win::args::Hwnd;
 
 /// 描く先のどれか。

@@ -9,7 +9,7 @@ use proptest::prelude::*;
 
 use super::{Destruction, Next, Stage, Told, advance, start};
 use sake::end::End;
-use sake::win::gdi32::windowed::{Reach, WindowSurfaces};
+use sake_gdi32::windowed::{Reach, WindowSurfaces};
 use crate::api::{WM_DESTROY, WM_NCDESTROY, WM_UAHDESTROYWINDOW};
 use crate::child::WM_PARENTNOTIFY;
 use crate::seq::{Effect, Step};

@@ -19,8 +19,8 @@ use sake::win::args::{Coord, Extent, Flags, Hbrush, Hdc, Hicon, Index};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::gdi32::Hgdi;
-use sake::win::gdi32::surface::Rgb;
+use sake_gdi32::Hgdi;
+use sake_gdi32::surface::Rgb;
 
 #[cfg(kani)]
 mod proofs;

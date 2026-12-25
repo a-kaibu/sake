@@ -1,0 +1,109 @@
+//! 多角形: 辺の表による走査の塗り、Polygon・PolyPolygon。
+
+use sake_num::Clamped;
+use sake::guest::Va;
+use sake::win::args::{DataLength, Hdc, Number};
+use crate::cases::Gdi32Case;
+use sake_raster::gdi::figure::{Figure, Spot};
+
+use super::*;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use crate::Gdi;
+use crate::dash::Phase;
+
+/// loop の中を選んだブラシで一度に塗り、それぞれの辺を選んだペンで引く。
+///
+/// # 契約
+/// - 前: `loops` の頂点は 28.4 の装置の座標、`canvas` は描ける面
+/// - 拒む: `pen_frame`・`pattern`・`trace` の拒むものは `End`
+/// - 後: 中空のブラシなら塗らず、PS_NULL なら辺を引かない。辺の破線は loop ごとに位相 0 から始まる @test(sake::guests gdipoly::the_default_host_matches_windows) @test(sake::guests gdidash::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (描く先は呼び出し側が確かめた)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, &[Vec<Spot>]) -> Result<(), End>)]
+fn draw_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, loops: &[Vec<Spot>]) -> Result<(), End> {
+    let target = canvas.target();
+    let frame = pen_frame(ctx, api, canvas)?;
+    let rows = scan::polygon_rows(loops, target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
+    let rings: Vec<Figure> = loops.iter().filter_map(|verts| Figure::polyline(verts, true)).collect();
+    enclose(ctx, api, canvas, frame.as_ref(), Phase::Afresh, &rings, &rows)
+}
+
+/// 28.4 の装置の座標の loop を、記録の途中ならパスの閉じた図形にし、他では描く。
+fn put_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, sink: &Sink, loops: &[Vec<Spot>]) -> Result<(), End> {
+    match sink {
+        Sink::Path(tape) => tape.record(ctx, |path| {
+            for verts in loops {
+                path.add(Figure::polyline(verts, true));
+            }
+        }),
+        Sink::Canvas(canvas) => draw_loops(ctx, api, canvas, loops),
+    }
+}
+
+/// GDI の Polygon: 多角形の中をブラシで塗り、辺をペンで引く。
+///
+/// 実機で測った規則 (guest/gdipoly.golden):
+/// - 走査線は整数の y で、辺との交点を集めて対にし、ceil(lo)≦x<ceil(hi) を塗る。
+/// - 辺は線の規則 (終点を含まない) で引く。閉じる辺も引く。
+/// - 頂点が 2 つより少なければ FALSE。DC が NULL なら FALSE。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength)) -> Result<Reply, End>)]
+pub(crate) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, DataLength)) -> Result<Reply, End> {
+    const API: &str = "Polygon";
+    if dc.0 == 0 {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+    }
+    if let Some(reply) = too_few(ctx, count, 2)? {
+        return Ok(reply);
+    }
+    let sink = sink(ctx, API, dc)?;
+    // 読めない点の列はエラーを変えずに FALSE (guest/gdibadptr.golden の poly)。
+    let Some(verts) = read_readable_points(ctx, &sink.plane(API)?, points.get(), count.0)? else { return Ok(Reply::Return(FALSE)) };
+    put_loops(ctx, API, &sink, &[verts])?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// GDI の PolyPolygon: 複数の多角形を1度に塗り辺を引く。走査は全ての辺を集めて行う (重なりも偶奇か向きの数)。
+///
+/// # 契約
+/// - 前: `points` に POINT の並びが合計の数だけ、`counts` に多角形ごとの頂点の数が `npoly` だけゲストのメモリにある
+/// - 拒む: DC でない、読めない点か数、頂点が 2 つより少ない多角形、色表が空の DIB、帯を読み書きできなければ `End`
+/// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、`npoly` が 1 より少なければ FALSE @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Number)) -> Result<Reply, End>)]
+pub(crate) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, npoly): (Hdc, Va, Va, Number)) -> Result<Reply, End> {
+    const API: &str = "PolyPolygon";
+    if dc.0 == 0 || npoly.0 < 1 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let sink = sink(ctx, API, dc)?;
+    // 多角形ごとの頂点の数を読む。
+    let mut ns = Vec::new();
+    let mut total = 0u32;
+    for i in 0..npoly.0 {
+        let addr = counts.checked_add(i.checked_mul(4).ok_or(state("数の場所"))?).ok_or(state("数の場所"))?;
+        let bytes = abi::read_vec(ctx.core().process, ctx.env(), addr, 4).or_unsupported(API, Gdi32Case::UnreadableCount)?;
+        let n = u32::from_le_bytes(<[u8; 4]>::try_from(bytes.as_slice()).map_err(|_| unsupported(API, Gdi32Case::UnreadableCount))?);
+        if n < 2 {
+            return Err(unsupported(API, Gdi32Case::PolygonUnderTwoVertices));
+        }
+        total = total.checked_add(n).ok_or(unsupported(API, Gdi32Case::TooManyVertices))?;
+        ns.push(n);
+    }
+    let all = read_points(ctx, API, &sink.plane(API)?, points.get(), total)?;
+    // loop に分ける。
+    let mut loops: Vec<Vec<Spot>> = Vec::new();
+    let mut at = 0usize;
+    for n in &ns {
+        let len = usize::clamped(*n);
+        loops.push(all.iter().skip(at).take(len).copied().collect());
+        at = at.saturating_add(len);
+    }
+    put_loops(ctx, API, &sink, &loops)?;
+    Ok(Reply::Return(TRUE))
+}

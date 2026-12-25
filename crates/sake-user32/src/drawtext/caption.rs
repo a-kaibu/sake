@@ -17,9 +17,9 @@ use sake::win::api::{read_rect_16, unsupported};
 use sake::win::args::{DataLength, Flags, Hdc};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::Hgdi;
-use sake::win::gdi32::look::{Op, Smoothing};
-use sake::win::gdi32::surface::{Area, Rgb};
+use sake_gdi32::Hgdi;
+use sake_gdi32::look::{Op, Smoothing};
+use sake_gdi32::surface::{Area, Rgb};
 use sake::win::kernel32::codepage;
 
 /// 関数の名前。

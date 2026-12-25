@@ -3,9 +3,9 @@
 use super::{Blend, FIRST_LIST, Kind, LIST_STEP, Opening, Part, Strip, after, cell, chunk, next_list, opening};
 use super::drawing::{Way, bench_grown, blend_kept, inside, share_of, speckled, way_of};
 use super::making::{CLR_NONE, capacities, expanse, frame, room, shape_of, under};
-use sake::win::gdi32::Hgdi;
-use sake::win::gdi32::draw::{Grain, Share};
-use sake::win::gdi32::surface::{Depth, Rgb};
+use sake_gdi32::Hgdi;
+use sake_gdi32::draw::{Grain, Share};
+use sake_gdi32::surface::{Depth, Rgb};
 
 /// 任意の 28 バイトの見出しで、目印と版の違うものだけを断り、測った三つの印と 0 でない大きさのものだけを欄の値で受けること。
 #[kani::proof]

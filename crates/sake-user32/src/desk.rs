@@ -13,7 +13,7 @@ use sake::host::InputEvent;
 use sake::run::{FontList, MachineFont, Options};
 use sake::win::api::Dll;
 use sake::win::ctx::{Borrowed, DllState, Holds, Within};
-use sake::win::gdi32::{self, Gdi};
+use sake_gdi32::Gdi;
 use sake::win::gui::{Beneath, Gui};
 use sake::win::leaf::Loans;
 use sake::win::{Core, Env, Windows};
@@ -41,7 +41,7 @@ struct Locals {
     #[save(1)]
     user: super::Local,
     #[save(2)]
-    gdi: gdi32::Local,
+    gdi: sake_gdi32::Local,
 }
 
 impl Desk {
@@ -114,7 +114,7 @@ impl Gui for Desk {
         if self.current == Some(process) {
             self.current = None;
             self.user.local = super::Local::default();
-            self.gdi.local = gdi32::Local::default();
+            self.gdi.local = sake_gdi32::Local::default();
         }
     }
 

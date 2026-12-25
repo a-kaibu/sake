@@ -43,7 +43,7 @@ use super::{Hwnd, input};
 use super::control::OwnControl;
 use sake::end::End;
 use sake::win::api::unsupported;
-use sake::win::gdi32::Hgdi;
+use sake_gdi32::Hgdi;
 use sake::win::{Reply, state};
 
 /// WM_SETFOCUS。
@@ -451,7 +451,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             if ctx.dll().window(hwnd.0).is_some() {
                 let area = window_bounds(ctx, hwnd)?;
                 let side = |length: i64| i32::try_from(length).map_err(|_| state("クライアントの長さが 32 ビットに収まらない"));
-                super::needs::erase_background(ctx, dc, sake::win::gdi32::ClassBrush::Handle(result), side(area.right)?, side(area.bottom)?)?;
+                super::needs::erase_background(ctx, dc, sake_gdi32::ClassBrush::Handle(result), side(area.right)?, side(area.bottom)?)?;
             }
         }
         Check::Measured(list) => super::derived::list::measured(ctx, list, first.ok_or(state("MEASUREITEMSTRUCT"))?)?,

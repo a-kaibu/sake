@@ -1,6 +1,6 @@
 //! 視覚スタイルのチェック (BP_CHECKBOX)の、状態ごとの絵 (日本語版 Windows 808 の guest/themebtn.ja-golden の黒い地の画素)。
 
-use sake::win::gdi32::sprite::Sprite;
+use sake_gdi32::sprite::Sprite;
 
 /// 状態 1 から順の絵。
 pub(super) const CHECK: [Sprite; 12] = [

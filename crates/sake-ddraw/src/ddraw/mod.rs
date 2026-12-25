@@ -483,7 +483,7 @@ pub(crate) struct Surface {
     pub(crate) chain: Chain,
     /// GetDC が返した DC (開いていれば)。
     #[save(16)]
-    pub(crate) dc: Option<sake::win::gdi32::Lent>,
+    pub(crate) dc: Option<sake_gdi32::Lent>,
     /// 参照を一つ持つ IDirect3D7。DirectDrawCreateEx の DirectDraw から作ったテクスチャの面だけが持つ (guest/ddowner.golden)。
     #[save(17)]
     pub(crate) d3d7: Option<u32>,

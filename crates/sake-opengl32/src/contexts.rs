@@ -14,7 +14,7 @@ use sake::win::args::{GlBits};
 use crate::cases::Opengl32Case;
 use sake::win::ctx::{Ctx, FromArg};
 use sake::win::error::WinError;
-use sake::win::gdi32::Hgdi;
+use sake_gdi32::Hgdi;
 
 use super::formats::{Aim, Answer, Target};
 use super::{INVALID_PIXEL_FORMAT, Opengl32, needs};

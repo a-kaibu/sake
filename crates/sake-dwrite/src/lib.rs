@@ -47,7 +47,7 @@ mod textlayout;
 mod typeset;
 pub mod vtables;
 
-use sake::win::gdi32::Gdi;
+use sake_gdi32::Gdi;
 use sake_save::Save;
 use sake::win::leaf::Continues;
 use sake::win::Reply;

@@ -3,7 +3,7 @@
 //! ゲストのメモリ・他の DLL・ホストは知らない。返した [`Turn`] を実行するのは [`super`] だけなので、試験はゲストの手続きの代わりをして、
 //! 送るメッセージの間に好きなことができる ([`tests`])。
 
-use sake::win::gdi32::windowed::WindowSurfaces;
+use sake_gdi32::windowed::WindowSurfaces;
 use kome::ThreadId;
 
 use super::Life;

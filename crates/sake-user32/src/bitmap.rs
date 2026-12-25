@@ -2,7 +2,7 @@
 //!
 //! Windows 実機 (英語版 Windows の guest/loadbitmap.golden、資源は guest/loadbitmap.rc) で測った規則:
 //! - RT_BITMAP の番号か名前 (大文字と小文字を区別しない) で引き、在れば中身の詰めた DIB を画面と同じ 32 ビットの装置の
-//!   ビットマップにして返す (画素の読み方は [`sake::win::gdi32::packed`])。最後のエラーは変えない。
+//!   ビットマップにして返す (画素の読み方は [`sake_gdi32::packed`])。最後のエラーは変えない。
 //! - 無い番号と名前は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。
 //! - 上から下の DIB (負の高さ) は NULL で、最後のエラーは変えない。
 
@@ -13,8 +13,8 @@ use crate::User;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, unsupported};
 use sake::win::error::WinError;
-use sake::win::gdi32::packed::{self, Header, Pixels};
-use sake::win::gdi32::surface::Rgb;
+use sake_gdi32::packed::{self, Header, Pixels};
+use sake_gdi32::surface::Rgb;
 use sake::win::Reply;
 use sake::end::End;
 use sake::guest::{Va, host_len};

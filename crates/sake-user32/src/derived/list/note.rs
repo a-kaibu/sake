@@ -4,7 +4,7 @@ use sake_save::Save;
 use sake::end::End;
 use sake::guest::le_bytes;
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::Hgdi;
+use sake_gdi32::Hgdi;
 use sake::win::state;
 use crate::User;
 use super::{Items, change, fits, unmeasured};

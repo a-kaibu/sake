@@ -3,7 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake::win::gdi32::windowed::{Reach, WindowSurfaces};
+use sake_gdi32::windowed::{Reach, WindowSurfaces};
 use super::api::{OTHER_APP_WINDOW, SWP_SHOW, SWP_SHOWN, WM_ERASEBKGND, WM_NCPAINT, WM_SHOWWINDOW};
 use super::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, point_lparam};
 use sake::end::End;

@@ -25,8 +25,8 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::ole32::com::{Counted, Interface, S_OK, Slot, com_out};
 use sake::win::error::WinError;
-use sake::win::gdi32::Hgdi;
-use sake::win::gdi32::surface::{Depth, Layout};
+use sake_gdi32::Hgdi;
+use sake_gdi32::surface::{Depth, Layout};
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
 use crate::Oleaut32;
@@ -313,7 +313,7 @@ fn placement(picture: &Picture, [x, y, cx, cy, src_x, src_y, src_cx, src_cy]: [i
 }
 
 /// # 契約
-/// - 拒む: 絵でない、NULL でない prcWBounds (メタファイルの DC)、`placement` の拒む形、[`sake::win::gdi32::draw_bitmap`] の拒むものは `End`
+/// - 拒む: 絵でない、NULL でない prcWBounds (メタファイルの DC)、`placement` の拒む形、[`sake_gdi32::draw_bitmap`] の拒むものは `End`
 /// - 後: 絵を DC へそのまま写して S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写す途中で止まる

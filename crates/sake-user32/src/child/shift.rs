@@ -8,7 +8,7 @@ use sake::end::End;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
-use sake::win::gdi32::regions::{Mode, combine_scanline};
+use sake_gdi32::regions::{Mode, combine_scanline};
 use sake::win::state;
 use super::super::family;
 use super::super::grow::area;

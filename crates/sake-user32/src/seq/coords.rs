@@ -10,9 +10,9 @@ use crate::{Hwnd, User};
 /// - 拒む: ウィンドウが無ければ `End`
 /// - 後: クライアントの全体 (クライアントの座標)
 /// - 失敗: 何も変えない
-pub(crate) fn window_bounds(ctx: &sake::win::ctx::Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<sake::win::gdi32::surface::Area, End> {
+pub(crate) fn window_bounds(ctx: &sake::win::ctx::Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<sake_gdi32::surface::Area, End> {
     let (width, height) = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client().size();
-    Ok(sake::win::gdi32::surface::Area::at(0, 0, i64::from(width), i64::from(height)))
+    Ok(sake_gdi32::surface::Area::at(0, 0, i64::from(width), i64::from(height)))
 }
 
 /// WM_PAINT を送るウィンドウか: 見えていて、更新の領域がある。

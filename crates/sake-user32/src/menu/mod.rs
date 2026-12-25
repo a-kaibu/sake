@@ -52,7 +52,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, At, unsupported};
 use sake::win::error::WinError;
-use sake::win::gdi32::Hgdi;
+use sake_gdi32::Hgdi;
 use sake::win::{Reply, access_violation};
 
 /// メニューの関数。

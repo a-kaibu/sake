@@ -20,8 +20,8 @@ use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::regions::{Mode, combine_scanline};
-use sake::win::gdi32::surface::{Area, Region};
+use sake_gdi32::regions::{Mode, combine_scanline};
+use sake_gdi32::surface::{Area, Region};
 use sake::win::{Reply, state};
 
 use super::defproc::WM_ERASEBKGND;

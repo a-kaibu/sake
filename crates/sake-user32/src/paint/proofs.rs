@@ -45,7 +45,7 @@ fn user_end_paint() {
         _ => DcKind::Own,
     };
     let given = if kani::any() { Some((own, kind)) } else { None };
-    let got = ended(sake::win::gdi32::Hgdi(dc), given, released);
+    let got = ended(sake_gdi32::Hgdi(dc), given, released);
     let mine = given.is_some() && own;
     assert_eq!(got == Ended::Release, mine && kind != DcKind::Own);
     assert_eq!(got == Ended::Keep, mine && kind == DcKind::Own);

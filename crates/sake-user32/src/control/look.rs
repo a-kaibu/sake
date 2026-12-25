@@ -1,5 +1,5 @@
 //! コントロールの絵: 種類・大きさ・状態・文字の寸法から、描くもの ([`Op`]) の並びを決める。描くのは gdi32 の
-//! [`sake::win::gdi32::look`]。
+//! [`sake_gdi32::look`]。
 //!
 //! Windows 実機 (guest/dxmenu.golden・guest/ctlpaint.golden の pixels、視覚の様式の無いコントロール) の形:
 //! - 押しボタン: 外の縁は上と左が COLOR_3DHILIGHT・下と右が COLOR_3DDKSHADOW、内の縁は COLOR_3DLIGHT と COLOR_3DSHADOW。押している間は
@@ -11,7 +11,7 @@
 //!   使えないボタンの文字は、フォントの品質によらず白黒の画素。フォーカスの点線は、COLOR_3DFACE との排他的論理和。
 //! - 組の枠: 文字の高さの半分から下の、刻んだ線の矩形。文字は左から 9 で、その左右 2 までは線を消す。
 //! - コンボボックス: 沈んだ縁 (2) の内をブラシで塗り、右に 17 の幅の浮いたボタンと下向きの三角 ([`arrow_of`])。
-//! - Edit: 文字の左に、フォントの余白 ([`sake::win::gdi32::Gdi::edit_margin`])。
+//! - Edit: 文字の左に、フォントの余白 ([`sake_gdi32::Gdi::edit_margin`])。
 //!
 //! Windows 実機 (guest/dlgstart.golden の pixels) の形:
 //! - 選んだ文字は、文字の幅より 1 だけ広い COLOR_HIGHLIGHT の上の COLOR_HIGHLIGHTTEXT。キャレットは選択の終わりの、幅 1・行の高さの反転。
@@ -20,9 +20,9 @@
 
 use core::num::NonZeroU64;
 
-use sake::win::gdi32::Hgdi;
-use sake::win::gdi32::look::{Op, Smoothing, TextSize, edges};
-use sake::win::gdi32::surface::{Area, Rgb};
+use sake_gdi32::Hgdi;
+use sake_gdi32::look::{Op, Smoothing, TextSize, edges};
+use sake_gdi32::surface::{Area, Rgb};
 use crate::syscolor::{Color, rgb};
 
 use super::SM_CXVSCROLL;

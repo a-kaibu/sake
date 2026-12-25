@@ -3,7 +3,7 @@
 
 use self::common::{hosted, kept, passes};
 use sake::end::{End, Unsupported};
-use sake::win::cases::Gdi32Case;
+use sake_gdi32::cases::Gdi32Case;
 use sake_testkit::ne::{Program, Word};
 
 #[path = "common/win16.rs"]

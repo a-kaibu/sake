@@ -20,7 +20,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{EnumNumber, Flags, GpFamily, GpFont, GpGraphics, Hdc};
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::text::sysface::Face;
+use sake_gdi32::text::sysface::Face;
 use crate::Gdiplus;
 use crate::font::cells::Cells;
 use crate::font::collection::give_handle;

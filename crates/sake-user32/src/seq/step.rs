@@ -2,7 +2,7 @@
 
 use sake_save::Save;
 use super::{Effect, Send};
-use sake::win::gdi32::Hgdi;
+use sake_gdi32::Hgdi;
 use sake::win::args::Hwnd;
 use crate::retrieve::Retrieve;
 

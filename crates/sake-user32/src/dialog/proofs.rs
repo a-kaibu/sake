@@ -83,8 +83,8 @@ fn user_dialog_end_value() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_dialog_font_case() {
-    use sake::win::gdi32::text::font::BaseUnitsError;
-    use sake::win::gdi32::text::system::SystemError;
+    use sake_gdi32::text::font::BaseUnitsError;
+    use sake_gdi32::text::system::SystemError;
     let system = match kani::any::<u8>() % 4 {
         0 => SystemError::NoFace,
         1 => SystemError::Unsized,

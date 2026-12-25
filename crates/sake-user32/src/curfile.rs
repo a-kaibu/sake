@@ -17,7 +17,7 @@ use sake::win::api::{Dll, Api, unsupported};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::gdi32::surface::Depth;
+use sake_gdi32::surface::Depth;
 use sake::win::kernel32::file::{Started, Unstarted};
 use sake::win::{Answered, Pending, Reply, Whole, state};
 

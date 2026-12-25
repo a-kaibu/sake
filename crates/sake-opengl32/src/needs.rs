@@ -1,7 +1,7 @@
 //! opengl32 が他の DLL とプロセス全体に頼むこと。opengl32 の処理の関数が自分の状態 ([`super::Opengl32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
-use sake::win::gdi32::Gdi;
+use sake_gdi32::Gdi;
 use core::ops::Range;
 
 use sake_gl::format::Format;
@@ -13,8 +13,8 @@ use sake::end::End;
 use sake::guest::{PageLen, Va};
 use sake::win::abi::{Guest, write_bytes};
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::surface::Depth;
-use sake::win::gdi32::{Hgdi, Surface, draw};
+use sake_gdi32::surface::Depth;
+use sake_gdi32::{Hgdi, Surface, draw};
 use sake::win::kernel32::vm::Origin;
 use sake::win::state;
 use sake_user32::desk::Desk;
@@ -41,7 +41,7 @@ pub(super) fn aim(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi) -> Aim {
         Surface::Screen => Aim::Live { target: Target::Screen, depth: 32, size: screen_size(desk) },
         Surface::Bitmap(bitmap) => {
             let depth = desk.gdi.dib_of(held).map_or(1, |dib| u32::from(dib.layout.depth().bits()));
-            Aim::Live { target: Target::Memory(dc), depth, size: desk.gdi.bitmap(bitmap).map_or((1, 1), sake::win::gdi32::Bitmap::size) }
+            Aim::Live { target: Target::Memory(dc), depth, size: desk.gdi.bitmap(bitmap).map_or((1, 1), sake_gdi32::Bitmap::size) }
         }
     }
 }

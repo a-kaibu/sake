@@ -59,7 +59,7 @@ use self::end::end_dialog;
 use self::owner::Opening;
 use super::{Family, Hwnd, Life, Rect, Role, Window};
 use self::template::{Name, Template};
-use sake::win::gdi32::text::font::BaseUnitsError;
+use sake_gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
 pub static APIS: [Api; 3] = [

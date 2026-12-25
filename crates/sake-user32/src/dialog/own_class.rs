@@ -10,7 +10,7 @@ use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Lparam, MessageNumber, Wparam};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::Hgdi;
+use sake_gdi32::Hgdi;
 use crate::User;
 use sake::win::Reply;
 use super::super::control::{WM_GETDLGCODE, WM_GETFONT};

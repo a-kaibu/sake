@@ -508,7 +508,7 @@ fn destroy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32) -> Result
         Kind::Device(device) => {
             let Device { d3d, faces, screen_dc, .. } = *device;
             if let Some(dc) = screen_dc {
-                super::needs::drop_screen_dc(ctx, sake::win::gdi32::Hgdi(dc));
+                super::needs::drop_screen_dc(ctx, sake_gdi32::Hgdi(dc));
             }
             for at in faces.others().into_iter().chain(d3d.all()).flatten() {
                 forget(ctx, at)?;

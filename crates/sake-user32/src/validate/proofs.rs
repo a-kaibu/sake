@@ -1,7 +1,7 @@
 //! 逆さの矩形の、任意の座標についての性質。
 
 use super::{shifted, upright};
-use sake::win::gdi32::surface::Area;
+use sake_gdi32::surface::Area;
 use crate::Rect;
 
 /// 任意の矩形: 辺を入れ替えた範囲はいつも正しい向きで、端は元の座標のまま。向きの正しい矩形は変わらない。

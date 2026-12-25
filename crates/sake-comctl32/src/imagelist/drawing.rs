@@ -19,9 +19,9 @@ use sake::win::args::{Color, Coord, Extent, Flags, Hdc, ImageList, Index};
 use crate::{Comctl32, needs};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::gdi32::Hgdi;
-use sake::win::gdi32::draw::{Grain, Place, Share, Side, Stamp};
-use sake::win::gdi32::surface::{Depth, Rgb};
+use sake_gdi32::Hgdi;
+use sake_gdi32::draw::{Grain, Place, Share, Side, Stamp};
+use sake_gdi32::surface::{Depth, Rgb};
 
 use super::making::{CLR_NONE, frame, solid_width, tint, touch_corner, under};
 use super::{Blend, List, list_of};

@@ -96,7 +96,7 @@ impl<'a> Env<'a> {
     ///
     /// 篩型で絞らない: 数はどの値でも (数えるだけ)
     #[flux_rs::spec(fn(&mut Self, u64))]
-    pub(crate) const fn drew(&mut self, pixels: u64) {
+    pub const fn drew(&mut self, pixels: u64) {
         self.drawn.add(pixels);
     }
 

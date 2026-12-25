@@ -246,7 +246,7 @@ pub fn missing(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, value: u32) -> Result<Rep
 #[cfg(test)]
 mod tests {
     use super::{User, WinError, absent, default_window};
-    use sake::win::gdi32::windowed::WindowSurfaces;
+    use sake_gdi32::windowed::WindowSurfaces;
     use crate::seat::tests::{rect, window};
     use crate::{Family, Hwnd};
 

@@ -1,9 +1,9 @@
 //! コントロールの絵の並びの試験 (画素の全体は guest/dxmenu.golden と guest/ctlpaint.golden)。
 
 use super::{Align, Color, Label, Look, Mnemonic, Paints, check_text, edge, mnemonic, ops, rgb};
-use sake::win::gdi32::Hgdi;
-use sake::win::gdi32::look::{Op, TextSize};
-use sake::win::gdi32::surface::Area;
+use sake_gdi32::Hgdi;
+use sake_gdi32::look::{Op, TextSize};
+use sake_gdi32::surface::Area;
 use crate::control::look::Shown;
 
 #[test]

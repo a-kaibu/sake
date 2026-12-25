@@ -19,7 +19,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::User;
 use crate::display::{DEPTHS, DM_BITS, DM_SIZE, SIZES};
-use sake::win::gdi32::windowed::refresh::FREQUENCY;
+use sake_gdi32::windowed::refresh::FREQUENCY;
 
 /// CDS_TEST。
 const CDS_TEST: u32 = 2;

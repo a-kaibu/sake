@@ -12,6 +12,7 @@ description = "user32 (ウィンドウ・メッセージ・入力・資源) と�
 flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
+sake-gdi32.workspace = true
 sake-cpu.workspace = true
 sake-font.workspace = true
 sake-guestmem.workspace = true

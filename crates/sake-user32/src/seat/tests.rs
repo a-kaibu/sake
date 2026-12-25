@@ -3,7 +3,7 @@
 use proptest::prelude::{Strategy, any, prop_assert_eq, prop_oneof, proptest};
 
 use super::Seat;
-use sake::win::gdi32::windowed::{Reach, WindowSurfaces};
+use sake_gdi32::windowed::{Reach, WindowSurfaces};
 use crate::control::{Control, Kind};
 use crate::frame::WS_EX_TOPMOST;
 use crate::input::mouse_target;

@@ -15,7 +15,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Coord, Extent, GlBits, GlEnum};
 use crate::cases::Opengl32Case;
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::Hgdi;
+use sake_gdi32::Hgdi;
 
 use super::formats::{Aim, Answer, Target};
 use super::query::ask;

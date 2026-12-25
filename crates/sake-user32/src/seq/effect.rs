@@ -202,7 +202,7 @@ pub enum Effect {
     /// Z 順の先頭へ置く。
     #[save(35)]
     Raise(#[save(1)] Hwnd),
-    /// 描いたウィンドウの面をホストへ見せる ([`sake::win::gdi32::windowed::WindowSurfaces::present`])。
+    /// 描いたウィンドウの面をホストへ見せる ([`sake_gdi32::windowed::WindowSurfaces::present`])。
     #[save(36)]
     Present(#[save(1)] Hwnd),
     /// 押しボタンを既定にするか、既定をやめる。

@@ -53,7 +53,7 @@ use super::{Family, Hwnd, Message, Point, Role, TickCount, Window};
 use sake::end::End;
 use sake::host::{Button, InputEvent, Scan, Vk};
 use sake::win::api::unsupported;
-use sake::win::gdi32::windowed::WindowSurfaces;
+use sake_gdi32::windowed::WindowSurfaces;
 use sake::win::{Env, state};
 use super::User;
 

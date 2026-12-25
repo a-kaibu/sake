@@ -5,8 +5,8 @@
 
 use super::Window;
 use sake::run::Screen;
-use sake::win::gdi32::regions::{Mode, combine_scanline};
-use sake::win::gdi32::surface::{Area, Region};
+use sake_gdi32::regions::{Mode, combine_scanline};
+use sake_gdi32::surface::{Area, Region};
 use crate::Rect;
 
 /// 前のクライアントの大きさ `before` から広がった所の領域 (クライアントの座標、正規の並び)。

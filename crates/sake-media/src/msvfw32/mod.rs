@@ -1,6 +1,6 @@
 //! msvfw32 (Video for Windows の DrawDib) の関数と、その状態。
 
-use sake::win::gdi32::Gdi;
+use sake_gdi32::Gdi;
 use sake_save::Save;
 use std::collections::BTreeSet;
 

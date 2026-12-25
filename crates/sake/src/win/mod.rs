@@ -24,7 +24,6 @@ pub use self::env::Env;
 pub use self::env::abi;
 pub use self::fault::access_violation;
 pub(in crate::win) use self::fault::violation;
-pub mod gdi32;
 pub mod gui;
 pub use sake_raster::geom;
 pub use sake_raster::division;

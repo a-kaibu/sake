@@ -456,7 +456,6 @@ moved_words! {
     Va = Va::new,
     Capacity = Capacity,
     Hwnd = Hwnd,
-    crate::win::gdi32::Hgdi = crate::win::gdi32::Hgdi,
     crate::win::handles::Handle = crate::win::handles::Handle,
 }
 

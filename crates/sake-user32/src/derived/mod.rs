@@ -45,7 +45,7 @@ use sake::win::args::{Lparam, MessageNumber, Wparam};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::gdi32::surface::Area;
+use sake_gdi32::surface::Area;
 use crate::User;
 use sake::win::{Reply, state};
 use super::{Family, Hwnd, Role, needs};

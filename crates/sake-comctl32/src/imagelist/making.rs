@@ -14,9 +14,9 @@ use crate::cases::Comctl32Case;
 use crate::{Comctl32, needs};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::gdi32::Hgdi;
-use sake::win::gdi32::draw::{Grain, Place, Side, Stamp};
-use sake::win::gdi32::surface::{Depth, Rgb};
+use sake_gdi32::Hgdi;
+use sake_gdi32::draw::{Grain, Place, Side, Stamp};
+use sake_gdi32::surface::{Depth, Rgb};
 
 use super::{COLUMNS, List, cell, list_of};
 

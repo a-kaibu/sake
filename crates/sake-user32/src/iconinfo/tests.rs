@@ -2,8 +2,8 @@
 
 use super::{Colors, Planes, copied, expanded, planes_of};
 use crate::cases::User32Case;
-use sake::win::gdi32::packed::Pixels;
-use sake::win::gdi32::surface::Rgb;
+use sake_gdi32::packed::Pixels;
+use sake_gdi32::surface::Rgb;
 use crate::User;
 use crate::cursor::{ARROW, Cursor, Hcursor, IconSize, Xor};
 

@@ -21,10 +21,10 @@ use sake::guest::Va;
 use sake::win::api::{FALSE, TRUE, unsupported};
 use crate::then::UserThen;
 use sake::win::callback::Arg;
-use sake::win::gdi32::Hgdi;
-use sake::win::gdi32::display::Release;
+use sake_gdi32::Hgdi;
+use sake_gdi32::display::Release;
 use sake::win::error::WinError;
-use sake::win::gdi32::surface::{Area, Region};
+use sake_gdi32::surface::{Area, Region};
 use sake::win::{Reply, access_violation, state};
 
 #[cfg(kani)]
@@ -259,7 +259,7 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Re
 pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd, dc): (Hwnd, Hdc)) -> Result<Reply, End> {
     const API: &str = "ReleaseDC";
     if hwnd.0 == 0 && let Some(display) = super::needs::display_dc(ctx, Hgdi(dc.0)) {
-        return match sake::win::gdi32::display::release_answer(display) {
+        return match sake_gdi32::display::release_answer(display) {
             Release::Keep => {
                 super::needs::release_display_dc(ctx, Hgdi(dc.0));
                 Ok(Reply::Return(TRUE))

@@ -9,8 +9,8 @@
 
 use super::{Dib, bottom_up};
 use crate::cases::Oleaut32Case;
-use sake::win::gdi32::packed::{Coding, Header, header_of};
-use sake::win::gdi32::surface::{Depth, Layout};
+use sake_gdi32::packed::{Coding, Header, header_of};
+use sake_gdi32::surface::{Depth, Layout};
 use sake::win::pixels::read_le;
 
 /// ファイルの初めの "BM"。
@@ -69,7 +69,7 @@ fn read(file: &[u8]) -> Option<Dib> {
 #[cfg(test)]
 mod tests {
     use super::{Dib, read};
-    use sake::win::gdi32::surface::{Depth, Layout};
+    use sake_gdi32::surface::{Depth, Layout};
 
     /// 2x2 の 24 ビットの BMP。画素のバイトは 1 から 16。
     fn file(height: i32) -> Vec<u8> {

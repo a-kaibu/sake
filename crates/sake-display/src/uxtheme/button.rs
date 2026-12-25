@@ -21,7 +21,7 @@ use sake::win::args::{EnumNumber, Hdc, Htheme, TextIn, Wide};
 use crate::uxtheme::cases::UxthemeCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::gdi32::sprite::Sprite;
+use sake_gdi32::sprite::Sprite;
 use sake::win::args::Hwnd;
 use crate::uxtheme::{Uxtheme, needs};
 
