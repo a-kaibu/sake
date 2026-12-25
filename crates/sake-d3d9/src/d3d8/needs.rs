@@ -43,6 +43,24 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, D3d8>, hwnd: u32, pixels: Vec<u8>) -> R
     desk.gdi.windows.hang_over(env, Hwnd(hwnd), Shown::Pixels(pixels))
 }
 
+/// ウィンドウ `hwnd` のクライアントの画素を `write` で書き換えて見せる (Present が窓の一部へ出すとき)。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ `End`
+/// - 後: 書き換えた面をホストへの出力に足した @test(sake::guests d3d8flip::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 面を書く途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn<F>(&mut Ctx<D3d8>, u32, F) -> Result<(), End>)]
+pub(super) fn draw<F: FnOnce(&mut [u8])>(ctx: &mut Ctx<'_, '_, D3d8>, hwnd: u32, write: F) -> Result<(), End> {
+    let (_, desk, _, env) = ctx.layers();
+    desk.gdi.windows.draw_over(env, Hwnd(hwnd), |canvas| {
+        write(canvas);
+        Ok(())
+    })
+}
+
 /// 呼び出したスレッドの x87 の計算を単精度 (24 ビットの仮数) にする。丸め方と例外の隠し方は変えない。
 ///
 /// # 契約
