@@ -26,11 +26,15 @@ pub const STARTUP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-start
 pub const SIGNAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-signal.elf"));
 /// glibc が始めに使うシステムコール (乱数・上限・名前・時刻・使う人など) の答えを書く。
 pub const RUNTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-runtime.elf"));
+/// 引数の名前の fork・wait4 の場面を動かす (guest/linux/process.c)。
+pub const PROCESS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-process.elf"));
 /// 標準入力の一行ずつのシステムコールを呼び、答えを書く (guest/linux/calls.c)。
 pub const CALLS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-calls.elf"));
 
 /// Arm64 のゲスト (同じ guest/linux/*.c)。Arm の Linux では、同じ実行ファイルをそのまま動かして比べられる。
 pub mod arm64 {
+    /// [`super::PROCESS`] と同じもの。
+    pub const PROCESS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-process.elf"));
     /// [`super::ECHO`] と同じもの。
     pub const ECHO: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-echo.elf"));
     /// [`super::CAT`] と同じもの。

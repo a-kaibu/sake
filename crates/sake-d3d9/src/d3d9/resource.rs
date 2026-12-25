@@ -7,6 +7,7 @@ use sake::win::args::{ComObject, DataLength, Flags, Number};
 use super::object::counts::{give, release_private, retain};
 use super::image::{POOL_MANAGED, get_words, put_words};
 use super::object::{ComKind, Kind, Private, Surface};
+use super::texture::Place;
 use super::{D3D_OK, D3d9, INVALIDCALL, NOTFOUND};
 use sake::end::End;
 use sake::guest::{Va, host_len, len32};
@@ -40,6 +41,7 @@ impl ComKind {
             ComKind::Device => Some(&[[0xD022_3B96, 0x43FD_BF7A, 0x3BA4_BD92, 0xEBB9_820D]]),
             ComKind::Surface => Some(&[[0x0CFB_AF3A, 0x429A_9FF6, 0x79A2_B399, 0x9BB8_F86A]]),
             ComKind::Texture => Some(&[[0x85C3_1227, 0x4F00_3DE5, 0x1AF1_3A9B, 0xB518_8CC3], IID_BASE_TEXTURE, IID_RESOURCE]),
+            ComKind::CubeTexture => Some(&[[0xFFF3_2F81, 0x473A_D953, 0xD693_2392, 0x3FA9_AB52], IID_BASE_TEXTURE, IID_RESOURCE]),
             ComKind::VertexBuffer => Some(&[[0xB64B_B1B5, 0x4DF6_FD70, 0xD019_91BF, 0xE355_24A1], IID_RESOURCE]),
             ComKind::IndexBuffer => Some(&[[0x7C9D_D65E, 0x4529_D3F7, 0x5878_EEAC, 0x35DE_AC30], IID_RESOURCE]),
             ComKind::Declaration => Some(&[[0xDD13_C59C, 0x4098_36FA, 0xEDC7_FBA8, 0x4685_DC39]]),
@@ -147,7 +149,7 @@ pub(super) fn pre_load(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Re
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn ranked(d3d: &D3d9, api: &'static str, this: u32) -> Result<bool, End> {
     match d3d.kind(api, this)? {
-        Kind::Texture(texture) => Ok(texture.image(0).ok_or(state("段の無いテクスチャ"))?.shape.pool == POOL_MANAGED),
+        Kind::Texture(texture) => Ok(texture.image(Place::FIRST).ok_or(state("段の無いテクスチャ"))?.shape.pool == POOL_MANAGED),
         Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer) => Ok(buffer.pool == POOL_MANAGED),
         Kind::Surface(_) => Ok(false),
         Kind::Factory | Kind::Device(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) => Err(unsupported(api, D3d9Case::NotDirect3dObject)),

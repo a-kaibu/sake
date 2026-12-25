@@ -3,7 +3,8 @@
 use sake_save::Save;
 use std::rc::Rc;
 
-use super::bits::{A8R8G8B8, X8R8G8B8, lockable};
+use super::bits::{A8R8G8B8, X8R8G8B8, lock_part};
+use super::texture::Place;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
 use sake::guest::Va;
@@ -24,6 +25,8 @@ pub(super) const POOL_DEFAULT: u32 = 0;
 pub(super) const POOL_MANAGED: u32 = 1;
 /// D3DPOOL_SYSTEMMEM。
 pub(super) const POOL_SYSTEMMEM: u32 = 2;
+/// D3DPOOL_SCRATCH。
+pub(super) const POOL_SCRATCH: u32 = 3;
 
 /// 1 画素が 4 バイトの形式 (測った形式はどれも行の幅が画素の数の 4 倍) の 1 画素のバイト数。
 const PIXEL: u32 = 4;
@@ -240,25 +243,24 @@ fn known_lock(api: &'static str, flags: u32) -> Result<(), End> {
 /// 書かず、Lock できない面は D3DERR_INVALIDCALL で 0 を二つ書く。書くための Lock は、テクスチャの一番大きい段の矩形を汚す。
 ///
 /// # 契約
-/// - 拒む: 面でない、Lock できる描く先の面、測っていない旗、面の外の矩形、読めない矩形、書けない出力先なら `End`
-/// - 後: D3D_OK なら面は Lock され、`out` は行の幅と `rect` の左上の画素の番地。READONLY も NO_DIRTY_UPDATE も無ければその矩形が汚れる。INVALIDCALL なら面は変わらない @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9tex::the_default_host_matches_windows)
+/// - 拒む: 面でない、Lock できる描く先の面、測っていない旗、左上が面の外の矩形、読めない矩形なら `End`
+/// - 後: 書けない出力先ならアクセス違反の例外で、面は変わらない。D3D_OK なら面は Lock され、`out` は行の幅と `rect` の左上の画素の番地。READONLY も NO_DIRTY_UPDATE も無ければその矩形が汚れる。INVALIDCALL なら面は変わらない @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9tex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `out` に書く途中で止まる
 /// - 順序: `out` に書いてから Lock した印を付ける
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Spot, u32, u32, u32) -> Result<u32, End>)]
-pub(super) fn lock_image(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, spot: Spot, out: u32, rect: u32, flags: u32) -> Result<u32, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Spot, u32, u32, u32) -> Result<Reply, End>)]
+pub(super) fn lock_image(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, spot: Spot, out: u32, rect: u32, flags: u32) -> Result<Reply, End> {
     let image = spot.image(ctx.dll(), api)?;
     if !image.idle() {
-        return Ok(INVALIDCALL);
+        return Ok(Reply::Return(INVALIDCALL));
     }
     let Some(base) = image.memory() else {
         if image.lockable {
             return Err(unsupported(api, D3d9Case::LockTarget));
         }
-        put_words(ctx, api, out, &[0, 0])?;
-        return Ok(INVALIDCALL);
+        return Ok(put_or_raise(ctx, out, &[0, 0])?.err().unwrap_or(Reply::Return(INVALIDCALL)));
     };
     known_lock(api, flags)?;
     let (shape, pitch) = (image.shape, image.shape.pitch()?);
@@ -266,16 +268,18 @@ pub(super) fn lock_image(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, spot: S
         (0, shape.bounds())
     } else {
         let part: Rect<i32> = abi::read_value(ctx.process(), ctx.env(), Va::new(rect)).or_unsupported(api, D3d9Case::UnreadableArgs)?;
-        let inside = lockable(&part, shape.width, shape.height).ok_or(unsupported(api, D3d9Case::LockOutside))?;
+        let inside = lock_part(&part, shape.width, shape.height).ok_or(unsupported(api, D3d9Case::LockOutside))?;
         (corner_offset(inside, pitch).ok_or(state("Lock の左上の画素の位置"))?, inside)
     };
     let bits = base.get().checked_add(corner).ok_or(state("Lock の左上の画素の番地"))?;
-    put_words(ctx, api, out, &[pitch, bits])?;
+    if let Err(raised) = put_or_raise(ctx, out, &[pitch, bits])? {
+        return Ok(raised);
+    }
     spot.image_mut(ctx.dll_mut(), api)?.hold = Hold::Locked;
     if flags & (LOCK_READONLY | LOCK_NO_DIRTY_UPDATE) == 0 {
         spot.soil(ctx.dll_mut(), api, part)?;
     }
-    Ok(D3D_OK)
+    Ok(Reply::Return(D3D_OK))
 }
 
 /// 矩形の左上の画素の、面の先頭からのバイト数。
@@ -364,8 +368,8 @@ pub(super) fn return_dc(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u3
 pub(super) enum Spot {
     /// 面のオブジェクト。
     Surface(u32),
-    /// テクスチャのオブジェクトと、在ることを確かめた段の番号。
-    Level(u32, usize),
+    /// テクスチャのオブジェクトと、在ることを確かめた段の場所。
+    Level(u32, Place),
 }
 
 impl Spot {
@@ -373,7 +377,7 @@ impl Spot {
     pub(super) fn image<'a>(self, d3d: &'a D3d9, api: &'static str) -> Result<&'a Image, End> {
         match self {
             Spot::Surface(this) => d3d.image(api, this),
-            Spot::Level(this, level) => d3d.texture(api, this)?.image(level).ok_or(state("Lock するテクスチャの段が無い")),
+            Spot::Level(this, place) => d3d.texture(api, this)?.image(place).ok_or(state("Lock するテクスチャの段が無い")),
         }
     }
 
@@ -381,7 +385,7 @@ impl Spot {
     pub(super) fn image_mut<'a>(self, d3d: &'a mut D3d9, api: &'static str) -> Result<&'a mut Image, End> {
         match self {
             Spot::Surface(this) => d3d.image_mut(api, this),
-            Spot::Level(this, level) => d3d.texture_mut(api, this)?.image_mut(level).ok_or(state("Lock するテクスチャの段が無い")),
+            Spot::Level(this, place) => d3d.texture_mut(api, this)?.image_mut(place).ok_or(state("Lock するテクスチャの段が無い")),
         }
     }
 
@@ -397,14 +401,12 @@ impl Spot {
     #[flux_rs::spec(fn(Self, &mut D3d9, &str, Rect<u32>) -> Result<(), End>)]
     fn soil(self, d3d: &mut D3d9, api: &'static str, part: Rect<u32>) -> Result<(), End> {
         let texture = match self {
-            Spot::Level(this, 0) => Some(this),
+            Spot::Level(this, Place { face, level: 0 }) => Some((this, face)),
             Spot::Level(_, _) => None,
             Spot::Surface(this) => d3d.largest_level(api, this)?,
         };
-        if let Some(texture) = texture {
-            let texture = d3d.texture_mut(api, texture)?;
-            let bounds = texture.image(0).ok_or(state("段の無いテクスチャ"))?.shape.bounds();
-            texture.dirty.add(bounds, part);
+        if let Some((texture, face)) = texture {
+            d3d.texture_mut(api, texture)?.soil(face, part).ok_or(state("段の無いテクスチャ"))?;
         }
         Ok(())
     }
