@@ -148,12 +148,11 @@ static DWORD gather(void **list, const char **text) {
     return many;
 }
 
-/* X=ClearState, T描く先/深さ, U番 書く口 (描く先を残す), B描く先/深さ/番 書く口, C番 計算の書く口, P番 画素の読む口, N見え方を作り直す */
+/* X=ClearState, T描く先/深さ, U番 書く口 (描く先を残す), B描く先/深さ/番 書く口, V描く先/深さ/番 (書く口を残す), C番 計算の書く口, P番 画素の読む口, N見え方を作り直す */
 static void play(const char *text) {
     void *targets[8], *list[8], *depth = NULL;
-    DWORD offsets, many, count, first;
+    DWORD many, count, first;
     CTX(PLAIN_CALL, CONTEXT2_CLEAR_STATE)(context);
-    (void)offsets;
     put(text);
     put(":");
     while (*text != 0) {
@@ -165,7 +164,7 @@ static void play(const char *text) {
             CTX(PLAIN_CALL, CONTEXT2_CLEAR_STATE)(context);
             continue;
         }
-        if (act == 'T' || act == 'B') {
+        if (act == 'T' || act == 'B' || act == 'V') {
             many = gather(targets, &text);
             text++;
             depth = named(*text++);
@@ -179,7 +178,9 @@ static void play(const char *text) {
         }
         first = (DWORD)(*text++ - '0');
         count = gather(list, &text);
-        if (act == 'B' || act == 'U') {
+        if (act == 'V') {
+            CTX(TARGETS_BOTH, CONTEXT2_OM_SET_RENDER_TARGETS_AND_UNORDERED_ACCESS_VIEWS)(context, many, targets, depth, first, KEEP, NULL, NULL);
+        } else if (act == 'B' || act == 'U') {
             CTX(TARGETS_BOTH, CONTEXT2_OM_SET_RENDER_TARGETS_AND_UNORDERED_ACCESS_VIEWS)(context, many, targets, depth, first, count, list, NULL);
         } else if (act == 'C') {
             CTX(UAV_CALL, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, first, count, list, NULL);
@@ -202,8 +203,40 @@ static const char *const SCENES[] = {
     "Ta/- C0h", "Ta/- C0hl", "Ta/- C0lh", "Tab/- C0h", "Tab/- C0i", "Tab/- C0hi", "Tab/- C0kh", "Tab/- C0j", "T-a/- C1h", "T-a/- C0h",
     "P0o Ta/-", "P0op Ta/-", "P0op Tb/-", "P0op Tab/-", "P0oo Ta/-", "P0op C0h", "P0op C0j", "P0op C0i",
     "Ta/- U1j", "Ta/- U1h", "Tab/- U2h", "Tab/- U2i", "Tb/- U0m", "Tab/- U1m", "Tabf/- U1m", "U1j Ta/-", "U1m Tg/-", "Bab/-/1l", "Bab/-/1h", "Ba/-/1h", "Bab/-/2h", "Baa/-/2m", "Baa/-/1m",
-    "Ta/- Bb/-/1", "Tab/v U2", "Tab/v U1", "Tab/v U0",
+    "Ta/- Bb/-/1", "Bab/-/0m", "Ba-b/-/1m", "Ba-b/-/2m",
+    "U1m Vab/-/1", "U1m Vab/-/0", "U1m Vab/-/3", "U0m Va/-/0", "U0mn Vab/-/2", "U1mn Va/v/0", "U1m V-b/-/0", "U1m V/-/0", "U2i Vab/-/2", "U1h V-a/-/0",
+    /* 断られた計算の段の呼び出しの後の、重なりの調べ方。 */
+    "C2hl C2nn", "C2hl C2nn U2lj", "C1im C0ik Tb/-", "C0hil C0mm-", "C0hil C0mm- Ta/-", "C0hil C0mm- Tb/-", "C0hil C0m-m Ta/-", "C0hil C0mm Ta/-", "C0hilm C0nn-- C3- Ta/-",
+    "C0hi C0nn Ta/- P0o", "C0hi C0nn P0o", "C0hi C0nn P0op", "C0hi C0nn P0op Ta/-", "C0h C0hh Ta/-", "C0h C0hh X Taa/-", "C0hi C0nn X Ta/- P0o", "C0hi C0nn X T-/- Tab/- C0h",
+    "C0h C0hh X Ta/- P0o", "C0h C1ii Ta/-", "C0h X Taa/-", "Tab/v U2", "Tab/v U1", "Tab/v U0",
 };
+
+/* 標本の数だけが違う二つの描く先を、どちらの順でも渡す。 */
+static void samples(void) {
+    void *made[2] = {NULL, NULL}, *given[2], *found[2] = {NULL, NULL}, *texture;
+    DWORD desc[11] = {16, 16, 1, 1, 28, 1, 0, USAGE_DEFAULT, BIND_RTV, 0, 0}, i, turn;
+    CTX(PLAIN_CALL, CONTEXT2_CLEAR_STATE)(context);
+    for (i = 0; i < 2; i++) {
+        desc[5] = i == 0 ? 1 : 4;
+        put_value("texture", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D)(device, desc, NULL, &texture));
+        put_value("target", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, texture, NULL, &made[i]));
+        SLOT(COUNT, texture, RELEASE)(texture);
+    }
+    for (turn = 0; turn < 3; turn++) {
+        given[0] = made[turn & 1];
+        given[1] = made[1 - (turn & 1)];
+        CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, turn == 2 ? 1 : 2, given, NULL);
+        CTX(TARGETS_TAKE, CONTEXT2_OM_GET_RENDER_TARGETS)(context, 2, found, NULL);
+        put(" ");
+        for (i = 0; i < 2; i++) {
+            put(found[i] == NULL ? "-" : found[i] == made[0] ? "0" : found[i] == made[1] ? "1" : "?");
+            if (found[i] != NULL) {
+                SLOT(COUNT, found[i], RELEASE)(found[i]);
+            }
+        }
+    }
+    done();
+}
 
 void entry(void) {
     static const DWORD COLOR[11] = {16, 16, 2, 3, 28, 1, 0, USAGE_DEFAULT, BIND_SRV | BIND_UAV | BIND_RTV, 0, 0};
@@ -225,6 +258,7 @@ void entry(void) {
     for (i = 0; i < sizeof(SCENES) / sizeof(SCENES[0]); i++) {
         play(SCENES[i]);
     }
+    samples();
     put("d3d11clash: end\r\n");
     ExitProcess(42);
 }
