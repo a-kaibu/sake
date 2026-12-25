@@ -4670,6 +4670,11 @@ about = "Direct3D 9 の状態のブロックが覚える値のゲスト (`guest/
 golden = true
 
 [[guest]]
+name = "d3d9random"
+about = "Direct3D 9 の物の寿命と口と状態のブロックへ、乱数の呼び出しの列を当てるゲスト (`guest/d3d9random.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9copy"
 about = "Direct3D 9 の UpdateSurface・ColorFill とインデックスを使う描画のゲスト (`guest/d3d9copy.c`)。"
 golden = true
