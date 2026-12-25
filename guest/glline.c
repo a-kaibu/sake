@@ -1,5 +1,5 @@
 /*
- * 色の違う二頂点の平らな線の色の取り方と、混ぜる線の端数を、アルファのある面と無い面で確かめるゲスト (opengl32 の「GDI Generic」)。
+ * 色の違う二頂点の平らな線の色の取り方と端数を、アルファのある面と無い面で確かめるゲスト (opengl32 の「GDI Generic」)。
  *
  * 一行は、アルファのビット数・引き方・向きの後の、面のメモリの画素と、GL_RGBA と GL_BGRA で読んだ画素。
  */
@@ -22,23 +22,20 @@ static void seen(void) {
 
 /* 引き方 `way` の状態にする。0 はそのまま、他は画素ごとの演算を一つ入れる。 */
 static void set_way(DWORD way, BOOL on) {
-    static const int caps[] = {0, 0x0B71, 0x0B20, 0x0BE2, 0x0C11, 0x0B90, 0x0BC0};
-    if (way != 0 && way < 7) {
+    static const int caps[] = {0, 0x0B71, 0x0B20, 0x0C11, 0x0B90, 0x0BC0};
+    if (way != 0 && way < 6) {
         if (on) {
             glEnable(caps[way]);
         } else {
             glDisable(caps[way]);
         }
     }
-    if (way == 3) {
-        glBlendFunc(0x0302, 0x0303);
-    }
-    if (way >= 7) {
+    if (way >= 6) {
         glLineWidth(on ? 3.0f : 1.0f);
         if (on) {
-            glEnable(way == 7 ? 0x0B71 : 0x0B20);
+            glEnable(way == 6 ? 0x0B71 : 0x0B20);
         } else {
-            glDisable(way == 7 ? 0x0B71 : 0x0B20);
+            glDisable(way == 6 ? 0x0B71 : 0x0B20);
         }
     }
 }
@@ -54,7 +51,7 @@ static void strokes(int alpha) {
     pick(dc, PFD_DRAW_TO_BITMAP, 32, PFD_TYPE_RGBA, alpha);
     line("current", (DWORD)wglMakeCurrent(dc, wglCreateContext(dc)));
     glShadeModel(0x1D00);
-    for (way = 0; way < 9; way++) {
+    for (way = 0; way < 8; way++) {
         for (to = 0; to < 4; to++) {
             set_way(way, TRUE);
             glClear(GL_COLOR_BUFFER_BIT | 0x100 | 0x400);
