@@ -4544,6 +4544,11 @@ about = "Direct3D 8 のマウスの印と画面の写しのゲスト (`guest/d3d
 golden = true
 
 [[guest]]
+name = "d3d8flip"
+about = "並びを入れ替える出し方と矩形を指す Present の Direct3D 8 のゲスト (`guest/d3d8flip.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8depth"
 about = "固定できる深度の面を読み書きする Direct3D 8 のゲスト (`guest/d3d8depth.c`)。"
 golden = true
@@ -4679,6 +4684,11 @@ golden = true
 [[guest]]
 name = "d3d9block"
 about = "Direct3D 9 の状態のブロックが覚える値のゲスト (`guest/d3d9block.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9random"
+about = "Direct3D 9 の物の寿命と口と状態のブロックへ、乱数の呼び出しの列を当てるゲスト (`guest/d3d9random.c`)。"
 golden = true
 
 [[guest]]
@@ -6045,6 +6055,16 @@ about = "Direct3D 11 の書く口、計算の段の順番の無い見え方と�
 golden = true
 
 [[guest]]
+name = "d3d11clash"
+about = "Direct3D 11 の文脈の口の重なりを、場面を絞って測るゲスト (`guest/d3d11clash.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11random"
+about = "Direct3D 11 の文脈の口へ、乱数の呼び出しの列を当てるゲスト (`guest/d3d11random.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11stages"
 about = "Direct3D 11 の形・外殻・領域・計算の段のシェーダのゲスト (`guest/d3d11stages.c`)。"
 golden = true
@@ -6177,6 +6197,11 @@ golden = true
 [[guest]]
 name = "prng"
 about = "bcryptprimitives の ProcessPrng のゲスト (`guest/prng.c`、rg.exe)。"
+golden = true
+
+[[guest]]
+name = "userenv"
+about = "userenv の GetUserProfileDirectoryW のゲスト (`guest/userenv.c`、rg.exe)。"
 golden = true
 
 [[guest]]
@@ -8103,7 +8128,7 @@ machine = "x64"
 
 [[guest]]
 name = "x64exportsrt"
-about = "x64 の bcryptprimitives.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+about = "x64 の bcryptprimitives.dll と userenv.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
 golden = true
 own = true
 measured_only = true
@@ -8151,6 +8176,12 @@ machine = "x64"
 [[guest]]
 name = "x64prng"
 about = "x64 の ProcessPrng のゲスト (`guest/x64prng.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64userenv"
+about = "x64 の GetUserProfileDirectoryW のゲスト (`guest/x64userenv.c`、rg.exe)。"
 golden = true
 machine = "x64"
 
@@ -10114,3 +10145,8 @@ about = "GDI+ の DrawString で作る太字の字の画素を、書体の大き
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "dlgindirect"
+about = "ゲストのメモリのテンプレートから開く DialogBoxIndirectParamA の答えとダイアログの状態を問うゲスト (`guest/dlgindirect.c`)。"
+golden = true

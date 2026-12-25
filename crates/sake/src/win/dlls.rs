@@ -135,6 +135,8 @@ dlls! {
         Bcrypt = "bcrypt";
         /// プロセスの乱数 (ProcessPrng)。
         Bcryptprimitives = "bcryptprimitives";
+        /// 利用者のフォルダー (userenv)。
+        Userenv = "userenv";
         /// アプリのモデル (kernel.appcore)。
         Appcore = "kernel.appcore";
         /// 時間を守る仕事のスレッドの優先度。

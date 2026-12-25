@@ -24,6 +24,8 @@ pub(crate) enum Command<'a> {
     Version,
     /// `LC_LOAD_DYLINKER` (`/usr/lib/dyld`)。
     Linker,
+    /// `LC_MAIN` の、番号と大きさの後のバイト列。
+    Main(&'a [u8]),
     /// カーネルが読まないコマンド。
     Other,
 }
@@ -61,8 +63,8 @@ fn command(id: u32, body: &[u8]) -> Result<Command<'_>, Fault> {
             None => Err(Fault::Commands),
         },
         0xE => if linker(body) { Ok(Command::Linker) } else { Err(Fault::Linker) },
-        // LC_MAIN: 入口は動的リンカだけが読み、LC_UNIXTHREAD とは両立しない
-        0x8000_0028 => Err(Fault::Start),
+        // LC_MAIN
+        0x8000_0028 => has(16).map(|()| Command::Main(body)),
         _ => Ok(Command::Other),
     }
 }
@@ -71,6 +73,13 @@ fn command(id: u32, body: &[u8]) -> Result<Command<'_>, Fault> {
 fn linker(body: &[u8]) -> bool {
     let name = word(body, 0).and_then(|at| usize::try_from(at).ok()).and_then(|at| body.get(at.checked_sub(8)?..));
     name.is_some_and(|name| name.starts_with(b"/usr/lib/dyld\0"))
+}
+
+/// 先頭のコマンドの、番号と、番号と大きさの後のバイト列と、残り。欄が足りなければ `None`。
+pub(crate) fn head(bytes: &[u8]) -> Option<(u32, &[u8], &[u8])> {
+    let id = word(bytes, 0)?;
+    let size = usize::try_from(word(bytes, 4)?).ok()?;
+    Some((id, bytes.get(8..size)?, bytes.get(size..)?))
 }
 
 /// コマンドの列を区切って読む。
@@ -85,10 +94,9 @@ pub(crate) fn split(bytes: &[u8], count: u32) -> Result<Vec<Command<'_>>, Fault>
     let mut rest = bytes;
     let mut all = Vec::new();
     for _ in 0..count {
-        let id = word(rest, 0).ok_or(Fault::Commands)?;
-        let size = word(rest, 4).and_then(|size| usize::try_from(size).ok()).ok_or(Fault::Commands)?;
-        all.push(command(id, rest.get(8..size).ok_or(Fault::Commands)?)?);
-        rest = rest.get(size..).ok_or(Fault::Commands)?;
+        let (id, body, after) = head(rest).ok_or(Fault::Commands)?;
+        all.push(command(id, body)?);
+        rest = after;
     }
     Ok(all)
 }
@@ -111,6 +119,15 @@ pub(crate) fn start(body: &[u8]) -> Result<Start, Fault> {
         rest = rest.get(STATE_BYTES..).ok_or(Fault::Start)?;
     }
     last.and_then(registers).ok_or(Fault::Start)
+}
+
+/// `LC_MAIN` の、ファイルの先頭から入口までの距離と、スタックの大きさ (0 なら普通の大きさ)。
+///
+/// # 契約
+/// - 拒む: 欄が足りなければ `Fault::Commands`
+/// - 後: 二つの 64 ビットの数 @test(sake-macho commands::tests::a_main_command_names_its_entry)
+pub(crate) fn main(body: &[u8]) -> Result<(u64, u64), Fault> {
+    long(body, 0).zip(long(body, 8)).ok_or(Fault::Commands)
 }
 
 /// `x86_THREAD_STATE64` 一つの入口とレジスタ。欄は rax rbx rcx rdx rdi rsi rbp rsp r8 … r15 rip rflags cs fs gs の順。

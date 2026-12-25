@@ -1,13 +1,12 @@
 //! 一本の線をペンでなぞった形。太さと色と縁の滑らかさで、一画素の歩み・菱形の跡・太さのある長方形に分かれる。
 
-use sake_gdiplus_rules::grid::first_pixel;
+use crate::grid::first_pixel;
 use crate::matrix::Matrix;
-use crate::objects::Point;
-use sake_gdiplus_rules::paint::area::{ROUGH, Reach, sighted, too_large};
-use sake_gdiplus_rules::paint::cover::Cover;
-use sake_gdiplus_rules::paint::shape::{Shape, Spot};
-use sake_gdiplus_rules::paint::trace::trace;
-use crate::pen::Pen;
+use crate::Point;
+use crate::paint::area::{ROUGH, Reach, sighted, too_large};
+use crate::paint::cover::Cover;
+use crate::paint::shape::{Shape, Spot};
+use crate::paint::trace::trace;
 use sake_vector::real::Real;
 
 /// 画素の中の位置の細かさ (16)。
@@ -20,6 +19,21 @@ const LEAST: Real = Real::from_bits(0x3f80_0008);
 const NEAR: Real = Real::from_bits(0x3a1c_4000);
 /// 長さが 0 か 0 でないかの境 (2^-23)。
 const FLAT: Real = Real::from_bits(0x3400_0000);
+
+/// ペンの、線の形を決める値。
+#[derive(Clone, Copy, Debug)]
+pub struct Nib {
+    /// 装置の画素で数えた太さ。
+    pub thickness: Real,
+    /// 線に使う太さ (ペンの単位のまま)。
+    pub width: Real,
+    /// 太さが描く先の長さの単位に従うか。
+    pub scales: bool,
+    /// 色が不透明か。
+    pub opaque: bool,
+    /// 1.5 画素より太い線を描けるか。
+    pub widens: bool,
+}
 
 /// 点 `point` の、装置の 1/16 画素の位置。
 ///
@@ -61,18 +75,19 @@ fn outline(ends: [Point; 2], width: Real, dots: Real) -> Option<[Point; 4]> {
     Some([moved(from, left), moved(to, left), moved(to, right), moved(from, right)])
 }
 
-/// ペン `pen` で線 `ends` を、長さ 1 が `dots` 画素の、大きさ `size` の絵に、縁の滑らかさ `smoothing` で引くと届く所。
+/// ペン `nib` で線 `ends` を、長さ 1 が `dots` 画素の、大きさ `size` の絵に、縁の滑らかさ `smoothing` で引くと届く所。
 ///
 /// # 契約
 /// - 前: 絵の幅と高さは 2^31 より小さい (絵を作る関数が負の大きさを拒む) @caller
 /// - 後: 両端が近すぎて線の無いときと、太さ 0 の縦か横の線は `Outside`。線を囲む長方形を太さの分だけ広げ、四つの値のどれかが受け取る大きさを超えれば `TooLarge`、絵の外なら `Outside`。World と画素の他の単位で 1.5 画素より太い線は、塗る画素の無い `Touches` @test(sake::guests gdipdraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はゲストの値でどの値でも
-pub(super) fn stroke(ends: [Point; 2], pen: &Pen, (dots, smoothing): (Real, u32), size: (u32, u32)) -> Reach {
+#[must_use]
+pub fn stroke(ends: [Point; 2], nib: Nib, (dots, smoothing): (Real, u32), size: (u32, u32)) -> Reach {
     let [from, to] = ends.map(|end| Point { x: end.x * dots, y: end.y * dots });
     let ((left, width), (top, height)) = (extent(from.x, to.x), extent(from.y, to.y));
-    let thickness = pen.dots(dots);
-    let spread = if pen.scales() { LEAST.larger(thickness) } else { thickness };
+    let thickness = nib.thickness;
+    let spread = if nib.scales { LEAST.larger(thickness) } else { thickness };
     let grown = |least: Real, length: Real| (least - spread, length + (spread + spread));
     let empty = !FLAT.below(width) && !FLAT.below(height);
     let ((left, width), (top, height)) = if empty { ((left, width), (top, height)) } else { (grown(left, width), grown(top, height)) };
@@ -89,10 +104,13 @@ pub(super) fn stroke(ends: [Point; 2], pen: &Pen, (dots, smoothing): (Real, u32)
     let rough = smoothing == ROUGH;
     Reach::Touches(if thickness.at_most(THIN) {
         let (from, to) = (spot(from), spot(to));
-        if rough && pen.is_opaque() { trace(from, to, size).map(Cover::Trace) } else { Some(Cover::Shape(Shape::swept(from, to, smoothing))) }
+        if rough && nib.opaque { trace(from, to, size).map(Cover::Trace) } else { Some(Cover::Shape(Shape::swept(from, to, smoothing))) }
     } else {
-        let width = if pen.scales() { pen.width() } else { thickness / dots };
-        let corners = pen.widens().then(|| outline([from, to], width, dots)).flatten();
+        let width = if nib.scales { nib.width } else { thickness / dots };
+        let corners = nib.widens.then(|| outline([from, to], width, dots)).flatten();
         corners.map(|corners| Cover::Shape(Shape::of(&corners.map(spot), smoothing)))
     })
 }
+
+#[cfg(test)]
+mod tests;

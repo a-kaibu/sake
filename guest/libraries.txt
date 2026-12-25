@@ -45,3 +45,4 @@ xaudio2_9
 bcrypt
 bcryptprimitives
 ntdll
+userenv

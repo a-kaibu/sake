@@ -15,6 +15,7 @@ mod needs;
 mod registry;
 mod sid;
 mod token;
+pub mod userenv;
 mod username;
 
 /// advapi32 の状態。

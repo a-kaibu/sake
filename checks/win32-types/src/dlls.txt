@@ -44,3 +44,4 @@ wtsapi32
 xinput1_3
 xinput1_4
 xinput9_1_0
+userenv

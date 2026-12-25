@@ -45,10 +45,16 @@ macro_rules! subjects {
     };
 }
 
-subjects!(apcwait, asyncio, critsec, d3d12dev, d3d12given, d3d12root, d3dcompile, d3dfiles, d3dpreinc, d3dreflect, fileinfo, filelock, iocp, mutex, overlap, pipe, threadexit);
+subjects!(apcwait, asyncio, critsec, d3d12dev, d3d12given, d3dfiles, d3dpreinc, d3dreflect, fileinfo, filelock, iocp, mutex, overlap, pipe, threadexit);
 
 // Direct3D 9: テクスチャ・問い合わせ・交換の列の状態は、保存と実行の区切りを挟んでも変わらない。
-subjects!(d3d9chain, d3d9cube, d3d9query, d3d9tex, d3d9volume);
+subjects!(d3d8reset, d3d9chain, d3d9cube, d3d9own, d3d9query, d3d9random, d3d9tex, d3d9volume);
+
+// Direct3D 11 と DXGI: 文脈の口に付いた物と、資源の共有と交換の列。
+subjects!(d3d11swap, d3d11use, dxgilegacy, dxgiwork);
+
+// GDI+: 絵・ストリーム・ファイルから読んだ絵・画素を貸した状態は、保存と実行の区切りを挟んでも変わらない。
+subjects!(gdipbuf, gdipfile, gdiplay, gdipload, gdiplock, gdipshare, gdipstart);
 
 #[test]
 fn headless() {

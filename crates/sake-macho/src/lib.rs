@@ -14,9 +14,13 @@ extern crate flux_core;
 mod bytes;
 mod commands;
 mod fat;
+mod linking;
 #[cfg(kani)]
 mod proofs;
 mod space;
+
+#[cfg(test)]
+mod tests;
 
 use crate::bytes::word;
 use crate::commands::{Command, Start};
@@ -24,6 +28,7 @@ use crate::fat::Slice;
 use crate::space::Space;
 
 pub use crate::bytes::{PAGE, page_after, page_of};
+pub use crate::linking::{Fixup, Import, Library, Linking, Source, Unlinkable, Value, linking};
 pub use crate::space::END;
 
 /// `execve` が始めない理由。
@@ -178,6 +183,13 @@ pub struct Registers {
     pub flags: u64,
 }
 
+/// `LC_MAIN` の入口の呼び方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Main {
+    /// ファイルが求めるスタックの大きさ (バイト)。0 なら普通の大きさ。
+    pub stack_size: u64,
+}
+
 /// 始めるときのプログラム。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Image<'a> {
@@ -187,6 +199,8 @@ pub struct Image<'a> {
     pub regions: Vec<Region<'a>>,
     /// 入口の番地。
     pub entry: u64,
+    /// `LC_MAIN` の実行ファイルなら、入口は動的リンカが呼ぶ関数で、その呼び方。
+    pub main: Option<Main>,
     /// ファイルが決めたスタックの上端 (下へ頁に揃える前)。`None` なら OS が場所を決める。
     pub stack: Option<u64>,
     /// 始めるときのレジスタ。
@@ -252,17 +266,27 @@ fn program<'a>(file: &'a [u8], slice: Slice, head: &Head, slide: u64) -> Result<
     let bytes = space::commands(file, &slice, head.size, head.bytes).ok_or(Fault::Commands)?;
     let commands = commands::split(bytes, head.count)?;
     let linker = links(&commands, head.flags & NEEDS_LINKER != 0)?;
-    let Start { entry, registers } = start(&commands)?;
+    let begin = begin(&commands)?;
+    if matches!(begin, Begin::Main { .. }) && !linker {
+        return Err(Fault::Linker);
+    }
+    let registers = match begin {
+        Begin::Thread(start) => start.registers,
+        Begin::Main { .. } => Registers { general: [0; 16], flags: 0 },
+    };
     let [_, _, _, _, _, _, _, stack, ..] = registers.general;
     let slide = if head.flags & ANYWHERE == 0 { 0 } else { slide };
-    let entry = entry.wrapping_add(slide);
-    let mut space = Space::new(file, slice, slide, entry);
+    let mut space = Space::new(file, slice, slide, match begin {
+        Begin::Thread(start) => start.entry.wrapping_add(slide),
+        Begin::Main { .. } => u64::MAX,
+    });
     for command in &commands {
         if let Command::Segment(body) = command {
             space.segment(body)?;
         }
     }
-    if !space.started {
+    // (`LC_MAIN` の入口は、カーネルが確かめない)
+    if matches!(begin, Begin::Thread(_)) && !space.started {
         return Err(Fault::Start);
     }
     if !space.header {
@@ -279,7 +303,11 @@ fn program<'a>(file: &'a [u8], slice: Slice, head: &Head, slide: u64) -> Result<
             return Err(Fault::Stack);
         }
     }
-    Ok(Image { lowest: space.lowest, regions: space.regions, entry, stack, registers, linker })
+    let (entry, main) = match begin {
+        Begin::Thread(start) => (start.entry.wrapping_add(slide), None),
+        Begin::Main { offset, stack_size } => (space.base.wrapping_add(offset), Some(Main { stack_size })),
+    };
+    Ok(Image { lowest: space.lowest, regions: space.regions, entry, main, stack, registers, linker })
 }
 
 /// 動的リンカを使うか。版と動的リンカの指定は一つずつまで。
@@ -291,21 +319,30 @@ fn links(commands: &[Command<'_>], needed: bool) -> Result<bool, Fault> {
             Command::Version => version = true,
             Command::Linker if linker => return Err(Fault::Linker),
             Command::Linker => linker = true,
-            Command::Segment(_) | Command::Thread(_) | Command::Other => {}
+            Command::Segment(_) | Command::Thread(_) | Command::Main(_) | Command::Other => {}
         }
     }
     if needed && !linker { Err(Fault::Linker) } else { Ok(linker) }
 }
 
-/// ただ一つの `LC_UNIXTHREAD` の始まり。
-fn start(commands: &[Command<'_>]) -> Result<Start, Fault> {
+/// 始まり方。
+#[derive(Clone, Copy)]
+enum Begin {
+    Thread(Start),
+    Main { offset: u64, stack_size: u64 },
+}
+
+/// ただ一つの `LC_UNIXTHREAD` か `LC_MAIN` の始まり。
+fn begin(commands: &[Command<'_>]) -> Result<Begin, Fault> {
     let mut found = None;
     for command in commands {
-        if let Command::Thread(body) = command {
-            if found.is_some() {
-                return Err(Fault::Start);
-            }
-            found = Some(commands::start(body)?);
+        let new = match command {
+            Command::Thread(body) => Some(Begin::Thread(commands::start(body)?)),
+            Command::Main(body) => Some(commands::main(body).map(|(offset, stack_size)| Begin::Main { offset, stack_size })?),
+            Command::Segment(_) | Command::Version | Command::Linker | Command::Other => None,
+        };
+        if new.is_some() && std::mem::replace(&mut found, new).is_some() {
+            return Err(Fault::Start);
         }
     }
     found.ok_or(Fault::Start)

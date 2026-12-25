@@ -130,6 +130,7 @@ leaves! {
         Appcore = appcore: sake_services::appcore;
         Bcrypt = bcrypt: sake_advapi32::bcrypt;
         Bcryptprimitives = bcryptprimitives: sake_advapi32::bcryptprimitives;
+        Userenv = userenv: sake_advapi32::userenv;
         Avrt = avrt: sake_media::avrt;
         Combase = combase: sake_services::combase;
         Comdlg32 = comdlg32: sake_display::comdlg32;

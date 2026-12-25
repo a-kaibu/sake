@@ -6,7 +6,7 @@
 use sake::win::args::{ComObject, DataLength, Index};
 use super::Kind as Child;
 use sake_d3d11_core::dxbc::Stage;
-use sake_d3d11_core::pipeline::{Change, Clash, Exchange, Fit, Pipeline, RESOURCES, Seen, Slot, TARGETS, Targets, VIEWS, fit};
+use sake_d3d11_core::pipeline::{Change, Exchange, Fit, Pipeline, Placed, RESOURCES, Seen, Slot, TARGETS, Targets, Unseen, VIEWS, fit};
 use sake_d3d11_core::view::Role;
 use sake::end::End;
 use sake::guest::Va;
@@ -122,8 +122,8 @@ fn chosen(dxgi: &Dxgi, api: &'static str, this: u32, role: Role) -> Result<Optio
 /// 渡された描く先 `list` の `count` 個と深さ `depth`。
 ///
 /// # 契約
-/// - 拒む: 見え方でない、8 より多い描く先、枚か標本の数の違う組、書くのを止めた深さ、読めない番地なら `End`
-/// - 後: 全ての描く先の口と深さの口の並びと、描く先の数。寸法の違う組は `None` @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 拒む: 見え方でない、8 より多い描く先、書くのを止めた深さ、読めない番地なら `End`
+/// - 後: 全ての描く先の口と深さの口の並びと、描く先の数。寸法か枚か標本の数の違う組は `None` @test(sake::guests d3d11use::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
@@ -143,10 +143,8 @@ fn targets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (count, list, depth):
     }
     match fit(&parts).ok_or(state("描く先の番が無い"))? {
         Fit::Together => Ok(Some(Targets { slots, depth, count: count.0 })),
-        Fit::Sizes => Ok(None),
-        Fit::Layers => Err(unsupported(api, D3d11Case::TargetLayers)),
+        Fit::Differ => Ok(None),
         Fit::ReadOnly => Err(unsupported(api, D3d11Case::ReadOnlyDepth)),
-        Fit::Twice => Err(unsupported(api, D3d11Case::TargetTwice)),
     }
 }
 
@@ -186,29 +184,48 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, changes: Vec<Chan
     Ok(Reply::Return(0))
 }
 
+/// 書く口を結び付けた答え `placed` を行う。
+///
+/// # 契約
+/// - 拒む: 書く口に見え方が無いか、文脈か物が無いか、前の物を消せなければ `End`
+/// - 後: 口が替わるか、断って数え落としが増える @test(sake::guests d3d11random::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
+fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, placed: Result<Placed<Id>, Unseen>) -> Result<Reply, End> {
+    match placed.map_err(unseen)? {
+        Placed::Changes(changes) => change(ctx, context, changes),
+        Placed::Refused(lost) => {
+            ctx.dll_mut().pipeline_mut(context)?.lose(lost);
+            Ok(Reply::Return(0))
+        }
+    }
+}
+
+/// 書く口に見え方が無いという、内部の不変条件の違反。
+const fn unseen(Unseen: Unseen) -> End {
+    state("書く口の見え方が無い")
+}
+
 /// 描く先と深さ `drawn` (`None` なら残す) と、順番の無い見え方 `views` (`None` なら残す) を結び付ける。
 ///
 /// # 契約
-/// - 拒む: 測っていない口の分け合い方なら `End`
+/// - 拒む: 書く口に見え方が無いか、前の物を消せなければ `End`
 /// - 後: [`Pipeline::output`] の替え方 @test(sake::guests d3d11views::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
 /// 篩型で絞らない: 口と物の組はどれでも (重なりは [`Pipeline::output`] が確かめる)
-fn output(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, drawn: Option<Targets<Id>>, views: Option<Vec<(u32, Option<Seen<Id>>)>>) -> Result<Reply, End> {
+fn output(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, drawn: Option<Targets<Id>>, views: Option<Vec<(u32, Option<Seen<Id>>)>>) -> Result<Reply, End> {
     let dxgi = ctx.dll();
-    let changes = dxgi.pipeline(context)?.output(|id| dxgi.view_of(id), drawn, views).map_err(|clash| match clash {
-        Clash::Shared => unsupported(api, D3d11Case::SharedSlots),
-        Clash::Lost => state("書く口の見え方が無い"),
-    })?;
-    change(ctx, context, changes)
+    let placed = dxgi.pipeline(context)?.output(|id| dxgi.view_of(id), drawn, views);
+    settle(ctx, context, placed)
 }
 
 /// ID3D11DeviceContext::OMSetRenderTargets。
 ///
 /// # 契約
-/// - 拒む: 文脈と見え方でない、8 より多い描く先、同じ番を見る二つの描く先、書くのを止めた深さの見え方、枚か標本の数の違う組、読めない番地なら `End`
-/// - 後: 寸法の違う組は何も変えない。他は渡さない口が空になり、描く先の番を見るシェーダの資源は口から外れる @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 拒む: 文脈と見え方でない、8 より多い描く先、書くのを止めた深さの見え方、読めない番地なら `End`
+/// - 後: 寸法か枚か標本の数の違う組と、同じ番を見る二つは何も変えない。他は渡さない口が空になり、描く先の番を見るシェーダの資源は口から外れる @test(sake::guests d3d11use::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
 ///
@@ -220,13 +237,13 @@ pub(super) fn om_set_render_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, l
     let Some(drawn) = targets(ctx, API, (count, list, depth))? else {
         return Ok(Reply::Return(0));
     };
-    output(ctx, API, context, Some(drawn), Some(Vec::new()))
+    output(ctx, context, Some(drawn), Some(Vec::new()))
 }
 
 /// ID3D11DeviceContext::OMSetRenderTargetsAndUnorderedAccessViews。
 ///
 /// # 契約
-/// - 拒む: 文脈と見え方でない、8 より多い描く先、64 個の口の外、残す口と重なる新しい口、読めない番地なら `End`
+/// - 拒む: 文脈と見え方でない、8 より多い描く先、64 個の口の外、読めない番地なら `End`
 /// - 後: 描く先・深さ・順番の無い見え方の口が渡した物。D3D11_KEEP_* の数なら、その側は前のまま。同じ画素を見る二つがあれば何も変えない @test(sake::guests d3d11views::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
@@ -252,7 +269,7 @@ pub(super) fn om_set_both(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, depth
         }
         Some(unordered(ctx, API, (start, many, views))?)
     };
-    output(ctx, API, context, drawn, unordered)
+    output(ctx, context, drawn, unordered)
 }
 
 /// ID3D11DeviceContext::OMGetRenderTargetsAndUnorderedAccessViews。
@@ -293,8 +310,8 @@ pub(super) fn cs_set_unordered_access_views(ctx: &mut Ctx<'_, '_, Dxgi>, (this, 
         pointers(ctx, API, counts.get(), count.0)?;
     }
     let dxgi = ctx.dll();
-    let changes = dxgi.pipeline(context)?.compute(|id| dxgi.view_of(id), slots);
-    change(ctx, context, changes)
+    let placed = dxgi.pipeline(context)?.compute(|id| dxgi.view_of(id), slots);
+    settle(ctx, context, placed)
 }
 
 /// ID3D11DeviceContext::CSGetUnorderedAccessViews。
@@ -392,7 +409,10 @@ fn set_resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (
     for (slot, this) in (start.0..RESOURCES).zip(pointers(ctx, api, list.get(), count.0)?) {
         let dxgi = ctx.dll();
         let pipeline = dxgi.pipeline(context)?;
-        let new = chosen(dxgi, api, this, Role::Shader)?.filter(|(_, view)| pipeline.readable(|id| dxgi.view_of(id), view)).map(|(id, _)| id);
+        let new = match chosen(dxgi, api, this, Role::Shader)? {
+            Some((id, view)) if pipeline.readable(|id| dxgi.view_of(id), &view).map_err(unseen)? => Some(id),
+            Some(_) | None => None,
+        };
         attach(ctx, context, Slot::Resource(stage, slot), new)?;
     }
     Ok(Reply::Return(0))
@@ -595,8 +615,7 @@ pub(super) fn cs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObj
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn clear_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     let context = ctx.dll().context("ID3D11DeviceContext::ClearState", this.0)?;
-    let old = core::mem::take(ctx.dll_mut().pipeline_mut(context)?);
-    for id in old.all() {
+    for id in ctx.dll_mut().pipeline_mut(context)?.clear() {
         let_go(ctx, id)?;
     }
     Ok(Reply::Return(0))
