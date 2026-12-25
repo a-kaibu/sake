@@ -14,6 +14,7 @@ extern crate flux_core;
 mod bytes;
 mod commands;
 mod fat;
+mod linking;
 #[cfg(kani)]
 mod proofs;
 mod space;
@@ -24,6 +25,7 @@ use crate::fat::Slice;
 use crate::space::Space;
 
 pub use crate::bytes::{PAGE, page_after, page_of};
+pub use crate::linking::{Fixup, Import, Library, Linking, Source, Unlinkable, Value, linking};
 pub use crate::space::END;
 
 /// `execve` が始めない理由。

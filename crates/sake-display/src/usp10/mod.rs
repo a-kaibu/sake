@@ -8,7 +8,7 @@ mod script;
 
 use sake_gdi32::Gdi;
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_gdi32::text::measured::MeasuredFont;
 

@@ -3,7 +3,7 @@
 use super::{Target, Watch, Watches};
 use proptest::collection::vec;
 use proptest::prelude::{ProptestConfig, any, prop_assert_eq, proptest};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]

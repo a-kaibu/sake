@@ -5,7 +5,7 @@ use crate::describe::{Refused, Unmeasured};
 use crate::dxbc::Input;
 use proptest::collection::vec;
 use proptest::prelude::{ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, proptest};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 /// 前の要素の後ろに続ける位置。
 const APPEND: u32 = u32::MAX;

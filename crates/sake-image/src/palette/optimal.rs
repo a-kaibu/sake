@@ -12,7 +12,7 @@ mod proofs;
 mod tests;
 
 use std::cmp::Reverse;
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use super::{Palette, Pixel};
 
