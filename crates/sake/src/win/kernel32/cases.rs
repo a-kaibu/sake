@@ -173,7 +173,7 @@ cases! {
         OtherRegion = "英語 (米国)・日本語 (日本)・既定・LCID_INSTALLED の表のどれでもない地域",
         OtherShareMode = "FILE_SHARE_* 以外の共有の指定",
         AsyncLock = "FILE_FLAG_OVERLAPPED のファイルの LockFileEx・UnlockFileEx",
-        OtherProcessPort = "他のプロセスの作ったパイプの端と完了ポート",
+        OtherProcessPort = "他のプロセスの作ったパイプの端を完了ポートに結ぶ",
         AsyncRangeOverflow = "FILE_FLAG_OVERLAPPED のファイルの、終わりが符号つきの 64 ビットに収まらない読み書き",
         OverlappedConsole = "コンソールのハンドルへの OVERLAPPED の指定か、完了ポートの関数",
         OverlappedLost = "読み書きの間に書けなくなった OVERLAPPED",

@@ -1,0 +1,13 @@
+serve.write after exit: ok=0 error=232 count=0
+port.packet: ok=1 error=kept count=0 key=5 mine=1
+port.packet: ok=1 error=kept count=5 key=5 mine=1
+port.packet: ok=1 error=kept count=2 key=5 mine=1
+port.packet: ok=0 error=109 count=0 key=5 mine=1
+port.child code=9
+call.write: ok=1 error=kept count=4
+call.read: ok=1 error=kept count=4 [abcd....]
+call.child code=4
+call.read after exit: ok=0 error=109 count=0 [........]
+call.state: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=0
+call.open after exit: ok=0 error=2

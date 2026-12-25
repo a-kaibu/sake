@@ -234,6 +234,7 @@ static void combined(void) {
 }
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     WNDCLASSA wc = {0, DefWindowProcA, 0, 0, NULL, NULL, NULL, NULL, NULL, "legacy"};
     wc.instance = GetModuleHandleA(NULL);
     RegisterClassA(&wc);
