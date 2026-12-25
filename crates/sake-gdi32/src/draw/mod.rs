@@ -28,7 +28,7 @@ mod proofs;
 
 pub(super) use self::region::{fill_rgn, frame_rgn, invert_rgn, paint_rgn};
 pub(super) use self::blend::{gdi_alpha_blend, gdi_transparent_blt};
-pub use self::blend::{alpha_blend, transparent_blt};
+pub use self::blend::{alpha_blend, over, transparent_blt};
 pub(super) use self::blit::*;
 pub use self::blit::fill_gradient;
 pub use self::dib_blit::stretch_di_bits;

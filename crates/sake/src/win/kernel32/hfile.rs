@@ -51,7 +51,7 @@ const LAST_ORIGIN: u32 = 2;
 /// - 後: 権利は、ビット 1 があれば読み書き、無くてビット 0 があれば書くだけ、他は読むだけ。共有は、OF_SHARE_EXCLUSIVE (0x10) なら無し、OF_SHARE_DENY_WRITE (0x20) なら読み、OF_SHARE_DENY_READ (0x30) なら書き、他 (0 と 0x40 以上) は読み書き。どちらも消す共有は許さず、他のビットは見ない @kani(hfile_open_modes) @test(sake::guests lfile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 開き方はどの値でも (ビットを見るだけ)
-const fn open_mode(mode: u32) -> (u32, u32) {
+pub(super) const fn open_mode(mode: u32) -> (u32, u32) {
     let access = match (mode & 2 != 0, mode & 1 != 0) {
         (true, _) => GENERIC_READ | GENERIC_WRITE,
         (false, true) => GENERIC_WRITE,

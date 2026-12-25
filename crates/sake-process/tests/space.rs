@@ -192,6 +192,22 @@ mod space {
         assert_eq!(space.finish(), Ok(()));
     }
 
+    /// スレッドを一つ終わらせても、残りのスレッドが使うアドレス空間はそのまま。
+    #[test]
+    fn a_thread_ends_without_ending_the_space() {
+        let (mut spaces, process) = alone(Limits::DEFAULT, AddrWidth::Bits32);
+        let mut space = spaces.of(process);
+        space.place(0x1000, 0x2000, Prot::READ_WRITE, b"a").unwrap().unwrap();
+        space.thread().unwrap();
+        let ended = space.thread().unwrap();
+        space.end_thread(ended).unwrap();
+        assert!(space.resume(ended).is_err());
+        let mut byte = [0];
+        assert!(space.read(0x1000, &mut byte).unwrap());
+        assert_eq!(byte, *b"a");
+        assert_eq!(space.finish(), Ok(()));
+    }
+
     /// 空の範囲は内部の状態の誤りで、空間は変わらない。
     #[test]
     fn an_empty_range_is_refused() {

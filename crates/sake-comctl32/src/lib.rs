@@ -71,6 +71,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &flat::APIS,
     &imagelist::APIS,
     &imagelist::drawing::APIS,
+    &imagelist::icons::APIS,
     &imagelist::making::APIS,
     &init::APIS,
     &mouse::APIS,
