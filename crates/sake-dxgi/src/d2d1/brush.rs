@@ -105,7 +105,7 @@ fn look_of(dll: &D2d1, api: &'static str, this: u32) -> Result<Look, End> {
     match thing(dll, api, this)?.1 {
         Thing::Solid(solid) => Ok(solid.look),
         Thing::Linear(linear) => Ok(linear.look),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) => Err(stranger(api)),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) => Err(stranger(api)),
     }
 }
 
@@ -143,7 +143,7 @@ fn linear<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> R
 pub(super) fn stops<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Stops, End> {
     match thing(dll, api, this)?.1 {
         Thing::Stops(stops) => Ok(stops),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) => Err(stranger(api)),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Shared(_) => Err(stranger(api)),
     }
 }
 

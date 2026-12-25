@@ -2,7 +2,7 @@
 
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
-use sake_files::{Identity, Kind, Path, Shown, Stat, Time, Times};
+use sake_files::{Identity, Kind, Path, Shown, Stat, Time, Times, Device};
 use sake_guestmem::region::Region;
 
 use crate::abi::Abi;
@@ -74,6 +74,8 @@ struct Shape {
     /// 時刻。作った時刻は、答えないもの (パイプ) もある。
     times: Times,
     born: bool,
+    /// 装置の番号 (`st_rdev`)。上の 8 ビットが大きい番号、下が小さい番号。装置でなければ 0。
+    special: u32,
 }
 
 impl Shape {
@@ -87,6 +89,11 @@ impl Shape {
             Kind::File => 0o100_000,
             Kind::Directory => 0o040_000,
             Kind::Link => 0o120_000,
+            Kind::Device(_) => 0o020_000,
+        };
+        let special = match stat.kind {
+            Kind::Device(device) => numbered(device),
+            Kind::File | Kind::Directory | Kind::Link => 0,
         };
         Ok(Shape {
             device: DEVICE,
@@ -98,8 +105,24 @@ impl Shape {
             blocks: stat.held / 512,
             times: stat.times,
             born: true,
+            special,
         })
     }
+}
+
+/// Linux の装置の番号 (大きい番号は 1 の mem)。
+///
+/// # 契約
+/// - 後: `Documentation/admin-guide/devices.txt` の番号 @test(devices_match_linux)
+const fn numbered(device: Device) -> u32 {
+    let minor = match device {
+        Device::Null => 3,
+        Device::Zero => 5,
+        Device::Full => 7,
+        Device::Random => 8,
+        Device::Urandom => 9,
+    };
+    0x100 | minor
 }
 
 /// 値の下の 32 ビット。
@@ -124,7 +147,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
     fn shape_open(&self, fd: i32) -> Result<Shape, Failure> {
         let identity = self.thread.identity();
-        let pipe = |number, mode: u16, times| Shape { device: PIPE_DEVICE, number, mode: 0o010_000 | u32::from(mode), links: 1, owner: Identity { user: identity.user, group: identity.group }, size: 0, blocks: 0, times, born: false };
+        let pipe = |number, mode: u16, times| Shape { device: PIPE_DEVICE, number, mode: 0o010_000 | u32::from(mode), links: 1, owner: Identity { user: identity.user, group: identity.group }, size: 0, blocks: 0, times, born: false, special: 0 };
         let now = self.disk.started;
         Ok(match self.disk.files.stat_open(fd).map_err(failure)? {
             Shown::Node(stat) => Shape::of(stat)?,
@@ -204,14 +227,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Layout::Long => {
                 let mut bytes = [u64::from(shape.device), shape.number].map(u64::to_le_bytes).concat();
                 bytes.extend([shape.mode, shape.links, shape.owner.user, shape.owner.group].map(u32::to_le_bytes).concat());
-                bytes.extend([0, 0, shape.size, BLOCK.into(), shape.blocks].map(u64::to_le_bytes).concat());
+                bytes.extend([shape.special.into(), 0, shape.size, BLOCK.into(), shape.blocks].map(u64::to_le_bytes).concat());
                 bytes.extend(times.iter().flat_map(|time| [time.seconds.cast_unsigned(), time.nanos.into()]).flat_map(u64::to_le_bytes));
                 bytes.extend([0; 8]);
                 put(0, &bytes)?;
             }
             Layout::Wide => {
                 put(0, &u64::from(shape.device).to_le_bytes())?;
-                put(12, &[low(shape.number), shape.mode.to_le_bytes(), shape.links.to_le_bytes(), shape.owner.user.to_le_bytes(), shape.owner.group.to_le_bytes(), [0; 4], [0; 4]].concat())?;
+                put(12, &[low(shape.number), shape.mode.to_le_bytes(), shape.links.to_le_bytes(), shape.owner.user.to_le_bytes(), shape.owner.group.to_le_bytes(), shape.special.to_le_bytes(), [0; 4]].concat())?;
                 put(44, &shape.size.to_le_bytes())?;
                 put(52, &BLOCK.to_le_bytes())?;
                 put(56, &shape.blocks.to_le_bytes())?;
@@ -223,7 +246,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     return Err(Errno::Overflow.into());
                 }
                 let words = [shape.mode, shape.links, narrow(shape.owner.user), narrow(shape.owner.group)].map(half).concat();
-                put(0, &[&shape.device.to_le_bytes()[..], &low(shape.number), &words, &[0; 4], &low(shape.size), &BLOCK.to_le_bytes(), &low(shape.blocks), &halves, &[0; 8]].concat())?;
+                put(0, &[&shape.device.to_le_bytes()[..], &low(shape.number), &words, &shape.special.to_le_bytes(), &low(shape.size), &BLOCK.to_le_bytes(), &low(shape.blocks), &halves, &[0; 8]].concat())?;
             }
         }
         Ok(0)
@@ -251,7 +274,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let mut bytes = [known.to_le_bytes(), BLOCK.to_le_bytes(), [0; 4], [0; 4], shape.links.to_le_bytes(), shape.owner.user.to_le_bytes(), shape.owner.group.to_le_bytes(), shape.mode.to_le_bytes()].concat();
         bytes.extend([shape.number, shape.size, shape.blocks, 0].map(u64::to_le_bytes).concat());
         bytes.extend([shape.times.accessed, born, shape.times.changed, shape.times.modified].map(field).concat());
-        bytes.extend([0, 0, 0, shape.device].map(u32::to_le_bytes).concat());
+        bytes.extend([shape.special >> 8, shape.special & 0xFF, 0, shape.device].map(u32::to_le_bytes).concat());
         bytes.resize(256, 0);
         if self.memory.copy_out(out, &bytes)? < bytes.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
     }

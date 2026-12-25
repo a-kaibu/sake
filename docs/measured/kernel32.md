@@ -717,6 +717,8 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - WaitNamedPipe は、相手を待つパイプが一つできると同じ名前を待つ全てのスレッドを起こす (空きは取らない)。サーバーの端が全て閉じると、
   クライアントの端が残っていても ERROR_FILE_NOT_FOUND で起こす (guest/npopen.golden)。
 - GetFileAttributes はパイプの名前を一度開いて閉じるので、相手を待つパイプを一つ使ってしまう。
+- CallNamedPipe は、開けなければ WaitNamedPipe を一度待って開き直し、それでも開けなければ開く方の最後のエラー (空きが無ければ
+  ERROR_PIPE_BUSY) で、時間切れは返さない (guest/npcall.golden)。
 
 ## 地域の名前の関数 (guest/localesex.golden・lcdump.golden)
 
