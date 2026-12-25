@@ -9297,3 +9297,9 @@ golden = true
 name = "iconback"
 about = "背景の色のある画像の並びへ、上の 8 ビットのあるアイコンを足すゲスト (`guest/iconback.c`)。"
 golden = true
+
+[[guest]]
+name = "envset"
+about = "環境変数を入れる関数 (kernel32 の SetEnvironmentVariableA・W) のゲスト (`guest/envset.c`)。"
+golden = true
+codepage = 1252
