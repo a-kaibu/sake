@@ -9,7 +9,7 @@ mod proofs;
 
 /// 1 ビットの模様の画素の二つの明るさ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Tones {
+pub struct Tones {
     /// 暗い方。
     pub dark: u8,
     /// 明るい方。
@@ -98,7 +98,8 @@ const fn around(first: usize, length: usize) -> (usize, usize) {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 大きさと切れ端の長さはどの値でも (足りない画素は暗い方として読む)
-pub(crate) fn smoothed(lit: &[bool], width: usize, height: usize, tones: Tones) -> Vec<u8> {
+#[must_use]
+pub fn smoothed(lit: &[bool], width: usize, height: usize, tones: Tones) -> Vec<u8> {
     let weave = Weave { width, height, lit };
     let mut levels = Vec::with_capacity(lit.len());
     for one in lit {

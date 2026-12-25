@@ -1,7 +1,8 @@
 //! 網かけの明るさとしきい値の証明。
 
 use super::{BLUE, GREEN, RED, THRESHOLDS, kept, level, tone, white};
-use crate::surface::{Depth, Rgb};
+use super::Channels;
+use sake_raster::color::Rgb;
 
 /// 三つの明るさの表は、0 から始まって減らず、最後の値の和が 65535 (どの色の和も 16 ビットからあふれない)。
 /// 全ての色の明るさは、その三つの値の和の上の 8 ビット。
@@ -29,9 +30,9 @@ fn gdi_halftone_level() {
 fn gdi_halftone_ends() {
     let (x, y): (u32, u32) = kani::any();
     let from = match kani::any::<u8>() {
-        0 => Depth::Rgb555,
-        1 => Depth::Rgb565,
-        _ => Depth::Rgb32,
+        0 => Channels::Rgb555,
+        1 => Channels::Rgb565,
+        _ => Channels::Full,
     };
     assert!(!white(tone(Rgb { red: 0, green: 0, blue: 0 }, from), x, y));
     let lightest = Rgb { red: 255, green: 255, blue: 255 };
