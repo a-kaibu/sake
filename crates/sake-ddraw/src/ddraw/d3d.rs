@@ -6,7 +6,6 @@
 pub(super) mod device;
 mod draw;
 mod enumerate;
-mod figures;
 mod image;
 pub(super) mod hal;
 #[cfg(kani)]

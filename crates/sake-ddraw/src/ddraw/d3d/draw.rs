@@ -9,7 +9,7 @@ use sake_raster::soft3d::output::clear_raw;
 use sake_raster::surface::blit;
 use sake_raster::surface::plane::Rect;
 use super::super::transfer::{read_surface_band, write_band};
-use super::figures::{Figures, Reading};
+use sake_ddraw_core::figures::{Figures, Reading};
 use super::render::{Drawing, drawn_depth, parse_vertices, remap_by_indices, render, viewport_of};
 use super::xyz::{XyzDrawArgs, draw_xyz_flat_bytes, draw_xyz_primitive};
 use super::{E_INVALIDARG, device7};

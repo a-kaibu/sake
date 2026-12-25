@@ -92,6 +92,22 @@ fn lines_follow_the_measured_rules() {
     assert_eq!(tabbed.iter().map(|line| (line.length, line.trailing, line.width.to_bits())).collect::<Vec<_>>(), [(7, 0, 200.0f32.to_bits())]);
 }
 
+/// 幅を超えて単語を割らないまとまりが必ず折り返すなら、続く空白は次の行 (guest/dwinline.golden の glued)。
+#[test]
+fn a_forced_break_leaves_the_blanks_behind() {
+    let plain = |role, width, forced| Cluster { width, length: 1, role, wraps: forced || role == Role::Space, forced };
+    let clusters = [plain(Role::Plain, 8.0, false), plain(Role::Plain, 40.0, true), plain(Role::Space, 8.0, false), plain(Role::Plain, 8.0, false)];
+    let made = lines(&clusters, 16.0, Wrapping::Whole, 64.0, |_| false);
+    assert_eq!(made.iter().map(|line| line.clusters).collect::<Vec<_>>(), [2, 2]);
+}
+
+/// 幅を超える単語が改行で終わるなら、続く空白は次の行 (guest/dwinline.golden の hard)。
+#[test]
+fn a_newline_leaves_the_blanks_behind() {
+    let made = lines(&clusters("abn_cd"), 8.0, Wrapping::Whole, 64.0, |_| false);
+    assert_eq!(made.iter().map(|line| line.clusters).collect::<Vec<_>>(), [3, 1, 2]);
+}
+
 /// 任意の順の範囲の変更は、位置ごとの配列への変更と同じ。
 #[test]
 fn spans_match_a_plain_array() {

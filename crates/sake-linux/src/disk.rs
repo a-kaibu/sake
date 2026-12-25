@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn a_program_starts_in_an_empty_directory() {
-        let disk = home(Identity { user: 7, group: 8, process: 2, parent: 1 }, WallClock::FIXED, Executable { name: c"./guest", contents: b"x" }).unwrap();
+        let disk = home(Identity { user: 7, group: 8, process: 2, parent: 1, process_group: 1, session: 1 }, WallClock::FIXED, Executable { name: c"./guest", contents: b"x" }).unwrap();
         let shown = disk.files.stat_current().unwrap();
         // (tmpfs の空のディレクトリの大きさは 40 バイト: `.` と `..` で 20 ずつ)
         assert_eq!((shown.mode, shown.links, shown.size, shown.owner), (0o755, 2, 40, sake_files::Identity { user: 7, group: 8 }));
@@ -167,7 +167,7 @@ mod tests {
 
     #[test]
     fn a_shared_temporary_directory_is_there() {
-        let mut disk = home(Identity { user: 7, group: 8, process: 2, parent: 1 }, WallClock::FIXED, Executable { name: c"/tmp/x/guest", contents: b"x" }).unwrap();
+        let mut disk = home(Identity { user: 7, group: 8, process: 2, parent: 1, process_group: 1, session: 1 }, WallClock::FIXED, Executable { name: c"/tmp/x/guest", contents: b"x" }).unwrap();
         let shown = disk.files.stat(sake_files::Path::here(b"/tmp"), true).unwrap();
         assert_eq!((shown.mode, shown.owner), (0o1777, SYSTEM));
     }
@@ -175,7 +175,7 @@ mod tests {
     #[test]
     fn a_program_is_at_the_name_it_was_called_by() {
         let shown = |name: &CStr| {
-            let mut disk = home(Identity { user: 7, group: 8, process: 2, parent: 1 }, WallClock::FIXED, Executable { name, contents: b"x" }).unwrap();
+            let mut disk = home(Identity { user: 7, group: 8, process: 2, parent: 1, process_group: 1, session: 1 }, WallClock::FIXED, Executable { name, contents: b"x" }).unwrap();
             String::from_utf8(disk.files.link_target(sake_files::Path::here(b"/proc/self/exe")).unwrap().into_owned()).unwrap()
         };
         assert_eq!([c"guest", c"../x/guest", c"/opt/a//guest", c"/home/sake/guest"].map(shown), ["/bin/guest", "/bin/guest", "/opt/a/guest", "/home/sake/guest"]);

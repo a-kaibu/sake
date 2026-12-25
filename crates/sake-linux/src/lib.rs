@@ -39,5 +39,6 @@ pub mod run;
 pub mod segments;
 pub mod signals;
 pub mod stack;
+mod groups;
 mod thread;
 mod usage;

@@ -16,7 +16,7 @@ use sake_testkit::linux;
 #[cfg(test)]
 fn start(exe: &[u8], input: &mut impl Input, options: Options) -> (Outcome, Vec<u8>) {
     let mut host = FakeHost::new(Behavior::default());
-    let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1 };
+    let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
     let contents = Contents { path: c"guest", arguments: &[c"guest"], environment: &[], identity };
     let outcome = run(&mut host, input, &mut home(identity, WallClock::FIXED, Executable { name: c"guest", contents: exe }).unwrap(), I386::new(&mut Reference), contents, options);
     (outcome, host.stdout().to_vec())
@@ -97,7 +97,7 @@ fn polling_waits_for_the_input() {
 #[test]
 fn a_process_waits_for_input_that_arrives_late() {
     let mut host = FakeHost::new(Behavior::default());
-    let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1 };
+    let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
     let contents = Contents { path: c"guest", arguments: &[c"guest", c"fed"], environment: &[], identity };
     let mut disk = home(identity, WallClock::FIXED, Executable { name: c"guest", contents: linux::PROCESS }).unwrap();
     let mut input = Pieces { left: [&b""[..], b"abc", b"", b"de"].iter().map(|piece| piece.to_vec()).collect(), fails: false };
