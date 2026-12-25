@@ -14,7 +14,8 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::look::Looked;
 
-use super::rules::{self, Buffer, Form};
+use super::rules::form;
+use sake_shlwapi_core::path::{self as rules, Buffer, Form};
 use super::{Family, begin, read_any};
 use crate::{Shlwapi, needs};
 
@@ -43,7 +44,7 @@ const DIRECTORY: u32 = 0x10;
 /// 篩型で絞らない: 列挙子を写すだけ
 const fn form_of(ctx: &Ctx<'_, '_, Shlwapi>, family: Family) -> Form {
     match family {
-        Family::Ansi => Form::Ansi(ctx.core().code_page),
+        Family::Ansi => form(ctx.core().code_page),
         Family::Wide => Form::Wide,
     }
 }
