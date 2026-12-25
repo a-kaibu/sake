@@ -7448,6 +7448,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64proc"
+about = "x64 から DLL を読み込み、関数を名前で引く縦断シナリオのゲスト (`guest/x64proc.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64stop"
 about = "x64 から、32 ビットの関数へ写せない使い方と例外を一つだけ行うゲスト (`guest/x64stop.c`)。"
 machine = "x64"
