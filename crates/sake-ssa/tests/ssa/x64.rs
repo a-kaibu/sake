@@ -63,7 +63,7 @@ fn names(op: &Op) -> Vec<String> {
 /// 無作為な命令の列を持ち上げたブロックと、それを簡約・重複ロードの削減をしたブロックは、参照実行器と同じに動く。
 #[test]
 fn x64_blocks_and_their_rewrites_match_the_reference() {
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = sake_ordered::BTreeSet::new();
     let tally = sweep(block, 0..6000, |seed| length(seed, 16), |case, steps| seen.extend(instructions(case, steps).iter().flat_map(names)));
     let [lifted, kept, completed, left, rewritten, branches] = tally;
     assert!(completed > 20_000 && left > 200 && rewritten > 20 && branches > 200, "偏っている: {tally:?}");

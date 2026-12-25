@@ -5,7 +5,7 @@
 //! どの試験も同じメモリを実行をまたいで使い (差分試験の `same_for` は実行ごとに元のメモリを写すので、つなぎは
 //! 残らない)、参照実行器も自分のメモリで同じ順に動かす。
 
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use sake_cpu::exec::{Bus, Exit, Gate, MemFault, Ran, run};
 use sake_cpu::inst::Trap;

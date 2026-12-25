@@ -1,6 +1,6 @@
 //! 機械ごとに違う欄 (置き場所の番号・ファイルの番号・時刻) を、答えから除く。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use std::fmt::Write as _;
 
 use sake_linux::abi::Abi;

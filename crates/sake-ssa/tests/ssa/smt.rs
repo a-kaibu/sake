@@ -160,10 +160,10 @@ fn wrong_sse_transformations_are_found(seeds: core::ops::Range<u64>) {
 
 /// 種 `seeds` ごとに `block_of` のブロックを作り、同じブロックどうしは同じ結果 (unsat)、`mutate` が `found` へ渡す
 /// 崩したブロックは違う結果 (sat) になることを z3 で確かめ、現れた崩し方を返す。
-pub(super) fn wrong_transformations_are_found(seeds: core::ops::Range<u64>, block_of: impl Fn(u64) -> Block, mutate: impl Fn(&Block, &mut dyn FnMut(&'static str, Block))) -> std::collections::BTreeSet<&'static str> {
+pub(super) fn wrong_transformations_are_found(seeds: core::ops::Range<u64>, block_of: impl Fn(u64) -> Block, mutate: impl Fn(&Block, &mut dyn FnMut(&'static str, Block))) -> sake_ordered::BTreeSet<&'static str> {
     let mut queries = Vec::new();
     let mut expected = Vec::new();
-    let mut kinds = std::collections::BTreeSet::new();
+    let mut kinds = sake_ordered::BTreeSet::new();
     for seed in seeds {
         let block = block_of(seed);
         queries.push(outcome(&block, &block).unwrap());

@@ -12,7 +12,7 @@ use sake::win::ctx::{Ctx, DllState};
 use sake_float::x87::HugeAngle;
 use sake_float::{Floats, Raised, Single};
 
-use super::build::Build;
+use sake_media_core::x3daudio::build::Build;
 
 /// 計算の途中で止まる理由。
 pub(super) enum Stop {

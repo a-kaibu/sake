@@ -115,8 +115,8 @@ pub(super) fn stated(own: &Variable) -> bool {
 /// - 後: 使った物に番号を割り当てる @test(sake::guests d3dcompile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 型の確かめを通ったどの式でも
-#[flux_rs::spec(fn(&Program, &std::collections::BTreeSet<(usize, u32)>) -> Result<Vec<Thing>, Failed>)]
-fn things(program: &Program, keys: &std::collections::BTreeSet<(usize, u32)>) -> Result<Vec<Thing>, Failed> {
+#[flux_rs::spec(fn(&Program, &sake_ordered::BTreeSet<(usize, u32)>) -> Result<Vec<Thing>, Failed>)]
+fn things(program: &Program, keys: &sake_ordered::BTreeSet<(usize, u32)>) -> Result<Vec<Thing>, Failed> {
     let mut variables: Vec<usize> = keys.iter().map(|own| own.0).collect();
     variables.dedup();
     let mut made = Vec::new();

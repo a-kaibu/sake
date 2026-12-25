@@ -1,6 +1,6 @@
 //! セグメントの列を値から組み立てて置き、頁を一枚ずつ持つ遅いモデルと比べる。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use proptest::prelude::*;
 
