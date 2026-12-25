@@ -8,6 +8,8 @@
 
 IMPORT HRGN WINAPI CreateRectRgn(int left, int top, int right, int bottom);
 IMPORT int WINAPI GetRgnBox(HRGN region, RECT *box);
+IMPORT DWORD WINAPI GetRegionData(HRGN region, DWORD size, void *data);
+IMPORT int WINAPI GetUpdateRgn(HWND hwnd, HRGN region, BOOL erase);
 
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI GetUpdateRect(HWND hwnd, RECT *rect, BOOL erase);
@@ -87,6 +89,26 @@ static void picture(HWND hwnd) {
     ReleaseDC(hwnd, dc);
 }
 
+/* 領域の長方形を一つずつ書く */
+static void rects(const char *name, HRGN region) {
+    static DWORD data[8 + 4 * 64];
+    DWORD got = GetRegionData(region, sizeof data, data), i;
+    put(name);
+    if (got != 0) {
+        for (i = 0; i < data[2]; i++) {
+            put_rect("", (const RECT *)(data + 8 + 4 * i));
+        }
+    }
+    put("\r\n");
+}
+
+static void pieces(HWND hwnd) {
+    HRGN region = CreateRectRgn(0, 0, 0, 0);
+    put_value("  updating", (DWORD)GetUpdateRgn(hwnd, region, FALSE));
+    rects("", region);
+    DeleteObject(region);
+}
+
 static void pending(HWND hwnd) {
     RECT rect = {9, 9, 9, 9};
     BOOL got = GetUpdateRect(hwnd, &rect, FALSE);
@@ -119,6 +141,7 @@ static HWND shown(void) {
 static const RECT PART = {8, 8, 48, 40};
 static const RECT CLIP = {16, 0, 40, 48};
 static const RECT DIRTY = {4, 4, 20, 12};
+static const RECT WHOLE = {0, 0, WIDTH, HEIGHT};
 
 static void scroll(const char *name, int dx, int dy, const RECT *part, const RECT *clip, int dirty) {
     HWND hwnd = shown();
@@ -136,6 +159,7 @@ static void scroll(const char *name, int dx, int dy, const RECT *part, const REC
     put_value(" error", GetLastError());
     put("\r\n");
     pending(hwnd);
+    pieces(hwnd);
     picture(hwnd);
     pump();
     listening = 0;
@@ -164,7 +188,9 @@ static void scroll_ex(const char *name, int dx, int dy, const RECT *part, const 
     put_value(" region", (DWORD)kind);
     put_rect("", &box);
     put("\r\n");
+    rects("  returned", region);
     pending(hwnd);
+    pieces(hwnd);
     picture(hwnd);
     pump();
     listening = 0;
@@ -183,6 +209,12 @@ static void script(void) {
     scroll("part and clip", -8, -4, &PART, &CLIP, 0);
     scroll("with a dirty rectangle", 12, 8, NULL, NULL, 1);
     scroll("part with a dirty rectangle", 12, 8, &PART, NULL, 1);
+    scroll("part with a whole clip", 8, 4, &PART, &WHOLE, 0);
+    scroll("left and down with a dirty rectangle", -12, -8, NULL, NULL, 1);
+    scroll_ex("part", 8, 4, &PART, NULL, SW_INVALIDATE, 0);
+    scroll_ex("part with a whole clip", -8, -4, &PART, &WHOLE, SW_INVALIDATE, 0);
+    scroll_ex("part with a dirty rectangle", 12, 8, &PART, NULL, SW_INVALIDATE, 1);
+    scroll_ex("nothing with a dirty rectangle", 0, 0, NULL, NULL, SW_INVALIDATE, 1);
     scroll_ex("plain", 12, 8, NULL, NULL, 0, 0);
     scroll_ex("invalidate", 12, 8, NULL, NULL, SW_INVALIDATE, 0);
     scroll_ex("invalidate and erase", -12, 0, NULL, NULL, SW_INVALIDATE | SW_ERASE, 0);
