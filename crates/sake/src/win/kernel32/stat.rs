@@ -10,7 +10,7 @@ use crate::svc::stamps::{Stamp, Wish, Wishes};
 use crate::win::handles::Object;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Kernel32Case;
-use crate::win::args::Number;
+use crate::win::args::{DataLength, Number};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::handles::Handle;
@@ -22,9 +22,10 @@ use crate::win::kernel32::seek::{Target, split, target};
 use crate::win::{Core, Env, Reply, state};
 
 /// ファイルの情報の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
     api!(Kernel32, "GetFileAttributesExW", get_file_attributes_ex_w),
     api!(Kernel32, "GetFileInformationByHandle", get_file_information_by_handle),
+    api!(Kernel32, "GetFileInformationByHandleEx", get_file_information_by_handle_ex),
     api!(Kernel32, "GetFileTime", get_file_time),
     api!(Kernel32, "SetFileTime", set_file_time),
 ];
@@ -297,3 +298,37 @@ fn set_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, wr
 
 #[cfg(kani)]
 mod proofs;
+
+/// FILE_INFO_BY_HANDLE_CLASS の FileNameInfo。
+const FILE_NAME_INFO: u32 = 2;
+/// FILE_NAME_INFO の大きさ (長さの欄と、名前の初めの 1 単位、揃え)。
+const FILE_NAME_INFO_SIZE: u32 = 8;
+
+/// `GetFileInformationByHandleEx` の FileNameInfo (パイプの名前)。C のランタイムや Rust の標準ライブラリは、標準の流れが端末の
+/// パイプ (msys・cygwin) かを名前で調べる。
+///
+/// # 契約
+/// - 拒む: 他の情報の種類、ファイルと NUL、FILE_NAME_INFO より小さい入れ物は扱わない
+/// - 後: パイプの端と標準出力と標準エラーは、名前の長さ 0 を書いて TRUE (名前の無いパイプ、guest/pipename.golden)。他のハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::guests pipename::the_default_host_matches_windows) @test(sake::guests x64pipename::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Number, Va, DataLength)) -> Result<Reply, End>)]
+fn get_file_information_by_handle_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, class, out, size): (Handle, Number, Va, DataLength)) -> Result<Reply, End> {
+    const API: &str = "GetFileInformationByHandleEx";
+    if class.0 != FILE_NAME_INFO || size.0 < FILE_NAME_INFO_SIZE {
+        return Err(unsupported(API, Kernel32Case::FileInformationClass));
+    }
+    if !matches!(ctx.core().handles.get(handle), Some(Object::ConsoleOutput(_))) {
+        match target(ctx, API, handle.0)? {
+            Target::Pipe(_) => {}
+            Target::File(_) | Target::Null => return Err(unsupported(API, Kernel32Case::FileInformationClass)),
+            Target::Fail(error) => return ctx.fail(error, FALSE),
+        }
+    }
+    if let Err(reply) = ctx.write_or_raise(out, &0u32.to_le_bytes())? {
+        return Ok(reply);
+    }
+    Ok(Reply::Return(TRUE))
+}
