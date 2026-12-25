@@ -38,6 +38,12 @@ const SAME_FILE: u32 = 0x71;
 const MANY_SOURCES: u32 = 0x72;
 /// ERROR_INVALID_PARAMETER。
 const INVALID: u32 = 0x57;
+/// ディレクトリでない名前を区切りで終えた行き先 (ERROR_DIRECTORY)。
+const NOT_A_DIRECTORY: u32 = 0x10B;
+/// ディレクトリを在るファイルへ写したとき (ERROR_INVALID_HANDLE)。
+const DIRECTORY_ONTO_FILE: u32 = 0x06;
+/// ディレクトリを自分の中へ写すか移すとき。
+const INTO_ITSELF: u32 = 0x76;
 
 /// `SHFileOperationA(操作)` (名前は既定の ANSI コードページ)。
 ///
@@ -172,15 +178,23 @@ impl Run {
         Ok(kind.map(|kind| vec![Source { path, kind }]))
     }
 
+    /// 元の名前の並び全てが指すもの。一つでも無いか、当たらない名前があれば `None` (何も変える前に確かめる)。
+    fn expand_all(self, ctx: &mut Ctx<'_, '_, Shell32>, from: &[Vec<u16>]) -> Result<Option<Vec<Vec<Source>>>, End> {
+        let mut all = Vec::with_capacity(from.len());
+        for name in from {
+            let Some(sources) = self.expand(ctx, name)? else { return Ok(None) };
+            all.push(sources);
+        }
+        Ok(Some(all))
+    }
+
     /// 機能 `function` を元の並び `from` と行き先の並び `to` にする。戻り値の番号を返す。
     fn run(self, ctx: &mut Ctx<'_, '_, Shell32>, function: Function, from: &[Vec<u16>], to: &[Vec<u16>]) -> Result<u32, End> {
         match function {
             Function::Delete => {
-                for name in from {
-                    let Some(sources) = self.expand(ctx, name)? else { return Ok(MISSING) };
-                    for source in sources {
-                        self.remove(ctx, &source.path, source.kind)?;
-                    }
+                let Some(all) = self.expand_all(ctx, from)? else { return Ok(MISSING) };
+                for source in all.iter().flatten() {
+                    self.remove(ctx, &source.path, source.kind)?;
                 }
                 Ok(0)
             }
@@ -210,7 +224,8 @@ impl Run {
         Ok(0)
     }
 
-    /// 写すか移す。
+    /// 写すか移す。行き先がディレクトリの中になるなら、元を調べる前にディレクトリを作る (guest/shfileop.golden の
+    /// copy uneven・copy one wild)。
     fn transfer(self, ctx: &mut Ctx<'_, '_, Shell32>, function: Function, from: &[Vec<u16>], to: &[Vec<u16>]) -> Result<u32, End> {
         let shape = || unsupported(self.api, Shell32Case::FileOperationShape);
         if from.is_empty() {
@@ -218,8 +233,8 @@ impl Run {
         }
         let pairing = fileop::pairing(self.flags, from.len(), to.len()).ok_or_else(shape)?;
         let api = self.api;
+        let mut destinations = Vec::with_capacity(from.len());
         for (index, name) in from.iter().enumerate() {
-            let Some(sources) = self.expand(ctx, name)? else { return Ok(MISSING) };
             let to_name = match pairing {
                 Pairing::Single => to.first(),
                 Pairing::Pairs => to.get(index),
@@ -233,17 +248,30 @@ impl Run {
                 Pairing::Pairs => false,
                 Pairing::Single => {
                     let kind = needs::on_kernel32(ctx, |kernel| shellfile::look(kernel, &destination))?;
+                    let trailing = fileop::ends_with_separator(to_name);
+                    if trailing && kind != Some(Kind::Directory) {
+                        return Ok(NOT_A_DIRECTORY);
+                    }
                     fileop::into_directory(Situation {
                         destination_is_directory: kind == Some(Kind::Directory),
-                        trailing_separator: fileop::ends_with_separator(to_name),
+                        trailing_separator: trailing,
                         several_sources: from.len() > 1,
                         wildcard: fileop::wild(name),
                     })
                 }
             };
+            destinations.push((destination, into));
+        }
+        for (destination, into) in &destinations {
+            if *into {
+                self.make(ctx, destination.parts())?;
+            }
+        }
+        let Some(all) = self.expand_all(ctx, from)? else { return Ok(MISSING) };
+        for (sources, (destination, into)) in all.iter().zip(destinations) {
             for source in sources {
                 let target = if into { shellfile::child(&destination, &leaf(&source.path)) } else { destination.clone() };
-                let code = self.place(ctx, function, &source, target)?;
+                let code = self.place(ctx, function, source, target)?;
                 if code != 0 {
                     return Ok(code);
                 }
@@ -254,14 +282,18 @@ impl Run {
 
     /// 一つの元 `source` を `target` へ置く (途中のディレクトリは作る)。
     fn place(self, ctx: &mut Ctx<'_, '_, Shell32>, function: Function, source: &Source, mut target: HostPath) -> Result<u32, End> {
-        let api = self.api;
         let same = source.path.folded() == target.folded();
         if same && !(self.flags.rename_on_collision() && function == Function::Copy) {
             return Ok(SAME_FILE);
         }
-        let inside = target.folded().parts().starts_with(source.path.folded().parts());
-        if source.kind == Kind::Directory && inside && !same {
-            return Err(unsupported(api, Shell32Case::FileOperationShape));
+        if source.kind == Kind::Directory && !same {
+            if target.folded().parts().starts_with(source.path.folded().parts()) {
+                return Ok(INTO_ITSELF);
+            }
+            if needs::on_kernel32(ctx, |kernel| shellfile::look(kernel, &target))? == Some(Kind::File) {
+                self.remove(ctx, &target, Kind::File)?;
+                return Ok(DIRECTORY_ONTO_FILE);
+            }
         }
         if self.flags.rename_on_collision() {
             target = self.free_name(ctx, target)?;
@@ -316,6 +348,7 @@ impl Run {
     fn copy(self, ctx: &mut Ctx<'_, '_, Shell32>, from: &HostPath, kind: Kind, to: &HostPath) -> Result<(), End> {
         match kind {
             Kind::File => {
+                needs::on_kernel32(ctx, |kernel| shellfile::unprotect(kernel, to));
                 let copied = needs::on_kernel32(ctx, |kernel| shellfile::copy_file(kernel, from, to))?;
                 self.check(copied)
             }
@@ -348,7 +381,10 @@ impl Run {
     fn remove(self, ctx: &mut Ctx<'_, '_, Shell32>, path: &HostPath, kind: Kind) -> Result<(), End> {
         let api = self.api;
         let change = match kind {
-            Kind::File => Change::RemoveFile,
+            Kind::File => {
+                needs::on_kernel32(ctx, |kernel| shellfile::unprotect(kernel, path));
+                Change::RemoveFile
+            }
             Kind::Directory => {
                 for (name, kind) in needs::on_kernel32(ctx, |kernel| shellfile::children(kernel, path))? {
                     self.remove(ctx, &shellfile::child(path, &name), kind)?;

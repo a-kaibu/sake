@@ -283,6 +283,10 @@ static void edges(void) {
     operate("copy dir onto file", 2, "ed\\dir", "ed\\two", 0);
     there("ed\\two");
     end();
+    make("ed\\two");
+    operate("copy trailing into", 2, "ed\\one", "ed\\into\\", 0);
+    there("ed\\into\\one");
+    end();
     operate("copy into itself", 2, "ed\\dir", "ed\\dir\\sub", 0);
     there("ed\\dir\\sub");
     end();
@@ -292,6 +296,14 @@ static void edges(void) {
     end();
     operate("copy wild none", 2, "ed\\zz*", "ed\\zz", 0);
     there("ed\\zz");
+    end();
+    operate("copy after wild none", 2, "ed\\one", "ed\\zz", 0);
+    there("ed\\zz\\one");
+    end();
+    operate("copy wild none into", 2, "ed\\yy*", "ed\\into", 0);
+    end();
+    operate("copy wild none again", 2, "ed\\yy*", "ed\\yy", 0);
+    there("ed\\yy");
     end();
     operate("copy some missing", 2, "ed\\one|ed\\none|ed\\two", "ed\\into", 0);
     there("ed\\into\\one");
@@ -326,6 +338,7 @@ static void edges(void) {
     end();
     operate("move dir into", 1, "ed\\single", "ed\\into", 0);
     there("ed\\single");
+    there("ed\\into\\single");
     there("ed\\into\\single\\two");
     end();
     operate("move over", 1, "ed\\rel", "ed\\one", 0);
@@ -344,8 +357,21 @@ static void edges(void) {
     operate("rename onto", 4, "ed\\x.txt", "ed\\one", 0);
     there("ed\\x.txt");
     end();
+    make("ed\\two");
+    operate("rename elsewhere there", 4, "ed\\two", "ed\\into\\two2", 0);
+    there("ed\\two");
+    there("ed\\into\\two2");
+    end();
+    operate("move onto dir file", 1, "ed\\renamed_none", "ed\\into", 0);
+    end();
     operate("rename dir", 4, "ed\\dir", "ed\\renamed", 0);
     there("ed\\renamed\\in");
+    end();
+
+    make("ed\\x2");
+    operate("move dir onto file there", 1, "ed\\renamed", "ed\\x2", 0);
+    there("ed\\renamed");
+    there("ed\\x2");
     end();
     operate("edges clean", 3, "ed", NULL, 0);
     there("ed");

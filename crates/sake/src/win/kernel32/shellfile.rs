@@ -4,6 +4,7 @@
 
 use crate::end::End;
 use crate::host::{Change, HostPath, ListedKind};
+use crate::svc::attributes::Marks;
 use crate::text::{Wide, Wtf8};
 use crate::win::Reply;
 use crate::win::api::{TRUE, unsupported};
@@ -185,4 +186,20 @@ pub fn move_entry(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, from: &Hos
 /// 篩型で絞らない: 道筋はどの値でも (記憶域が確かめる)
 pub fn apply(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: &HostPath, change: Change) -> Result<bool, End> {
     Ok(done(&change_path(ctx, api, path.clone(), change)?))
+}
+
+/// 道筋 `path` のファイルの読み取り専用を外す (確かめを出さない SHFileOperation は、読み取り専用のファイルも上書きし、
+/// 消す)。
+///
+/// # 契約
+/// - 後: 読み取り専用の印の付いたファイルは印が無くなる @test(sake::guests shfileop::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 道筋はどの値でも (表を引くだけ)
+pub fn unprotect(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) {
+    let folded = path.folded();
+    let files = &mut ctx.parts().1.files;
+    if let Some(Marks::File(marks)) = files.marks(&folded) {
+        files.mark(folded, Marks::File(marks.writable()));
+    }
 }
