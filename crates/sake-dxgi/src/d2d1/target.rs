@@ -7,7 +7,7 @@
 use sake_save::Save;
 use super::D2d1;
 use super::bitmap::Bitmap;
-use super::context::Modes;
+use sake_d2d1_core::state::Modes;
 use super::device::Device;
 use super::factory::{DPI, E_INVALIDARG, PLAIN_STATE, reals, refuse};
 use super::form::{self, Extent, Format, LARGEST, TOO_LARGE, Wish};
@@ -15,7 +15,8 @@ use super::image::Image;
 use super::object::{Object, Thing, create, given, hand_over, release, stranger, thing};
 use super::queue::Queue;
 use super::scene::{Fault, Scene, WRONG_STATE};
-use super::state::{State, write_tags};
+use super::state::write_tags;
+use sake_d2d1_core::state::State;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;

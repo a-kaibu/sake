@@ -5,7 +5,7 @@
 use super::D2d1;
 use super::blend;
 use super::brush::{Linear, stops};
-use super::context::Modes;
+use sake_d2d1_core::state::Modes;
 use super::factory::{E_INVALIDARG, WRONG_FACTORY, reals};
 use super::figure::{Figure, Outline};
 use super::form::{BGRA, Format, IGNORED, count};
@@ -388,7 +388,7 @@ pub(super) fn push_axis_aligned_clip(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, m
     const API: &str = "ID2D1RenderTarget::PushAxisAlignedClip";
     drawn_rect(ctx, API, (this.0, rect), None, |ctx, rect| {
         let held = change(ctx, API, this.0)?;
-        if mode.0 > super::state::LAST_SMOOTHING {
+        if mode.0 > sake_d2d1_core::state::LAST_SMOOTHING {
             held.record(E_INVALIDARG);
             return Ok(Reply::Return(0));
         }
