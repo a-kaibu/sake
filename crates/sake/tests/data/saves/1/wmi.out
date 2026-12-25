@@ -1,0 +1,96 @@
+ first=0x00000000 error=0x00000000
+  type=0x00000008
+  reserved=0x00000000
+  more=0x00000000
+  filled=0x00000001
+  clear=0x00000000
+ row.release=0x00000000 error=0x00000000
+ end=0x00000001 error=0x000004d2
+  many=0x00000000
+  row=kept
+ rows.release=0x00000000 error=0x000004d2
+bios
+ create=0x00000000 error=0x00000000
+  made=set
+ next=0x00000000 error=0x000004d2
+  many=0x00000001
+  row=set
+ first=0x00000000 error=0x00000000
+  type=0x00000008
+  reserved=0x00000000
+  more=0x00000000
+  filled=0x00000001
+  clear=0x00000000
+ row.release=0x00000000 error=0x00000000
+ end=0x00000001 error=0x000004d2
+  many=0x00000000
+  row=kept
+ rows.release=0x00000000 error=0x000004d2
+system
+ create=0x00000000 error=0x00000000
+  made=set
+ next=0x00000000 error=0x000004d2
+  many=0x00000001
+  row=set
+ first=0x00000000 error=0x00000000
+  type=0x00000008
+  reserved=0x00000000
+  more=0x00000000
+  filled=0x00000001
+  clear=0x00000000
+ row.release=0x00000000 error=0x00000000
+ end=0x00000001 error=0x000004d2
+  many=0x00000000
+  row=kept
+ rows.release=0x00000000 error=0x000004d2
+computer
+ create=0x00000000 error=0x00000000
+  made=set
+ next=0x00000000 error=0x000004d2
+  many=0x00000001
+  row=set
+ first=0x00000000 error=0x00000000
+  type=0x00000008
+  reserved=0x00000000
+  more=0x00000000
+  filled=0x00000001
+  clear=0x00000000
+ second=0x00000000 error=0x00000000
+  type=0x00000008
+  reserved=0x00000000
+  more=0x00000000
+  filled=0x00000001
+  clear=0x00000000
+ row.faces
+  add=0x00000002 error=0x000004d2
+  release=0x00000001 error=0x000004d2
+  unknown=0x00000000 error=0x000004d2
+  itself=set
+  locator=0x80004002 error=0x000004d2
+  other=null
+  services=0x80004002 error=0x000004d2
+  other=null
+  rows=0x80004002 error=0x000004d2
+  other=null
+  row=0x00000000 error=0x000004d2
+  itself=set
+ row.release=0x00000000 error=0x000004d2
+ end=0x00000001 error=0x000004d2
+  many=0x00000000
+  row=kept
+ rows.faces
+  add=0x00000002 error=0x000004d2
+  release=0x00000001 error=0x000004d2
+  locator=0x80004002 error=0x000004d2
+  other=null
+  services=0x80004002 error=0x000004d2
+  other=null
+  rows=0x00000000 error=0x000004d2
+  itself=set
+  row=0x80004002 error=0x000004d2
+  other=null
+ rows.release=0x00000000 error=0x000004d2
+services.release=0x00000000 error=0x000004d2
+locator.release=0x00000000 error=0x000004d2
+uninitialize=0x00000000 error=0x00000000
+wmi: end
