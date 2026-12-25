@@ -351,7 +351,7 @@ static void rest(void) {
                 if (got[1] == 5) {
                     got[3] = got[4] = got[5] = 0;
                 }
-                put_words(got, shot < 2 ? 4 : 6);
+                put_words(got, shot < 2 ? 4 : 5);
                 SLOT(COUNT, made, RELEASE)(made);
             }
             done();
