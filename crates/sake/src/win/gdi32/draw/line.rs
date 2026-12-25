@@ -37,9 +37,9 @@ impl PenDraw {
         self.width <= 1 && self.style & 0x0001_0000 == 0
     }
 
-    /// 1 画素の実線か。
+    /// 画素の線を引く実線か。太さ 1 の幾何のペンは形を塗るので入らない。
     const fn thin_solid(&self) -> bool {
-        matches!((self.style & 0xF, self.width), (0, 0 | 1))
+        self.cosmetic() && matches!(self.style & 0xF, 0)
     }
 }
 

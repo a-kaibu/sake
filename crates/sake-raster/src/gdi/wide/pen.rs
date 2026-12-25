@@ -114,20 +114,15 @@ impl Ring {
 
     /// 進む向き `way` の側 `hand` で最も遠い頂点の番号。辺が向きと平行なら、測った決まりで端のどちらかを取る。
     ///
-    /// 向きを右向き (急な線と、表のペンの横の端の頂点に触れる辺では下向き) に揃えて、より先へ進む方。
+    /// 向きを右向き (真っすぐ縦の辺と、左右の端の頂点に触れる辺では下向き) に揃えて、より先へ進む方。
     pub(super) fn drawn(&self, way: Pt, hand: Hand) -> usize {
-        let (across, down) = (way.0.saturating_abs(), way.1.saturating_abs());
-        let pointed = self.hobby && self.spots.iter().any(|spot| spot.1 == 0);
-        let steep = down > mul(2, across) || (pointed && down >= across);
-        let back = if steep { way.1 < 0 } else { way.0 < 0 || (way.0 == 0 && way.1 < 0) };
+        let reach = |spot: Pt| cross(spot, way);
+        let farthest = self.spots.iter().copied().map(reach).max().unwrap_or(0);
+        let tied: Vec<usize> = (0..self.len()).filter(|&index| reach(self.spot(index)) == farthest).collect();
+        let steep = way.0 == 0 || tied.iter().any(|&index| self.spot(index).1 == 0);
+        let back = if steep { way.1 < 0 } else { way.0 < 0 };
         let along = if back { opposite(way) } else { way };
-        let reach = |spot: Pt| (cross(spot, way), dot(spot, along));
-        let mut left = 0;
-        for index in 1..self.len() {
-            if reach(self.spot(index)) > reach(self.spot(left)) {
-                left = index;
-            }
-        }
+        let left = tied.into_iter().max_by_key(|&index| dot(self.spot(index), along)).unwrap_or(0);
         match hand {
             Hand::Left => left,
             Hand::Right => self.ahead(left, self.len().checked_div(2).unwrap_or(0)),
@@ -176,7 +171,7 @@ impl Ring {
             let share = sub(reach(near), reach(other));
             let between = |from: i128, to: i128, bias: i128| {
                 let value = add(mul(from, den), mul(sub(to, from), share));
-                round_half_grid(add(value, mul(bias, floor_div(den, 2))), den)
+                round_half_grid(add(value, mul(bias, floor_div(sub(den, 1), 2))), den)
             };
             let near = self.spot(near);
             (between(draw.0, near.0, ahead.1.signum()), between(draw.1, near.1, ahead.0.signum()))
@@ -237,7 +232,7 @@ fn edge_side(tail: Pt, head: Pt, (num, den): (i128, i128), lift: i128) -> Pt {
         let edge = sub(head, tail);
         add(middle, mul(edge.signum(), round_ratio(mul(edge.saturating_abs(), num), den)))
     };
-    (coordinate(tail.0, head.0, 0), coordinate(tail.1, head.1, lift))
+    (coordinate(tail.0, head.0, lift), coordinate(tail.1, head.1, lift))
 }
 
 /// 四角いキャップの、進む向き `way` への延長: 太さの半分 `radius` (28.4) を向きへ射影し、最も近い整数へ丸めたもの。
@@ -251,22 +246,23 @@ pub(super) fn extension(radius: i128, way: Pt) -> Pt {
     }
     // 切り捨てた差は元の半分より短くならないので、延長は太さを越えない。
     let limit = mul(2, radius);
-    (half_up_over_root(mul(way.0, radius), length2, limit), half_up_over_root(mul(way.1, radius), length2, limit))
+    (nearest_over_root(mul(way.0, radius), length2, limit), nearest_over_root(mul(way.1, radius), length2, limit))
 }
 
-/// `value / √length2` に最も近い整数 (真ん中は上へ)。答えの大きさは `limit` を越えない。
-fn half_up_over_root(value: i128, length2: i128, limit: i128) -> i128 {
-    let (mut low, mut high) = (limit.saturating_neg(), limit);
+/// `value / √length2` に最も近い整数 (真ん中は 0 から遠い側へ)。答えの大きさは `limit` を越えない。
+fn nearest_over_root(value: i128, length2: i128, limit: i128) -> i128 {
+    let size = value.saturating_abs();
+    let (mut low, mut high) = (0, limit);
     while low < high {
         let middle = floor_div(add(add(low, high), 1), 2);
-        // middle - 1/2 <= value / √length2
-        if over_root(mul(2, value), length2, sub(mul(2, middle), 1)) == Ordering::Less {
+        // middle - 1/2 <= size / √length2
+        if over_root(mul(2, size), length2, sub(mul(2, middle), 1)) == Ordering::Less {
             high = sub(middle, 1);
         } else {
             low = middle;
         }
     }
-    low
+    mul(value.signum(), low)
 }
 
 /// `value / √length2` と整数 `than` の大小。

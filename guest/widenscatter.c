@@ -1,7 +1,7 @@
 /*
  * 太さ・端・継ぎ・点の散らばった図形の WidenPath と、写像の原点の丸め。
  *
- * 「scattered.図形.番号.太さ.端.継ぎ@点の材料=点の数 点の並び」と「origin.番号.横.縦=点の数 点の並び」。点の書き方は widenpath.c と同じ。
+ * 「scattered.図形.番号.太さ.端.継ぎ.points.点の数.0.0#=点の並びをまとめた FNV-1a の値」と「origin.番号.横.縦=点の数 点の並び」。点の書き方は widenpath.c と同じ。
  */
 #include "widen.h"
 
@@ -47,12 +47,14 @@ static void scattered(HDC dc, LONG kind, LONG turn) {
     WidenPath(dc);
     n = sixteenths(dc);
     name("scattered", kind, turn, width);
-    ch('.'); num(cap); ch('.'); num(join); ch('@');
-    for (i = 0; i < 12; i++) {
-        num(spots[i]);
-        ch(i == 11 ? '=' : ',');
+    ch('.'); num(cap); ch('.'); num(join); ch('.');
+    mixed = 2166136261u;
+    for (i = 0; i < n; i++) {
+        mix(types[i]);
+        mix(points[i].x);
+        mix(points[i].y);
     }
-    list(n);
+    mixed_row("points", n, 0, 0, '#');
     AbortPath(dc);
     DeleteObject(SelectObject(dc, old));
 }

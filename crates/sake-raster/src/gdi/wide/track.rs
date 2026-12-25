@@ -67,7 +67,7 @@ impl Track {
                     let leave = Some(apart(wide(second), wide(end))).filter(|&way| way != (0, 0));
                     let last = chords.len().saturating_sub(1);
                     for (index, &at) in chords.iter().enumerate() {
-                        let heading = if index == last { leave } else if index == 0 { entry } else { None };
+                        let heading = if last == 0 { None } else if index == last { leave } else if index == 0 { entry } else { None };
                         track.reach(wide(at), heading, index != last);
                     }
                 }

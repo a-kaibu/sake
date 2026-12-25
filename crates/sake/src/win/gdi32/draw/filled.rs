@@ -59,7 +59,7 @@ fn loop_rows(target: &Target, loops: &Loops) -> Rows {
 fn fill_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, loops: &Loops) -> Result<(), End> {
     let brush = selected_brush(ctx, &target.dc)?;
     let Some(pat) = pattern(ctx.dll(), api, brush, target)? else { return Ok(()) };
-    fill_fixed_rows_pattern(ctx, target, &loop_rows(target, loops), &pat)
+    fill_fixed_rows_pattern(ctx, target, &loop_rows(target, loops), &pat, Mixing::Alone)
 }
 
 /// 輪郭を選んだペン ([`pen_frame`])。伸縮で太る 1 画素のペンは拒む。

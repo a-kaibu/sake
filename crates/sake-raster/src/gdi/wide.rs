@@ -67,7 +67,7 @@ impl Nib {
     pub fn trace(&self, figure: &Figure) -> Vec<Vec<Spot>> {
         let track = Track::new(figure);
         let mut trail = Trail { nib: self, spots: Vec::new() };
-        let loops = if track.len() == 1 {
+        let mut loops: Vec<Vec<Pt>> = if track.len() == 1 {
             trail.dot(track.stops.first().map_or((0, 0), |stop| stop.at));
             vec![trail.spots]
         } else if track.round() {
@@ -76,8 +76,8 @@ impl Nib {
             trail.along(&track);
             vec![trail.spots]
         };
-        let narrow = |(x, y): Pt| (i64::clamped(x), i64::clamped(y));
-        loops.into_iter().filter(|spots| !spots.is_empty()).map(|spots| spots.into_iter().map(narrow).collect()).collect()
+        loops.retain(|spots| !spots.is_empty());
+        loops.iter().map(|spots| narrowed(spots)).collect()
     }
 
     /// 閉じた通り道の片側の輪。右は二番目の点から進み、左は最初の点から戻る。
@@ -131,6 +131,11 @@ impl Nib {
         let reach = f64::from(limit) * f64::from(self.width) / 2.0;
         (pixel(tip.0) * pixel(tip.0) + pixel(tip.1) * pixel(tip.1) <= reach * reach).then(|| turned(tip))
     }
+}
+
+/// 輪 `spots` を座標の幅に収める。
+fn narrowed(spots: &[Pt]) -> Vec<Spot> {
+    spots.iter().map(|&(x, y)| (i64::clamped(x), i64::clamped(y))).collect()
 }
 
 /// 組み立てている輪。
@@ -217,20 +222,23 @@ impl Trail<'_> {
         let bend = bend(before.heading, after.heading);
         let outer = if hand == Hand::Right { bend < 0 } else { bend > 0 };
         if outer {
-            match nib.join {
-                _ if drawn => {
-                    self.fan(at, ring.ahead(from, 1), to);
-                    self.tail(at, to, hand);
-                }
-                Join::Round if from != to => {
-                    self.fan(at, ring.beyond(first, hand), ring.beyond(second, hand));
-                    self.tail(at, to, hand);
-                }
-                Join::Round | Join::Bevel => {}
-                Join::Miter(limit) => {
-                    let (came, goes) = if hand == Hand::Right { (a, b) } else { (b, a) };
-                    if let Some(tip) = nib.miter((came, before.chord), (goes, after.chord), hand, limit) {
-                        self.push(at, tip);
+            if drawn {
+                self.fan(at, ring.ahead(from, 1), to);
+                self.tail(at, to, hand);
+            } else {
+                let (came, goes) = if hand == Hand::Right { (a, b) } else { (b, a) };
+                match nib.join {
+                    Join::Round => {
+                        if from != to {
+                            self.fan(at, ring.beyond(first, hand), ring.beyond(second, hand));
+                            self.tail(at, to, hand);
+                        }
+                    }
+                    Join::Bevel => {}
+                    Join::Miter(limit) => {
+                        if let Some(tip) = nib.miter((came, before.chord), (goes, after.chord), hand, limit) {
+                            self.push(at, tip);
+                        }
                     }
                 }
             }

@@ -69,6 +69,27 @@ fn moving_a_figure_by_pixels_moves_its_outline() {
 }
 
 #[test]
+fn an_edge_along_the_way_ends_where_windows_ends_it() {
+    // (太さ, 進む向き, 左の側で選ぶ頂点)。同じ遠さの頂点が二つある。
+    let measured = [
+        (8, (-128, -320), (-46, 45)),
+        (13, (-10, -15), (-74, 73)),
+        (13, (-18, 90), (96, 40)),
+        (13, (4, 6), (96, -40)),
+        (13, (4, -6), (-74, -73)),
+        (13, (41, 8), (41, -96)),
+        (13, (6, 30), (104, 0)),
+        (37, (5, -25), (-296, 0)),
+        (58, (-9, 29), (455, 93)),
+    ];
+    for (width, way, spot) in measured {
+        let ring = Ring::new(width);
+        assert_eq!(ring.spot(ring.drawn(way, Hand::Left)), spot, "{width} {way:?}");
+        assert_eq!(ring.spot(ring.drawn(way, Hand::Right)), opposite(spot), "{width} {way:?}");
+    }
+}
+
+#[test]
 fn a_closed_figure_has_two_loops() {
     let loops = Nib::new(3, Cap::Flat, Join::Bevel).trace(&bench(true));
     assert_eq!(loops.len(), 2);

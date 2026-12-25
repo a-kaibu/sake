@@ -4,6 +4,7 @@ use std::ops::Range;
 use sake_raster::gdi::figure::{Figure, Segment, Spot};
 use sake_raster::gdi::wide::{Cap, Join, Nib};
 
+use super::shape::Mixing;
 use super::*;
 use crate::win::cases::Gdi32Case;
 use crate::win::ctx::Ctx;
@@ -90,7 +91,7 @@ pub(in crate::win::gdi32) fn geometric_nib(api: &'static str, dc: &DcState, styl
 pub(super) fn trace(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, tracer: &Tracer, phase: Phase, figures: &[Figure]) -> Result<(), End> {
     if let Some(nib) = &tracer.nib {
         let target = canvas.target();
-        return fill_fixed_rows_pattern(ctx, target, &trail(nib, target, figures), &Pattern::Solid(tracer.pen.color));
+        return fill_fixed_rows_pattern(ctx, target, &trail(nib, target, figures), &Pattern::Solid(tracer.pen.color), Mixing::Alone);
     }
     for figure in figures {
         stroke(ctx, api, canvas, &tracer.pen, phase, &path_spots(&figure.outline())?)?;
@@ -116,13 +117,13 @@ pub(super) fn enclose(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Ca
     let brush = selected_brush(ctx, &target.dc)?;
     let fill = pattern(ctx.dll(), api, brush, target)?;
     let Some(pat) = fill else { return tracer.map_or(Ok(()), |tracer| trace(ctx, api, canvas, tracer, phase, figures)) };
-    let Some(tracer) = tracer else { return fill_fixed_rows_pattern(ctx, target, inside, &pat) };
+    let Some(tracer) = tracer else { return fill_fixed_rows_pattern(ctx, target, inside, &pat, Mixing::Alone) };
     if let Some(nib) = &tracer.nib {
         let trail = if target.dc.attributes.rop2 == 13 { trail(nib, target, &figures.iter().map(Figure::flattened).collect::<Vec<_>>()) } else { trail(nib, target, figures) };
-        fill_fixed_rows_pattern(ctx, target, &scan::outside(inside, &trail), &pat)?;
-        return fill_fixed_rows_pattern(ctx, target, &trail, &Pattern::Solid(tracer.pen.color));
+        fill_fixed_rows_pattern(ctx, target, &scan::outside(inside, &trail), &pat, Mixing::Together)?;
+        return fill_fixed_rows_pattern(ctx, target, &trail, &Pattern::Solid(tracer.pen.color), Mixing::Together);
     }
-    fill_fixed_rows_pattern(ctx, target, inside, &pat)?;
+    fill_fixed_rows_pattern(ctx, target, inside, &pat, Mixing::Alone)?;
     trace(ctx, api, canvas, tracer, phase, figures)
 }
 
@@ -196,5 +197,5 @@ pub(super) fn draw_insideframe_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
         Some((line, cap, join)) => scan::polygon_rows(&Nib::new(pen.width, cap, join).trace(&line), true, 0..height),
         None => inside_frame_rows(area, pen_width, 0..height),
     };
-    fill_fixed_rows_pattern(ctx, target, &rows, &Pattern::Solid(pen.color))
+    fill_fixed_rows_pattern(ctx, target, &rows, &Pattern::Solid(pen.color), Mixing::Alone)
 }
