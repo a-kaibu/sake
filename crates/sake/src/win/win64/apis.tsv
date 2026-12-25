@@ -21,6 +21,7 @@ kernel32	FindNextFileW	-	-	-
 kernel32	FlsAlloc	-	-	0
 kernel32	FlsFree	-	-	-
 kernel32	FlushFileBuffers	-	-	-
+kernel32	FreeLibrary	-	-	-
 kernel32	GetACP	-	-	-
 kernel32	GetCommandLineA	-	-	-
 kernel32	GetCommandLineW	-	-	-
@@ -37,7 +38,9 @@ kernel32	GetFileType	-	-	-
 kernel32	GetFullPathNameW	nonzero	-	-
 kernel32	GetModuleFileNameW	-	-	-
 kernel32	GetModuleHandleA	-	-	-
+kernel32	GetModuleHandleExW	always	-	-
 kernel32	GetModuleHandleW	-	-	-
+kernel32	GetProcAddress	-	-	-
 kernel32	GetProcessHeap	-	-	-
 kernel32	GetStartupInfoA	always	-	-
 kernel32	GetStartupInfoW	always	-	-
@@ -56,6 +59,9 @@ kernel32	HeapSize	-	-	-
 kernel32	InitializeCriticalSection	-	-	0
 kernel32	InitializeCriticalSectionAndSpinCount	-	-	0
 kernel32	InitializeCriticalSectionEx	-	-	0
+kernel32	LoadLibraryA	-	-	-
+kernel32	LoadLibraryExW	-	-	-
+kernel32	LoadLibraryW	-	-	-
 kernel32	MoveFileExW	-	-	-
 kernel32	MoveFileW	-	-	-
 kernel32	MulDiv	-	-	-

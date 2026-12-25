@@ -10,7 +10,7 @@ mod common;
 mod calls {
     use std::collections::BTreeMap;
 
-    use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, Resource};
+    use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, ProcessId, Resource};
     use sake_cpu::Flags;
     use sake_files::Files;
     use sake_files::store::InMemory;
@@ -18,11 +18,9 @@ mod calls {
     use sake_host_fake::{Behavior, FakeHost};
     use sake_mac::calls::Service;
     use sake_mac::end::{Case, End, Unsupported};
-    use sake_mac::mman::ProcessMemory;
-    use sake_mac::stack::Taken;
-    use sake_macho::{Image, Registers};
+    use sake_mac::mman::{Layout, ProcessMemory};
     use sake_process::abort::Abort;
-    use sake_process::space::Space;
+    use sake_process::space::Spaces;
     use sake_x64::{Cpu, Reg};
 
     use crate::common::{files, hex};
@@ -70,32 +68,43 @@ mod calls {
     const OUT: u64 = DATA + 0x8000;
 
     /// page zero だけの番地。
-    fn empty(limits: Limits) -> ProcessMemory<VecRegion> {
-        let space = Space::new(Kernel::new(InstanceId::new(1), limits).unwrap().0, AddrWidth::Bits64, VecRegion::default()).unwrap();
-        let image = Image { lowest: 1 << 32, regions: Vec::new(), entry: 0, stack: Some(0), registers: Registers { general: [0; 16], flags: 0 }, linker: false };
-        ProcessMemory::new(space, &image, Taken { size: 0, start: 0 }, 0).unwrap()
+    struct Empty {
+        spaces: Spaces<VecRegion>,
+        process: ProcessId,
+        layout: Layout,
+    }
+
+    impl Empty {
+        fn new(limits: Limits) -> Empty {
+            let (spaces, process) = Spaces::alone(Kernel::new(InstanceId::new(1), limits).unwrap().0, VecRegion::default(), AddrWidth::Bits64).unwrap();
+            Empty { spaces, process, layout: Layout::new(1 << 32) }
+        }
+
+        fn view(&mut self) -> ProcessMemory<'_, VecRegion> {
+            ProcessMemory { space: self.spaces.of(self.process), layout: &mut self.layout }
+        }
     }
 
     struct Guest {
-        memory: ProcessMemory<VecRegion>,
+        memory: Empty,
         files: Files<InMemory>,
         host: FakeHost,
     }
 
     impl Guest {
         fn new() -> Guest {
-            let mut guest = Guest { memory: empty(Limits::DEFAULT), files: files(), host: FakeHost::new(Behavior::default()) };
+            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT), files: files(), host: FakeHost::new(Behavior::default()) };
             assert_eq!(guest.call(197, &[DATA, SIZE, 3, 0x1012, u64::MAX, 0]), Ok(Ok((DATA, 0))));
             guest
         }
 
         fn put(&mut self, at: u64, data: &[u8]) {
-            assert_eq!(self.memory.copy_out(at, data), Ok(data.len()));
+            assert_eq!(self.memory.view().copy_out(at, data), Ok(data.len()));
         }
 
         fn get(&mut self, at: u64, size: usize) -> Vec<u8> {
             let mut out = vec![0; size];
-            assert_eq!(self.memory.copy_in(at, &mut out), Ok(size));
+            assert_eq!(self.memory.view().copy_in(at, &mut out), Ok(size));
             out
         }
 
@@ -106,7 +115,7 @@ mod calls {
             for (reg, value) in [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].into_iter().zip(arguments) {
                 cpu.set_reg(reg, *value);
             }
-            let outcome = Service { memory: &mut self.memory, files: &mut self.files, host: &mut self.host }.call(&mut cpu)?;
+            let outcome = Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host }.call(&mut cpu)?;
             assert_eq!(outcome, sake_mac::calls::Outcome::Continue);
             let (first, second) = (cpu.reg(Reg::Rax), cpu.reg(Reg::Rdx));
             Ok(if cpu.flags.any(Flags::CF) { Err(first) } else { Ok((first, second)) })
@@ -222,11 +231,11 @@ mod calls {
         /// ページの見え方: 読めるか、書けるかと、先頭のバイト。書けるページには最後のバイトを書いて戻す。
         fn page(&mut self, at: u64) -> String {
             let (mut first, mut last, end) = ([0], [0], at | 0xFFF);
-            if self.memory.copy_in(at, &mut first) != Ok(1) {
+            if self.memory.view().copy_in(at, &mut first) != Ok(1) {
                 return "-".to_owned();
             }
-            assert_eq!(self.memory.copy_in(end, &mut last), Ok(1));
-            let kind = if self.memory.copy_out(end, &last) == Ok(1) { 'w' } else { 'r' };
+            assert_eq!(self.memory.view().copy_in(end, &mut last), Ok(1));
+            let kind = if self.memory.view().copy_out(end, &last) == Ok(1) { 'w' } else { 'r' };
             format!("{kind}{}", first[0])
         }
     }
@@ -274,7 +283,7 @@ mod calls {
         // 種類の違う呼び出し (Mach)
         let mut cpu = Cpu::new(0);
         cpu.set_reg(Reg::Rax, 0x100_001A);
-        let end = Service { memory: &mut guest.memory, files: &mut guest.files, host: &mut guest.host }.call(&mut cpu);
+        let end = Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host }.call(&mut cpu);
         assert_eq!(end, Err(End::Unsupported(Unsupported::Call(0x100_001A))));
     }
 
@@ -305,7 +314,7 @@ mod calls {
             cpu.set_reg(Reg::Rax, number);
             cpu.set_reg(Reg::Rdi, 60);
             cpu.flags = Flags::from_bits(Flags::DF | Flags::ZF | Flags::CF);
-            Service { memory: &mut guest.memory, files: &mut guest.files, host: &mut guest.host }.call(&mut cpu).unwrap();
+            Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host }.call(&mut cpu).unwrap();
             assert_eq!(cpu.flags, Flags::from_bits(Flags::DF | Flags::ZF | carry));
         }
     }
@@ -345,16 +354,16 @@ mod calls {
     fn memory_out_of_resources_stops() {
         let stopped = End::Aborted(Abort::Limit(Resource::Mappings));
         for limit in 1..6 {
-            let mut guest = Guest { memory: empty(Limits::DEFAULT.with_mappings(limit)), files: files(), host: FakeHost::new(Behavior::default()) };
+            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT.with_mappings(limit)), files: files(), host: FakeHost::new(Behavior::default()) };
             let fixed = |at: u64, size: u64, fd: u64, flags: u64| [at, size, 3, flags, fd, 0];
             assert_eq!(guest.call(197, &fixed(DATA, 1 << 20, u64::MAX, 0x1012)), Ok(Ok((DATA, 0))));
             guest.put(DATA, b"f\0");
             assert_eq!(guest.call(5, &[DATA, 0x202, 0o600]), Ok(Ok((3, 0))));
             // 離れた所に触れるか、途中を外すか、ファイルを置くたびに、対応が一つずつ増える
             let mut ends = Vec::new();
-            ends.push(guest.memory.copy_out(DATA + 0x8_0000, b"x").map_err(End::from).map(|_| ()));
-            ends.push(guest.memory.copy_in(DATA + 0xC_0000, &mut [0]).map_err(End::from).map(|_| ()));
-            ends.push(guest.memory.touch(DATA + 0x4_0000, Access::Read).map(|signal| assert_eq!(signal, None)));
+            ends.push(guest.memory.view().copy_out(DATA + 0x8_0000, b"x").map_err(End::from).map(|_| ()));
+            ends.push(guest.memory.view().copy_in(DATA + 0xC_0000, &mut [0]).map_err(End::from).map(|_| ()));
+            ends.push(guest.memory.view().touch(DATA + 0x4_0000, Access::Read).map(|signal| assert_eq!(signal, None)));
             ends.push(guest.call(73, &[DATA + 0x1000, 0x1000]).map(|answer| assert_eq!(answer, Ok((0, 0)))));
             ends.push(guest.call(197, &fixed(REGION, 0x1000, 3, 0x12)).map(|answer| assert_eq!(answer, Ok((REGION, 0)))));
             // (ファイルはまだ空で、書いたときに内容を置く)
@@ -372,7 +381,7 @@ mod calls {
     fn a_protected_mapping_only_reads() {
         let mut guest = Guest::new();
         assert_eq!(guest.call(197, &[REGION, 0x1000, 3, 0x8_1012, u64::MAX, 0]), Ok(Ok((REGION, 0))));
-        assert_eq!(guest.memory.copy_out(REGION, b"x"), Ok(0));
+        assert_eq!(guest.memory.view().copy_out(REGION, b"x"), Ok(0));
         assert_eq!(guest.get(REGION, 1), [0]);
     }
 

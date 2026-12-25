@@ -8,7 +8,8 @@ use super::features::answer;
 use super::formats::{NoLevels, Samples, quality};
 use super::map::allowed;
 use super::raster::{scissor, viewport};
-use super::resource::{Usage, level_floor};
+use super::resource::{Usage, level_floor, purpose};
+use super::surface::mapping;
 use super::states::{comparison, factor, filter};
 use super::unit::{Unit, family, typeless, unit};
 use super::view::{Dimension, Role, part};
@@ -318,5 +319,37 @@ fn d3d11_level_floor() {
         None => assert!(exponent == 0xFF && (fraction != 0 || bits >> 31 == 0)),
         Some(kept) if exponent == 0 => assert_eq!(kept, bits & 0x8000_0000),
         Some(kept) => assert!(kept == bits && (exponent != 0xFF || bits == 0xFF80_0000)),
+    }
+}
+
+/// 使い道の旗は、下の 2 桁が CPU の触り方、上の三つの旗が結び先だけで決まる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d11_usage_flags() {
+    let (usage, bind): (Usage, u32) = kani::any();
+    let found = purpose(usage, bind);
+    assert_eq!(found & 0xF, match usage {
+        Usage::Default | Usage::Immutable => 0,
+        Usage::Dynamic => 1,
+        Usage::Staging => 3,
+    });
+    assert_eq!(found >> 4, ((bind >> 3) & 1) | ((bind >> 5) & 1) << 1 | ((bind >> 7) & 1) << 6);
+}
+
+/// 面の旗は、下の三つの桁と、他の桁があるかだけで写し方が決まる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d11_surface_maps() {
+    let (usage, flags): (Usage, u32) = kani::any();
+    let found = mapping(usage, flags);
+    match usage {
+        Usage::Default | Usage::Immutable => assert!(found.is_none()),
+        Usage::Staging => assert!(found == if flags == 0 || flags & 4 != 0 { None } else { Some(flags & 3) }),
+        Usage::Dynamic => assert!(found == match flags & 7 {
+            0 if flags != 0 => Some(0),
+            2 => Some(2),
+            6 => Some(4),
+            _ => None,
+        }),
     }
 }

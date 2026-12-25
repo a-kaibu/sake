@@ -5,7 +5,7 @@ use sake::win::args::{ComObject, Flags, Param};
 use crate::ddraw::cases::DdrawCase;
 use sake::win::abi::{self, Guest};
 
-use super::plane::Rect;
+use sake_raster::surface::plane::Rect;
 use super::ask::{direct_draw_create, direct_draw_create_ex};
 use super::refs::{core_of, new_object, owned_by};
 use super::{Clipper, Device, Entries, Kind, Palette, Surface};

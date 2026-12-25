@@ -4,8 +4,8 @@
 //! 描画先はテクセルの色そのものになり、使わない上の 8 ビットは 0 になる。GPU の補間の細かさが見える描き方は受けない。
 
 use super::super::api::{DD_OK, read_in, surface};
-use super::super::blit;
-use super::super::plane::{Format, Rect};
+use sake_raster::surface::blit;
+use sake_raster::surface::plane::{Format, Rect};
 use super::super::transfer::{read_surface_band, write_band};
 use super::super::tables::state_default;
 use super::super::{DDSCAPS_LOCALVIDMEM, DDSCAPS_TEXTURE, Device7 as Device7State, Rasterizer, Surface, raster};
