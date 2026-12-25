@@ -105,17 +105,6 @@ fn create_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, place: (Va, Nam
     named::create(ctx, api, place, recipe, access)
 }
 
-/// 始めの数 `first` と最大の数 `most` のセマフォを作れるか (どちらも符号つき)。
-///
-/// # 契約
-/// - 後: 最大の数が正で、始めの数が 0 から最大の数までにあれば真 @kani(semaphore_counts)
-///
-/// 篩型で絞らない: 数はゲストの値で、u32 の全ての値をとる
-pub(super) const fn countable(first: u32, most: u32) -> bool {
-    let (first, most) = (first.cast_signed(), most.cast_signed());
-    most > 0 && first >= 0 && first <= most
-}
-
 /// `OpenSemaphoreA`。
 ///
 /// # 契約
@@ -197,6 +186,3 @@ pub(super) fn raise(ctx: &mut Ctx<'_, '_, Kernel32>, object: ObjectId, count: u3
         Err(error) => Err(End::from(error)),
     }
 }
-
-#[cfg(kani)]
-mod proofs;

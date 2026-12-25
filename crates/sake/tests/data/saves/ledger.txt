@@ -805,15 +805,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 bool,
   9 { 1? list packed u8, },
 };
-`sake::win::kernel32::mutex::Mutex` = {
-  1 { 1 u32, 2 nonzero u32, 3 u64, },
-  2 { 1? u32, },
-  3 u32,
-  4 bool,
-  5 u32,
-};
 `sake::win::kernel32::mutex::Mutexes` = {
-  1 list { 1 u32, 2 `sake::win::kernel32::mutex::Mutex`, },
+  1 list { 1 u32, 2 `sake_kernel32_core::wait::mutex::Mutex<kome::id::Id<kome::id::kind::Object>>`, },
   2 u32,
   3 list u32,
 };
@@ -4913,6 +4906,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   19 {},
   20 {},
 >;
+`sake_kernel32_core::wait::mutex::Mutex<kome::id::Id<kome::id::kind::Object>>` = {
+  1 { 1 u32, 2 nonzero u32, 3 u64, },
+  2 { 1? u32, },
+  3 u32,
+  4 bool,
+  5 u32,
+};
 `sake_media::avrt::Avrt` = {
   1 `sake_media::avrt::tasks::Tasks`,
 };

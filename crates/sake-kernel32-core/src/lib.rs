@@ -9,3 +9,4 @@ extern crate flux_core;
 
 pub mod pipe;
 pub mod status;
+pub mod wait;
