@@ -28,6 +28,92 @@ pub enum Count {
     Three,
 }
 
+/// ボタン: 項目の番号・押したときの MessageBoxA の答え・名前。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Button {
+    /// ダイアログの項目の番号 (WM_COMMAND で受ける番号)。
+    pub id: u32,
+    /// 押したときの答え。DM_GETDEFID も既定のボタンのこの値を返す。
+    pub answer: u32,
+    /// 描く名前 (& の次の文字に下線)。
+    pub label: &'static str,
+}
+
+/// MessageBoxA の旗 (uType) の読み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Kind {
+    /// 左からのボタン。
+    pub buttons: &'static [Button],
+    /// 既定のボタンの、左からの番号。
+    pub default: usize,
+    /// MB_TOPMOST (箱を WS_EX_TOPMOST にする)。
+    pub topmost: bool,
+}
+
+/// OK だけの箱の OK は、項目の番号が 2 (IDCANCEL) で、答えは 1 (Windows 実機 guest/msgbox.golden の short と ok_idok)。
+const OK_ALONE: Button = Button { id: 2, answer: 1, label: "OK" };
+const OK: Button = Button { id: 1, answer: 1, label: "OK" };
+const CANCEL: Button = Button { id: 2, answer: 2, label: "Cancel" };
+const ABORT: Button = Button { id: 3, answer: 3, label: "&Abort" };
+const RETRY: Button = Button { id: 4, answer: 4, label: "&Retry" };
+const IGNORE: Button = Button { id: 5, answer: 5, label: "&Ignore" };
+const YES: Button = Button { id: 6, answer: 6, label: "&Yes" };
+const NO: Button = Button { id: 7, answer: 7, label: "&No" };
+const TRY_AGAIN: Button = Button { id: 10, answer: 10, label: "&Try Again" };
+const CONTINUE: Button = Button { id: 11, answer: 11, label: "&Continue" };
+
+/// MB_DEFMASK の下の桁。
+const DEFAULT_SHIFT: u32 = 8;
+/// MB_TOPMOST。
+const TOPMOST: u32 = 0x0004_0000;
+
+/// uType を読む。
+///
+/// # 契約
+/// - 拒む: 7 以上のボタンの組、アイコン・様式・その他の旗、ボタンの数以上の既定は `None`
+/// - 後: 組のボタン (欧米版の名前)・既定・MB_TOPMOST (Windows 実機 guest/msgbox.golden) @test(every_button_set_has_its_answers)
+///
+/// 篩型で絞らない: 旗はどの値でも (知らない旗は断る)
+#[must_use]
+pub fn kind(flags: u32) -> Option<Kind> {
+    if flags & !(0xF | (0x3 << DEFAULT_SHIFT) | TOPMOST) != 0 {
+        return None;
+    }
+    let buttons: &[Button] = match flags & 0xF {
+        0 => &[OK_ALONE],
+        1 => &[OK, CANCEL],
+        2 => &[ABORT, RETRY, IGNORE],
+        3 => &[YES, NO, CANCEL],
+        4 => &[YES, NO],
+        5 => &[RETRY, CANCEL],
+        6 => &[CANCEL, TRY_AGAIN, CONTINUE],
+        _ => return None,
+    };
+    let default = usize::try_from((flags >> DEFAULT_SHIFT) & 0x3).ok()?;
+    (default < buttons.len()).then_some(Kind { buttons, default, topmost: flags & TOPMOST != 0 })
+}
+
+impl Kind {
+    /// ボタンの数。
+    #[must_use]
+    pub fn count(&self) -> Count {
+        match self.buttons.len() {
+            0 | 1 => Count::One,
+            2 => Count::Two,
+            _ => Count::Three,
+        }
+    }
+
+    /// Esc と WM_CLOSE の答え: キャンセルがあればそれ、ボタンが OK だけならそれ、他は閉じない。
+    #[must_use]
+    pub fn escape(&self) -> Option<u32> {
+        match self.buttons {
+            [only] => Some(only.answer),
+            buttons => buttons.iter().find(|button| button.id == CANCEL.id).map(|button| button.answer),
+        }
+    }
+}
+
 /// 画素の長方形 (クライアントの座標)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Area {
@@ -132,6 +218,21 @@ mod tests {
             let xs: Vec<i32> = found.buttons.iter().flatten().map(|button| button.x).collect();
             assert_eq!(((found.width, found.height), (found.text.width, found.text.height), xs.as_slice()), (client, body, lefts), "{text} {lines} {caption}");
         }
+    }
+
+    #[test]
+    fn every_button_set_has_its_answers() {
+        let sets: [&[u32]; 7] = [&[2], &[1, 2], &[3, 4, 5], &[6, 7, 2], &[6, 7], &[4, 2], &[2, 10, 11]];
+        for (flags, ids) in (0u32..).zip(sets) {
+            let found = super::kind(flags).unwrap();
+            assert_eq!(found.buttons.iter().map(|button| button.id).collect::<Vec<_>>(), ids);
+        }
+        assert_eq!(super::kind(0).map(|found| (found.buttons[0].answer, found.escape())), Some((1, Some(1))));
+        assert_eq!(super::kind(4).and_then(|found| found.escape()), None);
+        assert_eq!(super::kind(0x103).map(|found| found.default), Some(1));
+        assert_eq!(super::kind(0x100), None);
+        assert_eq!(super::kind(0x10), None);
+        assert_eq!(super::kind(7), None);
     }
 
     fn counts() -> impl Strategy<Value = Count> {
