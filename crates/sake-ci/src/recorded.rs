@@ -51,10 +51,9 @@ fn pixel(name: &str) -> bool {
     name.starts_with("pixel-") || name.strip_prefix("dibits-").and_then(|depths| depths.split_once('-')).is_some_and(|depths| !through_palette(depths))
 }
 
-/// 破線の枠と曲線、6.5 画素以上のペン、破線の太いペンは sake が拒む (Gdi32Case の DashedPenFrame・DashedPen・PenWiderThan6_5・DashedWidePen)。
+/// 6.5 画素以上のペンと破線の太いペンは sake が拒む (Gdi32Case の PenWiderThan6_5・DashedWidePen)。
 fn lines(name: &str) -> bool {
-    let dashed = |name: &str| ["rect", "poly", "ellipse", "bezier"].contains(&name.trim_end_matches("-after-line")) || ["line-after-rect", "bezierto-cont"].contains(&name);
-    !(name.strip_prefix("dash-").is_some_and(dashed) || ["broad-7", "broad-8", "broad-12"].contains(&name) || name.starts_with("geodash-"))
+    !(["broad-7", "broad-8", "broad-12"].contains(&name) || name.starts_with("geodash-"))
 }
 
 /// 除くのは、テクスチャ・リスト・配列・評価器・選択・字形の API を使うものと、書いていない面の値や、決まりの無い `GL_NEVER` の画素が記録に出るもの
@@ -84,7 +83,7 @@ const fn suite(name: &'static str, modules: &'static [&'static str], named: fn(&
 /// 照らすスイート。
 pub const SUITES: [Suite; 18] = [
     suite("pixel", &["gdi"], pixel, 48),
-    suite("lines", &["gdi", "gdiline"], lines, 676),
+    suite("lines", &["gdi", "gdiline"], lines, 686),
     suite("xform", &["gdi", "gdixform"], mapping, 479),
     suite("region", &["gdi", "gdirgn"], every, 658),
     suite("stretch", &["gdi"], |name| ["scale-x", "scale-y"].contains(&name), 2),
@@ -197,7 +196,7 @@ mod tests {
         let named = |at: usize, names: [&str; 3]| names.map(|name| SUITES.get(at).is_some_and(|suite| (suite.named)(name)));
         assert_eq!(named(0, ["pixel-3", "dibits-8-24", "dibits-24-16"]), [true, false, true]);
         assert_eq!(named(0, ["dibits-8-8", "dibits-16565-8", "other"]), [true, false, false]);
-        assert_eq!(named(1, ["dash-rect-after-line", "dash-bezierto-cont", "dash-line"]), [false, false, true]);
+        assert_eq!(named(1, ["dash-rect-after-line", "dash-bezierto-cont", "dash-line"]), [true, true, true]);
         assert_eq!(named(1, ["broad-7", "broad-70", "geodash-1"]), [false, true, false]);
         assert_eq!(named(13, ["depth-0", "depth-01", "gap-copy-0"]), [false, true, false]);
         assert!(averages_wide_channels("case a\nwbits gray16 1 2\nwscale 3 4 fant\n"));

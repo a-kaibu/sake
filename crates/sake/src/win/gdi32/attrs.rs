@@ -276,8 +276,7 @@ fn set_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, x, y, old]: [u3
         Point::BrushOrigin => current.attributes.brush_origin = current.attributes.brush_origin.placed(point),
         Point::Position => {
             current.attributes.position = point;
-            // 破線の位相は位置を動かすと 0 に戻る (kikizake lines の style-* で測った規則)。
-            current.attributes.dash = 0;
+            current.pen.restart();
         }
     }
     Ok(Reply::Return(TRUE))

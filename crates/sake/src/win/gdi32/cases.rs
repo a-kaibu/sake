@@ -17,8 +17,6 @@ cases! {
         CompatibleWithMemoryDc = "メモリ DC と互換の DC",
         ControlCharacter = "制御文字",
         CurveBeyondFlattener = "32 ビットの平坦化器を越える大きい曲線",
-        DashedPen = "破線のペン",
-        DashedPenFrame = "破線のペンの枠",
         DashedWidePen = "破線の太いペン",
         DcHandle = "DC のハンドル",
         DcWithoutBitmap = "ビットマップの無い DC",

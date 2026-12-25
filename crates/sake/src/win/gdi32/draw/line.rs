@@ -8,11 +8,12 @@ use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::gdi32::Gdi;
+use crate::win::gdi32::dash::{Phase, dash_lit, dash_pattern};
+use crate::win::gdi32::{Gdi, OPAQUE};
 
-/// 図形の枠を引くペンの色。PS_NULL なら `None` (枠を引かない)、PS_INSIDEFRAME は太さ 1 まで実線と同じ。
-pub(super) fn pen_frame(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Target) -> Result<Option<u32>, End> {
-    let pen = pen_draw(ctx, api, target)?;
+/// 図形の枠を引く、太さ 1 のペン。PS_NULL なら `None` (枠を引かない)、PS_INSIDEFRAME は太さ 1 まで実線と同じ。
+pub(super) fn pen_frame(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target)) -> Result<Option<PenDraw>, End> {
+    let pen = pen_draw(ctx, api, (dc, target))?;
     if pen.style == 5 {
         return Ok(None);
     }
@@ -22,10 +23,7 @@ pub(super) fn pen_frame(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Targ
     if pen.style & 0x0001_0000 != 0 {
         return Err(unsupported(api, Gdi32Case::GeometricPen));
     }
-    if pen.style != 0 && pen.style != 6 {
-        return Err(unsupported(api, Gdi32Case::DashedPenFrame));
-    }
-    Ok(Some(pen.color))
+    Ok(Some(pen))
 }
 
 /// 線を引くペン: 転送先の形式の色と線の種類。
@@ -40,8 +38,9 @@ pub(super) struct PenDraw {
     pub(super) ext: bool,
 }
 
-/// ペンの色を転送先の形式にし、線の種類とともに返す。
-pub(super) fn pen_draw(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Target) -> Result<PenDraw, End> {
+/// DC `dc` のペンを描画に使い、色を転送先の形式にし、線の種類とともに返す。
+pub(super) fn pen_draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target)) -> Result<PenDraw, End> {
+    ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.pen.apply();
     let Some(pen) = ctx.dll().pen_on(&target.dc) else {
         return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false });
     };
@@ -85,15 +84,6 @@ pub(super) fn paint_pixel(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, x: i64, y
     Ok(())
 }
 
-/// (x0,y0) から (x1,y1) へ、終点を含まずに進めた画素を色で書く。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, (i64, i64), (i64, i64), u32) -> Result<(), End>)]
-pub(super) fn draw_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, (x0, y0): (i64, i64), (x1, y1): (i64, i64), color: u32) -> Result<(), End> {
-    for (x, y) in line_spots((x0, y0), (x1, y1))? {
-        paint_pixel(ctx, target, x, y, color)?;
-    }
-    Ok(())
-}
-
 /// 線の画素の並び (終点は含まない。実機で測った規則: 主な方向に 1 ずつ進め、従う方向は絶対の座標で真ん中ちょうどを下に丸める)。
 pub(super) fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
     let dx = x1.checked_sub(x0).ok_or(state("線の長さ"))?;
@@ -129,34 +119,6 @@ pub(super) fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<V
     Ok(spots)
 }
 
-
-/// 破線の模様 (点灯・消灯の画素数の並び。kikizake lines の golden/lines-32 で実機から測った規則)。
-pub(super) const fn dash_pattern(style: u32) -> &'static [u32] {
-    match style {
-        1 => &[18, 6],
-        2 => &[3, 3],
-        3 => &[9, 6, 3, 6],
-        4 => &[9, 3, 3, 3, 3, 3],
-        8 => &[1, 1],
-        _ => &[],
-    }
-}
-
-/// 破線の位相 `phase` (進んだ画素数) で画素が灯くか。点灯と消灯の帯を繰り返す。
-pub(super) fn dash_lit(pattern: &[u32], phase: u32) -> bool {
-    let period: u32 = pattern.iter().sum();
-    if period == 0 {
-        return true;
-    }
-    let mut rest = phase.checked_rem(period).unwrap_or(0);
-    for (index, run) in pattern.iter().enumerate() {
-        if rest < *run {
-            return index % 2 == 0;
-        }
-        rest = rest.saturating_sub(*run);
-    }
-    true
-}
 
 /// 太いペンの幅とキャップとジョイン。細い化粧ペンなら `None`。
 pub(super) fn wide_pen_spec(api: &'static str, pen: &PenDraw) -> Result<Option<(i64, wide::Cap, wide::Join)>, End> {
@@ -285,43 +247,45 @@ pub(super) fn draw_insideframe_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
     Ok(())
 }
 
-/// 線の画素をペンの線の種類で書く。破線は位相を `target.dc` から読み、進んだ分を `dc` の属性へ書き戻す。
-/// 消灯の画素は、背景が OPAQUE なら背景の色で塗る (kikizake lines の style-* で実機から測った規則)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, u32, (i64, i64), (i64, i64), &PenDraw) -> Result<(), End>)]
-pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, dc: u32, (x0, y0): (i64, i64), (x1, y1): (i64, i64), pen: &PenDraw) -> Result<(), End> {
-    let spots = line_spots((x0, y0), (x1, y1))?;
-    let pattern = dash_pattern(pen.style);
-    if pen.style == 5 {
-        // PS_NULL: 何も描かない (位置は呼び出し側が動かす)。
-        return Ok(());
-    }
-    if pattern.is_empty() {
-        // 実線 (PS_INSIDEFRAME は線では実線と同じ)。
-        for (x, y) in spots {
-            paint_pixel(ctx, target, x, y, pen.color)?;
+/// 一つの描画の画素の並びを、太さ 1 のペンの線の種類で書く。
+///
+/// # 契約
+/// - 前: `spots` は描画の全ての画素を引く順に並べたもの (面の外の画素も含む)、`target` は DC `dc` の描く先
+/// - 拒む: 背景の色を決められないか、画素を読み書きできなければ `End`
+/// - 後: 灯る画素をペンの色で、消える画素を背景が OPAQUE で CreatePen のペンのときだけ背景の色で書く。DC の位相は `phase` に従って画素の数だけ進む。PS_NULL なら何も書かない @test(sake::guests gdidash::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
+///
+/// 篩型で絞らない: ハンドルと画素はどの値でも (描く先は呼び出し側が確かめた)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, &Target), &PenDraw, Phase, &[(i64, i64)]) -> Result<(), End>)]
+pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target), pen: &PenDraw, phase: Phase, spots: &[(i64, i64)]) -> Result<(), End> {
+    let start = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.pen.advance(phase, u32::clamped(spots.len()));
+    if pen.style != 5 {
+        let pattern = dash_pattern(pen.style);
+        // ExtCreatePen で作ったペンは消灯の画素に背景を塗らない (kikizake lines-32 の dash-extpen-opaque)。
+        let gap = if !pattern.is_empty() && !pen.ext && target.dc.attributes.mode == OPAQUE {
+            let back = target.color(ctx.dll(), api, target.dc.attributes.background)?;
+            Some(solid_raw(back, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?)
+        } else {
+            None
+        };
+        for (index, &(x, y)) in spots.iter().enumerate() {
+            let color = if dash_lit(pattern, start.wrapping_add(u32::clamped(index))) { Some(pen.color) } else { gap };
+            if let Some(color) = color {
+                paint_pixel(ctx, target, x, y, color)?;
+            }
         }
-        return Ok(());
-    }
-    let mode = target.dc.attributes.mode;
-    let back = target.color(ctx.dll(), "LineTo", target.dc.attributes.background)?;
-    let back = solid_raw(back, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported("LineTo", Gdi32Case::DibEmptyColorTable))?;
-    let start = target.dc.attributes.dash;
-    // ExtCreatePen で作ったペン (と PS_ALTERNATE) は消灯の画素に背景を塗らない。
-    // 塗るのは CreatePen で作った破線の 1..=4 だけ (kikizake lines-32 の style-7/8 群で測定)。
-    let gaps_have_background = pen.style != 8 && !pen.ext;
-    for (index, (x, y)) in spots.iter().enumerate() {
-        let phase = start.saturating_add(u32::clamped(index));
-        if dash_lit(pattern, phase) {
-            paint_pixel(ctx, target, *x, *y, pen.color)?;
-        } else if mode == 2 && gaps_have_background {
-            paint_pixel(ctx, target, *x, *y, back)?;
-        }
-    }
-    let steps = u32::clamped(spots.len());
-    if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
-        current.attributes.dash = start.saturating_add(steps);
     }
     Ok(())
+}
+
+/// 隣り合う点を結ぶ線の画素を順に並べたもの。各線は終点を含まない。
+pub(super) fn path_spots(points: &[(i64, i64)]) -> Result<Vec<(i64, i64)>, End> {
+    let mut spots = Vec::new();
+    for (&from, &to) in points.iter().zip(points.iter().skip(1)) {
+        spots.extend(line_spots(from, to)?);
+    }
+    Ok(spots)
 }
 
 /// GDI の LineTo: 現在の位置から線を引いて位置を終点にする。
@@ -337,14 +301,11 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hd
         return Ok(Reply::Return(FALSE));
     }
     let target = draw_target(ctx, API, dc.0)?;
-    let pen = pen_draw(ctx, API, &target)?;
+    let pen = pen_draw(ctx, API, (dc.0, &target))?;
     let lay = lay(ctx, API, &target, Drawn::Line(&pen))?;
     let (x0, y0) = lay.point(target.dc.attributes.position[0], target.dc.attributes.position[1]);
     let (x1, y1) = lay.point(x.0, y.0);
-    let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &[(x0, y0), (x1, y1)], &pen)?;
-    if !wide {
-        draw_styled_line(ctx, &target, dc.0, (x0, y0), (x1, y1), &pen)?;
-    }
+    connect(ctx, API, (dc.0, &target), &pen, Phase::Onward, &[(x0, y0), (x1, y1)])?;
     // 位置を終点に (装置の座標ではなく論理のまま)。
     if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)) {
         current.attributes.position = [x.0, y.0];
@@ -364,7 +325,7 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hd
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32), bool) -> Result<bool, End>)]
 fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (u32, u32, u32), onward: bool) -> Result<bool, End> {
     let target = draw_target(ctx, api, dc)?;
-    let pen = pen_draw(ctx, api, &target)?;
+    let pen = pen_draw(ctx, api, (dc, &target))?;
     let mut spots = Vec::new();
     if onward {
         let [x, y] = target.dc.attributes.position;
@@ -372,7 +333,7 @@ fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (u32
     }
     let Some(read) = read_readable_points(ctx, api, &target, points, count)? else { return Ok(false) };
     spots.extend(read);
-    connect(ctx, api, (dc, &target), &pen, &spots)?;
+    connect(ctx, api, (dc, &target), &pen, if onward { Phase::Onward } else { Phase::Afresh }, &spots)?;
     Ok(true)
 }
 
@@ -397,23 +358,18 @@ pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, c
 ///
 /// # 契約
 /// - 前: `spots` は装置の座標の一つ以上の点、`target` は DC `dc` の描く先
-/// - 拒む: 点が無いか、`draw_wide_open` か `draw_styled_line` の拒むものは `End`
-/// - 後: 太いペンなら一つの折れ線の輪郭を塗り、他は隣り合う点の間の線を順に引く @test(sake::guests bmpmake::the_default_host_matches_windows)
+/// - 拒む: 点が無いか、`draw_wide_open` か `stroke` の拒むものは `End`
+/// - 後: 太いペンなら一つの折れ線の輪郭を塗り、他は隣り合う点の間の線を一つの描画として順に引く @test(sake::guests bmpmake::the_default_host_matches_windows) @test(sake::guests gdidash::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の線を書いた後で止まる
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (描く先は呼び出し側が確かめた)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, &Target), &PenDraw, &[(i64, i64)]) -> Result<(), End>)]
-fn connect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target), pen: &PenDraw, spots: &[(i64, i64)]) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, &Target), &PenDraw, Phase, &[(i64, i64)]) -> Result<(), End>)]
+fn connect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target), pen: &PenDraw, phase: Phase, spots: &[(i64, i64)]) -> Result<(), End> {
     if pen.style & 0xF != 5 && draw_wide_open(ctx, api, target, spots, pen)? {
         return Ok(());
     }
-    let mut prev = *spots.first().ok_or(state("点の列"))?;
-    for next in spots.iter().skip(1) {
-        draw_styled_line(ctx, target, dc, prev, *next, pen)?;
-        prev = *next;
-    }
-    Ok(())
+    stroke(ctx, api, (dc, target), pen, phase, &path_spots(spots)?)
 }
 
 /// PolyPolyline の、折れ線ごとの点の数。
@@ -459,11 +415,11 @@ pub(in crate::win::gdi32) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poin
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
     let target = draw_target(ctx, API, dc.0)?;
-    let pen = pen_draw(ctx, API, &target)?;
+    let pen = pen_draw(ctx, API, (dc.0, &target))?;
     let mut at = points;
     for count in lengths {
         let spots = read_points(ctx, API, &target, at.get(), count)?;
-        connect(ctx, API, (dc.0, &target), &pen, &spots)?;
+        connect(ctx, API, (dc.0, &target), &pen, Phase::Afresh, &spots)?;
         at = count.checked_mul(8).and_then(|len| at.checked_add(len)).ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
     }
     Ok(Reply::Return(TRUE))
@@ -472,10 +428,10 @@ pub(in crate::win::gdi32) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poin
 /// GDI の PolylineTo: 今の位置から点の列までペンで結び、位置は最後の点に移る。
 ///
 /// # 契約
-/// - 拒む: DC でない、読めない点の列、`target` か `draw_line` の拒むものは `End`
+/// - 拒む: DC でない、読めない点の列、`target` か `connect` の拒むものは `End`
 /// - 後: 点が 1 つも無ければ FALSE。そうでなければ今の位置から隣り合う点をペンで結び、位置を最後の点 (論理の座標) にして TRUE @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 点の列を読むために借りるか、`draw_line` に従う
+/// - 失敗: 変えうる ctx — 点の列を読むために借りるか、`connect` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength)) -> Result<Reply, End>)]

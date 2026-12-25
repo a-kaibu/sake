@@ -11,6 +11,7 @@ mod brushorigin;
 pub(in crate::win) mod buffer;
 mod charset;
 mod colorspace;
+mod dash;
 mod dc;
 pub(in crate::win) mod artwork;
 mod dcattr;
@@ -61,6 +62,7 @@ use self::text::font::Font;
 use self::family::{Family, Handles};
 pub use self::pen::Life;
 use self::text::smooth::ChosenFont;
+use self::dash::ChosenPen;
 use self::pen::Pen;
 use self::surface::{Held, Layout, Quad, Region};
 
@@ -218,7 +220,7 @@ pub struct DcState {
     /// 選んでいる論理パレット (作ったときは DEFAULT_PALETTE)。
     pub palette: Hgdi,
     /// 選んでいるペン (作ったときは BLACK_PEN)。
-    pub pen: Hgdi,
+    pub pen: ChosenPen,
     /// 背景の色と形、文字の色、ブラシの原点、ペンの位置。
     pub attributes: Attributes,
     /// 選んでいるフォント (作ったときは SYSTEM_FONT)。
@@ -244,8 +246,6 @@ pub struct Attributes {
     pub polyfill: u32,
     /// ペンの混ぜ方 (SetROP2 の値そのまま。作ったときは R2_COPYPEN = 13)。
     pub rop2: u32,
-    /// 破線の位相 (最後に位置を動かしてから線の主軸に進んだ画素数。MoveToEx で 0 に戻る)。
-    pub dash: u32,
     /// 文字の揃え (SetTextAlign の値そのまま。作ったときは 0。guest/gditext.golden)。
     pub align: u32,
     /// 文字の間隔 (SetTextCharacterExtra の値そのまま。作ったときは 0。guest/gditext.golden)。
@@ -272,7 +272,7 @@ const TRANSPARENT: u32 = 1;
 
 impl Attributes {
     /// 作ったときの属性。
-    pub const INITIAL: Attributes = Attributes { background: ColorRef(0x00FF_FFFF), mode: OPAQUE, text: ColorRef(0), brush_origin: BrushOrigin::INITIAL, position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, dash: 0, align: 0, extra: 0, arc_direction: 1, brush_color: ColorRef(0x00FF_FFFF), pen_color: ColorRef(0), layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
+    pub const INITIAL: Attributes = Attributes { background: ColorRef(0x00FF_FFFF), mode: OPAQUE, text: ColorRef(0), brush_origin: BrushOrigin::INITIAL, position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, align: 0, extra: 0, arc_direction: 1, brush_color: ColorRef(0x00FF_FFFF), pen_color: ColorRef(0), layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
@@ -464,7 +464,7 @@ impl Gdi {
     /// - 後: ペン `handle` を選んでいる DC があるか @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
     pub fn pen_in_use(&self, handle: Hgdi) -> bool {
-        matches!(self.get(handle), Some(Object::Pen(..))) && self.selected(handle, |state| state.pen)
+        matches!(self.get(handle), Some(Object::Pen(..))) && self.selected(handle, |state| state.pen.handle())
     }
 
     /// ペンかフォントを、消したものにする (ハンドルは残る)。
@@ -554,7 +554,7 @@ impl Gdi {
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
-        Dc { state: DcState { surface, brush: self.white_brush(), map: Mapping::INITIAL, clip: None, system, palette: Gdi::default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: ChosenFont::new(stock(SYSTEM_FONT)) }, saved: Vec::new() }
+        Dc { state: DcState { surface, brush: self.white_brush(), map: Mapping::INITIAL, clip: None, system, palette: Gdi::default_palette(), pen: ChosenPen::new(self.black_pen()), attributes: Attributes::INITIAL, font: ChosenFont::new(stock(SYSTEM_FONT)) }, saved: Vec::new() }
     }
 
     /// 面の画素 `dib` を描く先にするメモリ DC を貸す (IDirectDrawSurface7 と IDirect3DSurface9 の GetDC)。

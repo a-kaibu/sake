@@ -388,7 +388,10 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (Hdc, Hgdi)) -> Resul
             return Ok(Reply::Return(old.0));
         }
         Some(Object::Brush(_)) => |state, brush| std::mem::replace(&mut state.brush, brush),
-        Some(Object::Pen(_, Life::Live)) => |state, pen| std::mem::replace(&mut state.pen, pen),
+        Some(Object::Pen(_, Life::Live)) => |state, pen| {
+            let chosen = state.pen.chosen(pen);
+            std::mem::replace(&mut state.pen, chosen).handle()
+        },
         Some(Object::Pen(_, Life::Deleted)) => return Err(unsupported(API, Gdi32Case::DeletedSelectedPen)),
         Some(Object::Font(_, Life::Live)) => |state, font| {
             let chosen = state.font.chosen(font);

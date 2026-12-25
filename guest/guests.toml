@@ -660,6 +660,11 @@ about = "GDI の円弧のゲスト (`guest/gdiarc.c`)。"
 golden = true
 
 [[guest]]
+name = "gdidash"
+about = "破線のペンの位相のゲスト (`guest/gdidash.c`)。"
+golden = true
+
+[[guest]]
 name = "gdirgn"
 about = "GDI の領域のゲスト (`guest/gdirgn.c`)。"
 golden = true
