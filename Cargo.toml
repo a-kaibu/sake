@@ -225,6 +225,33 @@ inherits = "release"
 lto = "fat"
 codegen-units = 1
 strip = "symbols"
+# 大きさを優先して作り (`opt-level = "s"`)、実行時間のほとんどを使う crate だけを速さで作る (docs/measurements.md「配る wasm の大きさ」)。
+# 足した crate は、表に書かなければ小さく作る。
+opt-level = "s"
+[profile.ship.package.sake-cpu]
+opt-level = 3
+[profile.ship.package.sake-ssa]
+opt-level = 3
+[profile.ship.package.sake-wasm]
+opt-level = 3
+[profile.ship.package.sake-jit]
+opt-level = 3
+[profile.ship.package.sake-mem]
+opt-level = 3
+[profile.ship.package.sake-guestmem]
+opt-level = 3
+[profile.ship.package.sake-raster]
+opt-level = 3
+[profile.ship.package.sake-num]
+opt-level = 3
+[profile.ship.package.sake-vector]
+opt-level = 3
+[profile.ship.package.sake-image]
+opt-level = 3
+[profile.ship.package.zune-jpeg]
+opt-level = 3
+[profile.ship.package.sake-mpeg1]
+opt-level = 3
 
 # cargo-mutants 用 (`cargo mutants --profile mutants`)。
 [profile.mutants]
