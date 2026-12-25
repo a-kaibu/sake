@@ -32,14 +32,23 @@ impl Grid {
     pub(crate) fn snapped(self, y: f32) -> f32 {
         let pixels = f32::from_bits(self.pixels);
         match self.axis() {
-            Some((scale, shift)) if pixels > 0.0 => (((y * scale + shift) * pixels + 0.5).floor() * pixels.recip() - shift) / scale,
+            Some((scale, shift)) if pixels > 0.0 => {
+                let back = scale.recip();
+                ((y * scale + shift) * pixels + 0.5).floor() * pixels.recip() * back - shift * back
+            }
             Some(_) | None => y,
         }
     }
 
-    /// 基線からの下向きのずれ `depth` の、最も近い画素の数の長さ。
+    /// 基線からの下向きのずれ `depth` の、最も近い画素の数の長さ。0 より大きいずれは、0 に丸まるなら一画素にする (guest/dwruled.golden の small)。
+    /// 揃えない変換と画素の数では `depth` のまま @test(underlines_stay_below_the_baseline)
     pub(crate) fn sunk(self, depth: f32) -> f32 {
-        Grid { matrix: self.unmoved(), ..self }.snapped(depth)
+        let sunk = Grid { matrix: self.unmoved(), ..self }.snapped(depth);
+        let pixels = f32::from_bits(self.pixels);
+        match self.axis() {
+            Some((scale, _)) if depth > 0.0 && sunk == 0.0 && pixels > 0.0 => (pixels * scale.abs()).recip(),
+            Some(_) | None => sunk,
+        }
     }
 
     /// ずらしを除いた変換。

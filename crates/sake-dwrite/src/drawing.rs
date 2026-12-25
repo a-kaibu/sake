@@ -5,8 +5,8 @@
 //!   DrawUnderline、DrawStrikethrough の順。
 //! - 揃え方の三つの問い合わせの失敗は、そこで止まって Draw の答えになる。描く呼び出しの失敗は続きを変えない。
 //! - 字と下線の基線と、下線の基線からのずれは画素に揃え、取り消し線は揃えない。
-//! - 照会で IDWriteTextRenderer1 のポインタを受けたら、照会の答えの値に依らず (guest/dwdraw1.golden)、残りの方法を向き (0 度) も渡す版で呼び、
-//!   終わりにそのポインタを放す。
+//! - 照会で IDWriteTextRenderer1 のポインタを受けたら、照会の答えの値に依らず (guest/dwdraw1.golden)、描く呼び出しをそのポインタの向き (0 度) も
+//!   渡す版にして、終わりにそのポインタを放す。揃え方の三つの問い合わせは、渡された描き手へのまま。
 
 use sake::end::End;
 use sake::guest::{Va, le_bytes};
@@ -65,16 +65,16 @@ enum Renderer {
     /// 渡された IDWriteTextRenderer。
     #[save(1)]
     Given(#[save(1)] u32),
-    /// 照会で受けた IDWriteTextRenderer1。描き終えたら放す。
+    /// 照会で受けた IDWriteTextRenderer1 と、渡された描き手。描き終えたら前者を放す。
     #[save(2)]
-    Newer(#[save(1)] u32),
+    Newer(#[save(1)] u32, #[save(2)] u32),
 }
 
 impl Renderer {
-    /// ゲストのオブジェクト。
-    const fn object(self) -> u32 {
-        match self {
-            Self::Given(object) | Self::Newer(object) => object,
+    /// `asking` の方法を呼ぶゲストのオブジェクト: 描く呼び出しは受けた IDWriteTextRenderer1、揃え方の問い合わせは渡された描き手。
+    const fn object(self, asking: Asking) -> u32 {
+        match (self, asking) {
+            (Self::Given(object), _) | (Self::Newer(_, object), Asking::Newer | Asking::Snapping | Asking::Pixels | Asking::Transform(_)) | (Self::Newer(object, _), Asking::Painting(_)) => object,
         }
     }
 }
@@ -116,7 +116,7 @@ fn ask(ctx: &mut Ctx<'_, '_, Dwrite>, mut drawing: Drawing) -> Result<Reply, End
             None => return ended(ctx, drawing, S_OK),
         },
     };
-    let object = drawing.renderer.object();
+    let object = drawing.renderer.object(drawing.asking);
     let target = match ctx.method_at(object, slot)? {
         Ok(target) => target,
         Err(reply) => return Ok(reply),
@@ -144,7 +144,7 @@ fn painted(paint: &Paint, grid: Option<Grid>, drawing: &Drawing) -> (u32, Vec<Ar
     let mut args = vec![Arg::Value(drawing.context), Arg::Value(x.to_bits()), Arg::Value(y.to_bits())];
     let slot = match drawing.renderer {
         Renderer::Given(_) => given,
-        Renderer::Newer(_) => {
+        Renderer::Newer(..) => {
             args.push(Arg::Value(UPRIGHT));
             newer
         }
@@ -163,7 +163,7 @@ fn ended(ctx: &mut Ctx<'_, '_, Dwrite>, drawing: Drawing, answer: u32) -> Result
     ctx.free_surface_memory(drawing.shelf)?;
     match drawing.renderer {
         Renderer::Given(_) => Ok(Reply::Return(answer)),
-        Renderer::Newer(object) => methods(ctx, vec![Method::release(object)], answer),
+        Renderer::Newer(object, _) => methods(ctx, vec![Method::release(object)], answer),
     }
 }
 
@@ -206,7 +206,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Dwrite>, mut drawing: Drawing, resu
         Step::Ask(asking) => asking,
         Step::Stop => return ended(ctx, drawing, result),
         Step::Newer(newer) => {
-            drawing.renderer = Renderer::Newer(newer);
+            drawing.renderer = Renderer::Newer(newer, drawing.renderer.object(Asking::Newer));
             Asking::Snapping
         }
     };

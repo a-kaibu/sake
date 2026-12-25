@@ -248,6 +248,14 @@ fn places_follow_the_base() -> Result<(), &'static str> {
     Ok(())
 }
 
+/// 下線のずれは画素に揃い、小さい字で 0 に丸まるときは一画素になる (guest/dwruled.golden の small)。
+#[test]
+fn underlines_stay_below_the_baseline() {
+    let at = |pixels: f32, depth: f32| Grid { pixels: pixels.to_bits(), matrix: [1.0, 0.0, 0.0, 1.0, 0.5, 0.25].map(f32::to_bits) }.sunk(depth);
+    assert_eq!([at(1.0, 0.133), at(1.0, 0.465), at(1.0, 1.0625), at(1.0, 1.59), at(2.0, 0.1)], [1.0, 1.0, 1.0, 2.0, 0.5]);
+    assert_eq!([at(1.0, 0.0), at(0.0, 0.133)], [0.0, 0.133]);
+}
+
 /// 基線は、軸に沿う変換なら写した先の画素の境に揃い、他の変換と 0 より大きくない倍率では動かない (guest/dwdraw.golden の scaled と moved)。
 #[test]
 fn baselines_land_on_whole_pixels() {

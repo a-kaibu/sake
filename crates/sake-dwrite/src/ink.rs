@@ -9,9 +9,9 @@ use sake::end::End;
 use sake::win::state;
 use sake_save::Save;
 
-use super::compose::{Composed, inked};
-use super::fonts::Look;
+use super::compose::{Composed, JUSTIFIED, inked};
 use super::format::Choice;
+use super::fonts::Look;
 use super::layout::scripts::{Script, script_of};
 use super::layout::shelf::{Place, Shelf, Word};
 use super::layout::state::{Layout, Style};
@@ -20,9 +20,6 @@ use super::typeset::{Piece, is_bare};
 
 /// 引数の中身が 32 ビットの番地に収まらない。
 const FULL: End = End::Limit(kome::Resource::BackingBytes);
-
-/// DWRITE_TEXT_ALIGNMENT_JUSTIFIED。
-const JUSTIFIED: u32 = 3;
 
 /// 字の並びの、区画の中の位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -118,7 +115,7 @@ struct Mark<'a> {
 fn spots(widths: &[(f32, bool)], left: f32, backward: bool) -> Vec<f32> {
     let mut spots = Vec::with_capacity(widths.len());
     let mut across: f32 = if backward { widths.iter().map(|(width, _)| width).sum() } else { 0.0 };
-    for run in widths.chunk_by(|(_, before), (_, after)| before == after) {
+    for run in widths.chunk_by(|before, after| before.1 == after.1) {
         let forward = !backward || run.first().is_some_and(|(_, turned)| !turned);
         if backward && forward {
             across -= run.iter().map(|(width, _)| width).sum::<f32>();
@@ -135,11 +132,33 @@ fn spots(widths: &[(f32, bool)], left: f32, backward: bool) -> Vec<f32> {
     spots
 }
 
+/// 文字の並びの、それぞれの用字系。用字系の決まらない文字は前の文字に、初めなら後の文字に従う。改行・タブなどの制御文字の続きの後は
+/// 初めからやり直し、制御文字は前の文字に従う (guest/dwseams.golden)。
+///
+/// # 契約
+/// - 後: 長さは `points` と同じ @test(neutrals_do_not_reach_across_controls)
+///
+/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
+fn settled_scripts(points: &[u32]) -> Vec<Option<Script>> {
+    let parts = |point: &u32| matches!(point, 0x00..=0x1F | 0x7F..=0x9F | 0x2028 | 0x2029);
+    let mut scripts = Vec::with_capacity(points.len());
+    for segment in points.chunk_by(|before, after| !parts(before) || parts(after)) {
+        let mut script = segment.iter().find_map(|point| script_of(*point));
+        for point in segment {
+            script = script_of(*point).or(script);
+            scripts.push(script);
+        }
+    }
+    scripts
+}
+
 /// 置いたレイアウトの、行の順のまとまり。`shifted` はグリフごとのずらしを持つ文字列か。
 fn marks<'a>(layout: &'a Layout, composed: &'a Composed, [x, y]: [f32; 2], shifted: bool) -> Result<Vec<Mark<'a>>, End> {
     let mut marks = Vec::with_capacity(composed.pieces.len());
     let mut turned = composed.turned.iter().copied();
-    let (mut rest, mut first, mut top, mut script) = (composed.pieces.as_slice(), 0_usize, composed.top, composed.pieces.iter().find_map(|piece| script_of(piece.point)));
+    let points: Vec<u32> = composed.pieces.iter().map(|piece| piece.point).collect();
+    let mut scripts = settled_scripts(&points).into_iter();
+    let (mut rest, mut first, mut top) = (composed.pieces.as_slice(), 0_usize, composed.top);
     for (line, placed) in composed.lines.iter().enumerate() {
         let (own, after) = rest.split_at_checked(placed.line.clusters).unwrap_or((rest, &[]));
         rest = after;
@@ -147,7 +166,7 @@ fn marks<'a>(layout: &'a Layout, composed: &'a Composed, [x, y]: [f32; 2], shift
         let end = inked(own);
         for (at, ((piece, (_, turned)), left)) in own.iter().zip(&widths).zip(spots(&widths, placed.across.left, !composed.turned.is_empty())).enumerate() {
             let span = layout.styles.at(measured(first)?);
-            script = script_of(piece.point).or(script);
+            let script = scripts.next().unwrap_or_default();
             let seam = Seam { line, span: span.first, look: piece.look, tail: at >= end, turned: *turned, bare: shifted && is_bare(piece.point), script: script.filter(|_| shifted) };
             marks.push(Mark { piece, style: span.value, first, at: [x + left, y + top + placed.row.baseline], seam });
             first = first.saturating_add(usize::from(piece.cluster.length));
@@ -341,7 +360,18 @@ pub(super) fn strokes((layout, composed): (&Layout, &Composed), origin: [f32; 2]
 
 #[cfg(test)]
 mod tests {
-    use super::spots;
+    use super::{script_of, settled_scripts, spots};
+
+    /// 数字は、改行やタブの後では後の字の用字系になり、前の字の用字系を引き継がない (guest/dwseams.golden の a#000a1#3042)。
+    #[test]
+    fn neutrals_do_not_reach_across_controls() {
+        let (latin, kana) = (script_of(0x61), script_of(0x3042));
+        assert_eq!(settled_scripts(&[0x61, 0x31, 0x3042]), [latin, latin, kana]);
+        assert_eq!(settled_scripts(&[0x61, 0x0A, 0x31, 0x3042]), [latin, latin, kana, kana]);
+        assert_eq!(settled_scripts(&[0x61, 0x0D, 0x0A, 0x0A]), [latin; 4]);
+        assert_eq!(settled_scripts(&[0x31, 0x09, 0x61]), [None, None, latin]);
+        assert_eq!(settled_scripts(&[]), []);
+    }
 
     /// 右から並ぶまとまりは右の端、左から並ぶ一続きは左の端から並ぶ (guest/dwdrawn.golden の aligned 4: 箱の左 4、字の幅 40、後ろの空白 8)。
     #[test]

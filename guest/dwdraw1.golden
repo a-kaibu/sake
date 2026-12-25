@@ -3,9 +3,9 @@ factory=0x00000000
 collection=0x00000000
 draw newer
   query d3e0e934
-  newer  snap context=7
-  newer  ppd context=7
-  newer  transform context=7
+  snap context=7
+  ppd context=7
+  transform context=7
   angle=0  run context=7 at=3e99999a,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 75/41000000 offsets=0 position=0 length=1 locale="en-us" clusters=0 text=0068
   angle=0  run context=7 at=4104cccd,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 72/41000000,79/41000000 offsets=0 position=1 length=2 locale="en-us" clusters=0,1 text=0065,006c
   angle=0  run context=7 at=41c26666,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 79/41000000,82/41000000 offsets=0 position=3 length=2 locale="en-us" clusters=0,1 text=006c,006f
@@ -23,14 +23,14 @@ draw newer
  hr=00000000 error=4660 calls=16
 draw newer fail
   query d3e0e934
-  newer  snap context=7
+  snap context=7
   newer release
  hr=80001234 error=4660 calls=1
 draw newer fail
   query d3e0e934
-  newer  snap context=7
-  newer  ppd context=7
-  newer  transform context=7
+  snap context=7
+  ppd context=7
+  transform context=7
   angle=0  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 75/41000000 offsets=0 position=0 length=1 locale="en-us" clusters=0 text=0068
   angle=0  run context=7 at=41000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 72/41000000,79/41000000 offsets=0 position=1 length=2 locale="en-us" clusters=0,1 text=0065,006c
   angle=0  run context=7 at=41c00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 79/41000000,82/41000000 offsets=0 position=3 length=2 locale="en-us" clusters=0,1 text=006c,006f
@@ -48,9 +48,9 @@ draw newer fail
  hr=00000000 error=4660 calls=16
 draw false
   query d3e0e934
-  newer  snap context=7
-  newer  ppd context=7
-  newer  transform context=7
+  snap context=7
+  ppd context=7
+  transform context=7
   angle=0  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 75/41000000 offsets=0 position=0 length=1 locale="en-us" clusters=0 text=0068
   angle=0  run context=7 at=41000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 72/41000000,79/41000000 offsets=0 position=1 length=2 locale="en-us" clusters=0,1 text=0065,006c
   angle=0  run context=7 at=41c00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 79/41000000,82/41000000 offsets=0 position=3 length=2 locale="en-us" clusters=0,1 text=006c,006f
@@ -68,9 +68,9 @@ draw false
  hr=00000000 error=4660 calls=16
 draw failed with pointer
   query d3e0e934
-  newer  snap context=7
-  newer  ppd context=7
-  newer  transform context=7
+  snap context=7
+  ppd context=7
+  transform context=7
   angle=0  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 75/41000000 offsets=0 position=0 length=1 locale="en-us" clusters=0 text=0068
   angle=0  run context=7 at=41000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 72/41000000,79/41000000 offsets=0 position=1 length=2 locale="en-us" clusters=0,1 text=0065,006c
   angle=0  run context=7 at=41c00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 79/41000000,82/41000000 offsets=0 position=3 length=2 locale="en-us" clusters=0,1 text=006c,006f
@@ -107,9 +107,9 @@ draw failed
  hr=00000000 error=4660 calls=16
 draw empty
   query d3e0e934
-  newer  snap context=7
-  newer  ppd context=7
-  newer  transform context=7
+  snap context=7
+  ppd context=7
+  transform context=7
   newer release
  hr=00000000 error=4660 calls=3
 draw empty

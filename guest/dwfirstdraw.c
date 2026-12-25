@@ -7,6 +7,9 @@
  * - g・p・u: MS ゴシック・MS P ゴシック・MS UI Gothic の字だけの文。b: 太字。k: 仮名。m: 二つの書体。z: 二つの大きさ。
  * - n・q: 改行のある文 (MS ゴシック・MS P ゴシック)。t: タブ。s・w: 字の間隔 (MS ゴシック・MS P ゴシック)。j: 両端揃え。r: 右から読む。
  * - e: 結合する記号。
+ * - l: 日本語の地域の範囲。h: 地域・MS P ゴシック・太字の範囲を重ねた文。v: h に字の間隔を足した文 (guest/dwunder.c の spaced と同じ範囲)。
+ *
+ * 書体の字を読む準備は Windows のプロセスの外に残るので、同じ列を一度流してから表にする。
  */
 #include "dwrender.h"
 
@@ -30,6 +33,20 @@ static const WCHAR BROKEN[] = {'a', '\n'};
 static const WCHAR TABBED[] = {'a', '\t', 'b'};
 static const WCHAR ACCENTED[] = {'e', 0x0301};
 
+static const WCHAR NIHON[] = {'j', 'a', '-', 'j', 'p', 0};
+
+/* 地域・書体・太さの範囲を重ねた 12 字の文。spaced なら字の間隔も足す。 */
+static void *stacked(BOOL spaced) {
+    void *layout = laid(&SAMPLES[13], 0x447a0000u, 0x41800000u);
+    SLOT(layout, 41, NAMEDFN)(layout, NIHON, 0, 4);
+    SLOT(layout, 31, NAMEDFN)(layout, PROPORTIONAL, 2, 5);
+    SLOT(layout, 32, RANGEDFN)(layout, 700, 5, 4);
+    if (spaced) {
+        SLOT(layout, 69, SPACEDFN)(layout, F_ONE, 0x40000000u, 0, 3, 5);
+    }
+    return layout;
+}
+
 static void *kind(char letter) {
     const WCHAR *family = letter == 'p' || letter == 'q' || letter == 'w' ? PROPORTIONAL : letter == 'u' ? INTERFACE : GOTHIC;
     const WCHAR *units = LETTERS;
@@ -41,6 +58,8 @@ static void *kind(char letter) {
     case 'q': units = BROKEN; length = COUNT(BROKEN); break;
     case 't': units = TABBED; length = COUNT(TABBED); break;
     case 'e': units = ACCENTED; length = COUNT(ACCENTED); break;
+    case 'h': return stacked(FALSE);
+    case 'v': return stacked(TRUE);
     default: break;
     }
     SLOT(factory, 15, FORMATFN)(factory, family, NULL, letter == 'b' ? 700 : 400, 0, 5, 0x41800000u, ENGLISH, &format);
@@ -56,6 +75,9 @@ static void *kind(char letter) {
     }
     if (letter == 'j') {
         SLOT(layout, 3, SETFN)(layout, 3);
+    }
+    if (letter == 'l') {
+        SLOT(layout, 41, NAMEDFN)(layout, NIHON, 0, 2);
     }
     if (letter == 'r') {
         SLOT(layout, 6, SETFN)(layout, 1);
@@ -98,7 +120,7 @@ static void child(const char *kinds) {
     ExitProcess(answers);
 }
 
-static void row_of(const char *kinds) {
+static void row_of(const char *kinds, BOOL shown) {
     static const char *const NAMES[] = {"0", "2", "other", "-"};
     static char command[0x400];
     STARTUPINFOA startup = {0};
@@ -122,6 +144,9 @@ static void row_of(const char *kinds) {
     GetExitCodeProcess(made.process, &code);
     CloseHandle(made.thread);
     CloseHandle(made.process);
+    if (!shown) {
+        return;
+    }
     add(kinds);
     add(":");
     for (i = 0; kinds[i]; i++) {
@@ -138,7 +163,7 @@ void entry(void) {
     static const char *const ROWS[] = {
         "gg", "pp", "uu", "bb", "kk", "mm", "zz", "nn", "qq", "tt", "ss", "ww", "jj", "rr", "ee",
         "pn", "pq", "ps", "pw", "pe", "pj", "pr", "pm", "up", "mn", "mw", "np", "nq", "sp", "sn", "ns", "ew", "wn", "pwn",
-        "!gg", "!pp", "!nn", "!ww", "!pw",
+        "!gg", "!pp", "!nn", "!ww", "!pw", "ll", "hh", "vv", "hv", "sv", "!ll", "!hh", "!vv", "!hv",
     };
     const char *command = GetCommandLineA();
     DWORD i;
@@ -149,8 +174,12 @@ void entry(void) {
     }
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("dwfirstdraw: start\r\n");
+    /* 書体の準備はプロセスをまたいで残るので、表にする前に一度ずつ済ませる。 */
     for (i = 0; i < COUNT(ROWS); i++) {
-        row_of(ROWS[i]);
+        row_of(ROWS[i], FALSE);
+    }
+    for (i = 0; i < COUNT(ROWS); i++) {
+        row_of(ROWS[i], TRUE);
     }
     put("dwfirstdraw: done\r\n");
     ExitProcess(42);

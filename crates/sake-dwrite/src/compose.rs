@@ -6,8 +6,11 @@
 //! - 両端揃えは、折り返して続く行を箱の幅まで広げ、箱より広い行を縮める。まとまりの幅も変わる。
 
 use super::Dwrite;
+use super::api::works;
 use super::cases::DwriteCase;
+use super::first::Work;
 use super::format::{Choice, Spacing, Trimming};
+use super::layout::grains::{Grain, grains};
 use super::layout::justify::{Edges, Seat, justified, stretch_of};
 use super::layout::levels::{depth, turned};
 use super::layout::place::{Across, Rise, Row, bounds, left_of, rows, spaced, top_of};
@@ -15,7 +18,7 @@ use super::layout::state::Layout;
 use super::layout::wrap::{Cluster, Line, Role, Wrapping, lines};
 use super::textlayout::layout_at;
 use super::text::{given, measured};
-use super::typeset::{Piece, pieces, text_points};
+use super::typeset::{Piece, is_bare, pieces, text_points};
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::run::CodePage;
@@ -208,7 +211,7 @@ fn stretched(api: &'static str, page: CodePage, pieces: &mut [Piece], slack: f32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 失敗の答えは一つの値だけ (決まった語を返すだけ)
-pub(super) fn composed(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &Layout) -> Result<Result<Composed, u32>, End> {
+pub(super) fn composed(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, layout: &Layout) -> Result<Result<Composed, u32>, End> {
     let choices = &layout.format.choices;
     let (reading, flow) = (choices.get(Choice::Reading), choices.get(Choice::Flow));
     if (reading >= 2) != (flow >= 2) {
@@ -229,6 +232,9 @@ pub(super) fn composed(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &La
     };
     if let Some(strange) = strange {
         return Err(unsupported(api, strange));
+    }
+    if is_analysed(layout) {
+        works(ctx, Work::Shaping)?;
     }
     let (pieces, empty) = pieces(ctx, api, layout)?;
     let ends = if flow == 1 { [1, 0, 2] } else { [0, 1, 2] };
@@ -252,6 +258,21 @@ pub(super) fn composed(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &La
         composed.turned = turned(&clusters, &composed.counts()).ok_or(unsupported(api, DwriteCase::BackwardText))?;
     }
     Ok(Ok(composed))
+}
+
+/// DWRITE_TEXT_ALIGNMENT_JUSTIFIED。
+pub(super) const JUSTIFIED: u32 = 3;
+
+/// 文字と字を一対一に置く近道を使えないレイアウトか: 字を描かない文字、二つ以上の単位で一まとまりの文字、字の間隔、両端揃え、右から読む向きの
+/// どれかがある。Windows 実機では、プロセスで初めてこうしたレイアウトを置くときに最後のエラーが 0 になる (guest/dwfirstdraw.golden)。
+///
+/// # 契約
+/// - 後: 上のどれかがあれば真 @test(sake::guests dwfirstdraw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: レイアウトはどの値でも (比べるだけ)
+fn is_analysed(layout: &Layout) -> bool {
+    let simple = |grain: &Grain| grain.length == 1 && !grain.points.iter().any(|point| is_bare(*point));
+    layout.format.choices.get(Choice::Text) == JUSTIFIED || layout.format.choices.get(Choice::Reading) == 1 || layout.styles.all().iter().any(|span| span.value.gaps != [0.0; 3]) || !grains(&layout.text, &[]).iter().all(simple)
 }
 
 /// 行を置く箱と性質。
@@ -388,7 +409,8 @@ pub(super) const fn is_backward(point: u32) -> bool {
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, Option<Va>), _) -> Result<Reply, End>)]
 fn answered_with(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, total): (u32, Option<Va>), words: impl FnOnce(&mut Ctx<'_, '_, Dwrite>, Composed) -> Result<Reply, End>) -> Result<Reply, End> {
-    match composed(ctx, api, layout_at(ctx, api, this)?)? {
+    let layout = layout_at(ctx, api, this)?.clone();
+    match composed(ctx, api, &layout)? {
         Ok(composed) => words(ctx, composed),
         Err(failed) => match total.map(|total| given(ctx, total, &[0])).transpose()? {
             Some(Reply::Return(S_OK)) | None => Ok(Reply::Return(failed)),
