@@ -3,7 +3,6 @@
 //! 描く方法と状態の方法は、ウィンドウや合わせた描画先と同じ関数 ([`super::draw`]、[`super::state`]) が答える。描く先の無い文脈は、大きさも形式も 0 で、
 //! 描く方法が誤りを覚える (guest/d2dcontext.golden と d2dunset.golden)。
 
-use sake_save::Save;
 use super::D2d1;
 use super::cases::D2d1Case;
 use super::device::device;
@@ -19,55 +18,10 @@ use sake::win::args::{ComObject, EnumNumber, Flags};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 
-/// 最後の混ぜ方 (D2D1_PRIMITIVE_BLEND_MAX)。
-const LAST_BLEND: u32 = 4;
-/// 最後の長さの単位 (D2D1_UNIT_MODE_PIXELS)。
-const LAST_UNIT: u32 = 1;
 /// 測った選択肢 (D2D1_DEVICE_CONTEXT_OPTIONS) の全ての印。
 const KNOWN_OPTIONS: u32 = 3;
 /// 初めの描き方 (D2D1_RENDERING_CONTROLS): 決めていない精度と、1024 x 1024 画素の升。
 const CONTROLS: [u32; 3] = [0, 1024, 1024];
-
-/// 描く方法の混ぜ方と、長さの単位。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Modes {
-    /// 混ぜ方 (D2D1_PRIMITIVE_BLEND)。
-    #[save(1)]
-    blend: u32,
-    /// 長さの単位 (D2D1_UNIT_MODE)。
-    #[save(2)]
-    unit: u32,
-}
-
-impl Modes {
-    /// 作った直後の、上に重ねる混ぜ方と、1/96 インチの単位。
-    pub(super) const PLAIN: Modes = Modes { blend: 0, unit: 0 };
-
-    /// 混ぜ方を `blend` に変えた後の状態。
-    ///
-    /// # 契約
-    /// - 後: 0 から 4 なら `blend`、他は元のまま。長さの単位は変わらない @kani(d2d_context_modes) @test(sake::guests d2dcontext::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    pub(super) const fn blending(self, blend: u32) -> Modes {
-        if blend > LAST_BLEND { self } else { Modes { blend, ..self } }
-    }
-
-    /// 長さの単位を `unit` に変えた後の状態。
-    ///
-    /// # 契約
-    /// - 後: 0 か 1 なら `unit`、他は元のまま。混ぜ方は変わらない @kani(d2d_context_modes) @test(sake::guests d2dcontext::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    pub(super) const fn measuring(self, unit: u32) -> Modes {
-        if unit > LAST_UNIT { self } else { Modes { unit, ..self } }
-    }
-
-    /// 混ぜ方と長さの単位の番号。
-    pub(super) const fn numbers(self) -> [u32; 2] {
-        [self.blend, self.unit]
-    }
-}
 
 /// ID2D1Device::CreateDeviceContext。
 ///

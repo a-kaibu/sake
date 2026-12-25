@@ -11,6 +11,7 @@ description = "Direct2D の、ゲストにも実行にも触れない判定と�
 [dependencies]
 flux-rs.workspace = true
 sake-d3d11-core.workspace = true
+sake-save.workspace = true
 sake-vector.workspace = true
 
 [dev-dependencies]

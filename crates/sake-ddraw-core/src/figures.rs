@@ -2,18 +2,25 @@
 
 /// 頂点の列のつなぎ方 (D3DPRIMITIVETYPE)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Topology {
+pub enum Topology {
+    /// D3DPT_POINTLIST。
     Points,
+    /// D3DPT_LINELIST。
     Lines,
+    /// D3DPT_LINESTRIP。
     Path,
+    /// D3DPT_TRIANGLELIST。
     Triangles,
+    /// D3DPT_TRIANGLESTRIP。
     Strip,
+    /// D3DPT_TRIANGLEFAN。
     Fan,
 }
 
 impl Topology {
     /// D3DPRIMITIVETYPE の番号から。
-    pub(super) const fn of(kind: u32) -> Option<Self> {
+    #[must_use]
+    pub const fn of(kind: u32) -> Option<Self> {
         match kind {
             1 => Some(Self::Points),
             2 => Some(Self::Lines),
@@ -28,7 +35,7 @@ impl Topology {
 
 /// 一度の描画の頂点と索引。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Reading {
+pub struct Reading {
     /// つなぎ方。
     pub topology: Topology,
     /// 渡された頂点の数。
@@ -45,7 +52,8 @@ impl Reading {
     /// # 契約
     /// - 拒む: 種類が列挙の外か、索引つきの点なら `None` で、何も描かない (guest/d3d7place.golden の spots 01 02 01) @kani(ddraw_lists_read_whole_triangles)
     /// - 後: 索引があれば索引、無ければ頂点を、[`Reading::drawn`] だけ使う @kani(ddraw_lists_read_whole_triangles) @test(sake::guests d3d7place::the_default_host_matches_windows)
-    pub(super) const fn of(kind: u32, count: u32, indices: Option<(u32, u32)>) -> Option<Self> {
+    #[must_use]
+    pub const fn of(kind: u32, count: u32, indices: Option<(u32, u32)>) -> Option<Self> {
         let Some(topology) = Topology::of(kind) else { return None };
         match (indices, topology) {
             (Some(_), Topology::Points) => None,
@@ -68,20 +76,25 @@ impl Reading {
 
 /// 描く図形。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Figures<T> {
+pub struct Figures<T> {
+    /// 点。
     pub points: Vec<T>,
+    /// 線分。
     pub segments: Vec<[T; 2]>,
+    /// 三角形。
     pub triangles: Vec<[T; 3]>,
 }
 
 impl<T: Copy> Figures<T> {
     /// 一つも無い。
-    pub(super) const fn none() -> Self {
+    #[must_use]
+    pub const fn none() -> Self {
         Self { points: Vec::new(), segments: Vec::new(), triangles: Vec::new() }
     }
 
     /// 頂点の列を分ける。半端な頂点は使わない。
-    pub(super) fn of(topology: Topology, verts: &[T]) -> Self {
+    #[must_use]
+    pub fn of(topology: Topology, verts: &[T]) -> Self {
         let mut found = Self::none();
         match topology {
             Topology::Points => found.points.extend_from_slice(verts),
@@ -105,28 +118,4 @@ impl<T: Copy> Figures<T> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_topology_splits_its_vertices() {
-        let verts = [0, 1, 2, 3, 4];
-        let of = |kind: u32| Figures::of(Topology::of(kind).unwrap(), &verts);
-        assert_eq!(of(1).points, verts);
-        assert_eq!(of(2).segments, [[0, 1], [2, 3]]);
-        assert_eq!(of(3).segments, [[0, 1], [1, 2], [2, 3], [3, 4]]);
-        assert_eq!(of(4).triangles, [[0, 1, 2]]);
-        assert_eq!(of(5).triangles, [[0, 1, 2], [1, 3, 2], [2, 3, 4]]);
-        assert_eq!(of(6).triangles, [[1, 2, 0], [2, 3, 0], [3, 4, 0]]);
-        for kind in [0, 7, u32::MAX] {
-            assert_eq!(Topology::of(kind), None);
-        }
-        for kind in 1..=6 {
-            for short in 0..=usize::from(kind > 1) + usize::from(kind > 3) {
-                if kind > 1 {
-                    assert_eq!(Figures::of(Topology::of(kind).unwrap(), &verts[..short]), Figures::none());
-                }
-            }
-        }
-    }
-}
+mod tests;
