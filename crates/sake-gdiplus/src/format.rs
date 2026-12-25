@@ -3,9 +3,6 @@
 //! 値の規則は [`rules`] にある。Windows は NULL の並べ方を確かめない関数で NULL を読み書きして落ちるので、[`GdiplusCase::NullFormat`] で止める。
 //! どの関数も最後のエラーを変えない (guest/gdipfmt.golden)。
 
-mod rules;
-#[cfg(kani)]
-mod proofs;
 
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -18,10 +15,10 @@ use sake::win::env::abi;
 use crate::Gdiplus;
 use crate::objects;
 use sake_vector::real::Real;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
-use self::rules::{Digits, LAST_ALIGN, LAST_HOTKEY, LAST_TRIMMING, MOST_RANGES, numbered};
-pub(crate) use self::rules::{Format, Generic};
+use sake_gdiplus_rules::format::{Digits, LAST_ALIGN, LAST_HOTKEY, LAST_TRIMMING, MOST_RANGES, numbered};
+pub(crate) use sake_gdiplus_rules::format::{Format, Generic};
 
 /// 文字の並べ方の関数。
 pub static APIS: [Api; 22] = [

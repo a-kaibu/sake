@@ -23,4 +23,5 @@ pub mod home;
 pub mod mman;
 pub mod run;
 mod shares;
+mod stat;
 pub mod stack;

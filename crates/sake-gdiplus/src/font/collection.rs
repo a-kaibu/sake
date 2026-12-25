@@ -15,7 +15,7 @@ use crate::Gdiplus;
 use crate::font::cells::Cells;
 use crate::font::family::{Collection, Family, borrow_family, drop_collection, family_count, find_family, installed_collection, listed_families, machine_family, machine_of, return_family, use_cells};
 use crate::objects;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 /// 族と集まりの関数。
 pub static APIS: [Api; 17] = [

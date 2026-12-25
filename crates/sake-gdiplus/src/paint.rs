@@ -39,7 +39,7 @@ use crate::paint::sixteen::scatter_row;
 use crate::paint::stroke::stroke;
 use crate::pen::Pen;
 use sake_vector::real::Real;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 /// 塗りと線の関数。
 pub static APIS: [Api; 3] = [

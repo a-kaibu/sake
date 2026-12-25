@@ -23,6 +23,7 @@ mod query;
 mod raster;
 pub(crate) mod resource;
 mod shader;
+mod shrink;
 pub(crate) mod states;
 pub(crate) mod store;
 pub(crate) mod surface;
