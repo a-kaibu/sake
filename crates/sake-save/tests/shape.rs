@@ -198,3 +198,27 @@ proptest! {
         prop_assert_eq!(second, Ok((u32::from(id), 0)));
     }
 }
+
+/// 構造体 [`First`] だった所を、[`First`] の欄のままか 9 番の欄一つかにした型。
+struct Widened;
+
+impl Save for Widened {
+    fn save(&self, out: &mut sake_save::Writer) {
+        out.field(9, &1_u8);
+    }
+
+    fn load(_: sake_save::Input<'_>) -> Result<Self, LoadError> {
+        Ok(Self)
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        shapes.widened::<Self, First>(9, u8::shape)
+    }
+}
+
+/// 広げた形は、前の構造体の保存を読める。広げた形の保存は、前の構造体では読めない。
+#[test]
+fn a_widened_struct_reads_the_struct_it_was() {
+    assert_eq!(broken::<Widened, First>(), 0);
+    assert_ne!(broken::<First, Widened>(), 0);
+}

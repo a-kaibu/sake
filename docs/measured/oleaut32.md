@@ -133,3 +133,16 @@
 - 予約の引数が 0 でなければ E_INVALIDARG。GetErrorInfo は NULL を書く。最後のエラーは変えない。
 - スレッドで初めての呼び出しは最後のエラーを 0 にする。CoInitialize・OleInitialize を先に呼んでいれば (終わらせた後でも) 変えない。CoUninitialize だけ・CoGetMalloc・CoCreateGuid・CoTaskMemAlloc・予約の引数の誤りは数えない。
 - 最後の CoUninitialize・OleUninitialize は情報を Release して手放す。COM を初期化したまま終わるスレッドも、FLS の後始末の後に Release する。COM を初期化していないスレッドは Release しない。
+
+## VarParseNumFromStr
+
+guest/varparse.golden・varparsefail.golden・varparseedge.golden。読み方は `sake_variant::parse`。
+
+- 数字の前は、通貨の印一つ、符号か開く括弧のどちらか一つ、空白をどの順にも。後ろは、空白、閉じる括弧、通貨の印 (何度でも)、前に符号も括弧も無ければ符号一つ。
+- 置けない文字で止まり、NUMPRS_USE_ALL が無ければそこまでで成功。閉じていない括弧はいつも DISP_E_TYPEMISMATCH。
+- 数字が無ければ、cchUsed は 0 で、読んだものの旗が残る (空白だけでも LEADING_WHITE)。
+- 指数の桁が、先頭の 0 を除いて 9 を超えると指数を読まない。NUMPRS_USE_ALL なら DISP_E_TYPEMISMATCH、無ければ DISP_E_OVERFLOW。
+- 入る桁の数 0xFFFFFFFF は 0 と同じ。0 の時も rgbDig[0] に一つ書く。
+- 十進として読むと最後のエラーは 0。`&` の数と NULL の文字列は変えない。
+- ja-JP は全角を半角にしてから読み、通貨の印は逆斜線と円記号。
+- 他のロケールは区切りと通貨の印がロケールの表による (de-DE はコンマが小数点、fr-FR は空白が桁の区切り、知らない番号は最後のエラー 87)。sake はこの関数でも Unsupported で止める。

@@ -1,4 +1,4 @@
-//! GetClassInfoA が答えるシステムのクラス (EDIT・LISTBOX・BUTTON・STATIC・COMBOBOX・SCROLLBAR と、riched20・riched32 の RichEdit のクラス)。
+//! GetClassInfoA が答えるシステムのクラス (EDIT・LISTBOX・BUTTON・STATIC・COMBOBOX・SCROLLBAR・msctls_progress32 と、riched20・riched32 の RichEdit のクラス)。
 //!
 //! Windows 実機: システムのクラスは、モジュールが NULL でも自分のモジュールでも引け、hInstance の欄は問うたモジュールになる。
 //! Common-Controls 6 の manifest のあるプロセス (guest/stdctl.golden・guest/clsinit.golden) は comctl32 の版 6 のクラスを、無いプロセス
@@ -23,6 +23,8 @@ use super::super::sysclass::{IDC_ARROW, IDC_IBEAM};
 const CS_GLOBALCLASS: u32 = 0x4000;
 /// COLOR_WINDOW + 1。
 const WINDOW_BRUSH: u32 = 6;
+/// COLOR_3DFACE + 1。
+const FACE_BRUSH: u32 = 16;
 
 /// 版 6 のクラスを問うた覚え (プロセスごと)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
@@ -115,6 +117,8 @@ pub(crate) enum Known {
     ComboBox,
     /// SCROLLBAR。
     ScrollBar,
+    /// msctls_progress32 (Common-Controls 6 の manifest のあるプロセスだけ)。
+    Progress,
 }
 
 /// クラスの、版ごとに違う情報 (様式、ウィンドウの追加のバイト、背景)。
@@ -146,6 +150,7 @@ impl Known {
             b"STATIC" => Some(Known::Static),
             b"COMBOBOX" => Some(Known::ComboBox),
             b"SCROLLBAR" => Some(Known::ScrollBar),
+            b"MSCTLS_PROGRESS32" => Some(Known::Progress),
             _ => None,
         }
     }
@@ -166,18 +171,20 @@ impl Known {
             Known::Static => 8,
             Known::ComboBox => 16,
             Known::ScrollBar => 32,
+            Known::Progress => 64,
         }
     }
 
     /// 版 6 のクラス (`themed`) か、user32 のクラスの情報。
     ///
     /// # 契約
+    /// - 拒む: 版 6 でない msctls_progress32 (user32 に無く、comctl32 の古い版の登録の中身を測っていない) は `None`
     /// - 後: Windows 実機の GetClassInfoA の答え @kani(user_known_class_shapes) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests richview::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
-    #[flux_rs::spec(fn(Self, bool) -> Shape)]
-    pub(super) const fn shape(self, themed: bool) -> Shape {
+    #[flux_rs::spec(fn(Self, bool) -> Option<Shape>)]
+    pub(super) const fn shape(self, themed: bool) -> Option<Shape> {
         let (style, window_extra, background) = match (self, themed) {
             (Known::Edit | Known::Static | Known::ListBox, false) => (0x0088, 8, 0),
             (Known::Button | Known::ComboBox, false) => (0x008B, 8, 0),
@@ -186,8 +193,10 @@ impl Known {
             (Known::ListBox, true) => (CS_GLOBALCLASS | 0x0088, 4, WINDOW_BRUSH),
             (Known::Button | Known::ComboBox, true) => (CS_GLOBALCLASS | 0x008B, 4, 0),
             (Known::ScrollBar, true) => (CS_GLOBALCLASS | 0x008B, 0x160, 0),
+            (Known::Progress, true) => (CS_GLOBALCLASS | 0x0003, 4, FACE_BRUSH),
+            (Known::Progress, false) => return None,
         };
-        Shape { style, window_extra, background }
+        Some(Shape { style, window_extra, background })
     }
 
     /// クラスのカーソル。
@@ -200,7 +209,7 @@ impl Known {
     const fn cursor(self) -> u32 {
         match self {
             Known::Edit => IDC_IBEAM,
-            Known::ListBox | Known::Button | Known::Static | Known::ComboBox | Known::ScrollBar => IDC_ARROW,
+            Known::ListBox | Known::Button | Known::Static | Known::ComboBox | Known::ScrollBar | Known::Progress => IDC_ARROW,
         }
     }
 
@@ -219,6 +228,7 @@ impl Known {
             Known::Static => (0x8082, super::STATIC_PROC),
             Known::ComboBox => (0x8085, super::COMBO_BOX_PROC),
             Known::ScrollBar => (0x8084, CONTROL_PROC),
+            Known::Progress => (0x80A4, super::PROGRESS_PROC),
         }
     }
 }
@@ -242,7 +252,7 @@ pub(crate) fn common_controls_6(ctx: &mut Ctx<'_, '_, User>, api: &'static str) 
 /// 初めて問うたら最後のエラーを書く。
 ///
 /// # 契約
-/// - 拒む: [`common_controls_6`] の拒むもの、境界の入口が尽きれば内部の不変条件の違反
+/// - 拒む: [`common_controls_6`] と [`Known::shape`] の拒むもの、境界の入口が尽きれば内部の不変条件の違反
 /// - 後: 様式・手続き・0・追加のバイト・モジュール・0・カーソル・背景・0・名前と、アトム @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests clsinit::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 問うた覚えを付けた後で最後のエラーを書く途中で止まる
@@ -251,6 +261,7 @@ pub(crate) fn common_controls_6(ctx: &mut Ctx<'_, '_, User>, api: &'static str) 
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Known, u32, u32) -> Result<([u32; 10], u16), End>)]
 pub(crate) fn describe(ctx: &mut Ctx<'_, '_, User>, api: &'static str, class: Known, instance: u32, name: u32) -> Result<([u32; 10], u16), End> {
     let themed = common_controls_6(ctx, api)?;
+    let Shape { style, window_extra, background } = class.shape(themed).ok_or(unsupported(api, User32Case::UnmeasuredSystemClassInfo))?;
     let (atom, gate) = class.identity();
     let proc_addr = super::super::needs::api_gate(ctx, Dll::Sakeuser32, gate)?;
     let cursor = super::super::icons::system_cursor(class.cursor());
@@ -263,7 +274,6 @@ pub(crate) fn describe(ctx: &mut Ctx<'_, '_, User>, api: &'static str, class: Kn
             ctx.set_last_error(error)?;
         }
     }
-    let Shape { style, window_extra, background } = class.shape(themed);
     Ok(([style, proc_addr, 0, window_extra, instance, 0, cursor, background, 0, name], atom))
 }
 

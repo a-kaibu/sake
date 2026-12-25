@@ -485,6 +485,25 @@ impl State {
         found
     }
 
+    /// 今描けるか。場面の中なら、描いたことを覚える。
+    ///
+    /// 実機 (guest/d3d9view.golden・guest/d3d9state.golden): 場面の外の描画は、装置が場面の中で一度も描いていない間だけ D3DERR_INVALIDCALL。
+    ///
+    /// # 契約
+    /// - 拒む: 状態のブロックを記録していれば `None` (覚え方を測っていない)
+    /// - 後: 場面の中か、場面の中で描いたことがあれば真 @test(sake::guests d3d9view::the_default_host_matches_windows) @test(sake::guests d3d9state::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&mut Self) -> Option<bool>)]
+    #[must_use]
+    pub const fn admit(&mut self) -> Option<bool> {
+        if self.recording.is_some() {
+            return None;
+        }
+        self.drew |= self.scene;
+        Some(self.drew)
+    }
+
     /// 値 `words` を状態 `key` に置く。ブロックを記録していればそのブロックへ、いなければ装置の値へ。
     ///
     /// # 契約

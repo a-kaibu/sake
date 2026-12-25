@@ -4,12 +4,13 @@ use std::rc::Rc;
 
 use super::contents::Contents;
 use super::mesh::{Cull, Viewport};
-use super::output::{Compare, Merge, Test};
+use super::output::{Compare, Depths, Merge, Test};
 use super::paint::{Action, Draw, Element, Field, Fill, Pixels, Program, Stream, Slab};
 use super::program::reader::parse;
 use super::program::{Recipe, Stage, Step};
 use super::run::{LANES, Level, Machine, NONE, Register, Sampling};
 use super::texture::{Reach, Sampler, Texels, Texture};
+use crate::fixed3d::Block;
 
 /// 全ての要素を書く引数の印。
 const ALL: u32 = 0xF;
@@ -176,7 +177,7 @@ fn a_drawn_square_samples_an_unpainted_target() {
     assert_eq!((made.depth(), &made.bytes()[..]), (2, &expected[..]));
     // 深さの試しで落ちる画素は塗らず、深さも変えない。
     let mut hidden = Rc::try_unwrap(copy).unwrap_or_else(|_| square(passes(), Vec::new(), Vec::new(), [4, 2]));
-    hidden.deep = Some((Slab { row: 32, ..surface(4, 2) }, Test { depth: Some((Compare::Greater, true)), stencil: None }));
+    hidden.deep = Some((Slab { row: 32, ..surface(4, 2) }, Test { depths: Depths::Single, depth: Some((Compare::Greater, true)), stencil: None }));
     assert!(!hidden.covers());
     let targets = Contents::painted(vec![Contents::of(vec![3; 32]), Contents::of(vec![0; 64])], &[false; 2], Action::Draw(Rc::new(hidden)));
     assert!(targets[0].bytes().iter().all(|byte| *byte == 3) && targets[1].bytes().iter().all(|byte| *byte == 0));
@@ -296,4 +297,28 @@ fn levels_stay_in_the_range() {
     assert_eq!([-5.0, 0.4, 0.5, 40.0].map(|lod| level(&nearest, lod).round()), [0.0, 0.0, 100.0, 100.0]);
     assert_eq!(level(&Sampler { range: [1.0, 1.0], ..nearest }, 0.0).round(), 100.0);
     assert_eq!(level(&Sampler { bias: 1.0, ..nearest }, 0.0).round(), 100.0);
+}
+
+/// 縮めたテクスチャは、テクセルの入る塊を行の幅で選び、塊の中の番号で色を選ぶ。
+#[test]
+fn packed_texels_are_read_from_their_blocks() {
+    let nearest = Sampler { blends: [false; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0, 9.0], border: [0.0; 4] };
+    // 端の色が赤と青で、左上のテクセルだけが青の塊と、全て緑の塊。
+    let (first, second) = ([0x00, 0xF8, 0x1F, 0x00, 1, 0, 0, 0], [0xE0, 0x07, 0, 0, 0, 0, 0, 0]);
+    let read = |kind: Block, alphas: [Vec<u8>; 2]| {
+        let [near, far] = alphas;
+        let bytes = [near, first.to_vec(), far, second.to_vec()].concat();
+        let level = Slab { offset: 0, row: bytes.len() / 2, width: 4, height: 8 };
+        let texture = Texture { memory: Contents::of(bytes.clone()), texels: Texels::Packed(kind), levels: vec![level] };
+        [(0, 0), (1, 0), (3, 7)].map(|(column, row): (u8, u8)| {
+            let at = [(f32::from(column) + 0.5) / 4.0, (f32::from(row) + 0.5) / 8.0].map(f32::to_bits);
+            let lanes = texture.sample(&bytes, &nearest, &[[at[0]; LANES], [at[1]; LANES], NONE, NONE], Level::Given(&[0; LANES]));
+            lanes.map(|lane| f32::from_bits(lane[0]) * 255.0)
+        })
+    };
+    assert_eq!(read(Block::Cut, [Vec::new(), Vec::new()]), [[0.0, 0.0, 255.0, 255.0], [255.0, 0.0, 0.0, 255.0], [0.0, 255.0, 0.0, 255.0]]);
+    let listed = read(Block::Listed, [vec![0xF0, 0, 0, 0, 0, 0, 0, 0], vec![0, 0, 0, 0, 0, 0, 0, 0x30]]);
+    assert_eq!(listed.map(|[_, _, _, alpha]| alpha.round()), [0.0, 255.0, 51.0]);
+    let mixed = read(Block::Mixed, [vec![200, 100, 0b1000, 0, 0, 0, 0, 0], vec![7, 9, 0, 0, 0, 0, 0, 0]]);
+    assert_eq!(mixed.map(|[_, _, _, alpha]| alpha.round()), [200.0, 100.0, 7.0]);
 }

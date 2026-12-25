@@ -229,7 +229,7 @@ fn made_palette(gdi: &mut Gdi, palette: u32) -> Option<&mut Vec<u32>> {
         return None;
     }
     match gdi.get_mut(Hgdi(palette)) {
-        Some(Object::Palette(entries)) => Some(entries),
+        Some(Object::Palette(entries, _)) => Some(entries),
         _ => None,
     }
 }

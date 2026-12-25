@@ -1,7 +1,7 @@
 //! 固定の機能の三次元の描画の、頂点・色・形式の計算の Kani の証明。
 
 use super::blend::product;
-use super::block::{mixed, mixed_alpha, texel, widened};
+use super::block::{Block, mixed, mixed_alpha, texel, widened};
 use super::clip::fan;
 use super::color::{bounded, byte, bytes, color, quantized, share};
 use super::draw::Shape;
@@ -82,18 +82,17 @@ fn d3d8_clear_channels() {
     assert!((u32::from(channel) * most).abs_diff(made * 255) <= 127);
 }
 
-/// 8 バイトの塊は DXT1 だけで読め、16 バイトの塊はどの種類でも読める。
+/// 8 バイトの塊は 8 バイトの種類だけで読め、16 バイトの塊はどの種類でも読める。
 #[kani::proof]
 #[kani::unwind(5)]
 fn fixed3d_block_texels() {
     let raw: [u8; 16] = kani::any();
-    let kind: u32 = kani::any();
+    let kind: Block = kani::any();
     let at = kani::any::<u8>() % 16;
     let place = u32::from(at);
-    kani::assume((1..=5).contains(&kind));
     assert!(texel(kind, &raw, place).is_some());
-    assert_eq!(texel(kind, &raw[..8], place).is_some(), kind == 1);
-    let [_, _, _, alpha] = texel(3, &raw, place).unwrap_or_default();
+    assert_eq!(texel(kind, &raw[..8], place).is_some(), kind.size() == 8);
+    let [_, _, _, alpha] = texel(Block::Listed, &raw, place).unwrap_or_default();
     let half = raw[usize::from(at / 2)] >> (at % 2 * 4) & 15;
     assert_eq!(alpha, half * 17);
 }

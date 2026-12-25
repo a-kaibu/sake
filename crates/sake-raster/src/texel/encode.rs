@@ -9,7 +9,7 @@ const ONE: u32 = 0x3F80_0000;
 /// 無限大の語。
 const INFINITY: u32 = 0x7F80_0000;
 /// 符号のビット。
-const SIGN: u32 = 0x8000_0000;
+pub const SIGN: u32 = 0x8000_0000;
 /// 半精度の無限大の語 (5 ビットの指数が全て 1)。
 const HALF_INFINITY: u32 = 0x1F << 10;
 
@@ -193,6 +193,17 @@ pub const fn half(bits: u32) -> u32 {
     let shift = 126u32.wrapping_sub(size >> 23);
     let fraction = (size & 0x7F_FFFF) | 0x80_0000;
     if shift < 32 { sign | (fraction >> shift) } else { sign }
+}
+
+/// シェーダーの出した値の語を、描く先の半精度の語にする。実機の描画器は、消すときと違い、数でない値の仮数を残さない。
+///
+/// # 契約
+/// - 後: 数でない値は符号を保って指数と仮数の全ての桁が 1、他は [`half`] @test(half_targets_keep_the_masked_parts) @test(sake::guests d3d11half::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn drawn_half(bits: u32) -> u32 {
+    if bits & !SIGN > INFINITY { (bits & SIGN) >> 16 | 0x7FFF } else { half(bits) }
 }
 
 /// 値の語を、5 ビットの指数と残りの仮数の、符号の無い `width` ビットの値にする。

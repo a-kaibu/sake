@@ -26,9 +26,10 @@ use crate::text::layout::Role;
 use crate::text::measure::{GRID, Size, whole};
 use crate::text::scripts::{Kind, script_of};
 use crate::text::spread::{Cell, LEAST, Limits, Scale, Slack, fit_summed, inner, leading, settled};
-use crate::text::{Hint, Laid, NO_CLIP, Order, SPACE, Setting, Sign, TRAILING, Text, order_of, set_text};
+use crate::text::{Hint, Laid, NO_CLIP, NO_WRAP, Order, SPACE, Setting, Sign, TRAILING, Text, order_of, set_text};
 use sake_vector::real::Real;
 use sake_gdiplus_rules::decoration::{LaidRun, Mark, ruled, settled_at, snapped, thickness};
+use sake_gdiplus_rules::ranges::Row;
 
 /// 文章を描く関数。
 pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipDrawString", draw_string)];
@@ -107,6 +108,8 @@ impl Style {
 /// 置いた一字。
 #[derive(Clone, Copy, Debug)]
 struct Spot {
+    /// 文章の中の番号。
+    at: usize,
     /// グリフ。
     glyph: u16,
     /// 測った位置の x (画素)。
@@ -142,6 +145,8 @@ struct Strung {
 
 /// 置いた一行。
 struct Line {
+    /// 字の範囲を測る行の上の端と、字の番号ごとの境。
+    row: Option<Row>,
     /// 基線の y (画素)。
     base: Real,
     /// 字の並び (前から順)。
@@ -186,9 +191,9 @@ impl Text<'_> {
         let mut sum = 0_i32;
         let mut spots = Vec::new();
         let mut ruled = (0, across(0));
-        for (sign, width) in self.signs.iter().zip(widths) {
+        for (at, (sign, width)) in self.signs.iter().zip(widths).enumerate() {
             if let Some(glyph) = self.shape(*sign)? {
-                spots.push(Spot { glyph, x: across(sum), width: i64::from(*width), untracked: i64::from(*width) });
+                spots.push(Spot { at, glyph, x: across(sum), width: i64::from(*width), untracked: i64::from(*width) });
             }
             sum = sum.wrapping_add(*width);
             if *sign != Sign::Plain(SPACE) || self.has(TRAILING) {
@@ -197,7 +202,7 @@ impl Text<'_> {
         }
         let above = whole(self.ruler.world(i32::from(self.ruler.cells.ascent)) * dots);
         // 丸めた上の高さは、描く先の長さに戻して上の辺に足してから倍率を掛ける。ちょうど .5 の位置は、この順の丸めで下がることがある。
-        Ok(Line { base: (top + Real::from_int(above) / dots) * dots, runs: vec![Run { start: across(0), ruled: Some(ruled), spots, first: true, last: true }] })
+        Ok(Line { row: None, base: (top + Real::from_int(above) / dots) * dots, runs: vec![Run { start: across(0), ruled: Some(ruled), spots, first: true, last: true }] })
     }
 
     /// 字 `sign` の後ろの並びの種類。`open` は前の字の並びの種類。
@@ -235,11 +240,19 @@ impl Text<'_> {
             let mut open = Kind::Latin;
             // 行の終わりの空白でない字のある、終わりの並びの番号。
             let mut end = None;
+            let shown_width = shown.width;
             let shown = shown.start..shown.end;
             let letters = laid.letters.iter().take(shown.end).skip(shown.start);
             let stop = shown.start.saturating_add(ruled(letters.map(|letter| letter.role == Role::Space)));
+            // 改行の字は行の終わりの後ろ。
+            let breaks = laid.letters.iter().take(shown.end).skip(shown.start).rev().take_while(|letter| matches!(letter.role, Role::Feed | Role::Hidden)).count();
+            let last = shown.end.saturating_sub(breaks);
+            let mut edges = Vec::new();
             for (at, (letter, sign)) in laid.letters.iter().zip(self.signs).enumerate().take(shown.end).skip(shown.start) {
                 let after = laid.tabs.step(x, letter);
+                if at < last {
+                    edges.push(across(x)?);
+                }
                 match letter.role {
                     Role::Ink(_) | Role::Space | Role::Held => {
                         if let Some(kind) = Self::starts(*sign, open)? {
@@ -251,7 +264,7 @@ impl Text<'_> {
                             end = runs.len().checked_sub(1);
                         }
                         if let (Some(glyph), Some(run)) = (self.shape(*sign)?, runs.last_mut()) {
-                            run.spots.push(Spot { glyph, x: across(x)?, width: letter.advance, untracked: letter.untracked });
+                            run.spots.push(Spot { at, glyph, x: across(x)?, width: letter.advance, untracked: letter.untracked });
                             if at < stop {
                                 run.ruled = Some((run.spots.len(), across(after)?));
                             }
@@ -271,7 +284,13 @@ impl Text<'_> {
                 run.last = true;
             }
             let base = (top + Real::from_int(down) / fineness + above) * dots;
-            lines.push(Line { base, runs });
+            // 行の終わりの番号の境は、行の幅の右の端。折り返しや改行の前の行末の空白は幅に無い。
+            // 折り返さずに文章の途中で切れた行は、切れ目の空白も境の内。
+            let cut = self.has(NO_WRAP) && breaks == 0 && shown.end < laid.letters.len();
+            edges.push(across(if cut { x } else { shown_width })?);
+            let upper = top + Real::from_int(down) / fineness;
+            let row = Row { start: shown.start, edges, top: upper * dots, bottom: (upper + Real::from_int(self.ruler.line()) / fineness) * dots };
+            lines.push(Line { row: Some(row), base, runs });
             down = down.checked_add(self.ruler.line()).ok_or(GdiplusCase::OversizedText)?;
         }
         Ok(lines)
@@ -297,34 +316,9 @@ impl Text<'_> {
     ///
     /// 篩型で絞らない: 番号はどの値でも
     fn drawn(&self, size: Size, setting: Setting, dots: Real) -> Result<Figure, GdiplusCase> {
-        let em = self.ruler.size * dots;
-        let sized = |em: Real| {
-            let ppem = u32::try_from(whole(em)).ok().filter(|ppem| (SMALLEST..=LARGEST).contains(ppem)).ok_or(GdiplusCase::UnmeasuredLetterSize)?;
-            Ok(Sized { file: self.font.0, face: self.font.1, ppem })
-        };
-        // 形の大きさは、倍率を大きさの逆数で求めて大きさに掛け直すので、ちょうど .5 の幾つかで一つ小さい。
-        let unscaled = self.ruler.size;
-        let (paced, sized) = (sized(em)?, sized(unscaled * (em * (Real::ONE / unscaled)))?);
-        // gasp は、描く先の倍率を掛ける前の大きさで決まる。表を引くだけなので、描ける大きさに限らない。
-        let declared = Sized { file: self.font.0, face: self.font.1, ppem: u32::try_from(whole(self.ruler.size)).map_err(|_| GdiplusCase::UnmeasuredLetterSize)? };
-        let style = Style::of(self.hint, &paced, &declared, self.is_fixed());
-        let lines = match setting {
-            Setting::Summed(widths) => {
-                Lines::Single(self.single(size.corner, &widths, dots)?)
-            }
-            Setting::Laid(laid) => {
-                let [_, top] = size.corner;
-                Lines::Stacked(self.stacked(top, &laid, dots)?)
-            }
-        };
+        let (lines, mut molds, em, down) = self.molded(size, setting, dots)?;
+        let (style, sized) = (molds.style, molds.sized);
         let quarter = |value: Real| i64::from(whole(value * Real::from_int(FINE)));
-        // 字を足すだけの行の灰色の字は、縦だけ画素より細かく置く。
-        let (paced, down) = match (&lines, style) {
-            (Lines::Single(line), Style::Gray) => (sized, quarter(line.base)),
-            (Lines::Single(_), _) => (sized, 0),
-            (Lines::Stacked(_), _) => (paced, 0),
-        };
-        let mut molds = Molds { sized, down: down.rem_euclid(i64::from(FINE)), paced, style, held: BTreeMap::new() };
         let sixth = |value: Real| i64::from(whole(value * SIXTHS));
         let (mut rows, mut rules) = (Vec::new(), Vec::new());
         for line in lines.each() {
@@ -359,10 +353,7 @@ impl Text<'_> {
                         let places = if self.is_fixed() {
                             run.spots.iter().map(|spot| pixel(spot.x)).collect()
                         } else {
-                            let (Strung { places, ends }, base) = match &lines {
-                                Lines::Single(_) => (self.placed(run, &mut molds, (em, dots))?, line.base),
-                                Lines::Stacked(_) => (self.spread(run, &mut molds, em)?, snapped(line.base, em)),
-                            };
+                            let (Strung { places, ends }, base) = self.arrange(&lines, line, run, &mut molds, (em, dots))?;
                             span = ends.map(|ends| (base, ends)).or(span.filter(|_| run.spots.is_empty()));
                             places
                         };
@@ -380,6 +371,94 @@ impl Text<'_> {
         }
         Ok(Figure { rows, rules, smooth: self.hint == Hint::Fine })
     }
+
+    /// 字の範囲を測る行。字の左の境は、描くときの位置。
+    ///
+    /// # 契約
+    /// - 拒む: [`Text::molded`] と [`Text::arrange`] の拒むもの
+    /// - 後: 行に割り付けた行だけ。詰める書体の白黒と灰色と三色の字は画素に置いた位置、他は測った幅の位置 @test(sake::guests gdiprange::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも
+    pub(super) fn rows(&self, size: Size, setting: Setting, dots: Real) -> Result<Vec<Row>, GdiplusCase> {
+        let (lines, mut molds, em, _) = self.molded(size, setting, dots)?;
+        let paced = matches!(molds.style, Style::Solid | Style::Gray | Style::Color) && !self.is_fixed();
+        let mut rows = Vec::new();
+        for line in lines.each() {
+            let Some(mut row) = line.row.clone() else { continue };
+            if paced {
+                for run in &line.runs {
+                    let (Strung { places, .. }, _) = self.arrange(&lines, line, run, &mut molds, (em, dots))?;
+                    for (spot, place) in run.spots.iter().zip(places) {
+                        let x = |place: i64| i32::try_from(place).map(|place| Real::from_int(place) / Real::from_int(molds.style.parts())).map_err(|_| GdiplusCase::OversizedText);
+                        if let Some(edge) = row.edges.get_mut(spot.at.saturating_sub(row.start)) {
+                            *edge = x(place)?;
+                        }
+                    }
+                }
+            }
+            rows.push(row);
+        }
+        Ok(rows)
+    }
+
+    /// 並び `run` の、画素に置いた字の位置と、線を引く基線。
+    ///
+    /// # 契約
+    /// - 拒む: [`Text::placed`] と [`Text::spread`] の拒むもの
+    /// - 後: 字を足すだけの行は [`Text::placed`]、他は [`Text::spread`] @test(sake::guests gdippace::the_default_host_matches_windows)
+    /// - 変える: molds
+    /// - 失敗: 変えうる molds — 形を覚えるだけで、答えは変わらない
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも
+    #[flux_rs::spec(fn(&Self, &Lines, &Line, &Run, &mut Molds, (Real, Real)) -> Result<(Strung, Real), GdiplusCase>)]
+    fn arrange(&self, lines: &Lines, line: &Line, run: &Run, molds: &mut Molds<'_>, (em, dots): (Real, Real)) -> Result<(Strung, Real), GdiplusCase> {
+        Ok(match lines {
+            Lines::Single(_) => (self.placed(run, molds, (em, dots))?, line.base),
+            Lines::Stacked(_) => (self.spread(run, molds, em)?, snapped(line.base, em)),
+        })
+    }
+
+    /// 字の形を作るものと、置いた行。`dots` は描く先の長さ 1 の画素の数。
+    ///
+    /// # 契約
+    /// - 拒む: 測っていない大きさなら `UnmeasuredLetterSize`、[`Text::single`] と [`Text::stacked`] の拒むもの
+    /// - 後: 行と、形を覚える [`Molds`] と、em の画素の数と、灰色の一行の基線 (1/4 画素) @test(sake::guests gdipstr::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    fn molded(&self, size: Size, setting: Setting, dots: Real) -> Result<(Lines, Molds<'_>, Real, i64), GdiplusCase> {
+        let em = self.ruler.size * dots;
+        let sized = |em: Real| {
+            let ppem = u32::try_from(whole(em)).ok().filter(|ppem| (SMALLEST..=LARGEST).contains(ppem)).ok_or(GdiplusCase::UnmeasuredLetterSize)?;
+            Ok(Sized { file: self.font.0, face: self.font.1, ppem })
+        };
+        // 形の大きさは、倍率を大きさの逆数で求めて大きさに掛け直すので、ちょうど .5 の幾つかで一つ小さい。
+        let unscaled = self.ruler.size;
+        let (paced, sized) = (sized(em)?, sized(unscaled * (em * (Real::ONE / unscaled)))?);
+        // gasp は、描く先の倍率を掛ける前の大きさで決まる。表を引くだけなので、描ける大きさに限らない。
+        let declared = Sized { file: self.font.0, face: self.font.1, ppem: u32::try_from(whole(self.ruler.size)).map_err(|_| GdiplusCase::UnmeasuredLetterSize)? };
+        let style = Style::of(self.hint, &paced, &declared, self.is_fixed());
+        let lines = match setting {
+            Setting::Summed(widths) => {
+                Lines::Single(self.single(size.corner, &widths, dots)?)
+            }
+            Setting::Laid(laid) => {
+                let [_, top] = size.corner;
+                Lines::Stacked(self.stacked(top, &laid, dots)?)
+            }
+        };
+        let quarter = |value: Real| i64::from(whole(value * Real::from_int(FINE)));
+        // 字を足すだけの行の灰色の字は、縦だけ画素より細かく置く。
+        let (paced, down) = match (&lines, style) {
+            (Lines::Single(line), Style::Gray) => (sized, quarter(line.base)),
+            (Lines::Single(_), _) => (sized, 0),
+            (Lines::Stacked(_), _) => (paced, 0),
+        };
+        let molds = Molds { sized, down: down.rem_euclid(i64::from(FINE)), paced, style, held: BTreeMap::new() };
+        Ok((lines, molds, em, down))
+    }
+
 
     /// 等幅の書体として、字の間を詰めも広げもしないか。
     ///
