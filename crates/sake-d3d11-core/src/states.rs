@@ -1,0 +1,232 @@
+//! 状態の物 (混ぜ方・深さとステンシル・塗り方・標本の取り方) の説明の直し方。
+//!
+//! 実機 (guest/d3d11make.golden): 使わない欄は決まった値に直す。
+
+use super::describe::{Refused, Unmeasured};
+use sake_save::Save;
+
+/// 状態の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
+pub enum Class {
+    /// ID3D11BlendState1。
+    #[save(1)]
+    Blend,
+    /// ID3D11DepthStencilState。
+    #[save(2)]
+    Depth,
+    /// ID3D11RasterizerState1。
+    #[save(3)]
+    Raster,
+    /// ID3D11SamplerState。
+    #[save(4)]
+    Sampler,
+}
+
+/// 混ぜ方の一つの描く先 (D3D11_RENDER_TARGET_BLEND_DESC1 の語)。
+type Target = [u32; 10];
+
+/// D3D11_LOGIC_OP_NOOP。
+const NOOP: u32 = 4;
+
+/// D3D11_BLEND の番号か (`alpha` なら、色の係数を除く)。
+///
+/// # 契約
+/// - 後: 1 から 19 のうち 12 と 13 を除いた番号なら真。アルファの欄は 3・4・9・10・16・17 も除く @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_state_enums)
+///
+/// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn factor(value: u32, alpha: bool) -> bool {
+    matches!(value, 1..=11 | 14..=19) && !(alpha && matches!(value, 3 | 4 | 9 | 10 | 16 | 17))
+}
+
+/// 混ぜ方の一つの描く先を確かめて直す。
+///
+/// # 契約
+/// - 拒む: 混ぜるときの誤った係数か演算、15 より大きい書く色は `Bad`、論理の演算は `Unmeasured`
+/// - 後: 混ぜない描く先は {0, 0, ONE, ZERO, ADD, ONE, ZERO, ADD, NOOP, 書く色}、混ぜる描く先は旗を 1 にした値 @test(sake::guests d3d11make::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+const fn target(desc: Target) -> Result<Target, Refused> {
+    let [enable, logic, from, to, op, from_alpha, to_alpha, op_alpha, _, mask] = desc;
+    if logic != 0 {
+        return Err(Refused::Unmeasured(Unmeasured::LogicOp));
+    }
+    if mask > 15 {
+        return Err(Refused::Bad);
+    }
+    if enable == 0 {
+        return Ok([0, 0, 2, 1, 1, 2, 1, 1, NOOP, mask]);
+    }
+    let known = factor(from, false) && factor(to, false) && factor(from_alpha, true) && factor(to_alpha, true) && matches!(op, 1..=5) && matches!(op_alpha, 1..=5);
+    if known { Ok([1, 0, from, to, op, from_alpha, to_alpha, op_alpha, NOOP, mask]) } else { Err(Refused::Bad) }
+}
+
+/// 混ぜ方の説明 (版 1 の 82 語) を直す。
+///
+/// # 契約
+/// - 拒む: [`target`] の拒むもの
+/// - 後: 二つの旗は 0 か 1。描く先ごとに分けないなら全ての描く先が一つ目と同じ @test(sake::guests d3d11make::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+fn blended(coverage: u32, independent: u32, targets: &[Target; 8]) -> Result<Vec<u32>, Refused> {
+    let apart = independent != 0;
+    let mut desc = vec![u32::from(coverage != 0), u32::from(apart)];
+    let [first, ..] = targets;
+    for each in targets {
+        desc.extend(target(if apart { *each } else { *first })?);
+    }
+    Ok(desc)
+}
+
+/// D3D11_COMPARISON_FUNC の番号か。
+///
+/// # 契約
+/// - 後: 1 から 8 なら真 @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_state_enums)
+///
+/// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn comparison(value: u32) -> bool {
+    matches!(value, 1..=8)
+}
+
+/// 深さとステンシルの説明の 13 語を直す。
+///
+/// # 契約
+/// - 拒む: 使う欄の誤った番号は `Bad`
+/// - 後: 深さを使わなければ {0, 1, LESS}、ステンシルを使わなければ {0, 0xFFFF, KEEP・KEEP・KEEP・ALWAYS の二組} @test(sake::guests d3d11make::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+///
+/// # Errors
+/// 実機が拒むか、答えを測っていない説明。
+pub fn depth(desc: [u32; 13]) -> Result<Vec<u32>, Refused> {
+    let [enable, write, func, stencil, masks, a0, a1, a2, a3, b0, b1, b2, b3] = desc;
+    let faces = [a0, a1, a2, a3, b0, b1, b2, b3];
+    if enable != 0 && (write > 1 || !comparison(func)) {
+        return Err(Refused::Bad);
+    }
+    if stencil != 0 && !faces.iter().all(|value| comparison(*value)) {
+        return Err(Refused::Bad);
+    }
+    let mut words = if enable == 0 { vec![0, 1, 2] } else { vec![1, write, func] };
+    if stencil == 0 {
+        words.extend([0, 0xFFFF, 1, 1, 1, 8, 1, 1, 1, 8]);
+    } else {
+        words.extend([1, masks & 0xFFFF]);
+        words.extend(faces);
+    }
+    Ok(words)
+}
+
+/// 塗り方の説明 (版 1 の 11 語) を直す。
+///
+/// # 契約
+/// - 拒む: 誤った塗り方か裏の消し方は `Bad`、標本の数を決める説明は `Unmeasured`
+/// - 後: 真偽の欄は 0 か 1 @test(sake::guests d3d11make::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+///
+/// # Errors
+/// 実機が拒むか、答えを測っていない説明。
+pub fn raster(desc: [u32; 11]) -> Result<Vec<u32>, Refused> {
+    let [fill, cull, front, bias, clamp, slope, clip, scissor, multisample, line, forced] = desc;
+    if !matches!(fill, 2 | 3) || !matches!(cull, 1..=3) {
+        return Err(Refused::Bad);
+    }
+    if forced != 0 {
+        return Err(Refused::Unmeasured(Unmeasured::ForcedSamples));
+    }
+    let flag = |value: u32| u32::from(value != 0);
+    Ok(vec![fill, cull, flag(front), bias, clamp, slope, flag(clip), flag(scissor), flag(multisample), flag(line), 0])
+}
+
+/// D3D11_FILTER の番号か。
+///
+/// # 契約
+/// - 後: 点と線の 8 通りと非等方を、そのまま・比べる・最小・最大の 4 組に並べた番号なら真 @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_state_enums)
+///
+/// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn filter(value: u32) -> bool {
+    value < 0x200 && matches!(value & 0x7F, 0 | 1 | 4 | 5 | 0x10 | 0x11 | 0x14 | 0x15 | 0x55)
+}
+
+/// 標本の取り方の説明の 13 語を直す。
+///
+/// # 契約
+/// - 拒む: 使う欄の誤った番号は `Bad`
+/// - 後: 非等方でなければ非等方の度は 0、比べなければ比べ方は 1、縁を使わなければ縁の色は 0 @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11state::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+///
+/// # Errors
+/// 実機が拒むか、答えを測っていない説明。
+pub fn sampler(desc: [u32; 13]) -> Result<Vec<u32>, Refused> {
+    let [kind, u, v, w, bias, anisotropy, func, r, g, b, a, least, most] = desc;
+    let addresses = [u, v, w];
+    let anisotropic = kind & 0x55 == 0x55;
+    let compares = kind & 0x180 == 0x80;
+    if !filter(kind) || !addresses.iter().all(|address| matches!(address, 1..=5)) || (anisotropic && !matches!(anisotropy, 1..=16)) || (compares && !comparison(func)) {
+        return Err(Refused::Bad);
+    }
+    let [r, g, b, a] = if addresses.contains(&4) { [r, g, b, a] } else { [0; 4] };
+    let anisotropy = if anisotropic { anisotropy } else { 0 };
+    Ok(vec![kind, u, v, w, bias, anisotropy, if compares { func } else { 1 }, r, g, b, a, least, most])
+}
+
+/// 版 0 の描く先の 8 語を版 1 の 10 語にする。
+///
+/// # 契約
+/// - 後: 論理の演算の無い、同じ混ぜ方 @test(sake::guests d3d11make::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (並べ替えるだけ)
+const fn widened(desc: [u32; 8]) -> Target {
+    let [enable, from, to, op, from_alpha, to_alpha, op_alpha, mask] = desc;
+    [enable, 0, from, to, op, from_alpha, to_alpha, op_alpha, NOOP, mask]
+}
+
+/// `words` の `at` 番目の描く先の `N` 語。
+fn slot<const N: usize>(words: &[u32], at: usize) -> [u32; N] {
+    let start = at.saturating_mul(N).saturating_add(2);
+    core::array::from_fn(|word| words.get(start.saturating_add(word)).copied().unwrap_or(0))
+}
+
+/// 混ぜ方の書く色の語の、使う下のバイト (後ろの 3 バイトは詰め物)。
+fn padded<const N: usize>(mut desc: [u32; N]) -> [u32; N] {
+    if let Some(mask) = desc.last_mut() {
+        *mask &= 0xFF;
+    }
+    desc
+}
+
+/// 混ぜ方の版 0 の説明 (D3D11_BLEND_DESC の 66 語) を、版 1 の 82 語に直す。
+///
+/// # 契約
+/// - 拒む: [`target`] の拒むもの
+/// - 後: 論理の演算の無い [`blend1`] と同じ答え @test(sake::guests d3d11make::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+///
+/// # Errors
+/// 実機が拒むか、答えを測っていない説明。
+pub fn blend(desc: &[u32; 66]) -> Result<Vec<u32>, Refused> {
+    blended(desc[0], desc[1], &core::array::from_fn(|at| widened(padded(slot::<8>(desc, at)))))
+}
+
+/// 混ぜ方の版 1 の説明 (D3D11_BLEND_DESC1 の 82 語) を直す。
+///
+/// # 契約
+/// - 拒む: [`target`] の拒むもの
+/// - 後: 二つの旗は 0 か 1。描く先ごとに分けないなら全ての描く先が一つ目と同じ @test(sake::guests d3d11make::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+///
+/// # Errors
+/// 実機が拒むか、答えを測っていない説明。
+pub fn blend1(desc: &[u32; 82]) -> Result<Vec<u32>, Refused> {
+    blended(desc[0], desc[1], &core::array::from_fn(|at| padded(slot::<10>(desc, at))))
+}
+
+#[cfg(test)]
+mod tests;

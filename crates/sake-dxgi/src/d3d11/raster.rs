@@ -2,7 +2,7 @@
 
 use sake::win::args::{ComObject, DataLength, Flags, Number};
 use super::bind::{Slot, attach, hand};
-use super::states::Class;
+use sake_d3d11_core::states::Class;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;

@@ -1881,6 +1881,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 {},
 >;
+`sake_d3d11_core::states::Class` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
 `sake_d3d11_core::unit::Block` = <
   1 {},
   2 {},
@@ -1889,6 +1895,37 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_d3d11_core::unit::Unit` = {
   1 u32,
   2 `sake_d3d11_core::unit::Block`,
+};
+`sake_d3d11_core::view::Dimension` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+  6 {},
+  7 {},
+  8 {},
+  9 {},
+  10 {},
+  11 {},
+>;
+`sake_d3d11_core::view::Range` = {
+  1 { 1 u32, 2 u32, },
+  2 { 1 u32, 2 u32, },
+};
+`sake_d3d11_core::view::Role` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
+`sake_d3d11_core::view::View<sake_dxgi::dxgi::object::Id>` = {
+  1 `sake_d3d11_core::view::Role`,
+  2 u32,
+  3 u32,
+  4 `sake_d3d11_core::view::Dimension`,
+  5 `sake_d3d11_core::view::Range`,
+  6 u32,
 };
 `sake_d3d12::d3d12::D3d12` = {
   1 `sake::win::ole32::com::Counted<sake_d3d12::d3d12::object::Object>`,
@@ -3118,7 +3155,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_dxgi::d3d11::Kind` = <
   1 { 1 `sake_dxgi::d3d11::bind::Pipeline`, },
   2 { 1 `sake_d3d11_core::resource::Resource<sake_dxgi::d3d11::store::Memory>`, },
-  3 { 1 `sake_dxgi::d3d11::view::View`, },
+  3 { 1 `sake_d3d11_core::view::View<sake_dxgi::dxgi::object::Id>`, },
   4 { 1 `sake_dxgi::d3d11::states::State`, },
   5 { 1 `sake_dxgi::d3d11::query::Query`, },
   6 { 1 `sake_dxgi::d3d11::shader::Shader`, },
@@ -3183,14 +3220,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_d3d11_core::dxbc::Stage`,
   2 { 1? `sake_raster::shading::program::Recipe`, },
 };
-`sake_dxgi::d3d11::states::Class` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
->;
 `sake_dxgi::d3d11::states::State` = {
-  1 `sake_dxgi::d3d11::states::Class`,
+  1 `sake_d3d11_core::states::Class`,
   2 u32,
   3 packed u32,
 };
@@ -3198,37 +3229,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 `sake_raster::shading::contents::Contents`, },
   2 { 1 u32, },
 >;
-`sake_dxgi::d3d11::view::Dimension` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
-  5 {},
-  6 {},
-  7 {},
-  8 {},
-  9 {},
-  10 {},
-  11 {},
->;
-`sake_dxgi::d3d11::view::Range` = {
-  1 { 1 u32, 2 u32, },
-  2 { 1 u32, 2 u32, },
-};
-`sake_dxgi::d3d11::view::Role` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
->;
-`sake_dxgi::d3d11::view::View` = {
-  1 `sake_dxgi::d3d11::view::Role`,
-  2 u32,
-  3 u32,
-  4 `sake_dxgi::d3d11::view::Dimension`,
-  5 `sake_dxgi::d3d11::view::Range`,
-  6 u32,
-};
 `sake_dxgi::dxgi::Dxgi` = {
   1 `sake_dxgi::dxgi::object::Objects`,
   2 packed u32,
