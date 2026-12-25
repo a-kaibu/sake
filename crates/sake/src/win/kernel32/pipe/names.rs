@@ -90,15 +90,17 @@ pub(super) fn waited(text: &[u16]) -> Waited {
     if !before.is_empty() || !slash.is_empty() || !here || !ascii_eq(pipes, b"pipe") {
         return Waited::Elsewhere;
     }
-    // `pipe\` の直後の区切りをもう一つ重ねた名前は、重ねない名前と同じ。
-    let rest = match rest {
-        [first, more @ ..] if first.is_empty() && !more.is_empty() => more,
-        all => all,
-    };
     match rest {
         [] => Waited::Elsewhere,
         [only] if only.is_empty() => Waited::Nameless,
-        names => Waited::Pipe(HostPath::new(names.iter().map(|part| Wtf8::from_units(part)).collect()).folded()),
+        names => {
+            // `pipe\` の直後の区切りを一つ重ねた名前は、重ねない名前と同じ。
+            let names = match names {
+                [first, more @ ..] if first.is_empty() => more,
+                all => all,
+            };
+            Waited::Pipe(HostPath::new(names.iter().map(|part| Wtf8::from_units(part)).collect()).folded())
+        }
     }
 }
 

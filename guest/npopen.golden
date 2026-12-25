@@ -526,33 +526,45 @@ last.double inside: ok=0 error=2
 last.dot before: ok=0 error=161
 last.back before: ok=0 error=161
 last.end: ok=0 error=2
+last.triple after: ok=0 error=2
+last.only double: ok=0 error=2
 259 exact.make: ok=1 error=0
 exact.open: ok=1 error=0
 exact.make wide: ok=1 error=0
 exact.open wide: ok=1 error=0
 long.open: ok=0 error=2
 long.attributes: ok=4294967295 error=2
+exact.again: ok=1 error=0
+exact.attributes: ok=128 error=kept
 260 exact.make: ok=1 error=0
 exact.open: ok=1 error=0
 exact.make wide: ok=1 error=0
 exact.open wide: ok=1 error=0
 long.open: ok=0 error=3
 long.attributes: ok=4294967295 error=3
+exact.again: ok=1 error=0
+exact.attributes: ok=128 error=kept
 261 exact.make: ok=1 error=0
 exact.open: ok=1 error=0
 exact.make wide: ok=1 error=0
 exact.open wide: ok=1 error=0
 long.open: ok=0 error=3
 long.attributes: ok=4294967295 error=3
+exact.again: ok=1 error=0
+exact.attributes: ok=128 error=kept
 262 exact.make: ok=1 error=0
 exact.open: ok=1 error=0
 exact.make wide: ok=1 error=0
 exact.open wide: ok=1 error=0
 long.open: ok=0 error=3
 long.attributes: ok=4294967295 error=3
+exact.again: ok=1 error=0
+exact.attributes: ok=128 error=kept
 283 exact.make: ok=1 error=0
 exact.open: ok=1 error=0
 exact.make wide: ok=1 error=0
 exact.open wide: ok=1 error=0
 long.open: ok=0 error=3
 long.attributes: ok=4294967295 error=3
+exact.again: ok=1 error=0
+exact.attributes: ok=128 error=kept
