@@ -7,6 +7,8 @@
  * - g・p・u: MS ゴシック・MS P ゴシック・MS UI Gothic の字だけの文。b: 太字。k: 仮名。m: 二つの書体。z: 二つの大きさ。
  * - n・q: 改行のある文 (MS ゴシック・MS P ゴシック)。t: タブ。s・w: 字の間隔 (MS ゴシック・MS P ゴシック)。j: 両端揃え。r: 右から読む。
  * - e: 結合する記号。
+ * - f: 日本語の地域と MS P ゴシックの範囲。
+ * - 1〜4: 一つの下線と取り消し線の文に、地域 (1)、書体 (2)、太さ (3)、字の間隔 (4) を順に足したもの (guest/dwunder.c の split と同じ)。
  * - l: 日本語の地域の範囲。h: 地域・MS P ゴシック・太字の範囲を重ねた文。v: h に字の間隔を足した文 (guest/dwunder.c の spaced と同じ範囲)。
  *
  * 書体の字を読む準備は Windows のプロセスの外に残るので、同じ列を一度流してから表にする。
@@ -47,6 +49,30 @@ static void *stacked(BOOL spaced) {
     return layout;
 }
 
+static void *kept;
+
+/* 一つの文に範囲を足していく。 */
+static void *grown(char step) {
+    if (kept == NULL) {
+        kept = laid(&SAMPLES[13], 0x447a0000u, 0x41800000u);
+        SLOT(kept, 36, RANGEDFN)(kept, 1, 0, 12);
+        SLOT(kept, 37, RANGEDFN)(kept, 1, 0, 12);
+    }
+    if (step == '1') {
+        SLOT(kept, 41, NAMEDFN)(kept, NIHON, 0, 4);
+    }
+    if (step == '2') {
+        SLOT(kept, 31, NAMEDFN)(kept, PROPORTIONAL, 2, 5);
+    }
+    if (step == '3') {
+        SLOT(kept, 32, RANGEDFN)(kept, 700, 5, 4);
+    }
+    if (step == '4') {
+        SLOT(kept, 69, SPACEDFN)(kept, F_ONE, 0x40000000u, 0, 3, 5);
+    }
+    return kept;
+}
+
 static void *kind(char letter) {
     const WCHAR *family = letter == 'p' || letter == 'q' || letter == 'w' ? PROPORTIONAL : letter == 'u' ? INTERFACE : GOTHIC;
     const WCHAR *units = LETTERS;
@@ -58,6 +84,10 @@ static void *kind(char letter) {
     case 'q': units = BROKEN; length = COUNT(BROKEN); break;
     case 't': units = TABBED; length = COUNT(TABBED); break;
     case 'e': units = ACCENTED; length = COUNT(ACCENTED); break;
+    case '1':
+    case '2':
+    case '3':
+    case '4': return grown(letter);
     case 'h': return stacked(FALSE);
     case 'v': return stacked(TRUE);
     default: break;
@@ -76,6 +106,10 @@ static void *kind(char letter) {
     if (letter == 'j') {
         SLOT(layout, 3, SETFN)(layout, 3);
     }
+    if (letter == 'f') {
+        SLOT(layout, 41, NAMEDFN)(layout, NIHON, 0, 2);
+        SLOT(layout, 31, NAMEDFN)(layout, PROPORTIONAL, 1, 1);
+    }
     if (letter == 'l') {
         SLOT(layout, 41, NAMEDFN)(layout, NIHON, 0, 2);
     }
@@ -91,7 +125,11 @@ static HRESULT WINAPI silent_run(void *self, void *context, DWORD x, DWORD y, DW
     (void)self; (void)context; (void)x; (void)y; (void)measuring; (void)run; (void)about; (void)effect;
     return 0;
 }
-static const void *const SILENT[] = {(const void *)silent_query, (const void *)on_add_ref, (const void *)on_release, (const void *)silent_snapping, (const void *)on_transform, (const void *)on_pixels, (const void *)silent_run, (const void *)on_underline, (const void *)on_strike, (const void *)on_inline};
+static HRESULT WINAPI silent_line(void *self, void *context, DWORD x, DWORD y, const DWORD *words, void *effect) {
+    (void)self; (void)context; (void)x; (void)y; (void)words; (void)effect;
+    return 0;
+}
+static const void *const SILENT[] = {(const void *)silent_query, (const void *)on_add_ref, (const void *)on_release, (const void *)silent_snapping, (const void *)on_transform, (const void *)on_pixels, (const void *)silent_run, (const void *)silent_line, (const void *)silent_line, (const void *)on_inline};
 static const void *const *silent = SILENT;
 
 static void child(const char *kinds) {
@@ -115,7 +153,9 @@ static void child(const char *kinds) {
         }
         error = GetLastError();
         answers |= (error == MARK ? 3u : error == 0 ? 0u : error == 2 ? 1u : 2u) << (2 * i);
-        release(layout);
+        if (layout != kept) {
+            release(layout);
+        }
     }
     ExitProcess(answers);
 }
@@ -164,6 +204,7 @@ void entry(void) {
         "gg", "pp", "uu", "bb", "kk", "mm", "zz", "nn", "qq", "tt", "ss", "ww", "jj", "rr", "ee",
         "pn", "pq", "ps", "pw", "pe", "pj", "pr", "pm", "up", "mn", "mw", "np", "nq", "sp", "sn", "ns", "ew", "wn", "pwn",
         "!gg", "!pp", "!nn", "!ww", "!pw", "ll", "hh", "vv", "hv", "sv", "!ll", "!hh", "!vv", "!hv",
+        "ff", "bf", "fb", "1234", "!1234", "234", "34", "4", "!4", "24",
     };
     const char *command = GetCommandLineA();
     DWORD i;

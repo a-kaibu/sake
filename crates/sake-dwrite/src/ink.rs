@@ -111,17 +111,30 @@ struct Mark<'a> {
     seam: Seam,
 }
 
-/// 行の中のまとまりの置き場所。`widths` は幅と右から並ぶか、`left` は行の左の端。`backward` は右から読むか。
-fn spots(widths: &[(f32, bool)], left: f32, backward: bool) -> Vec<f32> {
+/// まとまりの幅と、右から並ぶか。
+#[derive(Clone, Copy, Debug)]
+struct Width {
+    /// 幅。
+    width: f32,
+    /// 右から並ぶか。
+    turned: bool,
+}
+
+/// 行の中のまとまりの置き場所。`left` は行の左の端、`backward` は右から読むか。
+fn spots(widths: &[Width], left: f32, backward: bool) -> Vec<f32> {
     let mut spots = Vec::with_capacity(widths.len());
-    let mut across: f32 = if backward { widths.iter().map(|(width, _)| width).sum() } else { 0.0 };
-    for run in widths.chunk_by(|before, after| before.1 == after.1) {
-        let forward = !backward || run.first().is_some_and(|(_, turned)| !turned);
+    let mut across: f32 = if backward { widths.iter().map(|one| one.width).sum() } else { 0.0 };
+    let mut rest = widths;
+    while let Some(head) = rest.first() {
+        let length = rest.iter().position(|one| one.turned != head.turned).unwrap_or(rest.len());
+        let (run, after) = rest.split_at_checked(length).unwrap_or((rest, &[]));
+        rest = after;
+        let forward = !backward || !head.turned;
         if backward && forward {
-            across -= run.iter().map(|(width, _)| width).sum::<f32>();
+            across -= run.iter().map(|one| one.width).sum::<f32>();
         }
         let begun = across;
-        for (width, _) in run {
+        for Width { width, .. } in run {
             spots.push(left + across);
             across = if forward { across + width } else { across - width };
         }
@@ -132,6 +145,11 @@ fn spots(widths: &[(f32, bool)], left: f32, backward: bool) -> Vec<f32> {
     spots
 }
 
+/// 用字系を引き継がせない文字か: 制御文字と、字を描かない文字。
+const fn is_control(point: u32) -> bool {
+    matches!(point, 0x00..=0x1F | 0x7F..=0x9F) || is_bare(point)
+}
+
 /// 文字の並びの、それぞれの用字系。用字系の決まらない文字は前の文字に、初めなら後の文字に従う。改行・タブなどの制御文字の続きの後は
 /// 初めからやり直し、制御文字は前の文字に従う (guest/dwseams.golden)。
 ///
@@ -140,10 +158,25 @@ fn spots(widths: &[(f32, bool)], left: f32, backward: bool) -> Vec<f32> {
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 fn settled_scripts(points: &[u32]) -> Vec<Option<Script>> {
-    let parts = |point: &u32| matches!(point, 0x00..=0x1F | 0x7F..=0x9F | 0x2028 | 0x2029);
     let mut scripts = Vec::with_capacity(points.len());
-    for segment in points.chunk_by(|before, after| !parts(before) || parts(after)) {
-        let mut script = segment.iter().find_map(|point| script_of(*point));
+    let mut rest = points;
+    while !rest.is_empty() {
+        let (mut length, mut broke) = (0_usize, false);
+        for point in rest {
+            if broke && !is_control(*point) {
+                break;
+            }
+            broke |= is_control(*point);
+            length = length.saturating_add(1);
+        }
+        let (segment, after) = rest.split_at_checked(length).unwrap_or((rest, &[]));
+        rest = after;
+        let mut script = None;
+        for point in segment {
+            if script.is_none() {
+                script = script_of(*point);
+            }
+        }
         for point in segment {
             script = script_of(*point).or(script);
             scripts.push(script);
@@ -162,9 +195,9 @@ fn marks<'a>(layout: &'a Layout, composed: &'a Composed, [x, y]: [f32; 2], shift
     for (line, placed) in composed.lines.iter().enumerate() {
         let (own, after) = rest.split_at_checked(placed.line.clusters).unwrap_or((rest, &[]));
         rest = after;
-        let widths: Vec<(f32, bool)> = own.iter().map(|piece| (piece.cluster.width, turned.next().unwrap_or_default())).collect();
+        let widths: Vec<Width> = own.iter().map(|piece| Width { width: piece.cluster.width, turned: turned.next().unwrap_or_default() }).collect();
         let end = inked(own);
-        for (at, ((piece, (_, turned)), left)) in own.iter().zip(&widths).zip(spots(&widths, placed.across.left, !composed.turned.is_empty())).enumerate() {
+        for (at, ((piece, Width { turned, .. }), left)) in own.iter().zip(&widths).zip(spots(&widths, placed.across.left, !composed.turned.is_empty())).enumerate() {
             let span = layout.styles.at(measured(first)?);
             let script = scripts.next().unwrap_or_default();
             let seam = Seam { line, span: span.first, look: piece.look, tail: at >= end, turned: *turned, bare: shifted && is_bare(piece.point), script: script.filter(|_| shifted) };
@@ -322,11 +355,16 @@ fn is_shifted(layout: &Layout, composed: &Composed) -> bool {
     layout.format.choices.get(Choice::Text) == JUSTIFIED || !composed.turned.is_empty() || !composed.pieces.iter().all(plain) || layout.styles.all().iter().any(|span| span.value.gaps != [0.0; 3])
 }
 
+/// `items` を、隣り合う二つが `same` で真の続きごとに分けたもの。
+fn parted_runs<T>(items: &[T], same: impl Fn(&T, &T) -> bool) -> Vec<&[T]> {
+    items.chunk_by(|before, after| same(before, after)).collect()
+}
+
 /// レイアウト `layout` を `origin` に描く、全ての行の字の並び、下線、取り消し線の順の呼び出し。`faces` は [`looks`] の書体の実体。
 pub(super) fn strokes((layout, composed): (&Layout, &Composed), origin: [f32; 2], faces: &[(Look, u32)]) -> Result<Ink, End> {
     let shifted = is_shifted(layout, composed);
     let marks = marks(layout, composed, origin, shifted)?;
-    let runs: Vec<&[Mark<'_>]> = marks.chunk_by(|before, after| before.seam == after.seam).collect();
+    let runs: Vec<&[Mark<'_>]> = parted_runs(&marks, |before, after| before.seam == after.seam);
     let mut ink = Ink::default();
     let text = ink.units(&layout.text)?;
     for run in &runs {
@@ -334,15 +372,15 @@ pub(super) fn strokes((layout, composed): (&Layout, &Composed), origin: [f32; 2]
         glyphs(&mut ink, run, (text, face), (shifted, !composed.turned.is_empty()))?;
     }
     let lined: Vec<Lined<'_>> = runs.iter().filter_map(|run| Lined::of(run)).collect();
-    for row in lined.chunk_by(|before, after| before.head.seam.line == after.head.seam.line) {
+    for row in parted_runs(&lined, |before, after| before.head.seam.line == after.head.seam.line) {
         let mut row = row.to_vec();
         row.sort_by(|before, after| before.left.total_cmp(&after.left));
-        for joined in row.chunk_by(|before, after| before.head.style.underline == after.head.style.underline) {
+        for joined in parted_runs(&row, |before, after| before.head.style.underline == after.head.style.underline) {
             if joined.iter().any(|lined| !lined.head.style.underline) {
                 continue;
             }
             let [thickness, offset, height] = averaged(joined);
-            for group in joined.chunk_by(|before, after| before.joint() == after.joint()) {
+            for group in parted_runs(joined, |before, after| before.joint() == after.joint()) {
                 let Some(Lined { head, left, .. }) = group.first() else { continue };
                 let line = Line { width: group.iter().map(|lined| lined.width).sum(), thickness, offset, turned: head.seam.turned };
                 let [_, y] = head.at;
@@ -360,7 +398,7 @@ pub(super) fn strokes((layout, composed): (&Layout, &Composed), origin: [f32; 2]
 
 #[cfg(test)]
 mod tests {
-    use super::{script_of, settled_scripts, spots};
+    use super::{Width, script_of, settled_scripts, spots};
 
     /// 数字は、改行やタブの後では後の字の用字系になり、前の字の用字系を引き継がない (guest/dwseams.golden の a#000a1#3042)。
     #[test]
@@ -376,9 +414,9 @@ mod tests {
     /// 右から並ぶまとまりは右の端、左から並ぶ一続きは左の端から並ぶ (guest/dwdrawn.golden の aligned 4: 箱の左 4、字の幅 40、後ろの空白 8)。
     #[test]
     fn turned_clusters_start_at_their_right() {
-        assert_eq!(spots(&[(8.0, false), (32.0, false), (8.0, true)], 4.0, true), [12.0, 20.0, 12.0]);
-        assert_eq!(spots(&[(8.0, true), (8.0, true), (16.0, false)], 0.0, true), [32.0, 24.0, 0.0]);
-        assert_eq!(spots(&[(8.0, false), (16.0, false), (8.0, false)], 4.0, false), [4.0, 12.0, 28.0]);
+        assert_eq!(spots(&[Width { width: 8.0, turned: false }, Width { width: 32.0, turned: false }, Width { width: 8.0, turned: true }], 4.0, true), [12.0, 20.0, 12.0]);
+        assert_eq!(spots(&[Width { width: 8.0, turned: true }, Width { width: 8.0, turned: true }, Width { width: 16.0, turned: false }], 0.0, true), [32.0, 24.0, 0.0]);
+        assert_eq!(spots(&[Width { width: 8.0, turned: false }, Width { width: 16.0, turned: false }, Width { width: 8.0, turned: false }], 4.0, false), [4.0, 12.0, 28.0]);
         assert_eq!(spots(&[], 4.0, true), [0.0_f32; 0]);
     }
 }
