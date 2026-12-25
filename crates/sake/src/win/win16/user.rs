@@ -43,6 +43,7 @@ pub(super) static USER: &[Api16] = &[
     from(Kernel32, "GETTICKCOUNT", &[], "GetTickCount", Outcome::Plain),
     thunk("SETFOCUS", &[Handle], "SetFocus", Outcome::Handle),
     thunk("ISICONIC", &[Handle], "IsIconic", Outcome::Plain),
+    thunk("OPENICON", &[Handle], "OpenIcon", Outcome::Plain),
     thunk("GETCLIENTRECT", &[Handle, Out(RECT)], "GetClientRect", Outcome::Plain),
     thunk("SETWINDOWTEXT", &[Handle, Far], "SetWindowTextA", Outcome::Plain),
     thunk("BEGINPAINT", &[Handle, Out(PAINT)], "BeginPaint", Outcome::Handle),

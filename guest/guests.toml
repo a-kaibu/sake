@@ -8344,6 +8344,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "minimize"
+about = "枠つきのウィンドウを最小化して戻すゲスト (`guest/minimize.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "clipchild"
 about = "見える子のあるウィンドウの更新の領域を、消去を求めて足すゲスト (`guest/clipchild.c`、16 ビットの SkiFree)。"
 golden = true
