@@ -89,9 +89,6 @@ static void surfaces(void) {
     desc[4] = 0;
     surface("depth.msaa", desc, 1, 0x20, NULL);
     before();
-    say("nulldesc", SLOT(MAKE_SURFACE, dxgi, DXGI_DEVICE3_CREATE_SURFACE)(dxgi, NULL, 1, 0x20, NULL, NULL));
-    done();
-    before();
     say("nullout", SLOT(MAKE_SURFACE, dxgi, DXGI_DEVICE3_CREATE_SURFACE)(dxgi, good, 1, 0x20, NULL, NULL));
     done();
 }

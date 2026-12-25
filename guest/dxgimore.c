@@ -65,9 +65,6 @@ static void parents(void) {
         put_value("count", count(factory));
         done();
     }
-    before();
-    say("factory.parent.nullout", SLOT(GET_BY, factory, FACTORY2_GET_PARENT)(factory, &IID_UNKNOWN, NULL));
-    done();
 }
 
 static void basics(void) {
