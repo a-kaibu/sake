@@ -3,7 +3,7 @@
 //! 記録した塊は触った状態だけを、種類で作った塊は種類の覆う状態だけを戻す (guest/d3d8state.golden)。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::state::{State, Values};
 use crate::common::Scope;

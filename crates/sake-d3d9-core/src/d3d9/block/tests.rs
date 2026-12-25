@@ -4,7 +4,7 @@ use super::{Block, Change};
 use crate::d3d9::state::{Key, State, Values, Words};
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 /// 据えるか、最初の値に戻すこと。
 type Step = (Key, Option<[u32; 4]>);
@@ -121,7 +121,7 @@ proptest! {
 
         let captured = block.captured(&state);
         for (key, words) in &captured {
-            let expected = from_start(*key, state.value(*key)).unwrap_or_else(|| block.values[key].all().to_vec());
+            let expected = from_start(*key, state.value(*key)).unwrap_or_else(|| block.values.get(key).unwrap().all().to_vec());
             prop_assert_eq!(words.all(), expected.as_slice(), "{:?} を取り直していない", key);
         }
         prop_assert!(captured.keys().eq(block.values.keys()));

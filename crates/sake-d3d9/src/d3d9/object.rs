@@ -1,7 +1,7 @@
 //! Direct3D 9 のオブジェクトの種類と、番地から引くこと。参照の数は [`counts`]。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::D3d9;
 use super::block::Block;

@@ -37,7 +37,7 @@ use sake_user32::desk::Desk;
 use sake_ddraw_core::devices::{DeviceFace, Edition};
 pub(crate) use sake_ddraw_core::devices::Rasterizer;
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use self::attach::{Links, Role};
 use sake_raster::surface::plane::{Format, Plane, Rect};
@@ -432,7 +432,7 @@ pub(crate) struct Surface {
     pub(crate) uniqueness: u32,
     /// 貼り付けたユーザーのデータ (SetPrivateData) — GUID のバイト列を鍵に。
     #[save(3)]
-    pub(crate) private_data: std::collections::BTreeMap<[u8; 16], Vec<u8>>,
+    pub(crate) private_data: sake_ordered::BTreeMap<[u8; 16], Vec<u8>>,
     /// 性質 (DDSCAPS2)。作るときに決まり、変わらない。
     #[save(4)]
     pub(crate) caps: Caps2,
@@ -517,7 +517,7 @@ impl Surface {
             backing: self.backing,
             faces: Faces::new(version),
             uniqueness: self.uniqueness,
-            private_data: std::collections::BTreeMap::new(),
+            private_data: sake_ordered::BTreeMap::new(),
             locks: Vec::new(),
             palette: None,
             clipper: None,
@@ -544,7 +544,7 @@ impl Surface {
             owner, caps, described, mipmaps, key, stage, kept, plane, backing,
             faces: Faces::new(version),
             uniqueness: 1,
-            private_data: std::collections::BTreeMap::new(),
+            private_data: sake_ordered::BTreeMap::new(),
             locks: Vec::new(),
             palette: None,
             clipper: None,

@@ -4,7 +4,7 @@
 //! Windows 実機 (guest/d3d8state.golden) から build/d3d8.rs が作った表と、行列なら単位行列、他は 0。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::common::{IDENTITY, ONE};
 use sake_num::host_len;
