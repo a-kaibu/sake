@@ -59,7 +59,8 @@ macro_rules! leaves {
         #[derive(Debug, Default, Save)]
         struct Parts {
             #[save(1)]
-            own: BTreeMap<ProcessId, Own>,
+            // `Own` は全ての DLL の状態を持つので大きい。
+            own: BTreeMap<ProcessId, Box<Own>>,
             #[save(2)]
             shared: Shared,
         }
