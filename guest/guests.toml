@@ -7062,6 +7062,64 @@ measured_only = true
 codepage = 1252
 
 [[guest]]
+name = "xaudio2"
+about = "XAudio2 2.9 の、作る・確かめる・鳴らす・知らせる縦断シナリオ (`guest/xaudio2.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiocb"
+about = "XAudio2 の鳴らすスレッドが知らせる順と、拍ごとに使う標本の数を確かめるゲスト (`guest/xaudiocb.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudioset"
+about = "XAudio2 (2.9 と 2.8) の、声の繋ぎ方・既定の行列・まとめて行う変更・壊す順・エンジンの止め方・作る関数の引数の答えを確かめるゲスト (`guest/xaudioset.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiogap"
+about = "XAudio2 の、端数のある声の続き・鳴らす範囲の組・サンプリング周波数ごとの拍の標本の数・送り先を替えた後の行列・参照の数を確かめるゲスト (`guest/xaudiogap.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudioend"
+about = "XAudio2 の、知らせの中の操作・止めたエンジンでの掃き出し・1024 標本の拍・主の声を壊した後を確かめるゲスト (`guest/xaudioend.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiofilt"
+about = "XAudio2 の声と送りのフィルタが、頼んだ後のいつ見えるかを、声の様子ごとに確かめるゲスト (`guest/xaudiofilt.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiocross"
+about = "XAudio2 の、ある声の知らせの中で行った他の声への操作が、どの拍から効くかを確かめるゲスト (`guest/xaudiocross.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiosleep"
+about = "XAudio2 の主の声がある間だけ時計の割り込みの間隔が 1 ミリ秒になるかを、Sleep(1) の長さで確かめるゲスト (`guest/xaudiosleep.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiotail"
+about = "xaudiotone の続きの場面を順に鳴らすゲスト (`guest/xaudiotail.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiotone"
+about = "XAudio2 で、音量・行列・混ぜる声・音量の変化の場面を順に鳴らすゲスト (`guest/xaudiotone.c`、場面は guest/xaudiomix.h)。"
+golden = true
+
+[[guest]]
+name = "xaudiomix"
+about = "XAudio2 が guest/xaudiomix.h の場面を混ぜた後の標本を、自作の効果で取り出して書くゲスト (`guest/xaudiomix.c`)。tests/xaudio2.rs が、sake がホストへ渡す音と比べる表。"
+golden = true
+own = true
+tests = "xaudio2"
+measured_only = true
+
+[[guest]]
 name = "x3dscene"
 about = "X3DAudioCalculate の距離の曲線・音の円錐・ドップラー・多チャンネル・聴き手の向き・遅れ・数の誤りの旗を確かめるゲスト (`guest/x3dscene.c`)。"
 golden = true
