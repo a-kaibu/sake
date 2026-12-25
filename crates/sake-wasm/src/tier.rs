@@ -21,7 +21,7 @@ use sake_cpu::exec::{BlockLimit, Bus, Gate};
 use sake_meter::{Frame, Meter, Phase};
 use sake_num::Clamped;
 use sake_ssa::demand::{FlagsWrite, state_uses};
-use sake_ssa::ir::{Bin, Block, Effect, Input, Node, Step, Un, Unit, Value, X87Step};
+use sake_ssa::ir::{Bin, Block, Effect, Input, Node, NodeOf, Step, Un, Unit, Value, X87Step};
 use sake_ssa::isa::{Isa, X86};
 use wasm_encoder::Instruction;
 
@@ -407,18 +407,31 @@ pub(crate) fn prepare_with<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gat
     optimize(lifted, passes, meter)
 }
 
+/// 同じ領域内の次の持ち上げに、空の節の領域だけを使い回す。
+#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, Passes, BlockLimit, &mut R, &mut Vec<Node>) -> Prepared)]
+pub(crate) fn prepare_recycling<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, passes: Passes, limit: BlockLimit, meter: &mut R, recycle: &mut Vec<Node>) -> Prepared {
+    let open = meter.enter(Frame::Phase(Phase::Lift));
+    let lifted = sake_ssa::lift::lift_recycling(bus, eip, gate, limit, core::mem::take(recycle));
+    meter.leave(open);
+    optimize_recycling(lifted, passes, meter, Some(recycle))
+}
+
 /// 選んだ簡約と重複ロードの除去を順に行う。除いたときだけ deduped を立て、簡約が有効なら再び簡約する。
 pub(crate) fn optimize<M: Isa, R: Meter + ?Sized>(lifted: Block<M>, passes: Passes, meter: &mut R) -> Prepared<M> {
-    let simplify = |block: Block<M>, meter: &mut R| {
+    optimize_recycling(lifted, passes, meter, None)
+}
+
+fn optimize_recycling<M: Isa, R: Meter + ?Sized>(lifted: Block<M>, passes: Passes, meter: &mut R, recycle: Option<&mut Vec<NodeOf<M>>>) -> Prepared<M> {
+    let simplify = |block: Block<M>, meter: &mut R, recycle: Option<&mut Vec<NodeOf<M>>>| {
         if !passes.simplify {
             return block;
         }
         let open = meter.enter(Frame::Phase(Phase::Simplify));
-        let simple = sake_ssa::simplify::simplify_owned(block);
+        let simple = sake_ssa::simplify::simplify_owned_recycling(block, recycle);
         meter.leave(open);
         simple
     };
-    let simple = simplify(lifted, meter);
+    let simple = simplify(lifted, meter, recycle);
     if !passes.dedupe_loads {
         return Prepared { block: simple, deduped: false };
     }
@@ -427,7 +440,7 @@ pub(crate) fn optimize<M: Isa, R: Meter + ?Sized>(lifted: Block<M>, passes: Pass
     meter.leave(open);
     // 除いた読み出しが無ければ、簡約し直さず、無変更のブロックも複製しない。
     match deduped {
-        Some(block) => Prepared { block: simplify(block, meter), deduped: true },
+        Some(block) => Prepared { block: simplify(block, meter, None), deduped: true },
         None => Prepared { block: simple, deduped: false },
     }
 }

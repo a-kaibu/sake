@@ -110,13 +110,15 @@ pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gat
 pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, selection: &Selection, gate: Option<Gate>, heads: &Heads, shape: Shape, stats: &mut Stats, meter: &mut R) -> Result<(Block, Shape), Error> {
     let compiler = &heads.native;
     let mut blocks: Vec<sake_ssa::ir::Block> = Vec::with_capacity(selection.starts.len());
+    let mut recycle = Vec::new();
     for start in selection.starts.iter().copied() {
-        let prepared = crate::tier::prepare_with(bus, start, gate, compiler.passes, compiler.limit, meter);
+        let prepared = crate::tier::prepare_recycling(bus, start, gate, compiler.passes, compiler.limit, meter, &mut recycle);
         if prepared.deduped {
             stats.deduped = stats.deduped.saturating_add(1);
         }
         blocks.push(prepared.block);
     }
+    drop(recycle);
     // 80 ビットの形でしか計算できないブロックがあれば、入口だけにする (他のブロックまで 80 ビットの形にしない)。
     if blocks.iter().any(crate::tier::wide) {
         blocks.truncate(1);
