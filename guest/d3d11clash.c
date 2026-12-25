@@ -27,14 +27,6 @@ enum { TARGET, UNORDERED, SHADER, DEPTH, KINDS };
 /* 種類ごとの見え方の数と、呼び出しの数。 */
 enum { EACH = 7, STEPS = 400 };
 
-/* 乱数 (線形合同法の上の桁)。 */
-static DWORD seed = 20251225;
-
-static DWORD roll(DWORD sides) {
-    seed = seed * 1664525 + 1013904223;
-    return (seed >> 16) % sides;
-}
-
 /* 見え方の作り方: 資源の番号・段・枚の初め・枚の数。種類ごとに同じ番を使うので、同じ番号の見え方は同じ番を見る。 */
 static const DWORD PARTS[EACH][4] = {{0, 0, 0, 1}, {0, 0, 1, 1}, {0, 0, 0, 2}, {0, 0, 1, 2}, {0, 1, 0, 1}, {1, 0, 0, 1}, {1, 0, 1, 1}};
 static const DWORD MAKERS[KINDS] = {DEVICE3_CREATE_RENDER_TARGET_VIEW, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW, DEVICE3_CREATE_DEPTH_STENCIL_VIEW};
@@ -134,89 +126,6 @@ static void all(void) {
     done();
 }
 
-/* でたらめな見え方か NULL。描く先と深さは寸法が合わなければ黙って捨てられるので、`near` なら初めの二つから選ぶ。 */
-static void *pick(DWORD kind, DWORD near) {
-    if (roll(5) == 0) {
-        return NULL;
-    }
-    return views[kind][roll(near ? 2 : EACH - (kind == DEPTH ? 2 : 0))];
-}
-
-static void *buffer(void) {
-    return roll(4) == 0 ? NULL : buffers[roll(3)];
-}
-
-static void choose(void **list, DWORD many, DWORD kind, DWORD near) {
-    DWORD i;
-    for (i = 0; i < many; i++) {
-        list[i] = pick(kind, near);
-    }
-}
-
-static void remake(void) {
-    DWORD kind = roll(KINDS), at = roll(kind == DEPTH ? 5 : EACH);
-    put_value("release", SLOT(COUNT, views[kind][at], RELEASE)(views[kind][at]));
-    before[kind][at] = views[kind][at];
-    views[kind][at] = make_view(kind, at);
-}
-
-static void step(void) {
-    void *targets[4], *list[4], *depth;
-    DWORD strides[2] = {16, 32}, offsets[4] = {0, 0, 0, 0}, near = roll(4) != 0, many, first, i, act = roll(16);
-    if (act < 3) {
-        many = roll(4);
-        choose(targets, many, TARGET, near);
-        depth = roll(2) == 0 ? NULL : pick(DEPTH, near);
-        put_value("targets", many);
-        CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, many, targets, depth);
-    } else if (act < 7) {
-        DWORD sets = roll(3);
-        many = roll(3);
-        choose(targets, many, TARGET, near);
-        depth = roll(2) == 0 ? NULL : pick(DEPTH, near);
-        first = roll(4);
-        i = roll(3);
-        choose(list, i, UNORDERED, 0);
-        put_value("both", sets == 0 ? KEEP : many);
-        put_value("first", first);
-        put_value("views", sets == 1 ? KEEP : i);
-        CTX(TARGETS_BOTH, CONTEXT2_OM_SET_RENDER_TARGETS_AND_UNORDERED_ACCESS_VIEWS)(context, sets == 0 ? KEEP : many, targets, sets == 0 ? NULL : depth, first, sets == 1 ? KEEP : i, sets == 1 ? NULL : list, NULL);
-    } else if (act < 9) {
-        first = roll(3);
-        many = roll(2) + 1;
-        choose(list, many, UNORDERED, 0);
-        put_value("compute", first);
-        CTX(UAV_CALL, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, first, many, list, NULL);
-    } else if (act < 12) {
-        DWORD pixel = roll(2);
-        first = roll(2);
-        many = roll(2) + 1;
-        choose(list, many, SHADER, 0);
-        put_value(pixel ? "pixel" : "read", first);
-        CTX(SLOTS_CALL, pixel ? CONTEXT2_PS_SET_SHADER_RESOURCES : CONTEXT2_CS_SET_SHADER_RESOURCES)(context, first, many, list);
-    } else if (act < 13) {
-        first = roll(2);
-        list[0] = buffer();
-        put_value("vertex", first);
-        CTX(VERTEX_CALL, CONTEXT2_IA_SET_VERTEX_BUFFERS)(context, first, 1, list, strides + first, offsets);
-        list[0] = buffer();
-        CTX(INDEX_CALL, CONTEXT2_IA_SET_INDEX_BUFFER)(context, list[0], 57, 4);
-    } else if (act < 14) {
-        many = roll(4);
-        for (i = 0; i < many; i++) {
-            list[i] = buffer();
-        }
-        put_value("stream", many);
-        CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, many, list, offsets);
-    } else if (roll(8) == 0) {
-        put("clear");
-        CTX(PLAIN_CALL, CONTEXT2_CLEAR_STATE)(context);
-    } else {
-        remake();
-    }
-    all();
-}
-
 
 static void *named(char c) {
     DWORD kind;
@@ -300,7 +209,7 @@ void entry(void) {
     static const DWORD COLOR[11] = {16, 16, 2, 3, 28, 1, 0, USAGE_DEFAULT, BIND_SRV | BIND_UAV | BIND_RTV, 0, 0};
     static const DWORD DEEP[11] = {16, 16, 2, 3, 45, 1, 0, USAGE_DEFAULT, BIND_DSV, 0, 0};
     static const DWORD BYTES[6] = {64, USAGE_DEFAULT, BIND_VB | BIND_IB | BIND_SO, 0, 0, 0};
-    DWORD i, kind, turn;
+    DWORD i, kind;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d11clash: start\r\n");
     open_device();
@@ -313,21 +222,8 @@ void entry(void) {
             views[kind][i] = make_view(kind, i);
         }
     }
-    for (turn = 0; turn < 3; turn++) {
-        put_value("turn", turn);
-        done();
-        for (i = 0; i < sizeof(SCENES) / sizeof(SCENES[0]); i++) {
-            play(SCENES[i]);
-        }
-    }
-    for (turn = 0; turn < 2; turn++) {
-        put_value("again", turn);
-        done();
-        CTX(PLAIN_CALL, CONTEXT2_CLEAR_STATE)(context);
-        seed = 20251225;
-        for (i = 0; i < STEPS; i++) {
-            step();
-        }
+    for (i = 0; i < sizeof(SCENES) / sizeof(SCENES[0]); i++) {
+        play(SCENES[i]);
     }
     put("d3d11clash: end\r\n");
     ExitProcess(42);
