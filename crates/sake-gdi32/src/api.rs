@@ -376,7 +376,7 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (Hdc, Hgdi)) -> Resul
     }
     let (object, dc) = (Hgdi(object.0), Hgdi(dc.0));
     // 標準のパレットは選べず、ERROR_INVALID_FUNCTION で NULL (guest/fontselect.golden の memory.stock15)。
-    if ctx.dll().is_stock(object) && matches!(ctx.dll().get(object), Some(Object::Palette(_))) {
+    if ctx.dll().is_stock(object) && matches!(ctx.dll().get(object), Some(Object::Palette(..))) {
         return ctx.fail(WinError::INVALID_FUNCTION, 0);
     }
     let choose: fn(&mut DcState, Hgdi) -> Hgdi = match ctx.dll().get(object) {
@@ -400,7 +400,7 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (Hdc, Hgdi)) -> Resul
         },
         // 消したフォントと色空間は選べず、NULL を返して最後のエラーを変えない (guest/fontselect.golden と guest/colorsp.golden の deleted.select)。
         Some(Object::Font(_, Life::Deleted) | Object::ColorSpace(_, Life::Deleted)) => return Ok(Reply::Return(0)),
-        Some(Object::Palette(_)) => return Err(unsupported(API, Gdi32Case::SelectedPalette)),
+        Some(Object::Palette(..)) => return Err(unsupported(API, Gdi32Case::SelectedPalette)),
         Some(Object::ColorSpace(_, Life::Live)) => return super::colorspace::choose(ctx, API, dc.0, object.0),
         Some(Object::Dc(_) | Object::Region(_)) | None => return Err(unsupported(API, Gdi32Case::UnselectableHandle)),
     };

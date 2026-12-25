@@ -1,0 +1,900 @@
+ 0 8876086c error X3506: unrecognized compiler target 'PS_5_0'\n
+ 1 80004001 error X3539: ps_1_x is no longer supported; use /Gec in fxc to automatically upgrade to ps_2_0\nerror X3539: Alternately, fxc's /LD option allows use of the old compiler DLL\n\n
+ 2 80004001 (1,81-112): error X4532: cannot map expression to ps_4_0 instruction set\n
+ 3 80004005 (1,19-33): error X4502: SV_SampleIndex isn't supported on ps_4_0\n
+ 4 80004005 (1,18): error X4502: SV_Coverage input not supported on ps_4_0\n
+ 5 80004005 (1,18): error X4502: SV_InnerCoverage input not supported on ps_4_0\n
+ 6 80004005 (1,13-30): error X4502: invalid ps_4_0 output semantic 'SV_DepthLessEqual'\n
+ 7 80004005 (1,9-23): error X4503: SV_Coverage not supported on ps_4_0\n
+ 8 80004005 (1,12-25): error X4502: invalid ps_4_0 output semantic 'SV_StencilRef'\n
+ 9 80004005 (1,164-167): error X3651: ps_4_0 does not support doubles\n
+ a 80004005 (1,157-166): error X3013: 'fma': no matching 3 parameter intrinsic function\n(1,157-166): error X3013: Possible intrinsic functions are:\n(1,157-166): error X3013:     fma(double, double, double)\n
+ b 80004005 (1,187-197): error X4502: invalid output semantic 'SV_Target8': Legal indices are in [0,7]\n(1,187-197): error X4502: invalid ps_4_0 output semantic 'SV_Target8'\n
+ c 80004005 (1,24-44): error X4502: invalid ps_4_0 output semantic 'SV_DepthGreaterEqual'\n
+ d 80004005 (1,173-200): error X3672: ps_4_0 does not support pull-model attribute evaluation\n
+ e 80004005 (1,173-197): error X3535: CheckAccessFullyMapped requires shader model 5 or higher\n
+ f 80004005 (1,132-170): error X3535: ps_4_1 does not support msad4\n
+ 10 80004005 (1,132-174): error X3535: ps_4_1 does not support msad4\n
+ 11 80004005 (1,61): error X4576: Non system-generated input signature parameter (SV_PrimitiveID) cannot appear after a system generated value.\n
+ 12 80004005 (3,36-46): error X3013: 'Sample': no matching 1 parameter intrinsic method\n(3,36-46): error X3013: Possible intrinsic methods are:\n(3,36-46): error X3013:     Texture2D<float4>.Sample(SamplerState, float2|half2|min10float2|min16float2)\n(3,36-46): error X3013:     Texture2D<float4>.Sample(SamplerState, float2|half2|min10float2|min16float2, int2)\n(3,36-46): error X3013:     Texture2D<float4>.Sample(SamplerState, float2|half2|min10float2|min16float2, int2, float1|half1|min10float1|min16float1)\n(3,36-46): error X3013:     Texture2D<float4>.Sample(SamplerState, float2|half2|min10float2|min16float2, int2, float1|half1|min10float1|min16float1, out uint status)\n
+ 13 80004005 (3,39-45): error X3532: error, duplicate case 0\n
+ 14 80004005 (1,9-23): error X3091: packoffset is only allowed in a constant buffer\n
+ 15 80004005 (1,22-30): error X3721: space is only supported for shader targets 5.1 and higher\n
+ 16 80004005 (1,44-45): error X3530: register or offset bind c1.z not valid\n
+ 17 80004005 (1,41): error X3530: cannot mix packoffset elements with nonpackoffset elements in a cbuffer\n
+ 18 80004005 (1,17-19): error X3009: 'x::y': struct/class members cannot have default values\n
+ 19 80004005 (1,16-18): error X3072: 'x::y': array dimensions of struct/class members must be explicit\n
+ 1a 80004005 (1,10-18): error X3079: 'f': void functions cannot return a value\n
+ 1b 80004005 (1,21): error X3044: 'f': missing default value for parameter 'b'\n
+ 1c 80004005 (1,14): error X3038: 'a': function parameters cannot be void\n
+ 1d 80004005 (1,13-15): error X3072: 'a': array dimensions of function parameters must be explicit\n
+ 1e 80004005 (1,22): error X3007: 'x': uniform global variables cannot be declared 'static'\n
+ 1f 80004005 (1,21): error X3007: 'x': extern global variables cannot be declared 'static'\n
+ 20 80004005 (1,9): error X3004: undeclared identifier 'n'\n(1,7-10): error X3074: 'x': implicit array missing initial value\n
+ 21 80004005 (1,1-17): error X3037: elements of typed buffers and textures must fit in four 32-bit quantities\n
+ 22 80004005 (1,1-15): error X3052: vector dimension must be between 1 and 4\n
+ 23 80004005 (1,1-21): error X3123: matrix element type must be a scalar type\n
+ 24 80004005 (1,20): error X3514: stream object 'x' cannot be declared in the global scope\n
+ 25 80004005 (1,55): error X3502: 'main': input parameter 'c' missing semantics\n
+ 26 80004005 (1,14-22): error X4555: invalid type used for 'SV_Depth' output semantics\n
+ 27 80004005 error X3501: 'main': entrypoint not found\n
+ 28 80004005 (3,14): error X3006: 'e': local variables cannot be declared 'extern'\n
+ 29 80004005 (3,1-13): error X3014: incorrect number of arguments to numeric-type constructor\n
+ 2a 80004005 (4,7): error X3000: syntax error: unexpected token '+'\n
+ 2b 80004005 (3,4-5): error X3019: if statement conditional expressions must evaluate to a scalar\n
+ 2c 80004005 (3,1-5): error X3013: 'sin': no matching 0 parameter intrinsic function\n(3,1-5): error X3013: Possible intrinsic functions are:\n(3,1-5): error X3013:     sin(float|half|min10float|min16float)\n
+ 2d 80004005 (3,1-9): error X3088: Texture2D<float4> object does not have method 'Foo'\n
+ 2e 80004005 (1,7-10): error X3059: array dimension must be between 1 and 65536\n
+ 2f 80004005 (1,11-16): error X3000: syntax error: unexpected token 'float5'\n
+ 30 80004005 (1,9-11): warning X3568: 'foo' : unknown pragma ignored\n(2,7): error X3000: syntax error: unexpected token '+'\n
+ 31 80004005 (1,2-6): error: x\n
+ 32 80004005 (1,1): error X1005: string continues past end of line\n(1,1-11): error X3000: syntax error: unexpected string constant\n
+ 33 80004005 (2,1): error X1001: comment continues past end of file\nerror X3501: 'main': entrypoint not found\n
+ 34 80004005 (1,1-3): error X3000: syntax error: unexpected float constant\n
+ 35 80004005 (1,1-3): error X3000: syntax error: unexpected integer constant\n
+ 36 80004005 (1,1): error X3000: syntax error: unexpected token '''\n
+ 37 80004005 (1,22): error X3000: syntax error: unexpected token '+'\n
+ 38 80004005 (1,24): error X3000: syntax error: unexpected token '+'\n
+ 39 80004005 (1,24): error X3000: syntax error: unexpected token '+'\n
+ 3a 80004005 (1,43-45): error X3025: l-value specifies const object\n
+ 3b 80004005 (1,51-53): error X3020: operator cannot be used with a bool lvalue\n
+ 3c 80004005 (1,49-52): error X3017: cannot implicitly convert from 'const int3' to 'struct Q'\n
+ 3d 80004005 (1,53-55): error X3018: invalid subscript 'x'\n
+ 3e 80004005 (1,51-53): error X3017: cannot implicitly convert from 'bool2x3' to 'struct Q'\n
+ 3f 80004005 (1,48-50): error X3017: cannot implicitly convert from 'int1' to 'struct Q'\n
+ 40 80004005 (1,50-52): error X3017: cannot implicitly convert from 'int1' to 'struct Q'\n
+ 41 80004005 (1,50-52): error X3017: cannot implicitly convert from 'int2x3' to 'struct Q'\n
+ 42 80004005 (1,51-52): warning X3092: unary negate of unsigned value is still unsigned\n(1,49-52): error X3017: cannot implicitly convert from 'const uint1' to 'struct Q'\n
+ 43 80004005 (1,49-53): error X3017: cannot implicitly convert from 'const uint3' to 'struct Q'\n
+ 44 80004005 (1,51-53): error X3017: cannot implicitly convert from 'uint1' to 'struct Q'\n
+ 45 80004005 (1,51-53): error X3017: cannot implicitly convert from 'uint2x3' to 'struct Q'\n
+ 46 80004005 (1,52-55): error X3121: array, matrix, vector, or indexable object type expected in index expression\n
+ 47 80004005 (1,51-53): error X3017: cannot implicitly convert from 'double1' to 'struct Q'\n
+ 48 80004005 (1,53-55): error X3017: cannot implicitly convert from 'double1' to 'struct Q'\n
+ 49 80004005 (1,53-55): error X3017: cannot implicitly convert from 'double2x3' to 'struct Q'\n
+ 4a 80004005 (1,55-57): error X3017: cannot implicitly convert from 'min16float1' to 'struct Q'\n
+ 4b 80004005 (1,55-57): error X3017: cannot implicitly convert from 'min16float3' to 'struct Q'\n
+ 4c 80004005 (1,57-59): error X3017: cannot implicitly convert from 'min16float1' to 'struct Q'\n
+ 4d 80004005 (1,57-59): error X3017: cannot implicitly convert from 'min16float2x3' to 'struct Q'\n
+ 4e 80004005 (1,55-57): error X3017: cannot implicitly convert from 'min10float1' to 'struct Q'\n
+ 4f 80004005 (1,55-57): error X3017: cannot implicitly convert from 'min10float3' to 'struct Q'\n
+ 50 80004005 (1,57-59): error X3017: cannot implicitly convert from 'min10float1' to 'struct Q'\n
+ 51 80004005 (1,57-59): error X3017: cannot implicitly convert from 'min10float2x3' to 'struct Q'\n
+ 52 80004005 (1,53-55): error X3017: cannot implicitly convert from 'min16int1' to 'struct Q'\n
+ 53 80004005 (1,53-55): error X3017: cannot implicitly convert from 'min16int3' to 'struct Q'\n
+ 54 80004005 (1,55-57): error X3017: cannot implicitly convert from 'min16int1' to 'struct Q'\n
+ 55 80004005 (1,55-57): error X3017: cannot implicitly convert from 'min16int2x3' to 'struct Q'\n
+ 56 80004005 (1,53-55): error X3017: cannot implicitly convert from 'min12int1' to 'struct Q'\n
+ 57 80004005 (1,53-55): error X3017: cannot implicitly convert from 'min12int3' to 'struct Q'\n
+ 58 80004005 (1,55-57): error X3017: cannot implicitly convert from 'min12int1' to 'struct Q'\n
+ 59 80004005 (1,55-57): error X3017: cannot implicitly convert from 'min12int2x3' to 'struct Q'\n
+ 5a 80004005 (1,54-56): error X3017: cannot implicitly convert from 'min16uint1' to 'struct Q'\n
+ 5b 80004005 (1,54-56): error X3017: cannot implicitly convert from 'min16uint3' to 'struct Q'\n
+ 5c 80004005 (1,56-58): error X3017: cannot implicitly convert from 'min16uint1' to 'struct Q'\n
+ 5d 80004005 (1,56-58): error X3017: cannot implicitly convert from 'min16uint2x3' to 'struct Q'\n
+ 5e 80004005 (1,51-52): error X3082: int or unsigned int type required\n
+ 5f 80004005 (1,49-51): error X3017: cannot implicitly convert from 'half3' to 'struct Q'\n
+ 60 80004005 (1,51-53): error X3017: cannot implicitly convert from 'half1' to 'struct Q'\n
+ 61 80004005 (1,51-53): error X3017: cannot implicitly convert from 'half2x3' to 'struct Q'\n
+ 62 80004005 (1,38-43): error X3000: unrecognized identifier 'dword1'\n(1,45): error X3000: unrecognized identifier 'a'\n
+ 63 80004005 (1,38-43): error X3000: unrecognized identifier 'dword3'\n(1,45): error X3000: unrecognized identifier 'a'\n
+ 64 80004005 (1,38-45): error X3000: unrecognized identifier 'dword1x1'\n(1,47): error X3000: unrecognized identifier 'a'\n
+ 65 80004005 (1,38-45): error X3000: unrecognized identifier 'dword2x3'\n(1,47): error X3000: unrecognized identifier 'a'\n
+ 66 80004005 (1,56-67): warning X3203: signed/unsigned mismatch, unsigned assumed\n(1,56-67): warning X3205: conversion from larger type to smaller, possible loss of data\n(1,54-67): error X3017: cannot implicitly convert from 'const bool' to 'struct Q'\n
+ 67 80004005 (1,66-73): warning X3206: 'mul': implicit truncation of vector type\n(1,64-73): error X3017: cannot implicitly convert from 'const float1' to 'struct Q'\n
+ 68 80004005 (1,54-64): error X3017: cannot convert from 'float2' to 'float3'\n
+ 69 80004005 (1,66-73): error X3013: 'dot': no matching 2 parameter intrinsic function\n(1,66-73): error X3013: Possible intrinsic functions are:\n(1,66-73): error X3013:     dot(floatM|halfM|doubleM|min10floatM|min16floatM|intM|uintM|min12intM|min16intM|min16uintM, floatM|halfM|doubleM|min10floatM|min16floatM|intM|uintM|min12intM|min16intM|min16uintM)\n
+ 6a 80004005 (1,74-78): error X3020: type mismatch between conditional values\n
+ 6b 80004005 (1,66-69): error X3020: type mismatch\n
+ 6c 80004005 (1,73-77): error X3020: dimension of conditional does not match value\n
+ 6d 80004005 (1,50-56): error X3017: cannot implicitly convert from 'const float2' to 'struct Q'\n
+ 6e 80004005 (1,50-56): error X3017: cannot implicitly convert from 'const float2x1' to 'struct Q'\n
+ 6f 80004005 (1,50-56): error X3017: cannot implicitly convert from 'const float3' to 'struct Q'\n
+ 70 80004005 (1,50-56): error X3017: cannot implicitly convert from 'const float3x1' to 'struct Q'\n
+ 71 80004005 (1,50-56): error X3017: cannot implicitly convert from 'const float2x2' to 'struct Q'\n
+ 72 80004005 (1,50-56): error X3017: cannot implicitly convert from 'const float3x2' to 'struct Q'\n
+ 73 80004005 (1,50-56): error X3017: cannot implicitly convert from 'const float3x3' to 'struct Q'\n
+ 74 80004005 (1,50-56): error X3017: cannot implicitly convert from 'const float4x1' to 'struct Q'\n
+ 75 80004005 (1,50-56): error X3017: cannot implicitly convert from 'const float4' to 'struct Q'\n
+ 76 80004005 (1,60-61): error X3022: scalar, vector, or matrix expected\n
+ 77 80004005 (1,62-66): error X3020: conditional must be numeric\n
+ 78 80004005 (1,15): error X3007: 'a': variables of type 'string' cannot be declared 'static'\n
+ 79 80004005 (1,57-59): error X3005: 'a': identifier represents a variable, not a function\n
+ 7a 80004005 (2,66-80): error X3013: 'Load': no matching 4 parameter intrinsic method\n(2,66-80): error X3013: Possible intrinsic methods are:\n(2,66-80): error X3013:     Texture2D<float4>.Load(int3)\n(2,66-80): error X3013:     Texture2D<float4>.Load(int3, int2)\n(2,66-80): error X3013:     Texture2D<float4>.Load(int3, int2, out uint status)\n
+ 7b 80004005 (2,66-73): error X3013: 'mul': no matching 2 parameter intrinsic function\n(2,66-73): error X3013: Possible intrinsic functions are:\n(2,66-73): error X3013:     mul(float|half|double|min10float|min16float|int|uint|min12int|min16int|min16uint, float|half|double|min10float|min16float|int|uint|min12int|min16int|min16uint)\n(2,66-73): error X3013:     mul(float|half|double|min10float|min16float|int|uint|min12int|min16int|min16uint, floatK|halfK|doubleK|min10floatK|min16floatK|intK|uintK|min12intK|min16intK|min16uintK)\n(2,66-73): error X3013:     mul(float|half|double|min10float|min16float|int|uint|min12int|min16int|min16uint, floatLxK|halfLxK|doubleLxK|min10floatLxK|min16floatLxK|intLxK|uintLxK|min12intLxK|min16intLxK|min16uintLxK)\n(2,66-73): error X3013:     mul(floatM|halfM|doubleM|min10floatM|min16floatM|intM|uintM|min12intM|min16intM|min16uintM, float|half|double|min10float|min16float|int|uint|min12int|min16int|min16uint)\n(2,66-73): error X3013:     mul(floatM|halfM|doubleM|min10floatM|min16floatM|intM|uintM|min12intM|min16intM|min16uintM, floatM|halfM|doubleM|min10floatM|min16floatM|intM|uintM|min12intM|min16intM|min16uintM)\n(2,66-73): error X3013:     mul(floatM|halfM|doubleM|min10floatM|min16floatM|intM|uintM|min12intM|min16intM|min16uintM, floatMxK|halfMxK|doubleMxK|min10floatMxK|min16floatMxK|intMxK|uintMxK|min12intMxK|min16intMxK|min16uintMxK)\n(2,66-73): error X3013:     mul(floatNxM|halfNxM|doubleNxM|min10floatNxM|min16floatNxM|intNxM|uintNxM|min12intNxM|min16intNxM|min16uintNxM, float|half|double|min10float|min16float|int|uint|min12int|min16int|min16uint)\n(2,66-73): error X3013:     mul(floatNxM|halfNxM|doubleNxM|min10floatNxM|min16floatNxM|intNxM|uintNxM|min12intNxM|min16intNxM|min16uintNxM, floatM|halfM|doubleM|min10floatM|min16floatM|intM|uintM|min12intM|min16intM|min16uintM)\n(2,66-73): error X3013:     mul(floatNxM|halfNxM|doubleNxM|min10floatNxM|min16floatNxM|intNxM|uintNxM|min12intNxM|min16intNxM|min16uintNxM, floatMxK|halfMxK|doubleMxK|min10floatMxK|min16floatMxK|intMxK|uintMxK|min12intMxK|min16intMxK|min16uintMxK)\n
+ 7c 80004005 (2,36-37): error X3000: unrecognized identifier 'zz'\n
+ 7d 80004005 (2,36-37): error X3000: unrecognized identifier 'zz'\n
+ 7e 80004005 (1,18-26): error X3089: 'ps_9_0': invalid shader target/usage\n
+ 7f 80004005 (1,7-33): error X3115: Conflicting register semantics: 'c1' and 'c2'\n
+ 80 80004005 (1,20): error X3004: undeclared identifier 'i'\n(1,18-21): error X3058: register offset must be a literal scalar expression\n
+ 81 80004005 (1,13): error X3012: 'b': missing value\n
+ 82 80004005 (1,10-13): warning X3202: usage semantics do not apply to cbuffers\n(2,36-37): error X3000: unrecognized identifier 'zz'\n
+ 83 80004005 (2,36-37): error X3000: unrecognized identifier 'zz'\n
+ 84 80004005 (2,36-37): error X3000: unrecognized identifier 'zz'\n
+ 85 80004005 (2,36-37): error X3000: unrecognized identifier 'zz'\n
+ 86 80004005 (1,10-31): error X3048: constinterp usage cannot be used with linear, noperspective, or centroid usage\n
+ 87 80004005 (2,36-37): error X3000: unrecognized identifier 'zz'\n
+ 88 80004005 (2,36-37): error X3000: unrecognized identifier 'zz'\n
+ 89 80004005 (1,23): error X3006: 'b': struct/class members cannot be declared 'extern'\n
+ 8a 80004005 (1,30-32): error X3095: multiple concrete base types specified\n
+ 8b 80004005 (1,19): error X3104: 'b': interfaces cannot contain data\n
+ 8c 80004005 (1,19-21): error X3106: 'a::b': interface methods cannot have bodies\n
+ 8d 80004005 (1,32): error X3108: 'c': class does not implement method a::b\n
+ 8e 80004005 (1,12): error X3111: 'b': types cannot contain members of their own type\n
+ 8f 80004005 (1,23-32): error X3068: 'a': function return value differs from prototype\n
+ 90 80004005 (1,16-18): error X3003: 'a' already defined as a variable\n
+ 91 80004005 (1,25): error X3046: 'b': output parameters cannot be declared 'const'\n
+ 92 80004005 (1,27): error X3062: 'b': function parameters cannot be declared 'uniform out'\n
+ 93 80004005 (1,21-23): error X3113: 'b': out parameters cannot have default values\n
+ 94 80004005 (1,17-19): error X3000: syntax error: unexpected token '...'\n(2,36-37): error X3000: unrecognized identifier 'zz'\n
+ 95 80004005 (1,20-21): warning X3202: location semantics do not apply to functions\n(2,36-37): error X3000: unrecognized identifier 'zz'\n
+ 96 80004005 (1,14): error X3006: 'a': functions cannot be declared 'extern'\n
+ 97 80004005 (1,1-13): error X3048: duplicate usages specified\n
+ 98 80004005 (2,36-37): error X3000: unrecognized identifier 'zz'\n
+ 99 80004005 (2,36-37): error X3000: unrecognized identifier 'zz'\n
+ 9a 80004005 (2,36-37): error X3000: unrecognized identifier 'zz'\n
+ 9b 80004005 (1,33-52): error X3004: undeclared identifier 'foo'\n
+ 9c 80004005 (2,36-37): error X3000: unrecognized identifier 'zz'\n
+ 9d 80004005 (2,36-37): error X3000: unrecognized identifier 'zz'\n
+ 9e 80004005 (2,36-37): error X3000: unrecognized identifier 'zz'\n
+ 9f 80004005 (2,36-37): error X3000: unrecognized identifier 'zz'\n
+ a0 80004005 (2,36-37): error X3000: unrecognized identifier 'zz'\n
+ a1 80004005 (1,7-10): error X3100: 'a::b': static member not found in class\n
+ a2 80004005 (1,7-12): error X3058: array dimensions must be literal scalar expressions\n
+ a3 80004005 (1,20-25): error X3073: secondary array dimensions must be explicit\n
+ a4 80004005 (1,8-12): error X3017: 'a': initializer does not match type\n
+ a5 80004005 (2,36-37): error X3000: unrecognized identifier 'zz'\n
+ a6 80004005 (1,1-18): error X3037: elements of typed buffers and textures must fit in four 32-bit quantities\n
+ a7 80004005 (1,11-20): error X3085: unorm can not be used with type\n
+ a8 80004005 (1,1-21): error X3020: sample count must be non-zero\n
+ a9 80004005 (1,1-27): error X3124: object element type cannot be an object type\n
+ aa 80004005 (2,36-37): error X3000: unrecognized identifier 'zz'\n
+ ab 80004005 (1,1-19): error X3020: vertex count must be non-zero\n
+ ac 80004005 (1,1-16): error X3122: vector element type must be a scalar type\n
+ ad 80004005 (1,1-17): error X3053: matrix dimensions must be between 1 and 4\n
+ ae 80004005 (1,1-30): error X3077: non-matrix types cannot be declared 'row_major' or 'column_major'\n
+ af 80004005 (1,1-14): error X3085: unsigned can not be used with type\n
+ b0 80004005 (2,37): error X3000: syntax error: unexpected token '$'\n(2,42): error X3000: syntax error: unexpected end of file\n
+ b1 80004005 (2,41-47): error X3518: break must be inside loop\n
+ b2 80004005 (2,41-50): error X3519: continue must be inside loop\n
+ b3 88760b59 (2,4): error X1500: syntax error : unexpected token ';'\n
+ b4 80004005 (1,7-9): error X3000: syntax error: unexpected token 'ASM'\n
+ b5 80004005 (1,18): error X3000: syntax error: unexpected token 'x'\n(1,21-22): error X3004: undeclared identifier 'zz'\n
+ b6 80004005 (1,7-9): error X3000: syntax error: unexpected token 'Asm'\n
+ b7 80004005 (1,18): error X3000: syntax error: unexpected token 'x'\n(1,21-22): error X3004: undeclared identifier 'zz'\n
+ b8 80004005 (1,7-18): error X3000: syntax error: unexpected token 'asm_fragment'\n
+ b9 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ ba 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ bb 80004005 (1,7-10): error X3000: syntax error: unexpected token 'auto'\n
+ bc 80004005 (1,14-17): error X3000: syntax error: unexpected token 'auto'\n(1,22-23): error X3004: undeclared identifier 'zz'\n
+ bd 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ be 80004005 (1,14-17): error X3000: unrecognized identifier 'AUTO'\n(1,19): error X3000: unrecognized identifier 'x'\n
+ bf 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ c0 80004005 (1,14-17): error X3000: unrecognized identifier 'Auto'\n(1,19): error X3000: unrecognized identifier 'x'\n
+ c1 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ c2 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ c3 80004005 (1,7-10): error X3003: redefinition of 'bool'\n
+ c4 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ c5 80004005 (1,14-17): error X3000: unrecognized identifier 'BOOL'\n(1,19): error X3000: unrecognized identifier 'x'\n
+ c6 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ c7 80004005 (1,14-17): error X3000: unrecognized identifier 'Bool'\n(1,19): error X3000: unrecognized identifier 'x'\n
+ c8 80004005 (1,7-12): error X3000: syntax error: unexpected token 'Buffer'\n
+ c9 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ ca 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ cb 80004005 (1,7-16): error X3000: syntax error: unexpected token 'BlendState'\n
+ cc 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ cd 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ ce 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ cf 80004005 (1,7-23): error X3000: syntax error: unexpected token 'ByteAddressBuffer'\n
+ d0 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ d1 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ d2 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ d3 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ d4 80004005 (1,14-17): error X3000: unrecognized identifier 'CASE'\n(1,19): error X3000: unrecognized identifier 'x'\n
+ d5 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ d6 80004005 (1,14-17): error X3000: unrecognized identifier 'Case'\n(1,19): error X3000: unrecognized identifier 'x'\n
+ d7 80004005 (1,7-11): error X3000: syntax error: unexpected token 'catch'\n
+ d8 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ d9 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ da 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ db 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ dc 80004005 (1,7-14): error X3000: syntax error: unexpected token 'centroid'\n
+ dd 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ de 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ df 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ e0 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ e1 80004005 (1,14-17): error X3000: unrecognized identifier 'CHAR'\n(1,19): error X3000: unrecognized identifier 'x'\n
+ e2 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ e3 80004005 (1,14-17): error X3000: unrecognized identifier 'Char'\n(1,19): error X3000: unrecognized identifier 'x'\n
+ e4 80004005 (1,7-11): error X3000: syntax error: unexpected token 'class'\n
+ e5 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ e6 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ e7 80004005 (1,7-18): error X3000: syntax error: unexpected token 'column_major'\n
+ e8 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ e9 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ ea 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ eb 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ ec 80004005 (1,7-22): error X3000: syntax error: unexpected token 'compile_fragment'\n
+ ed 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ ee 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ ef 80004005 (1,7-19): error X3000: syntax error: unexpected token 'CompileShader'\n
+ f0 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ f1 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ f2 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ f3 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ f4 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ f5 80004005 (1,7-16): error X3000: syntax error: unexpected token 'const_cast'\n
+ f6 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ f7 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ f8 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ f9 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ fa 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ fb 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ fc 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ fd 80004005 (1,7-19): error X3000: syntax error: unexpected token 'ComputeShader'\n
+ fe 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ ff 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 100 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 101 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 102 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 103 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 104 80004005 (1,7-10): error X3000: syntax error: unexpected token 'decl'\n
+ 105 80004005 (1,19): error X3000: syntax error: unexpected token 'x'\n(1,22-23): error X3004: undeclared identifier 'zz'\n
+ 106 80004005 (1,7-10): error X3000: syntax error: unexpected token 'DECL'\n
+ 107 80004005 (1,19): error X3000: syntax error: unexpected token 'x'\n(1,22-23): error X3004: undeclared identifier 'zz'\n
+ 108 80004005 (1,7-10): error X3000: syntax error: unexpected token 'Decl'\n
+ 109 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 10a 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 10b 80004005 (1,7-12): error X3000: syntax error: unexpected token 'delete'\n
+ 10c 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 10d 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 10e 80004005 (1,7-23): error X3000: syntax error: unexpected token 'DepthStencilState'\n
+ 10f 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 110 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 111 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 112 80004005 (1,7-22): error X3000: syntax error: unexpected token 'DepthStencilView'\n
+ 113 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 114 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 115 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 116 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 117 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 118 80004005 (1,7-18): error X3000: syntax error: unexpected token 'DomainShader'\n
+ 119 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 11a 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 11b 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 11c 80004005 (1,7-12): error X3003: redefinition of 'double'\n
+ 11d 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 11e 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 11f 80004005 (1,7-18): error X3000: syntax error: unexpected token 'dynamic_cast'\n
+ 120 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 121 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 122 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 123 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 124 80004005 (1,7-10): error X3000: syntax error: unexpected token 'enum'\n
+ 125 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 126 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 127 80004005 (1,7-14): error X3000: syntax error: unexpected token 'explicit'\n
+ 128 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 129 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 12a 80004005 (1,7-12): error X3000: syntax error: unexpected token 'export'\n
+ 12b 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 12c 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 12d 80004005 (1,7-12): error X3000: syntax error: unexpected token 'extern'\n
+ 12e 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 12f 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 130 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 131 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 132 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 133 80004005 (1,20): error X3000: syntax error: unexpected token 'x'\n(1,23-24): error X3004: undeclared identifier 'zz'\n
+ 134 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 135 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 136 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 137 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 138 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 139 80004005 (1,14-16): error X3000: unrecognized identifier 'FOR'\n(1,18): error X3000: unrecognized identifier 'x'\n
+ 13a 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 13b 80004005 (1,14-16): error X3000: unrecognized identifier 'For'\n(1,18): error X3000: unrecognized identifier 'x'\n
+ 13c 80004005 (1,7-12): error X3000: syntax error: unexpected token 'friend'\n
+ 13d 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 13e 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 13f 80004005 (1,7-13): error X3000: syntax error: unexpected token 'fxgroup'\n
+ 140 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 141 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 142 80004005 (1,7-20): error X3000: syntax error: unexpected token 'GeometryShader'\n
+ 143 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 144 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 145 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 146 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 147 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 148 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 149 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 14a 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 14b 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 14c 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 14d 80004005 (1,7-10): error X3000: syntax error: unexpected token 'goto'\n
+ 14e 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 14f 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 150 80004005 (1,7-17): error X3000: syntax error: unexpected token 'groupshared'\n
+ 151 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 152 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 153 80004005 (1,7-10): error X3003: redefinition of 'half'\n
+ 154 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 155 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 156 80004005 (1,7-16): error X3000: syntax error: unexpected token 'HullShader'\n
+ 157 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 158 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 159 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 15a 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 15b 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 15c 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 15d 80004005 (1,7-12): error X3000: syntax error: unexpected token 'inline'\n
+ 15e 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 15f 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 160 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 161 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 162 80004005 (1,7-16): error X3000: syntax error: unexpected token 'InputPatch'\n
+ 163 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 164 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 165 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 166 80004005 (1,7-9): error X3003: redefinition of 'int'\n
+ 167 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 168 80004005 (1,14-16): error X3000: unrecognized identifier 'INT'\n(1,18): error X3000: unrecognized identifier 'x'\n
+ 169 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 16a 80004005 (1,14-16): error X3000: unrecognized identifier 'Int'\n(1,18): error X3000: unrecognized identifier 'x'\n
+ 16b 80004005 (1,7-15): error X3000: syntax error: unexpected token 'interface'\n
+ 16c 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 16d 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 16e 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 16f 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 170 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 171 80004005 (1,7-10): error X3000: syntax error: unexpected token 'line'\n
+ 172 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 173 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 174 80004005 (1,7-13): error X3000: syntax error: unexpected token 'lineadj'\n
+ 175 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 176 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 177 80004005 (1,7-12): error X3000: syntax error: unexpected token 'linear'\n
+ 178 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 179 80004005 (1,7-16): error X3000: syntax error: unexpected token 'LineStream'\n
+ 17a 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 17b 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 17c 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 17d 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 17e 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 17f 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 180 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 181 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 182 80004005 (1,7-16): error X3003: redefinition of 'min16float'\n
+ 183 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 184 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 185 80004005 (1,7-16): error X3003: redefinition of 'min10float'\n
+ 186 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 187 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 188 80004005 (1,7-14): error X3003: redefinition of 'min16int'\n
+ 189 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 18a 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 18b 80004005 (1,7-14): error X3003: redefinition of 'min12int'\n
+ 18c 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 18d 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 18e 80004005 (1,7-15): error X3003: redefinition of 'min16uint'\n
+ 18f 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 190 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 191 80004005 (1,7-13): error X3000: syntax error: unexpected token 'mutable'\n
+ 192 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 193 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 194 80004005 (1,7-15): error X3000: syntax error: unexpected token 'namespace'\n
+ 195 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 196 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 197 80004005 (1,7-9): error X3000: syntax error: unexpected token 'new'\n
+ 198 80004005 (1,14-16): error X3000: syntax error: unexpected token 'new'\n(1,21-22): error X3004: undeclared identifier 'zz'\n
+ 199 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 19a 80004005 (1,14-16): error X3000: unrecognized identifier 'NEW'\n(1,18): error X3000: unrecognized identifier 'x'\n
+ 19b 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 19c 80004005 (1,14-16): error X3000: unrecognized identifier 'New'\n(1,18): error X3000: unrecognized identifier 'x'\n
+ 19d 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 19e 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 19f 80004005 (1,7-19): error X3000: syntax error: unexpected token 'noperspective'\n
+ 1a0 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1a1 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1a2 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1a3 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1a4 80004005 (1,14-21): error X3000: syntax error: unexpected token 'operator'\n(1,26-27): error X3004: undeclared identifier 'zz'\n
+ 1a5 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1a6 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1a7 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1a8 80004005 (1,14-16): error X3000: unrecognized identifier 'OUT'\n(1,18): error X3000: unrecognized identifier 'x'\n
+ 1a9 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1aa 80004005 (1,14-16): error X3000: unrecognized identifier 'Out'\n(1,18): error X3000: unrecognized identifier 'x'\n
+ 1ab 80004005 (1,7-17): error X3000: syntax error: unexpected token 'OutputPatch'\n
+ 1ac 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1ad 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1ae 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1af 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1b0 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1b1 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1b2 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1b3 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1b4 80004005 (1,7-10): error X3000: syntax error: unexpected token 'PASS'\n
+ 1b5 80004005 (1,7-10): error X3000: syntax error: unexpected token 'Pass'\n
+ 1b6 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1b7 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1b8 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1b9 80004005 (1,7-19): error X3000: syntax error: unexpected token 'pixelfragment'\n
+ 1ba 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1bb 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1bc 80004005 (1,7-17): error X3000: syntax error: unexpected token 'PixelShader'\n
+ 1bd 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1be 80004005 (1,7-17): error X3000: syntax error: unexpected token 'pixelshader'\n
+ 1bf 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1c0 80004005 (1,7-11): error X3000: syntax error: unexpected token 'point'\n
+ 1c1 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1c2 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1c3 80004005 (1,7-17): error X3000: syntax error: unexpected token 'PointStream'\n
+ 1c4 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1c5 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1c6 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1c7 80004005 (1,22): error X3000: unrecognized identifier 'x'\n
+ 1c8 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1c9 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1ca 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1cb 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1cc 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1cd 80004005 (1,7-13): error X3000: syntax error: unexpected token 'private'\n
+ 1ce 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1cf 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1d0 80004005 (1,7-15): error X3000: syntax error: unexpected token 'protected'\n
+ 1d1 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1d2 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1d3 80004005 (1,7-12): error X3000: syntax error: unexpected token 'public'\n
+ 1d4 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1d5 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1d6 80004005 (1,7-21): error X3000: syntax error: unexpected token 'RasterizerState'\n
+ 1d7 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1d8 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1d9 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1da 80004005 (1,7-29): error X3000: syntax error: unexpected token 'RasterizerOrderedBuffer'\n
+ 1db 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1dc 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1dd 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1de 80004005 (1,7-40): error X3000: syntax error: unexpected token 'RasterizerOrderedByteAddressBuffer'\n
+ 1df 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1e0 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1e1 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1e2 80004005 (1,7-39): error X3000: syntax error: unexpected token 'RasterizerOrderedStructuredBuffer'\n
+ 1e3 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1e4 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1e5 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1e6 80004005 (1,7-32): error X3000: syntax error: unexpected token 'RasterizerOrderedTexture1D'\n
+ 1e7 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1e8 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1e9 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1ea 80004005 (1,7-37): error X3000: syntax error: unexpected token 'RasterizerOrderedTexture1DArray'\n
+ 1eb 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1ec 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1ed 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1ee 80004005 (1,7-32): error X3000: syntax error: unexpected token 'RasterizerOrderedTexture2D'\n
+ 1ef 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1f0 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1f1 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1f2 80004005 (1,7-37): error X3000: syntax error: unexpected token 'RasterizerOrderedTexture2DArray'\n
+ 1f3 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1f4 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1f5 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1f6 80004005 (1,7-32): error X3000: syntax error: unexpected token 'RasterizerOrderedTexture3D'\n
+ 1f7 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1f8 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1f9 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1fa 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1fb 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1fc 80004005 (1,7-22): error X3000: syntax error: unexpected token 'reinterpret_cast'\n
+ 1fd 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1fe 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 1ff 80004005 (1,7-22): error X3000: syntax error: unexpected token 'RenderTargetView'\n
+ 200 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 201 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 202 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 203 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 204 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 205 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 206 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 207 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 208 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 209 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 20a 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 20b 80004005 (1,7-15): error X3000: syntax error: unexpected token 'row_major'\n
+ 20c 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 20d 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 20e 80004005 (1,7-14): error X3000: syntax error: unexpected token 'RWBuffer'\n
+ 20f 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 210 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 211 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 212 80004005 (1,7-25): error X3000: syntax error: unexpected token 'RWByteAddressBuffer'\n
+ 213 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 214 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 215 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 216 80004005 (1,7-24): error X3000: syntax error: unexpected token 'RWStructuredBuffer'\n
+ 217 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 218 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 219 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 21a 80004005 (1,7-17): error X3000: syntax error: unexpected token 'RWTexture1D'\n
+ 21b 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 21c 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 21d 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 21e 80004005 (1,7-22): error X3000: syntax error: unexpected token 'RWTexture1DArray'\n
+ 21f 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 220 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 221 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 222 80004005 (1,7-17): error X3000: syntax error: unexpected token 'RWTexture2D'\n
+ 223 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 224 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 225 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 226 80004005 (1,7-22): error X3000: syntax error: unexpected token 'RWTexture2DArray'\n
+ 227 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 228 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 229 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 22a 80004005 (1,7-17): error X3000: syntax error: unexpected token 'RWTexture3D'\n
+ 22b 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 22c 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 22d 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 22e 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 22f 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 230 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 231 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 232 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 233 80004005 (1,7-15): error X3000: syntax error: unexpected token 'sampler1D'\n
+ 234 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 235 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 236 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 237 80004005 (1,7-15): error X3000: syntax error: unexpected token 'sampler2D'\n
+ 238 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 239 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 23a 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 23b 80004005 (1,7-15): error X3000: syntax error: unexpected token 'sampler3D'\n
+ 23c 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 23d 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 23e 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 23f 80004005 (1,7-17): error X3000: syntax error: unexpected token 'samplerCUBE'\n
+ 240 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 241 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 242 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 243 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 244 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 245 80004005 (1,7-18): error X3000: syntax error: unexpected token 'SamplerState'\n
+ 246 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 247 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 248 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 249 80004005 (1,7-28): error X3000: syntax error: unexpected token 'SamplerComparisonState'\n
+ 24a 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 24b 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 24c 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 24d 80004005 (1,7-12): error X3000: syntax error: unexpected token 'shared'\n
+ 24e 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 24f 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 250 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 251 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 252 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 253 80004005 (1,7-12): error X3000: syntax error: unexpected token 'signed'\n
+ 254 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 255 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 256 80004005 (1,7-12): error X3000: syntax error: unexpected token 'sizeof'\n
+ 257 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 258 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 259 80004005 (1,7-11): error X3000: syntax error: unexpected token 'snorm'\n
+ 25a 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 25b 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 25c 80004005 (1,7-16): error X3000: syntax error: unexpected token 'stateblock'\n
+ 25d 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 25e 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 25f 80004005 (1,7-22): error X3000: syntax error: unexpected token 'stateblock_state'\n
+ 260 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 261 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 262 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 263 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 264 80004005 (1,7-17): error X3000: syntax error: unexpected token 'static_cast'\n
+ 265 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 266 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 267 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 268 80004005 (1,7-12): error X3000: syntax error: unexpected token 'String'\n
+ 269 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 26a 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 26b 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 26c 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 26d 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 26e 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 26f 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 270 80004005 (1,7-28): error X3000: syntax error: unexpected token 'AppendStructuredBuffer'\n
+ 271 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 272 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 273 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 274 80004005 (1,7-13): error X3000: syntax error: unexpected token 'tbuffer'\n
+ 275 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 276 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 277 80004005 (1,7-15): error X3000: syntax error: unexpected token 'TECHNIQUE'\n
+ 278 80004005 (1,7-15): error X3000: syntax error: unexpected token 'Technique'\n
+ 279 80004005 (1,7-17): error X3000: syntax error: unexpected token 'technique10'\n
+ 27a 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 27b 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 27c 80004005 (1,7-17): error X3000: syntax error: unexpected token 'technique11'\n
+ 27d 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 27e 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 27f 80004005 (1,7-14): error X3000: syntax error: unexpected token 'template'\n
+ 280 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 281 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 282 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 283 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 284 80004005 (1,7-15): error X3000: syntax error: unexpected token 'Texture1D'\n
+ 285 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 286 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 287 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 288 80004005 (1,7-20): error X3000: syntax error: unexpected token 'Texture1DArray'\n
+ 289 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 28a 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 28b 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 28c 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 28d 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 28e 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 28f 80004005 (1,7-20): error X3000: syntax error: unexpected token 'Texture2DArray'\n
+ 290 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 291 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 292 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 293 80004005 (1,7-17): error X3000: syntax error: unexpected token 'Texture2DMS'\n
+ 294 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 295 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 296 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 297 80004005 (1,7-22): error X3000: syntax error: unexpected token 'Texture2DMSArray'\n
+ 298 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 299 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 29a 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 29b 80004005 (1,7-15): error X3000: syntax error: unexpected token 'Texture3D'\n
+ 29c 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 29d 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 29e 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 29f 80004005 (1,7-17): error X3000: syntax error: unexpected token 'TextureCube'\n
+ 2a0 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2a1 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2a2 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2a3 80004005 (1,7-22): error X3000: syntax error: unexpected token 'TextureCubeArray'\n
+ 2a4 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2a5 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2a6 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2a7 80004005 (1,7-15): error X3000: syntax error: unexpected token 'texture1D'\n
+ 2a8 80004005 (1,7-15): error X3000: syntax error: unexpected token 'texture2D'\n
+ 2a9 80004005 (1,7-15): error X3000: syntax error: unexpected token 'texture3D'\n
+ 2aa 80004005 (1,7-17): error X3000: syntax error: unexpected token 'textureCUBE'\n
+ 2ab 80004005 (1,14-17): error X3000: unrecognized identifier 'this'\n(1,19): error X3000: unrecognized identifier 'x'\n
+ 2ac 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2ad 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2ae 80004005 (1,7-11): error X3000: syntax error: unexpected token 'throw'\n
+ 2af 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2b0 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2b1 80004005 (1,7-14): error X3000: syntax error: unexpected token 'triangle'\n
+ 2b2 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2b3 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2b4 80004005 (1,7-17): error X3000: syntax error: unexpected token 'triangleadj'\n
+ 2b5 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2b6 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2b7 80004005 (1,7-20): error X3000: syntax error: unexpected token 'TriangleStream'\n
+ 2b8 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2b9 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2ba 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2bb 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2bc 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2bd 80004005 (1,7-9): error X3000: syntax error: unexpected token 'try'\n
+ 2be 80004005 (1,14-16): error X3000: syntax error: unexpected token 'try'\n(1,21-22): error X3004: undeclared identifier 'zz'\n
+ 2bf 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2c0 80004005 (1,14-16): error X3000: unrecognized identifier 'TRY'\n(1,18): error X3000: unrecognized identifier 'x'\n
+ 2c1 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2c2 80004005 (1,14-16): error X3000: unrecognized identifier 'Try'\n(1,18): error X3000: unrecognized identifier 'x'\n
+ 2c3 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2c4 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2c5 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2c6 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2c7 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2c8 80004005 (1,7-14): error X3000: syntax error: unexpected token 'typename'\n
+ 2c9 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2ca 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2cb 80004005 (1,7-10): error X3003: redefinition of 'uint'\n
+ 2cc 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2cd 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2ce 80004005 (1,7-13): error X3000: syntax error: unexpected token 'uniform'\n
+ 2cf 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2d0 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2d1 80004005 (1,7-11): error X3000: syntax error: unexpected token 'union'\n
+ 2d2 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2d3 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2d4 80004005 (1,7-11): error X3000: syntax error: unexpected token 'unorm'\n
+ 2d5 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2d6 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2d7 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2d8 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2d9 80004005 (1,7-11): error X3000: syntax error: unexpected token 'using'\n
+ 2da 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2db 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2dc 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2dd 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2de 80004005 (1,7-20): error X3000: syntax error: unexpected token 'vertexfragment'\n
+ 2df 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2e0 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2e1 80004005 (1,7-18): error X3000: syntax error: unexpected token 'VertexShader'\n
+ 2e2 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2e3 80004005 (1,7-18): error X3000: syntax error: unexpected token 'vertexshader'\n
+ 2e4 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2e5 80004005 (1,7-13): error X3000: syntax error: unexpected token 'virtual'\n
+ 2e6 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2e7 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2e8 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2e9 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2ea 80004005 (1,7-14): error X3000: syntax error: unexpected token 'volatile'\n
+ 2eb 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2ec 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2ed 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2ee 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2ef 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2f0 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2f1 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2f2 80004005 (1,7-11): error X3003: redefinition of 'dword'\n
+ 2f3 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2f4 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2f5 80004005 (1,7-12): error X3003: redefinition of 'float4'\n
+ 2f6 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2f7 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2f8 80004005 (1,7-14): error X3003: redefinition of 'float4x4'\n
+ 2f9 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2fa 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2fb 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2fc 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2fd 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2fe 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 2ff 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 300 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 301 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 302 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 303 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 304 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 305 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 306 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 307 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 308 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 309 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 30a 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 30b 80004005 (1,7-10): error X3003: redefinition of 'int3'\n
+ 30c 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 30d 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 30e 80004005 (1,7-13): error X3003: redefinition of 'double4'\n
+ 30f 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 310 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 311 80004005 (1,7-11): error X3003: redefinition of 'half2'\n
+ 312 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 313 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 314 80004005 (1,7-13): error X3003: redefinition of 'uint4x4'\n
+ 315 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 316 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 317 80004005 (1,7-11): error X3003: redefinition of 'bool2'\n
+ 318 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 319 80004005 (2,1-2): error X3000: unrecognized identifier 'zz'\n
+ 31a 80004005 (2,38-40): error X3004: undeclared identifier 'foo'\n
+ 31b 80004005 (2,48-49): error X3005: 'fn': identifier represents a function, not a variable\n
+ 31c 80004005 (1,56-59): error X3018: invalid subscript 'zz'\n
+ 31d 80004005 (1,56-59): error X3018: invalid subscript 'zz'\n
+ 31e 80004005 (2,46-48): warning X3081: comma expression used where a vector constructor may have been intended\n(2,46-48): warning X3081: potentially unintended use of a comma expression in a variable initializer\n(2,59-60): error X3004: undeclared identifier 'zz'\n(2,52-61): error X3080: 'main': function must return a value\n
+ 31f 80004005 (2,40-42): error X3025: global variables are implicitly constant, enable compatibility mode to allow modification\n
+ 320 80004005 (2,43-57): warning X3081: comma expression used where a vector constructor may have been intended\n(2,36-58): warning X3081: potentially unintended use of a comma expression in a return statement\n(2,67-68): error X3004: undeclared identifier 'zz'\n(2,60-69): error X3080: 'main': function must return a value\n
+ 321 80004005 (1,54-57): error X3500: array reference cannot be used as an l-value; not natively addressable\n
+ 322 80004005 (1,66-78): error X3523: DX9-style intrinsics are disabled when not in dx9 compatibility mode.\n
+ 323 80004005 (1,66-79): error X3523: DX9-style intrinsics are disabled when not in dx9 compatibility mode.\n
+ 324 80004005 (1,66-79): error X3523: DX9-style intrinsics are disabled when not in dx9 compatibility mode.\n
+ 325 80004005 (1,68-83): error X3523: DX9-style intrinsics are disabled when not in dx9 compatibility mode.\n
+ 326 80004005 (1,66-79): error X3523: DX9-style intrinsics are disabled when not in dx9 compatibility mode.\n
+ 327 80004005 (1,66-77): error X3523: DX9-style intrinsics are disabled when not in dx9 compatibility mode.\n
+ 328 80004005 (1,66-92): error X3523: DX9-style intrinsics are disabled when not in dx9 compatibility mode.\n
+ 329 80004005 (1,54-60): error X4502: invalid ps_5_0 output semantic 'COLOR0'\n
+ 32a 80004005 (1,27-32): error X4502: invalid ps_5_0 output semantic 'COLOR'\n
+ 32b 80004005 (1,37): error X3530: sampler requires an 's' or 't' register\n
+ 32c 80004005 (1,22-24): error X3530: texture requires a 't' or 's' register\n
+ 32d 80004005 (1,20-22): error X3530: invalid register specification, expected 'b' or 'c' binding\n
+ 32e 80004005 (1,26): error X4017: cannot bind the same variable to multiple constants in the same constant bank\n(1,26): error X4509: invalid register semantic 's3; s4', or variable must be bound to multiple register banks (s register binding required)\n
+ 32f 80004005 (1,146-149): error X3696: infinite loop detected - loop never exits\n
+ 330 80004005 (1,125-131): warning X3557: loop doesn't seem to do anything, forcing loop to unroll\n(1,77-123): error X3507: 'main': Not all control paths return a value\n
+ 331 80004005 (1,11-17): error X3503: 'main': function return value missing semantics\n
+ 332 80004005 (1,56): error X3503: 'main': output parameter 'o' missing semantics\n
+ 333 80004005 (1,24): error X3502: 'main': input parameter 'a' missing semantics\n
+ 334 80004005 (1,39-45): error X4502: invalid ps_5_0 input semantic 'SV_Foo'\n
+ 335 80004005 (1,18-24): error X4502: invalid ps_5_0 output semantic 'COLOR0'\n
+ 336 80004005 (1,14-24): error X4502: invalid output semantic 'SV_Target9': Legal indices are in [0,7]\n(1,14-24): error X4502: invalid ps_5_0 output semantic 'SV_Target9'\n
+ 337 80010064 (1,34-36): error X3536: Duplicated input semantics can't change type, size, or layout ('M1').\n
+ 338 80004005 (1,46-56): error X4574: Duplicate system value semantic definition: output semantic 'SV_Target' and output semantic 'SV_Target0'\n
+ 339 80004005 (1,17): error X4576: Input signature parameter SV_IsFrontFace (1-based Entry 0) type must be a scalar uint. \n
+ 33a 80004005 (1,17): error X4576: Input signature parameter SV_PrimitiveID (1-based Entry 0) type must be a scalar uint. \n
+ 33b 80004005 (1,73-89): error X4502: invalid input semantic 'SV_ClipDistance2': Legal indices are in [0,1]\n
+ 33c 80004005 (1,11-15): error X3011: 'b': initial value must be a literal expression\n
+ 33d 80004005 (1,81): error X3008: 'k': global variables cannot be declared 'volatile'\n
+ 33e 80004005 (1,7): error X3650: 'g': global variables cannot use the 'half' type in ps_5_0. To treat this variable as a float, use the backwards compatibility flag.\n
+ 33f 80004005 (1,54-63): error X3523: DX9-style intrinsics are disabled when not in dx9 compatibility mode.\n
+ 340 80004005 (1,161-169): error X3524: can't use fastopt and unroll attributes together\n
+ 341 80004005 (1,184-199): warning X3570: gradient instruction used in a loop with varying iteration, attempting to unroll the loop\n(1,161-172): error X3511: unable to unroll loop, loop does not appear to terminate in a timely manner (1024 iterations)\n
+ 342 80004005 (1,169): error X3084: non-literal parameter(s) found for attribute unroll\n
+ 343 80004005 (1,169-170): error X3084: cannot match attribute unroll, non-uint parameters found\n
+ 344 80004005 (1,161-168): error X3524: can't use branch, flatten, call  or case attributes together\n(1,161-168): error X3524: can't use branch and flatten attributes together\n
+ 345 80004005 (1,189-196): error X3532: error, duplicate default in switch statement\n
+ 346 80004005 (1,171-183): error X3533: non-empty case statements must have break or return\n(1,183): error X3537: Fall-throughs in switch statements are not allowed.\n
+ 347 80004005 (1,198-206): error X3708: continue cannot be used in a switch\n
+ 348 80004005 (1,176): error X3020: non-numeric case expression\n
+ 349 80004005 (1,150-169): warning X3557: loop only executes for 0 iteration(s), forcing loop to unroll\n(1,102-148): error X3507: 'main': Not all control paths return a value\n
+ 34a 80004005 (1,176-179): error X3510: function 'h' missing implementation\n
+ 34b 80004005 (1,187-191): error X3504: array index out of bounds\n
+ 34c 80004005 (1,157-165): error X3013: 'modf': no matching 2 parameter intrinsic function\n(1,157-165): error X3013: Possible intrinsic functions are:\n(1,157-165): error X3013:     modf(float|half|min10float|min16float, out float|half|min10float|min16float ip)\n
+ 34d 80004005 (1,157-166): error X3013: 'frexp': no matching 2 parameter intrinsic function\n(1,157-166): error X3013: Possible intrinsic functions are:\n(1,157-166): error X3013:     frexp(float|half, out float|half exp)\n
+ 34e 80004005 (1,157-185): error X4593: ps_5_0 snap offset must be in the range -8 to 7\n(1,157-185): error X4593: ps_5_0 snap offset must be in the range -8 to 7\n
+ 34f 80004005 (1,165-167): error X4010: Unsigned integer divide by zero\n(1,165-167): warning X3556: integer modulus may be much slower, try using uints if possible.\n
+ 350 80004005 (1,184-187): error X3120: invalid type for index - index must be a scalar, or a vector with the correct number of dimensions\n
+ 351 80004005 (1,122-123): error X3530: register or offset bind c1.w not valid\n
+ 352 80004005 (1,121-122): error X3530: register or offset bind c1.xy not valid\n
+ 353 80004005 error X4567: maximum cbuffer exceeded. target has 14 slots\n
+ 354 80004005 (1,187-190): error X3512: sampler array index must be a literal expression\n
+ 355 80004005 (1,109): error X4565: maximum ps_5_0 texture register index (128) exceeded\n
+ 356 80004005 (1,111-116): error X3515: User defined constant buffer slots cannot be target specific\n
+ 357 80004005 (1,111-112): error X3530: invalid register specification, expected 't' binding\n
+ 358 80004005 (1,99): error X4019: multiple variables found with the same user-specified location\n
+ 359 80004005 (1,121-122): error X3530: register or offset bind c1.xyzw not valid\n
+ 35a 80004005 (1,122-126): error X3541: invalid packoffset location 'c4096'\n(1,122-126): error X3530: register or offset bind c4096.y not valid\n
+ 35b 80004005 error X8000: D3D11 Internal Compiler Error: Invalid Bytecode: Index Dimension 2 out of range (4098 specified, max allowed is 4096) for operand #1 of opcode #2 (counts are 1-based). Aborting.\nerror X8000: D3D11 Internal Compiler Error: Invalid Bytecode: Can't continue validation - aborting.\n
+ 35c 80004005 (1,276-278): error X4510: maximum ps_5_0 sampler register index (16) exceeded\n
+ 35d 80004005 (1,74): error X4601: the size of constant buffer q is 4097 16-byte entries, which exceeds maximum allowed size of 4096 entries\n
+ 35e 80004005 error X4578: cbuffer bank 0 used more than once\nerror X4567: maximum cbuffer exceeded. target has 14 slots, manual bind to slot 14 failed\n
+ 35f 80004005 (1,52-74): warning X3578: Output value 'main' is not completely initialized\n(1,14): error X4509: maximum sampler register index exceeded, target has 16 slots, manual bind to slot s16 failed\n
+ 360 80004005 (1,169-174): warning X4000: use of potentially uninitialized variable ((unknown))\n(1,169-174): error X4575: reading uninitialized value\n
+ 361 80004005 (1,112): error X3508: 'h': output parameter 'o' not completely initialized\n
+ 362 80004001 (1,99-106): error X3500: 'h': recursive functions not allowed in ps_5_0\n
+ 363 80004005 (1,181-184): error X3504: literal loop terminated early due to out of bounds array access\n(1,181-184): warning X3550: array reference cannot be used as an l-value; not natively addressable, forcing loop to unroll\n
+ 364 80004005 (1,157-188): error X4566: offset texture instructions must take offset which can resolve to integer literal in the range -8 to 7\n
+ 365 80004005 error X8000: D3D11 Internal Compiler Error: Invalid Bytecode: Interpolation mode on input v# register used with eval_* instruction must be linear, linear_centroid, linear_noperspective, linear_noperspective_centroid, linear_sample or linear_noperspective_sample. Opcode #5 (count is 1-based). \n
+ 366 80004005 (1,157-184): error X3674: attribute evaluation can only be done on values taken directly from inputs\n
+ 367 80004005 (1,157-162): error X3082: int or unsigned int type required\n(1,150-163): error X3080: 'main': function must return a value\n
+ 368 80004005 (1,157-171): error X4010: Unsigned integer divide by zero\n(1,157-171): error X4010: Unsigned integer divide by zero\n(1,157-171): warning X3556: integer divides may be much slower, try using uints if possible.\n
+ 369 80004005 error X4506: ps_5_0 input limit (32) exceeded, shader uses 33 inputs.\n
+ 36a 80004005 (1,35): error X4576: Input signature parameter SV_Position (1-based Entry 0) type must be float32 and mask must be xyzw. \n
+ 36b 80004005 (1,53-62): warning X3571: pow(f, e) will not work for negative f, use abs(f) or conditionally handle negative values if you expect them\n(1,51-62): error X4000: variable 'r' used without having been completely initialized\n
+ 36c 80004005 (1,36): error X4500: overlapping register semantics not yet implemented 't0'\n
+ 36d 80004005 (1,42-44): warning X3206: implicit truncation of vector type\n(1,53-55): error X4010: Unsigned integer divide by zero\n
+ 36e 80004005 (1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,156-170): warning X4008: floating point division by zero\n(1,14): error X4509: maximum sampler register index exceeded, target has 16 slots, manual bind to slot s16 failed\n
+ 36f 80004005 (1,159-162): error X4010: Unsigned integer divide by zero\n
+ 370 80004005 (1,13-15): warning X3207: Initializer used on a global 'const' variable. This requires setting an external constant. If a literal is desired, use 'static const' instead.\n(1,62): error X3004: undeclared identifier 'a'\n(1,51-63): error X3080: 'main': function must return a value\n
+ 371 8876086c error X3116: Flags specified both compatibility and strict mode. These are mutually exclusive\n
+ 372 8876086c D3DCompile: Invalid flags specified\n
+ 373 88760b59 (1,2-8): error X1504: invalid preprocessor command 'warning'\n
+ 374 88760b59 (1,11-33): error X3129: warning treated as error\n(1,11-33): error X3578: Output value 'main' is not completely initialized\n
+ 375 88760b59 (1,48-50): error X3129: warning treated as error\n(1,48-50): error X3556: integer divides may be much slower, try using uints if possible.\n
+ 376 88760b59 (1,9-11): error X3129: warning treated as error\n(1,9-11): error X3568: 'foo' : unknown pragma ignored\n
+ 377 88760b59 (1,42-44): error X3129: warning treated as error\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n(1,42-44): error X4008: floating point division by zero\n
+ 378 80004005 (1,13-15): error X3129: warning treated as error\n(1,13-15): error X3207: Initializer used on a global 'const' variable. This requires setting an external constant. If a literal is desired, use 'static const' instead.\n(1,62): error X3004: undeclared identifier 'a'\n(1,51-63): error X3080: 'main': function must return a value\n
+ 379 88760b59 (2,12): error X3129: warning treated as error\n(2,12): error X1519: 'A' : macro redefinition\n
+ 37a 88760b59 (1,42-44): error X3129: warning treated as error\n(1,42-44): error X3206: implicit truncation of vector type\n(1,53-62): error X3571: pow(f, e) will not work for negative f, use abs(f) or conditionally handle negative values if you expect them\n
+ 37b 8876086c error X3719: D3DCompile: resources_may_alias option is only valid for cs_5_0+ targets\n
+ 37c 8876086c D3DCompile: cannot specify source and binary debug names\n
+ 37d 80004005 (1,107-108): error X4615: RootSignature is allowed only for 5.0+ targets\n
+ 37e 80004005 error X4571: vs_4_1 output limit (32) exceeded, shader uses 33 outputs.\n
+ 37f 80004005 (1,20-31): error X4555: invalid type used for 'SV_VertexID' input semantics, must be integral\n
+ 380 80004005 (1,19): error X4576: Input signature parameter SV_VertexID (1-based Entry 0) type must be a scalar uint. \n
+ 381 80004005 (1,11-35): error X4577: Not all elements of SV_Position were written\n(1,11-35): error X4576: Output signature parameter SV_Position (1-based Entry 0) type must be float32 and mask must be xyzw. \n
+ 382 80004005 (1,24-30): error X4502: invalid vs_5_0 output semantic 'SV_Foo'\n
+ 383 80004005 (1,21-27): error X4502: invalid vs_5_0 input semantic 'SV_Foo'\n

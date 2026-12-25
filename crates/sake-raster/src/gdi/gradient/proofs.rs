@@ -10,7 +10,8 @@ fn gdi_gradient_ink() {
     let (x, y): (i64, i64) = kani::any();
     let [blue, ..] = sum;
     let [top, ..] = blue.to_be_bytes();
-    let found = Ink::Rgb565.encode(sum, x, y) & 0x1f;
+    let Some(raw) = Ink::Rgb565.encode(sum, x, y) else { panic!("direct colours always have a pixel") };
+    let found = raw & 0x1f;
     let low = u32::from(top >> 3);
     assert!(found == low || found == low.saturating_add(1).min(31));
 }

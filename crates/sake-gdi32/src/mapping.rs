@@ -17,6 +17,7 @@ use sake::win::args::{Coord, Factor, Hdc, Number};
 use crate::cases::Gdi32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
+use crate::surface::Area;
 use crate::{DcState, Gdi, Hgdi};
 use sake::win::state;
 
@@ -69,6 +70,12 @@ impl Shift {
     /// 論理の点の列の装置の点。
     pub(crate) fn points<const N: usize>(self, points: [(i32, i32); N]) -> [(i64, i64); N] {
         points.map(|(x, y)| self.point(x, y))
+    }
+
+    /// 論理の矩形 (左・上・右・下) を装置の座標にしたもの。
+    pub(crate) fn area(self, [left, top, right, bottom]: [i32; 4]) -> Area {
+        let [(left, top), (right, bottom)] = self.points([(left, top), (right, bottom)]);
+        Area { left, top, right, bottom }
     }
 
     /// 同じずれの、点と箱の写し方。

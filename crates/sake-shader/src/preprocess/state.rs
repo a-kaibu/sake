@@ -99,6 +99,28 @@ pub struct File {
     pub opened: Option<usize>,
 }
 
+/// 警告の扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Warnings {
+    /// 警告として書く。
+    Plain,
+    /// 誤りにする。まだ書いていない。
+    Strict,
+    /// 誤りにして、そのことをもう書いた。
+    Raised,
+}
+
+/// 誤りと警告の行の、ソースの名前の書き方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
+pub enum Naming {
+    /// ASCII でない字を `?` にする (呼ぶ側が名前を渡す関数)。
+    #[save(1)]
+    Ascii,
+    /// そのまま (D3DCompileFromFile)。
+    #[save(2)]
+    Whole,
+}
+
 /// 前処理の状態。
 #[derive(Debug)]
 pub struct State {
@@ -122,6 +144,14 @@ pub struct State {
     pub calling: Vec<Text>,
     /// 誤りと警告と `#pragma message` の文。
     pub errors: Vec<u8>,
+    /// 警告の扱い。
+    pub warnings: Warnings,
+    /// 空のソースも取り込めるか (翻訳する関数は取り込み、D3DPreprocess は断る)。
+    pub hollow: bool,
+    /// 誤りと警告の行の、ソースの名前の書き方。
+    pub naming: Naming,
+    /// 誤りを書いた。
+    pub wrong: bool,
     /// `#pragma` で溜まったもの。
     pub pragmas: Pragmas,
     /// 閉じたソースの、閉じた順の番号。
@@ -144,9 +174,10 @@ pub struct State {
 
 impl State {
     /// 中身 `main` を名前 `name` のソースとして読み始める状態。
+    #[must_use]
     pub fn new(main: Rc<[u8]>, name: &[u8], given: Vec<Option<Rc<[u8]>>>, handler: bool) -> Self {
         let mut sources = Sources::new();
-        let (source, name) = (sources.add(main), sources.name(name));
+        let (source, name) = (sources.add(main), sources.enrolled(name));
         Self {
             sources,
             main: File { lexer: Lexer::new(source, name, Blame::Start), base: 0, opened: None },
@@ -158,6 +189,10 @@ impl State {
             macros: Macros::default(),
             calling: Vec::new(),
             errors: Vec::new(),
+            warnings: Warnings::Plain,
+            hollow: false,
+            naming: Naming::Ascii,
+            wrong: false,
             pragmas: Pragmas::default(),
             closed: Vec::new(),
             opened: 0,
@@ -171,6 +206,7 @@ impl State {
     }
 
     /// 今読んでいるソース。
+    #[must_use]
     pub fn file(&self) -> &File {
         self.included.last().unwrap_or(&self.main)
     }
@@ -246,7 +282,14 @@ impl State {
     /// 篩型で絞らない: 位置も文もどの値でも
     #[flux_rs::spec(fn(&mut Self, Place, &str, &[&[u8]]))]
     pub fn report(&mut self, place: Place, class: &str, text: &[&[u8]]) {
-        let name = self.sources.named(place.name).iter().take(NAME_ROOM).map(|&byte| if byte.is_ascii() { byte } else { b'?' });
+        let number = class.strip_prefix("warning ").filter(|_| self.warnings != Warnings::Plain);
+        let raised = number.map(|number| format!("error {number}"));
+        if raised.is_some() && core::mem::replace(&mut self.warnings, Warnings::Raised) == Warnings::Strict {
+            self.report(place, "error X3129", &[b"warning treated as error"]);
+        }
+        let class = raised.as_deref().unwrap_or(class);
+        self.wrong |= class.starts_with("error");
+        let name = self.sources.named(place.name).iter().take(NAME_ROOM).map(|&byte| if byte.is_ascii() || self.naming == Naming::Whole { byte } else { b'?' });
         let mut line: Vec<u8> = name.collect();
         let end = if place.last_line == place.line && place.last != place.first { format!("-{}", place.last) } else { String::new() };
         line.extend_from_slice(format!("({},{}{end}): {class}", place.line, place.first).as_bytes());

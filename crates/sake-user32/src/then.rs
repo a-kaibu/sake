@@ -17,6 +17,7 @@ use super::retrieve::{Out, Retrieve};
 use super::wintext::other::Text;
 use super::{Destruction, Filter, Hwnd, Point, User};
 use sake::end::End;
+use sake::guest::Va;
 use sake::win::api::Dll;
 use sake::win::callback::Then;
 use super::desk::Desk;
@@ -147,6 +148,16 @@ pub enum UserThen {
     /// EnumPropsA・EnumPropsW・EnumPropsExA・EnumPropsExW の次のプロパティ ([`super::props`])。
     #[save(12)]
     Props(#[save(1)] PropWalk),
+    /// GetDlgItemInt の WM_GETTEXT の続き ([`super::dialog::checks`])。
+    #[save(13)]
+    DialogInt {
+        /// 翻訳できた印を書く番地 (NULL なら書かない)。
+        #[save(1)]
+        translated: Va,
+        /// 符号付きで読むか。
+        #[save(2)]
+        signed: bool,
+    },
 }
 
 impl UserThen {
@@ -174,6 +185,7 @@ impl Continues for User {
             UserThen::DefDlg { hwnd, message, wparam, lparam } => super::dialog::def_dlg_returned(ctx, hwnd, message, wparam, lparam, result),
             UserThen::Destroy(it) => super::destroy::resume(ctx, it),
             UserThen::Props(walk) => super::props::returned(ctx, walk, result),
+            UserThen::DialogInt { translated, signed } => super::dialog::checks::int_returned(ctx, (translated, signed), contents.first().map_or(&[], Vec::as_slice)),
         }
     }
 }

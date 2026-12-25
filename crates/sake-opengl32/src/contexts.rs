@@ -3,9 +3,10 @@
 use sake_save::Save;
 use kome::{Resource, ThreadId};
 use sake_gl::context::Context;
-use sake_gl::enable::Mask;
+use sake_gl::enable::{Group, Mask};
 use sake_gl::format::Number;
 use sake_gl::frame::Frame;
+use sake_gl::shared::Shared;
 
 use sake::end::End;
 use sake::win::Reply;
@@ -152,7 +153,7 @@ fn copied(from: Option<Usage>, to: Option<Usage>) -> Result<Answer, End> {
 }
 
 /// リストとテクスチャを使わせる答え。`known` は両方が文脈のハンドルか、`same` は同じ文脈か、`joined` は写し先がもう他の文脈と
-/// 組になっているか。
+/// 組になっているか、名前の付いたテクスチャを持つか。
 ///
 /// # 契約
 /// - 拒む: 同じ文脈どうしは Windows が落ちるので `End`
@@ -180,11 +181,10 @@ impl Opengl32 {
     ///
     /// # 契約
     /// - 拒む: 今の文脈が無ければ `None`
-    /// - 後: 最後に今のものにした文脈の状態 @test(sake::guests glset::the_default_host_matches_windows)
-    /// - 変える: self
-    pub(super) fn current_state(&mut self, thread: ThreadId) -> Option<&mut Context> {
-        let current = self.current.get(&thread)?;
-        self.contexts.get_mut(&current.context)?.state.as_deref_mut()
+    /// - 後: 最後に今のものにした文脈の状態と、その組の共にするもの @test(sake::guests glset::the_default_host_matches_windows)
+    pub(super) fn current_state(&mut self, thread: ThreadId) -> Option<(&mut Context, &mut Shared)> {
+        let held = self.contexts.get_mut(&self.current.get(&thread)?.context)?;
+        Some((held.state.as_deref_mut()?, self.shared.entry(held.group).or_default()))
     }
 
     /// 描く先 `target` の面を、形式 `number` の大きさ (幅と高さ) にする。
@@ -214,8 +214,8 @@ impl Opengl32 {
     /// - 変える: self
     pub(super) fn stage(&mut self, thread: ThreadId) -> Option<(&mut Context, &mut Frame)> {
         let current = self.current.get(&thread)?;
-        let context = self.contexts.get_mut(&current.context)?.state.as_deref_mut()?;
-        Some((context, self.surfaces.get_mut(&current.target)?))
+        let held = self.contexts.get_mut(&current.context)?;
+        Some((held.state.as_deref_mut()?, self.surfaces.get_mut(&current.target)?))
     }
 
     /// 描く先 `target` の面。
@@ -351,7 +351,14 @@ impl Opengl32 {
         let answer = deleted(self.usage(thread, context), self.contexts.contains_key(&context));
         if answer.value != 0 {
             self.current.retain(|_, current| current.context != context);
-            self.contexts.remove(&context);
+            if let Some(Held { group, state, .. }) = self.contexts.remove(&context) {
+                if let (Some(mut state), Some(shared)) = (state, self.shared.get_mut(&group)) {
+                    state.textures.release(shared);
+                }
+                if self.contexts.values().all(|held| held.group != group) {
+                    self.shared.remove(&group);
+                }
+            }
         }
         answer
     }
@@ -360,18 +367,22 @@ impl Opengl32 {
     ///
     /// # 契約
     /// - 拒む: 一度も今のものにしていない `from` と、別のスレッドの今の文脈の `from` は測っていないので `End`
-    /// - 後: 写して 1。文脈でないハンドルと、どれかのスレッドの今の文脈の `to` は 0 と ERROR_INVALID_HANDLE @test(sake::guests wglctx::the_default_host_matches_windows)
-    /// - 変える: self
+    /// - 後: 写して 1。テクスチャは名前と値だけが写る。文脈でないハンドルと、どれかのスレッドの今の文脈の `to` は 0 と ERROR_INVALID_HANDLE @test(sake::guests wglctx::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     fn copy(&mut self, thread: ThreadId, from: Hglrc, to: Hglrc, mask: Mask) -> Result<Answer, End> {
         let answer = copied(self.known_usage(thread, from), self.known_usage(thread, to))?;
         if answer.value == 0 {
             return Ok(answer);
         }
-        let groups = self.contexts.get(&from).and_then(|source| Some(source.state.as_ref()?.groups)).ok_or(unsupported(COPY, Opengl32Case::CopyFromUnusedContext))?;
-        if let Some(held) = self.contexts.get_mut(&to) {
-            let format = held.format.format();
-            held.state.get_or_insert_with(|| Box::new(Context::new(format, 0, 0))).groups.restore(&groups, mask);
+        let (groups, held) = self.contexts.get(&from).and_then(|source| source.state.as_ref()).map(|state| (state.groups, state.textures.held)).ok_or(unsupported(COPY, Opengl32Case::CopyFromUnusedContext))?;
+        if let Some(target) = self.contexts.get_mut(&to) {
+            let format = target.format.format();
+            let state = target.state.get_or_insert_with(|| Box::new(Context::new(format, 0, 0)));
+            state.groups.restore(&groups, mask);
+            if mask.has(Group::Texture) {
+                // 名前と値だけが写る。写し先の今のテクスチャは替わらない。
+                state.textures.held = held;
+            }
         }
         Ok(answer)
     }
@@ -380,16 +391,15 @@ impl Opengl32 {
     ///
     /// # 契約
     /// - 拒む: 同じ文脈どうしは Windows が落ちるので `End`
-    /// - 後: 同じ組にして 1。文脈でないハンドルは ERROR_INVALID_HANDLE、もう他の文脈と組になっている `to` は ERROR_INVALID_PARAMETER で 0 @test(sake::guests wglctx::the_default_host_matches_windows)
-    /// - 変える: self
+    /// - 後: 同じ組にして 1。文脈でないハンドルは ERROR_INVALID_HANDLE、もう他の文脈と組になっている `to` と、名前の付いたテクスチャを持つ `to` は ERROR_INVALID_PARAMETER で 0 @test(sake::guests wglctx::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     fn share(&mut self, from: Hglrc, to: Hglrc) -> Result<Answer, End> {
         let group = |context: Hglrc| self.contexts.get(&context).map(|held| held.group);
         let (source, other) = (group(from), group(to));
-        let joined = self.contexts.iter().any(|(handle, held)| *handle != to && Some(held.group) == other);
+        let joined = self.contexts.iter().any(|(handle, held)| *handle != to && Some(held.group) == other) || other.and_then(|group| self.shared.get(&group)).is_some_and(|shared| !shared.textures.is_empty());
         let answer = shared(source.is_some() && other.is_some(), from == to, joined)?;
         if let (1, Some(group), Some(held)) = (answer.value, source, self.contexts.get_mut(&to)) {
-            held.group = group;
+            self.shared.remove(&core::mem::replace(&mut held.group, group));
         }
         Ok(answer)
     }

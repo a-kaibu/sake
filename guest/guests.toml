@@ -561,6 +561,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdiprange"
+about = "GdipMeasureCharacterRanges の領域を、行末の空白・折り返し・改行・そろえ方・切り取りの組で測るゲスト (`guest/gdiprange.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipsc"
 about = "倍率を掛けた描く先の GdipDrawString の画素を、大きさ・倍率・位置・滑らかさの組で測るゲスト (`guest/gdipsc.c`)。"
 golden = true
@@ -657,6 +664,11 @@ about = "GDI の GradientFill のゲスト (`guest/gdigrad.c`)。"
 golden = true
 
 [[guest]]
+name = "gradpal"
+about = "GradientFill の色表の DIB と白黒のビットマップのゲスト (`guest/gradpal.c`)。"
+golden = true
+
+[[guest]]
 name = "gradrect"
 about = "GradientFill の矩形と、16・24・32 ビットの DIB のゲスト (`guest/gradrect.c`)。"
 golden = true
@@ -669,6 +681,11 @@ golden = true
 [[guest]]
 name = "gdistr"
 about = "GDI の StretchBlt のゲスト (`guest/gdistr.c`)。"
+golden = true
+
+[[guest]]
+name = "halfstretch"
+about = "HALFTONE の伸縮を大きさの組ごとに確かめるゲスト (`guest/halfstretch.c`)。"
 golden = true
 
 [[guest]]
@@ -1390,6 +1407,11 @@ about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
 golden = true
 
 [[guest]]
+name = "regget"
+about = "レジストリの値を型を絞って読むゲスト (`guest/regget.c`)。"
+golden = true
+
+[[guest]]
 name = "reginfo"
 about = "レジストリのキーの情報と既定の値のゲスト (`guest/reginfo.c`)。"
 golden = true
@@ -1495,6 +1517,11 @@ about = "テクスチャの合わせ方・座標の作り方・今の座標の�
 golden = true
 
 [[guest]]
+name = "gltexname"
+about = "テクスチャの名前と見つけ方の値と、文脈どうしの分け合い方のゲスト (`guest/gltexname.c`)。"
+golden = true
+
+[[guest]]
 name = "gldither"
 about = "GL の色の番号の形式の面に、端数のある番号がどう入るかを確かめるゲスト (`guest/gldither.c`)。"
 golden = true
@@ -1575,6 +1602,12 @@ codepage = 1252
 [[guest]]
 name = "atoms"
 about = "アトムと窓のプロパティのゲスト (`guest/atoms.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgitem"
+about = "ダイアログの項目の数とチェックのゲスト (`guest/dlgitem.c`)。"
 golden = true
 codepage = 1252
 
@@ -3033,6 +3066,26 @@ about = "視覚スタイルのボタンの部品 (ラジオとチェック) の�
 exit = 42
 
 [[guest]]
+name = "themebar"
+about = "視覚スタイルの進み具合の棒の部品 (枠・塗り・流れる光) の絵を日本語版 Windows (932) と比べるゲスト (`guest/themebar.c`、資源は `guest/themebar.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizprog"
+about = "見えるウィザードの、進み具合の棒 (msctls_progress32) を受け継いだウィンドウの作成・範囲と位置・伸び方・流れる光を日本語版 Windows (932) と比べるゲスト (`guest/wizprog.c`、部品は `guest/wizmeter.h`・`guest/wizpaint.h`・`guest/wizfield.h`・`guest/lastkey.h`、資源は `guest/wizprog.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizbeat"
+about = "見えるウィザードの、進み具合の棒 (msctls_progress32) を受け継いだウィンドウが、伸びる途中のタイマーと PBM_SETPOS でその場で描き直すかを日本語版 Windows (932) と比べるゲスト (`guest/wizbeat.c`、部品は `guest/wizmeter.h`・`guest/wizpaint.h`・`guest/wizfield.h`・`guest/lastkey.h`、資源は `guest/wizbeat.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizrange"
+about = "見えるウィザードの、進み具合の棒 (msctls_progress32) を受け継いだウィンドウの範囲と状態の替え方と、いろいろな幅の塗りを光が明るくする絵を日本語版 Windows (932) と比べるゲスト (`guest/wizrange.c`、部品は `guest/wizmeter.h`・`guest/wizpaint.h`・`guest/wizfield.h`・`guest/lastkey.h`、資源は `guest/wizrange.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
 name = "wizlist"
 about = "見えるウィザードの、アプリが行を描く LISTBOX の作成・行の追加・描画・選択・フォーカスと、見えるウィンドウのある EnumWindows を日本語版 Windows (932) と比べるゲスト (`guest/wizlist.c`、部品は `guest/wizpaint.h`・`guest/wizfield.h`・`guest/lastkey.h`、資源は `guest/wizlist.rc`、体験版 c02c)。"
 exit = 42
@@ -4328,6 +4381,11 @@ about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFi
 golden = true
 
 [[guest]]
+name = "loadsfc"
+about = "sfc.dll を完全な名前と裸の名前で読み込んだときのエラー・路と、SfcIsFileProtected を引くゲスト (`guest/loadsfc.c`、体験版 c02c)。"
+golden = true
+
+[[guest]]
 name = "loadusp"
 about = "usp10.dll を裸の名前と全路で読み込んだときのエラー・路・消し方と、名前で引く窓口のゲスト (`guest/loadusp.c`、体験版 4907)。"
 golden = true
@@ -4720,6 +4778,34 @@ golden = true
 name = "deskname"
 about = "画面の装置 (EnumDisplayDevicesA)、デスクトップとウィンドウステーションの名前 (GetThreadDesktop・GetProcessWindowStation・GetUserObjectInformationA・W)、画面の DPI (GetDpiForMonitor) のゲスト (`guest/deskname.c`、体験版 35b2)。"
 golden = true
+
+[[guest]]
+name = "d3dcompile"
+about = "選んだソース 825 個を翻訳する d3dcompiler_47.dll の D3DCompile のゲスト (`guest/d3dcompile.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dcompilebad"
+about = "誤りのあるソース 900 個への D3DCompile の答えのゲスト (`guest/d3dcompilebad.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dcompilehole"
+about = "値を入れていない変数・並びの要素・出力のあるソース 221 個への D3DCompile の答えのゲスト (`guest/d3dcompilehole.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dcompargs"
+about = "D3DCompile・D3DCompile2・D3DCompileFromFile の引数の扱いのゲスト (`guest/d3dcompargs.c`)。"
+golden = true
+safeseh = false
+codepage = 1252
+
+[[guest]]
+name = "western"
+about = "1252 の WideCharToMultiByte と MultiByteToWideChar の旗・既定の文字・足りない入れ物・制御文字・代用の単位・記号の分け方のゲスト (`guest/western.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "d3dasm"
@@ -5166,6 +5252,12 @@ codepage = 1252
 [[guest]]
 name = "lonebyte"
 about = "932 の一つだけのバイトの並べ方を問うゲスト (`guest/lonebyte.c`、体験版 2061)。"
+codepage = 1252
+
+[[guest]]
+name = "dcclip"
+about = "子より先に取った親の DC の描ける範囲のゲスト (`guest/dcclip.c`、16 ビットの SkiFree)。"
+golden = true
 codepage = 1252
 
 [[guest]]
@@ -5794,6 +5886,16 @@ golden = true
 [[guest]]
 name = "d3d11draw"
 about = "Direct3D 11 の描画の画素を確かめるゲスト (`guest/d3d11draw.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11half"
+about = "Direct3D 11 の半精度の描く先と 16 ビットの深さのゲスト (`guest/d3d11half.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11packed"
+about = "Direct3D 11 の塊に縮めたテクスチャの標本のゲスト (`guest/d3d11packed.c`、体験版 35b2 の Unity)。"
 golden = true
 
 [[guest]]
@@ -7265,6 +7367,14 @@ tests = "xaudio2"
 measured_only = true
 
 [[guest]]
+name = "xaudiosrc"
+about = "XAudio2 の周波数の変換を通した後の標本を、自作の効果で取り出して書くゲスト (`guest/xaudiosrc.c`)。変換の位置の進み方の実測 (docs/measured/xaudio2.md)。"
+golden = true
+own = true
+tests = "xaudio2"
+measured_only = true
+
+[[guest]]
 name = "x3dscene"
 about = "X3DAudioCalculate の距離の曲線・音の円錐・ドップラー・多チャンネル・聴き手の向き・遅れ・数の誤りの旗を確かめるゲスト (`guest/x3dscene.c`)。"
 golden = true
@@ -7773,6 +7883,12 @@ machine = "x64"
 [[guest]]
 name = "x64vectored"
 about = "x64 のベクタ化された例外のハンドラの縦断シナリオのゲスト (`guest/x64vectored.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64stack"
+about = "x64 のスレッドのスタックの範囲と保証の大きさのゲスト (`guest/x64stack.c`、rg.exe)。"
 golden = true
 machine = "x64"
 
@@ -8568,12 +8684,6 @@ exit = 42
 codepage = 1252
 
 [[guest]]
-name = "western"
-about = "1252 の WideCharToMultiByte と MultiByteToWideChar の旗・既定の文字・足りない入れ物・制御文字・代用の単位・記号の分け方のゲスト (`guest/western.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
 name = "dwfall"
 about = "DirectWrite の、書体に無い文字の代わりの書体と、色の字の分け方の決まりのゲスト (`guest/dwfall.c`)。"
 golden = true
@@ -8629,6 +8739,54 @@ safeseh = false
 [[guest]]
 name = "dwlayobj"
 about = "DirectWrite の文字のレイアウトの仮想関数の表と、参照の数と、範囲を持つ性質のオブジェクトのゲスト (`guest/dwlayobj.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwdraw"
+about = "DirectWrite の文字のレイアウトの描画が描き手を呼ぶ順と引数のゲスト (`guest/dwdraw.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwunder"
+about = "DirectWrite の下線と取り消し線の範囲と寸法のゲスト (`guest/dwunder.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwseams"
+about = "DirectWrite のレイアウトの描画の、字の並びの分かれ目のゲスト (`guest/dwseams.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwdraw1"
+about = "DirectWrite の描き手が IDWriteTextRenderer1 に応じるときの描画のゲスト (`guest/dwdraw1.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstdraw"
+about = "レイアウトの寸法と描画の、プロセスで初めての仕事が変える最後のエラーのゲスト (`guest/dwfirstdraw.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwruled"
+about = "DirectWrite の下線の平均の取り方と画素への揃え方のゲスト (`guest/dwruled.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -9490,6 +9648,24 @@ codepage = 1252
 [[guest]]
 name = "varparseedge"
 about = "oleaut32 の VarParseNumFromStr の境の値のゲスト (`guest/varparseedge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtmbs"
+about = "msvcrt の多バイトと 16 ビットの文字の変換のゲスト (`guest/crtmbs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtctypel"
+about = "msvcrt の文字の種類と大文字小文字の _l の関数のゲスト (`guest/crtctypel.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtcoll"
+about = "msvcrt の照合と変形と _strtod_l のゲスト (`guest/crtcoll.c`)。"
 golden = true
 codepage = 1252
 

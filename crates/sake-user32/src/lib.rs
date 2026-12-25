@@ -751,6 +751,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &classlong::APIS,
     &clipboard::APIS,
     &dialog::APIS,
+    &dialog::checks::APIS,
     &dialog::items::APIS,
     &dialog::message::APIS,
     &family::APIS,

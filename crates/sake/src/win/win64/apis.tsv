@@ -37,6 +37,7 @@ kernel32	GetConsoleScreenBufferInfo	-	-
 kernel32	GetCurrentDirectoryW	-	-
 kernel32	GetCurrentProcess	-	-
 kernel32	GetCurrentThread	-	-
+kernel32	GetCurrentThreadStackLimits	always	-
 kernel32	GetDateFormatW	-	-
 kernel32	GetEnvironmentStringsW	-	-
 kernel32	GetExitCodeThread	-	-
@@ -107,6 +108,7 @@ kernel32	SetFileAttributesW	-	-
 kernel32	SetFilePointer	-	-
 kernel32	SetFilePointerEx	-	-
 kernel32	SetStdHandle	-	-
+kernel32	SetThreadStackGuarantee	-	-
 kernel32	SetUnhandledExceptionFilter	-	0
 kernel32	Sleep	-	-
 kernel32	SuspendThread	-	-

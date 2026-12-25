@@ -85,6 +85,22 @@ impl Windows {
         Ok(Ok(Room { stack, len, teb, tls }))
     }
 
+    /// x64 のスレッド `thread` のスタックの確保の先頭と、TEB64 の StackBase。
+    ///
+    /// # 契約
+    /// - 拒む: x64 のスレッドでないか、TEB64 を読めなければ `End`
+    /// - 後: x64 のコードが使うスタックの範囲 @test(sake::guests x64stack::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    pub(in crate::win) fn wide_stack_span(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(u32, u32), End> {
+        let (stack, teb) = {
+            let task = self.task_wide(thread)?;
+            (task.stack, task.teb)
+        };
+        let base = abi::read_value::<u32>(self.core.process, env, teb.wrapping_add(TEB64_STACK_BASE)).or_fault()?.map_err(|_| state("TEB64 を読めない"))?;
+        Ok((stack.get(), base))
+    }
+
     /// 取った領域を外す。
     ///
     /// # 契約

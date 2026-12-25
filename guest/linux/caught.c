@@ -1,0 +1,341 @@
+// シグナルを関数で受ける場面を引数の名前で一つ動かし、番地に依らない事実を書く。i386 だけ (Arm64 は何も書かない)。
+#include "linux.h"
+
+#ifndef __aarch64__
+
+enum { SA_RESTART = 0x10000000, SA_NOCLDWAIT = 2, CALL_FORK = 2, CALL_WAITPID = 7, CALL_PAUSE = 29, CALL_SIGPENDING = 176, CALL_SIGSUSPEND = 179, CALL_OLD_SIGSUSPEND = 72 };
+enum { SIGILL = 4, SIGTRAP = 5, SIGFPE = 8, SIGSEGV = 11, SIGPIPE = 13, CHLD = 17, SIG_USR = 10 };
+enum { SA_SIGINFO = 4, SA_RESTORER = 0x04000000, SA_ONSTACK = 0x08000000, SA_NODEFER = 0x40000000 };
+#define SA_RESETHAND 0x80000000u
+enum { CALL_PIPE = 42, CALL_CLOSE = 6 };
+
+struct action { word handler, flags, restorer; u32 mask[2]; };
+struct context { u32 gs, fs, es, ds, di, si, bp, sp, bx, dx, cx, ax, trap, error, ip, cs, flags, sp_at_signal, ss, state, old_mask, cr2; };
+struct user_context { u32 flags, link, stack_sp, stack_flags, stack_size; struct context machine; u32 mask[2]; };
+struct info { int number, error, code; u32 first, second; };
+
+__asm__(".globl restore_detailed\nrestore_detailed:\n mov $173, %eax\n int $0x80\n");
+__asm__(".globl restore_plain\nrestore_plain:\n pop %eax\n mov $119, %eax\n int $0x80\n");
+void restore_detailed(void);
+void restore_plain(void);
+
+static void line(const char *name, word value) { hex(name, value); }
+
+static void act(int signal, word handler, u32 flags, u32 mask) {
+    struct action new = {handler, flags | SA_RESTORER, (word)(flags & SA_SIGINFO ? restore_detailed : restore_plain), {mask, 0}};
+    if (call4(SYS_rt_sigaction, (word)signal, (word)&new, 0, 8)) leave(101);
+}
+
+static u32 blocked(void) {
+    u32 set[2] = {0, 0};
+    if (call4(SYS_rt_sigprocmask, 0, 0, (word)set, 8)) leave(102);
+    return set[0];
+}
+
+static word action_handler(int signal) {
+    struct action old;
+    if (call4(SYS_rt_sigaction, (word)signal, 0, (word)&old, 8)) leave(103);
+    return old.handler;
+}
+
+// 例外の後に続ける番地と、書けるようにするページ。
+static volatile word resume_at;
+static volatile word fault_page;
+
+static void report(int signal, struct info *info, struct user_context *user) {
+    line("signal", (word)signal);
+    line("number", (word)info->number);
+    line("code", (word)info->code);
+    line("trap", user->machine.trap);
+    line("error", user->machine.error);
+    line("flags", user->machine.flags & 0x10400);
+    line("blocked", blocked());
+    line("before", user->mask[0]);
+    line("aligned", ((word)__builtin_frame_address(0) + 8) % 16);
+}
+
+static void on_fault(int signal, struct info *info, struct user_context *user) {
+    report(signal, info, user);
+    line("address is cr2", info->first == user->machine.cr2);
+    line("address offset", info->first - fault_page);
+    if (signal == SIGSEGV && fault_page && call3(SYS_mprotect, fault_page, 4096, 3)) leave(104);
+    if (resume_at) user->machine.ip = resume_at;
+}
+
+static void segmentation(void) {
+    act(SIGSEGV, (word)on_fault, SA_SIGINFO, 1u << (SIG_USR - 1));
+    // 使っていない番地。
+    fault_page = 0;
+    resume_at = 0;
+    word page = map(0, 4096, 0, 0x22, (word)-1);
+    fault_page = page;
+    *(volatile int *)(page + 8) = 42;
+    line("written", (word)*(volatile int *)(page + 8));
+    // 読めるページへの書き込み。
+    if (call3(SYS_mprotect, page, 4096, 1)) leave(105);
+    line("read", (word)*(volatile int *)(page + 8));
+    *(volatile int *)(page + 12) = 7;
+    line("after", (word)*(volatile int *)(page + 12));
+    line("blocked", blocked());
+}
+
+static void arithmetic(void) {
+    act(SIGFPE, (word)on_fault, SA_SIGINFO, 0);
+    act(SIGILL, (word)on_fault, SA_SIGINFO, 0);
+    act(SIGTRAP, (word)on_fault, SA_SIGINFO, 0);
+    fault_page = 0;
+    word result = 0;
+    // 0 で割る: 命令の次の番地へ移る。
+    __asm__ volatile("movl $1f, %0\n" : "=m"(resume_at));
+    __asm__ volatile("xor %%edx, %%edx\n mov $1, %%eax\n xor %%ecx, %%ecx\n div %%ecx\n1:\n" : : : "eax", "ecx", "edx", "memory");
+    line("after divide", 1);
+    __asm__ volatile("movl $1f, %0\n" : "=m"(resume_at));
+    __asm__ volatile("ud2\n1:\n" : : : "memory");
+    line("after undefined", 1);
+    resume_at = 0;
+    __asm__ volatile("int3\n mov $5, %0\n" : "=r"(result) : : "memory");
+    line("after breakpoint", result);
+}
+
+// 関数が x87 と SSE を使っても、戻れば元のまま。sigcontext を書き替えた値は、戻った先のもの。
+static void on_plain(int signal) {
+    double one = 1;
+    volatile double other = one * 3;
+    (void)other;
+    u32 control = 0x0C7F;
+    __asm__ volatile("fninit\n fldcw %0\n fldz\n pxor %%xmm1, %%xmm1\n" : : "m"(control));
+    // 枠の引数の後ろが sigcontext (戻り先・番号の次)。
+    volatile struct context *context = (volatile struct context *)((word *)__builtin_frame_address(0) + 3);
+    line("plain", (word)signal);
+    line("plain ax", context->ax);
+    line("plain blocked", blocked());
+    context->si = 0x1234;
+    context->ip += 2;
+}
+
+static void state(void) {
+    act(SIGILL, (word)on_plain, 0, 1u << (SIG_USR - 1));
+    u32 control = 0x027F, after = 0, si = 0;
+    double value = 0, kept = 2.5;
+    u32 vector[4] = {1, 2, 3, 4}, back[4] = {0, 0, 0, 0};
+    __asm__ volatile("fninit\n fldcw %[control]\n fldl %[kept]\n movups %[vector], %%xmm1\n mov $77, %%eax\n xor %%esi, %%esi\n ud2\n"
+                     " fnstcw %[after]\n fstpl %[value]\n movups %%xmm1, %[back]\n"
+                     : [after] "=m"(after), [value] "=m"(value), [back] "=m"(back), "=S"(si)
+                     : [control] "m"(control), [kept] "m"(kept), [vector] "m"(vector)
+                     : "eax", "memory");
+    line("control", after & 0xFFFF);
+    line("value", (word)(value * 2));
+    line("vector", back[0] + back[1] * 10 + back[2] * 100 + back[3] * 1000);
+    line("si", si);
+    line("blocked", blocked());
+}
+
+static char alternate[16384] __attribute__((aligned(16)));
+static volatile int depth;
+
+struct stack { word start; u32 flags, size; };
+
+static void on_nested(int signal, struct info *info, struct user_context *user) {
+    int here;
+    line("depth", (word)depth);
+    line("on alternate", (word)&here >= (word)alternate && (word)&here < (word)alternate + sizeof alternate);
+    line("saved flags", user->stack_flags);
+    line("saved size", user->stack_size);
+    struct stack current = {0, 0, 0};
+    call3(SYS_sigaltstack, 0, (word)&current, 0);
+    line("state", current.flags);
+    line("blocked", blocked());
+    line("handler", action_handler(signal) != 0);
+    if (depth++ == 0) {
+        __asm__ volatile("ud2\n");
+    }
+    (void)info;
+    user->machine.ip += 2;
+}
+
+static void nested(void) {
+    struct stack new = {(word)alternate, 0, sizeof alternate};
+    if (call3(SYS_sigaltstack, (word)&new, 0, 0)) leave(106);
+    act(SIGILL, (word)on_nested, SA_SIGINFO | SA_ONSTACK | SA_NODEFER, 0);
+    __asm__ volatile("ud2\n");
+    line("back", (word)depth);
+    // 一度だけの動作は、配るときに既定へ戻る。
+    depth = 1;
+    act(SIGILL, (word)on_nested, SA_SIGINFO | SA_ONSTACK | SA_RESETHAND, 0);
+    __asm__ volatile("ud2\n");
+    line("handler", action_handler(SIGILL));
+}
+
+static void on_pipe(int signal, struct info *info, struct user_context *user) {
+    line("pipe", (word)signal);
+    line("code", (word)info->code);
+    line("sender is me", info->first == (u32)call3(SYS_getpid, 0, 0, 0));
+    line("answer", user->machine.ax);
+}
+
+static void pipe(void) {
+    act(SIGPIPE, (word)on_pipe, SA_SIGINFO, 0);
+    int ends[2];
+    if (call3(CALL_PIPE, (word)ends, 0, 0)) leave(107);
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    line("written", (word)call3(SYS_write, (word)ends[1], (word)"x", 1));
+}
+
+// 枠を置けないスタックでは SIGSEGV で終わる。
+static void overflow(void) {
+    act(SIGILL, (word)on_nested, SA_SIGINFO, 0);
+    text("overflow\n");
+    __asm__ volatile("mov $16, %esp\n ud2\n");
+}
+
+// 戻れない枠は SIGSEGV。
+static void broken(void) {
+    text("broken\n");
+    __asm__ volatile("mov $16, %esp\n mov $173, %eax\n int $0x80\n");
+}
+
+static volatile int children;
+static int ends[2];
+
+struct timespec { sword seconds, nanos; };
+
+static void sleep_for(sword millis) {
+    struct timespec wanted = {millis / 1000, millis % 1000 * 1000000};
+    call3(SYS_nanosleep, (word)&wanted, 0, 0);
+}
+
+static void on_child(int signal, struct info *info, struct user_context *user) {
+    (void)user;
+    children++;
+    line("child signal", (word)signal);
+    line("child code", (word)info->code);
+    line("child status", ((const u32 *)info)[5]);
+    line("child blocked", blocked());
+}
+
+// `millis` 眠ってから、`say` ならパイプへ 1 バイト書いて、`code` で終わる子。
+static sword child(sword millis, int code, int say) {
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        sleep_for(millis);
+        if (say) {
+            call3(SYS_write, (word)ends[1], (word)"x", 1);
+            // 親が読んだ値を書き終えてから終わる (シグナルが行の途中に入らない)。
+            sleep_for(100);
+        }
+        leave(code);
+    }
+    return pid;
+}
+
+static void reap(sword pid) {
+    int status = -1;
+    sword got = call3(CALL_WAITPID, (word)pid, (word)&status, 0);
+    line("reaped", got == pid);
+    line("how", (word)status);
+}
+
+static void ended(void) {
+    act(CHLD, (word)on_child, SA_SIGINFO | SA_RESTART, 0);
+    reap(child(20, 3, 0));
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) __asm__ volatile("ud2\n");
+    reap(pid);
+    line("handled", (word)children);
+}
+
+static void interrupted(void) {
+    if (call3(CALL_PIPE, (word)ends, 0, 0)) leave(108);
+    char byte;
+    act(CHLD, (word)on_child, SA_SIGINFO, 0);
+    sword first = child(100, 0, 0);
+    line("read", (word)call3(SYS_read, (word)ends[0], (word)&byte, 1));
+    reap(first);
+    act(CHLD, (word)on_child, SA_SIGINFO | SA_RESTART, 0);
+    first = child(100, 0, 0);
+    sword second = child(300, 0, 1);
+    line("restarted read", (word)call3(SYS_read, (word)ends[0], (word)&byte, 1));
+    reap(first);
+    reap(second);
+    first = child(100, 0, 0);
+    struct timespec wanted = {2, 0}, left = {-1, -1};
+    line("sleep", (word)call3(SYS_nanosleep, (word)&wanted, (word)&left, 0));
+    line("left", left.seconds == 1 && left.nanos > 0);
+    reap(first);
+    first = child(100, 0, 0);
+    struct { int fd; short events, returned; } watched = {ends[0], 1, 99};
+    line("poll", (word)call3(SYS_poll, (word)&watched, 1, (word)-1));
+    line("returned", (word)watched.returned);
+    reap(first);
+    act(CHLD, (word)on_child, SA_SIGINFO, 0);
+    first = child(100, 1, 0);
+    second = child(300, 2, 0);
+    line("wait", (word)call3(CALL_WAITPID, (word)second, 0, 0));
+    reap(second);
+    reap(first);
+}
+
+static void held(void) {
+    act(CHLD, (word)on_child, SA_SIGINFO, 0);
+    u32 set[2] = {1u << (CHLD - 1), 0}, none[2] = {0, 0}, waiting[2] = {9, 9};
+    call4(SYS_rt_sigprocmask, 0, (word)set, 0, 8);
+    reap(child(0, 0, 0));
+    line("handled", (word)children);
+    line("pending answer", (word)call3(CALL_SIGPENDING, (word)waiting, 8, 0));
+    line("pending", waiting[0]);
+    line("long pending", (word)call3(CALL_SIGPENDING, (word)waiting, 16, 0));
+    call4(SYS_rt_sigprocmask, 1, (word)set, 0, 8);
+    line("handled", (word)children);
+    // 止めたまま待って、届いたら起きる。起きた後の並びは、待つ前のもの。
+    call4(SYS_rt_sigprocmask, 0, (word)set, 0, 8);
+    sword pid = child(20, 0, 0);
+    line("suspend", (word)call3(CALL_SIGSUSPEND, (word)none, 8, 0));
+    line("blocked", blocked());
+    reap(pid);
+    pid = child(20, 0, 0);
+    line("old suspend", (word)call3(CALL_OLD_SIGSUSPEND, 0, 0, 0));
+    reap(pid);
+    call4(SYS_rt_sigprocmask, 1, (word)set, 0, 8);
+    pid = child(20, 0, 0);
+    line("pause", (word)call3(CALL_PAUSE, 0, 0, 0));
+    reap(pid);
+}
+
+static void forgotten(void) {
+    act(CHLD, 1, 0, 0);
+    sword pid = child(10, 0, 0);
+    line("ignored wait", (word)call3(CALL_WAITPID, (word)pid, 0, 0));
+    act(CHLD, (word)on_child, SA_SIGINFO | SA_NOCLDWAIT, 0);
+    pid = child(10, 0, 0);
+    line("unkept wait", (word)call3(CALL_WAITPID, (word)pid, 0, 0));
+    line("handled", (word)children);
+}
+
+int start(word *stack) {
+    drop_vdso(stack);
+    int count = (int)stack[0];
+    char **words = (char **)(stack + 1);
+    const char *scene = count > 1 ? words[1] : "";
+    if (same(scene, "segmentation")) segmentation();
+    else if (same(scene, "arithmetic")) arithmetic();
+    else if (same(scene, "state")) state();
+    else if (same(scene, "nested")) nested();
+    else if (same(scene, "pipe")) pipe();
+    else if (same(scene, "overflow")) overflow();
+    else if (same(scene, "broken")) broken();
+    else if (same(scene, "ended")) ended();
+    else if (same(scene, "interrupted")) interrupted();
+    else if (same(scene, "held")) held();
+    else if (same(scene, "forgotten")) forgotten();
+    else return 2;
+    return 0;
+}
+
+#else
+
+int start(word *stack) {
+    (void)stack;
+    return 0;
+}
+
+#endif

@@ -19,7 +19,8 @@ use super::object::{Kind, new_object, pin};
 use super::resource::give;
 use super::settle::{Behavior, Frame, PRESENT, Purpose, SOFTWARE, Verdict, behavior, settle};
 use super::shader::VertexShader;
-use super::state::{Key, ONE, State, Values};
+use super::state::{State, Values};
+use sake_d3d9_core::d3d8::state::Setup;
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
 use sake::win::Reply;
@@ -34,10 +35,6 @@ use sake_user32::cursor::Hcursor;
 pub(super) const FPU_PRESERVE: u32 = 2;
 /// 測った振る舞いの旗 (D3DCREATE_FPU_PRESERVE・D3DCREATE_MULTITHREADED・頂点の処理・D3DCREATE_DISABLE_DRIVER_MANAGEMENT)。
 const BEHAVIORS: u32 = 0x1F6;
-/// D3DRS_ZENABLE。
-const ZENABLE: u32 = 7;
-/// D3DRS_SOFTWAREVERTEXPROCESSING。
-pub(super) const SOFTWARE_VERTICES: u32 = 153;
 /// GetClipStatus の初めの値。
 const CLIP_STATUS: [u32; 2] = [0, 0xFFFF_FFFF];
 
@@ -123,14 +120,7 @@ pub(super) fn equip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, f
     for surface in std::iter::once(target).chain(depth) {
         pin(ctx.dll_mut(), api, surface)?;
     }
-    let mut state = State { values: kept, recording: None };
-    state.values.insert(Key::Viewport, vec![0, 0, shape.width, shape.height, 0, ONE]);
-    if depth.is_some() {
-        state.values.insert(Key::Render(ZENABLE), vec![1]);
-    }
-    if flags & SOFTWARE != 0 {
-        state.values.insert(Key::Render(SOFTWARE_VERTICES), vec![1]);
-    }
+    let state = State::new(kept, Setup { width: shape.width, height: shape.height, depth: depth.is_some(), software: flags & SOFTWARE != 0 });
     let device = ctx.dll_mut().device_mut(api, this)?;
     (device.chain, device.auto_depth, device.target, device.depth) = (chain, depth, target, depth);
     (device.state, device.clip_status, device.drawing, device.lost) = (state, CLIP_STATUS, false, false);

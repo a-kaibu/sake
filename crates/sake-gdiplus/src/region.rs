@@ -29,7 +29,7 @@ pub static APIS: [Api; 7] = [
 const LIMITS: [Real; 4] = [Real::from_bits(0xca80_0000), Real::from_bits(0xca80_0000), Real::from_bits(0x4b00_0000), Real::from_bits(0x4b00_0000)];
 
 /// 領域。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Region {
     /// 限りの無い領域。
     #[save(1)]
@@ -37,6 +37,29 @@ pub(crate) enum Region {
     /// 長方形 (x, y, 幅, 高さ)。作る関数は値を確かめない。
     #[save(2)]
     Rect(#[save(1)] [Real; 4]),
+    /// 長方形 (x, y, 幅, 高さ) を合わせた所。一つも無ければ空。
+    #[save(3)]
+    Rects(#[save(1)] Vec<[Real; 4]>),
+}
+
+/// 長方形 `rects` を全て含む長方形。一つも無ければ全て 0。
+///
+/// # 契約
+/// - 後: 左上の最も小さい所から、右下の最も大きい所まで @test(sake::guests gdiprange::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 長方形はどの値でも
+fn bounding(rects: &[[Real; 4]]) -> [Real; 4] {
+    let mut rects = rects.iter();
+    let Some(&[x, y, width, height]) = rects.next() else { return [Real::ZERO; 4] };
+    if rects.len() == 0 {
+        return [x, y, width, height];
+    }
+    let (mut left, mut top, mut right, mut bottom) = (x, y, x + width, y + height);
+    for &[x, y, width, height] in rects {
+        (left, top) = (left.smaller(x), top.smaller(y));
+        (right, bottom) = (right.larger(x + width), bottom.larger(y + height));
+    }
+    [left, top, right - left, bottom - top]
 }
 
 /// ポインタ `rect` の長方形の領域を作り、ポインタを `out` へ書く。数は `real` で読む。
@@ -149,6 +172,7 @@ fn tell_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (region, graph
     let rect = match seen_region(ctx, api, (region, graphics), out)? {
         Ok((Region::Everything, _)) => LIMITS,
         Ok((Region::Rect(rect), _)) => rect,
+        Ok((Region::Rects(rects), _)) => bounding(&rects),
         Err(status) => return Ok(status.reply()),
     };
     Ok(ctx.write_or_raise(out, rect.map(|value| word(value).to_le_bytes()).as_flattened())?.err().unwrap_or(Status::Ok.reply()))
@@ -172,6 +196,7 @@ fn is_empty_region(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (GpR
     let empty = match region {
         Region::Everything => false,
         Region::Rect(rect) => page.misses(rect),
+        Region::Rects(rects) => rects.into_iter().all(|rect| page.misses(rect)),
     };
     Ok(ctx.write_or_raise(out, &u32::from(empty).to_le_bytes())?.err().unwrap_or(Status::Ok.reply()))
 }

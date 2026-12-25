@@ -12,6 +12,7 @@ use super::image::{POOL_DEFAULT, get_words};
 use super::object::{Kind, unpin};
 use super::settle::{Frame, PRESENT, Purpose, Verdict, settle};
 use super::state::{Values, release_values};
+use sake_d3d9_core::d3d8::state::Stripped;
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
 use sake::win::Reply;
@@ -69,8 +70,8 @@ pub(super) fn strip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -
     let state = std::mem::take(&mut device.state);
     let Chain { backs, .. } = std::mem::take(&mut device.chain);
     let (target, depth, auto_depth) = (std::mem::take(&mut device.target), device.depth.take(), device.auto_depth.take());
-    let (kept, dropped): (Values, Values) = state.values.into_iter().partition(|(key, _)| key.survives());
-    release_values(ctx, api, dropped.into_iter().chain(state.recording.into_iter().flatten()))?;
+    let Stripped { kept, dropped } = state.strip();
+    release_values(ctx, api, dropped)?;
     for block in blocks.into_values() {
         release_values(ctx, api, block.values)?;
     }

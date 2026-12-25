@@ -13,7 +13,8 @@ use sake_process::space::{Ran, Why};
 use crate::abi::Abi;
 use crate::calls::Request;
 use crate::end::{End, Signal, Unsupported, state};
-use crate::machine::{Machine, Stop};
+use crate::machine::{Delivered, Machine, Resumed, Return, Stop};
+use crate::signals::{Caught, Cause};
 use crate::mman::{Failure, ProcessMemory};
 
 /// CPU の機能の語 (AT_HWCAP): 浮動小数点 (FP)、SIMD (ASIMD)、CRC32、一命令の原子的な読み書き (ATOMICS)。
@@ -143,6 +144,27 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
     #[flux_rs::spec(fn(&mut Cpu, u64))]
     fn answer(cpu: &mut Cpu, value: u64) {
         cpu.set(Gpr::X(Index::RESULT), Size::X, value);
+    }
+
+    fn faulted(_: &mut Self::Cpu, _: &mut ProcessMemory<'_, Self::Region>, _: u64, _: kome::Access) -> Result<(), End> {
+        Ok(())
+    }
+
+    fn deliver(_: &mut Self::Cpu, _: &mut ProcessMemory<'_, Self::Region>, _: &Caught, _: Option<Cause>) -> Result<Delivered, End> {
+        Ok(Delivered::Refused)
+    }
+
+    fn returning(_: u32) -> Option<Return> {
+        None
+    }
+
+    fn resumed(_: &mut Self::Cpu, _: &mut ProcessMemory<'_, Self::Region>, _: Return) -> Result<Resumed, End> {
+        Err(state("Arm64 に枠から戻る呼び出しは無い"))
+    }
+
+    fn restart(cpu: &mut Self::Cpu) {
+        // (`svc` は 4 バイトで、x0 と x8 はまだ引数と番号のまま)
+        cpu.pc = cpu.pc.wrapping_sub(4);
     }
 
     fn returned(cpu: &mut Cpu) {

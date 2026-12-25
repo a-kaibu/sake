@@ -56,16 +56,8 @@ impl Screen {
     ///
     /// 篩型で絞らない: 幅と高さはどの値でも (表と比べるだけ)
     #[must_use]
-    pub const fn sized(width: u32, height: u32) -> Option<Screen> {
-        let mut rest: &[Screen] = &Screen::ALL;
-        while let [screen, more @ ..] = rest {
-            let (wide, high) = screen.size();
-            if wide.cast_unsigned() == width && high.cast_unsigned() == height {
-                return Some(*screen);
-            }
-            rest = more;
-        }
-        None
+    pub fn sized(width: u32, height: u32) -> Option<Screen> {
+        Screen::ALL.into_iter().find(|screen| screen.size() == (width.cast_signed(), height.cast_signed()))
     }
 
     /// 幅と高さ (画素)。

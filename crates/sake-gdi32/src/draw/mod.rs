@@ -42,6 +42,7 @@ pub(super) use self::polygon::*;
 pub use self::raw::{put_raw_rows, raw_rows};
 pub use self::clip::{ClassBrush, erase_background};
 pub(super) use self::clip::{origin_bytes, written_origin};
+use crate::Narrowing;
 use crate::mapping::Lay;
 use sake_raster::gdi::map::Bits;
 use sake_raster::gdi::figure::Spot;
@@ -169,7 +170,7 @@ fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Re
         Pixels::Nowhere { .. } => Area { left: 0, top: 0, right: 0, bottom: 0 },
         Pixels::Guest(_) | Pixels::Device { .. } => pixels.layout().bounds(),
     };
-    let clip = clipped(current, bounds);
+    let clip = clipped(ctx.dll(), current, bounds);
     Ok(Target { dc: current.bare(), pixels, clip })
 }
 
@@ -216,13 +217,17 @@ fn device_pixels(bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
     Ok(Pixels::Device { bitmap, layout, format: device.format })
 }
 
-/// 面の全体 `bounds` を DC のシステムの clip と clip で切った領域。
+/// 面の全体 `bounds` を DC のシステムの clip、ウィンドウの描ける所、clip で切った領域。
 ///
 /// # 契約
-/// - 後: `bounds` とシステムの clip と DC の clip (在るもの) の重なり @test(the_gdi_scenario_matches_windows)
-fn clipped(dc: &DcState, bounds: Area) -> Region {
+/// - 後: `bounds` とシステムの clip、追う DC ならウィンドウの描ける所、DC の clip (在るもの) の重なり @test(the_gdi_scenario_matches_windows) @test(sake::guests dcclip::the_default_host_matches_windows)
+fn clipped(gdi: &Gdi, dc: &DcState, bounds: Area) -> Region {
     let mut clip = Region::rect(bounds);
-    for limit in dc.system.iter().chain(dc.clip.as_ref().map(Held::points)) {
+    let seen = match (dc.narrowing, dc.surface) {
+        (Narrowing::Follows, Surface::Window(hwnd)) => gdi.windows.seen(hwnd),
+        (Narrowing::Follows | Narrowing::Fixed, _) => None,
+    };
+    for limit in dc.system.iter().chain(seen).chain(dc.clip.as_ref().map(Held::points)) {
         clip = clip.intersect_region(limit);
     }
     clip
@@ -265,7 +270,7 @@ fn device_point(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32, x: u32, 
     let Some(Bitmap::Device(device)) = ctx.dll().bitmap(bitmap) else { return Ok(None) };
     let bounds = Area::at(0, 0, i64::from(device.width), i64::from(device.height));
     let (left, top) = dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
-    if !clipped(dc, bounds).contains(left, top) {
+    if !clipped(ctx.dll(), dc, bounds).contains(left, top) {
         return Ok(Some((bitmap, None)));
     }
     let index = top.checked_mul(i64::from(device.width)).and_then(|row| row.checked_add(left)).and_then(|index| usize::try_from(index).ok());

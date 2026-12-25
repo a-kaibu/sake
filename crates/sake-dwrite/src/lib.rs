@@ -13,6 +13,7 @@ pub mod cases;
 mod collection;
 mod color;
 mod compose;
+pub mod drawing;
 mod face;
 mod factory;
 mod fallback;
@@ -26,6 +27,7 @@ mod format;
 pub mod grips;
 mod held;
 mod ids;
+mod ink;
 mod layout;
 pub mod layoutvtables;
 mod locale;
@@ -48,7 +50,8 @@ mod typeset;
 pub mod vtables;
 
 use sake_gdi32::Gdi;
-use sake_save::Save;
+use sake_save::shape::{Shape, Shapes};
+use sake_save::{Input, LoadError, Save, Writer};
 use sake::win::leaf::Continues;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
@@ -75,11 +78,51 @@ pub struct Dwrite {
     names: locale::Names,
 }
 
-sake::win::leaf::leaf!(Dwrite, Dwrite, continues mapchars::Mapping, over Gdi, interfaces &vtables::INTERFACES);
+/// 呼んだゲストの方法の続き。
+///
+/// 前のビルドの保存の続きは [`mapchars::Mapping`] そのものなので、割り当ての続きは同じ欄のまま書き、描画の続きは割り当ての使わない番号の欄一つにする。
+#[derive(Debug)]
+pub enum Next {
+    /// 文字を書体へ割り当てる頼みが、渡す側の方法を呼んだ ([`mapchars::source_answered`])。
+    Mapping(Box<mapchars::Mapping>),
+    /// レイアウトを描く頼みが、描き手の方法を呼んだ ([`drawing::answered`])。
+    Drawing(Box<drawing::Drawing>),
+}
+
+/// 描画の続きの欄の番号。[`mapchars::Mapping`] はこの番号を使えない。
+const DRAWING: u64 = 13;
+
+impl Save for Next {
+    fn save(&self, out: &mut Writer) {
+        match self {
+            Self::Mapping(mapping) => mapping.save(out),
+            Self::Drawing(drawing) => out.field(DRAWING, drawing.as_ref()),
+        }
+    }
+
+    fn load(input: Input<'_>) -> Result<Self, LoadError> {
+        let found = sake_save::fields(input, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, DRAWING], &[])?;
+        match found.split_last() {
+            Some((Some(drawing), mapping)) if mapping.iter().all(Option::is_none) => drawing::Drawing::load(*drawing).map(|drawing| Self::Drawing(Box::new(drawing))),
+            Some((Some(_), _)) => Err(LoadError::Malformed),
+            Some((None, _)) | None => mapchars::Mapping::load(input).map(|mapping| Self::Mapping(Box::new(mapping))),
+        }
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        shapes.widened::<Self, mapchars::Mapping>(DRAWING, drawing::Drawing::shape)
+    }
+}
+
+sake::win::leaf::leaf!(Dwrite, Dwrite, continues Next, over Gdi, interfaces &vtables::INTERFACES);
 
 impl Continues for Dwrite {
-    fn returned(ctx: &mut Ctx<'_, '_, Dwrite>, next: mapchars::Mapping, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
-        mapchars::source_answered(ctx, next, result, contents)
+    #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Next, u32, &[Vec<u8>]) -> Result<Reply, End>)]
+    fn returned(ctx: &mut Ctx<'_, '_, Dwrite>, next: Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
+        match next {
+            Next::Mapping(mapping) => mapchars::source_answered(ctx, *mapping, result, contents),
+            Next::Drawing(drawing) => drawing::answered(ctx, *drawing, result, contents),
+        }
     }
 }
 

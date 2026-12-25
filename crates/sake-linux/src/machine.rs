@@ -11,6 +11,7 @@ use crate::abi::Abi;
 use crate::calls::Request;
 use crate::end::{End, Signal};
 use crate::mman::{Failure, ProcessMemory};
+use crate::signals::{AltStack, Caught, Cause};
 
 mod arm64;
 mod i386;
@@ -36,6 +37,46 @@ pub enum Stop {
     },
     /// 命令が失敗した。
     Failed(Signal),
+}
+
+/// ゲストの関数へ移れたか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Delivered {
+    /// 枠を置いて、次に実行するのは関数。
+    Entered,
+    /// 枠を置けない (Linux は SIGSEGV を送る)。
+    Overflowed,
+    /// この CPU では、この関数へ移れない。
+    Refused,
+}
+
+/// 関数から戻るシステムコールの形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Return {
+    /// sigreturn。
+    Plain,
+    /// rt_sigreturn。
+    Detailed,
+}
+
+/// 枠から戻した、CPU の外の状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Restored {
+    /// 止めるシグナル。
+    pub blocked: u64,
+    /// 別のスタック (rt_sigreturn だけが戻す)。
+    pub stack: Option<AltStack>,
+    /// 戻した後のスタックポインタ。
+    pub pointer: u64,
+}
+
+/// 枠から戻れたか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Resumed {
+    /// 戻した。
+    Whole(Restored),
+    /// 枠を読めないか、戻せない値がある (Linux は SIGSEGV を送る)。
+    Broken,
 }
 
 /// 一つのスレッドの CPU と、その命令を実行するもの。
@@ -105,6 +146,41 @@ pub trait Machine {
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self::Cpu, &mut ProcessMemory<Self::Region>, &Request) -> Result<Option<u64>, Failure>)]
     fn own_call(cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, request: &Request) -> Result<Option<u64>, Failure>;
+
+    /// 内容を置けなかった番地 `at` への `access` を、例外として覚える。
+    ///
+    /// # 契約
+    /// - 後: 次に配る SIGSEGV の枠は、この番地と触れ方を書く @test(handlers_run_like_linux)
+    /// - 変える: cpu, memory
+    fn faulted(cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, at: u64, access: kome::Access) -> Result<(), End>;
+
+    /// 枠を置いて、`caught` の関数から続ける。`cause` はシグナルの原因で、`None` は直前の命令の例外。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗と資源の上限なら `End`
+    /// - 後: 置けたなら、CPU は Linux が関数へ入るときの状態 @test(handlers_run_like_linux)
+    /// - 変える: cpu, memory
+    /// - 失敗: 変えうる cpu, memory — 枠の一部を書いた後で置けない
+    fn deliver(cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, caught: &Caught, cause: Option<Cause>) -> Result<Delivered, End>;
+
+    /// システムコールの番号 `number` が関数から戻るものなら、その形。
+    fn returning(number: u32) -> Option<Return>;
+
+    /// 枠から、関数へ入る前の状態に戻す。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗と資源の上限、扱わないセグメントなら `End`
+    /// - 後: CPU の状態は枠のもの @test(handlers_run_like_linux)
+    /// - 変える: cpu, memory
+    /// - 失敗: 変えうる cpu, memory — 一部を戻した後で断る
+    fn resumed(cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, form: Return) -> Result<Resumed, End>;
+
+    /// 中断した呼び出しを、戻ったらもう一度行うようにする。
+    ///
+    /// # 契約
+    /// - 後: 次に実行するのは、同じ番号と引数のシステムコールの命令 @test(handlers_run_like_linux)
+    /// - 変える: cpu
+    fn restart(cpu: &mut Self::Cpu);
 
     /// システムコールの答えを戻す。
     ///
