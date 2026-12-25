@@ -20,7 +20,7 @@ use crate::graphics::page::DOTS;
 use crate::needs;
 use crate::objects;
 use sake_vector::real::Real;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 use sake::win::kernel32::codepage::wide;
 use sake::win::kernel32::path::encode_units;
 

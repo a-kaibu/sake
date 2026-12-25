@@ -11,6 +11,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_gdi32::{Gdi, Hgdi};
 use sake_gdi32::colorref::ColorRef;
+use sake_gdi32::draw::{Copied, Grain};
 use sake_gdi32::regions::{Mode, combine_scanline};
 use sake_gdi32::surface::{Area, Region};
 use sake_gdi32::windowed::WindowSurfaces;
@@ -294,6 +295,17 @@ pub(super) fn find_atom(ctx: &Ctx<'_, '_, User>, name: &[u16]) -> Option<u16> {
     ctx.view().atoms().find(name)
 }
 
+/// 大域のアトムの表 (kernel32) のアトムの名前。
+///
+/// # 契約
+/// - 拒む: 生きている名前のアトムでなければ `None`
+/// - 後: 最初に足した綴り @test(sake::guests propwide::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+pub(super) fn atom_name(ctx: &Ctx<'_, '_, User>, atom: u16) -> Option<Vec<u16>> {
+    ctx.view().atoms().name(atom).map(<[u16]>::to_vec)
+}
+
 /// 大域のアトムの表 (kernel32) のアトムの参照を一つ減らす。
 ///
 /// # 契約
@@ -306,16 +318,16 @@ pub(super) fn delete_atom(ctx: &mut Ctx<'_, '_, User>, atom: u16) {
     ctx.whole().0.atoms_mut().delete(atom);
 }
 
-/// 壊したウィンドウのプロパティの、名前で付けたものの大域のアトムを放す ([`super::atoms::release_props`])。
+/// 壊したウィンドウのプロパティの、名前で付けたものの大域のアトムを放す ([`super::props::release_props`])。
 ///
 /// # 契約
 /// - 後: 名前で付けたプロパティごとに、そのアトムの参照の数を一つ減らす @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&mut Ctx<User>, &[super::atoms::Prop]))]
-pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[super::atoms::Prop]) {
-    super::atoms::release_props(ctx.whole().0.atoms_mut(), props);
+#[flux_rs::spec(fn(&mut Ctx<User>, &[super::props::Prop]))]
+pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[super::props::Prop]) {
+    super::props::release_props(ctx.whole().0.atoms_mut(), props);
 }
 
 /// gdi32 の DC `dc` でクライアント (`width` × `height`) をクラスのブラシ `brush` (ハンドルか、システムの色の番号 + 1) で塗る (WM_ERASEBKGND の既定の処理)。
@@ -344,6 +356,19 @@ pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: sake
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, Vec<sake_gdi32::surface::Rgb>) -> Result<u32, End>)]
 pub(super) fn mono_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32, colors: Vec<sake_gdi32::surface::Rgb>) -> Result<u32, End> {
     sake_gdi32::device::insert_mono(&mut ctx.on::<Gdi>(), width, height, colors)
+}
+
+/// ビットマップ `source` の全体を、形 `grain` へ写した画素 ([`sake_gdi32::draw::copied_bitmap`])。
+///
+/// # 契約
+/// - 拒む: [`sake_gdi32::draw::copied_bitmap`] の拒むもの
+/// - 後: 画素。無いハンドルなら `None` @test(sake::guests iconmade::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+pub(super) fn copied_bitmap(ctx: &mut Ctx<'_, '_, User>, api: &'static str, source: Hgdi, grain: Grain) -> Result<Option<Copied>, End> {
+    sake_gdi32::draw::copied_bitmap(&mut ctx.on::<Gdi>(), api, source, grain)
 }
 
 /// システムのカーソルの色の面の写しのビットマップを gdi32 に作る (GetIconInfo)。

@@ -60,6 +60,33 @@ fn turns_match_the_measured_pictures() {
     }
 }
 
+/// Windows で測った 8 ビット未満の画素の向きの変換。行のバイトは 0x12, 0x34, 0x56, … と並ぶ。
+#[test]
+fn narrow_turns_match_windows() {
+    let mirrored = Turn::of_options(8);
+    let row = |format: Format, width: u32, source: &[u8]| mirrored.pixels(format, Size { width, height: 1 }, source);
+    let bytes = [0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0x01];
+    let nibbles: [(u32, &[u8]); 8] = [
+        (1, &[0x12]),
+        (2, &[0x12]),
+        (3, &[0x12, 0x14]),
+        (4, &[0x43, 0x21]),
+        (5, &[0x54, 0x32, 0x16]),
+        (6, &[0x65, 0x34, 0x21]),
+        (7, &[0x76, 0x34, 0x32, 0x18]),
+        (11, &[0xba, 0x98, 0x56, 0x54, 0x32, 0x1c]),
+    ];
+    for (width, expected) in nibbles {
+        assert_eq!(row(Format::Gray4, width, &bytes[..expected.len()]), expected, "{width}");
+    }
+    assert_eq!(row(Format::Gray2, 2, &[0x12]), [0x40]);
+    assert_eq!(row(Format::Gray2, 12, &[0x12, 0x34, 0x56]), [0x95, 0x1c, 0x84]);
+    assert_eq!(row(Format::BlackWhite, 9, &[0x12, 0x34]), [0x24, 0x00]);
+    // 上下反転は行の並びだけを変え、端数のビットも残る。
+    let flipped = Turn::of_options(16);
+    assert_eq!(flipped.pixels(Format::BlackWhite, Size { width: 2, height: 2 }, &[0x12, 0x34]), [0x34, 0x12]);
+}
+
 #[test]
 fn rows_copy_from_any_pixel() {
     let source = [0b1010_0101, 0b1100_0011, 0b0111_1000];

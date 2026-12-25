@@ -9,6 +9,8 @@ use crate::elf;
 /// プロセスを終わらせるシグナル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Signal {
+    /// 子が終わった (SIGCHLD)。
+    Child,
     /// 不正な命令。
     IllegalInstruction,
     /// ブレークポイントか単一ステップ。
@@ -87,6 +89,10 @@ pub enum Case {
     OpenFlags,
     /// 記述子への、扱わない命令 (`fcntl`)。
     DescriptorControl,
+    /// 扱わない形の `clone` (親を止めずにメモリを分け合う形、終わったときのシグナルが SIGCHLD でない形)。
+    Clone,
+    /// プロセスの組を指す `wait4` と、使った資源を受け取る `wait4`。
+    Wait,
     /// 相手がこのプロセスだけのパイプを、限りなく待つ。
     EndlessPipe,
     /// パイプへの書き込みのシグナルを、ゲストの関数が処理する。

@@ -200,7 +200,9 @@ impl Turn {
     /// 詰めた行の元の画素 `source` (大きさ `size`) の向きを変えて、詰めた行の画素にする。
     ///
     /// # 契約
-    /// - 後: 画素 (x, y) は元の [`Turn::source`] の画素。行の端数のビットは 0 @test(turns_match_the_measured_pictures)
+    /// - 後: 画素 (x, y) は元の [`Turn::source`] の画素 (下の 4 ビットの左右反転を除く) @test(turns_match_the_measured_pictures)
+    /// - 後: 8 ビット未満の画素を縦横そのまま返すとき、行は元のバイトのまま (端数のビットも残る)。左右反転は端数のビットを 0 にする @test(narrow_turns_match_windows)
+    /// - 後: 4 ビットの左右反転は端数のビットを元の行のまま残し、画素の組の数 (幅の半分) が奇数なら真ん中の組は元のバイトのまま @test(narrow_turns_match_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (足りない画素は 0)
     #[must_use]
@@ -212,12 +214,25 @@ impl Turn {
             32 => self.cells::<4>(size, source),
             48 => self.cells::<6>(size, source),
             64 => self.cells::<8>(size, source),
+            bits if !self.swap => self.lines(bits, size.width, source),
             bits => {
                 // 8 ビット未満の画素は、1 バイトずつに広げて向きを変え、詰め直す。
                 let turned = self.cells::<1>(size, &spread(bits, size.width, source));
                 pack(bits, self.size(size).width, &turned)
             }
         }
+    }
+
+    /// 8 ビット未満の画素の、縦横を入れ替えない向きの変換。Windows は行のバイトをそのまま写してから、左右反転を行の中で行う。
+    ///
+    /// # 契約
+    /// - 後: 行の数と行の長さは元と同じ @test(narrow_turns_match_windows)
+    ///
+    /// 篩型で絞らない: 幅とビット数はどの値でも
+    fn lines(self, bits: u8, width: u32, source: &[u8]) -> Vec<u8> {
+        let row = index(width).saturating_mul(usize::from(bits)).div_ceil(8).max(1);
+        let turned = |line: &[u8]| if self.across { mirrored_line(bits, width, line) } else { line.to_vec() };
+        if self.down { source.chunks(row).rev().flat_map(turned).collect() } else { source.chunks(row).flat_map(turned).collect() }
     }
 
     /// `N` バイトの画素の向きを変える。
@@ -242,6 +257,35 @@ impl Turn {
         }
         out
     }
+}
+
+/// 8 ビット未満の画素の 1 行の左右反転。
+///
+/// Windows の 4 ビットの反転は、端数の半分のバイトを元の行のまま残し、2 画素の組の数 (幅の半分) が奇数なら
+/// 真ん中の組を書き換えない。1 ビットと 2 ビットは端数のビットを 0 にする。
+///
+/// # 契約
+/// - 後: 長さは `line` と同じ @test(narrow_turns_match_windows)
+///
+/// 篩型で絞らない: 幅とビット数はどの値でも
+fn mirrored_line(bits: u8, width: u32, line: &[u8]) -> Vec<u8> {
+    let mut cells = spread(bits, width, line);
+    cells.reverse();
+    let mut out = pack(bits, width, &cells);
+    if bits == 4 {
+        if width % 2 == 1
+            && let (Some(last), Some(&old)) = (out.last_mut(), line.last())
+        {
+            *last |= old & 0x0f;
+        }
+        let pairs = index(width / 2);
+        if pairs % 2 == 1
+            && let (Some(middle), Some(&old)) = (out.get_mut(pairs / 2), line.get(pairs / 2))
+        {
+            *middle = old;
+        }
+    }
+    out
 }
 
 /// 番目は 32 ビット以上 (wasm32 と 64 ビットのホスト)。[`index`] は値を変えない。

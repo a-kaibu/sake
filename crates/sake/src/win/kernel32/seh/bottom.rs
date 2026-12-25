@@ -41,7 +41,8 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block) -> Result<(), End>)]
     pub(super) fn bottom(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block) -> Result<(), End> {
-        if self.own.kernel32.top_filter == 0 {
+        // x64 のプログラムの関数は x64 の呼び出し規約なので、32 ビットの配送からは呼ばず、[`Windows::terminate`] が例外の名前を持って止める。
+        if self.own.kernel32.top_filter == 0 || self.is_wide() {
             return self.final_unwind(env, thread, at, block);
         }
         let mut block = block;

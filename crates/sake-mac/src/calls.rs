@@ -1,17 +1,18 @@
 //! x86-64 の macOS のシステムコール: RAX の上の 8 ビットが種類 (2 が BSD)、下の 24 ビットが番号、引数は RDI・RSI・RDX・R10・R8・R9。
 //! 成功なら CF が 0 で答えは RAX と RDX、失敗なら CF が 1 で RAX が errno になる。
 
-use sake_core::host::{Console, Stream};
+use sake_core::host::{Clock, Console, Stream, WallClock};
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
-use sake_files::{Access, Create, Failure, Files, LastLink, Open, Path, Refusal, Kind, Replace, Shown, Status, Whence};
+use sake_files::{Access, Create, Failure, Files, LastLink, Open, Path, Refusal, Kind, Replace, Shown, Status, Time, Touch, Whence};
 use sake_guestmem::region::Region;
 use sake_process::abort::Abort;
 use sake_x64::{Cpu, Reg};
 
 use crate::end::{Case, End, Unsupported, state};
 use crate::mman::{self, ProcessMemory, Request, room};
+use crate::stat;
 
 /// BSD のシステムコールの種類。
 const BSD: u32 = 2 << 24;
@@ -235,7 +236,7 @@ pub struct Service<'a, R, S, H> {
     pub host: &'a mut H,
 }
 
-impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
+impl<R: Region, S: Store, H: Clock + Console> Service<'_, R, S, H> {
     /// `cpu` の求めるシステムコールを処理し、答えを書く。
     ///
     /// # 契約
@@ -262,6 +263,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
             let [code, ..] = arguments[0].to_le_bytes();
             return Ok(Outcome::Exit(code));
         }
+        self.files.set_now(stamp(self.host.wall()));
         self.memory.settle(self.files)?;
         let answer = self.answer(number, arguments);
         // (断られても、途中まで書いたことがある)
@@ -332,6 +334,17 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
             199 => self.seek(int(a), b.cast_signed(), int(c)),
             200 => self.named(a, |files, path| files.resize(path, b.cast_signed())),
             201 => Ok(self.files.resize_open(int(a), b.cast_signed()).map(|()| DONE)?),
+            138 => {
+                let touch = self.wanted(b)?;
+                self.named(a, |files, path| files.touch(path, true, touch))
+            }
+            139 => {
+                let touch = self.wanted(b)?;
+                Ok(self.files.touch_open(int(a), touch).map(|()| DONE)?)
+            }
+            338 => self.stat(a, b, true),
+            339 => self.stat_open(int(a), b),
+            340 => self.stat(a, b, false),
             344 => self.entries(int(a), b, c, d),
             _ => Err(Stop::End(End::Unsupported(Unsupported::Call(number.saturating_add(BSD))))),
         }
@@ -398,6 +411,53 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
             self.give(at.wrapping_add(size).wrapping_sub(4), &u32::from(end).to_le_bytes())?;
         }
         Ok(answer)
+    }
+
+    /// stat64(2) と lstat64(2): `name` の指すものを `at` へ書く。
+    #[flux_rs::spec(fn(&mut Self, u64, u64, bool) -> Result<(u64, u64), Stop>)]
+    fn stat(&mut self, name: u64, at: u64, follow: bool) -> Answer {
+        let path = self.text(name)?;
+        let stat = self.files.stat(Path::here(&path), follow)?;
+        self.put(at, stat::node(stat))
+    }
+
+    /// fstat64(2)。
+    #[flux_rs::spec(fn(&mut Self, i32, u64) -> Result<(u64, u64), Stop>)]
+    fn stat_open(&mut self, fd: i32, at: u64) -> Answer {
+        // (時刻を先に見る: 残していない読んだ時刻が、ここで残る)
+        let times = self.files.times_open(fd)?;
+        let shown = self.files.stat_open(fd)?;
+        let identity = self.files.identity();
+        let data = match shown {
+            Shown::Node(seen) => stat::node(seen),
+            Shown::Pipe { .. } | Shown::Outside(_) => stat::pipe(shown, times, (identity.user, identity.group)),
+        };
+        self.put(at, data)
+    }
+
+    /// `struct stat` を `at` へ書く。
+    #[flux_rs::spec(fn(&mut Self, u64, Option<Vec<u8>>) -> Result<(u64, u64), Stop>)]
+    fn put(&mut self, at: u64, data: Option<Vec<u8>>) -> Answer {
+        let data = data.ok_or(Stop::End(state("struct stat に入らない数がある")))?;
+        if self.memory.copy_out(self.files, at, &data)? < data.len() {
+            return Err(Stop::Errno(BAD_ADDRESS));
+        }
+        Ok(DONE)
+    }
+
+    /// `utimes` の頼む時刻。番地が 0 なら、二つとも今。
+    #[flux_rs::spec(fn(&mut Self, u64) -> Result<Touch, Stop>)]
+    fn wanted(&mut self, at: u64) -> Result<Touch, Stop> {
+        if at == 0 {
+            return Ok(Touch::NOW);
+        }
+        let mut timevals = [[0; 16]; 2];
+        for (timeval, step) in timevals.iter_mut().zip([0, 16]) {
+            if self.memory.copy_in(self.files, at.wrapping_add(step), timeval)? < timeval.len() {
+                return Err(Stop::Errno(BAD_ADDRESS));
+            }
+        }
+        Ok(stat::touch(timevals))
     }
 
     /// `data` をゲストの `at` へ書き、長さを答える。
@@ -554,4 +614,15 @@ fn length(count: u64) -> Result<usize, Stop> {
         Ok(size) if count <= TRANSFER_MAX => Ok(size),
         Ok(_) | Err(_) => Err(Refusal::Invalid.into()),
     }
+}
+
+/// ファイルに残す、壁時計の時刻 (APFS は細かい時刻を残す)。
+///
+/// # 契約
+/// - 後: 1970 年 1 月 1 日 0 時 (UTC) からの時刻。それより前なら 0 @test(sake-mac::calls calls::stat_and_times_reach_the_guest)
+///
+/// 篩型で絞らない: どの時刻でも
+pub(crate) const fn stamp(wall: WallClock) -> Time {
+    let ticks = wall.utc.saturating_sub(WallClock::EPOCH_1970);
+    Time { seconds: (ticks / 10_000_000).cast_signed(), nanos: low32((ticks % 10_000_000).wrapping_mul(100)) }
 }

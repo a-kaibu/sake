@@ -9,6 +9,7 @@ mod common;
 mod macos {
     use kome::{Duration, Limits};
     use proptest::prelude::*;
+    use sake_files::Time;
     use sake_core::exec::{Reference, WideExecutor};
     use sake_host_fake::{Behavior, FakeHost};
     use sake_jit::WideJit;
@@ -232,7 +233,10 @@ mod macos {
             for limits in [Limits::DEFAULT.with_mappings(count), Limits::DEFAULT.with_backings(count)] {
                 let options = Options { step_limit: 1000, limits, slide: 0 };
                 ends.push(run::run(&mut host, &mut Reference, &mut files, &file, CONTENTS, options).end);
-                assert_eq!(files, before);
+                // (終わりまで動いた実行は、ファイルの時刻の時計を進めている)
+                let mut seen = files.clone();
+                seen.set_now(Time::default());
+                assert_eq!(seen, before);
             }
         }
         assert!(ends.iter().all(|end| matches!(end, End::Aborted(Abort::Limit(_)) | End::Exited(0))), "{ends:?}");

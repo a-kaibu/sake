@@ -5,6 +5,7 @@ sake::cases! {
     WindowscodecsCase {
         NotWicObject = "このインターフェイスの WIC の物でないポインタ",
         ForeignSource = "ゲストが自分で作った IWICBitmapSource",
+        ForeignInterface = "ゲストが自分で作った源が、IWICBitmapSource のほかに答えるインターフェイス",
         UnmeasuredInterface = "答えるか測っていない IID",
         UnmeasuredFormat = "WIC が知っているが、画素の並びを測っていない形式",
         FloatScaler = "答えが単精度の小数の形式になる大きさの変換 (16 ビットの灰色と 64 ビットの色の Fant)",
