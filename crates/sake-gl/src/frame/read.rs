@@ -6,7 +6,7 @@ use core::ops::Range;
 use crate::format::Depth;
 use crate::frame::cells::largest;
 use crate::frame::{Frame, depth_value, indexed, read_plane};
-use crate::image::{Element, Image, Packing, Part, put_word};
+use crate::image::{PixelFormat, Element, Image, Packing, Part, put_word};
 use crate::names::Side;
 use crate::number::{index_word, narrow, word};
 use crate::pixel::{ScaleBias, Store};
@@ -76,6 +76,8 @@ impl Reader<'_> {
                 let mut slots = out.chunks_exact_mut(element.bytes());
                 for place in places {
                     let color = if parts.iter().any(|part| part.is_color()) { self.color(place) } else { [0.0; 4] };
+                    // GDI Generic は BGRA で読むと、面のアルファを見ずに 1 を返す。
+                    let color = if image.format == PixelFormat::Bgra { let [red, green, blue, _] = color; [red, green, blue, 1.0] } else { color };
                     for (part, slot) in parts.iter().zip(&mut slots) {
                         put_word(slot, self.element(place, color, *part, element), store.swap);
                     }
