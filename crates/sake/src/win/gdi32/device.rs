@@ -111,28 +111,38 @@ pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<R
     }
 }
 
-/// 白黒のビットマップへ塗るブラシの色の網かけ (装置の座標の x + y が偶数の画素と奇数の画素の色)。
+/// 白黒のビットマップへ塗る単色のブラシの、装置の座標に据えた 8x8 の白と黒 (行ごとの並び)。
+///
+/// 輝度は (赤×77 + 緑×151 + 青×28) / 256 の切り捨てで、画素 (x, y) は輝度が 4×`BAYER[y][x]` + 3 以上なら白
+/// (Windows 実機 guest/devbitmap.golden の sm の列)。
 ///
 /// # 契約
-/// - 拒む: 灰色でない色と、黒・白・0x7F7F7F・0x808080 でない灰色は `Unsupported`
-/// - 後: 黒と白はその色の一色。0x7F7F7F と 0x808080 は偶数が白、奇数が黒の市松 (guest/devbitmap.golden の mono.blt.gray・mono.blt.dark) @test(sake::guests devbitmap::the_default_host_matches_windows)
+/// - 後: 上の通り @test(sake::guests devbitmap::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 整数を受け取らず返さない
-pub(super) fn mono_brush(api: &'static str, color: Rgb) -> Result<[Rgb; 2], End> {
-    if color.red != color.green || color.green != color.blue {
-        return Err(unsupported(api, Gdi32Case::NonGrayBrushToMono));
+/// 篩型で絞らない: 色はどの値でも (明るさを敷居と比べるだけ)
+pub(super) fn mono_brush(color: Rgb) -> [Rgb; 64] {
+    let weighed = |part: u8, weight: u32| u32::from(part).wrapping_mul(weight);
+    let light = weighed(color.red, 77).wrapping_add(weighed(color.green, 151)).wrapping_add(weighed(color.blue, 28)) / 256;
+    let mut cells = [BLACK; 64];
+    for (cell, threshold) in cells.iter_mut().zip(BAYER.as_flattened()) {
+        if light >= u32::from(*threshold).wrapping_mul(4).wrapping_add(3) {
+            *cell = WHITE;
+        }
     }
-    match color.red {
-        0 => Ok([BLACK, BLACK]),
-        0xFF => Ok([WHITE, WHITE]),
-        MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),
-        _ => Err(unsupported(api, Gdi32Case::UnmeasuredGrayBrushToMono)),
-    }
+    cells
 }
 
-/// 白黒のビットマップへ市松の網かけで塗る、測った灰色のブラシの明るさ。
-const MONO_CHECKER_DARK: u8 = 0x7F;
-const MONO_CHECKER_LIGHT: u8 = 0x80;
+/// 単色のブラシを白黒にする 8x8 の敷居の並び。
+const BAYER: [[u8; 8]; 8] = [
+    [0, 32, 8, 40, 2, 34, 10, 42],
+    [48, 16, 56, 24, 50, 18, 58, 26],
+    [12, 44, 4, 36, 14, 46, 6, 38],
+    [60, 28, 52, 20, 62, 30, 54, 22],
+    [3, 35, 11, 43, 1, 33, 9, 41],
+    [51, 19, 59, 27, 49, 17, 57, 25],
+    [15, 47, 7, 39, 13, 45, 5, 37],
+    [63, 31, 55, 23, 61, 29, 53, 21],
+];
 
 /// 画素を読むときは指定の形式へ走査線を写し、行数を返す。照会時はビット数が 0 なら見出し (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS なら見出しに続く赤・緑・青のマスクを書く。最後のエラーは変えず、求めた行の数をビットマップの高さまでに切って返す。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Hbitmap, Number, Number, Va, Va, Number)) -> Result<Reply, End>)]
