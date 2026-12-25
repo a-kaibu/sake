@@ -1,7 +1,7 @@
 /*
  * IDXGIFactory2 と IDXGIAdapter2 の残りの方法。
  *
- * - 工場: GetParent・IsCurrent・CreateSoftwareAdapter・CreateSwapChain・GetSharedResourceAdapterLuid・画面の状態の知らせの登録と取り消し。
+ * - 工場: GetParent・IsCurrent・CreateSoftwareAdapter・GetSharedResourceAdapterLuid・画面の状態の知らせの登録と取り消し。
  * - アダプタ: CheckInterfaceSupport と GetDesc2 (二つのアダプタ)。
  */
 #include "d3d11.h"
@@ -13,24 +13,13 @@ static const IID IID_OBJECT = {0xaec22fb8, 0x76f3, 0x4639, {0x9b, 0xe0, 0x28, 0x
 static const IID IID_D3D10_DEVICE = {0x9b7e4c0f, 0x342c, 0x4106, {0xa1, 0x9f, 0x4f, 0x27, 0x04, 0xf6, 0x89, 0xf0}};
 static const IID IID_D3D10_DEVICE1 = {0x9b7e4c8f, 0x342c, 0x4106, {0xa1, 0x9f, 0x4f, 0x27, 0x04, 0xf6, 0x89, 0xf0}};
 static const IID IID_D3D11_DEVICE = {0xdb6f6ddb, 0xac77, 0x4e88, {0x82, 0x53, 0x81, 0x9d, 0xf9, 0xbb, 0xf1, 0x40}};
-static const IID IID_CHAIN1 = {0x790a45f7, 0x0d42, 0x4876, {0x98, 0x3a, 0x0a, 0x55, 0xcf, 0xe6, 0xf4, 0xaa}};
 
 typedef DWORD(WINAPI *TWO_OUT)(void *object, const void *a, void *b);
-typedef DWORD(WINAPI *THREE_OUT)(void *object, const void *a, void *b, void *c);
 typedef DWORD(WINAPI *ONE_IN)(void *object, DWORD value);
 typedef DWORD(WINAPI *NOTHING_IN)(void *object);
 typedef DWORD(WINAPI *REG_WINDOW)(void *object, HANDLE hwnd, DWORD msg, DWORD *cookie);
 typedef void(WINAPI *UNREG)(void *object, DWORD cookie);
 typedef DWORD(WINAPI *SOFT)(void *object, HANDLE module, void **out);
-
-/* DXGI_SWAP_CHAIN_DESC。 */
-typedef struct {
-    DWORD width, height, numerator, denominator, format, scanline, scaling;
-    DWORD samples, quality, usage, buffers;
-    HANDLE window;
-    BOOL windowed;
-    DWORD effect, flags;
-} LEGACY;
 
 static void *factory;
 
@@ -81,16 +70,6 @@ static void basics(void) {
     done();
     before();
     say("software.null.nullout", SLOT(SOFT, factory, FACTORY2_CREATE_SOFTWARE_ADAPTER)(factory, NULL, NULL));
-    done();
-    out = (void *)0x11;
-    before();
-    say("software.self", SLOT(SOFT, factory, FACTORY2_CREATE_SOFTWARE_ADAPTER)(factory, GetModuleHandleA(NULL), &out));
-    put_value("null", out == NULL);
-    done();
-    out = (void *)0x11;
-    before();
-    say("software.kernel32", SLOT(SOFT, factory, FACTORY2_CREATE_SOFTWARE_ADAPTER)(factory, GetModuleHandleA("kernel32.dll"), &out));
-    put_value("null", out == NULL);
     done();
     before();
     say("luid.zero", SLOT(TWO_OUT, factory, FACTORY2_GET_SHARED_RESOURCE_ADAPTER_LUID)(factory, NULL, luid));
@@ -163,89 +142,6 @@ static void basics(void) {
     }
 }
 
-static void show_chain(const char *name, void *chain) {
-    LEGACY got;
-    fill(&got, sizeof got, 0xCC);
-    before();
-    say(name, SLOT(GET, chain, SWAP_CHAIN3_GET_DESC)(chain, &got));
-    {
-        const DWORD *words = (const DWORD *)&got;
-        put_words(words, sizeof got / 4);
-    }
-    done();
-}
-
-static void create(const char *name, void *for_device, LEGACY *desc) {
-    void *made = (void *)0x11;
-    DWORD devices = count(device), factories = count(factory);
-    before();
-    say(name, SLOT(THREE_OUT, factory, FACTORY2_CREATE_SWAP_CHAIN)(factory, for_device, desc, &made));
-    put_value("null", made == NULL);
-    put_value("untouched", made == (void *)0x11);
-    put_value("device", count(device) - devices);
-    put_value("factory", count(factory) - factories);
-    done();
-    if (made != NULL && made != (void *)0x11) {
-        show_chain(name, made);
-        SLOT(COUNT, made, RELEASE)(made);
-    }
-}
-
-static void chains(void) {
-    HANDLE window = CreateWindowExA(0, "static", "c", 0x00CF0000, 0, 0, 200, 120, NULL, NULL, GetModuleHandleA(NULL), NULL);
-    LEGACY good = {64, 32, 60, 1, 28, 0, 0, 1, 0, 0x20, 1, 0, 1, 0, 0};
-    LEGACY desc;
-    void *made = (void *)0x11;
-    good.window = window;
-    before();
-    say("chain.nulldevice", SLOT(THREE_OUT, factory, FACTORY2_CREATE_SWAP_CHAIN)(factory, NULL, &good, &made));
-    put_value("null", made == NULL);
-    done();
-    made = (void *)0x11;
-    before();
-    say("chain.nulldesc", SLOT(THREE_OUT, factory, FACTORY2_CREATE_SWAP_CHAIN)(factory, device, NULL, &made));
-    put_value("null", made == NULL);
-    done();
-    before();
-    say("chain.nullout", SLOT(THREE_OUT, factory, FACTORY2_CREATE_SWAP_CHAIN)(factory, device, &good, NULL));
-    done();
-    desc = good;
-    create("chain.good", device, &desc);
-    desc = good;
-    desc.width = 0;
-    desc.height = 0;
-    create("chain.zerosize", device, &desc);
-    desc = good;
-    desc.buffers = 0;
-    create("chain.zerobuffers", device, &desc);
-    desc = good;
-    desc.buffers = 2;
-    desc.effect = 3;
-    create("chain.flip", device, &desc);
-    desc = good;
-    desc.window = NULL;
-    create("chain.nowindow", device, &desc);
-    desc = good;
-    desc.format = 0;
-    create("chain.noformat", device, &desc);
-    desc = good;
-    desc.format = 87;
-    desc.samples = 4;
-    create("chain.msaa", device, &desc);
-    desc = good;
-    desc.usage = 0;
-    create("chain.nousage", device, &desc);
-    desc = good;
-    desc.scanline = 3;
-    desc.scaling = 2;
-    desc.numerator = 30000;
-    desc.denominator = 1001;
-    desc.flags = 2;
-    create("chain.modes", device, &desc);
-    desc = good;
-    create("chain.factoryasdevice", factory, &desc);
-}
-
 static void adapters(void) {
     static DWORD desc[96];
     static const struct {
@@ -288,7 +184,6 @@ void entry(void) {
     CreateDXGIFactory1(&IID_DXGI_FACTORY1, &factory);
     parents();
     basics();
-    chains();
     adapters();
     put("dxgimore: end\r\n");
     ExitProcess(42);

@@ -72,6 +72,17 @@ pub const fn early_answer(data: u32, room: u32, len: u32) -> Option<u32> {
     }
 }
 
+/// 状態のブロックの覆う状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Scope {
+    /// D3DSTATEBLOCKTYPE の種類。
+    #[save(1)]
+    Kind(#[save(1)] u32),
+    /// 記録で触った状態。
+    #[save(2)]
+    Recorded,
+}
+
 /// 検査の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answer {

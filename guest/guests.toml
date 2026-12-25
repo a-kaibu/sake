@@ -1402,6 +1402,11 @@ about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
 golden = true
 
 [[guest]]
+name = "regget"
+about = "レジストリの値を型を絞って読むゲスト (`guest/regget.c`)。"
+golden = true
+
+[[guest]]
 name = "reginfo"
 about = "レジストリのキーの情報と既定の値のゲスト (`guest/reginfo.c`)。"
 golden = true
@@ -5231,6 +5236,12 @@ codepage = 1252
 [[guest]]
 name = "lonebyte"
 about = "932 の一つだけのバイトの並べ方を問うゲスト (`guest/lonebyte.c`、体験版 2061)。"
+codepage = 1252
+
+[[guest]]
+name = "dcclip"
+about = "子より先に取った親の DC の描ける範囲のゲスト (`guest/dcclip.c`、16 ビットの SkiFree)。"
+golden = true
 codepage = 1252
 
 [[guest]]
@@ -9627,5 +9638,11 @@ codepage = 1252
 [[guest]]
 name = "crtmbs"
 about = "msvcrt の多バイトと 16 ビットの文字の変換のゲスト (`guest/crtmbs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtctypel"
+about = "msvcrt の文字の種類と大文字小文字の _l の関数のゲスト (`guest/crtctypel.c`)。"
 golden = true
 codepage = 1252

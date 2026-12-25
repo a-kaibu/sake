@@ -1,10 +1,10 @@
 //! 頂点と番号の並びからの描画: DrawPrimitive・DrawIndexedPrimitive と、それぞれの UP。
 
 use sake::win::args::{ComObject, D3dFormat, DataLength, Index, ValueType};
-use super::device::SOFTWARE_VERTICES;
 use super::image::{Image, Place, Shape as Form, Spot, load, store};
 use super::pipeline::{colors, pipeline, stages_on};
 use super::state::{Key, set_value};
+use sake_d3d9_core::d3d8::state::SOFTWARE_VERTICES;
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
 use sake::guest::{Va, host_len};

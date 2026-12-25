@@ -1,3 +1,6 @@
+/*
+ * IDXGIFactory2 の画面の状態の知らせ (窓とイベントの登録・取り消し・知らせ方) と、IDXGIDevice の資源の手放しと取り戻しの組み合わせ。
+ */
 #include "d3d11.h"
 
 IMPORT HANDLE WINAPI CreateWindowExA(DWORD ex, const char *cls, const char *title, DWORD style, int x, int y, int w, int h, HANDLE parent, HANDLE menu, HANDLE instance, void *param);
@@ -185,8 +188,10 @@ static void offers(void) {
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     open_device();
+    status();
     messages();
+    offers();
     surfaces();
-    put("dxgiextra: end\r\n");
+    put("dxginotify: end\r\n");
     ExitProcess(42);
 }
