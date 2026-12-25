@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use kome::{Interruptible, ObjectId, ProcessId, SignalOp, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
 use super::Pipes;
-use super::link::Stage;
+use sake_kernel32_core::pipe::link::Stage;
 use super::named::read;
 use super::names::{Waited, waited};
 use crate::guest::Va;

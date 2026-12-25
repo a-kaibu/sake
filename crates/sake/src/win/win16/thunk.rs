@@ -126,7 +126,7 @@ pub(super) fn back(win: &mut Windows, env: &mut Env<'_>, api: &'static Api16, an
         Outcome::Plain => Ok(returned.value),
         Outcome::Handle => win.narrow_handle(returned.value).map(u32::from),
         Outcome::Frees(at) => {
-            if returned.value != 0 { win.forget_handle(returned.keep.get(at).copied().unwrap_or(0))?; }
+            if returned.value != 0 { win.forget_handle(*returned.keep.get(at).ok_or(state("消したハンドルの引数"))?)?; }
             Ok(returned.value)
         }
     }

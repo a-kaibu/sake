@@ -586,6 +586,7 @@ dependencies = [
  "sake-host-fake",
  "sake-isa",
  "sake-jit",
+ "sake-kernel32-core",
  "sake-mem",
  "sake-meter",
  "sake-num",
@@ -1006,6 +1007,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "libm",
+ "proptest",
  "sake-save",
 ]
 
@@ -1123,6 +1125,15 @@ dependencies = [
  "sake-wasm",
  "sake-wasmi",
  "sake-windows",
+]
+
+[[package]]
+name = "sake-kernel32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-save",
 ]
 
 [[package]]

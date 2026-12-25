@@ -1,7 +1,10 @@
 //! comctl32 の、ゲストにも実行にも触れない計算。
 
+pub mod flat;
+pub mod init;
 pub mod layout;
 pub mod pixels;
+pub mod sheet;
 pub mod stream;
 
 #[cfg(flux)]

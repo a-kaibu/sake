@@ -35,12 +35,11 @@ use crate::win::{Pending, Reply, state};
 
 pub mod control;
 pub mod later;
-pub mod link;
 pub mod named;
 pub mod names;
 pub mod waits;
 use self::later::{After, Lamp, Later};
-use self::link::{Done, Link, Mode, Side, Stage, Ticket, Work};
+use sake_kernel32_core::pipe::link::{Done, Link, Mode, Side, Stage, Ticket, Work};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
@@ -491,10 +490,10 @@ impl Pipes {
     /// 端 `end` の呼び出し `work` を頼む。
     ///
     /// # 契約
-    /// - 後: つながっていれば頼み (答えは [`advance`] が渡す)、サーバーが切った端なら [`link::cut`] の答えを返す @test(sake::guests npstate::the_default_host_matches_windows)
+    /// - 後: つながっていれば頼み (答えは [`advance`] が渡す)、サーバーが切った端なら [`sake_kernel32_core::pipe::link::cut`] の答えを返す @test(sake::guests npstate::the_default_host_matches_windows)
     /// - 変える: self
     fn ask(&mut self, end: EndKey, asker: Asker, work: Work) -> Asking {
-        let Some((key, side, _)) = self.joined(end) else { return Asking::Cut(link::cut(&work)) };
+        let Some((key, side, _)) = self.joined(end) else { return Asking::Cut(sake_kernel32_core::pipe::link::cut(&work)) };
         let ticket = Ticket(self.ticket);
         self.ticket = self.ticket.wrapping_add(1);
         self.askers.insert(ticket, asker);

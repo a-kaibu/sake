@@ -2,7 +2,7 @@
 
 use super::{kind, mode_of, way};
 use crate::win::kernel32::pipe::Family;
-use crate::win::kernel32::pipe::link::Side;
+use sake_kernel32_core::pipe::link::Side;
 
 /// 読み方と待ち方のビットは 0 から 3 だけで、設定にして戻すと同じになる。作りのビットは、端・区切り・計算機の三つだけで決まる。
 #[kani::proof]

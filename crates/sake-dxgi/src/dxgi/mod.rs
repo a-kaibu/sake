@@ -17,7 +17,7 @@ mod modes;
 #[cfg(kani)]
 mod proofs;
 pub(crate) mod status;
-mod swap;
+pub(crate) mod swap;
 mod work;
 pub mod vtables;
 
@@ -30,6 +30,9 @@ pub struct Dxgi {
     /// 消えたオブジェクトに付いていた、まだ手放していないゲストのオブジェクト。
     #[save(2)]
     farewells: Vec<u32>,
+    /// 順に入れ替える出し方の鎖を作ったことがあるか。
+    #[save(3, absent = false)]
+    pub(crate) flipped: bool,
 }
 
 pub(crate) use self::adapter::SOFTWARE as SOFTWARE_ADAPTER;
