@@ -19,8 +19,10 @@ pub struct Uxtheme {
     buffered: buffered::Buffered,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Uxtheme`] の [`crate::win::api::Dll::tables`])。win/uxtheme/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 3] = [
+crate::win::leaf::leaf!(Uxtheme, Uxtheme);
+
+/// この DLL の関数の表。win/uxtheme/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 3] = [
     &button::APIS,
     &buffered::APIS,
     &themes::APIS,

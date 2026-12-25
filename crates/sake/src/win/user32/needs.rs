@@ -376,7 +376,7 @@ pub(super) fn packed_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<User>, crate::win::api::Dll, &str) -> Result<u32, End>)]
 pub(super) fn api_gate(ctx: &mut Ctx<'_, '_, User>, dll: crate::win::api::Dll, name: &str) -> Result<u32, End> {
-    let spec = crate::win::api::find(dll, name).ok_or(crate::win::state("表に無いシステムのクラスの手続き"))?;
+    let spec = ctx.core().leaves.find(dll, name).ok_or(crate::win::state("表に無いシステムのクラスの手続き"))?;
     let (win, _) = ctx.whole();
     win.gate_address(crate::win::GateTarget::Api(spec)).ok_or(crate::win::state("境界の入口が尽きた"))
 }

@@ -109,7 +109,7 @@ mod tests {
         for line in lines {
             let wide = row(line).unwrap_or_else(|| panic!("{line}"));
             let symbol = Symbol::Name(wide.name.to_owned());
-            assert!(crate::win::userland::in_guest(wide.module, &symbol) || Dll::named(wide.module).and_then(|dll| dll.find_symbol(&symbol)).is_some(), "{line}: 32 ビットの実装が無い");
+            assert!(crate::win::userland::in_guest(wide.module, &symbol) || Dll::named(wide.module).and_then(|dll| crate::leaves::SHELF.find_symbol(dll, &symbol)).is_some(), "{line}: 32 ビットの実装が無い");
             assert!(wide.function.answer.is_none() || sake_win64::call::answer(wide.function.answer, 0, 0).is_some(), "{line}: 写せない答え");
             let mut writes = false;
             for (at, param) in wide.function.params.iter().enumerate() {

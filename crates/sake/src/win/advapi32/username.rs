@@ -9,7 +9,8 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::{Core, Reply, Windows};
 use crate::win::api::{Api, FALSE, TRUE, api};
-use crate::win::ctx::{Ctx, DllState, SetsLastError};
+use crate::win::ctx::{Ctx, DllState, SetsLastError, Within};
+use crate::win::leaf::Loans;
 use crate::win::error::WinError;
 
 /// 利用者の関数の状態。最後のエラーを書くので、書かないレジストリ ([`crate::win::advapi32::Advapi32`]) と型を分ける。
@@ -17,11 +18,19 @@ use crate::win::error::WinError;
 pub struct Account;
 
 impl DllState for Account {
-    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
+    type Lent = Within;
+
+    type Side = Within;
+
+    fn lend<'l>(_: &'l mut Loans<'_>, _: kome::ProcessId) -> Option<(&'l mut Within, &'l mut Within)> {
+        Some((&mut [], &mut []))
+    }
+
+    fn split<'a>(win: &'a mut Windows, _: &'a mut Within) -> (&'a mut Self, &'a mut Core) {
         (&mut win.shared.advapi32.account, &mut win.core)
     }
 
-    fn of(win: &Windows) -> &Self {
+    fn of<'a>(win: &'a Windows, _: &'a Within) -> &'a Self {
         &win.shared.advapi32.account
     }
 }

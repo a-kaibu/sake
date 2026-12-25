@@ -22,7 +22,7 @@ pub struct Shell32 {
     pub(in crate::win) lookups: folder::Lookups,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Shell32`] の [`crate::win::api::Dll::tables`])。win/shell32/ の下の `static APIS` を全て並べる。
+/// この DLL の関数の表。win/shell32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 10] = [
     &argv::APIS,
     &malloc::APIS,

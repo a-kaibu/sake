@@ -74,7 +74,7 @@ fn every_table_function_is_exported_by_windows() -> Result<(), String> {
     }
     for &dll in Dll::ALL {
         let Some(names) = by_dll.get(&format!("{}.dll", dll.name())) else { continue };
-        for table in dll.tables() {
+        for table in sake::leaves::SHELF.tables(dll) {
             for api in *table {
                 // 名前の無い序数の関数の名前は、互換層の中だけのもの (序数は crates/sake/tests/ordinals.rs が確かめる)。
                 let nameless = ORDINALS.iter().any(|(owner, _, name)| *owner == dll && *name == api.name);

@@ -630,9 +630,10 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hinstance,
         return Ok(Reply::Return(addr));
     }
     let symbol = named_ordinal(&stem, symbol);
+    let leaves = ctx.core().leaves;
     let (found, text, unmeasured) = match &symbol {
-        Symbol::Name(text) => (table_symbol(&stem, text), text.clone(), unsupported(API, Kernel32Case::ExportsUnmeasured)),
-        Symbol::Ordinal(ordinal) => (nameless_symbol(&stem, *ordinal), format!("#{ordinal}"), unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),
+        Symbol::Name(text) => (table_symbol(leaves, &stem, text), text.clone(), unsupported(API, Kernel32Case::ExportsUnmeasured)),
+        Symbol::Ordinal(ordinal) => (nameless_symbol(leaves, &stem, *ordinal), format!("#{ordinal}"), unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),
     };
     let target = match found {
         Lookup::Api(spec) => GateTarget::Api(spec),
@@ -667,11 +668,11 @@ enum Lookup<S> {
 /// # 契約
 /// - 後: Windows が export し互換層の表に在れば `Api`、互換層に無ければ `Missing`、Windows が export しなければ `Absent`、
 ///   export を測っていない DLL は `Unmeasured` @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
-fn table_symbol(stem: &str, name: &str) -> Lookup<&'static Api> {
+fn table_symbol(leaves: Shelf, stem: &str, name: &str) -> Lookup<&'static Api> {
     let symbol = Symbol::Name(name.to_owned());
     let own = crate::win::api::Dll::named(stem);
     let served = if stem == "kernelbase" { Some(crate::win::api::Dll::Kernel32) } else { own };
-    let spec = served.and_then(|dll| dll.find_symbol(&symbol));
+    let spec = served.and_then(|dll| leaves.find_symbol(dll, &symbol));
     // sake の DLL は Windows に無く、互換層の表がそのまま export。
     let exported = match own {
         Some(crate::win::api::Dll::Sake) => Some(spec.is_some()),
@@ -782,6 +783,7 @@ mod absent;
 mod routes;
 use self::routes::{First, first_load, measured_flags, route_of};
 use self::ordinal::{named_ordinal, nameless_symbol};
+use crate::win::leaf::Shelf;
 mod fullname;
 
 #[cfg(kani)]

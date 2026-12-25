@@ -65,7 +65,7 @@ impl Windows {
             match arg {
                 Arg::Value(value) => values.push(u64::from(*value)),
                 Arg::Pointer(value) => values.push(*value),
-                Arg::Frame(_) => {}
+                Arg::Frame(_) | Arg::Cleared { .. } => {}
                 Arg::Block(_) | Arg::Linked { .. } => return Err(state("x64 の手続きへ渡す中身の形")),
             }
         }

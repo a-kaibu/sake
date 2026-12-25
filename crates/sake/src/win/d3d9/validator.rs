@@ -10,6 +10,7 @@
 //! - 検査をやめる誤りの後の命令は報告無しの E_FAIL で、End の後の Begin も「順が違う」と報告して E_FAIL を返す
 //!   (guest/d3d9rule.golden の stuck)。
 
+use crate::win::series::{self, OnZero};
 use crate::win::args::{ComObject, DataLength, Flags, Number, Param};
 use super::code::{Fault, Place, Program, Step, Version, version};
 use super::object::{Kind, new_object};
@@ -19,7 +20,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
-use crate::win::callback::{Arg, Callback, Then};
+use crate::win::callback::Arg;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
 
@@ -131,7 +132,7 @@ impl Validator {
             text.push(0);
             vec![Arg::Value(report.place.0), Arg::Value(report.place.1), Arg::Value(report.flags), Arg::Value(report.id), Arg::Block(text), Arg::Value(self.context)]
         });
-        reported(self.report, calls.collect(), value)
+        series::each(Va::new(self.report), calls.collect(), OnZero::Continue, value)
     }
 
     /// Begin の答えと次の段階。
@@ -243,21 +244,6 @@ impl Validator {
             }
         }
     }
-}
-
-/// 残りの報告 `rest` の最初を報告の関数 `target` へ渡し、尽きれば `value` を返す。報告の関数の戻り値は見ない。
-///
-/// # 契約
-/// - 後: 残りが無ければ `value`、あれば最初の引数で呼び、続きは残り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (渡すだけ)
-pub(in crate::win) fn reported(target: u32, mut rest: Vec<Vec<Arg>>, value: u32) -> Reply {
-    if rest.is_empty() {
-        return Reply::Return(value);
-    }
-    let args = rest.remove(0);
-    let then = if rest.is_empty() { Then::Value(value) } else { Then::Reports { target, rest, value } };
-    Reply::Call(Callback { target, args, then })
 }
 
 /// Direct3DShaderValidatorCreate9。

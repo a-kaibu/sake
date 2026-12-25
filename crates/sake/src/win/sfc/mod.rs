@@ -9,8 +9,10 @@ pub(super) mod protect;
 #[derive(Debug, Default)]
 pub struct Sfc;
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Sfc`] の [`crate::win::api::Dll::tables`])。win/sfc/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+crate::win::leaf::leaf!(Sfc, Sfc);
+
+/// この DLL の関数の表。win/sfc/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 1] = [
     &protect::APIS,
 ];
 

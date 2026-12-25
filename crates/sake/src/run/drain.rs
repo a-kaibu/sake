@@ -37,13 +37,15 @@ impl<H: Host, X: Executor> Runtime<H, X> {
                 }
                 Effect::ThreadExited { thread, code, process } => {
                     win.switch_to(process)?;
-                    win.thread_exited(&mut self.env(), thread, code)?;
+                    let (mut env, mut loans) = self.lent_env();
+                    win.thread_exited(&mut loans, &mut env, thread, code)?;
                 }
                 Effect::ProcessExited { code, process } => {
                     // kome が対応を外した (通知は無い) ので、そのプロセスの速い経路の表を捨てる。
                     self.backings.exited(process);
                     win.switch_to(process)?;
-                    win.process_exited(&mut self.env(), code)?;
+                    let (mut env, mut loans) = self.lent_env();
+                    win.process_exited(&mut loans, &mut env, code)?;
                 }
                 // 最初のプロセスが回収されたら実行が終わる。子のプロセスは状態を捨てる。
                 Effect::ProcessReclaimed { process } if process == win.root() => return self.finish(win).map(Some),

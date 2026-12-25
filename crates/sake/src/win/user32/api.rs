@@ -1,6 +1,7 @@
 //! user32 の関数の表と、クラス・ウィンドウの関数。メッセージとタイマの関数は [`super::msg`]。
 
 use sake_num::Clamped;
+use crate::win::leaf::Loans;
 use crate::win::args::Hinstance;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -255,14 +256,17 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hi
 }
 
 /// 手続きが戻った後の続き ([`crate::win::callback`] から)。
-#[flux_rs::spec(fn(&mut Windows, &mut Env, ThreadId, Then, u32, &[Vec<u8>]) -> Result<Reply, End>)]
-pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then: Then, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Loans, (&mut Windows, &mut Env), ThreadId, Then, u32, &[Vec<u8>]) -> Result<Reply, End>)]
+pub(crate) fn then(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), thread: ThreadId, then: Then, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let at = At { thread, eip: win.cpu(thread).map_or(0, |cpu| cpu.eip) };
     match then {
         Then::Result => Ok(Reply::Return(result)),
         Then::Unhandled => Ok(Reply::Return(crate::win::kernel32::exception::unhandled(result))),
         Then::Value(value) => Ok(Reply::Return(value)),
         Then::Painted { hwnd, sender } => super::paint::painted(&mut Ctx::new(win, env, at), hwnd, sender, result),
+        Then::Calls(calls) => Ok(calls.returned(result)),
+        Then::Methods(methods) => methods.next(&mut Ctx::<User>::new(win, env, at)),
+        Then::Leaf(resume) => resume.run(loans, (win, env), at, (result, contents)),
         Then::Wave => crate::win::winmm::api::service(win, env, thread),
         Then::Timer => crate::win::winmm::timer::service(win, env, thread),
         Then::Create { hwnd, step } => super::create::create_step(&mut Ctx::new(win, env, at), thread, hwnd, step, result, contents),
@@ -275,27 +279,14 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Enumerate => super::enumerate::returned(&mut Ctx::new(win, env, at), thread, result),
         Then::AcmEnum { target, instance, rest } => crate::win::msacm32::driver::returned(&mut Ctx::new(win, env, at), target, instance, rest, result),
         Then::Acm(job) => crate::win::msacm32::own::run::returned(&mut Ctx::new(win, env, at), *job, result, contents),
-        Then::DsoundEnum { target, context, next } => crate::win::dsound::api::enumerate_returned(target, context, next, result),
-        Then::D3dEnum { target, context, next } => crate::win::ddraw::d3d::returned(thread, target, context, next, result),
-        Then::D3dEnumFormats { target, context, next } => crate::win::ddraw::d3d::returned_formats(thread, target, context, next, result),
-        Then::DDrawEnumSurfaces(walk) => crate::win::ddraw::search::enum_surfaces_returned(&mut Ctx::new(win, env, at), walk, result),
-        Then::DDrawEnumModes { target, context, next, listing } => crate::win::ddraw::modes::enum_modes_returned(target, context, next, listing, result),
-        Then::Mapping(mapping) => crate::win::dwrite::mapchars::source_answered(&mut Ctx::new(win, env, at), mapping, result, contents),
-        Then::Turning(turns) => crate::win::dwrite::grips::turned(&mut Ctx::new(win, env, at), turns),
-        Then::Sink(sink) => crate::win::dwrite::outline::next_stroke(&mut Ctx::new(win, env, at), sink),
-        Then::Texts { target, rest } => Ok(crate::win::kernel32::text_calls::returned(target, rest, result)),
-        Then::Reports { target, rest, value } => Ok(crate::win::d3d9::validator::reported(target, rest, value)),
-        Then::Visits(visits) => crate::win::dxgi::private::proceed(&mut Ctx::new(win, env, at), visits),
         Then::Fonts => crate::win::gdi32::text::fontlist::returned(&mut win.shared.gdi32, win.core.code_page, thread, result),
         Then::PaletteCount { out } => crate::win::windowscodecs::proxies::counted(&mut Ctx::new(win, env, at), out, result, contents),
-        Then::DDrawAttached { target, context } => Ok(crate::win::ddraw::drivers::primary_returned(target, context, result)),
         Then::ImageListRead(reading) => crate::win::comctl32::imagelist::read_returned(&mut Ctx::new(win, env, at), *reading, result, contents),
         Then::Stream(streaming) => super::derived::stream::returned(&mut Ctx::new(win, env, at), *streaming, result, contents),
         Then::ErrorInfo(step) => crate::win::oleaut32::errinfo::returned(&mut Ctx::new(win, env, at), step, result),
         Then::Automation(work) => crate::win::oleaut32::work::returned(&mut Ctx::new(win, env, at), *work, result, contents),
         Then::SheetPage(page) => crate::win::comctl32::sheet::released(&mut Ctx::new(win, env, at), page),
         Then::Mmio(job) => crate::win::winmm::mmio::run::returned(&mut Ctx::new(win, env, at), *job, result, contents),
-        Then::Shader(task) => crate::win::d3dcompiler::task::returned(&mut Ctx::new(win, env, at), task, result, contents),
         Then::FlatSize(sizing) => crate::win::comctl32::flat::size_returned(&mut Ctx::new(win, env, at), sizing, result, contents),
         Then::Retrieve(retrieve) => super::retrieve::returned(&mut Ctx::new(win, env, at), thread, retrieve, result),
         Then::Notify { reason, next, after } => win.notified(env, thread, reason, next, after, result),

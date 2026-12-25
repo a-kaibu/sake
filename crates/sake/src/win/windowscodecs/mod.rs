@@ -81,7 +81,7 @@ enum Listed {
     Everything,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Windowscodecs`] の [`crate::win::api::Dll::tables`])。win/windowscodecs/ の下の `static APIS` を全て並べる。
+/// この DLL の関数の表。win/windowscodecs/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 3] = [&flat::APIS, &proxies::APIS, &shorts::APIS];
 
 impl crate::win::ctx::SetsLastError for Windowscodecs {}

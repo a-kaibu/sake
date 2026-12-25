@@ -9,8 +9,10 @@ mod needs;
 #[derive(Debug, Default)]
 pub struct Psapi;
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Psapi`] の [`crate::win::api::Dll::tables`])。win/psapi/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+crate::win::leaf::leaf!(Psapi, Psapi);
+
+/// この DLL の関数の表。win/psapi/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 1] = [
     &modules::APIS,
 ];
 

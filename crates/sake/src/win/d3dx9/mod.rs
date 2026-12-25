@@ -3,6 +3,7 @@
 //! 組み立ての規則 ([`asm`]) は文のバイト列から語と知らせへの純粋な関数で、返す値と知らせの文は Windows 実機の出力
 //! (guest/asmps10.golden) で確かめる。
 
+use crate::win::d3dcompiler::D3dcompiler;
 mod api;
 use sake_shader::assemble as asm;
 pub mod cases;
@@ -17,8 +18,10 @@ pub struct D3dx9 {
     assembled: bool,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::D3dx9`] の [`crate::win::api::Dll::tables`])。win/d3dx9/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
+crate::win::leaf::leaf!(D3dx9, D3dx9, beside D3dcompiler);
+
+/// この DLL の関数の表。win/d3dx9/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 2] = [
     &api::APIS,
     &math::api::APIS,
 ];

@@ -11,7 +11,7 @@ use super::world::loaded;
 use super::{ENTRY_SLOT, Task, outside};
 use crate::end::{End, Exception, Touch, Unsupported};
 use crate::guest::Va;
-use crate::win::api::{Dll, find};
+use crate::win::api::Dll;
 use crate::win::env::abi::{self, Guest};
 use crate::win::error::{STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO};
 use crate::win::{Env, Frame, GateTarget, Reply, Windows, access_violation, state, violation};
@@ -333,7 +333,7 @@ impl Windows {
         let Flat { dll, name, args, back, keep } = flat;
         let entry = match self.guest_entry(dll.name(), &crate::pe::Symbol::Name(name.to_owned()))? {
             Some(at) => at,
-            None => match find(dll, name) {
+            None => match self.core.leaves.find(dll, name) {
                 Some(api) => self.gate_address(GateTarget::Api(api)).ok_or(state("32 ビットの関数の入口"))?,
                 None => return Err(End::Unsupported(Unsupported::Import { module: dll.name().to_owned(), symbol: name.to_owned() })),
             },

@@ -43,7 +43,10 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         };
         match self.hand_in(win, permit, stop, ran.steps)? {
             ThreadFate::Ready | ThreadFate::Exited(_) => {}
-            ThreadFate::Servicing => win.stopped64(&mut self.env(), thread, ran.exit, fault)?,
+            ThreadFate::Servicing => {
+                let (mut env, mut loans) = self.lent_env();
+                win.stopped64(&mut loans, &mut env, thread, ran.exit, fault)?;
+            }
         }
         Ok(ran.steps)
     }

@@ -21,7 +21,9 @@ mod work;
 #[derive(Debug, Default)]
 pub struct X3daudio;
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::X3daudio1_7`] の [`crate::win::api::Dll::tables`])。win/x3daudio1_7/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+crate::win::leaf::leaf!(X3daudio1_7, X3daudio);
+
+/// この DLL の関数の表。win/x3daudio1_7/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 1] = [
     &api::APIS,
 ];

@@ -4,6 +4,7 @@
 //! 持つものそれぞれの参照が一つある (それまでは形式の集まりの一つだけ)。
 //! ゲストのオブジェクトの AddRef と Release は、ゲストのメソッドとして呼ぶ。
 
+use crate::win::series::{Method, methods};
 use super::Dwrite;
 use super::api::answered;
 use super::cases::DwriteCase;
@@ -18,7 +19,6 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::args::{ComObject, DataLength, Index};
-use crate::win::callback::{Arg, Callback, Then};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
 
@@ -29,24 +29,6 @@ pub(super) enum Grip {
     Collection(u32),
     /// ゲストのオブジェクト。
     Guest(u32),
-}
-
-/// ゲストのオブジェクトの参照の数の変え方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Turn {
-    /// AddRef。
-    Add,
-    /// Release。
-    Drop,
-}
-
-/// 呼ぶ残りのゲストのオブジェクトの参照の数の変え方と、終わった後の関数の結果。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Turns {
-    /// 残り (後ろから呼ぶ)。
-    rest: Vec<(Turn, u32)>,
-    /// 関数の結果。
-    value: u32,
 }
 
 /// 書式の範囲 `layout` の持つ参照の全て (範囲の順)。
@@ -108,7 +90,7 @@ pub(super) fn regripped(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: 
             Grip::Collection(collection) => {
                 referenced(ctx, api, collection)?;
             }
-            Grip::Guest(object) => rest.push((Turn::Add, object)),
+            Grip::Guest(object) => rest.push(Method::add_ref(object)),
         }
     }
     for grip in gained(&after, &before) {
@@ -116,31 +98,10 @@ pub(super) fn regripped(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: 
             Grip::Collection(collection) => {
                 dropped(ctx, api, collection)?;
             }
-            Grip::Guest(object) => rest.push((Turn::Drop, object)),
+            Grip::Guest(object) => rest.push(Method::release(object)),
         }
     }
-    rest.reverse();
-    turned(ctx, Turns { rest, value: S_OK })
-}
-
-/// 残りのゲストのオブジェクトの参照の数を順に変える。
-///
-/// # 契約
-/// - 拒む: 仮想関数の表を読めなければ access violation
-/// - 後: 残りの最後の一つの AddRef か Release を呼ぶ (続きもこの関数)。残りが無ければ関数の結果 @test(sake::guests dwlayheld::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Turns) -> Result<Reply, End>)]
-pub(in crate::win) fn turned(ctx: &mut Ctx<'_, '_, Dwrite>, mut turns: Turns) -> Result<Reply, End> {
-    let Some((turn, object)) = turns.rest.pop() else { return Ok(Reply::Return(turns.value)) };
-    let slot = match turn {
-        Turn::Add => 1,
-        Turn::Drop => 2,
-    };
-    Ok(match ctx.method_at(object, slot)? {
-        Ok(target) => Reply::Call(Callback { target, args: vec![Arg::Value(object)], then: Then::Turning(turns) }),
-        Err(reply) => reply,
-    })
+    methods(ctx, rest, S_OK)
 }
 
 /// 最後の参照を放したレイアウトの持っていたゲストのオブジェクト `objects` を放して 0 を返す。
@@ -152,11 +113,11 @@ pub(in crate::win) fn turned(ctx: &mut Ctx<'_, '_, Dwrite>, mut turns: Turns) ->
 /// - 失敗: 変えうる ctx — 読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &[Grip]) -> Result<Reply, End>)]
 pub(super) fn guests_released(ctx: &mut Ctx<'_, '_, Dwrite>, objects: &[Grip]) -> Result<Reply, End> {
-    let guests = objects.iter().rev().filter_map(|grip| match grip {
+    let guests = objects.iter().filter_map(|grip| match grip {
         Grip::Collection(_) => None,
-        Grip::Guest(object) => Some((Turn::Drop, *object)),
+        Grip::Guest(object) => Some(Method::release(*object)),
     });
-    turned(ctx, Turns { rest: guests.collect(), value: 0 })
+    methods(ctx, guests.collect(), 0)
 }
 
 /// IDWriteTextLayout::SetFontCollection。
@@ -265,7 +226,7 @@ fn object_given(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, positio
     if object == 0 || !matches!(reply, Reply::Return(S_OK)) {
         return Ok(reply);
     }
-    turned(ctx, Turns { rest: vec![(Turn::Add, object)], value: S_OK })
+    methods(ctx, vec![Method::add_ref(object)], S_OK)
 }
 
 /// IDWriteTextLayout::GetDrawingEffect。

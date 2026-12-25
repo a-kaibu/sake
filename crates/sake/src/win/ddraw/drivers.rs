@@ -3,13 +3,14 @@
 //! Windows 実機 (guest/ddenumex.golden): 最初の装置 (GUID もモニターも NULL) を必ず渡し、
 //! DDENUM_ATTACHEDSECONDARYDEVICES があって続ける答えなら、デスクトップに付いたモニターごとの装置を GUID とモニターつきで渡す。
 
+use crate::win::series::{self, OnZero};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::args::{Flags, Param};
 use crate::win::cases::DdrawCase;
-use crate::win::callback::{Arg, Callback, Then};
+use crate::win::callback::Arg;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
 use crate::win::user32::monitors::PRIMARY;
@@ -91,20 +92,10 @@ fn direct_draw_enumerate_ex_a(ctx: &mut Ctx<'_, '_, Ddraw>, (callback, context, 
     };
     let description = primary_description(ctx.core().code_page);
     let args = vec![Arg::Value(0), Arg::Block(description.to_vec()), Arg::Block(PRIMARY_NAME.to_vec()), Arg::Value(context.0), Arg::Value(0)];
-    let then = if attached { Then::DDrawAttached { target: callback.get(), context: context.0 } } else { Then::Value(DD_OK) };
-    Ok(Reply::Call(Callback { target: callback.get(), args, then }))
+    let mut calls = vec![args];
+    if attached {
+        calls.push(vec![Arg::Block(ATTACHED_GUID.to_vec()), Arg::Block(ATTACHED_DESCRIPTION.to_vec()), Arg::Block(ATTACHED_NAME.to_vec()), Arg::Value(context.0), Arg::Value(PRIMARY)]);
+    }
+    Ok(series::each(callback, calls, OnZero::Stop, DD_OK))
 }
 
-/// 最初の装置の呼び返しが `result` で戻った後。
-///
-/// # 契約
-/// - 後: 続ける答え (0 でない) ならモニターに付いた装置を渡して、その答えに関わらず DD_OK。止める答えなら DD_OK @test(sake::guests ddenumex::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (渡すだけ)
-pub(in crate::win) fn primary_returned(target: u32, context: u32, result: u32) -> Reply {
-    if result == 0 {
-        return Reply::Return(DD_OK);
-    }
-    let args = vec![Arg::Block(ATTACHED_GUID.to_vec()), Arg::Block(ATTACHED_DESCRIPTION.to_vec()), Arg::Block(ATTACHED_NAME.to_vec()), Arg::Value(context), Arg::Value(PRIMARY)];
-    Reply::Call(Callback { target, args, then: Then::Value(DD_OK) })
-}

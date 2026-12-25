@@ -3,6 +3,7 @@
 //! 文字列はゲストの IDWriteTextAnalysisSource を呼んで読む。呼ぶたびに答えを覚え ([`Mapping`])、初めから辿り直して次に要るものを決める。
 //! 規則は [`super::fallback`]。
 
+use crate::win::leaf;
 use super::api::{E_INVALIDARG, made, works};
 use super::cases::DwriteCase;
 use super::collection::{families, family_made, font_made, system_collection, usual_families};
@@ -23,7 +24,7 @@ use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::args::{ComObject, DataLength, EnumNumber, Index};
-use crate::win::callback::{Arg, Callback, Then};
+use crate::win::callback::Arg;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::ole32::com::S_OK;
@@ -286,7 +287,7 @@ fn ask(ctx: &mut Ctx<'_, '_, Dwrite>, mut mapping: Box<Mapping>, asking: Asking)
     };
     let args = core::iter::once(Arg::Value(mapping.source)).chain(args).collect();
     mapping.asking = asking;
-    Ok(Reply::Call(Callback { target, args, then: Then::Mapping(mapping) }))
+    Ok(leaf::call(ctx, target, args, mapping))
 }
 
 impl Mapping {

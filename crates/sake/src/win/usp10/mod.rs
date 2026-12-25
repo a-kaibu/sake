@@ -19,8 +19,10 @@ pub struct Usp10 {
     caches: BTreeMap<u32, &'static MeasuredFont>,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Usp10`] の [`crate::win::api::Dll::tables`])。win/usp10/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+crate::win::leaf::leaf!(Usp10, Usp10);
+
+/// この DLL の関数の表。win/usp10/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 1] = [
     &script::APIS,
 ];
 

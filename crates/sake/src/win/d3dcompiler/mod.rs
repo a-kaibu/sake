@@ -23,6 +23,10 @@ mod reflect;
 pub(in crate::win) mod task;
 pub mod vtables;
 
+use crate::win::leaf::{Continues, Nexts};
+use crate::win::Reply;
+use crate::win::ctx::Ctx;
+use crate::end::End;
 use crate::win::ole32::com::Counted;
 
 use self::blob::Blob;
@@ -34,10 +38,26 @@ pub struct D3dcompiler {
     blobs: Counted<Blob>,
     /// 作った反映。
     reflections: reflect::Reflections,
+    /// 手続きが戻るのを待つ続き。
+    nexts: Nexts<task::Task>,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::D3dcompiler`] の [`crate::win::api::Dll::tables`])。win/d3dcompiler/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 5] = [
+crate::win::leaf::leaf!(D3dcompiler, D3dcompiler);
+
+impl Continues for D3dcompiler {
+    type Next = task::Task;
+
+    fn nexts(&mut self) -> &mut Nexts<task::Task> {
+        &mut self.nexts
+    }
+
+    fn returned(ctx: &mut Ctx<'_, '_, D3dcompiler>, next: task::Task, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
+        task::returned(ctx, next, result, contents)
+    }
+}
+
+/// この DLL の関数の表。win/d3dcompiler/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 5] = [
     &api::APIS,
     &disassembling::APIS,
     &files::APIS,
