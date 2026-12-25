@@ -3706,10 +3706,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 `sake_gdiplus_rules::status::Status`,
   5 u32,
   6 bool,
+  7? { 1? `sake_gdiplus::image::sheet::Source`, },
 };
 `sake_gdiplus::image::sheet::Sheets` = {
   1 list { 1 u32, 2 `sake_gdiplus::image::sheet::Sheet`, },
   2 u32,
+};
+`sake_gdiplus::image::sheet::Source` = {
+  1 u32,
+  2 u32,
+  3 u32,
 };
 `sake_gdiplus::objects::Objects` = {
   1 list { 1 u32, 2 `sake_gdiplus_rules::matrix::Matrix`, },

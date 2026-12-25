@@ -371,7 +371,7 @@ process_globals = []
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
-dependencies = ["flux-rs", "sake-raster", "sake-save", "sake-vector"]
+dependencies = ["flux-rs", "sake-image", "sake-raster", "sake-save", "sake-vector"]
 unsafe = false
 host_io = []
 io_paths = []
