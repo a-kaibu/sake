@@ -1,0 +1,37 @@
+//! 平らなスクロールバーの答えと渡し方の性質。
+
+use super::{Forward, forward, prop_answer};
+use proptest::prelude::{ProptestConfig, Strategy, any, prop_assert_eq, prop_oneof, proptest};
+
+/// 測った性質の番号と、その近くと、どの値も。
+fn indices() -> impl Strategy<Value = u32> {
+    prop_oneof![(0u32..11).prop_map(|bit| 1 << bit), 0u32..0x400, any::<u32>()]
+}
+
+/// 渡し方の変わるメッセージと、どの値も。
+fn messages() -> impl Strategy<Value = u32> {
+    prop_oneof![0x80u32..0x86, any::<u32>()]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn only_the_measured_properties_are_answered(version6: bool, index in indices(), initialized: bool) {
+        let measured = [0x40u32, 0x80, 0x100, 0x200].contains(&index);
+        let expected = if version6 { Some(0) } else { measured.then_some(u32::from(initialized)) };
+        prop_assert_eq!(prop_answer(version6, index, initialized), expected);
+    }
+
+    #[test]
+    fn messages_go_to_the_old_procedure_as_measured(message in messages(), wparam in prop_oneof![0u32..3, any::<u32>()], adjusted: bool) {
+        let expected = match (message, wparam, adjusted) {
+            (0x83, 1, true) => Some(Forward::Twice),
+            (0x83, 1, false) => Some(Forward::Plain),
+            (0x83, _, _) => None,
+            (0x82, _, _) => Some(Forward::Last),
+            _ => Some(Forward::Plain),
+        };
+        prop_assert_eq!(forward(message, wparam, adjusted), expected);
+    }
+}
