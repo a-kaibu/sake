@@ -7,6 +7,7 @@
 
 typedef void(WINAPI *RESOLVE)(void *context, void *to, DWORD to_sub, void *from, DWORD from_sub, DWORD format);
 typedef void(WINAPI *COPY_ALL)(void *context, void *to, void *from);
+typedef void(WINAPI *CLEAR_RECTS)(void *context, void *view, const DWORD *color, const LONG *rects, DWORD count);
 typedef DWORD(WINAPI *MAP)(void *context, void *resource, DWORD sub, DWORD kind, DWORD flags, MAPPED *out);
 typedef void(WINAPI *UNMAP)(void *context, void *resource, DWORD sub);
 typedef void(WINAPI *CLEAR)(void *context, void *view, const DWORD *color);
@@ -140,11 +141,101 @@ static void copies(void) {
     done();
 }
 
+/* 横に並べた 1024 色を、一画素ずつ塗る。 */
+static void *swept(DWORD format, DWORD samples, DWORD (*code)(DWORD at, DWORD channel)) {
+    const DWORD desc[4] = {format, samples > 1 ? 6 : 4, 0, 0};
+    void *made = plane(1024, 1, 1, format, samples, USAGE_DEFAULT, BIND_RTV | BIND_SRV, 0, FALSE), *view = NULL;
+    DWORD x;
+    SLOT(MAKE_VIEW, device, DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, made, desc, &view);
+    for (x = 0; x < 1024; x++) {
+        const DWORD color[4] = {code(x, 0), code(x, 1), code(x, 2), code(x, 3)};
+        const LONG rect[4] = {(LONG)x, 0, (LONG)x + 1, 1};
+        CTX(CLEAR_RECTS, CONTEXT2_CLEAR_VIEW)(context, view, color, rect, 1);
+    }
+    drop(view);
+    return made;
+}
+
+/* 0 から 1 を細かく。2^-10 刻みの値の語。 */
+static DWORD even(DWORD at, DWORD channel) {
+    DWORD power = 126, bits = at;
+    (void)channel;
+    if (at == 0) {
+        return 0;
+    }
+    while ((bits & 0x200) == 0) {
+        bits <<= 1;
+        power--;
+    }
+    return (power << 23) | ((bits & 0x1FF) << 14);
+}
+
+/* 全ての指数の、散らばった語。 */
+static DWORD odd(DWORD at, DWORD channel) {
+    return (at << 22) ^ (at * 0x9E3779B1 >> 10) ^ (channel * 0x2AAAAA);
+}
+
+/* 半精度の指数の範囲の、散らばった語。 */
+static DWORD narrow(DWORD at, DWORD channel) {
+    return 0x32000000 + at * 0x5A827 + channel * 0x1235;
+}
+
+/* 一つの標本に同じ色を塗った面と違う語だけを、列と両方の語で書く。 */
+static void sweep(const char *name, DWORD format, DWORD (*code)(DWORD at, DWORD channel)) {
+    void *many = swept(format, 4, code), *plain = swept(format, 1, code), *one = plane(1024, 1, 1, format, 1, USAGE_DEFAULT, BIND_SRV, 0, FALSE);
+    void *left = plane(1024, 1, 1, format, 1, USAGE_STAGING, 0, CPU_READ, FALSE), *right = plane(1024, 1, 1, format, 1, USAGE_STAGING, 0, CPU_READ, FALSE);
+    MAPPED a = {0}, b = {0};
+    DWORD i, found = 0, sum = 0, words = format == 2 ? 4096 : format == 10 || format == 11 ? 2048 : format == 85 || format == 86 ? 512 : 1024;
+    CTX(RESOLVE, CONTEXT2_RESOLVE_SUBRESOURCE)(context, one, 0, many, 0, format);
+    CTX(COPY_ALL, CONTEXT2_COPY_RESOURCE)(context, left, plain);
+    CTX(COPY_ALL, CONTEXT2_COPY_RESOURCE)(context, right, one);
+    CTX(MAP, CONTEXT2_MAP)(context, left, 0, 1, 0, &a);
+    CTX(MAP, CONTEXT2_MAP)(context, right, 0, 1, 0, &b);
+    put(name);
+    put_value("format", format);
+    done();
+    for (i = 0; i < words; i++) {
+        const DWORD plainly = ((const DWORD *)a.data)[i], resolved = ((const DWORD *)b.data)[i];
+        sum = (sum ^ resolved) * 0x01000193;
+        if (plainly != resolved && found++ < 40) {
+            put_value("at", i);
+            put_value("plain", plainly);
+            put_value("resolved", resolved);
+            done();
+        }
+    }
+    put_value("differ", found);
+    put_value("sum", sum);
+    done();
+    CTX(UNMAP, CONTEXT2_UNMAP)(context, left, 0);
+    CTX(UNMAP, CONTEXT2_UNMAP)(context, right, 0);
+    drop(left);
+    drop(right);
+    drop(one);
+    drop(plain);
+    drop(many);
+}
+
+static void sweeps(void) {
+    static const DWORD FLAT[] = {11, 24, 28, 29, 35, 49, 61, 85, 86, 87, 91, 93, 13, 31}, WIDE[] = {2, 41, 10, 26, 13, 31};
+    DWORD i;
+    for (i = 0; i < sizeof FLAT / sizeof FLAT[0]; i++) {
+        if (FLAT[i] != 49 && FLAT[i] != 61) {
+            sweep("even", FLAT[i], even);
+        }
+    }
+    for (i = 0; i < sizeof WIDE / sizeof WIDE[0]; i++) {
+        sweep("odd", WIDE[i], odd);
+        sweep("narrow", WIDE[i], narrow);
+    }
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     open_device();
     formats();
     pairs();
     copies();
+    sweeps();
     ExitProcess(42);
 }
