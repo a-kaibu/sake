@@ -92,6 +92,7 @@ leaves! {
         Combase = combase: sake_services::combase;
         Comdlg32 = comdlg32: sake_display::comdlg32;
         Crypt32 = crypt32: sake_services::crypt32;
+        Comctl32 = comctl32: sake_comctl32;
         D2d1 = d2d1: sake_dxgi::d2d1;
         D3d12 = d3d12: sake_d3d12::d3d12;
         D3d8 = d3d8: sake_d3d9::d3d8;
@@ -107,6 +108,7 @@ leaves! {
         Hid = hid: sake_input::hid;
         Imagehlp = imagehlp: sake_services::imagehlp;
         Mpr = mpr: sake_services::mpr;
+        Oleaut32 = oleaut32: sake_oleaut32;
         Msdmo = msdmo: sake_media::msdmo;
         Msacm32 = msacm32: sake_msacm32;
         Msimg32 = msimg32: sake_display::msimg32;

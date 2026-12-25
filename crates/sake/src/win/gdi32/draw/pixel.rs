@@ -22,7 +22,7 @@ use crate::win::gdi32::entry::transferred;
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i32, i32), Hgdi) -> Result<(), End>)]
-pub(crate) fn draw_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, (x, y): (i32, i32), bitmap: Hgdi) -> Result<(), End> {
+pub fn draw_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, (x, y): (i32, i32), bitmap: Hgdi) -> Result<(), End> {
     let target = draw_target(ctx, api, dc)?;
     let Some(Bitmap::Dib(dib)) = ctx.dll().bitmap(bitmap) else {
         return Err(unsupported(api, Gdi32Case::PictureNotDib));

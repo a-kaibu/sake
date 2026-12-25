@@ -10,15 +10,11 @@
 //! 活性にしないで見せただけなら 0)。
 
 use crate::end::End;
-use crate::guest::Va;
-use crate::pe::Key;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Dll, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
-use crate::win::state;
 use super::super::control::{CONTROL_PROC, SystemClass};
 use super::super::sysclass::{IDC_ARROW, IDC_IBEAM};
 
@@ -26,16 +22,6 @@ use super::super::sysclass::{IDC_ARROW, IDC_IBEAM};
 const CS_GLOBALCLASS: u32 = 0x4000;
 /// COLOR_WINDOW + 1。
 const WINDOW_BRUSH: u32 = 6;
-/// RT_MANIFEST。
-const RT_MANIFEST: u16 = 24;
-/// 実行ファイルの manifest の番号 (CREATEPROCESS_MANIFEST_RESOURCE_ID)。
-const PROCESS_MANIFEST: u16 = 1;
-/// manifest の、コモンコントロールの名前。
-const COMMON_CONTROLS: &[u8] = b"\"Microsoft.Windows.Common-Controls\"";
-/// manifest の、版 6。
-const VERSION_6: &[u8] = b"version=\"6.0.0.0\"";
-/// 要素の終わり。
-const ELEMENT_END: u8 = b'>';
 
 /// 版 6 のクラスを問うた覚え (プロセスごと)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -232,47 +218,19 @@ impl Known {
     }
 }
 
-/// manifest の文字列 `text` が、コモンコントロールの版 6 を求めるか。
-///
-/// # 契約
-/// - 拒む: コモンコントロールの名前があって版 6 でなければ (Windows で測っていない) `None`
-/// - 後: 名前と版 6 が同じ要素にあれば真、名前が無ければ偽 @test(only_version_6_is_told_from_a_manifest)
-///
-/// 篩型で絞らない: 文字はどの長さでも (探すだけ)
-#[must_use]
-#[flux_rs::spec(fn(&[u8]) -> Option<bool>)]
-fn asks_version_6(text: &[u8]) -> Option<bool> {
-    let holds = |part: &[u8], word: &[u8]| part.windows(word.len()).any(|window| window == word);
-    for element in text.split(|byte| *byte == ELEMENT_END) {
-        if holds(element, COMMON_CONTROLS) {
-            return holds(element, VERSION_6).then_some(true);
-        }
-    }
-    Some(false)
-}
-
 /// 実行ファイルの manifest が Common-Controls 6 を求めるか。
 ///
 /// # 契約
-/// - 拒む: 言語の二つ以上ある manifest か、[`asks_version_6`] の拒むものなら `End`
-/// - 後: 番号 1 の RT_MANIFEST が無ければ偽、在れば [`asks_version_6`] の答え @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests richview::the_default_host_matches_windows)
+/// - 拒む: 測っていない形の manifest なら `Unsupported`、読めなければ `End`
+/// - 後: 版 6 を求めれば真 @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests richview::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — manifest を読むために借りる
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&mut Ctx<User>, &str) -> Result<bool, End>)]
 pub(in crate::win::user32) fn common_controls_6(ctx: &mut Ctx<'_, '_, User>, api: &'static str) -> Result<bool, End> {
-    let core = ctx.core();
-    let base = core.image_base;
-    let process = core.process;
-    let resources = core.resources_of(base).map_err(|_| state("実行ファイルの資源"))?;
-    let data = match resources.map_or(&[][..], |resources| resources.languages(&Key::Id(RT_MANIFEST), &Key::Id(PROCESS_MANIFEST))) {
-        [] => return Ok(false),
-        [data] => *data,
-        [_, _, ..] => return Err(unsupported(api, User32Case::UnmeasuredManifest)),
-    };
-    let text = abi::read_vec(process, ctx.env(), Va::new(base.wrapping_add(data.rva)), crate::guest::host_len(data.size)).or_none()?.ok_or(state("manifest を読めない"))?;
-    asks_version_6(&text).ok_or(unsupported(api, User32Case::UnmeasuredManifest))
+    let wanted = super::super::needs::wanted_controls(ctx)?;
+    if wanted.measured { Ok(wanted.version6) } else { Err(unsupported(api, User32Case::UnmeasuredManifest)) }
 }
 
 /// モジュール `instance` に問うたシステムのクラス `class` の WNDCLASSA の語 (名前は問うたポインタ `name`) とアトム。版 6 のクラスを
@@ -322,15 +280,7 @@ pub(in crate::win::user32) fn describe_rich(ctx: &mut Ctx<'_, '_, User>, class: 
 
 #[cfg(test)]
 mod tests {
-    use super::{Known, SystemClass, asks_version_6};
-
-    /// 版 6 の名前と版が同じ要素にある manifest だけを版 6 とし、他の版は分からないとする。
-    #[test]
-    fn only_version_6_is_told_from_a_manifest() {
-        assert_eq!(asks_version_6(b"<assembly></assembly>"), Some(false));
-        assert_eq!(asks_version_6(b"<assemblyIdentity name=\"Microsoft.Windows.Common-Controls\" version=\"6.0.0.0\"/>"), Some(true));
-        assert_eq!(asks_version_6(b"<assemblyIdentity version=\"6.0.0.0\" name=\"Setup\"/><assemblyIdentity name=\"Microsoft.Windows.Common-Controls\" version=\"5.82.0.0\"/>"), None);
-    }
+    use super::{Known, SystemClass};
 
     /// コントロールとしても作るクラスのアトムは、クラスの表と同じ番号。
     #[test]

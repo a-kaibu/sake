@@ -34,8 +34,6 @@ pub mod float;
 mod gates;
 pub use sake_raster::drawing;
 pub use sake_raster::pixels;
-mod comctl32;
-pub mod oleaut32;
 pub mod ole32;
 pub mod kernel32;
 pub mod handles;

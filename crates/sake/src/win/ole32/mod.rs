@@ -8,6 +8,9 @@ pub mod com;
 pub mod malloc;
 mod propvariant;
 pub mod shared;
+pub mod bstr;
+pub mod errinfo;
+pub mod object;
 pub mod flow;
 pub mod stream;
 pub(super) mod taskbar;
@@ -23,6 +26,8 @@ mod proofs;
 pub struct Ole32 {
     /// スレッドごとの COM の初期化の回数。
     pub(in crate::win) co_init: coinit::Com,
+    /// スレッドごとのエラーの情報。
+    pub(in crate::win) errors: errinfo::Errors,
     /// HGLOBAL の上の流れ。
     pub(in crate::win) streams: flow::Streams,
     /// 作ったタスクバーの一覧。

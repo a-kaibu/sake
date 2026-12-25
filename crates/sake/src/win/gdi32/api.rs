@@ -319,7 +319,7 @@ pub fn strip_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, width: u32, heig
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Layout, &[u8]) -> Result<Hgdi, End>)]
-pub(crate) fn picture_dib(ctx: &mut Ctx<'_, '_, Gdi>, layout: Layout, pixels: &[u8]) -> Result<Hgdi, End> {
+pub fn picture_dib(ctx: &mut Ctx<'_, '_, Gdi>, layout: Layout, pixels: &[u8]) -> Result<Hgdi, End> {
     if pixels.len() != host_len(layout.bytes()) {
         return Err(state("絵の画素の数"));
     }
@@ -338,7 +338,7 @@ pub(crate) fn picture_dib(ctx: &mut Ctx<'_, '_, Gdi>, layout: Layout, pixels: &[
 /// - 後: ビットマップを外し、画素のメモリを解放する。ゲストが先に DeleteObject で消していれば何もしない @test(sake::guests olepicture::the_default_host_matches_windows) @test(sake::guests olebmp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 外した後で解放の途中で止まる
-pub(crate) fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<(), End> {
+pub fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<(), End> {
     let Some(object) = ctx.dll().get(bitmap) else {
         return Ok(());
     };
@@ -417,7 +417,7 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (Hdc, Hgdi)) -> Resul
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hgdi,)) -> Result<Reply, End>)]
-pub(in crate::win) fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Reply, End> {
+pub fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Reply, End> {
     const API: &str = "DeleteObject";
     let object = Hgdi(object.0);
     match ctx.dll().deletion(object) {

@@ -355,7 +355,7 @@ pub fn read(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, count:
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<Option<Vec<u8>>, End>)]
-pub(in crate::win) fn rest(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32) -> Result<Option<Vec<u8>>, End> {
+pub fn rest(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32) -> Result<Option<Vec<u8>>, End> {
     if is_stream(ctx.dll(), stream) { read(ctx, api, stream, u32::MAX).map(Some) } else { Ok(None) }
 }
 

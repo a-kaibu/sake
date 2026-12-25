@@ -321,11 +321,11 @@ impl Windows {
     /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<Option<FlsCleanup>, End>)]
     fn held_error_info(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Option<FlsCleanup>, End> {
-        let Some(object) = self.own.oleaut32.errors.thread_ends(thread) else { return Ok(None) };
+        let Some(object) = self.own.ole32.errors.thread_ends(thread) else { return Ok(None) };
         if !self.own.ole32.co_init.initialized(thread) {
             return Ok(None);
         }
-        let function = super::oleaut32::errinfo::releaser(self.core.process, env, object)?;
+        let function = super::ole32::errinfo::releaser(self.core.process, env, object)?;
         Ok(Some(FlsCleanup { function, value: u64::from(object) }))
     }
 

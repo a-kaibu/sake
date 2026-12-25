@@ -44,6 +44,7 @@ mod lock;
 pub(in crate::win) mod notice;
 pub(super) mod lstr;
 mod machine;
+pub mod manifest;
 pub mod mapping;
 mod relocate;
 mod marks;
@@ -116,6 +117,8 @@ pub struct Kernel32 {
     /// 確定したページの、kome の権限で表せない印 (実行だけの権限・留めたページ)。
     pub(in crate::win) page_marks: vm::pagemarks::Marks,
     pub(in crate::win) std_handles: [Handle; 3],
+    /// 実行ファイルの manifest の求めるコモンコントロール (初めて問われるまで `None`)。
+    pub(in crate::win) common_controls: Option<manifest::CommonControls>,
     /// 並べ方の準備 (CompareStringA の最初の呼び出し)。
     pub(in crate::win) sorting: compare::Sorting,
     /// 現在のディレクトリ (記憶域の根からの道筋。始めは根 `C:\`)。
@@ -208,6 +211,7 @@ impl Default for Kernel32 {
         Self {
             allocations: BTreeMap::new(),
             page_marks: vm::pagemarks::Marks::default(),
+            common_controls: None,
             std_handles: [Handle(0); 3],
             sorting: compare::Sorting::Unready,
             current_dir: crate::host::HostPath::new(Vec::new()),

@@ -2,46 +2,10 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use crate::end::End;
-use crate::win::Reply;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::{global, heap};
-use crate::win::oleaut32::{bstr, errinfo};
 
 use super::Ole32;
-
-/// 呼んだスレッドの COM の状態を作ったと、エラーの情報の側に伝える (初めての SetErrorInfo が最後のエラーを変えなくなる)。
-///
-/// # 契約
-/// - 後: 呼んだスレッドのエラーの情報の欄がある @test(sake::guests errtouch::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&mut Ctx<Ole32>))]
-pub(super) fn touch_error_info(ctx: &mut Ctx<'_, '_, Ole32>) {
-    let thread = ctx.thread();
-    let (win, _) = ctx.whole();
-    win.own.oleaut32.errors.touch(thread);
-}
-
-/// 呼んだスレッドのエラーの情報を手放し、Release を呼んでから 0 を返す答え (最後の CoUninitialize)。
-///
-/// # 契約
-/// - 拒む: 関数の表を読めなければ access violation の答え、kome の失敗なら `End`
-/// - 後: 情報が無ければすぐに 0 @test(sake::guests errgive::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 情報を手放した後で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&mut Ctx<Ole32>) -> Result<Reply, End>)]
-pub(super) fn abandon_error_info(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<Reply, End> {
-    let at = ctx.at();
-    let thread = ctx.thread();
-    let (win, env) = ctx.whole();
-    match win.own.oleaut32.errors.abandon(thread) {
-        Some(object) => errinfo::release(&mut Ctx::new(win, env, at), object, 0),
-        None => Ok(Reply::Return(0)),
-    }
-}
 
 /// oleaut32 がプロセスに読み込まれているか。
 ///
@@ -192,22 +156,6 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Ole32>, start: u32) -> bool {
 pub(super) fn web_browser_maker(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<u32, End> {
     let (win, env) = ctx.whole();
     win.web_browser_maker(env)
-}
-
-/// `text` の新しい BSTR (oleaut32 の SysAllocStringLen と同じ置き方)。
-///
-/// # 契約
-/// - 拒む: ヒープから取れなければ `api` の `End`
-/// - 後: `text` を UTF-16 で持つ BSTR の番地 @test(sake::guests wmi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: 番地と文字列はどの値でも (ゲストのメモリへ書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, &str) -> Result<u32, End>)]
-pub(super) fn string(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, text: &str) -> Result<u32, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    bstr::string(&mut Ctx::new(win, env, at), api, &crate::text::Wide::new(text.encode_utf16().collect()))
 }
 
 /// ゲストの中で動く quartz.dll の export `name` の番地。読み込んでいなければ先に置く。

@@ -31,6 +31,7 @@ cases! {
         UnmeasuredStreamInterface = "流れの QueryInterface で測っていない IID",
         UnreadableBytes = "読めない入れ物",
         UnreadableGuid = "読めない GUID の番地",
+        UnreadableHeldInfo = "スレッドの終わりに関数の表を読めないエラーの情報",
         UnreadableText = "読めない文字列",
         UnwritableOut = "書けない出力先",
         WmiClass = "sake の機械が答えを持たない WMI のクラス",

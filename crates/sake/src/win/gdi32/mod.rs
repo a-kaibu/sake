@@ -29,7 +29,7 @@ pub mod draw;
 pub(crate) use self::draw::{ClassBrush, erase_background};
 mod making;
 pub mod object;
-pub(in crate::win) mod packed;
+pub mod packed;
 pub mod palette;
 pub mod path;
 pub mod pen;
@@ -48,8 +48,9 @@ mod needs;
 pub mod sprite;
 
 pub(crate) use self::draw::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
-pub(crate) use self::draw::draw_bitmap;
+pub use self::draw::draw_bitmap;
 
+use sake_save::Save;
 use crate::win::gdi32::colorref::ColorRef;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -72,7 +73,8 @@ use self::surface::{Held, Layout, Quad, Region};
 include!(concat!(env!("OUT_DIR"), "/stock_table.rs"));
 
 /// GDI のオブジェクトのハンドル。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub struct Hgdi(pub u32);
 
 /// 標準のオブジェクトのハンドルの基 (GetStockObject の番号 i は基 + 4 (i + 1))。

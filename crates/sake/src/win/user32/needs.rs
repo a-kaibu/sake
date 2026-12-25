@@ -14,6 +14,7 @@ use crate::win::gdi32::regions::{Mode, combine_scanline};
 use crate::win::gdi32::surface::{Area, Region};
 use crate::win::abi::{self, Guest};
 use crate::win::kernel32::global;
+use crate::win::kernel32::manifest::{self, CommonControls};
 use crate::win::ole32::flow;
 
 use super::{Hwnd, User};
@@ -899,13 +900,15 @@ pub(super) fn font_height(ctx: &mut Ctx<'_, '_, User>, api: &'static str, font: 
     Ok(height)
 }
 
-/// InitCommonControlsEx で登録したコモンコントロールの種類 (ICC_* のビット)。
+/// 実行ファイルの manifest の求めるコモンコントロール (kernel32)。
 ///
 /// # 契約
-/// - 後: 登録した種類の和 @test(sake::guests sysclass::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類の印はどのビットでも (写すだけ)
-#[must_use]
-pub(super) const fn common_controls(ctx: &Ctx<'_, '_, User>) -> u32 {
-    ctx.view().own.comctl32.registered
+/// - 拒む: manifest を読めなければ `End`
+/// - 後: kernel32 の読んだ答え @test(sake::guests stdctl::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — manifest を読むために借りる
+pub(super) fn wanted_controls(ctx: &mut Ctx<'_, '_, User>) -> Result<CommonControls, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    manifest::common_controls(&mut Ctx::new(win, env, at))
 }

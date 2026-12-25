@@ -88,22 +88,14 @@ pub enum Then {
     },
     /// クリップボードの関数の続き ([`crate::win::user32::clipboard`])。
     Clipboard(Box<crate::win::user32::clipboard::ClipStep>),
-    /// SetErrorInfo・GetErrorInfo が情報の関数を呼んだ続き ([`crate::win::oleaut32::errinfo::returned`])。
-    ErrorInfo(crate::win::oleaut32::errinfo::Step),
-    /// VARIANT と SAFEARRAY の関数が、持っているオブジェクトの AddRef・Release を呼んだ続き ([`crate::win::oleaut32::work::run`])。
-    Automation(Box<crate::win::oleaut32::work::Errand>),
+    /// SetErrorInfo・GetErrorInfo が情報の関数を呼んだ続き ([`crate::win::ole32::errinfo::returned`])。
+    ErrorInfo(crate::win::ole32::errinfo::Step),
     /// EnumWindows の次のウィンドウ ([`crate::win::user32::enumerate`])。
     Enumerate,
     /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi32::text::fontlist`])。
     Fonts,
-    /// ImageList_Read が IStream::Read を呼んだ続き ([`crate::win::comctl32::imagelist::read_returned`])。
-    ImageListRead(Box<crate::win::comctl32::imagelist::Reading>),
     /// RICHEDIT の EM_STREAMIN が文書の呼び返しを呼んだ続き ([`crate::win::user32::derived::stream::returned`])。
     Stream(Box<crate::win::user32::derived::stream::Streaming>),
-    /// DestroyPropertySheetPage が PSPCB_RELEASE を知らせた続き ([`crate::win::comctl32::sheet::released`])。値はページ。
-    SheetPage(u32),
-    /// 平らなスクロールバーの手続きが WM_NCCALCSIZE を元の手続きへ渡した続き ([`crate::win::comctl32::flat::size_returned`])。
-    FlatSize(crate::win::comctl32::flat::Sizing),
     /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。
     Sequence,
     /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。

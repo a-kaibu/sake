@@ -115,6 +115,16 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         self.win.gate_address(target).ok_or(End::Unsupported(Unsupported::TooManyImports))
     }
 
+    /// 葉の DLL `module` の、export しない入口 `name` ([`crate::win::leaf::Leaf::entries`]) の番地 (同じ入口なら同じ番地)。
+    ///
+    /// # Errors
+    ///
+    /// `module` にその名前の入口が無いか、入口が尽きた。
+    pub fn entry_address(&mut self, module: Dll, name: &'static str) -> Result<u32, End> {
+        let target = GateTarget::Api(self.win.core.leaves.entry(module, name).ok_or(state("求めた入口が葉の DLL に無い"))?);
+        self.win.gate_address(target).ok_or(End::Unsupported(Unsupported::TooManyImports))
+    }
+
     /// 自分の DLL の状態、プロセスの核、ゲストのメモリを同時に借りる。
     pub fn parts(&mut self) -> (&mut D, &mut Core, &mut Env<'e>) {
         let (dll, core) = D::split(self.win, self.lent);

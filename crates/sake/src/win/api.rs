@@ -156,6 +156,9 @@ macro_rules! api {
     (Sake, $name:literal, $handler:expr, $first:expr) => {
         $crate::win::api::api!(@row Sake, $name, $handler, $first, $crate::win::companions::Deeds::NONE)
     };
+    ($dll:ident, $name:literal, $handler:expr, entry) => {
+        $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::FirstUse::UNMEASURED, $crate::win::companions::Deeds::NONE)
+    };
     ($dll:ident, $name:literal, $handler:expr) => {
         $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::first_use!($dll), $crate::win::companions::Deeds::NONE)
     };
