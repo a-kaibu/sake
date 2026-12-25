@@ -91,7 +91,8 @@ impl Selection {
     }
 }
 
-/// 既存の領域に、入口の直接 call の復帰先を一つだけ加える。復帰先が入口か同じ頁のそれ以前へ直接分岐する場合に絞る。
+/// 既存の領域に、選ばれた直接 call の復帰先を高々一つ加える (入口の call を先に見る)。
+/// 復帰先が入口以前か call を含むブロックの中へ同じ頁で直接分岐する場合に絞る。
 /// call の実際の飛び先も ret も既存の領域にあり、継続先は他のブロックと重ならず、同じ範囲・上限を満たす。
 /// ret が実際に読む番地を生成コードで照合する (継続先を仮定しない)。
 ///
@@ -101,32 +102,61 @@ impl Selection {
 #[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, Empty, BlockLimit) -> Selection)]
 pub(crate) fn selection<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, limit: BlockLimit) -> Selection {
     let (mut starts, near) = choose(forward(bus, eip, gate, empty, limit), eip);
-    let continuation = (|| {
-        let root = near.first()?;
-        if root.control != Control::Call || starts.len() >= BLOCKS_MOST { return None; }
-        let target = root.outline.end;
-        let callee = root.outline.targets[0]?;
-        if target <= eip || target >= callee || !starts.contains(&callee) || starts.contains(&target) || gate.is_some_and(|gate| gate.contains(target)) { return None; }
-        let page = Page::of(eip);
-        let same = |at| Page::of(at) == page || Page::of(at) == page.after();
-        if !same(target) { return None; }
-        let part = outline_control(bus, target, gate, limit);
-        let next = part.outline;
-        if next.insts == 0 || next.end <= target || !same(next.end.wrapping_sub(1)) || !known(part).any(|at| at <= eip && Page::of(at) == page) || touches_empty(bus, target, gate, empty, limit) { return None; }
-        let mut insts = next.insts;
-        let mut returns = Vec::new();
-        for part in near.iter().filter(|part| starts.contains(&part.outline.start)) {
-            let old = part.outline;
-            if old.end <= old.start || (target < old.end && old.start < next.end) { return None; }
-            insts = insts.saturating_add(old.insts);
-            if part.control == Control::Return { returns.push(old.start); }
+    let scope = RegionScope { eip, gate, empty, limit };
+    let mut continuation = None;
+    for caller in near.iter().copied() {
+        if !starts.contains(&caller.outline.start) { continue; }
+        if let Some(plan) = continuation_for(bus, scope, caller, &starts, &near) {
+            continuation = Some(plan);
+            break;
         }
-        if insts > INSTS_MOST || returns.is_empty() { return None; }
-        starts.push(target);
+    }
+    if let Some(plan) = &continuation {
+        starts.push(plan.target);
         starts.sort_unstable();
-        Some(Continuation { target, returns })
-    })();
+    }
     Selection { starts, continuation }
+}
+
+/// 領域の外形を調べるときの入口、ゲート、セグメント、上限。
+#[derive(Clone, Copy)]
+struct RegionScope {
+    eip: u32,
+    gate: Option<Gate>,
+    empty: Empty,
+    limit: BlockLimit,
+}
+
+/// 既に選んだ caller の復帰先を加えられるときの検査済みの候補。
+///
+/// # 契約
+/// - 前: caller は選ばれた外形である @caller
+/// - 後: 同じ頁の後方分岐を持つ、重ならない復帰先と実際の ret の外形、または None @test(a_selected_inner_call_can_resume_without_selecting_its_predecessor_again) @test(guarded_call_continuations_keep_actual_stack_faults_flags_and_budget)
+/// - 変える: bus
+#[flux_rs::spec(fn<B>(&mut B, RegionScope, ControlledOutline, &[u32], &[ControlledOutline]) -> Option<Continuation>)]
+fn continuation_for<B: Bus>(bus: &mut B, scope: RegionScope, caller: ControlledOutline, starts: &[u32], near: &[ControlledOutline]) -> Option<Continuation> {
+    let RegionScope { eip, gate, empty, limit } = scope;
+    if caller.control != Control::Call || starts.len() >= BLOCKS_MOST { return None; }
+    let target = caller.outline.end;
+    let callee = known(caller).next()?;
+    if target <= eip || target >= callee || !starts.contains(&callee) || starts.contains(&target) || gate.is_some_and(|gate| gate.contains(target)) { return None; }
+    let page = Page::of(eip);
+    let same = |at| Page::of(at) == page || Page::of(at) == page.after();
+    if !same(target) { return None; }
+    let part = outline_control(bus, target, gate, limit);
+    let next = part.outline;
+    let backward = |at| Page::of(at) == page && (at <= eip || (caller.outline.start <= at && at < target));
+    if next.insts == 0 || next.end <= target || !same(next.end.wrapping_sub(1)) || !known(part).any(backward) || touches_empty(bus, target, gate, empty, limit) { return None; }
+    let mut insts = next.insts;
+    let mut returns = Vec::new();
+    for part in near.iter().filter(|part| starts.contains(&part.outline.start)) {
+        let old = part.outline;
+        if old.end <= old.start || (target < old.end && old.start < next.end) { return None; }
+        insts = insts.saturating_add(old.insts);
+        if part.control == Control::Return { returns.push(old.start); }
+    }
+    if insts > INSTS_MOST || returns.is_empty() { return None; }
+    Some(Continuation { target, returns })
 }
 
 /// 命令のバイトだけで決まる行き先。
@@ -246,5 +276,34 @@ mod tests {
         assert_eq!(selected.continuation.unwrap().target, start.saturating_add(5));
         let crossing = 0x1fff;
         assert!(selection(&mut Code { base: crossing, bytes: &earlier }, crossing.saturating_add(1), None, empty, BlockLimit::MAX).continuation.is_none());
+    }
+
+    #[test]
+    fn a_selected_inner_call_can_resume_without_selecting_its_predecessor_again() {
+        let base = 0x1000u32;
+        let prefix = [0x85, 0xc0, 0x74, 0x0c, 0x90, 0xe8, 7, 0, 0, 0, 0x83, 0xd2, 0, 0x49, 0x75, 0xf5, 0xf4];
+        let mut bytes = prefix.to_vec();
+        bytes.extend([0x83, 0xc0, 1, 0xc3]);
+        let empty = Selectors::WINDOWS.empty();
+        let mut code = Code { base, bytes: &bytes };
+        let old = starts(&mut code, base, None, empty, BlockLimit::MAX);
+        let target = base.saturating_add(10);
+        let caller = base.saturating_add(4);
+        let callee = base.saturating_add(17);
+        assert!(old.contains(&caller) && old.contains(&callee) && !old.contains(&target));
+        let selected = selection(&mut code, base, None, empty, BlockLimit::MAX);
+        let mut expected = old.clone();
+        expected.push(target);
+        expected.sort_unstable();
+        assert_eq!(selected.starts, expected);
+        assert_eq!(selected.continuation.unwrap().target, target);
+        assert!(!expected.contains(&base.saturating_add(5))); // The branch into caller remains external.
+        // No extra region discovery: a callee that exceeds the old forward limit is not selected.
+        let mut long = prefix.to_vec();
+        long.extend([0x90; 40]);
+        long.push(0xc3);
+        let mut code = Code { base, bytes: &long };
+        assert!(!starts(&mut code, base, None, empty, BlockLimit::MAX).contains(&callee));
+        assert!(selection(&mut code, base, None, empty, BlockLimit::MAX).continuation.is_none());
     }
 }
