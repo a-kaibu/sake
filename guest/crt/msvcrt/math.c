@@ -459,10 +459,16 @@ double log10(double x) {
 /* これより大きい |x| は e^-x が e^x の 80 ビットの末尾より小さい。 */
 #define HYPERBOLIC_LARGE 40.0
 
+/* これより大きい |x| は e^|x| / 2 が double の範囲を越える。指数がさらに大きいと 2^t の計算が 0 と無限大の積になる。 */
+#define HYPERBOLIC_OVERFLOW 1000.0
+
 /* 2^(|x| log2 e - 1) = e^|x| / 2 (途中の 80 ビットの値)。あふれは double へ丸める時に無限大になる。 */
 static double half_exponential(double magnitude) {
     volatile double result;
     double one = 1.0;
+    if (magnitude > HYPERBOLIC_OVERFLOW) {
+        return bits_double(0x7FF00000u, 0);
+    }
     __asm__ volatile("fldl2e\n\t"
                      "fmull %1\n\t"
                      "fsubl %2\n\t" EXPM1_OF_ST0

@@ -42,7 +42,9 @@ static const unsigned int values[][2] = {
     {0x40000000u, 0},          {0x40240000u, 0},          {0x40360000u, 0},            {0x40440000u, 0},
     {0x40448000u, 0},          {0x40862E42u, 0xFEFA39EFu}, {0x408633CEu, 0x8FB9F87Eu}, {0x40863400u, 0},
     {0xC08634CCu, 0},          {0x408F4000u, 0},          {0x7FEFFFFFu, 0xFFFFFFFFu},  {0x7FF00000u, 0},
-    {0xFFF00000u, 0},          {0x7FF80000u, 0},          {0x7FF00000u, 1},
+    {0xFFF00000u, 0},          {0x7FF80000u, 0},          {0x7FF00000u, 1},          {0x7FF80000u, 5},
+    {0xFFF80000u, 0},          {0xFFF80000u, 7},          {0xFFF00000u, 1},          {0x7FF12345u, 0x6789u},
+    {0x4202A05Fu, 0x20000000u}, {0x408F4800u, 0},         {0xFFEFFFFFu, 0xFFFFFFFFu},
 };
 
 void entry(void) {
