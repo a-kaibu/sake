@@ -355,14 +355,28 @@ pub(super) fn surface(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32)
         return Ok(held.place.bitmap());
     }
     let dots = held.dots;
-    let device = thing(ctx.dll(), api, this)?.0;
     let Place::Window { inline, .. } = &mut change(ctx, api, this)?.place else { return Err(stranger(api)) };
     let image = inline.take();
-    let made = create(ctx, api, Object::Owned(device, Thing::Bitmap(Bitmap::plain(image, dots))))?;
+    attach(ctx, api, this, Bitmap::plain(image, dots))?;
+    Ok(target(ctx.dll(), api, this)?.place.bitmap())
+}
+
+/// ウィンドウの描画先 `this` に、新しいビットマップ `made` を描く先として持たせ、元の描く先のポインタを返す。
+///
+/// # 契約
+/// - 拒む: ウィンドウの描画先のポインタでなければ `NotObject`
+/// - 後: 描画先は新しいビットマップの参照を二つ持つ。元のビットマップの参照は変わらない @test(sake::guests d2dtarget::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ビットマップを作る途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Bitmap) -> Result<u32, End>)]
+fn attach(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, made: Bitmap) -> Result<u32, End> {
+    let device = thing(ctx.dll(), api, this)?.0;
+    let made = create(ctx, api, Object::Owned(device, Thing::Bitmap(made)))?;
     ctx.dll_mut().objects.add_ref(made, stranger(api))?;
     let Place::Window { bitmap, .. } = &mut change(ctx, api, this)?.place else { return Err(stranger(api)) };
-    *bitmap = made;
-    Ok(Some(made))
+    Ok(core::mem::replace(bitmap, made))
 }
 
 /// ウィンドウの描画先 `this` の描く先を、新しいビットマップ `made` に替える。
@@ -377,11 +391,7 @@ pub(super) fn surface(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Bitmap) -> Result<(), End>)]
 fn renew(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, made: Bitmap) -> Result<(), End> {
     surface(ctx, api, this)?;
-    let device = thing(ctx.dll(), api, this)?.0;
-    let made = create(ctx, api, Object::Owned(device, Thing::Bitmap(made)))?;
-    ctx.dll_mut().objects.add_ref(made, stranger(api))?;
-    let Place::Window { bitmap, .. } = &mut change(ctx, api, this)?.place else { return Err(stranger(api)) };
-    let old = core::mem::replace(bitmap, made);
+    let old = attach(ctx, api, this, made)?;
     for _ in 0..2 {
         release(ctx, (ComObject(old),))?;
     }
