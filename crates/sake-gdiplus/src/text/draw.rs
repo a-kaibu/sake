@@ -6,7 +6,6 @@
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
-use std::ops::Range;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -29,6 +28,7 @@ use crate::text::scripts::{Kind, script_of};
 use crate::text::spread::{Cell, LEAST, Limits, Scale, Slack, fit_summed, inner, leading, settled};
 use crate::text::{Hint, Laid, NO_CLIP, Order, SPACE, Setting, Sign, TRAILING, Text, order_of, set_text};
 use sake_vector::real::Real;
+use sake_gdiplus_rules::decoration::{LaidRun, Mark, ruled, settled_at, snapped, thickness};
 
 /// 文章を描く関数。
 pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipDrawString", draw_string)];
@@ -41,8 +41,6 @@ const SLACK: Real = Real::from_bits(0x3d80_0000);
 const SPILL: Real = Real::from_bits(0x3d40_0000);
 /// [`POINT`] の実数。
 const POINTS: Real = Real::from_bits(0x4280_0000);
-/// 命令の決めた送り幅で並べる字の、始めの空白の後ろの位置の、1 画素を分ける数。
-const GRAINS: Real = Real::from_bits(0x4180_0000);
 /// 6。余白と、詰めた空白の一番狭い幅は em の 1/6。
 const SIXTH: i32 = 6;
 /// 同じ数の実数。
@@ -211,20 +209,6 @@ impl Text<'_> {
         }
     }
 
-    /// 行に割り付けた文章 `laid` の、場所 `shown` の行の、線を引く終わりの場所。
-    ///
-    /// # 契約
-    /// - 後: 行の終わりの空白には、それを測る並べ方でも引かない @test(sake::guests gdipdeco::the_default_host_matches_windows)
-    fn ruled(laid: &Laid, shown: Range<usize>) -> usize {
-        let mut stop = shown.start;
-        for (at, letter) in laid.letters.iter().enumerate().take(shown.end).skip(shown.start) {
-            if letter.role != Role::Space {
-                stop = at.saturating_add(1);
-            }
-        }
-        stop
-    }
-
     /// 行に割り付けた文章 `laid` の行。
     ///
     /// # 契約
@@ -249,7 +233,8 @@ impl Text<'_> {
             // 行の終わりの空白でない字のある、終わりの並びの番号。
             let mut end = None;
             let shown = shown.start..shown.end;
-            let ruled = Self::ruled(laid, shown.clone());
+            let letters = laid.letters.iter().take(shown.end).skip(shown.start);
+            let stop = shown.start.saturating_add(ruled(letters.map(|letter| letter.role == Role::Space)));
             for (at, (letter, sign)) in laid.letters.iter().zip(self.signs).enumerate().take(shown.end).skip(shown.start) {
                 let after = laid.tabs.step(x, letter);
                 match letter.role {
@@ -264,7 +249,7 @@ impl Text<'_> {
                         }
                         if let (Some(glyph), Some(run)) = (self.shape(*sign)?, runs.last_mut()) {
                             run.spots.push(Spot { glyph, x: across(x)?, width: letter.advance, untracked: letter.untracked });
-                            if at < ruled {
+                            if at < stop {
                                 run.ruled = Some((run.spots.len(), across(after)?));
                             }
                         }
@@ -291,16 +276,11 @@ impl Text<'_> {
 
     /// 基線 `base` の並びの、`from` から `to` までに引く線。`dots` は描く先の長さ 1 の画素の数。
     ///
-    /// # 契約
-    /// - 後: 太さは画素の数の一番近い整数で、1 より細くしない @test(sake::guests gdipdeco::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     fn rules(&self, base: Real, ends: [Real; 2], dots: Real) -> Vec<Rule> {
         let mut rules = Vec::new();
-        for [down, width] in self.marks.into_iter().flatten() {
+        for Mark { down, width } in self.marks.into_iter().flatten() {
             let y = base + self.ruler.world(down) * dots;
-            let width = Real::from_int(whole(self.ruler.world(width) * dots).max(1));
-            rules.push(Rule { ends: ends.map(|x| Point { x, y }), width });
+            rules.push(Rule { ends: ends.map(|x| Point { x, y }), width: thickness(self.ruler.world(width) * dots) });
         }
         rules
     }
@@ -515,7 +495,7 @@ impl Text<'_> {
         let slid = Real::from_int(shift) * em / GRID;
         let from = run.start + slid;
         let start = pixel(from);
-        let (mut along, mut ruled) = (0_i64, 0_i64);
+        let (mut along, mut ruled_width) = (0_i64, 0_i64);
         let count = run.ruled.map_or(0, |(count, _)| count);
         let mut places = Vec::with_capacity(cells.len());
         let parts = molds.style.parts();
@@ -524,15 +504,16 @@ impl Text<'_> {
             places.push(start.saturating_add(scale.parts(along, parts).ok_or(GdiplusCase::OversizedText)?));
             along = along.saturating_add(width);
             if index < count {
-                ruled = along;
+                ruled_width = along;
             }
         }
         let long = |units: i64| i32::try_from(units).map(|units| Real::from_int(units) * em / GRID).map_err(|_| GdiplusCase::OversizedText);
-        // 測った幅に届かなくてよいのは、終わりの並びだけ。空白でない字が一つだけの並びは、送り幅を合わせないので、測った幅のまま。
         let ends = match run.ruled {
-            Some((_, stop)) if !run.last || letters == 1 => Some([from, stop + slid]),
-            Some(_) if ruled > 0 => Some([from, from + long(ruled)?]),
-            Some(_) | None => None,
+            Some((_, stop)) => {
+                let fitted = if ruled_width > 0 { Some(long(ruled_width)?) } else { None };
+                LaidRun { last: run.last, letters, from, measured: stop + slid, fitted }.ends()
+            }
+            None => None,
         };
         Ok(Strung { places, ends })
     }
@@ -624,28 +605,6 @@ impl Molds<'_> {
 fn sampled(past: i64) -> Option<Real> {
     let spill = Real::from_int(i32::try_from(past).ok()?.checked_neg()?);
     Some((Real::from_int(whole(spill * SIXTHS / POINTS)) / SIXTHS).minus())
-}
-
-/// 位置 `value` の、1 画素を `parts` に分けた数。
-///
-/// # 契約
-/// - 後: 1/16 画素に切り捨ててから、一番近い数に丸める。同じ近さなら大きい方 @test(sake::guests gdipdeco::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも
-fn settled_at(value: Real, parts: i32) -> i32 {
-    let grains = Real::from_int((value * GRAINS).floored());
-    whole(grains * Real::from_int(parts) / GRAINS)
-}
-
-/// 字を画素に合わせた行の、線の高さを測る基線。`base` は合わせる前の基線の y、`em` は em の画素の数。
-///
-/// # 契約
-/// - 後: 一番近い画素の境までの長さを、em の 1/2048 の一番近い数に直して足した y @test(sake::guests gdipdeco::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも
-fn snapped(base: Real, em: Real) -> Real {
-    let away = Real::from_int(whole(base)) - base;
-    base + Real::from_int(whole(away * GRID / em)) * em / GRID
 }
 
 /// 位置 `value` の画素。

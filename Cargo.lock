@@ -861,10 +861,20 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-gdi32",
+ "sake-gdiplus-rules",
  "sake-raster",
  "sake-save",
  "sake-tablegen",
  "sake-user32",
+ "sake-vector",
+]
+
+[[package]]
+name = "sake-gdiplus-rules"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
  "sake-vector",
 ]
 

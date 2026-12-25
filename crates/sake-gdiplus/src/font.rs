@@ -28,6 +28,7 @@ use crate::font::family::use_cells;
 use crate::graphics::Graphics;
 use crate::graphics::page::{DOTS, Unit};
 use crate::objects;
+use sake_gdiplus_rules::decoration::{Mark, Metric, mark};
 use sake_vector::real::Real;
 use crate::status::Status;
 
@@ -126,14 +127,13 @@ impl Font {
         is_restyled(self.style, face.outline.selection, face.weight)
     }
 
-    /// 面 `face` の字に引く下線と打ち消し線の、基線から下への長さと太さ。どちらも書体の細かさ。
+    /// 面 `face` の字に引く下線と打ち消し線。
     ///
     /// # 契約
     /// - 後: 書式にある線だけ、post の下線と OS/2 の打ち消し線の寸法 @test(sake::guests gdipdeco::the_default_host_matches_windows)
-    pub(super) fn marks(&self, face: &Face) -> [Option<[i32; 2]>; 2] {
-        let ([under, thin], [thick, over]) = (face.outline.underline, face.outline.strikeout);
-        let mark = |flag: u32, above: i16, width: i16| (self.style & flag != 0).then(|| [i32::from(above).wrapping_neg(), i32::from(width)]);
-        [mark(UNDERLINE, under, thin), mark(STRIKEOUT, over, thick)]
+    pub(super) fn marks(&self, face: &Face) -> [Option<Mark>; 2] {
+        let ([above, thickness], [size, position]) = (face.outline.underline, face.outline.strikeout);
+        [mark(self.style & UNDERLINE != 0, Metric { above, thickness }), mark(self.style & STRIKEOUT != 0, Metric { above: position, thickness: size })]
     }
 
     /// 面 `face` の字を太らせるか。

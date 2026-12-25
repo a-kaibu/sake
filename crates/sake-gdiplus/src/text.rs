@@ -31,6 +31,7 @@ use crate::format::{Format, Generic};
 use crate::graphics::Graphics;
 use crate::objects;
 use crate::status::Status;
+use sake_gdiplus_rules::decoration::Mark;
 use sake_vector::real::Real;
 
 use self::kinds::{Kind, traits_of};
@@ -183,8 +184,8 @@ struct Text<'a> {
     ruler: Ruler,
     /// 普通の太さの書体から太字を作るか。
     bold: bool,
-    /// 引く線の、基線から下への長さと太さ。どちらも書体の細かさ。
-    marks: [Option<[i32; 2]>; 2],
+    /// 引く線。
+    marks: [Option<Mark>; 2],
     /// 並べ方。
     format: &'a Format,
     /// 置く所。
