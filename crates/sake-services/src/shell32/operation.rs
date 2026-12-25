@@ -42,6 +42,10 @@ const INVALID: u32 = 0x57;
 const NOT_A_DIRECTORY: u32 = 0x10B;
 /// ディレクトリを在るファイルへ写したとき (ERROR_INVALID_HANDLE)。
 const DIRECTORY_ONTO_FILE: u32 = 0x06;
+/// 別のディレクトリへ名前を変えるとき (DE_DIFFDIR)。
+const OTHER_DIRECTORY: u32 = 0x73;
+/// ディレクトリを在るファイルへ移すとき。
+const MOVE_ONTO_FILE: u32 = 0x7E;
 /// ディレクトリを自分の中へ写すか移すとき。
 const INTO_ITSELF: u32 = 0x76;
 
@@ -139,6 +143,11 @@ struct Source {
     kind: Kind,
 }
 
+/// 名前の最後の部分を除いた部分。
+fn parents(path: &HostPath) -> &[Wtf8] {
+    path.parts().split_last().map_or(&[], |(_, parents)| parents)
+}
+
 /// 名前の最後の部分。
 fn leaf(path: &HostPath) -> Wtf8 {
     path.parts().last().cloned().unwrap_or_else(|| Wtf8::from(""))
@@ -218,6 +227,9 @@ impl Run {
             if source.path.folded() == target.folded() {
                 return Ok(SAME_FILE);
             }
+            if parents(&source.path.folded().into_path()) != parents(&target.folded().into_path()) {
+                return Ok(OTHER_DIRECTORY);
+            }
             let moved = needs::on_kernel32(ctx, |kernel| shellfile::move_entry(kernel, api, &source.path, &target))?;
             self.check(moved)?;
         }
@@ -291,6 +303,9 @@ impl Run {
                 return Ok(INTO_ITSELF);
             }
             if needs::on_kernel32(ctx, |kernel| shellfile::look(kernel, &target))? == Some(Kind::File) {
+                if function == Function::Move {
+                    return Ok(MOVE_ONTO_FILE);
+                }
                 self.remove(ctx, &target, Kind::File)?;
                 return Ok(DIRECTORY_ONTO_FILE);
             }

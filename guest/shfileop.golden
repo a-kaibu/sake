@@ -50,12 +50,12 @@ operate delete some missing function=0x00000003 flags=0x00000000 result=0x000000
 operate move dir into function=0x00000001 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\single:- ed\into\single:d ed\into\single\two:f
 operate move over function=0x00000001 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\rel:- ed\one:f
 operate move wild function=0x00000001 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\moved\one:f ed\moved\dir\in:f ed\into:d
-operate rename elsewhere function=0x00000004 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\two:- ed\into\two:f
+operate rename elsewhere function=0x00000004 flags=0x00000000 result=0x00000073 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\two:f ed\into\two:-
 operate rename onto function=0x00000004 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\x.txt:-
-operate rename elsewhere there function=0x00000004 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\two:- ed\into\two2:f
+operate rename elsewhere there function=0x00000004 flags=0x00000000 result=0x00000073 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\two:f ed\into\two2:-
 operate move onto dir file function=0x00000001 flags=0x00000000 result=0x00000002 error=0x00000000 aborted=0x00000000 mappings=0x00000000
 operate rename dir function=0x00000004 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\renamed\in:f
-operate move dir onto file there function=0x00000001 flags=0x00000000 result=0x00000006 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\renamed:d ed\x2:-
+operate move dir onto file there function=0x00000001 flags=0x00000000 result=0x0000007e error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\renamed:d ed\x2:f
 operate edges clean function=0x00000003 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed:-
 operate clean function=0x00000003 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sf:-
 shfileop: end
