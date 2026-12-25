@@ -806,6 +806,7 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-d3d12-core",
+ "sake-d3dx9-core",
  "sake-float",
  "sake-hlsl",
  "sake-save",
@@ -851,6 +852,17 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+]
+
+[[package]]
+name = "sake-d3dx9-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-cpu",
+ "sake-float",
+ "sake-mem",
 ]
 
 [[package]]
@@ -1204,6 +1216,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-ordered",
  "sake-save",
 ]
 
@@ -1357,6 +1370,14 @@ dependencies = [
  "proptest",
  "sake-num",
  "sake-save",
+]
+
+[[package]]
+name = "sake-net-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
 ]
 
 [[package]]
@@ -1565,6 +1586,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-net-core",
  "sake-num",
  "sake-save",
  "sake-shell32-core",
@@ -1862,6 +1884,16 @@ dependencies = [
  "sake-tablegen",
  "sake-testkit",
  "sake-user32",
+ "sake-winmm-core",
+]
+
+[[package]]
+name = "sake-winmm-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-save",
 ]
 
 [[package]]
