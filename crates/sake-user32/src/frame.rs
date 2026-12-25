@@ -214,6 +214,11 @@ pub fn window_insets(api: &'static str, era: FrameEra, window: &Window) -> Resul
     insets(api, era, window.style & !(WS_VSCROLL | WS_HSCROLL), window.ex_style, false)
 }
 
+/// 最小化したウィンドウ `window` の、元に戻したときの枠 (WM_GETMINMAXINFO の中身は、最小化する間も元の枠で決まる。guest/minimize.golden)。
+pub(crate) fn restored_insets(api: &'static str, era: FrameEra, window: &Window) -> Result<Insets, End> {
+    insets(api, era, window.style & !(WS_VSCROLL | WS_HSCROLL | super::accel::WS_MINIMIZE), window.ex_style, false)
+}
+
 /// `addr` の RECT を読み、`insets` の枠だけ広げて書き戻す。
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, Insets) -> Result<Reply, End>)]
 fn grow(ctx: &mut Ctx<'_, '_, User>, addr: u32, insets: Insets) -> Result<Reply, End> {
