@@ -1,0 +1,88 @@
+//! CreateIconIndirect: ビットマップから、アイコンかカーソルを作る。
+//!
+//! 規則は全て Windows 実機 (guest/iconmade.golden) で測った。面は写すので、元のビットマップは消してよい。アイコンの熱点は渡した値でなく中央。
+//! 色の面が無ければ、マスクの上の半分が AND、残りが XOR の面。白黒でないマスクは、白の画素だけが 1 になる。
+
+use super::User;
+use super::cursor::{Cursor, Xor};
+use super::iconinfo::{packed_plane, plane_row};
+use super::picture::Picture;
+use crate::cases::User32Case;
+use sake::end::End;
+use sake::guest::{Va, host_len};
+use sake::win::Reply;
+use sake::win::abi::{self, Guest};
+use sake::win::api::{Api, unsupported};
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake_gdi32::Hgdi;
+use sake_gdi32::draw::Grain;
+
+/// アイコンを作る関数。
+pub static APIS: [Api; 1] = [
+    row!(User32, "CreateIconIndirect", create_icon_indirect),
+];
+
+/// 大きさ `mask` のマスクと大きさ `color` の色の面から作る絵の大きさ。
+///
+/// # 契約
+/// - 拒む: 色の面とマスクの大きさが違えば `None`
+/// - 後: 色の面の大きさ。色の面が無ければマスクの幅と、高さの半分 (切り捨て) @kani(user_icon_extent) @test(sake::guests iconmade::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (比べて割るだけ)
+#[flux_rs::spec(fn((u32, u32), Option<(u32, u32)>) -> Option<(u32, u32)>)]
+const fn extent(mask: (u32, u32), color: Option<(u32, u32)>) -> Option<(u32, u32)> {
+    match color {
+        None => Some((mask.0, mask.1 / 2)),
+        Some((width, height)) => if width == mask.0 && height == mask.1 { Some(mask) } else { None },
+    }
+}
+
+/// 大きさ `size` の絵 (`icon` ならアイコン、他はカーソル) の熱点。`asked` は ICONINFO の熱点。
+///
+/// # 契約
+/// - 後: カーソルなら `asked`、アイコンなら幅と高さの半分 (切り捨て) @kani(user_icon_extent) @test(sake::guests iconmade::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (割るだけ)
+#[flux_rs::spec(fn(bool, (u32, u32), (u32, u32)) -> (i32, i32))]
+const fn hot_spot(icon: bool, asked: (u32, u32), size: (u32, u32)) -> (i32, i32) {
+    let (x, y) = if icon { (size.0 / 2, size.1 / 2) } else { asked };
+    (x.cast_signed(), y.cast_signed())
+}
+
+/// `CreateIconIndirect(ICONINFO)`。
+///
+/// # 契約
+/// - 拒む: 読めない ICONINFO、ビットマップでないハンドルなど写せない面、尽きたハンドルは `End`
+/// - 後: 面を写した新しいアイコン (fIcon が 0 ならカーソル) のハンドル。最後のエラーは変えない。マスクが NULL か無いハンドル、色の面が無いハンドルなら NULL (最後のエラーは変えない)。大きさが違えば NULL と ERROR_INVALID_PARAMETER @test(sake::guests iconmade::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 面を写す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn create_icon_indirect(ctx: &mut Ctx<'_, '_, User>, (info,): (Va,)) -> Result<Reply, End> {
+    const API: &str = "CreateIconIndirect";
+    let [icon, x, y, mask, color] = abi::read_value::<[u32; 5]>(ctx.core().process, ctx.env(), info).or_unsupported(API, User32Case::UnreadableIconInfo)?;
+    let Some(mask) = super::needs::copied_bitmap(ctx, API, Hgdi(mask), Grain::Mono)? else { return Ok(Reply::Return(0)) };
+    let color = if color == 0 {
+        None
+    } else {
+        let Some(color) = super::needs::copied_bitmap(ctx, API, Hgdi(color), Grain::Screen)? else { return Ok(Reply::Return(0)) };
+        Some(color)
+    };
+    let Some(size) = extent(mask.size, color.as_ref().map(|color| color.size)) else {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    };
+    let icon = icon != 0;
+    let mut and = packed_plane(&mask.pixels, mask.size);
+    let under = and.split_off(host_len(plane_row(size.0).saturating_mul(size.1)).min(and.len()));
+    let odd = color.is_none() && mask.size.1 % 2 == 1;
+    let made = Cursor { hot: hot_spot(icon, (x, y), size), size, and, xor: color.map_or(Xor::Mono(under), |color| Xor::Solid(color.pixels)), odd };
+    let cursors = &mut ctx.dll_mut().cursors;
+    let handle = if icon { cursors.create_icon(Picture::Indirect(made)) } else { cursors.insert(made) };
+    let handle = handle.ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
+    Ok(Reply::Return(handle.0))
+}
+
+#[cfg(kani)]
+mod proofs;

@@ -1,0 +1,694 @@
+case write-at-0
+open a 0x202 0644 = 3
+pwrite 3 x 0 = 1
+space a = 0 size 1 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 1 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 1 blocks 8 of 4096 flags 0
+case size-0
+open a 0x202 0644 = 3
+ftruncate 3 0 = 0
+space a = 0 size 0 blocks 0 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 0 blocks 0 of 4096 flags 0
+close 3 = 0
+space a = 0 size 0 blocks 0 of 4096 flags 0
+case cut-0
+open a 0x202 0644 = 3
+pwrite 3 x 200000 = 1
+pwrite 3 x 0 = 1
+space a = 0 size 200001 blocks 16 of 4096 flags 0
+ftruncate 3 0 = 0
+space a = 0 size 0 blocks 0 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 0 blocks 0 of 4096 flags 0
+close 3 = 0
+space a = 0 size 0 blocks 0 of 4096 flags 0
+case filled-0
+open a 0x202 0644 = 3
+ftruncate 3 0 = 0
+pwrite 3 x 0 = 1
+pwrite 3 y 4096 = 1
+space a = 0 size 4097 blocks 16 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 4097 blocks 16 of 4096 flags 0
+close 3 = 0
+space a = 0 size 4097 blocks 16 of 4096 flags 0
+case write-at-1
+open a 0x202 0644 = 3
+pwrite 3 x 1 = 1
+space a = 0 size 2 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 2 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 2 blocks 8 of 4096 flags 0
+case size-1
+open a 0x202 0644 = 3
+ftruncate 3 1 = 0
+space a = 0 size 1 blocks 0 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 1 blocks 0 of 4096 flags 0
+close 3 = 0
+space a = 0 size 1 blocks 0 of 4096 flags 0
+case cut-1
+open a 0x202 0644 = 3
+pwrite 3 x 200000 = 1
+pwrite 3 x 0 = 1
+space a = 0 size 200001 blocks 16 of 4096 flags 0
+ftruncate 3 1 = 0
+space a = 0 size 1 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 1 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 1 blocks 8 of 4096 flags 0
+case filled-1
+open a 0x202 0644 = 3
+ftruncate 3 1 = 0
+pwrite 3 x 0 = 1
+pwrite 3 y 4096 = 1
+space a = 0 size 4097 blocks 16 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 4097 blocks 16 of 4096 flags 0
+close 3 = 0
+space a = 0 size 4097 blocks 16 of 4096 flags 0
+case write-at-4095
+open a 0x202 0644 = 3
+pwrite 3 x 4095 = 1
+space a = 0 size 4096 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 4096 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 4096 blocks 8 of 4096 flags 0
+case size-4095
+open a 0x202 0644 = 3
+ftruncate 3 4095 = 0
+space a = 0 size 4095 blocks 0 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 4095 blocks 0 of 4096 flags 0
+close 3 = 0
+space a = 0 size 4095 blocks 0 of 4096 flags 0
+case cut-4095
+open a 0x202 0644 = 3
+pwrite 3 x 200000 = 1
+pwrite 3 x 0 = 1
+space a = 0 size 200001 blocks 16 of 4096 flags 0
+ftruncate 3 4095 = 0
+space a = 0 size 4095 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 4095 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 4095 blocks 8 of 4096 flags 0
+case filled-4095
+open a 0x202 0644 = 3
+ftruncate 3 4095 = 0
+pwrite 3 x 0 = 1
+pwrite 3 y 4096 = 1
+space a = 0 size 4097 blocks 16 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 4097 blocks 16 of 4096 flags 0
+close 3 = 0
+space a = 0 size 4097 blocks 16 of 4096 flags 0
+case write-at-4096
+open a 0x202 0644 = 3
+pwrite 3 x 4096 = 1
+space a = 0 size 4097 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 4097 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 4097 blocks 8 of 4096 flags 0
+case size-4096
+open a 0x202 0644 = 3
+ftruncate 3 4096 = 0
+space a = 0 size 4096 blocks 0 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 4096 blocks 0 of 4096 flags 0
+close 3 = 0
+space a = 0 size 4096 blocks 0 of 4096 flags 0
+case cut-4096
+open a 0x202 0644 = 3
+pwrite 3 x 200000 = 1
+pwrite 3 x 0 = 1
+space a = 0 size 200001 blocks 16 of 4096 flags 0
+ftruncate 3 4096 = 0
+space a = 0 size 4096 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 4096 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 4096 blocks 8 of 4096 flags 0
+case filled-4096
+open a 0x202 0644 = 3
+ftruncate 3 4096 = 0
+pwrite 3 x 0 = 1
+pwrite 3 y 4096 = 1
+space a = 0 size 4097 blocks 16 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 4097 blocks 16 of 4096 flags 0
+close 3 = 0
+space a = 0 size 4097 blocks 16 of 4096 flags 0
+case write-at-4097
+open a 0x202 0644 = 3
+pwrite 3 x 4097 = 1
+space a = 0 size 4098 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 4098 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 4098 blocks 8 of 4096 flags 0
+case size-4097
+open a 0x202 0644 = 3
+ftruncate 3 4097 = 0
+space a = 0 size 4097 blocks 0 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 4097 blocks 0 of 4096 flags 0
+close 3 = 0
+space a = 0 size 4097 blocks 0 of 4096 flags 0
+case cut-4097
+open a 0x202 0644 = 3
+pwrite 3 x 200000 = 1
+pwrite 3 x 0 = 1
+space a = 0 size 200001 blocks 16 of 4096 flags 0
+ftruncate 3 4097 = 0
+space a = 0 size 4097 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 4097 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 4097 blocks 8 of 4096 flags 0
+case filled-4097
+open a 0x202 0644 = 3
+ftruncate 3 4097 = 0
+pwrite 3 x 0 = 1
+pwrite 3 y 4096 = 1
+space a = 0 size 4097 blocks 16 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 4097 blocks 16 of 4096 flags 0
+close 3 = 0
+space a = 0 size 4097 blocks 16 of 4096 flags 0
+case write-at-8191
+open a 0x202 0644 = 3
+pwrite 3 x 8191 = 1
+space a = 0 size 8192 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 8192 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 8192 blocks 8 of 4096 flags 0
+case size-8191
+open a 0x202 0644 = 3
+ftruncate 3 8191 = 0
+space a = 0 size 8191 blocks 0 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 8191 blocks 0 of 4096 flags 0
+close 3 = 0
+space a = 0 size 8191 blocks 0 of 4096 flags 0
+case cut-8191
+open a 0x202 0644 = 3
+pwrite 3 x 200000 = 1
+pwrite 3 x 0 = 1
+space a = 0 size 200001 blocks 16 of 4096 flags 0
+ftruncate 3 8191 = 0
+space a = 0 size 8191 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 8191 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 8191 blocks 8 of 4096 flags 0
+case filled-8191
+open a 0x202 0644 = 3
+ftruncate 3 8191 = 0
+pwrite 3 x 0 = 1
+pwrite 3 y 4096 = 1
+space a = 0 size 8191 blocks 16 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 8191 blocks 16 of 4096 flags 0
+close 3 = 0
+space a = 0 size 8191 blocks 16 of 4096 flags 0
+case write-at-8192
+open a 0x202 0644 = 3
+pwrite 3 x 8192 = 1
+space a = 0 size 8193 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 8193 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 8193 blocks 8 of 4096 flags 0
+case size-8192
+open a 0x202 0644 = 3
+ftruncate 3 8192 = 0
+space a = 0 size 8192 blocks 0 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 8192 blocks 0 of 4096 flags 0
+close 3 = 0
+space a = 0 size 8192 blocks 0 of 4096 flags 0
+case cut-8192
+open a 0x202 0644 = 3
+pwrite 3 x 200000 = 1
+pwrite 3 x 0 = 1
+space a = 0 size 200001 blocks 16 of 4096 flags 0
+ftruncate 3 8192 = 0
+space a = 0 size 8192 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 8192 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 8192 blocks 8 of 4096 flags 0
+case filled-8192
+open a 0x202 0644 = 3
+ftruncate 3 8192 = 0
+pwrite 3 x 0 = 1
+pwrite 3 y 4096 = 1
+space a = 0 size 8192 blocks 16 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 8192 blocks 16 of 4096 flags 0
+close 3 = 0
+space a = 0 size 8192 blocks 16 of 4096 flags 0
+case write-at-12288
+open a 0x202 0644 = 3
+pwrite 3 x 12288 = 1
+space a = 0 size 12289 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 12289 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 12289 blocks 8 of 4096 flags 0
+case size-12288
+open a 0x202 0644 = 3
+ftruncate 3 12288 = 0
+space a = 0 size 12288 blocks 0 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 12288 blocks 0 of 4096 flags 0
+close 3 = 0
+space a = 0 size 12288 blocks 0 of 4096 flags 0
+case cut-12288
+open a 0x202 0644 = 3
+pwrite 3 x 200000 = 1
+pwrite 3 x 0 = 1
+space a = 0 size 200001 blocks 16 of 4096 flags 0
+ftruncate 3 12288 = 0
+space a = 0 size 12288 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 12288 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 12288 blocks 8 of 4096 flags 0
+case filled-12288
+open a 0x202 0644 = 3
+ftruncate 3 12288 = 0
+pwrite 3 x 0 = 1
+pwrite 3 y 4096 = 1
+space a = 0 size 12288 blocks 16 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 12288 blocks 16 of 4096 flags 0
+close 3 = 0
+space a = 0 size 12288 blocks 16 of 4096 flags 0
+case write-at-65535
+open a 0x202 0644 = 3
+pwrite 3 x 65535 = 1
+space a = 0 size 65536 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 65536 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 65536 blocks 8 of 4096 flags 0
+case size-65535
+open a 0x202 0644 = 3
+ftruncate 3 65535 = 0
+space a = 0 size 65535 blocks 0 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 65535 blocks 0 of 4096 flags 0
+close 3 = 0
+space a = 0 size 65535 blocks 0 of 4096 flags 0
+case cut-65535
+open a 0x202 0644 = 3
+pwrite 3 x 200000 = 1
+pwrite 3 x 0 = 1
+space a = 0 size 200001 blocks 16 of 4096 flags 0
+ftruncate 3 65535 = 0
+space a = 0 size 65535 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 65535 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 65535 blocks 8 of 4096 flags 0
+case filled-65535
+open a 0x202 0644 = 3
+ftruncate 3 65535 = 0
+pwrite 3 x 0 = 1
+pwrite 3 y 4096 = 1
+space a = 0 size 65535 blocks 16 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 65535 blocks 16 of 4096 flags 0
+close 3 = 0
+space a = 0 size 65535 blocks 16 of 4096 flags 0
+case write-at-65536
+open a 0x202 0644 = 3
+pwrite 3 x 65536 = 1
+space a = 0 size 65537 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 65537 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 65537 blocks 8 of 4096 flags 0
+case size-65536
+open a 0x202 0644 = 3
+ftruncate 3 65536 = 0
+space a = 0 size 65536 blocks 0 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 65536 blocks 0 of 4096 flags 0
+close 3 = 0
+space a = 0 size 65536 blocks 0 of 4096 flags 0
+case cut-65536
+open a 0x202 0644 = 3
+pwrite 3 x 200000 = 1
+pwrite 3 x 0 = 1
+space a = 0 size 200001 blocks 16 of 4096 flags 0
+ftruncate 3 65536 = 0
+space a = 0 size 65536 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 65536 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 65536 blocks 8 of 4096 flags 0
+case filled-65536
+open a 0x202 0644 = 3
+ftruncate 3 65536 = 0
+pwrite 3 x 0 = 1
+pwrite 3 y 4096 = 1
+space a = 0 size 65536 blocks 16 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 65536 blocks 16 of 4096 flags 0
+close 3 = 0
+space a = 0 size 65536 blocks 16 of 4096 flags 0
+case write-at-131072
+open a 0x202 0644 = 3
+pwrite 3 x 131072 = 1
+space a = 0 size 131073 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 131073 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 131073 blocks 8 of 4096 flags 0
+case size-131072
+open a 0x202 0644 = 3
+ftruncate 3 131072 = 0
+space a = 0 size 131072 blocks 0 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 131072 blocks 0 of 4096 flags 0
+close 3 = 0
+space a = 0 size 131072 blocks 0 of 4096 flags 0
+case cut-131072
+open a 0x202 0644 = 3
+pwrite 3 x 200000 = 1
+pwrite 3 x 0 = 1
+space a = 0 size 200001 blocks 16 of 4096 flags 0
+ftruncate 3 131072 = 0
+space a = 0 size 131072 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 131072 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 131072 blocks 8 of 4096 flags 0
+case filled-131072
+open a 0x202 0644 = 3
+ftruncate 3 131072 = 0
+pwrite 3 x 0 = 1
+pwrite 3 y 4096 = 1
+space a = 0 size 131072 blocks 16 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 131072 blocks 16 of 4096 flags 0
+close 3 = 0
+space a = 0 size 131072 blocks 16 of 4096 flags 0
+case write-at-1048576
+open a 0x202 0644 = 3
+pwrite 3 x 1048576 = 1
+space a = 0 size 1048577 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 1048577 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 1048577 blocks 8 of 4096 flags 0
+case size-1048576
+open a 0x202 0644 = 3
+ftruncate 3 1048576 = 0
+space a = 0 size 1048576 blocks 0 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 1048576 blocks 0 of 4096 flags 0
+close 3 = 0
+space a = 0 size 1048576 blocks 0 of 4096 flags 0
+case cut-1048576
+open a 0x202 0644 = 3
+pwrite 3 x 200000 = 1
+pwrite 3 x 0 = 1
+space a = 0 size 200001 blocks 16 of 4096 flags 0
+ftruncate 3 1048576 = 0
+space a = 0 size 1048576 blocks 16 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 1048576 blocks 16 of 4096 flags 0
+close 3 = 0
+space a = 0 size 1048576 blocks 16 of 4096 flags 0
+case filled-1048576
+open a 0x202 0644 = 3
+ftruncate 3 1048576 = 0
+pwrite 3 x 0 = 1
+pwrite 3 y 4096 = 1
+space a = 0 size 1048576 blocks 16 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 1048576 blocks 16 of 4096 flags 0
+close 3 = 0
+space a = 0 size 1048576 blocks 16 of 4096 flags 0
+case write-at-16777216
+open a 0x202 0644 = 3
+pwrite 3 x 16777216 = 1
+space a = 0 size 16777217 blocks 8 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 16777217 blocks 8 of 4096 flags 0
+close 3 = 0
+space a = 0 size 16777217 blocks 8 of 4096 flags 0
+case size-16777216
+open a 0x202 0644 = 3
+ftruncate 3 16777216 = 0
+space a = 0 size 16777216 blocks 0 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 16777216 blocks 0 of 4096 flags 0
+close 3 = 0
+space a = 0 size 16777216 blocks 0 of 4096 flags 0
+case cut-16777216
+open a 0x202 0644 = 3
+pwrite 3 x 200000 = 1
+pwrite 3 x 0 = 1
+space a = 0 size 200001 blocks 16 of 4096 flags 0
+ftruncate 3 16777216 = 0
+space a = 0 size 16777216 blocks 16 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 16777216 blocks 16 of 4096 flags 0
+close 3 = 0
+space a = 0 size 16777216 blocks 16 of 4096 flags 0
+case filled-16777216
+open a 0x202 0644 = 3
+ftruncate 3 16777216 = 0
+pwrite 3 x 0 = 1
+pwrite 3 y 4096 = 1
+space a = 0 size 16777216 blocks 16 of 4096 flags 0
+tick = tick
+fsync 3 = 0
+space a = 0 size 16777216 blocks 16 of 4096 flags 0
+close 3 = 0
+space a = 0 size 16777216 blocks 16 of 4096 flags 0
+case kind-missing
+space a = errno 2
+space . = 0 size 64 blocks 0 of 4096 flags 0
+case kind-file
+open a 0x201 0644 = 3
+write 3 hello = 5
+close 3 = 0
+space a = 0 size 5 blocks 8 of 4096 flags 0
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-file-other-case
+open a 0x201 0644 = 3
+write 3 hello = 5
+close 3 = 0
+space A = 0 size 5 blocks 8 of 4096 flags 0
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-file-read-only
+open a 0x201 0444 = 3
+write 3 hello = 5
+close 3 = 0
+space a = 0 size 5 blocks 8 of 4096 flags 0
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-file-no-access
+open a 0x201 0 = 3
+write 3 hello = 5
+close 3 = 0
+space a = 0 size 5 blocks 8 of 4096 flags 0
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-directory
+mkdir a 0755 = 0
+space a = 0 size 64 blocks 0 of 4096 flags 0
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-directory-full
+mkdir a 0755 = 0
+mkdir a/b 0755 = 0
+space a = 0 size 96 blocks 0 of 4096 flags 0
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-directory-read-only
+mkdir a 0755 = 0
+chmod a 0555 = 0
+space a = 0 size 64 blocks 0 of 4096 flags 0
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-link-to-file
+open b 0x201 0644 = 3
+write 3 hello = 5
+close 3 = 0
+symlink b a = 0
+space a = 0 size 1 blocks 0 of 4096 flags 0
+space . = 0 size 128 blocks 0 of 4096 flags 0
+case kind-link-to-directory
+mkdir b 0755 = 0
+symlink b a = 0
+space a = 0 size 1 blocks 0 of 4096 flags 0
+space . = 0 size 128 blocks 0 of 4096 flags 0
+case kind-link-to-missing
+symlink b a = 0
+space a = 0 size 1 blocks 0 of 4096 flags 0
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-link-to-itself
+symlink a a = 0
+space a = 0 size 1 blocks 0 of 4096 flags 0
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-empty
+space '' = errno 2
+space . = 0 size 64 blocks 0 of 4096 flags 0
+case kind-dot
+space . = 0 size 64 blocks 0 of 4096 flags 0
+space . = 0 size 64 blocks 0 of 4096 flags 0
+case kind-dot-dot
+mkdir a 0755 = 0
+chdir a = 0
+space .. = 0 size 96 blocks 0 of 4096 flags 0
+space . = 0 size 64 blocks 0 of 4096 flags 0
+case kind-in-directory-dot
+mkdir a 0755 = 0
+space a/. = 0 size 64 blocks 0 of 4096 flags 0
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-in-directory-dot-dot
+mkdir a 0755 = 0
+space a/.. = 0 size 96 blocks 0 of 4096 flags 0
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-missing-slash
+space a/ = errno 2
+space . = 0 size 64 blocks 0 of 4096 flags 0
+case kind-file-slash
+open a 0x201 0644 = 3
+close 3 = 0
+space a/ = errno 20
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-directory-slash
+mkdir a 0755 = 0
+space a/ = 0 size 64 blocks 0 of 4096 flags 0
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-link-to-directory-slash
+mkdir b 0755 = 0
+symlink b a = 0
+space a/ = 0 size 64 blocks 0 of 4096 flags 0
+space . = 0 size 128 blocks 0 of 4096 flags 0
+case kind-link-to-file-slash
+open b 0x201 0644 = 3
+close 3 = 0
+symlink b a = 0
+space a/ = errno 20
+space . = 0 size 128 blocks 0 of 4096 flags 0
+case kind-link-to-missing-slash
+symlink b a = 0
+space a/ = errno 2
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-in-missing
+space a/b = errno 2
+space . = 0 size 64 blocks 0 of 4096 flags 0
+case kind-in-file
+open a 0x201 0644 = 3
+close 3 = 0
+space a/b = errno 20
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-in-directory
+mkdir a 0755 = 0
+space a/b = errno 2
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-in-directory-read-only
+mkdir a 0755 = 0
+chmod a 0555 = 0
+space a/b = errno 2
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-in-directory-no-search
+mkdir a 0755 = 0
+open a/b 0x201 0644 = 3
+close 3 = 0
+chmod a 0600 = 0
+space a/b = errno 13
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case kind-in-link-to-directory
+mkdir b 0755 = 0
+symlink b a = 0
+space a/b = errno 2
+space . = 0 size 128 blocks 0 of 4096 flags 0
+case kind-in-link-to-itself
+symlink a a = 0
+space a/b = errno 62
+space . = 0 size 96 blocks 0 of 4096 flags 0
+case link-1
+symlink x a = 0
+space a = 0 size 1 blocks 0 of 4096 flags 0
+case link-63
+symlink xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx a = 0
+space a = 0 size 63 blocks 0 of 4096 flags 0
+case link-64
+symlink xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx a = 0
+space a = 0 size 64 blocks 0 of 4096 flags 0
+case link-127
+symlink xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx a = 0
+space a = 0 size 127 blocks 0 of 4096 flags 0
+case link-128
+symlink xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx a = 0
+space a = 0 size 128 blocks 0 of 4096 flags 0
+case link-200
+symlink xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx a = 0
+space a = 0 size 200 blocks 0 of 4096 flags 0
+case link-250
+symlink xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx a = 0
+space a = 0 size 250 blocks 0 of 4096 flags 0
