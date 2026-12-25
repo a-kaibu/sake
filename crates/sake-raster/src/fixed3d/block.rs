@@ -110,5 +110,5 @@ pub(crate) fn texel(kind: Block, raw: &[u8], at: u32) -> Option<Rgba<u8>> {
             mixed_alpha(codes.to_le_bytes().first().map_or(0, |low| u32::from(low & 7)), u32::from(a), u32::from(b))
         }
     };
-    Some([mixed(index, four, r0, r1), mixed(index, four, g0, g1), mixed(index, four, b0, b1), alpha].map(|value| value.to_le_bytes().first().copied().unwrap_or(0)))
+    Some([mixed(index, four, r0, r1), mixed(index, four, g0, g1), mixed(index, four, b0, b1), alpha].map(|value| value.to_le_bytes()[0]))
 }

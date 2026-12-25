@@ -2,12 +2,15 @@
 
 use std::collections::BTreeMap;
 
-use crate::lower::clean::walk;
+use crate::lower::clean::{needs, reads, sources, walk};
 use crate::lower::code::{Step, Target};
 use crate::lower::live::{Lane, clashes};
 
 /// 値の成分ごとの、レジスタと成分。
 pub(super) type Seats = BTreeMap<Lane, (u32, u8)>;
+
+/// どの文も書かない成分。決められなかった番号の代わりに置き、[`seated`] が断る。
+pub(super) const NOWHERE: Lane = (usize::MAX, 0);
 
 /// レジスタの数の上限。
 const LIMIT: u32 = 4096;
@@ -114,4 +117,20 @@ pub(super) fn allocate(steps: &[Step]) -> Option<(Seats, u32)> {
         }
     }
     Some((seats, count))
+}
+
+/// 文 `steps` の読む値の成分が、どれも割り当て `seats` にあるか。
+///
+/// # 契約
+/// - 後: 書かれないのに読まれる成分が一つも無ければ真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 型の確かめを通ったどの式でも
+#[flux_rs::spec(fn(&[Step], &Seats) -> bool)]
+pub(super) fn seated(steps: &[Step], seats: &Seats) -> bool {
+    let mut whole = true;
+    walk(steps, &mut |step| {
+        let read = if let Step::Do(own) = step { needs(own) } else { sources(step).into_iter().flat_map(reads).collect() };
+        whole &= read.iter().all(|lane| seats.contains_key(lane));
+    });
+    whole
 }
