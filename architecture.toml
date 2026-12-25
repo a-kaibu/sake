@@ -628,9 +628,20 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-shlwapi-core]
+about = "shlwapi の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = []
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-shlwapi]
 about = "葉の DLL の shlwapi (シェルの軽い道具)"
-dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-shlwapi-core"]
 unsafe = false
 host_io = []
 io_paths = []

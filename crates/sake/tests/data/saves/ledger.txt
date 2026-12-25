@@ -3253,6 +3253,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_dxgi::dxgi::Dxgi` = {
   1 `sake_dxgi::dxgi::object::Objects`,
   2 packed u32,
+  3? bool,
 };
 `sake_dxgi::dxgi::object::Face` = <
   1 {},

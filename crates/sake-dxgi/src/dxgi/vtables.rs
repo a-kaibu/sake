@@ -12,7 +12,7 @@ use super::status::{create_software_adapter, is_current, register_occlusion_even
 use super::work::{create_surface, enqueue_set_event, offer_resources, query_residency, reclaim_resources};
 use super::object::{add_ref, drop_reference, get_owner, get_parent, query_interface};
 use super::private::{get_private_data, set_private_data, set_private_data_interface};
-use super::swap::{chain_desc, chain_desc1, chain_full_desc, chain_window, create_swap_chain_for_hwnd, get_buffer, get_containing_output, get_frame_statistics, get_fullscreen_state, get_last_present_count, get_window_association, is_windowed_stereo_enabled, make_window_association, present, resize_buffers, resize_target, set_fullscreen_state};
+use super::swap::{chain_desc, chain_desc1, chain_full_desc, chain_window, create_swap_chain, create_swap_chain_for_hwnd, get_buffer, get_containing_output, get_frame_statistics, get_fullscreen_state, get_last_present_count, get_window_association, is_windowed_stereo_enabled, make_window_association, present, resize_buffers, resize_target, set_fullscreen_state};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -31,7 +31,7 @@ pub static IDXGIFACTORY2: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIFactory2::EnumAdapters", enum_adapters)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::MakeWindowAssociation", make_window_association)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::GetWindowAssociation", get_window_association)),
-        Slot::Missing("IDXGIFactory2::CreateSwapChain"),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::CreateSwapChain", create_swap_chain)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::CreateSoftwareAdapter", create_software_adapter)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::EnumAdapters1", enum_adapters)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::IsCurrent", is_current)),
