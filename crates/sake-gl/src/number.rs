@@ -156,21 +156,6 @@ pub const fn index_word(value: f64) -> u32 {
     if size > 0x7fff_ffff { 0x8000_0000 } else if value.is_sign_negative() { size.wrapping_neg() } else { size }
 }
 
-/// 色の番号 `index` の整数の部分を下の 8 ビットにする。
-///
-/// # 契約
-/// - 後: 0 から 256 未満なら同じ値。負なら 256 を法とする値。32 ビットの整数に入らない番号は、-2 の 31 乗を引いた値 @test(indexes_wrap_at_256) @test(sake::guests gldraw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの渡すどの値でも
-#[must_use]
-pub fn wrapped_index(index: f32) -> f32 {
-    let held = truncated(index);
-    let part = index - narrow(f64::from(held));
-    let (held, part) = if part < 0.0 { (held.wrapping_sub(1), part + 1.0) } else { (held, part) };
-    let [low, ..] = held.to_le_bytes();
-    part + f32::from(low)
-}
-
 /// 倍精度の値を 64 ビットの符号のある整数にする。
 ///
 /// # 契約
@@ -198,13 +183,7 @@ pub fn real(value: i64) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{index, index_word, narrow, nearest, octet, real, truncated, unsigned, whole, wide, word, wrapped_index};
-
-    #[test]
-    fn indexes_wrap_at_256() {
-        assert_eq!([0.0, 7.25, 255.5, 256.0, 1000.25, -0.25, -1.0, -256.0, -300.25].map(wrapped_index), [0.0, 7.25, 255.5, 0.0, 232.25, 255.75, 255.0, 0.0, 211.75]);
-        assert_eq!([1e10, -1e10].map(wrapped_index), [12_147_483_648.0, -7_852_516_352.0]);
-    }
+    use super::{index, index_word, narrow, nearest, octet, real, truncated, unsigned, whole, wide, word};
 
     #[test]
     fn doubles_become_the_nearest_singles() {

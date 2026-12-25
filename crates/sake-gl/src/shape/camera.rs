@@ -67,7 +67,7 @@ impl Context {
     /// 目の座標 `eye` の点の、材質の面 `side` (0 が表、1 が裏) の色。
     ///
     /// # 契約
-    /// - 後: 光の計算が切れていれば今の色。入っていれば、裏は法線を逆にした光の色 @test(vertices_take_the_current_values)
+    /// - 後: 光の計算が切れていれば今の色。入っていれば、裏は法線を逆にした光の色。番号は面の番号のビットにする @test(vertices_take_the_current_values) @test(sake::guests glindex::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: どの座標でも
     fn lit(&self, camera: &Camera, eye: [f32; 4], back: bool) -> [f32; 4] {
@@ -81,7 +81,7 @@ impl Context {
         let spot = Spot { eye, normal: if back { normal.map(|part| -part) } else { normal } };
         let [front, rear] = &groups.lighting.materials;
         let material = if back { rear } else { front };
-        if indexed(self.format) { [groups.lighting.shade_index(groups.enables, material, &spot), 0.0, 0.0, 0.0] } else { groups.lighting.shade(groups.enables, material, &spot, Scales::new(self.format)) }
+        if indexed(self.format) { [self.format.wrapped_index(groups.lighting.shade_index(groups.enables, material, &spot)), 0.0, 0.0, 0.0] } else { groups.lighting.shade(groups.enables, material, &spot, Scales::new(self.format)) }
     }
 
     /// 物の座標 `place` の頂点。`drawing` はつなぎ方。

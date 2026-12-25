@@ -2,7 +2,7 @@
 
 use crate::enable::{Cap, Enables};
 use crate::light::{Glow, LIGHTS, Light, Lighting, Material, Scales};
-use crate::number::{narrow, wrapped_index};
+use crate::number::narrow;
 use crate::shape::corner::zip;
 
 /// 光の入り切り。
@@ -207,8 +207,8 @@ impl Lighting {
     /// 点 `spot` の、材質 `material` の色の番号。
     ///
     /// # 契約
-    /// - 後: 環境光の番号から、拡散光の強さで拡散光の番号へ、鏡面光の強さで鏡面光の番号へ動かした番号。鏡面光の番号を超えず、
-    ///   [`wrapped_index`] で 8 ビットにする @test(indexes_move_between_the_material_indexes) @test(sake::guests gldraw::the_default_host_matches_windows)
+    /// - 後: 環境光の番号から、拡散光の強さで拡散光の番号へ、鏡面光の強さで鏡面光の番号へ動かした番号。鏡面光の番号を
+    ///   超えない @test(indexes_move_between_the_material_indexes) @test(sake::guests gldraw::the_default_host_matches_windows)
     #[must_use]
     pub fn shade_index(&self, enables: Enables, material: &Material, spot: &Spot) -> f32 {
         let (mut diffused, mut shone) = (0.0, 0.0);
@@ -219,8 +219,7 @@ impl Lighting {
             }
         }
         let ([ambient, diffuse, specular], shone) = (material.indexes, shone.min(1.0));
-        let index = ((ambient + shone * (specular - ambient)) + (1.0 - shone) * (diffused * (diffuse - ambient))).min(specular);
-        wrapped_index(index)
+        ((ambient + shone * (specular - ambient)) + (1.0 - shone) * (diffused * (diffuse - ambient))).min(specular)
     }
 }
 
