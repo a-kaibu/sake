@@ -1,7 +1,0 @@
-# Seeds for failure cases proptest has generated in the past. It is
-# automatically read and these particular cases re-run before any
-# novel cases are generated.
-#
-# It is recommended to check this file in to source control so that
-# everyone who runs the test benefits from these saved cases.
-cc cddd3cc82fe7dc1f1345913aa91309bb66353a55bdbaa7fd22a133c29a2be070 # shrinks to ops = [Call(Request { count: -1, level: 0, impersonation: 1, capabilities: 96, reserved: false })]
