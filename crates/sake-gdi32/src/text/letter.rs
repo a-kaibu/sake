@@ -114,6 +114,8 @@ pub struct Sized<'a> {
     pub ppem: u32,
     /// 太字を合成するか。
     pub bold: bool,
+    /// 斜体を合成するか。
+    pub slanted: bool,
 }
 
 /// 書体のファイルの読めない字。
@@ -263,9 +265,18 @@ impl Sized<'_> {
         let mut contours = Vec::new();
         for contour in self.file.contours(self.face, glyph)? {
             let place = |units: i16| cleartype::nearest(i64::from(units).saturating_mul(i64::from(self.ppem)).saturating_mul(64), i64::from(self.face.upm));
-            contours.push(contour.iter().map(|point| Point { x: place(point.x), y: place(point.y), on: point.on }).collect());
+            contours.push(contour.iter().map(|point| leaned(self.slanted, Point { x: place(point.x), y: place(point.y), on: point.on })).collect());
         }
         if contours.is_empty() { Some(Vec::new()) } else { whole_rows(Some(raster(&contours, (1, 1), Dropout::Off).map(|raster| emboldened(self.bold, raster))?)) }
+    }
+
+    /// グリフ `glyph` の、命令を実行して、斜体なら傾けた輪郭。
+    fn outline(&self, glyph: u16) -> Option<Hinted> {
+        let mut hinted = self.file.hinted(self.face, glyph, self.square())?;
+        for point in hinted.contours.iter_mut().flatten() {
+            *point = leaned(self.slanted, *point);
+        }
+        Some(hinted)
     }
 
     /// グリフ `glyph` の hmtx の幅の、画素の 1/`parts` の数。
@@ -330,10 +341,10 @@ impl Sized<'_> {
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn solid(&self, glyph: u16) -> Option<Stamp> {
-        if let Some(dots) = self.strike(glyph).ok()? {
+        if let Some(dots) = self.strike(glyph).ok()?.filter(|_| !self.slanted) {
             return self.mounted(glyph, &dots);
         }
-        let hinted = self.file.hinted(self.face, glyph, self.square())?;
+        let hinted = self.outline(glyph)?;
         let rows = whole_rows(drawn(&hinted, (1, 1)).ok()?.map(|raster| emboldened(self.bold, raster)))?;
         if rows.is_empty() && !hinted.contours.is_empty() {
             return None;
@@ -350,7 +361,7 @@ impl Sized<'_> {
     /// 篩型で絞らない: 番号と位置はどの値でも (溢れは止める)
     #[must_use]
     pub fn fine(&self, glyph: u16, at: (i64, i64)) -> Option<Vec<Row>> {
-        sixteenths(&self.file.hinted(self.face, glyph, self.square())?, at)
+        sixteenths(&self.outline(glyph)?, at)
     }
 
     /// グリフ `glyph` の、命令の決めた送り幅で並べる 16 の標本の形。基準の点は [`Sized::fine`] と同じ。
@@ -362,7 +373,7 @@ impl Sized<'_> {
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn gray(&self, glyph: u16, at: (i64, i64)) -> Option<Stamp> {
-        let hinted = self.file.hinted(self.face, glyph, self.square())?;
+        let hinted = self.outline(glyph)?;
         Some(Stamp { step: self.step(glyph, (Some(&hinted), self.plain(glyph, 1)?))?, edge: edge(&hinted), rows: sixteenths(&hinted, at)? })
     }
 
@@ -385,7 +396,7 @@ impl Sized<'_> {
     /// 篩型で絞らない: 番号と位置はどの値でも (溢れは止める)
     #[must_use]
     pub fn colored(&self, glyph: u16, right: i64) -> Option<Stamp> {
-        let hinted = self.file.hinted(self.face, glyph, self.square())?;
+        let hinted = self.outline(glyph)?;
         let plain = floor_div(self.plain(glyph, POINT)?.saturating_add(NUDGE), POINT);
         let step = self.step(glyph, (Some(&hinted), plain))?;
         let Some(raster) = drawn(&hinted, (ACROSS, 1)).ok()? else { return Some(Stamp { step, edge: 0, rows: Vec::new() }) };
@@ -429,6 +440,23 @@ fn emboldened(bold: bool, raster: Raster) -> Raster {
         })
         .collect();
     Raster { columns: (from, to.saturating_add(1)), rows, lit }
+}
+
+/// 合成する斜体の傾き (65536 分の 0x5700)。
+const LEAN_SLOPE: i64 = 0x5700;
+
+/// `slanted` なら、基線からの高さに傾きを掛けた長さだけ右へ動かした点。
+///
+/// # 契約
+/// - 後: 斜体でなければそのまま。斜体なら横へ y × [`LEAN_SLOPE`] / 65536 の一番近い整数 (半分は大きい方) だけ動かす @test(a_leaned_point_moves_by_its_height) @test(sake::guests gdipsynth::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (溢れは止める)
+fn leaned(slanted: bool, point: Point) -> Point {
+    if !slanted {
+        return point;
+    }
+    let run = floor_div(point.y.saturating_mul(LEAN_SLOPE).saturating_add(0x8000), 0x1_0000);
+    Point { x: point.x.saturating_add(run), y: point.y, on: point.on }
 }
 
 /// 上向きの標本の行 `row` の、下向きの番号。
@@ -522,6 +550,19 @@ mod tests {
             prop_assert_eq!(emboldened(false, raster()), raster());
             let both: Vec<i64> = columns.iter().flat_map(|column| [*column, column.saturating_add(1)]).collect::<std::collections::BTreeSet<i64>>().into_iter().collect();
             prop_assert_eq!(emboldened(true, raster()), Raster { columns: (-20, 21), rows: (0, 1), lit: vec![(0, both)] });
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn a_leaned_point_moves_by_its_height(x in -100_000i64..100_000, y in -100_000i64..100_000, on in any::<bool>()) {
+            let point = Point { x, y, on };
+            prop_assert_eq!(leaned(false, point), point);
+            let moved = leaned(true, point);
+            prop_assert_eq!((moved.y, moved.on), (y, on));
+            // 動かす長さは y の 0x5700 / 65536 倍の、半画素 (1/64 の半分) 以内。
+            let off = moved.x.saturating_sub(x).saturating_mul(0x1_0000).saturating_sub(y.saturating_mul(LEAN_SLOPE));
+            prop_assert!(off > -0x8000 && off <= 0x8000, "{off}");
         }
     }
 

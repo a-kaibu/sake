@@ -10115,7 +10115,7 @@ golden = true
 
 [[guest]]
 name = "gdipsynth"
-about = "GDI+ の DrawString で作る太字の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
+about = "GDI+ の DrawString で作る太字と斜体の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
 golden = true
 codepage = 1252
 behaviors = "none"
