@@ -15,13 +15,15 @@ pub enum Method {
     Keep,
     /// Release。
     Release,
+    /// IClassFactory の CreateInstance。
+    CreateInstance,
 }
 
 impl Method {
     /// 関数の表の中のバイトの位置。
     ///
     /// # 契約
-    /// - 後: 0・4・8 @test(sake::guests errinfo::the_default_host_matches_windows)
+    /// - 後: 0・4・8・12 @test(sake::guests errinfo::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
@@ -30,6 +32,7 @@ impl Method {
             Method::Query => 0,
             Method::Keep => 4,
             Method::Release => 8,
+            Method::CreateInstance => 12,
         }
     }
 }

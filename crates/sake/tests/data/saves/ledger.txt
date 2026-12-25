@@ -360,6 +360,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   20 { 1 list `sake::win::callback::FlsCleanup`, 2 `sake::win::callback::FlsDone`, },
   21 { 1 `sake::win::kernel32::apc::Delivered`, },
   22 { 1 `sake::win::kernel32::copyex::Job`, },
+  23 { 1 `sake::win::ole32::classobj::Step`, },
 >;
 `sake::win::crt::Crt` = {};
 `sake::win::encoding::Encoding` = <
@@ -1258,7 +1259,37 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 `sake::win::ole32::wmi::Wmi`,
   7 bool,
   8 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::ole32::errinfo::Slot`, },
+  9? `sake::win::ole32::classobj::Classes`,
 };
+`sake::win::ole32::classobj::After` = <
+  1 {},
+  2 {},
+>;
+`sake::win::ole32::classobj::Classes` = {
+  1 `sake_ole32_core::classes::Table`,
+  2 { 1? { 1 u32, 2 nonzero u32, 3 u64, }, },
+};
+`sake::win::ole32::classobj::Instance` = {
+  1 u32,
+  2 u32,
+};
+`sake::win::ole32::classobj::Revocation` = {
+  1 u32,
+  2 packed u32,
+  3 `sake::win::ole32::classobj::After`,
+};
+`sake::win::ole32::classobj::Step` = <
+  1 { 1 u32, 2 u32, 3 u32, 4 { 1? `sake::win::ole32::classobj::Instance`, }, },
+  2 { 1 u32, 2 { 1? `sake::win::ole32::classobj::Instance`, }, },
+  3 { 1 u32, 2 u32, 3 { 1? `sake::win::ole32::classobj::Instance`, }, },
+  4 { 1 u32, },
+  5 { 1 u32, },
+  6 { 1 u32, 2 bool, },
+  7 { 1 `sake::win::ole32::classobj::Revocation`, },
+  8 { 1 `sake::win::ole32::classobj::Revocation`, },
+  9 { 1 `sake::win::ole32::classobj::Revocation`, },
+  10 { 1 `sake::win::ole32::classobj::Revocation`, },
+>;
 `sake::win::ole32::coinit::Apartment` = <
   1 {},
   2 {},
@@ -5156,6 +5187,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_msacm32_core::pcm::Channels`,
   2 nonzero u32,
   3 `sake_msacm32_core::pcm::Bits`,
+};
+`sake_ole32_core::classes::Entry` = {
+  1 array 16 packed u8,
+  2 u32,
+  3 bool,
+  4 bool,
+  5 bool,
+};
+`sake_ole32_core::classes::Table` = {
+  1 list { 1 u32, 2 `sake_ole32_core::classes::Entry`, },
+  2 u32,
+  3 list array 16 packed u8,
 };
 `sake_oleaut32::Oleaut32` = {
   1 `sake::win::ole32::com::Counted<sake_oleaut32::picture::Picture>`,
