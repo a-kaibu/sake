@@ -11,7 +11,6 @@
 use sake::end::End;
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
-use sake::win::api::unsupported;
 use sake::win::args::{ComObject, SingleBits};
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
@@ -21,11 +20,12 @@ use sake::win::{leaf, state};
 use sake_save::Save;
 
 use super::api::E_INVALIDARG;
-use super::cases::DwriteCase;
 use super::compose::composed;
+use super::measuring::{Asked, answer};
 use super::font::faced;
 use super::held::dropped;
 use super::ink::{Ink, Line, Paint, Stroke, looks, strokes};
+use super::layout::measured::GET_METRICS;
 use super::layout::snap::Grid;
 use super::textlayout::layout_at;
 use super::{Dwrite, Next};
@@ -112,6 +112,7 @@ fn ask(ctx: &mut Ctx<'_, '_, Dwrite>, mut drawing: Drawing) -> Result<Reply, End
         Asking::Pixels => (5, asked(4)),
         Asking::Transform(_) => (4, asked(24)),
         Asking::Painting(grid) => match drawing.rest.pop() {
+            Some(Paint { stroke: Stroke::Measure(object), .. }) => return measuring(ctx, drawing, object),
             Some(paint) => painted(&paint, grid, &drawing),
             None => return ended(ctx, drawing, S_OK),
         },
@@ -125,6 +126,16 @@ fn ask(ctx: &mut Ctx<'_, '_, Dwrite>, mut drawing: Drawing) -> Result<Reply, End
     Ok(leaf::call(ctx, target, args, &Next::Drawing(Box::new(drawing))))
 }
 
+/// 行の中のオブジェクトの GetMetrics を呼ぶ。答えは使わずに続きを描く。
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Drawing, u32) -> Result<Reply, End>)]
+fn measuring(ctx: &mut Ctx<'_, '_, Dwrite>, drawing: Drawing, object: u32) -> Result<Reply, End> {
+    let target = match ctx.method_at(object, GET_METRICS)? {
+        Ok(target) => target,
+        Err(reply) => return Ok(reply),
+    };
+    Ok(leaf::call(ctx, target, vec![Arg::Value(object), Arg::Block(vec![0; 16])], &Next::Drawing(Box::new(drawing))))
+}
+
 /// 描く呼び出し `paint` の、描き手の仮想関数の番号と、描き手の後の引数。画素に揃える値は `grid` に揃える。
 fn painted(paint: &Paint, grid: Option<Grid>, drawing: &Drawing) -> (u32, Vec<Arg>) {
     let [x, y] = paint.at;
@@ -136,6 +147,8 @@ fn painted(paint: &Paint, grid: Option<Grid>, drawing: &Drawing) -> (u32, Vec<Ar
             let [width, thickness, offset, height] = [width, thickness, offset, height].map(f32::to_bits);
             ([7, 11], level(y), vec![Arg::Block(le_bytes(&[width, thickness, offset, height, u32::from(turned), 0, locale.based(drawing.shelf), 0]))])
         }
+        Stroke::Inline(object, rise) => ([9, 13], level(y) - rise, vec![Arg::Value(object), Arg::Value(0), Arg::Value(0)]),
+        Stroke::Measure(_) => ([9, 13], y, Vec::new()),
         Stroke::Strike(Line { width, thickness, offset, turned }) => {
             let [width, thickness, offset] = [width, thickness, offset].map(f32::to_bits);
             ([8, 12], y, vec![Arg::Block(le_bytes(&[width, thickness, offset, u32::from(turned), 0, 0, 0]))])
@@ -213,30 +226,34 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Dwrite>, mut drawing: Drawing, resu
     ask(ctx, drawing)
 }
 
-/// IDWriteTextLayout::Draw: NULL の描き手は E_INVALIDARG、向きの食い違いはその失敗。他は描き手の方法を [`ask`] で順に呼ぶ。
+/// IDWriteTextLayout::Draw: NULL の描き手は E_INVALIDARG。他は行の中のオブジェクトを測ってから [`painted_layout`] で描く。
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, ComObject, SingleBits, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, Dwrite>, (this, context, renderer, x, y): (ComObject, Va, ComObject, SingleBits, SingleBits)) -> Result<Reply, End> {
-    let layout = layout_at(ctx, API, this.0)?.clone();
+    layout_at(ctx, API, this.0)?;
     if renderer.0 == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
+    answer(ctx, Asked::Draw { this: this.0, context: context.get(), renderer: renderer.0, origin: [x.0, y.0] })
+}
+
+/// 描き手の方法を [`ask`] で順に呼ぶ。向きの食い違いはその失敗。
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, u32, u32, u32, [u32; 2]) -> Result<Reply, End>)]
+pub(super) fn painted_layout(ctx: &mut Ctx<'_, '_, Dwrite>, this: u32, context: u32, renderer: u32, origin: [u32; 2]) -> Result<Reply, End> {
+    let layout = layout_at(ctx, API, this)?.clone();
     let composed = match composed(ctx, API, &layout)? {
         Ok(composed) => composed,
         Err(failed) => return Ok(Reply::Return(failed)),
     };
-    if composed.lines.iter().any(|line| line.trimmed) {
-        return Err(unsupported(API, DwriteCase::TrimmedDrawing));
-    }
     let mut faces = Vec::new();
     for look in looks(&composed) {
         faces.push((look, faced(ctx, API, layout.factory, look)?));
     }
-    let Ink { mut paints, shelf } = strokes((&layout, &composed), [x.0, y.0].map(f32::from_bits), &faces)?;
+    let Ink { mut paints, shelf } = strokes((&layout, &composed), origin.map(f32::from_bits), &faces)?;
     let base = ctx.surface_memory(shelf.size().ok_or(End::Limit(kome::Resource::BackingBytes))?.max(4))?;
     if let Err(reply) = ctx.write_or_raise(base, &shelf.based(base))? {
         return Ok(reply);
     }
     paints.reverse();
     let faces = faces.into_iter().map(|(_, face)| face).collect();
-    ask(ctx, Drawing { renderer: Renderer::Given(renderer.0), context: context.get(), asking: Asking::Newer, rest: paints, shelf: base, faces })
+    ask(ctx, Drawing { renderer: Renderer::Given(renderer), context, asking: Asking::Newer, rest: paints, shelf: base, faces })
 }

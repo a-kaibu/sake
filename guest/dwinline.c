@@ -248,7 +248,11 @@ typedef HRESULT(WINAPI *RANGEGAPFN)(void *self, DWORD leading, DWORD trailing, D
 typedef HRESULT(WINAPI *OBJECTAT)(void *self, DWORD position, void **object, DWORD *range);
 /* 隣り合う範囲、線と字の間隔と描画の効果の掛かるオブジェクト。 */
 static void styled_over(void) {
-    Object first = object_of(9, 0x41a00000u, 0x41800000u, 0x41400000u), second = object_of(10, 0x41a00000u, 0x41800000u, 0x41400000u), effect = object_of(11, 0, 0, 0);
+    /* 描画の効果は番地が描き手に渡るので、静的な場所に置く。 */
+    static Object first, second, effect;
+    first = object_of(9, 0x41a00000u, 0x41800000u, 0x41400000u);
+    second = object_of(10, 0x41a00000u, 0x41800000u, 0x41400000u);
+    effect = object_of(11, 0, 0, 0);
     void *layout = words(0x447a0000u);
     set_object(layout, &first, 3, 1);
     counted(&first);

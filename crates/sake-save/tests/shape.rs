@@ -212,7 +212,7 @@ impl Save for Widened {
     }
 
     fn shape(shapes: &Shapes) -> Shape {
-        shapes.widened::<Self, First>(9, u8::shape)
+        shapes.widened::<Self, First>(&[(9, u8::shape)])
     }
 }
 
