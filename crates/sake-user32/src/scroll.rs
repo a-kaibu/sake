@@ -220,6 +220,7 @@ const fn refused(case: Refusal) -> User32Case {
         Refusal::OtherWindow => User32Case::ScrollOtherWindow,
         Refusal::PositionAfterErase => User32Case::ScrollPositionAfterErase,
         Refusal::AfterErase => User32Case::ScrollAfterErase,
+        Refusal::HiddenPosition => User32Case::ScrollHiddenPosition,
     }
 }
 
@@ -441,7 +442,7 @@ pub(super) fn hold(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, vertical: Extent, ho
         ranges = ranges.with(Side::Horizontal, range(horizontal)?);
     }
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(sake::win::state("範囲を置く欄が無い"))?;
-    window.scroll = Some(Box::new(Scroll { memory: Memory::Held(ranges), trail: Trail::Disabled, wanted: Wanted::default(), arrows: Arrows::default() }));
+    window.scroll = Some(Box::new(Scroll { memory: Memory::Held(ranges), trail: Trail::Disabled, wanted: Wanted::default(), arrows: Arrows::default(), toggled: false }));
     Ok(())
 }
 

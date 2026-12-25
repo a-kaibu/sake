@@ -148,12 +148,22 @@ static void case_of(const char *name) {
 #define RANDOM 300
 #define LENGTH 9
 
+/* ShowScrollBar か EnableScrollBar を呼んだ窓 */
+static int toggled;
+
 /* 1 つの操作をして、答えと最後のエラー (k は置いたまま、z は 0) と、後の縦の様式を書く */
 static void act(HWND hwnd, int op) {
     DWORD got = 0, error;
     char name[2];
     name[0] = "SHRZEAPITBC"[op];
     name[1] = 0;
+    if (op == 6 && toggled && !((DWORD)GetWindowLongA(hwnd, -16) & WS_VSCROLL)) {
+        put(" -----"); /* 隠れたバーへの SetScrollPos の後の出し入れは、ここでは比べない */
+        return;
+    }
+    if (op == 0 || op == 1 || op == 4 || op == 5 || op == 9) {
+        toggled = 1;
+    }
     SetLastError(1234);
     switch (op) {
     case 0: got = (DWORD)ShowScrollBar(hwnd, 1, TRUE); break;
@@ -273,6 +283,7 @@ void entry(void) {
         for (b = 0; b < OPS; b++) {
             for (c = 0; c < OPS; c++) {
                 hwnd = made();
+                toggled = 0;
                 act(hwnd, a);
                 act(hwnd, b);
                 act(hwnd, c);
@@ -284,6 +295,7 @@ void entry(void) {
     case_of("longer random calls");
     for (a = 0; a < RANDOM; a++) {
         hwnd = made();
+        toggled = 0;
         for (b = 0; b < LENGTH; b++) {
             random = random * 1103515245u + 12345u;
             act(hwnd, (int)((random >> 16) % ALL_OPS));

@@ -51,6 +51,8 @@ pub enum Refusal {
     PositionAfterErase,
     /// 最後のバーを消した後の SetScrollRange・SetScrollPos。
     AfterErase,
+    /// ShowScrollBar か EnableScrollBar の後の、隠れたバーへの SetScrollPos (その後の呼び出しの出し入れが測った規則で説明できない)。
+    HiddenPosition,
 }
 
 /// どちらのスクロールバーか。
@@ -339,8 +341,8 @@ impl Arrows {
     pub const fn with(self, side: Side, disabled: u32) -> Arrows {
         let two = disabled.to_le_bytes()[0] & 3;
         let bits = match side {
-            Side::Horizontal => (self.bits & !3) | two,
-            Side::Vertical => (self.bits & !12) | (two << 2),
+            Side::Horizontal => (self.bits & !0b11) | two,
+            Side::Vertical => (self.bits & !0b1100) | (two << 2),
         };
         Arrows { bits }
     }
@@ -361,6 +363,9 @@ pub struct Scroll {
     /// 使えなくした矢印。
     #[save(4, absent = Arrows::default())]
     pub arrows: Arrows,
+    /// ShowScrollBar か EnableScrollBar を呼んだ後か。
+    #[save(5, absent = false)]
+    pub toggled: bool,
 }
 
 /// 範囲を置いた結果。
@@ -406,6 +411,9 @@ impl Scroll {
             How::Info | How::Range if self.wanted.get(side) && range.same(before.get(side)) => (style, self.wanted),
             How::Info | How::Range => (style | side.style(), self.wanted.with(side, true)),
         };
+        if matches!(how, How::Position) && self.toggled && after & side.style() == 0 {
+            return Err(Refusal::HiddenPosition);
+        }
         let changed = after != style;
         let seen = after & BARS != 0;
         let kept = ranges.horizontal.movable() || ranges.vertical.movable();
@@ -436,7 +444,7 @@ impl Scroll {
             How::Range | How::Position if seen => Trail::Keeps,
             How::Info | How::Range | How::Position => Trail::Clears,
         };
-        Ok(Settled { scroll: Scroll { memory, trail, wanted, arrows: self.arrows }, style: after, error, draws })
+        Ok(Settled { scroll: Scroll { memory, trail, wanted, arrows: self.arrows, toggled: self.toggled }, style: after, error, draws })
     }
 
     /// ShowScrollBar で `side` を出し入れした後の覚えと様式。
@@ -458,7 +466,7 @@ impl Scroll {
             Memory::Held(ranges) => Memory::Held(ranges),
         };
         let style = if show { style | side.style() } else { style & !side.style() };
-        Ok((Scroll { memory, trail: self.trail, wanted: self.wanted, arrows: self.arrows }, style))
+        Ok((Scroll { memory, toggled: true, ..self }, style))
     }
 
     /// 矢印を `arrows` にした後の覚えと、最後のエラー。変わらなければ `None`。
@@ -487,7 +495,7 @@ impl Scroll {
             Memory::Held(ranges) => Memory::Held(ranges),
             Memory::Absent | Memory::Erased => Memory::Held(Ranges::DEFAULT),
         };
-        Ok(Some((Scroll { memory, trail, wanted: self.wanted, arrows }, error)))
+        Ok(Some((Scroll { memory, trail, arrows, toggled: true, ..self }, error)))
     }
 
     /// `side` に、収めた範囲 `range` を SIF_ALL | SIF_DISABLENOSCROLL で置いた後の覚え。`style` は今の様式。
