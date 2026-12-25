@@ -1,9 +1,10 @@
 //! 保存の並べ方と、版をまたぐ約束。
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::VecDeque;
 use std::rc::Rc;
 
 use proptest::prelude::*;
+use sake_ordered::{BTreeMap, BTreeSet};
 use sake_save::shape::{Shape, Shapes};
 use sake_save::{Input, LoadError, Save, Writer, read, read_with, write};
 
@@ -263,11 +264,12 @@ proptest! {
     #[test]
     fn collections_return(
         text: String,
-        map: BTreeMap<u16, Vec<i32>>,
-        set: BTreeSet<(u8, i16)>,
+        rows: Vec<(u16, Vec<i32>)>,
+        items: Vec<(u8, i16)>,
         queue: VecDeque<Option<u32>>,
         points in proptest::collection::vec(any::<(i32, i32)>().prop_map(|(x, y)| Point { x, y }), 0..5),
     ) {
+        let (map, set): (BTreeMap<_, _>, BTreeSet<_>) = (rows.into_iter().collect(), items.into_iter().collect());
         returns(&(text, map))?;
         returns(&(set, queue))?;
         returns(&points.into_boxed_slice())?;

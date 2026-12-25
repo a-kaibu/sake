@@ -1,4 +1,4 @@
-//! 機械全体の様子: 負荷の平均と、`sysinfo` の並び。
+//! 機械全体の様子: 負荷の平均と、`sysinfo` の並びと、`/proc` の `meminfo`・`uptime`・`loadavg`。
 
 /// 負荷の平均を取る間隔のナノ秒 (LOAD_FREQ = 5 * HZ + 1、HZ は 250)。
 pub const PERIOD: u64 = 5_004_000_000;
@@ -137,6 +137,106 @@ impl System {
             }
         }
     }
+}
+
+/// 主記憶の使い方。量はバイト。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Usage {
+    /// 全ての主記憶。
+    pub total: u64,
+    /// 空いた主記憶。
+    pub free: u64,
+    /// 分け合っている主記憶 (tmpfs と共有の対応づけ)。
+    pub shared: u64,
+    /// プロセスが置いている、分け合わない内容。
+    pub private: u64,
+    /// プロセスが置いている、共有の対応づけの内容。
+    pub mapped: u64,
+    /// 約束した量 (書ける対応づけと共有の対応づけの大きさ)。
+    pub committed: u64,
+}
+
+impl Usage {
+    /// `/proc/meminfo`。スワップ、ブロックの装置の蓄え、カーネル自身の使う量は持たない。
+    ///
+    /// # 契約
+    /// - 後: 一行は名前と右に寄せた KiB の数。空きはそのまま使える量 @test(sake-linux-core system::tests::the_texts_can_be_read_back)
+    ///
+    /// 篩型で絞らない: 量はどの値でも (書くだけ)
+    #[must_use]
+    pub fn meminfo(&self) -> Vec<u8> {
+        let resident = self.private.saturating_add(self.mapped);
+        let lines = [
+            ("MemTotal", self.total),
+            ("MemFree", self.free),
+            ("MemAvailable", self.free),
+            ("Buffers", 0),
+            ("Cached", self.shared),
+            ("SwapCached", 0),
+            ("Active", resident),
+            ("Inactive", 0),
+            ("Active(anon)", resident),
+            ("Inactive(anon)", 0),
+            ("Active(file)", 0),
+            ("Inactive(file)", 0),
+            ("Unevictable", 0),
+            ("Mlocked", 0),
+            ("SwapTotal", 0),
+            ("SwapFree", 0),
+            ("Dirty", 0),
+            ("Writeback", 0),
+            ("AnonPages", self.private),
+            ("Mapped", self.mapped),
+            ("Shmem", self.shared),
+            ("KReclaimable", 0),
+            ("Slab", 0),
+            ("SReclaimable", 0),
+            ("SUnreclaim", 0),
+            ("KernelStack", 0),
+            ("PageTables", 0),
+            ("CommitLimit", self.total / 2),
+            ("Committed_AS", self.committed),
+        ];
+        let mut text = String::new();
+        for (name, bytes) in lines {
+            let label = format!("{name}:");
+            text.push_str(&format!("{label:<16}{:>8} kB\n", bytes / 1024));
+        }
+        text.into_bytes()
+    }
+}
+
+/// 小数点の下 2 桁の数。`hundredths` は 100 分の 1 の数。
+fn hundredths(value: u64) -> String {
+    format!("{}.{:02}", value / 100, value % 100)
+}
+
+/// `/proc/uptime`: 起動からの時間と、CPU の空いていた時間 (CPU は一つ)。
+///
+/// # 契約
+/// - 後: どちらも秒と 100 分の 1 秒。空いていた時間は、起動からの時間から `busy` を引いたもの @test(sake-linux-core system::tests::the_texts_can_be_read_back)
+///
+/// 篩型で絞らない: 時間はどの値でも
+#[must_use]
+pub fn uptime(uptime: u64, busy: u64) -> Vec<u8> {
+    let centi = |nanos: u64| hundredths(nanos / (SECOND / 100));
+    format!("{} {}\n", centi(uptime), centi(uptime.saturating_sub(busy))).into_bytes()
+}
+
+/// `/proc/loadavg`: 負荷の平均と、動けるものの数/全ての数と、最後に使ったプロセスの番号。
+///
+/// # 契約
+/// - 後: 平均は 100 分の 1 へ四捨五入した値 @test(sake-linux-core system::tests::the_texts_can_be_read_back)
+///
+/// 篩型で絞らない: 値はどれでも
+#[must_use]
+pub fn loadavg(loads: [u64; 3], runnable: u64, total: u64, last: u32) -> Vec<u8> {
+    let [one, five, fifteen] = loads.map(|level| {
+        // (Linux は 200 分の 1 を足してから切り捨てる)
+        let level = level.saturating_add(ONE / 200);
+        format!("{}.{:02}", level / ONE, (level % ONE).saturating_mul(100) / ONE)
+    });
+    format!("{one} {five} {fifteen} {runnable}/{total} {last}\n").into_bytes()
 }
 
 #[cfg(test)]
