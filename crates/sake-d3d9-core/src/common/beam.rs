@@ -1,8 +1,5 @@
 //! 表示の走査線の位置 (Direct3D 8 と 9 の GetRasterStatus)。
 
-use sake::end::End;
-use sake::win::state;
-
 /// 一枚の表示の走査線の数。実機で一枚のうち見えない間の割合と、見える間の最後の走査線から。
 const LINES: u64 = 834;
 /// 走査線の番号の見える数。表示の高さ 768 より多い (実機は 798 番まで答えた)。
@@ -26,13 +23,14 @@ fn beam(nanos: u64, rate: u32) -> Option<(bool, u32)> {
 /// 時刻 `nanos` の、表示の形 (D3DDISPLAYMODE の語) の D3DRASTER_STATUS の語。
 ///
 /// # 契約
-/// - 拒む: [`beam`] の拒む速さなら `End`
+/// - 拒む: [`beam`] の拒む速さなら `None`
 /// - 後: 垂直の帰線の間か (InVBlank) と走査線 (ScanLine) @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d8draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (一枚の長さで割った余りを見る)
-pub fn raster_status(nanos: u64, [_, _, rate, _]: [u32; 4]) -> Result<[u32; 2], End> {
-    let (blank, line) = beam(nanos, rate).ok_or(state("画面の更新の速さ"))?;
-    Ok([u32::from(blank), line])
+#[must_use]
+pub fn raster_status(nanos: u64, [_, _, rate, _]: [u32; 4]) -> Option<[u32; 2]> {
+    let (blank, line) = beam(nanos, rate)?;
+    Some([u32::from(blank), line])
 }
 
 #[cfg(kani)]

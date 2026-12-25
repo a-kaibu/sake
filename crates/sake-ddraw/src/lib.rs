@@ -4,6 +4,5 @@
 extern crate flux_core;
 
 pub mod ddraw;
-pub mod d3d;
 #[cfg(test)]
 mod vtables;

@@ -9,6 +9,10 @@
 enum { NEVER, QUERIED, SIZED, FORMATTED, RESOLVED, COLORED, COPIED };
 
 static void *wic;
+/* 断る前に通す回数。 */
+static DWORD skipped;
+/* 0 でなければ、写しの別の答えは画素を書いてから返す。 */
+static DWORD wrote;
 static DWORD refs, format_at, fail_at, answer, copies_left, wide, high;
 static unsigned char pixels[4096];
 
@@ -31,6 +35,15 @@ static void number(DWORD value) {
         value /= 10;
     } while (value != 0);
     put(text + at);
+}
+
+/* 頼んだ回数だけ通した後の答え。 */
+static HRESULT refuse(void) {
+    if (skipped != 0) {
+        skipped--;
+        return 0;
+    }
+    return (HRESULT)answer;
 }
 
 static HRESULT WINAPI my_query(void *this, const GUID *iid, void **got) {
@@ -65,7 +78,7 @@ static HRESULT WINAPI my_size(void *this, UINT *w, UINT *h) {
     }
     *w = wide;
     *h = high;
-    return (HRESULT)(fail_at == SIZED ? answer : 0);
+    return fail_at == SIZED ? refuse() : 0;
 }
 
 static HRESULT WINAPI my_format(void *this, GUID *format) {
@@ -76,7 +89,7 @@ static HRESULT WINAPI my_format(void *this, GUID *format) {
         return (HRESULT)0x80070057;
     }
     *format = formats[format_at].guid;
-    return (HRESULT)(fail_at == FORMATTED ? answer : 0);
+    return fail_at == FORMATTED ? refuse() : 0;
 }
 
 static HRESULT WINAPI my_resolution(void *this, DWORD *x, DWORD *y) {
@@ -134,8 +147,12 @@ static HRESULT WINAPI my_copy(void *this, const WICRECT *rect, UINT stride, UINT
     } else {
         put(",temp");
     }
+    HRESULT answered = 0;
     if (fail_at == COPIED && copies_left-- == 0) {
-        return (HRESULT)answer;
+        answered = (HRESULT)answer;
+        if (!wrote) {
+            return answered;
+        }
     }
     for (row = 0; to != NULL && row < (DWORD)rect->h && row < 64 && (DWORD)rect->w < 256; row++) {
         for (i = 0; i < ((DWORD)rect->w * bits + 7) / 8; i++) {
@@ -144,7 +161,7 @@ static HRESULT WINAPI my_copy(void *this, const WICRECT *rect, UINT stride, UINT
             }
         }
     }
-    return 0;
+    return answered;
 }
 
 static const void *const source_table[] = {my_query, my_add, my_release, my_size, my_format, my_resolution, my_palette, my_copy};
@@ -193,14 +210,14 @@ static void freed(void *made) {
 static const DWORD options[] = {0, 1, 2, 3, 8, 16, 9, 11};
 static const char *const option_names[] = {"turn0", "turn1", "turn2", "turn3", "turn8", "turn16", "turn9", "turn11"};
 
-static void *turned(DWORD option, HRESULT *hr) {
+static inline void *turned(DWORD option, HRESULT *hr) {
     void *made = NULL;
     CALL1(wic, NEW_FLIP, &made);
     *hr = CALL2(made, INITIALIZE, &source, option);
     return made;
 }
 
-static void *clipped(const WICRECT *rect, HRESULT *hr) {
+static inline void *clipped(const WICRECT *rect, HRESULT *hr) {
     void *made = NULL;
     CALL1(wic, NEW_CLIPPER, &made);
     *hr = CALL2(made, INITIALIZE, &source, rect);

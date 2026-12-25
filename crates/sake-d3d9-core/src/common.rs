@@ -5,25 +5,19 @@
 pub mod beam;
 
 use sake_save::Save;
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::abi::{self, Guest};
-use sake::win::cases::Case;
-use sake::win::ctx::{Ctx, DllState};
 
 /// S_OK。
 pub const D3D_OK: u32 = 0;
 /// D3DERR_INVALIDCALL。
 pub const INVALIDCALL: u32 = 0x8876_086C;
 /// D3DERR_INVALIDDEVICE。
-pub(crate) const INVALIDDEVICE: u32 = 0x8876_086B;
+pub const INVALIDDEVICE: u32 = 0x8876_086B;
 /// D3DERR_NOTAVAILABLE。
 pub const NOTAVAILABLE: u32 = 0x8876_086A;
 /// D3DERR_NOTFOUND。
 pub const NOTFOUND: u32 = 0x8876_0866;
 /// D3DERR_MOREDATA。
-pub(crate) const MOREDATA: u32 = 0x8876_0867;
+pub const MOREDATA: u32 = 0x8876_0867;
 /// E_NOINTERFACE。
 pub const NOINTERFACE: u32 = 0x8000_4002;
 /// E_OUTOFMEMORY。
@@ -38,7 +32,7 @@ pub const IID_UNKNOWN: Guid = [0x0000_0000, 0x0000_0000, 0x0000_00C0, 0x4600_000
 const NOAUTOGEN: u32 = 0x0876_086F;
 
 /// 1.0 のビット。
-const ONE: u32 = 0x3F80_0000;
+pub const ONE: u32 = 0x3F80_0000;
 /// 単位行列 (D3DMATRIX)。
 pub const IDENTITY: [u32; 16] = [ONE, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE];
 /// D3DLIGHT8 の語の数。
@@ -66,7 +60,8 @@ pub const fn is_transform(state: u32) -> bool {
 /// - 後: 出力先が NULL なら D3D_OK、足りない大きさなら D3DERR_MOREDATA @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地と大きさはどの値でも (比べるだけ)
-const fn early_answer(data: u32, room: u32, len: u32) -> Option<u32> {
+#[must_use]
+pub const fn early_answer(data: u32, room: u32, len: u32) -> Option<u32> {
     if data == 0 {
         Some(D3D_OK)
     } else if room < len {
@@ -74,22 +69,6 @@ const fn early_answer(data: u32, room: u32, len: u32) -> Option<u32> {
     } else {
         None
     }
-}
-
-/// 私有のデータの要る大きさ `len` を `size` へ書き、データを書く前に答えが決まればその答え。
-///
-/// # 契約
-/// - 拒む: 渡された大きさを読めないか、要る大きさを書けなければ、`cases` の読めない場合か書けない場合の `End`
-/// - 後: `size` の語は `len`。答えは [`early_answer`] @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地と大きさはどの値でも (ゲストのメモリを読み書きして比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<D>, &str, (C, C), (Va, Va), u32) -> Result<Option<Reply>, End>)]
-pub fn sized_answer<D: DllState, C: Into<Case>>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, (unreadable, unwritable): (C, C), (data, size): (Va, Va), len: u32) -> Result<Option<Reply>, End> {
-    let room = abi::read_value::<u32>(ctx.process(), ctx.env(), size).or_unsupported(api, unreadable)?;
-    abi::write_bytes(ctx.process(), ctx.env(), size, &len.to_le_bytes()).or_unsupported(api, unwritable)?;
-    Ok(early_answer(data.get(), room, len).map(Reply::Return))
 }
 
 /// 検査の答え。
@@ -149,7 +128,8 @@ impl<const TEXTS: usize> Identifier<TEXTS> {
     /// - 後: 512 バイトごとの文字列と、終わりに詰めた DriverVersion から後ろの語 @test(sake::guests d3d9caps::the_default_host_matches_windows) @test(sake::guests d3d8caps::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない (表の行を並べるだけ)
-    pub(crate) fn bytes<const BYTES: usize>(&self) -> Option<[u8; BYTES]> {
+    #[must_use]
+    pub fn bytes<const BYTES: usize>(&self) -> Option<[u8; BYTES]> {
         let mut bytes = [0; BYTES];
         for (field, text) in bytes.chunks_mut(512).zip(&self.texts) {
             field.get_mut(..text.len())?.copy_from_slice(text.as_bytes());
@@ -195,6 +175,7 @@ impl<P> Dirty<P> {
     /// - 後: `part` だけを持つ記録 @test(added_rectangles_cover_their_union_until_there_are_too_many)
     ///
     /// 篩型で絞らない: 矩形はどの値でも (覚えるだけ)
+    #[must_use]
     pub fn all(part: P) -> Self {
         Dirty { parts: vec![part] }
     }

@@ -2,7 +2,7 @@
 
 use sake::guest::Va;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Hdc, Number};
-use super::bits::{A8R8G8B8, X8R8G8B8};
+use sake_d3d9_core::d3d9::bits::{A8R8G8B8, X8R8G8B8};
 use super::image::{Image, POOL_DEFAULT, POOL_SYSTEMMEM, Pixels, Shape, Spot, copy_to_memory, lend_dc, lock_image, put_words, return_dc, unlock_image};
 use super::object::{Kind, Surface, give_child};
 use super::{D3D_OK, D3d9};
