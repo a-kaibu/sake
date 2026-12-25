@@ -350,7 +350,7 @@ pub(super) fn drop_one(ctx: &mut Ctx<'_, '_, D3d12>, first: u32) -> Result<u32, 
     let Some(object) = last else { return Ok(left) };
     if let Some(adapter) = ctx.dll().adapter_of(first) {
         *ctx.dll_mut().device_mut(adapter) = None;
-        if ctx.dll().devices().next().is_none() {
+        if ctx.dll().devices().iter().all(Option::is_none) {
             ctx.set_last_error(WinError::NOT_LOCKED)?;
         }
     }

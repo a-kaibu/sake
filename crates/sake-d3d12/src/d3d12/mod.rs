@@ -72,9 +72,9 @@ impl D3d12 {
         DisplayAdapter::ALL.into_iter().find(|adapter| self.device(*adapter) == Some(first))
     }
 
-    /// 生きている装置の始めのポインタの全て。
-    fn devices(&self) -> impl Iterator<Item = u32> + use<> {
-        DisplayAdapter::ALL.map(|adapter| self.device(adapter)).into_iter().flatten()
+    /// アダプターの順の、生きている装置の始めのポインタ。
+    fn devices(&self) -> [Option<u32>; 2] {
+        DisplayAdapter::ALL.map(|adapter| self.device(adapter))
     }
 
     /// 実験の機能を入れてあるかを `tiled` にする。
@@ -88,7 +88,7 @@ impl D3d12 {
         if core::mem::replace(&mut self.tiled, tiled) == tiled {
             return Ok(());
         }
-        for first in self.devices() {
+        for first in self.devices().into_iter().flatten() {
             let device = self.objects.counted_value(first).ok_or(state("生きている装置が表に無い"))?;
             self.objects.counted_put(first, device.reset())?;
         }
