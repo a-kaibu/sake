@@ -113,9 +113,12 @@ pub fn any<Object: PartialEq + Copy, Key: Copy, E>(found: &[Target<Object, Key>]
 pub fn every<Object: Copy, Key: Copy, E>(found: &[Target<Object, Key>], mut held: impl FnMut(Key) -> Result<bool, E>) -> Result<Wait<Object, Key>, E> {
     let mut wait = Wait { targets: Vec::new(), owned: Vec::new() };
     for target in found {
-        match target.mutex {
-            Some(key) if held(key)? => wait.owned.push(key),
-            Some(_) | None => wait.targets.push(*target),
+        if let Some(key) = target.mutex
+            && held(key)?
+        {
+            wait.owned.push(key);
+        } else {
+            wait.targets.push(*target);
         }
     }
     Ok(wait)
