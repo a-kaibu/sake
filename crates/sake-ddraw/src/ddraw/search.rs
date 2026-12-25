@@ -167,15 +167,17 @@ pub struct Creatable {
     exclusive: bool,
     /// 始めたときの画面の大きさ。
     #[save(5)]
-    screen: (i32, i32),
-    /// 次に試す大きさ ([`Creatable::sizes`] の位置)。
+    width: i32,
     #[save(6)]
+    height: i32,
+    /// 次に試す大きさ ([`Creatable::sizes`] の位置)。
+    #[save(7)]
     size: usize,
     /// その大きさで、形式の並びを試し終えた回数。
-    #[save(7)]
+    #[save(8)]
     round: u32,
     /// 次に試す形式 ([`Creatable::formats`] の位置)。
-    #[save(8)]
+    #[save(9)]
     format: usize,
 }
 
@@ -254,7 +256,7 @@ impl Creatable {
     /// 篩型で絞らない: 記述はどの値でも (計画に渡すだけ)
     fn offered(&self, desc: &SurfaceDesc) -> Result<Option<Vec<u8>>, End> {
         let Ok(plan) = plan(self.version, desc, self.exclusive) else { return Ok(None) };
-        let plane = root_plane(self.screen, &plan)?;
+        let plane = root_plane((self.width, self.height), &plan)?;
         let form: DescForm = self.version.surface().form();
         let made = Surface::new(Owner::borrowed(self.this), &plan, plane, None, self.version.surface());
         // 実機: DDSURFACEDESC でも、深度の面を DDSURFACEDESC2 のように形式で述べる。
@@ -389,12 +391,14 @@ pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, co
         return Ok(Reply::Return(error));
     }
     if search == Search::Creatable {
+        let (width, height) = super::needs::screen_size(ctx);
         let rest = Rest::Creatable(Creatable {
             asked,
             this: this.0,
             version: draw,
             exclusive: super::api::device(ctx.dll(), API_ENUM, this.0)?.exclusive,
-            screen: super::needs::screen_size(ctx),
+            width,
+            height,
             size: 0,
             round: 0,
             format: 0,
@@ -447,7 +451,7 @@ mod tests {
     fn start(flags: u32) -> Creatable {
         let mut asked = SurfaceDesc { flags, ..SurfaceDesc::default() };
         asked.format.flags = super::DDPF_RGB;
-        Creatable { asked, this: 1, version: DrawVersion::Seventh, exclusive: false, screen: (640, 480), size: 0, round: 0, format: 0 }
+        Creatable { asked, this: 1, version: DrawVersion::Seventh, exclusive: false, width: 640, height: 480, size: 0, round: 0, format: 0 }
     }
 
     /// 大きさも形式も無い記述は、表示モードの大きさごとに、四つの形式を決まった回数ずつ試す。途中のどこで書いて読んでも
