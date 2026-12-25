@@ -297,7 +297,7 @@ process_globals = []
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"
-dependencies = ["flux-rs", "kome", "sake", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-display", "sake-shlwapi", "sake-windowscodecs", "sake-dsound", "sha2"]
+dependencies = ["flux-rs", "kome", "sake", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-services", "sake-display", "sake-shlwapi", "sake-windowscodecs", "sake-dsound", "sake-media", "sha2"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -365,9 +365,29 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-media]
+about = "音と動画の葉の DLL"
+dependencies = ["flux-rs", "kome", "sake", "proptest", "sake-cpu"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-display]
 about = "画面・描画・文字の小さい葉の DLL"
 dependencies = ["flux-rs", "kome", "sake", "sake-tablegen"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-services]
+about = "システムの小さな仕事を受け持つ葉の DLL"
+dependencies = ["flux-rs", "kome", "sake", "sha1"]
 unsafe = false
 host_io = []
 io_paths = []

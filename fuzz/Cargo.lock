@@ -503,6 +503,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-media"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-cpu",
+]
+
+[[package]]
 name = "sake-mem"
 version = "0.1.0"
 dependencies = [
@@ -554,6 +564,16 @@ dependencies = [
  "sake-cpu",
  "sake-mem",
  "sake-num",
+]
+
+[[package]]
+name = "sake-services"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sha1",
 ]
 
 [[package]]
@@ -649,6 +669,8 @@ dependencies = [
  "sake-dxgi",
  "sake-gdiplus",
  "sake-input",
+ "sake-media",
+ "sake-services",
  "sake-shlwapi",
  "sake-windowscodecs",
  "sha2",

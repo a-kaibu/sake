@@ -54,6 +54,7 @@ encoding_rs.workspace = true
 object.workspace = true
 sake-tablegen.workspace = true
 sake-windows.workspace = true
+sake-services.workspace = true
 proptest.workspace = true
 sake-harness.workspace = true
 sake-testkit.workspace = true

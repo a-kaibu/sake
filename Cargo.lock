@@ -551,6 +551,7 @@ dependencies = [
  "sake-pe",
  "sake-raster",
  "sake-runner",
+ "sake-services",
  "sake-tablegen",
  "sake-testkit",
  "sake-unit-macros",
@@ -980,6 +981,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-media"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake",
+ "sake-cpu",
+]
+
+[[package]]
 name = "sake-mem"
 version = "0.1.0"
 dependencies = [
@@ -1103,6 +1115,16 @@ dependencies = [
  "sake-host-fake",
  "sake-jit",
  "sake-wasmi",
+]
+
+[[package]]
+name = "sake-services"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sha1",
 ]
 
 [[package]]
@@ -1281,6 +1303,8 @@ dependencies = [
  "sake-dxgi",
  "sake-gdiplus",
  "sake-input",
+ "sake-media",
+ "sake-services",
  "sake-shlwapi",
  "sake-windowscodecs",
  "sha2",

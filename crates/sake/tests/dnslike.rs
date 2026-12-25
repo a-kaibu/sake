@@ -2,8 +2,8 @@
 
 use sake::end::{End, Unsupported};
 use sake::run::Options;
-use sake::win::cases::DnsapiCase;
 use sake_host_fake::{Behavior, FakeHost};
+use sake_services::dnsapi::cases::DnsapiCase;
 use sake_testkit::{DNSLIKE, DNSLIKE_GOLDEN};
 use sake_windows::Run;
 
