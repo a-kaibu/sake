@@ -1711,18 +1711,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 { 1? u32, },
 };
-`sake_comctl32::imagelist::Head` = {
-  1 u32,
-  2 u32,
-  3 array 2 packed u32,
-  4 u32,
-  5 `sake_comctl32::imagelist::Kind`,
-};
-`sake_comctl32::imagelist::Kind` = <
-  1 {},
-  2 {},
-  3 {},
->;
 `sake_comctl32::imagelist::List` = {
   1 array 2 packed u32,
   2 u32,
@@ -1735,26 +1723,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 bool,
   10 { 1? `sake_comctl32::imagelist::Blend`, },
 };
-`sake_comctl32::imagelist::Part` = <
-  1 {},
-  2 { 1 `sake_comctl32::imagelist::Strip`, },
-  3 { 1 `sake_comctl32::imagelist::Strip`, },
-  4 { 1 `sake_comctl32::imagelist::Strip`, },
-  5 { 1 `sake_comctl32::imagelist::Strip`, },
-  6 {},
->;
 `sake_comctl32::imagelist::Reading` = {
   1 u32,
-  2 `sake_comctl32::imagelist::Part`,
-  3 { 1? `sake_comctl32::imagelist::Head`, },
+  2 `sake_comctl32_core::stream::Part`,
+  3 { 1? `sake_comctl32_core::stream::Head`, },
   4 { 1? `sake_comctl32::imagelist::Gather`, },
   5 { 1? u32, },
   6 { 1? u32, },
 };
-`sake_comctl32::imagelist::Strip` = <
-  1 {},
-  2 {},
->;
 `sake_comctl32::sheet::Duties` = {
   1 u32,
   2 u32,
@@ -1764,6 +1740,30 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 packed u32,
   2 { 1? `sake_comctl32::sheet::Duties`, },
 };
+`sake_comctl32_core::stream::Head` = {
+  1 u32,
+  2 u32,
+  3 array 2 packed u32,
+  4 u32,
+  5 `sake_comctl32_core::stream::Kind`,
+};
+`sake_comctl32_core::stream::Kind` = <
+  1 {},
+  2 {},
+  3 {},
+>;
+`sake_comctl32_core::stream::Part` = <
+  1 {},
+  2 { 1 `sake_comctl32_core::stream::Strip`, },
+  3 { 1 `sake_comctl32_core::stream::Strip`, },
+  4 { 1 `sake_comctl32_core::stream::Strip`, },
+  5 { 1 `sake_comctl32_core::stream::Strip`, },
+  6 {},
+>;
+`sake_comctl32_core::stream::Strip` = <
+  1 {},
+  2 {},
+>;
 `sake_core::host::Stream` = <
   1 {},
   2 {},
@@ -1870,6 +1870,38 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 array 3 packed u32,
 };
+`sake_d3d11_core::pipeline::Pipeline<sake_dxgi::dxgi::object::Id>` = {
+  1 list { 1 `sake_d3d11_core::pipeline::Slot`, 2 u32, },
+  2 list array 6 packed u32,
+  3 list array 4 packed u32,
+  4 array 4 packed u32,
+  5 u32,
+  6 u32,
+  7 list { 1 { 1 `sake_d3d11_core::dxbc::Stage`, 2 u32, }, 2 array 2 packed u32, },
+  8 list { 1 u32, 2 array 2 packed u32, },
+  9 array 2 packed u32,
+  10 u32,
+  11 u32,
+  12 list u32,
+};
+`sake_d3d11_core::pipeline::Slot` = <
+  1 { 1 u32, },
+  2 {},
+  3 {},
+  4 {},
+  5 { 1 `sake_d3d11_core::dxbc::Stage`, 2 u32, },
+  6 { 1 `sake_d3d11_core::dxbc::Stage`, },
+  7 {},
+  8 { 1 `sake_d3d11_core::dxbc::Stage`, 2 u32, },
+  9 { 1 `sake_d3d11_core::dxbc::Stage`, 2 u32, },
+  10 { 1 u32, },
+  11 {},
+  12 {},
+  13 { 1 u32, },
+  14 {},
+  15 { 1 u32, },
+  16 { 1 u32, },
+>;
 `sake_d3d11_core::query::Progress` = <
   1 {},
   2 { 1 u64, },
@@ -3272,45 +3304,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10? u32,
 };
 `sake_dxgi::d3d11::Kind` = <
-  1 { 1 `sake_dxgi::d3d11::bind::Pipeline`, },
+  1 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_dxgi::dxgi::object::Id>`, },
   2 { 1 `sake_d3d11_core::resource::Resource<sake_dxgi::d3d11::store::Memory>`, },
   3 { 1 `sake_d3d11_core::view::View<sake_dxgi::dxgi::object::Id>`, },
   4 { 1 `sake_dxgi::d3d11::states::State`, },
   5 { 1 `sake_d3d11_core::query::Query`, },
   6 { 1 `sake_dxgi::d3d11::shader::Shader`, },
   7 { 1 list `sake_d3d11_core::vertices::Place`, },
->;
-`sake_dxgi::d3d11::bind::Pipeline` = {
-  1 list { 1 `sake_dxgi::d3d11::bind::Slot`, 2 u32, },
-  2 list array 6 packed u32,
-  3 list array 4 packed u32,
-  4 array 4 packed u32,
-  5 u32,
-  6 u32,
-  7 list { 1 { 1 `sake_d3d11_core::dxbc::Stage`, 2 u32, }, 2 array 2 packed u32, },
-  8 list { 1 u32, 2 array 2 packed u32, },
-  9 array 2 packed u32,
-  10 u32,
-  11 u32,
-  12 list u32,
-};
-`sake_dxgi::d3d11::bind::Slot` = <
-  1 { 1 u32, },
-  2 {},
-  3 {},
-  4 {},
-  5 { 1 `sake_d3d11_core::dxbc::Stage`, 2 u32, },
-  6 { 1 `sake_d3d11_core::dxbc::Stage`, },
-  7 {},
-  8 { 1 `sake_d3d11_core::dxbc::Stage`, 2 u32, },
-  9 { 1 `sake_d3d11_core::dxbc::Stage`, 2 u32, },
-  10 { 1 u32, },
-  11 {},
-  12 {},
-  13 { 1 u32, },
-  14 {},
-  15 { 1 u32, },
-  16 { 1 u32, },
 >;
 `sake_dxgi::d3d11::device::Device` = {
   1 u32,
