@@ -1,6 +1,6 @@
 //! 問い合わせの進み方と答え。
 
-use super::{Data, Progress, Query, size};
+use super::{Data, Progress, Query, creatable, size};
 use proptest::collection::vec;
 use proptest::prelude::{ProptestConfig, any, prop_assert_eq, proptest};
 
@@ -43,4 +43,12 @@ fn each_kind_has_its_size() {
     let kinds = |pick: fn(&Query) -> bool| (0..16).filter(|kind| pick(&Query::new(*kind, 0))).collect::<Vec<u32>>();
     assert_eq!(kinds(Query::predicate), [5, 7, 9, 11, 13, 15]);
     assert_eq!(kinds(|query| !query.counts()), [0, 2, 3]);
+}
+
+proptest! {
+    /// 作れる説明は、ある種類と 4 までの文脈の種類で、旗は隠れの条件の手がかりだけ。
+    #[test]
+    fn only_the_occlusion_predicate_takes_a_hint(kind in 0u32..20, misc in 0u32..4, context in 0u32..8) {
+        prop_assert_eq!(creatable(kind, misc, context), size(kind).is_some() && context < 5 && (misc == 0 || (misc, kind) == (1, 5)));
+    }
 }

@@ -6,13 +6,13 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::{ComObject, DataLength, DxgiFormat};
+use sake::win::args::{ComObject, DataLength, DxgiFormat, Flags};
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use crate::dxgi::object::put;
 use crate::dxgi::{Dxgi, E_FAIL, E_INVALIDARG};
 use sake::win::ole32::com::S_OK;
-use sake_d3d11_core::formats::{NoLevels, entry, quality, samples, support};
+use sake_d3d11_core::formats::{NoLevels, entry, flagged_quality, quality, samples, support};
 
 /// 形 `format` の使い道の旗。
 ///
@@ -57,6 +57,30 @@ pub(super) fn check_multisample_quality_levels(ctx: &mut Ctx<'_, '_, Dxgi>, (thi
     const API: &str = "ID3D11Device::CheckMultisampleQualityLevels";
     ctx.dll().device(API, this.0)?;
     let (levels, answer) = match quality(samples(format.0), count.0) {
+        _ if out.get() == 0 => return Ok(Reply::Return(E_INVALIDARG)),
+        Err(NoLevels::Format) => return Ok(Reply::Return(E_INVALIDARG)),
+        Err(NoLevels::Count) => (0, E_FAIL),
+        Ok(levels) => (levels, S_OK),
+    };
+    put(ctx, API, out.get(), &levels.to_le_bytes())?;
+    Ok(Reply::Return(answer))
+}
+
+/// ID3D11Device2::CheckMultisampleQualityLevels1。
+///
+/// # 契約
+/// - 拒む: 装置でないポインタ、測っていない旗、書けない出力先なら `End`
+/// - 後: 形が無いか出力先が NULL なら何も書かず E_INVALIDARG。他は [`flagged_quality`] の段の数を書いて S_OK で、段を答えない数なら 0 を書いて E_FAIL @test(sake::guests d3d11later::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DxgiFormat, DataLength, Flags, Va)) -> Result<Reply, End>)]
+pub(super) fn check_multisample_quality_levels1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, count, flags, out): (ComObject, DxgiFormat, DataLength, Flags, Va)) -> Result<Reply, End> {
+    const API: &str = "ID3D11Device2::CheckMultisampleQualityLevels1";
+    ctx.dll().device(API, this.0)?;
+    let levels = flagged_quality(format.0, count.0, flags.0).ok_or(unsupported(API, D3d11Case::SampleFlags))?;
+    let (levels, answer) = match levels {
         _ if out.get() == 0 => return Ok(Reply::Return(E_INVALIDARG)),
         Err(NoLevels::Format) => return Ok(Reply::Return(E_INVALIDARG)),
         Err(NoLevels::Count) => (0, E_FAIL),

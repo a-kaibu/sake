@@ -93,6 +93,16 @@ pub const fn low_half(value: u32) -> u16 {
     u16::from_le_bytes([low, high])
 }
 
+/// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
+#[must_use]
+pub const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
+    let [a0, a1, a2, a3] = data1.to_le_bytes();
+    let [b0, b1] = data2.to_le_bytes();
+    let [c0, c1] = data3.to_le_bytes();
+    let [d0, d1, d2, d3, d4, d5, d6, d7] = data4;
+    [a0, a1, a2, a3, b0, b1, c0, c1, d0, d1, d2, d3, d4, d5, d6, d7]
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Clamped, host_len, len32, len64};

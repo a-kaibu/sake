@@ -5,12 +5,12 @@
 //! だから旗の語の誤りは [`Line::parts`] の中の答えとして返し、装置を引いた後で使う。
 
 use sake_save::Save;
-use super::mcicode::Code;
-use super::mciwave::clip::Unit;
+use crate::code::Code;
+use crate::unit::Unit;
 
 /// 命令の動詞。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Verb {
+pub enum Verb {
     /// open。
     Open,
     /// close。
@@ -52,7 +52,7 @@ const VERBS: [(&str, Verb); 11] = [
 
 /// 再生の範囲と待ち方の旗。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub(super) struct Reach {
+pub struct Reach {
     /// from の値。
     #[save(1)]
     pub from: Option<u32>,
@@ -63,7 +63,7 @@ pub(super) struct Reach {
 
 /// seek の行き先。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Goal {
+pub enum Goal {
     /// 始まり。
     #[save(1)]
     Start,
@@ -77,7 +77,7 @@ pub(super) enum Goal {
 
 /// open の旗。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-pub(super) struct Opening {
+pub struct Opening {
     /// type の後の装置の種類。
     #[save(1)]
     pub kind: Option<String>,
@@ -88,7 +88,7 @@ pub(super) struct Opening {
 
 /// 動詞ごとの、旗の語を読んだもの。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(super) enum Order {
+pub enum Order {
     /// open。
     #[save(1)]
     Open(#[save(1)] Opening),
@@ -129,7 +129,7 @@ pub(super) enum Order {
 
 /// status の対象。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Track {
+pub enum Track {
     /// 装置の全体。
     #[save(1)]
     Whole,
@@ -143,7 +143,7 @@ pub(super) enum Track {
 
 /// 旗の語を読めなかった理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Wrong {
+pub enum Wrong {
     /// Windows が返す答え。
     Code(Code),
     /// 測っていない語。
@@ -152,7 +152,7 @@ pub(super) enum Wrong {
 
 /// 命令の終わり方。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Ending {
+pub struct Ending {
     /// wait: 終わるまで戻らない。
     pub wait: bool,
     /// notify: 終わったらウィンドウへ知らせる。
@@ -161,7 +161,7 @@ pub(super) struct Ending {
 
 /// 読んだ命令。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Line {
+pub struct Line {
     /// 装置の名前。
     pub name: String,
     /// 旗の語を読んだもの。
@@ -199,7 +199,7 @@ impl Line {
     /// - 後: 装置の名前と、旗の語を読んだもの (誤りもその中) と、終わり方 @test(the_words_of_a_command_are_read) @test(sake::guests mciwave::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 文字列はどの長さでも (順に読むだけ)
-    pub(super) fn read(text: &str) -> Result<Line, Wrong> {
+    pub fn read(text: &str) -> Result<Line, Wrong> {
         let words = split(text).ok_or(Wrong::Unmeasured)?;
         let (verb, rest) = words.split_first().ok_or(Wrong::Code(Code::MissingCommand))?;
         let (_, verb) = VERBS.iter().find(|(known, _)| verb.eq_ignore_ascii_case(known)).ok_or(Wrong::Code(Code::UnrecognizedCommand))?;
@@ -367,39 +367,4 @@ fn number(word: &str) -> Result<u32, Wrong> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Code, Ending, Goal, Line, Opening, Order, Reach, Track, Unit, Wrong, split};
-
-    fn read(text: &str) -> (String, Result<Order, Wrong>, Ending) {
-        let line = Line::read(text).unwrap();
-        (line.name, line.order, line.ending)
-    }
-
-    const NOW: Ending = Ending { wait: false, notify: false };
-
-    /// 引用符の中の空白は名前の一部で、続く空白は一つの区切り。
-    #[test]
-    fn quoted_names_keep_their_spaces() {
-        assert_eq!(split("  open  \"a b.wav\" alias \"x y\" "), Some(["open", "a b.wav", "alias", "x y"].map(str::to_owned).to_vec()));
-        assert_eq!(split("open \"a b"), None);
-        assert_eq!(split(""), Some(Vec::new()));
-    }
-
-    /// 動詞・名前・旗・終わり方を読む。
-    #[test]
-    fn the_words_of_a_command_are_read() {
-        let opening = Opening { kind: Some("WaveAudio".to_owned()), alias: Some("Se".to_owned()) };
-        assert_eq!(read("OPEN A.wav TYPE WaveAudio Alias Se Wait"), ("A.wav".to_owned(), Ok(Order::Open(opening)), Ending { wait: true, notify: false }));
-        assert_eq!(read("play se from 50 to 100 notify"), ("se".to_owned(), Ok(Order::Play(Reach { from: Some(50), to: Some(100) })), Ending { wait: false, notify: true }));
-        assert_eq!(read("play se repeat").1, Err(Wrong::Code(Code::UnrecognizedKeyword)));
-        assert_eq!(read("seek se to end"), ("se".to_owned(), Ok(Order::Seek(Goal::End)), NOW));
-        assert_eq!(read("set se time format ms").1, Ok(Order::SetUnit(Unit::Millis)));
-        assert_eq!(read("set se time format tmsf").1, Err(Wrong::Code(Code::BadConstant)));
-        assert_eq!(read("status se length track 1").1, Ok(Order::Status(1, Track::Number(1))));
-        assert_eq!(read("status se start position").1, Ok(Order::Status(2, Track::Start)));
-        assert_eq!(read("status se bogus").1, Err(Wrong::Code(Code::BadConstant)));
-        assert_eq!(Line::read(""), Err(Wrong::Code(Code::MissingCommand)));
-        assert_eq!(Line::read("bogus se"), Err(Wrong::Code(Code::UnrecognizedCommand)));
-        assert_eq!(Line::read("play"), Err(Wrong::Code(Code::MissingDeviceName)));
-    }
-}
+mod tests;
