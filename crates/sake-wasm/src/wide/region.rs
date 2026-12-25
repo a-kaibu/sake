@@ -9,6 +9,8 @@
 //! 走っている間、状態の記憶の [`abi::NEXT`] は領域の入口の番地のままである。ホストはそこから領域の全ての命令の範囲を引くので、
 //! 領域のどのブロックの書き換えも見つかる。
 
+use std::collections::BTreeSet;
+
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
 use sake_ssa::ir::{Block, Step, Value};
 use sake_ssa::isa::{Entry, LazyFlags, Statepoint, Word};
@@ -45,19 +47,8 @@ impl<M: Target> Shared<M> {
 }
 
 /// 命令の状態を一度ずつ調べ、変わる欄の番号を集める。
-fn changed_slots<M: Target>(blocks: &[Block<M>]) -> Vec<u32> {
-    let mut slots = Vec::new();
-    for block in blocks {
-        for step in &block.steps {
-            for (input, _) in changes(block, step) {
-                let slot = M::slot(input);
-                if !slots.contains(&slot) {
-                    slots.push(slot);
-                }
-            }
-        }
-    }
-    slots
+fn changed_slots<M: Target>(blocks: &[Block<M>]) -> BTreeSet<u32> {
+    blocks.iter().flat_map(|block| block.steps.iter().flat_map(move |step| changes(block, step).into_iter().map(|(input, _)| M::slot(input)))).collect()
 }
 
 /// 先頭のアドレスの順に並んだブロック `blocks` を一つの関数にした module。`ways` はブロックごとの終わりの行き先。

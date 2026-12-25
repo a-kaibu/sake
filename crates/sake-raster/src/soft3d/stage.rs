@@ -1,250 +1,241 @@
-//! テクスチャの標本と、段 0 の色とアルファの演算。
+//! テクスチャの段 0 の色とアルファの演算 (D3DTSS_COLOROP・D3DTSS_ALPHAOP) と、その引数。
+//!
+//! 規則は Windows 実機の出力 (guest/d3d7text.golden の operations と guest/d3d7tss.golden) で確かめる。
 
-use crate::division::floor_div;
-use crate::pixels::Widen;
-use crate::surface::plane::{Format, Plane};
+use sake_num::Clamped;
 
-/// 演算の引数 (D3DTA)。段 0 では CURRENT は DIFFUSE に等しい。
+use super::texture::Color;
+
+/// 引数の値を裏返す印 (D3DTA_COMPLEMENT) と、アルファで置き換える印 (D3DTA_ALPHAREPLICATE)。
+const COMPLEMENT: u32 = 0x10;
+const REPLICATE: u32 = 0x20;
+
+/// 二つの値の演算 (D3DTEXTUREOP)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Arg {
-    /// 頂点の色。
-    Diffuse,
+pub enum Operation {
+    /// 頂点の色のまま。
+    Current,
+    /// 第一の引数。
+    First,
+    /// 第二の引数。
+    Second,
+    /// 積の 2^`0` 倍。
+    Modulate(u32),
+    /// 和。
+    Add,
+    /// 和から 128 を引いた値の 2^`0` 倍。
+    AddSigned(u32),
+    /// 差の代わりの、下の 8 ビットで回る和。
+    Subtract,
+    /// 和から積を引いた値。
+    AddSmooth,
+    /// 重みで混ぜる。
+    Blend(Weight),
+    /// 第二の引数をテクスチャの透け具合で弱めて足す。
+    Premultiplied,
+    /// 第二の引数をテクスチャのアルファで弱めて足す。
+    AddColorByAlpha,
+    /// 積にテクスチャのアルファを足す。
+    AddAlphaToProduct,
+}
+
+/// 混ぜる演算の重み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Weight {
+    /// 頂点のアルファ。
+    Vertex,
+    /// テクスチャのアルファ。
+    Texture,
+    /// レンダーステート 60 の色のアルファ。
+    Factor,
+}
+
+impl Operation {
+    /// 番号 `code` の色の演算。ソフトウェアの装置の知らない番号は頂点の色のまま (実機: guest/d3d6mode.golden の colorop)。
+    #[must_use]
+    pub const fn of_color(code: u32) -> Self {
+        match code {
+            18 => Operation::AddColorByAlpha,
+            19 => Operation::AddAlphaToProduct,
+            _ => Self::of_alpha(code),
+        }
+    }
+
+    /// 番号 `code` のアルファの演算。ソフトウェアの装置の知らない番号は頂点のアルファのまま (実機: guest/d3d7text.golden の alphaop)。
+    #[must_use]
+    pub const fn of_alpha(code: u32) -> Self {
+        match code {
+            2 => Operation::First,
+            3 => Operation::Second,
+            4 => Operation::Modulate(0),
+            5 => Operation::Modulate(1),
+            6 => Operation::Modulate(2),
+            7 => Operation::Add,
+            8 => Operation::AddSigned(0),
+            9 => Operation::AddSigned(1),
+            10 => Operation::Subtract,
+            11 => Operation::AddSmooth,
+            12 => Operation::Blend(Weight::Vertex),
+            13 => Operation::Blend(Weight::Texture),
+            14 => Operation::Blend(Weight::Factor),
+            15 => Operation::Premultiplied,
+            _ => Operation::Current,
+        }
+    }
+}
+
+/// 引数の値の出どころ (D3DTA_SELECTMASK の下の 4 ビット)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    /// 頂点の色 (DIFFUSE と段 0 の CURRENT、それ以外の番号)。
+    Vertex,
     /// テクセル。
     Texture,
+    /// 一定の色。
+    Factor,
+    /// 鏡面の色。段の演算では 0。
+    Specular,
 }
 
-impl Arg {
-    /// 番号 `code` の引数。2 (TEXTURE) の外は拡散色。
-    #[must_use]
-    pub const fn of(code: u32) -> Self {
-        if code == 2 { Arg::Texture } else { Arg::Diffuse }
-    }
-
-    const fn pick<T: Copy>(self, diffuse: T, texel: T) -> T {
-        match self {
-            Arg::Diffuse => diffuse,
-            Arg::Texture => texel,
-        }
-    }
-}
-
-/// 色の演算 (D3DTOP)。実機: d3d7tss.golden。
+/// 演算の引数 (D3DTA)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ColorOp {
-    /// 拡散色のまま。
-    Disable,
-    /// 第一の引数。
-    First,
-    /// 第二の引数。
-    Second,
-    /// (a×b)>>8。
-    Modulate,
-    /// (a×b)>>8 の二倍 (飽和)。
-    Modulate2x,
-    /// 飽和の和。
-    Add,
+pub struct Argument {
+    /// 出どころ。
+    pub source: Source,
+    /// 値を裏返すか。
+    pub complement: bool,
+    /// アルファを色にも写すか。
+    pub replicate: bool,
 }
 
-impl ColorOp {
-    /// 番号 `code` の色の演算。ほかの番号は MODULATE。
+impl Argument {
+    /// 番号 `code` の引数。
     #[must_use]
     pub const fn of(code: u32) -> Self {
-        match code {
-            1 => ColorOp::Disable,
-            2 => ColorOp::First,
-            3 => ColorOp::Second,
-            5 => ColorOp::Modulate2x,
-            7 => ColorOp::Add,
-            _ => ColorOp::Modulate,
-        }
+        let source = match code & 0xf {
+            2 => Source::Texture,
+            3 => Source::Factor,
+            4 => Source::Specular,
+            _ => Source::Vertex,
+        };
+        Self { source, complement: code & COMPLEMENT != 0, replicate: code & REPLICATE != 0 }
+    }
+
+    /// 出どころの値 `color` に印を効かせる。アルファで置き換えてから裏返す。
+    fn marked(self, color: Color) -> Color {
+        let [.., alpha] = color;
+        let color = if self.replicate { [alpha; 4] } else { color };
+        if self.complement { color.map(|value| 255u32.saturating_sub(value)) } else { color }
     }
 }
 
-/// アルファの演算 (D3DTOP)。実機: d3d7tex32.golden。
+/// 演算一つと、二つの引数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AlphaOp {
-    /// 拡散色のアルファ。
-    Disable,
-    /// 第一の引数。
-    First,
-    /// 第二の引数。
-    Second,
-    /// (ta×da)>>8。
-    Modulate,
+pub struct Step {
+    /// 演算。
+    pub operation: Operation,
+    /// 引数。
+    pub arguments: [Argument; 2],
 }
 
-impl AlphaOp {
-    /// 番号 `code` のアルファの演算。ほかの番号は SELECTARG1。
-    #[must_use]
-    pub const fn of(code: u32) -> Self {
-        match code {
-            1 => AlphaOp::Disable,
-            3 => AlphaOp::Second,
-            4 => AlphaOp::Modulate,
-            _ => AlphaOp::First,
-        }
-    }
-}
-
-/// テクスチャの座標の範囲の外の扱い (D3DTADDRESS)。実機: d3d7tss.golden。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Address {
-    /// 小数部だけを使う。
-    Wrap,
-    /// 周期 2 の三角波。
-    Mirror,
-    /// 0 から 1 に止める。
-    Clamp,
-}
-
-impl Address {
-    /// 番号 `code` の扱い。ほかの番号は WRAP。
-    #[must_use]
-    pub const fn of(code: u32) -> Self {
-        match code {
-            2 => Address::Mirror,
-            3 => Address::Clamp,
-            _ => Address::Wrap,
-        }
-    }
-}
-
-/// テクスチャの面の見え — 画素のバイトと配置と形式、段 0 の演算。
-pub struct Texture<'a> {
-    /// 画素のバイト。
-    pub bytes: &'a [u8],
-    /// 面の並び。
-    pub plane: Plane,
-    /// 画素の形式。
-    pub format: Format,
-    /// 色の演算と二つの引数。
-    pub color: (ColorOp, Arg, Arg),
-    /// アルファの演算と二つの引数。
-    pub alpha: (AlphaOp, Arg, Arg),
-    /// U と V の範囲の外の扱い。
-    pub address: (Address, Address),
-    /// 拡大で線形に補間するか。
-    pub linear: bool,
-    /// カラーキー。生のテクセルがこの値と一致すれば画素を描かない (実機: d3d7ckey.golden)。線形フィルタのタップでは未測定。
-    pub key: Option<u32>,
-}
-
-/// 面の形式の生の値を 8 ビットのチャンネルへ広げる。565 は桁を左に詰めるだけ
-/// (下の桁は埋めない — 実機: d3d7tex.golden で白い頂点色との変調が最下位ビットを落とす)。
-pub(super) fn expand(format: Format, raw: u32) -> Option<[u32; 4]> {
-    let [r, g, b] = format.masks()?.unpack(raw, Widen::Zero);
-    let alpha = match format {
-        // 16 ビットと 24 ビットにアルファは無い — 不透明 (255)
-        Format::Rgb555 | Format::Rgb565 | Format::Rgb24 => 255,
-        Format::Rgb32 | Format::Argb32 => raw >> 24,
-        Format::Argb1555 | Format::Argb4444 | Format::Indexed8 | Format::Raw(_) => return None,
-    };
-    Some([u32::from(r), u32::from(g), u32::from(b), alpha])
-}
-
-/// uv をアドレッシングの規則で写す (2^32 の固定小数点のまま)。
-///
-/// 実機: d3d7tss.golden — 既定は WRAP、負の uv も切り上げ方向へ巻く。
-fn address_uv(mode: Address, u: i128) -> i128 {
-    const ONE: i128 = 1i128 << 32;
-    match mode {
-        Address::Mirror => {
-            // MIRROR: 周期 2 の三角波 — 負は正に写ってから反射する
-            let t = u.rem_euclid(ONE.checked_mul(2).unwrap_or(ONE));
-            if t >= ONE { ONE.checked_mul(2).unwrap_or(ONE).saturating_sub(t) } else { t }
-        }
-        Address::Clamp => u.clamp(0, ONE),
-        // 小数部だけ残す — rem_euclid で負も 0 以上に
-        Address::Wrap => u.rem_euclid(ONE),
-    }
-}
-
-/// テクセルをひとつ読む。
-fn texel_at(texture: &Texture<'_>, x: u32, y: u32) -> Option<[u32; 4]> {
-    let raw = texture.plane.get(texture.bytes, x, y)?;
-    expand(texture.format, raw)
-}
-
-/// テクスチャを座標 (2^36 を 1 とする) で標本化する。テクセルの番号は座標×幅の切り捨て (実機: d3d7tex.golden — 中心への最近ではなく切り捨て)。
-pub(super) fn sample(texture: &Texture<'_>, [u, v]: [i64; 2]) -> Option<[u32; 4]> {
-    let u = address_uv(texture.address.0, i128::from(u >> 4));
-    let vv = address_uv(texture.address.1, i128::from(v >> 4));
-    let wide = i128::from(texture.plane.width());
-    let high = i128::from(texture.plane.height());
-    if !texture.linear {
-        let tx = u.checked_mul(wide)?.checked_shr(32)?.clamp(0, wide.saturating_sub(1));
-        let ty = vv.checked_mul(high)?.checked_shr(32)?.clamp(0, high.saturating_sub(1));
-        let (x, y) = (u32::try_from(tx).ok()?, u32::try_from(ty).ok()?);
-        let raw = texture.plane.get(texture.bytes, x, y)?;
-        // 実機: キーにちょうど合うテクセルは画素を灯さない (d3d7ckey.golden の keyon —
-        // None は画素を描かない意味にそのままなる)
-        if texture.key == Some(raw) {
+impl Step {
+    /// 二つの引数の値。第一の引数がテクスチャでなければ `None` (実機: 演算をせず頂点の色のまま。guest/d3d7text.golden の colorarg1)。
+    ///
+    /// 第二の引数は頂点の色か一定の色か 0 の鏡面の色で、テクスチャは選べず頂点の色になる (実機: guest/d3d7text.golden の colorarg2)。
+    fn given(self, texel: Color, vertex: Color, factor: u32) -> Option<(Color, Color)> {
+        let [first, second] = self.arguments;
+        if first.source != Source::Texture {
             return None;
         }
-        return expand(texture.format, raw);
+        let other = match second.source {
+            Source::Texture => return Some((first.marked(texel), vertex)),
+            Source::Factor => {
+                let [blue, green, red, alpha] = factor.to_le_bytes();
+                [red, green, blue, alpha].map(u32::from)
+            }
+            Source::Specular => [0; 4],
+            Source::Vertex => vertex,
+        };
+        Some((first.marked(texel), second.marked(other)))
     }
-    // 線形: テクセルの中心は (i+0.5)/幅 — 間の位置で隣と混ぜる (実機: d3d7tss.golden の
-    // filter-lin-half — 真ん中では半々)。端のテクセルの番号は端に止める。精密な丸めは未測定。
-    const HALF: i128 = 1i128 << 31;
-    let su = u.checked_mul(wide)?.checked_sub(HALF)?;
-    let sv = vv.checked_mul(high)?.checked_sub(HALF)?;
-    let tap = |s: i128, len: i128| -> Option<(i128, i128, i128)> {
-        // 床への除法 (負も手前へ) — 分数は 0 以上 1 未満
-        let base = floor_div(s, ONE_DIV);
-        let frac = s.checked_rem_euclid(ONE_DIV)?;
-        let last = len.saturating_sub(1);
-        let t0 = base.clamp(0, last);
-        let t1 = base.checked_add(1)?.clamp(0, last);
-        Some((t0, t1, frac))
-    };
-    const ONE_DIV: i128 = 1i128 << 32;
-    let (xu, x1, fu) = tap(su, wide)?;
-    let (yv, y1, fv) = tap(sv, high)?;
-    let mut acc = [0u32; 4];
-    let mut total = 0i128;
-    for (tx, wx) in [(xu, ONE_DIV.checked_sub(fu)?), (x1, fu)] {
-        for (ty, wy) in [(yv, ONE_DIV.checked_sub(fv)?), (y1, fv)] {
-            let w = wx.checked_mul(wy)?.checked_shr(32)?;
-            if w == 0 {
-                continue;
-            }
-            let (x, y) = (u32::try_from(tx).ok()?, u32::try_from(ty).ok()?);
-            for (channel, part) in texel_at(texture, x, y)?.into_iter().zip(&mut acc) {
-                *part = part.checked_add(u32::try_from(w.checked_mul(i128::from(channel))?.checked_shr(32)?).ok()?)?;
-            }
-            total = total.checked_add(w)?;
+}
+
+/// 段 0 の演算。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stage {
+    /// 色の演算。
+    pub color: Step,
+    /// アルファの演算。
+    pub alpha: Step,
+    /// 一定の色 (レンダーステート 60、0xAARRGGBB)。
+    pub factor: u32,
+}
+
+/// 演算の、重みに使うアルファ。
+#[derive(Clone, Copy)]
+struct Alphas {
+    vertex: u32,
+    texture: u32,
+    factor: u32,
+}
+
+/// 0 から 255 の値 `t` と `d` の演算。積は 256 で割って切り捨て。どちらの引数も使わない演算なら `None`。
+fn operated(operation: Operation, t: u32, d: u32, alphas: Alphas) -> Option<i64> {
+    let (t, d, texture) = (i64::from(t), i64::from(d), i64::from(alphas.texture));
+    let part = |value: i64, weight: i64| value.wrapping_mul(weight) >> 8;
+    let sum = t.wrapping_add(d);
+    let value = match operation {
+        Operation::Current => return None,
+        Operation::First => t,
+        Operation::Second => d,
+        Operation::Modulate(times) => t.wrapping_mul(d).wrapping_shr(8u32.saturating_sub(times)),
+        Operation::Add => sum,
+        Operation::AddSigned(times) => sum.wrapping_sub(128).wrapping_shl(times),
+        Operation::Subtract => sum & 255,
+        Operation::AddSmooth => t.wrapping_add(part(255i64.wrapping_sub(t), d)).wrapping_sub(d),
+        Operation::Blend(weight) => {
+            let weight = match weight {
+                Weight::Vertex => alphas.vertex,
+                Weight::Texture => alphas.texture,
+                Weight::Factor => alphas.factor,
+            };
+            d.wrapping_add(part(t.wrapping_sub(d), i64::from(weight)))
         }
-    }
-    if total == 0 {
-        return None;
-    }
-    Some(acc)
-}
-
-/// 拡散色とテクセルから、画素の色 [R, G, B]。
-pub(super) fn combine(texture: &Texture<'_>, diffuse: [u32; 3], texel: [u32; 3]) -> [u32; 3] {
-    let (op, first, second) = texture.color;
-    let both = |mix: fn(u32, u32) -> u32| {
-        let ([r0, g0, b0], [r1, g1, b1]) = (diffuse, texel);
-        [mix(r0, r1), mix(g0, g1), mix(b0, b1)]
+        Operation::Premultiplied => t.wrapping_add(part(d, 255i64.wrapping_sub(texture))),
+        Operation::AddColorByAlpha => t.wrapping_add(part(d, texture)),
+        Operation::AddAlphaToProduct => part(t, d).wrapping_add(texture),
     };
-    match op {
-        ColorOp::Disable => diffuse,
-        ColorOp::First => first.pick(diffuse, texel),
-        ColorOp::Second => second.pick(diffuse, texel),
-        ColorOp::Modulate => both(|a, b| a.saturating_mul(b) >> 8),
-        ColorOp::Modulate2x => both(|a, b| (a.saturating_mul(b) >> 8).saturating_mul(2).min(255)),
-        ColorOp::Add => both(|a, b| a.saturating_add(b).min(255)),
-    }
+    Some(value)
 }
 
-/// 拡散色のアルファとテクスチャのアルファから、画素のアルファ。
-pub(super) const fn alpha_out(texture: &Texture<'_>, diffuse: u32, texel: u32) -> u32 {
-    let (op, first, second) = texture.alpha;
-    match op {
-        AlphaOp::Disable => diffuse,
-        AlphaOp::First => first.pick(diffuse, texel),
-        AlphaOp::Second => second.pick(diffuse, texel),
-        AlphaOp::Modulate => texel.saturating_mul(diffuse) >> 8,
+/// 0 から 255 に収めた値。
+fn kept(value: i64) -> u32 {
+    u32::clamped(value.clamp(0, 255))
+}
+
+impl Stage {
+    /// テクスチャの色 `texel` と頂点の色 `vertex` から、画素の赤・緑・青・アルファ。
+    ///
+    /// 色の [`Operation::AddSmooth`] は下の 8 ビットで回り、アルファでは 0 で止まる (実機: guest/d3d7text.golden の colorop と alphaop)。
+    #[must_use]
+    pub fn shaded(&self, texel: Color, vertex: Color) -> Color {
+        let ([.., texture], [red, green, blue, alpha]) = (texel, vertex);
+        let alphas = Alphas { vertex: alpha, texture, factor: self.factor >> 24 };
+        let [red, green, blue] = match self.color.given(texel, vertex, self.factor) {
+            Some(([t_red, t_green, t_blue, _], [d_red, d_green, d_blue, _])) => {
+                let operation = self.color.operation;
+                let run = |t: u32, d: u32, bare: u32| match operated(operation, t, d, alphas) {
+                    Some(value) => kept(if operation == Operation::AddSmooth { value & 255 } else { value }),
+                    None => bare,
+                };
+                [run(t_red, d_red, red), run(t_green, d_green, green), run(t_blue, d_blue, blue)]
+            }
+            None => [red, green, blue],
+        };
+        let alpha = match self.alpha.given(texel, vertex, self.factor) {
+            Some(([.., t], [.., d])) => operated(self.alpha.operation, t, d, alphas).map_or(alpha, kept),
+            None => alpha,
+        };
+        [red, green, blue, alpha]
     }
 }
