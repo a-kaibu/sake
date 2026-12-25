@@ -1,17 +1,8 @@
 dwinline: start
 factory=0x00000000
 collection=0x00000000
-  object 1 add ref 00000002
-  object 1 add ref 00000003
-  object 1 add ref 00000004
-  object 1 add ref 00000005
-  object 1 release 00000004
-  object 1 release 00000003
-  object 1 release 00000002
 set=0x00000000 error=0x00000000
-  object 1 add ref 00000003
-  object 1 add ref 00000004
-  object 1 release 00000003
+  object 1 references 2
   object 1 metrics
   object 1 breaks
   object 1 metrics
@@ -26,20 +17,10 @@ draw range
   object 1 metrics
   inline context=7 at=00000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=5
-  object 1 release 00000002
-  object 1 release 00000001
+  object 1 references 3
 references 1
-  object 1 add ref 00000002
-  object 1 add ref 00000003
-  object 1 add ref 00000004
-  object 1 add ref 00000005
-  object 1 release 00000004
-  object 1 release 00000003
-  object 1 release 00000002
 set=0x00000000 error=0x00001234
-  object 1 add ref 00000003
-  object 1 add ref 00000004
-  object 1 release 00000003
+  object 1 references 2
   object 1 metrics
   object 1 breaks
   object 1 metrics
@@ -55,20 +36,10 @@ draw range
   object 1 metrics
   inline context=7 at=41000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 1 release 00000002
-  object 1 release 00000001
+  object 1 references 3
 references 1
-  object 1 add ref 00000002
-  object 1 add ref 00000003
-  object 1 add ref 00000004
-  object 1 add ref 00000005
-  object 1 release 00000004
-  object 1 release 00000003
-  object 1 release 00000002
 set=0x00000000 error=0x00001234
-  object 1 add ref 00000003
-  object 1 add ref 00000004
-  object 1 release 00000003
+  object 1 references 2
   object 1 metrics
   object 1 breaks
   object 1 metrics
@@ -84,20 +55,10 @@ draw range
   object 1 metrics
   inline context=7 at=41800000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 1 release 00000002
-  object 1 release 00000001
+  object 1 references 3
 references 1
-  object 1 add ref 00000002
-  object 1 add ref 00000003
-  object 1 add ref 00000004
-  object 1 add ref 00000005
-  object 1 release 00000004
-  object 1 release 00000003
-  object 1 release 00000002
 set=0x00000000 error=0x00001234
-  object 1 add ref 00000003
-  object 1 add ref 00000004
-  object 1 release 00000003
+  object 1 references 2
   object 1 metrics
   object 1 breaks
   object 1 metrics
@@ -113,20 +74,10 @@ draw range
   object 1 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 1 release 00000002
-  object 1 release 00000001
+  object 1 references 3
 references 1
-  object 1 add ref 00000002
-  object 1 add ref 00000003
-  object 1 add ref 00000004
-  object 1 add ref 00000005
-  object 1 release 00000004
-  object 1 release 00000003
-  object 1 release 00000002
 set=0x00000000 error=0x00001234
-  object 1 add ref 00000003
-  object 1 add ref 00000004
-  object 1 release 00000003
+  object 1 references 2
   object 1 metrics
   object 1 breaks
   object 1 metrics
@@ -140,20 +91,10 @@ draw range
   object 1 metrics
   inline context=7 at=00000000,00000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=4
-  object 1 release 00000002
-  object 1 release 00000001
+  object 1 references 3
 references 1
-  object 1 add ref 00000002
-  object 1 add ref 00000003
-  object 1 add ref 00000004
-  object 1 add ref 00000005
-  object 1 release 00000004
-  object 1 release 00000003
-  object 1 release 00000002
 set=0x00000000 error=0x00001234
-  object 1 add ref 00000003
-  object 1 add ref 00000004
-  object 1 release 00000003
+  object 1 references 2
   object 1 metrics
   object 1 breaks
   object 1 metrics
@@ -168,20 +109,10 @@ draw range
   object 1 metrics
   inline context=7 at=42a00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=5
-  object 1 release 00000002
-  object 1 release 00000001
+  object 1 references 3
 references 1
-  object 2 add ref 00000002
-  object 2 add ref 00000003
-  object 2 add ref 00000004
-  object 2 add ref 00000005
-  object 2 release 00000004
-  object 2 release 00000003
-  object 2 release 00000002
 set=0x00000000 error=0x00001234
-  object 2 add ref 00000003
-  object 2 add ref 00000004
-  object 2 release 00000003
+  object 2 references 2
   object 2 metrics
   object 2 breaks
   object 2 metrics
@@ -197,19 +128,9 @@ draw size
   object 2 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 2 release 00000002
-  object 2 release 00000001
-  object 2 add ref 00000002
-  object 2 add ref 00000003
-  object 2 add ref 00000004
-  object 2 add ref 00000005
-  object 2 release 00000004
-  object 2 release 00000003
-  object 2 release 00000002
+  object 2 references 3
 set=0x00000000 error=0x00001234
-  object 2 add ref 00000003
-  object 2 add ref 00000004
-  object 2 release 00000003
+  object 2 references 2
   object 2 metrics
   object 2 breaks
   object 2 metrics
@@ -225,19 +146,9 @@ draw size
   object 2 metrics
   inline context=7 at=41c00000,41600000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 2 release 00000002
-  object 2 release 00000001
-  object 2 add ref 00000002
-  object 2 add ref 00000003
-  object 2 add ref 00000004
-  object 2 add ref 00000005
-  object 2 release 00000004
-  object 2 release 00000003
-  object 2 release 00000002
+  object 2 references 3
 set=0x00000000 error=0x00001234
-  object 2 add ref 00000003
-  object 2 add ref 00000004
-  object 2 release 00000003
+  object 2 references 2
   object 2 metrics
   object 2 breaks
   object 2 metrics
@@ -253,19 +164,9 @@ draw size
   object 2 metrics
   inline context=7 at=41c00000,00000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 2 release 00000002
-  object 2 release 00000001
-  object 2 add ref 00000002
-  object 2 add ref 00000003
-  object 2 add ref 00000004
-  object 2 add ref 00000005
-  object 2 release 00000004
-  object 2 release 00000003
-  object 2 release 00000002
+  object 2 references 3
 set=0x00000000 error=0x00001234
-  object 2 add ref 00000003
-  object 2 add ref 00000004
-  object 2 release 00000003
+  object 2 references 2
   object 2 metrics
   object 2 breaks
   object 2 metrics
@@ -281,19 +182,9 @@ draw size
   object 2 metrics
   inline context=7 at=41c00000,00000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 2 release 00000002
-  object 2 release 00000001
-  object 2 add ref 00000002
-  object 2 add ref 00000003
-  object 2 add ref 00000004
-  object 2 add ref 00000005
-  object 2 release 00000004
-  object 2 release 00000003
-  object 2 release 00000002
+  object 2 references 3
 set=0x00000000 error=0x00001234
-  object 2 add ref 00000003
-  object 2 add ref 00000004
-  object 2 release 00000003
+  object 2 references 2
   object 2 metrics
   object 2 breaks
   object 2 metrics
@@ -309,20 +200,10 @@ draw size
   object 2 metrics
   inline context=7 at=41c00000,41b00000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 2 release 00000002
-  object 2 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 2 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 0
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -340,20 +221,10 @@ draw wrap
   object 3 metrics
   inline context=7 at=00000000,41900000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=8
-  object 3 release 00000002
-  object 3 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 0
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -370,20 +241,10 @@ draw wrap
   object 3 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=7
-  object 3 release 00000002
-  object 3 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 0
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -401,20 +262,10 @@ draw wrap
   object 3 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=8
-  object 3 release 00000002
-  object 3 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 1
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -432,20 +283,10 @@ draw wrap
   object 3 metrics
   inline context=7 at=00000000,41900000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=8
-  object 3 release 00000002
-  object 3 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 1
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -462,20 +303,10 @@ draw wrap
   object 3 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=7
-  object 3 release 00000002
-  object 3 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 1
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -493,20 +324,10 @@ draw wrap
   object 3 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=8
-  object 3 release 00000002
-  object 3 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 2
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -524,20 +345,10 @@ draw wrap
   object 3 metrics
   inline context=7 at=00000000,41900000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=8
-  object 3 release 00000002
-  object 3 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 2
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -554,20 +365,10 @@ draw wrap
   object 3 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=7
-  object 3 release 00000002
-  object 3 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 2
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -585,20 +386,10 @@ draw wrap
   object 3 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=8
-  object 3 release 00000002
-  object 3 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 3
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -617,20 +408,10 @@ draw wrap
   object 3 metrics
   inline context=7 at=00000000,41800000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=9
-  object 3 release 00000002
-  object 3 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 3
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -647,20 +428,10 @@ draw wrap
   object 3 metrics
   inline context=7 at=00000000,41800000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=7
-  object 3 release 00000002
-  object 3 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 3
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -677,20 +448,10 @@ draw wrap
   object 3 metrics
   inline context=7 at=00000000,41800000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=7
-  object 3 release 00000002
-  object 3 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 4
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -708,20 +469,10 @@ draw wrap
   object 3 metrics
   inline context=7 at=00000000,41900000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=8
-  object 3 release 00000002
-  object 3 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 4
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -738,20 +489,10 @@ draw wrap
   object 3 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=7
-  object 3 release 00000002
-  object 3 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 4
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -769,20 +510,10 @@ draw wrap
   object 3 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=8
-  object 3 release 00000002
-  object 3 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 5
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -800,20 +531,10 @@ draw wrap
   object 3 metrics
   inline context=7 at=00000000,41900000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=8
-  object 3 release 00000002
-  object 3 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 5
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -830,20 +551,10 @@ draw wrap
   object 3 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=7
-  object 3 release 00000002
-  object 3 release 00000001
-  object 3 add ref 00000002
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 add ref 00000005
-  object 3 release 00000004
-  object 3 release 00000003
-  object 3 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
+  object 3 references 2
 conditions 5
-  object 3 add ref 00000003
-  object 3 add ref 00000004
-  object 3 release 00000003
   object 3 metrics
   object 3 breaks
   object 3 metrics
@@ -861,19 +572,9 @@ draw wrap
   object 3 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=8
-  object 3 release 00000002
-  object 3 release 00000001
-  object 4 add ref 00000002
-  object 4 add ref 00000003
-  object 4 add ref 00000004
-  object 4 add ref 00000005
-  object 4 release 00000004
-  object 4 release 00000003
-  object 4 release 00000002
+  object 3 references 3
 set=0x00000000 error=0x00001234
-  object 4 add ref 00000003
-  object 4 add ref 00000004
-  object 4 release 00000003
+  object 4 references 2
   object 4 metrics
   object 4 breaks
   object 4 metrics
@@ -889,19 +590,9 @@ draw failing
   object 4 metrics
   inline context=7 at=41000000,41600000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 4 release 00000002
-  object 4 release 00000001
-  object 4 add ref 00000002
-  object 4 add ref 00000003
-  object 4 add ref 00000004
-  object 4 add ref 00000005
-  object 4 release 00000004
-  object 4 release 00000003
-  object 4 release 00000002
+  object 4 references 3
 set=0x00000000 error=0x00001234
-  object 4 add ref 00000003
-  object 4 add ref 00000004
-  object 4 release 00000003
+  object 4 references 2
   object 4 metrics
   object 4 breaks
   object 4 metrics
@@ -917,19 +608,9 @@ draw failing
   object 4 metrics
   inline context=7 at=41000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 4 release 00000002
-  object 4 release 00000001
-  object 4 add ref 00000002
-  object 4 add ref 00000003
-  object 4 add ref 00000004
-  object 4 add ref 00000005
-  object 4 release 00000004
-  object 4 release 00000003
-  object 4 release 00000002
+  object 4 references 3
 set=0x00000000 error=0x00001234
-  object 4 add ref 00000003
-  object 4 add ref 00000004
-  object 4 release 00000003
+  object 4 references 2
   object 4 metrics
   object 4 breaks
   object 4 metrics
@@ -945,41 +626,16 @@ draw failing
   object 4 metrics
   inline context=7 at=41000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 4 release 00000002
-  object 4 release 00000001
-  object 5 add ref 00000002
-  object 5 add ref 00000003
-  object 5 add ref 00000004
-  object 5 add ref 00000005
-  object 5 release 00000004
-  object 5 release 00000003
-  object 5 release 00000002
+  object 4 references 3
 set=0x00000000 error=0x00001234
-  object 5 add ref 00000003
-  object 5 add ref 00000004
-  object 5 add ref 00000005
-  object 5 add ref 00000006
-  object 5 release 00000005
-  object 5 release 00000004
-  object 5 release 00000003
+  object 5 references 2
+  object 6 references 1
 set=0x00000000 error=0x00001234
-  object 6 add ref 00000002
-  object 6 add ref 00000003
-  object 6 add ref 00000004
-  object 6 add ref 00000005
-  object 6 release 00000004
-  object 6 release 00000003
-  object 6 release 00000002
+  object 5 references 3
+  object 6 references 1
 set=0x00000000 error=0x00001234
-  object 5 add ref 00000004
-  object 5 add ref 00000005
-  object 5 release 00000004
-  object 5 add ref 00000005
-  object 5 add ref 00000006
-  object 5 release 00000005
-  object 6 add ref 00000003
-  object 6 add ref 00000004
-  object 6 release 00000003
+  object 5 references 3
+  object 6 references 2
   object 5 metrics
   object 5 breaks
   object 5 metrics
@@ -1004,25 +660,17 @@ draw shared
   object 6 metrics
   inline context=7 at=42f00000,00000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=9
-  object 5 add ref 00000006
-  object 5 release 00000005
-  object 5 release 00000004
+  object 5 references 5
+  object 6 references 3
 set=0x00000000 error=0x00001234
-  object 5 add ref 00000005
-  object 5 add ref 00000006
-  object 5 release 00000005
-  object 6 add ref 00000004
-  object 6 add ref 00000005
-  object 6 release 00000004
+  object 5 references 4
+  object 6 references 3
   object 5 metrics
   object 5 breaks
   object 6 metrics
   object 6 breaks
   object 5 metrics
   object 6 metrics
-  object 5 release 00000004
-  object 5 release 00000003
-  object 6 release 00000003
 removed hr=00000000 80000000,00000000,42f40000,42f40000,42000000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/42000000/41c00000/0
 removed clusters hr=00000000 count=11 42200000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41200000/00030001 41000000/00000001 41000000/00010001
 draw removed
@@ -1037,12 +685,11 @@ draw removed
   object 6 metrics
   inline context=7 at=42c00000,00000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=7
-  object 5 release 00000002
-  object 6 release 00000002
-  object 5 release 00000001
-  object 6 release 00000001
+  object 5 references 3
+  object 6 references 3
 references 1/1
 trimming=0x00000000 error=0x00001234
+  object 7 references 1
 trimmed hr=00000000 80000000,00000000,42200000,42200000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw trimmed
@@ -1052,8 +699,10 @@ draw trimmed
   transform context=7
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0061,0062,0020,0063,0064
  hr=00000000 error=4660 calls=4
+  object 7 references 1
 references 1
 trimming=0x00000000 error=0x00001234
+  object 7 references 1
 trimmed hr=00000000 80000000,00000000,42800000,42800000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw trimmed
@@ -1063,8 +712,10 @@ draw trimmed
   transform context=7
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=8 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000 offsets=0 position=0 length=8 locale="en-us" clusters=0,1,2,3,4,5,6,7 text=0061,0062,0020,0063,0064,0020,0065,0066
  hr=00000000 error=4660 calls=4
+  object 7 references 1
 references 1
 trimming=0x00000000 error=0x00001234
+  object 7 references 1
 trimmed hr=00000000 80000000,00000000,42b00000,42b00000,41800000,42c80000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
 trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw trimmed
@@ -1074,8 +725,10 @@ draw trimmed
   transform context=7
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=11 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=0 length=11 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9,10 text=0061,0062,0020,0063,0064,0020,0065,0066,0020,0067,0068
  hr=00000000 error=4660 calls=4
+  object 7 references 1
 references 1
 trimming=0x00000000 error=0x00001234
+  object 7 references 1
 trimmed hr=00000000 80000000,00000000,42b00000,42b00000,41800000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
 trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw trimmed
@@ -1085,14 +738,12 @@ draw trimmed
   transform context=7
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=11 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=0 length=11 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9,10 text=0061,0062,0020,0063,0064,0020,0065,0066,0020,0067,0068
  hr=00000000 error=4660 calls=4
+  object 7 references 1
 references 1
-  object 7 add ref 00000002
 trimming=0x00000000 error=0x00001234
-  object 7 add ref 00000003
+  object 7 references 2
   object 7 metrics
-  object 7 add ref 00000004
   object 7 metrics
-  object 7 release 00000003
 trimmed hr=00000000 80000000,00000000,42100000,42100000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw trimmed
@@ -1104,16 +755,12 @@ draw trimmed
   object 7 metrics
   inline context=7 at=41800000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=5
-  object 7 release 00000002
-  object 7 release 00000001
+  object 7 references 3
 references 1
-  object 7 add ref 00000002
 trimming=0x00000000 error=0x00001234
-  object 7 add ref 00000003
+  object 7 references 2
   object 7 metrics
-  object 7 add ref 00000004
   object 7 metrics
-  object 7 release 00000003
 trimmed hr=00000000 80000000,00000000,42700000,42700000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw trimmed
@@ -1125,14 +772,11 @@ draw trimmed
   object 7 metrics
   inline context=7 at=42200000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=5
-  object 7 release 00000002
-  object 7 release 00000001
+  object 7 references 3
 references 1
-  object 7 add ref 00000002
 trimming=0x00000000 error=0x00001234
-  object 7 add ref 00000003
+  object 7 references 2
   object 7 metrics
-  object 7 release 00000002
 trimmed hr=00000000 80000000,00000000,42b00000,42b00000,41800000,42c80000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
 trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw trimmed
@@ -1142,13 +786,11 @@ draw trimmed
   transform context=7
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=11 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=0 length=11 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9,10 text=0061,0062,0020,0063,0064,0020,0065,0066,0020,0067,0068
  hr=00000000 error=4660 calls=4
-  object 7 release 00000001
+  object 7 references 2
 references 1
-  object 7 add ref 00000002
 trimming=0x00000000 error=0x00001234
-  object 7 add ref 00000003
+  object 7 references 2
   object 7 metrics
-  object 7 release 00000002
 trimmed hr=00000000 80000000,00000000,42b00000,42b00000,41800000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
 trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw trimmed
@@ -1158,9 +800,10 @@ draw trimmed
   transform context=7
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=11 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=0 length=11 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9,10 text=0061,0062,0020,0063,0064,0020,0065,0066,0020,0067,0068
  hr=00000000 error=4660 calls=4
-  object 7 release 00000001
+  object 7 references 2
 references 1
 trimming=0x00000000 error=0x00001234
+  object 7 references 1
 trimmed hr=00000000 80000000,00000000,42200000,42200000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw trimmed
@@ -1170,8 +813,10 @@ draw trimmed
   transform context=7
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0061,0062,0020,0063,0064
  hr=00000000 error=4660 calls=4
+  object 7 references 1
 references 1
 trimming=0x00000000 error=0x00001234
+  object 7 references 1
 trimmed hr=00000000 80000000,00000000,42800000,42800000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw trimmed
@@ -1181,8 +826,10 @@ draw trimmed
   transform context=7
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=8 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000 offsets=0 position=0 length=8 locale="en-us" clusters=0,1,2,3,4,5,6,7 text=0061,0062,0020,0063,0064,0020,0065,0066
  hr=00000000 error=4660 calls=4
+  object 7 references 1
 references 1
 trimming=0x00000000 error=0x00001234
+  object 7 references 1
 trimmed hr=00000000 80000000,00000000,42b00000,42b00000,41800000,42c80000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
 trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw trimmed
@@ -1192,8 +839,10 @@ draw trimmed
   transform context=7
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=11 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=0 length=11 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9,10 text=0061,0062,0020,0063,0064,0020,0065,0066,0020,0067,0068
  hr=00000000 error=4660 calls=4
+  object 7 references 1
 references 1
 trimming=0x00000000 error=0x00001234
+  object 7 references 1
 trimmed hr=00000000 80000000,00000000,42b00000,42b00000,41800000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
 trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw trimmed
@@ -1203,14 +852,12 @@ draw trimmed
   transform context=7
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=11 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=0 length=11 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9,10 text=0061,0062,0020,0063,0064,0020,0065,0066,0020,0067,0068
  hr=00000000 error=4660 calls=4
+  object 7 references 1
 references 1
-  object 7 add ref 00000002
 trimming=0x00000000 error=0x00001234
-  object 7 add ref 00000003
+  object 7 references 2
   object 7 metrics
-  object 7 add ref 00000004
   object 7 metrics
-  object 7 release 00000003
 trimmed hr=00000000 80000000,00000000,42100000,42100000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw trimmed
@@ -1222,16 +869,12 @@ draw trimmed
   object 7 metrics
   inline context=7 at=41800000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=5
-  object 7 release 00000002
-  object 7 release 00000001
+  object 7 references 3
 references 1
-  object 7 add ref 00000002
 trimming=0x00000000 error=0x00001234
-  object 7 add ref 00000003
+  object 7 references 2
   object 7 metrics
-  object 7 add ref 00000004
   object 7 metrics
-  object 7 release 00000003
 trimmed hr=00000000 80000000,00000000,42700000,42700000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw trimmed
@@ -1243,14 +886,11 @@ draw trimmed
   object 7 metrics
   inline context=7 at=42200000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=5
-  object 7 release 00000002
-  object 7 release 00000001
+  object 7 references 3
 references 1
-  object 7 add ref 00000002
 trimming=0x00000000 error=0x00001234
-  object 7 add ref 00000003
+  object 7 references 2
   object 7 metrics
-  object 7 release 00000002
 trimmed hr=00000000 80000000,00000000,42b00000,42b00000,41800000,42c80000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
 trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw trimmed
@@ -1260,13 +900,11 @@ draw trimmed
   transform context=7
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=11 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=0 length=11 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9,10 text=0061,0062,0020,0063,0064,0020,0065,0066,0020,0067,0068
  hr=00000000 error=4660 calls=4
-  object 7 release 00000001
+  object 7 references 2
 references 1
-  object 7 add ref 00000002
 trimming=0x00000000 error=0x00001234
-  object 7 add ref 00000003
+  object 7 references 2
   object 7 metrics
-  object 7 release 00000002
 trimmed hr=00000000 80000000,00000000,42b00000,42b00000,41800000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
 trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw trimmed
@@ -1276,20 +914,11 @@ draw trimmed
   transform context=7
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=11 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=0 length=11 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9,10 text=0061,0062,0020,0063,0064,0020,0065,0066,0020,0067,0068
  hr=00000000 error=4660 calls=4
-  object 7 release 00000001
+  object 7 references 2
 references 1
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 0 at 1
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1305,20 +934,10 @@ draw between
   object 8 metrics
   inline context=7 at=41000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 8 release 00000002
-  object 8 release 00000001
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 0 at 3
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1334,20 +953,10 @@ draw between
   object 8 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 8 release 00000002
-  object 8 release 00000001
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 0 at 4
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1363,20 +972,10 @@ draw between
   object 8 metrics
   inline context=7 at=42000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 8 release 00000002
-  object 8 release 00000001
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 1 at 1
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1392,20 +991,10 @@ draw between
   object 8 metrics
   inline context=7 at=41000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 8 release 00000002
-  object 8 release 00000001
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 1 at 3
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1421,20 +1010,10 @@ draw between
   object 8 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 8 release 00000002
-  object 8 release 00000001
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 1 at 4
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1450,20 +1029,10 @@ draw between
   object 8 metrics
   inline context=7 at=42000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 8 release 00000002
-  object 8 release 00000001
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 2 at 1
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1479,20 +1048,10 @@ draw between
   object 8 metrics
   inline context=7 at=41000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 8 release 00000002
-  object 8 release 00000001
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 2 at 3
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1508,20 +1067,10 @@ draw between
   object 8 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 8 release 00000002
-  object 8 release 00000001
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 2 at 4
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1537,20 +1086,10 @@ draw between
   object 8 metrics
   inline context=7 at=42000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 8 release 00000002
-  object 8 release 00000001
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 3 at 1
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1566,20 +1105,10 @@ draw between
   object 8 metrics
   inline context=7 at=00000000,41800000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 8 release 00000002
-  object 8 release 00000001
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 3 at 3
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1596,20 +1125,10 @@ draw between
   object 8 metrics
   inline context=7 at=00000000,41800000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=7
-  object 8 release 00000002
-  object 8 release 00000001
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 3 at 4
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1625,20 +1144,10 @@ draw between
   object 8 metrics
   inline context=7 at=00000000,41800000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 8 release 00000002
-  object 8 release 00000001
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 4 at 1
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1654,20 +1163,10 @@ draw between
   object 8 metrics
   inline context=7 at=41000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 8 release 00000002
-  object 8 release 00000001
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 4 at 3
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1683,20 +1182,10 @@ draw between
   object 8 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 8 release 00000002
-  object 8 release 00000001
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 4 at 4
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1712,20 +1201,10 @@ draw between
   object 8 metrics
   inline context=7 at=42000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 8 release 00000002
-  object 8 release 00000001
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 5 at 1
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1741,20 +1220,10 @@ draw between
   object 8 metrics
   inline context=7 at=41000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 8 release 00000002
-  object 8 release 00000001
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 5 at 3
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1770,20 +1239,10 @@ draw between
   object 8 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 8 release 00000002
-  object 8 release 00000001
-  object 8 add ref 00000002
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 add ref 00000005
-  object 8 release 00000004
-  object 8 release 00000003
-  object 8 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
+  object 8 references 2
 conditions 5 at 4
-  object 8 add ref 00000003
-  object 8 add ref 00000004
-  object 8 release 00000003
   object 8 metrics
   object 8 breaks
   object 8 metrics
@@ -1799,28 +1258,15 @@ draw between
   object 8 metrics
   inline context=7 at=42000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 8 release 00000002
-  object 8 release 00000001
-  object 9 add ref 00000002
-  object 9 add ref 00000003
-  object 9 add ref 00000004
-  object 9 add ref 00000005
-  object 9 release 00000004
-  object 9 release 00000003
-  object 9 release 00000002
+  object 8 references 3
 set=0x00000000 error=0x00001234
-  object 9 add ref 00000003
-  object 9 add ref 00000004
-  object 9 add ref 00000005
-  object 9 add ref 00000006
-  object 9 release 00000005
-  object 9 release 00000004
-  object 9 release 00000003
-  object 9 release 00000002
+  object 9 references 2
+  object 10 references 1
+  object 11 references 1
 set=0x00000000 error=0x00001234
-  object 9 add ref 00000003
-  object 9 add ref 00000004
-  object 9 release 00000003
+  object 9 references 2
+  object 10 references 1
+  object 11 references 1
   object 9 metrics
   object 9 breaks
   object 9 metrics
@@ -1836,29 +1282,19 @@ draw adjacent same
   object 9 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 10 add ref 00000002
-  object 9 add ref 00000004
-  object 10 add ref 00000003
-  object 10 add ref 00000004
-  object 10 add ref 00000005
-  object 10 release 00000004
-  object 10 release 00000003
-  object 9 release 00000003
-  object 10 release 00000002
+  object 9 references 3
+  object 10 references 1
+  object 11 references 1
 set=0x00000000 error=0x00001234
-  object 9 add ref 00000004
-  object 9 add ref 00000005
-  object 9 release 00000004
-  object 10 add ref 00000003
-  object 10 add ref 00000004
-  object 10 release 00000003
+  object 9 references 3
+  object 10 references 2
+  object 11 references 1
   object 9 metrics
   object 10 metrics
   object 9 breaks
   object 10 breaks
   object 9 metrics
   object 10 metrics
-  object 9 release 00000003
 adjacent other hr=00000000 80000000,00000000,42e00000,42e00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
 adjacent other clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41a00000/00000001 41a00000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw adjacent other
@@ -1873,75 +1309,29 @@ draw adjacent other
   object 10 metrics
   inline context=7 at=42300000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=7
-  object 9 release 00000002
-  object 10 release 00000002
-  object 9 release 00000001
-  object 10 release 00000001
-  object 9 add ref 00000002
-  object 9 add ref 00000003
-  object 9 add ref 00000004
-  object 9 add ref 00000005
-  object 9 release 00000004
-  object 9 release 00000003
-  object 9 release 00000002
+  object 9 references 3
+  object 10 references 3
+  object 11 references 1
 set=0x00000000 error=0x00001234
-  object 9 add ref 00000003
-  object 9 add ref 00000004
-  object 9 add ref 00000005
-  object 9 add ref 00000006
-  object 9 release 00000005
-  object 9 release 00000004
-  object 9 release 00000003
-  object 9 release 00000002
+  object 9 references 2
+  object 10 references 1
+  object 11 references 1
 under=0x00000000 error=0x00001234
-  object 9 add ref 00000003
-  object 9 add ref 00000004
-  object 9 add ref 00000005
-  object 9 add ref 00000006
-  object 9 release 00000005
-  object 9 release 00000004
-  object 9 release 00000003
-  object 9 release 00000002
+  object 9 references 2
+  object 10 references 1
+  object 11 references 1
 strike=0x00000000 error=0x00001234
-  object 11 add ref 00000002
-  object 9 add ref 00000003
-  object 11 add ref 00000003
-  object 9 add ref 00000004
-  object 11 add ref 00000004
-  object 9 add ref 00000005
-  object 11 add ref 00000005
-  object 9 add ref 00000006
-  object 9 release 00000005
-  object 11 release 00000004
-  object 9 release 00000004
-  object 9 release 00000003
-  object 11 release 00000003
-  object 9 release 00000002
-  object 11 release 00000002
+  object 9 references 2
+  object 10 references 1
+  object 11 references 1
 effect=0x00000000 error=0x00001234
-  object 11 add ref 00000003
-  object 9 add ref 00000003
-  object 11 add ref 00000004
-  object 9 add ref 00000004
-  object 11 add ref 00000005
-  object 9 add ref 00000005
-  object 11 add ref 00000006
-  object 9 add ref 00000006
-  object 9 release 00000005
-  object 11 release 00000005
-  object 11 release 00000004
-  object 9 release 00000004
-  object 9 release 00000003
-  object 11 release 00000003
-  object 9 release 00000002
-  object 11 release 00000002
+  object 9 references 2
+  object 10 references 1
+  object 11 references 2
 gap=0x00000000 error=0x00001234
-  object 11 add ref 00000003
-  object 9 add ref 00000003
-  object 11 add ref 00000004
-  object 9 add ref 00000004
-  object 9 release 00000003
-  object 11 release 00000003
+  object 9 references 2
+  object 10 references 1
+  object 11 references 2
   object 9 metrics
   object 9 breaks
   object 9 metrics
@@ -1957,18 +1347,18 @@ draw lined
   object 9 metrics
   inline context=7 at=41d00000,40000000 sideways=0 rtl=0
   under context=7 at=00000000,41600000 41c00000,3f980000,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
-  under context=7 at=41c00000,41600000 41c80000,3f980000,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=15726760
+  under context=7 at=41c00000,41600000 41c80000,3f980000,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=14679584
   under context=7 at=42440000,41600000 42400000,3f980000,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
   strike context=7 at=00000000,415c0000 41c00000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
-  strike context=7 at=41c00000,415c0000 41c80000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=15726760
+  strike context=7 at=41c00000,415c0000 41c80000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=14679584
   strike context=7 at=42440000,415c0000 42400000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
  hr=00000000 error=4660 calls=12
-  object 9 release 00000002
-  object 11 release 00000002
-  object 9 release 00000001
-  object 11 release 00000001
+  object 9 references 3
+  object 10 references 1
+  object 11 references 3
 references 1/1/1
 trimming=0x00000000 error=0x00001234
+  object 12 references 1
 delimited hr=00000000 80000000,00000000,42200000,42200000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw delimited
@@ -1979,7 +1369,9 @@ draw delimited
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=0 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
   run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 3/41000000,74/41000000,75/41000000 offsets=0 position=8 length=3 locale="en-us" clusters=0,1,2 text=0020,0067,0068
  hr=00000000 error=4660 calls=5
+  object 12 references 1
 trimming=0x00000000 error=0x00001234
+  object 12 references 1
 delimited hr=00000000 80000000,00000000,42800000,42800000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw delimited
@@ -1990,13 +1382,11 @@ draw delimited
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0061,0062,0020,0063,0064
   run context=7 at=42200000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 3/41000000,74/41000000,75/41000000 offsets=0 position=8 length=3 locale="en-us" clusters=0,1,2 text=0020,0067,0068
  hr=00000000 error=4660 calls=5
-  object 12 add ref 00000002
+  object 12 references 1
 trimming=0x00000000 error=0x00001234
-  object 12 add ref 00000003
+  object 12 references 2
   object 12 metrics
-  object 12 add ref 00000004
   object 12 metrics
-  object 12 release 00000003
 delimited hr=00000000 80000000,00000000,42100000,42100000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw delimited
@@ -2008,15 +1398,11 @@ draw delimited
   object 12 metrics
   inline context=7 at=00000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=5
-  object 12 release 00000002
-  object 12 release 00000001
-  object 12 add ref 00000002
+  object 12 references 3
 trimming=0x00000000 error=0x00001234
-  object 12 add ref 00000003
+  object 12 references 2
   object 12 metrics
-  object 12 add ref 00000004
   object 12 metrics
-  object 12 release 00000003
 delimited hr=00000000 80000000,00000000,42700000,42700000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw delimited
@@ -2029,9 +1415,9 @@ draw delimited
   object 12 metrics
   inline context=7 at=41800000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 12 release 00000002
-  object 12 release 00000001
+  object 12 references 3
 trimming=0x00000000 error=0x00001234
+  object 12 references 1
 delimited hr=00000000 80000000,00000000,42200000,42200000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw delimited
@@ -2041,7 +1427,9 @@ draw delimited
   transform context=7
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
  hr=00000000 error=4660 calls=4
+  object 12 references 1
 trimming=0x00000000 error=0x00001234
+  object 12 references 1
 delimited hr=00000000 80000000,00000000,42800000,42800000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw delimited
@@ -2052,13 +1440,11 @@ draw delimited
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=0 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
   run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
  hr=00000000 error=4660 calls=5
-  object 12 add ref 00000002
+  object 12 references 1
 trimming=0x00000000 error=0x00001234
-  object 12 add ref 00000003
+  object 12 references 2
   object 12 metrics
-  object 12 add ref 00000004
   object 12 metrics
-  object 12 release 00000003
 delimited hr=00000000 80000000,00000000,42100000,42100000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw delimited
@@ -2070,15 +1456,11 @@ draw delimited
   object 12 metrics
   inline context=7 at=00000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=5
-  object 12 release 00000002
-  object 12 release 00000001
-  object 12 add ref 00000002
+  object 12 references 3
 trimming=0x00000000 error=0x00001234
-  object 12 add ref 00000003
+  object 12 references 2
   object 12 metrics
-  object 12 add ref 00000004
   object 12 metrics
-  object 12 release 00000003
 delimited hr=00000000 80000000,00000000,42700000,42700000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw delimited
@@ -2090,9 +1472,9 @@ draw delimited
   object 12 metrics
   inline context=7 at=00000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=5
-  object 12 release 00000002
-  object 12 release 00000001
+  object 12 references 3
 trimming=0x00000000 error=0x00001234
+  object 12 references 1
 delimited hr=00000000 80000000,00000000,42200000,42200000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw delimited
@@ -2102,7 +1484,9 @@ draw delimited
   transform context=7
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
  hr=00000000 error=4660 calls=4
+  object 12 references 1
 trimming=0x00000000 error=0x00001234
+  object 12 references 1
 delimited hr=00000000 80000000,00000000,42800000,42800000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw delimited
@@ -2112,13 +1496,11 @@ draw delimited
   transform context=7
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=8 70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=3 length=8 locale="en-us" clusters=0,1,2,3,4,5,6,7 text=0063,0064,0020,0065,0066,0020,0067,0068
  hr=00000000 error=4660 calls=4
-  object 12 add ref 00000002
+  object 12 references 1
 trimming=0x00000000 error=0x00001234
-  object 12 add ref 00000003
+  object 12 references 2
   object 12 metrics
-  object 12 add ref 00000004
   object 12 metrics
-  object 12 release 00000003
 delimited hr=00000000 80000000,00000000,42100000,42100000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw delimited
@@ -2130,15 +1512,11 @@ draw delimited
   object 12 metrics
   inline context=7 at=00000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=5
-  object 12 release 00000002
-  object 12 release 00000001
-  object 12 add ref 00000002
+  object 12 references 3
 trimming=0x00000000 error=0x00001234
-  object 12 add ref 00000003
+  object 12 references 2
   object 12 metrics
-  object 12 add ref 00000004
   object 12 metrics
-  object 12 release 00000003
 delimited hr=00000000 80000000,00000000,42700000,42700000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw delimited
@@ -2150,8 +1528,7 @@ draw delimited
   object 12 metrics
   inline context=7 at=00000000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=5
-  object 12 release 00000002
-  object 12 release 00000001
+  object 12 references 3
 tall 0
 tall hr=00000000 80000000,00000000,42200000,42200000,41800000,42200000,41a00000,00000001,00000002 lines hr=00000000 count=2 6/1/0/41800000/415c0000/1 5/0/0/00000000/00000000/1
 tall clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
@@ -2162,6 +1539,7 @@ draw tall
   transform context=7
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0061,0062,0020,0063,0064
  hr=00000000 error=4660 calls=4
+  object 13 references 1
 tall 1
 tall hr=00000000 80000000,00000000,42200000,42400000,42000000,42200000,42200000,00000001,00000002 lines hr=00000000 count=2 6/1/0/41800000/415c0000/0 5/0/0/41800000/415c0000/0
 tall clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
@@ -2174,6 +1552,7 @@ draw tall
   run context=7 at=42200000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
   run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
  hr=00000000 error=4660 calls=6
+  object 13 references 1
 tall 2
 tall hr=00000000 00000000,00000000,42200000,42400000,42000000,42200000,42200000,00000001,00000002 lines hr=00000000 count=2 6/1/0/41800000/415c0000/0 5/0/0/41800000/415c0000/0
 tall clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
@@ -2186,13 +1565,10 @@ draw tall
   run context=7 at=42200000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
   run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
  hr=00000000 error=4660 calls=6
-  object 13 add ref 00000002
+  object 13 references 1
 tall 0
-  object 13 add ref 00000003
   object 13 metrics
-  object 13 add ref 00000004
   object 13 metrics
-  object 13 release 00000003
 tall hr=00000000 80000000,00000000,42100000,42100000,41800000,42200000,41a00000,00000001,00000002 lines hr=00000000 count=2 6/1/0/41800000/415c0000/1 5/0/0/00000000/00000000/1
 tall clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw tall
@@ -2204,13 +1580,9 @@ draw tall
   object 13 metrics
   inline context=7 at=41800000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=5
-  object 13 release 00000002
-  object 13 release 00000001
-  object 13 add ref 00000002
+  object 13 references 3
 tall 1
-  object 13 add ref 00000003
   object 13 metrics
-  object 13 release 00000002
 tall hr=00000000 80000000,00000000,42200000,42400000,42000000,42200000,42200000,00000001,00000002 lines hr=00000000 count=2 6/1/0/41800000/415c0000/0 5/0/0/41800000/415c0000/0
 tall clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw tall
@@ -2222,12 +1594,9 @@ draw tall
   run context=7 at=42200000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
   run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
  hr=00000000 error=4660 calls=6
-  object 13 release 00000001
-  object 13 add ref 00000002
+  object 13 references 2
 tall 2
-  object 13 add ref 00000003
   object 13 metrics
-  object 13 release 00000002
 tall hr=00000000 00000000,00000000,42200000,42400000,42000000,42200000,42200000,00000001,00000002 lines hr=00000000 count=2 6/1/0/41800000/415c0000/0 5/0/0/41800000/415c0000/0
 tall clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw tall
@@ -2239,14 +1608,11 @@ draw tall
   run context=7 at=42200000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
   run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
  hr=00000000 error=4660 calls=6
-  object 13 release 00000001
-  object 14 add ref 00000002
+  object 13 references 2
 trimming=0x00000000 error=0x00001234
-  object 14 add ref 00000003
+  object 14 references 2
   object 14 metrics
-  object 14 add ref 00000004
   object 14 metrics
-  object 14 release 00000003
 failing sign hr=00000000 80000000,00000000,42800000,42800000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 failing sign clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw failing sign
@@ -2258,15 +1624,11 @@ draw failing sign
   object 14 metrics
   inline context=7 at=42800000,41600000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=5
-  object 14 release 00000002
-  object 14 release 00000001
-  object 14 add ref 00000002
+  object 14 references 3
 trimming=0x00000000 error=0x00001234
-  object 14 add ref 00000003
+  object 14 references 2
   object 14 metrics
-  object 14 add ref 00000004
   object 14 metrics
-  object 14 release 00000003
 failing sign hr=00000000 80000000,00000000,42700000,42700000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 failing sign clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw failing sign
@@ -2278,15 +1640,11 @@ draw failing sign
   object 14 metrics
   inline context=7 at=42200000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=5
-  object 14 release 00000002
-  object 14 release 00000001
-  object 14 add ref 00000002
+  object 14 references 3
 trimming=0x00000000 error=0x00001234
-  object 14 add ref 00000003
+  object 14 references 2
   object 14 metrics
-  object 14 add ref 00000004
   object 14 metrics
-  object 14 release 00000003
 failing sign hr=00000000 80000000,00000000,42700000,42700000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 failing sign clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw failing sign
@@ -2298,93 +1656,62 @@ draw failing sign
   object 14 metrics
   inline context=7 at=42200000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=5
-  object 14 release 00000002
-  object 14 release 00000001
-  object 15 add ref 00000002
-  object 15 add ref 00000003
-  object 15 add ref 00000004
-  object 15 add ref 00000005
-  object 15 release 00000004
-  object 15 release 00000003
-  object 15 release 00000002
+  object 14 references 3
 set=0x00000000 error=0x00001234
-  object 15 add ref 00000003
-  object 15 add ref 00000004
-  object 15 release 00000003
+  object 15 references 2
   object 15 metrics
   object 15 breaks
   object 15 metrics
 changed first hr=00000000 80000000,00000000,42e00000,42e00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+  object 15 references 3
 changed again hr=00000000 80000000,00000000,42e00000,42e00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+  object 15 references 3
 width=0x00000000 error=0x00001234
-  object 15 add ref 00000004
-  object 15 add ref 00000005
-  object 15 release 00000004
+  object 15 references 3
   object 15 metrics
   object 15 breaks
   object 15 metrics
-  object 15 release 00000003
 changed width hr=00000000 80000000,00000000,42b00000,42c00000,42070000,42c80000,43480000,00000001,00000002 lines hr=00000000 count=2 9/1/0/418e0000/415c0000/0 2/0/0/41800000/415c0000/0
+  object 15 references 3
 height=0x00000000 error=0x00001234
-  object 15 add ref 00000004
-  object 15 add ref 00000005
-  object 15 release 00000004
+  object 15 references 3
   object 15 metrics
   object 15 breaks
   object 15 metrics
-  object 15 release 00000003
 changed height hr=00000000 80000000,00000000,42b00000,42c00000,42070000,42c80000,42c80000,00000001,00000002 lines hr=00000000 count=2 9/1/0/418e0000/415c0000/0 2/0/0/41800000/415c0000/0
+  object 15 references 3
 wrapping=0x00000000 error=0x00001234
-  object 15 add ref 00000004
-  object 15 add ref 00000005
-  object 15 release 00000004
+  object 15 references 3
   object 15 metrics
   object 15 breaks
   object 15 metrics
-  object 15 release 00000003
 changed wrapping hr=00000000 80000000,00000000,42e00000,42e00000,418e0000,42c80000,42c80000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+  object 15 references 3
 under=0x00000000 error=0x00001234
-  object 15 add ref 00000004
-  object 15 add ref 00000005
-  object 15 release 00000004
+  object 15 references 3
   object 15 metrics
   object 15 breaks
   object 15 metrics
-  object 15 release 00000003
 changed under hr=00000000 80000000,00000000,42e00000,42e00000,418e0000,42c80000,42c80000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+  object 15 references 3
 size=0x00000000 error=0x00001234
-  object 15 add ref 00000004
-  object 15 add ref 00000005
-  object 15 release 00000004
+  object 15 references 3
   object 15 metrics
   object 15 breaks
   object 15 metrics
-  object 15 release 00000003
 changed size hr=00000000 80000000,00000000,42e40000,42e40000,41a98000,42c80000,42c80000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41a98000/41898000/0
+  object 15 references 3
 trimming=0x00000000 error=0x00001234
-  object 15 add ref 00000004
-  object 15 add ref 00000005
-  object 15 release 00000004
+  object 15 references 3
   object 15 metrics
   object 15 breaks
   object 15 metrics
-  object 15 release 00000003
 changed trimming hr=00000000 80000000,00000000,42b40000,42b40000,41a98000,42c80000,42c80000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41a98000/41898000/1
-  object 15 release 00000002
-  object 15 release 00000001
+  object 15 references 3
 references 1
-  object 15 add ref 00000002
-  object 15 add ref 00000003
-  object 15 add ref 00000004
-  object 15 add ref 00000005
-  object 15 release 00000004
-  object 15 release 00000003
-  object 15 release 00000002
 set=0x00000000 error=0x00001234
+  object 15 references 2
 draw drawn first
-  object 15 add ref 00000003
-  object 15 add ref 00000004
-  object 15 release 00000003
   object 15 metrics
   object 15 breaks
   object 15 metrics
@@ -2397,25 +1724,17 @@ draw drawn first
   object 15 metrics
   inline context=7 at=41c00000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=6
-  object 15 release 00000002
-  object 15 release 00000001
-  object 16 add ref 00000002
+  object 15 references 3
 trimming=0x00000000 error=0x00001234
-  object 16 add ref 00000003
+  object 16 references 2
 get=0x00000000 error=0x00001234
+  object 16 references 3
 same 1
-  object 16 release 00000002
-  object 16 add ref 00000003
-  object 16 release 00000002
 again=0x00000000 error=0x00001234
-  object 16 add ref 00000003
+  object 16 references 2
 references 3
-  object 16 release 00000002
-  object 16 add ref 00000003
   object 16 metrics
-  object 16 add ref 00000004
   object 16 metrics
-  object 16 release 00000003
 from format hr=00000000 80000000,00000000,42700000,42700000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 from format clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw from format
@@ -2427,13 +1746,12 @@ draw from format
   object 16 metrics
   inline context=7 at=42200000,40000000 sideways=0 rtl=0
  hr=00000000 error=4660 calls=5
-  object 16 add ref 00000004
+  object 16 references 3
 get=0x00000000 error=0x00001234
+  object 16 references 4
 same 1
-  object 16 release 00000003
-  object 16 release 00000002
 remove=0x00000000 error=0x00001234
-  object 16 release 00000001
+  object 16 references 2
 unsigned hr=00000000 80000000,00000000,42800000,42800000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
 unsigned clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
 draw unsigned
@@ -2443,4 +1761,6 @@ draw unsigned
   transform context=7
   run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=8 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000 offsets=0 position=0 length=8 locale="en-us" clusters=0,1,2,3,4,5,6,7 text=0061,0062,0020,0063,0064,0020,0065,0066
  hr=00000000 error=4660 calls=4
+  object 16 references 1
 references 1
+dwinline: done
