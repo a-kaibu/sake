@@ -20,6 +20,8 @@ use sake::win::state;
 use sake_user32::desk::Desk;
 
 use super::Opengl32;
+use sake_gl::surface::{DcHandle, WindowHandle};
+
 use super::answers::{Aim, Target};
 
 /// ハンドル `dc` が何か。
@@ -35,13 +37,13 @@ pub(super) fn aim(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi) -> Aim {
     };
     match held.surface() {
         Surface::Window(hwnd) => match desk.user.window(hwnd.0) {
-            Some(window) => Aim::Live { target: Target::Window(hwnd), depth: 32, size: window.client().size() },
+            Some(window) => Aim::Live { target: Target::Window(WindowHandle(hwnd.0)), depth: 32, size: window.client().size() },
             None => Aim::Ended,
         },
         Surface::Screen => Aim::Live { target: Target::Screen, depth: 32, size: screen_size(desk) },
         Surface::Bitmap(bitmap) => {
             let depth = desk.gdi.dib_of(held).map_or(1, |dib| u32::from(dib.layout.depth().bits()));
-            Aim::Live { target: Target::Memory(dc), depth, size: desk.gdi.bitmap(bitmap).map_or((1, 1), sake_gdi32::Bitmap::size) }
+            Aim::Live { target: Target::Memory(DcHandle(dc.0)), depth, size: desk.gdi.bitmap(bitmap).map_or((1, 1), sake_gdi32::Bitmap::size) }
         }
     }
 }

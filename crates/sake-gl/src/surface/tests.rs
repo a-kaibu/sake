@@ -4,17 +4,14 @@ use std::collections::BTreeMap;
 
 use proptest::prelude::*;
 
-use super::{Aim, Answer, Refused, Seen, Target, Unmeasured, choose, describe};
+use super::{Aim, Answer, DcHandle, Refused, Seen, Target, Unmeasured, WindowHandle, choose, describe};
 use crate::format::{COUNT, Wanted};
 
-type Window = u8;
-type Memory = u8;
-
-fn target() -> impl Strategy<Value = Target<Window, Memory>> {
-    prop_oneof![(0..3u8).prop_map(Target::Window), (0..3u8).prop_map(Target::Memory), Just(Target::Screen)]
+fn target() -> impl Strategy<Value = Target> {
+    prop_oneof![(0..3u32).prop_map(|handle| Target::Window(WindowHandle(handle))), (0..3u32).prop_map(|handle| Target::Memory(DcHandle(handle))), Just(Target::Screen)]
 }
 
-fn aim() -> impl Strategy<Value = Aim<Window, Memory>> {
+fn aim() -> impl Strategy<Value = Aim> {
     let depth = prop_oneof![Just(1u32), Just(4), Just(8), Just(16), Just(24), Just(32)];
     prop_oneof![
         6 => (target(), depth).prop_map(|(target, depth)| Aim::Live { target, depth, size: (4, 4) }),
@@ -34,9 +31,9 @@ fn size() -> impl Strategy<Value = u32> {
 
 #[derive(Clone, Debug)]
 enum Call {
-    Describe(Aim<Window, Memory>, u32, u32, bool),
-    Choose(Aim<Window, Memory>, u32, u8),
-    Set(Aim<Window, Memory>, u32),
+    Describe(Aim, u32, u32, bool),
+    Choose(Aim, u32, u8),
+    Set(Aim, u32),
 }
 
 fn call() -> impl Strategy<Value = Call> {
@@ -48,9 +45,9 @@ fn call() -> impl Strategy<Value = Call> {
 }
 
 /// 形式 `number` を描く先 `target` に選べるか。実機の記録の並び (PIXELFORMATDESCRIPTOR) の旗と色のビット数で読む。
-fn accepts(number: u32, target: Target<Window, Memory>, depth: u32) -> bool {
+fn accepts(number: u32, target: Target, depth: u32) -> bool {
     let mut listed = true;
-    let aim: Aim<Window, Memory> = Aim::Live { target: Target::Screen, depth: 32, size: (1, 1) };
+    let aim: Aim = Aim::Live { target: Target::Screen, depth: 32, size: (1, 1) };
     let Some(bytes) = describe(&mut listed, &aim, number, 40, true).1 else { return false };
     let flags = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
     match target {
@@ -96,11 +93,11 @@ proptest! {
                     let (target, depth) = match aim {
                         Aim::Live { target, depth, .. } => (target, depth),
                         Aim::Ended => {
-                            prop_assert_eq!(Seen::<Window, Memory>::Ended.settle(index, None), Err(Unmeasured::EndedDc));
+                            prop_assert_eq!(Seen::Ended.settle(index, None), Err(Unmeasured::EndedDc));
                             continue;
                         }
                         Aim::NotDc => {
-                            prop_assert_eq!(Seen::<Window, Memory>::NotDc.settle(index, None), Ok((Answer::fail(Refused::InvalidHandle), None)));
+                            prop_assert_eq!(Seen::NotDc.settle(index, None), Ok((Answer::fail(Refused::InvalidHandle), None)));
                             continue;
                         }
                     };

@@ -1,23 +1,15 @@
-//! [`sake_gl::surface`] の型に DC の番号を当てたものと、その答えを Windows の値にする所。
+//! [`sake_gl::surface`] の答えを Windows の値にする所。
 
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::Hwnd;
 use sake::win::ctx::{Ctx, SetsLastError};
 use sake::win::error::WinError;
-use sake_gdi32::Hgdi;
-use sake_gl::surface::{self, Refused, Unmeasured};
+use sake_gl::surface::{Refused, Unmeasured};
 
 use crate::cases::Opengl32Case;
 
-/// 描く先。
-pub(crate) type Target = surface::Target<Hwnd, Hgdi>;
-/// 渡された DC が何か。
-pub(crate) type Aim = surface::Aim<Hwnd, Hgdi>;
-/// 描く先の今の様子。
-pub(crate) type Seen = surface::Seen<Hwnd, Hgdi>;
-pub(crate) use sake_gl::surface::Answer;
+pub(crate) use sake_gl::surface::{Aim, Answer, Seen, Target};
 
 /// 失敗の理由にする最後のエラー。
 ///

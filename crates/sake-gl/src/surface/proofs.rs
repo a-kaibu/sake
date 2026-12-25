@@ -1,13 +1,13 @@
 //! 描く先と文脈の答えの証明。Windows 実機との照合は guest/pixfmt.c・guest/pixopen.c・guest/wglctx.c の縦断試験。
 
-use super::{Aim, Answer, Link, Refused, Seen, Target, Unmeasured, Usage, choose, copied, deleted, describe, link, shared};
+use super::{Aim, Answer, DcHandle, Link, Refused, Seen, Target, Unmeasured, Usage, WindowHandle, choose, copied, deleted, describe, link, shared};
 use crate::format::{Buffers, COUNT, Number, Wanted};
 
 /// 描く先のどれか。
-fn any_aim() -> Aim<u32, u32> {
+fn any_aim() -> Aim {
     let target = match kani::any::<u8>() % 3 {
-        0 => Target::Window(kani::any()),
-        1 => Target::Memory(kani::any()),
+        0 => Target::Window(WindowHandle(kani::any())),
+        1 => Target::Memory(DcHandle(kani::any())),
         _ => Target::Screen,
     };
     match kani::any::<u8>() % 3 {
@@ -51,7 +51,7 @@ fn gl_format_chosen() {
 }
 
 /// 描く先の様子のどれか。
-fn any_seen() -> Seen<u32, u32> {
+fn any_seen() -> Seen {
     match any_aim() {
         Aim::Live { target, depth, .. } => Seen::Live { target, depth, chosen: Number::new(kani::any()), linked: kani::any() },
         Aim::Ended => Seen::Ended,
@@ -68,7 +68,7 @@ fn is(answer: Option<Answer>, wanted: Answer) -> bool {
 #[kani::proof]
 #[kani::unwind(1)]
 fn gl_format_kept() {
-    let (seen, index): (Seen<u32, u32>, u32) = (any_seen(), kani::any());
+    let (seen, index): (Seen, u32) = (any_seen(), kani::any());
     let known = 1 <= index && index <= COUNT;
     let answer = seen.settle(index, None);
     let Seen::Live { target, depth, chosen, .. } = seen else {
@@ -91,7 +91,7 @@ fn gl_format_kept() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn gl_format_swaps() {
-    let (seen, planes): (Seen<u32, u32>, u32) = (any_seen(), kani::any());
+    let (seen, planes): (Seen, u32) = (any_seen(), kani::any());
     let (live, memory, held, back) = match seen {
         Seen::Live { target, chosen, linked, .. } => (true, matches!(target, Target::Memory(_)), chosen.is_some(), linked && chosen.is_some_and(|number| number.format().buffers == Buffers::Double)),
         Seen::Ended | Seen::NotDc => (false, false, false, false),

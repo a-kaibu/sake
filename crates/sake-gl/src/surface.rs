@@ -49,16 +49,25 @@ pub enum Unmeasured {
     ShareWithItself,
 }
 
-/// 描く先。形式は、ウィンドウならウィンドウごと、メモリ DC なら DC ごと (選ぶビットマップを替えても残る) に覚える。`W` はウィンドウ、
-/// `M` はメモリ DC の番号。
+/// ウィンドウのハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-pub enum Target<W, M> {
+#[save(transparent)]
+pub struct WindowHandle(pub u32);
+
+/// メモリ DC のハンドル。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
+pub struct DcHandle(pub u32);
+
+/// 描く先。形式は、ウィンドウならウィンドウごと、メモリ DC なら DC ごと (選ぶビットマップを替えても残る) に覚える。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+pub enum Target {
     /// ウィンドウ。
     #[save(1)]
-    Window(#[save(1)] W),
+    Window(#[save(1)] WindowHandle),
     /// メモリ DC。
     #[save(2)]
-    Memory(#[save(1)] M),
+    Memory(#[save(1)] DcHandle),
     /// 画面。
     #[save(3)]
     Screen,
@@ -66,11 +75,11 @@ pub enum Target<W, M> {
 
 /// 渡された DC が何か。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Aim<W, M> {
+pub enum Aim {
     /// 使える DC。`depth` はメモリ DC の DIB の色のビット数 (DIB でなければ 1)、`size` は描く先の幅と高さ。
     Live {
         /// 描く先。
-        target: Target<W, M>,
+        target: Target,
         /// 色のビット数。
         depth: u32,
         /// 描く先の幅と高さ。
@@ -130,9 +139,9 @@ pub const fn listing_error(listed: bool) -> Option<Refused> {
 /// - 変える: listed
 ///
 /// 篩型で絞らない: ゲストの渡すどの値でも (範囲の外は 0 で答える)
-#[flux_rs::spec(fn(&mut bool, &Aim<W, M>, u32, u32, bool) -> (Answer, Option<[u8; _]>))]
+#[flux_rs::spec(fn(&mut bool, &Aim, u32, u32, bool) -> (Answer, Option<[u8; _]>))]
 #[must_use]
-pub const fn describe<W, M>(listed: &mut bool, aim: &Aim<W, M>, index: u32, size: u32, out: bool) -> (Answer, Option<[u8; DESCRIPTOR_LEN]>) {
+pub const fn describe(listed: &mut bool, aim: &Aim, index: u32, size: u32, out: bool) -> (Answer, Option<[u8; DESCRIPTOR_LEN]>) {
     match aim {
         Aim::NotDc => return (Answer::fail(Refused::InvalidHandle), None),
         Aim::Ended => return (Answer::fail(Refused::NotSupported), None),
@@ -157,7 +166,7 @@ pub const fn describe<W, M>(listed: &mut bool, aim: &Aim<W, M>, index: u32, size
 /// - 後: 形式の番号。DC でなければ 0 と ERROR_INVALID_HANDLE @kani(gl_format_chosen) @test(sake::guests pixfmt::the_default_host_matches_windows)
 /// - 変える: listed
 /// - 失敗: 何も変えない
-pub fn choose<W, M>(listed: &mut bool, aim: &Aim<W, M>, wanted: Wanted) -> Result<Answer, Unmeasured> {
+pub fn choose(listed: &mut bool, aim: &Aim, wanted: Wanted) -> Result<Answer, Unmeasured> {
     match aim {
         Aim::NotDc => Ok(Answer::fail(Refused::InvalidHandle)),
         Aim::Ended => Err(Unmeasured::EndedDc),
@@ -182,9 +191,9 @@ pub enum Usage {
 
 /// wglMakeCurrent のつなぎ方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Link<W, M> {
+pub enum Link {
     /// 描く先につなぐ (描く先と、その幅と高さ)。
-    To(Target<W, M>, (u32, u32)),
+    To(Target, (u32, u32)),
     /// つながずに答える。
     Refused(Answer),
     /// 測っていない組 (ウィンドウの文脈とメモリ DC、またはその逆)。
@@ -197,7 +206,7 @@ pub enum Link<W, M> {
 /// # 契約
 /// - 後: 形式と描く先の種類の合う文脈だけをつなぐ。使われている文脈は ERROR_BUSY、DC か文脈でなければ ERROR_INVALID_HANDLE、形式が違えば ERROR_INVALID_PIXEL_FORMAT @kani(gl_context_links) @test(sake::guests wglctx::the_default_host_matches_windows)
 #[must_use]
-pub fn link<W, M>(aim: Aim<W, M>, held: Option<(Number, bool)>, chosen: Option<Number>, busy: bool) -> Link<W, M> {
+pub fn link(aim: Aim, held: Option<(Number, bool)>, chosen: Option<Number>, busy: bool) -> Link {
     match (aim, held) {
         (Aim::Live { .. } | Aim::Ended, _) if busy => Link::Refused(Answer::fail(Refused::Busy)),
         (Aim::Live { target, size, .. }, Some((format, memory))) => {
@@ -260,11 +269,11 @@ pub const fn shared(known: bool, same: bool, joined: bool) -> Result<Answer, Unm
 
 /// 描く先の今の様子。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Seen<W, M> {
+pub enum Seen {
     /// 生きている描く先。
     Live {
         /// 描く先。
-        target: Target<W, M>,
+        target: Target,
         /// 色のビット数。
         depth: u32,
         /// 選んだ形式。
@@ -278,7 +287,7 @@ pub enum Seen<W, M> {
     NotDc,
 }
 
-impl<W: Copy, M: Copy> Seen<W, M> {
+impl Seen {
     /// 描く先の形式を選ぶ答えと、新しく残す形式。`error` は、番号を調べる前の最後のエラー。
     ///
     /// # 契約
@@ -286,7 +295,7 @@ impl<W: Copy, M: Copy> Seen<W, M> {
     /// - 後: 選べたら 1。同じ形式をもう一度選んでも 1。DC でなければ ERROR_INVALID_HANDLE、番号の外は ERROR_INVALID_PARAMETER、違う形式を選んだ後は ERROR_INVALID_PIXEL_FORMAT、ウィンドウに描けない形式は ERROR_INVALID_FLAGS、色のビット数の違うビットマップは ERROR_INVALID_FUNCTION で 0。ビットマップに描けない形式は `error` のまま 0 @kani(gl_format_kept) @test(sake::guests pixopen::the_default_host_matches_windows) @test(sake::guests pixfmt::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの渡すどの番号でも (範囲の外は 0 で答える)
-        pub fn settle(self, index: u32, error: Option<Refused>) -> Result<(Answer, Option<(Target<W, M>, Number)>), Unmeasured> {
+        pub fn settle(self, index: u32, error: Option<Refused>) -> Result<(Answer, Option<(Target, Number)>), Unmeasured> {
         let (target, depth, chosen) = match self {
             Seen::NotDc => return Ok((Answer::fail(Refused::InvalidHandle), None)),
             Seen::Ended => return Err(Unmeasured::EndedDc),
@@ -328,7 +337,7 @@ impl<W: Copy, M: Copy> Seen<W, M> {
     ///
     /// 篩型で絞らない: ゲストの渡すどのビットでも (主の面だけを見る)
     #[must_use]
-    pub const fn turned(self, planes: u32) -> Option<Target<W, M>> {
+    pub const fn turned(self, planes: u32) -> Option<Target> {
         match self {
             Seen::Live { target: target @ (Target::Window(_) | Target::Screen), chosen: Some(number), linked: true, .. } if planes & MAIN_PLANE != 0 && matches!(number.format().buffers, Buffers::Double) => Some(target),
             Seen::Live { .. } | Seen::Ended | Seen::NotDc => None,
@@ -387,7 +396,7 @@ impl<W: Copy, M: Copy> Seen<W, M> {
     /// - 拒む: 消した DC は測っていないので `None`
     /// - 後: 選んだ形式の文脈を作る。DC でなければ ERROR_INVALID_HANDLE、形式を選んでいなければ ERROR_INVALID_PIXEL_FORMAT @kani(gl_context_starts) @test(sake::guests wglctx::the_default_host_matches_windows)
     #[must_use]
-    pub const fn start(self) -> Option<Result<(Target<W, M>, Number), Refused>> {
+    pub const fn start(self) -> Option<Result<(Target, Number), Refused>> {
         match self {
             Seen::Live { target, chosen: Some(number), .. } => Some(Ok((target, number))),
             Seen::Live { chosen: None, .. } => Some(Err(Refused::InvalidPixelFormat)),
