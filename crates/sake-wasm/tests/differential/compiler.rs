@@ -279,3 +279,22 @@ fn sub_predicates_keep_flags_and_fault_boundaries() {
         run_case(&mut engine, code);
     }
 }
+
+/// 0 との等値比較は eqz 一つになる。SSA の簡約を有効か無効かにしても、分岐とフラグは参照実行器と一致する。
+#[test]
+fn equality_to_zero_emits_eqz_and_preserves_the_reference() {
+    // test eax,eax; setz al; jmp +0
+    let bytes = [0x85, 0xc0, 0x0f, 0x94, 0xc0, 0xeb, 0];
+    let (ram, mut cpu) = program(&bytes);
+    let mut engine = Wasmi::new().unwrap();
+    for simplify in [false, true] {
+        let compiler = Compiler::new(Passes { simplify, ..Passes::default() });
+        let block = compiler.compile(CODE, &bytes, None).unwrap().block;
+        super::harness::assert_eqz(&block.wasm, false);
+        let cpus = [0, 1, 0x8000_0000, u32::MAX].map(|value| {
+            cpu.set_reg(Reg::Eax, value);
+            cpu
+        });
+        each_like_the_reference(&mut engine, compiler, &bytes, &ram, None, cpus, "zero comparison");
+    }
+}

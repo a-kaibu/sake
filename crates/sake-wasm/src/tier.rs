@@ -21,7 +21,7 @@ use sake_cpu::exec::{BlockLimit, Bus, Gate};
 use sake_meter::{Frame, Meter, Phase};
 use sake_num::Clamped;
 use sake_ssa::demand::{FlagsWrite, state_uses};
-use sake_ssa::ir::{Block, Effect, Input, Node, Step, Un, Unit, Value, X87Step};
+use sake_ssa::ir::{Bin, Block, Effect, Input, Node, Step, Un, Unit, Value, X87Step};
 use sake_ssa::isa::{Isa, X86};
 use wasm_encoder::Instruction;
 
@@ -219,14 +219,19 @@ impl Tier<'_> {
             },
             Node::Load(_) => self.op(Instruction::LocalGet(FIRST_VALUE.saturating_add(u32::clamped(at)))),
             Node::Bin(op, a, b) => {
-                for value in [a, b] {
+                if op == Bin::Eq && let Some(value) = crate::plan::equal_zero(self.block, a, b) {
                     self.value(value);
-                    for instruction in widen(op) {
+                    self.op(Instruction::I32Eqz);
+                } else {
+                    for value in [a, b] {
+                        self.value(value);
+                        for instruction in widen(op) {
+                            self.op(instruction.clone());
+                        }
+                    }
+                    for instruction in bin(op) {
                         self.op(instruction.clone());
                     }
-                }
-                for instruction in bin(op) {
-                    self.op(instruction.clone());
                 }
             }
             Node::Un(op, a) => {
