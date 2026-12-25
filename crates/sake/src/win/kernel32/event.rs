@@ -11,7 +11,7 @@ use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::handles::{Handle, Object};
+use crate::win::handles::{Handle, Object, Signal};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::named::{self, Recipe, mode};
 use crate::win::kernel32::rights::Kind;
@@ -170,7 +170,7 @@ fn pulse_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<
 
 /// イベントの印の変え方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Mark {
+pub(super) enum Mark {
     /// 立てる (SetEvent)。
     Set,
     /// 下ろす (ResetEvent)。
@@ -206,20 +206,28 @@ impl Mark {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Mark) -> Result<Reply, End>)]
 fn mark(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, how: Mark) -> Result<Reply, End> {
-    let process = ctx.process();
     pseudo(api, handle)?;
     let event = match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Event(event)) => event,
         Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
         Some(Object::Null | Object::Pipe(_) | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
-    if let Err(error) = event.rights.changes() {
-        return ctx.fail(error, FALSE);
+    match set(ctx, event, how)? {
+        Ok(()) => Ok(Reply::Return(TRUE)),
+        Err(error) => ctx.fail(error, FALSE),
     }
+}
+
+/// イベント `event` の印を `how` にする。状態を変える権利が無ければ、何も変えずに ERROR_ACCESS_DENIED。
+pub(super) fn set(ctx: &mut Ctx<'_, '_, Kernel32>, event: Signal, how: Mark) -> Result<Result<(), WinError>, End> {
+    if let Err(error) = event.rights.changes() {
+        return Ok(Err(error));
+    }
+    let process = ctx.process();
     for count in how.counts() {
         ctx.env().kernel.signal(process, event.object, SignalOp::Set(*count))?;
     }
-    Ok(Reply::Return(TRUE))
+    Ok(Ok(()))
 }
 
 #[cfg(kani)]
