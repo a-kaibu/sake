@@ -3,7 +3,7 @@
 //! ゲストのイメージごとの命令と時間 ([`modules`]) もここで数える。
 
 use sake_num::Clamped;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_meter::event::{Gauge, Mark};
 use sake_meter::experience::{Experience, Spread};
@@ -101,7 +101,7 @@ pub fn diff_measures(base: &Profile, new: &Profile) -> String {
     }
     let before: BTreeMap<String, u64> = measures(base).into_iter().collect();
     let after: BTreeMap<String, u64> = measures(new).into_iter().collect();
-    let names: std::collections::BTreeSet<&String> = before.keys().chain(after.keys()).collect();
+    let names: sake_ordered::BTreeSet<&String> = before.keys().chain(after.keys()).collect();
     for name in names {
         let (old, now) = (before.get(name).copied().unwrap_or(0), after.get(name).copied().unwrap_or(0));
         if old != now {

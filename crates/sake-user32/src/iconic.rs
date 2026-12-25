@@ -12,7 +12,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake::end::End;
 use sake::win::api::{Api, FALSE, TRUE, unsupported};

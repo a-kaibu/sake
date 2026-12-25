@@ -17,7 +17,7 @@ pub use self::input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
 use sake_save::{Input as Part, LoadError, Save, Writer};
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Duration, Instant, IoId, IoOutcome};
 

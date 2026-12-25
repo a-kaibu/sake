@@ -118,7 +118,7 @@ fn stops(out: &mut String, profile: &Profile) {
 /// 段・API・記録した呼び出しの節。
 fn phases(out: &mut String, profile: &Profile) {
     let whole = total(profile, Weight::Time);
-    let calls: std::collections::BTreeMap<String, u64> = flat(profile, Weight::Calls).into_iter().map(|row| (row.name, row.own)).collect();
+    let calls: sake_ordered::BTreeMap<String, u64> = flat(profile, Weight::Calls).into_iter().map(|row| (row.name, row.own)).collect();
     let times = flat(profile, Weight::Time);
     let pick = |prefixes: &[&str]| -> Vec<Vec<String>> {
         times

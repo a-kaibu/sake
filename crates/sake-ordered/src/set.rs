@@ -110,6 +110,14 @@ impl<T> BTreeSet<T> {
 
     /// # 契約
     /// - 拒む: 空なら `None`
+    /// - 後: 最も小さい要素 @test(random_operations_match_the_standard_set)
+    #[must_use]
+    pub fn first(&self) -> Option<&T> {
+        self.rows.first_key_value().map(|(key, ())| key)
+    }
+
+    /// # 契約
+    /// - 拒む: 空なら `None`
     /// - 後: 最も大きい要素 @test(random_operations_match_the_standard_set)
     #[must_use]
     pub fn last(&self) -> Option<&T> {
@@ -157,6 +165,46 @@ impl<T: Ord> BTreeSet<T> {
         T: Borrow<Q>,
     {
         self.rows.remove(key).is_some()
+    }
+
+    /// # 契約
+    /// - 後: self の全ての要素が `other` にあるか @test(random_operations_match_the_standard_set)
+    #[must_use]
+    pub fn is_subset(&self, other: &Self) -> bool {
+        self.iter().all(|key| other.contains(key))
+    }
+
+    /// # 契約
+    /// - 後: self にあって `other` に無い要素を小さい順に @test(set_operations_match_the_standard_set)
+    #[must_use = "the result is lazy"]
+    pub fn difference<'a>(&'a self, other: &'a Self) -> impl Iterator<Item = &'a T> {
+        self.iter().filter(move |key| !other.contains(*key))
+    }
+
+    /// # 契約
+    /// - 後: 両方にある要素を小さい順に @test(set_operations_match_the_standard_set)
+    #[must_use = "the result is lazy"]
+    pub fn intersection<'a>(&'a self, other: &'a Self) -> impl Iterator<Item = &'a T> {
+        self.iter().filter(move |key| other.contains(*key))
+    }
+
+    /// # 契約
+    /// - 後: どちらかにある要素を小さい順に一度ずつ @test(set_operations_match_the_standard_set)
+    #[must_use = "the result is lazy"]
+    pub fn union<'a>(&'a self, other: &'a Self) -> impl Iterator<Item = &'a T> {
+        let (mut left, mut right) = (self.iter().peekable(), other.iter().peekable());
+        core::iter::from_fn(move || match (left.peek(), right.peek()) {
+            (Some(a), Some(b)) => match a.cmp(b) {
+                core::cmp::Ordering::Less => left.next(),
+                core::cmp::Ordering::Greater => right.next(),
+                core::cmp::Ordering::Equal => {
+                    right.next();
+                    left.next()
+                }
+            },
+            (Some(_), None) => left.next(),
+            _ => right.next(),
+        })
     }
 
     /// # 契約

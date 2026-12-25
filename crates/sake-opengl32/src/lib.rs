@@ -25,7 +25,7 @@ mod vertex;
 
 use sake_user32::desk::Desk;
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{ProcessId, ThreadId};
 use sake_gl::format::Number;

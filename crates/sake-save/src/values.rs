@@ -285,7 +285,6 @@ macro_rules! tables {
     };
 }
 
-tables!(alloc::collections::BTreeSet, alloc::collections::BTreeMap);
 tables!(sake_ordered::BTreeSet, sake_ordered::BTreeMap);
 
 /// 範囲は、初めと終わりの二つ組で書く。

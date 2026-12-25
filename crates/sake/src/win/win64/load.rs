@@ -1,6 +1,6 @@
 //! PE32+ のイメージをプロセスに置き、最初のスレッドを x64 の形で始める。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::apis::Wide;
 use crate::end::{End, Unsupported};

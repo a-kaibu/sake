@@ -4,7 +4,7 @@
 //! 行の和。一つの行で同じ名前が何度現れても一度だけ数える) を出す。
 
 use sake_num::Clamped;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use sake_meter::profile::{Profile, Row};
 

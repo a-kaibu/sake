@@ -305,7 +305,7 @@ pub fn add_plain(table: &mut Table, scenario: &str, plain: &Plain) -> Result<(),
 /// - 後: 記録の一番内側の枠の名前ごとの入った回数・確保 (API は `[API]` の和、ゲストの標本は数えない) を `scenario` の行として足す @test(the_counts_of_a_scenario_are_the_same_every_time)
 /// - 変える: table
 pub fn add_profile(table: &mut Table, scenario: &str, profile: &Profile) {
-    let mut sums: std::collections::BTreeMap<String, (u64, u64, u64)> = std::collections::BTreeMap::new();
+    let mut sums: sake_ordered::BTreeMap<String, (u64, u64, u64)> = sake_ordered::BTreeMap::new();
     for row in &profile.rows {
         let Some(label) = row.stack.last() else { continue };
         let key = if label.starts_with("[API]") { "[API]".to_owned() } else { label.clone() };

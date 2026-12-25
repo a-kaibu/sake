@@ -7,7 +7,7 @@ use crate::table::Table;
 
 #[test]
 fn every_fixture_lifts_whole_and_has_a_distinct_name() {
-    let mut names = std::collections::BTreeSet::new();
+    let mut names = sake_ordered::BTreeSet::new();
     for fixture in FIXTURES {
         assert!(names.insert(fixture.name), "{} が二つある", fixture.name);
         assert_eq!(find(fixture.name).map(|found| found.code), Some(fixture.code));

@@ -9,6 +9,7 @@ description = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と
 
 # 依存は architecture.toml の表だけ。
 [dependencies]
+sake-ordered.workspace = true
 flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true

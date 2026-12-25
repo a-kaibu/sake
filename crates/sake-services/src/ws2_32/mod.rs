@@ -8,7 +8,7 @@ pub mod socket;
 pub mod startup;
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::ThreadId;
 

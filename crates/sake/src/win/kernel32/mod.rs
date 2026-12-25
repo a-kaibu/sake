@@ -108,7 +108,7 @@ pub mod codepage;
 pub(super) mod seh;
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::win::handles::Handle;
 

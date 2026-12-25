@@ -23,7 +23,7 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::file::{issue, whole_bytes};
 use crate::win::kernel32::objects::ObjectName;
 use crate::win::{Answered, Outgoing, Pending, Reply, Whole, state};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 /// ERROR_USER_MAPPED_FILE
 pub(in crate::win::kernel32) const USER_MAPPED_FILE: WinError = WinError::code::<1224>();

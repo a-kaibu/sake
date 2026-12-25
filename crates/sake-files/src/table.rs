@@ -3,7 +3,7 @@
 //! 位置・向き・状態の旗は、開いたもの (open file description) が持ち、`dup` した記述子が分け合う。`exec` で閉じるかだけを
 //! 記述子が持つ。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::pipe::{Pipe, Room};
 use crate::times::{Time, Touch};

@@ -1,6 +1,6 @@
 //! レポート (HTML)・要約・型紙・体験版の目録の試験。
 
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 use std::io::Cursor;
 
 use proptest::prelude::*;

@@ -10,7 +10,7 @@ mod proofs;
 
 use sake_save::Save;
 use sake::win::args::{ComObject, Millis, Number};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Deadline, Duration, Instant, Interruptible, IoId, WaitMode, WaitStart};
 

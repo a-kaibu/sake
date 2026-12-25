@@ -14,7 +14,7 @@ mod root;
 pub mod vtables;
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::d3dcompiler::D3dcompiler;
 use sake::win::ole32::com::Counted;

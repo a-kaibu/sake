@@ -192,7 +192,7 @@ mod tests {
 
     #[test]
     fn random_blocks_differ() {
-        let blocks: std::collections::BTreeSet<super::Block> = (0..1000).map(block).collect();
+        let blocks: sake_ordered::BTreeSet<super::Block> = (0..1000).map(block).collect();
         assert_eq!(blocks.len(), 1000);
         assert_eq!(block(7), block(7));
     }

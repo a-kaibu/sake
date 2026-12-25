@@ -2,7 +2,7 @@
 
 use sake_gdi32::Gdi;
 use sake_save::Save;
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 pub mod cases;
 pub(super) mod drawdib;

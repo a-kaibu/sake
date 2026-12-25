@@ -8,7 +8,7 @@
 use sake_save::Save;
 use crate::win::abi::{self, Guest};
 use crate::win::args::Index;
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::error::WinError;

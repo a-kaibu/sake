@@ -7,7 +7,7 @@
 //! JSON は [`Json`] の木から書く (手で文字列を繋がないので、括弧と引用と逃がしは形として正しい)。
 
 use sake_num::Clamped;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_meter::event::{Gauge, Mark};
 use sake_meter::experience::{Experience, Spread};

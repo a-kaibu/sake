@@ -7,7 +7,7 @@ use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Index, ValueType};
 use sake::win::args::Hwnd;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::adapter::{DISPLAY_MODE, device_caps};
 use super::block::Block;

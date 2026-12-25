@@ -26,7 +26,7 @@ fn extensions_read_only_their_width() {
 /// 要素の長さごとに、回した 1 の並びを全て作り、即値の全ての組の値の集合がちょうどそれと等しいことを確かめる。
 #[test]
 fn every_logical_immediate_is_a_distinct_repeated_run() {
-    use alloc::collections::BTreeSet;
+    use sake_ordered::BTreeSet;
     for size in SIZES {
         let mut wanted = BTreeSet::new();
         for length in [2u32, 4, 8, 16, 32, 64].into_iter().filter(|&length| length <= size.bits()) {

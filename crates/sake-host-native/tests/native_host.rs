@@ -9,7 +9,7 @@ mod storage;
 
 #[cfg(test)]
 mod native_host {
-    use std::collections::BTreeSet;
+    use sake_ordered::BTreeSet;
 
     use proptest::prelude::*;
     use sake_harness::Scratch;

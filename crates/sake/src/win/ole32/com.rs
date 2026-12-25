@@ -8,7 +8,7 @@
 use sake_save::Save;
 use crate::win::cases::Ole32Case;
 use crate::win::abi::{self, Guest};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::Resource;
 
@@ -248,7 +248,7 @@ impl<T: Copy> Counted<T> {
     ///
     /// # 契約
     /// - 後: 参照の残るオブジェクトが無ければ真 @test(sake::guests wmimods::the_default_host_matches_windows)
-    pub(in crate::win) fn counted_none(&self) -> bool {
+    pub(in crate::win) const fn counted_none(&self) -> bool {
         self.objects.is_empty()
     }
 

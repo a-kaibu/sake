@@ -2,7 +2,7 @@
 //! ([`Windows::start`]) も、ゲストが作る子のプロセス (`CreateProcessA`) も同じ手順で起動する。
 
 use kome::{AddrWidth, PageSize, ProcessId};
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use super::env::{Env, abi};
 use super::handles::{Handles, Object};

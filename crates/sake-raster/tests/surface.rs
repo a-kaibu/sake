@@ -301,7 +301,7 @@ mod surface {
             prop_assert_eq!((plane.width(), plane.height(), plane.format()), (width, height, format));
             prop_assert!(plane.contains(plane.bounds()));
             prop_assert!(!plane.contains(Rect::at(0, 0, width.wrapping_add(1), 1).unwrap()));
-            let mut seen = std::collections::BTreeSet::new();
+            let mut seen = sake_ordered::BTreeSet::new();
             let mut bytes = vec![0u8; usize::try_from(plane.bytes()).unwrap()];
             for y in 0..height {
                 for x in 0..width {

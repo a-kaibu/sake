@@ -24,7 +24,7 @@ mod text;
 
 use sake_user32::desk::Desk;
 use sake_save::Save;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use sake::win::leaf::{Reads, enter};
 

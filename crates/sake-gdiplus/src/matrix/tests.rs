@@ -1,6 +1,6 @@
 //! 規則を Windows 実機の格子 (guest/gdipmat.golden) の全ての行と照らす。
 
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use super::rules::{Matrix, Order};
 use crate::objects::Point;

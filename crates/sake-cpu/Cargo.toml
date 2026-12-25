@@ -21,6 +21,7 @@ enabled = true
 check-overflow = "strict"
 
 [dev-dependencies]
+sake-ordered.workspace = true
 proptest.workspace = true
 # 試験が照らす超越関数の値 (どの目標でも同じビット。ホストの libm は clippy.toml が禁じる)。
 libm.workspace = true

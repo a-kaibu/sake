@@ -26,7 +26,7 @@ pub struct Shlwapi {
     asked: identity::Asked,
     /// SHAllocShared のハンドルと、ブロックの持ち主。
     #[save(2)]
-    shared: std::collections::BTreeMap<u32, blocks::Owner>,
+    shared: sake_ordered::BTreeMap<u32, blocks::Owner>,
     /// SHCreateMemStream の流れ。
     #[save(3)]
     memory: memstream::MemStreams,

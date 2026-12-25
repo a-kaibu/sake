@@ -24,7 +24,7 @@ use std::process::{Command, ExitCode};
 use crate::codegen::{self, FIXTURES, Fixture};
 use crate::contracts::evaluate;
 use crate::scenarios::{SCENARIOS, Scenario, find, measure, plain_run};
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use crate::table::{Comparison, EXTENSION, INSTRUCTIONS, Increase, Table, compare, read, write};
 use sake_harness::Scratch;

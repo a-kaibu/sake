@@ -6,7 +6,7 @@
 use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, StateBlockNumber, ValueType};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::image::put_words;
 use super::object::pin;

@@ -44,7 +44,7 @@ fn d3d9_kind_interfaces() {
 fn d3d9_reference_counts() {
     let refs: u32 = kani::any();
     let pins: u32 = kani::any();
-    let mut object = Object { refs, pins, private: std::collections::BTreeMap::new(), priority: 0, kind: any_kind() };
+    let mut object = Object { refs, pins, private: sake_ordered::BTreeMap::new(), priority: 0, kind: any_kind() };
     let shared = if let Kind::Surface(Surface::Level { texture, .. }) = &object.kind { Some(*texture) } else { None };
     if kani::any() {
         assert_eq!(object.raise(), refs.checked_add(1));

@@ -6,7 +6,8 @@
 extern crate flux_core;
 
 use sake_num::Clamped;
-use std::collections::{BTreeMap, VecDeque};
+use sake_ordered::BTreeMap;
+use std::collections::VecDeque;
 use std::fs::{self, OpenOptions};
 use std::ffi::OsString;
 use std::io::{self, Write};

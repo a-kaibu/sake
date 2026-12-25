@@ -3,7 +3,7 @@
 //! どちらも gdi32 の面の表 ([`WindowSurfaces`]) と一緒でなければ替えられない。席の欄と表の出し入れはこのファイルの外から見えず、替える関数は
 //! どれも面の表を受け取るので、ウィンドウだけを動かして、描く所が前のままになることは起こらない。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_save::Save;
 
@@ -61,7 +61,7 @@ impl core::ops::Deref for WindowTable {
 
 impl<'a> IntoIterator for &'a WindowTable {
     type Item = (&'a Hwnd, &'a Window);
-    type IntoIter = std::collections::btree_map::Iter<'a, Hwnd, Window>;
+    type IntoIter = sake_ordered::Iter<'a, Hwnd, Window>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.0.iter()

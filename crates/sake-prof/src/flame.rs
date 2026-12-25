@@ -4,7 +4,7 @@
 //! 全幅にし、検索した名前の枠を印して、その含む値の合計を出す。色は枠の種類 (段・API・kome・
 //! ゲスト・入口) で分ける。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_meter::profile::Profile;
 

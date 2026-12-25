@@ -18,7 +18,7 @@ mod frame_color;
 
 #[cfg(test)]
 mod gui {
-    use std::collections::BTreeSet;
+    use sake_ordered::BTreeSet;
 
     use kome::Instant;
     use proptest::prelude::*;

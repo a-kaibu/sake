@@ -5,7 +5,7 @@
 
 use sake_save::Save;
 use sake::win::args::{ComObject, DataLength, Index};
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use super::Kind as Child;
 use super::dxbc::Stage;

@@ -8,7 +8,7 @@ mod stamped;
 
 #[cfg(test)]
 mod files {
-    use std::collections::{BTreeMap, BTreeSet};
+    use sake_ordered::{BTreeMap, BTreeSet};
 
     use kome::{Instant, IoId};
     use proptest::prelude::*;

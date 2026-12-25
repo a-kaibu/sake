@@ -8,7 +8,7 @@ pub(super) mod clip;
 mod deck;
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Deadline, Instant, Interruptible, IoId, ObjectId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitStart};
 

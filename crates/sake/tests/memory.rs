@@ -18,7 +18,7 @@ mod memory_layout;
 mod memory {
     use super::memory_kernel::{PAGE, kernel};
     use super::memory_layout::{Layout, layout, protect_all};
-    use std::collections::BTreeSet;
+    use sake_ordered::BTreeSet;
 
     use kome::{BackingId, BackingOffset, GuestAddr, GuestRange, MapSource, Prot};
     use proptest::prelude::*;
@@ -135,8 +135,8 @@ mod memory {
             let (b, c) = (layout.pages[0].1.0, layout.pages[3].1.0);
             // 模型: ゲストの頁ごとの (実体、実体の中の頁、権限)、実体の頁ごとの書き込みの数。
             let mut seen: Vec<Option<(BackingId, u64, usize)>> = vec![Some((b, 0, 1)), Some((b, 1, 1)), Some((b, 1, 1)), Some((c, 0, 1)), None];
-            let mut writes: std::collections::BTreeMap<(BackingId, u64), u32> = std::collections::BTreeMap::new();
-            let model = |seen: &[Option<(BackingId, u64, usize)>], writes: &std::collections::BTreeMap<(BackingId, u64), u32>, index: usize| {
+            let mut writes: sake_ordered::BTreeMap<(BackingId, u64), u32> = sake_ordered::BTreeMap::new();
+            let model = |seen: &[Option<(BackingId, u64, usize)>], writes: &sake_ordered::BTreeMap<(BackingId, u64), u32>, index: usize| {
                 seen[index].map(|(backing, at, prot)| (backing, at, prot, writes.get(&(backing, at)).copied().unwrap_or(0)))
             };
             // 頁の対応と保護 (mapping) は、いつも頁の世代の map と同じ (統括は内容を数えずに対応だけを確かめる)。
@@ -279,7 +279,7 @@ mod memory {
 
     struct Bytes {
         seen: Vec<Option<(BackingId, u64, usize)>>,
-        contents: std::collections::BTreeMap<BackingId, Vec<u8>>,
+        contents: sake_ordered::BTreeMap<BackingId, Vec<u8>>,
     }
 
     impl Bytes {

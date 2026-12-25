@@ -2,7 +2,7 @@
 
 use core::num::NonZeroU64;
 use std::cell::Cell;
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 use std::rc::Rc;
 
 use proptest::prelude::*;

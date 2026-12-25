@@ -309,7 +309,7 @@ fn read_elements(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, elements: u32, 
 /// 篩型で絞らない: 並びはどれでも (写すだけ)
 #[flux_rs::spec(fn(&Program, &[Element]) -> Vec<Place>)]
 fn places(program: &Program, elements: &[Element]) -> Vec<Place> {
-    let mut ends = std::collections::BTreeMap::new();
+    let mut ends = sake_ordered::BTreeMap::new();
     let mut found = Vec::new();
     for element in elements {
         let size = super::unit::unit(element.format).map_or(4, |unit| unit.bytes);

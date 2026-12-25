@@ -8,7 +8,7 @@ mod common;
 
 #[cfg(test)]
 mod calls {
-    use std::collections::BTreeMap;
+    use sake_ordered::BTreeMap;
 
     use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, ProcessId, Resource};
     use sake_cpu::Flags;

@@ -1,7 +1,7 @@
 //! 整数の頂点の多角形の走査。辺の x は、交点を毎行求めるのではなく、X11 と同じ整数の増分で進む
 //! (kikizake の GDI.RGN.POLYSCAN)。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use std::ops::Range;
 
 use super::region::{Held, Region};

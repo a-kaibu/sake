@@ -13,7 +13,7 @@
 //! | [`threads`] | スレッドのスタック・スレッド環境・TLS を置き、終わったら外す |
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::ThreadId;
 use sake_x64::Cpu;

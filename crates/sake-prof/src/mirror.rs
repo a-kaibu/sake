@@ -9,7 +9,7 @@
 //! ダウンロードと展開は I/O なので sake-prof のコマンドの側 (src/fetch.rs) にある。ここは読み書きの
 //! 規則だけで、試験は小さな目録で行う。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use std::io::BufRead;
 
 /// 目録の場所。
@@ -295,7 +295,7 @@ pub fn index(input: impl BufRead) -> Result<Vec<Entry>, String> {
     let mut makers = BTreeMap::new();
     let mut products = BTreeMap::new();
     let mut files = Vec::new();
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = sake_ordered::BTreeSet::new();
     let mut schema = None;
     reader.object(|reader, key| match key.as_str() {
         "schema_version" => {

@@ -9,6 +9,7 @@ description = "性能を数で守るゲート: 試験のゲストを偽のホス
 
 # 依存は architecture.toml の表だけ。
 [dependencies]
+sake-ordered.workspace = true
 kome.workspace = true
 sake.workspace = true
 sake-windows.workspace = true

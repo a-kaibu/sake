@@ -1,7 +1,7 @@
 //! キーの木: キーと値の持ち方と、初めの形 (registry.rs の先頭の説明)。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake::win::handles::key::KeyId;
 

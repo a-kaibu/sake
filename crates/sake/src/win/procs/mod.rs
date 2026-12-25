@@ -9,7 +9,7 @@
 //! その五つの欄は使わない (空のまま)。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 

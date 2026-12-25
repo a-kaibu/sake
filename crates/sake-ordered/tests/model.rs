@@ -1,6 +1,7 @@
 //! 標準の `BTreeMap`・`BTreeSet` を手本に、無作為な操作の列で答えを比べる。
 
-use std::collections::{BTreeMap as Model, BTreeSet as ModelSet};
+use std::collections::BTreeMap as Model;
+use std::collections::BTreeSet as ModelSet;
 use std::hash::{Hash, Hasher};
 use std::ops::Bound;
 
@@ -139,6 +140,15 @@ proptest! {
     }
 
     #[test]
+    fn set_operations_match_the_standard_set(left in prop::collection::vec(any::<u8>(), 0..300), right in prop::collection::vec(any::<u8>(), 0..300)) {
+        let (a, b): (BTreeSet<u8>, BTreeSet<u8>) = (left.iter().copied().collect(), right.iter().copied().collect());
+        let (x, y): (ModelSet<u8>, ModelSet<u8>) = (left.into_iter().collect(), right.into_iter().collect());
+        prop_assert!(a.difference(&b).eq(x.difference(&y)));
+        prop_assert!(a.intersection(&b).eq(x.intersection(&y)));
+        prop_assert!(a.union(&b).eq(x.union(&y)));
+    }
+
+    #[test]
     fn entries_match_the_standard_map(rows in prop::collection::vec((any::<u8>(), any::<u32>(), 0..5_u8), 0..300)) {
         let (mut ours, mut model) = (BTreeMap::<u8, Vec<u32>>::new(), Model::<u8, Vec<u32>>::new());
         for (key, value, way) in rows {
@@ -211,7 +221,9 @@ proptest! {
                 3 => prop_assert_eq!(ours.pop_first(), model.pop_first()),
                 _ => prop_assert_eq!(ours.insert(key), model.insert(key)),
             }
-            prop_assert_eq!((ours.len(), ours.is_empty(), ours.last(), ours.contains(&key)), (model.len(), model.is_empty(), model.last(), model.contains(&key)));
+            let (half, model_half): (BTreeSet<_>, ModelSet<_>) = (ours.iter().copied().step_by(2).collect(), model.iter().copied().step_by(2).collect());
+            prop_assert_eq!((half.is_subset(&ours), ours.is_subset(&half)), (model_half.is_subset(&model), model.is_subset(&model_half)));
+            prop_assert_eq!((ours.len(), ours.is_empty(), ours.first(), ours.last(), ours.contains(&key)), (model.len(), model.is_empty(), model.first(), model.last(), model.contains(&key)));
         }
         let (from, to) = (from.min(to) % 1500, from.max(to) % 1500);
         if from <= to {

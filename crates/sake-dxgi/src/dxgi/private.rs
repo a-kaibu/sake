@@ -7,7 +7,7 @@
 use sake_save::Save;
 use sake::win::series::{Method, methods};
 use sake::win::args::{ComObject, DataLength};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::object::{Id, put};
 use super::{Dxgi, MORE_DATA, NOT_FOUND, S_FALSE};

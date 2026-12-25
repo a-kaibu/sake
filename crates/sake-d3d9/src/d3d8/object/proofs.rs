@@ -1,6 +1,6 @@
 //! オブジェクトの種類と参照の数の証明。Windows 実機との照合は guest/d3d8init.c・d3d8state.c の縦断試験。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::{Face, Kind, Level, Lowered, Object};
 use crate::d3d8::buffer::Buffer;

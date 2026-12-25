@@ -185,7 +185,7 @@ const BYTES_SLACK: i128 = 16;
 /// # 契約
 /// - 後: 両方の表の行の名前の和のうち、増えてよい数を除いた各行の差 (twice − once)。バイト数の行は差の絶対値から BYTES_SLACK を引いた値 (0 未満なら 0) @test(sake-bench tests::every_contract_detects_each_of_its_breakages)
 fn steady(table: &Table, once: &str, twice: &str) -> Vec<Check> {
-    let names: std::collections::BTreeSet<&str> = table.keys().filter(|(scenario, _)| scenario == once || scenario == twice).map(|(_, name)| name.as_str()).collect();
+    let names: sake_ordered::BTreeSet<&str> = table.keys().filter(|(scenario, _)| scenario == once || scenario == twice).map(|(_, name)| name.as_str()).collect();
     names
         .into_iter()
         .filter(|name| !PER_ITERATION_GROWS.contains(name))

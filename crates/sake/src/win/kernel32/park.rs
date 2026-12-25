@@ -7,7 +7,8 @@
 
 use sake_save::Save;
 use crate::win::args::{Bool32, DataLength, Millis, Number};
-use std::collections::{BTreeMap, VecDeque};
+use sake_ordered::BTreeMap;
+use std::collections::VecDeque;
 
 use kome::{Interruptible, ObjectId, ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
 use sake_cpu::exec::Access;

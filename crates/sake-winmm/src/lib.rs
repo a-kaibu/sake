@@ -36,7 +36,8 @@ mod proofs;
 
 use sake_user32::desk::Desk;
 use sake_save::Save;
-use std::collections::{BTreeMap, VecDeque};
+use sake_ordered::BTreeMap;
+use std::collections::VecDeque;
 
 use kome::{ObjectId, ProcessId, ThreadId};
 

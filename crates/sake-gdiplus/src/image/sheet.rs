@@ -7,7 +7,7 @@
 mod proofs;
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake::end::{Broken, End};
 use sake::guest::{Va, host_len};

@@ -7,7 +7,7 @@
 //! - 塊は初めて探したときに順に読み、最後のエラーと流れの位置に見える ([`stirred`])。
 
 use sake_save::Save;
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 use std::rc::Rc;
 
 use sake_image::{Container, Entry, Found, Kind, Meta, Miss, Place, Value};

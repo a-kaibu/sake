@@ -29,7 +29,7 @@ mod wave;
 
 use sake_save::Save;
 use sake_num::Clamped;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Instant, ObjectId, ThreadId};
 

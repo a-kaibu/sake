@@ -4,7 +4,7 @@
 //! (`shared`) のどちらかに書く。user32 と gdi32 の状態は、葉の DLL も一緒に借りるので、別に持つ ([`Desk`])。
 
 use core::any::Any;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::ProcessId;
 

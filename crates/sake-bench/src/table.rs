@@ -7,7 +7,7 @@
 //! 増えた数も落とさずに報告する。ホストの CPU の命令の数 (`instructions`、Cachegrind) だけは C ライブラリの
 //! 実装と機械で揺れるので、変更前の [`INSTRUCTION_LIMIT_PERCENT`] % を超えたら落ちる。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 /// ホストの CPU の命令の数の欄の名前。
 pub const INSTRUCTIONS: &str = "instructions";
