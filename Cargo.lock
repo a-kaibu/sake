@@ -820,6 +820,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-guestmem",
+ "sake-num",
 ]
 
 [[package]]
@@ -1541,6 +1542,16 @@ dependencies = [
  "sake-cpu",
  "sake-harness",
  "sake-isa",
+ "sake-save",
+]
+
+[[package]]
+name = "sake-xaudio2-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-raster",
  "sake-save",
 ]
 

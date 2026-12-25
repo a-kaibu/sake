@@ -3873,6 +3873,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "signalwait"
+about = "合図してから待つ関数 (SignalObjectAndWait) の、合図する物と待つ物の種類・権利ごとの答えと、誤りを確かめる順を確かめるゲスト (`guest/signalwait.c`)。"
+golden = true
+
+[[guest]]
 name = "apcwait"
 about = "スレッドに積んだ手続き (QueueUserAPC) を、警告可能な待ち (SleepEx・WaitForSingleObjectEx・WaitForMultipleObjectsEx・GetQueuedCompletionStatusEx) が呼ぶ順と答えを確かめるゲスト (`guest/apcwait.c`)。"
 golden = true
@@ -7448,6 +7453,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64proc"
+about = "x64 から DLL を読み込み、関数を名前で引く縦断シナリオのゲスト (`guest/x64proc.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64stop"
 about = "x64 から、32 ビットの関数へ写せない使い方と例外を一つだけ行うゲスト (`guest/x64stop.c`)。"
 machine = "x64"
@@ -8976,4 +8987,19 @@ codepage = 1252
 [[guest]]
 name = "destroynest"
 about = "ウィンドウを壊す間の手続きが、ウィンドウを壊す・作る・並べ替えるゲスト (`guest/destroynest.c`)。"
+golden = true
+
+[[guest]]
+name = "dxgiresource"
+about = "IDXGIResource の使い道と追い出しの順と、IDXGIDevice の仕事の順と待つ画面の数のゲスト (`guest/dxgiresource.c`)。"
+golden = true
+
+[[guest]]
+name = "dxgisurface"
+about = "資源の IDXGISurface2 の説明・写し・元の資源のゲスト (`guest/dxgisurface.c`)。"
+golden = true
+
+[[guest]]
+name = "dxgitags"
+about = "DXGI の物に付けるゲストのオブジェクトのゲスト (`guest/dxgitags.c`)。"
 golden = true

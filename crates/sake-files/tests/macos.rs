@@ -11,7 +11,7 @@ mod macos {
 
     use proptest::prelude::*;
     use sake_files::store::{InMemory, Side, Store, StoreError};
-    use sake_files::{Access, Case, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Process, Refusal, Replace, Rules, Shown, Start, Stat, Status, Time, Whence};
+    use sake_files::{Access, Case, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Process, Refusal, Replace, Rules, Shown, Start, Stat, Status, Time, Watched, Whence};
 
     const SUITES: [&str; 5] = [
         include_str!("macos/open.txt"),
@@ -315,6 +315,102 @@ mod macos {
         assert_eq!((files.file(directory), files.file(read), files.file(40)), (Ok(None), Ok(None), Err(Refusal::BadDescriptor.into())));
         files.attach(50, 7, Access::Read).unwrap();
         assert_eq!(files.file(50), Err(Failure::Unmeasured(Case::Outside)));
+    }
+
+    /// `contents` を書いたファイル `a` と、その記述子と見張り。
+    fn watching(contents: &[u8]) -> (Files<InMemory>, i32, Watched) {
+        let mut files = system(room());
+        let fd = open(&mut files, "a", 0x202, 0o644).unwrap();
+        files.write(fd, contents).unwrap();
+        let file = files.file(fd).unwrap().unwrap();
+        let watched = files.watch(file).unwrap();
+        (files, fd, watched)
+    }
+
+    /// 見張る者の写しは、知らされた所だけを読み直せば、どの操作の後もファイルと同じ。名前と記述子が無くなっても内容は残る。
+    #[test]
+    fn changes_reach_the_watcher() {
+        let (mut files, fd, watched) = watching(b"hello");
+        let file = watched.file();
+        assert_eq!(files.file(fd), Ok(Some(file)));
+        let before = files.clone();
+        assert_eq!(files.watch(file), Err(Failure::Broken("見張れないファイル")));
+        assert_eq!((&files, files.audit()), (&before, Ok(())));
+        assert_eq!(files.changes(&watched), None);
+        // 上から書く、二か所に書く、隙間を空けて伸ばす、縮める、長さだけ伸ばす
+        files.write_at(fd, b"EL", 1).unwrap();
+        assert_eq!((files.changes(&watched), files.changes(&watched)), (Some(1..3), None));
+        files.write_at(fd, b"o", 4).unwrap();
+        files.write_at(fd, b"h", 0).unwrap();
+        files.write_at(fd, b"", 100).unwrap();
+        assert_eq!(files.changes(&watched), Some(0..5));
+        files.resize_open(fd, 5).unwrap();
+        assert_eq!(files.changes(&watched), None);
+        files.write_at(fd, b"!", 9).unwrap();
+        assert_eq!(files.changes(&watched), Some(5..10));
+        files.resize_open(fd, 3).unwrap();
+        assert_eq!(files.changes(&watched), Some(3..10));
+        files.resize(Path::here(b"a"), 6).unwrap();
+        assert_eq!(files.changes(&watched), Some(3..6));
+        // 自分の書き戻したものは知らされない
+        files.put_back(&watched, 4, b"xy\0").unwrap();
+        assert_eq!(files.put_back(&watched, 7, b"no"), Err(Failure::Broken("ファイルの終わりより先の頁を戻す")));
+        let mut out = [9; 8];
+        assert_eq!((files.contents(file, 0, &mut out), &out), (Ok(6), b"hEL\0xy\x09\x09"));
+        assert_eq!(files.changes(&watched), None);
+        // 開いて捨てるのも、名前と記述子が無くなった後の内容も同じ
+        files.close(fd).unwrap();
+        let fd = open(&mut files, "a", 0x401, 0).unwrap();
+        assert_eq!(files.changes(&watched), Some(0..6));
+        files.write(fd, b"last").unwrap();
+        files.close(fd).unwrap();
+        files.unlink(Path::here(b"a")).unwrap();
+        assert_eq!((files.length(file), files.changes(&watched), files.audit()), (Ok(4), Some(0..4), Ok(())));
+        files.unwatch(watched).unwrap();
+        assert_eq!((files.length(file), files.audit()), (Ok(0), Ok(())));
+        assert_eq!(files.watch(file), Err(Failure::Broken("見張れないファイル")));
+    }
+
+    /// 写しがファイルの終わりより先に書いたものは、ファイルには無いが写しには見え、書き込みが伸ばせば内容になり、長さを変えれば消える。
+    #[test]
+    fn what_is_past_the_end_stays_in_the_page() {
+        let (mut files, fd, watched) = watching(b"ab");
+        let file = watched.file();
+        // 写しに見えるもの、ファイルの内容、変わった所
+        let seen = |files: &mut Files<InMemory>, from: u64| {
+            let (mut shown, mut read) = ([0; 9], [0; 9]);
+            let shown = files.contents(file, from, &mut shown).map(|count| shown[..count].to_vec()).unwrap();
+            let read = files.read_at(fd, &mut read, 0).map(|count| read[..count].to_vec()).unwrap();
+            (String::from_utf8(shown).unwrap(), String::from_utf8(read).unwrap(), files.changes(&watched))
+        };
+        let is = |shown: &str, read: &str, changes| (shown.to_owned(), read.to_owned(), changes);
+        assert_eq!(files.put_back(&watched, 0, b"ABcdefg"), Ok(()));
+        assert_eq!(seen(&mut files, 0), is("ABcdefg", "AB", None));
+        assert_eq!((seen(&mut files, 4), seen(&mut files, 7), seen(&mut files, 9)), (is("efg", "AB", None), is("", "AB", None), is("", "AB", None)));
+        // 伸びない書き込みは尾に触れない。二つ先への書き込みは、間の尾を内容にし、残りは尾のまま
+        for (data, at, shown, read, changed) in [("b", 1, "Abcdefg", "Ab", 1..2), ("E", 4, "AbcdEfg", "AbcdE", 2..5), ("F", 5, "AbcdEFg", "AbcdEF", 5..6), ("!", 8, "AbcdEFg\0!", "AbcdEFg\0!", 6..9)] {
+            files.write_at(fd, data.as_bytes(), at).unwrap();
+            assert_eq!(seen(&mut files, 0), is(shown, read, Some(changed)));
+        }
+        // 長さを変えれば消える。同じ長さなら残る。0 に書き直しても消える
+        files.resize_open(fd, 2).unwrap();
+        files.put_back(&watched, 0, b"ABcd").unwrap();
+        files.changes(&watched).unwrap();
+        files.resize_open(fd, 2).unwrap();
+        assert_eq!(seen(&mut files, 0), is("ABcd", "AB", None));
+        files.resize_open(fd, 1).unwrap();
+        assert_eq!(seen(&mut files, 0), is("A", "A", Some(1..4)));
+        files.put_back(&watched, 0, b"Ab").unwrap();
+        files.resize_open(fd, 3).unwrap();
+        assert_eq!(seen(&mut files, 0), is("A\0\0", "A\0\0", Some(1..3)));
+        files.put_back(&watched, 0, b"123x").unwrap();
+        files.put_back(&watched, 0, b"123\0").unwrap();
+        assert_eq!(seen(&mut files, 0), is("123", "123", None));
+        // 見張り終えても、ファイルが在る間は残る
+        files.put_back(&watched, 0, b"123x").unwrap();
+        files.unwatch(watched).unwrap();
+        let mut out = [0; 9];
+        assert_eq!((files.contents(file, 0, &mut out), &out[..4]), (Ok(4), &b"123x"[..]));
     }
 
     /// 名前も使うものも無くなった内容は残らない。

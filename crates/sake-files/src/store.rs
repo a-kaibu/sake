@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use sake_num::len64;
+
 /// 置き場所の失敗。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StoreError {
@@ -160,11 +162,6 @@ impl InMemory {
     }
 }
 
-/// 塊の数を 64 ビットの数にする。
-fn wide(count: usize) -> Result<u64, StoreError> {
-    u64::try_from(count).map_err(|_| StoreError::Failed)
-}
-
 impl Store for InMemory {
     /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), StoreError>)]
@@ -181,7 +178,7 @@ impl Store for InMemory {
     fn read(&mut self, file: u64, at: u64, out: &mut [u8]) -> Result<usize, StoreError> {
         let content = self.files.get(&file).ok_or(StoreError::Failed)?;
         let rest = content.size.saturating_sub(at);
-        let count = if wide(out.len())? <= rest { out.len() } else { usize::try_from(rest).map_err(|_| StoreError::Failed)? };
+        let count = if len64(out.len()) <= rest { out.len() } else { usize::try_from(rest).map_err(|_| StoreError::Failed)? };
         let mut out = out.get_mut(..count).unwrap_or(&mut []);
         let (mut page, mut from) = split(at);
         while !out.is_empty() {
@@ -198,12 +195,12 @@ impl Store for InMemory {
     /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     #[flux_rs::spec(fn(&mut Self, u64, u64, &[u8]) -> Result<(), StoreError>)]
     fn write(&mut self, file: u64, at: u64, data: &[u8]) -> Result<(), StoreError> {
-        let Some(last) = wide(data.len())?.checked_sub(1) else { return Ok(()) };
+        let Some(last) = len64(data.len()).checked_sub(1) else { return Ok(()) };
         let last = at.checked_add(last).ok_or(StoreError::Full)?;
         let content = self.files.get_mut(&file).ok_or(StoreError::Failed)?;
         let (mut page, mut from) = split(at);
         let span = (last / PAGE).saturating_sub(page).saturating_add(1);
-        let kept = wide(content.pages.range(page..=last / PAGE).count())?;
+        let kept = len64(content.pages.range(page..=last / PAGE).count());
         self.left = self.left.checked_sub(span.saturating_sub(kept)).ok_or(StoreError::Full)?;
         let mut data = data;
         while !data.is_empty() {
@@ -225,7 +222,7 @@ impl Store for InMemory {
         if size < content.size {
             let (page, from) = split(size);
             let beyond = content.pages.split_off(&if from == 0 { page } else { page.saturating_add(1) });
-            self.left = self.left.saturating_add(wide(beyond.len())?);
+            self.left = self.left.saturating_add(len64(beyond.len()));
             if from != 0
                 && let Some(page) = content.pages.get_mut(&page)
             {
@@ -238,7 +235,7 @@ impl Store for InMemory {
     }
     /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     fn held(&self, file: u64) -> Result<u64, StoreError> {
-        Ok(wide(self.files.get(&file).ok_or(StoreError::Failed)?.pages.len())?.saturating_mul(PAGE))
+        Ok(len64(self.files.get(&file).ok_or(StoreError::Failed)?.pages.len()).saturating_mul(PAGE))
     }
     /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     fn next(&self, file: u64, at: u64, side: Side) -> Result<Option<u64>, StoreError> {
@@ -260,7 +257,7 @@ impl Store for InMemory {
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), StoreError>)]
     fn remove(&mut self, file: u64) -> Result<(), StoreError> {
         let content = self.files.remove(&file).ok_or(StoreError::Failed)?;
-        self.left = self.left.saturating_add(wide(content.pages.len())?);
+        self.left = self.left.saturating_add(len64(content.pages.len()));
         Ok(())
     }
 }

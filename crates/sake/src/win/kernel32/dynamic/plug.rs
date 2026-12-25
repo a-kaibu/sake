@@ -36,6 +36,7 @@ use crate::win::kernel32::needs;
 use crate::win::kernel32::names::NamePage;
 use crate::win::kernel32::path::{PathError, resolve};
 use crate::win::modules::{Plug, runtime, table_runtime};
+use crate::win::word::Word;
 use super::leave::{Leaving, leaving};
 use crate::win::{Answered, Pending, Reply, TlsReason, Whole, Windows, state};
 
@@ -299,6 +300,9 @@ pub(super) fn named(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: 
 /// 名前 `wanted` (小文字、拡張子つき) のゲストの DLL の読み込みを始める。`path` は決まった道筋 (無ければ探す)。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, String, Search, Option<HostPath>) -> Result<Reply, End>)]
 fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: String, search: Search, path: Option<HostPath>) -> Result<Reply, End> {
+    if needs::word(ctx) == Word::Wide {
+        return Err(unsupported(api, Kernel32Case::X64Library));
+    }
     let thread = ctx.thread();
     if let Some(reply) = needs::loader_enter(ctx)? {
         return Ok(reply);

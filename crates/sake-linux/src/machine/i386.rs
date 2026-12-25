@@ -1,5 +1,6 @@
 //! i386: `int 0x80` の EAX の番号と、EBX・ECX・EDX・ESI・EDI・EBP の引数。答えは EAX に戻る。
 
+use kome::ThreadId;
 use sake_core::end::Broken;
 use sake_core::host::{Clock, Work};
 use sake_mem::mem::wanted;
@@ -103,10 +104,10 @@ impl<X: Executor> Machine for I386<'_, X> {
 
     ///
     /// 篩型で絞らない: 実行量はどの値でも (そのまま渡すだけ)
-    #[flux_rs::spec(fn<H>(&mut Self, &mut ProcessMemory<X::Region>, &mut H, u64) -> Result<(Stop, u64), End>)]
-    fn turn<H: Clock>(&mut self, memory: &mut ProcessMemory<X::Region>, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
+    #[flux_rs::spec(fn<H>(&mut Self, &mut ProcessMemory<X::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
+    fn turn<H: Clock>(&mut self, memory: &mut ProcessMemory<'_, X::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
         let I386 { executor, cpu, segments } = self;
-        let ran = memory.space.turn(left, X::blocks, |memory, budget| {
+        let ran = memory.space.turn(thread, left, X::blocks, |memory, budget| {
             let ran = executor.run(cpu, memory, None, budget).map_err(Broken::Executor)?;
             let why = match ran.exit {
                 Exit::Budget => Why::Budget,
@@ -149,7 +150,7 @@ impl<X: Executor> Machine for I386<'_, X> {
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, &mut ProcessMemory<X::Region>, &Request) -> Result<Option<u64>, Failure>)]
-    fn own_call(&mut self, memory: &mut ProcessMemory<X::Region>, request: &Request) -> Result<Option<u64>, Failure> {
+    fn own_call(&mut self, memory: &mut ProcessMemory<'_, X::Region>, request: &Request) -> Result<Option<u64>, Failure> {
         let [at, ..] = request.arguments;
         match request.number {
             SET_THREAD_AREA => set_thread_area(&mut self.cpu, &mut self.segments, memory, at).map(Some),
@@ -180,7 +181,7 @@ impl<X: Executor> Machine for I386<'_, X> {
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
 #[flux_rs::spec(fn<R>(&mut Cpu, &mut Segments, &mut ProcessMemory<R>, u64) -> Result<u64, Failure>)]
-fn set_thread_area<R: Region>(cpu: &mut Cpu, segments: &mut Segments, memory: &mut ProcessMemory<R>, at: u64) -> Result<u64, Failure> {
+fn set_thread_area<R: Region>(cpu: &mut Cpu, segments: &mut Segments, memory: &mut ProcessMemory<'_, R>, at: u64) -> Result<u64, Failure> {
     let mut bytes = [0; RECORD];
     if memory.copy_in(at, &mut bytes)? < RECORD {
         return Err(Errno::BadAddress.into());
@@ -206,7 +207,7 @@ fn set_thread_area<R: Region>(cpu: &mut Cpu, segments: &mut Segments, memory: &m
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
 #[flux_rs::spec(fn<R>(&Segments, &mut ProcessMemory<R>, u64) -> Result<u64, Failure>)]
-fn get_thread_area<R: Region>(segments: &Segments, memory: &mut ProcessMemory<R>, at: u64) -> Result<u64, Failure> {
+fn get_thread_area<R: Region>(segments: &Segments, memory: &mut ProcessMemory<'_, R>, at: u64) -> Result<u64, Failure> {
     let mut entry = [0; 4];
     if memory.copy_in(at, &mut entry)? < entry.len() {
         return Err(Errno::BadAddress.into());
