@@ -1908,6 +1908,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   13 u32,
   14 list `sake_d3d11_core::layout::Level`,
   15 `sake_dxgi::d3d11::store::Memory`,
+  16? u32,
 };
 `sake_d3d11_core::resource::Shape` = <
   1 {},

@@ -5995,6 +5995,11 @@ about = "Direct3D 11.3 までに足された装置の方法 (直ちの文脈・�
 golden = true
 
 [[guest]]
+name = "d3d11planes"
+about = "Direct3D 11.3 の版1のテクスチャと見え方の作成・GetDesc1 のゲスト (`guest/d3d11planes.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11make"
 about = "Direct3D 11 の資源・見え方・状態を作るゲスト (`guest/d3d11make.c`、体験版 35b2 の Unity)。"
 golden = true
