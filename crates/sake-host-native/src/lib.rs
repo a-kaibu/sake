@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{fold_name, await_settled, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{fold_name, await_settled, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::guest::len64;
 use sake::host::virtual_time::VirtualTime;
 use sake::text::Wtf8;
@@ -46,8 +46,11 @@ pub struct NativeHost {
 /// 時刻の源。
 #[derive(Debug)]
 enum Time {
-    /// 実時間: この時からの経過。
-    Real(std::time::Instant),
+    /// 実時間: `since` に時刻 `from` を指し、そこから実時間で進む。
+    Real {
+        since: std::time::Instant,
+        from: Instant,
+    },
     /// 仮想の時刻。同じファイルからは毎回同じ実行になる (継続ベンチ)。
     Virtual(VirtualTime),
 }
@@ -119,7 +122,7 @@ impl NativeHost {
     /// - 後: 実時間なら作ってからの実時間 (u64 のナノ秒の上限で止まる)、仮想なら仮想の時刻 @test(the_virtual_clock_moves_only_with_steps_and_sleeps)
     fn elapsed(&self) -> Instant {
         match self.time {
-            Time::Real(start) => Instant::from_nanos(u64::clamped(start.elapsed().as_nanos())),
+            Time::Real { since, from } => Instant::from_nanos(from.nanos().saturating_add(u64::clamped(since.elapsed().as_nanos()))),
             Time::Virtual(time) => time.now(),
         }
     }
@@ -132,7 +135,7 @@ impl NativeHost {
     pub fn new(root: PathBuf) -> NativeHost {
         NativeHost {
             root: storage_root(root),
-            time: Time::Real(std::time::Instant::now()),
+            time: Time::Real { since: std::time::Instant::now(), from: Instant::ZERO },
             open: BTreeMap::new(),
             next_token: 1,
             finished: VecDeque::new(),
@@ -527,6 +530,19 @@ impl Console for NativeHost {
             }
         };
         result.map_err(|error| storage_error(&error))
+    }
+}
+
+impl Resume for NativeHost {
+    /// # 契約
+    /// - 後: 時計は `at` から進み (仮想なら `at` を指し)、識別は `after` より大きい @test(a_resumed_clock_goes_on_from_the_saved_time)
+    /// - 変える: self
+    fn resume(&mut self, after: InstanceId, at: Instant) -> InstanceId {
+        self.time = match self.time {
+            Time::Real { .. } => Time::Real { since: std::time::Instant::now(), from: at },
+            Time::Virtual(_) => Time::Virtual(VirtualTime::ZERO.slept(at)),
+        };
+        self.runs.after(after)
     }
 }
 

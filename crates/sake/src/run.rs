@@ -4,17 +4,17 @@
 //! 実行権を借りて命令を実行し、止まった理由に応じて互換層を呼ぶ。実行できるスレッドが無ければ、
 //! kome の期限とホストの完了のうち早い方まで時計を進める。
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::VecDeque;
 use std::num::NonZeroUsize;
 
-use kome::{Budget, Effect, Instant, InstanceId, IoId, Kernel, RunPermit, Stop, ThreadFate, Timekeeper, WorkerId};
+use kome::{Budget, Effect, Instant, InstanceId, Kernel, RunPermit, Stop, ThreadFate, Timekeeper, WorkerId};
 use sake_cpu::exec::{Exit, Gate};
 use sake_cpu::f80::Exceptions;
 use sake_cpu::fpu::FloatPending;
 use sake_cpu::inst::Trap;
 
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation};
-use crate::host::{Drawn, Host, InputEvent, Output, Ready};
+use crate::host::{Host, InputEvent, Output, Ready};
 use crate::mem::Backings;
 use crate::pe;
 use crate::win::error::{
@@ -24,7 +24,7 @@ use crate::win::error::{
     STATUS_PRIVILEGED_INSTRUCTION, STATUS_SINGLE_STEP,
 };
 use crate::win::leaf::{Leaves, Loans};
-use crate::win::{Env, GATE_FIRST, GATE_LAST, Executable, Outgoing, Windows};
+use crate::win::{Env, GATE_FIRST, GATE_LAST, Executable, Windows};
 use sake_meter::{Frame, KomeOp, Phase};
 
 mod drain;
@@ -36,12 +36,16 @@ mod options;
 mod sample;
 mod segmented;
 mod slice;
+mod saved;
+mod standing;
+mod state;
 mod wide;
 
 pub use sake_core::exec::{Executor, Metered, Reference, WideExecutor};
+pub use self::saved::{Unopened, Unsaved};
 pub use self::slice::{Pause, Requests, Slice, Wait};
 pub use self::options::{Arguments, DEFAULT_NAME, ExeName, FontList, Library, MachineFont, Options, Outcome, Program, Speakers, Stdin, CodePage, Screen, join_arguments};
-use self::flight::InFlight;
+use self::state::State;
 
 /// 次の出来事を待った結果。
 enum Idle {
@@ -82,24 +86,13 @@ pub(crate) struct Runtime<H: Host, X: Executor, L: Leaves> {
     executor: X,
     /// 葉の DLL の状態。
     leaves: L,
-    outgoing: BTreeMap<IoId, Outgoing>,
-    /// 互換層が写して、まだホストへ知らせていない画素の数。
-    drawn: Drawn,
+    /// 保存する、実行の途中の状態。
+    state: State,
     /// 互換層が出し、まだ渡し先へ移していない出力。
     outputs: Vec<Output>,
     /// 渡し方が [`Delivery::Hold`] のとき、取り出されるのを待つ出力。
     held: VecDeque<Output>,
-    /// 接続から渡され、まだ互換層へ渡していない入力 (届く時刻の順)。
-    inputs: VecDeque<(Instant, InputEvent)>,
-    in_flight: BTreeMap<IoId, InFlight>,
-    steps: u64,
-    options: Options,
     delivery: Delivery,
-    /// 次の出来事を待たずに返した ([`Wait::Return`])。次に回すとき、まず時計を進める
-    /// ([`Wait::Sleep`] で待った後と同じ順にする)。
-    returned_idle: bool,
-    /// 最後に時計を読んで kome の時刻を進めたときの、実行した命令の数 ([`Runtime::advance_when_due`])。
-    clock_steps: u64,
     /// プロファイラーの標本が戻り先を探す、置いたイメージの基底と大きさ (数が変わったら読み直す)。
     images: Vec<(u32, u32)>,
     /// 時系列の計測の途中の状態 ([`Executor::METERED`] が偽なら使わない)。
@@ -266,22 +259,15 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             host,
             executor,
             leaves,
-            outgoing: BTreeMap::new(),
-            drawn: Drawn::default(),
+            state: State::new(options.step_limit),
             outputs: Vec::new(),
             held: VecDeque::new(),
-            inputs: VecDeque::new(),
-            in_flight: BTreeMap::new(),
-            steps: 0,
-            options,
             delivery,
-            returned_idle: false,
-            clock_steps: 0,
             images: Vec::new(),
             observed: observe::Observed::default(),
         };
         let open = runtime.enter(Frame::Phase(Phase::Start));
-        let started = runtime.start(image, program);
+        let started = runtime.start(image, program, options);
         runtime.leave(open);
         match started {
             Ok(win) => Ok((runtime, win)),
@@ -310,7 +296,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// 互換層を作る前に終える (ホストの資源はまだ渡していない)。
     fn abandon(mut self, end: End) -> Stopped<H> {
         let now = self.host.now();
-        for (io, entry) in &mut self.in_flight {
+        for (io, entry) in &mut self.state.in_flight {
             if !entry.cancel {
                 entry.cancel = true;
                 self.host.cancel(*io, now);
@@ -318,12 +304,15 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         }
         self.note_outputs();
         self.flush();
-        let outcome = Outcome { end, steps: self.steps, time: self.kernel.now(), peak_guest_bytes: self.backings.peak_bytes() };
+        let outcome = Outcome { end, steps: self.state.steps, time: self.kernel.now(), peak_guest_bytes: self.backings.peak_bytes() };
         Stopped { outcome, outputs: self.held.into_iter().collect(), host: self.host }
     }
 
     /// 互換層が出した出力を渡し先へ移す。
     fn flush(&mut self) {
+        for output in &self.outputs {
+            self.state.standing.note(output);
+        }
         match self.delivery {
             Delivery::Host => {
                 for output in self.outputs.drain(..) {
@@ -346,17 +335,17 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
 
     /// 入力を届く時刻の順に積む。
     pub(crate) fn queue_input(&mut self, at: Instant, event: InputEvent) {
-        self.inputs.push_back((at, event));
+        self.state.inputs.push_back((at, event));
     }
 
     /// 積んだ入力の数と、最後の入力の時刻。
     pub(crate) fn queued_inputs(&self) -> (usize, Option<Instant>) {
-        (self.inputs.len(), self.inputs.back().map(|(at, _)| *at))
+        (self.state.inputs.len(), self.state.inputs.back().map(|(at, _)| *at))
     }
 
     /// 実行した命令の数、仮想時刻、ホストへ出している要求の数。
     pub(crate) fn progress(&self) -> (u64, Instant, usize) {
-        (self.steps, self.kernel.now(), self.in_flight.len())
+        (self.state.steps, self.kernel.now(), self.state.in_flight.len())
     }
 
     /// 包んだホスト。
@@ -371,12 +360,12 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
 
     /// kome・実体・ホスト・出す要求・出力を互換層へ貸す環境。
     fn env(&mut self) -> Env<'_> {
-        Env::new(&mut self.kernel, &mut self.backings, &mut self.region, &mut self.host, &mut self.outgoing, &mut self.drawn, &mut self.outputs)
+        Env::new(&mut self.kernel, &mut self.backings, &mut self.region, &mut self.host, &mut self.state.outgoing, &mut self.state.drawn, &mut self.outputs)
     }
 
     /// 互換層へ貸す環境と、葉の DLL の状態を貸すもの。
     pub(super) fn lent_env(&mut self) -> (Env<'_>, Loans<'_>) {
-        (Env::new(&mut self.kernel, &mut self.backings, &mut self.region, &mut self.host, &mut self.outgoing, &mut self.drawn, &mut self.outputs), Loans::new(&mut self.leaves))
+        (Env::new(&mut self.kernel, &mut self.backings, &mut self.region, &mut self.host, &mut self.state.outgoing, &mut self.state.drawn, &mut self.outputs), Loans::new(&mut self.leaves))
     }
 
     /// kome の時刻をホストの時刻まで進め、その時刻までの期限を全て処理し終える。
@@ -391,10 +380,10 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: kome の時刻をホストの時刻まで進め、その時刻までの期限を全て処理した (kome の advance を more が偽になるまで呼んだ) @test(sake::deadlines deadlines::every_batch_size_times_out_the_wait_before_the_event_is_set) @test(sake::deadlines deadlines::splitting_deadlines_changes_no_outcome)
-    /// - 変える: self.clock_steps, self.executor, self.host, self.kernel
-    /// - 失敗: 変えうる self.clock_steps, self.executor, self.host, self.kernel — 時刻を読んだ後で進める途中で止まる (計測器は進めた枠を閉じる)
+    /// - 変える: self.state.clock_steps, self.executor, self.host, self.kernel
+    /// - 失敗: 変えうる self.state.clock_steps, self.executor, self.host, self.kernel — 時刻を読んだ後で進める途中で止まる (計測器は進めた枠を閉じる)
     fn advance(&mut self) -> Result<(), End> {
-        self.clock_steps = self.steps;
+        self.state.clock_steps = self.state.steps;
         let now = self.host.now();
         loop {
             let open = self.enter(Frame::Kome(KomeOp::Advance));
@@ -417,19 +406,19 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 前に時計を読んでから CLOCK_STEPS 命令以上実行していれば、kome の時刻をホストの時刻まで進めて期限を全て処理した。他は何も変えない @test(sake::deadlines deadlines::splitting_deadlines_changes_no_outcome) @test(sake-bench tests::a_clean_table_keeps_every_contract)
-    /// - 変える: self.clock_steps, self.executor, self.host, self.kernel
-    /// - 失敗: 変えうる self.clock_steps, self.executor, self.host, self.kernel — 時刻を読んだ後で進める途中で止まる
+    /// - 変える: self.state.clock_steps, self.executor, self.host, self.kernel
+    /// - 失敗: 変えうる self.state.clock_steps, self.executor, self.host, self.kernel — 時刻を読んだ後で進める途中で止まる
     fn advance_when_due(&mut self) -> Result<(), End> {
-        if self.steps.saturating_sub(self.clock_steps) < CLOCK_STEPS {
+        if self.state.steps.saturating_sub(self.state.clock_steps) < CLOCK_STEPS {
             return Ok(());
         }
         self.advance()
     }
 
     /// 時刻を進めてから互換層を作る。
-    fn start(&mut self, image: Executable, program: Program<'_>) -> Result<Windows, End> {
+    fn start(&mut self, image: Executable, program: Program<'_>, options: Options) -> Result<Windows, End> {
         self.advance()?;
-        let settings = (self.options, self.leaves.shelf());
+        let settings = (options, self.leaves.shelf());
         Windows::start(&mut self.env(), image, program, settings)
     }
 
@@ -447,7 +436,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// - 順序: 毎周、出力を渡し、Effect、終端、入力の順に処理してから止める条件を見て、画面の書き換えの時刻が来ていれば描いた面を渡し、その後で実行権を貸す
     pub(crate) fn pump(&mut self, win: &mut Windows, slice: Slice) -> Result<Next, End> {
         let mut left = slice.steps;
-        if core::mem::take(&mut self.returned_idle) {
+        if core::mem::take(&mut self.state.returned_idle) {
             self.advance()?;
         }
         loop {
@@ -474,7 +463,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             if self.host.halted() {
                 return Ok(Next::Ended(End::Halted));
             }
-            if self.steps >= self.options.step_limit {
+            if self.state.steps >= self.state.step_limit {
                 return Ok(Next::Ended(End::StepLimit));
             }
             let refreshed = win.refresh(&mut self.env());
@@ -495,7 +484,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
                 None => match self.idled(slice.wait, win.next_refresh(refreshed))? {
                     Idle::Advanced => {}
                     Idle::Until { at, host } => {
-                        self.returned_idle = true;
+                        self.state.returned_idle = true;
                         return Ok(Next::Paused(Pause::Idle { until: at, host }));
                     }
                     Idle::Nothing => return Ok(Next::Ended(End::Hung)),
@@ -514,7 +503,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             self.note_input(&event);
             crate::win::user32::input::inject(win, &mut self.env(), event)?;
         }
-        while let Some((_, event)) = self.inputs.pop_front_if(|(at, _)| *at <= now) {
+        while let Some((_, event)) = self.state.inputs.pop_front_if(|(at, _)| *at <= now) {
             self.note_input(&event);
             crate::win::user32::input::inject(win, &mut self.env(), event)?;
         }
@@ -559,7 +548,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             return self.slice64(win, permit, cpu);
         }
         let mut cpu = win.cpu(thread).ok_or(End::Broken(Broken::State("実行権を得たスレッドの状態が無い")))?;
-        let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
+        let budget = permit.budget().get().min(self.state.step_limit.saturating_sub(self.state.steps));
         // ゲストの PeekMessageA が読む「列が空」の印は、タイマーの期限を過ぎていれば実行の前に消す。
         win.clock_reached(&mut self.env())?;
         win.show_clock(&mut self.env(), thread)?;
@@ -568,8 +557,8 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         if let Some(broken) = broken {
             return Err(End::Broken(Broken::Memory(broken)));
         }
-        self.steps = self.steps.saturating_add(ran.steps);
-        self.host.ran(self.drawn.with(ran.steps));
+        self.state.steps = self.state.steps.saturating_add(ran.steps);
+        self.host.ran(self.state.drawn.with(ran.steps));
         win.set_cpu(thread, cpu)?;
         let stop = match ran.exit {
             // 貸した量を使い切った。手前で止めたのは実行の手数の上限 (Options::step_limit) で、
@@ -625,10 +614,10 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 次の出来事の時刻も終端の時刻の分からない要求も無ければ、(眠るなら) 止まったと、(返すなら) 時刻無しで返す。返す指定で、時刻がまだ来ていないか時刻の分からない要求があれば、その時刻と要求の有無を返す @test(unannounced_completions_give_the_same_run_without_idle_waits)。眠る指定で時刻の分からない要求があれば、その終端か次の出来事の時刻まで待って時刻を進める @test(unannounced_completions_give_the_same_run_without_idle_waits)。他はその時刻まで眠って時刻を進める
-    /// - 変える: self.clock_steps, self.executor, self.host, self.kernel
-    /// - 失敗: 変えうる self.clock_steps, self.executor, self.host, self.kernel — 眠った後で進める途中で止まる (計測器は進めた枠を閉じる)
+    /// - 変える: self.state.clock_steps, self.executor, self.host, self.kernel
+    /// - 失敗: 変えうる self.state.clock_steps, self.executor, self.host, self.kernel — 眠った後で進める途中で止まる (計測器は進めた枠を閉じる)
     fn idle(&mut self, wait: Wait, refresh: Option<Instant>) -> Result<Idle, End> {
-        let queued = self.inputs.front().map(|(at, _)| *at);
+        let queued = self.state.inputs.front().map(|(at, _)| *at);
         let (ready, pending) = match self.host.next_ready() {
             Ready::Idle => (None, false),
             Ready::Pending => (None, true),
@@ -678,7 +667,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             && census.backings() == 0
             && census.timers() == 0
             && census.ios() == 0;
-        if !clean || !self.backings.is_empty() || !self.outgoing.is_empty() || !self.in_flight.is_empty() || win.open_handles() != 0 {
+        if !clean || !self.backings.is_empty() || !self.state.outgoing.is_empty() || !self.state.in_flight.is_empty() || win.open_handles() != 0 {
             return Err(End::Broken(Broken::Leak));
         }
         let code = win.exit_code().ok_or(End::Broken(Broken::State("終了コードの無い回収")))?;

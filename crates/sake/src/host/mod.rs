@@ -15,19 +15,36 @@ pub mod virtual_time;
 pub use self::page::{Browser, Page, PagePlace, PageView};
 pub use self::input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
-use sake_save::Save;
+use sake_save::{Input as Part, LoadError, Save, Writer};
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 
 use kome::{Duration, Instant, IoId, IoOutcome};
 
 use crate::text::{CodePoint, Wtf8};
-pub use sake_core::host::{Clock, Console, Control, Runs, StorageError, Stream, WallClock, Work};
+pub use sake_core::host::{Clock, Console, Control, Resume, Runs, StorageError, Stream, WallClock, Work};
 use crate::win::drawing::Drawing;
 
 /// ホストが開いたファイルの識別。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct FileToken(pub u64);
+
+/// 保存した側のホストの識別から、開き直したファイルの識別へ。保存を開く側が渡す ([`sake_save::read_with`])。
+#[derive(Debug, Default)]
+pub struct Reopened(pub BTreeMap<u64, FileToken>);
+
+/// 保存した側のホストの識別は、読む側のホストでは別のファイルを指すので、読むと [`Reopened`] の引いた識別になる。
+impl Save for FileToken {
+    fn save(&self, out: &mut Writer) {
+        self.0.save(out);
+    }
+
+    fn load(input: Part<'_>) -> Result<FileToken, LoadError> {
+        let token = u64::load(input)?;
+        let Reopened(files) = input.tables()?;
+        files.get(&token).copied().ok_or(LoadError::Malformed)
+    }
+}
 
 /// ファイルが無いときの扱い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -248,31 +265,42 @@ pub fn fold_unit(unit: u16) -> u16 {
 }
 
 /// 記憶域への非同期の要求。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Transfer {
     /// `offset` から最大 `len` バイト読む。
+    #[save(1)]
     Read {
         /// ファイル。
+        #[save(1)]
         file: FileToken,
         /// 位置。
+        #[save(2)]
         offset: u64,
         /// 最大のバイト数。
+        #[save(3)]
         len: u32,
     },
     /// `offset` へ `data` を書く。
+    #[save(2)]
     Write {
         /// ファイル。
+        #[save(1)]
         file: FileToken,
         /// 位置。
+        #[save(2)]
         offset: u64,
         /// 内容。
+        #[save(3)]
         data: Payload,
     },
     /// ファイルの長さを `len` にする (切り詰めるか、0 で伸ばす。SetEndOfFile)。転送量は 0。
+    #[save(3)]
     Resize {
         /// ファイル。
+        #[save(1)]
         file: FileToken,
         /// 新しい長さ。
+        #[save(2)]
         len: u64,
     },
 }
@@ -491,7 +519,8 @@ pub enum Ready {
 }
 
 /// 互換層が写して、まだホストへ知らせていない画素の数。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
+#[save(transparent)]
 pub struct Drawn(u64);
 
 impl Drawn {
@@ -526,13 +555,16 @@ impl Drawn {
 pub struct SoundStream(pub u32);
 
 /// PCM の形式。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct SoundFormat {
     /// サンプリング周波数。
+    #[save(1)]
     pub rate: u32,
     /// チャンネル数。
+    #[save(2)]
     pub channels: u16,
     /// 一サンプルの表し方。
+    #[save(3)]
     pub sample: SoundSample,
 }
 
@@ -581,8 +613,9 @@ impl SoundSample {
 }
 
 /// 流れを鳴らす速さ: 形式の周波数に掛ける、有限の正の単精度の数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SoundSpeed(u32);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(valid = |speed: &SoundSpeed| SoundSpeed::new(speed.ratio()).is_some())]
+pub struct SoundSpeed(#[save(1)] u32);
 
 impl SoundSpeed {
     /// 形式の周波数のまま。

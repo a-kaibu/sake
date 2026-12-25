@@ -15,12 +15,12 @@ use sake_meter::{Frame, KomeOp};
 impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// 要求の中身をホストへ渡す。コンソールへの出力は、その場で終える。
     pub(super) fn submit(&mut self, win: &mut Windows, io: IoId) -> Result<(), End> {
-        let outgoing = self.outgoing.remove(&io).ok_or(End::Broken(Broken::State("中身の無い要求")))?;
+        let outgoing = self.state.outgoing.remove(&io).ok_or(End::Broken(Broken::State("中身の無い要求")))?;
         match outgoing {
             Outgoing::Storage(transfer) => {
                 let now = self.host.now();
                 self.host.submit(Ticket { io, part: 0 }, transfer.clone(), now);
-                self.in_flight.insert(io, InFlight { transfer, part: 0, done: 0, data: Vec::new(), cancel: false });
+                self.state.in_flight.insert(io, InFlight { transfer, part: 0, done: 0, data: Vec::new(), cancel: false });
                 Ok(())
             }
             Outgoing::Console { stream, data } => {
@@ -44,7 +44,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     fn finished(&mut self, win: &mut Windows, finished: Finished) -> Result<(), End> {
         let Finished { ticket, outcome, data } = finished;
         // 終端させた後の通知、前の転送の通知は、ホストの重複として捨てる。
-        let Some(entry) = self.in_flight.get_mut(&ticket.io).filter(|entry| entry.part == ticket.part) else { return Ok(()) };
+        let Some(entry) = self.state.in_flight.get_mut(&ticket.io).filter(|entry| entry.part == ticket.part) else { return Ok(()) };
         let total = match outcome {
             IoOutcome::Done { transferred } => {
                 let bytes = data.get(..usize::clamped(transferred)).unwrap_or(&data);
@@ -63,7 +63,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             IoOutcome::Failed { error, transferred } => IoOutcome::Failed { error, transferred: entry.done.saturating_add(transferred) },
             IoOutcome::Cancelled { transferred } => IoOutcome::Cancelled { transferred: entry.done.saturating_add(transferred) },
         };
-        let entry = self.in_flight.remove(&ticket.io).ok_or(End::Broken(Broken::State("転送の記録が消えた")))?;
+        let entry = self.state.in_flight.remove(&ticket.io).ok_or(End::Broken(Broken::State("転送の記録が消えた")))?;
         self.settle(win, ticket.io, total, &entry.data)
     }
 

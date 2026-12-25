@@ -19,11 +19,13 @@
 use std::num::NonZeroUsize;
 
 use kome::Instant;
+use sake_save::Save;
 
 use crate::end::End;
-use crate::host::{Host, InputEvent, Output};
+use crate::host::{Host, InputEvent, Output, Resume};
 use crate::win::leaf::Leaves;
-use crate::run::{Delivery, Executor, Next, Options, Outcome, Pause, Runtime, Slice, Stopped};
+use crate::run::{Delivery, Executor, MachineFont, Next, Options, Outcome, Pause, Runtime, Slice, Stopped};
+pub use crate::run::{Unopened, Unsaved};
 use crate::win::Windows;
 
 /// 入出力の列の上限 (背圧)。
@@ -142,6 +144,37 @@ struct Inner<H: Host + 'static, X: Executor, L: Leaves> {
 impl<H: Host + 'static, X: Executor, L: Leaves> core::fmt::Debug for Session<H, X, L> {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         formatter.debug_struct("Session").field("status", &self.status()).field("flow", &self.flow).finish_non_exhaustive()
+    }
+}
+
+impl<H: Host + 'static, X: Executor, L: Leaves + Save> Session<H, X, L> {
+    /// 今の実行の全体を保存する。どこで区切った所でも保存でき、実行はそのまま続けられる。
+    ///
+    /// # Errors
+    ///
+    /// 取り出していない出力があるなど、保存できない ([`Unsaved`])。
+    ///
+    /// # 契約
+    /// - 拒む: 取り出していない出力があれば `Outputs` @test(sake::saves waiting_outputs_are_taken_first)
+    /// - 後: [`Session::open`] が同じ実行の続きにするバイト列 @test(sake::saves a_program_goes_on_in_another_host)
+    pub fn save(&mut self) -> Result<Vec<u8>, Unsaved> {
+        self.inner.runtime.save(&self.inner.win)
+    }
+}
+
+impl<H: Host + Resume + 'static, X: Executor, L: Leaves + Save + Default> Session<H, X, L> {
+    /// [`Session::save`] の保存を、ホスト `host` で続ける。ホストの記憶域には、開いていたファイルが同じ道筋にあること。`fonts` は、保存した実行に
+    /// 添えたものと同じ機械のフォント。
+    ///
+    /// # Errors
+    ///
+    /// 保存を開けない理由と、受け取ったホスト。
+    ///
+    /// # 契約
+    /// - 拒む: 保存を読めないか、フォントかファイルが足りなければ、その理由とホスト @test(sake::saves a_missing_file_or_font_refuses_the_save)
+    /// - 後: 保存したときの続きから始まる接続。続いている音と画面と HTML の部品が、初めの出力になる @test(sake::saves a_program_goes_on_in_another_host)
+    pub fn open(host: H, executor: X, saved: &[u8], fonts: &[MachineFont<'_>], flow: Flow) -> Result<Session<H, X, L>, (Unopened, H)> {
+        Runtime::open(host, executor, saved, fonts, Delivery::Hold(flow.outputs)).map(|(runtime, win)| Session { inner: Box::new(Inner { runtime, win }), flow })
     }
 }
 

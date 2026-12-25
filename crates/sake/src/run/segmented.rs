@@ -25,7 +25,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     #[flux_rs::spec(fn(&mut Self, &mut Windows, RunPermit, SegCpu, FarGate) -> Result<u64, End>)]
     pub(super) fn slice16(&mut self, win: &mut Windows, permit: RunPermit, mut cpu: SegCpu, gate: FarGate) -> Result<u64, End> {
         let thread = permit.thread();
-        let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
+        let budget = permit.budget().get().min(self.state.step_limit.saturating_sub(self.state.steps));
         let memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region).in_run(&permit);
         let mut world = World16 { memory, win };
         let ran = exec::run(&mut cpu, &mut world, Some(gate), budget);
@@ -33,8 +33,8 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             return Err(End::Broken(Broken::Memory(broken)));
         }
         let fault = world.memory.fault();
-        self.steps = self.steps.saturating_add(ran.steps);
-        self.host.ran(self.drawn.with(ran.steps));
+        self.state.steps = self.state.steps.saturating_add(ran.steps);
+        self.host.ran(self.state.drawn.with(ran.steps));
         win.set_segmented(thread, cpu)?;
         let stop = match ran.stop {
             Stopped::Budget if ran.steps >= permit.budget().get() => Stop::BudgetExhausted,

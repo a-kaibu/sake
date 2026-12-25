@@ -56,7 +56,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
                 Effect::IoSubmit { io } => self.submit(win, io)?,
                 Effect::IoCancel { io } => {
                     // コンソールへの出力は受け付けた時点で終えているので、取り消すものが無い。
-                    if let Some(entry) = self.in_flight.get_mut(&io) {
+                    if let Some(entry) = self.state.in_flight.get_mut(&io) {
                         entry.cancel = true;
                         let now = self.host.now();
                         self.host.cancel(io, now);
