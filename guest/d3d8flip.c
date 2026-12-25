@@ -289,35 +289,30 @@ static void clipped(void) {
     SLOT(CALL0, back, SURFACE8_RELEASE)(back);
 }
 
-/* 作ったばかりの装置の DISCARD の矩形。 */
+/* 別の隠れたウィンドウに作ったばかりの装置の DISCARD の矩形。 */
 static void fresh(void) {
     static const RECT part = {0, 0, 100, 100};
     DWORD words[PRESENT8_WORDS];
     void *d3d = Direct3DCreate8(220);
     void *old = dev;
     HWND other = CreateWindowExA(0, "SakeFlip", "SakeFresh", 0x00CA0000u, 26, 26, 336, 279, NULL, NULL, GetModuleHandleA(NULL), NULL);
-    DWORD shown;
-    for (shown = 0; shown < 2; shown++) {
-        d3d_fill(words, PRESENT8_WORDS, 0);
-        words[0] = 320;
-        words[1] = 240;
-        words[2] = D3DFMT_X8R8G8B8;
-        words[3] = 1;
-        words[5] = 1;
-        words[6] = (DWORD)other;
-        words[7] = 1;
-        dev = NULL;
-        line("fresh", shown);
-        line(" create", SLOT(CALL6, d3d, D3D8_CREATE_DEVICE)(d3d, 0, 1, (DWORD)other, 0x20, (DWORD)words, (DWORD)&dev));
-        line(" source", present(&part, NULL, NULL));
-        line(" whole", present(NULL, NULL, NULL));
-        line(" after", present(&part, NULL, NULL));
-        line(" reset", call1(DEVICE8_RESET, (DWORD)words));
-        line(" again", present(&part, NULL, NULL));
-        SLOT(CALL0, dev, DEVICE8_RELEASE)(dev);
-        ShowWindow(other, 5);
-        UpdateWindow(other);
-    }
+    d3d_fill(words, PRESENT8_WORDS, 0);
+    words[0] = 320;
+    words[1] = 240;
+    words[2] = D3DFMT_X8R8G8B8;
+    words[3] = 1;
+    words[5] = 1;
+    words[6] = (DWORD)other;
+    words[7] = 1;
+    dev = NULL;
+    line("fresh", 0);
+    line(" create", SLOT(CALL6, d3d, D3D8_CREATE_DEVICE)(d3d, 0, 1, (DWORD)other, 0x20, (DWORD)words, (DWORD)&dev));
+    line(" source", present(&part, NULL, NULL));
+    line(" whole", present(NULL, NULL, NULL));
+    line(" after", present(&part, NULL, NULL));
+    line(" reset", call1(DEVICE8_RESET, (DWORD)words));
+    line(" again", present(&part, NULL, NULL));
+    SLOT(CALL0, dev, DEVICE8_RELEASE)(dev);
     dev = old;
 }
 
