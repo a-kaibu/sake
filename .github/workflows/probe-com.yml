@@ -1,0 +1,50 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: comerrs
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > comerrs.exe
+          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
+          B64
+          set +e
+          timeout 60 ./comerrs.exe < /dev/null > comerrs.txt
+          echo "exit=$?"
+          sha256sum comerrs.txt
+          echo BEGIN-comerrs
+          gzip -9c comerrs.txt | base64 -w 4000
+          echo END-comerrs
