@@ -6,7 +6,7 @@
 
 use super::plane::{Format, Plane, Rect};
 use super::tint::{Key, Tint};
-use sake_raster::geom::Point;
+use crate::geom::Point;
 
 
 /// 面の中の矩形 `rect` を生の値 `raw` で塗る (DDBLT_COLORFILL)。値の形式のビットだけをそのまま画素に書く。
@@ -14,10 +14,6 @@ use sake_raster::geom::Point;
 /// # 契約
 /// - 拒む: 矩形が空か面の外にはみ出すか、バイト列が面より短ければ `None` @test(transfers_refuse_what_they_cannot_do)
 /// - 後: 矩形の中の画素だけを値の形式のビットにし、ほかのバイトを変えない @test(fills_change_only_the_rectangle)
-/// - 変える: bytes
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&mut [u8], Plane, Rect, u32) -> Option<()>)]
 pub fn fill(bytes: &mut [u8], plane: Plane, rect: Rect, raw: u32) -> Option<()> {
     if !plane.contains(rect) {
         return None;
@@ -39,12 +35,7 @@ pub fn fill(bytes: &mut [u8], plane: Plane, rect: Rect, raw: u32) -> Option<()> 
 /// 画素のまとまり (DXT のブロックか YUV の組) のバイトを、矩形 `from` から同じ大きさの矩形 `to` へ写す。
 ///
 /// # 契約
-/// - 拒む: 矩形の大きさか形式が違うか、矩形がまとまりの角に無いか面の外か、バイト列が足りなければ `None`
 /// - 後: 矩形のまとまりのバイトを写した @test(sake::guests ddblocks::the_default_host_matches_windows)
-/// - 変える: dst
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&mut [u8], Plane, Rect, &[u8], Plane, Rect) -> Option<()>)]
 pub fn copy_units(dst: &mut [u8], plane: Plane, to: Rect, src: &[u8], source: Plane, from: Rect) -> Option<()> {
     if from.size() != to.size() || plane.format() != source.format() || !plane.contains(to) || !source.contains(from) {
         return None;
@@ -96,8 +87,6 @@ pub enum Scale {
 /// - 拒む: どちらかが 0 か、`i` が転送先の大きさ以上なら `None`。[`Scale::DeviceOver`] で転送元が 1 画素なら `None` @test(transfers_refuse_what_they_cannot_do)
 /// - 後: 転送元の画素の番号 (転送元の大きさより小さい)。等倍なら `i` @kani(ddraw_scaled_pixels_stay_in_the_source) @test(transfers_repeat_pixels)
 #[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub fn scale_index(scale: Scale, from: u32, to: u32, i: u32) -> Option<u32> {
     if i >= to {
         return None;
@@ -130,11 +119,7 @@ pub fn scale_index(scale: Scale, from: u32, to: u32, i: u32) -> Option<u32> {
 /// 表示装置の写像。`late` は、境に当たった画素をいつも後にするか。
 ///
 /// # 契約
-/// - 前: `from` と `to` は 1 以上で違い、`i` は `to` より小さい
-/// - 拒む: 大きさが 0 なら `None`
 /// - 後: 転送元の画素の番号 (転送元の大きさより小さい) @kani(ddraw_scaled_pixels_stay_in_the_source) @test(sake::guests ddscale::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (届かなければ None で返す全関数)
 fn device_index(from: u32, to: u32, i: u32, late: bool) -> Option<u32> {
     let last = from.checked_sub(1)?;
     // 拡大の歩みは、端の画素から端の画素まで。
@@ -172,11 +157,8 @@ pub struct Within {
 /// 動かす幅を 4 で割った余りの数だけ、転送先の左の画素も書く。
 ///
 /// # 契約
-/// - 後: 重ならなければ違いは無い。余分な画素は 3 つまでで、8 ビットの等倍の `plain` な転送にだけある。
-///   拡大と縮小の違いは重なるときにだけある @kani(ddraw_overlaps_differ_only_when_they_share_pixels) @test(overlaps_change_only_what_windows_changes)
+/// - 後: 重ならなければ違いは無い。余分な画素は 3 つまでで、8 ビットの等倍の `plain` な転送にだけある。拡大と縮小の違いは重なるときにだけある @kani(ddraw_overlaps_differ_only_when_they_share_pixels) @test(overlaps_change_only_what_windows_changes)
 #[must_use]
-///
-/// 篩型で絞らない: 座標はどの値でも (全関数)
 pub fn within(format: Format, from: Rect, to: Rect, plain: bool) -> Within {
     const NONE: Within = Within { extra: 0, floor: false };
     if from.overlap(to).is_none() {
@@ -287,13 +269,7 @@ impl Work<'_> {
     /// `part` のうち `cut` に入る画素を書く。
     ///
     /// # 契約
-    /// - 前: `part` は転送先の面に入る
-    /// - 拒む: バイト列が面より短ければ、書けたところまで書いて `None`
     /// - 後: `cut` と `part` の両方に入る画素を、写した転送元の画素にする。キーと同じ画素とほかの画素は変えない @test(transfers_follow_the_pixel_model)
-    /// - 変える: dst
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self, &mut [u8], Plane, Rect) -> Option<()>)]
     fn region(&self, dst: &mut [u8], plane: Plane, cut: Rect) -> Option<()> {
         let Some(area) = self.part.overlap(cut) else { return Some(()) };
         let Transfer { from, to, key, mirror, within: _, means: _, tint } = self.transfer;
@@ -334,13 +310,7 @@ impl Work<'_> {
     /// 横が等倍で鏡映の無い転送の、`area` の画素を書く。
     ///
     /// # 契約
-    /// - 前: `area` は `part` に入り、横は等倍で鏡映も変換も無く、キーは [`Key::Whole`]
-    /// - 拒む: バイト列が面より短ければ、書けたところまで書いて `None`
     /// - 後: `area` の画素を、続いて並ぶ転送元の画素にする。キーと同じ画素は変えない @test(transfers_follow_the_pixel_model)
-    /// - 変える: dst
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self, &mut [u8], Plane, Rect) -> Option<()>)]
     fn straight(&self, dst: &mut [u8], plane: Plane, area: Rect) -> Option<()> {
         let count = usize::try_from(area.width()?).ok()?;
         let start = self.column(area.left)?;
@@ -365,10 +335,7 @@ impl Work<'_> {
     /// 転送先の列 `x` の、転送元の行の中のバイトの位置。
     ///
     /// # 契約
-    /// - 拒む: 列が転送先の矩形に入らなければ `None`
     /// - 後: [`Transfer::scales`] の横の写像の列の位置 @test(transfers_follow_the_pixel_model)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも (全関数)
     fn column(&self, x: i32) -> Option<usize> {
         let Transfer { from, to, mirror, .. } = self.transfer;
         let format = self.source.plane.format();
@@ -383,10 +350,7 @@ impl Work<'_> {
     /// 転送先の行 `y` へ写す転送元の行から後のバイト列。
     ///
     /// # 契約
-    /// - 拒む: 行が転送先の矩形に入らないか、バイト列が足りなければ `None`
     /// - 後: [`Transfer::scales`] の縦の写像の行から後 @test(transfers_follow_the_pixel_model)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも (全関数)
     fn line(&self, plane: Plane, y: i32) -> Option<&[u8]> {
         let Transfer { from, to, mirror, .. } = self.transfer;
         let (_, down) = self.transfer.scales(plane.format());
@@ -398,7 +362,6 @@ impl Work<'_> {
     }
 
     /// 転送先の座標 `at` から右へ `count` 個の画素のバイト列。
-    #[flux_rs::spec(fn(&Self, &mut [u8], Plane, Point<i32>, usize) -> Option<&mut [u8]>)]
     fn span<'d>(&self, dst: &'d mut [u8], plane: Plane, at: Point<i32>, count: usize) -> Option<&'d mut [u8]> {
         let first = plane.offset(distance(self.corner.x, at.x)?, distance(self.corner.y, at.y)?)?;
         let first = usize::try_from(first).ok()?;
@@ -412,13 +375,7 @@ impl Work<'_> {
     /// 行の左端を越えれば前の行の余りを読む。
     ///
     /// # 契約
-    /// - 前: 8 ビットの面の、等倍の転送
-    /// - 拒む: バイト列が面より短ければ `None`
     /// - 後: 矩形の左の [`Within::extra`] 個の画素のうち `cut` と面に入るものを、動かす前の番地のバイトにする @test(transfers_follow_the_pixel_model)
-    /// - 変える: dst
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self, &mut [u8], Plane, Rect) -> Option<()>)]
     fn trail(&self, dst: &mut [u8], plane: Plane, cut: Rect) -> Option<()> {
         let Transfer { from, to, key: _, mirror: _, within: Within { extra, floor: _ }, means: _, tint: _ } = self.transfer;
         let shifted = Rect { left: to.left.checked_sub(i32::from(extra))?, right: to.left, ..to };
@@ -443,12 +400,7 @@ impl Work<'_> {
 /// 続いて並ぶ転送元の画素 `line` を、キーと同じ画素を除いて `out` へ写す。
 ///
 /// # 契約
-/// - 拒む: 画素が 4 バイトより長ければ、書かずに `None`
 /// - 後: キーと同じ画素を除いて、同じ番号の画素を写した @test(transfers_follow_the_pixel_model)
-/// - 変える: out
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&mut [[u8; N]], &[[u8; N]], u32) -> Option<()>)]
 fn sift<const N: usize>(out: &mut [[u8; N]], line: &[[u8; N]], key: u32) -> Option<()> {
     let word = key.to_le_bytes();
     let key = word.first_chunk::<N>()?;
@@ -463,13 +415,7 @@ fn sift<const N: usize>(out: &mut [[u8; N]], line: &[[u8; N]], key: u32) -> Opti
 /// 転送元の行 `line` の `columns` の位置の画素を、順に `out` へ写す。
 ///
 /// # 契約
-/// - 前: キーは [`Key::Whole`]
-/// - 拒む: 行が足りなければ、書けたところまで書いて `None`
 /// - 後: キーと同じ画素を除いて写した @test(transfers_follow_the_pixel_model)
-/// - 変える: out
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&mut [[u8; N]], &[u8], &[usize], Option<Key>) -> Option<()>)]
 fn pick_line<const N: usize>(out: &mut [[u8; N]], line: &[u8], columns: &[usize], key: Option<Key>) -> Option<()> {
     let word = key.and_then(|key| match key {
         Key::Whole(key) => Some(key.to_le_bytes()),
@@ -488,13 +434,7 @@ fn pick_line<const N: usize>(out: &mut [[u8; N]], line: &[u8], columns: &[usize]
 /// 転送元の行 `line` の `columns` の位置の画素を、順に [`Transfer::tint`] で変えて `out` へ書く。
 ///
 /// # 契約
-/// - 前: 転送元の画素は `N` バイト、転送先は `M` バイト
-/// - 拒む: 行が足りなければ、書けたところまで書いて `None`
 /// - 後: キーの当たる画素を除いて、変えた画素を書いた @test(sake::guests ddcross::the_default_host_matches_windows) @test(sake::guests ddscale::the_default_host_matches_windows)
-/// - 変える: out
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&mut [[u8; M]], &[u8], &[usize], Transfer) -> Option<()>)]
 fn dye<const N: usize, const M: usize>(out: &mut [[u8; M]], line: &[u8], columns: &[usize], transfer: Transfer) -> Option<()> {
     for (cell, column) in out.iter_mut().zip(columns) {
         let texel = line.get(*column..)?.first_chunk::<N>()?;
@@ -519,10 +459,6 @@ fn dye<const N: usize, const M: usize>(out: &mut [[u8; M]], line: &[u8], columns
 /// # 契約
 /// - 拒む: 変換も無いのに画素のバイト数が違う、転送元の矩形が面の外、転送先の矩形が空なら何も書かずに `None`。バイト列が面より短ければ、書けたところまで書いて `None` @test(a_part_of_a_transfer_matches_the_whole)
 /// - 後: 面の各画素のうち転送先の矩形 (と [`Within::extra`] の画素) に入るものは、矩形の全体へ写したときと同じ画素。色のキーと同じ画素、クリップの矩形の外、転送先の矩形の外は変えない @test(a_part_of_a_transfer_matches_the_whole) @test(transfers_follow_the_pixel_model)
-/// - 変える: dst
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&mut [u8], Plane, Point<i32>, Source, Transfer, Option<&[Rect]>) -> Option<()>)]
 pub fn stretch(dst: &mut [u8], plane: Plane, corner: Point<i32>, source: Source<'_>, transfer: Transfer, clip: Option<&[Rect]>) -> Option<()> {
     let Transfer { from, to, key: _, mirror: _, within: _, means: _, tint } = transfer;
     if tint.is_none() && plane.format().bytes() != source.plane.format().bytes() || !source.plane.contains(from) {
@@ -555,8 +491,6 @@ pub fn stretch(dst: &mut [u8], plane: Plane, corner: Point<i32>, source: Source<
 /// # 契約
 /// - 拒む: `to` が `from` より小さければ `None` @kani(ddraw_distances_cover_every_coordinate)
 /// - 後: `to` - `from` (32 ビットの全ての座標の組で正しい) @kani(ddraw_distances_cover_every_coordinate)
-///
-/// 篩型で絞らない: 座標はどの値でも (届かなければ None で返す全関数)
 pub(super) const fn distance(from: i32, to: i32) -> Option<u32> {
     if to < from { None } else { Some(to.abs_diff(from)) }
 }
@@ -564,12 +498,7 @@ pub(super) const fn distance(from: i32, to: i32) -> Option<u32> {
 /// 矩形の中の 32 ビットの画素の上の 8 ビットを 0 にする。
 ///
 /// # 契約
-/// - 拒む: 矩形が面の外か、バイト列が足りなければ `None`
 /// - 後: 矩形の中の画素の上の 8 ビットは 0。色と、矩形の外は変えない @test(high_bits_are_cleared_only_in_the_rectangle)
-/// - 変える: bytes
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&mut [u8], Plane, Rect) -> Option<()>)]
 pub fn clear_high_bits(bytes: &mut [u8], plane: Plane, rect: Rect) -> Option<()> {
     if !plane.contains(rect) {
         return None;

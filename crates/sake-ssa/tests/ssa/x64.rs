@@ -12,14 +12,14 @@ use sake_ssa::ir::Stop;
 use sake_ssa::lift::Reach;
 use sake_ssa::x64::Block;
 use sake_ssa::Rounding;
-use sake_ssa::x64::lift::{lift, reach};
+use sake_ssa::x64::lift::{lift, outline, reach};
 use sake_x64::{Cpu, Reg, XmmReg};
 use sake_x64::exec::fetch_decode;
 use sake_x64::inst::sse::{Binary, Sse};
 use sake_x64::inst::Op;
 
 use super::harness::{kind, length};
-use super::wide::{edges, number, random_blocks_simplify, sweep};
+use super::wide::{edges, number, outlines_agree, random_blocks_simplify, sweep};
 
 /// 番地 `start` からの、多くて `limit` 個の命令のブロック。
 fn block(ram: &mut Flat, start: u64, limit: BlockLimit) -> Block {
@@ -219,6 +219,12 @@ fn exact_x64_floats_match_the_reference_at_the_edges() {
     }
     assert!(inside > 100_000 && left > 50_000, "{inside} {left}");
     assert_eq!(lost, 0, "誤差が無いのに抜けた");
+}
+
+/// 解読だけで求めた外形は、持ち上げたブロックと合う。
+#[test]
+fn an_x64_outline_agrees_with_the_lifted_block() {
+    outlines_agree(lift, outline);
 }
 
 /// 無作為な命令の列のブロックで、簡約の前後は全ての入口の状態で同値である。

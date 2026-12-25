@@ -4,9 +4,12 @@
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::modes::get_display_mode_list;
+use crate::d3d11::device::{get_frame_latency, get_thread_priority, set_frame_latency, set_thread_priority, trim};
+use crate::d3d11::resource::{get_usage, set_eviction_priority, write_eviction_priority};
+use crate::d3d11::surface::{describe_surface, get_resource, map_surface, unmap_surface};
 use super::adapter::{enum_adapters, enum_outputs, get_adapter, get_desc, get_desc1, output_desc};
 use super::object::{add_ref, drop_reference, get_owner, get_parent, query_interface};
-use super::private::{get_private_data, set_private_data};
+use super::private::{get_private_data, set_private_data, set_private_data_interface};
 use super::swap::{chain_desc, chain_desc1, chain_full_desc, chain_window, create_swap_chain_for_hwnd, get_buffer, get_containing_output, get_frame_statistics, get_fullscreen_state, get_last_present_count, get_window_association, is_windowed_stereo_enabled, make_window_association, present, resize_buffers, resize_target, set_fullscreen_state};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
@@ -20,7 +23,7 @@ pub static IDXGIFACTORY2: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIFactory2::AddRef", add_ref)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::Release", drop_reference)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::SetPrivateData", set_private_data)),
-        Slot::Missing("IDXGIFactory2::SetPrivateDataInterface"),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::GetPrivateData", get_private_data)),
         Slot::Missing("IDXGIFactory2::GetParent"),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::EnumAdapters", enum_adapters)),
@@ -53,7 +56,7 @@ pub static IDXGIADAPTER2: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::AddRef", add_ref)),
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::Release", drop_reference)),
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::SetPrivateData", set_private_data)),
-        Slot::Missing("IDXGIAdapter2::SetPrivateDataInterface"),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter2::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetPrivateData", get_private_data)),
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::EnumOutputs", enum_outputs)),
@@ -73,7 +76,7 @@ pub static IDXGIOUTPUT: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIOutput::AddRef", add_ref)),
         Slot::Api(api!(Dxgi, "IDXGIOutput::Release", drop_reference)),
         Slot::Api(api!(Dxgi, "IDXGIOutput::SetPrivateData", set_private_data)),
-        Slot::Missing("IDXGIOutput::SetPrivateDataInterface"),
+        Slot::Api(api!(Dxgi, "IDXGIOutput::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(Dxgi, "IDXGIOutput::GetPrivateData", get_private_data)),
         Slot::Api(api!(Dxgi, "IDXGIOutput::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGIOutput::GetDesc", output_desc)),
@@ -100,7 +103,7 @@ pub static IDXGISWAPCHAIN3: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::AddRef", add_ref)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::Release", drop_reference)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::SetPrivateData", set_private_data)),
-        Slot::Missing("IDXGISwapChain3::SetPrivateDataInterface"),
+        Slot::Api(api!(Dxgi, "IDXGISwapChain3::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetPrivateData", get_private_data)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetDevice", get_owner)),
@@ -148,20 +151,20 @@ pub static IDXGIDEVICE3: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIDevice3::AddRef", add_ref)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::Release", drop_reference)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::SetPrivateData", set_private_data)),
-        Slot::Missing("IDXGIDevice3::SetPrivateDataInterface"),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::GetPrivateData", get_private_data)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::GetAdapter", get_adapter)),
         Slot::Missing("IDXGIDevice3::CreateSurface"),
         Slot::Missing("IDXGIDevice3::QueryResourceResidency"),
-        Slot::Missing("IDXGIDevice3::SetGPUThreadPriority"),
-        Slot::Missing("IDXGIDevice3::GetGPUThreadPriority"),
-        Slot::Missing("IDXGIDevice3::SetMaximumFrameLatency"),
-        Slot::Missing("IDXGIDevice3::GetMaximumFrameLatency"),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::SetGPUThreadPriority", set_thread_priority)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::GetGPUThreadPriority", get_thread_priority)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::SetMaximumFrameLatency", set_frame_latency)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::GetMaximumFrameLatency", get_frame_latency)),
         Slot::Missing("IDXGIDevice3::OfferResources"),
         Slot::Missing("IDXGIDevice3::ReclaimResources"),
         Slot::Missing("IDXGIDevice3::EnqueueSetEvent"),
-        Slot::Missing("IDXGIDevice3::Trim"),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::Trim", trim)),
     ],
 };
 
@@ -174,14 +177,14 @@ pub static IDXGIRESOURCE1: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIResource1::AddRef", add_ref)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::Release", drop_reference)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::SetPrivateData", set_private_data)),
-        Slot::Missing("IDXGIResource1::SetPrivateDataInterface"),
+        Slot::Api(api!(Dxgi, "IDXGIResource1::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetPrivateData", get_private_data)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetDevice", get_owner)),
         Slot::Missing("IDXGIResource1::GetSharedHandle"),
-        Slot::Missing("IDXGIResource1::GetUsage"),
-        Slot::Missing("IDXGIResource1::SetEvictionPriority"),
-        Slot::Missing("IDXGIResource1::GetEvictionPriority"),
+        Slot::Api(api!(Dxgi, "IDXGIResource1::GetUsage", get_usage)),
+        Slot::Api(api!(Dxgi, "IDXGIResource1::SetEvictionPriority", set_eviction_priority)),
+        Slot::Api(api!(Dxgi, "IDXGIResource1::GetEvictionPriority", write_eviction_priority)),
         Slot::Missing("IDXGIResource1::CreateSubresourceSurface"),
         Slot::Missing("IDXGIResource1::CreateSharedHandle"),
     ],
@@ -196,16 +199,16 @@ pub static IDXGISURFACE2: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGISurface2::AddRef", add_ref)),
         Slot::Api(api!(Dxgi, "IDXGISurface2::Release", drop_reference)),
         Slot::Api(api!(Dxgi, "IDXGISurface2::SetPrivateData", set_private_data)),
-        Slot::Missing("IDXGISurface2::SetPrivateDataInterface"),
+        Slot::Api(api!(Dxgi, "IDXGISurface2::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(Dxgi, "IDXGISurface2::GetPrivateData", get_private_data)),
         Slot::Api(api!(Dxgi, "IDXGISurface2::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGISurface2::GetDevice", get_owner)),
-        Slot::Missing("IDXGISurface2::GetDesc"),
-        Slot::Missing("IDXGISurface2::Map"),
-        Slot::Missing("IDXGISurface2::Unmap"),
+        Slot::Api(api!(Dxgi, "IDXGISurface2::GetDesc", describe_surface)),
+        Slot::Api(api!(Dxgi, "IDXGISurface2::Map", map_surface)),
+        Slot::Api(api!(Dxgi, "IDXGISurface2::Unmap", unmap_surface)),
         Slot::Missing("IDXGISurface2::GetDC"),
         Slot::Missing("IDXGISurface2::ReleaseDC"),
-        Slot::Missing("IDXGISurface2::GetResource"),
+        Slot::Api(api!(Dxgi, "IDXGISurface2::GetResource", get_resource)),
     ],
 };
 
