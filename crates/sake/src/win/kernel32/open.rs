@@ -29,7 +29,8 @@ use crate::win::kernel32::{Kernel32, notify};
 use crate::win::kernel32::stat::file_time;
 
 /// ファイルを開く関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
+    api!(Kernel32, "CreateFile2", create_file_2),
     api!(Kernel32, "CreateFileA", create_file_a),
     api!(Kernel32, "CreateFileW", create_file_w),
 ];
@@ -86,6 +87,21 @@ const fn disposition(value: u32) -> Option<(Create, bool)> {
         TRUNCATE_EXISTING => Some((Create::Never, true)),
         _ => None,
     }
+}
+
+/// `CreateFile2(名前, 権利, 共有, 開き方, 余分の引数)`。余分の引数 (CREATEFILE2_EXTENDED_PARAMETERS、NULL なら無し) の属性と旗を
+/// 一つにし、CreateFileW と同じに開く。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, AccessMask, Flags, Number, Va)) -> Result<Reply, End>)]
+fn create_file_2(ctx: &mut Ctx<'_, '_, Kernel32>, (name, access, share, how, extended): (Va, AccessMask, Flags, Number, Va)) -> Result<Reply, End> {
+    let [_size, attributes, flags, _quality, security, template] = if extended.get() == 0 {
+        [0; 6]
+    } else {
+        match ctx.read_or_raise::<[u32; 6]>(extended)? {
+            Ok(words) => words,
+            Err(reply) => return Ok(reply),
+        }
+    };
+    create_file(ctx, "CreateFile2", Chars::Wide, (name, access, share, Va::new(security), how, Flags(attributes | flags), Handle(template)))
 }
 
 /// `create_file` の答え (名前は既定の ANSI コードページ)。
