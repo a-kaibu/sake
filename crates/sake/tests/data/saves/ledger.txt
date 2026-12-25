@@ -2106,7 +2106,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1 `sake_gdi32::Lent`, },
 >;
 `sake_d3d9::d3d9::image::Image` = {
-  1 `sake_d3d9::d3d9::image::Shape`,
+  1 `sake_d3d9_core::d3d9::surface::Shape`,
   2 `sake_d3d9::d3d9::image::Pixels`,
   3 `sake_d3d9::d3d9::image::Hold`,
   4 { 1? packed u8, },
@@ -2117,13 +2117,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 `sake_raster::drawing::Painted`, },
   3 { 1 array 2 packed u32, },
 >;
-`sake_d3d9::d3d9::image::Shape` = {
-  1 u32,
-  2 u32,
-  3 u32,
-  4 u32,
-  5 u32,
-};
 `sake_d3d9::d3d9::object::Buffer` = {
   1 u32,
   2 u32,
@@ -2283,6 +2276,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u32, },
   2 { 1 packed u32, },
 >;
+`sake_d3d9_core::d3d9::surface::Shape` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
+};
 `sake_ddraw::ddraw::Backing` = {
   1 u32,
   2 u32,
