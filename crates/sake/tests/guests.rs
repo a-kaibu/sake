@@ -10,6 +10,9 @@ mod behaviors;
 #[path = "common/directshow.rs"]
 mod directshow;
 #[cfg(test)]
+#[path = "common/machine_fonts.rs"]
+mod machine_fonts;
+#[cfg(test)]
 #[path = "common/listed.rs"]
 mod listed;
 #[cfg(test)]

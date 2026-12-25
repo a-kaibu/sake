@@ -244,6 +244,8 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - GetCharABCWidths の仲間の前後の隙間は、字をどう描くかで変わる。画素の列に、白黒は真ん中の 1 点、灰色 (ANTIALIASED_QUALITY) は 4 つに分けた真ん中、ClearType は 6 つに分けた真ん中の、どれかが輪郭に入れば数える。
 - 灰色と ClearType は、選んでいる面が 16 ビット以上のときだけ。浅い面では白黒になる。
 - ただし ClearType の品質のフォントは、深い面で一度使うと、浅い面へ替えても他のフォントを選ぶまで ClearType のまま。同じフォントを選び直しても残る。灰色のフォントは残らない。
+- ASCII だけの GetTextExtentPoint32W は、幅を一度読んだ後は、プロセスの中に覚えた幅で答えて最後のエラーを変えずにフォントを使わない回と、フォントを使って最後のエラーを 0 にする回がある。同じ exe を 30 回ずつ動かした 3 組 (2026-12-25) では、どの組も初めの 1 回だけがフォントを使い、ClearType が残るかは最後のエラーが 0 になるかと全ての回で一致した。DIB のハンドルの最上位のビットには依らない。sake はいつもフォントを使う。golden では、二度目からの寸法は ASCII でない字で読む (30 回とも同じ答え)。
+- MS PGothic と MS Gothic (文字集合 128、高さ 26) を 32 ビットの面で使ってから 1 ビットの既定の面へ戻し、前後の隙間を読んだ (guest/textfade.golden、30 回とも同じ答え、2026-12-25)。GetCharWidth32W・GetCharABCWidthsW・GetGlyphIndicesW は、プロセスの中で初めて使う仮名と漢字でも ClearType が残る。GetTextExtentPoint32W・GetTextExtentExPointW・ExtTextOutW は、U+00B1・U+0391・U+0410・U+2026 などでは残る。U+3001・U+3042・U+30A2・U+4E9C・U+FF21・U+FF71 が混じると、ExtTextOutW では残らず、二つの寸法の関数では、同じ字を他の関数で前に使っていなければ残らないことがあり、使っていれば残る。sake は U+2026 を超える字を描くか寸法を読んだ後の、浅い面の前後の隙間を `UnsettledSmoothing` で断る (送り幅は変わらないので答える)。登録したフォントは、自分の持つ仮名でも残る (guest/textkeep.golden)。
 - 埋め込みのビットマップのある大きさでは、ビットマップの無い字を白黒の列で測る。
 
 ## 文字の幅と文字列の寸法と、フォントの表 (guest/textwide.golden・textspan.golden・texttable.golden、CI の Windows、2026-12-22)

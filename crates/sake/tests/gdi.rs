@@ -5,7 +5,12 @@
 //!   色で往復する、最も近い色は全ての色より遠くない、三項の ROP は名前のある ROP の式と同じ。
 
 #[cfg(test)]
+#[path = "common/machine_fonts.rs"]
+mod machine_fonts;
+
+#[cfg(test)]
 mod gdi {
+    use super::machine_fonts::with_machine_fonts;
     use proptest::prelude::*;
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
@@ -76,6 +81,24 @@ mod gdi {
         let expected = End::Unsupported(Unsupported::Api { api: "TextOutA", case: Gdi32Case::DrawNonMemoryFont.into() });
         let actual = [memory, screen].map(|dc| call(Dll::Gdi32, "TextOutA", &[dc, 3, 2, 0, 0]));
         assert!(actual.iter().all(|result| result.as_ref().err() == Some(&expected)), "{actual:?}");
+    }
+
+    /// 機械の書体を深い面で使った跡は、実機と同じに浅い面に残る。仮名を描いた後の跡は実機でも前の使い方で変わるので、
+    /// 送り幅は答え、前後の隙間だけを断る。
+    #[test]
+    fn machine_font_traces_match_windows_until_kana_is_drawn() {
+        use sake::end::Unsupported;
+        use sake::run::{CodePage, Program};
+        use sake::win::cases::Gdi32Case;
+        use sake_testkit::{TEXTFADE, TEXTFADE_GOLDEN};
+
+        let mut host = FakeHost::new(Behavior::default());
+        let options = Options { code_page: CodePage::Western, ..Options::default() };
+        let outcome = with_machine_fonts(|fonts| Ok(host.run(Program::from(TEXTFADE).with_fonts(fonts), options))).unwrap();
+        assert_eq!(outcome.end, End::Unsupported(Unsupported::Api { api: "GetCharABCWidthsW", case: Gdi32Case::UnsettledSmoothing.into() }));
+        let stdout = host.stdout();
+        assert!(stdout.ends_with(b"\r\nt 12289: 16 |"), "{}", String::from_utf8_lossy(stdout));
+        assert!(TEXTFADE_GOLDEN.starts_with(stdout));
     }
 
     /// kikizake GDI.ROP3.TRUTH / NOSRC。全 256 番号で 8 通りの入力を各ビットに並べる。

@@ -368,7 +368,7 @@ fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
     }
     let bytes = read_text(ctx, API, text.get(), len.0)?;
     if !bytes.is_empty() {
-        ctx.dll_mut().font_used(dc.0);
+        ctx.dll_mut().text_used(dc.0, smooth::bytes_trace(&bytes));
     }
     let (width, height) = text_extent(ctx.dll(), API, dc.0, &bytes)?;
     let height = if len.0 == 0 { 0 } else { height };
@@ -487,7 +487,7 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
     }
     let text = read_text(ctx, API, text.get(), len.0)?;
     if !text.is_empty() {
-        ctx.dll_mut().font_used(dc.0);
+        ctx.dll_mut().text_used(dc.0, smooth::bytes_trace(&text));
     }
     let endless = maxwidth.0 < 0 && raster_of(ctx.dll(), dc.0).is_some_and(raster::Raster::is_western_system);
     let cumulative = fit.get() != 0 || partial.get() != 0;

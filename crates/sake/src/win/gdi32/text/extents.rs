@@ -3,6 +3,7 @@
 //! 規則は CI の Windows で、メモリのフォントと MS ゴシックの三つの面を測った (guest/textspan.golden、docs/measured/gdi32.md)。
 
 use crate::win::args::{DataLength, Extent, Hdc};
+use super::smooth::text_trace;
 use super::widths::{Fonted, fonted, is_no_dc};
 use super::{draw, metrics, wire, written_true};
 use crate::end::End;
@@ -146,7 +147,7 @@ fn spanned(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, text, len, out]: 
             (false, _) => ctx.fail(WinError::INVALID_HANDLE, 0),
         };
     }
-    ctx.dll_mut().font_used(dc);
+    ctx.dll_mut().text_used(dc, text_trace(&units));
     let found = measured(ctx, api, dc, &units)?;
     let width = found.ends.last().copied().unwrap_or(0);
     let reply = written_true(ctx, api, out, &wire::size_bytes(width, found.height))?;
@@ -209,7 +210,7 @@ fn get_text_extent_ex_point_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, most, 
     if is_no_dc(ctx.dll(), dc.0) {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    ctx.dll_mut().font_used(dc.0);
+    ctx.dll_mut().text_used(dc.0, text_trace(&units));
     let found = measured(ctx, API, dc.0, &units)?;
     let most = most.0;
     if fit.get() != 0 && most < 0 && !found.endless {

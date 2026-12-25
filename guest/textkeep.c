@@ -4,7 +4,8 @@
  * 手順の一文字ずつが一つの操作: `m` は測る、`1` `4` `8` `6` `2` `3` は 1・4・8・16・24・32 ビットの面を選ぶ、`0` は始めの面に戻す、
  * `r` は書体を外して選び直す、`R` は同じ書体をもう一度選ぶ、`o` は他の DC で測る、`e` は文字列の寸法を読む、`t` は一文字描く、
  * `s` は状態を積む、`p` は積んだ状態に戻す、`n` は同じ形の新しい書体を選ぶ、`N` は同じ形の他の書体を選ぶ (元の書体は消さない)。
- * 他の大文字は書体を読む関数を一つ呼ぶ (`used` を見よ)。
+ * 他の大文字は書体を読む関数を一つ呼ぶ (`used` を見よ)。`E` は ASCII でない字の寸法を読む。`e` の ASCII の字は、幅を一度読んだ後は
+ * プロセスの中に覚えた幅で答える回と書体を使って測る回があり、使った跡が走るたびに変わるので、二度目からは `E` で読む (docs/measured/gdi32.md)。
  */
 #include "textout.h"
 #include "number.h"
@@ -64,8 +65,10 @@ static HGDIOBJ made(const struct tried *font) {
 }
 
 /* 書体を読む関数を一つ呼ぶ。答えは他のゲストが読む。 */
-static void used(char what) {
+static void used(char what, const struct tried *font) {
     static const WCHAR letter[] = {'A', 0};
+    /* 登録した書体の持つ ASCII でない字は仮名、機械の書体はギリシャ文字で読む。 */
+    const WCHAR beyond[] = {font->face[0] == 'M' ? 0x391 : 0x3042, 0};
     static const DWORD identity[] = {0x10000, 0, 0, 0x10000};
     static DWORD room[256];
     WORD glyph = 36;
@@ -82,6 +85,9 @@ static void used(char what) {
         break;
     case 'D':
         GetOutlineTextMetricsA(dc, sizeof room, room);
+        break;
+    case 'E':
+        GetTextExtentPoint32W(dc, beyond, 1, room);
         break;
     case 'F':
         GetCharWidth32W(dc, 'A', 'A', room);
@@ -157,7 +163,7 @@ static void step(char what, const struct tried *font, HGDIOBJ *held, HGDIOBJ sto
         }
     }
     if (what >= 'A' && what <= 'Z' && what != 'R' && what != 'N') {
-        used(what);
+        used(what, font);
         return;
     }
     switch (what) {
@@ -215,7 +221,7 @@ static void tried(const struct tried *font) {
         "m", "1m", "4m", "8m", "6m", "2m", "3m", "1m0m", "8m0m", "4m1m8m", "30m", "3e0m", "3t0m", "3m0m", "3m0m0m", "3m0rm", "3m0Rm", "3m0nm", "3mo", "3mom", "3m0mom", "m3m1m", "m3mr1m", "m3om", "3m1m", "3m1rm", "3m8rm", "3m4rm", "s3mpm", "3ms0mpm", "3m0smpm",
         "sN3mpm", "3msNp0m", "3msN0mpm",
         "3A0m", "3B0m", "3C0m", "3D0m", "3F0m", "3G0m", "3H0m", "3I0m", "3J0m", "3K0m", "3L0m", "3M0m", "3O0m", "3P0m", "3Q0m", "3S0m", "3T0m", "3U0m", "3V0m", "3W0m", "3X0m", "3Y0m", "3Z0m",
-        "e3e0m", "F3F0m", "e3Q0m", "Q3Q0m", "V3V0m", "e3L0m", "L3L0m", "C3C0m", "e3t0m", "t3t0m", "m3e0m",
+        "3E0m", "E3E0m", "F3F0m", "e3Q0m", "Q3Q0m", "V3V0m", "e3L0m", "L3L0m", "C3C0m", "e3t0m", "t3t0m", "m3E0m",
     };
     DWORD i;
     int k;

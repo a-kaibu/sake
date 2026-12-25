@@ -7170,6 +7170,16 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "textfade"
+about = "機械の書体を深い面で使った跡が、使い方と字のどの組で浅い面に残るかを読むゲスト (`guest/textfade.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+own = true
+measured_only = true
+tests = "gdi"
+
+[[guest]]
 name = "defdraw"
 about = "既定の 1x1 のビットマップを選んだままの DC へ描く関数の答えと、後の画素と現在の位置を読むゲスト (`guest/defdraw.c`)。"
 golden = true

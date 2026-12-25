@@ -25,6 +25,7 @@ use super::extents::read_units;
 use super::ttf::{self, Ttf};
 use super::widths::is_no_dc;
 use super::raster::raster_of;
+use super::smooth::{Trace, bytes_trace, text_trace};
 use super::{memfont_of, sysfont_of, system, system_codes, system_error};
 use self::ext::{ext_text_out_a, ext_text_out_w};
 use self::laid::{Laid, Marks, Pace, arranged, memory_line, raster_line};
@@ -124,6 +125,18 @@ impl Text {
         match self {
             Text::Ansi(bytes) => bytes.is_empty(),
             Text::Wide(units) | Text::Glyphs(units) => units.is_empty(),
+        }
+    }
+
+    /// 機械のフォントで描くと残る跡。
+    ///
+    /// # 契約
+    /// - 後: 文字は [`text_trace`]、バイトは [`bytes_trace`]。グリフの番号は文字が分からないので [`Trace::Unsettled`] @test(sake::guests textkeep::the_default_host_matches_windows)
+    fn trace(&self) -> Trace {
+        match self {
+            Text::Ansi(bytes) => bytes_trace(bytes),
+            Text::Wide(units) => text_trace(units),
+            Text::Glyphs(_) => Trace::Unsettled,
         }
     }
 }
@@ -276,7 +289,7 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
     let depth = target.pixels.layout().depth();
     let Laid { end, height, ascent, back, marks } = laid(ctx.dll(), api, dc_handle, text, (attributes.extra, &opts.pace), depth, Smoothing::Font)?;
     if !text.is_empty() {
-        ctx.dll_mut().font_used(dc_handle);
+        ctx.dll_mut().text_used(dc_handle, text.trace());
     }
     let align = attributes.align;
 

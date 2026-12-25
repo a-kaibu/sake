@@ -27,7 +27,7 @@ pub(super) fn pass(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text:
     let moves = attributes.align & 1 != 0;
     let end = if moves { end_of(ctx.dll(), api, dc, text, (attributes.extra, pace), ctx.core().code_page)? } else { (0, 0) };
     if !text.is_empty() {
-        ctx.dll_mut().font_used(dc);
+        ctx.dll_mut().text_used(dc, text.trace());
     }
     if moves {
         let [x, line] = attributes.position.map(i64::from);

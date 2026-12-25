@@ -150,6 +150,7 @@ cases! {
         TooWide = "大きすぎる幅",
         PositionOutOfRange = "32 ビットに収まらない現在の位置",
         TopDownScanLines = "高さが負の画像の一部の走査線の転送",
+        UnsettledSmoothing = "ClearType の機械のフォントで仮名や漢字を描くか寸法を読んだ後に、浅い面へ替えて読む前後の隙間 (Windows の答えが前の使い方で変わる)",
         WindowAlpha = "ウィンドウの画素ごとのアルファ",
         GradientIndexBeyond = "二つ以上の要素の中の、頂点の数を超える番号",
         TriangleMesh = "三角形の要素",

@@ -9,7 +9,7 @@ use super::strike::StrikeError;
 use super::system::{self, Sized, SystemError, SHIFTJIS_CHARSET};
 use super::ttf::{self, Ttf};
 use super::metrics::MemfontError;
-use super::smooth::Smooth;
+use super::smooth::{Smooth, Unsmooth};
 use super::{cleartype, default_font, memfont_error, memfont_of, metrics, own_face_of, system_error, truetype, written_true};
 use crate::end::End;
 use crate::guest::Va;
@@ -300,6 +300,22 @@ impl Fonted<'_> {
     }
 }
 
+/// DC `dc` のフォントで `shape` の値を測るときの、字の作り方。
+///
+/// # 契約
+/// - 拒む: [`Gdi::smooth_of`] の決まらないものなら `End`。ただし送り幅は字の作り方で変わらないので、[`Unsmooth::Unsettled`] でも断らない
+/// - 後: 今の字の作り方 @test(sake::gdi gdi::machine_font_traces_match_windows_until_kana_is_drawn) @test(sake::guests textkeep::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+fn smooth_for(gdi: &Gdi, api: &'static str, dc: u32, shape: Shape) -> Result<Smooth, End> {
+    match (gdi.smooth_of(dc), shape) {
+        (Ok(smooth), _) => Ok(smooth),
+        (Err(Unsmooth::Unsettled), Shape::Whole | Shape::Sixteenth) => Ok(Smooth::Bilevel),
+        (Err(Unsmooth::Unsettled), Shape::Sides | Shape::FloatSides) => Err(unsupported(api, Gdi32Case::UnsettledSmoothing)),
+        (Err(Unsmooth::Unmeasured), _) => Err(unsupported(api, Gdi32Case::UnmeasuredWideFont)),
+    }
+}
+
 /// 点の文字のフォントの番号 `code` の字の値。
 ///
 /// # 契約
@@ -481,7 +497,7 @@ fn ranged(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, first, last, out]:
     if !taken {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let smooth = ctx.dll().smooth_of(dc).ok_or(unsupported(api, Gdi32Case::UnmeasuredWideFont))?;
+    let smooth = smooth_for(ctx.dll(), api, dc, shape)?;
     let mut bytes = Vec::new();
     for code in first..=last {
         let values = font.char_values(api, code, reading, (shape, smooth), code_page)?;
@@ -545,7 +561,7 @@ fn listed(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, first, count, list
         }
     }
     let font = fonted(ctx, api, dc)?;
-    let smooth = ctx.dll().smooth_of(dc).ok_or(unsupported(api, Gdi32Case::UnmeasuredWideFont))?;
+    let smooth = smooth_for(ctx.dll(), api, dc, shape)?;
     let mut bytes = Vec::new();
     for glyph in glyphs {
         let values = font.glyph_values(api, glyph, (shape, smooth))?;

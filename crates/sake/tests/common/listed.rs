@@ -11,7 +11,7 @@ pub fn steps_matching_windows(index: usize, behavior: sake_host_fake::Behavior) 
     let guest = sake_testkit::GUESTS.get(index).ok_or("一覧に無いゲスト")?;
     let golden = guest.golden.ok_or("golden が無い")?;
     let name = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
-    with_machine_fonts(|fonts| {
+    super::machine_fonts::with_machine_fonts(|fonts| {
         let line = sake::run::join_arguments(&guest.arguments.iter().map(|&argument| argument.to_owned()).collect::<Vec<_>>());
         let arguments = sake::run::Arguments::new(&line).ok_or("コマンド行の引数")?;
         let stdin = guest.stdin.map_or(sake::run::Stdin::Nul, |text| sake::run::Stdin::Pipe(text.as_bytes()));
@@ -21,13 +21,6 @@ pub fn steps_matching_windows(index: usize, behavior: sake_host_fake::Behavior) 
         let code_page = if guest.codepage == 932 { sake::run::CodePage::Japanese } else { sake::run::CodePage::Western };
         super::scenario::steps_matching_windows(program, (golden, code_page), guest.stderr.unwrap_or_default(), guest.exit, behavior, &beside)
     })
-}
-
-/// 機械のフォント (Windows 実機の C:\Windows\Fonts と同じファイル、[`sake_testkit::machine_fonts`]) を渡して `run` を動かす。
-pub fn with_machine_fonts<T>(run: impl FnOnce(&[sake::run::MachineFont<'_>]) -> Result<T, String>) -> Result<T, String> {
-    let files = sake_testkit::machine_fonts()?;
-    let fonts: Vec<sake::run::MachineFont<'_>> = files.iter().map(|(name, bytes)| sake::run::MachineFont { name, bytes }).collect();
-    run(&fonts)
 }
 
 /// 一覧の `name` のゲストを、CI の Windows 実機と同じ実行ファイルの名前と機械のフォントと既定の ANSI コードページ 932 で動かし、日本語版
@@ -48,7 +41,7 @@ fn japanese(name: &str, compare: impl Fn(sake::run::Program<'_>, sake_testkit::J
     let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == name).ok_or("一覧に無いゲスト")?;
     let (_, golden) = sake_testkit::JAPANESE_GOLDENS.iter().find(|(guest, _)| *guest == name).ok_or("ja-golden が無い")?;
     let file = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
-    with_machine_fonts(|fonts| compare(sake::run::Program::exe(guest.exe).named(file).with_fonts(fonts), *golden, guest))
+    super::machine_fonts::with_machine_fonts(|fonts| compare(sake::run::Program::exe(guest.exe).named(file).with_fonts(fonts), *golden, guest))
 }
 
 /// 振る舞いの性質試験 (8 回動かす) を作るゲストの、一回の命令の数の上限。参照実行器は一命令に 0.2 マイクロ秒ほどかかり、
@@ -91,7 +84,7 @@ fn the_supplied_fonts_are_the_installed_families() {
     let golden = include_str!("../../../../guest/gdiplist.ja-golden");
     let listed = |text: &str| text.lines().filter(|line| line.starts_with("family ")).map(str::to_owned).collect::<Vec<_>>();
     let families = ["Meiryo", "Meiryo UI", "MS Gothic", "MS PGothic", "MS UI Gothic"].map(|name| name.bytes().fold(String::from("family "), |line, byte| format!("{line}00{byte:02x}")) + " ");
-    let shown = with_machine_fonts(|fonts| {
+    let shown = super::machine_fonts::with_machine_fonts(|fonts| {
         let mut host = sake_host_fake::FakeHost::new(sake_host_fake::Behavior::default());
         host.run(sake::run::Program::exe(guest.exe).with_fonts(fonts), sake::run::Options { code_page: sake::run::CodePage::Japanese, ..sake::run::Options::default() });
         Ok(listed(&String::from_utf8_lossy(host.stdout())))
