@@ -259,7 +259,8 @@ mod saves {
         "2": "apcwait";
         "3": "x64fls" "x64locks";
         "4": "minimize";
-        "5": "d3d12given" "d3d12rest";
+        "5": "headless";
+        "6": "d3d12given" "d3d12rest";
     };
 
     /// ゲスト `name` の実行ファイルとデータだけのある記憶域のホスト。

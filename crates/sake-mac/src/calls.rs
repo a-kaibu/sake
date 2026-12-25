@@ -261,6 +261,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
             let [code, ..] = arguments[0].to_le_bytes();
             return Ok(Outcome::Exit(code));
         }
+        self.memory.settle(self.files)?;
         let answer = self.answer(number, arguments);
         // (断られても、途中まで書いたことがある)
         let answer = self.memory.follow(self.files).map_err(Stop::from).and(answer);
@@ -315,6 +316,12 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
             74 => Ok(self.memory.protect(a, b, low32(c)).map(|()| DONE)?),
             90 => Ok(self.files.duplicate_to(int(a), int(b)).map(|()| signed(int(b).into()))?),
             92 => self.fcntl(int(a), int(b), c),
+            // fsync(2): 内容は書いたときに置き場所へ渡してある
+            95 => match self.files.stat_open(int(a))? {
+                Shown::Node(_) => Ok(DONE),
+                Shown::Pipe { .. } => Err(Refusal::Invalid.into()),
+                Shown::Outside(_) => Err(Stop::Unmeasured(Case::Files(sake_files::Case::Outside))),
+            },
             128 => self.pair(a, b, |files, from, to| files.rename(Path::here(from), Path::here(to), Replace::Over)),
             136 => self.named(a, |files, path| files.make_directory(path, mode(b))),
             137 => self.named(a, Files::remove_directory),
@@ -334,7 +341,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
         let mut text = Vec::new();
         for step in 0..PATH_MAX {
             let mut byte = [0];
-            if self.memory.copy_in(at.wrapping_add(step), &mut byte)? == 0 {
+            if self.memory.copy_in(self.files, at.wrapping_add(step), &mut byte)? == 0 {
                 return Err(Stop::Unmeasured(Case::Address));
             }
             if byte == [0] {
@@ -364,7 +371,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     /// `data` をゲストの `at` へ書き、長さを答える。
     #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> Result<(u64, u64), Stop>)]
     fn give(&mut self, at: u64, data: &[u8]) -> Answer {
-        if self.memory.copy_out(at, data)? < data.len() {
+        if self.memory.copy_out(self.files, at, data)? < data.len() {
             return Err(Stop::Unmeasured(Case::Address));
         }
         Ok((sake_mem::guest::len64(data.len()), 0))
@@ -379,7 +386,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
             room(&mut data, size.min(done.saturating_add(PIECE)))?;
             let piece = data.get_mut(done..).unwrap_or_default();
             let asked = piece.len();
-            let copied = self.memory.copy_in(at.wrapping_add(sake_mem::guest::len64(done)), piece)?;
+            let copied = self.memory.copy_in(self.files, at.wrapping_add(sake_mem::guest::len64(done)), piece)?;
             if copied < asked {
                 data.truncate(done.saturating_add(copied));
                 break;
@@ -419,7 +426,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
         if offset.is_none() {
             return self.give(at, &out);
         }
-        if self.memory.copy_out(at, &out)? < got { Err(Stop::Errno(BAD_ADDRESS)) } else { Ok((sake_mem::guest::len64(got), 0)) }
+        if self.memory.copy_out(self.files, at, &out)? < got { Err(Stop::Errno(BAD_ADDRESS)) } else { Ok((sake_mem::guest::len64(got), 0)) }
     }
 
     /// 書く (`write`・`pwrite`)。
