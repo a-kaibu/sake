@@ -28,6 +28,9 @@ IMPORT BOOL WINAPI Rectangle(HDC dc, int left, int top, int right, int bottom);
 IMPORT BOOL WINAPI Ellipse(HDC dc, int left, int top, int right, int bottom);
 IMPORT BOOL WINAPI RoundRect(HDC dc, int left, int top, int right, int bottom, int width, int height);
 IMPORT BOOL WINAPI Pie(HDC dc, int left, int top, int right, int bottom, int sx, int sy, int ex, int ey);
+IMPORT BOOL WINAPI Chord(HDC dc, int left, int top, int right, int bottom, int sx, int sy, int ex, int ey);
+IMPORT BOOL WINAPI Arc(HDC dc, int left, int top, int right, int bottom, int sx, int sy, int ex, int ey);
+IMPORT BOOL WINAPI ArcTo(HDC dc, int left, int top, int right, int bottom, int sx, int sy, int ex, int ey);
 IMPORT int WINAPI SetPolyFillMode(HDC dc, int mode);
 IMPORT int WINAPI SetArcDirection(HDC dc, int direction);
 IMPORT int WINAPI SetBkMode(HDC dc, int mode);
@@ -316,6 +319,26 @@ static void unframed(HDC dc, const char *kind) {
     }
 }
 
+/* 面に直に描く、枠の無い弧の図形。 */
+static void direct(HDC dc, const char *kind) {
+    POINT at;
+    put(kind);
+    put("\r\n");
+    clear();
+    ASK("pie", ".direct", Pie(dc, 2, 2, 30, 30, 31, 9, 9, 31));
+    dump("pie", ".direct");
+    clear();
+    ASK("chord", ".direct", Chord(dc, 2, 2, 30, 30, 31, 9, 9, 31));
+    dump("chord", ".direct");
+    clear();
+    ASK("arc", ".direct", Arc(dc, 2, 2, 30, 30, 31, 9, 9, 31));
+    dump("arc", ".direct");
+    ASK("arcto", ".direct", ArcTo(dc, 2, 2, 30, 30, 31, 9, 9, 31));
+    GetCurrentPositionEx(dc, &at);
+    ASK("arcto", ".x", at.x);
+    ASK("arcto", ".y", at.y);
+}
+
 /* パスの領域。 */
 static void regions(HDC dc, const char *kind) {
     int i;
@@ -419,8 +442,10 @@ void entry(void) {
     SelectObject(dc, GetStockObject(8));
     drawn(dc, "nopen", 0x07Au);
     unframed(dc, "unframed");
+    direct(dc, "direct");
     SetArcDirection(dc, 2);
     unframed(dc, "unframed.cw");
+    direct(dc, "direct.cw");
     SetArcDirection(dc, 1);
     SelectObject(dc, GetStockObject(7));
     SelectObject(dc, GetStockObject(5));

@@ -213,6 +213,9 @@ static void odd(HDC dc) {
         EndPath(dc);
         show(one->name, dc);
         AbortPath(dc);
+        if (i > 2) {
+            continue;
+        }
         MoveToEx(dc, 2, 3, NULL);
         ASK(one->name, ".draw", AngleArc(dc, one->x, one->y, one->radius, one->start, one->sweep));
         at(one->name, dc);

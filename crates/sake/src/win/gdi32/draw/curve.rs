@@ -68,9 +68,17 @@ fn giq_crossed(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
         ts.iter().any(|&(n, d)| (0..=d).contains(&n) && (ox.saturating_mul(d).saturating_add(n.saturating_mul(dx))).abs().saturating_add((oy.saturating_mul(d).saturating_add(n.saturating_mul(dy))).abs()) < d.saturating_mul(8)) || on(c.0.saturating_add(8), c.1) || on(c.0, c.1.saturating_add(8))
     };
     let end = (bx, by);
+    let column = |at: i128| i64::try_from(px(at)).map_err(|_| state("線の範囲"));
     let mut out = Vec::new();
     for y in y0..=y1 {
-        for x in x0..=x1 {
+        // この行の画素の菱形に届く y の間で、線の通る x の両端。
+        let reach = |edge: i128| if dy == 0 { None } else { Some(ax.saturating_add(floor_div(dx.saturating_mul(edge.saturating_sub(ay)).saturating_mul(dy.signum()), dy.abs()))) };
+        let middle = i128::from(y).saturating_mul(16);
+        let (from, to) = match (reach(middle.saturating_sub(8)), reach(middle.saturating_add(8))) {
+            (Some(above), Some(below)) => (column(above.min(below))?.saturating_sub(1).max(x0), column(above.max(below))?.saturating_add(2).min(x1)),
+            _ => (x0, x1),
+        };
+        for x in from..=to {
             let c = (i128::from(x).saturating_mul(16), i128::from(y).saturating_mul(16));
             if crosses(c) && !inside(end, c) {
                 out.push((x, y));

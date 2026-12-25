@@ -121,11 +121,11 @@ impl Figure {
 
     /// 矩形に入る楕円の、径の点 `start` から `end` (画素) までの弧の輪郭。矩形が空なら `None`。
     #[must_use]
-    pub fn arc(area: Area, (start, end): ((i64, i64), (i64, i64)), turn: Turn, slice: Slice) -> Option<Figure> {
+    pub fn arc(area: Area, (start, end): ((i64, i64), (i64, i64)), turn: Turn, reach: Reach, slice: Slice) -> Option<Figure> {
         if area.left >= area.right || area.top >= area.bottom {
             return None;
         }
-        let found = arc::arc_geometry([area.left, area.top, area.right, area.bottom], start, end, turn);
+        let found = arc::arc_geometry([area.left, area.top, area.right, area.bottom], start, end, turn, reach);
         let (&start, rest) = found.controls.split_first()?;
         let mut segments = curves(rest);
         if slice == Slice::Pie {

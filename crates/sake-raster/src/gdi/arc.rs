@@ -301,6 +301,15 @@ pub const fn wrap_i32(value: i64) -> i32 {
     i32::from_le_bytes([b0, b1, b2, b3])
 }
 
+/// 32 ビットで折り返した値。
+const fn wrap(value: i64) -> i64 {
+    let wrapped = wrap_i32(value);
+    // i64::from は const でない。負なら上の 32 ビットを 1 で埋める。
+    let high = if wrapped < 0 { 0xFF } else { 0 };
+    let [b0, b1, b2, b3] = wrapped.to_le_bytes();
+    i64::from_le_bytes([b0, b1, b2, b3, high, high, high, high])
+}
+
 /// 径の端点から win32k の角度と象限を求める。矩形は API の右と下をそのまま使う (走査の箱の -1 とは違う)。
 fn radial_angle(l: i64, t: i64, r: i64, b: i64, point: (i64, i64)) -> (f32, Quadrant) {
     let (il, it, ir, ib) = (wrap_i32(l), wrap_i32(t), wrap_i32(r), wrap_i32(b));
@@ -373,17 +382,17 @@ impl ArcBox {
         Self::around([ll, tt, rr, bb].map(i64::from))
     }
 
-    /// 28.4 の両端の箱。上端が下端より下なら時計回り。
+    /// 28.4 の両端の箱。上端が下端より下なら時計回り。計算は GDI と同じく 32 ビットで折り返す (guest/anglearc.golden の wide と below)。
     fn around([ll, tt, rr, bb]: [i64; 4]) -> Self {
         let a = (rr, tt);
         let bp = (ll, tt);
         let c = (ll, bb);
         let d = (rr, bb);
-        let raw_w = (a.0.saturating_sub(bp.0), a.1.saturating_sub(bp.1));
-        let raw_h = (bp.0.saturating_sub(c.0), bp.1.saturating_sub(c.1));
+        let raw_w = fixed_sub(a, bp);
+        let raw_h = fixed_sub(bp, c);
         let w = (floor_div(raw_w.0.saturating_add(1), 2), floor_div(raw_w.1.saturating_add(1), 2));
         let h = (floor_div(raw_h.0.saturating_add(1), 2), floor_div(raw_h.1.saturating_add(1), 2));
-        let center = (c.0.saturating_add(w.0).saturating_add(h.0), c.1.saturating_add(w.1).saturating_add(h.1));
+        let center = fixed_add(fixed_add(c, w), h);
         Self { a, b: bp, c, d, w, h, center }
     }
 
@@ -393,7 +402,7 @@ impl ArcBox {
         let (xn, yn) = point;
         let x = small(self.w.0) * xn + small(self.h.0) * yn;
         let y = small(self.w.1) * xn + small(self.h.1) * yn;
-        (round_fixed(x).saturating_add(self.center.0), round_fixed(y).saturating_add(self.center.1))
+        fixed_add((round_fixed(x), round_fixed(y)), self.center)
     }
 }
 
@@ -433,14 +442,14 @@ fn append_partial(chain: &mut Vec<(i64, i64)>, arcbox: &ArcBox, p0: (f32, f32), 
     chain.push(arcbox.xform(end));
 }
 
-/// 28.4 の点へベクトルを足す。
+/// 28.4 の点へベクトルを足す。32 ビットで折り返す。
 const fn fixed_add(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
-    (p.0.saturating_add(u.0), p.1.saturating_add(u.1))
+    (wrap(p.0.wrapping_add(u.0)), wrap(p.1.wrapping_add(u.1)))
 }
 
-/// 28.4 の点からベクトルを引く。
+/// 28.4 の点からベクトルを引く。32 ビットで折り返す。
 const fn fixed_sub(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
-    (p.0.saturating_sub(u.0), p.1.saturating_sub(u.1))
+    (wrap(p.0.wrapping_sub(u.0)), wrap(p.1.wrapping_sub(u.1)))
 }
 
 /// 全象限の 3 つの点 (2 つの制御点と終点) を整数規則で求める。
@@ -617,7 +626,7 @@ fn quadrant_of((x, y): (f32, f32)) -> Quadrant {
 }
 
 /// 中心 `(x, y)`、半径 `radius` の円の、`start` 度から `sweep` 度の弧の制御点 (win32kfull の AngleArc、kikizake の
-/// GDI.PATH.ANGLEARC)。正の `sweep` は反時計回りで、一周を越えた分は 8 周まで重ねて回る。箱が GDI の 28.4 の範囲に入らなければ `None`。
+/// GDI.PATH.ANGLEARC)。正の `sweep` は反時計回りで、一周を越えた分は 8 周まで重ねて回る。箱の端の画素が 32 ビットに入らなければ `None` で、28.4 にすると 32 ビットに入らない端は折り返す。
 ///
 /// # 契約
 /// - 後: 3n+1 個の点で、最初の点が弧の始まり @test(super::figure::tests::angle_arcs_match_the_measured_paths)
@@ -625,7 +634,7 @@ fn quadrant_of((x, y): (f32, f32)) -> Quadrant {
 pub fn angle_arc((x, y): (i64, i64), radius: i64, start: f32, sweep: f32) -> Option<Vec<(i64, i64)>> {
     /// 弧の角度の表の範囲。越えた角度は、単位円の点から取り直す。
     const TABLE: std::ops::RangeInclusive<f32> = -3600.0..=3600.0;
-    let fixed = |edge: i64| edge.checked_mul(16).filter(|at| (i64::from(i32::MIN)..i64::from(i32::MAX).saturating_sub(15)).contains(at));
+    let fixed = |edge: i64| i32::try_from(edge).ok().map(|edge| i64::from(edge.wrapping_mul(16)));
     let (left, right) = (fixed(x.saturating_sub(radius))?, fixed(x.saturating_add(radius))?);
     let (top, bottom) = (fixed(y.saturating_sub(radius))?, fixed(y.saturating_add(radius))?);
     let (arcbox, mut a0, sweep) = if sweep < 0.0 {
@@ -664,8 +673,8 @@ pub fn angle_arc((x, y): (i64, i64), radius: i64, start: f32, sweep: f32) -> Opt
 
 /// 矩形 `[l, t, r, b]` (順の正しいもの) の楕円の、径の点 `start` から `end` までの `turn` の向きの弧 (win32k の bPartialArc)。
 #[must_use]
-pub fn arc_geometry([l, t, r, b]: [i64; 4], start: (i64, i64), end: (i64, i64), turn: Turn) -> ArcGeometry {
-    let arcbox = ArcBox::new(Reach::Framed, [l, t, r, b], turn);
+pub fn arc_geometry([l, t, r, b]: [i64; 4], start: (i64, i64), end: (i64, i64), turn: Turn, reach: Reach) -> ArcGeometry {
+    let arcbox = ArcBox::new(reach, [l, t, r, b], turn);
     let (t, b) = match turn {
         Turn::Counterclockwise => (t, b),
         Turn::Clockwise => (b, t),

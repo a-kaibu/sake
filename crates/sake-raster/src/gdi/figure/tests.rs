@@ -37,7 +37,7 @@ proptest! {
 fn an_empty_box_has_no_ellipse_or_arc() {
     let area = Area { left: 3, top: 4, right: 3, bottom: 9 };
     assert_eq!(Figure::ellipse(area, Turn::Counterclockwise, Reach::Framed), None);
-    assert_eq!(Figure::arc(area, ((0, 0), (1, 1)), Turn::Clockwise, super::Slice::Pie), None);
+    assert_eq!(Figure::arc(area, ((0, 0), (1, 1)), Turn::Clockwise, Reach::Framed, super::Slice::Pie), None);
     assert_eq!(Segment::Line((1, 2)).end(), (1, 2));
 }
 
@@ -57,5 +57,10 @@ fn angle_arcs_match_the_measured_paths() {
     assert_eq!(arc(50, 50, 40, 30.0, 100.0), [(1354, 480), (1240, 282), (1029, 160), (800, 160), (649, 160), (504, 213), (389, 310)]);
     assert_eq!(arc(50, 50, 40, 30.0, -100.0), [(1354, 480), (1410, 577), (1440, 687), (1440, 800), (1440, 1069), (1272, 1309), (1019, 1401)]);
     assert_eq!(arc(0, 0, 10, 0.0, 45.0), [(160, 0), (160, -42), (143, -83), (113, -113)]);
-    assert_eq!(Figure::angle_arc((0, 0), 1 << 27, 0.0, 45.0), None);
+    // 32 ビットで折り返す箱 (guest/anglearc.golden の below)。
+    let (low, high) = (i64::from(i32::MIN), i64::from(i32::MAX));
+    let up = low.saturating_add(16);
+    let right = high.saturating_sub(15);
+    assert_eq!(arc(0, 0, (1 << 27) - 1, 0.0, 90.0), [(right, low), (right, low.saturating_add(9)), (right.saturating_add(7), up), (low, up), (low, up), (low, up), (low, up)]);
+    assert_eq!(Figure::angle_arc((0, 0), 1 << 31, 0.0, 45.0), None);
 }

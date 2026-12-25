@@ -56,6 +56,11 @@ fn lines(name: &str) -> bool {
     !(["broad-7", "broad-8", "broad-12"].contains(&name) || name.starts_with("geodash-"))
 }
 
+/// パスのケース。伸縮する写像の下の記録 (arcfix・ellipsebig) は sake が拒む (Gdi32Case の MappedDrawing)。
+fn path(name: &str) -> bool {
+    !starts(name, &["widen", "arcfix", "ellipsebig"])
+}
+
 /// 除くのは、テクスチャ・リスト・配列・評価器・選択・字形の API を使うものと、書いていない面の値や、決まりの無い `GL_NEVER` の画素が記録に出るもの
 /// (accum-undefined・gap-copy-0・edge-blend-alpha-buffer・depth-0)。
 fn opengl(name: &str) -> bool {
@@ -81,10 +86,11 @@ const fn suite(name: &'static str, modules: &'static [&'static str], named: fn(&
 }
 
 /// 照らすスイート。
-pub const SUITES: [Suite; 18] = [
+pub const SUITES: [Suite; 19] = [
     suite("pixel", &["gdi"], pixel, 48),
     suite("lines", &["gdi", "gdiline"], lines, 686),
     suite("xform", &["gdi", "gdixform"], mapping, 479),
+    suite("path", &["gdi", "gdiline", "gdirgn", "gdipath"], path, 864),
     suite("region", &["gdi", "gdirgn"], every, 658),
     suite("stretch", &["gdi"], |name| ["scale-x", "scale-y"].contains(&name), 2),
     suite("ddraw", &["ddraw"], every, 354),
@@ -193,12 +199,13 @@ mod tests {
 
     #[test]
     fn only_what_sake_answers_is_compared() {
-        let named = |at: usize, names: [&str; 3]| names.map(|name| SUITES.get(at).is_some_and(|suite| (suite.named)(name)));
-        assert_eq!(named(0, ["pixel-3", "dibits-8-24", "dibits-24-16"]), [true, false, true]);
-        assert_eq!(named(0, ["dibits-8-8", "dibits-16565-8", "other"]), [true, false, false]);
-        assert_eq!(named(1, ["dash-rect-after-line", "dash-bezierto-cont", "dash-line"]), [true, true, true]);
-        assert_eq!(named(1, ["broad-7", "broad-70", "geodash-1"]), [false, true, false]);
-        assert_eq!(named(13, ["depth-0", "depth-01", "gap-copy-0"]), [false, true, false]);
+        let named = |suite: &str, names: [&str; 3]| names.map(|name| SUITES.iter().find(|one| one.name == suite).is_some_and(|suite| (suite.named)(name)));
+        assert_eq!(named("pixel", ["pixel-3", "dibits-8-24", "dibits-24-16"]), [true, false, true]);
+        assert_eq!(named("pixel", ["dibits-8-8", "dibits-16565-8", "other"]), [true, false, false]);
+        assert_eq!(named("lines", ["dash-rect-after-line", "dash-bezierto-cont", "dash-line"]), [true, true, true]);
+        assert_eq!(named("lines", ["broad-7", "broad-70", "geodash-1"]), [false, true, false]);
+        assert_eq!(named("opengl", ["depth-0", "depth-01", "gap-copy-0"]), [false, true, false]);
+        assert_eq!(named("path", ["widen-0", "ellipsebig-3", "ellipse-outside-7-1"]), [false, false, true]);
         assert!(averages_wide_channels("case a\nwbits gray16 1 2\nwscale 3 4 fant\n"));
         assert!(!averages_wide_channels("case a\nwbits gray16 1 2\nwscale 3 4 cubic\nwbits gray8 1\nwscale 3 4 fant\n"));
     }
