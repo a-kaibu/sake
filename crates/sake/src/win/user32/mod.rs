@@ -138,7 +138,8 @@ pub const WM_TIMER: u32 = 0x0113;
 const FIRST_ATOM: u16 = 0xC000;
 
 /// ウィンドウのハンドル。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, sake_save::Save)]
+#[save(transparent)]
 pub struct Hwnd(pub u32);
 
 /// 画面の座標の点。

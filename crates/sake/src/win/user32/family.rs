@@ -425,7 +425,9 @@ fn push_reversed(pending: &mut Vec<Hwnd>, children: &[Hwnd]) {
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn next_sibling(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
     let Family::Child { parent, .. } = user.windows.get(&hwnd)?.family else { return None };
-    user.windows.get(&parent)?.children.iter().copied().skip_while(|child| *child != hwnd).nth(1)
+    let siblings = &user.windows.get(&parent)?.children;
+    let at = siblings.iter().position(|child| *child == hwnd)?;
+    siblings.get(at.checked_add(1)?).copied()
 }
 
 /// 子 `hwnd` を、親の子の並びから外す。

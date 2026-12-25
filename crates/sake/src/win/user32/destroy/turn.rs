@@ -20,50 +20,66 @@ use crate::win::user32::{Family, Hwnd, Rect, User, child, family};
 /// 一つの DestroyWindow の、手続きが戻るのを待つ間に覚えること。
 ///
 /// 手続きは待つ間に何でもできるので、覚えたウィンドウが戻ったときにも在るとは限らない。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, sake_save::Save)]
 pub struct Destruction {
     /// 壊しているウィンドウ。
+    #[save(1)]
     pub hwnd: Hwnd,
     /// `hwnd` を壊し終えるのを待つ、壊しかけの持ち主 (外側が先)。
+    #[save(2)]
     pub owners: Vec<Hwnd>,
     /// 待っている段。
+    #[save(3)]
     pub stage: Stage,
     /// 壊し終えたときの関数の結果 (DestroyWindow は TRUE、WM_CLOSE の既定の処理は 0)。
+    #[save(4)]
     pub done: u32,
 }
 
 /// 待っている段。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, sake_save::Save)]
 pub enum Stage {
     /// 0x0090 (WM_UAHDESTROYWINDOW。Windows 実機は WM_DESTROY の前に送る)。
+    #[save(1)]
     UahDestroy,
     /// 親への知らせと、隠す列。
+    #[save(2)]
     Hidden,
     /// WM_DESTROY を親が先の順に送っている。
+    #[save(3)]
     Telling {
         /// 今のウィンドウ。
+        #[save(1)]
         at: Hwnd,
         /// `at` とその子孫に送り終えたら次に移る兄弟 (外側が先)。`at` に送る前に決まる。
+        #[save(2)]
         after: Vec<Hwnd>,
         /// `at` に送る前か後か。
+        #[save(3)]
         told: Told,
     },
     /// 子孫に WM_DESTROY を送り終えた子のフォーカスを、親へ移す列。
+    #[save(4)]
     Unfocused,
     /// WM_NCDESTROY を子が先の順に送っている。木から外したウィンドウ (外側が先) で、最後のものの手続きを待っている。
-    Freeing(Vec<Hwnd>),
+    #[save(5)]
+    Freeing(#[save(1)] Vec<Hwnd>),
 }
 
 /// WM_DESTROY を送るウィンドウについて、待っていること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub enum Told {
     /// フォーカスを親へ移す列。
+    #[save(1)]
     Unfocused,
     /// クリップボードの持ち主への WM_RENDERALLFORMATS。
+    #[save(2)]
     Rendered,
     /// クリップボードの持ち主でなくなった知らせ。
+    #[save(3)]
     Disowned,
     /// WM_DESTROY。
+    #[save(4)]
     Destroyed,
 }
 

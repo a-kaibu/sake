@@ -551,6 +551,7 @@ dependencies = [
  "sake-pe",
  "sake-raster",
  "sake-runner",
+ "sake-save",
  "sake-services",
  "sake-tablegen",
  "sake-testkit",
