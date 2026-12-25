@@ -1,6 +1,6 @@
 //! Direct3D 12 (d3d12.dll): 装置の作成、根の署名 (root signature) の直列化と読み戻し、入口が返すオブジェクト。
 //!
-//! 答えは GPU の無い Windows の WARP のもの (guest/d3d12dev.golden)。根の署名の規則 ([`root`]) はゲストのメモリに触れない
+//! 答えは GPU の無い Windows の WARP のもの (guest/d3d12dev.golden)。根の署名の規則 ([`sake_d3d12_core::root`]) はゲストのメモリに触れない
 //! 純な関数で、ここはオブジェクトの表と最後のエラーを持つ。
 
 mod api;
@@ -11,7 +11,6 @@ mod object;
 mod opening;
 #[cfg(kani)]
 mod proofs;
-mod root;
 pub mod vtables;
 
 use sake_save::Save;
