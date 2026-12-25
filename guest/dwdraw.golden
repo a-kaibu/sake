@@ -1,0 +1,505 @@
+dwdraw: start
+factory=0x00000000
+collection=0x00000000
+draw empty
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+ hr=00000000 error=4660 calls=3
+draw one
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 36/41000000 offsets=0 position=0 length=1 locale="en-us" clusters=0 text=0041
+ hr=00000000 error=4660 calls=4
+draw words
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 75/41000000,72/41000000,79/41000000,79/41000000,82/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=42200000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 90/41000000,82/41000000,85/41000000,79/41000000,71/41000000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=42200000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42380000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 73/41000000,82/41000000,82/41000000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+draw spaces
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 3/41000000,3/41000000,68/41000000 offsets=0 position=0 length=3 locale="en-us" clusters=0,1,2 text=0020,0020,0061
+  run context=7 at=41c00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 3/41000000,3/41000000,3/41000000 offsets=0 position=3 length=3 locale="en-us" clusters=0,1,2 text=0020,0020,0020
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 69/41000000 offsets=0 position=6 length=1 locale="en-us" clusters=0 text=0062
+  run context=7 at=41000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 3/41000000,3/41000000 offsets=0 position=7 length=2 locale="en-us" clusters=0,1 text=0020,0020
+ hr=00000000 error=4660 calls=7
+draw lf
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=1 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=2 length=1 locale="en-us" clusters=0 text=000a
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 70/41000000 offsets=1 position=3 length=1 locale="en-us" clusters=0 text=0063
+ hr=00000000 error=0 calls=6
+draw crlf
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 68/41000000 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0061
+  run context=7 at=41000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=1 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=2 length=2 locale="en-us" clusters=0,1 text=000d,000a
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 69/41000000 offsets=1 position=4 length=1 locale="en-us" clusters=0 text=0062
+  run context=7 at=41000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=5 length=2 locale="en-us" clusters=0,1 text=000d,000a
+ hr=00000000 error=4660 calls=8
+draw only
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=000a
+ hr=00000000 error=4660 calls=4
+draw breaks
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 68/41000000 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0061
+  run context=7 at=41000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=1 length=1 locale="en-us" clusters=0 text=000d
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 69/41000000 offsets=1 position=2 length=1 locale="en-us" clusters=0 text=0062
+  run context=7 at=41000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=3 length=1 locale="en-us" clusters=0 text=000a
+  run context=7 at=00000000,42380000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=4 length=1 locale="en-us" clusters=0 text=000d
+  run context=7 at=00000000,42780000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 70/41000000 offsets=1 position=5 length=1 locale="en-us" clusters=0 text=0063
+  run context=7 at=41000000,42780000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=6 length=1 locale="en-us" clusters=0 text=000b
+  run context=7 at=00000000,429c0000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 71/41000000 offsets=1 position=7 length=1 locale="en-us" clusters=0 text=0064
+  run context=7 at=41000000,429c0000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=8 length=1 locale="en-us" clusters=0 text=000c
+  run context=7 at=00000000,42bc0000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 72/41000000 offsets=1 position=9 length=1 locale="en-us" clusters=0 text=0065
+  run context=7 at=41000000,42bc0000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=10 length=1 locale="en-us" clusters=0 text=0085
+  run context=7 at=00000000,42dc0000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 73/41000000 offsets=1 position=11 length=1 locale="en-us" clusters=0 text=0066
+  run context=7 at=41000000,42dc0000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=12 length=1 locale="en-us" clusters=0 text=2028
+  run context=7 at=00000000,42fc0000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 74/41000000 offsets=1 position=13 length=1 locale="en-us" clusters=0 text=0067
+  run context=7 at=41000000,42fc0000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=14 length=1 locale="en-us" clusters=0 text=2029
+  run context=7 at=00000000,430e0000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 75/41000000 offsets=1 position=15 length=1 locale="en-us" clusters=0 text=0068
+ hr=00000000 error=4660 calls=19
+draw kana
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 2102/41800000,2104/41800000 offsets=0 position=0 length=2 locale="en-us" clusters=0,1 text=3042,3044
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 2106/41800000,2058/41800000,2108/41800000 offsets=0 position=2 length=3 locale="en-us" clusters=0,1,2 text=3046,3001,3048
+  run context=7 at=00000000,42380000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 2110/41800000,2059/41800000,2111/41800000 offsets=0 position=5 length=3 locale="en-us" clusters=0,1,2 text=304a,3002,304b
+  run context=7 at=00000000,42780000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 2113/41800000 offsets=0 position=8 length=1 locale="en-us" clusters=0 text=304d
+ hr=00000000 error=4660 calls=7
+draw kinsoku
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 2069/41800000,8334/41800000 offsets=0 position=0 length=2 locale="en-us" clusters=0,1 text=300c,6f22
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 5072/41800000,2070/41800000,2058/41800000 offsets=0 position=2 length=3 locale="en-us" clusters=0,1,2 text=5b57,300d,3001
+  run context=7 at=00000000,42380000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 2135/41800000,2286/41800000 offsets=0 position=5 length=2 locale="en-us" clusters=0,1 text=3063,30fc
+  run context=7 at=00000000,42780000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 15910/41800000,2893/41800000,15911/41800000 offsets=0 position=7 length=3 locale="en-us" clusters=0,1,2 text=ff08,4e00,ff09
+  run context=7 at=00000000,429c0000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 15903/41800000 offsets=0 position=10 length=1 locale="en-us" clusters=0 text=ff01
+ hr=00000000 error=4660 calls=8
+draw mixed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=4 36/41000000,37/41000000,38/41000000,8334/41800000 offsets=0 position=0 length=4 locale="en-us" clusters=0,1,2,3 text=0041,0042,0043,6f22
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=4 5072/41800000,71/41000000,72/41000000,73/41000000 offsets=0 position=4 length=4 locale="en-us" clusters=0,1,2,3 text=5b57,0064,0065,0066
+  run context=7 at=42200000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=0 position=8 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42380000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 2111/41800000,2142/41800000 offsets=0 position=9 length=2 locale="en-us" clusters=0,1 text=304b,306a
+  run context=7 at=00000000,42780000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 20/41000000,21/41000000,22/41000000 offsets=0 position=11 length=3 locale="en-us" clusters=0,1,2 text=0031,0032,0033
+ hr=00000000 error=4660 calls=8
+draw tabs
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 68/41000000 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0061
+  run context=7 at=41000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=1 length=1 locale="en-us" clusters=0 text=0009
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 69/41000000,70/41000000 offsets=1 position=2 length=2 locale="en-us" clusters=0,1 text=0062,0063
+  run context=7 at=41800000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=4 length=2 locale="en-us" clusters=0,1 text=0009,0009
+  run context=7 at=00000000,42380000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 71/41000000 offsets=1 position=6 length=1 locale="en-us" clusters=0 text=0064
+ hr=00000000 error=4660 calls=8
+draw soft
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,70/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0063
+  run context=7 at=41c00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=3 length=1 locale="en-us" clusters=0 text=00ad
+  run context=7 at=41c00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 71/41000000,72/41000000,73/41000000 offsets=1 position=4 length=3 locale="en-us" clusters=0,1,2 text=0064,0065,0066
+  run context=7 at=42400000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=7 length=1 locale="en-us" clusters=0 text=00ad
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 74/41000000 offsets=1 position=8 length=1 locale="en-us" clusters=0 text=0067
+ hr=00000000 error=4660 calls=8
+draw long
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 68/41000000,69/41000000,70/41000000,71/41000000,72/41000000,73/41000000 offsets=0 position=0 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0061,0062,0063,0064,0065,0066
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 74/41000000,75/41000000,76/41000000,77/41000000,78/41000000,79/41000000 offsets=0 position=6 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0067,0068,0069,006a,006b,006c
+  run context=7 at=00000000,42380000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 80/41000000,81/41000000,82/41000000,83/41000000,84/41000000,85/41000000 offsets=0 position=12 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=006d,006e,006f,0070,0071,0072
+ hr=00000000 error=4660 calls=6
+draw pair
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 68/41000000 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0061
+  run context=7 at=41000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 15774/41800000 offsets=1 position=1 length=2 locale="en-us" clusters=0,0 text=d842,df9f
+  run context=7 at=41c00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 69/41000000 offsets=1 position=3 length=1 locale="en-us" clusters=0 text=0062
+  run context=7 at=42000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 2057/41800000 offsets=1 position=4 length=1 locale="en-us" clusters=0 text=3000
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 2102/41800000,98/41000000 offsets=1 position=5 length=2 locale="en-us" clusters=0,1 text=3042,00a0
+  run context=7 at=41c00000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 70/41000000 offsets=1 position=7 length=1 locale="en-us" clusters=0 text=0063
+ hr=00000000 error=4660 calls=9
+draw marks
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 11/41000000,68/41000000,12/41000000,16/41000000,69/41000000,18/41000000 offsets=0 position=0 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0028,0061,0029,002d,0062,002f
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 70/41000000,15/41000000 offsets=0 position=6 length=2 locale="en-us" clusters=0,1 text=0063,002c
+  run context=7 at=41800000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=0 position=8 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42380000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 5/41000000,71/41000000,5/41000000,4/41000000,34/41000000 offsets=0 position=9 length=5 locale="en-us" clusters=0,1,2,3,4 text=0022,0064,0022,0021,003f
+  run context=7 at=00000000,42780000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 7/41000000,20/41000000,17/41000000,24/41000000,8/41000000 offsets=0 position=14 length=5 locale="en-us" clusters=0,1,2,3,4 text=0024,0031,002e,0035,0025
+ hr=00000000 error=4660 calls=8
+draw combined
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 2112/41800000 offsets=1 position=0 length=2 locale="en-us" clusters=0,0 text=304b,3099
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 171/41000000 offsets=1 position=2 length=2 locale="en-us" clusters=0,0 text=0065,0301
+  run context=7 at=41c00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=4 length=1 locale="en-us" clusters=0 text=200b
+  run context=7 at=41c00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 91/41000000,3/00000000,92/41000000 offsets=1 position=5 length=3 locale="en-us" clusters=0,0,2 text=0078,200d,0079
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 16020/41000000,16060/41000000 offsets=1 position=8 length=2 locale="en-us" clusters=0,1 text=ff76,ff9e
+ hr=00000000 error=4660 calls=8
+draw underlined
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 75/41000000 offsets=0 position=0 length=1 locale="en-us" clusters=0 text=0068
+  run context=7 at=41000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=7 72/41000000,79/41000000,79/41000000,82/41000000,3/41000000,90/41000000,82/41000000 offsets=0 position=1 length=7 locale="en-us" clusters=0,1,2,3,4,5,6 text=0065,006c,006c,006f,0020,0077,006f
+  run context=7 at=42800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=7 85/41000000,79/41000000,71/41000000,3/41000000,73/41000000,82/41000000,82/41000000 offsets=0 position=8 length=7 locale="en-us" clusters=0,1,2,3,4,5,6 text=0072,006c,0064,0020,0066,006f,006f
+  under context=7 at=41000000,41600000 42600000,3f980000,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+ hr=00000000 error=4660 calls=7
+draw struck
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 75/41000000 offsets=0 position=0 length=1 locale="en-us" clusters=0 text=0068
+  run context=7 at=41000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 72/41000000,79/41000000 offsets=0 position=1 length=2 locale="en-us" clusters=0,1 text=0065,006c
+  run context=7 at=41c00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 79/41000000,82/41000000,3/41000000,90/41000000,82/41000000 offsets=0 position=3 length=5 locale="en-us" clusters=0,1,2,3,4 text=006c,006f,0020,0077,006f
+  run context=7 at=42800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=4 85/41000000,79/41000000,71/41000000,3/41000000 offsets=0 position=8 length=4 locale="en-us" clusters=0,1,2,3 text=0072,006c,0064,0020
+  run context=7 at=42c00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 73/41000000,82/41000000,82/41000000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+  under context=7 at=41000000,41600000 42600000,3f980000,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=41c00000,415c0000 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42800000,415c0000 42000000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=11
+draw larger
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 75/41000000 offsets=0 position=0 length=1 locale="en-us" clusters=0 text=0068
+  run context=7 at=41000000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 72/41000000,79/41000000 offsets=0 position=1 length=2 locale="en-us" clusters=0,1 text=0065,006c
+  run context=7 at=41c00000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 79/41000000,82/41000000,3/41000000 offsets=0 position=3 length=3 locale="en-us" clusters=0,1,2 text=006c,006f,0020
+  run context=7 at=42400000,41a80000 measuring=0 em=41c00000 sideways=0 level=0 effect=0 sim=0 count=2 90/41400000,82/41400000 offsets=0 position=6 length=2 locale="en-us" clusters=0,1 text=0077,006f
+  run context=7 at=42900000,41a80000 measuring=0 em=41c00000 sideways=0 level=0 effect=0 sim=0 count=3 85/41400000,79/41400000,71/41400000 offsets=0 position=8 length=3 locale="en-us" clusters=0,1,2 text=0072,006c,0064
+  run context=7 at=42d80000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=42e80000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 73/41000000,82/41000000,82/41000000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+  under context=7 at=41000000,41a80000 42800000,3fb48000,3f800000,41828000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=41c00000,41a50000 41c00000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42400000,41a50000 41c00000,3f9c0000,c0c60000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42900000,41a50000 42100000,3f9c0000,c0c60000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42d80000,41a50000 41000000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=15
+draw bolder
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 75/41000000 offsets=0 position=0 length=1 locale="en-us" clusters=0 text=0068
+  run context=7 at=41000000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 72/41000000 offsets=0 position=1 length=1 locale="en-us" clusters=0 text=0065
+  run context=7 at=41800000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=1 count=1 79/41050000 offsets=0 position=2 length=1 locale="en-us" clusters=0 text=006c
+  run context=7 at=41c28000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=1 count=1 79/41050000 offsets=0 position=3 length=1 locale="en-us" clusters=0 text=006c
+  run context=7 at=42028000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 82/41000000,3/41000000 offsets=0 position=4 length=2 locale="en-us" clusters=0,1 text=006f,0020
+  run context=7 at=42428000,41a80000 measuring=0 em=41c00000 sideways=0 level=0 effect=0 sim=0 count=2 90/41400000,82/41400000 offsets=0 position=6 length=2 locale="en-us" clusters=0,1 text=0077,006f
+  run context=7 at=42914000,41a80000 measuring=0 em=41c00000 sideways=0 level=0 effect=0 sim=0 count=3 85/41400000,79/41400000,71/41400000 offsets=0 position=8 length=3 locale="en-us" clusters=0,1,2 text=0072,006c,0064
+  run context=7 at=42d94000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=42e94000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 73/41000000,82/41000000,82/41000000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+  under context=7 at=41000000,41a80000 42814000,3fb43970,3f800000,41828000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=41c28000,41a50000 41050000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42028000,41a50000 41800000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42428000,41a50000 41c00000,3f9c0000,c0c60000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42914000,41a50000 42100000,3f9c0000,c0c60000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42d94000,41a50000 41000000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=18
+draw locale
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 75/41000000 offsets=0 position=0 length=1 locale="ja-jp" clusters=0 text=0068
+  run context=7 at=41000000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 72/41000000 offsets=0 position=1 length=1 locale="en-us" clusters=0 text=0065
+  run context=7 at=41800000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=1 count=1 79/41050000 offsets=0 position=2 length=1 locale="en-us" clusters=0 text=006c
+  run context=7 at=41c28000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=1 count=1 79/41050000 offsets=0 position=3 length=1 locale="en-us" clusters=0 text=006c
+  run context=7 at=42028000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 82/41000000,3/41000000 offsets=0 position=4 length=2 locale="en-us" clusters=0,1 text=006f,0020
+  run context=7 at=42428000,41a80000 measuring=0 em=41c00000 sideways=0 level=0 effect=0 sim=0 count=2 90/41400000,82/41400000 offsets=0 position=6 length=2 locale="en-us" clusters=0,1 text=0077,006f
+  run context=7 at=42914000,41a80000 measuring=0 em=41c00000 sideways=0 level=0 effect=0 sim=0 count=3 85/41400000,79/41400000,71/41400000 offsets=0 position=8 length=3 locale="en-us" clusters=0,1,2 text=0072,006c,0064
+  run context=7 at=42d94000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=42e94000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 73/41000000,82/41000000,82/41000000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+  under context=7 at=41000000,41a80000 42814000,3fb43970,3f800000,41828000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=41c28000,41a50000 41050000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42028000,41a50000 41800000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42428000,41a50000 41c00000,3f9c0000,c0c60000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42914000,41a50000 42100000,3f9c0000,c0c60000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42d94000,41a50000 41000000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=18
+draw spaced
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 75/41000000 offsets=1 position=0 length=1 locale="ja-jp" clusters=0 text=0068
+  run context=7 at=41000000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 72/41000000 offsets=1 position=1 length=1 locale="en-us" clusters=0 text=0065
+  run context=7 at=41800000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=1 count=1 79/41050000 offsets=1 position=2 length=1 locale="en-us" clusters=0 text=006c
+  run context=7 at=41c28000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=1 count=1 79/41050000 offsets=1 position=3 length=1 locale="en-us" clusters=0 text=006c
+  run context=7 at=42028000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 82/41000000,3/41000000 offsets=1 position=4 length=2 locale="en-us" clusters=0,1 text=006f,0020
+  run context=7 at=42428000,41a80000 measuring=0 em=41c00000 sideways=0 level=0 effect=0 sim=0 count=2 90/41400000,82/41400000 offsets=1 position=6 length=2 locale="en-us" clusters=0,1 text=0077,006f
+  run context=7 at=42914000,41a80000 measuring=0 em=41c00000 sideways=0 level=0 effect=0 sim=0 count=1 85/41400000 offsets=1 position=8 length=1 locale="en-us" clusters=0 text=0072
+  run context=7 at=42a94000,41a80000 measuring=0 em=41c00000 sideways=0 level=0 effect=0 sim=0 count=2 79/41700000/3f800000,00000000,71/41700000/3f800000,00000000 offsets=1 position=9 length=2 locale="en-us" clusters=0,1 text=006c,0064
+  run context=7 at=42e54000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41500000/40000000,00000000 offsets=1 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=42ff4000,41a80000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 73/41000000,82/41000000,82/41000000 offsets=1 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+  under context=7 at=41000000,41a80000 42814000,3fb43970,3f800000,41828000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=41c28000,41a50000 41050000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42028000,41a50000 41800000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42428000,41a50000 41c00000,3f9c0000,c0c60000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42914000,41a50000 41400000,3f9c0000,c0c60000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42a94000,41a50000 41f00000,3f9c0000,c0c60000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42e54000,41a50000 41500000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=20
+ranged hr=00000000 80000000,00000000,4317a000,4317a000,41c00000,447a0000,42c80000,00000001,00000001 lines hr=00000000 count=1 15/0/0/41c00000/41a50000/0
+ranged clusters hr=00000000 count=15 41000000/00000001 41000000/00000001 41050000/00000001 41050000/00000001 41000000/00000001 41000000/00030001 41400000/00000001 41400000/00000001 41400000/00000001 41700000/00000001 41700000/00000001 41500000/00030001 41000000/00000001 41000000/00000001 41000000/00010001
+draw snapped
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=3e99999a,41300000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fc6666,41300000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,41c00000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fc6666,41c00000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,42100000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+draw loose
+  query d3e0e934
+  snap context=7
+  run context=7 at=3e99999a,41371333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fc6666,41371333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,41bf899a measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fc6666,41bf899a measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,4211c4cd measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=6
+draw scaled
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=3e99999a,41300000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fc6666,41300000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,41c00000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fc6666,41c00000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,42100000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+draw scaled
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=3e99999a,41333333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fc6666,41333333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,41c00000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fc6666,41c00000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,42133333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+draw scaled
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=3e99999a,41380000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fc6666,41380000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,41c00000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fc6666,41c00000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,42120000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+draw scaled
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=3e99999a,41371333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fc6666,41371333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,41bf899a measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fc6666,41bf899a measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,4211c4cd measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+draw scaled
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=3e99999a,41371333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fc6666,41371333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,41bf899a measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fc6666,41bf899a measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,4211c4cd measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+draw scaled
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=3e99999a,41371333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fc6666,41371333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,41bf899a measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fc6666,41bf899a measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,4211c4cd measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+draw moved
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=3e99999a,413b3333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fc6666,413b3333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,41bd999a measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fc6666,41bd999a measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,4212cccd measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+draw moved
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=3e99999a,41380000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fc6666,41380000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,41c00000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fc6666,41c00000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,42120000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+draw moved
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=3e99999a,41300000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fc6666,41300000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,41c00000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fc6666,41c00000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,42100000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+draw moved
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=3e99999a,41371333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fc6666,41371333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,41bf899a measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fc6666,41bf899a measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,4211c4cd measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+draw moved
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=3e99999a,41371333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fc6666,41371333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,41bf899a measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fc6666,41bf899a measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,4211c4cd measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+draw moved
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=3e99999a,4134cccd measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fc6666,4134cccd measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,41c26666 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fc6666,41c26666 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=3e99999a,42113333 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+draw fail
+  query d3e0e934
+  snap context=7
+ hr=80001234 error=4660 calls=1
+draw fail
+  query d3e0e934
+  snap context=7
+  ppd context=7
+ hr=80001234 error=4660 calls=2
+draw fail
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+ hr=80001234 error=4660 calls=3
+draw fail
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41300000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fa0000,41300000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,41b80000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fa0000,41b80000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42100000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+draw fail
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41300000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fa0000,41300000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,41b80000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fa0000,41b80000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42100000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+draw fail
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41300000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fa0000,41300000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,41b80000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fa0000,41b80000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42100000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+draw fail
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41300000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 75/40c80000,72/40c80000,79/40c80000,79/40c80000,82/40c80000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0068,0065,006c,006c,006f
+  run context=7 at=41fa0000,41300000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,41b80000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=5 90/40c80000,82/40c80000,85/40c80000,79/40c80000,71/40c80000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0077,006f,0072,006c,0064
+  run context=7 at=41fa0000,41b80000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=1 3/40c80000 offsets=0 position=11 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42100000 measuring=0 em=41480000 sideways=0 level=0 effect=0 sim=0 count=3 73/40c80000,82/40c80000,82/40c80000 offsets=0 position=12 length=3 locale="en-us" clusters=0,1,2 text=0066,006f,006f
+ hr=00000000 error=4660 calls=8
+null renderer=0x80070057 error=0x00001234
+dwdraw: done

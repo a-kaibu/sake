@@ -8,15 +8,17 @@ use super::D2d1;
 use super::cases::D2d1Case;
 use super::device::device;
 use super::factory::{DPI, E_INVALIDARG, reals, refuse};
-use super::form::Format;
+use super::form::{BGRA, Format, LARGEST};
+use super::image::{Area, Image};
+use super::queue::Queue;
 use super::needs;
-use super::object::{Object, Thing, given, stranger, thing};
-use super::target::{keep, target};
+use super::object::{Object, Thing, given, release, stranger, thing};
+use super::target::{Place, change, keep, target};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::ComObject;
+use sake::win::args::{ComObject, DataLength, Span};
 use sake::win::ctx::Ctx;
 use crate::d3d11::resource::{BIND_SHADER, BIND_TARGET};
 use crate::dxgi::object::Id;
@@ -158,6 +160,111 @@ pub(super) fn create_from_surface(ctx: &mut Ctx<'_, '_, D2d1>, (this, surface, p
         needs::keep_reference(ctx, found.id)?;
     }
     let made = Shared { surface: found.id, pixels: found.pixels, format, dots, options };
+    keep(ctx, API, this.0, Thing::Shared(made), out)
+}
+
+/// 描けると測った、面のビットマップの形式。
+const DRAWN: Format = Format { code: BGRA, alpha: PREMULTIPLIED };
+/// D2DERR_INVALID_TARGET。
+const INVALID_TARGET: u32 = 0x8899_0024;
+
+/// 溜めた命令 `queue` を、面のビットマップ `held` の指す面の画素に描く。
+///
+/// # 契約
+/// - 拒む: 画素を持てない大きさか、面を読み書きできなければ `End`
+/// - 後: 面の画素は、今の画素に命令を順に描いたもの @test(sake::guests d2dswitch::the_default_host_matches_windows)
+/// - 変える: ctx, queue
+/// - 失敗: 変えうる ctx, queue — 書く途中で止まる
+///
+/// 篩型で絞らない: 大きさはどの値でも (持てない大きさは拒む)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Shared, &mut Queue) -> Result<(), End>)]
+pub(super) fn run(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, held: Shared, queue: &mut Queue) -> Result<(), End> {
+    let mut image = Image::new(held.pixels, held.format).ok_or(unsupported(api, D2d1Case::HugeImage))?;
+    needs::load_pixels(ctx, held.surface, &mut image)?;
+    queue.run(&mut image);
+    needs::store_pixels(ctx, held.surface, &image)
+}
+
+/// ID2D1DeviceContext::SetTarget。
+///
+/// # 契約
+/// - 拒む: 装置の文脈のポインタでないか、切り抜きを積んでいるか残しているか、NULL でも、同じ装置の面のビットマップ (描く先にするなら
+///   BGRA の透けを掛けた値) でもない描く先なら `End`
+/// - 後: 溜めた命令を元の描く先に描いてから、描く先を替える。大きさと形式は描く先の物で、点の数は変わらない。文脈は描く先の参照を一つ持つ。
+///   TARGET の選択肢の無いビットマップは、描く先を変えずに D2DERR_INVALID_TARGET を覚える @test(sake::guests d2dswitch::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 元の描く先を返す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject)) -> Result<Reply, End>)]
+pub(super) fn set_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, image): (ComObject, ComObject)) -> Result<Reply, End> {
+    const API: &str = "ID2D1DeviceContext::SetTarget";
+    let held = target(ctx.dll(), API, this.0)?;
+    let whole = Area::whole(held.pixels);
+    if !matches!(held.place, Place::Context | Place::Bound(_)) || held.scene.depth() != 0 || held.queue.room(whole) != whole {
+        return Err(unsupported(API, D2d1Case::UnmeasuredTarget));
+    }
+    let next = if image.0 == 0 {
+        None
+    } else {
+        let owner = thing(ctx.dll(), API, this.0)?.0;
+        let (device, made) = thing(ctx.dll(), API, image.0)?;
+        let Thing::Shared(made) = made else { return Err(unsupported(API, D2d1Case::UnmeasuredTarget)) };
+        if device != owner {
+            return Err(unsupported(API, D2d1Case::UnmeasuredTarget));
+        }
+        let made = *made;
+        if made.options & TARGET == 0 {
+            change(ctx, API, this.0)?.record(INVALID_TARGET);
+            return Ok(Reply::Return(0));
+        }
+        if made.format != DRAWN {
+            return Err(unsupported(API, D2d1Case::UnpaintedFormat));
+        }
+        Some((image.0, made))
+    };
+    super::draw::settle(ctx, API, this.0)?;
+    if let Some((bitmap, _)) = next {
+        ctx.dll_mut().objects.add_ref(bitmap, stranger(API))?;
+    }
+    let (place, pixels, format) = next.map_or((Place::Context, [0, 0], Format { code: 0, alpha: 0 }), |(bitmap, made)| (Place::Bound(bitmap), made.pixels, made.format));
+    let held = change(ctx, API, this.0)?;
+    let old = core::mem::replace(&mut held.place, place);
+    (held.pixels, held.format) = (pixels, format);
+    if let Place::Bound(old) = old {
+        release(ctx, (ComObject(old),))?;
+    }
+    Ok(Reply::Return(0))
+}
+
+/// ID2D1DeviceContext::CreateBitmap — 装置の元の Direct3D 11 の装置に、ビットマップの持つ面を作る。
+///
+/// # 契約
+/// - 拒む: 描画先のポインタでないか、NULL の記述か出力先か、元の画素のある、BGRA の透けを掛けた値の TARGET でない記述か、装置の元の無い装置か、
+///   画素の無い大きさか大き過ぎる大きさなら `End`
+/// - 後: 中身が 0 の面を持つビットマップを作って S_OK。点の数は記述のまま @test(sake::guests d2dswitch::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 面を作った後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Span, Span, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_own(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, from, _pitch, properties, out): (ComObject, Span, Span, Va, DataLength, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "ID2D1DeviceContext::CreateBitmap";
+    target(ctx.dll(), API, this.0)?;
+    given(API, &[properties, out])?;
+    let owner = thing(ctx.dll(), API, this.0)?.0;
+    let source = device(ctx.dll_mut(), API, owner)?.source;
+    let [code, alpha, across, down, options, colors] = match ctx.read_or_raise::<[u32; 6]>(properties)? {
+        Ok(words) => words,
+        Err(raised) => return Ok(raised),
+    };
+    let pixels = [width.0, height.0];
+    let measured = from.get() == 0 && colors == 0 && options == TARGET && (Format { code, alpha }) == DRAWN && pixels.iter().all(|side| (1..=LARGEST).contains(side));
+    let (Some(source), true) = (source, measured) else {
+        return Err(unsupported(API, D2d1Case::UnmeasuredOwnBitmap));
+    };
+    let surface = needs::own_surface(ctx, API, source, pixels, code)?;
+    let made = Shared { surface, pixels, format: DRAWN, dots: reals([across, down]), options };
     keep(ctx, API, this.0, Thing::Shared(made), out)
 }
 

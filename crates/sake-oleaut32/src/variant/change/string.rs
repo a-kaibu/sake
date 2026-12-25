@@ -16,7 +16,7 @@ use crate::answer::{E_INVALIDARG, S_OK, Stop, put, settled};
 use crate::bstr;
 
 use super::decimal::Precise;
-use super::{Asked, TEXT, show};
+use super::show;
 
 use sake_variant::figure;
 
@@ -77,7 +77,7 @@ fn place(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, text: &str, to: Va)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, f64, (u32, u32), Va) -> Result<u32, Stop>)]
 fn spell(ctx: &mut Ctx<'_, '_, Oleaut32>, value: f64, (locale, flags): (u32, u32), to: Va) -> Result<u32, Stop> {
     const API: &str = "VarBstrFromR8";
-    let locale = super::locale(ctx, API, Asked { kind: TEXT, flags: 0, locale })?;
+    let locale = super::locale(ctx, API, locale)?;
     if flags & GENITIVE != 0 {
         return Err(unsupported(API, Oleaut32Case::GenitiveFlag).into());
     }

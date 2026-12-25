@@ -1,0 +1,12 @@
+xaudiobus: start
+one passes=0x00000007
+quiet.bus passes=0x00000007
+quiet.source passes=0x00000007
+side.bus passes=0x00000007
+two passes=0x00000007
+sent.bus passes=0x00000007
+sent.quiet passes=0x00000007
+both.ways passes=0x00000007
+turned passes=0x00000007
+release=0x00000000
+xaudiobus: end

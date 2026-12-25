@@ -3,7 +3,7 @@
 use super::api::{answered, created, made};
 use super::cases::DwriteCase;
 use super::file::file_made;
-use super::fonts::{Texts, Word};
+use super::fonts::{Look, Texts, Word};
 use super::held::{factory_of, factory_mut, font_at, referenced};
 use super::object::{Face, FontFace, Kind};
 use super::text::given;
@@ -288,14 +288,21 @@ pub(super) fn create_font_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComO
         return Ok(reply);
     }
     let factory = factory_of(ctx, API, home.collection)?;
-    let known = factory_mut(ctx, API, factory)?.faces.iter().find(|(key, _)| *key == look.key()).map(|(_, face)| *face);
+    let face = faced(ctx, API, factory, look)?;
+    answered(ctx, out, face)
+}
+
+/// 工場 `factory` の、書体 `look` の実体の新しい参照。鍵の同じ実体が生きていればそれ、無ければ工場の参照を一つと自分のファイルを持つ新しい実体。
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, Look) -> Result<u32, End>)]
+pub(super) fn faced(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, factory: u32, look: Look) -> Result<u32, End> {
+    let known = factory_mut(ctx, api, factory)?.faces.iter().find(|(key, _)| *key == look.key()).map(|(_, face)| *face);
     if let Some(face) = known {
-        referenced(ctx, API, face)?;
-        return answered(ctx, out, face);
+        referenced(ctx, api, face)?;
+        return Ok(face);
     }
     let file = file_made(ctx, look.row)?;
-    referenced(ctx, API, factory)?;
+    referenced(ctx, api, factory)?;
     let face = created(ctx, Face::Main, Kind::FontFace { face: FontFace { factory, look, file }, tables: Vec::new() })?;
-    factory_mut(ctx, API, factory)?.faces.push((look.key(), face));
-    answered(ctx, out, face)
+    factory_mut(ctx, api, factory)?.faces.push((look.key(), face));
+    Ok(face)
 }

@@ -14,7 +14,7 @@ use super::shading::{code_tail, declaration_tail};
 use super::state::Key;
 use super::texture::{Form, Layout};
 use super::update::level_part;
-use sake_ddraw::d3d::{Answer, is_transform};
+use sake_d3d9_core::common::{Answer, is_transform};
 use sake_raster::geom::Rect;
 
 /// A8R8G8B8・R5G6B5・DXT1 のどれか。塊の一辺が 1 と 4、塊のバイト数が 2・4・8 の形式を含む。

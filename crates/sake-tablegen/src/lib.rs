@@ -149,7 +149,37 @@ pub fn words(line: &str, name: &str) -> Result<Vec<u32>, String> {
     let start = line.find(&format!(" {name}=")).ok_or_else(|| format!("{name}= が無い: {line}"))?;
     let rest = line.get(start.saturating_add(name.len()).saturating_add(2)..).unwrap_or("");
     let value = rest.split(' ').next().unwrap_or("");
-    value.split(',').map(hex).collect()
+    commas(value)
+}
+
+/// `,` で区切った 16 進の語。
+pub fn commas(text: &str) -> Result<Vec<u32>, String> {
+    text.split(',').map(hex).collect()
+}
+
+/// 書かれなかった語の印。
+pub const UNTOUCHED: u32 = 0xCCCC_CCCC;
+
+/// 名前 `prefix` の後ろの残りの行。
+pub fn after<'a>(golden: &'a str, prefix: &'a str) -> impl Iterator<Item = &'a str> {
+    golden.lines().filter_map(move |line| line.strip_prefix(prefix))
+}
+
+/// 番号 (16 進) と `mark` で始まる行 `line` の、番号が `next` のときの残り。
+pub fn numbered(line: &str, mark: char, next: usize) -> Result<&str, String> {
+    let (index, rest) = line.split_once(mark).ok_or_else(|| format!("{mark:?} の無い状態の行: {line}"))?;
+    if usize::try_from(hex(index)?).ok() == Some(next) { Ok(rest) } else { Err(format!("番号の順に並ばない状態の行: {line}")) }
+}
+
+/// 表 `tables` (説明、前置き、行の型、行) を `out` へ続けて書く。
+pub fn put_tables<'a>(out: &mut String, tables: impl IntoIterator<Item = (&'a str, &'a str, String, Vec<String>)>) -> Result<(), String> {
+    for (doc, head, ty, items) in tables {
+        if items.is_empty() {
+            return Err(format!("{doc} の行が無い"));
+        }
+        out.put(format_args!("{}", table(doc, head, &ty, &items)));
+    }
+    Ok(())
 }
 
 /// 測った出力の数 `text`。

@@ -6,6 +6,7 @@ sake::cases! {
         AceWithData = "SID の後に 0 でない条件か属性のある項目",
         AclRevisionOver255 = "255 を超える一覧の版",
         EmptyName = "空の名前",
+        SecurityDescriptorSize = "RegQueryInfoKey のセキュリティ記述子の大きさ",
         ClassName = "クラスの名前",
         CryptFlags = "暗号のサービスの関数の 0 でない旗",
         DeletedKeyHandle = "消したキーのハンドル",

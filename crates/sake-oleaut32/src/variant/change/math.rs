@@ -113,7 +113,7 @@ fn text(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u32, truths:
     if !number::bare(&units, false) {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
-    let locale = locale(ctx, api, Asked { kind: TEXT, flags: 0, locale: 0 })?;
+    let locale = locale(ctx, api, 0)?;
     if truths && let Some(truth) = number::truth(&units, locale) {
         return Ok(Operand { grade: Grade::Short, amount: Amount::Truth(if truth { -1 } else { 0 }) });
     }
