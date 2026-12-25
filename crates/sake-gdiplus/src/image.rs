@@ -2,6 +2,7 @@
 //! (guest/gdipbmp.golden)。
 
 pub(crate) mod codecs;
+pub(crate) mod file;
 pub(crate) mod load;
 pub(super) mod lock;
 pub(super) mod part;

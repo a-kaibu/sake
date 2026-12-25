@@ -38,9 +38,10 @@ use std::rc::Rc;
 
 use self::bind::Pipeline;
 use sake_d3d11_core::dxbc::Stage;
-use self::query::Query;
+use sake_d3d11_core::query::Query;
 use self::resource::Resource;
-use self::shader::{Place, Shader};
+use self::shader::Shader;
+use sake_d3d11_core::vertices::Place;
 use self::states::State;
 use self::view::View;
 

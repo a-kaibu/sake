@@ -366,3 +366,10 @@ x86 の gdiplus.dll を、選んだ行列と疑似乱数の行列 36 個の格�
 - JPEG: 三色は 24 ビット、灰色は 0 から 255 の灰色のパレットの 8 ビット。JFIF の密度の単位が 0 でなければ旗に 0x1000。
 - GIF: 絵が一つなら 8 ビットの索引、複数なら最初の絵の ARGB。旗にはいつも 0x1000。
 
+
+## ファイルからの絵の読み込み (guest/gdipfile.golden、CI の windows-2025、2026-12-25)
+
+- `GdipLoadImageFromFile(ICM)` と `GdipCreateBitmapFromFile(ICM)` の読めた絵の値は、流れから読む関数と同じ。
+- 読むためだけに開き、ほかの読み手だけを許す。書き手や消す権利の開き手がいれば ERROR_SHARING_VIOLATION。開いたままなので、絵がある間は書けず消せない。写し (GdipCloneImage) が残っていれば閉じない。全て捨てると閉じる。画素を書き換えても閉じない。
+- 失敗は、Load なら OutOfMemory、CreateBitmap なら InvalidParameter で、出力先に NULL を書く (NULL の引数では書かない)。起きる前は GdiplusNotInitialized。
+- 失敗の最後のエラーは CreateFileW のもの (無いファイル 2、無いディレクトリと空の名前 3、ディレクトリ 5、`*` は 123)。空のファイルは ERROR_FILE_INVALID (1006)、中身が絵でなければ 0。成功は 0。

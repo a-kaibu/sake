@@ -23,6 +23,7 @@ kernel32
 mpr
 msacm32
 msvfw32
+ntdll
 ole32
 oleaut32
 psapi
