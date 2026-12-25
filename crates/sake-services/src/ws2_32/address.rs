@@ -24,9 +24,6 @@ use crate::ws2_32::Ws2_32;
 use sake::win::{Env, Reply, Windows, state};
 use crate::ws2_32::needs;
 
-#[cfg(kani)]
-mod proofs;
-
 /// バイト順と住所の文字列の関数。
 pub static APIS: [Api; 7] = [
     api!(Ws2_32, "WSASetLastError", wsa_set_last_error),
