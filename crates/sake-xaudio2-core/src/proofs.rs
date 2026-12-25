@@ -1,5 +1,7 @@
 //! XAudio2 の計算の性質。知らせの順と標本の値は guest/xaudio*.golden が確かめる。
 
+use crate::engine::climbs;
+use crate::voice::Filter;
 use crate::format::{Compression, Sample, Speakers, Verdict, Wave, Wide};
 use crate::quantum::{Elapsed, PassNumber, Quantum};
 use crate::pace::{Pace, Walk};
@@ -114,4 +116,22 @@ fn xaudio2_steps_are_positive() {
     // 進みの保存は、有限の正の比だけを読む。
     let pace = Pace::new(rate, ratio, out, Frames(480), Walk::Single);
     assert!(pace.positive());
+}
+
+#[kani::proof]
+#[kani::unwind(1)]
+fn xaudio2_sends_climb() {
+    let (from, by, to): (u32, u32, Option<u32>) = (kani::any(), kani::any(), kani::any());
+    assert!(!climbs(Some(from), Some(from)));
+    assert!(!(climbs(Some(from), Some(by)) && climbs(Some(by), Some(from))));
+    assert!(!(climbs(Some(from), Some(by)) && climbs(Some(by), to)) || climbs(Some(from), to));
+    assert!(climbs(None, to) && climbs(Some(from), None));
+}
+
+#[kani::proof]
+#[kani::unwind(1)]
+fn xaudio2_filters_are_bounded() {
+    let (kind, frequency, damping): (u32, f32, f32) = (kani::any(), kani::any(), kani::any());
+    let bounded = kind <= 5 && frequency >= 0.0 && frequency <= 1.0 && damping > 0.0 && damping <= 1.5;
+    assert_eq!(Filter::new(kind, frequency, damping).is_some(), bounded);
 }

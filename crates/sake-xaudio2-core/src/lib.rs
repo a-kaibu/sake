@@ -11,11 +11,16 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+mod blend;
+pub mod engine;
 pub mod format;
 pub mod levels;
+pub mod mix;
 pub mod pace;
+pub mod pass;
 #[cfg(kani)]
 mod proofs;
 pub mod quantum;
 pub mod queue;
 pub mod units;
+pub mod voice;

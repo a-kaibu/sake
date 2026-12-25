@@ -7,6 +7,7 @@ use kome::SignalMode;
 
 use super::{Grid, Negative, Recipe, cancel_reply, cycle_period, due_nanos, flagged, other_kind};
 use crate::win::api::TRUE;
+use crate::win::args::Period;
 use crate::win::error::WinError;
 use crate::win::ticks::{TICK_PHASE_NANOS, expiry_nanos};
 
@@ -69,13 +70,13 @@ fn waitable_cancel_reply() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn waitable_periods() {
-    let period: u32 = kani::any();
-    match cycle_period(period) {
-        Err(Negative) => assert!(period > i32::MAX as u32),
+    let period: i32 = kani::any();
+    match cycle_period(Period(period)) {
+        Err(Negative) => assert!(period < 0),
         Ok(None) => assert_eq!(period, 0),
         Ok(Some(nanos)) => {
-            assert!(period <= i32::MAX as u32);
-            assert_eq!(nanos.get(), u64::from(period) * 1_000_000);
+            assert!(period > 0);
+            assert_eq!(nanos.get(), u64::from(period.unsigned_abs()) * 1_000_000);
         }
     }
 }

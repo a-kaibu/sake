@@ -298,7 +298,8 @@ fn d3d11_surface_maps() {
 /// 四角で切った面には、四角の中の画素だけが、元の位置のまま入る。
 #[kani::proof]
 fn d3d11_cut_sheets() {
-    let size = || u32::from(kani::any::<u8>());
+    // 掛け算を解けるように、面の寸法は 3 ビット。四角はどの値でも。
+    let size = || u32::from(kani::any::<u8>() & 7);
     let (sheet, rect) = (Sheet { start: size(), pitch: size(), height: size(), width: size() }, kani::any::<[i32; 4]>());
     let (x, y) = (size(), size());
     kani::assume(x < sheet.width && y < sheet.height);
