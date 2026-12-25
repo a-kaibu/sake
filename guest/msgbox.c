@@ -232,6 +232,7 @@ static void measure(void) {
     put("\r\n");
     face("message", &metrics.message);
     face("caption", &metrics.caption);
+    metrics.message.height = -11;
     dc = GetDC(NULL);
     message = CreateFontIndirectA(&metrics.message);
     caption = CreateFontIndirectA(&metrics.caption);
@@ -289,6 +290,24 @@ static void repeated(const char *name, const char *word, int count, const char *
         }
     }
     text[at] = 0;
+    {
+        METRICS metrics;
+        HANDLE dc = GetDC(NULL);
+        RECT plain = {0, 0, 4000, 0};
+        SIZE size;
+        metrics.size = sizeof metrics;
+        SystemParametersInfoA(0x29, sizeof metrics, &metrics, 0);
+        SelectObject(dc, CreateFontIndirectA(&metrics.caption));
+        GetTextExtentPoint32A(dc, text, at, &size);
+        number("cap=", size.cx);
+        metrics.message.height = -11;
+        SelectObject(dc, CreateFontIndirectA(&metrics.message));
+        DrawTextA(dc, text, -1, &plain, 0x2c50);
+        number(" text=", plain.right);
+        number(",", plain.bottom);
+        put("\r\n");
+        ReleaseDC(NULL, dc);
+    }
     show(name, NULL, caption != NULL ? "a" : text, caption != NULL ? text : "R", 0, 2);
 }
 
@@ -324,6 +343,18 @@ void entry(void) {
     repeated("solid_60", "m", 60, NULL);
     repeated("caption_40", "W", 40, "c");
     repeated("caption_200", "W", 200, "c");
+    repeated("steps_13", "m", 13, NULL);
+    repeated("steps_14", "m", 14, NULL);
+    repeated("steps_15", "m", 15, NULL);
+    repeated("steps_16", "m", 16, NULL);
+    repeated("steps_17", "i", 41, NULL);
+    repeated("steps_18", "i", 43, NULL);
+    repeated("steps_19", "e", 17, NULL);
+    repeated("steps_20", "e", 19, NULL);
+    repeated("cap_w10", "W", 10, "c");
+    repeated("cap_w20", "W", 20, "c");
+    repeated("cap_i50", "i", 50, "c");
+    repeated("cap_e31", "e", 31, "c");
     put("msgbox: exit\r\n");
     ExitProcess(42);
 }
