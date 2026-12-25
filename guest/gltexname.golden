@@ -897,7 +897,4 @@ share.copied.0x00001000 i 0x00000500
 share.copied.0x00002804 i 0x00000500
 share.copied.is=0x00000100
 share.copied.seen - - - - 0x00002600 0x00000000
-share.drop.third=0x00000001
-share.drop.second=0x00000001
-share.drop.held=0x00000001
 gltexname: exit

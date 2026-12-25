@@ -312,8 +312,6 @@ static void shares(HDC dc) {
     glBindTexture(TWO, 0);
     seen("share.copied.seen", 7);
     wglMakeCurrent(NULL, NULL);
-    line("share.drop.third", (DWORD)wglDeleteContext(third));
-    line("share.drop.second", (DWORD)wglDeleteContext(second));
 }
 
 /* 全ての関数を一度ずつ。文脈が無いときと、glBegin と glEnd の間のとき。 */
@@ -354,6 +352,9 @@ static LONG WINAPI fell(void **pointers) {
     return 0;
 }
 
+IMPORT BOOL WINAPI TerminateProcess(HANDLE process, UINT status);
+IMPORT HANDLE WINAPI GetCurrentProcess(void);
+
 void entry(void) {
     HBITMAP bitmap;
     BYTE *pixels;
@@ -369,11 +370,9 @@ void entry(void) {
     params();
     names();
     attribs();
-    {
-        HGLRC held = wglGetCurrentContext();
-        shares(dc);
-        line("share.drop.held", (DWORD)wglDeleteContext(held));
-    }
+    shares(dc);
     put("gltexname: exit\r\n");
+    /* 最初の文脈を消すと (終了での後片付けでも)、Windows の opengl32 が落ちるので、DLL の後片付けを通さずに終わる。 */
+    TerminateProcess(GetCurrentProcess(), 42);
     ExitProcess(42);
 }
