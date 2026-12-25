@@ -18,6 +18,7 @@ mod proofs;
 
 use crate::win::args::Hinstance;
 use crate::win::cases::User32Case;
+use crate::win::kernel32::resname::{Hash, ascii_key, key_of, one_language, wide_key_of};
 use crate::win::abi::{self, Guest};
 use super::cursor::{Cursor, Hcursor, Xor};
 use crate::guest::host_len;
@@ -49,113 +50,6 @@ const HOTSPOT: usize = 4;
 const INFO_LEN: usize = 40;
 /// 読む像の最も大きいバイト数 (256 色の像: 熱点、BITMAPINFOHEADER、256 色の表、1024 画素、AND の面)。
 const IMAGE_LIMIT: u32 = 4 + 40 + 256 * 4 + MEASURED_SIDE * MEASURED_SIDE + MEASURED_SIDE * MEASURED_SIDE / 8;
-
-/// 名前の引数の読み方。
-enum Name {
-    /// 資源の名前か番号。
-    Key(Key),
-    /// 名前を読めなかったときの access violation の答え。
-    Raise(Reply),
-}
-
-/// "#" で始まる資源の名前の読み方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Hash {
-    /// "#" に続く十進の数を番号として読む (FindResourceA、guest/findres.golden の find.hash_type・find.hash_name)。
-    Number,
-    /// 測っていないので断る。
-    Refuse,
-}
-
-/// # 契約
-/// - 拒む: ASCII でない名前、256 バイトを超える名前、`Hash::Refuse` で "#" で始まる名前、`Hash::Number` で "#" に 16 ビットに収まる十進の数が続かない名前なら `End`
-/// - 後: HIWORD が 0 なら番号、`Hash::Number` で "#" と十進の数ならその番号、他は大文字にした UTF-16 の名前。読めなければ access violation の答え @test(the_rescursor_scenario_translated_matches_windows) @test(sake::guests findres::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32, Hash) -> Result<Name, End>)]
-fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Name, End> {
-    let text = match super::api::guest_name(process, env, at, api, name)? {
-        Ok(Ok(text)) => text,
-        Ok(Err(id)) => return Ok(Name::Key(Key::Id(id))),
-        Err(reply) => return Ok(Name::Raise(reply)),
-    };
-    if !text.is_ascii() {
-        return Err(unsupported(api, User32Case::NonAsciiResourceName));
-    }
-    ascii_key(api, &text, hash).map(Name::Key)
-}
-
-/// ASCII の資源の名前 `text` の鍵。
-///
-/// # 契約
-/// - 前: `text` は ASCII
-/// - 拒む: `Hash::Refuse` で "#" で始まる名前、`Hash::Number` で "#" に 16 ビットに収まる十進の数が続かない名前なら `End`
-/// - 後: `Hash::Number` で "#" と十進の数ならその番号、他は大文字にした UTF-16 の名前 @test(sake::guests findres::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-fn ascii_key(api: &'static str, text: &[u8], hash: Hash) -> Result<Key, End> {
-    if let Some(digits) = text.strip_prefix(b"#") {
-        return match hash {
-            Hash::Refuse => Err(unsupported(api, User32Case::ResourceNameWithHash)),
-            Hash::Number => hashed_id(digits).map(Key::Id).ok_or(unsupported(api, User32Case::ResourceNameHashNotDecimal)),
-        };
-    }
-    Ok(Key::Name(text.to_ascii_uppercase().iter().map(|byte| u16::from(*byte)).collect()))
-}
-
-/// 資源の UTF-16 の名前の最も長い語の数 (終わりの 0 を含めない)。A の名前と同じ 256 バイトの決まりに揃える。
-const WIDE_NAME_LIMIT: usize = 255;
-
-/// UTF-16 の資源の名前 (FindResourceW) の鍵 ([`key_of`] の UTF-16 の形)。
-///
-/// # 契約
-/// - 拒む: ASCII でない名前、255 語を超える名前、`Hash::Refuse` で "#" で始まる名前、`Hash::Number` で "#" に 16 ビットに収まる十進の数が続かない名前なら `End`
-/// - 後: HIWORD が 0 なら番号、他は [`ascii_key`] と同じ。読めなければ access violation の答え @test(sake::guests findresw::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32, Hash) -> Result<Result<Key, Reply>, End>)]
-pub(crate) fn wide_key_of(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, Reply>, End> {
-    let [low, high, 0, 0] = name.to_le_bytes() else {
-        return wide_text_key(process, env, at, api, name, hash);
-    };
-    Ok(Ok(Key::Id(u16::from_le_bytes([low, high]))))
-}
-
-/// [`wide_key_of`] の、HIWORD が 0 でない名前 (UTF-16 の文字列) の鍵。
-///
-/// # 契約
-/// - 拒む: [`wide_key_of`] の拒む文字列なら `End`
-/// - 後: [`ascii_key`] と同じ。読めなければ access violation の答え @test(sake::guests findresw::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32, Hash) -> Result<Result<Key, Reply>, End>)]
-fn wide_text_key(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, Reply>, End> {
-    let text = match abi::read_wide(process, env, Va::new(name), WIDE_NAME_LIMIT.saturating_add(1)).or_raise(at)? {
-        Ok(Some(text)) => text,
-        Ok(None) => return Err(unsupported(api, User32Case::NameOver256Bytes)),
-        Err(reply) => return Ok(Err(reply)),
-    };
-    let text: Vec<u8> = text.units().iter().map(|unit| ascii_unit(*unit)).collect::<Option<_>>().ok_or(unsupported(api, User32Case::NonAsciiResourceName))?;
-    ascii_key(api, &text, hash).map(Ok)
-}
-
-/// UTF-16 の名前の一語の ASCII のバイト。
-///
-/// # 契約
-/// - 拒む: 0x80 以上の語なら `None`
-/// - 後: 0x7F までの語はそのバイト @kani(resource_wide_ascii_units) @test(sake::guests findresw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (範囲を比べるだけ)
-#[must_use]
-const fn ascii_unit(unit: u16) -> Option<u8> {
-    if unit < 0x80 { Some(unit.to_le_bytes()[0]) } else { None }
-}
 
 /// クラスのメニューの名前 (WNDCLASSA の lpszMenuName)。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -200,23 +94,6 @@ pub(crate) fn wide_menu_name(process: ProcessId, env: &mut Env<'_>, at: At, api:
     Ok(wide_key_of(process, env, at, api, name, Hash::Refuse)?.map(MenuName::Key))
 }
 
-/// [`read_name`] の名前か、読めなかったときの access violation の答え。
-///
-/// # 契約
-/// - 拒む: [`read_name`] の拒むものなら `End`
-/// - 後: 名前か番号の鍵、読めなければ access violation の答え @test(the_rescursor_scenario_translated_matches_windows) @test(sake::guests findres::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32, Hash) -> Result<Result<Key, Reply>, End>)]
-pub(crate) fn key_of(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, Reply>, End> {
-    Ok(match read_name(process, env, at, api, name, hash)? {
-        Name::Key(key) => Ok(key),
-        Name::Raise(reply) => Err(reply),
-    })
-}
-
 /// 文脈のスレッドから読む、文字種 `encoding` の資源の名前 ([`key_of`]・[`wide_key_of`]。`#` で始まる名前は断る)。
 ///
 /// # 契約
@@ -235,27 +112,6 @@ fn name_key(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, api: &'static str, 
     }
 }
 
-/// "#" の後の十進の数字の番号。
-///
-/// # 契約
-/// - 拒む: 空、十進の数字でない文字、16 ビットを超える数なら `None`
-/// - 後: 十進の数の番号 @test(sake::guests findres::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-fn hashed_id(digits: &[u8]) -> Option<u16> {
-    if digits.is_empty() {
-        return None;
-    }
-    let mut value: u16 = 0;
-    for &digit in digits {
-        if !digit.is_ascii_digit() {
-            return None;
-        }
-        value = value.checked_mul(10)?.checked_add(u16::from(digit.wrapping_sub(b'0')))?;
-    }
-    Some(value)
-}
-
 /// モジュール `module` の資源の、言語が一つの在りか。
 ///
 /// # 契約
@@ -270,25 +126,10 @@ pub(super) fn single(core: &Core, api: &'static str, module: u32, kind: u16, nam
     one_language(api, resources.languages(&Key::Id(kind), name))
 }
 
-/// 言語ごとの在りかのうち、ただ一つのもの。
-///
-/// # 契約
-/// - 拒む: 複数の言語なら `End`
-/// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-pub(crate) fn one_language(api: &'static str, languages: &[Data]) -> Result<Option<Data>, End> {
-    match languages {
-        [] => Ok(None),
-        [data] => Ok(Some(*data)),
-        _ => Err(unsupported(api, User32Case::MultilingualResource)),
-    }
-}
-
 /// 資源を引く関数のモジュール (NULL なら実行ファイル) と名前の引数を読む。
 ///
 /// # 契約
-/// - 拒む: [`read_name`] の拒むものなら `End`
+/// - 拒む: [`key_of`] の拒むものなら `End`
 /// - 後: (モジュール、名前) か、名前を読めなかったときの access violation の答え @test(sake::guests accel::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
