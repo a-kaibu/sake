@@ -360,6 +360,7 @@ fn d2d_places() {
     let child = Place::Bitmap(bitmap);
     assert!(child.bitmap() == Some(bitmap) && child.device_refs() == 3);
     assert!(Place::Context.bitmap().is_none() && Place::Context.device_refs() == 5);
+    assert!(Place::Bound(bitmap).bitmap() == Some(bitmap) && Place::Bound(bitmap).device_refs() == 5);
 }
 
 /// 全ての形式・結び付け・記述: 面のビットマップは面の形式で、選択肢は面の結び付けに合い、描く先になるのは透けを扱える形式だけ。
