@@ -835,6 +835,7 @@ Delphi の形: 見えるポップアップ app (0x94CA0000) が隠れた main �
 - 最小化してあるウィンドウへの SW_MINIMIZE と SW_SHOW は何も送らず 0x18。
 - GetWindowPlacement の ptMinPosition は、最小化する前は (-1, -1)、一度最小化すれば元に戻しても (-32000, -32000)。
 - WM_SYSCOMMAND の SC_RESTORE (タスクバーのボタンが投函する) の既定の処理は、SW_RESTORE と同じ列で元に戻して 0 を返す。タスクバーの操作そのもの (投函の前の前面化) は実機未確認。
+- 見える子を大きさを変えずに MoveWindow で動かすと (親は WS_CLIPCHILDREN)、WM_WINDOWPOSCHANGING (0x14)、親の WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x815) の順。前の長方形が親のクライアントの外だった子は、親の消去の後に WM_NCPAINT (1) と WM_ERASEBKGND も受け取る。親が最小化していれば位置の 2 つだけ。元に戻すとき、クライアントの外にある子は描かれない。
 
 ## 最後に取り出したメッセージの値と、送り手への先の答え (guest/msgstate・inputextra・queuestat.golden、CI の Windows、2026-12-22)
 

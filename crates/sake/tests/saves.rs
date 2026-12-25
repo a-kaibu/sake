@@ -263,6 +263,7 @@ mod saves {
         "5": "headless";
         "6": "timerapc";
         "7": "d3d9cube";
+        "8": "minimize";
     };
 
     /// ゲスト `name` の実行ファイルとデータだけのある記憶域のホスト。
