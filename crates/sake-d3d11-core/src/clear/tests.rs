@@ -8,7 +8,7 @@ use crate::view::{Role, check};
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 use sake_raster::shading::paint::Slab;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 /// 面 `slabs` を塗ったときの、画素の先頭ごとの塗った回数。
 fn painted(slabs: &[Slab], pixel: u32) -> BTreeMap<u64, u32> {

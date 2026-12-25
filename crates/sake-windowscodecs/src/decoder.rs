@@ -8,7 +8,7 @@
 //! ファイルは作るときに全て読んで覚える。Windows が後から読み直す所では流れをもう一度読み、違っていれば止まる ([`super::frame`])。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use std::rc::Rc;
 
 use sake_image::{Container, Fault, File, Picture, Shrink, Unread};

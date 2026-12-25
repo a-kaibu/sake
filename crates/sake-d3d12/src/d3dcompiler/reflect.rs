@@ -5,7 +5,7 @@
 
 use sake_save::Save;
 use sake::win::args::{ComObject, DataLength, Index};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake::end::End;
 use sake::guest::Va;

@@ -3,7 +3,7 @@
 use super::{Cleanup, Counts, Freed, Link, Objects, Refused, Remains, keeper, pin, release, retain, unpin};
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 /// 模型のオブジェクト。
 #[derive(Clone, Debug)]
@@ -90,7 +90,7 @@ impl World {
     fn give(&mut self, this: u32) {
         let refs = retain(&mut self.table, this).expect("在るオブジェクト");
         let kept = keeper(&self.table, this);
-        assert_eq!(self.table.0[&kept].counts.refs, refs);
+        assert_eq!(self.table.0.get(&kept).unwrap().counts.refs, refs);
         let held = self.guest.entry(kept).or_default();
         *held = held.saturating_add(1);
     }
@@ -146,7 +146,7 @@ impl World {
             Act::Release(at) => {
                 let held: Vec<u32> = self.guest.iter().filter(|(_, count)| **count != 0).map(|(this, _)| *this).collect();
                 let this = *held.get(at.checked_rem(held.len())?)?;
-                let before = self.table.0[&this].counts.refs;
+                let before = self.table.0.get(&this).unwrap().counts.refs;
                 let (left, cleanup) = release(&mut self.table, this).expect("在るオブジェクト");
                 assert_eq!(left, before.saturating_sub(1));
                 let count = self.guest.get_mut(&this)?;
@@ -218,7 +218,7 @@ proptest! {
             world.act(act);
             for (this, thing) in &world.table.0 {
                 if let Link::Part(whole) = thing.link {
-                    prop_assert!(world.table.0[&whole].remains.parts.contains(this));
+                    prop_assert!(world.table.0.get(&whole).unwrap().remains.parts.contains(this));
                     prop_assert_eq!(thing.counts, Counts::default());
                 } else {
                     prop_assert_eq!(thing.counts, world.recounted(*this), "{} の数", this);
@@ -269,6 +269,6 @@ fn a_full_count_changes_nothing() {
     let full = Counts { refs: u32::MAX, pins: u32::MAX };
     world.table.count(device, full);
     assert_eq!((retain(&mut world.table, child), pin(&mut world.table, device)), (Err(Refused::Full), Err(Refused::Full)));
-    assert_eq!((world.table.0[&device].counts, world.table.0[&child].counts), (full, Counts::default()));
+    assert_eq!((world.table.0.get(&device).unwrap().counts, world.table.0.get(&child).unwrap().counts), (full, Counts::default()));
     assert_eq!((unpin(&mut world.table, child), retain(&mut world.table, 9)), (Err(Refused::NotPinned), Err(Refused::Missing)));
 }
