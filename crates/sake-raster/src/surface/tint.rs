@@ -14,10 +14,7 @@ struct Channel {
 /// 赤・緑・青・α の場所。色表の番号は、灰色の明るさとして三つの色を兼ねる (実機: 表示装置は、付けた色表を読まない — guest/ddcross.golden)。
 ///
 /// # 契約
-/// - 拒む: 表示装置が変換しない形式は `None`
 /// - 後: 色ごとの場所。色どうしは、8 ビットの番号のほかは重ならない @kani(ddraw_tints_keep_each_channel)
-///
-/// 篩型で絞らない: 列挙子を見るだけ
 const fn channels(format: Format) -> Option<[Channel; 4]> {
     let [red, green, blue, alpha] = match format {
         Format::Rgb32 => [(8, 16), (8, 8), (8, 0), (0, 0)],
@@ -41,8 +38,6 @@ const fn at((bits, shift): (u32, u32)) -> Channel {
 ///
 /// # 契約
 /// - 後: 32 以上なら全てのビット @kani(ddraw_tints_keep_each_channel)
-///
-/// 篩型で絞らない: 数はどの値でも (全関数)
 const fn ones(bits: u32) -> u32 {
     match u32::MAX.checked_shl(bits) {
         Some(rest) => !rest,
@@ -53,10 +48,7 @@ const fn ones(bits: u32) -> u32 {
 /// `from` ビットの色の値 `value` を `to` ビットにする。狭めるなら下のビットを捨て、広げるなら上から同じ並びを繰り返す。
 ///
 /// # 契約
-/// - 前: `value` は `from` ビットに収まる
 /// - 後: `to` ビットに収まる値。0 は 0 に、全てのビットは全てのビットになる @kani(ddraw_tints_keep_each_channel) @test(sake::guests ddconvert::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどれでも (ずらして絞るだけ)
 const fn widen(value: u32, from: u32, to: u32) -> u32 {
     if from == 0 {
         return 0;
@@ -88,10 +80,7 @@ impl Tint {
     /// 色に使わないビットは 0。
     ///
     /// # 契約
-    /// - 拒む: どちらかが表示装置の変換しない形式なら `None`
     /// - 後: 二つの形式の変換 @test(sake::guests ddconvert::the_default_host_matches_windows) @test(sake::guests ddcross::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙子を見るだけ
     #[must_use]
     pub const fn new(from: Format, to: Format) -> Option<Tint> {
         let (Some(source), Some(target)) = (channels(from), channels(to)) else { return None };
@@ -106,8 +95,6 @@ impl Tint {
     ///
     /// # 契約
     /// - 後: 色ごとに [`widen`] した値 @kani(ddraw_tints_keep_each_channel) @test(sake::guests ddconvert::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 画素はどの値でも (ビットを動かすだけ)
     #[must_use]
     pub fn apply(&self, raw: u32) -> u32 {
         let mut out = self.fill;
@@ -142,10 +129,7 @@ impl Key {
     /// 二つの色を 8 ビットに広げて比べる。A1R5G5B5 と A8R8G8B8 の α が 0 の画素は、いつも透ける。
     ///
     /// # 契約
-    /// - 拒む: `from` が表示装置の変換しない形式なら `None`
     /// - 後: 8 ビットに広げた色がキーと同じ画素と、α が 0 の画素 @kani(ddraw_device_keys_match_one_color) @test(sake::guests ddkeyed::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: キーはどの値でも (比べるだけ)
     #[must_use]
     pub fn device(from: Format, onto: Format, low: u32) -> Option<Key> {
         let read = if onto.bytes() == 4 { Format::Rgb32 } else { Format::Rgb565 };
@@ -166,8 +150,6 @@ impl Key {
     ///
     /// # 契約
     /// - 後: 全ての値か色が同じか、α のある形式で α が 0 なら真 @kani(ddraw_device_keys_match_one_color)
-    ///
-    /// 篩型で絞らない: 画素はどの値でも (比べるだけ)
     #[must_use]
     pub fn drops(self, raw: u32) -> bool {
         match self {
