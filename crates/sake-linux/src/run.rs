@@ -14,7 +14,7 @@ use sake_process::abort::{Abort, remaining};
 use sake_process::space::Spaces;
 
 use crate::abi::Abi;
-use crate::calls::{self, Await, Loaded, Service, Spawn};
+use crate::calls::{self, Await, Loaded, Service, Sharing, Spawn};
 use crate::disk::Disk;
 use crate::elf::{self, ElfError, Image};
 use crate::end::{End, Signal, Unsupported, state};
@@ -68,6 +68,18 @@ struct Task<C> {
     placed: Placed<C>,
     own: Thread,
     signals: Signals,
+    lease: Lease,
+}
+
+/// 親を止めて作ったプロセスが、メモリを手放すときに親へ返すもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Lease {
+    /// 自分のメモリを持ち、待っている親は無い。
+    Own,
+    /// 自分のメモリを持ち、番号 `parent` が待っている。
+    Waited { parent: u32 },
+    /// 番号 `parent` のメモリを使っていて、その親が待っている。
+    Borrowed { parent: u32 },
 }
 
 /// 番号ごとのプロセスの様子。
@@ -76,6 +88,8 @@ enum Entry<C> {
     Ready(Task<C>),
     /// 子の終わりを待っている。
     Waiting(Task<C>, Await),
+    /// 子がメモリを手放すのを待っている (vfork)。
+    Suspended(Task<C>),
     /// 終わって、親が受け取るのを待っている。
     Ended { parent: u32, end: End },
 }
@@ -86,6 +100,8 @@ enum Step {
     Again,
     /// 子の終わりを待つ。
     Wait(Await),
+    /// 作った子がメモリを手放すのを待つ。
+    Suspend,
     /// プロセスが終わった。
     Over(End),
 }
@@ -145,7 +161,7 @@ fn load<H: Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I,
     let mut spaces = Spaces::new(kernel, machine.begin())?;
     let placed = place(&mut spaces, input, &machine, &image, contents, options)?;
     let first = contents.identity.process;
-    let task = Task { placed, own: Thread::new(contents.path, contents.identity), signals: Signals::default() };
+    let task = Task { placed, own: Thread::new(contents.path, contents.identity), signals: Signals::default(), lease: Lease::Own };
     let tasks = BTreeMap::from([(first, Entry::Ready(task))]);
     Ok(Processes { spaces, machine, tasks, running: first, used: 0, first, next: first.saturating_add(1), ended: None, steps: 0 })
 }
@@ -191,6 +207,9 @@ impl<M: Machine> Processes<M> {
             Step::Wait(wanted) => {
                 self.tasks.insert(pid, Entry::Waiting(task, wanted));
             }
+            Step::Suspend => {
+                self.tasks.insert(pid, Entry::Suspended(task));
+            }
             Step::Over(end) => self.over(disk, pid, task, end)?,
         }
         self.schedule(disk, pid)
@@ -221,7 +240,12 @@ impl<M: Machine> Processes<M> {
                     }
                     calls::Outcome::Spawn(spawn) => {
                         let child = self.spawn(task, disk, spawn)?;
-                        return self.answer(task, child.into());
+                        M::answer(&mut task.placed.cpu, child.into());
+                        M::returned(&mut task.placed.cpu);
+                        return match spawn.sharing {
+                            Sharing::Copy => self.resume(task),
+                            Sharing::CopyAndWait | Sharing::Borrow => Ok(Step::Suspend),
+                        };
                     }
                     calls::Outcome::Await(wanted) => {
                         return match self.collect(task, disk, wanted)? {
@@ -256,11 +280,11 @@ impl<M: Machine> Processes<M> {
         Ok(Step::Again)
     }
 
-    /// `parent` を写したプロセスを作り、その番号を返す。
+    /// `parent` から `spawn` の分け方でプロセスを作り、その番号を返す。
     ///
     /// # 契約
     /// - 拒む: 資源の上限と kome の失敗なら `End`
-    /// - 後: 子は親と同じメモリ (分け合う所の他は写し)・記述子・シグナルの設定で、0 の答えから続ける @test(processes_behave_like_linux)
+    /// - 後: 子は親のメモリ (写すなら、分け合う所の他は写し)・記述子・シグナルの設定で、0 の答えから続ける @test(processes_behave_like_linux)
     /// - 変える: self, disk, parent
     /// - 失敗: 変えうる self, disk, parent — 途中まで作って止まる (実行は終わる)
     fn spawn<S: Store>(&mut self, parent: &mut Task<M::Cpu>, disk: &mut Disk<S>, spawn: Spawn) -> Result<u32, End> {
@@ -270,14 +294,22 @@ impl<M: Machine> Processes<M> {
         }
         self.next = pid.checked_add(1).ok_or(state("プロセスの番号が尽きた"))?;
         let number = pid.to_le_bytes();
+        let waiter = parent.own.identity().process;
         let mut memory = ProcessMemory { space: self.spaces.of(parent.placed.process), layout: &mut parent.placed.layout };
-        memory.fill_shared()?;
         // (番号を書けない番地でも、Linux は子を作る)
         if let Some(at) = spawn.parent_id_at {
             memory.copy_out(at, &number)?;
         }
-        let layout = parent.placed.layout.clone();
-        let process = self.spaces.fork(parent.placed.process, M::ABI.width(), |at| layout.is_shared(at))?;
+        let (process, lease) = match spawn.sharing {
+            Sharing::Borrow => (parent.placed.process, Lease::Borrowed { parent: waiter }),
+            Sharing::Copy | Sharing::CopyAndWait => {
+                memory.fill_shared()?;
+                let layout = parent.placed.layout.clone();
+                let process = self.spaces.fork(parent.placed.process, M::ABI.width(), |at| layout.is_shared(at))?;
+                let lease = if spawn.sharing == Sharing::Copy { Lease::Own } else { Lease::Waited { parent: waiter } };
+                (process, lease)
+            }
+        };
         let mut cpu = parent.placed.cpu.clone();
         M::answer(&mut cpu, 0);
         M::returned(&mut cpu);
@@ -285,7 +317,13 @@ impl<M: Machine> Processes<M> {
             M::set_pointer(&mut cpu, spawn.stack)?;
         }
         let thread = self.spaces.of(process).thread()?;
-        let mut child = Task { placed: Placed { cpu, process, layout, thread }, own: parent.own.forked(pid), signals: parent.signals };
+        let placed = Placed { cpu, process, layout: parent.placed.layout.clone(), thread };
+        let mut own = parent.own.forked(pid, spawn.cleared_at);
+        if spawn.sharing == Sharing::Borrow {
+            // (同じメモリの子には、届けたやり直せる区間は引き継がれない)
+            own.unregister();
+        }
+        let mut child = Task { placed, own, signals: parent.signals, lease };
         if let Some(at) = spawn.child_id_at {
             ProcessMemory { space: self.spaces.of(process), layout: &mut child.placed.layout }.copy_out(at, &number)?;
         }
@@ -294,11 +332,45 @@ impl<M: Machine> Processes<M> {
         Ok(pid)
     }
 
+    /// `task` の使っていたメモリを手放す。待っている親があれば、進められるようにする。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗か、待っている親が無ければ `End`
+    /// - 後: 自分のメモリは無くなる。借りたメモリは、覚えた番地に 0 を書き、区画の変化とともに親へ返る @test(processes_behave_like_linux)
+    /// - 変える: self, task
+    /// - 失敗: 変えうる self, task — 途中まで放して止まる (実行は終わる)
+    fn release(&mut self, task: &mut Task<M::Cpu>) -> Result<(), End> {
+        let cleared_at = task.own.release();
+        let parent = match std::mem::replace(&mut task.lease, Lease::Own) {
+            Lease::Own => return Ok(self.spaces.of(task.placed.process).finish()?),
+            Lease::Waited { parent } => {
+                self.spaces.of(task.placed.process).finish()?;
+                parent
+            }
+            Lease::Borrowed { parent } => {
+                let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+                if cleared_at != 0 {
+                    // (書けない番地でも、Linux は手放す)
+                    memory.copy_out(cleared_at, &0_u32.to_le_bytes())?;
+                }
+                memory.space.end_thread(task.placed.thread)?;
+                parent
+            }
+        };
+        let Some(Entry::Suspended(mut waiting)) = self.tasks.remove(&parent) else { return Err(state("子を待つ親が無い")) };
+        if waiting.placed.process == task.placed.process {
+            waiting.placed.layout.clone_from(&task.placed.layout);
+        }
+        self.resume(&waiting)?;
+        self.tasks.insert(parent, Entry::Ready(waiting));
+        Ok(())
+    }
+
     /// 番号 `pid` のプロセスの子のうち、`wanted` が指すものの番号と、終わっていればその終わり方。
     fn children(&self, pid: u32, wanted: Await) -> impl Iterator<Item = (u32, Option<&End>)> {
         self.tasks.iter().filter_map(move |(child, entry)| {
             let (parent, end) = match entry {
-                Entry::Ready(task) | Entry::Waiting(task, _) => (task.own.identity().parent, None),
+                Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Suspended(task) => (task.own.identity().parent, None),
                 Entry::Ended { parent, end } => (*parent, Some(end)),
             };
             let chosen = parent == pid && wanted.child.is_none_or(|only| only == *child) && !wanted.cloned_only;
@@ -338,8 +410,8 @@ impl<M: Machine> Processes<M> {
     /// - 後: 子は番号 1 の子になり、親が待つなら終わり方が残る @test(processes_behave_like_linux)
     /// - 変える: self, disk
     /// - 失敗: 変えうる self, disk — 途中まで放して止まる (実行は終わる)
-    fn over<S: Store>(&mut self, disk: &mut Disk<S>, pid: u32, task: Task<M::Cpu>, end: End) -> Result<(), End> {
-        self.spaces.of(task.placed.process).finish()?;
+    fn over<S: Store>(&mut self, disk: &mut Disk<S>, pid: u32, mut task: Task<M::Cpu>, end: End) -> Result<(), End> {
+        self.release(&mut task)?;
         let alive = self.alive();
         if let Some(next) = alive {
             disk.files.exit(sake_files::Process(next)).map_err(broken)?;
@@ -351,7 +423,7 @@ impl<M: Machine> Processes<M> {
         }
         let parent = task.own.identity().parent;
         let kept = match self.tasks.get(&parent) {
-            Some(Entry::Ready(other) | Entry::Waiting(other, _)) => match other.signals.children() {
+            Some(Entry::Ready(other) | Entry::Waiting(other, _) | Entry::Suspended(other)) => match other.signals.children() {
                 Children::Kept => true,
                 Children::Discarded => false,
                 Children::Handled => return Err(End::Unsupported(Unsupported::Handler { pc: M::pc(&other.placed.cpu), signal: Signal::Child })),
@@ -381,7 +453,7 @@ impl<M: Machine> Processes<M> {
         let numbers: Vec<u32> = self.tasks.keys().copied().collect();
         for child in numbers {
             let ended = match self.tasks.get_mut(&child) {
-                Some(Entry::Ready(other) | Entry::Waiting(other, _)) => {
+                Some(Entry::Ready(other) | Entry::Waiting(other, _) | Entry::Suspended(other)) => {
                     if other.own.identity().parent == pid {
                         other.own.adopted();
                     }
@@ -414,7 +486,7 @@ impl<M: Machine> Processes<M> {
                     }
                     Some(wanted)
                 }
-                Some(Entry::Ended { .. }) | None => continue,
+                Some(Entry::Suspended(_) | Entry::Ended { .. }) | None => continue,
             };
             disk.files.switch(sake_files::Process(pid)).map_err(broken)?;
             self.running = pid;
@@ -443,7 +515,7 @@ impl<M: Machine> Processes<M> {
     /// - 順序: 前の空間を放してから新しい空間を作る (同時に置くバイト数を増やさない)
     fn replace<I: Input>(&mut self, task: &mut Task<M::Cpu>, input: &mut I, loaded: Loaded, options: Options) -> Result<(), End> {
         let Loaded { image, path, arguments, environment } = loaded;
-        self.spaces.of(task.placed.process).finish()?;
+        self.release(task)?;
         let arguments: Vec<_> = arguments.iter().map(CString::as_c_str).collect();
         let environment: Vec<_> = environment.iter().map(CString::as_c_str).collect();
         let contents = Contents { path: &path, arguments: &arguments, environment: &environment, identity: task.own.identity() };

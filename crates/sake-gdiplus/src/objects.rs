@@ -29,7 +29,7 @@ use crate::path::Path;
 use crate::pen::Pen;
 use sake_vector::real::Real;
 use crate::region::Region;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 /// 平面の点。
 pub(super) use sake_gdiplus_rules::Point;

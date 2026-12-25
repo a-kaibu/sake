@@ -351,6 +351,7 @@ MultiByteToWideChar@24
 NeedCurrentDirectoryForExePathA@4
 NeedCurrentDirectoryForExePathW@4
 OpenEventA@12
+OpenFile@12
 OpenEventW@12
 OpenFileMappingA@12
 OpenFileMappingW@12

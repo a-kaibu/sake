@@ -3,6 +3,7 @@
 //! 欄の並びは Direct3D 11 の形の仕様。実機 (guest/d3d11clears.golden) の塗りつぶしと比べてある。
 
 pub mod encode;
+pub mod shrink;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

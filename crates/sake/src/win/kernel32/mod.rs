@@ -62,6 +62,7 @@ pub(super) mod nls;
 pub(super) mod nls_table;
 pub(super) mod objects;
 pub(super) mod open;
+mod openfile;
 pub(super) mod dateform;
 mod longname;
 mod named;
@@ -384,6 +385,7 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &nls::APIS,
     &notify::APIS,
     &open::APIS,
+    &openfile::APIS,
     &overlapped::APIS,
     &ports::APIS,
     &pointer::APIS,

@@ -12,7 +12,7 @@ use crate::graphics::Graphics;
 use crate::graphics::page::Page;
 use crate::objects::{self, whole};
 use sake_vector::real::Real;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 /// 領域の関数。
 pub static APIS: [Api; 7] = [

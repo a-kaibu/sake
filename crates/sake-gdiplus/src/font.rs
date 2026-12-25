@@ -30,7 +30,7 @@ use crate::graphics::page::{DOTS, Unit};
 use crate::objects;
 use sake_gdiplus_rules::decoration::{Mark, Metric, mark};
 use sake_vector::real::Real;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 /// フォントの関数。
 pub static APIS: [Api; 13] = [
