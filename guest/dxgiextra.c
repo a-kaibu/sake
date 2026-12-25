@@ -14,6 +14,7 @@ typedef struct {
 } MSG;
 IMPORT BOOL WINAPI PeekMessageA(MSG *msg, HANDLE hwnd, DWORD first, DWORD last, DWORD remove);
 IMPORT LONG WINAPI DispatchMessageA(const MSG *msg);
+IMPORT void WINAPI Sleep(DWORD ms);
 
 static const IID IID_DEVICE_ = {0x54ec77fa, 0x1377, 0x44e6, {0x8c, 0x32, 0x88, 0xfd, 0x5f, 0x44, 0xc8, 0x4c}};
 static const IID IID_RES = {0x035f3ab4, 0x482e, 0x4e50, {0xb4, 0x1f, 0x8a, 0x7f, 0x8b, 0xd8, 0x96, 0x0b}};
