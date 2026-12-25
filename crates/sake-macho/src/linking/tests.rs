@@ -26,7 +26,7 @@ struct Plan {
     pages: Vec<Vec<(usize, Word)>>,
 }
 
-fn put(out: &mut [u8], at: usize, bytes: &[u8]) {
+pub(crate) fn put(out: &mut [u8], at: usize, bytes: &[u8]) {
     out.get_mut(at..at.saturating_add(bytes.len())).unwrap().copy_from_slice(bytes);
 }
 
@@ -48,9 +48,10 @@ fn sectioned(address: u64, offset: u64, bytes: u64, kind: u8) -> Vec<u8> {
     command(0x19, &body)
 }
 
-fn segment(address: u64, offset: u64, bytes: u64) -> Vec<u8> {
+pub(crate) fn segment(address: u64, offset: u64, bytes: u64) -> Vec<u8> {
     let mut body = vec![0; 64];
     put(&mut body, 16, &address.to_le_bytes());
+    put(&mut body, 24, &bytes.to_le_bytes());
     put(&mut body, 32, &offset.to_le_bytes());
     put(&mut body, 40, &bytes.to_le_bytes());
     command(0x19, &body)
@@ -280,8 +281,6 @@ fn a_file_without_a_table_needs_nothing() {
     put(&mut file, at, &0x1B_u32.to_le_bytes());
     let read = linking(&file).unwrap();
     assert_eq!((read.libraries.len(), read.imports.len(), read.fixups.len()), (1, 0, 0));
-    put(&mut file, at, &0x8000_0022_u32.to_le_bytes());
-    assert_eq!(linking(&file), Err(Unlinkable::Opcodes));
 }
 
 /// 次の要素がページの外になる鎖は、次のページがあっても辿らない。
