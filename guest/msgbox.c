@@ -80,8 +80,8 @@ static void describe(HWND box) {
     GetWindowRect(box, &window);
     GetClientRect(box, &client);
     ClientToScreen(box, &origin);
-    number("box off=", window.left * 2 + (window.right - window.left) - GetSystemMetrics(0));
-    number(",", window.top * 2 + (window.bottom - window.top) - GetSystemMetrics(1));
+    number("box at=", window.left);
+    number(",", window.top);
     number(" size=", window.right - window.left);
     number(",", window.bottom - window.top);
     number(" client=", client.right);
@@ -355,6 +355,14 @@ void entry(void) {
     repeated("cap_w20", "W", 20, "c");
     repeated("cap_i50", "i", 50, "c");
     repeated("cap_e31", "e", 31, "c");
+    show("wide_two", NULL, "one two three four five six seven eight nine ten", "Two", 1, 1);
+    show("wide_three", NULL, "one two three four five six seven eight nine ten", "Three", 3, 6);
+    show("abort", NULL, "a", "A", 2, 5);
+    show("retry", NULL, "a", "R", 5, 4);
+    show("trycontinue", NULL, "a", "C", 6, 11);
+    show("second", NULL, "a", "S", 0x103, 7);
+    show("third", NULL, "a", "S", 0x203, 7);
+    show("topmost", NULL, "a", "M", 0x40000, 2);
     put("msgbox: exit\r\n");
     ExitProcess(42);
 }
