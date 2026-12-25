@@ -4,6 +4,7 @@
 //! 番地は、その版の参照が尽きても本体がある間は変わらない (guest/ddfaces.golden)。sake は、作ったときの版の番地に本体の状態を置き、
 //! ほかの版は本体を指す [`super::Kind::DrawFace`]・[`super::Kind::SurfaceFace`] にする。
 
+use sake_save::Save;
 use super::query::DescForm;
 use super::vtables::{IDIRECT3D, IDIRECT3D2, IDIRECT3D3, IDIRECT3D7, IDIRECT3DTEXTURE, IDIRECT3DTEXTURE2, IDIRECTDRAW, IDIRECTDRAW2, IDIRECTDRAW4, IDIRECTDRAW7, IDIRECTDRAWSURFACE1, IDIRECTDRAWSURFACE2, IDIRECTDRAWSURFACE3, IDIRECTDRAWSURFACE4, IDIRECTDRAWSURFACE7};
 use sake::end::End;
@@ -11,17 +12,22 @@ use sake::win::ole32::com::{IID_IUNKNOWN, Interface, guid};
 use sake::win::state;
 
 /// 面のインターフェイスの版。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(crate) enum SurfaceVersion {
     /// IDirectDrawSurface。
+    #[save(1)]
     First,
     /// IDirectDrawSurface2。
+    #[save(2)]
     Second,
     /// IDirectDrawSurface3。
+    #[save(3)]
     Third,
     /// IDirectDrawSurface4。
+    #[save(4)]
     Fourth,
     /// IDirectDrawSurface7。
+    #[save(5)]
     Seventh,
 }
 

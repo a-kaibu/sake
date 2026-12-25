@@ -1,5 +1,6 @@
 //! ゲストの関数を呼びながら進む d3dcompiler_47 の仕事: ファイルの読み書きは kernel32 の関数で、取り込みは呼び手の手続きで行う。
 
+use sake_save::Save;
 use sake::win::leaf;
 use sake::end::End;
 use sake::win::Reply;
@@ -11,14 +12,17 @@ use super::preprocessing::Preprocessing;
 use super::{D3dcompiler, needs};
 
 /// 途中の仕事。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Task {
     /// D3DReadFileToBlob。
-    Load(Loading),
+    #[save(1)]
+    Load(#[save(1)] Loading),
     /// D3DWriteBlobToFile。
-    Save(Saving),
+    #[save(2)]
+    Save(#[save(1)] Saving),
     /// D3DPreprocess。
-    Preprocess(Box<Preprocessing>),
+    #[save(3)]
+    Preprocess(#[save(1)] Box<Preprocessing>),
 }
 
 /// 途中の仕事を持ってゲストの関数を呼ぶところ。
@@ -45,7 +49,7 @@ pub(super) fn call(ctx: &mut Ctx<'_, '_, D3dcompiler>, target: Target, args: Vec
         Target::Kernel(name) => needs::kernel(ctx, name)?,
         Target::At(at) => at,
     };
-    Ok(leaf::call(ctx, target, args, task))
+    Ok(leaf::call(ctx, target, args, &task))
 }
 
 /// 待っていた関数が `result` で戻った、仕事 `task` の続き。`contents` は渡した中身を読み戻したもの。

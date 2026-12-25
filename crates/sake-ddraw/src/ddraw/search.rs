@@ -2,6 +2,7 @@
 //!
 //! 規則は Windows 実機の出力 (guest/ddlisted.golden・guest/ddsearch.golden・guest/ddfound.golden)。
 
+use sake_save::Save;
 use sake::win::leaf;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Param};
@@ -114,9 +115,11 @@ pub(super) fn answers(asked: &SurfaceDesc, made: &SurfaceDesc) -> bool {
 /// 呼び返しの中でゲストは面を手放し (参照が尽きれば消える)、同じ番地に新しいオブジェクトを作りうる。並べたときに
 /// 確かめた「面がある」は、呼び返しが戻った後には信じられない。並べた面へは [`Listed::live`] で照らし直してからだけ
 /// 届く (番地だけを取り出す口は無い)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Listed {
+    #[save(1)]
     at: u32,
+    #[save(2)]
     serial: u64,
 }
 
@@ -147,15 +150,19 @@ const TRIED: [PixelFormat; 4] = [
 ];
 
 /// 作れる面の列挙の残り: 大きさごとに、作れる形式の記述の組を `rounds` 回ずつ渡す。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Creatable {
     /// 大きさごとの記述の組 (末尾が次)。
+    #[save(1)]
     sizes: Vec<Vec<Vec<u8>>>,
     /// 組を渡す回数。
+    #[save(2)]
     rounds: u32,
     /// 末尾の組を渡し終えた回数。
+    #[save(3)]
     round: u32,
     /// 末尾の組の次の記述。
+    #[save(4)]
     at: usize,
 }
 
@@ -187,24 +194,30 @@ impl Creatable {
 }
 
 /// 列挙の渡すもの。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 enum Rest {
     /// 作った面の残り (末尾が次)。
-    Made(Vec<Listed>),
+    #[save(1)]
+    Made(#[save(1)] Vec<Listed>),
     /// 作れる面の残り。
-    Creatable(Creatable),
+    #[save(2)]
+    Creatable(#[save(1)] Creatable),
 }
 
 /// 面の列挙の続き: 呼び返しと、渡す面の版と、残り。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Walk {
     /// 呼び返しのアドレス。
+    #[save(1)]
     target: u32,
     /// 呼び返しに渡すデータ。
+    #[save(2)]
     context: u32,
     /// 渡す面の版。
+    #[save(3)]
     version: SurfaceVersion,
     /// 残り。
+    #[save(4)]
     rest: Rest,
 }
 
@@ -258,8 +271,8 @@ fn next_live(rest: &mut Vec<Listed>, ddraw: &Ddraw) -> Option<u32> {
 /// - 失敗: 変えうる ctx — 版の番地を作った後で参照の数が尽きる
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, Box<Walk>) -> Result<Reply, End>)]
-pub(super) fn call_surface(ctx: &mut Ctx<'_, '_, Ddraw>, mut walk: Box<Walk>) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, Walk) -> Result<Reply, End>)]
+pub(super) fn call_surface(ctx: &mut Ctx<'_, '_, Ddraw>, mut walk: Walk) -> Result<Reply, End> {
     let version = walk.version;
     let given = match &mut walk.rest {
         Rest::Creatable(creatable) => creatable.next().map(|desc| (0, desc)),
@@ -274,7 +287,7 @@ pub(super) fn call_surface(ctx: &mut Ctx<'_, '_, Ddraw>, mut walk: Box<Walk>) ->
     };
     let Some((face, desc)) = given else { return Ok(Reply::Return(DD_OK)) };
     let args = vec![Arg::Value(face), Arg::Block(desc), Arg::Value(walk.context)];
-    Ok(leaf::call(ctx, walk.target, args, walk))
+    Ok(leaf::call(ctx, walk.target, args, &walk))
 }
 
 /// # 契約
@@ -304,7 +317,7 @@ pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, co
     }
     if search == Search::Creatable {
         let rest = Rest::Creatable(creatable(ctx, this.0, draw, &asked)?);
-        return call_surface(ctx, Box::new(Walk { target: target.get(), context: context.0, version, rest }));
+        return call_surface(ctx, Walk { target: target.get(), context: context.0, version, rest });
     }
     // 実機: 面は作ったのと逆の順で並ぶ (ddcaps.golden — 先に 3D の面)。
     let mut surfaces = Vec::new();
@@ -319,7 +332,7 @@ pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, co
             surfaces.push(at);
         }
     }
-    let walk = Box::new(Walk::new(ctx.dll(), target.get(), context.0, version, &surfaces)?);
+    let walk = Walk::new(ctx.dll(), target.get(), context.0, version, &surfaces)?;
     call_surface(ctx, walk)
 }
 
@@ -393,8 +406,8 @@ fn offered(ctx: &Ctx<'_, '_, Ddraw>, this: u32, version: DrawVersion, desc: &Sur
 /// - 失敗: 変えうる ctx — [`call_surface`] に従う @test(sake::guests ddenumref::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, Box<Walk>, u32) -> Result<Reply, End>)]
-pub fn enum_surfaces_returned(ctx: &mut Ctx<'_, '_, Ddraw>, walk: Box<Walk>, result: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, Walk, u32) -> Result<Reply, End>)]
+pub fn enum_surfaces_returned(ctx: &mut Ctx<'_, '_, Ddraw>, walk: Walk, result: u32) -> Result<Reply, End> {
     if result == 0 && matches!(walk.rest, Rest::Made(_)) {
         return Ok(Reply::Return(DD_OK));
     }

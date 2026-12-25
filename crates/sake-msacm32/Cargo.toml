@@ -12,6 +12,7 @@ description = "Windows の msacm32 (音の圧縮の管理と、PCM・ADPCM の�
 flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
+sake-save.workspace = true
 
 [build-dependencies]
 sake-tablegen.workspace = true

@@ -11,6 +11,7 @@ description = "シェーダーのバイトコードの解析と HLSL の前処�
 flux-rs.workspace = true
 sake-cpu.workspace = true
 sake-mem.workspace = true
+sake-save.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

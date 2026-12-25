@@ -3,6 +3,7 @@
 //! 文字列はゲストの IDWriteTextAnalysisSource を呼んで読む。呼ぶたびに答えを覚え ([`Mapping`])、初めから辿り直して次に要るものを決める。
 //! 規則は [`super::fallback`]。
 
+use sake_save::Save;
 use sake::win::leaf;
 use super::api::{E_INVALIDARG, made, works};
 use super::cases::DwriteCase;
@@ -37,60 +38,79 @@ const API: &str = "IDWriteFontFallback::MapCharacters";
 const ASKED_SOURCE: [u32; 4] = [0x4A1B_37B6, 0x494D_E40B, 0xB1F5_5195, 0x7753_E9BA];
 
 /// 渡す側の、呼んだ方法。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Asking {
     /// GetTextAtPosition。
-    Text(usize),
+    #[save(1)]
+    Text(#[save(1)] usize),
     /// QueryInterface。
+    #[save(2)]
     Query,
     /// GetLocaleName。
+    #[save(3)]
     Locale,
 }
 
 /// 地域の答えの言語。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Spoken {
     /// 言語。
+    #[save(1)]
     pub(super) tongue: Tongue,
     /// 続く長さ。
+    #[save(2)]
     pub(super) reach: usize,
 }
 
 /// もとの家族を探す集まり。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Base {
     /// 渡された集まり。
+    #[save(1)]
     collection: u32,
     /// 頼まれた名前の家族。
+    #[save(2)]
     row: &'static FamilyRow,
 }
 
 /// 文字を書体へ割り当てる途中。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Mapping {
     /// 工場。
+    #[save(1)]
     factory: u32,
     /// 渡す側 (IDWriteTextAnalysisSource)。
+    #[save(2)]
     source: u32,
     /// 範囲の初めの位置。
+    #[save(3)]
     start: u32,
     /// 範囲の長さ。
+    #[save(4)]
     length: usize,
     /// もとの家族 (名前が無いか、集まりに無ければ `None`)。
+    #[save(5)]
     base: Option<Base>,
     /// 頼まれた形。
+    #[save(6)]
     wanted: Shape,
     /// 覆った長さの出力先。
+    #[save(7)]
     covered: Va,
     /// 書体の出力先。
+    #[save(8)]
     font: Va,
     /// 尋ねた順の、文字列の答え。
+    #[save(9)]
     answers: Vec<Vec<u16>>,
     /// 照会を済ませたか。
+    #[save(10)]
     queried: bool,
     /// 地域の答えの言語と、それが続く長さ (尋ねていなければ `None`)。
+    #[save(11)]
     tongue: Option<Spoken>,
     /// 呼んでいる方法。
+    #[save(12)]
     asking: Asking,
 }
 
@@ -273,8 +293,8 @@ pub(super) fn tongue_of(page: CodePage, mut name: Vec<u16>) -> Option<Tongue> {
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: 渡す側の番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Box<Mapping>, Asking) -> Result<Reply, End>)]
-fn ask(ctx: &mut Ctx<'_, '_, Dwrite>, mut mapping: Box<Mapping>, asking: Asking) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Mapping, Asking) -> Result<Reply, End>)]
+fn ask(ctx: &mut Ctx<'_, '_, Dwrite>, mut mapping: Mapping, asking: Asking) -> Result<Reply, End> {
     let empty = || Arg::Block(vec![0; 4]);
     let (slot, args) = match asking {
         Asking::Query => (0u32, vec![Arg::Block(le_bytes(&ASKED_SOURCE)), empty()]),
@@ -287,7 +307,7 @@ fn ask(ctx: &mut Ctx<'_, '_, Dwrite>, mut mapping: Box<Mapping>, asking: Asking)
     };
     let args = core::iter::once(Arg::Value(mapping.source)).chain(args).collect();
     mapping.asking = asking;
-    Ok(leaf::call(ctx, target, args, mapping))
+    Ok(leaf::call(ctx, target, args, &mapping))
 }
 
 impl Mapping {
@@ -313,8 +333,8 @@ impl Mapping {
 /// - 失敗: 変えうる ctx — 書体を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: 答えはどの並びでも (辿るだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Box<Mapping>) -> Result<Reply, End>)]
-fn advance(ctx: &mut Ctx<'_, '_, Dwrite>, mapping: Box<Mapping>) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Mapping) -> Result<Reply, End>)]
+fn advance(ctx: &mut Ctx<'_, '_, Dwrite>, mapping: Mapping) -> Result<Reply, End> {
     let wish = Wish { factory: mapping.factory, base: mapping.base.map(|base| base.row), wanted: mapping.wanted, tongue: mapping.tongue, length: mapping.length, answers: &mapping.answers };
     let (to, cover) = match covering(ctx, wish) {
         Ok(Some(done)) => done,
@@ -360,8 +380,8 @@ fn advance(ctx: &mut Ctx<'_, '_, Dwrite>, mapping: Box<Mapping>) -> Result<Reply
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの方法の答えはどの値でも (符号で分けるだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Box<Mapping>, u32, &[Vec<u8>]) -> Result<Reply, End>)]
-pub(crate) fn source_answered(ctx: &mut Ctx<'_, '_, Dwrite>, mut mapping: Box<Mapping>, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Mapping, u32, &[Vec<u8>]) -> Result<Reply, End>)]
+pub(crate) fn source_answered(ctx: &mut Ctx<'_, '_, Dwrite>, mut mapping: Mapping, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let words: Vec<u32> = contents.iter().filter_map(|bytes| bytes.first_chunk()).map(|word| u32::from_le_bytes(*word)).collect();
     let (Some(first), Some(second)) = (words.first().copied(), words.get(1).copied()) else { return Err(state("渡す側の答え")) };
     let failed = result.cast_signed() < 0;
@@ -443,7 +463,7 @@ pub(super) fn map_characters(ctx: &mut Ctx<'_, '_, Dwrite>, (this, source, start
     }
     let wanted = Shape { weight: weight.0.cast_signed(), stretch: stretch.0.cast_signed(), style: style.0.cast_signed() };
     let mapping = Mapping { factory, source: source.0, start: start.0, length: host_len(length.0), base, wanted, covered, font, answers: Vec::new(), queried: false, tongue: None, asking: Asking::Query };
-    advance(ctx, Box::new(mapping))
+    advance(ctx, mapping)
 }
 
 /// IDWriteFactory2::GetSystemFontFallback。

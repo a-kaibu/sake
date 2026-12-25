@@ -369,7 +369,7 @@ fn acm_driver_enum(ctx: &mut Ctx<'_, '_, Msacm32>, (target, instance, flags): (V
         return Ok(Reply::Return(INVALFLAG));
     }
     load(ctx)?;
-    if let Some(reply) = own::refresh(ctx, "acmDriverEnum", own::Refreshed::Enum { target: target.get(), instance: instance.0, flags: flags.0 })? {
+    if let Some(reply) = own::refresh(ctx, own::Refreshed::Enum { target: target.get(), instance: instance.0, flags: flags.0 })? {
         return Ok(reply);
     }
     listed(ctx, target.get(), instance.0, flags.0)
@@ -412,7 +412,7 @@ fn enumerate(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, mut res
     }
     let (id, support) = rest.remove(0);
     let args = vec![Arg::Value(id), Arg::Value(instance), Arg::Value(support)];
-    Ok(leaf::call(ctx, target, args, Next::Enum { target, instance, rest }))
+    Ok(leaf::call(ctx, target, args, &Next::Enum { target, instance, rest }))
 }
 
 /// acmDriverEnum の呼び返しが `result` を返した。
@@ -471,7 +471,7 @@ fn acm_driver_open(ctx: &mut Ctx<'_, '_, Msacm32>, (out, id, flags): (Va, AcmHan
     if flags.0 != 0 {
         return Ok(Reply::Return(INVALFLAG));
     }
-    if let Some(reply) = own::open(ctx, API, id.0, out.get())? {
+    if let Some(reply) = own::open(ctx, id.0, out.get())? {
         return Ok(reply);
     }
     let Some((place, driver)) = Place::listed(id.0).and_then(|place| place.driver().map(|driver| (place, driver))) else {
@@ -495,7 +495,7 @@ fn acm_driver_open(ctx: &mut Ctx<'_, '_, Msacm32>, (out, id, flags): (Va, AcmHan
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Flags)) -> Result<Reply, End>)]
 fn acm_driver_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle, Flags)) -> Result<Reply, End> {
-    if let Some(reply) = own::close(ctx, "acmDriverClose", handle.0, flags.0)? {
+    if let Some(reply) = own::close(ctx, handle.0, flags.0)? {
         return Ok(reply);
     }
     let Some(driver) = ctx.dll().opened(handle.0) else { return Ok(Reply::Return(INVALHANDLE)) };

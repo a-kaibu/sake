@@ -118,7 +118,7 @@ process_globals = []
 
 [component.sake-mem]
 about = "ゲストのメモリの内容と、命令ごとのアクセスの経路、その上の参照実行器の実行。最適化して作る (PR の試験の sake は最適化しない)"
-dependencies = ["flux-rs", "kome", "sake-cpu", "sake-guestmem", "sake-isa", "sake-num", "sake-x64"]
+dependencies = ["flux-rs", "kome", "sake-cpu", "sake-guestmem", "sake-isa", "sake-num", "sake-save", "sake-x64"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -271,7 +271,7 @@ process_globals = []
 
 [component.sake-shader]
 about = "シェーダーのバイトコードの解析と HLSL の前処理。バイト列だけを見る"
-dependencies = ["flux-rs", "sake-cpu", "sake-mem"]
+dependencies = ["flux-rs", "sake-cpu", "sake-mem", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -337,7 +337,7 @@ process_globals = []
 
 [component.sake-ddraw]
 about = "葉の DLL の ddraw (DirectDraw と Direct3D 7 まで) と、Direct3D 8・9 と共通の決まり"
-dependencies = ["flux-rs", "kome", "libm", "sake", "sake-num", "sake-raster", "zerocopy"]
+dependencies = ["flux-rs", "kome", "libm", "sake", "sake-num", "sake-raster", "sake-save", "zerocopy"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -367,7 +367,7 @@ process_globals = []
 
 [component.sake-d3d12]
 about = "葉の DLL の d3dcompiler・d3dx9・d3d12 (シェーダーのコンパイラ、D3DX 9、Direct3D 12)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-shader"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-save", "sake-shader"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -377,7 +377,7 @@ process_globals = []
 
 [component.sake-dwrite]
 about = "葉の DLL の dwrite (DirectWrite)"
-dependencies = ["flux-rs", "kome", "sake", "sake-raster", "sake-shape", "sake-tablegen"]
+dependencies = ["flux-rs", "kome", "sake", "sake-raster", "sake-save", "sake-shape", "sake-tablegen"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -447,7 +447,7 @@ process_globals = []
 
 [component.sake-windowscodecs]
 about = "葉の DLL の windowscodecs (WIC、画像の読み書きと変換)"
-dependencies = ["flux-rs", "kome", "sake", "sake-image", "sake-num", "sake-tablegen"]
+dependencies = ["flux-rs", "kome", "sake", "sake-image", "sake-num", "sake-save", "sake-tablegen"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -467,7 +467,7 @@ process_globals = []
 
 [component.sake-msacm32]
 about = "Windows の msacm32 (音の圧縮の管理と、PCM・ADPCM の変換)。"
-dependencies = ["flux-rs", "kome", "sake", "sake-tablegen"]
+dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-tablegen"]
 unsafe = false
 host_io = []
 io_paths = []

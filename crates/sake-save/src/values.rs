@@ -1,14 +1,15 @@
 //! 標準の型の保存。
 //!
-//! `usize` と `isize` には実装しない。幅がホストで変わるからである。
+//! `usize` は、並びの中の位置と数に使うものとして、64 ビットの数で書く。読むホストの幅に入らなければ拒む。
 
 use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
+use alloc::rc::Rc;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::num::{NonZeroU8, NonZeroU16, NonZeroU32, NonZeroU64};
 
-use crate::{LoadError, Save, Writer, fields, number};
+use crate::{LoadError, Save, Writer, fields, number, variant};
 
 /// 数の並び。その幅のリトルエンディアンで詰めて書く。
 macro_rules! packed {
@@ -116,6 +117,16 @@ impl Save for bool {
     }
 }
 
+impl Save for usize {
+    fn save(&self, out: &mut Writer) {
+        sake_num::len64(*self).save(out);
+    }
+
+    fn load(input: &[u8]) -> Result<usize, LoadError> {
+        usize::try_from(u64::load(input)?).map_err(|_| LoadError::Malformed)
+    }
+}
+
 /// 0 にならない数。
 macro_rules! nonzero {
     ($($type:ty as $inner:ty),* $(,)?) => {$(
@@ -156,6 +167,27 @@ impl<T: Save> Save for Option<T> {
     }
 }
 
+/// `Ok` を 1 番、`Err` を 2 番の種類にする。
+impl<T: Save, E: Save> Save for Result<T, E> {
+    fn save(&self, out: &mut Writer) {
+        match self {
+            Ok(value) => out.variant(1, |out| out.field(1, value)),
+            Err(error) => out.variant(2, |out| out.field(1, error)),
+        }
+    }
+
+    fn load(input: &[u8]) -> Result<Result<T, E>, LoadError> {
+        let (tag, body) = variant(input)?;
+        let [value] = fields(body, [1], &[])?;
+        let value = value.ok_or(LoadError::Malformed)?;
+        match tag {
+            1 => T::load(value).map(Ok),
+            2 => E::load(value).map(Err),
+            0 | 3..=u64::MAX => Err(LoadError::Newer),
+        }
+    }
+}
+
 impl<T: Save> Save for Box<T> {
     fn save(&self, out: &mut Writer) {
         T::save(self, out);
@@ -176,7 +208,7 @@ impl<T: Save, const N: usize> Save for [T; N] {
     }
 }
 
-/// 順のある入れ物。
+/// 順のある入れ物。`Rc` は中身を書くので、同じ中身を分け合っていたことは残らない。
 macro_rules! lists {
     ($($type:ty),* $(,)?) => {$(
         impl<T: Save> Save for $type {
@@ -191,7 +223,7 @@ macro_rules! lists {
     )*};
 }
 
-lists!(Vec<T>, VecDeque<T>, Box<[T]>);
+lists!(Vec<T>, VecDeque<T>, Box<[T]>, Rc<[T]>);
 
 /// 前から厳密に大きくなる並びか。
 fn ascending<'a, T: Ord + 'a>(mut items: impl Iterator<Item = &'a T>) -> bool {

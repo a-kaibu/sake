@@ -1,5 +1,6 @@
 //! 前処理の状態: 開いているソース・条件の組・マクロの表・誤りの文。
 
+use sake_save::Save;
 use std::collections::{BTreeSet, VecDeque};
 use std::rc::Rc;
 
@@ -21,13 +22,16 @@ const NAME_ROOM: usize = 259;
 const TOKEN_ROOM: usize = 255;
 
 /// 取り込みの頼み。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Request {
     /// 書かれたとおりの名前。
+    #[save(1)]
     pub name: Vec<u8>,
     /// `<` と `>` で書かれたか。
+    #[save(2)]
     pub system: bool,
     /// 取り込む文のあるソースの、開いた順の番号。最初のソースなら `None`。
+    #[save(3)]
     pub parent: Option<usize>,
 }
 

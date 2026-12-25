@@ -1,5 +1,6 @@
 //! ゲストから見た値の型。ホストのポインタや実体の中の位置と混ぜない。
 
+use sake_save::Save;
 use kome::{GuestAddr, GuestRange};
 
 /// ページの大きさ (マッピングの粒度)。
@@ -17,7 +18,8 @@ pub const GRANULE: u32 = 0x1_0000;
 /// let bytes = [0u8; 4];
 /// let _ = bytes[sake_mem::guest::Va::new(0)];
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub struct Va(u32);
 
 impl Va {

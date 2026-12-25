@@ -44,7 +44,7 @@ use self::create::Plan;
 use self::desc::{Caps2, PixelFormat};
 use self::faces::{Direct3dVersion, DrawVersion, Faces, Known, Maker, SurfaceVersion, TextureVersion};
 
-use sake::win::leaf::{Continues, Nexts};
+use sake::win::leaf::Continues;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::end::End;
@@ -593,8 +593,6 @@ pub struct Ddraw {
     pub(crate) objects: BTreeMap<u32, Object>,
     /// 作ったオブジェクトの数 (次のオブジェクトの [`Object::serial`])。
     pub(crate) made: u64,
-    /// 手続きが戻るのを待つ続き。
-    nexts: Nexts<Box<search::Walk>>,
 }
 
 pub(crate) const DDSCAPS_BACKBUFFER: u32 = 0x4;
@@ -612,16 +610,10 @@ pub(crate) const DDSCAPS_VISIBLE: u32 = 0x8000;
 pub(crate) const DDSCAPS_LOCALVIDMEM: u32 = 0x1000_0000;
 pub(crate) const DDSCAPS_NONLOCALVIDMEM: u32 = 0x2000_0000;
 
-sake::win::leaf::leaf!(Ddraw, Ddraw);
+sake::win::leaf::leaf!(Ddraw, Ddraw, continues search::Walk);
 
 impl Continues for Ddraw {
-    type Next = Box<search::Walk>;
-
-    fn nexts(&mut self) -> &mut Nexts<Box<search::Walk>> {
-        &mut self.nexts
-    }
-
-    fn returned(ctx: &mut Ctx<'_, '_, Ddraw>, next: Box<search::Walk>, result: u32, _contents: &[Vec<u8>]) -> Result<Reply, End> {
+    fn returned(ctx: &mut Ctx<'_, '_, Ddraw>, next: search::Walk, result: u32, _contents: &[Vec<u8>]) -> Result<Reply, End> {
         search::enum_surfaces_returned(ctx, next, result)
     }
 }

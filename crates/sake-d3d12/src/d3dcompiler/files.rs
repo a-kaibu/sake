@@ -1,5 +1,6 @@
 //! ファイルと ID3DBlob の間を移す関数と、他の関数が使うファイルの読み込み。どれも kernel32 の関数をゲストの呼び出しとして使う。
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::abi::{self, Guest as _};
@@ -75,24 +76,31 @@ fn opening(name: Name, access: u32, disposition: u32) -> (Target, Vec<Arg>) {
 }
 
 /// ファイルの読み込みの途中。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Reading {
     /// CreateFile を待つ。
+    #[save(1)]
     Open,
     /// GetFileSize を待つ。
+    #[save(2)]
     Size {
         /// ファイル。
+        #[save(1)]
         file: u32,
     },
     /// ReadFile を待つ。
+    #[save(3)]
     Read {
         /// ファイル。
+        #[save(1)]
         file: u32,
         /// 読み込み先のブロック。
+        #[save(2)]
         at: u32,
     },
     /// CloseHandle を待つ。
-    Close(Result<Vec<u8>, u32>),
+    #[save(4)]
+    Close(#[save(1)] Result<Vec<u8>, u32>),
 }
 
 /// 読み込みの次にすること。
@@ -158,11 +166,13 @@ impl Reading {
 }
 
 /// D3DReadFileToBlob の途中。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Loading {
     /// 出力先。
+    #[save(1)]
     out: Va,
     /// 読み込み。
+    #[save(2)]
     reading: Reading,
 }
 
@@ -219,34 +229,44 @@ fn read_file_to_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (name, out): (Va, Va)) 
 }
 
 /// D3DWriteBlobToFile の待っていること。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 enum Writing {
     /// CreateFileW。
+    #[save(1)]
     Open,
     /// GetBufferSize。
+    #[save(2)]
     Size,
     /// GetBufferPointer。
+    #[save(3)]
     Pointer {
         /// 中身の大きさ。
+        #[save(1)]
         size: u32,
     },
     /// WriteFile。
+    #[save(4)]
     Write,
     /// CloseHandle。
+    #[save(5)]
     Close {
         /// 関数の答え。
+        #[save(1)]
         answer: u32,
     },
 }
 
 /// D3DWriteBlobToFile の途中。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Saving {
     /// 書く ID3DBlob。
+    #[save(1)]
     blob: u32,
     /// 開いたファイル。
+    #[save(2)]
     file: u32,
     /// 待っていること。
+    #[save(3)]
     writing: Writing,
 }
 

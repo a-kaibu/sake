@@ -3,6 +3,7 @@
 //! 決まりは Windows 実機 (guest/acmstream.golden) で測った。流れの関数は最後のエラーを変えない。駆動部を探す acmStreamOpen と
 //! acmFormatSuggest は、引数を確かめた後で最後のエラーを 0 にする。
 
+use sake_save::Save;
 use sake::win::args::{AcmHandle, DataLength, Flags, Param};
 use std::collections::BTreeMap;
 
@@ -59,15 +60,19 @@ const CONVERT_BLOCKALIGN: u32 = 4;
 const CONVERT_START: u32 = 0x10;
 const CONVERT_FLAGS: u32 = 0x34;
 /// 頭を用意したときの、元と先の番地と大きさ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Buffers {
     /// 元の番地。
+    #[save(1)]
     pub(super) source: u32,
     /// 元のバイト数。
+    #[save(2)]
     pub(super) given: u32,
     /// 先の番地。
+    #[save(3)]
     pub(super) target: u32,
     /// 先のバイト数。
+    #[save(4)]
     pub(super) room: u32,
 }
 
@@ -314,21 +319,29 @@ fn acm_stream_open(
 }
 
 /// acmStreamOpen の引数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct OpenArgs {
     /// HACMSTREAM を書く先。
+    #[save(1)]
     pub(super) out: u32,
     /// HACMDRIVER。
+    #[save(2)]
     pub(super) driver: u32,
     /// 元と先の形式。
+    #[save(3)]
     pub(super) from: u32,
+    #[save(4)]
     pub(super) to: u32,
     /// WAVEFILTER。
+    #[save(5)]
     pub(super) filter: u32,
     /// 知らせの受け手と、その値。
+    #[save(6)]
     pub(super) callback: u32,
+    #[save(7)]
     pub(super) instance: u32,
     /// fdwOpen。
+    #[save(8)]
     pub(super) flags: u32,
 }
 
@@ -388,7 +401,7 @@ fn acm_stream_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle,
     if ctx.dll().holds_header(handle.0) {
         return Ok(Reply::Return(INVALPARAM));
     }
-    if let Some(reply) = own::end(ctx, "acmStreamClose", handle.0)? {
+    if let Some(reply) = own::end(ctx, handle.0)? {
         return Ok(reply);
     }
     if let Some(stream) = ctx.dll_mut().streams.remove(&handle.0) {
@@ -452,7 +465,7 @@ fn acm_stream_size(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, bytes, out, flags): 
     if bytes.0 == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    if let Some(reply) = own::size(ctx, API, handle.0, bytes.0, flags.0 == 1, out.get())? {
+    if let Some(reply) = own::size(ctx, handle.0, bytes.0, flags.0 == 1, out.get())? {
         return Ok(reply);
     }
     let Some(conversion) = ctx.dll().streams.get(&handle.0).map(|stream| stream.conversion) else { return Ok(Reply::Return(INVALHANDLE)) };
@@ -524,7 +537,7 @@ fn acm_stream_prepare_header(ctx: &mut Ctx<'_, '_, Msacm32>, args: (AcmHandle, V
     if header.status & PREPARED != 0 {
         return Ok(Reply::Return(NOERROR));
     }
-    if let Some(reply) = own::prepare(ctx, API, handle.0, addr.get(), (header.status, buffers))? {
+    if let Some(reply) = own::prepare(ctx, handle.0, addr.get(), (header.status, buffers))? {
         return Ok(reply);
     }
     let Some(conversion) = ctx.dll().streams.get(&handle.0).map(|stream| stream.conversion) else { return Ok(Reply::Return(INVALHANDLE)) };
@@ -560,7 +573,7 @@ fn acm_stream_unprepare_header(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, addr, fl
         return Ok(Reply::Return(UNPREPARED));
     }
     let Some(before) = ctx.dll().prepared(handle.0, addr.get()) else { return Ok(Reply::Return(INVALHANDLE)) };
-    if let Some(reply) = own::unprepare(ctx, API, handle.0, addr.get(), (header.status, header.buffers), before)? {
+    if let Some(reply) = own::unprepare(ctx, handle.0, addr.get(), (header.status, header.buffers), before)? {
         return Ok(reply);
     }
     let conversion = ctx.dll_mut().streams.get_mut(&handle.0).map(|stream| {
@@ -609,7 +622,7 @@ fn acm_stream_convert(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, addr, flags): (Ac
     if !before.hold(&now) {
         return Ok(Reply::Return(INVALPARAM));
     }
-    if let Some(reply) = own::convert(ctx, API, handle.0, addr.get(), (header.status, now), flags.0)? {
+    if let Some(reply) = own::convert(ctx, handle.0, addr.get(), (header.status, now), flags.0)? {
         return Ok(reply);
     }
     let Some(open) = ctx.dll().streams.get(&handle.0) else { return Ok(Reply::Return(INVALHANDLE)) };

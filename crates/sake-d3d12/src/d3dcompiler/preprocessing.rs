@@ -1,5 +1,6 @@
 //! D3DPreprocess: 引数を読み、前処理の頼む取り込みを、呼び手の ID3DInclude か標準のファイルの読み込みで行う。
 
+use sake_save::Save;
 use sake::win::args::DataLength;
 use std::rc::Rc;
 
@@ -43,52 +44,69 @@ const OPEN: u32 = 0;
 const CLOSE: u32 = 1;
 
 /// 取り込みのしかた。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Handler {
     /// 取り込めない。
+    #[save(1)]
     Absent,
     /// ファイルから読む。
+    #[save(2)]
     Standard,
     /// 番地の ID3DInclude を呼ぶ。
-    Guest(u32),
+    #[save(3)]
+    Guest(#[save(1)] u32),
 }
 
 /// 待っていること。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 enum Stage {
     /// ソースの名前の完全な名前。
+    #[save(1)]
     Naming,
     /// ID3DInclude の Close。
-    Closing(Outcome),
+    #[save(2)]
+    Closing(#[save(1)] Outcome),
     /// ID3DInclude の Open。
+    #[save(3)]
     Opening,
     /// 標準の取り込みのファイル。
+    #[save(4)]
     Loading {
         /// 読み込み。
+        #[save(1)]
         reading: Reading,
         /// ソースのディレクトリに無かったときに、今のディレクトリから探す名前。
+        #[save(2)]
         other: Option<Vec<u8>>,
     },
 }
 
 /// D3DPreprocess の途中。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Preprocessing {
     /// 前処理の入力。
+    #[save(1)]
     input: Input,
     /// 取り込みのしかた。
+    #[save(2)]
     handler: Handler,
     /// 答えの文の出力先。
+    #[save(3)]
     code: Va,
     /// 誤りの文の出力先。
+    #[save(4)]
     errors: Va,
     /// 今までに取り込んだソース。
+    #[save(5)]
     given: Vec<Option<Rc<[u8]>>>,
     /// 取り込んだソースの、ゲストの中身の番地。
+    #[save(6)]
     places: Vec<u32>,
     /// 閉じた数。
+    #[save(7)]
     closed: usize,
     /// 待っていること。
+    #[save(8)]
     stage: Stage,
 }
 

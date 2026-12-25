@@ -133,7 +133,7 @@ fn describe(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, kind: Text, (hand
         return Ok(Reply::Return(INVALHANDLE));
     }
     load(ctx)?;
-    if let Some(reply) = own::describe_tag(ctx, api, (handle.0, out.get(), flags.0), (index, tag), kind)? {
+    if let Some(reply) = own::describe_tag(ctx, (handle.0, out.get(), flags.0), (index, tag), kind)? {
         return Ok(reply);
     }
     let row = if let Some(driver) = driver {

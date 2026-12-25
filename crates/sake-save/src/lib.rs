@@ -25,13 +25,13 @@
 //! assert_eq!(read::<Step>(&write(&step)), Ok(step));
 //! ```
 //!
-//! 幅がホストで変わる `usize`、番地 (参照と生のポインタ)、ホストの物は [`Save`] を持たないので、保存する状態に入れるとコンパイルできない。
+//! 番地 (参照、生のポインタ、関数のポインタ) とホストの物は [`Save`] を持たないので、保存する状態に入れるとコンパイルできない。
 //!
 //! ```compile_fail,E0277
 //! #[derive(sake_save::Save)]
 //! struct State {
 //!     #[save(1)]
-//!     index: usize,
+//!     proceed: fn(u32) -> u32,
 //! }
 //! ```
 //!

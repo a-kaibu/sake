@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use super::Windowscodecs;
 use super::objects::{Halt, read, write};
 use super::rules::Refusal;
@@ -213,15 +214,16 @@ fn get_color_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject
         return Ok(refused());
     }
     match method(ctx, GET_COLOR_COUNT, this.0)? {
-        Ok(target) => Ok(leaf::call(ctx, target, vec![Arg::Value(this.0), Arg::Block(vec![0; 4])], Counting { out })),
+        Ok(target) => Ok(leaf::call(ctx, target, vec![Arg::Value(this.0), Arg::Block(vec![0; 4])], &Counting { out })),
         Err(reply) => Ok(reply),
     }
 }
 
 /// 色の数を数えているメソッドが戻った後の続き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Counting {
     /// 色の数の出力先。
+    #[save(1)]
     out: Va,
 }
 

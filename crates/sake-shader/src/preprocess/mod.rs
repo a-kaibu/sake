@@ -14,6 +14,7 @@ mod scan;
 mod state;
 mod token;
 
+use sake_save::Save;
 use std::rc::Rc;
 
 use self::lexer::Blame;
@@ -48,43 +49,56 @@ const NOTHING: Token = Token {
 };
 
 /// 前処理の入力。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Input {
     /// ソース。[`sealed`] で作る。
+    #[save(1)]
     pub source: Rc<[u8]>,
     /// ソースの名前。
+    #[save(2)]
     pub name: Vec<u8>,
     /// 呼び出し側の決めたマクロの名前と値。
+    #[save(3)]
     pub defines: Vec<(Vec<u8>, Vec<u8>)>,
     /// 取り込みを頼めるか。
+    #[save(4)]
     pub handler: bool,
 }
 
 /// 前処理の答え。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Verdict {
     /// 取り込むソースが要る。
-    Open(Request),
+    #[save(1)]
+    Open(#[save(1)] Request),
     /// 済んだ。答えの文。
-    Done(Vec<u8>),
+    #[save(2)]
+    Done(#[save(1)] Vec<u8>),
     /// 呼び出し側のマクロに誤りがある。
+    #[save(3)]
     Defines,
     /// 誤りで止まった (E_FAIL)。
+    #[save(4)]
     Failed,
     /// 引数の誤りで止まった (E_INVALIDARG)。
+    #[save(5)]
     Invalid,
     /// 答えの行が長すぎて止まった (ERROR_INSUFFICIENT_BUFFER)。
+    #[save(6)]
     Long,
 }
 
 /// 前処理の答えと、残したもの。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Outcome {
     /// 答え。
+    #[save(1)]
     pub verdict: Verdict,
     /// 誤りの文。
+    #[save(2)]
     pub errors: Vec<u8>,
     /// 閉じるソースの、開いた順の番号。閉じる順に並ぶ。
+    #[save(3)]
     pub closed: Vec<usize>,
 }
 

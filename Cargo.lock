@@ -685,6 +685,7 @@ dependencies = [
  "proptest",
  "sake",
  "sake-cpu",
+ "sake-save",
  "sake-shader",
 ]
 
@@ -715,6 +716,7 @@ dependencies = [
  "sake-host-fake",
  "sake-num",
  "sake-raster",
+ "sake-save",
  "sake-testkit",
  "sake-windows",
  "zerocopy",
@@ -749,6 +751,7 @@ dependencies = [
  "proptest",
  "sake",
  "sake-raster",
+ "sake-save",
  "sake-shape",
  "sake-tablegen",
 ]
@@ -1003,6 +1006,7 @@ dependencies = [
  "sake-guestmem",
  "sake-isa",
  "sake-num",
+ "sake-save",
  "sake-x64",
 ]
 
@@ -1031,6 +1035,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-save",
  "sake-tablegen",
 ]
 
@@ -1176,6 +1181,7 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-mem",
+ "sake-save",
 ]
 
 [[package]]
@@ -1362,6 +1368,7 @@ dependencies = [
  "sake",
  "sake-image",
  "sake-num",
+ "sake-save",
  "sake-tablegen",
 ]
 
