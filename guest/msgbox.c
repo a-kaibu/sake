@@ -62,6 +62,12 @@ IMPORT HWND WINAPI CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD styl
 typedef BOOL(WINAPI *ENUMPROC)(HWND, LPARAM);
 IMPORT BOOL WINAPI EnumThreadWindows(DWORD thread, ENUMPROC proc, LPARAM lparam);
 
+IMPORT HWND WINAPI GetFocus(void);
+
+#define WM_KEYDOWN 0x0100u
+#define KEY 0x10000u
+
+/* 箱に送るもの。下の 16 ビットがボタンの番号、KEY があれば仮想キーで、24 ビット目より上は先に押すキー。 */
 static UINT command;
 
 static void number(const char *name, long value) {
@@ -192,7 +198,17 @@ static void WINAPI tick(HWND hwnd, UINT msg, UINT id, DWORD time) {
         number("front=", GetActiveWindow() == found);
         put("\r\n");
         describe(found);
-        PostMessageA(found, WM_COMMAND, command, 0);
+        if (command & KEY) {
+            HWND focus = GetFocus();
+            number("focus id=", GetWindowLongA(focus, -12));
+            put("\r\n");
+            if (command >> 24) {
+                PostMessageA(focus, WM_KEYDOWN, command >> 24, 0);
+            }
+            PostMessageA(focus, WM_KEYDOWN, command & 0xff, 0);
+        } else {
+            PostMessageA(found, WM_COMMAND, command, 0);
+        }
         command = 0;
     } else {
         put("still open\r\n");
@@ -300,6 +316,14 @@ void entry(void) {
         static const char *const names[] = {"three_45", "three_46", "three_47", "three_48", "three_49", "three_50"};
         repeated_three(names[count], 45 + count);
     }
+    show("enter_ok", NULL, "a", "K", 0, KEY | 0x0d);
+    show("space_ok", NULL, "a", "K", 0, KEY | 0x20);
+    show("escape_ok", NULL, "a", "K", 0, KEY | 0x1b);
+    show("escape_okcancel", NULL, "a", "K", 1, KEY | 0x1b);
+    show("escape_yesno", NULL, "a", "K", 4, KEY | 0x1b);
+    show("enter_yesno", NULL, "a", "K", 4, KEY | 0x0d);
+    show("tab_enter", NULL, "a", "K", 3, (0x09u << 24) | KEY | 0x0d);
+    show("right_enter", NULL, "a", "K", 3, (0x27u << 24) | KEY | 0x0d);
     {
         WNDCLASSA class = {0};
         class.proc = owner_proc;
