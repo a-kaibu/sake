@@ -43,7 +43,7 @@ DWORD WINAPI WaitForSingleObjectEx(HANDLE handle, DWORD milliseconds, BOOL alert
 }
 
 /* 範囲: GetOverlappedResult と GetOverlappedResultEx (CBMC)。OVERLAPPED の全ての欄・ハンドル・時間と、待ちの全ての答えと待つ間に変わる欄。並行に動く他のスレッドを除く。 */
-/* cbmc::proof unwind(12) */
+/* cbmc::proof unwind(14) */
 void overlapped_result(void) {
     HANDLE file = (HANDLE)nondet_dword();
     DWORD before = nondet_dword();

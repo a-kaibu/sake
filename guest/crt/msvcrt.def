@@ -132,6 +132,7 @@ _getmbcp
 _ismbblead
 strtok
 strtod
+sscanf
 sprintf
 vsprintf
 floor
@@ -303,3 +304,7 @@ strxfrm
 wcsxfrm
 _wcsxfrm_l
 _strtod_l
+_nextafter
+_time32
+_fsopen
+_wfsopen

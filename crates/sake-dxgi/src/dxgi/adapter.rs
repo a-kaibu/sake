@@ -6,11 +6,14 @@
 use sake::guest::Va;
 use sake::win::args::{ComObject, Index};
 use super::object::{Id, Kind, make, put};
-use super::{Dxgi, INVALID_CALL, NOT_FOUND};
+use super::cases::DxgiCase;
+use super::{Dxgi, INVALID_CALL, NOT_FOUND, UNSUPPORTED};
+use sake::win::abi::{self, Guest};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::adapters::DisplayAdapter;
 use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
 use sake::win::kernel32::memstatus::PHYSICAL_LIMIT;
 use sake::win::ole32::com::S_OK;
 use sake::win::state;
@@ -31,12 +34,14 @@ struct Adapter {
     which: DisplayAdapter,
     /// 画面の出力があるか。
     output: bool,
+    /// DXGI_ADAPTER_DESC2 の描画と計算の仕事を切り替える細かさ。
+    preemption: u32,
 }
 
 /// 機械のアダプタ (列挙の順)。
 static ADAPTERS: [Adapter; 2] = [
-    Adapter { description: "Microsoft Basic Render Driver", vendor: 0x1414, device: 0x8C, flags: 0, which: DisplayAdapter::Screen, output: true },
-    Adapter { description: "Microsoft Basic Render Driver", vendor: 0x1414, device: 0x8C, flags: 2, which: DisplayAdapter::Software, output: false },
+    Adapter { description: "Microsoft Basic Render Driver", vendor: 0x1414, device: 0x8C, flags: 0, which: DisplayAdapter::Screen, output: true, preemption: 0 },
+    Adapter { description: "Microsoft Basic Render Driver", vendor: 0x1414, device: 0x8C, flags: 2, which: DisplayAdapter::Software, output: false, preemption: 4 },
 ];
 
 /// ソフトウェアの描画器 (D3D_DRIVER_TYPE_WARP) のアダプタの番号。
@@ -47,6 +52,15 @@ const SHARED: u32 = PHYSICAL_LIMIT;
 
 /// DXGI_ADAPTER_DESC の Description の文字数。
 const DESCRIPTION: usize = 128;
+
+/// CheckInterfaceSupport が版を答える IID (ID3D10Device と ID3D10Device1)。
+const VERSIONED: [[u8; 16]; 2] = [
+    [0x0F, 0x4C, 0x7E, 0x9B, 0x2C, 0x34, 0x06, 0x41, 0xA1, 0x9F, 0x4F, 0x27, 0x04, 0xF6, 0x89, 0xF0],
+    [0x8F, 0x4C, 0x7E, 0x9B, 0x2C, 0x34, 0x06, 0x41, 0xA1, 0x9F, 0x4F, 0x27, 0x04, 0xF6, 0x89, 0xF0],
+];
+
+/// ソフトウェアの描画器の版 (CI の Windows の d3d10warp.dll の版)。
+const DRIVER_VERSION: u64 = 0x000A_0000_65F4_8370;
 
 /// DXGI_OUTPUT_DESC の DeviceName の文字数。
 const NAME: usize = 32;
@@ -160,6 +174,55 @@ pub(super) fn get_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va
     let mut bytes = description(index).unwrap_or_default();
     bytes.extend(ADAPTERS.get(index).map(|adapter| adapter.flags.to_le_bytes()).into_iter().flatten());
     put(ctx, API, out.get(), &bytes)?;
+    Ok(Reply::Return(S_OK))
+}
+
+/// IDXGIAdapter2::GetDesc2。
+///
+/// # 契約
+/// - 拒む: アダプタでないか、書けない出力先なら `End`
+/// - 後: DXGI_ADAPTER_DESC1 の後に描画と計算の切り替えの細かさを書いて S_OK @test(sake::guests dxgimore::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn get_desc2(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    const API: &str = "IDXGIAdapter2::GetDesc2";
+    let (_, index) = ctx.dll().adapter(API, this.0)?;
+    let mut bytes = description(index).unwrap_or_default();
+    if let Some(adapter) = ADAPTERS.get(index) {
+        for word in [adapter.flags, adapter.preemption, adapter.preemption] {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
+    }
+    put(ctx, API, out.get(), &bytes)?;
+    Ok(Reply::Return(S_OK))
+}
+
+/// IDXGIAdapter::CheckInterfaceSupport。
+///
+/// Windows が版を答えるのは Direct3D 10 の装置だけ (Direct3D 11 の装置は D3D11CreateDevice で尋ねる)。
+///
+/// # 契約
+/// - 拒む: アダプタでないか、読めない IID、書けない出力先なら `End`
+/// - 後: ID3D10Device と ID3D10Device1 は、出力先があれば描画器の版を書いて最後のエラーを 0 にして S_OK。他の IID は出力先に触らず DXGI_ERROR_UNSUPPORTED @test(sake::guests dxgimore::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn check_interface_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "IDXGIAdapter::CheckInterfaceSupport";
+    ctx.dll().adapter(API, this.0)?;
+    let asked: [u8; 16] = abi::read_value(ctx.process(), ctx.env(), iid).or_unsupported(API, DxgiCase::BadPointer)?;
+    if !VERSIONED.contains(&asked) {
+        return Ok(Reply::Return(UNSUPPORTED));
+    }
+    if out.get() != 0 {
+        put(ctx, API, out.get(), &DRIVER_VERSION.to_le_bytes())?;
+    }
+    ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(S_OK))
 }
 

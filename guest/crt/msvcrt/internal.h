@@ -159,6 +159,7 @@ void invalid_parameter(void);
 #define EMFILE 24
 #define ENOSPC 28
 #define EPIPE 32
+#define EDOM 33
 #define ERANGE 34
 #define ENOTEMPTY 41
 #define EILSEQ 42
@@ -198,7 +199,20 @@ int read_fd(int fd, void *buffer, unsigned int count);
 int write_fd(int fd, const void *buffer, unsigned int count);
 #define OPEN_STD_SWAP (-2)
 #define CLOSE_STD_SWAP (-2)
-int open_fd(const char *name, int flags);
+/* 開くファイルの名前。units があれば 16 ビットの文字の名前で、bytes は見ない。 */
+typedef struct {
+    const char *bytes;
+    const WCHAR *units;
+} FileName;
+
+/* 開いている間に他の口へ許すことの指定 (_fsopen の shflag)。 */
+#define SH_DENYRW 0x10
+#define SH_DENYWR 0x20
+#define SH_DENYRD 0x30
+#define SH_DENYNO 0x40
+#define SH_SECURE 0x80
+
+int open_fd(FileName name, int flags, int sharing);
 int close_fd(int fd);
 int commit_fd(int fd);
 int std_handle_changes(int fd);

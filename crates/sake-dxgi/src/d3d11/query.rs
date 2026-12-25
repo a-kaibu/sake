@@ -7,7 +7,8 @@ use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, DataLength, Flags};
 use super::Kind as Child;
 use super::bind::{Slot, attach, hand};
-use super::create::{BAD, failed, words};
+use super::create::{failed, words};
+use sake_d3d11_core::describe::Refused;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -130,7 +131,7 @@ pub(super) fn create_query(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComO
     const API: &str = "ID3D11Device::CreateQuery";
     let device = ctx.dll().device(API, this.0)?.0;
     let Some([kind, misc]) = words::<2>(ctx, API, desc.get())?.filter(|[kind, _]| size(*kind).is_some()) else {
-        return failed(ctx, API, out.get(), BAD);
+        return failed(ctx, API, out.get(), Refused::Bad);
     };
     if misc != 0 {
         return Err(unsupported(API, D3d11Case::QueryFlags));
@@ -267,7 +268,7 @@ pub(super) fn create_predicate(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (
         _ => return Ok(Reply::Return(E_INVALIDARG)),
     };
     if misc > most {
-        return failed(ctx, API, out.get(), BAD);
+        return failed(ctx, API, out.get(), Refused::Bad);
     }
     asked(ctx, API, device, [kind, misc], out.get())
 }

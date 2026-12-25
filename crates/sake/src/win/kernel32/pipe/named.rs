@@ -247,10 +247,9 @@ fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (nam
         Ok(before) => before,
         Err(error) => return ctx.fail(error, INVALID_HANDLE_VALUE),
     };
-    if open.0 & OVERLAPPED != 0 {
-        return Err(unsupported(api, Kernel32Case::OverlappedPipe));
-    }
+    let overlapped = open.0 & OVERLAPPED != 0;
     let message = mode.0 & MESSAGE != 0;
+    let lamp = super::later::lamp(ctx, overlapped)?;
     let pipes = &mut ctx.dll_mut().pipes;
     let family = match before {
         // 測ったのは、メッセージのパイプの名前にバイトのパイプを足すこと。
@@ -259,8 +258,8 @@ fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (nam
         None => Family { number: pipes.fresh(), message, local: mode.0 & LOCAL != 0, inward: ways.0, outward: ways.1, most: most.0, patience: if timeout.0 == 0 { DEFAULT_PATIENCE } else { timeout.0 } },
     };
     let way = Mode { message: mode.0 & READ_MESSAGE != 0, nowait: mode.0 & NOWAIT != 0 };
-    let link = Link::new(family.message, [host_len(in_size.0), host_len(out_size.0)], way, true);
-    let end = pipes.serve(link, family, Some(name.clone()), [out_size.0, in_size.0], served(ways.0, ways.1));
+    let link = Link::new(family.message, [host_len(in_size.0), host_len(out_size.0)], way, !overlapped);
+    let end = pipes.serve(link, family, Some(name.clone()), [out_size.0, in_size.0], (served(ways.0, ways.1), Some(lamp)));
     let (dll, _, env) = ctx.parts();
     super::waits::stir(dll, env, &name)?;
     let error = if before.is_some() { WinError::ALREADY_EXISTS } else { WinError::SUCCESS };
@@ -398,17 +397,16 @@ pub(in crate::win::kernel32) fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'sta
         Err(reply) => return Ok(Some(reply)),
     };
     let Some(error) = opened(how.0) else { return ctx.fail(WinError::INVALID_PARAMETER, INVALID_HANDLE_VALUE).map(Some) };
-    if flags.0 & OVERLAPPED != 0 {
-        return Err(unsupported(api, Kernel32Case::OverlappedPipe));
-    }
-    if flags.0 & !MEASURED_FLAGS != 0 {
+    let overlapped = flags.0 & OVERLAPPED != 0;
+    if flags.0 & !(MEASURED_FLAGS | OVERLAPPED) != 0 {
         return Err(unsupported(api, Kernel32Case::OtherFileAttributes));
     }
     let rights = asked(access.0).ok_or(unsupported(api, Kernel32Case::OtherAccess))?;
-    let (dll, _, env) = ctx.parts();
-    match dll.pipes.free(&name, rights) {
+    match ctx.dll().pipes.free(&name, rights) {
         Ok(key) => {
-            let end = dll.pipes.join(key, rights).ok_or(state("待っているパイプが無い"))?;
+            let lamp = super::later::lamp(ctx, overlapped)?;
+            let (dll, _, env) = ctx.parts();
+            let end = dll.pipes.join(key, rights, Some(lamp)).ok_or(state("待っているパイプが無い"))?;
             super::advance(dll, env, key, None)?;
             given(ctx, end, inherit, error).map(Some)
         }
@@ -439,7 +437,7 @@ pub(in crate::win::kernel32) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'sta
     let (dll, _, env) = ctx.parts();
     match dll.pipes.free(&name, Rights::READ_ATTRIBUTES) {
         Ok(key) => {
-            let end = dll.pipes.join(key, Rights::READ_ATTRIBUTES).ok_or(state("待っているパイプが無い"))?;
+            let end = dll.pipes.join(key, Rights::READ_ATTRIBUTES, None).ok_or(state("待っているパイプが無い"))?;
             super::advance(dll, env, key, None)?;
             super::close(dll, env, end)?;
             Ok(Some(Ok(NORMAL)))

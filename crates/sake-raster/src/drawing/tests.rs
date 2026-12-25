@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use proptest::prelude::*;
 
-use super::{Address, Blend, Corner, Drawing, Dye, Filter, HEAVIEST, MOST, Mesh, RECENT, Shade, Sheet, Stroke, Triangle};
+use super::{Address, Blend, Corner, Drawing, Dye, Filter, HEAVIEST, MOST, Mesh, Mixing, RECENT, Shade, Sheet, Stroke, Triangle};
 use crate::geom::Rect;
 
 /// 試す面の幅と高さ。
@@ -32,13 +32,15 @@ fn part() -> impl Strategy<Value = Rect<u32>> {
 
 /// 画素の元の色。
 fn shade() -> impl Strategy<Value = Shade> {
-    let sheet = (prop::collection::vec(any::<u8>(), 16), any::<bool>(), any::<bool>(), any::<bool>()).prop_map(|(texels, alpha, wrap, linear)| Sheet {
+    let mixing = prop_oneof![Just(Mixing::Fine), Just(Mixing::Whole), Just(Mixing::Levels([31, 63, 31, 1]))];
+    let sheet = (prop::collection::vec(any::<u8>(), 16), any::<bool>(), any::<bool>(), any::<bool>(), mixing).prop_map(|(texels, alpha, wrap, linear, mixing)| Sheet {
         width: 2,
         height: 2,
         texels: Rc::new(texels),
         alpha,
         address: [if wrap { Address::Wrap } else { Address::Clamp }; 2],
         filter: if linear { Filter::Linear } else { Filter::Point },
+        mixing,
     });
     prop_oneof![
         Just(Shade::Diffuse),
@@ -129,7 +131,7 @@ fn a_long_list_is_painted() {
     drawing.add(flat);
     assert!(drawing.strokes.is_empty());
     let textured = |texels: &Rc<Vec<u8>>| {
-        let sheet = Sheet { width: 1024, height: 4096, texels: Rc::clone(texels), alpha: false, address: [Address::Clamp; 2], filter: Filter::Point };
+        let sheet = Sheet { width: 1024, height: 4096, texels: Rc::clone(texels), alpha: false, address: [Address::Clamp; 2], filter: Filter::Point, mixing: Mixing::Fine };
         Stroke::Triangle { triangle, shade: Shade::Texture { sheet, dye: Dye { tint: [255; 4], glow: [0; 4] } }, blend: Blend::Replace, floor: None, clip }
     };
     let texels = Rc::new(vec![7; HEAVIEST / 4]);

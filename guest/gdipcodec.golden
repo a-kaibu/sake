@@ -1,0 +1,26 @@
+size 0
+short 1
+long 1
+fewer 1
+nullout 1
+zero 1
+get 0
+dec 0 557cf400 11d31a04 0000739a 2ef31ef8 b96b3cab 11d30728 00007b9d 2ef31ef8 "Built-in BMP Codec" "" "BMP" "*.BMP;*.DIB;*.RLE" "image/bmp" 00010007 1 1 2 424d ffff at 608 646 654 690 0 710 712
+dec 1 557cf401 11d31a04 0000739a 2ef31ef8 b96b3cae 11d30728 00007b9d 2ef31ef8 "Built-in JPEG Codec" "" "JPEG" "*.JPG;*.JPEG;*.JPE;*.JFIF" "image/jpeg" 00010007 1 1 2 ffd8 ffff at 714 754 764 816 0 838 840
+dec 2 557cf402 11d31a04 0000739a 2ef31ef8 b96b3cb0 11d30728 00007b9d 2ef31ef8 "Built-in GIF Codec" "" "GIF" "*.GIF" "image/gif" 00010007 1 2 6 474946383961474946383761 ffffffffffffffffffffffff at 842 880 888 900 0 920 932
+dec 3 557cf403 11d31a04 0000739a 2ef31ef8 b96b3cac 11d30728 00007b9d 2ef31ef8 "Built-in EMF Codec" "" "EMF" "*.EMF" "image/x-emf" 00010006 1 1 44 0000000000000000000000000000000000000000000000000000000000000000000000000000000020454d46 00000000000000000000000000000000000000000000000000000000000000000000000000000000ffffffff at 944 982 990 1002 0 1026 1070
+dec 4 557cf404 11d31a04 0000739a 2ef31ef8 b96b3cad 11d30728 00007b9d 2ef31ef8 "Built-in WMF Codec" "" "WMF" "*.WMF" "image/x-wmf" 00010006 1 1 4 d7cdc69a ffffffff at 1114 1152 1160 1172 0 1196 1200
+dec 5 557cf405 11d31a04 0000739a 2ef31ef8 b96b3cb1 11d30728 00007b9d 2ef31ef8 "Built-in TIFF Codec" "" "TIFF" "*.TIF;*.TIFF" "image/tiff" 00010007 1 2 2 49494d4d ffffffff at 1204 1244 1254 1280 0 1302 1306
+dec 6 557cf406 11d31a04 0000739a 2ef31ef8 b96b3caf 11d30728 00007b9d 2ef31ef8 "Built-in PNG Codec" "" "PNG" "*.PNG" "image/png" 00010007 1 1 8 89504e470d0a1a0a ffffffffffffffff at 1310 1348 1356 1368 0 1388 1396
+dec 7 557cf407 11d31a04 0000739a 2ef31ef8 b96b3cb5 11d30728 00007b9d 2ef31ef8 "Built-in ICO Codec" "" "ICO" "*.ICO" "image/x-icon" 00010006 1 1 4 00000100 ffffffff at 1404 1442 1450 1462 0 1488 1492
+dec size 8 1696
+rest 1496 200 200 after 204
+esize 0
+eget 0
+enc 0 557cf400 11d31a04 0000739a 2ef31ef8 b96b3cab 11d30728 00007b9d 2ef31ef8 "Built-in BMP Codec" "" "BMP" "*.BMP;*.DIB;*.RLE" "image/bmp" 00010007 1 1 2 424d ffff at 380 418 426 462 0 482 484
+enc 1 557cf401 11d31a04 0000739a 2ef31ef8 b96b3cae 11d30728 00007b9d 2ef31ef8 "Built-in JPEG Codec" "" "JPEG" "*.JPG;*.JPEG;*.JPE;*.JFIF" "image/jpeg" 00010007 1 1 2 ffd8 ffff at 486 526 536 588 0 610 612
+enc 2 557cf402 11d31a04 0000739a 2ef31ef8 b96b3cb0 11d30728 00007b9d 2ef31ef8 "Built-in GIF Codec" "" "GIF" "*.GIF" "image/gif" 00010007 1 2 6 474946383961474946383761 ffffffffffffffffffffffff at 614 652 660 672 0 692 704
+enc 3 557cf405 11d31a04 0000739a 2ef31ef8 b96b3cb1 11d30728 00007b9d 2ef31ef8 "Built-in TIFF Codec" "" "TIFF" "*.TIF;*.TIFF" "image/tiff" 00010007 1 2 2 49494d4d ffffffff at 716 756 766 792 0 814 818
+enc 4 557cf406 11d31a04 0000739a 2ef31ef8 b96b3caf 11d30728 00007b9d 2ef31ef8 "Built-in PNG Codec" "" "PNG" "*.PNG" "image/png" 00010007 1 1 8 89504e470d0a1a0a ffffffffffffffff at 822 860 868 880 0 900 908
+enc size 5 1040
+rest 916 124 124 after 204

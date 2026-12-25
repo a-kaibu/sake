@@ -7,7 +7,9 @@ use super::modes::get_display_mode_list;
 use crate::d3d11::device::{get_frame_latency, get_thread_priority, set_frame_latency, set_thread_priority, trim};
 use crate::d3d11::resource::{get_usage, set_eviction_priority, write_eviction_priority};
 use crate::d3d11::surface::{describe_surface, get_resource, map_surface, unmap_surface};
-use super::adapter::{enum_adapters, enum_outputs, get_adapter, get_desc, get_desc1, output_desc};
+use super::adapter::{check_interface_support, enum_adapters, enum_outputs, get_adapter, get_desc, get_desc1, get_desc2, output_desc};
+use super::status::{create_software_adapter, is_current, register_occlusion_event, register_occlusion_window, register_stereo_event, register_stereo_window, shared_resource_adapter_luid, unregister_occlusion, unregister_stereo};
+use super::work::{create_surface, enqueue_set_event, offer_resources, query_residency, reclaim_resources};
 use super::object::{add_ref, drop_reference, get_owner, get_parent, query_interface};
 use super::private::{get_private_data, set_private_data, set_private_data_interface};
 use super::swap::{chain_desc, chain_desc1, chain_full_desc, chain_window, create_swap_chain_for_hwnd, get_buffer, get_containing_output, get_frame_statistics, get_fullscreen_state, get_last_present_count, get_window_association, is_windowed_stereo_enabled, make_window_association, present, resize_buffers, resize_target, set_fullscreen_state};
@@ -25,24 +27,24 @@ pub static IDXGIFACTORY2: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIFactory2::SetPrivateData", set_private_data)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::GetPrivateData", get_private_data)),
-        Slot::Missing("IDXGIFactory2::GetParent"),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::EnumAdapters", enum_adapters)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::MakeWindowAssociation", make_window_association)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::GetWindowAssociation", get_window_association)),
         Slot::Missing("IDXGIFactory2::CreateSwapChain"),
-        Slot::Missing("IDXGIFactory2::CreateSoftwareAdapter"),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::CreateSoftwareAdapter", create_software_adapter)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::EnumAdapters1", enum_adapters)),
-        Slot::Missing("IDXGIFactory2::IsCurrent"),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::IsCurrent", is_current)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::IsWindowedStereoEnabled", is_windowed_stereo_enabled)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::CreateSwapChainForHwnd", create_swap_chain_for_hwnd)),
         Slot::Missing("IDXGIFactory2::CreateSwapChainForCoreWindow"),
-        Slot::Missing("IDXGIFactory2::GetSharedResourceAdapterLuid"),
-        Slot::Missing("IDXGIFactory2::RegisterStereoStatusWindow"),
-        Slot::Missing("IDXGIFactory2::RegisterStereoStatusEvent"),
-        Slot::Missing("IDXGIFactory2::UnregisterStereoStatus"),
-        Slot::Missing("IDXGIFactory2::RegisterOcclusionStatusWindow"),
-        Slot::Missing("IDXGIFactory2::RegisterOcclusionStatusEvent"),
-        Slot::Missing("IDXGIFactory2::UnregisterOcclusionStatus"),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::GetSharedResourceAdapterLuid", shared_resource_adapter_luid)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::RegisterStereoStatusWindow", register_stereo_window)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::RegisterStereoStatusEvent", register_stereo_event)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::UnregisterStereoStatus", unregister_stereo)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::RegisterOcclusionStatusWindow", register_occlusion_window)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::RegisterOcclusionStatusEvent", register_occlusion_event)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::UnregisterOcclusionStatus", unregister_occlusion)),
         Slot::Missing("IDXGIFactory2::CreateSwapChainForComposition"),
     ],
 };
@@ -61,9 +63,9 @@ pub static IDXGIADAPTER2: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::EnumOutputs", enum_outputs)),
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetDesc", get_desc)),
-        Slot::Missing("IDXGIAdapter2::CheckInterfaceSupport"),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter2::CheckInterfaceSupport", check_interface_support)),
         Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetDesc1", get_desc1)),
-        Slot::Missing("IDXGIAdapter2::GetDesc2"),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetDesc2", get_desc2)),
     ],
 };
 
@@ -155,15 +157,15 @@ pub static IDXGIDEVICE3: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIDevice3::GetPrivateData", get_private_data)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::GetAdapter", get_adapter)),
-        Slot::Missing("IDXGIDevice3::CreateSurface"),
-        Slot::Missing("IDXGIDevice3::QueryResourceResidency"),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::CreateSurface", create_surface)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::QueryResourceResidency", query_residency)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::SetGPUThreadPriority", set_thread_priority)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::GetGPUThreadPriority", get_thread_priority)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::SetMaximumFrameLatency", set_frame_latency)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::GetMaximumFrameLatency", get_frame_latency)),
-        Slot::Missing("IDXGIDevice3::OfferResources"),
-        Slot::Missing("IDXGIDevice3::ReclaimResources"),
-        Slot::Missing("IDXGIDevice3::EnqueueSetEvent"),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::OfferResources", offer_resources)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::ReclaimResources", reclaim_resources)),
+        Slot::Api(api!(Dxgi, "IDXGIDevice3::EnqueueSetEvent", enqueue_set_event)),
         Slot::Api(api!(Dxgi, "IDXGIDevice3::Trim", trim)),
     ],
 };

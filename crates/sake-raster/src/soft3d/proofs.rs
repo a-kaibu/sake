@@ -2,6 +2,7 @@
 
 use super::float::{ceiling, chop, deepened, nearest, single, truncate};
 use super::near::{mended, upheld};
+use super::texture::{Address, placed};
 use super::triangle::Edge;
 
 /// 一つの列の、小数部の尺度。
@@ -110,4 +111,21 @@ fn d3d7_depths_lose_one_step() {
     assert_eq!(deep.to_bits() ^ mirrored.to_bits(), 1 << 31);
     let (whole, kept) = (f64::from(z.abs()) * 4_294_967_296.0, f64::from(deep).abs());
     assert!(kept <= (whole - 1.0).max(0.0) && kept + 1.0 + 256.0 >= whole);
+}
+
+/// 端の扱いは、どの番号の画素も 2 のべきの面の中へ移す。
+#[kani::proof]
+fn d3d7_addressing_stays_inside() {
+    let log: u32 = kani::any();
+    kani::assume(log <= 11);
+    let size = 1i64 << log;
+    let index: i64 = kani::any();
+    let address = match kani::any::<u8>() {
+        0 => Address::Wrap,
+        1 => Address::Mirror,
+        2 => Address::Clamp,
+        _ => Address::Border(kani::any()),
+    };
+    let inside = placed(address, index, size);
+    assert!(inside >= 0 && inside < size);
 }

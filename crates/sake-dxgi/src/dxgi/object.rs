@@ -15,6 +15,7 @@ use kome::Resource;
 
 use super::iid::Iid;
 use super::private::Private;
+use super::status::Watches;
 use super::swap::Chain;
 use super::vtables;
 use super::{Dxgi, E_NOINTERFACE};
@@ -25,7 +26,7 @@ use sake::win::api::unsupported;
 use crate::dxgi::cases::DxgiCase;
 use sake::win::ctx::Ctx;
 use crate::d3d11::vtables as d3d11;
-use crate::d3d11::dxbc::Stage;
+use sake_d3d11_core::dxbc::Stage;
 use crate::d3d11::states::Class;
 use crate::d3d11::store::Memory;
 use crate::d3d11::view::Role;
@@ -74,6 +75,9 @@ pub(crate) enum Kind {
         /// CreateDXGIFactory1 の工場か (CreateDXGIFactory の工場は IDXGIFactory1 に答えない)。
         #[save(1)]
         first: bool,
+        /// 画面の状態の知らせの登録。
+        #[save(2, absent = Watches::default())]
+        watches: Watches,
     },
     /// IDXGIAdapter2。
     #[save(2)]
@@ -225,8 +229,8 @@ impl Kind {
     /// - 後: 種類の形 @test(sake::guests d3d11device::the_default_host_matches_windows)
     const fn shape(&self) -> Shape {
         match self {
-            Kind::Factory { first: false } => Shape::Factory,
-            Kind::Factory { first: true } => Shape::Factory1,
+            Kind::Factory { first: false, .. } => Shape::Factory,
+            Kind::Factory { first: true, .. } => Shape::Factory1,
             Kind::Adapter { .. } => Shape::Adapter,
             Kind::Output => Shape::Output,
             Kind::SwapChain(_) => Shape::SwapChain,
@@ -283,6 +287,9 @@ pub(crate) struct Object {
     /// 種類と状態。
     #[save(7)]
     pub(crate) kind: Kind,
+    /// IDXGIDevice::OfferResources で手放したまま、まだ取り戻していないか。
+    #[save(8, absent = false)]
+    pub(super) offered: bool,
 }
 
 impl Object {
@@ -447,7 +454,7 @@ impl Dxgi {
     fn adopt(&mut self, kind: Kind, parents: Vec<Id>, held: Vec<Id>) -> Result<Id, End> {
         let id = Id(self.objects.next);
         self.objects.next = self.objects.next.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
-        let object = Object { refs: 0, holds: 0, parents, held, faces: BTreeMap::new(), private: Private::default(), kind };
+        let object = Object { refs: 0, holds: 0, parents, held, faces: BTreeMap::new(), private: Private::default(), kind, offered: false };
         self.objects.all.insert(id, object);
         Ok(id)
     }
@@ -743,8 +750,8 @@ pub(crate) fn drop_reference(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,))
 /// DXGI のオブジェクトの GetParent — 持ち主の、`iid` に答える面を書く。
 ///
 /// # 契約
-/// - 拒む: 面でない、持ち主の無いオブジェクト (工場)、鎖の裏の面、測っていない IID、書けない出力先なら `End`
-/// - 後: アダプタと鎖は工場、装置はアダプタ、資源は装置の面。答えない IID は E_NOINTERFACE で NULL @test(sake::guests dxgifirst::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 拒む: 面でない、鎖の裏の面、測っていない IID、書けない出力先なら `End`
+/// - 後: アダプタと鎖は工場、装置はアダプタ、資源は装置の面。答えない IID は E_NOINTERFACE で NULL。持ち主の無い工場は、どの IID でも E_NOINTERFACE で NULL @test(sake::guests dxgifirst::the_default_host_matches_windows) @test(sake::guests dxgimore::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
@@ -754,11 +761,15 @@ pub(super) fn get_parent(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (ComObje
     const API: &str = "IDXGIObject::GetParent";
     let id = ctx.dll().id(API, this.0)?;
     let object = ctx.dll().object(id)?;
+    if matches!(object.kind, Kind::Factory { .. }) {
+        put(ctx, API, out.get(), &0u32.to_le_bytes())?;
+        return Ok(Reply::Return(E_NOINTERFACE));
+    }
     let parent = match (&object.kind, object.parents.as_slice()) {
         // 鎖は装置と工場の参照を持つ。
         (Kind::SwapChain(_), [_, factory, ..]) => *factory,
         (_, [parent, ..]) => *parent,
-        (_, []) => return Err(unsupported(API, DxgiCase::FactoryParent)),
+        (_, []) => return Err(state("持ち主の無いオブジェクト")),
     };
     if matches!(ctx.dll().object(parent)?.kind, Kind::SwapChain(_)) {
         return Err(unsupported(API, DxgiCase::BufferParent));

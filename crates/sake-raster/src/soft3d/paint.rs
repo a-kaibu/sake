@@ -6,12 +6,13 @@ use crate::surface::plane::{Plane, Rect};
 
 use super::Beyond;
 use super::float::deepened;
+use super::level::Cover;
 use super::line::{self, Cut, Tip, pixel_of};
 use super::near::Scale;
 use super::output::{self, AlphaTest, Blend, Depth};
 use super::planes::{Dot, Dots, Given, Span, Values};
 use super::range::Side;
-use super::stage::{self, Texture};
+use super::texture::Texture;
 use super::triangle::{Corner, Extent, Walk};
 use super::vertex::Vertex;
 
@@ -107,19 +108,30 @@ fn fog_factor(fog: Option<Fog>, vertex: &Vertex) -> f32 {
 ///
 /// 座標か傾きが実機の 32 ビットの整数に入らなければ `Beyond`。
 fn rasterize(bytes: &mut [u8], plane: Plane, (sides, shading): ([&Side; 3], Shading), view: Rect, pipe: &mut Pipe<'_>) -> Result<(), Beyond> {
-    let scale = Scale::new(nearest_of(sides.map(|side| &side.vertex)));
-    let corners = sides.map(|side| {
-        let [x, y] = side.vertex.at;
-        Corner { x, y, values: valued(&side.vertex, pipe.fog, scale) }
+    let vertices = laid(pipe, sides.map(|side| side.vertex));
+    let scale = if straight(pipe) { Scale::WHOLE } else { Scale::new(nearest_of(vertices.each_ref())) };
+    let corners = vertices.map(|vertex| {
+        let [x, y] = vertex.at;
+        Corner { x, y, values: valued(&vertex, pipe.fog, scale) }
     });
-    let extent = Extent { width: i64::from(plane.width()), height: i64::from(plane.height()) };
+    let extent = Extent { left: view.left.into(), top: view.top.into(), right: view.right.into(), bottom: view.bottom.into() };
     let Some(mut walk) = Walk::new(corners, extent)? else { return Ok(()) };
     // 端で切らない三角形の帯は、面の右の端を越えて、行の余りと次の行の始めへ続く (kikizake D3D7.TRI.WALK)。
-    let view = if walk.runs_on() && i64::from(view.right) == extent.width { Rect { right: i32::MAX, ..view } } else { view };
+    let view = if walk.runs_on() && u32::try_from(view.right) == Ok(plane.width()) { Rect { right: i32::MAX, ..view } } else { view };
     while let Some(span) = walk.span()? {
         band(bytes, plane, shading, view, pipe, span)?;
     }
     Ok(())
+}
+
+/// 図形の頂点を、貼るテクスチャに合わせる。
+fn laid<const N: usize>(pipe: &Pipe<'_>, vertices: [Vertex; N]) -> [Vertex; N] {
+    pipe.texture.map_or(vertices, |texture| texture.laid(vertices))
+}
+
+/// 遠近を付けずに貼るか。
+fn straight(pipe: &Pipe<'_>) -> bool {
+    pipe.texture.is_some_and(|texture| !texture.perspective)
 }
 
 /// 図形の頂点の、一番大きい rhw。
@@ -139,7 +151,8 @@ fn valued(vertex: &Vertex, fog: Option<Fog>, scale: Scale) -> Values {
 
 /// 帯の画素のうち `view` の中のものを、画素の経路に通す。
 fn band(bytes: &mut [u8], plane: Plane, shading: Shading, view: Rect, pipe: &mut Pipe<'_>, span: Span) -> Result<(), Beyond> {
-    let mut dots = Dots::new(span, pipe.texture.is_some())?;
+    let cover = pipe.texture.map_or(Some(Cover::Bare), Texture::cover).ok_or(Beyond)?;
+    let mut dots = Dots::new(span, cover)?;
     while let Some(next) = dots.dot()? {
         spot(bytes, plane, shading, view, pipe, &next);
     }
@@ -170,6 +183,7 @@ pub fn rasterize_line(bytes: &mut [u8], plane: Plane, (ends, shading): ([Vertex;
     if beside(&ends.map(|vertex| vertex.at), view) {
         return Ok(());
     }
+    let ends = laid(pipe, ends);
     let scale = Scale::thin(nearest_of(ends.each_ref()));
     let tips = ends.map(|vertex| Tip { at: vertex.at, values: valued(&vertex, pipe.fog, scale) });
     stroke(bytes, plane, shading, view, pipe, (tips, Cut::Line, last))
@@ -181,7 +195,8 @@ pub fn rasterize_line(bytes: &mut [u8], plane: Plane, (ends, shading): ([Vertex;
 /// 座標か傾きが実機の 32 ビットの整数に入らなければ [`Beyond`]。
 pub fn rasterize_point(bytes: &mut [u8], plane: Plane, (vertex, shading): (&Vertex, Shading), view: Rect, pipe: &mut Pipe<'_>) -> Result<(), Beyond> {
     let [x, y] = pixel_of(vertex.at)?;
-    band(bytes, plane, shading, view, pipe, Span { x, y, length: 1, back: false, start: valued(vertex, pipe.fog, Scale::thin(vertex.rhw)), change: Values::ZERO })
+    let [vertex] = laid(pipe, [*vertex]);
+    band(bytes, plane, shading, view, pipe, Span { x, y, length: 1, back: false, start: valued(&vertex, pipe.fog, Scale::thin(vertex.rhw)), change: Values::ZERO, down: None })
 }
 
 /// 多角形を、最初の頂点から広がる三角形 (続く二つの頂点と最初の頂点) に分けて、中か辺か頂点を画素の経路で面へ描く。
@@ -219,8 +234,9 @@ pub fn rasterize_polygon(bytes: &mut [u8], plane: Plane, (sides, shading): (&[Si
         }
         for (start, end, drawn) in [(from, to, from.own), (to, hub, to.own && index == closing), (hub, from, hub.own && index == 0)] {
             if drawn {
-                let scale = Scale::thin(nearest_of([&start.vertex, &end.vertex]));
-                stroke(bytes, plane, shading, view, pipe, ([tip(&start.vertex, scale), tip(&end.vertex, scale)], Cut::Edge, last))?;
+                let ends = laid(pipe, [start.vertex, end.vertex]);
+                let scale = Scale::thin(nearest_of(ends.each_ref()));
+                stroke(bytes, plane, shading, view, pipe, (ends.map(|vertex| tip(&vertex, scale)), Cut::Edge, last))?;
             }
         }
     }
@@ -261,11 +277,13 @@ fn dot(bytes: &[u8], plane: Plane, shading: Shading, pipe: &Pipe<'_>, at: [u32; 
     let old = plane.beyond_right(bytes, at)?;
     let [mut blue, mut green, mut red, mut alpha] = next.words;
     if let Some(texture) = pipe.texture {
-        let high = |word: u16| u32::from(word >> 8);
-        let [r, g, b, a] = stage::sample(texture, next.texture)?;
-        // 画素のアルファは ALPHAOP で作る (実機: d3d7tex32.golden)。
-        let [mixed_red, mixed_green, mixed_blue] = stage::combine(texture, [high(red), high(green), high(blue)], [r, g, b]);
-        [blue, green, red, alpha] = [word_of(mixed_blue)?, word_of(mixed_green)?, word_of(mixed_red)?, word_of(stage::alpha_out(texture, high(alpha), a))?];
+        let texel = texture.sample(next.texture, next.level)?;
+        let [.., opacity] = texel;
+        if texture.pierced(opacity, at) {
+            return None;
+        }
+        let [r, g, b, a] = texture.stage.shaded(texel, [red, green, blue, alpha].map(|word| u32::from(word >> 8)));
+        [blue, green, red, alpha] = [word_of(b)?, word_of(g)?, word_of(r)?, word_of(a)?];
     }
     if pipe.alpha_test.is_some_and(|test| !test.passes(alpha)) {
         return None;

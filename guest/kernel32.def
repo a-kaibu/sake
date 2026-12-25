@@ -238,6 +238,7 @@ GetTempFileNameW@16
 GetTempPathA@8
 GetTempPathW@8
 GetThreadContext@8
+GetThreadDescription@8
 GetThreadErrorMode@0
 GetThreadId@4
 GetThreadLocale@0
@@ -431,6 +432,7 @@ SetProcessAffinityMask@8
 SetProcessPriorityBoost@8
 SetStdHandle@8
 SetThreadAffinityMask@8
+SetThreadDescription@8
 SetThreadErrorMode@8
 SetThreadExecutionState@4
 SetThreadIdealProcessor@8
@@ -521,3 +523,4 @@ lstrcpyW@8
 lstrcpynA@12
 lstrlenA@4
 lstrlenW@4
+WritePrivateProfileStringA@16
