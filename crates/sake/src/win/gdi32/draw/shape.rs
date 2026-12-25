@@ -2,21 +2,23 @@
 use crate::win::args::{Coord, Extent, Hdc};
 use crate::win::division::floor_div;
 use super::*;
-use crate::win::gdi32::mapping::{Lay, Shift};
+use crate::win::gdi32::mapping::Lay;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 use crate::win::gdi32::dash::Phase;
+use sake_raster::gdi::arc::Turn;
+use sake_raster::gdi::figure::{Figure, Segment, Slice, Spot};
 
-/// DC `dc` の描く先と、対角の二点の装置の座標を囲む箱 (二点はどの順でもよい)。DC が NULL なら FALSE、幅か高さが 0 なら何も描かず TRUE が図形の答え。
-fn boxed(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, top, right, bottom): (Coord, Coord, Coord, Coord), place: impl FnOnce(&mut Ctx<'_, '_, Gdi>, &Target) -> Result<Lay, End>) -> Result<Result<(Target, Area), Reply>, End> {
+/// 図形の行き先と、対角の二点の装置の座標を囲む箱 (二点はどの順でもよい)。DC が NULL なら FALSE、幅か高さが 0 なら何もせず TRUE が図形の答え。
+fn boxed(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, top, right, bottom): (Coord, Coord, Coord, Coord), place: impl FnOnce(&mut Ctx<'_, '_, Gdi>, &Sink) -> Result<Lay, End>) -> Result<Result<(Sink, Area), Reply>, End> {
     if dc.0 == 0 {
         return Ok(Err(Reply::Return(FALSE)));
     }
-    let target = draw_target(ctx, api, dc.0)?;
-    let lay = place(ctx, &target)?;
+    let sink = sink(ctx, api, dc)?;
+    let lay = place(ctx, &sink)?;
     let [from, to] = [lay.point(left.0, top.0), lay.point(right.0, bottom.0)];
     let area = Area { left: from.0.min(to.0), top: from.1.min(to.1), right: from.0.max(to.0), bottom: from.1.max(to.1) };
-    Ok(if area.left == area.right || area.top == area.bottom { Err(Reply::Return(TRUE)) } else { Ok((target, area)) })
+    Ok(if area.left == area.right || area.top == area.bottom { Err(Reply::Return(TRUE)) } else { Ok((sink, area)) })
 }
 
 /// GDI の Rectangle: 枠をペンで、中をブラシで塗る。
@@ -26,85 +28,86 @@ fn boxed(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, top, rig
 pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "Rectangle";
     // 幅か高さが 0 なら枠も中も描かず TRUE (kikizake lines-32 の rect-both で測定)。
-    let (target, Area { left: l, top: t, right: r, bottom: b }) = match boxed(ctx, API, dc, (left, top, right, bottom), |ctx, target| {
-        let pen = pen_draw(ctx, API, (dc.0, target))?;
-        lay(ctx, API, target, Drawn::Frame(&pen))
+    let (sink, area) = match boxed(ctx, API, dc, (left, top, right, bottom), |ctx, sink| match sink {
+        Sink::Path(_) => Ok(Lay::Shift(sink.shift(API)?)),
+        Sink::Canvas(canvas) => {
+            let pen = pen_draw(ctx, API, canvas)?;
+            lay(ctx, API, canvas.target(), Drawn::Frame(&pen))
+        }
     })? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
-    let pen = pen_draw(ctx, API, (dc.0, &target))?;
+    let figure = Figure::rectangle(area, sink.turn());
+    let canvas = match &sink {
+        Sink::Path(tape) => {
+            tape.record(ctx, |path| path.add(figure))?;
+            return Ok(Reply::Return(TRUE));
+        }
+        Sink::Canvas(canvas) => canvas,
+    };
+    let target = canvas.target();
+    let pen = pen_draw(ctx, API, canvas)?;
     if pen.style & 0xF == 6 && let Some((width, _, _)) = wide_pen_spec(API, &pen)? {
-        draw_insideframe_rectangle(ctx, API, &target, Area { left: l, top: t, right: r, bottom: b }, &pen, width)?;
+        draw_insideframe_rectangle(ctx, API, target, area, &pen, width)?;
         return Ok(Reply::Return(TRUE));
     }
-    let frame = pen_frame(ctx, API, (dc.0, &target))?;
+    let frame = pen_frame(ctx, API, canvas)?;
     // 中は枠の内側だけ。PS_NULL では枠が無いので [l, r-1) × [t, b-1) まで広がる
     // (kikizake lines-32 の rect-nopen と random 系列で測定)。
     let brush = selected_brush(ctx, &target.dc)?;
     let inset = i64::from(frame.is_some());
-    let area = Area { left: l.saturating_add(inset), top: t.saturating_add(inset), right: r.saturating_sub(1), bottom: b.saturating_sub(1) };
+    let inner = Area { left: area.left.saturating_add(inset), top: area.top.saturating_add(inset), right: area.right.saturating_sub(1), bottom: area.bottom.saturating_sub(1) };
     if !matches!(brush, Brush::Hollow) {
-        fill_shape(ctx, API, &target, area, brush)?;
+        fill_shape(ctx, API, target, inner, brush)?;
     }
     if let Some(pen) = frame {
-        // 枠は角を結ぶ閉じた折れ線: (r-1,t)→(l,t)→(l,b-1)→(r-1,b-1)→(r-1,t)。
-        // 線の規則 (終点を含まない) で、角は辺の始点として一度ずつ灯り、破線の位相もこの順に進む (kikizake lines の dash-rect)。
-        let right_edge = r.saturating_sub(1);
-        let bottom_edge = b.saturating_sub(1);
-        let corners = [(right_edge, t), (l, t), (l, bottom_edge), (right_edge, bottom_edge), (right_edge, t)];
-        stroke(ctx, API, (dc.0, &target), &pen, Phase::Framed, &path_spots(&corners)?)?;
+        // 枠は角を結ぶ閉じた折れ線。線の規則 (終点を含まない) で、角は辺の始点として一度ずつ灯り、
+        // 破線の位相もこの順に進む (kikizake lines の dash-rect)。
+        stroke(ctx, API, canvas, &pen, Phase::Framed, &fixed_path_spots(&figure.outline())?)?;
     }
     Ok(Reply::Return(TRUE))
 }
 
-/// 外接の矩形と始点・終点 (論理の座標) の弧を、DC の弧の向きに合わせて作る。時計回り (2) なら
-/// 終点から始点へ作って、平坦化した点を逆に並べる。
-fn directed_arc(dc: &crate::win::gdi32::DcState, shift: Shift, [left, top, right, bottom, sx, sy, ex, ey]: [i32; 8]) -> Option<arc::ArcGeometry> {
-    let [(l, t), (r, b), start, end] = shift.points([(left, top), (right, bottom), (sx, sy), (ex, ey)]);
-    if r <= l || b <= t {
-        return None;
-    }
-    let clockwise = dc.attributes.arc_direction == 2;
-    let (arc_start, arc_end) = if clockwise { (end, start) } else { (start, end) };
-    let mut geometry = arc::arc_geometry(l, t, r, b, arc_start, arc_end);
-    if clockwise {
-        geometry.flattened.reverse();
-    }
-    Some(geometry)
+/// 図形の行き先と、外接の矩形・始点・終点 (論理の座標) の弧の輪郭。DC が NULL なら FALSE、矩形の幅か高さが 0 なら何もせず TRUE が図形の答え。
+fn arc_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, [left, top, right, bottom, sx, sy, ex, ey]: [Coord; 8], slice: Slice) -> Result<Result<(Sink, Figure), Reply>, End> {
+    let (sink, area) = match boxed(ctx, api, dc, (left, top, right, bottom), |_, sink| Ok(Lay::Shift(sink.shift(api)?)))? {
+        Ok(found) => found,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    let [start, end] = sink.shift(api)?.points([(sx.0, sy.0), (ex.0, ey.0)]);
+    let figure = Figure::arc(area, (start, end), sink.turn(), slice);
+    Ok(figure.map(|figure| (sink, figure)).ok_or(Reply::Return(TRUE)))
 }
 
-/// Arc・Chord・Pie の共通の描画。kind は 0 が弧だけ、1 が弦、2 が中心への扇。
+/// Arc・Chord・Pie の共通部。
+///
 /// # 契約
 /// - 拒む: DC でない、太いペン、帯を読み書きできなければ `End`
-/// - 後: 弧・弦・扇を描いて TRUE。NULL の DC なら FALSE @test(sake::guests gdiarc::the_default_host_matches_windows)
+/// - 後: 弧・弦・扇を描いて TRUE。記録の途中ならパスへ足して TRUE。NULL の DC なら FALSE @test(sake::guests gdiarc::the_default_host_matches_windows) @test(sake::guests gdipath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 ///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hdc, [i32; 8], u32) -> Result<Reply, End>)]
-pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: [i32; 8], kind: u32) -> Result<Reply, End> {
-    if dc.0 == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    let target = draw_target(ctx, api, dc.0)?;
-    let Some(geometry) = directed_arc(&target.dc, target.dc.shift(api)?, corners) else {
-        return Ok(Reply::Return(TRUE));
+/// 篩型で絞らない: 座標はどの値でも (点を写して図形を作るだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hdc, [Coord; 8], Slice) -> Result<Reply, End>)]
+fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: [Coord; 8], slice: Slice) -> Result<Reply, End> {
+    let (sink, figure) = match arc_figure(ctx, api, dc, corners, slice)? {
+        Ok(found) => found,
+        Err(reply) => return Ok(reply),
     };
-    let frame = pen_frame(ctx, api, (dc.0, &target))?;
-    let brush = selected_brush(ctx, &target.dc)?;
-    let mut outline = geometry.flattened.clone();
-    if kind == 2 {
-        outline.push(geometry.center);
-    }
-    if kind != 0 {
-        if let Some(&first) = geometry.flattened.first() {
-            outline.push(first);
+    match &sink {
+        Sink::Path(tape) => tape.record(ctx, |path| path.replace(figure))?,
+        Sink::Canvas(canvas) => {
+            let frame = pen_frame(ctx, api, canvas)?;
+            let outline = figure.outline();
+            if figure.closed {
+                let brush = selected_brush(ctx, sink.dc())?;
+                fill_inside(ctx, api, canvas.target(), &outline, brush)?;
+            }
+            if let Some(pen) = frame {
+                stroke(ctx, api, canvas, &pen, Phase::Framed, &fixed_path_spots(&outline)?)?;
+            }
         }
-        fill_inside(ctx, api, &target, &outline, brush)?;
-    }
-    if let Some(pen) = frame {
-        stroke(ctx, api, (dc.0, &target), &pen, Phase::Framed, &fixed_path_spots(&outline)?)?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -112,52 +115,53 @@ pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: 
 /// GDI の Arc: 楕円の弧をペンで引く。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn arc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
-    draw_arc_shape(ctx, "Arc", dc, [left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0], 0)
+    draw_arc_shape(ctx, "Arc", dc, [left, top, right, bottom, sx, sy, ex, ey], Slice::Arc)
 }
 
 /// GDI の ArcTo: 楕円の弧をペンで引き、現在の位置から弧の始点へ線を引いて、位置を弧の終点にする。
 ///
 /// 接続線は径の点と楕円の交わりを最も近い整数へ丸めた点へ引く。線の真ん中ちょうどは
 /// 通常の LineTo と反対側へ丸める。位置は終点の交わりを切り捨てた整数 (guest/gdiarc.golden)。
+/// 記録の途中なら位置は最も近い整数 (guest/gdipath.golden)。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "ArcTo";
-    if dc.0 == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    let target0 = draw_target(ctx, API, dc.0)?;
-    let Some(geometry) = directed_arc(&target0.dc, target0.dc.shift(API)?, [left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0]) else {
-        return Ok(Reply::Return(TRUE));
+    let (sink, figure) = match arc_figure(ctx, API, dc, [left, top, right, bottom, sx, sy, ex, ey], Slice::Arc)? {
+        Ok(found) => found,
+        Err(reply) => return Ok(reply),
     };
-    if let Some(pen) = pen_frame(ctx, API, (dc.0, &target0))? {
-        let pos = target0.dc.attributes.position;
-        let (px, py) = target0.dc.shift(API)?.point(pos[0], pos[1]);
-        let mut line = vec![(px.saturating_mul(16), py.saturating_mul(16))];
-        line.extend(geometry.flattened.iter().copied());
-        stroke(ctx, API, (dc.0, &target0), &pen, Phase::Onward, &fixed_path_spots(&line)?)?;
-    }
-    let end_fixed = if target0.dc.attributes.arc_direction == 2 { geometry.controls.first() } else { geometry.controls.last() };
-    if let Some(&(xfix, yfix)) = end_fixed {
-        let (x, y) = target0.dc.shift(API)?.logical(floor_div(xfix, 16), floor_div(yfix, 16));
-        let logical = |place: i64| i32::try_from(place).map_err(|_| unsupported(API, Gdi32Case::PositionOutOfRange));
-        let logical = [logical(x)?, logical(y)?];
-        if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)) {
-            current.attributes.position = logical;
+    let from = sink.position(API)?;
+    let (xfix, yfix) = figure.end();
+    let landed = match &sink {
+        Sink::Path(tape) => {
+            tape.record(ctx, |path| path.extend(from, std::iter::once(Segment::Line(figure.start)).chain(figure.segments)))?;
+            (floor_div(xfix.saturating_add(8), 16), floor_div(yfix.saturating_add(8), 16))
         }
-    }
+        Sink::Canvas(canvas) => {
+            if let Some(pen) = pen_frame(ctx, API, canvas)? {
+                let line: Vec<Spot> = std::iter::once(from).chain(figure.outline()).collect();
+                stroke(ctx, API, canvas, &pen, Phase::Onward, &fixed_path_spots(&line)?)?;
+            }
+            (floor_div(xfix, 16), floor_div(yfix, 16))
+        }
+    };
+    let (x, y) = sink.shift(API)?.logical(landed.0, landed.1);
+    let logical = |place: i64| i32::try_from(place).map_err(|_| unsupported(API, Gdi32Case::PositionOutOfRange));
+    let logical = [logical(x)?, logical(y)?];
+    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.attributes.position = logical;
     Ok(Reply::Return(TRUE))
 }
 
 /// GDI の Chord: 楕円の弧と弦で囲んだ中を塗り、輪郭をペンで引く。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn chord(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
-    draw_arc_shape(ctx, "Chord", dc, [left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0], 1)
+    draw_arc_shape(ctx, "Chord", dc, [left, top, right, bottom, sx, sy, ex, ey], Slice::Chord)
 }
 
 /// GDI の Pie: 楕円の弧と中心への線で囲んだ中を塗り、輪郭をペンで引く。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn pie(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
-    draw_arc_shape(ctx, "Pie", dc, [left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0], 2)
+    draw_arc_shape(ctx, "Pie", dc, [left, top, right, bottom, sx, sy, ex, ey], Slice::Pie)
 }
 
 /// 領域やパスの走査で塗る画素の値。16 ビットの面で R2_NOTCOPYPEN だけ、GDI は 2 画素の
@@ -201,22 +205,31 @@ fn fill_scanned(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, area: Area, pat: &P
     Ok(())
 }
 
-/// 箱に入る図形を描いて TRUE。枠のペンがあれば閉じた折れ線 `line` の中を塗って枠を引き、無ければ領域 `inside` を塗る。
-fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: (Coord, Coord, Coord, Coord), inside: impl FnOnce(Area) -> Held, line: impl FnOnce([i64; 4]) -> Option<Vec<(i64, i64)>>) -> Result<Reply, End> {
-    let (target, area) = match boxed(ctx, api, dc, corners, |_, target| Ok(Lay::Shift(target.dc.shift(api)?)))? {
+/// 箱に入る図形を描いて TRUE。枠のペンがあれば輪郭 `outline` の中を塗って枠を引き、無ければ領域 `inside` を塗る。
+/// 記録の途中なら輪郭をパスへ足す。
+fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: (Coord, Coord, Coord, Coord), inside: impl FnOnce(Area) -> Held, outline: impl FnOnce(Area, Turn) -> Option<Figure>) -> Result<Reply, End> {
+    let (sink, area) = match boxed(ctx, api, dc, corners, |_, sink| Ok(Lay::Shift(sink.shift(api)?)))? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
-    let frame = pen_frame(ctx, api, (dc.0, &target))?;
-    let brush = selected_brush(ctx, &target.dc)?;
-    if let Some(pen) = frame {
-        if let Some(line) = line([area.left, area.top, area.right, area.bottom]) {
-            fill_inside(ctx, api, &target, &line, brush)?;
-            stroke(ctx, api, (dc.0, &target), &pen, Phase::Afresh, &fixed_path_spots(&line)?)?;
-        }
-    } else if let Some(pat) = pattern(ctx.dll(), api, brush, &target)? {
-        for &part in inside(area).points().areas() {
-            fill_scanned(ctx, &target, part, &pat)?;
+    let figure = outline(area, sink.turn());
+    match &sink {
+        Sink::Path(tape) => tape.record(ctx, |path| figure.into_iter().for_each(|figure| path.add(figure)))?,
+        Sink::Canvas(canvas) => {
+            let target = canvas.target();
+            let frame = pen_frame(ctx, api, canvas)?;
+            let brush = selected_brush(ctx, &target.dc)?;
+            if let Some(pen) = frame {
+                if let Some(figure) = figure {
+                    let line = figure.outline();
+                    fill_inside(ctx, api, target, &line, brush)?;
+                    stroke(ctx, api, canvas, &pen, Phase::Afresh, &fixed_path_spots(&line)?)?;
+                }
+            } else if let Some(pat) = pattern(ctx.dll(), api, brush, target)? {
+                for &part in inside(area).points().areas() {
+                    fill_scanned(ctx, target, part, &pat)?;
+                }
+            }
         }
     }
     Ok(Reply::Return(TRUE))
@@ -232,8 +245,7 @@ fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: 
 /// - DC が NULL なら FALSE。幅か高さが 0 でも TRUE。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn ellipse(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
-    let line = |corners| arc::ellipse_frame(corners).map(|points| bezier::chain(&points));
-    draw_figure(ctx, "Ellipse", dc, (left, top, right, bottom), round::elliptic, line)
+    draw_figure(ctx, "Ellipse", dc, (left, top, right, bottom), round::elliptic, Figure::ellipse)
 }
 
 /// GDI の RoundRect: 丸い角の矩形の中をブラシで塗り、枠をペンで引く。
@@ -246,10 +258,5 @@ pub(in crate::win::gdi32) fn round_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, t
         return rectangle(ctx, (dc, left, top, right, bottom));
     }
     let corner = (corner_w.0, corner_h.0);
-    let line = |corners| {
-        let mut line = arc::roundrect_geometry(arc::Reach::Framed, corners, corner);
-        line.extend(line.first().copied());
-        Some(line)
-    };
-    draw_figure(ctx, "RoundRect", dc, (left, top, right, bottom), |area| round::round_rect(area, corner), line)
+    draw_figure(ctx, "RoundRect", dc, (left, top, right, bottom), |area| round::round_rect(area, corner), |area, turn| Some(Figure::round_rect(area, corner, turn)))
 }

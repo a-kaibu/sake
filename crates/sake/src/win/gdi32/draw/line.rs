@@ -9,11 +9,13 @@ use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::gdi32::dash::{Phase, dash_lit, dash_pattern};
+use crate::win::gdi32::path::MiterLimit;
 use crate::win::gdi32::{Gdi, OPAQUE};
+use sake_raster::gdi::figure::{Figure, Segment, Spot, whole};
 
 /// 図形の枠を引く、太さ 1 のペン。PS_NULL なら `None` (枠を引かない)、PS_INSIDEFRAME は太さ 1 まで実線と同じ。
-pub(super) fn pen_frame(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target)) -> Result<Option<PenDraw>, End> {
-    let pen = pen_draw(ctx, api, (dc, target))?;
+pub(super) fn pen_frame(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas) -> Result<Option<PenDraw>, End> {
+    let pen = pen_draw(ctx, api, canvas)?;
     if pen.style == 5 {
         return Ok(None);
     }
@@ -38,9 +40,10 @@ pub(super) struct PenDraw {
     pub(super) ext: bool,
 }
 
-/// DC `dc` のペンを描画に使い、色を転送先の形式にし、線の種類とともに返す。
-pub(super) fn pen_draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target)) -> Result<PenDraw, End> {
-    ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.pen.apply();
+/// DC のペンを描画に使い、色を転送先の形式にし、線の種類とともに返す。
+pub(super) fn pen_draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas) -> Result<PenDraw, End> {
+    let target = canvas.target();
+    ctx.dll_mut().dc_state_mut(canvas.dc()).ok_or(state("DC が無い"))?.pen.apply();
     let Some(pen) = ctx.dll().pen_on(&target.dc) else {
         return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false });
     };
@@ -152,6 +155,9 @@ pub(super) fn draw_wide_open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, targ
     let Some((width, cap, join)) = wide_pen_spec(api, pen)? else {
         return Ok(false);
     };
+    if join == wide::Join::Miter && target.dc.attributes.miter != MiterLimit::INITIAL {
+        return Err(unsupported(api, Gdi32Case::MiterLimitPen));
+    }
     let mut fixed = Vec::new();
     for &(x, y) in points {
         fixed.push((x.checked_mul(16).ok_or(state("太いペンの座標"))?, y.checked_mul(16).ok_or(state("太いペンの座標"))?));
@@ -250,16 +256,17 @@ pub(super) fn draw_insideframe_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
 /// 一つの描画の画素の並びを、太さ 1 のペンの線の種類で書く。
 ///
 /// # 契約
-/// - 前: `spots` は描画の全ての画素を引く順に並べたもの (面の外の画素も含む)、`target` は DC `dc` の描く先
+/// - 前: `spots` は描画の全ての画素を引く順に並べたもの (面の外の画素も含む)、`canvas` は描ける面
 /// - 拒む: 背景の色を決められないか、画素を読み書きできなければ `End`
 /// - 後: 灯る画素をペンの色で、消える画素を背景が OPAQUE で CreatePen のペンのときだけ背景の色で書く。DC の位相は `phase` に従って画素の数だけ進む。PS_NULL なら何も書かない @test(sake::guests gdidash::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
 ///
 /// 篩型で絞らない: ハンドルと画素はどの値でも (描く先は呼び出し側が確かめた)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, &Target), &PenDraw, Phase, &[(i64, i64)]) -> Result<(), End>)]
-pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target), pen: &PenDraw, phase: Phase, spots: &[(i64, i64)]) -> Result<(), End> {
-    let start = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.pen.advance(phase, u32::clamped(spots.len()));
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, &PenDraw, Phase, &[(i64, i64)]) -> Result<(), End>)]
+pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, pen: &PenDraw, phase: Phase, spots: &[(i64, i64)]) -> Result<(), End> {
+    let target = canvas.target();
+    let start = ctx.dll_mut().dc_state_mut(canvas.dc()).ok_or(state("DC が無い"))?.pen.advance(phase, u32::clamped(spots.len()));
     if pen.style != 5 {
         let pattern = dash_pattern(pen.style);
         // ExtCreatePen で作ったペンは消灯の画素に背景を塗らない (kikizake lines-32 の dash-extpen-opaque)。
@@ -300,12 +307,19 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hd
     if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(ctx, API, dc.0)?;
-    let pen = pen_draw(ctx, API, (dc.0, &target))?;
-    let lay = lay(ctx, API, &target, Drawn::Line(&pen))?;
-    let (x0, y0) = lay.point(target.dc.attributes.position[0], target.dc.attributes.position[1]);
-    let (x1, y1) = lay.point(x.0, y.0);
-    connect(ctx, API, (dc.0, &target), &pen, Phase::Onward, &[(x0, y0), (x1, y1)])?;
+    let sink = sink(ctx, API, dc)?;
+    match &sink {
+        Sink::Path(tape) => {
+            let (from, to) = (sink.position(API)?, whole(sink.shift(API)?.point(x.0, y.0)));
+            tape.record(ctx, |path| path.extend(from, [Segment::Line(to)]))?;
+        }
+        Sink::Canvas(canvas) => {
+            let pen = pen_draw(ctx, API, canvas)?;
+            let lay = lay(ctx, API, canvas.target(), Drawn::Line(&pen))?;
+            let [x0, y0] = sink.dc().attributes.position;
+            connect(ctx, API, canvas, &pen, Phase::Onward, &[lay.point(x0, y0), lay.point(x.0, y.0)])?;
+        }
+    }
     // 位置を終点に (装置の座標ではなく論理のまま)。
     if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)) {
         current.attributes.position = [x.0, y.0];
@@ -313,7 +327,7 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hd
     Ok(Reply::Return(TRUE))
 }
 
-/// DC `dc` のペンで、ゲストの点の列 (番地 `points` の `count` 個) を順に結ぶ。`onward` なら今の位置から始める。
+/// 記録の途中のパスか DC `dc` のペンで、ゲストの点の列 (番地 `points` の `count` 個) を順に結ぶ。`onward` なら今の位置から始める。
 ///
 /// # 契約
 /// - 拒む: DC でないか、測っていないペンか、線を引けない面なら `End`
@@ -322,18 +336,24 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hd
 /// - 失敗: 変えうる ctx — 途中の線まで描いたところで止まる
 ///
 /// 篩型で絞らない: 点の列はどの長さでも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32), bool) -> Result<bool, End>)]
-fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (u32, u32, u32), onward: bool) -> Result<bool, End> {
-    let target = draw_target(ctx, api, dc)?;
-    let pen = pen_draw(ctx, api, (dc, &target))?;
-    let mut spots = Vec::new();
-    if onward {
-        let [x, y] = target.dc.attributes.position;
-        spots.push(target.dc.shift(api)?.point(x, y));
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, u32, u32), bool) -> Result<bool, End>)]
+fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (Hdc, u32, u32), onward: bool) -> Result<bool, End> {
+    let sink = sink(ctx, api, dc)?;
+    let shift = sink.shift(api)?;
+    let Some(read) = read_readable_points(ctx, shift, points, count)? else { return Ok(false) };
+    match &sink {
+        Sink::Path(tape) => {
+            let from = sink.position(api)?;
+            let read: Vec<Spot> = read.into_iter().map(whole).collect();
+            tape.record(ctx, |path| if onward { path.extend(from, read.into_iter().map(Segment::Line)) } else { Figure::polyline(&read, false).into_iter().for_each(|figure| path.add(figure)) })?;
+        }
+        Sink::Canvas(canvas) => {
+            let pen = pen_draw(ctx, api, canvas)?;
+            let [x, y] = sink.dc().attributes.position;
+            let spots: Vec<(i64, i64)> = onward.then(|| shift.point(x, y)).into_iter().chain(read).collect();
+            connect(ctx, api, canvas, &pen, if onward { Phase::Onward } else { Phase::Afresh }, &spots)?;
+        }
     }
-    let Some(read) = read_readable_points(ctx, api, &target, points, count)? else { return Ok(false) };
-    spots.extend(read);
-    connect(ctx, api, (dc, &target), &pen, if onward { Phase::Onward } else { Phase::Afresh }, &spots)?;
     Ok(true)
 }
 
@@ -348,7 +368,7 @@ pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, c
         return Ok(Reply::Return(FALSE));
     }
     // Polyline の読めない点の列は測っていない。
-    if !join(ctx, API, (dc.0, points.get(), count.0), false)? {
+    if !join(ctx, API, (dc, points.get(), count.0), false)? {
         return Err(unsupported(API, Gdi32Case::UnreadablePoint));
     }
     Ok(Reply::Return(TRUE))
@@ -357,19 +377,19 @@ pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, c
 /// 隣り合う点をペンで結ぶ。各セグメントは終点を含まない。
 ///
 /// # 契約
-/// - 前: `spots` は装置の座標の一つ以上の点、`target` は DC `dc` の描く先
+/// - 前: `spots` は装置の座標の一つ以上の点、`canvas` は描ける面
 /// - 拒む: 点が無いか、`draw_wide_open` か `stroke` の拒むものは `End`
 /// - 後: 太いペンなら一つの折れ線の輪郭を塗り、他は隣り合う点の間の線を一つの描画として順に引く @test(sake::guests bmpmake::the_default_host_matches_windows) @test(sake::guests gdidash::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の線を書いた後で止まる
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (描く先は呼び出し側が確かめた)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, &Target), &PenDraw, Phase, &[(i64, i64)]) -> Result<(), End>)]
-fn connect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target), pen: &PenDraw, phase: Phase, spots: &[(i64, i64)]) -> Result<(), End> {
-    if pen.style & 0xF != 5 && draw_wide_open(ctx, api, target, spots, pen)? {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, &PenDraw, Phase, &[(i64, i64)]) -> Result<(), End>)]
+fn connect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, pen: &PenDraw, phase: Phase, spots: &[(i64, i64)]) -> Result<(), End> {
+    if pen.style & 0xF != 5 && draw_wide_open(ctx, api, canvas.target(), spots, pen)? {
         return Ok(());
     }
-    stroke(ctx, api, (dc, target), pen, phase, &path_spots(spots)?)
+    stroke(ctx, api, canvas, pen, phase, &path_spots(spots)?)
 }
 
 /// PolyPolyline の、折れ線ごとの点の数。
@@ -414,12 +434,21 @@ pub(in crate::win::gdi32) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poin
     let Some(lengths) = point_counts(bytes.as_chunks::<4>().0) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    let target = draw_target(ctx, API, dc.0)?;
-    let pen = pen_draw(ctx, API, (dc.0, &target))?;
+    let sink = sink(ctx, API, dc)?;
+    let shift = sink.shift(API)?;
     let mut at = points;
     for count in lengths {
-        let spots = read_points(ctx, API, &target, at.get(), count)?;
-        connect(ctx, API, (dc.0, &target), &pen, Phase::Afresh, &spots)?;
+        let spots = read_points(ctx, API, shift, at.get(), count)?;
+        match &sink {
+            Sink::Path(tape) => {
+                let spots: Vec<Spot> = spots.into_iter().map(whole).collect();
+                tape.record(ctx, |path| Figure::polyline(&spots, false).into_iter().for_each(|figure| path.add(figure)))?;
+            }
+            Sink::Canvas(canvas) => {
+                let pen = pen_draw(ctx, API, canvas)?;
+                connect(ctx, API, canvas, &pen, Phase::Afresh, &spots)?;
+            }
+        }
         at = count.checked_mul(8).and_then(|len| at.checked_add(len)).ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
     }
     Ok(Reply::Return(TRUE))
@@ -429,7 +458,7 @@ pub(in crate::win::gdi32) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poin
 ///
 /// # 契約
 /// - 拒む: DC でない、読めない点の列、`target` か `connect` の拒むものは `End`
-/// - 後: 点が 1 つも無ければ FALSE。そうでなければ今の位置から隣り合う点をペンで結び、位置を最後の点 (論理の座標) にして TRUE @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 後: 点が 1 つも無ければ FALSE。そうでなければ今の位置から隣り合う点をペンで結び (記録の途中ならパスへ足し)、位置を最後の点 (論理の座標) にして TRUE @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点の列を読むために借りるか、`connect` に従う
 ///
@@ -444,7 +473,7 @@ pub(in crate::win::gdi32) fn polyline_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points
         return Ok(Reply::Return(FALSE));
     }
     // 読めない点の列はエラーを変えずに FALSE で、位置も動かない (guest/gdibadptr.golden の plto)。
-    if !join(ctx, API, (dc.0, points.get(), count.0), true)? {
+    if !join(ctx, API, (dc, points.get(), count.0), true)? {
         return Ok(Reply::Return(FALSE));
     }
     // 位置は最後の点の論理の座標。

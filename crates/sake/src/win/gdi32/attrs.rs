@@ -14,6 +14,7 @@ use crate::win::error::WinError;
 use crate::win::{Reply, state};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
+use sake_raster::gdi::figure::whole;
 
 /// DC の属性とブラシの関数。
 pub static APIS: [Api; 26] = [
@@ -264,19 +265,24 @@ fn set_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, x, y, old]: [u3
     if dc == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    let previous = point_of(dc_ref_of(ctx.dll(), api, dc)?.attributes, which);
+    let current = dc_ref_of(ctx.dll(), api, dc)?;
+    let previous = point_of(current.attributes, which);
+    let point = [x.cast_signed(), y.cast_signed()];
+    let device = if current.path.records() { Some(whole(current.shift(api)?.point(point[0], point[1]))) } else { None };
     if old != 0
         && let Err(reply) = ctx.write_or_raise(Va::new(old), &point_bytes(previous))?
     {
         return Ok(reply);
     }
     let current = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
-    let point = [x.cast_signed(), y.cast_signed()];
     match which {
         Point::BrushOrigin => current.attributes.brush_origin = current.attributes.brush_origin.placed(point),
         Point::Position => {
             current.attributes.position = point;
             current.pen.restart();
+            if let (Some(path), Some(at)) = (current.path.recording(), device) {
+                path.move_to(at);
+            }
         }
     }
     Ok(Reply::Return(TRUE))

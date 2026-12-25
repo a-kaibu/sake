@@ -282,6 +282,9 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         let [(dx0, dy0), (dx1, dy1)] = state.shift(api)?.points([(0, 0), (1, 1)]);
         (state.attributes, dx0, dy0, dx1, dy1)
     };
+    if dc_ref_of(ctx.dll(), api, dc_handle)?.path.records() {
+        return Err(unsupported(api, Gdi32Case::TextInPath));
+    }
     let mut target = draw_target(ctx, api, dc_handle)?;
     if matches!(target.pixels, Pixels::Nowhere { .. }) {
         return unseen::pass(ctx, api, dc_handle, text, &opts.pace);

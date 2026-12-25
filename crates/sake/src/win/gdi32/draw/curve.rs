@@ -3,6 +3,8 @@ use crate::guest::Va;
 use crate::win::args::{DataLength, Hdc};
 use crate::win::division::floor_div;
 
+use sake_raster::gdi::figure::{Figure, Spot, whole};
+
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
@@ -86,27 +88,14 @@ fn giq_crossed(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
     Ok(out)
 }
 
-/// GDI の PolyBezier・PolyBezierTo の共通部。最初の点から 3 点ごとに区間を進め、分けた折れ線を一つの描画としてなぞる。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, &Target), &[(i64, i64)], Phase) -> Result<(), End>)]
-pub(super) fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target), spots: &[(i64, i64)], phase: Phase) -> Result<(), End> {
-    let mut iter = spots.iter();
-    let mut cur = *iter.next().ok_or(state("点の列"))?;
-    let Some(pen) = pen_frame(ctx, api, (dc, target))? else { return Ok(()) };
-    let mut line = Vec::new();
-    while let (Some(&c1), Some(&c2), Some(&end)) = (iter.next(), iter.next(), iter.next()) {
-        let mut q = [cur, c1, c2, end];
-        for spot in &mut q {
-            spot.0 = spot.0.checked_mul(16).ok_or(state("ベジェの座標"))?;
-            spot.1 = spot.1.checked_mul(16).ok_or(state("ベジェの座標"))?;
-        }
-        line.push(q[0]);
-        line.extend(bezier::flatten(q));
-        cur = end;
-    }
-    stroke(ctx, api, (dc, target), &pen, phase, &fixed_path_spots(&line)?)
+/// GDI の PolyBezier・PolyBezierTo の描画。曲線を分けた折れ線を一つの描画としてなぞる。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, &Figure, Phase) -> Result<(), End>)]
+fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, curve: &Figure, phase: Phase) -> Result<(), End> {
+    let Some(pen) = pen_frame(ctx, api, canvas)? else { return Ok(()) };
+    stroke(ctx, api, canvas, &pen, phase, &fixed_path_spots(&curve.outline())?)
 }
 
-/// GDI の PolyBezier: 3 次のベジェ曲線をペンで引く。現在の位置は使わず動かさない。
+/// GDI の PolyBezier: 3 次のベジェ曲線をペンで引く。記録の途中ならパスの新しい図形にする。現在の位置は使わず動かさない。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn poly_bezier(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "PolyBezier";
@@ -117,13 +106,17 @@ pub(in crate::win::gdi32) fn poly_bezier(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points
     if count.0 < 4 || count.0.saturating_sub(1) % 3 != 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(ctx, API, dc.0)?;
-    let spots = read_points(ctx, API, &target, points.get(), count.0)?;
-    draw_bezier(ctx, API, (dc.0, &target), &spots, Phase::Afresh)?;
+    let sink = sink(ctx, API, dc)?;
+    let spots: Vec<Spot> = read_points(ctx, API, sink.shift(API)?, points.get(), count.0)?.into_iter().map(whole).collect();
+    let curve = Figure::bezier(&spots).ok_or(state("点の列"))?;
+    match &sink {
+        Sink::Path(tape) => tape.record(ctx, |path| path.replace(curve))?,
+        Sink::Canvas(canvas) => draw_bezier(ctx, API, canvas, &curve, Phase::Afresh)?,
+    }
     Ok(Reply::Return(TRUE))
 }
 
-/// GDI の PolyBezierTo: 現在の位置から 3 次のベジェ曲線をペンで引き、位置は最後の点に移る。
+/// GDI の PolyBezierTo: 現在の位置から 3 次のベジェ曲線をペンで引き (記録の途中ならパスへ足し)、位置は最後の点に移る。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "PolyBezierTo";
@@ -134,11 +127,15 @@ pub(in crate::win::gdi32) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poi
     if count.0 < 3 || count.0 % 3 != 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(ctx, API, dc.0)?;
-    let [x, y] = target.dc.attributes.position;
-    let mut spots = vec![target.dc.shift(API)?.point(x, y)];
-    spots.extend(read_points(ctx, API, &target, points.get(), count.0)?);
-    draw_bezier(ctx, API, (dc.0, &target), &spots, Phase::Onward)?;
+    let sink = sink(ctx, API, dc)?;
+    let read = read_points(ctx, API, sink.shift(API)?, points.get(), count.0)?;
+    let from = sink.position(API)?;
+    let spots: Vec<Spot> = std::iter::once(from).chain(read.into_iter().map(whole)).collect();
+    let curve = Figure::bezier(&spots).ok_or(state("点の列"))?;
+    match &sink {
+        Sink::Path(tape) => tape.record(ctx, |path| path.extend(from, curve.segments))?,
+        Sink::Canvas(canvas) => draw_bezier(ctx, API, canvas, &curve, Phase::Onward)?,
+    }
     // 位置は最後に使った点の論理の座標 (3 の倍数に満たない端数は使わない)。
     let used = count.0.checked_div(3).unwrap_or(0).saturating_mul(3);
     let last_index = used.checked_sub(1).ok_or(state("点の列"))?;
