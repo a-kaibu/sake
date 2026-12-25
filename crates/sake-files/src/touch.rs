@@ -2,7 +2,7 @@
 
 use crate::store::Store;
 use crate::table::Target;
-use crate::times::Touch;
+use crate::times::{Times, Touch};
 use crate::tree::{NodeId, WRITE};
 use crate::{Answer, Case, Failure, Files, Identity, Manner, Path, Refusal};
 
@@ -34,6 +34,9 @@ impl<S: Store> Files<S> {
             Target::Node(id) => self.touch_node(id, touch),
             // (パイプの持ち主は、いつも作ったこのプロセスの利用者)
             Target::PipeRead(id) | Target::PipeWrite(id) => {
+                if self.rules.manner == Manner::Xnu {
+                    return Err(Refusal::Invalid.into());
+                }
                 self.touchable()?;
                 self.table.touch_pipe(id, touch, self.tree.now())
             }
@@ -44,9 +47,8 @@ impl<S: Store> Files<S> {
     /// この OS と利用者の、時刻の変え方を確かめてあるか。
     const fn touchable(&self) -> Answer<()> {
         match (self.rules.manner, self.own.identity) {
-            (Manner::Xnu, _) => Err(Failure::Unmeasured(Case::Times)),
-            (Manner::Linux, Identity { user: 0, .. }) => Err(Failure::Unmeasured(Case::Superuser)),
-            (Manner::Linux, _) => Ok(()),
+            (Manner::Linux | Manner::Xnu, Identity { user: 0, .. }) => Err(Failure::Unmeasured(Case::Superuser)),
+            (Manner::Linux | Manner::Xnu, _) => Ok(()),
         }
     }
 
@@ -60,6 +62,22 @@ impl<S: Store> Files<S> {
             }
             self.tree.permit(id, self.own.identity, WRITE)?;
         }
-        self.tree.touch(id, touch)
+        self.tree.touch(id, touch, self.rules.reading)
+    }
+
+    /// 開いたものの時刻を見る (macOS の fstat)。残していない読んだ時刻は、ここで残る。
+    ///
+    /// # 契約
+    /// - 後: 時刻は macOS の答え。パイプの読んだ時刻は、読む側なら最後に読んだ時、書く側なら作った時 @test(every_time_is_as_on_macos)
+    pub fn times_open(&mut self, fd: i32) -> Answer<Times> {
+        match self.table.description(fd)?.target {
+            Target::Node(id) => {
+                self.tree.look(id)?;
+                self.tree.times(id)
+            }
+            Target::PipeRead(id) => self.table.pipe_times(id, true),
+            Target::PipeWrite(id) => self.table.pipe_times(id, false),
+            Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
+        }
     }
 }
