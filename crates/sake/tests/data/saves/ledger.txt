@@ -6308,6 +6308,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   41 list { 1 u32, 2 { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 packed u8, }, },
   42? list { 1 u32, 2 `sake_user32::iconic::Parked`, },
   43? `sake_user32_core::batch::Batches<sake_user32::defer::Deferred>`,
+  44? bool,
 };
 `sake_user32::Window` = {
   1 u16,
@@ -7400,6 +7401,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 { 1 u32, },
 >;
+`sake_user32_core::scroll::Arrows` = {
+  1 u8,
+};
 `sake_user32_core::scroll::Memory` = <
   1 {},
   2 {},
@@ -7418,12 +7422,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32_core::scroll::Scroll` = {
   1 `sake_user32_core::scroll::Memory`,
   2 `sake_user32_core::scroll::Trail`,
+  3? `sake_user32_core::scroll::Wanted`,
+  4? `sake_user32_core::scroll::Arrows`,
+  5? bool,
 };
 `sake_user32_core::scroll::Trail` = <
   1 {},
   2 {},
   3 {},
 >;
+`sake_user32_core::scroll::Wanted` = {
+  1 u8,
+};
 `sake_vector::brush::Look` = {
   1 u32,
   2 array 6 list u32,
