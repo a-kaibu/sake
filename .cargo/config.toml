@@ -1,3 +1,4 @@
 # Wasm (sake-node) は 128 ビットの SIMD の命令で作る。翻訳したブロックも同じ命令を使うので、動かせる環境は変わらない。
+# HLSL の翻訳 (sake-hlsl) は繰り返しの展開で呼び出しが深くなる。Wasm のスタックは後から広げられないので、リンクで 16 MiB にする。
 [target.wasm32-unknown-unknown]
-rustflags = ["-C", "target-feature=+simd128"]
+rustflags = ["-C", "target-feature=+simd128", "-C", "link-arg=-zstack-size=16777216"]

@@ -292,6 +292,17 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-hlsl]
+about = "HLSL を DXBC へ翻訳する。ソースの字句だけを見る"
+dependencies = ["flux-rs", "libm", "sake-num", "sake-raster", "sake-shader", "stacker"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-pe]
 about = "PE (exe・DLL の形式) の解析。バイト列だけを見る"
 dependencies = ["flux-rs", "kome", "sake-mem", "sake-num", "sake-win64", "sake-save"]
@@ -316,7 +327,7 @@ process_globals = []
 
 [component.sake-xaudio2-core]
 about = "XAudio2 の、拍ごとの標本の数え方・待ち行列・形式・行列の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-raster", "sake-save"]
+dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -400,7 +411,7 @@ process_globals = []
 
 [component.sake-d3d12]
 about = "葉の DLL の d3dcompiler・d3dx9・d3d12 (シェーダーのコンパイラ、D3DX 9、Direct3D 12)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-save", "sake-shader"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-save", "sake-shader", "sake-hlsl"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -632,9 +643,9 @@ process_globals = []
 about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
 dependencies = ["flux-rs", "getrandom", "sake", "sake-bench", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-prof", "sake-windows"]
 unsafe = false
-host_io = ["build.rs", "src/linux.rs", "src/linux/input.rs", "src/mac.rs", "src/main.rs", "tests/prof.rs"]
+host_io = ["build.rs", "src/linux.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "tests/prof.rs"]
 io_paths = []
-real_time = ["src/linux/input.rs"]
+real_time = ["src/input.rs"]
 thread_locals = []
 process_globals = ["src/main.rs"]
 executable = true
@@ -745,7 +756,7 @@ process_globals = []
 
 [component.sake-ci]
 about = "検査を選んで走らせる開発の道具: 変更に関わる試験・証明・篩型・実機の照合と CI のジョブの選び方、性能のゲート、kikizake の記録との照合、配る wasm、機械のフォント、試験の通る関数の表、ビルドの途中結果の引き継ぎ"
-dependencies = ["sake-guestbuild", "serde", "serde_json", "sha2", "toml"]
+dependencies = ["sake-guestbuild", "sake-save", "serde", "serde_json", "sha2", "toml"]
 unsafe = false
 host_io = ["src/bench.rs", "src/build.rs", "src/fonts.rs", "src/git.rs", "src/kikizake.rs", "src/main.rs", "src/run.rs", "src/scope.rs", "src/ship.rs", "src/trace.rs"]
 io_paths = []

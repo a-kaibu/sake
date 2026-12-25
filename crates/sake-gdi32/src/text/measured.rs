@@ -5,6 +5,7 @@
 //! (build/dxfont.rs)。字の形は持たないので、描く関数と文字の幅を問う関数はこの表を使わない。
 
 use sake_save::{Input, LoadError, Save, Writer};
+use sake_save::shape::{Shape, Shapes};
 
 use sake::run::CodePage;
 use sake::win::ctx::Ctx;
@@ -88,6 +89,10 @@ impl Save for &'static MeasuredFont {
     fn load(input: Input<'_>) -> Result<&'static MeasuredFont, LoadError> {
         let (page, header, face) = <(Option<CodePage>, [u32; 7], Vec<u8>)>::load(input)?;
         row_of(page.ok_or(LoadError::Newer)?, &header, &face).ok_or(LoadError::Newer)
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        <(Option<CodePage>, [u32; 7], Vec<u8>)>::shape(shapes)
     }
 }
 

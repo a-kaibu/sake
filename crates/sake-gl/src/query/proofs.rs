@@ -1,7 +1,8 @@
 //! 読む呼び出しの Kani の証明: 知っている語だけに答え、書いた値が決めた個数で返る。
 
 use super::{GlString, Look};
-use crate::command::{Command, Given, Shape};
+use crate::command::layout::Shape;
+use crate::command::{Command, Given};
 use crate::context::Context;
 use crate::context::proofs::fresh;
 use crate::error::GlError;

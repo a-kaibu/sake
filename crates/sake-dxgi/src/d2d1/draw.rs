@@ -156,7 +156,7 @@ fn ink(dll: &D2d1, api: &'static str, brush: u32, placed: (&Canvas, &Placed)) ->
             });
             Ramp::new((colors.collect(), held.gamma, held.extend), (*start, *end), look, placed).map(Source::Ramp).map_err(|case| unsupported(api, D2d1Case::from(case)))
         }
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) => Err(stranger(api)),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) => Err(stranger(api)),
     }
 }
 
@@ -367,7 +367,7 @@ pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, bitmap, place, opa
         return Ok(Reply::Return(0));
     }
     paint(ctx, API, this.0, |dll, canvas| {
-        let Thing::Bitmap(held) = thing(dll, API, bitmap.0)?.1 else { return Err(stranger(API)) };
+        let held = super::bitmap::bitmap(dll, API, bitmap.0)?;
         let drawing = Drawing { image: held.image.clone(), scale: held.scale, opacity, linear: sampling.0 == LAST_SAMPLING, opaque: false };
         let planned = spread(&canvas, drawing, place, source).map_err(|case| unsupported(API, case))?;
         Ok(planned.map(|(placed, source)| Step::Fill(placed, Box::new(source))))

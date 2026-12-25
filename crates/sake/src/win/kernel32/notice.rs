@@ -14,7 +14,8 @@ use crate::win::api::{FALSE, TRUE};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::overlapped::{STATUS_PENDING, Status, event_of, start_of, words};
+use crate::win::kernel32::needs;
+use crate::win::kernel32::overlapped::{Status, event_of, offset_of, pending, start_of, words};
 
 /// 読んだ OVERLAPPED。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,8 +51,11 @@ pub struct Notice {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Result<Area, Reply>, End>)]
 pub(super) fn area(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32) -> Result<Result<Area, Reply>, End> {
     let base = Va::new(at);
-    let read = ctx.read_or_raise::<[u32; 5]>(base)?;
-    Ok(read.map(|[_, _, low, high, event]| Area { base, offset: [low, high], event }))
+    if let Err(reply) = ctx.read_or_raise::<[u32; 2]>(base)? {
+        return Ok(Err(reply));
+    }
+    let read = ctx.read_or_raise::<[u32; 3]>(offset_of(needs::word(ctx), base))?;
+    Ok(read.map(|[low, high, event]| Area { base, offset: [low, high], event }))
 }
 
 /// OVERLAPPED を読み、Internal を STATUS_PENDING にする (InternalHigh は変えない)。
@@ -66,7 +70,10 @@ pub(super) fn area(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32) -> Result<Result<Ar
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Result<Area, Reply>, End>)]
 pub(super) fn begun(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32) -> Result<Result<Area, Reply>, End> {
     match area(ctx, at)? {
-        Ok(area) => Ok(ctx.write_or_raise(area.base, &STATUS_PENDING.to_le_bytes())?.map(|()| area)),
+        Ok(area) => {
+            let width = needs::word(ctx);
+            Ok(ctx.write_or_raise(area.base, &pending(width))?.map(|()| area))
+        }
         Err(reply) => Ok(Err(reply)),
     }
 }
@@ -82,7 +89,8 @@ pub(super) fn begun(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32) -> Result<Result<A
 /// 篩型で絞らない: 転送量はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Notice, Status, u32) -> Result<Result<(), Reply>, End>)]
 pub(super) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice, status: Status, count: u32) -> Result<Result<(), Reply>, End> {
-    if let Err(reply) = ctx.write_or_raise(notice.base, &words(status.code(), count))? {
+    let filled = words(needs::word(ctx), status.code(), count);
+    if let Err(reply) = ctx.write_or_raise(notice.base, &filled)? {
         return Ok(Err(reply));
     }
     if let Some(event) = notice.event {

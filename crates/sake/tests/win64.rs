@@ -32,7 +32,7 @@ fn unknown(what: &str) -> Option<Vec<u8>> {
 #[test]
 fn every_listed_function_is_called() {
     assert_eq!(scenario::matches_windows(X64CALL, X64CALL_GOLDEN, X64CALL_EXIT, Behavior::default()), Ok(()));
-    let sources = [include_str!("../../../guest/x64call.c"), include_str!("../../../guest/x64files.c"), include_str!("../../../guest/x64fls.c"), include_str!("../../../guest/x64locks.c"), include_str!("../../../guest/x64proc.c"), include_str!("../../../guest/x64text.c"), include_str!("../../../guest/out.h")];
+    let sources = [include_str!("../../../guest/x64call.c"), include_str!("../../../guest/x64files.c"), include_str!("../../../guest/x64fls.c"), include_str!("../../../guest/x64locks.c"), include_str!("../../../guest/x64overlap.c"), include_str!("../../../guest/x64proc.c"), include_str!("../../../guest/x64text.c"), include_str!("../../../guest/x64tls.c"), include_str!("../../../guest/out.h")];
     for line in include_str!("../src/win/win64/apis.tsv").lines() {
         let mut columns = line.split('\t');
         let (module, name) = (columns.next().unwrap(), columns.next().unwrap());
@@ -50,7 +50,6 @@ fn what_is_not_listed_is_named() {
 #[test]
 fn what_does_not_fit_is_named() {
     assert_eq!(stop("l"), Some(End::Unsupported(Unsupported::Wide { api: "VirtualAlloc", lost: Lost::Large(0x1_4000_0000) })));
-    assert_eq!(stop("k"), Some(End::Unsupported(Unsupported::Wide { api: "WriteFile", lost: Lost::Kept })));
 }
 
 #[test]
