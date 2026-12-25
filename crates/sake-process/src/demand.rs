@@ -11,7 +11,7 @@ use crate::space::{PAGE_BYTES, Space, page_down, within_page};
 /// 触れた番地の周りに、一度に内容を置く幅 (番地の並びの区切り)。
 const WINDOW: u64 = 64 * PAGE_BYTES;
 
-/// 空いている番地に触れたときの、OS の決まり。
+/// 空いている番地と、OS の層が内容を持つ所 ([`Kind::Shown`]) に触れたときの、OS の決まり。
 pub trait Growth {
     /// すぐ上の範囲 `area` を、触れた番地のページ `to` まで下へ広げるか決め、広げるなら広げる。
     ///
@@ -23,6 +23,12 @@ pub trait Growth {
     /// 篩型で絞らない: 番地はどの値でも (OS が範囲を確かめる)
     #[flux_rs::spec(fn(&Self, &mut Areas, Area, u64) -> bool)]
     fn grow(&self, areas: &mut Areas, area: Area, to: u64) -> bool;
+
+    /// 範囲 `area` の、触れたページ `page` に内容を置き、`access` を許されるようにする。
+    ///
+    /// # 契約
+    /// - 後: `page` への `access` が許されれば真、そこに内容が無ければ偽 @test(shown_pages_come_from_the_personality)
+    fn fill<R: Region>(&mut self, space: &mut Space<R>, area: Area, page: u64, access: Access) -> Result<bool, Abort>;
 }
 
 /// 触れるまで内容を置かないメモリ。
@@ -54,8 +60,13 @@ impl<R: Region, G: Growth> Demand<'_, R, G> {
         if found.start > page && !self.grow.grow(self.areas, found, page) {
             return Ok(false);
         }
-        if !found.prot.allows(access) || matches!(found.kind, Kind::Absent(_)) {
+        if !found.prot.allows(access) {
             return Ok(false);
+        }
+        match found.kind {
+            Kind::Absent(_) => return Ok(false),
+            Kind::Shown(_) => return self.grow.fill(&mut self.space, found, page, access),
+            Kind::Private | Kind::Unreserved | Kind::Stack | Kind::Object(_) => {}
         }
         let window = page.saturating_sub(page % WINDOW);
         self.space.populate(page, window.max(found.start.min(page)), window.saturating_add(WINDOW).min(found.end), found.prot)?;

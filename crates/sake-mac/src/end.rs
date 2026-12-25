@@ -60,8 +60,6 @@ pub enum Case {
     PageZero,
     /// 4 GiB より下の番地の対応づけ。
     LowAddress,
-    /// ファイルと内容を共有する対応づけ。
-    SharedFile,
     /// ページにコードの署名を付ける権限の旗。
     Signing,
     /// 実行ファイルとスタックの、ファイルの決めた上限に依る権限の変更。
@@ -112,5 +110,9 @@ impl From<Abort> for End {
 
 /// 内部の状態の誤り `what` で実行を止める `End`。
 pub(crate) const fn state(what: &'static str) -> End {
-    End::Aborted(Abort::Broken(Broken::State(what)))
+    End::Aborted(fault(what))
+}
+
+pub(crate) const fn fault(what: &'static str) -> Abort {
+    Abort::Broken(Broken::State(what))
 }
