@@ -190,6 +190,20 @@ where
     if from.get() == 0 { Ok(Ok(None)) } else { Ok(ctx.read_or_raise::<[u32; N]>(from)?.map(Some)) }
 }
 
+/// 番地 `from` の描画先の記述 (D2D1_RENDER_TARGET_PROPERTIES) の 7 語。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 読めれば語の並び、触れられなければ access violation の答え @test(sake::guests d2dstraight::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, Va) -> Result<Result<[u32; _], Reply>, End>)]
+pub(super) fn render_properties(ctx: &mut Ctx<'_, '_, D2d1>, from: Va) -> Result<Result<[u32; 7], Reply>, End> {
+    ctx.read_or_raise::<[u32; 7]>(from)
+}
+
 /// ID2D1Factory::CreateHwndRenderTarget。
 ///
 /// # 契約
@@ -204,7 +218,7 @@ pub(super) fn create_hwnd_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, prop
     const API: &str = "ID2D1Factory2::CreateHwndRenderTarget";
     super::factory::factory(ctx.dll(), API, this.0)?;
     given(API, &[properties, place, out])?;
-    let [kind, code, alpha, across, down, usage, level] = match ctx.read_or_raise::<[u32; 7]>(properties)? {
+    let [kind, code, alpha, across, down, usage, level] = match render_properties(ctx, properties)? {
         Ok(words) => words,
         Err(raised) => return Ok(raised),
     };

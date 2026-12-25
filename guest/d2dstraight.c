@@ -129,8 +129,7 @@ static void kinds(void) {
 /* BGRA の旗の無い装置の面。 */
 static void unsupported_device(void) {
     static const DWORD properties[7] = {0, 0, PREMULTIPLIED, 0, 0, 0, 0};
-    void *texture, *surface, *made = UNTOUCHED;
-    device_end();
+    void *texture, *surface, *made = UNTOUCHED, *kept_d3d = d3d, *kept_immediate = immediate, *kept_dxgi = dxgi;
     device_start(0);
     texture = texture_new(16, 8, BGRA, 0, 0x28, 0);
     surface = surface_of(texture);
@@ -139,6 +138,10 @@ static void unsupported_device(void) {
     made_line("plain.context", D2D1CreateDeviceContext(surface, NULL, &made), &made);
     SLOT(CALL0, surface, D3D9_RELEASE)(surface);
     SLOT(CALL0, texture, D3D9_RELEASE)(texture);
+    device_end();
+    d3d = kept_d3d;
+    immediate = kept_immediate;
+    dxgi = kept_dxgi;
 }
 
 void entry(void) {
