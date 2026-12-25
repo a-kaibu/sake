@@ -4,16 +4,24 @@
 
 /// 列の範囲 (`from` から `to` の前まで)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Span {
+pub struct Span {
     /// 初めの位置。
-    pub(super) from: usize,
+    pub from: usize,
     /// 終わりの次の位置。
-    pub(super) to: usize,
+    pub to: usize,
+}
+
+impl Span {
+    /// 列 `text` の中の、この範囲の単位 (列の外なら空)。
+    #[must_use]
+    pub fn of(self, text: &[u16]) -> &[u16] {
+        text.get(self.from..self.to).unwrap_or_default()
+    }
 }
 
 /// UrlGetPart の部分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Part {
+pub enum Part {
     /// URL_PART_SCHEME。
     Scheme,
     /// URL_PART_HOSTNAME。
@@ -30,7 +38,7 @@ pub(super) enum Part {
 
 /// 部分が無い理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Refusal {
+pub enum Refusal {
     /// 宛先を持たない URL (E_FAIL)。
     Fail,
     /// 宛先にその部分が無い (E_INVALIDARG)。
@@ -39,7 +47,7 @@ pub(super) enum Refusal {
 
 /// スキームの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Kind {
+pub enum Kind {
     /// file。宛先はサーバーの名前だけ。
     File,
     /// 宛先に名前・合言葉・番号を持つスキーム。
@@ -52,7 +60,7 @@ pub(super) enum Kind {
 
 /// UrlApplyScheme の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Applied {
+pub enum Applied {
     /// 付けない (S_FALSE)。
     Kept,
     /// `scheme` を前に付け、元の列の `skip` から後ろを続ける。
@@ -71,7 +79,7 @@ pub(super) enum Applied {
 
 /// ファイルの名前の一文字の書き方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Spelled {
+pub enum Spelled {
     /// 書かない。
     Dropped,
     /// そのまま (`\` は `/` にしたもの)。
@@ -113,7 +121,8 @@ const FORCE: u32 = 8;
 /// - 後: 二つのどちらかなら真 @kani(url_units)
 ///
 /// 篩型で絞らない: 単位はどの値でも (比べるだけ)
-pub(super) const fn is_slash(unit: u16) -> bool {
+#[must_use]
+pub const fn is_slash(unit: u16) -> bool {
     unit == SLASH || unit == BACK
 }
 
@@ -123,7 +132,8 @@ pub(super) const fn is_slash(unit: u16) -> bool {
 /// - 後: ASCII の英数字と三つの記号なら真 @kani(url_units) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
 ///
 /// 篩型で絞らない: 単位はどの値でも (比べるだけ)
-pub(super) const fn in_scheme(unit: u16) -> bool {
+#[must_use]
+pub const fn in_scheme(unit: u16) -> bool {
     matches!(unit, 0x2B | 0x2D | 0x2E | 0x30..=0x39 | 0x41..=0x5A | 0x61..=0x7A)
 }
 
@@ -133,7 +143,8 @@ pub(super) const fn in_scheme(unit: u16) -> bool {
 /// - 後: 英字なら真 (U+00D7 と U+00F7 は記号) @kani(url_units) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
 ///
 /// 篩型で絞らない: 単位はどの値でも (比べるだけ)
-pub(super) const fn is_drive_letter(unit: u16) -> bool {
+#[must_use]
+pub const fn is_drive_letter(unit: u16) -> bool {
     matches!(unit, 0x41..=0x5A | 0x61..=0x7A | 0xC0..=0xD6 | 0xD8..=0xF6 | 0xF8..=0xFF)
 }
 
@@ -143,7 +154,8 @@ pub(super) const fn is_drive_letter(unit: u16) -> bool {
 /// - 後: タブと改行は書かず、`\` は `/`、他の制御文字・空白・`"#%&<>?[]^`{|}`・U+007F から U+00FF は `%` と 16 進、他はそのまま @kani(url_units) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
 ///
 /// 篩型で絞らない: 単位はどの値でも (比べるだけ)
-pub(super) const fn spelled(unit: u16) -> Spelled {
+#[must_use]
+pub const fn spelled(unit: u16) -> Spelled {
     let [byte, _] = unit.to_le_bytes();
     match unit {
         0x09 | 0x0A | 0x0D => Spelled::Dropped,
@@ -188,7 +200,8 @@ fn find(text: &[u16], from: usize, to: usize, wanted: fn(u16) -> bool) -> usize 
 /// - 後: 初めの `:` の位置 @kani(url_scheme_ends) @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid)
 ///
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
-pub(super) fn scheme_end(url: &[u16]) -> Option<usize> {
+#[must_use]
+pub fn scheme_end(url: &[u16]) -> Option<usize> {
     let end = find(url, 0, url.len(), |unit| !in_scheme(unit));
     (end >= 2 && unit_at(url, end) == Some(COLON)).then_some(end)
 }
@@ -199,7 +212,8 @@ pub(super) fn scheme_end(url: &[u16]) -> Option<usize> {
 /// - 後: 初めの `word` の長さの単位が、ASCII の大小の他は同じなら真 @kani(url_words)
 ///
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
-pub(super) fn starts_with(text: &[u16], word: &str) -> bool {
+#[must_use]
+pub fn starts_with(text: &[u16], word: &str) -> bool {
     let bytes = word.as_bytes();
     let mut at = 0usize;
     while let Some(&byte) = bytes.get(at) {
@@ -218,7 +232,8 @@ pub(super) fn starts_with(text: &[u16], word: &str) -> bool {
 /// - 後: 大小を区別せず、名前の表の種類 @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
 ///
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
-pub(super) fn kind_of(scheme: &[u16]) -> Kind {
+#[must_use]
+pub fn kind_of(scheme: &[u16]) -> Kind {
     let is = |word: &str| scheme.len() == word.len() && starts_with(scheme, word);
     if is("file") {
         Kind::File
@@ -237,7 +252,8 @@ pub(super) fn kind_of(scheme: &[u16]) -> Kind {
 /// - 後: 次が `|` なら区切りの他のどの文字でも真 (guest/urlchars.h の `file-bar`・`unc-bar`)、次が `:` なら [`is_drive_letter`] のとき真 @kani(url_drives) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
 ///
 /// 篩型で絞らない: 位置はどの値でも (列の外なら偽)
-pub(super) fn is_drive(text: &[u16], at: usize) -> bool {
+#[must_use]
+pub fn is_drive(text: &[u16], at: usize) -> bool {
     let Some(unit) = unit_at(text, at) else { return false };
     match unit_at(text, at.saturating_add(1)) {
         Some(BAR) => !is_slash(unit),
@@ -264,7 +280,7 @@ fn name_end(url: &[u16], from: usize, to: usize) -> usize {
 /// - 後: 列の中の範囲。SCHEME と QUERY は無ければ空。QUERY は初めの `?` の後ろで、初めの `#` がその後ろにあればその前まで。スキームのすぐ後が `#` なら (file の他は) 空 @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid)
 ///
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
-pub(super) fn part(url: &[u16], part: Part) -> Result<Span, Refusal> {
+pub fn part(url: &[u16], part: Part) -> Result<Span, Refusal> {
     let len = url.len();
     let scheme = scheme_end(url);
     let kind = scheme.map(|end| kind_of(url.get(..end).unwrap_or_default()));
@@ -296,7 +312,7 @@ pub(super) fn part(url: &[u16], part: Part) -> Result<Span, Refusal> {
 /// - 後: 列の中の範囲で、file の他の宛先の部分は区切りを含まない @kani(url_part_spans) @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid)
 ///
 /// 篩型で絞らない: 位置はどの値でも (列の外なら宛先が無い)
-pub(super) fn authority(url: &[u16], from: usize, kind: Kind, part: Part) -> Result<Span, Refusal> {
+pub fn authority(url: &[u16], from: usize, kind: Kind, part: Part) -> Result<Span, Refusal> {
     let len = url.len();
     let second = from.saturating_add(1);
     let slashes = unit_at(url, from).is_some_and(is_slash) && unit_at(url, second).is_some_and(is_slash);
@@ -334,7 +350,8 @@ pub(super) fn authority(url: &[u16], from: usize, kind: Kind, part: Part) -> Res
 /// - 後: スキームがあって URL_APPLY_FORCEAPPLY が無ければ付けない。ファイルの推測、名前の推測、既定 (旗が 0 でも) の順に、頼まれた初めのもの @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid) @kani(url_applied_flags)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-pub(super) fn applied(url: &[u16], flags: u32) -> Applied {
+#[must_use]
+pub fn applied(url: &[u16], flags: u32) -> Applied {
     let scheme = scheme_end(url);
     if scheme.is_some() && flags & FORCE == 0 {
         return Applied::Kept;
@@ -366,7 +383,8 @@ pub(super) fn applied(url: &[u16], flags: u32) -> Applied {
 /// - 後: ドライブの文字と `:`、または `\\` (次が `?` なら除く) なら真 @kani(url_drives) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
 ///
 /// 篩型で絞らない: 位置はどの値でも (列の外なら偽)
-pub(super) fn is_file(url: &[u16], at: usize) -> bool {
+#[must_use]
+pub fn is_file(url: &[u16], at: usize) -> bool {
     let second = unit_at(url, at.saturating_add(1));
     if second == Some(COLON) {
         return is_drive(url, at);
@@ -380,7 +398,8 @@ pub(super) fn is_file(url: &[u16], at: usize) -> bool {
 /// - 後: 前に `?` がある初めの `#` か、すぐ前が `.htm`・`.html`・`.hta`・`.xml`・`.doc` の `#` の、早い方の位置 @kani(url_fragments) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
 ///
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
-pub(super) fn fragment(path: &[u16]) -> usize {
+#[must_use]
+pub fn fragment(path: &[u16]) -> usize {
     let len = path.len();
     let asked = find(path, 0, len, |unit| unit == QUESTION);
     let first = find(path, 0, len, |unit| unit == SHARP);
@@ -404,7 +423,8 @@ pub(super) fn fragment(path: &[u16]) -> usize {
 /// - 後: `/.`・`/..` (`\` でも) で終われば真 @kani(url_fragments)
 ///
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
-pub(super) fn ends_with_dots(path: &[u16]) -> bool {
+#[must_use]
+pub fn ends_with_dots(path: &[u16]) -> bool {
     let back = |by: usize| path.len().checked_sub(by).and_then(|at| unit_at(path, at));
     let before = if back(2) == Some(DOT) { back(3) } else { back(2) };
     back(1) == Some(DOT) && before.is_some_and(is_slash)
@@ -416,7 +436,8 @@ pub(super) fn ends_with_dots(path: &[u16]) -> bool {
 /// - 後: タブと改行と、終わりの空白以下の字を除き、二重の `\\\\` は一つにし、[`without_marked`] の要素を除き、UNC は `file://`、他は `file:///` の後ろに [`spelled`] の字を並べ、`.` で終わるかサーバーだけなら `/` を足し、[`fragment`] から後ろはそのまま @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
 ///
 /// 篩型で絞らない: 列はどの長さでも (写すだけ)
-pub(super) fn file_url(name: &[u16]) -> Vec<u16> {
+#[must_use]
+pub fn file_url(name: &[u16]) -> Vec<u16> {
     let mut path: Vec<u16> = name.iter().copied().filter(|&unit| spelled(unit) != Spelled::Dropped).collect();
     while path.last().is_some_and(|&unit| unit <= 0x20) {
         path.pop();
@@ -473,7 +494,8 @@ fn without_marked(place: &[u16]) -> Vec<u16> {
 /// - 後: 三つの単位 @kani(url_units)
 ///
 /// 篩型で絞らない: バイトはどの値でも (桁に分けるだけ)
-pub(super) fn percent(byte: u8) -> [u16; 3] {
+#[must_use]
+pub fn percent(byte: u8) -> [u16; 3] {
     [u16::from(b'%'), hex(byte >> 4), hex(byte & 15)]
 }
 
@@ -486,3 +508,56 @@ pub(super) fn percent(byte: u8) -> [u16; 3] {
 fn hex(digit: u8) -> u16 {
     u16::from(if digit < 10 { b'0'.wrapping_add(digit) } else { b'A'.wrapping_add(digit).wrapping_sub(10) })
 }
+
+/// 部分 `which` の列。`keep` は URL_PARTFLAG_KEEPSCHEME。
+///
+/// # 契約
+/// - 拒む: 宛先の無い URL は `Fail`、宛先に無い部分は `Absent`
+/// - 後: [`part`] の範囲の列。スキームは小文字。file の宛先と、スキームと問い合わせの前には何も置かない @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid)
+///
+/// 篩型で絞らない: 列はどの長さでも (写すだけ)
+pub fn part_text(url: &[u16], which: Part, keep: bool) -> Result<Vec<u16>, Refusal> {
+    let span = part(url, which)?;
+    let text = span.of(url);
+    let scheme = scheme_end(url).and_then(|end| url.get(..end)).unwrap_or_default();
+    let lower = |units: &[u16]| -> Vec<u16> { units.iter().map(|&unit| u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase()))).collect() };
+    Ok(match which {
+        Part::Scheme => lower(text),
+        Part::Query => text.to_vec(),
+        Part::Host | Part::User | Part::Password | Part::Port => {
+            if !keep || kind_of(scheme) == Kind::File {
+                text.to_vec()
+            } else {
+                let mut kept = lower(scheme);
+                kept.push(u16::from(b':'));
+                kept.extend_from_slice(text);
+                kept
+            }
+        }
+    })
+}
+
+/// 旗 `flags` の UrlApplyScheme の列。
+///
+/// # 契約
+/// - 拒む: 付けないなら `None` (S_FALSE)
+/// - 後: [`applied`] の列 @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
+///
+/// 篩型で絞らない: 列はどの長さでも (写すだけ)
+#[must_use]
+pub fn applied_text(url: &[u16], flags: u32) -> Option<Vec<u16>> {
+    match applied(url, flags) {
+        Applied::Kept => None,
+        Applied::File { skip } => Some(file_url(url.get(skip..).unwrap_or_default())),
+        Applied::Prefixed { scheme, skip } => {
+            let mut text: Vec<u16> = scheme.encode_utf16().collect();
+            text.extend_from_slice(url.get(skip..).unwrap_or_default());
+            Some(text)
+        }
+    }
+}
+
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
