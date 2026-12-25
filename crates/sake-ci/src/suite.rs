@@ -6,6 +6,7 @@
 //!   (定数の表など) 同じディレクトリの関数を通る試験を選ぶ。
 //! - 一つの変更に関わる試験が多ければ標本にする ([`sample`])。
 //! - 変えたファイルに書いた試験のうち、足したものと表にまだ無いものは、いつも走らせる。
+//! - 保存する型 (`Save`) のあるファイルを変えたら、前のビルドの保存を開く試験 ([`SAVES`]) を、標本にせずいつも走らせる。
 //! - 表が無いか、Rust の版を変えたら、全てを走らせる。
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -57,8 +58,15 @@ const LINT: &str = "sake-lint";
 pub const NODE: &str = "sake-node";
 /// ゲストの一覧から作る試験の実行ファイル。
 const GUESTS: &str = "sake::guests";
+/// 前のビルドの保存を、今のビルドで開く試験 (実行ファイルと関数)。
+const SAVES: (&str, &str) = ("sake::saves", "saves_of_earlier_builds_go_on_in_this_build");
 /// 全ての試験の作り方と走らせ方。
 const SETTINGS: [&str; 4] = ["Cargo.toml", "Cargo.lock", ".config/nextest.toml", "crates/sake-ci/src/run.rs"];
+
+/// 保存する型か、保存の形式を変えうる変更か。型の欄を変える行に番号の印があるとは限らないので、印のあるファイルの変更を全て数える。
+fn saved(file: &File, package: &str) -> bool {
+    package.starts_with("sake-save") || [&file.old, &file.new].into_iter().flatten().any(|text| text.contains("#[save(") || text.contains("Save for "))
+}
 
 /// 結合試験のソース `path` の、crate と、その後の道。
 fn beside(path: &str) -> Option<(&str, &str)> {
@@ -218,6 +226,9 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
         let Some((package, inside)) = file.path.strip_prefix("crates/").and_then(|path| path.split_once('/')).filter(|(package, _)| *package != LINT) else { continue };
         if inside.starts_with("src/") {
             selection.source(file, package)?;
+            if saved(file, package) {
+                selection.chosen.fresh.insert((SAVES.0.to_owned(), Part::Function(SAVES.1.to_owned())));
+            }
         } else if inside.starts_with("tests/") {
             selection.integration(file);
         } else if inside == "Cargo.toml" || inside == "build.rs" || inside.starts_with("build/") {
@@ -366,10 +377,11 @@ mod tests {
         map(&[(DRAWS, &[draw]), (ALPHA, &[draw, pick, run]), (BETA, &[run]), (PICK, &[pick])])
     }
 
-    const FILES: [(&str, &str); 12] = [
+    const FILES: [(&str, &str); 13] = [
         (LIB, ""),
         ("crates/sake/Cargo.toml", ""),
         ("crates/sake/tests/menu.rs", PICKS),
+        ("crates/sake/tests/saves.rs", ""),
         ("crates/sake/tests/guests.rs", "#[path = \"common/scenario.rs\"]\nmod scenario;\n"),
         ("crates/sake/tests/common/scenario.rs", "fn go() {}\n"),
         ("crates/sake-node/Cargo.toml", ""),
@@ -417,6 +429,20 @@ mod tests {
         for path in ["crates/sake/build.rs", "crates/sake/build/table.rs"] {
             check(edit(path, Some("a"), Some("b")), &[DRAWS, ALPHA, BETA, PICK]);
         }
+    }
+
+    #[test]
+    fn a_changed_saved_type_opens_the_earlier_saves() {
+        let picks = "sake::saves Function(\"saves_of_earlier_builds_go_on_in_this_build\")";
+        let state = "#[derive(Save)]\nstruct State {\n    #[save(1)]\n    refs: u32,\n}\n";
+        let changed = |path: &str, old: &str, new: &str| picked(vec![edit(path, Some(old), Some(new))], &table()).unwrap_or_default().contains(&picks.to_owned());
+        assert!(changed("crates/sake-dsound/src/lib.rs", state, &state.replace("u32", "u64")));
+        assert!(changed("crates/sake-dsound/src/lib.rs", state, ""));
+        assert!(changed("crates/sake-gl/src/names.rs", "impl Save for Name {}\n", "impl Save for Name { }\n"));
+        assert!(changed("crates/sake-save/src/values.rs", "a\n", "b\n"));
+        assert!(!changed("crates/sake-dsound/src/lib.rs", "a\n", "b\n"));
+        // 試験の名前を変えたら、ここも変える。
+        assert!(include_str!("../../sake/tests/saves.rs").contains(&format!("fn {}()", SAVES.1)));
     }
 
     #[test]
