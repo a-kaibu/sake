@@ -3,7 +3,7 @@
 //! Windows 実機 (guest/dwcluster.golden) に一致する規則: ラテン・ギリシャ・キリル文字の字に続く記号の全てが、書いた順に一つずつ合成でき、
 //! 終わりの字を書体が持つときだけ、一つのグリフになる。一つでも合成できなければ、字も記号も別々のグリフのまま。
 
-use super::super::typeset::is_selector;
+use super::units::is_selector;
 
 /// 合成の表 (build/compositions.rs が作る、字・記号・合成した字の 2 バイトずつの組)。
 static COMPOSITIONS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dwcompositions.bin"));
@@ -15,7 +15,7 @@ static COMPOSITIONS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dwcomposi
 /// - 後: 字と記号の同じ組の、合成した字 @kani(dwrite_compositions)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-pub(super) fn made_of(rows: &[[u8; 6]], base: u32, mark: u32) -> Option<u32> {
+pub fn made_of(rows: &[[u8; 6]], base: u32, mark: u32) -> Option<u32> {
     let halves = |[a, b, c, d, e, f]: [u8; 6]| (u32::from(u16::from_le_bytes([a, b])), u32::from(u16::from_le_bytes([c, d])), u32::from(u16::from_le_bytes([e, f])));
     let place = rows.partition_point(|row| {
         let (first, second, _) = halves(*row);
@@ -32,7 +32,7 @@ pub(super) fn made_of(rows: &[[u8; 6]], base: u32, mark: u32) -> Option<u32> {
 /// - 後: 記号を書いた順に全て合成した字 @test(marks_are_composed_in_order) @test(sake::guests dwcluster::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの並びでも (合成できなければ `None`)
-pub(crate) fn composed(points: &[u32]) -> Option<u32> {
+pub fn composed(points: &[u32]) -> Option<u32> {
     let (first, marks) = points.split_first()?;
     let (mut whole, mut any) = (*first, false);
     for mark in marks {
@@ -43,3 +43,6 @@ pub(crate) fn composed(points: &[u32]) -> Option<u32> {
     }
     any.then_some(whole)
 }
+
+#[cfg(test)]
+mod tests;

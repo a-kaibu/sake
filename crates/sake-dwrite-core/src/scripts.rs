@@ -8,7 +8,7 @@ static SCRIPTS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dwscripts.bin"
 
 /// 一つに決まる用字系。値は表の番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Script(pub(super) u32);
+pub struct Script(pub u32);
 
 /// 文字 `point` の用字系。
 ///
@@ -17,7 +17,7 @@ pub(crate) struct Script(pub(super) u32);
 /// - 後: 同じ用字系の文字どうしは等しい @test(scripts_come_from_the_table) @test(sake::guests dwcluster::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-pub(crate) fn script_of(point: u32) -> Option<Script> {
+pub fn script_of(point: u32) -> Option<Script> {
     let (words, _) = SCRIPTS.as_chunks::<4>();
     let after = words.partition_point(|word| u32::from_le_bytes(*word) >> SCRIPT_BITS <= point);
     let number = u32::from_le_bytes(*words.get(after.checked_sub(1)?)?) & !(u32::MAX << SCRIPT_BITS);
@@ -30,9 +30,12 @@ pub(crate) fn script_of(point: u32) -> Option<Script> {
 /// - 後: 両方が決まっていて違うときだけ真 @kani(dwrite_scripts_part)
 ///
 /// 篩型で絞らない: 用字系はどの組でも (比べるだけ)
-pub(super) const fn parted(run: Option<Script>, own: Option<Script>) -> bool {
+pub const fn parted(run: Option<Script>, own: Option<Script>) -> bool {
     match (run, own) {
         (Some(run), Some(own)) => run.0 != own.0,
         (None, _) | (_, None) => false,
     }
 }
+
+#[cfg(test)]
+mod tests;

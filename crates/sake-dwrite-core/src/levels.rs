@@ -7,7 +7,7 @@ use super::wrap::Role;
 
 /// 双方向の決まりでの、文字の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Side {
+pub enum Side {
     /// 左から書く字。
     Letter,
     /// 数字。
@@ -25,7 +25,7 @@ pub(super) enum Side {
 /// - 後: ラテン・ギリシャ・キリル文字、かな、漢字、ハングルは [`Side::Letter`]、ASCII の数字は [`Side::Digit`] @kani(dwrite_levels_sides) @test(sake::guests dwturn::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (場合を分けるだけ)
-pub(super) const fn side_of(point: u32, role: Role) -> Option<Side> {
+pub const fn side_of(point: u32, role: Role) -> Option<Side> {
     match point {
         0x09..=0x0B | 0x0D | 0x85 | 0x2029 => return Some(Side::Cut),
         0x30..=0x39 => return Some(Side::Digit),
@@ -46,7 +46,7 @@ pub(super) const fn side_of(point: u32, role: Role) -> Option<Side> {
 /// - 後: まとまりごとの向き @test(blanks_turn_outside_the_letters) @test(sake::guests dwturn::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: まとまりの数の和は [`super::wrap::lines`] が決める (足りない行は見ない)
-pub(crate) fn turned(clusters: &[(u32, Role)], lines: &[usize]) -> Option<Vec<bool>> {
+pub fn turned(clusters: &[(u32, Role)], lines: &[usize]) -> Option<Vec<bool>> {
     let mut turned = vec![true; clusters.len()];
     let mut before = None;
     for (index, (point, role)) in clusters.iter().enumerate() {
@@ -82,7 +82,7 @@ pub(crate) fn turned(clusters: &[(u32, Role)], lines: &[usize]) -> Option<Vec<bo
 /// - 後: 一つの行の、同じ向きの続く並びの数の、最も大きいもの (1 以上) @test(blanks_turn_outside_the_letters) @test(sake::guests dwturn::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: まとまりの数の和は [`super::wrap::lines`] が決める (足りない行は見ない)
-pub(crate) fn depth(turned: &[bool], lines: &[usize]) -> u32 {
+pub fn depth(turned: &[bool], lines: &[usize]) -> u32 {
     let (mut deepest, mut rest) = (1_u32, turned);
     for count in lines {
         let (line, after) = rest.split_at_checked(*count).unwrap_or((rest, &[]));
@@ -95,3 +95,6 @@ pub(crate) fn depth(turned: &[bool], lines: &[usize]) -> u32 {
     }
     deepest
 }
+
+#[cfg(test)]
+mod tests;

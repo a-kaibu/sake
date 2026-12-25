@@ -1,4 +1,4 @@
-//! 行分割の分類の表 (win/dwrite/layout/breaks.rs) を、Unicode の LineBreak.txt (guest/ucd/LineBreak.txt) から作る。
+//! 行分割の分類の表 (crates/sake-dwrite-core/src/breaks.rs) を、Unicode の LineBreak.txt (guest/ucd/LineBreak.txt) から作る。
 //!
 //! Windows の DirectWrite が同じに扱う分類 (全ての文字を測った docs/measured/dwrite.md) は、ここで一つにまとめる: 曖昧な文字・ブラーフミー系の
 //! 字母・複雑な文脈の文字・ヘブライ文字・表に無い文字は AL、小書きの仮名は NS、ハングルの音節と絵文字の基底は ID、絵文字の修飾と異体字の
