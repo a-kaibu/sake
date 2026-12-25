@@ -7793,6 +7793,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1 `sake_windowscodecs::foreign::Copying`, },
   9 { 1 `sake_windowscodecs::foreign::convert::Step`, },
   10 { 1 `sake_windowscodecs::foreign::create::Step`, },
+  11 { 1 `sake_windowscodecs::foreign::sample::Step`, },
 >;
 `sake_windowscodecs::foreign::Turner` = {
   1 u32,
@@ -7873,6 +7874,50 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
   4 {},
+>;
+`sake_windowscodecs::foreign::sample::Asking` = {
+  1 `sake_windowscodecs::foreign::sample::Start`,
+  2 `sake_windowscodecs::foreign::sample::Path`,
+  3 `sake_image::place::Size`,
+  4 u32,
+  5 u32,
+  6 `sake_image::format::Format`,
+  7 u32,
+  8 bool,
+};
+`sake_windowscodecs::foreign::sample::Path` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
+`sake_windowscodecs::foreign::sample::Reading` = {
+  1 `sake_windowscodecs::foreign::sample::Asking`,
+  2 u32,
+  3 u32,
+  4 u32,
+};
+`sake_windowscodecs::foreign::sample::Start` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 bool,
+};
+`sake_windowscodecs::foreign::sample::Step` = <
+  1 { 1 `sake_windowscodecs::foreign::sample::Start`, },
+  2 { 1 `sake_windowscodecs::foreign::sample::Start`, 2 bool, },
+  3 { 1 `sake_windowscodecs::foreign::sample::Start`, 2 bool, },
+  4 { 1 `sake_windowscodecs::foreign::sample::Asking`, },
+  5 { 1 `sake_windowscodecs::foreign::sample::Asking`, },
+  6 { 1 `sake_windowscodecs::foreign::sample::Asking`, },
+  7 { 1 `sake_windowscodecs::foreign::sample::Asking`, },
+  8 { 1 `sake_windowscodecs::foreign::sample::Asking`, },
+  9 { 1 `sake_windowscodecs::foreign::sample::Asking`, },
+  10 { 1 `sake_windowscodecs::foreign::sample::Asking`, },
+  11 { 1 `sake_windowscodecs::foreign::sample::Asking`, },
+  12 { 1 `sake_windowscodecs::foreign::sample::Asking`, },
+  13 { 1 `sake_windowscodecs::foreign::sample::Asking`, },
+  14 { 1 `sake_windowscodecs::foreign::sample::Reading`, },
 >;
 `sake_windowscodecs::frame::Progress` = {
   1 `sake_image::file::jpeg::Shrink`,
