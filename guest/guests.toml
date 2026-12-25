@@ -1413,6 +1413,11 @@ about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "gltexenv"
+about = "テクスチャの合わせ方・座標の作り方・今の座標のゲスト (`guest/gltexenv.c`)。"
+golden = true
+
+[[guest]]
 name = "gldither"
 about = "GL の色の番号の形式の面に、端数のある番号がどう入るかを確かめるゲスト (`guest/gldither.c`)。"
 golden = true

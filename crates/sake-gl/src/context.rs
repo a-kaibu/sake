@@ -69,6 +69,9 @@ pub struct Context {
     /// 前の glGetError から後の最初の誤り。
     #[save(11)]
     error: Option<GlError>,
+    /// 法線の行列を一度でも作ったか。作るまでの間、glRasterPos の球の写像は法線を回さない。
+    #[save(12, absent = false)]
+    pub woken: bool,
 }
 
 impl Context {
@@ -80,7 +83,7 @@ impl Context {
     /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
     pub fn new(format: Format, width: u32, height: u32) -> Context {
-        Context { format, groups: Groups::new(format, width, height), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, saved: Vec::new(), error: None }
+        Context { format, groups: Groups::new(format, width, height), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, saved: Vec::new(), error: None }
     }
 
     /// glBegin と glEnd の外か。

@@ -44,8 +44,12 @@ pub(super) struct Behind<F>(pub(super) F);
 /// [`Do`] の印。
 pub(crate) struct Made<A>(PhantomData<fn() -> A>);
 
-/// [`Behind`] の印。引数は番地の一つだけ。
+/// [`Behind`] と [`Backward`] の印。引数は番地の一つだけ。
 pub(crate) struct Read<T>(PhantomData<fn() -> T>);
+
+/// 一つの引数の指す数の並びを、最後の数から読んで呼び出しを作る関数 (glTexCoord2fv など)。
+#[derive(Clone, Copy)]
+pub(super) struct Backward<F>(pub(super) F);
 
 impl<F, A: Args, R: Run> Handle<Made<A>> for Do<F>
 where
@@ -73,6 +77,38 @@ where
                 return Ok(Reply::Return(0));
             }
             match ctx.read_or_raise::<T>(at)? {
+                Ok(values) => command(values).run(ctx),
+                Err(reply) => Ok(reply),
+            }
+        };
+        Handle::<Typed<Opengl32, (Va,)>>::handle(read, loans, process, call)
+    }
+}
+
+impl<F, T, R: Run, const N: usize> Handle<Read<[T; N]>> for Backward<F>
+where
+    [T; 1]: Layout,
+    F: Copy + Fn([T; N]) -> R,
+    [T; N]: Layout,
+{
+    const ARGS: u8 = 1;
+
+    fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
+        let Backward(command) = self;
+        let read = move |ctx: &mut Ctx<'_, '_, Opengl32>, (at,): (Va,)| {
+            if !current(ctx) {
+                return Ok(Reply::Return(0));
+            }
+            let mut offsets = [0; N];
+            for (slot, offset) in offsets.iter_mut().zip((0..).step_by(size_of::<T>())) {
+                *slot = offset;
+            }
+            for offset in offsets.into_iter().rev() {
+                if let Err(reply) = ctx.read_or_raise::<[T; 1]>(Va::new(at.get().wrapping_add(offset)))? {
+                    return Ok(reply);
+                }
+            }
+            match ctx.read_or_raise::<[T; N]>(at)? {
                 Ok(values) => command(values).run(ctx),
                 Err(reply) => Ok(reply),
             }
