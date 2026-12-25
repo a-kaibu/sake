@@ -1,7 +1,7 @@
 /*
  * Direct2D の DrawGlyphRun がウィンドウの描画先に描く画素と、同じ字の DirectWrite の濃さの表の縦断シナリオ。
  *
- * 24 x 16 画素のウィンドウの描画先へ、文字の滑らかさ・測り方・色ごとに Meiryo の字を描き、EndDraw の後の画素を書く。
+ * 24 x 16 画素のウィンドウの描画先へ、文字の滑らかさ・測り方・色ごとに MS Gothic と Segoe UI の字を描き、EndDraw の後の画素を書く。
  */
 #include "d2dpaint.h"
 
@@ -31,12 +31,10 @@ static void *writer;
 static void *typeface;
 static unsigned short glyphs[4];
 
-static void load(void) {
-    static const unsigned short family_name[] = L"Meiryo";
+static void load(const unsigned short *family_name) {
     static const DWORD text[4] = {'R', 'a', 'g', 'o'};
     void *collection = NULL, *family = NULL, *font = NULL;
     DWORD index = 0, found = 0;
-    line("dwrite", DWriteCreateFactory(0, &IID_DWRITE_FACTORY, &writer));
     line("collection", SLOT(CALL2, writer, 3)(writer, (DWORD)&collection, 0));
     line("find", SLOT(CALL3, collection, 5)(collection, (DWORD)family_name, (DWORD)&index, (DWORD)&found));
     line("family", SLOT(CALL2, collection, 4)(collection, index, (DWORD)&family));
@@ -110,13 +108,15 @@ static void draw(const char *name, DWORD smooth, DWORD measuring, float em, floa
 void entry(void) {
     static const char *const names[] = {"default", "cleartype", "grayscale", "aliased"};
     void *black, *white, *tint;
-    DWORD smooth, measuring, glyph, rendering;
+    DWORD smooth, measuring, glyph, rendering, family;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     paint_start("d2dtext");
-    load();
+    line("dwrite", DWriteCreateFactory(0, &IID_DWRITE_FACTORY, &writer));
     black = solid(target, 0.0f, 0.0f, 0.0f, 1.0f);
     white = solid(target, 1.0f, 1.0f, 1.0f, 1.0f);
     tint = solid(target, 0.9f, 0.3f, 0.1f, 0.4f);
+    for (family = 0; family < 2; family++) {
+    load(family == 0 ? L"MS Gothic" : L"Segoe UI");
     for (smooth = 0; smooth < 4; smooth++) {
         for (measuring = 0; measuring < 2; measuring++) {
             line("measuring", measuring);
@@ -133,10 +133,11 @@ void entry(void) {
             texture("texture.shifted", glyph, 13.0f, rendering, rendering == 2 ? 1 : (rendering == 3 ? 2 : 0), 0.3f);
         }
     }
+    release(typeface);
+    }
     release(black);
     release(white);
     release(tint);
-    release(typeface);
     release(writer);
     release(target);
     target_end("d2dtext");
