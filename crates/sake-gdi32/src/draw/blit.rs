@@ -374,7 +374,7 @@ pub fn fill_gradient(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, vertice
     let clipped = target.clip.intersect(extent);
     let Some(bounds) = clipped.bounds() else { return Ok(Reply::Return(TRUE)) };
     let map = colormap_of(&target.pixels);
-    let ink = ink_of(&target.pixels, map.as_ref()).ok_or(unsupported(api, Gdi32Case::GradientOnMono))?;
+    let ink = ink_of(&target.pixels, map.as_ref(), ctx.dll().halftone_palette(target.dc.palette)).ok_or(unsupported(api, Gdi32Case::GradientOnMono))?;
     if mode.0 == TRIANGLES {
         let mesh: Vec<[u32; 3]> = indices.as_chunks::<3>().0.to_vec();
         let (shades, drawn) = gradient::triangles(corners, &mesh, extent, bounds);
@@ -404,20 +404,22 @@ fn colormap_of(pixels: &Pixels) -> Option<Colormap> {
     })
 }
 
-/// グラデーションを塗る面の画素の形式。`map` は [`colormap_of`] の表。白黒のビットマップは `None`。
+/// グラデーションを塗る面の画素の形式。`map` は [`colormap_of`] の表で、`halftone` は DC のパレットが中間調のパレットか。
+/// 白黒のビットマップは `None`。
 ///
 /// # 契約
 /// - 後: 上の通り @test(sake::guests gradrect::the_default_host_matches_windows) @test(sake::guests gradpal::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: どの面でも (形式を引くだけ)
-fn ink_of<'a>(pixels: &Pixels, map: Option<&'a Colormap>) -> Option<Ink<'a>> {
+fn ink_of<'a>(pixels: &Pixels, map: Option<&'a Colormap>, halftone: bool) -> Option<Ink<'a>> {
     if matches!(pixels, Pixels::Device { format: Format::Mono, .. }) {
         return None;
     }
     match pixels.layout().depth() {
         Depth::Indexed1 => map.map(|map| Ink::Indexed(map, Dither::Bilevel)),
-        Depth::Indexed4 | Depth::Indexed8 => map.map(|map| Ink::Indexed(map, Dither::Cube3)),
+        Depth::Indexed4 => map.map(|map| Ink::Indexed(map, Dither::Cube3)),
+        Depth::Indexed8 => map.map(|map| Ink::Indexed(map, if halftone { Dither::Cube6 } else { Dither::Cube3 })),
         Depth::Rgb555 => Some(Ink::Rgb555),
         Depth::Rgb565 => Some(Ink::Rgb565),
         Depth::Rgb24 => Some(Ink::Bgr24),

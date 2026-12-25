@@ -222,7 +222,7 @@ pub fn stock_objects(golden: &str) -> Result<String, String> {
             (OBJ_FONT, [a, b, c, d, e, f, g], Some(face)) if face.is_ascii() && face.len() < 32 => {
                 format!("Object::Font(Font::stock_font([{a:#x}, {b:#x}, {c:#x}, {d:#x}, {e:#x}, {f:#x}, {g:#x}], *b\"{padded}\"), Life::Live)", padded = padded_face(face))
             }
-            (OBJ_PAL, _, None) => "Object::Palette(palette::DEFAULT_ENTRIES.to_vec())".to_owned(),
+            (OBJ_PAL, _, None) => "Object::Palette(palette::DEFAULT_ENTRIES.to_vec(), PaletteOrigin::Listed)".to_owned(),
             (OBJ_COLORSPACE, [], None) => "Object::ColorSpace(colorspace::ColorSpace::STANDARD, Life::Live)".to_owned(),
             (OBJ_BITMAP, words @ [_, _, _, _, _, _], None) => {
                 bitmap = Some(format!("{words:?}"));

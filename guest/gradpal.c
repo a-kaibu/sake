@@ -127,14 +127,34 @@ static void surface(const char *name, const DWORD *colors, DWORD used, WORD bits
     put("\r\n");
 }
 
-/* 白黒のビットマップに描いて、32 ビットの DIB に写して読む。 */
+/* 白黒のビットマップを `start` で塗ってから一色かグラデーションを描き、32 ビットの DIB に写して読む。 */
+static void on_plane(HDC view, const DWORD *seen, DWORD start, DWORD from, DWORD to) {
+    VERTEX v[2] = {{0, 0, 0, 0, 0, 0}, {WIDE, HIGH, 0, 0, 0, 0}};
+    int y;
+    v[0].red = (WORD)(from >> 8 & 0xFF00);
+    v[0].green = (WORD)(from & 0xFF00);
+    v[0].blue = (WORD)(from << 8);
+    v[1].red = (WORD)(to >> 8 & 0xFF00);
+    v[1].green = (WORD)(to & 0xFF00);
+    v[1].blue = (WORD)(to << 8);
+    line("start", start == WHITENESS);
+    line("from", from);
+    line("to", to);
+    PatBlt(target, 0, 0, WIDE, HIGH, start);
+    ANSWER(" fill", GradientFill(target, v, 2, pair, 1, 0));
+    ANSWER(" copy", BitBlt(view, 0, 0, WIDE, HIGH, target, 0, 0, SRCCOPY));
+    GdiFlush();
+    for (y = 0; y < HIGH; y += 5) {
+        words("  row", seen + y, 1);
+    }
+}
+
 static void mono(void) {
+    static const DWORD colors[] = {0x000000, 0xFFFFFF, 0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0x00FFFF, 0xFF00FF, 0x808080, 0xC0C0C0, 0xFEFEFE};
     static INDEXED info;
     static DWORD *seen;
     HDC view = CreateCompatibleDC(NULL);
-    HBITMAP plane = CreateBitmap(WIDE, HIGH, 1, 1, NULL);
-    VERTEX v[2] = {{0, 0, 0, 0, 0, 0}, {WIDE, HIGH, 0xFF00, 0xFF00, 0xFF00, 0}};
-    int y;
+    int i;
     info.header.size = 40;
     info.header.width = WIDE;
     info.header.height = -HIGH;
@@ -144,14 +164,15 @@ static void mono(void) {
     info.colors[0] = 0;
     info.colors[1] = 0x00FFFFFF;
     SelectObject(view, CreateDIBSection(NULL, (void *)&info, 0, (LPVOID *)&seen, NULL, 0));
-    SelectObject(target, plane);
+    SelectObject(target, CreateBitmap(WIDE, HIGH, 1, 1, NULL));
     put("surface mono\r\n");
-    ANSWER(" fill", GradientFill(target, v, 2, pair, 1, 0));
-    ANSWER(" copy", BitBlt(view, 0, 0, WIDE, HIGH, target, 0, 0, SRCCOPY));
-    GdiFlush();
-    for (y = 0; y < HIGH; y++) {
-        words("  row", seen + y, 1);
+    for (i = 0; i < (int)(sizeof colors / sizeof *colors); i++) {
+        on_plane(view, seen, BLACKNESS, colors[i], colors[i]);
+        on_plane(view, seen, WHITENESS, colors[i], colors[i]);
     }
+    on_plane(view, seen, BLACKNESS, 0x000000, 0xFFFFFF);
+    on_plane(view, seen, WHITENESS, 0x000000, 0xFFFFFF);
+    on_plane(view, seen, BLACKNESS, 0xFF0000, 0x00FF00);
 }
 
 void entry(void) {
