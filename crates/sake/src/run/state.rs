@@ -1,6 +1,7 @@
 //! 実行の途中の状態のうち、実行統括が持つもの。
 
-use std::collections::{BTreeMap, VecDeque};
+use sake_ordered::BTreeMap;
+use std::collections::VecDeque;
 
 use kome::{Instant, IoId};
 use sake_save::Save;

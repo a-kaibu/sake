@@ -12,7 +12,7 @@ mod proofs;
 
 use sake_save::Save;
 use crate::win::args::{DataLength, Flags, LocaleNumber};
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use crate::end::End;
 use crate::guest::Va;

@@ -13,7 +13,7 @@
 use sake_save::Save;
 use sake_kernel32_core::wait::mutex::{Gave, Mutex, Refused, Taken};
 use crate::win::cases::Kernel32Case;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Deadline, ObjectId, Resource, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
 

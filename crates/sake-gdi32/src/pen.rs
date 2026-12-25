@@ -87,7 +87,7 @@ impl Pen {
             return None;
         }
         let style = if kind > PS_INSIDEFRAME || style & PS_GEOMETRIC != 0 { 0 } else { kind };
-        let color = if style == PS_NULL { ColorRef(0) } else { color };
+        let color = if style == PS_NULL { ColorRef::new(0) } else { color };
         Some(Pen { style, width: width.unsigned_abs(), color, ext: false })
     }
 
@@ -135,7 +135,7 @@ impl Pen {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, i32, u32) -> Result<Reply, End>)]
 fn make(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, style: u32, width: i32, color: u32) -> Result<Reply, End> {
-    let pen = Pen::made(style, width, ColorRef(color)).ok_or(unsupported(api, Gdi32Case::UnmeasuredLineStyle))?;
+    let pen = Pen::made(style, width, ColorRef::new(color)).ok_or(unsupported(api, Gdi32Case::UnmeasuredLineStyle))?;
     insert_pen(ctx, pen)
 }
 
@@ -213,7 +213,7 @@ fn ext_create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, brush, style_count,
             return ctx.fail(WinError::INVALID_PARAMETER, 0);
         }
     }
-    let color = if kind == PS_NULL { ColorRef(0) } else { ColorRef(color) };
+    let color = if kind == PS_NULL { ColorRef::new(0) } else { ColorRef::new(color) };
     insert_pen(ctx, Pen { style: style.0, width: width.0.cast_unsigned(), color, ext: kind != PS_NULL })
 }
 

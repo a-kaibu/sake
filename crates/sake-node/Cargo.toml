@@ -14,6 +14,7 @@ crate-type = ["cdylib", "rlib"]
 # 依存は architecture.toml の表だけ。
 # 中身は wasm32 でだけ作るので、依存も wasm32 でだけ使う。
 [target.'cfg(target_family = "wasm")'.dependencies]
+sake-ordered.workspace = true
 flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true

@@ -11,6 +11,7 @@ pub mod context;
 pub mod enable;
 pub mod error;
 pub mod fog;
+pub mod held;
 pub mod format;
 pub mod frame;
 pub mod image;

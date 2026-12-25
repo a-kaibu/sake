@@ -37,6 +37,7 @@ mod present;
 mod proofs;
 mod query;
 mod rendertarget;
+mod reset;
 mod resource;
 mod scale;
 mod scene;

@@ -14,7 +14,7 @@ mod proofs;
 
 use sake_save::Save;
 use sake::win::args::Bool32;
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use kome::ThreadId;
 
