@@ -191,6 +191,20 @@ pub(super) enum Kind {
     /// IDirect3DQuery9。
     #[save(12)]
     Query(#[save(1)] Query),
+    /// IDirect3DVolume9 — 立体のテクスチャの段。
+    #[save(13)]
+    Volume(#[save(1)] VolumeLevel),
+}
+
+/// 立体のテクスチャの一つの段を指すオブジェクト。
+#[derive(Clone, Copy, Debug, Save)]
+pub(super) struct VolumeLevel {
+    /// テクスチャのオブジェクト。
+    #[save(1)]
+    pub(super) texture: u32,
+    /// 段の番号。
+    #[save(2)]
+    pub(super) level: usize,
 }
 
 /// COM のインターフェイス。
@@ -224,6 +238,10 @@ pub(super) enum ComKind {
     SwapChain,
     /// IDirect3DQuery9。
     Query,
+    /// IDirect3DVolumeTexture9。
+    VolumeTexture,
+    /// IDirect3DVolume9。
+    Volume,
 }
 
 impl ComKind {
@@ -247,6 +265,8 @@ impl ComKind {
             ComKind::StateBlock => &vtables::IDIRECT3DSTATEBLOCK9,
             ComKind::SwapChain => &vtables::IDIRECT3DSWAPCHAIN9,
             ComKind::Query => &vtables::IDIRECT3DQUERY9,
+            ComKind::VolumeTexture => &vtables::IDIRECT3DVOLUMETEXTURE9,
+            ComKind::Volume => &vtables::IDIRECT3DVOLUME9,
         }
     }
 }
@@ -274,13 +294,15 @@ impl Kind {
             Kind::StateBlock(_) => ComKind::StateBlock,
             Kind::SwapChain(_) => ComKind::SwapChain,
             Kind::Query(_) => ComKind::Query,
+            Kind::Texture(Texture { form: Form::Volume, .. }) => ComKind::VolumeTexture,
+            Kind::Volume(_) => ComKind::Volume,
         }
     }
 
     /// 見せる参照が 0 でない間、参照を一つ持つ相手。
     const fn owner(&self) -> Option<u32> {
         match self {
-            Kind::Factory | Kind::Validator(_) | Kind::Surface(Surface::Level { .. }) => None,
+            Kind::Factory | Kind::Validator(_) | Kind::Surface(Surface::Level { .. }) | Kind::Volume(_) => None,
             Kind::Device(device) => Some(device.factory),
             Kind::Texture(texture) => Some(texture.device),
             Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer) => Some(buffer.device),
@@ -296,7 +318,7 @@ impl Kind {
     /// 参照を数えるときの、他のオブジェクトとのつながり。
     const fn link(&self) -> Link {
         match (self, self.owner()) {
-            (Kind::Surface(Surface::Level { texture, .. }), _) => Link::Part(*texture),
+            (Kind::Surface(Surface::Level { texture, .. }) | Kind::Volume(VolumeLevel { texture, .. }), _) => Link::Part(*texture),
             (_, Some(owner)) => Link::Owned(owner),
             (_, None) => Link::Alone,
         }
@@ -327,7 +349,7 @@ impl D3d9 {
                     }
                     Vec::new()
                 }
-                Kind::Factory | Kind::Device(_) | Kind::Surface(Surface::Level { .. }) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) => Vec::new(),
+                Kind::Factory | Kind::Device(_) | Kind::Surface(Surface::Level { .. }) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) | Kind::Volume(_) => Vec::new(),
             };
             for image in images {
                 if image.shape.pool == POOL_DEFAULT {
@@ -533,7 +555,7 @@ impl D3d9 {
     pub(super) fn maker(&self, api: &'static str, this: u32) -> Result<u32, End> {
         match self.kind(api, self.keeper(this))? {
             Kind::Device(_) => Err(unsupported(api, D3d9Case::NotDirect3dObject)),
-            kind @ (Kind::Factory | Kind::Surface(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_)) => kind.owner().ok_or(unsupported(api, D3d9Case::NotDirect3dObject)),
+            kind @ (Kind::Factory | Kind::Surface(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) | Kind::Volume(_)) => kind.owner().ok_or(unsupported(api, D3d9Case::NotDirect3dObject)),
         }
     }
 
@@ -566,7 +588,7 @@ impl D3d9 {
         match self.kind(api, this)? {
             Kind::Surface(Surface::Level { texture, face, level: 0 }) => Ok(Some((*texture, *face))),
             Kind::Surface(Surface::Level { .. } | Surface::Back { .. } | Surface::Own { .. }) => Ok(None),
-            Kind::Factory | Kind::Device(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) => Err(unsupported(api, D3d9Case::NotSurface)),
+            Kind::Factory | Kind::Device(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) | Kind::Volume(_) => Err(unsupported(api, D3d9Case::NotSurface)),
         }
     }
 
