@@ -249,6 +249,11 @@ impl Windows {
                     let reply = super::kernel32::dynamic::resumed(&mut ctx::Ctx::new(self, env, at))?;
                     return self.reply(env, thread, frame, reply);
                 }
+                if reader == Whole::Profile
+                    && let Some(reply) = super::kernel32::inifile::write::resumed(&mut ctx::Ctx::new(self, env, at), io)?
+                {
+                    return self.reply(env, thread, frame, reply);
+                }
                 if let Whole::Leaf(dll) = reader
                     && let Some(resumed) = self.leaf_reads(dll)?.resumed
                     && let Some(reply) = resumed(loans, (&mut *self, &mut *env), at, io)?
@@ -387,7 +392,8 @@ impl Windows {
         self.own.kernel32.waitables.thread_ended(&mut self.core.cycles, env.kernel, thread, (self.core.process, alive))?;
         let parked = self.own.kernel32.parking.forget(thread);
         self.wide_exited(env, thread, alive)?;
-        super::kernel32::pipe::thread_exited(&mut self.own.kernel32, env, thread)?;
+        super::kernel32::pipe::thread_exited(&mut self.own.kernel32, self.core.process, env, thread)?;
+        self.deliver_packets(env)?;
         super::kernel32::lockex::thread_exited(&mut self.own.kernel32, &mut self.core, env, (thread, entry.pending.map(|(pending, _)| pending)), alive)?;
         if let Some((Pending::Overlapped { io }, _)) = entry.pending {
             super::kernel32::overlapped::abandon(self, env, io, alive)?;
@@ -432,6 +438,7 @@ impl Windows {
         Ok(match reader {
             Whole::Profile => {
                 self.own.kernel32.profile_reads.remove(&io);
+                self.own.kernel32.profile_writes.remove(&io);
                 true
             }
             Whole::Leaf(dll) => {
@@ -517,6 +524,7 @@ impl Windows {
     pub fn process_exited(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, code: ExitCode) -> Result<(), End> {
         self.core.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
         self.close_shared_at_exit(env)?;
+        self.deliver_packets(env)?;
         self.core.handles.clear();
         for path in self.core.files.exit(env.host) {
             kernel32::notify::removed(&mut self.core, env, &path, kernel32::look::Kind::File)?;
@@ -531,6 +539,7 @@ impl Windows {
         self.core.transfers.clear();
         loans.forget(self.core.process);
         self.own.kernel32.profile_reads.clear();
+        self.own.kernel32.profile_writes.clear();
         self.own.kernel32.launches.clear();
         self.own.kernel32.sections.clear();
         if self.core.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }

@@ -285,7 +285,7 @@ impl Namespace for NativeHost {
             return Err(StorageError::NotFound);
         }
         let directory = source.is_dir();
-        if directory && how.how == Relocate::Copy {
+        if directory && how.how != Relocate::Move {
             return Err(StorageError::IsDirectory);
         }
         let (target, exists) = named(self.resolve(to))?;
@@ -304,15 +304,15 @@ impl Namespace for NativeHost {
                     fs::rename(&source, &respelled).map_err(|error| storage_error(&error))?;
                     length(&respelled)
                 }
-                Relocate::Copy if how.replace => length(&source),
-                Relocate::Copy => Err(StorageError::AlreadyExists),
+                Relocate::Copy | Relocate::Reserve if how.replace => length(&source),
+                Relocate::Copy | Relocate::Reserve => Err(StorageError::AlreadyExists),
             };
         }
         if directory && folded_to.parts().starts_with(folded_from.parts()) {
             return Err(StorageError::AccessDenied);
         }
         if exists && target.is_dir() {
-            return Err(if how.replace || how.how == Relocate::Copy { StorageError::IsDirectory } else { StorageError::AlreadyExists });
+            return Err(if how.replace || how.how != Relocate::Move { StorageError::IsDirectory } else { StorageError::AlreadyExists });
         }
         if exists && !how.replace {
             return Err(StorageError::AlreadyExists);
@@ -328,6 +328,12 @@ impl Namespace for NativeHost {
             }
             Relocate::Copy => {
                 fs::copy(&source, &target).map_err(|error| storage_error(&error))?;
+            }
+            Relocate::Reserve => {
+                let len = length(&source)?;
+                // 在る写し先は同じファイルのまま (開いている識別を保つ) 長さだけを作り直す。
+                let file = fs::File::create(&target).map_err(|error| storage_error(&error))?;
+                file.set_len(len).map_err(|error| storage_error(&error))?;
             }
         }
         length(&target)

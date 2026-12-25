@@ -372,15 +372,16 @@ impl Resume for JsHost {
     }
 }
 
-/// 移し方の番号 (node/sake.mjs の relocate): 1 写す、2 先に在るファイルを置き換える。
+/// 移し方の番号 (node/sake.mjs の relocate): 1 写す、2 先に在るファイルを置き換える、4 中身を 0 にして写す。
 ///
 /// # 契約
-/// - 後: 写すなら 1、置き換えるなら 2 を足した番号 @test(the_movecopy_scenario_on_node_matches_windows)
-#[flux_rs::sig(fn(Relocation) -> u32{v: v <= 3})]
+/// - 後: 写すなら 1、0 で埋めて写すなら 5、置き換えるなら 2 を足した番号 @test(the_movecopy_scenario_on_node_matches_windows)
+#[flux_rs::sig(fn(Relocation) -> u32{v: v <= 7})]
 const fn relocation_bits(how: Relocation) -> u32 {
     let copy = match how.how {
         Relocate::Move => 0,
         Relocate::Copy => 1,
+        Relocate::Reserve => 5,
     };
     copy | if how.replace { 2 } else { 0 }
 }

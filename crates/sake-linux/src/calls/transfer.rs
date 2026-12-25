@@ -18,7 +18,7 @@ use crate::end::{Case, End, Signal, state};
 use crate::errno::Errno;
 use crate::input::{Arrival, Input, Span};
 use crate::mman::{Direction, Failure, Waits};
-use crate::signals::{Cause, Sent};
+use crate::signals::{Cause, Queue, Sent};
 
 /// readv・writev の並びの数の上限 (UIO_MAXIOV)。
 const VECTOR_LIMIT: u32 = 1024;
@@ -538,9 +538,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: シグナルが既定のままなら SIGPIPE で終わる。他は送って EPIPE @test(handlers_run_like_linux) @test(files_match_linux) @test(writing_without_a_reader_matches_linux)
     fn unread(&mut self) -> Failure {
         let identity = self.thread.identity();
-        match self.signals.send(Signal::Pipe, Cause::Sent { process: identity.process, user: identity.user }) {
-            Sent::Ends => Failure::Killed(Signal::Pipe),
-            Sent::Passed => Errno::NoReader.into(),
+        match self.signals.send(Signal::PIPE, Cause::Sent { process: identity.process, user: identity.user }, Queue::Thread) {
+            Sent::Ends => Failure::Killed(Signal::PIPE),
+            Sent::Passed | Sent::Full => Errno::NoReader.into(),
         }
     }
 

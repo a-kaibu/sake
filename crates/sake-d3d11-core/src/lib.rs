@@ -7,8 +7,13 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod describe;
 pub mod dxbc;
 pub mod formats;
+pub mod layout;
 #[cfg(kani)]
 mod proofs;
+pub mod resource;
+pub mod states;
 pub mod unit;
+pub mod view;

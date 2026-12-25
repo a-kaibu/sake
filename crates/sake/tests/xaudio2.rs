@@ -10,7 +10,7 @@ mod xaudio2 {
     use sake_windows::Run;
     use sake_host_fake::{Behavior, FakeHost};
     use sake_num::{Clamped, host_len};
-    use sake_testkit::{XAUDIOBUS, XAUDIOBUS_EXIT, XAUDIOBUS_GOLDEN, XAUDIOBUSTAIL, XAUDIOBUSTAIL_EXIT, XAUDIOBUSTAIL_GOLDEN, XAUDIOSUB_GOLDEN, XAUDIOFILTAIL, XAUDIOFILTAIL_EXIT, XAUDIOFILTAIL_GOLDEN, XAUDIOFILTER, XAUDIOFILTER_EXIT, XAUDIOFILTER_GOLDEN, XAUDIOFMIX_GOLDEN, XAUDIOMIX_GOLDEN, XAUDIOTAIL, XAUDIOTAIL_EXIT, XAUDIOTAIL_GOLDEN, XAUDIOTONE, XAUDIOTONE_EXIT, XAUDIOTONE_GOLDEN};
+    use sake_testkit::{XAUDIOADPCM_GOLDEN, XAUDIOADPLAY, XAUDIOADPLAY_EXIT, XAUDIOADPLAY_GOLDEN, XAUDIOBUS, XAUDIOBUS_EXIT, XAUDIOBUS_GOLDEN, XAUDIOBUSTAIL, XAUDIOBUSTAIL_EXIT, XAUDIOBUSTAIL_GOLDEN, XAUDIOSUB_GOLDEN, XAUDIOFILTAIL, XAUDIOFILTAIL_EXIT, XAUDIOFILTAIL_GOLDEN, XAUDIOFILTER, XAUDIOFILTER_EXIT, XAUDIOFILTER_GOLDEN, XAUDIOFMIX_GOLDEN, XAUDIOMIX_GOLDEN, XAUDIOTAIL, XAUDIOTAIL_EXIT, XAUDIOTAIL_GOLDEN, XAUDIOTONE, XAUDIOTONE_EXIT, XAUDIOTONE_GOLDEN};
 
     /// 場面の拍の数 (guest/xaudiomix.h の PASSES)。
     const PASSES: usize = 7;
@@ -178,8 +178,7 @@ mod xaudio2 {
     }
 
     /// フィルタを通した場面の音は、書いた標本の全てがビットまで一致する。
-    fn assert_exact(groups: &[Vec<Piece>], golden: &[u8]) {
-        let scenes = scenes(golden);
+    fn assert_exact(groups: &[Vec<Piece>], scenes: &[Scene]) {
         assert_eq!(groups.len(), scenes.len());
         for (scene, group) in scenes.iter().zip(groups) {
             let quantum = scene.frames / PASSES;
@@ -197,13 +196,26 @@ mod xaudio2 {
     fn filtered_sound_matches_windows() {
         let mut groups = played(XAUDIOFILTER, XAUDIOFILTER_EXIT, XAUDIOFILTER_GOLDEN);
         groups.extend(played(XAUDIOFILTAIL, XAUDIOFILTAIL_EXIT, XAUDIOFILTAIL_GOLDEN));
-        assert_exact(&groups, XAUDIOFMIX_GOLDEN);
+        assert_exact(&groups, &scenes(XAUDIOFMIX_GOLDEN));
     }
 
     #[test]
     fn filtered_submix_matches_windows() {
         let mut groups = played(XAUDIOBUS, XAUDIOBUS_EXIT, XAUDIOBUS_GOLDEN);
         groups.extend(played(XAUDIOBUSTAIL, XAUDIOBUSTAIL_EXIT, XAUDIOBUSTAIL_GOLDEN));
-        assert_exact(&groups, XAUDIOSUB_GOLDEN);
+        assert_exact(&groups, &scenes(XAUDIOSUB_GOLDEN));
+    }
+
+    #[test]
+    fn adpcm_sound_matches_windows() {
+        let mut groups = played(XAUDIOADPLAY, XAUDIOADPLAY_EXIT, XAUDIOADPLAY_GOLDEN);
+        let mut scenes = scenes(XAUDIOADPCM_GOLDEN);
+        // 最後の 24000 Hz の場面は周波数の変換をホストがするので、値でなく渡る標本の数を比べる: ブロック 512 標本のうち初めの拍の分
+        // だけが渡り、残りは出ない。Windows も出力の 480 標本の後は無音。
+        let (half, measured) = (groups.pop().expect("場面"), scenes.pop().expect("場面"));
+        assert_eq!(half.iter().map(|piece| (piece.format.rate, piece.samples.len())).collect::<Vec<_>>(), [(24_000, 241)]);
+        assert!(measured.samples.iter().all(|(at, sample)| *at < 482 || *sample == [0.0, 0.0]));
+        assert!(measured.samples.iter().any(|(at, sample)| *at > 470 && *sample != [0.0, 0.0]));
+        assert_exact(&groups, &scenes);
     }
 }

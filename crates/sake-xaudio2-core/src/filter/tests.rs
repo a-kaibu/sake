@@ -9,7 +9,7 @@ use crate::voice::{Filter, Kind, Source, Voice};
 #[test]
 fn a_starved_voice_with_filter_state_is_not_quiet() {
     let (stereo, rate) = (Channels::new(2).expect("2"), Rate::new(48_000).expect("rate"));
-    let wave = Wave { tag: 1, channels: 2, rate: 48_000, average: 192_000, align: 4, bits: 16, extra: 0, wide: None };
+    let wave = Wave { tag: 1, channels: 2, rate: 48_000, average: 192_000, align: 4, bits: 16, extra: 0, wide: None, adpcm: None };
     let Verdict::Accepted(format) = wave.verdict() else { panic!("16 ビットの PCM") };
     let mut voice = Voice::new(8, stereo, rate, Vec::new(), Kind::Source(Box::new(Source::new(format, Ratio::ONE, None))));
     voice.source_mut().expect("source").running = true;

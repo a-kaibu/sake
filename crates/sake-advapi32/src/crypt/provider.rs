@@ -160,6 +160,22 @@ fn block(serial: u64) -> Block {
     Sha1::digest(serial.to_le_bytes()).into()
 }
 
+/// `first` 番目の塊から並べた `length` バイトの乱数と、使った塊の数。
+///
+/// # 契約
+/// - 後: [`block`] の並びの初めの `length` バイトと、使った塊の数 @test(random_blocks_differ)
+///
+/// 篩型で絞らない: 長さと番号はどの値でも (並べるだけ)
+pub(crate) fn random_bytes(length: usize, first: u64) -> (Vec<u8>, u64) {
+    let mut bytes = vec![0u8; length];
+    let mut taken = 0u64;
+    for chunk in bytes.chunks_mut(size_of::<Block>()) {
+        chunk.iter_mut().zip(block(first.wrapping_add(taken))).for_each(|(byte, random)| *byte = random);
+        taken = taken.wrapping_add(1);
+    }
+    (bytes, taken)
+}
+
 /// # 契約
 /// - 拒む: [`Bad::answer`] の拒む提供者と、書けない受け取り先なら `End`
 /// - 後: `length` バイトの乱数 ([`block`] の並び) を書いて TRUE (大きさ 0 は番地を見ない。最後のエラーは変えない)。NULL の提供者は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptw::the_default_host_matches_windows)
@@ -173,16 +189,12 @@ pub(super) fn crypt_gen_random(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, lengt
     if !ctx.dll().crypt.is_provider(provider) {
         return Bad::of(provider.0).answer(ctx, API);
     }
-    let mut serial = ctx.dll().crypt.randoms;
-    let mut bytes = vec![0u8; sake::guest::host_len(length.0)];
-    for chunk in bytes.chunks_mut(size_of::<Block>()) {
-        chunk.iter_mut().zip(block(serial)).for_each(|(byte, random)| *byte = random);
-        serial = serial.wrapping_add(1);
-    }
+    let serial = ctx.dll().crypt.randoms;
+    let (bytes, taken) = random_bytes(sake::guest::host_len(length.0), serial);
     if abi::write_bytes(ctx.process(), ctx.env(), buffer, &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, Advapi32Case::UnwritableRandom));
     }
-    ctx.dll_mut().crypt.randoms = serial;
+    ctx.dll_mut().crypt.randoms = serial.wrapping_add(taken);
     Ok(Reply::Return(TRUE))
 }
 

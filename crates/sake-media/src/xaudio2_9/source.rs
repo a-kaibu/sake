@@ -8,8 +8,8 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::leaf::then;
 use sake_xaudio2_core::engine::Change;
-use sake_xaudio2_core::queue::{Asked, Buffer, Place, Region};
-use sake_xaudio2_core::units::{Context, Frames, Rate, Ratio, SampleData};
+use sake_xaudio2_core::queue::{Asked, Buffer, Place};
+use sake_xaudio2_core::units::{Context, Rate, Ratio, SampleData};
 use sake_xaudio2_core::voice::{Source, VoiceId};
 
 use super::cases::Xaudio2Case;
@@ -61,7 +61,7 @@ pub(super) fn exit_loop(ctx: &mut Ctx<'_, '_, Xaudio2>, (VoiceRef(this), Operati
 pub(super) fn submit_source_buffer(ctx: &mut Ctx<'_, '_, Xaudio2>, (VoiceRef(this), buffer, table): (VoiceRef, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IXAudio2SourceVoice::SubmitSourceBuffer";
     let (engine, _, found) = source(ctx, API, this)?;
-    let align = found.format().align();
+    let format = found.format();
     if buffer.get() == 0 || table.get() != 0 {
         return Ok(Reply::Return(REFUSED));
     }
@@ -69,11 +69,10 @@ pub(super) fn submit_source_buffer(ctx: &mut Ctx<'_, '_, Xaudio2>, (VoiceRef(thi
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
-    if flags & !END_OF_STREAM != 0 || data == 0 || !(1..=MOST_BYTES).contains(&bytes) || bytes.checked_rem(align) != Some(0) {
+    if flags & !END_OF_STREAM != 0 || data == 0 || !(1..=MOST_BYTES).contains(&bytes) {
         return Ok(Reply::Return(REFUSED));
     }
-    let frames = bytes.checked_div(align).ok_or(sake::win::state("XAudio2 の標本の大きさが 0"))?;
-    let Some(region) = Region::new(Frames(frames), Asked { begin, length, loop_begin, loop_length, loops }) else { return Ok(Reply::Return(REFUSED)) };
+    let Some(region) = format.region(bytes, Asked { begin, length, loop_begin, loop_length, loops }) else { return Ok(Reply::Return(REFUSED)) };
     let place = if flags == 0 { Place::Middle } else { Place::Last };
     let made = Buffer::new(SampleData(data), Context(context), place, region);
     let (from, now) = (caller(ctx, engine)?, time(ctx));

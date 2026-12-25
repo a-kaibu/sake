@@ -6,8 +6,9 @@ use std::rc::Rc;
 use sake::win::args::{ComObject, DataLength};
 use super::Kind as Child;
 use super::bind::{Slot, attach};
-use super::create::{BAD, Refused, failed};
-use sake_d3d11_core::dxbc::{Program, Stage, parse};
+use super::create::failed;
+use sake_d3d11_core::describe::{Refused, Unmeasured};
+use sake_d3d11_core::dxbc::{Input, Stage, parse, signature};
 use sake_d3d11_core::formats::support;
 use sake::end::End;
 use sake::guest::Va;
@@ -65,23 +66,23 @@ pub(crate) struct Place {
     pub(super) class: u32,
 }
 
-/// ゲストの DXBC を読む。
+/// ゲストの DXBC を `read` で読む。
 ///
 /// # 契約
 /// - 拒む: 読めない番地なら `End`
-/// - 後: 良い入れ物なら段と入力の並び、NULL と誤った入れ物は `Ok(None)` @test(sake::guests d3d11shader::the_default_host_matches_windows)
+/// - 後: 良い入れ物なら読んだ物、NULL と誤った入れ物は `Ok(None)` @test(sake::guests d3d11shader::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (Va, DataLength)) -> Result<Option<Program>, End>)]
-fn program(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (code, size): (Va, DataLength)) -> Result<Option<Program>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (Va, DataLength), fn(&[u8]) -> Option<T>) -> Result<Option<T>, End>)]
+fn program<T>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (code, size): (Va, DataLength), read: fn(&[u8]) -> Option<T>) -> Result<Option<T>, End> {
     if code.get() == 0 || size.0 < 4 {
         return Ok(None);
     }
     let len = usize::try_from(size.0).map_err(|_| unsupported(api, D3d11Case::BadPointer))?;
     let bytes = abi::read_vec(ctx.process(), ctx.env(), code, len).or_unsupported(api, D3d11Case::BadPointer)?;
-    Ok(parse(&bytes))
+    Ok(read(&bytes))
 }
 
 /// 段 `stage` のシェーダを作る。
@@ -99,8 +100,8 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, c
     if linkage.0 != 0 {
         return Err(unsupported(api, D3d11Case::ClassLinkage));
     }
-    let Some(found) = program(ctx, api, (code, size))?.filter(|found| found.stage == stage) else {
-        return failed(ctx, api, out.get(), BAD);
+    let Some(found) = program(ctx, api, (code, size), parse)?.filter(|found| found.stage == stage) else {
+        return failed(ctx, api, out.get(), Refused::Bad);
     };
     if found.model > (5, 0) {
         return Err(unsupported(api, D3d11Case::ShaderModel));
@@ -256,22 +257,57 @@ impl Element {
 /// - 後: 頂点シェーダの、頂点バッファから来る入力の全てに要素がある @test(sake::guests d3d11shader::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 並びはどれでも (比べるだけ)
-fn matching(program: &Program, elements: &[Element]) -> Result<(), Refused> {
-    let filled = program.inputs.iter().all(|input| input.system != 0 || elements.iter().any(|element| element.means(&input.name, input.index)));
-    if program.stage != Stage::Vertex || !elements.iter().all(Element::sound) || !filled {
-        return Err(BAD);
+fn matching(inputs: &[Input], elements: &[Element]) -> Result<(), Refused> {
+    let mut filled = true;
+    for input in inputs {
+        match source(input.system) {
+            Source::Vertex => filled &= elements.iter().any(|element| element.means(&input.name, input.index)),
+            Source::Counter => {}
+            Source::Position => return Err(Refused::Bad),
+            Source::Unmeasured => return Err(Refused::Unmeasured(Unmeasured::LayoutElements)),
+        }
+    }
+    if !elements.iter().all(Element::sound) || !filled {
+        return Err(Refused::Bad);
     }
     for (at, element) in elements.iter().enumerate() {
         for other in elements.iter().take(at) {
             if !element.agrees(other) && element.class != other.class {
-                return Err(BAD);
+                return Err(Refused::Bad);
             }
             if !element.agrees(other) || element.means(&other.name, other.index) {
-                return Err(Refused::Unmeasured(D3d11Case::LayoutElements));
+                return Err(Refused::Unmeasured(Unmeasured::LayoutElements));
             }
         }
     }
     Ok(())
+}
+
+/// 頂点シェーダの入力の値の出どころ。
+enum Source {
+    /// 頂点バッファ (要素が要る)。
+    Vertex,
+    /// 装置が数える番号 (SV_VertexID・SV_PrimitiveID・SV_InstanceID)。
+    Counter,
+    /// SV_Position。画素の段の署名にだけ出て、Windows は並びを作らない (guest/d3d11shader.golden の signature-pixel)。
+    Position,
+    /// ほかのシステムの値。
+    Unmeasured,
+}
+
+/// 入力の並びのシステムの値の番号 `system` (D3D_NAME) の出どころ。
+///
+/// # 契約
+/// - 後: 0 は頂点バッファ、6・7・8 は装置の番号、1 は SV_Position、他は測っていない値 @test(sake::guests d3d11shader::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (分けるだけ)
+const fn source(system: u32) -> Source {
+    match system {
+        0 => Source::Vertex,
+        6..=8 => Source::Counter,
+        1 => Source::Position,
+        _ => Source::Unmeasured,
+    }
 }
 
 /// ゲストの要素の並びを読む。
@@ -307,8 +343,8 @@ fn read_elements(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, elements: u32, 
 /// - 後: 入力ごとの要素。位置の決まっていない要素は、同じ口の前の要素の後ろの、4 と形の大きさの小さい方の倍数 @test(sake::guests d3d11draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 並びはどれでも (写すだけ)
-#[flux_rs::spec(fn(&Program, &[Element]) -> Vec<Place>)]
-fn places(program: &Program, elements: &[Element]) -> Vec<Place> {
+#[flux_rs::spec(fn(&[Input], &[Element]) -> Vec<Place>)]
+fn places(inputs: &[Input], elements: &[Element]) -> Vec<Place> {
     let mut ends = sake_ordered::BTreeMap::new();
     let mut found = Vec::new();
     for element in elements {
@@ -316,7 +352,7 @@ fn places(program: &Program, elements: &[Element]) -> Vec<Place> {
         let end = ends.entry(element.slot).or_insert(0u32);
         let offset = if element.offset == APPEND { end.next_multiple_of(size.clamp(1, 4)) } else { element.offset };
         *end = offset.saturating_add(size);
-        for input in &program.inputs {
+        for input in inputs {
             if input.system == 0 && element.means(&input.name, input.index) {
                 found.push(Place { register: input.register, format: element.format, slot: element.slot, offset, class: element.class });
             }
@@ -339,7 +375,7 @@ pub(super) fn create_input_layout(ctx: &mut Ctx<'_, '_, Dxgi>, (this, elements, 
     const API: &str = "ID3D11Device::CreateInputLayout";
     let device = ctx.dll().device(API, this.0)?.0;
     let elements = read_elements(ctx, API, elements.get(), many.0)?;
-    let checked = program(ctx, API, (code, size))?.ok_or(BAD).and_then(|program| matching(&program, &elements).map(|()| places(&program, &elements)));
+    let checked = program(ctx, API, (code, size), signature)?.ok_or(Refused::Bad).and_then(|inputs| matching(&inputs, &elements).map(|()| places(&inputs, &elements)));
     let places = match checked {
         Ok(places) => places,
         Err(refused) => return failed(ctx, API, out.get(), refused),

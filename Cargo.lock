@@ -714,6 +714,7 @@ dependencies = [
  "sake-gdi32",
  "sake-num",
  "sake-ordered",
+ "sake-raster",
  "sake-save",
  "sake-user32",
 ]
@@ -760,6 +761,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-shader",
@@ -965,6 +967,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-image",
  "sake-ordered",
  "sake-raster",
  "sake-save",

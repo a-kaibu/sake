@@ -101,13 +101,17 @@ proptest! {
             }
             let need = pace.need(queue.position).0;
             let ready = waiting.iter().filter(|line| matches!(line, Line::Sample(..))).count();
-            queue.begin(pace);
+            queue.begin(pace, 1);
             prop_assert_eq!(queue.advance(), Event::PassStart(Frames(need.saturating_sub(u32::try_from(ready).unwrap()))));
             let mut used = 0;
             loop {
                 queue = read(&write(&queue)).unwrap();
                 let lines = match queue.advance() {
-                    Event::PassEnd => break,
+                    Event::PassEnd(served) => {
+                        let ready = used.min(need);
+                        prop_assert_eq!(served, Frames(ready));
+                        break;
+                    }
                     Event::Take(span) => {
                         let at = usize::try_from(span.data.0 / APART).unwrap();
                         prop_assert!(span.frames != Frames(0));
@@ -145,7 +149,7 @@ proptest! {
             prop_assert_eq!(queue.submit(buffer(at, &plan).unwrap(), Joining::Now), Ok(()));
         }
         if begun {
-            queue.begin(Pace::new(Rate::DEFAULT, Ratio::ONE, Rate::DEFAULT, Frames(480), Walk::Single));
+            queue.begin(Pace::new(Rate::DEFAULT, Ratio::ONE, Rate::DEFAULT, Frames(480), Walk::Single), 1);
             while queue.advance() != Event::Rest {}
         }
         let flush = if running { Flush::Waiting } else { Flush::All };
@@ -158,7 +162,7 @@ proptest! {
 
 /// `queue` の一回の拍の出来事。
 fn pass(queue: &mut SourceQueue) -> Vec<Event> {
-    queue.begin(Pace::new(Rate::DEFAULT, Ratio::ONE, Rate::DEFAULT, Frames(480), Walk::Single));
+    queue.begin(Pace::new(Rate::DEFAULT, Ratio::ONE, Rate::DEFAULT, Frames(480), Walk::Single), 1);
     std::iter::from_fn(|| Some(queue.advance()).filter(|event| *event != Event::Rest)).collect()
 }
 
@@ -171,16 +175,16 @@ fn endless_loops_stop_after_exit() {
     assert_eq!(queue.submit(buffer(0, &loops).unwrap(), Joining::Now), Ok(()));
     let span = Event::Take(super::Span { data: SampleData(0), first: Frames(0), frames: Frames(480) });
     queue.exit_loop();
-    let first = [Event::PassStart(Frames(0)), Event::BufferStart(Context(0)), span, Event::LoopEnd(Context(0)), Event::PassEnd];
+    let first = [Event::PassStart(Frames(0)), Event::BufferStart(Context(0)), span, Event::LoopEnd(Context(0)), Event::PassEnd(Frames(480))];
     assert_eq!(pass(&mut queue), first);
     for _ in 0..300 {
-        assert_eq!(pass(&mut queue), [Event::PassStart(Frames(0)), span, Event::LoopEnd(Context(0)), Event::PassEnd]);
+        assert_eq!(pass(&mut queue), [Event::PassStart(Frames(0)), span, Event::LoopEnd(Context(0)), Event::PassEnd(Frames(480))]);
     }
     assert_eq!(queue.played(), 301 * 480);
     queue.exit_loop();
-    assert_eq!(pass(&mut queue), [Event::PassStart(Frames(0)), span, Event::BufferEnd(Context(0)), Event::StreamEnd, Event::PassEnd]);
+    assert_eq!(pass(&mut queue), [Event::PassStart(Frames(0)), span, Event::BufferEnd(Context(0)), Event::StreamEnd, Event::PassEnd(Frames(480))]);
     assert_eq!((queue.played(), queue.queued(), queue.starved()), (0, 0, true));
-    assert_eq!(pass(&mut queue), [Event::PassStart(Frames(480)), Event::PassEnd]);
+    assert_eq!(pass(&mut queue), [Event::PassStart(Frames(480)), Event::PassEnd(Frames(0))]);
 }
 
 /// Discontinuity は、列の終わりのバッファだけを流れの最後にする。
@@ -206,7 +210,7 @@ fn waiting_buffers_are_only_counted() {
     let mut queue = SourceQueue::new();
     assert_eq!(queue.submit(buffer(7, &plan).unwrap(), Joining::Later), Ok(()));
     assert_eq!((queue.queued(), queue.current(), queue.dropped(Flush::All)), (1, Context(7), None));
-    assert_eq!(pass(&mut queue), [Event::PassStart(Frames(480)), Event::PassEnd]);
+    assert_eq!(pass(&mut queue), [Event::PassStart(Frames(480)), Event::PassEnd(Frames(0))]);
     assert_eq!(queue.submit(buffer(8, &plan).unwrap(), Joining::Now), Ok(()));
     assert_eq!(pass(&mut queue).get(1), Some(&Event::BufferStart(Context(8))));
     queue.join();
@@ -235,4 +239,57 @@ fn wrong_regions_are_refused() {
     assert!(!region(100, 0, 0, 0, 0) && !region(99, 2, 0, 0, 0) && !region(1, u32::MAX, 0, 0, 0));
     assert!(!region(0, 0, 1, 0, 0) && !region(0, 0, 0, 1, 0));
     assert!(!region(0, 0, 0, 0, 256) && !region(0, 50, 40, 11, 1) && !region(0, 50, 50, 0, 1) && !region(30, 50, 10, 20, 1) && !region(0, 0, 1, u32::MAX, 1));
+}
+
+/// ADPCM の拍 (`grain` 標本ずつ使う) の、出す標本の数と足りない数。
+fn blocks(queue: &mut SourceQueue, grain: u32) -> (u32, u32) {
+    queue.begin(Pace::new(Rate::DEFAULT, Ratio::ONE, Rate::DEFAULT, Frames(480), Walk::Mono16), grain);
+    let Event::PassStart(Frames(missing)) = queue.advance() else { panic!("pass") };
+    loop {
+        if let Event::PassEnd(Frames(served)) = queue.advance() {
+            assert_eq!(queue.advance(), Event::Rest);
+            return (served, missing);
+        }
+    }
+}
+
+/// `frames` 標本のバッファを足す。
+fn put(queue: &mut SourceQueue, frames: u32) {
+    let plan = Plan { frames, asked: Asked::default(), last: false, later: false, pass: 0 };
+    assert_eq!(queue.submit(buffer(0, &plan).unwrap(), Joining::Now), Ok(()));
+}
+
+/// 128 標本のブロックの声は、足りない分をブロックの数に切り上げて使い、残りを次の拍に出す。使うバッファの無くなった拍は残りを捨てる
+/// (guest/xaudioadpcm.golden の one・five・eight・late)。
+#[test]
+fn blocks_are_used_whole() {
+    for (count, served) in [(1, vec![128]), (5, vec![480, 160]), (8, vec![480, 480]), (12, vec![480, 480, 480])] {
+        let mut queue = SourceQueue::new();
+        put(&mut queue, count * 128);
+        for wanted in served {
+            assert_eq!(blocks(&mut queue, 128).0, wanted, "{count}");
+        }
+        // 12 ブロックは残りが 96 標本あるので、足りないのは 3 ブロック。
+        assert_eq!(blocks(&mut queue, 128), (0, if count == 12 { 384 } else { 512 }), "{count}");
+        assert!(queue.starved());
+        put(&mut queue, 6 * 128);
+        assert_eq!(blocks(&mut queue, 128), (480, 0));
+        assert_eq!(queue.held(), 32);
+    }
+}
+
+/// 残りが拍の要る数を越えていても、使うバッファが無ければ何も出さない (guest/xaudioadpcmt.golden の前に測った 24000 Hz の 512 標本の
+/// ブロック)。
+#[test]
+fn leftovers_need_a_buffer() {
+    let mut queue = SourceQueue::new();
+    queue.begin(Pace::new(Rate::new(24_000).unwrap(), Ratio::ONE, Rate::DEFAULT, Frames(480), Walk::Mono16), 512);
+    put(&mut queue, 512);
+    let mut served = Vec::new();
+    for _ in 0..2 {
+        while queue.advance() != Event::Rest {}
+        served.push(queue.held());
+        queue.begin(Pace::new(Rate::new(24_000).unwrap(), Ratio::ONE, Rate::DEFAULT, Frames(480), Walk::Mono16), 512);
+    }
+    assert_eq!(served[1], 0);
 }

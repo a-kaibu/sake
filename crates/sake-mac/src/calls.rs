@@ -35,6 +35,8 @@ const BAD_ADDRESS: u8 = 14;
 const NO_MEMORY: u8 = 12;
 /// 端末でない、または知らない命令の errno (ENOTTY)。
 const NOT_TERMINAL: u8 = 25;
+/// 端末の設定を聞く ioctl の命令 (TIOCGETA)。`isatty` はこれで端末かどうかを知る。
+const TERMINAL_ATTRIBUTES: u64 = 0x4048_7413;
 /// fcntl の命令のありうる番号。これより大きい番号は、どの版にも無い。
 const COMMANDS: i32 = 200;
 
@@ -341,6 +343,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let (read, write) = self.files.pipe()?;
                 Ok((signed(read.into()).0, signed(write.into()).0))
             }
+            // ioctl(2): どの記述子も端末ではない
+            54 => match (self.files.stat_open(int(a))?, b) {
+                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_), TERMINAL_ATTRIBUTES) => Err(Stop::Errno(NOT_TERMINAL)),
+                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_), _) => Err(Stop::Unmeasured(Case::Command)),
+            },
             57 => self.pair(a, b, |files, to, path| files.make_link(to, Path::here(path))),
             58 => {
                 let path = self.text(a)?;

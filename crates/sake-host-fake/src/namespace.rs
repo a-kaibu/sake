@@ -114,14 +114,14 @@ impl Namespace for FakeHost {
         if !directory && !self.files.contains_key(&from) {
             return Err(StorageError::NotFound);
         }
-        if directory && how.how == Relocate::Copy {
+        if directory && how.how != Relocate::Move {
             return Err(StorageError::IsDirectory);
         }
         if !self.is_directory(&to_parent) {
             return Err(StorageError::PathNotFound);
         }
         let (to_file, to_directory) = (self.files.contains_key(&to), self.is_directory(&to));
-        if from == to && how.how == Relocate::Copy && !how.replace {
+        if from == to && how.how != Relocate::Move && !how.replace {
             return Err(StorageError::AlreadyExists);
         }
         if from == to {
@@ -136,14 +136,17 @@ impl Namespace for FakeHost {
             return Err(StorageError::AccessDenied);
         }
         if to_directory {
-            return Err(if how.replace || how.how == Relocate::Copy { StorageError::IsDirectory } else { StorageError::AlreadyExists });
+            return Err(if how.replace || how.how != Relocate::Move { StorageError::IsDirectory } else { StorageError::AlreadyExists });
         }
         if to_file && !how.replace {
             return Err(StorageError::AlreadyExists);
         }
         match how.how {
-            Relocate::Copy => {
-                let contents = self.files.get(&from).cloned().unwrap_or_default();
+            Relocate::Copy | Relocate::Reserve => {
+                let mut contents = self.files.get(&from).cloned().unwrap_or_default();
+                if how.how == Relocate::Reserve {
+                    contents.fill(0);
+                }
                 let len = len64(contents.len());
                 self.files.insert(to, contents);
                 self.spell(spelled_to);

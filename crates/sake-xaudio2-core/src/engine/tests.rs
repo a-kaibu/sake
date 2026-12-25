@@ -38,7 +38,7 @@ struct Run {
 }
 
 fn format() -> crate::format::Format {
-    let wave = Wave { tag: 1, channels: 2, rate: 48000, average: 192_000, align: 4, bits: 16, extra: 0, wide: None };
+    let wave = Wave { tag: 1, channels: 2, rate: 48000, average: 192_000, align: 4, bits: 16, extra: 0, wide: None, adpcm: None };
     match wave.verdict() {
         Verdict::Accepted(format) => format,
         other @ (Verdict::Refused | Verdict::Compressed(_)) => panic!("{other:?}"),
@@ -171,9 +171,9 @@ impl Run {
                         self.engine = read(&write(&self.engine)).expect("saved");
                         match self.engine.step().expect("sound") {
                             Step::Tell(tell) => self.told(tell),
-                            Step::Read { voice, span, align } => {
-                                let bytes = vec![0; usize::try_from(span.frames.0.saturating_mul(align)).expect("size")];
-                                self.engine.took(voice, &bytes);
+                            Step::Read { voice, at: _, bytes } => {
+                                let bytes = vec![0; usize::try_from(bytes).expect("size")];
+                                self.engine.took(voice, &bytes).expect("pcm");
                             }
                             Step::Play(_) | Step::Rest => {}
                         }

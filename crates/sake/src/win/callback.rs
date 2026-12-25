@@ -91,6 +91,9 @@ pub enum Then {
     /// 積まれた手続き (APC) の続き (次の手続きか、呼び終えた後の答え)。
     #[save(21)]
     Apcs(#[save(1)] crate::win::kernel32::apc::Delivered),
+    /// CopyFileEx の進みの手続きの戻り ([`crate::win::kernel32::copyex`])。
+    #[save(22)]
+    CopyProgress(#[save(1)] Box<crate::win::kernel32::copyex::Job>),
     /// DLL の初期化の関数と TLS の関数 ([`Windows::notices`]) の、`next` 番目からを呼ぶ。
     #[save(18)]
     Notify {
@@ -222,6 +225,7 @@ fn push_frame(mem: &mut abi::Batch<'_, '_>, placed: &[(Va, Vec<u8>)], entry: Va,
 impl Windows {
     /// 関数の処理の結果を反映する。`frame` は元の関数から戻るときの枠。
     pub(super) fn reply(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, reply: Reply) -> Result<(), End> {
+        self.deliver_packets(env)?;
         match reply {
             Reply::Return(value) => self.resume(env, thread, frame, value),
             Reply::Return64(value) => self.resume64(env, thread, frame, value),
@@ -339,6 +343,7 @@ impl Windows {
             Then::Result => Ok(Reply::Return(result)),
             Then::Unhandled => Ok(Reply::Return(kernel32::exception::unhandled(result))),
             Then::Apcs(delivered) => kernel32::apc::returned(&mut Ctx::new(self, env, at), delivered),
+            Then::CopyProgress(job) => kernel32::copyex::returned(&mut Ctx::new(self, env, at), *job, result),
             Then::Value(value) => Ok(Reply::Return(value)),
             Then::Calls(calls) => Ok(calls.returned(result)),
             Then::Methods(methods) => methods.next(&mut Ctx::<kernel32::Kernel32>::new(self, env, at)),

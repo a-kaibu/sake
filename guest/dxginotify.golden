@@ -1,0 +1,48 @@
+device=0x00000000
+ kind=0x00000000
+event.first hr=0x00000000 cookie=0x00000001 set=0x00000001 again=0x00000000
+event.second hr=0x887a0001 cookie=0xcccccccc set=0x00000000 again=0x00000000
+event.other hr=0x00000000 cookie=0x00000002 set=0x00000001 again=0x00000000
+window.after.event hr=0x00000000 cookie=0x00000003
+event.reregister hr=0x00000000 cookie=0x00000001 set=0x00000001 again=0x00000000
+window.after.unregister hr=0x887a0001 cookie=0xcccccccc
+window.other.factory hr=0x00000000 cookie=0x00000001
+event.other.factory hr=0x00000000 cookie=0x00000002 set=0x00000001 again=0x00000000
+ kind=0x00000001
+event.first hr=0x00000000 cookie=0x00000001 set=0x00000001 again=0x00000000
+event.second hr=0x887a0001 cookie=0xcccccccc set=0x00000000 again=0x00000000
+event.other hr=0x00000000 cookie=0x00000002 set=0x00000001 again=0x00000000
+window.after.event hr=0x00000000 cookie=0x00000003
+event.reregister hr=0x00000000 cookie=0x00000001 set=0x00000001 again=0x00000000
+window.after.unregister hr=0x887a0001 cookie=0xcccccccc
+window.other.factory hr=0x00000000 cookie=0x00000001
+event.other.factory hr=0x00000000 cookie=0x00000002 set=0x00000001 again=0x00000000
+both
+stereo hr=0x00000000 cookie=0x00000001 set=0x00000001 again=0x00000000
+occlusion hr=0x00000000 cookie=0x00000001 set=0x00000001 again=0x00000000
+ count=0x00000001
+message.window hr=0x00000000 cookie=0x00000001
+  posted msg=0x00000400 own=0x00000001 wparam=0x00000000 lparam=0x00000000
+message.done
+message.window hr=0x00000000 cookie=0x00000001
+  posted msg=0x00000400 own=0x00000001 wparam=0x00000000 lparam=0x00000000
+message.done
+shared.event hr=0x00000000 cookie=0x00000002 set=0x00000001 again=0x00000000
+event.junk hr=0x887a0001 error=0x00000006
+event.nullout hr=0x887a0001
+shared.event hr=0x00000000 cookie=0x00000002 set=0x00000001 again=0x00000000
+event.junk hr=0x887a0001 error=0x00000006
+event.nullout hr=0x887a0001
+offer.first hr=0x00000000
+offer.mixed hr=0x80070057
+reclaim.second hr=0x80070057
+reclaim.first.nullout hr=0x00000000
+offer.one hr=0x00000000
+reclaim.mixed hr=0x80070057 [0xcccccccc 0xcccccccc 0xcccccccc 0xcccccccc]
+reclaim.one hr=0x00000000
+offer.d3d11 hr=0x00000000
+offer.twice.same hr=0x80070057
+offer.duplicate hr=0x00000000
+surface.msaa hr=0x00000000
+ desc=0x00000000 [0x00000010 0x00000008 0x0000001c 0x00000004 0x00000000]
+dxginotify: end

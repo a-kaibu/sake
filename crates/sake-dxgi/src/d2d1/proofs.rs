@@ -2,7 +2,7 @@
 
 use super::straight::{Described, judge as straight};
 use super::surface::{Asked, judge};
-use crate::d3d11::resource::{BIND_SHADER, BIND_TARGET};
+use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
 use super::brush::{Linear, Look, Stops};
 use super::context::Modes;
 use super::device::{Device, known_device};

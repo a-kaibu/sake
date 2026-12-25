@@ -28,16 +28,20 @@ mod calls {
 
     use crate::common::{files, hex};
 
-    const SUITES: [&str; 5] = [
+    const SUITES: [&str; 6] = [
         include_str!("../../sake-files/tests/macos/open.txt"),
         include_str!("../../sake-files/tests/macos/names.txt"),
         include_str!("../../sake-files/tests/macos/descriptors.txt"),
         include_str!("../../sake-files/tests/macos/rights.txt"),
         include_str!("../../sake-files/tests/macos/programs.txt"),
+        include_str!("macos/terminal.txt"),
     ];
 
     /// 操作の名前・番号・引数の種類 (i 数、s 名前、b 書くバイト列、o 読む場所)。
-    const CALLS: [(&str, u32, &str); 26] = [
+    /// 端末の設定を聞く ioctl の命令。
+    const TIOCGETA: u64 = 0x4048_7413;
+    const CALLS: [(&str, u32, &str); 27] = [
+        ("isatty", 54, "ig"),
         ("read", 3, "io"),
         ("write", 4, "ib"),
         ("open", 5, "sii"),
@@ -210,6 +214,7 @@ mod calls {
                 ("write", &[fd, _]) => self.plain(4, &[fd, DATA, 1]),
                 ("fcntl", &[fd, command, value]) => self.plain(92, &[fd, command, value]),
                 ("fsync", &[fd]) => self.plain(95, &[fd]),
+                ("isatty", &[fd]) => self.plain(54, &[fd, TIOCGETA]),
                 ("mmap", &[at, size, protection, flags, fd, offset]) => self.call(197, &[REGION.wrapping_add(at), size, protection, flags, fd, offset]).map(|answer| answer.map(|(place, _)| place.wrapping_sub(REGION).to_string())),
                 ("dup", &[fd]) => self.plain(41, &[fd]),
                 ("close", &[fd]) => self.plain(6, &[fd]),
@@ -232,9 +237,11 @@ mod calls {
             let (name, number, kinds) = CALLS.into_iter().find(|(name, ..)| *name == words[0]).unwrap();
             let (mut arguments, mut at, mut words) = (Vec::new(), DATA, words[1..].iter());
             for kind in kinds.bytes() {
-                let word = *words.next().unwrap();
+                let word = if kind == b'g' { "" } else { *words.next().unwrap() };
                 match kind {
                     b'i' => arguments.push(number_of(word)),
+                    // (`isatty` が ioctl に渡す命令。列には書かれない)
+                    b'g' => arguments.push(TIOCGETA),
                     b'o' => arguments.extend([OUT, number_of(word)]),
                     _ => {
                         let text = if word == "''" { "" } else { word };
@@ -298,7 +305,7 @@ mod calls {
                 }
             }
         }
-        assert_eq!(cases, 14_509);
+        assert_eq!(cases, 14_513);
         assert!(wrong.is_empty(), "{} 件: {:#?}", wrong.len(), &wrong[..wrong.len().min(20)]);
     }
 
@@ -384,6 +391,11 @@ mod calls {
         assert_eq!(guest.call(0, &[999]), Err(End::Unsupported(Unsupported::Call(0x200_03E7))));
         assert_eq!(guest.call(0, &[60, 0o77]), Ok(Ok((0o22, 0))));
         assert_eq!(guest.call(5, &[DATA, 0x10]), Err(End::Unsupported(Unsupported::Use(5, Case::Flags))));
+        // 端末の設定を聞く命令の他は確かめていない。無い記述子は先に断る
+        assert_eq!(guest.call(54, &[0, 0x4008_7468, OUT]), Err(End::Unsupported(Unsupported::Use(54, Case::Command))));
+        assert_eq!(guest.call(54, &[9, 0x4008_7468, OUT]), Ok(Err(9)));
+        // 出力の先も端末ではない
+        assert_eq!(guest.call(54, &[1, TIOCGETA, OUT]), Ok(Err(25)));
         assert_eq!(guest.call(12, &[0]), Err(End::Unsupported(Unsupported::Use(12, Case::Address))));
         // 種類の違う呼び出し (Mach)
         let mut cpu = Cpu::new(0);
@@ -636,6 +648,6 @@ mod calls {
                 wrong.push(format!("{operation}: {answer} (macOS は {expected})"));
             }
         }
-        assert_eq!((compared, wrong), (24, Vec::new()));
+        assert_eq!((compared, wrong), (26, Vec::new()));
     }
 }

@@ -1,4 +1,5 @@
-//! 初期化ファイル (.ini) を読む関数: GetPrivateProfileStringA・GetPrivateProfileIntA。
+//! 初期化ファイル (.ini) の関数: GetPrivateProfileStringA・GetPrivateProfileIntA (読む規則は下)、WritePrivateProfileStringA
+//! (書く規則は [`write`])。
 //!
 //! Windows 実機 (808、guest/profile.golden) で測った規則:
 //! - ファイルの名前に区切り (`\`・`/`) もドライブも無ければ Windows のディレクトリから探す (現在のディレクトリの
@@ -23,6 +24,7 @@
 
 #[cfg(kani)]
 mod proofs;
+pub mod write;
 
 use sake_save::Save;
 use crate::win::args::{DataLength, Number};
@@ -49,9 +51,10 @@ use crate::win::{Pending, Reply, Whole, state};
 use sake_cpu::exec::Access;
 
 /// 関数の表。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
     api!(Kernel32, "GetPrivateProfileStringA", get_private_profile_string_a),
     api!(Kernel32, "GetPrivateProfileIntA", get_private_profile_int_a),
+    api!(Kernel32, "WritePrivateProfileStringA", write::write_private_profile_string_a),
 ];
 
 /// 引数の名前と既定の値の長さの上限 (これより長い文字列は測っていない)。
@@ -111,6 +114,19 @@ pub enum Ask {
         /// 既定の値。
         #[save(3)]
         default: u32,
+    },
+    /// WritePrivateProfileStringA (読み終えてから [`write`] が書く)。
+    #[save(3)]
+    Write {
+        /// 節の名前。
+        #[save(1)]
+        section: Vec<u16>,
+        /// 鍵 (NULL なら節を消す)。
+        #[save(2)]
+        key: Option<Vec<u16>>,
+        /// 値 (NULL なら鍵を消す)。
+        #[save(3)]
+        value: Option<Vec<u16>>,
     },
 }
 
@@ -437,6 +453,8 @@ pub fn answer(sections: Option<&[Section]>, ask: &Ask, code_page: CodePage) -> R
             };
             Ok(Answer { answered, bytes: Vec::new() })
         }
+        // 書く問い合わせはここへ来ない ([`settled`] が先に分ける)。
+        Ask::Write { .. } => Err(Kernel32Case::ProfileUnwritableText),
     }
 }
 
@@ -583,6 +601,16 @@ fn start(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, ask: Ask
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, kome::IoId, FileKey, IoOutcome, &[u8]) -> Result<Answered, End>)]
 pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: kome::IoId, file: FileKey, outcome: IoOutcome, data: &[u8]) -> Result<Answered, End> {
+    if matches!(ctx.dll().profile_writes.get(&io), Some(write::Stage::Done)) {
+        if !matches!(outcome, IoOutcome::Done { .. }) {
+            return Err(unsupported("WritePrivateProfileStringA", Kernel32Case::ProfileWriteFailed));
+        }
+        let IoOutcome::Done { transferred } = outcome else { return Err(state("終端していない書き込み")) };
+        let now = crate::win::kernel32::stat::file_time(ctx);
+        let (_, core, env) = ctx.parts();
+        core.files.finish_writing(file, transferred, now, env.host);
+        return Ok(Answered { value: 1, error: WinError::SUCCESS });
+    }
     let query = ctx.dll_mut().profile_reads.remove(&io).ok_or(state("問い合わせの無い初期化ファイルの読み込み"))?;
     let expected = ctx.core().files.length(file).ok_or(state("読んでいる初期化ファイルが表に無い"))?;
     if !matches!(outcome, IoOutcome::Done { .. }) {
@@ -590,7 +618,14 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: kome::IoId, f
     }
     let Some(whole) = whole_bytes(outcome, expected, data)? else { return Err(unsupported(query.api.name, Kernel32Case::ProfileFileChanged)) };
     let transferred = expected;
-    let answered = respond(ctx, &query, Some(whole))?;
+    let answered = match (&query.ask, ctx.dll_mut().profile_writes.get_mut(&io)) {
+        (Ask::Write { .. }, Some(write::Stage::Write { data, .. })) => {
+            *data = write::contents(&query, whole)?;
+            Answered { value: 1, error: WinError::SUCCESS }
+        }
+        (Ask::Write { .. }, _) => return Err(state("続きの無い初期化ファイルの書き込み")),
+        (Ask::Text { .. } | Ask::Number { .. }, _) => respond(ctx, &query, Some(whole))?,
+    };
     let (_, core, env) = ctx.parts();
     core.files.finish_reading(file, transferred, env.host);
     Ok(answered)

@@ -9,7 +9,7 @@
 #define STOP_CODED 1
 #define STOP_STD 2
 
-static FILE *open_stream(const char *name, const char *mode, FILE *stream, int *unsupported) {
+static FILE *open_stream(FileName name, const char *mode, int sharing, FILE *stream, int *unsupported) {
     int flags;
     int stream_flags;
     int fd;
@@ -18,7 +18,7 @@ static FILE *open_stream(const char *name, const char *mode, FILE *stream, int *
     if (parsed == MODE_BAD) {
         return NULL;
     }
-    fd = open_fd(name, flags);
+    fd = open_fd(name, flags, sharing);
     if (fd < 0) {
         *unsupported = fd == OPEN_STD_SWAP ? STOP_STD : STOP_NONE;
         return NULL;
@@ -34,16 +34,21 @@ static FILE *open_stream(const char *name, const char *mode, FILE *stream, int *
     return stream;
 }
 
-FILE *fopen(const char *name, const char *mode) {
+/* fopen・_fsopen・_wfsopen の共通の形。誤りを見る順は Windows の msvcrt と同じ: 名前の NULL (知らせは出さない)、mode の
+ * NULL と空、空の名前 (知らせは出さない)。 */
+static FILE *share_open(const char *function, FileName name, const char *mode, int sharing) {
     FILE *stream;
     FILE *result;
     int unsupported;
-    if (mode == NULL) {
+    if (name.bytes == NULL && name.units == NULL) {
+        set_errno(EINVAL);
+        return NULL;
+    }
+    if (mode == NULL || *mode == 0) {
         invalid_parameter();
         return NULL;
     }
-    /* 名前の NULL は、mode の誤りと違って知らせを出さない。 */
-    if (name == NULL) {
+    if (name.units != NULL ? *name.units == 0 : *name.bytes == 0) {
         set_errno(EINVAL);
         return NULL;
     }
@@ -52,13 +57,45 @@ FILE *fopen(const char *name, const char *mode) {
         set_errno(EMFILE);
         return NULL;
     }
-    result = open_stream(name, mode, stream, &unsupported);
+    result = open_stream(name, mode, sharing, stream, &unsupported);
     unlock_stream(stream);
     if (unsupported == STOP_CODED) {
-        CrtUnsupported("fopen", "開き方の ccs (文字の符号化)");
+        CrtUnsupported(function, "開き方の ccs (文字の符号化)");
     } else if (unsupported == STOP_STD) {
-        CrtUnsupported("fopen", "コンソールのアプリケーションの標準の番号の差し替え");
+        CrtUnsupported(function, "コンソールのアプリケーションの標準の番号の差し替え");
     }
+    return result;
+}
+
+FILE *_fsopen(const char *name, const char *mode, int sharing) {
+    FileName file = {name, NULL};
+    return share_open("_fsopen", file, mode, sharing);
+}
+
+FILE *fopen(const char *name, const char *mode) {
+    FileName file = {name, NULL};
+    return share_open("fopen", file, mode, SH_DENYNO);
+}
+
+/* 開き方の字はどれも ASCII なので、他の単位は開き方にならない字 (DEL) にして写す。 */
+FILE *_wfsopen(const WCHAR *name, const WCHAR *mode, int sharing) {
+    FileName file = {NULL, name};
+    char *letters = NULL;
+    FILE *result;
+    if (name != NULL && mode != NULL) {
+        size_t length = wcslen(mode);
+        size_t at;
+        letters = malloc(length + 1);
+        if (letters == NULL) {
+            set_errno(ENOMEM);
+            return NULL;
+        }
+        for (at = 0; at <= length; at++) {
+            letters[at] = mode[at] < 0x7F ? (char)mode[at] : 0x7F;
+        }
+    }
+    result = share_open("_wfsopen", file, letters, sharing);
+    free(letters);
     return result;
 }
 
@@ -113,7 +150,8 @@ FILE *freopen(const char *name, const char *mode, FILE *stream) {
     } else {
         stream->_ptr = stream->_base = NULL;
         stream->_cnt = stream->_flag = 0;
-        result = open_stream(name, mode, stream, &unsupported);
+        FileName file = {name, NULL};
+        result = open_stream(file, mode, SH_DENYNO, stream, &unsupported);
     }
     unlock_stream(stream);
     if (unsupported == STOP_CODED) {

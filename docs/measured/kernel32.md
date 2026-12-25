@@ -699,6 +699,16 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - GetPrivateProfileIntA: 符号、`0x` の 16 進、10 進を数字でない文字まで (`42abc` は 42、`abc` は 0)、4294967295 は
   0xFFFFFFFF、`-17` は 2 の補数。空や空白だけの値は既定の値で最後のエラーは 0、無ければ既定の値で ERROR_FILE_NOT_FOUND。
 
+## 初期化ファイルへ書く (WritePrivateProfileStringA、guest/profwrite.golden、CI の Windows、2026-12-25)
+
+- 答えは 1 で最後のエラーは変えない。無いファイルは作る (消すだけでも空のファイルができる)。三つとも NULL はファイルに触れず 0 と
+  ERROR_FILE_NOT_FOUND。
+- 書いたファイルはどの行も CR LF で終わる。名前は前後の空白とタブを除き、大文字と小文字を区別せず、最初の一つを扱う。値はそのまま。
+- 値を替えると `=` までと値の後の空白とタブが残る。
+- 節の終わりは、次の節があればその前の最後の中身の行 (空行と `;` の行でない行) の後、無ければファイルの終わり。足す鍵はそこへ、
+  足す節はファイルの終わりへ。節を消すと節の行からその終わりまでが消え、後ろの空行と注釈は残る。
+- SkiFree 16bit はコースを滑り終えると成績を `entpack.ini` へこの関数で書く。
+
 ## 動的な回数と記録なしの旗のクリティカルセクション (guest/spinzero.golden、808、2026-12-22、3 回同じ、体験版 35b2 の mono.dll)
 
 - RTL_CRITICAL_SECTION_FLAG_NO_DEBUG_INFO (0x01000000) は DebugInfo を -1 のままにする。

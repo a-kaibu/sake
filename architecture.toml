@@ -371,7 +371,7 @@ process_globals = []
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
-dependencies = ["flux-rs", "sake-raster", "sake-save", "sake-vector", "sake-ordered"]
+dependencies = ["flux-rs", "sake-image", "sake-raster", "sake-save", "sake-vector", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -412,7 +412,7 @@ process_globals = []
 
 [component.sake-d3d11-core]
 about = "Direct3D 11 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-raster", "sake-save", "sake-shader"]
+dependencies = ["flux-rs", "sake-raster", "sake-save", "sake-shader", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -513,7 +513,7 @@ process_globals = []
 
 [component.sake-comctl32]
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
-dependencies = ["flux-rs", "kome", "sake", "sake-num", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-num", "sake-raster", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
