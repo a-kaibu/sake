@@ -366,6 +366,17 @@ impl Scaler {
         Ok(Scaler { mode, source, target, into, out, layout: Layout::of(work) })
     }
 
+    /// 形式 `from` を `mode` で変換するときの、答える形式。
+    ///
+    /// # 契約
+    /// - 拒む: 答えが単精度の小数になれば断る @test(refusals_name_their_reason)
+    /// - 後: [`Scaler::new`] の作る物の [`Scaler::format`] @test(formats_match_the_measured_ones)
+    ///
+    /// 篩型で絞らない: 形式はどの値でも (拒む)
+    pub fn answering(mode: Interpolation, from: Format) -> Result<Format, ScaleRefused> {
+        Ok(formats(mode, from)?.1)
+    }
+
     /// 答える形式。
     ///
     /// # 契約
@@ -373,6 +384,24 @@ impl Scaler {
     #[must_use]
     pub const fn format(&self) -> Format {
         self.out.to()
+    }
+
+    /// 源の大きさ。
+    ///
+    /// # 契約
+    /// - 後: 作ったときの源の大きさ @test(pictures_match_the_measured_rules)
+    #[must_use]
+    pub const fn source_size(&self) -> Size {
+        self.source
+    }
+
+    /// 源の形式。
+    ///
+    /// # 契約
+    /// - 後: 作ったときの源の形式 @test(formats_match_the_measured_ones)
+    #[must_use]
+    pub const fn source_format(&self) -> Format {
+        self.into.from()
     }
 
     /// 出力の大きさ。
@@ -442,6 +471,24 @@ impl Part<'_> {
             reads.push(Rect { x: first, y, size: Size { width: last.wrapping_sub(first).wrapping_add(1), height: 1 } });
         }
         reads
+    }
+
+    /// [`Part::reads`] の初めの `read` 行だけで作り終える、出力の初めからの行の数。
+    ///
+    /// # 契約
+    /// - 後: 読めていない行を使う初めの出力の行の番目 @test(sake::guests wicguestscale::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 行の数はどれでも
+    #[must_use]
+    pub fn completed(&self, read: usize) -> u32 {
+        let mut rows = 0_u32;
+        for placed in &self.order.placed {
+            if placed.from.iter().any(|from| matches!(*from, order::Origin::Read(at) if at >= read)) {
+                break;
+            }
+            rows = rows.saturating_add(1);
+        }
+        rows
     }
 
     /// 源の [`Part::reads`] の順の詰めた行 `read` と、残る行 `held` から、出力の画素を作る。
