@@ -102,29 +102,31 @@ impl Selection {
 #[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, Empty, BlockLimit) -> Selection)]
 pub(crate) fn selection<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, limit: BlockLimit) -> Selection {
     let (mut starts, near) = choose(forward(bus, eip, gate, empty, limit), eip);
-    let continuation = near.iter().filter(|part| starts.contains(&part.outline.start)).find_map(|caller| {
-        if caller.control != Control::Call || starts.len() >= BLOCKS_MOST { return None; }
+    let mut continuation = None;
+    'callers: for caller in near.iter().copied() {
+        if !starts.contains(&caller.outline.start) || caller.control != Control::Call || starts.len() >= BLOCKS_MOST { continue; }
         let target = caller.outline.end;
-        let callee = caller.outline.targets[0]?;
-        if target <= eip || target >= callee || !starts.contains(&callee) || starts.contains(&target) || gate.is_some_and(|gate| gate.contains(target)) { return None; }
+        let Some(callee) = caller.outline.targets[0] else { continue; };
+        if target <= eip || target >= callee || !starts.contains(&callee) || starts.contains(&target) || gate.is_some_and(|gate| gate.contains(target)) { continue; }
         let page = Page::of(eip);
         let same = |at| Page::of(at) == page || Page::of(at) == page.after();
-        if !same(target) { return None; }
+        if !same(target) { continue; }
         let part = outline_control(bus, target, gate, limit);
         let next = part.outline;
         let backward = |at| Page::of(at) == page && (at <= eip || (caller.outline.start <= at && at < target));
-        if next.insts == 0 || next.end <= target || !same(next.end.wrapping_sub(1)) || !known(part).any(backward) || touches_empty(bus, target, gate, empty, limit) { return None; }
+        if next.insts == 0 || next.end <= target || !same(next.end.wrapping_sub(1)) || !known(part).any(backward) || touches_empty(bus, target, gate, empty, limit) { continue; }
         let mut insts = next.insts;
         let mut returns = Vec::new();
         for part in near.iter().filter(|part| starts.contains(&part.outline.start)) {
             let old = part.outline;
-            if old.end <= old.start || (target < old.end && old.start < next.end) { return None; }
+            if old.end <= old.start || (target < old.end && old.start < next.end) { continue 'callers; }
             insts = insts.saturating_add(old.insts);
             if part.control == Control::Return { returns.push(old.start); }
         }
-        if insts > INSTS_MOST || returns.is_empty() { return None; }
-        Some(Continuation { target, returns })
-    });
+        if insts > INSTS_MOST || returns.is_empty() { continue; }
+        continuation = Some(Continuation { target, returns });
+        break;
+    }
     if let Some(plan) = &continuation {
         starts.push(plan.target);
         starts.sort_unstable();
