@@ -1,7 +1,7 @@
 //! 一つのプロセスのアドレス空間と実行: kome の対応づけと、内容の実体をまとめて変え、実行権を借りて命令を実行する。
 //! OS ごとの置き方や番号と、CPU の種類は知らない。
 
-use kome::{Access, AddrWidth, BackingOffset, Budget, Effect, ExitCode, GuestAddr, GuestRange, Kernel, MapSource, PageSize, ProcessId, Prot, Resource, Start, ThreadFate, ThreadId, WorkerId};
+use kome::{Access, AddrWidth, Budget, Effect, ExitCode, GuestAddr, GuestRange, Kernel, PageSize, ProcessId, Prot, Resource, Start, ThreadFate, ThreadId, WorkerId};
 use sake_core::end::Broken;
 use sake_mem::guest::{PAGE, Va};
 use sake_mem::mem::{Backings, Memory, Reclaimed};
@@ -12,6 +12,8 @@ use crate::abort::{Abort, limited, state};
 
 #[cfg(kani)]
 mod proofs;
+mod shared;
+pub use self::shared::Shared;
 
 const WORKER: WorkerId = WorkerId::new(0);
 
@@ -219,30 +221,16 @@ impl<R: Region> Space<R> {
     /// 篩型で絞らない: 番地はどの値でも (kome が範囲を確かめる)
     #[flux_rs::spec(fn(&mut Self, u64, u64, Prot, &[u8]) -> Result<Result<(), Resource>, Abort>)]
     pub fn place(&mut self, start: u64, end: u64, prot: Prot, contents: &[u8]) -> Result<Result<(), Resource>, Abort> {
-        let range = range(start, end)?;
-        let len = end.wrapping_sub(start);
-        let backing = match limited(self.kernel.create_backing(self.process, len))? {
-            Ok(backing) => backing,
+        // (空の範囲は、内容を作る前に断る)
+        range(start, end)?;
+        let shared = match self.share(end.wrapping_sub(start))? {
+            Ok(shared) => shared,
             Err(resource) => return Ok(Err(resource)),
         };
-        if self.backings.insert(&mut self.region, backing, len).is_err() {
-            self.kernel.release_backing(self.process, backing)?;
-            return Ok(Err(Resource::HostMemory));
-        }
-        // 書けるうちに内容を入れてから、求められた権限にする。
-        let first = if contents.is_empty() { prot } else { Prot::READ_WRITE };
-        let mapped = limited(self.backings.map(&mut self.kernel, self.process, range, MapSource::Backing { backing, offset: BackingOffset::new(0) }, first))?;
-        self.kernel.release_backing(self.process, backing)?;
-        if let Err(resource) = mapped {
-            return Ok(Err(resource));
-        }
-        if !contents.is_empty() {
-            if !self.write(start, contents)? {
-                return Err(state("置いたばかりのページへ書けない"));
-            }
-            self.backings.protect(&mut self.kernel, self.process, range, prot)?;
-        }
-        Ok(Ok(()))
+        self.write_shared(&shared, 0, contents)?;
+        let placed = self.place_shared(start, end, prot, &shared, 0)?;
+        self.release(shared)?;
+        Ok(placed)
     }
 
     /// `start` から `end` までの対応を外す。
