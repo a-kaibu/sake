@@ -665,7 +665,7 @@ impl Adpcm {
                 Codec::Ima => adpcm::pack_ima(self.channels, &samples, strides),
                 Codec::Ms => adpcm::pack_ms(self.channels, &samples, manner.care),
             };
-            bytes.extend(packed.unwrap_or_default());
+            bytes.extend(packed?);
         }
         let grain = match (self.codec, self.channels) {
             (Codec::Ima, Channels::Stereo) => 4,

@@ -17,7 +17,7 @@ use crate::lower::convert::{Sort, sort};
 use crate::lower::flow::{Env, Path};
 use crate::lower::precise::Precise;
 use crate::lower::semantic::{self, Role};
-use crate::lower::signature::{Element, Rows, Stage, Target, split};
+use crate::lower::signature::{Element, Rows, Stage, Target};
 use crate::lower::storage::{GLOBALS, PARAMETERS, WRITTEN};
 use crate::lower::{Lower, Note, Wrote, Stuck, clean, join, layout, output};
 
@@ -114,7 +114,7 @@ fn signatures(program: &Program, entry: usize, target: Target) -> Result<[Rows; 
     let Some(own) = program.functions.get(entry) else { return Err(Vec::new()) };
     let (mut inputs, mut outputs) = (Rows::default(), Rows::default());
     let name = String::from_utf8_lossy(&own.name).into_owned();
-    let given = |semantic: &Option<Semantic>| semantic.as_ref().map(|own| split(&own.name).1);
+    let given = |semantic: &Option<Semantic>| semantic.as_ref().map(|own| own.number);
     if !matches!(own.result.kind, Kind::Void)
         && outputs.add(&own.result, own.semantic.as_ref().zip(given(&own.semantic)), Usage::default(), (None, 0, own.closing)).is_err()
     {

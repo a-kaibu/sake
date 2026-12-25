@@ -1,124 +1,31 @@
-//! シグナルの設定: シグナルごとの動作 (rt_sigaction)、止めているシグナル (rt_sigprocmask)、別のスタック (sigaltstack)。
+//! シグナルの設定の、ゲストのメモリの並び。判断は [`sake_linux_core::signals`] にある。
 
 use kome::AddrWidth;
 use sake_cpu::alu::low32;
 
+pub use sake_linux_core::signals::*;
+
 use crate::abi::Abi;
-use crate::end::{DefaultAction, Signal};
-use crate::errno::Errno;
 
-/// シグナルの数 (番号は 1 から)。
-const COUNT: usize = 64;
-/// 止めることも動作を替えることもできないシグナル (SIGKILL と SIGSTOP) のビット。
-const KERNEL_ONLY: u64 = 1 << 8 | 1 << 18;
-/// 既定の動作 (SIG_DFL)。
-const DEFAULT: u64 = 0;
-/// 無視 (SIG_IGN)。
-const IGNORE: u64 = 1;
-/// 終わった子を残さない旗 (SA_NOCLDWAIT)。
-const NO_CHILD_WAIT: u64 = 2;
-/// カーネルが覚える動作の旗 (UAPI_SA_FLAGS)。他の旗は消える。
-const ACTION_FLAGS: u64 = 0xDC00_0807;
-/// 別のスタックの旗: その上で動いている (SS_ONSTACK)。
-const ON_STACK: u32 = 1;
-/// 別のスタックの旗: 使わない (SS_DISABLE)。
-const DISABLED: u32 = 2;
-/// 別のスタックの旗: 配るときに外す (SS_AUTODISARM)。
-const AUTO_DISARM: u32 = 1 << 31;
-/// 別のスタックへ移って処理する旗 (SA_ONSTACK)。
-const ALTERNATE: u64 = 0x0800_0000;
-/// siginfo と ucontext を渡す旗 (SA_SIGINFO)。
-const DETAILED: u64 = 4;
-/// 戻る関数を持つ旗 (SA_RESTORER)。
-const RESTORER: u64 = 0x0400_0000;
-/// 中断した呼び出しをやり直す旗 (SA_RESTART)。
-const RESTARTS: u64 = 0x1000_0000;
-/// 処理の間に同じシグナルを止めない旗 (SA_NODEFER)。
-const NOT_DEFERRED: u64 = 0x4000_0000;
-/// 配るときに動作を既定へ戻す旗 (SA_RESETHAND)。
-const ONCE: u64 = 0x8000_0000;
+/// ゲストのメモリに置く形を持つ設定。
+pub trait Record: Sized {
+    /// メモリの並びのバイト数。
+    fn record(abi: Abi) -> usize;
 
-/// シグナルの原因 (siginfo に書くもの)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Cause {
-    /// プロセスが送った (SI_USER)。
-    Sent {
-        /// 送ったプロセス。
-        process: u32,
-        /// 送った利用者。
-        user: u32,
-    },
-    /// プロセスがスレッドを指して送った (SI_TKILL)。
-    Directed {
-        /// 送ったプロセス。
-        process: u32,
-        /// 送った利用者。
-        user: u32,
-    },
-    /// 子が終わった (SIGCHLD)。
-    Child {
-        /// si_code (CLD_EXITED か CLD_KILLED)。
-        code: u32,
-        /// 子のプロセス。
-        process: u32,
-        /// 子の利用者。
-        user: u32,
-        /// 終了コードか、終わらせたシグナルの番号。
-        status: u32,
-        /// 子が利用者の命令に使った時間 (clock_t の刻み)。
-        ticks: u32,
-    },
-    /// 命令の失敗。
-    Fault {
-        /// si_code。
-        code: u32,
-        /// si_addr。
-        address: u64,
-    },
+    /// メモリの並びから読む。長さが [`Record::record`] でなければ `None`。
+    fn read(abi: Abi, bytes: &[u8]) -> Option<Self>;
+
+    /// メモリの並び。[`Record::read`] が同じ値を読む。
+    fn bytes(self, abi: Abi) -> Vec<u8>;
 }
 
-/// ゲストの関数へ配るシグナル。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Caught {
-    /// 番号。
-    pub number: u8,
-    /// 処理する関数。
-    pub handler: u64,
-    /// 戻る関数 (`SA_RESTORER` の無い動作は `None`)。
-    pub restorer: Option<u64>,
-    /// siginfo と ucontext を渡すか。
-    pub detailed: bool,
-    /// 別のスタックへ移るか。
-    pub alternate: bool,
-    /// 配る前に止めていたシグナル。
-    pub blocked: u64,
-    /// 配る前の別のスタック。
-    pub stack: AltStack,
-    /// 処理の間に足して止めるシグナル。
-    during: u64,
-}
-
-/// 一つのシグナルの動作 (kernel_sigaction)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Action {
-    /// 処理する関数か、既定 (0)・無視 (1)。
-    handler: u64,
-    /// 旗。
-    flags: u64,
-    /// 処理から戻る関数。
-    restorer: u64,
-    /// 処理の間に止めるシグナル。
-    mask: u64,
-}
-
-impl Action {
+impl Record for Action {
     /// メモリの並びのバイト数。
     ///
     /// # 契約
     /// - 後: 三つの `long` と、64 個のシグナルのビット @test(signal_calls_match_linux)
-    #[must_use]
     #[flux_rs::spec(fn(Abi) -> usize{v: 12 <= v && v <= 32})]
-    pub const fn record(abi: Abi) -> usize {
+    fn record(abi: Abi) -> usize {
         match abi.width() {
             AddrWidth::Bits32 => 20,
             AddrWidth::Bits64 => 32,
@@ -132,8 +39,7 @@ impl Action {
     /// - 後: 関数・旗・戻る関数・止めるシグナルの、小さい順の並び @test(signal_calls_match_linux)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (違う長さは拒む)
-    #[must_use]
-    pub fn read(abi: Abi, bytes: &[u8]) -> Option<Action> {
+    fn read(abi: Abi, bytes: &[u8]) -> Option<Action> {
         let (words, mask) = bytes.split_last_chunk::<8>()?;
         let [handler, flags, restorer] = *abi.decode(words).as_array()?;
         Some(Action { handler, flags, restorer, mask: u64::from_le_bytes(*mask) })
@@ -145,33 +51,20 @@ impl Action {
     /// - 後: [`Action::read`] が同じ動作を読む並び @test(signal_calls_match_linux)
     ///
     /// 篩型で絞らない: 長さは [`Self::record`] で、並びの長さは型の上では見えない
-    #[must_use]
-    pub fn bytes(self, abi: Abi) -> Vec<u8> {
+    fn bytes(self, abi: Abi) -> Vec<u8> {
         let mut bytes = abi.encode(&[self.handler, self.flags, self.restorer]);
         bytes.extend(self.mask.to_le_bytes());
         bytes
     }
 }
 
-/// 別のスタック (stack_t)。大きさ 0 は、使わない。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct AltStack {
-    /// 先頭。
-    start: u64,
-    /// 旗。
-    flags: u32,
-    /// バイト数。
-    size: u64,
-}
-
-impl AltStack {
+impl Record for AltStack {
     /// メモリの並びのバイト数。
     ///
     /// # 契約
     /// - 後: 三つの `long` (旗の後ろは、`long` の境までの隙間) @test(signal_calls_match_linux)
-    #[must_use]
     #[flux_rs::spec(fn(Abi) -> usize{v: 12 <= v && v <= 32})]
-    pub const fn record(abi: Abi) -> usize {
+    fn record(abi: Abi) -> usize {
         match abi.width() {
             AddrWidth::Bits32 => 12,
             AddrWidth::Bits64 => 24,
@@ -185,8 +78,7 @@ impl AltStack {
     /// - 後: 先頭・旗・バイト数の、小さい順の並び。旗の後ろの隙間は見ない @test(signal_calls_match_linux)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (違う長さは拒む)
-    #[must_use]
-    pub fn read(abi: Abi, bytes: &[u8]) -> Option<AltStack> {
+    fn read(abi: Abi, bytes: &[u8]) -> Option<AltStack> {
         let [start, flags, size] = *abi.decode(bytes).as_array()?;
         Some(AltStack { start, flags: low32(flags), size })
     }
@@ -197,510 +89,7 @@ impl AltStack {
     /// - 後: [`AltStack::read`] が同じスタックを読む並び。旗の後ろの隙間は 0 @test(signal_calls_match_linux)
     ///
     /// 篩型で絞らない: 長さは [`Self::record`] で、並びの長さは型の上では見えない
-    #[must_use]
-    pub fn bytes(self, abi: Abi) -> Vec<u8> {
+    fn bytes(self, abi: Abi) -> Vec<u8> {
         abi.encode(&[self.start, u64::from(self.flags), self.size])
     }
-
-    /// 先頭。
-    pub(crate) const fn start(self) -> u64 {
-        self.start
-    }
-
-    /// 旗。
-    pub(crate) const fn flags(self) -> u32 {
-        self.flags
-    }
-
-    /// バイト数。
-    pub(crate) const fn size(self) -> u64 {
-        self.size
-    }
-
-    /// 末尾の次の番地。
-    pub(crate) const fn end(self) -> u64 {
-        self.start.wrapping_add(self.size)
-    }
-
-    /// 使うスタックがあるか。
-    pub(crate) const fn enabled(self) -> bool {
-        self.size != 0
-    }
-
-    /// `pointer` が先頭より上でバイト数以内にあるか。
-    pub(crate) const fn covers(self, pointer: u64) -> bool {
-        pointer > self.start && pointer.wrapping_sub(self.start) <= self.size
-    }
-
-    /// スタックポインタ `pointer` がこのスタックの上にあるか。
-    ///
-    /// # 契約
-    /// - 後: 配るときに外す旗が無く、`pointer` が先頭より上でバイト数以内なら `true` @test(signal_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-    pub(crate) const fn holds(self, pointer: u64) -> bool {
-        self.flags & AUTO_DISARM == 0 && self.covers(pointer)
-    }
 }
-
-/// 止めているシグナルの替え方 (rt_sigprocmask の how)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Change {
-    /// 足す。
-    Block,
-    /// 外す。
-    Unblock,
-    /// 置き換える。
-    Replace,
-}
-
-impl Change {
-    /// 番号 `how` の替え方。
-    ///
-    /// # 契約
-    /// - 拒む: 0 から 2 の他なら EINVAL
-    /// - 後: 0 は足す、1 は外す、2 は置き換える @test(signal_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
-    pub const fn numbered(how: u32) -> Result<Change, Errno> {
-        match how {
-            0 => Ok(Change::Block),
-            1 => Ok(Change::Unblock),
-            2 => Ok(Change::Replace),
-            _ => Err(Errno::Invalid),
-        }
-    }
-}
-
-/// 命令の失敗のシグナルが、プロセスに何をするか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fate {
-    /// 終わらせる。
-    Ends,
-    /// ゲストの関数が処理する。
-    Handled,
-}
-
-/// シグナルを残す列。Linux はスレッドの列とプロセスの列を別に持ち、同じシグナルを一つずつ残して、スレッドの列を先に配る。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Queue {
-    /// スレッドを指して送ったもの (tkill・tgkill と SIGPIPE)。
-    Thread,
-    /// プロセスへ送ったもの (kill と SIGCHLD)。
-    Process,
-}
-
-/// 残っているシグナル一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Waiting {
-    signal: Signal,
-    cause: Cause,
-    queue: Queue,
-}
-
-impl Waiting {
-    /// 配る順の鍵。
-    const fn order(&self) -> (Queue, bool, Signal) {
-        (self.queue, SYNCHRONOUS & self.signal.bit() == 0, self.signal)
-    }
-}
-
-/// 送ったシグナルが、プロセスに何をするか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Sent {
-    /// 終わらせる。
-    Ends,
-    /// 無視して捨てたか、配るまで残る。
-    Passed,
-    /// 実時間シグナルの待ち行列が一杯で、足せなかった。
-    Full,
-}
-
-/// 配る時になった、残っていたシグナル。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Due {
-    /// 終わらせる。
-    Ends(Signal),
-    /// ゲストの関数へ配る。
-    Catch(Signal, Cause),
-    /// 止める。
-    Stops(Signal),
-}
-
-/// 命令の失敗のシグナル。残っている中で最初に配る。
-const SYNCHRONOUS: u64 = Signal::SEGMENTATION.bit() | Signal::BUS.bit() | Signal::ILLEGAL_INSTRUCTION.bit() | Signal::TRAP.bit() | Signal::FLOATING_POINT.bit() | Signal::SYSTEM_CALL.bit();
-/// 止めるシグナルと続けるシグナルは、送ると互いに残っているものを捨てる。
-const STOPPING: u64 = 0b1111 << 18;
-/// 待たせておける実時間シグナルの数 (RLIMIT_SIGPENDING)。
-pub(crate) const PENDING_LIMIT: usize = 16_384;
-
-/// 一つのスレッドだけのプロセスの、シグナルの設定。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Signals {
-    /// 番号 1 からの動作。
-    actions: [Action; COUNT],
-    /// 止めているシグナル。番号 1 が最下位のビット。
-    blocked: u64,
-    /// 別のスタック。
-    stack: AltStack,
-    /// 送られて、まだ配っていないシグナル (送った順)。実時間でないシグナルは列ごとに一つずつ。
-    pending: Vec<Waiting>,
-    /// 呼び出しの間だけ止めるシグナルを替えたときの、前の並び。
-    saved: Option<u64>,
-}
-
-impl Default for Signals {
-    /// 全て既定の動作で、何も止めず、別のスタックは無い。
-    fn default() -> Signals {
-        Signals { actions: [Action::default(); COUNT], blocked: 0, stack: AltStack::default(), pending: Vec::new(), saved: None }
-    }
-}
-
-impl Signals {
-    /// シグナル `number` の動作を返し、`new` があれば替える。
-    ///
-    /// # 契約
-    /// - 拒む: 1 から 64 の他の番号か、SIGKILL・SIGSTOP の動作を替えようとすれば EINVAL
-    /// - 後: 前の動作。覚えるのは、カーネルの知る旗と、SIGKILL・SIGSTOP を除いた止めるシグナル @test(signal_calls_match_linux)
-    /// - 変える: self
-    /// - 失敗: 何も変えない @test(signal_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, Option<Action>) -> Result<Action, Errno>)]
-    pub fn action(&mut self, number: u32, new: Option<Action>) -> Result<Action, Errno> {
-        let index = number.checked_sub(1).ok_or(Errno::Invalid)?;
-        let slot = usize::try_from(index).ok().and_then(|index| self.actions.get_mut(index)).ok_or(Errno::Invalid)?;
-        let old = *slot;
-        if let Some(new) = new {
-            if KERNEL_ONLY >> index & 1 != 0 {
-                return Err(Errno::Invalid);
-            }
-            *slot = Action { flags: new.flags & ACTION_FLAGS, mask: new.mask & !KERNEL_ONLY, ..new };
-            // (無視することになったシグナルは、残っていれば捨てる)
-            if let Some(signal) = Signal::numbered(number) && self.ignores(signal) {
-                self.pending.retain(|waiting| waiting.signal != signal);
-            }
-        }
-        Ok(old)
-    }
-
-    /// 実行するファイルが入れ替わる。
-    ///
-    /// # 契約
-    /// - 後: 無視している動作は無視のまま、他は既定の動作になり、旗と止めるシグナルと別のスタックは無い。止めているシグナルは変わらない @test(running_programs_match_linux)
-    /// - 変える: self
-    pub fn execute(&mut self) {
-        for action in &mut self.actions {
-            let handler = if action.handler == IGNORE { IGNORE } else { Action::default().handler };
-            *action = Action { handler, ..Action::default() };
-        }
-        self.stack = AltStack { flags: self.stack.flags & AUTO_DISARM, ..AltStack::default() };
-    }
-
-    /// 止めているシグナル。
-    ///
-    /// # 契約
-    /// - 後: 番号 1 を最下位のビットとする並び @test(signal_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 並びはどのビットの組でも
-    #[must_use]
-    pub const fn blocked(&self) -> u64 {
-        self.blocked
-    }
-
-    /// 止めているシグナルを `set` で替える。
-    ///
-    /// # 契約
-    /// - 後: 足す・外す・置き換える。SIGKILL と SIGSTOP は止まらない @test(signal_calls_match_linux)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 並びはどのビットの組でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, Change, u64))]
-    pub const fn block(&mut self, change: Change, set: u64) {
-        let set = set & !KERNEL_ONLY;
-        self.blocked = match change {
-            Change::Block => self.blocked | set,
-            Change::Unblock => self.blocked & !set,
-            Change::Replace => set,
-        };
-    }
-
-    /// スタックポインタが `pointer` のときに見える、別のスタックの設定。
-    ///
-    /// # 契約
-    /// - 後: 先頭とバイト数と、使わない・その上で動いている・配るときに外すの旗 @test(signal_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-    #[must_use]
-    pub const fn stack(&self, pointer: u64) -> AltStack {
-        let state = if self.stack.size == 0 {
-            DISABLED
-        } else if self.stack.holds(pointer) {
-            ON_STACK
-        } else {
-            0
-        };
-        AltStack { flags: state | self.stack.flags & AUTO_DISARM, ..self.stack }
-    }
-
-    /// スタックポインタが `pointer` のときに、別のスタックを `new` に替える。`smallest` は大きさの下限 (MINSIGSTKSZ)。
-    ///
-    /// # 契約
-    /// - 拒む: 別のスタックの上で動いていれば EPERM、知らない旗なら EINVAL、小さ過ぎれば ENOMEM
-    /// - 後: `new` を覚える。使わない旗なら先頭とバイト数は 0 @test(signal_calls_match_linux)
-    /// - 変える: self
-    /// - 失敗: 何も変えない @test(signal_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u64, AltStack, u64) -> Result<(), Errno>)]
-    pub const fn set_stack(&mut self, pointer: u64, new: AltStack, smallest: u64) -> Result<(), Errno> {
-        if self.stack.holds(pointer) {
-            return Err(Errno::NotPermitted);
-        }
-        let mode = new.flags & !AUTO_DISARM;
-        if mode != 0 && mode != ON_STACK && mode != DISABLED {
-            return Err(Errno::Invalid);
-        }
-        if self.stack.start == new.start && self.stack.size == new.size && self.stack.flags == new.flags {
-            return Ok(());
-        }
-        if mode == DISABLED {
-            self.stack = AltStack { start: 0, size: 0, flags: new.flags };
-            return Ok(());
-        }
-        if new.size < smallest {
-            return Err(Errno::NoMemory);
-        }
-        self.stack = new;
-        Ok(())
-    }
-
-    /// シグナル `signal` の動作。
-    fn disposition(&self, signal: Signal) -> Action {
-        self.actions.get(usize::from(signal.number().wrapping_sub(1))).copied().unwrap_or_default()
-    }
-
-    /// 今の動作が、シグナル `signal` を捨てるものか。
-    fn ignores(&self, signal: Signal) -> bool {
-        let handler = self.disposition(signal).handler;
-        handler == IGNORE || handler == DEFAULT && signal.default_action() == DefaultAction::Ignored
-    }
-
-    /// シグナル `signal` の動作が既定か。
-    pub(crate) fn defaults(&self, signal: Signal) -> bool {
-        self.disposition(signal).handler == DEFAULT
-    }
-
-    /// シグナル `signal` を止めているか。
-    #[flux_rs::spec(fn(&Self, Signal) -> bool)]
-    const fn blocks(&self, signal: Signal) -> bool {
-        self.blocked & signal.bit() != 0
-    }
-
-    /// シグナル `signal` を送る。
-    ///
-    /// # 契約
-    /// - 後: 止めていないシグナルは、捨てる動作なら捨て、既定が終わりなら `Ends` (残らない)。他は [`Signals::post`] @test(handlers_run_like_linux) @test(writing_without_a_reader_matches_linux)
-    /// - 変える: self
-    pub(crate) fn send(&mut self, signal: Signal, cause: Cause, queue: Queue) -> Sent {
-        if !self.blocks(signal) && self.disposition(signal).handler == DEFAULT && signal.default_action() == DefaultAction::Ends {
-            return Sent::Ends;
-        }
-        self.post(signal, cause, queue)
-    }
-
-    /// シグナル `signal` を、配るまで残す。
-    ///
-    /// # 契約
-    /// - 後: 止めておらず捨てる動作なら捨てる。他は残る。実時間でないシグナルは、同じ列に同じものが残っていれば前のもの。続けるシグナルと止めるシグナルは、互いに残っているものを捨てる。実時間シグナルが [`PENDING_LIMIT`] 個残っていれば `Full` で、そのシグナルが一つも残っていなければ一つ置く @test(signals_are_sent_like_linux)
-    /// - 変える: self
-    pub(crate) fn post(&mut self, signal: Signal, cause: Cause, queue: Queue) -> Sent {
-        if signal == Signal::CONTINUE {
-            self.pending.retain(|waiting| STOPPING & waiting.signal.bit() == 0);
-        } else if STOPPING & signal.bit() != 0 {
-            self.pending.retain(|waiting| waiting.signal != Signal::CONTINUE);
-        }
-        if !self.blocks(signal) && self.ignores(signal) {
-            return Sent::Passed;
-        }
-        let same = |waiting: &Waiting| waiting.signal == signal;
-        if signal < Signal::REALTIME && self.pending.iter().any(|waiting| same(waiting) && waiting.queue == queue) {
-            return Sent::Passed;
-        }
-        let full = signal >= Signal::REALTIME && self.pending.len() >= PENDING_LIMIT;
-        if !(full && self.pending.iter().any(same)) {
-            self.pending.push(Waiting { signal, cause, queue });
-        }
-        if full { Sent::Full } else { Sent::Passed }
-    }
-
-    /// 次に配るシグナルの、残っている中の位置。スレッドの列が先で、命令の失敗が先、他は番号の小さい順、同じ番号は送った順。
-    fn next(&self) -> Option<usize> {
-        let mut first: Option<(usize, &Waiting)> = None;
-        for (index, waiting) in self.pending.iter().enumerate() {
-            if !self.blocks(waiting.signal) && first.is_none_or(|(_, other)| waiting.order() < other.order()) {
-                first = Some((index, waiting));
-            }
-        }
-        first.map(|(index, _)| index)
-    }
-
-    /// 残っていて止めていないシグナルを、配る順に一つ取り出す。捨てる動作のものは捨てる。
-    ///
-    /// # 契約
-    /// - 後: ゲストの関数が受けるか、終わらせるか、止めるシグナル @test(handlers_run_like_linux) @test(signals_are_sent_like_linux)
-    /// - 変える: self
-    pub(crate) fn due(&mut self) -> Option<Due> {
-        while let Some(index) = self.next() {
-            let Waiting { signal, cause, .. } = self.pending.remove(index);
-            if self.ignores(signal) {
-                continue;
-            }
-            return Some(match (self.disposition(signal).handler, signal.default_action()) {
-                (DEFAULT, DefaultAction::Stops) => Due::Stops(signal),
-                (DEFAULT, DefaultAction::Ends | DefaultAction::Ignored) => Due::Ends(signal),
-                _ => Due::Catch(signal, cause),
-            });
-        }
-        None
-    }
-
-    /// 待っている呼び出しを中断するシグナルがあれば、その呼び出しをやり直す動作か。
-    ///
-    /// # 契約
-    /// - 後: 残っていて止めていない、捨てないシグナルのうち、次に配るものの `SA_RESTART` @test(handlers_run_like_linux)
-    pub(crate) fn interrupting(&self) -> Option<bool> {
-        let mut first: Option<&Waiting> = None;
-        for waiting in &self.pending {
-            if !self.blocks(waiting.signal) && !self.ignores(waiting.signal) && first.is_none_or(|other| waiting.order() < other.order()) {
-                first = Some(waiting);
-            }
-        }
-        first.map(|waiting| self.disposition(waiting.signal).flags & RESTARTS != 0)
-    }
-
-    /// 配っていないシグナルがあるか (止めているものも)。
-    pub(crate) const fn any_pending(&self) -> bool {
-        !self.pending.is_empty()
-    }
-
-    /// 残っていて、止めているシグナル (rt_sigpending)。
-    ///
-    /// # 契約
-    /// - 後: 番号 1 を最下位のビットとする並び @test(handlers_run_like_linux)
-    pub(crate) fn pending(&self) -> u64 {
-        let mut set = 0;
-        for waiting in &self.pending {
-            if self.blocks(waiting.signal) {
-                set |= waiting.signal.bit();
-            }
-        }
-        set
-    }
-
-    /// 呼び出しの間だけ、止めるシグナルを `set` にする。
-    ///
-    /// # 契約
-    /// - 後: [`Signals::unsuspend`] か、次に配るシグナルの枠が、前の並びに戻す @test(handlers_run_like_linux)
-    /// - 変える: self
-    pub(crate) const fn suspend(&mut self, set: u64) {
-        if self.saved.is_none() {
-            self.saved = Some(self.blocked);
-        }
-        self.blocked = set & !KERNEL_ONLY;
-    }
-
-    /// 呼び出しの間だけ替えた、止めるシグナルを戻す。
-    ///
-    /// # 契約
-    /// - 後: [`Signals::suspend`] の前の並び @test(handlers_run_like_linux)
-    /// - 変える: self
-    pub(crate) const fn unsuspend(&mut self) {
-        if let Some(saved) = self.saved.take() {
-            self.blocked = saved;
-        }
-    }
-
-    /// 写したプロセスの設定。
-    ///
-    /// # 契約
-    /// - 後: 動作と止めるシグナルと別のスタックは同じで、残っているシグナルは無い @test(processes_behave_like_linux)
-    #[must_use]
-    pub(crate) const fn forked(&self) -> Signals {
-        Signals { actions: self.actions, blocked: self.blocked, stack: self.stack, pending: Vec::new(), saved: None }
-    }
-
-    /// 子が終わったとき、親が待つまで残すか。
-    ///
-    /// # 契約
-    /// - 後: SIGCHLD を無視するか SA_NOCLDWAIT なら残さない @test(processes_behave_like_linux)
-    pub(crate) fn keeps_children(&self) -> bool {
-        let action = self.disposition(Signal::CHILD);
-        action.handler != IGNORE && action.flags & NO_CHILD_WAIT == 0
-    }
-
-    /// 命令の失敗のシグナル `signal` が何をするか。
-    ///
-    /// # 契約
-    /// - 後: 既定の動作なら終わらせる。止めているか無視していても、命令の失敗は先へ進めないので終わらせる。他はゲストの関数が処理する @test(signal_calls_match_linux)
-    #[must_use]
-    pub fn fate(&self, signal: Signal) -> Fate {
-        let handler = self.disposition(signal).handler;
-        if handler == DEFAULT || handler == IGNORE || self.blocks(signal) { Fate::Ends } else { Fate::Handled }
-    }
-
-    /// シグナル `signal` をゲストの関数へ配る。関数が受けないなら `None`。
-    ///
-    /// # 契約
-    /// - 後: 関数と、配る前の状態。`SA_RESETHAND` なら動作は既定に戻る @test(handlers_run_like_linux)
-    /// - 変える: self
-    pub(crate) fn catch(&mut self, signal: Signal) -> Option<Caught> {
-        if self.fate(signal) == Fate::Ends {
-            return None;
-        }
-        let number = signal.number();
-        let bit = signal.bit();
-        let (blocked, stack) = (self.saved.take().unwrap_or(self.blocked), self.stack);
-        let action = self.actions.get_mut(usize::from(number.wrapping_sub(1)))?;
-        let caught = Caught {
-            number,
-            handler: action.handler,
-            restorer: (action.flags & RESTORER != 0).then_some(action.restorer),
-            detailed: action.flags & DETAILED != 0,
-            alternate: action.flags & ALTERNATE != 0,
-            blocked,
-            stack,
-            during: action.mask | if action.flags & NOT_DEFERRED == 0 { bit } else { 0 },
-        };
-        if action.flags & ONCE != 0 {
-            action.handler = DEFAULT;
-        }
-        Some(caught)
-    }
-
-    /// `caught` の枠を置き終えた。
-    ///
-    /// # 契約
-    /// - 後: 動作の止めるシグナルを足して止め、配るときに外す旗の別のスタックは無くなる @test(handlers_run_like_linux)
-    /// - 変える: self
-    pub(crate) const fn entered(&mut self, caught: &Caught) {
-        self.block(Change::Block, caught.during);
-        if self.stack.flags & AUTO_DISARM != 0 {
-            self.stack = AltStack { start: 0, size: 0, flags: DISABLED };
-        }
-    }
-
-    /// シグナル `signal` の動作を既定に戻し、止めるのをやめる (枠を置けなかったとき)。
-    ///
-    /// # 契約
-    /// - 後: `signal` は次に配ると終わらせる @test(handlers_run_like_linux)
-    /// - 変える: self
-    pub(crate) fn surrender(&mut self, signal: Signal) {
-        if let Some(action) = self.actions.get_mut(usize::from(signal.number().wrapping_sub(1))) {
-            action.handler = DEFAULT;
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests;

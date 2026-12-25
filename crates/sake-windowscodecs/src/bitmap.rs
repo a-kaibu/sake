@@ -64,7 +64,7 @@ pub static IWICBITMAPLOCK: Interface = Interface {
 
 /// ヒープのブロックに並べた画素。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Held {
+pub struct Held {
     /// ブロックの先頭。
     #[save(1)]
     pub at: u32,
