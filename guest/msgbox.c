@@ -46,6 +46,7 @@ IMPORT HANDLE WINAPI GetDC(HWND hwnd);
 IMPORT int WINAPI ReleaseDC(HWND hwnd, HANDLE dc);
 IMPORT DWORD WINAPI GetPixel(HANDLE dc, int x, int y);
 IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT HANDLE WINAPI SelectObject(HANDLE dc, HANDLE object);
 /* TEXTMETRICA は 20 バイトの欄と 4 バイトの LONG 11 個。 */
 typedef struct {
@@ -359,7 +360,8 @@ void entry(void) {
         class.class_name = "owner";
         RegisterClassA(&class);
     }
-    owned_by = CreateWindowExA(0, "owner", "Owner", 0x10cf0000, 10, 10, 300, 200, NULL, NULL, NULL, NULL);
+    owned_by = CreateWindowExA(0, "owner", "Owner", 0x00cf0000, 10, 10, 300, 200, NULL, NULL, NULL, NULL);
+    ShowWindow(owned_by, 5);
     UpdateWindow(owned_by);
     logging = 1;
     show("owned", owned_by, "a", "O", 0, 2);
