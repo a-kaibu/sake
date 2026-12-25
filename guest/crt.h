@@ -44,6 +44,7 @@ IMPORT unsigned long long _strtoui64(const char *text, char **end, int base);
 IMPORT long long _atoi64(const char *text);
 IMPORT double atof(const char *text);
 IMPORT double strtod(const char *text, char **end);
+IMPORT int sscanf(const char *text, const char *format, ...);
 IMPORT char *strtok(char *text, const char *delims);
 IMPORT int sprintf(char *buffer, const char *format, ...);
 IMPORT int vsprintf(char *buffer, const char *format, void *args);
@@ -133,6 +134,9 @@ typedef __builtin_va_list va_list;
 IMPORT int printf(const char *format, ...);
 IMPORT int fprintf(FILE *stream, const char *format, ...);
 IMPORT int vfprintf(FILE *stream, const char *format, va_list args);
+IMPORT int vfwprintf(FILE *stream, const unsigned short *format, va_list args);
+IMPORT int wprintf(const unsigned short *format, ...);
+IMPORT int fwprintf(FILE *stream, const unsigned short *format, ...);
 
 
 /* スレッド。 */

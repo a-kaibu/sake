@@ -20,13 +20,13 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::{ComObject, DataLength, Span};
 use sake::win::ctx::Ctx;
-use crate::d3d11::resource::{BIND_SHADER, BIND_TARGET};
+use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
 use crate::dxgi::object::Id;
 use sake::win::ole32::com::S_OK;
 use sake_vector::real::Real;
 
 /// WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。
-const UNSUPPORTED_FORMAT: u32 = 0x8898_2F80;
+pub(super) const UNSUPPORTED_FORMAT: u32 = 0x8898_2F80;
 /// D2D1_BITMAP_OPTIONS_TARGET。
 const TARGET: u32 = 1;
 /// D2D1_BITMAP_OPTIONS_CANNOT_DRAW。
@@ -166,7 +166,7 @@ pub(super) fn create_from_surface(ctx: &mut Ctx<'_, '_, D2d1>, (this, surface, p
 /// 描けると測った、面のビットマップの形式。
 const DRAWN: Format = Format { code: BGRA, alpha: PREMULTIPLIED };
 /// D2DERR_INVALID_TARGET。
-const INVALID_TARGET: u32 = 0x8899_0024;
+pub(super) const INVALID_TARGET: u32 = 0x8899_0024;
 
 /// 溜めた命令 `queue` を、面のビットマップ `held` の指す面の画素に描く。
 ///

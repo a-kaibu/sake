@@ -268,7 +268,7 @@ impl Windows {
         for index in 0..self.core.handles.slot_count() {
             let Some(object) = self.core.handles.slot(index) else { continue };
             if let Object::Pipe(end) = object {
-                super::kernel32::pipe::close(&mut self.own.kernel32, env, end)?;
+                super::kernel32::pipe::close(&mut self.own.kernel32, self.core.process, env, end)?;
             }
             match exit_count(&object) {
                 Some(Shared::Mutex(key)) => match self.own.kernel32.objects.closed(Shared::Mutex(key))? {

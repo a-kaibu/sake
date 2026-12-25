@@ -3,8 +3,10 @@
 use sake_raster::single::nearest_f32;
 use sake_save::Save;
 
+use crate::adpcm::{Adpcm, Block, Unmeasured};
 use crate::pace::Walk;
-use crate::units::{Channels, Rate};
+use crate::queue::{Asked, Region};
+use crate::units::{Channels, Frames, Rate};
 
 /// WAVE_FORMAT_EXTENSIBLE。
 pub const EXTENSIBLE: u16 = 0xFFFE;
@@ -101,6 +103,7 @@ pub enum Speakers {
 
 /// 確かめたソース声の形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(valid = |format: &Format| format.block.is_none() || format.sample == Sample::Signed16)]
 pub struct Format {
     /// 周波数。
     #[save(1)]
@@ -114,6 +117,9 @@ pub struct Format {
     /// 話者の配置。
     #[save(4)]
     speakers: Speakers,
+    /// Microsoft ADPCM のブロック。読む時に `sample` (16 ビット) の標本に復号する。
+    #[save(5, absent = None)]
+    block: Option<Block>,
 }
 
 /// WAVEFORMATEX の 18 バイトと、WAVE_FORMAT_EXTENSIBLE ならその後ろの 22 バイトの欄。
@@ -135,6 +141,8 @@ pub struct Wave {
     pub extra: u16,
     /// 後ろの欄。
     pub wide: Option<Wide>,
+    /// wFormatTag が 2 で cbSize が 32 の時の、後ろの欄。
+    pub adpcm: Option<Adpcm>,
 }
 
 /// WAVEFORMATEXTENSIBLE の後ろの欄。
@@ -162,8 +170,6 @@ pub enum Verdict {
 /// 圧縮の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Compression {
-    /// Microsoft ADPCM。
-    Adpcm,
     /// Windows Media Audio (WMA 2・WMA 3・xWMA)。
     Wma,
 }
@@ -190,7 +196,7 @@ impl Wave {
             (1, 24) => Sample::Signed24,
             (1, 32) => Sample::Signed32,
             (3, 32) => Sample::Float32,
-            (2, 4) if matches!(self.channels, 1 | 2) && self.extra == 32 => return Verdict::Compressed(Compression::Adpcm),
+            (2, 4) => return self.adpcm(rate, channels),
             (0x161 | 0x162 | 0x166, 16) => return Verdict::Compressed(Compression::Wma),
             _ => return Verdict::Refused,
         };
@@ -199,9 +205,15 @@ impl Wave {
             Sample::Unsigned8 | Sample::Signed16 | Sample::Signed24 | Sample::Signed32 => matches!(wide.valid, 0 | 8 | 16 | 20 | 24 | 32) && wide.valid <= self.bits,
         });
         let speakers = if self.wide.is_none_or(|wide| wide.mask == 0 || mask_of(channels) == Some(wide.mask)) { Speakers::Usual } else { Speakers::Chosen };
-        let format = Format { rate, channels, sample, speakers };
+        let format = Format { rate, channels, sample, speakers, block: None };
         let average = u64::from(self.rate).saturating_mul(u64::from(format.align()));
         if valid && u32::from(self.align) == format.align() && u64::from(self.average) == average { Verdict::Accepted(format) } else { Verdict::Refused }
+    }
+
+    /// Microsoft ADPCM の形式を受けるか。nAvgBytesPerSec は見ない。
+    fn adpcm(&self, rate: Rate, channels: Channels) -> Verdict {
+        let block = self.adpcm.filter(|_| self.extra == 32 && self.wide.is_none()).and_then(|adpcm| adpcm.block(channels, self.align));
+        block.map_or(Verdict::Refused, |block| Verdict::Accepted(Format { rate, channels, sample: Sample::Signed16, speakers: Speakers::Usual, block: Some(block) }))
     }
 }
 
@@ -215,7 +227,7 @@ impl Format {
     /// 周波数だけを `rate` に替えた形式 (SetSourceSampleRate)。
     #[must_use]
     pub const fn at_rate(self, rate: Rate) -> Format {
-        Format { rate, channels: self.channels, sample: self.sample, speakers: self.speakers }
+        Format { rate, ..self }
     }
 
     /// チャンネルの数。
@@ -236,10 +248,50 @@ impl Format {
         self.speakers
     }
 
-    /// 一標本 (全てのチャンネルの値) のバイト数。
+    /// 読む単位 (nBlockAlign) のバイト数。
     #[must_use]
     pub fn align(self) -> u32 {
-        u32::from(self.channels.count()).saturating_mul(u32::from(self.sample.bytes()))
+        let plain = u32::from(self.channels.count()).saturating_mul(u32::from(self.sample.bytes()));
+        self.block.map_or(plain, |block| block.bytes(self.channels))
+    }
+
+    /// 読む単位一つの標本の数 (ADPCM のブロックの標本の数、他は 1)。
+    #[must_use]
+    pub fn grain(self) -> u32 {
+        self.block.map_or(1, Block::frames)
+    }
+
+    /// 単位の区切りの上の `frames` 標本の、バイト数。
+    #[must_use]
+    pub fn bytes(self, Frames(frames): Frames) -> u32 {
+        frames.checked_div(self.grain()).map_or(0, |blocks| blocks.saturating_mul(self.align()))
+    }
+
+    /// `bytes` バイトのバッファの、頼まれた範囲 (SubmitSourceBuffer)。
+    ///
+    /// # 契約
+    /// - 拒む: バイト数か範囲の欄が単位の区切りに無い、または [`Region::new`] の拒む範囲なら `None`
+    #[must_use]
+    pub fn region(self, bytes: u32, asked: Asked) -> Option<Region> {
+        if bytes.checked_rem(self.align()) != Some(0) || !asked.on(self.grain()) {
+            return None;
+        }
+        let frames = bytes.checked_div(self.align())?.checked_mul(self.grain())?;
+        Region::new(Frames(frames), asked)
+    }
+
+    /// ADPCM なら、読んだバイトを復号した [`Format::sample`] の表し方の標本。他は読んだまま使うので `None`。
+    ///
+    /// # Errors
+    /// ADPCM のブロックの係数の番号が分からなければ [`Unmeasured`]。
+    pub fn decoded(self, bytes: &[u8]) -> Result<Option<Vec<u8>>, Unmeasured> {
+        match self.block {
+            None => Ok(None),
+            Some(block) => match block.decode(self.channels, bytes) {
+                Ok(samples) => Ok(Some(samples)),
+                Err(unmeasured) => Err(unmeasured),
+            },
+        }
     }
 
     /// 位置の進め方。

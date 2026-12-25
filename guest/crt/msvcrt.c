@@ -29,6 +29,7 @@ int _fltused = 0;
 #include "msvcrt/float.c"
 #include "msvcrt/scan.c"
 #include "msvcrt/convert.c"
+#include "msvcrt/sscanf.c"
 #include "msvcrt/output.c"
 #include "msvcrt/jump.c"
 #include "msvcrt/locale.c"

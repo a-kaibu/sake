@@ -148,7 +148,7 @@ fn lock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags, reserved, len, 
     if let Lockable::Refused(error) = target {
         return ctx.fail(error, FALSE);
     }
-    let notice = Notice { base: area.base, event: event_of(ctx, area.event).ok().flatten() };
+    let notice = Notice { base: area.base, event: event_of(ctx, area.event).ok().flatten(), silent: false };
     let Lockable::File(key) = target else { return finished(ctx, Some(notice), Status::Success, 0) };
     let [low, high] = area.offset;
     let (start, len) = wide([low, high, len.0, len_high.0]);
@@ -260,7 +260,7 @@ fn unlock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, reserved, len, len_h
     let (dll, core, env) = ctx.parts();
     freed(dll, core, env)?;
     // イベントは使わない (guest/overlapedge.golden の unlock.unset)。
-    finished(ctx, Some(Notice { base, event: None }), status, 0)
+    finished(ctx, Some(Notice { base, event: None, silent: false }), status, 0)
 }
 
 #[cfg(kani)]

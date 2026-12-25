@@ -6,6 +6,8 @@ use proptest::prelude::*;
 use sake_raster::fixed3d::Compare;
 use sake_raster::soft3d::output::{AlphaTest, Blend, Deep, Depth, Factor, clear_raw};
 use sake_raster::soft3d::paint::{Pipe, Shading, rasterize_point};
+use sake_raster::soft3d::stage::{Argument, Operation, Stage, Step};
+use sake_raster::soft3d::texture::{Address, Between, Level, Texture, Within};
 use sake_raster::soft3d::vertex::Vertex;
 use sake_raster::surface::plane::{Format, Plane, Rect};
 
@@ -76,6 +78,50 @@ mod soft3d {
             if drawn && write {
                 prop_assert!(after.is_some_and(|value| compare.holds(value, stored)));
             }
+        }
+    }
+
+    fn step(operation: u32, first: u32, second: u32) -> Step {
+        Step { operation: Operation::of_color(operation), arguments: [Argument::of(first), Argument::of(second)] }
+    }
+
+    /// 4×4 の 1 段の面に、各画素の番号を書いたテクスチャ。
+    fn numbered(bytes: &mut [u8], plane: Plane) -> Option<()> {
+        for y in 0..4 {
+            for x in 0..4 {
+                plane.put(bytes, x, y, y.wrapping_mul(4).wrapping_add(x))?;
+            }
+        }
+        Some(())
+    }
+
+    fn sampled(address: Address, at: [i64; 2]) -> Option<[u32; 4]> {
+        let plane = Plane::surface(4, 4, Format::Rgb32)?;
+        let mut bytes = vec![0; usize::try_from(plane.bytes()).ok()?];
+        numbered(&mut bytes, plane)?;
+        let stage = Stage { color: step(2, 2, 0), alpha: step(2, 2, 0), factor: 0 };
+        let levels = vec![Level { bytes: &bytes, plane }];
+        let texture = Texture { levels, format: Format::Rgb32, colors: &[], stage, address: [address; 2], magnified: Within::Nearest, reduced: Within::Nearest, between: Between::First, bias: 0.0, least: 0, perspective: true, wound: [false; 2], key: None };
+        texture.sample(at, 0)
+    }
+
+    proptest! {
+        /// 繰り返しと裏返しと端止めは、面の一枚分 (2^36) ずらした座標で同じ画素か、端の画素を読む。
+        #[test]
+        fn addressing_repeats(x in -(8i64 << 36)..(8i64 << 36), y in -(8i64 << 36)..(8i64 << 36)) {
+            const ONE: i64 = 1 << 36;
+            prop_assert_eq!(sampled(Address::Wrap, [x, y]), sampled(Address::Wrap, [x.wrapping_add(ONE), y.wrapping_sub(ONE)]));
+            prop_assert_eq!(sampled(Address::Mirror, [x, y]), sampled(Address::Mirror, [x.wrapping_add(ONE.wrapping_mul(2)), y.wrapping_sub(ONE.wrapping_mul(2))]));
+            prop_assert_eq!(sampled(Address::Clamp, [x, y]), sampled(Address::Clamp, [x.clamp(0, ONE.wrapping_sub(1)), y.clamp(0, ONE.wrapping_sub(1))]));
+        }
+
+        /// 段の演算の答えは、引数がどうでも 8 ビットに収まる。
+        #[test]
+        fn stages_stay_in_bytes(codes in any::<[u32; 6]>(), factor: u32, texel in any::<[u8; 4]>(), vertex in any::<[u8; 4]>()) {
+            let [color, first, second, alpha, third, fourth] = codes;
+            let stage = Stage { color: step(color % 24, first, second), alpha: step(alpha % 24, third, fourth), factor };
+            let out = stage.shaded(texel.map(u32::from), vertex.map(u32::from));
+            prop_assert!(out.iter().all(|value| *value <= 255));
         }
     }
 }

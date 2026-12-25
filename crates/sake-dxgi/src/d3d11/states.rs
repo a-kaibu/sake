@@ -6,7 +6,8 @@ use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::Kind as Child;
-use super::create::{BAD, Refused, failed, words};
+use super::create::{failed, words};
+use sake_d3d11_core::describe::{Refused, Unmeasured};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -74,16 +75,16 @@ pub(super) const fn factor(value: u32, alpha: bool) -> bool {
 const fn target(desc: Target) -> Result<Target, Refused> {
     let [enable, logic, from, to, op, from_alpha, to_alpha, op_alpha, _, mask] = desc;
     if logic != 0 {
-        return Err(Refused::Unmeasured(D3d11Case::LogicOp));
+        return Err(Refused::Unmeasured(Unmeasured::LogicOp));
     }
     if mask > 15 {
-        return Err(BAD);
+        return Err(Refused::Bad);
     }
     if enable == 0 {
         return Ok([0, 0, 2, 1, 1, 2, 1, 1, NOOP, mask]);
     }
     let known = factor(from, false) && factor(to, false) && factor(from_alpha, true) && factor(to_alpha, true) && matches!(op, 1..=5) && matches!(op_alpha, 1..=5);
-    if known { Ok([1, 0, from, to, op, from_alpha, to_alpha, op_alpha, NOOP, mask]) } else { Err(BAD) }
+    if known { Ok([1, 0, from, to, op, from_alpha, to_alpha, op_alpha, NOOP, mask]) } else { Err(Refused::Bad) }
 }
 
 /// 混ぜ方の説明 (版 1 の 82 語) を直す。
@@ -124,10 +125,10 @@ fn depth(desc: [u32; 13]) -> Result<Vec<u32>, Refused> {
     let [enable, write, func, stencil, masks, a0, a1, a2, a3, b0, b1, b2, b3] = desc;
     let faces = [a0, a1, a2, a3, b0, b1, b2, b3];
     if enable != 0 && (write > 1 || !comparison(func)) {
-        return Err(BAD);
+        return Err(Refused::Bad);
     }
     if stencil != 0 && !faces.iter().all(|value| comparison(*value)) {
-        return Err(BAD);
+        return Err(Refused::Bad);
     }
     let mut words = if enable == 0 { vec![0, 1, 2] } else { vec![1, write, func] };
     if stencil == 0 {
@@ -149,10 +150,10 @@ fn depth(desc: [u32; 13]) -> Result<Vec<u32>, Refused> {
 fn raster(desc: [u32; 11]) -> Result<Vec<u32>, Refused> {
     let [fill, cull, front, bias, clamp, slope, clip, scissor, multisample, line, forced] = desc;
     if !matches!(fill, 2 | 3) || !matches!(cull, 1..=3) {
-        return Err(BAD);
+        return Err(Refused::Bad);
     }
     if forced != 0 {
-        return Err(Refused::Unmeasured(D3d11Case::ForcedSamples));
+        return Err(Refused::Unmeasured(Unmeasured::ForcedSamples));
     }
     let flag = |value: u32| u32::from(value != 0);
     Ok(vec![fill, cull, flag(front), bias, clamp, slope, flag(clip), flag(scissor), flag(multisample), flag(line), 0])
@@ -181,7 +182,7 @@ fn sampler(desc: [u32; 13]) -> Result<Vec<u32>, Refused> {
     let anisotropic = kind & 0x55 == 0x55;
     let compares = kind & 0x180 == 0x80;
     if !filter(kind) || !addresses.iter().all(|address| matches!(address, 1..=5)) || (anisotropic && !matches!(anisotropy, 1..=16)) || (compares && !comparison(func)) {
-        return Err(BAD);
+        return Err(Refused::Bad);
     }
     let [r, g, b, a] = if addresses.contains(&4) { [r, g, b, a] } else { [0; 4] };
     let anisotropy = if anisotropic { anisotropy } else { 0 };
@@ -276,7 +277,7 @@ fn padded<const N: usize>(mut desc: [u32; N]) -> [u32; N] {
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_blend_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateBlendState";
-    let checked = words::<66>(ctx, API, desc.get())?.ok_or(BAD).and_then(|desc| {
+    let checked = words::<66>(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(|desc| {
         let targets = core::array::from_fn(|at| widened(padded(slot::<8>(&desc, at))));
         blend(desc[0], desc[1], &targets)
     });
@@ -295,7 +296,7 @@ pub(super) fn create_blend_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out):
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_blend_state1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device1::CreateBlendState1";
-    let checked = words::<82>(ctx, API, desc.get())?.ok_or(BAD).and_then(|desc| {
+    let checked = words::<82>(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(|desc| {
         let targets = core::array::from_fn(|at| padded(slot::<10>(&desc, at)));
         blend(desc[0], desc[1], &targets)
     });
@@ -314,7 +315,7 @@ pub(super) fn create_blend_state1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_depth_stencil_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateDepthStencilState";
-    let checked = words(ctx, API, desc.get())?.ok_or(BAD).and_then(depth);
+    let checked = words(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(depth);
     create(ctx, API, this.0, Class::Depth, checked, out.get())
 }
 
@@ -330,7 +331,7 @@ pub(super) fn create_depth_stencil_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, des
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_rasterizer_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateRasterizerState";
-    let checked = words::<10>(ctx, API, desc.get())?.ok_or(BAD).and_then(|[a, b, c, d, e, f, g, h, i, j]| raster([a, b, c, d, e, f, g, h, i, j, 0]));
+    let checked = words::<10>(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(|[a, b, c, d, e, f, g, h, i, j]| raster([a, b, c, d, e, f, g, h, i, j, 0]));
     create(ctx, API, this.0, Class::Raster, checked, out.get())
 }
 
@@ -346,7 +347,7 @@ pub(super) fn create_rasterizer_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, 
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_rasterizer_state1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device1::CreateRasterizerState1";
-    let checked = words(ctx, API, desc.get())?.ok_or(BAD).and_then(raster);
+    let checked = words(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(raster);
     create(ctx, API, this.0, Class::Raster, checked, out.get())
 }
 
@@ -362,7 +363,7 @@ pub(super) fn create_rasterizer_state1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc,
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_sampler_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateSamplerState";
-    let checked = words(ctx, API, desc.get())?.ok_or(BAD).and_then(sampler);
+    let checked = words(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(sampler);
     create(ctx, API, this.0, Class::Sampler, checked, out.get())
 }
 

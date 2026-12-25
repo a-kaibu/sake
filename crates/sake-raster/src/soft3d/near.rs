@@ -34,10 +34,13 @@ pub struct Scale {
 }
 
 impl Scale {
+    /// 遠近を付けないときの、揃えない倍率。
+    pub const WHOLE: Self = Self { place: 1.0, weight: 1.0 };
+
     /// 線の両端か点の rhw のうち一番大きい値から。
     #[must_use]
     pub fn thin(most: f32) -> Self {
-        if most > 1.0 { Self::new(most) } else { Self { place: 1.0, weight: 1.0 } }
+        if most > 1.0 { Self::new(most) } else { Self::WHOLE }
     }
 
     /// 三角形の頂点の rhw のうち一番大きい値から。

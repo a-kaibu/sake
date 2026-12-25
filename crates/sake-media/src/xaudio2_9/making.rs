@@ -9,6 +9,7 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, guid};
 use sake::win::state;
 use sake_xaudio2_core::engine::{Sender, SendsError, Target};
+use sake_xaudio2_core::adpcm::Adpcm;
 use sake_xaudio2_core::format::{Compression, EXTENSIBLE, Format, Speakers, Verdict, Wave, Wide};
 use sake_xaudio2_core::units::{Channels, Rate, Ratio};
 use sake_xaudio2_core::voice::{Kind, Listener, Send, SendFiltering, Source, Voice, VoiceId};
@@ -53,7 +54,20 @@ fn wave_at(ctx: &mut Ctx<'_, '_, Xaudio2>, at: Va) -> Result<Result<Wave, Reply>
         bits: u16::from_le_bytes([b0, b1]),
         extra: u16::from_le_bytes([x0, x1]),
         wide: None,
+        adpcm: None,
     };
+    // Microsoft ADPCM (wFormatTag 2) の後ろの欄。
+    if wave.tag == 2 && wave.extra == 32 {
+        let [f0, f1, n0, n1] = match ctx.read_or_raise::<[u8; 4]>(at.wrapping_add(18))? {
+            Ok(bytes) => bytes,
+            Err(reply) => return Ok(Err(reply)),
+        };
+        let pairs = match ctx.read_or_raise::<[u8; 28]>(at.wrapping_add(22))? {
+            Ok(bytes) => bytes,
+            Err(reply) => return Ok(Err(reply)),
+        };
+        wave.adpcm = Some(Adpcm { frames: u16::from_le_bytes([f0, f1]), count: u16::from_le_bytes([n0, n1]), pairs: pairs_of(pairs) });
+    }
     if wave.tag == EXTENSIBLE {
         let [v0, v1, m0, m1, m2, m3] = match ctx.read_or_raise::<[u8; 6]>(at.wrapping_add(18))? {
             Ok(bytes) => bytes,
@@ -66,6 +80,16 @@ fn wave_at(ctx: &mut Ctx<'_, '_, Xaudio2>, at: Va) -> Result<Result<Wave, Reply>
         wave.wide = Some(Wide { valid: u16::from_le_bytes([v0, v1]), mask: u32::from_le_bytes([m0, m1, m2, m3]), kind: tag_of(subtype) });
     }
     Ok(Ok(wave))
+}
+
+/// 並んだ 7 組の係数。
+fn pairs_of(bytes: [u8; 28]) -> [[i16; 2]; 7] {
+    let mut pairs = [[0i16; 2]; 7];
+    let halves = bytes.as_chunks::<2>().0.iter().map(|two| i16::from_le_bytes(*two));
+    for (half, value) in pairs.iter_mut().flatten().zip(halves) {
+        *half = value;
+    }
+    pairs
 }
 
 /// 形式の番号の GUID (KSDATAFORMAT_SUBTYPE: {番号-0000-0010-8000-00AA00389B71}) なら、その番号。
@@ -140,7 +164,6 @@ pub(super) fn create_source_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(thi
     let format: Format = match wave.verdict() {
         Verdict::Accepted(format) => format,
         Verdict::Refused => return Ok(Reply::Return(REFUSED)),
-        Verdict::Compressed(Compression::Adpcm) => return Err(unsupported(API, Xaudio2Case::AdpcmSource)),
         Verdict::Compressed(Compression::Wma) => return Err(unsupported(API, Xaudio2Case::WmaSource)),
     };
     let sender = Sender { stage: None, channels: format.channels(), speakers: format.speakers(), fixed: (flags & NO_SRC != 0).then_some(format.rate()) };

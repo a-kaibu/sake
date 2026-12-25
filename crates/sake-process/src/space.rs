@@ -265,6 +265,23 @@ impl<R: Region> Space<'_, R> {
         if self.all.drain(self.process)? && self.all.is_clean() { Ok(()) } else { Err(Abort::Broken(Broken::Leak)) }
     }
 
+    /// 内容を置いてあるバイト数。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `Abort`
+    /// - 後: 置いてある所の長さの和 @test(filling_places_only_the_holes)
+    pub fn resident(&self) -> Result<u64, Abort> {
+        let (mut from, mut total) = (0, 0_u64);
+        while let Some((first, last)) = self.placed_from(from)? {
+            total = total.saturating_add(last.saturating_sub(first));
+            if last <= from {
+                break;
+            }
+            from = last;
+        }
+        Ok(total)
+    }
+
     /// `from` を含むか、その上の、内容を置いてある最初の所 (先頭と、含まない終わり)。
     fn placed_from(&self, from: u64) -> Result<Option<(u64, u64)>, Abort> {
         let found = self.all.kernel.next_mapping(self.process, GuestAddr::new(from))?;

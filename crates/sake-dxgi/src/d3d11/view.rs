@@ -6,10 +6,12 @@ use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::Kind as Child;
-use super::create::{BAD, DEPTH, Refused, SHADER, TARGET, UNORDERED, failed, words};
-use super::resource::{BIND_DEPTH, BIND_SHADER, BIND_TARGET, BIND_UNORDERED, MISC_CUBE, MISC_RAW, MISC_STRUCTURED, Resource, Shape};
-use super::formats::support;
-use super::unit::{family, serves, typeless, unit};
+use super::create::{failed, words};
+use sake_d3d11_core::describe::{DEPTH, Refused, SHADER, TARGET, UNORDERED, Unmeasured};
+use super::resource::Resource;
+use sake_d3d11_core::resource::{BIND_DEPTH, BIND_SHADER, BIND_TARGET, BIND_UNORDERED, MISC_CUBE, MISC_RAW, MISC_STRUCTURED, Shape};
+use sake_d3d11_core::formats::support;
+use sake_d3d11_core::unit::{family, serves, typeless, unit};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -295,13 +297,13 @@ fn range(role: Role, resource: &Resource, dimension: Dimension, asked: [u32; 4])
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 fn elements(role: Role, id: Id, resource: &Resource, desc: Option<[u32; 6]>) -> Result<View, Refused> {
     let [size, .., stride] = resource.desc[..] else {
-        return Err(BAD);
+        return Err(Refused::Bad);
     };
     let structured = resource.misc & MISC_STRUCTURED != 0;
     let (format, dimension, first, count, flags) = match desc {
         None if structured => (0, Dimension::Elements, 0, size.checked_div(stride).unwrap_or(0), 0),
-        None => return Err(BAD),
-        Some([format, number, first, count, flags, _]) => (format, role.dimension(number).ok_or(BAD)?, first, count, flags),
+        None => return Err(Refused::Bad),
+        Some([format, number, first, count, flags, _]) => (format, role.dimension(number).ok_or(Refused::Bad)?, first, count, flags),
     };
     let flags = if role == Role::Unordered || dimension == Dimension::Extended { flags } else { 0 };
     let raw = flags & RAW_VIEW != 0;
@@ -315,14 +317,14 @@ fn elements(role: Role, id: Id, resource: &Resource, desc: Option<[u32; 6]>) -> 
         apt.then(|| unit(format)).flatten().map(|unit| unit.bytes)
     };
     let (Some(bytes), Dimension::Elements | Dimension::Extended) = (bytes, dimension) else {
-        return Err(BAD);
+        return Err(Refused::Bad);
     };
     let fits = first.checked_add(count).and_then(|end| end.checked_mul(bytes)).is_some_and(|end| end <= size);
     if resource.bind & role.needs().0 == 0 || count == 0 || !fits {
-        return Err(BAD);
+        return Err(Refused::Bad);
     }
     if format == SHARED_EXPONENT {
-        return Err(Refused::Unmeasured(D3d11Case::SharedExponent));
+        return Err(Refused::Unmeasured(Unmeasured::SharedExponent));
     }
     Ok(View { role, resource: id, format, dimension, range: Range { mips: (0, 1), slices: (first, count) }, flags })
 }
@@ -338,7 +340,7 @@ fn check(role: Role, id: Id, resource: &Resource, desc: Option<[u32; 6]>) -> Res
     let (bind, bits) = role.needs();
     if resource.format == AYUV {
         // 映像の形は、見る形を言わない見え方を作れない。言う見え方は測っていない。
-        return Err(if desc.is_none() { BAD } else { Refused::Unmeasured(D3d11Case::VideoFormat) });
+        return Err(if desc.is_none() { Refused::Bad } else { Refused::Unmeasured(Unmeasured::VideoFormat) });
     }
     if resource.shape == Shape::Buffer {
         return elements(role, id, resource, desc);
@@ -353,10 +355,10 @@ fn check(role: Role, id: Id, resource: &Resource, desc: Option<[u32; 6]>) -> Res
     let word = role == Role::Unordered && matches!(format, R32_FLOAT | R32_UINT | R32_SINT) && WORDS.contains(&resource.format);
     let cast = if typeless(resource.format) { word || (family(format) == resource.format && !typeless(format)) } else { format == resource.format };
     if resource.bind & bind == 0 || !cast || !serves(format, bits) || flags & !3 != 0 {
-        return Err(BAD);
+        return Err(Refused::Bad);
     }
-    let dimension = dimension.ok_or(BAD)?;
-    let range = range(role, resource, dimension, asked).ok_or(BAD)?;
+    let dimension = dimension.ok_or(Refused::Bad)?;
+    let range = range(role, resource, dimension, asked).ok_or(Refused::Bad)?;
     Ok(View { role, resource: id, format, dimension, range, flags })
 }
 
@@ -449,7 +451,7 @@ impl Dxgi {
 fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, resource, desc, out): (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     let device = ctx.dll().device(api, this.0)?.0;
     if resource.0 == 0 {
-        return failed(ctx, api, out.get(), BAD);
+        return failed(ctx, api, out.get(), Refused::Bad);
     }
     let asked = match role {
         Role::Shader | Role::Depth => words::<6>(ctx, api, desc.get())?,

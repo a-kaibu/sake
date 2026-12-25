@@ -352,6 +352,11 @@ impl<R: Region> ProcessMemory<'_, R> {
         Ok((mapped, present))
     }
 
+    /// 内容を置いてあるバイト数。
+    pub(crate) fn resident(&self) -> Result<u64, End> {
+        Ok(self.space.resident()?)
+    }
+
     /// ゲストの `at` から `out` の長さだけ読む。触れられない番地に当たれば、その前までの長さを返す。
     ///
     /// # 契約

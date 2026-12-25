@@ -6,8 +6,8 @@
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, Index};
 use super::bind::{Slot, attach, pointers, spread, within};
-use super::dxbc::Stage;
-use super::resource::Shape;
+use sake_d3d11_core::dxbc::Stage;
+use sake_d3d11_core::resource::Shape;
 use super::states::Class;
 use sake::end::End;
 use sake::win::Reply;
