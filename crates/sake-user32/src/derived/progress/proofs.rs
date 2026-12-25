@@ -94,11 +94,12 @@ fn user_bar_lights() {
     }
 }
 
-/// 16 ビットの幅の塗りの上の光: 両端で 0、真ん中で最も濃く、左右の濃さの差は高々 1。
+/// 幅 511 画素 (実機で測った棒は 487) までの塗りの上の光: 両端で 0、真ん中で最も濃く、左右の濃さの差は高々 1。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_bar_shares() {
     let (right, gone): (u16, u16) = (kani::any(), kani::any());
+    kani::assume(right < 512);
     let (right, gone) = (i32::from(right), i32::from(gone));
     let whole = right + 127;
     kani::assume(gone <= whole);
