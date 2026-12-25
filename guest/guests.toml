@@ -4382,6 +4382,12 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3d9format"
+about = "Direct3D 9 の 16 ビットと DXT のテクスチャの大きさ・並び・色の広げ方と復号・更新のゲスト (`guest/d3d9format.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "d3d9cube"
 about = "Direct3D 9 の立方体のテクスチャの面の並び・Lock・UpdateTexture のゲスト (`guest/d3d9cube.c`)。"
 golden = true
