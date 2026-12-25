@@ -23,14 +23,14 @@ struct Runtime {
 const RUNTIMES: [Runtime; 5] = [
     Runtime { name: "msvcrt", base: "/base:0x77000000", sources: &["msvcrt"], imports: &["kernel32"], entry: DllEntry::DllMain, machine: Machine::X86 },
     Runtime { name: "kernelbase", base: "/base:0x76F00000", sources: &["kernelbase", "overlapped", "lane", "pool", "threadpool"], imports: &["kernel32"], entry: DllEntry::Absent, machine: Machine::X86 },
-    Runtime { name: "quartz", base: "/base:0x6F000000", sources: &["quartz"], imports: &["kernel32", "user32", "ole32", "dsound"], entry: DllEntry::Absent, machine: Machine::X86 },
+    Runtime { name: "quartz", base: "/base:0x6F000000", sources: &["quartz"], imports: &["kernel32", "user32", "ole32", "dsound", "sakequartz"], entry: DllEntry::Absent, machine: Machine::X86 },
     Runtime { name: "kernelbase64", base: "/base:0x76E00000", sources: &["kernelbase"], imports: &["kernel32"], entry: DllEntry::Absent, machine: Machine::X64 },
     Runtime { name: "sakeweb", base: "/base:0x76E00000", sources: &["sakeweb"], imports: &["kernel32", "user32"], entry: DllEntry::Absent, machine: Machine::X86 },
 ];
 
 fn build() -> Result<(), String> {
     // 縦断シナリオのゲストを変えただけで、sake と全ての試験を作り直さない。
-    let (out, guest) = sake_guestbuild::dirs(&["crt", "kernel32.def", "user32.def", "ole32.def", "dsound.def", "sake.def"])?;
+    let (out, guest) = sake_guestbuild::dirs(&["crt", "kernel32.def", "user32.def", "ole32.def", "dsound.def", "sake.def", "sakequartz.def"])?;
     let crt = guest.join("crt");
     let wide = out.join("x64");
     std::fs::create_dir_all(&wide).map_err(|error| format!("{}: {error}", wide.display()))?;
@@ -39,7 +39,7 @@ fn build() -> Result<(), String> {
             Machine::X86 => &out,
             Machine::X64 => &wide,
         };
-        // sake.def は、sake だけが持つ関数 (扱わない使い方で止める CrtUnsupported など)。
+        // sakequartz.def は quartz だけが呼ぶ、動画の復号と音楽の口。sake.def は、sake だけが持つ関数 (扱わない使い方で止める CrtUnsupported など)。
         let mut libs = Vec::new();
         for import in imports.iter().chain(&["sake"]) {
             let (def, lib) = (guest.join(format!("{import}.def")), dir.join(format!("{import}.lib")));

@@ -119,10 +119,7 @@ fn thread_default(ctx: &mut Ctx<'_, '_, Imm32>, api: &'static str, thread: Threa
 fn window_context(ctx: &mut Ctx<'_, '_, Imm32>, api: &'static str, hwnd: Hwnd) -> Result<(u32, u32), End> {
     let thread = own_window(ctx, api, hwnd)?;
     let default = thread_default(ctx, api, thread)?;
-    let current = match ctx.dll().associations.get(&hwnd) {
-        Some(&context) => context,
-        None => default,
-    };
+    let current = super::needs::association(ctx, hwnd).unwrap_or(default);
     Ok((current, default))
 }
 
@@ -186,11 +183,6 @@ fn imm_associate_context(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd, context): (Hwnd, H
     if !change.changes {
         return Ok(Reply::Return(change.answer));
     }
-    let associations = &mut ctx.dll_mut().associations;
-    if context.0 == default {
-        associations.remove(&hwnd);
-    } else {
-        associations.insert(hwnd, context.0);
-    }
+    super::needs::associate(ctx, hwnd, (context.0 != default).then_some(context.0));
     ctx.fail(WinError::SUCCESS, change.answer)
 }

@@ -32,6 +32,35 @@ pub(super) fn focus(ctx: &Ctx<'_, '_, Imm32>) -> Option<Hwnd> {
     ctx.view().shared.user32.queues.get(&ctx.thread()).and_then(|queue| queue.focus.hwnd())
 }
 
+/// ウィンドウ `hwnd` に付け替えた入力文脈 (user32 のウィンドウの覚え)。0 は外したもの。
+///
+/// # 契約
+/// - 拒む: 付け替えていなければ `None`
+/// - 後: 付け替えた入力文脈 @test(sake::guests immctx::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+pub(super) fn association(ctx: &Ctx<'_, '_, Imm32>, hwnd: Hwnd) -> Option<u32> {
+    ctx.view().shared.user32.ime_contexts.get(&hwnd).copied()
+}
+
+/// ウィンドウ `hwnd` の入力文脈を `context` に付け替える。`None` ならスレッドの既定へ戻す。
+///
+/// # 契約
+/// - 後: [`association`] の答えが `context` @test(sake::guests immctx::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Imm32>, Hwnd, Option<u32>))]
+pub(super) fn associate(ctx: &mut Ctx<'_, '_, Imm32>, hwnd: Hwnd, context: Option<u32>) {
+    let (win, _) = ctx.whole();
+    let contexts = &mut win.shared.user32.ime_contexts;
+    match context {
+        Some(context) => contexts.insert(hwnd, context),
+        None => contexts.remove(&hwnd),
+    };
+}
+
 /// 入力文脈の変化 `notices` を、user32 の [`user32::ime::notify`] で `target` へ知らせる。
 ///
 /// # 契約

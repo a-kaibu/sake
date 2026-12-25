@@ -6,6 +6,7 @@ use kome::{ObjectId, Resource, ThreadId};
 
 use crate::end::End;
 use crate::guest::{PageLen, Va};
+use crate::win::leaf::Requests;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::vm::Origin;
 use crate::pe::Symbol;
@@ -460,10 +461,10 @@ pub(super) fn table_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> Tab
 
 /// ExitProcess: Windows と同じく、他のスレッドを終わらせてから、DLL の初期化の関数と TLS の関数を
 /// DLL_PROCESS_DETACH で呼び、`code` で終わる。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ThreadId, u32) -> Result<Reply, End>)]
-pub(super) fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, code: u32) -> Result<Reply, End> {
-    let (win, env) = ctx.whole();
-    win.exit_process(env, thread, code)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, u32) -> Result<Reply, End>)]
+pub(super) fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, code: u32) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    requests.exit_process(ctx.whole(), thread, code)
 }
 
 /// スレッド `thread` の TLS の追加の欄を取り、スレッド環境から指す。取れなければ `Err(資源)`。
@@ -506,20 +507,19 @@ pub(super) fn spawn(ctx: &mut Ctx<'_, '_, Kernel32>, start: Va, parameter: u32, 
     if win.is_wide() { win.spawn_wide(env, (start, Va::new(parameter)), stack, begin) } else { win.spawn(env, start, parameter, stack, reason, begin) }
 }
 
-/// スレッドを `code` で終える。知らせる関数があれば DLL_THREAD_DETACH で呼んでから終わる。
+/// 呼んだスレッドを `code` で終える。知らせる関数があれば DLL_THREAD_DETACH で呼んでから終わる。
 ///
 /// # 契約
-/// - 前: `thread` は動いているスレッド @caller
 /// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドを終えられなければ失敗
 /// - 後: 知らせる関数が無ければスレッドは終わり `Reply::Ended`。あれば最初の関数を呼ぶ `Reply::Call` (呼び終えたら終わる) @test(sake::guests tls::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 知らせる関数の表を読んだ後で、スレッドを終えられずに止まる
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ThreadId, u32) -> Result<Reply, End>)]
-pub(super) fn end_thread(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, code: u32) -> Result<Reply, End> {
-    let (win, env) = ctx.whole();
-    win.end_thread(env, thread, code)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, u32) -> Result<Reply, End>)]
+pub(super) fn end_thread(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, code: u32) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    requests.end_thread(ctx.whole(), thread, code)
 }
 
 

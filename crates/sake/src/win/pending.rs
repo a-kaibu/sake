@@ -105,15 +105,8 @@ pub enum Pending {
     Text(user32::wintext::other::Text),
     /// MsgWaitForMultipleObjects と WaitMessage の待機 (続きは [`user32::User::msgwaits`])。対象か列の合図か期限で解け、確かめ直す。
     MsgWait,
-    /// 音楽の終わりの待機 (IMediaEvent::WaitForCompletion)。終わりの時刻か期限で解ける。
-    Completion {
-        /// 待っているフィルタグラフのポインタ。
-        graph: u32,
-        /// 出来事の番号を書く先。
-        code: Va,
-        /// この時刻より後に解ければ、列に残るものの後始末をする (時計の終わりを越えるなら無し)。
-        peeks: Option<kome::Instant>,
-    },
+    /// 葉の DLL の待機 (続きは [`super::leaf::Waits`])。
+    Leaf(super::api::Dll),
     /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
     Message {
         /// 取り出したメッセージの渡し先。
@@ -177,7 +170,7 @@ impl Pending {
             | Pending::StepReply
             | Pending::Text(_)
             | Pending::MsgWait
-            | Pending::Completion { .. }
+            | Pending::Leaf(_)
             | Pending::Message { .. }
             | Pending::Transfer { .. }
             | Pending::Whole { .. } => None,
@@ -208,14 +201,10 @@ pub enum Whole {
     CursorFile,
     /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
     Library,
-    /// 音楽のファイル (IGraphBuilder::RenderFile、quartz の songs)。
-    Song,
     /// 動画のファイル (mciSendCommandA の MCI_OPEN、winmm の movies)。
     Movie,
     /// MCI の WAVE の装置のファイル (mciSendCommandA・mciSendStringA など、winmm の decks)。待ちが解けた後で続きを決める。
     Wave,
-    /// 実行ファイル自身でないファイルの版の情報 (GetFileVersionInfoSizeA など、version の reads)。
-    VersionInfo,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
     Image,
 }

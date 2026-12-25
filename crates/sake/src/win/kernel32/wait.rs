@@ -43,6 +43,14 @@ pub(in crate::win) fn deadline_after(periods: &Periods, now: Instant, millis: u3
     }
 }
 
+impl crate::win::Core {
+    /// 時刻 `now` から `millis` ミリ秒の待ちの期限 ([`deadline_after`])。
+    #[must_use]
+    pub fn deadline(&self, now: Instant, millis: u32) -> Deadline {
+        deadline_after(&self.periods, now, millis)
+    }
+}
+
 /// # 契約
 /// - 拒む: [`wait_one`] の拒むもの
 /// - 後: [`wait_one`] と同じ @test(sake::guests waittimer::the_default_host_matches_windows)
@@ -144,7 +152,7 @@ pub(in crate::win) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId,
         Pending::Overlapped { io } => super::overlapped::woken(ctx, io),
         Pending::Pipe { outs, notice } => super::pipe::woken(ctx, outs, notice, outcome),
         Pending::FileLock { notice } => super::lockex::woken(ctx, notice, outcome),
-        Pending::Wait | Pending::Sleep | Pending::Loader { .. } | Pending::Wave | Pending::Played | Pending::Timer | Pending::Reply | Pending::StepReply | Pending::Text(_) | Pending::MsgWait | Pending::Completion { .. } | Pending::Message { .. } | Pending::Transfer { .. } | Pending::Whole { .. } => Err(state("続きを持つ kernel32 の待ちでない")),
+        Pending::Wait | Pending::Sleep | Pending::Loader { .. } | Pending::Wave | Pending::Played | Pending::Timer | Pending::Reply | Pending::StepReply | Pending::Text(_) | Pending::MsgWait | Pending::Leaf(_) | Pending::Message { .. } | Pending::Transfer { .. } | Pending::Whole { .. } => Err(state("続きを持つ kernel32 の待ちでない")),
     }
 }
 

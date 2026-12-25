@@ -23,6 +23,8 @@ sake-services.workspace = true
 sake-display.workspace = true
 sake-media.workspace = true
 sake-shlwapi.workspace = true
+sake-msacm32.workspace = true
+sake-quartz.workspace = true
 sake-windowscodecs.workspace = true
 sake-dsound.workspace = true
 

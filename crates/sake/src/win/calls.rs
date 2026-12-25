@@ -79,7 +79,7 @@ impl Windows {
                 // スレッドがあればそのスレッドだけが終わる (guest/entryret.golden)。
                 let code = cpu.reg(Reg::Eax);
                 let frame = Frame { ret: addr, esp: cpu.reg(Reg::Esp) };
-                let reply = self.end_thread(env, thread, code)?;
+                let reply = self.end_thread(loans, env, thread, code)?;
                 return self.reply(env, thread, frame, reply);
             }
             GateTarget::Attach => {
@@ -90,7 +90,7 @@ impl Windows {
                 }
                 let (start, reason) = self.core.threads.get_mut(&thread).and_then(|entry| entry.attach.take()).ok_or(state("知らせの入口から始まらないスレッド"))?;
                 let frame = Frame { ret: start, esp: cpu.reg(Reg::Esp) };
-                let reply = self.notify(env, thread, reason, 0, After::Start)?;
+                let reply = self.notify(loans, env, thread, (reason, 0, After::Start))?;
                 return self.reply(env, thread, frame, reply);
             }
             GateTarget::CallbackReturn => return self.callback_returned(loans, env, thread),
@@ -221,7 +221,7 @@ impl Windows {
                     // レジスタは待つ前のままなので、呼ばれた入口からやり直す。
                     LoaderResume::Entry => Ok(env.kernel.continue_thread(thread)?),
                     LoaderResume::EndThread(code) => {
-                        let reply = self.end_cleaned(env, thread, code)?;
+                        let reply = self.end_cleaned(loans, env, thread, code)?;
                         self.reply(env, thread, frame, reply)
                     }
                 }
@@ -256,8 +256,8 @@ impl Windows {
                 let reply = user32::msgwait::woken(&mut ctx::Ctx::new(self, env, entered), thread, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
-            Pending::Completion { graph, code, peeks } => {
-                let reply = super::quartz::music::woken(&mut ctx::Ctx::new(self, env, entered), (graph, code, peeks))?;
+            Pending::Leaf(dll) => {
+                let reply = (self.leaf_waits(dll)?.woken)(loans, (&mut *self, &mut *env), entered)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Message { out, filter } => {
@@ -335,8 +335,6 @@ impl Windows {
                 Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Wave => winmm::mciwave::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
-                Whole::Song => super::quartz::music::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
-                Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
@@ -425,6 +423,9 @@ impl Windows {
                 }
             }
         }
+        if let Some((Pending::Leaf(dll), _)) = entry.pending {
+            (self.leaf_waits(dll)?.forget)(loans, self.core.process, thread)?;
+        }
         if let Some((Pending::Section { cs }, _)) = entry.pending {
             super::kernel32::sync::abandon(&mut self.own.kernel32, cs)?;
         }
@@ -506,14 +507,6 @@ impl Windows {
                 self.own.winmm.movies.forget_read(io);
                 true
             }
-            Whole::Song => {
-                self.own.quartz.forget_read(io);
-                true
-            }
-            Whole::VersionInfo => {
-                self.shared.version.reads.remove(&io);
-                true
-            }
             Whole::Image => {
                 self.own.kernel32.launches.remove(&io);
                 true
@@ -524,6 +517,11 @@ impl Windows {
     /// 葉の DLL `dll` の、ファイル全体の読み込みの続き。
     fn leaf_reads(&self, dll: api::Dll) -> Result<super::leaf::Reads, End> {
         self.core.leaves.get(dll).and_then(|leaf| leaf.reads).ok_or(state("読み込みの続きの無い葉の DLL"))
+    }
+
+    /// 葉の DLL `dll` の、待ちの続き。
+    fn leaf_waits(&self, dll: api::Dll) -> Result<super::leaf::Waits, End> {
+        self.core.leaves.get(dll).and_then(|leaf| leaf.hooks.waits).ok_or(state("待ちの続きの無い葉の DLL"))
     }
 
     /// 消えたスレッドの記録の終了の資源 (`last`) を、プロセスが生きていれば手放す。
@@ -581,10 +579,9 @@ impl Windows {
         self.release_host(loans, env);
         self.core.records.clear();
         self.own.kernel32.allocations.clear();
-        // ファイルのフォントの登録と版の情報の問い合わせと、読み込みの途中の写像の表はシステム全体なので、このプロセスの要求の分だけを外す。
+        // ファイルのフォントの登録と、読み込みの途中の写像の表はシステム全体なので、このプロセスの要求の分だけを外す。
         for io in self.core.transfers.keys() {
             self.shared.gdi32.font_reads.remove(io);
-            self.shared.version.reads.remove(io);
             self.own.kernel32.section_reads.remove(io);
         }
         self.core.transfers.clear();

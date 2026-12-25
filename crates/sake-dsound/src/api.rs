@@ -61,9 +61,8 @@ pub(super) const IID_IDIRECTSOUNDNOTIFY: [u8; 16] = guid(0xB021_0783, 0x89CD, 0x
 /// ゲストのメモリの `len` バイト。読めなければ扱わない使い方。
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32, u32) -> Result<Vec<u8>, End>)]
 pub(super) fn dread(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, addr: u32, len: u32) -> Result<Vec<u8>, End> {
-    let mut bytes = vec![0u8; sake::guest::host_len(len)];
-    match abi::read_into(ctx.process(), ctx.env(), Va::new(addr), &mut bytes).or_fault()? {
-        Ok(()) => Ok(bytes),
+    match abi::read_vec(ctx.process(), ctx.env(), Va::new(addr), sake::guest::host_len(len)).or_fault()? {
+        Ok(bytes) => Ok(bytes),
         Err(_) => Err(unsupported(api, DsoundCase::UnreadableArgs)),
     }
 }

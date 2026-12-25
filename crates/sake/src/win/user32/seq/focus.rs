@@ -56,7 +56,7 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
     match focused {
         Some(current) if current == hwnd => Ok(Vec::new()),
         Some(current) => {
-            if super::super::needs::ime_detached(ctx, hwnd) || super::super::needs::ime_detached(ctx, current) {
+            if ctx.dll().ime_detached(hwnd) || ctx.dll().ime_detached(current) {
                 return Err(unsupported(API, User32Case::FocusDetached));
             }
             super::super::msg::queue(ctx.dll_mut(), thread)?.focus = Focus(Some(hwnd));
@@ -89,7 +89,7 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
             let partner = ctx.dll().desktop.partner_word();
             let context = Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL));
             let set_focus = Step::Send(Send::values(hwnd, WM_SETFOCUS, partner, 0));
-            if super::super::needs::ime_detached(ctx, hwnd) {
+            if ctx.dll().ime_detached(hwnd) {
                 return Ok(vec![context, Step::Error(WinError::INVALID_HANDLE), set_focus]);
             }
             Ok(vec![context, set_focus])
@@ -118,7 +118,7 @@ pub(super) fn focus_if_none(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd:
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub(super) fn settle(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
-    if super::super::needs::ime_detached(ctx, hwnd) {
+    if ctx.dll().ime_detached(hwnd) {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     Ok(())
@@ -129,7 +129,7 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End>
 /// # 契約
 /// - 後: 入力文脈を外したウィンドウなら `steps` の後に [`Step::Succeed`]、他は `steps` のまま @test(sake::guests showpopcap::the_default_host_matches_windows)
 pub(super) fn settled(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, mut steps: Vec<Step>) -> Vec<Step> {
-    if super::super::needs::ime_detached(ctx, hwnd) {
+    if ctx.dll().ime_detached(hwnd) {
         steps.push(Step::Succeed);
     }
     steps

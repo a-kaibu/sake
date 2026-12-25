@@ -96,17 +96,6 @@ pub enum Then {
     Automation(Box<crate::win::oleaut32::work::Errand>),
     /// EnumWindows の次のウィンドウ ([`crate::win::user32::enumerate`])。
     Enumerate,
-    /// acmDriverEnum の続き。
-    AcmEnum {
-        /// 呼び返しのアドレス。
-        target: u32,
-        /// 呼び返しに渡すデータ。
-        instance: u32,
-        /// 残りの駆動部の HACMDRIVERID と fdwSupport。
-        rest: Vec<(u32, u32)>,
-    },
-    /// アプリが足した音の圧縮の駆動部へ知らせた続き ([`crate::win::msacm32::own::run::returned`])。
-    Acm(Box<crate::win::msacm32::own::run::Job>),
     /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi32::text::fontlist`])。
     Fonts,
     /// ImageList_Read が IStream::Read を呼んだ続き ([`crate::win::comctl32::imagelist::read_returned`])。

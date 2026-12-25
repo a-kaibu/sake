@@ -440,7 +440,7 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
         CodePage::Japanese => return Ok(Reply::Return(0)),
         CodePage::Western => {}
     }
-    if super::needs::ime_detached(ctx, handle) || ctx.dll().ime_windows.status_closed(at.thread) {
+    if ctx.dll().ime_detached(handle) || ctx.dll().ime_windows.status_closed(at.thread) {
         return Ok(Reply::Return(0));
     }
     let window = ctx.dll().window(handle.0).ok_or(crate::win::state("WM_IME_SETCONTEXT のウィンドウが無い"))?;

@@ -21,7 +21,7 @@ use crate::win::ctx::Capacity;
 use crate::win::args::{Reserved};
 use crate::win::cases::VersionCase;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, Dll, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::kernel32::folders::{Chars, Named, read_name};
 use crate::win::ctx::Ctx;
@@ -98,11 +98,10 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: C
     if data.size > u32::from(u16::MAX) {
         return Err(unsupported(api, VersionCase::VersionInfoTooLarge));
     }
-    let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
     let from = Va::new(ctx.core().image_base.wrapping_add(data.rva));
-    if abi::read_into(ctx.process(), ctx.env(), from, &mut bytes).or_fault()?.is_err() {
+    let Ok(bytes) = abi::read_vec(ctx.process(), ctx.env(), from, crate::guest::host_len(data.size)).or_fault()? else {
         return Err(unsupported(api, VersionCase::UnreadableVersionInfo));
-    }
+    };
     checked(api, bytes).map(Target::Own)
 }
 
@@ -161,7 +160,7 @@ fn finish(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, found: Target, quer
         Target::Raise(reply) => return Ok(reply),
         Target::Reading(io, file) => {
             ctx.dll_mut().reads.insert(io, VersionRead { api, query });
-            return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::VersionInfo, answer: None }));
+            return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(Dll::Version), answer: None }));
         }
     };
     let Answered { value, error } = answer(ctx, api, info, query)?;
@@ -502,10 +501,9 @@ fn query_value(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars, 
         return Err(unsupported(api, VersionCase::UnreadableBuffer));
     }
     let tree_len = usize::from(u16::from_le_bytes(head));
-    let mut tree = vec![0u8; tree_len];
-    if abi::read_into(ctx.process(), ctx.env(), Va::new(block), &mut tree).or_fault()?.is_err() {
+    let Ok(tree) = abi::read_vec(ctx.process(), ctx.env(), Va::new(block), tree_len).or_fault()? else {
         return Err(unsupported(api, VersionCase::UnreadableBuffer));
-    }
+    };
     if compares(&tree, &path) {
         super::needs::names_compared(ctx);
     }

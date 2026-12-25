@@ -38,7 +38,7 @@ pub mod cursor;
 pub(crate) mod curfile;
 mod setcursor;
 mod iconinfo;
-pub(crate) mod icons;
+pub mod icons;
 pub(crate) mod ime;
 pub mod imewnd;
 pub(crate) mod rescursor;
@@ -71,7 +71,7 @@ mod queue;
 mod changes;
 mod msgstate;
 pub(crate) mod msgwait;
-pub(crate) mod waited;
+pub mod waited;
 pub(crate) mod filter;
 pub(crate) mod ghosting;
 mod shown;
@@ -376,6 +376,8 @@ pub struct User {
     pub carets: caret::Carets,
     /// スレッドごとの IME の状態。
     pub ime: ime::Switches,
+    /// ImmAssociateContext で付け替えたウィンドウの入力文脈 (0 は外した)。無いウィンドウはスレッドの既定。
+    pub ime_contexts: BTreeMap<Hwnd, u32>,
     /// メニュー。
     pub menus: menu::Menus,
     /// スレッドごとの、途中のウィンドウの列挙 (入れ子の順)。

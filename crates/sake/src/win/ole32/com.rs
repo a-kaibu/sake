@@ -367,13 +367,12 @@ mod tests {
         assert_eq!(fits_in(Some((u32::MAX - 1, u32::MAX)), 16), None);
     }
 
-    /// 実装している DLL は、関数か、CoCreateInstance で作るインターフェイスを持つ。
+    /// 本体の DLL は、どれも関数を持つ。
     #[test]
-    fn every_dll_has_functions_or_interfaces() {
+    fn every_dll_has_functions() {
         for &dll in crate::win::api::Dll::ALL {
             let Some(functions) = dll.within() else { continue };
-            let made = crate::win::quartz::graph::IGRAPHBUILDER.module == dll;
-            assert!(!functions.is_empty() || made, "{} の関数もインターフェイスも表に無い", dll.name());
+            assert!(!functions.is_empty(), "{} の関数が表に無い", dll.name());
         }
     }
 

@@ -15,6 +15,7 @@ use sake::win::leaf::{Leaf, Leaves, Lender, Shelf};
 macro_rules! leaves {
     (
         own { $($own:ident = $own_at:ident: $($own_in:ident)::+;)* }
+        shared { $($shared:ident = $shared_at:ident: $($shared_in:ident)::+;)* }
         borrowing { $($other:ident = $($other_in:ident)::+;)* }
     ) => {
         /// プロセスごとに持つ状態。
@@ -23,15 +24,22 @@ macro_rules! leaves {
             $($own_at: $($own_in)::+::State,)*
         }
 
+        /// 全てのプロセスで一つの状態。
+        #[derive(Debug, Default)]
+        struct Shared {
+            $($shared_at: $($shared_in)::+::State,)*
+        }
+
         /// 本体と全ての葉の DLL の関数の一覧。
         pub const SHELF: Shelf = Shelf::new(PARTS);
 
-        const PARTS: &[&Leaf] = &[$(&$($own_in)::+::LEAF,)* $(&$($other_in)::+::LEAF,)*];
+        const PARTS: &[&Leaf] = &[$(&$($own_in)::+::LEAF,)* $(&$($shared_in)::+::LEAF,)* $(&$($other_in)::+::LEAF,)*];
 
         /// 全ての葉の DLL の状態。
         #[derive(Debug, Default)]
         pub struct All {
             own: BTreeMap<ProcessId, Own>,
+            shared: Shared,
         }
 
         impl Leaves for All {
@@ -48,6 +56,7 @@ macro_rules! leaves {
             fn lend(&mut self, process: ProcessId, dll: Dll) -> Option<&mut dyn Any> {
                 match dll {
                     $(Dll::$own => Some(&mut self.own.entry(process).or_default().$own_at),)*
+                    $(Dll::$shared => Some(&mut self.shared.$shared_at),)*
                     _ => None,
                 }
             }
@@ -59,6 +68,11 @@ macro_rules! leaves {
                     one = Some(&mut own.$own_at);
                 } else if second == Dll::$own {
                     two = Some(&mut own.$own_at);
+                })*
+                $(if first == Dll::$shared {
+                    one = Some(&mut self.shared.$shared_at);
+                } else if second == Dll::$shared {
+                    two = Some(&mut self.shared.$shared_at);
                 })*
                 one.zip(two)
             }
@@ -94,21 +108,29 @@ leaves! {
         Imagehlp = imagehlp: sake_services::imagehlp;
         Mpr = mpr: sake_services::mpr;
         Msdmo = msdmo: sake_media::msdmo;
+        Msacm32 = msacm32: sake_msacm32;
         Msimg32 = msimg32: sake_display::msimg32;
         Msvfw32 = msvfw32: sake_media::msvfw32;
         Psapi = psapi: sake_services::psapi;
         Rpcrt4 = rpcrt4: sake_services::rpcrt4;
         Sfc = sfc: sake_services::sfc;
+        Quartz = quartz: sake_quartz;
         Shcore = shcore: sake_display::shcore;
         Usp10 = usp10: sake_display::usp10;
         Uxtheme = uxtheme: sake_display::uxtheme;
         Shlwapi = shlwapi: sake_shlwapi;
+        Version = version: sake::win::version;
         Windowscodecs = windowscodecs: sake_windowscodecs;
         Winhttp = winhttp: sake_services::winhttp;
         X3daudio1_7 = x3daudio1_7: sake_media::x3daudio1_7;
         Xinput1_4 = xinput1_4: sake_input::xinput1_4;
     }
+    shared {
+        Imm32 = imm32: sake::win::imm32;
+        Wtsapi32 = wtsapi32: sake::win::wtsapi32;
+    }
     borrowing {
+        Sakequartz = sake_quartz::host;
         D3d11 = sake_dxgi::d3d11;
         Dinput = sake_input::dinput;
         Xaudio2_8 = sake_media::xaudio2_8;

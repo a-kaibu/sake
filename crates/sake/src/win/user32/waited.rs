@@ -6,7 +6,7 @@
 
 use super::{Message, TickCount, User};
 use crate::end::End;
-use crate::win::cases::QuartzCase;
+use crate::win::cases::User32Case;
 use crate::win::api::unsupported;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -21,12 +21,12 @@ const UNBLOCK: &[u8] = b"AMUnblock";
 /// - 後: 呼んだスレッドの列に投函・WM_QUIT の印・期限の来たタイマのどれかがあれば、前の `AMUnblock` を取り除いて新しいものを一つ投函し、最後のエラーを 0 にする。どれも無ければ何も変えない @test(sake::guests graphmidi::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の `AMUnblock` を取り除いた後で止まる
-pub(in crate::win) fn peeked(ctx: &mut Ctx<'_, '_, User>, api: &'static str) -> Result<(), End> {
+pub fn peeked(ctx: &mut Ctx<'_, '_, User>, api: &'static str) -> Result<(), End> {
     let (thread, now) = (ctx.thread(), ctx.now());
     let user = ctx.dll();
     let Some(queue) = user.queues.get(&thread) else { return Ok(()) };
     if !queue.incoming().is_empty() {
-        return Err(unsupported(api, QuartzCase::SentWhileWaiting));
+        return Err(unsupported(api, User32Case::SentWhileWaiting));
     }
     let due = user.timers.iter().any(|timer| timer.thread == thread && timer.due <= now);
     if !due && queue.posted().is_empty() && queue.quit().is_none() {
