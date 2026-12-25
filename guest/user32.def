@@ -171,6 +171,7 @@ GetRawInputDeviceList@12
 GetRegisteredRawInputDevices@12
 GetScrollInfo@12
 GetScrollPos@8
+GetScrollRange@16
 GetSubMenu@8
 GetSysColor@4
 GetSysColorBrush@4
@@ -322,6 +323,8 @@ SetPropW@12
 SetRect@20
 SetRectEmpty@4
 SetScrollInfo@16
+SetScrollPos@16
+SetScrollRange@20
 SetTimer@16
 SetWindowLongA@12
 SetWindowLongW@12
