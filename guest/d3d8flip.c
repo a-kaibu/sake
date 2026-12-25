@@ -262,6 +262,65 @@ static void stretched(void) {
     SLOT(CALL0, back, SURFACE8_RELEASE)(back);
 }
 
+/* はみ出る矩形を奇数の比で伸ばすとき、どの画素まで書いてどの画素を読むか。 */
+static void clipped(void) {
+    static const RECT low = {-33, -17, 101, 59};
+    static const RECT high = {287, 201, 351, 249};
+    static const RECT big = {0, 0, 200, 150};
+    static const RECT out = {211, 157, 407, 301};
+    static const RECT before = {-23, -31, 154, 102};
+    static const RECT odd = {13, 11, 50, 40};
+    static const RECT *const sources[] = {&low, &high, NULL, NULL, &odd, &low, &high};
+    static const RECT *const targets[] = {&big, &big, &out, &before, &out, &out, &before};
+    void *back;
+    DWORD i;
+    line("clipped", 3);
+    line(" reset", reset(1, 3));
+    back = back_of(0);
+    for (i = 0; i < sizeof sources / sizeof sources[0]; i++) {
+        fill(back, 0xFF101010u);
+        present(NULL, NULL, NULL);
+        noise(back);
+        line(" case", present(sources[i], targets[i], NULL));
+        sampled(" edge", 30, 20, 100, 80);
+        sampled(" edge", 180, 140, 60, 60);
+        sampled(" edge", 130, 80, 60, 40);
+    }
+    SLOT(CALL0, back, SURFACE8_RELEASE)(back);
+}
+
+/* 作ったばかりの装置の DISCARD の矩形。 */
+static void fresh(void) {
+    static const RECT part = {0, 0, 100, 100};
+    DWORD words[PRESENT8_WORDS];
+    void *d3d = Direct3DCreate8(220);
+    void *old = dev;
+    HWND other = CreateWindowExA(0, "SakeFlip", "SakeFresh", 0x00CA0000u, 26, 26, 336, 279, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    DWORD shown;
+    for (shown = 0; shown < 2; shown++) {
+        d3d_fill(words, PRESENT8_WORDS, 0);
+        words[0] = 320;
+        words[1] = 240;
+        words[2] = D3DFMT_X8R8G8B8;
+        words[3] = 1;
+        words[5] = 1;
+        words[6] = (DWORD)other;
+        words[7] = 1;
+        dev = NULL;
+        line("fresh", shown);
+        line(" create", SLOT(CALL6, d3d, D3D8_CREATE_DEVICE)(d3d, 0, 1, (DWORD)other, 0x20, (DWORD)words, (DWORD)&dev));
+        line(" source", present(&part, NULL, NULL));
+        line(" whole", present(NULL, NULL, NULL));
+        line(" after", present(&part, NULL, NULL));
+        line(" reset", call1(DEVICE8_RESET, (DWORD)words));
+        line(" again", present(&part, NULL, NULL));
+        SLOT(CALL0, dev, DEVICE8_RELEASE)(dev);
+        ShowWindow(other, 5);
+        UpdateWindow(other);
+    }
+    dev = old;
+}
+
 void entry(void) {
     DWORD count;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -277,6 +336,8 @@ void entry(void) {
     stretched();
     unlocked(1);
     unlocked(3);
+    clipped();
+    fresh();
     put("d3d8flip: end\r\n");
     ExitProcess(42);
 }
