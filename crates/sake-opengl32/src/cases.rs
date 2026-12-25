@@ -7,6 +7,7 @@ sake::cases! {
         CopyFromUnusedContext = "一度も今のものにしていない文脈からの wglCopyContext",
         CopyFromOtherThread = "別のスレッドの今の文脈からの wglCopyContext",
         EndedDc = "消した DC か、破棄したウィンドウの DC の画素の形式の選びと入れ替え",
+        NumberedTexels = "色の番号の面の文脈で、番号からテクスチャの画像を作る使い方 (Windows は並びの崩れた、前の中身の混ざる色を入れる)",
         ShareWithItself = "同じ文脈どうしの wglShareLists (Windows はその場で不正なアドレスに触れて落ちる)",
     }
 }

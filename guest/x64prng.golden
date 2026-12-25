@@ -1,0 +1,8 @@
+prng: start
+first=0x00000001
+second=0x00000001
+error=0x000004d2
+differ=0x00000001
+end.kept=0x00000001
+none=0x00000001
+prng: end

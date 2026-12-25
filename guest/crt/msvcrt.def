@@ -311,3 +311,5 @@ _nextafter
 _time32
 _fsopen
 _wfsopen
+tmpnam
+_wtmpnam
