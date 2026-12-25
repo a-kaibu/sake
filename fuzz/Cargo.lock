@@ -422,8 +422,19 @@ dependencies = [
  "kome",
  "sake",
  "sake-cpu",
+ "sake-d3d12-core",
  "sake-float",
  "sake-hlsl",
+ "sake-save",
+ "sake-shader",
+]
+
+[[package]]
+name = "sake-d3d12-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-num",
  "sake-save",
  "sake-shader",
 ]

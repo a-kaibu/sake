@@ -6,16 +6,16 @@
 
 use sake_save::Save;
 
-pub(super) mod desc;
+pub mod desc;
 #[cfg(kani)]
 mod proofs;
-pub(super) mod rts0;
+pub mod rts0;
 mod text;
-pub(super) mod verify;
+pub mod verify;
 
 /// D3D_ROOT_SIGNATURE_VERSION。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Version {
+pub enum Version {
     /// 1.0: 記述子と範囲の旗が無い。
     #[save(1)]
     V10,
@@ -29,7 +29,7 @@ pub(super) enum Version {
 
 impl Version {
     /// 全ての版。
-    pub(super) const ALL: [Version; 3] = [Version::V10, Version::V11, Version::V12];
+    pub const ALL: [Version; 3] = [Version::V10, Version::V11, Version::V12];
 
     /// 番号 `number` の版。
     ///
@@ -38,7 +38,8 @@ impl Version {
     /// - 後: [`Version::number`] の逆 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_versions_round_trip)
     ///
     /// 篩型で絞らない: ゲストの渡す番号はどの値でも
-    pub(super) const fn of(number: u32) -> Option<Version> {
+    #[must_use]
+    pub const fn of(number: u32) -> Option<Version> {
         match number {
             1 => Some(Version::V10),
             2 => Some(Version::V11),
@@ -53,7 +54,8 @@ impl Version {
     /// - 後: 1.0 は 1、1.1 は 2、1.2 は 3 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_versions_round_trip)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    pub(super) const fn number(self) -> u32 {
+    #[must_use]
+    pub const fn number(self) -> u32 {
         match self {
             Version::V10 => 1,
             Version::V11 => 2,
@@ -67,7 +69,8 @@ impl Version {
     /// - 後: 1.1 と 1.2 なら真 @test(sake::guests d3d12root::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    pub(super) const fn flagged(self) -> bool {
+    #[must_use]
+    pub const fn flagged(self) -> bool {
         matches!(self, Version::V11 | Version::V12)
     }
 
@@ -77,14 +80,15 @@ impl Version {
     /// - 後: 1.2 なら真 @test(sake::guests d3d12root::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    pub(super) const fn sampler_flagged(self) -> bool {
+    #[must_use]
+    pub const fn sampler_flagged(self) -> bool {
         matches!(self, Version::V12)
     }
 }
 
 /// 登録の族 (シェーダーの b・t・u・s)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Class {
+pub enum Class {
     /// t の登録。
     Srv,
     /// u の登録。
@@ -97,7 +101,7 @@ pub(super) enum Class {
 
 /// 根の記述子の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Descriptor {
+pub enum Descriptor {
     /// D3D12_ROOT_PARAMETER_TYPE_CBV。
     Cbv,
     /// D3D12_ROOT_PARAMETER_TYPE_SRV。
@@ -114,7 +118,8 @@ impl Descriptor {
     /// - 後: [`Descriptor::number`] の逆 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_descriptors_round_trip)
     ///
     /// 篩型で絞らない: ゲストの渡す番号はどの値でも
-    pub(super) const fn of(number: u32) -> Option<Descriptor> {
+    #[must_use]
+    pub const fn of(number: u32) -> Option<Descriptor> {
         match number {
             2 => Some(Descriptor::Cbv),
             3 => Some(Descriptor::Srv),
@@ -129,7 +134,8 @@ impl Descriptor {
     /// - 後: CBV は 2、SRV は 3、UAV は 4 @test(sake::guests d3d12root::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    pub(super) const fn number(self) -> u32 {
+    #[must_use]
+    pub const fn number(self) -> u32 {
         match self {
             Descriptor::Cbv => 2,
             Descriptor::Srv => 3,
@@ -153,7 +159,7 @@ impl Descriptor {
 }
 
 /// 数の無い範囲の記述子の数 (最後の登録まで続く)。
-pub(super) const UNBOUNDED: u32 = u32::MAX;
+pub const UNBOUNDED: u32 = u32::MAX;
 /// D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND。
 const APPEND: u32 = u32::MAX;
 /// D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER。
@@ -165,19 +171,19 @@ const DATA_VOLATILE: u32 = 2;
 
 /// 表の中の記述子の範囲 (D3D12_DESCRIPTOR_RANGE1)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Range {
+pub struct Range {
     /// RangeType (検査の前なのでどの値でも)。
-    pub(super) kind: u32,
+    pub kind: u32,
     /// NumDescriptors。
-    pub(super) count: u32,
+    pub count: u32,
     /// BaseShaderRegister。
-    pub(super) base: u32,
+    pub base: u32,
     /// RegisterSpace。
-    pub(super) space: u32,
+    pub space: u32,
     /// Flags。
-    pub(super) flags: u32,
+    pub flags: u32,
     /// OffsetInDescriptorsFromTableStart。
-    pub(super) offset: u32,
+    pub offset: u32,
 }
 
 impl Range {
@@ -187,14 +193,15 @@ impl Range {
     /// - 後: サンプラーの範囲は DESCRIPTORS_VOLATILE、他は DATA_VOLATILE も @test(sake::guests d3d12back::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの渡す種類はどの値でも
-    pub(super) const fn unflagged(kind: u32) -> u32 {
+    #[must_use]
+    pub const fn unflagged(kind: u32) -> u32 {
         if kind == RANGE_SAMPLER { DESCRIPTORS_VOLATILE } else { DESCRIPTORS_VOLATILE | DATA_VOLATILE }
     }
 }
 
 /// パラメーターの中身。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Body {
+pub enum Body {
     /// 記述子の表。
     Table(Vec<Range>),
     /// 32 ビットの定数。
@@ -220,47 +227,47 @@ pub(super) enum Body {
 }
 
 /// ゲストの渡したパラメーターの中身: 中身か、知らない ParameterType (検査が見える段の後で知らせる)。
-pub(super) type Asked = Result<Body, u32>;
+pub type Asked = Result<Body, u32>;
 
 /// 版 1.0 の根の記述子を 1.1 の意味に直すときの旗。
-pub(super) const DESCRIPTOR_UNFLAGGED: u32 = DATA_VOLATILE;
+pub const DESCRIPTOR_UNFLAGGED: u32 = DATA_VOLATILE;
 
 /// 根のパラメーター (D3D12_ROOT_PARAMETER1)。`B` は検査の前なら [`Asked`]、後なら [`Body`]。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Parameter<B> {
+pub struct Parameter<B> {
     /// ShaderVisibility (検査の前なのでどの値でも)。
-    pub(super) visibility: u32,
+    pub visibility: u32,
     /// 中身。
-    pub(super) body: B,
+    pub body: B,
 }
 
 /// 静的なサンプラー (D3D12_STATIC_SAMPLER_DESC1)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Sampler {
+pub struct Sampler {
     /// Filter。
-    pub(super) filter: u32,
+    pub filter: u32,
     /// AddressU・AddressV・AddressW。
-    pub(super) address: [u32; 3],
+    pub address: [u32; 3],
     /// MipLODBias (単精度のビット)。
-    pub(super) bias: u32,
+    pub bias: u32,
     /// MaxAnisotropy。
-    pub(super) anisotropy: u32,
+    pub anisotropy: u32,
     /// ComparisonFunc。
-    pub(super) comparison: u32,
+    pub comparison: u32,
     /// BorderColor。
-    pub(super) border: u32,
+    pub border: u32,
     /// MinLOD (単精度のビット)。
-    pub(super) min_lod: u32,
+    pub min_lod: u32,
     /// MaxLOD (単精度のビット)。
-    pub(super) max_lod: u32,
+    pub max_lod: u32,
     /// ShaderRegister。
-    pub(super) reg: u32,
+    pub reg: u32,
     /// RegisterSpace。
-    pub(super) space: u32,
+    pub space: u32,
     /// ShaderVisibility。
-    pub(super) visibility: u32,
+    pub visibility: u32,
     /// Flags (1.0 と 1.1 では 0)。
-    pub(super) flags: u32,
+    pub flags: u32,
 }
 
 impl Sampler {
@@ -270,7 +277,8 @@ impl Sampler {
     /// - 後: [`Sampler::words`] の逆 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_sampler_words_round_trip)
     ///
     /// 篩型で絞らない: 欄はどの値でも (検査の前)
-    pub(super) const fn of(words: [u32; 13], flags: u32) -> Sampler {
+    #[must_use]
+    pub const fn of(words: [u32; 13], flags: u32) -> Sampler {
         let [filter, u, v, w, bias, anisotropy, comparison, border, min_lod, max_lod, reg, space, visibility] = words;
         Sampler { filter, address: [u, v, w], bias, anisotropy, comparison, border, min_lod, max_lod, reg, space, visibility, flags }
     }
@@ -281,7 +289,8 @@ impl Sampler {
     /// - 後: d3d12.h の宣言の順の欄 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_sampler_words_round_trip)
     ///
     /// 篩型で絞らない: 欄を写すだけ
-    pub(super) const fn words(&self) -> [u32; 13] {
+    #[must_use]
+    pub const fn words(&self) -> [u32; 13] {
         let [u, v, w] = self.address;
         [self.filter, u, v, w, self.bias, self.anisotropy, self.comparison, self.border, self.min_lod, self.max_lod, self.reg, self.space, self.visibility]
     }
@@ -289,11 +298,15 @@ impl Sampler {
 
 /// 根の署名の記述 (D3D12_ROOT_SIGNATURE_DESC2)。`B` は [`Parameter`] と同じ。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Root<B> {
+pub struct Root<B> {
     /// パラメーター。
-    pub(super) parameters: Vec<Parameter<B>>,
+    pub parameters: Vec<Parameter<B>>,
     /// 静的なサンプラー。
-    pub(super) samplers: Vec<Sampler>,
+    pub samplers: Vec<Sampler>,
     /// D3D12_ROOT_SIGNATURE_FLAGS。
-    pub(super) flags: u32,
+    pub flags: u32,
 }
+
+#[cfg(test)]
+#[path = "root/tests.rs"]
+mod tests;

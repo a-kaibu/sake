@@ -2002,7 +2002,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6? bool,
 };
 `sake_d3d12::d3d12::object::Described` = {
-  1 `sake_d3d12::d3d12::root::Version`,
+  1 `sake_d3d12_core::root::Version`,
   2 u32,
   3 array 3 packed u32,
 };
@@ -2040,11 +2040,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1 u32, 2 u32, },
   6 { 1 u32, 2 u32, 3 { 1? `sake::win::adapters::DisplayAdapter`, }, },
   7 { 1 u32, 2 { 1? `sake::win::adapters::DisplayAdapter`, }, },
->;
-`sake_d3d12::d3d12::root::Version` = <
-  1 {},
-  2 {},
-  3 {},
 >;
 `sake_d3d12::d3dcompiler::D3dcompiler` = {
   1 `sake::win::ole32::com::Counted<sake_d3d12::d3dcompiler::blob::Blob>`,
@@ -2181,6 +2176,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_d3d12::d3dx9::D3dx9` = {
   1 bool,
 };
+`sake_d3d12_core::root::Version` = <
+  1 {},
+  2 {},
+  3 {},
+>;
 `sake_d3d9::d3d8::D3d8` = {
   1 list { 1 u32, 2 `sake_d3d9::d3d8::object::Object`, },
   2 bool,
