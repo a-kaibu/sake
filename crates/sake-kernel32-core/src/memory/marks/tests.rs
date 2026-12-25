@@ -1,5 +1,6 @@
-use proptest::prelude::*;
 use sake_ordered::BTreeMap;
+
+use proptest::prelude::*;
 
 use super::{LOCKED_LIMIT, Marks, Pages};
 use crate::memory::pages::PAGE;
