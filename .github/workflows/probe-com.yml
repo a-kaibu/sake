@@ -1,0 +1,58 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: varparseedge
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > varparseedge.exe
+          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
+          B64
+          set +e
+          timeout 60 ./varparseedge.exe < /dev/null > varparseedge.txt
+          echo "exit=$?"
+          sha256sum varparseedge.txt
+          echo BEGIN-varparseedge
+          gzip -9c varparseedge.txt | base64 -w 4000
+          echo END-varparseedge
