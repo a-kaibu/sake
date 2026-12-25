@@ -17,6 +17,10 @@ IMPORT DWORD WINAPI D2D1CreateDevice(void *dxgi, const DWORD *properties, void *
 #define D3D_CREATE_TEXTURE_2D 5
 #define BITMAP1_GET_OPTIONS 12
 #define BITMAP1_GET_SURFACE 13
+/* ID3D11DeviceContext の Map・Unmap・CopyResource の番号。 */
+#define D3D_MAP 14
+#define D3D_UNMAP 15
+#define D3D_COPY_RESOURCE 47
 
 static const DWORD iid_dxgi_surface[4] = {0xCAFCB56Cu, 0x48896AC3u, 0x239E47BFu, 0xEC60D2BBu};
 static const DWORD iid_dxgi_device[4] = {0x54EC77FAu, 0x44E61377u, 0xFD88328Cu, 0x4CC8445Fu};
@@ -167,6 +171,31 @@ static inline void *shared(const char *name, void *context, void *surface, const
     DWORD hr = SLOT(CALL3, context, CONTEXT_CREATE_BITMAP_FROM_DXGI_SURFACE)(context, (DWORD)surface, (DWORD)properties, (DWORD)&made);
     made_line(name, hr, &made);
     return hr == 0 ? made : NULL;
+}
+
+/* テクスチャの画素を、同じ値の行を畳んで書く。 */
+static inline void texture_rows(const char *name, void *texture, DWORD width, DWORD height, DWORD format) {
+    void *read = texture_new(width, height, format, 3, 0, 0x20000);
+    DWORD mapped[3], x, y;
+    const DWORD *above = NULL;
+    SLOT(CALL2, immediate, D3D_COPY_RESOURCE)(immediate, (DWORD)read, (DWORD)texture);
+    put(name);
+    line(" map", SLOT(CALL5, immediate, D3D_MAP)(immediate, (DWORD)read, 0, 1, 0, (DWORD)mapped));
+    for (y = 0; y < height; y++) {
+        const DWORD *row = (const DWORD *)(mapped[0] + y * mapped[1]);
+        DWORD same = above != NULL;
+        for (x = 0; same && x < width; x++) {
+            same = row[x] == above[x];
+        }
+        if (same) {
+            put(" =\r\n");
+        } else {
+            words("", row, width);
+        }
+        above = row;
+    }
+    SLOT(CALL2, immediate, D3D_UNMAP)(immediate, (DWORD)read, 0);
+    SLOT(CALL0, read, D3D9_RELEASE)(read);
 }
 
 #endif

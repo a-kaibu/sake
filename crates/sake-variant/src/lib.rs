@@ -13,6 +13,7 @@ pub mod figure;
 pub mod locale;
 pub mod math;
 pub mod number;
+pub mod parse;
 pub mod show;
 
 /// S_OK。

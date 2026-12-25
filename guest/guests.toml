@@ -1390,6 +1390,12 @@ about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
 golden = true
 
 [[guest]]
+name = "reginfo"
+about = "レジストリのキーの情報と既定の値のゲスト (`guest/reginfo.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "regenum"
 about = "レジストリのキーと値を並べるゲスト (`guest/regenum.c`)。"
 golden = true
@@ -6666,6 +6672,11 @@ about = "DXGI の面から作る Direct2D のビットマップのゲスト (`gu
 golden = true
 
 [[guest]]
+name = "d2dswitch"
+about = "Direct2D の文脈の描く先の付け替えと、面に描いた画素のゲスト (`guest/d2dswitch.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dtarget"
 about = "Direct2D のウィンドウの描画先と、それに合わせた描画先の作り方、照会、参照の数、状態と大きさの変え方のゲスト (`guest/d2dtarget.c`)。"
 golden = true
@@ -7236,6 +7247,24 @@ tests = "xaudio2"
 measured_only = true
 
 [[guest]]
+name = "xaudiobus"
+about = "XAudio2 の混ぜる声のフィルタの場面を順に鳴らすゲスト (`guest/xaudiobus.c`、場面は guest/xaudiosub.h)。"
+golden = true
+
+[[guest]]
+name = "xaudiobustail"
+about = "xaudiobus の続きの場面を順に鳴らすゲスト (`guest/xaudiobustail.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiosub"
+about = "XAudio2 が guest/xaudiosub.h の場面を混ぜた後の標本を、自作の効果で取り出して書くゲスト (`guest/xaudiosub.c`)。tests/xaudio2.rs が、sake がホストへ渡す音と比べる表。"
+golden = true
+own = true
+tests = "xaudio2"
+measured_only = true
+
+[[guest]]
 name = "x3dscene"
 about = "X3DAudioCalculate の距離の曲線・音の円錐・ドップラー・多チャンネル・聴き手の向き・遅れ・数の誤りの旗を確かめるゲスト (`guest/x3dscene.c`)。"
 golden = true
@@ -7738,6 +7767,12 @@ machine = "x64"
 [[guest]]
 name = "x64tls"
 about = "x64 の実行ファイルの TLS の縦断シナリオのゲスト (`guest/x64tls.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64vectored"
+about = "x64 のベクタ化された例外のハンドラの縦断シナリオのゲスト (`guest/x64vectored.c`、rg.exe)。"
 golden = true
 machine = "x64"
 
@@ -9437,6 +9472,24 @@ codepage = 1252
 [[guest]]
 name = "crtenvlong"
 about = "msvcrt の _putenv の仲間の長さの上限のゲスト (`guest/crtenvlong.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varparse"
+about = "oleaut32 の VarParseNumFromStr のゲスト (`guest/varparse.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varparsefail"
+about = "oleaut32 の VarParseNumFromStr の失敗した時の欄のゲスト (`guest/varparsefail.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varparseedge"
+about = "oleaut32 の VarParseNumFromStr の境の値のゲスト (`guest/varparseedge.c`)。"
 golden = true
 codepage = 1252
 
