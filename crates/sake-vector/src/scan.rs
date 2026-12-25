@@ -7,7 +7,7 @@ use sake_save::Save;
 use super::flat::Mark;
 use super::image::Area;
 use sake_mem::guest::host_len;
-use sake_raster::division::ceil_div;
+use sake_raster::division::{ceil_div, low32};
 
 #[cfg(kani)]
 mod proofs;
@@ -134,17 +134,6 @@ pub fn level(count: u32) -> u8 {
     level
 }
 
-/// 数 `value` の下の 32 ビット。
-///
-/// # 契約
-/// - 後: 0 から 2^32 - 1 までなら同じ値 @kani(d2d_rows_count_samples)
-///
-/// 篩型で絞らない: 数はどの値でも (上の桁を捨てる)
-const fn low(value: i64) -> u32 {
-    let [a, b, c, d, ..] = value.to_le_bytes();
-    u32::from_le_bytes([a, b, c, d])
-}
-
 /// 一行の点の、画素ごとの覆った数の足し方。
 #[derive(Clone, Copy, Debug)]
 struct Row {
@@ -168,7 +157,7 @@ impl Row {
     /// 篩型で絞らない: 点はどの値でも (行の中に寄せる)
     #[flux_rs::spec(fn(&Self, (i64, i64), &mut [u32]))]
     fn add(&self, (from, to): (i64, i64), counts: &mut [u32]) {
-        let place = |at: i64| host_len(low(at.saturating_sub(self.first).clamp(0, self.length)));
+        let place = |at: i64| host_len(low32(at.saturating_sub(self.first).clamp(0, self.length)));
         let (from, to, samples) = (place(from), place(to), place(self.first.saturating_add(self.samples)).max(1));
         let start = from.checked_div(samples).unwrap_or_default();
         let mut at = start.saturating_mul(samples);

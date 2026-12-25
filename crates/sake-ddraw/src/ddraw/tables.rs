@@ -61,6 +61,25 @@ pub(super) const fn with_transform(caps: &[u8]) -> [u8; 236] {
     out
 }
 
+/// MMX Emulation の装置の GetCaps の 236 バイト (d3d7mmx.golden)。
+pub(super) static MMX_DEVICE_CAPS: [u8; 236] = without_transform(RGB_CAPS);
+
+/// RGB Emulation の D3DDEVICEDESC7 `caps` を、MMX Emulation の装置のものにした写し。
+/// 頂点の処理の能力 (dwMaxActiveLights から dwVertexProcessingCaps まで) は 0 (d3d7mmx.golden)。
+const fn without_transform(caps: &[u8]) -> [u8; 236] {
+    let mut out = [0; 236];
+    // 0 から 188 が dwMaxActiveLights の前まで、192 から 196 が dvMaxVertexW、196 から 212 が deviceGUID。
+    let (Some((kept, rest)), Some((head, tail))) = (caps.split_at_checked(188), out.split_at_mut_checked(188)) else { return out };
+    head.copy_from_slice(kept);
+    if let ([_, _, _, _, a, b, c, d, ..], Some((middle, tail))) = (rest, tail.split_at_mut_checked(8)) {
+        middle.copy_from_slice(&[0, 0, 0, 0, *a, *b, *c, *d]);
+        if let Some((guid, _)) = tail.split_at_mut_checked(16) {
+            guid.copy_from_slice(&GUID_MMX);
+        }
+    }
+    out
+}
+
 /// 列挙する装置 (実機の順)。
 pub(super) static DEVICES: [&Device7; 3] = [&RGB, &HAL, &TNL];
 
@@ -98,7 +117,7 @@ pub(super) fn state_default(rasterizer: Rasterizer, index: usize) -> Option<u32>
 }
 
 /// レンダーステートの既定値 (d3d7dev.golden の rgb rs* — このマシンの実機測定。
-/// マシン非依存で kikizake の golden と一致)。`None` は無効なステートで、読むのも書くのも E_INVALIDARG。
+/// マシン非依存で kikizake の golden と一致)。7 (ZENABLE) は、描画先に深度の面が付いていれば装置を作るときに 1 になる。`None` は無効なステートで、読むのも書くのも E_INVALIDARG。
 #[rustfmt::skip]
 const STATE_DEFAULTS: [Option<u32>; 256] = [
     Some(0xFFFF_FFFF),
@@ -108,7 +127,7 @@ const STATE_DEFAULTS: [Option<u32>; 256] = [
     Some(0x0000_0001),
     None,
     None,
-    Some(0x0000_0001),
+    Some(0x0000_0000),
     Some(0x0000_0003),
     Some(0x0000_0002),
     Some(0x0000_0000),

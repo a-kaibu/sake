@@ -420,7 +420,7 @@ fn place(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, search: &Se
     }
     tries.push(inside(&ctx.dll().current_dir, name));
     let page = NamePage::ansi(ctx.core().code_page);
-    for dir in ctx.dll().environment.value(b"PATH").unwrap_or_default().split(|byte| *byte == b';') {
+    for dir in ctx.dll().environment.value(b"PATH", ctx.core().code_page)?.unwrap_or_default().split(|byte| *byte == b';') {
         if dir.is_empty() {
             continue;
         }
