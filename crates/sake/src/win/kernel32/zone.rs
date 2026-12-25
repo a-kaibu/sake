@@ -20,7 +20,7 @@ use crate::win::error::WinError;
 
 use super::Kernel32;
 use super::clock::{DAY_SECONDS, LARGEST, SECOND, TIME_ZONE_ID_UNKNOWN, ZONE_INFO_LEN, calendar, get_system_time_as_file_time, month_length};
-use super::dostime::{days_before, from_fields};
+use sake_kernel32_core::files::dostime::{days_before, from_fields};
 use super::path::ascii_eq;
 
 /// 時差の決まりの関数。
@@ -385,7 +385,7 @@ mod proofs;
 #[cfg(test)]
 mod tests {
     use super::{cut_ticks, year_of};
-    use crate::win::kernel32::dostime::from_fields;
+    use sake_kernel32_core::files::dostime::from_fields;
 
     #[test]
     fn cuts_fall_on_the_named_weekday() {

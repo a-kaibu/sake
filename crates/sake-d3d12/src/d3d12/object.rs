@@ -14,7 +14,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, guid};
 
-use super::root::Version;
+use sake_d3d12_core::root::Version;
 use super::{D3d12, needs, vtables};
 
 /// E_NOINTERFACE。

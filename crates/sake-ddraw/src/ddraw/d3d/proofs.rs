@@ -21,7 +21,7 @@ fn ddraw_device_holds() {
 #[kani::unwind(1)]
 fn ddraw_state_defaults() {
     use super::super::Rasterizer;
-    use super::super::tables::state_default;
+    use sake_ddraw_core::states::state_default;
     let index: usize = kani::any();
     let hardware = if kani::any() { Rasterizer::Hal } else { Rasterizer::Tnl };
     let (soft, hard) = (state_default(Rasterizer::Rgb, index), state_default(hardware, index));

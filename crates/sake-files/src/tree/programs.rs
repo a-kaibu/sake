@@ -3,8 +3,31 @@
 use crate::name::{Part, Step, parts};
 use crate::processes::Process;
 use crate::program::Program;
-use crate::tree::{Magic, NewBody, NodeId, OPEN_DIRECTORY, Tree};
+use crate::tree::{Body, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, Tree};
 use crate::{Answer, Case, Failure, Identity, Refusal, Rules};
+
+/// `/proc` の列挙の中の、`self` の位置 (Linux の FIRST_PROCESS_ENTRY)。
+const SELF_PLACE: i64 = 256;
+/// 番号 0 のプロセスの位置 (Linux の TGID_OFFSET)。
+const PROCESS_PLACE: i64 = 258;
+
+/// `/proc` の列挙の中の名前一つ。
+pub(crate) struct ProcessName {
+    pub(crate) place: i64,
+    pub(crate) name: Vec<u8>,
+    pub(crate) node: NodeId,
+}
+
+/// `/proc` の中の名前 `text` の位置。
+fn place_in_processes(text: &[u8]) -> Answer<i64> {
+    if text == b"self" {
+        return Ok(SELF_PLACE);
+    }
+    let unknown = Failure::Broken("/proc の知らない名前");
+    let Ok(text) = std::str::from_utf8(text) else { return Err(unknown) };
+    let Ok(number) = text.parse::<u32>() else { return Err(unknown) };
+    Ok(PROCESS_PLACE.saturating_add(number.into()))
+}
 
 impl Tree {
     /// 権限を確かめずに、根からの名前 `path` のものを置く。途中に無いディレクトリは、`above` の持つ、誰でもたどれるものを作る。
@@ -35,15 +58,45 @@ impl Tree {
         Err(Refusal::Exists.into())
     }
 
-    /// カーネルがプロセスを見せるために作ったものにする。
-    pub(crate) fn belong_to_system(&mut self, id: NodeId) -> Answer<()> {
-        self.node_mut(id)?.system = true;
+    /// カーネルが作ったものにする。
+    pub(crate) fn belong_to_system(&mut self, id: NodeId, origin: Origin) -> Answer<()> {
+        self.node_mut(id)?.origin = origin;
         Ok(())
+    }
+
+    /// `/proc` のディレクトリそのものか。
+    pub(crate) fn lists_processes(&self, id: NodeId) -> Answer<bool> {
+        let node = self.node(id)?;
+        if node.origin != Origin::Processes {
+            return Ok(false);
+        }
+        Ok(match &node.body {
+            Body::Directory(directory) => directory.parent == Tree::ROOT,
+            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Cmdline(_) => false,
+        })
+    }
+
+    /// `/proc` を列挙するときの、位置が `at` 以上の初めの名前。位置は Linux の通りで、`self` の後にプロセスが番号の小さい順に並ぶ。
+    pub(crate) fn process_from(&self, id: NodeId, at: i64) -> Answer<Option<ProcessName>> {
+        let entries = self.directory(id)?.hashed();
+        let mut first = None;
+        let mut before = i64::MAX;
+        let mut index = 0;
+        while let Some(((_, name), _)) = entries.get(index) {
+            let place = place_in_processes(name.bytes())?;
+            if place >= at && place < before {
+                before = place;
+                first = Some(index);
+            }
+            index = index.saturating_add(1);
+        }
+        let Some(index) = first else { return Ok(None) };
+        Ok(entries.get(index).map(|((_, name), node)| ProcessName { place: before, name: name.bytes().to_vec(), node: *node }))
     }
 
     /// カーネルがプロセスを見せるために作ったものでないことを確かめる。
     pub(crate) fn plain(&self, id: NodeId) -> Answer<()> {
-        if self.node(id)?.system { Err(Failure::Unmeasured(Case::Processes)) } else { Ok(()) }
+        if self.node(id)?.origin == Origin::User { Ok(()) } else { Err(Failure::Unmeasured(Case::Processes)) }
     }
 
     /// 今のプロセス。
@@ -127,10 +180,11 @@ impl Tree {
             Some(Step { part: Part::Named(name), .. }) => Ok(name),
             Some(_) | None => Err(absent),
         };
-        let (shown, number, program) = (name(b"proc")?, name(&process.name())?, name(b"exe")?);
+        let (shown, number, program, arguments) = (name(b"proc")?, name(&process.name())?, name(b"exe")?, name(b"cmdline")?);
         let all = self.directory(Tree::ROOT)?.entry(&shown).ok_or(absent)?;
         let own = self.directory(all)?.entry(&number).ok_or(absent)?;
         self.unname(own, &program, rules.reading)?;
+        self.unname(own, &arguments, rules.reading)?;
         self.unname(all, &number, rules.reading)?;
         Ok(())
     }

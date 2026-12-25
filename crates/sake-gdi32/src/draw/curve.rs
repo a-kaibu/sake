@@ -9,7 +9,7 @@ use super::*;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdi;
-use crate::dash::Phase;
+use sake_gdi32_core::dash::Phase;
 
 /// 28.4 固定小数点の化粧線の画素。線が画素の菱形を横切るとき灯し、終点の菱形では灯さない。
 /// 並びは `a` から `b` への向き。

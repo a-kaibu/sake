@@ -25,7 +25,8 @@ use sake::win::error::WinError;
 use sake::win::kernel32::codepage::{Length, read_bytes, read_units};
 
 use super::Shlwapi;
-use self::rules::{Buffer, Form};
+use self::rules::form;
+use sake_shlwapi_core::path::{MAX_PATH, Answer, Buffer, DOT_EXE, Form, Op, apply, walks};
 
 /// パスの関数。
 pub static APIS: [Api; 48] = [
@@ -88,135 +89,6 @@ enum Family {
     Wide,
 }
 
-/// 関数の働き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Op {
-    RemoveFileSpec,
-    FindFileName,
-    FindExtension,
-    RemoveBackslash,
-    AddBackslash,
-    StripPath,
-    IsRelative,
-    IsUnc,
-    IsRoot,
-    StripToRoot,
-    SkipRoot,
-    FindNextComponent,
-    GetDriveNumber,
-    RemoveExtension,
-    UnquoteSpaces,
-    RemoveBlanks,
-    IsFileSpec,
-    RemoveArgs,
-    GetArgs,
-    IsUncServer,
-    IsUncServerShare,
-    QuoteSpaces,
-    AddExtension,
-    RenameExtension,
-}
-
-/// 規則の答え (返り値の形)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Answer {
-    /// 真偽。
-    Flag(bool),
-    /// 文字列の初めからの単位の数の位置 (`None` は NULL)。
-    Place(Option<usize>),
-    /// 整数 (PathGetDriveNumber)。
-    Number(i32),
-    /// 返り値の無い関数。
-    Nothing,
-}
-
-/// PathAddExtension の NULL の拡張子 (`.exe`、guest/pathgrid.h の ae)。
-const DOT_EXE: [u16; 4] = [0x2E, 0x65, 0x78, 0x65];
-
-/// 働き `op` を文字列 `text` (終わりの 0 を含めない) に施す。
-///
-/// # 契約
-/// - 変える: buffer
-/// - 後: [`rules`] の該当する関数の答えと、書き換えたバッファ @test(sake win::shlwapi::path::rules::tests::the_rules_match_the_windows_grids) @kani(path_remove_file_spec_never_panics) @kani(path_add_extension_never_panics)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (規則に渡すだけ)
-#[flux_rs::spec(fn(Form, Op, &[u16], &[u16], &mut Buffer) -> Answer)]
-fn apply(form: Form, op: Op, text: &[u16], ext: &[u16], buffer: &mut Buffer) -> Answer {
-    match op {
-        Op::RemoveFileSpec => Answer::Flag(rules::remove_file_spec(form, text, buffer)),
-        Op::FindFileName => Answer::Place(Some(rules::find_file_name(form, text))),
-        Op::FindExtension => Answer::Place(Some(rules::find_extension(form, text))),
-        Op::RemoveBackslash => Answer::Place(Some(rules::remove_backslash(form, text, buffer))),
-        Op::AddBackslash => Answer::Place(rules::add_backslash(form, text, buffer)),
-        Op::StripPath => {
-            rules::strip_path(form, text, buffer);
-            Answer::Nothing
-        }
-        Op::IsRelative => Answer::Flag(rules::is_relative(text)),
-        Op::IsUnc => Answer::Flag(rules::is_unc(form, text)),
-        Op::IsRoot => Answer::Flag(rules::is_root(form, text)),
-        Op::StripToRoot => Answer::Flag(rules::strip_to_root(form, text, buffer)),
-        Op::SkipRoot => Answer::Place(rules::skip_root(form, text)),
-        Op::FindNextComponent => Answer::Place(rules::find_next_component(form, text)),
-        Op::GetDriveNumber => Answer::Number(rules::drive_number(form, text)),
-        Op::RemoveExtension => {
-            rules::remove_extension(form, text, buffer);
-            Answer::Nothing
-        }
-        Op::UnquoteSpaces => Answer::Flag(rules::unquote_spaces(text, buffer)),
-        Op::RemoveBlanks => {
-            rules::remove_blanks(text, buffer);
-            Answer::Nothing
-        }
-        Op::IsFileSpec => Answer::Flag(rules::is_file_spec(form, text)),
-        Op::RemoveArgs => {
-            rules::remove_args(form, text, buffer);
-            Answer::Nothing
-        }
-        Op::GetArgs => Answer::Place(Some(rules::get_args(form, text))),
-        Op::IsUncServer => Answer::Flag(rules::is_unc_server(form, text)),
-        Op::IsUncServerShare => Answer::Flag(rules::is_unc_server_share(form, text)),
-        Op::QuoteSpaces => Answer::Flag(rules::quote_spaces(form, text, buffer)),
-        Op::AddExtension => Answer::Flag(rules::add_extension(form, text, ext, buffer)),
-        Op::RenameExtension => Answer::Flag(rules::rename_extension(form, text, ext, buffer)),
-    }
-}
-
-/// A の働き `op` が文字列 `text` の字を歩くか (user32 がまだ読み込まれていなければ、ここで読み込まれて最後のエラーが ERROR_SXS_KEY_NOT_FOUND になる)。
-///
-/// 日本語版の Windows 実機 (guest/pathwarm.golden: 27 個の関数と 25 個の文字列の組ごとに、新しいプロセスで一度呼んだ) で測った決まり:
-/// 空の文字列では歩かない。根を調べる四つは `\\名前` のときだけ、PathStripToRoot は根があるときだけ、PathFindNextComponent は初めが
-/// `\` でないとき、PathIsFileSpec は初めが `\` でも `:` でもないとき、PathQuoteSpaces は初めが空白でないときに歩く。PathIsRelative・
-/// PathIsUNC・PathGetDriveNumber・PathUnquoteSpaces は歩かない。
-///
-/// # 契約
-/// - 後: 上の決まりで字を歩くなら真 @test(sake::guests pathwarm_matches_japanese_windows) @kani(path_first_call)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (先頭を見るだけ)
-fn walks(form: Form, op: Op, text: &[u16]) -> bool {
-    let Some(&head) = text.first() else { return false };
-    match op {
-        Op::IsRelative | Op::IsUnc | Op::GetDriveNumber | Op::UnquoteSpaces => false,
-        Op::IsRoot | Op::SkipRoot | Op::IsUncServer | Op::IsUncServerShare => text.len() > 2 && rules::is_unc(form, text),
-        Op::StripToRoot => rules::strip_to_root(form, text, &mut Buffer::new(text)),
-        Op::FindNextComponent => head != rules::BACKSLASH,
-        Op::IsFileSpec => head != rules::BACKSLASH && head != rules::COLON,
-        Op::QuoteSpaces => head != rules::SPACE,
-        Op::RemoveFileSpec
-        | Op::FindFileName
-        | Op::FindExtension
-        | Op::RemoveBackslash
-        | Op::AddBackslash
-        | Op::StripPath
-        | Op::RemoveExtension
-        | Op::RemoveBlanks
-        | Op::RemoveArgs
-        | Op::GetArgs
-        | Op::AddExtension
-        | Op::RenameExtension => true,
-    }
-}
-
 /// 族 `family` の関数 `api` が字を歩いた (`walked`) 後の最後のエラー。A の関数は、字を歩くために user32 を遅れて読み込む。
 ///
 /// # 契約
@@ -263,7 +135,7 @@ fn read_any(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, a
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32) -> Result<Vec<u16>, End>)]
 fn read_text(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, at: u32) -> Result<Vec<u16>, End> {
     let units = read_any(ctx, api, family, at)?;
-    if units.len() > rules::MAX_PATH {
+    if units.len() > MAX_PATH {
         return Err(unsupported(api, ShlwapiCase::LongPath));
     }
     Ok(units)
@@ -311,7 +183,7 @@ fn run(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, op: Op
         Some(at) => read_text(ctx, api, family, at)?,
     };
     let form = match family {
-        Family::Ansi => Form::Ansi(ctx.core().code_page),
+        Family::Ansi => form(ctx.core().code_page),
         Family::Wide => Form::Wide,
     };
     let error = begin(ctx, api, family, walks(form, op, &text))?;

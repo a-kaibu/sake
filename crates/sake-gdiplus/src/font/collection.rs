@@ -12,7 +12,7 @@ use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
 use sake::win::env::abi::{self, Guest};
 use crate::Gdiplus;
-use crate::font::cells::Cells;
+use sake_gdiplus_rules::font::cells::Cells;
 use crate::font::family::{Collection, Family, borrow_family, drop_collection, family_count, find_family, installed_collection, listed_families, machine_family, machine_of, return_family, use_cells};
 use crate::objects;
 use crate::status::{Answer, Status};

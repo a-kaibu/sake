@@ -3,7 +3,7 @@
 use sake_save::{Input, LoadError, Save, Writer};
 use sake::run::CodePage;
 use sake::win::error::WinError;
-use crate::font::cells::Cells;
+use sake_gdiplus_rules::font::cells::Cells;
 use sake::win::kernel32::ctype;
 
 /// 一つの言語の名前。

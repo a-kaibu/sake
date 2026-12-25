@@ -138,6 +138,7 @@ GetCPInfo@8
 GetCommandLineA@0
 GetCommandLineW@0
 GetComputerNameA@8
+GetComputerNameExW@12
 GetComputerNameW@8
 GetConsoleCP@0
 GetConsoleMode@8

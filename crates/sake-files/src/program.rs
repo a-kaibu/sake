@@ -6,9 +6,12 @@ use crate::path::Path;
 use crate::processes::Process;
 use crate::store::Store;
 use crate::shown::{Device, Kind, Shown};
-use crate::tree::{Body, End, Last, Magic, NewBody, NodeId, OPEN_DIRECTORY, RIGHTS, SEARCH};
+use crate::table::Target;
+use crate::tree::{Body, End, Last, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, SEARCH};
 use crate::{Answer, Failure, Files, Identity, Refusal};
 
+/// `/proc/<番号>/cmdline` の権限 (誰でも読める)。
+const ARGUMENT_RIGHTS: u16 = 0o444;
 /// `/proc` のディレクトリの権限。
 const PROCESS_DIRECTORY: u16 = 0o555;
 /// `/dev` の権限。
@@ -144,13 +147,44 @@ impl<S: Store> Files<S> {
     pub fn reveal(&mut self, process: Process, system: Identity) -> Answer<()> {
         let inner = [b"/proc/", process.name().as_slice()].concat();
         self.expose(&inner, NewBody::Directory, (self.own.identity, PROCESS_DIRECTORY), system)?;
-        self.expose(&[&inner, b"/exe".as_slice()].concat(), NewBody::Magic(Magic::Program(process)), (self.own.identity, RIGHTS), system)
+        self.expose(&[&inner, b"/exe".as_slice()].concat(), NewBody::Magic(Magic::Program(process)), (self.own.identity, RIGHTS), system)?;
+        self.expose(&[&inner, b"/cmdline".as_slice()].concat(), NewBody::Cmdline(process), (self.own.identity, ARGUMENT_RIGHTS), system)
+    }
+
+    /// 記述子 `fd` が、内容をそのプロセスのメモリから作るもの (`/proc/<番号>/cmdline`) を読める向きで指すなら、そのプロセスと今の位置。
+    ///
+    /// # 契約
+    /// - 後: そうでない記述子 (開いていないものも) は `None` @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (開いていなければ `None`)
+    #[must_use]
+    pub fn arguments_read(&self, fd: i32) -> Option<(Process, u64)> {
+        let description = self.table.description(fd).ok()?;
+        let Target::Node(id) = description.target else { return None };
+        let Body::Cmdline(process) = self.tree.node(id).ok()?.body else { return None };
+        let offset = u64::try_from(description.offset).ok()?;
+        description.opened.access.reads().then_some((process, offset))
+    }
+
+    /// [`Files::arguments_read`] の記述子の位置を、読んだ `count` バイトだけ進める。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
+    /// - 後: 位置は `count` だけ先 @test(processes_behave_like_linux)
+    /// - 変える: self.table
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (開いていなければ断る)
+    pub fn arguments_passed(&mut self, fd: i32, count: u64) -> Answer<()> {
+        let description = self.table.description_mut(fd)?;
+        description.offset = i64::try_from(count).ok().and_then(|count| description.offset.checked_add(count)).ok_or(Refusal::Invalid)?;
+        Ok(())
     }
 
     /// `/proc` の下に一つ置く。
     fn expose(&mut self, path: &[u8], body: NewBody, own: (Identity, u16), system: Identity) -> Answer<()> {
         let planted = self.tree.plant(&self.rules, path, body, system, own.0, own.1)?;
-        self.tree.belong_to_system(planted.node)
+        self.tree.belong_to_system(planted.node, if path.starts_with(b"/proc") { Origin::Processes } else { Origin::Devices })
     }
 
     /// 名前の指す、実行できるファイル。
@@ -168,7 +202,7 @@ impl<S: Store> Files<S> {
         let node = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
         match self.tree.node(node)?.body {
             Body::File => {}
-            Body::Directory(_) | Body::Device(_) => return Err(Refusal::Denied.into()),
+            Body::Directory(_) | Body::Device(_) | Body::Cmdline(_) => return Err(Refusal::Denied.into()),
             Body::Link(_) | Body::Magic(_) => return Err(Refusal::TooManyLinks.into()),
         }
         self.tree.permit(node, self.own.identity, SEARCH)?;
