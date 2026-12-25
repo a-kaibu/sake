@@ -105,7 +105,9 @@ void entry(void) {
             }
         }
         for (natural = 0; natural < 2; natural++) {
-            shown(name, family, SIZES[1], PIXELS[0], SCALED, natural);
+            if (f == 0 || natural == 0) {
+                shown(name, family, SIZES[1], PIXELS[0], SCALED, natural);
+            }
             shown(name, family, SIZES[1], PIXELS[0], SKEWED, natural);
             for (k = 0; k < COUNT(BAD); k++) {
                 shown(name, family, SIZES[1], BAD[k], NULL, natural);
