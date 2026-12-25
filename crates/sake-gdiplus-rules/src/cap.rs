@@ -2,8 +2,13 @@
 //!
 //! 規則は Windows 実機の格子 (guest/gdipcap.c の出力 guest/gdipcap.golden) と、kikizake の測定 (GP.PEN.CUSTOM) から決めた。
 
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
+
 use sake_save::Save;
-use crate::objects::Point;
+use crate::Point;
 use crate::path::Path;
 use sake_vector::real::Real;
 use crate::status::Status;
@@ -13,7 +18,7 @@ const SMALL: Real = Real::from_bits(0x3400_0000);
 
 /// 底の端と、端の道に引く線の端 (`GpLineCap` のうち錨でない四つ)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum LineCap {
+pub enum LineCap {
     /// LineCapFlat。
     #[save(1)]
     Flat,
@@ -36,7 +41,8 @@ impl LineCap {
     /// - 後: [`LineCap::number`] が `raw` になる端 @kani(gdiplus_line_caps)
     ///
     /// 篩型で絞らない: 番号はゲストの値でどの値でも
-    pub(super) const fn of(raw: u32) -> Option<LineCap> {
+    #[must_use]
+    pub const fn of(raw: u32) -> Option<LineCap> {
         match raw {
             0 => Some(LineCap::Flat),
             1 => Some(LineCap::Square),
@@ -51,7 +57,8 @@ impl LineCap {
     /// # 契約
     /// - 後: 0 から 3 @kani(gdiplus_line_caps)
     #[flux_rs::spec(fn(Self) -> u32{v: v <= 3})]
-    pub(super) const fn number(self) -> u32 {
+    #[must_use]
+    pub const fn number(self) -> u32 {
         match self {
             LineCap::Flat => 0,
             LineCap::Square => 1,
@@ -63,24 +70,24 @@ impl LineCap {
 
 /// 矢じりの形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Arrow {
+pub struct Arrow {
     /// 高さ (線に沿う長さ)。
     #[save(1)]
-    pub(super) height: Real,
+    pub height: Real,
     /// 幅。
     #[save(2)]
-    pub(super) width: Real,
+    pub width: Real,
     /// 底の中央の切れ込み。
     #[save(3)]
-    pub(super) middle: Real,
+    pub middle: Real,
     /// 塗るか (0 でなければ塗る。渡された値のまま持つ)。
     #[save(4)]
-    pub(super) filled: u32,
+    pub filled: u32,
 }
 
 /// 替える矢じりの値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Part {
+pub enum Part {
     /// 高さ。
     Height(Real),
     /// 幅。
@@ -93,7 +100,7 @@ pub(super) enum Part {
 
 /// 端の形の元。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Shape {
+pub enum Shape {
     /// 道から作った端 (CustomLineCapTypeDefault)。
     #[save(1)]
     Paths,
@@ -108,7 +115,8 @@ impl Shape {
     /// # 契約
     /// - 後: 道から作った端は 0、矢じりは 1 @test(sake::guests gdipcap::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Self) -> u32{v: v <= 1})]
-    pub(super) const fn kind(self) -> u32 {
+    #[must_use]
+    pub const fn kind(self) -> u32 {
         match self {
             Shape::Paths => 0,
             Shape::Arrow(_) => 1,
@@ -116,7 +124,8 @@ impl Shape {
     }
 
     /// 矢じりなら、その形。
-    pub(super) const fn arrow(self) -> Option<Arrow> {
+    #[must_use]
+    pub const fn arrow(self) -> Option<Arrow> {
         match self {
             Shape::Paths => None,
             Shape::Arrow(arrow) => Some(arrow),
@@ -126,28 +135,28 @@ impl Shape {
 
 /// 線の端。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) struct Cap {
+pub struct Cap {
     /// 底の端。
     #[save(1)]
-    pub(super) base: LineCap,
+    pub base: LineCap,
     /// 底の引っ込み。
     #[save(2)]
-    pub(super) inset: Real,
+    pub inset: Real,
     /// 幅の倍率。
     #[save(3)]
-    pub(super) scale: Real,
+    pub scale: Real,
     /// 線のつなぎの番号 (`GpLineJoin`)。GDI+ は番号を確かめずに持つ。
     #[save(4)]
-    pub(super) join: u32,
+    pub join: u32,
     /// 線の始まりの端。
     #[save(5)]
-    pub(super) start: LineCap,
+    pub start: LineCap,
     /// 線の終わりの端。
     #[save(6)]
-    pub(super) end: LineCap,
+    pub end: LineCap,
     /// 形の元。
     #[save(7)]
-    pub(super) shape: Shape,
+    pub shape: Shape,
 }
 
 /// 塗りの道 `points` の長さ: 縦の軸 (x = 0) と交わる辺の、最も低い交点の深さ。
@@ -179,7 +188,7 @@ fn depth(points: &[Point], closed: bool) -> Real {
 /// # 契約
 /// - 拒む: 塗りの道が一点か二点なら InvalidParameter、三点以上で塗りの長さが 2^-23 より小さければ NotImplemented、線の道が一点なら InvalidParameter (この順に確かめる)
 /// - 後: 他は Ok。点の無い道は無いのと同じ @test(sake::guests gdipcap::the_default_host_matches_windows)
-pub(super) fn fits(fill: &Path, stroke: &Path) -> Result<(), Status> {
+pub fn fits(fill: &Path, stroke: &Path) -> Result<(), Status> {
     let points = fill.points();
     match points.len() {
         0 => {}
@@ -201,7 +210,8 @@ impl Arrow {
     /// - 後: `part` の値だけが違う形 @kani(gdiplus_arrow_parts)
     ///
     /// 篩型で絞らない: 値はゲストの値でどの値でも
-    pub(super) const fn with(self, part: Part) -> Option<Arrow> {
+    #[must_use]
+    pub const fn with(self, part: Part) -> Option<Arrow> {
         let (same, arrow) = match part {
             Part::Height(height) => (self.height.equals(height), Arrow { height, ..self }),
             Part::Width(width) => (self.width.equals(width), Arrow { width, ..self }),
@@ -247,7 +257,8 @@ impl Cap {
     /// - 後: 底の端は、番号 `base` が 0 から 3 でなければ LineCapFlat。倍率は 1、つなぎは 0、線の端は LineCapFlat @test(sake::guests gdipcap::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と数はゲストの値でどの値でも
-    pub(super) const fn plain(base: u32, inset: Real) -> Cap {
+    #[must_use]
+    pub const fn plain(base: u32, inset: Real) -> Cap {
         let base = match LineCap::of(base) {
             Some(base) => base,
             None => LineCap::Flat,
@@ -259,7 +270,8 @@ impl Cap {
     ///
     /// # 契約
     /// - 後: [`Cap::reshape`] の底と、[`Cap::plain`] の倍率・つなぎ・線の端 @test(sake::guests gdipcap::the_default_host_matches_windows)
-    pub(super) fn arrow(arrow: Arrow) -> Cap {
+    #[must_use]
+    pub fn arrow(arrow: Arrow) -> Cap {
         let mut cap = Cap::plain(0, Real::ZERO);
         cap.reshape(arrow);
         cap
@@ -270,7 +282,7 @@ impl Cap {
     /// # 契約
     /// - 後: 底の端は LineCapTriangle、底の引っ込みは [`Arrow::inset`] になり、倍率・つなぎ・線の端は変わらない @test(sake::guests gdipcap::the_default_host_matches_windows)
     /// - 変える: self
-    pub(super) fn reshape(&mut self, arrow: Arrow) {
+    pub fn reshape(&mut self, arrow: Arrow) {
         self.base = LineCap::Triangle;
         self.inset = arrow.inset();
         self.shape = Shape::Arrow(arrow);
@@ -281,7 +293,8 @@ impl Cap {
     /// # 契約
     /// - 拒む: 塗る形の成り立たない矢じり ([`Arrow::stands`]) は `None`
     /// - 後: 道から作った端は同じ端。矢じりは、底の端と底の引っ込みを矢じりのものに戻した端 @test(sake::guests gdipcap::the_default_host_matches_windows)
-    pub(super) fn copied(mut self) -> Option<Cap> {
+    #[must_use]
+    pub fn copied(mut self) -> Option<Cap> {
         if let Shape::Arrow(arrow) = self.shape {
             if !arrow.stands() {
                 return None;

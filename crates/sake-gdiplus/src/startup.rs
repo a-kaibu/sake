@@ -19,7 +19,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdiplus;
 use crate::block;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 /// 起動と終わりの関数。
 pub static APIS: [Api; 2] = [

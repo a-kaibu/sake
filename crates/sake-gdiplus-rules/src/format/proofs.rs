@@ -1,6 +1,6 @@
 //! 文字の並べ方の番号とタブの位置の、全ての値についての性質。
 
-use super::rules::{Format, numbered};
+use super::{Format, numbered};
 use sake_vector::real::Real;
 use crate::status::Status;
 
