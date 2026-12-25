@@ -9803,3 +9803,8 @@ golden = true
 name = "gltexown"
 about = "テクスチャの名前と物を分け合う文脈どうしの、消した後を確かめるゲスト (`guest/gltexown.c`)。"
 golden = true
+
+[[guest]]
+name = "glalpha"
+about = "テクスチャの後に読むアルファを確かめるゲスト (`guest/glalpha.c`)。"
+golden = true
