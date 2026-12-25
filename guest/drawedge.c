@@ -1,6 +1,7 @@
 /*
- * DrawEdge (対角線でない縁) の描く画素と、BF_ADJUST の書き戻す長方形と、戻り値。8x8 のビットマップの 1,1-7,7 に描き、
- * 画素を色の文字で書く。縁の 16 通り × 辺の 16 通り × 塗り方の 4 通り (普通・BF_SOFT・BF_FLAT・BF_MONO) × BF_MIDDLE の有無。
+ * DrawEdge (対角線でない縁) の描く画素と、BF_ADJUST の書き戻す長方形と、戻り値。8x8 のビットマップの 1,1 を左上にした長方形に描き、
+ * 画素を色の文字で書く。6x6 で縁の 16 通り × 辺の 16 通り × 塗り方の 4 通り (普通・BF_SOFT・BF_FLAT・BF_MONO) × BF_MIDDLE の有無。
+ * 続けて幅と高さが -1 から 3 の長方形。
  */
 #include "out.h"
 #include "user.h"
@@ -34,9 +35,9 @@ static char letter(DWORD color) {
     return '.';
 }
 
-static void one(HDC dc, HBRUSH ground, UINT edge, UINT flags) {
+static void one(HDC dc, HBRUSH ground, UINT edge, UINT flags, int width, int height) {
     RECT all = {0, 0, SIDE, SIDE};
-    RECT rect = {1, 1, SIDE - 1, SIDE - 1};
+    RECT rect = {1, 1, 1 + width, 1 + height};
     char line[SIDE * SIDE + 1];
     BOOL got;
     int x, y;
@@ -78,7 +79,25 @@ void entry(void) {
         for (style = 0; style < 4; style++) {
             for (sides = 0; sides < 16; sides++) {
                 for (middle = 0; middle < 2; middle++) {
-                    one(dc, ground, edge, sides | STYLES[style] | (middle ? BF_MIDDLE : 0));
+                    one(dc, ground, edge, sides | STYLES[style] | (middle ? BF_MIDDLE : 0), SIDE - 2, SIDE - 2);
+                }
+            }
+        }
+    }
+    /* 狭いか裏返しの長方形 */
+    {
+        static const UINT EDGES[] = {5, 6, 9, 10};
+        static const UINT SIDES[] = {1, 2, 4, 8, 3, 12, 15};
+        int width, height, e, side;
+        for (width = -1; width < 4; width++) {
+            for (height = -1; height < 4; height++) {
+                for (e = 0; e < 4; e++) {
+                    for (side = 0; side < 7; side++) {
+                        put_value("w", (DWORD)width);
+                        put_value(" h", (DWORD)height);
+                        put(" ");
+                        one(dc, ground, EDGES[e], SIDES[side] | BF_MIDDLE, width, height);
+                    }
                 }
             }
         }
