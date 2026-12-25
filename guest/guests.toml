@@ -9996,3 +9996,9 @@ name = "fontpubmix"
 about = "旗の無い登録の順と、登録と外し方の旗の組み合わせを読むゲスト (`guest/fontpubmix.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "cocls"
+about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
+golden = true
+codepage = 1252

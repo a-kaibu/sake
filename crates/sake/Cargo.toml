@@ -9,6 +9,7 @@ description = "既存のアプリケーションバイナリを別の OS・CPU �
 
 # 依存は architecture.toml の表 (篩型の注釈の flux-rs、kome、sake-cpu、番地の型の sake-isa、x64 のプログラムの CPU の sake-x64、C のランタイムの DLL sake-crt、記録の照合のハッシュ sha2、advapi32 の CALG_MD5 の md-5 と CALG_SHA1 の sha1) だけ。
 [dependencies]
+sake-ole32-core.workspace = true
 flux-rs.workspace = true
 sake-guestmem.workspace = true
 sake-isa.workspace = true

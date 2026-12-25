@@ -590,6 +590,7 @@ dependencies = [
  "sake-mem",
  "sake-meter",
  "sake-num",
+ "sake-ole32-core",
  "sake-pe",
  "sake-raster",
  "sake-runner",
@@ -1340,6 +1341,16 @@ name = "sake-num"
 version = "0.1.0"
 dependencies = [
  "proptest",
+]
+
+[[package]]
+name = "sake-ole32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-ordered",
+ "sake-save",
 ]
 
 [[package]]
