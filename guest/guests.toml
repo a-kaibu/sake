@@ -4349,6 +4349,12 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3d9cube"
+about = "Direct3D 9 の立方体のテクスチャの面の並び・Lock・UpdateTexture のゲスト (`guest/d3d9cube.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "d3d9query"
 about = "Direct3D 9 のクエリの種類ごとの答えと、隠れた面を数える値のゲスト (`guest/d3d9query.c`)。"
 golden = true

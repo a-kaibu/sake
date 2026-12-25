@@ -17,6 +17,7 @@ use sake_save::Save;
 use sake_shader::validate as code;
 mod constants;
 mod copy;
+mod cube;
 mod declaration;
 mod depth;
 mod device;
