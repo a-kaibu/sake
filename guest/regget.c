@@ -168,6 +168,70 @@ static void room_rows(void) {
     }
 }
 
+/*
+ * 終わりの 0 が足りない文字列と、展開すると伸びる REG_EXPAND_SZ。入れ物の大きさを 1 つずつ変えて、足りる大きさと
+ * 答える大きさを測る。
+ */
+static const char *const EDGES[] = {"wider", "open wider", "open many", "half many", "empty many", "empty wider", "doubled", "split"};
+
+static void prepare_edges(void) {
+    RegSetValueExA(home, "wider", 0, 2, "%SAKELONG%", 11);
+    RegSetValueExA(home, "open wider", 0, 2, "%SAKELONG%", 10);
+    RegSetValueExA(home, "open many", 0, 7, "a\0bc", 4);
+    RegSetValueExA(home, "half many", 0, 7, "a\0bc", 5);
+    RegSetValueExA(home, "empty many", 0, 7, "", 0);
+    RegSetValueExA(home, "empty wider", 0, 2, "", 0);
+    RegSetValueExA(home, "doubled", 0, 1, "a\0", 3);
+    RegSetValueExA(home, "split", 0, 1, "ab\0cd", 5);
+    SetEnvironmentVariableA("SAKELONG", "0123456789012345");
+    SetLastError(MARK);
+}
+
+static void edge_rows(void) {
+    static const DWORD SIZES[] = {0, 1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 16, 17, 18, 22, 32, 34, 36, 0x40};
+    static const DWORD OTHERS[] = {0, 4, 0x40};
+    DWORD value;
+    DWORD i;
+    for (value = 0; value < COUNT(EDGES); value++) {
+        for (i = 0; i < COUNT(SIZES); i++) {
+            put("edge");
+            number("v", value);
+            number("room", SIZES[i]);
+            get(home, NULL, EDGES[value], 0xFFFF, data, SIZES[i], 0);
+            get(home, NULL, EDGES[value], 0xFFFF, data, SIZES[i], 1);
+            put("\r\n");
+        }
+        put("edge nodata");
+        number("v", value);
+        get(home, NULL, EDGES[value], 0xFFFF, NULL, 0, 0);
+        get(home, NULL, EDGES[value], 0xFFFF, NULL, 0, 1);
+        get(home, NULL, EDGES[value], 0x1000FFFFu, NULL, 0, 0);
+        get(home, NULL, EDGES[value], 0x1000FFFFu, NULL, 0, 1);
+        put("\r\n");
+        for (i = 0; i < COUNT(OTHERS); i++) {
+            put("edge dword only");
+            number("v", value);
+            number("room", OTHERS[i]);
+            get(home, NULL, EDGES[value], 0x10, data, OTHERS[i], 0);
+            get(home, NULL, EDGES[value], 0x20000010u, data, OTHERS[i], 1);
+            put("\r\n");
+        }
+        put("edge raw");
+        number("v", value);
+        get(home, NULL, EDGES[value], 0x1000FFFFu, data, 0x40, 0);
+        get(home, NULL, EDGES[value], 0x1000FFFFu, data, 0x40, 1);
+        put("\r\n");
+    }
+    put("edge places");
+    get(home, NULL, "missing", 0xFFFF, NULL, 0x40, 0);
+    get((HANDLE)0x5A5A5A5Au, "sub", "text", 0xFFFF, data, 0x40, 0);
+    get((HANDLE)0x5A5A5A5Au, NULL, "text", 0xFFFF, NULL, 0x40, 0);
+    get(home, NULL, "text", 0, data, 0x40, 0);
+    get(home, NULL, "text", 0x20000000u, data, 0x40, 0);
+    get(home, "none", "text", 0x2000FFFFu, data, 0x40, 0);
+    put("\r\n");
+}
+
 static void places(void) {
     DWORD size = 0x40;
     DWORD wide;
@@ -198,6 +262,8 @@ void entry(void) {
     flags_rows();
     room_rows();
     places();
+    prepare_edges();
+    edge_rows();
     RegCloseKey(home);
     RegDeleteTreeA(USER, HOME);
     put("regget: end\r\n");

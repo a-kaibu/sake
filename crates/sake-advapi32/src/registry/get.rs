@@ -67,29 +67,35 @@ type GetArgs = (Hkey, Va, Va, Options, Va, Va, Va);
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, GetArgs) -> Result<Result<(), u32>, End>)]
 fn read_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, subkey, name, flags, kind, data, size): GetArgs) -> Result<Result<(), u32>, End> {
     let flags = flags.0;
-    if (data.get() != 0 && size.get() == 0) || flags & BOTH_VIEWS == BOTH_VIEWS || (flags & NOEXPAND == 0 && flags & ANY_TYPE == 0x04) {
+    if (data.get() != 0 && size.get() == 0) || flags & BOTH_VIEWS == BOTH_VIEWS || flags & ANY_TYPE == 0 {
         return Ok(Err(INVALID_PARAMETER));
     }
     let subkey = read_name(ctx, api, chars, subkey)?;
     let name = read_name(ctx, api, chars, name)?;
-    let Some(Opened { id: from, rights }) = resolve(ctx, api, key)? else { return Ok(Err(INVALID_HANDLE)) };
+    let Some(Opened { id: from, rights }) = resolve(ctx, api, key)? else {
+        put(ctx, api, kind, 0)?;
+        return Ok(Err(INVALID_HANDLE));
+    };
     if subkey.is_empty() && !rights.query() {
         return Ok(Err(ACCESS_DENIED));
     }
     let Some(id) = walk(&ctx.dll().registry, api, from, &subkey, Spelling::Open)? else { return Ok(Err(FILE_NOT_FOUND)) };
     let node = ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?;
     let Some(Value { data: stored, .. }) = node.named(&name) else {
-        return if node.known_absent(&name) { Ok(Err(FILE_NOT_FOUND)) } else { Err(unsupported(api, Advapi32Case::WindowsKeyValuesAndOrder)) };
+        if !node.known_absent(&name) {
+            return Err(unsupported(api, Advapi32Case::WindowsKeyValuesAndOrder));
+        }
+        put(ctx, api, kind, 0)?;
+        return Ok(Err(FILE_NOT_FOUND));
     };
     let stored = stored.clone();
     let read = read_as(ctx, api, &stored, flags)?;
     let Answer { kind: type_code, bytes, under } = answer_of(api, chars, &read)?;
     put(ctx, api, kind, type_code)?;
-    if !allows(flags, type_code) {
-        return Ok(Err(UNSUPPORTED_TYPE));
-    }
+    // 絞りに合わない種類でも、中身と大きさは読めたとおりに書いてから断る。
+    let answer = if allows(flags, type_code) { Ok(()) } else { Err(UNSUPPORTED_TYPE) };
     if size.get() == 0 {
-        return Ok(Ok(()));
+        return Ok(answer);
     }
     let needed = len32(bytes.len())?;
     let room = if data.get() == 0 { needed } else { read_arg(ctx, api, size)? };
@@ -100,7 +106,7 @@ fn read_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, 
     if data.get() != 0 {
         put_contents(ctx, api, data, room, under, &bytes)?;
     }
-    Ok(Ok(()))
+    Ok(answer)
 }
 
 /// RegGetValueA と RegGetValueW。
