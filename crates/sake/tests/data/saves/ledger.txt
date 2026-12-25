@@ -1,4 +1,5 @@
 next.comctl32 = `sake_comctl32::Next`;
+next.d2d1 = `sake_dxgi::d2d1::Next`;
 next.d3d12 = `sake_d3d12::d3d12::opening::Opening`;
 next.d3d8 = `sake_d3d9::d3d8::screen::Next`;
 next.d3dcompiler_47 = `sake_d3d12::d3dcompiler::task::Task`;
@@ -1685,14 +1686,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1? u32, },
   6 { 1? u32, },
 };
-`sake_comctl32::sheet::Duties` = {
+`sake_comctl32::sheet::SheetPage` = {
+  1 packed u32,
+  2 { 1? `sake_comctl32_core::sheet::Duties`, },
+};
+`sake_comctl32_core::sheet::Duties` = {
   1 u32,
   2 u32,
   3 u32,
-};
-`sake_comctl32::sheet::SheetPage` = {
-  1 packed u32,
-  2 { 1? `sake_comctl32::sheet::Duties`, },
 };
 `sake_comctl32_core::stream::Head` = {
   1 u32,
@@ -1810,6 +1811,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 array 4 packed u32,
   4 array 6 packed u32,
 };
+`sake_d2d1_core::wic::Source` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+  6 {},
+  7 {},
+  8 {},
+>;
 `sake_d3d11_core::dxbc::Stage` = <
   1 {},
   2 {},
@@ -3191,6 +3202,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake::win::ole32::shared::SharedObjects<sake_dxgi::d2d1::ids::Face, sake_dxgi::d2d1::object::Object>`,
   2 bool,
 };
+`sake_dxgi::d2d1::Next` = <
+  1 { 1 `sake_dxgi::d2d1::wic::Step`, },
+>;
 `sake_dxgi::d2d1::bitmap::Bitmap` = {
   1 `sake_vector::image::Image`,
   2 array 2 list u32,
@@ -3276,6 +3290,39 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9? `sake_d2d1_core::state::Modes`,
   10? u32,
 };
+`sake_dxgi::d2d1::wic::Finish` = <
+  1 { 1 u32, },
+  2 { 1 `sake_vector::image::Image`, },
+>;
+`sake_dxgi::d2d1::wic::Job` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 array 2 packed u32,
+  5 array 2 list u32,
+};
+`sake_dxgi::d2d1::wic::Lent` = {
+  1 `sake_dxgi::d2d1::wic::Job`,
+  2 `sake_dxgi::d2d1::wic::Made`,
+  3 array 2 packed u32,
+  4 u32,
+  5 u32,
+};
+`sake_dxgi::d2d1::wic::Made` = {
+  1 `sake_d2d1_core::wic::Source`,
+  2 `sake_vector::form::Format`,
+};
+`sake_dxgi::d2d1::wic::Step` = <
+  1 { 1 `sake_dxgi::d2d1::wic::Job`, },
+  2 { 1 `sake_dxgi::d2d1::wic::Job`, 2 `sake_dxgi::d2d1::wic::Made`, 3 u32, 4 u32, },
+  3 { 1 `sake_dxgi::d2d1::wic::Job`, 2 `sake_dxgi::d2d1::wic::Made`, 3 u32, },
+  4 { 1 `sake_dxgi::d2d1::wic::Job`, 2 `sake_dxgi::d2d1::wic::Made`, 3 array 2 packed u32, 4 u32, 5 u32, },
+  5 { 1 `sake_dxgi::d2d1::wic::Lent`, },
+  6 { 1 `sake_dxgi::d2d1::wic::Lent`, },
+  7 { 1 `sake_dxgi::d2d1::wic::Lent`, 2 u32, },
+  8 { 1 `sake_dxgi::d2d1::wic::Job`, 2 u32, 3 `sake_dxgi::d2d1::wic::Finish`, },
+  9 { 1 `sake_dxgi::d2d1::wic::Job`, 2 `sake_dxgi::d2d1::wic::Finish`, },
+>;
 `sake_dxgi::d3d11::Kind` = <
   1 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_dxgi::dxgi::object::Id>`, },
   2 { 1 `sake_d3d11_core::resource::Resource<sake_dxgi::d3d11::store::Memory>`, },
@@ -4269,6 +4316,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_gl::state::Area`,
   2 array 2 list f32,
 };
+`sake_gl::surface::Target` = <
+  1 { 1 u32, },
+  2 { 1 u32, },
+  3 {},
+>;
 `sake_gl::texture::Held` = {
   1 u32,
   2 `sake_gl::texture::object::Params`,
@@ -5331,8 +5383,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
 >;
 `sake_opengl32::Opengl32` = {
-  1 list { 1 `sake_opengl32::formats::Target`, 2 u32, },
-  2 list { 1 `sake_opengl32::formats::Target`, 2 `sake_gl::frame::Frame`, },
+  1 list { 1 `sake_gl::surface::Target`, 2 u32, },
+  2 list { 1 `sake_gl::surface::Target`, 2 `sake_gl::frame::Frame`, },
   3 list { 1 u32, 2 `sake_opengl32::contexts::Held`, },
   4 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_opengl32::contexts::Current`, },
   5 u32,
@@ -5344,7 +5396,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_opengl32::contexts::Current` = {
   1 u32,
   2 u32,
-  3 `sake_opengl32::formats::Target`,
+  3 `sake_gl::surface::Target`,
 };
 `sake_opengl32::contexts::Held` = {
   1 u32,
@@ -5352,11 +5404,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 { 1? `sake_gl::context::Context`, },
 };
-`sake_opengl32::formats::Target` = <
-  1 { 1 u32, },
-  2 { 1 u32, },
-  3 {},
->;
 `sake_pe::StackSizes` = {
   1 u32,
   2 u32,

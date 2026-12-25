@@ -6923,6 +6923,11 @@ about = "Direct2D のウィンドウの描画先へ描いた長方形・ビッ�
 golden = true
 
 [[guest]]
+name = "d2dwic"
+about = "WIC の絵の源から Direct2D のビットマップを作る答えと、呼ばれる源の方法と画素のゲスト (`guest/d2dwic.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dshape"
 about = "Direct2D の楕円と、傾いた変換の長方形・ビットマップを塗った画素のゲスト (`guest/d2dshape.c`)。"
 golden = true
