@@ -1,5 +1,5 @@
 /*
- * GDI に合わせたレイアウト (CreateGdiCompatibleTextLayout) の寸法。書体は MS ゴシックと Segoe UI。
+ * GDI に合わせたレイアウト (CreateGdiCompatibleTextLayout) の寸法。書体は MS ゴシック、MS P ゴシック、Segoe UI。
  *
  * - <書体> <大きさ> <画素の比> <自然な測り方>: 全体の寸法の語と、行の寸法と、まとまりの幅と印の語。
  * - each <書体> <大きさ> <自然な測り方>: 画素の比 1 で大きさを 1 画素ずつ変えた、まとまりの幅の語。
@@ -11,6 +11,7 @@
 typedef HRESULT(WINAPI *GDIFN)(void *self, const WCHAR *string, DWORD length, void *format, DWORD width, DWORD height, DWORD pixels_per_dip, const DWORD *transform, DWORD natural, void **layout);
 
 static const WCHAR TEXT[] = {'W', 'i', 'i', ' ', 'a', 'b', 0xe9, ' ', '1', '.', '-', ' ', 0x3042, 0x6f22, 'M', 'l'};
+static const WCHAR PGOTHIC[] = {'M', 'S', ' ', 'P', 'G', 'o', 't', 'h', 'i', 'c', 0};
 static const WCHAR SEGOE[] = {'S', 'e', 'g', 'o', 'e', ' ', 'U', 'I', 0};
 
 static void *face_of(const WCHAR *family, DWORD size) {
@@ -104,6 +105,7 @@ void entry(void) {
     }
     each("gothic", GOTHIC);
     each("segoe", SEGOE);
+    each("pgothic", PGOTHIC);
     for (natural = 0; natural < 2; natural++) {
         for (i = 9; i <= 25; i += 2) {
             float size = (float)i;
