@@ -3838,6 +3838,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   11 { 1? `sake_gl::error::GlError`, },
   12? bool,
   13? `sake_gl::texture::Textures`,
+  14? { 1? array 4 list f32, },
 };
 `sake_gl::context::Matrices` = {
   1 `sake_gl::stack::Stack<32>`,
@@ -4104,6 +4105,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 `sake_gl::texture::object::Params`,
 };
+`sake_gl::texture::Pair<[sake_gl::texture::level::Tried; 11]>` = {
+  1 array 11 list `sake_gl::texture::level::Tried`,
+  2 array 11 list `sake_gl::texture::level::Tried`,
+};
 `sake_gl::texture::Pair<core::option::Option<sake_gl::texture::library::Key>>` = {
   1 { 1? `sake_gl::texture::library::Key`, },
   2 { 1? `sake_gl::texture::library::Key`, },
@@ -4120,6 +4125,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_gl::texture::Pair<sake_gl::texture::Held>`,
   2 `sake_gl::texture::Pair<core::option::Option<sake_gl::texture::library::Key>>`,
   3 `sake_gl::texture::Pair<sake_gl::texture::object::Object>`,
+  4? `sake_gl::texture::Pair<[sake_gl::texture::level::Tried; 11]>`,
 };
 `sake_gl::texture::blend::Env` = {
   1 u32,
@@ -4133,6 +4139,43 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gl::texture::coords::Gens` = {
   1 array 4 list `sake_gl::texture::coords::Gen`,
 };
+`sake_gl::texture::level::Base` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+  6 {},
+  7 {},
+>;
+`sake_gl::texture::level::Internal` = {
+  1 u32,
+  2 `sake_gl::texture::level::Base`,
+  3 `sake_gl::texture::level::Keep`,
+};
+`sake_gl::texture::level::Keep` = <
+  1 {},
+  2 {},
+>;
+`sake_gl::texture::level::Level` = {
+  1 `sake_gl::texture::level::Looks`,
+  2 `sake_gl::texture::level::Texels`,
+};
+`sake_gl::texture::level::Looks` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 `sake_gl::texture::level::Internal`,
+};
+`sake_gl::texture::level::Texels` = <
+  1 { 1 list array 4 packed u8, },
+  2 { 1 list array 4 list f32, },
+>;
+`sake_gl::texture::level::Tried` = <
+  1 {},
+  2 { 1 `sake_gl::texture::level::Looks`, },
+  3 {},
+>;
 `sake_gl::texture::library::Kept` = {
   1 `sake_gl::texture::object::Object`,
   2 u32,
@@ -4150,6 +4193,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 `sake_gl::texture::object::Params`,
   3 bool,
+  4? array 11 list { 1? `sake_gl::texture::level::Level`, },
 };
 `sake_gl::texture::object::Params` = {
   1 u32,
