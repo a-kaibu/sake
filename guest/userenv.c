@@ -7,22 +7,23 @@
 #include "out.h"
 
 IMPORT BOOL WINAPI OpenProcessToken(HANDLE process, DWORD access, HANDLE *token);
-IMPORT BOOL WINAPI GetUserProfileDirectoryW(HANDLE token, unsigned short *directory, DWORD *size);
+IMPORT BOOL WINAPI GetUserProfileDirectoryW(HANDLE token, unsigned short *into, DWORD *size);
 
 #define MARK 1234u
 #define TOKEN_QUERY 8u
 #define OWN_TOKEN ((HANDLE)(__INTPTR_TYPE__)-4)
 #define OWN_PROCESS ((HANDLE)(__INTPTR_TYPE__)-1)
 
-static unsigned short directory[600];
+#define ROOM 600u
+static volatile unsigned short directory[ROOM];
 
-static DWORD wide_length(const unsigned short *text) {
+static DWORD wide_length(const volatile unsigned short *text) {
     DWORD n = 0;
     while (text[n]) n++;
     return n;
 }
 
-static int under_users(const unsigned short *text) {
+static int under_users(const volatile unsigned short *text) {
     static const char prefix[] = "C:\\Users\\";
     int i;
     for (i = 0; prefix[i]; i++)
@@ -30,17 +31,23 @@ static int under_users(const unsigned short *text) {
     return 1;
 }
 
-static void ask(const char *name, HANDLE token, unsigned short *into, DWORD *size, DWORD needed) {
+static void ask(const char *name, HANDLE token, volatile unsigned short *into, DWORD *size, DWORD needed) {
     BOOL ok;
-    directory[0] = 0x55;
+    DWORD i, changed = 0, given = size ? *size : 0;
+    for (i = 0; i < ROOM; i++) directory[i] = 0x55;
     SetLastError(MARK);
-    ok = GetUserProfileDirectoryW(token, into, size);
+    ok = GetUserProfileDirectoryW(token, (unsigned short *)into, size);
     put(name);
     put("\r\n");
     line(" ok", (DWORD)ok);
     line(" error", GetLastError());
     if (size) line(" needed", *size == needed);
-    line(" untouched", directory[0] == 0x55);
+    for (i = 0; i < ROOM; i++)
+        if (directory[i] != 0x55) changed = i + 1;
+    line(" untouched", changed == 0);
+    line(" filled", changed == (given < needed ? given : needed));
+    if (changed) line(" terminated", directory[changed - 1] == 0 && wide_length(directory) == changed - 1);
+    if (changed > 9) line(" prefix", (DWORD)under_users(directory));
 }
 
 void entry(void) {
@@ -60,11 +67,8 @@ void entry(void) {
     ask("null", token, NULL, &size, needed);
     size = needed;
     ask("exact", token, directory, &size, needed);
-    line(" length", wide_length(directory) + 1 == needed);
-    line(" users", (DWORD)under_users(directory));
     size = 600;
     ask("room", OWN_TOKEN, directory, &size, needed);
-    line(" users", (DWORD)under_users(directory));
     ask("no size", token, directory, NULL, needed);
     put("userenv: end\r\n");
     ExitProcess(42);

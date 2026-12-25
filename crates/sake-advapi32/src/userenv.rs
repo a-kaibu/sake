@@ -39,34 +39,26 @@ const OWN_TOKENS: [u32; 2] = [0xFFFF_FFFC, 0xFFFF_FFFA];
 /// トークンの中身を読む権利 (TOKEN_QUERY)。
 const TOKEN_QUERY: u32 = 8;
 
-/// 答え方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Answer {
-    /// フォルダーの名前を書く。
-    Write,
-    /// 入れ物が足りないと答えて、要る長さを教える。
-    Short,
-}
-
-/// 長さ `room` 文字の入れ物 (`absent` なら NULL) への答え方。
+/// 長さ `room` 文字の入れ物 (`absent` なら NULL) へ書く文字数 (終わりの 0 を含む)。[`NEEDED`] に足りなければ、入るだけを書いて
+/// 終わりに 0 を置く (Windows 実機 guest/userenv.golden の short)。
 ///
 /// # 契約
-/// - 後: 入れ物が在り、終わりの 0 まで入る長さなら書く @test(sake::guests userenv::the_default_host_matches_windows)
+/// - 後: 入れ物が無いか長さが 0 なら 0、そうでなければ長さと [`NEEDED`] の小さい方 @test(sake::guests userenv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (比べるだけ)
-const fn answer(absent: bool, room: u32) -> Answer {
-    if !absent && room >= NEEDED { Answer::Write } else { Answer::Short }
+const fn copied(absent: bool, room: u32) -> u32 {
+    if absent { 0 } else if room < NEEDED { room } else { NEEDED }
 }
 
 fn own_token(ctx: &Ctx<'_, '_, Userenv>, token: u32) -> bool {
     OWN_TOKENS.contains(&token) || matches!(ctx.core().handles.get(Handle(token)), Some(Object::Token(access)) if access & TOKEN_QUERY != 0)
 }
 
-/// 長さを読み、収まるときは名前を書き、どちらでも長さへ要る長さを書く。
+/// 長さを読み、名前を入るだけ書き、長さへ要る長さを書く。
 ///
 /// # 契約
 /// - 拒む: 長さを読み書きできないか、名前を書けなければ access violation
-/// - 後: 書く答えなら名前と終わりの 0 を入れ物へ書き、長さへ要る長さを書いて TRUE。足りない答えなら長さへ要る長さを書いて ERROR_INSUFFICIENT_BUFFER で FALSE @test(sake::guests userenv::the_default_host_matches_windows)
+/// - 後: 名前を [`copied`] の文字数だけ書き、長さへ要る長さを書く。全て入れば最後のエラーを 0 にして TRUE、足りなければ ERROR_INSUFFICIENT_BUFFER で FALSE @test(sake::guests userenv::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を書いた後で長さを書けない
 fn tell(ctx: &mut Ctx<'_, '_, Userenv>, buffer: Va, size: Va) -> Result<Reply, End> {
@@ -74,9 +66,10 @@ fn tell(ctx: &mut Ctx<'_, '_, Userenv>, buffer: Va, size: Va) -> Result<Reply, E
         Ok(room) => room,
         Err(reply) => return Ok(reply),
     };
-    let answer = answer(buffer.get() == 0, room);
-    if answer == Answer::Write {
-        let wide: Vec<u8> = PROFILE.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
+    let copied = copied(buffer.get() == 0, room);
+    if copied > 0 {
+        let kept = PROFILE.encode_utf16().take(sake::guest::host_len(copied.saturating_sub(1)));
+        let wide: Vec<u8> = kept.chain([0]).flat_map(u16::to_le_bytes).collect();
         if let Err(reply) = ctx.write_or_raise(buffer, &wide)? {
             return Ok(reply);
         }
@@ -84,17 +77,17 @@ fn tell(ctx: &mut Ctx<'_, '_, Userenv>, buffer: Va, size: Va) -> Result<Reply, E
     if let Err(reply) = ctx.write_or_raise(size, &NEEDED.to_le_bytes())? {
         return Ok(reply);
     }
-    match answer {
-        Answer::Write => Ok(Reply::Return(TRUE)),
-        Answer::Short => ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE),
+    if copied == NEEDED {
+        return ctx.fail(WinError::SUCCESS, TRUE);
     }
+    ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE)
 }
 
 /// `GetUserProfileDirectoryW(トークン, 入れ物, 長さ)`。
 ///
 /// # 契約
 /// - 拒む: 自分のプロセスの、中身を読めるトークンでないか、長さや入れ物を読み書きできなければ `End` か access violation
-/// - 後: 長さが NULL なら ERROR_INVALID_PARAMETER。入れば名前と終わりの 0 を書き、長さへ要る長さを書いて TRUE。入らなければ長さへ要る長さを書いて ERROR_INSUFFICIENT_BUFFER @test(sake::guests userenv::the_default_host_matches_windows)
+/// - 後: 長さが NULL なら ERROR_INVALID_PARAMETER。入れば名前と終わりの 0 を書き、長さへ要る長さを書き、最後のエラーを 0 にして TRUE。入らなければ入るだけを書き、長さへ要る長さを書いて ERROR_INSUFFICIENT_BUFFER @test(sake::guests userenv::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を書いた後で長さを書けない
 fn get_user_profile_directory_w(ctx: &mut Ctx<'_, '_, Userenv>, (token, buffer, size): (Handle, Va, Va)) -> Result<Reply, End> {
@@ -110,14 +103,16 @@ fn get_user_profile_directory_w(ctx: &mut Ctx<'_, '_, Userenv>, (token, buffer, 
 
 #[cfg(test)]
 mod tests {
-    use super::{Answer, NEEDED, answer};
+    use super::{NEEDED, copied};
     use proptest::prelude::*;
 
     proptest! {
         #[test]
-        fn a_name_is_written_only_into_room_for_all_of_it(absent: bool, room: u32) {
-            prop_assert_eq!(answer(absent, room) == Answer::Write, !absent && room >= NEEDED);
-            prop_assert_eq!(answer(absent, room.saturating_add(1)) == Answer::Short, absent || room < NEEDED - 1);
+        fn a_name_is_copied_as_far_as_the_room_reaches(absent: bool, room: u32) {
+            let copied = copied(absent, room);
+            prop_assert!(copied <= room && copied <= NEEDED);
+            prop_assert_eq!(copied == NEEDED, !absent && room >= NEEDED);
+            prop_assert_eq!(copied == 0, absent || room == 0);
         }
     }
 }

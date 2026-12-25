@@ -8,31 +8,40 @@ empty
  error=0x0000007a
  needed=0x00000001
  untouched=0x00000001
+ filled=0x00000001
 short
  ok=0x00000000
  error=0x0000007a
  needed=0x00000001
- untouched=0x00000001
+ untouched=0x00000000
+ filled=0x00000001
+ terminated=0x00000001
+ prefix=0x00000001
 null
  ok=0x00000000
  error=0x0000007a
  needed=0x00000001
  untouched=0x00000001
+ filled=0x00000000
 exact
  ok=0x00000001
- error=0x000004d2
+ error=0x00000000
  needed=0x00000001
  untouched=0x00000000
- length=0x00000001
- users=0x00000001
+ filled=0x00000001
+ terminated=0x00000001
+ prefix=0x00000001
 room
  ok=0x00000001
- error=0x000004d2
+ error=0x00000000
  needed=0x00000001
  untouched=0x00000000
- users=0x00000001
+ filled=0x00000001
+ terminated=0x00000001
+ prefix=0x00000001
 no size
  ok=0x00000000
  error=0x00000057
  untouched=0x00000001
+ filled=0x00000001
 userenv: end

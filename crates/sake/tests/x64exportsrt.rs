@@ -6,5 +6,5 @@ use sake_testkit::X64EXPORTSRT_GOLDEN;
 /// golden は二つの DLL の行と、その names= の数の名前の行だけを持つ。
 #[test]
 fn only_the_later_dlls_are_listed_with_its_declared_names() -> Result<(), String> {
-    sake_testkit::exports::lists_dlls("x64exportsrt", X64EXPORTSRT_GOLDEN, &[("bcryptprimitives.dll", 0x0b), ("userenv.dll", 0x01)])
+    sake_testkit::exports::lists_dlls("x64exportsrt", X64EXPORTSRT_GOLDEN, &[("bcryptprimitives.dll", 0x0b), ("userenv.dll", 0x3b)])
 }
