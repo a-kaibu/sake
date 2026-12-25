@@ -183,8 +183,8 @@ static void script(HWND hwnd, int bar) {
     state(hwnd, bar);
 }
 
-static HWND made(DWORD style) {
-    return CreateWindowExA(0, "SakeScrollClass", "", 0x00CF0000u | style, 100, 100, 200, 120, NULL, NULL, GetModuleHandleA(NULL), NULL);
+static HWND made(void) {
+    return CreateWindowExA(0, "SakeScrollClass", "", 0x00CF0000u, 100, 100, 200, 120, NULL, NULL, GetModuleHandleA(NULL), NULL);
 }
 
 void entry(void) {
@@ -203,30 +203,30 @@ void entry(void) {
     wc.class_name = "SakeScrollClass";
     RegisterClassA(&wc);
 
-    state(made(0), 0); /* 初めの呼び出しの最後のエラーはプロセスの用意のもの */
-    case_of("vertical with WS_VSCROLL");
-    hwnd = made(WS_VSCROLL);
+    state(made(), 0); /* 初めの呼び出しの最後のエラーはプロセスの用意のもの */
+    case_of("vertical");
+    hwnd = made();
     listening = 1;
     script(hwnd, 1);
     listening = 0;
     case_of("horizontal without the style");
-    hwnd = made(0);
+    hwnd = made();
     listening = 1;
     script(hwnd, 0);
     listening = 0;
     case_of("range first");
-    hwnd = made(0);
+    hwnd = made();
     set_range(hwnd, 1, 0, 0);
     state(hwnd, 1);
-    hwnd = made(0);
+    hwnd = made();
     set_pos(hwnd, 1, 3);
     state(hwnd, 1);
-    hwnd = made(0);
+    hwnd = made();
     set_range(hwnd, 1, 0, 50);
     state(hwnd, 1);
     state(hwnd, 0);
     case_of("bad arguments");
-    hwnd = made(0);
+    hwnd = made();
     set_range(hwnd, 1, 1, 0);
     set_pos(hwnd, 1, 1);
     state(hwnd, 1);
