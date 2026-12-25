@@ -1,0 +1,182 @@
+//! 全画面の装置 (Direct3D) が user32 の中で行うことの入口。名前に `::` があるので、ゲストの GetProcAddress では引けない。
+//!
+//! Windows 実機 (guest/d3d8full.golden) の順: 画面の大きさを替えて WM_DISPLAYCHANGE を配り、窓の様式から枠とボタンと
+//! WS_POPUP を除き (WM_STYLECHANGING・WM_STYLECHANGED)、拡張の様式の書き換えを知らせてから最前面にする。窓の長方形は画面の全体に
+//! なるが、クライアントは前の枠の幅のまま、投函したメッセージを取り出してから新しい様式の枠になる。戻すときは様式を戻してから画面の大きさを
+//! 戻し、窓の長方形は全画面のまま残り、最前面も残る。
+
+use sake::end::End;
+use sake::run::Screen;
+use sake::win::Reply;
+use sake::win::api::{Api, unsupported};
+use sake::win::args::{Hwnd as Window32, Span};
+use sake::win::ctx::Ctx;
+use sake::win::state;
+
+use crate::cases::User32Case;
+use crate::input::WM_WINDOWPOSCHANGED;
+use crate::place::{WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCPAINT, positioning, sending};
+use crate::defproc::{WM_STYLECHANGED, WM_STYLECHANGING};
+use crate::desktop::desktop_rect;
+use crate::family::listed;
+use crate::frame::{self, WS_EX_TOPMOST};
+use crate::seq::{self, Check, Done, Effect, Param, Send, Step};
+use crate::{Hwnd, Rect, User, caption, create};
+
+use super::BITS;
+use super::switch::WM_DISPLAYCHANGE;
+
+/// 全画面の装置の入口。
+pub static APIS: [Api; 3] = [
+    row!(User32, "sake::ScreenMode", screen_mode),
+    row!(User32, "sake::Cover", cover),
+    row!(User32, "sake::Uncover", uncover),
+];
+
+/// 全画面の装置の窓の枠を作り直すときの SetWindowPos の旗 (Windows 実機の値)。
+const FRAMED: u32 = 0x0037;
+/// その WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の旗 (Windows 実機の値)。
+const CARRIED: u32 = 0x1837;
+
+/// 全画面にすると除く様式: WS_POPUP と、題名の欄・枠・システムメニュー・最小化と最大化のボタン。
+pub(crate) const REMOVED: u32 = frame::WS_POPUP | frame::WS_CAPTION | frame::WS_THICKFRAME | frame::WS_SYSMENU | frame::WS_MINIMIZEBOX | frame::WS_MAXIMIZEBOX;
+
+/// 全画面にすると測った窓の様式の全て (除くもの、見える、重なりの切り取り)。
+const MEASURED: u32 = REMOVED | frame::WS_VISIBLE | frame::WS_CLIPSIBLINGS;
+
+/// 画面の大きさを `width`x`height` にして、呼んだスレッドの親の無いウィンドウの全てに WM_DISPLAYCHANGE を送る (同じ大きさでも送る)。
+///
+/// # 契約
+/// - 拒む: 測っていない画面の大きさ、他のスレッドの親の無いウィンドウがあれば `End`
+/// - 後: 最後のエラーを 0 にして送り、0 @test(sake::guests d3d8full::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 画面の大きさを替えた後で列を始める途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Span, Span)) -> Result<Reply, End>)]
+fn screen_mode(ctx: &mut Ctx<'_, '_, User>, (width, height): (Span, Span)) -> Result<Reply, End> {
+    const API: &str = "sake::ScreenMode";
+    let thread = ctx.thread();
+    let screen = Screen::sized(width.0, height.0).ok_or(unsupported(API, User32Case::UnmeasuredDisplaySize))?;
+    let mut tops = Vec::new();
+    for (hwnd, window) in &ctx.dll().windows {
+        if listed(window.family) {
+            tops.push(*hwnd);
+        }
+    }
+    if tops.iter().any(|hwnd| ctx.dll().window(hwnd.0).is_some_and(|window| window.thread != thread)) {
+        return Err(unsupported(API, User32Case::DisplayChangeOtherWindows));
+    }
+    if screen != ctx.dll().desktop.screen() {
+        let (user, surfaces, _) = crate::needs::surfaces(ctx);
+        user.desktop.switch(surfaces, screen);
+    }
+    let size = Param::Value(height.0 << 16 | width.0);
+    let told = tops.into_iter().map(|hwnd| Step::Send(Send { hwnd, message: WM_DISPLAYCHANGE, wparam: Param::Value(BITS), lparam: size, check: Check::Nothing }));
+    seq::run(ctx, thread, core::iter::once(Step::Succeed).chain(told).collect(), Done::Value(0))
+}
+
+/// 様式を書き換える知らせと書き換え。
+fn styled(hwnd: Hwnd, index: u32, [old, new]: [u32; 2], change: Effect) -> [Step; 3] {
+    let send = |message| Step::Send(Send { hwnd, message, wparam: Param::Value(index), lparam: Param::Style([old, new]), check: Check::Nothing });
+    [send(WM_STYLECHANGING), Step::Effect(change), send(WM_STYLECHANGED)]
+}
+
+/// ウィンドウ `hwnd` の長方形を画面の全体にする (クライアントは前の枠の幅のまま、描く所は画面の全体)。
+fn spread(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
+    let screen = desktop_rect(ctx.dll().desktop.screen());
+    let window = ctx.dll().window(hwnd.0).ok_or(state("全画面にするウィンドウが無い"))?;
+    let (old, client) = (window.window, window.client());
+    // 大きさが変われば枠を計算し直すので、除いた様式の窓の全体がクライアント。同じ大きさなら前の枠の幅が残る (guest/d3d8full.golden)。
+    let sized = |rect: Rect| (rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top));
+    let resized = sized(old) != sized(screen);
+    let shifted = |edge: i32, from: i32, to: i32| edge.checked_sub(from).and_then(|inset| to.checked_add(inset)).ok_or(state("全画面の枠の幅"));
+    let inner = if resized { screen } else { Rect { left: shifted(client.left, old.left, screen.left)?, top: shifted(client.top, old.top, screen.top)?, right: shifted(client.right, old.right, screen.right)?, bottom: shifted(client.bottom, old.bottom, screen.bottom)? } };
+    let (user, surfaces, _) = crate::needs::surfaces(ctx);
+    user.place(surfaces, hwnd, screen, inner).ok_or(state("全画面にするウィンドウを置けない"))?;
+    surfaces.place(hwnd, screen);
+    Ok(())
+}
+
+/// 見えるウィンドウ `hwnd` を全画面の装置の窓にして、前の様式を返す。
+///
+/// # 契約
+/// - 拒む: 呼んだスレッドのものでないか親のあるウィンドウ、隠れたウィンドウ、メニューのあるウィンドウ、測っていない様式なら `End`
+/// - 後: 窓を画面の全体にし、様式から [`REMOVED`] を除いて最前面にする列を始め、前の様式を返す @test(sake::guests d3d8full::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 窓を動かした後で列を始める途中で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Window32,)) -> Result<Reply, End>)]
+fn cover(ctx: &mut Ctx<'_, '_, User>, (handle,): (Window32,)) -> Result<Reply, End> {
+    const API: &str = "sake::Cover";
+    let hwnd = Hwnd(handle.0);
+    let thread = ctx.thread();
+    let window = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let (old, ex_style) = (window.style, window.ex_style);
+    if window.thread != thread || !listed(window.family) || !window.visible() || window.menu.is_some() || old & !MEASURED != 0 {
+        return Err(unsupported(API, User32Case::FullScreenWindow));
+    }
+    spread(ctx, hwnd)?;
+    let new = old & !REMOVED;
+    let kept = super::super::place::style::edge_kept(new, ex_style);
+    if frame::captioned(old) {
+        create::post_rendering(ctx, thread, hwnd, false)?;
+    }
+    let steps = styled(hwnd, caption::GWL_STYLE, [old, new], Effect::Style { hwnd, value: new })
+        .into_iter()
+        .chain(styled(hwnd, caption::GWL_EXSTYLE, [kept, kept], Effect::ExStyle { hwnd, value: kept | WS_EX_TOPMOST }))
+        .chain([Step::Effect(Effect::Raise(hwnd))])
+        .collect();
+    seq::run(ctx, thread, steps, Done::Value(old))
+}
+
+/// 全画面の装置の窓 `hwnd` の様式を `style`、拡張の様式を `ex_style` (最前面は残す) に戻す。
+///
+/// # 契約
+/// - 拒む: 呼んだスレッドのものでないウィンドウなら `End`
+/// - 後: 様式の知らせの列を始め、題名の欄が戻るなら取り出すときに枠を作り直して、0 @test(sake::guests d3d8full::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 投函した後で列を始める途中で止まる
+///
+/// 篩型で絞らない: ハンドルや様式はどの値でも (表を引いて書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Window32, Span, Span)) -> Result<Reply, End>)]
+fn uncover(ctx: &mut Ctx<'_, '_, User>, (handle, style, ex_style): (Window32, Span, Span)) -> Result<Reply, End> {
+    const API: &str = "sake::Uncover";
+    let hwnd = Hwnd(handle.0);
+    let thread = ctx.thread();
+    let (value, ex_style) = (style.0, ex_style.0);
+    let window = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    if window.thread != thread {
+        return Err(unsupported(API, User32Case::FullScreenWindow));
+    }
+    let old = window.style;
+    let mut steps: Vec<Step> = styled(hwnd, caption::GWL_STYLE, [old, value], Effect::Style { hwnd, value }).into();
+    steps.push(Step::Effect(Effect::ExStyle { hwnd, value: ex_style | WS_EX_TOPMOST }));
+    if frame::captioned(value) {
+        create::post_rendering(ctx, thread, hwnd, true)?;
+        super::super::msg::queue(ctx.dll_mut(), thread)?.receive(vec![Step::Reframe(hwnd)]);
+    }
+    seq::run(ctx, thread, steps, Done::Value(0))
+}
+
+/// [`Step::Reframe`] の中身: 全画面の装置が様式を替えた後で取り出すときに、窓の枠を作り直す段。
+///
+/// Windows 実機 (guest/d3d8full.golden): 枠を変える SetWindowPos (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE |
+/// SWP_FRAMECHANGED) の列が届き、クライアントが様式の枠になる。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ空
+/// - 後: 今の長方形を移す先にした枠を変える列 @test(sake::guests d3d8full::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(crate) fn reframe_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Vec<Step> {
+    let Some(rect) = ctx.dll().window(hwnd.0).map(|window| window.window) else { return Vec::new() };
+    ctx.dll_mut().placing.insert(hwnd, rect);
+    vec![
+        positioning(hwnd, 0, [0; 4], FRAMED),
+        sending(hwnd, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: 0, flags: CARRIED }, Check::CalcSize(hwnd)),
+        sending(hwnd, WM_NCPAINT, Param::Repaint(hwnd), Param::Value(0), Check::Nothing),
+        sending(hwnd, WM_ERASEBKGND, Param::UpdateDc, Param::Value(0), Check::Erase(hwnd)),
+        sending(hwnd, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: 0, flags: CARRIED }, Check::Nothing),
+    ]
+}

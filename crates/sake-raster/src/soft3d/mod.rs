@@ -6,6 +6,7 @@
 pub mod clip;
 pub mod float;
 pub mod level;
+pub mod light;
 pub mod line;
 pub mod near;
 pub mod output;

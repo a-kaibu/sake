@@ -2,6 +2,7 @@
 //!
 //! 引数と答えの形は型の表 ([`sake_win64::types`]) にあるが、型からは決まらないこと (失敗したときに出力の構造体を書くか、幅で変わる振る舞いが無いか) は関数ごとに確かめる。表に無い関数は、32 ビットの実装があっても呼ばない。
 
+use sake_win64::call::Written;
 use sake_win64::types::{self, Function, Kind, Value};
 
 use crate::win::leaf::by_row;
@@ -12,19 +13,6 @@ const TABLE: &str = include_str!("apis.tsv");
 
 /// 番地の幅の値を受け取るか返すので、x64 からは 64 ビットの値を扱う別の関数 (sake の口) を呼ぶ関数。DLL と名前、口の名前。
 const WIDER: [(&str, &str, &str); 3] = [("kernel32", "FlsGetValue", "FlsLoad"), ("kernel32", "FlsGetValue2", "FlsPeek"), ("kernel32", "FlsSetValue", "FlsStore")];
-
-/// 出力の構造体を書いたと分かる答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Written {
-    /// 出力の構造体は無い。
-    Nothing,
-    /// いつも書く。
-    Always,
-    /// 答えが 0 でないとき。
-    NonZero,
-    /// 答えが 0 のとき。
-    Zero,
-}
 
 /// x64 から呼べる関数。
 #[derive(Clone, Debug, PartialEq, Eq)]

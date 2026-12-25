@@ -122,15 +122,15 @@ impl Shapes {
         S::shape(self)
     }
 
-    /// 型 `T` の形を、構造体 `Base` の欄をどれも無くてもよいものにして、番号 `number` の欄 (形は `extra`) を足したものにする。前は `Base` だった所を、
+    /// 型 `T` の形を、構造体 `Base` の欄をどれも無くてもよいものにして、`extra` の番号と形の欄を足したものにする。前は `Base` だった所を、
     /// 後から「`Base` か別の物」にした型に使う。
     #[must_use]
-    pub fn widened<T, Base: crate::Save>(&self, number: u64, extra: fn(&Shapes) -> Shape) -> Shape {
+    pub fn widened<T, Base: crate::Save>(&self, extra: &[(u64, fn(&Shapes) -> Shape)]) -> Shape {
         if let Some(known) = self.known::<T>() {
             return known;
         }
         let base = Base::shape(self);
-        let extra = extra(self);
+        let extra: alloc::vec::Vec<(u64, Shape)> = extra.iter().map(|(number, shape)| (*number, shape(self))).collect();
         let Shape::Type(name) = base.clone() else { return base };
         let Some(Some(Shape::Fields(mut fields))) = self.types.borrow().get(&name).cloned() else { return base };
         for field in fields.values_mut() {
@@ -138,7 +138,9 @@ impl Shapes {
                 *field = Field::Optional(shape.clone());
             }
         }
-        fields.insert(number, Field::Optional(extra));
+        for (number, shape) in extra {
+            fields.insert(number, Field::Optional(shape));
+        }
         self.define::<T>(Shape::Fields(fields))
     }
 

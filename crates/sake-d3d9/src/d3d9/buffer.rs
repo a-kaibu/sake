@@ -16,7 +16,7 @@ use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake_raster::fixed3d::fvf_stride;
 use sake::win::state;
-use sake_d3d9_core::common::indices::Width;
+use sake_d3d9_core::common::indices::width;
 
 /// D3DUSAGE_WRITEONLY。
 const USAGE_WRITEONLY: u32 = 8;
@@ -76,7 +76,7 @@ pub(super) fn create_index_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, length, us
     if shared.get() != 0 {
         return Err(unsupported(API, D3d9Case::SharedHandle));
     }
-    if length.0 == 0 || Width::from_format(format.0).is_none() || (usage.0, pool.0) == (USAGE_DYNAMIC, POOL_MANAGED) {
+    if length.0 == 0 || width(format.0).is_none() || (usage.0, pool.0) == (USAGE_DYNAMIC, POOL_MANAGED) {
         put_words(ctx, API, out.get(), &[0])?;
         return Ok(Reply::Return(INVALIDCALL));
     }

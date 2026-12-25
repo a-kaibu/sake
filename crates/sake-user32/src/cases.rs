@@ -135,6 +135,7 @@ sake::cases! {
         DisplayBareAfterChange = "画面の大きさを替えた後の EnumDisplaySettingsA の 0xFFFFFFFD 番 (どちらの大きさを答えるか測っていない)",
         DisplayChangeFlags = "CDS_FULLSCREEN (NULL なら 0) と、測った CDS_TEST の組の他の ChangeDisplaySettingsA の旗",
         DisplayChangeOtherWindows = "呼んだスレッドの一つの親の無いウィンドウの他にも親の無いウィンドウがあるときの ChangeDisplaySettingsA (WM_DISPLAYCHANGE を送る順を測っていない)",
+        FullScreenWindow = "全画面の装置にする、隠れた・メニューのある・子の・他のスレッドの・測っていない様式のウィンドウ",
         DisplaySizeWithWindows = "見えるウィンドウがあるときに画面の大きさを替えるか、ウィンドウがあるときに始めの大きさへ戻す ChangeDisplaySettingsA (測っていない)",
         DrawDestroyedMenuBar = "壊したメニューの行を描く",
         DrawGrayTopItem = "灰色の最上段の項目を描く",

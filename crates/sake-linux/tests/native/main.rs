@@ -99,6 +99,22 @@ fn handlers_run_like_linux() {
 }
 
 #[test]
+fn signals_are_sent_like_linux() {
+    let end = place(linux::CAUGHT).unwrap().compare(&["sent"], &[]).unwrap().end;
+    assert_eq!(end, Finish::Signaled(16));
+}
+
+#[test]
+fn groups_behave_like_linux() {
+    let caught = place(linux::CAUGHT).unwrap();
+    caught.compare(&["grouped"], &[]).unwrap();
+    // 特権の利用者の execve は、sake が本物の答えを確かめていない使い方として止まる。
+    if std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) != 0 {
+        caught.compare(&["replaced"], &[]).unwrap();
+    }
+}
+
+#[test]
 fn usage_is_counted_like_linux() {
     place(linux::CAUGHT).unwrap().compare(&["counted"], &[]).unwrap();
 }

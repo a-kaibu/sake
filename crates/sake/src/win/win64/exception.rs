@@ -5,7 +5,7 @@
 //! 枠のハンドラ (.pdata) へ進むので [`Unsupported::WideException`] で止まる (guest/x64vectored.golden)。
 
 use kome::ThreadId;
-use sake_cpu::Flags;
+use sake_win64::context::{CONTEXT, Frame, decode, encode};
 use sake_x64::{Cpu, Reg};
 
 use crate::end::{End, Exception, Unsupported};
@@ -18,105 +18,8 @@ use crate::win::{Env, Windows, state};
 
 use super::gate::{Level, near};
 
-/// CONTEXT のバイト数。
-const CONTEXT: usize = 0x4D0;
-/// EXCEPTION_RECORD のバイト数。
-const RECORD: u64 = 152;
-/// 例外の配送が書く ContextFlags (CONTEXT_AMD64 の制御・整数・セグメント・浮動小数点・デバッグ・拡張の状態)。
-const CONTEXT_FLAGS: u32 = 0x0010_005F;
-const CONTEXT_CONTROL: u32 = 0x0010_0001;
-const CONTEXT_INTEGER: u32 = 0x0010_0002;
-const CONTEXT_FLOATING_POINT: u32 = 0x0010_0008;
-/// 欄の位置。
-const FLAGS_AT: usize = 0x30;
-const MXCSR_AT: usize = 0x34;
-const SEGMENTS_AT: usize = 0x38;
-const EFLAGS_AT: usize = 0x44;
-const INTEGERS_AT: usize = 0x78;
-const RIP_AT: usize = 0xF8;
-const FLOAT_AT: usize = 0x100;
-/// セグメント CS・DS・ES・FS・GS・SS。
-const SEGMENTS: [u16; 6] = [0x33, 0x2B, 0x2B, 0x53, 0x2B, 0x2B];
-/// ゲストが書ける RFLAGS のビットと、常に立てる割り込みの許し。
-const USER_FLAGS: u32 = 0x003F_4DD7;
-const INTERRUPTS: u32 = 0x200;
-/// MXCSR の、予約でないビット。
-const MXCSR_MASK: u32 = 0xFFFF;
 /// EXCEPTION_CONTINUE_EXECUTION。
 const CONTINUE_EXECUTION: u32 = 0xFFFF_FFFF;
-
-/// `bytes` の `at` バイト目へ `value` を書く (範囲の外は書かない)。
-fn put(bytes: &mut [u8], at: usize, value: &[u8]) {
-    if let Some(slot) = bytes.get_mut(at..).and_then(|rest| rest.get_mut(..value.len())) {
-        slot.copy_from_slice(value);
-    }
-}
-
-/// `bytes` の `at` バイト目からの `N` バイト (範囲の外は 0)。
-fn get<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
-    bytes.get(at..).and_then(|rest| rest.first_chunk()).copied().unwrap_or([0; N])
-}
-
-/// 汎用レジスタの CONTEXT の並び (番号の順) の位置と、そのレジスタ。
-fn integers() -> impl Iterator<Item = (usize, Reg)> {
-    (0u8..16).map(|number| (INTEGERS_AT.saturating_add(usize::from(number).saturating_mul(8)), Reg::from_bits(number)))
-}
-
-/// スレッドの状態 `cpu` の CONTEXT。
-///
-/// # 契約
-/// - 後: ContextFlags が CONTEXT_FLAGS、デバッグレジスタが 0、セグメントが 64 ビットの値、汎用レジスタ・RIP・RFLAGS・MXCSR・FXSAVE の像が `cpu` @test(sake::guests x64vectored::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの状態も並べるだけ
-fn encode(cpu: &Cpu) -> Vec<u8> {
-    let mut out = vec![0u8; CONTEXT];
-    put(&mut out, FLAGS_AT, &CONTEXT_FLAGS.to_le_bytes());
-    put(&mut out, MXCSR_AT, &cpu.mxcsr.bits().to_le_bytes()[..]);
-    for (at, segment) in SEGMENTS.into_iter().enumerate() {
-        put(&mut out, SEGMENTS_AT.saturating_add(at.saturating_mul(2)), &segment.to_le_bytes());
-    }
-    put(&mut out, EFLAGS_AT, &cpu.flags.bits().to_le_bytes());
-    for (at, reg) in integers() {
-        put(&mut out, at, &cpu.reg(reg).to_le_bytes());
-    }
-    put(&mut out, RIP_AT, &cpu.rip.to_le_bytes());
-    put(&mut out, FLOAT_AT, &sake_x64::context::saved(cpu, false));
-    out
-}
-
-/// CONTEXT `bytes` の、その ContextFlags の部分を `cpu` へ読み戻す。
-///
-/// # 契約
-/// - 後: 制御の部分 (RIP・RSP・RFLAGS はゲストが書けるビットに割り込みの許しを立てる)、整数の部分 (RSP を除く)、浮動小数点の部分 (FXSAVE の像。MXCSR は CONTEXT の欄の値) を読み戻す @test(sake::guests x64vectored::the_default_host_matches_windows)
-/// - 変える: cpu
-/// - 失敗: 何も変えないか、読み戻した所まで
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-fn decode(cpu: &mut Cpu, bytes: &[u8]) {
-    let flags = u32::from_le_bytes(get(bytes, FLAGS_AT));
-    if flags & CONTEXT_FLOATING_POINT == CONTEXT_FLOATING_POINT {
-        let mxcsr = u32::from_le_bytes(get(bytes, MXCSR_AT)) & MXCSR_MASK;
-        let mut image: [u8; sake_x64::context::FX_BYTES] = get(bytes, FLOAT_AT);
-        put(&mut image, 24, &mxcsr.to_le_bytes());
-        // 予約のビットは上で落としたので、読み込みは拒まれない。
-        if sake_x64::context::restore(cpu, &image, false).is_err() {
-            cpu.mxcsr = sake_cpu::sse::Mxcsr::INIT;
-        }
-    }
-    let rsp = |number: Reg| number == Reg::Rsp;
-    if flags & CONTEXT_INTEGER == CONTEXT_INTEGER {
-        for (at, reg) in integers().filter(|(_, reg)| !rsp(*reg)) {
-            cpu.set_reg(reg, u64::from_le_bytes(get(bytes, at)));
-        }
-    }
-    if flags & CONTEXT_CONTROL == CONTEXT_CONTROL {
-        for (at, reg) in integers().filter(|(_, reg)| rsp(*reg)) {
-            cpu.set_reg(reg, u64::from_le_bytes(get(bytes, at)));
-        }
-        cpu.rip = u64::from_le_bytes(get(bytes, RIP_AT));
-        cpu.flags = Flags::from_bits(u32::from_le_bytes(get(bytes, EFLAGS_AT)) & USER_FLAGS | INTERRUPTS);
-    }
-}
 
 impl Windows {
     /// x64 のコードで起きた例外 `exception` を配るベクタ化されたハンドラがあるか。
@@ -139,14 +42,12 @@ impl Windows {
         let unhandled = End::Unsupported(Unsupported::WideException(exception));
         let cpu = self.task_wide(thread)?.cpu;
         let rsp = cpu.reg(Reg::Rsp);
-        let context = rsp.wrapping_sub(u64::try_from(CONTEXT).map_err(|_| state("CONTEXT の長さ"))?) & !15;
-        let record = context.wrapping_sub(RECORD) & !15;
-        let pointers = record.wrapping_sub(16);
-        let mut both = record.to_le_bytes().to_vec();
-        both.extend(context.to_le_bytes());
+        let frame = Frame::below(rsp);
+        let pointers = frame.pointers;
         let process = self.core.process;
-        for (at, bytes) in [(context, encode(&cpu)), (record, wide_record(exception).to_vec()), (pointers, both)] {
-            if abi::write_bytes(process, env, Va::new(near(cpu.rip, at)?), &bytes).or_fault()?.is_err() {
+        let (context, record, contents) = (encode(&cpu), wide_record(exception), frame.contents());
+        for (at, bytes) in [(frame.context, &context[..]), (frame.record, &record[..]), (pointers, &contents[..])] {
+            if abi::write_bytes(process, env, Va::new(near(cpu.rip, at)?), bytes).or_fault()?.is_err() {
                 return Err(unhandled);
             }
         }

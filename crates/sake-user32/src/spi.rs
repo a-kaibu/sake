@@ -80,6 +80,8 @@ fn work_words(screen: Screen) -> Option<&'static [u32]> {
         Screen::Xga => Some(SPI_SIMPLE.iter().find(|simple| simple.action == WORK_AREA)?.words),
         Screen::Svga => Some(&SVGA_WORK_AREA),
         Screen::Hd => Some(&HD_WORK_AREA),
+        // 640x480 の作業の領域は測っていない。
+        Screen::Vga => None,
     }
 }
 

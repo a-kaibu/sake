@@ -4,7 +4,7 @@
 
 use super::pipeline::{pipeline, stages_on};
 use super::state::{Key, SOFTWARE_VERTICES, State};
-use crate::common::indices::Width;
+use sake_raster::shading::indices::Width;
 use sake_num::host_len;
 use sake_raster::fixed3d::{Format, Layout, Level, Shape, Target};
 
