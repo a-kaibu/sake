@@ -54,6 +54,15 @@ IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
 #define WM_COMMAND 0x0111u
 #define WM_CLOSE 0x0010u
 
+typedef struct {
+    long cx, cy;
+} SIZE;
+IMPORT BOOL WINAPI SystemParametersInfoA(UINT action, UINT param, void *value, UINT flags);
+IMPORT int WINAPI DrawTextA(HANDLE dc, LPCSTR text, int length, RECT *rect, UINT format);
+IMPORT HANDLE WINAPI CreateFontIndirectA(const LOGFONTA *font);
+IMPORT HANDLE WINAPI SelectObject(HANDLE dc, HANDLE object);
+IMPORT BOOL WINAPI GetTextExtentPoint32A(HANDLE dc, LPCSTR text, int length, SIZE *size);
+
 typedef BOOL(WINAPI *ENUMPROC)(HWND, LPARAM);
 IMPORT BOOL WINAPI EnumThreadWindows(DWORD thread, ENUMPROC proc, LPARAM lparam);
 
@@ -181,6 +190,78 @@ static void WINAPI tick(HWND hwnd, UINT msg, UINT id, DWORD time) {
     }
 }
 
+typedef struct {
+    UINT size;
+    int border, scroll_width, scroll_height, caption_width, caption_height;
+    LOGFONTA caption;
+    int small_width, small_height;
+    LOGFONTA small_caption;
+    int menu_width, menu_height;
+    LOGFONTA menu, status, message;
+    int padded;
+} METRICS;
+
+static void face(const char *name, const LOGFONTA *font) {
+    put(name);
+    number(" height=", font->height);
+    number(" weight=", font->weight);
+    number(" quality=", font->quality);
+    put(" face=");
+    put(font->face);
+    put("\r\n");
+}
+
+/* 箱の書体と、USER が箱の文字を測るのに使うはずの GDI の答え。 */
+static void measure(void) {
+    static const char *const texts[] = {
+        "a", "", "Choose", "text", "one\ntwo\nthree\nfour", "a\tb\nabc\td", "        5 <-- that's you!\n      -52",
+        ("The quick brown fox jumps over the lazy dog and keeps running until the line is far too long for one box, "
+         "so it wraps to another line and then perhaps to one more after that."),
+        "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz",
+        "T", "High Scores", "Two", "Three", "A much longer caption than the text in the box has, far longer indeed",
+    };
+    METRICS metrics;
+    HANDLE dc, message, caption;
+    unsigned i;
+    metrics.size = sizeof metrics;
+    number("size=", sizeof metrics);
+    number(" ok=", SystemParametersInfoA(0x29, sizeof metrics, &metrics, 0));
+    number(" border=", metrics.border);
+    number(" caption=", metrics.caption_height);
+    number(" padded=", metrics.padded);
+    put("\r\n");
+    face("message", &metrics.message);
+    face("caption", &metrics.caption);
+    dc = GetDC(NULL);
+    message = CreateFontIndirectA(&metrics.message);
+    caption = CreateFontIndirectA(&metrics.caption);
+    for (i = 0; i < sizeof texts / sizeof texts[0]; i++) {
+        RECT plain = {0, 0, 4000, 0}, edit = {0, 0, 4000, 0}, narrow = {0, 0, 366, 0};
+        SIZE size;
+        int length = 0;
+        while (texts[i][length] != 0) {
+            length++;
+        }
+        SelectObject(dc, message);
+        DrawTextA(dc, texts[i], -1, &plain, 0x0c50);
+        DrawTextA(dc, texts[i], -1, &edit, 0x2c50);
+        DrawTextA(dc, texts[i], -1, &narrow, 0x2c50);
+        number("text ", (long)i);
+        number(" plain=", plain.right);
+        number(",", plain.bottom);
+        number(" edit=", edit.right);
+        number(",", edit.bottom);
+        number(" narrow=", narrow.right);
+        number(",", narrow.bottom);
+        SelectObject(dc, caption);
+        GetTextExtentPoint32A(dc, texts[i], length, &size);
+        number(" cap=", size.cx);
+        number(",", size.cy);
+        put("\r\n");
+    }
+    ReleaseDC(NULL, dc);
+}
+
 static void show(const char *name, HWND owner, LPCSTR text, LPCSTR caption, UINT type, UINT answer) {
     int got;
     UINT timer;
@@ -198,12 +279,26 @@ static void show(const char *name, HWND owner, LPCSTR text, LPCSTR caption, UINT
     KillTimer(NULL, timer);
 }
 
+/* 折り返しと上限の幅を見る文: word を count 回。 */
+static void repeated(const char *name, const char *word, int count, const char *caption) {
+    static char text[2048];
+    int at = 0, i, j;
+    for (i = 0; i < count; i++) {
+        for (j = 0; word[j] != 0; j++) {
+            text[at++] = word[j];
+        }
+    }
+    text[at] = 0;
+    show(name, NULL, caption != NULL ? "a" : text, caption != NULL ? text : "R", 0, 2);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("msgbox: start\r\n");
     number("screen=", GetSystemMetrics(0));
     number(",", GetSystemMetrics(1));
     put("\r\n");
+    measure();
     show("short", NULL, "a", "T", 0, 2);
     show("skifree", NULL, "        5 <-- that's you!\n      -52", "High Scores", 0, 2);
     show("empty", NULL, "", "", 0, 2);
@@ -222,6 +317,13 @@ void entry(void) {
     show("okcancel", NULL, "Choose", "Two", 1, 2);
     show("yesno", NULL, "Choose", "Two", 4, 7);
     show("yesnocancel", NULL, "Choose", "Three", 3, 6);
+    repeated("words_20", "ab ", 20, NULL);
+    repeated("words_40", "ab ", 40, NULL);
+    repeated("words_200", "ab ", 200, NULL);
+    repeated("solid_30", "m", 30, NULL);
+    repeated("solid_60", "m", 60, NULL);
+    repeated("caption_40", "W", 40, "c");
+    repeated("caption_200", "W", 200, "c");
     put("msgbox: exit\r\n");
     ExitProcess(42);
 }

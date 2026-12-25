@@ -3,6 +3,7 @@
 //! 取り寄せた書庫と中のファイルの SHA-256 が決めた値と違えば、置かずに止まる。
 
 use std::fs;
+use std::io::{Seek as _, SeekFrom, Write as _};
 use std::path::Path;
 use std::process::Command;
 
@@ -45,6 +46,74 @@ const DOTS: Archive = Archive {
     kind: ".fon",
 };
 
+/// 大きな WIM の中のフォントを、要る所だけ取り寄せて取り出す。
+struct Sliced {
+    url: &'static str,
+    /// WIM の長さ。
+    len: u64,
+    /// 取り寄せる所: URL の中の位置、WIM の中の位置、長さ。
+    parts: &'static [(u64, u64, u64)],
+    /// WIM の中のフォントの置き場。
+    folder: &'static str,
+    name: &'static str,
+}
+
+/// 欧米のメッセージの書体 (Segoe UI)。Windows PE には無いので、CI の Windows と同じ版の Windows Server 2025 の評価版の
+/// ISO の sources/install.wim から取る。取り寄せるのは WIM の見出し・索引・ファイルの表と、このフォントの所だけ (約 25 MB)。
+const SEGOE: Sliced = Sliced {
+    url: "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26100.1742.240906-0331.ge_release_svc_refresh_SERVER_EVAL_x64FRE_en-us.iso",
+    len: 5_189_163_060,
+    parts: &[
+        (575_049_728, 0, 208),
+        (1_137_446_637, 562_396_909, 525_980),
+        (3_736_904_407, 3_161_854_679, 4_075_796),
+        (5_652_713_663, 5_077_663_935, 6_981_652),
+        (5_693_688_522, 5_118_638_794, 4_083_388),
+        (5_753_453_478, 5_178_403_750, 6_968_242),
+        (5_760_421_720, 5_185_371_992, 3_778_850),
+        (5_764_200_570, 5_189_150_842, 12_218),
+    ],
+    folder: "4/Windows/Fonts/",
+    name: "segoeui.ttf",
+};
+
+/// `url` の `at` からの `len` バイト。
+fn range(url: &str, at: u64, len: u64, to: &Path) -> Result<Vec<u8>, String> {
+    let last = at + len - 1;
+    output(Command::new("curl").args(["-fsSL", "--retry", "4", "--max-filesize"]).arg(len.to_string()).args(["-r"]).arg(format!("{at}-{last}")).arg("-o").arg(to).arg(url))?;
+    let got = fs::read(to).map_err(self::at(to))?;
+    if got.len() as u64 != len {
+        return Err(format!("取り寄せた範囲の長さが違う ({url} の {at} から {len} バイトを求めて {} バイト)", got.len()));
+    }
+    Ok(got)
+}
+
+/// `sliced` のフォントが `folder` に無ければ、WIM を要る所だけ埋めた疎なファイルにして取り出す。
+fn slice(sliced: &Sliced, folder: &Path) -> Result<(), String> {
+    let sum = MACHINE_FONTS.iter().find(|(name, _)| *name == sliced.name).map(|(_, sum)| sum).ok_or_else(|| format!("{} の SHA-256 が決まっていない", sliced.name))?;
+    if is(&folder.join(sliced.name), sum)? {
+        return Ok(());
+    }
+    let work = folder.join(format!("part-{}", std::process::id()));
+    fresh(&work)?;
+    let wim = work.join("install.wim");
+    let mut file = fs::File::create(&wim).map_err(at(&wim))?;
+    file.set_len(sliced.len).map_err(at(&wim))?;
+    for &(from, to, len) in sliced.parts {
+        let part = range(sliced.url, from, len, &work.join("part"))?;
+        file.seek(SeekFrom::Start(to)).map_err(at(&wim))?;
+        file.write_all(&part).map_err(at(&wim))?;
+    }
+    drop(file);
+    extract(&wim, &[format!("{}{}", sliced.folder, sliced.name)], &work)?;
+    let made = work.join(sliced.name);
+    if !is(&made, sum)? {
+        return Err(format!("取り出した {} の SHA-256 が違う", sliced.name));
+    }
+    fs::rename(&made, folder.join(sliced.name)).map_err(at(&made))?;
+    remove(&work)
+}
+
 /// ファイル `path` の SHA-256 が `sum` か (無ければ偽)。
 fn is(path: &Path, sum: &[u8; 32]) -> Result<bool, String> {
     if !path.is_file() {
@@ -86,13 +155,14 @@ fn place(archive: &Archive, folder: &Path) -> Result<(), String> {
     remove(&work)
 }
 
-/// 機械のフォントを揃える。Windows は点の文字のフォントを元から持つので、`outlines` なら日本語の補助フォントだけ。
+/// 機械のフォントを揃える。Windows は点の文字のフォントと Segoe UI を元から持つので、`outlines` なら日本語の補助フォントだけ。
 pub fn placed(outlines: bool) -> Result<bool, String> {
     let folder = Path::new(FOLDER);
     fs::create_dir_all(folder).map_err(at(folder))?;
     place(&OUTLINES, folder)?;
     if !outlines {
         place(&DOTS, folder)?;
+        slice(&SEGOE, folder)?;
     }
     Ok(true)
 }
