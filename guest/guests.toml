@@ -3873,6 +3873,16 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "signalwait"
+about = "合図してから待つ関数 (SignalObjectAndWait) の、合図する物と待つ物の種類・権利ごとの答えと、誤りを確かめる順を確かめるゲスト (`guest/signalwait.c`)。"
+golden = true
+
+[[guest]]
+name = "apcwait"
+about = "スレッドに積んだ手続き (QueueUserAPC) を、警告可能な待ち (SleepEx・WaitForSingleObjectEx・WaitForMultipleObjectsEx・GetQueuedCompletionStatusEx) が呼ぶ順と答えを確かめるゲスト (`guest/apcwait.c`)。"
+golden = true
+
+[[guest]]
 name = "timershare"
 about = "子のプロセスが作って動かした名前つきの待機可能タイマと、持ったままの mutex が、子の終わった後も親で使えるかを確かめるゲスト (`guest/timershare.c`)。"
 golden = true
@@ -7439,6 +7449,12 @@ machine = "x64"
 [[guest]]
 name = "x64locks"
 about = "x64 のヒープ・錠・スレッドごとの記憶域・スレッドの縦断シナリオのゲスト (`guest/x64locks.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64proc"
+about = "x64 から DLL を読み込み、関数を名前で引く縦断シナリオのゲスト (`guest/x64proc.c`)。"
 golden = true
 machine = "x64"
 

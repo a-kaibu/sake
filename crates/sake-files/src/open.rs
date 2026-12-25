@@ -2,10 +2,10 @@
 
 use crate::path::Path;
 use crate::pipe::Room;
-use crate::shown::{Shown, Stat};
+use crate::shown::{Kind, Shown, Stat};
 use crate::store::{Side, Store, StoreError};
 use crate::table::{Access, Opened, Ready, Status, Target};
-use crate::tree::{Body, End, GROUP_RUN, NewBody, NodeId, READ, RIGHTS, SET_GROUP, SET_USER, STICKY, WRITE, named};
+use crate::tree::{Body, End, Found, GROUP_RUN, NewBody, NodeId, READ, RIGHTS, SET_GROUP, SET_USER, STICKY, WRITE, named};
 use crate::name::whole;
 use crate::{Answer, Case, Failure, Files, Manner, Refusal};
 
@@ -175,18 +175,7 @@ impl<S: Store> Files<S> {
                 (id, how.truncate)
             }
             (None, Create::Missing(mode) | Create::New(mode)) if !found.slash => {
-                let (parent, last) = (found.parent, found.last.clone());
-                let used = match self.rules.manner {
-                    Manner::Xnu => RIGHTS,
-                    Manner::Linux => RIGHTS | SET_USER | SET_GROUP | STICKY,
-                };
-                let id = self.tree.create(&self.rules, self.identity, found, NewBody::File, mode & used & !self.mask)?;
-                if let Err(error) = self.store.create(id.get()) {
-                    // (内容の無いファイルの名前を残さない)
-                    self.tree.unname(parent, &named(last, Refusal::Exists)?)?;
-                    return Err(stored(error));
-                }
-                (id, false)
+                (self.fill(found, mode)?, false)
             }
             (None, _) => return Err(Refusal::NoEntry.into()),
         };
@@ -198,14 +187,14 @@ impl<S: Store> Files<S> {
     /// 在るものを、頼まれた向きに開いてよいか。
     fn openable(&self, id: NodeId, how: Open) -> Answer<()> {
         let write = how.access.writes() || how.truncate;
-        match self.tree.node(id)?.body {
-            Body::Directory(_) if write || (self.rules.manner == Manner::Linux && how.create != Create::No) => return Err(Refusal::IsDirectory.into()),
-            Body::File | Body::Link(_) | Body::Program if how.directory => return Err(Refusal::NotDirectory.into()),
-            Body::Link(_) | Body::Program if how.link == LastLink::Refuse => return Err(Refusal::TooManyLinks.into()),
-            Body::Directory(_) | Body::File | Body::Link(_) | Body::Program => {}
+        match self.tree.kind(id)? {
+            Kind::Directory if write || (self.rules.manner == Manner::Linux && how.create != Create::No) => return Err(Refusal::IsDirectory.into()),
+            Kind::File | Kind::Link if how.directory => return Err(Refusal::NotDirectory.into()),
+            Kind::Link if how.link == LastLink::Refuse => return Err(Refusal::TooManyLinks.into()),
+            Kind::Directory | Kind::File | Kind::Link => {}
         }
         let read = if how.access.reads() { READ } else { 0 };
-        self.tree.permit(id, self.identity, if write { read | WRITE } else { read })?;
+        self.tree.permit(id, self.own.identity, if write { read | WRITE } else { read })?;
         if write { self.idle(id) } else { Ok(()) }
     }
 
@@ -218,7 +207,7 @@ impl<S: Store> Files<S> {
     /// - 失敗: 何も変えない
     pub(crate) fn disown(&mut self, id: NodeId) -> Answer<()> {
         let node = self.tree.node(id)?;
-        let (mode, foreign) = (node.mode, node.owner.group != self.identity.group);
+        let (mode, foreign) = (node.mode, node.owner.group != self.own.identity.group);
         let group = if mode & GROUP_RUN != 0 || foreign { SET_GROUP } else { 0 };
         let kept = mode & !(SET_USER | group);
         if self.rules.manner == Manner::Linux && kept != mode { self.tree.strip(id, kept) } else { Ok(()) }
@@ -230,6 +219,21 @@ impl<S: Store> Files<S> {
         self.disown(id)?;
         self.store.resize(id.get(), size).map_err(stored)?;
         self.tree.written(id)
+    }
+
+    /// 名前の導いた、何も無い所に空のファイルを作る。
+    fn fill(&mut self, at: Found, mode: u16) -> Answer<NodeId> {
+        let (parent, last) = (at.parent, at.last.clone());
+        let used = match self.rules.manner {
+            Manner::Xnu => RIGHTS,
+            Manner::Linux => RIGHTS | SET_USER | SET_GROUP | STICKY,
+        };
+        let id = self.tree.create(&self.rules, self.own.identity, at, NewBody::File, mode & used & !self.own.mask)?;
+        if let Err(error) = self.store.create(id.get()) {
+            self.tree.unname(parent, &named(last, Refusal::Exists)?)?;
+            return Err(stored(error));
+        }
+        Ok(id)
     }
 
     /// 使われなくなったファイルの内容を捨てる。
@@ -271,7 +275,7 @@ impl<S: Store> Files<S> {
         match self.tree.node(id)?.body {
             Body::File => Ok(id.get()),
             Body::Directory(_) => Err(Refusal::IsDirectory.into()),
-            Body::Link(_) | Body::Program => Err(Refusal::NotPermitted.into()),
+            Body::Link(_) | Body::Magic(_) => Err(Refusal::NotPermitted.into()),
         }
     }
 
@@ -515,7 +519,7 @@ impl<S: Store> Files<S> {
     pub(crate) fn show(&self, id: NodeId) -> Answer<Stat> {
         let (size, held) = match self.tree.node(id)?.body {
             Body::File => (self.store.size(id.get()).map_err(stored)?, self.store.held(id.get()).map_err(stored)?),
-            Body::Directory(_) | Body::Link(_) | Body::Program => (0, 0),
+            Body::Directory(_) | Body::Link(_) | Body::Magic(_) => (0, 0),
         };
         self.tree.stat(&self.rules, id, size, held)
     }

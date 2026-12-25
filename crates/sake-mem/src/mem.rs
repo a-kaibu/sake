@@ -282,8 +282,11 @@ impl Backings {
     }
 
     /// `backing` の `offset` から `out` の長さだけ領域 `region` から読む。実体の外へ出るなら `false`。
+    ///
+    /// # 契約
+    /// - 後: 実体の中なら `out` の長さだけ読んで真、外へ出れば `out` を書かずに偽 @test(backings_count_what_they_hold)
     #[flux_rs::spec(fn<R>(&Self, &R, BackingId, u64, &mut [u8]) -> bool)]
-    fn read<R: Region + ?Sized>(&self, region: &R, backing: BackingId, offset: u64, out: &mut [u8]) -> bool {
+    pub fn read<R: Region + ?Sized>(&self, region: &R, backing: BackingId, offset: u64, out: &mut [u8]) -> bool {
         self.position(backing, offset, out.len()).is_some_and(|at| region.read(at, out))
     }
 

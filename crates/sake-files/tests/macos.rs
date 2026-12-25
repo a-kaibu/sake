@@ -6,11 +6,12 @@
 
 #[cfg(test)]
 mod macos {
+    use std::collections::BTreeSet;
     use std::fmt::Write as _;
 
     use proptest::prelude::*;
     use sake_files::store::{InMemory, Side, Store, StoreError};
-    use sake_files::{Access, Case, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Refusal, Replace, Rules, Shown, Start, Stat, Status, Time, Whence};
+    use sake_files::{Access, Case, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Process, Refusal, Replace, Rules, Shown, Start, Stat, Status, Time, Whence};
 
     const SUITES: [&str; 5] = [
         include_str!("macos/open.txt"),
@@ -28,7 +29,7 @@ mod macos {
     }
 
     fn system<S: Store>(store: S) -> Files<S> {
-        let start = Start { identity: USER, root: Identity { user: 501, group: 0 }, mode: 0o700, mask: 0o022, descriptors: 64, now: Time::default() };
+        let start = Start { process: Process(2), identity: USER, root: Identity { user: 501, group: 0 }, mode: 0o700, mask: 0o022, descriptors: 64, now: Time::default() };
         let mut files = Files::new(Rules::MACOS, start, store);
         for fd in 0..3 {
             files.attach(fd, 7, Access::ReadWrite).unwrap();
@@ -441,13 +442,14 @@ mod macos {
             }
         }
 
-        /// プログラムを置き、引き、読み、入れ替える間に、置き場所がどこで失敗しても、内部の表は合っている。
+        /// プロセスを増やし、替え、終え、プログラムを入れ替える間に、置き場所がどこで失敗しても、内部の表は合っている。
         #[test]
-        fn a_failed_program_leaves_the_tables_whole(left in 0..40_usize, turns in prop::collection::vec((operation(), prop::option::of(prop::sample::select(vec!["a", "b", "a/b", "/bin/a", "/proc/self/exe"]))), 0..60)) {
+        fn a_failed_program_leaves_the_tables_whole(left in 0..60_usize, turns in prop::collection::vec((operation(), prop::option::of(prop::sample::select(vec!["a", "b", "a/b", "/bin/a", "/proc/self/exe", "/proc/3/exe"])), prop::option::of((0..4_u8, 2..6_u32))), 0..60)) {
             let mut files = system(Failing { inner: room(), left });
-            let ready = files.show_process(2, USER).and_then(|()| files.install(b"/bin/a", USER, b"hello")).and_then(|()| files.settle(b"/home/a", USER, USER, 0o755));
+            let ready = files.show_processes(USER).and_then(|()| files.install(b"/bin/a", USER, b"hello")).and_then(|()| files.settle(b"/home/a", USER, USER, 0o755));
             prop_assert_eq!(files.audit(), Ok(()), "{:?}", ready);
-            for (words, name) in turns.into_iter().filter(|_| ready.is_ok()) {
+            let (mut live, mut ended, mut now) = (BTreeSet::from([2]), BTreeSet::new(), 2);
+            for (words, name, step) in turns.into_iter().filter(|_| ready.is_ok()) {
                 let words: Vec<&str> = words.iter().map(String::as_str).collect();
                 let changed = call(&mut files, &words).map(|_| ());
                 let run = name.map_or(Ok(()), |name| {
@@ -456,9 +458,80 @@ mod macos {
                     files.run(program.clone())?;
                     if files.program() == Some(program) { Ok(()) } else { Err(Failure::Broken("動いているプログラムが違う")) }
                 });
-                prop_assert!(!matches!(changed, Err(Failure::Broken(_))) && !matches!(run, Err(Failure::Broken(_))), "{:?} {:?}: {:?} {:?}", words, name, changed, run);
-                prop_assert_eq!(files.audit(), Ok(()), "{:?} {:?}", words, name);
+                let moved = match step {
+                    Some((0, child)) if !live.contains(&child) && !ended.contains(&child) => {
+                        live.insert(child);
+                        files.fork(Process(child)).and_then(|()| files.reveal(Process(child), USER))
+                    }
+                    Some((1, next)) if live.contains(&next) => {
+                        now = next;
+                        files.switch(Process(next))
+                    }
+                    Some((2, next)) if live.contains(&next) && next != now => {
+                        let moved = files.exit(Process(next));
+                        // (閉じる途中で失敗すれば、まだ終わっていない)
+                        if moved.is_err() {
+                            prop_assert_eq!(files.audit(), Ok(()));
+                            return Ok(());
+                        }
+                        live.remove(&now);
+                        ended.insert(now);
+                        now = next;
+                        moved
+                    }
+                    Some((3, gone)) if ended.remove(&gone) => files.forget(Process(gone)),
+                    Some(_) | None => Ok(()),
+                };
+                prop_assert!([&changed, &run, &moved].iter().all(|answer| !matches!(answer, Err(Failure::Broken(_)))), "{:?} {:?} {:?}: {:?} {:?} {:?}", words, name, step, changed, run, moved);
+                prop_assert_eq!(files.audit(), Ok(()), "{:?} {:?} {:?}", words, name, step);
             }
         }
+    }
+
+    /// 子は開いたものの位置とパイプを親と分け合い、番号・居る所・umask・プログラムは分け合わない。
+    #[test]
+    fn processes_share_what_was_open() {
+        let (parent, child) = (Process(2), Process(3));
+        let mut files = system(room());
+        files.show_processes(USER).unwrap();
+        files.install(b"/bin/a", USER, b"hello").unwrap();
+        files.settle(b"/home/a", USER, USER, 0o755).unwrap();
+        files.make_directory(here("d"), 0o755).unwrap();
+        let fd = open(&mut files, "f", 0x202, 0o644).unwrap();
+        files.write(fd, b"0123456789").unwrap();
+        files.seek(fd, 0, Whence::Start).unwrap();
+        let (read, write) = files.pipe().unwrap();
+        files.fork(child).unwrap();
+        files.reveal(child, USER).unwrap();
+        // 居ないプロセスへは替えられず、何も変わらない。居る番号は増やせず、除けない。
+        let before = files.clone();
+        assert!(matches!(files.switch(Process(9)), Err(Failure::Broken(_))) && matches!(files.fork(child), Err(Failure::Broken(_))) && matches!(files.forget(child), Err(Failure::Broken(_))));
+        assert_eq!(files, before);
+
+        files.switch(child).unwrap();
+        let mut four = [0; 4];
+        assert_eq!((files.read(fd, &mut four), four), (Ok(4), *b"0123"));
+        files.close(read).unwrap();
+        files.enter(here("d")).unwrap();
+        files.umask(0o077);
+        files.write(write, b"xy").unwrap();
+        let link = |files: &mut Files<InMemory>, name: &str| files.link_target(here(name)).map(std::borrow::Cow::into_owned);
+        assert_eq!([link(&mut files, "/proc/self"), link(&mut files, "/proc/3/exe")], [Ok(b"3".to_vec()), Ok(b"/bin/a".to_vec())]);
+        files.switch(parent).unwrap();
+        assert_eq!(link(&mut files, "/proc/self"), Ok(b"2".to_vec()));
+        assert_eq!((files.read(fd, &mut four), four), (Ok(4), *b"4567"));
+        assert_eq!((files.umask(0o022), files.stat(here("f"), true).map(|stat| stat.size)), (0o022, Ok(10)));
+
+        // 書く側は、子が終わるまで開いている。
+        files.close(write).unwrap();
+        assert_eq!((files.read(read, &mut four), &four[..2]), (Ok(2), &b"xy"[..]));
+        assert_eq!(files.read(read, &mut four), Err(Refusal::WouldBlock.into()));
+        files.switch(child).unwrap();
+        files.exit(parent).unwrap();
+        assert_eq!(files.read(read, &mut four), Ok(0));
+        assert_eq!(link(&mut files, "/proc/3/exe"), Err(Refusal::NoEntry.into()));
+        files.forget(child).unwrap();
+        assert!(matches!(files.forget(child), Err(Failure::Broken(_))));
+        files.audit().unwrap();
     }
 }
