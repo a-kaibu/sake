@@ -176,6 +176,22 @@ mod space {
         assert_eq!(refusals, [maps, maps, maps, maps, backs, None, None, backs, bytes, None, None, bytes]);
     }
 
+    /// 置いていない所だけを埋め、置いてある内容は残る。
+    #[test]
+    fn filling_places_only_the_holes() {
+        let (mut spaces, process) = alone(Limits::DEFAULT, AddrWidth::Bits32);
+        let mut space = spaces.of(process);
+        space.place(0x2000, 0x3000, Prot::READ_WRITE, b"a").unwrap().unwrap();
+        space.place(0x5000, 0x6000, Prot::READ_WRITE, b"b").unwrap().unwrap();
+        space.fill(0x1000, 0x7000, Prot::READ_WRITE).unwrap();
+        space.fill(0x2000, 0x3000, Prot::READ_WRITE).unwrap();
+        let mut bytes = vec![9; 0x6000];
+        assert!(space.read(0x1000, &mut bytes).unwrap());
+        let filled: Vec<(usize, u8)> = bytes.iter().copied().enumerate().filter(|(_, byte)| *byte != 0).collect();
+        assert_eq!(filled, [(0x1000, b'a'), (0x4000, b'b')]);
+        assert_eq!(space.finish(), Ok(()));
+    }
+
     /// 空の範囲は内部の状態の誤りで、空間は変わらない。
     #[test]
     fn an_empty_range_is_refused() {

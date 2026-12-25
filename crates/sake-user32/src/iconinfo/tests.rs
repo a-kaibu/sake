@@ -11,7 +11,7 @@ const W: Rgb = Rgb { red: 0xFF, green: 0xFF, blue: 0xFF };
 const B: Rgb = Rgb { red: 0, green: 0, blue: 0 };
 
 fn cursor(and: Vec<u8>, xor: Xor) -> Cursor {
-    Cursor { hot: (1, 2), size: (3, 1), and, xor }
+    Cursor { hot: (1, 2), size: (3, 1), and, xor, odd: false }
 }
 
 #[test]
@@ -23,12 +23,18 @@ fn planes_expand_from_the_top_bit() {
 #[test]
 fn a_mono_cursor_stacks_its_planes() {
     let mono = planes_of(&cursor(vec![0b1100_0000, 0], Xor::Mono(vec![0b0110_0000, 0])));
-    assert_eq!(mono, Planes { hot: (1, 2), size: (3, 1), mask: vec![W, W, B, B, W, W], colors: Colors::None });
+    assert_eq!(mono, Planes { icon: false, hot: (1, 2), size: (3, 1), tall: 2, mask: vec![W, W, B, B, W, W], colors: Colors::None });
     let colored = planes_of(&cursor(vec![0b1100_0000, 0], Xor::Color(vec![0x0001_0203, 0x00FF_FFFF, 0])));
     assert_eq!(colored.mask, [W, W, B]);
     assert_eq!(colored.colors, Colors::Drawn(Pixels { colors: vec![Rgb { red: 1, green: 2, blue: 3 }, W, B], spare: None }));
     let solid = planes_of(&cursor(vec![0b0100_0000, 0], Xor::Solid(vec![0xFF01_0203, 0, 0x80FF_FFFF])));
     assert_eq!(solid.colors, Colors::Drawn(Pixels { colors: vec![Rgb { red: 1, green: 2, blue: 3 }, B, W], spare: Some(vec![0xFF, 0, 0x80]) }));
+}
+
+#[test]
+fn an_odd_mask_keeps_its_last_row() {
+    let odd = planes_of(&Cursor { odd: true, ..cursor(vec![0b1100_0000, 0], Xor::Mono(vec![0b0110_0000, 0, 0b0010_0000, 0])) });
+    assert_eq!((odd.size, odd.tall, odd.mask), ((3, 1), 3, vec![W, W, B, B, W, W, B, B, W]));
 }
 
 #[test]

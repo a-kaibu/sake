@@ -13,6 +13,7 @@ typedef void(WINAPI *FLS_CALLBACK)(void *value);
 
 IMPORT DWORD WINAPI FlsAlloc(FLS_CALLBACK callback);
 IMPORT void *WINAPI FlsGetValue(DWORD index);
+IMPORT void *WINAPI FlsGetValue2(DWORD index);
 IMPORT BOOL WINAPI FlsSetValue(DWORD index, void *value);
 IMPORT BOOL WINAPI FlsFree(DWORD index);
 
@@ -104,6 +105,8 @@ void entry(void) {
     FlsSetValue(outer, (void *)FIRST_VALUE);
     FlsSetValue(inner, (void *)SECOND_VALUE);
     line64("get.outer", (QWORD)FlsGetValue(outer));
+    SetLastError(MARK);
+    line64("get2.outer", (QWORD)FlsGetValue2(outer));
     line64("get.inner", (QWORD)FlsGetValue(inner));
     line64("get.plain", (QWORD)FlsGetValue(plain));
 
@@ -118,6 +121,8 @@ void entry(void) {
     bool_line("free.plain", FlsFree(plain));
     SetLastError(MARK);
     line64("get.outside", (QWORD)FlsGetValue(0x0FFFFFFFu));
+    SetLastError(MARK);
+    line64("get2.outside", (QWORD)FlsGetValue2(0x0FFFFFFFu));
     SetLastError(MARK);
     bool_line("set.outside", FlsSetValue(0x0FFFFFFFu, (void *)1));
 

@@ -13,6 +13,11 @@ int _fmode;
 int _commode;
 /* 今のロケールの多バイト文字の最も長いバイト数 ("C" のロケールで 1)。 */
 int __mb_cur_max = 1;
+/* W の起動の部品 (MinGW の -municode) の変数。__winitenv は __wgetmainargs が作るワイドの環境。 */
+WCHAR *_wcmdln;
+WCHAR **__winitenv;
+static WCHAR **wide_environ;
+static WCHAR **wide_argv;
 static int app_type;
 static void *user_matherr;
 
@@ -68,8 +73,47 @@ static int build_environ(void) {
     return 1;
 }
 
+/* プロセスの環境の写しから wide_environ を作る (= で始まる隠れた変数は入れない)。 */
+static int build_wide_environ(void) {
+    WCHAR *block = GetEnvironmentStringsW();
+    WCHAR *p;
+    WCHAR **entries;
+    size_t count = 0;
+    size_t i = 0;
+    if (block == NULL) {
+        return 0;
+    }
+    for (p = block; *p != 0; p += wcslen(p) + 1) {
+        if (*p != '=') {
+            count++;
+        }
+    }
+    entries = (WCHAR **)allocate((count + 1) * sizeof(WCHAR *));
+    if (entries == NULL) {
+        FreeEnvironmentStringsW(block);
+        return 0;
+    }
+    for (p = block; *p != 0; p += wcslen(p) + 1) {
+        if (*p != '=') {
+            size_t n = (wcslen(p) + 1) * sizeof(WCHAR);
+            entries[i] = (WCHAR *)allocate(n);
+            if (entries[i] == NULL) {
+                FreeEnvironmentStringsW(block);
+                return 0;
+            }
+            memcpy(entries[i], p, n);
+            i++;
+        }
+    }
+    entries[i] = NULL;
+    FreeEnvironmentStringsW(block);
+    wide_environ = entries;
+    return 1;
+}
+
 static int startup_start(void) {
     _acmdln = (char *)GetCommandLineA();
+    _wcmdln = (WCHAR *)GetCommandLineW();
     if (!build_environ()) {
         return 0;
     }
@@ -83,6 +127,14 @@ char **__p__acmdln(void) {
 
 char ***__p___initenv(void) {
     return &__initenv;
+}
+
+WCHAR **__p__wcmdln(void) {
+    return &_wcmdln;
+}
+
+WCHAR ***__p___winitenv(void) {
+    return &__winitenv;
 }
 
 int *__p__fmode(void) {
@@ -101,97 +153,12 @@ void __setusermatherr(void *handler) {
     user_matherr = handler;
 }
 
-/* Windows の msvcrt のコマンド行の分け方。実行ファイルの名前は、引用の外の空白かタブまでで、" は
- * 引用を切り替えるだけで写さない (\ を特別に扱わない。"C:\x"y は C:\xy)。引数は空白とタブで区切り、2n 個の \ と " は n 個の
- * \ と引用の切り替え、2n+1 個の \ と " は n 個の \ と文字の "。引用の中の "" は文字の " を一つ置いて
- * 引用を終える。argv と文字を一つの塊に置き、引数の数を返す。マルチバイトの先頭バイトを区別しない。 */
-static void split(const char *text, char **argv, char *args, int *count, size_t *chars) {
-    const char *p = text;
-    int inquote;
-    int copy;
-    unsigned int slashes;
-    *count = 1;
-    *chars = 0;
-    if (argv != NULL) {
-        *argv++ = args;
-    }
-    {
-        char c;
-        inquote = 0;
-        do {
-            if (*p == '"') {
-                inquote = !inquote;
-                c = *p++;
-                continue;
-            }
-            ++*chars;
-            if (args != NULL) {
-                *args++ = *p;
-            }
-            c = *p++;
-        } while (c != 0 && (inquote || (c != ' ' && c != '\t')));
-        if (c == 0) {
-            p--;
-        } else if (args != NULL) {
-            *(args - 1) = 0;
-        }
-    }
-    inquote = 0;
-    for (;;) {
-        while (*p == ' ' || *p == '\t') {
-            ++p;
-        }
-        if (*p == 0) {
-            break;
-        }
-        if (argv != NULL) {
-            *argv++ = args;
-        }
-        ++*count;
-        for (;;) {
-            copy = 1;
-            slashes = 0;
-            while (*p == '\\') {
-                ++p;
-                ++slashes;
-            }
-            if (*p == '"') {
-                if (slashes % 2 == 0) {
-                    if (inquote && p[1] == '"') {
-                        p++;
-                    } else {
-                        copy = 0;
-                    }
-                    inquote = !inquote;
-                }
-                slashes /= 2;
-            }
-            while (slashes-- != 0) {
-                if (args != NULL) {
-                    *args++ = '\\';
-                }
-                ++*chars;
-            }
-            if (*p == 0 || (!inquote && (*p == ' ' || *p == '\t'))) {
-                break;
-            }
-            if (copy) {
-                if (args != NULL) {
-                    *args++ = *p;
-                }
-                ++*chars;
-            }
-            ++p;
-        }
-        if (args != NULL) {
-            *args++ = 0;
-        }
-        ++*chars;
-    }
-    if (argv != NULL) {
-        *argv = NULL;
-    }
-}
+#include "bytes.h"
+#include "split.h"
+#include "unnamed.h"
+#include "units.h"
+#include "split.h"
+#include "unnamed.h"
 
 typedef struct {
     int new_mode;
@@ -215,18 +182,54 @@ int __getmainargs(int *argc, char ***argv, char ***env, int wildcard, StartupInf
     if (wildcard != 0 && (strchr(text, '*') != NULL || strchr(text, '?') != NULL)) {
         CrtUnsupported("__getmainargs", "ワイルドカードを含む引数の展開 (dowildcard)");
     }
-    split(text, NULL, NULL, &count, &chars);
+    split_bytes(text, NULL, NULL, &count, &chars);
     block = (char **)allocate((size_t)(count + 1) * sizeof(char *) + chars);
     if (block == NULL) {
         return -1;
     }
-    split(text, block, (char *)(block + count + 1), &count, &chars);
+    split_bytes(text, block, (char *)(block + count + 1), &count, &chars);
     __argc = count;
     __argv = block;
     *argc = __argc;
     *argv = __argv;
     *env = _environ;
     return 0;
+}
+
+/* 実行ファイルのパス (MAX_PATH 文字と 0)。 */
+static WCHAR wide_program_path[261];
+
+/* __getmainargs の W 版: _wcmdln を分け、引数の数・argv・ワイドの環境を返す。 */
+int __wgetmainargs(int *argc, WCHAR ***argv, WCHAR ***env, int wildcard, StartupInfo *info) {
+    int count;
+    size_t chars;
+    WCHAR **block;
+    const WCHAR *text = _wcmdln;
+    (void)info;
+    if (text == NULL || *text == 0) {
+        GetModuleFileNameW(NULL, wide_program_path, sizeof(wide_program_path) / sizeof(WCHAR) - 1);
+        text = wide_program_path;
+    }
+    if (wildcard != 0 && (wcschr(text, '*') != NULL || wcschr(text, '?') != NULL)) {
+        CrtUnsupported("__wgetmainargs", "ワイルドカードを含む引数の展開 (dowildcard)");
+    }
+    split_units(text, NULL, NULL, &count, &chars);
+    block = (WCHAR **)allocate((size_t)(count + 1) * sizeof(WCHAR *) + chars * sizeof(WCHAR));
+    if (block == NULL || (wide_environ == NULL && !build_wide_environ())) {
+        return -1;
+    }
+    split_units(text, block, (WCHAR *)(block + count + 1), &count, &chars);
+    __winitenv = wide_environ;
+    __argc = count;
+    wide_argv = block;
+    *argc = __argc;
+    *argv = wide_argv;
+    *env = wide_environ;
+    return 0;
+}
+
+int _getpid(void) {
+    return (int)GetCurrentProcessId();
 }
 
 typedef void(__cdecl *Init)(void);

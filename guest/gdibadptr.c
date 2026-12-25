@@ -24,6 +24,8 @@ IMPORT int WINAPI RectVisible(HANDLE dc, const void *rect);
 IMPORT HANDLE WINAPI ExtCreateRegion(const void *xform, DWORD count, const void *data);
 IMPORT int WINAPI Polygon(HANDLE dc, const void *points, int count);
 IMPORT int WINAPI PolylineTo(HANDLE dc, const void *points, int count);
+IMPORT HANDLE WINAPI CreateEllipticRgnIndirect(const void *rect);
+IMPORT HANDLE WINAPI CreatePolyPolygonRgn(const void *points, const void *counts, int count, int mode);
 IMPORT HANDLE WINAPI CreatePolygonRgn(const void *points, int count, int mode);
 
 static DWORD caught_code;
@@ -34,6 +36,8 @@ static DWORD call_result;
 static char *guarded_end;
 static void *hdc;
 static void *hbrush;
+static const int pair[] = {3, 3};
+static const int short_pair[] = {1, 3};
 
 static int __cdecl on_bad(ExceptionRecord *record, Registration *frame, Context *ctx, void *dispatcher) {
     (void)ctx;
@@ -56,6 +60,10 @@ static void body(void) {
     case 6: call_result = (DWORD)Polygon((HANDLE)hdc, (const void *)call_args[0], 3); break;
     case 7: call_result = (DWORD)PolylineTo((HANDLE)hdc, (const void *)call_args[0], 2); break;
     case 8: call_result = (DWORD)CreatePolygonRgn((const void *)call_args[0], 3, 2) != 0; break;
+    case 9: call_result = (DWORD)CreateEllipticRgnIndirect((const void *)call_args[0]) != 0; break;
+    case 10: call_result = (DWORD)CreatePolyPolygonRgn((const void *)call_args[0], pair, 1, 2) != 0; break;
+    case 11: call_result = (DWORD)CreatePolyPolygonRgn((const void *)(guarded_end - 0x800), (const void *)call_args[0], 2, 2) != 0; break;
+    case 12: call_result = (DWORD)CreatePolyPolygonRgn((const void *)call_args[0], short_pair, 2, 2) != 0; break;
     default: call_result = 0; break;
     }
 }
@@ -168,6 +176,25 @@ void entry(void) {
     measure("cprgn.pts_null", 8, 0);
     measure("cprgn.pts_wild", 8, 0xdead0000u);
     measure("cprgn.pts_edge", 8, (DWORD)(guarded_end - 4));
+
+    measure("ceri.control", 9, (DWORD)(pages + 0x40));
+    measure("ceri.null", 9, 0);
+    measure("ceri.edge", 9, (DWORD)(guarded_end - 8));
+    measure("ceri.in_one", 9, 1);
+
+    measure("cpprgn.control", 10, (DWORD)(pages + 0x800));
+    measure("cpprgn.pts_null", 10, 0);
+    measure("cpprgn.pts_wild", 10, 0xdead0000u);
+    measure("cpprgn.pts_edge", 10, (DWORD)(guarded_end - 4));
+    measure("cpprgn.counts", 11, (DWORD)pair);
+    measure("cpprgn.counts_null", 11, 0);
+    measure("cpprgn.counts_wild", 11, 0xdead0000u);
+    measure("cpprgn.counts_edge", 11, (DWORD)(guarded_end - 4));
+
+    *(DWORD *)(guarded_end - 4) = 1;
+    measure("cpprgn.counts_short_edge", 11, (DWORD)(guarded_end - 4));
+    measure("cpprgn.short_pts_wild", 12, 0xdead0000u);
+    measure("cpprgn.short_pts_edge", 12, (DWORD)(guarded_end - 4));
 
     put("gdibadptr: done\r\n");
     ExitProcess(42);

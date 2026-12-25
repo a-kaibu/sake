@@ -23,6 +23,7 @@
 #undef CSPN
 #undef PBRK
 #undef TOK
+#undef SPLIT
 #undef LWR
 #undef UPR
 #undef DUP
@@ -80,3 +81,14 @@
 #undef ULTO_S
 #undef I64TO_S
 #undef UI64TO_S
+#undef SPLIT
+#undef SPLIT_S
+#undef MAKE
+#undef MAKE_S
+#undef LEADS
+#undef TAKE
+#undef TRIM
+#undef APPEND_UNIT
+#undef APPEND_TEXT
+#undef ENDS_APART
+#undef COMPOSE
