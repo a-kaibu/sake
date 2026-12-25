@@ -15,7 +15,7 @@ use crate::cases::Oleaut32Case;
 use sake::win::ctx::Ctx;
 use crate::Oleaut32;
 
-use super::layout::{self, Bound, CREATE_VECTOR, VT_DISPATCH, VT_RECORD, size};
+use sake_oleaut32_core::layout::{self, Bound, CREATE_VECTOR, VT_DISPATCH, VT_RECORD, size};
 use super::{Array, BOUND, E_INVALIDARG, E_OUTOFMEMORY, E_POINTER, HEAD, HIDDEN, S_OK, Stop, after, block, bounds_at, failed, free, put, settled};
 
 /// 配列を作る関数。

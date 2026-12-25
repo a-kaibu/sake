@@ -2,6 +2,7 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use sake::end::End;
+use sake::host::Shown;
 use sake::win::api::unsupported;
 use sake_user32::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -39,11 +40,7 @@ pub(super) fn shown(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<bool> {
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, u32, Vec<u8>) -> Result<(), End>)]
 pub(super) fn show(ctx: &mut Ctx<'_, '_, D3d8>, hwnd: u32, pixels: Vec<u8>) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
-    let replace = |surface: &mut Vec<u8>| {
-        *surface = pixels;
-        Ok::<(), End>(())
-    };
-    desk.gdi.windows.draw_over(env, Hwnd(hwnd), replace)
+    desk.gdi.windows.hang_over(env, Hwnd(hwnd), Shown::Pixels(pixels))
 }
 
 /// 呼び出したスレッドの x87 の計算を単精度 (24 ビットの仮数) にする。丸め方と例外の隠し方は変えない。

@@ -7,12 +7,12 @@ use super::super::Surface;
 use super::super::refs::{drop_ref, retain};
 use sake_raster::surface::plane::{Plane, Rect};
 use super::super::raster::{self, vertex};
-use sake_raster::fixed3d::Compare;
-use sake_raster::soft3d::output::{AlphaTest, Blend, Deep, Depth, Factor};
-use sake_raster::soft3d::paint::{Fill, Fog, FogTable, Pipe, Shading, rasterize_line, rasterize_point, rasterize_polygon};
+use sake_raster::soft3d::output::{Deep, Depth};
+use sake_raster::soft3d::paint::{Fill, Pipe, Shading, rasterize_line, rasterize_point, rasterize_polygon};
 use sake_raster::soft3d::vertex::Vertex;
 use super::super::transfer::{read_band, write_band};
-use super::figures::Figures;
+use sake_ddraw_core::figures::Figures;
+use sake_ddraw_core::states::{alpha_test_of, blend_of, depth_compare_of, fill_of, fog_of, shading_of};
 use super::image::Image;
 use sake_raster::soft3d::{Beyond, range};
 use sake_raster::soft3d::clip::{ClipVertex, Screen};
@@ -155,53 +155,6 @@ fn paint<T: Corner>(bytes: &mut [u8], plane: Plane, (figures, style): (Figures<T
     Ok(())
 }
 
-/// 描画先との混ぜ。レンダーステート 27 (有効か)・19 (元の因子)・20 (描画先の因子)。
-///
-/// BOTHSRCALPHA (12)・BOTHINVSRCALPHA (13) を元に据えると描画先の因子は据えた値に関わらず連動する (実機: d3d7blend.golden の bothsrc)。
-/// 列挙の外の因子は既定 (元は ONE、描画先は ZERO) になる (kikizake D3D7.STATES.OTHER)。
-fn blend_of(states: &[u32]) -> Option<Blend> {
-    let state = |index: usize| states.get(index).copied();
-    if state(27).is_none_or(|enabled| enabled == 0) {
-        return None;
-    }
-    let factor = |code: Option<u32>, fallback: Factor| match code.and_then(Factor::of) {
-        Some(factor) => factor,
-        None => fallback,
-    };
-    Some(match state(19) {
-        Some(12) => Blend { source: Factor::SourceAlpha, target: Factor::InverseSourceAlpha },
-        Some(13) => Blend { source: Factor::InverseSourceAlpha, target: Factor::SourceAlpha },
-        source => Blend { source: factor(source, Factor::One), target: factor(state(20), Factor::Zero) },
-    })
-}
-
-/// アルファテスト。レンダーステート 15 (有効か)・25 (比較)・24 (参照)。比較が列挙の外なら試さない。
-fn alpha_test_of(states: &[u32]) -> Option<AlphaTest> {
-    let state = |index: usize| states.get(index).copied();
-    if state(15).is_none_or(|enabled| enabled == 0) {
-        return None;
-    }
-    let compare = Compare::of(state(25)?)?;
-    Some(AlphaTest { compare, reference: state(24).unwrap_or(0) })
-}
-
-/// 霧。レンダーステート 28 (有効か)・35 (表の様式)・34 (色)・36 (始め)・37 (終わり)・38 (濃さ)。
-fn fog_of(states: &[u32]) -> Option<Fog> {
-    let state = |index: usize, fallback: u32| states.get(index).map_or(fallback, |value| *value);
-    if state(28, 0) == 0 {
-        return None;
-    }
-    let single = |index: usize, fallback: f32| f32::from_bits(state(index, fallback.to_bits()));
-    let table = match state(35, 0) {
-        0 => FogTable::Vertex,
-        1 => FogTable::Exponential { density: single(38, 1.0) },
-        2 => FogTable::Squared { density: single(38, 1.0) },
-        3 => FogTable::Linear { start: single(36, 0.0), end: single(37, 1.0) },
-        _ => FogTable::Clear,
-    };
-    Some(Fog { table, color: state(34, 0) })
-}
-
 /// 縦か横が 2 のべきでないテクスチャで描いたときの答え。
 const D3DERR_TEXTURE_SIZE: u32 = 0x8876_02d1;
 
@@ -215,7 +168,7 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     let blend = blend_of(&dev.states);
     let alpha_test = alpha_test_of(&dev.states);
     let fog = fog_of(&dev.states);
-    let shading = Shading { dither: dev.states.get(26).is_some_and(|value| *value != 0), specular: dev.states.get(29).is_some_and(|value| *value != 0) };
+    let shading = shading_of(&dev.states);
     let smooth = dev.states.get(9) != Some(&1);
     let clipping = dev.states.get(136).is_none_or(|value| *value != 0);
     let cull = dev.states.get(22).copied().unwrap_or(3);
@@ -237,11 +190,7 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     let zbuf_id = surface(ddraw, api, surface_id)?.zbuf();
     let zenable = dev.states.get(7).copied().unwrap_or(0) != 0;
     let zwrite = dev.states.get(14).copied().unwrap_or(1) != 0;
-    let zfunc = match dev.states.get(23).copied().and_then(Compare::of) {
-        Some(compare) => compare,
-        // 列挙の外の比較は既定の LESSEQUAL (kikizake D3D7.STATES.OTHER)。
-        None => Compare::LessEqual,
-    };
+    let zfunc = depth_compare_of(&dev.states);
     let mut zband = None;
     if zenable && let Some(zbuf) = zbuf_id && let Ok(zsurface) = surface(ddraw, api, zbuf) {
         let format = drawn_depth(zsurface, api)?;
@@ -252,11 +201,7 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     let plane = target.plane;
     let bounds = plane.bounds();
     let mut band = read_band(process, env, api, target, bounds)?;
-    let fill = match dev.states.get(8) {
-        Some(1) => Fill::Points,
-        Some(2) => Fill::Edges,
-        _ => Fill::Solid,
-    };
+    let fill = fill_of(&dev.states);
     let last = dev.states.get(16).is_none_or(|value| *value != 0);
     let texture = image.as_ref().map(Image::texture);
     let mut depth = zband.as_mut().map(|(zb, format)| Depth { format: *format, bytes: zb.bytes.as_mut_slice(), plane: zb.plane, write: zwrite, compare: zfunc });

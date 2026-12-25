@@ -27,6 +27,8 @@ pub(super) const POOL_SYSTEMMEM: u32 = 2;
 /// D3DPOOL_SCRATCH。
 pub(super) const POOL_SCRATCH: u32 = 3;
 
+/// D3DFMT_D16_LOCKABLE。深度の面の形式で CPU が Lock できるのはこれだけ。
+pub(super) const D16_LOCKABLE: u32 = 70;
 /// D3DUSAGE_RENDERTARGET。
 pub(super) const USAGE_RENDERTARGET: u32 = 1;
 /// D3DUSAGE_DEPTHSTENCIL。

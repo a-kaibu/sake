@@ -22,6 +22,7 @@ use crate::image::Image;
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::palette::Palette;
 use crate::needs;
+use sake::svc::files::FileKey;
 use crate::objects;
 use crate::status::{Answer, Status};
 
@@ -113,6 +114,9 @@ pub(crate) struct Source {
     /// 持っている参照の数。
     #[save(3)]
     pub(crate) holds: u32,
+    /// ファイルから読んだ絵が開いたまま持つファイル。
+    #[save(4, absent = None)]
+    pub(crate) file: Option<FileKey>,
 }
 
 /// 絵が分け合う画素とパレット。
@@ -264,6 +268,9 @@ pub(crate) fn leave_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<()
     if let Some(source) = source {
         for _ in 0..source.holds {
             needs::count_stream(ctx, "GdipDisposeImage", source.stream, false)?;
+        }
+        if let Some(file) = source.file {
+            needs::close_file(ctx, file);
         }
     }
     match block {
