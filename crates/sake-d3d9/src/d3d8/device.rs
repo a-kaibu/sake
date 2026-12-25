@@ -13,7 +13,7 @@ use super::screen::display_mode;
 use super::screen::{self, Change, Finish};
 use super::adapter::{device_caps};
 use super::block::Block;
-use super::chain::{Chain, build, build_depth, put_count, refuse};
+use super::chain::{Chain, build, build_depth, put_count, put_format, refuse};
 use super::image::{get_words, put_words};
 use super::object::{Kind, new_object, pin};
 use super::resource::give;
@@ -165,7 +165,9 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d8>, (this, adapter, kind, f
         return Err(unsupported(API, D3d8Case::DeviceBehavior));
     }
     let words: [u32; PRESENT] = get_words(ctx, API, present.get())?;
-    let frame = match settle(words, Purpose::Device).map_err(|case| unsupported(API, case))? {
+    let verdict = settle(words, Purpose::Device).map_err(|case| unsupported(API, case))?;
+    put_format(ctx, API, present.get(), words, verdict)?;
+    let frame = match verdict {
         Verdict::Accepted(frame) => frame,
         Verdict::Refused => return refuse(ctx, API, None, present.get(), out.get()),
         Verdict::Unmoded => {

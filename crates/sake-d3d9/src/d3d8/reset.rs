@@ -6,7 +6,7 @@
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::screen::{self, Change, Finish};
-use super::chain::{Chain, DEVICELOST, put_count};
+use super::chain::{Chain, DEVICELOST, put_count, put_format};
 use super::device::equip;
 use super::image::{POOL_DEFAULT, get_words};
 use super::object::{Kind, unpin};
@@ -135,6 +135,7 @@ pub(super) fn reset(ctx: &mut Ctx<'_, '_, D3d8>, (this, present): (ComObject, Va
     const API: &str = "IDirect3DDevice8::Reset";
     ctx.dll().device(API, this.0)?;
     let words = get_words(ctx, API, present.get())?;
+    put_format(ctx, API, present.get(), words, settle(words, Purpose::Reset).map_err(|case| unsupported(API, case))?)?;
     let frame = match decide(ctx.dll(), API, this.0, words)? {
         Ok(frame) => frame,
         Err((answer, count)) => {

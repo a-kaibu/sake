@@ -6,6 +6,7 @@
 //! - テクスチャの段の面と立体の段の参照は、テクスチャの参照そのもの。
 //! - 装置が消えると、装置を持ち主とする物が全て消える。
 
+use sake::win::error::WinError;
 use sake_save::Save;
 use sake::win::args::ComObject;
 use std::collections::BTreeMap;
@@ -602,7 +603,12 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Res
     let refs = drop_reference(ctx, "IUnknown::Release", this.0)?;
     let gone = ctx.dll().full.keys().copied().find(|device| !ctx.dll().objects.contains_key(device));
     match gone.and_then(|device| ctx.dll_mut().full.remove(&device)) {
-        Some(full) => screen::run(ctx, Change::new(Some(full), Some(screen::home(full)), None, Finish::Released { refs })),
+        Some(full) => {
+            if full.presented {
+                ctx.set_last_error(WinError::SUCCESS)?;
+            }
+            screen::run(ctx, Change::new(Some(full), Some(screen::home(full)), None, Finish::Released { refs }))
+        }
         None => Ok(Reply::Return(refs)),
     }
 }

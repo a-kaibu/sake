@@ -160,12 +160,14 @@ pub(super) fn get_front_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, surface): (Co
         return Ok(Reply::Return(INVALIDCALL));
     }
     let shown = screen(ctx, (width, height));
+    // 全画面の装置の表の写しにはアルファが無い (guest/d3d8full.golden の front)。
+    let opaque = if ctx.dll().full.contains_key(&this.0) { 0 } else { 0xFF };
     let mut pixels = load(ctx, API, Spot::Object(surface.0))?;
     let (pitch, _) = shape.rows()?;
     let rows = pixels.chunks_exact_mut(host_len(pitch).max(1)).zip(shown.chunks_exact(host_len(width.saturating_mul(4)).max(1)));
     for (to, from) in rows {
         for ([blue, green, red, alpha], [b, g, r, _]) in to.as_chunks_mut::<4>().0.iter_mut().zip(from.as_chunks::<4>().0) {
-            (*blue, *green, *red, *alpha) = (*b, *g, *r, 0xFF);
+            (*blue, *green, *red, *alpha) = (*b, *g, *r, opaque);
         }
     }
     store(ctx, API, Spot::Object(surface.0), pixels)?;

@@ -113,6 +113,7 @@ pub(super) fn settle(words: [u32; PRESENT], purpose: Purpose) -> Result<Verdict,
     let Some(count) = settled_count(asked, swap) else {
         return Ok(Verdict::Corrected(asked));
     };
+    let format = replaced_format(words).unwrap_or(format);
     let moded = if full { moded((width, height), format, refresh, interval)? } else { true };
     if !moded {
         return Ok(Verdict::Unmoded);
@@ -123,6 +124,21 @@ pub(super) fn settle(words: [u32; PRESENT], purpose: Purpose) -> Result<Verdict,
     Ok(if sampled && fits { Verdict::Accepted(made) } else { Verdict::Corrected(count) })
 }
 
+/// 全画面の R5G6B5 の頼みは X8R8G8B8 に置き換える (Windows 実機は頼みの語へも書き戻す。画面の設定が無くて拒むときも)。
+///
+/// # 契約
+/// - 後: 全画面で形式が 23 なら 22、他は `None` @test(sake::guests d3d8full::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 引数はどの値でも (語を比べるだけ)
+pub(super) const fn replaced_format(words: [u32; PRESENT]) -> Option<u32> {
+    let [_, _, format, _, _, _, _, windowed, ..] = words;
+    if windowed == 0 && format == R5G6B5 { Some(X8R8G8B8) } else { None }
+}
+
+/// D3DFMT_X8R8G8B8。
+const X8R8G8B8: u32 = 22;
+/// D3DFMT_R5G6B5。
+const R5G6B5: u32 = 23;
 /// D3DPRESENT_INTERVAL_IMMEDIATE。
 const IMMEDIATE: u32 = 0x8000_0000;
 /// 値の無い間隔 (Windows 実機は拒む)。
@@ -131,16 +147,16 @@ const UNKNOWN_INTERVAL: u32 = 5;
 /// 全画面の頼みの画面の設定があるか。
 ///
 /// # 契約
-/// - 拒む: 画面の一覧にあるが sake の画面の大きさでないもの、測っていない更新の速さと間隔なら理由
-/// - 後: 画面の一覧に大きさがあり、形式が画面の形式 (X8R8G8B8 とアルファ付き) で更新の速さが 0 なら真、大きさか形式か更新の速さが無ければ偽 @test(sake::guests d3d8full::the_default_host_matches_windows)
+/// - 拒む: 画面の一覧にあるが sake の画面の大きさでないもの、測っていない間隔なら理由
+/// - 後: 画面の一覧に大きさがあり、形式が画面の形式 (X8R8G8B8 とアルファ付き) で更新の速さが 0 か一覧のものなら真、大きさか形式か更新の速さが無ければ偽 @test(sake::guests d3d8full::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 fn moded(size: (u32, u32), format: u32, refresh: u32, interval: u32) -> Result<bool, D3d8Case> {
-    if !mode_sizes().any(|mode| mode == size) || (refresh != 0 && refresh != MODE_REFRESH) || !matches!(format, 21..=23) {
+    if !mode_sizes().any(|mode| mode == size) || (refresh != 0 && refresh != MODE_REFRESH) || !matches!(format, 21 | 22) {
         return Ok(false);
     }
     let shown = Screen::ALL.into_iter().any(|screen| (screen.size().0.cast_unsigned(), screen.size().1.cast_unsigned()) == size);
-    if !shown || format == 23 || refresh != 0 || !matches!(interval, 0 | IMMEDIATE) {
+    if !shown || !matches!(interval, 0 | 1 | IMMEDIATE) {
         return Err(D3d8Case::SurfaceShape);
     }
     Ok(true)

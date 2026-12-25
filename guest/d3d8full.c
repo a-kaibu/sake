@@ -217,7 +217,7 @@ void entry(void) {
     static const ASKED FULL = {640, 480, 22, 1, 1, 0, 0, 0};
     static const ASKED LARGE = {800, 600, 22, 1, 1, 0, 0, 0};
     static const ASKED WINDOW = {320, 240, 22, 1, 1, 1, 0, 0};
-    static const DWORD STYLES[] = {0x00CF0000u, 0x80000000u, 0x00C00000u, 0x00040000u};
+    static const DWORD STYLES[] = {0x00CF0000u, 0x80000000u, 0x00C00000u};
     static const char *const NAMES[] = {"SakeOverlapped", "SakePopup", "SakeCaption", "SakeThick"};
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);

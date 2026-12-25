@@ -38,6 +38,9 @@ pub struct Full {
     /// 全画面にする前の画面の大きさ。
     #[save(4)]
     home: [u32; 2],
+    /// 全画面で Present したか。Present した装置の Release は、窓を戻す前に最後のエラーを 0 にする (guest/d3d8full.golden)。
+    #[save(5)]
+    pub(super) presented: bool,
 }
 
 /// 画面と窓の切り替えの後にすること。
@@ -177,7 +180,8 @@ pub(super) fn covering(ctx: &Ctx<'_, '_, D3d8>, api: &'static str, window: u32, 
         None => ctx.under().user.window(window).ok_or(unsupported(api, D3d8Case::WindowMissing))?.ex_style,
     };
     let home = previous.map_or_else(|| screen_size(ctx), |full| full.home);
-    Ok(Full { window, style: 0, ex_style, home })
+    let presented = previous.is_some_and(|full| full.presented);
+    Ok(Full { window, style: 0, ex_style, home, presented })
 }
 
 /// 全画面にする前の画面の大きさ。
