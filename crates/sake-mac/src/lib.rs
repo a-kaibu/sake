@@ -20,6 +20,7 @@ extern crate flux_core;
 pub mod calls;
 pub mod end;
 pub mod home;
+pub use sake_process::input;
 pub mod mman;
 pub mod run;
 mod shares;

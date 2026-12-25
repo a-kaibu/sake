@@ -19,6 +19,7 @@ use sake_x64::inst::Trap;
 use sake_x64::{Cpu, Reg, canonical};
 
 use crate::calls::stamp;
+use sake_process::input::Input;
 use crate::calls::{Outcome as Called, Service};
 use crate::end::{End, Signal, Unsupported, state};
 use crate::mman::{Layout, ProcessMemory};
@@ -73,15 +74,15 @@ struct Process<R> {
 ///
 /// # 契約
 /// - 後: 終わるまで実行した結果。同じ実行ファイル・引数・ファイルなら、出力と終わり方は macOS と同じ @test(every_file_ends_as_on_macos)
-/// - 変える: executor, files, host
-#[flux_rs::spec(fn<H, X, S>(&mut H, &mut X, &mut Files<S>, &[u8], Contents, Options) -> Outcome)]
-pub fn run<H: Clock + Console + Control, X: WideExecutor<Cpu, Exit = Exit>, S: Store>(host: &mut H, executor: &mut X, files: &mut Files<S>, exe: &[u8], contents: Contents<'_>, options: Options) -> Outcome {
+/// - 変える: executor, files, host, input
+#[flux_rs::spec(fn<H, I, X, S>(&mut H, &mut I, &mut X, &mut Files<S>, &[u8], Contents, Options) -> Outcome)]
+pub fn run<H: Clock + Console + Control, I: Input, X: WideExecutor<Cpu, Exit = Exit>, S: Store>(host: &mut H, input: &mut I, executor: &mut X, files: &mut Files<S>, exe: &[u8], contents: Contents<'_>, options: Options) -> Outcome {
     let mut process = match load(host, files, executor.start(), exe, contents, options) {
         Ok(process) => process,
         Err(end) => return Outcome { end, steps: 0 },
     };
     let end = loop {
-        match process.step(host, executor, files, options) {
+        match process.step(host, input, executor, files, options) {
             Ok(None) => {}
             Ok(Some(end)) | Err(end) => break end,
         }
@@ -162,13 +163,13 @@ impl<R: Region> Process<R> {
     }
 
     /// kome の知らせを処理し、実行権を一度借りて進める。
-    fn step<H: Clock + Console + Control, X: WideExecutor<Cpu, Region = R, Exit = Exit>, S: Store>(&mut self, host: &mut H, executor: &mut X, files: &mut Files<S>, options: Options) -> Result<Option<End>, End> {
+    fn step<H: Clock + Console + Control, I: Input, X: WideExecutor<Cpu, Region = R, Exit = Exit>, S: Store>(&mut self, host: &mut H, input: &mut I, executor: &mut X, files: &mut Files<S>, options: Options) -> Result<Option<End>, End> {
         let left = remaining(host, self.steps, options.step_limit)?;
         let exit = self.execute(host, executor, left)?;
         let end = match exit {
             Exit::Budget => return Ok(None),
             Exit::Syscall => {
-                let mut service = Service { memory: ProcessMemory { space: self.spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host };
+                let mut service = Service { memory: ProcessMemory { space: self.spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host, input };
                 match service.call(&mut self.cpu)? {
                     Called::Continue => return self.resume(),
                     Called::Exit(code) => End::Exited(code),

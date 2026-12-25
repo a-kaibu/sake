@@ -32,7 +32,7 @@ pub mod disk;
 pub mod elf;
 pub mod end;
 pub mod errno;
-pub mod input;
+pub use sake_process::input;
 pub mod machine;
 pub mod mman;
 pub mod run;

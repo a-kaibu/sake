@@ -8,6 +8,7 @@ use sake_files::store::Store;
 use sake_files::{Access, Create, Failure, Files, LastLink, Open, Path, Refusal, Kind, Replace, Shown, Status, Time, Touch, Whence};
 use sake_guestmem::region::Region;
 use sake_process::abort::Abort;
+use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
 use crate::end::{Case, End, Unsupported, state};
@@ -227,16 +228,18 @@ const fn signed(value: i64) -> (u64, u64) {
 }
 
 /// システムコールが使うもの。
-pub struct Service<'a, R, S, H> {
+pub struct Service<'a, R, S, H, I> {
     /// ゲストのメモリ。
     pub memory: ProcessMemory<'a, R>,
     /// ファイル。
     pub files: &'a mut Files<S>,
     /// ホスト。
     pub host: &'a mut H,
+    /// 標準入力。
+    pub input: &'a mut I,
 }
 
-impl<R: Region, S: Store, H: Clock + Console> Service<'_, R, S, H> {
+impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// `cpu` の求めるシステムコールを処理し、答えを書く。
     ///
     /// # 契約
@@ -499,8 +502,9 @@ impl<R: Region, S: Store, H: Clock + Console> Service<'_, R, S, H> {
     #[flux_rs::spec(fn(&mut Self, i32, u64, u64, Option<i64>) -> Result<(u64, u64), Stop>)]
     fn read(&mut self, fd: i32, at: u64, count: u64, offset: Option<i64>) -> Answer {
         length(count)?;
+        // (外の口で読めるのは標準入力だけ)
         if offset.is_none() && self.outside(fd)?.is_some() && self.files.opened(fd)?.access.reads() {
-            return Err(Stop::Unmeasured(Case::StandardInput));
+            return self.read_input(at, length(count)?);
         }
         // 今読める長さ (一バイトは残し、空なら空としての答えを層から受け取る) までだけ用意する。
         let ready = match self.files.stat_open(fd)? {
@@ -519,6 +523,23 @@ impl<R: Region, S: Store, H: Clock + Console> Service<'_, R, S, H> {
             return self.give(at, &out);
         }
         if self.memory.copy_out(self.files, at, &out)? < got { Err(Stop::Errno(BAD_ADDRESS)) } else { Ok((sake_mem::guest::len64(got), 0)) }
+    }
+
+    /// 標準入力を読む。パイプと同じく、届いている分だけを渡し、何も届いていなければ届くか終わるまで待つ。
+    #[flux_rs::spec(fn(&mut Self, u64, usize) -> Result<(u64, u64), Stop>)]
+    fn read_input(&mut self, at: u64, count: usize) -> Answer {
+        if count == 0 {
+            return Ok(DONE);
+        }
+        let arrived = self.input.arrived().map_err(End::Host)?;
+        let data = arrived.get(..count).unwrap_or(arrived);
+        // (途中までしか書けない番地で、macOS がどれだけ読んだことにするかは、確かめていない)
+        if self.memory.copy_out(self.files, at, data)? < data.len() {
+            return Err(Stop::Unmeasured(Case::Address));
+        }
+        let done = data.len();
+        self.input.consume(done);
+        Ok((sake_mem::guest::len64(done), 0))
     }
 
     /// 書く (`write`・`pwrite`)。
