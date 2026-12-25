@@ -8935,6 +8935,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwinline"
+about = "DirectWrite の行の中のオブジェクトと切り詰めの印のゲスト (`guest/dwinline.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwruled"
 about = "DirectWrite の下線の平均の取り方と画素への揃え方のゲスト (`guest/dwruled.c`)。"
 golden = true

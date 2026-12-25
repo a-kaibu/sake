@@ -46,7 +46,7 @@ fn clusters(text: &str) -> Vec<Cluster> {
             '-' => (Role::SoftHyphen, true, 0.0),
             _ => (Role::Plain, false, 8.0),
         };
-        Cluster { width, length: 1, role, wraps }
+        Cluster { width, length: 1, role, wraps, forced: false }
     };
     let mut made: Vec<Cluster> = text.chars().map(one).collect();
     if let Some(last) = made.last_mut() {
@@ -167,8 +167,11 @@ fn lines_are_aligned_in_the_box() {
     assert_eq!(lefts(false), [0.0, 10.0, 5.0, 0.0]);
     assert_eq!(lefts(true), [2.0, -8.0, -3.0, 2.0]);
     assert_eq!([0, 1, 2].map(|alignment| top_of(48.0, 100.0, alignment)), [0.0, 52.0, 26.0]);
-    let most = bounds(&[Across { left: 0.0, width: 40.0, whole: 48.0 }, Across { left: 3.0, width: 44.0, whole: 44.0 }]);
+    let most = bounds(&[Across { left: -0.0, width: 40.0, whole: 48.0 }, Across { left: 3.0, width: 44.0, whole: 44.0 }]);
     assert_eq!((most.left.to_bits(), most.width, most.whole), (0x8000_0000, 44.0, 48.0));
+    // 初めに揃う行の 0 は -0、余りを分けた 0 は +0 (guest/dwinline.golden の tall 2)。
+    assert_eq!(left_of((40.0, 40.0), 40.0, 0, false).to_bits(), 0x8000_0000);
+    assert_eq!(left_of((40.0, 40.0), 40.0, 1, false).to_bits(), 0);
 }
 
 /// 記号は書いた順に合成し、異体字の選択は飛ばす。一つでも合成できない記号や、仮名は合成しない。
