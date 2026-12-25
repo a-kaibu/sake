@@ -322,6 +322,93 @@ static void kinds(void) {
     }
 }
 
+static void rest(void) {
+    /* 深さの見え方の標本の次元を、標本が一つのテクスチャで。枚の並びは 3 枚。 */
+    static const DWORD DEPTHS[2][12] = {
+        {8, 8, 1, 1, 0x27, 1, 0, USAGE_DEFAULT, 0x40, 0, 0, 0},
+        {8, 8, 4, 3, 0x27, 1, 0, USAGE_DEFAULT, 0x40, 0, 0, 0},
+    };
+    static const DWORD CUBE[12] = {8, 8, 1, 6, 0x1C, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, MISC_CUBE, 0};
+    static const DWORD BLOCK[10] = {4, 4, 4, 1, 0x1C, USAGE_DEFAULT, BIND_SRV | BIND_RTV, 0, 0, 0};
+    static const DWORD BYTES[6] = {64, USAGE_DEFAULT, BIND_SRV, 0, 0, 0};
+    static const DWORD SHAPED[2][7] = {{0x1C, 9, 0, 1, 0, 0, 0}, {0x1C, 8, 0, 1, 0, 0, 0}};
+    static const DWORD TARGET[6] = {0x1C, 8, 0, 1, 2, 0}, ELEMENTS[7] = {0x1C, 1, 2, 4, 0, 0, 0};
+    DWORD desc[12] = {8, 8, 1, 1, 0x1C, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0, 4}, volume[10], i, shot, k;
+    void *made, *thing;
+    for (i = 0; i < 2; i++) {
+        thing = NULL;
+        SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D1)(device, DEPTHS[i], NULL, &thing);
+        for (shot = 0; shot < 4; shot++) {
+            DWORD dsv[6] = {0x28, shot < 2 ? 5u : 6u, 0, shot == 3 ? 1u : 0u, shot == 3 ? 2u : 1u, 0};
+            made = (void *)0x11;
+            put_value("depth", i);
+            put_value("shot", shot);
+            put_value("hr", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_DEPTH_STENCIL_VIEW)(device, thing, dsv, &made));
+            if (made != NULL && made != (void *)0x11) {
+                DWORD got[7];
+                fill(got, sizeof got, 0xCC);
+                SLOT(DESC, made, VIEW_DESC)(made, got);
+                if (got[1] == 5) {
+                    got[3] = got[4] = got[5] = 0;
+                }
+                put_words(got, shot < 2 ? 4 : 6);
+                SLOT(COUNT, made, RELEASE)(made);
+            }
+            done();
+        }
+        SLOT(COUNT, thing, RELEASE)(thing);
+    }
+    for (i = 0; i < 2; i++) {
+        desc[11] = i == 0 ? 4 : 0xFFFFFFFF;
+        put_value("default", desc[11]);
+        made = plane(" texture2d1", desc, 12);
+        if (made != NULL) {
+            drop(made);
+            done();
+        }
+    }
+    for (k = 0; k < 10; k++) {
+        volume[k] = BLOCK[k];
+    }
+    volume[5] = USAGE_IMMUTABLE;
+    volume[6] = BIND_SRV;
+    for (i = 0; i < 2; i++) {
+        static INITIAL data = {0, 16, 64};
+        static unsigned char zeros[256];
+        data.memory = zeros;
+        volume[9] = i == 0 ? 1 : 4;
+        made = (void *)0x11;
+        put_value("immutable3d", volume[9]);
+        put_value("hr", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_3D1)(device, volume, &data, &made));
+        if (made != NULL && made != (void *)0x11) {
+            describe(made, TEXTURE_DESC1, 10);
+            SLOT(COUNT, made, RELEASE)(made);
+        }
+        done();
+    }
+    volume[5] = USAGE_DEFAULT;
+    volume[9] = 4;
+    made = (void *)0x11;
+    put("default3d");
+    put_value("hr", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_3D1)(device, volume, NULL, &made));
+    done();
+    thing = NULL;
+    SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D1)(device, CUBE, NULL, &thing);
+    view("shape.cube", DEVICE3_CREATE_SHADER_RESOURCE_VIEW1, thing, SHAPED[0], 7);
+    view("shape.cube.null", DEVICE3_CREATE_SHADER_RESOURCE_VIEW1, thing, NULL, 7);
+    SLOT(COUNT, thing, RELEASE)(thing);
+    thing = NULL;
+    SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_3D1)(device, BLOCK, NULL, &thing);
+    view("shape.volume", DEVICE3_CREATE_SHADER_RESOURCE_VIEW1, thing, SHAPED[1], 7);
+    view("shape.volume.target", DEVICE3_CREATE_RENDER_TARGET_VIEW1, thing, TARGET, 6);
+    view("shape.volume.null", DEVICE3_CREATE_RENDER_TARGET_VIEW1, thing, NULL, 6);
+    SLOT(COUNT, thing, RELEASE)(thing);
+    thing = NULL;
+    SLOT(MAKE_DATA, device, DEVICE3_CREATE_BUFFER)(device, BYTES, NULL, &thing);
+    view("shape.buffer", DEVICE3_CREATE_SHADER_RESOURCE_VIEW1, thing, ELEMENTS, 7);
+    SLOT(COUNT, thing, RELEASE)(thing);
+}
+
 static void layouts(void) {
     static const DWORD LAYOUTS[3] = {4, 5, 0xFFFFFFFF};
     DWORD desc[12] = {8, 8, 1, 1, 0x1C, 1, 0, USAGE_IMMUTABLE, BIND_SRV, 0, 0, 0}, i;
@@ -371,6 +458,7 @@ void entry(void) {
     views();
     layouts();
     kinds();
+    rest();
     put("d3d11planes: end\r\n");
     ExitProcess(42);
 }

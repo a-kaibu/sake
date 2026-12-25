@@ -5,6 +5,7 @@
 //! - 切り詰める性質があれば、箱より広い行は箱に入るまとまりまでに切れる (印の無いとき)。
 //! - 両端揃えは、折り返して続く行を箱の幅まで広げ、箱より広い行を縮める。まとまりの幅も変わる。
 
+use super::api::E_INVALIDARG;
 use super::Dwrite;
 use super::api::works;
 use super::cases::DwriteCase;
@@ -228,8 +229,8 @@ fn stretched(api: &'static str, page: CodePage, pieces: &mut [Piece], slack: f32
 /// レイアウト `layout` の行の寸法を求める。
 ///
 /// # 契約
-/// - 拒む: [`pieces`] の `End`。GDI に合わせた寸法・縦書き・字の余白を除く揃え・[`turned`] の知らない右から読む文字・両端揃えの切り詰めなら `End`
-/// - 後: 向きが食い違えば DWRITE_E_FLOWDIRECTIONCONFLICTS。他は行と、行の中のまとまり @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwspacing::the_default_host_matches_windows) @test(sake::guests dwjustcl::the_default_host_matches_windows)
+/// - 拒む: [`pieces`] の `End`。縦書き・字の余白を除く揃え・[`turned`] の知らない右から読む文字・両端揃えの切り詰めなら `End`
+/// - 後: 向きが食い違えば DWRITE_E_FLOWDIRECTIONCONFLICTS、合わせる画素の比が 0 以下なら E_INVALIDARG。他は行と、行の中のまとまり @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwspacing::the_default_host_matches_windows) @test(sake::guests dwjustcl::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 失敗の答えは一つの値だけ (決まった語を返すだけ)
@@ -239,11 +240,12 @@ pub(super) fn composed(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, layout:
     if conflicts(layout) {
         return Ok(Err(FLOW_CONFLICTS));
     }
+    if layout.compatible.is_some_and(|compatible| compatible.scale <= 0.0) {
+        return Ok(Err(E_INVALIDARG));
+    }
     let backward = reading == 1;
     let points = text_points(&layout.text);
-    let strange = if layout.compatible.is_some() {
-        Some(DwriteCase::GdiLayout)
-    } else if reading >= 2 {
+    let strange = if reading >= 2 {
         Some(DwriteCase::VerticalLayout)
     } else if choices.get(Choice::Optical) != 0 {
         Some(DwriteCase::OpticalLayout)

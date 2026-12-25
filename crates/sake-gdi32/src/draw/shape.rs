@@ -5,7 +5,7 @@ use crate::mapping::Lay;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdi;
-use crate::dash::Phase;
+use sake_gdi32_core::dash::Phase;
 use sake_raster::gdi::arc::{Reach, Turn};
 use sake_raster::gdi::figure::{Figure, Segment, Slice};
 use sake_raster::gdi::plane::Frame;
