@@ -6,7 +6,7 @@ use crate::d3d11::context::{annotation_status, context_end_event, get_context_fl
 use crate::d3d11::constants::{cs_get_constant_buffers, cs_get_constant_buffers1, cs_get_samplers, cs_set_constant_buffers, cs_set_constant_buffers1, cs_set_samplers, ds_get_constant_buffers, ds_get_constant_buffers1, ds_get_samplers, ds_set_constant_buffers, ds_set_constant_buffers1, ds_set_samplers, gs_get_constant_buffers, gs_get_constant_buffers1, gs_get_samplers, gs_set_constant_buffers, gs_set_constant_buffers1, gs_set_samplers, hs_get_constant_buffers, hs_get_constant_buffers1, hs_get_samplers, hs_set_constant_buffers, hs_set_constant_buffers1, hs_set_samplers, ps_get_constant_buffers, ps_get_constant_buffers1, ps_get_samplers, ps_set_constant_buffers, ps_set_constant_buffers1, ps_set_samplers, vs_get_constant_buffers, vs_get_constant_buffers1, vs_get_samplers, vs_set_constant_buffers, vs_set_constant_buffers1, vs_set_samplers};
 use crate::d3d11::draw::{draw_indexed, draw_vertices};
 use crate::d3d11::input::{ia_get_index_buffer, ia_get_primitive_topology, ia_get_vertex_buffers, ia_set_index_buffer, ia_set_primitive_topology, ia_set_vertex_buffers, so_get_targets, so_set_targets};
-use crate::d3d11::copy::{copy_resource, copy_subresource_region, update_subresource};
+use crate::d3d11::copy::{copy_resource, copy_subresource_region, copy_subresource_region1, discard_resource, discard_view, discard_view1, update_subresource, update_subresource1};
 use crate::d3d11::map::{map, unmap};
 use crate::d3d11::query::{begin, end, get_data, get_predication, set_predication};
 use crate::d3d11::raster::{om_get_blend_state, om_get_depth_stencil_state, om_set_blend_state, om_set_depth_stencil_state, rs_get_scissor_rects, rs_get_state, rs_get_viewports, rs_set_scissor_rects, rs_set_state, rs_set_viewports};
@@ -137,10 +137,10 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GetType", get_type)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GetContextFlags", get_context_flags)),
         Slot::Missing("ID3D11DeviceContext2::FinishCommandList"),
-        Slot::Missing("ID3D11DeviceContext2::CopySubresourceRegion1"),
-        Slot::Missing("ID3D11DeviceContext2::UpdateSubresource1"),
-        Slot::Missing("ID3D11DeviceContext2::DiscardResource"),
-        Slot::Missing("ID3D11DeviceContext2::DiscardView"),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CopySubresourceRegion1", copy_subresource_region1)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::UpdateSubresource1", update_subresource1)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DiscardResource", discard_resource)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DiscardView", discard_view)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::VSSetConstantBuffers1", vs_set_constant_buffers1)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::HSSetConstantBuffers1", hs_set_constant_buffers1)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DSSetConstantBuffers1", ds_set_constant_buffers1)),
@@ -155,7 +155,7 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CSGetConstantBuffers1", cs_get_constant_buffers1)),
         Slot::Missing("ID3D11DeviceContext2::SwapDeviceContextState"),
         Slot::Missing("ID3D11DeviceContext2::ClearView"),
-        Slot::Missing("ID3D11DeviceContext2::DiscardView1"),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DiscardView1", discard_view1)),
         Slot::Missing("ID3D11DeviceContext2::UpdateTileMappings"),
         Slot::Missing("ID3D11DeviceContext2::CopyTileMappings"),
         Slot::Missing("ID3D11DeviceContext2::CopyTiles"),

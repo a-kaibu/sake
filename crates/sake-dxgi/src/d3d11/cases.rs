@@ -47,7 +47,7 @@ sake::cases! {
         TargetLayers = "枚か標本の数の違う描く先と深さ",
         TargetTwice = "同じ番を見る二つの描く先",
         TextureFlags = "測っていないテクスチャの旗",
-        UpdateTarget = "DEFAULT でない資源か、箱を渡した定数のバッファの更新",
+        UpdateTarget = "DEFAULT でないか、標本が二つ以上の資源の更新",
         VideoFormat = "画素の単位の無い形のテクスチャ",
         ViewportCount = "16 より多い描く範囲か切り抜き",
     }

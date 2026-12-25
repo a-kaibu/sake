@@ -260,6 +260,7 @@ mod saves {
         "2": "apcwait";
         "3": "x64fls" "x64locks";
         "4": "minimize";
+        "5": "headless";
     };
 
     /// ゲスト `name` の実行ファイルとデータだけのある記憶域のホスト。
