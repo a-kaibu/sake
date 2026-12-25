@@ -3,7 +3,7 @@
 use sake_save::Save;
 use std::rc::Rc;
 
-use sake_d3d9_core::d3d9::bits::{A1R5G5B5, A4R4G4B4, A8R8G8B8, DXT1, DXT2, DXT3, DXT4, DXT5, R5G6B5, X1R5G5B5, X4R4G4B4, X8R8G8B8, lock_part};
+use sake_d3d9_core::d3d9::bits::{A1R5G5B5, A8R8G8B8, R5G6B5, X1R5G5B5, X8R8G8B8, lock_part};
 use super::texture::Place;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
@@ -17,7 +17,7 @@ use sake_gdi32::surface::{Depth, Layout};
 use sake_gdi32::{Dib, Lent};
 use sake_raster::fixed3d::Format;
 use sake_raster::geom::Rect;
-use sake_raster::drawing::{Drawing, Mixing};
+use sake_raster::drawing::Drawing;
 use sake::win::state;
 pub(super) use sake_d3d9_core::d3d9::surface::Shape;
 

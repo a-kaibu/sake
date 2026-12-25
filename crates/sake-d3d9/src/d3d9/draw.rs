@@ -6,7 +6,7 @@ use sake::win::args::{ComObject, DataLength, Index, ValueType};
 use std::rc::Rc;
 
 use super::copy::texels;
-use super::image::{POOL_MANAGED, Shape, Spot};
+use super::image::{Extent, POOL_MANAGED, Shape, Spot};
 use super::state::{Key, set_value};
 use super::texture::{Form, Place, Texture};
 use super::update::refresh;
