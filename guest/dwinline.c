@@ -201,6 +201,23 @@ static void glued(void) {
         }
     }
 }
+/* 幅を超える単語の後の改行と、続く空白。 */
+static void hard_broken(void) {
+    static const WCHAR TEXT[] = {'a', 'b', '\n', ' ', 'c', 'd'};
+    static const DWORD WRAPPINGS[] = {0, 3, 4};
+    DWORD k;
+    for (k = 0; k < COUNT(WRAPPINGS); k++) {
+        void *format = gothic(0x41800000u), *layout = NULL;
+        SLOT(factory, 18, LAYOUTFN)(factory, TEXT, COUNT(TEXT), format, 0x41000000u, 0x43480000u, &layout);
+        release(format);
+        SLOT(layout, 5, WRAPFN)(layout, WRAPPINGS[k]);
+        add_field("hard wrapping ", WRAPPINGS[k]);
+        flush();
+        metrics_and_lines("hard", layout);
+        clusters("hard", layout);
+        release(layout);
+    }
+}
 /* 方法の失敗。 */
 static void failed(void) {
     DWORD i;
@@ -502,6 +519,7 @@ void entry(void) {
     wrapped();
     overflowing();
     glued();
+    hard_broken();
     failed();
     shared();
     trimmed();
