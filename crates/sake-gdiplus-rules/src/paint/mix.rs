@@ -6,9 +6,9 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake_gdiplus_rules::pixel::convert::{self, Way, joined, narrowed, narrowed_alpha, premultiplied, widened, widened_alpha, words};
-use sake_gdiplus_rules::pixel::format::PixelFormat;
-use sake_gdiplus_rules::pixel::palette::{Chooser, Palette};
+use crate::pixel::convert::{self, Way, joined, narrowed, narrowed_alpha, premultiplied, widened, widened_alpha, words};
+use crate::pixel::format::PixelFormat;
+use crate::pixel::palette::{Chooser, Palette};
 
 /// 16 ビットの色と不透明度の最大 (1.0)。
 const FULL: u16 = 8192;
@@ -16,7 +16,7 @@ const FULL: u16 = 8192;
 /// 描く先で混ぜる色の持ち方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) enum Deep {
+pub enum Deep {
     /// パレットの番号。
     Indexed,
     /// 16 ビットずつの色。
@@ -33,7 +33,8 @@ pub(super) enum Deep {
 /// - 後: 1 画素が 8 ビット以下なら番号、15 と 16 ビットなら粗い色、48 ビット以上なら 16 ビットずつ @kani(gdiplus_mixing_depths)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-pub(super) const fn deep(format: PixelFormat) -> Deep {
+#[must_use]
+pub const fn deep(format: PixelFormat) -> Deep {
     match format.bits() {
         1 | 4 | 8 => Deep::Indexed,
         16 => Deep::Coarse,
@@ -48,12 +49,14 @@ pub(super) const fn deep(format: PixelFormat) -> Deep {
 /// - 後: [`convert::turned`] が読む値。変換の無い並びなら `value` のまま @test(sake::guests gdipfill::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 画素の値はどの値でも
-pub(super) fn recast(from: PixelFormat, to: PixelFormat, value: u64) -> u64 {
+#[must_use]
+pub fn recast(from: PixelFormat, to: PixelFormat, value: u64) -> u64 {
     convert::turned(Way::Read, (from, &Palette::default()), to, value, |_| None).unwrap_or(value)
 }
 
 /// 32 ビットの色の値。
-pub(super) const fn low_word(value: u64) -> u32 {
+#[must_use]
+pub const fn low_word(value: u64) -> u32 {
     let [a, b, c, d, ..] = value.to_le_bytes();
     u32::from_le_bytes([a, b, c, d])
 }
@@ -115,7 +118,8 @@ fn laid_deep([b, g, r, a]: [u16; 4], [blue, green, red, alpha]: [u16; 4]) -> [u1
 /// - 後: 16 ビットずつに直して重ね、直し戻した画素。使わないバイトのある 32 ビットの色では、透明な色なら `value` のまま、他はそのバイトを不透明度とみなして重ねる @test(sake::guests gdipfill::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 色と画素の値はどの値でも
-pub(super) fn deep_over(format: PixelFormat, source: u32, value: u64) -> u64 {
+#[must_use]
+pub fn deep_over(format: PixelFormat, source: u32, value: u64) -> u64 {
     let color = words(recast(PixelFormat::Pargb32, PixelFormat::Pargb64, u64::from(source)));
     let [.., alpha] = color;
     let spare = format == PixelFormat::Rgb32;
@@ -134,7 +138,7 @@ pub(super) fn deep_over(format: PixelFormat, source: u32, value: u64) -> u64 {
 
 /// 一つの塗りの、画素ごとの重ね方。
 #[derive(Debug)]
-pub(super) struct Mixer<'a> {
+pub struct Mixer<'a> {
     /// 描く先の色の並び。
     format: PixelFormat,
     /// 光の強さに比例する値で混ぜるか。
@@ -149,7 +153,8 @@ pub(super) struct Mixer<'a> {
 
 impl<'a> Mixer<'a> {
     /// 並び `format` でパレットが `palette` の絵への重ね方。
-    pub(super) fn new(format: PixelFormat, gamma: bool, palette: &'a Palette) -> Mixer<'a> {
+    #[must_use]
+    pub fn new(format: PixelFormat, gamma: bool, palette: &'a Palette) -> Mixer<'a> {
         Mixer { format, gamma, palette, chooser: Chooser::new(palette, format), last: None }
     }
 
@@ -163,7 +168,7 @@ impl<'a> Mixer<'a> {
     ///
     /// 篩型で絞らない: 色と画素の値はどの値でも
     #[flux_rs::spec(fn(&mut Self, Option<u32>, u64) -> Option<u64>)]
-    pub(super) fn over(&mut self, source: Option<u32>, value: u64) -> Option<u64> {
+    pub fn over(&mut self, source: Option<u32>, value: u64) -> Option<u64> {
         let before = self.last;
         if let Some((key, answer)) = before
             && key == (source, value)
