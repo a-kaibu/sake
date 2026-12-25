@@ -30,7 +30,7 @@ use sake::win::{Pending, Reply, state};
 pub static LEAF: Leaf = Leaf {
     dll: Dll::User32,
     tables: super::TABLES,
-    entries: &[],
+    entries: &super::display::fullscreen::ENTRIES,
     reads: Some(Reads {
         settled: |loans, process, at, finished| super::curfile::settled(&mut enter(loans, process, at)?, finished.file, finished.outcome, finished.data),
         resumed: None,

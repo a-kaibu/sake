@@ -129,6 +129,7 @@ leaves! {
         Gdiplus = gdiplus: sake_gdiplus;
         Appcore = appcore: sake_services::appcore;
         Bcryptprimitives = bcryptprimitives: sake_advapi32::bcryptprimitives;
+        Userenv = userenv: sake_advapi32::userenv;
         Avrt = avrt: sake_media::avrt;
         Combase = combase: sake_services::combase;
         Comdlg32 = comdlg32: sake_display::comdlg32;
@@ -183,6 +184,8 @@ leaves! {
         Gdi32 = sake_gdi32;
         User32 = sake_user32;
         Sakeuser32 = sake_user32::host;
+        D3d10 = sake_dxgi::d3d10;
+        D3d101 = sake_dxgi::d3d10_1;
         D3d11 = sake_dxgi::d3d11;
         Dinput = sake_input::dinput;
         Xaudio2_8 = sake_media::xaudio2_8;

@@ -327,7 +327,7 @@ impl Windows {
         if self.core.threads.len() <= 1 {
             return self.exit_process(loans, env, thread, code);
         }
-        let mut pending = self.own.kernel32.fls.thread_ends(thread);
+        let mut pending = super::kernel32::fls::listed(self.own.kernel32.fls.thread_ends(thread));
         pending.extend(self.held_error_info(env, thread)?);
         if let Some(reply) = super::kernel32::fls::cleanups(pending, FlsDone::End(Ending::Thread(code))) {
             return Ok(reply);
@@ -380,7 +380,7 @@ impl Windows {
         if let Some(reply) = self.loader_enter(env, thread, LoaderResume::Entry)? {
             return Ok(reply);
         }
-        let pending = self.own.kernel32.fls.thread_ends(thread);
+        let pending = super::kernel32::fls::listed(self.own.kernel32.fls.thread_ends(thread));
         if pending.is_empty() && self.ends_quietly(loans, env, TlsReason::ProcessDetach)? {
             env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;
             return Ok(Reply::Ended);

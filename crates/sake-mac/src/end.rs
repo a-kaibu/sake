@@ -64,6 +64,55 @@ pub enum Case {
     MaximumProtection,
 }
 
+/// 記録に残す名前の、長い方を切った写し。
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Name {
+    bytes: [u8; 96],
+    length: usize,
+}
+
+impl Name {
+    /// `name` の写し。
+    ///
+    /// # 契約
+    /// - 後: 先頭の 96 バイトまで @test(a_missing_name_is_reported)
+    ///
+    /// 篩型で絞らない: どの長さの名前でも (長ければ切る)
+    #[must_use]
+    pub fn new(name: &[u8]) -> Name {
+        let mut bytes = [0; 96];
+        for (to, from) in bytes.iter_mut().zip(name) {
+            *to = *from;
+        }
+        Name { bytes, length: name.len().min(96) }
+    }
+}
+
+impl std::fmt::Debug for Name {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(out, "{:?}", String::from_utf8_lossy(self.bytes.get(..self.length).unwrap_or_default()))
+    }
+}
+
+/// 動的リンクで扱わないもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Linkage {
+    /// 表が読めない形。
+    Table(sake_macho::Unlinkable),
+    /// libSystem でないライブラリ。
+    Library(Name),
+    /// 自前の libSystem に無い名前。
+    Symbol(Name),
+    /// ライブラリでない所から探す名前。
+    Source(Name),
+    /// ファイルがスタックの大きさを決めている。
+    StackSize,
+    /// 自前の libSystem を置く番地を、実行ファイルが使っている。
+    Occupied,
+    /// 番地を書く所が書けない。
+    Unwritable,
+}
+
 /// このランタイムの対応範囲に無いもの。ゲストの誤りではない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unsupported {
@@ -75,8 +124,10 @@ pub enum Unsupported {
     Use(u32, Case),
     /// 利用者の割り込みの口 (0x80 から 0x83)。
     Interrupt(u8),
-    /// 動的リンカで始まる実行ファイル。
+    /// `LC_UNIXTHREAD` で始まるのに動的リンカを先に始める実行ファイル。
     Linker,
+    /// 動的リンクの、自前の動的リンカが扱わないもの。
+    Linking(Linkage),
     /// スタックの場所に範囲を持つ実行ファイル。
     StackTaken,
 }

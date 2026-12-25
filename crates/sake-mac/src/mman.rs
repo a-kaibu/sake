@@ -14,7 +14,7 @@ use sake_process::areas::{Area, Areas, Kind, lowest_gap};
 use sake_process::demand::Demand;
 use sake_process::space::{PAGE_BYTES, Space, granting, page_down};
 
-use crate::end::{Case, End, Signal, Unsupported};
+use crate::end::{Case, End, Linkage, Signal, Unsupported};
 use self::request::SEARCH_LOWEST;
 use crate::shares::{Shares, Touching, unused};
 use crate::stack::Taken;
@@ -203,6 +203,27 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// 触れるまで内容を置かないメモリとして見る。
     const fn demand<'a, S: Store>(&'a mut self, files: &'a mut Files<S>) -> Demand<'a, R, Touching<'a, S>> {
         Demand { space: self.space.again(), areas: &mut self.layout.areas, grow: Touching { shares: &mut self.layout.shares, files } }
+    }
+
+    /// 自前の libSystem を置く: `at` から一枚のコードの頁 `code` と、次の一枚の 0 のデータの頁。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗と資源の上限なら `End`、実行ファイルの範囲に掛かれば対応範囲の外
+    /// - 後: 読んで実行できるコードの頁と、読み書きできるデータの頁 @test(a_dynamic_command_calls_libsystem)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 始める前なので、実行は終わる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (重なれば止まる)
+    pub fn library(&mut self, at: u64, code: &[u8]) -> Result<(), End> {
+        let data = at.saturating_add(PAGE_BYTES);
+        let end = data.saturating_add(PAGE_BYTES);
+        if self.layout.areas.overlaps(at, end) {
+            return Err(End::Unsupported(Unsupported::Linking(Linkage::Occupied)));
+        }
+        self.space.place(at, data, Prot::READ_EXECUTE, code)?.map_err(Abort::Limit)?;
+        self.layout.areas.insert(Area { start: at, end: data, prot: Prot::READ_EXECUTE, kind: Kind::Object(0) });
+        self.layout.areas.insert(Area { start: data, end, prot: Prot::READ_WRITE, kind: Kind::Object(0) });
+        Ok(())
     }
 
     /// 失敗したアクセスを、できるなら許されるようにする。許されなければ終わらせるシグナル。

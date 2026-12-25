@@ -8,7 +8,7 @@ use crate::view::Role;
 /// 全ての形。
 fn shapes() -> Vec<Shape> {
     let mut all = vec![
-        Shape::Factory, Shape::Factory1, Shape::Adapter, Shape::Output, Shape::SwapChain, Shape::Device, Shape::Context, Shape::Buffer, Shape::Line,
+        Shape::Factory, Shape::Factory1, Shape::Adapter, Shape::Output, Shape::SwapChain, Shape::Device { ten: false, multithread: false }, Shape::Device { ten: true, multithread: true }, Shape::Context { multithread: false }, Shape::Context { multithread: true }, Shape::Buffer, Shape::Line,
         Shape::Lines, Shape::Plane, Shape::Planes, Shape::Volume, Shape::Query { predicate: false }, Shape::Query { predicate: true }, Shape::Layout,
     ];
     all.extend([Role::Shader, Role::Target, Role::Depth, Role::Unordered].map(Shape::View));
@@ -18,7 +18,8 @@ fn shapes() -> Vec<Shape> {
 }
 
 /// 派生のインターフェイスと、その元。
-const BASES: [(Iid, Iid); 48] = [
+const BASES: [(Iid, Iid); 49] = [
+    (Iid::Device10_1, Iid::Device10),
     (Iid::DxgiDeviceSubObject, Iid::DxgiObject),
     (Iid::DxgiFactory, Iid::DxgiObject),
     (Iid::DxgiFactory1, Iid::DxgiFactory),
@@ -104,4 +105,15 @@ fn a_predicate_answers_the_later_query_apart() {
     let answers = |predicate| [Iid::Query, Iid::Query1].map(|iid| Shape::Query { predicate }.answer(iid));
     assert_eq!(answers(false), [Some(Face::Main); 2]);
     assert_eq!(answers(true), [Some(Face::Main), Some(Face::Query1)]);
+}
+
+/// ID3D10Device は D3D10 の装置だけが、ID3D10Multithread は守りのある装置と文脈だけが答える。
+#[test]
+fn only_their_devices_answer_the_direct3d_10_interfaces() {
+    for shape in shapes() {
+        let ten = matches!(shape, Shape::Device { ten: true, .. });
+        let guarded = matches!(shape, Shape::Device { multithread: true, .. } | Shape::Context { multithread: true });
+        assert_eq!(shape.answer(Iid::Device10) == Some(Face::Device10), ten, "{shape:?}");
+        assert_eq!(shape.answer(Iid::Multithread) == Some(Face::Multithread), guarded, "{shape:?}");
+    }
 }
