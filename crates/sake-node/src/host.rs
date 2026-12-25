@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
 use sake::text::Wtf8;
-use sake::host::{await_settled, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{await_settled, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 use sake::host::bench::Driver;
 use sake::host::scenes::Scenes;
@@ -20,6 +20,26 @@ pub struct JsHost {
     finished: VecDeque<Finished>,
     runs: Runs,
     device: Device,
+    clock: Shifted,
+}
+
+/// JavaScript の単調な時計の `since` に時刻 `from` を指し、そこから同じ速さで進む時計。初めは JavaScript の時計そのもの。
+#[derive(Clone, Copy, Debug, Default)]
+struct Shifted {
+    since: u64,
+    from: u64,
+}
+
+impl Shifted {
+    /// 今の時刻。
+    fn now(self) -> Instant {
+        Instant::from_nanos(imports::now().saturating_sub(self.since).saturating_add(self.from))
+    }
+
+    /// 時刻 `at` まで眠る。
+    fn sleep_until(self, at: Instant) {
+        imports::sleep_until(at.nanos().saturating_sub(self.from).saturating_add(self.since));
+    }
 }
 
 /// 入力の機器。
@@ -140,11 +160,11 @@ impl JsHost {
     /// 今の時刻。
     ///
     /// # 契約
-    /// - 後: 場面の台本なら仮想の時刻、他は JavaScript の単調な時計 @test(a_scene_program_on_node_reports_the_same_as_the_native_host)
+    /// - 後: 場面の台本なら仮想の時刻、他は JavaScript の単調な時計 (続きの実行なら、保存した時刻から進む) @test(a_scene_program_on_node_reports_the_same_as_the_native_host)
     fn time(&self) -> Instant {
         match &self.device {
             Device::Scenes(_, time) => time.now(),
-            Device::Absent | Device::Bench(_) => Instant::from_nanos(imports::now()),
+            Device::Absent | Device::Bench(_) => self.clock.now(),
         }
     }
 
@@ -253,7 +273,7 @@ impl Clock for JsHost {
     fn sleep_until(&mut self, at: Instant) {
         match &mut self.device {
             Device::Scenes(_, time) => *time = time.slept(at),
-            Device::Absent | Device::Bench(_) => imports::sleep_until(at.nanos()),
+            Device::Absent | Device::Bench(_) => self.clock.sleep_until(at),
         }
     }
 
@@ -315,7 +335,7 @@ impl Console for JsHost {
         if matches!(stream, Stream::Out)
             && let Device::Bench(bench) = &mut self.device
         {
-            bench.write(Instant::from_nanos(imports::now()), bytes);
+            bench.write(self.clock.now(), bytes);
         }
         let number = match stream {
             Stream::Out => 0,
@@ -336,6 +356,19 @@ impl Control for JsHost {
             Device::Scenes(scenes, _) => scenes.ended(),
             Device::Absent => false,
         }
+    }
+}
+
+impl Resume for JsHost {
+    /// # 契約
+    /// - 後: 時計は `at` から進み (場面の台本の仮想の時計なら `at` を指し)、識別は `after` より大きい @test(a_run_saved_on_node_goes_on_in_another_process)
+    /// - 変える: self
+    fn resume(&mut self, after: InstanceId, at: Instant) -> InstanceId {
+        match &mut self.device {
+            Device::Scenes(_, time) => *time = VirtualTime::ZERO.slept(at),
+            Device::Absent | Device::Bench(_) => self.clock = Shifted { since: imports::now(), from: at.nanos() },
+        }
+        self.runs.after(after)
     }
 }
 

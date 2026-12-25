@@ -655,6 +655,20 @@ export class Sake {
     return result;
   }
 
+  // 実行ファイル `exe` を `at` 個の命令まで実行し、そこの実行の全体の保存 (Buffer) を返す。指定は run と同じ。保存する前に終われば投げる。
+  save(exe, at, { translate = true, stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932 } = {}) {
+    this.bytes(this.exports.sake_input(exe.length), exe.length).set(exe);
+    this.resetRunMetrics();
+    const status = this.exports.sake_save(translate ? 1 : 0, stepLimit, speakers === "none" ? 1 : 0, codepage, at) >>> 0;
+    if (status !== 0) throw new Error(this.output());
+    return Buffer.from(this.bytes(this.exports.sake_output(), this.exports.sake_output_len()));
+  }
+
+  // 保存 `saved` の続きを終わるまで実行する。結果は run と同じ。
+  resume(saved, { translate = true } = {}) {
+    return this.measure(saved, () => this.exports.sake_open(translate ? 1 : 0));
+  }
+
   // Mac の実行ファイル `exe` (静的リンクの x86-64) を、`args` (実行ファイルの道から始まる引数の文字列) で実行する。
   // `translate` なら翻訳したブロックを V8 で動かす (`eager` なら、初めて実行するときから全てを訳す)。
   runMac(exe, args, options = {}) {
