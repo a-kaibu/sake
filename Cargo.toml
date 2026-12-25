@@ -97,6 +97,7 @@ sake-user32 = { path = "crates/sake-user32" }
 sake-user32-core = { path = "crates/sake-user32-core" }
 sake-variant = { path = "crates/sake-variant" }
 sake-vector = { path = "crates/sake-vector" }
+sake-version-core = { path = "crates/sake-version-core" }
 sake-wasm = { path = "crates/sake-wasm" }
 sake-wasmi = { path = "crates/sake-wasmi" }
 sake-win16 = { path = "crates/sake-win16" }
