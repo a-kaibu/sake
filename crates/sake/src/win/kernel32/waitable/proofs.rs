@@ -8,7 +8,7 @@ use kome::SignalMode;
 use super::{Grid, Negative, Recipe, cancel_reply, cycle_period, due_nanos, flagged, other_kind};
 use crate::win::api::TRUE;
 use crate::win::error::WinError;
-use crate::win::winmm::timer::{TICK_PHASE_NANOS, expiry_nanos};
+use crate::win::ticks::{TICK_PHASE_NANOS, expiry_nanos};
 
 /// 負の期限は今からの 100 ナノ秒の数、0 以上の期限は壁時計からの残り (過ぎていれば 0) で、溢れれば飽和する。
 #[kani::proof]

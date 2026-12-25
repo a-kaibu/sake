@@ -19,7 +19,7 @@ use crate::text::Wide;
 use crate::win::kernel32::folders::{Chars, read_text};
 use crate::win::kernel32::lookup::ansi;
 use crate::win::kernel32::path::{BACKSLASH, PathError, resolve_wide, separator, terminated};
-use crate::win::winmm::timer::tick_count_millis;
+use crate::win::ticks::tick_count_millis;
 use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;

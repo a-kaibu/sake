@@ -83,8 +83,8 @@ impl Windows {
     /// - 後: 開いている装置のハンドルと、その装置が鳴らすものを失って止まった回数 @test(the_device_counts_each_time_it_runs_dry)
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    pub(crate) fn sound_starved(&self) -> Vec<(u32, u64)> {
-        self.own.winmm.waves.iter().map(|(handle, wave)| (*handle, wave.device.starved())).collect()
+    pub(crate) fn sound_starved(&self, loans: &mut crate::win::leaf::Loans<'_>) -> Vec<(u32, u64)> {
+        self.core.leaves.hooks().filter_map(|hooks| hooks.starved).flat_map(|starved| starved(loans, self.core.process)).collect()
     }
 
     /// スレッド `thread` の最後のエラーコード。

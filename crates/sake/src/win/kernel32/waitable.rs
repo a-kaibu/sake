@@ -25,7 +25,7 @@ use crate::win::kernel32::mapping::SectionRights;
 use crate::win::kernel32::named::{self, Recipe, mode};
 use crate::win::kernel32::pipe;
 use crate::win::kernel32::rights::Kind;
-use crate::win::winmm::timer::expiry_nanos;
+use crate::win::ticks::expiry_nanos;
 use crate::win::{Reply, state};
 
 /// 待機可能タイマの関数。

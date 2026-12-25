@@ -1,6 +1,7 @@
 //! 本体と葉の DLL の関数の表を合わせた一覧 ([`sake_windows::SHELF`]) が、食い違わず、欠けないこと。
 
 use sake::pe::Symbol;
+use sake::win::IN_GUEST;
 use sake::win::api::{Api, Dll, MAX_ARGS, ORDINALS};
 use sake::win::leaf::Shelf;
 use sake_windows::SHELF;
@@ -51,5 +52,14 @@ fn every_wide_row_of_a_leaf_is_in_the_tables() {
         if let Some(dll) = Dll::named(module).filter(|&dll| Shelf::BASE.tables(dll).is_empty()) {
             assert!(SHELF.find(dll, name).is_some(), "{line}: 32 ビットの実装が無い");
         }
+    }
+}
+
+/// ゲストの中で動くどの関数も、互換層のその DLL の表には無い (二つの実装が食い違わない)。
+#[test]
+fn no_userland_function_is_in_the_tables() {
+    for (dll, name) in IN_GUEST {
+        assert!(!SHELF.tables(dll).is_empty(), "{dll:?} の表が無い");
+        assert!(SHELF.find(dll, name).is_none(), "{name} が互換層の {dll:?} の表にもある");
     }
 }

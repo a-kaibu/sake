@@ -70,10 +70,8 @@ pub enum Then {
     Methods(Box<crate::win::series::Methods>),
     /// 葉の DLL の続き ([`crate::win::leaf::call`])。
     Leaf(crate::win::leaf::Resume),
-    /// 音の出力装置の通知のスレッドの続き (次の通知か待ち)。
-    Wave,
-    /// マルチメディアの時計のスレッドの続き (次の手続きか待ち)。
-    Timer,
+    /// 葉の DLL の裏のスレッドの手続きの続き ([`crate::win::leaf::Hooks::serve`])。
+    Service,
     /// CreateWindowExA の続き。
     Create {
         /// 作っているウィンドウ。
@@ -104,8 +102,6 @@ pub enum Then {
     Stream(Box<crate::win::user32::derived::stream::Streaming>),
     /// DestroyPropertySheetPage が PSPCB_RELEASE を知らせた続き ([`crate::win::comctl32::sheet::released`])。値はページ。
     SheetPage(u32),
-    /// mmio の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::winmm::mmio::run::returned`])。
-    Mmio(Box<crate::win::winmm::mmio::run::Job>),
     /// 平らなスクロールバーの手続きが WM_NCCALCSIZE を元の手続きへ渡した続き ([`crate::win::comctl32::flat::size_returned`])。
     FlatSize(crate::win::comctl32::flat::Sizing),
     /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。

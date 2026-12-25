@@ -13,6 +13,7 @@ flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
 sake-gdiplus.workspace = true
+sake-winmm.workspace = true
 sake-advapi32.workspace = true
 sake-dwrite.workspace = true
 sake-d3d12.workspace = true

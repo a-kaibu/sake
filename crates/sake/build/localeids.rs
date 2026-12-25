@@ -16,8 +16,7 @@
 //!
 //! 表は実機の出力だけから作る。同じ番号の行があるか、表に無い地域を指すなら、ビルドを失敗させる。
 
-use sake_tablegen::{Lines, table};
-use crate::oem::word;
+use sake_tablegen::{Lines, table, hex};
 
 /// guest/localetab.golden の一行の欄。
 struct Row<'a> {
@@ -40,7 +39,7 @@ fn row(line: &str) -> Option<Row<'_>> {
     let (_, rest) = rest.split_once(" neutral [")?;
     let (own, rest) = rest.split_once("] ")?;
     let (back, same) = rest.split_once(' ')?;
-    Some(Row { id: word(id).ok()?, specific, own, back: word(back).ok()?, same: word(same).ok()? })
+    Some(Row { id: hex(id).ok()?, specific, own, back: hex(back).ok()?, same: hex(same).ok()? })
 }
 
 /// guest/localetab.golden から `NUMBERED` (番号の順の地域) を作る。
@@ -80,7 +79,7 @@ pub fn aliases(golden: &str, numbers: &str) -> Result<String, String> {
         let wrong = || format!("形の違う行: {line}");
         let (name, ids) = rest.split_once("] ").ok_or_else(wrong)?;
         let mut ids = ids.split(' ');
-        let (id, neutral) = (word(ids.next().ok_or_else(wrong)?)?, word(ids.next().ok_or_else(wrong)?)?);
+        let (id, neutral) = (hex(ids.next().ok_or_else(wrong)?)?, hex(ids.next().ok_or_else(wrong)?)?);
         let same = |known: &&str| known.replace('_', "-").eq_ignore_ascii_case(&name.replace('_', "-"));
         if !known.iter().any(same) {
             rows.push(format!("Alias {{ name: {name:?}, specific_id: {id:#06x}, id: {neutral:#06x} }}"));
@@ -98,7 +97,7 @@ pub fn oem_upper(golden: &str) -> Result<String, String> {
     let mut count = 0usize;
     for line in golden.lines().map(str::trim_end) {
         let Some((start, digits)) = line.strip_prefix("legal units=").and_then(|rest| rest.split_once(" oem=")) else { continue };
-        let start = word(start)?;
+        let start = hex(start)?;
         let bytes = digits.as_bytes().as_chunks::<2>();
         if bytes.0.len() != 16 || !bytes.1.is_empty() {
             return Err(format!("16 バイトでない行: {line}"));

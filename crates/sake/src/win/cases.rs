@@ -14,7 +14,6 @@ pub use super::user32::cases::User32Case;
 pub use super::user32::input::cases::InputCase;
 pub use super::user32::clipboard::cases::ClipboardCase;
 pub use super::gdi32::cases::Gdi32Case;
-pub use super::winmm::cases::WinmmCase;
 pub use super::ole32::cases::Ole32Case;
 pub use super::oleaut32::cases::Oleaut32Case;
 pub use super::crt::cases::CrtCase;

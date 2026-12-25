@@ -146,6 +146,9 @@ type Serve = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), ThreadId) -> Resul
 /// 終わったスレッドの物を返す。
 type ThreadEnded = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), ThreadId) -> Result<(), End>;
 
+/// 音の出力装置ごとの、止まった回数。
+type Starved = fn(&mut Loans<'_>, ProcessId) -> Vec<(u32, u64)>;
+
 /// [`super::Pending::Leaf`] で止めたスレッドの続き。
 #[derive(Clone, Copy, Debug)]
 pub struct Waits {
@@ -207,6 +210,8 @@ pub struct Hooks {
     pub serve: Option<Serve>,
     /// 動いているプロセスのスレッドが終わった。
     pub thread_ended: Option<ThreadEnded>,
+    /// 開いている音の出力装置ごとの、止まった回数 (装置のハンドル、回数)。
+    pub starved: Option<Starved>,
     /// 実行かプロセスが終わるので、ホストの資源を返す。
     pub release_host: Option<fn(&mut Loans<'_>, ProcessId, &mut Env<'_>)>,
     /// 止めたスレッドの続き。
@@ -217,7 +222,7 @@ pub struct Hooks {
 
 impl Hooks {
     /// 何も受けない。
-    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, thread_ended: None, release_host: None, waits: None, departing: None };
+    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, thread_ended: None, starved: None, release_host: None, waits: None, departing: None };
 }
 
 /// 本体の処理の関数が葉の DLL に頼む口。頼めるのは、葉の DLL が定め ([`Leaf`]) に載せたことだけで、状態には触れられない。
@@ -282,11 +287,16 @@ pub struct Finished<'a> {
 /// 読み終えた後の答えを決める関数。
 type Settled = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), At, Finished<'_>) -> Result<Answered, End>;
 
+/// 待ちが解けた後の続き。`None` なら [`Reads::settled`] の決めた答えを返す。
+type Resumed = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), At, IoId) -> Result<Option<Reply>, End>;
+
 /// [`super::Whole::Leaf`] で出した読み込みの続き。
 #[derive(Clone, Copy, Debug)]
 pub struct Reads {
     /// 読み終えた後の答えを決める。
     pub settled: Settled,
+    /// 待ちが解けた後も処理を続ける DLL の続き。
+    pub resumed: Option<Resumed>,
     /// 待っていたスレッドが終わった読み込みを忘れる。
     pub forget: fn(&mut Loans<'_>, ProcessId, IoId) -> Result<(), End>,
 }

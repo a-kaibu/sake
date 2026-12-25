@@ -116,6 +116,14 @@ pub fn hex(text: &str) -> Result<u32, String> {
     u32::from_str_radix(digits, 16).map_err(|error| format!("{text}: {error}"))
 }
 
+/// 行の `name=` の後の、`,` で区切った語。
+pub fn words(line: &str, name: &str) -> Result<Vec<u32>, String> {
+    let start = line.find(&format!(" {name}=")).ok_or_else(|| format!("{name}= が無い: {line}"))?;
+    let rest = line.get(start.saturating_add(name.len()).saturating_add(2)..).unwrap_or("");
+    let value = rest.split(' ').next().unwrap_or("");
+    value.split(',').map(hex).collect()
+}
+
 /// 測った出力の数 `text`。
 pub fn number<T: std::str::FromStr>(text: &str) -> Result<T, String> {
     text.parse().map_err(|_| format!("数でない: {text}"))

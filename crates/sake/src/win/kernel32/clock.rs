@@ -15,7 +15,7 @@ use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::error::WinError;
 use crate::win::Reply;
 use crate::end::End;
-use crate::win::winmm::timer::{TICK_PHASE_NANOS, tick_count_millis};
+use crate::win::ticks::{TICK_PHASE_NANOS, tick_count_millis};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use kome::Instant;

@@ -44,6 +44,7 @@ sake::win::leaf::leaf!(Quartz, Quartz, reads READS, hooks Hooks { waits: Some(WA
 /// 音楽のファイルの読み込みの続き。
 const READS: Reads = Reads {
     settled: |loans, process, at, finished| music::settled(&mut enter(loans, process, at)?, finished),
+    resumed: None,
     forget: |loans, process, io| {
         borrowed(loans, process)?.forget_read(io);
         Ok(())

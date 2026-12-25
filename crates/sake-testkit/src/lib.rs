@@ -11,8 +11,10 @@ pub mod synth;
 pub mod vtable;
 pub mod x64;
 mod fonts;
+mod threads;
 
 pub use self::fonts::{machine_font, machine_fonts};
+pub use self::threads::some_threads;
 
 /// 縦断シナリオのゲストが C:\data.txt として読む内容。
 pub const HEADLESS_DATA: &[u8] = include_bytes!("../../../guest/data.txt");

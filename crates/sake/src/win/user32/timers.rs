@@ -5,7 +5,7 @@ use core::num::NonZeroU64;
 
 use kome::{Instant, ThreadId};
 
-use crate::win::winmm::timer::interrupt_at_or_after;
+use crate::win::ticks::interrupt_at_or_after;
 use super::{Filter, Message, TickCount, User, WM_TIMER};
 
 /// タイマの最も短い周期 (USER_TIMER_MINIMUM、ミリ秒)。

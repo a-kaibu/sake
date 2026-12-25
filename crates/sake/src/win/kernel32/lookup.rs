@@ -226,7 +226,7 @@ fn locate(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, places: Option<&[u
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (道筋を作るだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &[u8]) -> Result<Result<Vec<u8>, WinError>, End>)]
-pub(in crate::win) fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &[u8]) -> Result<Result<Vec<u8>, WinError>, End> {
+pub fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &[u8]) -> Result<Result<Vec<u8>, WinError>, End> {
     if name.is_empty() {
         return Ok(Err(WinError::INVALID_PARAMETER));
     }

@@ -568,3 +568,11 @@ pub fn matches(pattern: &Wtf8, name: &Wtf8) -> bool {
 pub fn ntfs_order(name: &Wtf8) -> Vec<u16> {
     name.to_units().into_iter().map(crate::host::fold_unit).collect()
 }
+
+impl crate::win::Windows {
+    /// 今のディレクトリ (相対の名前の始まる所)。
+    #[must_use]
+    pub const fn current_dir(&self) -> &HostPath {
+        &self.own.kernel32.current_dir
+    }
+}

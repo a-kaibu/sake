@@ -154,7 +154,8 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             return;
         }
         let now_ns = self.kernel.now().nanos();
-        for (stream, count) in win.sound_starved() {
+        let starved = win.sound_starved(&mut self.lent_env().1);
+        for (stream, count) in starved {
             let seen = self.observed.starved.insert(stream, count).unwrap_or(0);
             for _ in seen..count {
                 self.observed.starved_total = self.observed.starved_total.saturating_add(1);

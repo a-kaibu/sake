@@ -456,7 +456,5 @@ const fn last_error_at(teb: Va) -> Va {
 /// 試験のための、一つのプロセスの互いに違うスレッド。
 #[cfg(test)]
 pub(in crate::win) fn some_threads<const N: usize>() -> [ThreadId; N] {
-    let mut kernel = kome::Kernel::new(crate::host::Runs::default().next(), kome::Limits::DEFAULT).unwrap().0;
-    let process = kernel.create_process(kome::AddrWidth::Bits32, kome::PageSize::new(4096).unwrap()).unwrap().0;
-    [(); N].map(|()| kernel.create_thread(process, kome::Start::Ready).unwrap().0)
+    sake_testkit::some_threads().unwrap()
 }

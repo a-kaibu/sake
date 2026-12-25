@@ -59,7 +59,8 @@ mod tls;
 pub use self::tls::{MAX_TLS_CALLBACKS, TlsReason};
 pub mod user32;
 mod userland;
-pub mod winmm;
+pub use self::userland::IN_GUEST;
+pub mod ticks;
 pub(crate) mod win16;
 mod win64;
 mod word;
@@ -237,6 +238,8 @@ pub struct Core {
     pub(in crate::win) image_handlers: crate::pe::Handlers,
     /// 既定の ANSI コードページ。
     pub code_page: crate::run::CodePage,
+    /// ゲストから見える音の出力装置。
+    pub speakers: crate::run::Speakers,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
     pub(in crate::win) tls: Option<crate::pe::Tls>,
     /// 実行ファイルと同じ所の DLL の中身。
@@ -244,7 +247,7 @@ pub struct Core {
     /// 読み込んだ DLL (初期化の順)。
     pub(in crate::win) modules: Vec<modules::Module>,
     /// 時計の分解能の要求 (待ちが解ける割り込みの間隔を決める)。
-    pub(in crate::win) periods: winmm::timer::Periods,
+    pub(in crate::win) periods: ticks::Periods,
     /// スレッド環境に時計の値を最後に置いたスレッドと、その時刻 ([`Windows::show_clock`])。
     pub(in crate::win) clock_shown: Option<(ThreadId, kome::Instant)>,
     /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。
@@ -294,12 +297,12 @@ impl Windows {
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack().ok_or(End::Limit(kome::Resource::BackingBytes))?, options.code_page, (libraries, leaves), Rights::default()),
-            own: dlls::Own { winmm: winmm::Winmm::new(options.speakers), ..dlls::Own::default() },
+            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack().ok_or(End::Limit(kome::Resource::BackingBytes))?, (options.code_page, options.speakers), (libraries, leaves), Rights::default()),
+            own: dlls::Own::default(),
             shared: dlls::Shared { user32: user32::User::new(options.screen), ..dlls::Shared::default() },
             win16: win16::Win16::default(),
             win64: win64::Win64::default(),
-            procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), options.speakers),
+            procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE)),
         };
         win.shared.gdi32.system = gdi32::text::system::load(program.fonts)?;
         win.shared.gdi32.rasters = gdi32::text::raster::Rasters::load(program.fonts, options.code_page)?;

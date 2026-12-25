@@ -32,6 +32,7 @@ sake::win::leaf::leaf!(Version, Version, beside Shell32, reads READS);
 /// ファイルの読み込みの続き。
 const READS: Reads = Reads {
     settled: |loans, process, at, finished| otherfile::settled(&mut enter(loans, process, at)?, finished),
+    resumed: None,
     forget: |loans, process, io| {
         let (version, _) = Version::lend(loans, process).ok_or(state("version の状態"))?;
         version.reads.remove(&io);

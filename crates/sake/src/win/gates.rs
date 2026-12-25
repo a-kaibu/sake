@@ -1,7 +1,7 @@
 //! 境界の入口: import と、互換層がゲストに渡す入口のアドレス。
 
-use super::{GATE_FIRST, GATE_LAST, GATE_SLOT, Windows, api, kernel32, win16, win64};
-use super::api::Api;
+use super::{GATE_FIRST, GATE_LAST, GATE_SLOT, Windows, api, kernel32, state, win16, win64};
+use super::api::{Api, Dll};
 use crate::end::{End, Unsupported};
 use crate::pe::{Import, Symbol};
 
@@ -12,9 +12,9 @@ pub(super) enum GateTarget {
     ThreadReturn,
     /// 手続きの呼び出し ([`super::callback`]) からの復帰。
     CallbackReturn,
-    /// 音の出力装置の通知のスレッドの入口 ([`super::winmm::api::service`])。
+    /// 音の出力装置の通知のスレッドの入口 ([`super::leaf::Hooks::serve`])。
     WaveService,
-    /// マルチメディアの時計のスレッドの入口 ([`super::winmm::timer::service`])。
+    /// マルチメディアの時計のスレッドの入口 ([`super::leaf::Hooks::serve`])。
     TimerService,
     /// DLL の初期化の関数と TLS の関数を呼んでから開始関数へ移る、スレッドの入口。
     Attach,
@@ -23,7 +23,12 @@ pub(super) enum GateTarget {
     /// 実装している COM の方法 (インターフェイスと、仮想関数の表の位置)。
     Method(&'static super::ole32::com::Interface, usize),
     /// 実装していない関数。
-    Missing { module: String, symbol: String },
+    Missing {
+        /// 関数の属する DLL。
+        module: String,
+        /// 名前か序数。
+        symbol: String,
+    },
     /// 例外ハンドラか未処理の例外の関数からの復帰 ([`super::kernel32::seh`])。
     ExceptionReturn,
     /// 例外のハンドラを呼ぶ間に積む入れ子の登録のハンドラ。
@@ -118,6 +123,37 @@ impl Windows {
         }
         self.core.gates.push(target);
         gate_at(self.core.gates.len().checked_sub(1)?)
+    }
+
+    /// マルチメディアの時計のスレッドの入口のアドレス。
+    ///
+    /// # 契約
+    /// - 拒む: 入口が尽きたら `Unsupported`
+    /// - 後: 時計の入口 (初めてなら作る) @test(sake::guests mmtimer::the_default_host_matches_windows)
+    /// - 変える: self
+    pub fn timer_service_gate(&mut self) -> Result<u32, End> {
+        self.gate_address(GateTarget::TimerService).ok_or(End::Unsupported(Unsupported::TooManyImports))
+    }
+
+    /// DLL `dll` の関数 `name` の、ゲストから呼べる入口のアドレス。
+    ///
+    /// # 契約
+    /// - 拒む: 実装していない関数か、入口が尽きたら `End`
+    /// - 後: 関数の入口 (初めてなら作る) @test(sake::guests mmiofile::the_default_host_matches_windows)
+    /// - 変える: self
+    pub fn api_gate(&mut self, dll: Dll, name: &str) -> Result<u32, End> {
+        let api = self.core.leaves.find(dll, name).ok_or(state("入口を求めた関数が無い"))?;
+        self.gate_address(GateTarget::Api(api)).ok_or(End::Unsupported(Unsupported::TooManyImports))
+    }
+
+    /// 実装していない関数 `symbol` (DLL `module` の) の入口のアドレス。ゲストが呼べば、その名前で止まる。
+    ///
+    /// # 契約
+    /// - 拒む: 入口が尽きたら `Unsupported`
+    /// - 後: 名前の入口 (初めてなら作る) @test(sake::guests mmioproc::the_default_host_matches_windows)
+    /// - 変える: self
+    pub fn missing_gate(&mut self, module: &str, symbol: &str) -> Result<u32, End> {
+        self.gate_address(GateTarget::Missing { module: module.to_owned(), symbol: symbol.to_owned() }).ok_or(End::Unsupported(Unsupported::TooManyImports))
     }
 
     /// 通知のスレッドの入口のアドレス (境界の入口 2)。

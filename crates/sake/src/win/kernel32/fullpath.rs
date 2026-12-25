@@ -192,7 +192,8 @@ fn raised_port(name: &[u16]) -> bool {
 /// - 後: 上の規則で畳んだ名前と、最後の部分の始まり @test(sake::guests fullname::the_default_host_matches_windows) @test(sake::guests fullpathw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、どの長さでも
-pub(in crate::win) fn full_units(name: &[u16], current: &HostPath) -> Option<Full<u16>> {
+#[must_use]
+pub fn full_units(name: &[u16], current: &HostPath) -> Option<Full<u16>> {
     if name.iter().all(|&unit| unit == SPACE) {
         return None;
     }

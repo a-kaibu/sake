@@ -37,7 +37,8 @@ const DEFAULT_IME: u32 = 0x0001_0003;
 /// - 後: クライアントの幅と高さ @test(sake::guests mcivideo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (読むだけ)
-pub(in crate::win) fn client_size(user: &User, target: Hwnd) -> Option<(u32, u32)> {
+#[must_use]
+pub fn client_size(user: &User, target: Hwnd) -> Option<(u32, u32)> {
     user.window(target.0).map(|window| window.client.size())
 }
 
@@ -48,7 +49,7 @@ pub(in crate::win) fn client_size(user: &User, target: Hwnd) -> Option<(u32, u32
 /// - 後: `target` の子の並びの終わりに、見える様式のウィンドウが一つ増え、メッセージは送られない @test(sake::guests mcivideo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスを登録した後で番号が尽きる
-pub(in crate::win) fn open(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, target: Hwnd) -> Result<Hwnd, End> {
+pub fn open(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, target: Hwnd) -> Result<Hwnd, End> {
     let area = ctx.dll().window(target.0).ok_or(state("映す先のウィンドウが無い"))?.client;
     let shape = Shape {
         class: SystemClass::Screen, style: STYLE, ex_style: 0, window: area, client: area, text: crate::text::Wide::default(),
@@ -66,7 +67,7 @@ pub(in crate::win) fn open(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, target:
 /// - 後: 画面に見えていれば、いちばん上の親の面の中のウィンドウの所が絵の画素 (絵の大きさはウィンドウのクライアントの大きさ) で、ホストへ見せた。見えなければ何もしない @test(sake::guests mcivideo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を伸ばした後で、親が無いと分かる (内部の不変条件の違反)
-pub(in crate::win) fn show(ctx: &mut Ctx<'_, '_, User>, screen: Hwnd, picture: &Rc<Frame>) -> Result<(), End> {
+pub fn show(ctx: &mut Ctx<'_, '_, User>, screen: Hwnd, picture: &Rc<Frame>) -> Result<(), End> {
     let (user, _, env) = ctx.parts();
     if user.window(screen.0).is_none() {
         return Err(state("映すウィンドウが無い"));
@@ -149,7 +150,7 @@ fn succeed(ctx: &mut Ctx<'_, '_, User>, mut steps: Vec<Step>) -> Result<Reply, E
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
-pub(in crate::win) fn hide_target(ctx: &mut Ctx<'_, '_, User>, target: Hwnd) -> Result<Reply, End> {
+pub fn hide_target(ctx: &mut Ctx<'_, '_, User>, target: Hwnd) -> Result<Reply, End> {
     let Standing { parent, open, visible, spot } = standing(ctx, target)?;
     let mut steps = Vec::new();
     if visible {
@@ -170,7 +171,7 @@ pub(in crate::win) fn hide_target(ctx: &mut Ctx<'_, '_, User>, target: Hwnd) -> 
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
-pub(in crate::win) fn show_target(ctx: &mut Ctx<'_, '_, User>, target: Hwnd) -> Result<Reply, End> {
+pub fn show_target(ctx: &mut Ctx<'_, '_, User>, target: Hwnd) -> Result<Reply, End> {
     let Standing { parent, open, visible, spot } = standing(ctx, target)?;
     in_shown_parent(open)?;
     let steps = if visible { Vec::new() } else { child::reveal_steps(target, parent, spot, Drawing::Now) };
@@ -188,7 +189,7 @@ pub(in crate::win) fn show_target(ctx: &mut Ctx<'_, '_, User>, target: Hwnd) -> 
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd) -> Result<Reply, End>)]
-pub(in crate::win) fn close(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, screen: Hwnd) -> Result<Reply, End> {
+pub fn close(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, screen: Hwnd) -> Result<Reply, End> {
     let Standing { parent, open, visible, spot } = standing(ctx, target)?;
     let (desktop, thread) = (&ctx.dll().desktop, ctx.thread());
     let focused = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd()) == Some(parent);

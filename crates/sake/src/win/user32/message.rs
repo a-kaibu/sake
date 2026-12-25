@@ -19,7 +19,7 @@ impl TickCount {
     /// 篩型で絞らない: 時刻はどの値でも (時計の格子へ切り捨てるだけ)
     #[must_use]
     pub const fn at(now: Instant) -> TickCount {
-        let [b0, b1, b2, b3, ..] = crate::win::winmm::timer::tick_count_millis(now).to_le_bytes();
+        let [b0, b1, b2, b3, ..] = crate::win::ticks::tick_count_millis(now).to_le_bytes();
         TickCount(u32::from_le_bytes([b0, b1, b2, b3]))
     }
 

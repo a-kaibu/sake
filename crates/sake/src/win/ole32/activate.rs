@@ -53,8 +53,6 @@ pub(in crate::win) enum Class {
     WebBrowser,
     /// CLSID_WbemLocator {4590F811-1D3A-11D0-891F-00AA004B2E24}。
     WbemLocator,
-    /// CLSID_MMDeviceEnumerator {BCDE0395-E52F-467C-8E3D-C4579291692E}。
-    MMDeviceEnumerator,
     /// CLSID_TaskbarList {56FDF344-FD6D-11D0-958A-006097C9A090}。
     TaskbarList,
     /// quartz.dll のクラス。
@@ -87,8 +85,6 @@ impl QuartzClass {
 
 /// CLSID_WbemLocator の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
 const CLSID_WBEM_LOCATOR: [u8; 16] = guid(0x4590_F811, 0x1D3A, 0x11D0, [0x89, 0x1F, 0x00, 0xAA, 0x00, 0x4B, 0x2E, 0x24]);
-/// CLSID_MMDeviceEnumerator の 16 バイト。
-const CLSID_MM_DEVICE_ENUMERATOR: [u8; 16] = guid(0xBCDE_0395, 0xE52F, 0x467C, [0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E]);
 /// CLSID_FilterGraph の 16 バイト。
 const CLSID_FILTER_GRAPH: [u8; 16] = [0xB3, 0xEB, 0x36, 0xE4, 0x4F, 0x52, 0xCE, 0x11, 0x9F, 0x53, 0x00, 0x20, 0xAF, 0x0B, 0xA7, 0x70];
 /// CLSID_TaskbarList の 16 バイト。
@@ -108,7 +104,6 @@ impl Class {
         match *clsid {
             CLSID_WEB_BROWSER => Some(Class::WebBrowser),
             CLSID_WBEM_LOCATOR => Some(Class::WbemLocator),
-            CLSID_MM_DEVICE_ENUMERATOR => Some(Class::MMDeviceEnumerator),
             CLSID_FILTER_GRAPH => Some(Class::Quartz(QuartzClass::FilterGraph)),
             CLSID_MEMORY_ALLOCATOR => Some(Class::Quartz(QuartzClass::MemoryAllocator)),
             CLSID_TASKBAR_LIST => Some(Class::TaskbarList),
@@ -119,14 +114,13 @@ impl Class {
     /// サーバの DLL を載せる動作。
     ///
     /// # 契約
-    /// - 後: WbemLocator は [`Deed::WmiLocator`]、MMDeviceEnumerator は [`Deed::SoundEnumerator`]、フィルタグラフは [`Deed::GraphClass`]、標本の入れ物は [`Deed::Unmeasured`]、WebBrowser とタスクバーの一覧は (載る DLL を測っていないので) [`Deed::Unmeasured`] @test(sake::guests wicmods::the_default_host_matches_windows) @test(sake::guests commods::the_default_host_matches_windows) @test(sake::guests wmimods::the_default_host_matches_windows)
+    /// - 後: WbemLocator は [`Deed::WmiLocator`]、フィルタグラフは [`Deed::GraphClass`]、標本の入れ物は [`Deed::Unmeasured`]、WebBrowser とタスクバーの一覧は (載る DLL を測っていないので) [`Deed::Unmeasured`] @test(sake::guests wicmods::the_default_host_matches_windows) @test(sake::guests commods::the_default_host_matches_windows) @test(sake::guests wmimods::the_default_host_matches_windows)
     const fn deed(self) -> Deed {
         match self {
             Class::Quartz(QuartzClass::FilterGraph) => Deed::GraphClass,
             // 標本の入れ物だけか、WebBrowser の部品か、タスクバーの一覧を作ったときに読み込まれる DLL は測っていない。
             Class::Quartz(QuartzClass::MemoryAllocator) | Class::WebBrowser | Class::TaskbarList => Deed::Unmeasured,
             Class::WbemLocator => Deed::WmiLocator,
-            Class::MMDeviceEnumerator => Deed::SoundEnumerator,
         }
     }
 }
@@ -326,7 +320,6 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '
                         Found::Leaf(class) => requests.make(ctx, class, (API, wanted))?,
                         Found::Own(Class::WebBrowser) => return web_browser(ctx, iid.get(), out.get()),
                         Found::Own(Class::WbemLocator) => super::wmi::activate(ctx, API, wanted)?,
-                        Found::Own(Class::MMDeviceEnumerator) => super::needs::find_sound_endpoints(ctx, API, wanted)?,
                         Found::Own(Class::TaskbarList) => super::taskbar::activate(ctx, API, wanted)?,
                         // 答えも出力先も最後のエラーも、quartz.dll が書く。
                         Found::Own(Class::Quartz(quartz)) => {

@@ -23,7 +23,7 @@ pub(super) fn open(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) -> Resul
     }
     let rate = buffer.frequency();
     let avg = rate.saturating_mul(u32::from(buffer.wave.align));
-    let pcm = sake::win::winmm::device::Pcm::new(1, buffer.wave.channels, rate, avg, buffer.wave.align, buffer.wave.bits);
+    let pcm = sake_winmm::device::Pcm::new(1, buffer.wave.channels, rate, avg, buffer.wave.align, buffer.wave.bits);
     let format = pcm.ok().filter(|_| rate <= 200_000).ok_or(sake::win::api::unsupported(API, DsoundCase::UnplayablePcm))?.sound();
     env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(target), format }));
     buffer.output = Some(u64::from(start(buffer.pos, buffer.wave.align)));

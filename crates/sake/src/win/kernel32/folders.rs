@@ -289,7 +289,7 @@ pub fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static st
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<Wide, Reply>, End>)]
-pub(crate) fn read_name_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Result<Wide, Reply>, End> {
+pub fn read_name_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Result<Wide, Reply>, End> {
     if name == 0 {
         return Err(unsupported(api, Kernel32Case::NullName));
     }
