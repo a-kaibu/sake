@@ -427,6 +427,18 @@ fn inverted_region_branches_preserve_flags_faults_and_budgets() {
     }
 }
 
+/// 復帰先を確かめる領域を、キャリーを含む初期状態から全ての短い実行量で参照実行器と比べる。
+fn guarded_call_budgets(code: &[u8], count: u32) -> (Ram, sake_cpu::Cpu, Jit) {
+    let (ram, mut cpu) = program(code);
+    cpu.set_reg(Reg::Ecx, count);
+    cpu.set_reg(Reg::Eax, u32::MAX);
+    let mut translator = direct();
+    for budget in 0..=48 {
+        same_for(&mut translator, &ram, cpu, None, budget);
+    }
+    (ram, cpu, translator)
+}
+
 /// Direct call inside a loop. The callee can return normally, pop arguments, change the
 /// actual return address, or fault reading the stack. The continuation is only entered
 /// on its actual address and carries the flags written by the callee.
@@ -447,13 +459,7 @@ fn guarded_call_continuations_keep_actual_stack_faults_flags_and_budget() {
     for callee in [vec![0x83, 0xc0, 1, 0xc3], vec![0x83, 0xc0, 1, 0xc2, 4, 0], changed_return, fault_return, changed_code] {
         let mut code = prefix.to_vec();
         code.extend(callee);
-        let (ram, mut cpu) = program(&code);
-        cpu.set_reg(Reg::Ecx, 4);
-        cpu.set_reg(Reg::Eax, u32::MAX);
-        let mut translator = direct();
-        for budget in 0..=48 {
-            same_for(&mut translator, &ram, cpu, None, budget);
-        }
+        let (ram, cpu, _) = guarded_call_budgets(&code, 4);
         // The ordinary path keeps the inline return and the backward loop in one module.
         let mut translator = direct();
         same_for(&mut translator, &ram, cpu, None, 1);
@@ -484,4 +490,15 @@ fn a_matched_call_return_keeps_the_loop_in_one_region() {
     assert!(translator.block(CODE).unwrap().joined.contains(&CODE.wrapping_add(5)));
     assert!(translator.block(CODE.wrapping_add(5)).is_none());
     assert_eq!(translator.stats().translated, 2);
+}
+
+/// 継続先のもう一方の枝が既存領域の前方へ入る場合、末尾へ移さず従来の再開経路を保つ。
+#[test]
+fn a_continuation_with_a_forward_successor_keeps_its_existing_edge() {
+    // call +3; dec ecx; jnz entry; fall through directly to callee.
+    let code = [0xe8, 3, 0, 0, 0, 0x49, 0x75, 0xf8, 0x83, 0xc0, 1, 0xc3];
+    let (_, _, translator) = guarded_call_budgets(&code, 3);
+    let joined = &translator.block(CODE).unwrap().joined;
+    assert!(joined.contains(&CODE.wrapping_add(5)));
+    assert!(joined.contains(&CODE.wrapping_add(8)));
 }
