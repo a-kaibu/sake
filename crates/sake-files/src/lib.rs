@@ -45,7 +45,7 @@ mod tree;
 mod watched;
 
 pub use crate::contents::FileId;
-pub use crate::listing::Listed;
+pub use crate::listing::{Dirent, Dirents, Listed};
 pub use crate::name::Names;
 pub use crate::open::{Create, LastLink, Open, Whence};
 pub use crate::path::{From, Path, Replace};
@@ -104,6 +104,8 @@ pub enum Refusal {
     Busy,
     /// 位置か大きさが表せない (`EOVERFLOW`)。
     Overflow,
+    /// この種類のものにはできない操作 (`ENOTSUP`)。
+    NotSupported,
     /// 置き場所が足りない (`ENOSPC`)。
     NoSpace,
     /// 置き場所の失敗 (`EIO`)。
@@ -204,6 +206,8 @@ pub enum Reading {
     Relative,
     /// 読むたびに残す (strictatime)。
     Always,
+    /// 変えた時刻より古いものを読んだら、次にその時刻を見るか変えるか閉じるときに残す (macOS の APFS)。
+    Deferred,
 }
 
 /// OS と置き場所ごとに違う意味。
@@ -246,7 +250,7 @@ impl Rules {
         directory_size: DirectorySize { empty: 64, each: 32 },
         directory_links: DirectoryLinks::Entries,
         new_group: NewGroup::OfDirectory,
-        reading: Reading::Relative,
+        reading: Reading::Deferred,
     };
 
     /// Linux の tmpfs。パイプは 16 個のページ。

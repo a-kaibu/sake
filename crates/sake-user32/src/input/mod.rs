@@ -562,7 +562,7 @@ const fn from_keyboard(event: &InputEvent) -> Option<bool> {
     match event {
         InputEvent::Key { .. } | InputEvent::Text { .. } => Some(true),
         InputEvent::Move { .. } | InputEvent::Button { .. } | InputEvent::Wheel { .. } => Some(false),
-        InputEvent::Focus { .. } | InputEvent::Ime(_) => None,
+        InputEvent::Focus { .. } | InputEvent::Ime(_) | InputEvent::Restore => None,
     }
 }
 
@@ -633,6 +633,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
         }
         InputEvent::Focus { focused } => host_focus(user, env, focused),
         InputEvent::Ime(_) => Err(unsupported(INPUT, InputCase::ImeInput)),
+        InputEvent::Restore => host_restore(user, env),
     }
 }
 
@@ -698,6 +699,16 @@ fn key(user: &mut User, env: &mut Env<'_>, KeyEvent { vk, scan, down, packet, le
     let message = if down { WM_KEYDOWN } else { WM_KEYUP };
     let lparam = keys::key_lparam(scan, false, was_down && down, down);
     queue_input(user, env, focus, (message, u32::from(generic.0), lparam), Kind::Key { side, down, packet }, extra)
+}
+
+/// 利用者が最小化したウィンドウを戻す (Windows のタスクバーのボタン): そのウィンドウへ WM_SYSCOMMAND の SC_RESTORE を投函する。
+/// 最小化したウィンドウが無ければ何もしない。
+fn host_restore(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
+    let Some(hwnd) = user.iconics.first_minimized() else { return Ok(()) };
+    let thread = user.window(hwnd.0).ok_or(state("最小化したウィンドウが無い"))?.thread;
+    let time = TickCount::at(env.kernel.now());
+    let pt = user.desktop.cursor;
+    super::msg::post(user, env, thread, Message { hwnd: hwnd.0, message: super::syscommand::WM_SYSCOMMAND, wparam: super::syscommand::SC_RESTORE, lparam: 0, time, pt })
 }
 
 /// ホストのウィンドウのフォーカスが変わった: 他のアプリへ移る・戻る。

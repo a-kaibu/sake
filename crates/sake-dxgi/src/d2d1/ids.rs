@@ -118,8 +118,8 @@ pub(super) const DEVICE_MEASURED: [u128; 14] = [
     BITMAP_TARGET, WINDOW_TARGET, LAYER, STOPS, BRUSH, SOLID, BITMAP_BRUSH, LINEAR, RADIAL, BITMAP, BITMAP1, DC_TARGET, CONTEXT, INTEROP,
 ];
 
-/// 装置だけで測った IID。
-pub(super) const ONLY_DEVICE_MEASURED: [u128; 5] = [DEVICE, DEVICE1, CONTEXT1, DXGI_DEVICE, DXGI_SURFACE];
+/// 装置と描画先で測った IID。
+pub(super) const OWNER_MEASURED: [u128; 5] = [DEVICE, DEVICE1, CONTEXT1, DXGI_DEVICE, DXGI_SURFACE];
 
 /// 照会に答えるオブジェクトの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -151,6 +151,8 @@ pub(super) enum Class {
     WindowTarget,
     /// 合わせた描画先。
     BitmapTarget,
+    /// 装置の文脈。
+    Context,
     /// ビットマップ。
     Bitmap,
     /// 単色のブラシ。
@@ -168,7 +170,7 @@ impl Class {
     /// - 後: 工場の直に作る物の他は `true` @kani(d2d_interfaces)
     const fn belongs_to_device(self) -> bool {
         match self {
-            Class::Device | Class::WindowTarget | Class::BitmapTarget | Class::Bitmap | Class::Solid | Class::Linear | Class::Stops => true,
+            Class::Device | Class::WindowTarget | Class::BitmapTarget | Class::Context | Class::Bitmap | Class::Solid | Class::Linear | Class::Stops => true,
             Class::Factory | Class::Rectangle | Class::Rounded | Class::Ellipse | Class::Group | Class::Transformed | Class::Path | Class::Sink | Class::Stroke | Class::Block => false,
         }
     }
@@ -176,9 +178,9 @@ impl Class {
     /// 描画先か。
     ///
     /// # 契約
-    /// - 後: ウィンドウの描画先と、合わせた描画先は `true` @kani(d2d_interfaces)
+    /// - 後: ウィンドウの描画先と、合わせた描画先と、文脈は `true` @kani(d2d_interfaces)
     pub(super) const fn is_target(self) -> bool {
-        matches!(self, Class::WindowTarget | Class::BitmapTarget)
+        matches!(self, Class::WindowTarget | Class::BitmapTarget | Class::Context)
     }
 }
 
@@ -227,6 +229,7 @@ pub(super) const fn answered(class: Class) -> &'static [u128] {
         Class::Device => &[RESOURCE, DEVICE, DEVICE1],
         Class::WindowTarget => &[RESOURCE, TARGET, WINDOW_TARGET],
         Class::BitmapTarget => &[RESOURCE, TARGET, BITMAP_TARGET],
+        Class::Context => &[RESOURCE, TARGET, CONTEXT, CONTEXT1],
         Class::Bitmap => &[RESOURCE, IMAGE, BITMAP, BITMAP1],
         Class::Solid => &[RESOURCE, BRUSH, SOLID],
         Class::Linear => &[RESOURCE, BRUSH, LINEAR],
@@ -238,7 +241,7 @@ pub(super) const fn answered(class: Class) -> &'static [u128] {
 ///
 /// # 契約
 /// - 拒む: 測っていない IID は `UnmeasuredInterface` (実機のオブジェクトは新しい版のインターフェイスも持つ)
-/// - 後: IUnknown と、その種類のインターフェイスとその親は `Main`、工場の ID2D1Multithread は `Multithread`、描画先の ID2D1DeviceContext は `Context`、ID2D1GdiInteropRenderTarget は `Interop`、測った他の IID は `Refused` @kani(d2d_interfaces) @test(sake::guests d2dfact::the_default_host_matches_windows)
+/// - 後: IUnknown と、その種類のインターフェイスとその親は `Main`、工場の ID2D1Multithread は `Multithread`、描画先の ID2D1DeviceContext と ID2D1DeviceContext1 は `Context`、ID2D1GdiInteropRenderTarget は `Interop`、測った他の IID は `Refused` @kani(d2d_interfaces) @test(sake::guests d2dfact::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 pub(super) fn wanted(class: Class, iid: [u8; 16]) -> Result<Wanted, D2d1Case> {
@@ -249,12 +252,12 @@ pub(super) fn wanted(class: Class, iid: [u8; 16]) -> Result<Wanted, D2d1Case> {
     if iid == MULTITHREAD && class == Class::Factory {
         return Ok(Wanted::Face(Face::Multithread));
     }
-    if class.is_target() && iid == CONTEXT {
+    if class.is_target() && (iid == CONTEXT || iid == CONTEXT1) {
         return Ok(Wanted::Face(Face::Context));
     }
     if class.is_target() && iid == INTEROP {
         return Ok(Wanted::Face(Face::Interop));
     }
-    let measured = MEASURED.contains(&iid) || (class.belongs_to_device() && DEVICE_MEASURED.contains(&iid)) || (class == Class::Device && ONLY_DEVICE_MEASURED.contains(&iid));
+    let measured = MEASURED.contains(&iid) || (class.belongs_to_device() && DEVICE_MEASURED.contains(&iid)) || ((class == Class::Device || class.is_target()) && OWNER_MEASURED.contains(&iid));
     if measured { Ok(Wanted::Refused) } else { Err(D2d1Case::UnmeasuredInterface) }
 }

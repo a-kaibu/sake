@@ -5,7 +5,7 @@ use sake_image::{Size, Turn};
 use super::{Access, Kind, Locks, Refusal, aligned, cached, clipped, cut, extent, inside, long_enough, of_windows, scaled, span, turned, wide_enough};
 
 /// 任意の大きさ。
-fn any_size() -> Size {
+pub(in crate) fn any_size() -> Size {
     Size { width: kani::any(), height: kani::any() }
 }
 

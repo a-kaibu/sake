@@ -82,6 +82,7 @@ const fn refused(refusal: Refusal) -> Errno {
         Refusal::NotEmpty => Errno::NotEmpty,
         Refusal::TooLong => Errno::TooLong,
         Refusal::Busy => Errno::Busy,
+        Refusal::NotSupported => Errno::NotSupported,
         Refusal::Overflow => Errno::Overflow,
         Refusal::NoSpace => Errno::NoSpace,
         Refusal::Io => Errno::Io,

@@ -879,6 +879,11 @@ about = "環境変数の縦断シナリオのゲスト (`guest/environ.c`)。"
 golden = true
 
 [[guest]]
+name = "crtwide"
+about = "C のランタイムの W の起動の部品と、puts・putchar・putc・rewind のゲスト (`guest/crtwide.c`)。"
+golden = true
+
+[[guest]]
 name = "crtstart"
 about = "C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。"
 golden = true
@@ -3896,6 +3901,11 @@ about = "スレッドに積んだ手続き (QueueUserAPC) を、警告可能な�
 golden = true
 
 [[guest]]
+name = "create2"
+about = "CreateFile2 の作り方と余分の引数ごとの答えを確かめるゲスト (`guest/create2.c`)。"
+golden = true
+
+[[guest]]
 name = "timershare"
 about = "子のプロセスが作って動かした名前つきの待機可能タイマと、持ったままの mutex が、子の終わった後も親で使えるかを確かめるゲスト (`guest/timershare.c`)。"
 golden = true
@@ -4378,6 +4388,12 @@ safeseh = false
 [[guest]]
 name = "d3d9chain"
 about = "Direct3D 9 のスワップチェーンと深度の面の答えと、参照の数のゲスト (`guest/d3d9chain.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3d9cube"
+about = "Direct3D 9 の立方体のテクスチャの面の並び・Lock・UpdateTexture のゲスト (`guest/d3d9cube.c`)。"
 golden = true
 safeseh = false
 
@@ -5640,6 +5656,11 @@ about = "Direct3D 11 の旗の付いた写し (CopySubresourceRegion1・UpdateSu
 golden = true
 
 [[guest]]
+name = "d3d11mips"
+about = "Direct3D 11 の縮小した段の生成 (GenerateMips) のゲスト (`guest/d3d11mips.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11rects"
 about = "Direct3D 11 の四角の中だけを塗る方法 (ClearView) のゲスト (`guest/d3d11rects.c`)。"
 golden = true
@@ -6433,6 +6454,16 @@ safeseh = false
 [[guest]]
 name = "d2ddevice"
 about = "Direct2D の装置の作り方、照会、参照の数、テクスチャのメモリの上限のゲスト (`guest/d2ddevice.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dcontext"
+about = "Direct2D の描く先の無い文脈の作り方、照会、参照の数、初めの状態、混ぜ方と長さの単位、描いたときの答えのゲスト (`guest/d2dcontext.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dunset"
+about = "Direct2D の描く先の無い文脈で描く、写す、合わせた描画先を作る答えと、ウィンドウの描画先を ID2D1DeviceContext で見た答えのゲスト (`guest/d2dunset.c`)。"
 golden = true
 
 [[guest]]
@@ -7580,6 +7611,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "rgnpoly"
+about = "矩形の番地で渡す楕円の領域と、多角形の集まりの領域を二つの塗り方で測るゲスト (`guest/rgnpoly.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "textkeep"
 about = "字の前後の隙間の測り方が、書体を選んだ後に選んだ面の順で残ることを読むゲスト (`guest/textkeep.c`)。"
 golden = true
@@ -8665,6 +8702,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicguest"
+about = "ゲストの作った源 (IWICBitmapSource) の上の切り抜きと向きの変換の、源への要求の順と答えのゲスト (`guest/wicguest.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestfail"
+about = "ゲストの作った源の上の切り抜きと向きの変換の、引数の拒み・パレット・途中の失敗のゲスト (`guest/wicguestfail.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wiccmyk"
 about = "windowscodecs.dll の CMYK の変換の測定: 変換器の初期化と写しの後の最後のエラー、CMYK の源の大きさの変換とパレット、三色と CMYK の間の値のゲスト (`guest/wiccmyk.c`)。"
 golden = true
@@ -9087,4 +9136,33 @@ golden = true
 [[guest]]
 name = "dxgitags"
 about = "DXGI の物に付けるゲストのオブジェクトのゲスト (`guest/dxgitags.c`)。"
+golden = true
+
+[[guest]]
+name = "crtpath"
+about = "道を分ける関数 (msvcrt の _splitpath・_splitpath_s) のゲスト (`guest/crtpath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcspath"
+about = "道を分ける関数の 16 ビットの単位の版のゲスト (`guest/wcspath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtmake"
+about = "道を組み立てる関数 (msvcrt の _makepath・_makepath_s) のゲスト (`guest/crtmake.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsmake"
+about = "道を組み立てる関数の 16 ビットの単位の版のゲスト (`guest/wcsmake.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "iconmade"
+about = "CreateIconIndirect で作ったアイコンとカーソルを GetIconInfo で読み戻すゲスト (`guest/iconmade.c`)。"
 golden = true

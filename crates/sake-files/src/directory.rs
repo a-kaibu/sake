@@ -25,6 +25,13 @@ struct Entry {
     turn: u64,
 }
 
+/// APFS が名前を並べる値 ("Apple File System Reference" の j_drec_hashed_key_t): 比べる形の文字を 32 ビットずつ並べた
+/// CRC-32C の下の 22 ビット。macOS の名前は ASCII だけなので、一文字は一バイトである。
+pub(crate) fn hash(name: &Name) -> u32 {
+    let step = |crc: u32, byte: u8| (0..8).fold(crc ^ u32::from(byte), |crc, _| if crc & 1 == 1 { (crc >> 1) ^ 0x82F6_3B78 } else { crc >> 1 });
+    name.bytes().iter().flat_map(|byte| [*byte, 0, 0, 0]).fold(u32::MAX, step) & 0x3F_FFFF
+}
+
 /// ディレクトリの中身。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Directory {
@@ -43,12 +50,15 @@ pub(crate) struct Directory {
     pub(crate) directories: u64,
     /// 消したときの名前。
     pub(crate) lost: Option<Name>,
+    /// macOS の読み手が止まった回数と、止まった位置ごとの、最後に返した名前。
+    stops: i64,
+    stopped: BTreeMap<i64, Name>,
 }
 
 impl Directory {
     /// `parent` の中の、空のディレクトリ。
     pub(crate) const fn new(parent: NodeId) -> Directory {
-        Directory { entries: BTreeMap::new(), places: BTreeMap::new(), turns: BTreeMap::new(), next: SMALLEST, turn: 0, parent, directories: 0, lost: None }
+        Directory { entries: BTreeMap::new(), places: BTreeMap::new(), turns: BTreeMap::new(), next: SMALLEST, turn: 0, parent, directories: 0, lost: None, stops: 0, stopped: BTreeMap::new() }
     }
 
     /// 名前の指すもの。
@@ -81,6 +91,28 @@ impl Directory {
         self.entries.iter().find(|(_, entry)| entry.node == node).map(|(name, _)| name)
     }
 
+    /// macOS の列挙の順 (名前のハッシュの順) の、全ての名前と指すもの。
+    pub(crate) fn hashed(&self) -> Vec<((u32, &Name), NodeId)> {
+        let mut all: Vec<_> = self.entries.iter().map(|(name, entry)| ((hash(name), name), entry.node)).collect();
+        all.sort_by_key(|(order, _)| *order);
+        all
+    }
+
+    /// 位置 `position` で止まった読み手が、最後に受け取った名前。
+    pub(crate) fn stopped_after(&self, position: i64) -> Option<&Name> {
+        self.stopped.get(&position)
+    }
+
+    /// 読み手が `count` 個の名前の後で止まった。続きの位置を返す: 上の 32 ビットが止まった回数。
+    pub(crate) fn stop(&mut self, count: i64, last: Option<Name>) -> i64 {
+        self.stops = self.stops.saturating_add(1);
+        let position = self.stops.saturating_mul(1 << 32) | count;
+        if let Some(name) = last {
+            self.stopped.insert(position, name);
+        }
+        position
+    }
+
     /// 名前を付ける。`place` は、置き換えた名前の位置。
     #[flux_rs::spec(fn(&mut Self, Name, NodeId, Option<i64>))]
     pub(crate) fn insert(&mut self, name: Name, node: NodeId, place: Option<i64>) {
@@ -93,6 +125,8 @@ impl Directory {
         self.turn = turn.saturating_add(1);
         self.places.insert(place, turn);
         self.turns.insert(turn, name.clone());
+        // (置き換えるときは、綴りも新しいものにする)
+        self.entries.remove(&name);
         self.entries.insert(name, Entry { node, place, turn });
     }
 

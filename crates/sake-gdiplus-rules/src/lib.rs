@@ -6,3 +6,10 @@
 extern crate flux_core;
 
 pub mod decoration;
+pub mod matrix;
+
+use sake_raster::geom;
+use sake_vector::real::Real;
+
+/// GDI+ の単精度の点。
+pub type Point = geom::Point<Real>;

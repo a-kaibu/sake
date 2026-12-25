@@ -18,6 +18,8 @@ use sake::win::ctx::Ctx;
 pub(super) const WM_SYSCOMMAND: u32 = 0x0112;
 /// SC_CLOSE。
 const SC_CLOSE: u32 = 0xF060;
+/// SC_RESTORE。
+pub(crate) const SC_RESTORE: u32 = 0xF120;
 /// SC_SIZE (最も小さいシステムの番号) と SC_CONTEXTHELP (最も大きい番号)。番号は 0x10 おき。
 const SC_FIRST: u32 = 0xF000;
 const SC_LAST: u32 = 0xF180;
@@ -50,8 +52,8 @@ pub(super) const fn command(wparam: u32) -> Command {
 /// WM_SYSCOMMAND の既定の処理。
 ///
 /// # 契約
-/// - 拒む: 動いていてマウスを捕まえていないウィンドウへの、SC_CLOSE の他のシステムの番号は `Unsupported`。列を処理できなければ `End`
-/// - 後: 上の説明の通りの WM_CLOSE と答え @test(sake::guests sysclose::the_default_host_matches_windows)
+/// - 拒む: 動いていてマウスを捕まえていないウィンドウへの、SC_CLOSE と最小化したウィンドウの SC_RESTORE の他のシステムの番号は `Unsupported`。列を処理できなければ `End`
+/// - 後: 上の説明の通りの WM_CLOSE と答え、最小化したウィンドウの SC_RESTORE は SW_RESTORE と同じ列 @test(sake::guests minimize::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WM_CLOSE を送る途中で止まる
 ///
@@ -65,6 +67,7 @@ pub(super) fn system_command(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u3
     }
     match command(wparam) {
         Command::Close => seq::run(ctx, at.thread, vec![Step::Send(Send::values(hwnd, WM_CLOSE, 0, 0))], Done::Value(0)),
+        Command::System if wparam & !0xF == SC_RESTORE && ctx.dll().iconics.minimized(hwnd) => crate::iconic::restore(ctx, "DefWindowProcA", hwnd, 0),
         Command::System => Err(unsupported("DefWindowProcA", User32Case::SystemCommand)),
         Command::Own => Ok(Reply::Return(0)),
     }

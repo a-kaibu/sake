@@ -68,6 +68,17 @@ pub trait Machine {
     #[flux_rs::spec(fn(u64, u64) -> Result<Self::Cpu, End>)]
     fn start(entry: u64, pointer: u64) -> Result<Self::Cpu, End>;
 
+    /// スタックポインタを `pointer` にする (clone の子)。
+    ///
+    /// # 契約
+    /// - 拒む: CPU の番地の幅に収まらなければ内部の状態の誤り
+    /// - 後: スタックポインタは `pointer` で、他は変わらない @test(processes_behave_like_linux)
+    /// - 変える: cpu
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (収まるかを確かめる)
+    #[flux_rs::spec(fn(&mut Self::Cpu, u64) -> Result<(), End>)]
+    fn set_pointer(cpu: &mut Self::Cpu, pointer: u64) -> Result<(), End>;
+
     /// 次に実行する命令の番地。
     fn pc(cpu: &Self::Cpu) -> u64;
 

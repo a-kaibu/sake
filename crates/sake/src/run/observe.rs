@@ -74,6 +74,7 @@ const fn input_kind(event: &InputEvent) -> InputKind {
         InputEvent::Key { down: false, .. } | InputEvent::Text { down: false, .. } => InputKind::KeyUp,
         InputEvent::Focus { .. } => InputKind::Focus,
         InputEvent::Ime(_) => InputKind::Ime,
+        InputEvent::Restore => InputKind::Restore,
     }
 }
 

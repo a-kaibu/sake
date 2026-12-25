@@ -1,4 +1,4 @@
-/* Direct2D の装置 (ID2D1Device) のゲストが使う、Direct3D 11 の装置の作り方と、装置に尋ねる値の書き方。 */
+/* Direct2D の装置と文脈 (ID2D1Device・ID2D1DeviceContext) のゲストが使う、Direct3D 11 の装置の作り方と、装置と文脈に尋ねる値の書き方。 */
 #ifndef SAKE_GUEST_D2DDEVICE_H
 #define SAKE_GUEST_D2DDEVICE_H
 
@@ -63,6 +63,56 @@ static inline void part(const char *name, void *object, DWORD slot, const void *
         put_hex(SLOT(CALL0, got, D3D9_RELEASE)(got));
     }
     put("\r\n");
+}
+
+static inline void context_state(const char *name, void *context) {
+    DWORD got[8];
+    put(name);
+    put("\r\n");
+    structure("  format", context, TARGET_GET_PIXEL_FORMAT, 2);
+    structure("  size", context, TARGET_GET_SIZE, 2);
+    structure("  pixels", context, TARGET_GET_PIXEL_SIZE, 2);
+    fill(got, 8);
+    SLOT(CALL2, context, TARGET_GET_DPI)(context, (DWORD)&got[0], (DWORD)&got[1]);
+    words("  dpi", got, 3);
+    line("  largest", SLOT(CALL0, context, TARGET_GET_MAXIMUM_BITMAP_SIZE)(context));
+    line("  antialias", SLOT(CALL0, context, TARGET_GET_ANTIALIAS_MODE)(context));
+    line("  text antialias", SLOT(CALL0, context, TARGET_GET_TEXT_ANTIALIAS_MODE)(context));
+    line("  blend", SLOT(CALL0, context, CONTEXT_GET_PRIMITIVE_BLEND)(context));
+    line("  unit", SLOT(CALL0, context, CONTEXT_GET_UNIT_MODE)(context));
+    fill(got, 8);
+    SLOT(CALL1, context, CONTEXT_GET_RENDERING_CONTROLS)(context, (DWORD)got);
+    words("  controls", got, 4);
+    part("  target", context, CONTEXT_GET_TARGET, NULL);
+}
+
+/* 装置の文脈を、選択肢 `options` で作る。 */
+static inline void *context_new(void *device, DWORD options) {
+    void *made = UNTOUCHED;
+    DWORD hr = SLOT(CALL2, device, D2D_DEVICE_CREATE_DEVICE_CONTEXT)(device, options, (DWORD)&made);
+    put_hex(options);
+    made_line(" context", hr, &made);
+    return hr == 0 ? made : NULL;
+}
+
+/* 工場と、面を作れる Direct3D 11 の装置を用意する。 */
+static inline void measure_start(const char *name) {
+    put(name);
+    put(": start\r\n");
+    line("factory", D2D1CreateFactory(0, d2d_faces[2].iid, NULL, &factory));
+    device_start(BGRA_SUPPORT);
+}
+
+static inline void measure_end(const char *name) {
+    device_end();
+    target_end(name);
+}
+
+/* 工場の CreateDevice の装置。 */
+static inline void *device_new(void) {
+    void *made = NULL;
+    SLOT(CALL2, factory, FACTORY1_CREATE_DEVICE)(factory, (DWORD)dxgi, (DWORD)&made);
+    return made;
 }
 
 #endif

@@ -109,13 +109,26 @@ pub const IN_GUEST: [(Dll, &str); 72] = [
     (Dll::Kernel32, "CreateThreadpoolCleanupGroup"),
 ];
 
+/// x64 のプログラムだけがゲストの中で呼ぶ関数。構造体の形が 32 ビットの版と違い、引数の幅を変えるだけでは呼べない。
+pub(super) const IN_GUEST_WIDE: [(Dll, &str); 1] = [(Dll::Kernel32, "InitializeSListHead")];
+
+/// モジュール `module` の `symbol` が、x64 のプログラムが置く kernelbase.dll の関数か。
+pub(super) fn in_guest_wide(module: &str, symbol: &Symbol) -> bool {
+    in_guest(module, symbol) || listed(&IN_GUEST_WIDE, module, symbol)
+}
+
 /// モジュール `module` の `symbol` が kernelbase.dll の関数か。
 ///
 /// # 契約
 /// - 後: DLL と名前の組が IN_GUEST にあれば真 @test(every_userland_function_is_exported_by_kernelbase)
 pub(super) fn in_guest(module: &str, symbol: &Symbol) -> bool {
+    listed(&IN_GUEST, module, symbol)
+}
+
+/// モジュール `module` の `symbol` が表 `functions` にあるか。
+fn listed(functions: &[(Dll, &str)], module: &str, symbol: &Symbol) -> bool {
     match symbol {
-        Symbol::Name(name) => Dll::named(module).is_some_and(|dll| IN_GUEST.iter().any(|&(owner, known)| owner == dll && known == name)),
+        Symbol::Name(name) => Dll::named(module).is_some_and(|dll| functions.iter().any(|&(owner, known)| owner == dll && known == name)),
         Symbol::Ordinal(_) => false,
     }
 }
@@ -166,11 +179,20 @@ impl Windows {
 
 #[cfg(test)]
 mod tests {
-    use super::{IN_GUEST, USERLAND, in_guest};
+    use super::{IN_GUEST, IN_GUEST_WIDE, USERLAND, in_guest, in_guest_wide};
     use crate::pe::Symbol;
 
     /// ゲストの中で動くどの関数も kernelbase.dll が export する (互換層の表に無いことは、葉の DLL の表も持つ
     /// sake-windows の shelf の試験が確かめる)。
+    #[test]
+    fn every_wide_function_is_exported_by_the_x64_kernelbase() {
+        let image = crate::pe::parse_dll::<u64>(sake_crt::KERNELBASE64).unwrap();
+        for (dll, name) in IN_GUEST_WIDE {
+            assert!(image.exports.by_name(name).is_some(), "{name} を x64 の kernelbase.dll が export しない");
+            assert!(in_guest_wide(dll.name(), &Symbol::Name(name.to_owned())));
+        }
+    }
+
     #[test]
     fn every_userland_function_is_exported_by_kernelbase() {
         let bytes = super::super::modules::runtime(USERLAND).unwrap();
