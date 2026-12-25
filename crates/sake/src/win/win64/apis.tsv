@@ -34,6 +34,7 @@ kernel32	GetACP	-	-
 kernel32	GetCPInfo	-	-
 kernel32	GetCommandLineA	-	-
 kernel32	GetCommandLineW	-	-
+kernel32	GetComputerNameExW	-	-
 kernel32	GetConsoleMode	-	-
 kernel32	GetConsoleScreenBufferInfo	-	-
 kernel32	GetCurrentDirectoryW	-	-
