@@ -46,7 +46,7 @@ pub(super) mod bitmap;
 pub(crate) mod accel;
 pub(crate) mod hit;
 pub(crate) mod menu;
-pub(crate) mod scroll;
+pub mod scroll;
 pub(crate) mod spi;
 pub mod monitors;
 pub(super) mod station;
@@ -59,7 +59,7 @@ pub mod threadinfo;
 mod wininfo;
 mod words;
 pub(crate) mod wintext;
-pub(crate) mod syscolor;
+pub mod syscolor;
 mod syscommand;
 pub(crate) mod text;
 pub(in crate::win) mod printf;
@@ -372,6 +372,9 @@ pub struct Local {
     /// 装置の知らせの登録。
     #[save(11)]
     notices: notices::Notices,
+    /// comctl32 の InitCommonControlsEx で登録したコモンコントロールの種類 (ICC_* のビット)。
+    #[save(12)]
+    pub common_controls: u32,
 }
 
 /// user32 の状態。

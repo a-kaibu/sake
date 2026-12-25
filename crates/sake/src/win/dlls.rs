@@ -124,16 +124,12 @@ impl Save for Dll {
 
 dlls! {
     own {
-        /// コモンコントロール。
-        Comctl32 = "comctl32", comctl32: comctl32::Comctl32;
         /// sake の C のランタイム (sake-crt) が呼ぶ sake 自身の口。
         Sake = "sake", crt: crt::Crt;
         /// プロセス・スレッド・メモリ・ファイル。
         Kernel32 = "kernel32", kernel32: kernel32::Kernel32;
         /// COM の初期化とストリーム。
         Ole32 = "ole32", ole32: ole32::Ole32, interfaces &ole32::com::INTERFACES;
-        /// OLE の画像。
-        Oleaut32 = "oleaut32", oleaut32: oleaut32::Oleaut32, interfaces &oleaut32::picture::INTERFACES;
         /// OpenGL 1.1 のソフトウェアの実装と描画の文脈 (wgl)。
         Opengl32 = "opengl32", opengl32: opengl32::Opengl32;
     }
@@ -144,6 +140,10 @@ dlls! {
         User32 = "user32", user32: user32::User;
     }
     leaf {
+        /// コモンコントロール。
+        Comctl32 = "comctl32";
+        /// OLE の画像。
+        Oleaut32 = "oleaut32";
         /// 音・時計・ジョイスティック・MCI。
         Winmm = "winmm";
         /// 特別なフォルダ。

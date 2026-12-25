@@ -340,7 +340,7 @@ fn another_image_or_setting_or_runtime_is_refused() {
     let steps = Options { step_limit: 99, ..Options::default() };
     assert_eq!(sake_windows::trace::replay(&trace, &mut Reference, HEADLESS, steps), Err(ReplayError::Options));
     let mut other = trace.clone();
-    other.header.runtime = "sake 0.0.0 kome 0".to_owned();
+    other.header.runtime = "sake 0.0.0 build 0".to_owned();
     assert!(matches!(sake_windows::trace::replay(&other, &mut Reference, HEADLESS, Options::default()), Err(ReplayError::Runtime(_))));
     let mut ended = trace.clone();
     ended.end = format!("{:?}", End::Hung);
@@ -536,8 +536,8 @@ proptest! {
     #[test]
     fn the_runtime_identity_changes_with_any_byte_of_the_embedded_crt(which in any::<prop::sample::Index>(), at in any::<prop::sample::Index>(), flip in 1u8..=255) {
         let ours = trace::embedded(&sake_crt::EMBEDDED);
-        let named = format!(" crt {ours} ");
-        prop_assert!(sake_windows::trace::runtime().contains(&named));
+        let named = format!(" crt {ours}");
+        prop_assert!(sake_windows::trace::runtime().ends_with(&named));
         let slot = which.index(sake_crt::EMBEDDED.len());
         let (name, bytes) = sake_crt::EMBEDDED[slot];
         let mut changed = bytes.to_vec();
@@ -566,10 +566,4 @@ fn a_trace_of_another_embedded_crt_is_refused() {
     other.header.runtime = sake_windows::trace::runtime().replace(&ours, &theirs);
     assert_ne!(other.header.runtime, sake_windows::trace::runtime());
     assert!(matches!(sake_windows::trace::replay(&other, &mut Reference, HEADLESS, Options::default()), Err(ReplayError::Runtime(_))));
-}
-
-/// 記録に書く kome の revision は、ワークスペースが指定しているもの。
-#[test]
-fn the_recorded_kome_is_the_one_we_build_with() {
-    assert!(include_str!("../../../Cargo.toml").contains(&format!("rev = \"{}\"", sake::trace::KOME_REVISION)));
 }

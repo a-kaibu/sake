@@ -8,10 +8,27 @@ use sake::win::ole32::com::Interface;
 use sake_save::{LoadError, read_with, write};
 use sake_windows::SHELF;
 
+/// `dll` の、export する関数と export しない入口の全て。
+fn every_api(dll: Dll) -> impl Iterator<Item = &'static Api> {
+    SHELF.tables(dll).iter().flat_map(|apis| apis.iter()).chain(SHELF.entries(dll))
+}
+
+/// export しない入口は、ゲストが名前で引いても見つからない。
+#[test]
+fn entries_are_not_exports() {
+    for &dll in Dll::ALL {
+        for entry in SHELF.entries(dll) {
+            assert!(SHELF.entry(dll, entry.name).is_some_and(|got| core::ptr::eq(got, entry)), "{}", entry.name);
+            assert!(SHELF.find_symbol(dll, &Symbol::Name(entry.name.to_owned())).is_none(), "{}", entry.name);
+        }
+    }
+    assert!(SHELF.entry(Dll::Comctl32, "FlatProc").is_some());
+}
+
 #[test]
 fn names_are_unique_within_a_module() {
     for &dll in Dll::ALL {
-        let all: Vec<&Api> = SHELF.tables(dll).iter().flat_map(|apis| apis.iter()).collect();
+        let all: Vec<&Api> = every_api(dll).collect();
         for (index, api) in all.iter().enumerate() {
             assert_eq!(api.module, dll, "{} は {dll:?} の表にある", api.name);
             assert!(all.iter().skip(index.saturating_add(1)).all(|other| other.name != api.name), "{}", api.name);
@@ -48,7 +65,7 @@ fn every_interface_is_found_where_the_lists_put_it() {
 #[test]
 fn every_api_and_interface_comes_back_from_a_save() {
     for &dll in Dll::ALL {
-        for api in SHELF.tables(dll).iter().flat_map(|apis| apis.iter()) {
+        for api in every_api(dll) {
             assert!(read_with::<&'static Api>(&write(&api), &SHELF).is_ok_and(|back| core::ptr::eq(back, api)), "{}", api.name);
         }
         for &interface in SHELF.interfaces(dll) {

@@ -38,9 +38,6 @@ use crate::run::{CodePage, Executor, Options, Outcome, Program, Screen, Speakers
 /// 記録の形式の版。
 pub const FORMAT: &str = "sake-trace 4";
 
-/// 依存している kome の revision。ワークスペースの指定と同じ。 @test(the_recorded_kome_is_the_one_we_build_with)
-pub const KOME_REVISION: &str = "0be5d06535e6d81711f72904e4c38da6f59ffe55";
-
 /// I/O 要求の ID の記録の形。kome の ID はここから作れないので、再生は要求を受けたときに
 /// 実際の ID と対応づける。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -261,13 +258,13 @@ impl Header {
     }
 }
 
-/// `L` を組み立てたランタイムの revision: 版、ビルドの識別、組み込んだ C のランタイムの DLL の識別、kome の revision。
+/// `L` を組み立てたランタイムの revision: 版、ビルドの識別 (依存の revision も含む)、組み込んだ C のランタイムの DLL の識別。
 ///
 /// # 契約
-/// - 後: このランタイムの revision (版、ビルドの識別、組み込んだ C のランタイムの DLL のバイト列の識別 ([`embedded`])、kome の revision) @test(another_image_or_setting_or_runtime_is_refused) @test(the_runtime_identity_changes_with_any_byte_of_the_embedded_crt) @test(a_trace_of_another_embedded_crt_is_refused)
+/// - 後: このランタイムの revision (版、ビルドの識別、組み込んだ C のランタイムの DLL のバイト列の識別 ([`embedded`])) @test(another_image_or_setting_or_runtime_is_refused) @test(the_runtime_identity_changes_with_any_byte_of_the_embedded_crt) @test(a_trace_of_another_embedded_crt_is_refused)
 #[must_use]
 pub fn runtime<L: Leaves + Default>() -> String {
-    format!("sake {} build {} crt {} kome {KOME_REVISION}", env!("CARGO_PKG_VERSION"), L::default().build(), embedded(&sake_crt::EMBEDDED))
+    format!("sake {} build {} crt {}", env!("CARGO_PKG_VERSION"), L::default().build(), embedded(&sake_crt::EMBEDDED))
 }
 
 /// 組み込む DLL (名前と中身) の識別: 名前の順に、名前、0、長さ (u64 の little endian)、中身の SHA-256。

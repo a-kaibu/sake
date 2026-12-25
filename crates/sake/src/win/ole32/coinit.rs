@@ -315,7 +315,8 @@ pub fn initialize(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, wanted: Apart
                 Apartment::Single => Deed::SingleApartment,
                 Apartment::Multi => Deed::MultiApartment,
             });
-            needs::touch_error_info(ctx);
+            let thread = ctx.thread();
+            ctx.dll_mut().errors.touch(thread);
             ctx.set_last_error(WinError::SUCCESS)?;
             Ok(S_OK)
         }
@@ -392,7 +393,7 @@ fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '_>) ->
             let present = needs::automation_present(ctx);
             let error = ctx.dll_mut().co_init.uninitialized_error(present);
             ctx.set_last_error(error)?;
-            needs::abandon_error_info(ctx)
+            super::errinfo::let_go(ctx)
         }
         Some(Some(entered)) => {
             ctx.dll_mut().co_init.entered.insert(thread, entered);

@@ -275,7 +275,6 @@ dependencies = [
  "sake-font",
  "sake-gl",
  "sake-guestmem",
- "sake-image",
  "sake-isa",
  "sake-mem",
  "sake-meter",
@@ -305,6 +304,16 @@ dependencies = [
  "sake-cpu",
  "sha1",
  "sha2",
+]
+
+[[package]]
+name = "sake-comctl32"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-save",
 ]
 
 [[package]]
@@ -576,6 +585,19 @@ name = "sake-num"
 version = "0.1.0"
 
 [[package]]
+name = "sake-oleaut32"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-cpu",
+ "sake-image",
+ "sake-save",
+ "sake-variant",
+]
+
+[[package]]
 name = "sake-pe"
 version = "0.1.0"
 dependencies = [
@@ -725,6 +747,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-advapi32",
+ "sake-comctl32",
  "sake-d3d12",
  "sake-d3d9",
  "sake-ddraw",
@@ -736,6 +759,7 @@ dependencies = [
  "sake-input",
  "sake-media",
  "sake-msacm32",
+ "sake-oleaut32",
  "sake-quartz",
  "sake-services",
  "sake-shlwapi",

@@ -255,7 +255,7 @@ pub(super) fn local_now(ctx: &mut Ctx<'_, '_, Kernel32>) -> [u8; 16] {
 ///
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Env) -> (u64, u64, u64))]
-pub(in crate::win) fn today(env: &mut Env<'_>) -> (u64, u64, u64) {
+pub fn today(env: &mut Env<'_>) -> (u64, u64, u64) {
     let wall = env.host.wall();
     civil(to_local(wall.utc, wall.bias) / SECOND / DAY_SECONDS)
 }

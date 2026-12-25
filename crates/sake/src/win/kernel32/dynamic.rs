@@ -647,7 +647,7 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hinstance,
         Lookup::Api(spec) => GateTarget::Api(spec),
         Lookup::Missing => GateTarget::Missing { module: module_file(&stem), symbol: text },
         // コモンコントロール版 6 は 5.82 に無い関数 (TaskDialogIndirect など) も export する。その表は測っていない。
-        Lookup::Absent if stem == "comctl32" && needs::common_controls_6(ctx)? => return Err(unmeasured),
+        Lookup::Absent if stem == "comctl32" && super::manifest::common_controls(ctx)?.version6 => return Err(unmeasured),
         Lookup::Absent => return ctx.fail(not_found(&symbol), 0),
         Lookup::Unmeasured => return Err(unmeasured),
     };

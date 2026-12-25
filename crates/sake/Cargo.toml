@@ -11,7 +11,6 @@ description = "既存のアプリケーションバイナリを別の OS・CPU �
 [dependencies]
 flux-rs.workspace = true
 sake-guestmem.workspace = true
-sake-image.workspace = true
 sake-isa.workspace = true
 sake-mem.workspace = true
 sake-mpeg1.workspace = true

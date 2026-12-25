@@ -80,7 +80,7 @@ pub(super) fn fields(ctx: &mut Ctx<'_, '_, User>, api: &'static str, key: &[u8],
     let Some(info) = system_info(key) else {
         return if UNMEASURED.contains(&key) { Err(unsupported(api, User32Case::UnmeasuredSystemClassInfo)) } else { Ok(None) };
     };
-    if info.control & super::needs::common_controls(ctx) != info.control {
+    if info.control & ctx.dll().local.common_controls != info.control {
         return Err(unsupported(api, User32Case::UnmeasuredSystemClassInfo));
     }
     let proc_addr = super::needs::api_gate(ctx, Dll::Sake, info.proc)?;

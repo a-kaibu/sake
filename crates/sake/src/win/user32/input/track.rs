@@ -135,7 +135,7 @@ const fn told(tracked: Option<Hwnd>) -> [u32; 4] {
 
 /// `TrackMouseEvent(event)`。comctl32 の `_TrackMouseEvent` も同じ (guest/trackcc.golden)。
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
-pub(in crate::win) fn track_mouse_event(ctx: &mut Ctx<'_, '_, User>, (event,): (Va,)) -> Result<Reply, End> {
+pub fn track_mouse_event(ctx: &mut Ctx<'_, '_, User>, (event,): (Va,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "TrackMouseEvent";
     let asked = match ctx.read_or_raise::<[u8; 16]>(event)? {

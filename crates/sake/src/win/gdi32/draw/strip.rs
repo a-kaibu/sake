@@ -27,7 +27,7 @@ const VGA: [[u8; 3]; 16] = [
 
 /// 帯の画素の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Grain {
+pub enum Grain {
     /// 画面と同じ 32 ビットの装置のビットマップ。
     Screen,
     /// 白黒の装置のビットマップ。
@@ -38,7 +38,7 @@ pub(in crate::win) enum Grain {
 
 /// 写す先か写す元。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Side {
+pub enum Side {
     /// ビットマップ。
     Bitmap(Hgdi),
     /// DC (その論理座標と clip に従う)。
@@ -47,7 +47,7 @@ pub(in crate::win) enum Side {
 
 /// 写し方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Stamp {
+pub enum Stamp {
     /// そのまま写す。
     Copy,
     /// 転送先との論理積 (マスクの白を残し、黒を消す)。
@@ -85,7 +85,7 @@ impl Stamp {
 ///
 /// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Grain, (u32, u32)) -> Result<Hgdi, End>)]
-pub(in crate::win) fn make_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, grain: Grain, (width, height): (u32, u32)) -> Result<Hgdi, End> {
+pub fn make_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, grain: Grain, (width, height): (u32, u32)) -> Result<Hgdi, End> {
     let bad = unsupported(api, Gdi32Case::DibBadSize);
     let layout = |depth: Depth| Layout::new(i32::try_from(width).ok()?, i32::try_from(height).ok()?, depth);
     let bitmap = match grain {
@@ -130,14 +130,14 @@ fn on_bitmap(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-pub(in crate::win) fn strip_size(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<(u32, u32), End> {
+pub fn strip_size(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<(u32, u32), End> {
     let layout = on_bitmap(ctx, api, bitmap)?.pixels.layout();
     Ok((layout.width(), layout.height()))
 }
 
 /// 写す先の左上 (`x`, `y`) と大きさ、転送元の左上。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) struct Place {
+pub struct Place {
     /// 写す先の左上。
     pub to: (i32, i32),
     /// 大きさ。
@@ -156,7 +156,7 @@ pub(in crate::win) struct Place {
 ///
 /// 篩型で絞らない: 座標はどの値でも (外は写さない)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Side, Side, Place, Stamp) -> Result<(), End>)]
-pub(in crate::win) fn stamp_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, onto: Side, source: Side, place: Place, stamp: Stamp) -> Result<(), End> {
+pub fn stamp_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, onto: Side, source: Side, place: Place, stamp: Stamp) -> Result<(), End> {
     let Place { to: (x, y), size: (width, height), from: (sx, sy) } = place;
     if width < 0 || height < 0 {
         return Ok(());
@@ -196,7 +196,7 @@ fn asked([left, top, width, height]: [i32; 4]) -> Area {
 ///
 /// 篩型で絞らない: 座標はどの値でも (外は変えない)
 #[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, &str, Hgdi, [i32; 4], F) -> Result<(), End>)]
-pub(in crate::win) fn edit_strip<F: FnMut(u32, u32, u32) -> u32>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, area: [i32; 4], mut pixel: F) -> Result<(), End> {
+pub fn edit_strip<F: FnMut(u32, u32, u32) -> u32>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, area: [i32; 4], mut pixel: F) -> Result<(), End> {
     let target = on_bitmap(ctx, api, bitmap)?;
     for part in target.clip.intersect(asked(area)).areas() {
         paint(ctx, &target.pixels, *part, |x, y, old| Ok(pixel(x, y, old)))?;
@@ -214,7 +214,7 @@ pub(in crate::win) fn edit_strip<F: FnMut(u32, u32, u32) -> u32>(ctx: &mut Ctx<'
 ///
 /// 篩型で絞らない: 座標はどの値でも (外は `None`)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, [i32; 4]) -> Result<Vec<Option<u32>>, End>)]
-pub(in crate::win) fn strip_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, area: [i32; 4]) -> Result<Vec<Option<u32>>, End> {
+pub fn strip_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, area: [i32; 4]) -> Result<Vec<Option<u32>>, End> {
     let source = on_bitmap(ctx, api, bitmap)?;
     let asked = asked(area);
     let within = asked.intersect(source.pixels.layout().bounds());
@@ -239,7 +239,7 @@ pub(in crate::win) fn strip_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str
 ///
 /// 篩型で絞らない: 座標はどの値でも (外は変えない)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, Hgdi, Place, Rgb) -> Result<(), End>)]
-pub(in crate::win) fn tint_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, mask: Hgdi, place: Place, color: Rgb) -> Result<(), End> {
+pub fn tint_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, mask: Hgdi, place: Place, color: Rgb) -> Result<(), End> {
     let target = on_bitmap(ctx, api, bitmap)?;
     let mask = on_bitmap(ctx, api, mask)?;
     let raw = to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
@@ -261,7 +261,7 @@ pub(in crate::win) fn tint_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, 
 /// - 拒む: ビットマップでないハンドルと既定のビットマップ、色表が空の DIB は `End`
 /// - 後: 形式の値にして戻した色が `color` と同じなら真 @test(sake::guests imageextra::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-pub(in crate::win) fn holds_color(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, color: Rgb) -> Result<bool, End> {
+pub fn holds_color(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, color: Rgb) -> Result<bool, End> {
     let pixels = on_bitmap(ctx, api, bitmap)?.pixels;
     let depth = pixels.layout().depth();
     let raw = to_raw(color, depth, pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
@@ -270,7 +270,7 @@ pub(in crate::win) fn holds_color(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bit
 
 /// 混ぜる割合。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Share {
+pub enum Share {
     /// 画像と相手を半分ずつ。
     Half,
     /// 画像を 3、相手を 1。
@@ -287,7 +287,7 @@ pub(in crate::win) enum Share {
 ///
 /// 篩型で絞らない: 座標はどの値でも (外は変えない)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, Place, Option<Rgb>, Share) -> Result<(), End>)]
-pub(in crate::win) fn mix_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, place: Place, other: Option<Rgb>, share: Share) -> Result<(), End> {
+pub fn mix_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, place: Place, other: Option<Rgb>, share: Share) -> Result<(), End> {
     let layout = on_bitmap(ctx, api, bitmap)?.pixels.layout();
     let bits = match layout.depth() {
         Depth::Rgb555 => 5,

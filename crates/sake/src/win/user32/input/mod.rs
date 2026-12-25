@@ -30,7 +30,7 @@ pub(in crate::win::user32) mod foreground;
 mod show;
 mod steps;
 mod target;
-pub(crate) mod track;
+pub mod track;
 mod under;
 
 pub use self::late::place;

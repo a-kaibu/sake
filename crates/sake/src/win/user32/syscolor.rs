@@ -21,7 +21,7 @@ include!(concat!(env!("OUT_DIR"), "/syscolor_table.rs"));
 ///
 /// 篩型で絞らない: 番号はどの値でも (表の外は黒)
 #[must_use]
-pub(in crate::win) fn system_color(index: u8) -> Rgb {
+pub fn system_color(index: u8) -> Rgb {
     let [red, green, blue, _] = SYSTEM_COLORS.get(usize::from(index)).copied().unwrap_or(0).to_le_bytes();
     Rgb { red, green, blue }
 }

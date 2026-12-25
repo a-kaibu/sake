@@ -29,7 +29,7 @@ pub mod draw;
 pub(crate) use self::draw::{ClassBrush, erase_background};
 mod making;
 pub mod object;
-pub(in crate::win) mod packed;
+pub mod packed;
 pub mod palette;
 pub mod path;
 pub mod pen;
@@ -48,7 +48,7 @@ mod needs;
 pub mod sprite;
 
 pub(crate) use self::draw::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
-pub(crate) use self::draw::draw_bitmap;
+pub use self::draw::draw_bitmap;
 
 use sake_save::Save;
 use crate::win::gdi32::colorref::ColorRef;
