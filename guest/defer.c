@@ -17,6 +17,15 @@ IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 static HWND top, other_top, a, b, stray;
 static int listening;
 
+static void rect_of(const char *name, HWND hwnd) {
+    RECT rect;
+    GetWindowRect(hwnd, &rect);
+    put(name);
+    put_hex((DWORD)rect.left);
+    put(",");
+    put_hex((DWORD)rect.right);
+}
+
 static const char *named(HWND hwnd) {
     return hwnd == NULL ? "null" : hwnd == a ? "a" : hwnd == b ? "b" : hwnd == stray ? "stray" : "other";
 }
@@ -43,6 +52,10 @@ static LRESULT WINAPI child_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpar
         }
         if (msg == 0x0003 || msg == 0x0005) {
             number(" lparam=", (DWORD)lparam);
+        }
+        if (msg == 0x0046 || msg == 0x0083 || msg == 0x0047) {
+            rect_of(" a at=", a);
+            rect_of(" b at=", b);
         }
         put("\r\n");
     }
@@ -172,6 +185,31 @@ void entry(void) {
     case_of("end");
     ended(batch);
     placed(a);
-    (void)same;
+
+    case_of("the same place twice");
+    batch = begun(2);
+    batch = deferred(batch, a, 4, 4, 20, 21, MOVE);
+    batch = deferred(batch, a, 4, 4, 20, 21, MOVE);
+    case_of("end");
+    ended(batch);
+    case_of("moved and only resized");
+    batch = begun(2);
+    batch = deferred(batch, a, 24, 25, 20, 21, MOVE);
+    batch = deferred(batch, b, 0, 0, 22, 23, MOVE | 0x0002);
+    case_of("end");
+    ended(batch);
+    case_of("reorder");
+    batch = begun(2);
+    batch = deferred(batch, b, 0, 0, 0, 0, 0x0013);
+    batch = deferred(batch, a, 26, 27, 24, 25, MOVE);
+    case_of("end");
+    ended(batch);
+    ShowWindow(b, 0);
+    case_of("show");
+    batch = begun(2);
+    batch = deferred(batch, b, 0, 0, 0, 0, 0x0057);
+    batch = deferred(batch, a, 28, 29, 26, 27, MOVE);
+    case_of("end");
+    ended(batch);
     ExitProcess(0);
 }
