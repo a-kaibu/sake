@@ -23,6 +23,7 @@
 #define CSPN strcspn
 #define PBRK strpbrk
 #define TOK strtok
+#define SPLIT split_bytes
 #define LWR _strlwr
 #define UPR _strupr
 #define DUP _strdup

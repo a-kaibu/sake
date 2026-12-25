@@ -872,6 +872,11 @@ about = "環境変数の縦断シナリオのゲスト (`guest/environ.c`)。"
 golden = true
 
 [[guest]]
+name = "crtwide"
+about = "C のランタイムの W の起動の部品と、puts・putchar・putc・rewind のゲスト (`guest/crtwide.c`)。"
+golden = true
+
+[[guest]]
 name = "crtstart"
 about = "C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。"
 golden = true
