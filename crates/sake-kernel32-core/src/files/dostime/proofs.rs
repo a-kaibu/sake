@@ -3,7 +3,7 @@
 //! guest/dostime.c の縦断試験。
 
 use super::{SECOND, SYSTEM_YEARS, TimeFields, from_fields, time_fields};
-use crate::win::kernel32::clock::month_length;
+use sake_variant::calendar::month_length;
 
 /// 範囲: time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
 #[kani::proof]
