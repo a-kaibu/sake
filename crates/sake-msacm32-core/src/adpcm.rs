@@ -4,11 +4,13 @@
 //! 32 ビットで回り込み、標本は 16 ビットに収める。頭が壊れた (表に無い番号の) ブロックは [`None`]。
 //! 圧縮は、復号と同じ状態を進めながら、標本に近い差分を選ぶ。
 
+use crate::pcm::Channels;
 use sake_save::Save;
-use super::pcm::Channels;
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
 /// IMA ADPCM の歩幅。
 const STEPS: [i32; 89] = [
@@ -21,7 +23,7 @@ const STEPS: [i32; 89] = [
 const ADAPTS: [i32; 16] = [230, 230, 230, 230, 307, 409, 512, 614, 768, 614, 512, 409, 307, 230, 230, 230];
 
 /// Microsoft ADPCM の標準の係数の組 (一つ前と二つ前の標本の倍率。256 が 1 倍)。
-pub(super) const PAIRS: [(i16, i16); 7] = [(256, 0), (512, -256), (0, 0), (192, 64), (240, 0), (460, -208), (392, -232)];
+pub const PAIRS: [(i16, i16); 7] = [(256, 0), (512, -256), (0, 0), (192, 64), (240, 0), (460, -208), (392, -232)];
 
 /// Microsoft ADPCM の実時間の圧縮が使う係数の組の番号と、ブロックの始めの歩幅。
 const QUICK_PAIR: u8 = 1;
@@ -29,7 +31,7 @@ const QUICK_DELTA: i16 = 128;
 
 /// Microsoft ADPCM の圧縮の、ブロックの頭の選び方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Care {
+pub enum Care {
     /// 決まった係数と歩幅を使う (実時間)。
     #[save(1)]
     Quick,
@@ -60,7 +62,7 @@ const fn nibbles(byte: u8) -> (u8, u8) {
 
 /// IMA ADPCM の一つのチャンネルの状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Ima {
+pub struct Ima {
     /// 今の標本。
     level: i16,
     /// 歩幅の番号。
@@ -75,7 +77,8 @@ impl Ima {
     /// - 後: 頭の標本と番号 @kani(acm_ima_steps) @test(sake::guests acmadpcm::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 頭はどの値でも (表の外は拒む)
-    pub(super) const fn new([low, high, index, _]: [u8; 4]) -> Option<Ima> {
+    #[must_use]
+    pub const fn new([low, high, index, _]: [u8; 4]) -> Option<Ima> {
         if index > 88 {
             return None;
         }
@@ -90,7 +93,7 @@ impl Ima {
     ///
     /// 篩型で絞らない: 差分は下の 4 ビットだけを見る
     #[flux_rs::spec(fn(&mut Self, u8) -> i16)]
-    pub(super) fn next(&mut self, nibble: u8) -> i16 {
+    pub fn next(&mut self, nibble: u8) -> i16 {
         let step = STEPS.get(usize::from(self.index)).copied().unwrap_or(0);
         let mut change = step / 8;
         if nibble & 4 != 0 {
@@ -155,7 +158,7 @@ impl Ima {
 
 /// Microsoft ADPCM の一つのチャンネルの状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Ms {
+pub struct Ms {
     /// 係数の組。
     pair: (i16, i16),
     /// 歩幅。
@@ -219,7 +222,8 @@ impl Ms {
     /// - 後: 頭の値の状態 @kani(acm_ms_steps) @test(sake::guests acmadpcm::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 頭はどの値でも (表の外は拒む)
-    pub(super) fn new(pair: u8, delta: i16, last: i16, before: i16) -> Option<Ms> {
+    #[must_use]
+    pub fn new(pair: u8, delta: i16, last: i16, before: i16) -> Option<Ms> {
         Some(Ms { pair: *PAIRS.get(usize::from(pair))?, delta: i32::from(delta), last, before })
     }
 
@@ -231,7 +235,7 @@ impl Ms {
     ///
     /// 篩型で絞らない: 差分は下の 4 ビットだけを見る
     #[flux_rs::spec(fn(&mut Self, u8) -> i16)]
-    pub(super) fn next(&mut self, nibble: u8) -> i16 {
+    pub fn next(&mut self, nibble: u8) -> i16 {
         let code = nibble % 16;
         let signed = if code > 7 { i32::from(code).saturating_sub(16) } else { i32::from(code) };
         let level = narrow(self.expected().wrapping_add(signed.wrapping_mul(self.delta)));
@@ -272,7 +276,8 @@ fn word(block: &[u8], at: usize) -> Option<i16> {
 /// - 後: 頭の標本と、差分の下の 4 ビットから順の標本。二つのチャンネルは 4 バイトずつ交互の差分を、一つずつ交互に並べる @test(sake::guests acmadpcm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ブロックはどの長さでも (足りなければ拒む)
-pub(super) fn ima(channels: Channels, block: &[u8]) -> Option<Vec<i16>> {
+#[must_use]
+pub fn ima(channels: Channels, block: &[u8]) -> Option<Vec<i16>> {
     let mut samples = Vec::with_capacity(block.len().saturating_mul(2));
     let (head, rest) = block.split_first_chunk::<4>()?;
     let mut left = Ima::new(*head)?;
@@ -311,7 +316,8 @@ pub(super) fn ima(channels: Channels, block: &[u8]) -> Option<Vec<i16>> {
 /// - 後: 頭の二つ前と一つ前の標本と、差分の上の 4 ビットから順の標本。二つのチャンネルは上が左、下が右 @test(sake::guests acmadpcm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ブロックはどの長さでも (足りなければ拒む)
-pub(super) fn ms(channels: Channels, block: &[u8]) -> Option<Vec<i16>> {
+#[must_use]
+pub fn ms(channels: Channels, block: &[u8]) -> Option<Vec<i16>> {
     let mut samples = Vec::with_capacity(block.len().saturating_mul(2));
     match channels {
         Channels::Mono => {
@@ -339,7 +345,7 @@ pub(super) fn ms(channels: Channels, block: &[u8]) -> Option<Vec<i16>> {
 
 /// 圧縮がブロックを越えて持ち続ける、チャンネルごとの IMA ADPCM の歩幅の番号。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub(super) struct Strides {
+pub struct Strides {
     /// 左 (一つのチャンネルのときも)。
     #[save(1)]
     left: u8,
@@ -358,7 +364,8 @@ pub(super) struct Strides {
 ///
 /// 篩型で絞らない: 標本の数はどの値でも (足りなければ拒む)
 #[flux_rs::spec(fn(Channels, &[i16], &mut Strides) -> Option<Vec<u8>>)]
-pub(super) fn pack_ima(channels: Channels, samples: &[i16], strides: &mut Strides) -> Option<Vec<u8>> {
+#[must_use]
+pub fn pack_ima(channels: Channels, samples: &[i16], strides: &mut Strides) -> Option<Vec<u8>> {
     let mut block = Vec::with_capacity(samples.len());
     let (&first, rest) = samples.split_first()?;
     let mut left = Ima { level: first, index: strides.left };
@@ -454,7 +461,8 @@ impl Track {
 /// - 後: 頭はチャンネルごとの係数の番号、歩幅、始めの二つのフレームで、続きは [`ms`] が読む並びの差分。係数と歩幅は `care` の選び方 @test(sake::guests acmpack::the_default_host_matches_windows) @test(sake::guests acmmode::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 標本の数はどの値でも (足りなければ拒む)
-pub(super) fn pack_ms(channels: Channels, samples: &[i16], care: Care) -> Option<Vec<u8>> {
+#[must_use]
+pub fn pack_ms(channels: Channels, samples: &[i16], care: Care) -> Option<Vec<u8>> {
     let pack = |samples: &[i16]| match care {
         Care::Quick => Track::new(samples, QUICK_PAIR, QUICK_DELTA),
         Care::Best => Track::best(samples),

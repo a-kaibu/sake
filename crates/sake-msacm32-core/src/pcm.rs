@@ -7,14 +7,14 @@
 use sake_save::Save;
 use std::num::NonZeroU32;
 
-use sake::guest::long;
-
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
 /// 標本のビット数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Bits {
+pub enum Bits {
     /// 8 ビット (符号なし、128 が無音)。
     #[save(1)]
     Eight,
@@ -25,7 +25,7 @@ pub(super) enum Bits {
 
 /// チャンネルの数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Channels {
+pub enum Channels {
     /// 一つ。
     #[save(1)]
     Mono,
@@ -40,7 +40,8 @@ impl Channels {
     /// # 契約
     /// - 後: 1 か 2 @kani(acm_pcm_shapes)
     #[flux_rs::spec(fn(Self) -> u32{n: 1 <= n && n <= 2})]
-    pub(super) const fn count(self) -> u32 {
+    #[must_use]
+    pub const fn count(self) -> u32 {
         match self {
             Channels::Mono => 1,
             Channels::Stereo => 2,
@@ -52,7 +53,8 @@ impl Channels {
     /// # 契約
     /// - 後: [`Channels::count`] と同じ数 @kani(acm_pcm_shapes)
     #[flux_rs::spec(fn(Self) -> u16{n: 1 <= n && n <= 2})]
-    pub(super) const fn number(self) -> u16 {
+    #[must_use]
+    pub const fn number(self) -> u16 {
         match self {
             Channels::Mono => 1,
             Channels::Stereo => 2,
@@ -62,16 +64,16 @@ impl Channels {
 
 /// PCM の形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Pcm {
+pub struct Pcm {
     /// チャンネル。
     #[save(1)]
-    pub(super) channels: Channels,
+    pub channels: Channels,
     /// 標本化周波数。
     #[save(2)]
-    pub(super) rate: NonZeroU32,
+    pub rate: NonZeroU32,
     /// ビット数。
     #[save(3)]
-    pub(super) bits: Bits,
+    pub bits: Bits,
 }
 
 impl Pcm {
@@ -80,7 +82,8 @@ impl Pcm {
     /// # 契約
     /// - 後: チャンネルの数とビット数の積のバイト数 (1・2・4) @kani(acm_pcm_shapes)
     #[flux_rs::spec(fn(Self) -> u32{n: 1 <= n && n <= 4})]
-    pub(super) const fn frame(self) -> u32 {
+    #[must_use]
+    pub const fn frame(self) -> u32 {
         match (self.channels, self.bits) {
             (Channels::Mono, Bits::Eight) => 1,
             (Channels::Mono, Bits::Sixteen) | (Channels::Stereo, Bits::Eight) => 2,
@@ -95,8 +98,8 @@ impl Pcm {
 /// - 後: `count * to / from` の切り上げ @kani(acm_pcm_sizes) @test(sake::guests acmpcm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (64 ビットで掛ける)
-const fn scaled(count: u32, from: NonZeroU32, to: NonZeroU32) -> u64 {
-    long(count).saturating_mul(long(to.get())).div_ceil(long(from.get()))
+fn scaled(count: u32, from: NonZeroU32, to: NonZeroU32) -> u64 {
+    u64::from(count).saturating_mul(u64::from(to.get())).div_ceil(u64::from(from.get()))
 }
 
 /// `from` の `bytes` バイトに当たる `to` のバイト数 (acmStreamSize と acmStreamPrepareHeader)。
@@ -106,7 +109,8 @@ const fn scaled(count: u32, from: NonZeroU32, to: NonZeroU32) -> u64 {
 /// - 後: 全てのフレームの数を [`scaled`] にしたバイト数 @kani(acm_pcm_sizes) @test(sake::guests acmpcm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (満たなければ拒む)
-pub(super) fn size(from: Pcm, to: Pcm, bytes: u32) -> Option<u32> {
+#[must_use]
+pub fn size(from: Pcm, to: Pcm, bytes: u32) -> Option<u32> {
     let frames = bytes.checked_div(from.frame())?;
     if frames == 0 {
         return None;
@@ -119,7 +123,7 @@ pub(super) fn size(from: Pcm, to: Pcm, bytes: u32) -> Option<u32> {
 /// 上げるとき (同じ周波数も) は、誤差が負になるまで並べて元の周波数ずつ引き、次のフレームで先の周波数を足す。下げるときは先の周波数を引き、
 /// 負になったフレームだけを一つ並べて元の周波数を足す。誤差の始めは、大きい方の周波数の半分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Pace {
+pub struct Pace {
     /// 元の周波数。
     from: NonZeroU32,
     /// 先の周波数。
@@ -133,7 +137,8 @@ impl Pace {
     ///
     /// # 契約
     /// - 後: 誤差は大きい方の周波数の半分 @kani(acm_pcm_pace) @test(sake::guests acmpcm::the_default_host_matches_windows)
-    pub(super) const fn new(from: NonZeroU32, to: NonZeroU32) -> Pace {
+    #[must_use]
+    pub const fn new(from: NonZeroU32, to: NonZeroU32) -> Pace {
         let larger = if from.get() > to.get() { from.get() } else { to.get() };
         Pace { from, to, error: larger / 2 }
     }
@@ -146,7 +151,8 @@ impl Pace {
     ///
     /// 篩型で絞らない: 数は周波数の比まで (誤差が決める)
     #[flux_rs::spec(fn(&mut Self) -> u32)]
-    pub(super) fn repeats(&mut self) -> u32 {
+    #[must_use]
+    pub fn repeats(&mut self) -> u32 {
         let (from, to) = (self.from.get(), self.to.get());
         if to >= from {
             // 誤差は先の周波数より小さいので、残り (誤差を元の周波数で割った余り) に、先と元の周波数の差を足す。
@@ -169,7 +175,8 @@ impl Pace {
 /// - 後: 128 を引いた 256 倍 @kani(acm_pcm_levels) @test(sake::guests acmpcm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 標本はどの値でも (上の 8 ビットに置いて符号を返すだけ)
-pub(super) const fn raised(value: u8) -> i16 {
+#[must_use]
+pub const fn raised(value: u8) -> i16 {
     i16::from_be_bytes([value ^ 0x80, 0])
 }
 
@@ -179,7 +186,8 @@ pub(super) const fn raised(value: u8) -> i16 {
 /// - 後: 上の 8 ビットに 128 を足したもの @kani(acm_pcm_levels) @test(sake::guests acmpcm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 標本はどの値でも (上の 8 ビットの符号を返すだけ)
-pub(super) const fn lowered(level: i16) -> u8 {
+#[must_use]
+pub const fn lowered(level: i16) -> u8 {
     let [high, _] = level.to_be_bytes();
     high ^ 0x80
 }
@@ -210,7 +218,7 @@ const fn levels(format: Pcm, bytes: &[u8]) -> Option<(i16, i16)> {
 ///
 /// 篩型で絞らない: 高さはどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Vec<u8>, Bits, i16))]
-pub(super) fn push(out: &mut Vec<u8>, bits: Bits, level: i16) {
+pub fn push(out: &mut Vec<u8>, bits: Bits, level: i16) {
     match bits {
         Bits::Eight => out.push(lowered(level)),
         Bits::Sixteen => out.extend(level.to_le_bytes()),
@@ -223,7 +231,8 @@ pub(super) fn push(out: &mut Vec<u8>, bits: Bits, level: i16) {
 /// - 後: 頭から順の標本の高さ。端数のバイトは使わない @test(sake::guests acmpack::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 並びはどの長さでも (全ての標本だけを読む)
-pub(super) fn heights(bits: Bits, bytes: &[u8]) -> Vec<i16> {
+#[must_use]
+pub fn heights(bits: Bits, bytes: &[u8]) -> Vec<i16> {
     match bits {
         Bits::Eight => bytes.iter().map(|&value| raised(value)).collect(),
         Bits::Sixteen => bytes.as_chunks::<2>().0.iter().map(|&pair| i16::from_le_bytes(pair)).collect(),
@@ -232,13 +241,13 @@ pub(super) fn heights(bits: Bits, bytes: &[u8]) -> Vec<i16> {
 
 /// 変換した結果。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Converted {
+pub struct Converted {
     /// 使った元のバイト数。
-    pub(super) used: u32,
+    pub used: u32,
     /// 書くバイト。
-    pub(super) bytes: Vec<u8>,
+    pub bytes: Vec<u8>,
     /// 書いたと答えるバイト数。
-    pub(super) wrote: u32,
+    pub wrote: u32,
 }
 
 /// `room` バイトの出力に収まる、元のフレームの数 (出力のフレームの数を元の周波数に直し、端数を捨てる)。
@@ -247,9 +256,10 @@ pub(super) struct Converted {
 /// - 後: その数を直したフレームの数は `room` のフレームの数を越えない @kani(acm_pcm_room) @test(sake::guests acmpcm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (64 ビットで掛ける)
-pub(super) fn fitting(from: Pcm, to: Pcm, room: u32) -> u64 {
+#[must_use]
+pub fn fitting(from: Pcm, to: Pcm, room: u32) -> u64 {
     let frames = room.checked_div(to.frame()).unwrap_or(0);
-    long(frames).saturating_mul(long(from.rate.get())).checked_div(long(to.rate.get())).unwrap_or(0)
+    u64::from(frames).saturating_mul(u64::from(from.rate.get())).checked_div(u64::from(to.rate.get())).unwrap_or(0)
 }
 
 /// `source` を `from` から `to` に直す。出力は `room` バイトまで。
@@ -259,8 +269,9 @@ pub(super) fn fitting(from: Pcm, to: Pcm, room: u32) -> u64 {
 /// - 後: 使うのは収まる全てのフレーム ([`fitting`]) だけ @test(sake::guests acmpcm::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (全てのフレームだけを読む)
-pub(super) fn convert(from: Pcm, to: Pcm, source: &[u8], room: u32) -> Option<Converted> {
-    let frame = sake::guest::host_len(from.frame());
+#[must_use]
+pub fn convert(from: Pcm, to: Pcm, source: &[u8], room: u32) -> Option<Converted> {
+    let frame = sake_num::host_len(from.frame());
     let mut left_over = fitting(from, to, room);
     let mut pace = Pace::new(from.rate, to.rate);
     let mut used = 0u32;
