@@ -2,13 +2,13 @@
 
 use core::cmp::Ordering;
 
-pub use sake_float::{Floats, Raised, Single};
+use sake_float::{Floats, Raised, Single};
 
 /// 四つの値の組 (行列の行か列)。
 type Four = [Single; 4];
 
 /// 4 行 4 列の行列 (行ごと)。
-pub(super) type Matrix = [Four; 4];
+pub type Matrix = [Four; 4];
 
 /// ゲストの 16 語の並びの行列。
 ///
@@ -16,7 +16,7 @@ pub(super) type Matrix = [Four; 4];
 /// - 後: 4 語ずつが 0 行から順の行 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ビットはどの値でも (載せるだけ)
-pub(super) fn read(floats: Floats, words: [u32; 16]) -> Matrix {
+pub fn read(floats: Floats, words: [u32; 16]) -> Matrix {
     let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = floats.singles(words);
     [[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, o, p]]
 }
@@ -27,7 +27,7 @@ pub(super) fn read(floats: Floats, words: [u32; 16]) -> Matrix {
 /// - 後: 0 行から順に並んだ 16 の値で、旗もそのまま @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 並びはどの値でも (並べ替えるだけ)
-pub(super) const fn flat([[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, o, p]]: Matrix) -> [Single; 16] {
+pub const fn flat([[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, o, p]]: Matrix) -> [Single; 16] {
     [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p]
 }
 
@@ -37,7 +37,7 @@ pub(super) const fn flat([[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, o, p]
 /// - 後: 対角が 1 で他が 0 の、旗の無い行列 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-pub(super) const fn identity(floats: Floats) -> Matrix {
+pub const fn identity(floats: Floats) -> Matrix {
     let (o, i) = (floats.zero(), floats.one());
     [[i, o, o, o], [o, i, o, o], [o, o, i, o], [o, o, o, i]]
 }
@@ -48,7 +48,7 @@ pub(super) const fn identity(floats: Floats) -> Matrix {
 /// - 後: 行と列を入れ替えた行列で、二度行うと元に戻る @kani(d3dx_lanes)
 ///
 /// 篩型で絞らない: 並びはどの値でも (並べ替えるだけ)
-pub(super) const fn transpose([[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, o, p]]: Matrix) -> Matrix {
+pub const fn transpose([[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, o, p]]: Matrix) -> Matrix {
     [[a, e, i, m], [b, f, j, n], [c, g, k, o], [d, h, l, p]]
 }
 
@@ -58,7 +58,7 @@ pub(super) const fn transpose([[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, 
 /// - 後: 対角の四つはビットのまま動かず (読みも書きもしないので旗も起きない)、他は写した [`copied`] 値 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn transpose_in_place(matrix: Matrix) -> Matrix {
+pub fn transpose_in_place(matrix: Matrix) -> Matrix {
     let [[a, _, _, _], [_, f, _, _], [_, _, k, _], [_, _, _, p]] = matrix;
     let [[_, e, i, m], [b, _, j, n], [c, g, _, o], [d, h, l, _]] = copied(transpose(matrix));
     [[a, e, i, m], [b, f, j, n], [c, g, k, o], [d, h, l, p]]
@@ -70,7 +70,7 @@ pub(super) fn transpose_in_place(matrix: Matrix) -> Matrix {
 /// - 後: 値は同じで、旗に `raised` を足した行列 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 並びはどの値でも (並べ替えるだけ)
-pub(super) const fn after([first, second, third, [x, y, z, w]]: Matrix, raised: Raised) -> Matrix {
+pub const fn after([first, second, third, [x, y, z, w]]: Matrix, raised: Raised) -> Matrix {
     [first, second, third, [x, y, z, w.after(raised)]]
 }
 
@@ -80,7 +80,7 @@ pub(super) const fn after([first, second, third, [x, y, z, w]]: Matrix, raised: 
 /// - 後: 値は同じで、SNaN だけが静かになった行列 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn copied(matrix: Matrix) -> Matrix {
+pub fn copied(matrix: Matrix) -> Matrix {
     matrix.map(|row| row.map(Single::copied))
 }
 
@@ -90,7 +90,7 @@ pub(super) fn copied(matrix: Matrix) -> Matrix {
 /// - 後: 単位行列の 3 行の前の三つが `x`・`y`・`z` @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn translation(floats: Floats, x: Single, y: Single, z: Single) -> Matrix {
+pub fn translation(floats: Floats, x: Single, y: Single, z: Single) -> Matrix {
     let [first, second, third, [_, _, _, one]] = identity(floats);
     [first, second, third, [x.copied(), y.copied(), z.copied(), one]]
 }
@@ -101,7 +101,7 @@ pub(super) fn translation(floats: Floats, x: Single, y: Single, z: Single) -> Ma
 /// - 後: 対角が `x`・`y`・`z`・1 で他が 0 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn scaling(floats: Floats, x: Single, y: Single, z: Single) -> Matrix {
+pub fn scaling(floats: Floats, x: Single, y: Single, z: Single) -> Matrix {
     let (o, i) = (floats.zero(), floats.one());
     [[x.copied(), o, o, o], [o, y.copied(), o, o], [o, o, z.copied(), o], [o, o, o, i]]
 }
@@ -112,7 +112,7 @@ pub(super) fn scaling(floats: Floats, x: Single, y: Single, z: Single) -> Matrix
 /// - 後: 前の二つの和と後の二つの和の和 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn paired([a, b, c, d]: Four) -> Single {
+pub fn paired([a, b, c, d]: Four) -> Single {
     (a + b) + (c + d)
 }
 
@@ -142,7 +142,7 @@ fn terms(row: Four, right: &Matrix) -> [[Single; 4]; 4] {
 /// - 後: 16 の内積。答えのビットと二つの NaN のどちらが残るかまで実機と同じ @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn multiply([first, second, third, fourth]: &Matrix, right: &Matrix) -> Matrix {
+pub fn multiply([first, second, third, fourth]: &Matrix, right: &Matrix) -> Matrix {
     [
         terms(*first, right).map(paired),
         terms(*second, right).map(chained),
@@ -168,7 +168,7 @@ fn minor([a0, a1]: [Single; 2], [b0, b1]: [Single; 2]) -> Single {
 /// - 後: 行列式。答えのビットまで実機と同じ @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn determinant([[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, o, p]]: Matrix) -> Single {
+pub fn determinant([[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, o, p]]: Matrix) -> Single {
     // 2 行と 3 行の小行列式。3 列との組は、l を先に置く (符号の逆の) 形で求める。
     let (ij, ik, jk) = (minor([i, j], [m, n]), minor([i, k], [m, o]), minor([j, k], [n, o]));
     let (li, lj, kl) = (minor([l, i], [p, m]), minor([l, j], [p, n]), p * k - o * l);
@@ -215,7 +215,7 @@ fn minus([a, b, c, d]: Four, [e, f, g, h]: Four) -> Four {
 /// - 後: 前の二つと後の二つを入れ替えた組で、二度行うと元に戻る @kani(d3dx_lanes)
 ///
 /// 篩型で絞らない: 並びはどの値でも (並べ替えるだけ)
-pub(super) const fn halves([a, b, c, d]: Four) -> Four {
+pub const fn halves([a, b, c, d]: Four) -> Four {
     [c, d, a, b]
 }
 
@@ -225,17 +225,17 @@ pub(super) const fn halves([a, b, c, d]: Four) -> Four {
 /// - 後: 隣の二つずつを入れ替えた組で、二度行うと元に戻る @kani(d3dx_lanes)
 ///
 /// 篩型で絞らない: 並びはどの値でも (並べ替えるだけ)
-pub(super) const fn neighbours([a, b, c, d]: Four) -> Four {
+pub const fn neighbours([a, b, c, d]: Four) -> Four {
     [b, a, d, c]
 }
 
 /// 逆行列を求めた答え。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Inverse {
+pub struct Inverse {
     /// 逆行列。行列式が 0 か NaN なら `None`。
-    pub(super) matrix: Option<Matrix>,
+    pub matrix: Option<Matrix>,
     /// 行列式。逆行列が無くても、途中の全ての計算の旗を持つ。
-    pub(super) determinant: Single,
+    pub determinant: Single,
 }
 
 /// 逆行列と行列式。
@@ -247,7 +247,8 @@ pub(super) struct Inverse {
 /// - 後: 逆行列と行列式。行列式が 0 か NaN なら逆行列は無い @test(sake::guests dxnear::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn inverse(matrix: Matrix) -> Inverse {
+#[must_use]
+pub fn inverse(matrix: Matrix) -> Inverse {
     let [row0, row1, row2, row3] = transpose(matrix);
     let (row1, row3) = (halves(row1), halves(row3));
 
@@ -292,3 +293,6 @@ pub(super) fn inverse(matrix: Matrix) -> Inverse {
     let scale = (near + near) - (near * near) * determinant;
     Inverse { matrix: Some(minors.map(|minor| minor.map(|value| value * scale))), determinant }
 }
+
+#[cfg(test)]
+mod tests;

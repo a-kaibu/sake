@@ -27,6 +27,7 @@ sake-d3d11-core = { path = "crates/sake-d3d11-core" }
 sake-d3d12 = { path = "crates/sake-d3d12" }
 sake-d3d9 = { path = "crates/sake-d3d9" }
 sake-d3d9-core = { path = "crates/sake-d3d9-core" }
+sake-d3dx9-core = { path = "crates/sake-d3dx9-core" }
 sake-ddraw = { path = "crates/sake-ddraw" }
 sake-ddraw-core = { path = "crates/sake-ddraw-core" }
 sake-display = { path = "crates/sake-display" }

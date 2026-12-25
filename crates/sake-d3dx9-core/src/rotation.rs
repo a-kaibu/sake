@@ -1,8 +1,8 @@
 //! 回転の行列と四元数、二次元の変換。
 
-pub use sake_float::{Angle, Floats, Single, Wide};
-use super::matrix::{Matrix, after, identity, multiply, scaling, transpose};
-use super::vector::normalize3;
+use sake_float::{Angle, Floats, Single, Wide};
+use crate::matrix::{Matrix, after, identity, multiply, scaling, transpose};
+use crate::vector::normalize3;
 
 /// 0.5。
 const HALF: u32 = 0x3F00_0000;
@@ -23,7 +23,7 @@ const COSINE: [u32; 5] = [0x37CC_F5CE, 0xBAB6_061A, 0x3D2A_AAA5, 0xBF00_0000, 0x
 /// - 後: 単精度へ丸めた sin と cos。範囲の外の角は、`order` の一つを積み残しに数える @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn sin_cos(angle: Single, order: Angle) -> (Single, Single) {
+pub fn sin_cos(angle: Single, order: Angle) -> (Single, Single) {
     let (sin, cos) = angle.wide().sin_cos(order);
     let cos = cos.single();
     (sin.single(), cos)
@@ -69,7 +69,7 @@ fn horner<const N: usize>(at: Single, coefficients: [u32; N]) -> Single {
 /// - 後: x 軸の回りの回転の行列 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn rotation_x(floats: Floats, angle: Single) -> Matrix {
+pub fn rotation_x(floats: Floats, angle: Single) -> Matrix {
     let (sin, cos) = sin_cos(angle, Angle::First);
     let (o, i) = (floats.zero(), floats.one());
     [[i, o, o, o], [o, cos, sin, o], [o, -sin, cos, o], [o, o, o, i]]
@@ -81,7 +81,7 @@ pub(super) fn rotation_x(floats: Floats, angle: Single) -> Matrix {
 /// - 後: y 軸の回りの回転の行列 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn rotation_y(floats: Floats, angle: Single) -> Matrix {
+pub fn rotation_y(floats: Floats, angle: Single) -> Matrix {
     let (sin, cos) = sin_cos(angle, Angle::First);
     let (o, i) = (floats.zero(), floats.one());
     [[cos, o, -sin, o], [o, i, o, o], [sin, o, cos, o], [o, o, o, i]]
@@ -93,7 +93,7 @@ pub(super) fn rotation_y(floats: Floats, angle: Single) -> Matrix {
 /// - 後: z 軸の回りの回転の行列 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn rotation_z(floats: Floats, angle: Single, order: Angle) -> Matrix {
+pub fn rotation_z(floats: Floats, angle: Single, order: Angle) -> Matrix {
     let (sin, cos) = sin_cos(angle, order);
     let (o, i) = (floats.zero(), floats.one());
     [[cos, sin, o, o], [-sin, cos, o, o], [o, o, i, o], [o, o, o, i]]
@@ -105,7 +105,7 @@ pub(super) fn rotation_z(floats: Floats, angle: Single, order: Angle) -> Matrix 
 /// - 後: 軸の回りの回転の行列。軸の長さは 1 にしてから使う @test(sake::guests dxnear::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn rotation_axis(floats: Floats, axis: [Single; 3], angle: Single) -> Matrix {
+pub fn rotation_axis(floats: Floats, axis: [Single; 3], angle: Single) -> Matrix {
     let (sin, cos) = sin_cos(angle, Angle::First);
     let (sin, cos) = (sin.wide(), cos.wide());
     let rest = (floats.one().wide() - cos).stored();
@@ -129,7 +129,7 @@ pub(super) fn rotation_axis(floats: Floats, axis: [Single; 3], angle: Single) ->
 /// - 後: 四元数の回転の行列。四元数の長さは 1 にしない @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn rotation_quaternion(floats: Floats, quaternion: [Single; 4]) -> Matrix {
+pub fn rotation_quaternion(floats: Floats, quaternion: [Single; 4]) -> Matrix {
     let [x, y, z, w] = quaternion.map(Single::wide);
     let (x2, y2, z2) = ((x + x).stored(), (y + y).stored(), (z + z).stored());
     let (xx, yy, zz) = ((x2 * x).stored(), (y2 * y).stored(), (z2 * z).stored());
@@ -151,7 +151,7 @@ pub(super) fn rotation_quaternion(floats: Floats, quaternion: [Single; 4]) -> Ma
 /// - 後: 軸の回りの回転の四元数。軸の長さは 1 にしてから使う @test(sake::guests dxnear::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn quaternion_axis(floats: Floats, axis: [Single; 3], angle: Single) -> [Single; 4] {
+pub fn quaternion_axis(floats: Floats, axis: [Single; 3], angle: Single) -> [Single; 4] {
     let half = angle.wide() * floats.single(HALF).wide();
     let (sin, cos) = half.sin_cos(Angle::First);
     let cos = cos.single();
@@ -166,7 +166,7 @@ pub(super) fn quaternion_axis(floats: Floats, axis: [Single; 3], angle: Single) 
 /// - 後: 横揺れ・縦揺れ・偏揺れの順に回す四元数 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn quaternion_yaw_pitch_roll(yaw: Single, pitch: Single, roll: Single) -> [Single; 4] {
+pub fn quaternion_yaw_pitch_roll(yaw: Single, pitch: Single, roll: Single) -> [Single; 4] {
     let ((sy, cy), (sp, cp), (sr, cr)) = (half_angle(yaw), half_angle(pitch), half_angle(roll));
     [
         (sy * sr) * cp + (cy * cr) * sp,
@@ -182,7 +182,7 @@ pub(super) fn quaternion_yaw_pitch_roll(yaw: Single, pitch: Single, roll: Single
 /// - 後: 四元数の積 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn quaternion_multiply([x1, y1, z1, w1]: [Single; 4], [x2, y2, z2, w2]: [Single; 4]) -> [Single; 4] {
+pub fn quaternion_multiply([x1, y1, z1, w1]: [Single; 4], [x2, y2, z2, w2]: [Single; 4]) -> [Single; 4] {
     [
         ((w2 * x1 + x2 * w1) + y2 * z1) + -z2 * y1,
         ((w2 * y1 + -x2 * z1) + y2 * w1) + z2 * x1,
@@ -197,7 +197,7 @@ pub(super) fn quaternion_multiply([x1, y1, z1, w1]: [Single; 4], [x2, y2, z2, w2
 /// - 後: 共役を長さの二乗で割った四元数 @test(sake::guests dxnear::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn quaternion_inverse([x, y, z, w]: [Single; 4]) -> [Single; 4] {
+pub fn quaternion_inverse([x, y, z, w]: [Single; 4]) -> [Single; 4] {
     let square = (z * z + x * x) + (w * w + y * y);
     let near = square.reciprocal();
     let scale = (near + near) - (near * square) * near;
@@ -262,13 +262,13 @@ fn moved_back([first, second, third, [tx, ty, tz, tw]]: Matrix, [x, y]: [Operand
 }
 
 /// 二次元の拡大: 中心と、拡大の向きの角と、軸ごとの倍率。
-pub(super) struct Stretch {
+pub struct Stretch {
     /// 中心。
-    pub(super) center: Option<[Single; 2]>,
+    pub center: Option<[Single; 2]>,
     /// 拡大の軸の角。
-    pub(super) angle: Single,
+    pub angle: Single,
     /// 倍率。
-    pub(super) scale: [Single; 2],
+    pub scale: [Single; 2],
 }
 
 /// 二次元の拡大の行列。
@@ -277,7 +277,7 @@ pub(super) struct Stretch {
 /// - 後: 中心を動かさずに、傾けた軸に沿って拡大する行列 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn stretched(floats: Floats, stretch: &Stretch) -> Matrix {
+pub fn stretched(floats: Floats, stretch: &Stretch) -> Matrix {
     let [x, y] = stretch.scale;
     let scale = scaling(floats, x, y, floats.one());
     let (upright, raised) = stretch.angle.is_zero();
@@ -304,18 +304,18 @@ pub(super) fn stretched(floats: Floats, stretch: &Stretch) -> Matrix {
 }
 
 /// 二次元の変換の後半: 回転と平行移動。
-pub(super) struct Turn {
+pub struct Turn {
     /// 回転の中心。
-    pub(super) center: Option<[Single; 2]>,
+    pub center: Option<[Single; 2]>,
     /// 回転の角。
-    pub(super) angle: Single,
+    pub angle: Single,
     /// 平行移動。
-    pub(super) shift: Option<[Single; 2]>,
+    pub shift: Option<[Single; 2]>,
 }
 
 /// 二次元の変換の関数。中心と平行移動を足し引きする命令の形が違う。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Planar {
+pub enum Planar {
     /// D3DXMatrixTransformation2D。
     Full,
     /// D3DXMatrixAffineTransformation2D。
@@ -328,7 +328,7 @@ pub(super) enum Planar {
 /// - 後: `matrix` の後に、中心の回りの回転と平行移動を続けた行列 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn turned(floats: Floats, matrix: Matrix, turn: &Turn, planar: Planar) -> Matrix {
+pub fn turned(floats: Floats, matrix: Matrix, turn: &Turn, planar: Planar) -> Matrix {
     // Full の形で、登録に読む成分 (x、y)。Affine はどれも登録に読む。
     let shape = |[x, y]: [Single; 2], [loaded_x, loaded_y]: [bool; 2]| {
         let place = |value: Single, loaded: bool| if loaded || planar == Planar::Affine { Operand::Register(value) } else { Operand::Memory(value) };
@@ -345,3 +345,6 @@ pub(super) fn turned(floats: Floats, matrix: Matrix, turn: &Turn, planar: Planar
     };
     turn.shift.map_or(matrix, |shift| moved(matrix, shape(shift, [false, true])))
 }
+
+#[cfg(test)]
+mod tests;

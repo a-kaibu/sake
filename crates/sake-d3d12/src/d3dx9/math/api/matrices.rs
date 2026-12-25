@@ -11,9 +11,9 @@ use crate::d3dx9::{D3dx9, needs};
 
 pub use sake_float::{Angle, Floats, Raised};
 pub use sake::win::float::thread;
-use super::super::matrix::{self, Inverse};
-use super::super::projection::{self, Depth, Hand, Span};
-use super::super::rotation::{self, Planar, Turn};
+use sake_d3dx9_core::matrix::{self, Inverse};
+use sake_d3dx9_core::projection::{self, Depth, Hand, Span};
+use sake_d3dx9_core::rotation::{self, Planar, Turn};
 use super::super::target::Target;
 use super::{answer, compute, guest, store};
 
