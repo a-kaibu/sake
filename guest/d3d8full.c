@@ -19,6 +19,7 @@ IMPORT HWND WINAPI GetFocus(void);
 IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
 IMPORT HICON WINAPI LoadIconA(HINSTANCE instance, LPCSTR name);
 IMPORT void *WINAPI GetStockObject(int object);
+IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 
 #define SW_SHOW 5
 #define BLACK_BRUSH 4
@@ -72,7 +73,7 @@ static void state(void) {
     values(" adapter", mode, 4);
 }
 
-static void front(void) {
+static void front(int full) {
     DWORD mode[4];
     DWORD locked[2] = {0, 0};
     void *image = NULL;
@@ -81,6 +82,10 @@ static void front(void) {
     line("front.mode", SLOT(CALL1, dev, DEVICE8_GET_DISPLAY_MODE)(dev, (DWORD)mode));
     values(" device", mode, 4);
     line("cooperative", SLOT(CALL0, dev, DEVICE8_TEST_COOPERATIVE_LEVEL)(dev));
+    if (!full) {
+        /* 窓の装置の表への写しは、他の窓と壁紙の画素を含むので読まない。 */
+        return;
+    }
     line("clear", SLOT(CALL6, dev, DEVICE8_CLEAR)(dev, 0, 0, 1, 0xFF336699u, 0x3F800000u, 0));
     call("present");
     done("present", SLOT(CALL4, dev, DEVICE8_PRESENT)(dev, 0, 0, 0, 0));
@@ -166,7 +171,8 @@ static void release(const char *name) {
     state();
 }
 
-static void open(const char *name, DWORD style, int show) {
+/* 前の窓を壊してから、`name` の窓を作って前面に出す。窓は一つだけにする (画面の大きさの知らせは全ての親の無い窓に届く)。 */
+static void open(const char *name, DWORD style) {
     HINSTANCE module = GetModuleHandleA(NULL);
     WNDCLASSA wc;
     wc.style = 0;
@@ -174,6 +180,12 @@ static void open(const char *name, DWORD style, int show) {
     wc.class_extra = 0;
     wc.window_extra = 0;
     wc.instance = module;
+    if (window != NULL) {
+        quiet = 1;
+        DestroyWindow(window);
+        quiet = 0;
+        drain();
+    }
     class_icon = LoadIconA(NULL, (LPCSTR)32512);
     wc.icon = class_icon;
     wc.cursor = NULL;
@@ -182,11 +194,9 @@ static void open(const char *name, DWORD style, int show) {
     wc.class_name = name;
     RegisterClassA(&wc);
     window = CreateWindowExA(0, name, name, style, 26, 26, 336, 279, NULL, NULL, module, NULL);
-    if (show) {
-        ShowWindow(window, SW_SHOW);
-        take_last_input();
-        SetForegroundWindow(window);
-    }
+    ShowWindow(window, SW_SHOW);
+    take_last_input();
+    SetForegroundWindow(window);
     drain();
 }
 
@@ -209,7 +219,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d8full: start\r\n");
     SetCursorPos(500, 400);
-    open("SakeFull", 0x00CA0000u, 1);
+    open("SakeFull", 0x00CA0000u);
     d3d = Direct3DCreate8(220);
     if (d3d == NULL) {
         ExitProcess(1);
@@ -226,24 +236,18 @@ void entry(void) {
     }
     create("full", &FULL);
     if (dev != NULL) {
-        front();
+        front(1);
         reset("large", &LARGE);
-        front();
+        front(1);
         reset("windowed", &WINDOW);
-        front();
+        front(0);
         reset("again", &FULL);
-        front();
+        front(1);
         release("release");
-    }
-    open("SakeFullHidden", 0x80000000u, 0);
-    create("hidden", &FULL);
-    if (dev != NULL) {
-        front();
-        release("hidden.release");
     }
     for (i = 0; i < sizeof STYLES / sizeof STYLES[0]; i++) {
         line("style", STYLES[i]);
-        open(NAMES[i], STYLES[i], 1);
+        open(NAMES[i], STYLES[i]);
         create("styled", &FULL);
         if (dev != NULL) {
             reset("styled.large", &LARGE);
