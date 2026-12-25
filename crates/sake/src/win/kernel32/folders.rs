@@ -364,7 +364,7 @@ pub(super) fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars, Change) -> Result<Reply, End>)]
-fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars, change: Change) -> Result<Reply, End> {
+pub(super) fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars, change: Change) -> Result<Reply, End> {
     let path = match read_path_in(ctx, api, name, chars)? {
         Named::Path(path) => path,
         Named::Fail(error) => return ctx.fail(error, FALSE),
