@@ -181,7 +181,7 @@ pub struct Creatable {
 
 impl Creatable {
     /// 試す大きさ。大きさの無い記述は、主面のほかは表示モードの大きさを順に試す。
-    fn sizes(&self) -> &'static [(u32, u32, u32)] {
+    const fn sizes(&self) -> &'static [(u32, u32, u32)] {
         let screen = self.asked.flags & DDSD_CAPS != 0 && self.asked.caps.caps & DDSCAPS_PRIMARYSURFACE != 0;
         if self.asked.flags & SIZED != 0 || screen { &[] } else { MODES }
     }
@@ -209,7 +209,7 @@ impl Creatable {
 
     /// 位置を一つ進める。
     #[flux_rs::spec(fn(&mut Self))]
-    fn step(&mut self) {
+    const fn step(&mut self) {
         let (formats, rounds) = self.formats();
         self.format = self.format.saturating_add(1);
         if self.format < formats.len() {
@@ -436,3 +436,47 @@ pub fn enum_surfaces_returned(ctx: &mut Ctx<'_, '_, Ddraw>, walk: Walk, result: 
     call_surface(ctx, walk)
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::{Creatable, FORMAT_ROUNDS, MODES, TRIED};
+    use super::super::desc::SurfaceDesc;
+    use super::super::faces::DrawVersion;
+    use sake_save::{read, write};
+
+    fn start(flags: u32) -> Creatable {
+        let mut asked = SurfaceDesc { flags, ..SurfaceDesc::default() };
+        asked.format.flags = super::DDPF_RGB;
+        Creatable { asked, this: 1, version: DrawVersion::Seventh, exclusive: false, screen: (640, 480), size: 0, round: 0, format: 0 }
+    }
+
+    /// 大きさも形式も無い記述は、表示モードの大きさごとに、四つの形式を決まった回数ずつ試す。途中のどこで書いて読んでも
+    /// 続きは同じで、書いたものの長さは残りの数によらない。
+    #[test]
+    fn the_walk_is_a_position() {
+        let mut walk = start(super::DDSD_PIXELFORMAT);
+        let long = write(&walk).len() + 8;
+        for (width, height, _) in MODES {
+            for _ in 0..FORMAT_ROUNDS {
+                for format in &TRIED {
+                    let bytes = write(&walk);
+                    assert!(bytes.len() <= long);
+                    walk = read(&bytes).unwrap();
+                    let desc = walk.tried().unwrap();
+                    assert_eq!((desc.width, desc.height, desc.format.bits), (*width, *height, format.bits));
+                    walk.step();
+                }
+            }
+        }
+        assert_eq!(walk.tried(), None);
+    }
+
+    /// 大きさのある記述で、形式を替えないものは、その記述だけを一回試す。
+    #[test]
+    fn a_sized_desc_is_tried_once() {
+        let mut walk = start(super::SIZED);
+        assert_eq!(walk.tried(), Some(walk.asked));
+        walk.step();
+        assert_eq!(walk.tried(), None);
+    }
+}
