@@ -1,0 +1,73 @@
+//! 画面の座標の頂点の読みと、座標の固定小数点。描く計算は [`sake_raster::soft3d::paint`]。
+
+use sake_raster::soft3d::vertex::Vertex;
+
+/// D3DFVF_TLVERTEX の頂点の大きさ: sx sy sz rhw color specular tu tv の 8 語。
+pub const TL_BYTES: usize = 32;
+
+/// 座標の固定小数点の小数の桁: 値 × 2^32 を i128 で持つ。f32 の座標は仮数 24 ビットなので正確に入る。
+const SHIFT: u32 = 32;
+
+/// f32 のビットから固定小数点 (値 × 2^32) へ。仮数の切り捨てが要るほど小さい値は 0 の側へ丸める。
+///
+/// NaN と無限と、固定小数点に入らない大きさは `None`。
+#[must_use]
+pub fn fixed(bits: u32) -> Option<i128> {
+    let sign = bits >> 31;
+    let exp = (bits >> 23) & 0xff;
+    let frac = bits & 0x7f_ffff;
+    if exp == 0xff {
+        return None;
+    }
+    if exp == 0 && frac == 0 {
+        return Some(0);
+    }
+    let (mantissa, base) = if exp == 0 { (i128::from(frac), -149i32) } else { (i128::from((1u32 << 23) | frac), i32::try_from(exp).ok()?.checked_sub(150)?) };
+    let shift = base.checked_add(i32::try_from(SHIFT).ok()?)?;
+    let magnitude = if shift >= 0 {
+        let up = u32::try_from(shift).ok()?;
+        // 上の桁が失われる大きさは表せない。
+        mantissa.checked_shl(up).filter(|shifted| shifted >> up == mantissa)?
+    } else {
+        // 桁落ちする分は切り捨てる (落ちる桁は多くても 117)。
+        mantissa.checked_shr(u32::try_from(shift.checked_neg()?).ok()?)?
+    };
+    Some(if sign == 0 { magnitude } else { magnitude.checked_neg()? })
+}
+
+/// 頂点の先頭の 32 バイト (D3DFVF_TLVERTEX) を読む。足りなければ `None`。
+#[must_use]
+pub fn vertex(bytes: &[u8]) -> Option<Vertex> {
+    let [x, y, z, rhw, color, specular, u, v] = *bytes.get(..TL_BYTES)?.as_chunks::<4>().0 else { return None };
+    let float = f32::from_le_bytes;
+    Some(Vertex { at: [float(x), float(y)], z: float(z), rhw: float(rhw), color: u32::from_le_bytes(color), specular: u32::from_le_bytes(specular), texture: [float(u), float(v)] })
+}
+
+/// 頂点の並びの先頭の `count` 個。並びが短ければ `None`。
+#[must_use]
+pub fn vertices(bytes: &[u8], count: usize) -> Option<Vec<Vertex>> {
+    let whole = bytes.get(..count.checked_mul(TL_BYTES)?)?;
+    whole.as_chunks::<TL_BYTES>().0.iter().map(|one| vertex(one)).collect()
+}
+
+/// 16 ビットの索引の並び `indices` で `verts` を並べ替える。頂点の数を超える索引があれば `None`。端の 1 バイトは数えない。
+#[must_use]
+pub fn picked<T: Copy>(verts: &[T], indices: &[u8]) -> Option<Vec<T>> {
+    indices.as_chunks::<2>().0.iter().map(|pair| verts.get(usize::from(u16::from_le_bytes(*pair))).copied()).collect()
+}
+
+/// 多角形の符号付きの面積の二倍 (2^64 倍)。画面の座標で時計回りなら正。座標が固定小数点に入らないか、積が溢れれば `None`。
+#[must_use]
+pub fn twice_area(points: &[[f32; 2]]) -> Option<i128> {
+    let Some((&[x, y], rest)) = points.split_first() else { return Some(0) };
+    let away = |to: f32, from: f32| fixed(to.to_bits())?.checked_sub(fixed(from.to_bits())?);
+    let mut area = 0i128;
+    for &[[x0, y0], [x1, y1]] in rest.array_windows::<2>() {
+        let turned = away(x0, x)?.checked_mul(away(y1, y)?)?.checked_sub(away(x1, x)?.checked_mul(away(y0, y)?)?)?;
+        area = area.checked_add(turned)?;
+    }
+    Some(area)
+}
+
+#[cfg(test)]
+mod tests;
