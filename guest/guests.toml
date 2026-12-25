@@ -4513,6 +4513,11 @@ about = "Direct3D 8 の点と線で塗る三角形を描いて画素を読むゲ
 golden = true
 
 [[guest]]
+name = "d3d8full"
+about = "Direct3D 8 の全画面の装置を作り、窓の装置と行き来するゲスト (`guest/d3d8full.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8init"
 about = "Direct3D 8 の装置・裏の面・面の写し・テクスチャ・バッファ・Clear・Present・Reset を使うゲスト (`guest/d3d8init.c`)。"
 golden = true

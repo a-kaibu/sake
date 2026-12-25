@@ -9,7 +9,6 @@ fragment	crates/sake-files/tests/macos.rs#number crates/sake-mac/tests/calls.rs#
 fragment	crates/sake-files/tests/macos.rs#open crates/sake-mac/src/calls.rs#opening	試験は製品と独立に macOS の旗を読む。製品だけが、意味を確かめていない旗で止まる。意図した写し
 fragment	crates/sake-arm64/src/exec.rs#run crates/sake-x64/src/exec.rs#run	一命令ずつ進める骨格だけが同じで、止まる理由 (Exit) と、完了した命令を数える決まりが CPU ごとに違う。意図した写し
 exact	crates/sake-arm64/src/bits.rs#wide crates/sake-x64/src/alu.rs#wide	const fn で u32 を u64 に広げる 2 文 (From は const fn で呼べない)。CPU の crate は互いを知らず、共通の語彙 (sake-isa) は番地とメモリだけを持つ。意図した写し
-fragment	crates/sake-d3d9/src/d3d8/factory.rs#get_adapter_display_mode crates/sake-d3d9/src/d3d9/factory.rs#get_adapter_display_mode	入口の骨格 (工場を確かめ、無いアダプターを拒み、版ごとの表の値を書く) が並行するだけで、オブジェクトの表と DISPLAY_MODE は DLL ごとに別
 fragment	crates/sake-d3d9/src/d3d8/targets.rs#get_depth_stencil_surface crates/sake-d3d9/src/d3d9/depth.rs#get_depth_stencil_surface	入口の骨格 (据えた面を渡すか、NULL を書いて NOTFOUND) が並行するだけで、装置の表と参照の数え方は DLL ごとに別
 shaped	crates/sake-d3d9/build/d3d8.rs#generate crates/sake-d3d9/build/d3d9.rs#generate	表の名前と行を並べて書き出す骨格だけが並行し、読む golden の書き方と表の中身は版ごとに違う。共通の書き出しは put_subjects と put_tables
 exact	crates/sake-harness/src/flat.rs#Flat::fetch crates/sake-wasm/tests/differential/wide_ram.rs#Paged<R>::fetch checks/x86-oracle/src/x64.rs#Model::fetch	Bus の約束の関数を、そのメモリの read へ渡す一行だけが同じ。領域の持ち方 (一つの続いた領域と、実 CPU の頁ごとの許可) は別。意図した写し
