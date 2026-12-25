@@ -167,6 +167,8 @@ pub struct Mapping {
     world: Matrix,
     /// 32 ビットの GDI が次の点を切り捨てる (写像を変えた後に LPtoDP か掛け合わせがあった)。
     warm: bool,
+    /// 世界の変換を置き換えたか、掛け合わせたことがある。
+    worn: bool,
     /// 伸幅かモードを変えてから、まだ写像を読んでいない (GDI.MAP.ISOTROPIC)。
     unsettled: bool,
 }
@@ -174,7 +176,7 @@ pub struct Mapping {
 /// 単精度の値はビット列で比べる。
 impl PartialEq for Mapping {
     fn eq(&self, other: &Mapping) -> bool {
-        let key = |map: &Mapping| (map.mode, map.graphics, [map.window_ext, map.viewport_ext, map.window_org, map.viewport_org], map.world.map(f32::to_bits), map.warm, map.unsettled);
+        let key = |map: &Mapping| (map.mode, map.graphics, [map.window_ext, map.viewport_ext, map.window_org, map.viewport_org], map.world.map(f32::to_bits), map.warm, map.worn, map.unsettled);
         key(self) == key(other)
     }
 }
@@ -189,7 +191,7 @@ impl Default for Mapping {
 
 impl Mapping {
     /// 作った DC の写像: MM_TEXT、GM_COMPATIBLE、伸幅 1、原点 0、単位の世界の変換。
-    pub const INITIAL: Mapping = Mapping { mode: Mode::Text, graphics: Graphics::Compatible, window_ext: (1, 1), viewport_ext: (1, 1), window_org: (0, 0), viewport_org: (0, 0), world: IDENTITY, warm: false, unsettled: false };
+    pub const INITIAL: Mapping = Mapping { mode: Mode::Text, graphics: Graphics::Compatible, window_ext: (1, 1), viewport_ext: (1, 1), window_org: (0, 0), viewport_org: (0, 0), world: IDENTITY, warm: false, worn: false, unsettled: false };
 
     /// マッピングモード。
     #[must_use]
@@ -526,6 +528,19 @@ impl Mapping {
         self.warm = true;
     }
 
+    /// ページの写像 (伸幅) が、左右と上下をそれぞれ裏返すか。
+    #[must_use]
+    pub const fn page_mirrors(&self) -> (bool, bool) {
+        (self.window_ext.0.signum() * self.viewport_ext.0.signum() < 0, self.window_ext.1.signum() * self.viewport_ext.1.signum() < 0)
+    }
+
+    /// 世界の変換を置き換えたか、掛け合わせたことがある。単位に戻しても GM_COMPATIBLE に戻しても残り、図形の箱の取り方を変える
+    /// (guest/pathstate.golden)。
+    #[must_use]
+    pub const fn worn(&self) -> bool {
+        self.worn
+    }
+
     /// 世界の変換を置く。GM_ADVANCED でないか、行列式が 0 なら何も変えず偽 (GDI.XFORM.SINGULAR)。
     ///
     /// # 契約
@@ -534,6 +549,7 @@ impl Mapping {
         self.warm = false;
         let allowed = self.graphics == Graphics::Advanced && world[0] * world[3] - world[1] * world[2] != 0.0;
         if allowed {
+            self.worn |= world.map(f32::to_bits) != self.world.map(f32::to_bits);
             self.world = world;
         }
         allowed
@@ -555,6 +571,7 @@ impl Mapping {
             Modify::After => combine(self.world, matrix),
         };
         self.warm = how != Modify::Reset;
+        self.worn |= how != Modify::Reset;
         true
     }
 }

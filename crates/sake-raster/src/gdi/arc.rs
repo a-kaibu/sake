@@ -404,6 +404,18 @@ impl ArcBox {
         Self { a, b, c, d: fixed_add(c, raw_w), w, h, center }
     }
 
+    /// 角がどれも画素の上にあれば、向かい合う `a` と `c` を 4 分の 1 画素だけ外へ動かした箱。`b` は `c` の左右と `a` の上下に合わせるので、
+    /// 回った箱は傾く (guest/pathbare.golden)。
+    pub(super) fn grown(self) -> Self {
+        let whole = |(x, y): (i64, i64)| x.rem_euclid(16) == 0 && y.rem_euclid(16) == 0;
+        if !(whole(self.a) && whole(self.b) && whole(self.c)) {
+            return self;
+        }
+        let across = if self.a.0 > self.c.0 { 4 } else { -4 };
+        let down = if self.a.1 >= self.c.1 { 4 } else { -4 };
+        Self::spanned(fixed_add(self.a, (across, down)), fixed_add(self.b, (-across, down)), fixed_add(self.c, (-across, -down)))
+    }
+
     /// 単位円の座標を箱の 28.4 固定小数点へ写す。乗算と加算は単精度で行い、それから整数へ丸める。
     fn xform(&self, point: (f32, f32)) -> (i64, i64) {
         let small = |v: i64| f32_from_i32_exact(i32::clamped(v));
@@ -614,11 +626,12 @@ fn quadrant_of((x, y): (f32, f32)) -> Quadrant {
 }
 
 /// 箱に入る楕円の、`start` 度から `sweep` 度の弧の制御点 (win32kfull の AngleArc、kikizake の GDI.PATH.ANGLEARC)。
-/// 角度は箱の向きに増え、`sweep` は 0 以上。一周を越えた分は 8 周まで重ねて回る。
+/// 角度は箱の向きに増え、`sweep` は 0 以上。一周を越えた分は 8 周まで重ねて回る。時計回りの余弦は、符号を戻した角度の表の値
+/// (guest/pathbare.golden の mode.pen.4.12.1)。
 ///
 /// # 契約
 /// - 後: 3n+1 個の点で、最初の点が弧の始まり @test(super::figure::tests::angle_arcs_match_the_measured_paths)
-pub(super) fn angle_arc(arcbox: &ArcBox, start: f32, sweep: f32) -> Vec<(i64, i64)> {
+pub(super) fn angle_arc(arcbox: &ArcBox, turn: Turn, start: f32, sweep: f32) -> Vec<(i64, i64)> {
     /// 弧の角度の表の範囲。越えた角度は、単位円の点から取り直す。
     const TABLE: std::ops::RangeInclusive<f32> = -3600.0..=3600.0;
     let mut a0 = start;
@@ -627,7 +640,12 @@ pub(super) fn angle_arc(arcbox: &ArcBox, start: f32, sweep: f32) -> Vec<(i64, i6
     let mut quarters = quarters;
     let mut a1 = a0 + sweep;
     let reach = a1 - a0;
-    let point = if reach != 0.0 && reach < FP_3_0 { cos_sin_precise } else { cos_sin };
+    let precise = reach != 0.0 && reach < FP_3_0;
+    let point = |degrees: f32| match turn {
+        _ if precise => cos_sin_precise(degrees),
+        Turn::Counterclockwise => cos_sin(degrees),
+        Turn::Clockwise => (ef_cos(-degrees), ef_sin(degrees)),
+    };
     let (v0, v1) = (point(a0), point(a1));
     let (mut q0, mut q1) = (quadrant_of(v0), quadrant_of(v1));
     if !TABLE.contains(&a0) {

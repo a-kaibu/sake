@@ -317,5 +317,5 @@ pub(in crate::win::gdi32) fn round_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, t
         return rectangle(ctx, (dc, left, top, right, bottom));
     }
     let corner = (corner_w.0, corner_h.0);
-    draw_figure(ctx, "RoundRect", dc, (left, top, right, bottom), |area| round::round_rect(area, corner), |frame| Some(Figure::round_rect(frame, corner)))
+    draw_figure(ctx, "RoundRect", dc, (left, top, right, bottom), |area| round::round_rect(area, corner), |frame| Figure::round_rect(frame, corner))
 }

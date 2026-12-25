@@ -1,6 +1,7 @@
 //! 論理の座標から装置の座標への、点と箱の写し方。写像と DC のモードで決まる (guest/pathmap.golden)。
 //!
-//! GM_COMPATIBLE では点を画素へ丸め、箱は右と下の画素を除く。GM_ADVANCED では点を 28.4 のまま残し、箱は右と下の縁まで入る。
+//! GM_COMPATIBLE では点を画素へ丸め、GM_ADVANCED では点を 28.4 のまま残す。箱は、GM_ADVANCED か、世界の変換を使ったことのある DC
+//! ([`Mapping::worn`]) では右と下の縁まで入り、そうでなければ右と下の画素を除く (guest/pathstate.golden)。
 
 use super::arc::{ArcBox, Reach, Turn};
 use super::figure::{Spot, whole};
@@ -14,8 +15,17 @@ pub enum Plane {
     Shift(i64, i64),
     /// 点ごとに画素へ丸める写像 (GM_COMPATIBLE)。
     Pixels(Mapping, Bits),
-    /// 28.4 のまま残す写像 (GM_ADVANCED)。
-    World(Mapping, Bits),
+    /// 箱が右と下の縁まで入る写像 (GM_ADVANCED か、世界の変換を使ったことのある DC)。
+    World(Mapping, Bits, Grain),
+}
+
+/// 点を丸める単位。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Grain {
+    /// 画素 (GM_COMPATIBLE)。
+    Pixel,
+    /// 1/16 画素 (GM_ADVANCED)。
+    Sixteenth,
 }
 
 /// 図形の箱: 角度と角の比を測る論理の矩形と、装置の箱。
@@ -23,7 +33,9 @@ pub enum Plane {
 pub struct Frame {
     /// 論理の矩形 `[左, 上, 右, 下]`。左右と上下の順は装置の箱に合わせる。
     pub(super) rect: [i32; 4],
-    /// 装置の箱。
+    /// Rectangle の装置の箱。
+    pub(super) edges: ArcBox,
+    /// 曲線の図形の装置の箱。
     pub(super) oval: ArcBox,
     /// 画素の箱 (GM_COMPATIBLE) なら、その矩形と取り方と向き。
     pub(super) pixels: Option<(Area, Reach, Turn)>,
@@ -56,8 +68,18 @@ impl Frame {
         if area.left >= area.right || area.top >= area.bottom {
             return None;
         }
-        let oval = ArcBox::new(reach, [area.left, area.top, area.right, area.bottom], turn);
-        Some(Frame { rect: turned(rect, turn), oval, pixels: Some((area, reach, turn)) })
+        let boxed = |reach| ArcBox::new(reach, [area.left, area.top, area.right, area.bottom], turn);
+        Some(Frame { rect: turned(rect, turn), edges: boxed(Reach::Framed), oval: boxed(reach), pixels: Some((area, reach, turn)) })
+    }
+}
+
+impl Frame {
+    /// 枠を引かない曲線の図形の箱が、幅か高さが 1 画素で裏返るか。その図形は何も記録しない (guest/pathbare.golden)。
+    pub(super) const fn inverted(&self) -> bool {
+        match self.pixels {
+            Some((area, Reach::Filled, _)) => area.right.saturating_sub(area.left) == 1 || area.bottom.saturating_sub(area.top) == 1,
+            Some((_, Reach::Framed, _)) | None => false,
+        }
     }
 }
 
@@ -68,7 +90,8 @@ impl Plane {
         let mut settled = *map;
         settled.settle();
         match (map.graphics(), map.shift()) {
-            (Graphics::Advanced, _) => Plane::World(settled, bits),
+            (Graphics::Advanced, _) => Plane::World(settled, bits, Grain::Sixteenth),
+            (Graphics::Compatible, _) if map.worn() => Plane::World(settled, bits, Grain::Pixel),
             (Graphics::Compatible, Some((across, down))) => Plane::Shift(across, down),
             (Graphics::Compatible, None) => Plane::Pixels(settled, bits),
         }
@@ -78,7 +101,7 @@ impl Plane {
     fn pixel(&self, at: (i32, i32)) -> (i64, i64) {
         match self {
             Plane::Shift(across, down) => (i64::from(at.0).saturating_add(*across), i64::from(at.1).saturating_add(*down)),
-            Plane::Pixels(map, bits) | Plane::World(map, bits) => {
+            Plane::Pixels(map, bits) | Plane::World(map, bits, _) => {
                 let (x, y) = map.to_device(at, *bits);
                 (i64::from(x), i64::from(y))
             }
@@ -92,23 +115,30 @@ impl Plane {
     #[must_use]
     pub fn spot(&self, at: (i32, i32)) -> Spot {
         match self {
-            Plane::Shift(..) | Plane::Pixels(..) => whole(self.pixel(at)),
-            Plane::World(map, bits) => map.to_fixed(at, *bits),
+            Plane::World(map, bits, Grain::Sixteenth) => map.to_fixed(at, *bits),
+            Plane::Shift(..) | Plane::Pixels(..) | Plane::World(_, _, Grain::Pixel) => whole(self.pixel(at)),
         }
     }
 
-    /// 論理の対角の二点 (どの順でもよい) の図形の箱。GM_COMPATIBLE で幅か高さが 0 画素なら `None`。
+    /// 論理の対角の二点 (どの順でもよい) の図形の箱。右と下の画素を除く写像で幅か高さが 0 画素なら `None`。
     ///
     /// # 契約
-    /// - 後: GM_COMPATIBLE なら右と下の画素を除いた箱、GM_ADVANCED なら角を写した平行四辺形 @test(boxes_lose_an_edge_only_in_the_compatible_mode)
+    /// - 後: 縁まで入る写像 ([`Plane::World`]) なら角を写した平行四辺形、他の写像なら右と下の画素を除いた箱 @test(boxes_lose_an_edge_only_in_the_compatible_mode)
     #[must_use]
     pub fn frame(&self, [x0, y0, x1, y1]: [i32; 4], reach: Reach, turn: Turn) -> Option<Frame> {
-        if let Plane::World(map, bits) = self {
-            let rect = turned([x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1)], turn);
+        if let Plane::World(map, _, grain) = self {
+            // GM_COMPATIBLE では、ページの写像が裏返す軸も装置の小さい側から並べる。
+            let (flipped, upturned) = if *grain == Grain::Pixel { map.page_mirrors() } else { (false, false) };
+            let along = |from: i32, to: i32, mirrored: bool| if mirrored { (from.max(to), from.min(to)) } else { (from.min(to), from.max(to)) };
+            let ((left, right), (top, bottom)) = (along(x0, x1, flipped), along(y0, y1, upturned));
+            let rect = turned([left, top, right, bottom], turn);
             let [left, top, right, bottom] = rect;
-            let corner = |x, y| map.to_fixed((x, y), *bits);
-            let oval = ArcBox::spanned(corner(right, top), corner(left, top), corner(left, bottom));
-            return Some(Frame { rect, oval, pixels: None });
+            let edges = ArcBox::spanned(self.spot((right, top)), self.spot((left, top)), self.spot((left, bottom)));
+            let oval = match reach {
+                Reach::Framed => edges,
+                Reach::Filled => edges.grown(),
+            };
+            return Some(Frame { rect, edges, oval, pixels: None });
         }
         let (from, to) = (self.pixel((x0, y0)), self.pixel((x1, y1)));
         let ((left, right), (l, r)) = ordered((x0, from.0), (x1, to.0));
@@ -137,10 +167,9 @@ impl Plane {
                 let to = self.pixel((edge(x, radius)?, edge(y, radius)?));
                 [fixed(from.0)?, fixed(from.1)?, fixed(to.0)?, fixed(to.1)?]
             }
-            Plane::World(map, bits) => {
+            Plane::World(..) => {
                 let rect = turned([edge(x, back)?, edge(y, back)?, edge(x, radius)?, edge(y, radius)?], turn);
-                let corner = |x, y| map.to_fixed((x, y), *bits);
-                return Some(Circle(ArcBox::spanned(corner(rect[2], rect[1]), corner(rect[0], rect[1]), corner(rect[0], rect[3]))));
+                return Some(Circle(ArcBox::spanned(self.spot((rect[2], rect[1])), self.spot((rect[0], rect[1])), self.spot((rect[0], rect[3])))));
             }
         };
         Some(Circle(match turn {

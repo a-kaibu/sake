@@ -27,7 +27,7 @@ proptest! {
         let frame = (Some(left.saturating_mul(16)), Some(top.saturating_mul(16)), Some(area.right.saturating_sub(1).saturating_mul(16)), Some(area.bottom.saturating_sub(1).saturating_mul(16)));
         for turn in [Turn::Counterclockwise, Turn::Clockwise] {
             let boxed = Frame::of_pixels(area, Reach::Framed, turn).unwrap();
-            for figure in [Figure::rectangle(&boxed), Figure::ellipse(&boxed).unwrap(), Figure::round_rect(&boxed, corner)] {
+            for figure in [Figure::rectangle(&boxed), Figure::ellipse(&boxed).unwrap(), Figure::round_rect(&boxed, corner).unwrap()] {
                 prop_assert!(figure.closed);
                 prop_assert_eq!(bounds(&figure), frame);
             }
