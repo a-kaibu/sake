@@ -9337,6 +9337,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicguestbmp"
+about = "ゲストの作った源からのビットマップの測定: 呼ぶ順、失敗の答え、聞くたびに変わる形式と大きさ、矩形の切り方を書くゲスト (`guest/wicguestbmp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicguestfail"
 about = "ゲストの作った源の上の切り抜きと向きの変換の、引数の拒み・パレット・途中の失敗のゲスト (`guest/wicguestfail.c`)。"
 golden = true

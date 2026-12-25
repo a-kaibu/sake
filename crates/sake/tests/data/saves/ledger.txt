@@ -7666,6 +7666,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 { 1 `sake_windowscodecs::foreign::Sizing`, },
   8 { 1 `sake_windowscodecs::foreign::Copying`, },
   9 { 1 `sake_windowscodecs::foreign::convert::Step`, },
+  10 { 1 `sake_windowscodecs::foreign::create::Step`, },
 >;
 `sake_windowscodecs::foreign::Turner` = {
   1 u32,
@@ -7703,6 +7704,37 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 { 1 `sake_windowscodecs::foreign::convert::Plan`, 2 `sake_image::format::Format`, },
   7 { 1 `sake_windowscodecs::foreign::convert::Plan`, 2 `sake_image::format::Format`, 3 `sake_image::place::Size`, 4 u32, },
   8 { 1 `sake_windowscodecs::foreign::convert::Run`, },
+>;
+`sake_windowscodecs::foreign::create::Chosen` = {
+  1 `sake_windowscodecs::foreign::create::Start`,
+  2 { 1? `sake_image::place::Rect`, },
+};
+`sake_windowscodecs::foreign::create::Copying` = {
+  1 u32,
+  2 `sake_image::place::Rect`,
+  3 `sake_image::format::Format`,
+  4 array 4 packed u32,
+  5 u32,
+  6 u32,
+};
+`sake_windowscodecs::foreign::create::Part` = <
+  1 { 1 u32, },
+  2 { 1 u32, 2 u32, 3 u32, 4 u32, },
+>;
+`sake_windowscodecs::foreign::create::Start` = {
+  1 u32,
+  2 u32,
+  3 `sake_windowscodecs::foreign::create::Part`,
+};
+`sake_windowscodecs::foreign::create::Step` = <
+  1 { 1 `sake_windowscodecs::foreign::create::Start`, },
+  2 { 1 `sake_windowscodecs::foreign::create::Start`, },
+  3 { 1 `sake_windowscodecs::foreign::create::Start`, },
+  4 { 1 `sake_windowscodecs::foreign::create::Chosen`, },
+  5 { 1 `sake_windowscodecs::foreign::create::Chosen`, },
+  6 { 1 `sake_windowscodecs::foreign::create::Chosen`, 2 `sake_image::format::Format`, },
+  7 { 1 `sake_windowscodecs::foreign::create::Copying`, },
+  8 { 1 `sake_windowscodecs::foreign::create::Copying`, 2 `sake_windowscodecs::bitmap::Held`, },
 >;
 `sake_windowscodecs::foreign::plan::Plan` = {
   1 `sake_image::place::Turn`,
