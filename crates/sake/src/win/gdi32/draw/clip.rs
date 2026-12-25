@@ -93,13 +93,13 @@ pub(in crate::win::gdi32) fn intersect_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc
     let rect = clip_rect(current, [left.0, top.0, right.0, bottom.0]);
     // kikizake GDI.CLIP.AGAIN — 戻り値には更新前の clip の形も効く。
     let (clip, code) = if let Some(old) = &current.clip {
-        let clip = clip_to_rect(old, rect);
-        let null = clip.is_empty() && (rect.is_empty() || complexity(old) != SIMPLEREGION);
+        let clip = clip_to_rect(old.points(), rect);
+        let null = clip.is_empty() && (rect.is_empty() || complexity(old.points()) != SIMPLEREGION);
         (clip, if null { NULLREGION } else { COMPLEXREGION })
     } else {
         (Region::rect(rect), COMPLEXREGION)
     };
-    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.clip = Some(clip);
+    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.clip = Some(clip.into());
     Ok(Reply::Return(code))
 }
 
@@ -156,7 +156,7 @@ pub(in crate::win::gdi32) fn offset_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x,
     }
     let Some(clip) = &dc_ref_of(ctx.dll(), API, dc.0)?.clip else { return Ok(Reply::Return(SIMPLEREGION)) };
     let moved = clip.offset(i64::from(x.0), i64::from(y.0));
-    let code = complexity(&moved);
+    let code = complexity(moved.points());
     ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.clip = Some(moved);
     Ok(Reply::Return(code))
 }
@@ -174,11 +174,11 @@ pub(in crate::win::gdi32) fn exclude_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, 
     let rect = clip_rect(current, [left.0, top.0, right.0, bottom.0]);
     // 抜くのは clip そのもの。面で切るのは表示や照会のときだけ。
     let region = match &current.clip {
-        Some(clip) => combine_scanline(clip.areas(), &[rect], Mode::Diff),
+        Some(clip) => combine_scanline(clip.points().areas(), &[rect], Mode::Diff),
         None => combine_scanline(&[surface_bounds(ctx, API, current)?], &[rect], Mode::Diff),
     };
     let code = if region.is_empty() { NULLREGION } else { COMPLEXREGION };
-    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.clip = Some(region);
+    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.clip = Some(region.into());
     Ok(Reply::Return(code))
 }
 
@@ -239,11 +239,11 @@ pub(super) fn select_clip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32
     let bounds = surface_bounds(ctx, api, current)?;
     let clip = match (&current.clip, mode) {
         (_, Mode::Copy) | (None, Mode::And) => rgn.clone(),
-        (None, _) => combine_scanline(&[bounds], rgn.areas(), mode),
-        (Some(old), _) => combine_scanline(old.areas(), rgn.areas(), mode),
+        (None, _) => combine_scanline(&[bounds], rgn.points().areas(), mode).into(),
+        (Some(old), _) => combine_scanline(old.points().areas(), rgn.points().areas(), mode).into(),
     };
     // GetClipRgn と OffsetClipRgn は面の外も使う。戻り値だけ面との重なりで測る。
-    let code = complexity(&clip_to_rect(&clip, bounds));
+    let code = complexity(&clip_to_rect(clip.points(), bounds));
     ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
     Ok(Reply::Return(code))
 }

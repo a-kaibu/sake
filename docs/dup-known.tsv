@@ -1,8 +1,5 @@
 # 意図した写し: 種類<TAB>場所 (パス#名前、空白で区切る)<TAB>理由。sake-lint の dup が照合する。
 fragment	crates/sake/src/win/gdi32/draw/blit.rs#bit_blt crates/sake/src/win/gdi32/draw/blit.rs#stretch_blt	共通の入り口は blit_entry に抽出済みで、残りの形は ROP を転送先に写す骨格が転送ごとに並行するだけ (写す中身は伸縮の写像で別)
-fragment	crates/sake/src/win/gdi32/draw/shape.rs#fill_fixed_rows_pattern crates/sake/src/win/gdi32/draw/polygon.rs#scan_fill	行や区間の両端の間を模様で塗る骨格は共通だが、fill_fixed_rows_pattern は 28.4 の走査の区間を一度に塗り、scan_fill は多角形の辺との有理数の交点を画素ごとに塗る。意図した写し
-fragment	crates/sake/src/win/gdi32/regions/scanline.rs#polygon_rows crates/sake/src/win/gdi32/regions/scanline/tests.rs#naive_crossings_at	試験の参照実装は本実装とは独立に全ての辺を毎行調べる。AET の最適化を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
-fragment	crates/sake/src/win/gdi32/regions/scanline.rs#polygon_rows crates/sake/src/win/gdi32/regions/scanline/tests.rs#naive_polygon_rows	試験の参照実装は本実装とは独立に全ての辺を毎行調べ、行を縦に繋げない。AET と行の併合を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
 fragment	crates/sake/src/win/gdi32/draw/polygon.rs#poly_polygon crates/sake/src/win/gdi32/draw/polygon.rs#polygon	入り口 (NULL の検査と DC とペンとブラシの用意) と scan_fill・draw_loop への委譲は描くものの個数が違うだけで並行する。走査と辺の描画は scan_fill と draw_loop に抽出済みで、残りは小さい骨格。意図した写し
 exact	crates/sake-cpu/src/exec.rs#Ctx<'_,B>::flags crates/sake-x64/src/exec.rs#Ctx<'_,B>::flags	フラグの更新 (Update::apply) は sake-cpu の一つを使い、残りは CPU ごとに別の型の文脈へ書く 2 文だけ。意図した写し
 fragment	crates/sake-cpu/src/exec.rs#run crates/sake-x64/src/exec.rs#run	一命令ずつ進める骨格だけが同じで、止まる理由 (Exit) と状態の型が CPU ごとに違う。意図した写し

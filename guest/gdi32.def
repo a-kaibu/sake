@@ -41,6 +41,7 @@ CreatePenIndirect@4
 CreatePolygonRgn@12
 CreateRectRgn@16
 CreateRoundRectRgn@24
+SetRectRgn@20
 CreateSolidBrush@4
 DeleteColorSpace@4
 DeleteDC@4

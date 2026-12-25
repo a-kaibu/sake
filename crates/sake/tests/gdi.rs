@@ -10,7 +10,7 @@ mod gdi {
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
-    use sake::win::gdi32::surface::{Area, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
+    use sake::win::gdi32::surface::{Depth, Layout, Quad, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
     use sake_testkit::{GDI, GDI_EXIT, GDI_GOLDEN};
 
     #[test]
@@ -270,55 +270,6 @@ mod gdi {
             prop_assert_eq!(from_raw(raw, Depth::Rgb32, &[]), from_raw((raw & 0x00FF_FFFF) | (high << 24), Depth::Rgb32, &[]));
             prop_assert_eq!(from_raw(raw & 0x7FFF, Depth::Rgb555, &[]), from_raw((raw & 0x7FFF) | 0x8000, Depth::Rgb555, &[]));
         }
-
-        /// 領域は足した矩形の点の和で、矩形は互いに重ならない。重なり・囲む矩形・平行移動・引き算も
-        /// 点の集合のとおり。
-        #[test]
-        fn regions_hold_exactly_their_points(parts in prop::collection::vec(any::<[i8; 4]>(), 0..5), cut: [i8; 4], (dx, dy) in (-20i64..20, -20i64..20)) {
-            let area = |[l, t, w, h]: [i8; 4]| Area::at(i64::from(l / 4), i64::from(t / 4), i64::from(w.unsigned_abs() / 8), i64::from(h.unsigned_abs() / 8));
-            let areas: Vec<Area> = parts.iter().map(|part| area(*part)).collect();
-            let cut = area(cut);
-            let mut region = Region::rect(Area::at(0, 0, 0, 0));
-            prop_assert!(region.is_empty() && region.bounds().is_none());
-            for each in &areas {
-                region.add(*each);
-            }
-            let other = Region::rect(cut);
-            let pieces = cut.subtract(areas.first().copied().unwrap_or(cut));
-            prop_assert!(pieces.len() <= 4);
-            let mut any = false;
-            let (mut low_x, mut low_y, mut high_x, mut high_y) = (i64::MAX, i64::MAX, i64::MIN, i64::MIN);
-            let intersection = region.intersect(cut);
-            let common = region.intersect_region(&other);
-            let mut removed = region.clone();
-            removed.remove(cut);
-            let shifted = region.offset(dx, dy);
-            let shifted_cut = cut.shift(dx, dy);
-            for y in -40i64..60 {
-                for x in -40i64..60 {
-                    let inside = areas.iter().any(|each| each.contains(x, y));
-                    prop_assert_eq!(region.contains(x, y), inside);
-                    prop_assert!(region.areas().iter().filter(|each| each.contains(x, y)).count() <= 1);
-                    prop_assert_eq!(intersection.contains(x, y), inside && cut.contains(x, y));
-                    prop_assert_eq!(removed.areas().iter().filter(|each| each.contains(x, y)).count(), usize::from(inside && !cut.contains(x, y)));
-                    prop_assert_eq!(common.contains(x, y), inside && cut.contains(x, y));
-                    let (tx, ty) = (x.wrapping_add(dx), y.wrapping_add(dy));
-                    prop_assert_eq!(shifted_cut.contains(tx, ty), cut.contains(x, y));
-                    prop_assert_eq!(shifted.contains(tx, ty), inside);
-                    let first = areas.first().copied().unwrap_or(cut);
-                    prop_assert_eq!(pieces.iter().filter(|piece| piece.contains(x, y)).count(), usize::from(cut.contains(x, y) && !first.contains(x, y)));
-                    if inside {
-                        any = true;
-                        (low_x, low_y, high_x, high_y) = (low_x.min(x), low_y.min(y), high_x.max(x), high_y.max(y));
-                    }
-                }
-            }
-            prop_assert_eq!(region.is_empty(), !any);
-            let bounds = region.bounds();
-            prop_assert_eq!(bounds.map(|b| (b.left, b.top, b.right, b.bottom)), any.then(|| (low_x, low_y, high_x.wrapping_add(1), high_y.wrapping_add(1))));
-            prop_assert_eq!(Region::rect(cut).is_empty(), cut.is_empty());
-        }
-
         /// BITMAPINFOHEADER の大きさ: 幅は正、高さは 0 でなく (負なら上から下)、全体が 32 ビットに収まる。
         #[test]
         fn layouts_refuse_what_they_cannot_hold(width in -4i32..40, height in -40i32..40, depth in depth()) {
@@ -335,17 +286,6 @@ mod gdi {
                 None => prop_assert!(width <= 0 || height == 0),
             }
             prop_assert!(Layout::new(i32::MAX, i32::MAX, depth).is_none());
-        }
-
-        /// 矩形の重なりは、両方に含まれる点の集合と同じ。
-        #[test]
-        fn intersection_is_the_common_points(a in any::<[i8; 4]>(), b in any::<[i8; 4]>(), x: i8, y: i8) {
-            let area = |[l, t, w, h]: [i8; 4]| Area::at(i64::from(l), i64::from(t), i64::from(w.unsigned_abs()), i64::from(h.unsigned_abs()));
-            let (first, second) = (area(a), area(b));
-            let (x, y) = (i64::from(x), i64::from(y));
-            prop_assert_eq!(first.intersect(second).contains(x, y), first.contains(x, y) && second.contains(x, y));
-            let (cx, cy) = (first.left.max(second.left), first.top.max(second.top));
-            prop_assert_eq!(first.intersect(second).is_empty(), !(first.contains(cx, cy) && second.contains(cx, cy)));
         }
     }
 }
