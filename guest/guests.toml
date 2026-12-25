@@ -9970,6 +9970,11 @@ codepage = 1252
 stdin = "s a 0\ns a -0\ns a +17xyz\ns a    \t-42 \ns a 2147483647\ns a 2147483648\ns a -2147483648\ns a -2147483649\ns a 4294967295\ns a 4294967296\ns a -4294967295\ns a -4294967296\ns a 9223372036854775807\ns a 9223372036854775808\ns a -9223372036854775808\ns a -9223372036854775809\ns 10 0x1F\ns 10 0x\ns 0 0x\ns 0 -0x10\ns 0 010\ns 0 08\ns 2 1012\ns 24 Zz9\ns a \ns a -\ns a + 5\nw a 0 0\nw a ffffffff ffffffff\nw 10 ffffffff ffffffff\nw 2 0 80000000\nw a 80000000 0\nw 24 7fffffff ffffffff\nw 8 1 ffffffff\n"
 
 [[guest]]
+name = "d3d6make"
+about = "Direct3D 2・5・6 の装置を作る答えと、問い合わせと参照の数"
+golden = true
+
+[[guest]]
 name = "objectw"
 about = "GetObjectA と GetObjectW の答えと書いた語を、種類ごとに幾つかの大きさで読むゲスト (`guest/objectw.c`)。"
 golden = true

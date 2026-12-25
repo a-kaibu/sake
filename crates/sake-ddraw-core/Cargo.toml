@@ -11,6 +11,7 @@ description = "DirectDraw と Direct3D 1〜7 の、ゲストにも実行にも�
 [dependencies]
 flux-rs.workspace = true
 sake-raster.workspace = true
+sake-save.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
