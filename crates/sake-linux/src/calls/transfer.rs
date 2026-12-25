@@ -5,6 +5,7 @@ use std::collections::VecDeque;
 use sake_mem::guest::{host_len, len64};
 use sake_core::host::{Clock, Console, Control, Stream};
 use sake_cpu::alu::low32;
+use sake_files::Told;
 use sake_files::store::Store;
 use sake_files::{Access, Device, Kind, Refusal, Room, Shown, Status, Whence};
 use sake_guestmem::region::Region;
@@ -19,6 +20,16 @@ use crate::errno::Errno;
 use crate::input::{Arrival, Input, Span};
 use crate::mman::{Direction, Failure, Waits};
 use crate::signals::{Cause, Queue, Sent};
+
+/// sendfile の写す元の内容。
+enum Source {
+    /// 置き場所のファイル。
+    Kept,
+    /// 内容を作る装置。
+    Device(Device),
+    /// OS の層が作った `/proc` のファイルの内容。
+    Told(Vec<u8>),
+}
 
 /// readv・writev の並びの数の上限 (UIO_MAXIOV)。
 const VECTOR_LIMIT: u32 = 1024;
@@ -106,8 +117,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Ok(Some(_)) | Err(_) => return None,
         }
         let fd = descriptor.cast_signed();
-        let (process, told, from) = self.disk.files.process_read(fd)?;
-        Some(ToldRead { fd, process: process.0, told, from, at, count })
+        let (told, from) = self.disk.files.told_read(fd)?;
+        Some(ToldRead { fd, told, from, at, count })
     }
 
     /// readv・writev の `count` 個の並びを `at` から読む。
@@ -726,13 +737,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if appends {
             return Err(Errno::Invalid.into());
         }
-        let mut generated = None;
+        let mut source_of = Source::Kept;
         match self.disk.files.stat_open(source).map_err(failure)? {
             Shown::Node(stat) => match stat.kind {
-                Kind::File => {}
+                Kind::File => {
+                    // (`/proc` の OS の層が作るもののうち、様子の一行と引数の並びは写す元にできない)
+                    match self.disk.files.told_read(source) {
+                        Some((Told::Arguments(_) | Told::Status(_), _)) => return Err(Errno::Invalid.into()),
+                        Some((Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load, _)) => source_of = Source::Told(self.disk.files.kept(source).unwrap_or_default().to_vec()),
+                        None => {}
+                    }
+                }
                 // (`/dev/null` は写す元にできない)
                 Kind::Device(Device::Null) => return Err(Errno::Invalid.into()),
-                Kind::Device(device @ (Device::Zero | Device::Full | Device::Random | Device::Urandom)) => generated = Some(device),
+                Kind::Device(device @ (Device::Zero | Device::Full | Device::Random | Device::Urandom)) => source_of = Source::Device(device),
                 // (パイプの他へなら、断っても読んだことになり、長さが 0 なら断らない)
                 Kind::Directory | Kind::Link => {
                     if !piped {
@@ -751,16 +769,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let mut room = vec![0; rest.min(FILE_PIECE)];
         while rest > 0 {
             let piece = room.get_mut(..rest.min(FILE_PIECE)).unwrap_or(&mut []);
-            let got = match generated {
-                Some(Device::Null | Device::Zero | Device::Full) => {
+            let got = match &source_of {
+                Source::Device(Device::Null | Device::Zero | Device::Full) => {
                     piece.fill(0);
                     piece.len()
                 }
-                Some(Device::Random | Device::Urandom) => {
+                Source::Device(Device::Random | Device::Urandom) => {
                     self.input.random(piece).map_err(|error| Failure::End(End::Host(error)))?;
                     piece.len()
                 }
-                None => self.disk.files.peek_at(source, piece, at).map_err(failure)?,
+                Source::Told(text) => {
+                    let mut rest = usize::try_from(at).ok().and_then(|at| text.get(at..)).unwrap_or_default();
+                    std::io::Read::read(&mut rest, piece).map_err(|_| state("写しを読む"))?
+                }
+                Source::Kept => self.disk.files.peek_at(source, piece, at).map_err(failure)?,
             };
             if got == 0 {
                 break;

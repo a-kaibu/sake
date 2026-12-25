@@ -764,6 +764,47 @@ static void machine(void) {
     number("bad", call3(CALL_SYSINFO, 16, 0, 0));
 }
 
+// 読んだ内容を `all` に置き、その長さを返す。
+static word whole_of(const char *path, char *all, word room) {
+    int fd = (int)call4(CALL_OPENAT, (word)-100, (word)path, 0, 0);
+    number("opened", fd >= 0);
+    word used = 0;
+    sword got;
+    while (used < room && (got = call3(CALL_READ, (word)fd, (word)(all + used), room - used)) > 0) used += (word)got;
+    number("from the end", call3(CALL_LSEEK, (word)fd, 0, 2));
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    return used;
+}
+
+static void reports(void) {
+    static char all[65536];
+    static const char *const names[] = {"MemTotal:", "MemFree:", "MemAvailable:", "Buffers:", "\nCached:", "SwapCached:", "Active(anon):", "Inactive(file):", "SwapTotal:", "Dirty:", "AnonPages:", "Mapped:", "Shmem:", "Slab:", "SReclaimable:", "PageTables:", "CommitLimit:", "Committed_AS:"};
+    word used = whole_of("/proc/meminfo", all, sizeof all);
+    for (word i = 0; i < sizeof names / sizeof *names; i++) number(names[i], contains(all, used, names[i]));
+    number("starts with the total", contains(all, 9, "MemTotal:"));
+    word line = 0;
+    while (line < used && all[line] != '\n') line++;
+    // (一行目の長さは、主記憶の大きさによらない)
+    number("width", (sword)line);
+    used = whole_of("/proc/uptime", all, sizeof all);
+    number("two decimals", used > 8 && all[used - 4] == '.');
+    used = whole_of("/proc/loadavg", all, sizeof all);
+    number("averages", used > 10 && all[1] == '.' && contains(all, used, "/"));
+    static const char *const sent[] = {"/proc/meminfo", "/proc/uptime", "/proc/loadavg", "/proc/mounts", "/proc/self/stat", "/proc/self/cmdline"};
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    for (word i = 0; i < sizeof sent / sizeof *sent; i++) {
+        int fd = (int)call4(CALL_OPENAT, (word)-100, (word)sent[i], 0, 0);
+        sword got = call4(CALL_SENDFILE, (word)ends[1], (word)fd, 0, 64);
+        number("sent", got > 0 ? 1 : got);
+        if (got > 0) call3(CALL_READ, (word)ends[0], (word)all, sizeof all);
+        call3(CALL_CLOSE, (word)fd, 0, 0);
+    }
+    described("/proc/meminfo", 0);
+    described("/proc/uptime", 0);
+    described("/proc/loadavg", 0);
+}
+
 static void processes(void) {
     sword own = call3(CALL_GETPID, 0, 0, 0);
     sword pid = fork_process();
@@ -809,6 +850,7 @@ int start(word *stack) {
     else if (same(scene, "stats")) stats();
     else if (same(scene, "volumes")) volumes();
     else if (same(scene, "machine")) machine();
+    else if (same(scene, "reports")) reports();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

@@ -67,3 +67,35 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn the_texts_can_be_read_back(total in 0..1_u64 << 44, committed in any::<u64>(), up in 0..1_u64 << 60, busy in 0..1_u64 << 60, loads in [0..1_u64 << 30, 0..1 << 30, 0..1 << 30]) {
+        let usage = Usage { total, free: total / 3, shared: 4096, private: 8192, mapped: 12288, committed };
+        let text = String::from_utf8(usage.meminfo()).unwrap();
+        let field = |name: &str| text.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix(':')?.strip_suffix(" kB")?.trim().parse::<u64>().ok());
+        prop_assert_eq!(field("MemTotal"), Some(total / 1024));
+        prop_assert_eq!(field("MemAvailable"), Some(total / 3 / 1024));
+        prop_assert_eq!(field("Active"), Some(20));
+        prop_assert_eq!(field("Committed_AS"), Some(committed / 1024));
+
+        let seconds = |word: &str| {
+            let (whole, part) = word.split_once('.').unwrap();
+            assert_eq!(part.len(), 2);
+            whole.parse::<u64>().unwrap().saturating_mul(100).saturating_add(part.parse::<u64>().unwrap())
+        };
+        let text = String::from_utf8(uptime(up, busy)).unwrap();
+        let words: Vec<_> = text.split_whitespace().map(seconds).collect();
+        prop_assert_eq!(words, vec![up / 10_000_000, up.saturating_sub(busy) / 10_000_000]);
+
+        let text = String::from_utf8(loadavg(loads, 2, 5, 9)).unwrap();
+        let words: Vec<_> = text.split_whitespace().collect();
+        for (word, level) in words.iter().zip(loads) {
+            // (2048 分の 1 の値を 100 分の 1 にした誤差は 1 以内)
+            prop_assert!(seconds(word).abs_diff(level.saturating_mul(100) / ONE) <= 1);
+        }
+        prop_assert_eq!(&words[3..], &["2/5", "9"]);
+    }
+}
