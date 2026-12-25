@@ -582,7 +582,18 @@ process_globals = []
 
 [component.sake-media]
 about = "音と動画の葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "proptest", "sake-cpu", "sake-save", "sake-gdi32", "sake-xaudio2-core", "sake-float"]
+dependencies = ["flux-rs", "kome", "sake", "proptest", "sake-cpu", "sake-save", "sake-gdi32", "sake-xaudio2-core", "sake-float", "sake-media-core"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-media-core]
+about = "音と動画の補助の DLL の純粋な計算。ゲストの状態もホストも持たない"
+dependencies = ["flux-rs", "sake-cpu", "sake-float"]
+optional = ["libm", "proptest"]
 unsafe = false
 host_io = []
 io_paths = []

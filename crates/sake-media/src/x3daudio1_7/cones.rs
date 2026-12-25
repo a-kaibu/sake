@@ -3,10 +3,10 @@
 use sake::win::ctx::DllState;
 use sake_float::Single;
 
-use super::build::Opening;
+use sake_media_core::x3daudio::build::Opening;
 use super::calculate::{LPF_DIRECT, LPF_REVERB, MATRIX, REVERB};
-use super::layout::{EPSILON, TURN};
-use super::scene::{Emitter, Handle, Listener, Settings, Vector, minus};
+use sake_media_core::x3daudio::layout::{EPSILON, TURN};
+use sake_media_core::x3daudio::scene::{Emitter, Handle, Listener, Settings, Vector, minus};
 use super::work::{Step, Work};
 
 /// 円錐の、音量・減衰・残響の係数。
