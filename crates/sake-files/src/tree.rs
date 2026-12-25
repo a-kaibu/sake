@@ -60,6 +60,8 @@ pub enum Told {
     Arguments,
     /// 様子の一行 (`stat`)。先頭から読むときに作り、続きはその写しを読む。
     Status,
+    /// 繋がっている所の並び (`mounts`)。`stat` と同じく、先頭から読むときに作る。
+    Mounts,
 }
 
 /// ものの中身。ファイルの内容は置き場所が持つ。
@@ -111,7 +113,7 @@ pub(crate) struct Node {
     /// 使っているものの数: 開いたもの、今のディレクトリ、中のディレクトリの `..`、動いているプログラム。
     holds: u64,
     /// 作った者。
-    origin: Origin,
+    pub(crate) origin: Origin,
     /// 読んだ時刻をまだ残していない (macOS)。
     unnoted: bool,
 }
@@ -280,6 +282,11 @@ impl Tree {
             Body::Directory(directory) => Ok(directory),
             Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Process(..) => Err(Refusal::NotDirectory.into()),
         }
+    }
+
+    /// 持っているものの数。
+    pub(crate) fn count(&self) -> u64 {
+        len64(self.nodes.len())
     }
 
     /// ディレクトリか。

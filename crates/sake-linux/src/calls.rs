@@ -34,6 +34,7 @@ mod signal;
 mod usage;
 mod sleep;
 mod stat;
+mod volume;
 mod time;
 mod touch;
 mod transfer;
