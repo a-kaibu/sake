@@ -8,6 +8,8 @@
 //! | [`signal`] | シグナルの番号と、既定の動作 |
 //! | [`schedule`] | プロセスの順番、`wait4` の答え、待つもの、シグナルを送れるか |
 //! | [`signals`] | シグナルごとの動作、止めているシグナル、残っているシグナルと配る判断、別のスタック |
+//! | [`stat`] | `/proc/<番号>/stat` の一行 |
+//! | [`volume`] | `statfs` の並びと、`/proc/mounts` の内容 |
 
 // Flux の標準ライブラリの篩型。全ての製品の crate が読む。
 #[cfg(flux)]
@@ -19,3 +21,5 @@ pub mod groups;
 pub mod schedule;
 pub mod signal;
 pub mod signals;
+pub mod stat;
+pub mod volume;

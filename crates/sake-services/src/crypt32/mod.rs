@@ -2,11 +2,9 @@
 
 use sake_save::Save;
 
-mod base64;
 pub mod cases;
 pub(super) mod decode;
 pub(super) mod encode;
-mod hex;
 mod needs;
 
 /// crypt32 の状態 (プロセスごと。`sake_windows::leaves` が持つ)。文字列の変換は何も覚えない。

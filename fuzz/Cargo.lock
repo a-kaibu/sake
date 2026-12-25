@@ -364,6 +364,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-comdlg32-core"
+version = "0.1.0"
+
+[[package]]
 name = "sake-core"
 version = "0.1.0"
 dependencies = [
@@ -392,6 +396,13 @@ name = "sake-crt"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
+]
+
+[[package]]
+name = "sake-crypt32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
 ]
 
 [[package]]
@@ -511,10 +522,12 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-comdlg32-core",
  "sake-gdi32",
  "sake-save",
  "sake-tablegen",
  "sake-user32",
+ "sake-uxtheme-core",
 ]
 
 [[package]]
@@ -972,6 +985,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-crypt32-core",
  "sake-net-core",
  "sake-num",
  "sake-ole32-core",
@@ -1063,6 +1077,15 @@ dependencies = [
 
 [[package]]
 name = "sake-user32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-raster",
+ "sake-save",
+]
+
+[[package]]
+name = "sake-uxtheme-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",

@@ -1909,6 +1909,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   13 u32,
   14 list `sake_d3d11_core::layout::Level`,
   15 `sake_dxgi::d3d11::store::Memory`,
+  16? u32,
 };
 `sake_d3d11_core::resource::Shape` = <
   1 {},
@@ -2638,6 +2639,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 array 4 list { 1? { 1 `sake_ddraw_core::devices::DeviceFace`, 2 u32, }, },
   3? array 9 packed u32,
   4? array 120 packed u32,
+  5? packed u32,
+  6? { 1? u32, },
 };
 `sake_ddraw::ddraw::Entries` = <
   1 { 1 list array 4 packed u8, },
@@ -2660,6 +2663,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 { 1 `sake_ddraw::ddraw::Device7`, },
   11 { 1 `sake_ddraw::ddraw::VertexBuffer7`, },
   12 { 1 u32, },
+  13 { 1 `sake_ddraw::ddraw::d3d::view::Viewport`, },
+  14 { 1 `sake_ddraw::ddraw::d3d::matter::Material`, },
+  15 { 1 `sake_ddraw::ddraw::d3d::matter::Light`, },
 >;
 `sake_ddraw::ddraw::Object` = {
   1 u32,
@@ -2720,6 +2726,22 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
 >;
+`sake_ddraw::ddraw::d3d::matter::Light` = {
+  1 `sake_ddraw::ddraw::Owner`,
+  2 packed u32,
+  3 { 1? u32, },
+};
+`sake_ddraw::ddraw::d3d::matter::Material` = {
+  1 `sake_ddraw::ddraw::Owner`,
+  2 array 20 packed u32,
+};
+`sake_ddraw::ddraw::d3d::view::Viewport` = {
+  1 `sake_ddraw::ddraw::Owner`,
+  2 { 1? u32, },
+  3 { 1? `sake_ddraw_core::view::Window`, },
+  4 { 1? u32, },
+  5 packed u32,
+};
 `sake_ddraw::ddraw::desc::wire::Caps2` = {
   1 u32,
   2 u32,
@@ -2811,6 +2833,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 {},
   5 {},
 >;
+`sake_ddraw_core::view::Window` = {
+  1 array 4 packed u32,
+  2 array 6 packed u32,
+};
 `sake_display::comdlg32::Comdlg32` = {
   1 bool,
 };
@@ -2837,15 +2863,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_raster::geom::Rect<i32>`,
   3 { 1? `sake_raster::geom::Rect<i32>`, },
   4 { 1? u32, },
-  5 `sake_display::uxtheme::buffered::rules::Form`,
+  5 `sake_uxtheme_core::buffered::Form`,
   6 `sake_gdi32::buffer::Buffer`,
 };
-`sake_display::uxtheme::buffered::rules::Form` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
->;
 `sake_dsound::Buffer` = {
   1 `sake_dsound::Version`,
   2 { 1? u32, },
@@ -7440,6 +7460,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32_core::scroll::Wanted` = {
   1 u8,
 };
+`sake_uxtheme_core::buffered::Form` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
 `sake_vector::brush::Look` = {
   1 u32,
   2 array 6 list u32,
