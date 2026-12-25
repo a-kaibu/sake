@@ -20,7 +20,7 @@ use sake::win::state;
 use sake_user32::desk::Desk;
 
 use super::Opengl32;
-use super::formats::{Aim, Target};
+use super::answers::{Aim, Target};
 
 /// ハンドル `dc` が何か。
 ///

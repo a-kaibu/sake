@@ -1,19 +1,13 @@
-//! 画素の形式と重ねの面の答えの証明。Windows 実機との照合は guest/pixfmt.c・guest/pixopen.c・guest/wglctx.c の縦断試験。
+//! 描く先と文脈の答えの証明。Windows 実機との照合は guest/pixfmt.c・guest/pixopen.c・guest/wglctx.c の縦断試験。
 
-use sake_gl::format::{Buffers, COUNT, Number, Wanted};
-
-use super::super::{INVALID_PIXEL_FORMAT, Opengl32};
-use super::super::formats::{Aim, Answer, Target};
-use super::Seen;
-use sake::win::error::WinError;
-use sake_gdi32::Hgdi;
-use sake::win::args::Hwnd;
+use super::{Aim, Answer, Link, Refused, Seen, Target, Unmeasured, Usage, choose, copied, deleted, describe, link, shared};
+use crate::format::{Buffers, COUNT, Number, Wanted};
 
 /// 描く先のどれか。
-pub(crate) fn any_aim() -> Aim {
+fn any_aim() -> Aim<u32, u32> {
     let target = match kani::any::<u8>() % 3 {
-        0 => Target::Window(Hwnd(kani::any())),
-        1 => Target::Memory(Hgdi(kani::any())),
+        0 => Target::Window(kani::any()),
+        1 => Target::Memory(kani::any()),
         _ => Target::Screen,
     };
     match kani::any::<u8>() % 3 {
@@ -29,12 +23,13 @@ pub(crate) fn any_aim() -> Aim {
 fn gl_format_answers() {
     let aim = any_aim();
     let (index, size, out): (u32, u32, bool) = kani::any();
-    let mut state = Opengl32 { listed: kani::any(), ..Opengl32::default() };
-    let first = (!state.listed).then_some(WinError::INVALID_PARAMETER);
-    let (answer, bytes) = state.describe(aim, index, size, out);
+    let mut listed: bool = kani::any();
+    let first = (!listed).then_some(Refused::InvalidParameter);
+    let before = listed;
+    let (answer, bytes) = describe(&mut listed, &aim, index, size, out);
     let live = matches!(aim, Aim::Live { .. });
     let known = 1 <= index && index <= COUNT;
-    assert!(state.listed == (live || first.is_none()));
+    assert!(listed == (live || before));
     assert!(bytes.is_some() == (live && out && known && size >= 40));
     assert!((answer.value == COUNT) == (live && (!out || known && (size == 0 || size >= 40))));
     assert!(answer.value == COUNT || (answer.value == 0 && answer.error.is_some()));
@@ -47,16 +42,16 @@ fn gl_format_answers() {
 fn gl_format_chosen() {
     let aim = any_aim();
     let (flags, pixel_type, color, alpha, accum, depth) = kani::any();
-    let mut state = Opengl32 { listed: true, ..Opengl32::default() };
-    match state.choose("ChoosePixelFormat", aim, Wanted { flags, pixel_type, color, alpha, accum, depth }) {
-        Ok(answer) if aim == Aim::NotDc => assert!(answer == Answer::fail(WinError::INVALID_HANDLE)),
+    let mut listed = true;
+    match choose(&mut listed, &aim, Wanted { flags, pixel_type, color, alpha, accum, depth }) {
+        Ok(answer) if aim == Aim::NotDc => assert!(answer == Answer::fail(Refused::InvalidHandle)),
         Ok(answer) => assert!(answer.error.is_none() && 1 <= answer.value && answer.value <= COUNT),
-        Err(_) => assert!(aim == Aim::Ended),
+        Err(refused) => assert!(aim == Aim::Ended && refused == Unmeasured::EndedDc),
     }
 }
 
 /// 描く先の様子のどれか。
-fn any_seen() -> Seen {
+fn any_seen() -> Seen<u32, u32> {
     match any_aim() {
         Aim::Live { target, depth, .. } => Seen::Live { target, depth, chosen: Number::new(kani::any()), linked: kani::any() },
         Aim::Ended => Seen::Ended,
@@ -73,18 +68,18 @@ fn is(answer: Option<Answer>, wanted: Answer) -> bool {
 #[kani::proof]
 #[kani::unwind(1)]
 fn gl_format_kept() {
-    let (seen, index): (Seen, u32) = (any_seen(), kani::any());
+    let (seen, index): (Seen<u32, u32>, u32) = (any_seen(), kani::any());
     let known = 1 <= index && index <= COUNT;
-    let answer = seen.settle("SetPixelFormat", index, None);
+    let answer = seen.settle(index, None);
     let Seen::Live { target, depth, chosen, .. } = seen else {
         assert!(answer.is_err() == (seen == Seen::Ended));
-        assert!(matches!(answer, Ok(held) if held == (Answer::fail(WinError::INVALID_HANDLE), None)) == (seen == Seen::NotDc));
+        assert!(matches!(answer, Ok(held) if held == (Answer::fail(Refused::InvalidHandle), None)) == (seen == Seen::NotDc));
         return;
     };
     let Ok((answer, settled)) = answer else { unreachable!() };
     let kept = chosen.or(settled.map(|(_, number)| number));
     assert!((answer == Answer::quiet(1)) == (known && kept.is_some_and(|number| number.get() == index)));
-    assert!((answer == Answer::fail(INVALID_PIXEL_FORMAT)) == (known && chosen.is_some_and(|number| number.get() != index)));
+    assert!((answer == Answer::fail(Refused::InvalidPixelFormat)) == (known && chosen.is_some_and(|number| number.get() != index)));
     if let Some((held, number)) = settled {
         assert!(chosen.is_none() && held == target && number.get() == index);
         let bits = u32::from(number.format().color.bits());
@@ -96,12 +91,12 @@ fn gl_format_kept() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn gl_format_swaps() {
-    let (seen, planes): (Seen, u32) = (any_seen(), kani::any());
+    let (seen, planes): (Seen<u32, u32>, u32) = (any_seen(), kani::any());
     let (live, memory, held, back) = match seen {
         Seen::Live { target, chosen, linked, .. } => (true, matches!(target, Target::Memory(_)), chosen.is_some(), linked && chosen.is_some_and(|number| number.format().buffers == Buffers::Double)),
         Seen::Ended | Seen::NotDc => (false, false, false, false),
     };
-    let refused = Answer::fail(WinError::INVALID_HANDLE);
+    let refused = Answer::fail(Refused::InvalidHandle);
     let layered = held && (planes & 1 == 0 || memory || back);
     let answer = seen.swap();
     assert!(answer.is_none() == (seen == Seen::Ended));
@@ -127,7 +122,7 @@ fn gl_layer_planes() {
     let answer = seen.described(index, plane);
     assert!(answer.value == 0 && answer.error.is_none() == (seen != Seen::NotDc && known && plane == 0));
     let answer = seen.palette(plane);
-    assert!(answer.value == 0 && answer.error == (chosen && plane != 0).then_some(WinError::INVALID_PARAMETER));
+    assert!(answer.value == 0 && answer.error == (chosen && plane != 0).then_some(Refused::InvalidParameter));
     let answer = seen.layer(plane);
     assert!(answer.is_some() == (chosen && plane != 0));
     assert!(answer.is_none_or(|answer| answer.value == 0 && answer.error.is_some() == (plane > 0)));
@@ -139,9 +134,57 @@ fn gl_layer_planes() {
 fn gl_context_starts() {
     let seen = any_seen();
     let expected = match seen {
-        Seen::Live { target, chosen, .. } => Some(chosen.map(|number| (target, number)).ok_or(INVALID_PIXEL_FORMAT)),
-        Seen::NotDc => Some(Err(WinError::INVALID_HANDLE)),
+        Seen::Live { target, chosen, .. } => Some(chosen.map(|number| (target, number)).ok_or(Refused::InvalidPixelFormat)),
+        Seen::NotDc => Some(Err(Refused::InvalidHandle)),
         Seen::Ended => None,
     };
     assert!(seen.start() == expected);
+}
+
+/// 使われ方のどれか。
+fn any_usage() -> Usage {
+    match kani::any::<u8>() % 3 {
+        0 => Usage::Free,
+        1 => Usage::Here,
+        _ => Usage::Elsewhere,
+    }
+}
+
+/// つなぐのは、空いている文脈と、形式も種類も同じ生きた描く先だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gl_context_links() {
+    let (first, second, memory, busy): (u32, u32, bool, bool) = kani::any();
+    let aim = any_aim();
+    let (format, chosen) = (Number::new(first), Number::new(second));
+    let answer = link(aim, format.map(|format| (format, memory)), chosen, busy);
+    match aim {
+        Aim::NotDc => assert!(answer == Link::Refused(Answer::fail(Refused::InvalidHandle))),
+        Aim::Live { .. } | Aim::Ended if busy => assert!(answer == Link::Refused(Answer::fail(Refused::Busy))),
+        Aim::Ended => assert!(answer == Link::Refused(Answer::fail(Refused::InvalidHandle))),
+        Aim::Live { target, size, .. } => {
+            let same = first == second && 1 <= first && first <= COUNT;
+            assert!((answer == Link::To(target, size)) == (same && memory == matches!(target, Target::Memory(_))));
+            assert!((answer == Link::Refused(Answer::fail(Refused::InvalidHandle))) == format.is_none());
+            assert!((answer == Link::Refused(Answer::fail(Refused::InvalidPixelFormat))) == (format.is_some() && !same));
+        }
+    }
+}
+
+/// 消す・写す・使わせる答えが 1 になるのは、使われ方の許すときだけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gl_context_ends() {
+    let (known, same, joined): (bool, bool, bool) = kani::any();
+    let (from, to) = (any_usage(), any_usage());
+    let answer = deleted(from, known);
+    assert!((answer == Answer::quiet(1)) == (known && from != Usage::Elsewhere));
+    assert!((answer == Answer::fail(Refused::Busy)) == (from == Usage::Elsewhere));
+    let answer = copied(known.then_some(from), same.then_some(to));
+    let free = same && to == Usage::Free;
+    assert!(answer.is_err() == (free && known && from == Usage::Elsewhere));
+    assert!(matches!(answer, Ok(held) if held == Answer::quiet(1)) == (free && known && from != Usage::Elsewhere));
+    let answer = shared(known, same, joined);
+    assert!(answer.is_err() == (known && same));
+    assert!(matches!(answer, Ok(held) if held == Answer::quiet(1)) == (known && !same && !joined));
 }
