@@ -117,7 +117,7 @@ impl Vectored {
     /// - 後: `after` より大きい一番小さい番号とそのハンドラ。`after` がもう一覧に無くてもよい @test(numbers_are_never_reused_and_keep_the_order)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    pub(in crate::win::kernel32) fn following(&self, list: List, after: Option<u32>) -> Option<(u32, u32)> {
+    pub(in crate::win) fn following(&self, list: List, after: Option<u32>) -> Option<(u32, u32)> {
         let entries = match list {
             List::Exceptions => &self.exceptions,
             List::Continues => &self.continues,
@@ -160,6 +160,10 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord, Option<u32>) -> Result<(), End>)]
     pub(super) fn vectored_after(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, after: Option<u32>) -> Result<(), End> {
         if let Some(entry) = self.own.kernel32.vectored.following(List::Exceptions, after) {
+            // x64 のプログラムのハンドラには、32 ビットの関数の中の例外の 32 ビットの形を渡せない。
+            if self.is_wide() {
+                return self.terminate(env, record);
+            }
             return self.call_vectored(env, thread, at, block, Stage::Vectored, entry);
         }
         if block.kind == Kind::Fatal {

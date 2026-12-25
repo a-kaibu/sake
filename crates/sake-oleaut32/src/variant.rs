@@ -21,7 +21,7 @@ use super::bstr;
 use super::safearray::{copy, release};
 use super::work::{Called, Op, Errand, start};
 
-pub(super) mod change;
+pub(crate) mod change;
 mod kind;
 
 use self::kind::{BYREF, Held, Target, class_id, held, target};

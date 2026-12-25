@@ -108,6 +108,9 @@ pub(super) struct Node {
     /// 子の全てを知らないキーの、無いと測った子の名前。
     #[save(7)]
     pub(super) missing: Vec<String>,
+    /// 最後に書いた時刻 (1601 年からの 100 ナノ秒)。Windows の持つキーの時刻は測っていないので無い。
+    #[save(8, absent = None)]
+    pub(super) written: Option<u64>,
 }
 
 /// 大文字と小文字を区別しない名前の比べ方 (大文字にした名前)。
@@ -192,7 +195,7 @@ impl Registry {
 
     /// 予め決まったキー `id` と、その下の `software` だけを知っている Software を足す。
     fn add_root(&mut self, id: KeyId, name: &str, software: Known) -> KeyId {
-        self.nodes.insert(id, Node { name: units(name), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new(), absent: Vec::new(), missing: Vec::new() });
+        self.nodes.insert(id, Node { name: units(name), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new(), absent: Vec::new(), missing: Vec::new(), written: None });
         self.add(id, &units("Software"), software)
     }
 
@@ -224,19 +227,27 @@ impl Registry {
     pub(super) fn add(&mut self, parent: KeyId, name: &[u16], known: Known) -> KeyId {
         self.next = self.next.saturating_add(1);
         let id = KeyId(self.next);
-        self.nodes.insert(id, Node { name: name.to_owned(), parent: Some(parent), known, children: BTreeMap::new(), values: Vec::new(), absent: Vec::new(), missing: Vec::new() });
+        self.nodes.insert(id, Node { name: name.to_owned(), parent: Some(parent), known, children: BTreeMap::new(), values: Vec::new(), absent: Vec::new(), missing: Vec::new(), written: None });
         if let Some(node) = self.nodes.get_mut(&parent) {
             node.children.insert(folded(name), id);
         }
         id
     }
 
-    /// 子の無いキーを消す。
-    pub(super) fn remove(&mut self, id: KeyId) {
+    /// キーを時刻 `now` に書いたと覚える。
+    pub(super) fn touch(&mut self, id: KeyId, now: u64) {
+        if let Some(node) = self.nodes.get_mut(&id) {
+            node.written = Some(now);
+        }
+    }
+
+    /// 子の無いキーを時刻 `now` に消す。
+    pub(super) fn remove(&mut self, id: KeyId, now: u64) {
         let Some(node) = self.nodes.remove(&id) else { return };
         let Some(parent) = node.parent else { return };
         if let Some(parent) = self.nodes.get_mut(&parent) {
             parent.children.remove(&folded(&node.name));
+            parent.written = Some(now);
         }
     }
 }

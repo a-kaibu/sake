@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use proptest::prelude::*;
 use sake_ordered::{BTreeMap, BTreeSet};
+use sake_save::shape::{Shape, Shapes};
 use sake_save::{Input, LoadError, Save, Writer, read, read_with, write};
 
 /// 今の版の状態。前の版は [`Older`]。
@@ -188,6 +189,10 @@ impl Save for &'static Row {
     fn load(input: Input<'_>) -> Result<&'static Row, LoadError> {
         let name = String::load(input)?;
         input.tables::<Table>()?.0.iter().find(|row| row.name == name).ok_or(LoadError::Newer)
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        String::shape(shapes)
     }
 }
 

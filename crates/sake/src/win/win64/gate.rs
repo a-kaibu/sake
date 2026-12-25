@@ -48,6 +48,19 @@ pub(super) enum Level {
     /// 例外か終わり。x64 のコードへは戻らない。
     #[save(3)]
     Leaving,
+    /// ベクタ化された例外のハンドラの中 ([`super::exception`])。
+    #[save(4)]
+    Vectored {
+        /// 呼んでいる登録の番号。
+        #[save(1)]
+        number: u32,
+        /// 渡した EXCEPTION_POINTERS の番地。
+        #[save(2)]
+        pointers: u64,
+        /// 配っている例外。
+        #[save(3)]
+        exception: crate::end::Exception,
+    },
 }
 
 /// 32 ビットの関数が戻ったときの続き。
@@ -128,6 +141,14 @@ impl Windows {
         Ok(())
     }
 
+    /// スレッドが x64 のコードの中か。
+    ///
+    /// # 契約
+    /// - 後: x64 のスレッドで、一番内側が x64 のコードなら真 @test(sake::guests x64vectored::the_default_host_matches_windows)
+    pub(super) fn inside_wide(&mut self, thread: ThreadId) -> bool {
+        self.task_wide(thread).is_ok_and(|task| task.inside())
+    }
+
     /// スレッドが x64 のコードを離れる (例外を配るか、終わる)。x64 のコードの中でなければ何もしない。
     ///
     /// # 契約
@@ -194,6 +215,7 @@ impl Windows {
                 let reply = self.end_thread(loans, env, thread, code)?;
                 self.reply(env, thread, Frame { ret: addr, esp }, reply)
             }
+            Some(GateTarget::CallbackReturn) if self.handler_returned(env, thread, cpu)? => Ok(()),
             Some(GateTarget::CallbackReturn) if self.left_callback(env, thread, cpu)? => self.callback_returned(loans, env, thread),
             Some(
                 GateTarget::CallbackReturn
@@ -244,9 +266,6 @@ impl Windows {
                 (Some(reg), Value::Word | Value::Plain(_) | Value::Pointed(_)) => cpu.reg(*reg),
                 (None, _) => rest.get(index.saturating_sub(first.len())).copied().map(u64::from_le_bytes).ok_or(state("引数の数"))?,
             });
-        }
-        if wide.kept.iter().any(|kept| values.get(*kept).is_some_and(|value| *value != 0)) {
-            return Err(stop(Lost::Kept));
         }
         let args = call::lower(&wide.function, &values).map_err(stop)?;
 

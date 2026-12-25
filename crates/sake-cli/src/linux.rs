@@ -17,9 +17,8 @@ use sake_linux::run::{Options, Outcome, run};
 use sake_linux::signals::number;
 use sake_linux::stack::{Contents, Identity};
 
-mod input;
 
-use self::input::StandardInput;
+use crate::input::StandardInput;
 
 /// コマンドの名前。
 pub(crate) const COMMAND: &str = "linux";

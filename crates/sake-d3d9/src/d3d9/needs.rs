@@ -86,6 +86,6 @@ pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D3d9>, hwnd: u32, drawing: Dr
 /// - 失敗: 何も変えない
 pub(super) fn single_precision(ctx: &mut Ctx<'_, '_, D3d9>) -> Result<(), End> {
     let fpu = &mut thread::cpu(ctx)?.fpu;
-    fpu.set_control(super::bits::single_control(fpu.control()));
+    fpu.set_control(sake_d3d9_core::d3d9::bits::single_control(fpu.control()));
     Ok(())
 }

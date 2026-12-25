@@ -5,9 +5,10 @@ use sake_core::host::{Clock, Console, Stream, WallClock};
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
-use sake_files::{Access, Create, Failure, Files, LastLink, Open, Path, Refusal, Kind, Replace, Shown, Status, Time, Touch, Whence};
+use sake_files::{Access, Create, Failure, Files, LastLink, Open, Path, Refusal, Kind, Replace, Shown, Status, Time, Times, Touch, Whence};
 use sake_guestmem::region::Region;
 use sake_process::abort::Abort;
+use sake_process::input::{Arrival, Input, Span};
 use sake_x64::{Cpu, Reg};
 
 use crate::end::{Case, End, Unsupported, state};
@@ -226,17 +227,53 @@ const fn signed(value: i64) -> (u64, u64) {
     (value.cast_unsigned(), 0)
 }
 
+/// 標準入力のパイプの時刻。書く側は別のプロセスなので、書いた時刻は、届いたのを初めて見た時とする。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StandardPipe {
+    /// 最後に読もうとした時刻。
+    read: Time,
+    /// 最後に届いた時刻。
+    written: Time,
+    /// 届いたものを全て読んだ。
+    drained: bool,
+}
+
+impl StandardPipe {
+    /// `now` に、届いて待っているものを見た。
+    fn seen(&mut self, now: Time) {
+        if self.written == Time::default() {
+            (self.read, self.written) = (now, now);
+        } else if self.drained {
+            self.written = now;
+        }
+        self.drained = false;
+    }
+
+    /// 読む側の時刻 (XNU の `pipe_stat`)。何も届いていなければ、作った時刻の代わりに `now`。
+    fn times(&mut self, now: Time) -> Times {
+        if self.written == Time::default() {
+            (self.read, self.written) = (now, now);
+            self.drained = true;
+        }
+        Times { accessed: self.read, modified: self.written, changed: self.written, born: Time::default() }
+    }
+}
+
 /// システムコールが使うもの。
-pub struct Service<'a, R, S, H> {
+pub struct Service<'a, R, S, H, I> {
     /// ゲストのメモリ。
     pub memory: ProcessMemory<'a, R>,
     /// ファイル。
     pub files: &'a mut Files<S>,
     /// ホスト。
     pub host: &'a mut H,
+    /// 標準入力。
+    pub input: &'a mut I,
+    /// 標準入力のパイプの時刻。
+    pub pipe: &'a mut StandardPipe,
 }
 
-impl<R: Region, S: Store, H: Clock + Console> Service<'_, R, S, H> {
+impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// `cpu` の求めるシステムコールを処理し、答えを書く。
     ///
     /// # 契約
@@ -322,15 +359,17 @@ impl<R: Region, S: Store, H: Clock + Console> Service<'_, R, S, H> {
             // fsync(2): 内容は書いたときに置き場所へ渡してある
             95 => match self.files.stat_open(int(a))? {
                 Shown::Node(_) => Ok(DONE),
-                Shown::Pipe { .. } => Err(Refusal::Invalid.into()),
+                Shown::Pipe { .. } | Shown::Outside(INPUT) => Err(Refusal::Invalid.into()),
                 Shown::Outside(_) => Err(Stop::Unmeasured(Case::Files(sake_files::Case::Outside))),
             },
             128 => self.pair(a, b, |files, from, to| files.rename(Path::here(from), Path::here(to), Replace::Over)),
             136 => self.named(a, |files, path| files.make_directory(path, mode(b))),
             137 => self.named(a, Files::remove_directory),
+            153 if self.outside(int(a))? == Some(INPUT) => Err(Refusal::NotSeekable.into()),
             153 => self.read(int(a), b, c, Some(d.cast_signed())),
             154 => self.write(int(a), b, c, Some(d.cast_signed())),
             MAP => Ok((self.memory.map(self.files, Request { at: a, size: b, protection: low32(c), flags: low32(d), fd: int(e), offset: f })?, 0)),
+            199 if self.outside(int(a))? == Some(INPUT) => Err(Refusal::NotSeekable.into()),
             199 => self.seek(int(a), b.cast_signed(), int(c)),
             200 => self.named(a, |files, path| files.resize(path, b.cast_signed())),
             201 => Ok(self.files.resize_open(int(a), b.cast_signed()).map(|()| DONE)?),
@@ -394,6 +433,7 @@ impl<R: Region, S: Store, H: Clock + Console> Service<'_, R, S, H> {
                 Kind::Directory => 4,
                 Kind::File => 8,
                 Kind::Link => 10,
+        Kind::Device(_) => 2,
             };
             let start = data.len();
             data.extend_from_slice(&entry.number.to_le_bytes());
@@ -424,6 +464,9 @@ impl<R: Region, S: Store, H: Clock + Console> Service<'_, R, S, H> {
     /// fstat64(2)。
     #[flux_rs::spec(fn(&mut Self, i32, u64) -> Result<(u64, u64), Stop>)]
     fn stat_open(&mut self, fd: i32, at: u64) -> Answer {
+        if self.outside(fd)? == Some(INPUT) {
+            return self.stat_input(at);
+        }
         // (時刻を先に見る: 残していない読んだ時刻が、ここで残る)
         let times = self.files.times_open(fd)?;
         let shown = self.files.stat_open(fd)?;
@@ -433,6 +476,23 @@ impl<R: Region, S: Store, H: Clock + Console> Service<'_, R, S, H> {
             Shown::Pipe { .. } | Shown::Outside(_) => stat::pipe(shown, times, (identity.user, identity.group)),
         };
         self.put(at, data)
+    }
+
+    /// 標準入力の `fstat64`: パイプの読む側。大きさは、今届いて待っている長さ。
+    #[flux_rs::spec(fn(&mut Self, u64) -> Result<(u64, u64), Stop>)]
+    fn stat_input(&mut self, at: u64) -> Answer {
+        let now = stamp(self.host.wall());
+        let waiting = if self.input.wait(Some(Span::from_nanos(0))).map_err(End::Host)? == Arrival::Bytes {
+            self.pipe.seen(now);
+            self.input.arrived().map_err(End::Host)?.len()
+        } else {
+            0
+        };
+        let identity = self.files.identity();
+        let data = stat::input(sake_mem::guest::len64(waiting), self.pipe.times(now), (identity.user, identity.group));
+        // (入れ物より多くが届いているときの大きさは、確かめていない)
+        let data = data.ok_or(Stop::Unmeasured(Case::Files(sake_files::Case::Outside)))?;
+        self.put(at, Some(data))
     }
 
     /// `struct stat` を `at` へ書く。
@@ -499,8 +559,9 @@ impl<R: Region, S: Store, H: Clock + Console> Service<'_, R, S, H> {
     #[flux_rs::spec(fn(&mut Self, i32, u64, u64, Option<i64>) -> Result<(u64, u64), Stop>)]
     fn read(&mut self, fd: i32, at: u64, count: u64, offset: Option<i64>) -> Answer {
         length(count)?;
+        // (外の口で読めるのは標準入力だけ)
         if offset.is_none() && self.outside(fd)?.is_some() && self.files.opened(fd)?.access.reads() {
-            return Err(Stop::Unmeasured(Case::StandardInput));
+            return self.read_input(at, length(count)?);
         }
         // 今読める長さ (一バイトは残し、空なら空としての答えを層から受け取る) までだけ用意する。
         let ready = match self.files.stat_open(fd)? {
@@ -519,6 +580,31 @@ impl<R: Region, S: Store, H: Clock + Console> Service<'_, R, S, H> {
             return self.give(at, &out);
         }
         if self.memory.copy_out(self.files, at, &out)? < got { Err(Stop::Errno(BAD_ADDRESS)) } else { Ok((sake_mem::guest::len64(got), 0)) }
+    }
+
+    /// 標準入力を読む。パイプと同じく、届いている分だけを渡し、何も届いていなければ届くか終わるまで待つ。
+    #[flux_rs::spec(fn(&mut Self, u64, usize) -> Result<(u64, u64), Stop>)]
+    fn read_input(&mut self, at: u64, count: usize) -> Answer {
+        let now = stamp(self.host.wall());
+        // (何も頼まなくても、読もうとした時刻は残る)
+        self.pipe.times(now);
+        self.pipe.read = now;
+        if count == 0 {
+            return Ok(DONE);
+        }
+        let arrived = self.input.arrived().map_err(End::Host)?;
+        if !arrived.is_empty() {
+            self.pipe.seen(now);
+        }
+        let data = arrived.get(..count).unwrap_or(arrived);
+        let (done, whole) = (data.len(), data.len() == arrived.len());
+        // (全てを写せなければ、何も読んでいない。写せた所までは書いてある)
+        if self.memory.copy_out(self.files, at, data)? < done {
+            return Err(Stop::Errno(BAD_ADDRESS));
+        }
+        self.pipe.drained = whole;
+        self.input.consume(done);
+        Ok((sake_mem::guest::len64(done), 0))
     }
 
     /// 書く (`write`・`pwrite`)。

@@ -9,7 +9,7 @@ const ONE: u32 = 0x3F80_0000;
 /// 無限大の語。
 const INFINITY: u32 = 0x7F80_0000;
 /// 符号のビット。
-const SIGN: u32 = 0x8000_0000;
+pub const SIGN: u32 = 0x8000_0000;
 /// 半精度の無限大の語 (5 ビットの指数が全て 1)。
 const HALF_INFINITY: u32 = 0x1F << 10;
 
@@ -167,7 +167,7 @@ pub fn srgb(bits: u32, tie: Tie) -> u32 {
 /// 値の語を半精度の語にする。
 ///
 /// # 契約
-/// - 後: 0 の方へ切り捨てた値。大きすぎる値は最大の有限の値、無限大はそのまま、数でない値は仮数の上の桁を残した静かな値 @test(sake::guests d3d11clears::the_default_host_matches_windows) @kani(d3d11_half_truncates)
+/// - 後: 0 の方へ切り捨てた値。大きすぎる値は最大の有限の値、無限大はそのまま、数でない値の仮数は、元の仮数を 13 ビット・3 ビット・0 ビットずらした下の 10 ビットの和 (論理和) @test(sake::guests d3d11clears::the_default_host_matches_windows) @test(sake::guests d3d11resolve::the_default_host_matches_windows) @kani(d3d11_half_truncates)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
@@ -175,7 +175,7 @@ pub const fn half(bits: u32) -> u32 {
     let sign = (bits & SIGN) >> 16;
     let size = bits & !SIGN;
     if size > INFINITY {
-        return sign | HALF_INFINITY | 0x200 | ((size >> 13) & 0x3FF);
+        return sign | HALF_INFINITY | (((size >> 13) | (size >> 3) | size) & 0x3FF);
     }
     if size == INFINITY {
         return sign | HALF_INFINITY;
@@ -193,6 +193,17 @@ pub const fn half(bits: u32) -> u32 {
     let shift = 126u32.wrapping_sub(size >> 23);
     let fraction = (size & 0x7F_FFFF) | 0x80_0000;
     if shift < 32 { sign | (fraction >> shift) } else { sign }
+}
+
+/// シェーダーの出した値の語を、描く先の半精度の語にする。実機の描画器は、消すときと違い、数でない値の仮数を残さない。
+///
+/// # 契約
+/// - 後: 数でない値は符号を保って指数と仮数の全ての桁が 1、他は [`half`] @test(half_targets_keep_the_masked_parts) @test(sake::guests d3d11half::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn drawn_half(bits: u32) -> u32 {
+    if bits & !SIGN > INFINITY { (bits & SIGN) >> 16 | 0x7FFF } else { half(bits) }
 }
 
 /// 値の語を、5 ビットの指数と残りの仮数の、符号の無い `width` ビットの値にする。
@@ -257,7 +268,7 @@ pub(super) fn packed(fields: &[(u32, u32)], bytes: usize) -> Vec<u8> {
 }
 
 /// DXGI_FORMAT_R9G9B9E5_SHAREDEXP。
-const SHARED: u32 = 0x43;
+pub(super) const SHARED: u32 = 0x43;
 
 /// 色 `color` (赤・緑・青・アルファの語) の、形 `format` の一画素。
 ///

@@ -103,7 +103,7 @@ impl Context {
     /// 篩型で絞らない: ゲストの渡すどの座標でも
     #[flux_rs::spec(fn(&mut Self, [f32; 4], u32))]
     pub fn move_raster(&mut self, place: [f32; 4], height: u32) {
-        let camera = self.camera();
+        let camera = self.raster_camera();
         let corner = self.vertex(&camera, place, Primitive::Points).corner;
         self.settle_color();
         let mut raster = self.groups.current.raster;
@@ -117,7 +117,7 @@ impl Context {
             } else {
                 Scales::new(self.format).round_trip(corner.color.map(|part| part.clamp(0.0, 1.0)))
             };
-            raster.coords = self.matrices.texture.top().apply(self.groups.current.coords);
+            raster.coords = corner.coords;
             raster.eye = corner.eye;
         } else {
             raster.valid = false;

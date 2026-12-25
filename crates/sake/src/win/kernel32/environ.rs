@@ -7,11 +7,9 @@
 //! (guest/environ.golden)。`GetEnvironmentStringsW` は同じ並びを既定の ANSI コードページから UTF-16 にした写しを
 //! 置く (guest/envw.golden)。
 
-use sake_save::Save;
 use crate::win::args::DataLength;
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
-use sake_ordered::BTreeMap;
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -23,7 +21,11 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 
 pub(super) mod expand;
+mod store;
 pub(super) mod wide;
+
+pub(in crate::win) use store::Environment;
+use store::Text;
 
 /// 環境変数の関数。
 pub static APIS: [Api; 7] = [
@@ -40,59 +42,6 @@ pub static APIS: [Api; 7] = [
 /// 名前と値の長さの上限 (Windows の環境変数の上限、0 を含まない)。
 const MAX_TEXT: usize = 32_767;
 
-/// プロセスの環境。
-#[derive(Debug, Default, Save)]
-pub(in crate::win) struct Environment {
-    /// 大文字にした名前から、元の名前と値へ。
-    #[save(1)]
-    vars: BTreeMap<Vec<u8>, (Vec<u8>, Vec<u8>)>,
-    /// `GetEnvironmentStringsA` が置いた写し: 先頭から長さへ。
-    #[save(2)]
-    blocks: BTreeMap<u32, u32>,
-    /// `GetEnvironmentStringsW` が置いた写し: 先頭から長さへ。
-    #[save(3)]
-    wide_blocks: BTreeMap<u32, u32>,
-}
-
-impl Environment {
-    /// 子のプロセスが受け継ぐ環境: 同じ変数の並びで、写しの区画は無い。
-    pub(in crate::win) fn inherited(&self) -> Environment {
-        Environment { vars: self.vars.clone(), blocks: BTreeMap::new(), wide_blocks: BTreeMap::new() }
-    }
-
-    /// 名前 `name` (大文字と小文字を区別しない) の変数の値。
-    ///
-    /// # 契約
-    /// - 拒む: 無い変数は `None`
-    /// - 後: その変数の値のバイト (GetEnvironmentVariableA が書くもの) @test(sake::guests temppath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (表を引くだけ)
-    pub(in crate::win::kernel32) fn value(&self, name: &[u8]) -> Option<&[u8]> {
-        self.vars.get(&key(name)).map(|(_, value)| value.as_slice())
-    }
-
-    /// 全ての変数を `名前=値` の 0 で終わる並びにし、空の並びで終えた ANSI のバイト。
-    ///
-    /// # 契約
-    /// - 後: 変数ごとに `名前=値` と 0、最後にもう一つ 0 (変数が無ければ 0 が二つ) @test(sake::guests environ::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 変数の数と長さはどれでも (並べるだけ)
-    pub(in crate::win) fn block(&self) -> Vec<u8> {
-        let mut block = Vec::new();
-        for (name, value) in self.vars.values() {
-            block.extend_from_slice(name);
-            block.push(b'=');
-            block.extend_from_slice(value);
-            block.push(0);
-        }
-        if block.is_empty() {
-            block.push(0);
-        }
-        block.push(0);
-        block
-    }
-}
-
 /// 写しの文字の幅。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Width {
@@ -100,11 +49,6 @@ enum Width {
     Narrow,
     /// UTF-16 (`GetEnvironmentStringsW`)。
     Wide,
-}
-
-/// 比べるための名前 (ASCII の英字を大文字に)。
-fn key(name: &[u8]) -> Vec<u8> {
-    name.to_ascii_uppercase()
 }
 
 /// `addr` の 0 で終わる文字。読めなければ例外、長すぎれば `None`。
@@ -117,77 +61,78 @@ fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<Option
     }
 }
 
-/// 無い変数は ENVVAR_NOT_FOUND で 0。収まらなければ何も書かず 0 を含めた要る大きさ。収まれば 0 で終えて書き長さを返す。読み書きできなければ例外。
+/// 変数の名前を読む。読めなければ例外の答え、長すぎれば `api` の `Unsupported`。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Va) -> Result<Result<Vec<u8>, Reply>, End>)]
+fn read_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va) -> Result<Result<Vec<u8>, Reply>, End> {
+    Ok(match read_text(ctx, name.get())? {
+        Ok(Some(name)) => Ok(name),
+        Ok(None) => return Err(unsupported(api, Kernel32Case::NameOver32767Chars)),
+        Err(reply) => Err(reply),
+    })
+}
+
+/// 無い変数は ENVVAR_NOT_FOUND で 0、値が 32767 バイト以上なら NOT_ENOUGH_MEMORY で 0。収まらなければ何も書かず 0 を含めた要る大きさ。
+/// 収まれば 0 で終えて書き長さを返す。読み書きできなければ例外。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (Va, Va, DataLength)) -> Result<Reply, End> {
-    let process = ctx.process();
-    let at = ctx.at();
     const API: &str = "GetEnvironmentVariableA";
-    let name = match read_text(ctx, name.get())? {
-        Ok(Some(name)) => name,
-        Ok(None) => return Err(unsupported(API, Kernel32Case::NameOver32767Chars)),
+    let at = ctx.at();
+    let name = match read_name(ctx, API, name)? {
+        Ok(name) => name,
         Err(reply) => return Ok(reply),
     };
-    if !ctx.dll().environment.vars.contains_key(&key(&name)) {
+    let code_page = ctx.core().code_page;
+    let name = Text::from_bytes(name, code_page)?;
+    let Some(found) = ctx.dll().environment.find(&name.units, code_page)? else {
         return ctx.fail(WinError::ENVVAR_NOT_FOUND, 0);
-    }
-    let (kernel32, _, env) = ctx.parts();
-    let Some((_, value)) = kernel32.environment.vars.get(&key(&name)) else {
-        return Err(state("確かめた環境変数が無い"));
     };
+    let value = found.value.bytes;
+    if value.len() >= MAX_TEXT {
+        return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0);
+    }
     let length = u32::try_from(value.len()).map_err(|_| state("値の長さ"))?;
     if length >= size.0 {
         // 収まらなければ、0 を含めた要る大きさを返し、何も書かない。
         return Ok(Reply::Return(length.saturating_add(1)));
     }
-    if let Err(reply) = abi::write_c_string(process, env, buffer, value).or_raise(at)? {
+    let process = ctx.process();
+    if let Err(reply) = abi::write_c_string(process, ctx.env(), buffer, &value).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(length))
 }
 
-/// 空の名前か先頭の後に = のある名前は INVALID_PARAMETER。値の指し先が 0 なら消す。そうでなければ値を入れる (既にある変数は元の綴りを保つ)。読めなければ例外。
+/// 空の名前か先頭の後に = のある名前か。先頭の = は "=C:" などの隠れた変数の名前。
+fn bad_name<T: PartialEq + Copy>(name: &[T], equals: T) -> bool {
+    name.is_empty() || name.iter().skip(1).any(|&unit| unit == equals)
+}
+
+/// 空の名前か先頭の後に = のある名前、32766 バイトを超える値は INVALID_PARAMETER。値の指し先が 0 なら消す。そうでなければ値を入れる
+/// (既にある変数は元の綴りを保つ)。読めなければ例外。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
 fn set_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "SetEnvironmentVariableA";
-    let name = match read_text(ctx, name.get())? {
-        Ok(Some(name)) => name,
-        Ok(None) => return Err(unsupported(API, Kernel32Case::NameOrValueOver32767Chars)),
+    let name = match read_name(ctx, API, name)? {
+        Ok(name) => name,
         Err(reply) => return Ok(reply),
     };
-    // 先頭の後の = は名前に入らない (先頭の = は "=C:" などの隠れた変数の名前)。
-    if name.is_empty() || name.iter().skip(1).any(|&byte| byte == b'=') {
+    if bad_name(&name, b'=') {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    if value.get() == 0 {
-        ctx.dll_mut().environment.vars.remove(&key(&name));
-        return Ok(Reply::Return(TRUE));
-    }
-    let value = match read_text(ctx, value.get())? {
-        Ok(Some(value)) => value,
-        Ok(None) => return Err(unsupported(API, Kernel32Case::NameOrValueOver32767Chars)),
-        Err(reply) => return Ok(reply),
+    let value = if value.get() == 0 {
+        None
+    } else {
+        match read_text(ctx, value.get())? {
+            Ok(Some(value)) if value.len() < MAX_TEXT => Some(value),
+            Ok(_) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
+            Err(reply) => return Ok(reply),
+        }
     };
-    let upper = key(&name);
-    // 既にある変数は、元の名前の綴りを保って値だけを変える。
-    let spelled = ctx.dll().environment.vars.get(&upper).map_or(name, |(spelled, _)| spelled.clone());
-    ctx.dll_mut().environment.vars.insert(upper, (spelled, value));
+    let code_page = ctx.core().code_page;
+    let name = Text::from_bytes(name, code_page)?;
+    let value = value.map(|value| Text::from_bytes(value, code_page)).transpose()?;
+    ctx.dll_mut().environment.set(name, value, code_page)?;
     Ok(Reply::Return(TRUE))
-}
-
-/// ANSI の並びを既定の ANSI コードページから UTF-16 (リトルエンディアンのバイト) にする。
-///
-/// # 契約
-/// - 拒む: 932 の置き換える変換が失敗すれば `End`
-/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ文字 (0 も一文字) の UTF-16 のバイト、1252 は MultiByteToWideChar(1252, 0) と同じ表の文字のバイト @test(sake::guests envw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-fn widen(block: &[u8], code_page: crate::run::CodePage) -> Result<Vec<u8>, End> {
-    let units: Vec<u16> = match code_page {
-        crate::run::CodePage::Western => block.iter().map(|byte| crate::win::kernel32::codepage::western_unit(*byte)).collect(),
-        crate::run::CodePage::Japanese => crate::win::kernel32::codepage::cp932::decode(block, crate::win::kernel32::codepage::cp932::Invalid::Replace).map_err(|_| state("932 の置き換える変換が失敗した"))?,
-    };
-    Ok(crate::guest::le_bytes(&units))
 }
 
 /// 環境の写しを新しい区画に置いて番地を返す。
@@ -198,10 +143,10 @@ fn widen(block: &[u8], code_page: crate::run::CodePage) -> Result<Vec<u8>, End> 
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を確定した後で書けずに止まる
 fn copy_out(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width) -> Result<Reply, End> {
-    let narrow = ctx.dll().environment.block();
+    let code_page = ctx.core().code_page;
     let block = match width {
-        Width::Narrow => narrow,
-        Width::Wide => widen(&narrow, ctx.core().code_page)?,
+        Width::Narrow => ctx.dll().environment.block(code_page)?,
+        Width::Wide => crate::guest::le_bytes(&ctx.dll().environment.wide_block(code_page)?),
     };
     let len = u32::try_from(block.len()).ok().and_then(PageLen::granules).ok_or(state("環境の長さ"))?;
     let Ok(base) = needs::allocate(ctx, len, crate::win::kernel32::vm::Origin::Environment)? else {
@@ -223,8 +168,8 @@ fn get_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<
 }
 
 /// # 契約
-/// - 拒む: 1252 で ASCII でない環境、長さを表せない、または写しを書けなければ `End`
-/// - 後: GetEnvironmentStringsA と同じ並びを既定の ANSI コードページから UTF-16 にした写しを新しい区画に置いて番地を返す。区画を取れなければ NOT_ENOUGH_MEMORY で 0 @test(sake::guests envw::the_default_host_matches_windows)
+/// - 拒む: 長さを表せない、または写しを書けなければ `End`
+/// - 後: GetEnvironmentStringsA と同じ並びの UTF-16 の写しを新しい区画に置いて番地を返す。区画を取れなければ NOT_ENOUGH_MEMORY で 0 @test(sake::guests envw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を確定した後で書けずに止まる
 ///

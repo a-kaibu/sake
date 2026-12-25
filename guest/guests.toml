@@ -39,6 +39,49 @@
 #   (一度の実行が重いゲスト)。
 
 [[guest]]
+name = "d3d7jump"
+about = "奥行きの割り算の、隣の画素で rhw が何倍にも変わる帯と、図形ごとの rhw の揃え方のゲスト (`guest/d3d7jump.c`)。描いた面の画素を全て読むので一度の実行が重く (偽のホストの既定で 1000 万命令を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "d3d7long"
+about = "幅の広い面に描いた、奥行きの割り算つきのテクスチャのゲスト (`guest/d3d7long.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7mmx"
+about = "MMX Emulation の装置の能力・既定の状態と、混ぜた図形の画素のゲスト (`guest/d3d7mmx.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7near"
+about = "奥行きの割り算つきのテクスチャの、画素ごとの逆数のゲスト (`guest/d3d7near.c`)。描いた面の画素を全て読むので一度の実行が重く (偽のホストの既定で 1000 万命令を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "d3d7place"
+about = "変換つきの頂点の画面の座標、図形にならない数の頂点、手前と奥で切れる図形、画面の外へ出る図形のゲスト (`guest/d3d7place.c`)。描いた面の画素を全て読むので一度の実行が重く (偽のホストの既定で 1000 万命令を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "d3d7prims"
+about = "点・線・扇・帯・索引つきの図形のゲスト (`guest/d3d7prims.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7range"
+about = "画面の座標の頂点を深度の範囲で切る規則のゲスト (`guest/d3d7range.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7slope"
+about = "頂点ごとに違う深度・鏡面の色・霧・テクスチャの混ぜ方のゲスト (`guest/d3d7slope.c`)。"
+golden = true
+
+[[guest]]
 name = "ddattach"
 about = "面の五つの版の AddAttachedSurface と DeleteAttachedSurface のゲスト (`guest/ddattach.c`)。"
 golden = true
@@ -518,6 +561,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipsc"
+about = "倍率を掛けた描く先の GdipDrawString の画素を、大きさ・倍率・位置・滑らかさの組で測るゲスト (`guest/gdipsc.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipstr"
 about = "GdipDrawString の描く画素を、文字の滑らかさ・大きさ・書体・位置・単位の組で測るゲスト (`guest/gdipstr.c`)。"
 golden = true
@@ -604,6 +654,16 @@ golden = true
 [[guest]]
 name = "gdigrad"
 about = "GDI の GradientFill のゲスト (`guest/gdigrad.c`)。"
+golden = true
+
+[[guest]]
+name = "gradrect"
+about = "GradientFill の矩形と、16・24・32 ビットの DIB のゲスト (`guest/gradrect.c`)。"
+golden = true
+
+[[guest]]
+name = "gradtri"
+about = "GradientFill の三角形のゲスト (`guest/gradtri.c`)。"
 golden = true
 
 [[guest]]
@@ -876,6 +936,11 @@ golden = true
 [[guest]]
 name = "environ"
 about = "環境変数の縦断シナリオのゲスト (`guest/environ.c`)。"
+golden = true
+
+[[guest]]
+name = "crtfiles"
+about = "C のランタイムのファイルの属性・名前・一覧の関数のゲスト (`guest/crtfiles.c`)。"
 golden = true
 
 [[guest]]
@@ -1325,6 +1390,23 @@ about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
 golden = true
 
 [[guest]]
+name = "reginfo"
+about = "レジストリのキーの情報と既定の値のゲスト (`guest/reginfo.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "regenum"
+about = "レジストリのキーと値を並べるゲスト (`guest/regenum.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "regops"
+about = "レジストリのキーを開く・作る・消すゲスト (`guest/regops.c`)。"
+golden = true
+
+[[guest]]
 name = "registry"
 about = "レジストリのゲスト (`guest/registry.c`)。"
 golden = true
@@ -1405,6 +1487,11 @@ golden = true
 [[guest]]
 name = "glindex"
 about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`guest/glindex.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexenv"
+about = "テクスチャの合わせ方・座標の作り方・今の座標のゲスト (`guest/gltexenv.c`)。"
 golden = true
 
 [[guest]]
@@ -5680,6 +5767,11 @@ about = "Direct3D 11 の縮小した段の生成 (GenerateMips) のゲスト (`g
 golden = true
 
 [[guest]]
+name = "d3d11resolve"
+about = "Direct3D 11 の標本の多い面をまとめる方法 (ResolveSubresource) のゲスト (`guest/d3d11resolve.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11rects"
 about = "Direct3D 11 の四角の中だけを塗る方法 (ClearView) のゲスト (`guest/d3d11rects.c`)。"
 golden = true
@@ -5702,6 +5794,16 @@ golden = true
 [[guest]]
 name = "d3d11draw"
 about = "Direct3D 11 の描画の画素を確かめるゲスト (`guest/d3d11draw.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11half"
+about = "Direct3D 11 の半精度の描く先と 16 ビットの深さのゲスト (`guest/d3d11half.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11packed"
+about = "Direct3D 11 の塊に縮めたテクスチャの標本のゲスト (`guest/d3d11packed.c`、体験版 35b2 の Unity)。"
 golden = true
 
 [[guest]]
@@ -6575,6 +6677,16 @@ about = "Direct2D の DrawRectangle・DrawEllipse・DrawGeometry が線の書式
 golden = true
 
 [[guest]]
+name = "d2dsurface"
+about = "DXGI の面から作る Direct2D のビットマップのゲスト (`guest/d2dsurface.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dswitch"
+about = "Direct2D の文脈の描く先の付け替えと、面に描いた画素のゲスト (`guest/d2dswitch.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dtarget"
 about = "Direct2D のウィンドウの描画先と、それに合わせた描画先の作り方、照会、参照の数、状態と大きさの変え方のゲスト (`guest/d2dtarget.c`)。"
 golden = true
@@ -7127,6 +7239,42 @@ tests = "xaudio2"
 measured_only = true
 
 [[guest]]
+name = "xaudiofilter"
+about = "XAudio2 の声と送りのフィルタの場面を順に鳴らすゲスト (`guest/xaudiofilter.c`、場面は guest/xaudiofmix.h)。"
+golden = true
+
+[[guest]]
+name = "xaudiofiltail"
+about = "xaudiofilter の続きの場面を順に鳴らすゲスト (`guest/xaudiofiltail.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiofmix"
+about = "XAudio2 が guest/xaudiofmix.h の場面を混ぜた後の標本を、自作の効果で取り出して書くゲスト (`guest/xaudiofmix.c`)。tests/xaudio2.rs が、sake がホストへ渡す音と比べる表。"
+golden = true
+own = true
+tests = "xaudio2"
+measured_only = true
+
+[[guest]]
+name = "xaudiobus"
+about = "XAudio2 の混ぜる声のフィルタの場面を順に鳴らすゲスト (`guest/xaudiobus.c`、場面は guest/xaudiosub.h)。"
+golden = true
+
+[[guest]]
+name = "xaudiobustail"
+about = "xaudiobus の続きの場面を順に鳴らすゲスト (`guest/xaudiobustail.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiosub"
+about = "XAudio2 が guest/xaudiosub.h の場面を混ぜた後の標本を、自作の効果で取り出して書くゲスト (`guest/xaudiosub.c`)。tests/xaudio2.rs が、sake がホストへ渡す音と比べる表。"
+golden = true
+own = true
+tests = "xaudio2"
+measured_only = true
+
+[[guest]]
 name = "x3dscene"
 about = "X3DAudioCalculate の距離の曲線・音の円錐・ドップラー・多チャンネル・聴き手の向き・遅れ・数の誤りの旗を確かめるゲスト (`guest/x3dscene.c`)。"
 golden = true
@@ -7493,6 +7641,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "d3d12given"
+about = "アダプターを渡す Direct3D 12 の装置の作成 (列挙したもの・ゲストの書いたもの・アダプターでないもの) のゲスト (`guest/d3d12given.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "d3d12rest"
+about = "Direct3D 12 の実験の機能の設定と装置がある間の切り替え、NULL の出力先への照会のゲスト (`guest/d3d12rest.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "loadd3d12"
 about = "loaddx43 を d3d12.dll から先に行うゲスト (`guest/loadd3d12.c`)。"
 golden = true
@@ -7520,6 +7681,16 @@ golden = true
 [[guest]]
 name = "npname"
 about = "名前付きのパイプの作り方のゲスト (`guest/npname.c`): 名前の綴り、引数、同じ名前の二つ目以降。"
+golden = true
+
+[[guest]]
+name = "npcall"
+about = "名前付きのパイプの一まとめの往復 (CallNamedPipe) のゲスト (`guest/npcall.c`)。"
+golden = true
+
+[[guest]]
+name = "npopen"
+about = "名前付きのパイプの開き方と、空きを待つことと、ファイルの関数の答えのゲスト (`guest/npopen.c`)。"
 golden = true
 
 [[guest]]
@@ -7594,6 +7765,24 @@ machine = "x64"
 [[guest]]
 name = "x64fls"
 about = "x64 のファイバーごとの記憶域と、関数が呼び返す x64 の手続きの縦断シナリオのゲスト (`guest/x64fls.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64overlap"
+about = "x64 の OVERLAPPED を渡す読み書きと錠の縦断シナリオのゲスト (`guest/x64overlap.c`、SQLite)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64tls"
+about = "x64 の実行ファイルの TLS の縦断シナリオのゲスト (`guest/x64tls.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64vectored"
+about = "x64 のベクタ化された例外のハンドラの縦断シナリオのゲスト (`guest/x64vectored.c`、rg.exe)。"
 golden = true
 machine = "x64"
 
@@ -8456,6 +8645,54 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwdraw"
+about = "DirectWrite の文字のレイアウトの描画が描き手を呼ぶ順と引数のゲスト (`guest/dwdraw.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwunder"
+about = "DirectWrite の下線と取り消し線の範囲と寸法のゲスト (`guest/dwunder.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwseams"
+about = "DirectWrite のレイアウトの描画の、字の並びの分かれ目のゲスト (`guest/dwseams.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwdraw1"
+about = "DirectWrite の描き手が IDWriteTextRenderer1 に応じるときの描画のゲスト (`guest/dwdraw1.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstdraw"
+about = "レイアウトの寸法と描画の、プロセスで初めての仕事が変える最後のエラーのゲスト (`guest/dwfirstdraw.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwruled"
+about = "DirectWrite の下線の平均の取り方と画素への揃え方のゲスト (`guest/dwruled.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwlayheld"
 about = "DirectWrite の文字のレイアウトの、範囲の持つオブジェクトと集まりの参照の数のゲスト (`guest/dwlayheld.c`)。"
 golden = true
@@ -8787,6 +9024,30 @@ codepage = 1252
 [[guest]]
 name = "wicguestfail"
 about = "ゲストの作った源の上の切り抜きと向きの変換の、引数の拒み・パレット・途中の失敗のゲスト (`guest/wicguestfail.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestconv"
+about = "ゲストの作った源の上の形式の変換器の、形式の組と矩形のゲスト (`guest/wicguestconv.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestconvnarrow"
+about = "ゲストの作った 16 ビット以下の源の上の形式の変換器の、形式の組と矩形のゲスト (`guest/wicguestconvnarrow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestconvargs"
+about = "ゲストの作った源の上の形式の変換器の、引数の拒みとディザのゲスト (`guest/wicguestconvargs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestconvfail"
+about = "ゲストの作った源の上の形式の変換器の、初期化と写しの途中の失敗・NULL の出力先のゲスト (`guest/wicguestconvfail.c`)。"
 golden = true
 codepage = 1252
 
@@ -9243,3 +9504,49 @@ codepage = 1252
 name = "iconmade"
 about = "CreateIconIndirect で作ったアイコンとカーソルを GetIconInfo で読み戻すゲスト (`guest/iconmade.c`)。"
 golden = true
+
+[[guest]]
+name = "iconlist"
+about = "アイコンを画像の並びへ足して読み戻すゲスト (`guest/iconlist.c`)。"
+golden = true
+
+[[guest]]
+name = "iconback"
+about = "背景の色のある画像の並びへ、上の 8 ビットのあるアイコンを足すゲスト (`guest/iconback.c`)。"
+golden = true
+
+[[guest]]
+name = "envset"
+about = "環境変数を入れる関数 (kernel32 の SetEnvironmentVariableA・W) のゲスト (`guest/envset.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtenv"
+about = "環境変数の関数 (msvcrt の getenv_s・_putenv の仲間) のゲスト (`guest/crtenv.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtenvlong"
+about = "msvcrt の _putenv の仲間の長さの上限のゲスト (`guest/crtenvlong.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varparse"
+about = "oleaut32 の VarParseNumFromStr のゲスト (`guest/varparse.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varparsefail"
+about = "oleaut32 の VarParseNumFromStr の失敗した時の欄のゲスト (`guest/varparsefail.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varparseedge"
+about = "oleaut32 の VarParseNumFromStr の境の値のゲスト (`guest/varparseedge.c`)。"
+golden = true
+codepage = 1252

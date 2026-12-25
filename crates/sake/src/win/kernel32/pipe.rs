@@ -34,6 +34,7 @@ pub mod control;
 pub mod link;
 pub mod named;
 pub mod names;
+pub mod waits;
 use self::link::{Done, Link, Mode, Side, Stage, Ticket, Work};
 
 /// 関数の表。
@@ -141,6 +142,9 @@ pub(super) struct Family {
     /// 同時に作れる数。
     #[save(6)]
     most: u32,
+    /// WaitNamedPipe が時間を渡されないときに待つミリ秒。
+    #[save(7, absent = named::DEFAULT_PATIENCE)]
+    patience: u32,
 }
 
 /// 開いているパイプと、待っているスレッドの済んだ答え (システム全体)。
@@ -164,6 +168,9 @@ pub(in crate::win) struct Pipes {
     /// 起こしたスレッドが受け取る答え。
     #[save(6)]
     done: BTreeMap<ThreadId, Done>,
+    /// 名前のパイプの空きを待つスレッド。
+    #[save(7, absent = waits::Waiters::default())]
+    waiters: waits::Waiters,
 }
 
 /// 呼び出しを頼んで待つスレッド。
@@ -343,7 +350,7 @@ impl Pipes {
     /// - 後: バイトのパイプで、一つだけの集まり @test(sake::guests pipe::the_default_host_matches_windows)
     /// - 変える: self.next
     const fn nameless(&mut self) -> Family {
-        Family { number: self.fresh(), message: false, local: false, inward: true, outward: false, most: 1 }
+        Family { number: self.fresh(), message: false, local: false, inward: true, outward: false, most: 1, patience: 0 }
     }
 
     /// 端 `end` の権利。
@@ -394,13 +401,16 @@ impl Pipes {
     /// `end` の端の位置と、長さに見える数 (読まれていないバイトの数)。
     ///
     /// # 契約
-    /// - 拒む: サーバーが切った端なら `None` (メモリにある量は 64 ビットに収まる)
-    /// - 後: 端の位置と、その端が読めるバイトの数 @test(sake::guests nuldevice::the_default_host_matches_windows)
+    /// - 拒む: 開いていなければ `None` (メモリにある量は 64 ビットに収まる)
+    /// - 後: 端の位置と、その端が読めるバイトの数。サーバーが切った端の数は ERROR_PIPE_NOT_CONNECTED @test(sake::guests nuldevice::the_default_host_matches_windows) @test(sake::guests npopen::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はゲストが決める
-    pub(super) fn extent(&self, end: EndKey) -> Option<(u64, u64)> {
-        let (_, side, pipe) = self.joined(end)?;
-        Some((self.ends.get(&end)?.at, u64::try_from(pipe.link.held(side)).ok()?))
+    pub(super) fn extent(&self, end: EndKey) -> Option<(u64, Result<u64, WinError>)> {
+        let at = self.ends.get(&end)?.at;
+        Some((at, match self.joined(end) {
+            Some((_, side, pipe)) => Ok(u64::try_from(pipe.link.held(side)).ok()?),
+            None => Err(PIPE_NOT_CONNECTED),
+        }))
     }
 
     /// `end` の端のファイルの番号。
@@ -505,6 +515,7 @@ impl Pipes {
     /// - 変える: self
     fn forget(&mut self, thread: ThreadId) -> Vec<LinkKey> {
         self.done.remove(&thread);
+        self.waiters.forget(thread);
         let mut gone = Vec::new();
         for (ticket, asker) in &self.askers {
             if asker.thread == thread {
@@ -561,10 +572,14 @@ fn advance(dll: &mut Kernel32, env: &mut Env<'_>, key: LinkKey, me: Option<Threa
         Stage::Listening | Stage::Disconnected => pipe.client = None,
         Stage::Connected | Stage::Closing => {}
     }
+    let name = if pipes.waiters.is_empty() { None } else { pipe.name.clone() };
     if !pipe.served && pipe.client.is_none() {
         pipes.links.remove(&key);
     }
-    Ok(())
+    match name {
+        Some(name) => waits::stir(dll, env, &name),
+        None => Ok(()),
+    }
 }
 
 /// スレッド `thread` が終わった。

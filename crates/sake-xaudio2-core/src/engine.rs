@@ -397,7 +397,7 @@ impl Engine {
                 crate::format::Speakers::Usual => Matrix::default_for(sender.channels, found.channels),
                 crate::format::Speakers::Chosen => None,
             };
-            sends.push(Send { to: target.to, filtering: target.filtering, matrix, filter: Filter::FIRST, next_filter: None, blend: Blend::default() });
+            sends.push(Send { to: target.to, filtering: target.filtering, matrix, filter: Filter::FIRST, next_filter: None, blend: Blend::default(), memory: Vec::new() });
         }
         Ok(sends)
     }

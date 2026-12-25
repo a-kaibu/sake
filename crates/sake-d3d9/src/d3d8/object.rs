@@ -24,7 +24,7 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
-use sake_ddraw::d3d::Guid;
+use sake_d3d9_core::common::Guid;
 use sake::win::ole32::com::Interface;
 use sake::win::state;
 

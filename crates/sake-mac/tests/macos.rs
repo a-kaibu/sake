@@ -13,6 +13,7 @@ mod macos {
     use sake_core::exec::{Reference, WideExecutor};
     use sake_host_fake::{Behavior, FakeHost};
     use sake_jit::WideJit;
+    use sake_mac::input::Whole;
     use sake_mac::end::{Case, End, Signal, Unsupported};
     use sake_mac::run::{self, Options, Outcome};
     use sake_mac::stack::{Contents, Stack, Taken, initial};
@@ -40,7 +41,7 @@ mod macos {
     fn execute_with<X: WideExecutor<Cpu, Exit = Exit>>(executor: &mut X, file: &[u8], steps: u64) -> (Outcome, Vec<u8>) {
         let mut host = FakeHost::new(Behavior::default());
         let options = Options { step_limit: steps, ..Options::default() };
-        let outcome = run::run(&mut host, executor, &mut files(), file, CONTENTS, options);
+        let outcome = run::run(&mut host, &mut Whole(&[]), executor, &mut files(), file, CONTENTS, options);
         (outcome, host.stdout().to_vec())
     }
 
@@ -149,7 +150,7 @@ mod macos {
         let code = [0x90, 0x90, 0x90, 0x0F, 0x31, 0x52, 0x50, 0xBF, 1, 0, 0, 0, 0x48, 0x89, 0xE6, 0xBA, 16, 0, 0, 0, 0xB8, 4, 0, 0, 2, 0x0F, 5];
         let mut host = FakeHost::new(Behavior { step_cost: Duration::from_nanos(COST), ..Behavior::default() });
         let options = Options { step_limit: 100, ..Options::default() };
-        let outcome = run::run(&mut host, &mut Reference, &mut files(), &program(&[&code[..], &EXIT].concat(), &[]), CONTENTS, options);
+        let outcome = run::run(&mut host, &mut Whole(&[]), &mut Reference, &mut files(), &program(&[&code[..], &EXIT].concat(), &[]), CONTENTS, options);
         assert_eq!(outcome.end, End::Exited(1));
         let words: Vec<u64> = host.stdout().as_chunks::<8>().0.iter().map(|word| u64::from_le_bytes(*word)).collect();
         // EAX と EDX は下の 32 ビットだけで、合わせると今まで動いた命令の時間になる
@@ -232,7 +233,7 @@ mod macos {
         for count in 0..12 {
             for limits in [Limits::DEFAULT.with_mappings(count), Limits::DEFAULT.with_backings(count)] {
                 let options = Options { step_limit: 1000, limits, slide: 0 };
-                ends.push(run::run(&mut host, &mut Reference, &mut files, &file, CONTENTS, options).end);
+                ends.push(run::run(&mut host, &mut Whole(&[]), &mut Reference, &mut files, &file, CONTENTS, options).end);
                 // (終わりまで動いた実行は、ファイルの時刻の時計を進めている)
                 let mut seen = files.clone();
                 seen.set_now(Time::default());

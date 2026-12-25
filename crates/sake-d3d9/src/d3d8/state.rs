@@ -11,12 +11,11 @@ use super::object::{pin, unpin};
 use sake::end::End;
 use sake::guest::host_len;
 use sake::win::ctx::Ctx;
-use sake_ddraw::d3d::IDENTITY;
+use sake_d3d9_core::common::IDENTITY;
+pub(super) use sake_d3d9_core::common::ONE;
 
 include!(concat!(env!("OUT_DIR"), "/d3d8_state.rs"));
 
-/// 1.0。
-pub(super) const ONE: u32 = 0x3F80_0000;
 /// 描画の状態の番号の数。
 pub(super) const RENDER_STATES: u32 = 256;
 /// テクスチャの段の数。

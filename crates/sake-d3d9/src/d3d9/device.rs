@@ -34,8 +34,6 @@ const FPU_PRESERVE: u32 = 2;
 const HARDWARE_VERTICES: u32 = 0x40;
 /// 一度に描ける先の数 (D3DCAPS9 の NumSimultaneousRTs)。
 pub(super) const TARGETS: u32 = 4;
-/// 1.0 のビット。
-pub(super) const ONE: u32 = 0x3F80_0000;
 
 /// IDirect3DDevice9 の状態。
 #[derive(Debug, Save)]

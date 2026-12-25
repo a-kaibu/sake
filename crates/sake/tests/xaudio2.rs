@@ -10,7 +10,7 @@ mod xaudio2 {
     use sake_windows::Run;
     use sake_host_fake::{Behavior, FakeHost};
     use sake_num::{Clamped, host_len};
-    use sake_testkit::{XAUDIOMIX_GOLDEN, XAUDIOTAIL, XAUDIOTAIL_EXIT, XAUDIOTAIL_GOLDEN, XAUDIOTONE, XAUDIOTONE_EXIT, XAUDIOTONE_GOLDEN};
+    use sake_testkit::{XAUDIOBUS, XAUDIOBUS_EXIT, XAUDIOBUS_GOLDEN, XAUDIOBUSTAIL, XAUDIOBUSTAIL_EXIT, XAUDIOBUSTAIL_GOLDEN, XAUDIOSUB_GOLDEN, XAUDIOFILTAIL, XAUDIOFILTAIL_EXIT, XAUDIOFILTAIL_GOLDEN, XAUDIOFILTER, XAUDIOFILTER_EXIT, XAUDIOFILTER_GOLDEN, XAUDIOFMIX_GOLDEN, XAUDIOMIX_GOLDEN, XAUDIOTAIL, XAUDIOTAIL_EXIT, XAUDIOTAIL_GOLDEN, XAUDIOTONE, XAUDIOTONE_EXIT, XAUDIOTONE_GOLDEN};
 
     /// 場面の拍の数 (guest/xaudiomix.h の PASSES)。
     const PASSES: usize = 7;
@@ -36,9 +36,9 @@ mod xaudio2 {
         u32::from_str_radix(text.trim_start_matches("0x"), 16).expect("16 進の数")
     }
 
-    fn scenes() -> Vec<Scene> {
+    fn scenes(golden: &[u8]) -> Vec<Scene> {
         let mut scenes: Vec<Scene> = Vec::new();
-        for line in String::from_utf8_lossy(XAUDIOMIX_GOLDEN).lines() {
+        for line in String::from_utf8_lossy(golden).lines() {
             let words: Vec<&str> = line.split_whitespace().collect();
             match words.as_slice() {
                 ["==", name, frames] => scenes.push(Scene { name: (*name).to_owned(), frames: host_len(hex(frames.trim_start_matches("frames="))), samples: Vec::new() }),
@@ -104,7 +104,7 @@ mod xaudio2 {
     fn the_mix_matches_windows() {
         let mut groups = played(XAUDIOTONE, XAUDIOTONE_EXIT, XAUDIOTONE_GOLDEN);
         groups.extend(played(XAUDIOTAIL, XAUDIOTAIL_EXIT, XAUDIOTAIL_GOLDEN));
-        let scenes = scenes();
+        let scenes = scenes(XAUDIOMIX_GOLDEN);
         assert_eq!(groups.len(), scenes.len());
         for (scene, group) in scenes.iter().zip(&groups) {
             let quantum = scene.frames / PASSES;
@@ -124,6 +124,27 @@ mod xaudio2 {
 
     /// 場面の標本を、ホストへ渡った音と比べる。`skipped` は 3 拍目の後に挟まった、Windows が書かなかった拍の数。
     fn differs(scene: &Scene, group: &[Piece], quantum: usize, period: u32, skipped: u64, shift: isize) -> Result<(), String> {
+        let number = |value: usize| f64::from(u32::try_from(value).expect("場面の中の番号"));
+        let rate = number(quantum) * (3e9 / f64::from(period));
+        let mixed = summed(scene, group, quantum, period, skipped, shift);
+        // 乱数の場面は 64 標本だけ書いてある。
+        let last = if scene.samples.len() == 64 { 64 } else { mixed.len() };
+        // 周波数を変換する声は、変換の一標本の遅れと、標本の間を直線で補う分だけ違う。
+        let same = group.iter().all(|piece| f64::from(piece.format.rate) * f64::from(piece.speed.ratio()) == rate);
+        let slack = if same { 1e-6 } else { 0.02 };
+        for (index, got) in mixed.iter().enumerate().take(last).skip(if same { 0 } else { 2 }) {
+            let want = measured(scene, index);
+            for side in 0..2 {
+                if (want[side] - got[side]).abs() > slack * want[side].abs().max(1.0) {
+                    return Err(format!("{} の {index} 番目の {side}: Windows {} sake {}", scene.name, want[side], got[side]));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// 場面の拍ごとの音を、二拍目の初めから並べて足したもの。
+    fn summed(scene: &Scene, group: &[Piece], quantum: usize, period: u32, skipped: u64, shift: isize) -> Vec<[f32; 2]> {
         let first = group[0].at;
         let number = |value: usize| f64::from(u32::try_from(value).expect("場面の中の番号"));
         let rate = number(quantum) * (3e9 / f64::from(period));
@@ -153,19 +174,36 @@ mod xaudio2 {
                 }
             }
         }
-        // 乱数の場面は 64 標本だけ書いてある。
-        let last = if scene.samples.len() == 64 { 64 } else { mixed.len() };
-        // 周波数を変換する声は、変換の一標本の遅れと、標本の間を直線で補う分だけ違う。
-        let same = group.iter().all(|piece| f64::from(piece.format.rate) * f64::from(piece.speed.ratio()) == rate);
-        let slack = if same { 1e-6 } else { 0.02 };
-        for (index, got) in mixed.iter().enumerate().take(last).skip(if same { 0 } else { 2 }) {
-            let want = measured(scene, index);
-            for side in 0..2 {
-                if (want[side] - got[side]).abs() > slack * want[side].abs().max(1.0) {
-                    return Err(format!("{} の {index} 番目の {side}: Windows {} sake {}", scene.name, want[side], got[side]));
-                }
-            }
+        mixed
+    }
+
+    /// フィルタを通した場面の音は、書いた標本の全てがビットまで一致する。
+    fn assert_exact(groups: &[Vec<Piece>], golden: &[u8]) {
+        let scenes = scenes(golden);
+        assert_eq!(groups.len(), scenes.len());
+        for (scene, group) in scenes.iter().zip(groups) {
+            let quantum = scene.frames / PASSES;
+            let mut first_wrong = None;
+            let matched = SHIFTS.clone().any(|shift| {
+                let mixed = summed(scene, group, quantum, 30_000_000, 0, shift);
+                let wrong = scene.samples.iter().find(|(at, want)| mixed.get(*at).is_some_and(|got| got.map(f32::to_bits) != want.map(f32::to_bits)));
+                wrong.map(|(at, want)| first_wrong.get_or_insert_with(|| format!("{} の {at} 番目: Windows {want:?} sake {:?}", scene.name, mixed.get(*at)))).is_none()
+            });
+            assert!(matched, "{first_wrong:?}");
         }
-        Ok(())
+    }
+
+    #[test]
+    fn filtered_sound_matches_windows() {
+        let mut groups = played(XAUDIOFILTER, XAUDIOFILTER_EXIT, XAUDIOFILTER_GOLDEN);
+        groups.extend(played(XAUDIOFILTAIL, XAUDIOFILTAIL_EXIT, XAUDIOFILTAIL_GOLDEN));
+        assert_exact(&groups, XAUDIOFMIX_GOLDEN);
+    }
+
+    #[test]
+    fn filtered_submix_matches_windows() {
+        let mut groups = played(XAUDIOBUS, XAUDIOBUS_EXIT, XAUDIOBUS_GOLDEN);
+        groups.extend(played(XAUDIOBUSTAIL, XAUDIOBUSTAIL_EXIT, XAUDIOBUSTAIL_GOLDEN));
+        assert_exact(&groups, XAUDIOSUB_GOLDEN);
     }
 }

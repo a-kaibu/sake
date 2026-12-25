@@ -6,7 +6,6 @@
 
 mod adapter;
 mod bind;
-mod bits;
 mod block;
 mod buffer;
 pub mod cases;
@@ -53,7 +52,7 @@ pub mod vtables;
 
 use sake_ordered::BTreeMap;
 
-use sake_ddraw::d3d::{D3D_OK, INVALIDCALL, NOTFOUND};
+use sake_d3d9_core::common::{D3D_OK, INVALIDCALL, NOTFOUND};
 
 /// d3d9.dll の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]

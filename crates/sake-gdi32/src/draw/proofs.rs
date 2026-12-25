@@ -87,21 +87,6 @@ fn gdi_mixed_pixel() {
     assert!(matched == 0 || matched == 0x00FF_FFFF);
 }
 
-/// グラデーションの一つの色: 任意の二つの色と 255 までの長さで、始めの画素は始めの色、途中は二つの色の間。
-#[kani::proof]
-#[kani::unwind(1)]
-#[kani::solver(cadical)]
-fn gdi_gradient_channel() {
-    let (from, to): (u16, u16) = kani::any();
-    let (at, span): (u8, u8) = kani::any();
-    kani::assume(at < span);
-    let [_, first] = from.to_le_bytes();
-    let [_, last] = to.to_le_bytes();
-    let value = super::blit::ramp(from, to, i64::from(at), i64::from(span));
-    assert!(value >= first.min(last) && value <= first.max(last));
-    assert!(at != 0 || value == first);
-}
-
 /// PolyPolyline の点の数: 任意の 3 つの数で、どれかが 2 より少ないときだけ断り、他は並びのまま。
 #[kani::proof]
 #[kani::unwind(4)]

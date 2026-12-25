@@ -374,6 +374,7 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &pipe::APIS,
     &pipe::control::APIS,
     &pipe::named::APIS,
+    &pipe::waits::APIS,
     &lstr::APIS,
     &mapping::APIS,
     &memory::APIS,

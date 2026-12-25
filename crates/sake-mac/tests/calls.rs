@@ -9,14 +9,17 @@ mod common;
 #[cfg(test)]
 mod calls {
     use sake_ordered::BTreeMap;
+    use std::collections::VecDeque;
 
     use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, ProcessId, Resource};
+    use sake_core::host::StorageError;
     use sake_cpu::Flags;
     use sake_files::Files;
     use sake_files::store::InMemory;
     use sake_guestmem::region::VecRegion;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake_mac::calls::Service;
+    use sake_mac::calls::{Service, StandardPipe};
+    use sake_mac::input::{Arrival, Input, Span};
     use sake_mac::end::{Case, End, Unsupported};
     use sake_mac::mman::{Layout, ProcessMemory};
     use sake_process::abort::Abort;
@@ -86,15 +89,64 @@ mod calls {
         }
     }
 
+    /// 分かれて届く標準入力。次の分は、前の分を読み切って読もうとしたときに届く。
+    struct Parts {
+        now: &'static [u8],
+        later: VecDeque<&'static [u8]>,
+    }
+
+    impl Parts {
+        fn new(parts: &[&'static [u8]]) -> Parts {
+            let mut later: VecDeque<_> = parts.iter().copied().collect();
+            Parts { now: later.pop_front().unwrap_or_default(), later }
+        }
+
+        /// 書く側が `part` を送る。最初の分は、すぐに届いている。
+        fn feed(&mut self, part: &'static [u8]) {
+            if self.now.is_empty() && self.later.is_empty() {
+                self.now = part;
+            } else {
+                self.later.push_back(part);
+            }
+        }
+    }
+
+    impl Input for Parts {
+        fn arrived(&mut self) -> Result<&[u8], StorageError> {
+            if self.now.is_empty() {
+                self.now = self.later.pop_front().unwrap_or_default();
+            }
+            Ok(self.now)
+        }
+
+        fn wait(&mut self, _limit: Option<Span>) -> Result<Arrival, StorageError> {
+            Ok(match (self.now.is_empty(), self.later.is_empty()) {
+                (false, _) => Arrival::Bytes,
+                (true, true) => Arrival::Ended,
+                (true, false) => Arrival::Nothing,
+            })
+        }
+
+        fn consume(&mut self, count: usize) {
+            self.now = self.now.get(count..).unwrap_or_default();
+        }
+
+        fn random(&mut self, _out: &mut [u8]) -> Result<(), StorageError> {
+            Err(StorageError::Failed)
+        }
+    }
+
     struct Guest {
         memory: Empty,
         files: Files<InMemory>,
         host: FakeHost,
+        input: Parts,
+        pipe: StandardPipe,
     }
 
     impl Guest {
         fn new() -> Guest {
-            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT), files: files(), host: FakeHost::new(Behavior::default()) };
+            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default() };
             assert_eq!(guest.call(197, &[DATA, SIZE, 3, 0x1012, u64::MAX, 0]), Ok(Ok((DATA, 0))));
             guest
         }
@@ -116,7 +168,7 @@ mod calls {
             for (reg, value) in [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].into_iter().zip(arguments) {
                 cpu.set_reg(reg, *value);
             }
-            let outcome = Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host }.call(&mut cpu)?;
+            let outcome = Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host, input: &mut self.input, pipe: &mut self.pipe }.call(&mut cpu)?;
             assert_eq!(outcome, sake_mac::calls::Outcome::Continue);
             let (first, second) = (cpu.reg(Reg::Rax), cpu.reg(Reg::Rdx));
             Ok(if cpu.flags.any(Flags::CF) { Err(first) } else { Ok((first, second)) })
@@ -130,6 +182,49 @@ mod calls {
             assert_eq!(guest.call(5, &[DATA, 0x202, mode]), Ok(Ok((3, 0))));
             assert_eq!(guest.call(4, &[3, DATA + 0x100, 5]), Ok(Ok((5, 0))));
             guest
+        }
+
+        /// 組 stdin の一行を行い、macOS の答えの書き方にする。
+        fn standard_line(&mut self, words: &[&str]) -> String {
+            let numbers: Vec<u64> = words.iter().skip(1).map(|word| if *word == "x" { 0 } else { number_of(word) }).collect();
+            // (読む先は、`take` と `mmap` では対応づけの場所、他は `OUT`)
+            const REGION: u64 = 1 << 36;
+            let answer = match (words[0], numbers.as_slice()) {
+                ("pages", []) => {
+                    return match self.memory.view().copy_in(&mut self.files, REGION, &mut [0]) {
+                        Ok(1) => format!("w{} - - - - - - - - - - - - - - -", self.get(REGION, 1)[0]),
+                        other => format!("{other:?}"),
+                    };
+                }
+                ("fstat", &[fd]) => self.call(339, &[fd, OUT]).map(|answer| {
+                    answer.map(|_| {
+                        let stat = self.get(OUT, 144);
+                        let mode = u16::from_le_bytes([stat[4], stat[5]]);
+                        format!("0 mode 0{mode:o} links {} size {}", u16::from_le_bytes([stat[6], stat[7]]), long(&stat, 96))
+                    })
+                }),
+                ("read", &[fd, size]) => self.call(3, &[fd, OUT, size]).map(|answer| answer.map(|(count, _)| format!("{count} {}", hex(&self.get(OUT, count.try_into().unwrap()))))),
+                ("take", &[fd, at, size]) => self.plain(3, &[fd, REGION.wrapping_add(at), size]),
+                ("lseek", &[fd, offset, whence]) => self.plain(199, &[fd, offset, whence]),
+                ("pread", &[fd, size, offset]) => self.plain(153, &[fd, OUT, size, offset]),
+                ("write", &[fd, _]) => self.plain(4, &[fd, DATA, 1]),
+                ("fcntl", &[fd, command, value]) => self.plain(92, &[fd, command, value]),
+                ("fsync", &[fd]) => self.plain(95, &[fd]),
+                ("mmap", &[at, size, protection, flags, fd, offset]) => self.call(197, &[REGION.wrapping_add(at), size, protection, flags, fd, offset]).map(|answer| answer.map(|(place, _)| place.wrapping_sub(REGION).to_string())),
+                ("dup", &[fd]) => self.plain(41, &[fd]),
+                ("close", &[fd]) => self.plain(6, &[fd]),
+                _ => panic!("知らない行 {words:?}"),
+            };
+            match answer {
+                Err(end) => format!("{end:?}"),
+                Ok(Err(errno)) => format!("errno {errno}"),
+                Ok(Ok(answer)) => answer,
+            }
+        }
+
+        /// 数を一つ答える呼び出し。
+        fn plain(&mut self, number: u32, arguments: &[u64]) -> Result<Result<String, u64>, End> {
+            self.call(number, arguments).map(|answer| answer.map(|(first, _)| first.to_string()))
         }
 
         /// 列の一行を行い、macOS の答えの書き方にする。
@@ -288,13 +383,12 @@ mod calls {
         // 引数で番号を渡す形でも同じ番号
         assert_eq!(guest.call(0, &[999]), Err(End::Unsupported(Unsupported::Call(0x200_03E7))));
         assert_eq!(guest.call(0, &[60, 0o77]), Ok(Ok((0o22, 0))));
-        assert_eq!(guest.call(3, &[0, OUT, 1]), Err(End::Unsupported(Unsupported::Use(3, Case::StandardInput))));
         assert_eq!(guest.call(5, &[DATA, 0x10]), Err(End::Unsupported(Unsupported::Use(5, Case::Flags))));
         assert_eq!(guest.call(12, &[0]), Err(End::Unsupported(Unsupported::Use(12, Case::Address))));
         // 種類の違う呼び出し (Mach)
         let mut cpu = Cpu::new(0);
         cpu.set_reg(Reg::Rax, 0x100_001A);
-        let end = Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host }.call(&mut cpu);
+        let end = Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe }.call(&mut cpu);
         assert_eq!(end, Err(End::Unsupported(Unsupported::Call(0x100_001A))));
     }
 
@@ -325,7 +419,7 @@ mod calls {
             cpu.set_reg(Reg::Rax, number);
             cpu.set_reg(Reg::Rdi, 60);
             cpu.flags = Flags::from_bits(Flags::DF | Flags::ZF | Flags::CF);
-            Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host }.call(&mut cpu).unwrap();
+            Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe }.call(&mut cpu).unwrap();
             assert_eq!(cpu.flags, Flags::from_bits(Flags::DF | Flags::ZF | carry));
         }
     }
@@ -365,7 +459,7 @@ mod calls {
     fn memory_out_of_resources_stops() {
         let stopped = End::Aborted(Abort::Limit(Resource::Mappings));
         for limit in 1..6 {
-            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT.with_mappings(limit)), files: files(), host: FakeHost::new(Behavior::default()) };
+            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT.with_mappings(limit)), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default() };
             let fixed = |at: u64, size: u64, fd: u64, flags: u64| [at, size, 3, flags, fd, 0];
             assert_eq!(guest.call(197, &fixed(DATA, 1 << 20, u64::MAX, 0x1012)), Ok(Ok((DATA, 0))));
             guest.put(DATA, b"f\0");
@@ -499,5 +593,49 @@ mod calls {
         assert_eq!((long(&stat, 96), long(&stat, 104), long(&stat, 112)), (5, 1, 16384));
         assert_eq!(guest.call(139, &[4, 0]), Ok(Err(22)));
         assert!(guest.call(339, &[1, OUT]).is_err(), "外の口の struct stat は確かめていない");
+    }
+
+    /// 標準入力は、頼んだ長さまで、届いた順に渡す。終わりなら 0。
+    #[test]
+    fn standard_input_is_read_in_order() {
+        let mut guest = Guest::new();
+        assert_eq!(guest.call(3, &[0, OUT, 0]), Ok(Ok((0, 0))));
+        assert_eq!(guest.call(3, &[0, OUT, 4]), Ok(Ok((4, 0))));
+        assert_eq!(guest.get(OUT, 5), b"abcd\0");
+        // 写しても同じ標準入力
+        assert_eq!(guest.call(41, &[0]), Ok(Ok((3, 0))));
+        assert_eq!(guest.call(3, &[3, OUT, 16]), Ok(Ok((2, 0))));
+        assert_eq!(guest.get(OUT, 2), b"ef");
+        assert_eq!(guest.call(3, &[0, OUT, 16]), Ok(Ok((0, 0))));
+        // 書けない番地は、何も読まずに EFAULT
+        let mut guest = Guest::new();
+        assert_eq!(guest.call(3, &[0, 1, 4]), Ok(Err(14)));
+        assert_eq!(guest.call(3, &[0, OUT, 2]), Ok(Ok((2, 0))));
+        // 書くだけの口は読めない
+        assert_eq!(guest.call(3, &[1, OUT, 4]), Ok(Err(9)));
+    }
+
+    /// kikizake の組 stdin: 分かれて届く標準入力への呼び出しは、macOS と同じ答え。
+    #[test]
+    fn standard_input_is_read_as_on_macos() {
+        let (mut guest, mut compared, mut wrong) = (Guest::new(), 0, Vec::new());
+        guest.input = Parts::new(&[]);
+        for line in include_str!("macos/stdin.txt").lines() {
+            if let Some(part) = line.strip_prefix("feed ") {
+                guest.input.feed(part.as_bytes());
+                continue;
+            }
+            if line.starts_with("case ") {
+                continue;
+            }
+            let (operation, expected) = line.split_once(" = ").unwrap();
+            let words: Vec<&str> = operation.split_ascii_whitespace().collect();
+            compared += 1;
+            let answer = guest.standard_line(&words);
+            if answer != expected {
+                wrong.push(format!("{operation}: {answer} (macOS は {expected})"));
+            }
+        }
+        assert_eq!((compared, wrong), (24, Vec::new()));
     }
 }

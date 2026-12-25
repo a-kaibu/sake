@@ -34,6 +34,8 @@ pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipDrawString", draw_string)];
 
 /// 描いて測った em の画素の数の最大。
 const LARGEST: u32 = 64;
+/// 画素を測ってある字の大きさの下の端。em が 1.5 画素より小さい字を、Windows は大きさによらない形と位置で描き、その決め方は測っていない。
+const SMALLEST: u32 = 2;
 /// 詰めない行の、測った幅から引く余り (1/16 画素)。
 const SLACK: Real = Real::from_bits(0x3d80_0000);
 /// 塗る所が送り幅からはみ出す行の、測った幅から引く余り (3/64 画素)。
@@ -67,18 +69,18 @@ enum Style {
 }
 
 impl Style {
-    /// 文字の滑らかさ `hint` の、書体の大きさ `sized` での決め方。`fixed` は等幅の書体か。
+    /// 文字の滑らかさ `hint` の、描く大きさ `sized` での決め方。`declared` は描く先の倍率を掛ける前の大きさ、`fixed` は等幅の書体か。
     ///
     /// # 契約
-    /// - 後: AntiAliasGridFit は、書体が灰色のなめらかさを断る大きさなら白黒。ClearTypeGridFit は、埋め込みのビットマップのある大きさなら白黒。SystemDefault は、字を滑らかにしない CI の Windows の設定のとおり SingleBitPerPixelGridFit と同じ。
-    ///   等幅の書体の字は、埋め込みのビットマップと白黒の他は、画素より細かい測った幅の位置に置く @test(sake::guests gdipstr::the_default_host_matches_windows)
+    /// - 後: AntiAliasGridFit は、描く先の倍率を掛ける前の大きさで書体が灰色のなめらかさを断れば白黒。ClearTypeGridFit は、埋め込みのビットマップのある大きさなら白黒。SystemDefault は、字を滑らかにしない CI の Windows の設定のとおり SingleBitPerPixelGridFit と同じ。
+    ///   等幅の書体の字は、埋め込みのビットマップと白黒の他は、画素より細かい測った幅の位置に置く @test(sake::guests gdipstr::the_default_host_matches_windows, sake::guests gdipsc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 滑らかさはどの値でも (場合を分けるだけ)
-    fn of(hint: Hint, sized: &Sized<'_>, fixed: bool) -> Style {
+    fn of(hint: Hint, sized: &Sized<'_>, declared: &Sized<'_>, fixed: bool) -> Style {
         match hint {
             Hint::Solid => Style::Solid,
             Hint::Bare => Style::Bare,
-            Hint::Fitted if sized.stays_solid() => Style::Solid,
+            Hint::Fitted if declared.stays_solid() => Style::Solid,
             Hint::Fitted if !fixed => Style::Gray,
             Hint::Fitted | Hint::Fine => Style::Fine,
             Hint::Color if sized.has_strike() => Style::Solid,
@@ -193,7 +195,8 @@ impl Text<'_> {
             }
         }
         let above = whole(self.ruler.world(i32::from(self.ruler.cells.ascent)) * dots);
-        Ok(Line { base: top * dots + Real::from_int(above), runs: vec![Run { start: across(0), ruled: Some(ruled), spots, first: true, last: true }] })
+        // 丸めた上の高さは、描く先の長さに戻して上の辺に足してから倍率を掛ける。ちょうど .5 の位置は、この順の丸めで下がることがある。
+        Ok(Line { base: (top + Real::from_int(above) / dots) * dots, runs: vec![Run { start: across(0), ruled: Some(ruled), spots, first: true, last: true }] })
     }
 
     /// 字 `sign` の後ろの並びの種類。`open` は前の字の並びの種類。
@@ -295,12 +298,15 @@ impl Text<'_> {
     fn drawn(&self, size: Size, setting: Setting, dots: Real) -> Result<Figure, GdiplusCase> {
         let em = self.ruler.size * dots;
         let sized = |em: Real| {
-            let ppem = u32::try_from(whole(em)).ok().filter(|ppem| (1..=LARGEST).contains(ppem)).ok_or(GdiplusCase::UnmeasuredLetterSize)?;
+            let ppem = u32::try_from(whole(em)).ok().filter(|ppem| (SMALLEST..=LARGEST).contains(ppem)).ok_or(GdiplusCase::UnmeasuredLetterSize)?;
             Ok(Sized { file: self.font.0, face: self.font.1, ppem })
         };
-        // 形の大きさは、逆数を通すので、ちょうど .5 の幾つかで一つ小さい。
-        let (paced, sized) = (sized(em)?, sized(em * (em * (Real::ONE / em)))?);
-        let style = Style::of(self.hint, &paced, self.is_fixed());
+        // 形の大きさは、倍率を大きさの逆数で求めて大きさに掛け直すので、ちょうど .5 の幾つかで一つ小さい。
+        let unscaled = self.ruler.size;
+        let (paced, sized) = (sized(em)?, sized(unscaled * (em * (Real::ONE / unscaled)))?);
+        // gasp は、描く先の倍率を掛ける前の大きさで決まる。表を引くだけなので、描ける大きさに限らない。
+        let declared = Sized { file: self.font.0, face: self.font.1, ppem: u32::try_from(whole(self.ruler.size)).map_err(|_| GdiplusCase::UnmeasuredLetterSize)? };
+        let style = Style::of(self.hint, &paced, &declared, self.is_fixed());
         let lines = match setting {
             Setting::Summed(widths) => {
                 Lines::Single(self.single(size.corner, &widths, dots)?)

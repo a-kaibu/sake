@@ -6,6 +6,7 @@ use sake_raster::single::narrow;
 use sake_save::Save;
 
 use crate::blend::Blend;
+use crate::filter::Memory;
 use crate::format::Format;
 use crate::levels::Matrix;
 use crate::queue::SourceQueue;
@@ -21,6 +22,8 @@ pub struct VoiceId(pub u32);
 #[save(transparent)]
 pub struct Listener(pub u32);
 
+/// フィルタを使う声の旗 (XAUDIO2_VOICE_USEFILTER)。
+pub(crate) const USE_FILTER: u32 = 8;
 /// Q の逆数の上限 (XAUDIO2_MAX_FILTER_ONEOVERQ)。
 const MOST_DAMPING: f32 = 1.5;
 /// フィルタの種類の数。
@@ -101,6 +104,9 @@ pub struct Send {
     /// 鳴らすのに使う、音量と行列を掛けたもの。
     #[save(6)]
     pub(crate) blend: Blend,
+    /// 送りのフィルタの、声のチャンネルごとの状態。
+    #[save(7, absent = Vec::new())]
+    pub(crate) memory: Vec<Memory>,
 }
 
 impl Send {
@@ -249,6 +255,9 @@ pub struct Voice {
     /// 種類。
     #[save(9)]
     pub(crate) kind: Kind,
+    /// 声のフィルタの、チャンネルごとの状態。
+    #[save(10, absent = Vec::new())]
+    pub(crate) memory: Vec<Memory>,
 }
 
 impl Voice {
@@ -256,7 +265,7 @@ impl Voice {
     #[must_use]
     pub fn new(flags: u32, channels: Channels, rate: Rate, sends: Vec<Send>, kind: Kind) -> Voice {
         let levels = vec![1.0; usize::from(channels.count())];
-        Voice { flags, channels, rate, sends, volume: 1.0, levels, filter: Filter::FIRST, next_filter: None, kind }
+        Voice { flags, channels, rate, sends, volume: 1.0, levels, filter: Filter::FIRST, next_filter: None, kind, memory: Vec::new() }
     }
 
     /// 作った時の旗。
@@ -327,7 +336,9 @@ impl Voice {
     /// 次の拍で、アプリに見えることも、値を変えることも、鳴らすこともないか。
     pub(crate) fn quiet(&self) -> bool {
         let settled = self.next_filter.is_none() && self.sends.iter().all(|send| send.next_filter.is_none());
-        self.source().map_or(settled, |source| source.next_ratio.is_none() && (!source.running || (settled && source.listener.is_none() && source.queue.starved())))
+        // 鳴らす標本の無くなった声は、次の拍でフィルタの状態を初めに戻す。
+        let forgotten = self.memory.is_empty() && self.sends.iter().all(|send| send.memory.is_empty());
+        self.source().map_or(settled && forgotten, |source| source.next_ratio.is_none() && (!source.running || (settled && forgotten && source.listener.is_none() && source.queue.starved())))
     }
 
     /// 声の番を終える: 止まったソース声の他は、頼まれたフィルタと、置いてあった音量を使い始める。GetFilterParameters に新しい値が

@@ -63,6 +63,9 @@ pub(super) enum Place {
     /// 装置の文脈。描く先は無い。
     #[save(3)]
     Context,
+    /// 描く先のビットマップ (面のビットマップ) のある装置の文脈。
+    #[save(4)]
+    Bound(#[save(1)] u32),
 }
 
 impl Place {
@@ -73,7 +76,7 @@ impl Place {
     pub(super) const fn bitmap(&self) -> Option<u32> {
         match self {
             Place::Window { bitmap: 0, .. } | Place::Context => None,
-            Place::Window { bitmap, .. } | Place::Bitmap(bitmap) => Some(*bitmap),
+            Place::Window { bitmap, .. } | Place::Bitmap(bitmap) | Place::Bound(bitmap) => Some(*bitmap),
         }
     }
 
@@ -83,7 +86,7 @@ impl Place {
     /// - 後: 文脈とウィンドウの描画先は 5、合わせた描画先は 3 @kani(d2d_places) @test(sake::guests d2dunset::the_default_host_matches_windows)
     pub(super) const fn device_refs(&self) -> u32 {
         match self {
-            Place::Window { .. } | Place::Context => 5,
+            Place::Window { .. } | Place::Context | Place::Bound(_) => 5,
             Place::Bitmap(_) => 3,
         }
     }
@@ -141,7 +144,7 @@ impl Target {
 pub(super) fn target<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Target, End> {
     match thing(dll, api, this)?.1 {
         Thing::Target(target) => Ok(target),
-        Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) => Err(stranger(api)),
+        Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) | Thing::Shared(_) => Err(stranger(api)),
     }
 }
 
@@ -247,6 +250,9 @@ pub(super) fn create_compatible_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this
     const API: &str = "ID2D1RenderTarget::CreateCompatibleRenderTarget";
     let parent = target(ctx.dll(), API, this.0)?;
     let (factory, held, held_pixels, [across, down]) = (parent.factory, parent.format, parent.pixels, parent.dots);
+    if matches!(target(ctx.dll(), API, this.0)?.place, Place::Bound(_)) {
+        return Err(unsupported(API, D2d1Case::UnmeasuredTarget));
+    }
     given(API, &[out])?;
     let size = match optional::<2>(ctx, size)? {
         Ok(size) => size.map(reals),
@@ -301,7 +307,7 @@ pub(super) fn get_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, V
     given(API, &[out])?;
     match target(ctx.dll(), API, this.0)?.place {
         Place::Bitmap(bitmap) => hand_over(ctx, API, bitmap, out, Reply::Return(S_OK)),
-        Place::Window { .. } | Place::Context => Err(stranger(API)),
+        Place::Window { .. } | Place::Context | Place::Bound(_) => Err(stranger(API)),
     }
 }
 
@@ -319,7 +325,7 @@ pub(super) fn get_hwnd(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Re
     const API: &str = "ID2D1HwndRenderTarget::GetHwnd";
     match target(ctx.dll(), API, this.0)?.place {
         Place::Window { hwnd, .. } => Ok(Reply::Return(hwnd)),
-        Place::Bitmap(_) | Place::Context => Err(stranger(API)),
+        Place::Bitmap(_) | Place::Context | Place::Bound(_) => Err(stranger(API)),
     }
 }
 

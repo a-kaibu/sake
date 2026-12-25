@@ -10,6 +10,7 @@
 use sake_save::Save;
 use crate::drawing::{Outline, Plane};
 use crate::geom::edge;
+use super::math;
 use crate::single::{narrow, nearest_f32, trunc_i32};
 
 /// 1 画素の分け方。
@@ -201,7 +202,7 @@ impl Face {
             outline: Outline(spots.map(Spot::at)),
             inverse: (!flat).then(|| plane(spots.map(|spot| spot.inverse))),
             depth: plane(spots.map(|spot| spot.depth)),
-            values: (0..a.values.len()).map(|at| plane(spots.map(|spot| spot.values.get(at).copied().unwrap_or(0.0)))).collect(),
+            values: (0..a.values.len()).map(|at| plane(spots.map(|spot| math::real(spot.values.get(at).copied().unwrap_or(0.0).to_bits())))).collect(),
             clockwise,
         })
     }

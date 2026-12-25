@@ -3,7 +3,7 @@
 use sake_save::Save;
 use std::rc::Rc;
 
-use super::bits::{A8R8G8B8, X8R8G8B8, lock_part};
+use sake_d3d9_core::d3d9::bits::{A8R8G8B8, X8R8G8B8, lock_part};
 use super::texture::Place;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
@@ -18,6 +18,7 @@ use sake_gdi32::{Dib, Lent};
 use sake_raster::geom::Rect;
 use sake_raster::drawing::Drawing;
 use sake::win::state;
+pub(super) use sake_d3d9_core::d3d9::surface::Shape;
 
 /// D3DPOOL_DEFAULT。
 pub(super) const POOL_DEFAULT: u32 = 0;
@@ -72,44 +73,9 @@ impl Pixels {
     }
 }
 
-/// 面の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Shape {
-    /// 形式 (D3DFORMAT)。
-    #[save(1)]
-    pub(super) format: u32,
-    /// 使い道 (D3DUSAGE_*)。
-    #[save(2)]
-    pub(super) usage: u32,
-    /// 置き場所 (D3DPOOL)。
-    #[save(3)]
-    pub(super) pool: u32,
-    /// 幅。
-    #[save(4)]
-    pub(super) width: u32,
-    /// 高さ。
-    #[save(5)]
-    pub(super) height: u32,
-}
-
-impl Shape {
-    /// 標本の数と質が `samples` の D3DSURFACE_DESC の八語。
-    ///
-    /// # 契約
-    /// - 後: 形式、D3DRTYPE_SURFACE、使い道、置き場所、標本の数、質、幅、高さ @test(sake::guests d3d9init::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (並べるだけ)
-    pub(super) const fn desc(self, samples: [u32; 2]) -> [u32; 8] {
-        let [count, quality] = samples;
-        [self.format, 1, self.usage, self.pool, count, quality, self.width, self.height]
-    }
-
-    /// 面の全体の矩形。
-    pub(super) const fn bounds(self) -> Rect<u32> {
-        Rect { left: 0, top: 0, right: self.width, bottom: self.height }
-    }
-
-    /// 1 画素が 4 バイトの画素の行の幅 (バイト)。
+/// 1 画素が 4 バイトの面の、ゲストのメモリでの大きさ。
+pub(super) trait Extent: Sized {
+    /// 画素の行の幅 (バイト)。
     ///
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `End`
@@ -117,12 +83,18 @@ impl Shape {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 幅はどの値でも (収まらなければ拒む)
-    pub(super) fn pitch(self) -> Result<u32, End> {
+    fn pitch(self) -> Result<u32, End>;
+
+    /// 画素の全てのバイト数。
+    fn bytes(self) -> Result<u32, End>;
+}
+
+impl Extent for Shape {
+    fn pitch(self) -> Result<u32, End> {
         self.width.checked_mul(PIXEL).ok_or(state("面の行の幅"))
     }
 
-    /// 画素の全てのバイト数。
-    pub(super) fn bytes(self) -> Result<u32, End> {
+    fn bytes(self) -> Result<u32, End> {
         self.pitch()?.checked_mul(self.height).ok_or(state("面のバイト数"))
     }
 }

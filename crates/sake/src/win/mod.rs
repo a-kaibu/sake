@@ -4,6 +4,7 @@
 //! 呼び出し規約、エラーコード、例外の扱いである。資源の寿命と待機は kome が、ファイルの
 //! 内容はサービスとホストが持つ。
 
+pub mod adapters;
 pub mod api;
 pub mod args;
 #[macro_use]

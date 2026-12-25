@@ -65,12 +65,18 @@ extern crate flux_core;
 
 #[cfg(feature = "kome")]
 mod kernel;
+mod nested;
+pub mod shape;
 mod values;
 
 use alloc::vec::Vec;
 use core::any::Any;
 
 use sake_num::len64;
+
+use shape::{Shape, Shapes};
+
+pub use nested::Nested;
 pub use sake_save_macros::Save;
 
 /// 保存の先頭の印。
@@ -165,6 +171,14 @@ pub trait Save: Sized {
             items.push(Self::load(item)?);
         }
         Ok(items)
+    }
+
+    /// [`Save::save`] の書く形。欄を足し引きした型で前の保存を読めるかを、台帳 ([`shape::Ledger`]) と比べるために使う。
+    fn shape(shapes: &Shapes) -> Shape;
+
+    /// [`Save::save_all`] の書く形。
+    fn shape_all(shapes: &Shapes) -> Shape {
+        Shape::list(Self::shape(shapes))
     }
 }
 
@@ -303,9 +317,11 @@ pub fn read<T: Save>(input: &[u8]) -> Result<T, LoadError> {
 ///
 /// [`read`] と同じ。`tables` に無いものを指していれば、その値の読み方が決めた理由。
 pub fn read_with<T: Save>(input: &[u8], tables: &[&dyn Any]) -> Result<T, LoadError> {
+    T::load(Input { bytes: opened(input)?, tables })
+}
+
+/// 先頭の印と並べ方の版を確かめた、その後。
+fn opened(input: &[u8]) -> Result<&[u8], LoadError> {
     let (format, body) = number(input.strip_prefix(MAGIC).ok_or(LoadError::Malformed)?)?;
-    if format != FORMAT {
-        return Err(LoadError::Newer);
-    }
-    T::load(Input { bytes: body, tables })
+    if format == FORMAT { Ok(body) } else { Err(LoadError::Newer) }
 }

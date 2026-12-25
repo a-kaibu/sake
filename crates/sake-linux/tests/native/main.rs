@@ -91,11 +91,20 @@ fn programs_run_under_the_same_limits_on_every_machine() {
 }
 
 #[test]
+fn devices_match_linux() {
+    // 特権の利用者がファイルを開くことは、sake が本物の答えを確かめていない使い方として止まる。
+    if std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) != 0 {
+        place(linux::PROCESS).unwrap().compare(&["devices"], &[]).unwrap();
+    }
+}
+
+#[test]
 fn processes_behave_like_linux() {
     let process = place(linux::PROCESS).unwrap();
-    for scene in ["basic", "memory", "files", "tree", "many", "spin", "killed", "ids", "orphan", "old", "held", "vfork"] {
+    for scene in ["basic", "memory", "files", "tree", "many", "spin", "killed", "ids", "orphan", "old", "held", "vfork", "piped", "broken", "sleepers", "timed"] {
         process.compare(&[scene], &[]).unwrap();
     }
+    process.compare(&["fed"], b"abcde").unwrap();
     // 特権の利用者の execve は、sake が本物の答えを確かめていない使い方として止まる。
     let superuser = std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) == 0;
     if !superuser {

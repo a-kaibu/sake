@@ -5,9 +5,9 @@
 
 use sake::guest::Va;
 use sake::win::args::{Color, ComObject, DataLength, Flags, Number, SingleBits};
-use super::bits::{DepthFormat, clear_flags};
+use sake_d3d9_core::d3d9::bits::{DepthFormat, clear_flags};
 use super::image::get_words;
-use super::rendertarget::Viewport;
+use sake_d3d9_core::d3d9::surface::Viewport;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
 use sake::win::Reply;
@@ -58,7 +58,7 @@ pub(super) fn clipped(rect: Rect<i32>, within: Rect<u32>) -> Option<Rect<u32>> {
 pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d9>, (this, count, rects, flags, color, _depth, _stencil): (ComObject, DataLength, Va, Flags, Color, SingleBits, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::Clear";
     let device = ctx.dll().device(API, this.0)?;
-    let (target, viewport, depth) = (device.target, Viewport::of(&device.state)?, device.depth);
+    let (target, viewport, depth) = (device.target, Viewport::of(&device.state).ok_or(state("六語でない視野"))?, device.depth);
     let shape = ctx.dll().image(API, target)?.shape;
     let (format, covered) = match depth {
         Some(depth) => {

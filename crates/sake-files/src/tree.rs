@@ -12,7 +12,7 @@ use crate::directory::Directory;
 use crate::name::{Name, Part, Step, parts};
 use crate::processes::Process;
 use crate::program::Program;
-use crate::shown::{Kind, Stat};
+use crate::shown::{Device, Kind, Stat};
 use crate::store::PAGE;
 use crate::times::{Time, Times, Touch};
 use crate::{Answer, Case, DirectoryLinks, Failure, Identity, Manner, NewGroup, Reading, Refusal, Rules};
@@ -61,6 +61,8 @@ pub(crate) enum Body {
     Link(Box<[u8]>),
     /// 指す先が、動いているプロセスで決まるリンク。
     Magic(Magic),
+    /// 文字の装置。
+    Device(Device),
 }
 
 /// 動いているプロセスで指す先の決まるリンク。
@@ -243,7 +245,7 @@ impl Tree {
     pub(crate) fn directory(&self, id: NodeId) -> Answer<&Directory> {
         match &self.node(id)?.body {
             Body::Directory(directory) => Ok(directory),
-            Body::File | Body::Link(_) | Body::Magic(_) => Err(Refusal::NotDirectory.into()),
+            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) => Err(Refusal::NotDirectory.into()),
         }
     }
 
@@ -251,7 +253,7 @@ impl Tree {
     pub(crate) fn directory_mut(&mut self, id: NodeId) -> Answer<&mut Directory> {
         match &mut self.node_mut(id)?.body {
             Body::Directory(directory) => Ok(directory),
-            Body::File | Body::Link(_) | Body::Magic(_) => Err(Refusal::NotDirectory.into()),
+            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) => Err(Refusal::NotDirectory.into()),
         }
     }
 
@@ -266,6 +268,7 @@ impl Tree {
             Body::File => Kind::File,
             Body::Directory(_) => Kind::Directory,
             Body::Link(_) | Body::Magic(_) => Kind::Link,
+            Body::Device(device) => Kind::Device(device),
         })
     }
 
@@ -333,7 +336,7 @@ impl Tree {
                         // (指すのは、いつも普通のファイル)
                         return if is_last && !slash { Ok(Found { parent: program.parent, node: Some(program.node), last: Last::Program(program), slash }) } else { Err(Refusal::NotDirectory.into()) };
                     }
-                    Body::File | Body::Directory(_) => None,
+                    Body::File | Body::Directory(_) | Body::Device(_) => None,
                 }
             } else {
                 None
@@ -383,7 +386,7 @@ impl Tree {
             NewGroup::OfCreator => (parent.owner.group, match body {
                 NewBody::Directory => mode | SET_GROUP,
                 NewBody::File if mode & (SET_GROUP | GROUP_RUN) == SET_GROUP | GROUP_RUN && parent.owner.group != who.group => mode & !SET_GROUP,
-                NewBody::File | NewBody::Link(_) | NewBody::Magic(_) => mode,
+                NewBody::File | NewBody::Link(_) | NewBody::Magic(_) | NewBody::Device(_) => mode,
             }),
         };
         self.permit(at.parent, who, WRITE)?;
@@ -401,6 +404,7 @@ impl Tree {
             NewBody::File => Body::File,
             NewBody::Link(to) => Body::Link(to),
             NewBody::Magic(magic) => Body::Magic(magic),
+            NewBody::Device(device) => Body::Device(device),
             NewBody::Directory => {
                 self.hold(at);
                 Body::Directory(Box::new(Directory::new(at)))
@@ -465,7 +469,7 @@ impl Tree {
         }
         let collected = match &node.body {
             Body::File => Collected::File,
-            Body::Link(_) | Body::Magic(_) => Collected::Nothing,
+            Body::Link(_) | Body::Magic(_) | Body::Device(_) => Collected::Nothing,
             Body::Directory(directory) => Collected::Directory { parent: directory.parent },
         };
         self.nodes.remove(&id);
@@ -500,7 +504,7 @@ impl Tree {
         let node = self.node(id)?;
         let (mut held, kind) = (held, self.kind(id)?);
         let (links, size) = match &node.body {
-            Body::File | Body::Magic(_) => (node.names, content),
+            Body::File | Body::Magic(_) | Body::Device(_) => (node.names, content),
             Body::Link(to) => {
                 if to.len() > rules.link_inline {
                     held = LINK_PAGE;
@@ -577,6 +581,8 @@ pub(crate) enum NewBody {
     Link(Box<[u8]>),
     /// 指す先が、動いているプロセスで決まるリンク。
     Magic(Magic),
+    /// 文字の装置。
+    Device(Device),
 }
 
 /// 放したもの。

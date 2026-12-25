@@ -54,7 +54,7 @@ pub use crate::processes::Process;
 pub use crate::program::Program;
 pub use crate::table::{Access, Opened, Ready, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
-pub use crate::shown::{Kind, Shown, Stat};
+pub use crate::shown::{Device, Kind, Shown, Stat};
 pub use crate::watched::Watched;
 
 use sake_ordered::BTreeMap;

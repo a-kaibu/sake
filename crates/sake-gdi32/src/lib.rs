@@ -49,7 +49,7 @@ pub mod text;
 pub mod look;
 mod needs;
 mod then;
-pub use then::LEAF;
+pub use then::{LEAF, next_shape};
 pub mod sprite;
 pub mod windowed;
 

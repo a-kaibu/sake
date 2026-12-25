@@ -157,6 +157,7 @@ mod macos {
             Kind::File => 0o100_000,
             Kind::Directory => 0o040_000,
             Kind::Link => 0o120_000,
+            Kind::Device(_) => 0o020_000,
         };
         format!("0 mode 0{:o} links {} size {}", kind | u32::from(stat.mode), stat.links, stat.size)
     }
@@ -171,6 +172,7 @@ mod macos {
                 Kind::Directory => 4,
                 Kind::File => 8,
                 Kind::Link => 10,
+                Kind::Device(_) => 2,
             };
             let name = String::from_utf8(entry.name.into()).unwrap();
             let same = match files.stat(Path { from: From::Open(fd), name: name.as_bytes() }, false) {

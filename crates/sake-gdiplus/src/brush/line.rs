@@ -2,11 +2,6 @@
 //!
 //! 作る計算は [`rules`] に、他の種類の筆と共通の部分は `kind`・`blend`・`turning` にある。どの関数も最後のエラーを変えない (guest/gdipline.golden)。
 
-mod rules;
-#[cfg(kani)]
-mod proofs;
-#[cfg(test)]
-mod tests;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -17,7 +12,8 @@ use sake::win::ctx::Ctx;
 use sake::win::env::abi;
 use crate::Gdiplus;
 use crate::brush::Brush;
-use crate::brush::blend::{Blend, Blended, Pairs, give_blend, replace_blend, reshape_blend, tell_count};
+use crate::brush::blend::{Blended, Pairs, give_blend, replace_blend, reshape_blend, tell_count};
+use sake_gdiplus_rules::blend::Blend;
 use crate::brush::kind::{change_kind, tell_kind};
 use crate::brush::turning::{Turning, give_turn, multiply_turn, set_turn, straighten_brush, turn_brush};
 use crate::matrix::Matrix;
@@ -25,7 +21,8 @@ use crate::objects::{self, Point, whole};
 use sake_vector::real::Real;
 use crate::status::{Answer, Status};
 
-pub(crate) use self::rules::Line;
+pub(crate) use sake_gdiplus_rules::line::Line;
+use sake_gdiplus_rules::line::{mode_angle, wraps};
 
 /// 線のグラデーションの筆の関数。
 pub static APIS: [Api; 29] = [
@@ -104,7 +101,7 @@ fn give_between(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (from, to, fi
     if let Some(status) = objects::refused_output(ctx, out) {
         return Ok(status.reply());
     }
-    if from.get() == 0 || to.get() == 0 || !rules::wraps(wrap.0) {
+    if from.get() == 0 || to.get() == 0 || !wraps(wrap.0) {
         return Ok(Status::InvalidParameter.reply());
     }
     let read = abi::batch(ctx.process(), ctx.env(), |memory| {
@@ -131,7 +128,7 @@ fn give_slanted(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (rect, out): 
     if let Some(status) = objects::refused_output(ctx, out) {
         return Ok(status.reply());
     }
-    if rect.get() == 0 || !rules::wraps(wrap) {
+    if rect.get() == 0 || !wraps(wrap) {
         return Ok(Status::InvalidParameter.reply());
     }
     let rect = match ctx.read_or_raise::<[u32; 4]>(rect)? {
@@ -180,7 +177,7 @@ fn create_line_brush_i(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va, Color, Col
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Color, Color, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_line_brush_from_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, last, mode, wrap, out): (Va, Color, Color, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
-    give_slanted(ctx, "GdipCreateLineBrushFromRect", (rect, out), Real::from_bits, (rules::mode_angle(mode.0).map(|angle| (angle, true)), [first.0, last.0], wrap.0))
+    give_slanted(ctx, "GdipCreateLineBrushFromRect", (rect, out), Real::from_bits, (mode_angle(mode.0).map(|angle| (angle, true)), [first.0, last.0], wrap.0))
 }
 
 /// `GdipCreateLineBrushFromRectI(整数の長方形, 始めの色, 終わりの色, 形, 塗り方, 出力先)`。
@@ -194,7 +191,7 @@ fn create_line_brush_from_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, las
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Color, Color, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_line_brush_from_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, last, mode, wrap, out): (Va, Color, Color, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
-    give_slanted(ctx, "GdipCreateLineBrushFromRectI", (rect, out), whole, (rules::mode_angle(mode.0).map(|angle| (angle, true)), [first.0, last.0], wrap.0))
+    give_slanted(ctx, "GdipCreateLineBrushFromRectI", (rect, out), whole, (mode_angle(mode.0).map(|angle| (angle, true)), [first.0, last.0], wrap.0))
 }
 
 /// `GdipCreateLineBrushFromRectWithAngle(長方形, 始めの色, 終わりの色, 角, 長方形に合わせるか, 塗り方, 出力先)`。

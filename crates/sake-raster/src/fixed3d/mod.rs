@@ -29,11 +29,14 @@ mod texgen;
 mod texture;
 mod triangle;
 mod vertex;
+mod words;
 
 #[cfg(kani)]
 mod proofs;
 
 pub use self::blend::Blend;
+pub use self::block::Block;
+pub(crate) use self::block::texel;
 pub use self::draw::{Cull, Fill, Pipeline, Shape};
 pub use self::format::Format;
 pub use self::layout::Layout;
@@ -46,3 +49,4 @@ pub use self::stage::Stage;
 pub use self::texgen::{Coordinates, Matrix};
 pub use self::texture::{Address, Filter, Level, Texture};
 pub use self::vertex::{PointRule, View};
+pub use self::words::{fvf_stride, mat_mul};

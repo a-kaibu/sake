@@ -12,10 +12,21 @@ pub mod trace;
 use sake::host::Host;
 use sake::run::{Drives, Executor, Options, Outcome, Program, Reference};
 
+use sake_save::shape::{Ledger, Shapes};
+
 pub use leaves::{All, SHELF};
 
 /// 全ての葉の DLL を入れた、動いている一つの実行 ([`sake::session::Session`])。
 pub type Session<H, X> = sake::session::Session<H, X, All>;
+
+/// 実行の保存 ([`sake::session::Session::save`]) の形の台帳。葉の DLL の続きは、土台がバイト列として持つので、別の入口にする。
+#[must_use]
+pub fn ledger() -> Ledger {
+    let shapes = Shapes::default();
+    let mut roots = sake_ordered::BTreeMap::from([("save".to_owned(), sake::run::saved_shape::<All>(&shapes))]);
+    roots.extend(leaves::continuations(&shapes).into_iter().map(|(dll, shape)| (format!("next.{}", dll.name()), shape)));
+    Ledger::new(roots, shapes)
+}
 
 /// 実行ファイル `exe` を `host` の上で、終わるまで実行する。
 ///

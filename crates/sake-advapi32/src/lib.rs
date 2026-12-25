@@ -40,6 +40,8 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &descriptor::APIS,
     &registry::APIS,
     &registry::values::APIS,
+    &registry::info::APIS,
+    &registry::listing::APIS,
     &sid::APIS,
     &sid::known::APIS,
     &sid::memory::APIS,

@@ -1,15 +1,16 @@
 //! IDirect3DDevice7 の生成と、レンダーステート・ビューポート・変換・描画先の管理。
 
+use sake_raster::fixed3d::mat_mul;
 use sake_num::Clamped;
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, Flags, Index, Number, ValueType};
 use crate::ddraw::cases::DdrawCase;
-use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, read_in, read_rect, read_words, surface, write_out, write_words};
+use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, DDERR_NOPALETTEATTACHED, read_in, read_rect, read_words, surface, write_out, write_words};
 use super::super::refs::{draw_version, drop_ref, lend, new_object, owned, retain};
 use super::super::transfer::load as load_surface;
-use super::super::tables::{GUID_HAL, GUID_MMX, GUID_NULL, GUID_REF, GUID_RGB, GUID_TNL, HAL_DEVICE_CAPS, RGB_CAPS, state_default};
+use super::super::tables::{GUID_HAL, GUID_MMX, GUID_NULL, GUID_REF, GUID_RGB, GUID_TNL, HAL_DEVICE_CAPS, MMX_DEVICE_CAPS, RGB_CAPS, state_default};
 use super::super::{Device7 as Device7State, Kind, Rasterizer, Surface};
-use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, E_NOINTERFACE, any_device7, any_device7_mut, d3d7_owner, device7, device7_mut, mat_mul, measured7};
+use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, E_NOINTERFACE, any_device7, any_device7_mut, d3d7_owner, device7, device7_mut, measured7};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
@@ -39,7 +40,7 @@ fn rasterizer_of(guid: &[u8]) -> Result<Rasterizer, u32> {
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: DDSCAPS_3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE、ビデオメモリに無い面の HAL・T&L HAL は DDERR_NO3D、作れれば `None` @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
+/// - 後: DDSCAPS_3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE、ビデオメモリに無い面の HAL・T&L HAL は DDERR_NO3D、色表の無い 8 ビットの面は DDERR_NOPALETTEATTACHED、作れれば `None` @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 状態を見るだけ
 const fn unusable_target(target: &Surface, rasterizer: Rasterizer) -> Option<u32> {
@@ -47,7 +48,10 @@ const fn unusable_target(target: &Surface, rasterizer: Rasterizer) -> Option<u32
     match (target.is(super::super::DDSCAPS_3DDEVICE), rasterizer, in_video) {
         (false, _, _) => Some(DDERR_INVALIDSURFACETYPE),
         (true, Rasterizer::Hal | Rasterizer::Tnl, false) => Some(DDERR_NO3D),
-        (true, Rasterizer::Hal | Rasterizer::Tnl, true) | (true, Rasterizer::Rgb | Rasterizer::Mmx, _) => None,
+        (true, Rasterizer::Hal | Rasterizer::Tnl, true) | (true, Rasterizer::Rgb | Rasterizer::Mmx, _) => {
+            // 色表の要る面に色表が無い (kikizake の D3D7.DEVICE)
+            if matches!(target.plane.format(), sake_raster::surface::plane::Format::Indexed8) && target.palette.is_none() { Some(DDERR_NOPALETTEATTACHED) } else { None }
+        }
     }
 }
 
@@ -145,10 +149,7 @@ pub(in crate::ddraw) fn get_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, st
     if state_default(dev.rasterizer, index).is_none() {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let mut value = dev.states.get(index).copied().ok_or(state("レンダーステートの番号"))?;
-    if index == 7 && surface(ctx.dll(), API, dev.surface)?.zbuf().is_none() {
-        value = 0;
-    }
+    let value = dev.states.get(index).copied().ok_or(state("レンダーステートの番号"))?;
     write_out(ctx, API, out.get(), &value.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
@@ -224,7 +225,7 @@ pub(in crate::ddraw) fn get_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (this, o
 
 /// # 契約
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でないか、値を測っていない MMX Emulation・T&L HAL か、書けない出力先なら `End`
-/// - 後: D3DDEVICEDESC7 の 236 バイトを書く。RGB Emulation は列挙の値と同じ (d3d7rt.golden)、HAL は
+/// - 後: D3DDEVICEDESC7 の 236 バイトを書く。RGB Emulation は列挙の値と同じ (d3d7rt.golden)、MMX Emulation は [`MMX_DEVICE_CAPS`] (d3d7mmx.golden)、HAL は
 ///   [`HAL_DEVICE_CAPS`] @test(sake::guests d3d7rt::the_default_host_matches_windows) @test(sake::guests d3d7hal::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書き込みの途中で止まりうる
@@ -235,8 +236,9 @@ pub(in crate::ddraw) fn get_device_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, cap
     const API: &str = "IDirect3DDevice7::GetCaps";
     let bytes = match any_device7(ctx.dll(), API, this.0)?.rasterizer {
         Rasterizer::Rgb => RGB_CAPS,
+        Rasterizer::Mmx => MMX_DEVICE_CAPS.as_slice(),
         Rasterizer::Hal => HAL_DEVICE_CAPS.as_slice(),
-        Rasterizer::Mmx | Rasterizer::Tnl => return Err(unsupported(API, DdrawCase::HardwareDevice)),
+        Rasterizer::Tnl => return Err(unsupported(API, DdrawCase::HardwareDevice)),
     };
     write_out(ctx, API, caps.get(), bytes)?;
     Ok(Reply::Return(DD_OK))

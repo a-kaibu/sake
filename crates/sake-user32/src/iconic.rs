@@ -248,6 +248,7 @@ fn minimize(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, (order, 
 /// 最小化したウィンドウ `hwnd` を元に戻す列を始める。送り終えた答えは `answer`。
 pub(crate) fn restore(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, answer: u32) -> Result<Reply, End> {
     let thread = ctx.thread();
+    let era = crate::frame::era(api, ctx.core())?;
     let user = ctx.dll();
     let active = user.desktop.activation.foreground() == Some(hwnd);
     if !(active || user.desktop.activation.other_app_front()) || !measured(user, hwnd) {
@@ -267,7 +268,10 @@ pub(crate) fn restore(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd
     if !active {
         steps.extend(input::activated_steps(hwnd, Place::Front, Focused::BeforePaint));
     }
-    for target in core::iter::once(hwnd).chain(shown_children(user, hwnd)) {
+    let window = user.window(hwnd.0).ok_or(state("元に戻すウィンドウが無い"))?;
+    let client = crate::frame::restored_insets(api, era, window)?.client(normal);
+    let visible = children_inside(user, hwnd, client)?;
+    for target in core::iter::once(hwnd).chain(visible) {
         steps.extend([
             Step::Effect(Effect::Framed(target)),
             Step::Send(Send { hwnd: target, message: WM_NCPAINT, wparam: Param::Value(1), lparam: Param::Value(0), check: Check::FramePainted(target) }),
@@ -291,6 +295,21 @@ const fn moved_steps(hwnd: Hwnd, rect: Rect, flags: Flags) -> [Step; 3] {
         Step::Send(Send { hwnd, message: WM_NCCALCSIZE, wparam: Param::Value(1), lparam: Param::CalcSize { hwnd, after, flags: flags.calc }, check: Check::CalcSize(hwnd) }),
         Step::Send(Send { hwnd, message: WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: Param::Placed { hwnd, after, flags: flags.changed }, check: Check::Nothing }),
     ]
+}
+
+/// 最小化したウィンドウ `hwnd` を、クライアントが `client` のウィンドウへ戻したときに、そこに重なる WS_VISIBLE の直の子 (重ならない子は
+/// 描かない。guest/minimize.golden の child.restore)。子は最小化したクライアントと共に動く。
+fn children_inside(user: &User, hwnd: Hwnd, client: Rect) -> Result<Vec<Hwnd>, End> {
+    let parked = user.window(hwnd.0).ok_or(state("元に戻すウィンドウが無い"))?.client();
+    let mut inside = Vec::new();
+    for child in shown_children(user, hwnd) {
+        let rect = user.window(child.0).ok_or(state("子が無い"))?.window;
+        let rect = rect.wrapped(client.left.wrapping_sub(parked.left), client.top.wrapping_sub(parked.top));
+        if rect.left < client.right && rect.top < client.bottom && rect.right > client.left && rect.bottom > client.top {
+            inside.push(child);
+        }
+    }
+    Ok(inside)
 }
 
 /// ウィンドウ `hwnd` の、WS_VISIBLE の直の子 (Z 順の上から)。

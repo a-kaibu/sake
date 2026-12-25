@@ -1,15 +1,18 @@
 //! XYZ 系の頂点の変換と、material/light の状態とライティング。
 
+use sake_raster::fixed3d::{fvf_stride, mat_mul};
 use sake_num::Clamped;
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, DataLength, Flags, Index};
 use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, read_words, write_out, write_words};
-use super::super::{Device7 as Device7State, Rasterizer};
+use super::super::Device7 as Device7State;
 use super::super::raster;
-use super::clip::{ClipVertex, clip_project};
-use super::render::render;
-use super::{any_device7, device7, device7_mut, fvf_stride, mat_mul};
+use sake_raster::soft3d::clip::ClipVertex;
+use sake_raster::soft3d::vertex::Vertex;
+use super::figures::{Figures, Reading};
+use super::render::{Drawing, render};
+use super::{any_device7, device7, device7_mut};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
@@ -25,7 +28,7 @@ struct XyzVertex {
     ny: u32,
     nz: u32,
     color: u32,
-    fog: u32,
+    specular: u32,
     tu: u32,
     tv: u32,
 }
@@ -46,25 +49,19 @@ pub(super) struct XyzDrawArgs {
 /// XYZ 系の頂点を world・view・projection の順に写し、clip 空間で z を切り、。
 pub(super) fn draw_xyz_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs) -> Result<Reply, End> {
     let XyzDrawArgs { api, this, primtype, fvf, vertices, count, flags, indices } = args;
-    const D3DPT_LINELIST: u32 = 2;
-    const D3DPT_LINESTRIP: u32 = 3;
-    const D3DPT_TRIANGLELIST: u32 = 4;
-    const D3DPT_TRIANGLESTRIP: u32 = 5;
     // 実機: 画面座標の頂点の DrawPrimitive は、旗のどの値でも同じに描く (d3d7halcopy.golden の flag*)。
     if flags != 0 && (indices.is_some() || fvf & 0x0e != 0x04) {
         return Err(unsupported(api, DdrawCase::NonzeroFlag));
     }
-    if any_device7(ctx.dll(), api, this)?.rasterizer != Rasterizer::Rgb {
+    if !any_device7(ctx.dll(), api, this)?.rasterizer.draws_in_software() {
         return super::hal::draw(ctx, args);
     }
+    let Some(reading) = Reading::of(primtype, count, indices) else { return Ok(Reply::Return(DD_OK)) };
     // XYZRHW は変換済み — x・y・z・rhw、diffuse・specular・uv の順で読み、そのまま画面へ描く。
     // 頂点フォグでは specular の alpha が係数になる (実機: d3d7fog.golden)
     if fvf & 0x0e == 0x04 {
-        if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
-            return Ok(Reply::Return(DD_OK));
-        }
         let stride = fvf_stride(fvf);
-        let bytes_len = count.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
+        let bytes_len = reading.used.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
         let bytes = read_in(ctx, api, vertices, bytes_len)?;
         let tex_pairs = fvf.checked_shr(8).unwrap_or(0) & 0x0f;
         let mut verts = Vec::new();
@@ -75,19 +72,17 @@ pub(super) fn draw_xyz_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs
             let uv_at = specular_at.saturating_add(usize::from(fvf & 0x80 != 0));
             let color = if fvf & 0x40 != 0 { bits(diffuse_at) } else { 0xffff_ffff };
             let specular = if fvf & 0x80 != 0 { bits(specular_at) } else { 0 };
-            verts.push(raster::Vertex {
-                x: raster::fixed(bits(0)).unwrap_or(0),
-                y: raster::fixed(bits(1)).unwrap_or(0),
-                z: raster::fixed(bits(2)).unwrap_or(0),
-                zbits: bits(2),
+            verts.push(Vertex {
+                at: [f32::from_bits(bits(0)), f32::from_bits(bits(1))],
+                z: f32::from_bits(bits(2)),
+                rhw: f32::from_bits(bits(3)),
                 color,
-                fog: specular.checked_shr(24).unwrap_or(0) & 0xff,
-                tu: if tex_pairs > 0 { raster::fixed(bits(uv_at)).unwrap_or(0) } else { 0 },
-                tv: if tex_pairs > 0 { raster::fixed(bits(uv_at.saturating_add(1))).unwrap_or(0) } else { 0 },
+                specular,
+                texture: if tex_pairs > 0 { [f32::from_bits(bits(uv_at)), f32::from_bits(bits(uv_at.saturating_add(1)))] } else { [0.0; 2] },
             });
         }
-        let verts = super::render::remap_by_indices(ctx, api, indices, verts)?;
-        return render(ctx, api, this, primtype, &verts, None);
+        let verts = super::render::remap_by_indices(ctx, api, reading.indices, verts)?;
+        return render(ctx, api, this, Drawing::Screen(Figures::of(reading.topology, &verts), None));
     }
     // 位置の形は XYZ (0x2) だけ — それ以外は扱えない
     if fvf & 0x0e != 0x02 {
@@ -96,37 +91,30 @@ pub(super) fn draw_xyz_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs
     let stride = fvf_stride(fvf);
     let bytes_len = count.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(ctx, api, vertices, bytes_len)?;
-    draw_xyz_flat_bytes(ctx, XyzFlatArgs { api, this, primtype, fvf, bytes: &bytes, indices })
+    draw_xyz_flat_bytes(ctx, XyzFlatArgs { api, this, reading, fvf, bytes: &bytes })
 }
 
 /// 平らな XYZ の描画に渡す引数の束。
 pub(super) struct XyzFlatArgs<'a> {
     pub(super) api: &'static str,
     pub(super) this: u32,
-    pub(super) primtype: u32,
+    pub(super) reading: Reading,
     pub(super) fvf: u32,
     pub(super) bytes: &'a [u8],
-    pub(super) indices: Option<(u32, u32)>,
 }
 
 /// 平らなバイト列にした XYZ 系の頂点を描く — DrawPrimitive 系と strided 系で共有。
 pub(super) fn draw_xyz_flat_bytes(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzFlatArgs<'_>) -> Result<Reply, End> {
-    let XyzFlatArgs { api, this, primtype, fvf, bytes, indices } = args;
-    const D3DPT_LINELIST: u32 = 2;
-    const D3DPT_LINESTRIP: u32 = 3;
-    const D3DPT_TRIANGLELIST: u32 = 4;
-    const D3DPT_TRIANGLESTRIP: u32 = 5;
+    let XyzFlatArgs { api, this, reading, fvf, bytes } = args;
     let dev = device7(ctx.dll(), api, this)?;
     let lighting = dev.states.get(137).copied().unwrap_or(1) != 0;
-    let viewport = dev.viewport;
-
-    if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
-        return Ok(Reply::Return(DD_OK));
+    if reading.used > reading.count {
+        // 実機は渡した頂点だけを変換し、足りない頂点には、前の描画が作業用のメモリに残した値を使う (d3d7prims の count 04 02 と違い、変換つきの頂点では決まらない)。
+        return Err(unsupported(api, DdrawCase::LeftoverVertex));
     }
     let transformed = xyz_transform(ctx, api, this, bytes, fvf, lighting)?;
-    let transformed = super::render::remap_by_indices(ctx, api, indices, transformed)?;
-    let (primtype, verts) = clip_project(&transformed, primtype, viewport);
-    render(ctx, api, this, primtype, &verts, None)
+    let transformed = super::render::remap_by_indices(ctx, api, reading.indices, transformed)?;
+    render(ctx, api, this, Drawing::Projected(Figures::of(reading.topology, &transformed)))
 }
 
 /// world (1)・view (2)・projection (3) の行列を読む。
@@ -141,6 +129,15 @@ fn combined_transform(dev: &Device7State) -> [u32; 16] {
     mat_mul(&mat_mul(&world, &view), &proj)
 }
 
+
+/// 正規化した装置の座標 (-1 から 1) を、左下が 0、右上が 1 の座標へ写す行列。
+#[rustfmt::skip]
+const UNIT: [f32; 16] = [
+    0.5, 0.0, 0.0, 0.0,
+    0.0, 0.5, 0.0, 0.0,
+    0.0, 0.0, 1.0, 0.0,
+    0.5, 0.5, 0.0, 1.0,
+];
 
 /// XYZ 系の頂点を読み、world・view・projection の順に clip 空間へ変換する —
 /// DrawPrimitive と DrawIndexedPrimitive で共有。
@@ -160,13 +157,13 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
         let specular_at = diffuse_at.saturating_add(usize::from(has_diffuse));
         let specular = if fvf & 0x80 != 0 { bits(specular_at) } else { 0 };
         let has_normal = fvf & 0x10 != 0;
-        raw_verts.push(XyzVertex { x: bits(0), y: bits(1), z: bits(2), nx: if has_normal { bits(3) } else { 0 }, ny: if has_normal { bits(4) } else { 0 }, nz: if has_normal { bits(5) } else { 0 }, color, fog: specular.checked_shr(24).unwrap_or(0) & 0xff, tu: if tex_pairs > 0 { bits(uv_at) } else { 0 }, tv: if tex_pairs > 0 { bits(uv_at.saturating_add(1)) } else { 0 } });
+        raw_verts.push(XyzVertex { x: bits(0), y: bits(1), z: bits(2), nx: if has_normal { bits(3) } else { 0 }, ny: if has_normal { bits(4) } else { 0 }, nz: if has_normal { bits(5) } else { 0 }, color, specular, tu: if tex_pairs > 0 { bits(uv_at) } else { 0 }, tv: if tex_pairs > 0 { bits(uv_at.saturating_add(1)) } else { 0 } });
     }
     // 変換 — world (1) × view (2) × projection (3) の合成行列を掛ける
     let dev = device7(ctx.dll(), api, this)?;
     let (world, view, proj) = read_transforms(dev);
     let wv = mat_mul(&world, &view);
-    let total = mat_mul(&wv, &proj);
+    let total = mat_mul(&mat_mul(&wv, &proj), &UNIT.map(f32::to_bits));
     // 法線は world×view の 3x3 の逆行列で変換する (実機: d3d7light.golden の lit-ztwo —
     // z を 2 倍にすると法線の z は 0.5 になる。正規化はしない)
     let normal_matrix = invert3([wv[0], wv[1], wv[2], wv[4], wv[5], wv[6], wv[8], wv[9], wv[10]]);
@@ -185,7 +182,8 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
         // ライティングが有効なら灯す — 法線が無ければ黒 (実機: d3d7vert.golden)。
         // 法線があれば方向光・点光の拡散と環境光を足す (d3d7light.golden)
         let color = if lighting { light_vertex(ctx, api, this, rv, normal_matrix)? } else { rv.color };
-        verts.push(ClipVertex { x: clip[0], y: clip[1], z: clip[2], w: clip[3], color, fog: rv.fog, tu: rv.tu, tv: rv.tv });
+        let [x, y, z, w] = clip;
+        verts.push(ClipVertex { x, y, z, w, color, specular: rv.specular, tu: rv.tu, tv: rv.tv });
     }
     Ok(verts)
 }
@@ -222,7 +220,7 @@ fn invert3(m: [u32; 9]) -> [u32; 9] {
 
 /// 8 ビットのチャンネルを 0 から 1 の浮動小数点に。
 fn channel_f32(value: u32) -> f32 {
-    super::clip::small_f32(value & 0xff) / super::clip::small_f32(255)
+    f32::from(u8::clamped(value & 0xff)) / 255.0
 }
 
 /// 0 から 1 の浮動小数点を 8 ビットのチャンネルに — ×256 の切り捨てで 255 に被える
