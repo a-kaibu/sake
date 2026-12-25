@@ -176,6 +176,7 @@ impl<T: Ord> BTreeSet<T> {
 
     /// # 契約
     /// - 後: self にあって `other` に無い要素を小さい順に @test(set_operations_match_the_standard_set)
+    #[flux_rs::trusted(reason = "Flux が閉包を持つ戻り値の型を扱えず落ちる")]
     #[must_use = "the result is lazy"]
     pub fn difference<'a>(&'a self, other: &'a Self) -> impl Iterator<Item = &'a T> {
         self.iter().filter(move |key| !other.contains(*key))
@@ -183,6 +184,7 @@ impl<T: Ord> BTreeSet<T> {
 
     /// # 契約
     /// - 後: 両方にある要素を小さい順に @test(set_operations_match_the_standard_set)
+    #[flux_rs::trusted(reason = "Flux が閉包を持つ戻り値の型を扱えず落ちる")]
     #[must_use = "the result is lazy"]
     pub fn intersection<'a>(&'a self, other: &'a Self) -> impl Iterator<Item = &'a T> {
         self.iter().filter(move |key| other.contains(*key))
@@ -190,6 +192,7 @@ impl<T: Ord> BTreeSet<T> {
 
     /// # 契約
     /// - 後: どちらかにある要素を小さい順に一度ずつ @test(set_operations_match_the_standard_set)
+    #[flux_rs::trusted(reason = "Flux が閉包を持つ戻り値の型を扱えず落ちる")]
     #[must_use = "the result is lazy"]
     pub fn union<'a>(&'a self, other: &'a Self) -> impl Iterator<Item = &'a T> {
         let (mut left, mut right) = (self.iter().peekable(), other.iter().peekable());
