@@ -9,7 +9,7 @@ use super::chain::Chain;
 use super::code::Stage;
 use super::declaration::Declaration;
 use super::device::{Device, USAGE_RENDERTARGET};
-use super::image::{Image, POOL_DEFAULT, Pixels};
+use super::image::{Extent, Image, POOL_DEFAULT, Pixels};
 use super::query::Query;
 use super::shader::Shader;
 use super::texture::{Form, Place, Texture};

@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use kome::ProcessId;
 
-use super::image::{POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM, Pixels, Shape, Spot, corner_offset, get_words};
+use super::image::{Extent, POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM, Pixels, Shape, Spot, corner_offset, get_words};
 use super::object::Class;
 use super::stretch::part_of;
 use super::{D3D_OK, D3d9, INVALIDCALL};
