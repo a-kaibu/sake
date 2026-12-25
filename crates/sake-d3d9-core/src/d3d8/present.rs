@@ -6,12 +6,16 @@
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Clamped, host_len};
+
 /// D3DSWAPEFFECT_DISCARD。
 const DISCARD: u32 = 1;
 /// D3DSWAPEFFECT_FLIP。
 pub const FLIP: u32 = 2;
 /// 固定小数点の 1。
 const ONE: i64 = 0x1_0000;
+/// 固定小数点の小数の部分。
+const FRACTION: i64 = 0xFFFF;
 
 /// 一本の軸の区間 [`start`, `end`)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,14 +142,14 @@ fn samples(axis: Axis, size: u32) -> Vec<Sample> {
     let (Some(step), Some(half)) = (scaled.saturating_mul(2).saturating_add(count).checked_div(twice), scaled.saturating_add(count).checked_div(twice)) else {
         return Vec::new();
     };
-    let start = axis.from.start.saturating_mul(ONE).saturating_add(half).saturating_sub(ONE / 2);
+    let start = axis.from.start.saturating_mul(ONE).saturating_add(half).saturating_sub(ONE >> 1);
     let last = i64::from(size).saturating_sub(1).max(0);
-    let held = |place: i64| usize::try_from(place.clamp(0, last)).unwrap_or(0);
+    let held = |place: i64| usize::clamped(place.clamp(0, last));
     (0..count)
         .map(|at| {
             let place = start.saturating_add(at.saturating_mul(step));
             let index = place >> 16;
-            let weight = u32::try_from(((place & (ONE - 1)) + 0x80) >> 8).unwrap_or(0);
+            let weight = u32::clamped((place & FRACTION).saturating_add(0x80) >> 8);
             Sample { first: held(index), second: held(index.saturating_add(1)), weight }
         })
         .collect()
@@ -157,7 +161,7 @@ fn samples(axis: Axis, size: u32) -> Vec<Sample> {
 fn mix(first: u8, second: u8, weight: u32) -> u8 {
     let weight = weight.min(256);
     let sum = u32::from(first).saturating_mul(256_u32.saturating_sub(weight)).saturating_add(u32::from(second).saturating_mul(weight));
-    u8::try_from(sum.saturating_add(128) >> 8).unwrap_or(u8::MAX)
+    u8::clamped(sum.saturating_add(128) >> 8)
 }
 
 /// 裏の面の画素 `from` (大きさ `surface`) を、[`placed`] の写し方で窓の画素 `into` (幅 `width`) へ書く。画素は青・緑・赤・予備の 4 byte で、予備は 0 にする。
@@ -168,13 +172,13 @@ fn mix(first: u8, second: u8, weight: u32) -> u8 {
 ///
 /// 篩型で絞らない: 長さも区間もどの値でも (並びに無い画素は読まず書かない)
 pub fn stretch(from: &[u8], surface: (u32, u32), (across, down): (Axis, Axis), into: &mut [u8], width: u32) {
-    let pitch = |width: u32| usize::try_from(width).unwrap_or(0).saturating_mul(4).max(4);
+    let pitch = |width: u32| host_len(width).saturating_mul(4).max(4);
     let (columns, rows) = (samples(across, surface.0), samples(down, surface.1));
     let pixel = |x: usize, y: usize| -> [u8; 4] {
         let at = y.saturating_mul(pitch(surface.0)).saturating_add(x.saturating_mul(4));
         from.get(at..).and_then(|rest| rest.first_chunk()).copied().unwrap_or_default()
     };
-    let (left, top) = (usize::try_from(across.to.start).unwrap_or(0), usize::try_from(down.to.start).unwrap_or(0));
+    let (left, top) = (usize::clamped(across.to.start), usize::clamped(down.to.start));
     for (row, down) in into.chunks_exact_mut(pitch(width)).skip(top).zip(&rows) {
         for (target, across) in row.as_chunks_mut::<4>().0.iter_mut().skip(left).zip(&columns) {
             let [a, b, c, d] = [pixel(across.first, down.first), pixel(across.second, down.first), pixel(across.first, down.second), pixel(across.second, down.second)];

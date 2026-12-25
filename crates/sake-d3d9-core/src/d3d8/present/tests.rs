@@ -7,10 +7,7 @@ use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_a
 
 /// 面の大きさと画素。
 fn surface() -> impl Strategy<Value = ((u32, u32), Vec<u8>)> {
-    (1..9u32, 1..9u32).prop_flat_map(|(width, height)| {
-        let bytes = usize::try_from(width.saturating_mul(height).saturating_mul(4)).unwrap();
-        (Just((width, height)), vec(any::<u8>(), bytes))
-    })
+    (1..9u32, 1..9u32).prop_flat_map(|size| (Just(size), vec(any::<u8>(), bytes(size))))
 }
 
 /// 面の内外にまたがりうる矩形。
@@ -20,22 +17,33 @@ fn rect() -> impl Strategy<Value = [i32; 4]> {
 
 /// 一本の軸の窓の位置 `at` が混ぜる裏の面の位置と重み。歩幅は一つずつ足す。
 fn walked(axis: Axis, at: i64) -> (i64, i64) {
-    let (length, count) = (axis.from.len(), axis.to.len());
-    let step = (length * 0x2_0000 + count) / (2 * count);
-    let mut place = axis.from.start * 0x1_0000 + (length * 0x1_0000 + count) / (2 * count) - 0x8000;
+    let (length, count) = (i128::from(axis.from.len()), i128::from(axis.to.len()));
+    let rounded = |scale: i128| length.saturating_mul(scale).saturating_add(count).checked_div(count.saturating_mul(2)).unwrap();
+    let step = rounded(0x2_0000);
+    let mut place = i128::from(axis.from.start).saturating_mul(0x1_0000).saturating_add(rounded(0x1_0000)).saturating_sub(0x8000);
     for _ in axis.to.start..at {
-        place += step;
+        place = place.saturating_add(step);
     }
-    (place.div_euclid(0x1_0000), (place.rem_euclid(0x1_0000) + 0x80) / 0x100)
+    (i64::try_from(place >> 16).unwrap(), i64::try_from((place & 0xFFFF).saturating_add(0x80) >> 8).unwrap())
 }
 
 /// 窓の画素 (`x`, `y`) の値。
 fn expected(from: &[u8], (width, height): (u32, u32), (across, down): (Axis, Axis), x: i64, y: i64) -> [u8; 4] {
     let ((left, along), (top, depth)) = (walked(across, x), walked(down, y));
-    let at = |x: i64, y: i64, k: i64| i64::from(from[usize::try_from((y.clamp(0, i64::from(height) - 1) * i64::from(width) + x.clamp(0, i64::from(width) - 1)) * 4 + k).unwrap()]);
-    let blend = |a: i64, b: i64, weight: i64| (a * (256 - weight) + b * weight + 128) / 256;
-    let channel = |k| u8::try_from(blend(blend(at(left, top, k), at(left, top + 1, k), depth), blend(at(left + 1, top, k), at(left + 1, top + 1, k), depth), along)).unwrap();
+    let at = |x: i64, y: i64, k: i64| {
+        let (x, y) = (x.clamp(0, i64::from(width).saturating_sub(1)), y.clamp(0, i64::from(height).saturating_sub(1)));
+        let place = y.saturating_mul(i64::from(width)).saturating_add(x).saturating_mul(4).saturating_add(k);
+        i64::from(from[usize::try_from(place).unwrap()])
+    };
+    let blend = |a: i64, b: i64, weight: i64| a.saturating_mul(256_i64.saturating_sub(weight)).saturating_add(b.saturating_mul(weight)).saturating_add(128) >> 8;
+    let (right, under) = (left.saturating_add(1), top.saturating_add(1));
+    let channel = |k| u8::try_from(blend(blend(at(left, top, k), at(left, under, k), depth), blend(at(right, top, k), at(right, under, k), depth), along)).unwrap();
     [channel(0), channel(1), channel(2), 0]
+}
+
+/// 大きさ (`width`, `height`) の面の byte の数。
+fn bytes((width, height): (u32, u32)) -> usize {
+    usize::try_from(width.saturating_mul(height).saturating_mul(4)).unwrap()
 }
 
 proptest! {
@@ -56,13 +64,14 @@ proptest! {
     #[test]
     fn stretch_matches_each_pixel((size, from) in surface(), source in option::of(rect()), target in option::of(rect()), client in (1..16u32, 1..16u32), fill in any::<u8>()) {
         let Some((across, down)) = placed(source, target, size, client) else { return Ok(()) };
-        let mut into = vec![fill; usize::try_from(client.0 * client.1 * 4).unwrap()];
+        let mut into = vec![fill; bytes(client)];
         stretch(&from, size, (across, down), &mut into, client.0);
-        for (at, pixel) in into.chunks_exact(4).enumerate() {
-            let (x, y) = (i64::try_from(at).unwrap() % i64::from(client.0), i64::try_from(at).unwrap() / i64::from(client.0));
+        for (at, pixel) in into.as_chunks::<4>().0.iter().enumerate() {
+            let (at, wide) = (i64::try_from(at).unwrap(), i64::from(client.0));
+            let (x, y) = (at.checked_rem(wide).unwrap(), at.checked_div(wide).unwrap());
             let drawn = (across.to.start..across.to.end).contains(&x) && (down.to.start..down.to.end).contains(&y);
             let value = if drawn { expected(&from, size, (across, down), x, y) } else { [fill; 4] };
-            prop_assert_eq!(pixel, value);
+            prop_assert_eq!(*pixel, value);
         }
     }
 
@@ -72,7 +81,7 @@ proptest! {
         let (across, down) = placed(None, None, size, size).unwrap();
         let mut into = vec![0; from.len()];
         stretch(&from, size, (across, down), &mut into, size.0);
-        let expected: Vec<u8> = from.chunks_exact(4).flat_map(|pixel| [pixel[0], pixel[1], pixel[2], 0]).collect();
+        let expected: Vec<u8> = from.as_chunks::<4>().0.iter().flat_map(|&[blue, green, red, _]| [blue, green, red, 0]).collect();
         prop_assert_eq!(into, expected);
     }
 }
