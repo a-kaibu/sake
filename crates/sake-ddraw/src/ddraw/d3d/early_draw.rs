@@ -18,6 +18,7 @@ use sake_save::Save;
 
 use super::draw::{clear, draw_bytes, draw_indexed_primitive, draw_primitive};
 use super::early::{any_early, any_early_mut};
+use crate::ddraw::Early;
 use super::{any_device7, any_device7_mut};
 use crate::ddraw::Ddraw;
 use crate::ddraw::api::{DD_OK, E_INVALIDARG, read_in, surface};
@@ -188,11 +189,16 @@ pub(in crate::ddraw) fn vertex(ctx: &mut Ctx<'_, '_, Ddraw>, (this, given): (Com
     }
     let size = fvf_stride(batch.fvf);
     let bytes = read_in(ctx, API, given.get(), size)?;
-    if let Some(batch) = &mut any_early_mut(ctx.dll_mut(), API, core)?.batch {
-        batch.count = batch.count.saturating_add(1);
-        batch.bytes.extend_from_slice(&bytes);
-    }
+    gather(any_early_mut(ctx.dll_mut(), API, core)?, &bytes);
     Ok(Reply::Return(DD_OK))
+}
+
+/// 開いている組に、頂点一つ分のバイト `bytes` を足す。
+fn gather(early: &mut Early, bytes: &[u8]) {
+    if let Some(batch) = &mut early.batch {
+        batch.count = batch.count.saturating_add(1);
+        batch.bytes.extend_from_slice(bytes);
+    }
 }
 
 /// IDirect3DDevice2・3::Index。索引は WORD。組の外では E_INVALIDARG。
