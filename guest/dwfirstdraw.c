@@ -69,7 +69,7 @@ static void *grown(char step) {
 }
 
 /* 大きさを 3 字ずつ変えた、下線と取り消し線の文。holed なら一字の下線を抜く。 */
-static void *lined(DWORD first, DWORD second, BOOL holed) {
+static void *ruled(DWORD first, DWORD second, BOOL holed) {
     void *layout = laid(&SAMPLES[13], 0x447a0000u, 0x41800000u);
     SLOT(layout, 36, RANGEDFN)(layout, 1, 0, 9);
     SLOT(layout, 37, RANGEDFN)(layout, 1, 0, 9);
@@ -92,8 +92,8 @@ static void *kind(char letter) {
     case 'q': units = BROKEN; length = COUNT(BROKEN); break;
     case 't': units = TABBED; length = COUNT(TABBED); break;
     case 'e': units = ACCENTED; length = COUNT(ACCENTED); break;
-    case '5': return lined(0x41c00000u, 0x41800000u, FALSE);
-    case '6': return lined(0x41800000u, 0x41800000u, TRUE);
+    case '5': return ruled(0x41c00000u, 0x41800000u, FALSE);
+    case '6': return ruled(0x41800000u, 0x41800000u, TRUE);
     case '1':
     case '2':
     case '3':
