@@ -60,7 +60,8 @@ impl Compare {
     /// - 後: 比べ方の式の真偽 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    fn holds<T: PartialOrd>(self, new: T, old: T) -> bool {
+    #[must_use]
+    pub fn holds<T: PartialOrd>(self, new: T, old: T) -> bool {
         match self {
             Compare::Never => false,
             Compare::Less => new < old,
