@@ -40,7 +40,8 @@
 持ち主・見る所・旗は 0、固定のドライブ C:。3 回とも同じ、終了コード 42。
 
 - 無い道筋は、最後の一つだけが無くても 0x80070003 で、何も作らない。最後のエラーは 3 だが、プロセスで最初の呼び出しだけは 0。
-  CI の Windows Server 2025 では、二度目からの最後のエラーが ERROR_MORE_DATA (0xEA) (guest/windows-2025/pathwrite.diff)。
+  CI の Windows Server 2025 では、二度目からの最後のエラーが ERROR_MORE_DATA (0xEA) (guest/windows-2025/pathwrite.diff)。C:\Windows の下の無い名前だけは、実行によって 3 のままのこともある (2 回の
+  うち 1 回)。
 - 在るフォルダー (根も、終わりの `\` のあるものも) は 0 で、最後のエラーは 0x57。
 
 ## ShellExecuteExA (guest/runas.golden、808、2026-12-21、体験版 c02c)

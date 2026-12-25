@@ -7989,6 +7989,7 @@ name = "pathwrite"
 about = "固定のドライブの道筋を書く前に用意する SHPathPrepareForWriteA (`guest/pathwrite.c`、体験版 c02c の Inno Setup の子)。"
 exit = 42
 golden = true
+same = [["lower=", "error=0x00000003 exists=0x00000000", "error=0x000000ea exists=0x00000000"]]
 
 [[guest]]
 name = "shdir"
