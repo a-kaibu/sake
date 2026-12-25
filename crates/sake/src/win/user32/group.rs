@@ -125,7 +125,7 @@ pub(super) fn paint_steps(user: &User, hwnd: Hwnd) -> Vec<Step> {
     for next in core::iter::once(hwnd).chain(super::family::descendants(user, hwnd)) {
         let Some(window) = user.window(next.0) else { continue };
         let covered = matches!(window.family, super::Family::Child { parent, .. } if hidden.contains(&parent));
-        if next != hwnd && (covered || !window.visible) {
+        if next != hwnd && (covered || !window.visible()) {
             hidden.push(next);
             continue;
         }
@@ -172,7 +172,7 @@ pub(super) const fn take_steps(from: Hwnd, to: Hwnd) -> [Step; 4] {
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> bool)]
 fn measured(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
     ctx.dll().window(hwnd.0).is_some_and(|window| {
-        window.thread == ctx.thread() && window.visible && window.menu.is_none() && window.role.guest_class() && super::family::listed(window.family) && window.window != window.client
+        window.thread == ctx.thread() && window.visible() && window.menu.is_none() && window.role.guest_class() && super::family::listed(window.family) && window.window != window.client()
     })
 }
 
@@ -200,9 +200,9 @@ fn successor(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Hwnd, Vec<Hwnd>), U
 /// 篩型で絞らない: 組はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&User, &[Hwnd]) -> Option<bool>)]
 fn in_order(user: &User, chain: &[Hwnd]) -> Option<bool> {
-    let mut front = user.desktop.stack.front_first().iter().filter(|hwnd| user.window(hwnd.0).is_some_and(|window| window.visible));
+    let mut front = user.desktop.stack.front_first().iter().filter(|hwnd| user.window(hwnd.0).is_some_and(super::Window::visible));
     for hwnd in chain {
-        if user.window(hwnd.0).is_some_and(|window| window.visible) && front.next() != Some(hwnd) {
+        if user.window(hwnd.0).is_some_and(super::Window::visible) && front.next() != Some(hwnd) {
             return None;
         }
     }

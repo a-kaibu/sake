@@ -164,7 +164,7 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
         // dwExtraInfo は KEYBDINPUT では 5 語目、MOUSEINPUT では 7 語目にある。
         let [kind, _, _, _, key_extra, _, mouse_extra] = words;
         let extra = if kind == INPUT_KEYBOARD { key_extra } else { mouse_extra };
-        events.push((input_event(words, ctx.dll().desktop.screen)?, Origin::Sent(extra)));
+        events.push((input_event(words, ctx.dll().desktop.screen())?, Origin::Sent(extra)));
     }
     for (event, origin) in events {
         let (user, _, env) = ctx.parts();

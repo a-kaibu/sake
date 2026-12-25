@@ -9,10 +9,11 @@ use proptest::prelude::*;
 
 use super::{Destruction, Next, Stage, Told, advance, start};
 use crate::end::End;
+use crate::win::gdi32::windowed::{Reach, WindowSurfaces};
 use crate::win::user32::api::{WM_DESTROY, WM_NCDESTROY, WM_UAHDESTROYWINDOW};
 use crate::win::user32::child::WM_PARENTNOTIFY;
 use crate::win::user32::seq::{Effect, Step};
-use crate::win::user32::shared::tests::{rect, window};
+use crate::win::user32::seat::tests::{rect, window};
 use crate::win::user32::{Family, Hwnd, Life, User, family};
 
 /// WM_DESTROY を送っている途中の保存 (保存の形式 1)。
@@ -86,35 +87,41 @@ impl Guest<'_> {
     }
 }
 
-impl Tree for User {
+/// sake のウィンドウの表と、gdi32 の面の表。
+struct Real {
+    user: User,
+    surfaces: WindowSurfaces,
+}
+
+impl Tree for Real {
     fn windows(&self) -> Vec<Hwnd> {
-        self.windows.keys().copied().collect()
+        self.user.windows.keys().copied().collect()
     }
 
     fn freeing(&self, hwnd: Hwnd) -> bool {
-        self.windows.get(&hwnd).is_some_and(|window| window.life == Life::Freeing)
+        self.user.windows.get(&hwnd).is_some_and(|window| window.life == Life::Freeing)
     }
 
     fn create(&mut self, parent: Option<Hwnd>) {
-        let hwnd = self.take_hwnd().expect("番号");
+        let hwnd = self.user.take_hwnd().expect("番号");
         let family = parent.map_or(Family::Top, |parent| Family::Child { parent, id: 1 });
-        self.windows.insert(hwnd, window(rect(0, 0, 10, 10), 0, family, Vec::new()));
-        if let Some(parent) = parent.and_then(|parent| self.windows.get_mut(&parent)) {
+        self.user.open(&mut self.surfaces, hwnd, window(rect(0, 0, 10, 10), 0, family, Vec::new()));
+        if let Some(parent) = parent.and_then(|parent| self.user.windows.get_mut(parent)) {
             parent.children.push(hwnd);
         }
     }
 
     fn lower(&mut self, hwnd: Hwnd) {
-        if family::next_sibling(self, hwnd).is_some()
-            && let Some(Family::Child { parent, .. }) = self.windows.get(&hwnd).map(|window| window.family)
+        if family::next_sibling(&self.user, hwnd).is_some()
+            && let Some(Family::Child { parent, .. }) = self.user.windows.get(&hwnd).map(|window| window.family)
         {
-            family::unlink(self, hwnd);
-            self.windows.get_mut(&parent).expect("親").children.push(hwnd);
+            family::unlink(&mut self.user, hwnd);
+            self.user.windows.get_mut(parent).expect("親").children.push(hwnd);
         }
     }
 
     fn destroy(&mut self, hwnd: Hwnd, guest: &mut Guest<'_>) -> Result<(), End> {
-        let mut turn = start(self, hwnd, 1);
+        let mut turn = start(&self.user, hwnd, 1);
         loop {
             let then = match turn.next {
                 Next::Finished(done) => {
@@ -127,14 +134,13 @@ impl Tree for User {
                     for step in steps {
                         if let Step::Send(send) = &step
                             && send.message == WM_PARENTNOTIFY
-                            && self.windows.contains_key(&send.hwnd)
+                            && self.user.windows.contains_key(&send.hwnd)
                         {
                             guest.hear(self, send.hwnd, WM_PARENTNOTIFY)?;
                         }
                         if let Step::Effect(Effect::Hide(hidden) | Effect::HideChild(hidden)) = step
-                            && let Some(window) = self.windows.get_mut(&hidden)
                         {
-                            window.visible = false;
+                            self.user.set_visible(&mut self.surfaces, hidden, Reach::Hidden);
                         }
                     }
                     then
@@ -146,7 +152,7 @@ impl Tree for User {
             };
             // 手続きが戻るのを待つ間に保存して読み戻しても、続きは変わらない。
             let then: Destruction = sake_save::read(&sake_save::write(&*then)).expect("保存");
-            turn = advance(self, Box::new(then), |_| true)?;
+            turn = advance((&mut self.user, &mut self.surfaces), Box::new(then), |_| true)?;
         }
     }
 }
@@ -267,12 +273,12 @@ proptest! {
     /// 手続きがメッセージの間に壊しても、作っても、並べ替えても、判断は再帰の規則と同じ順に送り、終わればどのウィンドウも残らない。
     #[test]
     fn the_turns_follow_the_recursion(parents in proptest::collection::vec(any::<usize>(), 0..9), acts in proptest::collection::vec(act(), 0..24)) {
-        let mut user = User::new(crate::run::Screen::Xga);
+        let mut real = Real { user: User::new(crate::run::Screen::Xga), surfaces: WindowSurfaces::new(crate::run::Screen::Xga) };
         let mut rule = Rule { nodes: BTreeMap::new(), numbers: User::new(crate::run::Screen::Xga) };
-        let got = destroyed(&mut user, &parents, &acts);
+        let got = destroyed(&mut real, &parents, &acts);
         let want = destroyed(&mut rule, &parents, &acts);
         prop_assert_eq!(got, want);
-        prop_assert!(user.windows.is_empty(), "残った: {:?}", user.windows.keys());
+        prop_assert!(real.user.windows.is_empty(), "残った: {:?}", real.user.windows.keys());
     }
 }
 
@@ -291,8 +297,8 @@ fn an_older_save_still_opens() {
 /// 手続きが何もしなければ、WM_DESTROY は親が先、WM_NCDESTROY は子が先に届く。
 #[test]
 fn an_undisturbed_tree_leaves_parent_first_then_child_first() {
-    let mut user = User::new(crate::run::Screen::Xga);
-    let heard = destroyed(&mut user, &[0, 1, 0], &[]).expect("測った形");
+    let mut real = Real { user: User::new(crate::run::Screen::Xga), surfaces: WindowSurfaces::new(crate::run::Screen::Xga) };
+    let heard = destroyed(&mut real, &[0, 1, 0], &[]).expect("測った形");
     let root = heard.first().expect("根").0.0;
     let [a, b, c, d] = [0, 2, 4, 6].map(|at| Hwnd(root + at));
     let mut want = vec![(a, WM_UAHDESTROYWINDOW)];

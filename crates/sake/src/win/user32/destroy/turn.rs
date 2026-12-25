@@ -3,6 +3,7 @@
 //! ゲストのメモリ・他の DLL・ホストは知らない。返した [`Turn`] を実行するのは [`super`] だけなので、試験はゲストの手続きの代わりをして、
 //! 送るメッセージの間に好きなことができる ([`tests`])。
 
+use crate::win::gdi32::windowed::WindowSurfaces;
 use kome::ThreadId;
 
 use super::Life;
@@ -177,11 +178,11 @@ pub(in crate::win::user32) fn abandon(user: &mut User, hwnd: Hwnd, done: u32) ->
 /// - 変える: user
 /// - 失敗: 変えうる user — 活性を外した後で止まる
 /// - 順序: 隠す → 持ち主にしたウィンドウの破棄 → WM_DESTROY → WM_NCDESTROY → 忘れる @test(the_turns_follow_the_recursion)
-pub(in crate::win::user32) fn advance(user: &mut User, mut it: Box<Destruction>, ours: impl Fn(ThreadId) -> bool) -> Result<Turn, End> {
+pub(in crate::win::user32) fn advance((user, surfaces): (&mut User, &mut WindowSurfaces), mut it: Box<Destruction>, ours: impl Fn(ThreadId) -> bool) -> Result<Turn, End> {
     let hwnd = it.hwnd;
     let family = user.window(hwnd.0).map(|window| window.family);
     match (core::mem::replace(&mut it.stage, Stage::Hidden), family) {
-        (Stage::Freeing(path), _) => freed(user, it, path),
+        (Stage::Freeing(path), _) => freed(user, surfaces, it, path),
         (Stage::UahDestroy | Stage::Hidden | Stage::Telling { .. } | Stage::Unfocused, None) => ended(user, it),
         (Stage::UahDestroy, Some(Family::Child { parent, id })) => {
             let steps = child::leave_steps(user, hwnd, parent, id)?;
@@ -207,7 +208,7 @@ pub(in crate::win::user32) fn advance(user: &mut User, mut it: Box<Destruction>,
 fn hidden(user: &mut User, it: Box<Destruction>) -> Result<Turn, End> {
     let hwnd = it.hwnd;
     // 外側の破棄がもう木から外したウィンドウは、外したままにする。
-    if let Some(window) = user.windows.get_mut(&hwnd).filter(|window| window.life != Life::Freeing) {
+    if let Some(window) = user.windows.get_mut(hwnd).filter(|window| window.life != Life::Freeing) {
         window.life = Life::Destroying;
     }
     match family::owned(user, hwnd) {
@@ -349,7 +350,7 @@ fn free(user: &mut User, it: Box<Destruction>, at: Hwnd, mut path: Vec<Hwnd>) ->
     while let Some(at) = next {
         family::unlink(user, at);
         path.push(at);
-        next = user.windows.get_mut(&at).and_then(|window| {
+        next = user.windows.get_mut(at).and_then(|window| {
             window.life = Life::Freeing;
             window.children.first().copied()
         });
@@ -377,10 +378,10 @@ fn nc_destroy(user: &User, it: Box<Destruction>, leaf: Hwnd, path: Vec<Hwnd>) ->
 /// - 後: 手続きが壊していなければ忘れる。まだ在る最も内側の祖先に子が残っていれば [`free`]、無ければその祖先の WM_NCDESTROY、祖先も無ければ [`ended`] @test(the_turns_follow_the_recursion)
 /// - 変える: user
 /// - 失敗: 変えうる user — 忘れた後で止まる
-fn freed(user: &mut User, it: Box<Destruction>, mut path: Vec<Hwnd>) -> Result<Turn, End> {
+fn freed(user: &mut User, surfaces: &mut WindowSurfaces, it: Box<Destruction>, mut path: Vec<Hwnd>) -> Result<Turn, End> {
     let mut props = Vec::new();
     if let Some(gone) = path.pop()
-        && let Some(window) = user.forget(gone)
+        && let Some(window) = user.forget(surfaces, gone)
     {
         user.clipboard.forget(gone);
         props = window.props;
@@ -447,7 +448,7 @@ const SWP_HIDDEN_OWNED: u32 = 0x0000_1897;
 /// - 失敗: 何も変えない
 fn hide_steps(user: &mut User, hwnd: Hwnd, ours: impl Fn(ThreadId) -> bool) -> Result<Vec<Step>, End> {
     let window = user.window(hwnd.0).ok_or(state("壊すウィンドウが無い"))?;
-    let visible = window.visible;
+    let visible = window.visible();
     let owned = family::owner(window.family).is_some();
     let mut steps = if visible { hiding_steps(hwnd, window.window, owned).to_vec() } else { Vec::new() };
     if user.desktop.activation.active() == Some(hwnd) {
@@ -475,13 +476,13 @@ fn deactivate(user: &mut User, hwnd: Hwnd, ours: impl Fn(ThreadId) -> bool) -> R
     for (other, entry) in &user.windows {
         // 大きさ 0 の持ち主だけが見えて残るとき (Delphi の TApplication。guest/qlieform.golden)、活性は持ち主へ移らない。
         let empty_owner = Some(*other) == owner && entry.window.size() == (0, 0);
-        if *other != hwnd && !empty_owner && family::listed(entry.family) && entry.visible {
+        if *other != hwnd && !empty_owner && family::listed(entry.family) && entry.visible() {
             visible_tops.push((*other, entry.thread));
         }
     }
     let behind = user.desktop.activation.behind();
     // 隠れた持ち主の上の、前面でない組の持ち主は、見えていても活性を受け継がない (Windows 実機 guest/wizshow.golden の destroy.form)。
-    let heirless = behind && owner.is_some_and(|owner| user.window(owner.0).is_some_and(|window| !window.visible));
+    let heirless = behind && owner.is_some_and(|owner| user.window(owner.0).is_some_and(|window| !window.visible()));
     let mut others = false;
     for (other, thread) in visible_tops {
         others |= ours(thread) && !(heirless && crate::win::user32::group::above(user, hwnd, other));

@@ -211,7 +211,7 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
         Ok(_) => return Err(unsupported(API, User32Case::UnmeasuredRichEditCreation)),
         Err(reply) => return Ok(reply),
     }
-    let origin = ctx.dll().window(parent).map(|window| (window.client.left, window.client.top)).ok_or(state("ダイアログが無い"))?;
+    let origin = ctx.dll().window(parent).map(|window| (window.client().left, window.client().top)).ok_or(state("ダイアログが無い"))?;
     let window = super::control::child::child_rect(origin, [x, y, cx, cy]);
     let ex_style = control::WS_EX_CLIENTEDGE;
     let client = super::dialog::inset(window, super::dialog::child_edge(style, ex_style));
@@ -265,7 +265,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
             if wparam != 0 || lparam == 0 {
                 return Err(unsupported(API, User32Case::UnmeasuredRichEditMessage));
             }
-            if let Some(Role::Control(Control { kind: Kind::RichEdit { limit, .. }, .. })) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) {
+            if let Some(Role::Control(Control { kind: Kind::RichEdit { limit, .. }, .. })) = ctx.dll_mut().windows.get_mut(hwnd).map(|window| &mut window.role) {
                 *limit = lparam;
             }
             Ok(Reply::Return(0))

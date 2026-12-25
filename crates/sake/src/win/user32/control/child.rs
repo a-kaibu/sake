@@ -71,7 +71,7 @@ pub(in crate::win::user32) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u
     if !owner.role.guest_class() || (owner.style & super::super::frame::WS_CLIPCHILDREN != 0 && style & super::WS_VISIBLE != 0) {
         return Err(unsupported(API, User32Case::ControlParent));
     }
-    let origin = (owner.client.left, owner.client.top);
+    let origin = (owner.client().left, owner.client().top);
     if family::shown(ctx.dll(), Hwnd(parent)) {
         return Err(unsupported(API, User32Case::ChildOfVisibleWindow));
     }

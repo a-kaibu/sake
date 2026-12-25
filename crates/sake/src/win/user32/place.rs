@@ -173,7 +173,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         return super::child::arrange::arrange(ctx, hwnd, parent, words);
     }
     if let Some(request) = frame_request(after.0, flags.0, ctx.dll().standing(hwnd)) {
-        if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible) {
+        if ctx.dll().window(hwnd.0).is_some_and(super::Window::visible) {
             if after.0 == HWND_TOP {
                 ctx.dll_mut().raise(hwnd);
                 ctx.dll_mut().fronted(hwnd, Lift::Alone);
@@ -202,9 +202,9 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     }
     match flags.0 {
         SWP_NOZORDER => return move_shown(ctx, hwnd, given),
-        MOVE_FLAGS | super::reshape::SIZE_FLAGS | super::reshape::STAY_FLAGS if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible) => return super::reshape::reshape(ctx, hwnd.0, given, flags.0),
+        MOVE_FLAGS | super::reshape::SIZE_FLAGS | super::reshape::STAY_FLAGS if ctx.dll().window(hwnd.0).is_some_and(super::Window::visible) => return super::reshape::reshape(ctx, hwnd.0, given, flags.0),
         MOVE_FLAGS => return super::moving::move_hidden(ctx, API, hwnd, given, MOVE_FLAGS),
-        super::moving::SLIDE_FLAGS if ctx.dll().window(hwnd.0).is_some_and(|window| !window.visible) => return super::moving::move_hidden(ctx, API, hwnd, given, super::moving::SLIDE_FLAGS),
+        super::moving::SLIDE_FLAGS if ctx.dll().window(hwnd.0).is_some_and(|window| !window.visible()) => return super::moving::move_hidden(ctx, API, hwnd, given, super::moving::SLIDE_FLAGS),
         SHOW_QUIET => return show_quiet(ctx, hwnd, given),
         _ => {}
     }
@@ -220,7 +220,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     }
     let window = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
     if let super::Family::Owned { owner } = window.family
-        && window.visible
+        && window.visible()
         && (after.0, flags.0) == (HWND_TOP, super::form::FRONT)
     {
         return super::form::raise(ctx, hwnd, owner, given);
@@ -237,7 +237,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     if flags.0 != SWP_NOMOVE | SWP_NOCOPYBITS | SWP_SHOWWINDOW {
         return Err(unsupported(API, User32Case::OtherSetWindowPosFlags));
     }
-    if window.visible || window.window == window.client {
+    if window.visible() || window.window == window.client() {
         return Err(unsupported(API, User32Case::VisibleOrFrameless));
     }
     if !ctx.dll().desktop.activation.other_app_front() {
@@ -277,7 +277,7 @@ fn make_topmost(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End>
     const API: &str = "SetWindowPos";
     let thread = ctx.at().thread;
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    if !window.visible || !matches!(window.role, super::Role::Dialog(_)) || window.ex_style & WS_EX_TOPMOST != 0 {
+    if !window.visible() || !matches!(window.role, super::Role::Dialog(_)) || window.ex_style & WS_EX_TOPMOST != 0 {
         return Err(unsupported(API, User32Case::OtherZOrder));
     }
     let value = window.ex_style | WS_EX_TOPMOST;
@@ -314,7 +314,7 @@ fn move_dialog(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4], flags:
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let [left, top, _, _] = rect;
     let current = window.window;
-    if window.visible || (current.left, current.top) == (left, top) {
+    if window.visible() || (current.left, current.top) == (left, top) {
         return Err(unsupported(API, User32Case::VisibleOrFrameless));
     }
     if !ctx.dll().desktop.activation.focused() || ctx.dll().desktop.activation.active().is_some() {
@@ -409,7 +409,7 @@ fn place_hidden(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4], shape
     const API: &str = "SetWindowPos";
     let at = ctx.at();
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    if window.visible || window.style & super::frame::WS_CAPTION != super::frame::WS_CAPTION || window.style & (super::frame::WS_POPUP | WS_CHILD) != 0 {
+    if window.visible() || window.style & super::frame::WS_CAPTION != super::frame::WS_CAPTION || window.style & (super::frame::WS_POPUP | WS_CHILD) != 0 {
         return Err(unsupported(API, User32Case::VisibleOrFrameless));
     }
     let [left, top, _, _] = rect;
@@ -546,13 +546,13 @@ fn move_shown(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) -> Resu
     const API: &str = "SetWindowPos";
     let at = ctx.at();
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let presence = match (window.visible, ctx.dll().desktop.activation.active() == Some(handle)) {
+    let presence = match (window.visible(), ctx.dll().desktop.activation.active() == Some(handle)) {
         (false, _) => Presence::Hidden,
         (true, false) => Presence::Inactive,
         (true, true) => Presence::Active,
     };
     let target = spanned(rect);
-    let shape = shown_move_case(presence, window.style, window.menu.is_some(), window.client.is_empty(), target == window.window).map_err(|case| unsupported(API, case))?;
+    let shape = shown_move_case(presence, window.style, window.menu.is_some(), window.client().is_empty(), target == window.window).map_err(|case| unsupported(API, case))?;
     ctx.dll_mut().placing.insert(handle, target);
     let send = |message, wparam, lparam, check| sending(handle, message, wparam, lparam, check);
     let changing = positioning(handle, HWND_TOP, rect, SWP_NOZORDER);
@@ -657,7 +657,7 @@ fn show_quiet(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, given: [i32; 4]) -> Res
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let alone = ctx.dll().windows.keys().all(|other| *other == handle || !super::family::shown(ctx.dll(), *other));
     quiet_show_case(window.style, window.menu.is_some(), window.window.size() == (0, 0), alone).map_err(|case| unsupported(API, case))?;
-    let visible = window.visible;
+    let visible = window.visible();
     let mut steps = vec![positioning(handle, HWND_TOP, given, SHOW_QUIET)];
     if !visible {
         steps.push(Step::Effect(Effect::ShowInPlace(handle)));

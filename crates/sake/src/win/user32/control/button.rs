@@ -64,7 +64,7 @@ pub(in crate::win::user32) fn set_default(user: &mut User, hwnd: Hwnd, default: 
         return Err(state("既定にする押しボタンが無い"));
     };
     let style = window.style & !BS_DEFPUSHBUTTON | if default { BS_DEFPUSHBUTTON } else { 0 };
-    if let Some(window) = user.windows.get_mut(&hwnd) {
+    if let Some(window) = user.windows.get_mut(hwnd) {
         window.style = style;
     }
     if let Some(Control { kind: Kind::PushButton { default: slot }, .. }) = user.control_mut(hwnd) {
@@ -165,7 +165,7 @@ fn restyle(user: &mut User, hwnd: Hwnd, style: u32, redraw: bool) -> Result<Vec<
 /// 篩型で絞らない: 番号と引数はどの値でも (比べるだけ)
 fn input_steps(user: &User, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u32)) -> Result<Vec<Step>, End> {
     let (kind, pressed, hold) = button(user, hwnd)?;
-    let inside = point_inside(lparam, user.window(hwnd.0).ok_or(state("ボタンのコントロールが無い"))?.client.size());
+    let inside = point_inside(lparam, user.window(hwnd.0).ok_or(state("ボタンのコントロールが無い"))?.client().size());
     if message == WM_MOUSEMOVE {
         return Ok(if hold == Some(Hold::Mouse) { vec![Step::tell(hwnd, BM_SETSTATE, u32::from(inside), 0)] } else { Vec::new() });
     }

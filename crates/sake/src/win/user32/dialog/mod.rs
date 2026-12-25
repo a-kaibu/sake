@@ -183,7 +183,7 @@ fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
 
 /// ダイアログ `hwnd` の変えられる状態。
 fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> {
-    match user.windows.get_mut(&hwnd).map(|window| &mut window.role) {
+    match user.windows.get_mut(hwnd).map(|window| &mut window.role) {
         Some(Role::Dialog(modal)) => Ok(modal),
         Some(Role::Guest | Role::Derived(_) | Role::Control(_) | Role::Screen) | None => Err(state("ダイアログが無い")),
     }
@@ -273,17 +273,14 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         ex_style: shape.ex_style,
         instance,
         window: shape.window,
-        client: shape.client,
+        seat: super::seat::Seat::new(shape.client, shape.style & WS_VISIBLE != 0 && !super::family::listed(shape.family)),
         text: shape.text,
         user_data: 0,
         extra: vec![0; crate::guest::host_len(shape.class.window_extra())].into(),
         life: Life::Alive,
-        visible: shape.style & WS_VISIBLE != 0 && !super::family::listed(shape.family),
         update: crate::win::user32::update::Update::default(),
         erase: false,
         unerased: false,
-        canvas: crate::win::user32::canvas::Canvas::default(),
-        drawn: crate::win::user32::canvas::Drawn::default(),
         size_pending: false,
         border: super::Border::Raw,
         icons: super::caption::Icons::default(),
@@ -301,7 +298,7 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
     };
     super::stacking::enter(ctx, hwnd, window);
     if let Family::Child { parent, .. } = shape.family {
-        ctx.dll_mut().windows.get_mut(&parent).ok_or(state("子の親が無い"))?.children.push(hwnd);
+        ctx.dll_mut().windows.get_mut(parent).ok_or(state("子の親が無い"))?.children.push(hwnd);
     }
     Ok(hwnd)
 }
@@ -433,7 +430,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     let insets = super::frame::insets(API, super::frame::era(API, ctx.core())?, frame_style, frame_ex, false)?;
     let outer_width = width.saturating_add(insets.border.saturating_mul(2));
     let outer_height = height.saturating_add(insets.top).saturating_add(insets.border);
-    let work = super::spi::work_area(ctx.dll().desktop.screen).ok_or(state("作業の領域"))?;
+    let work = super::spi::work_area(ctx.dll().desktop.screen()).ok_or(state("作業の領域"))?;
     if outer_width > work.right.saturating_sub(work.left) || outer_height > work.bottom.saturating_sub(work.top) {
         return Err(unsupported(API, User32Case::DialogLargerThanWorkArea));
     }
@@ -453,7 +450,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         family: owner.map_or(Family::Top, |owner| Family::Owned { owner }), role: Role::Dialog(modal),
     };
     let hwnd = insert(ctx, instance, shape)?;
-    let entry = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("作ったダイアログが無い"))?;
+    let entry = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作ったダイアログが無い"))?;
     put_word(&mut entry.extra, DWLP_DLGPROC, dlgproc);
     ctx.dll_mut().dialogs.insert(hwnd, template.clone());
     let own = control::own_dialog(ctx, hwnd)?.ok_or(state("作ったダイアログの手続きが DefDlgProcA でない"))?;
@@ -475,7 +472,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
 fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template) -> Result<(), End> {
     const API: &str = "DialogBoxParamA";
     let comctl32 = super::needs::comctl32_loaded(ctx);
-    let (instance, origin) = ctx.dll().window(hwnd.0).map(|window| (window.instance, (window.client.left, window.client.top))).ok_or(state("ダイアログが無い"))?;
+    let (instance, origin) = ctx.dll().window(hwnd.0).map(|window| (window.instance, (window.client().left, window.client().top))).ok_or(state("ダイアログが無い"))?;
     let modal = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;
     let (units, font) = (modal.units, modal.font);
     for item in &template.items {

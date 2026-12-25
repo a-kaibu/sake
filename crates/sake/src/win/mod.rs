@@ -308,6 +308,7 @@ impl Windows {
         win.shared.gdi32.system = gdi32::text::system::load(program.fonts)?;
         win.shared.gdi32.rasters = gdi32::text::raster::Rasters::load(program.fonts, options.code_page)?;
         win.shared.gdi32.font_list = program.font_list;
+        win.shared.gdi32.windows = gdi32::windowed::WindowSurfaces::new(options.screen);
         kernel32::folders::system_directories(env)?;
         let command: Vec<u16> = program.command_line().encode_utf16().collect();
         let input = win.standard_input(program.stdin);

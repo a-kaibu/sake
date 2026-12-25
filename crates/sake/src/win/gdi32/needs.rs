@@ -1,21 +1,16 @@
 //! gdi32 が他の DLL とプロセス全体に頼むこと。gdi32 の処理の関数が自分の状態 ([`super::Gdi`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
-use core::ops::Range;
 
 use crate::end::End;
 use crate::guest::{PageLen, Va};
 use crate::host::HostPath;
-use crate::run::Screen;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::global;
 use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::kernel32::vm::Origin;
-use crate::win::state;
-use crate::win::args::Hwnd;
 
 use super::Gdi;
-use super::surface::{Area, Layout};
 
 /// DIB の画素を置く `len` バイトの領域をゲストのメモリに確保する (kernel32 の仮想メモリ)。
 ///
@@ -43,52 +38,6 @@ pub(super) fn allocate_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, len: PageLen) -> Res
 pub(super) fn release_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, base: Va) -> Result<(), End> {
     let (win, env) = ctx.whole();
     win.release(env, base)
-}
-
-/// DC のウィンドウ `hwnd` の、今描ける面の並び (user32 のウィンドウの表)。
-///
-/// 見えないウィンドウ、クライアントの大きさが 0 のウィンドウ、壊した後も残るクラスの DC の指すウィンドウは、描けるところの無い
-/// [`Layout::EMPTY`] (Windows 実機 guest/classdc.golden: 隠れたウィンドウの DC の GetClipBox は NULLREGION と空の矩形)。
-/// 様式の書き換えで隠した直後だけは、前に得た DC でまだ描ける (guest/restyle.golden)。
-///
-/// # 契約
-/// - 拒む: 残るクラスの DC の他に、壊したウィンドウを指す DC なら `End` (内部の不変条件の違反)
-/// - 後: 見えるウィンドウと、様式の書き換えで隠して DC の範囲を作り直していないウィンドウの、クライアントの面の並び。上の場合は空の並び @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout, End> {
-    let user = &ctx.view().shared.user32;
-    let Some(window) = user.window(hwnd.0) else {
-        return if user.dcs.aims_at(hwnd) { Ok(Layout::EMPTY) } else { Err(state("DC のウィンドウが無い")) };
-    };
-    Ok(if user.style_hidden.drawable(hwnd) || crate::win::user32::family::shown(user, hwnd) { window.layout().unwrap_or(Layout::EMPTY) } else { Layout::EMPTY })
-}
-
-/// DC のウィンドウ `hwnd` の、今描ける範囲 (クライアントの座標): 面 ([`window_layout`]) のうち画面に入る所。ウィンドウの DC は画面から
-/// はみ出さない (Windows 実機 guest/fulldraw.golden の dc)。
-///
-/// # 契約
-/// - 拒む: [`window_layout`] の拒むウィンドウなら `End` (内部の不変条件の違反)
-/// - 後: 面の全体と画面の重なり @test(sake::guests fulldraw::the_default_host_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-pub(super) fn window_area(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Area, End> {
-    let bounds = window_layout(ctx, hwnd)?.bounds();
-    Ok(ctx.view().shared.user32.screen_area(hwnd).map_or(bounds, |screen| bounds.intersect(screen)))
-}
-
-/// DC のウィンドウ `hwnd` のクライアントの左上の画面の座標 (user32 のウィンドウの表)。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無ければ `End` (内部の不変条件の違反)
-/// - 後: クライアントの左上の (x, y) @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 座標はどの値でも (画面の外のウィンドウもある)
-pub(super) fn client_origin(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<(i32, i32), End> {
-    let window = ctx.view().shared.user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?;
-    Ok((window.client.left, window.client.top))
 }
 
 /// 動かせるメモリ `handle` を kernel32 の GlobalLock で固定する。
@@ -123,52 +72,6 @@ pub(super) fn unlock_global(ctx: &mut Ctx<'_, '_, Gdi>, handle: u32) -> Result<(
     global::unlocked(&mut Ctx::new(win, env, at), handle)
 }
 
-/// ウィンドウ `hwnd` の面の `range` のバイト。まだ描いていない面は 0。子のウィンドウの面は一番上の親の面の一部。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無ければ `End` (内部の不変条件の違反)
-/// - 後: 面の範囲のバイトの写し (面の外は 0)。子はいちばん上の親の面の中の写し @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 溜めた描く命令を塗るために書き換えられる形で借りる。見える画素は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, Hwnd, Range<usize>) -> Result<Vec<u8>, End>)]
-pub(super) fn read_window(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<usize>) -> Result<Vec<u8>, End> {
-    let (win, _) = ctx.whole();
-    win.shared.user32.pixels_in(hwnd, range).ok_or(state("DC のウィンドウが無い"))
-}
-
-/// ウィンドウ `hwnd` の面をクライアントの大きさにして、`draw` で書き、書けたら描いた印を付ける。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
-/// - 後: `draw` が書いた面に描いた印を付けた。子はいちばん上の親の面の中の写しに書いて戻す @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面を伸ばした後か、`draw` が書く途中で止まる
-/// - 順序: 面を伸ばしてから書き、描いた印を付ける
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, Hwnd, F) -> Result<(), End>)]
-pub(super) fn draw_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, draw: F) -> Result<(), End> {
-    let (win, _) = ctx.whole();
-    win.shared.user32.draw(hwnd, draw).ok_or(state("DC のウィンドウが無い"))?
-}
-
-/// ウィンドウ `hwnd` のクライアントの行ごとに、面の画素を `draw` に直に書かせ、描いた印を付ける (子の写しを作って戻さない)。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無ければ `End` (内部の不変条件の違反)
-/// - 後: 面の中に見えるクライアントの行ごとに、行・初めの列・画素の並びで `draw` を呼び、描いた印を付けた @test(sake::guests gdistretch::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ウィンドウの表を借りるだけで、面は変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, Hwnd, F) -> Result<(), End>)]
-pub(super) fn cover_window<F: FnMut(usize, usize, &mut [u8])>(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, draw: F) -> Result<(), End> {
-    let (win, _) = ctx.whole();
-    win.shared.user32.cover(hwnd, draw).ok_or(state("DC のウィンドウが無い"))
-}
-
 /// ファイルのフォントの関数 `api` の名前の引数 `name` (`chars` の文字) を読み、kernel32 の今のディレクトリから記憶域の道筋にする。
 ///
 /// # 契約
@@ -187,14 +90,4 @@ pub(super) fn font_path(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: u32
         Named::Raise(reply) => Ok(Err(reply)),
         Named::Fail(_) => Err(crate::win::api::unsupported(api, crate::win::cases::Gdi32Case::UnmeasuredFontFileName)),
     }
-}
-
-/// 今の画面の大きさ (user32 のデスクトップ)。
-///
-/// # 契約
-/// - 後: 実行の設定か ChangeDisplaySettingsA で替わった画面 @test(sake::guests screenhd::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 状態の値を返すだけ
-pub(super) const fn screen(ctx: &Ctx<'_, '_, Gdi>) -> Screen {
-    ctx.view().shared.user32.desktop.screen
 }

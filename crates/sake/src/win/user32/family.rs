@@ -268,7 +268,7 @@ pub(super) fn clipped_name(name: &[u8], room: usize) -> Vec<u8> {
 /// 篩型で絞らない: 整数を受け取らず、親の座標はどの値でも (写すだけ)
 pub(super) fn origin(user: &User, family: Family) -> Option<super::Point> {
     match family {
-        Family::Child { parent, .. } => user.window(parent.0).map(|parent| super::Point { x: parent.client.left, y: parent.client.top }),
+        Family::Child { parent, .. } => user.window(parent.0).map(|parent| super::Point { x: parent.client().left, y: parent.client().top }),
         Family::Top | Family::Owned { .. } => Some(super::Point { x: 0, y: 0 }),
     }
 }
@@ -293,7 +293,7 @@ pub(super) fn relative(user: &User, family: Family, rect: super::Rect) -> Option
 pub(super) fn has_shown_guest_child(user: &User, hwnd: Hwnd) -> bool {
     let Some(window) = user.windows.get(&hwnd) else { return false };
     for child in &window.children {
-        if user.windows.get(child).is_some_and(|child| child.visible && child.role.guest_class()) {
+        if user.windows.get(child).is_some_and(|child| child.visible() && child.role.guest_class()) {
             return true;
         }
     }
@@ -383,7 +383,7 @@ pub(super) fn visible_descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
     let mut seen: Vec<Hwnd> = Vec::new();
     for child in descendants(user, hwnd) {
         let above = user.parent_of(child).is_some_and(|parent| parent == hwnd || seen.contains(&parent));
-        if above && user.window(child.0).is_some_and(|window| window.visible) {
+        if above && user.window(child.0).is_some_and(super::Window::visible) {
             seen.push(child);
         }
     }
@@ -400,7 +400,7 @@ pub(super) fn overdrawn(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
     let mut found = Vec::new();
     let mut pending: Vec<Hwnd> = vec![hwnd];
     while let Some(next) = pending.pop() {
-        let Some(window) = user.windows.get(&next).filter(|window| window.visible) else { continue };
+        let Some(window) = user.windows.get(&next).filter(|window| window.visible()) else { continue };
         if next != hwnd {
             found.push(next);
         }
@@ -451,7 +451,7 @@ pub(super) fn next_sibling(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn unlink(user: &mut User, hwnd: Hwnd) {
     if let Some(Family::Child { parent, .. }) = user.windows.get(&hwnd).map(|window| window.family)
-        && let Some(parent) = user.windows.get_mut(&parent)
+        && let Some(parent) = user.windows.get_mut(parent)
     {
         parent.children.retain(|child| *child != hwnd);
     }
@@ -466,7 +466,7 @@ pub(super) fn unlink(user: &mut User, hwnd: Hwnd) {
 pub(in crate::win) fn shown(user: &User, hwnd: Hwnd) -> bool {
     let mut at = hwnd;
     loop {
-        match shown_step(user.windows.get(&at).map(|window| (window.visible, window.family))) {
+        match shown_step(user.windows.get(&at).map(|window| (window.visible(), window.family))) {
             Shown::Yes => return true,
             Shown::No => return false,
             Shown::Up(parent) => at = parent,
@@ -511,7 +511,7 @@ fn client_corner(user: &User, hwnd: u32) -> Option<(i32, i32)> {
     if hwnd == 0 {
         return Some((0, 0));
     }
-    user.window(hwnd).map(|window| (window.client.left, window.client.top))
+    user.window(hwnd).map(|window| (window.client().left, window.client().top))
 }
 
 /// # 契約

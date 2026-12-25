@@ -154,9 +154,9 @@ fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32
     }
     match window.life {
         // 壊しかけの親の下にも作れる (Windows 実機 guest/destroynest.golden の `t/td/create t`)。木から外した親の下では [`create`] が断る。
-        Life::Alive | Life::Destroying | Life::Freeing => Ok((window.client.left, window.client.top)),
+        Life::Alive | Life::Destroying | Life::Freeing => Ok((window.client().left, window.client().top)),
         // 作成の途中の子 (WM_CREATE の間、guest/webhost.golden)。枠が無いので、クライアントの左上は手続きの前から決まっている。
-        Life::Creating if !super::family::listed(window.family) && window.ex_style & WS_EX_CLIENTEDGE == 0 => Ok((window.client.left, window.client.top)),
+        Life::Creating if !super::family::listed(window.family) && window.ex_style & WS_EX_CLIENTEDGE == 0 => Ok((window.client().left, window.client().top)),
         Life::Creating => Err(User32Case::ParentNotAlive),
     }
 }
@@ -206,17 +206,14 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         ex_style,
         instance,
         window: rect,
-        client: Rect::default(),
+        seat: super::seat::Seat::default(),
         text: crate::text::Wide::default(),
         user_data: 0,
         extra: vec![0; crate::guest::host_len(extra)].into(),
         life: Life::Creating,
-        visible: false,
         update: super::update::Update::default(),
         erase: false,
         unerased: false,
-        canvas: super::canvas::Canvas::default(),
-        drawn: super::canvas::Drawn::default(),
         size_pending: false,
         border: super::Border::Raw,
         ime_status_open: false,
@@ -233,14 +230,14 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         role: Role::Guest,
     };
     ctx.parts().1.deeds.mark(crate::win::companions::Deed::Window);
-    let user = ctx.dll_mut();
-    user.windows.insert(hwnd, window);
+    let (user, surfaces, _) = super::needs::surfaces(ctx);
+    user.open(surfaces, hwnd, window);
     // 木から外した親の下では、番号を取ったウィンドウへ WM_NCDESTROY だけが届く (Windows 実機 guest/destroynest.golden の `t/tz/create t`)。
     if freeing {
         ctx.set_last_error(WinError::INVALID_PARAMETER)?;
         return super::destroy::abandon(ctx, hwnd, 0);
     }
-    user.windows.get_mut(&parent).ok_or(state("子の親が無い"))?.children.push(hwnd);
+    user.windows.get_mut(parent).ok_or(state("子の親が無い"))?.children.push(hwnd);
     user.creating.insert(hwnd, args);
     if let Some(error) = entry_error {
         ctx.set_last_error(error)?;
@@ -260,7 +257,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, parent: Hwnd, id: u32) -> Result<Reply, End> {
     let [_, _, _, style, _, _, _, _, _, _, _, _] = ctx.dll_mut().creating.remove(&hwnd).ok_or(state("作成の途中のウィンドウの引数が無い"))?;
-    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
     // 手続きが WM_NCCREATE で WS_VSCROLL を外したかは、作り終えて初めて分かる。
     insets(window.style | style & WS_VISIBLE, window.ex_style).map_err(|case| unsupported("CreateWindowExA", case))?;
     window.life = Life::Alive;
@@ -457,7 +454,7 @@ pub(super) const fn erase(hwnd: Hwnd) -> Step {
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, CreateStep) -> Result<Reply, End>)]
 pub(super) fn refused(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: CreateStep) -> Result<Reply, End> {
-    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
     if super::family::listed(window.family) {
         return Err(unsupported("CreateWindowExA", User32Case::CreateRefused));
     }
@@ -478,7 +475,7 @@ pub(super) fn refused(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: CreateStep)
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 pub(super) fn leave_steps(user: &User, hwnd: Hwnd, parent: Hwnd, id: u32) -> Result<Vec<Step>, End> {
     let mut steps = Vec::from_iter(tell_parent(user, hwnd, WM_DESTROY, id));
-    if user.window(hwnd.0).is_some_and(|window| window.visible) {
+    if user.window(hwnd.0).is_some_and(super::Window::visible) {
         steps.extend(hide_steps(user, hwnd, parent, "DestroyWindow")?);
     } else if focused(user, hwnd) {
         return Err(unsupported("DestroyWindow", User32Case::DestroyHiddenFocus));

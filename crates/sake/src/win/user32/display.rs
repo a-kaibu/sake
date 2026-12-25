@@ -164,7 +164,7 @@ fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode)
             return Ok(Reply::Return(FALSE));
         }
     }
-    let screens = [ctx.dll().desktop.screen, ctx.dll().desktop.home];
+    let screens = [ctx.dll().desktop.screen(), ctx.dll().desktop.home];
     if index.0 == ENUM_BARE_SETTINGS && screens[0] != screens[1] {
         return Err(unsupported(API, User32Case::DisplayBareAfterChange));
     }

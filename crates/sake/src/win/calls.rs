@@ -437,7 +437,7 @@ impl Windows {
             self.loader_waited()?;
         }
         self.loader_thread_exited(env, thread, alive)?;
-        let (queue, props) = self.shared.user32.thread_exited(thread);
+        let (queue, props) = self.shared.user32.thread_exited(&mut self.shared.gdi32.windows, thread);
         super::user32::sent::thread_exited(&mut self.shared.user32, env, thread, queue.as_ref(), alive)?;
         super::user32::atoms::release_props(&mut self.own.kernel32.atoms, &props);
         if alive {

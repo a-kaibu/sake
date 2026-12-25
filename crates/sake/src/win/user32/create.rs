@@ -246,17 +246,14 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         ex_style: placement.ex_style,
         instance,
         window: rect,
-        client: Rect::default(),
+        seat: super::seat::Seat::default(),
         text: crate::text::Wide::default(),
         user_data: 0,
         extra: vec![0; crate::guest::host_len(extra)].into(),
         life: Life::Creating,
-        visible: false,
         update: super::update::Update::default(),
         erase: false,
         unerased: false,
-        canvas: super::canvas::Canvas::default(),
-        drawn: super::canvas::Drawn::default(),
         size_pending: placement.overlapped,
         border: super::Border::Raw,
         icons: super::caption::Icons::default(),
@@ -280,7 +277,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
     }
     if placement.min_max {
         let insets = super::frame::insets(api, super::frame::era(api, ctx.core())?, placement.style, placement.ex_style, false)?;
-        let info = super::frame::min_max(ctx.dll().desktop.screen, insets);
+        let info = super::frame::min_max(ctx.dll().desktop.screen(), insets);
         return send(ctx, hwnd, WM_GETMINMAXINFO, Arg::Value(0), Arg::Block(info), Then::Create { hwnd, step: CreateStep::MinMax });
     }
     send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), Then::Create { hwnd, step: CreateStep::NcCreate })
@@ -318,7 +315,7 @@ fn entry_error(ctx: &mut Ctx<'_, '_, User>, api: &'static str, atom: u16) -> Res
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, CreateStep, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: CreateStep, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let args = *ctx.dll().creating.get(&hwnd).ok_or(state("作成の途中のウィンドウの引数が無い"))?;
-    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
     let next = |step| Then::Create { hwnd, step };
     match step {
         CreateStep::MinMax => {
@@ -341,7 +338,9 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
         }
         CreateStep::NcCalcSize => {
             let bytes: [u8; 16] = contents.first().and_then(|bytes| bytes.as_slice().try_into().ok()).ok_or(state("WM_NCCALCSIZE の長方形"))?;
-            window.client = Rect::from_bytes(bytes);
+            let (outer, client) = (window.window, Rect::from_bytes(bytes));
+            let (user, surfaces, _) = super::needs::surfaces(ctx);
+            user.place(surfaces, hwnd, outer, client).ok_or(state("作るウィンドウが無い"))?;
             send(ctx, hwnd, WM_CREATE, Arg::Value(0), Arg::Block(create_struct(&args)), next(CreateStep::Create))
         }
         CreateStep::Create => {
@@ -351,12 +350,12 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
             if window.size_pending {
                 return created_window(ctx, thread, hwnd);
             }
-            let (width, height) = window.client.size();
+            let (width, height) = window.client().size();
             let size = (height & 0xFFFF) << 16 | (width & 0xFFFF);
             send(ctx, hwnd, WM_SIZE, Arg::Value(SIZE_RESTORED), Arg::Value(size), next(CreateStep::Size))
         }
         CreateStep::Size => {
-            let (family, client) = (window.family, window.client);
+            let (family, client) = (window.family, window.client());
             let origin = super::input::point_lparam(super::family::relative(ctx.dll(), family, client).ok_or(state("子の親が無い"))?);
             send(ctx, hwnd, WM_MOVE, Arg::Value(0), Arg::Value(origin), next(CreateStep::Move))
         }
@@ -384,7 +383,7 @@ pub(super) fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd
         return Err(unsupported(api, User32Case::VisibleUnderOtherForeground));
     }
     let mut rendered = false;
-    if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
+    if let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
         window.life = Life::Alive;
         rendered = super::frame::captioned(window.style) && super::family::listed(window.family);
     }

@@ -246,7 +246,8 @@ pub fn missing(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, value: u32) -> Result<Rep
 #[cfg(test)]
 mod tests {
     use super::{User, WinError, absent, default_window};
-    use crate::win::user32::shared::tests::{rect, window};
+    use crate::win::gdi32::windowed::WindowSurfaces;
+    use crate::win::user32::seat::tests::{rect, window};
     use crate::win::user32::{Family, Hwnd};
 
     /// 表に無いハンドルのうち、既定の IME のウィンドウだけは、無いウィンドウの答えにせず止める。最後のウィンドウが無くなれば無い。
@@ -257,10 +258,10 @@ mod tests {
         let own = window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new());
         let thread = own.thread;
         assert_eq!(default_window(&mut user, thread).ok(), Some(None));
-        user.windows.insert(Hwnd(2), own);
+        user.open(&mut WindowSurfaces::new(crate::run::Screen::Xga), Hwnd(2), own);
         let ime = default_window(&mut user, thread).ok().flatten().map_or(0, |hwnd| hwnd.0);
         assert!(ime != 0 && !missing(&user, ime) && missing(&user, 4));
-        user.forget(Hwnd(2));
+        user.forget(&mut WindowSurfaces::new(crate::run::Screen::Xga), Hwnd(2));
         assert!(missing(&user, ime));
         assert_eq!(default_window(&mut user, thread).ok(), Some(None));
     }

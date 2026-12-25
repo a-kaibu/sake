@@ -52,6 +52,7 @@ use super::{Family, Hwnd, Message, Point, Role, TickCount, Window};
 use crate::end::End;
 use crate::host::{Button, InputEvent, Scan, Vk};
 use crate::win::api::unsupported;
+use crate::win::gdi32::windowed::WindowSurfaces;
 use crate::win::{Env, state};
 use super::User;
 
@@ -180,7 +181,7 @@ pub struct Click {
 pub struct Desktop {
     /// 今の画面の大きさ (ChangeDisplaySettingsA が替える)。
     #[save(1)]
-    pub screen: Screen,
+    screen: Screen,
     /// 始めの画面の大きさ (ChangeDisplaySettingsA(NULL, 0) が戻す)。
     #[save(2)]
     pub home: Screen,
@@ -256,13 +257,26 @@ const fn centre(screen: Screen) -> Point {
 }
 
 impl Desktop {
+    /// 重なりの上から並べた、親の無いウィンドウ。
+    #[must_use]
+    pub fn front_first(&self) -> &[Hwnd] {
+        self.stack.front_first()
+    }
+
+    /// 今の画面の大きさ。
+    #[must_use]
+    pub const fn screen(&self) -> Screen {
+        self.screen
+    }
+
     /// 画面を `screen` に替える。Windows はカーソルを新しい画面の中央へ置く (Windows 実機 guest/screenhd.golden の
     /// wide.cursor・back.cursor)。
     ///
     /// # 契約
-    /// - 後: 画面は `screen`、カーソルはその中央。始めの画面は変えない @test(sake::guests screenhd::the_default_host_matches_windows)
-    /// - 変える: self
-    pub const fn switch(&mut self, screen: Screen) {
+    /// - 後: 画面は gdi32 でも `screen`、カーソルはその中央。始めの画面は変えない @test(sake::guests screenhd::the_default_host_matches_windows)
+    /// - 変える: self, surfaces
+    pub(in crate::win::user32) const fn switch(&mut self, surfaces: &mut WindowSurfaces, screen: Screen) {
+        surfaces.switch(screen);
         self.screen = screen;
         self.cursor = centre(screen);
     }
@@ -405,7 +419,7 @@ impl super::User {
 
 /// クライアントの座標の lParam。
 fn client_lparam(user: &User, hwnd: Hwnd, pt: Point) -> Result<u32, End> {
-    let client = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client;
+    let client = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client();
     Ok(point_lparam(client.to_client(pt)))
 }
 
@@ -418,7 +432,7 @@ fn client_lparam(user: &User, hwnd: Hwnd, pt: Point) -> Result<u32, End> {
 /// - 失敗: 何も変えない
 pub(super) fn aim_buttons(user: &mut User, thread: ThreadId) -> Result<(), End> {
     let Some(capture) = user.desktop.capture else { return Ok(()) };
-    let Some(client) = user.window(capture.0).filter(|window| window.thread == thread).map(|window| window.client) else { return Ok(()) };
+    let Some(client) = user.window(capture.0).filter(|window| window.thread == thread).map(super::Window::client) else { return Ok(()) };
     super::msg::queue(user, thread)?.aim_buttons(capture, client);
     Ok(())
 }
@@ -696,7 +710,7 @@ fn host_focus(user: &mut User, env: &mut Env<'_>, focused: bool) -> Result<(), E
     }
     user.desktop.activation.set_focused(focused);
     if focused {
-        let Some(hwnd) = user.desktop.last_active.take().filter(|hwnd| user.window(hwnd.0).is_some_and(|window| window.visible)) else {
+        let Some(hwnd) = user.desktop.last_active.take().filter(|hwnd| user.window(hwnd.0).is_some_and(super::Window::visible)) else {
             return Ok(());
         };
         user.activate(hwnd, false);

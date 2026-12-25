@@ -122,8 +122,9 @@ pub(super) fn abandon(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Res
 /// 篩型で絞らない: 値はどの値でも (続きへ渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Box<Destruction>) -> Result<Reply, End>)]
 pub(super) fn resume(ctx: &mut Ctx<'_, '_, User>, it: Box<Destruction>) -> Result<Reply, End> {
-    let (user, core, _) = ctx.parts();
-    let turn = turn::advance(user, it, |thread| core.threads.contains_key(&thread))?;
+    let (win, _) = ctx.whole();
+    let core = &win.core;
+    let turn = turn::advance((&mut win.shared.user32, &mut win.shared.gdi32.windows), it, |thread| core.threads.contains_key(&thread))?;
     perform(ctx, turn)
 }
 

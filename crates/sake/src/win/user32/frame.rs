@@ -299,7 +299,7 @@ fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style,
 fn put_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: u32, pick: fn(&Window) -> Rect) -> Result<Reply, End> {
     if hwnd == desktop::DESKTOP {
         let at = ctx.at();
-        return write_rect(ctx, at, rect, desktop::desktop_rect(ctx.dll().desktop.screen), TRUE);
+        return write_rect(ctx, at, rect, desktop::desktop_rect(ctx.dll().desktop.screen()), TRUE);
     }
     let window = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,
@@ -320,7 +320,7 @@ fn get_window_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Res
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn get_client_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Result<Reply, End> {
     put_rect(ctx, hwnd.0, rect.get(), |window| {
-        let (width, height) = window.client.size();
+        let (width, height) = window.client().size();
         Rect { left: 0, top: 0, right: width.cast_signed(), bottom: height.cast_signed() }
     })
 }
@@ -341,7 +341,7 @@ fn screen_to_client(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (Hwnd, Va)) -> R
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, fn(Rect, Point) -> Point) -> Result<Reply, End>)]
 fn move_point(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, point: u32, convert: fn(Rect, Point) -> Point) -> Result<Reply, End> {
     let client = match window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) => window.client,
+        Ok(window) => window.client(),
         Err(reply) => return Ok(reply),
     };
     let [x, y] = match ctx.read_or_raise::<[u32; 2]>(Va::new(point))? {

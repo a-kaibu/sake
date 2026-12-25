@@ -48,7 +48,7 @@ pub(super) fn release_pixels(ctx: &mut Ctx<'_, '_, Ddraw>, base: Va) -> Result<(
 ///
 /// 篩型で絞らない: 状態の値を返すだけ
 pub(super) const fn screen_size(ctx: &Ctx<'_, '_, Ddraw>) -> (i32, i32) {
-    ctx.view().shared.user32.desktop.screen.size()
+    ctx.view().shared.gdi32.windows.screen().size()
 }
 
 /// ウィンドウ `hwnd` (user32 のウィンドウの表)。無いか壊したなら `None`。
@@ -61,7 +61,7 @@ pub(super) fn window_of<'a>(ctx: &'a Ctx<'_, '_, Ddraw>, hwnd: Hwnd) -> Option<&
     ctx.view().shared.user32.window(hwnd.0)
 }
 
-/// ウィンドウ `hwnd` の面を `draw` で書き換えてホストへ見せる ([`sake::win::user32::paint::draw_over`])。
+/// ウィンドウ `hwnd` の面を `draw` で書き換えてホストへ見せる ([`sake::win::gdi32::windowed::WindowSurfaces::draw_over`])。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
@@ -74,7 +74,7 @@ pub(super) fn window_of<'a>(ctx: &'a Ctx<'_, '_, Ddraw>, hwnd: Hwnd) -> Option<&
 #[flux_rs::spec(fn<F>(&mut Ctx<Ddraw>, Hwnd, F) -> Result<(), End>)]
 pub(super) fn draw_on_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut Ctx<'_, '_, Ddraw>, hwnd: Hwnd, draw: F) -> Result<(), End> {
     let (win, env) = ctx.whole();
-    sake::win::user32::paint::draw_over(&mut win.shared.user32, env, hwnd, draw)
+    win.shared.gdi32.windows.draw_over(env, hwnd, draw)
 }
 
 /// 面の画素 `dib` を描く先にするメモリ DC を借りる ([`sake::win::gdi32::Gdi::lend`])。

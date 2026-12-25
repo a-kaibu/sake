@@ -48,7 +48,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
             }
             Param::Repaint(hwnd) => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                match crate::win::user32::grow::repaint(window, ctx.dll().desktop.screen) {
+                match crate::win::user32::grow::repaint(window, ctx.dll().desktop.screen()) {
                     Repaint::Whole => Arg::Value(1),
                     Repaint::Part(region) => {
                         let handle = crate::win::user32::needs::region_object(ctx, region)?;
@@ -59,13 +59,13 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
             }
             Param::MinMax(hwnd) => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                Arg::Block(crate::win::user32::frame::min_max(ctx.dll().desktop.screen, crate::win::user32::frame::window_insets(API, crate::win::user32::frame::era(API, ctx.core())?, window)?))
+                Arg::Block(crate::win::user32::frame::min_max(ctx.dll().desktop.screen(), crate::win::user32::frame::window_insets(API, crate::win::user32::frame::era(API, ctx.core())?, window)?))
             }
             Param::CalcSize { hwnd, after, flags } => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
                 let told = |rect| moving::told(ctx.dll(), window.family, rect);
                 let rect = told(ctx.dll().placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?)?;
-                let mut bytes: Vec<u8> = [rect, told(window.window)?, told(window.client)?].iter().flat_map(|rect| rect.bytes()).collect();
+                let mut bytes: Vec<u8> = [rect, told(window.window)?, told(window.client())?].iter().flat_map(|rect| rect.bytes()).collect();
                 bytes.extend_from_slice(&0u32.to_le_bytes());
                 bytes.extend_from_slice(&WindowPos { hwnd, after, rect: position(rect), flags }.bytes());
                 Arg::Linked { bytes, pointer: CALC_POS, target: CALC_POS.saturating_add(4) }

@@ -730,7 +730,7 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Re
     super::needs::discard_dc(ctx, placing.dc);
     let width = placing.rect.right.saturating_sub(placing.rect.left);
     let (insets, items, height) = rect::bar_layout(ctx, placing.hwnd, width)?;
-    if let Some(menu) = ctx.dll_mut().windows.get_mut(&placing.hwnd).and_then(|window| window.menu.as_mut()) {
+    if let Some(menu) = ctx.dll_mut().windows.get_mut(placing.hwnd).and_then(|window| window.menu.as_mut()) {
         menu.items = items.into_boxed_slice();
     }
     let bar = super::frame::Insets { border: insets.border, top: insets.top.saturating_add(height), edge: insets.edge };

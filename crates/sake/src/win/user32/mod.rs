@@ -105,10 +105,9 @@ pub mod screen;
 pub mod child;
 mod form;
 mod group;
-mod canvas;
 pub(crate) mod border;
 pub(crate) mod caret;
-mod shared;
+mod seat;
 mod usage;
 mod message;
 mod postable;
@@ -119,11 +118,11 @@ mod stacking;
 mod uncover;
 mod validate;
 pub mod update;
-mod refresh;
 pub use self::class::class_key;
 pub use self::message::{Filter, Message, Target, TickCount};
 pub use crate::win::encoding::Encoding;
 
+use crate::win::gdi32::windowed::WindowSurfaces;
 use sake_save::Save;
 use std::collections::BTreeMap;
 
@@ -219,9 +218,9 @@ pub struct Window {
     /// 画面の座標のウィンドウの長方形。
     #[save(7)]
     pub window: Rect,
-    /// 画面の座標のクライアントの長方形。
+    /// クライアントの場所と、見えるか。
     #[save(8)]
-    pub client: Rect,
+    seat: seat::Seat,
     /// 題名。Windows と同じに UTF-16 で持ち、A 版の関数と手続きは既定の ANSI コードページで変える。
     #[save(9)]
     pub text: Wide,
@@ -234,9 +233,6 @@ pub struct Window {
     /// 寿命の段階。
     #[save(12)]
     pub life: Life,
-    /// 見えるか (WS_VISIBLE)。
-    #[save(13)]
-    pub visible: bool,
     /// 更新の領域 (クライアントの座標)。空でなければ WM_PAINT を作る。
     #[save(14)]
     pub update: update::Update,
@@ -246,12 +242,6 @@ pub struct Window {
     /// 最後の WM_ERASEBKGND が 0 を返したか (BeginPaint の fErase。消せば外れる)。
     #[save(16)]
     pub unerased: bool,
-    /// 面。書くのは [`User::draw`] だけ。
-    #[save(17)]
-    pub canvas: canvas::Canvas,
-    /// 前にホストへ見せてから面へ描いたか。
-    #[save(18)]
-    pub drawn: canvas::Drawn,
     /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
     /// 見せるときに送る)。
     #[save(19)]
@@ -313,19 +303,6 @@ impl Window {
     /// - 後: 様式に WS_CAPTION の両方のビットがあって WS_POPUP と WS_CHILD が無く、メニューも無ければ真 @test(sake::guests unitywin::the_default_host_matches_windows)
     pub(in crate::win::user32) const fn plainly_captioned(&self) -> bool {
         frame::captioned(self.style) && self.style & (frame::WS_POPUP | family::WS_CHILD) == 0 && self.menu.is_none()
-    }
-
-    /// クライアントの面の並び (32 ビット、上から下への行)。大きさが 0 なら `None`。
-    ///
-    /// # 契約
-    /// - 拒む: クライアントの大きさが 0 か大きすぎれば `None`
-    /// - 後: クライアントの大きさの、上から下への行の 32 ビットの面の並び @test(the_gui_scenario_matches_windows)
-    #[must_use]
-    pub fn layout(&self) -> Option<crate::win::gdi32::surface::Layout> {
-        let (width, height) = self.client.size();
-        let width = i32::try_from(width).ok()?;
-        let height = i32::try_from(height).ok()?;
-        crate::win::gdi32::surface::Layout::new(width, height.checked_neg()?, crate::win::gdi32::surface::Depth::Rgb32)
     }
 }
 
@@ -391,7 +368,7 @@ pub struct User {
     pub(in crate::win) clipboard: clipboard::board::Board,
     /// ウィンドウ。
     #[save(4)]
-    pub windows: BTreeMap<Hwnd, Window>,
+    pub windows: seat::WindowTable,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
     #[save(5)]
     pub queues: Queues,
@@ -435,9 +412,6 @@ pub struct User {
     /// 渡したデスクトップとウィンドウステーションのハンドル。
     #[save(18)]
     pub station: station::Handed,
-    /// 様式の書き換えで隠したウィンドウ。
-    #[save(19)]
-    pub(in crate::win) style_hidden: place::style::StyleHidden,
     /// 見えるまま動かしている途中のウィンドウの、次の WM_NCPAINT に渡す枠の描き直しの領域 (画面の座標。[`reshape`])。
     #[save(20)]
     pub exposed: BTreeMap<Hwnd, crate::win::gdi32::surface::Region>,
@@ -483,9 +457,6 @@ pub struct User {
     /// PeekMessageA の「列が空」の印を立てたスレッド ([`peek`])。
     #[save(34)]
     quiet: peek::Quiet,
-    /// 済ませた画面の書き換え ([`refresh`])。
-    #[save(35)]
-    refresh: refresh::Refresh,
     #[save(36)]
     next_atom: u16,
     #[save(37)]
@@ -610,12 +581,11 @@ impl User {
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
     /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、(クラスの分け合うものの他の) DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、スレッドの最後のウィンドウなら既定の IME のウィンドウも消し ([`ime::Switches::windowless`])、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.carets, self.dcs, self.desktop, self.ime_windows, self.menus, self.queues, self.style_hidden, self.timers, self.touches, self.windows
-    pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
-        let window = self.windows.remove(&hwnd)?;
-        self.style_hidden.forget(hwnd);
+    /// - 変える: self.local, self.carets, self.dcs, self.desktop, self.ime_windows, self.menus, self.queues, self.timers, self.touches, self.windows, surfaces
+    pub fn forget(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Option<Window> {
+        let window = self.close(surfaces, hwnd)?;
         if let Family::Child { parent, .. } = window.family
-            && let Some(entry) = self.windows.get_mut(&parent)
+            && let Some(entry) = self.windows.get_mut(parent)
         {
             entry.children.retain(|child| *child != hwnd);
         }
@@ -653,9 +623,9 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウと既定の IME のウィンドウを (メッセージを送らずに) 忘れ、タイマと IME の状態を消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.queues, self.quiet, self.raws, self.style_hidden, self.timers, self.touches, self.windows
-    /// - 失敗: 変えうる self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.quiet, self.raws, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
-    pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
+    /// - 変える: self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.queues, self.quiet, self.raws, self.timers, self.touches, self.windows, surfaces
+    /// - 失敗: 変えうる self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.quiet, self.raws, self.timers, self.windows, surfaces — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    pub fn thread_exited(&mut self, surfaces: &mut WindowSurfaces, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
         for (hwnd, window) in &self.windows {
@@ -667,7 +637,7 @@ impl User {
         for hwnd in owned {
             self.creating.remove(&hwnd);
             self.dialogs.remove(&hwnd);
-            if let Some(window) = self.forget(hwnd) {
+            if let Some(window) = self.forget(surfaces, hwnd) {
                 props.extend(window.props);
             }
         }

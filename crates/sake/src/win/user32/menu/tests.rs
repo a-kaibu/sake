@@ -5,7 +5,8 @@ use super::marks::radio_items;
 use super::system::insert_system_menu;
 use super::{Bar, Item, Menu, Menus, WindowMenu};
 use crate::win::cases::User32Case;
-use crate::win::user32::shared::tests::{rect, window};
+use crate::win::gdi32::windowed::WindowSurfaces;
+use crate::win::user32::seat::tests::{rect, window};
 use crate::win::user32::{Family, Hwnd, User, Window};
 
 /// 番号 `id` の、名前の無い項目。
@@ -57,12 +58,12 @@ fn destroying_a_system_menu_or_a_submenu_is_refused() {
     let mut insert = |items| user.menus.insert(Menu { items, ..Menu::default() }).map_or(0, NonZeroU32::get);
     let (first, linked, system) = (insert(Vec::new()), insert(Vec::new()), insert(Vec::new()));
     let holder = insert(vec![popup(first, first), popup(7, linked)]);
-    user.windows.insert(Hwnd(2), Window { system_menu: NonZeroU32::new(system), ..window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()) });
+    user.open(&mut WindowSurfaces::new(crate::run::Screen::Xga), Hwnd(2), Window { system_menu: NonZeroU32::new(system), ..window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()) });
     assert!([first, linked, system, holder].iter().all(|&menu| user.menus.get(menu).is_some()));
     assert_eq!(ending_of(&user, system), Err(User32Case::DestroySystemMenu));
     assert_eq!([first, linked].map(|menu| ending_of(&user, menu)), [Err(User32Case::DestroySubmenu); 2]);
     assert_eq!(ending_of(&user, holder), Ok(Ending::Gone));
-    if let Some(window) = user.windows.get_mut(&Hwnd(2)) {
+    if let Some(window) = user.windows.get_mut(Hwnd(2)) {
         window.menu = Some(WindowMenu { handle: holder, items: Box::default() });
     }
     assert_eq!(ending_of(&user, holder), Ok(Ending::KeepsRow));

@@ -69,7 +69,7 @@ pub fn fit_client(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, si
     if window.thread != at.thread {
         return Err(unsupported(api, User32Case::OtherThreadsWindow));
     }
-    if !window.visible {
+    if !window.visible() {
         return Err(unsupported(api, User32Case::PosMoveHidden));
     }
     if !window.plainly_captioned() {
@@ -82,7 +82,7 @@ pub fn fit_client(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, si
     let (cx, cy) = (cx.cast_signed(), cy.cast_signed());
     let old = window.window;
     let target = Rect { left: old.left, top: old.top, right: old.left.wrapping_add(cx), bottom: old.top.wrapping_add(cy) };
-    let tracked = track(target, &min_max(ctx.dll().desktop.screen, insets)).ok_or(unsupported(api, User32Case::MoveTracked))?;
+    let tracked = track(target, &min_max(ctx.dll().desktop.screen(), insets)).ok_or(unsupported(api, User32Case::MoveTracked))?;
     let class = ctx.dll().local.classes.get(&window.atom).ok_or(state("ウィンドウのクラスが無い"))?.style;
     let shape = fit(class, old.size(), tracked.size()).map_err(|case| unsupported(api, case))?;
     let active = if ctx.dll().desktop.activation.active() == Some(hwnd) { Presence::Active } else { Presence::Inactive };

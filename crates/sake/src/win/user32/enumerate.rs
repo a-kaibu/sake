@@ -177,10 +177,10 @@ pub(super) fn every(ctx: &mut Ctx<'_, '_, User>, api: &'static str, asked: (Va, 
         if !listed_top(window, api, User32Case::EnumWithDyingWindow)? {
             continue;
         }
-        if window.visible && reach == Reach::Descendants {
+        if window.visible() && reach == Reach::Descendants {
             return Err(unsupported(api, User32Case::EnumWithVisible));
         }
-        visible |= window.visible;
+        visible |= window.visible();
         shared |= owner.is_some_and(|thread| thread != window.thread);
         owner = Some(window.thread);
         rest.push(*hwnd);
@@ -493,7 +493,7 @@ fn find_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (class_name, win
             Some(wanted) => folded(window.text.units()) == *wanted,
         };
         if class_matches && title_matches {
-            if window.visible {
+            if window.visible() {
                 return Err(unsupported(find, User32Case::FindAmongVisible));
             }
             found = found.or(Some(*hwnd));

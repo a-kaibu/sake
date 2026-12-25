@@ -90,7 +90,7 @@ fn place_of(client: Rect, shown: bool) -> PagePlace {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn placed(user: &User, hwnd: Hwnd) -> Option<PagePlace> {
-    Some(place_of(user.window(hwnd.0)?.client, super::family::shown(user, hwnd)))
+    Some(place_of(user.window(hwnd.0)?.client(), super::family::shown(user, hwnd)))
 }
 
 /// `PageOpen(hwnd)`: 部品のウィンドウ `hwnd` の部品を開く。

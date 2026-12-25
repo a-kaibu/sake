@@ -126,7 +126,7 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, gained: bool) -> Re
     let (flags, code) = if gained { (SELECTED | FOCUSED, LBN_SETFOCUS) } else { (SELECTED, LBN_KILLFOCUS) };
     let mut found = steps(ctx, hwnd, font, Pass { area: area.clone(), colored: false, draws: vec![(index, FOCUS, flags)] })?;
     found.push(command(ctx.dll(), hwnd, code)?);
-    ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("一覧のウィンドウが無い"))?.update.replace(area);
+    ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("一覧のウィンドウが無い"))?.update.replace(area);
     change(ctx.dll_mut(), hwnd, |items| items.focused = gained)?;
     run(ctx, found, 0)
 }

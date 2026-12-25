@@ -127,7 +127,7 @@ fn set_title(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd, titl
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
-    if let Some(window) = ctx.dll_mut().windows.get_mut(&handle) {
+    if let Some(window) = ctx.dll_mut().windows.get_mut(handle) {
         window.text = text;
     }
     Ok(Reply::Return(TRUE))
@@ -220,7 +220,7 @@ fn create_title(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd, l
 fn set_text(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd, lparam: u32) -> Result<Reply, End> {
     let thread = ctx.at().thread;
     let reply = set_title(ctx, encoding, handle, lparam)?;
-    let shown = ctx.dll().window(handle.0).is_some_and(|window| window.visible && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
+    let shown = ctx.dll().window(handle.0).is_some_and(|window| window.visible() && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
     // wparam は DrawCaption の旗: 題名の文字 (DC_TEXT) と、活性なら DC_ACTIVE (Windows 実機で 9)。
     let active = ctx.dll().desktop.activation.active() == Some(handle) && !ctx.dll().desktop.activation.behind();
     let flags = DC_TEXT | if active { DC_ACTIVE } else { 0 };
@@ -296,7 +296,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
     let api = encoding.def_proc();
     super::wintext::same_encoding(ctx, api, encoding, hwnd, message.0)?;
     // 呼ばれた時点のウィンドウの値 (面の画素は複製しない)。
-    let Some((atom, erase, frame, client_rect)) = ctx.dll().window(hwnd.0).map(|window| (window.atom, window.erase, window.window, window.client)) else {
+    let Some((atom, erase, frame, client_rect)) = ctx.dll().window(hwnd.0).map(|window| (window.atom, window.erase, window.window, window.client())) else {
         return Ok(Reply::Return(0));
     };
     let handle = hwnd;
@@ -310,7 +310,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         // 長方形を収める (Windows 実機 guest/movewin.golden: WM_WINDOWPOSCHANGING の中で送る)。
         WM_WINDOWPOSCHANGING => window_pos_changing(ctx, handle, lparam.0),
         WM_NCACTIVATE => nc_activate(ctx, handle, wparam.0),
-        WM_NCPAINT if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible && super::menu::init::has_row(ctx.dll(), window)) => nc_paint_menu(ctx, api, handle, wparam.0),
+        WM_NCPAINT if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible() && super::menu::init::has_row(ctx.dll(), window)) => nc_paint_menu(ctx, api, handle, wparam.0),
         WM_ACTIVATE if wparam.0 & 0xFFFF != 0 => {
             if ctx.dll().desktop.activation.active() != Some(handle) {
                 return Err(unsupported(api, User32Case::ActivateInactiveWindow));
@@ -326,7 +326,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         // BeginPaint と EndPaint と同じ: 枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
         WM_PAINT => {
             let mut steps = Vec::new();
-            let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("描くウィンドウが無い"))?;
+            let window = ctx.dll_mut().windows.get_mut(handle).ok_or(state("描くウィンドウが無い"))?;
             if window.border.painted() {
                 let update = window.update.clone();
                 let region = super::exposure::frame_region(ctx, handle, &update)?;
@@ -545,7 +545,7 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wpa
     // 題名の欄のあるウィンドウの wParam 0 の既定の処理は、初めに最後のエラーを 0 にする (Windows 実機 guest/createerr.golden の
     // second・menuicon.golden の w2〜w5: スレッドに他のウィンドウがあるときの作成)。
     // その前に WM_NCCREATE の中の SetMenu が枠を変えていれば変えない (guest/vclform.golden)。
-    let first = ctx.dll_mut().windows.get_mut(&hwnd).is_some_and(|window| window.border.prepare());
+    let first = ctx.dll_mut().windows.get_mut(hwnd).is_some_and(|window| window.border.prepare());
     if first && wparam == 0 && captioned {
         ctx.set_last_error(WinError::SUCCESS)?;
     }

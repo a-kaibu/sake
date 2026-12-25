@@ -123,7 +123,7 @@ pub(super) fn change_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (devmode, f
         Err(reply) => return Ok(reply),
     };
     let asked = Asked { size: sizes & 0xFFFF, fields, bits, place: (width, height), flags: display, frequency };
-    let (width, height) = ctx.dll().desktop.screen.size();
+    let (width, height) = ctx.dll().desktop.screen().size();
     let now = (width.cast_unsigned(), height.cast_unsigned());
     let there = available(asked, now).map_err(|case| unsupported(API, case))?;
     let result = if there { SUCCESSFUL } else { BAD_MODE };

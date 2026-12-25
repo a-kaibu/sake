@@ -223,7 +223,7 @@ fn asked(items: &Items, message: u32, wparam: u32, lparam: u32) -> Option<u32> {
 /// - 変える: user
 /// - 失敗: 何も変えない
 fn change<F: FnOnce(&mut Items)>(user: &mut User, hwnd: Hwnd, change: F) -> Result<(), End> {
-    let window = user.windows.get_mut(&hwnd).ok_or(state("一覧のウィンドウが無い"))?;
+    let window = user.windows.get_mut(hwnd).ok_or(state("一覧のウィンドウが無い"))?;
     let Role::Derived(derived) = &mut window.role else { return Err(state("一覧の状態が無い")) };
     let Derived::ListBox(items) = derived.as_mut() else { return Err(state("一覧でないコントロール")) };
     change(items);
@@ -283,7 +283,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [message, wparam,
         }
         LB_GETITEMRECT => {
             let (top, bottom) = list.span(wparam).ok_or_else(unmeasured)?;
-            let right = ctx.dll().window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?.client.size().0.cast_signed();
+            let right = ctx.dll().window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?.client().size().0.cast_signed();
             write(ctx, lparam, &super::super::Rect { left: 0, top, right, bottom }.bytes(), 1)
         }
         LB_SETCURSEL if lparam == 0 => draw::select(ctx, hwnd, wparam),
@@ -339,7 +339,7 @@ fn write(ctx: &mut Ctx<'_, '_, User>, to: u32, bytes: &[u8], value: u32) -> Resu
 /// - 拒む: 一覧でないウィンドウは内部の不変条件の違反、31 ビットに収まらない高さは `End`
 /// - 後: 高さの和がクライアントの高さ以下なら真 @test(sake::wizard wizlist_matches_japanese_windows)
 fn fits(user: &User, hwnd: Hwnd) -> Result<bool, End> {
-    let room = user.window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?.client.size().1;
+    let room = user.window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?.client().size().1;
     Ok(tall(&items(user, hwnd)?.entries).ok_or_else(unmeasured)?.cast_unsigned() <= room)
 }
 

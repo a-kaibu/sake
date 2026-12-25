@@ -13,7 +13,7 @@ use sake::win::kernel32::vm::Origin;
 use sake::win::state;
 use sake::win::user32::desktop::desktop_rect;
 use sake::win::args::Hwnd;
-use sake::win::user32::{Rect, paint, place};
+use sake::win::user32::{Rect, place};
 
 use super::Dxgi;
 
@@ -24,7 +24,7 @@ use super::Dxgi;
 ///
 /// 篩型で絞らない: 状態の値を返すだけ
 pub(super) const fn screen(ctx: &Ctx<'_, '_, Dxgi>) -> Rect {
-    desktop_rect(ctx.view().shared.user32.desktop.screen)
+    desktop_rect(ctx.view().shared.gdi32.windows.screen())
 }
 
 /// 写像できる資源の中身を置く `len` バイトの領域 (中身は 0) をゲストのメモリに確保する (kernel32 の仮想メモリ)。
@@ -110,11 +110,11 @@ pub(super) enum WindowFace {
 /// - 失敗: 何も変えない
 pub(super) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowFace> {
     let window = ctx.view().shared.user32.window(hwnd.0)?;
-    let (width, height) = window.client.size();
-    Some(if window.visible { WindowFace::Shown([width, height]) } else { WindowFace::Hidden([width, height]) })
+    let (width, height) = window.client().size();
+    Some(if window.visible() { WindowFace::Shown([width, height]) } else { WindowFace::Hidden([width, height]) })
 }
 
-/// ウィンドウ `hwnd` の中を画素 `pixels` (青・緑・赤・0) にしてホストへ見せる (user32 の描画)。
+/// ウィンドウ `hwnd` の中を画素 `pixels` (青・緑・赤・0) にしてホストへ見せる (gdi32 の面の表)。
 ///
 /// # 契約
 /// - 前: `pixels` はウィンドウの中の画素の数だけある @caller
@@ -127,7 +127,7 @@ pub(super) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowF
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Hwnd, Vec<u8>) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, Dxgi>, hwnd: Hwnd, pixels: Vec<u8>) -> Result<(), End> {
     let (win, env) = ctx.whole();
-    paint::draw_over(&mut win.shared.user32, env, hwnd, |surface| {
+    win.shared.gdi32.windows.draw_over(env, hwnd, |surface| {
         *surface = pixels;
         Ok(())
     })

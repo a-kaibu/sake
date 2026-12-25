@@ -1,7 +1,5 @@
 //! SetWindowLongA・SetWindowLongW の様式 (GWL_STYLE) と拡張様式 (GWL_EXSTYLE) の書き換え。
 
-use sake_save::Save;
-use std::collections::BTreeMap;
 
 use super::{WS_EX_TOPMOST, offscreen};
 use crate::end::End;
@@ -25,72 +23,6 @@ use crate::win::user32::desktop::desktop_rect;
 /// 篩型で絞らない: 様式はどの値でも (ビットを足すだけ)
 pub(in crate::win::user32) const fn kept_style(value: u32, child: bool) -> u32 {
     if child { value } else { value | WS_CLIPSIBLINGS }
-}
-
-/// 様式の書き換えで隠した (WS_VISIBLE だけを外した) ウィンドウの、前に得た DC の描ける範囲。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-enum DcRange {
-    /// 見えていたときのまま。
-    #[save(1)]
-    Kept,
-    /// 隠した後に置き直すか GetDC を呼び、空になった。
-    #[save(2)]
-    Empty,
-}
-
-/// 様式の書き換えで隠したウィンドウの表。ShowWindow や SetWindowPos で隠すのと違い、Windows は前に得た DC の描ける範囲を
-/// 隠した時には作り直さない (Windows 実機 guest/restyle.golden の draw)。
-#[derive(Debug, Default, Save)]
-#[save(transparent)]
-pub(in crate::win) struct StyleHidden(BTreeMap<Hwnd, DcRange>);
-
-impl StyleHidden {
-    /// 様式の書き換えで `hwnd` を隠した。
-    ///
-    /// # 契約
-    /// - 後: `hwnd` は隠れていて、前に得た DC でまだ描ける @test(sake::guests restyle::the_default_host_matches_windows)
-    /// - 変える: self
-    pub(in crate::win::user32) fn hide(&mut self, hwnd: Hwnd) {
-        self.0.insert(hwnd, DcRange::Kept);
-    }
-
-    /// `hwnd` を見せたか、別の仕方で隠したか、壊した。
-    ///
-    /// # 契約
-    /// - 後: `hwnd` は表に無い @test(sake::guests restyle::the_default_host_matches_windows)
-    /// - 変える: self
-    pub(in crate::win::user32) fn forget(&mut self, hwnd: Hwnd) {
-        self.0.remove(&hwnd);
-    }
-
-    /// `hwnd` の DC の描ける範囲を作り直した。
-    ///
-    /// # 契約
-    /// - 後: 隠れているかは変わらず、前に得た DC で描けない @test(sake::guests restyle::the_default_host_matches_windows)
-    /// - 変える: self
-    pub(in crate::win::user32) fn settle(&mut self, hwnd: Hwnd) {
-        if let Some(range) = self.0.get_mut(&hwnd) {
-            *range = DcRange::Empty;
-        }
-    }
-
-    /// 隠れていても、前に得た DC で描けるか。
-    ///
-    /// # 契約
-    /// - 後: 隠した後に描ける範囲を作り直していなければ真 @test(sake::guests restyle::the_default_host_matches_windows)
-    #[must_use]
-    pub(in crate::win) fn drawable(&self, hwnd: Hwnd) -> bool {
-        self.0.get(&hwnd) == Some(&DcRange::Kept)
-    }
-
-    /// 様式の書き換えで隠れているか。
-    ///
-    /// # 契約
-    /// - 後: 表にあれば真 @test(sake::guests restyle::the_default_host_matches_windows)
-    #[must_use]
-    pub(in crate::win::user32) fn hidden(&self, hwnd: Hwnd) -> bool {
-        self.0.contains_key(&hwnd)
-    }
 }
 
 /// GWL_STYLE の書き換えのうち、様式のビットの他に起きること。
@@ -145,10 +77,10 @@ pub(in crate::win::user32) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'stat
     let window = ctx.dll().window(hwnd.0).ok_or(state("様式を書くウィンドウが無い"))?;
     let old = window.style;
     let kept = kept_style(value, old & WS_CHILD != 0);
-    let change = if offscreen::revealable(desktop_rect(ctx.dll().desktop.screen), window, kept) {
+    let change = if offscreen::revealable(desktop_rect(ctx.dll().desktop.screen()), window, kept) {
         Effect::Reveal(hwnd)
     } else {
-        match style_rewrite_case(old, kept, window.visible, window.menu.is_some(), !window.children.is_empty()).map_err(|case| unsupported(api, case))? {
+        match style_rewrite_case(old, kept, window.visible(), window.menu.is_some(), !window.children.is_empty()).map_err(|case| unsupported(api, case))? {
             StyleRewrite::Bits => Effect::Style { hwnd, value: kept },
             StyleRewrite::Hide => Effect::HideByStyle(hwnd),
         }

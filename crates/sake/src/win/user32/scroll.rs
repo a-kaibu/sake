@@ -424,7 +424,7 @@ pub fn place_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar, i
     let given = Range { min: min.cast_signed(), max: max.cast_signed(), page, pos: pos.cast_signed() };
     let window = ctx.dll().window(hwnd).ok_or(crate::win::state("範囲を置くウィンドウが無い"))?;
     let creating = window.life == super::Life::Creating && window.border == super::Border::Raw;
-    if creating || !super::frame::captioned(window.style) && window.style & WS_CHILD != 0 && !window.visible {
+    if creating || !super::frame::captioned(window.style) && window.style & WS_CHILD != 0 && !window.visible() {
         return quiet_range(ctx, api, Hwnd(hwnd), side, (mask, given), creating);
     }
     if !super::frame::captioned(window.style) {
@@ -470,7 +470,7 @@ fn framed_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, si
     if (!redraw || row) && !window.icons.asked() || mask != SIF_ALL && super::frame::modal_window(window.style & !(WS_HSCROLL | WS_VSCROLL), window.ex_style) {
         return Err(unsupported(api, User32Case::ScrollOtherCall));
     }
-    let (scroll, style, seen) = (remembered(window), window.style, window.visible);
+    let (scroll, style, seen) = (remembered(window), window.style, window.visible());
     if seen && (mask != SIF_ALL || super::frame::modal_window(style, window.ex_style)) {
         return Err(unsupported(api, User32Case::VisibleWindow));
     }
@@ -552,7 +552,7 @@ pub(super) fn hold(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, vertical: Extent, ho
     if let Some(horizontal) = horizontal {
         ranges = ranges.with(Side::Horizontal, range(horizontal)?);
     }
-    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(crate::win::state("範囲を置く欄が無い"))?;
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(crate::win::state("範囲を置く欄が無い"))?;
     window.scroll = Some(Box::new(Scroll { memory: Memory::Held(ranges), trail: Trail::Disabled }));
     Ok(())
 }
@@ -582,7 +582,7 @@ pub(super) fn held(window: &Window) -> Option<Extent> {
 /// 篩型で絞らない: 様式はどのビットでも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Scroll, u32) -> Result<(), End>)]
 fn remember(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, scroll: Scroll, style: u32) -> Result<(), End> {
-    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(crate::win::state("範囲を置くウィンドウが無い"))?;
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(crate::win::state("範囲を置くウィンドウが無い"))?;
     window.scroll = Some(Box::new(scroll));
     window.style = style;
     Ok(())

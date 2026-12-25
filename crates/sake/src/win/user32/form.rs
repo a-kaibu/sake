@@ -69,18 +69,18 @@ const fn owned_case(style: u32, pending: bool, others: bool) -> Result<(), User3
 pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd) -> Result<Reply, End> {
     const API: &str = "ShowWindow";
     let thread = ctx.thread();
-    let beside = ctx.dll().window(owner.0).ok_or(state("持ち主が無い"))?.visible;
-    let others = beside && ctx.dll().windows.iter().any(|(other, entry)| *other != form && *other != owner && entry.visible && family::listed(entry.family));
+    let beside = ctx.dll().window(owner.0).ok_or(state("持ち主が無い"))?.visible();
+    let others = beside && ctx.dll().windows.iter().any(|(other, entry)| *other != form && *other != owner && entry.visible() && family::listed(entry.family));
     if !ctx.dll().desktop.activation.focused() {
         return Err(unsupported(API, User32Case::ShowFramedForegroundElsewhere));
     }
     let active = super::group::active_root(ctx, form).map_err(|case| unsupported(API, case))?;
     let child = if active.is_none() { shown_child(ctx.dll(), form).map_err(|case| unsupported(API, case))? } else { None };
     let row = ctx.dll().window(form.0).is_some_and(|window| super::menu::init::has_row(ctx.dll(), window));
-    let window = ctx.dll_mut().windows.get_mut(&form).ok_or(state("見せるウィンドウが無い"))?;
+    let window = ctx.dll_mut().windows.get_mut(form).ok_or(state("見せるウィンドウが無い"))?;
     owned_case(window.style, window.size_pending, others).map_err(|case| unsupported(API, case))?;
     window.size_pending = false;
-    let client = window.client;
+    let client = window.client();
     let (width, height) = client.size();
     let values = |hwnd, message, wparam, lparam| Step::Send(Send::values(hwnd, message, wparam, lparam));
     let mut steps = vec![values(form, WM_SHOWWINDOW, 1, 0)];
@@ -167,7 +167,7 @@ fn shown_child(user: &User, form: Hwnd) -> Result<Option<Hwnd>, User32Case> {
     let Some(window) = user.windows.get(&form) else { return Ok(None) };
     let (mut shown, mut guest) = (0_usize, None);
     for child in &window.children {
-        let Some(state) = user.windows.get(child).filter(|state| state.visible) else { continue };
+        let Some(state) = user.windows.get(child).filter(|state| state.visible()) else { continue };
         shown = shown.saturating_add(1);
         if state.role == Role::Guest && guest.is_none() {
             guest = Some((*child, state.children.is_empty()));
@@ -212,8 +212,8 @@ const fn raise_case(active: bool, beside: bool, others: bool) -> bool {
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, [i32; 4]) -> Result<Reply, End>)]
 pub(super) fn raise(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd, given: [i32; 4]) -> Result<Reply, End> {
     let user = ctx.dll();
-    let beside = user.window(owner.0).ok_or(state("持ち主が無い"))?.visible;
-    let others = user.windows.iter().any(|(other, entry)| *other != form && *other != owner && entry.visible && family::listed(entry.family));
+    let beside = user.window(owner.0).ok_or(state("持ち主が無い"))?.visible();
+    let others = user.windows.iter().any(|(other, entry)| *other != form && *other != owner && entry.visible() && family::listed(entry.family));
     if !raise_case(user.desktop.activation.focused() && user.desktop.activation.active() == Some(form), beside, others) {
         return Err(unsupported("SetWindowPos", User32Case::OtherZOrder));
     }

@@ -12,12 +12,26 @@ use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::colorref::ColorRef;
 use crate::win::gdi32::regions::{Mode, combine_scanline};
 use crate::win::gdi32::surface::{Area, Region};
+use crate::win::gdi32::windowed::WindowSurfaces;
+use crate::win::Env;
 use crate::win::abi::{self, Guest};
 use crate::win::kernel32::global;
 use crate::win::kernel32::manifest::{self, CommonControls};
 use crate::win::ole32::flow;
 
 use super::{Hwnd, User};
+
+/// ウィンドウの表と、gdi32 の面の表と、メモリの入口を同時に借りる。
+pub(super) const fn surfaces<'c, 'e>(ctx: &'c mut Ctx<'_, 'e, User>) -> (&'c mut User, &'c mut WindowSurfaces, &'c mut Env<'e>) {
+    let (win, env) = ctx.whole();
+    (&mut win.shared.user32, &mut win.shared.gdi32.windows, env)
+}
+
+/// ウィンドウ `hwnd` の描いた面をホストへ見せる ([`WindowSurfaces::present`])。
+pub(super) fn present(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
+    let (_, surfaces, env) = self::surfaces(ctx);
+    surfaces.present(env, hwnd);
+}
 
 /// ウィンドウ `hwnd` の DC の描ける範囲: `system` (`None` ならクライアントの全体) を [`uncovered`] で狭める。狭める物が無ければ
 /// `system` のまま (`None` ならそのときどきのクライアントの全体)。
@@ -28,11 +42,11 @@ use super::{Hwnd, User};
 /// - 後: 子か、見える子のある WS_CLIPCHILDREN のウィンドウなら [`uncovered`]、他は `system` @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests formshow::the_default_host_matches_windows)
 fn drawable(user: &User, hwnd: Hwnd, system: Option<Region>) -> Option<Region> {
     let Some(window) = user.window(hwnd.0) else { return system };
-    let clipped = window.style & super::frame::WS_CLIPCHILDREN != 0 && window.children.iter().any(|child| user.window(child.0).is_some_and(|child| child.visible));
+    let clipped = window.style & super::frame::WS_CLIPCHILDREN != 0 && window.children.iter().any(|child| user.window(child.0).is_some_and(super::Window::visible));
     if system.is_none() && !clipped && user.child_area(hwnd).is_none() {
         return None;
     }
-    let (width, height) = window.client.size();
+    let (width, height) = window.client().size();
     let whole = || Region::rect(Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) });
     Some(uncovered(user, hwnd, system.unwrap_or_else(whole)))
 }
@@ -48,8 +62,8 @@ pub(super) fn uncovered(user: &User, hwnd: Hwnd, region: Region) -> Region {
         None => region,
     };
     let Some(window) = user.window(hwnd.0).filter(|window| window.style & super::frame::WS_CLIPCHILDREN != 0) else { return left };
-    let (x, y) = (i64::from(window.client.left), i64::from(window.client.top));
-    for child in window.children.iter().filter_map(|child| user.window(child.0)).filter(|child| child.visible) {
+    let (x, y) = (i64::from(window.client().left), i64::from(window.client().top));
+    for child in window.children.iter().filter_map(|child| user.window(child.0)).filter(|child| child.visible()) {
         let covered = Region::rect(super::grow::area(child.window)).offset(x.wrapping_neg(), y.wrapping_neg());
         left = combine_scanline(left.areas(), covered.areas(), Mode::Diff);
     }
@@ -83,20 +97,20 @@ pub(super) fn frame_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, whole: Area) -> 
     let outer = user.window(parent.0).ok_or(crate::win::state("枠を描く子の親が無い"))?;
     let placed = |rect: super::Rect| {
         let (width, height) = rect.size();
-        let left = i64::from(rect.left).saturating_sub(i64::from(outer.client.left));
-        let top = i64::from(rect.top).saturating_sub(i64::from(outer.client.top));
+        let left = i64::from(rect.left).saturating_sub(i64::from(outer.client().left));
+        let top = i64::from(rect.top).saturating_sub(i64::from(outer.client().top));
         Area::at(left, top, i64::from(width), i64::from(height))
     };
     for child in outer.children.iter().filter(|child| **child != hwnd) {
-        if user.window(child.0).is_some_and(|child| child.visible && !placed(child.window).intersect(whole).is_empty()) {
+        if user.window(child.0).is_some_and(|child| child.visible() && !placed(child.window).intersect(whole).is_empty()) {
             return Err(crate::win::api::unsupported("WM_NCPAINT", crate::win::cases::User32Case::UnmeasuredControlFace));
         }
     }
     let seen = match user.child_area(parent) {
         Some(area) => area,
-        None => placed(outer.client),
+        None => placed(outer.client()),
     };
-    let system = Region::rect(whole.intersect(seen)).without(placed(window.client));
+    let system = Region::rect(whole.intersect(seen)).without(placed(window.client()));
     let (win, _) = ctx.whole();
     win.shared.gdi32.window_dc(parent, Some(system)).ok_or(End::Limit(kome::Resource::Objects))
 }

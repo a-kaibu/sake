@@ -46,6 +46,7 @@ pub mod text;
 pub(in crate::win) mod look;
 mod needs;
 pub mod sprite;
+pub mod windowed;
 
 pub(crate) use self::draw::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 pub use self::draw::draw_bitmap;
@@ -482,6 +483,9 @@ pub struct Gdi {
     /// 書体の列挙が一覧に出す書体。
     #[save(16)]
     pub font_list: crate::run::FontList,
+    /// ウィンドウの面。
+    #[save(17)]
+    pub windows: windowed::WindowSurfaces,
 }
 
 impl Default for Gdi {
@@ -491,7 +495,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: crate::run::FontList::default() }
+        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: crate::run::FontList::default(), windows: windowed::WindowSurfaces::new(crate::run::Screen::default()) }
     }
 }
 

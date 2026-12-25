@@ -35,7 +35,7 @@ pub(super) fn reframe_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, request: Re
         return Err(unsupported(API, User32Case::VisibleWindow));
     }
     crate::win::user32::reshape::reshape_case(ctx.dll(), hwnd, window).map_err(|case| unsupported(API, case))?;
-    let (rect, client) = (window.window, window.client);
+    let (rect, client) = (window.window, window.client());
     ctx.dll_mut().placing.insert(hwnd, rect);
     let Reframe { requested, after, calc, placed, .. } = request.shown();
     let steps = vec![
@@ -57,7 +57,7 @@ pub(super) fn reframe_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, request: Re
 ///
 /// 篩型で絞らない: 長方形はどの値でも (比べるだけ)
 pub(in crate::win::user32) fn same_client(user: &User, hwnd: Hwnd, client: Rect) -> Result<(), End> {
-    if user.window(hwnd.0).is_some_and(|window| window.client != client) {
+    if user.window(hwnd.0).is_some_and(|window| window.client() != client) {
         return Err(unsupported("SetWindowPos", User32Case::ReframeShownClient));
     }
     Ok(())

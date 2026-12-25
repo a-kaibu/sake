@@ -5,7 +5,7 @@ use super::run;
 /// 一切れの中のどの画素も、子の (x, y) と親の (offset + (x, y)) が両方の面の中の同じ点で、一切れの外の子の画素は親の面の外。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_shared_run() {
+fn gdi_shared_run() {
     let side = || i64::from(kani::any::<u8>() & 0x0F);
     let (size, root_size) = ((side(), side()), (side(), side()));
     let place = || i64::from(kani::any::<i8>() >> 2);

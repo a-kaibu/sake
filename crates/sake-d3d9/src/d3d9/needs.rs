@@ -44,7 +44,7 @@ pub(super) fn drop_surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, lent: &Lent) {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn client_size(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<(u32, u32)> {
-    Some(ctx.view().shared.user32.window(hwnd)?.client.size())
+    Some(ctx.view().shared.user32.window(hwnd)?.client().size())
 }
 
 /// ウィンドウ `hwnd` が見えているか。無ければ `None`。
@@ -56,7 +56,7 @@ pub(super) fn client_size(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<(u32, u3
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn visible(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<bool> {
-    Some(ctx.view().shared.user32.window(hwnd)?.visible)
+    Some(ctx.view().shared.user32.window(hwnd)?.visible())
 }
 
 /// 見えているウィンドウ `hwnd` のクライアント領域を `drawing` にしてホストへ見せる。
@@ -72,8 +72,8 @@ pub(super) fn visible(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<bool> {
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Drawing) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D3d9>, hwnd: u32, drawing: Drawing) -> Result<(), End> {
     let (win, env) = ctx.whole();
-    win.shared.user32.hang(Hwnd(hwnd), drawing).ok_or(state("面を写すウィンドウが無い"))?;
-    sake::win::user32::paint::present(&mut win.shared.user32, env, Hwnd(hwnd));
+    win.shared.gdi32.windows.hang(Hwnd(hwnd), drawing).ok_or(state("面を写すウィンドウが無い"))?;
+    win.shared.gdi32.windows.present(env, Hwnd(hwnd));
     Ok(())
 }
 

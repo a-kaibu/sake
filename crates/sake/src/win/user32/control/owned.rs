@@ -26,7 +26,7 @@ pub(in crate::win::user32) const fn edits_text(role: &Role) -> bool {
 impl User {
     /// ウィンドウ `hwnd` のコントロールの変えられる状態。
     pub(in crate::win::user32) fn control_mut(&mut self, hwnd: Hwnd) -> Option<&mut Control> {
-        match self.windows.get_mut(&hwnd).map(|window| &mut window.role) {
+        match self.windows.get_mut(hwnd).map(|window| &mut window.role) {
             Some(Role::Control(control)) => Some(control),
             Some(Role::Guest | Role::Derived(_) | Role::Dialog(_) | Role::Screen) | None => None,
         }

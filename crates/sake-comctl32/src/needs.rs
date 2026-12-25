@@ -169,7 +169,7 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Comctl32>, start: u32) -> bool {
 pub(super) fn subclass(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Option<u32>, End> {
     let gate = ctx.entry_address(sake::win::api::Dll::Comctl32, "FlatProc")?;
     let (win, _) = ctx.whole();
-    Ok(win.shared.user32.windows.get_mut(&hwnd).map(|window| core::mem::replace(&mut window.proc_addr, gate)))
+    Ok(win.shared.user32.windows.get_mut(hwnd).map(|window| core::mem::replace(&mut window.proc_addr, gate)))
 }
 
 /// user32 の無いウィンドウ `hwnd` の最後のエラー ([`sake::win::user32::imewnd::absent`])。

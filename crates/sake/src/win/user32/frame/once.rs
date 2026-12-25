@@ -247,7 +247,7 @@ pub(super) fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (Index,)
     let Some(metric) = MEASURED_METRICS.get(found).copied().filter(|metric| metric.first <= index) else {
         return Err(unsupported(API, User32Case::IndexOutsideMeasured));
     };
-    let value = on_screen(ctx.dll().desktop.screen, index, super::era(API, ctx.core())?.metric(index, metric.value)).cast_unsigned();
+    let value = on_screen(ctx.dll().desktop.screen(), index, super::era(API, ctx.core())?.metric(index, metric.value)).cast_unsigned();
     let (called, sized) = metric_preparation(ctx.dll().local.metrics, index, role(index))?;
     let error = match (called || sized, metric.error) {
         (true, None | Some(WinError::SUCCESS)) => Some(WinError::SUCCESS),

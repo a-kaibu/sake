@@ -131,14 +131,14 @@ pub(super) fn line_steps(user: &User, edit: Hwnd) -> Result<Vec<Step>, End> {
 /// - 失敗: 変えうる ctx — 縁を描いた後で止まる
 pub(in crate::win::user32) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     let Some(window) = ctx.dll().window(hwnd.0) else { return Ok(()) };
-    let (rect, size, smooth) = (window.window, window.client.size(), window.style & PBS_SMOOTH != 0);
+    let (rect, size, smooth) = (window.window, window.client().size(), window.style & PBS_SMOOTH != 0);
     let kind = control(ctx.dll(), hwnd)?.1.kind.clone();
     if matches!(kind, Kind::Progress { .. }) && !smooth {
         return Err(unsupported(API, User32Case::UnmeasuredControlFace));
     }
     let edges = if matches!(kind, Kind::RichEdit { .. }) { look::rich_frame } else { look::static_edge };
     let parent = ctx.dll().parent_of(hwnd).ok_or(state("描くコントロールの親が無い"))?;
-    let client = ctx.dll().window(parent.0).ok_or(state("コントロールの親が無い"))?.client;
+    let client = ctx.dll().window(parent.0).ok_or(state("コントロールの親が無い"))?.client();
     let whole = Region::rect(seq::window_bounds(ctx, parent)?);
     let dc = needs::window_dc(ctx, parent, Some(whole))?;
     needs::draw_look(ctx, dc, &edges(super::super::uncover::local(rect, (client.left, client.top))))?;
@@ -157,8 +157,7 @@ pub(in crate::win::user32) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> 
         }
         Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } => {}
     }
-    let (user, _, env) = ctx.parts();
-    super::super::paint::present(user, env, hwnd);
+    super::super::needs::present(ctx, hwnd);
     Ok(())
 }
 
@@ -213,7 +212,7 @@ pub(in crate::win::user32) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd
         Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => state.font,
     };
     let system = if update { Region::clone(&window.update) } else { whole };
-    if update && let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
+    if update && let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
         window.erase = false;
     }
     let dc = needs::window_dc(ctx, hwnd, Some(system))?;
@@ -292,7 +291,7 @@ pub(in crate::win::user32) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part
     let (kind, pressed, font, words, style) = (control.kind.clone(), control.pressed, control.font, window.text.clone(), window.style);
     let units = words.units().len();
     let words = crate::win::kernel32::codepage::ansi(words.units(), ctx.core().code_page).ok_or(unsupported(API, User32Case::ControlTextMarks))?;
-    let (width, height) = window.client.size();
+    let (width, height) = window.client().size();
     let focused = ctx.dll().queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
     let refuse = |case| unsupported(API, case);
     let (message, _) = asks(&kind, style).map_err(refuse)?;
@@ -363,7 +362,6 @@ pub(in crate::win::user32) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part
         Part::Text => super::caret::light(ctx, hwnd)?,
         Part::Whole | Part::Line => {}
     }
-    let (user, _, env) = ctx.parts();
-    super::super::paint::present(user, env, hwnd);
+    super::super::needs::present(ctx, hwnd);
     Ok(())
 }

@@ -154,7 +154,7 @@ fn reordering(siblings: &[Hwnd], hwnd: Hwnd, slot: Slot) -> Result<Option<Effect
 #[flux_rs::spec(fn(&User, Hwnd, Hwnd, bool) -> Option<bool>)]
 fn bares(user: &User, hwnd: Hwnd, parent: Hwnd, showing: bool) -> Option<bool> {
     let (window, above) = user.window(hwnd.0).zip(user.window(parent.0))?;
-    if above.style & WS_CLIPCHILDREN == 0 || window.visible == showing {
+    if above.style & WS_CLIPCHILDREN == 0 || window.visible() == showing {
         return None;
     }
     if showing {
@@ -171,7 +171,7 @@ fn bares(user: &User, hwnd: Hwnd, parent: Hwnd, showing: bool) -> Option<bool> {
             before = false;
             continue;
         }
-        let Some(other) = user.window(sibling.0).filter(|other| other.visible) else { continue };
+        let Some(other) = user.window(sibling.0).filter(|other| other.visible()) else { continue };
         if before && covers(other.window, window.window) {
             return Some(false);
         }
@@ -223,7 +223,7 @@ pub(in crate::win::user32) fn arrange(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, p
     let window = user.window(hwnd.0).ok_or(state("並べ替える子が無い"))?;
     let Some(asked) = arrangement(after, flags).filter(|_| window.role.guest_class()) else { return Err(refuse(User32Case::ChildWindowPos)) };
     let above = user.window(parent.0).ok_or(state("子の親が無い"))?;
-    let (siblings, client) = (&above.children, above.client);
+    let (siblings, client) = (&above.children, above.client());
     let inside = super::super::family::shown(user, parent);
     let given = [x, y, cx, cy].map(u32::cast_signed);
     let Spot { rect, place } = spot(user, hwnd)?;
@@ -233,7 +233,7 @@ pub(in crate::win::user32) fn arrange(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, p
     let mut bare = false;
     let effect = match asked {
         // 見える親の中でも、隠れた子の並びは親が隠れているときと同じに替わる (Windows 実機 guest/childlate.golden)。
-        Arrangement::Reorder(_) | Arrangement::Raise | Arrangement::Sink if inside && window.visible => return Err(refuse(User32Case::ChildInShownParent)),
+        Arrangement::Reorder(_) | Arrangement::Raise | Arrangement::Sink if inside && window.visible() => return Err(refuse(User32Case::ChildInShownParent)),
         Arrangement::Reorder(slot) => reordering(siblings, hwnd, slot).map_err(refuse)?,
         Arrangement::Raise => {
             steps.push(Step::Send(Send::values(hwnd, WM_CHILDACTIVATE, 0, 0)));
@@ -246,8 +246,8 @@ pub(in crate::win::user32) fn arrange(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, p
             steps.push(Step::Send(Send::values(hwnd, WM_CHILDACTIVATE, 0, 0)));
             None
         }
-        Arrangement::Reveal if window.visible && !inside => None,
-        Arrangement::Reveal if window.visible => return Err(refuse(User32Case::ChildWindowPos)),
+        Arrangement::Reveal if window.visible() && !inside => None,
+        Arrangement::Reveal if window.visible() => return Err(refuse(User32Case::ChildWindowPos)),
         Arrangement::Reveal | Arrangement::Conceal if inside => {
             bare = bares(user, hwnd, parent, asked == Arrangement::Reveal).ok_or(refuse(User32Case::ChildInShownParent))?;
             done = flags | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
@@ -293,7 +293,7 @@ pub(in crate::win::user32) fn place(user: &mut User, hwnd: Hwnd, slot: Slot) -> 
     let Some(Family::Child { parent, .. }) = user.window(hwnd.0).map(|window| window.family) else {
         return Err(state("並べ替える子が無い"));
     };
-    move_to(&mut user.windows.get_mut(&parent).ok_or(state("子の親が無い"))?.children, hwnd, slot);
+    move_to(&mut user.windows.get_mut(parent).ok_or(state("子の親が無い"))?.children, hwnd, slot);
     Ok(())
 }
 

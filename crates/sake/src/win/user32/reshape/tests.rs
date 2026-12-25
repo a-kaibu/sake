@@ -5,7 +5,7 @@ use proptest::prelude::{Strategy, prop_assert_eq, proptest};
 use super::{moved, resized};
 use crate::win::gdi32::surface::{Area, Region};
 use crate::win::user32::Rect;
-use crate::win::user32::shared::tests::rect;
+use crate::win::user32::seat::tests::rect;
 
 /// 試す画面の広さ。
 const SPAN: i32 = 40;

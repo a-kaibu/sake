@@ -422,7 +422,7 @@ pub(super) fn typed(ctx: &mut Ctx<'_, '_, User>, message: Message, msg: u32) -> 
 fn stops(user: &User, dialog: Hwnd, focus: Hwnd) -> Result<(Vec<Hwnd>, Vec<Stop>, usize), End> {
     let children = user.window(dialog.0).ok_or(state("ダイアログが無い"))?.children.clone();
     let at = children.iter().position(|child| *child == focus).ok_or(state("ダイアログの子でないフォーカス"))?;
-    let stops = children.iter().filter_map(|child| user.window(child.0)).map(|window| Stop { style: window.style, open: window.visible && window.style & WS_DISABLED == 0 }).collect();
+    let stops = children.iter().filter_map(|child| user.window(child.0)).map(|window| Stop { style: window.style, open: window.visible() && window.style & WS_DISABLED == 0 }).collect();
     Ok((children, stops, at))
 }
 

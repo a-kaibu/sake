@@ -89,7 +89,7 @@ pub(super) fn owner_of(ctx: &Ctx<'_, '_, User>, owner: u32) -> Result<Option<Hwn
         top = parent;
     }
     let window = ctx.dll().window(top.0).ok_or_else(refused)?;
-    if window.thread != thread || window.visible || window.style & family::WS_DISABLED != 0 {
+    if window.thread != thread || window.visible() || window.style & family::WS_DISABLED != 0 {
         return Err(refused());
     }
     Ok(Some(top))

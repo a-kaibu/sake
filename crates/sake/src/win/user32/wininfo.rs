@@ -97,7 +97,7 @@ fn fields((window, client): (Rect, Rect), (style, ex_style): (u32, u32), (status
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn get_window_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, info): (Hwnd, Va)) -> Result<Reply, End> {
     let fields = if hwnd.0 == desktop::DESKTOP {
-        let screen = desktop::desktop_rect(ctx.dll().desktop.screen);
+        let screen = desktop::desktop_rect(ctx.dll().desktop.screen());
         fields((screen, screen), (desktop::DESKTOP_STYLE, desktop::DESKTOP_INFO_EX_STYLE), (0, 0), desktop::DESKTOP_ATOM)
     } else {
         let era = super::frame::era("GetWindowInfo", ctx.core())?;
@@ -105,12 +105,12 @@ fn get_window_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, info): (Hwnd, Va)) -> Res
             Ok(window) => window,
             Err(reply) => return Ok(reply),
         };
-        let shown = match (window.visible, window.family) {
+        let shown = match (window.visible(), window.family) {
             (false, _) => 0,
             (true, Family::Child { .. }) => SHOWN,
             (true, Family::Top | Family::Owned { .. }) => SHOWN | COMPOSED,
         };
-        let (rects, atom) = ((window.window, window.client), u32::from(window.atom));
+        let (rects, atom) = ((window.window, window.client()), u32::from(window.atom));
         let (styles, border) = ((window.style, window.ex_style | shown), borders(era, window.style, window.ex_style));
         let status = if ctx.dll().desktop.activation.active() == Some(hwnd) { ACTIVE_CAPTION } else { 0 };
         fields(rects, styles, (status, border), atom)

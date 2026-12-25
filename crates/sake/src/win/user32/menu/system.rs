@@ -111,7 +111,7 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (Hwnd, Bool32)) 
         return Ok(Reply::Return(menu.get()));
     }
     let made = insert_system_menu(&mut ctx.dll_mut().menus).ok_or(End::Limit(kome::Resource::HostMemory))?;
-    if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
+    if let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
         window.system_menu = Some(made.menu);
     }
     Ok(Reply::Return(made.menu.get()))

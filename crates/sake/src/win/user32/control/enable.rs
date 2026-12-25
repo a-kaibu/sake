@@ -29,7 +29,7 @@ pub(super) fn changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, kind: &Kind, enab
     let mut steps = Vec::new();
     if matches!(kind, Kind::ComboBox { .. }) {
         let edit = ctx.dll().window(hwnd.0).and_then(|window| window.children.first().copied()).ok_or(state("コンボボックスの中の Edit が無い"))?;
-        let window = ctx.dll_mut().windows.get_mut(&edit).ok_or(state("コンボボックスの中の Edit が無い"))?;
+        let window = ctx.dll_mut().windows.get_mut(edit).ok_or(state("コンボボックスの中の Edit が無い"))?;
         window.style = family::disabled_style(window.style, !enabled);
         if shown {
             steps.extend([Step::Effect(Effect::Invalidate(hwnd)), Step::Effect(Effect::Invalidate(edit))]);

@@ -118,11 +118,11 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     }
     let window = own_window(ctx, API, hwnd.0)?;
     // 隠れたウィンドウを隠しても何も送らず、前は隠れていたと返す (SDL 1.2 は作った直後に隠す)。
-    if !window.visible && command.0 == SW_HIDE {
+    if !window.visible() && command.0 == SW_HIDE {
         return Ok(Reply::Return(FALSE));
     }
     if window.role.guest_class() && let crate::win::user32::Family::Child { parent, .. } = window.family {
-        return match (window.visible, command.0) {
+        return match (window.visible(), command.0) {
             (true, SW_SHOW | SW_SHOWNORMAL | SW_SHOWNOACTIVATE | SW_SHOWNA | SW_RESTORE | SW_SHOWDEFAULT) => Ok(Reply::Return(WAS_VISIBLE)),
             (true, SW_HIDE) => crate::win::user32::child::hide(ctx, hwnd, parent),
             (false, SW_SHOW | SW_SHOWNORMAL | SW_SHOWNOACTIVATE | SW_SHOWNA | SW_RESTORE | SW_SHOWDEFAULT) => crate::win::user32::child::show(ctx, hwnd, parent),
@@ -132,15 +132,15 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     if !crate::win::user32::family::listed(window.family) {
         return Err(unsupported(API, User32Case::PlacedChild));
     }
-    let framed = window.window != window.client;
+    let framed = window.window != window.client();
     let again = command.0 == SW_SHOW || command.0 == SW_SHOWDEFAULT && framed && window.menu.is_none();
-    if again && !window.visible && ctx.dll().desktop.activation.active() == Some(hwnd) {
+    if again && !window.visible() && ctx.dll().desktop.activation.active() == Some(hwnd) {
         return show_active(ctx, hwnd);
     }
     if framed {
         return show_framed(ctx, hwnd, command.0);
     }
-    let (visible, rect) = (window.visible, window.window);
+    let (visible, rect) = (window.visible(), window.window);
     match (visible, command.0) {
         (true, SW_SHOW) => return Ok(Reply::Return(WAS_VISIBLE)),
         (false, SW_SHOW | SW_SHOWNORMAL) => {}
@@ -259,7 +259,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     let at = ctx.at();
     const API: &str = "ShowWindow";
     let window = ctx.dll().window(handle.0).ok_or(state("見せるウィンドウが無い"))?;
-    if !window.visible && let crate::win::user32::Family::Owned { owner } = window.family {
+    if !window.visible() && let crate::win::user32::Family::Owned { owner } = window.family {
         match command {
             SW_SHOWNORMAL => return crate::win::user32::form::show(ctx, handle, owner),
             SW_SHOWDEFAULT => {}
@@ -268,10 +268,10 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     }
     let (width, height) = window.window.size();
     let shape = framed_show(window.menu.is_some(), window.size_pending, width == 0 && height == 0);
-    if window.visible && command == SW_SHOWNORMAL && ctx.dll().desktop.activation.focused() && ctx.dll().desktop.activation.active() == Some(handle) {
+    if window.visible() && command == SW_SHOWNORMAL && ctx.dll().desktop.activation.focused() && ctx.dll().desktop.activation.active() == Some(handle) {
         return Ok(Reply::Return(WAS_VISIBLE));
     }
-    let place = match framed_call(window.visible, shape, command).map_err(|case| unsupported(API, case))? {
+    let place = match framed_call(window.visible(), shape, command).map_err(|case| unsupported(API, case))? {
         FramedCall::Already => return Ok(Reply::Return(WAS_VISIBLE)),
         FramedCall::Front => Place::Front,
         FramedCall::Behind => Place::Behind,
@@ -281,9 +281,9 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     }
     let menu_bar = window.menu.is_some();
     let size_pending = window.size_pending;
-    let client = window.client;
+    let client = window.client();
     let (width, height) = client.size();
-    if let Some(window) = ctx.dll_mut().windows.get_mut(&handle) {
+    if let Some(window) = ctx.dll_mut().windows.get_mut(handle) {
         window.size_pending = false;
     }
     let mut steps = if shape == FramedShow::EmptyPopup {

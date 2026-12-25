@@ -62,7 +62,7 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
                 return Err(unsupported(API, User32Case::FocusDetached));
             }
             super::super::msg::queue(ctx.dll_mut(), thread)?.focus = Focus(Some(hwnd));
-            if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
+            if let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
                 window.ime_status_open = false;
             }
             let left = Step::Send(Send::values(current, WM_KILLFOCUS, hwnd.0, 0));
@@ -85,8 +85,8 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
             let queries = &mut ctx.dll_mut().local.class_queries;
             *queries = queries.focus();
             ctx.dll_mut().local.metrics.focused();
-            if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
-                window.ime_status_open = window.visible;
+            if let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
+                window.ime_status_open = window.visible();
             }
             let partner = ctx.dll().desktop.partner_word();
             let context = Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL));

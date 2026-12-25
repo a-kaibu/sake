@@ -39,7 +39,7 @@ const DEFAULT_IME: u32 = 0x0001_0003;
 /// 篩型で絞らない: 大きさはどの値でも (読むだけ)
 #[must_use]
 pub fn client_size(user: &User, target: Hwnd) -> Option<(u32, u32)> {
-    user.window(target.0).map(|window| window.client.size())
+    user.window(target.0).map(|window| window.client().size())
 }
 
 /// `target` のクライアントを覆う映すウィンドウを、スレッド `owner` のウィンドウとして作る。
@@ -50,13 +50,13 @@ pub fn client_size(user: &User, target: Hwnd) -> Option<(u32, u32)> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスを登録した後で番号が尽きる
 pub fn open(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, target: Hwnd) -> Result<Hwnd, End> {
-    let area = ctx.dll().window(target.0).ok_or(state("映す先のウィンドウが無い"))?.client;
+    let area = ctx.dll().window(target.0).ok_or(state("映す先のウィンドウが無い"))?.client();
     let shape = Shape {
         class: SystemClass::Screen, style: STYLE, ex_style: 0, window: area, client: area, text: crate::text::Wide::default(),
         family: Family::Child { parent: target, id: 0 }, role: Role::Screen,
     };
     let hwnd = insert(ctx, 0, shape)?;
-    ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("作ったウィンドウが無い"))?.thread = owner;
+    ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作ったウィンドウが無い"))?.thread = owner;
     Ok(hwnd)
 }
 
@@ -68,15 +68,15 @@ pub fn open(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, target: Hwnd) -> Resul
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を伸ばした後で、親が無いと分かる (内部の不変条件の違反)
 pub fn show(ctx: &mut Ctx<'_, '_, User>, screen: Hwnd, picture: &Rc<Frame>) -> Result<(), End> {
-    let (user, _, env) = ctx.parts();
+    let (user, surfaces, env) = super::needs::surfaces(ctx);
     if user.window(screen.0).is_none() {
         return Err(state("映すウィンドウが無い"));
     }
     if !super::family::shown(user, screen) {
         return Ok(());
     }
-    user.cover(screen, |row, left, pixels| picture.bgrx_row(row, left, pixels)).ok_or(state("映すウィンドウの親が無い"))?;
-    super::paint::present(user, env, screen);
+    surfaces.cover(screen, |row, left, pixels| picture.bgrx_row(row, left, pixels)).ok_or(state("映すウィンドウの親が無い"))?;
+    surfaces.present(env, screen);
     Ok(())
 }
 
@@ -110,7 +110,7 @@ fn standing(ctx: &Ctx<'_, '_, User>, target: Hwnd) -> Result<Standing, End> {
     if !super::family::listed(user.window(parent.0).ok_or(state("子の親が無い"))?.family) {
         return Err(unsupported(API, User32Case::ChildOfChild));
     }
-    Ok(Standing { parent, open: super::family::shown(user, parent), visible: window.visible, spot: child::spot(user, target)? })
+    Ok(Standing { parent, open: super::family::shown(user, parent), visible: window.visible(), spot: child::spot(user, target)? })
 }
 
 /// 映す先の親が見えていることを確かめる。
@@ -200,7 +200,8 @@ pub fn close(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, screen: Hwnd) -> Result<
     }
     let owner = ctx.dll().window(screen.0).ok_or(state("映すウィンドウが無い"))?.thread;
     let owner = ctx.core().threads.get(&owner).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
-    ctx.dll_mut().forget(screen).ok_or(state("映すウィンドウが無い"))?;
+    let (user, surfaces, _) = super::needs::surfaces(ctx);
+    user.forget(surfaces, screen).ok_or(state("映すウィンドウが無い"))?;
     let mut steps = Vec::new();
     if visible {
         steps.extend([Step::Effect(Effect::Uncover { hwnd: target, rect: spot.rect }), child::erase(target)]);

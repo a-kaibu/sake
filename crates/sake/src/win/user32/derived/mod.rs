@@ -259,7 +259,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, base: Base, hwnd: Hwnd, lparam: u32) -> R
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Derived) -> Result<(), End>)]
 fn adopt(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, derived: Derived) -> Result<(), End> {
-    ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("元の手続きのウィンドウが無い"))?.role = Role::Derived(Box::new(derived));
+    ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("元の手続きのウィンドウが無い"))?.role = Role::Derived(Box::new(derived));
     Ok(())
 }
 
@@ -274,7 +274,7 @@ fn adopt(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, derived: Derived) -> Result<()
 /// 篩型で絞らない: ハンドルはどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<(), End>)]
 fn remember_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<(), End> {
-    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("元の手続きのウィンドウが無い"))?;
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("元の手続きのウィンドウが無い"))?;
     let Role::Derived(derived) = &mut window.role else {
         return Err(state("元の手続きの状態が無い"));
     };
@@ -302,7 +302,7 @@ fn set_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, text: u3
         Err(reply) => return Ok(reply),
     };
     let text = super::wintext::title(ctx, &text)?;
-    ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("元の手続きのウィンドウが無い"))?.text = text;
+    ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("元の手続きのウィンドウが無い"))?.text = text;
     if let Some(error) = error {
         ctx.set_last_error(error)?;
     }

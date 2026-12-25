@@ -106,7 +106,7 @@ pub(in crate::win) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wp
     let holder = holder(ctx.dll(), API, hwnd.0)?;
     match message.0 {
         WM_NCCREATE => {
-            if let Some(window) = ctx.dll_mut().windows.get_mut(&holder.hwnd) {
+            if let Some(window) = ctx.dll_mut().windows.get_mut(holder.hwnd) {
                 window.style &= !WS_VSCROLL;
             }
             def_window_proc_a(ctx, (hwnd, message, wparam, lparam))
