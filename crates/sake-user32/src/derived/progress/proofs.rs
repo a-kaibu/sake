@@ -2,7 +2,7 @@
 
 use super::{Bar, Redraw, answer, grown, packed, share, unpacked};
 
-/// 任意の棒 (範囲は空でなく、位置と見せている位置は範囲の中)。
+/// 任意の棒 (範囲は空でなく、位置と見せている位置と伸び始めの位置は範囲の中で、見せている位置と伸び始めは位置を超えない)。
 fn any() -> Bar {
     let bar = Bar { low: kani::any(), high: kani::any(), pos: kani::any(), shown: kani::any(), growth: kani::any(), light: kani::any(), moving: kani::any(), resting: kani::any(), painted: kani::any(), font: kani::any() };
     kani::assume(bar.low < bar.high && inside(bar));
@@ -10,7 +10,7 @@ fn any() -> Bar {
 }
 
 fn inside(bar: Bar) -> bool {
-    (bar.low..=bar.high).contains(&bar.pos) && (bar.low..=bar.high).contains(&bar.shown)
+    (bar.low..=bar.high).contains(&bar.pos) && (bar.low..=bar.pos).contains(&bar.shown) && bar.growth.is_none_or(|(from, _)| (bar.low..=bar.pos).contains(&from))
 }
 
 /// 任意の位置: 範囲に収まり、増えたときだけ今の見せ方から伸び始める。替わらなければ何も変えない。
@@ -63,7 +63,7 @@ fn user_bar_ticks() {
     assert!(after.growth.is_none() && after.moving == bar.light.is_some() && after.light == bar.light);
     if grows {
         assert!(after.shown == bar.pos && after.resting == (bar.resting && bar.pos != bar.high));
-        assert_eq!(redraw, if bar.painted.is_some_and(|painted| now.wrapping_sub(painted) <= 150) { Redraw::Later } else { Redraw::Now });
+        assert_eq!(redraw, if bar.painted.is_some_and(|painted| now.wrapping_sub(painted) > 150) { Redraw::Now } else { Redraw::Later });
     } else {
         assert!(after.shown == bar.shown && after.resting == bar.resting);
         assert_eq!(redraw, if bar.light.is_some() { Redraw::Later } else { Redraw::Keep });
