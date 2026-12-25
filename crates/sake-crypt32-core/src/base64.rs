@@ -24,7 +24,7 @@ const PADDING: u8 = b'=';
 
 /// 62 番目と 63 番目の字の組。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Alphabet {
+pub enum Alphabet {
     /// `+` と `/` (RFC 4648 の 4 節)。
     Standard,
     /// `-` と `_` (同じく 5 節)。
@@ -74,10 +74,11 @@ impl Alphabet {
 /// 飛ばす空白か。
 ///
 /// # 契約
-/// - 後: タブ・LF・CR・空白だけが真 @test(sake::guests cryptdec::the_default_host_matches_windows)
+/// - 後: タブ・LF・CR・空白だけが真
 ///
 /// 篩型で絞らない: 字はどの値でも (比べるだけ)
-pub(super) const fn blank(unit: u8) -> bool {
+#[must_use]
+pub const fn blank(unit: u8) -> bool {
     matches!(unit, b'\t' | b'\n' | b'\r' | b' ')
 }
 
@@ -101,10 +102,11 @@ fn group(bytes: &[u8], alphabet: Alphabet) -> [Option<u8>; 4] {
 /// `data` の文字列。64 字ごとと終わりに `eol` を置く。
 ///
 /// # 契約
-/// - 後: `Alphabet::Standard` は 4 の倍数の字に `=` で揃え、`Alphabet::Url` は揃えない。[`read`] が元の `data` に読み戻す @test(every_length_reads_back) @test(sake::guests cryptenc::the_default_host_matches_windows)
+/// - 後: `Alphabet::Standard` は 4 の倍数の字に `=` で揃え、`Alphabet::Url` は揃えない。[`read`] が元の `data` に読み戻す @test(every_length_reads_back)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-pub(super) fn written(data: &[u8], alphabet: Alphabet, eol: &[u8]) -> Vec<u8> {
+#[must_use]
+pub fn written(data: &[u8], alphabet: Alphabet, eol: &[u8]) -> Vec<u8> {
     let mut text = Vec::with_capacity(data.len().saturating_mul(3) / 2);
     for line in data.chunks(LINE / 4 * 3) {
         for bytes in line.chunks(3) {
@@ -153,7 +155,7 @@ impl Pending {
     /// 半端な組のバイト (1 字と 2 字は 1 バイト、3 字は 2 バイト)。
     ///
     /// # 契約
-    /// - 後: 足りない字を [`LACKING`] として重ねた値の上位のバイト。空の組なら何も足さない @kani(crypt_base64_groups) @test(sake::guests cryptgrid::the_default_host_matches_windows)
+    /// - 後: 足りない字を [`LACKING`] として重ねた値の上位のバイト。空の組なら何も足さない @kani(crypt_base64_groups)
     /// - 変える: bytes
     ///
     /// 篩型で絞らない: 整数を受け取らない
@@ -177,10 +179,11 @@ impl Pending {
 ///
 /// # 契約
 /// - 拒む: 読めなければ `None` (規則はこのファイルの先頭)
-/// - 後: 4 字ずつ 3 バイトの列 @test(every_length_reads_back) @test(sake::guests cryptgrid::the_default_host_matches_windows) @test(sake::guests cryptline::the_default_host_matches_windows)
+/// - 後: 4 字ずつ 3 バイトの列 @test(every_length_reads_back)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-pub(super) fn read(text: &[u8], alphabet: Alphabet, strict: bool) -> Option<Vec<u8>> {
+#[must_use]
+pub fn read(text: &[u8], alphabet: Alphabet, strict: bool) -> Option<Vec<u8>> {
     let mut bytes = Vec::with_capacity(text.len());
     let mut pending = Pending::default();
     let mut rest = text;
@@ -202,7 +205,7 @@ pub(super) fn read(text: &[u8], alphabet: Alphabet, strict: bool) -> Option<Vec<
 /// 標準の字の後の `rest` (知らない字か `=` から始まる) で、文字列を終えて良いか。`count` は半端な組の字の数、`some` は済んだ組が在るか。
 ///
 /// # 契約
-/// - 後: 半端な組は `=` で 4 字に揃っていれば真、組の境では済んだ組が在れば真。`strict` は組の境の後ろの [`SPARE`] 個までの `=` の他の余りと、1 字の組を断る @test(sake::guests cryptgrid::the_default_host_matches_windows) @test(sake::guests cryptline::the_default_host_matches_windows)
+/// - 後: 半端な組は `=` で 4 字に揃っていれば真、組の境では済んだ組が在れば真。`strict` は組の境の後ろの [`SPARE`] 個までの `=` の他の余りと、1 字の組を断る
 ///
 /// 篩型で絞らない: 数はどの値でも (4 から引くだけ)
 fn ends(rest: &[u8], count: u8, some: bool, strict: bool) -> bool {

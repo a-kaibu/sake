@@ -36,6 +36,8 @@ pub(crate) struct Thread {
     pub(crate) account: Account,
     /// 写されてから、実行するファイルを入れ替えたか。
     executed: bool,
+    /// プロセスの始まった時刻 (起動からのナノ秒)。
+    pub(crate) started: u64,
 }
 
 /// `text` を名前の欄に収める。
@@ -76,16 +78,16 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().unwrap_or(&[]);
-        Thread { identity, name: field(last), restartable: None, cleared_at: 0, account: Account::default(), executed: true }
+        Thread { identity, name: field(last), restartable: None, cleared_at: 0, account: Account::default(), executed: true, started: 0 }
     }
 
     /// 実行ファイル `path` に入れ替わる。
     ///
     /// # 契約
-    /// - 後: 使う人と、まだ手放していないメモリの 0 を書く番地は同じで、他は `path` を始めたばかりのスレッド @test(running_programs_match_linux) @test(processes_behave_like_linux)
+    /// - 後: 使う人と始まった時刻と、まだ手放していないメモリの 0 を書く番地は同じで、他は `path` を始めたばかりのスレッド @test(running_programs_match_linux) @test(processes_behave_like_linux)
     /// - 変える: self
     pub(crate) fn execute(&mut self, path: &CStr) {
-        *self = Thread { cleared_at: self.cleared_at, account: self.account, ..Thread::new(path, self.identity) };
+        *self = Thread { cleared_at: self.cleared_at, account: self.account, started: self.started, ..Thread::new(path, self.identity) };
     }
 
     /// 使う人。

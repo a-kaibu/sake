@@ -2,6 +2,7 @@
 //! [`numbers`] が持つ。番地と長さは 64 ビットで受け、構造体の中の `long` の幅は [`Abi`] で決まる。
 
 pub(crate) use self::signal::smallest_stack;
+use sake_files::Told;
 use std::ffi::CStr;
 
 use kome::Instant;
@@ -33,6 +34,7 @@ mod signal;
 mod usage;
 mod sleep;
 mod stat;
+mod volume;
 mod time;
 mod touch;
 mod transfer;
@@ -223,17 +225,19 @@ pub enum Outcome {
     Jobs(JobCall),
     /// 他のプロセスが進んでから、同じ呼び出しを続ける。
     Block(Waits),
-    /// プロセスの引数の並びを読む。
-    Arguments(ArgumentsRead),
+    /// `/proc/<番号>` の、プロセスの様子を書いたファイルを読む。
+    Told(ToldRead),
 }
 
-/// `/proc/<番号>/cmdline` の読み込み。
+/// `/proc/<番号>/cmdline` か `stat` の読み込み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ArgumentsRead {
+pub struct ToldRead {
     /// 読む記述子。
     pub fd: i32,
-    /// 引数の持ち主の番号。
+    /// 様子を読まれるプロセスの番号。
     pub process: u32,
+    /// 読む中身。
+    pub told: Told,
     /// 内容の中の位置。
     pub from: u64,
     /// 書く先。
@@ -563,8 +567,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::WaitPid => return await_child(first32, second, third32, 0).map(Outcome::Await),
             Call::Wait => return await_child(first32, second, third32, fourth).map(Outcome::Await),
             Call::Read => {
-                if let Some(read) = self.arguments_read(first32, second, third) {
-                    return Ok(Outcome::Arguments(read));
+                if let Some(read) = self.told_read(first32, second, third) {
+                    return Ok(Outcome::Told(read));
                 }
                 self.read(first32, &[(second, third)])
             }

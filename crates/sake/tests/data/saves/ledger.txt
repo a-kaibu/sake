@@ -710,21 +710,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 bool,
   5 bool,
 };
-`sake::win::kernel32::heap::Block` = {
-  1 u32,
-  2 u32,
-};
-`sake::win::kernel32::heap::Heap` = {
-  1 list { 1 u32, 2 u32, },
-  2 list { 1 u32, 2 `sake::win::kernel32::heap::Block`, },
-  3 packed u32,
-};
 `sake::win::kernel32::heap::Heaps` = {
-  1 `sake::win::kernel32::heap::Heap`,
+  1 `sake_kernel32_core::memory::heap::Heap`,
   2 list { 1 u32, 2 `sake::win::kernel32::heap::Made`, },
 };
 `sake::win::kernel32::heap::Made` = {
-  1 `sake::win::kernel32::heap::Heap`,
+  1 `sake_kernel32_core::memory::heap::Heap`,
   2 packed u32,
   3 bool,
   4 bool,
@@ -1920,6 +1911,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   13 u32,
   14 list `sake_d3d11_core::layout::Level`,
   15 `sake_dxgi::d3d11::store::Memory`,
+  16? u32,
 };
 `sake_d3d11_core::resource::Shape` = <
   1 {},
@@ -2649,6 +2641,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 array 4 list { 1? { 1 `sake_ddraw_core::devices::DeviceFace`, 2 u32, }, },
   3? array 9 packed u32,
   4? array 120 packed u32,
+  5? packed u32,
+  6? { 1? u32, },
 };
 `sake_ddraw::ddraw::Entries` = <
   1 { 1 list array 4 packed u8, },
@@ -2671,6 +2665,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 { 1 `sake_ddraw::ddraw::Device7`, },
   11 { 1 `sake_ddraw::ddraw::VertexBuffer7`, },
   12 { 1 u32, },
+  13 { 1 `sake_ddraw::ddraw::d3d::view::Viewport`, },
+  14 { 1 `sake_ddraw::ddraw::d3d::matter::Material`, },
+  15 { 1 `sake_ddraw::ddraw::d3d::matter::Light`, },
 >;
 `sake_ddraw::ddraw::Object` = {
   1 u32,
@@ -2731,6 +2728,22 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
 >;
+`sake_ddraw::ddraw::d3d::matter::Light` = {
+  1 `sake_ddraw::ddraw::Owner`,
+  2 packed u32,
+  3 { 1? u32, },
+};
+`sake_ddraw::ddraw::d3d::matter::Material` = {
+  1 `sake_ddraw::ddraw::Owner`,
+  2 array 20 packed u32,
+};
+`sake_ddraw::ddraw::d3d::view::Viewport` = {
+  1 `sake_ddraw::ddraw::Owner`,
+  2 { 1? u32, },
+  3 { 1? `sake_ddraw_core::view::Window`, },
+  4 { 1? u32, },
+  5 packed u32,
+};
 `sake_ddraw::ddraw::desc::wire::Caps2` = {
   1 u32,
   2 u32,
@@ -2822,6 +2835,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 {},
   5 {},
 >;
+`sake_ddraw_core::view::Window` = {
+  1 array 4 packed u32,
+  2 array 6 packed u32,
+};
 `sake_display::comdlg32::Comdlg32` = {
   1 bool,
 };
@@ -4827,6 +4844,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
 >;
+`sake_kernel32_core::memory::heap::Block` = {
+  1 u32,
+  2 u32,
+};
+`sake_kernel32_core::memory::heap::Heap` = {
+  1 list { 1 u32, 2 u32, },
+  2 list { 1 u32, 2 `sake_kernel32_core::memory::heap::Block`, },
+  3 packed u32,
+};
 `sake_kernel32_core::pipe::link::Conduit` = {
   1 usize,
   2 list `sake_kernel32_core::pipe::link::Piece`,

@@ -1,6 +1,6 @@
 //! 資源の説明の確かめ方の性質。受けた資源が守ることと、受ける説明を一か所だけ崩したときの答えを確かめる。
 
-use super::{Refused, USE_SHADER, USE_TARGET, USE_UNORDERED, Unmeasured, buffer, linear, plane, surface_bind, usage_bind, volume};
+use super::{Refused, USE_SHADER, USE_TARGET, USE_UNORDERED, Unmeasured, buffer, linear, plane, surface_bind, usage_bind, volume, plane1, volume1};
 use crate::formats::support;
 use crate::resource::{BIND_SHADER, BIND_TARGET, BIND_UNORDERED, Resource, Shape, Usage};
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
@@ -208,4 +208,22 @@ fn surface_binds_add_up() {
     assert_eq!([0x10, 0x20, 0x400, 0x80, 0x100].map(surface_bind), [BIND_SHADER, BIND_TARGET, BIND_UNORDERED, 0, 0].map(|bind| Some(Ok(bind))));
     assert_eq!([0x40, 0x200].map(surface_bind), [Some(Err(Refused::Bad)); 2]);
     assert_eq!([0x8, 0x800].map(surface_bind), [None; 2]);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(512))]
+
+    #[test]
+    fn a_default_texture_takes_no_layout(layout in any::<u32>(), usage in 0_u32..4) {
+        let (bind, cpu) = match usage {
+            0 | 1 => (BIND_SHADER, 0),
+            2 => (BIND_SHADER, 0x10000),
+            _ => (0, 0x20000),
+        };
+        let flat = plane1([8, 8, 1, 1, 0x1C, 1, 0, usage, bind, cpu, 0, layout]).map(|made| made.layout);
+        let solid = volume1([4, 4, 4, 1, 0x1C, usage, bind, cpu, 0, layout]).map(|made| made.layout);
+        let expected = if usage == 0 && layout != 0 { Err(Refused::Bad) } else { Ok(layout) };
+        prop_assert_eq!(flat, expected);
+        prop_assert_eq!(solid, expected);
+    }
 }

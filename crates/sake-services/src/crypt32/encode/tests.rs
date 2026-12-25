@@ -1,7 +1,7 @@
 //! 書いた文字列が、同じ書式の読み方で元に戻ること。Windows 実機との照合は guest/crypt*.c の縦断試験。
 
 use super::{Form, pieces, style};
-use crate::crypt32::hex::{read_columns, read_plain};
+use sake_crypt32_core::hex::{read_columns, read_plain};
 
 /// 0 でない 70 バイトまでの全ての長さで、行の終わりのある十六進の書式は、同じ書式の読み方で元のバイトに戻る。
 #[test]

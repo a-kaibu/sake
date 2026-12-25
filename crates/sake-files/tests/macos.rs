@@ -10,7 +10,7 @@ mod macos {
     use std::fmt::Write as _;
 
     use proptest::prelude::*;
-    use sake_files::store::{InMemory, Side, Store, StoreError};
+    use sake_files::store::{InMemory, Side, Space, Store, StoreError};
     use sake_files::{Access, Case, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Process, Refusal, Replace, Rules, Shown, Start, Stamp, Stat, Status, Time, Times, Touch, Watched, Whence};
 
     const SUITES: [&str; 5] = [
@@ -593,6 +593,9 @@ mod macos {
         }
         fn next(&self, file: u64, at: u64, side: Side) -> Result<Option<u64>, StoreError> {
             self.inner.next(file, at, side)
+        }
+        fn space(&self) -> Space {
+            self.inner.space()
         }
         fn remove(&mut self, file: u64) -> Result<(), StoreError> {
             self.turn()?.remove(file)
