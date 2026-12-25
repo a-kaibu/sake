@@ -4,7 +4,7 @@
 #include "d2ddevice.h"
 
 /* 塗りを一つ描いて、面の画素を書く。 */
-static void painted(const char *name, void *target, void *texture) {
+static void painted(const char *name, void *target, void *texture, DWORD format) {
     static const DWORD back[4] = {0x3E800000u, HALF, 0x3F400000u, ONE};
     static const DWORD ink[4] = {ONE, HALF, ZERO, HALF};
     static const DWORD rect[4] = {ONE, ONE, FOUR, 0x40200000u};
@@ -14,7 +14,7 @@ static void painted(const char *name, void *target, void *texture) {
     SLOT(CALL1, target, TARGET_CLEAR)(target, (DWORD)back);
     SLOT(CALL2, target, TARGET_FILL_RECTANGLE)(target, (DWORD)rect, (DWORD)brush);
     line(name, end(target));
-    texture_rows(name, texture, 16, 8, BGRA);
+    texture_rows(name, texture, 16, 8, format);
     release_line("  brush.release", brush);
 }
 
@@ -27,6 +27,7 @@ static void straight(void) {
         {3, 0, PREMULTIPLIED, 0, 0, 0, 0}, {1, 0, 0, 0, 0, 0, 0}, {0, 0, 0, MINUS, MINUS, 0, 0}, {0, 0, PREMULTIPLIED, 0, 0, 1, 0},
         {0, 0, 0, 0, 0, 2, 0}, {0, 0, PREMULTIPLIED, 0, 0, 0, 0x9100}, {0, 0, PREMULTIPLIED, 0, 0, 0, 5}, {0, 0, 2, 0, 0, 0, 0},
         {0, 0, PREMULTIPLIED, DOTS96, 0, 0, 0}, {0, 0, PREMULTIPLIED, 0, 0, 4, 0},
+        {0, 28, 0, 0, 0, 0, 0}, {0, 28, PREMULTIPLIED, MINUS, MINUS, 0, 0}, {0, 0, 0, 0, 0, 0, 5}, {0, 0, 0, 0, 0, 4, 0},
     };
     static const DWORD creation[][3] = {{0, 0, 0}, {1, 0, 0}, {0, 0, 1}};
     void *texture = texture_new(16, 8, BGRA, 0, 0x28, 0), *surface = surface_of(texture), *made;
@@ -47,11 +48,11 @@ static void straight(void) {
                 context_state("  state", made);
                 part("  device", made, CONTEXT_GET_DEVICE, NULL);
                 line("  surface.drawable.refs", references(surface));
-                painted("  draw", made, texture);
+                painted("  draw", made, texture, BGRA);
             }
             if (i == 2) {
                 context_state("  state", made);
-                painted("  draw.dots", made, texture);
+                painted("  draw.dots", made, texture, BGRA);
             }
             release_line("  release", made);
         }
@@ -68,7 +69,7 @@ static void straight(void) {
             part("  factory", made, TARGET_GET_FACTORY, factory);
             part("  device", made, CONTEXT_GET_DEVICE, NULL);
             if (i == 0) {
-                painted("  draw", made, texture);
+                painted("  draw", made, texture, BGRA);
             }
             release_line("  release", made);
         }
@@ -97,12 +98,14 @@ static void kinds(void) {
         made_line("target", hr, &made);
         if (hr == 0) {
             structure("  format", made, TARGET_GET_PIXEL_FORMAT, 2);
+            painted("  draw", made, texture, kind[i][0]);
             release_line("  release", made);
         }
         made = UNTOUCHED;
         hr = SLOT(CALL3, factory, FACTORY_CREATE_DXGI_SURFACE_RENDER_TARGET)(factory, (DWORD)surface, (DWORD)ignored, (DWORD)&made);
         made_line("ignored", hr, &made);
         if (hr == 0) {
+            painted("  draw.ignored", made, texture, kind[i][0]);
             release_line("  release", made);
         }
         made = UNTOUCHED;
@@ -111,6 +114,11 @@ static void kinds(void) {
         if (hr == 0) {
             structure("  format", made, TARGET_GET_PIXEL_FORMAT, 2);
             part("  target", made, CONTEXT_GET_TARGET, NULL);
+            line("  surface.refs", references(surface));
+            part("  factory", made, TARGET_GET_FACTORY, factory);
+            part("  device", made, CONTEXT_GET_DEVICE, NULL);
+            begin(made);
+            line("  draw", end(made));
             release_line("  release", made);
         }
         SLOT(CALL0, surface, D3D9_RELEASE)(surface);
