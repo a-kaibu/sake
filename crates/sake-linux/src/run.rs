@@ -21,7 +21,7 @@ use crate::calls::{self, smallest_stack, ToldRead, Interruption, Await, JobCall,
 use crate::disk::Disk;
 use crate::elf::{self, ElfError, Image};
 use crate::groups::{self, Member, Recipient};
-use sake_linux_core::system::{Load, System, Words};
+use sake_linux_core::system::{self, Load, System, Usage, Words};
 use sake_process::space::PAGE_BYTES;
 use sake_linux_core::cmdline;
 use sake_linux_core::stat::{self, Activity, Life, Status};
@@ -199,6 +199,8 @@ struct Processes<M: Machine> {
     ended: Option<End>,
     /// 負荷の平均。
     load: Load,
+    /// 全てのプロセスが CPU を使った時間の和 (終わったものも)。
+    busy: u64,
     steps: u64,
 }
 
@@ -241,7 +243,7 @@ fn load<H: Clock + Control, I: Input, S: Store, M: Machine>(host: &mut H, input:
     let load = Load::new(own.started);
     let task = Task { placed, own, signals: Signals::default(), lease: Lease::Own };
     let tasks = BTreeMap::from([(first, Entry::Ready(task))]);
-    Ok(Processes { spaces, machine, tasks, running: first, used: 0, first, outer: outer(contents.identity), next: first.saturating_add(1), ended: None, load, steps: 0 })
+    Ok(Processes { spaces, machine, tasks, running: first, used: 0, first, outer: outer(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, steps: 0 })
 }
 
 /// 始めのプロセスの親を、グループの判断に現れる一つのプロセスにする。始めのプロセスがグループ (セッション) の長なら、親は別のグループに居る。
@@ -329,6 +331,7 @@ impl<M: Machine> Processes<M> {
         let (stop, steps) = self.machine.turn(&mut task.placed.cpu, &mut memory, task.placed.thread, host, left)?;
         let ran = host.now().nanos().saturating_sub(before);
         task.own.account.own.time = task.own.account.own.time.saturating_add(ran);
+        self.busy = self.busy.saturating_add(ran);
         self.steps = self.steps.saturating_add(steps);
         self.used = self.used.saturating_add(steps);
         match stop {
@@ -442,6 +445,14 @@ impl<M: Machine> Processes<M> {
         // (呼び出しの中でホストの時刻を待つのは、他に進むプロセスの無いときだけ。その前までは、呼んだプロセスも動いていた)
         let (now, active) = (host.now().nanos(), self.active().saturating_add(1));
         self.load.advance(now, active);
+        // (sendfile の写す元が OS の層の作るファイルなら、先に内容を作る)
+        if let Some(source) = calls::sent_from(M::ABI, &request)
+            && let Some((told @ (Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load), at)) = disk.files.told_read(source)
+            && (at == 0 || disk.files.kept(source).is_none())
+            && let Some(text) = self.text(task, disk, told, now)?
+        {
+            disk.files.keep(source, text).map_err(broken)?;
+        }
         let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
         let outcome = match M::own_call(&mut task.placed.cpu, &mut memory, &request) {
             Ok(None) => Service { abi: M::ABI, memory, host, input, disk, thread: &mut task.own, signals: &mut task.signals, resumed, others }.call(&request)?,
@@ -488,7 +499,7 @@ impl<M: Machine> Processes<M> {
                 Err(Refused::Signal(signal)) => End::Unsupported(Unsupported::Stop(signal)),
             },
             calls::Outcome::Told(read) => {
-                let value = self.tell(task, disk, read)?;
+                let value = self.tell(task, disk, read, host.now().nanos())?;
                 return self.answer(task, value);
             }
             calls::Outcome::System(at) => {
@@ -525,24 +536,13 @@ impl<M: Machine> Processes<M> {
     /// - 変える: self, task
     /// - 失敗: 変えうる self, task — 前の部分を書いた後で断る
     fn system<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, uptime: u64, at: u64) -> Result<u64, End> {
-        let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
-        let files = root.blocks.saturating_sub(root.free).saturating_mul(PAGE_BYTES);
-        // (写したプロセスと分け合う所は、番号ごとに一度数える)
-        let mut mappings = BTreeMap::new();
-        let others = self.tasks.values_mut().filter_map(Entry::placed);
-        for placed in others.chain([&mut task.placed]) {
-            for (number, bytes) in (ProcessMemory { space: self.spaces.of(placed.process), layout: &mut placed.layout }).shared_resident()? {
-                let held = mappings.entry(number).or_insert(0_u64);
-                *held = (*held).max(bytes);
-            }
-        }
-        let shared = mappings.values().fold(files, |sum, bytes| sum.saturating_add(*bytes));
+        let usage = self.usage(task, disk)?;
         let system = System {
             uptime,
             loads: self.load.levels(),
-            total: MACHINE_MEMORY,
-            free: MACHINE_MEMORY.saturating_sub(self.spaces.held_bytes()).saturating_sub(files),
-            shared,
+            total: usage.total,
+            free: usage.free,
+            shared: usage.shared,
             processes: len64(self.tasks.len()).saturating_add(1),
         };
         let words = match M::ABI {
@@ -552,6 +552,42 @@ impl<M: Machine> Processes<M> {
         let bytes = system.record(words);
         let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
         Ok(if M::ABI.reaches(at, len64(bytes.len())) && memory.copy_out(at, &bytes)? == bytes.len() { 0 } else { failure(Errno::BadAddress) })
+    }
+
+    /// 主記憶の使い方。主記憶は一つの対応づけの上限と同じ量で、置いている内容と根の木 (tmpfs) の使う量の残りが空いている。
+    fn usage<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>) -> Result<Usage, End> {
+        let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
+        let files = root.blocks.saturating_sub(root.free).saturating_mul(PAGE_BYTES);
+        // (写したプロセスと分け合う所は番号ごとに、vfork で借りたメモリは空間ごとに、一度数える)
+        let mut mappings = BTreeMap::new();
+        let (mut spaces, mut committed) = (Vec::new(), 0_u64);
+        let others = self.tasks.values_mut().filter_map(Entry::placed);
+        for placed in others.chain([&mut task.placed]) {
+            if spaces.contains(&placed.process) {
+                continue;
+            }
+            spaces.push(placed.process);
+            let memory = ProcessMemory { space: self.spaces.of(placed.process), layout: &mut placed.layout };
+            committed = committed.saturating_add(memory.committed());
+            for (number, size, bytes) in memory.shared_resident()? {
+                let held = mappings.entry(number).or_insert((0_u64, 0_u64));
+                *held = (held.0.max(size), held.1.max(bytes));
+            }
+        }
+        let (mut size, mut mapped) = (0_u64, 0_u64);
+        for (each, bytes) in mappings.values() {
+            size = size.saturating_add(*each);
+            mapped = mapped.saturating_add(*bytes);
+        }
+        let held = self.spaces.held_bytes();
+        Ok(Usage {
+            total: MACHINE_MEMORY,
+            free: MACHINE_MEMORY.saturating_sub(held).saturating_sub(files),
+            shared: files.saturating_add(mapped),
+            private: held.saturating_sub(mapped),
+            mapped,
+            committed: committed.saturating_add(size),
+        })
     }
 
     /// グループの判断に要る、全てのプロセス。`task` は表から外れている呼んだプロセス。
@@ -662,25 +698,19 @@ impl<M: Machine> Processes<M> {
     /// - 後: 写した長さ。終わって受け取られていないプロセスの引数の並びは 0 @test(processes_behave_like_linux)
     /// - 変える: self, disk, task
     /// - 失敗: 変えうる self, disk, task — 写した後で止まる
-    fn tell<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, read: ToldRead) -> Result<u64, End> {
-        let ToldRead { fd, process, told, from, at, count } = read;
+    fn tell<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, read: ToldRead, now: u64) -> Result<u64, End> {
+        let ToldRead { fd, told, from, at, count } = read;
         if !M::ABI.reaches(at, count) {
             return Ok(failure(Errno::BadAddress));
         }
         let piece = match told {
-            Told::Arguments => {
-                let Some((area, arguments)) = self.arguments(task, process)? else { return Ok(failure(Errno::NoProcess)) };
+            Told::Arguments(process) => {
+                let Some((area, arguments)) = self.arguments(task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::piece(&area, arguments, from, count).to_vec()
             }
-            Told::Status | Told::Mounts => {
+            Told::Status(_) | Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load => {
                 if from == 0 || disk.files.kept(fd).is_none() {
-                    let line = if told == Told::Mounts {
-                        let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
-                        Some(volume::mounts(root.blocks, root.files))
-                    } else {
-                        self.line(task, process)?
-                    };
-                    let Some(line) = line else { return Ok(failure(Errno::NoProcess)) };
+                    let Some(line) = self.text(task, disk, told, now)? else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
                 }
                 let text = disk.files.kept(fd).unwrap_or_default();
@@ -694,8 +724,26 @@ impl<M: Machine> Processes<M> {
             return Ok(failure(Errno::BadAddress));
         }
         let written = len64(written);
-        disk.files.process_passed(fd, written).map_err(broken)?;
+        disk.files.told_passed(fd, written).map_err(broken)?;
         Ok(written)
+    }
+
+    /// 読むときに内容の全体を作るファイルの内容。居ないプロセスのものは `None`。
+    fn text<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, told: Told, now: u64) -> Result<Option<Vec<u8>>, End> {
+        Ok(match told {
+            Told::Arguments(_) => return Err(state("引数の並びは全体を作らない")),
+            Told::Status(process) => self.line(task, process.0)?,
+            Told::Mounts(_) => {
+                let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
+                Some(volume::mounts(root.blocks, root.files))
+            }
+            Told::Memory => Some(self.usage(task, disk)?.meminfo()),
+            Told::Uptime => Some(system::uptime(now, self.busy)),
+            Told::Load => {
+                let total = len64(self.tasks.len()).saturating_add(1);
+                Some(system::loadavg(self.load.levels(), self.active().saturating_add(1), total, self.next.saturating_sub(1)))
+            }
+        })
     }
 
     /// プロセス `process` の引数の文字列のあった所 ([`ProcessMemory::argument_strings`])。居なければ `None`。

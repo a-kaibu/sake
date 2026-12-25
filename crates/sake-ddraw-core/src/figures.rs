@@ -66,7 +66,8 @@ impl Reading {
     ///
     /// # 契約
     /// - 後: 三角形の並びは (`count` + 1) / 3 個の三角形の頂点で、数が 3 で割って 2 余れば渡した数より一つ多い。ほかは `count` @kani(ddraw_lists_read_whole_triangles) @test(sake::guests d3d7place::the_default_host_matches_windows)
-    const fn drawn(topology: Topology, count: u32) -> u32 {
+    #[must_use]
+    pub const fn drawn(topology: Topology, count: u32) -> u32 {
         match topology {
             Topology::Triangles => (count.saturating_add(1) / 3).saturating_mul(3),
             Topology::Points | Topology::Lines | Topology::Path | Topology::Strip | Topology::Fan => count,

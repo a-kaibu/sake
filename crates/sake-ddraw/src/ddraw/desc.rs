@@ -24,7 +24,7 @@ pub(super) const FX_LEN: u32 = <BltFx as Layout>::LEN;
 const _: () = assert!(DESC_LEN == 124 && FORMAT_LEN == 32 && FX_LEN == 100 && <ColorKey as Layout>::LEN == 8 && <Caps2 as Layout>::LEN == 16);
 
 pub(crate) use wire::{Caps2, PixelFormat};
-pub(super) use wire::{BltFx, ColorKey, SurfaceDesc, Tlvertex};
+pub(super) use wire::{BltFx, ColorKey, SurfaceDesc};
 
 /// ゲストのメモリと同じバイト列で書く (並びは Windows の定めなので変わらない)。
 impl Save for SurfaceDesc {
@@ -126,27 +126,12 @@ mod wire {
         pub dest_key: ColorKey,
         pub src_key: ColorKey,
     }
-
-    /// D3DFVF_TLVERTEX の頂点 (32 バイト): sx sy sz rhw color specular tu tv。
-    /// 浮動小数点の欄は語の並びのまま持ち、読む側で意味を付ける。
-    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
-    #[repr(C)]
-    pub(in crate::ddraw) struct Tlvertex {
-        pub sx: u32,
-        pub sy: u32,
-        pub sz: u32,
-        pub rhw: u32,
-        pub color: u32,
-        pub specular: u32,
-        pub tu: u32,
-        pub tv: u32,
-    }
 }
 
 // ゲストは小さい端。型の欄をそのままバイト列にするので、大きい端のホストでは作らない。
 const _: () = assert!(cfg!(target_endian = "little"));
 const _: () = assert!(size_of::<SurfaceDesc>() == 124 && size_of::<PixelFormat>() == 32 && size_of::<BltFx>() == 100);
-const _: () = assert!(size_of::<ColorKey>() == 8 && size_of::<Caps2>() == 16 && size_of::<Tlvertex>() == 32);
+const _: () = assert!(size_of::<ColorKey>() == 8 && size_of::<Caps2>() == 16);
 
 /// ゲストと受け渡す構造体。
 pub(super) trait Layout: FromBytes + IntoBytes + Immutable {
@@ -232,10 +217,6 @@ impl BltFx {
 
 impl Layout for BltFx {
     const LEN: u32 = 21 * 4 + 2 * ColorKey::LEN;
-}
-
-impl Layout for Tlvertex {
-    const LEN: u32 = 32;
 }
 
 #[cfg(test)]
@@ -357,7 +338,6 @@ mod tests {
             round_trips::<PixelFormat>(&bytes, short)?;
             round_trips::<Caps2>(&bytes, short)?;
             round_trips::<ColorKey>(&bytes, short)?;
-            round_trips::<Tlvertex>(&bytes, short)?;
         }
     }
 }
